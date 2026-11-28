@@ -47,7 +47,7 @@ namespace Stealth.Player
             {
                 if (m_Rig != null) Destroy(m_Rig.gameObject);
                 m_Rig = null;
-                if (IsOwner) UpdateViewArms(null);
+                if (IsOwner) HidePlainHands(false);
                 m_RigPrefab = prefab;
                 if (Model != null)
                     foreach (var r in Model.GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = prefab != null;
@@ -72,22 +72,24 @@ namespace Stealth.Player
             if (m_Rig == null) return;
             UpdateBootsWorn();
             UpdateOwnLook();
-            UpdateViewArm();
             float speed = IsOwner ? Motor.HorizontalSpeed : m_RemoteSpeed;
             // the hand's thing: everyone sees it carried in the rig's right hand (the owner keeps the first-person one)
             var held = HeldThing != null ? HeldThing.transform.parent : null;
             bool holding = held != null && held.gameObject.activeSelf;
             m_Rig.Held = IsOwner && !m_BodyShown ? null : held; // (the owner's own too while the body is seen: the start screen)
             m_Rig.Cupped = m_HeldShape >= 0 && Items.ItemCatalog.HeldPoseOf(m_HeldShape).Compact;
-            // the owner looks out of his own body: it hangs from his eyes, and its right arm gives way to the view's hand;
-            // a knocked-out teammate looking through these eyes sees the body under them the same way (not in a seat: there
-            // the rig moves the eyes, and the watcher's camera follows the owner's own)
+            // the owner looks out of his own body: it hangs from his eyes, and its own right hand holds what the view
+            // holds, where the view holds it (the thing's anchor, or the flashlight's); a knocked-out teammate looking
+            // through these eyes sees the body under them the same way (not in a seat: there the rig moves the eyes, and
+            // the watcher's camera follows the owner's own)
             bool inside = IsOwner && !m_BodyShown;
             var watcher = WatchedHere && SeatIndex < 0 ? Local.Camera : null;
             m_Rig.Eyes = inside && Camera != null ? Camera.transform : watcher != null ? watcher.transform : null;
-            m_Rig.HideRightArm = inside && ((HeldHand != null && HeldHand.activeSelf) || (ViewFlashlight != null && ViewFlashlight.activeSelf));
+            bool torch = ViewFlashlight != null && ViewFlashlight.activeSelf;
+            m_Rig.Grip = !inside ? null : holding ? held : torch ? ViewFlashlight.transform : null;
             HoldTheWheel();
-            m_Rig.Pose(speed, Crouching, Downed, IsOwner ? Motor.Pitch : LookPitch, SeatIndex >= 0, Pose, m_ClimbSpeed, holding && !inside, ShownLookYaw);
+            HoldTheLadder();
+            m_Rig.Pose(speed, Crouching, Downed, IsOwner ? Motor.Pitch : LookPitch, SeatIndex >= 0, Pose, m_ClimbSpeed, holding || (inside && torch), ShownLookYaw);
         }
 
         /// <summary>
@@ -110,6 +112,17 @@ namespace Stealth.Player
             // (which point is the left hand's by where it is: the mirrored car has the wheel's own right on the driver's left)
             if (Vector3.Dot(a0 - hub, m_Rig.transform.right) > 0f) { (a, b) = (b, a); (a0, b0) = (b0, a0); }
             m_Rig.HoldWheel(a, b, a0, b0, hub, column);
+        }
+
+        /// <summary>
+        /// On a ladder (every peer: the ladders are the level's, the body's place is replicated): its rungs to the rig — the
+        /// hands and feet hold the real ones.
+        /// </summary>
+        void HoldTheLadder()
+        {
+            var ladder = Pose == BodyPose.Ladder ? m_Ladder != null && IsOwner ? m_Ladder : ShaftLadder.At(transform.position) ?? ShaftLadder.AtHole(transform.position) : null;
+            if (ladder == null) { m_Rig.OffLadder(); return; }
+            m_Rig.OnLadder(ladder.Rungs, ladder.Facing, ladder.RungZero);
         }
 
         HumanWardrobe m_Wardrobe;
@@ -158,7 +171,7 @@ namespace Stealth.Player
             if (!m_ShownCalling) foreach (var r in m_Rig.GetComponentsInChildren<Renderer>(true)) r.gameObject.layer = OwnBodyLayer;
             m_OwnLook = -1;
             UpdateOwnLook();
-            UpdateViewArms(m_Rig);
+            HidePlainHands(true);
         }
 
         int m_OwnLook = -1;
@@ -186,58 +199,24 @@ namespace Stealth.Player
             foreach (var r in m_Rig.GetComponentsInChildren<Renderer>(true))
             {
                 if (r == m_Rig.OwnSkin) { r.enabled = !shown; continue; }
-                bool head = !shown && (HumanMath.OnTheHead(r.name) || (r == m_Rig.Skin && m_Rig.OwnSkin != null));
+                bool head = !shown && (HumanMath.OnTheHead(r.name) || (r == m_Rig.Skin && (m_Rig.OwnSkin != null || m_Rig.HeadAlone)));
                 r.forceRenderingOff = head && beam;
                 r.shadowCastingMode = head ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly
                     : beam ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
             }
         }
 
-        GameObject m_ArmFist, m_ArmCup, m_ArmTorch;
-
         /// <summary>
-        /// Owner: the right arm of the view is this person's own (<see cref="HumanRig.ViewFist"/>, <see cref="HumanRig.ViewCup"/>)
-        /// in place of the plain hand of the prefab: round the held thing at its anchor, and round the flashlight.
+        /// Owner: the plain hands of the view (the prefab's mitten round the held thing, the flashlight's own hand and
+        /// sleeve) step aside for the rigged body's own right hand, which holds the thing in the view itself
+        /// (<see cref="HumanRig.Grip"/>); without a rigged body they are back.
         /// </summary>
-        void UpdateViewArms(HumanRig rig)
+        void HidePlainHands(bool hidden)
         {
-            foreach (var old in new[] { m_ArmFist, m_ArmCup, m_ArmTorch }) if (old != null) Destroy(old);
-            m_ArmFist = m_ArmCup = m_ArmTorch = null;
-            bool own = rig != null && rig.ViewFist != null && rig.ViewCup != null && HeldThing != null && HeldThing.transform.parent != null;
-            // the plain hands step aside
             foreach (var plain in new[] { HeldHand, ViewFlashlight })
                 if (plain != null)
                     foreach (var r in plain.GetComponentsInChildren<Renderer>(true))
-                        if (plain == HeldHand || r.name.StartsWith("Body") || r.name.StartsWith("AccentSleeve")) r.enabled = !own;
-            if (!own) return;
-            var anchor = HeldThing.transform.parent;
-            m_ArmFist = Arm(rig.ViewFist, anchor);
-            m_ArmCup = Arm(rig.ViewCup, anchor);
-            if (ViewFlashlight != null)
-            {
-                m_ArmTorch = Arm(rig.ViewFist, ViewFlashlight.transform.parent);
-                m_ArmTorch.transform.SetLocalPositionAndRotation(ViewFlashlight.transform.localPosition, ViewFlashlight.transform.localRotation);
-            }
-            UpdateViewArm();
-
-            GameObject Arm(GameObject prefab, Transform parent)
-            {
-                var go = Instantiate(prefab, parent, false);
-                PlayerLooks.Paint(go.transform, PlayerLooks.SlotOf(ClientId), m_LookDepartment);
-                return go;
-            }
-        }
-
-        /// <summary>Which of the view's arms shows: under a compact thing the open palm, round anything else the fist.</summary>
-        void UpdateViewArm()
-        {
-            if (m_ArmFist == null) return;
-            // (none while the body is seen whole: the start screen — the body's own hand holds the thing)
-            bool view = !m_BodyShown, cup = m_HeldShape >= 0 && Items.ItemCatalog.HeldPoseOf(m_HeldShape).Compact;
-            if (m_ArmFist.activeSelf != (view && !cup)) m_ArmFist.SetActive(view && !cup);
-            if (m_ArmCup.activeSelf != (view && cup)) m_ArmCup.SetActive(view && cup);
-            bool torch = view && ViewFlashlight != null && ViewFlashlight.activeSelf;
-            if (m_ArmTorch != null && m_ArmTorch.activeSelf != torch) m_ArmTorch.SetActive(torch);
+                        if (plain == HeldHand || r.name.StartsWith("Body") || r.name.StartsWith("AccentSleeve")) r.enabled = !hidden;
         }
 
         /// <summary>
@@ -246,13 +225,17 @@ namespace Stealth.Player
         /// reviving a teammate, anything held with E).
         /// </summary>
         public BodyPose Pose { get; private set; }
-        float m_ClimbSpeed, m_LastPoseY, m_WorkingUntil, m_RungCarry, m_ClimbPhase;
+        float m_ClimbSpeed, m_LastPoseY, m_WorkingUntil, m_RungCarry, m_ClimbFeet;
 
         /// <summary>
-        /// Where the body's climbing take is, cycles since it took the ladder (HumanRig.ClimbPhase; with no rigged body —
-        /// the same count from the climbing speed): the feet and hands on the rungs sound by it (AudioDirector).
+        /// How high the body's feet are over its ladder's rung zero, metres (HumanRig.ClimbFeet; with no rigged body — the
+        /// climb summed since it took the ladder): the feet and hands on the rungs sound by it (AudioDirector,
+        /// <see cref="ClimbRules.Contacts"/>).
         /// </summary>
-        public float ClimbPhase => m_Rig != null ? m_Rig.ClimbPhase : m_ClimbPhase;
+        public float ClimbFeet => m_Rig != null ? m_Rig.ClimbFeet : m_ClimbFeet;
+
+        /// <summary>The person's size (the rigged body's scale; 1 without one): how far its limbs reach on a ladder.</summary>
+        public float BodySize => m_Rig != null ? m_Rig.transform.lossyScale.y : 1f;
         Vector4 m_HoldWas;
 
         void UpdateBodyPose()
@@ -262,7 +245,7 @@ namespace Stealth.Player
             float climb = dt > 0f ? Mathf.Clamp((y - m_LastPoseY) / dt, -4f, 4f) : 0f;
             m_LastPoseY = y;
             m_ClimbSpeed = Pose == BodyPose.Ladder ? Mathf.Lerp(m_ClimbSpeed, climb, 1f - Mathf.Exp(-12f * dt)) : 0f;
-            m_ClimbPhase = Pose == BodyPose.Ladder ? m_ClimbPhase + HumanMath.ClimbCycles(HumanMath.ClimbRate(m_ClimbSpeed), dt) : 0f;
+            m_ClimbFeet = Pose == BodyPose.Ladder ? m_ClimbFeet + climb * dt : 0f;
             if (!IsOwner) return;
             // a rung of a ladder is heard by the robots (people hear each foot and hand on it: AudioDirector)
             if (Pose != BodyPose.Ladder) m_RungCarry = 0f;

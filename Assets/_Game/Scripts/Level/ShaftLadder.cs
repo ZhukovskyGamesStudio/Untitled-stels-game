@@ -47,6 +47,8 @@ namespace Stealth.Level
         public Vector3 Facing { get; private set; }
         /// <summary>A point on the rungs' line (at the ladder's bottom): <see cref="LadderMath.ColumnToRungs"/> past the column.</summary>
         public Vector3 Rungs => Column + Facing * LadderMath.ColumnToRungs;
+        /// <summary>The height of the ladder's rung zero: its rungs are 0.3 m apart from there (a climber's hands and feet go on them).</summary>
+        public float RungZero => Bottom - LadderMath.RungZeroUnder;
         /// <summary>The shaft's hole in the lobby's floor: its middle (on the floor) and half its side.</summary>
         public Vector3 Shaft { get; private set; }
         public float ShaftHalf { get; private set; } = Basement.ShaftHalf;
@@ -80,6 +82,11 @@ namespace Stealth.Level
         public const float Reach = 0.5f;
         /// <summary>From the column a climber is held on to the rungs, metres (the basement's and the exit passage's ladders alike).</summary>
         public const float ColumnToRungs = 0.4f;
+        /// <summary>
+        /// The rungs start this far under where a climber's feet stand at the ladder's foot, metres (the models: the first
+        /// rung 0.3 m over the walkway, the foot of the climb 5 cm over it — Tools/Blender/sewer.py, Basement.ClimbPath).
+        /// </summary>
+        public const float RungZeroUnder = 0.05f;
         /// <summary>Climbing speed, metres a second (8 m of shaft in about 3 s).</summary>
         public const float Speed = 2.6f;
 

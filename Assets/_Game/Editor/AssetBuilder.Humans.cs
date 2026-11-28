@@ -22,7 +22,7 @@ namespace Stealth.EditorTools
         const string HumanControllerPath = HumansDataDir + "/HumanRig.controller";
         const string HumanPrefabPath = PrefabsDir + "/Player/HumanRig_Scientist.prefab";
         /// <summary>The file whose takes every person plays (humanoid clips retarget onto every Avatar).</summary>
-        const string SharedTakes = ModelsDir + "/Humans/human_backend.fbx";
+        const string SharedTakes = ModelsDir + "/Humans/human_sysadmin.fbx";
         const string HumanGripPath = HumansDataDir + "/HumanGrip.anim", HumanCupPath = HumansDataDir + "/HumanCup.anim";
 
         /// <summary>Builds the rigged human (null when the model has not been exported yet).</summary>
@@ -126,6 +126,38 @@ namespace Stealth.EditorTools
                     if (rig.Chest != null)
                         rig.ChestStanding = go.transform.InverseTransformPoint(rig.Chest.position) / Mathf.Max(1e-4f, model.transform.lossyScale.y);
                 }
+                // the forearms' twist bones, counted from the pose the meshes are bound in (the model itself stands in a take's frame)
+                var bind = Object.Instantiate(model);
+                ToBindPose(bind);
+                var bound = bind.GetComponentsInChildren<Transform>(true);
+                rig.Forearms = new[] { "L", "R" }.Select(side =>
+                {
+                    Transform At(Transform[] set, string name) => set.FirstOrDefault(t => t.name == name);
+                    var twists = Enumerable.Range(1, HumanSkeleton.ForearmUntwist.Length).Select(i => $"{HumanSkeleton.ForearmTwistBone}{i}.{side}").ToArray();
+                    var hand = At(bound, "hand." + side);
+                    return new HumanRig.Forearm
+                    {
+                        Bone = At(bones, "forearm." + side),
+                        Rest = At(bound, "forearm." + side) != null ? At(bound, "forearm." + side).localRotation : Quaternion.identity,
+                        Axis = hand != null ? hand.localPosition.normalized : Vector3.up,
+                        Twists = twists.Select(n => At(bones, n)).ToArray(),
+                        TwistsRest = twists.Select(n => At(bound, n) != null ? At(bound, n).localRotation : Quaternion.identity).ToArray(),
+                    };
+                }).Where(f => f.Bone != null && f.Twists.All(t => t != null)).ToArray();
+                rig.ArmRoots = new[] { "L", "R" }.Select(side =>
+                {
+                    Transform At(Transform[] set, string name) => set.FirstOrDefault(t => t.name == name);
+                    var arm = At(bound, "upper_arm." + side);
+                    var half = At(bound, HumanSkeleton.ArmHalfBone + side);
+                    return new HumanRig.ArmRoot
+                    {
+                        Bone = At(bones, "upper_arm." + side),
+                        Rest = arm != null ? arm.localRotation : Quaternion.identity,
+                        Half = At(bones, HumanSkeleton.ArmHalfBone + side),
+                        HalfRest = half != null ? half.localRotation : Quaternion.identity,
+                    };
+                }).Where(a => a.Bone != null && a.Half != null).ToArray();
+                Object.DestroyImmediate(bind);
                 AddOwnView(rig, who);
                 return go;
             });
@@ -343,13 +375,26 @@ namespace Stealth.EditorTools
         /// The way the Avatar is described (<see cref="HumanDescriptionOf"/>), stamped on the import: a model imported with
         /// an older description is imported anew. Change it with the description.
         /// </summary>
-        const string HumanAvatarVersion = "humanoid: T-pose from the bind pose, facing +Z, palms down; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles";
+        const string HumanAvatarVersion = "humanoid: T-pose from the bind pose, facing +Z, palms down, the feet where the rest pose stands; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles";
+
+        /// <summary>
+        /// The stamp of a model's import: the way the Avatar is described and the file it was described from. The
+        /// description holds the skeleton's own T-pose: a model exported anew with other proportions (another figure on
+        /// the same bone names) kept the old one's — its arms were stretched to the old lengths and every take played 8 cm off.
+        /// </summary>
+        static string HumanStamp(string assetPath)
+        {
+            using var md5 = System.Security.Cryptography.MD5.Create();
+            using var file = System.IO.File.OpenRead(assetPath);
+            return HumanAvatarVersion + " #" + System.BitConverter.ToString(md5.ComputeHash(file), 0, 6);
+        }
 
         internal static void ConfigureHumanImport(ModelImporter imp, bool force = false)
         {
+            string stamp = HumanStamp(imp.assetPath);
             bool dirty = force || imp.animationType != ModelImporterAnimationType.Human || imp.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel
                          || imp.humanDescription.human == null || imp.humanDescription.human.Length != HumanSkeleton.Map.Length
-                         || imp.userData != HumanAvatarVersion
+                         || imp.userData != stamp
                          || imp.materialImportMode != ModelImporterMaterialImportMode.None ||
                          !imp.bakeAxisConversion || !imp.importAnimation || imp.clipAnimations.Length == 0 || imp.clipAnimations.Any(c => !c.loopTime || !c.lockRootRotation)
                          || imp.clipAnimations.Length != imp.defaultClipAnimations.Length // a take was added in Blender (Sit, Climb…)
@@ -370,7 +415,7 @@ namespace Stealth.EditorTools
             imp.maxBonesPerVertex = 4;
             imp.isReadable = true; // the own view is cut out of these meshes (AssetBuilder.OwnView)
             imp.skinWeights = ModelImporterSkinWeights.Standard;
-            imp.userData = HumanAvatarVersion;
+            imp.userData = stamp;
             imp.SaveAndReimport();
             // every take loops, is called by its action name (the exporter writes "Rig|Walk") and stays in place: the player
             // controller moves the body, the takes keep the root where it was (height and turn included: lying, sitting)
@@ -421,6 +466,9 @@ namespace Stealth.EditorTools
                     var turnRound = Quaternion.Euler(0f, 180f, 0f);
                     armature.SetPositionAndRotation(turnRound * armature.position, turnRound * armature.rotation);
                 }
+                // (where the feet stand in the rest pose: the T-pose keeps them there)
+                Transform footL = Bone("foot.L"), footR = Bone("foot.R"), hips = Bone("hips");
+                var stood = (footL.position + footR.position) * 0.5f;
                 foreach (var (bone, child, aim) in HumanSkeleton.TPose)
                 {
                     Transform b = Bone(bone), c = child != null ? Bone(child) : null;
@@ -430,6 +478,11 @@ namespace Stealth.EditorTools
                     var turn = HumanSkeleton.Turn(c != null ? c.position - b.position : b.up, HumanSkeleton.Direction(aim, outward));
                     b.rotation = turn * b.rotation;
                 }
+                // the legs, turned straight down, reach lower and further back than the rest pose's (its knees are a little
+                // bent): the pelvis goes up by that much, so the feet are where the model stands. Unity takes the T-pose's feet
+                // for the ground: with them 1.6 cm under it every take was played that much lower than it was made — the
+                // feet, held where the take has them, bent a standing leg's knee by 28°
+                hips.position += stood - (footL.position + footR.position) * 0.5f;
                 // … and the palms face down, the thumbs ahead: the whole arm is rolled about its length until the thumb's side
                 // of the hand looks forward (from the A-pose it nearly does; a palm looking ahead is a quarter turn of twist in
                 // every take, which Unity then spreads over the upper arm and the forearm)
@@ -500,10 +553,10 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// The one controller of every rigged human, in four layers over the humanoid Avatar (<see cref="HumanLayers"/>):
-        /// <b>Legs</b> (the base: root, legs, feet), <b>UpperBody</b> (spine, arms, hands; its IK pass carries the held thing in
+        /// <b>Legs</b> (the base: the whole body, unmasked — the root, the legs and the feet are its own), <b>UpperBody</b> (spine, arms, hands; its IK pass carries the held thing in
         /// the right hand), <b>Head</b> (the head and the face; the look turns it after the animation) — the three play the
         /// same states: Speed (m/s) blends Idle → Walk → Run, Crouch blends crouched idle → crouch walk, Down lies on the
-        /// floor, Sit sits in the car, Pose (<see cref="BodyPose"/>) plays Climb (by ClimbSpeed: backwards on the way down,
+        /// floor, Sit sits in the car, Pose (<see cref="BodyPose"/>) plays Climb (by ClimbPhase — the body's height on the ladder: backwards on the way down,
         /// still when hanging), Terminal or Work — and <b>RightHand</b> (the right fingers) closes them on what the hand holds
         /// (its weight is set while holding).
         /// </summary>
@@ -519,7 +572,8 @@ namespace Stealth.EditorTools
             // clips) or its clips are gone (the takes were exported anew)
             if (existing != null && !s_Force && existing.layers.Length == HumanLayers.Count && !existing.layers[HumanLayers.Head].iKPass
                 && existing.parameters.Any(p => p.name == "Pose") && existing.parameters.Any(p => p.name == "Cup")
-                && existing.parameters.Any(p => p.name == "Stride")
+                && existing.parameters.Any(p => p.name == "Stride") && existing.parameters.Any(p => p.name == "ClimbPhase")
+                && existing.layers[HumanLayers.Legs].avatarMask == null
                 && existing.layers[HumanLayers.Legs].stateMachine.states.All(s => s.state.iKOnFeet)
                 && existing.animationClips.All(c => c != null) && (idle == null || existing.animationClips.Contains(idle))) return existing;
             AssetDatabase.DeleteAsset(HumanControllerPath);      // generated, never tuned by hand
@@ -529,7 +583,7 @@ namespace Stealth.EditorTools
             c.AddParameter("Down", AnimatorControllerParameterType.Bool);
             c.AddParameter("Sit", AnimatorControllerParameterType.Bool);
             c.AddParameter("Pose", AnimatorControllerParameterType.Int);
-            c.AddParameter("ClimbSpeed", AnimatorControllerParameterType.Float);
+            c.AddParameter("ClimbPhase", AnimatorControllerParameterType.Float);
             c.AddParameter("Cup", AnimatorControllerParameterType.Float);
             // (the walking states play at it: 1 until HumanRig sets it)
             c.AddParameter(new AnimatorControllerParameter { name = "Stride", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
@@ -537,8 +591,11 @@ namespace Stealth.EditorTools
             // the layers and their masks: the base is the first layer the controller was created with
             var layers = c.layers;
             layers[0].name = "Legs";
-            layers[0].avatarMask = HumanMask("HumanLegs", AvatarMaskBodyPart.Root, AvatarMaskBodyPart.LeftLeg, AvatarMaskBodyPart.RightLeg,
-                AvatarMaskBodyPart.LeftFootIK, AvatarMaskBodyPart.RightFootIK);
+            // the base plays the whole body, unmasked (the layers over it play their parts again): a humanoid's pelvis is put
+            // by the whole pose's centre of mass, and a base masked down to the legs put it by a pose with the arms and the
+            // head left out — 1.6 cm lower and 1.3 cm further back than the take has it; the feet, held where the take has
+            // them, then bent a standing leg's knee by 28° (measured: Stealth → Human Showreel against the clip alone)
+            layers[0].avatarMask = null;
             c.layers = layers;
             void Layer(string name, AvatarMask mask, bool ik, float weight)
             {
@@ -626,15 +683,16 @@ namespace Stealth.EditorTools
                 To(seated, move, "Sit", false, 0.3f);
             }
             // busy with something (BodyPose): from anywhere but lying and the seat, back to moving when it is over
-            void Busy(string name, AnimationClip clip, BodyPose pose, float blend, bool byClimbSpeed = false)
+            void Busy(string name, AnimationClip clip, BodyPose pose, float blend, bool byClimbPhase = false)
             {
                 if (clip == null) return;
                 var state = sm.AddState(name);
                 state.motion = clip;
-                if (byClimbSpeed)
+                if (byClimbPhase)
                 {
-                    state.speedParameterActive = true;
-                    state.speedParameter = "ClimbSpeed";
+                    // where the body is on the ladder is where the take is (HumanRig: its hands and feet are posed on the rungs)
+                    state.timeParameterActive = true;
+                    state.timeParameter = "ClimbPhase";
                 }
                 var into = sm.AddAnyStateTransition(state);
                 into.hasExitTime = false;
@@ -648,7 +706,7 @@ namespace Stealth.EditorTools
                 back.duration = blend;
                 back.AddCondition(AnimatorConditionMode.NotEqual, (int)pose, "Pose");
             }
-            Busy("Climb", climb, BodyPose.Ladder, 0.2f, byClimbSpeed: true);
+            Busy("Climb", climb, BodyPose.Ladder, 0.2f, byClimbPhase: true);
             Busy("Terminal", terminal, BodyPose.Terminal, 0.3f);
             Busy("Work", work, BodyPose.Work, 0.22f);
             // the legs' layer puts the feet where the take put them (Foot IK): the humanoid retargeting alone rebuilds the

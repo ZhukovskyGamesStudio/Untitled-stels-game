@@ -48,3 +48,5 @@ All from [Poly Haven](https://polyhaven.com), licence [CC0](https://polyhaven.co
 | model | metal_trash_can | https://polyhaven.com/a/metal_trash_can |
 | model | desk_lamp_arm_01 | https://polyhaven.com/a/desk_lamp_arm_01 |
 | model | mounted_fluorescent_lights | https://polyhaven.com/a/mounted_fluorescent_lights |
+| animation (reference for our takes, not shipped in the game) | Quaternius Universal Animation Library, CC0 | https://quaternius.itch.io/universal-animation-library |
+| animation (reference for our takes, not shipped in the game) | Quaternius Universal Animation Library 2, CC0 | https://quaternius.itch.io/universal-animation-library-2 |

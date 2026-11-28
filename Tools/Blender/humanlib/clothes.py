@@ -34,15 +34,19 @@ def _along(a, b, t):
 
 # --------------------------------------------------------------------------- trousers
 
-def trousers(p, b: Build, ease=0.009, hem=0.075, waist=1.040, taper=0.0, cargo=False):
+def trousers(p, b: Build, ease=0.009, hem=0.075, waist=1.040, taper=0.0, cargo=False, stack=1.0, crease=0.0):
     """Trousers from the waistband to the shoe. taper: metres narrower at the hem (slim; negative: a wide leg);
-    cargo: a bellows pocket on the outside of each thigh."""
+    cargo: a bellows pocket on the outside of each thigh; stack: how much the cloth breaks in rings over the shoe (jeans
+    1, pressed slacks a little, a wide leg hangs straight: 0 — rings on every cut made them one tube with a roll at the
+    ankle); crease: a pressed crease down the front of the leg."""
     q = _mirror(p)
     z = q[..., 2]
     H, K, A = J["hip"], J["knee"], J["ankle"]
     seat = B.torso(q, b) - ease
     leg = B.leg(q, b) - ease
-    drape = cone(q, _along(H, K, 0.55), (A[0], A[1] - 0.004, hem - 0.02), 0.070 * b.limbs, 0.068 - taper)   # hanging straight from the thigh
+    # hanging straight from the thigh; a wide leg is wide from the hip down (wider at the hem alone it is a flare)
+    wide = max(0.0, -taper)
+    drape = cone(q, _along(H, K, 0.55 - 8.0 * wide), (A[0], A[1] - 0.004, hem - 0.02), 0.070 * b.limbs + 0.75 * wide, 0.068 - taper)
     d = smin(leg, drape, 0.03)
     d = smin(d, seat, 0.03)
     # folds: behind the knee, the break over the shoe, the pull lines from the crotch, the knee's bag in front
@@ -52,12 +56,14 @@ def trousers(p, b: Build, ease=0.009, hem=0.075, waist=1.040, taper=0.0, cargo=F
     for dz, amp in ((0.080, 0.0035), (0.038, 0.0045)):
         c = np.array((A[0], A[1] - 0.005, hem + dz))
         ring = gauss(z - c[2] - 0.012 * np.sin(3.0 * np.arctan2(q[..., 1] - c[1], q[..., 0] - c[0])), 0.013)
-        f += amp * ring * win(z, hem, hem + 0.16, 0.02)
+        f += stack * amp * ring * win(z, hem, hem + 0.16, 0.02)
     for t0, t1 in ((0.05, 0.30), (0.12, 0.42), (0.20, 0.52)):
         a = _along(H, K, t0) + (-0.065, -0.050, 0.0)
         f += 0.0035 * ridge(q, a, _along(H, K, t1) + (0.075, -0.030, 0.0), 0.014)
     f += 0.003 * gauss(np.linalg.norm(q - (K + (0.0, -0.058, 0.0)), axis=-1), 0.05)
     f -= 0.0035 * gauss(q[..., 0], 0.007) * win(z, 0.80, 0.94, 0.02)                # the seam between the legs
+    if crease:
+        f += crease * 0.0045 * ridge(q, _along(H, K, 0.25) + (0.004, -0.085, 0.0), (A[0], A[1] - 0.075, hem + 0.03), 0.006)
     if cargo:
         pocket = win(z, 0.640, 0.790, 0.006) * win(q[..., 1], -0.050, 0.055, 0.006) * np.clip((q[..., 0] - H[0] - 0.02) / 0.02, 0, 1)
         flap = win(z, 0.755, 0.795, 0.004) * win(q[..., 1], -0.054, 0.059, 0.005) * np.clip((q[..., 0] - H[0] - 0.02) / 0.02, 0, 1)
@@ -101,10 +107,13 @@ def _body_folds(q, amount=1.0):
 
 
 def top(p, b: Build, ease=0.010, sleeve_ease=None, hem=0.99, straight=0.0, neck_z=1.462, neck_r=0.066, cuff_t=0.985,
-        folds=1.0, sleeves=True, rib=0.0, v_neck=0.0, skirt=False):
+        folds=1.0, sleeves=True, rib=0.0, v_neck=0.0, skirt=False, blouse=0.0, stack=0.0, loose=0.0, armhole=0.085):
     """A shirt, a jumper or a hoodie's body. hem: where it ends (z); straight: 0 follows the waist … 1 hangs straight
     from the chest; cuff_t: where the sleeve ends along the forearm (1 = the wrist, 0.45 = rolled to the forearm);
-    rib: metres of ribbed band at the hem and the cuffs; v_neck: metres the neckline dips in front."""
+    rib: metres of ribbed band at the hem and the cuffs; v_neck: metres the neckline dips in front; blouse: metres
+    the cloth hangs out over the hem's band or the belt (a hoodie's body, a tucked shirt); stack: the sleeve's cloth
+    gathered in rings above the cuff (0…1); loose: metres the sleeve is wider than the arm's own tube; armhole: a
+    sleeveless one's armhole's radius."""
     q = _mirror(p)
     x, y, z = q[..., 0], q[..., 1], q[..., 2]
     sleeve_ease = ease if sleeve_ease is None else sleeve_ease
@@ -114,7 +123,9 @@ def top(p, b: Build, ease=0.010, sleeve_ease=None, hem=0.99, straight=0.0, neck_
     # sleeve is a tube round the arm, not a skin over the biceps
     under = replace(b, soft=1.0)
     d = B.torso(q, under)
-    d = smin(d, ell(q, (0, -0.004 - 0.5 * b.bust, 1.285), (0.146 * b.chest, 0.100 * b.chest + 0.012 + 0.9 * b.bust, 0.16)), 0.045)
+    # (the chest's fullness, under the shoulders: reaching up to them it squared the shoulder line into a hanger —
+    # the slope from the neck to the shoulder's point is the trunk's own)
+    d = smin(d, ell(q, (0, -0.004 - 0.5 * b.bust, 1.250), (0.150 * b.chest, 0.100 * b.chest + 0.012 + 0.9 * b.bust, 0.130)), 0.045)
     d = d - ease
     if straight:
         column = ell(q, (0, 0.004 - 0.4 * b.belly, 1.13), ((0.150 * b.chest + ease) , (0.108 * b.chest + ease + 0.4 * b.belly), 0.30))
@@ -127,18 +138,23 @@ def top(p, b: Build, ease=0.010, sleeve_ease=None, hem=0.99, straight=0.0, neck_
     if sleeves:
         end = _along(E, W, cuff_t)
         g = b.limbs
-        tube = smin(cone(q, S, E, 0.050 * g, 0.044 * g), cone(q, E, W, 0.044 * g, 0.031 * g), 0.02)
+        tube = smin(cone(q, S, E, 0.050 * g + loose, 0.044 * g + loose), cone(q, E, W, 0.044 * g + loose, 0.031 * g + 0.6 * loose), 0.02)
         arm = smin(B.arm(q, under), tube, 0.02) - sleeve_ease
         arm = arm - _sleeve_folds(q, b, cuff_t) * folds
         axis = (W - E) / np.linalg.norm(W - E)
         along = (q - end) @ axis                                              # > 0 past the cuff
+        if stack:                                                             # the sleeve's length gathered above the cuff
+            arm = arm - stack * (0.0050 * gauss(-along - 0.034, 0.010) + 0.0042 * gauss(-along - 0.068, 0.011) + 0.0032 * gauss(-along - 0.108, 0.013))
+            arm = arm + stack * (0.0022 * gauss(-along - 0.051, 0.008) + 0.0018 * gauss(-along - 0.088, 0.009))
         if rib:
             arm = arm + 0.004 * gauss(-along - rib, 0.006) - 0.002 * win(-along, 0.0, rib - 0.008, 0.004)      # the ribbed cuff: gathered above it
         arm = smax(arm, along, 0.003)                                         # (closed at the cuff: the wrist goes into it)
         d = smin(d, arm, 0.02)
     else:
-        hole = cone(q, S + (0.0, 0.0, -0.02), S + (0.25, 0.0, -0.02), 0.085, 0.085)     # armholes of a vest
+        hole = cone(q, S + (0.0, 0.0, -0.02), S + (0.25, 0.0, -0.02), armhole, armhole)     # armholes of a vest
         d = smax(d, -hole, 0.006)
+    if blouse:                                                                   # cloth hanging out over the band / the belt
+        d = d - blouse * gauss(z - (hem + rib + 0.034), 0.030)
     if rib:
         d = d + 0.005 * gauss(z - (hem + rib), 0.007) - 0.002 * win(z, hem, hem + rib - 0.008, 0.004)           # the ribbed hem
     d = smax(d, hem - z, 0.004)
@@ -147,7 +163,9 @@ def top(p, b: Build, ease=0.010, sleeve_ease=None, hem=0.99, straight=0.0, neck_
     if v_neck:
         neck_hole = smin(neck_hole, cone(q, (0, -0.06, neck_z - 0.01), (0, -0.115, neck_z - v_neck), 0.03, 0.006), 0.02)
     d = smax(d, -smax(neck_hole, neck_z - 0.03 - v_neck - z, 0.01), 0.004)
-    d = smax(d, z - (neck_z + 0.012), 0.004)
+    # (cut off well above the neckline only: level with it, the cut sliced the shoulders' slope flat from the neck to the
+    # shoulder's point — every top had a hanger's square shoulders)
+    d = smax(d, z - (neck_z + 0.060), 0.004)
     return d
 
 
@@ -160,23 +178,24 @@ def hood(p):
     return d
 
 
-def collar(p, height=0.030, spread=0.045):
-    """A shirt's collar: a stand round the neck and two leaves folded down over it, open in front."""
+def collar(p, height=0.042, spread=0.055, at=1.503):
+    """A shirt's collar: a stand round the neck and two leaves folded down over it, open in front. (`at`: its ring's
+    height — over the shoulders' slope, which the shirt now follows up to the neck: lower, it was buried in the shirt.)"""
     q = _mirror(p)
-    ring_c = np.array((0, 0.022, 1.488))
+    ring_c = np.array((0, 0.022, at))
     r = np.hypot(q[..., 0], (q[..., 1] - ring_c[1]) * 1.04)
     band = np.maximum(np.abs(r - 0.064) - 0.0065, np.abs(q[..., 2] - (ring_c[2] - 0.011)) - (height * 0.5 + 0.011))   # down into the shirt's neck: no slot behind
-    leaf = np.maximum(np.abs(r - 0.072) - 0.0055, np.abs(q[..., 2] - (ring_c[2] - 0.004 - 0.016 * np.clip(-q[..., 1] / 0.06, 0, 1))) - height * 0.62)
+    leaf = np.maximum(np.abs(r - 0.076) - 0.0055, np.abs(q[..., 2] - (ring_c[2] - 0.004 - 0.016 * np.clip(-q[..., 1] / 0.06, 0, 1))) - height * 0.62)
     d = smin(band, leaf, 0.006)
-    half = 0.012 + spread * np.clip((1.49 - q[..., 2]) / 0.05, 0, 1)                    # the opening in front: a V widening downwards
-    gap = np.maximum(np.maximum(q[..., 0] - half, np.abs(q[..., 1] + 0.075) - 0.04), np.abs(q[..., 2] - 1.47) - 0.06)
+    half = 0.012 + spread * np.clip((at + 0.002 - q[..., 2]) / 0.05, 0, 1)                    # the opening in front: a V widening downwards
+    gap = np.maximum(np.maximum(q[..., 0] - half, np.abs(q[..., 1] + 0.075) - 0.04), np.abs(q[..., 2] - (at - 0.018)) - 0.06)
     return smax(d, -gap, 0.004)
 
 
-def vest(p, b: Build, ease=0.013, hem=1.013):
+def vest(p, b: Build, ease=0.020, hem=0.985):
     """A sleeveless utility vest over the shirt: armholes, a deep V, a zip's two edges. (Its neckline and hem end at
     other heights than the shirt's and the belt's: two caps in one plane would flicker.)"""
-    d = top(p, b, ease=ease, hem=hem, straight=0.45, neck_z=1.470, neck_r=0.076, folds=0.4, sleeves=False, v_neck=0.16)
+    d = top(p, b, ease=ease, hem=hem, straight=0.7, neck_z=1.470, neck_r=0.076, folds=0.4, sleeves=False, v_neck=0.16, armhole=0.100)
     q = _mirror(p)
     front = np.clip(-q[..., 1] * 20, 0, 1)
     d = d - 0.003 * gauss(q[..., 0] - 0.012, 0.006) * front * win(q[..., 2], hem, 1.30, 0.01)   # the zip's edge
@@ -199,85 +218,31 @@ def scarf(p):
 
 # --------------------------------------------------------------------------- hands
 
-# a finger: its name, the knuckle in the hand's frame (metres along the hand, towards the thumb), how it fans out from
-# the middle finger (radians, towards the thumb), its length, its radius, how much it is curled at rest
-FINGERS = (("index", 0.091, 0.029, 0.085, 0.072, 0.0095, 0.50), ("middle", 0.095, 0.009, 0.015, 0.080, 0.0098, 0.60),
-           ("ring", 0.091, -0.011, -0.065, 0.074, 0.0093, 0.72), ("little", 0.083, -0.029, -0.165, 0.058, 0.0083, 0.85))
-PHALANGES = (0.44, 0.30, 0.26)
-# the thumb: the joint at the wrist's side, the knuckle, the last joint, the tip (hand's frame) and the radii there
-THUMB = ((0.020, 0.030, 0.006), (0.052, 0.051, 0.015), (0.082, 0.060, 0.026), (0.105, 0.063, 0.036))
-THUMB_R = (0.0128, 0.0108, 0.0096, 0.0080)
-
-
 def hand_chains_local():
-    """Every finger as four points in the hand's frame (along, to the thumb, out of the palm): knuckle, two joints, tip.
-    {"thumb" | "index" | "middle" | "ring" | "little": [4 points]} — the skeleton's finger bones lie on them."""
-    out = {"thumb": [np.array(q, float) for q in THUMB]}
-    for name, a, t, fan, ln, _, c in FINGERS:
-        pts = [np.array((a, t, -0.001))]
-        bend = 0.20 * c
-        for share in PHALANGES:
-            flat = math.cos(bend) * ln * share
-            pts.append(pts[-1] + np.array((math.cos(fan) * flat, math.sin(fan) * flat, math.sin(bend) * ln * share)))
-            bend += 0.55 * c
-        out[name] = pts
-    return out
+    """Every finger as four points in the hand's frame (along, to the thumb, out of the palm): knuckle, two joints, tip
+    — humanlib/arm.py: the skeleton's finger bones lie on them."""
+    from . import arm as A
+    return A.hand_chains_local()
 
 
 def hand_chains():
     """The left hand's fingers in the world (the rest pose): {finger: [4 points]}."""
-    W, D, N, T = J["wrist"], B.HAND_D, B.HAND_N, B.HAND_T
-    return {k: [W + q[0] * D + q[1] * T + q[2] * N for q in pts] for k, pts in hand_chains_local().items()}
+    from . import arm as A
+    return A.hand_chains()
 
 
 def hand_frame(p):
     """Points of the world in the left hand's frame: along the hand, to the thumb, out of the palm."""
-    W, D, N, T = J["wrist"], B.HAND_D, B.HAND_N, B.HAND_T
-    return np.stack([(p - W) @ D, (p - W) @ T, (p - W) @ N], -1)
+    from . import arm as A
+    return A.hand_frame(p)
 
 
 def hand(p, female=False, curl=1.0):
-    """The left hand hanging loose: the wrist, a palm broad at the knuckles and narrow at the wrist with the two pads
-    of its heel, four fingers of their own lengths fanning from an arc of knuckles, half curled, each with its joints,
-    and the thumb turned in over the palm. A woman's hand is finer (the joints are where a man's are: one skeleton)."""
-    lq = hand_frame(p)
-    g = 0.88 if female else 1.0                                           # the girth of fingers and palm
-
-    def at(a, t, n):
-        return np.array((a, t, n), float)
-    # the palm: a slab that narrows to the wrist
-    wq = lq.copy()
-    wq[..., 1] = lq[..., 1] / (np.clip(0.74 + 0.26 * lq[..., 0] / 0.085, 0.74, 1.02) * (0.94 if female else 1.0))
-    d = box(wq, at(0.050, 0.000, 0.000), (0.036, 0.030, 0.0105 * g), 0.0104)
-    d = smin(d, ell(lq, at(0.050, 0.000, -0.004), (0.046, 0.034 * g, 0.0105 * g)), 0.012)                       # the back of the hand: a little domed
-    d = smin(d, cone(lq, at(-0.034, 0.0, 0.0), at(0.008, 0.0, 0.0), 0.0255 * g, 0.0245 * g, flat=(2, 0.70)), 0.014)   # the wrist
-    d = smin(d, ell(lq, at(0.030, 0.024, 0.009), (0.029, 0.017, 0.0125 * g)), 0.010)                            # the ball of the thumb
-    d = smin(d, ell(lq, at(0.034, -0.027, 0.007), (0.031, 0.011, 0.0105 * g)), 0.010)                           # the heel of the hand
-    d = smin(d, ell(lq, at(0.081, 0.000, 0.005), (0.013, 0.033, 0.0062 * g)), 0.012)                            # the pads under the fingers
-    chains = hand_chains_local()
-    fingers = None
-    for name, _, _, _, _, r, _ in FINGERS:
-        pts = chains[name]
-        r = r * g
-        radii = (r, r * 0.94, r * 0.87, r * 0.76)
-        f = None
-        for i in range(3):
-            seg = cone(lq, pts[i], pts[i + 1], radii[i], radii[i + 1])
-            f = seg if f is None else smin(f, seg, 0.004)
-        for i in (1, 2):
-            f = smin(f, ell(lq, pts[i] + at(0, 0, -0.0006), (radii[i] * 0.93,) * 3), 0.004)                       # the joints: a hint of knuckle on the back (fuller, they read as beads on a string)
-        f = smin(f, ell(lq, pts[0] + at(-0.002, 0.0, -0.0045), (0.0115, 0.0098 * g, 0.0080)), 0.005)             # the knuckle
-        fingers = f if fingers is None else np.minimum(fingers, f)       # (fingers do not melt into each other)
-    d = smin(d, fingers, 0.0045)
-    th = chains["thumb"]
-    t_ = None
-    for i in range(3):
-        seg = cone(lq, th[i], th[i + 1], THUMB_R[i] * g, THUMB_R[i + 1] * g)
-        t_ = seg if t_ is None else smin(t_, seg, 0.003)
-    t_ = smin(t_, ell(lq, th[2] + at(0, 0.001, 0), (THUMB_R[2] * g * 1.04,) * 3), 0.003)
-    d = smin(d, t_, 0.007)
-    d = smin(d, ell(lq, at(0.058, 0.033, 0.007), (0.018, 0.012, 0.0055)), 0.008)                                 # the web between thumb and palm
-    return d
+    """The left hand hanging loose, by its anatomy (humanlib/arm.py: metacarpals and phalanges of measured lengths, the
+    knuckles on their arc and arch, pads on the palm's side, the thumb's first bone inside its ball). A woman's hand is
+    finer (the joints are where a man's are: one skeleton)."""
+    from . import arm as A
+    return A.hand(p, 0.90 if female else 1.0)
 
 
 def forearm_skin(p, b: Build, hand_female=False, to=0.42):

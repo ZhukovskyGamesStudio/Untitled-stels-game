@@ -83,32 +83,39 @@ namespace Stealth.EditorTools
                     PlayerLooks.Paint(go.transform, (int)dept, dept);
                     rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                     rig.Animator.Rebind();
-                    rig.Pose(shot.Speed, shot.Crouch, false, 0f);
-                    rig.Settle();
-                    rig.Animator.SetFloat("Speed", shot.Speed);
-                    for (float t = 0f; t < 0.9f; t += 1f / 30f) rig.Animator.Update(1f / 30f);
-                    // as PlayerController.UpdateOwnLook and HumanRig.FirstPerson do
+                    // as PlayerController.UpdateOwnLook and UpdateRig do: no head, the body under the eyes, its own right
+                    // hand round what the view holds (HumanRig.Grip)
                     var eyes = new Vector3(0f, shot.Eyes, 0f);
                     foreach (var r in go.GetComponentsInChildren<Renderer>(true))
                     {
                         if (r == rig.OwnSkin) r.enabled = true;
                         else if (HumanMath.OnTheHead(r.name) || r == rig.Skin) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
                     }
-                    rig.Hips.position += HumanMath.OwnShift(eyes, rig.HeadBone.position, Vector3.forward, 1f, planted: true);
                     bool holds = shot.Torch || shot.Item >= 0;
-                    if (holds) rig.Animator.GetBoneTransform(HumanBodyBones.RightUpperArm).localScale = Vector3.one * 1e-4f;
                     var head = new GameObject("Head").transform;
                     head.SetPositionAndRotation(eyes, Quaternion.Euler(shot.Pitch, 0f, 0f));
                     cam.transform.SetPositionAndRotation(head.position, head.rotation);
+                    Transform anchor = null;
                     if (holds)
                     {
                         var at = shot.Torch ? player.ViewFlashlight.transform : player.HeldThing.transform.parent;
-                        var anchor = new GameObject("Anchor").transform;
+                        anchor = new GameObject("Anchor").transform;
                         anchor.SetParent(head, false);
                         anchor.SetLocalPositionAndRotation(at.localPosition, at.localRotation);
-                        bool cup = shot.Item >= 0 && ItemCatalog.HeldPoseOf(shot.Item).Compact;
-                        var arm = Object.Instantiate(cup ? rig.ViewCup : rig.ViewFist, anchor, false);
-                        PlayerLooks.Paint(arm.transform, (int)dept, dept);
+                    }
+                    rig.Eyes = head;
+                    rig.Grip = anchor;
+                    rig.Cupped = shot.Item >= 0 && ItemCatalog.HeldPoseOf(shot.Item).Compact;
+                    rig.Pose(shot.Speed, shot.Crouch, false, shot.Pitch, holding: holds);
+                    rig.Settle();
+                    rig.Animator.SetFloat("Speed", shot.Speed);
+                    for (float t = 0f; t < 0.9f; t += 1f / 30f)
+                    {
+                        rig.Animator.Update(1f / 30f);
+                        rig.AfterAnimation();
+                    }
+                    if (holds)
+                    {
                         if (shot.Torch)
                         {
                             var torch = Object.Instantiate(player.ViewFlashlight, head, false);

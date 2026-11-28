@@ -127,7 +127,7 @@ namespace Stealth.EditorTools
                     rig.Pose(shot.Speed, shot.Crouch, shot.Down, 0f, shot.Sit, shot.Pose, shot.Climb, shot.Hold);
                     rig.Settle();
                     animator.SetFloat("Speed", shot.Speed);
-                    animator.SetFloat("ClimbSpeed", shot.Climb);
+                    animator.SetFloat("ClimbPhase", shot.Climb);
                     // the take runs a while (blends settle), a frame at a time so the IK passes run too
                     for (float t = 0f; t < shot.Time; t += 1f / 30f) animator.Update(1f / 30f);
                     // the thing in the palm, held the way the game holds it (PlayerController.HeldLocal under the anchor that

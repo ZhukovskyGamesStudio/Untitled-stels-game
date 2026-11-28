@@ -42,7 +42,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from humanlib import anim, body, build, cards, clothes, face, sdf, view  # noqa: E402
+from humanlib import arm, anim, body, build, cards, clothes, cloth, face, sdf, trunk, view  # noqa: E402
 from humanlib.body import Build, J  # noqa: E402
 from humanlib.build import Piece  # noqa: E402
 from humanlib.sdf import cone, ell, gauss, smax, smin, win  # noqa: E402
@@ -69,21 +69,21 @@ def H(p):
 BUILDS = {
     "backend": Build(shoulders=0.97, chest=0.95, waist=0.93, limbs=0.92),
     "qa": Build(shoulders=0.88, chest=0.88, waist=0.80, hips=1.10, limbs=0.86, neck=0.84, bust=0.008, soft=0.6),
-    "sysadmin": Build(shoulders=1.08, chest=1.10, waist=1.22, belly=0.045, hips=1.08, limbs=1.14, neck=1.12, soft=0.7),
+    "sysadmin": Build(shoulders=1.08, chest=1.10, waist=1.28, belly=0.065, hips=1.10, limbs=1.14, neck=1.12, soft=0.7),
     "designer": Build(shoulders=0.87, chest=0.86, waist=0.76, hips=1.05, limbs=0.80, neck=0.82, bust=0.006, soft=0.5),
     "scientist": Build(),
 }
 # what each wears: the top's cut, trousers and shoes (colours are linear RGB)
 OUTFITS = {
-    "backend": dict(top=dict(ease=0.015, sleeve_ease=0.012, hem=0.965, straight=0.75, neck_z=1.498, neck_r=0.072, rib=0.045), hood=True,
+    "backend": dict(top=dict(ease=0.017, sleeve_ease=0.012, hem=0.965, straight=0.75, neck_z=1.498, neck_r=0.072, rib=0.045, blouse=0.015, stack=1.0, loose=0.007), hood=True, cloth=True,
                     trousers=(0.10, 0.14, 0.24), taper=0.0, shoe="sneaker", shoe_colour=(0.78, 0.78, 0.76), sole=(0.85, 0.85, 0.83)),
-    "qa": dict(top=dict(ease=0.007, sleeve_ease=0.008, hem=1.032, straight=0.15, neck_z=1.482, neck_r=0.062, folds=0.8), collar=True, tucked=True,
-               trousers=(0.085, 0.085, 0.10), taper=0.014, shoe="flat", shoe_colour=(0.05, 0.045, 0.045), sole=(0.03, 0.03, 0.03)),
-    "sysadmin": dict(top=dict(ease=0.008, sleeve_ease=0.010, hem=1.032, straight=0.3, neck_z=1.482, neck_r=0.066, cuff_t=0.46, rib=0.03), vest=True, collar=True,
+    "qa": dict(top=dict(ease=0.009, sleeve_ease=0.008, hem=1.032, straight=0.25, neck_z=1.482, neck_r=0.062, folds=0.8, blouse=0.009, stack=0.4, loose=0.003), collar=True, tucked=True,
+               trousers=(0.085, 0.085, 0.10), taper=0.014, trouser_stack=0.25, crease=1.0, shoe="flat", shoe_colour=(0.05, 0.045, 0.045), sole=(0.03, 0.03, 0.03)),
+    "sysadmin": dict(top=dict(ease=0.010, sleeve_ease=0.010, hem=1.032, straight=0.3, neck_z=1.482, neck_r=0.066, cuff_t=0.46, rib=0.03, loose=0.004), vest=True, collar=True, trouser_stack=0.6,
                      tucked=True, shirt=(0.42, 0.47, 0.52), trousers=(0.17, 0.16, 0.12), taper=-0.006, cargo=True, trouser_ease=0.014, shoe="boot", shoe_colour=(0.16, 0.10, 0.06),
                      sole=(0.04, 0.035, 0.03)),
-    "designer": dict(top=dict(ease=0.014, sleeve_ease=0.012, hem=0.985, straight=0.5, neck_z=1.486, neck_r=0.066, rib=0.035, folds=0.8),
-                     trousers=(0.045, 0.045, 0.05), taper=-0.020, trouser_hem=0.125, shoe="sneaker", shoe_colour=(0.60, 0.16, 0.14), sole=(0.88, 0.87, 0.84)),
+    "designer": dict(top=dict(ease=0.016, sleeve_ease=0.012, hem=0.985, straight=0.6, neck_z=1.486, neck_r=0.066, rib=0.035, folds=0.8, blouse=0.011, stack=0.7, loose=0.005),
+                     trousers=(0.045, 0.045, 0.05), taper=-0.046, trouser_stack=0.0, trouser_hem=0.125, shoe="sneaker", shoe_colour=(0.60, 0.16, 0.14), sole=(0.88, 0.87, 0.84)),
     "scientist": dict(top=dict(ease=0.008, sleeve_ease=0.009, hem=1.032, straight=0.2, neck_z=1.482, neck_r=0.064), collar=True, tucked=True, coat=True,
                       trousers=(0.12, 0.13, 0.15), taper=0.0, shoe="flat", shoe_colour=(0.07, 0.06, 0.05), sole=(0.03, 0.03, 0.03)),
 }
@@ -220,6 +220,8 @@ class Who:
     """A person the pieces are made for: their build, face and colours (an item made for one fits their body only)."""
     def __init__(self, who):
         self.who, self.person, self.b = who, face.PEOPLE[who], BUILDS[who]
+        global FIGURE
+        FIGURE = self.b                                                 # (assemble skins the shoulders by this build's forms)
         self.f = self.person.face
         f = self.f
         self.head_f = lambda p: face.head_with_ears(H(p), f) * HEAD_S
@@ -378,7 +380,7 @@ def item_beard(c, worn):
 
 def trousers_of(c, o):
     waist = 1.040
-    return (lambda p: clothes.trousers(p, c.b, ease=o.get("trouser_ease", 0.009), hem=o.get("trouser_hem", 0.075 if o["shoe"] != "boot" else 0.10),
+    return (lambda p: clothes.trousers(p, c.b, ease=o.get("trouser_ease", 0.009), hem=o.get("trouser_hem", 0.075 if o["shoe"] != "boot" else 0.10), stack=o.get("trouser_stack", 1.0), crease=o.get("crease", 0.0),
                                        waist=waist, taper=o["taper"], cargo=o.get("cargo", False))), waist
 
 
@@ -431,6 +433,15 @@ def top_of(c, o, origin):
     b = c.b
     top_f = lambda p: clothes.top(p, b, **o["top"])
     garment_f = top_f
+    arms = both("shoulder", "upper_arm", "forearm")
+    if o.get("cloth"):
+        # real cloth, hung on this body by simulation (humanlib/cloth.py): the garment, its hood, drawstrings and the
+        # team's armband — each lying on the hung cloth
+        made = cloth.hoodie(b, K)
+        return [Piece("top", "BodyClothes", "outfit", made["top"], 3400, TORSO + ["neck"] + arms),
+                Piece("hood", "BodyClothes", "outfit", made["hood"], 520, ["chest", "neck", "spine"]),
+                Piece("strings", "Outfit", "outfit", made["strings"], 160, ["chest", "spine"]),
+                Piece("armband", "AccentBand", "outfit", made["armband"], 300, TORSO + ["neck"] + arms)], garment_f
     if o.get("collar"):
         top_f_plain = top_f
         top_f = lambda p: smin(top_f_plain(p), clothes.collar(p), 0.004)
@@ -475,7 +486,7 @@ def item_top(origin):
     def make(c, worn):
         o = OUTFITS[origin]
         pieces, surface = top_of(c, o, origin)
-        if origin == "backend":
+        if origin == "backend" and not o.get("cloth"):
             def strings_f(p):                                                    # the hoodie's drawstrings
                 d = np.minimum(*[np.hypot(p[..., 0] - np.interp(p[..., 2], [1.31, 1.467], [s * 0.034, s * 0.026]), 0) for s in (1, -1)])
                 z = p[..., 2]
@@ -855,6 +866,9 @@ def clothes_edge(q):
 
 # --------------------------------------------------------------------------- assembling the game model
 
+FIGURE = None                                   # the build of the person being made (Who)
+
+
 def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048))):
     """Cuts every piece to its budget, unwraps and packs the atlases, bakes, skins and joins the parts. Returns the rig
     and the game's part objects."""
@@ -880,6 +894,7 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048))):
     seg = {n: (np.array(a), np.array(b)) for n, (a, b) in bones.items()}
     parts = {}
     for p in pieces:
+        p.lo.vertex_groups.clear()                      # (a sculpt's own groups — the cloth's elastic bands — are not bones: a fifth weight)
         for name in bones:
             p.lo.vertex_groups.new(name=name)
         pts = sdf.points_of(p.lo)
@@ -887,8 +902,20 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048))):
             w = cuff_weights(pts, hand_weights(pts, p.name[-1]), seg, p.name[-1])
         elif p.name == "head":                          # (the face with the head alone)
             w = head_weights(pts)
+        elif any(n.startswith("shoulder.") for n in p.bones):          # (what lies on the shoulders: by the forms, humanlib/trunk.py)
+            w = trunk.weights(pts, seg, RADIUS, FIGURE, bones=p.bones)
         else:
             w = build.weights(pts, seg, p.bones, RADIUS)
+        for sd in "LR":                                 # (skin, a sleeve, a cuff: the forearm's share goes down its twist bones)
+            w = arm.twist_split(w, pts, sd)
+        # (four bones a vertex, counted: "the four strongest" by a threshold keeps a fifth where two weights tie)
+        names = sorted(w)
+        m = np.stack([np.asarray(w[n], float) for n in names], 1)
+        if m.shape[1] > 4:
+            drop = np.argsort(m, axis=1)[:, :-4]
+            np.put_along_axis(m, drop, 0.0, axis=1)
+            m /= np.maximum(m.sum(1, keepdims=True), 1e-12)
+            w = {n: m[:, i] for i, n in enumerate(names)}
         build.assign(p.lo, w)
         parts.setdefault(p.part if p.slot is None else f"{p.part}.{p.slot}", []).append(p.lo)     # (an item's: "<part>.<slot>", the wardrobe's handle)
     out = []

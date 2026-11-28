@@ -147,10 +147,11 @@ def unwrap(piece, angle=None):
     uv.foreach_set("uv", (co * scale).ravel())
 
 
-def pack(pieces, size):
-    """Packs the islands of several game meshes into one square of size texels, 16 texels apart (the bake's margins,
-    6 texels, must not reach a neighbour): the meshes are joined for the packing and split again."""
-    margin = 16.0 / size
+def pack(pieces, size, gap=16.0):
+    """Packs the islands of several game meshes into one square of size texels, `gap` texels apart (the bake's margins,
+    6 texels, must not reach a neighbour): the meshes are joined for the packing and split again. Many small islands
+    with a wide gap shrink to nothing (a hand's fingers in a 512 atlas baked no texel at all): mind the fill."""
+    margin = gap / size
     los = [p.lo for p in pieces]
     counts = [len(o.data.loops) for o in los]
     # (pack_islands works on the edit mesh of all selected objects at once)
@@ -211,7 +212,7 @@ def _emit_material(attribute):
     return mat
 
 
-def bake(pieces, size, path, name, ray=0.012, ao_samples=24):
+def bake(pieces, size, path, name, ray=0.012, ao_samples=24, margin=6):
     """Bakes every piece's dense sculpt onto its game mesh into one atlas and writes <path>/<name>_base.png (the painted
     colour with a share of the occlusion in it), _normal.png (tangent space, OpenGL) and _mask.png (G occlusion,
     A smoothness: URP's metallic-gloss and occlusion maps in one)."""
@@ -226,7 +227,7 @@ def bake(pieces, size, path, name, ray=0.012, ao_samples=24):
     bk.max_ray_distance = ray * 2
     # the margin a piece's bake spills over its islands' edges: less than half the gap the packing leaves (16 texels, see
     # pack), or a piece baked later paints over its neighbour (an eye's margin coloured a cheek grey beside the nose)
-    bk.margin = 6
+    bk.margin = margin
     bk.margin_type = "EXTEND"
     bk.use_clear = False
     bk.normal_space = "TANGENT"
@@ -462,8 +463,9 @@ def orient_like(lo, hi):
         part[c] = k
     volume = np.zeros(len(comps))
     for poly in lo.data.polygons:
-        a, b_, c = (pts[i] for i in poly.vertices)
-        volume[part[poly.vertices[0]]] += a @ np.cross(b_, c) / 6.0
+        vs = [pts[i] for i in poly.vertices]
+        for b_, c in zip(vs[1:], vs[2:]):               # (a fan: the cleaning leaves a quad now and then)
+            volume[part[poly.vertices[0]]] += vs[0] @ np.cross(b_, c) / 6.0
     inside_out = {k for k in range(len(comps)) if volume[k] < 0}
     if inside_out:
         bm = bmesh.new()

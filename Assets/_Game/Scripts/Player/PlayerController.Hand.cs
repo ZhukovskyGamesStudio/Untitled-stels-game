@@ -159,8 +159,9 @@ namespace Stealth.Player
                 shape = Items.ItemCatalog.StartItems[Mathf.Clamp(LoadoutItem, 0, Items.ItemCatalog.StartItems.Length - 1)];
                 color = Items.ItemCatalog.FreshColor(shape, 0);
             }
-            else if (hand >= 0 && !Downed && !InHatch && UsingTerminal == null && SeatIndex < 0)
+            else if (hand >= 0 && !Downed && !InHatch && UsingTerminal == null && SeatIndex < 0 && Pose != BodyPose.Ladder)
             {
+                // (not on a ladder: both hands are on its rungs)
                 var e = inv.Items[hand];
                 if (e.Shape != Items.ItemCatalog.Flashlight && e.Shape != Items.ItemCatalog.ShelterMap) { shape = e.Shape; color = e.Color; }
             }
@@ -300,7 +301,8 @@ namespace Stealth.Player
             {
                 var inv = GetComponent<PlayerInventory>();
                 int hand = inv != null ? inv.HandIndex() : -1;
-                bool show = IsOwner && hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.Flashlight && !Downed && !InHatch && UsingTerminal == null;
+                bool show = IsOwner && hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.Flashlight && !Downed && !InHatch && UsingTerminal == null
+                            && Pose != BodyPose.Ladder;
                 if (ViewFlashlight.activeSelf != show) ViewFlashlight.SetActive(show);
             }
             if (EyeGlow != null)

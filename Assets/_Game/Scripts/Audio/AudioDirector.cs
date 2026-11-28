@@ -291,10 +291,10 @@ namespace Stealth.Audio
                 if (p.Pose == Stealth.Player.BodyPose.Ladder)
                 {
                     // on a ladder: a boot on the rung as the climber's foot gets there, the soft pat of a hand as it
-                    // closes on its own — by the body's own take, not by the metres (softer on the way down)
-                    float phase = p.ClimbPhase;
+                    // closes on its own — by where the body's limbs are on the rungs (softer on the way down)
+                    float phase = p.ClimbFeet;
                     if (!w.Climbing) { w.Climb = phase; w.Climbing = true; }
-                    var (feet, hands) = Stealth.Player.HumanMath.ClimbContacts(w.Climb, phase);
+                    var (feet, hands) = Stealth.Player.ClimbRules.Contacts(w.Climb, phase, p.BodySize);
                     float way = phase < w.Climb ? m_Mix.LadderDown : 1f;
                     w.Climb = phase;
                     for (; feet > 0; feet--)

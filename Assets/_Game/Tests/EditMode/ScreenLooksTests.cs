@@ -240,24 +240,29 @@ namespace Stealth.Tests
             Assert.Greater(sat.z, head.z + HumanMath.OwnBackBusy, "the view ahead of the sitting head");
             Assert.Greater(sat.y, head.y, "and over it");
             Assert.Less((sat - head).magnitude, 0.4f, "but by the head, not where a standing one's eyes would be");
-            // each person's own view: a skin without a head, an arm for a long thing and one for a compact one
+            // each person's own view is his own body without its head: the head's skin is a part of its own, or (an older
+            // person, head and hands in one part) a copy of the skin without the head stands in; no arm is made for the view
             foreach (var human in Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans)
             {
                 var rig = human.GetComponent<HumanRig>();
                 Assert.IsNotNull(rig.Skin, human.name);
+                if (rig.HeadAlone)
+                {
+                    Assert.IsNull(rig.OwnSkin, $"{human.name}: nothing stands in for a head that is a part of its own");
+                    var arms = human.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r => r.name == "AccentHeadArms");
+                    Assert.IsNotNull(arms, $"{human.name}: the arms' own part");
+                    Assert.IsTrue(arms.enabled);
+                    Assert.IsTrue(arms.bones.Any(b => b != null && b.name == "index.2.R"), $"{human.name}: the hands are on it");
+                    Assert.Less(rig.Skin.sharedMesh.bounds.size.x, 0.5f, $"{human.name}: the head's part is a head, no arms on it");
+                    Assert.Greater(arms.sharedMesh.bounds.size.x, 0.8f, $"{human.name}: both arms");
+                    continue;
+                }
                 Assert.IsNotNull(rig.OwnSkin, human.name);
                 Assert.IsFalse(rig.OwnSkin.enabled, "only its owner sees it");
                 Assert.Less(rig.OwnSkin.sharedMesh.triangles.Length, rig.Skin.sharedMesh.triangles.Length * 0.75f, $"{human.name}: the head is cut out");
                 Assert.Greater(rig.OwnSkin.sharedMesh.triangles.Length, 3000, $"{human.name}: the hands are not");
-                foreach (var arm in new[] { rig.ViewFist, rig.ViewCup })
-                {
-                    Assert.IsNotNull(arm, human.name);
-                    var b = new Bounds();
-                    foreach (var f in arm.GetComponentsInChildren<MeshFilter>()) b.Encapsulate(f.sharedMesh.bounds);
-                    Assert.That(b.size.magnitude, Is.InRange(0.3f, 0.9f), $"{arm.name}: an arm");
-                    Assert.IsTrue(arm.GetComponentsInChildren<Transform>().Any(t => t.name == "AccentHead"), $"{arm.name}: its hand");
-                }
             }
+            Assert.IsEmpty(AssetDatabase.FindAssets("ViewArm_", new[] { "Assets/_Game/Prefabs/Player" }), "the view has no arm of its own any more");
             // his own flashlight leaves his own body out
             var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab").GetComponent<PlayerController>();
             Assert.AreEqual("OwnBody", LayerMask.LayerToName(PlayerController.OwnBodyLayer));
