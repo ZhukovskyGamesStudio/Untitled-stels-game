@@ -534,6 +534,12 @@ namespace Stealth.EditorTools
             hud.QuotaLabel = Ink(R(quota, "Count", TopRight, TopRight, new Vector2(-14, -36), new Vector2(84, 22)), "0 / 100", 16, TextAnchor.MiddleRight, Face.Mono);
             hud.QuotaLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
             hud.QuotaBar = PaperBar(quota, "Bar", TopLeft, TopLeft, new Vector2(34, -41), new Vector2(166, 12), UiPalette.MarkOrange);
+            // a tick at what each way on costs (GameHUD.ShowFuelTicks places copies along the bar, over the fill)
+            var tick = R(hud.QuotaBar.Fill.parent, "Tick", new Vector2(0f, 0f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2f, 0f));
+            tick.anchorMax = new Vector2(0f, 1f);
+            hud.FuelTick = Img(tick, UiPalette.Ink);
+            hud.FuelTick.raycastTarget = false;
+            tick.gameObject.SetActive(false);
             hud.GainRect = R(quota, "Gain", TopLeft, Left, new Vector2(GameHUD.GainX, GameHUD.GainY), new Vector2(120, 30));
             hud.GainLabel = WorldTxt(hud.GainRect, "+20", 24, TextAnchor.MiddleLeft, Face.Mono, UiPalette.Exit);
             BuildHouseClock(hud, column);

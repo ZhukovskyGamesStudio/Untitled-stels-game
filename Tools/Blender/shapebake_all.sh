@@ -8,7 +8,7 @@ set -u
 cd "$(dirname "$0")/../.."
 BLENDER="${BLENDER:-C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe}"
 SCRIPTS=("$@")
-[ ${#SCRIPTS[@]} -eq 0 ] && SCRIPTS=(rooms2_work rooms2_tech rooms2_home rooms2_body rooms2_fun rooms2_special rooms_paper rooms_fit rooms_fun rooms_wet hospital garage apartments poi)
+[ ${#SCRIPTS[@]} -eq 0 ] && SCRIPTS=(rooms2_work rooms2_tech rooms2_home rooms2_body rooms2_fun rooms2_special rooms_paper rooms_fit rooms_fun rooms_wet hospital garage apartments poi kitchen)
 mkdir -p Logs/shapebake
 run() {
     local s=$1

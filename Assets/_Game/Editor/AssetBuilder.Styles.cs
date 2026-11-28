@@ -172,6 +172,9 @@ namespace Stealth.EditorTools
             // Linus crawling in a duct: the team sees where he is, in pale blue
             AddXray(MaterialsDir + "/FX/MuleXray.mat", "MuleXray", new[] { "MuleXrayVisible", "MuleXray", "MuleXrayOutline", "MuleXrayFill" },
                 Stealth.Game.StorageBotAnimator.XrayLayer, new Color(0.35f, 0.75f, 1f, 0.34f), new Color(0.55f, 0.88f, 1f, 1f));
+            // Linus on his way to a call (floor or duct): green, so the team sees him coming
+            AddXray(MaterialsDir + "/FX/MuleCalledXray.mat", "MuleCalledXray", new[] { "MuleCalledVisible", "MuleCalled", "MuleCalledOutline", "MuleCalledFill" },
+                Stealth.Game.StorageBotAnimator.CalledLayer, new Color(0.3f, 1f, 0.45f, 0.34f), new Color(0.5f, 1f, 0.6f, 1f));
         }
 
         /// <summary>
@@ -534,6 +537,7 @@ namespace Stealth.EditorTools
                     // their middle, with a pool of light on the ceiling round the fixture
                     s.World.LampGlow = 0.12f; s.World.CeilingGlow = 1f;
                     s.World.LampPool = 1f; // …and most of their light goes down: pools under the lamps, dimmer walls between
+                    s.World.FinishWear = 1f; // the rooms' own finishes are handled and scuffed like the things in them
                     s.World.EyeGlow = 0.09f; s.World.EyeGlowRange = 3.2f; // what is right before the player is never pitch black
                     s.World.Sky = DerelictSky(); // a dead city under toxic clouds, above the gas
                     var p = s.Palette;

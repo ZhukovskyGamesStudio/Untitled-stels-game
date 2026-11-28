@@ -32,6 +32,33 @@ namespace Stealth.Enemies
             return true;
         }
 
+        /// <summary>
+        /// How far a lidar's laser line goes before something solid stops it: the nearest wall, slab, furniture part or
+        /// door leaf (as the leaves stand — their colliders are off while a door moves). Players do not stop it (their feet
+        /// are what it looks for), nor does the device itself. Nearest hit after nearest hit, never a buffer of all hits:
+        /// a line past a dozen furniture parts used to drop the wall's hit from a full buffer and run on through the wall.
+        /// </summary>
+        public static float BeamLength(Vector3 start, Vector3 dir, float range, Transform self)
+        {
+            const float Step = 0.01f;
+            float travelled = 0f;
+            int k = 0;
+            for (; k < MaxPasses && travelled < range; k++)
+            {
+                var from = start + dir * travelled;
+                if (!Physics.Raycast(from, dir, out var hit, range - travelled, SightMask, QueryTriggerInteraction.Ignore)) break;
+                var c = hit.collider;
+                bool passes = c.GetComponentInParent<IIntruder>() != null || (self != null && c.transform.IsChildOf(self));
+                if (!passes) { range = travelled + hit.distance; break; }
+                travelled += hit.distance + Step;   // on past the body, from just beyond where the line met it
+            }
+            if (k == MaxPasses) range = Mathf.Min(range, travelled); // (out of passes: end where it got, never run on through a wall)
+            return AutoDoor.Clip(start, dir, range);
+        }
+
+        /// <summary>How many bodies a laser line may pass before it is cut where it got.</summary>
+        const int MaxPasses = 64;
+
         /// <summary>A wall, a slab or a shut door stands between two points (furniture and bodies do not count).</summary>
         public static bool WallBetween(Vector3 from, Vector3 to)
         {
@@ -181,6 +208,7 @@ namespace Stealth.Enemies
         /// </summary>
         public static float IlluminationOf(IIntruder p)
         {
+            if (Stealth.Game.DevFlags.BlindRobots) return 0f;
             int frame = Time.frameCount;
             if (s_LightCache.TryGetValue(p, out var c) && c.frame == frame) return c.light;
             var s = Tuning.Perception.Illumination;
@@ -226,6 +254,7 @@ namespace Stealth.Enemies
         /// </summary>
         public static float Exposure(Vector3 eye, IIntruder p)
         {
+            if (Stealth.Game.DevFlags.BlindRobots) return 0f;
             BodySamples(p.Position, p.Height, eye, s_Samples);
             int seen = 0;
             foreach (var point in s_Samples)

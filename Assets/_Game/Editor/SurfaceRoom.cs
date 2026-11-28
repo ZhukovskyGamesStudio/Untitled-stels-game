@@ -46,6 +46,7 @@ namespace Stealth.EditorTools
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = style.World.Ambient;
             RenderSettings.reflectionIntensity = 0f; // as in the game
+            Shader.SetGlobalFloat(VisualStyles.FinishWearId, style.World.FinishWear); // (the kit's finishes as worn as the style has them)
             static Material Lit(Color c, float smooth, Color? glow = null)
             {
                 var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
@@ -87,15 +88,18 @@ namespace Stealth.EditorTools
                 faces.Add((g.GetComponent<MeshRenderer>(), kit, flat));
             }
             var beige = new Color(0.62f, 0.55f, 0.47f);
+            // KITCHEN=1: the hospital's staff kitchen instead of the office (its run of sink, cooker, worktop and fridge under
+            // the wall cupboards, the hospital's finishes) — the benchmark of the rendering work; OPEN=1: its doors open
+            bool kitchen = System.Environment.GetEnvironmentVariable("KITCHEN") == "1";
             // WALL=Real_Brick: the walls in another finish; PARALLAX=0: its relief without depth, to set the two side by side
-            string wallKit = System.Environment.GetEnvironmentVariable("WALL") ?? "Real_BeigeWall";
+            string wallKit = System.Environment.GetEnvironmentVariable("WALL") ?? (kitchen ? "Clinic_Wall" : "Real_BeigeWall");
             Face(new Vector3(0f, 1.375f, -2.94f), Vector3.forward, 7f, 2.75f, wallKit, beige);
             Face(new Vector3(0f, 1.375f, 2.94f), Vector3.back, 7f, 2.75f, wallKit, beige);
             Face(new Vector3(-3.44f, 1.375f, 0f), Vector3.right, 6f, 2.75f, wallKit, beige);
             Face(new Vector3(3.44f, 1.375f, 0f), Vector3.left, 6f, 2.75f, wallKit, beige);
-            Face(new Vector3(0f, 2.75f, 0f), Vector3.down, 7f, 6f, "Real_CeilingTiles", new Color(0.48f, 0.43f, 0.4f));
+            Face(new Vector3(0f, 2.75f, 0f), Vector3.down, 7f, 6f, kitchen ? "Clinic_Ceiling" : "Real_CeilingTiles", new Color(0.48f, 0.43f, 0.4f));
             var wall = Lit(new Color(0.55f, 0.53f, 0.49f), 0.15f);
-            Box(new Vector3(0f, -0.05f, 0f), new Vector3(7f, 0.1f, 6f), AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Data/Styles/Kit/Real_Laminate.mat"));
+            Box(new Vector3(0f, -0.05f, 0f), new Vector3(7f, 0.1f, 6f), AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Data/Styles/Kit/{(kitchen ? "Clinic_Floor" : "Real_Laminate")}.mat"));
             Box(new Vector3(0f, 3.05f, 0f), new Vector3(7f, 0.1f, 6f), Lit(new Color(0.7f, 0.7f, 0.68f), 0.1f));
             Box(new Vector3(0f, 1.5f, -3f), new Vector3(7f, 3f, 0.1f), wall);
             Box(new Vector3(0f, 1.5f, 3f), new Vector3(7f, 3f, 0.1f), wall);
@@ -274,11 +278,71 @@ namespace Stealth.EditorTools
             string[] only = System.Environment.GetEnvironmentVariable("VIEWS")?.Split(',');
             string onlyHouse = System.Environment.GetEnvironmentVariable("HOUSE");
             bool split = System.Environment.GetEnvironmentVariable("SPLIT") == "1";
-            foreach (var (house, kind) in new[] { ("office", HouseKind.Office), ("facility", HouseKind.Abandoned) })
-                foreach (bool after in new[] { false, true })
+            foreach (var (house, kind) in kitchen ? new[] { ("hospital", HouseKind.Hospital) } : new[] { ("office", HouseKind.Office), ("facility", HouseKind.Abandoned) })
+                foreach (bool after in kitchen ? new[] { true } : new[] { false, true })
                 {
                     if (onlyHouse != null && (house != onlyHouse || !after)) continue;
                     var made = new List<GameObject>();
+                    if (kitchen)
+                    {
+                        foreach (var (r, kit, flat) in faces) r.sharedMaterial = Kit(kit);
+                        // the run along the back wall, as Furnisher lays it (Option.Biggest), each piece pushed back to the wall
+                        void Run(string p, float x, float y = 0f)
+                        {
+                            var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{p}.prefab"));
+                            foreach (var v in go.GetComponentsInChildren<PropVariants>(true))
+                            {
+                                v.Dress(7);
+                                foreach (var r in v.Own) if (r != null) r.enabled = false;
+                            }
+                            foreach (var l in go.GetComponentsInChildren<Light>(true)) l.enabled = false;
+                            SurfaceSheet.Dress(go, config, style, config.LookOf(kind), true);
+                            if (System.Environment.GetEnvironmentVariable("SHAPES") != "0") ShapeMaps.Tag(go, config.Shapes);
+                            go.transform.position = new Vector3(x, y, 0f);
+                            var b = new Bounds(go.transform.position, Vector3.zero);
+                            foreach (var r in go.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
+                            go.transform.position += Vector3.forward * (-2.92f - b.min.z);
+                            if (System.Environment.GetEnvironmentVariable("OPEN") == "1") OpenDoors(go);
+                            made.Add(go);
+                        }
+                        const float shift = -0.36f, counter = 0.92f + shift, sink = -1.52f + shift;
+                        Run("KitchenSink", sink);
+                        Run("Stove", -0.62f + shift);
+                        Run("KitchenCounter", counter);
+                        Run("Fridge", counter + 1.59f);
+                        Run("WallCabinet", sink);
+                        Run("WallCabinet", counter);
+                        Run("CoffeeMachine", counter + 0.75f, 0.93f);
+                        if (roomProbe != null)
+                        {
+                            int id = roomProbe.RenderProbe();
+                            for (int t = 0; t < 200 && !roomProbe.IsFinishedRendering(id); t++) yield return null;
+                            yield return null;
+                        }
+                        foreach (var (view, at, look, fov) in new[]
+                        {
+                            ("kitchen", new Vector3(2.2f, 1.6f, 1.9f), new Vector3(-0.3f, 1.0f, -2.5f), 65f),
+                            ("stove", new Vector3(-0.3f, 1.5f, -0.9f), new Vector3(-0.98f, 0.6f, -2.6f), 50f),
+                            ("fridge", new Vector3(0.9f, 1.55f, -0.6f), new Vector3(1.6f, 1.1f, -2.5f), 55f),
+                        })
+                        {
+                            if (only != null && !only.Contains(view)) continue;
+                            cam.transform.position = at;
+                            cam.transform.LookAt(look);
+                            cam.fieldOfView = fov;
+                            var camData = cam.GetUniversalAdditionalCameraData();
+                            camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                            camData.antialiasingQuality = AntialiasingQuality.High;
+                            for (int i = 0; i < 4; i++) cam.Render();
+                            RenderTexture.active = rt;
+                            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                            tex.Apply();
+                            RenderTexture.active = null;
+                            File.WriteAllBytes(Path.Combine(dir, $"kitchen_{view}{(string.IsNullOrEmpty(tag) ? "" : "_" + tag)}.png"), tex.EncodeToPNG());
+                        }
+                        foreach (var go in made) Object.DestroyImmediate(go);
+                        continue;
+                    }
                     void Put(string p, float x, float z, float yaw)
                     {
                         var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{p}.prefab"));
@@ -458,6 +522,24 @@ namespace Stealth.EditorTools
                     foreach (var go in made) Object.DestroyImmediate(go);
                 }
             Debug.Log("[Surfaces] the room's pictures in Logs/surfaces");
+        }
+
+        /// <summary>The piece's doors swung open (about the outer front edge of each, a pair from the middle) and its drawers pulled out.</summary>
+        static void OpenDoors(GameObject go)
+        {
+            var parts = go.GetComponentsInChildren<Transform>(true)
+                .Where(t => (t.name.StartsWith("BodyDoor") || t.name.StartsWith("BodyDrawer")) && t.parent != null && !t.parent.name.StartsWith("BodyD")).ToList();
+            var whole = new Bounds(go.transform.position, Vector3.zero);
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) whole.Encapsulate(r.bounds);
+            foreach (var t in parts)
+            {
+                var b = new Bounds(t.position, Vector3.zero);
+                foreach (var r in t.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
+                if (t.name.StartsWith("BodyDrawer")) { t.position += go.transform.forward * 0.35f; continue; }
+                bool left = b.center.x < whole.center.x;
+                var hinge = new Vector3(left ? b.min.x : b.max.x, b.center.y, b.max.z);
+                t.RotateAround(hinge, Vector3.up, left ? -100f : 100f);
+            }
         }
 
         static float Env(string name, float fallback) =>

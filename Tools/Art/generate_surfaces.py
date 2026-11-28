@@ -111,10 +111,12 @@ def gloss():
 
 
 def laminate():
-    """Melamine board: a soft pebble, pale flecks, wiping marks, hairline scratches from things pushed over it."""
+    """Melamine board: a soft pebble, pale flecks, wiping marks, hairline scratches from things pushed over it. The wiping
+    marks are round, not stretched one way: a tile stretched sideways laid horizontal stripes on every door under a
+    ceiling lamp's grazing light (and a door is as often turned as not)."""
     pebble = band(31, 50, 190, fall=0.4)
     fleck = blobs(32, 60, 200, 0.06, 0.4)
-    wipe = band(33, 2, 40, sx=0.3, sy=2.0, fall=1.0)
+    wipe = band(33, 2, 24, fall=1.0)
     hair = scratches(34, 46, 0.2, 0.6)
     a = BASE + 0.01 * pebble - 0.06 * fleck + 0.004 * wipe + 0.03 * hair
     save("laminate", a, pebble - 0.6 * hair, 0.5 + 0.008 * wipe - 0.1 * hair, strength=0.12)
@@ -320,6 +322,15 @@ SURFACES = [powdercoat, gloss, plastic, plastic_rough, laminate, fabric, wool, c
             timber, leaf, stone, wallpaint]
 
 
+def flat():
+    """The mask of a surface with no map of its own (the style kit's finishes on Stealth/Surface): not metal, unoccluded,
+    smoothness 1 — the material's own numbers say the rest. Without it the shader reads white: all metal."""
+    folder = os.path.join(OUT, "flat")
+    os.makedirs(folder, exist_ok=True)
+    Image.new("RGBA", (8, 8), (0, 255, 255, 255)).save(os.path.join(folder, "mask.png"), optimize=True)
+    print("wrote flat/mask.png")
+
+
 def sheet(path):
     """A contact sheet: every surface's albedo lit from the side (with its normal map) at half size."""
     n, t = len(SURFACES), 256
@@ -349,3 +360,5 @@ if __name__ == "__main__":
             wear()
         if not args or "relief" in args:
             relief()
+        if not args or "flat" in args:
+            flat()

@@ -1,6 +1,6 @@
 ---
 name: blender-modeling
-description: How to model 3D assets for USG (untitled stels game) in Blender from Python so they look made by an artist, not stacked from boxes — the shapes.py vocabulary (rounded boxes, lofts, lathes, tubes, seams, subdivision, booleans, skin), the review.py contact sheet and mesh check, the look→fix loop with an independent critic, form rules, budgets and Blender 5.2 pitfalls. Use before writing or changing any model in Tools/Blender, and when asked to make, improve, compare or review a model.
+description: How to model 3D assets for USG (untitled stels game) in Blender from Python so they look made by an artist, not stacked from boxes — the shapes.py vocabulary (rounded boxes, lofts, lathes, tubes, seams, subdivision, booleans, skin), the review.py contact sheet and mesh check, the look→fix loop with an independent critic, form rules, budgets and Blender 5.2 pitfalls. Use before writing or changing any model in Tools/Blender, and when asked to make, improve, compare or review a model — with the designed-model skill (the method).
 ---
 
 # Как моделировать (Blender из Python)
@@ -70,6 +70,10 @@ Unity триангулирует сам) и `no material` (материалы п
    «было/стало», читаемость на 64 px, пропорции, дефекты, **топ-6 правок по влиянию**. Шаблон — ниже. Применить 2–4 главные правки,
    повторить 5–6. Обычно хватает 2–3 кругов.
 7. Сравнивать **попарно** (старая и новая на одном листе), а не «в целом хорошо ли».
+
+## Создать или улучшить модель — метод `designed-model`
+
+Любая просьба «создай / переделай / улучши модель» идёт по скиллу **`designed-model`**: разобрать настоящую вещь, своя конструкция с настоящими пропорциями (образец — `Tools/Blender/kitchen.py`), материалы по частям, мелкая деталь в запечённые карты, стенд look-dev «до / после», критик, ревью. Здесь — только инструменты.
 
 ## Словарь форм (`shapes.py`)
 

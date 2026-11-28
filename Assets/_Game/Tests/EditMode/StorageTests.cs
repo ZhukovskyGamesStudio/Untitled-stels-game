@@ -134,6 +134,33 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ADoorSwingsAboutItsOwnFrontEdgeNotItsHandle([Values("KitchenCounter", "Lockers", "Fridge")] string name)
+        {
+            var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab"), new Vector3(950f, 0f, 950f), Quaternion.identity);
+            try
+            {
+                var storage = go.GetComponent<Storage>();
+                storage.Configure(0);
+                Assert.IsFalse(storage.Drawers, $"{name} has doors");
+                int checkedDoors = 0;
+                foreach (var t in go.GetComponentsInChildren<Transform>(true))
+                {
+                    if (!t.name.StartsWith("BodyDoor") || !int.TryParse(t.name.Substring(8), out int k)) continue;
+                    var mf = t.GetComponent<MeshFilter>();
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    // the panel's own front: its mesh's furthest point along the furniture's forward
+                    float front = float.MinValue;
+                    foreach (var v in mf.sharedMesh.vertices) front = Mathf.Max(front, Vector3.Dot(t.TransformPoint(v), go.transform.forward));
+                    float hinge = Vector3.Dot(storage.HingeOf(k), go.transform.forward);
+                    Assert.That(hinge, Is.EqualTo(front).Within(0.004f), $"{name} door {k}: the hinge stands off the door's face (a handle counted in?)");
+                    checkedDoors++;
+                }
+                Assert.AreEqual(storage.PartCount, checkedDoors);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void TheDrawerLookedAtIsTheOneThatOpens([Values("FilePedestal", "ExecutiveDesk", "FilingCabinet", "Cabinet", "Dresser")] string name)
         {
             var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab"), new Vector3(950f, 0f, 950f), Quaternion.identity);

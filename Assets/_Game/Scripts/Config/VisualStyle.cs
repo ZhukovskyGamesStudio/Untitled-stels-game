@@ -297,6 +297,8 @@ namespace Stealth.Configs
         public float CeilingGlow;
         [Tooltip("A ceiling lamp gathers its light under itself (0 = it shines as much sideways as down: an even room; 1 = a pool of light under each lamp, the walls and the corners between lamps dimmer). Visual only: robots still see the real, even light — keep LightScale so that what is under a lamp is not much brighter than it is for them")]
         public float LampPool;
+        [Range(0, 1), Tooltip("How worn the rooms' finishes are — walls, floors, ceilings, trims of the style kit: marks where hands reach, scuffs, dirt in the corners (0 = clean, as a drawn style keeps them; 1 = as a kept house). Visual only")]
+        public float FinishWear;
         [Tooltip("A faint light round the player's own eyes, its strength (0 = none): what is right before the player — the inside of a drawer, a corner in his own shadow — is never pitch black. Only its owner sees it; robots do not (visual only)")]
         public float EyeGlow;
         [Tooltip("How far the light round the eyes reaches, metres")]

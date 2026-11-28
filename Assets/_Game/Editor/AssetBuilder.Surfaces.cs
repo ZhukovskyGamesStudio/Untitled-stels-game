@@ -20,7 +20,10 @@ namespace Stealth.EditorTools
         static readonly Dictionary<string, SurfaceLook> Surfaces = new()
         {
             ["powdercoat"] = new(0.6f) { Relief = 1.0f, Clouds = 0.035f, Under = 0.66f, UnderMetal = 0.4f, UnderSmooth = 0.5f, Smudges = 0.5f, Scratches = 0.45f, Edges = 0.45f },
-            ["gloss"] = new(1f) { Relief = 0.35f, Clouds = 0.02f, Under = 0.64f, UnderMetal = 0.4f, UnderSmooth = 0.5f, Smudges = 0.75f, Scratches = 0.5f, Edges = 0.35f },
+            // enamel and lacquer (appliances, vending machines, car paint, arcade cabinets): one even gloss — fingerprints dull
+            // it in a few places, a chip at an edge shows a dark primer (not steel: under car paint, a cabinet's lacquer or a
+            // plastic there is none); heavy prints and a pale rubbed edge read as chalk, not enamel
+            ["gloss"] = new(1f) { Relief = 0.2f, Clouds = 0.008f, Under = 0.4f, UnderMetal = 0f, UnderSmooth = 0.35f, Smudges = 0.3f, Scratches = 0.2f, Edges = 0.12f },
             ["plastic"] = new(0.9f) { Relief = 0.6f, Clouds = 0.03f, Lighter = 1.25f, UnderSmooth = 0.6f, Smudges = 0.5f, Scratches = 0.4f, Edges = 0.35f },
             ["plastic_rough"] = new(0.9f) { Relief = 0.6f, Clouds = 0.05f, Lighter = 1.2f, UnderSmooth = 0.55f, Smudges = 0.6f, Scratches = 0.6f, Edges = 0.5f },
             ["laminate"] = new(0.8f) { Relief = 0.35f, Clouds = 0.025f, Lighter = 0.62f, UnderSmooth = 0.2f, Smudges = 0.55f, Scratches = 0.5f, Edges = 0.4f },
@@ -115,8 +118,8 @@ namespace Stealth.EditorTools
             ["WashBasin/Body"] = ("ceramic", "DDDDD8"), ["Urinal/Body"] = ("ceramic", "DDDDD8"), ["HomeToilet/"] = ("ceramic", "DDDDD8"), ["Bathtub/"] = ("ceramic", "DDDDD8"),
             ["MirrorSink/Body"] = ("ceramic", "DDDDD8"), ["MirrorSink/BodyDoor"] = ("laminate", "D2D2CC"), ["ToiletStall/Accent"] = ("ceramic", "DDDDD8"), ["BathVanity/Body"] = ("laminate", "D2D2CC"),
             ["ShowerStall/Body"] = ("ceramic", "D8D8D4"), ["DoubleSink/Body"] = ("laminate", "BFBDB6"), ["KitchenSink/Body"] = ("laminate", "BFBDB6"), ["KitchenCounter/Body"] = ("laminate", "BFBDB6"),
-            ["KitchenCounter/Accent"] = ("stone", "34353A"), ["KitchenIsland/Body"] = ("laminate", "BFBDB6"), ["KitchenIsland/Trim"] = ("stone", "34353A"), ["PantryCabinet/Body"] = ("laminate", "BFBDB6"),
-            ["WallCabinet/Body"] = ("laminate", "BFBDB6"), ["Fridge/Body"] = ("gloss", "CFD0CE"), ["Stove/Body"] = ("gloss", "CFD0CE"), ["Microwave/Body"] = ("gloss", "CFD0CE"),
+            ["KitchenCounter/Accent"] = ("laminate", "34353A"), ["KitchenIsland/Body"] = ("laminate", "BFBDB6"), ["KitchenIsland/Trim"] = ("laminate", "34353A"), ["PantryCabinet/Body"] = ("laminate", "BFBDB6"),
+            ["WallCabinet/Body"] = ("laminate", "BFBDB6"), ["Fridge/Body"] = ("gloss", "CFD0CE"), ["Fridge/AccentGasket"] = ("rubber", "2A2A2D"), ["Fridge/AccentKick"] = ("plastic_rough", "303236"), ["Lockers/AccentHandle"] = ("steel", "B6BABC"), ["Lockers/AccentKick"] = ("plastic_rough", "303236"), ["KitchenCounter/AccentHandle"] = ("steel", "B6BABC"), ["KitchenCounter/AccentKick"] = ("plastic_rough", "303236"), ["KitchenSink/AccentKick"] = ("plastic_rough", "303236"), ["Stove/AccentKick"] = ("plastic_rough", "303236"), ["Stove/AccentGrate"] = ("powdercoat", "232325"), ["Stove/AccentGlass"] = ("ceramic", "1B1D20"), ["FilingCabinet/AccentKick"] = ("plastic_rough", "303236"), ["Stove/Body"] = ("gloss", "CFD0CE"), ["Microwave/Body"] = ("gloss", "CFD0CE"),
             ["Dishwasher/Body"] = ("gloss", "CFD0CE"), ["WashingMachine/Body"] = ("gloss", "D6D6D4"), ["HandDryer/Body"] = ("gloss", "D6D6D4"), ["MedTable/Body"] = ("gloss", "CFD2D2"),
             ["DefibCabinet/Body"] = ("gloss", null), ["FireCabinet/Body"] = ("gloss", "8E1B18"), ["GuitarStand/Body"] = ("gloss", null), ["SynthStand/Body"] = ("gloss", null),
             ["HandTruck/Body"] = ("powdercoat", "9C2A1E"), ["PaintRack/Body"] = ("powdercoat", null), ["PokerTable/Trim"] = ("leather", null),

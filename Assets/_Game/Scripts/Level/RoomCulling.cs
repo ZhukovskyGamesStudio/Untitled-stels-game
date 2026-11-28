@@ -6,15 +6,23 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// The contents of rooms the camera cannot see into are not drawn (rendering only, every peer; ticked by
-    /// <see cref="LightBudget"/> on the level's root). A big house looked along its length had nearly all of itself in the
-    /// frustum — 40 million triangles and four thousand renderers a frame behind walls. What a room holds: its furniture
-    /// drawn merged (<see cref="PropBatches.RoomBatches"/>), the furniture that draws itself (cupboards that open), its
-    /// doors, light switches, vent grates and the glowing panels of its lamps. The house's shell — walls, slabs, windows,
-    /// the style's decor — and everything that moves (robots, loot, players) is always drawn. Which rooms are seen is
-    /// <see cref="RoomSight"/>'s, worked out off the main thread as the camera moves or a door opens or shuts (a shut door
-    /// hides the room behind it; one that starts to open shows it within the frame when it is near); a room stays drawn a
-    /// moment after it was last seen, and a thing marked through walls (<see cref="MarkedThings"/>) is drawn wherever it is.
+    /// What the camera cannot see is not drawn (rendering only, every peer; ticked by <see cref="LightBudget"/> on the
+    /// level's root). A big house looked along its length had nearly all of itself in the frustum — 40 million triangles
+    /// and four thousand renderers a frame behind walls. Which rooms are seen is <see cref="RoomSight"/>'s, worked out off
+    /// the main thread as the camera moves or a door opens or shuts (a shut door hides the room behind it; one that starts
+    /// to open shows it within the frame when it is near); a room stays drawn a moment after it was last seen.
+    /// <list type="bullet">
+    /// <item>A room's contents: its furniture drawn merged (<see cref="PropBatches.RoomBatches"/>), the furniture that draws
+    /// itself (cupboards that open), its doors, light switches, vent grates and the glowing panels of its lamps.</item>
+    /// <item>The shell and the style's decor (<see cref="Area"/>): each merged piece draws while a room it stands in or
+    /// against is drawn, or a square of the yard it touches was seen through a window (<see cref="RoomSight.Under"/>) —
+    /// the other storeys, the far wings and the walls round rooms behind shut doors are not drawn.</item>
+    /// <item>The zones round the house (<see cref="ViewZones"/>): the city only when a look sees out of the house, the
+    /// basement and the sewer only from down there or at a shaft's mouth; from underground the house shows only up the
+    /// shaft the eye stands at.</item>
+    /// </list>
+    /// From the street everything of the house is drawn. Everything that moves (robots, loot, players) is always drawn, and
+    /// a thing marked through walls (<see cref="MarkedThings"/>) is drawn wherever it is.
     /// </summary>
     public static class RoomCulling
     {
@@ -34,6 +42,8 @@ namespace Stealth.Level
 
         /// <summary>Root pieces of the house that belong to a room (beside its furniture): by the start of their names.</summary>
         static readonly string[] RoomPieces = { "Door", "LightSwitch", "VentGrate", "Light_" };
+        /// <summary>Root pieces of the city round the house (<see cref="LevelBuilder"/>) and of the basement under it.</summary>
+        static readonly string[] CityPieces = { "City" }, BelowPieces = { "Basement" };
 
         sealed class Room
         {
@@ -49,6 +59,13 @@ namespace Stealth.Level
             public int[] Rooms;
         }
 
+        /// <summary>A merged piece of the shell or the decor: drawn while a room it stands in or a square of the yard it touches is.</summary>
+        struct Area
+        {
+            public Renderer Renderer;
+            public int[] Rooms, Yard;
+        }
+
         /// <summary>A door of the house: the plan's opening it stands in and what it is to the eye when shut (<see cref="RoomSight.ShutState"/>).</summary>
         struct Door
         {
@@ -58,16 +75,23 @@ namespace Stealth.Level
         }
 
         static readonly List<Shared> s_Shared = new();
+        static readonly List<Area> s_Areas = new();
         static readonly List<Door> s_Doors = new();
+        static readonly List<Renderer> s_City = new(), s_Below = new();
+        static List<Rect> s_Shafts;
+        static int[] s_ShaftRooms;
+        static SewerLocation s_Sewer;
+        static bool s_SewerBuilt;
         /// <summary>What stands in each opening of the plan, as the last look had it (the look's thread reads it: written only between looks).</summary>
         static byte[] s_DoorStates;
         static Room[] s_Rooms;
         static RoomSight s_Sight;
         static GameObject s_Root;
         static int s_Version = -1;
-        static bool[] s_Seen, s_Next;
-        static bool s_All = true;
-        static Task<bool> s_Task;
+        static bool[] s_Seen, s_Next, s_Yard, s_YardNext;
+        static float[] s_YardAt;
+        static bool s_All = true, s_SawOut = true, s_InHouse;
+        static Task<(bool inside, bool sawOut)> s_Task;
         static Vector3 s_AskedAt;
         static bool s_Asked;
         static float s_NextApply;
@@ -75,6 +99,12 @@ namespace Stealth.Level
         /// <summary>Rooms of the house whose contents are not drawn now / rooms it has.</summary>
         public static int Hidden { get; private set; }
         public static int Rooms => s_Rooms?.Length ?? 0;
+        /// <summary>Merged pieces of the shell and the decor not drawn now / pieces told by what they stand in.</summary>
+        public static int AreasHidden { get; private set; }
+        public static int Areas => s_Areas.Count;
+        /// <summary>The city / the underground are drawn now.</summary>
+        public static bool CityShown { get; private set; } = true;
+        public static bool BelowShown { get; private set; } = true;
 
         /// <summary>
         /// Once a frame, with the camera's place. A fault here must not take its caller down (the lamps' budget): it is
@@ -109,9 +139,18 @@ namespace Stealth.Level
                 Register(root, layout);
             }
             if (s_Rooms == null) return;
+            var sewer = SewerLocation.Active;
+            if (sewer != s_Sewer || (sewer != null && sewer.Built != s_SewerBuilt)) RegisterBelow(root, sewer);
+            bool under = eye.y < LevelLayout.Underground;
             if (s_Task != null && s_Task.IsCompleted)
             {
-                if (s_Task.Status == TaskStatus.RanToCompletion) { (s_Seen, s_Next) = (s_Next, s_Seen); s_All = !s_Task.Result; }
+                if (s_Task.Status == TaskStatus.RanToCompletion && !under)
+                {
+                    (s_Seen, s_Next) = (s_Next, s_Seen);
+                    (s_Yard, s_YardNext) = (s_YardNext, s_Yard);
+                    (s_InHouse, s_SawOut) = s_Task.Result;
+                    s_All = !s_InHouse;
+                }
                 s_Task = null;
                 s_NextApply = 0f;
             }
@@ -131,35 +170,60 @@ namespace Stealth.Level
                 }
                 if (moved >= MoveStep || doorMoved)
                 {
+                    bool jumped = moved >= Jump;
                     s_AskedAt = eye;
                     s_Asked = true;
-                    var sight = s_Sight;
-                    var into = s_Next;
-                    var doors = s_DoorStates;
-                    if (moved >= Jump || doorNear)
+                    if (under)
                     {
-                        // a teleport, a fall through a hole, the first look, a door opening by the camera: at once
-                        // (a frame of a room without its furniture shows)
-                        s_All = !sight.See(eye, into, doors);
-                        (s_Seen, s_Next) = (s_Next, s_Seen);
+                        // down in the basement or the sewer: only up the shaft the eye stands at (a look of its own, at once)
+                        LookFromBelow(eye);
                         s_NextApply = 0f;
                     }
-                    else s_Task = Task.Run(() => sight.See(eye, into, doors));
+                    else
+                    {
+                        var sight = s_Sight;
+                        var into = s_Next;
+                        var yard = s_YardNext;
+                        var doors = s_DoorStates;
+                        if (jumped || doorNear)
+                        {
+                            // a teleport, a fall through a hole, the first look, a door opening by the camera: at once
+                            // (a frame of a room without its furniture shows)
+                            s_InHouse = sight.See(eye, into, doors, yard);
+                            s_SawOut = sight.YardSeen;
+                            s_All = !s_InHouse;
+                            (s_Seen, s_Next) = (s_Next, s_Seen);
+                            (s_Yard, s_YardNext) = (s_YardNext, s_Yard);
+                            s_NextApply = 0f;
+                        }
+                        else s_Task = Task.Run(() => (sight.See(eye, into, doors, yard), sight.YardSeen));
+                    }
                 }
             }
             if (now < s_NextApply) return;
             s_NextApply = now + ApplyEvery;
-            Apply(now);
+            Apply(now, eye);
         }
 
-        static void Apply(float now)
+        /// <summary>From underground: the room at the top of the shaft the eye stands at, nothing else of the house.</summary>
+        static void LookFromBelow(Vector3 eye)
+        {
+            System.Array.Clear(s_Seen, 0, s_Seen.Length);
+            System.Array.Clear(s_Yard, 0, s_Yard.Length);
+            int shaft = ViewZones.NearestShaft(eye, s_Shafts);
+            if (shaft >= 0 && shaft < s_ShaftRooms.Length && s_ShaftRooms[shaft] >= 0) s_Seen[s_ShaftRooms[shaft]] = true;
+            s_InHouse = false;
+            s_SawOut = false;
+            s_All = false;
+        }
+
+        static void Apply(float now, Vector3 eye)
         {
             int hidden = 0;
             bool all = !Enabled || s_All;
             for (int i = 0; i < s_Rooms.Length; i++)
             {
                 var room = s_Rooms[i];
-                if (room == null) continue;
                 if (all || s_Seen[i]) room.SeenAt = now;
                 bool show = now - room.SeenAt < Linger;
                 if (!show) hidden++;
@@ -174,8 +238,7 @@ namespace Stealth.Level
                 foreach (var t in room.Things)
                 {
                     if (t == null) continue;
-                    int layer = t.gameObject.layer;
-                    bool off = !show && layer != MarkedThings.XrayLayer && layer != Detector.XrayLayer;
+                    bool off = !show && !Marked(t);
                     if (t.forceRenderingOff != off) t.forceRenderingOff = off;
                 }
             }
@@ -183,12 +246,41 @@ namespace Stealth.Level
             {
                 if (s.Renderer == null) continue;
                 bool show = false;
-                foreach (int id in s.Rooms) show |= s_Rooms[id] == null || s_Rooms[id].Shown;
-                int layer = s.Renderer.gameObject.layer;
-                bool off = !show && layer != MarkedThings.XrayLayer && layer != Detector.XrayLayer;
+                foreach (int id in s.Rooms) show |= s_Rooms[id].Shown;
+                bool off = !show && !Marked(s.Renderer);
                 if (s.Renderer.forceRenderingOff != off) s.Renderer.forceRenderingOff = off;
             }
+            // the shell and the decor: by the rooms they stand in and the yard they touch
+            for (int i = 0; i < s_YardAt.Length; i++)
+                if (all || s_Yard[i]) s_YardAt[i] = now;
+            int areasHidden = 0;
+            foreach (var a in s_Areas)
+            {
+                if (a.Renderer == null) continue;
+                bool show = all;
+                for (int k = 0; !show && k < a.Rooms.Length; k++) show = s_Rooms[a.Rooms[k]].Shown;
+                for (int k = 0; !show && k < a.Yard.Length; k++) show = now - s_YardAt[a.Yard[k]] < Linger;
+                if (!show) areasHidden++;
+                if (a.Renderer.forceRenderingOff == show) a.Renderer.forceRenderingOff = !show;
+            }
+            // the zones round the house
+            var view = ViewZones.Of(eye, s_InHouse, s_SawOut, s_Shafts);
+            Show(s_City, CityShown = !Enabled || view.City);
+            Show(s_Below, BelowShown = !Enabled || view.Below);
             Hidden = hidden;
+            AreasHidden = areasHidden;
+        }
+
+        static bool Marked(Renderer r)
+        {
+            int layer = r.gameObject.layer;
+            return layer == MarkedThings.XrayLayer || layer == Detector.XrayLayer;
+        }
+
+        static void Show(List<Renderer> list, bool show)
+        {
+            foreach (var r in list)
+                if (r != null && r.forceRenderingOff == show) r.forceRenderingOff = !show;
         }
 
         /// <summary>The house's rooms and what each holds, as it stands merged now.</summary>
@@ -199,8 +291,11 @@ namespace Stealth.Level
             var plan = layout.Plan;
             s_Sight = new RoomSight(layout);
             s_Rooms = new Room[plan.Rooms.Count];
+            for (int i = 0; i < s_Rooms.Length; i++) s_Rooms[i] = new Room();
             s_Shared.Clear();
+            s_Areas.Clear();
             s_Doors.Clear();
+            s_City.Clear();
             s_DoorStates = new byte[s_Sight.Openings];
             foreach (var door in AutoDoor.All)
             {
@@ -212,13 +307,24 @@ namespace Stealth.Level
             }
             s_Seen = new bool[s_Rooms.Length];
             s_Next = new bool[s_Rooms.Length];
+            s_Yard = new bool[s_Sight.YardCells];
+            s_YardNext = new bool[s_Sight.YardCells];
+            s_YardAt = new float[s_Sight.YardCells];
+            for (int i = 0; i < s_YardAt.Length; i++) s_YardAt[i] = float.NegativeInfinity;
             s_All = true;
+            s_SawOut = true;
+            s_InHouse = false;
             s_Asked = false;
             s_Task = null;
             s_NextApply = 0f;
-            Room Of(int id) => id < 0 || id >= s_Rooms.Length ? null : s_Rooms[id] ??= new Room();
+            s_Shafts = layout.ShaftHoles;
+            s_ShaftRooms = new int[s_Shafts.Count];
+            for (int i = 0; i < s_Shafts.Count; i++)
+                s_ShaftRooms[i] = plan.RoomAt(new Vector3(s_Shafts[i].center.x, 0.3f, s_Shafts[i].center.y))?.Id ?? -1;
+            Room Of(int id) => id < 0 || id >= s_Rooms.Length ? null : s_Rooms[id];
+            var inRooms = new HashSet<Renderer>();
             foreach (var (room, renderer) in PropBatches.RoomBatches)
-                if (renderer != null) Of(room)?.Batches.Add(renderer);
+                if (renderer != null && Of(room) != null) { Of(room).Batches.Add(renderer); inRooms.Add(renderer); }
             var found = new List<MeshRenderer>();
             // the furniture that draws itself: in the room it stands in
             foreach (var prop in ActiveLevel.Props)
@@ -230,13 +336,19 @@ namespace Stealth.Level
                 foreach (var r in found)
                     if (r.enabled && !r.forceRenderingOff) Of(room.Id).Things.Add(r);
             }
-            // doors, switches, grates, lamps: in every room they touch (a door stands between two)
+            // doors, switches, grates, lamps: in every room they touch (a door stands between two); the city round the house
             var t = root.transform;
             var rooms = new HashSet<int>();
             for (int i = 0; i < t.childCount; i++)
             {
                 var piece = t.GetChild(i);
-                if (!IsRoomPiece(piece.name)) continue;
+                if (Named(piece.name, CityPieces))
+                {
+                    piece.GetComponentsInChildren(found);
+                    foreach (var r in found) if (r.enabled && !r.forceRenderingOff) s_City.Add(r);
+                    continue;
+                }
+                if (!Named(piece.name, RoomPieces)) continue;
                 piece.GetComponentsInChildren(found);
                 rooms.Clear();
                 var p = piece.position;
@@ -255,10 +367,50 @@ namespace Stealth.Level
                     {
                         ids = new int[rooms.Count];
                         rooms.CopyTo(ids);
-                        foreach (int id in ids) Of(id); // (a room of its own state, though it may hold nothing else)
                     }
                     s_Shared.Add(new Shared { Renderer = r, Rooms = ids });
                 }
+            }
+            // the shell and the decor merged: by what each piece stands in or against
+            var roomList = new List<int>();
+            var yardList = new List<int>();
+            void AddArea(Renderer r)
+            {
+                if (r == null || inRooms.Contains(r) || !r.enabled || r.forceRenderingOff) return;
+                if (!s_Sight.Under(r.bounds, roomList, yardList)) return; // (reaches out past the yard: always drawn)
+                s_Areas.Add(new Area { Renderer = r, Rooms = roomList.ToArray(), Yard = yardList.ToArray() });
+            }
+            foreach (var go in PropBatches.Batches)
+                if (go != null && go.TryGetComponent<MeshRenderer>(out var r)) AddArea(r);
+            foreach (var go in StyleDecor.Batches)
+            {
+                if (go == null) continue;
+                go.GetComponentsInChildren(found);
+                foreach (var r in found) AddArea(r);
+            }
+            RegisterBelow(root, SewerLocation.Active);
+        }
+
+        /// <summary>The basement's pieces and the sewer under the house (once it stands whole).</summary>
+        static void RegisterBelow(GameObject root, SewerLocation sewer)
+        {
+            Show(s_Below, true);
+            s_Below.Clear();
+            s_Sewer = sewer;
+            s_SewerBuilt = sewer != null && sewer.Built;
+            var found = new List<MeshRenderer>();
+            var t = root.transform;
+            for (int i = 0; i < t.childCount; i++)
+            {
+                var piece = t.GetChild(i);
+                if (!Named(piece.name, BelowPieces)) continue;
+                piece.GetComponentsInChildren(found);
+                foreach (var r in found) if (r.enabled && !r.forceRenderingOff) s_Below.Add(r);
+            }
+            if (s_SewerBuilt)
+            {
+                sewer.GetComponentsInChildren(found);
+                foreach (var r in found) if (r.enabled && !r.forceRenderingOff) s_Below.Add(r);
             }
         }
 
@@ -268,27 +420,40 @@ namespace Stealth.Level
             new(0f, 0.3f, 0f), new(0.6f, 0.3f, 0f), new(-0.6f, 0.3f, 0f), new(0f, 0.3f, 0.6f), new(0f, 0.3f, -0.6f),
         };
 
-        static bool IsRoomPiece(string name)
+        static bool Named(string name, string[] starts)
         {
-            foreach (var n in RoomPieces)
+            foreach (var n in starts)
                 if (name.StartsWith(n, System.StringComparison.Ordinal)) return true;
             return false;
         }
 
-        /// <summary>Nothing is known any more; with <paramref name="show"/>, what was hidden draws again first (the house still stands).</summary>
+        /// <summary>
+        /// Nothing is known any more; with <paramref name="show"/>, what was hidden of the house draws again first (the
+        /// house still stands). The underground and the city draw again whatever happens (the sewer outlives the house).
+        /// </summary>
         static void Forget(bool show)
         {
+            Show(s_Below, true);
+            Show(s_City, true);
+            s_Below.Clear();
+            s_City.Clear();
+            s_Sewer = null;
+            s_SewerBuilt = false;
+            CityShown = BelowShown = true;
             if (s_Rooms == null) return;
             if (show)
+            {
                 foreach (var room in s_Rooms)
                 {
                     if (room == null) continue;
                     foreach (var b in room.Batches) if (b != null) b.forceRenderingOff = false;
                     foreach (var t in room.Things) if (t != null) t.forceRenderingOff = false;
                 }
-            if (show)
                 foreach (var s in s_Shared) if (s.Renderer != null) s.Renderer.forceRenderingOff = false;
+                foreach (var a in s_Areas) if (a.Renderer != null) a.Renderer.forceRenderingOff = false;
+            }
             s_Shared.Clear();
+            s_Areas.Clear();
             s_Doors.Clear();
             s_Rooms = null;
             s_Sight = null;
@@ -296,6 +461,7 @@ namespace Stealth.Level
             s_Task = null;
             s_Version = -1;
             Hidden = 0;
+            AreasHidden = 0;
         }
     }
 }

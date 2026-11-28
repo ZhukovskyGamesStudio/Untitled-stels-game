@@ -25,6 +25,8 @@ namespace Stealth.Level
         const int RoomGroup = int.MinValue;
         static readonly List<(int room, Renderer renderer)> s_RoomBatches = new();
         public static IReadOnlyList<(int room, Renderer renderer)> RoomBatches => s_RoomBatches;
+        /// <summary>Every merged renderer, the rooms' groups among them (<see cref="RoomCulling"/> takes the others by what they stand in).</summary>
+        public static IReadOnlyList<GameObject> Batches => s_Batches;
 
         /// <summary>The merge stands whole (not being made or undone) / grows with every merge made or undone.</summary>
         public static bool Complete { get; private set; }
@@ -36,6 +38,13 @@ namespace Stealth.Level
 
         /// <summary>Names of the house's pieces (children of the level root, <see cref="LevelBuilder"/>) that never change once built.</summary>
         static readonly string[] ShellNames = { "Wall", "Floor", "Slab", "Roof", "Fence", "OutsideGround", "Window", "VentFrame", "SqueezeFrame", "ExitSign", "Light_", "ElectricPanel", "Breach", "Hole" };
+
+        /// <summary>The floor slabs and the roof: merged in groups of their own (this added to the storey of the key).</summary>
+        const int SlabGroup = 1000;
+
+        static bool IsSlabName(string name) =>
+            name.StartsWith("Floor", System.StringComparison.Ordinal) || name.StartsWith("Slab", System.StringComparison.Ordinal)
+            || name.StartsWith("Roof", System.StringComparison.Ordinal);
 
         static bool IsShellName(string name)
         {
@@ -136,10 +145,15 @@ namespace Stealth.Level
                 }
                 var piece = root.GetChild(i);
                 if (!IsShellName(piece.name)) continue;
+                // a slab is the ceiling of one storey and the floor of the next: merged apart from the walls, or every wall of
+                // the storey over a room would be drawn with its ceiling (RoomCulling)
+                bool slab = IsSlabName(piece.name);
                 foreach (var r in piece.GetComponentsInChildren<MeshRenderer>())
                 {
                     if (!IsShell(r, root) || !MeshBatcher.CanMerge(r, out var mesh)) continue;
-                    batcher.Add(r, mesh);
+                    var chunk = MeshBatcher.ChunkOf(r.bounds.center);
+                    if (slab) chunk.y += SlabGroup;
+                    batcher.Add(r, mesh, chunk);
                     merged.Add(r);
                 }
             }

@@ -23,6 +23,27 @@ namespace Stealth.Tests
         // ------------------------------------------------------------------ exploration
 
         [Test]
+        public void EveryStaircaseIsMarkedWithTheWayItGoes()
+        {
+            var l = TestHouses.Sample.First(h => h.Floors >= 3);
+            var map = new ExplorationMap(l);
+            var marks = new List<(Vector2 at, bool up)>();
+            MapSketch.StairMarks(map, 0, marks);
+            Assert.IsEmpty(marks, "nothing seen yet");
+            map.RevealAll();
+            for (int floor = 0; floor < l.Floors; floor++)
+            {
+                MapSketch.StairMarks(map, floor, marks);
+                Assert.AreEqual(l.Stairs.Count(s => s.Floor == floor), marks.Count(m => m.up), $"floor {floor}: one up mark a flight leaving it");
+                Assert.AreEqual(l.Stairs.Count(s => s.Floor + 1 == floor), marks.Count(m => !m.up), $"floor {floor}: one down mark a flight arriving");
+                for (int i = 0; i < marks.Count; i++)
+                    for (int j = i + 1; j < marks.Count; j++)
+                        Assert.Greater((marks[i].at - marks[j].at).magnitude, MapSketch.MarkApart * 0.99f, $"floor {floor}: two marks on one spot");
+            }
+            Assert.IsTrue(l.Stairs.Any(), "the house has stairs");
+        }
+
+        [Test]
         public void NothingIsSeenUntilSomebodyLooks()
         {
             var l = TestHouses.Get(7, 1);

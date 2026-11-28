@@ -147,6 +147,14 @@ namespace Stealth.Game
         public int CostOf(int lane) => Vehicles.CarUpgrades.EngineCost(RunState.RouteCost(Quota, RunState.RouteShare(Level.RunSeed, Level.Index + 1, lane, m_Run.Settings.RouteFuel)),
             Upgrades.Level(Vehicles.CarUpgrade.Engine), UpgradeSettings); // (the upgraded engine burns less)
 
+        /// <summary>What each way on from here costs, in the order of <see cref="RouteOptions"/> (the HUD's fuel ticks).</summary>
+        public void RouteCosts(List<int> output)
+        {
+            output.Clear();
+            var options = RouteOptions;
+            for (int i = 0; i < options.Count; i++) output.Add(CostOf(options[i]));
+        }
+
         /// <summary>The cheapest way on from here (what the team must at least get).</summary>
         public int CheapestCost
         {

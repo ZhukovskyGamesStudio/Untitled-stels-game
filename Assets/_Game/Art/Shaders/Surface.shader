@@ -12,7 +12,7 @@ Shader "Stealth/Surface"
         _OcclusionMap("Occlusion (the mask again)", 2D) = "white" {}
         _OcclusionStrength("Occlusion", Range(0, 1)) = 1
         _Smoothness("Smoothness", Range(0, 1)) = 1
-        _Metallic("Metal (unused: the mask's)", Range(0, 1)) = 0
+        _Metallic("Metal at least (over the mask's)", Range(0, 1)) = 0
         _Cutoff("Cutoff (unused)", Range(0, 1)) = 0.5
         _WearMap("Wear (fingerprints R, scratches G, stains B, runs A)", 2D) = "black" {}
         _WearTile("Metres a tile of wear covers", Float) = 1.1
@@ -34,6 +34,12 @@ Shader "Stealth/Surface"
         _WallBand("Marks where hands and feet reach only (walls)", Range(0, 1)) = 0
         _Contact("Darker at the floor and the ceiling (walls)", Range(0, 1)) = 0
         _RoomHeight("From a floor to its ceiling, metres", Float) = 2.75
+        _Finish("A room's finish: its wear lies over the world, in metres, as much as the style gives (0 a thing, 1 a finish)", Float) = 0
+        _EdgePolish("Edges and handled places burnished: a dull surface shines there, a glossy one is scuffed", Range(0, 1)) = 0
+        _SheenVary("Uneven sheen: wiped here, dull there, duller where the model shelters it (the colour stays)", Range(0, 1)) = 0
+        _Dust("Dust on what faces up: matt, a little paler", Range(0, 1)) = 0
+        _SmudgeSheen("Fingerprints shine on a satin surface (0: they only dull a glossy one and lift a matt one)", Range(0, 1)) = 0
+        _ShapeShade("The model's baked shadowing darkens its colour under any lamp (0: only the light from all round)", Range(0, 1)) = 0.55
         _DirtColor("Dirt", Color) = (0.36, 0.32, 0.27, 1)
         [ToggleOff] _EnvironmentReflections("Mirrors its room", Float) = 1
         // a model's own baked maps over its second UV set (Tools/Blender/shapebake.py; set per renderer by ShapeMaps)
@@ -75,6 +81,7 @@ Shader "Stealth/Surface"
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
             #pragma shader_feature_local_fragment _ENVIRONMENTREFLECTIONS_OFF
+            #pragma shader_feature_fragment _ _SURFACE_VIEW              // the look-dev tool's views (LookDev VIEW=…): no material has it — never in a player
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #pragma multi_compile_instancing

@@ -131,6 +131,36 @@ namespace Stealth.Level
                 }
         }
 
+        /// <summary>
+        /// A mark on each staircase of the floor that has been seen: up where a flight leaves this floor, down where one
+        /// arrives from below (a stairwell of stacked flights has both, side by side) — the map says which way each one goes.
+        /// </summary>
+        public static void StairMarks(ExplorationMap map, int floor, List<(Vector2 at, bool up)> output)
+        {
+            output.Clear();
+            var l = map.Layout;
+            foreach (var s in l.Stairs)
+            {
+                bool up = s.Floor == floor;
+                if (!up && s.Floor + 1 != floor) continue;
+                var area = StairArea(s);
+                if (AnyRevealed(map, floor, area)) output.Add((area.center, up));
+            }
+            // a stacked stairwell's flights share a square: its two marks stand side by side, up on the left
+            for (int i = 0; i < output.Count; i++)
+                for (int j = i + 1; j < output.Count; j++)
+                {
+                    if (output[i].up == output[j].up || (output[i].at - output[j].at).sqrMagnitude > MarkApart * MarkApart) continue;
+                    var mid = (output[i].at + output[j].at) / 2f;
+                    var shift = new Vector2(MarkApart / 2f, 0f);
+                    output[i] = (mid + (output[i].up ? -shift : shift), output[i].up);
+                    output[j] = (mid + (output[j].up ? -shift : shift), output[j].up);
+                }
+        }
+
+        /// <summary>How far apart two stair marks keep, metres.</summary>
+        public const float MarkApart = 1.2f;
+
         /// <summary>The square of a staircase and its hole in the corner of its room.</summary>
         public static Rect StairArea(Stair s) => PlanGenerator.StairArea(s, 0f);
 

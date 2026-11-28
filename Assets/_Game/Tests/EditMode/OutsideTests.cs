@@ -72,9 +72,10 @@ namespace Stealth.Tests
         [Test]
         public void EveryLootItemFitsInALockerCompartment()
         {
-            // a compartment of the lockers facing −Z (the door's bounds), floor at 0
-            var door = new Bounds(new Vector3(0f, 1.045f, -0.245f), new Vector3(0.47f, 1.97f, 0.02f));
-            var inside = new Bounds(new Vector3(0f, 0.9f, -0.005f), new Vector3(0.47f, 1.7f, 0.46f));
+            // a compartment of the lockers facing −Z (Tools/Blender/kitchen.py model_lockers): the door 0.10…2.03 m, 0.47 m wide;
+            // inside, the floor at 0.10 under the hat shelf (its underside at 1.66), 0.465 m deep behind the carcass's front edge
+            var door = new Bounds(new Vector3(0f, 1.065f, -0.2445f), new Vector3(0.47f, 1.93f, 0.021f));
+            var inside = new Bounds(new Vector3(0f, 0.8775f, 0.002f), new Vector3(0.47f, 1.555f, 0.465f));
             for (int shape = 0; shape < Items.ItemCatalog.Shapes.Length; shape++)
             {
                 if (Items.ItemCatalog.HasPhysics(shape)) continue; // real items stand by their model's size (ShovelTests)

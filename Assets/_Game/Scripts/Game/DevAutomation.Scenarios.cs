@@ -24,6 +24,7 @@ namespace Stealth.Game
             m_Scenarios["marks"] = MarksScenario;
             m_Scenarios["vent"] = VentScenario;
             m_Scenarios["perf"] = PerfScenario;
+            m_Scenarios["look"] = LookScenario;
             m_Scenarios["gallery"] = GalleryScenario;
             m_Scenarios["lasers"] = LasersScenario;
             m_Scenarios["radio"] = RadioScenario;

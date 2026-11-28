@@ -297,8 +297,11 @@ namespace Stealth.EditorTools
 
         public static void BuildPlayerBatch()
         {
-            BuildPlayerWindows();
-            EditorApplication.Exit(0);
+            // (a failed build — the player's exe locked by a running game — leaves the old player: the caller must hear of it)
+            bool ok = false;
+            try { ok = BuildPlayerWindows(System.Environment.GetEnvironmentVariable("DEV") == "1" ? BuildOptions.Development : BuildOptions.None); } // (as the menu's)
+            catch (System.Exception e) { Debug.LogException(e); }
+            EditorApplication.Exit(ok ? 0 : 1);
         }
     }
 }

@@ -9,7 +9,7 @@ namespace Stealth.Level
     /// </summary>
     public static class MaterialGloss
     {
-        /// <summary>The shader of things' surfaces: its smoothness and metal always come from the mask.</summary>
+        /// <summary>The shader of things' surfaces: its smoothness comes from the mask (times the material's), its metal is the mask's or the material's own, whichever is more.</summary>
         public const string SurfaceShader = "Stealth/Surface";
         /// <summary>URP's lit shader.</summary>
         public const string LitShader = "Universal Render Pipeline/Lit";
@@ -32,7 +32,7 @@ namespace Stealth.Level
                 var mask = m.GetTexture("_MetallicGlossMap");
                 var mean = mask != null ? Mean(mask) : Color.white; // (no map: the shader reads white)
                 smoothness *= mean.a;
-                metal = mean.r;
+                metal = surface ? Mathf.Max(mean.r, metal) : mean.r; // (Stealth/Surface: the mask's, or the material's own where more)
             }
             return (smoothness, metal);
         }
@@ -42,8 +42,10 @@ namespace Stealth.Level
 #endif
 
         /// <summary>
-        /// A texture's average colour, as stored. In the editor — from its file (the asset build and the tests run with no
-        /// graphics device: nothing can be drawn and read back there); in a player — drawn small and read back.
+        /// A texture's average colour. In the editor — from its file, as stored (a colour map's is sRGB; the asset build and
+        /// the tests run with no graphics device: nothing can be drawn and read back there); in a player — drawn small into a
+        /// linear target and read back, so a colour map's average comes linear there. The masks this is for are linear data:
+        /// the same either way.
         /// </summary>
         public static Color Mean(Texture texture)
         {

@@ -250,6 +250,7 @@ namespace Stealth.Level
             LightSource.GlowScale = 1f;
             LightSource.CeilingGlow = 0f;
             LightSource.LampPool = 0f;
+            Shader.SetGlobalFloat(FinishWearId, 0f);
             s_Current = s_Default;
             s_Active = false;
         }
@@ -776,7 +777,11 @@ namespace Stealth.Level
             LightSource.GlowScale = s_Current != null && w.LampGlow >= 0f ? w.LampGlow : 1f;
             LightSource.CeilingGlow = s_Current != null ? Mathf.Max(0f, w.CeilingGlow) : 0f;
             LightSource.LampPool = s_Current != null ? Mathf.Max(0f, w.LampPool) : 0f;
+            Shader.SetGlobalFloat(FinishWearId, s_Current != null ? Mathf.Clamp01(w.FinishWear) : 0f);
         }
+
+        /// <summary>Stealth/Surface's global: how worn the style's finishes are (<see cref="StyleWorld.FinishWear"/>).</summary>
+        public static readonly int FinishWearId = Shader.PropertyToID("_FinishWear");
 
         // ------------------------------------------------------------------ palette
 

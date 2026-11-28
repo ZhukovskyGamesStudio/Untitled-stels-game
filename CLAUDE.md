@@ -31,7 +31,8 @@ Claude работает в `george`, своих веток не создаёт; 
 | `stealth-humans` | люди-игроки: модели, гардероб, скелет, анимации |
 | `stealth-audio` | звуки, музыка, войс-чат |
 | `stealth-net` | репликация, RPC, сессия, переподключение |
-| `blender-modeling` | любая модель в `Tools/Blender` |
+| `blender-modeling` | любая модель в `Tools/Blender` (инструменты) |
+| `designed-model` | создать или улучшить модель: метод пилотных (холодильник, кухня, шкафчики) |
 
 **Новые подробности пиши в скилл своей подсистемы**, а не сюда. В CLAUDE.md — только то, что касается всех задач.
 
@@ -116,8 +117,9 @@ Resources/Strings/*.csv   все тексты      Scenes/Game.unity — еди�
 Меню **Stealth → Build Missing Assets** дособирает отсутствующее (ручные правки сохраняются), **Rebuild All Assets** (`FORCE=1`) перезаписывает всё;
 пути не меняются — GUID и сетевые хэши стабильны. Поменял структуру префаба в коде — пересобери и закоммить префабы вместе с кодом.
 Сцена в режиме «только недостающее» не пересобирается: новый объект сцены появится после `FORCE=1`.
-Модели — `Tools/Blender/*.py` (перед экспортом `meshfix.fix_objects`; после — откати неизменённые FBX:
-`git diff --name-only Assets/_Game/Art/Models | xargs git checkout --`), звуки — CC0-записи `python Tools/Audio/import_cc0_sounds.py` + синтез `python Tools/Audio/generate_sounds.py` (порядок — `stealth-audio`), иконки — `python Tools/Art/generate_icons.py`.
+Модели — `Tools/Blender/*.py` (перед экспортом `meshfix.fix_objects`; после — откати FBX, которые скрипт переписал, но ты не менял:
+`git diff --name-only --diff-filter=M Assets/_Game/Art/Models | grep -v -e <свои> | xargs git checkout --`; без `--diff-filter=M`
+вернутся и удалённые файлы, без `grep -v` — и твои переделанные модели), звуки — CC0-записи `python Tools/Audio/import_cc0_sounds.py` + синтез `python Tools/Audio/generate_sounds.py` (порядок — `stealth-audio`), иконки — `python Tools/Art/generate_icons.py`.
 
 ## Тесты
 

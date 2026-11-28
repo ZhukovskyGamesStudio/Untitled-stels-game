@@ -914,6 +914,8 @@ namespace Stealth.EditorTools
             view.RectPrefab = e.MapRect;
             view.IconPrefab = e.MapIcon;
             view.KindIcons = RobotKindIcons();
+            view.StairsUp = Icon("stairs_up");
+            view.StairsDown = Icon("stairs_down");
             if (follow)
                 view.Caption = Ink(R(root, "Caption", TopLeft, TopLeft, new Vector2(6, -2), new Vector2(120, 18)), "1", 12, TextAnchor.MiddleLeft, Face.Bold, UiPalette.InkSoft);
             else

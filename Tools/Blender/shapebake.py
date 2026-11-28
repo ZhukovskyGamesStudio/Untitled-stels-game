@@ -52,7 +52,21 @@ SAMPLES = 32
 CAGE = 0.004         # how far off the game mesh the detailed version is looked for, metres (details stand out less)
 WAVE = 0.35          # metres across a wave of sheet metal
 
+# Parts the game takes out and puts something else in their place (AssetBuilder.Variants.ShelfBooks hides a bookcase's
+# own books, its Accent and Trim, and fills its shelves with printed books, or leaves one empty): the rest of the model is
+# baked as if they were not there — with them, an empty shelf showed their dark outlines on its back panel. By the base
+# model's name (a style's variant, "<name>__<family>", is the same piece).
+SWAPPED = {"bookshelf": ("Accent", "Trim"), "tall_bookcase": ("Accent", "Trim")}
+
 _details = {}        # model name -> (list of bmeshes, waves amplitude in metres, names of the parts that wave)
+_swap = ()           # the parts of the model being baked that the game swaps out (SWAPPED)
+
+
+def _swapped(part_name):
+    """Whether the part (a game part's name, or its detailed copy's "_hi_<name>") is one the game swaps out."""
+    if part_name.startswith("_hi_"):
+        part_name = part_name[4:]
+    return bool(_swap) and part_name.startswith(_swap)
 _last_hidden = []    # per object of the last unwrap, per face: never seen while all is shut
 
 
@@ -76,6 +90,8 @@ def wanted(path):
 def _tree(objs, floor):
     verts, tris = [], []
     for o in objs:
+        if _swapped(o.name):                             # (the parts the game swaps out hide nothing)
+            continue
         base = len(verts)
         me = o.data
         me.calc_loop_triangles()
@@ -264,7 +280,9 @@ def _detailed(objs, name):
 
 def bake(objs, name, out_dir, size=None, floor=True):
     """Unwraps and bakes (see the module's text). Returns the paths of the two pictures."""
+    global _swap
     objs = list(objs)
+    _swap = SWAPPED.get(name.split("__")[0], ())
     if size is None:
         env = os.environ.get("SHAPEBAKE_SIZE")
         size = int(env) if env else SIZE
@@ -324,8 +342,12 @@ def bake(objs, name, out_dir, size=None, floor=True):
         for o in objs:
             for other in objs:
                 other.hide_render = other is not o               # the other game parts neither catch nor block rays
+            # the parts the game swaps out neither shade nor give their surface to the rest (they still bake their own)
+            own = [h for h in sources if _swapped(o.name) or not _swapped(h.name)]
+            for h in his:
+                h.hide_render = h not in own
             bpy.ops.object.select_all(action="DESELECT")
-            for h in sources:
+            for h in own:
                 h.select_set(True)
             o.select_set(True)
             bpy.context.view_layer.objects.active = o

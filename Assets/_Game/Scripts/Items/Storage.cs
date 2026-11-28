@@ -25,6 +25,10 @@ namespace Stealth.Items
         public int Index { get; private set; } = -1;
 
         public int PartCount => m_Parts.Count;
+
+        /// <summary>The vertical axis a door swings about (world; a drawer: unused).</summary>
+        public Vector3 HingeOf(int part) => m_Parts[Mathf.Clamp(part, 0, m_Parts.Count - 1)].Hinge;
+
         /// <summary>Drawers (they slide) or doors (they swing).</summary>
         public bool Drawers { get; private set; }
         readonly List<Part> m_Parts = new();
@@ -83,7 +87,7 @@ namespace Stealth.Items
             m_Depth = Mathf.Max(0.1f, Mathf.Abs(body.size.x * fwd.x) + Mathf.Abs(body.size.z * fwd.z) - 0.06f);
             var block = new MaterialPropertyBlock();
             var closed = new List<Bounds>();
-            foreach (var p in m_Parts) closed.Add(WorldBounds(p.T));
+            foreach (var p in m_Parts) closed.Add(WorldBounds(p.T, panelOnly: !Drawers)); // (a drawer's box may ride on its front: all of it)
             var rightHinged = StorageMath.RightHinged(closed, transform.right);
             for (int i = 0; i < m_Parts.Count; i++)
             {
@@ -187,7 +191,7 @@ namespace Stealth.Items
             float nearest = float.MaxValue;
             for (int i = 0; i < m_Parts.Count; i++)
             {
-                var b = WorldBounds(m_Parts[i].T);
+                var b = WorldBounds(m_Parts[i].T); // (with its handle: pointing at the handle opens it)
                 // a little room round every front, more round a small one (a pencil drawer is hard to point at)
                 b.Expand(Mathf.Min(b.size.x, b.size.y) < 0.2f || Mathf.Max(b.size.x, b.size.z) < 0.3f ? 0.03f : 0.015f);
                 if (!b.IntersectRay(ray, out float d) || d >= nearest) continue;
@@ -224,13 +228,19 @@ namespace Stealth.Items
             return int.TryParse(name.Substring(at + what.Length), out k);
         }
 
-        static Bounds WorldBounds(Transform t)
+        /// <summary>
+        /// The world bounds of a part's meshes. <paramref name="panelOnly"/>: a door's own panel, without what
+        /// rides on it (a handle 2–3 cm proud of the face counted in put the hinge that far in front of the door: it swung
+        /// out off the carcass).
+        /// </summary>
+        static Bounds WorldBounds(Transform t, bool panelOnly = false)
         {
             bool any = false;
             var b = new Bounds(t.position, Vector3.zero);
             foreach (var mf in t.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (mf.sharedMesh == null) continue;
+                if (panelOnly && mf.transform != t && (Follows(mf.name, "Door", out _) || Follows(mf.name, "Drawer", out _))) continue;
                 var m = mf.sharedMesh.bounds;
                 for (int k = 0; k < 8; k++)
                 {
@@ -239,6 +249,7 @@ namespace Stealth.Items
                     else b.Encapsulate(c);
                 }
             }
+            if (!any && panelOnly) return WorldBounds(t); // (no panel of its own: what rides on it is the door)
             return b;
         }
     }
@@ -366,8 +377,6 @@ namespace Stealth.Items
         /// </summary>
         /// <summary>Size of one cell of a loot item, metres (Tools/Blender/generate_models.py ITEM_CELL).</summary>
         public const float ItemCell = 0.22f;
-        /// <summary>Height of a locker's plinth: the compartment floor.</summary>
-        public const float LockerFloor = 0.06f;
 
         /// <summary>
         /// How an item (its cells; the model is centred on them in X/Z, one cell thick in +Y) is put behind a part so it
