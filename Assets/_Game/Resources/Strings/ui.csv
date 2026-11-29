@@ -14,11 +14,8 @@ map.entry,вход,way in
 map.exit,выход,way out
 map.storage,склад,storage
 # Sewer route signs
-route.title,{0} · дом {1},{0} · house {1}
-route.preview,{0} эт. · охрана {1},{0} fl. · {1} guards
 route.going,Едем через {0}…,Leaving in {0}…
 route.here,Здесь: {0},Here: {0}
-route.fuel,топливо {0},fuel {0}
 route.board,Все в машину,Everyone in the car
 # Safe
 safe.title,С Е Й Ф,S A F E
@@ -37,5 +34,4 @@ cheats.off,выкл,off
 cheats.quota,Выполнить квоту,Fill the quota
 cheats.to_hatch,Телепорт к люку,Teleport to hatch
 cheats.reveal_map,Открыть карту,Reveal map
-route.objective,{0},{0}
 cheats.only_interactive,Только интерактивные,Only interactive

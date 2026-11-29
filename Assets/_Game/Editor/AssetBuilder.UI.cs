@@ -544,8 +544,9 @@ namespace Stealth.EditorTools
             e.RouteSign = Prefab(ElementsDir + "/RouteSign.prefab", () =>
             {
                 // A world-space notice by a sewer tunnel, on its stand (Level/Sewer/RouteSignStand): a typed sheet with a
-                // coloured border the presenter sets (chosen, voted for, plain), just the two lines it holds — where it
-                // leads, how big and guarded that house is (or the countdown while the car stands in that tunnel).
+                // coloured border the presenter sets (chosen, voted for, plain) and only what tells the ways apart at a glance
+                // — the house kind's icon, the kind in big letters, the fuel the way costs with the fuel drop on the right;
+                // a status line (countdown, everyone in, who stands there) under the name only while there is one.
                 const float w = 360f, h = 66f;
                 var go = new GameObject("RouteSign", typeof(RectTransform));
                 var canvas = go.AddComponent<Canvas>();
@@ -558,28 +559,29 @@ namespace Stealth.EditorTools
                 view.Group = go.AddComponent<CanvasGroup>();
                 view.Frame = Img(Stretch(go.transform, "Frame"), UiPalette.PaperShade);
                 Img(Stretch(view.Frame.rectTransform, "Back", 4f), UiPalette.PaperDim, SheetSprite).type = Image.Type.Sliced;
-                // the house's kind on the left (office, hospital, garage…), its main job (vault / hostage) on the right
-                const float ix = 62f, jw = 42f;
-                view.KindIcon = Img(R(go.transform, "KindIcon", Left, Left, new Vector2(8, 0), new Vector2(48, 48)), Color.white, Icon("house_office"));
+                const float ix = 64f, fuelW = 96f;
+                view.KindIcon = Img(R(go.transform, "KindIcon", Left, Left, new Vector2(10, 0), new Vector2(46, 46)), Color.white, Icon("house_office"));
+                view.KindIcon.preserveAspect = true;
                 view.KindIcons = new[] { "house_office", "house_business", "house_datacenter", "house_warehouse", "house_hq", "house_hospital", "house_garage", "house_apartments", "house_abandoned", "house_testrooms" }
                     .Select(n => Icon(n)).ToArray();
                 if (view.KindIcons.Length != System.Enum.GetValues(typeof(Stealth.Level.HouseKind)).Length)
                     throw new System.InvalidOperationException("RouteSign: one icon per HouseKind");
-                view.JobIcon = Img(R(go.transform, "JobIcon", Right, Right, new Vector2(-8, 0), new Vector2(38, 38)), UiPalette.MarkOrange, Icon("job_vault"));
-                view.VaultIcon = Icon("job_vault");
-                view.HostageIcon = Icon("job_hostage");
-                view.Title = Ink(R(go.transform, "Title", TopLeft, TopLeft, new Vector2(ix, -4), new Vector2(w - ix - jw - 8, 30)), "—", 23, TextAnchor.MiddleLeft, Face.Bold);
-                view.Title.horizontalOverflow = HorizontalWrapMode.Overflow;
-                RuleLine(go.transform, TopLeft, TopLeft, new Vector2(ix, -36), w - ix - jw - 8, UiPalette.Ink.A(0.5f), 1.5f);
-                view.Body = Ink(R(go.transform, "Body", TopLeft, TopLeft, new Vector2(ix, -39), new Vector2(w - ix - jw - 8, 24)), "—", 16, TextAnchor.MiddleLeft, Face.Sans, UiPalette.InkSoft);
-                view.Body.resizeTextForBestFit = true; // the main job, the floors and the guards on one line: shrinks to fit
-                view.Body.resizeTextMinSize = 10;
-                view.Body.resizeTextMaxSize = 16;
-                // the countdown takes the body's line (same place, stamp red) instead of a third, mostly empty one
-                view.Votes = Ink(R(go.transform, "Votes", TopLeft, TopLeft, new Vector2(ix, -39), new Vector2(w - ix - jw - 8, 24)), "", 16, TextAnchor.MiddleLeft, Face.Bold, UiPalette.Stamp);
+                // the fuel on the right: the number, then the drop (as on the house card of the HUD)
+                view.FuelIcon = Img(R(go.transform, "FuelIcon", Right, Right, new Vector2(-10, 0), new Vector2(28, 28)), UiPalette.MarkOrange, Icon("ret_fuel"));
+                view.FuelIcon.preserveAspect = true;
+                view.Fuel = Ink(R(go.transform, "Fuel", Right, Right, new Vector2(-42, 0), new Vector2(fuelW - 36, 44)), "0", 34, TextAnchor.MiddleRight, Face.Mono);
+                view.Fuel.horizontalOverflow = HorizontalWrapMode.Overflow;
+                float tw = w - ix - fuelW - 8;
+                view.TitleAlone = 0f;
+                view.TitleOverStatus = 11f;
+                view.Title = Ink(R(go.transform, "Title", Left, Left, new Vector2(ix, view.TitleAlone), new Vector2(tw, 36)), "—", 30, TextAnchor.MiddleLeft, Face.Bold);
+                view.Title.horizontalOverflow = HorizontalWrapMode.Overflow; // one line: RouteSignView.Show shrinks a long name
+                view.TitleSize = 30;
+                view.Votes = Ink(R(go.transform, "Votes", BottomLeft, BottomLeft, new Vector2(ix, 4), new Vector2(tw, 20)), "", 15, TextAnchor.MiddleLeft, Face.Bold, UiPalette.Stamp);
                 view.Votes.resizeTextForBestFit = true;
                 view.Votes.resizeTextMinSize = 10;
-                view.Votes.resizeTextMaxSize = 16;
+                view.Votes.resizeTextMaxSize = 15;
+                view.Votes.enabled = false;
                 SetLayerRecursive(go, Stealth.Level.LevelMetrics.WorldTextLayer); // drawn after the style filter: readable in every style
                 return go;
             }).GetComponent<RouteSignView>();

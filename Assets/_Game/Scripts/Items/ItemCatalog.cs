@@ -247,6 +247,9 @@ namespace Stealth.Items
         /// <summary>The fixed rarity of a thing (a colour index), -1 if it has none (<see cref="s_Rarity"/>).</summary>
         public static int Rarity(int shape) => shape >= 0 && shape < s_Rarity.Length ? s_Rarity[shape] : -1;
 
+        /// <summary>The colour of a thing's fixed rarity (a blueprint's "?" sits on the colour of what it makes); none — the first colour.</summary>
+        public static Color RarityColor(int shape) => Colors[Mathf.Clamp(Rarity(shape), 0, Colors.Length - 1)].Color;
+
         /// <summary>The rarity of a thing with this colour byte: a blueprint's comes from its recipe (the more to combine, the rarer).</summary>
         public static int RarityOf(int shape, int color) => shape == Blueprint ? CraftBook.Current.BlueprintRarity(color) : Rarity(shape);
 
@@ -670,37 +673,27 @@ namespace Stealth.Items
         /// <summary>A thing's name alone (a book, socks, the keyboard), for lists: its table name, else its description.</summary>
         public static string ShortName(int shape) => Loc.Has(NameKey(shape)) ? Loc.T(NameKey(shape)) : Describe(shape, 0);
 
-        /// <summary>What a blueprint's recipe takes, named: "книга + носки + клавиатура".</summary>
-        static string BlueprintList(int recipe)
-        {
-            var r = CraftBook.Current.Get(recipe);
-            if (r == null) return "?";
-            var names = new string[r.Ingredients.Length];
-            for (int i = 0; i < names.Length; i++) names[i] = ShortName(r.Ingredients[i]);
-            return string.Join(" + ", names);
-        }
-
-        /// <summary>The item's short name for the player: "Синий · 30 очк.", "Ключ".</summary>
+        /// <summary>The item's short name for the player: its name and points, never its colour ("Перчатки · 20 очк.", "Ключ").</summary>
         public static string Describe(int shape, int color) => shape switch
         {
             Key => Loc.T("item.key"),
             Stun => Loc.T("item.stun"),
             Speaker => Loc.T("item.speaker"),
             CageKey => Loc.T("item.cagekey"),
-            Diamond => Loc.F("item.diamond", ColorName(color), Value(shape, color)),
-            Shovel => Loc.F("item.shovel", ColorName(color), Value(shape, color)),
+            Diamond => Loc.F("item.diamond", Value(shape, color)),
+            Shovel => Loc.F("item.shovel", Value(shape, color)),
             Flashlight => Loc.F("item.flashlight", Mathf.Min(color, FullCharge)),
             Battery => Loc.F("item.battery", Value(shape, color)),
-            Book => Loc.F("item.book", ColorName(color), Value(shape, color)),
-            Cans => Loc.F("item.cans", ColorName(color), Value(shape, color)),
+            Book => Loc.F("item.book", Value(shape, color)),
+            Cans => Loc.F("item.cans", Value(shape, color)),
             Screwdriver => Loc.T("item.screwdriver"),
             BeltBag => Loc.T("item.beltbag"),
-            Blueprint => Loc.F("item.blueprint", ColorName(RarityOr(shape, color)), Value(shape, color), BlueprintList(color)),
+            Blueprint => Loc.F("item.blueprint", Value(shape, color)), // the name and its own points: what it makes is drawn on it
             Cassette => Loc.F("item.cassette", Loc.T(CassetteKey(color)), Value(shape, color)),
-            _ when IsCrafted(shape) => Loc.F("item.crafted", Loc.T(NameKey(shape)), ColorName(RarityOr(shape, color)), Value(shape, color)),
+            _ when IsCrafted(shape) => Loc.F("item.crafted", Loc.T(NameKey(shape)), Value(shape, color)),
             _ when IsTool(shape) => Loc.T(NameKey(shape)),
-            _ when IsJunk(shape) || IsTrinket(shape) => Loc.F("item.junk", Loc.T(NameKey(shape)), ColorName(Rarity(shape)), Value(shape, color)),
-            _ => Loc.F("item.loot", ColorName(color), Value(shape, color)),
+            _ when IsJunk(shape) || IsTrinket(shape) => Loc.F("item.junk", Loc.T(NameKey(shape)), Value(shape, color)),
+            _ => Loc.F("item.loot", Value(shape, color)),
         };
     }
 

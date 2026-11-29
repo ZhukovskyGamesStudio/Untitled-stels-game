@@ -228,5 +228,13 @@ namespace Stealth.Tests
             Assert.AreEqual(RobotVoice.Eliminated, AudioRules.Voice(RobotState.Chase, RobotState.Patrol), "target knocked down");
             Assert.AreEqual(RobotVoice.None, AudioRules.Voice(RobotState.Alerted, RobotState.Alerted));
         }
+
+        [Test]
+        public void TheSalesmanNeverCallsOutAnIntruder()
+        {
+            Assert.AreEqual(RobotVoice.None, AudioRules.Voice(Stealth.Level.RobotKind.Salesman, RobotState.Patrol, RobotState.Alerted));
+            Assert.AreEqual(RobotVoice.None, AudioRules.Voice(Stealth.Level.RobotKind.Salesman, RobotState.Alerted, RobotState.Chase));
+            Assert.AreEqual(RobotVoice.Spotted, AudioRules.Voice(Stealth.Level.RobotKind.Guard, RobotState.Patrol, RobotState.Alerted), "the guards still do");
+        }
     }
 }

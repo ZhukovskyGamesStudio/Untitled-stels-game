@@ -3,36 +3,68 @@ using UnityEngine.UI;
 
 namespace Stealth.UI
 {
-    /// <summary>A panel over a sewer tunnel (world-space canvas): which house it leads to, who stands in it, the countdown.</summary>
+    /// <summary>
+    /// A panel over a sewer tunnel (world-space canvas), read at a glance from the hall: the house kind's icon, the kind in
+    /// big letters, on the right what the way costs in fuel with the fuel drop. Under the name, only while there is one,
+    /// a short status in stamp red (the countdown, «everyone in the car», who stands there).
+    /// </summary>
     public class RouteSignView : MonoBehaviour
     {
         public CanvasGroup Group;
         public Text Title;
-        public Text Body;
+        [Tooltip("The fuel the way costs (hidden with its drop while the way is free).")]
+        public Text Fuel;
+        public Image FuelIcon;
         public Text Votes;
         public Image Frame;
-        [Tooltip("What the house is (office, hospital, garage…) and its main job (the vault, the hostage).")]
-        public Image KindIcon, JobIcon;
+        [Tooltip("What the house is (office, hospital, garage…).")]
+        public Image KindIcon;
         [Tooltip("One per HouseKind, in its order.")]
         public Sprite[] KindIcons;
-        public Sprite VaultIcon, HostageIcon;
+        [Tooltip("The name's vertical place alone on the panel and with a status under it (anchored Y).")]
+        public float TitleAlone, TitleOverStatus;
+        [Tooltip("The name's biggest size; a long name («Заброшенный комплекс») gets smaller to stay on one line.")]
+        public int TitleSize = 30;
 
-        /// <summary>Shows the house's kind and its main job (none: no icon).</summary>
-        public void ShowIcons(Stealth.Level.HouseKind kind, Stealth.Level.ObjectiveKind job)
+        /// <summary>The smallest the name gets.</summary>
+        const int TitleMin = 14;
+
+        /// <summary>Shows the house's kind icon.</summary>
+        public void ShowIcons(Stealth.Level.HouseKind kind)
         {
             int k = (int)kind;
-            if (KindIcon != null)
+            if (KindIcon == null) return;
+            var s = KindIcons != null && k < KindIcons.Length ? KindIcons[k] : null;
+            if (KindIcon.sprite != s) KindIcon.sprite = s;
+            KindIcon.enabled = s != null;
+        }
+
+        /// <summary>Fills the panel: the kind's name, the fuel cost (≤ 0: free, no number), the status (empty: none — the name stands alone in the middle).</summary>
+        public void Show(string title, int fuel, string status)
+        {
+            if (Title.text != title)
             {
-                var s = KindIcons != null && k < KindIcons.Length ? KindIcons[k] : null;
-                if (KindIcon.sprite != s) KindIcon.sprite = s;
-                KindIcon.enabled = s != null;
+                Title.text = title;
+                // as big as it goes on one line in its box
+                float room = Title.rectTransform.rect.width;
+                int size = TitleSize;
+                Title.fontSize = size;
+                while (size > TitleMin && Title.preferredWidth > room) Title.fontSize = --size;
             }
-            if (JobIcon != null)
+            bool cost = fuel > 0;
+            if (Fuel != null)
             {
-                var s = job == Stealth.Level.ObjectiveKind.Vault ? VaultIcon : job == Stealth.Level.ObjectiveKind.Hostage ? HostageIcon : null;
-                if (JobIcon.sprite != s) JobIcon.sprite = s;
-                JobIcon.enabled = s != null;
+                Fuel.enabled = cost;
+                string n = cost ? fuel.ToString() : "";
+                if (Fuel.text != n) Fuel.text = n;
             }
+            if (FuelIcon != null) FuelIcon.enabled = cost;
+            status ??= "";
+            if (Votes.text != status) Votes.text = status;
+            Votes.enabled = status.Length > 0;
+            var p = Title.rectTransform.anchoredPosition;
+            float y = status.Length > 0 ? TitleOverStatus : TitleAlone;
+            if (!Mathf.Approximately(p.y, y)) Title.rectTransform.anchoredPosition = new Vector2(p.x, y);
         }
     }
 }

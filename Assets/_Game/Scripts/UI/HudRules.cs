@@ -379,12 +379,43 @@ namespace Stealth.UI
             for (int i = 0; i < max; i++) slots[i] = i < free ? -1 : hackedOldestFirst[hackedOldestFirst.Count - used + (i - free)];
             return slots;
         }
+
+        /// <summary>
+        /// The slots are on screen only in a house and only while the hacker's keyboard (or its upgrade) is in the hand:
+        /// without it there is nothing to hack robots with, and the counter is just noise.
+        /// </summary>
+        public static bool Shown(bool inHouse, bool keyboardInHand) => inHouse && keyboardInHand;
     }
 
     /// <summary>
-    /// The house's clock in the HUD (after Risk of Rain's difficulty timer): it counts up from the moment the team is in
-    /// the house and always shows when the next extra robot comes; the more have come, the redder it is — up to a point.
+    /// The top-left cards of the HUD (the house and its fuel, the clock, the tasks) are out of sight unless asked for: they
+    /// slide in from the left while TAB (<see cref="Player.GameAction.Hands"/>) is held and slide back when it is let go
+    /// (pure, unit tested).
     /// </summary>
+    public static class TabPanelRules
+    {
+        /// <summary>Seconds the cards take to slide all the way in or out.</summary>
+        public const float SlideSeconds = 0.22f;
+
+        /// <summary>
+        /// Out while TAB is held — knocked out, stunned, on a ladder, in the car or the sewer alike (the fuel and the tasks
+        /// matter there too) — but never over a menu, the run's start screen, the drive to the next house or the run's end.
+        /// </summary>
+        public static bool Open(bool tabHeld, bool menu, bool picking, bool driving, bool runOver) =>
+            tabHeld && !menu && !picking && !driving && !runOver;
+
+        /// <summary>How far out the cards are (0 hidden … 1 out) after <paramref name="dt"/> seconds of sliding towards <paramref name="open"/>.</summary>
+        public static float Step(float shown, bool open, float dt) =>
+            Mathf.MoveTowards(Mathf.Clamp01(shown), open ? 1f : 0f, dt / SlideSeconds);
+
+        /// <summary>The cards' x for how far out they are: eased out (quick, then settling), from <paramref name="hidden"/> to <paramref name="shownX"/>.</summary>
+        public static float X(float shown, float hidden, float shownX)
+        {
+            float t = 1f - Mathf.Clamp01(shown);
+            return Mathf.Lerp(hidden, shownX, 1f - t * t * t);
+        }
+    }
+
     /// <summary>The coffee's feel of speed (pure, unit tested): how strong the speed lines and the wider view are now.</summary>
     public static class RushRules
     {
@@ -424,6 +455,10 @@ namespace Stealth.UI
         }
     }
 
+    /// <summary>
+    /// The house's clock in the HUD (after Risk of Rain's difficulty timer): it counts up from the moment the team is in
+    /// the house and always shows when the next extra robot comes; the more have come, the redder it is — up to a point.
+    /// </summary>
     public static class HouseClockRules
     {
         /// <summary>"M:SS" of <paramref name="seconds"/> (whole seconds, never negative).</summary>
@@ -431,6 +466,24 @@ namespace Stealth.UI
         {
             int s = Mathf.Max(0, Mathf.FloorToInt(seconds));
             return $"{s / 60}:{s % 60:00}";
+        }
+
+        /// <summary>The shortest step between the clock bar's ticks, seconds (it doubles while there would be too many).</summary>
+        public const float TickStep = 30f;
+
+        /// <summary>
+        /// The clock bar's scale: a tick every step of the house's clock between the last extra robot (<paramref name="from"/>)
+        /// and the next (<paramref name="to"/>), as fractions of the bar; the step is <see cref="TickStep"/> doubled until at
+        /// most <paramref name="most"/> ticks fit. None when no robot is coming (<paramref name="to"/> &lt; 0).
+        /// </summary>
+        public static void Ticks(float from, float to, int most, System.Collections.Generic.List<float> into)
+        {
+            into.Clear();
+            float span = to - from;
+            if (to < 0f || span <= 1f || most <= 0) return;
+            float step = TickStep;
+            while (Mathf.Ceil(span / step) - 1f > most) step *= 2f;
+            for (float t = step; t < span - 0.5f; t += step) into.Add(t / span);
         }
 
         /// <summary>How hot the clock is, 0..1: the share of <paramref name="hottestAt"/> reinforcements already come (capped).</summary>

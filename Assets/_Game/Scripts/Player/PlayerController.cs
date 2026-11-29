@@ -358,8 +358,9 @@ namespace Stealth.Player
                           (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench || AtShelf >= 0);
             // the run's start screen: the team stands in a row, the mouse picks a class and an item, nobody walks
             bool pickingNow = GameManager.Instance != null && GameManager.Instance.Picking;
+            bool boarding = pickingNow && GameManager.Instance.Boarding; // everyone ready: the figure runs to the car by itself
             if (pickingNow) cracking = true;
-            bool freeCursor = menu || CursorMode || pickingNow || AtUpgrades;
+            bool freeCursor = menu || CursorMode || (pickingNow && !boarding) || AtUpgrades;
             Cursor.lockState = freeCursor ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = freeCursor;
 
@@ -376,6 +377,7 @@ namespace Stealth.Player
             UpdateCrafted();
             // carried by a robot or held in a place: the body stays there (the view still turns)
             if (HoldCaptive()) input = new PlayerInputState { Look = input.Look };
+            else if (BoardingInput(out var run)) Motor.Tick(run, !Downed, Downed, Head, Camera, Time.deltaTime);
             else
             Motor.Tick(input, !menu && !Downed && !cracking, Downed, Head, Camera, Time.deltaTime);
             IntoDuctIfJumping();

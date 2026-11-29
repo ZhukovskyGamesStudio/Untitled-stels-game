@@ -72,6 +72,7 @@ namespace Stealth.Net
         readonly NetworkVariable<Vector4> m_DriveFrom = new();
         readonly NetworkVariable<double> m_HouseClock = new();
         readonly NetworkVariable<bool> m_Picking = new();
+        readonly NetworkVariable<bool> m_Boarding = new();
         readonly NetworkVariable<uint> m_Upgrades = new();
         readonly NetworkVariable<byte> m_TeleportCharge = new();
         readonly NetworkVariable<sbyte> m_Cassette = new(-1);
@@ -154,6 +155,8 @@ namespace Stealth.Net
             m_Game.ApplyHouseClock(m_HouseClock.Value);
             m_Picking.OnValueChanged += (_, v) => m_Game.ApplyPicking(v);
             m_Game.ApplyPicking(m_Picking.Value);
+            m_Boarding.OnValueChanged += (_, v) => m_Game.ApplyBoarding(v);
+            m_Game.ApplyBoarding(m_Boarding.Value);
             m_Upgrades.OnValueChanged += (_, v) => m_Game.ApplyUpgrades(v);
             m_Game.ApplyUpgrades(m_Upgrades.Value);
             m_TeleportCharge.OnValueChanged += (_, v) => m_Game.ApplyTeleportCharge(v);
@@ -209,6 +212,7 @@ namespace Stealth.Net
             NetSync.Set(m_Lift, NetLift.Of(m_Game.Lift));
             NetSync.Set(m_HouseClock, m_Game.HouseClockAt);
             NetSync.Set(m_Picking, m_Game.Picking);
+            NetSync.Set(m_Boarding, m_Game.Boarding);
             NetSync.Set(m_Upgrades, m_Game.Upgrades.Pack());
             NetSync.Set(m_TeleportCharge, (byte)m_Game.TeleportChargePercent);
             NetSync.Set(m_Cassette, (sbyte)m_Game.Cassette);

@@ -70,6 +70,13 @@ namespace Stealth.Audio
             : RobotVoice.None;
 
         /// <summary>
+        /// A robot of this kind's voice line for a change of state: the guards' lines (<see cref="Voice(RobotState, RobotState)"/>)
+        /// for every kind but the salesman — a renegade that talks its own talk never calls out «Обнаружен нарушитель».
+        /// </summary>
+        public static RobotVoice Voice(Level.RobotKind kind, RobotState from, RobotState to) =>
+            kind == Level.RobotKind.Salesman ? RobotVoice.None : Voice(from, to);
+
+        /// <summary>
         /// A camera noticing someone beeps: slow at first, faster and faster as its suspicion fills (a second apart
         /// at the start, a rapid trill just before the alarm). Infinity when it notices nobody.
         /// </summary>

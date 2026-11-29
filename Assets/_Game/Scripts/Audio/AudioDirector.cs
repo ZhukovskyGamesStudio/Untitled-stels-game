@@ -443,7 +443,7 @@ namespace Stealth.Audio
                 return;
             }
             var state = robot.State;
-            var voice = AudioRules.Voice(w.Robot, state);
+            var voice = AudioRules.Voice(robot.Kind, w.Robot, state);
             w.Robot = state;
             var clip = voice switch
             {

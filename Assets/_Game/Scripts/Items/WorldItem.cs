@@ -233,6 +233,8 @@ namespace Stealth.Items
                 m_Glow = list.ToArray();
             }
             Renderer.forceRenderingOff = m_Special != null;
+            if (Shape == ItemCatalog.Blueprint && m_Special != null && m_Special.TryGetComponent(out BlueprintSheet sheet))
+                sheet.Show(Color, Visuals.Icons); // a blueprint shows what it takes (its colour byte is its recipe)
             ApplyPhysics(hidden: Taking);
             Level.VisualStyles.Dress(gameObject); // the item's model in the current visual style
         }

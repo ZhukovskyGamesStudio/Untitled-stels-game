@@ -756,8 +756,7 @@ namespace Stealth.Game
             var roster = HouseLevel.Security.Roster.Robots;
             var kind = RobotRoster.PickReinforcement(roster, layout.LevelIndex, rng, Escalation.Tier(HouseClock, s.Escalation), layout.Kind, HouseLevel.Security.Roster.ByHouse);
             var at = FurthestEntry(layout);
-            if (SpawnRobotServer(kind, at, Quaternion.identity) == null) return;
-            Banner(Loc.Pack("banner.reinforcement"));
+            if (SpawnRobotServer(kind, at, Quaternion.identity) == null) return; // quietly: no banner, no sound (the house's clock shows it)
             Debug.Log($"[Game] Reinforcement #{m_Reinforcements}: {kind} at {at}");
         }
 

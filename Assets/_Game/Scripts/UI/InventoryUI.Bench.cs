@@ -233,7 +233,7 @@ namespace Stealth.UI
                 var sprite = !result ? IconOf(r.Ingredients[i]) : known ? IconOf(r.Result) : s_Question;
                 var place = BlueprintLayout.Place(i, n, columns, rows);
                 var at = new Vector2(origin.x * Cell + inset + x0 + place.x * (size + gap), -(origin.y * Cell + inset + y0 + place.y * (size + gap)));
-                if (result) Picture(icons, s_Sticker, at - new Vector2(sticker, -sticker), size + 2f * sticker, UiPalette.NoteYellow.A(alpha), Image.Type.Sliced);
+                if (result) Picture(icons, s_Sticker, at - new Vector2(sticker, -sticker), size + 2f * sticker, ItemCatalog.RarityColor(r.Result).A(alpha), Image.Type.Sliced); // the colour of what it makes
                 if (sprite != null) Picture(icons, sprite, at, size, new Color(1f, 1f, 1f, alpha), Image.Type.Simple);
             }
         }

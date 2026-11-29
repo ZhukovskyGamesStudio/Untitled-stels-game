@@ -85,18 +85,20 @@ namespace Stealth.Enemies
             var doors = new List<Vector3>();
             foreach (var d in layout.Doorways) doors.Add(d.Position);
             var rng = new System.Random(LevelRandom.Mix(layout.Seed, Salt.SpiderWebs, Mathf.RoundToInt(rect.x * 4f) * 7919 + Mathf.RoundToInt(rect.y * 4f)));
-            m_Web.AddRange(SpiderWebs.Plan(rect, floorY, doors, rng, Profile.StrandSpacing, Profile.StrandGap, Profile.MaxStrands));
+            // the sheets' lean and the webs on the walls and the ceiling: a stream of their own (the maze stays where it was)
+            var look = new System.Random(LevelRandom.Mix(layout.Seed, Salt.SpiderWebLook, Mathf.RoundToInt(rect.x * 4f) * 7919 + Mathf.RoundToInt(rect.y * 4f)));
+            m_Web.AddRange(SpiderWebs.Plan(rect, floorY, doors, rng, Profile.StrandSpacing, Profile.StrandGap, Profile.MaxStrands, look: look));
+            m_Web.AddRange(SpiderWebs.Dressing(rect, floorY, doors, look));
             if (Strand == null) return;
             var parent = ActiveLevel.Root != null ? ActiveLevel.Root.transform : null;
             foreach (var w in m_Web)
             {
                 // one web over the whole sheet (the unit square of the model stretched to it), one of its variants — a big orb,
                 // an orb and a cobweb's tangle, two orbs — the same on every peer
-                float length = (w.B - w.A).magnitude;
-                if (length < 0.1f) continue;
-                var dir = (w.B - w.A) / length;
-                var view = Instantiate(Strand, w.A, Quaternion.LookRotation(dir), parent);
-                view.transform.localScale = new Vector3(1f, w.Height, length);
+                if ((w.B - w.A).magnitude < 0.1f) continue;
+                var (at, turn, size) = SpiderWebs.Pose(w);
+                var view = Instantiate(Strand, at, turn, parent);
+                view.transform.localScale = size;
                 var variants = view.GetComponentsInChildren<MeshRenderer>(true);
                 int show = variants.Length > 0 ? rng.Next(variants.Length) : -1;
                 for (int v = 0; v < variants.Length; v++) variants[v].enabled = v == show;

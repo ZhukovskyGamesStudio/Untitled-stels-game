@@ -17,7 +17,7 @@ description: "Звук USG: откуда звуки (CC0-записи, recorded.
 
 ## Звук роботов
 
-**Звук роботов**: у каждого вида свой мотор (`AssetBuilder.MotorFor`) и высота голоса (`AudioRules.VoicePitch`); шаги шагающих — по
+**Звук роботов**: у каждого вида свой мотор (`AssetBuilder.MotorFor`) и высота голоса (`AudioRules.VoicePitch`); реплики охраны («Обнаружен нарушитель», «Веду преследование»…) — `AudioRules.Voice(вид, было, стало)`: у торговца (`Salesman`) их нет совсем (`AudioTests.TheSalesmanNeverCallsOutAnIntruder`); шаги шагающих — по
 касанию ступни (`ProceduralLegs.FootDown` → `AudioDirector.OnFootDown`: охранник, ищейка, паук — свои клипы); всё, что звучит через
 перекрытия, глохнет (`AudioDirector.Muffle` → `AudioRules.FloorFactor`, `AudioMix.ThroughFloor`; петли `LoopSound` тоже).
 Шагов нет у сидящего в машине и на лестнице. Короткие звуки предзагружаются со сценой (`AssetBuilder.Audio`: иначе плеер не создавал FMOD-звук). Громкость из настроек применяется сразу (вес кроссфейда отдельно от громкости), фон исследования тихий (`AudioMix.ExploreMusic`),

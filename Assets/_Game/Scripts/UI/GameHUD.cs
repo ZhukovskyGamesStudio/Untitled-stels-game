@@ -107,6 +107,9 @@ namespace Stealth.UI
         public Text FpsLabel;
         [Tooltip("From the last extra robot to the next.")]
         public BarView ClockBar;
+        [Tooltip("The clock bar's scale: ticks laid over it (HouseClockRules.Ticks), the unused ones hidden.")]
+        public RectTransform[] ClockTicks;
+        readonly List<float> m_Ticks = new();
         [Header("The team comes up into the house")]
         public CanvasGroup EntryBanner;
         public Text EntryTitle, EntrySub;
@@ -120,6 +123,9 @@ namespace Stealth.UI
         public Sprite[] HackKindIcons;
 
         [Header("Panels")]
+        [Tooltip("The top-left column (the house's card, the clock, the tasks): slides in from the left while TAB is held (TabPanelRules).")]
+        public RectTransform TopLeftColumn;
+        float m_TopLeftShown, m_TopLeftX = float.NaN;
         public Text HouseLabel;
         public Text QuotaLabel;
         public BarView QuotaBar;
@@ -272,7 +278,8 @@ namespace Stealth.UI
             ShowQuota(gm, now);
             ShowHatchMarker(gm, me);
             ShowHealth(me);
-            ShowHackSlots(gm);
+            ShowHackSlots(gm, me);
+            ShowTopLeft(gm);
             if (TiredArms != null) Ui.Show(TiredArms, me.TiredArms && !me.Downed && gm.Phase == RunPhase.Playing);
             ShowHouseClock(gm);
             ShowEntryBanner(gm);
@@ -323,6 +330,19 @@ namespace Stealth.UI
             if (ClockTime.text != time) ClockTime.text = time;
             if (ClockNext.text != at) ClockNext.text = at;
             if (ClockBar != null) ClockBar.Set(next < 0f ? 1f : Mathf.InverseLerp(prev, next, t), came > 0 ? UiPalette.Stamp.A(0.75f) : UiPalette.MarkPink);
+            if (ClockTicks != null)
+            {
+                HouseClockRules.Ticks(prev, next, ClockTicks.Length, m_Ticks);
+                for (int i = 0; i < ClockTicks.Length; i++)
+                {
+                    var tick = ClockTicks[i];
+                    bool shown = i < m_Ticks.Count;
+                    Ui.Show(tick, shown);
+                    if (!shown) continue;
+                    var anchor = new Vector2(m_Ticks[i], tick.anchorMin.y);
+                    if (tick.anchorMin != anchor) { tick.anchorMin = anchor; tick.anchorMax = new Vector2(m_Ticks[i], tick.anchorMax.y); }
+                }
+            }
             if (ZoneTab != null)
             {
                 var me = PlayerController.Local;
@@ -340,6 +360,24 @@ namespace Stealth.UI
                 string n = came > 0 ? "+" + came : "";
                 if (ClockCount.text != n) ClockCount.text = n;
             }
+        }
+
+        /// <summary>
+        /// The top-left column slides in from the left while TAB is held and back out when it is let go
+        /// (<see cref="TabPanelRules"/>); hidden, it is off the screen's edge and switched off.
+        /// </summary>
+        void ShowTopLeft(GameManager gm)
+        {
+            if (TopLeftColumn == null) return;
+            if (float.IsNaN(m_TopLeftX)) m_TopLeftX = TopLeftColumn.anchoredPosition.x; // (where the builder put it: out)
+            bool open = TabPanelRules.Open(Controls.Held(GameAction.Hands) || DevFlags.ForceHandsMode, GameMenu.IsOpen || CheatPanel.IsOpen,
+                gm.Picking, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed);
+            m_TopLeftShown = TabPanelRules.Step(m_TopLeftShown, open, Time.unscaledDeltaTime);
+            float hidden = -(TopLeftColumn.rect.width + 24f); // past the edge, the zone tab and the shadows too
+            var p = TopLeftColumn.anchoredPosition;
+            float x = TabPanelRules.X(m_TopLeftShown, hidden, m_TopLeftX);
+            if (!Mathf.Approximately(p.x, x)) TopLeftColumn.anchoredPosition = new Vector2(x, p.y);
+            Ui.Show(TopLeftColumn, m_TopLeftShown > 0f);
         }
 
         LevelLayout m_AreaOf;
@@ -1044,10 +1082,10 @@ namespace Stealth.UI
         readonly List<int> m_HackedKinds = new();
 
         /// <summary>The team's hack slots: free ones (blue bolts) on the left, then what is switched off, oldest first, grey (HackSlotRules).</summary>
-        void ShowHackSlots(GameManager gm)
+        void ShowHackSlots(GameManager gm, PlayerController me)
         {
             if (HackSlots == null) return;
-            bool house = gm != null && gm.Phase == RunPhase.Playing;
+            bool house = HackSlotRules.Shown(gm != null && gm.Phase == RunPhase.Playing, me != null && me.HoldsKeyboard); // only with the keyboard in the hand
             int max = house ? gm.MaxHacked : 0;
             m_HackedKinds.Clear();
             if (house)

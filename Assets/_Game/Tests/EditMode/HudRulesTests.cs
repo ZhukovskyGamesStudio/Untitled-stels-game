@@ -14,6 +14,51 @@ namespace Stealth.Tests
         static PromptContext Idle => new() { Playing = true };
 
         [Test]
+        public void TheHackCounterShowsOnlyWithTheKeyboardInTheHand()
+        {
+            Assert.IsTrue(HackSlotRules.Shown(inHouse: true, keyboardInHand: true));
+            Assert.IsFalse(HackSlotRules.Shown(inHouse: true, keyboardInHand: false), "nothing to hack robots with: no counter");
+            Assert.IsFalse(HackSlotRules.Shown(inHouse: false, keyboardInHand: true), "not in a house");
+        }
+
+        [Test]
+        public void TheTopLeftCardsSlideInOnlyWhileTabIsHeld()
+        {
+            Assert.IsTrue(TabPanelRules.Open(tabHeld: true, menu: false, picking: false, driving: false, runOver: false));
+            Assert.IsFalse(TabPanelRules.Open(false, false, false, false, false), "TAB let go: away");
+            Assert.IsFalse(TabPanelRules.Open(true, menu: true, false, false, false), "never over a menu");
+            Assert.IsFalse(TabPanelRules.Open(true, false, picking: true, false, false), "nor the start screen");
+            Assert.IsFalse(TabPanelRules.Open(true, false, false, driving: true, false), "nor the drive to the next house");
+            Assert.IsFalse(TabPanelRules.Open(true, false, false, false, runOver: true), "nor the run's end");
+            // it slides: all the way in SlideSeconds, eased out — quick at first, settling at the end
+            float shown = 0f;
+            int frames = 0;
+            while (shown < 1f && frames++ < 100) shown = TabPanelRules.Step(shown, true, 1f / 60f);
+            Assert.AreEqual(Mathf.CeilToInt(TabPanelRules.SlideSeconds * 60f), frames, 1);
+            Assert.AreEqual(-340f, TabPanelRules.X(0f, -340f, 12f), 1e-3f, "hidden: past the edge");
+            Assert.AreEqual(12f, TabPanelRules.X(1f, -340f, 12f), 1e-3f, "out: where the builder put it");
+            Assert.Greater(TabPanelRules.X(0.5f, -340f, 12f), (12f - 340f) / 2f, "eased out: past half-way at half the time");
+            Assert.AreEqual(0.5f, TabPanelRules.Step(1f, false, TabPanelRules.SlideSeconds / 2f), 1e-4f, "and back the same way");
+        }
+
+        [Test]
+        public void TheClockBarIsAScaleOfTicks()
+        {
+            var ticks = new List<float>();
+            HouseClockRules.Ticks(0f, 120f, 8, ticks);
+            CollectionAssert.AreEqual(new[] { 0.25f, 0.5f, 0.75f }, ticks, "a tick every 30 s of the clock");
+            HouseClockRules.Ticks(249f, 463f + 249f, 8, ticks);
+            Assert.AreEqual(7, ticks.Count, "a long wait: a tick a minute, never crowded");
+            Assert.AreEqual(60f / 463f, ticks[0], 1e-4f);
+            for (int i = 1; i < ticks.Count; i++) Assert.Greater(ticks[i], ticks[i - 1]);
+            Assert.Less(ticks[ticks.Count - 1], 1f);
+            HouseClockRules.Ticks(0f, -1f, 8, ticks);
+            Assert.AreEqual(0, ticks.Count, "no more robots coming: no scale");
+            HouseClockRules.Ticks(0f, 4000f, 8, ticks);
+            Assert.LessOrEqual(ticks.Count, 8);
+        }
+
+        [Test]
         public void TheScreenStaysBlackUntilThePlayerStandsInPlace()
         {
             Assert.IsTrue(LoadingRules.StillLoading(hasPlayer: false, placed: false, inSewer: false, carHere: false, waited: 0f), "no player yet");

@@ -18,7 +18,6 @@ banner.style,Стиль: {0},Style: {0}
 banner.cheat_robots_off,Все роботы выключены,All robots off
 banner.team_quota,Игроков: {0} · квота {1},Players: {0} · quota {1}
 banner.run_over,Забег окончен · итог {0} очк.,Run over · total {0} pts
-banner.reinforcement,В здание вошёл ещё один робот,Another robot has come in
 banner.danger_red,Здание бросает в бой худших,The house sends in its worst
 banner.armed_guard,В здание вошёл охранник с оружием — пора уходить,An armed guard has come in — time to leave
 banner.came_round,Вы пришли в себя. Осталось раз: {0},You came round. Times left: {0}

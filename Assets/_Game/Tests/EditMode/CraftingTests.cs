@@ -107,6 +107,27 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ATooltipNamesTheThingAndItsPointsButNeverItsColour()
+        {
+            Loc.Use(Language.Ru, save: false);
+            CraftBook.Use(11, null);
+            int gloves = System.Array.FindIndex(ItemCatalog.Shapes, x => x.Id == "gloves");
+            Assert.AreEqual($"Перчатки · {ItemCatalog.Value(gloves, 1)} очк.", ItemCatalog.Describe(gloves, 1));
+            Assert.AreEqual($"Чертёж · {ItemCatalog.Value(ItemCatalog.Blueprint, 2)} очк.", ItemCatalog.Describe(ItemCatalog.Blueprint, 2),
+                "a blueprint: its name and its own points (what it makes is drawn on it)");
+            for (int s = 0; s < ItemCatalog.Shapes.Length; s++)
+                foreach (int c in new[] { 0, 1, 2, 3, 4 })
+                {
+                    string tip = ItemCatalog.Describe(s, c);
+                    for (int k = 0; k < ItemCatalog.Colors.Length; k++)
+                        StringAssert.DoesNotContain(ItemCatalog.ColorName(k), tip, $"{ItemCatalog.Shapes[s].Id}: no colour in «{tip}»");
+                }
+            // the "?" of a blueprint sits on the colour of the rarity of what it makes
+            Assert.AreEqual(ItemCatalog.Colors[ItemCatalog.Rarity(ItemCatalog.ChessDetector)].Color, ItemCatalog.RarityColor(ItemCatalog.ChessDetector));
+            Assert.AreEqual(ItemCatalog.Colors[0].Color, ItemCatalog.RarityColor(ItemCatalog.Key), "no rarity: the first colour");
+        }
+
+        [Test]
         public void TheMadeThingsWorkAsWhatTheyAreMadeFrom()
         {
             Assert.IsTrue(ItemCatalog.Works(ItemCatalog.ProScrewdriver, ItemCatalog.Screwdriver));
