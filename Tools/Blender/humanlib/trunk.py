@@ -136,10 +136,17 @@ def trunk(p, b: Build):
 def neck(p, b: Build):
     """The neck: a column leaning forward out of the back, the trapezius' slopes to the shoulders, the two muscles from
     the notch to behind the ears, a man's larynx."""
-    d = cone(p, (0, 0.034, 1.440), (0, 0.014, 1.615), 0.062 * b.neck, 0.054 * b.neck)
-    d = smin(d, cone(p, (0.020, -0.036, 1.468), (0.058 * b.neck, 0.022, 1.588), 0.0115, 0.0135), 0.022)
+    # (leaning forward from the back's top to under the skull; the nape's muscles from the shoulders' slope up to the
+    # skull's back — without them the skull's back hung over a pipe)
+    # (its front well behind the chin — 4–5 cm of the jaw's underside before the neck begins —, hardly broader at its
+    # base than under the skull: a base a third broader was a pedestal, most of all a woman's)
+    d = cone(p, (0, 0.044, 1.440), (0, 0.014, 1.625), 0.053 * b.neck, 0.052 * b.neck)             # (a column, set forward)
+    d = smin(d, cone(p, (0, 0.056, 1.470), (0, 0.040, 1.640), 0.034 * b.neck, 0.030 * b.neck), 0.030)
+    # (the muscle from the notch up to behind the ear, ending inside the skull: ending under it, its end was a ball under each ear)
+    # (… full where it passes behind the jaw's corner: the cheek's back runs into the neck there, not into a pit)
+    d = smin(d, cone(p, (0.018, -0.030, 1.468), (0.054 * b.neck, 0.036, 1.648), 0.0085, 0.0125), 0.040)
     if b.soft < 0.4:
-        d = smin(d, ell(p, (0, -0.036 * b.neck, 1.520), (0.011, 0.010, 0.017)), 0.022)
+        d = smin(d, ell(p, (0, -0.012 * b.neck, 1.522), (0.011, 0.010, 0.017)), 0.022)       # (on the neck's front where it now is: before it, a ball on the throat)
     return d
 
 

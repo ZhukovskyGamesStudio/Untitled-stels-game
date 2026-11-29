@@ -89,8 +89,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 0}
   m_AABB:
-    m_Center: {x: -0.00021460652, y: 0.76925546, z: -0.01802063}
-    m_Extent: {x: 0.097253405, y: 0.027614474, z: 0.13773917}
+    m_Center: {x: 0.00061017275, y: 0.7892937, z: -0.016423345}
+    m_Extent: {x: 0.095480725, y: 0.079877675, z: 0.14234659}
   m_DirtyAABB: 0
 --- !u!1 &8715391714076442427
 GameObject:
@@ -167,6 +167,10 @@ MonoBehaviour:
     - little.1.L
     - little.2.L
     - little.3.L
+    - forearm_twist.1.L
+    - forearm_twist.2.L
+    - forearm_twist.3.L
+    - upper_arm_half.L
     - shoulder.R
     - upper_arm.R
     - forearm.R
@@ -186,6 +190,10 @@ MonoBehaviour:
     - little.1.R
     - little.2.R
     - little.3.R
+    - forearm_twist.1.R
+    - forearm_twist.2.R
+    - forearm_twist.3.R
+    - upper_arm_half.R
     - thigh.L
     - shin.L
     - foot.L

@@ -89,8 +89,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 0}
   m_AABB:
-    m_Center: {x: 0.0036337376, y: 0.29147652, z: -0.027277634}
-    m_Extent: {x: 0.5591166, y: 0.33889976, z: 0.2031966}
+    m_Center: {x: 0.001085341, y: 0.2912802, z: -0.024980918}
+    m_Extent: {x: 0.5624952, y: 0.3391562, z: 0.20572342}
   m_DirtyAABB: 0
 --- !u!1 &4649912160555502146
 GameObject:
@@ -181,8 +181,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 0}
   m_AABB:
-    m_Center: {x: 0.0000002719462, y: 0.44810474, z: -0.12094144}
-    m_Extent: {x: 0.029005025, y: 0.08028662, z: 0.031141661}
+    m_Center: {x: 0.0000051148236, y: 0.447501, z: -0.12124654}
+    m_Extent: {x: 0.029009521, y: 0.08037485, z: 0.031432576}
   m_DirtyAABB: 0
 --- !u!1 &6681710209765506362
 GameObject:
@@ -510,6 +510,6 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 0}
   m_AABB:
-    m_Center: {x: 0.24878907, y: 0.34649086, z: 0.017945077}
-    m_Extent: {x: 0.12471637, y: 0.10753877, z: 0.13691145}
+    m_Center: {x: 0.24902028, y: 0.3466378, z: 0.017517239}
+    m_Extent: {x: 0.124937244, y: 0.107672684, z: 0.13710627}
   m_DirtyAABB: 0
