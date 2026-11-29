@@ -58,6 +58,14 @@ namespace Stealth.Game
                 ("room", at + front * 3.4f + side * 1.6f, at + Vector3.up * 0.9f - side * 0.6f),
                 ("close", at + front * 1.5f + side * 0.6f, at + Vector3.up * 0.7f + side * 0.4f),
             };
+            // round nineteen (edges and stripes): the fridge's edge close, three-quarters on, and a nurse station's front
+            var fridge = props.FirstOrDefault(p => p.name.Contains("Fridge"));
+            if (fridge != null)
+            {
+                var f = Flat(fridge.transform.forward).normalized;
+                var fs = Vector3.Cross(Vector3.up, f);
+                views.Add(("fridge", fridge.transform.position + f * 1.3f + fs * 0.9f, fridge.transform.position + Vector3.up * 1.0f));
+            }
             for (int i = 0; i < views.Count; i++)
             {
                 // (in the room, on its floor)
@@ -67,6 +75,24 @@ namespace Stealth.Game
                 views[i] = (v.name, new Vector3(feet.x, room.Center.y + 0.05f, feet.z), v.target);
             }
 
+            var desk = ActiveLevel.Props.FirstOrDefault(p => p != null && p.name.Contains("NurseStationDesk"));
+            if (desk != null)
+            {
+                var f = Flat(desk.transform.forward).normalized;
+                // both its faces (the corridor's and the staff's), the lights on where it stands and where the camera does
+                var switchLights = typeof(GameManager).GetMethod("SwitchLightsServer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                // (the switch is a toggle: each dark room once, and not the kitchen, switched on above)
+                var lit = new HashSet<int> { room.Id };
+                foreach (var (tag, from) in new[] { ("desk", desk.transform.position + f * 2.4f), ("deskback", desk.transform.position - f * 2.4f) })
+                {
+                    foreach (var at2 in new[] { desk.transform.position, from })
+                    {
+                        var r2 = l.RoomAt(new Vector3(at2.x, desk.transform.position.y + 0.3f, at2.z));
+                        if (r2 != null && r2.Dark && Me.IsServer && lit.Add(r2.Id)) switchLights?.Invoke(GameManager.Instance, new object[] { r2.Id });
+                    }
+                    views.Add((tag, from, desk.transform.position + Vector3.up * 0.55f));
+                }
+            }
             foreach (var (name, feet, target) in views) Log($"look: view {name} from {feet:0.00} to {target:0.00}");
             Log($"look: settings — smoothing {GameSettings.Smoothing}, texture size {GameSettings.TextureSize}, new lighting {GameSettings.NewLighting}, new textures {GameSettings.NewTextures}, fov {GameSettings.Fov:0}");
             // the room's reflection is a picture taken a while ago (RoomProbes.RefreshEvery): left to itself it is re-taken
@@ -489,11 +515,43 @@ namespace Stealth.Game
                 Debug.Log($"[AUTOTEST look] real metals on {was.Count} materials: {string.Join(", ", was.Select(w => w.Item1.name))}");
                 return () => { foreach (var (m, c, v) in was) if (m != null) { m.SetColor("_BaseColor", c); m.SetFloat("_Metallic", v); } };
             }
+            // round nineteen: what draws the ragged edges and the stripes the player sees — the smoothing, the models' baked
+            // maps, the texture size, the specular anti-aliasing and the screen passes, one off at a time
+            System.Action Smooth(Smoothing s)
+            {
+                var was = GameSettings.Smoothing;
+                GameSettings.Smoothing = s;
+                return () => GameSettings.Smoothing = was;
+            }
+            System.Action TexSize(TextureSize s)
+            {
+                var was = GameSettings.TextureSize;
+                GameSettings.TextureSize = s;
+                return () => GameSettings.TextureSize = was;
+            }
+            System.Action Contact(float k)
+            {
+                float was = ContactShadows.Strength;
+                ContactShadows.Strength = k;
+                return () => ContactShadows.Strength = was;
+            }
             yield return ("0_now", () => null);
-            yield return ("1_ours", Ours);
-            yield return ("2_mirrors", All(Ours, MirrorsAll));
-            yield return ("3_metals", All(Ours, RealMetals));
-            // (ScanColours needs its test textures: python Tools/Art/lookdev_raw_albedo.py — then add ("…", All(Ours, ScanColours)))
+            yield return ("1_smooth_off", () => Smooth(Smoothing.Off));
+            yield return ("2_smaa", () => Smooth(Smoothing.Smaa));
+            System.Action OldTextures()
+            {
+                // (the game sets _ShapesOff every frame from this setting: the models' maps off, 2K scans read a level down)
+                bool was = GameSettings.NewTextures;
+                GameSettings.NewTextures = false;
+                return () => GameSettings.NewTextures = was;
+            }
+            yield return ("3_no_shapes", OldTextures);
+            yield return ("4_tex_full", () => TexSize(TextureSize.Full));
+            yield return ("5_no_specaa", () => Global("_SpecularAAOff", 1f));
+            yield return ("6_no_bounce", () => Bounce(0f));
+            yield return ("7_no_contact", () => Contact(0f));
+            yield return ("8_no_fill", () => Fill(0f));
+            // (round eighteen's: Ours, All(Ours, MirrorsAll), All(Ours, RealMetals); ScanColours needs python Tools/Art/lookdev_raw_albedo.py)
 #endif
         }
     }

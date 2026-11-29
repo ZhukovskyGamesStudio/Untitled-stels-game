@@ -239,6 +239,19 @@ void SurfaceFragment(
     InputData inputData;
     InitializeInputData(input, s.normalTS, inputData);
     inputData.normalWS = normalize(inputData.normalWS + shapeBend);
+    // Specular anti-aliasing (Kaplanyan & Hoffman 2016, as HDRP's geometric normal filtering): where the normal turns fast
+    // across one pixel — a rolled door edge, a bevel of a few millimetres baked into the model's map — the lamp's highlight
+    // would be a hairline the pixel grid steps and the next frame loses (pale ragged rims along every edge of the designed
+    // furniture, smeared by TAA); the surface is made as rough there as the spread of normals under the pixel is.
+    {
+        // (the surface's own curve and its baked bevels, not every bump of its tiling texture: that would dull all gloss)
+        float3 n = normalize(input.normalWS + shapeBend);
+        float3 du = ddx(n), dv = ddy(n);
+        float variance = SpecularAAVariance * (dot(du, du) + dot(dv, dv)) * (1.0 - _SpecularAAOff);
+        float rough = (1.0 - s.smoothness) * (1.0 - s.smoothness);
+        float filtered = sqrt(saturate(rough * rough + min(2.0 * variance, SpecularAAThreshold * SpecularAAThreshold)));
+        s.smoothness = 1.0 - sqrt(filtered);
+    }
     InitializeBakedGIData(input, inputData);
     half4 color;
     UNITY_BRANCH

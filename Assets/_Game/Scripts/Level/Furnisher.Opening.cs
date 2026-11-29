@@ -37,10 +37,11 @@ namespace Stealth.Level
         public static bool NeedsFront(PropKind k) => Opens.Contains(k) || Faced.Contains(k);
 
         /// <summary>Things one shoves aside to get at a door or a drawer: they may stand in front of it (not an armchair: a
-        /// row of them in front of a cupboard read as the cupboard opening into them).</summary>
+        /// row of them in front of a cupboard read as the cupboard opening into them; not a wheelchair either — a vanity's
+        /// door swung right through one parked before it).</summary>
         static readonly HashSet<PropKind> Shoved = new()
         {
-            PropKind.Chair, PropKind.MeetingChair, PropKind.OperatorChair, PropKind.BarStool, PropKind.Wheelchair,
+            PropKind.Chair, PropKind.MeetingChair, PropKind.OperatorChair, PropKind.BarStool,
             PropKind.TrashBin, PropKind.PaperBin, PropKind.SanitaryBin,
         };
 

@@ -98,6 +98,13 @@ namespace Stealth.Level
 
         void OnEnable() => m_ByMesh = null;
 
+        /// <summary>An array packed before (in the editor's tools — the look-dev turntable — nothing plays: destroyed at once).</summary>
+        static void Drop(Object o)
+        {
+            if (Application.isPlaying) Destroy(o);
+            else DestroyImmediate(o);
+        }
+
         /// <summary>Packs the pictures into the two arrays and hands them to the shaders (once: they are global).</summary>
         public void Bind()
         {
@@ -105,8 +112,8 @@ namespace Stealth.Level
             s_Bound = this;
             Sharpen();
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || SystemInfo.copyTextureSupport == CopyTextureSupport.None) return; // (tests, a server: nothing draws)
-            if (s_Normals != null) Destroy(s_Normals);
-            if (s_Masks != null) Destroy(s_Masks);
+            if (s_Normals != null) Drop(s_Normals);
+            if (s_Masks != null) Drop(s_Masks);
             s_Normals = Pack(Normals, "ShapeNormals", s_Skip);
             s_Masks = Pack(Masks, "ShapeMasks", s_Skip);
             if (s_Normals == null || s_Masks == null) return;

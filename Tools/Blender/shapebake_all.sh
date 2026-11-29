@@ -3,7 +3,7 @@
 # two at a time, and writes Logs/shapebake/<script>.log. Hours of CPU. Then: Tools/dev.sh assets (the builder lists the
 # pictures in Data/ShapeLibrary) and REBUILD=<the props> so their prefabs name their slices.
 #   Tools/Blender/shapebake_all.sh [script ...]        (default: all the furniture scripts)
-#   SIZE=2048 (the pictures' side; the game's arrays want one size and read it full, half or a quarter)   JOBS=3
+#   ONLY=a,b (bake only these models; the scripts still write every FBX: revert the others)   SIZE=2048 (the pictures' side; the game's arrays want one size and read it full, half or a quarter)   JOBS=3
 set -u
 cd "$(dirname "$0")/../.."
 BLENDER="${BLENDER:-C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe}"
@@ -12,7 +12,7 @@ SCRIPTS=("$@")
 mkdir -p Logs/shapebake
 run() {
     local s=$1
-    SHAPEBAKE=all SHAPEBAKE_SIZE="${SIZE:-2048}" "$BLENDER" -b --factory-startup --python-exit-code 1 \
+    SHAPEBAKE="${ONLY:-all}" SHAPEBAKE_SIZE="${SIZE:-2048}" "$BLENDER" -b --factory-startup --python-exit-code 1 \
         --python "Tools/Blender/$s.py" -- Assets/_Game/Art/Models > "Logs/shapebake/$s.log" 2>&1
     echo "$s: exit $? — $(grep -c '^SHAPEBAKE [a-z]' "Logs/shapebake/$s.log") baked, $(grep -c 'SHAPEBAKE FAILED' "Logs/shapebake/$s.log") failed"
 }

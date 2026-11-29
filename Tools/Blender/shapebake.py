@@ -30,6 +30,7 @@ to <models root>/../Textures/Shapes. Size: SHAPEBAKE_SIZE, else SIZE (2048: the 
 import math
 import os
 import random
+import re
 
 import bmesh
 import bpy
@@ -70,6 +71,17 @@ def _swapped(part_name):
 _last_hidden = []    # per object of the last unwrap, per face: never seen while all is shut
 
 
+def _group(part_name):
+    """Which moving piece a part belongs to ("Door2", "Drawer0"; "" — the carcass, which never moves): a door or drawer
+    (BodyDoor2) and what rides on it (AccentHandleDoor2, TrimDrawer0 — Items.Storage.Follows). Each bakes with its own
+    piece only: baked shut, the door's shadow and the surface of its hinge covers and seal went onto the carcass's rim,
+    and stayed there as dark blots and a smeared edge when the door was opened."""
+    if part_name.startswith("_hi_"):
+        part_name = part_name[4:]
+    m = re.match(r"^Body(Door|Drawer)(\d+)$", part_name) or re.search(r"(Door|Drawer)(\d+)$", part_name)
+    return m.group(1) + m.group(2) if m else ""
+
+
 def detail(name, bms=(), waves=0.0, wavy=("Body",)):
     """The model's details for its bake: meshes that exist only in the detailed version (standing at most a few
     millimetres proud of the model), and how uneven its sheet parts are (the amplitude; the parts whose names begin so)."""
@@ -84,7 +96,9 @@ def wanted(path):
         if "/PerStyle/" in folder:
             return not name.startswith(("robot_", "sensor_", "attach_", "security_camera", "laser_", "worker_lift", "hatch", "exit_sign", "ceiling_lamp"))
         return os.path.basename(os.path.dirname(folder)) == "Props"
-    return env != "0" and (name in PILOT or name in env.split(","))
+    if env and env != "0":
+        return name in env.split(",")                     # (a list: these alone — the pilots' pictures are not re-made)
+    return env != "0" and name in PILOT
 
 
 def _tree(objs, floor):
@@ -342,8 +356,11 @@ def bake(objs, name, out_dir, size=None, floor=True):
         for o in objs:
             for other in objs:
                 other.hide_render = other is not o               # the other game parts neither catch nor block rays
-            # the parts the game swaps out neither shade nor give their surface to the rest (they still bake their own)
-            own = [h for h in sources if _swapped(o.name) or not _swapped(h.name)]
+            # the parts the game swaps out neither shade nor give their surface to the rest (they still bake their own);
+            # a door or drawer and the carcass neither (each as if the other were not there: open); the designed detail
+            # (one mesh for the whole model) is everyone's
+            own = [h for h in sources if (_swapped(o.name) or not _swapped(h.name))
+                   and (h.name == "_hi_detail" or _group(h.name) == _group(o.name))]
             for h in his:
                 h.hide_render = h not in own
             bpy.ops.object.select_all(action="DESELECT")

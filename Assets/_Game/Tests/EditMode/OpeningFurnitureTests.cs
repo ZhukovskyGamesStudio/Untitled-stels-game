@@ -68,6 +68,7 @@ namespace Stealth.Tests
             Assert.IsFalse(Furnisher.BlocksOpening(PropKind.ExecutiveDesk, PropKind.Chair), "the boss's own chair");
             Assert.IsFalse(Furnisher.BlocksOpening(PropKind.Cabinet, PropKind.TrashBin));
             Assert.IsTrue(Furnisher.BlocksOpening(PropKind.Cabinet, PropKind.Desk));
+            Assert.IsTrue(Furnisher.BlocksOpening(PropKind.MirrorSink, PropKind.Wheelchair), "a vanity's door swings into a parked wheelchair");
             Assert.IsTrue(Furnisher.BlocksOpening(PropKind.Dresser, PropKind.DoubleBed));
             Assert.IsFalse(Furnisher.BlocksOpening(PropKind.WallCabinet, PropKind.KitchenCounter), "the cupboards over the counter open over it");
             Assert.IsTrue(Furnisher.BlocksOpening(PropKind.WallCabinet, PropKind.Fridge), "a tall fridge is in a wall cupboard's way");

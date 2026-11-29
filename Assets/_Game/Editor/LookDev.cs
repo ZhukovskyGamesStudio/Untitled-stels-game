@@ -31,7 +31,7 @@ namespace Stealth.EditorTools
     /// <c>lookdev_sheet.py --stats</c> reads them. SET=_EdgePolish:0.6,_SheenVary:0.3: these numbers on every Stealth/Surface
     /// material of the pieces (copies: the assets are not touched) — to try a change before it is built into the materials.
     /// OPEN=1: doors open and drawers out (the inside, a door's edges); TEXHALF=1: textures a mip down (the game's default
-    /// half size); FLASH=1|only: the player's flashlight from where a player stands on the camera's line (only: the lamp
+    /// half size, the models' baked maps too; SPECAA=0 — without the shader's specular anti-aliasing — SHAPESKIP=n sets their levels left out alone); FLASH=1|only: the player's flashlight from where a player stands on the camera's line (only: the lamp
     /// off), FLASHBIAS=d,n: its shadow bias.
     /// What its pictures do not say: in the studio a softbox's highlight is counted about twice on rough surfaces (the spot's
     /// own, and the sheet in the mirror) — gloss reads a little high there; the lamp light has no room fill (the game's is
@@ -94,8 +94,13 @@ namespace Stealth.EditorTools
                 else Debug.LogWarning($"[LookDev] SET: '{pair}' is not name:number — left out");
             }
             // TEXHALF=1: the textures a mip level down, as the game's default "half" texture size has them
-            QualitySettings.globalTextureMipmapLimit = System.Environment.GetEnvironmentVariable("TEXHALF") == "1" ? 1 : 0;
+            bool half = System.Environment.GetEnvironmentVariable("TEXHALF") == "1";
+            QualitySettings.globalTextureMipmapLimit = half ? 1 : 0;
+            // the models' baked maps ignore that limit: the game drops their levels itself (Settings → texture size → ShapeLibrary.Skip)
+            s_HadSkip = Stealth.Level.ShapeLibrary.Skip;
+            Stealth.Level.ShapeLibrary.Skip = (int)Env("SHAPESKIP", half ? 1f : 0f);
             Shader.SetGlobalFloat("_StealthBrdf", Env("BRDF", 0f));
+            Shader.SetGlobalFloat("_SpecularAAOff", Env("SPECAA", 1f) > 0.5f ? 0f : 1f); // (SPECAA=0: without specular anti-aliasing)
             Shader.SetGlobalFloat("_StealthArea", 0f);
             s_HadProbes = QualitySettings.realtimeReflectionProbes;
             s_Started = true;
@@ -281,6 +286,7 @@ namespace Stealth.EditorTools
         static readonly string[] Views = { "albedo", "smooth", "metal", "shade" };
 
         static bool s_Started, s_HadProbes;
+        static int s_HadSkip;
         static Transform s_Torch; // (FLASH: the flashlight following the camera)
 
         /// <summary>What the tool set, put back — at its end, and when it stops on an error (it may run from the menu, in an editor that goes on).</summary>
@@ -290,10 +296,12 @@ namespace Stealth.EditorTools
             if (!s_Started) return;
             s_Started = false;
             Shader.SetGlobalFloat("_StealthBrdf", 0f);
+            Shader.SetGlobalFloat("_SpecularAAOff", 0f);
             Shader.SetGlobalFloat("_SurfaceView", 0f);
             Shader.DisableKeyword("_SURFACE_VIEW");
             QualitySettings.realtimeReflectionProbes = s_HadProbes;
             QualitySettings.globalTextureMipmapLimit = 0; // (TEXHALF)
+            Stealth.Level.ShapeLibrary.Skip = s_HadSkip;
             LightSource.CeilingGlow = 0f;
             LightSource.LampPool = 0f;
             LightSource.GlowScale = 1f;

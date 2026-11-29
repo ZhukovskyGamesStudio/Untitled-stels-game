@@ -11,7 +11,9 @@ needed or many systems.
 
 | # | Item | Difficulty |
 | --- | --- | --- |
-| B1 | Rough pale edges on locker doors and inner edges, in game only (not reproduced on the turntable) | M |
+| B1 | ~~Rough pale edges on locker doors and inner edges, in game only~~ — fixed 2026-11-29 (doors and drawers bake apart from the carcass); waits for the user's play | M |
+| B7 | Models lose their form at a distance: panel lines and door gaps fade (wardrobe, access kiosk). Measured 2026-11-29 (scenario `distance`, reports in `Docs/Research/`): the cause is TAA (URP's resolve). Tried: TAA tuning and quality 3 — little; STP — sharp but jagged and crawling (rejected); MSAA — rejected; TAA at render scale 1.5 — crisp but 20–40 fps in play. Kept plain TAA; motion vectors already complete. Postponed: DLAA / FSR Native AA with Unity 6.7, wider seams in models | L |
+| B6 | Stripes on the nurse station desk front ("shadow acne"), not the texture; suspect a lamp's shadow at a grazing angle. (The bands on lockers and walls in the STP play were an open vent grille's louvres in the ceiling lamp's light — kept on purpose, scenario `stripes`) | S |
 | B2 | Faint grid pattern in the flashlight's pool on dark steel, in game only; suspects screen bounce, contact shadows, TAA | M |
 | B3 | Rare: the whole picture goes black (walls and lamps black, chairs speckled) — waits for a way to reproduce | M |
 | B4 | ~~Lidar rays pass through walls~~ — done 2026-11-28 (`Perception.BeamLength`) | S |

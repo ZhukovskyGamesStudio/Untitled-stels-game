@@ -57,6 +57,11 @@ TEXTURE2D(_ReliefMap);          SAMPLER(sampler_ReliefMap);
 // The models' own baked maps (Tools/Blender/shapebake.py), every model a slice of two arrays shared by all (ShapeLibrary
 // binds them): normals (RG, tangent space of the second UV set) and masks (occlusion R, outer edges G, cavities B).
 float _ShapesOff;               // (global: the player asked for the models as they were — Settings, Look)
+float _SpecularAAOff;           // (global, look tools: 1 = without specular anti-aliasing, to compare)
+// specular anti-aliasing (SurfaceForward): how much of the pixel's spread of normals counts as roughness, and the most
+// roughness it may add (HDRP's defaults)
+#define SpecularAAVariance 0.1
+#define SpecularAAThreshold 0.2
 float _ShapesBound;             // (global: the arrays are there)
 float _FinishWear;              // (global: how worn the style's rooms are — walls, floors, ceilings, trims; 0: clean)
 float _SurfaceView;             // (global, with _SURFACE_VIEW: 1 the colour, 2 smoothness, 3 metal, 4 occlusion — as the lighting gets them)
