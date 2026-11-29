@@ -44,25 +44,31 @@ namespace Stealth.Player
             Controls.Load();
         }
 
+        // (the autopilot runs with the defaults, whatever the developer has set in his own game — DevFlags.DefaultSettings:
+        // its pictures and timings are of the game as it ships, and the same from one day to the next)
+        static float Float(string key, float fallback) => Stealth.Game.DevFlags.DefaultSettings ? fallback : PlayerPrefs.GetFloat(Prefix + key, fallback);
+        static int Int(string key, int fallback) => Stealth.Game.DevFlags.DefaultSettings ? fallback : PlayerPrefs.GetInt(Prefix + key, fallback);
+
         public static void Load()
         {
-            Sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "sens", DefaultSensitivity), 0.01f, 1f);
-            Fov = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "fov", DefaultFov), 60f, 100f);
-            InvertY = PlayerPrefs.GetInt(Prefix + "invertY", 0) == 1;
-            HeadBob = PlayerPrefs.GetInt(Prefix + "headBob", 1) == 1;
-            CrouchToggle = PlayerPrefs.GetInt(Prefix + "crouchToggle", 0) == 1;
-            MasterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(Prefix + "volume", DefaultVolume));
-            MusicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(Prefix + "music", DefaultMusicVolume));
-            Smoothing = SmoothingRules.Clamp(PlayerPrefs.GetInt(Prefix + "smoothing", (int)SmoothingRules.Default));
-            VSync = PlayerPrefs.GetInt(Prefix + "vsync", 1) == 1;
-            ShowFps = PlayerPrefs.GetInt(Prefix + "showFps", 0) == 1;
-            NewLighting = PlayerPrefs.GetInt(Prefix + "lighting", 1) == 1;
-            NewTextures = PlayerPrefs.GetInt(Prefix + "textures", 1) == 1;
-            TextureSize = TextureSizeRules.Clamp(PlayerPrefs.GetInt(Prefix + "textureSize", (int)TextureSizeRules.Default));
+            Sensitivity = Mathf.Clamp(Float("sens", DefaultSensitivity), 0.01f, 1f);
+            Fov = Mathf.Clamp(Float("fov", DefaultFov), 60f, 100f);
+            InvertY = Int("invertY", 0) == 1;
+            HeadBob = Int("headBob", 1) == 1;
+            CrouchToggle = Int("crouchToggle", 0) == 1;
+            MasterVolume = Mathf.Clamp01(Float("volume", DefaultVolume));
+            MusicVolume = Mathf.Clamp01(Float("music", DefaultMusicVolume));
+            Smoothing = SmoothingRules.Clamp(Int("smoothing", (int)SmoothingRules.Default));
+            VSync = Int("vsync", 1) == 1;
+            ShowFps = Int("showFps", 0) == 1;
+            NewLighting = Int("lighting", 1) == 1;
+            NewTextures = Int("textures", 1) == 1;
+            TextureSize = TextureSizeRules.Clamp(Int("textureSize", (int)TextureSizeRules.Default));
         }
 
         public static void Save()
         {
+            if (Stealth.Game.DevFlags.DefaultSettings) return; // (an autopilot run never writes over the developer's own settings)
             PlayerPrefs.SetFloat(Prefix + "sens", Sensitivity);
             PlayerPrefs.SetFloat(Prefix + "fov", Fov);
             PlayerPrefs.SetInt(Prefix + "invertY", InvertY ? 1 : 0);

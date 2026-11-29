@@ -114,7 +114,8 @@ namespace Stealth.Level
             var list = new List<(Renderer, int)>();
             foreach (var r in RenderersOf(thing))
             {
-                if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || r.gameObject.layer == LevelMetrics.CeilingLayer || r.gameObject.layer == Detector.XrayLayer) continue;
+                if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || r.gameObject.layer == LevelMetrics.CeilingLayer || r.gameObject.layer == Detector.XrayLayer
+                    || r.gameObject.layer == Stealth.Game.StorageBotAnimator.XrayLayer || r.gameObject.layer == Stealth.Game.StorageBotAnimator.CalledLayer) continue; // (Linus keeps his own see-through layers)
                 list.Add((r, r.gameObject.layer));
                 r.gameObject.layer = XrayLayer;
             }

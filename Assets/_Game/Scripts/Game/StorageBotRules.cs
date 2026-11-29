@@ -56,6 +56,14 @@ namespace Stealth.Game
         public enum Route { Walk, Ducts, None }
 
         /// <summary>
+        /// Which see-through layer the raccoon's body is on: green (<see cref="StorageBotAnimator.CalledLayer"/>) all the way
+        /// to a call, floor or duct; blue (<see cref="StorageBotAnimator.XrayLayer"/>) crawling in a duct otherwise; -1 — its
+        /// own layers, seen only in view.
+        /// </summary>
+        public static int XrayOf(BotMode mode, bool inDuct) =>
+            mode == BotMode.Coming ? StorageBotAnimator.CalledLayer : inDuct ? StorageBotAnimator.XrayLayer : -1;
+
+        /// <summary>
         /// Where it stands and where it is going are one room (or both the basement it arrived in): it walks over. A point
         /// in no room (a doorway, outside) is in none.
         /// </summary>

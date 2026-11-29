@@ -15,8 +15,6 @@ namespace Stealth.Enemies
         [Tooltip("Part of the model that turns with the line (its origin on the robot's vertical axis).")]
         public Transform Head;
 
-        static readonly RaycastHit[] s_Hits = new RaycastHit[12];
-
         int m_Frame = -1;
         Vector3 m_Start, m_Dir;
         float m_Length;
@@ -30,17 +28,7 @@ namespace Stealth.Enemies
             m_Frame = Time.frameCount;
             m_Dir = ScanLine.Direction(Session.ServerTimeF, Senses.LidarTurnSpeed, Robot.NetId * 41f);
             m_Start = Robot.transform.position + Vector3.up * Senses.LidarHeight;
-            m_Length = Senses.LidarRange;
-            int n = Physics.RaycastNonAlloc(m_Start, m_Dir, s_Hits, Senses.LidarRange, Perception.SightMask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++)
-            {
-                var c = s_Hits[i].collider;
-                // Players do not stop the line (it is their feet it is looking for), nor does the robot itself.
-                if (c.GetComponentInParent<IIntruder>() != null || c.transform.IsChildOf(Robot.transform)) continue;
-                m_Length = Mathf.Min(m_Length, s_Hits[i].distance);
-            }
-            // door leaves stop it as they stand (their blockers are off once a door starts opening — a leaf is still there)
-            m_Length = Level.AutoDoor.Clip(m_Start, m_Dir, m_Length);
+            m_Length = Perception.BeamLength(m_Start, m_Dir, Senses.LidarRange, Robot.transform);
             return (m_Start, m_Dir, m_Length);
         }
 

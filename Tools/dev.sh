@@ -56,19 +56,53 @@ EOF
     grep -E "error CS|Exception|\[Builder\] Assets built" "$LOGS/build_assets.log" | sort -u | head -30
     exit $code ;;
   player)
+    mkdir -p "$ROOT/Builds"; echo running > "$ROOT/Builds/last_cycle.txt"; rm -f "$LOGS/build_player.log"
     "$UNITY" -batchmode -nographics -projectPath "$P" -executeMethod Stealth.EditorTools.AssetBuilder.BuildPlayerBatch -logFile "$P/Logs/build_player.log"
     code=$?
     grep -E "error CS|\[Builder\] Player" "$LOGS/build_player.log" | sort -u | head -30
+    if grep -q "Shader error in" "$LOGS/build_player.log" 2>/dev/null; then
+      grep "Shader error in" "$LOGS/build_player.log" | sort -u
+      echo "player: FAILED - a shader does not compile"
+      code=1
+    fi
+    echo "$code" > "$ROOT/Builds/last_cycle.txt"
     exit $code ;;
   cycle)
     start=$(date +%s)
+    # Builds/last_cycle.txt: whether the player in Builds/Windows is a good build of the code as it is — "running" while a
+    # cycle is at it (a killed one leaves that), 0 only after the player step ran and all went well; a cycle without the
+    # player step (NOPLAYER) that succeeds leaves what was there.
+    mkdir -p "$ROOT/Builds"; was="$(cat "$ROOT/Builds/last_cycle.txt" 2>/dev/null || echo 1)"; [ "$was" = running ] && was=1
+    echo running > "$ROOT/Builds/last_cycle.txt"; rm -f "$LOGS/cycle.log"
     "$UNITY" -batchmode -nographics -projectPath "$P" -executeMethod Stealth.EditorTools.DevCycle.RunBatch ${FORCE:+-force} -logFile "$P/Logs/cycle.log"
     code=$?
     grep -E "error CS|Exception|\[Builder\] Assets built|\[Cycle\]" "$LOGS/cycle.log" | sed 's/^\[Cycle\] //' | awk '!seen[$0]++' | head -60
+    # A shader that does not compile does not stop Unity's build: the player is made and draws the house with a broken
+    # shader. So the cycle fails, and its stamp goes — the next cycle builds everything again (a scripts-only build would
+    # compile no shader and print no error).
+    [ -f "$LOGS/cycle.log" ] || { echo "cycle: Unity wrote no log (did it start?)"; code=1; }
+    if grep -q "Shader error in" "$LOGS/cycle.log" 2>/dev/null; then
+      grep "Shader error in" "$LOGS/cycle.log" | sort -u
+      rm -f "$ROOT/Builds/Windows/dev_build_stamp.txt"
+      echo "cycle: FAILED - a shader does not compile (the player was built with it: do not judge pictures by it)"
+      code=1
+    fi
+    if [ "$code" -ne 0 ]; then echo "$code" > "$ROOT/Builds/last_cycle.txt"
+    elif [ "${NOPLAYER:-}" = 1 ]; then echo "$was" > "$ROOT/Builds/last_cycle.txt"
+    else echo 0 > "$ROOT/Builds/last_cycle.txt"; fi
     echo "cycle: $(( $(date +%s) - start )) s, exit $code"
     exit $code ;;
   run)
     scenario="${2:-full}"; clients="${3:-0}"
+    # The player in Builds/Windows is whatever the last successful build left: after a failed cycle it is not what the
+    # code is now (STALE=1 runs it anyway). And another running game shares the GPU and the window: its frame times
+    # and pictures are not this run's (ALONGSIDE=1 runs next to it anyway).
+    if [ -z "${STALE:-}" ] && [ -f "$ROOT/Builds/last_cycle.txt" ] && [ "$(cat "$ROOT/Builds/last_cycle.txt")" != "0" ]; then
+      echo "run: the last cycle failed or is still running - the player is not a good build of the code (STALE=1 to run it anyway)"; exit 1
+    fi
+    if [ -z "${ALONGSIDE:-}" ] && tasklist 2>/dev/null | grep -qi "USG.exe"; then
+      echo "run: another USG.exe is running - close it first (ALONGSIDE=1 to run next to it)"; exit 1
+    fi
     if [ -n "${SEEDS:-}" ] && [ "$clients" -eq 0 ]; then
       # one quiet window per seed, all at once: shots in Builds/shots/<scenario>_<seed>, logs in Builds/host_<seed>.log
       exe="$ROOT/Builds/Windows/USG.exe"

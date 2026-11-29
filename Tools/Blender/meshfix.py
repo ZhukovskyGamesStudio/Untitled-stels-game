@@ -15,6 +15,8 @@ fix_objects(objs, floor) — call it on all mesh objects of one model right befo
      mesh) — the smaller piece grows by GAP in every direction, so the faces part.
 separate_coplanar(bm) does step 2 inside one bmesh (used when parts are merged).
 """
+import re
+
 import bmesh
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -27,8 +29,9 @@ MOVING = ("BodyDoor", "BodyDrawer", "AccentDoor", "TrimDoor")  # parts the game 
 
 
 def moving(name):
-    """pinned= for fix_objects: doors and drawers sit exactly in their openings; the carcass may move, they may not."""
-    return name.startswith(MOVING)
+    """pinned= for fix_objects: doors and drawers sit exactly in their openings, and so does a part that rides on one
+    (AccentHandleDoor0, AccentGasketDoor1: Items.Storage.Follows); the carcass may move, they may not."""
+    return name.startswith(MOVING) or re.search(r"(Door|Drawer)\d+$", name) is not None
 
 
 # --------------------------------------------------------------------------- pieces

@@ -14,6 +14,16 @@ namespace Stealth.Tests
     public class StorageBotTests
     {
         [Test]
+        public void HeIsSeenThroughWallsInGreenAllTheWayToACall()
+        {
+            Assert.AreEqual(StorageBotAnimator.CalledLayer, StorageBotRules.XrayOf(BotMode.Coming, false), "walking to the caller");
+            Assert.AreEqual(StorageBotAnimator.CalledLayer, StorageBotRules.XrayOf(BotMode.Coming, true), "a call through the ducts stays green");
+            Assert.AreEqual(StorageBotAnimator.XrayLayer, StorageBotRules.XrayOf(BotMode.InDucts, true), "crawling to the exit: blue");
+            Assert.AreEqual(-1, StorageBotRules.XrayOf(BotMode.Waiting, false), "sat where he was called: only in view");
+            Assert.AreEqual("MuleCalled", LayerMask.LayerToName(StorageBotAnimator.CalledLayer), "the project's layer has the name");
+        }
+
+        [Test]
         public void ItsStashIsInReachNextToItWhileItIsInTheHouse()
         {
             var bot = new Vector3(0f, 0f, 0f);

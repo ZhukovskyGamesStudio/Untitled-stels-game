@@ -489,6 +489,25 @@ def house_testrooms(g):
     g.rrect((0.62, 0.48, 0.71, 0.59), 0.0)
 
 
+def _steps(g):
+    # a flight seen from the side: three steps rising to the right, filled down to the floor
+    g.poly([(0.10, 0.88), (0.10, 0.70), (0.30, 0.70), (0.30, 0.52), (0.50, 0.52), (0.50, 0.34), (0.66, 0.34), (0.66, 0.88)])
+
+
+def stairs_up(g):
+    # the map's stairs going up from this floor: the steps and an arrow pointing up
+    _steps(g)
+    g.line([(0.82, 0.86), (0.82, 0.20)], STROKE * 1.3)
+    g.poly([(0.70, 0.30), (0.82, 0.10), (0.94, 0.30)])
+
+
+def stairs_down(g):
+    # the map's stairs arriving from the floor below: the steps and an arrow pointing down
+    _steps(g)
+    g.line([(0.82, 0.12), (0.82, 0.78)], STROKE * 1.3)
+    g.poly([(0.70, 0.68), (0.82, 0.88), (0.94, 0.68)])
+
+
 def job_vault(g):
     g.rrect((0.12, 0.12, 0.88, 0.88), 0.08)
     g.ellipse((0.24, 0.24, 0.76, 0.76), fill=False, width=0.06, on="d")
@@ -1055,6 +1074,8 @@ def main(only=None):
     jobs.append(("keycap", keycap))
     for name, draw in {"info": info, "question": question, "tired_arms": tired_arms, "combine": combine}.items():
         jobs.append((name, lambda n=name, d=draw: make(n, d)))
+    jobs.append(("stairs_up", lambda: make("stairs_up", stairs_up)))
+    jobs.append(("stairs_down", lambda: make("stairs_down", stairs_down)))
     jobs.append(("arrow_left", lambda: make("arrow_left", arrow_left)))
     jobs.append(("arrow_right", lambda: make("arrow_right", arrow_right)))
     for b in ("lmb", "rmb", "mmb", "wheel"):

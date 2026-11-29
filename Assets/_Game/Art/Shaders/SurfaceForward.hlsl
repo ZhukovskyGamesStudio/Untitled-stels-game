@@ -6,6 +6,7 @@
 #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
+#include "SurfaceLighting.hlsl"
 
 // How much of an outer edge a pixel is (0 a face or a hollow .. 1 a right angle): the normals and places a few millimetres
 // to either side, from the normals the ambient occlusion has drawn already — nothing is baked, any shape will do, whether
@@ -112,12 +113,20 @@ void SurfaceFragment(
     half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
     half4 mask = SampleMetallicSpecGloss(input.uv, 1.0);
     half3 albedo = base.rgb * _BaseColor.rgb;
-    half metal = mask.r;
+    half metal = max(mask.r, _Metallic);                                // (a material with the flat mask says it itself)
     half smooth = mask.a;
     half occlusion = LerpWhiteTo(mask.g, _OcclusionStrength) * shape.r;
 
     // the wear, at its own scale: turned a little against the surface's tile, so the two never repeat together
     float2 metres = input.uv / max(abs(_BaseMap_ST.xy), 1e-4);
+    // a room's finish (a kit material: _Finish 1): its UVs are in tiles of whatever size the room's look gives, and a
+    // trim's are stretched along its run — so its wear is laid over the world, in the plane the face lies in: a smudge
+    // is the same size in every room. And it is worn as much as the style says (_FinishWear: a drawn style keeps clean walls).
+    float3 faceAbs = abs(cross(dpx, dpy));                              // (the triangle's own plane, not the smoothed normal: one choice for a whole face — no seam across a rounded one)
+    // (a little in favour of the later plane: on a face at 45° the derivatives' noise would flip the choice from pixel to pixel)
+    float2 inWorld = faceAbs.y > 1.03 * max(faceAbs.x, faceAbs.z) ? input.positionWS.xz : (faceAbs.x > 1.03 * faceAbs.z ? input.positionWS.zy : input.positionWS.xy);
+    metres = lerp(metres, inWorld, _Finish);
+    half wearK = lerp(1.0, _FinishWear, _Finish);
     float2 wuv = metres / max(_WearTile, 1e-3);
     half4 wear = SAMPLE_TEXTURE2D(_WearMap, sampler_WearMap, wuv);
     half4 wear2 = SAMPLE_TEXTURE2D(_WearMap, sampler_WearMap, float2(0.83 * wuv.x - 0.56 * wuv.y, 0.56 * wuv.x + 0.83 * wuv.y) * 0.41 + 0.37);
@@ -129,23 +138,32 @@ void SurfaceFragment(
     float2 ruv = metres / max(_ReliefTile, 1e-3);
     half4 relief = SAMPLE_TEXTURE2D(_ReliefMap, sampler_ReliefMap, ruv);
     half far = SAMPLE_TEXTURE2D(_ReliefMap, sampler_ReliefMap, float2(0.79 * ruv.x - 0.61 * ruv.y, 0.61 * ruv.x + 0.79 * ruv.y) * 0.31 + 0.11).b;
-    half clouds = ((relief.b - 0.5) + 1.4 * (far - 0.5)) * 2.0 * _Clouds;
+    half clouds = ((relief.b - 0.5) + 1.4 * (far - 0.5)) * 2.0 * _Clouds * wearK;
     albedo *= 1.0 + clouds;
     smooth *= 1.0 - 1.2 * clouds;
-    half2 waves = (relief.rg * 2.0 - 1.0) * 0.2 * _Relief;
+    half2 waves = (relief.rg * 2.0 - 1.0) * 0.2 * _Relief * wearK;
 
     // a wall is marked where hands, chairs and feet reach
     half band = lerp(1.0, saturate(exp(-pow((over - 0.9) / 0.32, 2.0)) + exp(-pow(over / 0.24, 2.0))), _WallBand);
 
     // handling: greasy marks dull a shiny thing and shine a dull one
     half prints = SAMPLE_TEXTURE2D(_WearMap, sampler_WearMap, wuv * 2.9 + 0.19).r; // the size of fingers
-    half smudge = saturate(prints * wear2.r * 1.7 + wear2.r * 0.35) * _Smudges * band;
-    smooth = lerp(smooth, lerp(0.62, 0.46, smooth), smudge * 0.75);
+    // the sheen alone, unevenly — the colour stays: a door wiped here and not there, a top polished where things slide,
+    // at three sizes (a cloud across the room, a hand's wipe, a finger's) so that one piece is not one gloss; and duller
+    // where the model's own parts shelter the surface from the cloth (its baked shadowing)
+    half uneven = (relief.b - 0.5) * 2.9 + (wear.b - 0.25) * 2.5 + (prints - 0.34) * 1.8;
+    smooth *= max(0.0, 1.0 + uneven * 0.22 * _SheenVary * wearK);      // (both ways: the smoothness is clamped at the end)
+    smooth *= 1.0 - 0.6 * (1.0 - shape.r) * _SheenVary * wearK;
+    half smudge = saturate(prints * wear2.r * 1.7 + wear2.r * 0.35) * _Smudges * band * wearK;
+    // (on a satin surface — most paint and plastic — a greasy print is the shinier spot: by the first rule alone it was
+    // the same gloss as the surface, and nothing showed)
+    half smudged = lerp(lerp(0.62, 0.46, smooth), lerp(0.72, 0.42, smoothstep(0.35, 0.75, smooth)), _SmudgeSheen);
+    smooth = lerp(smooth, smudged, smudge * 0.75);
     albedo *= 1.0 - 0.07 * smudge;
 
     // hairlines: bright in the light, through to what is under the paint where they are deep
     half handled = smoothstep(0.3, 0.85, wear2.r * 1.1 + wear2.b * 0.5); // where hands and things get at it, not all over
-    half scratch = saturate(wear.g * 1.3 + wear2.g * 0.7) * _Scratches * lerp(0.12, 1.0, handled) * band;
+    half scratch = saturate(wear.g * 1.3 + wear2.g * 0.7) * _Scratches * lerp(0.12, 1.0, handled) * band * wearK;
     smooth = lerp(smooth, smooth * 0.72, saturate(scratch * 1.3));
     albedo = lerp(albedo, lerp(albedo, _WearColor.rgb, 0.55), scratch);
 
@@ -153,11 +171,15 @@ void SurfaceFragment(
     float2 screenUv = GetNormalizedScreenSpaceUV(input.positionCS);
     half edge = 0.0;
     #if defined(_SCREEN_SPACE_OCCLUSION)                                // (its normals are there only with it)
-    if (_EdgeWear > 0.0 && shapeOn < 0.5) edge = OuterEdge(screenUv, input.positionWS);
+    if ((_EdgeWear > 0.0 || _EdgePolish > 0.0) && shapeOn < 0.5) edge = OuterEdge(screenUv, input.positionWS);
     #endif
     edge = max(edge, saturate((1.0 - shape.g) * 1.7));                 // the model's own edges: the same from any distance
     half rub = saturate(wear2.b * 1.3 + wear.r * 0.6 + wear2.g * 0.5);
-    half worn = edge * smoothstep(0.95 - _EdgeWear, 1.45 - 0.6 * _EdgeWear, 0.35 + rub);
+    half worn = edge * smoothstep(0.95 - _EdgeWear, 1.45 - 0.6 * _EdgeWear, 0.35 + rub) * wearK;
+    // an edge that hands and things brush past, not yet through its paint: burnished — a dull surface shines along it, a
+    // glossy one is scuffed duller
+    half polished = edge * (1.0 - worn) * (0.35 + 0.65 * rub) * _EdgePolish * wearK;
+    smooth = lerp(smooth, lerp(0.74, 0.5, smoothstep(0.5, 0.85, smooth)), polished);
     albedo = lerp(albedo, _WearColor.rgb, worn);
     metal = lerp(metal, _WearMetal, worn);
     smooth = lerp(smooth, _WearSmooth, worn);
@@ -172,12 +194,24 @@ void SurfaceFragment(
     dirt += (1.0 - shape.b) * _Corners * (0.5 + 0.5 * rub);            // the model's own cavities
     half low = saturate(1.0 - over / 0.28);
     dirt += low * low * _FloorDirt * (0.35 + 0.65 * saturate(wear.b + wear2.a + wear.r * 0.5));
-    dirt = saturate(dirt) * (1.0 - 0.75 * worn);
+    dirt = saturate(dirt) * (1.0 - 0.75 * worn) * wearK;
     albedo = lerp(albedo, albedo * _DirtColor.rgb, dirt);
     smooth *= 1.0 - 0.55 * dirt;
     metal *= 1.0 - 0.5 * dirt;
-    albedo *= lerp(1.0, shape.r, 0.55);                                 // where its parts shut the light out, whatever lamp shines
-    albedo *= 1.0 - _Contact * saturate(exp(-over / 0.18) + exp(-max(_RoomHeight - over, 0.0) / 0.22)); // less light gets into a corner
+    // dust lies on what faces up, thicker where nothing wipes it (the model's cavities) and thinner where hands do: matt
+    // and a little paler — a cabinet's top is not its front
+    half up = saturate(normalWS.y);
+    half dust = up * up * up * saturate(0.55 + 0.9 * (wear2.a - 0.2) + 0.6 * (1.0 - shape.b) - 0.5 * handled) * _Dust * wearK;
+    smooth *= 1.0 - 0.7 * dust;
+    metal *= 1.0 - 0.5 * dust;
+    albedo = lerp(albedo, lerp(albedo, half3(0.3, 0.29, 0.27), 0.3), dust); // (house dust, linear: a black top greys, a pale one hardly changes)
+    albedo *= lerp(1.0, shape.r, _ShapeShade);                          // where its parts shut the light out, whatever lamp shines
+    // less light gets into a corner: at the floor, and under the ceiling. Above the ceiling's height — a hall of several
+    // storeys: the wall goes on — it fades out again as softly, and comes back as softly under the next floor: no dark
+    // belt between the storeys, and no hard line at either height
+    half atCeiling = exp(-abs(_RoomHeight - over) / 0.22);
+    half atFloor = exp(-over / 0.18) + exp(-max(_FloorHeight - over, 0.0) / 0.18);
+    albedo *= 1.0 - _Contact * wearK * saturate(atFloor + atCeiling);
 
     SurfaceData s = (SurfaceData)0;
     s.alpha = 1.0;
@@ -189,11 +223,40 @@ void SurfaceFragment(
 
     s.normalTS = normalize(half3(s.normalTS.xy + waves, s.normalTS.z));
 
+#if defined(_SURFACE_VIEW)
+    // what the surface is, not how it is lit (the look-dev tool; without post-processing the picture holds the numbers)
+    if (_SurfaceView > 0.5)
+    {
+        half3 view = _SurfaceView < 1.5 ? s.albedo : (_SurfaceView < 2.5 ? s.smoothness.xxx : (_SurfaceView < 3.5 ? s.metallic.xxx : s.occlusion.xxx));
+        outColor = half4(view, 1.0);
+    #ifdef _WRITE_RENDERING_LAYERS
+        outRenderingLayers = EncodeMeshRenderingLayer();
+    #endif
+        return;
+    }
+#endif
+
     InputData inputData;
     InitializeInputData(input, s.normalTS, inputData);
     inputData.normalWS = normalize(inputData.normalWS + shapeBend);
+    // Specular anti-aliasing (Kaplanyan & Hoffman 2016, as HDRP's geometric normal filtering): where the normal turns fast
+    // across one pixel — a rolled door edge, a bevel of a few millimetres baked into the model's map — the lamp's highlight
+    // would be a hairline the pixel grid steps and the next frame loses (pale ragged rims along every edge of the designed
+    // furniture, smeared by TAA); the surface is made as rough there as the spread of normals under the pixel is.
+    {
+        // (the surface's own curve and its baked bevels, not every bump of its tiling texture: that would dull all gloss)
+        float3 n = normalize(input.normalWS + shapeBend);
+        float3 du = ddx(n), dv = ddy(n);
+        float variance = SpecularAAVariance * (dot(du, du) + dot(dv, dv)) * (1.0 - _SpecularAAOff);
+        float rough = (1.0 - s.smoothness) * (1.0 - s.smoothness);
+        float filtered = sqrt(saturate(rough * rough + min(2.0 * variance, SpecularAAThreshold * SpecularAAThreshold)));
+        s.smoothness = 1.0 - sqrt(filtered);
+    }
     InitializeBakedGIData(input, inputData);
-    half4 color = UniversalFragmentPBR(inputData, s);
+    half4 color;
+    UNITY_BRANCH
+    if (_StealthBrdf > 0.5) color = StealthFragmentPBR(inputData, s);  // our own lighting (SurfaceLighting.hlsl)
+    else color = UniversalFragmentPBR(inputData, s);
     color.rgb = MixFog(color.rgb, inputData.fogCoord);
     outColor = half4(color.rgb, 1.0);
 

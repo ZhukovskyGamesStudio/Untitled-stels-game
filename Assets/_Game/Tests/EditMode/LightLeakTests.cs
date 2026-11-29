@@ -26,6 +26,34 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ClosedDoorsBlockTheNextRoomsLamp()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/_Game/Prefabs/Level" }))
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
+                var door = prefab.GetComponent<AutoDoor>();
+                if (door == null) continue;
+                // the leaves (and a hinged door's jambs and head) cast shadows (the builder's own: from both sides, as the wall does)
+                var parts = new List<Transform> { door.PanelA, door.PanelB, door.Swing, door.SwingB };
+                foreach (var t in prefab.transform) if (((Transform)t).name is "Jamb" or "Head") parts.Add((Transform)t);
+                int blocking = 0;
+                foreach (var part in parts)
+                    if (part != null)
+                        foreach (var r in part.GetComponentsInChildren<Renderer>(true))
+                            if (r.shadowCastingMode != ShadowCastingMode.Off) blocking++;
+                Assert.Greater(blocking, 0, $"{prefab.name}: a closed door lets the next room's lamp through");
+                // the leaf model's own body (not the lock panels riding on it, which stay unshadowing): a sliding leaf is the
+                // model itself, a hinged one the "Leaf" under its hinge
+                Transform LeafOf(Transform hinge) => hinge != null ? hinge.Find("Leaf") : null; // (a Unity null: no ?.)
+                foreach (var leaf in new[] { door.PanelA, door.PanelB, LeafOf(door.Swing), LeafOf(door.SwingB) })
+                    if (leaf != null)
+                        foreach (Transform part in leaf)
+                            if (part.name.StartsWith("Body") && part.TryGetComponent<Renderer>(out var r))
+                                Assert.AreNotEqual(ShadowCastingMode.Off, r.shadowCastingMode, $"{prefab.name}/{leaf.name}/{part.name} must shut the next room's lamp out");
+            }
+        }
+
+        [Test]
         public void GlowingThingsReallyGlow()
         {
             foreach (var name in new[] { "Environment/LampPanel", "Environment/ExitSign", "Props/PropScreen", "Props/LampBulb", "Robots/SensorGlow", "Items/Item_0" })

@@ -32,6 +32,8 @@ namespace Stealth.UI
         public Text Caption;
         [Tooltip("The picture of each robot / device kind (indexed by RobotKind): the map terminal tells them apart.")]
         public Sprite[] KindIcons;
+        [Tooltip("The marks on the stairs: a flight going up from the shown floor, one arriving from the floor below.")]
+        public Sprite StairsUp, StairsDown;
 
         // A plan drawn on the sheet: rooms shaded, walls in ink, doors in pen blue, stairs in highlighter, furniture faint.
         static readonly Color[] PartColors =
@@ -53,6 +55,7 @@ namespace Stealth.UI
         static readonly Color Marked = UiPalette.Stamp;
 
         readonly List<MapRect> m_Rects = new();
+        readonly List<(Vector2 at, bool up)> m_Stairs = new();
         UiPool<Image> m_Images;
         UiPool<MapIconView> m_Icons;
         int m_DrawnVersion = -1, m_DrawnFloor = -1, m_DrawnSeed;
@@ -119,6 +122,7 @@ namespace Stealth.UI
                 m_DrawnFloor = floor;
                 m_DrawnSeed = map.Seed;
                 Draw(map, floor, scale);
+                MapSketch.StairMarks(map, floor, m_Stairs);
             }
 
             // Place the content: around the player (turning with the view) or the floor centred.
@@ -145,6 +149,10 @@ namespace Stealth.UI
                 float pulse = 1f + 0.25f * Mathf.Sin(p.Age(now) * 8f);
                 Icon(Flat(p.Position), LevelLayout.FloorOf(p.Position.y), floor, me2, scale, radius, turn, color, null, IconShape.Diamond, pulse, 0f);
             }
+            // which way each staircase goes, in ink on its highlighter square (the minimap keeps only those in its circle)
+            foreach (var (at, up) in m_Stairs)
+                if (!FollowPlayer || (at - me2).magnitude * scale <= radius)
+                    Icon(at, floor, floor, me2, scale, radius, turn, UiPalette.Ink, null, IconShape.Glyph, 0.8f, 0f, up ? StairsUp : StairsDown, still: true);
             if (WholeHouse) HouseIcons(layout, floor, me2, scale, radius, turn);
             else if (Upgraded) UpgradedIcons(gm, layout, floor, me2, scale, radius, turn);
             foreach (var d in Detector.All)

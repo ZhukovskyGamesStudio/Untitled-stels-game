@@ -85,6 +85,7 @@ namespace Stealth.EditorTools
                 ConfigureModelImport();
                 BuildConfigs();
                 BuildMaterials();
+                BuildLighting();
                 BuildStyles();
                 BuildSprites();
                 s_AudioDirector = BuildAudioDirector(BuildSoundBank());

@@ -33,6 +33,11 @@ namespace Stealth.Level
         /// <summary>Rays of a fan: 0.4° apart — half a metre at 70 m, less than a doorway seen square on.</summary>
         const int Rays = 900;
         const float Step = HousePlan.Res * 0.5f;
+        /// <summary>
+        /// The ground round the house is told apart in squares this big, metres (<see cref="YardSeen"/>): what of the yard a
+        /// window shows — the facades on it, the wings across it — and how far past the plan's edge they are kept.
+        /// </summary>
+        public const float YardCell = 4f, YardMargin = 16f;
 
         struct Gap
         {
@@ -49,9 +54,16 @@ namespace Stealth.Level
         readonly float[] m_Open = new float[Rays];
         readonly List<Gap>[] m_Gaps;
         readonly int[] m_DoorwayOpening;
+        readonly int m_YardX, m_YardZ;
+        bool[] m_Yard;
+        bool m_SawYard;
 
         /// <summary>Rooms of the plan (the length of the array <see cref="See"/> fills).</summary>
         public int Rooms => m_P.Rooms.Count;
+        /// <summary>Squares of the yard (the length of the yard's array <see cref="See"/> fills).</summary>
+        public int YardCells => m_YardX * m_YardZ;
+        /// <summary>The last look saw out of the house (through a window or an outer doorway): the street and the city show.</summary>
+        public bool YardSeen => m_SawYard;
         /// <summary>Openings of the plan (the length of the doors' array <see cref="See"/> takes).</summary>
         public int Openings => m_P.Openings.Count;
 
@@ -86,6 +98,8 @@ namespace Stealth.Level
                     Opening = i, Middle = w.A + w.Dir * o.At,
                 });
             }
+            m_YardX = Mathf.CeilToInt((m_P.SizeX + 2f * YardMargin) / YardCell);
+            m_YardZ = Mathf.CeilToInt((m_P.SizeZ + 2f * YardMargin) / YardCell);
             m_DoorwayOpening = new int[l.Doorways.Count];
             for (int i = 0; i < m_DoorwayOpening.Length; i++) m_DoorwayOpening[i] = OpeningAt(l.Doorways[i].Position);
             for (int k = 0; k < Rays; k++)
@@ -118,10 +132,15 @@ namespace Stealth.Level
         /// Marks the rooms seen from <paramref name="eye"/> (by plan id); <paramref name="doors"/>: what stands in each
         /// opening of the plan (<see cref="Open"/>, <see cref="ShutSlot"/>, <see cref="Shut"/>; null: every door open).
         /// False: the eye is not inside the house (in the yard, on the street) — from there everything shows.
+        /// <paramref name="yard"/> (<see cref="YardCells"/> long, or null): the squares of the ground outside the rays
+        /// crossed (<see cref="YardIndex"/>); <see cref="YardSeen"/> says whether there were any.
         /// </summary>
-        public bool See(Vector3 eye, bool[] seen, byte[] doors = null)
+        public bool See(Vector3 eye, bool[] seen, byte[] doors = null, bool[] yard = null)
         {
             System.Array.Clear(seen, 0, seen.Length);
+            if (yard != null) System.Array.Clear(yard, 0, yard.Length);
+            m_Yard = yard;
+            m_SawYard = false;
             int floor = Mathf.Clamp(LevelLayout.FloorOf(eye.y), 0, m_P.Floors - 1);
             var from = new Vector2(eye.x, eye.z);
             if (!m_P.IsInside(floor, from)) return false;
@@ -137,15 +156,6 @@ namespace Stealth.Level
                 Mark(seen, d.RoomA);
                 Mark(seen, d.RoomB);
             }
-            // right under and over the eye: a hole broken through the slab shows the room there
-            for (float x = -ThroughSlab; x <= ThroughSlab; x += 1f)
-                for (float z = -ThroughSlab; z <= ThroughSlab; z += 1f)
-                {
-                    if (x * x + z * z > ThroughSlab * ThroughSlab) continue;
-                    var c = HousePlan.CellOf(from + new Vector2(x, z));
-                    for (int f = floor - 1; f <= floor + 1; f += 2)
-                        if (m_P.KindAt(f, c.x, c.y) == CellKind.Room) Mark(seen, m_P.IdAt(f, c.x, c.y));
-                }
             // a storey up and down: through the stairs seen…
             foreach (var s in m_L.Stairs)
             {
@@ -161,6 +171,17 @@ namespace Stealth.Level
                 for (int f = r.Floor; f < r.Floor + r.Levels && f < m_P.Floors; f++)
                     if (f != floor) Fan(f, middle, StairReach, seen, doors);
             }
+            // right under and over the eye: a hole broken through the slab shows the room there — that room only (last: a
+            // room seen through a hole shows no stair or atrium of its own, or an atrium over a server room saw out of
+            // the windows of two storeys)
+            for (float x = -ThroughSlab; x <= ThroughSlab; x += 1f)
+                for (float z = -ThroughSlab; z <= ThroughSlab; z += 1f)
+                {
+                    if (x * x + z * z > ThroughSlab * ThroughSlab) continue;
+                    var c = HousePlan.CellOf(from + new Vector2(x, z));
+                    for (int f = floor - 1; f <= floor + 1; f += 2)
+                        if (m_P.KindAt(f, c.x, c.y) == CellKind.Room) Mark(seen, m_P.IdAt(f, c.x, c.y));
+                }
             return true;
         }
 
@@ -171,6 +192,61 @@ namespace Stealth.Level
             Mark(seen, room);
             var c = m_P.Rooms[room].Center;
             Fan(floor, new Vector2(c.x, c.z), StairReach, seen, doors);
+        }
+
+        /// <summary>The square of the yard a point lies in, −1: farther from the plan than <see cref="YardMargin"/>.</summary>
+        public int YardIndex(Vector2 p)
+        {
+            int x = Mathf.FloorToInt((p.x + YardMargin) / YardCell), z = Mathf.FloorToInt((p.y + YardMargin) / YardCell);
+            return x < 0 || z < 0 || x >= m_YardX || z >= m_YardZ ? -1 : z * m_YardX + x;
+        }
+
+        /// <summary>A ray crossed the ground outside here.</summary>
+        void Yard(Vector2 p)
+        {
+            m_SawYard = true;
+            if (m_Yard == null) return;
+            int i = YardIndex(p);
+            if (i >= 0) m_Yard[i] = true;
+        }
+
+        /// <summary>
+        /// What a piece of the house's shell in <paramref name="bounds"/> (world) stands in or against: the rooms whose
+        /// cells it covers or touches (half a metre round it, a third of a metre over and under — a wall stands between
+        /// two rooms, a slab between two storeys) and the squares of the yard it touches (a facade, the ground round the
+        /// house). False: it reaches farther out than the yard is told apart — it is drawn whatever is seen. Pure.
+        /// </summary>
+        public bool Under(Bounds bounds, List<int> rooms, List<int> yard)
+        {
+            rooms.Clear();
+            yard.Clear();
+            var min = bounds.min - new Vector3(0.5f, 0.3f, 0.5f);
+            var max = bounds.max + new Vector3(0.5f, 0.3f, 0.5f);
+            if (YardIndex(new Vector2(min.x, min.z)) < 0 || YardIndex(new Vector2(max.x, max.z)) < 0) return false;
+            int f0 = Mathf.Clamp(LevelLayout.FloorOf(min.y), 0, m_P.Floors - 1), f1 = Mathf.Clamp(LevelLayout.FloorOf(max.y), 0, m_P.Floors - 1);
+            var c0 = HousePlan.CellOf(new Vector2(min.x, min.z));
+            var c1 = HousePlan.CellOf(new Vector2(max.x, max.z));
+            var ids = new HashSet<int>();
+            var squares = new HashSet<int>();
+            for (int f = f0; f <= f1; f++)
+                for (int z = c0.y; z <= c1.y; z++)
+                    for (int x = c0.x; x <= c1.x; x++)
+                    {
+                        var kind = m_P.KindAt(f, x, z);
+                        if (kind == CellKind.Room || kind == CellKind.Void)
+                        {
+                            int id = m_P.IdAt(f, x, z);
+                            if (id >= 0) ids.Add(id);
+                        }
+                        else if (kind == CellKind.Outside)
+                        {
+                            int i = YardIndex(new Vector2((x + 0.5f) * HousePlan.Res, (z + 0.5f) * HousePlan.Res));
+                            if (i >= 0) squares.Add(i);
+                        }
+                    }
+            rooms.AddRange(ids);
+            yard.AddRange(squares);
+            return rooms.Count > 0 || yard.Count > 0;
         }
 
         static void Mark(bool[] seen, int room)
@@ -231,21 +307,25 @@ namespace Stealth.Level
                 // the open stretch: every room (and atrium void) the ray passes over
                 for (; s <= open; s += Step)
                 {
-                    var c = HousePlan.CellOf(from + dir * s);
+                    var at = from + dir * s;
+                    var c = HousePlan.CellOf(at);
                     var kind = m_P.KindAt(f, c.x, c.y);
                     outside = kind == CellKind.Outside;
                     if (kind == CellKind.Room || kind == CellKind.Void) Mark(seen, m_P.IdAt(f, c.x, c.y));
+                    else if (outside) Yard(at); // (out through an open outer doorway)
                 }
                 // past the wall that stopped it: an outer wall is a window — across the yard, into the wing beyond
                 float inside = -1f;
                 for (; s <= reach; s += Step)
                 {
-                    var c = HousePlan.CellOf(from + dir * s);
+                    var at = from + dir * s;
+                    var c = HousePlan.CellOf(at);
                     var kind = m_P.KindAt(f, c.x, c.y);
                     if (kind == CellKind.Outside)
                     {
                         if (inside >= 0f) break; // (out of that wing again)
                         outside = true;
+                        Yard(at);
                         continue;
                     }
                     if (kind != CellKind.Room && kind != CellKind.Void) break;

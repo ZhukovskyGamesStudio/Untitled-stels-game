@@ -42,6 +42,13 @@ namespace Stealth.Game
             RegisterExtraScenarios();
             // Silent from the very first frame (the developer keeps working while autotests run).
             if (Arg("-autotest") != null) DevFlags.SkipPicking = true; // the autopilot does not pick a class
+            if (Arg("-autotest") != null)
+            {
+                // (…and plays with the default settings: the developer's own — texture size, smoothing, field of view — changed
+                // its pictures from one day to the next)
+                DevFlags.DefaultSettings = true;
+                GameSettings.Load();
+            }
             if (Arg("-autotest") != null && Arg("-autotest-sound") == null)
             {
                 DevFlags.Mute = true;

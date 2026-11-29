@@ -239,7 +239,7 @@ namespace Stealth.Game
             int lights = 0, shadowed = 0;
             foreach (var light in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
                 if (light.enabled && light.gameObject.activeInHierarchy && light.cullingMask != 0) { lights++; if (light.shadows != LightShadows.None) shadowed++; }
-            Log($"perf worst view: {lights} lights on, {shadowed} with shadows; rooms not drawn: {RoomCulling.Hidden} of {RoomCulling.Rooms}");
+            Log($"perf worst view: {lights} lights on, {shadowed} with shadows; rooms not drawn: {RoomCulling.Hidden} of {RoomCulling.Rooms}; shell pieces not drawn: {RoomCulling.AreasHidden} of {RoomCulling.Areas}; city {(RoomCulling.CityShown ? "drawn" : "not drawn")}, underground {(RoomCulling.BelowShown ? "drawn" : "not drawn")}");
             foreach (var c in counters) c.rec.Dispose();
             foreach (var (label, off) in PerfToggles())
             {
@@ -261,6 +261,7 @@ namespace Stealth.Game
         {
             yield return ("nothing", () => null);
             yield return ("room culling (everything drawn)", () => { RoomCulling.Enabled = false; return () => RoomCulling.Enabled = true; });
+            yield return ("robots' sight rays and the light on players", () => { DevFlags.BlindRobots = true; return () => DevFlags.BlindRobots = false; });
             var asset = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             var field = typeof(UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset).GetField("m_RendererDataList",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);

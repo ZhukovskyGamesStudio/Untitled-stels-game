@@ -25,6 +25,9 @@ namespace Stealth.Game
 
         /// <summary>Layer of Linus's renderers while he crawls in a duct: the renderer draws them through walls (feature "MuleXray").</summary>
         public const int XrayLayer = 12;
+        /// <summary>Layer of Linus's renderers while he comes to a call: drawn through walls in green (feature "MuleCalled"),
+        /// so the team sees him on his way, on the floor or in a duct.</summary>
+        public const int CalledLayer = 14;
 
         static readonly int SpeedId = Animator.StringToHash("Speed"), StrideId = Animator.StringToHash("Stride"), ClimbId = Animator.StringToHash("ClimbSpeed");
 
@@ -36,7 +39,7 @@ namespace Stealth.Game
         StorageBotRules.Take m_Take = StorageBotRules.Take.Move;
         Renderer[] m_Renderers;
         int[] m_Layers;
-        bool m_Xray;
+        int m_Xray = -1;
 
         void Awake()
         {
@@ -50,13 +53,14 @@ namespace Stealth.Game
             for (int i = 0; i < m_Renderers.Length; i++) m_Layers[i] = m_Renderers[i].gameObject.layer;
         }
 
-        /// <summary>Outlined through the ceilings while in a duct (or on its way up into one and down out of it).</summary>
-        void Xray(bool on)
+        /// <summary>Outlined through walls and ceilings: green while he comes to a call, blue while in a duct (or on his way
+        /// up into one and down out of it), otherwise on his own layers (-1).</summary>
+        void Xray(int layer)
         {
-            if (on == m_Xray || m_Renderers == null) return;
-            m_Xray = on;
+            if (layer == m_Xray || m_Renderers == null) return;
+            m_Xray = layer;
             for (int i = 0; i < m_Renderers.Length; i++)
-                if (m_Renderers[i] != null) m_Renderers[i].gameObject.layer = on ? XrayLayer : m_Layers[i];
+                if (m_Renderers[i] != null) m_Renderers[i].gameObject.layer = layer >= 0 ? layer : m_Layers[i];
         }
 
         void LateUpdate()
@@ -93,7 +97,7 @@ namespace Stealth.Game
                     };
                 }
             }
-            Xray(motion == BotMotion.Duct || (m_Bot != null && m_Bot.InDuct));
+            Xray(StorageBotRules.XrayOf(m_Bot != null ? m_Bot.Mode : BotMode.Waiting, motion == BotMotion.Duct || (m_Bot != null && m_Bot.InDuct)));
             // in a duct: pressed flat
             m_Flat = Mathf.MoveTowards(m_Flat, motion == BotMotion.Duct ? 1f : 0f, dt * 3f);
             bool onFloor = motion is BotMotion.Floor or BotMotion.Sit;

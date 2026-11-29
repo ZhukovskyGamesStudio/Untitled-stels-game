@@ -41,7 +41,8 @@ STYLES = ["S06_Storybook", "S16_Derelict"]   # (the game keeps two styles; the o
 LEVEL = ("hatch", "window", "ceiling_lamp", "exit_sign")
 
 # Furniture that opens in the game (drawers and doors are separate moving parts, Items.Storage): every style shows its
-# model family's version, which has those parts; the designs here are single closed bodies and are not built.
+# model family's version, which has those parts (the fridge: its one designed model, kitchen.py); the designs here are
+# single closed bodies and are not built.
 OPENING = ("cabinet", "lockers", "fridge", "kitchen_counter", "tv_stand")
 # Pieces a style leaves to its model family: the bookshelf holds the printed books (AssetBuilder.Variants), which stand on
 # the family's shelves only (the style's own carried a row of blank blue box files).

@@ -33,6 +33,8 @@ namespace Stealth.Level
         public static int Count { get; private set; }
         /// <summary>Renderers they are drawn with.</summary>
         public static int Renderers => s_Batches.Count;
+        /// <summary>The merged decor and the pieces drawn one by one (<see cref="RoomCulling"/> stops drawing what stands in rooms nobody sees into).</summary>
+        public static IReadOnlyList<GameObject> Batches => s_Batches;
 
         /// <summary>Bumped by every clear: a rebuild going on over several frames gives up when it is not the latest.</summary>
         static int s_Run;

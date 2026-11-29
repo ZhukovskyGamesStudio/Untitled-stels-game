@@ -462,39 +462,37 @@ def model_executive_desk():
 
 
 def model_filing_cabinet():
-    """Four-drawer steel filing cabinet: an open carcass with runners on a recessed plinth and four drawers that slide
-    out (BodyDrawer0 bottom .. 3 top: a box behind each front with its bar pull and label holder, the lock in the top
-    one: Items.Storage)."""
-    body = s.cupboard(-0.23, 0.23, -0.258, 0.3, 0.03, 1.3, t=0.018)
-    acc = [s.rbox((0.42, 0.5, 0.04), (0, 0.02, 0.02), r=0.006, seg=1)]
+    """Four-drawer steel filing cabinet: an open carcass with rolled top edges and runners on a dark plinth set 3 cm back,
+    and four drawers that slide out (BodyDrawer0 bottom .. 3 top: a box behind each front, Items.Storage). Each front is
+    a flat panel with rolled edges and 4 mm dark gaps to its neighbours; on it a cast pull and a label holder above it
+    (AccentHandleDrawer{k}: steel, rides on the drawer), the lock in the top one."""
+    body = s.cupboard(-0.23, 0.23, -0.258, 0.3, 0.04, 1.3, t=0.018, r=0.005)
+    pitch, height = 0.31, 0.306
     for k in range(4):
-        bot = 0.05 + k * 0.31
-        top = bot + 0.296
+        bot = 0.052 + k * pitch
+        top = bot + height
         if k:
-            body.append(s.rbox((0.432, 0.5, 0.01), (0, 0.03, bot - 0.007), r=0.002, seg=1))   # runner
-        d = s.rbox((0.43, 0.02, top - bot), (0, -0.265, (top + bot) / 2), r=0.007, seg=2)
-        drawer = [d, *bar_handle(0, top - 0.06, -0.275, 0.18, r=0.008, stand=0.016)]
-        drawer.append(frame((0.1, 0.008, 0.04), (0, -0.276, top - 0.11), 0.008, r=0.002, seg=1))
-        drawer += s.tray(-0.195, 0.195, -0.259, 0.21, bot + 0.015, 0.22, t=0.01)
-        if k == 3:
-            drawer.append(s.rcyl(0.012, 0.016, (0.16, -0.278, 1.25), axis="Y", seg=12, r=0.003, bevel_seg=1))
+            body.append(s.rbox((0.432, 0.5, 0.01), (0, 0.03, bot - 0.004), r=0.002, seg=1))   # runner, in the gap's shadow
+        d = s.rbox((0.444, 0.022, height), (0, -0.268, (top + bot) / 2), r=0.009, seg=3)
+        drawer = [d]
+        drawer += s.tray(-0.195, 0.195, -0.258, 0.21, bot + 0.015, 0.22, t=0.01)
         s.part(f"BodyDrawer{k}", drawer)
+        grip = bar_handle(0, top - 0.075, -0.279, 0.12, r=0.011, stand=0.025)
+        grip.append(frame((0.1, 0.008, 0.04), (0, -0.281, top - 0.035), 0.008, r=0.002, seg=1))   # label holder
+        if k == 3:
+            grip.append(s.rcyl(0.012, 0.016, (0.17, -0.283, top - 0.03), axis="Y", seg=12, r=0.003, bevel_seg=1))
+        s.part(f"AccentHandleDrawer{k}", grip)
     s.part("Body", body)
-    s.part("Accent", acc)
-    # what only its baked maps show (shapebake): pressed drawer fronts with a screw each side of the label, two pressed
-    # ribs and rows of spot welds on each side, the sheet a little uneven
+    s.part("AccentKick", [s.rbox((0.42, 0.5, 0.044), (0, 0.022, 0.02), r=0.004, seg=1)])
+    # what only its baked maps show (shapebake): a screw each side of the label, rows of spot welds on each side, the
+    # sheet a little uneven (no pressed panels: a flat front with rolled edges reads as sheet steel; a border read as a frame)
     extra = []
     for k in range(4):
-        bot = 0.05 + k * 0.31
-        top = bot + 0.296
-        extra.append(shapebake.plate((0.385, 0.25), (0, -0.275, (top + bot) / 2), "-Y"))
-        extra += shapebake.rivets([(x, -0.2762, top - 0.11) for x in (-0.075, 0.075)], "-Y", r=0.0035, h=0.001)
+        top = 0.052 + k * pitch + height
+        extra += shapebake.rivets([(x, -0.2792, top - 0.035) for x in (-0.07, 0.07)], "-Y", r=0.0035, h=0.001)
     for sx, axis in ((-1, "-X"), (1, "X")):
-        for y in (-0.12, 0.16):
-            extra.append(shapebake.plate((0.06, 1.08), (sx * 0.23, y, 0.675), axis, proud=0.0007))
         for z in (0.075, 1.262):
             extra += shapebake.rivets([(sx * 0.23, -0.215 + i * 0.066, z) for i in range(8)], axis, r=0.0032, h=0.0007)
-        extra += shapebake.rivets([(sx * 0.23, -0.236, 0.2 + i * 0.155) for i in range(7)], axis, r=0.0032, h=0.0007)
     shapebake.detail("filing_cabinet", extra, waves=0.0005, wavy=("Body",))
     return export("filing_cabinet")
 

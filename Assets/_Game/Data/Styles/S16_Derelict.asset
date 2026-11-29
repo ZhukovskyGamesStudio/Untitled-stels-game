@@ -106,6 +106,7 @@ MonoBehaviour:
     LampGlow: 0.12
     CeilingGlow: 1
     LampPool: 1
+    FinishWear: 1
     EyeGlow: 0.09
     EyeGlowRange: 3.2
     UndergroundLights: 3.2

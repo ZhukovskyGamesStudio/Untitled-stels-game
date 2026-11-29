@@ -59,6 +59,21 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheFuelBarShowsWhatEveryWayOnCosts()
+        {
+            var ticks = new List<(float at, bool reached, bool target)>();
+            float fill = FuelBarRules.Marks(60, new[] { 50, 100, 80, 50 }, 80, ticks);
+            Assert.AreEqual(0.6f, fill, 1e-4f, "the bar's length is the dearest way");
+            Assert.AreEqual(3, ticks.Count, "ways of one price share a tick");
+            Assert.That(ticks.Select(t => t.at), Is.EquivalentTo(new[] { 0.5f, 1f, 0.8f }));
+            Assert.IsTrue(ticks.Single(t => Mathf.Approximately(t.at, 0.5f)).reached, "the cheap way is in reach");
+            Assert.IsFalse(ticks.Single(t => Mathf.Approximately(t.at, 0.8f)).reached);
+            Assert.IsTrue(ticks.Single(t => Mathf.Approximately(t.at, 0.8f)).target, "the way the car stands in");
+            Assert.AreEqual(1f, FuelBarRules.Marks(10, new int[0], 0, ticks), "nothing to pay: full");
+            Assert.IsEmpty(ticks);
+        }
+
+        [Test]
         public void TheScreenStaysBlackUntilThePlayerStandsInPlace()
         {
             Assert.IsTrue(LoadingRules.StillLoading(hasPlayer: false, placed: false, inSewer: false, carHere: false, waited: 0f), "no player yet");

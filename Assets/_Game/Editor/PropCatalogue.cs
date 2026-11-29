@@ -62,43 +62,7 @@ namespace Stealth.EditorTools
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
                 if (only.Length > 0 && !only.Contains(prefab.name)) continue;
-                var go = Object.Instantiate(prefab);
-                if (System.Enum.TryParse<WallThing>(prefab.name, out _)) go.transform.position = Vector3.up * 1.5f; // (what hangs on a wall: off the floor)
-                foreach (var v in go.GetComponentsInChildren<PropVariants>(true))
-                {
-                    v.Dress(seed == 77 ? 7 : seed);
-                    foreach (var r in v.Own) if (r != null) r.enabled = false;
-                }
-                foreach (var parts in go.GetComponentsInChildren<StyleParts>(true)) parts.Show(style.name);
-                SurfaceSheet.Dress(go, config, style, config.LookOf(house), true);
-                foreach (var l in go.GetComponentsInChildren<Light>(true)) l.enabled = false;
-                // its own picture as in a house (LevelBuilder.DressPictures): HOUSE=Garage, SEED=3 for another
-                if (System.Enum.TryParse<PropKind>(prefab.name, out var mine) && PropPictures.TryPick(mine, house, seed, out var pick))
-                    foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
-                    {
-                        if (pick.Part != null ? !r.name.StartsWith(pick.Part) : r.sharedMaterial.name != "Mirror") continue;
-                        r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Art/Materials/Props/{new[] { "BoardSheet", "MirrorGlass", "ProjectorCloth" }[(int)pick.Kind]}.mat");
-                        var mf = r.GetComponent<MeshFilter>();
-                        mf.sharedMesh = ScreenFaces.Of(mf.sharedMesh, pick.Faces);
-                    }
-                // the displays as in a house (LevelBuilder.DressScreens)
-                int picture = System.Enum.TryParse<PropKind>(prefab.name, out var kind) ? ScreenLooks.DisplayOf(kind) : -1;
-                if (picture >= 0)
-                    foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
-                        if (r.sharedMaterial.name == "PropScreen")
-                        {
-                            r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Materials/Props/Displays.mat");
-                            var mf = r.GetComponent<MeshFilter>();
-                            mf.sharedMesh = ScreenFaces.Of(mf.sharedMesh, picture);
-                        }
-                foreach (var glow in go.GetComponentsInChildren<ShadeGlow>(true)) glow.Apply(); // (a lamp's shade by its bulb: no OnEnable here)
-                // OPEN=0.3: drawers pulled out that far (towards the front), to look into them
-                if (float.TryParse(System.Environment.GetEnvironmentVariable("OPEN"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float open))
-                    foreach (var tr in go.GetComponentsInChildren<Transform>(true))
-                        if (tr.name.StartsWith("BodyDrawer") && tr.parent != null && !tr.parent.name.StartsWith("BodyDrawer")) tr.position += go.transform.forward * open;
-                // SHAPES=0: without the models' own baked maps, to set the two side by side
-                if (System.Environment.GetEnvironmentVariable("SHAPES") != "0")
-                    ShapeMaps.Tag(go, config.Shapes);
+                var go = Spawn(prefab, config, style, house, seed);
                 var bounds = new Bounds();
                 bool first = true;
                 foreach (var r in go.GetComponentsInChildren<Renderer>())
@@ -127,6 +91,52 @@ namespace Stealth.EditorTools
                 Object.DestroyImmediate(go);
             }
             Debug.Log($"[Props] {n} pictures in Logs/props");
+        }
+
+        /// <summary>
+        /// A piece of furniture as a house shows it: its variant and style parts, the surfaces of the kind of house, its own
+        /// picture and display, the models' baked maps (SHAPES=0: without), drawers pulled out (OPEN=0.3). Its lights are off.
+        /// </summary>
+        public static GameObject Spawn(GameObject prefab, StyleConfig config, VisualStyle style, HouseKind house, int seed)
+        {
+            var go = Object.Instantiate(prefab);
+            if (System.Enum.TryParse<WallThing>(prefab.name, out _)) go.transform.position = Vector3.up * 1.5f; // (what hangs on a wall: off the floor)
+            foreach (var v in go.GetComponentsInChildren<PropVariants>(true))
+            {
+                v.Dress(seed == 77 ? 7 : seed);
+                foreach (var r in v.Own) if (r != null) r.enabled = false;
+            }
+            foreach (var parts in go.GetComponentsInChildren<StyleParts>(true)) parts.Show(style.name);
+            SurfaceSheet.Dress(go, config, style, config.LookOf(house), true);
+            foreach (var l in go.GetComponentsInChildren<Light>(true)) l.enabled = false;
+            // its own picture as in a house (LevelBuilder.DressPictures): HOUSE=Garage, SEED=3 for another
+            if (System.Enum.TryParse<PropKind>(prefab.name, out var mine) && PropPictures.TryPick(mine, house, seed, out var pick))
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (pick.Part != null ? !r.name.StartsWith(pick.Part) : r.sharedMaterial.name != "Mirror") continue;
+                    r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Art/Materials/Props/{new[] { "BoardSheet", "MirrorGlass", "ProjectorCloth" }[(int)pick.Kind]}.mat");
+                    var mf = r.GetComponent<MeshFilter>();
+                    mf.sharedMesh = ScreenFaces.Of(mf.sharedMesh, pick.Faces);
+                }
+            // the displays as in a house (LevelBuilder.DressScreens)
+            int picture = System.Enum.TryParse<PropKind>(prefab.name, out var kind) ? ScreenLooks.DisplayOf(kind) : -1;
+            if (picture >= 0)
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+                    if (r.sharedMaterial.name == "PropScreen")
+                    {
+                        r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Materials/Props/Displays.mat");
+                        var mf = r.GetComponent<MeshFilter>();
+                        mf.sharedMesh = ScreenFaces.Of(mf.sharedMesh, picture);
+                    }
+            foreach (var glow in go.GetComponentsInChildren<ShadeGlow>(true)) glow.Apply(); // (a lamp's shade by its bulb: no OnEnable here)
+            // OPEN=0.3: drawers pulled out that far (towards the front), to look into them
+            if (float.TryParse(System.Environment.GetEnvironmentVariable("OPEN"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float open))
+                foreach (var tr in go.GetComponentsInChildren<Transform>(true))
+                    if (tr.name.StartsWith("BodyDrawer") && tr.parent != null && !tr.parent.name.StartsWith("BodyDrawer")) tr.position += go.transform.forward * open;
+            // SHAPES=0: without the models' own baked maps, to set the two side by side
+            if (System.Environment.GetEnvironmentVariable("SHAPES") != "0")
+                ShapeMaps.Tag(go, config.Shapes);
+            return go;
         }
 
         /// <summary>For the command line (with graphics).</summary>

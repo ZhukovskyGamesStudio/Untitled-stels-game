@@ -59,7 +59,11 @@ namespace Stealth.Level
         RoomFillField m_Fill;
         readonly RoomProbeField m_Probes = new();
 
-        void OnDestroy() => m_Fill?.Dispose();
+        void OnDestroy()
+        {
+            m_Fill?.Dispose();
+            PanelLights.Clear(); // (the next house, or an editor tool, finds none of this one's lamps in the shader)
+        }
         bool[] m_On = new bool[0];
 
         /// <summary>Right after the level is built: the very first frame must not render every lamp with shadows.</summary>
@@ -100,6 +104,7 @@ namespace Stealth.Level
                 int mask = on ? e.Mask : 0;
                 if (e.Light.cullingMask != mask) e.Light.cullingMask = mask;
             }
+            PanelLights.Tick(eye); // (the ceiling panels the picture draws as rectangles: those this pass has just left drawn)
         }
 
         /// <summary>Picks up lights that appeared (robots spawn, doors, lamps) — the ones that cast shadows.</summary>

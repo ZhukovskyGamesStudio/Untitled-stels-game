@@ -32,6 +32,8 @@ namespace Stealth.Game
         public static bool AutoInteract;
         /// <summary>Behave as if Tab is held (hands mode, cursor visible).</summary>
         public static bool ForceHandsMode;
+        /// <summary>No sight rays and no light on players are worked out: nothing is seen (the perf scenario measures what they cost).</summary>
+        public static bool BlindRobots;
         /// <summary>Sensors work from the first second of a house (robot checks).</summary>
         public static bool SkipGracePeriod;
         /// <summary>Show these friends' sessions in the main menu instead of asking Steam (menu screenshots).</summary>
@@ -41,10 +43,13 @@ namespace Stealth.Game
 
         /// <summary>A new run starts right away, without the start screen (the autopilot's runs).</summary>
         public static bool SkipPicking;
+        /// <summary>The settings are the defaults, not what is saved on this machine, and are not saved (the autopilot's runs: the same picture on any day).</summary>
+        public static bool DefaultSettings;
 
         public static void Reset()
         {
             SkipPicking = false;
+            DefaultSettings = false;
             ForcedSeed = 0;
             ForcedLevel = 0;
             Peaceful = false;
@@ -55,6 +60,7 @@ namespace Stealth.Game
             AutoInteract = false;
             ForceHandsMode = false;
             SkipGracePeriod = false;
+            BlindRobots = false;
             FriendLobbiesOverride = null;
             CarInput = null;
         }

@@ -49,15 +49,20 @@ namespace Stealth.EditorTools
             {
                 var path = $"{KitMaterialsDir}/{name}.mat";
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                // what glows stays URP's Lit (its emission); the rest is drawn like everything else, Stealth/Surface: the same
+                // shading, wear and lamps' highlights on the floors, walls and ceilings as on the things in the room
+                var shader = Shader.Find(glow.HasValue ? "Universal Render Pipeline/Lit" : "Stealth/Surface");
                 if (m == null)
                 {
-                    m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                    m = new Material(shader);
                     AssetDatabase.CreateAsset(m, path);
                 }
+                else if (m.shader != shader) m.shader = shader;
                 m.SetColor("_BaseColor", color);
                 m.SetTexture("_BaseMap", tex != null ? T(tex) : null);
                 m.SetFloat("_Smoothness", smooth);
                 m.SetFloat("_Metallic", metal);
+                if (!glow.HasValue) KitWear(m, name);
                 if (glow.HasValue)
                 {
                     m.EnableKeyword("_EMISSION");
@@ -91,7 +96,7 @@ namespace Stealth.EditorTools
             Mat("Floor_CarpetBlue", new Color(0.32f, 0.42f, 0.62f), "carpet", 0.05f);
             Mat("Floor_CarpetCharcoal", new Color(0.36f, 0.37f, 0.4f), "carpet", 0.05f);
             Mat("Floor_CarpetRed", new Color(0.62f, 0.24f, 0.22f), "carpet", 0.05f);
-            Mat("Floor_Lino", new Color(0.72f, 0.84f, 0.8f), "bigtiles", 0.45f);
+            Mat("Floor_Lino", new Color(0.72f, 0.84f, 0.8f), "bigtiles", 0.62f);   // sheet lino, polished: the lamps lie in it
             Mat("Floor_Grid", new Color(0.32f, 0.32f, 0.38f), "gridtiles", 0.6f, 0f, "gridtiles_glow", new Color(0.2f, 1.6f, 1.8f));
             // walls
             Mat("Wall_Corrugated", new Color(0.42f, 0.48f, 0.44f), "corrugated", 0.35f, 0.45f);
@@ -137,19 +142,19 @@ namespace Stealth.EditorTools
             // the auto repair shop (Data/Styles/Houses/Garage): painted block, a blue-grey band, epoxy, a metal deck; the paint booth
             Mat("Shop_Wall", new Color(0.86f, 0.87f, 0.85f), "blockwall", 0.2f);
             Mat("Shop_WallLower", new Color(0.32f, 0.37f, 0.44f), "blockwall", 0.3f);
-            Mat("Shop_Floor", new Color(0.62f, 0.64f, 0.66f), "epoxy", 0.55f);
+            Mat("Shop_Floor", new Color(0.62f, 0.64f, 0.66f), "epoxy", 0.7f);
             Mat("Shop_Ceiling", new Color(0.62f, 0.64f, 0.66f), "corrugated", 0.4f, 0.5f);
             Mat("Booth_Wall", new Color(0.97f, 0.97f, 0.96f), "boothwall", 0.15f);
             Mat("Booth_Floor", new Color(0.55f, 0.57f, 0.6f), "grating", 0.45f, 0.6f);
             Mat("Booth_Ceiling", new Color(0.98f, 0.98f, 0.97f), "boothwall", 0.1f);
             // the hospital (Data/Styles/Houses/Hospital)
-            Mat("Clinic_Wall", new Color(0.84f, 0.92f, 0.9f), "plaster", 0.3f);
-            Mat("Clinic_WardWall", new Color(0.95f, 0.9f, 0.82f), "plaster", 0.3f);
-            Mat("Clinic_Guard", new Color(0.6f, 0.71f, 0.78f), "panels", 0.5f);
+            Mat("Clinic_Wall", new Color(0.84f, 0.92f, 0.9f), "plaster", 0.38f);   // washable eggshell paint
+            Mat("Clinic_WardWall", new Color(0.95f, 0.9f, 0.82f), "plaster", 0.38f);
+            Mat("Clinic_Guard", new Color(0.6f, 0.71f, 0.78f), "panels", 0.6f);    // vinyl wall protection
             Mat("Clinic_Ceiling", new Color(0.95f, 0.95f, 0.93f), "panels", 0.1f);
-            Mat("Clinic_Floor", new Color(0.8f, 0.84f, 0.86f), "vinyl", 0.5f);
+            Mat("Clinic_Floor", new Color(0.8f, 0.84f, 0.86f), "vinyl", 0.72f);   // polished sheet vinyl: the lamps lie in it
             Mat("Theatre_Wall", new Color(0.9f, 0.96f, 0.93f), "panels", 0.45f);
-            Mat("Theatre_Floor", new Color(0.55f, 0.7f, 0.65f), "vinyl", 0.6f);
+            Mat("Theatre_Floor", new Color(0.55f, 0.7f, 0.65f), "vinyl", 0.75f);
             // the apartment block (Data/Styles/Houses/Apartments)
             Mat("Home_Wallpaper", new Color(0.86f, 0.76f, 0.6f), "damask", 0.15f);
             Mat("Home_WallpaperBed", new Color(0.72f, 0.76f, 0.84f), "damask", 0.15f);
@@ -168,6 +173,68 @@ namespace Stealth.EditorTools
             Mat("Glow_Cyan", new Color(0.2f, 1f, 1f), null, 0.5f, 0f, null, new Color(0.3f, 2.6f, 3f));
             Mat("Glow_DimCyan", new Color(0.1f, 0.5f, 0.5f), null, 0.5f, 0f, null, new Color(0.1f, 0.9f, 1.05f)); // dying electronics (S16_Derelict)
             AssetDatabase.SaveAssets();
+        }
+
+        enum KitPart { Floor, Wall, Ceiling, Trim }
+
+        /// <summary>Which part of a room a kit material is (from its name).</summary>
+        static KitPart KitPartOf(string name)
+        {
+            if (name.Contains("Ceiling")) return KitPart.Ceiling;
+            if (name.Contains("Floor") || name.Contains("Parquet") || name.Contains("Threshold")) return KitPart.Floor;
+            if (name.Contains("Wall") || name.Contains("Tile") || name.Contains("Guard") || name.StartsWith("Panel_") || name.Contains("StairLower") || name.Contains("Padding"))
+                return KitPart.Wall;
+            return KitPart.Trim;
+        }
+
+        /// <summary>
+        /// A kit material on Stealth/Surface: the flat mask (its smoothness and metal are the material's own numbers, no
+        /// normal map — the finishes are colour only) and the wear of where it is: a wall marked where hands, chairs and
+        /// feet reach and darker into its corners, a floor scuffed with dirt in its corners, a ceiling clean.
+        /// </summary>
+        static void KitWear(Material m, string name)
+        {
+            var part = KitPartOf(name);
+            // (without the mask the shader reads white: every wall and floor of the game would be metal)
+            var flat = Tex($"{SurfaceTextures}/flat/mask.png");
+            if (flat == null) throw new System.IO.FileNotFoundException($"{SurfaceTextures}/flat/mask.png is missing: run python Tools/Art/generate_surfaces.py flat");
+            m.SetTexture("_MetallicGlossMap", flat);
+            m.SetFloat("_Finish", 1f); // (its wear lies over the world, in metres, as much as the style gives: StyleWorld.FinishWear)
+            m.SetTexture("_OcclusionMap", null);
+            m.SetFloat("_OcclusionStrength", 1f);
+            m.SetTexture("_BumpMap", null);
+            m.SetFloat("_BumpScale", 1f);
+            m.SetTexture("_WearMap", Tex($"{SurfaceTextures}/wear.png"));
+            m.SetTexture("_ReliefMap", Tex($"{SurfaceTextures}/relief.png"));
+            m.SetFloat("_ReliefTile", 1.6f);
+            m.SetFloat("_WearTile", part == KitPart.Trim ? 0.6f : 1.7f);
+            m.SetFloat("_FloorHeight", Stealth.Level.LevelMetrics.FloorHeight);
+            m.SetFloat("_RoomHeight", Stealth.Level.LevelMetrics.WallHeight);
+            m.SetColor("_WearColor", new Color(0.86f, 0.84f, 0.8f));
+            m.SetFloat("_WearMetal", 0f);
+            m.SetFloat("_WearSmooth", 0.3f);
+            m.SetColor("_DirtColor", new Color(0.4f, 0.36f, 0.31f));
+            //                                      relief clouds smudge scratch stains runs  edges corners floor band contact
+            var (relief, clouds, smudges, scratches, stains, runs, edges, corners, floorDirt, band, contact) = part switch
+            {
+                KitPart.Wall => (0.5f, 0.022f, 0.22f, 0.25f, 0.02f, 0f, 0f, 0.3f, 0f, 1f, 0.16f),
+                // (no floor dirt: all of a floor is at the floor; no corner dirt: it is found on the screen, and on a floor
+                // it would follow whatever stands on it — a robot would drag a brown halo across the lamps' reflections)
+                KitPart.Floor => (0.3f, 0.03f, 0.1f, 0.3f, 0.08f, 0f, 0f, 0f, 0f, 0f, 0f),
+                KitPart.Ceiling => (0.2f, 0.015f, 0f, 0f, 0f, 0f, 0f, 0.15f, 0f, 0f, 0f),
+                _ => (0.2f, 0.02f, 0.3f, 0.3f, 0.04f, 0f, 0.3f, 0.4f, 0f, 0f, 0f),
+            };
+            m.SetFloat("_Relief", relief);
+            m.SetFloat("_Clouds", clouds);
+            m.SetFloat("_Smudges", smudges);
+            m.SetFloat("_Scratches", scratches);
+            m.SetFloat("_Stains", stains);
+            m.SetFloat("_Streaks", runs);
+            m.SetFloat("_EdgeWear", edges);
+            m.SetFloat("_Corners", corners);
+            m.SetFloat("_FloorDirt", floorDirt);
+            m.SetFloat("_WallBand", band);
+            m.SetFloat("_Contact", contact);
         }
 
         /// <summary>Architecture kits of every family (index = ModelFamily; None = the plain kit).</summary>

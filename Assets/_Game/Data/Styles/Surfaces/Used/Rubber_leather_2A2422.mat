@@ -111,8 +111,11 @@ Material:
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
+    - _Dust: 0
+    - _EdgePolish: 0
     - _EdgeWear: 0.75
     - _EnvironmentReflections: 0
+    - _Finish: 0
     - _FloorDirt: 0.7
     - _FloorHeight: 4.1
     - _GlossMapScale: 0
@@ -130,10 +133,13 @@ Material:
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
     - _ShapeInVertices: 0
+    - _ShapeShade: 0.55
     - _ShapeSlice: 0
     - _ShapeUv: 1
+    - _SheenVary: 0
     - _Smoothness: 1
     - _SmoothnessTextureChannel: 0
+    - _SmudgeSheen: 0
     - _Smudges: 0.45
     - _SpecularHighlights: 1
     - _SrcBlend: 1

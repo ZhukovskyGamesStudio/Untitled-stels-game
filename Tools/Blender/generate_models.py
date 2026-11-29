@@ -364,23 +364,7 @@ def model_plant():
     export("plant")
 
 
-def model_kitchen_counter():
-    """Kitchen base cupboards 2.4 x 0.65 under a worktop at 0.93: an open carcass (a divider in the middle, a shelf) on a
-    kick plinth and four doors that swing open in two pairs from their meeting edges (BodyDoor0..3, each with its pull:
-    Items.Storage). The worktop is bare: what stands on it (the coffee machine, a microwave) are pieces of their own
-    (a microwave built into this model lost its casing to a second merge("Body") — "Body.001", which the prefab drops —
-    and its glass hung in the air where the coffee machine goes)."""
-    merge("Body", [box((0.03, 0.63, 0.89), (x, 0.01, 0.445)) for x in (-1.185, 1.185)]      # sides (into the worktop), front edge y -0.305
-          + [box((2.344, 0.6, 0.098), (0, 0.025, 0.051)),                                    # plinth and bottom
-             box((2.344, 0.03, 0.776), (0, 0.307, 0.488)),                                   # back
-             box((0.03, 0.601, 0.776), (0, -0.0005, 0.488)),                               # divider
-             box((2.344, 0.55, 0.015), (0, 0.03, 0.46))])                                    # shelf
-    for i, x in enumerate((-0.9, -0.3, 0.3, 0.9)):
-        hx = x + (0.2 if i % 2 == 0 else -0.2)                                              # pull at the meeting edge
-        merge(f"BodyDoor{i}", [box((0.592, 0.022, 0.774), (x, -0.314, 0.488)),
-                               box((0.14, 0.025, 0.02), (hx, -0.332, 0.8))])
-    merge("Accent", [box((2.44, 0.7, 0.05), (0, 0, 0.905))])
-    export("kitchen_counter")
+# (kitchen_counter is modelled in kitchen.py: one designed model for every style)
 
 
 def model_shelf():
@@ -483,23 +467,7 @@ def model_printer():
     export("printer")
 
 
-def model_fridge():
-    """Fridge-freezer 0.7 x 0.7 x 1.8: a hollow cabinet (a divider at 1.05, shelves) and two doors that swing open
-    (BodyDoor0 the fridge below, BodyDoor1 the freezer above), each with its bar handle; door bins on the fridge door.
-    A lone door hangs on its Blender +X edge (Items.StorageMath.Hinge; Unity mirrors X), so the handles are at -X."""
-    # boards between the sides stop 2 mm short of the outer faces: no two faces share a plane (meshfix would grow them)
-    merge("Body", [box((0.04, 0.65, 1.8), (x, 0.025, 0.9)) for x in (-0.33, 0.33)]           # sides, front edge y -0.3
-          + [box((0.624, 0.645, 0.038), (0, 0.0255, 1.779)),                                 # top
-             box((0.624, 0.645, 0.078), (0, 0.0255, 0.041)),                                 # bottom
-             box((0.624, 0.038, 1.71), (0, 0.327, 0.915)),                                   # back
-             box((0.624, 0.62, 0.04), (0, 0.016, 1.05))]                                     # fridge / freezer divider
-          + [box((0.624, 0.55, 0.015), (0, 0.05, z)) for z in (0.42, 0.74, 1.42)])           # shelves
-    merge("BodyDoor0", [box((0.696, 0.052, 1.035), (0, -0.324, 0.5275)),                    # fridge door
-                        box((0.04, 0.06, 0.35), (-0.28, -0.365, 0.6))]                       # handle, 15 mm into the door
-          + [box((0.54, 0.05, 0.08), (0, -0.278, z)) for z in (0.3, 0.62)])                  # door bins (inside)
-    merge("BodyDoor1", [box((0.696, 0.052, 0.74), (0, -0.324, 1.425)),                      # freezer door
-                        box((0.04, 0.06, 0.5), (-0.28, -0.365, 1.35))])
-    export("fridge")
+# (the fridge is modelled in kitchen.py: one designed model for every style — it has no versions by model family)
 
 
 def model_coffee_machine():
@@ -579,23 +547,7 @@ def model_coat_rack():
     export("coat_rack")
 
 
-def model_lockers():
-    """Staff lockers, 1.0 x 0.5 x 2.05 (a head above a 1.8 m person): an open-fronted carcass with two compartments
-    0.47 m wide inside (any loot item stands in one on end: Items.StorageMath.LootPose; a hat shelf in each) and two
-    doors that swing open (separate parts BodyDoor0..1 with their vents and handle: the game moves them, Items.Storage).
-    The two open from the middle, each hinged at its outer side (neither stands open before the other's compartment):
-    the handles are at their meeting edges."""
-    W, H, C = 1.0, 2.05, 0.49              # width, height, compartment pitch
-    xs = (-C / 2, C / 2)
-    merge("Body", [box((0.02, 0.5, H), (x, 0, H / 2)) for x in (-W / 2 + 0.01, 0.0, W / 2 - 0.01)]  # sides and the divider
-          + [box((W, 0.5, 0.02), (0, 0, H - 0.01)), box((W, 0.5, 0.06), (0, 0, 0.03)),     # top, plinth
-             box((W, 0.02, H), (0, 0.24, H / 2))]                                         # back
-          + [box((C - 0.03, 0.46, 0.02), (x, 0.01, H - 0.38)) for x in xs])              # hat shelves
-    for i, x in enumerate(xs):
-        merge(f"BodyDoor{i}", [box((C - 0.02, 0.02, H - 0.08), (x, -0.245, H / 2 + 0.02))]  # the door
-              + [box((0.32, 0.012, 0.02), (x, -0.258, H - 0.17 - k * 0.04)) for k in range(3)]  # vents
-              + [box((0.03, 0.03, 0.12), (x + (C / 2 - 0.05) * (1 if x < 0 else -1), -0.265, 1.05))])  # handle, at the middle
-    export("lockers")
+# (lockers is modelled in kitchen.py: one designed model for every style)
 
 
 def model_pallet():
@@ -848,7 +800,6 @@ if __name__ == "__main__":
     model_server_rack()
     model_meeting_table()
     model_plant()
-    model_kitchen_counter()
     model_shelf()
     model_boxes()
     model_water_cooler()
@@ -858,7 +809,6 @@ if __name__ == "__main__":
     model_partition()
     model_bookshelf()
     model_printer()
-    model_fridge()
     model_coffee_machine()
     model_round_table()
     model_armchair()
@@ -867,7 +817,6 @@ if __name__ == "__main__":
     model_reception_desk()
     model_trash_bin()
     model_coat_rack()
-    model_lockers()
     model_pallet()
     model_wash_basin()
     model_vending_machine()

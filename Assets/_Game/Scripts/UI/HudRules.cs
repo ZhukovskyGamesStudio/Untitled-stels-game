@@ -150,6 +150,31 @@ namespace Stealth.UI
         public bool Done;
     }
 
+    /// <summary>
+    /// The house card's fuel bar: its full length is the dearest way on, the fill is the fuel collected, and a tick stands at
+    /// what each way on costs (the ways from the next fork; ways of one price share a tick) — the team sees every checkpoint,
+    /// not only the one it is after.
+    /// </summary>
+    public static class FuelBarRules
+    {
+        /// <summary>The fill (0…1) and the ticks: where (0…1 along the bar), reached already, the way the team is after.</summary>
+        public static float Marks(int collected, IReadOnlyList<int> costs, int needed, List<(float at, bool reached, bool target)> ticks)
+        {
+            ticks.Clear();
+            int full = needed;
+            foreach (int c in costs) full = Mathf.Max(full, c);
+            if (full <= 0) return 1f;
+            foreach (int c in costs)
+            {
+                if (c <= 0) continue;
+                bool seen = false;
+                foreach (var t in ticks) seen |= Mathf.Approximately(t.at, c / (float)full);
+                if (!seen) ticks.Add((c / (float)full, collected >= c, c == needed));
+            }
+            return Mathf.Clamp01(collected / (float)full);
+        }
+    }
+
     /// <summary>When the screen stays black while a location is set up (pure, unit tested).</summary>
     public static class LoadingRules
     {

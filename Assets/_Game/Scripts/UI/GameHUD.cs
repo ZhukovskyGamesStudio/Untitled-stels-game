@@ -129,6 +129,8 @@ namespace Stealth.UI
         public Text HouseLabel;
         public Text QuotaLabel;
         public BarView QuotaBar;
+        [Tooltip("A tick on the fuel bar (a template, off): one at what each way on costs.")]
+        public Image FuelTick;
         public RectTransform GainRect;
         public Text GainLabel;
         [Tooltip("The house's tasks on a sticky note under the house's card (hidden when there are none).")]
@@ -944,6 +946,8 @@ namespace Stealth.UI
                 if (HouseLabel.text != Loc.T("hud.sewer")) HouseLabel.text = Loc.T("hud.sewer");
                 Ui.Show(QuotaLabel, false);
                 QuotaBar.Set(1f, UiPalette.MarkGreen);
+                m_FuelTicks.Clear();
+                ShowFuelTicks();
                 Ui.Show(GainLabel, false);
                 ShowObjective(gm);
                 ShowTerminal(PlayerController.Local);
@@ -954,7 +958,12 @@ namespace Stealth.UI
             string house = InTheSewer(gm) || layout == null ? Loc.T("hud.sewer") : HouseKinds.Title(gm.Level.Seed, layout.Kind);
             if (HouseLabel.text != house) HouseLabel.text = house;
             Ui.Set(QuotaLabel, $"{collected} / {quota}", met ? UiPalette.Good : UiPalette.Ink);
-            QuotaBar.Set(quota > 0 ? collected / (float)quota : 0f, met ? UiPalette.MarkGreen : UiPalette.MarkOrange);
+            // (the ways' prices change only with the house, the lane and the engine: not worked out every frame)
+            int costKey = System.HashCode.Combine(gm.Level.Index, gm.Level.Lane, gm.Level.RunSeed, quota, gm.Quota, gm.Upgrades.Level(Vehicles.CarUpgrade.Engine));
+            if (costKey != m_CostKey) { m_CostKey = costKey; gm.RouteCosts(m_Costs); }
+            float fill = FuelBarRules.Marks(collected, m_Costs, quota, m_FuelTicks);
+            QuotaBar.Set(fill, met ? UiPalette.MarkGreen : UiPalette.MarkOrange);
+            ShowFuelTicks();
             bool gain = m_Gain.Visible(now);
             Ui.Show(GainLabel, gain);
             if (gain)
@@ -965,6 +974,31 @@ namespace Stealth.UI
             }
             ShowObjective(gm);
             ShowTerminal(PlayerController.Local);
+        }
+
+        readonly List<int> m_Costs = new();
+        int m_CostKey;
+        readonly List<(float at, bool reached, bool target)> m_FuelTicks = new();
+        UiPool<Image> m_TickPool;
+
+        /// <summary>The fuel bar's ticks (<see cref="FuelBarRules"/>): ink where the fuel is short, faint once reached, the way
+        /// the team is after a little taller.</summary>
+        void ShowFuelTicks()
+        {
+            if (FuelTick == null) return;
+            m_TickPool ??= new UiPool<Image>(FuelTick, FuelTick.transform.parent);
+            m_TickPool.Begin();
+            foreach (var (at, reached, target) in m_FuelTicks)
+            {
+                if (at >= 0.999f && !target) continue; // (the bar's end is its own mark)
+                var tick = m_TickPool.Next();
+                var rt = tick.rectTransform;
+                rt.anchorMin = new Vector2(at, target ? -0.25f : 0f);
+                rt.anchorMax = new Vector2(at, target ? 1.25f : 1f);
+                var color = reached ? UiPalette.InkFaint : UiPalette.Ink;
+                if (tick.color != color) tick.color = color;
+            }
+            m_TickPool.End();
         }
 
         /// <summary>Rows the hacking list shows at once (it scrolls with the pick).</summary>

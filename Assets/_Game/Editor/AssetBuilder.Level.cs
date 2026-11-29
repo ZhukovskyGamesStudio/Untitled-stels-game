@@ -663,10 +663,8 @@ namespace Stealth.EditorTools
                 leaf.transform.localScale = new Vector3(stretch, 1f, 1f);
                 Paint(leaf, paint, accent ?? paint, paint);
                 foreach (var r in leaf.GetComponentsInChildren<Renderer>())
-                {
-                    r.shadowCastingMode = ShadowCastingMode.Off;
                     if (glass && r.gameObject.name.StartsWith("Glass")) r.sharedMaterial = M("DoorGlass"); // the sliding glass door's satin panes
-                }
+                BlocksLight(leaf);
                 return leaf.transform;
             }
             door.PanelA = Leaf("PanelA", leafModel, -w / 4f, 0f);
@@ -838,7 +836,7 @@ namespace Stealth.EditorTools
                         new Vector3(clear + 2f * (casing - lining), casing, casingDepth), fm);
                 ChamferBox(root.transform, "Sill", new Vector3(0f, 0.01f, 0f), new Vector3(clear, 0.02f, depth), M("Metal"));
             }
-            foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            BlocksLight(root); // (the jambs and head fill the wall's end between it and the leaf)
 
             // the leaves under their hinge pivots: the pivot on the leaf's opening face (both ways: in the wall's middle),
             // the leaf from the jamb towards the middle; a pivot on the +X jamb is mirrored, so one layout serves both
@@ -859,7 +857,7 @@ namespace Stealth.EditorTools
                 float flip = model == "flat_leaf" ? -1f : 1f;
                 body.transform.localScale = new Vector3(flip * (w - 2f * gap) / ModelW, leafH / ModelH, 1f);
                 Paint(body, paint, accent, "StairGlass");
-                foreach (var r in body.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                BlocksLight(body);
                 float free = w - 0.075f; // the handle side, from the hinges
                 float faceF = leafZ + t / 2f, faceB = leafZ - t / 2f;
                 void Piece(string file, string partName, Vector3 at, bool back, Material mat)
@@ -989,7 +987,7 @@ namespace Stealth.EditorTools
             door.HereLamp = Lamp("EyeHere", "LampBulb");
             door.UpLamp = Lamp("EyeUp", "LockLamp");
             door.DownLamp = Lamp("EyeDown", "LockLamp");
-            foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            BlocksLight(root); // (the portal; the indicator's lamps stay unshadowing)
             // the panels in the wall's plane, parting into it (LiftDoor slides them)
             Transform Panel(string name, float x)
             {
@@ -999,7 +997,7 @@ namespace Stealth.EditorTools
                 panel.transform.localPosition = new Vector3(x, 0.005f, 0.02f);
                 panel.transform.localScale = new Vector3((clear / 2f + 0.015f) / 0.6f, (h - lining - 0.01f) / 2.28f, 1f);
                 Paint(panel, "LiftSteel", "Metal", "Metal");
-                NoShadows(panel);
+                BlocksLight(panel);
                 return panel.transform;
             }
             door.PanelA = Panel("PanelA", -clear / 4f);
@@ -1234,14 +1232,20 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// Full-strength soft shadows with a small bias: 20 cm walls and slabs must not let any light through or under them.
+        /// Full-strength soft shadows with a small bias (a larger one for point lights): 30 cm walls and slabs must not let any
+        /// light through or under them.
         /// </summary>
         static void ShadowedLight(Light light, int tier)
         {
             light.shadows = LightShadows.Soft;
             light.shadowStrength = 1f;
-            light.shadowBias = 0.03f;
-            light.shadowNormalBias = 0.2f;
+            // A point light's cube faces see a cabinet front at a grazing angle: with the spots' depth bias its own shadow lay
+            // in horizontal bands across every front (look-dev LAMPBIAS: 0.2 keeps all of the light on a locker door). For a
+            // 512 px face of a room lamp that is about 1 cm of shift (0.03 was 1.4 mm), far inside 30 cm walls and slabs.
+            // URP drops the normal bias of point lights (ShadowUtils.GetShadowBias), so theirs is left at 0.
+            bool point = light.type == LightType.Point;
+            light.shadowBias = point ? 0.2f : 0.03f;
+            light.shadowNormalBias = point ? 0f : 0.2f;
             light.shadowNearPlane = 0.1f;
             // The property setters are play-mode only; the serialized fields are what the asset keeps anyway.
             var data = new SerializedObject(light.GetUniversalAdditionalLightData());
@@ -1254,6 +1258,20 @@ namespace Stealth.EditorTools
         static void NoShadows(GameObject model)
         {
             foreach (var r in model.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        /// <summary>
+        /// A door's leaf or frame shuts the next room's lamp out like the wall it stands in (both sides): with its shadows off
+        /// a closed door let the whole pool of light through. Glass (Eye* parts, a glass material) and lamps stay see-through.
+        /// </summary>
+        static void BlocksLight(GameObject model)
+        {
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                // (a Glass* part is see-through only in glass: the vehicle door's panes keep its steel)
+                bool clear = r.gameObject.name.StartsWith("Eye") || (r.sharedMaterial != null && r.sharedMaterial.name.Contains("Glass"));
+                r.shadowCastingMode = clear ? ShadowCastingMode.Off : ShadowCastingMode.TwoSided;
+            }
         }
 
         /// <summary>
