@@ -242,7 +242,7 @@ def hand(p, female=False, curl=1.0):
     knuckles on their arc and arch, pads on the palm's side, the thumb's first bone inside its ball). A woman's hand is
     finer (the joints are where a man's are: one skeleton)."""
     from . import arm as A
-    return A.hand(p, 0.90 if female else 1.0)
+    return A.hand(p, 1.0 - 0.10 * float(female))
 
 
 def forearm_skin(p, b: Build, hand_female=False, to=0.42):

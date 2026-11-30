@@ -27,6 +27,60 @@ namespace Stealth.Player
         /// </summary>
         public const int OwnBodyLayer = 11;
 
+        /// <summary>
+        /// The person this player made in the character editor (main menu): the owner's from the profile
+        /// (<see cref="HumanLookPrefs"/>), everyone else's from the wire (<see cref="ApplyLook"/>). Purely visual.
+        /// </summary>
+        public HumanLook Look
+        {
+            get => m_Look;
+            private set { m_Look = value; LookSaved = HumanLookRules.Save(value); }
+        }
+        HumanLook m_Look;
+
+        /// <summary><see cref="Look"/> in its wire form (<see cref="HumanLookRules.Save"/>).</summary>
+        public string LookSaved { get; private set; } = HumanLookRules.Save(default);
+
+        /// <summary>Every peer but the owner: the owner's person from the wire.</summary>
+        public void ApplyLook(string saved)
+        {
+            var look = HumanLookRules.Load(saved);
+            if (look.Equals(Look)) return;
+            Look = look;
+            DressHair();
+            if (m_Rig != null) m_Rig.ApplyLook(ShownLook);
+        }
+
+        /// <summary>The look's hairstyle on the rig (after every outfit dressing: an outfit names its own hair).</summary>
+        void DressHair()
+        {
+            if (m_Wardrobe != null && m_Rig != null) m_Wardrobe.WearHair(HumanLookRules.HairItem(HumanLookRules.Resolve(Look, m_Rig.PresetLook)), VisualStyles.Wardrobe);
+        }
+
+        /// <summary>
+        /// The look as this peer's rig wears it: the player's own, or the department's preset when they made none; the
+        /// owner's own body hangs from the first-person camera, whose height is the game's — a taller body under it would
+        /// stand in the floor, a shorter one float — so the owner's is of the model's own height; everyone else sees the
+        /// height the player chose.
+        /// </summary>
+        HumanLook ShownLook
+        {
+            get
+            {
+                var look = HumanLookRules.Resolve(Look, m_Rig != null ? m_Rig.PresetLook : default);
+                if (IsOwner) look = HumanLookRules.Set(look, HumanLookRules.Height, 0f);
+                return look;
+            }
+        }
+
+        /// <summary>Owner: the person from the profile (on spawning; the editor is in the main menu, before any game).</summary>
+        void LoadOwnLook()
+        {
+            Look = HumanLookPrefs.Load();
+            DressHair();
+            if (m_Rig != null) m_Rig.ApplyLook(ShownLook);
+        }
+
         /// <summary>What other players see of this one: the style's rigged human if it has one, otherwise the model.</summary>
         public Transform Visual => m_Rig != null ? m_Rig.transform : Model;
 
@@ -62,6 +116,7 @@ namespace Stealth.Player
                     {
                         m_Wardrobe = wardrobe;
                         wardrobe.Dress(VisualStyles.OutfitFor(m_LookDepartment), VisualStyles.Wardrobe);
+                        DressHair();
                         wardrobe.Changed += DressRig;
                     }
                     DressRig();
@@ -152,6 +207,7 @@ namespace Stealth.Player
             var outfit = VisualStyles.OutfitFor(m_LookDepartment);
             if (outfit != null && outfit.Count > 0) m_Wardrobe.Dress(outfit, VisualStyles.Wardrobe);
             else m_Wardrobe.WearOwn(slot);
+            DressHair();
         }
 
         /// <summary>
@@ -162,6 +218,7 @@ namespace Stealth.Player
         void DressRig()
         {
             if (m_Rig == null) return;
+            m_Rig.ApplyLook(ShownLook);                                        // (the new renderers take the person's shapes too)
             PlayerLooks.Paint(m_Rig.transform, PlayerLooks.SlotOf(ClientId), m_LookDepartment);
             if (!IsOwner)
             {

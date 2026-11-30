@@ -82,6 +82,7 @@ namespace Stealth.EditorTools
             Shot("menu_main", null, MenuMain);
             Shot("menu_pause", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuPause);
             Shot("menu_settings", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuSettings);
+            Shot("menu_look", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuLook);
             Shot("cheats", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", Cheats);
             Shot("styles", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", Styles);
             WorldShot();
@@ -628,6 +629,21 @@ namespace Stealth.EditorTools
             On(menu.KeysPanel);
             try { Call(menu.KeysPanel, "Build"); } catch (Exception e) { Debug.LogWarning("[UiSheet] controls: " + e.Message); }
             menu.KeysPanel.Hint.text = "Нажмите на клавишу, чтобы переназначить";
+            return new List<GameObject> { go };
+        }
+
+        /// <summary>The character editor's page; the picture is the stage's last render (Stealth → Human Look Pictures draws one).</summary>
+        static List<GameObject> MenuLook()
+        {
+            var go = Make("Menu");
+            var menu = go.GetComponent<GameMenu>();
+            On(go.GetComponentInChildren<StudioSplash>(true), false);
+            On(menu.MainPage, false);
+            On(menu.LookPage);
+            menu.LookPerson.GetComponentInChildren<Text>().text = "Примерка: Бэкенд";
+            menu.LookZoom.GetComponentInChildren<Text>().text = "Лицо";
+            float[] values = { 0f, 0.3f, -0.4f, 0.2f, 0.5f };
+            for (int i = 0; i < menu.LookSliders.Length; i++) menu.LookSliders[i].value = values[i];
             return new List<GameObject> { go };
         }
 

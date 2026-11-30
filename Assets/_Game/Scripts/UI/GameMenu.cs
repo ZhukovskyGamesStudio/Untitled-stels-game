@@ -18,6 +18,8 @@ namespace Stealth.UI
         public static bool SettingsOpen { get; private set; }
         /// <summary>The controls page opened from the main menu (in a game they are on the pause page).</summary>
         public static bool ControlsOpen { get; private set; }
+        /// <summary>The character editor opened from the main menu (<see cref="HumanLook"/>).</summary>
+        public static bool LookOpen { get; private set; }
 
         /// <summary>Test hook: opens the pause menu.</summary>
         public static void OpenPauseForTest() => IsOpen = true;
@@ -48,6 +50,32 @@ namespace Stealth.UI
         public Button MainSettings;
         public Button MainControls;
         public Button Quit;
+
+        [Header("Character editor")]
+        [Tooltip("Opens the character editor from the main menu")]
+        public Button MainLook;
+        public GameObject LookPage;
+        [Tooltip("The stage's picture (its camera's render texture); dragging over it turns the person")]
+        public RawImage LookView;
+        public UiDrag LookDrag;
+        [Tooltip("One per HumanLookRules.EditorSliders, in its order")]
+        public Slider[] LookSliders = new Slider[0];
+        [Tooltip("Cycles the departments' people: the look starts over from the one picked (its outfit on the stage)")]
+        public Button LookPerson;
+        [Tooltip("Cycles the hairstyles (HumanLookRules.HairStyles; first the person's own)")]
+        public Button LookHair;
+        [Tooltip("Cycles the brows (HumanLookRules.BrowStyles; first the preset's)")]
+        public Button LookBrow;
+        [Tooltip("Cycles the hair colours (HumanLookRules.HairColours; first the preset's)")]
+        public Button LookTone;
+        [Tooltip("The camera on the face / on the whole person")]
+        public Button LookZoom;
+        public Button LookRandom;
+        public Button LookReset;
+        public Button LookDone;
+        [Tooltip("The stage (prefab UI/LookStage): made while the editor is open, far from everything")]
+        public HumanLookStage LookStagePrefab;
+        public Vector3 LookStageAt = new(0f, -500f, 0f);
 
         [Header("Friends in game (Steam)")]
         public Text FriendsStatus;
@@ -115,6 +143,11 @@ namespace Stealth.UI
         public Slider VoiceVolume;
 
         UiPool<FriendLobbyRowView> m_FriendRows;
+        HumanLookStage m_Stage;
+        HumanLook m_Look;
+        Department m_LookDepartment;
+        // (the editor's dice: one player's own choice in the main menu, before any run — no seed to keep in step)
+        readonly System.Random m_Dice = new(System.Environment.TickCount);
         float m_NextFriendsRefresh;
 
         void Awake()
@@ -129,6 +162,7 @@ namespace Stealth.UI
             MainControls.onClick.AddListener(() => ControlsOpen = true);
             ControlsDone.onClick.AddListener(() => ControlsOpen = false);
             Quit.onClick.AddListener(Application.Quit);
+            WireLook();
 
             Invite.onClick.AddListener(() => Session.Launcher.InviteFriends());
             Resume.onClick.AddListener(() => IsOpen = false);
@@ -169,6 +203,94 @@ namespace Stealth.UI
             if (TextureSize != null) TextureSize.onClick.AddListener(() => GameSettings.TextureSize = TextureSizeRules.Next(GameSettings.TextureSize));
         }
 
+        void WireLook()
+        {
+            if (MainLook == null) return; // an old prefab without the character editor
+            MainLook.onClick.AddListener(OpenLook);
+            LookDone.onClick.AddListener(CloseLook);
+            // a department's person to start from (its outfit on the stage too): the look becomes a copy of it
+            LookPerson.onClick.AddListener(() =>
+            {
+                m_LookDepartment = (Department)(((int)m_LookDepartment + 1) % PlayerLooks.Slots);
+                m_Look = default;
+                ShowLook(false);
+                m_Look = Own();
+                ShowLook(true);
+            });
+            LookRandom.onClick.AddListener(() =>
+            {
+                m_Look = HumanLookRules.Random(() => (float)m_Dice.NextDouble());
+                ShowLook(true);
+            });
+            LookReset.onClick.AddListener(() =>
+            {
+                m_Look = default;
+                ShowLook(true);
+            });
+            if (LookHair != null) LookHair.onClick.AddListener(() => { m_Look = HumanLookRules.NextHair(Own()); ShowLook(true); });
+            if (LookBrow != null) LookBrow.onClick.AddListener(() => { m_Look = HumanLookRules.NextBrow(Own()); ShowLook(true); });
+            if (LookTone != null) LookTone.onClick.AddListener(() => { m_Look = HumanLookRules.NextHairTone(Own()); ShowLook(true); });
+            if (LookZoom != null)
+                LookZoom.onClick.AddListener(() =>
+                {
+                    if (m_Stage != null) m_Stage.Frame(!m_Stage.Close);
+                    ShowLook(true);
+                });
+            for (int i = 0; i < LookSliders.Length && i < HumanLookRules.EditorSliders.Length; i++)
+            {
+                int param = HumanLookRules.EditorSliders[i];
+                LookSliders[i].onValueChanged.AddListener(v =>
+                {
+                    m_Look = HumanLookRules.Set(Own(), param, v);
+                    ShowLook(false);
+                });
+            }
+            if (LookDrag != null) LookDrag.Dragged += d => { if (m_Stage != null) m_Stage.Turn(d.x); };
+        }
+
+        /// <summary>The look as the player's own: an untouched one becomes a copy of the department's person on the stage.</summary>
+        HumanLook Own()
+        {
+            if (m_Look.Custom) return m_Look;
+            var own = HumanLookRules.Resolve(m_Look, m_Stage != null ? m_Stage.Preset : default);
+            own.Custom = true;
+            if (own.Values == null) own.Values = new sbyte[HumanLookRules.Params.Length];
+            return own;
+        }
+
+        void OpenLook()
+        {
+            m_Look = HumanLookPrefs.Load();
+            if (m_Stage == null && LookStagePrefab != null) m_Stage = Instantiate(LookStagePrefab, LookStageAt, Quaternion.identity);
+            if (m_Stage != null && LookView != null) LookView.texture = m_Stage.Camera.targetTexture;
+            if (m_Stage != null) m_Stage.Frame(false);
+            LookOpen = true;
+            ShowLook(true);
+        }
+
+        void CloseLook()
+        {
+            HumanLookPrefs.Save(m_Look);
+            LookOpen = false;
+            if (m_Stage != null) Destroy(m_Stage.gameObject);
+            m_Stage = null;
+        }
+
+        /// <summary>The look on the stage; the sliders and labels follow it when it changed other than by a slider.</summary>
+        void ShowLook(bool sliders)
+        {
+            if (m_Stage != null) m_Stage.Show(m_LookDepartment, m_Look);
+            if (!sliders) return;
+            var shown = HumanLookRules.Resolve(m_Look, m_Stage != null ? m_Stage.Preset : default);
+            for (int i = 0; i < LookSliders.Length && i < HumanLookRules.EditorSliders.Length; i++)
+                LookSliders[i].SetValueWithoutNotify(HumanLookRules.Get(shown, HumanLookRules.EditorSliders[i]));
+            SetLabel(LookPerson, Loc.F("look.person", PlayerLooks.DepartmentNames[(int)m_LookDepartment]));
+            if (LookHair != null) SetLabel(LookHair, Loc.F("look.hair", Loc.T(HumanLookRules.HairKeys[m_Look.Custom ? m_Look.Hair : 0])));
+            if (LookBrow != null) SetLabel(LookBrow, Loc.F("look.brow", Loc.T(HumanLookRules.BrowKeys[m_Look.Custom ? m_Look.Brow : 0])));
+            if (LookTone != null) SetLabel(LookTone, Loc.F("look.tone", Loc.T(HumanLookRules.HairToneKeys[m_Look.HairTone])));
+            if (LookZoom != null) SetLabel(LookZoom, Loc.T(m_Stage != null && m_Stage.Close ? "look.whole" : "look.face"));
+        }
+
         /// <summary>The next language of <see cref="Loc.All"/> (saved at once; every label follows it).</summary>
         static void NextLanguage()
         {
@@ -198,21 +320,25 @@ namespace Stealth.UI
             {
                 if (ControlsPanel.Rebinding) KeysPanel.Cancel();
                 else if (SettingsOpen) CloseSettings();
+                else if (LookOpen && !running) CloseLook();
                 else if (ControlsOpen && !running) ControlsOpen = false;
                 // at a terminal, a safe or a vault console Esc leaves that first; the next one opens the menu
                 else if (running && !IsOpen && Stealth.Player.PlayerController.Local != null && Stealth.Player.PlayerController.Local.LeaveModeOnEscape()) { }
                 else if (running) IsOpen = !IsOpen;
             }
             if (running) ControlsOpen = false;
+            if (running && LookOpen) CloseLook();
 
             bool settings = SettingsOpen && (IsOpen || !running);
-            bool main = !settings && !running;
+            bool look = LookOpen && !settings && !running;
+            bool main = !settings && !running && !look;
             bool pause = !settings && running && IsOpen;
             bool keys = pause || (main && ControlsOpen);
             if (settings && !SettingsPage.activeSelf) SyncSettingsControls();
             if (keys && !KeysPanel.gameObject.activeSelf) GameSettings.EnsureLoaded(); // the saved bindings
             Ui.Show(SettingsPage, settings);
             Ui.Show(MainPage, main);
+            if (LookPage != null) Ui.Show(LookPage, look);
             Ui.Show(PausePage, pause);
             Ui.Show(KeysPanel, keys);
             Ui.Show(ControlsBackdrop, main && ControlsOpen);

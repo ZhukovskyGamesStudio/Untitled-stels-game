@@ -248,6 +248,7 @@ namespace Stealth.Player
                 var nick = Session.Launcher?.LocalPlayerName ?? "";
                 DisplayName = nick.Length > 28 ? nick.Substring(0, 28) : nick;
                 Identity = Session.Launcher?.LocalPlayerId ?? "";
+                LoadOwnLook();                                                 // (the character editor's person: the wire takes it from here)
                 Camera.enabled = true;
                 Camera.clearFlags = CameraClearFlags.SolidColor; // the sky is drawn by the gas pass (GasView), never the engine's skybox
                 Listener.enabled = true;

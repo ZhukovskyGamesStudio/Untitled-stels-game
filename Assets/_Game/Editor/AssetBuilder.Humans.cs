@@ -22,11 +22,39 @@ namespace Stealth.EditorTools
         const string HumanControllerPath = HumansDataDir + "/HumanRig.controller";
         const string HumanPrefabPath = PrefabsDir + "/Player/HumanRig_Scientist.prefab";
         /// <summary>The file whose takes every person plays (humanoid clips retarget onto every Avatar).</summary>
-        const string SharedTakes = ModelsDir + "/Humans/human_sysadmin.fbx";
+        const string SharedTakes = ModelsDir + "/Humans/human_base.fbx";
+        /// <summary>The one model of every player (human.py base): each department's prefab is it with the department's preset.</summary>
+        const string BaseFbx = ModelsDir + "/Humans/human_base.fbx";
         const string HumanGripPath = HumansDataDir + "/HumanGrip.anim", HumanCupPath = HumansDataDir + "/HumanCup.anim";
 
         /// <summary>Builds the rigged human (null when the model has not been exported yet).</summary>
         static GameObject BuildHumanRig() => BuildHumanRig(HumanFbx, HumanPrefabPath, "HumanRig_Scientist");
+
+        /// <summary>
+        /// <c>Tools/dev.sh humans</c>: only the people — the wardrobe's prefabs (new items) and the four departments' prefabs
+        /// (made anew: their preset, their own view) — over what is built, then saved. The whole builder walks every style,
+        /// kit and variant first; for a human's change that was most of the wait.
+        /// </summary>
+        public static void BuildHumansBatch()
+        {
+            int code = 0;
+            try
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                if (string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("REBUILD")))
+                    System.Environment.SetEnvironmentVariable("REBUILD", "HumanRig_Backend,HumanRig_Qa,HumanRig_Sysadmin,HumanRig_Designer");
+                var config = AssetDatabase.LoadAssetAtPath<Stealth.Configs.StyleConfig>(StyleConfigPath);
+                config.Wardrobe = BuildWardrobe();
+                Debug.Log($"[Builder] step wardrobe: {watch.Elapsed.TotalSeconds:F1} s");
+                config.PlayerHumans = BuildDepartmentHumans();
+                Debug.Log($"[Builder] step departments: {watch.Elapsed.TotalSeconds:F1} s");
+                EditorUtility.SetDirty(config);
+                AssetDatabase.SaveAssets();
+                Debug.Log($"[Builder] Humans built in {watch.Elapsed.TotalSeconds:F1} s");
+            }
+            catch (System.Exception e) { Debug.LogException(e); code = 1; }
+            EditorApplication.Exit(code);
+        }
 
         /// <summary>The players' rigged humans, one per department (human.py <c>-- … backend</c> etc.), in PlayerLooks.Department order.</summary>
         static GameObject[] BuildDepartmentHumans()
@@ -35,14 +63,14 @@ namespace Stealth.EditorTools
             foreach (var dept in new[] { "backend", "qa", "sysadmin", "designer" })
             {
                 string name = "HumanRig_" + char.ToUpperInvariant(dept[0]) + dept.Substring(1);
-                var rig = BuildHumanRig($"{ModelsDir}/Humans/human_{dept}.fbx", $"{PrefabsDir}/Player/{name}.prefab", name);
+                var rig = BuildHumanRig(BaseFbx, $"{PrefabsDir}/Player/{name}.prefab", name, dept);
                 if (rig == null) return new GameObject[0]; // all four or none: the player models stay
                 list.Add(rig);
             }
             return list.ToArray();
         }
 
-        static GameObject BuildHumanRig(string fbx, string prefabPath, string rootName)
+        static GameObject BuildHumanRig(string fbx, string prefabPath, string rootName, string preset = null)
         {
             string HumanFbx = fbx, HumanPrefabPath = prefabPath;
             if (!(AssetImporter.GetAtPath(HumanFbx) is ModelImporter imp)) { Debug.LogWarning($"[Builder] {HumanFbx} missing: run Tools/Blender/human.py"); return null; }
@@ -75,8 +103,9 @@ namespace Stealth.EditorTools
                 model.name = "Model";
                 model.transform.SetParent(go.transform, false);
                 model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                // every figure is sculpted on the same skeleton (they share the takes): a person's height is the model's scale
-                model.transform.localScale = Vector3.one * HumanHeight(who);
+                // every figure is sculpted on the same skeleton (they share the takes); the base's people differ by their
+                // preset (the height slider scales the rig's root), an older person's height is the model's scale
+                model.transform.localScale = Vector3.one * (preset != null ? 1f : HumanHeight(who));
                 foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
                     // ("<part>.<slot>": a renderer of the person's own outfit — the part says the material)
@@ -92,6 +121,12 @@ namespace Stealth.EditorTools
                 animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
                 var rig = go.AddComponent<HumanRig>();
                 rig.Animator = animator;
+                rig.ModelScale = model.transform.localScale.y;
+                if (preset != null && PresetOf(fbx, preset) is { } p)
+                {
+                    rig.Preset = p.look;                                  // (the department's person as the editor's sliders)
+                    rig.PresetHairColour = p.hair;
+                }
                 var bones = model.GetComponentsInChildren<Transform>(true);
                 rig.HeadBone = bones.FirstOrDefault(t => t.name == "head");
                 rig.Hips = bones.FirstOrDefault(t => t.name == "hips");
@@ -169,6 +204,7 @@ namespace Stealth.EditorTools
             public string Slot, Item;
             public System.Collections.Generic.Dictionary<string, string> Items = new();
             public Color HairColour = new(0.1f, 0.08f, 0.06f);
+            public float Female;
         }
 
         /// <summary>The sidecar of a human's file (json: "slot", "item", "items" {slot: item}, "hair_colour" [r, g, b] linear); empty when missing.</summary>
@@ -190,6 +226,8 @@ namespace Stealth.EditorTools
             if (items.Success)
                 foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(items.Groups[1].Value, "\"([^\"]+)\"\\s*:\\s*\"([^\"]+)\""))
                     car.Items[m.Groups[1].Value] = m.Groups[2].Value;
+            var female = System.Text.RegularExpressions.Regex.Match(json, "\"female\"\\s*:\\s*([0-9.]+)");
+            if (female.Success) car.Female = float.Parse(female.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
             var hair = System.Text.RegularExpressions.Regex.Match(json, "\"hair_colour\"\\s*:\\s*\\[([^\\]]*)\\]", S);
             if (hair.Success)
             {
@@ -197,6 +235,31 @@ namespace Stealth.EditorTools
                 if (v.Length >= 3) car.HairColour = new Color(v[0], v[1], v[2]).gamma;      // (linear in the file, the material's colour is sRGB)
             }
             return car;
+        }
+
+        [System.Serializable] sealed class PresetJson { public string who, hair, brow; public float[] hair_colour, values; }
+        [System.Serializable] sealed class PresetsJson { public PresetJson[] presets; }
+
+        /// <summary>
+        /// A department's person out of the base's sidecar (human.py / human_presets.py "presets": the sliders in
+        /// HumanLookRules.Params' order, the hairstyle, the hair's colour): the saved look and the colour; null — none.
+        /// </summary>
+        static (string look, Color hair)? PresetOf(string fbx, string who)
+        {
+            string path = System.IO.Path.ChangeExtension(fbx, ".json");
+            if (!System.IO.File.Exists(path)) return null;
+            var all = JsonUtility.FromJson<PresetsJson>(System.IO.File.ReadAllText(path));
+            var p = all?.presets?.FirstOrDefault(x => x.who == who);
+            if (p == null || p.values == null) return null;
+            var look = new HumanLook
+            {
+                Custom = true, Hair = (byte)(System.Array.IndexOf(HumanLookRules.HairStyles, p.hair) + 1),
+                Brow = (byte)(System.Array.IndexOf(HumanLookRules.BrowStyles, p.brow) + 1),
+            };
+            for (int i = 0; i < p.values.Length && i < HumanLookRules.Params.Length; i++) look = HumanLookRules.Set(look, i, p.values[i]);
+            look.Custom = true;
+            var c = p.hair_colour != null && p.hair_colour.Length >= 3 ? new Color(p.hair_colour[0], p.hair_colour[1], p.hair_colour[2]).gamma : new Color(0.2f, 0.14f, 0.1f);
+            return (HumanLookRules.Save(look), c);
         }
 
         static Color HairColourOf(string who) => SidecarOf($"{ModelsDir}/Humans/human_{who}.fbx").HairColour;
@@ -258,7 +321,8 @@ namespace Stealth.EditorTools
         static void ConfigureWearImport(ModelImporter imp)
         {
             if (imp.animationType == ModelImporterAnimationType.Generic && !imp.importAnimation && imp.materialImportMode == ModelImporterMaterialImportMode.None
-                && imp.importNormals == ModelImporterNormals.Import && imp.importTangents == ModelImporterTangents.CalculateMikk && imp.bakeAxisConversion) return;
+                && imp.importNormals == ModelImporterNormals.Import && imp.importTangents == ModelImporterTangents.CalculateMikk && imp.bakeAxisConversion
+                && imp.importBlendShapeNormals == ModelImporterNormals.None) return;
             imp.animationType = ModelImporterAnimationType.Generic;
             imp.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
             imp.importAnimation = false;
@@ -267,6 +331,7 @@ namespace Stealth.EditorTools
             imp.importNormals = ModelImporterNormals.Import;
             imp.importTangents = ModelImporterTangents.CalculateMikk;
             imp.skinWeights = ModelImporterSkinWeights.Standard;     // (four bones a vertex)
+            imp.importBlendShapeNormals = ModelImporterNormals.None; // (as the person's own: HumanRig shapes)
             imp.SaveAndReimport();
         }
 
@@ -353,6 +418,12 @@ namespace Stealth.EditorTools
         static Material HumanMaps(string name, string who, string atlas, bool normal = true)
         {
             var m = LitAsset($"{HumansDataDir}/{name}.mat");
+            // the skin of the one model: its paint laid per player (Stealth/Skin over URP's Lit, the masks human.py baked)
+            var paint = atlas == "skin" && normal ? Tex($"{HumanTextures}/human_{who}_{atlas}_paint1.png") : null;
+            var skin = paint != null ? Shader.Find("Stealth/Skin") : null;
+            if (skin != null && m.shader != skin) m.shader = skin;
+            if (skin != null)
+                for (int i = 1; i <= 3; i++) m.SetTexture($"_SkinPaint{i}", Tex($"{HumanTextures}/human_{who}_{atlas}_paint{i}.png"));
             m.SetColor("_BaseColor", Color.white);
             m.SetTexture("_BaseMap", Tex($"{HumanTextures}/human_{who}_{atlas}_base.png"));
             var bump = normal ? Tex($"{HumanTextures}/human_{who}_{atlas}_normal.png") : null;
@@ -399,7 +470,8 @@ namespace Stealth.EditorTools
                          !imp.bakeAxisConversion || !imp.importAnimation || imp.clipAnimations.Length == 0 || imp.clipAnimations.Any(c => !c.loopTime || !c.lockRootRotation)
                          || imp.clipAnimations.Length != imp.defaultClipAnimations.Length // a take was added in Blender (Sit, Climb…)
                          || imp.importNormals != ModelImporterNormals.Import || imp.importTangents != ModelImporterTangents.CalculateMikk
-                         || imp.maxBonesPerVertex != 4 || !imp.isReadable;
+                         || imp.maxBonesPerVertex != 4 || !imp.isReadable || !imp.importBlendShapes
+                         || imp.importBlendShapeNormals != ModelImporterNormals.None;
             if (!dirty) return;
             // the Avatar: our bones mapped onto the humanoid ones, described in a T-pose worked out from the model itself
             var description = HumanDescriptionOf(imp.assetPath);
@@ -414,6 +486,10 @@ namespace Stealth.EditorTools
             imp.importTangents = ModelImporterTangents.CalculateMikk;
             imp.maxBonesPerVertex = 4;
             imp.isReadable = true; // the own view is cut out of these meshes (AssetBuilder.OwnView)
+            imp.importBlendShapes = true; // the character editor's sliders (humanlib/morph.py, HumanRig.ApplyLook)
+            // (the shapes move the surface by millimetres: normals computed for each of them made dark blotches by the nose
+            // and the mouth against the baked normal map — the model's own normals serve every shape)
+            imp.importBlendShapeNormals = ModelImporterNormals.None;
             imp.skinWeights = ModelImporterSkinWeights.Standard;
             imp.userData = stamp;
             imp.SaveAndReimport();

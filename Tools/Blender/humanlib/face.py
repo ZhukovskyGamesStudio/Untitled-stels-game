@@ -45,7 +45,7 @@ class Face:
     folds: float = 0.3          # the creases from the nose to the mouth's corners (age)
     ear: float = 1.0
     neck: float = 1.0
-    female: bool = False
+    female: float = 0.0         # 0 a man's forms … 1 a woman's (a float: the character editor's slider runs between them)
     # the face's own crookedness, each about -1 … 1 (no face is its own mirror image): one eye higher, the mouth's line
     # tilted, the nose leaning to a side, the jaw shifted to a side, one eye less open, one ear higher
     asym: tuple = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
@@ -168,8 +168,7 @@ def _shell(q, f: Face):
     lower = lower * lower * (3 - 2 * lower)
     w = _curve(zz, _HZ, _HW, 0.016) * (1 + (f.skull_w - 1) * upper + (f.jaw_w - 1) * 0.8 * lower + (f.face_w - 1) * (1 - upper) * (1 - lower))
     # a woman's forehead stands upright and round over the brows; a man's leans back from them
-    if f.female:
-        front = front - 0.005 * gauss(zz - 0.075, 0.028) + 0.006 * gauss(zz - 0.026, 0.012)       # (no brow's shelf at all)
+    front = front + float(f.female) * (-0.005 * gauss(zz - 0.075, 0.028) + 0.006 * gauss(zz - 0.026, 0.012))   # (no brow's shelf at all)
     front = front - f.forehead * gauss(zz - 0.065, 0.035) - f.chin_fwd * gauss(zz + 0.095, 0.014)
     e = _curve(zz, _HZ, _HE, 0.020) + 0.5 * f.jaw_sq * lower
     yc, hd = (front + back) * 0.5, np.maximum((back - front) * 0.5, 1e-4)
@@ -216,7 +215,7 @@ def head(p, f: Face, creases=True, straight=False):
     # the nose: the bridge from between the eyes down to the tip, the tip, the wings, the nostrils
     tip = np.array((0.0, -0.1025 - 0.0115 * f.nose_out, -0.008 - 0.0235 * f.nose_len + f.nose_up))
     root = np.array((0.0, -0.0825, 0.012))
-    slight = 0.86 if f.female else 1.0                                                      # a woman's nose: a slighter bridge and tip
+    slight = 1.0 - 0.14 * float(f.female)                                                     # a woman's nose: a slighter bridge and tip
     d = smin(d, cone(q, root, tip, 0.0040 * slight, 0.0056 * slight), 0.013)
     d = smin(d, ell(q, (0, tip[1] + 0.025, (root[2] + 2 * tip[2]) / 3), (0.0108 * f.nose_w, 0.011, 0.020 * f.nose_len)), 0.022)   # its sides sloping to the cheeks
     if f.nose_hump:
@@ -562,6 +561,13 @@ PEOPLE = {
                             neck=0.84, female=True, asym=(-0.7, -0.5, 0.5, -0.4, 0.6, -0.5)),
                        "bun", (0.045, 0.04, 0.045), (0.16, 0.11, 0.07), brow_thick=0.78, lip_colour=1.0, eye_shadow=0.15,
                        brow_arch=0.9, brow_peak=0.70, brow_slant=0.0040, brow_len=1.04),              # rising to a peak far out, an angled brow
+    # the one person every player is made of (the character editor's base: humanlib/morph.py makes a blend shape of
+    # every parameter, the four above are presets of them): the neutral head, a little crooked, hair and beard baked
+    # light and neutral — the game tints them the player's colour (HumanRig.ApplyLook)
+    # (its skin clean: no brows, stubble, freckles or shadows — the game lays those per player from baked masks,
+    # human.paint_head_masks and the Stealth/Skin shader)
+    "base": Person(Face(asym=(0.4, -0.3, 0.4, 0.2, 0.3, -0.3)), "messy", (0.80, 0.80, 0.80), (0.30, 0.26, 0.20), stubble=0.0,
+                   brow_colour=(0.07, 0.055, 0.045), brow_thick=0.0, eye_shadow=0.0, lip_colour=0.2),
 }
 # the station scientist of the old S16 look: a plain neutral man
 PEOPLE["scientist"] = Person(Face(), "crop", (0.16, 0.12, 0.09), (0.3, 0.3, 0.25), stubble=0.4)
