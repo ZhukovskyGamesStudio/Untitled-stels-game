@@ -440,7 +440,7 @@ def hair(p, f: Face, style: str):
         return d
     if style == "bun":
         t = 0.007 + 0.004 * np.clip((z - 0.02) / 0.07, 0, 1)
-        d = lying(t, _face_cut(q, f, 0.006, -0.010), 0.036, 0.0014)
+        d = lying(t, _face_cut(q, f, -0.008, -0.003), 0.036, 0.0014)   # (the hairline of a head, and a centimetre lower than a fringe's: combed back flat, hair that starts where the skull turns over is not seen from the front — a bare dome; a centimetre back at the temples — made under a beret — it had bald corners too)
         d = smin(d, ell(p, (0, 0.100, 0.010), (0.034, 0.030, 0.032)) + 0.0016 * (1 - locks), 0.014)   # the knot
         return smax(d, -ear_hole, 0.003)
     raise ValueError(style)

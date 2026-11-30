@@ -135,19 +135,20 @@ half4 _SkinAmounts;     // stubble, freckles, lips, eye shadow: 0 … 1
 half4 _SkinBrows;       // how much of each brow (one of them at 1)
 half4 _BrowColor;       // the brows' colour (sRGB → linear by Unity)
 half4 _IrisColor;       // an eyeball's iris (painted neutral grey, 0.62: Paint3 blue marks it)
+half4 _ScalpColor;      // the head's skin where hair grows (Paint3 blue on the head), tinted the hair's colour…
+half _ScalpAmount;      // …this much (0 on an eye: its blue is the iris)
 
 half3 SkinPaint(float2 uv, half3 albedo)
 {
     half3 p1 = SAMPLE_TEXTURE2D(_SkinPaint1, sampler_SkinPaint1, uv).rgb;
     half3 p2 = SAMPLE_TEXTURE2D(_SkinPaint2, sampler_SkinPaint1, uv).rgb;
     half3 p3 = SAMPLE_TEXTURE2D(_SkinPaint3, sampler_SkinPaint1, uv).rgb;
-    albedo *= 1 - p1.r * _SkinAmounts.x * half3(0.55, 0.50, 0.45);        // the shadow of shaved hair
+    // (no stubble, scalp or brow painted on: every hair is a card — the user's rule)
     albedo *= 1 - p1.g * _SkinAmounts.y * half3(0.18, 0.34, 0.44);        // freckles
     albedo *= 1 - p1.b * _SkinAmounts.z * half3(0.12, 0.34, 0.28);        // the lips' colour
     albedo *= 1 - p2.r * _SkinAmounts.w * half3(0.30, 0.36, 0.30);        // the shadow round the eyes
     albedo = lerp(albedo, albedo * _IrisColor.rgb / 0.62, p3.b);           // the eye's colour
-    half brow = saturate(dot(half4(p2.g, p2.b, p3.r, p3.g), _SkinBrows));
-    return lerp(albedo, _BrowColor.rgb, brow * 0.85);
+    return albedo;
 }
 
 #ifdef _SPECULAR_SETUP

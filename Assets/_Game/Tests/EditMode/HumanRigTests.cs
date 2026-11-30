@@ -348,12 +348,19 @@ namespace Stealth.Tests
                 var m = r.sharedMaterial;
                 Assert.IsNotNull(m, $"{r.name}: no material");
                 if (r.enabled) triangles += r.sharedMesh.triangles.Length / 3; // (the own view's skin is drawn instead of the other)
-                if (WardrobeRules.PartOf(r.name) == "Hair")
+                if (WardrobeRules.PartOf(r.name) == "Hair" || r.name.StartsWith("Brows"))     // (the brows are hairs too)
                 {
-                    // hair cards: the strand texture cut out by alpha, both sides
-                    Assert.IsTrue(m.IsKeywordEnabled("_ALPHATEST_ON"), $"{r.name}: the strands are not cut out");
-                    Assert.AreEqual((float)CullMode.Off, m.GetFloat("_Cull"), $"{r.name}: a card is seen from both sides");
+                    // hair cards: the strand texture cut out by alpha, both sides, lit as hair (Stealth/Hair) by the card's
+                    // second UV (across the card, light reaching it) and its tangent (along the hairs)
+                    Assert.AreEqual("Stealth/Hair", m.shader.name, $"{r.name}: hair is not lit as hair");
                     Assert.IsNotNull(m.GetTexture("_BaseMap"), $"{r.name}: no strand texture");
+                    var cardUv = new System.Collections.Generic.List<Vector2>();
+                    r.sharedMesh.GetUVs(1, cardUv);
+                    Assert.AreEqual(r.sharedMesh.vertexCount, cardUv.Count, $"{r.name}: no card UV (across the card, depth)");
+                    // (a brow's fine hairs lie flat on the skin, drawn blended: their cards are not rounded into locks)
+                    if (r.name.StartsWith("Brows")) Assert.AreEqual(3000, m.renderQueue, $"{r.name}: the brow's hairs are not blended");
+                    else Assert.IsTrue(cardUv.Any(c => c.x < -0.9f) && cardUv.Any(c => c.x > 0.9f), $"{r.name}: the card UV does not run across the card");
+                    Assert.AreEqual(r.sharedMesh.vertexCount, r.sharedMesh.tangents.Length, $"{r.name}: no tangents (the sheen runs along them)");
                     continue;
                 }
                 Assert.IsNotNull(m.GetTexture("_BaseMap"), $"{r.name}: no baked albedo");
@@ -365,7 +372,9 @@ namespace Stealth.Tests
             }
             // (~21.5 thousand and the hair cards: the head 6500 with the eyes, nose and lips held, each hand 3000 — fingers were
             // octagons, a lip six segments —, a hairstyle's cards up to ~9 thousand)
-            Assert.That(triangles, Is.InRange(9000, 34000), "the triangle budget of a player");
+            // (the hair is cards alone now — layers of locks over the scalp, up to ~18 thousand for a bob — and the four brows
+            // of hairs lie in the model, one shown)
+            Assert.That(triangles, Is.InRange(9000, 60000), "the triangle budget of a player");
             // the four are different people on the one model: their presets differ — in height too —, the mesh is shared
             var presets = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans.Select(h => h.GetComponent<HumanRig>().PresetLook).ToArray();
             var heights = presets.Select(HumanLookRules.HeightScale).ToArray();

@@ -803,6 +803,26 @@ ModelImporter:
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
       scale: {x: 1, y: 1, z: 1}
+    - name: Brows0
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Brows1
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Brows2
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Brows3
+      parentName: 
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+      scale: {x: 1, y: 1, z: 1}
     - name: Hair.hair
       parentName: 
       position: {x: 0, y: 0, z: 0}
@@ -814,11 +834,6 @@ ModelImporter:
       rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
       scale: {x: 1, y: 1, z: 1}
     - name: Outfit.feet
-      parentName: 
-      position: {x: 0, y: 0, z: 0}
-      rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
-      scale: {x: 1, y: 1, z: 1}
-    - name: Outfit.hair
       parentName: 
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
@@ -1154,6 +1169,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 0
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: 'humanoid: T-pose from the bind pose, facing +Z, palms down, the feet where the rest pose stands; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles; no shape curves in the takes #BA-20-99-22-EF-E3'
+  userData: 'humanoid: T-pose from the bind pose, facing +Z, palms down, the feet where the rest pose stands; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles; no shape curves in the takes #E9-85-7D-2F-1F-C9'
   assetBundleName: 
   assetBundleVariant: 

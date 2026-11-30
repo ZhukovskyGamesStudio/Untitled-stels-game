@@ -6774,6 +6774,7 @@ MonoBehaviour:
   - {fileID: 2045003153505947917, guid: 0c119a4246edf704490753298cf555eb, type: 3}
   - {fileID: 6962938776479579446, guid: ecb7d0f0721cadf429033ec073e1b1a4, type: 3}
   - {fileID: 1316178788252384070, guid: 91055e30a561dde4fa254dafeba82a66, type: 3}
+  - {fileID: 9219053512087634253, guid: 110ab8b2e88df214ea8c053e88218551, type: 3}
   - {fileID: 6826275324544221531, guid: 9513e5f0ae6dad74dbd1f9c8c983778f, type: 3}
   - {fileID: 762288753401850691, guid: 327defc396de13a45a5e82102c6129c0, type: 3}
   - {fileID: 2829246060519728314, guid: 8bb8384ac26fb2b4484455f3b30de106, type: 3}
@@ -6784,6 +6785,7 @@ MonoBehaviour:
     - sneakers
     - messy
     - headphones
+    - stubble
   - Items:
     - shirt
     - slacks

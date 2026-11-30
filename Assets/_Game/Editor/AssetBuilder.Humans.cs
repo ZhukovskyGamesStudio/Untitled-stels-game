@@ -42,7 +42,14 @@ namespace Stealth.EditorTools
             {
                 var watch = System.Diagnostics.Stopwatch.StartNew();
                 if (string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("REBUILD")))
-                    System.Environment.SetEnvironmentVariable("REBUILD", "HumanRig_Backend,HumanRig_Qa,HumanRig_Sysadmin,HumanRig_Designer");
+                {
+                    // (the items too: a wear prefab only mirrors its FBX, and a remade item — the beard now of cards only —
+                    // kept its old parts, one without a mesh, when only the missing were built)
+                    var items = AssetDatabase.FindAssets("human_ t:Model", new[] { ModelsDir + "/Humans" })
+                        .Select(g => System.IO.Path.GetFileNameWithoutExtension(AssetDatabase.GUIDToAssetPath(g)))
+                        .Where(f => f.Contains("__")).Select(f => f.Substring(f.IndexOf("__", System.StringComparison.Ordinal) + 2));
+                    System.Environment.SetEnvironmentVariable("REBUILD", string.Join(",", items.Prepend("HumanRig_Backend,HumanRig_Qa,HumanRig_Sysadmin,HumanRig_Designer")));
+                }
                 var config = AssetDatabase.LoadAssetAtPath<Stealth.Configs.StyleConfig>(StyleConfigPath);
                 config.Wardrobe = BuildWardrobe();
                 Debug.Log($"[Builder] step wardrobe: {watch.Elapsed.TotalSeconds:F1} s");
@@ -110,8 +117,11 @@ namespace Stealth.EditorTools
                 {
                     // ("<part>.<slot>": a renderer of the person's own outfit — the part says the material)
                     string part = WardrobeRules.PartOf(r.gameObject.name);
-                    r.sharedMaterial = part == "Hair" ? HairCardMaterial($"Human_{who}_Hair", HairColourOf(who)) : mats.TryGetValue(part, out var m) ? m : PartMaterial(mats, part);
-                    r.shadowCastingMode = ShadowCastingMode.On;
+                    // (hair cards — the hair, the brows of hairs: the strand material, tinted per player by HumanRig.ApplyLook)
+                    bool brows = part.StartsWith("Brows");                 // (fine hairs on the skin: blended, no shadow of their own)
+                    r.sharedMaterial = brows ? HairCardMaterial($"Human_{who}_Brows", HairColourOf(who), true)
+                        : part == "Hair" ? HairCardMaterial($"Human_{who}_Hair", HairColourOf(who)) : mats.TryGetValue(part, out var m) ? m : PartMaterial(mats, part);
+                    r.shadowCastingMode = brows ? ShadowCastingMode.Off : ShadowCastingMode.On;
                     r.updateWhenOffscreen = false;
                 }
                 foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
@@ -289,7 +299,8 @@ namespace Stealth.EditorTools
                 var car = SidecarOf(fbx);
                 if (AssetImporter.GetAtPath(fbx) is ModelImporter imp) ConfigureWearImport(imp);
                 var mat = HumanMaps($"Human_{who}__{item}", $"{who}__{item}", "outfit");
-                var hairMat = HairCardMaterial($"Human_{who}__{item}_Hair", HairColourOf(who));
+                bool soft = item == "stubble";                            // (hairs finer than a pixel: blended, see Stealth/Hair)
+                var hairMat = HairCardMaterial($"Human_{who}__{item}_Hair", HairColourOf(who), soft);
                 var piece = Prefab($"{WearDir}/{who}/{item}.prefab", () =>
                 {
                     var go = new GameObject(item);
@@ -307,7 +318,7 @@ namespace Stealth.EditorTools
                         r.sharedMesh = src.sharedMesh;
                         r.sharedMaterial = WardrobeRules.PartOf(src.gameObject.name) == "Hair" ? hairMat : mat;
                         r.localBounds = src.localBounds;
-                        r.shadowCastingMode = ShadowCastingMode.On;
+                        r.shadowCastingMode = soft ? ShadowCastingMode.Off : ShadowCastingMode.On;
                         r.updateWhenOffscreen = false;
                         parts.Add(new WearPiece.Part { Renderer = r, Bones = src.bones.Select(b => b != null ? b.name : "").ToArray(), Root = src.rootBone != null ? src.rootBone.name : "hips" });
                     }
@@ -347,23 +358,25 @@ namespace Stealth.EditorTools
         /// <summary>
         /// Hair cards: strips of the strand texture (Art/Textures/Humans/hair_strands.png, white strands — the colour is the
         /// person's hair) cut out by alpha (coverage kept in the mips: strands do not melt away in the distance), seen from
-        /// both sides, matte with a little sheen.
+        /// both sides, lit as hair by Stealth/Hair (round locks, a sheen along the hairs, shade deep in the hair).
         /// </summary>
-        static Material HairCardMaterial(string name, Color colour)
+        static Material HairCardMaterial(string name, Color colour, bool soft = false)
         {
             var m = LitAsset($"{HumansDataDir}/{name}.mat");
+            var hair = Shader.Find("Stealth/Hair");
+            if (hair != null && m.shader != hair) m.shader = hair;
             m.SetColor("_BaseColor", colour);
             m.SetTexture("_BaseMap", Tex(HumanTextures + "/hair_strands.png"));
-            m.SetFloat("_AlphaClip", 1f);
-            m.EnableKeyword("_ALPHATEST_ON");
             m.SetFloat("_Cutoff", 0.45f);
-            m.SetFloat("_Cull", (float)CullMode.Off);
-            m.SetFloat("_Smoothness", 0.35f);
-            m.SetFloat("_Metallic", 0f);
-            m.SetTexture("_BumpMap", null);
-            m.DisableKeyword("_NORMALMAP");
-            m.SetOverrideTag("RenderType", "TransparentCutout");
-            m.renderQueue = (int)RenderQueue.AlphaTest;
+            m.SetFloat("_Round", 0.55f);                 // (rounder, every lock was a tube: noodles)
+            // soft: blended by the alpha, after the opaque things, no depth written (stubble, brows — hairs finer than a pixel)
+            m.SetFloat("_Soft", soft ? 1f : 0f);
+            m.SetFloat("_Opacity", 0.85f);
+            m.SetFloat("_SrcBlend", (float)(soft ? BlendMode.SrcAlpha : BlendMode.One));
+            m.SetFloat("_DstBlend", (float)(soft ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero));
+            m.SetFloat("_ZWrite", soft ? 0f : 1f);
+            m.SetOverrideTag("RenderType", soft ? "Transparent" : "TransparentCutout");
+            m.renderQueue = soft ? (int)RenderQueue.Transparent : (int)RenderQueue.AlphaTest;
             EditorUtility.SetDirty(m);
             return m;
         }

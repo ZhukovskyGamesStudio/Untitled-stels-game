@@ -61,7 +61,7 @@ namespace Stealth.Player
         {
             Sex, Height, Index("shoulders"), Index("waist"), Index("belly"), Index("face_w"), Index("face_len"), Index("jaw_w"),
             Index("chin_w"), Index("cheek"), Index("eye_size"), Index("nose_len"), Index("nose_w"), Index("lips"), Index("ear"),
-            Index("stubble"), Index("freckles"), Index("lip_colour"), Index("eye_tilt"), Index("eye_open"), Index("lid"),
+            Index("freckles"), Index("lip_colour"), Index("eye_tilt"), Index("eye_open"), Index("lid"),
         };
 
         /// <summary>The text key of each editor slider (in <see cref="EditorSliders"/>' order).</summary>
@@ -69,7 +69,7 @@ namespace Stealth.Player
         {
             "look.p_sex", "look.p_height", "look.p_shoulders", "look.p_waist", "look.p_belly", "look.p_face_w", "look.p_face_len", "look.p_jaw_w",
             "look.p_chin_w", "look.p_cheek", "look.p_eye_size", "look.p_nose_len", "look.p_nose_w", "look.p_lips", "look.p_ear",
-            "look.p_stubble", "look.p_freckles", "look.p_lip_colour", "look.p_eye_tilt", "look.p_eye_open", "look.p_lid",
+            "look.p_freckles", "look.p_lip_colour", "look.p_eye_tilt", "look.p_eye_open", "look.p_lid",
         };
 
         /// <summary>Eye colours to choose from (sRGB): dark brown, brown, hazel, green, grey-blue, blue.</summary>

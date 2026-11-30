@@ -66,7 +66,7 @@ namespace Stealth.Player
         public float ModelScale = 1f;
 
         static readonly int SkinAmountsId = Shader.PropertyToID("_SkinAmounts"), SkinBrowsId = Shader.PropertyToID("_SkinBrows"), BrowColorId = Shader.PropertyToID("_BrowColor"),
-            IrisColorId = Shader.PropertyToID("_IrisColor");
+            IrisColorId = Shader.PropertyToID("_IrisColor"), ScalpColorId = Shader.PropertyToID("_ScalpColor"), ScalpAmountId = Shader.PropertyToID("_ScalpAmount");
 
         /// <summary>The department's person (<see cref="Preset"/>).</summary>
         public HumanLook PresetLook => HumanLookRules.Load(Preset);
@@ -112,6 +112,15 @@ namespace Stealth.Player
                     int brow = look.Brow - 1;
                     block.SetVector(SkinBrowsId, new Vector4(brow == 0 ? 1 : 0, brow == 1 ? 1 : 0, brow == 2 ? 1 : 0, brow == 3 ? 1 : 0));
                     block.SetColor(BrowColorId, hair * 0.55f);
+                    block.SetColor(IrisColorId, new Color(0.62f, 0.62f, 0.62f));     // (the skin's blue is the scalp, not an iris)
+                    r.SetPropertyBlock(block);
+                }
+                else if (r.gameObject.name.StartsWith("Brows"))
+                {
+                    // the brows of hairs: the look's one of the four, the brows' colour
+                    r.enabled = r.gameObject.name == "Brows" + (look.Brow - 1);
+                    r.GetPropertyBlock(block);
+                    block.SetColor("_BaseColor", hair * 0.45f);
                     r.SetPropertyBlock(block);
                 }
             }

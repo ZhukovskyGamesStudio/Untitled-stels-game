@@ -262,6 +262,11 @@ def bake(pieces, size, path, name, ray=0.012, ao_samples=24, margin=6, extra=())
     # pass, then the near one over it — where the near one finds the sculpt it wins
     fines = lambda p: list(p.fine) if isinstance(p.fine, (list, tuple)) else ([p.fine] if p.fine else [])
     passes = [(p, r) for p in pieces for r in [p.ray or ray] + fines(p)]
+    # everything else in the scene (hair cards, the brows of hairs) is no sculpt: its occlusion baked into the skin
+    # was a hair-shaped shadow painted on the forehead under every style
+    others = [o for o in s.objects if o.type == "MESH" and o not in los and o not in his and not o.hide_render]
+    for o in others:
+        o.hide_render = True
     for p, reach in passes:
         srcs = p.hi if isinstance(p.hi, (list, tuple)) else [p.hi]
         bk.cage_extrusion = reach
@@ -285,6 +290,8 @@ def bake(pieces, size, path, name, ray=0.012, ao_samples=24, margin=6, extra=())
     for o in los:
         o.hide_render = False
         o.data.materials.clear()
+    for o in others:
+        o.hide_render = False
 
     def px(img):
         a = np.empty(size * size * 4, np.float32)

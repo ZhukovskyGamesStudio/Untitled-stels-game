@@ -68,6 +68,7 @@ namespace Stealth.EditorTools
                 var dept = (Department)d;
                 for (int i = 0; i < Looks.Length; i++)
                 {
+                    stage.Show((Department)((d + 1) % PlayerLooks.Slots), default);     // (a new rig for every picture, see RenderHair)
                     stage.Show(dept, default);
                     var look = Looks[i].look(stage.Preset);
                     stage.Show(dept, look);
@@ -104,6 +105,96 @@ namespace Stealth.EditorTools
             Directory.CreateDirectory(dir);
             File.WriteAllBytes(Path.Combine(dir, file), sheet.EncodeToPNG());
             Debug.Log($"[LookSheet] {Looks.Length} looks x {PlayerLooks.Slots} people -> Logs/look/{file}");
+        }
+
+        /// <summary>
+        /// The hair close up, as the game draws it (Stealth/Hair): for every department's person two strips in
+        /// Logs/look — hair_&lt;department&gt;_styles.png (each hairstyle from the front) and hair_&lt;department&gt;_turn.png
+        /// (the person's own hair from three quarters, the side and the back, then blond and grey from the front), and
+        /// hair_backend_plain.png (every style on the base's own head). HAIR_BARE=1 — without the skin, the near half only;
+        /// HAIR_TILE=4 — only that picture of every strip; HAIR_YAW=90 — every picture from that side.
+        /// Batch: <c>-executeMethod Stealth.EditorTools.HumanLookSheet.HairBatch</c> (Tools/human_look.sh hair).
+        /// </summary>
+        [MenuItem("Stealth/Human Hair Pictures")]
+        public static void RenderHair()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.42f, 0.42f, 0.44f);
+            var prefab = AssetDatabase.LoadAssetAtPath<HumanLookStage>("Assets/_Game/Prefabs/UI/LookStage.prefab");
+            var stage = Object.Instantiate(prefab);
+            var old = stage.Camera.targetTexture;
+            const int size = 640;
+            var rt = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32) { antiAliasing = old != null ? Mathf.Max(1, old.antiAliasing) : 1 };
+            stage.Camera.targetTexture = rt;
+            string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "look");
+            Directory.CreateDirectory(dir);
+            for (int d = 0; d < PlayerLooks.Slots; d++)
+            {
+                var dept = (Department)d;
+                stage.Show(dept, default);
+                var preset = stage.Preset;
+                var styles = new (HumanLook look, float yaw)[HumanLookRules.HairStyles.Length];
+                for (int i = 0; i < styles.Length; i++) { var l = preset; l.Hair = (byte)(i + 1); styles[i] = (l, 0f); }
+                var blond = preset; blond.HairTone = 6;
+                var grey = preset; grey.HairTone = 7;
+                var turn = new (HumanLook look, float yaw)[] { (preset, 40f), (preset, 90f), (preset, 180f), (blond, 0f), (grey, 20f) };
+                // the base's own head (every slider at rest) under each style: is a flaw the cards' or a shape's?
+                var plain = new (HumanLook look, float yaw)[HumanLookRules.HairStyles.Length];
+                for (int i = 0; i < plain.Length; i++) plain[i] = (new HumanLook { Custom = true, Hair = (byte)(i + 1), Brow = preset.Brow, HairTone = 3 }, i % 2 == 0 ? 0f : 35f);
+                foreach (var (name, shots) in d == 0 ? new[] { ("styles", styles), ("turn", turn), ("plain", plain) } : new[] { ("styles", styles), ("turn", turn) })
+                {
+                    var sheet = new Texture2D(size * shots.Length, size, TextureFormat.RGB24, false);
+                    for (int i = 0; i < shots.Length; i++)
+                    {
+                        if (int.TryParse(System.Environment.GetEnvironmentVariable("HAIR_TILE"), out int onlyTile) && i != onlyTile) continue;   // (HAIR_TILE=4: only this picture of every strip)
+                        // a new rig for every picture: a hairstyle swapped on a rig already drawn in this editor frame is
+                        // drawn with part of its cards missing (a bald forehead that the game does not have)
+                        stage.Show((Department)((d + 1) % PlayerLooks.Slots), default);
+                        stage.Show(dept, shots[i].look);
+                        var rig = stage.Spot.GetComponentInChildren<HumanRig>();
+                        foreach (var r in rig.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.forceMatrixRecalculationPerRender = true;
+                        rig.Animator.Rebind();
+                        for (int f = 0; f < 3; f++)
+                        {
+                            rig.Pose(0f, false, false, 0f);
+                            rig.Animator.Update(0.05f);
+                            s_LateUpdate?.Invoke(rig, null);
+                        }
+                        float yaw = float.TryParse(System.Environment.GetEnvironmentVariable("HAIR_YAW"), out float y) ? y : shots[i].yaw;   // (HAIR_YAW=90: every picture from this side)
+                        stage.Spot.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                        stage.Frame(true);
+                        stage.Aim();
+                        stage.Camera.fieldOfView = 6.2f;                 // (the head alone)
+                        // HAIR_BARE=1: without the skin — is the hair there, under it?
+                        bool bare = System.Environment.GetEnvironmentVariable("HAIR_BARE") == "1";
+                        foreach (var r in rig.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                            if (WardrobeRules.PartOf(r.gameObject.name) == "AccentHead") r.forceRenderingOff = bare;
+                        float far = stage.Camera.farClipPlane;
+                        if (bare) stage.Camera.farClipPlane = Vector3.Distance(stage.Camera.transform.position, rig.HeadBone.position) - 0.02f;   // (the near half only: not the back of the head seen from inside)
+                        stage.Camera.Render();
+                        stage.Camera.farClipPlane = far;
+                        RenderTexture.active = rt;
+                        sheet.ReadPixels(new Rect(0, 0, size, size), i * size, 0);
+                        RenderTexture.active = null;
+                    }
+                    stage.Spot.localRotation = Quaternion.identity;
+                    sheet.Apply();
+                    File.WriteAllBytes(Path.Combine(dir, $"hair_{dept.ToString().ToLowerInvariant()}_{name}.png"), sheet.EncodeToPNG());
+                }
+            }
+            stage.Camera.targetTexture = old;
+            Object.DestroyImmediate(stage.gameObject);
+            Object.DestroyImmediate(rt);
+            Debug.Log("[LookSheet] hair -> Logs/look/hair_<department>_styles.png, _turn.png");
+        }
+
+        public static void HairBatch()
+        {
+            int code = 0;
+            try { RenderHair(); }
+            catch (System.Exception e) { Debug.LogException(e); code = 1; }
+            EditorApplication.Exit(code);
         }
 
         public static void Batch()

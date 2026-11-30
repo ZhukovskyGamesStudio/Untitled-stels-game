@@ -252,7 +252,7 @@ ITEMS = {
     "jeans": ("bottom", "backend"), "slacks": ("bottom", "qa"), "cargo": ("bottom", "sysadmin"), "wide": ("bottom", "designer"),
     "sneakers": ("feet", "backend"), "flats": ("feet", "qa"), "boots": ("feet", "sysadmin"), "red_sneakers": ("feet", "designer"),
     "messy": ("hair", None), "crop": ("hair", None), "bob": ("hair", None), "buzz": ("hair", None), "bun": ("hair", None),
-    "beard": ("beard", None),
+    "beard": ("beard", None), "stubble": ("beard", None),
     "headphones": ("head", None), "torch": ("head", None), "beret": ("head", None),
     "glasses": ("eyes", None),
 }
@@ -334,6 +334,7 @@ def body_pieces(c):
         # (from 3.5 mm off a finger's side the ray starts inside the next finger — the gap is 2–3 mm — and bakes that one:
         # light blotches between the fingers; the 1.5 mm pass finds the finger's own skin, the game mesh is within 1 mm of it)
 
+    pieces += brow_pieces(c, hd)
     e = face.eye_centre(f)
     for s, sd in ((1, "L"), (-1, "R")):
         cen = HEAD_C + face.eye_at(f, s) * HEAD_S
@@ -351,60 +352,191 @@ def body_pieces(c):
 
 # --------------------------------------------------------------------------- the items
 
-# hair cards of a style: length, segments, width, depth of the deepest layer, coverage (cards over a spot), how near the
-# skin they stop, how far their tips stand off (a buzz cut has none: no locks to show, the grain painted on its mass does)
+# hair cards of a style: length, segments, width, coverage (cards over a spot, all layers), how near the skin they stop,
+# how far their tips stand off
 CARDS = {
-    "messy": (0.050, 6, 0.009, 0.0010, 2.8, 0.0012, 0.0042),
-    "crop": (0.032, 4, 0.008, 0.0010, 2.8, 0.0012, 0.0030),
-    "bob": (0.110, 8, 0.012, 0.0012, 2.8, 0.0012, 0.0025),
-    "bun": (0.080, 7, 0.010, 0.0010, 2.8, 0.0012, 0.0015),
-    "beard": (0.012, 3, 0.0022, 0.0006, 1.3, 0.0004, 0.0040),
+    "messy": (0.050, 6, 0.006, 7.0, 0.0010, 0.0040),
+    "crop": (0.030, 4, 0.0055, 7.0, 0.0010, 0.0028),
+    "bob": (0.110, 8, 0.0075, 6.0, 0.0010, 0.0022),
+    "bun": (0.080, 7, 0.007, 6.5, 0.0010, 0.0014),
+    "buzz": (0.016, 2, 0.0095, 3.0, 0.0006, 0.0006),          # (cards lying flat: fewer and larger, the hairs on them short)
+    "beard": (0.018, 3, 0.0038, 7.0, 0.0003, 0.0022),
+    "stubble": (0.0060, 2, 0.0065, 3.0, 0.0002, 0.0002),      # (drawn blended: a few hairs a card, cards over one another)
 }
+# how a style's cards are cut and lit: the taper to the tip, how round across (cards.mesh) — short hair lies flat and
+# ends in the texture's ragged tips (pointed and rounded, every card of a buzz cut and a beard was a tooth, a scale)
+ROOT_LENGTH = 0.025        # the roots' cards are no longer (two segments each: a longer one cut across the skull's curve, and a long style combed back was thin for centimetres from its hairline)
+ROOT_COVER = {"buzz": 4.0}          # how many times over the roots' layer covers the skin (2.4: a buzz cut, nothing over its roots, showed cracks of skin)
+CARD_SHAPE = {"buzz": (0.25, 0.25), "beard": (0.45, 0.35), "stubble": (0.10, 0.0)}
+# the layers of cards, from the scalp out (no sculpted mass under them: the cards are the hair): how deep in the hair's
+# own thickness over the skin (0 its outer surface, 1 the skin), the cards' width, their kind (the texture's columns),
+# their share of the coverage, of the tip's lift and of the length
+LAYERS = [
+    # the roots: short dense hairs flat on the skin over all the scalp — as real hair is densest at its roots (the long
+    # cards part, fan out and stop at the hairline: the skin showed between them, and nothing may be painted there)
+    ((0.97, 1.00), 1.7, "fuzz", 0.45, 0.0, 0.50),                # (narrow and long: short wide ones were scales; fuzz — ragged at the root too: the dense column's roots lined a hairline combed back with bricks)
+    ((0.82, 0.97), 2.6, "dense", 0.50, 0.0, 1.0),               # (down at the skin, wide: nothing painted under the hair)
+    ((0.40, 0.80), 1.2, "clump", 0.30, 0.15, 1.0),
+    ((0.00, 0.30), 0.9, "clump", 0.26, 0.5, 1.05),
+    ((0.00, 0.10), 0.55, "loose", 0.05, 0.6, 1.0),               # (over the surface and lifted they were a cage of wires round the head, through the headphones' band)
+]
+SHORT = [((0.97, 1.0), 1.0, "fuzz", 1.0, 0.3, 1.0)]     # a buzz cut: one roots' layer of short hairs (the fine column thinned to crumbs in the game, the dense one's pointed cards were scales)
+# a beard: fuzz at the skin, fuzz over it, fine wisps on top and past its outline
+BEARD = [((0.97, 1.0), 1.6, "fuzz", 0.45, 0.0, 0.6), ((0.30, 0.80), 1.3, "fuzz", 0.50, 0.3, 1.0), ((0.00, 0.20), 0.8, "fine", 0.25, 1.0, 1.0)]
+# triangles a style's cards may take at most (the layers' cards are cut down in proportion to fit)
+CARD_BUDGET = {"beard": 14000, "stubble": 8000}
+HAIR_BUDGET = 26000
 
 
-def hair_cards(name, style, volume, skin, base, cut=None, seed=0):
-    """The cards of a style over its sculpted mass (`base`, the roots are spread over it): a Piece of the part "Hair"
-    with its own UVs on the strand texture (not baked)."""
-    length, segments, width, depth, coverage, stop, tip = CARDS[style]
+def hair_cards(name, style, volume, skin, base, cut=None, seed=0, layers=None, press=None):
+    """The cards of a style (`base`, the style's sculpted volume, only says where the roots are — it is not shown): layer
+    by layer from the scalp out (LAYERS), each card at its own depth in the hair's thickness there; a Piece of the part
+    "Hair" with its own UVs on the strand texture (not baked)."""
+    # `press(spines) → (spines, hidden)`: a hat on the finished hair — where it presses the cards to and which of them
+    # are wholly under it (not made)
+    length, segments, width, coverage, stop, tip = CARDS[style]
+    layers = layers or (SHORT if style == "buzz" else LAYERS)
     rng = np.random.default_rng(1234 + seed)
     keep = lambda pts, nrm: (skin(pts) > stop * 0.5) & (np.ones(len(pts), bool) if cut is None else cut(pts) > 0.002)
     _, _, area = cards.roots_on(base, keep, 1, rng)
-    count = int(min(1500, coverage * area / (width * length * 0.8)))
-    roots, _, _ = cards.roots_on(base, keep, max(count, 1), rng)
-    spine, normals, n, widths = cards.grow(volume, skin, roots, cards.flow_of(style, H), length, segments, width, depth, rng, stop=stop, cut=cut)
-    obj = cards.mesh(name, spine, normals, n, widths, rng, tip_lift=tip, v_from=0.5 if style == "beard" else 0.0)
+    wanted = [share * coverage * area / (width * wk * length * lk * 0.8) for (_, wk, _, share, _, lk) in layers]
+    # the roots' layer is not cut to fit: it is what keeps the skin from showing (each over the skin ~2.4 times — a card
+    # tapers and its hairs thin out to the tip, about 0.55 of its strip covers), two segments each; the rest share what is left
+    rooted = [(lo >= 0.97) for ((lo, _), *_r) in layers]
+    root_len = lambda lk: min(length * lk, ROOT_LENGTH)
+    wanted = [ROOT_COVER.get(style, 2.4) * area / (width * wk * root_len(lk) * 0.55) if r else w for r, w, (_, wk, _, _, _, lk) in zip(rooted, wanted, layers)]
+    root_tris = sum(4 * w for r, w in zip(rooted, wanted) if r)
+    fit = min(1.0, max(0.0, CARD_BUDGET.get(style, HAIR_BUDGET) - root_tris) / max(1.0, 2 * segments * sum(w for r, w in zip(rooted, wanted) if not r)))
+    parts = []
+    only = os.environ.get("HAIR_LAYERS")          # (the stand: HAIR_LAYERS=0,1 — only these layers, to see what each covers)
+    for li, (((lo, hi), wk, kind, share, tk, lk), want) in enumerate(zip(layers, wanted)):
+        count = int(want if lo >= 0.97 else want * fit)
+        if count < 1 or (only and str(li) not in only.split(",")):
+            continue
+        if lo >= 0.97 or style == "stubble":
+            # (the roots' layer: spread evenly — at random they bunched and the skin showed between the bunches)
+            cand, _, _ = cards.roots_on(base, keep, count * 5, rng)
+            roots = cards.even(cand, count, area, rng)
+        else:
+            roots, _, _ = cards.roots_on(base, keep, count, rng)
+        thick = np.maximum(skin(roots) - 0.0006, 0.0)                  # the hair's thickness over the skin at each root
+        frac = rng.uniform(lo, hi, len(roots))
+        hold = cut
+        if lo >= 0.6:
+            # the layers next to the scalp lie at a height over the skin itself (deep in the hair's volume its field is
+            # rough: laid on it, the inner cards stopped half way and the scalp showed)
+            guide, layer = skin, -np.maximum((1 - frac) * thick, stop + 0.0004)    # (over the stop, or a card dies at once)
+            # ...but only where there is hair: led by the skin they went on past the hairline, wide flat strips over the
+            # forehead and the cheeks
+            # (not the roots' layer: short, it does not reach past the hairline, and so held the crown went bare)
+            if lo < 0.97:
+                hold = (lambda q: 0.0012 - volume(q)) if cut is None else (lambda q: np.minimum(cut(q), 0.0012 - volume(q)))
+        else:
+            guide, layer = volume, frac * thick
+        flow = cards.flow_of(style, H)
+        # over the face the hair is combed: no strays at odds, tips down on it (at random there they read as sticks)
+        q = H(roots)
+        front = np.clip((-q[:, 1] - 0.02) / 0.05, 0, 1) * np.clip((0.115 - q[:, 2]) / 0.05, 0, 1)
+        calm = 1.0 - 0.8 * front
+        if lo >= 0.97:
+            # (each root's card moved half its length back against the combing, so it lies over its root: out of a whorl
+            # the cards only fanned away, and its centre stayed bare)
+            # (but not out of the hair: at the hairline of a style combed back the roots' cards started on the bare
+            # forehead — a row of bricks along the hairline)
+            inside = (lambda q: 0.0008 - volume(q)) if hold is None else (lambda q: np.minimum(hold(q), 0.0008 - volume(q)))
+            sp, _, cn, _ = cards.grow(guide, skin, roots, lambda p: -flow(p), root_len(lk) * 0.5, 1, width, 0.0, rng,
+                                      stop=stop, cut=inside, layer=layer, jitter=0.3)
+            roots = sp[np.arange(len(roots)), cn - 1]
+        jitter = 0.3 if lo >= 0.97 else (0.9 if style in ("messy", "crop") else 0.5) if lo >= 0.6 else 0.35   # (the under layer at odds: no bare star where the combing parts; a long style's less — it tangles)
+        spine, normals, n, widths = cards.grow(guide, skin, roots, flow, root_len(lk) if lo >= 0.97 else length * lk, 2 if lo >= 0.97 else segments, width * wk, 0.0, rng,
+                                               stop=stop, cut=hold, layer=layer, jitter=jitter * calm)
+        if spine.shape[1] < segments + 1:                               # (the roots' two segments: padded, `n` says how many count)
+            pad = segments + 1 - spine.shape[1]
+            spine = np.concatenate([spine, np.repeat(spine[:, -1:], pad, 1)], 1)
+            normals = np.concatenate([normals, np.repeat(normals[:, -1:], pad, 1)], 1)
+        if style != "stubble" and (lo < 0.97 or style == "buzz"):
+            # (not the roots' layer of a long style: it is what covers the skin up to the hairline)
+            # finer towards the hairline, where the hair is thin: a wide lock ending on the temple or the cheek was a leaf
+            widths = widths * np.clip(thick / (0.002 if style == "buzz" else 0.004), 0.45, 1.0)
+        cols = rng.choice(cards.KINDS[kind], len(roots))
+        outer = np.full(len(roots), 1.0 - 0.5 * (lo + hi))        # (how far out of the hair's depth: lit, or in its shade)
+        parts.append((spine, normals, n, widths, cols, tip * tk * (1.0 - 0.7 * front), np.clip(outer, 0, 1)))
+        print(f"CARDS {name} {kind} {lo:.2f}-{hi:.2f}: {len(roots)} cards, {np.mean(n - 1) / segments * 100:.0f} % of their length on average")
+    cat = lambda k: np.concatenate([q[k] for q in parts], 0)
+    spine, normals, tips = cat(0), cat(1), cat(5)
+    if style != "stubble" and os.environ.get("HAIR_SETTLE", "1") != "0":
+        # laid down together, all the layers: rooted on the scalp, each card resting on those under it (cards.settle);
+        # their tips stand off less — they lie on the hair under them, not over a gap
+        t = time.time()
+        spine, normals = cards.settle(spine, cat(2), cat(3), skin, volume)
+        tips = tips * 0.35
+        print(f"CARDS {name}: settled in {time.time() - t:.1f} s")
+    counts = cat(2)
+    if press is not None:
+        spine, hidden = press(spine)
+        normals = cards._grad(skin, spine)[0]
+        counts = np.where(hidden, 1, counts)
+        tips = tips * 0.5
+        print(f"CARDS {name}: pressed under the hat, {int(hidden.sum())} of {len(hidden)} cards wholly under it")
+    obj = cards.mesh(name, spine, normals, counts, cat(3), rng, cols=cat(4), tips=tips, outer=cat(6), flyaways=0.03,
+                     root=0.6 if style == "stubble" else 0.25, root_over=0.15 if style == "stubble" else 0.35,
+                     taper=CARD_SHAPE.get(style, (0.85, 1.0))[0], round=CARD_SHAPE.get(style, (0.85, 1.0))[1])   # (pointed locks: a blunt end over the forehead read as a cut strip)
     p = Piece(name, "Hair", "outfit", obj, 0, ["head"])
     p.lo, p.own_uv = obj, True
-    print(f"CARDS {name}: {len(obj.data.polygons)} triangles from {count} roots")
+    print(f"CARDS {name}: {len(obj.data.polygons)} triangles in {len(parts)} layers")
     return p
 
 
 def item_hair(style):
     def make(c, worn):
         hair_f = lambda p: face.hair(H(p), c.f, style) * HEAD_S
-        cut = None
+        press = None
         if "beret" in worn:
-            loose = hair_f
-            hair_f = lambda p: np.minimum(smax(loose(p), -(beret_solid(p, c) - 0.0012), 0.002),    # no loose hair inside the beret, nor a millimetre off it,
-                                          np.maximum(c.head_f(p) - (BERET_IN + 0.0009), beret_solid(p, c)))   # but the hair pressed flat under it, up to its lining (the sculpted mass lies 1.2 mm in)
-            cut = lambda p: beret_solid(p, c)
-        # the sculpted mass a little in from the hair's surface, darker: the strands lie over it, no skin between them
-        base_f = (lambda p: hair_f(p) + 0.0012) if style in CARDS else hair_f
-        hair = sculpt("hair", base_f, (-0.125, -0.15, 1.49), (0.125, 0.17, 1.85), 0.0016)
-        build.paint(hair, *paint_hair(H(sdf.points_of(hair)), c.person, 0.45 if style in CARDS else 1.0))
-        pieces = [Piece("hair", "Outfit", "outfit", hair, {"bob": 1700, "buzz": 900}.get(style, 1400), ["head"], texel=1.2)]
-        if style in CARDS:
-            pieces.append(hair_cards("cards", style, hair_f, c.head_f, hair, cut))
-        return pieces
+            # A beret does not cut hair away, it presses it: the whole style is grown as on a bare head, then every card
+            # under the beret is pushed down to the scalp under its lining, and comes out from under the band as the
+            # style goes on — thicker the further below the band. (Cut away where the beret is, only the hair rooted
+            # below the band was left: a fringe, the sides and the back grow from under the hat — the hair "vanished",
+            # a bare forehead and a few sticks.)
+            below = lambda p: -(((H(p) - np.array((0.0, 0.010, 0.100))) @ sdf.rot_x(-0.11))[..., 2] + 0.026) * HEAD_S   # metres under the band's lower edge
+
+            def press(x):
+                d = below(x)
+                room = (BERET_IN - 0.0004) + 0.9 * np.maximum(d - 0.002, 0.0)        # how high over the skin hair may stand there
+                g, h = cards._grad(c.head_f, x)
+                # (squeezed, not clipped: the layers keep their order under the lining instead of all lying at one height)
+                squeezed = room * (1.0 - np.exp(-np.maximum(h, 0.0) / room))
+                x = x - g * np.maximum(h - np.maximum(squeezed, 0.0004), 0.0)[..., None]
+                for _ in range(4):                                                   # and out of the crown slouching down over the band
+                    s = beret_solid(x, c)
+                    g, h = cards._grad(c.head_f, x)
+                    move = np.where(d > 0.0, np.clip(0.0010 - s, 0.0, 0.004), 0.0)
+                    x = x - g * np.minimum(move, np.maximum(h - 0.0004, 0.0))[..., None]
+                return x, np.all(below(x) < -0.006, axis=-1)                         # (a card wholly over the band's edge is never seen)
+        # the style's volume, sculpted only to spread the cards' roots over (no mass under the cards: they are the hair)
+        hair = sculpt("hair", hair_f, (-0.125, -0.15, 1.49), (0.125, 0.17, 1.85), 0.0016)
+        piece = hair_cards("cards", style, hair_f, c.head_f, hair, press=press)
+        bpy.data.objects.remove(hair, do_unlink=True)
+        return [piece]
     return make
 
 
 def item_beard(c, worn):
     beard_f = lambda p: face.beard(H(p), c.f) * HEAD_S
-    bd = sculpt("beard", lambda p: beard_f(p) + 0.0006, (-0.116, -0.15, 1.50), (0.116, 0.07, 1.70), 0.0013)      # (on a crooked jaw)
-    build.paint(bd, *paint_beard(H(sdf.points_of(bd)), c.person))
-    return [Piece("beard", "Outfit", "outfit", bd, 1400, ["head"], texel=1.4, fine=0.004),   # (700: its outline a polygon of steps)
-            hair_cards("beard_cards", "beard", beard_f, c.head_f, bd, seed=7)]
+    bd = sculpt("beard", beard_f, (-0.116, -0.15, 1.50), (0.116, 0.07, 1.70), 0.0013)      # (on a crooked jaw; only where the roots are)
+    piece = hair_cards("beard_cards", "beard", beard_f, c.head_f, bd, seed=7, layers=BEARD)
+    bpy.data.objects.remove(bd, do_unlink=True)
+    return [piece]
+
+
+def item_stubble(c, worn):
+    """Two days of stubble: very short fine hairs over where a beard grows, lying on the skin (no shadow painted on it)."""
+    zone_f = lambda p: face.beard(H(p), c.f) * HEAD_S
+    bd = sculpt("stubble", zone_f, (-0.116, -0.15, 1.50), (0.116, 0.07, 1.70), 0.0013)
+    on_skin = lambda p: c.head_f(p) - 0.0003
+    piece = hair_cards("stubble_cards", "stubble", on_skin, c.head_f, bd, seed=11,
+                       layers=[((0.0, 0.0), 1.0, "stub", 1.0, 1.0, 1.0)])
+    bpy.data.objects.remove(bd, do_unlink=True)
+    return [piece]
 
 
 def trousers_of(c, o):
@@ -807,7 +939,7 @@ ITEM_MAKERS = {
     **{n: item_bottom(o) for n, (s, o) in ITEMS.items() if s == "bottom"},
     **{n: item_feet(o) for n, (s, o) in ITEMS.items() if s == "feet"},
     **{n: item_hair(n) for n, (s, o) in ITEMS.items() if s == "hair"},
-    "beard": item_beard, "headphones": item_headphones, "torch": item_torch, "beret": item_beret, "glasses": item_glasses,
+    "beard": item_beard, "stubble": item_stubble, "headphones": item_headphones, "torch": item_torch, "beret": item_beret, "glasses": item_glasses,
 }
 
 
@@ -930,6 +1062,46 @@ def brow_of(p, q, f, person):
 BROWS = ["backend", "qa", "sysadmin", "designer"]     # the editor's four brows: these people's (HumanLookRules.BrowStyles)
 
 
+def brow_pieces(c, head):
+    """The four brows (BROWS' people's shapes on this face) as hair: short fine cards rooted where the brow grows, lying
+    on the skin, from the nose outwards — the inner hairs up, the rest along the brow and a little down at its tail.
+    Parts Brows0 … Brows3: the game shows the look's one, tinted the brow's colour."""
+    f = c.f
+    out = []
+    pts = sdf.points_of(head)
+    for k, who in enumerate(BROWS):
+        person = face.PEOPLE[who]
+        rng = np.random.default_rng(77 + k)
+
+        def keep(p, nrm, person=person):
+            q = face.skew(H(p), f)
+            return brow_of(q, mx(q), f, person) > 0.5
+
+        def inside(p, person=person):                              # (a hair ends where the brow does: 7 mm ones from its edge made it half as tall again)
+            q = face.skew(H(p), f)
+            return brow_of(q, mx(q), f, person) - 0.15
+
+        _, _, area = cards.roots_on(head, keep, 1, rng)
+        count = int(min(900, 4.0 * area / (0.0024 * 0.0055 * 0.8)))     # (drawn blended, the brow's own fine hairs: solid cards were a caterpillar)
+        roots, _, _ = cards.roots_on(head, keep, max(count, 1), rng)
+        on_skin = lambda p: c.head_f(p) - 0.0008      # (a hair over the skin: at 0.4 mm the face sliders buried them in places)
+
+        def flow(p):
+            q = H(p)
+            side = np.sign(q[..., 0])
+            t = np.clip((np.abs(q[..., 0]) - 0.008) / 0.040, 0, 1)
+            out_ = np.stack([side, np.zeros_like(t), 0.9 - 1.3 * t], -1)          # up at the brow's head, out along it, down at the tail
+            return out_
+        spine, normals, n, widths = cards.grow(on_skin, lambda p: np.ones(len(p)), roots, flow, 0.0055, 3, 0.0024, 0.0, rng,
+                                               stop=-1.0, jitter=0.25, layer=np.zeros(len(roots)), cut=inside)
+        obj = cards.mesh(f"brows{k}", spine, normals, n, widths, rng, lift=0.0002, tip_lift=0.0007, taper=0.3, min_points=2, flyaways=0.0, round=0.0,
+                         cols=rng.choice(cards.KINDS["brow"], len(roots)))      # (the fine column was a faint smudge in the game: cut by alpha in the mips)
+        p = Piece(obj.name, f"Brows{k}", "outfit", obj, 0, ["head"])
+        p.lo, p.own_uv = obj, True
+        out.append(p)
+    return out
+
+
 def paint_head_masks(p, person):
     """The skin's paint that the game lays over the one model's skin per player (the Stealth/Skin shader): three RGB
     masks — 1: stubble, freckles, lips; 2: the shadow round the eyes, brows A, B; 3: brows C, D (BROWS' four people's
@@ -946,8 +1118,11 @@ def paint_head_masks(p, person):
     e = face.eye_centre(f)
     shadow = near((e[0], e[1] - 0.012, e[2] - 0.004), 0.021)
     brows = [brow_of(p, q, f, face.PEOPLE[w]) for w in BROWS]
+    # the scalp where hair grows (a buzz cut's own volume: it follows the hairline) — tinted the hair's colour under any
+    # style, so no bare skin shows between the cards
+    scalp = np.clip((0.0040 - face.hair(p, f, "buzz")) / 0.0110, 0, 1) ** 0.8      # (a soft hairline, not a helmet's edge)
     return (np.stack([stubble, freckles, lip], 1), np.stack([shadow, brows[0], brows[1]], 1),
-            np.stack([brows[2], brows[3], np.zeros(len(p))], 1))
+            np.stack([brows[2], brows[3], scalp], 1))
 
 
 def paint_hand(p, normals):
@@ -1234,7 +1409,7 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048)), shapes=Fa
         obj = bpy.context.view_layer.objects.active
         obj.name = obj.data.name = part
         obj.data.uv_layers.active.name = "UVMap"
-        errors += build.audit(obj, open_ok=part.startswith("Hair"))
+        errors += build.audit(obj, open_ok=part.startswith(("Hair", "Brows")))     # (cards are open strips)
         obj.parent = rig
         mod = obj.modifiers.new("Rig", "ARMATURE")
         mod.object = rig

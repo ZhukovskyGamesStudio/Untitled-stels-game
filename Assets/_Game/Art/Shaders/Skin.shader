@@ -15,6 +15,8 @@ Shader "Stealth/Skin"
         _SkinBrows("Brows A, B, C, D", Vector) = (0, 0, 0, 0)
         _BrowColor("Brows' colour", Color) = (0.12, 0.09, 0.07, 1)
         _IrisColor("The eyes' colour", Color) = (0.35, 0.25, 0.15, 1)
+        _ScalpColor("The scalp under the hair", Color) = (0.1, 0.08, 0.06, 1)
+        _ScalpAmount("…how much", Range(0, 1)) = 0
         [MainColor] _BaseColor("Color", Color) = (1,1,1,1)
 
         _Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5

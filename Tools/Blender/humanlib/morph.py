@@ -228,8 +228,11 @@ def offsets(pieces, c, points_of):
             for a in vars(f0):
                 setattr(c.f, a, getattr(f0, a))
             for p in pieces:
-                if p.name == "head":
-                    out[p.name][shape] = warp_eyes(base_pts[p.name], c, name, new, old)
+                # (the brows of hairs too: lying on the skin the warp moves, they sank into it or hung where it was)
+                if p.name == "head" or p.name.startswith("brows"):
+                    off = warp_eyes(base_pts[p.name], c, name, new, old)
+                    if p.name == "head" or np.abs(off).max() >= 2e-5:
+                        out[p.name][shape] = off
             continue
         change(c.b, c.f)                                                     # (in place: every closure of the sculpt sees it)
         try:

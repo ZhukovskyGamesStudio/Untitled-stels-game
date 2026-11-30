@@ -2,7 +2,8 @@
 head, the sculpted mass under the cards and the cards with the strand texture cut out by alpha, lit (EEVEE) — from the
 front, three quarters, the side, the back, above, and two close-ups.
 
-Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/human_hairdo.py -- <out.png> <who> <style|beard> [fine]
+Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/human_hairdo.py -- <out.png> <who> <style|beard> [fine] [beret]
+`beret`: the style as it is under the beret, and the beret on it.
 """
 import os
 import sys
@@ -14,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT, WHO, STYLE = os.path.abspath(argv[0]), argv[1], argv[2]
 FINE = "fine" in argv
+BERET = "beret" in argv
 sys.argv = sys.argv[:1]
 import human  # noqa: E402
 from human import H, HEAD_S  # noqa: E402
@@ -25,8 +27,13 @@ c = human.Who(WHO)
 skin = np.array(human.SKIN[WHO])
 hd = human.sculpt("head", lambda p: sdf.smax(c.head_f(p), 1.48 - p[..., 2], 0.004), (-0.113, -0.15, 1.47), (0.113, 0.14, 1.82), 0.0016)
 rgb, gloss = human.paint_head(H(sdf.points_of(hd)), c.person)
-build.paint(hd, np.clip(rgb * skin[None, :], 0, 1), gloss)
-pieces = human.item_beard(c, []) if STYLE == "beard" else human.item_hair(STYLE)(c, [STYLE])
+rgb = np.clip(rgb * skin[None, :], 0, 1)
+build.paint(hd, rgb, gloss)
+pieces = human.item_beard(c, []) if STYLE == "beard" else human.item_stubble(c, []) if STYLE == "stubble" else human.item_hair(STYLE)(c, [STYLE] + (["beret"] if BERET else []))
+if BERET:
+    pieces += human.item_beret(c, [STYLE, "beret"])
+if WHO in human.BROWS:
+    pieces.append(human.brow_pieces(c, hd)[human.BROWS.index(WHO)])     # the person's own brows, of hairs
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 strands = bpy.data.images.load(os.path.join(root, "Assets", "_Game", "Art", "Textures", "Humans", "hair_strands.png"))
 colour = (*c.person.hair_colour, 1)
@@ -75,7 +82,7 @@ for p in pieces:
     o.data.materials.clear()
     o.data.materials.append(card_material() if p.own_uv else vertex_material(p.name))
     objs.append(o)
-for name, loc, energy in (("key", (1.2, -2.0, 2.6), 160), ("fill", (-2.0, -1.0, 1.9), 50), ("rim", (0.3, 2.2, 2.4), 110)):
+for name, loc, energy in (("key", (1.2, -2.0, 2.6), 55), ("fill", (-2.0, -1.0, 1.9), 18), ("rim", (0.3, 2.2, 2.4), 40)):
     light = bpy.data.objects.new(name, bpy.data.lights.new(name, "AREA"))
     light.data.energy = energy
     light.data.size = 1.5
@@ -83,11 +90,11 @@ for name, loc, energy in (("key", (1.2, -2.0, 2.6), 160), ("fill", (-2.0, -1.0, 
     from mathutils import Vector
     light.rotation_euler = (Vector((0, 0, 1.66)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.collection.objects.link(light)
-cen = (0, 0.0, 1.69) if STYLE != "beard" else (0, -0.05, 1.60)
-span = 0.30 if STYLE != "beard" else 0.18
+cen = (0, 0.0, 1.69) if STYLE not in ("beard", "stubble") else (0, -0.05, 1.60)
+span = 0.30 if STYLE not in ("beard", "stubble") else 0.18
 shots = [("front", (0, -1, 0.05), cen, span), ("3/4", (0.7, -0.7, 0.1), cen, span), ("side", (1, 0, 0.05), cen, span),
          ("back", (0, 1, 0.1), cen, span), ("top", (0, -0.3, 1), cen, span),
-         ("close", (0.5, -0.8, 0.3), (0.0, -0.04, 1.76) if STYLE != "beard" else (0.02, -0.08, 1.58), 0.09),
-         ("close2", (0.9, 0.3, 0.1), (0.07, 0.02, 1.70) if STYLE != "beard" else (0.05, -0.05, 1.56), 0.09)]
+         ("close", (0.5, -0.8, 0.3), (0.0, -0.04, 1.76) if STYLE not in ("beard", "stubble") else (0.02, -0.08, 1.58), 0.09),
+         ("close2", (0.9, 0.3, 0.1), (0.07, 0.02, 1.70) if STYLE not in ("beard", "stubble") else (0.05, -0.05, 1.56), 0.09)]
 view.sheet(OUT, objs, shots=shots, width=420, height=420, engine="BLENDER_EEVEE")
 print("DONE")
