@@ -74,7 +74,7 @@ namespace Stealth.EditorTools
 
             // (a scene from before the boot links the prefabs itself: made anew)
             string bootGuid = AssetDatabase.AssetPathToGUID(Root + "/Scripts/Game/Boot.cs");
-            if (s_Force || !File.Exists(ScenePath) || (bootGuid.Length > 0 && !File.ReadAllText(ScenePath).Contains(bootGuid))) BuildScene();
+            if (s_Force || !File.Exists(ScenePath) || (bootGuid.Length > 0 && !File.ReadAllText(ScenePath).Contains(bootGuid)) || !File.ReadAllText(ScenePath).Contains("BootScreen")) BuildScene();
             ConfigurePlayerSettings();
         }
 
@@ -134,6 +134,31 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
+        /// The boot screen (the scene's own: the only picture before the game's content is in — a minute and more on a cold
+        /// disk): the desk's colour and a word in the corner, drawn over everything. Its font is the one thing it shares with
+        /// the content (a small copy in the player).
+        /// </summary>
+        static GameObject BuildBootScreen(Transform parent)
+        {
+            var go = new GameObject("BootScreen", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 1000;
+            var scaler = go.AddComponent<UnityEngine.UI.CanvasScaler>();
+            scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280, 720);
+            scaler.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.Expand;
+            var back = R(go.transform, "Desk", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+            back.anchorMin = Vector2.zero; back.anchorMax = Vector2.one; back.offsetMin = back.offsetMax = Vector2.zero;
+            back.gameObject.AddComponent<UnityEngine.UI.Image>().color = Stealth.UI.UiPalette.Desk;
+            var word = R(go.transform, "Loading", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-48, 40), new Vector2(400, 40));
+            Ink(word, L("boot.loading"), 22, TextAnchor.LowerRight, Face.Caps, Stealth.UI.UiPalette.Paper);
+            go.SetActive(false);
+            return go;
+        }
+
+        /// <summary>
         /// The one scene: only what boots the game (P27) — the moon, the menu camera, the network, the input, the light and
         /// the post-processing. The session, the player, the networked prefabs, the screens and the audio director come
         /// from the game's content root (<see cref="GameRoot"/>, <see cref="Boot"/>): a link from here would build them into
@@ -142,7 +167,8 @@ namespace Stealth.EditorTools
         static void BuildScene()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            new GameObject("Boot").AddComponent<Boot>();
+            var boot = new GameObject("Boot").AddComponent<Boot>();
+            boot.Screen = BuildBootScreen(boot.transform);
 
             // The moon: shadows from the roof and walls, so it only shines in through the windows (striped by the blinds).
             var sun = new GameObject("Moonlight");

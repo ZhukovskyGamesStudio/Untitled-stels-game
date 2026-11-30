@@ -128,6 +128,8 @@ namespace Stealth.Game
         void SendRevive(PlayerController target);
         /// <summary>Owner → server: get up after being knocked down (HP left).</summary>
         void SendGetUp();
+        /// <summary>Owner → server: this peer has built the house of this seed (the car's arrival waits for every peer).</summary>
+        void SendBuilt(int seed);
         /// <summary>Owner → server: tore out of the net.</summary>
         void SendStruggle();
         void SendHack(Detector target);

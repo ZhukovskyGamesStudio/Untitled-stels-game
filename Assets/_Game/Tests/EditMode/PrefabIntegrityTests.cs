@@ -183,7 +183,10 @@ namespace Stealth.Tests
             try
             {
                 var roots = scene.GetRootGameObjects();
-                Assert.IsTrue(roots.Any(r => r.GetComponent<Stealth.Game.Boot>() != null), "the scene boots the game");
+                var boot = roots.Select(r => r.GetComponent<Stealth.Game.Boot>()).FirstOrDefault(b => b != null);
+                Assert.IsNotNull(boot, "the scene boots the game");
+                Assert.IsNotNull(boot.Screen, "a boot screen: the only picture before the game's content is in");
+                Assert.IsNotNull(boot.Screen.GetComponentInChildren<Stealth.UI.LocText>(true), "its word follows the language");
                 Assert.IsFalse(roots.Any(PrefabUtility.IsPartOfPrefabInstance), "no prefab instance in the scene: it would be built into the player as well");
                 Assert.IsTrue(roots.Any(r => r.GetComponent<UnityEngine.EventSystems.EventSystem>() != null), "an event system for the menu");
                 var nm = roots.Select(r => r.GetComponent<NetworkManager>()).FirstOrDefault(n => n != null);

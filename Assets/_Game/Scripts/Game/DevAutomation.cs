@@ -82,6 +82,7 @@ namespace Stealth.Game
                 Directory.CreateDirectory(m_ShotDir);
             }
             yield return new WaitForSeconds(0.5f);
+            while (Boot.Root == null) yield return null; // (the game's content in: the menu, the session, the prefabs)
             if (m_Name == "menu")
             {
                 yield return new WaitForSeconds(0.5f);

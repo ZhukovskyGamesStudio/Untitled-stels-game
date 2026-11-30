@@ -91,6 +91,7 @@ namespace Stealth.Tests
         public void SendRevive(PlayerController target) => Revives.Add(target);
         public int GetUps;
         public void SendGetUp() => GetUps++;
+        public void SendBuilt(int seed) { }
         public void SendStruggle() { }
         public void SendHack(Detector target) => Hacks.Add(target);
         public readonly List<(Detector target, int terminal)> RemoteHacks = new();

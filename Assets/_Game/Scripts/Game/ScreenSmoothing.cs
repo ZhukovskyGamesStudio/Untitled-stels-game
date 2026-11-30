@@ -49,6 +49,7 @@ namespace Stealth.Game
         static void Apply(ScriptableRenderContext context, List<Camera> cameras)
         {
             if (!Application.isPlaying) return;
+            if (Boot.Root == null) return; // (the boot screen's frames: the tuning read here would load the whole content before it is drawn)
             GameSettings.EnsureLoaded();
             // the look the player chose: the light of the style before or after its rework, the models' own maps on or off
             VisualStyles.OldLook = !GameSettings.NewLighting;

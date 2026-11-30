@@ -94,8 +94,8 @@ EOF
     while kill -0 "$upid" 2>/dev/null; do
       if [ "$said" -eq 0 ] && grep -aqE "^\[Cycle\] (done|FAILED)" "$LOGS/$clog" 2>/dev/null; then said=$(date +%s); fi
       if [ "$said" -gt 0 ] && [ $(( $(date +%s) - said )) -gt 120 ]; then
-        echo "cycle: Unity finished but did not exit in 2 min — left behind (stuck in its shutdown)"
-        taskkill //F //PID "$(cat /proc/$upid/winpid 2>/dev/null || echo 0)" > /dev/null 2>&1
+        echo "cycle: Unity finished but did not exit in 2 min — its threads ended (Tools/kill_stuck_unity.ps1)"
+        powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/Tools/kill_stuck_unity.ps1")" "$(cat /proc/$upid/winpid 2>/dev/null || echo 0)" > /dev/null 2>&1
         stuck=1
         break
       fi

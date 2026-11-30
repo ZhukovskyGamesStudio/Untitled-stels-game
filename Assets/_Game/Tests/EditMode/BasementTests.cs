@@ -118,6 +118,17 @@ namespace Stealth.Tests
             Assert.AreEqual(11.0 + Arrival.ClientSlack, Arrival.SwapAt(0.0, 11.0, 6.5f), 1e-6);
         }
 
+        /// <summary>The car arrives once every peer has built the house (P27: a peer loads it first — a cold disk is slow), or after the longest wait.</summary>
+        [Test]
+        public void TheCarArrivesOnceEveryPeerHasBuiltTheHouse()
+        {
+            Assert.IsTrue(Arrival.PeersReady(42, new[] { 42, 42 }, 0.0), "everyone has it");
+            Assert.IsFalse(Arrival.PeersReady(42, new[] { 42, 7 }, 5.0), "one still has the house before");
+            Assert.IsFalse(Arrival.PeersReady(42, new[] { 0 }, Arrival.MostPeerWait - 1.0), "one has built nothing yet");
+            Assert.IsTrue(Arrival.PeersReady(42, new[] { 7 }, Arrival.MostPeerWait), "past the longest wait the car arrives all the same");
+            Assert.IsTrue(Arrival.PeersReady(42, new int[0], 0.0), "nobody to wait for");
+        }
+
         [Test]
         public void TheDriveLeavesTheTunnelFromWhereTheCarStood()
         {

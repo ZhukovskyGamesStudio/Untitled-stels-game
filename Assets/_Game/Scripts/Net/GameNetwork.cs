@@ -28,23 +28,21 @@ namespace Stealth.Net
         public bool IsRunning => Manager != null && (Manager.IsServer || Manager.IsClient);
         public bool UsingSteam { get; private set; }
 
+        void BindContent(Stealth.Game.GameRoot root)
+        {
+            if (root.Session != null) SessionPrefab = root.Session;
+            if (root.Player != null) Manager.NetworkConfig.PlayerPrefab = root.Player;
+            if (root.NetworkPrefabs is NetworkPrefabsList list && !Manager.NetworkConfig.Prefabs.NetworkPrefabsLists.Contains(list))
+                Manager.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(list);
+            if (SessionPrefab == null) Debug.LogError("[Net] no session prefab in the game's content root");
+        }
+
         void Awake()
         {
             Instance = this;
             // the session, the player and every networked prefab come from the game's content root (P27: the scene
-            // links to none of them — Boot found the root before any other script woke)
-            var root = Stealth.Game.Boot.Root;
-            if (root != null)
-            {
-                if (root.Session != null) SessionPrefab = root.Session;
-                if (root.Player != null) Manager.NetworkConfig.PlayerPrefab = root.Player;
-                if (root.NetworkPrefabs is NetworkPrefabsList list && !Manager.NetworkConfig.Prefabs.NetworkPrefabsLists.Contains(list))
-                {
-                    Manager.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(list);
-                    Manager.NetworkConfig.Prefabs.Initialize();
-                }
-            }
-            if (SessionPrefab == null) Debug.LogError("[Net] no session prefab: the game's content root is missing");
+            // links to none of them), once Boot has it in — before that nothing can start a session (the menu is in it too)
+            Stealth.Game.Boot.Ready += BindContent;
             // -port N: another local UDP port (several test windows hosting at once must not share one)
             var args = System.Environment.GetCommandLineArgs();
             int i = System.Array.IndexOf(args, "-port");
@@ -64,6 +62,7 @@ namespace Stealth.Net
 
         void OnDestroy()
         {
+            Stealth.Game.Boot.Ready -= BindContent;
             PlayerController.LocalChanged -= OnLocalPlayerChanged;
             if (Session.Launcher == (ISessionLauncher)this) Session.Launcher = null;
             if (Instance == this) Session.Backend = null;

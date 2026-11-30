@@ -89,10 +89,7 @@ namespace Stealth.Configs
             return fallback;
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void OnGameStart() => Apply();
-
-        /// <summary>Applies the global parts of the tuning (item colours and values). Called before the scene loads.</summary>
+        /// <summary>Applies the global parts of the tuning (item colours and values). Called by Boot once the game's content is in.</summary>
         public static void Apply()
         {
             ItemCatalog.Configure(Items.Colors, Items.PointsPerCell);

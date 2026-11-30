@@ -399,6 +399,7 @@ namespace Stealth.Game
             ApplyAtmosphere();
             FrameBudget.Step = "style: dressing, architecture, merging";
             foreach (var _ in VisualStyles.ReapplySteps()) yield return null; // (a piece of a frame at a time: FrameBudget)
+            PlayerController.Local?.ReportBuilt(info.Seed); // (the server holds the car's arrival until every peer says so)
             if (PlayerController.Local != null) PlayerController.Local.SnapAir(); // under the house in the sewer: its air at once
             Debug.Log($"[Game] Level {info.Index} built: seed {info.Seed}, {HouseKinds.Name(layout.Kind)} ({layout.Mass}) {layout.SizeX:0}x{layout.SizeZ:0} m, {layout.Rooms.Count} rooms, {layout.Floors} floors for {layout.Players} players");
         }
@@ -516,7 +517,8 @@ namespace Stealth.Game
             // Linus rides in the car's trunk: arriving, he is there once the car stops; the first house's car is parked already
             m_MuleInKennel = arriving;
             foreach (var p in PlayerController.All) p.ResetForLevelServer(); // (the team arrives down in the basement)
-            if (arriving) ArriveCarServer(layout);
+            // arriving: the car drives on until every peer has built the house too (UpdateArrivalServer)
+            if (arriving) { m_AwaitingPeers = true; m_ArrivalLayout = layout; m_ArrivalBuiltAt = Session.ServerTime; }
             else SpawnBasementCarServer(layout);
             if (!m_MuleInKennel) SpawnStorageBotServer(layout);
             SyncLocation();
@@ -687,7 +689,8 @@ namespace Stealth.Game
             UpdateDrive();
             EnsureHouseSewer();
             if (!m_IsServer) return;
-            if (DriveUntil > 0 && Phase == RunPhase.Playing && !m_Arriving && Session.ServerTime >= ArriveAt)
+            UpdateArrivalServer();
+            if (DriveUntil > 0 && Phase == RunPhase.Playing && !m_Arriving && !m_AwaitingPeers && Session.ServerTime >= ArriveAt)
             {
                 DriveUntil = 0; // the car stands at the gate: the team gets out
                 UnloadCarServer();

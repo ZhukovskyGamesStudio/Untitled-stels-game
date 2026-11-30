@@ -141,13 +141,16 @@ namespace Stealth.Level
 
         public static IReadOnlyList<VisualStyle> All => Config != null ? Config.Styles : System.Array.Empty<VisualStyle>();
 
-        /// <summary>The game's own look (StyleConfig.Default) is on from the first frame of the scene.</summary>
+        /// <summary>
+        /// The game's own look (StyleConfig.Default) goes on once the game's content is in (Boot): reading the styles
+        /// before that loaded the whole content root before the boot screen was ever drawn (P27).
+        /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void ApplyDefault()
+        static void ApplyDefault() => Stealth.Game.Boot.Ready += _ =>
         {
             var style = Config != null ? Config.Default : null;
             if (style != null) Apply(style);
-        }
+        };
 
         /// <summary>Finds a style by asset name or title (case-insensitive); null if there is none.</summary>
         public static VisualStyle Find(string name)

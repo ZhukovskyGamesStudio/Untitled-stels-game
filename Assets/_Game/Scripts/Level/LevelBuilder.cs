@@ -1359,6 +1359,9 @@ namespace Stealth.Level
             mesh.RecalculateBounds();
             Meshes.Add(mesh);
             if (FrameBudget.Over) yield return true;
+            // (playing: on the card only — nothing reads it back: no collider, the navmesh bakes from colliders; its copy in
+            // system memory was ~60 of the 122 MB this mesh of ~1.5 M vertices takes, P27. The tests read it: they keep it)
+            if (Application.isPlaying) mesh.UploadMeshData(true);
             var go = Place(m_Art.CityPiece, "City", Vector3.zero, Quaternion.identity);
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             go.GetComponent<MeshRenderer>().sharedMaterials = used.ToArray();

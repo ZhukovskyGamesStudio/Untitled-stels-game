@@ -244,6 +244,8 @@ namespace Stealth.Player
             if (IsOwner)
             {
                 Local = this;
+                // (a house built before this player was there — joining on a drive: the server must still hear of it)
+                if (Stealth.Level.ActiveLevel.Ready && Stealth.Level.ActiveLevel.Layout != null) ReportBuilt(Stealth.Level.ActiveLevel.Layout.Seed);
                 GameSettings.EnsureLoaded(); // and the controls
                 var nick = Session.Launcher?.LocalPlayerName ?? "";
                 DisplayName = nick.Length > 28 ? nick.Substring(0, 28) : nick;
@@ -663,6 +665,15 @@ namespace Stealth.Player
             Hp = m_Health.Hp;
             Downed = m_Health.Downed;
         }
+
+        /// <summary>Server: the seed of the last house this player's peer has built (the car's arrival waits for every peer).</summary>
+        public int BuiltSeed { get; private set; }
+
+        /// <summary>Owner: this peer has built the house of this seed.</summary>
+        public void ReportBuilt(int seed) => Link.SendBuilt(seed);
+
+        /// <summary>Server: a peer has built a house.</summary>
+        public void OnBuiltReport(int seed) => BuiltSeed = seed;
 
         /// <summary>Server: the owner wants to get up (lying with HP left).</summary>
         public void OnGetUpRequest()

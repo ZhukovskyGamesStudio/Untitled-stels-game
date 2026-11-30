@@ -31,8 +31,22 @@ namespace Stealth.EditorTools
             int code = Run();
             // (the result line before the exit: Tools/dev.sh goes on by it when Unity hangs in its own shutdown)
             Debug.Log(code == 0 ? "[Cycle] done" : "[Cycle] FAILED (see the lines above)");
+            AssetDatabase.SaveAssets();
+            // Unity's own teardown now and then never ends (2026-11-30, 6000.6.0f1: a thread walking a linked list in
+            // Unity.dll forever after the exit has begun — the process can then not even be killed). Everything is saved
+            // and said: the process ends here, with the cycle's code, and never reaches that teardown.
+#if UNITY_EDITOR_WIN
+            System.Console.Out.Flush();
+            System.Threading.Thread.Sleep(300); // (the log's writer: the result line reaches the file)
+            TerminateProcess(GetCurrentProcess(), (uint)code);
+#endif
             EditorApplication.Exit(code);
         }
+
+#if UNITY_EDITOR_WIN
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern System.IntPtr GetCurrentProcess();
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool TerminateProcess(System.IntPtr process, uint code);
+#endif
 
         /// <summary>The same loop in an open editor (its player build blocks the editor until it is done).</summary>
         [MenuItem("Stealth/Dev Cycle (assets + tests + dev build)")]
