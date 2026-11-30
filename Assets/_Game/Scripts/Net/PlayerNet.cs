@@ -45,12 +45,14 @@ namespace Stealth.Net
         readonly NetworkVariable<ushort> m_ViewFov = new(700, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         /// <summary>What the body is busy with (PlayerController.Pose: a ladder, a terminal, work with the hands) — the rigged human's take.</summary>
         readonly NetworkVariable<byte> m_Pose = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>The person from the character editor (PlayerController.Look, HumanLookRules.Save): purely visual, the owner's word.</summary>
+        readonly NetworkVariable<FixedString128Bytes> m_Look = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<FixedString32Bytes> m_Name = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<FixedString64Bytes> m_Identity = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         PlayerController m_Player;
         NetworkTransform m_Transform;
-        string m_PushedName, m_PushedIdentity;
+        string m_PushedName, m_PushedIdentity, m_PushedLook;
 
         void Awake()
         {
@@ -82,6 +84,7 @@ namespace Stealth.Net
             m_LookYaw.OnValueChanged += (_, _) => Pull();
             m_Pose.OnValueChanged += (_, _) => Pull();
             m_Name.OnValueChanged += (_, _) => Pull();
+            m_Look.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyLook(now.ToString()); };
             m_Identity.OnValueChanged += (_, now) => m_Player.ApplyIdentity(now.ToString());
             m_Gas.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyGas(now); };
             m_ViewOffset.OnValueChanged += (_, _) => PullView();
@@ -90,6 +93,7 @@ namespace Stealth.Net
             PullView();
             PushState();
             if (!IsOwner) m_Player.ApplyIdentity(m_Identity.Value.ToString());
+            if (!IsOwner) m_Player.ApplyLook(m_Look.Value.ToString());
             Pull();
         }
 
@@ -126,6 +130,11 @@ namespace Stealth.Net
             NetSync.Set(m_LookPitch, m_Player.LookPitch);
             NetSync.Set(m_LookYaw, m_Player.LookYaw);
             NetSync.Set(m_Pose, (byte)m_Player.Pose);
+            if (m_PushedLook != m_Player.LookSaved)
+            {
+                m_PushedLook = m_Player.LookSaved;
+                m_Look.Value = new FixedString128Bytes(m_PushedLook);
+            }
             NetSync.Set(m_Gas, (byte)Mathf.RoundToInt(Mathf.Clamp01(m_Player.GasShare) * 255f));
             PushView();
             if (m_PushedIdentity != m_Player.Identity)

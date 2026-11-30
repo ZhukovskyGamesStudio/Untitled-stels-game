@@ -56,6 +56,79 @@ namespace Stealth.Player
         [Tooltip("An older person's skin (head and hands in one part) without the head and the neck, on the same bones (off but for the owner's own view); none with HeadAlone")]
         public SkinnedMeshRenderer OwnSkin;
 
+        [Tooltip("The department's person as the character editor's sliders over the one model (HumanLookRules.Save; human.py's sidecar presets)")]
+        public string Preset = "";
+        [Tooltip("The preset's hair colour (the model's hair is baked light and neutral: the look tints it)")]
+        public Color PresetHairColour = new(0.2f, 0.14f, 0.1f);
+        [Tooltip("The preset's eye colour (the iris is painted neutral: the look tints it)")]
+        public Color PresetIrisColour = new(0.3f, 0.2f, 0.1f);
+        [Tooltip("The model's own scale; the editor's height slider scales the rig's root over it")]
+        public float ModelScale = 1f;
+
+        static readonly int SkinAmountsId = Shader.PropertyToID("_SkinAmounts"), SkinBrowsId = Shader.PropertyToID("_SkinBrows"), BrowColorId = Shader.PropertyToID("_BrowColor"),
+            IrisColorId = Shader.PropertyToID("_IrisColor"), ScalpColorId = Shader.PropertyToID("_ScalpColor"), ScalpAmountId = Shader.PropertyToID("_ScalpAmount");
+
+        /// <summary>The department's person (<see cref="Preset"/>).</summary>
+        public HumanLook PresetLook => HumanLookRules.Load(Preset);
+
+        /// <summary>The character editor's person on this rig now (<see cref="ApplyLook"/>).</summary>
+        public HumanLook Look { get; private set; }
+
+        /// <summary>
+        /// A person (resolved: <see cref="HumanLookRules.Resolve"/>) on this rig: every skinned renderer's blend shapes by name
+        /// (the model's own, the own view's, what the wardrobe put on — made on the same model, they carry the same
+        /// shapes), the hair and the beard tinted their colour, the height. Call again after a wardrobe swap.
+        /// </summary>
+        public void ApplyLook(HumanLook look)
+        {
+            Look = look;
+            var hair = HumanLookRules.HairColour(look, out var c) ? new Color(c.r, c.g, c.b) : PresetHairColour;
+            var block = new MaterialPropertyBlock();
+            foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var mesh = r.sharedMesh;
+                if (mesh == null) continue;
+                for (int i = 0; i < mesh.blendShapeCount; i++)
+                    r.SetBlendShapeWeight(i, 100f * HumanLookRules.ShapeWeight(look, mesh.GetBlendShapeName(i)));
+                string slot = WardrobeRules.SlotOfPart(r.gameObject.name);
+                if (slot == "hair" || slot == "beard")
+                {
+                    r.GetPropertyBlock(block);
+                    block.SetColor("_BaseColor", hair);
+                    r.SetPropertyBlock(block);
+                }
+                else if (WardrobeRules.PartOf(r.gameObject.name) == "Sclera")
+                {
+                    r.GetPropertyBlock(block);
+                    block.SetColor(IrisColorId, HumanLookRules.EyeColour(look, out var e) ? new Color(e.r, e.g, e.b) : PresetIrisColour);
+                    r.SetPropertyBlock(block);
+                }
+                else if (WardrobeRules.PartOf(r.gameObject.name) == "AccentHead" || r == OwnSkin)
+                {
+                    // the skin's paint (Stealth/Skin): stubble, freckles, lips, the shadow round the eyes, one brow of the hair's colour
+                    r.GetPropertyBlock(block);
+                    int p = HumanLookRules.FirstPaint;
+                    block.SetVector(SkinAmountsId, new Vector4(HumanLookRules.Get(look, p), HumanLookRules.Get(look, p + 1), HumanLookRules.Get(look, p + 2), HumanLookRules.Get(look, p + 3)));
+                    int brow = look.Brow - 1;
+                    block.SetVector(SkinBrowsId, new Vector4(brow == 0 ? 1 : 0, brow == 1 ? 1 : 0, brow == 2 ? 1 : 0, brow == 3 ? 1 : 0));
+                    block.SetColor(BrowColorId, hair * 0.55f);
+                    block.SetColor(IrisColorId, new Color(0.62f, 0.62f, 0.62f));     // (the skin's blue is the scalp, not an iris)
+                    r.SetPropertyBlock(block);
+                }
+                else if (r.gameObject.name.StartsWith("Brows"))
+                {
+                    // the brows of hairs: the look's one of the four, the brows' colour
+                    r.enabled = r.gameObject.name == "Brows" + (look.Brow - 1);
+                    r.GetPropertyBlock(block);
+                    block.SetColor("_BaseColor", hair * 0.45f);
+                    r.SetPropertyBlock(block);
+                }
+            }
+            // (the height: the rig's root, which stands on the floor — scaled inside, round the model's own origin, the
+            // person floated off the floor or sank into it)
+            transform.localScale = Vector3.one * HumanLookRules.HeightScale(look);
+        }
+
         /// <summary>The held thing's anchor this rig carries in its right hand (another player's; null: nothing to place).</summary>
         [System.NonSerialized] public Transform Held;
         /// <summary>

@@ -17,13 +17,13 @@ namespace Stealth.EditorTools
     /// </summary>
     public static class HumanRigAudit
     {
-        const string Source = "Assets/_Game/Art/Models/Humans/human_sysadmin.fbx";
+        const string Source = "Assets/_Game/Art/Models/Humans/human_base.fbx";
         const string TempDir = "Assets/_HumanAudit";
         const string Truth = TempDir + "/human_truth.fbx";
         static string s_Game;
         /// <summary>The authored takes as numbers (under Assets): the test's reference.</summary>
         public const string ReferenceFile = "_Game/Tests/EditMode/HumanTakesReference.csv";
-        static readonly string[] People = { "backend", "qa", "sysadmin", "designer" };
+        static readonly string[] People = { "base" };   // (one model for every department: human.py base)
         static readonly float[] Moments = { 0.05f, 0.3f, 0.55f, 0.8f };
 
         [MenuItem("Stealth/Human Rig Audit")]

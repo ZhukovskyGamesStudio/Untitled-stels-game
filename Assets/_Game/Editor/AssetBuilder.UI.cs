@@ -1225,7 +1225,7 @@ namespace Stealth.EditorTools
             var bg = Img(main, UiPalette.Desk);
             bg.raycastTarget = true;
             Img(Stretch(main, "Vignette", -80f), UiPalette.DeskDeep.A(0.9f), S("Vignette"));
-            var (sheet, _) = Sheet(main, "Sheet", TopCenter, TopCenter, new Vector2(-190, -54), new Vector2(480, 600));
+            var (sheet, _) = Sheet(main, "Sheet", TopCenter, TopCenter, new Vector2(-190, -54), new Vector2(480, 640));
             sheet.localEulerAngles = new Vector3(0, 0, 0.6f);
             Clip(sheet, new Vector2(0, 0));
             var col = Column(main, "Column", new Vector2(-190, -84), 420);
@@ -1250,6 +1250,7 @@ namespace Stealth.EditorTools
             menu.Join.GetComponent<LayoutElement>().preferredWidth = 190;
             Spacer(col, 8);
             menu.NetStatus = ColumnText(col, "NetStatus", "", 14, 22, Face.Bold, color: UiPalette.Stamp);
+            menu.MainLook = ButtonIn(e, col, "Look", L("menu.look"), 30);
             menu.MainSettings = ButtonIn(e, col, "Settings", L("menu.settings"), 30);
             menu.MainControls = ButtonIn(e, col, "Controls", L("controls.title"), 30);
             menu.Quit = ButtonIn(e, col, "Quit", L("menu.quit"), 30);
@@ -1330,6 +1331,7 @@ namespace Stealth.EditorTools
 
             pause.gameObject.SetActive(false);
             settings.gameObject.SetActive(false);
+            BuildLookPage(e, menu, root.transform);
             BuildStudioSplash(root.transform);
             return root;
         }

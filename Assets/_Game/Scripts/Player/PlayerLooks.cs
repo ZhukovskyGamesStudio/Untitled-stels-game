@@ -83,7 +83,7 @@ namespace Stealth.Player
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             {
                 if (!PartColor(r.gameObject.name, slot, department, out var c)) continue;
-                block.Clear();
+                r.GetPropertyBlock(block);                                  // (its own colour only: the skin's paint stays — HumanRig.ApplyLook)
                 block.SetColor("_BaseColor", c);
                 r.SetPropertyBlock(block);
             }

@@ -29,7 +29,7 @@ namespace Stealth.EditorTools
     public static class HumanReferenceSheet
     {
         const string Library = "Assets/_Game/Art/External/Animations";
-        const string OurTakes = "Assets/_Game/Art/Models/Humans/human_sysadmin.fbx";
+        const string OurTakes = "Assets/_Game/Art/Models/Humans/human_base.fbx";
         const int Width = 420, Height = 560;
         static readonly float[] Moments = { 0f, 0.25f, 0.5f, 0.75f };
         static readonly string[] Rows = { "mannequin", "ours_their_clip", "ours_our_take" };

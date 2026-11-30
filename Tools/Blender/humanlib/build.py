@@ -25,6 +25,7 @@ class Piece:
         self.slot = None                # the wardrobe slot of an item's piece (None: the body); the game part is "<part>.<slot>"
         self.own_uv = False             # its UVs are its own (hair cards on the strand texture): not unwrapped, packed or baked
         self.angle = angle              # the unwrap's angle between faces of one island (a curled finger folds onto itself at 66°)
+        self.ao_alone = False           # its occlusion from itself only (an eyeball: the socket and lids round it darkened the white)
         self.fine = fine                # nearer passes over the first (one reach or several, far to near): where one finds the sculpt it wins
 
 
@@ -39,6 +40,15 @@ def paint(obj, rgb, smooth):
     for name, data in (("Col", np.concatenate([rgb, np.ones((n, 1))], 1)), ("Gloss", np.concatenate([np.repeat(smooth[:, None], 3, 1), np.ones((n, 1))], 1))):
         attr = me.color_attributes.get(name) or me.color_attributes.new(name, "FLOAT_COLOR", "POINT")
         attr.data.foreach_set("color", data.astype(np.float32).ravel())
+
+
+def paint_attribute(obj, name, rgb):
+    """A colour attribute of its own on a dense mesh (masks baked by bake(extra=…)), RGB per vertex."""
+    me = obj.data
+    n = len(me.vertices)
+    rgb = np.clip(np.broadcast_to(np.asarray(rgb, float), (n, 3)), 0, 1)
+    attr = me.color_attributes.get(name) or me.color_attributes.new(name, "FLOAT_COLOR", "POINT")
+    attr.data.foreach_set("color", np.concatenate([rgb, np.ones((n, 1))], 1).astype(np.float32).ravel())
 
 
 def normals_of(obj):
@@ -212,10 +222,11 @@ def _emit_material(attribute):
     return mat
 
 
-def bake(pieces, size, path, name, ray=0.012, ao_samples=24, margin=6):
+def bake(pieces, size, path, name, ray=0.012, ao_samples=24, margin=6, extra=()):
     """Bakes every piece's dense sculpt onto its game mesh into one atlas and writes <path>/<name>_base.png (the painted
     colour with a share of the occlusion in it), _normal.png (tangent space, OpenGL) and _mask.png (G occlusion,
-    A smoothness: URP's metallic-gloss and occlusion maps in one)."""
+    A smoothness: URP's metallic-gloss and occlusion maps in one). `extra`: more colour attributes of the sculpts, each
+    baked as it is into <name>_<attribute in lower case>.png (the skin's paint masks; a piece without it bakes black)."""
     s = bpy.context.scene
     s.render.engine = "CYCLES"
     s.cycles.device = "CPU"
@@ -233,8 +244,11 @@ def bake(pieces, size, path, name, ray=0.012, ao_samples=24, margin=6):
     bk.normal_space = "TANGENT"
     imgs = {"normal": _image(name + "_normal", size, True, (0.5, 0.5, 1, 1)), "col": _image(name + "_col", size, False, (0.5, 0.5, 0.5, 1)),
             "ao": _image(name + "_ao", size, True, (1, 1, 1, 1)), "gloss": _image(name + "_gloss", size, True, (0.3, 0.3, 0.3, 1))}
+    for a in extra:
+        imgs[a] = _image(name + "_" + a.lower(), size, True, (0, 0, 0, 1))
     target, node = _bake_material(imgs["normal"])
     emit_col, emit_gloss = _emit_material("Col"), _emit_material("Gloss")
+    emit_extra = {a: _emit_material(a) for a in extra}
     los = [p.lo for p in pieces]
     for o in los:
         o.data.materials.clear()
@@ -248,29 +262,36 @@ def bake(pieces, size, path, name, ray=0.012, ao_samples=24, margin=6):
     # pass, then the near one over it — where the near one finds the sculpt it wins
     fines = lambda p: list(p.fine) if isinstance(p.fine, (list, tuple)) else ([p.fine] if p.fine else [])
     passes = [(p, r) for p in pieces for r in [p.ray or ray] + fines(p)]
+    # everything else in the scene (hair cards, the brows of hairs) is no sculpt: its occlusion baked into the skin
+    # was a hair-shaped shadow painted on the forehead under every style
+    others = [o for o in s.objects if o.type == "MESH" and o not in los and o not in his and not o.hide_render]
+    for o in others:
+        o.hide_render = True
     for p, reach in passes:
         srcs = p.hi if isinstance(p.hi, (list, tuple)) else [p.hi]
         bk.cage_extrusion = reach
         bk.max_ray_distance = reach * 2
         for o in los:
             o.hide_render = o is not p.lo                      # the other game meshes neither catch nor block rays
-        for kind, mat, samples in (("normal", plain, 1), ("col", emit_col, 1), ("gloss", emit_gloss, 1), ("ao", plain, ao_samples)):
+        for kind, mat, samples in [("normal", plain, 1), ("col", emit_col, 1), ("gloss", emit_gloss, 1), ("ao", plain, ao_samples)] + [(a, m, 1) for a, m in emit_extra.items()]:
             node.image = imgs[kind]
             s.cycles.samples = samples
             for h in his:
                 h.data.materials.clear()
                 h.data.materials.append(mat)
-                h.hide_render = False if kind == "ao" else h not in srcs      # occlusion sees every sculpt; the rest only its own
+                h.hide_render = (h not in srcs) if (kind != "ao" or p.ao_alone) else False   # occlusion sees every sculpt; the rest only its own
             bpy.ops.object.select_all(action="DESELECT")
             for h in srcs:
                 h.hide_render = False
                 h.select_set(True)
             p.lo.select_set(True)
             bpy.context.view_layer.objects.active = p.lo
-            bpy.ops.object.bake(type={"normal": "NORMAL", "col": "EMIT", "gloss": "EMIT", "ao": "AO"}[kind])
+            bpy.ops.object.bake(type={"normal": "NORMAL", "ao": "AO"}.get(kind, "EMIT"))
     for o in los:
         o.hide_render = False
         o.data.materials.clear()
+    for o in others:
+        o.hide_render = False
 
     def px(img):
         a = np.empty(size * size * 4, np.float32)
@@ -298,9 +319,19 @@ def bake(pieces, size, path, name, ray=0.012, ao_samples=24, margin=6):
         img.file_format = "PNG"
         img.save()
         out[suffix] = img
+    for a in extra:
+        data = px(imgs[a]).copy()
+        data[..., 3] = 1
+        img = bpy.data.images.new(f"{name}_{a.lower()}_out", size, size, alpha=False)
+        img.colorspace_settings.name = "Non-Color"
+        img.pixels.foreach_set(data.ravel())
+        img.filepath_raw = os.path.join(path, f"{name}_{a.lower()}.png")
+        img.file_format = "PNG"
+        img.save()
+        out[a.lower()] = img
     for img in imgs.values():
         bpy.data.images.remove(img)
-    for m in (target, emit_col, emit_gloss, plain):
+    for m in (target, emit_col, emit_gloss, plain, *emit_extra.values()):
         bpy.data.materials.remove(m)
     return out
 

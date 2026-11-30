@@ -45,7 +45,7 @@ class Face:
     folds: float = 0.3          # the creases from the nose to the mouth's corners (age)
     ear: float = 1.0
     neck: float = 1.0
-    female: bool = False
+    female: float = 0.0         # 0 a man's forms … 1 a woman's (a float: the character editor's slider runs between them)
     # the face's own crookedness, each about -1 … 1 (no face is its own mirror image): one eye higher, the mouth's line
     # tilted, the nose leaning to a side, the jaw shifted to a side, one eye less open, one ear higher
     asym: tuple = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
@@ -100,14 +100,16 @@ def _slit(q, f: Face, flat=False):
     d = q - np.array((e[0], e[1], e[2] - 0.0017))
     c, s = math.cos(f.eye_tilt), math.sin(f.eye_tilt)
     x, z = d[..., 0] * c + d[..., 2] * s, d[..., 2] * c - d[..., 0] * s
-    w, hu, hl = 0.0162 * f.eye_size, 0.0058 * f.eye_size * f.eye_open * (1 - 0.38 * f.lid), 0.0043 * f.eye_size * f.eye_open
+    w, hu, hl = 0.0162 * f.eye_size, 0.0060 * f.eye_size * f.eye_open * (1 - 0.38 * f.lid), 0.0047 * f.eye_size * f.eye_open
     ru, rl = (w * w + hu * hu) / (2 * hu), (w * w + hl * hl) / (2 * hl)
     lens = np.maximum(np.hypot(x, z - (hu - ru)) - ru, np.hypot(x, z + (hl - rl)) - rl)
     if flat:
         return lens
     # bored only in front of the ball and of a floor 6 mm before its centre: the almond is wider than the ball, and a bore
     # straight through left black holes in the corners — now the corners are shallow pockets (the caruncle is painted in)
-    ball = (EYE_R - 0.0004) - np.linalg.norm(q - e, axis=-1)
+    # (its floor 1.2 mm under the ball's surface: at 0.4 mm the game's cut-down lids and the game's coarser ball let the
+    # skin through the white in patches)
+    ball = (EYE_R - 0.0012) - np.linalg.norm(q - e, axis=-1)
     floor = q[..., 1] - (e[1] - 0.006)
     return np.maximum(np.maximum(lens, ball), np.maximum(floor, -0.025 - (q[..., 1] - e[1])))
 
@@ -168,8 +170,7 @@ def _shell(q, f: Face):
     lower = lower * lower * (3 - 2 * lower)
     w = _curve(zz, _HZ, _HW, 0.016) * (1 + (f.skull_w - 1) * upper + (f.jaw_w - 1) * 0.8 * lower + (f.face_w - 1) * (1 - upper) * (1 - lower))
     # a woman's forehead stands upright and round over the brows; a man's leans back from them
-    if f.female:
-        front = front - 0.005 * gauss(zz - 0.075, 0.028) + 0.006 * gauss(zz - 0.026, 0.012)       # (no brow's shelf at all)
+    front = front + float(f.female) * (-0.005 * gauss(zz - 0.075, 0.028) + 0.006 * gauss(zz - 0.026, 0.012))   # (no brow's shelf at all)
     front = front - f.forehead * gauss(zz - 0.065, 0.035) - f.chin_fwd * gauss(zz + 0.095, 0.014)
     e = _curve(zz, _HZ, _HE, 0.020) + 0.5 * f.jaw_sq * lower
     yc, hd = (front + back) * 0.5, np.maximum((back - front) * 0.5, 1e-4)
@@ -216,7 +217,7 @@ def head(p, f: Face, creases=True, straight=False):
     # the nose: the bridge from between the eyes down to the tip, the tip, the wings, the nostrils
     tip = np.array((0.0, -0.1025 - 0.0115 * f.nose_out, -0.008 - 0.0235 * f.nose_len + f.nose_up))
     root = np.array((0.0, -0.0825, 0.012))
-    slight = 0.86 if f.female else 1.0                                                      # a woman's nose: a slighter bridge and tip
+    slight = 1.0 - 0.14 * float(f.female)                                                     # a woman's nose: a slighter bridge and tip
     d = smin(d, cone(q, root, tip, 0.0040 * slight, 0.0056 * slight), 0.013)
     d = smin(d, ell(q, (0, tip[1] + 0.025, (root[2] + 2 * tip[2]) / 3), (0.0108 * f.nose_w, 0.011, 0.020 * f.nose_len)), 0.022)   # its sides sloping to the cheeks
     if f.nose_hump:
@@ -439,7 +440,7 @@ def hair(p, f: Face, style: str):
         return d
     if style == "bun":
         t = 0.007 + 0.004 * np.clip((z - 0.02) / 0.07, 0, 1)
-        d = lying(t, _face_cut(q, f, 0.006, -0.010), 0.036, 0.0014)
+        d = lying(t, _face_cut(q, f, -0.008, -0.003), 0.036, 0.0014)   # (the hairline of a head, and a centimetre lower than a fringe's: combed back flat, hair that starts where the skull turns over is not seen from the front — a bare dome; a centimetre back at the temples — made under a beret — it had bald corners too)
         d = smin(d, ell(p, (0, 0.100, 0.010), (0.034, 0.030, 0.032)) + 0.0016 * (1 - locks), 0.014)   # the knot
         return smax(d, -ear_hole, 0.003)
     raise ValueError(style)
@@ -536,32 +537,39 @@ PEOPLE = {
     # tilted up; each crooked in its own way (asym).
     # the backend developer: a lean long face, a long nose with a hump, deep-set tired eyes, two days of stubble
     "backend": Person(Face(skull_w=0.97, face_w=0.90, face_len=1.14, jaw_w=0.90, jaw_sq=0.35, chin_w=0.95, chin_fwd=0.003, cheekbone=1.0, cheek=0.90,
-                           brow=1.15, eye_deep=0.0022, eye_size=0.98, eye_open=0.86, eye_tilt=0.02, eye_gap=0.97, lid=0.45,
+                           brow=1.15, eye_deep=0.0022, eye_size=0.98, eye_open=0.80, eye_tilt=0.0, eye_gap=0.97, lid=0.55,
                            nose_len=1.14, nose_out=1.14, nose_hump=0.0024, nose_w=0.93, lips=0.72, mouth_w=1.0, folds=0.22,
                            asym=(0.8, -0.6, 1.0, 0.5, 0.7, -0.6)),
                       "messy", (0.10, 0.075, 0.06), (0.30, 0.22, 0.13), stubble=0.8, brow_thick=1.0, eye_shadow=0.45,
                       brow_arch=0.45, brow_peak=0.5, brow_slant=0.0005, brow_len=1.0),                # straight, low
     # the QA engineer: a round small face, a short turned-up nose, big round eyes set a little low, freckles
     "qa": Person(Face(skull_w=0.96, face_w=1.02, face_len=0.88, jaw_w=0.97, jaw_sq=0.2, chin_w=0.92, cheekbone=0.85, cheek=1.3, brow=0.3,
-                      forehead=0.003, eye_size=1.14, eye_open=1.14, eye_tilt=0.09, eye_gap=0.98, eye_z=-0.0015,
+                      forehead=0.003, eye_size=1.20, eye_open=1.28, eye_tilt=0.06, eye_gap=0.98, eye_z=-0.0015,
                       nose_len=0.84, nose_w=0.92, nose_out=0.84, nose_up=0.0030, lips=1.10, mouth_w=0.92, smile=0.0012, folds=0.0, ear=0.94,
                       neck=0.86, female=True, asym=(0.5, 0.7, -0.4, 0.3, -0.8, 0.5)),
                  "bob", (0.19, 0.085, 0.04), (0.20, 0.42, 0.30), brow_thick=0.72, lip_colour=0.75, freckles=0.6, eye_shadow=0.1,
                  brow_arch=1.5, brow_peak=0.45, brow_slant=0.0, brow_len=0.92),                       # a high round arc, short
     # the sysadmin: a broad short square head, small wide-set eyes under heavy lids, a wide nose, a wide mouth
     "sysadmin": Person(Face(skull_w=1.07, face_w=1.12, face_len=0.94, jaw_w=1.20, jaw_sq=1.0, chin_w=1.3, cheekbone=0.95, cheek=1.25, brow=1.35,
-                            eye_size=0.90, eye_open=0.82, eye_tilt=-0.03, eye_deep=0.0015, eye_gap=1.06, lid=0.8,
+                            eye_size=0.86, eye_open=0.68, eye_tilt=-0.08, eye_deep=0.0015, eye_gap=1.06, lid=0.95,
                             nose_w=1.25, nose_len=0.94, nose_out=0.96, lips=0.84, mouth_w=1.08, folds=0.3, ear=1.06, neck=1.12,
                             asym=(-0.6, 0.9, -0.7, -0.8, -0.5, 0.7)),
                        "buzz", (0.33, 0.20, 0.11), (0.25, 0.38, 0.52), beard=True, brow_thick=1.25, eye_shadow=0.3,
                        brow_arch=0.3, brow_peak=0.35, brow_slant=-0.0022, brow_len=1.06),             # heavy, flat, falling outwards
     # the designer: a heart — a broad forehead and cheekbones, a narrow jaw, a pointed chin —, long eyes tilted up, full lips
     "designer": Person(Face(skull_w=0.95, face_w=1.0, face_len=0.96, jaw_w=0.80, jaw_sq=0.0, chin_w=0.74, chin_fwd=0.001, cheekbone=1.08, cheek=1.0,
-                            brow=0.35, forehead=0.003, eye_size=1.08, eye_open=0.90, eye_tilt=0.20, eye_gap=1.03, eye_z=0.001,
+                            brow=0.35, forehead=0.003, eye_size=1.10, eye_open=0.84, eye_tilt=0.30, eye_gap=1.03, eye_z=0.001,
                             nose_len=0.95, nose_w=0.78, nose_out=0.84, nose_up=0.0012, lips=1.35, mouth_w=1.02, folds=0.0, ear=0.92,
                             neck=0.84, female=True, asym=(-0.7, -0.5, 0.5, -0.4, 0.6, -0.5)),
                        "bun", (0.045, 0.04, 0.045), (0.16, 0.11, 0.07), brow_thick=0.78, lip_colour=1.0, eye_shadow=0.15,
                        brow_arch=0.9, brow_peak=0.70, brow_slant=0.0040, brow_len=1.04),              # rising to a peak far out, an angled brow
+    # the one person every player is made of (the character editor's base: humanlib/morph.py makes a blend shape of
+    # every parameter, the four above are presets of them): the neutral head, a little crooked, hair and beard baked
+    # light and neutral — the game tints them the player's colour (HumanRig.ApplyLook)
+    # (its skin clean: no brows, stubble, freckles or shadows — the game lays those per player from baked masks,
+    # human.paint_head_masks and the Stealth/Skin shader)
+    "base": Person(Face(asym=(0.4, -0.3, 0.4, 0.2, 0.3, -0.3)), "messy", (0.80, 0.80, 0.80), (0.30, 0.26, 0.20), stubble=0.0,
+                   brow_colour=(0.07, 0.055, 0.045), brow_thick=0.0, eye_shadow=0.0, lip_colour=0.2),
 }
 # the station scientist of the old S16 look: a plain neutral man
 PEOPLE["scientist"] = Person(Face(), "crop", (0.16, 0.12, 0.09), (0.3, 0.3, 0.25), stubble=0.4)

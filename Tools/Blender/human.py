@@ -25,7 +25,7 @@ How a figure is made (Tools/Blender/humanlib):
 Parts (the game's renderers; PlayerLooks.PartColor tints by the name's start):
   BodyClothes  the department's garment (hoodie, shirt, vest, jumper)      — tinted the department's colour
   AccentHead   head, neck, hands                                           — tinted the player's skin tone
-  AccentBand   armband, lanyard / scarf / cable                            — tinted the team colour
+  AccentBand   lanyard / cable                                             — tinted the team colour
   EyeDetails   headphones, glasses, belt                                   — tinted dark
   Sclera       the eyes                                                    — its own colours
   Outfit       trousers, shoes, hair, beard, everything of its own colour  — its own colours
@@ -42,7 +42,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from humanlib import arm, anim, body, build, cards, clothes, cloth, face, sdf, trunk, view  # noqa: E402
+from humanlib import arm, anim, body, build, cache, cards, clothes, cloth, face, morph, sdf, trunk, view  # noqa: E402
 from humanlib.body import Build, J  # noqa: E402
 from humanlib.build import Piece  # noqa: E402
 from humanlib.sdf import cone, ell, gauss, smax, smin, win  # noqa: E402
@@ -72,6 +72,7 @@ BUILDS = {
     "sysadmin": Build(shoulders=1.08, chest=1.10, waist=1.28, belly=0.065, hips=1.10, limbs=1.14, neck=1.12, soft=0.7),
     "designer": Build(shoulders=0.87, chest=0.86, waist=0.76, hips=1.05, limbs=0.80, neck=0.88, bust=0.006, soft=0.5),
     "scientist": Build(),
+    "base": Build(),
 }
 # what each wears: the top's cut, trousers and shoes (colours are linear RGB)
 OUTFITS = {
@@ -203,13 +204,21 @@ def mirrored(obj, name):
     pts[:, 0] *= -1
     sdf.set_points(o, pts)
     o.data.flip_normals()
+    if obj.name in morph.FIELDS:                       # (the editor's shapes lay the copy on its own field: the original's, mirrored)
+        morph.FIELDS[name] = lambda p, g=morph.FIELDS[obj.name]: g(np.asarray(p, float) * np.array((-1.0, 1.0, 1.0)))
     return o
 
 
 def sculpt(name, f, lo, hi, h, mirror=False):
     t = time.time()
-    o = sdf.mesh(name, f, lo, hi, h * K, mirror=mirror)
-    sdf.keep_biggest(o)
+
+    def make():
+        o = sdf.mesh(name, f, lo, hi, h * K, mirror=mirror)
+        sdf.keep_biggest(o)
+        return o
+    # (from the disk cache when the field still answers as it did: humanlib/cache.py — a rebuild remakes what changed)
+    o = cache.sculpt(f"{WHO}|{ITEM_ARG}|{name}|{tuple(lo)}|{tuple(hi)}|{h * K}|{mirror}", name, f, lo, hi, make)
+    morph.FIELDS[o.name] = f                                            # (the character editor's shapes are made on it: humanlib/morph.py)
     print(f"SCULPT {name}: {len(o.data.vertices)} verts, {time.time() - t:.1f} s")
     return o
 
@@ -228,16 +237,22 @@ class Who:
         style = self.person.hair
         self.hair_f = lambda p: face.hair(H(p), f, style) * HEAD_S             # their own hair (what a head torch's band lies on)
 
+    HEAD_C, HEAD_S = HEAD_C, HEAD_S
+
+    def eye_centre(self, s):
+        """Where an eye's ball is on the body (s: +1 the left, -1 the right), by the face as it is now."""
+        return HEAD_C + face.eye_at(self.f, s) * HEAD_S
+
 
 # The wardrobe: every item a slot and the outfit (OUTFITS) whose cut and colours it has; made for any person's build.
-# Things that lie on a garment come with it (the armband, a hood and its strings, a lanyard and badge, a scarf; a belt and
+# Things that lie on a garment come with it (a hood and its strings, a lanyard and badge; a belt and
 # a cable coil with the trousers). Hair, a beard and what sits on the head are made on the wearer's own head.
 ITEMS = {
     "hoodie": ("top", "backend"), "shirt": ("top", "qa"), "vest": ("top", "sysadmin"), "jumper": ("top", "designer"),
     "jeans": ("bottom", "backend"), "slacks": ("bottom", "qa"), "cargo": ("bottom", "sysadmin"), "wide": ("bottom", "designer"),
     "sneakers": ("feet", "backend"), "flats": ("feet", "qa"), "boots": ("feet", "sysadmin"), "red_sneakers": ("feet", "designer"),
-    "messy": ("hair", None), "bob": ("hair", None), "buzz": ("hair", None), "bun": ("hair", None),
-    "beard": ("beard", None),
+    "messy": ("hair", None), "crop": ("hair", None), "bob": ("hair", None), "buzz": ("hair", None), "bun": ("hair", None),
+    "beard": ("beard", None), "stubble": ("beard", None),
     "headphones": ("head", None), "torch": ("head", None), "beret": ("head", None),
     "glasses": ("eyes", None),
 }
@@ -247,13 +262,18 @@ DEFAULTS = {
     "qa": ["shirt", "slacks", "flats", "bob", "glasses"],
     "sysadmin": ["vest", "cargo", "boots", "buzz", "beard", "torch"],
     "designer": ["jumper", "wide", "red_sneakers", "bun", "beret"],
+    "base": ["hoodie", "jeans", "sneakers", "messy"],              # (the one model of the game: each department dresses it, HumanWardrobe)
 }
+# how tall each of the four is, a share of the sculpt's 1.80 m: their presets' height slider (HumanLookRules.HeightRange)
+HEIGHTS = {"backend": 1.015, "qa": 0.93, "sysadmin": 0.985, "designer": 0.955}
+HEIGHT_RANGE = 0.07
 
 
 def figure(who, items=None, body_too=True):
     """Sculpts and paints the pieces of a person: the body (head, hands with the forearms, eyes) and the items — their
     own outfit by default. [Piece], every item's pieces with its slot."""
-    c = Who(who)
+    global CURRENT
+    c = CURRENT = Who(who)
     items = DEFAULTS[who] if items is None else items
     pieces = body_pieces(c) if body_too else []
     for name in items:
@@ -278,6 +298,8 @@ def body_pieces(c):
     hd = sculpt("head", skin_f, (-0.116, -0.15, 1.39), (0.116, 0.14, 1.82), 0.0013)      # (both halves: no face is its own mirror image — face.skew)
     rgb, gloss = paint_head(H(sdf.points_of(hd)), person)
     build.paint(hd, rgb, gloss)
+    for name, m in zip(PAINTS, paint_head_masks(H(sdf.points_of(hd)), person)):
+        build.paint_attribute(hd, name, m)                         # (the skin's paint masks: Stealth/Skin lays them per player)
 
     def keep_face(pts):
         p = H(pts)
@@ -299,6 +321,8 @@ def body_pieces(c):
     hand = sculpt("hand.L", lambda p: clothes.forearm_skin(p, b, f.female, 0.36), W + (-0.21, -0.12, -0.20), W + (0.14, 0.12, 0.26), 0.0012)
     hp = sdf.points_of(hand)
     build.paint(hand, *paint_hand(hp, build.normals_of(hand)))
+    for name in PAINTS:
+        build.paint_attribute(hand, name, 0.0)
     hand_r = mirrored(hand, "hand.R")
 
     def keep_fingers(pts):
@@ -310,73 +334,209 @@ def body_pieces(c):
         # (from 3.5 mm off a finger's side the ray starts inside the next finger — the gap is 2–3 mm — and bakes that one:
         # light blotches between the fingers; the 1.5 mm pass finds the finger's own skin, the game mesh is within 1 mm of it)
 
+    pieces += brow_pieces(c, hd)
     e = face.eye_centre(f)
     for s, sd in ((1, "L"), (-1, "R")):
         cen = HEAD_C + face.eye_at(f, s) * HEAD_S
         eye = eyeball(f"eye.{sd}", cen, 48, 24)
         build.paint(eye, *paint_eye((sdf.points_of(eye) - cen) / HEAD_S, person))
+        for name in PAINTS[:2]:
+            build.paint_attribute(eye, name, 0.0)
+        build.paint_attribute(eye, PAINTS[2], np.stack([np.zeros(len(eye.data.vertices))] * 2 + [iris_mask((sdf.points_of(eye) - cen) / HEAD_S)], 1))
         p = Piece(eye.name, "Sclera", "skin", eye, 0, ["head"], texel=2.2)
-        p.lo = eyeball(f"eye.{sd}_lo", cen, 14, 8)
+        p.ao_alone = True
+        p.lo = eyeball(f"eye.{sd}_lo", cen, 20, 12, outside=True)
         pieces.append(p)
     return pieces
 
 
 # --------------------------------------------------------------------------- the items
 
-# hair cards of a style: length, segments, width, depth of the deepest layer, coverage (cards over a spot), how near the
-# skin they stop, how far their tips stand off (a buzz cut has none: no locks to show, the grain painted on its mass does)
+# hair cards of a style: length, segments, width, coverage (cards over a spot, all layers), how near the skin they stop,
+# how far their tips stand off
 CARDS = {
-    "messy": (0.050, 6, 0.009, 0.0010, 2.8, 0.0012, 0.0042),
-    "crop": (0.032, 4, 0.008, 0.0010, 2.8, 0.0012, 0.0030),
-    "bob": (0.110, 8, 0.012, 0.0012, 2.8, 0.0012, 0.0025),
-    "bun": (0.080, 7, 0.010, 0.0010, 2.8, 0.0012, 0.0015),
-    "beard": (0.012, 3, 0.0022, 0.0006, 1.3, 0.0004, 0.0040),
+    "messy": (0.050, 6, 0.006, 7.0, 0.0010, 0.0040),
+    "crop": (0.030, 4, 0.0055, 7.0, 0.0010, 0.0028),
+    "bob": (0.110, 8, 0.0075, 6.0, 0.0010, 0.0022),
+    "bun": (0.080, 7, 0.007, 6.5, 0.0010, 0.0014),
+    "buzz": (0.016, 2, 0.0095, 3.0, 0.0006, 0.0006),          # (cards lying flat: fewer and larger, the hairs on them short)
+    "beard": (0.018, 3, 0.0038, 7.0, 0.0003, 0.0022),
+    "stubble": (0.0060, 2, 0.0065, 3.0, 0.0002, 0.0002),      # (drawn blended: a few hairs a card, cards over one another)
 }
+# how a style's cards are cut and lit: the taper to the tip, how round across (cards.mesh) — short hair lies flat and
+# ends in the texture's ragged tips (pointed and rounded, every card of a buzz cut and a beard was a tooth, a scale)
+ROOT_LENGTH = 0.025        # the roots' cards are no longer (two segments each: a longer one cut across the skull's curve, and a long style combed back was thin for centimetres from its hairline)
+ROOT_COVER = {"buzz": 4.0}          # how many times over the roots' layer covers the skin (2.4: a buzz cut, nothing over its roots, showed cracks of skin)
+CARD_SHAPE = {"buzz": (0.25, 0.25), "beard": (0.45, 0.35), "stubble": (0.10, 0.0)}
+# the layers of cards, from the scalp out (no sculpted mass under them: the cards are the hair): how deep in the hair's
+# own thickness over the skin (0 its outer surface, 1 the skin), the cards' width, their kind (the texture's columns),
+# their share of the coverage, of the tip's lift and of the length
+LAYERS = [
+    # the roots: short dense hairs flat on the skin over all the scalp — as real hair is densest at its roots (the long
+    # cards part, fan out and stop at the hairline: the skin showed between them, and nothing may be painted there)
+    ((0.97, 1.00), 1.7, "fuzz", 0.45, 0.0, 0.50),                # (narrow and long: short wide ones were scales; fuzz — ragged at the root too: the dense column's roots lined a hairline combed back with bricks)
+    ((0.82, 0.97), 2.6, "dense", 0.50, 0.0, 1.0),               # (down at the skin, wide: nothing painted under the hair)
+    ((0.40, 0.80), 1.2, "clump", 0.30, 0.15, 1.0),
+    ((0.00, 0.30), 0.9, "clump", 0.26, 0.5, 1.05),
+    ((0.00, 0.10), 0.55, "loose", 0.05, 0.6, 1.0),               # (over the surface and lifted they were a cage of wires round the head, through the headphones' band)
+]
+SHORT = [((0.97, 1.0), 1.0, "fuzz", 1.0, 0.3, 1.0)]     # a buzz cut: one roots' layer of short hairs (the fine column thinned to crumbs in the game, the dense one's pointed cards were scales)
+# a beard: fuzz at the skin, fuzz over it, fine wisps on top and past its outline
+BEARD = [((0.97, 1.0), 1.6, "fuzz", 0.45, 0.0, 0.6), ((0.30, 0.80), 1.3, "fuzz", 0.50, 0.3, 1.0), ((0.00, 0.20), 0.8, "fine", 0.25, 1.0, 1.0)]
+# triangles a style's cards may take at most (the layers' cards are cut down in proportion to fit)
+CARD_BUDGET = {"beard": 14000, "stubble": 8000}
+HAIR_BUDGET = 26000
 
 
-def hair_cards(name, style, volume, skin, base, cut=None, seed=0):
-    """The cards of a style over its sculpted mass (`base`, the roots are spread over it): a Piece of the part "Hair"
-    with its own UVs on the strand texture (not baked)."""
-    length, segments, width, depth, coverage, stop, tip = CARDS[style]
+def hair_cards(name, style, volume, skin, base, cut=None, seed=0, layers=None, press=None):
+    """The cards of a style (`base`, the style's sculpted volume, only says where the roots are — it is not shown): layer
+    by layer from the scalp out (LAYERS), each card at its own depth in the hair's thickness there; a Piece of the part
+    "Hair" with its own UVs on the strand texture (not baked)."""
+    # `press(spines) → (spines, hidden)`: a hat on the finished hair — where it presses the cards to and which of them
+    # are wholly under it (not made)
+    length, segments, width, coverage, stop, tip = CARDS[style]
+    layers = layers or (SHORT if style == "buzz" else LAYERS)
     rng = np.random.default_rng(1234 + seed)
     keep = lambda pts, nrm: (skin(pts) > stop * 0.5) & (np.ones(len(pts), bool) if cut is None else cut(pts) > 0.002)
     _, _, area = cards.roots_on(base, keep, 1, rng)
-    count = int(min(1500, coverage * area / (width * length * 0.8)))
-    roots, _, _ = cards.roots_on(base, keep, max(count, 1), rng)
-    spine, normals, n, widths = cards.grow(volume, skin, roots, cards.flow_of(style, H), length, segments, width, depth, rng, stop=stop, cut=cut)
-    obj = cards.mesh(name, spine, normals, n, widths, rng, tip_lift=tip, v_from=0.5 if style == "beard" else 0.0)
+    wanted = [share * coverage * area / (width * wk * length * lk * 0.8) for (_, wk, _, share, _, lk) in layers]
+    # the roots' layer is not cut to fit: it is what keeps the skin from showing (each over the skin ~2.4 times — a card
+    # tapers and its hairs thin out to the tip, about 0.55 of its strip covers), two segments each; the rest share what is left
+    rooted = [(lo >= 0.97) for ((lo, _), *_r) in layers]
+    root_len = lambda lk: min(length * lk, ROOT_LENGTH)
+    wanted = [ROOT_COVER.get(style, 2.4) * area / (width * wk * root_len(lk) * 0.55) if r else w for r, w, (_, wk, _, _, _, lk) in zip(rooted, wanted, layers)]
+    root_tris = sum(4 * w for r, w in zip(rooted, wanted) if r)
+    fit = min(1.0, max(0.0, CARD_BUDGET.get(style, HAIR_BUDGET) - root_tris) / max(1.0, 2 * segments * sum(w for r, w in zip(rooted, wanted) if not r)))
+    parts = []
+    only = os.environ.get("HAIR_LAYERS")          # (the stand: HAIR_LAYERS=0,1 — only these layers, to see what each covers)
+    for li, (((lo, hi), wk, kind, share, tk, lk), want) in enumerate(zip(layers, wanted)):
+        count = int(want if lo >= 0.97 else want * fit)
+        if count < 1 or (only and str(li) not in only.split(",")):
+            continue
+        if lo >= 0.97 or style == "stubble":
+            # (the roots' layer: spread evenly — at random they bunched and the skin showed between the bunches)
+            cand, _, _ = cards.roots_on(base, keep, count * 5, rng)
+            roots = cards.even(cand, count, area, rng)
+        else:
+            roots, _, _ = cards.roots_on(base, keep, count, rng)
+        thick = np.maximum(skin(roots) - 0.0006, 0.0)                  # the hair's thickness over the skin at each root
+        frac = rng.uniform(lo, hi, len(roots))
+        hold = cut
+        if lo >= 0.6:
+            # the layers next to the scalp lie at a height over the skin itself (deep in the hair's volume its field is
+            # rough: laid on it, the inner cards stopped half way and the scalp showed)
+            guide, layer = skin, -np.maximum((1 - frac) * thick, stop + 0.0004)    # (over the stop, or a card dies at once)
+            # ...but only where there is hair: led by the skin they went on past the hairline, wide flat strips over the
+            # forehead and the cheeks
+            # (not the roots' layer: short, it does not reach past the hairline, and so held the crown went bare)
+            if lo < 0.97:
+                hold = (lambda q: 0.0012 - volume(q)) if cut is None else (lambda q: np.minimum(cut(q), 0.0012 - volume(q)))
+        else:
+            guide, layer = volume, frac * thick
+        flow = cards.flow_of(style, H)
+        # over the face the hair is combed: no strays at odds, tips down on it (at random there they read as sticks)
+        q = H(roots)
+        front = np.clip((-q[:, 1] - 0.02) / 0.05, 0, 1) * np.clip((0.115 - q[:, 2]) / 0.05, 0, 1)
+        calm = 1.0 - 0.8 * front
+        if lo >= 0.97:
+            # (each root's card moved half its length back against the combing, so it lies over its root: out of a whorl
+            # the cards only fanned away, and its centre stayed bare)
+            # (but not out of the hair: at the hairline of a style combed back the roots' cards started on the bare
+            # forehead — a row of bricks along the hairline)
+            inside = (lambda q: 0.0008 - volume(q)) if hold is None else (lambda q: np.minimum(hold(q), 0.0008 - volume(q)))
+            sp, _, cn, _ = cards.grow(guide, skin, roots, lambda p: -flow(p), root_len(lk) * 0.5, 1, width, 0.0, rng,
+                                      stop=stop, cut=inside, layer=layer, jitter=0.3)
+            roots = sp[np.arange(len(roots)), cn - 1]
+        jitter = 0.3 if lo >= 0.97 else (0.9 if style in ("messy", "crop") else 0.5) if lo >= 0.6 else 0.35   # (the under layer at odds: no bare star where the combing parts; a long style's less — it tangles)
+        spine, normals, n, widths = cards.grow(guide, skin, roots, flow, root_len(lk) if lo >= 0.97 else length * lk, 2 if lo >= 0.97 else segments, width * wk, 0.0, rng,
+                                               stop=stop, cut=hold, layer=layer, jitter=jitter * calm)
+        if spine.shape[1] < segments + 1:                               # (the roots' two segments: padded, `n` says how many count)
+            pad = segments + 1 - spine.shape[1]
+            spine = np.concatenate([spine, np.repeat(spine[:, -1:], pad, 1)], 1)
+            normals = np.concatenate([normals, np.repeat(normals[:, -1:], pad, 1)], 1)
+        if style != "stubble" and (lo < 0.97 or style == "buzz"):
+            # (not the roots' layer of a long style: it is what covers the skin up to the hairline)
+            # finer towards the hairline, where the hair is thin: a wide lock ending on the temple or the cheek was a leaf
+            widths = widths * np.clip(thick / (0.002 if style == "buzz" else 0.004), 0.45, 1.0)
+        cols = rng.choice(cards.KINDS[kind], len(roots))
+        outer = np.full(len(roots), 1.0 - 0.5 * (lo + hi))        # (how far out of the hair's depth: lit, or in its shade)
+        parts.append((spine, normals, n, widths, cols, tip * tk * (1.0 - 0.7 * front), np.clip(outer, 0, 1)))
+        print(f"CARDS {name} {kind} {lo:.2f}-{hi:.2f}: {len(roots)} cards, {np.mean(n - 1) / segments * 100:.0f} % of their length on average")
+    cat = lambda k: np.concatenate([q[k] for q in parts], 0)
+    spine, normals, tips = cat(0), cat(1), cat(5)
+    if style != "stubble" and os.environ.get("HAIR_SETTLE", "1") != "0":
+        # laid down together, all the layers: rooted on the scalp, each card resting on those under it (cards.settle);
+        # their tips stand off less — they lie on the hair under them, not over a gap
+        t = time.time()
+        spine, normals = cards.settle(spine, cat(2), cat(3), skin, volume)
+        tips = tips * 0.35
+        print(f"CARDS {name}: settled in {time.time() - t:.1f} s")
+    counts = cat(2)
+    if press is not None:
+        spine, hidden = press(spine)
+        normals = cards._grad(skin, spine)[0]
+        counts = np.where(hidden, 1, counts)
+        tips = tips * 0.5
+        print(f"CARDS {name}: pressed under the hat, {int(hidden.sum())} of {len(hidden)} cards wholly under it")
+    obj = cards.mesh(name, spine, normals, counts, cat(3), rng, cols=cat(4), tips=tips, outer=cat(6), flyaways=0.03,
+                     root=0.6 if style == "stubble" else 0.25, root_over=0.15 if style == "stubble" else 0.35,
+                     taper=CARD_SHAPE.get(style, (0.85, 1.0))[0], round=CARD_SHAPE.get(style, (0.85, 1.0))[1])   # (pointed locks: a blunt end over the forehead read as a cut strip)
     p = Piece(name, "Hair", "outfit", obj, 0, ["head"])
     p.lo, p.own_uv = obj, True
-    print(f"CARDS {name}: {len(obj.data.polygons)} triangles from {count} roots")
+    print(f"CARDS {name}: {len(obj.data.polygons)} triangles in {len(parts)} layers")
     return p
 
 
 def item_hair(style):
     def make(c, worn):
         hair_f = lambda p: face.hair(H(p), c.f, style) * HEAD_S
-        cut = None
+        press = None
         if "beret" in worn:
-            loose = hair_f
-            hair_f = lambda p: np.minimum(smax(loose(p), -(beret_solid(p, c) - 0.0012), 0.002),    # no loose hair inside the beret, nor a millimetre off it,
-                                          np.maximum(c.head_f(p) - (BERET_IN + 0.0009), beret_solid(p, c)))   # but the hair pressed flat under it, up to its lining (the sculpted mass lies 1.2 mm in)
-            cut = lambda p: beret_solid(p, c)
-        # the sculpted mass a little in from the hair's surface, darker: the strands lie over it, no skin between them
-        base_f = (lambda p: hair_f(p) + 0.0012) if style in CARDS else hair_f
-        hair = sculpt("hair", base_f, (-0.125, -0.15, 1.49), (0.125, 0.17, 1.85), 0.0016)
-        build.paint(hair, *paint_hair(H(sdf.points_of(hair)), c.person, 0.45 if style in CARDS else 1.0))
-        pieces = [Piece("hair", "Outfit", "outfit", hair, {"bob": 1700, "buzz": 900}.get(style, 1400), ["head"], texel=1.2)]
-        if style in CARDS:
-            pieces.append(hair_cards("cards", style, hair_f, c.head_f, hair, cut))
-        return pieces
+            # A beret does not cut hair away, it presses it: the whole style is grown as on a bare head, then every card
+            # under the beret is pushed down to the scalp under its lining, and comes out from under the band as the
+            # style goes on — thicker the further below the band. (Cut away where the beret is, only the hair rooted
+            # below the band was left: a fringe, the sides and the back grow from under the hat — the hair "vanished",
+            # a bare forehead and a few sticks.)
+            below = lambda p: -(((H(p) - np.array((0.0, 0.010, 0.100))) @ sdf.rot_x(-0.11))[..., 2] + 0.026) * HEAD_S   # metres under the band's lower edge
+
+            def press(x):
+                d = below(x)
+                room = (BERET_IN - 0.0004) + 0.9 * np.maximum(d - 0.002, 0.0)        # how high over the skin hair may stand there
+                g, h = cards._grad(c.head_f, x)
+                # (squeezed, not clipped: the layers keep their order under the lining instead of all lying at one height)
+                squeezed = room * (1.0 - np.exp(-np.maximum(h, 0.0) / room))
+                x = x - g * np.maximum(h - np.maximum(squeezed, 0.0004), 0.0)[..., None]
+                for _ in range(4):                                                   # and out of the crown slouching down over the band
+                    s = beret_solid(x, c)
+                    g, h = cards._grad(c.head_f, x)
+                    move = np.where(d > 0.0, np.clip(0.0010 - s, 0.0, 0.004), 0.0)
+                    x = x - g * np.minimum(move, np.maximum(h - 0.0004, 0.0))[..., None]
+                return x, np.all(below(x) < -0.006, axis=-1)                         # (a card wholly over the band's edge is never seen)
+        # the style's volume, sculpted only to spread the cards' roots over (no mass under the cards: they are the hair)
+        hair = sculpt("hair", hair_f, (-0.125, -0.15, 1.49), (0.125, 0.17, 1.85), 0.0016)
+        piece = hair_cards("cards", style, hair_f, c.head_f, hair, press=press)
+        bpy.data.objects.remove(hair, do_unlink=True)
+        return [piece]
     return make
 
 
 def item_beard(c, worn):
     beard_f = lambda p: face.beard(H(p), c.f) * HEAD_S
-    bd = sculpt("beard", lambda p: beard_f(p) + 0.0006, (-0.116, -0.15, 1.50), (0.116, 0.07, 1.70), 0.0013)      # (on a crooked jaw)
-    build.paint(bd, *paint_beard(H(sdf.points_of(bd)), c.person))
-    return [Piece("beard", "Outfit", "outfit", bd, 1400, ["head"], texel=1.4, fine=0.004),   # (700: its outline a polygon of steps)
-            hair_cards("beard_cards", "beard", beard_f, c.head_f, bd, seed=7)]
+    bd = sculpt("beard", beard_f, (-0.116, -0.15, 1.50), (0.116, 0.07, 1.70), 0.0013)      # (on a crooked jaw; only where the roots are)
+    piece = hair_cards("beard_cards", "beard", beard_f, c.head_f, bd, seed=7, layers=BEARD)
+    bpy.data.objects.remove(bd, do_unlink=True)
+    return [piece]
+
+
+def item_stubble(c, worn):
+    """Two days of stubble: very short fine hairs over where a beard grows, lying on the skin (no shadow painted on it)."""
+    zone_f = lambda p: face.beard(H(p), c.f) * HEAD_S
+    bd = sculpt("stubble", zone_f, (-0.116, -0.15, 1.50), (0.116, 0.07, 1.70), 0.0013)
+    on_skin = lambda p: c.head_f(p) - 0.0003
+    piece = hair_cards("stubble_cards", "stubble", on_skin, c.head_f, bd, seed=11,
+                       layers=[((0.0, 0.0), 1.0, "stub", 1.0, 1.0, 1.0)])
+    bpy.data.objects.remove(bd, do_unlink=True)
+    return [piece]
 
 
 def trousers_of(c, o):
@@ -429,20 +589,23 @@ def item_feet(origin):
 
 
 def top_of(c, o, origin):
-    """The garment of an outfit made for this body: [Piece] and the outermost garment's surface (what a lanyard, a
-    scarf's tail and drawstrings lie on); the armband on the sleeve comes with it."""
+    """The garment of an outfit made for this body: [Piece] and the outermost garment's surface (what a lanyard and
+    drawstrings lie on). No armband: the team's colour is not on the sleeve any more."""
     b = c.b
     top_f = lambda p: clothes.top(p, b, **o["top"])
     garment_f = top_f
     arms = both("shoulder", "upper_arm", "forearm")
     if o.get("cloth"):
-        # real cloth, hung on this body by simulation (humanlib/cloth.py): the garment, its hood, drawstrings and the
-        # team's armband — each lying on the hung cloth
-        made = cloth.hoodie(b, K)
+        # real cloth, hung on this body by simulation (humanlib/cloth.py): the garment, its hood and drawstrings, each
+        # lying on the hung cloth
+        # (cached by the body under it and the cloth's code: the simulation is the slowest step after the sculpts)
+        probe = np.random.default_rng(7).random((4000, 3)) * (0.7, 0.5, 0.9) + (-0.35, -0.25, 0.75)
+        import hashlib
+        key = f"{WHO}|{K}|{cache.sources_hash(cloth, clothes, body, trunk)}|{hashlib.sha1(body.body(probe, b).tobytes()).hexdigest()}"
+        made = cache.objects("cloth", key, ["top", "hood", "strings", "armband"], lambda: cloth.hoodie(b, K))
         return [Piece("top", "BodyClothes", "outfit", made["top"], 3400, TORSO + ["neck"] + arms),
                 Piece("hood", "BodyClothes", "outfit", made["hood"], 520, ["chest", "neck", "spine"]),
-                Piece("strings", "Outfit", "outfit", made["strings"], 160, ["chest", "spine"]),
-                Piece("armband", "AccentBand", "outfit", made["armband"], 300, TORSO + ["neck"] + arms)], garment_f
+                Piece("strings", "Outfit", "outfit", made["strings"], 160, ["chest", "spine"])], garment_f
     if o.get("collar"):
         top_f_plain = top_f
         top_f = lambda p: smin(top_f_plain(p), clothes.collar(p), 0.004)
@@ -466,20 +629,6 @@ def top_of(c, o, origin):
         build.paint(hood, 1.0, 0.14)
         pieces.append(Piece("hood", "BodyClothes", "outfit", hood, 420, ["chest", "neck", "spine"]))
 
-    # the team colour on everyone's sleeve: an armband
-    S, E = np.array((J["shoulder"][0] * b.shoulders, J["shoulder"][1], J["shoulder"][2])), J["elbow"]
-    axis = (E - S) / np.linalg.norm(E - S)
-    sleeve_f = top_f
-
-    def band_f(p):
-        along = (p - S) @ axis
-        d = sleeve_f(p)
-        near, _ = sdf.seg_dist(p, S, E)
-        # (standing clear of the sleeve: the sleeve's game mesh is a few millimetres off its sculpt and showed through a band lying on it)
-        return smax(smax(smax(d - 0.0080, -(d - 0.0008), 0.001), np.abs(along - 0.150) - 0.026, 0.002), near - 0.095, 0.002)
-    band = sculpt("armband", band_f, S + (-0.09, -0.10, -0.26), S + (0.16, 0.10, 0.02), 0.0016)
-    build.paint(band, 1.0, 0.22)
-    pieces.append(Piece("armband", "AccentBand", "outfit", band, 300, TORSO + ["neck"] + arms))     # (the sleeve's bones: it moves as the sleeve does)
     return pieces, garment_f
 
 
@@ -515,16 +664,6 @@ def item_top(origin):
             col = np.where(photo[:, None], (0.25, 0.3, 0.38), np.where(lines[:, None], (0.3, 0.3, 0.32), (0.86, 0.86, 0.84)))
             build.paint(bg, col, 0.55)
             pieces.append(Piece("badge", "Outfit", "outfit", bg, 120, ["chest", "spine"]))
-        elif origin == "designer":
-            def scarf_f(p):
-                tail = np.maximum(shell(surface, p, 0.0005, 0.011), sdf.box(p * (1, 0, 1), (0.050, 0.0, 1.340), (0.030, 1.0, 0.115), 0.008))
-                tail = np.maximum(tail, p[..., 1])                                   # (down the front only)
-                return smin(clothes.scarf(p), tail, 0.012)
-            sc = sculpt("scarf", scarf_f, (-0.12, -0.20, 1.20), (0.12, 0.14, 1.54), 0.002)
-            sp = sdf.points_of(sc)
-            knit = 0.90 + 0.10 * np.sin(np.arctan2(sp[:, 1] - 0.02, sp[:, 0]) * 46 + sp[:, 2] * 260) * np.sin(sp[:, 2] * 420)
-            build.paint(sc, np.repeat(knit[:, None], 3, 1), 0.1)
-            pieces.append(Piece("scarf", "AccentBand", "outfit", sc, 800, ["chest", "neck", "spine"]))
         return pieces
     return make
 
@@ -791,7 +930,7 @@ def item_glasses(c, worn):
     fit("glasses on the nose", gl, c.head_f, lambda q: (np.abs(q[:, 0]) < 0.004) & (q[:, 1] < nose[1] + 0.004))
     fit("glasses' pads", gl, c.head_f, lambda q: np.min([np.linalg.norm(q - pd, axis=1) for pd in pads], axis=0) < 0.004)
     for sd in (1, -1):
-        fit("glasses on the ear", gl, c.head_f, lambda q: (sd * q[:, 0] > 0.05) & (q[:, 1] > ear_of(c, sd)[1] - 0.012) & (q[:, 1] < ear_of(c, sd)[1] + 0.004))
+        fit("glasses on the ear", gl, c.head_f, lambda q: (sd * q[:, 0] > 0.05) & (q[:, 1] > ear_of(c, sd)[1] - 0.012) & (q[:, 1] < ear_of(c, sd)[1] + 0.004), touch=0.0012)
     return [Piece("glasses", "EyeDetails", "outfit", gl, 700, ["head"], texel=0.6)]
 
 
@@ -800,7 +939,7 @@ ITEM_MAKERS = {
     **{n: item_bottom(o) for n, (s, o) in ITEMS.items() if s == "bottom"},
     **{n: item_feet(o) for n, (s, o) in ITEMS.items() if s == "feet"},
     **{n: item_hair(n) for n, (s, o) in ITEMS.items() if s == "hair"},
-    "beard": item_beard, "headphones": item_headphones, "torch": item_torch, "beret": item_beret, "glasses": item_glasses,
+    "beard": item_beard, "stubble": item_stubble, "headphones": item_headphones, "torch": item_torch, "beret": item_beret, "glasses": item_glasses,
 }
 
 
@@ -834,9 +973,12 @@ def along_path(p, pts):
     return d
 
 
-def eyeball(name, c, seg, rings):
+def eyeball(name, c, seg, rings, outside=False):
+    """An eyeball. outside: its faces round the true sphere, not inside it (a game's coarse ball: its flat faces cut
+    inside the round lids' pocket and the skin showed through)."""
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=face.EYE_R * HEAD_S)
+    grow = 1.0 / (math.cos(math.pi / seg) * math.cos(math.pi / (2 * rings))) if outside else 1.0
+    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=face.EYE_R * HEAD_S * grow)
     bmesh.ops.rotate(bm, cent=Vector(), matrix=sdf_rot_x90(), verts=bm.verts)     # the poles to the front and the back
     bmesh.ops.translate(bm, vec=Vector(c), verts=bm.verts)
     me = bpy.data.meshes.new(name)
@@ -882,22 +1024,10 @@ def paint_head(p, person):
     # the pockets in the corners of the almond: the pink caruncle at the inner one, a darker pink at the outer
     pocket = (slit < 0.0004) * (p[:, 1] > e[1] - 0.0080) * (p[:, 1] < e[1] + 0.010) * np.clip(      # (… in the eye, not through the head to its back)
         (np.abs(q[:, 0] - e[0]) - 0.0085) / 0.002, 0, 1)
-    rgb *= 1 - pocket[:, None] * np.where(q[:, 0] < e[0], 1.0, 0.6)[:, None] * np.array([0.02, 0.30, 0.26])
+    rgb *= 1 - pocket[:, None] * np.where(q[:, 0] < e[0], 1.0, 0.6)[:, None] * np.array([0.02, 0.15, 0.13])   # (half as pink: the eyes looked red)
     # eyebrows: an arc of hair on the brow ridge, thicker towards the nose
-    t = np.clip((q[:, 0] - 0.008) / (0.040 * person.brow_len), 0, 1)
-    # (a woman's: higher, more arched, slighter; no one's tail drooping — a sad slant on every face)
-    # every person's brow its own: how high it arches, where its peak is, whether its tail rises or falls, how long it is
-    arc = (0.0235 + f.eye_z + 0.0052 * person.brow_arch * np.sin(np.pi * np.minimum(1.0, t / (2 * person.brow_peak))) - 0.0035 * t * t
-           + person.brow_slant * t + (0.0010 if f.female else 0.0))
-    half = (0.0066 - 0.0036 * t) * person.brow_thick * (0.78 if f.female else 1.0)
-    # (no drawn hairs: the sculpt's vertices are 1.3 mm apart, and a finer stripe aliased into a checkerboard in the game —
-    # a soft mass, denser at the lower edge and at the head of the brow, thinning out along its tail, reads as a brow)
-    hairs = (0.82 + 0.18 * build.noise(p, 260, 5)) * (1.0 - 0.35 * t * t)
-    edge = (q[:, 2] - arc) / half
-    brow = np.clip(1.25 * (1 - np.abs(edge) ** 1.6) * (1.0 - 0.15 * np.clip(edge, 0, 1)), 0, 1) * hairs
-    brow *= np.clip((q[:, 0] - 0.006) / 0.004, 0, 1) * np.clip((0.011 + 0.040 * person.brow_len - q[:, 0]) / 0.006, 0, 1) * (p[:, 1] < -0.06)
+    brow = brow_of(p, q, f, person) if person.brow_thick > 0 else np.zeros(n)
     dark = np.array(person.brow_colour or person.hair_colour) * 0.55
-    brow = brow * (0.80 if not f.female else 1.0)                   # (a man's broad brow at full strength was a dark patch)
     rgb = rgb * (1 - brow[:, None]) + np.clip(dark / np.array((0.8, 0.6, 0.5)), 0, 1)[None, :] * brow[:, None] * 0.32
     if person.stubble or person.beard:
         # the shadow of shaved hair (or of the beard's thin edge): where a beard would grow, fading out past its outline
@@ -909,6 +1039,90 @@ def paint_head(p, person):
         rgb *= 1 - (zone * build.speckle(p, 1500, 0.16, 3) * person.freckles)[:, None] * np.array([0.10, 0.22, 0.30])
     gloss = 0.36 + 0.16 * near((0, -0.105, -0.020), 0.03) + 0.10 * near((0, -0.085, 0.05), 0.04) + 0.10 * lip
     return rgb, gloss
+
+
+def brow_of(p, q, f, person):
+    """How much brow a point of the head has (0 … 1): an arc of hair on the brow ridge, thicker towards the nose, by the
+    person's brow (its arch, peak, slant, length, thickness) on this face (p: the straight head's space, q: mirrored)."""
+    t = np.clip((q[:, 0] - 0.008) / (0.040 * person.brow_len), 0, 1)
+    # (a woman's: higher, more arched, slighter; no one's tail drooping — a sad slant on every face)
+    female = bool(person.face.female)
+    arc = (0.0235 + f.eye_z + 0.0052 * person.brow_arch * np.sin(np.pi * np.minimum(1.0, t / (2 * person.brow_peak))) - 0.0035 * t * t
+           + person.brow_slant * t + (0.0010 if female else 0.0))
+    half = (0.0066 - 0.0036 * t) * person.brow_thick * (0.78 if female else 1.0)
+    # (no drawn hairs: the sculpt's vertices are 1.3 mm apart, and a finer stripe aliased into a checkerboard in the game —
+    # a soft mass, denser at the lower edge and at the head of the brow, thinning out along its tail, reads as a brow)
+    hairs = (0.82 + 0.18 * build.noise(p, 260, 5)) * (1.0 - 0.35 * t * t)
+    edge = (q[:, 2] - arc) / half
+    brow = np.clip(1.25 * (1 - np.abs(edge) ** 1.6) * (1.0 - 0.15 * np.clip(edge, 0, 1)), 0, 1) * hairs
+    brow *= np.clip((q[:, 0] - 0.006) / 0.004, 0, 1) * np.clip((0.011 + 0.040 * person.brow_len - q[:, 0]) / 0.006, 0, 1) * (p[:, 1] < -0.06)
+    return brow * (0.80 if not female else 1.0)                    # (a man's broad brow at full strength was a dark patch)
+
+
+BROWS = ["backend", "qa", "sysadmin", "designer"]     # the editor's four brows: these people's (HumanLookRules.BrowStyles)
+
+
+def brow_pieces(c, head):
+    """The four brows (BROWS' people's shapes on this face) as hair: short fine cards rooted where the brow grows, lying
+    on the skin, from the nose outwards — the inner hairs up, the rest along the brow and a little down at its tail.
+    Parts Brows0 … Brows3: the game shows the look's one, tinted the brow's colour."""
+    f = c.f
+    out = []
+    pts = sdf.points_of(head)
+    for k, who in enumerate(BROWS):
+        person = face.PEOPLE[who]
+        rng = np.random.default_rng(77 + k)
+
+        def keep(p, nrm, person=person):
+            q = face.skew(H(p), f)
+            return brow_of(q, mx(q), f, person) > 0.5
+
+        def inside(p, person=person):                              # (a hair ends where the brow does: 7 mm ones from its edge made it half as tall again)
+            q = face.skew(H(p), f)
+            return brow_of(q, mx(q), f, person) - 0.15
+
+        _, _, area = cards.roots_on(head, keep, 1, rng)
+        count = int(min(900, 4.0 * area / (0.0024 * 0.0055 * 0.8)))     # (drawn blended, the brow's own fine hairs: solid cards were a caterpillar)
+        roots, _, _ = cards.roots_on(head, keep, max(count, 1), rng)
+        on_skin = lambda p: c.head_f(p) - 0.0008      # (a hair over the skin: at 0.4 mm the face sliders buried them in places)
+
+        def flow(p):
+            q = H(p)
+            side = np.sign(q[..., 0])
+            t = np.clip((np.abs(q[..., 0]) - 0.008) / 0.040, 0, 1)
+            out_ = np.stack([side, np.zeros_like(t), 0.9 - 1.3 * t], -1)          # up at the brow's head, out along it, down at the tail
+            return out_
+        spine, normals, n, widths = cards.grow(on_skin, lambda p: np.ones(len(p)), roots, flow, 0.0055, 3, 0.0024, 0.0, rng,
+                                               stop=-1.0, jitter=0.25, layer=np.zeros(len(roots)), cut=inside)
+        obj = cards.mesh(f"brows{k}", spine, normals, n, widths, rng, lift=0.0002, tip_lift=0.0007, taper=0.3, min_points=2, flyaways=0.0, round=0.0,
+                         cols=rng.choice(cards.KINDS["brow"], len(roots)))      # (the fine column was a faint smudge in the game: cut by alpha in the mips)
+        p = Piece(obj.name, f"Brows{k}", "outfit", obj, 0, ["head"])
+        p.lo, p.own_uv = obj, True
+        out.append(p)
+    return out
+
+
+def paint_head_masks(p, person):
+    """The skin's paint that the game lays over the one model's skin per player (the Stealth/Skin shader): three RGB
+    masks — 1: stubble, freckles, lips; 2: the shadow round the eyes, brows A, B; 3: brows C, D (BROWS' four people's
+    brows on this face)."""
+    f = person.face
+    p = face.skew(p, f)
+    q = mx(p)
+    near = lambda c, w: np.exp(-(np.linalg.norm(q - np.array(c), axis=1) / w) ** 2)
+    lip = np.clip(1 - face.lips(q, f) / 0.0020, 0, 1) ** 0.7 * (p[:, 1] < -0.070)
+    lip *= np.clip((0.0300 * f.mouth_w - q[:, 0]) / 0.006, 0, 1) ** 0.6
+    zone = np.maximum(face.beard_zone(q, f), face.moustache_zone(q, f))
+    stubble = np.clip((zone + 0.010) / 0.012, 0, 1) * (1 - lip) * (0.6 + 0.4 * build.speckle(p, 2200, 0.55))
+    freckles = np.clip(near((0.030, -0.075, -0.018), 0.030) + near((0, -0.105, -0.015), 0.018), 0, 1) * build.speckle(p, 1500, 0.16, 3)
+    e = face.eye_centre(f)
+    shadow = near((e[0], e[1] - 0.012, e[2] - 0.004), 0.021)
+    brows = [brow_of(p, q, f, face.PEOPLE[w]) for w in BROWS]
+    # the scalp where hair grows (a buzz cut's own volume: it follows the hairline) — tinted the hair's colour under any
+    # style, so no bare skin shows between the cards
+    scalp = np.clip((0.0040 - face.hair(p, f, "buzz")) / 0.0110, 0, 1) ** 0.8      # (a soft hairline, not a helmet's edge)
+    return (np.stack([stubble, freckles, lip], 1), np.stack([shadow, brows[0], brows[1]], 1),
+            np.stack([brows[2], brows[3], scalp], 1))
 
 
 def paint_hand(p, normals):
@@ -939,16 +1153,27 @@ def paint_hand(p, normals):
     return rgb, gloss
 
 
+IRIS_R, PUPIL_R = 0.0050, 0.0023
+
+
+def iris_mask(p):
+    """Where an eyeball's iris is (the game tints it the player's eye colour: Stealth/Skin, Paint3 blue)."""
+    r = np.hypot(p[:, 0], p[:, 2])
+    return np.clip((IRIS_R + 0.0002 - r) / 0.0004, 0, 1) * (p[:, 1] < 0) * np.clip((r - PUPIL_R) / 0.0003, 0, 1)
+
+
 def paint_eye(p, person):
     """An eyeball looking forward (-y): the iris with its fibres and dark rim, the pupil, a white with red corners."""
     r = np.hypot(p[:, 0], p[:, 2])
     front = p[:, 1] < 0
     a = np.arctan2(p[:, 2], p[:, 0])
-    iris_r, pupil_r = 0.0058, 0.0021
-    white = np.array((0.86, 0.84, 0.81))[None, :] * (1 - 0.25 * np.clip((r - 0.008) / 0.004, 0, 1))[:, None] * np.array((1.0, 0.93, 0.92))[None, :] ** np.clip((r - 0.007) / 0.004, 0, 1)[:, None]
+    # (a stylised eye reads by its white: an iris a little under the real 11.7 mm — at life size it filled the whole
+    # slit —, the pupil 45 % of it: a 2 mm pupil in a big iris made a dark, staring eye)
+    iris_r, pupil_r = IRIS_R, PUPIL_R
+    white = np.array((0.93, 0.92, 0.90))[None, :] * (1 - 0.10 * np.clip((r - 0.008) / 0.004, 0, 1))[:, None] * np.array((1.0, 0.97, 0.96))[None, :] ** np.clip((r - 0.008) / 0.004, 0, 1)[:, None]
     fibres = 0.75 + 0.25 * np.sin(a * 36 + 3 * np.sin(a * 7))
     ring = np.clip((r - iris_r * 0.8) / (iris_r * 0.2), 0, 1)
-    iris = np.array(person.iris)[None, :] * (fibres * (1.15 - 0.5 * ring) * (0.6 + 0.6 * np.clip((r - pupil_r) / (iris_r - pupil_r), 0, 1)))[:, None]
+    iris = np.array((0.62, 0.62, 0.62))[None, :] * (fibres * (1.15 - 0.5 * ring) * (0.6 + 0.6 * np.clip((r - pupil_r) / (iris_r - pupil_r), 0, 1)))[:, None]
     rgb = np.where(((r < iris_r) & front)[:, None], iris, white)
     rgb = np.where(((r < pupil_r) & front)[:, None], 0.01, rgb)
     return rgb, np.where(front, 0.92, 0.6)
@@ -1087,7 +1312,40 @@ def clothes_edge(q):
 FIGURE = None                                   # the build of the person being made (Who)
 
 
-def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048))):
+PAINTS = ("Paint1", "Paint2", "Paint3")    # the skin's paint masks (paint_head_masks), baked as human_<who>_skin_paint1..3
+CURRENT = None                  # the person figure() made pieces for last (the editor's shapes are made for them)
+
+
+def add_shapes(pieces, c):
+    """The character editor's sliders as shape keys on every game mesh (humanlib/morph.py); joining the parts keeps
+    them by name."""
+    t = time.time()
+    # (cached by every game mesh's vertices and the code of the fields: unchanged pieces take their shapes from disk)
+    import hashlib
+    h = hashlib.sha1(cache.sources_hash(morph, face, body, clothes, trunk, arm, cards).encode())
+    for p in pieces:
+        h.update(p.name.encode())
+        h.update(sdf.points_of(p.lo).astype(np.float32).tobytes())
+    flat = cache.arrays("shapes", f"{WHO}|{ITEM_ARG}|{h.hexdigest()}",
+                        lambda: {f"{pn}|{sn}": off for pn, d in morph.offsets(pieces, c, sdf.points_of).items() for sn, off in d.items()})
+    offs = {p.name: {} for p in pieces}
+    for k, off in flat.items():
+        pn, sn = k.split("|", 1)
+        offs[pn][sn] = off
+    for p in pieces:
+        base = sdf.points_of(p.lo)
+        p.lo.shape_key_add(name="Basis", from_mix=False)
+        edges = np.empty(len(p.lo.data.edges) * 2, int)
+        p.lo.data.edges.foreach_get("vertices", edges)
+        edges = edges.reshape(-1, 2)
+        for shape, off in offs[p.name].items():
+            off = morph.smooth(off, edges)                         # (a projection's jump in a hollow — a nostril — evened out by its neighbours)
+            k = p.lo.shape_key_add(name=shape, from_mix=False)
+            k.data.foreach_set("co", (base + off).ravel())
+    print(f"SHAPES {len(next(iter(offs.values())))} on {len(pieces)} pieces, {time.time() - t:.1f} s")
+
+
+def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048)), shapes=False):
     """Cuts every piece to its budget, unwraps and packs the atlases, bakes, skins and joins the parts. Returns the rig
     and the game's part objects."""
     t = time.time()
@@ -1105,7 +1363,8 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048))):
             continue
         build.pack(group, size if not DRAFT else size // 2)
         t = time.time()
-        build.bake(group, size if not DRAFT else size // 2, TEXTURES, f"human_{stem}_{atlas}", ao_samples=64 if not DRAFT else 16)   # (24 samples baked a grain of sand into every skin)
+        build.bake(group, size if not DRAFT else size // 2, TEXTURES, f"human_{stem}_{atlas}", ao_samples=64 if not DRAFT else 16,
+                   extra=PAINTS if atlas == "skin" else ())   # (24 samples baked a grain of sand into every skin)
         print(f"BAKED {atlas}: {len(group)} pieces, {time.time() - t:.1f} s")
     rig = anim.skeleton()
     bones = anim.bone_segments()
@@ -1136,6 +1395,8 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048))):
             w = {n: m[:, i] for i, n in enumerate(names)}
         build.assign(p.lo, w)
         parts.setdefault(p.part if p.slot is None else f"{p.part}.{p.slot}", []).append(p.lo)     # (an item's: "<part>.<slot>", the wardrobe's handle)
+    if shapes:
+        add_shapes(pieces, CURRENT)
     out = []
     errors = 0
     for part, objs in parts.items():
@@ -1148,7 +1409,7 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048))):
         obj = bpy.context.view_layer.objects.active
         obj.name = obj.data.name = part
         obj.data.uv_layers.active.name = "UVMap"
-        errors += build.audit(obj, open_ok=part.startswith("Hair"))
+        errors += build.audit(obj, open_ok=part.startswith(("Hair", "Brows")))     # (cards are open strips)
         obj.parent = rig
         mod = obj.modifiers.new("Rig", "ARMATURE")
         mod.object = rig
@@ -1199,9 +1460,9 @@ def preview_material(obj, who, tint):
     obj.color = (*tint, 1)
 
 
-TINTS = {"backend": (0.22, 0.24, 0.30), "qa": (0.85, 0.87, 0.90), "sysadmin": (0.45, 0.43, 0.32), "designer": (0.62, 0.52, 0.46), "scientist": (0.8, 0.8, 0.78)}
-SKIN = {"backend": (0.93, 0.76, 0.62), "qa": (0.96, 0.82, 0.70), "sysadmin": (0.78, 0.58, 0.44), "designer": (0.55, 0.38, 0.28), "scientist": (0.93, 0.76, 0.62)}
-TEAM = {"backend": (0.95, 0.55, 0.2), "qa": (0.6, 0.9, 0.3), "sysadmin": (0.3, 0.7, 0.95), "designer": (0.9, 0.4, 0.8), "scientist": (0.95, 0.55, 0.2)}
+TINTS = {"backend": (0.22, 0.24, 0.30), "qa": (0.85, 0.87, 0.90), "sysadmin": (0.45, 0.43, 0.32), "designer": (0.62, 0.52, 0.46), "scientist": (0.8, 0.8, 0.78), "base": (0.22, 0.24, 0.30)}
+SKIN = {"backend": (0.93, 0.76, 0.62), "qa": (0.96, 0.82, 0.70), "sysadmin": (0.78, 0.58, 0.44), "designer": (0.55, 0.38, 0.28), "scientist": (0.93, 0.76, 0.62), "base": (0.93, 0.76, 0.62)}
+TEAM = {"backend": (0.95, 0.55, 0.2), "qa": (0.6, 0.9, 0.3), "sysadmin": (0.3, 0.7, 0.95), "designer": (0.9, 0.4, 0.8), "scientist": (0.95, 0.55, 0.2), "base": (0.95, 0.55, 0.2)}
 
 
 def previews(rig, parts, acts, who, path):
@@ -1275,17 +1536,26 @@ def export_item(rig, parts, who, item):
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
                              bake_space_transform=False, object_types={"ARMATURE", "MESH"}, use_mesh_modifiers=True, mesh_smooth_type="FACE",
                              use_tspace=False, add_leaf_bones=False, use_armature_deform_only=True, bake_anim=False)
-    sidecar(path, who=who, item=item, slot=ITEMS[item][0])
+    sidecar(path, who=who, item=item, slot=ITEMS[item.split("@")[0]][0])
 
 
 def make_item(who, item):
-    """Sculpts, bakes and exports one wardrobe item made for a person's build (its own maps: human_<who>__<item>_outfit_*)."""
+    """Sculpts, bakes and exports one wardrobe item made for a person's build (its own maps: human_<who>__<item>_outfit_*).
+    "<hair>@<hat>": the hairstyle as it is under that hat (cut away where the hat is: item_hair) — the wardrobe wears it
+    while the hat is on (HumanWardrobe.WearHair)."""
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = anim.FPS
-    pieces = figure(who, [item], body_too=False)
-    size = 1024 if ITEMS[item][0] in ("top", "bottom") else 512
-    rig, parts, errors = assemble(pieces, f"{who}__{item}", (("outfit", size),))
+    names = item.split("@")
+    pieces = figure(who, names, body_too=False)
+    if len(names) > 1:
+        for p in pieces:
+            if p.slot != ITEMS[names[0]][0]:
+                for h in (p.hi if isinstance(p.hi, (list, tuple)) else [p.hi]):
+                    bpy.data.objects.remove(h, do_unlink=True)
+        pieces = [p for p in pieces if p.slot == ITEMS[names[0]][0]]
+    size = 1024 if ITEMS[names[0]][0] in ("top", "bottom") else 512
+    rig, parts, errors = assemble(pieces, f"{who}__{item}", (("outfit", size),), shapes=who == "base")   # (the base's items follow its sliders)
     hide_sculpts(pieces)
     export_item(rig, parts, who, item)
     print(f"ITEM {who} {item}: {time.time() - t0:.1f} s" + (f" WITH {errors} TOPOLOGY ERRORS" if errors else ""))
@@ -1294,6 +1564,14 @@ def make_item(who, item):
 
 def export(rig, parts, who):
     os.makedirs(OUT, exist_ok=True)
+    # the skeleton at rest while exporting (the takes are baked from their actions all the same): a mesh with shape keys
+    # gets its bind pose from the skeleton's pose of the moment — in a take's frame the game's T-pose came out of that
+    # frame, the knees crossed
+    if rig.animation_data:
+        rig.animation_data.action = None
+    for pb in rig.pose.bones:
+        pb.matrix_basis.identity()
+    bpy.context.view_layer.update()
     for o in parts:
         o.data.materials.clear()
     if STATIC:
@@ -1313,7 +1591,11 @@ def export(rig, parts, who):
                              use_armature_deform_only=True, bake_anim=True, bake_anim_use_all_actions=True,
                              bake_anim_use_nla_strips=False, bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0)
     sidecar(os.path.join(OUT, f"human_{who}.fbx"), who=who, items={ITEMS[n][0]: n for n in DEFAULTS.get(who, [])},
-            hair_colour=list(face.PEOPLE[who].hair_colour) if who in face.PEOPLE else [0.1, 0.08, 0.06])
+            hair_colour=list(face.PEOPLE[who].hair_colour) if who in face.PEOPLE else [0.1, 0.08, 0.06],
+            female=float(face.PEOPLE[who].face.female) if who in face.PEOPLE else 0.0,     # (where the editor's "sex" shape starts from)
+            **({} if who != "base" else dict(
+                params=[p[0] for p in morph.PARAMS] + morph.PAINTS,
+                presets=morph.presets(BUILDS["base"], face.PEOPLE["base"].face, face.PEOPLE, BUILDS, HEIGHTS, HEIGHT_RANGE))))
 
 
 if __name__ == "__main__" and ITEM_ARG:
@@ -1334,7 +1616,7 @@ elif __name__ == "__main__":
         base, ext = os.path.splitext(PREVIEW)
         view.sheet(base + "_sculpt" + ext, [p.hi for p in pieces], shots=view.FULL)
         view.sheet(base + "_sculpt_face" + ext, [p.hi for p in pieces], shots=view.FACE + view.BUST[:1], width=460)
-    rig, parts, errors = assemble(pieces, WHO)                     # (the person's maps: human_<who>_skin_*, human_<who>_outfit_*)
+    rig, parts, errors = assemble(pieces, WHO, shapes=WHO == "base")   # (the person's maps: human_<who>_skin_*, human_<who>_outfit_*)
     hide_sculpts(pieces)
     acts = anim.animate(rig)
     if PREVIEW:

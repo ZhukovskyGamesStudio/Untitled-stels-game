@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Dev loop helpers (Git Bash on Windows). Usage:
+#   Tools/dev.sh humans           only the people's prefabs and the wardrobe (after human.py), not the whole builder
 #   Tools/dev.sh tests            compile + every EditMode test (FILTER=<name>: only those). With the editor open (its MCP
 #                                bridge answers on port 6400) they run there, no second Unity is started; BATCH=1: batchmode anyway
 #   Tools/dev.sh plans            pictures of floor plans: Logs/plans/plan_<seed>_<house>.png
@@ -54,6 +55,12 @@ EOF
     "$UNITY" -batchmode -nographics -projectPath "$P" -executeMethod Stealth.EditorTools.AssetBuilder.BuildAllBatch ${FORCE:+-force} -logFile "$P/Logs/build_assets.log"
     code=$?
     grep -E "error CS|Exception|\[Builder\] Assets built" "$LOGS/build_assets.log" | sort -u | head -30
+    exit $code ;;
+  humans)
+    # only the people: the wardrobe's and the departments' prefabs (AssetBuilder.BuildHumansBatch), not the whole builder
+    "$UNITY" -batchmode -nographics -projectPath "$P" -executeMethod Stealth.EditorTools.AssetBuilder.BuildHumansBatch -logFile "$P/Logs/build_humans.log"
+    code=$?
+    grep -E "error CS|Exception|\[Builder\] (step|Humans)" "$LOGS/build_humans.log" | sort -u | head -30
     exit $code ;;
   player)
     mkdir -p "$ROOT/Builds"; echo running > "$ROOT/Builds/last_cycle.txt"; rm -f "$LOGS/build_player.log"

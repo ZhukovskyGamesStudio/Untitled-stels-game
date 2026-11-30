@@ -82,24 +82,32 @@ namespace Stealth.EditorTools
             s_Force = force;
             try
             {
-                ConfigureModelImport();
-                BuildConfigs();
-                BuildMaterials();
-                BuildLighting();
-                BuildStyles();
-                BuildSprites();
-                s_AudioDirector = BuildAudioDirector(BuildSoundBank());
-                var art = BuildLevelArt();
-                var actors = BuildActors();
-                var ui = BuildUi();
-                var car = BuildSewerPrefab(art, ui.RouteSign);
-                BuildSceneAndSession(art, actors, ui, car);
-                BuildRoomsTest();
-                SharpPrints();
-                Shapes();
-                OnlyGlossMirrors();
-                AssetDatabase.SaveAssets();
-                Debug.Log($"[Builder] Assets built ({(force ? "overwrite" : "missing only")})");
+                // (every step timed in the log: "[Builder] step <name>: <s>" — what a rebuild is waiting on)
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var total = System.Diagnostics.Stopwatch.StartNew();
+                void Step(string name)
+                {
+                    Debug.Log($"[Builder] step {name}: {watch.Elapsed.TotalSeconds:F1} s");
+                    watch.Restart();
+                }
+                ConfigureModelImport(); Step("model import");
+                BuildConfigs(); Step("configs");
+                BuildMaterials(); Step("materials");
+                BuildLighting(); Step("lighting");
+                BuildStyles(); Step("styles (humans, wardrobe)");
+                BuildSprites(); Step("sprites");
+                s_AudioDirector = BuildAudioDirector(BuildSoundBank()); Step("audio");
+                var art = BuildLevelArt(); Step("level art");
+                var actors = BuildActors(); Step("actors");
+                var ui = BuildUi(); Step("ui");
+                var car = BuildSewerPrefab(art, ui.RouteSign); Step("sewer");
+                BuildSceneAndSession(art, actors, ui, car); Step("scene");
+                BuildRoomsTest(); Step("rooms test");
+                SharpPrints(); Step("sharp prints");
+                Shapes(); Step("shapes");
+                OnlyGlossMirrors(); Step("gloss mirrors");
+                AssetDatabase.SaveAssets(); Step("save");
+                Debug.Log($"[Builder] Assets built ({(force ? "overwrite" : "missing only")}) in {total.Elapsed.TotalSeconds:F1} s");
             }
             finally
             {

@@ -173,7 +173,7 @@ namespace Stealth.Tests
         /// quarter turn.) The reference is written by Stealth → Human Rig Audit; run it after exporting the takes anew.
         /// </summary>
         [Test]
-        public void TheGamePlaysTheTakesAsAuthored([Values("backend", "qa", "sysadmin", "designer")] string who)
+        public void TheGamePlaysTheTakesAsAuthored([Values("base")] string who)
         {
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             string file = System.IO.Path.Combine(Application.dataPath, "_Game/Tests/EditMode/HumanTakesReference.csv");
@@ -325,7 +325,7 @@ namespace Stealth.Tests
             Assert.IsTrue(controller.animationClips.Any(c => c.name == "HumanGrip"), "the grip of the right hand");
             Assert.IsTrue(controller.animationClips.Any(c => c.name == "HumanCup"), "the palm cupped under a compact thing");
             Assert.IsTrue(layered.parameters.Any(p => p.name == "Cup"), "fist … cupped palm");
-            Assert.IsTrue(controller.animationClips.Where(c => c.name != "HumanGrip" && c.name != "HumanCup").All(c => UnityEditor.AssetDatabase.GetAssetPath(c).EndsWith("human_sysadmin.fbx")),
+            Assert.IsTrue(controller.animationClips.Where(c => c.name != "HumanGrip" && c.name != "HumanCup").All(c => UnityEditor.AssetDatabase.GetAssetPath(c).EndsWith("human_base.fbx")),
                 "one set of takes for everybody");
             Assert.IsNotNull(rig.Animator.GetComponent<HumanIK>(), "the IK relay beside the Animator");
             Assert.IsTrue(rig.HandR != null && rig.FingersR != null, "the right hand's bones (the held thing lies there)");
@@ -334,7 +334,8 @@ namespace Stealth.Tests
             var renderers = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             // (EyeDetails — headphones, glasses, a belt — is worn by some and not by others)
             // (a part of the person's own outfit is "<part>.<slot>": the wardrobe swaps it by its slot)
-            foreach (var part in new[] { "BodyClothes", "AccentHead", "AccentBand", "Sclera", "Outfit" })
+            // (no AccentBand on everyone: the team's armband and the scarf are gone, a lanyard and a cable coil remain)
+            foreach (var part in new[] { "BodyClothes", "AccentHead", "Sclera", "Outfit" })
                 Assert.IsTrue(renderers.Any(r => WardrobeRules.PartOf(r.name) == part), $"no part {part} (PlayerLooks paints by part name)");
             var wardrobe = prefab.GetComponent<HumanWardrobe>();
             Assert.IsNotNull(wardrobe, "the wardrobe on the rig");
@@ -347,12 +348,19 @@ namespace Stealth.Tests
                 var m = r.sharedMaterial;
                 Assert.IsNotNull(m, $"{r.name}: no material");
                 if (r.enabled) triangles += r.sharedMesh.triangles.Length / 3; // (the own view's skin is drawn instead of the other)
-                if (WardrobeRules.PartOf(r.name) == "Hair")
+                if (WardrobeRules.PartOf(r.name) == "Hair" || r.name.StartsWith("Brows"))     // (the brows are hairs too)
                 {
-                    // hair cards: the strand texture cut out by alpha, both sides
-                    Assert.IsTrue(m.IsKeywordEnabled("_ALPHATEST_ON"), $"{r.name}: the strands are not cut out");
-                    Assert.AreEqual((float)CullMode.Off, m.GetFloat("_Cull"), $"{r.name}: a card is seen from both sides");
+                    // hair cards: the strand texture cut out by alpha, both sides, lit as hair (Stealth/Hair) by the card's
+                    // second UV (across the card, light reaching it) and its tangent (along the hairs)
+                    Assert.AreEqual("Stealth/Hair", m.shader.name, $"{r.name}: hair is not lit as hair");
                     Assert.IsNotNull(m.GetTexture("_BaseMap"), $"{r.name}: no strand texture");
+                    var cardUv = new System.Collections.Generic.List<Vector2>();
+                    r.sharedMesh.GetUVs(1, cardUv);
+                    Assert.AreEqual(r.sharedMesh.vertexCount, cardUv.Count, $"{r.name}: no card UV (across the card, depth)");
+                    // (a brow's fine hairs lie flat on the skin, drawn blended: their cards are not rounded into locks)
+                    if (r.name.StartsWith("Brows")) Assert.AreEqual(3000, m.renderQueue, $"{r.name}: the brow's hairs are not blended");
+                    else Assert.IsTrue(cardUv.Any(c => c.x < -0.9f) && cardUv.Any(c => c.x > 0.9f), $"{r.name}: the card UV does not run across the card");
+                    Assert.AreEqual(r.sharedMesh.vertexCount, r.sharedMesh.tangents.Length, $"{r.name}: no tangents (the sheen runs along them)");
                     continue;
                 }
                 Assert.IsNotNull(m.GetTexture("_BaseMap"), $"{r.name}: no baked albedo");
@@ -364,13 +372,14 @@ namespace Stealth.Tests
             }
             // (~21.5 thousand and the hair cards: the head 6500 with the eyes, nose and lips held, each hand 3000 — fingers were
             // octagons, a lip six segments —, a hairstyle's cards up to ~9 thousand)
-            Assert.That(triangles, Is.InRange(9000, 34000), "the triangle budget of a player");
-            // the four are different people: of different heights, and the head's mesh is not shared between departments
-            var heights = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans.Select(h => h.GetComponentInChildren<Animator>(true).transform.localScale.y).ToArray();
+            // (the hair is cards alone now — layers of locks over the scalp, up to ~18 thousand for a bob — and the four brows
+            // of hairs lie in the model, one shown)
+            Assert.That(triangles, Is.InRange(9000, 60000), "the triangle budget of a player");
+            // the four are different people on the one model: their presets differ — in height too —, the mesh is shared
+            var presets = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans.Select(h => h.GetComponent<HumanRig>().PresetLook).ToArray();
+            var heights = presets.Select(HumanLookRules.HeightScale).ToArray();
             Assert.Greater(heights.Max() - heights.Min(), 0.05f, "the tallest and the shortest differ by a few centimetres at least");
-            var heads = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans
-                .Select(h => h.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "AccentHead").sharedMesh).ToArray();
-            Assert.AreEqual(heads.Length, heads.Distinct().Count(), "each department has a face of its own");
+            Assert.AreEqual(presets.Length, presets.Select(HumanLookRules.Save).Distinct().Count(), "each department a person of its own");
             // the bones the takes and the head tilt need
             var bones = prefab.GetComponentsInChildren<Transform>(true).Select(t => t.name).ToArray();
             foreach (var bone in new[] { "hips", "spine", "chest", "neck", "head", "upper_arm.L", "forearm.R", "hand.L", "index.1.L", "middle.3.R", "little.2.L", "thumb.1.R", "thigh.L", "shin.R", "foot.L", "toe.R" })
