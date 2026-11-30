@@ -217,10 +217,12 @@ namespace Stealth.EditorTools
             //                                      relief clouds smudge scratch stains runs  edges corners floor band contact
             var (relief, clouds, smudges, scratches, stains, runs, edges, corners, floorDirt, band, contact) = part switch
             {
-                KitPart.Wall => (0.5f, 0.022f, 0.22f, 0.25f, 0.02f, 0f, 0f, 0.3f, 0f, 1f, 0.16f),
+                // (slow waves and clouds are all that is left of a wall or floor from across a room: as wallpaint's and the
+                // floor finishes' in AssetBuilder.Surfaces, low — more read blotchy at a distance)
+                KitPart.Wall => (0.3f, 0.012f, 0.22f, 0.25f, 0.02f, 0f, 0f, 0.3f, 0f, 1f, 0.16f),
                 // (no floor dirt: all of a floor is at the floor; no corner dirt: it is found on the screen, and on a floor
                 // it would follow whatever stands on it — a robot would drag a brown halo across the lamps' reflections)
-                KitPart.Floor => (0.3f, 0.03f, 0.1f, 0.3f, 0.08f, 0f, 0f, 0f, 0f, 0f, 0f),
+                KitPart.Floor => (0.12f, 0.012f, 0.1f, 0.3f, 0.03f, 0f, 0f, 0f, 0f, 0f, 0f),
                 KitPart.Ceiling => (0.2f, 0.015f, 0f, 0f, 0f, 0f, 0f, 0.15f, 0f, 0f, 0f),
                 _ => (0.2f, 0.02f, 0.3f, 0.3f, 0.04f, 0f, 0.3f, 0.4f, 0f, 0f, 0f),
             };

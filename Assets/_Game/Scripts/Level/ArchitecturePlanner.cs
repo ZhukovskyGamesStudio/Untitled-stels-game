@@ -118,7 +118,7 @@ namespace Stealth.Level
                         // the half on the room's side must have the room's floor (the style's floor showed there as a saw edge)
                         int id = plan.KindAt(f, x, z) is CellKind.Room or CellKind.Pocket ? plan.IdAt(f, x, z) : -1;
                         int k = id >= 0 && id == layout.VaultRoom ? vaultCell
-                            : id >= 0 && id < plan.Rooms.Count ? g.RoomFloorOf(plan.Rooms[id].Type) + 1 : 0;
+                            : id >= 0 && id < plan.Rooms.Count ? g.RoomFloorOf(plan.Rooms[id].Type, LookPick(plan.Rooms[id], layout)) + 1 : 0;
                         kind[x, z] = k;
                         used.Add(k);
                     }
@@ -146,7 +146,7 @@ namespace Stealth.Level
         {
             if (room == null) return -1;
             if (room.Id == layout.VaultRoom) return -2;
-            int k = g.RoomFloorOf(room.Type) + 1;
+            int k = g.RoomFloorOf(room.Type, LookPick(room, layout)) + 1;
             return k == 0 && g.Floor == null ? -1 : k;
         }
 

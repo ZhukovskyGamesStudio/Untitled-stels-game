@@ -247,7 +247,12 @@ void SurfaceFragment(
         // (the surface's own curve and its baked bevels, not every bump of its tiling texture: that would dull all gloss)
         float3 n = normalize(input.normalWS + shapeBend);
         float3 du = ddx(n), dv = ddy(n);
-        float variance = SpecularAAVariance * (dot(du, du) + dot(dv, dv)) * (1.0 - _SpecularAAOff);
+        // ...and the texture's bumps only where they are finer than a pixel: close up its normal turns slowly from pixel to
+        // pixel and adds next to nothing, far off it flips between neighbours (a steel tile's scratches on a vault wheel's
+        // flat hub sparkled frame to frame) and the gloss spreads instead
+        float3 bump = inputData.normalWS - n;                           // (the texture's own turn, the shape's taken out)
+        float3 dm = ddx(bump), dn = ddy(bump);
+        float variance = SpecularAAVariance * (dot(du, du) + dot(dv, dv) + SpecularAATexture * (dot(dm, dm) + dot(dn, dn))) * (1.0 - _SpecularAAOff);
         float rough = (1.0 - s.smoothness) * (1.0 - s.smoothness);
         float filtered = sqrt(saturate(rough * rough + min(2.0 * variance, SpecularAAThreshold * SpecularAAThreshold)));
         s.smoothness = 1.0 - sqrt(filtered);

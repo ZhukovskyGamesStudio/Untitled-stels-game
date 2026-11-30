@@ -37,7 +37,9 @@ namespace Stealth.Tests
             {
                 var mean = MaterialGloss.Mean(m.GetTexture("_MetallicGlossMap"));
                 Assert.Less(mean.r, 0.01f, $"{m.name}: its mask is metal; a finish says so with _Metallic");
-                Assert.Greater(mean.g, 0.99f, $"{m.name}: its mask is occluded");
+                // (a flat finish: unoccluded; one with its own relief — a tile's grout, a brick wall's mortar — is occluded
+                // in its joints, as it is)
+                if (m.GetTexture("_BumpMap") == null) Assert.Greater(mean.g, 0.99f, $"{m.name}: its mask is occluded");
             }
         }
 

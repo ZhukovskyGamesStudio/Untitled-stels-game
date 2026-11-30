@@ -711,11 +711,11 @@ def model_held_map():
 
 
 MODELS = {
-    "double_bed": model_double_bed,
-    "wardrobe": model_wardrobe,
-    "dresser": model_dresser,
-    "bathtub": model_bathtub,
-    "home_toilet": model_home_toilet,
+    # "double_bed": now Tools/Blender/home_beds.py (a designed model, skill designed-model)
+    # "wardrobe": now Tools/Blender/home_beds.py (a designed model, skill designed-model)
+    # "dresser": now Tools/Blender/home_beds.py (a designed model, skill designed-model)
+    # "bathtub": now Tools/Blender/bathrooms.py (a designed model, skill designed-model)
+    # "home_toilet": now Tools/Blender/bathrooms.py (a designed model, skill designed-model)
     "bath_vanity": model_bath_vanity,
     "washing_machine": model_washing_machine,
     "shoe_cabinet": model_shoe_cabinet,

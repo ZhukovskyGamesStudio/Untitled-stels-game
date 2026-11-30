@@ -139,16 +139,37 @@ namespace Stealth.EditorTools
 
                 case HouseKind.Hospital:
                     // washable paint over a wall-protection band to 1 m, acoustic tiles, sheet vinyl; the wards warmer; the
-                    // theatres and imaging rooms in white panels over a seamless floor; the plant room and the stairs keep the style's
+                    // theatres and imaging rooms in white panels over a seamless floor; the plant room and the stairs: the style's plain wall and floor (none of its room looks: KeepStyleRooms is off)
                     PlainTrim(h, pipes: false, CeilingKind.None);
                     h.KeepStyleRooms = false;
                     foreach (var t in types)
                     {
                         if (t is RoomType.Utility or RoomType.Hall) continue;
+                        // wet rooms tiled to head height (white over porcelain, blue over mosaic), the staff kitchen's splash
+                        // band, wards in their warm paint or a sage one over vinyl (each room one of them, by the seed)
+                        if (t is RoomType.Restroom or RoomType.LockerRoom or RoomType.Bathroom)
+                        {
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Fin_TileWhite", 1.8f, "Clinic_Ceiling", 1.2f, 0.6f));
+                            floors.Add(Under(t, "Fin_FloorTileGrey", 1.2f));
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Fin_TileBlue", 1.5f, "Clinic_Ceiling", 1.2f, 0.6f));
+                            floors.Add(Under(t, "Fin_MosaicFloor", 0.3f));
+                            continue;
+                        }
+                        if (t == RoomType.Kitchen)
+                        {
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Fin_SubwayWhite", 1.4f, "Clinic_Ceiling", 1.2f, 0.6f));
+                            floors.Add(Under(t, "Clinic_Floor", 2f));
+                            continue;
+                        }
                         bool theatre = t is RoomType.Operating or RoomType.Imaging;
                         looks.Add(theatre ? Room(t, "Theatre_Wall", 2f, null, 0f, "Clinic_Ceiling")
                             : Room(t, t == RoomType.Ward ? "Clinic_WardWall" : "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
                         floors.Add(Under(t, theatre ? "Theatre_Floor" : "Clinic_Floor", 2f));
+                        if (t == RoomType.Ward)
+                        {
+                            looks.Add(Room(t, "Paint_Sage", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
+                            floors.Add(Under(t, "Fin_VinylBeige", 1.5f));
+                        }
                     }
                     h.Grade.Temperature = -5f;
                     h.Grade.Saturation = -3f;
@@ -175,20 +196,36 @@ namespace Stealth.EditorTools
                     h.KeepStyleRooms = false;
                     foreach (var t in types)
                     {
-                        if (t == RoomType.Utility) continue; // the plant room keeps the style's
+                        if (t == RoomType.Utility) continue; // the plant room: the style's plain wall and floor (KeepStyleRooms is off — none of its room looks)
                         switch (t)
                         {
-                            case RoomType.Living: case RoomType.Bedroom: case RoomType.FlatHall:
-                                looks.Add(Room(t, t == RoomType.Living ? "Home_Wallpaper" : t == RoomType.Bedroom ? "Home_WallpaperBed" : "Home_WallpaperHall", 1.2f, null, 0f, "Home_Ceiling", 2f));
-                                floors.Add(Under(t, "Home_Parquet", 1.5f));
+                            // every flat is decorated its own way (each room one of these, by the seed): papers of three
+                            // patterns over parquet, laminate or carpet; kitchens with a splash band of their own tiles; bathrooms
+                            // tiled to the ceiling or to head height, over their own floor tiles or mosaic
+                            case RoomType.Living:
+                                looks.Add(Room(t, "Home_Wallpaper", 1.2f, null, 0f, "Home_Ceiling", 2f)); floors.Add(Under(t, "Home_Parquet", 1.5f));
+                                looks.Add(Room(t, "Fin_PaperStripe", 0.53f, null, 0f, "Home_Ceiling", 2f)); floors.Add(Under(t, "Real_Laminate", 2f));
+                                looks.Add(Room(t, "Fin_PaperFloral", 0.53f, null, 0f, "Home_Ceiling", 2f)); floors.Add(Under(t, "Real_Herringbone", 2f));
+                                break;
+                            case RoomType.Bedroom:
+                                looks.Add(Room(t, "Home_WallpaperBed", 1.2f, null, 0f, "Home_Ceiling", 2f)); floors.Add(Under(t, "Home_Parquet", 1.5f));
+                                looks.Add(Room(t, "Fin_PaperFloral", 0.53f, null, 0f, "Home_Ceiling", 2f)); floors.Add(Under(t, "Floor_CarpetBlue", 1f));
+                                looks.Add(Room(t, "Fin_PaperBlue", 0.53f, null, 0f, "Home_Ceiling", 2f)); floors.Add(Under(t, "Real_Laminate", 2f));
+                                break;
+                            case RoomType.FlatHall:
+                                looks.Add(Room(t, "Home_WallpaperHall", 1.2f, null, 0f, "Home_Ceiling", 2f)); floors.Add(Under(t, "Home_Parquet", 1.5f));
+                                looks.Add(Room(t, "Fin_PaperDiamond", 0.53f, null, 0f, "Home_Ceiling", 2f)); floors.Add(Under(t, "Fin_VinylBeige", 1.5f));
                                 break;
                             case RoomType.Kitchen:
-                                looks.Add(Room(t, "Home_KitchenWall", 2f, "Home_KitchenTile", 1.5f, "Home_Ceiling", 2f, 1.2f));
-                                floors.Add(Under(t, "Home_KitchenFloor", 1.2f));
+                                looks.Add(Room(t, "Home_KitchenWall", 2f, "Home_KitchenTile", 1.5f, "Home_Ceiling", 2f, 1.2f)); floors.Add(Under(t, "Home_KitchenFloor", 1.2f));
+                                looks.Add(Room(t, "Paint_White", 2.5f, "Fin_SubwayWhite", 1.5f, "Home_Ceiling", 2f, 0.6f)); floors.Add(Under(t, "Fin_FloorTileBeige", 1.2f));
+                                looks.Add(Room(t, "Paint_Sage", 2.5f, "Fin_TileCream", 1.4f, "Home_Ceiling", 2f, 0.6f)); floors.Add(Under(t, "Fin_VinylBeige", 1.5f));
                                 break;
                             case RoomType.Bathroom:
-                                looks.Add(Room(t, "Home_BathTile", 1.2f, null, 0f, "Home_Ceiling", 2f));
-                                floors.Add(Under(t, "Home_BathFloor", 0.8f));
+                                looks.Add(Room(t, "Home_BathTile", 1.2f, null, 0f, "Home_Ceiling", 2f)); floors.Add(Under(t, "Home_BathFloor", 0.8f));
+                                looks.Add(Room(t, "Fin_TileBlue", 0.6f, null, 0f, "Home_Ceiling", 2f)); floors.Add(Under(t, "Fin_MosaicFloor", 0.3f));
+                                looks.Add(Room(t, "Paint_White", 2.5f, "Fin_TileWhite", 1.6f, "Home_Ceiling", 2f, 0.6f)); floors.Add(Under(t, "Fin_FloorTileGrey", 1.2f));
+                                looks.Add(Room(t, "Fin_MosaicGrey", 0.3f, null, 0f, "Home_Ceiling", 2f)); floors.Add(Under(t, "Fin_FloorTileDark", 1.2f));
                                 break;
                             default:
                                 looks.Add(Room(t, "Home_StairWall", 2f, "Home_StairLower", 1.5f, "Home_Ceiling", 2f, 2f));

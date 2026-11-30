@@ -108,5 +108,16 @@ namespace Stealth.Tests
                 if (style.name == "S16_Derelict") Assert.That(style.Grade.Probes, Is.InRange(0.3f, 2f));
                 else Assert.AreEqual(0f, style.Grade.Probes, $"{style.name}: a drawn style has its own shading");
         }
+    
+        /// <summary>A probe sees its own room to the far corner (a long hall's ends do not mirror black), and no farther.</summary>
+        [Test]
+        public void AProbeSeesItsWholeRoomAndNoFarther()
+        {
+            var eye = new Vector3(0f, 1.5f, 0f);
+            float hall = RoomProbes.Sight(eye, new Vector3(0f, 1.5f, 0f), new Vector3(4f, 3f, 40f));
+            Assert.Greater(hall, 20f, "a 40 m hall: to its ends");
+            Assert.Less(hall, 24f, "and not past them");
+            Assert.AreEqual(8f, RoomProbes.Sight(eye, eye, new Vector3(3f, 3f, 3f)), 1e-4f, "a small room: the least");
+        }
     }
 }

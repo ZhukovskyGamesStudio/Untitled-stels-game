@@ -42,7 +42,7 @@ PILOT = {"filing_cabinet", "cabinet", "credenza", "copier", "info_kiosk", "progr
 LAYER = "Shape"
 RADIUS = 0.0045      # the bevel every sharp edge is given in the normal map, metres
 WAVES = 0.00025      # how uneven a model's big faces are when its script says nothing (nothing made is a mathematical plane), metres
-EDGE_REACH = 0.006   # how near an outer edge counts as edge, metres (under the thinnest sheet: the rays look inside the part)
+EDGE_REACH = 0.006   # how near an outer edge counts as edge, metres (the bevel that finds it: _material "edge")
 CAVITY_REACH = 0.05  # how tight a corner counts as cavity, metres
 AO_REACH = 0.6       # how far the occlusion looks, metres
 TEXELS = 800         # texels per metre wanted on what is seen
@@ -231,12 +231,33 @@ def _material(kind):
     elif kind == "ao":
         bsdf = nt.nodes.new("ShaderNodeBsdfDiffuse")
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    elif kind == "edge":
+        # an outer edge is where rounding it bends the normal: 1 - how far a bevel of EDGE_REACH turns it from the face's
+        # own (1 flat … 0 on the edge). (It was occlusion looking inside the part: a part thinner than twice the reach, or
+        # one with another part sunk under its face — a door's trim, a playfield over its cabinet — came out edge all
+        # over, and its whole face wore through in blotches.) An inner corner bends it too: the cavity pass masks those out.
+        bevel = nt.nodes.new("ShaderNodeBevel")
+        bevel.samples = 16
+        bevel.inputs["Radius"].default_value = EDGE_REACH
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        dot = nt.nodes.new("ShaderNodeVectorMath")
+        dot.operation = "DOT_PRODUCT"
+        nt.links.new(bevel.outputs["Normal"], dot.inputs[0])
+        nt.links.new(geo.outputs["Normal"], dot.inputs[1])            # (the shading normal: a round body's facets are not edges)
+        ramp = nt.nodes.new("ShaderNodeMapRange")
+        ramp.inputs["From Min"].default_value = 0.8          # (a right-angled edge's own point: ~0.71; 1 a reach in)
+        ramp.inputs["From Max"].default_value = 0.995
+        ramp.clamp = True
+        nt.links.new(dot.outputs["Value"], ramp.inputs["Value"])
+        emit = nt.nodes.new("ShaderNodeEmission")
+        nt.links.new(ramp.outputs["Result"], emit.inputs["Color"])
+        nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
     else:
         ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
         ao.samples = 24
-        ao.inside = kind == "edge"
+        ao.inside = False
         ao.only_local = False
-        ao.inputs["Distance"].default_value = EDGE_REACH if kind == "edge" else CAVITY_REACH
+        ao.inputs["Distance"].default_value = CAVITY_REACH
         emit = nt.nodes.new("ShaderNodeEmission")
         nt.links.new(ao.outputs["AO"], emit.inputs["Color"])
         nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
@@ -247,12 +268,17 @@ def _detailed(objs, name):
     """The detailed version: every part copied (sheet parts cut fine and waved), and the model's detail meshes."""
     bms, waves, wavy = _details.get(name, ([], WAVES, ("Body",)))
     made = []
+    dg = bpy.context.evaluated_depsgraph_get()
     for o in objs:
-        me = o.data.copy()
+        waved = waves > 0 and o.name.startswith(wavy)
+        # a part that is not waved keeps the game mesh's own normals (its Weighted Normal: flat faces flat). A bare copy
+        # of the data had plain smooth normals, blended corner to corner over a big flat face, and the bake wrote that
+        # blend into the map as a tilt — a light-to-dark smear over every face of the models baked with waves=0
+        me = o.data.copy() if waved else bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
         hi = bpy.data.objects.new("_hi_" + o.name, me)
         hi.matrix_world = o.matrix_world.copy()
         bpy.context.scene.collection.objects.link(hi)
-        if waves > 0 and o.name.startswith(wavy):
+        if waved:
             bm = bmesh.new()
             bm.from_mesh(me)
             for _ in range(5):
@@ -378,8 +404,9 @@ def bake(objs, name, out_dir, size=None, floor=True):
     nrm = px(images["normal"])
     mask = np.ones((size, size, 4), np.float32)
     mask[..., 0] = np.clip(px(images["ao"])[..., 0], 0, 1)
-    mask[..., 1] = np.clip(px(images["edge"])[..., 0], 0, 1)
     mask[..., 2] = np.clip(px(images["cavity"])[..., 0], 0, 1)
+    # (only outer edges wear: where the bend is an inner corner — shut in, the cavity low — it is not an edge)
+    mask[..., 1] = 1.0 - (1.0 - np.clip(px(images["edge"])[..., 0], 0, 1)) * np.clip((mask[..., 2] - 0.55) / 0.35, 0, 1)
     # the hidden faces as if open: their occlusion only the tight corners, on their islands and the margins round them
     hidden, shown = _cover(objs, size)
     near = _grow(hidden, MARGIN) & ~shown

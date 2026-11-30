@@ -44,7 +44,7 @@ namespace Stealth.Tests
             var passable = prefab.GetComponent<PassableForPlayers>();
             Assert.IsNotNull(passable, "no PassableForPlayers");
             Assert.IsNotEmpty(passable.Parts);
-            Assert.IsTrue(passable.Parts.All(c => c != null && c.name.StartsWith("Eye")), "only the screens");
+            Assert.IsTrue(passable.Parts.All(c => c != null && (c.name.StartsWith("Eye") || c.name.StartsWith("AccentMonitor"))), "only the screens (and a designed desk's monitor case and stand)");
             Assert.IsTrue(prefab.GetComponentsInChildren<Collider>(true).Any(c => !passable.Has(c)), "the desk itself is solid");
             // (that a body really passes is physics at play: Physics.IgnoreCollision keeps no state in an edit mode test)
         }

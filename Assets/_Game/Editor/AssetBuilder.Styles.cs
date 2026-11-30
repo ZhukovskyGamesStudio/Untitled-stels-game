@@ -46,6 +46,7 @@ namespace Stealth.EditorTools
 
             BuildKitMaterials();
             BuildExternalKitMaterials();
+            BuildFinishes();
             BuildHumanRig(); // the scientist: no style shows him now (the derelict station shows the departments too), the prefab stays for a style that wants him
             // REBUILD_STYLES=1: every style from its definition below; REBUILD_STYLES=S16_Derelict,S03_Payday: only these
             var rebuildList = (Environment.GetEnvironmentVariable("REBUILD_STYLES") ?? "").Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
@@ -56,6 +57,14 @@ namespace Stealth.EditorTools
                 var path = $"{StylesDir}/{def.name}.asset";
                 var asset = AssetDatabase.LoadAssetAtPath<VisualStyle>(path);
                 if (asset != null && (rebuildAll || rebuildList.Contains(def.name))) { EditorUtility.CopySerialized(def, asset); asset.name = def.name; EditorUtility.SetDirty(asset); }
+                // ROOM_LOOKS=1: only the rooms' finishes (walls, ceilings, floors) anew from the definitions, the rest of a
+                // hand-tuned style kept
+                else if (asset != null && Environment.GetEnvironmentVariable("ROOM_LOOKS") == "1")
+                {
+                    asset.Geometry.RoomLooks = def.Geometry.RoomLooks;
+                    asset.Geometry.RoomFloors = def.Geometry.RoomFloors;
+                    EditorUtility.SetDirty(asset);
+                }
                 if (asset == null) { AssetDatabase.CreateAsset(def, path); asset = def; }
                 FillGenerated(asset, def);
                 styles.Add(asset);

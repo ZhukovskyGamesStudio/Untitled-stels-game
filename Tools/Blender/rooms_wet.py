@@ -374,10 +374,10 @@ MODELS = {
     "kitchen_sink": model_kitchen_sink,
     "stove": model_stove,
     "microwave": model_microwave,
-    "wall_cabinet": model_wall_cabinet,
-    "urinal": model_urinal,
-    "mirror_sink": model_mirror_sink,
-    "hand_dryer": model_hand_dryer,
+    # "wall_cabinet": now Tools/Blender/wall_units.py (a designed model, skill designed-model)
+    # "urinal": now Tools/Blender/bathrooms.py (a designed model, skill designed-model)
+    # "mirror_sink": now Tools/Blender/wall_units.py (a designed model, skill designed-model)
+    # "hand_dryer": now Tools/Blender/tech_units.py (a designed model, skill designed-model)
     "bench": model_bench,
     "shower_stall": model_shower_stall,
 }

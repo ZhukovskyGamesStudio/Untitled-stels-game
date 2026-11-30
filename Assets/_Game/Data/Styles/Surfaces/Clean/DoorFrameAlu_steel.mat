@@ -114,9 +114,9 @@ Material:
     - _BumpScale: 1
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
-    - _Clouds: 0.03
+    - _Clouds: 0.013499999
     - _Contact: 0
-    - _Corners: 0.5
+    - _Corners: 0.3
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -128,7 +128,7 @@ Material:
     - _EdgeWear: 0.33
     - _EnvironmentReflections: 1
     - _Finish: 0
-    - _FloorDirt: 0.45
+    - _FloorDirt: 0.18
     - _FloorHeight: 4.1
     - _GlossMapScale: 0
     - _Glossiness: 0
@@ -152,7 +152,7 @@ Material:
     - _Smoothness: 1
     - _SmoothnessTextureChannel: 0
     - _SmudgeSheen: 0
-    - _Smudges: 0.6
+    - _Smudges: 0.42000002
     - _SpecularHighlights: 1
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1

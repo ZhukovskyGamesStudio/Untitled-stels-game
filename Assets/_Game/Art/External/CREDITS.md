@@ -48,3 +48,9 @@ All from [Poly Haven](https://polyhaven.com), licence [CC0](https://polyhaven.co
 | model | metal_trash_can | https://polyhaven.com/a/metal_trash_can |
 | model | desk_lamp_arm_01 | https://polyhaven.com/a/desk_lamp_arm_01 |
 | model | mounted_fluorescent_lights | https://polyhaven.com/a/mounted_fluorescent_lights |
+| model | wall_clock | https://polyhaven.com/a/wall_clock |
+| model | metal_stool_01 | https://polyhaven.com/a/metal_stool_01 |
+| model | side_table_01 | https://polyhaven.com/a/side_table_01 |
+| model | barrel_03 | https://polyhaven.com/a/barrel_03 |
+| model | hand_truck | https://polyhaven.com/a/hand_truck |
+| model | ceramic_vase_01 | https://polyhaven.com/a/ceramic_vase_01 |

@@ -33,6 +33,17 @@ namespace Stealth.Level
         }
 
         /// <summary>
+        /// How far a room's probe sees (pure): to its box's farthest corner from the eye and a little past (the far end of a
+        /// long hall must not mirror black), never less than <paramref name="least"/> — no farther: each face is a whole render
+        /// of what lies within it.
+        /// </summary>
+        public static float Sight(Vector3 eye, Vector3 centre, Vector3 size, float least = 8f)
+        {
+            var far = new Vector3(Mathf.Abs(eye.x - centre.x) + size.x * 0.5f, Mathf.Abs(eye.y - centre.y) + size.y * 0.5f, Mathf.Abs(eye.z - centre.z) + size.z * 0.5f);
+            return Mathf.Max(least, far.magnitude + 1f);
+        }
+
+        /// <summary>
         /// How much of its picture a room shows: it follows the room's lamps down at once (never up: a brighter room needs a
         /// new picture). A room whose lamps are out mirrors nothing — and no picture is taken of it: what would be in it is
         /// whoever walked through with a flashlight.

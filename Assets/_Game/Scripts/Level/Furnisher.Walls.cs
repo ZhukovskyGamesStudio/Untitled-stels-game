@@ -495,7 +495,7 @@ namespace Stealth.Level
                     { Single(PropKind.CrashCart, 0.65f); b.Item(f.P(0, BackOf(PropKind.CrashCart), 0.815f)); return 0.65f; }
                 case RoomType.Workshop:
                     // the benches and machines along the walls behind the bays: a real shop's equipment list
-                    if (roll < 22) { Single(PropKind.ToolChest, 1.2f); b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.ToolChest), 1.06f)); return 1.2f; }
+                    if (roll < 22) { Single(PropKind.ToolChest, 1.2f); b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.ToolChest) + 0.1f, 1.06f)); return 1.2f; } // (in front of the hutch at the back of its top: garage_shop.py)
                     if (roll < 34) return Single(PropKind.TireRack, 2.1f);
                     if (roll < 42) return Single(PropKind.TireChanger, 1.2f);
                     if (roll < 50) return Single(PropKind.WheelBalancer, 1.2f);

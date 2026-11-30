@@ -62,6 +62,7 @@ float _SpecularAAOff;           // (global, look tools: 1 = without specular ant
 // roughness it may add (HDRP's defaults)
 #define SpecularAAVariance 0.1
 #define SpecularAAThreshold 0.2
+#define SpecularAATexture 0.3                                          // (the share of the texture's bumps in it: SurfaceForward.hlsl)
 float _ShapesBound;             // (global: the arrays are there)
 float _FinishWear;              // (global: how worn the style's rooms are — walls, floors, ceilings, trims; 0: clean)
 float _SurfaceView;             // (global, with _SURFACE_VIEW: 1 the colour, 2 smoothness, 3 metal, 4 occlusion — as the lighting gets them)

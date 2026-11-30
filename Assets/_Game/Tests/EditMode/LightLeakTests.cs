@@ -155,7 +155,30 @@ namespace Stealth.Tests
             var on = new bool[costs.Count];
             LightBudget.Choose(costs, 5f, on);
             CollectionAssert.AreEqual(new[] { true, true, true, false, true, false }, on, "nearest first; a small one still fits");
-            Assert.Less(LightBudget.Budget, 16f, "spare room in the 4096² atlas (16 maps of 1024²)");
+            Assert.Less(LightBudget.Budget, 64f, "spare room in the 8192² atlas (64 maps of 1024²)");
+            var asset = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+            Assert.AreEqual(8192, asset.additionalLightsShadowmapResolution, "the atlas the budget is counted in");
+        }
+
+        /// <summary>
+        /// The room lamps nearest to the camera get sharp shadow maps (a handle's shadow on a cabinet front was a banded
+        /// smear at 512²) as long as the atlas has room for them; the rest of the budget goes on as before.
+        /// </summary>
+        [Test]
+        public void TheNearestRoomLampsGetSharpShadowMaps()
+        {
+            var costs = new List<float> { 0.0625f, 1.5f, 1.5f, 1.5f, 1.5f };
+            var sharpable = new List<bool> { false, true, true, true, true };
+            var on = new bool[costs.Count];
+            var sharp = new bool[costs.Count];
+            LightBudget.Plan(costs, sharpable, 44f, 2, on, sharp);
+            CollectionAssert.AreEqual(new[] { false, true, true, false, false }, sharp, "the two nearest room lamps, not a small lamp");
+            CollectionAssert.AreEqual(new[] { true, true, true, true, true }, on, "everything still drawn");
+            // a tight atlas: no sharp map that would push a lamp out — it stays medium
+            LightBudget.Plan(costs, sharpable, 8f, 2, on, sharp);
+            Assert.IsFalse(sharp[2], "no room for a second sharp one");
+            Assert.IsTrue(on[2], "…but it is still drawn, on its medium maps");
+            Assert.IsTrue(on[1] && sharp[1], "the nearest: sharp");
         }
 
         readonly List<GameObject> m_Objects = new();

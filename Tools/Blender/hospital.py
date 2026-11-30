@@ -1126,21 +1126,21 @@ def model_med_workstation():
 MODELS = {
     "bed_headwall": model_bed_headwall,
     "bed_curtain": model_bed_curtain,
-    "nurse_station": model_nurse_station,
-    "gurney": model_gurney,
+    # "nurse_station": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
+    # "gurney": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
     "medication_cart": model_medication_cart,
     "linen_cart": model_linen_cart,
-    "surgical_table": model_surgical_table,
-    "surgical_lights": model_surgical_lights,
+    # "surgical_table": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
+    # "surgical_lights": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
     "anesthesia_machine": model_anesthesia_machine,
     "instrument_table": model_instrument_table,
     "scrub_sink": model_scrub_sink,
-    "xray_machine": model_xray_machine,
+    # "xray_machine": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
     "ct_scanner": model_ct_scanner,
-    "waiting_seats": model_waiting_seats,
+    # "waiting_seats": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
     "vitals_monitor": model_vitals_monitor,
     "hand_sanitizer": model_hand_sanitizer,
-    "clinic_bench": model_clinic_bench,
+    # "clinic_bench": now Tools/Blender/misc_designed.py (a designed model, skill designed-model)
     "med_fridge": model_med_fridge,
     "med_workstation": model_med_workstation,
 }

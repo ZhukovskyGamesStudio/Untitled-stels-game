@@ -18,6 +18,7 @@ needed or many systems.
 | B3 | Rare: the whole picture goes black (walls and lamps black, chairs speckled) — waits for a way to reproduce | M |
 | B4 | ~~Lidar rays pass through walls~~ — done 2026-11-28 (`Perception.BeamLength`) | S |
 | B5 | Hand pose wrong when holding various items | M |
+| B8 | Light leaks at wall seams (play of 2026-11-29): a bright line along the wall base in a dark corridor with a bench, and a vertical line with specks in the corner of a wood-panel studio. Not reproduced: the `darkbox` scenario is broken (builds no box, measures the entry banner) — fix it first. Suspects: walls butt against posts and the floor without overlap (`LevelBuilder.WallPiece`), hairline gaps in the shadow map, widened by the ceiling lamps' shadow bias 0.2 (`AssetBuilder.Level.ShadowedLight`); possible fixes — overlapping joints or shadow-only seals, a lower bias | M |
 
 ## Level generation
 
@@ -58,13 +59,15 @@ needed or many systems.
 
 | # | Item | Difficulty |
 | --- | --- | --- |
-| P1 | Frame-rate spikes when entering a new room or turning the camera | L |
+| P1 | Frame-rate spikes when entering a new room or turning the camera — 2026-11-29 (scenario `spikes`, `PerfProfile.Spikes`): room reflection probes rendered lamp shadows in every face (25–45 ms) and the shadow budget had grown to ~25 lamps; probes now without shadows and seeing only their room, budget back to ~7 lamps (2 sharp): hitches over 33 ms on a 30-room walk 135 → 1, main thread 16.8 → 11.4 ms, GPU 13.7 → 7.9 ms. Left: shader/PSO warm-up (none), GC ~14 KB/frame (LightBudget.Scan, RoomCulling), GPU Resident Drawer, LODs for furniture | L |
 | P2 | Measure the outside-environment culling again (built 2026-11-27) | S |
 | P3 | Bounce light from lit floors ×2 with shadows into the game (chosen; only in the test scenario now), with a shadow budget | M |
 | P4 | Our own lighting formula (Fresnel, Burley diffuse, rectangular lamp highlights): built, off in the game — decide and switch on | M |
 | P5 | Material layers: sheen (cloth), clear coat (varnish, car paint), anisotropy (brushed metal) | L |
 | P6 | Decals | M |
 | P7 | Reflections in mirrors | M |
+| P9 | Perf follow-ups from the spike hunt (2026-11-29): DONE: shape maps were held twice in video memory (5.8 → 1.9 GB at full textures, 100 ms frames gone); left: shader/PSO warm-up (Unity 6 GraphicsStateCollection, none now), GC ~14 KB/frame (LightBudget.Scan FindObjectsByType + HashSet each second, RoomCulling Task per look), levels of detail for our furniture, try GPU Resident Drawer + GPU occlusion, texture mipmap streaming | M |
+| P10 | Texture size up without a restart: now a size bigger than at startup applies after a restart (ShapeLibrary frees the original maps once packed; read back from disk mid-game they copied as garbage — black, blotched furniture). Try reading them back cleanly: wait until the card really has them before Graphics.CopyTexture (or another reload path), then repack; check with the `look` scenario `-texsize` up from Quarter | M |
 | P8 | Runtime GI: Unity's Surface Cache GI tried and rolled back, check again later | L |
 
 ## Models and materials
@@ -75,9 +78,11 @@ needed or many systems.
 | M2 | ~~Old-locker leftovers: `StorageMath.LockerFloor` numbers, `OutsideTests` locker bounds~~ — done 2026-11-28 | S |
 | M3 | ~~Door hinges counted the handles in; furniture sticking out past its footprint~~ — done 2026-11-28 (`FootprintTests`) | S |
 | M4 | ~~Laminate texture's sideways wipe streaks~~ — done 2026-11-28 | S |
-| M5 | Materials for walls, ceilings and floors — room finishes on our surface shader started, uncommitted | M |
-| M6 | Designed detail (skill `designed-model`) for more furniture, starting with what is seen most | L |
-| M7 | Baked shape maps for items (0 of 137) and level pieces — doors, frames (0 of 34) | M |
+| M5 | ~~Materials for walls, ceilings and floors~~ — done 2026-11-29: real finishes (glazed tiles with grout, metro, mosaic, porcelain, terrazzo, vinyl, carpet tiles, acoustic and plaster ceilings, wallpapers, painted block; Tools/Art/generate_finishes.py), scanned floors and walls moved onto Stealth/Surface, several looks per room type paired with their floors by the seed (offices, toilets, kitchens, clinics, flats, hospital) | M |
+| M6 | Designed detail (skill `designed-model`) for more furniture — 2026-11-29: chair, guest chair, desk, doctor desk, cabinet, night table, armchair, sofa, trash bin, water cooler rebuilt (desk, sofa, armchair still shown as scans in the realistic family: AssetBuilder.Families.RealisticProps). Next: critic round two (upholstery seams and sag, cabinet paint clouds, night-table lamp size, doctor-desk front gradient), then bar stool, floor lamp, round table, medicine cabinet, coffee table, operator chair, credenza, server rack, bookshelf Batch 2 (2026-11-29, second night): bar stool, bean bag, lab bench, credenza, hand dryer, low shelf, medicine cabinet, meeting chair, mirror sink, operator chair, server rack, standing desk, wall cabinet. Critic notes left: wall cabinet blank (wider door gaps, bigger pulls), hand dryer details too small at 2–4 m, bean bag too glossy (fabric grain, creases), desk screens plain blue, door seams hairlines at 3–6 m (≈3 mm dark gaps), gloss even within a material (roughness variation), bar stool seat welt. Batch 3 (2026-11-29, two critic rounds): meeting, conference and executive tables, reception desk (office_tables.py); bookshelf, tall bookcase, metal shelving (office_shelves.py); whiteboard, coat rack (now the CoatRack prefab's model; garments on the same hooks), desk partition, printer (a desk printer on a stand, no longer a second copier), copier (office_boards.py); hospital bed, double bed, wardrobe, dresser (home_beds.py). Critic notes left: roughness and tone variation within a material (what the scans have and ours don't), the coat-rack garments read as glossy rubber, the partition's top fabric strip too glossy, the abandoned family (StyleProps/Derelict) still swaps 11 of them for its own. Batch 4 (2026-11-30, two critic rounds): gurney, nurse station, waiting seats, IV stand (hospital_ward.py); operating table, theatre lights, x-ray, server-room cart (hospital_theatre.py); bathtub, flat toilet, toilet stall, urinal, wash basin (bathrooms.py); tool chest, tyre rack, engine stand, the garage work station (garage_shop.py). Several are over the triangle budget (x-ray 7.7k, stall 7k, gurney 8k, work station 21k). Next candidates: washing machine, shoe cabinet, CT scanner, beds and sofas of the flats, garage cars and lifts, room-theme sets (gym, game room, studio, library), vending machine; plant / boxes left to scans | L |
+| M9 | ~~Blotchy wear over whole faces of baked furniture~~ — fixed 2026-11-29: the edge channel (G) of all 288 shape masks re-baked from the bevel's bend (`Tools/Blender/edgebake.py`; whole faces of thin or overlapped parts were "edge" and wore through in blotches), pale kept furniture with less clouds and floor dirt, powder coat clouds halved, the medicine cabinet's floating door plate, mirrors metal | M |
+| M8 | Walls, floors and ceilings read flat (user, 2026-11-29): painted plaster has little relief and wall corners are sharp box edges; carpet, vinyl and acoustic ceilings react to the lamps alike (most light is soft room fill; only surfaces above smoothness 0.6 mirror the room) — more relief and sheen difference per finish, corner beads / rounded plaster corners, check floor highlights under lamps | M |
+| M7 | Baked shape maps for items (0 of 137) and level pieces — 2026-11-29: 15 door leaves and the lift baked (screw heads, sheet wave); steel door louvre plate and storage door chevrons now dark (`BodyDark` → DoorShadow). Left: items, hardware (hinges, levers), flat door frame on plain Metal (no surface variant) | M |
 
 ## Audio and text
 

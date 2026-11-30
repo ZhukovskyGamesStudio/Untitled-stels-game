@@ -102,7 +102,7 @@ Material:
     - _BumpScale: 1
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
-    - _Clouds: 0.0455
+    - _Clouds: 0.023399998
     - _Contact: 0
     - _Corners: 0.7
     - _Cull: 2

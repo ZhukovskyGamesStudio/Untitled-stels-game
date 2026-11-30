@@ -1,4 +1,7 @@
-"""The office drawer cabinet (PropKind.Cabinet), 0.9 x 0.5 x 1.19: folded sheet steel — an open-fronted carcass with a lipped top, three
+"""RETIRED (2026-11-29): the cabinet is now designed in Tools/Blender/office_storage.py (skill designed-model); this script
+no longer exports. Kept for reference.
+
+The office drawer cabinet (PropKind.Cabinet), 0.9 x 0.5 x 1.19: folded sheet steel — an open-fronted carcass with a lipped top, three
 drawers that slide out on runners, each with a pressed front, a recessed cup pull and a framed label.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/office_cabinet.py -- Assets/_Game/Art/Models
@@ -50,4 +53,4 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    print("office_cabinet.py is retired: run Tools/Blender/office_storage.py --only cabinet")

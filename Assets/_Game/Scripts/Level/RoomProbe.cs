@@ -35,6 +35,7 @@ namespace Stealth.Level
             transform.position = eye;
             Probe.center = centre - eye;
             Probe.size = size;
+            Probe.farClipPlane = RoomProbes.Sight(eye, centre, size); // (its own room, not 30 m of the house round it)
             Box = new Bounds(centre, size);
             Probe.enabled = false; // (no picture: nothing to show yet)
         }

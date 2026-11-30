@@ -858,10 +858,10 @@ def model_directory_board():
 MODELS = {
     "network_cabinet": model_network_cabinet,
     "ups_unit": model_ups_unit,
-    "crash_cart": model_crash_cart,
+    # "crash_cart": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
     "crac_unit": model_crac_unit,
     "tape_library": model_tape_library,
-    "metal_shelving": model_metal_shelving,
+    # "metal_shelving": now Tools/Blender/office_shelves.py (a designed model, skill designed-model)
     "drum_pair": model_drum_pair,
     "hand_truck": model_hand_truck,
     "crate_stack": model_crate_stack,
@@ -873,7 +873,7 @@ MODELS = {
     "paper_bin": model_paper_bin,
     "map_board": model_map_board,
     "radio_rack": model_radio_rack,
-    "operator_chair": model_operator_chair,
+    # "operator_chair": now Tools/Blender/office_seating2.py (a designed model, skill designed-model)
     "supervisor_desk": model_supervisor_desk,
     "alarm_panel": model_alarm_panel,
     "display_case": model_display_case,

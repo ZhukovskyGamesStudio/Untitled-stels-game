@@ -31,14 +31,25 @@ namespace Stealth.Level
 
         static readonly int NormalsId = Shader.PropertyToID("_ShapeNormals"), MasksId = Shader.PropertyToID("_ShapeMasks"), BoundId = Shader.PropertyToID("_ShapesBound");
         static ShapeLibrary s_Bound;
-        static Texture2DArray s_Normals, s_Masks;
+        static Texture2DArray s_Normals, s_Masks;          // what the shaders read
+        static Texture2DArray s_TopNormals, s_TopMasks;    // packed from the pictures, at s_PackedSkip: the smaller ones are cut from these
         static bool s_Detail = true;
         static int s_Skip;
+        static int s_PackedSkip;                // the Skip the arrays were packed from the pictures at
+
+        /// <summary>
+        /// The pictures are let go of once packed (a player's build only): held by the library they stayed in video memory
+        /// beside their copies - GBs twice over at full size, past an 8 GB card's room, the driver paging textures in and
+        /// out for frames of 100 ms. Read back from disk later they copied as garbage (blotched and black furniture), so
+        /// they are never packed again in that run. The editor keeps them (its tools pack again, play after play).
+        /// </summary>
+        static bool LetsGo => Application.isPlaying && !Application.isEditor;
 
         /// <summary>
         /// The detail levels of the baked maps left out from the top (Settings → Picture: texture size; 0 the full 2K).
-        /// A change packs the arrays again, from the level it names down. The pictures themselves ignore the engine's
-        /// global limit (the builder imports them so): the level is chosen here.
+        /// The pictures themselves ignore the engine's global limit (the builder imports them so): the level is chosen here.
+        /// Smaller than the arrays were packed at: cut from them on the card (and back to it any time). Bigger: from the next
+        /// start of the game (<see cref="AfterRestart"/>; the pictures are gone - <see cref="LetsGo"/>).
         /// </summary>
         public static int Skip
         {
@@ -50,9 +61,26 @@ namespace Stealth.Level
                 s_Skip = value;
                 var bound = s_Bound;
                 if (bound == null) return;
-                s_Bound = null;
-                bound.Bind();
+                if (s_TopNormals != null && s_TopMasks != null && value >= s_PackedSkip)
+                {
+                    Show(value - s_PackedSkip);
+                    return;
+                }
+                if (!LetsGo) { s_Bound = null; bound.Bind(); }
             }
+        }
+
+        /// <summary>A bigger texture size was chosen than the arrays were packed at: it takes effect at the next start (the settings say so).</summary>
+        public static bool AfterRestart => s_Bound != null && LetsGo && s_Skip < s_PackedSkip;
+
+        /// <summary>The arrays the shaders read: the packed ones, or copies of them without their top <paramref name="by"/> levels.</summary>
+        static void Show(int by)
+        {
+            if (s_Normals != null && s_Normals != s_TopNormals) Drop(s_Normals);
+            if (s_Masks != null && s_Masks != s_TopMasks) Drop(s_Masks);
+            s_Normals = Cut(s_TopNormals, by);
+            s_Masks = Cut(s_TopMasks, by);
+            Publish();
         }
 
         /// <summary>
@@ -112,14 +140,41 @@ namespace Stealth.Level
             s_Bound = this;
             Sharpen();
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || SystemInfo.copyTextureSupport == CopyTextureSupport.None) return; // (tests, a server: nothing draws)
-            if (s_Normals != null) Drop(s_Normals);
-            if (s_Masks != null) Drop(s_Masks);
-            s_Normals = Pack(Normals, "ShapeNormals", s_Skip);
-            s_Masks = Pack(Masks, "ShapeMasks", s_Skip);
+            DropAll();
+            s_Normals = s_TopNormals = Pack(Normals, "ShapeNormals", s_Skip);
+            s_Masks = s_TopMasks = Pack(Masks, "ShapeMasks", s_Skip);
+            s_PackedSkip = s_Skip;
             if (s_Normals == null || s_Masks == null) return;
+            Publish();
+        }
+
+        static void DropAll()
+        {
+            foreach (var a in new[] { s_Normals, s_Masks, s_TopNormals, s_TopMasks })
+                if (a != null) Drop(a);
+            s_Normals = s_Masks = s_TopNormals = s_TopMasks = null;
+        }
+
+        static void Publish()
+        {
             Shader.SetGlobalTexture(NormalsId, s_Normals);
             Shader.SetGlobalTexture(MasksId, s_Masks);
             Shader.SetGlobalFloat(BoundId, 1f);
+        }
+
+        /// <summary>A copy of the array without its top <paramref name="by"/> levels, made on the card (0: the array itself).</summary>
+        static Texture2DArray Cut(Texture2DArray from, int by)
+        {
+            by = Mathf.Clamp(by, 0, Mathf.Max(0, from.mipmapCount - 3)); // (as Pack: blocks of 4 pixels, the last levels stay)
+            if (by == 0) return from;
+            int levels = from.mipmapCount - by;
+            var to = new Texture2DArray(Mathf.Max(1, from.width >> by), Mathf.Max(1, from.height >> by), from.depth, from.graphicsFormat, TextureCreationFlags.MipChain, levels)
+            {
+                name = from.name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, hideFlags = HideFlags.HideAndDontSave,
+            };
+            for (int i = 0; i < from.depth; i++)
+                for (int mip = 0; mip < levels; mip++) Graphics.CopyTexture(from, i, mip + by, to, i, mip);
+            return to;
         }
 
         static Texture2DArray Pack(Texture2D[] pictures, string name, int skip)
@@ -144,6 +199,10 @@ namespace Stealth.Level
                 }
                 for (int mip = 0; mip < levels; mip++) Graphics.CopyTexture(p, 0, mip + skip, array, i, mip); // (level by level: the whole-element copy left the smaller levels unwritten)
             }
+            // the pictures themselves are not drawn, only the arrays (see LetsGo)
+            if (LetsGo)
+                foreach (var p in pictures)
+                    if (p != null) Resources.UnloadAsset(p);
             return array;
         }
 
@@ -152,7 +211,8 @@ namespace Stealth.Level
         {
             s_Bound = null;
             s_Skip = 0;
-            s_Normals = s_Masks = null;
+            DropAll(); // (the editor without a domain reload: the last play's arrays)
+            s_PackedSkip = 0;
             Shader.SetGlobalFloat(BoundId, 0f);
         }
     }

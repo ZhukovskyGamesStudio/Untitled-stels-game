@@ -109,7 +109,7 @@ namespace Stealth.EditorTools
             var pTvStand = Prefab(p + "TvStand.prefab", () => Opening(PropObject("TvStand", "tv_stand", "Wood", "Rack", "PropScreen")));
             var pReceptionDesk = Prefab(p + "ReceptionDesk.prefab", () => PropObject("ReceptionDesk", "reception_desk", "Wood", "Ceiling", "PropScreen"));
             var pTrashBin = Prefab(p + "TrashBin.prefab", () => PropObject("TrashBin", "trash_bin", "Metal", "PropAccent", "PropAccent"));
-            var pCoatRack = Prefab(p + "CoatRack.prefab", () => { var go = PropObject("CoatRack", HasModel("coat_stand_bare") ? "coat_stand_bare" : "coat_rack", "Wood", "Metal", "Metal"); HookGarments(go, "coat_stand_bare"); return go; }); // its coats differ every time
+            var pCoatRack = Prefab(p + "CoatRack.prefab", () => { var go = PropObject("CoatRack", "coat_rack", "Wood", "Metal", "Metal"); HookGarments(go, "coat_stand_bare"); return go; }); // its coats differ every time (the designed stand, office_boards.py: its hook cradles sit on the bare stand's hook points, which the coats are fitted to)
             var pLockers = Prefab(p + "Lockers.prefab", () =>
             {
                 var go = PropObject("Lockers", "lockers", "Lockers", "PropAccent", "PropAccent");
@@ -664,6 +664,7 @@ namespace Stealth.EditorTools
                 Paint(leaf, paint, accent ?? paint, paint);
                 foreach (var r in leaf.GetComponentsInChildren<Renderer>())
                     if (glass && r.gameObject.name.StartsWith("Glass")) r.sharedMaterial = M("DoorGlass"); // the sliding glass door's satin panes
+                    else if (r.gameObject.name.StartsWith("BodyDark")) r.sharedMaterial = M("DoorShadow"); // the storage door's chevrons
                 BlocksLight(leaf);
                 return leaf.transform;
             }
@@ -857,6 +858,12 @@ namespace Stealth.EditorTools
                 float flip = model == "flat_leaf" ? -1f : 1f;
                 body.transform.localScale = new Vector3(flip * (w - 2f * gap) / ModelW, leafH / ModelH, 1f);
                 Paint(body, paint, accent, "StairGlass");
+                // (a leaf's own steel frame and its studs or trim are not its padding: flat_side_leaf's bars and studs came
+                // out in the leather of the door)
+                foreach (var r in body.GetComponentsInChildren<MeshRenderer>(true))
+                    if (r.name.StartsWith("BodyFrame")) r.sharedMaterial = M("Metal");
+                    else if (r.name.StartsWith("BodyDark")) r.sharedMaterial = M("DoorShadow");
+                    else if (r.name.StartsWith("Trim")) r.sharedMaterial = M(accent);
                 BlocksLight(body);
                 float free = w - 0.075f; // the handle side, from the hinges
                 float faceF = leafZ + t / 2f, faceB = leafZ - t / 2f;
@@ -1316,8 +1323,11 @@ namespace Stealth.EditorTools
             probe.clearFlags = UnityEngine.Rendering.ReflectionProbeClearFlags.SolidColor;
             probe.backgroundColor = Color.black;
             probe.nearClipPlane = 0.05f;
-            probe.farClipPlane = 30f;
-            probe.shadowDistance = 30f;
+            // (a face of it is a whole render of the house round it: with the lamps' shadows each face cost 25–45 ms —
+            // the long frames on entering a room, scenario "spikes". Without shadows a lamp's light reaches past a wall in
+            // the reflection only, which is blurred and faint; nearer than 15 m is all a room's reflection shows anyway)
+            probe.farClipPlane = 15f;
+            probe.shadowDistance = 0f;
             // not the player's own body, the X-ray silhouettes and world-space text
             probe.cullingMask = ~LayerMask.GetMask("OwnBody", "Marked", "MarkedThing", "WorldText", "UI", "TransparentFX");
             root.AddComponent<RoomProbe>().Probe = probe;
@@ -1503,7 +1513,7 @@ namespace Stealth.EditorTools
             // a desk's monitor and its stand: a player's body goes through them (they stood in the way into the duct over the desk)
             if (collider && ScreensOnDesks.Contains(name))
             {
-                var screens = model.GetComponentsInChildren<MeshCollider>(true).Where(c => c.name.StartsWith("Eye")).Cast<Collider>().ToArray();
+                var screens = model.GetComponentsInChildren<MeshCollider>(true).Where(c => c.name.StartsWith("Eye") || c.name.StartsWith("AccentMonitor")).Cast<Collider>().ToArray(); // (a designed desk: the monitor's case and stand a part of their own)
                 if (screens.Length > 0) root.AddComponent<PassableForPlayers>().Parts = screens;
             }
             return root; // (no maps wired here: the styles' dressing tells each part the slice of the mesh it shows)

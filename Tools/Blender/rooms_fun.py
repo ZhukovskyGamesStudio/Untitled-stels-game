@@ -685,7 +685,7 @@ MODELS = {
     "foosball": model_foosball,
     "dart_board": model_dart_board,
     "bar_counter": model_bar_counter,
-    "bar_stool": model_bar_stool,
+    # "bar_stool": now Tools/Blender/office_seating2.py (a designed model, skill designed-model)
     "lab_bench": model_lab_bench,
     "parts_cabinet": model_parts_cabinet,
     "robot_arm": model_robot_arm,

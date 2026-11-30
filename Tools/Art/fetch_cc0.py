@@ -24,7 +24,7 @@ OUT_TEX = os.path.join(ROOT, "Assets", "_Game", "Art", "External", "Textures")
 CREDITS = os.path.join(ROOT, "Assets", "_Game", "Art", "External", "CREDITS.md")
 UA = {"User-Agent": "stealth-prototype-asset-fetch"}
 RES = os.environ.get("RES", "1k").lower()               # 1k, 2k: the size of the textures
-ONLY = os.environ.get("ONLY", "")                        # "textures": the models are left alone
+ONLY = os.environ.get("ONLY", "")                        # "textures": the models are left alone; "id,id": only these models
 HAVE = os.environ.get("HAVE", "") == "1"                 # only the textures whose folder the project already has
 
 # Surfaces of the styles (floors, walls, ceilings, trims, furniture materials).
@@ -54,6 +54,13 @@ MODELS = {
     "metal_trash_can": "trash_bin",
     "desk_lamp_arm_01": "desk_lamp",
     "mounted_fluorescent_lights": "ceiling_lamp",
+    # (2026-11-29 trial of static props: not yet in AssetBuilder.Families.RealisticProps)
+    "wall_clock": "wall_clock",                          # modern office clock, metal bezel — near our size (0.35 m)
+    "metal_stool_01": "bar_stool",                       # tall industrial stool, leather seat (0.88 m: fitted lower)
+    "side_table_01": "side_table",                       # oak two-shelf table — ours carries a lamp (0.95 m), this one has none
+    "barrel_03": "drum_pair",                            # one blue steel drum: drum_pair / oil_drums are groups of them
+    "hand_truck": "hand_truck",                          # red chipped sack truck, same proportions as ours
+    "ceramic_vase_01": "cube_vase",                      # white fluted vase (ours is tinted per slot)
 }
 
 
@@ -110,8 +117,25 @@ def fetch_model(asset):
         get(info["url"], os.path.join(cache, rel))
 
 
+def append_credits(done):
+    """A partial run of chosen models: their rows are added to CREDITS.md (the rest of it stays)."""
+    with open(CREDITS, encoding="utf-8") as c:
+        text = c.read()
+    with open(CREDITS, "a", encoding="utf-8") as c:
+        for kind, a in done:
+            if f"| {kind} | {a} |" not in text:
+                c.write(f"| {kind} | {a} | https://polyhaven.com/a/{a} |\n")
+
+
 def main():
     done = []
+    if ONLY and ONLY != "textures":
+        for m in ONLY.split(","):
+            fetch_model(m)
+            done.append(("model", m))
+            print("model", m)
+        append_credits(done)
+        return
     for t in TEXTURES:
         if HAVE and not os.path.isdir(os.path.join(OUT_TEX, t)):
             continue

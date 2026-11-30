@@ -37,9 +37,10 @@ def build():
 
     bpy.context.view_layer.update()
     objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    meshfix.fix_objects(objs, floor=True, name="low_shelf")
-    s.export_fbx(os.path.join(ROOT, "Props", "low_shelf.fbx"), objs)
-    print("exported low_shelf")
+    # (the shelf itself is now a designed model: Tools/Blender/office_storage2.py — this one is no longer written over it;
+    # the cube things below still are made here)
+    s.clear_scene()
+    print("low_shelf: retired here, see office_storage2.py")
 
 
 # what stands in a cube (origin: the middle of its floor's front edge, going back to +Y; AssetBuilder.Variants puts it there)

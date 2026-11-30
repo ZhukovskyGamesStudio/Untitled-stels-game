@@ -175,7 +175,14 @@ namespace Stealth.EditorTools
             Mat(props, "Metal", new Color(0.55f, 0.57f, 0.6f), smoothness: 0.75f);
             Mat(props, "Folders", new Color(0.25f, 0.4f, 0.65f), smoothness: 0.2f);
             Mat(props, "Lockers", new Color(0.35f, 0.5f, 0.62f), smoothness: 0.55f);
-            Mat(props, "Mirror", new Color(0.7f, 0.78f, 0.82f), smoothness: 0.98f);
+            // a mirror is silver behind glass: metal, nearly white, so it shows its room's picture and not a grey of its own
+            // (a non-metal 0.98 reflected 4 % and read as polished grey stone)
+            // what is dark on a door (a steel door's louvre back plate, a storage door's chevrons): a leaf's BodyDark parts
+            Mat(props, "DoorShadow", new Color(0.075f, 0.075f, 0.08f), smoothness: 0.35f);
+            var mirror = Mat(props, "Mirror", new Color(0.86f, 0.88f, 0.89f), smoothness: 0.98f);
+            mirror.SetColor("_BaseColor", new Color(0.86f, 0.88f, 0.89f)); // (Mat keeps an existing asset as it is)
+            mirror.SetFloat("_Metallic", 1f);
+            EditorUtility.SetDirty(mirror);
             Mat(props, "Vending", new Color(0.75f, 0.12f, 0.12f), smoothness: 0.6f);
             Mat(props, "VendingGlass", new Color(0.6f, 0.85f, 1f), new Color(0.33f, 0.45f, 0.57f), smoothness: 0.9f); // lit display, dim
             // the medical table's cross and scan band: the green of a pharmacy sign, dim (decor)
@@ -242,7 +249,9 @@ namespace Stealth.EditorTools
             Mat(props, "BoardSheet", Color.white, smoothness: 0.62f);
             Mat(props, "ThingPrint", Color.white, smoothness: 0.4f); // what hangs on walls: prints, signs (wall_things.png)
             var glass = Mat(props, "MirrorGlass", Color.white, smoothness: 0.94f);
-            glass.SetFloat("_Metallic", 0.55f);
+            // (a mirror is metal under glass: its state picture — fog, a wiped arch, specks — only tints what it mirrors; at
+            // 0.55 half of it was paint, and the mirror read as mottled grey stone)
+            glass.SetFloat("_Metallic", 1f);
             EditorUtility.SetDirty(glass);
             var cloth = Mat(props, "ProjectorCloth", Color.white, smoothness: 0.08f);
             cloth.SetFloat("_AlphaClip", 1f);

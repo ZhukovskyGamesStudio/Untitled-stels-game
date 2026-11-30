@@ -477,8 +477,8 @@ MODELS = {
     "weight_bench": model_weight_bench,
     "dumbbell_rack": model_dumbbell_rack,
     "punching_bag": model_punching_bag,
-    "hospital_bed": model_hospital_bed,
-    "medicine_cabinet": model_medicine_cabinet,
+    # "hospital_bed": now Tools/Blender/home_beds.py (a designed model, skill designed-model)
+    # "medicine_cabinet": now Tools/Blender/wall_units.py (a designed model, skill designed-model)
     "privacy_screen": model_privacy_screen,
     "sleep_pod": model_sleep_pod,
     "hammock": model_hammock,

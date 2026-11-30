@@ -986,14 +986,14 @@ MODELS = {
     "shoe_rack": model_shoe_rack,
     "exam_table": model_exam_table,
     "wheelchair": model_wheelchair,
-    "iv_stand": model_iv_stand,
-    "doctor_desk": model_doctor_desk,
+    # "iv_stand": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
+    # "doctor_desk": now Tools/Blender/office_desks.py (a designed model, skill designed-model)
     "defib_cabinet": model_defib_cabinet,
     "bunk_bed": model_bunk_bed,
     "daybed": model_daybed,
     "curtain_divider": model_curtain_divider,
     "floor_cushions": model_floor_cushions,
-    "night_table": model_night_table,
+    # "night_table": now Tools/Blender/office_storage.py (a designed model, skill designed-model)
 }
 
 

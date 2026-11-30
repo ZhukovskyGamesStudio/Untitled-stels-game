@@ -14,8 +14,22 @@ namespace Stealth.Level
     /// </summary>
     public class LightBudget : MonoBehaviour
     {
-        /// <summary>Shadow atlas (4096²) in units of one 1024² map; a good share is kept spare (packing is not perfect).</summary>
-        public const float Budget = 11f;
+        /// <summary>
+        /// Shadows drawn at once, in units of one 1024² map: as many lamps as before the sharp maps (11, about seven room
+        /// lamps at 512²) plus the two sharp ones' extra. Every shadowed lamp renders its six faces every frame — at 44 the
+        /// shadows alone took 15–30 ms a frame (scenario "spikes"). The atlas (8192², the pipeline asset) has room to spare.
+        /// </summary>
+        public const float Budget = 20f;
+
+        /// <summary>
+        /// How many of the room lamps nearest to the camera get sharp shadow maps (1024², <see cref="SharpCost"/> medium
+        /// ones): at 512² the shadow of a handle or a label on a cabinet's front smeared into horizontal bands; up close it
+        /// is clean. Rendering only.
+        /// </summary>
+        public const int SharpLamps = 2;
+
+        /// <summary>A sharp map (1024²) is four medium ones (512²).</summary>
+        public const float SharpCost = 4f;
 
         struct Entry
         {
@@ -23,9 +37,13 @@ namespace Stealth.Level
             public LightShadows Shadows;
             public int Mask;
             public float Cost;
+            public UniversalAdditionalLightData Data;
+            /// <summary>A room lamp on medium maps of its own: it may be given sharp ones while it is among the nearest.</summary>
+            public bool Sharpable;
         }
 
         readonly List<Entry> m_Lights = new();
+        readonly HashSet<Light> m_Known = new();
         readonly List<(float distance, int index)> m_Order = new();
         float m_NextScan, m_NextSort;
 
@@ -45,17 +63,37 @@ namespace Stealth.Level
             && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierHigh ? 1f : Cost(l.type, l.range);
 
         /// <summary>Which lights to draw, nearest first, while they fit the budget (pure).</summary>
-        public static void Choose(IReadOnlyList<float> costsNearestFirst, float budget, bool[] into)
+        public static void Choose(IReadOnlyList<float> costsNearestFirst, float budget, bool[] into) =>
+            Plan(costsNearestFirst, null, budget, 0, into, null);
+
+        /// <summary>
+        /// Which lights to draw, nearest first, while they fit the budget, and which of them get sharp maps (pure): the
+        /// first <paramref name="sharp"/> that may (<paramref name="sharpable"/>), at <see cref="SharpCost"/> times their
+        /// cost, as long as that fits — else they are drawn as they are.
+        /// </summary>
+        public static void Plan(IReadOnlyList<float> costsNearestFirst, IReadOnlyList<bool> sharpable, float budget, int sharp, bool[] on, bool[] sharpOut)
         {
             float used = 0f;
+            int given = 0;
             for (int i = 0; i < costsNearestFirst.Count; i++)
             {
-                into[i] = used + costsNearestFirst[i] <= budget;
-                if (into[i]) used += costsNearestFirst[i];
+                float cost = costsNearestFirst[i];
+                if (sharpOut != null) sharpOut[i] = false;
+                if (sharpable != null && sharpOut != null && sharpable[i] && given < sharp && used + cost * SharpCost <= budget)
+                {
+                    on[i] = sharpOut[i] = true;
+                    used += cost * SharpCost;
+                    given++;
+                    continue;
+                }
+                on[i] = used + cost <= budget;
+                if (on[i]) used += cost;
             }
         }
 
         static readonly List<float> s_Costs = new();
+        static readonly List<bool> s_Sharpable = new();
+        bool[] m_Sharp = new bool[0];
         RoomFillField m_Fill;
         readonly RoomProbeField m_Probes = new();
 
@@ -92,9 +130,10 @@ namespace Stealth.Level
                 if (m_Lights[i].Light != null) m_Order.Add(((m_Lights[i].Light.transform.position - eye).sqrMagnitude, i));
             m_Order.Sort((a, b) => a.distance.CompareTo(b.distance));
             s_Costs.Clear();
-            foreach (var (_, i) in m_Order) s_Costs.Add(m_Lights[i].Cost);
-            if (m_On.Length < s_Costs.Count) m_On = new bool[s_Costs.Count * 2];
-            Choose(s_Costs, Budget, m_On);
+            s_Sharpable.Clear();
+            foreach (var (_, i) in m_Order) { s_Costs.Add(m_Lights[i].Cost); s_Sharpable.Add(m_Lights[i].Sharpable); }
+            if (m_On.Length < s_Costs.Count) { m_On = new bool[s_Costs.Count * 2]; m_Sharp = new bool[s_Costs.Count * 2]; }
+            Plan(s_Costs, s_Sharpable, Budget, SharpLamps, m_On, m_Sharp);
             for (int k = 0; k < m_Order.Count; k++)
             {
                 var e = m_Lights[m_Order[k].index];
@@ -103,6 +142,11 @@ namespace Stealth.Level
                 if (e.Light.shadows != shadows) e.Light.shadows = shadows;
                 int mask = on ? e.Mask : 0;
                 if (e.Light.cullingMask != mask) e.Light.cullingMask = mask;
+                if (e.Sharpable && e.Data != null)
+                {
+                    int tier = m_Sharp[k] ? UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierHigh : UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
+                    if (e.Data.additionalLightsShadowResolutionTier != tier) e.Data.additionalLightsShadowResolutionTier = tier;
+                }
             }
             PanelLights.Tick(eye); // (the ceiling panels the picture draws as rectangles: those this pass has just left drawn)
         }
@@ -111,14 +155,18 @@ namespace Stealth.Level
         void Scan()
         {
             m_NextScan = Time.time + 1f;
-            var known = new HashSet<Light>();
+            var known = m_Known; // (kept: a new set a second was garbage for nothing)
+            known.Clear();
             for (int i = m_Lights.Count - 1; i >= 0; i--)
                 if (m_Lights[i].Light == null) m_Lights.RemoveAt(i);
                 else known.Add(m_Lights[i].Light);
             foreach (var l in FindObjectsByType<Light>())
             {
                 if (l.type == LightType.Directional || l.shadows == LightShadows.None || known.Contains(l)) continue;
-                m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, Cost = CostOf(l) });
+                l.TryGetComponent<UniversalAdditionalLightData>(out var data);
+                bool sharpable = l.type == LightType.Point && l.range >= 4f && data != null && !data.usePipelineSettings
+                                 && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
+                m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, Cost = CostOf(l), Data = data, Sharpable = sharpable });
             }
         }
     }
