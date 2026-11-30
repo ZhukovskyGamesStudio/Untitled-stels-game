@@ -33,6 +33,17 @@ namespace Stealth.Level
         }
 
         /// <summary>
+        /// How far a room's probe sees (pure): to its box's farthest corner from the eye and a little past (the far end of a
+        /// long hall must not mirror black), never less than <paramref name="least"/> — no farther: each face is a whole render
+        /// of what lies within it.
+        /// </summary>
+        public static float Sight(Vector3 eye, Vector3 centre, Vector3 size, float least = 8f)
+        {
+            var far = new Vector3(Mathf.Abs(eye.x - centre.x) + size.x * 0.5f, Mathf.Abs(eye.y - centre.y) + size.y * 0.5f, Mathf.Abs(eye.z - centre.z) + size.z * 0.5f);
+            return Mathf.Max(least, far.magnitude + 1f);
+        }
+
+        /// <summary>
         /// How much of its picture a room shows: it follows the room's lamps down at once (never up: a brighter room needs a
         /// new picture). A room whose lamps are out mirrors nothing — and no picture is taken of it: what would be in it is
         /// whoever walked through with a flashlight.
@@ -49,6 +60,21 @@ namespace Stealth.Level
         /// only a veil of light at glancing angles and grain — every bump of the relief mirrored another bit of the room.
         /// </summary>
         public static bool Mirrors(float smoothness, float metal) => smoothness >= MirrorFrom || metal >= MirrorMetal;
+
+        /// <summary>
+        /// Whether a lamp lights what a probe's picture shows (pure): its light reaches within the probe's sight of its eye.
+        /// The lamps the shadow budget hides are lit for such a picture (<see cref="LightBudget"/>).
+        /// </summary>
+        public static bool Reaches(Vector3 lamp, float range, Vector3 eye, float sight) => (lamp - eye).sqrMagnitude <= (range + sight) * (range + sight);
+
+        /// <summary>A probe with a picture is on only this near the camera, metres (the pipeline's probe atlas: see RoomProbeField).</summary>
+        public const float ShowWithin = 22f;
+
+        /// <summary>Whether a probe with a picture is on, <paramref name="distance"/> metres from the camera to its box (pure).</summary>
+        public static bool Shown(float distance) => distance <= ShowWithin;
+
+        /// <summary>Seconds after a house is built before its rooms' pictures are taken (its lamps have come on).</summary>
+        public const float PrimeAfter = 0.5f;
 
         /// <summary>Whether a picture is stale: the lamps burn differently from when it was taken.</summary>
         public static bool Stale(float lampsNow, float lampsThen) => Mathf.Abs(lampsNow - lampsThen) > Changed * Mathf.Max(lampsNow, lampsThen, 0.02f);

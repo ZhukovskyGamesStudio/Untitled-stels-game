@@ -29,6 +29,23 @@ namespace Stealth.Level
         /// <summary>Off: everything is drawn (the profiling scenario compares).</summary>
         public static bool Enabled = true;
 
+        /// <summary>
+        /// For a while everything is drawn, for every camera (the rooms' reflection pictures taken at load —
+        /// RoomProbeField.Prime: the culling's forceRenderingOff hides a room from a probe's camera too, its picture came out
+        /// empty). Applied at the next look.
+        /// </summary>
+        public static bool Paused
+        {
+            get => s_Paused;
+            set
+            {
+                if (s_Paused == value) return;
+                s_Paused = value;
+                s_NextApply = 0f;
+            }
+        }
+        static bool s_Paused;
+
         /// <summary>A room stays drawn this long after it was last seen, seconds.</summary>
         const float Linger = 1f;
         /// <summary>The camera moved this far: the rooms are looked at again, metres.</summary>
@@ -99,6 +116,9 @@ namespace Stealth.Level
         /// <summary>Rooms of the house whose contents are not drawn now / rooms it has.</summary>
         public static int Hidden { get; private set; }
         public static int Rooms => s_Rooms?.Length ?? 0;
+        /// <summary>Whether the room's contents are drawn now (the camera sees into it, or saw it a moment ago); any room
+        /// it does not know (−1, no house) counts as seen. The lamps' shadow budget goes to seen rooms first.</summary>
+        public static bool Shows(int room) => s_Rooms == null || room < 0 || room >= s_Rooms.Length || s_Rooms[room].Shown;
         /// <summary>Merged pieces of the shell and the decor not drawn now / pieces told by what they stand in.</summary>
         public static int AreasHidden { get; private set; }
         public static int Areas => s_Areas.Count;
@@ -220,7 +240,7 @@ namespace Stealth.Level
         static void Apply(float now, Vector3 eye)
         {
             int hidden = 0;
-            bool all = !Enabled || s_All;
+            bool all = !Enabled || s_Paused || s_All;
             for (int i = 0; i < s_Rooms.Length; i++)
             {
                 var room = s_Rooms[i];
@@ -265,8 +285,8 @@ namespace Stealth.Level
             }
             // the zones round the house
             var view = ViewZones.Of(eye, s_InHouse, s_SawOut, s_Shafts);
-            Show(s_City, CityShown = !Enabled || view.City);
-            Show(s_Below, BelowShown = !Enabled || view.Below);
+            Show(s_City, CityShown = !Enabled || s_Paused || view.City);
+            Show(s_Below, BelowShown = !Enabled || s_Paused || view.Below);
             Hidden = hidden;
             AreasHidden = areasHidden;
         }

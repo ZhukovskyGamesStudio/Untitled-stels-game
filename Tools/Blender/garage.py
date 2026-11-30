@@ -693,12 +693,12 @@ MODELS = {
     "lift_car": model_lift_car,
     "lift_empty": model_lift_empty,
     "car_on_stands": model_car_on_stands,
-    "tool_chest": model_tool_chest,
+    # "tool_chest": now Tools/Blender/garage_shop.py (a designed model, skill designed-model)
     "tire_changer": model_tire_changer,
     "wheel_balancer": model_wheel_balancer,
-    "tire_rack": model_tire_rack,
+    # "tire_rack": now Tools/Blender/garage_shop.py (a designed model, skill designed-model)
     "tire_stack": model_tire_stack,
-    "engine_stand": model_engine_stand,
+    # "engine_stand": now Tools/Blender/garage_shop.py (a designed model, skill designed-model)
     "engine_hoist": model_engine_hoist,
     "air_compressor": model_air_compressor,
     "oil_drain": model_oil_drain,

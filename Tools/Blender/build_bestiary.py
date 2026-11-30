@@ -43,10 +43,30 @@ LEVEL = ("hatch", "window", "ceiling_lamp", "exit_sign")
 # Furniture that opens in the game (drawers and doors are separate moving parts, Items.Storage): every style shows its
 # model family's version, which has those parts (the fridge: its one designed model, kitchen.py); the designs here are
 # single closed bodies and are not built.
-OPENING = ("cabinet", "lockers", "fridge", "kitchen_counter", "tv_stand")
-# Pieces a style leaves to its model family: the bookshelf holds the printed books (AssetBuilder.Variants), which stand on
-# the family's shelves only (the style's own carried a row of blank blue box files).
-LEFT = {"S16_Derelict": ("bookshelf",)}
+OPENING = ("cabinet", "lockers", "fridge", "kitchen_counter", "tv_stand", "wardrobe", "dresser", "executive_desk", "dishwasher",
+           "pantry_cabinet", "double_sink", "shoe_cabinet")
+# Furniture designed once for every style in a script of its own (skill designed-model): the styles show that one model,
+# their own versions are not built (office_seating.py, upholstery.py, bins.py, office_desks.py)
+DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "server_rack", "bean_bag",
+            # batch 3 (office_tables.py, office_shelves.py, office_boards.py, home_beds.py)
+            "meeting_table", "conference_table", "reception_desk", "bookshelf", "tall_bookcase", "metal_shelving",
+            "whiteboard", "coat_rack", "partition", "printer", "copier", "hospital_bed", "double_bed",
+            # batch 4 (hospital_ward.py, hospital_theatre.py, bathrooms.py, garage_shop.py)
+            "gurney", "nurse_station", "waiting_seats", "iv_stand", "surgical_table", "surgical_lights", "xray_machine",
+            "crash_cart", "bathtub", "home_toilet", "toilet_stall", "urinal", "wash_basin", "tool_chest", "tire_rack", "engine_stand", "workbench",
+            # batch 5 (home_appliances.py, home_kitchen.py, gym.py, game_room.py)
+            "washing_machine", "microwave", "coffee_machine", "dining_table", "kitchen_island", "treadmill", "weight_bench",
+            "exercise_bike", "dumbbell_rack", "pool_table", "foosball", "arcade_machine", "ct_scanner",
+            # batch 6 (control_desks.py, server_room.py, library.py, lobby_hall.py)
+            "supervisor_desk", "console_desk", "work_table", "info_kiosk", "network_cabinet", "ups_unit", "tape_library",
+            "monitor_wall", "reading_table", "globe", "card_catalog", "study_carrel", "lectern", "security_turnstile",
+            "hall_bench", "mailboxes", "hall_hooks", "side_table",
+            # batch 7 (studio.py, studio2.py, rest_rooms.py)
+            "mixing_desk", "drum_kit", "mic_stand", "amp_cabinet", "guitar_stand", "synth_stand", "vocal_booth", "sleep_pod",
+            "bunk_bed", "daybed", "sofa_pod")
+# Pieces a style leaves to its model family (none now: the bookshelf, left to its family for the printed books, is one
+# designed model for every style - office_shelves.py)
+LEFT = {}
 
 
 def category(name):
@@ -413,7 +433,7 @@ def main():
         L, own = load_style(style)
         L.name = style
         for name, design in catalogue.items():
-            if (only and name not in only) or name in OPENING or name in LEFT.get(style, ()):
+            if (only and name not in only) or name in OPENING or name in DESIGNED or name in LEFT.get(style, ()):
                 continue
             design = own.get(name, design)
             if design is None:   # a danger-zone robot this style has no design for: the game shows the base model

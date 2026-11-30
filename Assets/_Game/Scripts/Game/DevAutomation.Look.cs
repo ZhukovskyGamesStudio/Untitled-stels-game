@@ -21,6 +21,15 @@ namespace Stealth.Game
             var l = ActiveLevel.Layout;
             GameSettings.ShowFps = true;   // (the frame time is read off the shots)
             GameSettings.VSync = false;    // (…and is the frame's own, not the screen's)
+            // -texsize Quarter: the texture size switched once the house is up, as a player does in the settings (smaller:
+            // the models' maps are cut on the card; bigger waits for a restart); not saved
+            Log($"look: texture size {GameSettings.TextureSize} at the start");
+            if (System.Enum.TryParse<TextureSize>(Arg("-texsize") ?? "", true, out var texSize) && texSize != GameSettings.TextureSize)
+            {
+                GameSettings.TextureSize = texSize;
+                Log($"look: texture size switched to {texSize}");
+                yield return new WaitForSeconds(4f);
+            }
             // a lit kitchen first (the biggest), then a dark one; a lounge where there is no kitchen
             var room = l.Rooms.Where(r => r.Type == RoomType.Kitchen && !r.Flicker).OrderBy(r => r.Dark).ThenByDescending(r => r.Area).FirstOrDefault()
                 ?? l.Rooms.Where(r => r.Type == RoomType.Lounge && !r.Flicker).OrderBy(r => r.Dark).ThenByDescending(r => r.Area).FirstOrDefault();

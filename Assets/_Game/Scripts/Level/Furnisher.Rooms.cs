@@ -404,7 +404,7 @@ namespace Stealth.Level
                     b.Add(PropKind.NurseStationDesk, p, yaw);
                     b.Add(PropKind.Chair, p + across * 0.95f - along * 0.7f, yaw);
                     b.Add(PropKind.Chair, p + across * 0.95f + along * 0.7f, yaw);
-                    b.Item(p + across * 0.1f + along * R(-1f, 1f) + Vector3.up * 0.78f);
+                    b.Item(p + across * 0.1f + along * R(-1f, 1f) + Vector3.up * 0.765f); // (the work top: 0.76)
                     if (TryCommit(room, b, 0.05f)) return true;
                 }
             }
@@ -600,7 +600,7 @@ namespace Stealth.Level
                     return 1.85f;
                 case (RoomType.Lab, Option.Smaller): return Single(PropKind.PartsCabinet, 0.95f);
                 case (RoomType.Lab, Option.Smallest): return Single(PropKind.RobotArm, 0.7f);
-                case (RoomType.NapRoom, Option.Biggest): return Along(PropKind.SleepPod);
+                case (RoomType.NapRoom, Option.Biggest): return Single(PropKind.SleepPod, FootprintOf(PropKind.SleepPod).width + 0.05f); // (head to the wall: the pod opens at its foot, rest_rooms.py)
                 case (RoomType.NapRoom, Option.Smaller): return Out(PropKind.BeanBag, 0.6f, 0.95f);
                 case (RoomType.Studio, Option.Biggest):
                     b.Add(PropKind.AcousticPanel, f.P(-0.62f, BackOf(PropKind.AcousticPanel)), f.Face, solid: false);
@@ -895,7 +895,7 @@ namespace Stealth.Level
                     {   // the binding table, the mail cart beside it
                         b.Add(PropKind.WorkTable, f.P(0, 0), f.Face);
                         b.Add(PropKind.MailCart, f.P(1.35f, 0), f.Face + 90f);
-                        b.Item(f.P(R(-0.5f, 0.5f), R(-0.2f, 0.2f), 0.905f));
+                        b.Item(f.P(R(-0.5f, 0.5f), R(-0.2f, 0.2f), DeskTop + 0.005f));
                     }
                     break;
                 case RoomType.ControlRoom:
@@ -904,7 +904,7 @@ namespace Stealth.Level
                         b.Add(PropKind.ConsoleDesk, f.P(0, 0), f.Face);
                         b.Add(PropKind.OperatorChair, f.P(-0.6f, 0.85f), f.Back);
                         b.Add(PropKind.OperatorChair, f.P(0.6f, 0.85f), f.Back);
-                        b.Item(f.P(R(-0.9f, 0.9f), 0.2f, 0.77f));
+                        b.Item(f.P(R(-0.7f, 0.7f), 0.3f, DeskTop + 0.005f)); // (its top is the desks' now, in front of the keyboards and short of the phone: control_desks.py)
                     }
                     else
                     {   // the supervisor's desk: screens at its back, two operators at its front
@@ -1004,8 +1004,8 @@ namespace Stealth.Level
                     break;
                 case RoomType.GameRoom:
                     int game = m_Rng.Next(5);
-                    if (game == 0) { b.Add(PropKind.PoolTable, f.P(0, 0), f.Face); b.Item(f.P(R(-0.8f, 0.8f), R(-0.3f, 0.3f), 0.81f)); }
-                    else if (game == 1) { b.Add(PropKind.Foosball, f.P(0, 0), f.Face); b.Item(f.P(R(-0.4f, 0.4f), 0, 0.77f)); }
+                    if (game == 0) { b.Add(PropKind.PoolTable, f.P(0, 0), f.Face); b.Item(f.P(R(-0.15f, 0.15f), -0.25f + R(-0.02f, 0.02f), 0.81f)); } // (clear cloth on the side the cue does not cross — it lies through the middle — and off the balls: game_room.py, 17 cm and more either way the model is mirrored)
+                    else if (game == 1) { b.Add(PropKind.Foosball, f.P(0, 0), f.Face); b.Item(f.P(m_Rng.Next(2) == 0 ? -0.45f : 0.45f, 0, 0.77f)); } // (by a goal: the rods' men stand over the rest of the field)
                     else if (game == 2) { b.Add(PropKind.PingPongTable, f.P(0, 0), f.Face); b.Item(f.P(0.6f, 0, 0.78f)); }
                     else if (game == 3) { b.Add(PropKind.AirHockey, f.P(0, 0), f.Face); b.Item(f.P(R(-0.6f, 0.6f), 0, 0.85f)); }
                     else { b.Add(PropKind.PokerTable, f.P(0, 0), f.Face); Chairs(f, b, 4); b.Item(f.P(R(-0.3f, 0.3f), R(-0.3f, 0.3f), 0.785f)); }
@@ -1038,7 +1038,7 @@ namespace Stealth.Level
                     b.Add(PropKind.NurseStationDesk, f.P(0, 0), f.Face);
                     b.Add(PropKind.Chair, f.P(-0.7f, -0.95f), f.Face);
                     b.Add(PropKind.Chair, f.P(0.7f, -0.95f), f.Face);
-                    b.Item(f.P(R(-1f, 1f), 0.1f, 0.78f));
+                    b.Item(f.P(R(-1f, 1f), -0.1f, 0.765f)); // (on the work top, 0.76, on the nurses' side of the monitors: hospital_ward.py)
                     break;
                 case RoomType.Operating: // the table under its lamps, the anaesthesia machine at the head, the instruments at the side
                     b.Add(PropKind.SurgicalTable, f.P(0, 0), f.AlongU);
@@ -1082,7 +1082,7 @@ namespace Stealth.Level
                     {
                         b.Add(PropKind.ReceptionDesk, f.P(0, 0), f.Face);
                         b.Add(PropKind.Chair, f.P(0, -0.85f), f.Face);
-                        b.Item(f.P(-0.4f, 0.33f, 1.14f));
+                        b.Item(f.P(-0.4f, 0.33f, 1.31f)); // (on the transaction ledge, 1.258–1.299: office_tables.py)
                     }
                     else
                     {
@@ -1096,7 +1096,7 @@ namespace Stealth.Level
                     {
                         b.Add(PropKind.ReceptionDesk, f.P(0, 0), f.Face);
                         b.Add(PropKind.Chair, f.P(0, -0.85f), f.Face);
-                        b.Item(f.P(-0.4f, 0.33f, 1.14f));
+                        b.Item(f.P(-0.4f, 0.33f, 1.31f)); // (on the transaction ledge, 1.258–1.299: office_tables.py)
                     }
                     else if (roll < 0.8)
                         for (int i = -1; i <= 1; i++) b.Add(PropKind.GuestChair, f.P(i * 0.65f, 0), f.Face);
@@ -1109,7 +1109,7 @@ namespace Stealth.Level
                         b.Add(PropKind.Chair, f.P(0, -0.85f), f.Face);
                         b.Add(PropKind.QueueBarrier, f.P(-0.85f, 1.55f), f.Face);
                         b.Add(PropKind.QueueBarrier, f.P(0.85f, 1.55f), f.Face);
-                        b.Item(f.P(-0.4f, 0.33f, 1.14f));
+                        b.Item(f.P(-0.4f, 0.33f, 1.31f)); // (on the transaction ledge, 1.258–1.299: office_tables.py)
                     }
                     else if (roll < 0.55) b.Add(PropKind.RoundBenchPlanter, f.P(0, 0), 0f);
                     else if (roll < 0.7)

@@ -1,7 +1,8 @@
 """The storage room's own pieces: an empty pallet rack (PropKind.StorageRack, the workers shelve loot on it) and the leaf
 of the storage room's steel sliding door (prefab Level/StorageDoor: two leaves, PanelA and PanelB).
 
-Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/storage.py -- Assets/_Game/Art/Models
+Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/storage.py -- Assets/_Game/Art/Models [rack,leaf]
+      (SHAPEBAKE=storage_leaf,storage_leaf_b bakes the leaf's own maps with it — shapebake.py)
 Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet.png <model.fbx> --floor
 
 Writes Props/storage_rack.fbx and Level/storage_leaf.fbx + Level/storage_leaf_b.fbx (UVs shifted, like door_leaf).
@@ -85,6 +86,7 @@ def leaf():
     PROUD = 0.02
     body = [s.rbox((W, T, H), (0, 0, H / 2), r=0.003, seg=1)]
     accent = []
+    dark = []                        # the chevrons (BodyDark: the builder paints them DoorShadow, not the leaf's grey steel)
     band0, band1 = 0.075, 0.46       # the hazard band, from the floor
     bar = 0.08
     for side in (-1, 1):
@@ -100,7 +102,7 @@ def leaf():
         inner = W - 2 * bar - 0.12
         for k in range(n):
             x = -inner / 2 + k * inner / (n - 1)
-            body.append(s.rbox((0.07, PROUD * 0.3, (band1 - band0) * 1.0), (x, cy, (band0 + band1) / 2), r=0.002, seg=1,
+            dark.append(s.rbox((0.07, PROUD * 0.3, (band1 - band0) * 1.0), (x, cy, (band0 + band1) / 2), r=0.002, seg=1,
                                rot=(0, math.radians(35), 0)))
         # a yellow stripe up the meeting edge (+X: PanelB is this leaf turned round) between the rails
         accent.append(s.rbox((0.05, PROUD * 0.6, 0.5), (W / 2 - bar - 0.035, by, 1.3), r=0.003, seg=1))
@@ -108,9 +110,13 @@ def leaf():
         body.append(s.rbox((0.03, 0.025, 0.32), (W / 2 - 0.16, side * (T / 2 + PROUD + 0.03), 1.3), r=0.008, seg=2))
         body += [s.rbox((0.03, 0.035, 0.03), (W / 2 - 0.16, side * (T / 2 + PROUD + 0.012), z), r=0.006, seg=1) for z in (1.17, 1.43)]
     s.part("Body", body)
+    s.part("BodyDark", dark)
     s.part("Accent", accent)
     export(os.path.join(MODELS, "Level", "storage_leaf.fbx"), (0.93, 1.37), "storage_leaf", "storage_leaf_b")
 
 
-rack()
-leaf()
+ONLY = set(argv[1].split(",")) if len(argv) > 1 and argv[1] else None   # (e.g. "leaf": the door alone)
+if ONLY is None or "rack" in ONLY:
+    rack()
+if ONLY is None or "leaf" in ONLY:
+    leaf()

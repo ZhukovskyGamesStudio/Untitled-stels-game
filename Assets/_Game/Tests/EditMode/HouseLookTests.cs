@@ -21,8 +21,12 @@ namespace Stealth.Tests
             Assert.AreEqual(kind, look.Kind);
             foreach (var r in look.RoomLooks) Assert.IsNotNull(r.Wall, $"{kind}: {r.Room} without a wall");
             foreach (var f in look.RoomFloors) Assert.IsNotNull(f.Material, $"{kind}: {f.Room} without a floor");
-            Assert.AreEqual(look.RoomLooks.Length, look.RoomLooks.Select(r => r.Room).Distinct().Count(), $"{kind}: a room dressed twice");
-            Assert.AreEqual(look.RoomFloors.Length, look.RoomFloors.Select(r => r.Room).Distinct().Count(), $"{kind}: a floor laid twice");
+            // (a type dressed several ways — each room one of them by the seed — has as many floors: they pair)
+            foreach (var type in look.RoomLooks.Select(r => r.Room).Distinct())
+            {
+                int looks = look.RoomLooks.Count(r => r.Room == type), floors = look.RoomFloors.Count(f => f.Room == type);
+                if (looks > 1) Assert.AreEqual(looks, floors, $"{kind}: {type} dressed {looks} ways over {floors} floors");
+            }
             foreach (var m in look.Materials) { Assert.IsNotNull(m.From); Assert.IsNotNull(m.To); }
         }
 

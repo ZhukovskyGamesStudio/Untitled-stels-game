@@ -34,6 +34,16 @@ namespace Stealth.Game
         public static bool ForceHandsMode;
         /// <summary>No sight rays and no light on players are worked out: nothing is seen (the perf scenario measures what they cost).</summary>
         public static bool BlindRobots;
+        /// <summary>The rooms' reflection probes take no pictures and are off (the spikes scenario measures what they cost).</summary>
+        public static bool NoRoomProbes;
+        /// <summary>No room lamp casts a shadow (the spikes scenario measures what the lamps' shadow maps cost).</summary>
+        public static bool NoLampShadows;
+        /// <summary>The local player's flashlight shines as if switched on (perf scenarios: what the beam's shadow map costs).</summary>
+        public static bool ForceFlashlight;
+        /// <summary>The lamps' shadow budget instead of LightBudget.Budget, 0 = the game's (perf scenarios compare budgets).</summary>
+        public static float ShadowBudget;
+        /// <summary>The models' baked maps packed this many levels down whatever the texture size, −1 = as the size says (finding what the size changes).</summary>
+        public static int ShapeSkip = -1;
         /// <summary>Sensors work from the first second of a house (robot checks).</summary>
         public static bool SkipGracePeriod;
         /// <summary>Show these friends' sessions in the main menu instead of asking Steam (menu screenshots).</summary>
@@ -55,6 +65,11 @@ namespace Stealth.Game
             Peaceful = false;
             FreezeRobots = false;
             HoldRobots = false;
+            NoRoomProbes = false;
+            NoLampShadows = false;
+            ForceFlashlight = false;
+            ShadowBudget = 0f;
+            ShapeSkip = -1;
             Mute = false;
             Autopilot = null;
             AutoInteract = false;

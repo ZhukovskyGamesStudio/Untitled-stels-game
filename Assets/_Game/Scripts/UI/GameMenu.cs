@@ -470,7 +470,9 @@ namespace Stealth.UI
             if (Smoothing != null) SetLabel(Smoothing, Loc.F("menu.smoothing", Loc.T(SmoothingRules.Key(GameSettings.Smoothing))));
             if (Lighting != null) SetLabel(Lighting, Loc.T(GameSettings.NewLighting ? "menu.lighting_new" : "menu.lighting_old"));
             if (Textures != null) SetLabel(Textures, Loc.T(GameSettings.NewTextures ? "menu.textures_new" : "menu.textures_old"));
-            if (TextureSize != null) SetLabel(TextureSize, Loc.T(TextureSizeRules.Key(GameSettings.TextureSize)));
+            if (TextureSize != null) SetLabel(TextureSize, Stealth.Level.ShapeLibrary.AfterRestart
+                ? Loc.F("menu.texture_size_restart", GameSettings.TextureSize switch { Stealth.Player.TextureSize.Full => "2K", Stealth.Player.TextureSize.Half => "1K", _ => "512" }) // (the long name did not fit the row)
+                : Loc.T(TextureSizeRules.Key(GameSettings.TextureSize)));
             if (Language != null)
             {
                 var label = Language.GetComponentInChildren<Text>();

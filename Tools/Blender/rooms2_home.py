@@ -634,19 +634,19 @@ def model_umbrella_stand():
 
 
 MODELS = {
-    "dining_table": model_dining_table,
-    "kitchen_island": model_kitchen_island,
-    "dishwasher": model_dishwasher,
+    # "dining_table": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
+    # "kitchen_island": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
+    # "dishwasher": now Tools/Blender/home_appliances.py (a designed model, skill designed-model)
     "recycling_bins": model_recycling_bins,
-    "pantry_cabinet": model_pantry_cabinet,
-    "double_sink": model_double_sink,
+    # "pantry_cabinet": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
+    # "double_sink": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
     "janitor_cart": model_janitor_cart,
     "changing_table": model_changing_table,
     "towel_dispenser": model_towel_dispenser,
     "sanitary_bin": model_sanitary_bin,
     "sectional_sofa": model_sectional_sofa,
     "egg_chair": model_egg_chair,
-    "side_table": model_side_table,
+    # "side_table": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
     "magazine_rack": model_magazine_rack,
     "area_rug": model_area_rug,
     "corridor_bench": model_corridor_bench,

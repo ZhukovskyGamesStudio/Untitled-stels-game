@@ -472,15 +472,15 @@ def model_hammock():
 
 
 MODELS = {
-    "treadmill": model_treadmill,
-    "exercise_bike": model_exercise_bike,
-    "weight_bench": model_weight_bench,
-    "dumbbell_rack": model_dumbbell_rack,
+    # "treadmill": now Tools/Blender/gym.py (a designed model, skill designed-model)
+    # "exercise_bike": now Tools/Blender/gym.py (a designed model, skill designed-model)
+    # "weight_bench": now Tools/Blender/gym.py (a designed model, skill designed-model)
+    # "dumbbell_rack": now Tools/Blender/gym.py (a designed model, skill designed-model)
     "punching_bag": model_punching_bag,
-    "hospital_bed": model_hospital_bed,
-    "medicine_cabinet": model_medicine_cabinet,
+    # "hospital_bed": now Tools/Blender/home_beds.py (a designed model, skill designed-model)
+    # "medicine_cabinet": now Tools/Blender/wall_units.py (a designed model, skill designed-model)
     "privacy_screen": model_privacy_screen,
-    "sleep_pod": model_sleep_pod,
+    # "sleep_pod": now Tools/Blender/rest_rooms.py (a designed model, skill designed-model)
     "hammock": model_hammock,
 }
 

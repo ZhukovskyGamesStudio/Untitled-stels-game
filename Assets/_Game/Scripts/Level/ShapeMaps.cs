@@ -29,6 +29,14 @@ namespace Stealth.Level
         /// <summary>The UV set of the part's mesh its maps lie over (1: the second, 2: the third).</summary>
         public static int ChannelOf(Renderer r) => r != null && s_Slices.TryGetValue(r, out var entry) ? entry.channel : 1;
 
+        /// <summary>How many different slices the renderers now show (dev tooling: the scenario "texmem").</summary>
+        public static int SlicesInUse()
+        {
+            var seen = new HashSet<int>();
+            foreach (var kv in s_Slices) if (kv.Key != null) seen.Add(kv.Value.slice);
+            return seen.Count;
+        }
+
         /// <summary>A part by its name takes maps (pure): not what glows (Eye…) and not what is printed or shines through a picture.</summary>
         public static bool Takes(string part) =>
             !(part.StartsWith("Eye") || part.StartsWith("Keys") || part.StartsWith("Print") || part.StartsWith("Glow") || part.StartsWith("Lit") || part.StartsWith("Pane"));

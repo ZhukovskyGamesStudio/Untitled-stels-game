@@ -315,7 +315,7 @@ namespace Stealth.Player
                 if (glow) { EyeGlow.intensity = air.EyeGlow; EyeGlow.range = air.EyeGlowRange; }
             }
             if (Flashlight == null) return;
-            bool on = FlashlightOn && !Downed && !InHatch;
+            bool on = (FlashlightOn || (IsOwner && Stealth.Game.DevFlags.ForceFlashlight)) && !Downed && !InHatch;
             if (Flashlight.enabled != on) Flashlight.enabled = on;
             if (on && !IsOwner) Flashlight.transform.localRotation = Quaternion.Euler(LookPitch, ShownLookYaw, 0f); // the head of a remote player does not pitch or turn
             if (!on) return;

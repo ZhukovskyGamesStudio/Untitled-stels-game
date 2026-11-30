@@ -101,6 +101,7 @@ namespace Stealth.EditorTools
             Stealth.Level.ShapeLibrary.Skip = (int)Env("SHAPESKIP", half ? 1f : 0f);
             Shader.SetGlobalFloat("_StealthBrdf", Env("BRDF", 0f));
             Shader.SetGlobalFloat("_SpecularAAOff", Env("SPECAA", 1f) > 0.5f ? 0f : 1f); // (SPECAA=0: without specular anti-aliasing)
+            Shader.SetGlobalFloat("_ShapesOff", Env("SHAPES", 1f) > 0.5f ? 0f : 1f); // (SHAPES=0: without the models' baked maps, as "old models" in the game's settings)
             Shader.SetGlobalFloat("_StealthArea", 0f);
             s_HadProbes = QualitySettings.realtimeReflectionProbes;
             s_Started = true;
@@ -297,6 +298,7 @@ namespace Stealth.EditorTools
             s_Started = false;
             Shader.SetGlobalFloat("_StealthBrdf", 0f);
             Shader.SetGlobalFloat("_SpecularAAOff", 0f);
+            Shader.SetGlobalFloat("_ShapesOff", 0f);
             Shader.SetGlobalFloat("_SurfaceView", 0f);
             Shader.DisableKeyword("_SURFACE_VIEW");
             QualitySettings.realtimeReflectionProbes = s_HadProbes;

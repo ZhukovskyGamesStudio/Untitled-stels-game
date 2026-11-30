@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Stealth.Configs;
@@ -491,8 +492,8 @@ namespace Stealth.Tests
                 }
                 Assert.IsNotNull(kit.Finish);
             }
-            Assert.GreaterOrEqual(config.Props.Count(p => p.Family == ModelFamily.Realistic && p.Prefab != null && p.Key != null), 10,
-                "the realistic family swaps the furniture for scanned models");
+            Assert.GreaterOrEqual(config.Props.Count(p => p.Family == ModelFamily.Realistic && p.Prefab != null && p.Key != null), 9,
+                "the realistic family swaps the furniture for scanned models"); // (not the office chair: the designed swivel chair)
             foreach (var p in config.Props)
             {
                 Assert.Greater(p.Scale.x, 0.05f); Assert.Greater(p.Scale.y, 0.05f); Assert.Greater(p.Scale.z, 0.05f);
@@ -532,7 +533,7 @@ namespace Stealth.Tests
                 Assert.Greater(mats.To.Length, 40, $"{t}: too few materials have a version");
                 var set = config.Meshes.FirstOrDefault(m => m.Family == t);
                 Assert.IsNotNull(set, $"no {t} meshes");
-                Assert.Greater(set.From.Length, 120, $"{t}: too few meshes have a variant"); // (the robots have none: they look the same in every style)
+                Assert.Greater(set.From.Length, 60, $"{t}: too few meshes have a variant"); // (the robots have none: they look the same in every style; nor the designed furniture — one model for every style, 45 pieces by batch 3: the count falls as more are designed)
                 for (int i = 0; i < set.From.Length; i++)
                 {
                     // same size, give or take the reshaping (a variant must not poke through walls or float)
@@ -605,6 +606,53 @@ namespace Stealth.Tests
                         Assert.AreEqual(g.RoomFloorOf(plan.Rooms[id].Type) + 1, quad.Variant, $"the pocket cell {x},{z} of the {plan.Rooms[id].Type}");
                     }
             Assert.Greater(pockets, 0);
+        }
+
+        /// <summary>
+        /// A type with several looks and as many floors: a room takes the floor of the same place in the list as its look
+        /// (a tiled toilet over its tiled floor, not over another look's carpet), and every room of it the same pair.
+        /// </summary>
+        [Test]
+        public void ARoomsFloorPairsWithItsLook()
+        {
+            var floors = new[] { new Material(Shader.Find("Universal Render Pipeline/Lit")), new Material(Shader.Find("Universal Render Pipeline/Lit")), new Material(Shader.Find("Universal Render Pipeline/Lit")) };
+            var g = new StyleGeometry
+            {
+                RoomLooks = new[] { new RoomLook { Room = RoomType.Kitchen }, new RoomLook { Room = RoomType.Restroom }, new RoomLook { Room = RoomType.Restroom }, new RoomLook { Room = RoomType.Restroom } },
+                RoomFloors = new[] { new RoomFloor { Room = RoomType.Restroom, Material = floors[0] }, new RoomFloor { Room = RoomType.Kitchen, Material = floors[2] },
+                    new RoomFloor { Room = RoomType.Restroom, Material = floors[1] }, new RoomFloor { Room = RoomType.Restroom, Material = floors[2] } },
+            };
+            var seen = new HashSet<int>();
+            for (int pick = 0; pick < 12; pick++)
+            {
+                int look = g.RoomLookOf(RoomType.Restroom, pick) - 1;   // 0..2 among the restroom's looks
+                int floor = g.RoomFloorOf(RoomType.Restroom, pick);
+                int nth = floor == 0 ? 0 : floor == 2 ? 1 : 2;
+                Assert.AreEqual(look, nth, $"pick {pick}: look {look}, floor {floor}");
+                seen.Add(nth);
+            }
+            Assert.AreEqual(3, seen.Count, "every look comes up");
+            Assert.AreEqual(1, g.RoomFloorOf(RoomType.Kitchen, 7), "one floor: whatever the pick");
+        }
+
+        /// <summary>The game's style and the houses' looks list a type's floors as many times as its looks (or once): they pair.</summary>
+        [Test]
+        public void TheStylesRoomLooksAndFloorsComeInPairs()
+        {
+            var style = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualStyle>("Assets/_Game/Data/Styles/S16_Derelict.asset");
+            Assume.That(style, Is.Not.Null);
+            var geos = new List<(string, StyleGeometry)> { (style.name, style.Geometry) };
+            foreach (var kind in new[] { "Apartments", "Hospital" })
+            {
+                var look = UnityEditor.AssetDatabase.LoadAssetAtPath<HouseLook>($"Assets/_Game/Data/Styles/Houses/{kind}.asset");
+                if (look != null) geos.Add((kind, new StyleGeometry { RoomLooks = look.RoomLooks, RoomFloors = look.RoomFloors }));
+            }
+            foreach (var (name, g) in geos)
+                foreach (var type in g.RoomLooks.Select(r => r.Room).Distinct())
+                {
+                    int looks = g.RoomLooks.Count(r => r.Room == type), floorCount = g.RoomFloors?.Count(f => f.Room == type && f.Material != null) ?? 0;
+                    if (looks > 1 && floorCount > 1) Assert.AreEqual(looks, floorCount, $"{name} {type}: {looks} looks, {floorCount} floors");
+                }
         }
     }
 }

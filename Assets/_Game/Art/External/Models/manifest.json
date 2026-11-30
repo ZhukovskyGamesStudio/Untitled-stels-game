@@ -13,6 +13,20 @@
    }
   }
  },
+ "barrel_03": {
+  "size": [
+   0.633943498134613,
+   0.6385995149612427,
+   0.9304736256599426
+  ],
+  "materials": {
+   "barrel_03_0": {
+    "diff": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\barrel_03\\textures\\barrel_03_diff_1k.jpg",
+    "arm": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\barrel_03\\textures\\barrel_03_arm_1k.jpg",
+    "nor": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\barrel_03\\textures\\barrel_03_nor_gl_1k.jpg"
+   }
+  }
+ },
  "cardboard_box_01": {
   "size": [
    0.38702359795570374,
@@ -24,6 +38,20 @@
     "diff": "D:\\Projects\\Unity Projects\\Untitled stels game\\Tools\\Art\\cache\\models\\cardboard_box_01\\textures\\cardboard_box_01_diff_1k.jpg",
     "arm": "D:\\Projects\\Unity Projects\\Untitled stels game\\Tools\\Art\\cache\\models\\cardboard_box_01\\textures\\cardboard_box_01_arm_1k.jpg",
     "nor": "D:\\Projects\\Unity Projects\\Untitled stels game\\Tools\\Art\\cache\\models\\cardboard_box_01\\textures\\cardboard_box_01_nor_gl_1k.jpg"
+   }
+  }
+ },
+ "ceramic_vase_01": {
+  "size": [
+   0.20363447070121765,
+   0.20363633334636688,
+   0.4002682864665985
+  ],
+  "materials": {
+   "ceramic_vase_01_0": {
+    "diff": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\ceramic_vase_01\\textures\\ceramic_vase_01_diff_1k.jpg",
+    "arm": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\ceramic_vase_01\\textures\\ceramic_vase_01_arm_1k.jpg",
+    "nor": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\ceramic_vase_01\\textures\\ceramic_vase_01_nor_gl_1k.jpg"
    }
   }
  },
@@ -74,6 +102,20 @@
    }
   }
  },
+ "hand_truck": {
+  "size": [
+   0.5932528972625732,
+   0.6925271153450012,
+   1.402512788772583
+  ],
+  "materials": {
+   "hand_truck_0": {
+    "diff": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\hand_truck\\textures\\hand_truck_diff_1k.jpg",
+    "arm": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\hand_truck\\textures\\hand_truck_arm_1k.jpg",
+    "nor": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\hand_truck\\textures\\hand_truck_nor_gl_1k.jpg"
+   }
+  }
+ },
  "metal_office_desk": {
   "size": [
    2.000000476837158,
@@ -85,6 +127,20 @@
     "diff": "D:\\Projects\\Unity Projects\\Untitled stels game\\Tools\\Art\\cache\\models\\metal_office_desk\\textures\\metal_office_desk_diff_1k.jpg",
     "arm": "D:\\Projects\\Unity Projects\\Untitled stels game\\Tools\\Art\\cache\\models\\metal_office_desk\\textures\\metal_office_desk_arm_1k.jpg",
     "nor": "D:\\Projects\\Unity Projects\\Untitled stels game\\Tools\\Art\\cache\\models\\metal_office_desk\\textures\\metal_office_desk_nor_gl_1k.jpg"
+   }
+  }
+ },
+ "metal_stool_01": {
+  "size": [
+   0.3519909083843231,
+   0.354570209980011,
+   0.882774293422699
+  ],
+  "materials": {
+   "metal_stool_01_0": {
+    "diff": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\metal_stool_01\\textures\\metal_stool_01_diff_1k.jpg",
+    "arm": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\metal_stool_01\\textures\\metal_stool_01_arm_1k.jpg",
+    "nor": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\metal_stool_01\\textures\\metal_stool_01_nor_gl_1k.jpg"
    }
   }
  },
@@ -197,6 +253,20 @@
    }
   }
  },
+ "side_table_01": {
+  "size": [
+   0.5500000715255737,
+   0.45000001788139343,
+   0.5506622791290283
+  ],
+  "materials": {
+   "side_table_01_0": {
+    "diff": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\side_table_01\\textures\\side_table_01_diff_1k.jpg",
+    "arm": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\side_table_01\\textures\\side_table_01_arm_1k.jpg",
+    "nor": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\side_table_01\\textures\\side_table_01_nor_gl_1k.jpg"
+   }
+  }
+ },
  "sofa_02": {
   "size": [
    1.8071672916412354,
@@ -222,6 +292,23 @@
     "diff": "D:\\Projects\\Unity Projects\\Untitled stels game\\Tools\\Art\\cache\\models\\steel_frame_shelves_01\\textures\\steel_frame_shelves_01_diff_1k.jpg",
     "arm": "D:\\Projects\\Unity Projects\\Untitled stels game\\Tools\\Art\\cache\\models\\steel_frame_shelves_01\\textures\\steel_frame_shelves_01_arm_1k.jpg",
     "nor": "D:\\Projects\\Unity Projects\\Untitled stels game\\Tools\\Art\\cache\\models\\steel_frame_shelves_01\\textures\\steel_frame_shelves_01_nor_gl_1k.jpg"
+   }
+  }
+ },
+ "wall_clock": {
+  "size": [
+   0.3204909861087799,
+   0.04722309485077858,
+   0.3204909861087799
+  ],
+  "materials": {
+   "wall_clock_0": {
+    "diff": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\wall_clock\\textures\\wall_clock_diff_1k.jpg",
+    "arm": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\wall_clock\\textures\\wall_clock_arm_1k.jpg",
+    "nor": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\wall_clock\\textures\\wall_clock_nor_gl_1k.jpg"
+   },
+   "wall_clock_1": {
+    "arm": "D:\\GitHub\\Untitled-stels-game\\Tools\\Art\\cache\\models\\wall_clock\\textures\\wall_clock_glass_arm_1k.jpg"
    }
   }
  },

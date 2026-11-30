@@ -112,7 +112,7 @@ Material:
     - _BumpScale: 1
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
-    - _Clouds: 0.022
+    - _Clouds: 0.012
     - _Contact: 0.16
     - _Corners: 0.3
     - _Cull: 2
@@ -136,7 +136,7 @@ Material:
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
-    - _Relief: 0.5
+    - _Relief: 0.3
     - _ReliefTile: 1.6
     - _RoomHeight: 2.75
     - _Scratches: 0.25

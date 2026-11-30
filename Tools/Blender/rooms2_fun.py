@@ -813,9 +813,9 @@ def model_gaming_corner():
 
 
 MODELS = {
-    "card_catalog": model_card_catalog,
-    "study_carrel": model_study_carrel,
-    "lectern": model_lectern,
+    # "card_catalog": now Tools/Blender/library.py (a designed model, skill designed-model)
+    # "study_carrel": now Tools/Blender/library.py (a designed model, skill designed-model)
+    # "lectern": now Tools/Blender/library.py (a designed model, skill designed-model)
     "wingback_chair": model_wingback_chair,
     "book_cart": model_book_cart,
     "fume_hood": model_fume_hood,
@@ -823,10 +823,10 @@ MODELS = {
     "component_shelf": model_component_shelf,
     "robot_table": model_robot_table,
     "scope_cart": model_scope_cart,
-    "guitar_stand": model_guitar_stand,
-    "synth_stand": model_synth_stand,
-    "vocal_booth": model_vocal_booth,
-    "amp_cabinet": model_amp_cabinet,
+    # "guitar_stand": now Tools/Blender/studio2.py (a designed model, skill designed-model)
+    # "synth_stand": now Tools/Blender/studio2.py (a designed model, skill designed-model)
+    # "vocal_booth": now Tools/Blender/studio2.py (a designed model, skill designed-model)
+    # "amp_cabinet": now Tools/Blender/studio.py (a designed model, skill designed-model)
     "studio_couch": model_studio_couch,
     "air_hockey": model_air_hockey,
     "poker_table": model_poker_table,

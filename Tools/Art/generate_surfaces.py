@@ -152,10 +152,10 @@ def wallpaint():
     roll = band(171, 90, 260, sx=0.8, fall=0.3)
     lap = band(172, 10, 70, sx=2.2, sy=0.35, fall=0.8)                  # the roller's passes, up and down
     trowel = band(173, 3, 18, fall=1.1)
-    h = 1.0 * roll + 0.5 * lap + 6.0 * trowel
+    h = 1.0 * roll + 0.5 * lap + 1.5 * trowel                        # (the trowel's sweeps at 6 were 20-80 cm lumps: blotches from across a room)
     a = BASE + 0.006 * roll + 0.004 * lap + 0.008 * trowel
     a *= BASE / a.mean()
-    save("wallpaint", a, h, 0.3 + 0.012 * lap + 0.02 * trowel - 0.02 * np.clip(roll, 0, 3), strength=0.06)
+    save("wallpaint", a, h, 0.3 + 0.012 * lap + 0.02 * trowel - 0.02 * np.clip(roll, 0, 3), strength=0.17)   # (at 0.06 a wall was a flat colour: the stipple and the trowel's sweeps must catch a lamp's grazing light)
 
 
 # ------------------------------------------------------------------------------------------------- scanned surfaces

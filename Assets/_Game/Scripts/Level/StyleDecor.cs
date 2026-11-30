@@ -18,6 +18,9 @@ namespace Stealth.Level
         static readonly Dictionary<GameObject, List<(Mesh mesh, Matrix4x4 local, string name, Material[] materials, BatchLook look)>> s_Parts = new();
 
         static StyleGeometry s_Look;   // the house's look as last laid (its floors)
+
+        /// <summary>The house's look as last laid: the style with the house kind's own rooms over it.</summary>
+        public static StyleGeometry Laid => s_Look;
         static StyleKit s_LookKit;
 
         /// <summary>The floor finish of a room as the house's look has it (null: the bare slab): what steps sound like there.</summary>
@@ -25,7 +28,7 @@ namespace Stealth.Level
         {
             if (s_Look == null || l == null || room == null) return null;
             if (room.Id == l.VaultRoom) return s_LookKit != null && s_LookKit.VaultFloor != null ? s_LookKit.VaultFloor : s_Look.Floor;
-            int k = s_Look.RoomFloorOf(room.Type);
+            int k = s_Look.RoomFloorOf(room.Type, ArchitecturePlanner.LookPick(room, l));
             return k >= 0 ? s_Look.RoomFloors[k].Material : s_Look.Floor;
         }
 

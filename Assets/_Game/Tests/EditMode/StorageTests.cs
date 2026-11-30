@@ -134,7 +134,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ADoorSwingsAboutItsOwnFrontEdgeNotItsHandle([Values("KitchenCounter", "Lockers", "Fridge")] string name)
+        public void ADoorSwingsAboutItsOwnFrontEdgeNotItsHandle([Values("KitchenCounter", "Lockers", "Fridge", "Credenza", "WallCabinet", "MedicineCabinet", "MirrorSink", "Wardrobe", "PantryCabinet", "ShoeCabinet", "DoubleSink")] string name)
         {
             var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab"), new Vector3(950f, 0f, 950f), Quaternion.identity);
             try

@@ -17,7 +17,7 @@ namespace Stealth.Tests
         static MeshRenderer[] Parts(GameObject go, string prefix) => go.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith(prefix)).ToArray();
 
         [Test]
-        public void TheArcadeGameAndTheSnackMachineHaveARealisticModelOfTheirOwn([Values("ArcadeMachine", "VendingMachine")] string name)
+        public void TheSnackMachineHasARealisticModelOfItsOwn([Values("VendingMachine")] string name) // (the arcade: one designed model for every style, game_room.py)
         {
             var go = Object.Instantiate(Prop(name));
             try

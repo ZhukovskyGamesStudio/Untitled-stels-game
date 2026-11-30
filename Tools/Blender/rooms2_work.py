@@ -715,26 +715,26 @@ def model_meeting_chair():
 
 
 MODELS = {
-    "info_kiosk": model_info_kiosk,
-    "security_turnstile": model_security_turnstile,
+    # "info_kiosk": now Tools/Blender/control_desks.py (a designed model, skill designed-model)
+    # "security_turnstile": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
     "round_bench_planter": model_round_bench_planter,
     "logo_totem": model_logo_totem,
     "queue_barrier": model_queue_barrier,
-    "standing_desk": model_standing_desk,
+    # "standing_desk": now Tools/Blender/misc_designed.py (a designed model, skill designed-model)
     "planter_divider": model_planter_divider,
     "mobile_whiteboard": model_mobile_whiteboard,
     "file_pedestal": model_file_pedestal,
-    "sofa_pod": model_sofa_pod,
-    "executive_desk": model_executive_desk,
+    # "sofa_pod": now Tools/Blender/rest_rooms.py (a designed model, skill designed-model)
+    # "executive_desk": now Tools/Blender/office_tables.py (a designed model, skill designed-model)
     "filing_cabinet": model_filing_cabinet,
-    "credenza": model_credenza,
-    "guest_chair": model_guest_chair,
+    # "credenza": now Tools/Blender/office_storage2.py (a designed model, skill designed-model)
+    # "guest_chair": now Tools/Blender/office_seating.py (a designed model, skill designed-model)
     "wall_clock": model_wall_clock,
-    "conference_table": model_conference_table,
+    # "conference_table": now Tools/Blender/office_tables.py (a designed model, skill designed-model)
     "projector_screen": model_projector_screen,
     "flipchart": model_flipchart,
     "av_credenza": model_av_credenza,
-    "meeting_chair": model_meeting_chair,
+    # "meeting_chair": now Tools/Blender/office_seating2.py (a designed model, skill designed-model)
 }
 
 

@@ -51,8 +51,8 @@ ReflectionProbe:
   m_BoxSize: {x: 10, y: 10, z: 10}
   m_BoxOffset: {x: 0, y: 0, z: 0}
   m_NearClip: 0.05
-  m_FarClip: 30
-  m_ShadowDistance: 30
+  m_FarClip: 15
+  m_ShadowDistance: 0
   m_ClearFlags: 2
   m_BackGroundColor: {r: 0, g: 0, b: 0, a: 1}
   m_CullingMask:

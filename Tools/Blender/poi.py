@@ -1210,7 +1210,7 @@ MODELS = {
     "item_stun": model_item_stun,
     "lure_speaker": model_lure_speaker,
     "med_table": model_med_table,
-    "workbench": model_workbench,
+    # "workbench": now Tools/Blender/garage_shop.py (a designed model, skill designed-model)
     "programmer_console": model_programmer_console,
     "crate": model_crate,
     "key_lock": model_key_lock,

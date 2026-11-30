@@ -224,7 +224,7 @@ namespace Stealth.EditorTools
             (PropKind.BathVanity, "bath_vanity", "Ceiling", "PropAccent", "Metal", "PropScreen"),
             (PropKind.WashingMachine, "washing_machine", "Ceiling", "PropAccent", "Metal", "PropScreen"),
             (PropKind.ShoeCabinet, "shoe_cabinet", "Wood", "Fabric", "Metal", "PropScreen"),
-            (PropKind.HallHooks, "hall_hooks_bare", "Wood", "Metal", "Metal", "PropScreen"), // Tools/Blender/variants.py: garments on its hooks (PropVariants)
+            (PropKind.HallHooks, "hall_hooks", "Wood", "Metal", "Metal", "PropScreen"), // the designed rail (lobby_hall.py): its cradles sit on variants.py hall_hooks_bare's hook points, which the garments are fitted to (PropVariants)
             (PropKind.Mailboxes, "mailboxes", "PropBody", "PropAccent", "Metal", "PropScreen"),
             (PropKind.LowShelf, "low_shelf", "Wood", "Cardboard", "ClothNavy", "PropScreen"),
             (PropKind.ElevatorDoors, "elevator_doors", "Metal", "PropBody", "Metal", "LampBulb"),
@@ -371,91 +371,99 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// Walls and ceilings of every kind of room in the realistic facility style (S16): scanned plaster, concrete, brick
-        /// and wood where there are scans, the game's own tiles, padding and panels where there are none — a kitchen is
-        /// tiled behind its counter, a toilet to head height, a gym padded, a library panelled in dark wood, a store bare
-        /// concrete, a lobby with a wood dado, a corridor with a painted protection band. (Hospitals, garages, flats and the
-        /// abandoned station dress their own rooms over these: Data/Styles/Houses.)
+        /// Every kind of room in the realistic facility style (S16), as real buildings finish them: the walls (a dado or
+        /// tiling to a height under them), the ceiling and the floor of one look together. A type listed several times has
+        /// that many looks, each room wearing one by the house seed (StyleGeometry.RoomLookOf / RoomFloorOf: the same count
+        /// of looks and floors pairs them — a tiled wall comes with its tiled floor). Toilets tiled to head height in
+        /// white, blue or metro tiles over porcelain, mosaic or terrazzo; kitchens with a tiled splash band; clinics in
+        /// gloss paint over sheet vinyl; offices under acoustic tiles over carpet tiles; service corridors in painted block
+        /// with an oil-painted dado; lounges papered; stores in bare concrete. (Hospitals, garages, flats and the abandoned
+        /// station dress their own rooms over these: Data/Styles/Houses.) Sizes are metres a texture covers.
         /// </summary>
-        static RoomLook[] RealisticRoomLooks()
+        static (RoomLook look, RoomFloor floor)[] RealisticRooms()
         {
-            RoomLook R(RoomType room, string wall, float wallTile, string lower, float lowerHeight, string ceiling, float ceilingTile, bool plain = true) => new()
+            (RoomLook, RoomFloor) R(RoomType room, string wall, float wallTile, string lower, float lowerHeight, float lowerTile, string ceiling, float ceilingTile,
+                string floor, float floorTile, bool plain = true) => (new RoomLook
             {
-                Room = room, Wall = wall != null ? K(wall) : null, WallTile = wallTile, Lower = lower != null ? K(lower) : null, LowerTile = 1f,
+                Room = room, Wall = wall != null ? K(wall) : null, WallTile = wallTile, Lower = lower != null ? K(lower) : null, LowerTile = lowerTile,
                 LowerHeight = lowerHeight, Plain = plain, Ceiling = ceiling != null ? K(ceiling) : null, CeilingTile = ceilingTile,
-            };
+            }, new RoomFloor { Room = room, Material = K(floor), Tile = floorTile });
+            const float Tile = 0.6f, Mosaic = 0.3f, Block = 1.2f, Paper = 0.53f, Porcelain = 1.2f, Vinyl = 1.5f, Carpet = 2f, Acoustic = 1.2f, Plaster = 2.5f;
             return new[]
             {
-                R(RoomType.Restroom, "Paint_White", 2.5f, "Wall_TilesWhite", 2.0f, "Ceiling_Acoustic", 1.2f),
-                R(RoomType.LockerRoom, "Real_BeigeWall", 2.5f, "Wall_TilesMint", 1.6f, "Ceiling_Acoustic", 1.2f),
-                R(RoomType.Kitchen, "Real_Plaster", 2.5f, "Wall_TilesCream", 1.4f, "Real_CeilingTiles", 1.2f),
-                R(RoomType.Gym, "Real_ConcreteWall", 3f, "Wall_Padding", 1.2f, "Ceiling_Concrete", 3f),
-                R(RoomType.Infirmary, "Paint_White", 2.5f, "Wall_TilesWhite", 1.2f, "Ceiling_Acoustic", 1.2f),
-                R(RoomType.Lab, "Paint_White", 2.5f, null, 0f, "Ceiling_Acoustic", 1.2f),
-                R(RoomType.Server, "Wall_Panels", 2f, null, 0f, "Ceiling_Acoustic", 1.2f),
-                R(RoomType.ControlRoom, "Wall_Panels", 2f, null, 0f, "Real_CeilingTiles", 1.2f),
-                R(RoomType.Storage, "Real_ConcreteWall", 3f, null, 0f, "Ceiling_Concrete", 3f),
-                R(RoomType.CopyRoom, "Real_BeigeWall", 2.5f, null, 0f, "Real_CeilingTiles", 1.2f),
-                R(RoomType.CopyRoom, "Paint_Sage", 2.5f, null, 0f, "Real_CeilingTiles", 1.2f),
-                R(RoomType.Studio, "Real_RawPlanks", 2f, null, 0f, null, 0f),
-                R(RoomType.GameRoom, "Real_Brick", 2f, null, 0f, null, 0f),
-                R(RoomType.Library, "Real_PaneledWood", 2f, null, 0f, null, 0f, plain: false),
-                R(RoomType.Meeting, "Real_Plaster", 2.5f, null, 0f, "Real_CeilingTiles", 1.2f, plain: false),
-                R(RoomType.Meeting, "Real_Plaster", 2.5f, "Real_PaneledWood", 1.0f, "Real_CeilingTiles", 1.2f, plain: false),
-                R(RoomType.Meeting, "Paint_Slate", 2.5f, null, 0f, "Real_CeilingTiles", 1.2f, plain: false),
-                R(RoomType.Lounge, "Real_Plaster2", 2.5f, null, 0f, null, 0f, plain: false),
-                R(RoomType.NapRoom, "Real_Plaster2", 2.5f, null, 0f, null, 0f),
-                // the facility's own spaces: a lobby with a wood dado, corridors with a painted protection band to a
-                // trolley's height under acoustic tiles, offices under acoustic tiles, plant rooms in bare concrete
-                R(RoomType.Lobby, "Real_Plaster", 2.5f, "Real_PaneledWood", 1.1f, "Real_CeilingTiles", 1.2f, plain: false),
-                R(RoomType.Corridor, "Real_BeigeWall", 2.5f, "Paint_Band", 1.0f, "Ceiling_Acoustic", 1.2f, plain: false),
-                R(RoomType.Corridor, "Real_Plaster", 2.5f, "Paint_Band", 1.0f, "Ceiling_Acoustic", 1.2f, plain: false),
-                R(RoomType.Hall, "Real_BeigeWall", 2.5f, "Paint_Band", 1.0f, null, 0f, plain: false),
-                // (a type listed several times: each room of it wears one of these, by the house seed — StyleGeometry.RoomLookOf.
-                // Offices: plain beige, two-tone with a darker dado band and its rail, a sage wall, a slate one)
-                R(RoomType.Office, "Real_BeigeWall", 2.5f, null, 0f, "Ceiling_Acoustic", 1.2f, plain: false),
-                R(RoomType.Office, "Real_BeigeWall", 2.5f, "Paint_Band", 0.9f, "Ceiling_Acoustic", 1.2f, plain: false),
-                R(RoomType.Office, "Paint_Sage", 2.5f, null, 0f, "Ceiling_Acoustic", 1.2f, plain: false),
-                R(RoomType.Office, "Paint_Slate", 2.5f, "Paint_White", 0.9f, "Ceiling_Acoustic", 1.2f, plain: false),
-                R(RoomType.OpenSpace, "Real_BeigeWall", 2.5f, null, 0f, "Ceiling_Acoustic", 1.2f, plain: false),
-                R(RoomType.OpenSpace, "Real_Plaster", 2.5f, "Paint_Band", 0.9f, "Ceiling_Acoustic", 1.2f, plain: false),
-                R(RoomType.OpenSpace, "Paint_Slate", 2.5f, null, 0f, "Ceiling_Acoustic", 1.2f, plain: false),
-                R(RoomType.Utility, "Real_ConcreteWall", 3f, null, 0f, "Ceiling_Concrete", 3f),
-                R(RoomType.ChargingStation, "Wall_Panels", 2f, null, 0f, "Ceiling_Concrete", 3f),
+                // toilets: tiled to head height (white, blue, metro, a green metro dado), porcelain, mosaic or terrazzo underfoot
+                R(RoomType.Restroom, "Paint_White", 2.5f, "Fin_TileWhite", 2.0f, Tile, "Fin_Acoustic", Acoustic, "Fin_FloorTileGrey", Porcelain),
+                R(RoomType.Restroom, "Paint_White", 2.5f, "Fin_SubwayWhite", 1.5f, Tile, "Fin_PlasterCeiling", Plaster, "Fin_MosaicFloor", Mosaic),
+                R(RoomType.Restroom, "Paint_White", 2.5f, "Fin_TileBlue", 2.0f, Tile, "Fin_Acoustic", Acoustic, "Fin_FloorTileDark", Porcelain),
+                R(RoomType.Restroom, "Paint_Sage", 2.5f, "Fin_SubwayGreen", 1.3f, Tile, "Fin_PlasterCeiling", Plaster, "Fin_Terrazzo", 2f),
+                R(RoomType.LockerRoom, "Real_BeigeWall", 2.5f, "Fin_TileGreen", 1.6f, Tile, "Fin_Acoustic", Acoustic, "Fin_FloorTileGrey", Porcelain),
+                R(RoomType.LockerRoom, "Fin_BlockPainted", Block, "Fin_BlockGreen", 1.3f, Block, "Ceiling_Concrete", 3f, "Fin_Vinyl", Vinyl),
+                R(RoomType.LockerRoom, "Paint_White", 2.5f, "Fin_MosaicBlue", 1.6f, Mosaic, "Fin_Acoustic", Acoustic, "Fin_MosaicFloor", Mosaic),
+                // kitchens: a tiled band behind the counters, checker, porcelain or vinyl
+                R(RoomType.Kitchen, "Real_Plaster", 2.5f, "Fin_TileCream", 1.4f, Tile, "Fin_PlasterCeiling", Plaster, "Real_CheckerTiles", 1.5f),
+                R(RoomType.Kitchen, "Paint_White", 2.5f, "Fin_SubwayWhite", 1.5f, Tile, "Fin_Acoustic", Acoustic, "Fin_FloorTileBeige", Porcelain),
+                R(RoomType.Kitchen, "Paint_Sage", 2.5f, "Fin_SubwayWhite", 1.4f, Tile, "Fin_PlasterCeiling", Plaster, "Fin_VinylBeige", Vinyl),
+                R(RoomType.Gym, "Real_ConcreteWall", 3f, "Wall_Padding", 1.2f, 1f, "Ceiling_Concrete", 3f, "Floor_Rubber", 1f),
+                R(RoomType.Gym, "Fin_BlockPainted", Block, "Wall_Padding", 1.2f, 1f, "Ceiling_Concrete", 3f, "Floor_Rubber", 1f),
+                // clinic rooms: gloss paint, a tiled splash, sheet vinyl
+                R(RoomType.Infirmary, "Paint_White", 2.5f, "Fin_TileWhite", 1.2f, Tile, "Fin_Acoustic", Acoustic, "Fin_Vinyl", Vinyl),
+                R(RoomType.Infirmary, "Paint_Sage", 2.5f, "Fin_TileWhite", 1.2f, Tile, "Fin_Acoustic", Acoustic, "Fin_VinylBlue", Vinyl),
+                R(RoomType.Lab, "Paint_White", 2.5f, null, 0f, 1f, "Fin_Acoustic", Acoustic, "Fin_Vinyl", Vinyl),
+                R(RoomType.Lab, "Fin_BlockPainted", Block, null, 0f, 1f, "Fin_Acoustic", Acoustic, "Fin_Terrazzo", 2f),
+                R(RoomType.Server, "Wall_Panels", 2f, null, 0f, 1f, "Fin_Acoustic", Acoustic, "Real_ConcreteClean", 2f),
+                R(RoomType.Server, "Fin_BlockGrey", Block, null, 0f, 1f, "Fin_Acoustic", Acoustic, "Fin_VinylBlue", Vinyl),
+                R(RoomType.ControlRoom, "Wall_Panels", 2f, null, 0f, 1f, "Fin_Acoustic", Acoustic, "Floor_CarpetCharcoal", 1f),
+                R(RoomType.ControlRoom, "Paint_Slate", 2.5f, null, 0f, 1f, "Fin_Acoustic", Acoustic, "Fin_CarpetTileGrey", Carpet),
+                // stores and plant rooms: bare concrete, or painted block over a clean slab
+                R(RoomType.Storage, "Real_ConcreteWall", 3f, null, 0f, 1f, "Ceiling_Concrete", 3f, "Real_HangarConcrete", 3f),
+                R(RoomType.Storage, "Fin_BlockGrey", Block, null, 0f, 1f, "Ceiling_Concrete", 3f, "Real_ConcreteClean", 2f),
+                R(RoomType.Utility, "Real_ConcreteWall", 3f, null, 0f, 1f, "Ceiling_Concrete", 3f, "Real_HangarConcrete", 3f),
+                R(RoomType.Utility, "Fin_BlockGrey", Block, null, 0f, 1f, "Ceiling_Concrete", 3f, "Real_ConcreteClean", 2f),
+                R(RoomType.CopyRoom, "Real_BeigeWall", 2.5f, null, 0f, 1f, "Real_CeilingTiles", 1.2f, "Fin_CarpetTileGrey", Carpet),
+                R(RoomType.CopyRoom, "Paint_Sage", 2.5f, null, 0f, 1f, "Real_CeilingTiles", 1.2f, "Fin_Vinyl", Vinyl),
+                R(RoomType.Studio, "Real_RawPlanks", 2f, null, 0f, 1f, null, 0f, "Real_PlankFloor", 2f),
+                R(RoomType.GameRoom, "Real_Brick", 2f, null, 0f, 1f, null, 0f, "Real_Carpet", 2f),
+                R(RoomType.GameRoom, "Fin_PaperDiamond", Paper, null, 0f, 1f, null, 0f, "Fin_CarpetTileBrown", Carpet),
+                R(RoomType.Library, "Real_PaneledWood", 2f, null, 0f, 1f, null, 0f, "Real_Herringbone", 2f, plain: false),
+                R(RoomType.Library, "Fin_PaperStripeGreen", Paper, "Real_PaneledWood", 1.0f, 1f, null, 0f, "Real_Herringbone", 2f, plain: false),
+                R(RoomType.Meeting, "Real_Plaster", 2.5f, null, 0f, 1f, "Real_CeilingTiles", 1.2f, "Real_Carpet", 2f, plain: false),
+                R(RoomType.Meeting, "Real_Plaster", 2.5f, "Real_PaneledWood", 1.0f, 1f, "Real_CeilingTiles", 1.2f, "Fin_CarpetTileBrown", Carpet, plain: false),
+                R(RoomType.Meeting, "Paint_Slate", 2.5f, null, 0f, 1f, "Fin_Acoustic", Acoustic, "Fin_CarpetTileGrey", Carpet, plain: false),
+                R(RoomType.Meeting, "Fin_PaperStripe", Paper, null, 0f, 1f, "Fin_PlasterCeiling", Plaster, "Fin_CarpetTileBlue", Carpet, plain: false),
+                // rooms to sit in: plaster or paper over laminate, parquet or carpet
+                R(RoomType.Lounge, "Real_Plaster2", 2.5f, null, 0f, 1f, null, 0f, "Real_Laminate", 2f, plain: false),
+                R(RoomType.Lounge, "Fin_PaperDiamond", Paper, null, 0f, 1f, null, 0f, "Real_Herringbone", 2f, plain: false),
+                R(RoomType.Lounge, "Fin_PaperFloral", Paper, null, 0f, 1f, null, 0f, "Real_Laminate", 2f, plain: false),
+                R(RoomType.NapRoom, "Real_Plaster2", 2.5f, null, 0f, 1f, null, 0f, "Floor_CarpetBlue", 1f),
+                R(RoomType.NapRoom, "Fin_PaperStripeGreen", Paper, null, 0f, 1f, null, 0f, "Fin_CarpetTileBlue", Carpet),
+                // the facility's own spaces: a lobby with a wood dado over marble or terrazzo, corridors with a painted
+                // protection band to a trolley's height over vinyl, or painted block with an oil-painted dado over terrazzo
+                R(RoomType.Lobby, "Real_Plaster", 2.5f, "Real_PaneledWood", 1.1f, 1f, "Real_CeilingTiles", 1.2f, "Real_Marble", 2f, plain: false),
+                R(RoomType.Lobby, "Real_Plaster", 2.5f, null, 0f, 1f, "Fin_PlasterCeiling", Plaster, "Fin_Terrazzo", 2f, plain: false),
+                R(RoomType.Lobby, "Paint_Slate", 2.5f, "Real_PaneledWood", 1.1f, 1f, "Fin_Acoustic", Acoustic, "Fin_TerrazzoWarm", 2f, plain: false),
+                R(RoomType.Corridor, "Real_BeigeWall", 2.5f, "Paint_Band", 1.0f, 1f, "Fin_Acoustic", Acoustic, "Fin_Vinyl", Vinyl, plain: false),
+                R(RoomType.Corridor, "Real_Plaster", 2.5f, "Paint_Band", 1.0f, 1f, "Fin_Acoustic", Acoustic, "Fin_VinylBeige", Vinyl, plain: false),
+                R(RoomType.Corridor, "Fin_BlockPainted", Block, "Fin_BlockGreen", 1.2f, Block, "Fin_Acoustic", Acoustic, "Fin_Terrazzo", 2f, plain: false),
+                R(RoomType.Hall, "Real_BeigeWall", 2.5f, "Paint_Band", 1.0f, 1f, null, 0f, "Fin_Vinyl", Vinyl, plain: false),
+                R(RoomType.Hall, "Real_Plaster", 2.5f, null, 0f, 1f, null, 0f, "Fin_Terrazzo", 2f, plain: false),
+                // offices: plain beige, two-tone with a darker dado band and its rail, a sage wall, a slate one — over
+                // broadloom or carpet tiles of three colours
+                R(RoomType.Office, "Real_BeigeWall", 2.5f, null, 0f, 1f, "Fin_Acoustic", Acoustic, "Real_Carpet", 2f, plain: false),
+                R(RoomType.Office, "Real_BeigeWall", 2.5f, "Paint_Band", 0.9f, 1f, "Fin_Acoustic", Acoustic, "Fin_CarpetTileGrey", Carpet, plain: false),
+                R(RoomType.Office, "Paint_Sage", 2.5f, null, 0f, 1f, "Fin_Acoustic", Acoustic, "Fin_CarpetTileBlue", Carpet, plain: false),
+                R(RoomType.Office, "Paint_Slate", 2.5f, "Paint_White", 0.9f, 1f, "Fin_Acoustic", Acoustic, "Fin_CarpetTileBrown", Carpet, plain: false),
+                R(RoomType.OpenSpace, "Real_BeigeWall", 2.5f, null, 0f, 1f, "Fin_Acoustic", Acoustic, "Fin_CarpetTileGrey", Carpet, plain: false),
+                R(RoomType.OpenSpace, "Real_Plaster", 2.5f, "Paint_Band", 0.9f, 1f, "Fin_Acoustic", Acoustic, "Real_Carpet", 2f, plain: false),
+                R(RoomType.OpenSpace, "Paint_Slate", 2.5f, null, 0f, 1f, "Fin_Acoustic", Acoustic, "Fin_CarpetTileBlue", Carpet, plain: false),
+                R(RoomType.ChargingStation, "Wall_Panels", 2f, null, 0f, 1f, "Ceiling_Concrete", 3f, "Real_ConcreteClean", 2f),
             };
         }
 
-        /// <summary>Floors of every kind of room in the realistic facility style (S16): carpet where people sit, tiles where water is, parquet, rubber, lino, concrete.</summary>
-        static RoomFloor[] RealisticRoomFloors()
-        {
-            RoomFloor F(RoomType room, string mat, float tile) => new() { Room = room, Material = K(mat), Tile = tile };
-            return new[]
-            {
-                F(RoomType.Kitchen, "Real_CheckerTiles", 1.5f),
-                F(RoomType.Restroom, "Floor_SmallTiles", 1f),
-                F(RoomType.LockerRoom, "Floor_SmallTiles", 1f),
-                F(RoomType.Gym, "Floor_Rubber", 1f),
-                F(RoomType.Library, "Real_Herringbone", 2f),
-                F(RoomType.Lounge, "Real_Laminate", 2f),
-                F(RoomType.NapRoom, "Floor_CarpetBlue", 1f),
-                F(RoomType.Studio, "Real_PlankFloor", 2f),
-                F(RoomType.GameRoom, "Real_Carpet", 2f),
-                F(RoomType.Office, "Real_Carpet", 2f),
-                F(RoomType.OpenSpace, "Real_Carpet", 2f),
-                F(RoomType.Meeting, "Real_Carpet", 2f),
-                F(RoomType.CopyRoom, "Real_Carpet", 2f),
-                F(RoomType.ControlRoom, "Floor_CarpetCharcoal", 1f),
-                F(RoomType.Infirmary, "Floor_Lino", 1.2f),
-                F(RoomType.Lab, "Floor_Lino", 1.2f),
-                F(RoomType.Server, "Real_ConcreteClean", 2f),
-                F(RoomType.Storage, "Real_HangarConcrete", 3f),
-                F(RoomType.Lobby, "Real_Marble", 2f),
-                F(RoomType.Corridor, "Floor_Lino", 1.2f),
-                F(RoomType.Hall, "Floor_Lino", 1.2f),
-                F(RoomType.Utility, "Real_HangarConcrete", 3f),
-                F(RoomType.ChargingStation, "Real_ConcreteClean", 2f),
-            };
-        }
+        /// <summary>Walls and ceilings of the realistic facility style's rooms (<see cref="RealisticRooms"/>).</summary>
+        static RoomLook[] RealisticRoomLooks() => RealisticRooms().Select(r => r.look).ToArray();
+
+        /// <summary>Floors of the realistic facility style's rooms, one for each look (<see cref="RealisticRooms"/>).</summary>
+        static RoomFloor[] RealisticRoomFloors() => RealisticRooms().Select(r => r.floor).ToArray();
 
         /// <summary>Floors of the themed rooms in the storybook style (Blue Prince): tiles where water is, rubber, carpet, lino.</summary>
         static RoomFloor[] StorybookRoomFloors()

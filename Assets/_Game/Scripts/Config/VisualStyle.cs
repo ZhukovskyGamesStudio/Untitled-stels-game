@@ -144,12 +144,19 @@ namespace Stealth.Configs
         public float CeilingTile = 1.2f;
 
         /// <summary>The index in <see cref="RoomFloors"/> of a room type's own floor, or −1 (the style's <see cref="Floor"/>).</summary>
-        public int RoomFloorOf(Stealth.Level.RoomType room)
+        public int RoomFloorOf(Stealth.Level.RoomType room, int pick = 0)
         {
             if (RoomFloors == null) return -1;
+            int first = -1, count = 0;
             for (int i = 0; i < RoomFloors.Length; i++)
-                if (RoomFloors[i].Room == room && RoomFloors[i].Material != null) return i;
-            return -1;
+                if (RoomFloors[i].Room == room && RoomFloors[i].Material != null) { if (count++ == 0) first = i; }
+            if (count <= 1) return first;
+            // (several floors of a type: the room's number takes one, as it takes one of its looks — the same count of
+            // both pairs the k-th floor with the k-th look, a tiled wall with its tiled floor)
+            int want = (int)((uint)pick % (uint)count);
+            for (int i = 0; i < RoomFloors.Length; i++)
+                if (RoomFloors[i].Room == room && RoomFloors[i].Material != null && want-- == 0) return i;
+            return first;
         }
 
         /// <summary>

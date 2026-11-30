@@ -1,6 +1,6 @@
 ---
 name: designed-model
-description: The method for creating or improving a model in USG so it reads as a real, made thing — the way the pilot pieces (fridge, stove, kitchen counter, sink, lockers, filing cabinet) were remade, which the user praised. Study the real object, build its construction in its own script with real proportions, separate materials per part with PBR-correct values, fine detail baked into its maps (shapebake), then a before/after look-dev turntable, an independent art critic and a code review. Use whenever the user asks to create, remake, improve or detail a model (furniture, appliance, item, level piece), together with blender-modeling (the tools).
+description: The method for creating or improving a model in USG so it reads as a real, made thing — the way the pilot pieces (fridge, stove, kitchen counter, sink, lockers, filing cabinet) were remade, which the user praised. Study the real object, build its construction in its own script with real proportions, separate materials per part with PBR-correct values, fine detail baked into its maps (shapebake), then a before/after look-dev turntable, an independent art critic and a code review. Starts by deciding whether a CC0 scan (Poly Haven) fits better than our own model. Use whenever the user asks to create, remake, improve or detail a model (furniture, appliance, item, level piece), together with blender-modeling (the tools).
 ---
 
 # Спроектированная модель: работать, как с пилотными
@@ -87,6 +87,12 @@ description: The method for creating or improving a model in USG so it reads as 
   и тёмные пятна (B1, 23 модели перепечены 2026-11-29). Цена — у закрытой двери нет запечённой тёмной щели по зазору.
   Перепечь выборочно — `ONLY=fridge,lockers Tools/Blender/shapebake_all.sh` (список — только эти, без пилотных).
 - Выдвижное и открывающееся печётся «открытым» (скрытые грани — полная плотность); проверить с `OPEN=1` (шаг 7).
+- **Деталь лежит на грани, а не висит перед ней**: `plate`/`rivets` — серединой в плоскости грани (`plate` толщиной 2×`proud`,
+  центр = грань), у выпуклой (crown) грани — на 0,3–0,5 мм внутрь. Пластина в 5,5 мм перед дверью аптечного шкафа запеклась
+  «крышкой»: весь фасад — затенённый угол, грязно-серый (2026-11-29). Проверка: средние R и B маски по большим граням не ниже ~0,6.
+- Канал G (кромка) — изгиб нормали фаской 6 мм (Bevel), минус внутренние углы (по каналу B). Прежний «AO внутрь» отмечал кромкой
+  целиком тонкие детали и грани с утопленной под ними деталью — износ пятнами по всему фасаду. Перепечь только G по готовым FBX,
+  без перезаписи моделей: `blender … --python Tools/Blender/edgebake.py -- Assets/_Game/Art [имя,имя]` (~10 с на модель).
 
 ### 6. Проверка в Blender
 
@@ -115,6 +121,52 @@ description: The method for creating or improving a model in USG so it reads as 
   габариты.
 - Тесты (весь EditMode), билд; модели не открыты в игре — так и сказать. Пользователь играет сам: дай список, что посмотреть
   (открыть двери и ящики, вблизи и с 4 м, под лампой и фонариком).
+
+## Скан или своя модель (решено с пользователем 2026-11-29)
+
+Сначала реши, нужна ли своя модель вообще. Сканы (CC0) выигрывают материалом — цвет, шероховатость и износ сняты с настоящей вещи —
+и органикой (обивка, подушки, резьба, растения, коробки); наши выигрывают там, где игре нужен контроль.
+
+| Вещь | Что брать |
+| --- | --- |
+| Статичная, с характером: диван, кресло, растение, декор, коробки, лампы, мебель лобби и лаунжа, техника, которая не открывается | **сначала скан**, если есть подходящий |
+| Открывается (двери, ящики, лут внутри, петли — `Items.Storage`) | **своя модель**: скан — один меш, его пришлось бы перестраивать |
+| Повторяется десятками на дом (офисный стул, стол, картотека) и нужна в цветах и износе по дому | **своя модель** (сканы — штучные, часто антиквариат: «стул»-скан оказался деревянным креслом) |
+
+- Источники: **Poly Haven** (модели CC0, без указания авторства) — основной; ambientCG — только поверхности; Megascans/Fab — лицензия
+  только для Unreal, нам **нельзя**; Sketchfab — проверять лицензию каждой модели. Каждое скачивание — с разрешения пользователя;
+  CC0 — запись в CREDITS.md.
+- Цена скана: свои текстуры 2–4K (не в общих массивах, не склеиваются в батчи комнаты), часто десятки тысяч треугольников — нужны LOD
+  (A75). Десятки сканов — можно, сотни — нет. Разные источники — разная плотность текстур, цвет и масштаб: в одной комнате следить за
+  единством.
+- Подключение: `Tools/Art/fetch_cc0.py` → `Art/External/Models`, строка «скан → наша модель» в `AssetBuilder.Families.RealisticProps`
+  (подменяет нашу в семействе Realistic, вписывая в её габарит; тест считает подмены).
+- Для своей модели скан — **образец**: пропорции, где и как она изнашивается; отсканированные поверхности (`generate_surfaces.py
+  scanned`) — источник её материалов.
+- Прежде чем переводить много вещей: проба — 20–30 самых заметных статичных вещей, подходящие сканы рядом с нашими на стенде LookDev,
+  плюс треугольники и память в настоящей комнате.
+
+## Что игрок видит на самом деле (выяснено 2026-11-29)
+
+- В стиле по умолчанию (S16, семейство Realistic) мебель подменяется трижды: `Styles/PerStyle/S16_Derelict/<имя>__S16_Derelict.fbx`
+  (бестиарий, по имени меша), `Styles/<Семейство>/Props/<имя>__<семейство>.fbx` (style_families) и сканы CC0
+  (`AssetBuilder.Families.RealisticProps`: стол, диван, кресло — сканы). Новая модель видна, только если убраны все три: удалить копии
+  (FBX + meta + их карты в Shapes), убрать `model_<имя>` из generate_models.py и строку из MODELS старого скрипта (оставив комментарий,
+  где модель теперь), добавить имя в `build_bestiary.DESIGNED`, строку скана — из `RealisticProps` (тест скан-подмен считает их).
+- Проверка — стенд LookDev: он одевает префаб стилем, как игра; что показал стенд, то и в игре.
+- Четвёртое место подмены — семейство заброшенного комплекса (`Art/Models/StyleProps/Derelict/<имя>.fbx`, `derelict_props.py`,
+  `Families.BuildDerelictProps`, ищет по мешу Body нашей модели): `DESIGNED` его не касается. Если префаб переключили на другую модель
+  (вешалка: `coat_stand_bare` → `coat_rack`), заброшенная замена вдруг начинает совпадать — её капельница прятала пальто (2026-11-29).
+- Последний экспорт в `Assets` — обязательно с `SHAPEBAKE`: экспорт без него пишет FBX без UV-набора `Shape`, а старые карты
+  остаются — `ShapeMapsTests` ловит «maps baked for a model whose file is not there» (рентген, 2026-11-30). Проверка — импорт FBX
+  и список `uv_layers` у каждого меша.
+- Место лута на модели (`b.Item` в `Furnisher*.cs`) проверять по **поверхностям**, не по вершинам: у длинного кия на бильярде
+  вершины только на концах, по вершинам середина стола казалась пустой (2026-11-30). Точки на треугольниках (барицентрическая
+  сетка) выше столешницы, расстояние от места до ближайшей; ось X модели зеркальна — место должно быть свободно при обоих знаках x
+  (ось n рамки — это −y Blender, она известна).
+- Тёмное дерево (≤ 75 sRGB) под одной потолочной лампой уходит в чёрное: стороны от лампы теряют всю форму. Орех и венге — 7A5034…9C7650.
+- Помощники-субагенты для моделей работают параллельно (каждый свой скрипт, бриф — `Logs/designed/*`): им нельзя откатывать чужие FBX
+  и трогать Unity; правила `PartSurfaces`, удаление копий, два прогона ассетов с `REBUILD=<префабы>`, стенд и ревью — после всех.
 
 ## Подводные камни
 

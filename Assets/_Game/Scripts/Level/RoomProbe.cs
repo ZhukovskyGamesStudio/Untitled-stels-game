@@ -35,6 +35,7 @@ namespace Stealth.Level
             transform.position = eye;
             Probe.center = centre - eye;
             Probe.size = size;
+            Probe.farClipPlane = RoomProbes.Sight(eye, centre, size); // (its own room, not 30 m of the house round it)
             Box = new Bounds(centre, size);
             Probe.enabled = false; // (no picture: nothing to show yet)
         }
@@ -42,10 +43,14 @@ namespace Stealth.Level
         /// <summary>Whether a picture is being taken now.</summary>
         public bool Busy => m_Render >= 0 && !Probe.IsFinishedRendering(m_Render);
 
-        /// <summary>Starts a new picture, the lamps burning like this.</summary>
-        public void Take(float lamps, float now)
+        /// <summary>
+        /// Starts a new picture, the lamps burning like this: a face a frame — or, <paramref name="atOnce"/>, all of it in
+        /// this frame (the whole house at load, <see cref="RoomProbeField.Prime"/>).
+        /// </summary>
+        public void Take(float lamps, float now, bool atOnce = false)
         {
             Probe.enabled = true;
+            Probe.timeSlicingMode = atOnce ? UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.NoTimeSlicing : UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.IndividualFaces;
             m_Render = Probe.RenderProbe();
             LampsThen = lamps;
             TakenAt = now;

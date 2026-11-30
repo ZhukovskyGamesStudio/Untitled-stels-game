@@ -36,7 +36,7 @@ namespace Stealth.EditorTools
             var bench = Prefab(p + "Workbench.prefab", () =>
             {
                 var go = PropObject("Workbench", "workbench", "Metal", "Metal", "LampBulb");
-                // the station's paints by part (poi.py model_workbench): the gantry's blue, warning yellow, black, chrome, red tools, the pegboard
+                // the station's paints by part (garage_shop.py model_workbench; poi.py before): the gantry's blue, warning yellow, black, chrome, red tools, the pegboard
                 foreach (var (part, color, smooth, glow) in CarBenchLooks)
                     Mat("Props", $"CarBench_{part}", color, glow ? color * 1.4f : (Color?)null, smoothness: smooth);
                 foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
