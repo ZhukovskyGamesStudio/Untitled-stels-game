@@ -24,6 +24,8 @@ namespace Stealth.Player
         public byte HairTone;
         /// <summary>The brows: 0 — the preset's, 1 … <see cref="HumanLookRules.BrowStyles"/> — one of them.</summary>
         public byte Brow;
+        /// <summary>The eyes' colour: 0 — the preset's, 1 … <see cref="HumanLookRules.EyeColours"/> — one of them.</summary>
+        public byte EyeTone;
 
         public bool Equals(HumanLook o) => HumanLookRules.Save(this) == HumanLookRules.Save(o);
         public override bool Equals(object obj) => obj is HumanLook o && Equals(o);
@@ -59,7 +61,7 @@ namespace Stealth.Player
         {
             Sex, Height, Index("shoulders"), Index("waist"), Index("belly"), Index("face_w"), Index("face_len"), Index("jaw_w"),
             Index("chin_w"), Index("cheek"), Index("eye_size"), Index("nose_len"), Index("nose_w"), Index("lips"), Index("ear"),
-            Index("stubble"), Index("freckles"), Index("lip_colour"),
+            Index("stubble"), Index("freckles"), Index("lip_colour"), Index("eye_tilt"), Index("eye_open"), Index("lid"),
         };
 
         /// <summary>The text key of each editor slider (in <see cref="EditorSliders"/>' order).</summary>
@@ -67,8 +69,17 @@ namespace Stealth.Player
         {
             "look.p_sex", "look.p_height", "look.p_shoulders", "look.p_waist", "look.p_belly", "look.p_face_w", "look.p_face_len", "look.p_jaw_w",
             "look.p_chin_w", "look.p_cheek", "look.p_eye_size", "look.p_nose_len", "look.p_nose_w", "look.p_lips", "look.p_ear",
-            "look.p_stubble", "look.p_freckles", "look.p_lip_colour",
+            "look.p_stubble", "look.p_freckles", "look.p_lip_colour", "look.p_eye_tilt", "look.p_eye_open", "look.p_lid",
         };
+
+        /// <summary>Eye colours to choose from (sRGB): dark brown, brown, hazel, green, grey-blue, blue.</summary>
+        public static readonly (float r, float g, float b)[] EyeColours =
+        {
+            (0.16f, 0.09f, 0.05f), (0.33f, 0.19f, 0.09f), (0.42f, 0.33f, 0.16f), (0.27f, 0.40f, 0.22f), (0.38f, 0.45f, 0.50f), (0.22f, 0.40f, 0.62f),
+        };
+
+        /// <summary>The text key of each eye colour choice: the preset's, then <see cref="EyeColours"/>.</summary>
+        public static readonly string[] EyeToneKeys = { "look.eyes_own", "look.eyes_dark", "look.eyes_brown", "look.eyes_hazel", "look.eyes_green", "look.eyes_grey", "look.eyes_blue" };
 
         /// <summary>The brows to choose from: the four people's (human.py BROWS — baked masks A … D).</summary>
         public static readonly string[] BrowStyles = { "backend", "qa", "sysadmin", "designer" };
@@ -170,6 +181,21 @@ namespace Stealth.Player
             return look;
         }
 
+        public static HumanLook NextEyeTone(HumanLook look)
+        {
+            look.EyeTone = (byte)((look.EyeTone + 1) % (EyeColours.Length + 1));
+            look.Custom = true;
+            return look;
+        }
+
+        /// <summary>The chosen eye colour (false: the preset's).</summary>
+        public static bool EyeColour(HumanLook look, out (float r, float g, float b) colour)
+        {
+            bool chosen = look.EyeTone >= 1 && look.EyeTone <= EyeColours.Length;
+            colour = chosen ? EyeColours[look.EyeTone - 1] : default;
+            return chosen;
+        }
+
         public static HumanLook NextHairTone(HumanLook look)
         {
             look.HairTone = (byte)((look.HairTone + 1) % (HairColours.Length + 1));
@@ -184,7 +210,7 @@ namespace Stealth.Player
         public static string Save(HumanLook look)
         {
             var sb = new StringBuilder(6 + 2 * Params.Length);
-            sb.Append((look.Custom ? 1 : 0).ToString("x2")).Append(look.Hair.ToString("x2")).Append(look.HairTone.ToString("x2")).Append(look.Brow.ToString("x2"));
+            sb.Append((look.Custom ? 1 : 0).ToString("x2")).Append(look.Hair.ToString("x2")).Append(look.HairTone.ToString("x2")).Append(look.Brow.ToString("x2")).Append(look.EyeTone.ToString("x2"));
             for (int i = 0; i < Params.Length; i++)
                 sb.Append(((byte)(look.Values != null && i < look.Values.Length ? look.Values[i] : 0)).ToString("x2"));
             return sb.ToString();
@@ -192,17 +218,17 @@ namespace Stealth.Player
 
         public static HumanLook Load(string saved)
         {
-            if (string.IsNullOrEmpty(saved) || saved.Length < 8 || saved.Length % 2 != 0) return default;
+            if (string.IsNullOrEmpty(saved) || saved.Length < 10 || saved.Length % 2 != 0) return default;
             byte At(int i) => byte.Parse(saved.Substring(2 * i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             try
             {
                 var look = new HumanLook
                 {
                     Custom = At(0) != 0, Hair = (byte)Math.Min((int)At(1), HairStyles.Length), HairTone = (byte)Math.Min((int)At(2), HairColours.Length),
-                    Brow = (byte)Math.Min((int)At(3), BrowStyles.Length),
+                    Brow = (byte)Math.Min((int)At(3), BrowStyles.Length), EyeTone = (byte)Math.Min((int)At(4), EyeColours.Length),
                 };
                 look.Values = new sbyte[Params.Length];
-                for (int i = 0; i < Params.Length && 4 + i < saved.Length / 2; i++) look.Values[i] = (sbyte)At(4 + i);
+                for (int i = 0; i < Params.Length && 5 + i < saved.Length / 2; i++) look.Values[i] = (sbyte)At(5 + i);
                 for (int i = 0; i < Params.Length; i++)
                     if (Range(i).min >= 0f && look.Values[i] < 0) look.Values[i] = 0;
                 return look;
@@ -226,6 +252,7 @@ namespace Stealth.Player
             look.Hair = (byte)(1 + Math.Min(HairStyles.Length - 1, (int)(next() * HairStyles.Length)));
             look.HairTone = (byte)(1 + Math.Min(HairColours.Length - 1, (int)(next() * HairColours.Length)));
             look.Brow = (byte)(1 + Math.Min(BrowStyles.Length - 1, (int)(next() * BrowStyles.Length)));
+            look.EyeTone = (byte)(1 + Math.Min(EyeColours.Length - 1, (int)(next() * EyeColours.Length)));
             return look;
         }
     }

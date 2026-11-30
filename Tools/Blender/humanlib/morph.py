@@ -55,8 +55,8 @@ PARAMS = [
     ("skull_w", "f", 0.08, 0.8, 1.2), ("face_w", "f", 0.15, 0.8, 1.2), ("face_len", "f", 0.15, 0.8, 1.2), ("jaw_w", "f", 0.22, 0.7, 1.3),
     ("jaw_sq", "f", 0.5, 0.0, 1.0), ("chin_w", "f", 0.35, 0.5, 1.4), ("chin_fwd", "f", 0.004, -0.004, 0.006), ("cheekbone", "f", 0.25, 0.7, 1.3),
     ("cheek", "f", 0.35, 0.6, 1.4), ("brow", "f", 0.7, 0.2, 1.8), ("forehead", "f", 0.004, -0.002, 0.005), ("eye_gap", "f", 0.07, 0.9, 1.1),
-    ("eye_size", "f", 0.15, 0.8, 1.2), ("eye_open", "f", 0.2, 0.7, 1.25), ("eye_tilt", "f", 0.15, -0.08, 0.26), ("eye_deep", "f", 0.0025, -0.002, 0.003),
-    ("eye_z", "f", 0.002, -0.003, 0.003), ("lid", "f", 0.8, 0.0, 0.9), ("nose_len", "f", 0.18, 0.75, 1.25), ("nose_w", "f", 0.3, 0.7, 1.35),
+    ("eye_size", "f", 0.18, 0.78, 1.25), ("eye_open", "f", 0.32, 0.62, 1.35), ("eye_tilt", "f", 0.24, -0.12, 0.34), ("eye_deep", "f", 0.0025, -0.002, 0.003),
+    ("eye_z", "f", 0.002, -0.003, 0.003), ("lid", "f", 1.0, 0.0, 1.0), ("nose_len", "f", 0.18, 0.75, 1.25), ("nose_w", "f", 0.3, 0.7, 1.35),
     ("nose_out", "f", 0.2, 0.75, 1.25), ("nose_hump", "f", 0.003, 0.0, 0.003), ("nose_up", "f", 0.004, -0.0015, 0.0045), ("mouth_w", "f", 0.1, 0.85, 1.15),
     ("lips", "f", 0.35, 0.6, 1.4), ("smile", "f", 0.0015, -0.001, 0.002), ("folds", "f", 0.3, 0.0, 0.6), ("ear", "f", 0.1, 0.85, 1.15),
 ]
@@ -106,7 +106,7 @@ def presets(base_b, base_f, people, builds, heights, height_range):
             base = getattr(b0 if part == "b" else f0, name)
             values[name] = round(float(np.clip((mine - base) / step, -1, 1)), 3)
         # (a list in the game's order — the form, the height, then PARAMS —: JsonUtility reads lists, not maps)
-        out.append(dict(who=who, hair=person.hair, hair_colour=list(person.hair_colour),
+        out.append(dict(who=who, hair=person.hair, hair_colour=list(person.hair_colour), iris=list(person.iris),
                         values=[values["sex"], values["height"]] + [values[p[0]] for p in PARAMS] + [round(float(v), 3) for v in paints_of(person)],
                         brow=who))
     return out
@@ -128,6 +128,53 @@ def project(field, pts, iters=4):
         ln = np.linalg.norm(step, axis=1, keepdims=True)
         q -= step * np.minimum(1.0, 0.02 / np.maximum(ln, 1e-12))         # (no jump of more than 2 cm in one step)
     return q
+
+
+# the parameters of the eye's slit: their shapes warp the lids round each eye (warp_eyes), not the field's projection
+EYE_WARPS = {"eye_tilt", "eye_open", "eye_size", "lid"}
+
+
+def warp_eyes(pts, c, name, new, old):
+    """Offsets of a head's vertices (the body's space) for an eye parameter going from `old` to `new`: the lids round
+    each eye turned (tilt), stretched up and down (open), scaled (size) or the upper one lowered (lid), fading out over
+    the socket — the almond keeps its own vertices, they slide."""
+    hs, hc = c.HEAD_S, c.HEAD_C
+    q = (pts - hc) / hs
+    off = np.zeros_like(q)
+    for s in (1, -1):
+        e = F.eye_centre(c.f) * np.array((s, 1, 1))
+        d = q - e
+        # (fading over the face round the eye, not by depth: the lids' edge stands 12 mm before the eye's centre, and a
+        # fall by depth gave it a third of the change — the four's slits came out alike)
+        fall = np.clip(1 - np.sqrt((d[:, 0] / 0.036) ** 2 + (d[:, 2] / 0.026) ** 2), 0, 1) ** 0.8   # (wide: the slit's corners too)
+        fall *= np.clip((0.006 - d[:, 1]) / 0.006, 0, 1) * np.clip((d[:, 1] + 0.032) / 0.006, 0, 1)   # (in front of the ball's middle only)
+        x, z = d[:, 0] * s, d[:, 2]                                          # x out from the nose on either side
+        if name == "eye_tilt":
+            a = new - old
+            ca, sa = np.cos(a), np.sin(a)
+            nx, nz = x * ca - z * sa, x * sa + z * ca
+            off[:, 0] += s * (nx - x) * fall
+            off[:, 2] += (nz - z) * fall
+        elif name == "eye_open":
+            off[:, 2] += z * (new / old - 1) * fall
+        elif name == "eye_size":
+            k = new / old - 1
+            off[:, 0] += s * x * k * fall
+            off[:, 2] += z * k * fall
+        elif name == "lid":
+            upper = np.clip(z / 0.004, 0, 1) * np.clip(1 - z / 0.016, 0, 1) * np.clip(1 - np.abs(x) / 0.019, 0, 1)
+            off[:, 2] -= 0.0045 * (new - old) * upper * fall
+    # (a lid slides over the ball: what lies near the eyeball keeps its distance from the eye's centre — moved in the
+    # face's plane alone, the lids' inner walls came out in front of the ball, skin over the white)
+    for s in (1, -1):
+        e = F.eye_centre(c.f) * np.array((s, 1, 1))
+        d = q - e
+        r0 = np.linalg.norm(d, axis=1)
+        moved = d + off
+        r1 = np.maximum(np.linalg.norm(moved, axis=1), 1e-9)
+        near = np.clip((F.EYE_R + 0.006 - r0) / 0.003, 0, 1)
+        off += (moved * (r0 / r1)[:, None] - moved) * near[:, None]
+    return off * hs
 
 
 def source_of(p, c):
@@ -173,6 +220,17 @@ def offsets(pieces, c, points_of):
     out = {p.name: {} for p in pieces}
     b0, f0 = copy.deepcopy(c.b), copy.deepcopy(c.f)
     for shape, change, moves in shapes(c):
+        name = shape.rstrip("+-")
+        if name in EYE_WARPS:
+            old = getattr(c.f, name)
+            change(c.b, c.f)
+            new = getattr(c.f, name)
+            for a in vars(f0):
+                setattr(c.f, a, getattr(f0, a))
+            for p in pieces:
+                if p.name == "head":
+                    out[p.name][shape] = warp_eyes(base_pts[p.name], c, name, new, old)
+            continue
         change(c.b, c.f)                                                     # (in place: every closure of the sculpt sees it)
         try:
             for p in pieces:

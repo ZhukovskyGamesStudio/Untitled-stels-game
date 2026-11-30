@@ -1,3 +1,4 @@
+using System.Linq;
 using System.IO;
 using Stealth.Player;
 using Stealth.UI;
@@ -36,6 +37,8 @@ namespace Stealth.EditorTools
             ("broad face", p => With(With(p, "face_w", 1f), "jaw_w", 1f)),
             ("long face", p => With(p, "face_len", 1f)),
             ("big nose", p => With(With(p, "nose_len", 1f), "nose_w", 1f)),
+            ("narrow eyes", p => With(With(With(p, "eye_open", -1f), "lid", 1f), "eye_tilt", -1f)),
+            ("wide eyes", p => With(With(With(With(p, "eye_open", 1f), "lid", 0f), "eye_tilt", 1f), "eye_size", 1f)),
             ("dice 1", p => Dice(1)), ("dice 2", p => Dice(2)), ("dice 3", p => Dice(3)), ("dice 4", p => Dice(4)), ("dice 5", p => Dice(5)),
         };
 
@@ -47,11 +50,14 @@ namespace Stealth.EditorTools
             RenderSettings.ambientLight = new Color(0.42f, 0.42f, 0.44f);
             var prefab = AssetDatabase.LoadAssetAtPath<HumanLookStage>("Assets/_Game/Prefabs/UI/LookStage.prefab");
             var stage = Object.Instantiate(prefab);
-            foreach (bool close in new[] { false, true }) Shoot(stage, close, close ? "look_faces.png" : "look_sheet.png");
+            Shoot(stage, 0, "look_sheet.png");
+            Shoot(stage, 1, "look_faces.png");
+            Shoot(stage, 2, "look_eyes.png");
             Object.DestroyImmediate(stage.gameObject);
         }
 
-        static void Shoot(HumanLookStage stage, bool close, string file)
+        /// <summary>A sheet: frame 0 the whole person, 1 the face, 2 the eyes alone.</summary>
+        static void Shoot(HumanLookStage stage, int frame, string file)
         {
             var rt = stage.Camera.targetTexture;
             var shot = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
@@ -75,8 +81,14 @@ namespace Stealth.EditorTools
                         rig.Animator.Update(0.05f);
                         s_LateUpdate?.Invoke(rig, null);               // (the feet onto the floor, as in a frame of the game: no messages in edit mode)
                     }
-                    stage.Frame(close);
+                    stage.Frame(frame > 0);
                     stage.Aim();
+                    if (frame == 2)
+                    {
+                        // the eyes: a narrow view a little above the face's middle
+                        stage.Camera.fieldOfView = 3.6f;
+                        stage.Camera.transform.position += Vector3.up * 0.035f;
+                    }
                     stage.Camera.Render();
                     RenderTexture.active = rt;
                     shot.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);

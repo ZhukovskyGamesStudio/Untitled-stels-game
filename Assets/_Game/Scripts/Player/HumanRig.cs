@@ -60,10 +60,13 @@ namespace Stealth.Player
         public string Preset = "";
         [Tooltip("The preset's hair colour (the model's hair is baked light and neutral: the look tints it)")]
         public Color PresetHairColour = new(0.2f, 0.14f, 0.1f);
+        [Tooltip("The preset's eye colour (the iris is painted neutral: the look tints it)")]
+        public Color PresetIrisColour = new(0.3f, 0.2f, 0.1f);
         [Tooltip("The model's own scale; the editor's height slider scales the rig's root over it")]
         public float ModelScale = 1f;
 
-        static readonly int SkinAmountsId = Shader.PropertyToID("_SkinAmounts"), SkinBrowsId = Shader.PropertyToID("_SkinBrows"), BrowColorId = Shader.PropertyToID("_BrowColor");
+        static readonly int SkinAmountsId = Shader.PropertyToID("_SkinAmounts"), SkinBrowsId = Shader.PropertyToID("_SkinBrows"), BrowColorId = Shader.PropertyToID("_BrowColor"),
+            IrisColorId = Shader.PropertyToID("_IrisColor");
 
         /// <summary>The department's person (<see cref="Preset"/>).</summary>
         public HumanLook PresetLook => HumanLookRules.Load(Preset);
@@ -92,6 +95,12 @@ namespace Stealth.Player
                 {
                     r.GetPropertyBlock(block);
                     block.SetColor("_BaseColor", hair);
+                    r.SetPropertyBlock(block);
+                }
+                else if (WardrobeRules.PartOf(r.gameObject.name) == "Sclera")
+                {
+                    r.GetPropertyBlock(block);
+                    block.SetColor(IrisColorId, HumanLookRules.EyeColour(look, out var e) ? new Color(e.r, e.g, e.b) : PresetIrisColour);
                     r.SetPropertyBlock(block);
                 }
                 else if (WardrobeRules.PartOf(r.gameObject.name) == "AccentHead" || r == OwnSkin)

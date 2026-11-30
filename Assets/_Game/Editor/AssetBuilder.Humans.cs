@@ -126,6 +126,7 @@ namespace Stealth.EditorTools
                 {
                     rig.Preset = p.look;                                  // (the department's person as the editor's sliders)
                     rig.PresetHairColour = p.hair;
+                    rig.PresetIrisColour = p.iris;
                 }
                 var bones = model.GetComponentsInChildren<Transform>(true);
                 rig.HeadBone = bones.FirstOrDefault(t => t.name == "head");
@@ -237,14 +238,14 @@ namespace Stealth.EditorTools
             return car;
         }
 
-        [System.Serializable] sealed class PresetJson { public string who, hair, brow; public float[] hair_colour, values; }
+        [System.Serializable] sealed class PresetJson { public string who, hair, brow; public float[] hair_colour, iris, values; }
         [System.Serializable] sealed class PresetsJson { public PresetJson[] presets; }
 
         /// <summary>
         /// A department's person out of the base's sidecar (human.py / human_presets.py "presets": the sliders in
         /// HumanLookRules.Params' order, the hairstyle, the hair's colour): the saved look and the colour; null — none.
         /// </summary>
-        static (string look, Color hair)? PresetOf(string fbx, string who)
+        static (string look, Color hair, Color iris)? PresetOf(string fbx, string who)
         {
             string path = System.IO.Path.ChangeExtension(fbx, ".json");
             if (!System.IO.File.Exists(path)) return null;
@@ -259,7 +260,8 @@ namespace Stealth.EditorTools
             for (int i = 0; i < p.values.Length && i < HumanLookRules.Params.Length; i++) look = HumanLookRules.Set(look, i, p.values[i]);
             look.Custom = true;
             var c = p.hair_colour != null && p.hair_colour.Length >= 3 ? new Color(p.hair_colour[0], p.hair_colour[1], p.hair_colour[2]).gamma : new Color(0.2f, 0.14f, 0.1f);
-            return (HumanLookRules.Save(look), c);
+            var iris = p.iris != null && p.iris.Length >= 3 ? new Color(p.iris[0], p.iris[1], p.iris[2]).gamma : new Color(0.3f, 0.2f, 0.1f);
+            return (HumanLookRules.Save(look), c, iris);
         }
 
         static Color HairColourOf(string who) => SidecarOf($"{ModelsDir}/Humans/human_{who}.fbx").HairColour;
@@ -331,7 +333,10 @@ namespace Stealth.EditorTools
             imp.importNormals = ModelImporterNormals.Import;
             imp.importTangents = ModelImporterTangents.CalculateMikk;
             imp.skinWeights = ModelImporterSkinWeights.Standard;     // (four bones a vertex)
-            imp.importBlendShapeNormals = ModelImporterNormals.None; // (as the person's own: HumanRig shapes)
+            imp.importBlendShapeNormals = ModelImporterNormals.None;
+            // (no shape in the takes: Blender bakes every shape key's value into them, and the Animator set them all to
+            // full every frame over the player's look — every slider at both its ends, every face alike)
+            imp.importBlendShapeDeformPercent = false; // (no shape curves: as the person's own, HumanRig sets them)
             imp.SaveAndReimport();
         }
 
@@ -419,7 +424,7 @@ namespace Stealth.EditorTools
         {
             var m = LitAsset($"{HumansDataDir}/{name}.mat");
             // the skin of the one model: its paint laid per player (Stealth/Skin over URP's Lit, the masks human.py baked)
-            var paint = atlas == "skin" && normal ? Tex($"{HumanTextures}/human_{who}_{atlas}_paint1.png") : null;
+            var paint = atlas == "skin" ? Tex($"{HumanTextures}/human_{who}_{atlas}_paint1.png") : null;
             var skin = paint != null ? Shader.Find("Stealth/Skin") : null;
             if (skin != null && m.shader != skin) m.shader = skin;
             if (skin != null)
@@ -446,7 +451,7 @@ namespace Stealth.EditorTools
         /// The way the Avatar is described (<see cref="HumanDescriptionOf"/>), stamped on the import: a model imported with
         /// an older description is imported anew. Change it with the description.
         /// </summary>
-        const string HumanAvatarVersion = "humanoid: T-pose from the bind pose, facing +Z, palms down, the feet where the rest pose stands; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles";
+        const string HumanAvatarVersion = "humanoid: T-pose from the bind pose, facing +Z, palms down, the feet where the rest pose stands; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles; no shape curves in the takes";
 
         /// <summary>
         /// The stamp of a model's import: the way the Avatar is described and the file it was described from. The
@@ -471,7 +476,7 @@ namespace Stealth.EditorTools
                          || imp.clipAnimations.Length != imp.defaultClipAnimations.Length // a take was added in Blender (Sit, Climb…)
                          || imp.importNormals != ModelImporterNormals.Import || imp.importTangents != ModelImporterTangents.CalculateMikk
                          || imp.maxBonesPerVertex != 4 || !imp.isReadable || !imp.importBlendShapes
-                         || imp.importBlendShapeNormals != ModelImporterNormals.None;
+                         || imp.importBlendShapeNormals != ModelImporterNormals.None || imp.importBlendShapeDeformPercent;
             if (!dirty) return;
             // the Avatar: our bones mapped onto the humanoid ones, described in a T-pose worked out from the model itself
             var description = HumanDescriptionOf(imp.assetPath);
@@ -490,6 +495,9 @@ namespace Stealth.EditorTools
             // (the shapes move the surface by millimetres: normals computed for each of them made dark blotches by the nose
             // and the mouth against the baked normal map — the model's own normals serve every shape)
             imp.importBlendShapeNormals = ModelImporterNormals.None;
+            // (no shape in the takes: Blender bakes every shape key's value into them, and the Animator set them all to
+            // full every frame over the player's look — every slider at both its ends, every face alike)
+            imp.importBlendShapeDeformPercent = false;
             imp.skinWeights = ModelImporterSkinWeights.Standard;
             imp.userData = stamp;
             imp.SaveAndReimport();

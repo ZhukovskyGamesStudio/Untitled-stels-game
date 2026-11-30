@@ -112,3 +112,14 @@ look.brow_straight,прямые,straight
 look.brow_round,дугой,arched
 look.brow_heavy,тяжёлые,heavy
 look.brow_angled,с изломом,angled
+look.p_eye_tilt,Наклон глаз,Eye tilt
+look.p_eye_open,Разрез: узкий — широкий,Eyes: narrow — wide
+look.p_lid,Нависшее веко,Heavy lids
+look.eyes,"Глаза: {0}","Eyes: {0}"
+look.eyes_own,свои,own
+look.eyes_dark,тёмно-карие,dark brown
+look.eyes_brown,карие,brown
+look.eyes_hazel,ореховые,hazel
+look.eyes_green,зелёные,green
+look.eyes_grey,серые,grey
+look.eyes_blue,голубые,blue

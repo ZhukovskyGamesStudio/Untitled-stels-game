@@ -134,6 +134,7 @@ TEXTURE2D(_SkinPaint3);                                         // brows C, D
 half4 _SkinAmounts;     // stubble, freckles, lips, eye shadow: 0 … 1
 half4 _SkinBrows;       // how much of each brow (one of them at 1)
 half4 _BrowColor;       // the brows' colour (sRGB → linear by Unity)
+half4 _IrisColor;       // an eyeball's iris (painted neutral grey, 0.62: Paint3 blue marks it)
 
 half3 SkinPaint(float2 uv, half3 albedo)
 {
@@ -144,6 +145,7 @@ half3 SkinPaint(float2 uv, half3 albedo)
     albedo *= 1 - p1.g * _SkinAmounts.y * half3(0.18, 0.34, 0.44);        // freckles
     albedo *= 1 - p1.b * _SkinAmounts.z * half3(0.12, 0.34, 0.28);        // the lips' colour
     albedo *= 1 - p2.r * _SkinAmounts.w * half3(0.30, 0.36, 0.30);        // the shadow round the eyes
+    albedo = lerp(albedo, albedo * _IrisColor.rgb / 0.62, p3.b);           // the eye's colour
     half brow = saturate(dot(half4(p2.g, p2.b, p3.r, p3.g), _SkinBrows));
     return lerp(albedo, _BrowColor.rgb, brow * 0.85);
 }

@@ -25,6 +25,7 @@ class Piece:
         self.slot = None                # the wardrobe slot of an item's piece (None: the body); the game part is "<part>.<slot>"
         self.own_uv = False             # its UVs are its own (hair cards on the strand texture): not unwrapped, packed or baked
         self.angle = angle              # the unwrap's angle between faces of one island (a curled finger folds onto itself at 66°)
+        self.ao_alone = False           # its occlusion from itself only (an eyeball: the socket and lids round it darkened the white)
         self.fine = fine                # nearer passes over the first (one reach or several, far to near): where one finds the sculpt it wins
 
 
@@ -273,7 +274,7 @@ def bake(pieces, size, path, name, ray=0.012, ao_samples=24, margin=6, extra=())
             for h in his:
                 h.data.materials.clear()
                 h.data.materials.append(mat)
-                h.hide_render = False if kind == "ao" else h not in srcs      # occlusion sees every sculpt; the rest only its own
+                h.hide_render = (h not in srcs) if (kind != "ao" or p.ao_alone) else False   # occlusion sees every sculpt; the rest only its own
             bpy.ops.object.select_all(action="DESELECT")
             for h in srcs:
                 h.hide_render = False

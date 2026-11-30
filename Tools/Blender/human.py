@@ -237,6 +237,8 @@ class Who:
         style = self.person.hair
         self.hair_f = lambda p: face.hair(H(p), f, style) * HEAD_S             # their own hair (what a head torch's band lies on)
 
+    HEAD_C, HEAD_S = HEAD_C, HEAD_S
+
     def eye_centre(self, s):
         """Where an eye's ball is on the body (s: +1 the left, -1 the right), by the face as it is now."""
         return HEAD_C + face.eye_at(self.f, s) * HEAD_S
@@ -337,10 +339,12 @@ def body_pieces(c):
         cen = HEAD_C + face.eye_at(f, s) * HEAD_S
         eye = eyeball(f"eye.{sd}", cen, 48, 24)
         build.paint(eye, *paint_eye((sdf.points_of(eye) - cen) / HEAD_S, person))
-        for name in PAINTS:
+        for name in PAINTS[:2]:
             build.paint_attribute(eye, name, 0.0)
+        build.paint_attribute(eye, PAINTS[2], np.stack([np.zeros(len(eye.data.vertices))] * 2 + [iris_mask((sdf.points_of(eye) - cen) / HEAD_S)], 1))
         p = Piece(eye.name, "Sclera", "skin", eye, 0, ["head"], texel=2.2)
-        p.lo = eyeball(f"eye.{sd}_lo", cen, 14, 8)
+        p.ao_alone = True
+        p.lo = eyeball(f"eye.{sd}_lo", cen, 20, 12, outside=True)
         pieces.append(p)
     return pieces
 
@@ -837,9 +841,12 @@ def along_path(p, pts):
     return d
 
 
-def eyeball(name, c, seg, rings):
+def eyeball(name, c, seg, rings, outside=False):
+    """An eyeball. outside: its faces round the true sphere, not inside it (a game's coarse ball: its flat faces cut
+    inside the round lids' pocket and the skin showed through)."""
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=face.EYE_R * HEAD_S)
+    grow = 1.0 / (math.cos(math.pi / seg) * math.cos(math.pi / (2 * rings))) if outside else 1.0
+    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=face.EYE_R * HEAD_S * grow)
     bmesh.ops.rotate(bm, cent=Vector(), matrix=sdf_rot_x90(), verts=bm.verts)     # the poles to the front and the back
     bmesh.ops.translate(bm, vec=Vector(c), verts=bm.verts)
     me = bpy.data.meshes.new(name)
@@ -885,7 +892,7 @@ def paint_head(p, person):
     # the pockets in the corners of the almond: the pink caruncle at the inner one, a darker pink at the outer
     pocket = (slit < 0.0004) * (p[:, 1] > e[1] - 0.0080) * (p[:, 1] < e[1] + 0.010) * np.clip(      # (… in the eye, not through the head to its back)
         (np.abs(q[:, 0] - e[0]) - 0.0085) / 0.002, 0, 1)
-    rgb *= 1 - pocket[:, None] * np.where(q[:, 0] < e[0], 1.0, 0.6)[:, None] * np.array([0.02, 0.30, 0.26])
+    rgb *= 1 - pocket[:, None] * np.where(q[:, 0] < e[0], 1.0, 0.6)[:, None] * np.array([0.02, 0.15, 0.13])   # (half as pink: the eyes looked red)
     # eyebrows: an arc of hair on the brow ridge, thicker towards the nose
     brow = brow_of(p, q, f, person) if person.brow_thick > 0 else np.zeros(n)
     dark = np.array(person.brow_colour or person.hair_colour) * 0.55
@@ -971,16 +978,27 @@ def paint_hand(p, normals):
     return rgb, gloss
 
 
+IRIS_R, PUPIL_R = 0.0050, 0.0023
+
+
+def iris_mask(p):
+    """Where an eyeball's iris is (the game tints it the player's eye colour: Stealth/Skin, Paint3 blue)."""
+    r = np.hypot(p[:, 0], p[:, 2])
+    return np.clip((IRIS_R + 0.0002 - r) / 0.0004, 0, 1) * (p[:, 1] < 0) * np.clip((r - PUPIL_R) / 0.0003, 0, 1)
+
+
 def paint_eye(p, person):
     """An eyeball looking forward (-y): the iris with its fibres and dark rim, the pupil, a white with red corners."""
     r = np.hypot(p[:, 0], p[:, 2])
     front = p[:, 1] < 0
     a = np.arctan2(p[:, 2], p[:, 0])
-    iris_r, pupil_r = 0.0058, 0.0021
-    white = np.array((0.86, 0.84, 0.81))[None, :] * (1 - 0.25 * np.clip((r - 0.008) / 0.004, 0, 1))[:, None] * np.array((1.0, 0.93, 0.92))[None, :] ** np.clip((r - 0.007) / 0.004, 0, 1)[:, None]
+    # (a stylised eye reads by its white: an iris a little under the real 11.7 mm — at life size it filled the whole
+    # slit —, the pupil 45 % of it: a 2 mm pupil in a big iris made a dark, staring eye)
+    iris_r, pupil_r = IRIS_R, PUPIL_R
+    white = np.array((0.93, 0.92, 0.90))[None, :] * (1 - 0.10 * np.clip((r - 0.008) / 0.004, 0, 1))[:, None] * np.array((1.0, 0.97, 0.96))[None, :] ** np.clip((r - 0.008) / 0.004, 0, 1)[:, None]
     fibres = 0.75 + 0.25 * np.sin(a * 36 + 3 * np.sin(a * 7))
     ring = np.clip((r - iris_r * 0.8) / (iris_r * 0.2), 0, 1)
-    iris = np.array(person.iris)[None, :] * (fibres * (1.15 - 0.5 * ring) * (0.6 + 0.6 * np.clip((r - pupil_r) / (iris_r - pupil_r), 0, 1)))[:, None]
+    iris = np.array((0.62, 0.62, 0.62))[None, :] * (fibres * (1.15 - 0.5 * ring) * (0.6 + 0.6 * np.clip((r - pupil_r) / (iris_r - pupil_r), 0, 1)))[:, None]
     rgb = np.where(((r < iris_r) & front)[:, None], iris, white)
     rgb = np.where(((r < pupil_r) & front)[:, None], 0.01, rgb)
     return rgb, np.where(front, 0.92, 0.6)

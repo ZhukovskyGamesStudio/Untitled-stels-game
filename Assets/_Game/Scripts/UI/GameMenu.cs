@@ -64,6 +64,8 @@ namespace Stealth.UI
         public Button LookPerson;
         [Tooltip("Cycles the hairstyles (HumanLookRules.HairStyles; first the person's own)")]
         public Button LookHair;
+        [Tooltip("Cycles the eye colours (HumanLookRules.EyeColours; first the preset's)")]
+        public Button LookEyes;
         [Tooltip("Cycles the brows (HumanLookRules.BrowStyles; first the preset's)")]
         public Button LookBrow;
         [Tooltip("Cycles the hair colours (HumanLookRules.HairColours; first the preset's)")]
@@ -228,6 +230,7 @@ namespace Stealth.UI
                 ShowLook(true);
             });
             if (LookHair != null) LookHair.onClick.AddListener(() => { m_Look = HumanLookRules.NextHair(Own()); ShowLook(true); });
+            if (LookEyes != null) LookEyes.onClick.AddListener(() => { m_Look = HumanLookRules.NextEyeTone(Own()); ShowLook(true); });
             if (LookBrow != null) LookBrow.onClick.AddListener(() => { m_Look = HumanLookRules.NextBrow(Own()); ShowLook(true); });
             if (LookTone != null) LookTone.onClick.AddListener(() => { m_Look = HumanLookRules.NextHairTone(Own()); ShowLook(true); });
             if (LookZoom != null)
@@ -286,6 +289,7 @@ namespace Stealth.UI
                 LookSliders[i].SetValueWithoutNotify(HumanLookRules.Get(shown, HumanLookRules.EditorSliders[i]));
             SetLabel(LookPerson, Loc.F("look.person", PlayerLooks.DepartmentNames[(int)m_LookDepartment]));
             if (LookHair != null) SetLabel(LookHair, Loc.F("look.hair", Loc.T(HumanLookRules.HairKeys[m_Look.Custom ? m_Look.Hair : 0])));
+            if (LookEyes != null) SetLabel(LookEyes, Loc.F("look.eyes", Loc.T(HumanLookRules.EyeToneKeys[m_Look.EyeTone])));
             if (LookBrow != null) SetLabel(LookBrow, Loc.F("look.brow", Loc.T(HumanLookRules.BrowKeys[m_Look.Custom ? m_Look.Brow : 0])));
             if (LookTone != null) SetLabel(LookTone, Loc.F("look.tone", Loc.T(HumanLookRules.HairToneKeys[m_Look.HairTone])));
             if (LookZoom != null) SetLabel(LookZoom, Loc.T(m_Stage != null && m_Stage.Close ? "look.whole" : "look.face"));

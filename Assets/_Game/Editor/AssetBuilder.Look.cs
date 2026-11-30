@@ -97,12 +97,13 @@ namespace Stealth.EditorTools
             menu.LookHair = ButtonIn(e, picks, "Hair", "", 32);
             menu.LookTone = ButtonIn(e, picks, "Tone", "", 32);
             menu.LookBrow = ButtonIn(e, picks, "Brow", "", 32);
-            int n = HumanLookRules.EditorSliders.Length, half = (n + 1) / 2;
+            menu.LookEyes = ButtonIn(e, picks, "Eyes", "", 32);
+            int n = HumanLookRules.EditorSliders.Length, rows = (n + 2) / 3;
             menu.LookSliders = new Slider[n];
-            var cols = new[] { Column(page, "SlidersLeft", new Vector2(-400, -168), 310, 2f), Column(page, "SlidersRight", new Vector2(-60, -168), 310, 2f) };
+            var cols = new[] { Column(page, "Sliders1", new Vector2(-455, -168), 205, 2f), Column(page, "Sliders2", new Vector2(-230, -168), 205, 2f), Column(page, "Sliders3", new Vector2(-5, -168), 205, 2f) };
             for (int i = 0; i < n; i++)
             {
-                var col = cols[i < half ? 0 : 1];
+                var col = cols[i / rows];
                 var (min, max) = HumanLookRules.Range(HumanLookRules.EditorSliders[i]);
                 ColumnText(col, "Label" + i, L(HumanLookRules.EditorKeys[i]), 14, 18);
                 menu.LookSliders[i] = SliderIn(e, col, "Slider" + i, min, max, false);
