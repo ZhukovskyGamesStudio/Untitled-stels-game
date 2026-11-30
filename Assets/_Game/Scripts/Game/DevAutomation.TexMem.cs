@@ -28,7 +28,8 @@ namespace Stealth.Game
                     $"materials {Count<Material>()}, shaders {Count<Shader>()}, game objects {Count<GameObject>()}");
             }
             Log($"texmem: texture size {Stealth.Player.GameSettings.TextureSize}, mip limit {QualitySettings.globalTextureMipmapLimit}, streaming {QualitySettings.streamingMipmapsActive} (budget {QualitySettings.streamingMipmapsMemoryBudget} MB)");
-            Log($"texmem: model map slices shown now {Stealth.Level.ShapeMaps.SlicesInUse()} of {(Shader.GetGlobalTexture("_ShapeNormals") is Texture2DArray arr ? arr.depth : 0)}");
+            var (used, ready, capacity) = Stealth.Level.ShapeLibrary.SlotStats();
+            Log($"texmem: model map slices shown now {Stealth.Level.ShapeMaps.SlicesInUse()}; slots {used} used, {ready} loaded, arrays of {capacity} (library {(Shader.GetGlobalTexture("_ShapeNormals") is Texture2DArray arr ? arr.depth : 0)} deep)");
             var all = Resources.FindObjectsOfTypeAll<Texture>().Select(t => (t, bytes: Profiler.GetRuntimeMemorySizeLong(t))).ToList();
             foreach (var g in all.GroupBy(x => x.t.GetType().Name).OrderByDescending(g => g.Sum(x => x.bytes)))
                 Log($"texmem: {g.Key}: {g.Count()} textures, {g.Sum(x => x.bytes) / 1048576} MB");

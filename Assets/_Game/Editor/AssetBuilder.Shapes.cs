@@ -38,6 +38,17 @@ namespace Stealth.EditorTools
             s_Shapes = DataAsset<ShapeLibrary>(ShapeLibraryPath, l => { });
             var normals = models.Select(m => AssetDatabase.LoadAssetAtPath<Texture2D>($"{ShapeTextures}/{m}_n.png")).ToArray();
             var masks = models.Select(m => AssetDatabase.LoadAssetAtPath<Texture2D>($"{ShapeTextures}/{m}_m.png")).ToArray();
+            // the neutral pair a slot shows until its model's maps arrive (the same size and format as theirs)
+            foreach (var (file, size, format) in new[] { ("neutral_n", ShapeNormalSize, TextureImporterFormat.BC5), ("neutral_m", ShapeMaskSize, TextureImporterFormat.BC7) })
+            {
+                string path = $"{ShapeNeutralDir}/{file}.png";
+                if (AssetImporter.GetAtPath(path) == null) AssetDatabase.ImportAsset(path);
+                ShapeImport(path, size, format);
+            }
+            var neutralNormal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{ShapeNeutralDir}/neutral_n.png");
+            var neutralMask = AssetDatabase.LoadAssetAtPath<Texture2D>($"{ShapeNeutralDir}/neutral_m.png");
+            // the pictures themselves are loadable content (P27): only their catalogue knows them, the player does not
+            WriteShapeMapsContent(normals, masks);
             // the surfaces that came at 2K (the furniture's and the rooms' scans): the old-models look reads them a level down
             var highRes = AssetDatabase.FindAssets("t:Texture2D", new[] { SurfaceTextures, ExternalDir + "/Textures" }.Where(AssetDatabase.IsValidFolder).ToArray())
                 .Select(g => AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(g))).Where(t => t != null && t.width >= 2048)
@@ -71,12 +82,12 @@ namespace Stealth.EditorTools
                         channels.Add(channel);
                     }
             if (spare > 0) Debug.Log($"[Builder] {spare} of {meshes.Count} baked meshes carry their maps' UVs as the third set");
-            if (!s_Shapes.Models.SequenceEqual(models) || !s_Shapes.Normals.SequenceEqual(normals) || !s_Shapes.Masks.SequenceEqual(masks) || !s_Shapes.HighRes.SequenceEqual(highRes)
+            if (!s_Shapes.Models.SequenceEqual(models) || !s_Shapes.HighRes.SequenceEqual(highRes) || s_Shapes.NeutralNormal != neutralNormal || s_Shapes.NeutralMask != neutralMask
                 || !s_Shapes.Meshes.SequenceEqual(meshes) || !s_Shapes.Slices.SequenceEqual(slices) || !s_Shapes.Channels.SequenceEqual(channels))
             {
                 s_Shapes.Models = models;
-                s_Shapes.Normals = normals;
-                s_Shapes.Masks = masks;
+                s_Shapes.NeutralNormal = neutralNormal;
+                s_Shapes.NeutralMask = neutralMask;
                 s_Shapes.HighRes = highRes;
                 s_Shapes.Meshes = meshes.ToArray();
                 s_Shapes.Slices = slices.ToArray();
@@ -91,6 +102,33 @@ namespace Stealth.EditorTools
                 EditorUtility.SetDirty(styles);
             }
             return s_Shapes;
+        }
+
+        const string ShapeNeutralDir = Root + "/Art/Textures/ShapeNeutral";
+        public const string ShapeMapsContentPath = Stealth.Game.GameContent.CatalogueFolder + "/ShapeMaps.asset";
+
+        /// <summary>The catalogue of the models' maps (<see cref="ShapeMapsContent"/>): a loadable pair per slice, in the library's order.</summary>
+        static void WriteShapeMapsContent(Texture2D[] normals, Texture2D[] masks)
+        {
+            EnsureFolder(Stealth.Game.GameContent.CatalogueFolder);
+            var content = AssetDatabase.LoadAssetAtPath<ShapeMapsContent>(ShapeMapsContentPath);
+            if (content == null)
+            {
+                content = ScriptableObject.CreateInstance<ShapeMapsContent>();
+                AssetDatabase.CreateAsset(content, ShapeMapsContentPath);
+            }
+            static Unity.Loading.Loadable<Texture2D> L(Texture2D t)
+            {
+                if (t == null) return null;
+                var id = LoadableObjectIdEditorUtility.CreateLoadableObjectId(t);
+                return new Unity.Loading.Loadable<Texture2D>(in id);
+            }
+            static bool Same(Unity.Loading.Loadable<Texture2D>[] a, Texture2D[] b) =>
+                a != null && a.Length == b.Length && a.Zip(b, (l, t) => l != null && t != null && LoadableObjectIdEditorUtility.LoadableObjectIdToObject(l.LoadableObjectId) == t).All(x => x);
+            if (Same(content.Normals, normals) && Same(content.Masks, masks)) return;
+            content.Normals = normals.Select(L).ToArray();
+            content.Masks = masks.Select(L).ToArray();
+            EditorUtility.SetDirty(content);
         }
 
         static void ShapeImport(string path, int size, TextureImporterFormat format)

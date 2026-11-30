@@ -26,11 +26,18 @@ namespace Stealth.Tests
             Assert.IsNotNull(library, "no ShapeLibrary (build the assets)");
             var baked = Directory.GetFiles(Textures, "*_n.png").Select(f => Path.GetFileName(f).Replace("_n.png", "")).OrderBy(m => m, System.StringComparer.Ordinal).ToArray();
             CollectionAssert.AreEqual(baked, library.Models, "the library and the folder of pictures differ (build the assets)");
-            Assert.AreEqual(library.Models.Length, library.Normals.Length);
-            Assert.AreEqual(library.Models.Length, library.Masks.Length);
-            foreach (var (pictures, kind) in new[] { (library.Normals, "normals"), (library.Masks, "masks") })
+            // (the pictures are loadable content, P27: only their catalogue knows them; the library holds no texture of theirs)
+            var content = AssetDatabase.LoadAssetAtPath<ShapeMapsContent>("Assets/_Game/Data/Content/ShapeMaps.asset");
+            Assert.IsNotNull(content, "no ShapeMaps catalogue (build the assets)");
+            Assert.AreEqual(library.Models.Length, content.Normals.Length);
+            Assert.AreEqual(library.Models.Length, content.Masks.Length);
+            Texture2D[] Pictures(Unity.Loading.Loadable<Texture2D>[] l) => l.Select(x => x != null ? LoadableObjectIdEditorUtility.LoadableObjectIdToObject(x.LoadableObjectId) as Texture2D : null).ToArray();
+            var normals = Pictures(content.Normals);
+            foreach (var (pictures, kind, neutral) in new[] { (normals, "normals", library.NeutralNormal), (Pictures(content.Masks), "masks", library.NeutralMask) })
             {
                 Assert.IsFalse(pictures.Any(p => p == null), $"a model's {kind} are missing");
+                Assert.IsNotNull(neutral, $"no neutral {kind}: a slot would show garbage until its model's arrive");
+                Assert.AreEqual((pictures[0].width, pictures[0].format, pictures[0].mipmapCount), (neutral.width, neutral.format, neutral.mipmapCount), $"the neutral {kind} do not fit the array");
                 var first = pictures[0];
                 foreach (var p in pictures)
                 {
@@ -39,7 +46,7 @@ namespace Stealth.Tests
                     Assert.IsFalse(((TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(p))).sRGBTexture, $"{p.name}: numbers, not colour");
                 }
             }
-            Assert.AreEqual(TextureFormat.BC5, library.Normals[0].format, "the shader reads the normals' two channels");
+            Assert.AreEqual(TextureFormat.BC5, normals[0].format, "the shader reads the normals' two channels");
         }
 
         [Test]

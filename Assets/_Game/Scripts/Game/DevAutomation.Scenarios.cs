@@ -32,6 +32,7 @@ namespace Stealth.Game
             m_Scenarios["gallery"] = GalleryScenario;
             m_Scenarios["lamps"] = LampsScenario;
             m_Scenarios["texmem"] = TexMemScenario;
+            m_Scenarios["content"] = ContentScenario;
             m_Scenarios["lasers"] = LasersScenario;
             m_Scenarios["radio"] = RadioScenario;
             m_Scenarios["hack"] = HackScenario;

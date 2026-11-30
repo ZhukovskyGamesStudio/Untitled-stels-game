@@ -58,6 +58,7 @@ namespace Stealth.Game
             int skip = TextureSizeRules.Skip(GameSettings.TextureSize);
             if (QualitySettings.globalTextureMipmapLimit != skip) QualitySettings.globalTextureMipmapLimit = skip;
             ShapeLibrary.Skip = Stealth.Game.DevFlags.ShapeSkip >= 0 ? Stealth.Game.DevFlags.ShapeSkip : skip;
+            ShapeLibrary.Tick(); // (the models' maps the frame shows: loaded into their slots, the others' slots freed)
             const bool fits = true; // (no screen filter any more — the storybook's outlines and pixels went with it, 2026-11-30)
             var choice = GameSettings.Smoothing;
             var mode = SmoothingRules.Camera(choice, fits);

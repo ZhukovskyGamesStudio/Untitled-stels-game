@@ -296,7 +296,8 @@ namespace Stealth.Level
             var own = p.ShapeChannel == 2 ? s.Uv3 : s.Uv2;        // (the set the model's maps were baked over)
             bool has = p.Slice >= 0 && own != null;
             // (the sign is two, not one: a stream a mesh does not have may read as ones — that must not name the first model)
-            var id = has ? new Vector2(p.Slice + 1, p.Matrix.determinant < 0f ? -ShapeSign : ShapeSign) : Vector2.zero;
+            // (x: the part's slot in the maps' arrays + 1 — ShapeLibrary.SlotFor; slots are never renumbered while it stands)
+            var id = has ? new Vector2(ShapeLibrary.SlotFor(p.Slice) + 1, p.Matrix.determinant < 0f ? -ShapeSign : ShapeSign) : Vector2.zero;
             for (int i = first; i < first + count; i++)
             {
                 uv2.Add(has ? own[i] : Vector2.zero);

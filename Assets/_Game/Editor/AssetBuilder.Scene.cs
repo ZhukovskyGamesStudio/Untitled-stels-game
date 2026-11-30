@@ -280,6 +280,8 @@ namespace Stealth.EditorTools
             // (ShaderRuntime::Variants::ShaderVariantMonitor::FrameFinished, a race with the worker threads uploading new shader variants)
             if (PlayerSettings.graphicsJobs) PlayerSettings.graphicsJobs = false;
             SetAppIcon();
+            // the content the player loads on demand (P27): built first, carried in by ContentIntoPlayer
+            if (!ContentBuild.Build()) { Debug.LogError("[Builder] the content build failed: no player"); return false; }
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 // the build list (RoomsTest first: a new game starts there), or the game scene alone before it is set up
