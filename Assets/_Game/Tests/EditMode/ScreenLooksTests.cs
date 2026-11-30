@@ -273,11 +273,11 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheGameKeepsTwoStyles()
+        public void TheGameKeepsOneStyle()
         {
             var config = AssetDatabase.LoadAssetAtPath<StyleConfig>("Assets/_Game/Data/Styles/Styles.asset");
             Assert.IsNotNull(config);
-            CollectionAssert.AreEquivalent(new[] { "S06_Storybook", "S16_Derelict" }, config.Styles.Select(s => s.name).ToArray());
+            CollectionAssert.AreEquivalent(new[] { "S16_Derelict" }, config.Styles.Select(s => s.name).ToArray(), "the quiet facility only (the storybook removed 2026-11-30)");
             Assert.AreEqual("S16_Derelict", config.Default.name);
             // a dark room is dark: the house-wide fill is small, the lamps light their own rooms
             var quiet = config.Styles.First(s => s.name == "S16_Derelict");

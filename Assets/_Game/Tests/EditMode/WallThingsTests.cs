@@ -41,6 +41,7 @@ namespace Stealth.Tests
         {
             foreach (ModelFamily f in System.Enum.GetValues(typeof(ModelFamily)))
             {
+                if (!ModelFamilies.InUse(f)) continue; // (removed with the storybook, 2026-11-30)
                 var kit = Config.KitFor(f);
                 Assert.AreEqual(WallThings.Count, kit.Things.Length, $"{f}");
                 for (int i = 0; i < kit.Things.Length; i++)

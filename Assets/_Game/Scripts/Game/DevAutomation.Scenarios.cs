@@ -42,7 +42,6 @@ namespace Stealth.Game
             m_Scenarios["runthrough"] = RunThroughScenario;
             m_Scenarios["newbots"] = NewBotsScenario;
             m_Scenarios["fog"] = FogScenario;
-            m_Scenarios["styles"] = StylesScenario;
             m_Scenarios["map"] = MapScenario;
             m_Scenarios["sewer"] = SewerScenario;
             m_Scenarios["legs"] = LegsScenario;

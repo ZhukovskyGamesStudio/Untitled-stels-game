@@ -376,9 +376,7 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// The hostage's cage, 2 x 2 m (its door on +Z): a floor plate, corner posts, bars on every side and over the top,
-        /// the door's bars a part of their own (hidden once open), a person inside; box colliders keep everyone out. The
-        /// storybook style (Blue Prince) has a model of its own (Tools/Blender/rooms2_special.py cage_storybook: an ornate
-        /// brass birdcage on a wooden plinth, a padlock, a tied-up hostage sitting inside), switched by <see cref="StyleParts"/>.
+        /// the door's bars a part of their own (hidden once open), a person inside; box colliders keep everyone out.
         /// </summary>
         static GameObject BuildCage()
         {
@@ -436,7 +434,7 @@ namespace Stealth.EditorTools
             Mat("Props", "HostageSkin", new Color(0.86f, 0.68f, 0.56f), smoothness: 0.3f);
             Mat("Props", "HostageHair", new Color(0.18f, 0.12f, 0.08f), smoothness: 0.25f);
             Mat("Props", "Rope", new Color(0.66f, 0.55f, 0.36f), smoothness: 0.1f);
-            // the tied-up person sitting at the back, knees up (Tools/Blender/cage.py cage_hostage: the storybook cage's hostage)
+            // the tied-up person sitting at the back, knees up (Tools/Blender/cage.py cage_hostage)
             var person = Model("cage_hostage");
             person.name = "BaseHostage";
             person.transform.SetParent(hostage.transform, false);
@@ -446,32 +444,6 @@ namespace Stealth.EditorTools
                 r.sharedMaterial = M(n.StartsWith("HostageSkin") ? "HostageSkin" : n.StartsWith("HostageHair") ? "HostageHair"
                     : n.StartsWith("HostageRope") ? "Rope" : "HostageCoat");
             }
-
-            // the storybook model: its frame, its door and its hostage go under the same groups as the base parts
-            var story = Model("cage_storybook");
-            story.name = "Storybook";
-            story.transform.SetParent(root.transform, false);
-            var storyDoor = Group(door.transform, "StoryDoor");
-            var storyHostage = Group(hostage.transform, "StoryHostage");
-            var materials = new Dictionary<string, string>
-            {
-                ["Body"] = "CageWood", ["Accent"] = "CageBrass", ["DoorAccent"] = "CageBrass", ["DoorLock"] = "CageBrass", ["DoorEye"] = "LockLamp",
-                ["HostageBody"] = "HostageCoat", ["HostageSkin"] = "HostageSkin", ["HostageHair"] = "HostageHair", ["HostageRope"] = "Rope",
-            };
-            foreach (var r in story.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                string n = r.gameObject.name;
-                r.sharedMaterial = M(materials.TryGetValue(n, out var m) ? m : "CageBrass");
-                if (n.StartsWith("Door")) r.transform.SetParent(storyDoor, true);
-                else if (n.StartsWith("Hostage")) r.transform.SetParent(storyHostage, true);
-            }
-            var parts = root.AddComponent<StyleParts>();
-            parts.Style = "S06_Storybook";
-            parts.Own = new[] { story, storyDoor.gameObject, storyHostage.gameObject };
-            parts.Default = new[] { frame.gameObject, baseDoor.gameObject, person };
-            story.SetActive(false);
-            storyDoor.gameObject.SetActive(false);
-            storyHostage.gameObject.SetActive(false);
 
             var cage = root.AddComponent<Cage>();
             cage.Door = door;

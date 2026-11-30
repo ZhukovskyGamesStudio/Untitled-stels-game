@@ -401,7 +401,6 @@ namespace Stealth.Player
         /// <summary>Dark haze indoors (it only takes the distance away, it does not light anything), the gas fog outside.</summary>
         /// <summary>Underground: the haze's least density, and how much of the style's ambient light is left.</summary>
         const float UndergroundFog = 0.085f, UndergroundAmbient = 0.15f;
-        static readonly int StyDarkId = Shader.PropertyToID("_StyDark");
         bool m_AmbientDimmed;
         static readonly Color SmokeColor = new(0.32f, 0.33f, 0.35f);
 
@@ -425,12 +424,11 @@ namespace Stealth.Player
                 if (layout == null && SewerLocation.Active == null) return;
                 var a = VisualStyles.World;
                 // a thick black haze: the far tunnel sinks into black whatever the style's indoor haze looks like; the style's
-                // own ambient (the picture's, not gameplay's) all but gone, and the ink lines fade where nothing is lit
+                // own ambient (the picture's, not gameplay's) all but gone
                 RenderSettings.fogDensity = Toward(RenderSettings.fogDensity, Mathf.Max(UndergroundFog, a.IndoorFogDensity * 3f), 3f);
                 RenderSettings.fogColor = Blend(RenderSettings.fogColor, a.IndoorFog * 0.1f, 4f);
                 RenderSettings.ambientLight = Blend(RenderSettings.ambientLight, VisualStyles.StyleAmbient * UndergroundAmbient, 4f);
                 VisualStyles.Underground = Toward(VisualStyles.Underground, 1f, 1.2f); // the tunnels' lamps as the style shows them there
-                Shader.SetGlobalFloat(StyDarkId, 1f);
                 m_AmbientDimmed = true;
                 Camera.backgroundColor = RenderSettings.fogColor;
                 return;
@@ -439,7 +437,6 @@ namespace Stealth.Player
             {
                 m_AmbientDimmed = false;
                 RenderSettings.ambientLight = VisualStyles.StyleAmbient;
-                Shader.SetGlobalFloat(StyDarkId, 0f);
             }
             // The engine's fog is only the dark haze, inside and out. The gas is drawn in the world by the gas pass
             // (GasView): none at the walls, full 15 m out (lose sight of the house and you are lost), the sky above it.

@@ -480,6 +480,7 @@ namespace Stealth.Tests
             var config = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
             foreach (ModelFamily f in System.Enum.GetValues(typeof(ModelFamily)))
             {
+                if (!ModelFamilies.InUse(f)) continue; // (the families removed with the storybook, 2026-11-30)
                 var kit = config.KitFor(f);
                 Assert.IsNotNull(kit, $"no style kit for {f}");
                 Assert.AreEqual(f, kit.Family, $"{f} falls back to the kit of another family");
@@ -527,7 +528,7 @@ namespace Stealth.Tests
                         $"{style.name}: no player of department {d}");
             foreach (ModelFamily t in System.Enum.GetValues(typeof(ModelFamily)))
             {
-                if (t == ModelFamily.None) continue;
+                if (t == ModelFamily.None || !ModelFamilies.InUse(t)) continue;
                 var mats = config.Materials.FirstOrDefault(m => m.Family == t);
                 Assert.IsNotNull(mats, $"no {t} materials");
                 Assert.Greater(mats.To.Length, 40, $"{t}: too few materials have a version");

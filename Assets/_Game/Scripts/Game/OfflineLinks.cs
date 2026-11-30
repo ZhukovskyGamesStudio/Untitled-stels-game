@@ -82,7 +82,6 @@ namespace Stealth.Game
         public OfflineGameLink(GameManager game) => m_G = game;
 
         public void RequestRestart() => m_G.RestartRunServer();
-        public void RequestStyle(int index) => m_G.SetStyleServer(index);
         public void BroadcastBanner(string text) => m_G.ShowBanner(text);
         public void BroadcastPing(ulong owner, PingKind kind, Vector3 position, ulong target) => m_G.ReceivePing(owner, kind, position, target);
         public void BroadcastHouseStats(string packed) => m_G.ReceiveHouseStats(packed);

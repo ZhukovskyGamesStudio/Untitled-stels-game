@@ -35,8 +35,6 @@ namespace Stealth.Tests
                 foreach (var r in Parts(model, "Print")) Assert.AreEqual("MachinePrint", r.sharedMaterial.name);
                 parts.Show("S16_Derelict");
                 Assert.IsTrue(model.activeSelf && !parts.Default[0].activeSelf);
-                parts.Show("S06_Storybook");
-                Assert.IsTrue(!model.activeSelf && parts.Default[0].activeSelf);
             }
             finally { Object.DestroyImmediate(go); }
         }

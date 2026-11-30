@@ -374,7 +374,7 @@ namespace Stealth.EditorTools
             var sets = new List<MaterialVariants>();
             foreach (ModelFamily f in System.Enum.GetValues(typeof(ModelFamily)))
             {
-                if (f == ModelFamily.None) continue;
+                if (!ModelFamilies.InUse(f) || f == ModelFamily.None) continue;
                 var to = new List<Material>();
                 // the items are made of something only among scanned surfaces; elsewhere they stay as painted
                 var here = f == ModelFamily.Realistic ? originals.Concat(items).ToArray() : originals;
@@ -475,26 +475,6 @@ namespace Stealth.EditorTools
             var c = o.GetColor("_BaseColor");
             switch (f)
             {
-                case ModelFamily.Lowpoly:
-                    m.SetColor("_BaseColor", Saturate(c, 1.2f, 1.05f));
-                    m.SetFloat("_Smoothness", 0.02f);
-                    m.SetFloat("_Metallic", 0f);
-                    break;
-                case ModelFamily.Toy:
-                    m.SetColor("_BaseColor", Saturate(c, 1.35f, 1.08f));
-                    m.SetFloat("_Smoothness", 0.8f);
-                    m.SetFloat("_Metallic", 0f);
-                    break;
-                case ModelFamily.Clean:
-                    m.SetFloat("_Smoothness", 0.12f);
-                    m.SetFloat("_Metallic", 0f);
-                    break;
-                case ModelFamily.Lofi:
-                    if (structure || player) break;
-                    string px = wood ? "dark_wood" : fabric ? "dirty_carpet" : pot ? "concrete_floor_worn_001" : metal ? "metal_plate"
-                              : painted ? "green_metal_rust" : "painted_metal_shutter";
-                    SetPixel(m, px, c * 1.35f);
-                    break;
                 case ModelFamily.Realistic:
                     if (structure) break;
                     if (player) { m.SetFloat("_Smoothness", 0.35f); break; }

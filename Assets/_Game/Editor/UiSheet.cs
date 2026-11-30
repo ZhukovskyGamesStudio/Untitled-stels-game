@@ -84,7 +84,6 @@ namespace Stealth.EditorTools
             Shot("menu_settings", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuSettings);
             Shot("menu_look", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuLook);
             Shot("cheats", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", Cheats);
-            Shot("styles", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", Styles);
             WorldShot();
             Debug.Log($"[UiSheet] pictures in {Path.GetFullPath(Out)}");
         }
@@ -682,24 +681,6 @@ namespace Stealth.EditorTools
             On(cheats.Root);
             cheats.Invulnerable.GetComponentInChildren<Text>().text = "Неуязвимость: выкл";
             cheats.Invisible.GetComponentInChildren<Text>().text = "Невидимость: вкл";
-            return new List<GameObject> { go };
-        }
-
-        /// <summary>The cheat panel's «Визуал» page (the style picker).</summary>
-        static List<GameObject> Styles()
-        {
-            Hud(out var go);
-            var cheats = go.GetComponentInChildren<CheatPanel>(true);
-            On(cheats.Root);
-            for (int k = 0; k < cheats.Pages.Length; k++) cheats.Pages[k].SetActive(k == (int)CheatPanel.Tab.Visual);
-            var styles = cheats.Pages[(int)CheatPanel.Tab.Visual].GetComponent<StylePanel>();
-            int i = 0;
-            foreach (var n in new[] { "Тихий комплекс", "Заброшенный", "Пиксели", "Комикс", "Нуар", "VHS", "Чертёж", "Акварель" })
-            {
-                var b = Add(styles.Template, styles.List);
-                b.GetComponentInChildren<Text>().text = n;
-                if (i++ == 0) b.image.color = styles.CurrentColor;
-            }
             return new List<GameObject> { go };
         }
 

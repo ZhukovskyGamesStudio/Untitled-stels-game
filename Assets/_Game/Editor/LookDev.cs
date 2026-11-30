@@ -242,7 +242,7 @@ namespace Stealth.EditorTools
                             Shader.EnableKeyword("_SURFACE_VIEW");
                             // (the renderer's full-screen passes run whatever the camera says of post-processing: the
                             // final smoothing would blend the piece's outline with the magenta, the others add light)
-                            var passes = new[] { "_FxaaOff", "_StyOn", "_BounceStrength", "_ContactStrength" };
+                            var passes = new[] { "_FxaaOff", "_BounceStrength", "_ContactStrength" };
                             var were = passes.Select(Shader.GetGlobalFloat).ToArray();
                             Shader.SetGlobalFloat("_FxaaOff", 1f);
                             for (int k = 1; k < passes.Length; k++) Shader.SetGlobalFloat(passes[k], 0f);

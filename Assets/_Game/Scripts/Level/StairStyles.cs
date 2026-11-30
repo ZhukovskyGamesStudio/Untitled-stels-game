@@ -21,10 +21,6 @@ namespace Stealth.Level
         /// <summary>The looks that suit a family, the most typical first.</summary>
         public static StairStyle[] For(ModelFamily family) => family switch
         {
-            ModelFamily.Lowpoly => new[] { StairStyle.Concrete, StairStyle.Wood },
-            ModelFamily.Toy => new[] { StairStyle.Wood, StairStyle.Glass },
-            ModelFamily.Lofi => new[] { StairStyle.Concrete, StairStyle.Steel },
-            ModelFamily.Clean => new[] { StairStyle.Glass, StairStyle.Steel },
             ModelFamily.Realistic => new[] { StairStyle.Wood, StairStyle.Concrete, StairStyle.Glass },
             ModelFamily.Derelict => new[] { StairStyle.Steel, StairStyle.Concrete },
             _ => Any,

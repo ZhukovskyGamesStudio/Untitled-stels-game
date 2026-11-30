@@ -21,7 +21,7 @@ namespace Stealth.Game
         static RenderObjects s_WorldText;
         static bool s_Looked;
 
-        /// <summary>The pass that draws world-space text after the style's filter (the renderer's "WorldText" feature).</summary>
+        /// <summary>The pass that draws world-space text after post-processing (the renderer's "WorldText" feature).</summary>
         static RenderObjects WorldText()
         {
             if (s_Looked) return s_WorldText;
@@ -46,10 +46,6 @@ namespace Stealth.Game
             RenderPipelineManager.beginContextRendering += Apply;
         }
 
-        /// <summary>The style on screen lets the frames be blended before its filter (<see cref="SmoothingRules"/>).</summary>
-        public static bool TemporalFits(StyleScreen screen) =>
-            screen == null || (screen.OutlineStrength <= 0f && screen.HatchStrength <= 0f && screen.PixelSize <= 1.01f && !screen.OneBit);
-
         static void Apply(ScriptableRenderContext context, List<Camera> cameras)
         {
             if (!Application.isPlaying) return;
@@ -62,8 +58,7 @@ namespace Stealth.Game
             int skip = TextureSizeRules.Skip(GameSettings.TextureSize);
             if (QualitySettings.globalTextureMipmapLimit != skip) QualitySettings.globalTextureMipmapLimit = skip;
             ShapeLibrary.Skip = Stealth.Game.DevFlags.ShapeSkip >= 0 ? Stealth.Game.DevFlags.ShapeSkip : skip;
-            var style = VisualStyles.Current;
-            bool fits = TemporalFits(style != null ? style.Screen : null);
+            const bool fits = true; // (no screen filter any more — the storybook's outlines and pixels went with it, 2026-11-30)
             var choice = GameSettings.Smoothing;
             var mode = SmoothingRules.Camera(choice, fits);
             Shader.SetGlobalFloat(FinalPassOffId, SmoothingRules.FinalPass(choice, fits) ? 0f : 1f);

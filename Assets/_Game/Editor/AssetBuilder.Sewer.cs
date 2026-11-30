@@ -465,7 +465,7 @@ namespace Stealth.EditorTools
             Mat("Car", "CarSpot", new Color(1f, 0.85f, 0.5f), new Color(2.5f, 2.1f, 1.2f));
             Mat("Car", "CarDome", new Color(1f, 0.9f, 0.7f), new Color(2.2f, 1.9f, 1.35f)); // the cab's dome light: a real lamp
             // Dark tinted glass that only darkens what is behind it: a pale glass lit by the style's ambient added its own light,
-            // and underground the ink lines (which fade where nothing is lit, _StyDark) came back behind it — the cab looked
+            // and underground (once: the storybook's ink lines) the glass came back lighter than the dark behind it — the cab looked
             // clearer through the window than through the open door. No sky reflections either (nothing to reflect down there).
             var glass = Mat("Car", "CarGlass", new Color(0.04f, 0.05f, 0.06f, 0.4f), smoothness: 0.95f);
             Translucent(glass);

@@ -7,8 +7,8 @@ using UnityEngine.Rendering.Universal;
 namespace Stealth.Level
 {
     /// <summary>
-    /// Puts a <see cref="VisualStyle"/> on screen, on this peer only: the post-processing volume of the scene, the
-    /// whole-screen filter (globals of Stealth/StyleScreen), ambient and fog, and the colours of the world's materials
+    /// Puts a <see cref="VisualStyle"/> on screen, on this peer only: the post-processing volume of the scene,
+    /// ambient and fog, and the colours of the world's materials
     /// (originals are kept and restored). Purely visual: robots read the light through <see cref="LightSource"/> and the
     /// gameplay ambient (<see cref="GameplayAmbient"/>), which no style changes.
     /// </summary>
@@ -162,27 +162,6 @@ namespace Stealth.Level
         /// <summary>The table key of a style's name for the player: <c>style.&lt;asset name&gt;</c> ("style.s01_nightshift").</summary>
         public static string TitleKey(VisualStyle style) => "style." + style.name.ToLowerInvariant();
 
-        /// <summary>The style's name for the player (the asset's own title if the table has none).</summary>
-        public static string TitleOf(VisualStyle style) =>
-            style == null ? "" : Loc.Has(TitleKey(style)) ? Loc.T(TitleKey(style)) : style.Title;
-
-        /// <summary>Index of the style in use in <see cref="All"/> (-1 = none of them).</summary>
-        public static int CurrentIndex
-        {
-            get
-            {
-                var all = All;
-                for (int k = 0; k < all.Count; k++) if (all[k] == s_Current) return k;
-                return -1;
-            }
-        }
-
-        /// <summary>Index of the next style in the list (wraps around), -1 if there are none.</summary>
-        public static int NextIndex() => All.Count == 0 ? -1 : (CurrentIndex + 1) % All.Count;
-
-        /// <summary>The style at an index of <see cref="All"/>, or null.</summary>
-        public static VisualStyle At(int index) => index >= 0 && index < All.Count ? All[index] : null;
-
         /// <summary>Applies a style (null = the base look). Safe to call again after a level is built.</summary>
         public static void Apply(VisualStyle style)
         {
@@ -194,7 +173,6 @@ namespace Stealth.Level
             s_Active = true;
             s_Current = style;
             ApplyVolume(style);
-            ApplyScreen(style != null ? style.Screen : null);
             ApplyWorld(World);
             ApplyPalette(style != null ? style.Palette : null);
             ApplyGeometry(style != null ? style.Geometry : null);
@@ -221,7 +199,6 @@ namespace Stealth.Level
             s_BaseAmbient = RenderSettings.ambientLight;
             var style = s_Current;
             ApplyVolume(style);
-            ApplyScreen(style != null ? style.Screen : null);
             ApplyWorld(World);
             ApplyPalette(style != null ? style.Palette : null);
             foreach (var step in ApplyGeometrySteps(style != null ? style.Geometry : null)) yield return step;
@@ -244,7 +221,6 @@ namespace Stealth.Level
             }
             s_Originals.Clear();
             if (s_Volume != null && s_BaseProfile != null) s_Volume.sharedProfile = s_BaseProfile;
-            Shader.SetGlobalFloat("_StyOn", 0f);
             if (s_Active) RenderSettings.ambientLight = s_BaseAmbient;
             LightSource.VisualScale = 1f;
             LightSource.GlowScale = 1f;
@@ -703,38 +679,6 @@ namespace Stealth.Level
             if (!profile.TryGet<T>(out var c)) c = profile.Add<T>(true);
             c.active = true;
             return c;
-        }
-
-        // ------------------------------------------------------------------ whole-screen filter
-
-        static void ApplyScreen(StyleScreen s)
-        {
-            Shader.SetGlobalFloat("_StyOn", s != null ? 1f : 0f);
-            if (s == null) return;
-            Shader.SetGlobalVector("_StyPixel", new Vector4(s.PixelSize, 0, 0, 0));
-            Shader.SetGlobalVector("_StyCel", new Vector4(s.CelBands, s.ColorLevels, s.CelSoftness, s.CelMix));
-            Shader.SetGlobalVector("_StyOutline", new Vector4(s.OutlineStrength, s.OutlineWidth, s.OutlineDepth, s.OutlineNormal));
-            var oc = s.OutlineColor;
-            Shader.SetGlobalVector("_StyOutlineColor", new Vector4(oc.r, oc.g, oc.b, s.OutlineSurfaceTint));
-            Shader.SetGlobalVector("_StyPaint", new Vector4(s.PaintRadius, 0, 0, 0));
-            Shader.SetGlobalVector("_StyHatch", new Vector4(s.HatchStrength, s.HatchSpacing, s.HatchStart, 0));
-            Shader.SetGlobalVector("_StyPaper", new Vector4(s.PaperGrain, s.PaperTint, 0, 0));
-            Shader.SetGlobalColor("_StyPaperColor", s.PaperColor);
-            Shader.SetGlobalVector("_StyDither", new Vector4(s.OneBit ? 1 : 0, s.DotSize, s.DitherBias, s.OrderedDither ? 1 : 0));
-            Shader.SetGlobalColor("_StyInk", s.Ink);
-            Shader.SetGlobalColor("_StyLight", s.Light);
-            Shader.SetGlobalVector("_StyVhs", new Vector4(s.Scanlines, s.ChromaShift, s.Noise, s.Wobble));
-            Shader.SetGlobalVector("_StyRec", new Vector4(s.RecDot ? 1 : 0, 0, 0, 0));
-            Shader.SetGlobalVector("_StyGlow", new Vector4(s.NeonStrength, s.NeonKeep, s.NeonFar, 0));
-            Shader.SetGlobalColor("_StyGlowA", s.NeonNear);
-            Shader.SetGlobalColor("_StyGlowB", s.NeonFarColor);
-            Shader.SetGlobalVector("_StyExtra", new Vector4(s.OutlineInvert ? 1 : 0, s.ColorOnlyLights, s.Visor, s.Viewfinder ? 1 : 0));
-            Shader.SetGlobalVector("_StyMap", new Vector4(s.GradientMap, 0, 0, 0));
-            Shader.SetGlobalColor("_StyMapA", s.MapDark);
-            Shader.SetGlobalColor("_StyMapB", s.MapMid);
-            Shader.SetGlobalColor("_StyMapC", s.MapLight);
-            Shader.SetGlobalVector("_StyGrid", new Vector4(s.GridStrength, s.GridSpacing, 0, 0));
-            Shader.SetGlobalColor("_StyGridColor", s.GridColor);
         }
 
         // ------------------------------------------------------------------ air

@@ -193,11 +193,6 @@ namespace Stealth.Game
         public double AlarmUntil => m_Run.AlarmUntil;
         public bool AlarmActive => m_Run.AlarmActive(Session.ServerTime);
 
-        /// <summary>The visual style the team looks at (index in <see cref="VisualStyles.All"/>, -1 = each its own default).</summary>
-        public int StyleIndex { get; private set; } = -1;
-        int m_AppliedStyle = -1;
-        /// <summary>Every peer: the team's style changed — "Style: …" (the HUD shows it, replacing the previous one).</summary>
-        public static event Action<string> StyleAnnounced;
 
         public event Action<string> OnBanner;
         /// <summary>Any banner on this peer (the sound director listens).</summary>
@@ -787,33 +782,6 @@ namespace Stealth.Game
         // ------------------------------------------------------------------ requests
 
 
-
-        /// <summary>Any player: switch the whole team to this visual style (F8).</summary>
-        public void RequestStyle(int index)
-        {
-            Link.RequestStyle(index);
-        }
-
-        /// <summary>Server: the team's style (replicated by the twin, applied on the host at once).</summary>
-        public void SetStyleServer(int index)
-        {
-            if (VisualStyles.At(index) == null) return;
-            StyleIndex = index;
-            ApplyStyle(index);
-        }
-
-        /// <summary>Every peer: put the team's style on (the twin calls it when the replicated index changes).</summary>
-        public void ApplyStyle(int index)
-        {
-            var style = VisualStyles.At(index);
-            if (style == null || index == m_AppliedStyle) return;
-            m_AppliedStyle = index;
-            VisualStyles.Apply(style);
-            var me = PlayerController.Local;
-            VisualStyles.SnapFog(me != null && ActiveLevel.Layout != null && !ActiveLevel.Layout.IsInside(me.transform.position));
-            Debug.Log($"[Game] Team style: {style.name}");
-            StyleAnnounced?.Invoke(Loc.F("banner.style", VisualStyles.TitleOf(style)));
-        }
 
         public void RequestRestart()
         {

@@ -200,8 +200,6 @@ namespace Stealth.Game
     public interface IGameLink
     {
         void RequestRestart();
-        /// <summary>Any player → server: the whole team switches to this visual style (index in VisualStyles.All).</summary>
-        void RequestStyle(int index);
         void BroadcastBanner(string text);
         /// <summary>Server → everyone: a teammate's ping or mark.</summary>
         void BroadcastPing(ulong owner, PingKind kind, Vector3 position, ulong target);

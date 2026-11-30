@@ -1,5 +1,5 @@
-// Anti-aliasing of the final image: a full-screen FXAA pass right after the style filter (StyleScreen). The camera's
-// SMAA runs inside post-processing, before the filter, so the filter's ink outlines, hatching and cel edges would stay
+// Anti-aliasing of the final image: a full-screen FXAA pass after post-processing (the "FXAA" smoothing choices). It
+// once came after the storybook's style filter (removed 2026-11-30), whose ink outlines and hatching would stay
 // jagged without this pass. Styles made of hard pixels (pixel blocks, 1-bit dither) skip it: their steps are the look.
 Shader "Stealth/ScreenFxaa"
 {
@@ -19,10 +19,7 @@ Shader "Stealth/ScreenFxaa"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
-            float _StyOn;
             float _FxaaOff;    // the player chose a smoothing without this pass (ScreenSmoothing)
-            float4 _StyPixel;  // x block size in pixels at 720p
-            float4 _StyDither; // x 1-bit on
 
             float3 Tap(float2 uv) { return SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, uv, 0).rgb; }
 
@@ -34,7 +31,7 @@ Shader "Stealth/ScreenFxaa"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float2 uv = input.texcoord;
                 float3 rgbM = Tap(uv);
-                if (_FxaaOff > 0.5 || (_StyOn > 0.5 && (_StyPixel.x > 1.01 || _StyDither.x > 0))) return half4(rgbM, 1);
+                if (_FxaaOff > 0.5) return half4(rgbM, 1);
 
                 float2 px = _BlitTexture_TexelSize.xy;
                 float lM = LumaOf(rgbM);

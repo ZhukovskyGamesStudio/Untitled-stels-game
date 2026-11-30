@@ -14,7 +14,19 @@ namespace Stealth.Game
         /// </summary>
         IEnumerator TexMemScenario()
         {
+            float readyAt = Time.realtimeSinceStartup; // (the scenario starts once the house stands: the start up to here)
             yield return new WaitForSeconds(12f); // (the house built, its pictures taken)
+            // the baseline of per-house loading (P27): what the game holds besides textures, and how long the start took
+            using (var gfx = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "Gfx Used Memory"))
+            {
+                yield return null;
+                long Sum<T>() where T : Object => Resources.FindObjectsOfTypeAll<T>().Sum(o => Profiler.GetRuntimeMemorySizeLong(o));
+                int Count<T>() where T : Object => Resources.FindObjectsOfTypeAll<T>().Length;
+                Log($"texmem: baseline house {Stealth.Level.ActiveLevel.Layout?.Kind} — ready {readyAt:0.0} s after start; memory reserved {Profiler.GetTotalReservedMemoryLong() / 1048576} MB, " +
+                    $"allocated {Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB, mono {Profiler.GetMonoUsedSizeLong() / 1048576} MB, gfx {(gfx.Valid ? gfx.LastValue / 1048576 : -1)} MB; " +
+                    $"textures {Sum<Texture>() / 1048576} MB ({Count<Texture>()}), meshes {Sum<Mesh>() / 1048576} MB ({Count<Mesh>()}), audio {Sum<AudioClip>() / 1048576} MB ({Count<AudioClip>()}), " +
+                    $"materials {Count<Material>()}, shaders {Count<Shader>()}, game objects {Count<GameObject>()}");
+            }
             Log($"texmem: texture size {Stealth.Player.GameSettings.TextureSize}, mip limit {QualitySettings.globalTextureMipmapLimit}, streaming {QualitySettings.streamingMipmapsActive} (budget {QualitySettings.streamingMipmapsMemoryBudget} MB)");
             Log($"texmem: model map slices shown now {Stealth.Level.ShapeMaps.SlicesInUse()} of {(Shader.GetGlobalTexture("_ShapeNormals") is Texture2DArray arr ? arr.depth : 0)}");
             var all = Resources.FindObjectsOfTypeAll<Texture>().Select(t => (t, bytes: Profiler.GetRuntimeMemorySizeLong(t))).ToList();

@@ -29,8 +29,8 @@ namespace Stealth.Tests
             var root = Resources.Load<GameConfig>(GameConfig.ResourcePath);
             Assert.IsNotNull(root.Styles, "GameConfig has no styles");
             var styles = root.Styles.Styles;
-            Assert.AreEqual(2, styles.Length, "the two styles the game keeps: the storybook and the quiet facility");
-            Assert.IsTrue(styles.Any(s => s != null && s.name == "S16_Derelict"), "Sasha's abandoned facility is one of the styles (F8)");
+            Assert.AreEqual(1, styles.Length, "one style: the quiet facility (the storybook was removed 2026-11-30)");
+            Assert.AreEqual("S16_Derelict", styles[0] != null ? styles[0].name : null, "the quiet facility");
             Assert.IsTrue(styles.All(s => s != null));
             Assert.AreEqual(styles.Length, styles.Select(s => s.Title).Distinct().Count(), "titles are unique");
             Assert.IsNotNull(root.Styles.Default, "the game has a look");
@@ -39,12 +39,7 @@ namespace Stealth.Tests
             Assert.IsNotEmpty(root.Styles.Robots);
 
             var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Settings/PC_Renderer.asset");
-            var feature = renderer.rendererFeatures.OfType<FullScreenPassRendererFeature>().FirstOrDefault(f => f.name == "StyleScreen");
-            Assert.IsNotNull(feature, "the style filter is not on the PC renderer");
-            Assert.IsTrue(feature.isActive);
-            Assert.AreEqual("Stealth/StyleScreen", feature.passMaterial.shader.name);
-            Assert.IsTrue(feature.passMaterial.shader.isSupported, "the style shader does not compile");
-            Assert.IsTrue((feature.requirements & ScriptableRenderPassInput.Normal) != 0, "outlines need the normals");
+            Assert.IsFalse(renderer.rendererFeatures.Any(f => f != null && f.name == "StyleScreen"), "no whole-screen style filter: the one style draws none, its pass cost a full-screen copy a frame");
         }
     }
 }

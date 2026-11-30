@@ -227,14 +227,6 @@ namespace Stealth.UI
 
         public void ShowBanner(string text) => m_Banners.Push(text);
 
-        /// <summary>Seconds the style banner stays (a new F8 replaces it at once).</summary>
-        const float StyleBannerTime = 1.6f;
-
-        void ShowStyleBanner(string text) => m_Banners.Push(text, "style", Time.time, StyleBannerTime);
-
-        void OnEnable() => GameManager.StyleAnnounced += ShowStyleBanner;
-        void OnDisable() => GameManager.StyleAnnounced -= ShowStyleBanner;
-
         // ------------------------------------------------------------------ frame
 
         void Update()
