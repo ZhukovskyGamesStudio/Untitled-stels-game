@@ -717,10 +717,10 @@ MODELS = {
     # "bathtub": now Tools/Blender/bathrooms.py (a designed model, skill designed-model)
     # "home_toilet": now Tools/Blender/bathrooms.py (a designed model, skill designed-model)
     "bath_vanity": model_bath_vanity,
-    "washing_machine": model_washing_machine,
-    "shoe_cabinet": model_shoe_cabinet,
-    "hall_hooks": model_hall_hooks,
-    "mailboxes": model_mailboxes,
+    # "washing_machine": now Tools/Blender/home_appliances.py (a designed model, skill designed-model)
+    # "shoe_cabinet": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
+    # "hall_hooks": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
+    # "mailboxes": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
     "elevator_doors": model_elevator_doors,
     "flat_leaf": model_flat_leaf,
     "item_map_model": model_item_map_model,

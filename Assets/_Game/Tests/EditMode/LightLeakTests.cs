@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Stealth.Enemies;
@@ -155,7 +156,10 @@ namespace Stealth.Tests
             var on = new bool[costs.Count];
             LightBudget.Choose(costs, 5f, on);
             CollectionAssert.AreEqual(new[] { true, true, true, false, true, false }, on, "nearest first; a small one still fits");
-            Assert.Less(LightBudget.Budget, 64f, "spare room in the 8192² atlas (64 maps of 1024²)");
+            // small lights have their own share: a far robot spot is drawn though the room lamps took the whole budget
+            LightBudget.Choose(new List<float> { 1.5f, 1.5f, 1.5f, 0.0625f, 0.25f, 0.25f }, 4.5f, on, small: 0.35f);
+            CollectionAssert.AreEqual(new[] { true, true, true, true, true, false }, on.Take(6), "the small share, then nothing left");
+            Assert.Less(LightBudget.Budget + LightBudget.SmallBudget, 64f, "spare room in the 8192² atlas (64 maps of 1024²)");
             var asset = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
             Assert.AreEqual(8192, asset.additionalLightsShadowmapResolution, "the atlas the budget is counted in");
         }

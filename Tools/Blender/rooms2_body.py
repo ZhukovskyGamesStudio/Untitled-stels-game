@@ -989,8 +989,8 @@ MODELS = {
     # "iv_stand": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
     # "doctor_desk": now Tools/Blender/office_desks.py (a designed model, skill designed-model)
     "defib_cabinet": model_defib_cabinet,
-    "bunk_bed": model_bunk_bed,
-    "daybed": model_daybed,
+    # "bunk_bed": now Tools/Blender/rest_rooms.py (a designed model, skill designed-model)
+    # "daybed": now Tools/Blender/rest_rooms.py (a designed model, skill designed-model)
     "curtain_divider": model_curtain_divider,
     "floor_cushions": model_floor_cushions,
     # "night_table": now Tools/Blender/office_storage.py (a designed model, skill designed-model)

@@ -34,12 +34,14 @@ namespace Stealth.Game
             foreach (var h in handles)
             {
                 var d = ProfilerRecorderHandle.GetDescription(h);
+                // (Loading and Internal too: a shader variant compiled on its first draw — Shader.CreateGPUProgram — and
+                // asset loading are reported there; the spikes on coming into a new room, 2026-11-30)
                 if (d.Category != ProfilerCategory.Scripts && d.Category != ProfilerCategory.Render && d.Category != ProfilerCategory.Physics &&
                     d.Category != ProfilerCategory.Ai && d.Category != ProfilerCategory.Animation && d.Category != ProfilerCategory.Gui &&
-                    d.Category != ProfilerCategory.Lighting) continue;
+                    d.Category != ProfilerCategory.Lighting && d.Category != ProfilerCategory.Loading && d.Category != ProfilerCategory.Internal) continue;
                 if (d.UnitType != ProfilerMarkerDataUnit.TimeNanoseconds) continue;
                 m_Markers.Add((d.Name, ProfilerRecorder.StartNew(d.Category, d.Name, 1)));
-                if (m_Markers.Count >= 1500) break;
+                if (m_Markers.Count >= 3000) break;
             }
         }
 
@@ -76,7 +78,7 @@ namespace Stealth.Game
             {
                 if (!rec.Valid) continue;
                 double ms = rec.LastValue * 1e-6;
-                if (ms <= 0) continue;
+                if (ms <= 0 || ms > 1e5) continue; // (a few markers count things, not time: billions of "ms")
                 m_Total[name] = (m_Total.TryGetValue(name, out var t) ? t : 0) + ms;
                 if (spike && ms > 1.0) s_Frame.Add((name, ms));
             }

@@ -16,17 +16,16 @@ namespace Stealth.Level
         readonly List<RoomProbes.State> m_States = new();
         readonly Dictionary<int, float> m_Lamps = new();
         RoomProbe m_Taking;
+        // the house's pictures taken once, right after it is built (Prime): the order, how far it got, when it may start
+        readonly List<RoomProbe> m_Queue = new();
+        int m_Primed = int.MaxValue; // (nothing to take until a house is built: Restart)
+        float m_PrimeAt;
+        int m_PausedAt = -1, m_Taken;
 
         static float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
 
-        public void Tick(float now, Vector3 camera)
+        void SumLamps()
         {
-            var all = RoomProbe.All;
-            if (Strength <= 0f)
-            {
-                foreach (var p in all) if (p.Probe.enabled) p.Probe.enabled = false;
-                return;
-            }
             m_Lamps.Clear();
             foreach (var lamp in RoomLight.All)
             {
@@ -34,20 +33,112 @@ namespace Stealth.Level
                 m_Lamps.TryGetValue(lamp.Room, out float sum);
                 m_Lamps[lamp.Room] = sum + Luma(lamp.Output);
             }
+        }
+
+        /// <summary>A new house: its rooms' pictures are taken anew from <see cref="RoomProbes.PrimeAfter"/> on (<see cref="Prime"/>).</summary>
+        public void Restart()
+        {
+            m_Queue.Clear();
+            m_Primed = -1;
+            m_PrimeAt = Time.time + RoomProbes.PrimeAfter;
+            m_Taking = null;
+            m_PausedAt = -1;
+            m_Taken = 0;
+            RoomCulling.Paused = false;
+        }
+
+        /// <summary>The house is going (its LightBudget off): the culling must not stay paused.</summary>
+        public void Stop()
+        {
+            if (m_Primed != int.MaxValue) RoomCulling.Paused = false;
+            m_Primed = int.MaxValue;
+            m_Taking = null;
+        }
+
+        /// <summary>
+        /// Right after a house is built, every lit room's picture, one probe a frame or two, all of its faces at once,
+        /// nearest the camera first — while the team is still on its way up (about 2 s for a big house). Before, a probe
+        /// was taken only on coming within <see cref="RoomProbes.Reach"/>, a face a frame, and running into new rooms or onto
+        /// a new floor set off a chain of them. A room dark then is taken later the usual way (<see cref="Tick"/>).
+        /// Returns whether it is still at it (the usual ticking waits).
+        /// </summary>
+        public bool Prime(float now, Vector3 camera)
+        {
+            if (m_Primed == int.MaxValue || now < m_PrimeAt) return false;
+            var all = RoomProbe.All;
+            if (Strength <= 0f || Stealth.Game.DevFlags.NoRoomProbes || all.Count == 0)
+            {
+                if (m_PausedAt >= 0) { RoomCulling.Paused = false; m_PausedAt = -1; } // (the style switched mid-way: the culling back on)
+                return false; // (a style without them: nothing to take)
+            }
+            // the house dressed in its style and merged first (VisualStyles goes on for many frames after the build:
+            // a picture of the bare shell would stay until its lamps change), then every room drawn for the probes' cameras
+            if (!PropBatches.Complete) return false;
+            if (m_PausedAt < 0)
+            {
+                RoomCulling.Paused = true;
+                m_PausedAt = Time.frameCount;
+                return true;
+            }
+            if (Time.frameCount < m_PausedAt + 2) return true; // (the culling's next look draws them all)
+            if (m_Primed < 0)
+            {
+                m_Queue.Clear();
+                m_Queue.AddRange(all);
+                m_Queue.Sort((a, b) => a.Box.SqrDistance(camera).CompareTo(b.Box.SqrDistance(camera)));
+                m_Primed = 0;
+                m_Taking = null;
+            }
+            if (m_Taking != null && m_Taking.Busy) return true;
+            // (a finished picture far from the camera: its probe off again, as Tick keeps them — the atlas)
+            if (m_Taking != null && !RoomProbes.Shown(Mathf.Sqrt(m_Taking.Box.SqrDistance(camera)))) m_Taking.Probe.enabled = false;
+            m_Taking = null;
+            SumLamps();
+            while (m_Primed < m_Queue.Count)
+            {
+                var p = m_Queue[m_Primed++];
+                if (p == null) continue;
+                m_Lamps.TryGetValue(p.Room, out float lamps);
+                if (lamps <= 0.001f) continue;
+                p.Take(lamps, now, atOnce: true);
+                p.Probe.intensity = Strength;
+                m_Taking = p;
+                m_Taken++;
+                return true;
+            }
+            m_Primed = int.MaxValue;
+            RoomCulling.Paused = false;
+            Debug.Log($"[Probes] {m_Taken} rooms' pictures taken at load ({m_Queue.Count - m_Taken} dark), {now - m_PrimeAt:0.0} s");
+            return false;
+        }
+
+        public void Tick(float now, Vector3 camera)
+        {
+            var all = RoomProbe.All;
+            if (Strength <= 0f || Stealth.Game.DevFlags.NoRoomProbes)
+            {
+                foreach (var p in all) if (p.Probe.enabled) p.Probe.enabled = false;
+                return;
+            }
+            SumLamps();
             m_States.Clear();
             foreach (var p in all)
             {
                 m_Lamps.TryGetValue(p.Room, out float lamps);
                 bool taken = p.LampsThen >= 0f;
+                float distance = Mathf.Sqrt(p.Box.SqrDistance(camera));
                 if (taken)
                 {
                     float intensity = Strength * RoomProbes.Share(lamps, p.LampsThen);
                     if (Mathf.Abs(p.Probe.intensity - intensity) > 0.01f) p.Probe.intensity = intensity;
-                    if (!p.Probe.enabled) p.Probe.enabled = true;
+                    // (only the near ones on: every probe the camera's frustum touches takes room in the pipeline's atlas,
+                    // which grows — one long frame each time — and holds 64)
+                    bool on = RoomProbes.Shown(distance) || p == m_Taking;
+                    if (p.Probe.enabled != on) p.Probe.enabled = on;
                 }
                 m_States.Add(new RoomProbes.State
                 {
-                    Distance = Mathf.Sqrt(p.Box.SqrDistance(camera)),
+                    Distance = distance,
                     Taken = taken,
                     Stale = taken && RoomProbes.Stale(lamps, p.LampsThen),
                     Age = now - p.TakenAt,

@@ -94,6 +94,15 @@ EOF
     exit $code ;;
   run)
     scenario="${2:-full}"; clients="${3:-0}"
+    # The window size and mode a run is given are saved by Unity on quit, over the player's own (registry
+    # HKCU\Software\DefaultCompany\USG): kept aside now and put back when this script ends, however it ends.
+    prefs_backup="$ROOT/Builds/prefs_before_run.reg"
+    if reg.exe export 'HKCU\Software\DefaultCompany\USG' "$(cygpath -w "$prefs_backup" 2>/dev/null || echo "$prefs_backup")" //y > /dev/null 2>&1; then
+      trap 'reg.exe import "$(cygpath -w "$prefs_backup" 2>/dev/null || echo "$prefs_backup")" > /dev/null 2>&1' EXIT
+    elif ! reg.exe query 'HKCU\Software\DefaultCompany\USG' > /dev/null 2>&1; then
+      # no settings saved yet (a fresh machine): the run's own must not become the player's
+      trap 'reg.exe delete "HKCU\Software\DefaultCompany\USG" //f > /dev/null 2>&1' EXIT
+    fi
     # The player in Builds/Windows is whatever the last successful build left: after a failed cycle it is not what the
     # code is now (STALE=1 runs it anyway). And another running game shares the GPU and the window: its frame times
     # and pictures are not this run's (ALONGSIDE=1 runs next to it anyway).
@@ -111,7 +120,7 @@ EOF
       for seed in ${SEEDS//,/ }; do
         dir="$ROOT/Builds/shots/${scenario}_$seed"; rm -rf "$dir"; mkdir -p "$dir"
         port=$((port + 1))   # each window hosts on its own UDP port
-        python "$ROOT/Tools/launch_quiet.py" "$exe" -nosteam -host-local -port $port -autotest "$scenario" -seed "$seed" ${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL}           -shotdir "$(cygpath -w "$dir" 2>/dev/null || echo "$dir")" -screen-width ${RESW:-1280} -screen-height ${RESH:-720} -screen-fullscreen 0           -logFile "$P/Builds/host_$seed.log" &
+        python "$ROOT/Tools/launch_quiet.py" "$exe" -nosteam -host-local -port $port -autotest "$scenario" -seed "$seed" ${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SHAPESKIP:+-shapeskip $SHAPESKIP}           -shotdir "$(cygpath -w "$dir" 2>/dev/null || echo "$dir")" -screen-width ${RESW:-1280} -screen-height ${RESH:-720} -screen-fullscreen 0           -logFile "$P/Builds/host_$seed.log" &
         pids+=($!)
       done
       for pid in "${pids[@]}"; do wait "$pid"; done
@@ -132,7 +141,7 @@ EOF
     launch=(python "$ROOT/Tools/launch_quiet.py" "$exe")
     [ -n "${FRONT:-}" ] && launch=("$exe")
     extra=(); [ -n "${SOUND:-}" ] && extra+=(-autotest-sound); [ -n "${FRONT:-}" ] && extra+=(-autotest-front)
-    "${launch[@]}" -nosteam -host-local "${extra[@]}" -autotest "$scenario" $linger ${SEED:+-seed $SEED} ${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${HOSTILE:+-hostile} ${KINDS:+-kinds $KINDS} ${TEXSIZE:+-texsize $TEXSIZE} -shotdir "$shots" -screen-width ${RESW:-1280} -screen-height ${RESH:-720} -screen-fullscreen 0 -logFile "$P/Builds/host.log" &
+    "${launch[@]}" $([ -z "${STEAM:-}" ] && echo -nosteam) -host-local "${extra[@]}" -autotest "$scenario" $linger ${SEED:+-seed $SEED} ${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${HOSTILE:+-hostile} ${KINDS:+-kinds $KINDS} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SHAPESKIP:+-shapeskip $SHAPESKIP} -shotdir "$shots" -screen-width ${RESW:-1280} -screen-height ${RESH:-720} -screen-fullscreen ${FULLSCREEN:-0} -logFile "$P/Builds/host.log" &
     pids=($!)
     for i in $(seq 1 "$clients"); do
       sleep 5

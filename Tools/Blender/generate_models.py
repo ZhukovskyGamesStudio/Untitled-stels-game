@@ -352,24 +352,6 @@ def model_boxes():
 # (the fridge is modelled in kitchen.py: one designed model for every style — it has no versions by model family)
 
 
-def model_coffee_machine():
-    """Espresso machine on a counter (0.93 m): 0.35 x 0.4 x 0.5 — a plinth, a back tower and a hood over a recessed brewing
-    bay; under the hood the group head with two spouts over a cup on the grated drip tray, a display and buttons on the
-    hood's front. (Boards inset 2 mm where they meet: no two faces share a plane.)"""
-    merge("Body", [box((0.35, 0.4, 0.06), (0, 0, 0.03)),                                    # plinth
-                   box((0.346, 0.216, 0.346), (0, 0.09, 0.229)),                             # the back tower
-                   box((0.35, 0.4, 0.1), (0, 0, 0.45)),                                      # the hood
-                   cylinder(0.034, 0.07, (0, -0.1, 0.115), segments=14)])                    # the cup
-    merge("Accent", [box((0.24, 0.17, 0.016), (0, -0.105, 0.068)),                         # drip tray
-                     cylinder(0.04, 0.045, (0, -0.1, 0.3775), segments=16),                  # group head
-                     cylinder(0.007, 0.03, (-0.016, -0.1, 0.34), segments=8),
-                     cylinder(0.007, 0.03, (0.016, -0.1, 0.34), segments=8)]
-           + [box((0.22, 0.012, 0.004), (0, -0.105 + k * 0.035, 0.078)) for k in (-2, -1, 0, 1, 2)]     # the tray's grate
-           + [box((0.03, 0.012, 0.022), (x, -0.206, 0.45)) for x in (-0.12, -0.075)])      # buttons
-    merge("Eye", [box((0.12, 0.01, 0.045), (0.07, -0.204, 0.45))])
-    export("coffee_machine")
-
-
 def model_round_table():
     merge("Body", [cylinder(0.5, 0.04, (0, 0, 0.74), segments=24)])
     merge("Accent", [cylinder(0.05, 0.72, (0, 0, 0.36), segments=10), cylinder(0.28, 0.03, (0, 0, 0.015), segments=16)])
@@ -573,14 +555,6 @@ def model_ping_pong_table():
 # model_bean_bag: now a designed model of its own — Tools/Blender/misc_designed.py (skill designed-model)
 
 
-def model_arcade_machine():
-    """Arcade cabinet 0.7 x 0.8 x 1.75 facing -Y; a glowing screen and a control panel."""
-    merge("Body", [box((0.7, 0.7, 1.75), (0, 0.05, 0.875))])
-    merge("Accent", [box((0.7, 0.3, 0.08), (0, -0.4, 1.0)), box((0.72, 0.1, 0.25), (0, -0.25, 1.68))])
-    merge("Eye", [box((0.56, 0.03, 0.42), (0, -0.31, 1.33))])
-    export("arcade_machine")
-
-
 def model_safe():
     """Office safe 0.8 x 0.7 x 1.0 with a handle wheel and a keypad on the door (-Y)."""
     merge("Body", [box((0.8, 0.7, 1.0), (0, 0, 0.5))])
@@ -653,7 +627,7 @@ if __name__ == "__main__":
     # (partition: Tools/Blender/office_boards.py)
     # (bookshelf: Tools/Blender/office_shelves.py)
     # (printer: Tools/Blender/office_boards.py)
-    model_coffee_machine()
+    # (coffee_machine: Tools/Blender/home_appliances.py)
     model_round_table()
     # (armchair: Tools/Blender/upholstery.py)
     model_coffee_table()
@@ -672,7 +646,7 @@ if __name__ == "__main__":
     model_robot_sweeper()
     model_ping_pong_table()
     # (bean_bag: Tools/Blender/misc_designed.py)
-    model_arcade_machine()
+    # (arcade_machine: Tools/Blender/game_room.py)
     model_safe()
     model_items()
     print("DONE")

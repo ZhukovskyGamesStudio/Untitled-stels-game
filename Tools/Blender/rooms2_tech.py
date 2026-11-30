@@ -856,29 +856,29 @@ def model_directory_board():
 
 
 MODELS = {
-    "network_cabinet": model_network_cabinet,
-    "ups_unit": model_ups_unit,
+    # "network_cabinet": now Tools/Blender/server_room.py (a designed model, skill designed-model)
+    # "ups_unit": now Tools/Blender/server_room.py (a designed model, skill designed-model)
     # "crash_cart": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
     "crac_unit": model_crac_unit,
-    "tape_library": model_tape_library,
+    # "tape_library": now Tools/Blender/server_room.py (a designed model, skill designed-model)
     # "metal_shelving": now Tools/Blender/office_shelves.py (a designed model, skill designed-model)
     "drum_pair": model_drum_pair,
     "hand_truck": model_hand_truck,
     "crate_stack": model_crate_stack,
     "rolling_cage": model_rolling_cage,
     "plotter": model_plotter,
-    "work_table": model_work_table,
+    # "work_table": now Tools/Blender/control_desks.py (a designed model, skill designed-model)
     "supply_shelf": model_supply_shelf,
     "mail_cart": model_mail_cart,
     "paper_bin": model_paper_bin,
     "map_board": model_map_board,
     "radio_rack": model_radio_rack,
     # "operator_chair": now Tools/Blender/office_seating2.py (a designed model, skill designed-model)
-    "supervisor_desk": model_supervisor_desk,
+    # "supervisor_desk": now Tools/Blender/control_desks.py (a designed model, skill designed-model)
     "alarm_panel": model_alarm_panel,
     "display_case": model_display_case,
     "planter_large": model_planter_large,
-    "hall_bench": model_hall_bench,
+    # "hall_bench": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
     "sculpture": model_sculpture,
     "directory_board": model_directory_board,
 }

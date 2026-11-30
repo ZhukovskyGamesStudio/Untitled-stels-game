@@ -637,14 +637,14 @@ def model_console_desk():
 
 MODELS = {
     # "tall_bookcase": now Tools/Blender/office_shelves.py (a designed model, skill designed-model)
-    "reading_table": model_reading_table,
-    "globe": model_globe,
+    # "reading_table": now Tools/Blender/library.py (a designed model, skill designed-model)
+    # "globe": now Tools/Blender/library.py (a designed model, skill designed-model)
     # "copier": now Tools/Blender/office_boards.py (a designed model, skill designed-model)
     "paper_stack": model_paper_stack,
     "mail_shelf": model_mail_shelf,
     "shredder": model_shredder,
-    "monitor_wall": model_monitor_wall,
-    "console_desk": model_console_desk,
+    # "monitor_wall": now Tools/Blender/server_room.py (a designed model, skill designed-model)
+    # "console_desk": now Tools/Blender/control_desks.py (a designed model, skill designed-model)
 }
 
 

@@ -15,11 +15,14 @@ namespace Stealth.Level
     public class LightBudget : MonoBehaviour
     {
         /// <summary>
-        /// Shadows drawn at once, in units of one 1024² map: as many lamps as before the sharp maps (11, about seven room
-        /// lamps at 512²) plus the two sharp ones' extra. Every shadowed lamp renders its six faces every frame — at 44 the
-        /// shadows alone took 15–30 ms a frame (scenario "spikes"). The atlas (8192², the pipeline asset) has room to spare.
+        /// Shadows drawn at once, in units of one 1024² map: the two sharp lamps (6 each) and three more at 512² — five
+        /// shadowed room lamps, those of the rooms the camera sees first. Every shadowed lamp renders its six faces every
+        /// frame — at 44 the shadows alone took 15–30 ms a frame (scenario "spikes"). 2026-11-30, scenario "bench" in a lit
+        /// hospital at 1440p (-shadowbudget): at 20 (seven lamps, nearest first) 377 frames over 18 ms in its lit phases,
+        /// at 17.5 — 200, at 16 (four) — 159; shots of corridors and big rooms (scenario "lamps") at 17.5 are those of 20,
+        /// at 16 a lobby open to many rooms went dark. The atlas (8192², the pipeline asset) has room to spare.
         /// </summary>
-        public const float Budget = 20f;
+        public const float Budget = 17.5f;
 
         /// <summary>
         /// How many of the room lamps nearest to the camera get sharp shadow maps (1024², <see cref="SharpCost"/> medium
@@ -27,6 +30,16 @@ namespace Stealth.Level
         /// is clean. Rendering only.
         /// </summary>
         public const int SharpLamps = 2;
+
+        /// <summary>
+        /// Kept aside for small lights (a single low or medium map: robots' and cameras' status spots, desk lamps) beyond
+        /// <see cref="Budget"/>: the room lamps would take it all, and a robot's spot past the fourth lamp went dark while
+        /// robots still read its light. One face each — cheap to render.
+        /// </summary>
+        public const float SmallBudget = 1f;
+
+        /// <summary>A light this cheap or cheaper draws from <see cref="SmallBudget"/> first.</summary>
+        public const float SmallCost = 0.25f;
 
         /// <summary>A sharp map (1024²) is four medium ones (512²).</summary>
         public const float SharpCost = 4f;
@@ -63,22 +76,29 @@ namespace Stealth.Level
             && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierHigh ? 1f : Cost(l.type, l.range);
 
         /// <summary>Which lights to draw, nearest first, while they fit the budget (pure).</summary>
-        public static void Choose(IReadOnlyList<float> costsNearestFirst, float budget, bool[] into) =>
-            Plan(costsNearestFirst, null, budget, 0, into, null);
+        public static void Choose(IReadOnlyList<float> costsNearestFirst, float budget, bool[] into, float small = 0f) =>
+            Plan(costsNearestFirst, null, budget, 0, into, null, small);
 
         /// <summary>
         /// Which lights to draw, nearest first, while they fit the budget, and which of them get sharp maps (pure): the
         /// first <paramref name="sharp"/> that may (<paramref name="sharpable"/>), at <see cref="SharpCost"/> times their
-        /// cost, as long as that fits — else they are drawn as they are.
+        /// cost, as long as that fits — else they are drawn as they are. Lights of <see cref="SmallCost"/> or less take
+        /// <paramref name="small"/> first, then the budget.
         /// </summary>
-        public static void Plan(IReadOnlyList<float> costsNearestFirst, IReadOnlyList<bool> sharpable, float budget, int sharp, bool[] on, bool[] sharpOut)
+        public static void Plan(IReadOnlyList<float> costsNearestFirst, IReadOnlyList<bool> sharpable, float budget, int sharp, bool[] on, bool[] sharpOut, float small = 0f)
         {
-            float used = 0f;
+            float used = 0f, smallUsed = 0f;
             int given = 0;
             for (int i = 0; i < costsNearestFirst.Count; i++)
             {
                 float cost = costsNearestFirst[i];
                 if (sharpOut != null) sharpOut[i] = false;
+                if (cost <= SmallCost && smallUsed + cost <= small)
+                {
+                    on[i] = true;
+                    smallUsed += cost;
+                    continue;
+                }
                 if (sharpable != null && sharpOut != null && sharpable[i] && given < sharp && used + cost * SharpCost <= budget)
                 {
                     on[i] = sharpOut[i] = true;
@@ -102,13 +122,74 @@ namespace Stealth.Level
             m_Fill?.Dispose();
             PanelLights.Clear(); // (the next house, or an editor tool, finds none of this one's lamps in the shader)
         }
+
+        // A room probe's picture is a render of its own (RoomProbe, a face a frame), and the pipeline drew every shadowed
+        // lamp's six shadow maps again for it: a face cost 13–20 ms instead of ~2, the long frames on entering new rooms
+        // (scenario "spikes" with -perfoff). The probe's shadowDistance turns off only the sun's. So while a probe renders,
+        // the lamps cast none — its picture is blurred, faint and of its own room — and get them back for the real camera.
+        // And the lamps this budget hides (culling mask 0: too far from the camera) light the probe's picture if they reach
+        // it — without shadows they cost the atlas nothing — so a probe can be taken anywhere in the house, not only near
+        // the player (the whole house at load: RoomProbeField.Prime). The player's own view never sees them.
+        readonly List<(Light light, LightShadows shadows, int mask)> m_Muted = new();
+
+        void OnEnable()
+        {
+            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += BeforeCamera;
+            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += AfterCamera;
+        }
+
+        void OnDisable()
+        {
+            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= BeforeCamera;
+            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= AfterCamera;
+            Unmute();
+            m_Probes.Stop();
+        }
+
+        void BeforeCamera(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
+        {
+            if (camera.cameraType != CameraType.Reflection) return;
+            Unmute(); // (a probe face never left unfinished: still, nothing is muted twice)
+            var eye = camera.transform.position;
+            float sight = camera.farClipPlane;
+            foreach (var e in m_Lights)
+            {
+                if (e.Light == null) continue;
+                bool shadowed = e.Light.shadows != LightShadows.None;
+                bool hidden = e.Light.cullingMask == 0 && e.Mask != 0 && RoomProbes.Reaches(e.Light.transform.position, e.Light.range, eye, sight);
+                if (!shadowed && !hidden) continue;
+                m_Muted.Add((e.Light, e.Light.shadows, e.Light.cullingMask));
+                if (shadowed) e.Light.shadows = LightShadows.None;
+                if (hidden) e.Light.cullingMask = e.Mask;
+            }
+        }
+
+        void AfterCamera(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
+        {
+            if (camera.cameraType == CameraType.Reflection) Unmute();
+        }
+
+        void Unmute()
+        {
+            foreach (var (light, shadows, mask) in m_Muted)
+                if (light != null)
+                {
+                    light.shadows = shadows;
+                    light.cullingMask = mask;
+                }
+            m_Muted.Clear();
+        }
         bool[] m_On = new bool[0];
+
+        /// <summary>Added to the squared distance of a lamp whose room the camera does not see: after every seen one.</summary>
+        const float Unseen = 1e6f;
 
         /// <summary>Right after the level is built: the very first frame must not render every lamp with shadows.</summary>
         public void ApplyNow()
         {
             m_NextScan = 0f;
             m_NextSort = 0f;
+            m_Probes.Restart(); // (every room's picture, taken once now — RoomProbeField.Prime)
             Update();
         }
 
@@ -121,24 +202,38 @@ namespace Stealth.Level
             if (cam == null) return;
             var eye = cam.transform.position;
             RoomCulling.Tick(eye, Time.time); // (the furniture of rooms the camera does not see into is not drawn)
+            bool priming = m_Probes.Prime(Time.time, eye); // (the house's rooms, every frame, until each has a picture)
             if (Time.time < m_NextSort) return;
             m_NextSort = Time.time + 0.2f;
             ContactShadows.Tick(eye); // (the lamps the picture's contact shadows walk towards)
-            m_Probes.Tick(Time.time, eye); // (the rooms' reflections: one picture at a time, near the camera)
+            if (!priming) m_Probes.Tick(Time.time, eye); // (the rooms' reflections: one picture at a time, near the camera)
             m_Order.Clear();
+            // nearest first — but the lamps of rooms the camera sees before any other: at the budget's four lamps, the
+            // nearest were often behind a wall (a hospital's narrow rooms) while the far lamps of the lounge the player
+            // stood in went dark. A lamp of an unseen room lights nothing the camera shows, but what falls through a doorway.
+            var plan = ActiveLevel.Layout?.Plan;
             for (int i = 0; i < m_Lights.Count; i++)
-                if (m_Lights[i].Light != null) m_Order.Add(((m_Lights[i].Light.transform.position - eye).sqrMagnitude, i));
+            {
+                var light = m_Lights[i].Light;
+                if (light == null || !light.isActiveAndEnabled) continue; // (a switched-off flashlight takes no share)
+                var at = light.transform.position;
+                float d = (at - eye).sqrMagnitude;
+                // (the room on the lamp's own floor; under the ground — basement, sewer — there are no rooms of the plan)
+                if (plan != null && at.y > LevelLayout.Underground && eye.y > LevelLayout.Underground
+                    && !RoomCulling.Shows(plan.RoomAt(new Vector3(at.x, LevelLayout.FloorY(LevelLayout.FloorOf(at.y)) + 0.3f, at.z))?.Id ?? -1)) d += Unseen;
+                m_Order.Add((d, i));
+            }
             m_Order.Sort((a, b) => a.distance.CompareTo(b.distance));
             s_Costs.Clear();
             s_Sharpable.Clear();
             foreach (var (_, i) in m_Order) { s_Costs.Add(m_Lights[i].Cost); s_Sharpable.Add(m_Lights[i].Sharpable); }
             if (m_On.Length < s_Costs.Count) { m_On = new bool[s_Costs.Count * 2]; m_Sharp = new bool[s_Costs.Count * 2]; }
-            Plan(s_Costs, s_Sharpable, Budget, SharpLamps, m_On, m_Sharp);
+            Plan(s_Costs, s_Sharpable, Stealth.Game.DevFlags.ShadowBudget > 0f ? Stealth.Game.DevFlags.ShadowBudget : Budget, SharpLamps, m_On, m_Sharp, SmallBudget);
             for (int k = 0; k < m_Order.Count; k++)
             {
                 var e = m_Lights[m_Order[k].index];
                 bool on = m_On[k];
-                var shadows = on ? e.Shadows : LightShadows.None;
+                var shadows = on && !Stealth.Game.DevFlags.NoLampShadows ? e.Shadows : LightShadows.None;
                 if (e.Light.shadows != shadows) e.Light.shadows = shadows;
                 int mask = on ? e.Mask : 0;
                 if (e.Light.cullingMask != mask) e.Light.cullingMask = mask;

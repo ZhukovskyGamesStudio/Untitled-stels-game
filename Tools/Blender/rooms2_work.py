@@ -715,8 +715,8 @@ def model_meeting_chair():
 
 
 MODELS = {
-    "info_kiosk": model_info_kiosk,
-    "security_turnstile": model_security_turnstile,
+    # "info_kiosk": now Tools/Blender/control_desks.py (a designed model, skill designed-model)
+    # "security_turnstile": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
     "round_bench_planter": model_round_bench_planter,
     "logo_totem": model_logo_totem,
     "queue_barrier": model_queue_barrier,
@@ -724,7 +724,7 @@ MODELS = {
     "planter_divider": model_planter_divider,
     "mobile_whiteboard": model_mobile_whiteboard,
     "file_pedestal": model_file_pedestal,
-    "sofa_pod": model_sofa_pod,
+    # "sofa_pod": now Tools/Blender/rest_rooms.py (a designed model, skill designed-model)
     # "executive_desk": now Tools/Blender/office_tables.py (a designed model, skill designed-model)
     "filing_cabinet": model_filing_cabinet,
     # "credenza": now Tools/Blender/office_storage2.py (a designed model, skill designed-model)

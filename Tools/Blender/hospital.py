@@ -1136,7 +1136,7 @@ MODELS = {
     "instrument_table": model_instrument_table,
     "scrub_sink": model_scrub_sink,
     # "xray_machine": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
-    "ct_scanner": model_ct_scanner,
+    # "ct_scanner": now Tools/Blender/game_room.py (a designed model, skill designed-model)
     # "waiting_seats": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
     "vitals_monitor": model_vitals_monitor,
     "hand_sanitizer": model_hand_sanitizer,

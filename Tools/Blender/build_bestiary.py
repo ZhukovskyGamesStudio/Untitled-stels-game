@@ -43,7 +43,8 @@ LEVEL = ("hatch", "window", "ceiling_lamp", "exit_sign")
 # Furniture that opens in the game (drawers and doors are separate moving parts, Items.Storage): every style shows its
 # model family's version, which has those parts (the fridge: its one designed model, kitchen.py); the designs here are
 # single closed bodies and are not built.
-OPENING = ("cabinet", "lockers", "fridge", "kitchen_counter", "tv_stand", "wardrobe", "dresser", "executive_desk")
+OPENING = ("cabinet", "lockers", "fridge", "kitchen_counter", "tv_stand", "wardrobe", "dresser", "executive_desk", "dishwasher",
+           "pantry_cabinet", "double_sink", "shoe_cabinet")
 # Furniture designed once for every style in a script of its own (skill designed-model): the styles show that one model,
 # their own versions are not built (office_seating.py, upholstery.py, bins.py, office_desks.py)
 DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "server_rack", "bean_bag",
@@ -52,7 +53,17 @@ DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "s
             "whiteboard", "coat_rack", "partition", "printer", "copier", "hospital_bed", "double_bed",
             # batch 4 (hospital_ward.py, hospital_theatre.py, bathrooms.py, garage_shop.py)
             "gurney", "nurse_station", "waiting_seats", "iv_stand", "surgical_table", "surgical_lights", "xray_machine",
-            "crash_cart", "bathtub", "home_toilet", "toilet_stall", "urinal", "wash_basin", "tool_chest", "tire_rack", "engine_stand", "workbench")
+            "crash_cart", "bathtub", "home_toilet", "toilet_stall", "urinal", "wash_basin", "tool_chest", "tire_rack", "engine_stand", "workbench",
+            # batch 5 (home_appliances.py, home_kitchen.py, gym.py, game_room.py)
+            "washing_machine", "microwave", "coffee_machine", "dining_table", "kitchen_island", "treadmill", "weight_bench",
+            "exercise_bike", "dumbbell_rack", "pool_table", "foosball", "arcade_machine", "ct_scanner",
+            # batch 6 (control_desks.py, server_room.py, library.py, lobby_hall.py)
+            "supervisor_desk", "console_desk", "work_table", "info_kiosk", "network_cabinet", "ups_unit", "tape_library",
+            "monitor_wall", "reading_table", "globe", "card_catalog", "study_carrel", "lectern", "security_turnstile",
+            "hall_bench", "mailboxes", "hall_hooks", "side_table",
+            # batch 7 (studio.py, studio2.py, rest_rooms.py)
+            "mixing_desk", "drum_kit", "mic_stand", "amp_cabinet", "guitar_stand", "synth_stand", "vocal_booth", "sleep_pod",
+            "bunk_bed", "daybed", "sofa_pod")
 # Pieces a style leaves to its model family (none now: the bookshelf, left to its family for the printed books, is one
 # designed model for every style - office_shelves.py)
 LEFT = {}

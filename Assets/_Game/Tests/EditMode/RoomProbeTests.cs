@@ -119,5 +119,22 @@ namespace Stealth.Tests
             Assert.Less(hall, 24f, "and not past them");
             Assert.AreEqual(8f, RoomProbes.Sight(eye, eye, new Vector3(3f, 3f, 3f)), 1e-4f, "a small room: the least");
         }
+
+        [Test]
+        public void AHiddenLampLightsAProbesPictureOnlyIfItsLightReachesWhatThePictureShows()
+        {
+            var eye = new Vector3(10f, 1.5f, 10f);
+            Assert.IsTrue(RoomProbes.Reaches(new Vector3(14f, 2.8f, 10f), 5f, eye, 8f), "the room's own lamp");
+            Assert.IsTrue(RoomProbes.Reaches(new Vector3(22f, 2.8f, 10f), 5f, eye, 8f), "a neighbour's: its light reaches the far wall the picture sees");
+            Assert.IsFalse(RoomProbes.Reaches(new Vector3(40f, 2.8f, 10f), 5f, eye, 8f), "a lamp across the house");
+        }
+
+        [Test]
+        public void OnlyTheProbesNearTheCameraAreOnSoThePipelinesAtlasStaysSmall()
+        {
+            Assert.IsTrue(RoomProbes.Shown(0f), "the room it stands in");
+            Assert.IsTrue(RoomProbes.Shown(RoomProbes.Reach), "every room near enough to be taken again");
+            Assert.IsFalse(RoomProbes.Shown(40f), "a room across the house or on another floor");
+        }
     }
 }

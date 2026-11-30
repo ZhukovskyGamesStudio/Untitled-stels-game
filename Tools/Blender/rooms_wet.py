@@ -373,7 +373,7 @@ def model_shower_stall():
 MODELS = {
     "kitchen_sink": model_kitchen_sink,
     "stove": model_stove,
-    "microwave": model_microwave,
+    # "microwave": now Tools/Blender/home_appliances.py (a designed model, skill designed-model)
     # "wall_cabinet": now Tools/Blender/wall_units.py (a designed model, skill designed-model)
     # "urinal": now Tools/Blender/bathrooms.py (a designed model, skill designed-model)
     # "mirror_sink": now Tools/Blender/wall_units.py (a designed model, skill designed-model)

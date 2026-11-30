@@ -677,12 +677,12 @@ def model_robot_arm():
 
 
 MODELS = {
-    "mixing_desk": model_mixing_desk,
-    "mic_stand": model_mic_stand,
+    # "mixing_desk": now Tools/Blender/studio.py (a designed model, skill designed-model)
+    # "mic_stand": now Tools/Blender/studio.py (a designed model, skill designed-model)
     "acoustic_panel": model_acoustic_panel,
-    "drum_kit": model_drum_kit,
-    "pool_table": model_pool_table,
-    "foosball": model_foosball,
+    # "drum_kit": now Tools/Blender/studio.py (a designed model, skill designed-model)
+    # "pool_table": now Tools/Blender/game_room.py (a designed model, skill designed-model)
+    # "foosball": now Tools/Blender/game_room.py (a designed model, skill designed-model)
     "dart_board": model_dart_board,
     "bar_counter": model_bar_counter,
     # "bar_stool": now Tools/Blender/office_seating2.py (a designed model, skill designed-model)

@@ -139,7 +139,7 @@ Material:
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
-    - _Relief: 0.6
+    - _Relief: 0.27
     - _ReliefTile: 0.35
     - _RoomHeight: 2.75
     - _Scratches: 0.45

@@ -503,7 +503,7 @@ namespace Stealth.Level
                     if (roll < 64) { Single(PropKind.OilDrums, 1.25f); return 1.25f; }
                     if (roll < 70) return Single(PropKind.WeldingCart, 0.7f);
                     if (roll < 76) return Single(PropKind.EngineHoist, 1.0f);
-                    if (roll < 86) { Single(PropKind.WorkTable, 1.7f); b.Item(f.P(R(-0.5f, 0.5f), BackOf(PropKind.WorkTable), 0.92f)); return 1.7f; }
+                    if (roll < 86) { Single(PropKind.WorkTable, 1.7f); b.Item(f.P(R(-0.5f, 0.5f), BackOf(PropKind.WorkTable), DeskTop + 0.005f)); return 1.7f; }
                     if (roll < 93) return Hung(PropKind.HoseReel, 0.6f);
                     { Single(PropKind.MetalShelving, 1.85f); if (Chance(0.7)) b.Item(f.P(R(-0.6f, 0.6f), BackOf(PropKind.MetalShelving), StorageDecks[m_Rng.Next(3)])); return 1.85f; }
                 case RoomType.Ward:
@@ -674,7 +674,7 @@ namespace Stealth.Level
                         b.Add(PropKind.ConsoleDesk, f.P(0, 1.55f), f.Face); // its screens face the operators, who face the wall
                         b.Add(PropKind.OperatorChair, f.P(-0.6f, 2.35f), f.Back);
                         b.Add(PropKind.OperatorChair, f.P(0.6f, 2.35f), f.Back);
-                        b.Item(f.P(R(-0.9f, 0.9f), 1.45f, 0.77f));
+                        b.Item(f.P(R(-0.7f, 0.7f), 1.85f, DeskTop + 0.005f)); // (on its top in front of the keyboards and short of the phone: control_desks.py)
                         return 2.45f;
                     }
                     if (roll < 44) return Row(f, b, PropKind.ServerRack, 2, 0.72f);

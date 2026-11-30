@@ -30,11 +30,16 @@ namespace Stealth.Game
             m_Scenarios["finishes"] = FinishesScenario;
             m_Scenarios["spikes"] = SpikesScenario;
             m_Scenarios["gallery"] = GalleryScenario;
+            m_Scenarios["lamps"] = LampsScenario;
+            m_Scenarios["texmem"] = TexMemScenario;
             m_Scenarios["lasers"] = LasersScenario;
             m_Scenarios["radio"] = RadioScenario;
             m_Scenarios["hack"] = HackScenario;
             m_Scenarios["detect"] = DetectScenario;
             m_Scenarios["darkbox"] = DarkBoxScenario;
+            m_Scenarios["leaks"] = LeaksScenario;
+            m_Scenarios["bench"] = BenchScenario;
+            m_Scenarios["runthrough"] = RunThroughScenario;
             m_Scenarios["newbots"] = NewBotsScenario;
             m_Scenarios["fog"] = FogScenario;
             m_Scenarios["styles"] = StylesScenario;

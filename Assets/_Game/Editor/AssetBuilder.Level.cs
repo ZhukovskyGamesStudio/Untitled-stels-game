@@ -130,12 +130,9 @@ namespace Stealth.EditorTools
             });
             var pPingPong = Prefab(p + "PingPongTable.prefab", () => PropObject("PingPongTable", "ping_pong_table", "PingPong", "Ceiling", "Ceiling"));
             var pBeanBag = Prefab(p + "BeanBag.prefab", () => PropObject("BeanBag", "bean_bag", "BeanBag", "BeanBag", "BeanBag"));
-            var pArcade = Prefab(p + "ArcadeMachine.prefab", () =>
-            {
-                var go = PropObject("ArcadeMachine", "arcade_machine", "Arcade", "PropAccent", "PropScreen");
-                RealisticModel(go, "arcade_cabinet", "Arcade", "PropAccent");
-                return go;
-            });
+            // (one designed cabinet for every style, game_room.py: the realistic arcade_cabinet of machines.py it used to
+            // swap in for the default style is the same cabinet with less in it)
+            var pArcade = Prefab(p + "ArcadeMachine.prefab", () => PropObject("ArcadeMachine", "arcade_machine", "Arcade", "PropAccent", "PropScreen"));
             var pSafe = Prefab(p + "Safe.prefab", () =>
             {
                 var go = PropObject("Safe", "safe", "SafeMetal", "Metal", "Keypad");

@@ -23,6 +23,11 @@ namespace Stealth.Game
             // -texsize Quarter: the walk at another texture size (put back at the end: the player's own setting)
             var texWas = GameSettings.TextureSize;
             if (System.Enum.TryParse<TextureSize>(Arg("-texsize") ?? "", true, out var texSize)) GameSettings.TextureSize = texSize;
+            // -perfoff probes,shadows: the walk without the rooms' reflection pictures and / or the lamps' shadow maps (what each costs)
+            var off = Arg("-perfoff") ?? "";
+            DevFlags.NoRoomProbes = off.Contains("probes");
+            DevFlags.NoLampShadows = off.Contains("shadows");
+            if (off.Length > 0) Log($"spikes: off — {off}");
             Log($"spikes: texture size {GameSettings.TextureSize}, {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsMemorySize} MB");
             Me.RequestCheat(Cheat.Invulnerable, true);
             Me.RequestCheat(Cheat.Invisible, true);

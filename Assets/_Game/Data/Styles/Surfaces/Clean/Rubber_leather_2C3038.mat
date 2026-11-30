@@ -129,7 +129,7 @@ Material:
     - _Relief: 1.8
     - _ReliefTile: 1.6
     - _RoomHeight: 2.75
-    - _Scratches: 0.25
+    - _Scratches: 0.12645449
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
     - _ShapeInVertices: 0

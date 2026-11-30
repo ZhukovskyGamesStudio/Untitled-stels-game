@@ -224,7 +224,7 @@ namespace Stealth.EditorTools
             (PropKind.BathVanity, "bath_vanity", "Ceiling", "PropAccent", "Metal", "PropScreen"),
             (PropKind.WashingMachine, "washing_machine", "Ceiling", "PropAccent", "Metal", "PropScreen"),
             (PropKind.ShoeCabinet, "shoe_cabinet", "Wood", "Fabric", "Metal", "PropScreen"),
-            (PropKind.HallHooks, "hall_hooks_bare", "Wood", "Metal", "Metal", "PropScreen"), // Tools/Blender/variants.py: garments on its hooks (PropVariants)
+            (PropKind.HallHooks, "hall_hooks", "Wood", "Metal", "Metal", "PropScreen"), // the designed rail (lobby_hall.py): its cradles sit on variants.py hall_hooks_bare's hook points, which the garments are fitted to (PropVariants)
             (PropKind.Mailboxes, "mailboxes", "PropBody", "PropAccent", "Metal", "PropScreen"),
             (PropKind.LowShelf, "low_shelf", "Wood", "Cardboard", "ClothNavy", "PropScreen"),
             (PropKind.ElevatorDoors, "elevator_doors", "Metal", "PropBody", "Metal", "LampBulb"),

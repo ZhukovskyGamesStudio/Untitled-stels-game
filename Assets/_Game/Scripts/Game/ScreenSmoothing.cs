@@ -61,7 +61,7 @@ namespace Stealth.Game
             // the texture size: every texture's top levels skipped, the models' baked maps packed from the same level
             int skip = TextureSizeRules.Skip(GameSettings.TextureSize);
             if (QualitySettings.globalTextureMipmapLimit != skip) QualitySettings.globalTextureMipmapLimit = skip;
-            ShapeLibrary.Skip = skip;
+            ShapeLibrary.Skip = Stealth.Game.DevFlags.ShapeSkip >= 0 ? Stealth.Game.DevFlags.ShapeSkip : skip;
             var style = VisualStyles.Current;
             bool fits = TemporalFits(style != null ? style.Screen : null);
             var choice = GameSettings.Smoothing;

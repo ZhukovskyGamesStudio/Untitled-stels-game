@@ -172,6 +172,7 @@ namespace Stealth.Level
             {
                 name = from.name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, hideFlags = HideFlags.HideAndDontSave,
             };
+            to.Apply(false, true); // (no copy in system memory: only the card's is filled — see Pack)
             for (int i = 0; i < from.depth; i++)
                 for (int mip = 0; mip < levels; mip++) Graphics.CopyTexture(from, i, mip + by, to, i, mip);
             return to;
@@ -188,6 +189,10 @@ namespace Stealth.Level
             {
                 name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, hideFlags = HideFlags.HideAndDontSave,
             };
+            // An array made in code keeps a copy of itself in system memory, as big as the card's, that nothing here ever
+            // fills (the slices are copied card to card): 1.85 GB at texture size Full (2026-11-30, scenario "texmem").
+            // Let go of it now, before the copies — Apply after them would send that empty copy over them.
+            array.Apply(false, true);
             for (int i = 0; i < pictures.Length; i++)
             {
                 var p = pictures[i];
