@@ -37,13 +37,13 @@ def skin_f(p):
 
 
 objs = []
-hd = human.sculpt("head", skin_f, (0, -0.15, 1.39), (0.113, 0.14, 1.82), 0.0013, mirror=True)
+hd = human.sculpt("head", skin_f, (-0.116, -0.15, 1.39), (0.116, 0.14, 1.82), 0.0013)      # (both halves: no face is its own mirror image)
 rgb, gloss = human.paint_head(H(sdf.points_of(hd)), person)
 build.paint(hd, np.clip(rgb * skin[None, :], 0, 1), gloss)
 objs.append(hd)
 e = face.eye_centre(f)
 for s, sd in ((1, "L"), (-1, "R")):
-    c = HEAD_C + np.array((s * e[0], e[1], e[2])) * HEAD_S
+    c = HEAD_C + face.eye_at(f, s) * HEAD_S
     eye = human.eyeball(f"eye.{sd}", c, 48, 24)
     build.paint(eye, *human.paint_eye((sdf.points_of(eye) - c) / HEAD_S, person))
     objs.append(eye)
@@ -64,4 +64,19 @@ view.sheet(base + ".png", objs, shots=shots, width=400, height=440, color="VERTE
 for o in objs:
     o.color = (0.75, 0.75, 0.76, 1)
 view.sheet(base + "_clay.png", objs, shots=shots[:4], width=400, height=440)
+# the head's zones, each in its own colour (what belongs to what, where one runs into another)
+h = face.skew(H(sdf.points_of(hd)), f)
+ax = np.abs(h[:, 0])
+e = face.eye_centre(f)
+zone = np.tile((0.86, 0.70, 0.60), (len(h), 1))                                           # the face's mask
+zone[(h[:, 2] > 0.032) | (h[:, 1] > 0.000)] = (0.80, 0.80, 0.55)                          # the cranium
+zone[(h[:, 2] < -0.046) & (h[:, 1] < 0.030)] = (0.45, 0.75, 0.45)                         # the jaw
+zone[(h[:, 2] < -0.070) & (h[:, 1] > -0.040) & (ax < 0.050)] = (0.40, 0.55, 0.90)         # the neck
+zone[(h[:, 2] < -0.112)] = (0.40, 0.55, 0.90)
+zone[(ax > 0.0715 * f.skull_w) & (h[:, 2] > -0.045) & (h[:, 2] < 0.036) & (h[:, 1] > -0.022) & (h[:, 1] < 0.052)] = (0.70, 0.45, 0.85)   # the ears
+zone[np.linalg.norm(np.stack([ax, h[:, 1], h[:, 2]], 1) - e, axis=1) < 0.021] = (0.30, 0.75, 0.75)          # the eyes' sockets and lids
+zone[(ax < 0.019 * f.nose_w) & (h[:, 1] < -0.084) & (h[:, 2] > face.mouth_z(f) + 0.018) & (h[:, 2] < 0.020)] = (0.95, 0.60, 0.20)   # the nose
+zone[face.lips(np.stack([ax, h[:, 1], h[:, 2]], 1), f) < 0.0012] = (0.85, 0.25, 0.30)   # the lips
+build.paint(hd, zone, 0.2)
+view.sheet(base + "_zones.png", objs, shots=shots[:5], width=400, height=440, color="VERTEX")
 print("DONE")

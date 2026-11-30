@@ -126,7 +126,22 @@ namespace Stealth.EditorTools
             Img(R(panel, "Robot", TopRight, TopRight, new Vector2(-78, -7), new Vector2(22, 22)), Color.white, Icon("robot_guard")).preserveAspect = true;
             hud.ClockNext = Ink(R(panel, "Next", TopRight, TopRight, new Vector2(-12, -2), new Vector2(64, 32)), "3:00", 18, TextAnchor.MiddleRight, Face.Mono, UiPalette.InkSoft);
             hud.ClockCount = Ink(R(panel, "Count", TopRight, TopRight, new Vector2(-104, -6), new Vector2(36, 22)), "", 14, TextAnchor.MiddleRight, Face.Bold, UiPalette.Stamp);
+            // the danger zone the player stands in: a coloured tab on the card's left edge
+            hud.ZoneTab = Img(R(panel, "Zone", TopLeft, TopLeft, new Vector2(-6, -6), new Vector2(8, 38)), UiPalette.MarkGreen);
             hud.ClockBar = PaperBar(panel, "ToNext", BottomLeft, BottomLeft, new Vector2(10, 9), new Vector2(276, 8), UiPalette.MarkPink);
+            // its scale: thin ink ticks over the bar (GameHUD puts them at HouseClockRules.Ticks, the rest hidden)
+            hud.ClockTicks = Enumerable.Range(0, 8).Select(i =>
+            {
+                var tick = new GameObject($"Tick{i}", typeof(RectTransform)).GetComponent<RectTransform>();
+                tick.SetParent(hud.ClockBar.transform, false);
+                tick.anchorMin = new Vector2((i + 1) / 9f, 0f);
+                tick.anchorMax = new Vector2((i + 1) / 9f, 1f);
+                tick.pivot = new Vector2(0.5f, 0.5f);
+                tick.sizeDelta = new Vector2(1.5f, -2f);
+                tick.anchoredPosition = Vector2.zero;
+                Img(tick, UiPalette.Ink.A(0.55f));
+                return tick;
+            }).ToArray();
             // the marker over the bar's end: where the next robot is on the way
             var marker = R(panel, "Marker", BottomRight, Center, new Vector2(-14, 13), new Vector2(8, 8));
             marker.localEulerAngles = new Vector3(0, 0, 45);
@@ -520,6 +535,7 @@ namespace Stealth.EditorTools
             // Top left, a column: the house's card (its name, the fuel: a drop, the tank / what the drive burns), the
             // clock's time card under it, the tasks on a sticky note under that (a hidden one leaves no gap).
             var column = R(content, "TopLeft", TopLeft, TopLeft, new Vector2(12, -12), new Vector2(320, 0));
+            hud.TopLeftColumn = column; // out only while TAB is held (GameHUD.ShowTopLeft slides it in from the left)
             var cl = column.gameObject.AddComponent<VerticalLayoutGroup>();
             cl.spacing = 8;
             cl.childAlignment = TextAnchor.UpperLeft;

@@ -16,11 +16,14 @@ namespace Stealth.Player
         public float GetUpDelay = 1.2f;
         [Tooltip("Invulnerability after getting up.")]
         public float GetUpGrace = 1f;
+        [Tooltip("One hit and you lie until a teammate brings you round. Off: two hit points — the first knock-down you get up from yourself.")]
+        public bool OneHitDown = true;
     }
 
     /// <summary>
-    /// Server-side health rules (pure, unit tested): 2 HP. Every hit knocks you down — robots leave a lying player alone.
-    /// With HP left you get up yourself (after <see cref="HealthSettings.GetUpDelay"/>); at 0 HP a teammate must lift you.
+    /// Server-side health rules (pure, unit tested). Every hit knocks you down — robots do not hit a lying player. By default
+    /// one hit is enough (<see cref="HealthSettings.OneHitDown"/>): you lie until a teammate brings you round. With the
+    /// setting off there are 2 HP: with HP left you get up yourself (after <see cref="HealthSettings.GetUpDelay"/>).
     /// A short invulnerability after every hit so that one robot cannot finish you in the same second.
     /// </summary>
     public struct HealthState
@@ -51,7 +54,7 @@ namespace Stealth.Player
         {
             if (Downed || now < InvulnerableUntil) return false;
             InvulnerableUntil = now + S.HitGrace;
-            Hp = Mathf.Max(0, Hp - 1);
+            Hp = S.OneHitDown ? 0 : Mathf.Max(0, Hp - 1);
             Downed = true;
             DownedAt = now;
             return true;
@@ -251,5 +254,27 @@ namespace Stealth.Player
         /// </summary>
         public static float FlashlightNear(float distance, float near) =>
             near <= 0f ? 1f : Mathf.Clamp(distance * distance / (near * near), 0.01f, 1f);
+
+        /// <summary>How fast a watched teammate's view is followed between its network updates, 1/s (they come ~30 a second).</summary>
+        public const float WatchEase = 30f;
+        /// <summary>A view this far from the shown one is a cut (a terminal's picture, another camera on it), metres: no glide.</summary>
+        public const float WatchCut = 1f;
+
+        /// <summary>
+        /// A knocked-out player's camera through a teammate's eyes (pure): the shown view (in the teammate's body space) eased
+        /// toward the last one that came over the network — smooth between updates, a cut taken at once.
+        /// </summary>
+        public static void FollowView(ref Vector3 offset, ref Quaternion turn, Vector3 wantOffset, Quaternion wantTurn, float dt)
+        {
+            if ((wantOffset - offset).sqrMagnitude > WatchCut * WatchCut)
+            {
+                offset = wantOffset;
+                turn = wantTurn;
+                return;
+            }
+            float k = 1f - Mathf.Exp(-WatchEase * Mathf.Max(0f, dt));
+            offset = Vector3.Lerp(offset, wantOffset, k);
+            turn = Quaternion.Slerp(turn, wantTurn, k);
+        }
     }
 }

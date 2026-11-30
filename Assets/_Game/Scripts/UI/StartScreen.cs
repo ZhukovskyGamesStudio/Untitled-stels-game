@@ -8,7 +8,7 @@ namespace Stealth.UI
 {
     /// <summary>
     /// The run's start screen (prefab UI/HUD, outside its content): while <see cref="GameManager.Picking"/> the team stands
-    /// in a row behind the car (<see cref="PickingRules"/>), a column under each figure shows their class and extra item;
+    /// in a small half-circle before the car (<see cref="PickingRules"/>), a column under each figure shows their class and extra item;
     /// the local player changes theirs with the arrows under their own figure (or ←/→ and ↑/↓) and says ready (button,
     /// Space or Enter). Everything is pre-built in the prefab; this only places, fills and wires it.
     /// </summary>
@@ -58,7 +58,7 @@ namespace Stealth.UI
         {
             var gm = GameManager.Instance;
             var me = PlayerController.Local;
-            bool on = gm != null && me != null && gm.Picking && !GameMenu.IsOpen;
+            bool on = gm != null && me != null && gm.Picking && !gm.Boarding && !GameMenu.IsOpen; // (the team runs to the car: just the picture)
             Ui.Show(Root, on);
             if (!on) return;
             Wire();

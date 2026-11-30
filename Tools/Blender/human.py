@@ -42,7 +42,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from humanlib import anim, body, build, cards, clothes, face, sdf, view  # noqa: E402
+from humanlib import arm, anim, body, build, cards, clothes, cloth, face, sdf, trunk, view  # noqa: E402
 from humanlib.body import Build, J  # noqa: E402
 from humanlib.build import Piece  # noqa: E402
 from humanlib.sdf import cone, ell, gauss, smax, smin, win  # noqa: E402
@@ -68,22 +68,22 @@ def H(p):
 
 BUILDS = {
     "backend": Build(shoulders=0.97, chest=0.95, waist=0.93, limbs=0.92),
-    "qa": Build(shoulders=0.88, chest=0.88, waist=0.80, hips=1.10, limbs=0.86, neck=0.84, bust=0.008, soft=0.6),
-    "sysadmin": Build(shoulders=1.08, chest=1.10, waist=1.22, belly=0.045, hips=1.08, limbs=1.14, neck=1.12, soft=0.7),
-    "designer": Build(shoulders=0.87, chest=0.86, waist=0.76, hips=1.05, limbs=0.80, neck=0.82, bust=0.006, soft=0.5),
+    "qa": Build(shoulders=0.88, chest=0.88, waist=0.80, hips=1.10, limbs=0.86, neck=0.90, bust=0.008, soft=0.6),
+    "sysadmin": Build(shoulders=1.08, chest=1.10, waist=1.28, belly=0.065, hips=1.10, limbs=1.14, neck=1.12, soft=0.7),
+    "designer": Build(shoulders=0.87, chest=0.86, waist=0.76, hips=1.05, limbs=0.80, neck=0.88, bust=0.006, soft=0.5),
     "scientist": Build(),
 }
 # what each wears: the top's cut, trousers and shoes (colours are linear RGB)
 OUTFITS = {
-    "backend": dict(top=dict(ease=0.015, sleeve_ease=0.012, hem=0.965, straight=0.75, neck_z=1.498, neck_r=0.072, rib=0.045), hood=True,
+    "backend": dict(top=dict(ease=0.017, sleeve_ease=0.012, hem=0.965, straight=0.75, neck_z=1.498, neck_r=0.072, rib=0.045, blouse=0.015, stack=1.0, loose=0.007), hood=True, cloth=True,
                     trousers=(0.10, 0.14, 0.24), taper=0.0, shoe="sneaker", shoe_colour=(0.78, 0.78, 0.76), sole=(0.85, 0.85, 0.83)),
-    "qa": dict(top=dict(ease=0.007, sleeve_ease=0.008, hem=1.032, straight=0.15, neck_z=1.482, neck_r=0.062, folds=0.8), collar=True, tucked=True,
-               trousers=(0.085, 0.085, 0.10), taper=0.014, shoe="flat", shoe_colour=(0.05, 0.045, 0.045), sole=(0.03, 0.03, 0.03)),
-    "sysadmin": dict(top=dict(ease=0.008, sleeve_ease=0.010, hem=1.032, straight=0.3, neck_z=1.482, neck_r=0.066, cuff_t=0.46, rib=0.03), vest=True, collar=True,
+    "qa": dict(top=dict(ease=0.009, sleeve_ease=0.008, hem=1.032, straight=0.25, neck_z=1.482, neck_r=0.062, folds=0.8, blouse=0.009, stack=0.4, loose=0.003), collar=True, tucked=True,
+               trousers=(0.085, 0.085, 0.10), taper=0.014, trouser_stack=0.25, crease=1.0, shoe="flat", shoe_colour=(0.05, 0.045, 0.045), sole=(0.03, 0.03, 0.03)),
+    "sysadmin": dict(top=dict(ease=0.010, sleeve_ease=0.010, hem=1.032, straight=0.3, neck_z=1.482, neck_r=0.066, cuff_t=0.46, rib=0.03, loose=0.004), vest=True, collar=True, trouser_stack=0.6,
                      tucked=True, shirt=(0.42, 0.47, 0.52), trousers=(0.17, 0.16, 0.12), taper=-0.006, cargo=True, trouser_ease=0.014, shoe="boot", shoe_colour=(0.16, 0.10, 0.06),
                      sole=(0.04, 0.035, 0.03)),
-    "designer": dict(top=dict(ease=0.014, sleeve_ease=0.012, hem=0.985, straight=0.5, neck_z=1.486, neck_r=0.066, rib=0.035, folds=0.8),
-                     trousers=(0.045, 0.045, 0.05), taper=-0.020, trouser_hem=0.125, shoe="sneaker", shoe_colour=(0.60, 0.16, 0.14), sole=(0.88, 0.87, 0.84)),
+    "designer": dict(top=dict(ease=0.016, sleeve_ease=0.012, hem=0.985, straight=0.6, neck_z=1.486, neck_r=0.066, rib=0.035, folds=0.8, blouse=0.011, stack=0.7, loose=0.005),
+                     trousers=(0.045, 0.045, 0.05), taper=-0.046, trouser_stack=0.0, trouser_hem=0.125, shoe="sneaker", shoe_colour=(0.60, 0.16, 0.14), sole=(0.88, 0.87, 0.84)),
     "scientist": dict(top=dict(ease=0.008, sleeve_ease=0.009, hem=1.032, straight=0.2, neck_z=1.482, neck_r=0.064), collar=True, tucked=True, coat=True,
                       trousers=(0.12, 0.13, 0.15), taper=0.0, shoe="flat", shoe_colour=(0.07, 0.06, 0.05), sole=(0.03, 0.03, 0.03)),
 }
@@ -220,6 +220,8 @@ class Who:
     """A person the pieces are made for: their build, face and colours (an item made for one fits their body only)."""
     def __init__(self, who):
         self.who, self.person, self.b = who, face.PEOPLE[who], BUILDS[who]
+        global FIGURE
+        FIGURE = self.b                                                 # (assemble skins the shoulders by this build's forms)
         self.f = self.person.face
         f = self.f
         self.head_f = lambda p: face.head_with_ears(H(p), f) * HEAD_S
@@ -273,7 +275,7 @@ def body_pieces(c):
         d = smin(head_f(p), body.neck(mx(p), Build(neck=b.neck, soft=b.soft)), 0.014)
         d = smax(d, np.minimum(p[..., 1] - 0.050, 1.470 - p[..., 2]), 0.004)      # the neck's base stays inside the garment's back (it showed under a collar)
         return smax(d, 1.405 - p[..., 2], 0.004)
-    hd = sculpt("head", skin_f, (0, -0.15, 1.39), (0.113, 0.14, 1.82), 0.0013, mirror=True)
+    hd = sculpt("head", skin_f, (-0.116, -0.15, 1.39), (0.116, 0.14, 1.82), 0.0013)      # (both halves: no face is its own mirror image — face.skew)
     rgb, gloss = paint_head(H(sdf.points_of(hd)), person)
     build.paint(hd, rgb, gloss)
 
@@ -310,7 +312,7 @@ def body_pieces(c):
 
     e = face.eye_centre(f)
     for s, sd in ((1, "L"), (-1, "R")):
-        cen = HEAD_C + np.array((s * e[0], e[1], e[2])) * HEAD_S
+        cen = HEAD_C + face.eye_at(f, s) * HEAD_S
         eye = eyeball(f"eye.{sd}", cen, 48, 24)
         build.paint(eye, *paint_eye((sdf.points_of(eye) - cen) / HEAD_S, person))
         p = Piece(eye.name, "Sclera", "skin", eye, 0, ["head"], texel=2.2)
@@ -355,8 +357,9 @@ def item_hair(style):
         cut = None
         if "beret" in worn:
             loose = hair_f
-            hair_f = lambda p: smax(loose(p), -(beret_solid(p) + 0.003), 0.003)     # no hair inside the beret: none to show through it
-            cut = lambda p: beret_solid(p)
+            hair_f = lambda p: np.minimum(smax(loose(p), -(beret_solid(p, c) - 0.0012), 0.002),    # no loose hair inside the beret, nor a millimetre off it,
+                                          np.maximum(c.head_f(p) - (BERET_IN + 0.0009), beret_solid(p, c)))   # but the hair pressed flat under it, up to its lining (the sculpted mass lies 1.2 mm in)
+            cut = lambda p: beret_solid(p, c)
         # the sculpted mass a little in from the hair's surface, darker: the strands lie over it, no skin between them
         base_f = (lambda p: hair_f(p) + 0.0012) if style in CARDS else hair_f
         hair = sculpt("hair", base_f, (-0.125, -0.15, 1.49), (0.125, 0.17, 1.85), 0.0016)
@@ -370,7 +373,7 @@ def item_hair(style):
 
 def item_beard(c, worn):
     beard_f = lambda p: face.beard(H(p), c.f) * HEAD_S
-    bd = sculpt("beard", lambda p: beard_f(p) + 0.0006, (0, -0.15, 1.50), (0.113, 0.07, 1.70), 0.0013, mirror=True)
+    bd = sculpt("beard", lambda p: beard_f(p) + 0.0006, (-0.116, -0.15, 1.50), (0.116, 0.07, 1.70), 0.0013)      # (on a crooked jaw)
     build.paint(bd, *paint_beard(H(sdf.points_of(bd)), c.person))
     return [Piece("beard", "Outfit", "outfit", bd, 1400, ["head"], texel=1.4, fine=0.004),   # (700: its outline a polygon of steps)
             hair_cards("beard_cards", "beard", beard_f, c.head_f, bd, seed=7)]
@@ -378,7 +381,7 @@ def item_beard(c, worn):
 
 def trousers_of(c, o):
     waist = 1.040
-    return (lambda p: clothes.trousers(p, c.b, ease=o.get("trouser_ease", 0.009), hem=o.get("trouser_hem", 0.075 if o["shoe"] != "boot" else 0.10),
+    return (lambda p: clothes.trousers(p, c.b, ease=o.get("trouser_ease", 0.009), hem=o.get("trouser_hem", 0.075 if o["shoe"] != "boot" else 0.10), stack=o.get("trouser_stack", 1.0), crease=o.get("crease", 0.0),
                                        waist=waist, taper=o["taper"], cargo=o.get("cargo", False))), waist
 
 
@@ -431,6 +434,15 @@ def top_of(c, o, origin):
     b = c.b
     top_f = lambda p: clothes.top(p, b, **o["top"])
     garment_f = top_f
+    arms = both("shoulder", "upper_arm", "forearm")
+    if o.get("cloth"):
+        # real cloth, hung on this body by simulation (humanlib/cloth.py): the garment, its hood, drawstrings and the
+        # team's armband — each lying on the hung cloth
+        made = cloth.hoodie(b, K)
+        return [Piece("top", "BodyClothes", "outfit", made["top"], 3400, TORSO + ["neck"] + arms),
+                Piece("hood", "BodyClothes", "outfit", made["hood"], 520, ["chest", "neck", "spine"]),
+                Piece("strings", "Outfit", "outfit", made["strings"], 160, ["chest", "spine"]),
+                Piece("armband", "AccentBand", "outfit", made["armband"], 300, TORSO + ["neck"] + arms)], garment_f
     if o.get("collar"):
         top_f_plain = top_f
         top_f = lambda p: smin(top_f_plain(p), clothes.collar(p), 0.004)
@@ -475,7 +487,7 @@ def item_top(origin):
     def make(c, worn):
         o = OUTFITS[origin]
         pieces, surface = top_of(c, o, origin)
-        if origin == "backend":
+        if origin == "backend" and not o.get("cloth"):
             def strings_f(p):                                                    # the hoodie's drawstrings
                 d = np.minimum(*[np.hypot(p[..., 0] - np.interp(p[..., 2], [1.31, 1.467], [s * 0.034, s * 0.026]), 0) for s in (1, -1)])
                 z = p[..., 2]
@@ -517,64 +529,270 @@ def item_top(origin):
     return make
 
 
+def probe(fn, o, d, reach=0.25, step=0.001):
+    """Where a ray from o (outside) along d first meets the surface of a field fn (the body's space)."""
+    o, d = np.asarray(o, float), np.asarray(d, float) / np.linalg.norm(d)
+    t = np.arange(0.0, reach, step)
+    v = fn(o + t[:, None] * d)
+    i = int(np.argmax(v < 0))
+    assert v[i] < 0 and i > 0, ("probe missed", o, d)
+    lo, hi = t[i - 1], t[i]
+    for _ in range(24):
+        m = 0.5 * (lo + hi)
+        lo, hi = (m, hi) if fn((o + m * d)[None])[0] > 0 else (lo, m)
+    return o + hi * d
+
+
+def fit(name, obj, field, rests=None, deep=0.0012, touch=0.0008, where=None):
+    """The gate of a thing worn on the head (a head's shape changes; a number of the old one sinks a band into the skin
+    or holds glasses off the nose): none of it deeper than `deep` in the field it lies on, and where it rests (the
+    points `rests` picks) it touches that field. Fails the build otherwise."""
+    pts = sdf.points_of(obj)
+    v = field(pts)
+    if where is not None:                           # (only these points lie on this field: a cushion round an ear is not in it)
+        v = np.where(where(pts), v, 1.0)
+    sunk = -float(v.min())
+    gap = float(np.abs(v[rests(pts)]).min()) if rests is not None else 0.0
+    print(f"FIT {name}: deepest {sunk * 1000:.1f} mm in at {((pts[int(np.argmin(v))] - HEAD_C) / HEAD_S).round(4)} (the head's space), resting gap {gap * 1000:.1f} mm")
+    assert sunk <= deep, f"{name} goes {sunk * 1000:.1f} mm into what it lies on"
+    assert gap <= touch, f"{name} hangs {gap * 1000:.1f} mm off what it rests on"
+
+
+def lift_out(field, q, gap):
+    """A point pushed out along the surface's normal until it is `gap` off the surface of `field` (over an ear's top,
+    not sideways through it; onto a nose's side whatever the nose)."""
+    for _ in range(80):
+        v = field(q[None])[0]
+        if v >= gap:
+            break
+        g = np.array([field((q + e)[None])[0] - field((q - e)[None])[0] for e in np.eye(3) * 0.0002])
+        q = q + min(0.0004, gap - v + 0.00005) * g / (np.linalg.norm(g) + 1e-12)
+    return q
+
+
+def ride(field, path, gap, step=0.002):
+    """A rod's path laid every `step` and pushed out until all of it — the halfway points too — is `gap` off the
+    surface: it rides over whatever the head has there (an ear's root and rim, a bulge of the skull), never through."""
+    dense = [path[0]]
+    for p0, p1 in zip(path, path[1:]):
+        n = max(1, int(np.ceil(np.linalg.norm(p1 - p0) / step)))
+        dense += [p0 + (p1 - p0) * (k / n) for k in range(1, n + 1)]
+    dense = [lift_out(field, q, gap) for q in dense]
+    for _ in range(6):
+        mids = [(k, 0.5 * (a + b)) for k, (a, b) in enumerate(zip(dense, dense[1:])) if field((0.5 * (a + b))[None])[0] < gap - 0.0001]
+        for k, m in reversed(mids):
+            dense.insert(k + 1, lift_out(field, m, gap))
+        if not mids:
+            break
+    return dense
+
+
+def skull_of(c):
+    """The wearer's head without the ears (what the cushions of headphones and the temples of glasses press against)."""
+    return lambda p: face.head(face.skew(H(p), c.f), c.f, straight=True) * HEAD_S
+
+
+def ear_of(c, s):
+    """Where an ear is on the body (s: +1 the left, -1 the right)."""
+    return HEAD_C + face.EAR_AT * np.array((s * c.f.skull_w, 1, 1)) * HEAD_S
+
+
+def outer_of(c):
+    """The head's outside: the skin or the hair over it, whichever is further out."""
+    return lambda p: np.minimum(c.head_f(p), c.hair_f(p))
+
+
+PHONES = (0.036, 0.047, 0.041)     # a cup's half breadth and half height, and the mean radius its oval measures by
+
+
+def _cup_local(p, s, x0, ear):
+    """A headphone cup's own coordinates: u out from the head, the oval's normalised radius r, v forward-back, w up."""
+    u = s * (p[..., 0] - x0)
+    v, w = p[..., 1] - ear[1], p[..., 2] - ear[2]
+    return u, np.hypot(v / PHONES[0], w / PHONES[1]), v, w
+
+
 def item_headphones(c, worn):
-    # big over-ear headphones over the hair
+    # big over-ear headphones: the cushions round the ears pressed to the head, the cups on a yoke, sliders up to a
+    # padded band lying on the hair over the crown — every part found on this person's own head
+    skull, outer = skull_of(c), outer_of(c)
+    side = lambda p: np.minimum(skull(p), c.hair_f(p))
+    cups = []
+    for s in (1, -1):
+        ear = ear_of(c, s)
+        # the cushion's ring comes in until it touches the head anywhere round it, and presses a millimetre further
+        ring = [(0.74 * PHONES[0] * np.cos(a), 0.74 * PHONES[1] * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 24, endpoint=False)]
+        far = max(abs(probe(side, ear + (s * 0.15, dy, dz), (-s, 0, 0))[0]) for dy, dz in ring)
+        x0 = s * (far - 0.0008)
+        top = ear + (0, 0, 0.105)
+        xb = probe(outer, (s * 0.16, top[1], top[2]), (-s, 0, 0))[0]
+        cups.append((s, x0, ear, np.array((xb + s * 0.0075, top[1], top[2]))))
+    yb, zt = cups[0][2][1], cups[0][2][2] + 0.095
+    k = PHONES[2]
+
     def phones_f(p):
-        q = mx(H(p))
-        ring = np.abs(np.hypot(q[..., 0] / 0.101, (q[..., 2] + 0.006) / 0.176) - 1.0) * 0.101      # over the hair: an ellipse
-        band = np.maximum(np.maximum(ring - 0.0055, np.abs(q[..., 1] - 0.012) - 0.013), -q[..., 2] - 0.02)
-        cup = ell(q, (0.086, 0.012, -0.006), (0.020, 0.040, 0.046))
-        cushion = ell(q, (0.076, 0.012, -0.006), (0.012, 0.034, 0.040))
-        return smin(smin(band, cup, 0.006), cushion, 0.003) * HEAD_S
-    ph = sculpt("headphones", phones_f, (-0.135, -0.07, 1.57), (0.135, 0.09, 1.86), 0.0018)
-    pp = mx(H(sdf.points_of(ph)))
-    build.paint(ph, np.where((pp[:, 0] < 0.082)[:, None] & (pp[:, 2] < 0.05)[:, None], 0.55, 1.0) * np.ones((len(pp), 3)), np.where(pp[:, 0] > 0.09, 0.62, 0.3))
-    return [Piece("headphones", "EyeDetails", "outfit", ph, 700, ["head"])]
+        depth = outer(p)
+        # the band's padding on the hair (pressing it half a millimetre), the spring steel band on the padding
+        band = smax(smax(np.abs(depth - 0.0078) - 0.0030, np.abs(p[..., 1] - yb) - 0.0150, 0.002), zt - p[..., 2], 0.004)
+        pad = smax(smax(np.abs(depth - 0.0025) - 0.0030, np.abs(p[..., 1] - yb) - 0.0120, 0.002), zt + 0.012 - p[..., 2], 0.006)
+        d = smin(band, pad, 0.003)
+        for s, x0, ear, end in cups:
+            u, r, v, w = _cup_local(p, s, x0, ear)
+            uvw = np.stack((u, v, w), -1)
+            cushion = np.hypot((r - 0.74) * k, u - 0.0105) - 0.0108                       # a ring of leather round the ear
+            qx, qy = (r - 1.0) * k + 0.006, np.abs(u - 0.029) - 0.0065
+            cup = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - 0.006
+            cup = smax(cup, -(np.hypot((r - 0.80) * k, u - 0.0415) - 0.0017), 0.001)      # a groove round its face
+            cup = smin(cup, ell(uvw, (0.0405, 0, 0), (0.0035, 0.013, 0.013)), 0.002)     # the badge
+            yoke = smax(np.hypot((r - 1.13) * k, u - 0.026) - 0.0036, -(w + 0.004), 0.002)  # a fork round the cup
+            hinge = np.minimum(ell(uvw, (0.026, 1.13 * PHONES[0], 0), (0.006, 0.004, 0.006)),
+                               ell(uvw, (0.026, -1.13 * PHONES[0], 0), (0.006, 0.004, 0.006)))
+            stem = np.array((x0 + s * 0.026, ear[1], ear[2] + 1.13 * PHONES[1] - 0.002))
+            slider = cone(p, stem, end, 0.0042, 0.0038)
+            slider = smin(slider, cone(p, stem, stem + (0, 0, 0.014), 0.0060), 0.003)    # the slider's collar
+            d = np.minimum(d, smin(smin(smin(cushion, cup, 0.002), smin(yoke, hinge, 0.002), 0.002), slider, 0.004))
+        return d
+    ph = sculpt("headphones", phones_f, (-0.145, -0.07, 1.57), (0.145, 0.09, 1.88), 0.0012)
+    pp = sdf.points_of(ph)
+    col, gloss = np.ones((len(pp), 3)), np.full(len(pp), 0.35)
+    for s, x0, ear, end in cups:
+        u, r, v, w = _cup_local(pp, s, x0, ear)
+        mine = (s * pp[:, 0] > 0) & (pp[:, 2] < ear[2] + 0.06)
+        leather = mine & (u < 0.022) & (r < 1.05)
+        metal = mine & (r > 1.06)
+        badge = mine & (u > 0.039) & (r < 0.40)
+        col[leather], gloss[leather] = 0.45, 0.25
+        col[metal], gloss[metal] = 2.2, 0.75
+        col[badge], gloss[badge] = 3.0, 0.6
+    padded = (outer(pp) < 0.0074) & (pp[:, 2] > zt)
+    col[padded], gloss[padded] = 0.45, 0.25
+    build.paint(ph, col, gloss)
+    fit("headphones' band", ph, outer, lambda q: q[:, 2] > zt + 0.03, where=lambda q: q[:, 2] > zt)
+    fit("headphones' cushions", ph, side, lambda q: (q[:, 2] < cups[0][2][2] + 0.04) & (np.abs(q[:, 1] - yb) < 0.03), deep=0.0025,   # (soft, on the hair)
+        where=lambda q: q[:, 2] < zt)
+    return [Piece("headphones", "EyeDetails", "outfit", ph, 1400, ["head"])]
 
 
 def item_torch(c, worn):
-    # a head torch on its band, lying on the wearer's own hair
-    hair_f = c.hair_f
+    # a head torch: an elastic band round the head over the forehead's skin and the hair, a strap over the crown, the
+    # lamp on a plate at the forehead, a buckle at the back
+    outer = outer_of(c)
+    zf, zb = HEAD_C[2] + 0.062 * HEAD_S, HEAD_C[2] + 0.028 * HEAD_S
+    zp = lambda y: zf + (zb - zf) * np.clip((y + 0.10) / 0.20, 0, 1)            # the band's line: low at the back
+    F = probe(outer, (0, -0.25, zp(-0.10)), (0, 1, 0))
+    F = probe(outer, (0, -0.25, zp(F[1])), (0, 1, 0))
+    Bk = probe(outer, (0, 0.25, zp(0.10)), (0, -1, 0))
+    L = F + np.array((0, -0.0215, -0.001))                                       # the lamp's centre
 
     def torch_f(p):
-        q = H(p)
-        band = np.maximum(np.abs(hair_f(p) - 0.0025) - 0.0022, (np.abs(q[..., 2] - 0.058) - 0.0105) * HEAD_S)
-        lamp = sdf.box(q, (0, -0.103, 0.058), (0.022, 0.014, 0.016), 0.005)
-        lens = cone(q, (0, -0.110, 0.058), (0, -0.124, 0.058), 0.012, 0.0125)
-        return smin(smin(band, lamp * HEAD_S, 0.003), lens * HEAD_S, 0.002)
-    tc = sculpt("torch", torch_f, (-0.12, -0.15, 1.69), (0.12, 0.14, 1.76), 0.0013)
-    tp = H(sdf.points_of(tc))
-    lens = (tp[:, 1] < -0.1215) & (np.hypot(tp[:, 0], tp[:, 2] - 0.058) < 0.0105)
-    lampbox = (tp[:, 1] < -0.088) & (np.abs(tp[:, 0]) < 0.03)
-    col = np.where(lens[:, None], (0.85, 0.88, 0.8), np.where(lampbox[:, None], (0.75, 0.42, 0.05), (0.06, 0.06, 0.065)))
-    build.paint(tc, col, np.where(lens, 0.85, np.where(lampbox, 0.5, 0.2)))
-    return [Piece("torch", "Outfit", "outfit", tc, 420, ["head"])]
+        depth = outer(p)
+        band = smax(np.abs(depth - 0.0040) - 0.0021, np.abs(p[..., 2] - zp(p[..., 1])) - 0.0115, 0.002)
+        strap = smax(smax(np.abs(depth - 0.0032) - 0.0017, np.abs(p[..., 1] - 0.004) - 0.0095, 0.002), zp(p[..., 1]) - p[..., 2], 0.003)
+        plate = smax(np.abs(depth - 0.0055) - 0.0035, sdf.box(p, F, (0.024, 0.03, 0.0105), 0.003), 0.001)   # (a layer on the forehead, the band's height: taller, it showed under the band)
+        lamp = sdf.box(p, L, (0.021, 0.0125, 0.0155), 0.0055)
+        lamp = smax(lamp, -sdf.box(p, L + (0, 0.0, 0.0155), (0.012, 0.009, 0.0016), 0.001), 0.001)   # a slot along its top
+        lens = cone(p, L + (0, -0.010, 0), L + (0, -0.0155, 0), 0.0115, 0.0110)
+        lens = smax(lens, -ell(p, L + (0, -0.0175, 0), (0.0085, 0.003, 0.0085)), 0.001)           # dished in its bezel
+        knob = cone(p, L + (0.021, 0, 0.004), L + (0.026, 0, 0.004), 0.0045)                        # the tilt knob
+        button = cone(p, L + (0, 0.002, 0.0145), L + (0, 0.002, 0.0185), 0.0040)
+        buckle = smax(np.abs(depth - 0.0055) - 0.0030, sdf.box(p, Bk, (0.016, 0.03, 0.0110), 0.002), 0.001)   # (a layer on the back of the head)
+        d = smin(band, strap, 0.004)
+        d = smin(d, smin(plate, lamp, 0.002), 0.003)
+        return np.minimum(np.minimum(smin(d, buckle, 0.002), lens), np.minimum(knob, button))
+    tc = sculpt("torch", torch_f, (-0.12, -0.17, 1.66), (0.12, 0.15, 1.88), 0.0011)
+    tp = sdf.points_of(tc)
+    lens = (tp[:, 1] < L[1] - 0.0095) & (np.hypot(tp[:, 0] - L[0], tp[:, 2] - L[2]) < 0.0105)
+    lampbox = (tp[:, 1] < F[1] - 0.0095) & (np.abs(tp[:, 0]) < 0.030)          # (the lamp alone: its plate is a fitting)
+    fittings = ((tp[:, 1] < F[1] + 0.002) & (np.abs(tp[:, 0]) < 0.026)) | (np.linalg.norm(tp - Bk, axis=1) < 0.022)
+    col = np.where(lens[:, None], (0.85, 0.88, 0.8), np.where(lampbox[:, None], (0.75, 0.42, 0.05),
+                   np.where(fittings[:, None], (0.12, 0.12, 0.13), (0.06, 0.06, 0.065))))
+    build.paint(tc, col, np.where(lens, 0.85, np.where(lampbox, 0.5, np.where(fittings, 0.45, 0.2))))
+    fit("head torch", tc, outer, lambda q: (np.abs(q[:, 2] - zp(q[:, 1])) < 0.008) & (np.abs(q[:, 0]) > 0.04))
+    return [Piece("torch", "Outfit", "outfit", tc, 900, ["head"])]
+
+
+BERET_IN = 0.0025   # how far out from the skin a beret's inside lies (the hair under it pressed flat)
 
 
 def item_beret(c, worn):
-    head_f = c.head_f
+    inner = lambda p: c.head_f(p) - BERET_IN
 
     def beret_f(p):
-        return smax(beret_solid(p), -(head_f(p) + 0.001), 0.004)             # hollow where the head is (the hair under it is cut away: item_hair)
-    br = sculpt("beret", beret_f, (-0.13, -0.13, 1.71), (0.15, 0.15, 1.86), 0.0018)
+        return smax(beret_solid(p, c), -inner(p), 0.003)                  # hollow where the head is (the hair under it is cut away: item_hair)
+    br = sculpt("beret", beret_f, (-0.14, -0.14, 1.66), (0.16, 0.16, 1.88), 0.0016)
     build.paint(br, np.array((0.32, 0.035, 0.05)) * (0.9 + 0.2 * build.noise(sdf.points_of(br), 400)[:, None]), 0.12)
-    return [Piece("beret", "Outfit", "outfit", br, 520, ["head"])]
+    fit("beret", br, inner, lambda q: np.ones(len(q), bool))
+    return [Piece("beret", "Outfit", "outfit", br, 900, ["head"])]
 
 
 def item_glasses(c, worn):
-    f = c.f
-    e = face.eye_centre(f)
+    # round glasses standing in front of the eyes, clear of the brows, the cheeks and the nose's sides, the bridge
+    # over the nose, pads on its sides, the temples along the head over the ears and hooked behind them
+    f, skull = c.f, skull_of(c)
+    R, T, tilt = 0.0200 * HEAD_S, 0.0017 * HEAD_S, math.radians(10)          # (tilted: the rims' tops forward, as glasses sit)
+    eyes = {s: HEAD_C + face.eye_at(f, s) * HEAD_S for s in (1, -1)}
+    # the rims a little wide of the eyes' middles (round on the eyes, their inner edges stood over the nose's back and
+    # held the glasses two centimetres off the face), a little below them (under the brows), 11 mm before the eyes
+    C = {s: e + np.array((s * 0.003, 0, -0.002)) for s, e in eyes.items()}
+    rim_at = lambda s, a, y: C[s] + np.array((s * R * np.cos(a), y - C[s][1] - R * np.sin(a) * np.sin(tilt), R * np.sin(a) * np.cos(tilt)))
+    # the frame comes back towards the face until something of it touches: the rims stop short of the brows, the cheeks
+    # and the nose's sides; the bridge comes down onto the nose's back behind the rims (a keyhole bridge) wherever the
+    # rims stopped; the pads lie on the nose's sides; the temples run along the skull and lie on the tops of the ears
+    yr = min(eyes[s][1] - face.EYE_R * HEAD_S - 0.009 for s in (1, -1))
+    for s in C:
+        for a in np.linspace(0, 2 * np.pi, 24, endpoint=False):
+            o = rim_at(s, a, yr) + np.array((s * T * np.cos(a), -0.25, T * np.sin(a)))
+            yr = min(yr, probe(c.head_f, o, (0, 1, 0), reach=0.45)[1] - 0.0008 + R * np.sin(a) * np.sin(tilt))
+    C = {s: np.array((cc[0], yr, cc[2])) for s, cc in C.items()}
+    zc = 0.5 * (C[1][2] + C[-1][2])
+    nose = probe(c.head_f, (0, -0.25, zc + 0.006), (0, 1, 0))
+    mid = lift_out(c.head_f, nose, 0.0015 + 0.0002)                                # (on the nose's back)
+    parts, pads = [], []
+    for s, cc in C.items():
+        inner = rim_at(s, np.radians(150), yr)
+        dip = np.array((s * 0.0045, 0.5 * (inner[1] + mid[1]), mid[2] + 0.0015))
+        bridge = ride(c.head_f, [inner, dip, mid], 0.0015 + 0.0002)
+        parts += [("bridge", a, b) for a, b in zip(bridge, bridge[1:])]
+        pad = lift_out(c.head_f, probe(c.head_f, (s * 0.030, nose[1] + 0.007, zc - 0.012), (-s, 0, 0)), 0.0014)   # (pressing 0.2 mm)
+        pads.append(pad)
+        parts.append(("pad", pad, rim_at(s, np.radians(205), yr)))
+        ear = ear_of(c, s)
+        hinge = rim_at(s, np.radians(8), yr) + np.array((s * 0.002, 0.002, 0))
+        along = lambda y, z: probe(skull, (s * 0.16, y, z), (-s, 0, 0)) + np.array((s * 0.0022, 0, 0))
+        root = along(ear[1] - 0.004, ear[2] + 0.030 * HEAD_S)
+        ys = np.arange(hinge[1] + 0.010, root[1] - 0.004, 0.008)
+        side_pts = [along(y, hinge[2] + (root[2] - hinge[2]) * (y - hinge[1]) / (root[1] - hinge[1])) for y in ys]
+        # (straight back from the hinge until the head comes out to it: probed in front of the ears, the face's side
+        # drew it in across the lens)
+        side_pts = [np.array((s * max(abs(q[0]), abs(hinge[0])), q[1], q[2])) for q in side_pts]
+        top = probe(c.head_f, root + (s * 0.0025, 0, 0.05), (0, 0, -1)) + np.array((0, 0, T * 1.1))   # on the ear's top
+        # then down the groove between the ear's back and the skull
+        groove = [along(ear[1] + dy, ear[2] + dz * HEAD_S) for dy, dz in ((0.010, 0.024), (0.018, 0.012), (0.024, -0.002), (0.026, -0.014))]
+        temple = [hinge] + ride(c.head_f, [hinge] + side_pts + [top] + groove, 0.0015 + 0.0008)[1:]
+        parts += [("temple", a, b) for a, b in zip(temple, temple[1:])]
+        parts.append(("hinge", hinge + np.array((-s * 0.002, 0, 0)), hinge + np.array((s * 0.002, 0.004, 0))))
+        print(f"GLASSES {s:+d}: rims {(nose[1] - yr) * 1000:.1f} mm before the nose's back, ear top {top.round(4)}")
 
-    def glasses_f(p):                                                            # big round glasses
-        q = mx(H(p))
-        cc = np.array((e[0] + 0.001, e[1] - 0.0235, e[2] - 0.002))
-        rim = np.hypot(np.hypot(q[..., 0] - cc[0], q[..., 2] - cc[2]) - 0.0205, q[..., 1] - cc[1]) - 0.0017
-        bridge = cone(q, (0.0, cc[1], cc[2] + 0.006), (0.010, cc[1], cc[2] + 0.004), 0.0014)
-        temple = cone(q, (cc[0] + 0.0205, cc[1], cc[2] + 0.004), (0.079 * f.skull_w, 0.012, cc[2] + 0.010), 0.0014)
-        return np.minimum(np.minimum(rim, bridge), temple) * HEAD_S
-    gl = sculpt("glasses", glasses_f, (-0.10, -0.125, 1.63), (0.10, 0.035, 1.71), 0.0006)
+    def glasses_f(p):
+        d = None
+        for s, cc in C.items():
+            dy, dz = p[..., 1] - cc[1], p[..., 2] - cc[2]
+            along, off = dz * np.cos(tilt) - dy * np.sin(tilt), dy * np.cos(tilt) + dz * np.sin(tilt)
+            rim = np.hypot(np.hypot(p[..., 0] - cc[0], along) - R, off * 0.75) - T
+            d = rim if d is None else np.minimum(d, rim)
+        for kind, a, b in parts:
+            r = {"bridge": 0.0015, "pad": 0.0011, "temple": 0.0015, "hinge": 0.0022}[kind]
+            d = smin(d, cone(p, a, b, r), 0.0015)
+            if kind == "pad":
+                d = smin(d, ell(p, a, (0.0016, 0.0045, 0.0060)), 0.001)
+        return d
+    gl = sculpt("glasses", glasses_f, (-0.11, -0.13, 1.61), (0.11, 0.06, 1.72), 0.0006)
     build.paint(gl, 1.0, 0.7)
-    return [Piece("glasses", "EyeDetails", "outfit", gl, 520, ["head"], texel=0.6)]
+    fit("glasses on the nose", gl, c.head_f, lambda q: (np.abs(q[:, 0]) < 0.004) & (q[:, 1] < nose[1] + 0.004))
+    fit("glasses' pads", gl, c.head_f, lambda q: np.min([np.linalg.norm(q - pd, axis=1) for pd in pads], axis=0) < 0.004)
+    for sd in (1, -1):
+        fit("glasses on the ear", gl, c.head_f, lambda q: (sd * q[:, 0] > 0.05) & (q[:, 1] > ear_of(c, sd)[1] - 0.012) & (q[:, 1] < ear_of(c, sd)[1] + 0.004))
+    return [Piece("glasses", "EyeDetails", "outfit", gl, 700, ["head"], texel=0.6)]
 
 
 ITEM_MAKERS = {
@@ -586,14 +804,19 @@ ITEM_MAKERS = {
 }
 
 
-def beret_solid(p):
-    """The designer's beret as a solid (the body's space): pulled down over one ear, its crown slouching to one side,
-    big enough to sit over the hair."""
-    q = (H(p) - np.array((0.016, 0.006, 0.100))) @ (sdf.rot_y(-0.30) @ sdf.rot_x(0.14))
-    d = ell(q, (0.012, 0, 0.014), (0.112, 0.118, 0.030))                                # the crown
-    d = smin(d, ell(q, (0.0, 0.002, -0.016), (0.091, 0.105, 0.030)), 0.016)             # down to the band round the head
-    d = smin(d, cone(q, (0.012, 0, 0.041), (0.014, 0, 0.053), 0.0045, 0.0035), 0.004)   # the stalk
-    return d * HEAD_S
+def beret_solid(p, c):
+    """The designer's beret as a solid (the body's space): its band hugging this head all round, level, at the hairline
+    (rolled to one side, it sat crooked), its crown wider than the band slouching back and a little to one side."""
+    # (its band at the hairline, the forehead clear: down to the brows it was a pot; the crown wider than the band all
+    # round and slouching over it)
+    q = (H(p) - np.array((0.0, 0.010, 0.100))) @ sdf.rot_x(-0.11)
+    inner = c.head_f(p) - BERET_IN
+    cap = smax(inner - 0.0050, -(q[..., 2] + 0.026) * HEAD_S, 0.003)                    # the head let out, above the band's edge
+    cap = smin(cap, smax(inner - 0.0068, np.abs(q[..., 2] + 0.023) * HEAD_S - 0.0030, 0.002), 0.002)   # the band's welt
+    # (a soft dome running down into the band: a flat disc on a band read as a sailor's cap)
+    crown = ell(q, (0.010, 0.016, 0.010), (0.118, 0.122, 0.034)) * HEAD_S
+    d = smin(cap, crown, 0.024)
+    return smin(d, cone(q, (0.008, 0.014, 0.040), (0.009, 0.014, 0.052), 0.0045, 0.0035) * HEAD_S, 0.004)   # the stalk
 
 
 def shell(surface, p, lift=0.0012, thick=0.0026):
@@ -636,14 +859,15 @@ def paint_head(p, person):
     """The skin of the head as a multiplier of the player's skin tone: warm cheeks, nose and ears, the lips, shadows
     round the eyes, lash lines, eyebrows, stubble, freckles."""
     f = person.face
+    p = face.skew(p, f)                                             # (painted where the features are on this crooked face)
     q = mx(p)
     n = len(p)
     rgb = np.ones((n, 3)) * (0.965 + 0.035 * build.noise(p, 900)[:, None])
     near = lambda c, w: np.exp(-(np.linalg.norm(q - np.array(c), axis=1) / w) ** 2)
     warm = 0.9 * near((0.046, -0.068, -0.030), 0.028) + 0.8 * near((0, -0.118, -0.033), 0.016) + 0.8 * near((0.078, 0.014, -0.004), 0.028) + 0.4 * near((0, -0.086, -0.094), 0.02)
     rgb *= 1 - np.clip(warm, 0, 1)[:, None] * np.array([-0.02, 0.085, 0.10])
-    lip = np.clip(1 - face.lips(q, f) / 0.0028, 0, 1) ** 0.7 * (p[:, 1] < -0.080)      # (the red of the lips, fading out past their edge)
-    lip *= np.clip((0.0235 * f.mouth_w - q[:, 0]) / 0.007, 0, 1) ** 0.6                  # … and towards the corners (two red stripes ended bluntly)
+    lip = np.clip(1 - face.lips(q, f) / 0.0020, 0, 1) ** 0.7 * (p[:, 1] < -0.070)      # (the red of the lips, fading out past their edge)
+    lip *= np.clip((0.0300 * f.mouth_w - q[:, 0]) / 0.006, 0, 1) ** 0.6                  # … and towards the corners (two red stripes ended bluntly)
     k = person.lip_colour
     rgb *= 1 - lip[:, None] * np.array([0.10 + 0.05 * k, 0.26 + 0.22 * k, 0.24 + 0.16 * k])
     e = face.eye_centre(f)
@@ -656,19 +880,24 @@ def paint_head(p, person):
     lash = np.clip(1 - np.abs(slit - 0.0008) / 0.0016, 0, 1) ** 0.6 * np.where(q[:, 2] > e[2] - 0.0017, 1.0 if f.female else 0.8, 0.35) * lids
     rgb *= 1 - lash[:, None]
     # the pockets in the corners of the almond: the pink caruncle at the inner one, a darker pink at the outer
-    pocket = (slit < 0.0004) * (p[:, 1] > e[1] - 0.0080) * np.clip((np.abs(q[:, 0] - e[0]) - 0.0085) / 0.002, 0, 1)
+    pocket = (slit < 0.0004) * (p[:, 1] > e[1] - 0.0080) * (p[:, 1] < e[1] + 0.010) * np.clip(      # (… in the eye, not through the head to its back)
+        (np.abs(q[:, 0] - e[0]) - 0.0085) / 0.002, 0, 1)
     rgb *= 1 - pocket[:, None] * np.where(q[:, 0] < e[0], 1.0, 0.6)[:, None] * np.array([0.02, 0.30, 0.26])
     # eyebrows: an arc of hair on the brow ridge, thicker towards the nose
-    t = np.clip((q[:, 0] - 0.008) / 0.040, 0, 1)
-    arc = 0.0235 + 0.0050 * np.sin(np.pi * np.minimum(1.0, t * 1.25)) - 0.006 * t * t + (0.0025 if f.female else 0.0)
-    half = (0.0066 - 0.0036 * t) * person.brow_thick
+    t = np.clip((q[:, 0] - 0.008) / (0.040 * person.brow_len), 0, 1)
+    # (a woman's: higher, more arched, slighter; no one's tail drooping — a sad slant on every face)
+    # every person's brow its own: how high it arches, where its peak is, whether its tail rises or falls, how long it is
+    arc = (0.0235 + f.eye_z + 0.0052 * person.brow_arch * np.sin(np.pi * np.minimum(1.0, t / (2 * person.brow_peak))) - 0.0035 * t * t
+           + person.brow_slant * t + (0.0010 if f.female else 0.0))
+    half = (0.0066 - 0.0036 * t) * person.brow_thick * (0.78 if f.female else 1.0)
     # (no drawn hairs: the sculpt's vertices are 1.3 mm apart, and a finer stripe aliased into a checkerboard in the game —
     # a soft mass, denser at the lower edge and at the head of the brow, thinning out along its tail, reads as a brow)
     hairs = (0.82 + 0.18 * build.noise(p, 260, 5)) * (1.0 - 0.35 * t * t)
     edge = (q[:, 2] - arc) / half
     brow = np.clip(1.25 * (1 - np.abs(edge) ** 1.6) * (1.0 - 0.15 * np.clip(edge, 0, 1)), 0, 1) * hairs
-    brow *= np.clip((q[:, 0] - 0.006) / 0.004, 0, 1) * np.clip((0.051 - q[:, 0]) / 0.006, 0, 1) * (p[:, 1] < -0.06)
+    brow *= np.clip((q[:, 0] - 0.006) / 0.004, 0, 1) * np.clip((0.011 + 0.040 * person.brow_len - q[:, 0]) / 0.006, 0, 1) * (p[:, 1] < -0.06)
     dark = np.array(person.brow_colour or person.hair_colour) * 0.55
+    brow = brow * (0.80 if not f.female else 1.0)                   # (a man's broad brow at full strength was a dark patch)
     rgb = rgb * (1 - brow[:, None]) + np.clip(dark / np.array((0.8, 0.6, 0.5)), 0, 1)[None, :] * brow[:, None] * 0.32
     if person.stubble or person.beard:
         # the shadow of shaved hair (or of the beard's thin edge): where a beard would grow, fading out past its outline
@@ -855,6 +1084,9 @@ def clothes_edge(q):
 
 # --------------------------------------------------------------------------- assembling the game model
 
+FIGURE = None                                   # the build of the person being made (Who)
+
+
 def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048))):
     """Cuts every piece to its budget, unwraps and packs the atlases, bakes, skins and joins the parts. Returns the rig
     and the game's part objects."""
@@ -880,6 +1112,7 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048))):
     seg = {n: (np.array(a), np.array(b)) for n, (a, b) in bones.items()}
     parts = {}
     for p in pieces:
+        p.lo.vertex_groups.clear()                      # (a sculpt's own groups — the cloth's elastic bands — are not bones: a fifth weight)
         for name in bones:
             p.lo.vertex_groups.new(name=name)
         pts = sdf.points_of(p.lo)
@@ -887,8 +1120,20 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048))):
             w = cuff_weights(pts, hand_weights(pts, p.name[-1]), seg, p.name[-1])
         elif p.name == "head":                          # (the face with the head alone)
             w = head_weights(pts)
+        elif any(n.startswith("shoulder.") for n in p.bones):          # (what lies on the shoulders: by the forms, humanlib/trunk.py)
+            w = trunk.weights(pts, seg, RADIUS, FIGURE, bones=p.bones)
         else:
             w = build.weights(pts, seg, p.bones, RADIUS)
+        for sd in "LR":                                 # (skin, a sleeve, a cuff: the forearm's share goes down its twist bones)
+            w = arm.twist_split(w, pts, sd)
+        # (four bones a vertex, counted: "the four strongest" by a threshold keeps a fifth where two weights tie)
+        names = sorted(w)
+        m = np.stack([np.asarray(w[n], float) for n in names], 1)
+        if m.shape[1] > 4:
+            drop = np.argsort(m, axis=1)[:, :-4]
+            np.put_along_axis(m, drop, 0.0, axis=1)
+            m /= np.maximum(m.sum(1, keepdims=True), 1e-12)
+            w = {n: m[:, i] for i, n in enumerate(names)}
         build.assign(p.lo, w)
         parts.setdefault(p.part if p.slot is None else f"{p.part}.{p.slot}", []).append(p.lo)     # (an item's: "<part>.<slot>", the wardrobe's handle)
     out = []

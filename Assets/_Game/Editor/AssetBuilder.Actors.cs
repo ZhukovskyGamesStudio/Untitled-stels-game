@@ -75,8 +75,9 @@ namespace Stealth.EditorTools
                 // no motor hum of the old guard: its own voice says what it does (GuardSounds)
                 foreach (var loop in go.GetComponents<Stealth.Audio.LoopSound>())
                 {
-                    if (loop.Source != null) Object.DestroyImmediate(loop.Source, true);
-                    Object.DestroyImmediate(loop, true);
+                    var source = loop.Source;
+                    Object.DestroyImmediate(loop, true); // first: it requires its source, which could not go before it
+                    if (source != null) Object.DestroyImmediate(source, true);
                 }
                 // its own voice: charging on its dock, walking its rounds, chasing (GuardSounds)
                 var voice = Child(go.transform, "GuardVoice", new Vector3(0f, 1.6f, 0f));
@@ -90,7 +91,7 @@ namespace Stealth.EditorTools
             });
             Robot(RobotKind.Listener, RobotPrefabs + "/RobotListener.prefab", () => MobileRobot("RobotListener", "robot_listener", "ListenerBody", 0.55f, new Vector3(0, 1.2f, 0f), ripple, (s, t, anim) =>
             {
-                s.HasEyes = false; s.HearingMultiplier = 1.6f;
+                s.HasEyes = false; s.HearingMultiplier = 1.6f; s.HearingSpeed = 0.25f; // hears far, makes sure slowly
                 t.CanUseStairs = false; // wheels
                 t.PatrolSpeed = 1.5f; t.InvestigateSpeed = 3.2f; t.ChaseSpeed = 4.5f; t.LoseTargetAfter = 3f;
             }));
@@ -99,6 +100,7 @@ namespace Stealth.EditorTools
                 anim.Lean = 14f;
                 s.ViewDistance = 11f; s.ViewAngle = 120f; s.EyePitch = 35f; s.HearingMultiplier = 0.5f; // looks down-forward
                 t.HoverHeight = 2.1f; t.AlarmOnDetect = true;
+                t.AttacksPerCharge = 1; t.RechargeTime = 10f; // one net: thrown, the alarm, off to a charging dock for a new one
                 t.PatrolSpeed = 2.6f; t.InvestigateSpeed = 3.6f; t.ChaseSpeed = 4.7f; t.AttackRange = 1.4f;
             }));
             Robot(RobotKind.Thumper, RobotPrefabs + "/RobotThumper.prefab", () => MobileRobot("RobotThumper", "robot_thumper", "ThumperBody", 0.7f, new Vector3(0, 0.3f, 0.8f), ripple, (s, t, anim) =>
@@ -164,6 +166,7 @@ namespace Stealth.EditorTools
                     s.LidarRange = 6f; s.LidarHeight = 0.22f; s.LidarTurnSpeed = 140f; s.LidarRate = 15f;
                     t.CanUseStairs = false; // wheels
                     t.PatrolSpeed = 1.4f; t.InvestigateSpeed = 2.2f; t.ChaseSpeed = 3.1f; t.AttackRange = 1.3f;
+                    t.Role = RobotRole.Mopper; t.RolePeriod = 6f; t.RoleRadius = 1.4f; t.RoleDuration = 35f;
                 });
                 var rc = go.GetComponent<RobotController>();
                 var lidar = go.AddComponent<RobotLidar>();
@@ -171,8 +174,11 @@ namespace Stealth.EditorTools
                 lidar.Head = Find(go, "AccentLidar");
                 lidar.Line = Beam(go, "LidarBeam", 0.025f);
                 rc.Lidar = lidar;
+                rc.PatchPrefab = BuildPatch("GooPuddle", Stealth.Player.HazardKind.Goo); // the cleaner leaves sticky goo behind it
                 return go;
             });
+            var gooPatch = BuildPatch("GooPuddle", Stealth.Player.HazardKind.Goo);
+            BuildDangerRobots(Robot, ripple, gooPatch, BuildPatch("SmokeCloud", Stealth.Player.HazardKind.Smoke), BuildPatch("GasCloud", Stealth.Player.HazardKind.Gas));
             Robot(RobotKind.Turret, RobotPrefabs + "/RobotTurret.prefab", () => Device<SentryTurret>("RobotTurret", "robot_turret", "TurretBody", false, false, (root, t) =>
             {
                 t.Profile = Profile<TurretProfile>("RobotTurret", p => p.ForgetRate = 0.6f);
@@ -410,6 +416,7 @@ namespace Stealth.EditorTools
             pc.BodyRenderers = model.GetComponentsInChildren<Renderer>(true);
             pc.Voice = AddVoice(root.transform);
             pc.Voice.Owner = pc;
+            AddHeldViews(root);
             return root;
         }
 

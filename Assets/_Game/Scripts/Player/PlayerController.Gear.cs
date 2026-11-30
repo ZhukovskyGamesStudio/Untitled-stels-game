@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Stealth.Configs;
 using Stealth.Game;
 using Stealth.Items;
@@ -122,10 +123,50 @@ namespace Stealth.Player
             var inv = GetComponent<PlayerInventory>();
             if (inv != null && inv.Carries(ItemCatalog.Boots)) return;
             GameManager.Instance?.NoteFallServer(this);
-            HitServer(transform.position + Vector3.down);
+            HitServer(transform.position + Vector3.down, DownCause.Self);
         }
 
         bool m_PickingView;
+        float m_BoardingSeen = -1f, m_BoardAskedAt = -10f;
+        static readonly List<int> s_TeamSlots = new();
+
+        /// <summary>
+        /// Owner, the start screen's last moment (<see cref="GameManager.Boarding"/>): the figure runs by itself round the
+        /// car's nose to its seat's door (<see cref="PickingRules.BoardingTarget"/>; the row's order — the seats' order, a
+        /// moment after the one before it) and asks to get in there. False when it is not running (then the usual input).
+        /// </summary>
+        bool BoardingInput(out PlayerInputState input)
+        {
+            input = default;
+            var gm = GameManager.Instance;
+            var car = Vehicles.Car.Active;
+            if (gm == null || !gm.Picking || !gm.Boarding || car == null || SeatIndex >= 0 || Downed)
+            {
+                m_BoardingSeen = -1f;
+                return false;
+            }
+            if (m_BoardingSeen < 0f) m_BoardingSeen = Time.time;
+            s_TeamSlots.Clear();
+            foreach (var p in All) if (p.IsSpawned) s_TeamSlots.Add(PlayerLooks.SlotOf(p.ClientId));
+            int index = PickingRules.RowIndex(PlayerLooks.SlotOf(ClientId), s_TeamSlots);
+            if (Time.time - m_BoardingSeen < index * PickingRules.BoardingStagger) return true; // its turn comes a moment later
+            int seat = PickingRules.SeatOf(index, s_TeamSlots.Count, PickingRules.SeatsOf(car));
+            var door = car.ExitPoint(seat);
+            var toDoor = door - transform.position;
+            toDoor.y = 0f;
+            if (toDoor.magnitude < PickingRules.DoorReach)
+            {
+                // at the door: in (asked again if the word got lost or the seat was taken a moment ago)
+                if (Time.time - m_BoardAskedAt > 1f) { m_BoardAskedAt = Time.time; Link.SendUse(Stealth.Level.UseKind.CarSeat, seat); }
+                return true;
+            }
+            var to = PickingRules.BoardingTarget(transform.position, car.transform.position, car.transform.rotation, door) - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude > 1e-4f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(to), 720f * Time.deltaTime);
+            input = new PlayerInputState { Move = Vector2.up, Sprint = true };
+            return true;
+        }
 
         /// <summary>Owner, on the start screen: the camera stands before the row of the team and looks at it.</summary>
         void ShowPickingView()
@@ -142,7 +183,7 @@ namespace Stealth.Player
         {
             float scale = GearRules.SlowNow(m_LandSlow, Time.time - m_LandedAt, Gear.FallSlowSeconds);
             if (Caffeinated) scale *= Gear.CoffeeMoveScale;
-            Motor.SpeedScale = scale;
+            Motor.SpeedScale = scale * AilmentSpeed;
             Rush = UI.RushRules.Strength(Caffeinated, Motor.HorizontalSpeed, Motor.WalkSpeed);
             Motor.FovBoost = Rush * UI.RushRules.FovKick;
         }

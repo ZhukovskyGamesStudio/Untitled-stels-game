@@ -8,6 +8,8 @@ namespace Stealth.UI
     public struct PromptContext
     {
         public bool Downed, MenuOpen, CursorMode, Cracking;
+        /// <summary>Caught in a drone's net: E tears out of it.</summary>
+        public bool Netted;
         public int Hp;
         public bool CanGetUp;
         /// <summary>Knocked out and looking through a teammate's eyes.</summary>
@@ -62,6 +64,32 @@ namespace Stealth.UI
     }
 
     /// <summary>The glyph in the middle of the screen: a dot, or what the thing in front of you is for.</summary>
+    /// <summary>Small rules of the HUD (pure).</summary>
+    public static class HudRules
+    {
+        /// <summary>The colour of a danger zone on the HUD and the map: green, yellow, red.</summary>
+        public static Color ZoneColor(Level.DangerZone zone) => zone switch
+        {
+            Level.DangerZone.Red => UiPalette.Stamp,
+            Level.DangerZone.Yellow => UiPalette.MarkYellow,
+            _ => UiPalette.MarkGreen,
+        };
+    }
+
+    /// <summary>What a knocked-out player reads on the screen (pure): where they are held.</summary>
+    public static class DownedRules
+    {
+        public static string Key(Player.CaptiveKind kind) => kind switch
+        {
+            Player.CaptiveKind.Carried => "hud.carried",
+            Player.CaptiveKind.Prison => "hud.prison",
+            Player.CaptiveKind.Cocoon => "hud.cocoon",
+            Player.CaptiveKind.Ward => "hud.ward",
+            Player.CaptiveKind.Lair => "hud.lair",
+            _ => "hud.out_cold",
+        };
+    }
+
     public enum ReticleIcon { Dot, Hand, Lock, Key, Hack, Revive, Heal, Search, Seat, Fuel, Terminal, Craft, Lever, Safe, Crate, Door, Vent }
 
     /// <summary>The reticle this frame: hidden (hands out, lying, in a menu), its glyph, dimmed when it can't be used now, the hold progress.</summary>
@@ -242,10 +270,11 @@ namespace Stealth.UI
 
         public static ReticleIcon IconOf(Level.UseKind kind) => kind switch
         {
-            Level.UseKind.Crate => ReticleIcon.Crate,
+            Level.UseKind.Crate or Level.UseKind.Mimic => ReticleIcon.Crate, // (a mimic passes for a crate)
             Level.UseKind.MedTable => ReticleIcon.Heal,
             Level.UseKind.Workbench => ReticleIcon.Craft,
             Level.UseKind.CarBench => ReticleIcon.Craft,
+            Level.UseKind.CarShelf => ReticleIcon.Crate, // (a place to keep things, like a crate)
             Level.UseKind.KeyDoor => ReticleIcon.Key,
             Level.UseKind.GateLever => ReticleIcon.Lever,
             Level.UseKind.CarSeat => ReticleIcon.Seat,
@@ -292,6 +321,7 @@ namespace Stealth.UI
                 else if (c.Hp > 0 && c.CanGetUp) into.Add(new Hint(K(GameAction.Jump), Loc.T("hint.get_up")));
                 return into;
             }
+            if (c.Netted) into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.struggle")));
             if (c.Cracking) return into; // the safe's own screen
             if (c.AtTerminal)
             {
@@ -374,12 +404,43 @@ namespace Stealth.UI
             for (int i = 0; i < max; i++) slots[i] = i < free ? -1 : hackedOldestFirst[hackedOldestFirst.Count - used + (i - free)];
             return slots;
         }
+
+        /// <summary>
+        /// The slots are on screen only in a house and only while the hacker's keyboard (or its upgrade) is in the hand:
+        /// without it there is nothing to hack robots with, and the counter is just noise.
+        /// </summary>
+        public static bool Shown(bool inHouse, bool keyboardInHand) => inHouse && keyboardInHand;
     }
 
     /// <summary>
-    /// The house's clock in the HUD (after Risk of Rain's difficulty timer): it counts up from the moment the team is in
-    /// the house and always shows when the next extra robot comes; the more have come, the redder it is — up to a point.
+    /// The top-left cards of the HUD (the house and its fuel, the clock, the tasks) are out of sight unless asked for: they
+    /// slide in from the left while TAB (<see cref="Player.GameAction.Hands"/>) is held and slide back when it is let go
+    /// (pure, unit tested).
     /// </summary>
+    public static class TabPanelRules
+    {
+        /// <summary>Seconds the cards take to slide all the way in or out.</summary>
+        public const float SlideSeconds = 0.22f;
+
+        /// <summary>
+        /// Out while TAB is held — knocked out, stunned, on a ladder, in the car or the sewer alike (the fuel and the tasks
+        /// matter there too) — but never over a menu, the run's start screen, the drive to the next house or the run's end.
+        /// </summary>
+        public static bool Open(bool tabHeld, bool menu, bool picking, bool driving, bool runOver) =>
+            tabHeld && !menu && !picking && !driving && !runOver;
+
+        /// <summary>How far out the cards are (0 hidden … 1 out) after <paramref name="dt"/> seconds of sliding towards <paramref name="open"/>.</summary>
+        public static float Step(float shown, bool open, float dt) =>
+            Mathf.MoveTowards(Mathf.Clamp01(shown), open ? 1f : 0f, dt / SlideSeconds);
+
+        /// <summary>The cards' x for how far out they are: eased out (quick, then settling), from <paramref name="hidden"/> to <paramref name="shownX"/>.</summary>
+        public static float X(float shown, float hidden, float shownX)
+        {
+            float t = 1f - Mathf.Clamp01(shown);
+            return Mathf.Lerp(hidden, shownX, 1f - t * t * t);
+        }
+    }
+
     /// <summary>The coffee's feel of speed (pure, unit tested): how strong the speed lines and the wider view are now.</summary>
     public static class RushRules
     {
@@ -419,6 +480,10 @@ namespace Stealth.UI
         }
     }
 
+    /// <summary>
+    /// The house's clock in the HUD (after Risk of Rain's difficulty timer): it counts up from the moment the team is in
+    /// the house and always shows when the next extra robot comes; the more have come, the redder it is — up to a point.
+    /// </summary>
     public static class HouseClockRules
     {
         /// <summary>"M:SS" of <paramref name="seconds"/> (whole seconds, never negative).</summary>
@@ -426,6 +491,24 @@ namespace Stealth.UI
         {
             int s = Mathf.Max(0, Mathf.FloorToInt(seconds));
             return $"{s / 60}:{s % 60:00}";
+        }
+
+        /// <summary>The shortest step between the clock bar's ticks, seconds (it doubles while there would be too many).</summary>
+        public const float TickStep = 30f;
+
+        /// <summary>
+        /// The clock bar's scale: a tick every step of the house's clock between the last extra robot (<paramref name="from"/>)
+        /// and the next (<paramref name="to"/>), as fractions of the bar; the step is <see cref="TickStep"/> doubled until at
+        /// most <paramref name="most"/> ticks fit. None when no robot is coming (<paramref name="to"/> &lt; 0).
+        /// </summary>
+        public static void Ticks(float from, float to, int most, System.Collections.Generic.List<float> into)
+        {
+            into.Clear();
+            float span = to - from;
+            if (to < 0f || span <= 1f || most <= 0) return;
+            float step = TickStep;
+            while (Mathf.Ceil(span / step) - 1f > most) step *= 2f;
+            for (float t = step; t < span - 0.5f; t += step) into.Add(t / span);
         }
 
         /// <summary>How hot the clock is, 0..1: the share of <paramref name="hottestAt"/> reinforcements already come (capped).</summary>

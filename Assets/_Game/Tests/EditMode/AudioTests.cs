@@ -111,6 +111,15 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheSewersSquelchIsHalfAStep()
+        {
+            var mix = new AudioMix();
+            Assert.AreEqual(0.5f, AudioRules.SurfaceVolume(StepSurface.Wet, mix), 1e-4f);
+            Assert.AreEqual(1f, AudioRules.SurfaceVolume(StepSurface.Concrete, mix));
+            Assert.AreEqual(StepSurface.Wet, StepSurfaces.OfMaterial("SewerConcrete"), "the sewer floor is the wet one");
+        }
+
+        [Test]
         public void DetectorsBeepWhenTheyNoticeAndWhenTheyGiveUp()
         {
             Assert.AreEqual(0, AudioRules.AlertLevel(0.1f, false, false));
@@ -218,6 +227,14 @@ namespace Stealth.Tests
             Assert.AreEqual(RobotVoice.None, AudioRules.Voice(RobotState.Patrol, RobotState.Investigate), "checking a noise is silent");
             Assert.AreEqual(RobotVoice.Eliminated, AudioRules.Voice(RobotState.Chase, RobotState.Patrol), "target knocked down");
             Assert.AreEqual(RobotVoice.None, AudioRules.Voice(RobotState.Alerted, RobotState.Alerted));
+        }
+
+        [Test]
+        public void TheSalesmanNeverCallsOutAnIntruder()
+        {
+            Assert.AreEqual(RobotVoice.None, AudioRules.Voice(Stealth.Level.RobotKind.Salesman, RobotState.Patrol, RobotState.Alerted));
+            Assert.AreEqual(RobotVoice.None, AudioRules.Voice(Stealth.Level.RobotKind.Salesman, RobotState.Alerted, RobotState.Chase));
+            Assert.AreEqual(RobotVoice.Spotted, AudioRules.Voice(Stealth.Level.RobotKind.Guard, RobotState.Patrol, RobotState.Alerted), "the guards still do");
         }
     }
 }

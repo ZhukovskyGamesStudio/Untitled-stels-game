@@ -291,10 +291,10 @@ namespace Stealth.Audio
                 if (p.Pose == Stealth.Player.BodyPose.Ladder)
                 {
                     // on a ladder: a boot on the rung as the climber's foot gets there, the soft pat of a hand as it
-                    // closes on its own — by the body's own take, not by the metres (softer on the way down)
-                    float phase = p.ClimbPhase;
+                    // closes on its own — by where the body's limbs are on the rungs (softer on the way down)
+                    float phase = p.ClimbFeet;
                     if (!w.Climbing) { w.Climb = phase; w.Climbing = true; }
-                    var (feet, hands) = Stealth.Player.HumanMath.ClimbContacts(w.Climb, phase);
+                    var (feet, hands) = Stealth.Player.ClimbRules.Contacts(w.Climb, phase, p.BodySize);
                     float way = phase < w.Climb ? m_Mix.LadderDown : 1f;
                     w.Climb = phase;
                     for (; feet > 0; feet--)
@@ -311,7 +311,8 @@ namespace Stealth.Audio
                     case AirEvent.Jump: Sfx.At(Bank.Jump, pos, volume * 0.8f, Sfx.Group.Footsteps); break;
                     case AirEvent.Land:
                         Sfx.At(Bank.Land, pos, volume, Sfx.Group.Footsteps);
-                        Sfx.At(SoundBank.Any(Bank.Steps(StepSurfaces.At(pos))), pos, volume * 0.8f, Sfx.Group.Footsteps, 0.86f); // on what they came down
+                        var landedOn = StepSurfaces.At(pos);
+                        Sfx.At(SoundBank.Any(Bank.Steps(landedOn)), pos, volume * 0.8f * AudioRules.SurfaceVolume(landedOn, m_Mix), Sfx.Group.Footsteps, 0.86f); // on what they came down
                         w.NextStep = Time.time + 0.25f;
                         break;
                 }
@@ -321,7 +322,8 @@ namespace Stealth.Audio
                 if (float.IsInfinity(interval)) { w.NextStep = Mathf.Max(w.NextStep, Time.time + 0.12f); continue; }
                 if (Time.time < w.NextStep) continue;
                 w.NextStep = Time.time + interval;
-                Sfx.At(SoundBank.Any(Bank.Steps(StepSurfaces.At(pos))), pos, volume * AudioRules.StepVolume(speed, p.Crouching, m_Mix), Sfx.Group.Footsteps, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(0.92f, 1.08f));
+                var surface = StepSurfaces.At(pos);
+                Sfx.At(SoundBank.Any(Bank.Steps(surface)), pos, volume * AudioRules.StepVolume(speed, p.Crouching, m_Mix) * AudioRules.SurfaceVolume(surface, m_Mix), Sfx.Group.Footsteps, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(0.92f, 1.08f));
             }
             Prune(m_Players, PlayerController.All);
         }
@@ -441,7 +443,7 @@ namespace Stealth.Audio
                 return;
             }
             var state = robot.State;
-            var voice = AudioRules.Voice(w.Robot, state);
+            var voice = AudioRules.Voice(robot.Kind, w.Robot, state);
             w.Robot = state;
             var clip = voice switch
             {

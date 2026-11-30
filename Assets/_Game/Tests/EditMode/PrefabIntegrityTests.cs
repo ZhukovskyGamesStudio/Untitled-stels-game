@@ -27,6 +27,12 @@ namespace Stealth.Tests
         static readonly HashSet<string> Optional = new()
         {
             "SecurityCamera.Status.Light",  // the spot light shows the camera's status instead
+            "HumanRig.OwnSkin",             // only an older person (head and hands in one part): a newer one's head is a part of its own
+            "RobotController.PatchPrefab",  // only the robots that leave goo, smoke or gas
+            "RobotController.Tracer",       // only the robot with a gun
+            "RobotController.Muzzle",
+            "HazardView.Body",              // a puddle has a body, a cloud has particles
+            "HazardView.Cloud",
             "GameNetwork.SteamTransport",
             "CheatPanel.Items.Array.data[0]", "CheatPanel.Items.Array.data[1]", "CheatPanel.Items.Array.data[2]", "CheatPanel.Items.Array.data[3]",
             "CheatPanel.Items.Array.data[4]", "CheatPanel.Items.Array.data[5]", "CheatPanel.Items.Array.data[6]", "CheatPanel.Items.Array.data[7]", // (no buttons for the old tetris pieces)
@@ -49,6 +55,7 @@ namespace Stealth.Tests
             "LiftButton.Cab",                // a call button on a landing is not in the cab
             "AutoDoor.Number",               // only a flat's entry door carries its number
             "PropVariants.Frame",            // only shelves swap their books for a style's own model
+            "VoicePlayback.Owner",           // the relay's loudspeaker plays a voice that is nobody's own
         };
 
         static IEnumerable<string> AllPrefabPaths() =>
@@ -187,6 +194,79 @@ namespace Stealth.Tests
             finally
             {
                 EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        /// <summary>
+        /// Every robot and device, hacked any way (the state comes the same to every peer): its own hum goes quiet, and comes
+        /// back when it wakes; and every sound source on it belongs to something that falls silent while it is hacked (its
+        /// loop, a guard's voice loop, a relay's loudspeaker) — a new sound on a robot cannot go on humming after a hack.
+        /// </summary>
+        [Test]
+        public void EveryRobotAndDeviceFallsSilentWhenHacked()
+        {
+            int robots = 0;
+            var folders = new[] { "Assets/_Game/Prefabs/Robots", "Assets/_Game/Prefabs/Sensors" };
+            foreach (var path in AssetDatabase.FindAssets("t:Prefab", folders).Select(AssetDatabase.GUIDToAssetPath))
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null || prefab.GetComponent<Detector>() == null) continue;
+                var loops = prefab.GetComponentsInChildren<Stealth.Audio.LoopSound>(true);
+                var owned = new HashSet<AudioSource>(loops.Select(l => l.Source));
+                foreach (var g in prefab.GetComponentsInChildren<Stealth.Audio.GuardSounds>(true)) owned.Add(g.Source);
+                foreach (var v in prefab.GetComponentsInChildren<Stealth.Audio.VoicePlayback>(true)) owned.Add(v.Source);
+                foreach (var source in prefab.GetComponentsInChildren<AudioSource>(true))
+                    Assert.IsTrue(owned.Contains(source), $"{path}: {source.name}'s sound is nobody's — it would play on after a hack");
+
+                var go = Object.Instantiate(prefab);
+                try
+                {
+                    var detector = go.GetComponent<Detector>();
+                    var mine = go.GetComponentsInChildren<Stealth.Audio.LoopSound>(true);
+                    var state = DetectorSnapshot.Initial;
+                    state.Hacked = true;
+                    detector.ApplyReplicated(state);
+                    foreach (var loop in mine) Assert.IsFalse(loop.On, $"{path}: hacked, {loop.name} still hums");
+                    state.Hacked = false;
+                    detector.ApplyReplicated(state);
+                    foreach (var loop in mine) Assert.IsTrue(loop.On, $"{path}: awake again, {loop.name} hums again");
+                    robots++;
+                }
+                finally { Object.DestroyImmediate(go); }
+            }
+            Assert.Greater(robots, 20, "every robot and device was looked at");
+        }
+
+        /// <summary>
+        /// The car's three shelves (the trunk upgrade): each a shelf of its own number with its grid's corner on its board's
+        /// top — the grid runs along the board and lies within it, clear of its ends — and a piece for every cell.
+        /// </summary>
+        [Test]
+        public void TheCarsShelvesLieOnTheirBoards()
+        {
+            var car = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Vehicles/Car.prefab");
+            Assert.IsNotNull(car);
+            var shelves = car.GetComponentsInChildren<Stealth.Vehicles.CarShelf>(true).OrderBy(s => s.Number).ToArray();
+            Assert.AreEqual(Stealth.Vehicles.CarShelves.Count, shelves.Length, "a shelf per trunk level");
+            var grid = Stealth.Vehicles.CarShelves.GridSize;
+            for (int i = 0; i < shelves.Length; i++)
+            {
+                var shelf = shelves[i];
+                Assert.AreEqual(i, shelf.Number);
+                Assert.IsNotNull(shelf.Board, $"shelf {i}: its board");
+                Assert.AreEqual(Stealth.Vehicles.CarShelves.Columns * Stealth.Vehicles.CarShelves.Rows, shelf.Pieces.Length, $"shelf {i}: a piece per cell");
+                var board = shelf.GetComponentsInChildren<MeshFilter>(true).First(f => f.name.Contains($"Shelf{i + 1}_Board"));
+                var b = board.sharedMesh.bounds;
+                // the grid's far corners in the board mesh's own space: on its top, within its length and depth
+                foreach (var corner in new[] { Vector3.zero, new Vector3(grid.x, 0f, 0f), new Vector3(0f, 0f, -grid.y), new Vector3(grid.x, 0f, -grid.y) })
+                {
+                    var p = board.transform.InverseTransformPoint(shelf.Board.TransformPoint(corner));
+                    var lo = b.min - Vector3.one * 0.01f;
+                    var hi = b.max + Vector3.one * 0.01f;
+                    Assert.IsTrue(p.x >= lo.x && p.x <= hi.x && p.y >= lo.y && p.y <= hi.y && p.z >= lo.z && p.z <= hi.z,
+                        $"shelf {i}: the grid's corner {corner} lies off its board ({p} not in {b})");
+                }
+                Assert.AreEqual(0f, Vector3.Dot(shelf.Board.up, Vector3.up) - 1f, 1e-3f, $"shelf {i}: the grid lies flat");
             }
         }
     }

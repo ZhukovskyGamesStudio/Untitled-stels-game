@@ -17,7 +17,7 @@ description: "Звук USG: откуда звуки (CC0-записи, recorded.
 
 ## Звук роботов
 
-**Звук роботов**: у каждого вида свой мотор (`AssetBuilder.MotorFor`) и высота голоса (`AudioRules.VoicePitch`); шаги шагающих — по
+**Звук роботов**: у каждого вида свой мотор (`AssetBuilder.MotorFor`) и высота голоса (`AudioRules.VoicePitch`); реплики охраны («Обнаружен нарушитель», «Веду преследование»…) — `AudioRules.Voice(вид, было, стало)`: у торговца (`Salesman`) их нет совсем (`AudioTests.TheSalesmanNeverCallsOutAnIntruder`); шаги шагающих — по
 касанию ступни (`ProceduralLegs.FootDown` → `AudioDirector.OnFootDown`: охранник, ищейка, паук — свои клипы); всё, что звучит через
 перекрытия, глохнет (`AudioDirector.Muffle` → `AudioRules.FloorFactor`, `AudioMix.ThroughFloor`; петли `LoopSound` тоже).
 Шагов нет у сидящего в машине и на лестнице. Короткие звуки предзагружаются со сценой (`AssetBuilder.Audio`: иначе плеер не создавал FMOD-звук). Громкость из настроек применяется сразу (вес кроссфейда отдельно от громкости), фон исследования тихий (`AudioMix.ExploreMusic`),
@@ -32,7 +32,7 @@ description: "Звук USG: откуда звуки (CC0-записи, recorded.
 ## Шаги и лестница
 
 **Шаги по поверхностям** — `StepSurfaces` (бетон, плитка, дерево, мягкое — линолеум и резина, ковёр, металл, мокрое — канализация): луч вниз, на полу дома — отделка комнаты (`StyleDecor.FloorMaterial`), на лестнице — её конструкция, в коробах — металл; по четыре клипа на поверхность, все одинаковой громкости; роботам поверхность безразлична (`FootstepNoise`).
-**Лестница звучит по телу**: ботинок по перекладине — в момент, когда ступня лазающего на неё встала, мягкий хлопок ладони — когда рука сомкнулась на своей (`HumanMath.ClimbContacts` по фазе дубля Climb: ступня — на 0,25 и 0,75 цикла, рука напротив — на 0,31 и 0,81; вниз — те же моменты, дубль идёт назад; фаза — `HumanRig.ClimbPhase`: та самая скорость, с которой дубль играет аниматор, по кадрам, `PlayerController.ClimbPhase`; не по метрам — сглаживание скорости уводило звук от ноги на треть цикла); два набора клипов `SoundBank.LadderFoot/LadderHand` (`ladder_foot_0..3`, `ladder_hand_0..3` из `recorded.py`), громкости — `AudioMix.LadderFeet/LadderHands/LadderDown`; на месте — тишина; роботы по-прежнему слышат шум на каждой перекладине (`AudioRules.Rungs`, `NoiseSettings.LadderRadius`, владелец шлёт шум из `UpdateBodyPose`).
+**Лестница звучит по телу**: ботинок по перекладине — в момент, когда ступня лазающего на неё встала, мягкий хлопок ладони — когда рука сомкнулась на своей (`ClimbRules.Contacts` по высоте тела на лестнице: конечность звучит в момент, когда правило «рука за рукой» ставит её на перекладину — вверх и вниз); два набора клипов `SoundBank.LadderFoot/LadderHand` (`ladder_foot_0..3`, `ladder_hand_0..3` из `recorded.py`), громкости — `AudioMix.LadderFeet/LadderHands/LadderDown`; на месте — тишина; роботы по-прежнему слышат шум на каждой перекладине (`AudioRules.Rungs`, `NoiseSettings.LadderRadius`, владелец шлёт шум из `UpdateBodyPose`).
 
 ## Звуки людей
 
@@ -48,3 +48,8 @@ description: "Звук USG: откуда звуки (CC0-записи, recorded.
   голос в мире — `VoicePlayback` (ребёнок `Voice` префаба игрока: плоский клип × голос в `OnAudioFilterRead`, потом Low-pass/Echo/Reverb),
   маршрут — `VoiceHub` (сервер делает шум `NoiseSystem.EmitServer` по сырому уровню и пересылает), сеть — `Net/VoiceNet` (named messages, Unreliable);
   настройки — `Data/Config/Audio` → `Voice`, выбор игрока — `VoicePrefs` (вторая колонка страницы настроек), кнопка — `GameAction.PushToTalk` (CapsLock).
+- Ретранслятор (`LureRelay`) играет настоящие слова игроков: пока в доме есть ретранслятор (`VoiceHub.RememberServer`), сервер
+  держит в памяти последние секунды речи каждого (`VoiceMemory`, кадры как пришли; очищается в начале дома), на зов берёт 0.8–2.5 с
+  речи игрока дальше `GameManager.LureNear` (ping — от его имени), шлёт всем одним надёжным сообщением `stealth.voice.lure`
+  (`VoicePacket.WriteLure`), каждый пир играет его в `VoicePlayback` ретранслятора (без владельца, + high-pass и distortion — «динамик»).
+  Никто не говорил — старый синтетический `LureCall`. Числа — `RelayProfile` (SnippetMin/Max, RememberSeconds, ForgetAfter).

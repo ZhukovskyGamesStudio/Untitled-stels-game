@@ -14,6 +14,51 @@ namespace Stealth.Tests
         static PromptContext Idle => new() { Playing = true };
 
         [Test]
+        public void TheHackCounterShowsOnlyWithTheKeyboardInTheHand()
+        {
+            Assert.IsTrue(HackSlotRules.Shown(inHouse: true, keyboardInHand: true));
+            Assert.IsFalse(HackSlotRules.Shown(inHouse: true, keyboardInHand: false), "nothing to hack robots with: no counter");
+            Assert.IsFalse(HackSlotRules.Shown(inHouse: false, keyboardInHand: true), "not in a house");
+        }
+
+        [Test]
+        public void TheTopLeftCardsSlideInOnlyWhileTabIsHeld()
+        {
+            Assert.IsTrue(TabPanelRules.Open(tabHeld: true, menu: false, picking: false, driving: false, runOver: false));
+            Assert.IsFalse(TabPanelRules.Open(false, false, false, false, false), "TAB let go: away");
+            Assert.IsFalse(TabPanelRules.Open(true, menu: true, false, false, false), "never over a menu");
+            Assert.IsFalse(TabPanelRules.Open(true, false, picking: true, false, false), "nor the start screen");
+            Assert.IsFalse(TabPanelRules.Open(true, false, false, driving: true, false), "nor the drive to the next house");
+            Assert.IsFalse(TabPanelRules.Open(true, false, false, false, runOver: true), "nor the run's end");
+            // it slides: all the way in SlideSeconds, eased out — quick at first, settling at the end
+            float shown = 0f;
+            int frames = 0;
+            while (shown < 1f && frames++ < 100) shown = TabPanelRules.Step(shown, true, 1f / 60f);
+            Assert.AreEqual(Mathf.CeilToInt(TabPanelRules.SlideSeconds * 60f), frames, 1);
+            Assert.AreEqual(-340f, TabPanelRules.X(0f, -340f, 12f), 1e-3f, "hidden: past the edge");
+            Assert.AreEqual(12f, TabPanelRules.X(1f, -340f, 12f), 1e-3f, "out: where the builder put it");
+            Assert.Greater(TabPanelRules.X(0.5f, -340f, 12f), (12f - 340f) / 2f, "eased out: past half-way at half the time");
+            Assert.AreEqual(0.5f, TabPanelRules.Step(1f, false, TabPanelRules.SlideSeconds / 2f), 1e-4f, "and back the same way");
+        }
+
+        [Test]
+        public void TheClockBarIsAScaleOfTicks()
+        {
+            var ticks = new List<float>();
+            HouseClockRules.Ticks(0f, 120f, 8, ticks);
+            CollectionAssert.AreEqual(new[] { 0.25f, 0.5f, 0.75f }, ticks, "a tick every 30 s of the clock");
+            HouseClockRules.Ticks(249f, 463f + 249f, 8, ticks);
+            Assert.AreEqual(7, ticks.Count, "a long wait: a tick a minute, never crowded");
+            Assert.AreEqual(60f / 463f, ticks[0], 1e-4f);
+            for (int i = 1; i < ticks.Count; i++) Assert.Greater(ticks[i], ticks[i - 1]);
+            Assert.Less(ticks[ticks.Count - 1], 1f);
+            HouseClockRules.Ticks(0f, -1f, 8, ticks);
+            Assert.AreEqual(0, ticks.Count, "no more robots coming: no scale");
+            HouseClockRules.Ticks(0f, 4000f, 8, ticks);
+            Assert.LessOrEqual(ticks.Count, 8);
+        }
+
+        [Test]
         public void TheFuelBarShowsWhatEveryWayOnCosts()
         {
             var ticks = new List<(float at, bool reached, bool target)>();
@@ -358,6 +403,36 @@ namespace Stealth.Tests
             h.Done = true;
             Assert.IsTrue(ObjectiveRules.Step(h).Value.done);
             Assert.IsNull(ObjectiveRules.Step(default), "no job, no line");
+        }
+
+        [Test]
+        public void ABlueprintShowsEveryThingAndItsResultApart()
+        {
+            // a 3 x 2 blueprint (cells of 32): four things and the result, all on the sheet
+            float w = 3 * 32f - 16f, h = 2 * 32f - 16f;
+            for (int things = 1; things <= 6; things++)
+            {
+                int n = things + 1;
+                var (columns, rows, size) = BlueprintLayout.Fit(n, w, h, 3f, 26f);
+                Assert.GreaterOrEqual(columns * rows, n, "a place for each");
+                Assert.LessOrEqual(columns * size + (columns - 1) * 3f, w + 1e-3f, $"{things} things: across the sheet");
+                Assert.LessOrEqual(rows * size + (rows - 1) * 3f, h + 1e-3f, $"{things} things: down the sheet");
+                Assert.Greater(size, 8f, "big enough to tell");
+                var places = new System.Collections.Generic.HashSet<Vector2Int>();
+                for (int i = 0; i < n; i++) Assert.IsTrue(places.Add(BlueprintLayout.Place(i, n, columns, rows)), "no two in one place");
+                Assert.AreEqual(new Vector2Int(columns - 1, rows - 1), BlueprintLayout.Place(n - 1, n, columns, rows), "the result: bottom right");
+            }
+            // the sheet turned upright: the same things, the grid turned
+            var (c2, r2, _) = BlueprintLayout.Fit(5, h, w, 3f, 26f);
+            Assert.GreaterOrEqual(r2, c2);
+        }
+
+        [Test]
+        public void TheHandKeyIsRSharedOnlyWithRotateAndRestart()
+        {
+            Controls.ResetToDefaults();
+            Assert.AreEqual(Controls.Get(GameAction.Rotate), Controls.Get(GameAction.UseHand), "R");
+            Assert.IsFalse(Controls.Conflicts(GameAction.UseHand, out var other), $"no clash (but {other})");
         }
     }
 }

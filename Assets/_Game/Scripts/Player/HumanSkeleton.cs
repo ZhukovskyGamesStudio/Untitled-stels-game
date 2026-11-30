@@ -86,6 +86,27 @@ namespace Stealth.Player
         /// </summary>
         public const float ArmTwist = 1f, LegTwist = 0f;
 
+        /// <summary>
+        /// The forearm's twist bones (forearm_twist.1…3.L/R, the forearm bone's children; Tools/Blender/humanlib/arm.py):
+        /// how much of the forearm's turn about its length each takes back. The Avatar (and the takes) turn the forearm
+        /// bone whole, elbow and all; a real forearm turns at the wrist and not at the elbow — the skin by the elbow is
+        /// on the first of them (it stays), then two thirds and one third; the skin by the wrist is the forearm bone's.
+        /// </summary>
+        public static readonly float[] ForearmUntwist = { 1f, 2f / 3f, 1f / 3f };
+        public const string ForearmTwistBone = "forearm_twist.";
+
+        /// <summary>
+        /// The helper bone at each arm's joint (upper_arm_half.L/R, the collar bone's child lying as the upper arm does;
+        /// Tools/Blender/humanlib/trunk.py): it turns this share of the upper arm's turn, and the skin and the cloth
+        /// between the trunk and the arm go with it — blended straight between a trunk that stays and an arm raised
+        /// overhead they are wrung to a neck.
+        /// </summary>
+        public const float ArmHalfShare = 0.5f;
+        public const string ArmHalfBone = "upper_arm_half.";
+
+        /// <summary>A bone the rig sets itself after the animation (not the takes', not the Avatar's).</summary>
+        public static bool IsHelper(string bone) => bone.StartsWith(ForearmTwistBone) || bone.StartsWith(ArmHalfBone);
+
         /// <summary>The world direction a bone points in the T-pose: <paramref name="outward"/> is its side, flat (arms).</summary>
         public static Vector3 Direction(Aim aim, Vector3 outward) => aim switch
         {
@@ -110,7 +131,9 @@ namespace Stealth.Player
         /// 1.8 m tall): the right hand raised before the chest, the forearm ahead (the elbow lower, by the side) — where the
         /// thing is seen.
         /// </summary>
-        public static readonly Vector3 Carry = new(0.19f, 1.2f, 0.4f), CarryElbow = new(0.3f, 0.95f, -0.02f);
+        public static readonly Vector3 Carry = new(0.14f, 1.2f, 0.38f), CarryElbow = new(0.5f, 1.02f, 0.1f);
+        // (the elbow out to the side, the hand nearer the middle: the forearm comes to the fist across the body, along the
+        // hand — with the elbow by the side and the forearm ahead the wrist was bent sideways at a right angle)
 
         /// <summary>
         /// A carrying point (<see cref="Carry"/>, <see cref="CarryElbow"/> — given for a standing body) for the chest where
@@ -138,6 +161,21 @@ namespace Stealth.Player
         /// The elbows' IK hint on the wheel, from the chest in the body's space (x out to the elbow's side, y up, z forward;
         /// metres for the model's own size): low and a little out, the forearms reaching up to the rim.
         /// </summary>
+        /// <summary>
+        /// The owner's own view, in the frame of the held thing's anchor (+Z ahead, the grip at its origin; metres for a
+        /// person of scale 1): about where the wrist is from the grip (the animator's IK aims there; HumanRig.HoldInView
+        /// then puts the grip on the anchor exactly) and where the elbow leans — down, out and back to the body.
+        /// </summary>
+        public static readonly Vector3 GripToWrist = new(0.015f, -0.02f, -0.1f), GripElbow = new(0.16f, -0.3f, -0.34f);
+
+        /// <summary>
+        /// The owner's own view: where the elbow is from the wrist, in the anchor's frame (a forearm long: to the side the
+        /// forearm comes from, down and back to the body) — and how far the shoulder goes after an arm that would otherwise
+        /// be stretched straight past the camera, metres.
+        /// </summary>
+        public static readonly Vector3 GripElbowFromWrist = new(0.18f, -0.14f, -0.1f);
+        public const float GripShoulderReach = 0.2f;
+
         public static readonly Vector3 WheelElbow = new(0.3f, -0.32f, 0.12f);
 
         /// <summary>

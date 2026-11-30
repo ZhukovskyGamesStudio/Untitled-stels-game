@@ -80,39 +80,18 @@ def _limb_rot(a, b):
 
 
 def torso(p, b: Build):
-    """Pelvis to the base of the neck, with the shoulder girdle. p is mirrored (x >= 0)."""
-    k = 0.035 + 0.02 * b.soft
-    d = ell(p, (0, 0.012, 0.965), (0.150 * b.hips, 0.098 * b.hips, 0.108))                    # the pelvis
-    d = smin(d, ell(p, (0.074, 0.052, 0.930), (0.076 * b.hips, 0.070 * b.hips, 0.088)), k + 0.01)     # the seat
-    d = smin(d, ell(p, (0, -0.004 - 0.6 * b.belly, 1.09), (0.138 * b.waist, 0.092 * b.waist + 0.5 * b.belly, 0.130)), k + 0.015)   # the abdomen
-    d = smin(d, ell(p, (0, 0.002, 1.275), (0.150 * b.chest, 0.106 * b.chest, 0.165)), k)        # the rib cage
-    d = smin(d, ell(p, (0.076, -0.056 * b.chest, 1.318), (0.080, 0.024, 0.054)), 0.05)           # the chest muscles
-    if b.bust > 0:
-        d = smin(d, ell(p, (0.068, -0.060 * b.chest - 0.5 * b.bust, 1.292), (0.058, 0.022 + b.bust, 0.058)), 0.06)
-    d = smin(d, ell(p, (0.085, 0.070, 1.335), (0.070, 0.024, 0.090)), 0.05)                    # the shoulder blades
-    d = smin(d, ell(p, (0.128 * b.chest, 0.030, 1.235), (0.034, 0.058, 0.110)), 0.05)           # the lats
-    sh = _v(J["shoulder"][0] * b.shoulders, J["shoulder"][1], J["shoulder"][2])
-    d = smin(d, cone(p, (0.0, 0.034, 1.516), (sh[0] - 0.03, 0.026, 1.446), 0.040, 0.028), 0.05)  # the trapezius down to the shoulder
-    d = smin(d, cone(p, (0.02, -0.012, 1.462), (sh[0] - 0.035, 0.002, 1.454), 0.018, 0.018), 0.03)  # the collar bone
-    return d
+    """Pelvis to the base of the neck, with the shoulder girdle (p mirrored: x >= 0): humanlib/trunk.py — one volume by
+    its sections, the back's curves, the collar bones and the shoulder's slope."""
+    from . import trunk as T
+    return T.trunk(p, b)
 
 
 def arm(p, b: Build, hand=True):
-    """The left arm from the deltoid to the wrist (p is mirrored: x >= 0)."""
+    """The left arm from the deltoid to the wrist (p is mirrored: x >= 0): humanlib/arm.py — the shoulder's cap, the
+    biceps and the triceps, the elbow's bones, the forearm's drumstick, a flat wrist."""
+    from . import arm as A
     S = _v(J["shoulder"][0] * b.shoulders, J["shoulder"][1], J["shoulder"][2])
-    E, W = J["elbow"], J["wrist"]
-    g = b.limbs
-    k = 0.02 + 0.015 * b.soft
-    up, fo = _limb_rot(S, E), _limb_rot(E, W)
-    d = cone(p, S, E, 0.045 * g, 0.037 * g)
-    d = smin(d, ell(p, _along(S, E, 0.10, (0.004, 0.0, 0.002)), (0.045 * b.shoulders * g, 0.050 * g, 0.068), up), 0.035)   # the deltoid
-    d = smin(d, ell(p, _along(S, E, 0.52, (0.0, -0.016, 0.0)), (0.033 * g, 0.034 * g, 0.090), up), k + 0.01)       # the biceps
-    d = smin(d, ell(p, _along(S, E, 0.50, (0.0, 0.020, 0.0)), (0.034 * g, 0.032 * g, 0.100), up), k + 0.01)        # the triceps
-    d = smin(d, ell(p, E + _v(0.0, 0.010, 0.0), (0.040 * g, 0.043 * g, 0.045), up), k)                      # the elbow
-    d = smin(d, cone(p, E, _along(E, W, 0.45), 0.043 * g, 0.037 * g), k)
-    d = smin(d, ell(p, _along(E, W, 0.22, (0.006, -0.004, 0.0)), (0.046 * g, 0.042 * g, 0.085), fo), k)      # the forearm's belly
-    d = smin(d, cone(p, _along(E, W, 0.45), W, 0.037 * g, 0.0265), k)
-    return d
+    return A.sleeve(p, girth=b.limbs, shoulder=S, broad=b.shoulders)
 
 
 def leg(p, b: Build):
@@ -133,11 +112,9 @@ def leg(p, b: Build):
 
 
 def neck(p, b: Build):
-    d = cone(p, (0, 0.032, 1.440), (0, 0.014, 1.610), 0.064 * b.neck, 0.050 * b.neck)       # wider at its base, narrower under the jaw
-    d = smin(d, cone(p, (0.030, 0.000, 1.468), (0.048, 0.030, 1.565), 0.012, 0.014), 0.03)      # the muscle from the collar bone to behind the ear
-    if b.soft < 0.4:
-        d = smin(d, ell(p, (0, -0.030, 1.516), (0.011, 0.010, 0.016)), 0.025)                      # the larynx (a man's)
-    return d
+    """The neck with the trapezius' slopes (p mirrored: x >= 0): humanlib/trunk.py."""
+    from . import trunk as T
+    return T.neck(p, b)
 
 
 def body(p, b: Build):

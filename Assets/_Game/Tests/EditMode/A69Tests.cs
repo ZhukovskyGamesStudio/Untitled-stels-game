@@ -186,30 +186,40 @@ namespace Stealth.Tests
         [Test]
         public void FeetAndHandsOnALadderSoundAsTheClimbersOwnGetThere()
         {
-            // one cycle of the take: each foot once, each hand once, a foot first and the opposite hand right after it
-            Assert.AreEqual((2, 2), Stealth.Player.HumanMath.ClimbContacts(0f, 1f));
-            Assert.AreEqual((1, 0), Stealth.Player.HumanMath.ClimbContacts(0.2f, 0.28f), "the foot is on its rung…");
-            Assert.AreEqual((0, 1), Stealth.Player.HumanMath.ClimbContacts(0.28f, 0.35f), "…then the hand closes");
-            Assert.AreEqual((1, 1), Stealth.Player.HumanMath.ClimbContacts(0.7f, 0.85f), "the other pair, half a cycle on");
-            Assert.AreEqual((0, 0), Stealth.Player.HumanMath.ClimbContacts(0.4f, 0.6f), "between the steps: silence");
-            Assert.AreEqual((0, 0), Stealth.Player.HumanMath.ClimbContacts(0.3f, 0.3f), "hanging still is silent");
-            Assert.AreEqual((2, 2), Stealth.Player.HumanMath.ClimbContacts(1f, 0f), "the way down: the same moments, played back");
-            Assert.AreEqual((1, 0), Stealth.Player.HumanMath.ClimbContacts(-0.7f, -0.8f), "below where the climb began, too");
-            Assert.AreEqual((0, 0), Stealth.Player.HumanMath.ClimbContacts(0f, 9f), "another ladder: no drum roll");
-            // frame by frame nothing is lost and nothing doubles: 3 m of ladder is five cycles
-            float phase = 0f;
+            // two rungs of climb are a step of every limb: each foot lands once, each hand once
+            var R = Stealth.Player.ClimbRules.RungSpacing;
+            Assert.AreEqual((2, 2), Stealth.Player.ClimbRules.Contacts(0.01f, 0.01f + 2f * R));
+            Assert.AreEqual((2, 2), Stealth.Player.ClimbRules.Contacts(0.01f + 2f * R, 0.01f), "the way down: as many");
+            Assert.AreEqual((0, 0), Stealth.Player.ClimbRules.Contacts(0.3f, 0.3f), "hanging still is silent");
+            Assert.AreEqual((0, 0), Stealth.Player.ClimbRules.Contacts(0f, 9f), "another ladder: no drum roll");
+            // frame by frame nothing is lost and nothing doubles: 3 m of ladder is ten rungs
+            float at = 0.013f;
             int feet = 0, hands = 0;
             for (int frame = 0; frame < 300; frame++)
             {
-                float next = phase + Stealth.Player.HumanMath.ClimbCycles(Stealth.Player.HumanMath.ClimbRate(0.5f), 0.02f);
-                var (f, h) = Stealth.Player.HumanMath.ClimbContacts(phase, next);
+                float next = at + 0.01f;
+                var (f, h) = Stealth.Player.ClimbRules.Contacts(at, next);
+                Assert.LessOrEqual(f + h, 2, "a hand lands with the opposite foot at most");
                 feet += f;
                 hands += h;
-                phase = next;
+                at = next;
             }
-            Assert.AreEqual(3f / Stealth.Player.HumanMath.ClimbCycle, phase, 0.01f, "the take's own speed: a cycle every 0.6 m");
             Assert.AreEqual(10, feet, "a foot on a rung every 0.3 m");
             Assert.AreEqual(10, hands);
+            // a landing is the moment the rule puts the limb on its rung: just before it the limb is in the air
+            for (float y = 0f; y < 1.2f; y += 0.004f)
+            {
+                var (f, _) = Stealth.Player.ClimbRules.Contacts(y, y + 0.004f);
+                if (f == 0) continue;
+                bool landed = false;
+                foreach (int parity in new[] { 0, 1 })
+                {
+                    Stealth.Player.ClimbRules.Limb(y - 0.02f, Stealth.Player.ClimbRules.FeetOver, parity, out _, out float before);
+                    Stealth.Player.ClimbRules.Limb(y + 0.004f, Stealth.Player.ClimbRules.FeetOver, parity, out _, out float after);
+                    landed |= before > 0f && after == 0f;
+                }
+                Assert.IsTrue(landed, $"a foot's sound at {y:0.000} m with no foot coming down");
+            }
             Assert.Less(new Stealth.Configs.AudioMix().LadderHands, new Stealth.Configs.AudioMix().LadderFeet, "a hand is softer than a boot");
         }
 

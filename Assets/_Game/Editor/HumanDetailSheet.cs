@@ -205,7 +205,7 @@ namespace Stealth.EditorTools
                         rig.Pose(stance.Speed, stance.Crouch, false, 0f, stance.Sit, stance.Pose, stance.Climb, stance.Hold);
                         rig.Settle();
                         animator.SetFloat("Speed", stance.Speed);
-                        animator.SetFloat("ClimbSpeed", stance.Climb);
+                        animator.SetFloat("ClimbPhase", stance.Climb);
                         for (float s = 0f; s < stance.Time; s += 1f / 30f) animator.Update(1f / 30f);
                     }
 

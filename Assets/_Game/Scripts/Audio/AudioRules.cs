@@ -28,7 +28,7 @@ namespace Stealth.Audio
         public static MusicTrack ChooseMusic(bool inGame, float secondsSinceDanger, float chaseHold, bool levelMusic = true) =>
             !inGame ? MusicTrack.Menu : !levelMusic ? MusicTrack.None : secondsSinceDanger <= chaseHold ? MusicTrack.Chase : MusicTrack.Explore;
 
-        /// <summary>Rungs of a ladder are this far apart, metres: robots hear a noise on each (people hear the climber's own feet and hands: HumanMath.ClimbContacts).</summary>
+        /// <summary>Rungs of a ladder are this far apart, metres: robots hear a noise on each (people hear the climber's own feet and hands: ClimbRules.Contacts).</summary>
         public const float RungSpacing = 0.3f;
 
         /// <summary>
@@ -50,6 +50,9 @@ namespace Stealth.Audio
         public static float StepVolume(float speed, bool crouching, AudioMix mix) =>
             crouching ? mix.CrouchStep : speed >= mix.RunSpeed ? mix.RunStep : mix.WalkStep;
 
+        /// <summary>A step's loudness for what it lands on: the squelch of the wet sewer floor is quieter (<see cref="AudioMix.WetStep"/>).</summary>
+        public static float SurfaceVolume(StepSurface surface, AudioMix mix) => surface == StepSurface.Wet ? mix.WetStep : 1f;
+
         /// <summary>0 calm, 1 suspicious / investigating, 2 chasing / alarmed.</summary>
         public static int AlertLevel(float awareness, bool investigating, bool chasing) =>
             chasing || awareness >= 0.999f ? 2 : investigating || awareness >= 0.35f ? 1 : 0;
@@ -65,6 +68,13 @@ namespace Stealth.Audio
             : from == RobotState.Chase && to == RobotState.Investigate ? RobotVoice.Lost
             : from == RobotState.Chase && to == RobotState.Patrol ? RobotVoice.Eliminated // its target is lying on the floor
             : RobotVoice.None;
+
+        /// <summary>
+        /// A robot of this kind's voice line for a change of state: the guards' lines (<see cref="Voice(RobotState, RobotState)"/>)
+        /// for every kind but the salesman — a renegade that talks its own talk never calls out «Обнаружен нарушитель».
+        /// </summary>
+        public static RobotVoice Voice(Level.RobotKind kind, RobotState from, RobotState to) =>
+            kind == Level.RobotKind.Salesman ? RobotVoice.None : Voice(from, to);
 
         /// <summary>
         /// A camera noticing someone beeps: slow at first, faster and faster as its suspicion fills (a second apart

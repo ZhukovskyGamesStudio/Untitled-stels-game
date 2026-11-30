@@ -15,13 +15,16 @@ namespace Stealth.Player
     }
 
     /// <summary>
-    /// A rigged human shown in place of the player model (Tools/Blender/human.py; a humanoid Avatar on the common skeleton,
-    /// <see cref="HumanSkeleton"/>). Purely visual: <see cref="PlayerController"/> feeds it the speed, crouch, downed state,
-    /// what the body is busy with, the look pitch and whether the hand holds something every frame; it drives the
-    /// Animator's layers (<see cref="HumanLayers"/>: the legs, the upper body, the head, the right hand's grip), carries the
-    /// held thing in the right hand by IK (<see cref="OnIK"/>), and after the animation puts the feet on the floor, the held
-    /// thing in the palm and turns the head where the player looks. Its parts are named like the player model's
-    /// (Body…, Accent…, Eye…) so <see cref="PlayerLooks.Paint"/> colours them per player.
+    /// A rigged human shown in place of the player model (Tools/Blender/human.py; a humanoid Avatar on the
+    /// common skeleton, <see cref="HumanSkeleton"/>). Purely visual: <see cref="PlayerController"/> feeds it the speed,
+    /// crouch, downed state, what the body is busy with, the look pitch and whether the hand holds something every frame;
+    /// it drives the Animator's layers (<see cref="HumanLayers"/>: the legs, the upper body, the head, the right hand's
+    /// grip), carries the held thing in the right hand by IK (<see cref="OnIK"/>), and after the animation puts the feet
+    /// on the floor, the hands and feet on a ladder's real rungs (<see cref="ClimbRules"/>, <see cref="LimbIK"/>), the
+    /// held thing in the palm — or, in its owner's own view, the hand round the thing where the view holds it: the body
+    /// seen from the first person is this very model, nothing is made for the view apart — and turns the head where the
+    /// player looks. Its parts are named like the player model's (Body…, Accent…, Eye…) so
+    /// <see cref="PlayerLooks.Paint"/> colours them per player.
     /// </summary>
     public class HumanRig : MonoBehaviour
     {
@@ -46,12 +49,12 @@ namespace Stealth.Player
         [Tooltip("Where the chest's bone is when standing, in the body's space (metres for the model's own size; the builder measures it in the Idle take)")]
         public Vector3 ChestStanding = new(0f, 1.25f, 0f);
 
-        [Tooltip("The skin (head, neck, hands): the owner, looking out of the head, sees OwnSkin instead and this one is a shadow only")]
+        [Tooltip("The skin with the head on it: its owner, looking out of the head, sees a shadow of it only")]
         public SkinnedMeshRenderer Skin;
-        [Tooltip("The skin without the head and the neck, on the same bones (off but for the owner's own view)")]
+        [Tooltip("The head's skin is a part of its own (the arms are another) — nothing stands in for it in the own view")]
+        public bool HeadAlone;
+        [Tooltip("An older person's skin (head and hands in one part) without the head and the neck, on the same bones (off but for the owner's own view); none with HeadAlone")]
         public SkinnedMeshRenderer OwnSkin;
-        [Tooltip("The right arm in the first-person view, posed round a long thing / under a compact one (origin: the held thing's anchor)")]
-        public GameObject ViewFist, ViewCup;
 
         /// <summary>The held thing's anchor this rig carries in its right hand (another player's; null: nothing to place).</summary>
         [System.NonSerialized] public Transform Held;
@@ -61,9 +64,102 @@ namespace Stealth.Player
         /// his own chest, arms and legs under him, never the back of his own head). Null: where the animation has it.
         /// </summary>
         [System.NonSerialized] public Transform Eyes;
-        /// <summary>The owner's own view: the right arm is the view's own hand model just now — this body's is folded away.</summary>
-        [System.NonSerialized] public bool HideRightArm;
-        Transform m_ArmR;
+        /// <summary>
+        /// The owner's own view: where the view holds the hand's thing (its anchor before the eyes: +Z ahead, the grip at its
+        /// origin). The right hand goes to it and closes round it — the arm seen from the first person is the body's own.
+        /// Null: nothing in the view's hand.
+        /// </summary>
+        [System.NonSerialized] public Transform Grip;
+
+        struct Ladder { public Vector3 Rungs, Facing; public float Zero; public bool On; }
+        Ladder m_Ladder;
+        float m_OnLadder, m_ClimbFeet;
+
+        /// <summary>
+        /// On a ladder this frame (<see cref="OffLadder"/> when not): a point on its rungs' line, the way a climber faces
+        /// (flat), and the height of its rung zero — the rungs are <see cref="ClimbRules.RungSpacing"/> apart from there.
+        /// The take is played by the body's height and the hands and feet go onto the real rungs.
+        /// </summary>
+        public void OnLadder(Vector3 rungs, Vector3 facing, float rungZero) =>
+            m_Ladder = new Ladder { Rungs = rungs, Facing = facing.normalized, Zero = rungZero, On = true };
+
+        public void OffLadder() => m_Ladder.On = false;
+
+        /// <summary>A forearm and the bones that hold its skin back from its twist (<see cref="HumanSkeleton.ForearmUntwist"/>).</summary>
+        [System.Serializable]
+        public struct Forearm
+        {
+            public Transform Bone;
+            [Tooltip("The bone's turn in the rest pose (the builder reads it from the pose the meshes are bound in): its twist is counted from there")]
+            public Quaternion Rest;
+            [Tooltip("Along the forearm, in the bone's own axes")]
+            public Vector3 Axis;
+            public Transform[] Twists;
+            public Quaternion[] TwistsRest;
+        }
+
+        [Tooltip("The forearms with their twist bones (filled by the builder; none: a model without them)")]
+        public Forearm[] Forearms = new Forearm[0];
+
+        /// <summary>
+        /// After the animation and the IK: every forearm's twist bones turned back by their shares of the forearm's own
+        /// turn about its length — the hand turns at the wrist, the elbow's skin stays (not a stick wrung at the elbow).
+        /// </summary>
+        void UntwistForearms()
+        {
+            foreach (var f in Forearms)
+            {
+                if (f.Bone == null || f.Twists == null) continue;
+                var twist = LimbIK.Twist(Quaternion.Inverse(f.Rest) * f.Bone.localRotation, f.Axis);
+                for (int i = 0; i < f.Twists.Length && i < HumanSkeleton.ForearmUntwist.Length; i++)
+                    if (f.Twists[i] != null) f.Twists[i].localRotation = LimbIK.Untwist(twist, HumanSkeleton.ForearmUntwist[i]) * f.TwistsRest[i];
+            }
+        }
+
+        /// <summary>An upper arm and the helper bone that carries the shoulder's skin part of its way (<see cref="HumanSkeleton.ArmHalfShare"/>).</summary>
+        [System.Serializable]
+        public struct ArmRoot
+        {
+            public Transform Bone;
+            [Tooltip("The upper arm's turn in the rest pose (the builder reads it from the pose the meshes are bound in)")]
+            public Quaternion Rest;
+            public Transform Half;
+            public Quaternion HalfRest;
+        }
+
+        [Tooltip("The upper arms with their helper bones (filled by the builder; none: a model without them)")]
+        public ArmRoot[] ArmRoots = new ArmRoot[0];
+
+        /// <summary>After the animation and the IK: each arm's helper bone turned its share of the upper arm's turn.</summary>
+        void HalveArmRoots()
+        {
+            foreach (var a in ArmRoots)
+                if (a.Bone != null && a.Half != null)
+                    a.Half.localRotation = LimbIK.PartWay(a.Rest, a.Bone.localRotation, a.HalfRest, HumanSkeleton.ArmHalfShare);
+        }
+
+        Transform m_UpperArmL, m_ForearmL, m_HandL, m_UpperArmR, m_ForearmR, m_ThighL, m_ShinL, m_ThighR, m_ShinR;
+        Transform m_KnuckleL, m_TipL, m_KnuckleR, m_TipR;
+        bool m_BonesKnown;
+
+        void FindBones()
+        {
+            if (m_BonesKnown || Animator == null || !Animator.isHuman) return;
+            m_BonesKnown = true;
+            m_UpperArmL = Animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            m_ForearmL = Animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            m_HandL = Animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            m_UpperArmR = Animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            m_ForearmR = Animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            m_ThighL = Animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            m_ShinL = Animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            m_ThighR = Animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            m_ShinR = Animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            m_KnuckleL = Animator.GetBoneTransform(HumanBodyBones.LeftMiddleProximal);
+            m_TipL = Animator.GetBoneTransform(HumanBodyBones.LeftMiddleDistal);
+            m_KnuckleR = Animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+            m_TipR = Animator.GetBoneTransform(HumanBodyBones.RightMiddleDistal);
+        }
 
         /// <summary>
         /// The car's steering wheel this body drives with, in the world (<see cref="HoldWheel"/>, every frame; <see cref="LetGoOfWheel"/>):
@@ -83,7 +179,7 @@ namespace Stealth.Player
         static readonly int DownId = Animator.StringToHash("Down");
         static readonly int SitId = Animator.StringToHash("Sit");
         static readonly int PoseId = Animator.StringToHash("Pose");
-        static readonly int ClimbId = Animator.StringToHash("ClimbSpeed");
+        static readonly int ClimbId = Animator.StringToHash("ClimbPhase");
         static readonly int CupId = Animator.StringToHash("Cup");
         static readonly int StrideId = Animator.StringToHash("Stride");
 
@@ -91,10 +187,11 @@ namespace Stealth.Player
         [System.NonSerialized] public bool Cupped;
 
         /// <summary>
-        /// Where the Climb take is, cycles since the body took the ladder (down counts back): the rate the animator plays
-        /// it at, summed — what the feet and hands on the rungs are heard by (HumanMath.ClimbContacts).
+        /// How high the body's feet are over the ladder's rung zero, metres (on no ladder known to the rig: the climb summed
+        /// since it took one): what the Climb take is played by and the feet and hands on the rungs are heard by
+        /// (<see cref="ClimbRules.Contacts"/>).
         /// </summary>
-        public float ClimbPhase { get; private set; }
+        public float ClimbFeet => m_Ladder.On ? transform.position.y - m_Ladder.Zero : m_ClimbFeet;
 
         float m_Pitch, m_Yaw, m_Ground, m_Hold;
         Transform m_Neck;
@@ -124,11 +221,9 @@ namespace Stealth.Player
             m_Hold = Mathf.MoveTowards(m_Hold, m_Holding ? 1f : 0f, Time.deltaTime * 4f);
             m_Wheel = Mathf.MoveTowards(m_Wheel, m_Driving && seated && !downed ? 1f : 0f, Time.deltaTime * HumanMath.WheelReachRate);
             m_Pitch = HumanMath.HeadPitch(pitch, HumanMath.HeadShare(HeadFollow, pose), downed);
-            if (Animator == null || !Animator.isActiveAndEnabled)
-            {
-                ClimbPhase = pose == BodyPose.Ladder ? ClimbPhase + HumanMath.ClimbCycles(HumanMath.ClimbRate(climb), Time.deltaTime) : 0f;
-                return;
-            }
+            m_ClimbFeet = pose == BodyPose.Ladder ? m_ClimbFeet + climb * Time.deltaTime : 0f;
+            m_OnLadder = Mathf.MoveTowards(m_OnLadder, pose == BodyPose.Ladder ? 1f : 0f, Time.deltaTime * HumanMath.LadderReachRate);
+            if (Animator == null || !Animator.isActiveAndEnabled) return;
             // in a seat the body rides with the car: its speed is the car's, not a walk
             float walk = HumanMath.WalkSpeed(speed, seated || pose != BodyPose.None);
             Animator.SetFloat(SpeedId, walk, 0.1f, Time.deltaTime);
@@ -138,8 +233,8 @@ namespace Stealth.Player
             Animator.SetBool(DownId, downed);
             Animator.SetBool(SitId, seated && !downed);
             Animator.SetInteger(PoseId, (int)pose);
-            Animator.SetFloat(ClimbId, HumanMath.ClimbRate(climb), 0.08f, Time.deltaTime);
-            ClimbPhase = pose == BodyPose.Ladder ? ClimbPhase + HumanMath.ClimbCycles(Animator.GetFloat(ClimbId), Time.deltaTime) : 0f;
+            // the Climb take by the body's height on the ladder: a step of each limb is two rungs (it is posed on them)
+            Animator.SetFloat(ClimbId, HumanMath.ClimbShare(ClimbFeet, transform.lossyScale.y));
             // the right fingers close round the wheel's rim as they do round a handle (the fist, not the cupped palm)
             if (Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, m_Wheel));
             Animator.SetFloat(CupId, Cupped && m_Wheel <= 0f ? 1f : 0f, 0.08f, Time.deltaTime);
@@ -148,6 +243,7 @@ namespace Stealth.Player
         /// <summary>Skips the blend of the hold (a still picture: Stealth → Human Pose Pictures).</summary>
         public void Settle()
         {
+            m_OnLadder = Animator != null && Animator.GetInteger(PoseId) == (int)BodyPose.Ladder ? 1f : 0f;
             m_Hold = m_Holding ? 1f : 0f;
             m_Wheel = m_Driving ? 1f : 0f;
             if (Animator != null && Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, m_Wheel));
@@ -180,6 +276,15 @@ namespace Stealth.Player
                 Animator.SetIKRotationWeight(AvatarIKGoal.RightHand, m_Hold);
                 Animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, m_Hold);
                 if (m_Hold <= 0f) return;
+                if (Grip != null)
+                {
+                    // the owner's own view: the hand where the view holds its thing, turned as the view is (the body is moved
+                    // under the eyes after the animation: last frame's shift; LateUpdate then puts the grip there exactly)
+                    Animator.SetIKPosition(AvatarIKGoal.RightHand, Grip.position - m_EyeShift + Grip.rotation * (HumanSkeleton.GripToWrist * size));
+                    Animator.SetIKRotation(AvatarIKGoal.RightHand, Grip.rotation * HumanSkeleton.CarryHand);
+                    Animator.SetIKHintPosition(AvatarIKHint.RightElbow, Grip.position - m_EyeShift + Grip.rotation * (HumanSkeleton.GripElbow * size));
+                    return;
+                }
                 Animator.SetIKPosition(AvatarIKGoal.RightHand, At(HumanSkeleton.Carry));
                 Animator.SetIKRotation(AvatarIKGoal.RightHand, body.rotation * HumanSkeleton.CarryHand);
                 Animator.SetIKHintPosition(AvatarIKHint.RightElbow, At(HumanSkeleton.CarryElbow));
@@ -225,11 +330,22 @@ namespace Stealth.Player
             }
         }
 
-        void LateUpdate()
+        void LateUpdate() => AfterAnimation();
+
+        /// <summary>
+        /// What the rig does to the pose the animator left (every frame in the game; a still picture's tool calls it after
+        /// its own Animator.Update): the feet onto the floor, the owner's body under his eyes, the limbs onto a ladder's
+        /// rungs, the hand to the thing the view holds or the thing into the hand, the head where the player looks.
+        /// </summary>
+        public void AfterAnimation()
         {
             PlantFeet();
             FirstPerson();
+            OnTheRungs();
+            HoldInView();
             PlaceHeld();
+            UntwistForearms();
+            HalveArmRoots();
             // the head follows the look after the animation (over whatever the Head layer's take does): turned with the neck
             // (a share of the turn), then tipped about its own turned right
             if (HeadBone == null || (Mathf.Approximately(m_Pitch, 0f) && Mathf.Approximately(m_Yaw, 0f))) return;
@@ -240,15 +356,82 @@ namespace Stealth.Player
             HeadBone.rotation = Quaternion.AngleAxis(m_Pitch, right) * Quaternion.AngleAxis(m_Yaw - neck, transform.up) * HeadBone.rotation;
         }
 
-        /// <summary>After the animation and the feet: the owner's own body under his eyes (<see cref="Eyes"/>, <see cref="HideRightArm"/>).</summary>
+        /// <summary>
+        /// After the animation, on a ladder: every hand and foot onto the rung <see cref="ClimbRules"/> gives it for the
+        /// body's height (the take is posed by the same rule on rungs of the same spacing, so this only takes up what the
+        /// person's size and the retargeting left): the fist's hollow round the rung, the ball of the foot on its top;
+        /// between two rungs a limb comes off the ladder a little.
+        /// </summary>
+        void OnTheRungs()
+        {
+            if (m_OnLadder <= 0f || !m_Ladder.On) return;
+            FindBones();
+            float size = transform.lossyScale.y, feet = transform.position.y - m_Ladder.Zero;
+            var across = Vector3.Cross(Vector3.up, m_Ladder.Facing);       // the climber's right
+            Vector3 Spot(float height, float side, float off) =>
+                new Vector3(m_Ladder.Rungs.x, m_Ladder.Zero + height, m_Ladder.Rungs.z) + across * side - m_Ladder.Facing * off;
+
+            void Hand(bool left, Transform upper, Transform fore, Transform hand, Transform knuckle, Transform tip)
+            {
+                if (upper == null || fore == null || hand == null || knuckle == null || tip == null) return;
+                ClimbRules.Limb(feet, ClimbRules.HandsOver * size, ClimbRules.Parity(true, left), out float h, out float lift);
+                var rung = Spot(h, (left ? -1f : 1f) * ClimbRules.HandsApart * size, lift * ClimbRules.HandLift * size);
+                var hollow = HumanMath.FistHollow(hand.position, knuckle.position, tip.position);
+                var keep = hand.rotation;
+                var elbow = fore.position - Vector3.up * (0.3f * size) + across * ((left ? -1f : 1f) * 0.15f * size);
+                LimbIK.Reach(upper, fore, hand, hand.position + (rung - hollow), elbow, m_OnLadder);
+                hand.rotation = keep;
+            }
+
+            void Foot(bool left, Transform thigh, Transform shin, Transform foot, Transform toe)
+            {
+                if (thigh == null || shin == null || foot == null || toe == null) return;
+                ClimbRules.Limb(feet, ClimbRules.FeetOver * size, ClimbRules.Parity(false, left), out float h, out float lift);
+                var rung = Spot(h + HumanMath.RungRadius + BallHeight * size, (left ? -1f : 1f) * ClimbRules.FeetApart * size,
+                    lift * ClimbRules.FootLift * size - HumanMath.BallPastRung * size);
+                var keep = foot.rotation;
+                var knee = shin.position + m_Ladder.Facing * (0.5f * size);
+                LimbIK.Reach(thigh, shin, foot, foot.position + (rung - toe.position), knee, m_OnLadder);
+                foot.rotation = keep;
+            }
+
+            Hand(true, m_UpperArmL, m_ForearmL, m_HandL, m_KnuckleL, m_TipL);
+            Hand(false, m_UpperArmR, m_ForearmR, HandR, m_KnuckleR, m_TipR);
+            Foot(true, m_ThighL, m_ShinL, FootL, ToeL);
+            Foot(false, m_ThighR, m_ShinR, FootR, ToeR);
+        }
+
+        /// <summary>
+        /// After the animation, the owner's own view: the right hand's grip exactly where the view holds its thing
+        /// (<see cref="Grip"/>). The body hangs behind the eyes, so the arm would be stretched straight past the camera to
+        /// get there: the elbow is put where an arm held before oneself has it (below the wrist, out and back:
+        /// <see cref="HumanSkeleton.GripElbowFromWrist"/>) and the shoulder is brought forward after it as far as that takes
+        /// (a shoulder reaching: it is behind the view), then the arm is solved between them.
+        /// </summary>
+        void HoldInView()
+        {
+            if (Grip == null || m_Hold <= 0f || HandR == null || FingersR == null) return;
+            FindBones();
+            if (m_UpperArmR == null || m_ForearmR == null) return;
+            float size = transform.lossyScale.y;
+            var keep = HandR.rotation;
+            var wrist = HandR.position + (Grip.position - HeldSpot());
+            float upper = (m_ForearmR.position - m_UpperArmR.position).magnitude, fore = (HandR.position - m_ForearmR.position).magnitude;
+            var elbow = wrist + Grip.rotation * HumanSkeleton.GripElbowFromWrist.normalized * fore;
+            // the shoulder: an upper arm's length from that elbow, towards where the body has it — as far as it may go
+            var root = m_UpperArmR.position;
+            var want = elbow + (root - elbow).normalized * upper;
+            var bring = Vector3.ClampMagnitude(want - root, HumanSkeleton.GripShoulderReach * size) * m_Hold;
+            var clavicle = m_UpperArmR.parent != null && m_UpperArmR.parent != Chest ? m_UpperArmR.parent : m_UpperArmR;
+            clavicle.position += bring;
+            m_UpperArmR.position += LimbIK.Short(m_UpperArmR.position, upper, fore, wrist) * m_Hold;
+            LimbIK.Reach(m_UpperArmR, m_ForearmR, HandR, wrist, elbow, m_Hold);
+            HandR.rotation = keep;
+        }
+
+        /// <summary>After the animation and the feet: the owner's own body under his eyes (<see cref="Eyes"/>).</summary>
         void FirstPerson()
         {
-            if (m_ArmR == null && Animator != null && Animator.isHuman) m_ArmR = Animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
-            if (m_ArmR != null)
-            {
-                var scale = Eyes != null && HideRightArm ? Vector3.one * 1e-4f : Vector3.one;
-                if (m_ArmR.localScale != scale) m_ArmR.localScale = scale;
-            }
             if (Eyes == null || HeadBone == null || Hips == null) return;
             if (m_Seated)
             {
@@ -265,7 +448,7 @@ namespace Stealth.Player
             }
             m_SeatEyeSet = false;
             // (kept: the wheel's IK targets allow for last frame's shift)
-            m_EyeShift = HumanMath.OwnShift(Eyes.position, HeadBone.position, transform.forward, transform.lossyScale.y, m_Planted);
+            m_EyeShift = HumanMath.OwnShift(Eyes.position, HeadBone.position, transform.forward, transform.lossyScale.y, m_Planted, m_OnLadder > 0f);
             Hips.position += m_EyeShift;
         }
 
@@ -330,8 +513,8 @@ namespace Stealth.Player
     /// <summary>Rules of the rigged human (pure, unit tested).</summary>
     public static class HumanMath
     {
-        /// <summary>The Climb take is one step of each hand: this many metres of ladder, at this many metres a second.</summary>
-        public const float ClimbCycle = 0.6f, ClimbTakeSpeed = 0.5f;
+        /// <summary>The Climb take is one step of each hand and foot: this many metres of ladder (two rungs: <see cref="ClimbRules"/>).</summary>
+        public const float ClimbCycle = 2f * ClimbRules.RungSpacing;
 
         /// <summary>How far the head tilts for a look pitch (degrees, + looks down): a share of it, clamped; none when lying.</summary>
         public static float HeadPitch(float lookPitch, float follow, bool downed) =>
@@ -359,39 +542,16 @@ namespace Stealth.Player
         public static BodyPose Shown(BodyPose pose, bool downed, bool seated) => downed || seated ? BodyPose.None : pose;
 
         /// <summary>
-        /// How fast the Climb take plays for a climbing speed (metres a second up, negative down): its own speed at
-        /// <see cref="ClimbTakeSpeed"/>, backwards on the way down, still when the player hangs on the ladder.
+        /// Where in the Climb take (0…1) the body is for its feet's height over the ladder's rung zero: the take is one step
+        /// of each limb, <see cref="ClimbCycle"/> of ladder for a person of scale 1 — down the ladder it plays backwards,
+        /// hanging still it stands.
         /// </summary>
-        public static float ClimbRate(float metresPerSecond) =>
-            Mathf.Abs(metresPerSecond) < 0.03f ? 0f : Mathf.Clamp(metresPerSecond / ClimbTakeSpeed, -3f, 3f);
+        public static float ClimbShare(float feet, float size) => Mathf.Repeat(feet / (ClimbCycle * Mathf.Max(1e-3f, size)), 1f);
 
-        /// <summary>
-        /// Where in the Climb take (cycles: one is a step of each hand and foot) a foot comes to rest on its rung and,
-        /// a moment later, the opposite hand closes on its own; the other foot and hand do it half a cycle on. Played
-        /// backwards (the way down) they are the same moments: a foot comes down on the lower rung as the other leaves
-        /// the upper one. (Tools/Blender/humanlib/anim.py, climb: the leg is highest at a quarter, the fingers close 1.2
-        /// radians of phase after the arm starts down.)
-        /// </summary>
-        public const float ClimbFootAt = 0.25f, ClimbHandAt = 0.31f;
-
-        /// <summary>How far the take goes for a rate held for a while: cycles (the rate is the animator's own, damped as it plays).</summary>
-        public static float ClimbCycles(float rate, float dt) => rate * dt * ClimbTakeSpeed / ClimbCycle;
-
-        /// <summary>
-        /// The feet that came to rest on a rung and the hands that closed on one while the Climb take went from one phase
-        /// to another (cycles, either way). A jump of the phase (a new ladder) is no drum roll.
-        /// </summary>
-        public static (int feet, int hands) ClimbContacts(float from, float to)
-        {
-            if (Mathf.Abs(to - from) > 1.5f) return (0, 0);
-            return (Marks(from, to, ClimbFootAt), Marks(from, to, ClimbHandAt));
-        }
-
-        static int Marks(float from, float to, float at)
-        {
-            float a = Mathf.Min(from, to), b = Mathf.Max(from, to);
-            return Mathf.FloorToInt((b - at) * 2f) - Mathf.FloorToInt((a - at) * 2f); // (a mark every half cycle)
-        }
+        /// <summary>How fast the hands and feet go to a ladder's rungs when the body takes it (and back when it lets go), per second.</summary>
+        public const float LadderReachRate = 6f;
+        /// <summary>A rung's radius, and how far past the rung's middle the ball of a foot stands on it, metres.</summary>
+        public const float RungRadius = 0.018f, BallPastRung = 0.015f;
 
         /// <summary>
         /// How much of the look pitch the head follows in a pose: on a ladder the eyes go where the player looks; at a
@@ -401,9 +561,10 @@ namespace Stealth.Player
 
         /// <summary>
         /// The hand carries what it holds before the chest: holding something and free — not lying, not seated, not on a
-        /// ladder, at a terminal or at work (those takes have the hands busy).
+        /// ladder or at a terminal (those takes have both hands busy; at work the left hand works, the right keeps its tool).
         /// </summary>
-        public static bool Carries(bool holding, bool downed, bool seated, BodyPose pose) => holding && !downed && !seated && pose == BodyPose.None;
+        public static bool Carries(bool holding, bool downed, bool seated, BodyPose pose) =>
+            holding && !downed && !seated && pose is BodyPose.None or BodyPose.Work;
 
         /// <summary>
         /// Where a held thing's grip is in the carrying hand (palm up, the fingers folded over it): by the knuckles, a
@@ -423,16 +584,17 @@ namespace Stealth.Player
         /// How far behind its owner's eyes his own body stands, metres: with the neck right under the camera one looked down
         /// into an empty collar between two huge shoulders; this far back one sees the chest from above, the arms and the feet.
         /// </summary>
-        public const float OwnBack = 0.28f, OwnBackBusy = 0.2f;
+        public const float OwnBack = 0.28f, OwnBackBusy = 0.2f, OwnBackLadder = 0.1f;
 
         /// <summary>
         /// How to move the owner's own body under his view (pure): its head <see cref="OwnBack"/> behind the eyes, level.
         /// Standing (<paramref name="planted"/>), its feet stay on the floor whatever the person's height; in a seat or on a
         /// ladder it is brought to the eyes' height too, and less far back — the hands are at something.
         /// </summary>
-        public static Vector3 OwnShift(Vector3 eyes, Vector3 head, Vector3 forward, float size, bool planted)
+        public static Vector3 OwnShift(Vector3 eyes, Vector3 head, Vector3 forward, float size, bool planted, bool onLadder = false)
         {
-            var shift = EyeShift(eyes - forward * ((planted ? OwnBack : OwnBackBusy) * size), head, forward, size);
+            // (on a ladder the hands are on its rungs, an arm's length ahead: the body stays nearly under the eyes)
+            var shift = EyeShift(eyes - forward * ((planted ? OwnBack : onLadder ? OwnBackLadder : OwnBackBusy) * size), head, forward, size);
             if (planted) shift.y = 0f;
             return shift;
         }
@@ -512,7 +674,7 @@ namespace Stealth.Player
         /// The speeds the walking takes step at, metres a second (Tools/Blender/humanlib/anim.py: a planted foot goes back
         /// under the body this fast): where the blend of the legs plays each take, so the feet do not slide.
         /// </summary>
-        public const float WalkTakeSpeed = 1.5f, RunTakeSpeed = 4.2f, CrouchTakeSpeed = 0.95f;
+        public const float WalkTakeSpeed = 1.0f, RunTakeSpeed = 4.2f, CrouchTakeSpeed = 0.95f;
 
         /// <summary>
         /// How fast the walking takes play for a speed: their own rate up to the fastest take's speed (the blend slows the

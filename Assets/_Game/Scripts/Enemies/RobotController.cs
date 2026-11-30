@@ -40,10 +40,12 @@ namespace Stealth.Enemies
         public ItemVisuals CargoVisuals;
 
         /// <summary>What it is doing (the replicated mode's low bits; the top bit: resting on its dock).</summary>
-        public RobotState State => (RobotState)(Mode & 0x7F);
+        public RobotState State => (RobotState)(Mode & 0x3F);
         /// <summary>Resting on its charging dock (every peer: the top bit of the replicated mode).</summary>
         public bool RestingShown => (Mode & 0x80) != 0;
-        byte ModeOf(RobotState s) => (byte)((byte)s | (m_Brain != null && m_Brain.Resting ? 0x80 : 0));
+        /// <summary>Up a wall at its work (the repairman at a high grille; every peer: a bit of the replicated mode).</summary>
+        public bool ClimbingShown => (Mode & 0x40) != 0;
+        byte ModeOf(RobotState s) => (byte)((byte)s | (m_Brain != null && m_Brain.Resting ? 0x80 : 0) | (m_Climbing ? 0x40 : 0));
         /// <summary>-1 = sees everyone; otherwise the ItemCatalog colour it reacts to.</summary>
         public sbyte ColorFilter => Variant;
 
@@ -94,6 +96,7 @@ namespace Stealth.Enemies
             m_Brain = new RobotBrain(Senses, Traits, this, new System.Random(rng.Next()));
             m_Brain.StateChanged += s => SetMode(ModeOf(s));
             m_LootRng = new System.Random(rng.Next());
+            BeginRoleServer();
             NoiseSystem.OnNoise += OnNoise;
             PatrolToNextPoint();
         }
@@ -110,7 +113,13 @@ namespace Stealth.Enemies
         protected override void OnHackedServer()
         {
             m_Brain?.Reset(Time.time);
-            if (m_Agent != null && m_Agent.isOnNavMesh) m_Agent.isStopped = true;
+            if (m_Agent != null && m_Agent.isOnNavMesh)
+            {
+                m_Agent.isStopped = true;
+                m_Agent.velocity = Vector3.zero; // dead where it stands: no rolling on (the agent would brake slowly)
+            }
+            DropHauledServer(); // the body on its back falls where it stands
+            EndRoleErrand();
             EndLootErrand(); // whatever it was lifting or lowering falls in front of it
             DropCargoServer();
         }
@@ -210,7 +219,9 @@ namespace Stealth.Enemies
                 m_Brain.OnSensed(Sense(), now, dt);
                 if (Senses.SeismicRange > 0f) Stomp(now, dt);
             }
-            if (!Traits.MovesLoot || !UpdateLootErrandServer(now, dt)) m_Brain.Tick(now, dt);
+            if (UpdateHaulServer(now, dt)) { }
+            else if (UpdateRoleServer(now, dt)) { }
+            else if (!Traits.MovesLoot || !UpdateLootErrandServer(now, dt)) m_Brain.Tick(now, dt);
             UpdateDoorways(now, dt);
             HoldOnDock(dt);
             SetMode(ModeOf(m_Brain.State)); // (resting comes and goes without a change of state)
@@ -229,6 +240,7 @@ namespace Stealth.Enemies
             {
                 IIntruder target = p;
                 if (target.IsDown) continue;
+                if (Traits.Role == RobotRole.Maniac && m_Prey != Nobody && target.ClientId != m_Prey) continue; // it has eyes for its prey only
                 // (no "contact": a robot touched from behind does not notice it — it notices only with its sensors)
 
                 float rate = 0f;
@@ -369,26 +381,29 @@ namespace Stealth.Enemies
         public void Attack(IIntruder target)
         {
             // not through a shut door (or a wall): what it reaches with is at the chest, what it hits too
-            if (!Perception.WallBetween(Feet + Vector3.up * 1.1f, Perception.AimPoint(target, 0.6f))) target.HitServer(transform.position);
+            AttackServer(target); // by its kind of attack: a hit (not through a shut door or a wall), a net, a shot…
         }
 
         public void RaiseAlarm(Vector3 at, float radius)
         {
+            if (Faction == Stealth.Level.Faction.Renegade) return; // on its own: it calls nobody
             if (GameManager.Instance != null) GameManager.Instance.RaiseAlarmServer(at, radius);
         }
 
         /// <summary>Radio: nearby robots on the same floor come to check the spot (they do not chase right away).</summary>
         public void CallForBackup(Vector3 at)
         {
+            if (Faction == Stealth.Level.Faction.Renegade) return;
             var positions = new List<Vector3>(Robots.Count);
             foreach (var r in Robots) positions.Add(r.transform.position);
             foreach (int i in RobotRadio.Recipients(transform.position, positions))
-                Robots[i].InvestigateServer(at, false);
+                if (Robots[i].Faction == Stealth.Level.Faction.Servant) Robots[i].InvestigateServer(at, false);
             Pulse(PulseRadio);
         }
 
         protected override void OnPulse(byte effect)
         {
+            if (OnRolePulse(effect)) return;
             if (effect == PulseStomp)
             {
                 // The wave on every peer: a ring along the floor, a thump, the body dips.
@@ -446,6 +461,10 @@ namespace Stealth.Enemies
             var rng = LevelRandom.Shared(RandomChannel.Patrol);
             bool sameFloorOnly = !Traits.CanUseStairs || rng.Value() < 0.75f;
             var options = layout.PatrolPoints.FindAll(p => (!sameFloorOnly || LevelLayout.FloorOf(p.y) == myFloor) && MayVisit(layout, p));
+            // its rounds keep to rooms dangerous enough for it: the staff goes anywhere, a guard not into the green rooms
+            var own = RobotRoster.ZoneOf(Kind);
+            var zoned = own == DangerZone.Green ? options : options.FindAll(p => DangerZones.Patrols(own, layout.ZoneAt(p)));
+            if (zoned.Count > 0) options = zoned;
             if (options.Count == 0) options = layout.PatrolPoints;
             // Prefer nearby rooms so that robots keep "their" area.
             var here = transform.position;

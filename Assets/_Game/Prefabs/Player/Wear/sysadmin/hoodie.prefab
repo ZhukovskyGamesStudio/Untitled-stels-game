@@ -89,8 +89,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 0}
   m_AABB:
-    m_Center: {x: 0.0000014305115, y: 0.30718768, z: -0.010240689}
-    m_Extent: {x: 0.5798327, y: 0.31149602, z: 0.18342791}
+    m_Center: {x: 0.001085341, y: 0.2912802, z: -0.024980918}
+    m_Extent: {x: 0.5624952, y: 0.3391562, z: 0.20572342}
   m_DirtyAABB: 0
 --- !u!1 &4649912160555502146
 GameObject:
@@ -181,8 +181,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 0}
   m_AABB:
-    m_Center: {x: -0.002442807, y: 0.43357927, z: -0.08317654}
-    m_Extent: {x: 0.035097316, y: 0.085624576, z: 0.07794465}
+    m_Center: {x: 0.0000051148236, y: 0.447501, z: -0.12124654}
+    m_Extent: {x: 0.029009521, y: 0.08037485, z: 0.031432576}
   m_DirtyAABB: 0
 --- !u!1 &6681710209765506362
 GameObject:
@@ -261,6 +261,10 @@ MonoBehaviour:
     - little.1.L
     - little.2.L
     - little.3.L
+    - forearm_twist.1.L
+    - forearm_twist.2.L
+    - forearm_twist.3.L
+    - upper_arm_half.L
     - shoulder.R
     - upper_arm.R
     - forearm.R
@@ -280,6 +284,10 @@ MonoBehaviour:
     - little.1.R
     - little.2.R
     - little.3.R
+    - forearm_twist.1.R
+    - forearm_twist.2.R
+    - forearm_twist.3.R
+    - upper_arm_half.R
     - thigh.L
     - shin.L
     - foot.L
@@ -315,6 +323,10 @@ MonoBehaviour:
     - little.1.L
     - little.2.L
     - little.3.L
+    - forearm_twist.1.L
+    - forearm_twist.2.L
+    - forearm_twist.3.L
+    - upper_arm_half.L
     - shoulder.R
     - upper_arm.R
     - forearm.R
@@ -334,6 +346,10 @@ MonoBehaviour:
     - little.1.R
     - little.2.R
     - little.3.R
+    - forearm_twist.1.R
+    - forearm_twist.2.R
+    - forearm_twist.3.R
+    - upper_arm_half.R
     - thigh.L
     - shin.L
     - foot.L
@@ -369,6 +385,10 @@ MonoBehaviour:
     - little.1.L
     - little.2.L
     - little.3.L
+    - forearm_twist.1.L
+    - forearm_twist.2.L
+    - forearm_twist.3.L
+    - upper_arm_half.L
     - shoulder.R
     - upper_arm.R
     - forearm.R
@@ -388,6 +408,10 @@ MonoBehaviour:
     - little.1.R
     - little.2.R
     - little.3.R
+    - forearm_twist.1.R
+    - forearm_twist.2.R
+    - forearm_twist.3.R
+    - upper_arm_half.R
     - thigh.L
     - shin.L
     - foot.L
@@ -486,6 +510,6 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 0}
   m_AABB:
-    m_Center: {x: 0.26000002, y: 0.3589561, z: 0.02153289}
-    m_Extent: {x: 0.115742564, y: 0.10007578, z: 0.12631139}
+    m_Center: {x: 0.24902028, y: 0.3466378, z: 0.017517239}
+    m_Extent: {x: 0.124937244, y: 0.107672684, z: 0.13710627}
   m_DirtyAABB: 0

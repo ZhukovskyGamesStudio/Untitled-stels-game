@@ -691,7 +691,7 @@ namespace Stealth.EditorTools
 
         static void WorldShot()
         {
-            GameObject board = null, sign = null;
+            GameObject board = null, sign = null, sign2 = null;
             try
             {
                 s_Back.enabled = false;
@@ -700,18 +700,24 @@ namespace Stealth.EditorTools
                 sign = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{Ui}/Elements/RouteSign.prefab"));
                 sign.transform.position = new Vector3(1.6f, 1.8f, 4f);
                 var view = sign.GetComponent<RouteSignView>();
-                view.Title.text = "Больница «Мега-Лаб»";
-                view.Body.text = "Заложник · 3 этажа · 6 роботов";
-                view.Votes.text = "";
-                view.Frame.color = UiPalette.MarkBlue;
+                view.ShowIcons(Stealth.Level.HouseKind.Hospital);
+                view.Show("Больница", 240, "");
+                view.Frame.color = UiPalette.PaperShade;
+                // and one with a status under the name, a long name and a free way
+                sign2 = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{Ui}/Elements/RouteSign.prefab"));
+                sign2.transform.position = new Vector3(1.6f, 0.9f, 4f);
+                var view2 = sign2.GetComponent<RouteSignView>();
+                view2.ShowIcons(Stealth.Level.HouseKind.Abandoned);
+                view2.Show("Заброшенный комплекс", 0, "Едем через 4…");
+                view2.Frame.color = UiPalette.MarkOrange;
                 var b = board.GetComponent<StashBoard>();
                 b.ValueLabel.text = "Склад: 86 очк.";
-                foreach (var c in new[] { board.GetComponent<Canvas>(), sign.GetComponent<Canvas>() }) c.worldCamera = s_Camera;
+                foreach (var c in new[] { board.GetComponent<Canvas>(), sign.GetComponent<Canvas>(), sign2.GetComponent<Canvas>() }) c.worldCamera = s_Camera;
                 s_Camera.transform.position = Vector3.zero;
                 s_Camera.transform.rotation = Quaternion.identity;
                 s_Camera.fieldOfView = 60f;
                 s_Camera.cullingMask = ~0;
-                Capture("world", new Vector2Int(1600, 900), new List<GameObject> { board, sign });
+                Capture("world", new Vector2Int(1600, 900), new List<GameObject> { board, sign, sign2 });
             }
             catch (Exception e)
             {
@@ -721,6 +727,7 @@ namespace Stealth.EditorTools
             {
                 if (board != null) UnityEngine.Object.DestroyImmediate(board);
                 if (sign != null) UnityEngine.Object.DestroyImmediate(sign);
+                if (sign2 != null) UnityEngine.Object.DestroyImmediate(sign2);
             }
         }
     }

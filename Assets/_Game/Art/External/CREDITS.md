@@ -54,3 +54,5 @@ All from [Poly Haven](https://polyhaven.com), licence [CC0](https://polyhaven.co
 | model | barrel_03 | https://polyhaven.com/a/barrel_03 |
 | model | hand_truck | https://polyhaven.com/a/hand_truck |
 | model | ceramic_vase_01 | https://polyhaven.com/a/ceramic_vase_01 |
+| animation (reference for our takes, not shipped in the game) | Quaternius Universal Animation Library, CC0 | https://quaternius.itch.io/universal-animation-library |
+| animation (reference for our takes, not shipped in the game) | Quaternius Universal Animation Library 2, CC0 | https://quaternius.itch.io/universal-animation-library-2 |

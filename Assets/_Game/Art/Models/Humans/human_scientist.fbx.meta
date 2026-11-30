@@ -94,7 +94,7 @@ ModelImporter:
       takeName: Rig|CrouchWalk
       internalID: 7725130357925935363
       firstFrame: 0
-      lastFrame: 40
+      lastFrame: 30
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -825,7 +825,7 @@ ModelImporter:
       scale: {x: 1, y: 1, z: 1}
     - name: hips
       parentName: 
-      position: {x: 0, y: 0.004999995, z: -0.95499986}
+      position: {x: 0.000000006139248, y: 0.019999921, z: -0.9563942}
       rotation: {x: -0.70710695, y: -1.0658141e-14, z: -1.0658141e-14, w: 0.7071066}
       scale: {x: 1, y: 1, z: 1}
     - name: spine
@@ -1104,6 +1104,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: 'humanoid: T-pose from the bind pose, facing +Z, palms down; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles'
+  userData: 'humanoid: T-pose from the bind pose, facing +Z, palms down, the feet where the rest pose stands; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles #12-52-2F-21-1B-C4'
   assetBundleName: 
   assetBundleVariant: 

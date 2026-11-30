@@ -571,6 +571,7 @@ namespace Stealth.EditorTools
                     string part = looks.Where(x => r.gameObject.name.StartsWith(x.part)).OrderByDescending(x => x.part.Length).Select(x => x.part).FirstOrDefault() ?? "Body";
                     r.sharedMaterial = M($"Gear_{id}_{part}");
                 }
+                if (id == "blueprint") BlueprintFace(m);
                 if (id is "finder" or "profinder")
                 {
                     var glass = m.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.gameObject.name.StartsWith("EyeLed"))
@@ -596,6 +597,39 @@ namespace Stealth.EditorTools
                 }
                 return m;
             });
+        }
+
+        /// <summary>
+        /// A blueprint's face (<see cref="BlueprintSheet"/>): a world-space canvas lying on the sheet's flat middle
+        /// (16 × 10 cm, inside its border, clear of the curled corners) with a slot for every ingredient a recipe can take;
+        /// on the WorldText layer, drawn after the style filter — the pictures read in every style.
+        /// </summary>
+        static void BlueprintFace(GameObject model)
+        {
+            var go = new GameObject("Face", typeof(RectTransform));
+            go.transform.SetParent(model.transform, false);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            go.AddComponent<UnityEngine.UI.CanvasScaler>().dynamicPixelsPerUnit = 4f;
+            var rt = (RectTransform)go.transform;
+            rt.sizeDelta = new Vector2(160f, 100f);
+            rt.localScale = Vector3.one * 0.001f;
+            rt.localPosition = new Vector3(0f, 0.0035f, 0f);       // just over the lines of the plan drawn on it
+            rt.localRotation = Quaternion.Euler(90f, 0f, 0f);      // lying face up (a canvas shows its −Z side)
+            var sheet = model.AddComponent<BlueprintSheet>();
+            sheet.Face = rt;
+            sheet.Pictures = new UnityEngine.UI.Image[6];
+            for (int i = 0; i < sheet.Pictures.Length; i++)
+            {
+                var p = new GameObject($"Picture{i}", typeof(RectTransform));
+                p.transform.SetParent(rt, false);
+                var img = p.AddComponent<UnityEngine.UI.Image>();
+                img.raycastTarget = false;
+                img.preserveAspect = true;
+                img.enabled = false;
+                sheet.Pictures[i] = img;
+            }
+            SetLayerRecursive(go, LevelMetrics.WorldTextLayer);
         }
 
         /// <summary>The tools among the items: their meshes (one per shape) and the lure speaker's own model.</summary>

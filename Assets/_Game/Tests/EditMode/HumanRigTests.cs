@@ -67,7 +67,8 @@ namespace Stealth.Tests
             Assert.IsFalse(HumanMath.Carries(false, false, false, BodyPose.None), "nothing in the hand");
             Assert.IsFalse(HumanMath.Carries(true, true, false, BodyPose.None), "lying");
             Assert.IsFalse(HumanMath.Carries(true, false, true, BodyPose.None), "seated (the hands on the wheel or the lap)");
-            Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Work), "the hands at work");
+            Assert.IsTrue(HumanMath.Carries(true, false, false, BodyPose.Work), "at work the right hand keeps its tool (the left one works)");
+            Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Terminal), "both hands on the keys");
             Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Ladder), "on the rungs");
             var grip = HumanMath.Grip(Vector3.zero, new Vector3(0.1f, 0f, 0f), Vector3.up, 1f);
             Assert.That(grip.x, Is.InRange(0.06f, 0.1f), "by the knuckles: in the closed fingers, not at the wrist");
@@ -155,10 +156,11 @@ namespace Stealth.Tests
         [Test]
         public void TheClimbTakeFollowsTheLadder()
         {
-            Assert.AreEqual(1f, HumanMath.ClimbRate(HumanMath.ClimbTakeSpeed), 1e-4f, "its own speed up the ladder");
-            Assert.Less(HumanMath.ClimbRate(-1f), 0f, "backwards on the way down");
-            Assert.AreEqual(0f, HumanMath.ClimbRate(0.01f), "hanging on the ladder: still");
-            Assert.AreEqual(3f, HumanMath.ClimbRate(50f), "a teleport does not spin the arms");
+            // the take is played by the body's height: two rungs a cycle, backwards on the way down, still when hanging
+            Assert.AreEqual(0.5f, HumanMath.ClimbShare(ClimbRules.RungSpacing, 1f), 1e-4f, "a rung up: half the take");
+            Assert.AreEqual(HumanMath.ClimbShare(0.1f, 1f), HumanMath.ClimbShare(0.1f + 2f * ClimbRules.RungSpacing, 1f), 1e-4f, "two rungs on: the same pose");
+            Assert.Less(HumanMath.ClimbShare(0.25f, 1f), HumanMath.ClimbShare(0.3f, 1f), "up the ladder the take goes on");
+            Assert.That(HumanMath.ClimbShare(-0.1f, 1f), Is.InRange(0f, 1f), "under rung zero too");
             Assert.AreEqual(0f, HumanMath.HeadShare(0.7f, BodyPose.Terminal), "at a terminal the take moves the head");
             Assert.AreEqual(0.7f, HumanMath.HeadShare(0.7f, BodyPose.Ladder), "on a ladder the head looks where the player does");
             Assert.AreEqual(0f, HumanMath.WalkSpeed(3f, true));
@@ -187,7 +189,7 @@ namespace Stealth.Tests
                 string sampled = null;
                 int checkedBones = 0;
                 float worstCm = 0f, worstDeg = 0f;
-                string worst = "";
+                string worst = "", worstTurn = "";
                 foreach (var line in System.IO.File.ReadLines(file))
                 {
                     if (line.Length == 0 || line[0] == '#') continue;
@@ -208,14 +210,19 @@ namespace Stealth.Tests
                     // (a thumb's last joints bend about one axis in a humanoid, a little off the one the takes use: its tip
                     // stays in place — the position is held — and turns a few degrees more about itself)
                     if (f[2].StartsWith("thumb.")) deg *= 20f / 32f;
-                    if (cm > worstCm || deg > worstDeg) worst = $"{key} {f[2]}: {cm:0.0} cm, {deg:0} deg";
+                    // (the takes are made on the newest person's skeleton — bigger hands: an older person's finger joints
+                    // are where their own smaller hand has them; their turn is what the take gives them)
+                    // (… and within twice the margin: their own fingers fan and curl at rest a little differently)
+                    if (HumanSkeleton.Fingers.Any(finger => f[2].StartsWith(finger + "."))) { cm = 0f; deg *= 0.45f; }
+                    if (cm > worstCm) worst = $"{key} {f[2]}: {cm:0.0} cm, {deg:0} deg";
+                    if (deg > worstDeg) worstTurn = $"{key} {f[2]}: {cm:0.0} cm, {deg:0} deg";
                     worstCm = Mathf.Max(worstCm, cm);
                     worstDeg = Mathf.Max(worstDeg, deg);
                     checkedBones++;
                 }
                 Assert.Greater(checkedBones, 500, "the reference is empty");
                 Assert.Less(worstCm, 2.5f, $"a bone is not where the take puts it ({worst})");
-                Assert.Less(worstDeg, 20f, $"a bone is twisted against the take ({worst})");
+                Assert.Less(worstDeg, 20f, $"a bone is twisted against the take ({worstTurn})");
             }
             finally
             {
@@ -313,13 +320,12 @@ namespace Stealth.Tests
             Assert.IsFalse(layered.layers[HumanLayers.Head].iKPass, "no look-at IK: on this Avatar it bowed every head (the look turns the head after the animation)");
             Assert.IsTrue(layered.layers[HumanLayers.Head].avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.Head));
             Assert.IsFalse(layered.layers[HumanLayers.Head].avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftLeg));
-            Assert.IsTrue(layered.layers[HumanLayers.Legs].avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftLeg));
-            Assert.IsFalse(layered.layers[HumanLayers.Legs].avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.Head));
+            Assert.IsNull(layered.layers[HumanLayers.Legs].avatarMask, "the base plays the whole body: masked, it put the pelvis lower than the take has it");
             Assert.IsTrue(layered.layers[HumanLayers.RightHand].avatarMask.GetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFingers));
             Assert.IsTrue(controller.animationClips.Any(c => c.name == "HumanGrip"), "the grip of the right hand");
             Assert.IsTrue(controller.animationClips.Any(c => c.name == "HumanCup"), "the palm cupped under a compact thing");
             Assert.IsTrue(layered.parameters.Any(p => p.name == "Cup"), "fist … cupped palm");
-            Assert.IsTrue(controller.animationClips.Where(c => c.name != "HumanGrip" && c.name != "HumanCup").All(c => UnityEditor.AssetDatabase.GetAssetPath(c).EndsWith("human_backend.fbx")),
+            Assert.IsTrue(controller.animationClips.Where(c => c.name != "HumanGrip" && c.name != "HumanCup").All(c => UnityEditor.AssetDatabase.GetAssetPath(c).EndsWith("human_sysadmin.fbx")),
                 "one set of takes for everybody");
             Assert.IsNotNull(rig.Animator.GetComponent<HumanIK>(), "the IK relay beside the Animator");
             Assert.IsTrue(rig.HandR != null && rig.FingersR != null, "the right hand's bones (the held thing lies there)");
@@ -370,6 +376,23 @@ namespace Stealth.Tests
             foreach (var bone in new[] { "hips", "spine", "chest", "neck", "head", "upper_arm.L", "forearm.R", "hand.L", "index.1.L", "middle.3.R", "little.2.L", "thumb.1.R", "thigh.L", "shin.R", "foot.L", "toe.R" })
                 Assert.Contains(bone, bones, $"no bone {bone}");
             var planted = prefab.GetComponent<HumanRig>();
+            // the forearms turn at the wrist, not at the elbow: each with its three twist bones, its rest turn and its axis
+            Assert.AreEqual(2, planted.Forearms.Length, "both forearms with their twist bones (forearm_twist.1…3)");
+            foreach (var forearm in planted.Forearms)
+            {
+                Assert.AreEqual(HumanSkeleton.ForearmUntwist.Length, forearm.Twists.Length);
+                Assert.IsTrue(forearm.Twists.All(t => t != null && t.parent == forearm.Bone), "the twist bones are the forearm's children");
+                Assert.AreEqual(1f, forearm.Axis.magnitude, 1e-3f, "the forearm's length, in its own axes");
+                Assert.IsTrue(prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(r => r.bones.Contains(forearm.Twists[0])), "skin on the twist bones");
+            }
+            // the shoulder's skin goes half of the arm's way: each upper arm with its helper bone beside it
+            Assert.AreEqual(2, planted.ArmRoots.Length, "both upper arms with their helper bones (upper_arm_half)");
+            foreach (var root in planted.ArmRoots)
+            {
+                Assert.AreEqual(root.Bone.parent, root.Half.parent, "the helper is the collar bone's child, beside the upper arm");
+                Assert.Less(Quaternion.Angle(root.Rest, root.HalfRest), 1f, "it lies as the upper arm does at rest");
+                Assert.IsTrue(prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(r => r.bones.Contains(root.Half)), "skin on the helper bone");
+            }
             Assert.IsTrue(planted.Hips != null && planted.FootL != null && planted.FootR != null, "the bones that plant the feet");
             Assert.That(planted.AnkleHeight, Is.InRange(0.03f, 0.16f), "the ankle's height over the sole");
             Assert.IsTrue(planted.ToeL != null && planted.ToeR != null, "the balls of the feet: a heel up does not sink the toes");

@@ -14,11 +14,12 @@ from .body import J, side
 FPS = 30
 
 
-def _bones():
+def _bones(chains=None):
     b = [("hips", J["hips"], J["spine"], None), ("spine", J["spine"], J["chest"], "hips"), ("chest", J["chest"], J["neck"] - (0, 0.005, 0.03), "spine"),
          ("neck", J["neck"], J["head"], "chest"), ("head", J["head"], J["crown"], "neck")]
-    from . import clothes
-    chains = clothes.hand_chains()                                     # every finger: knuckle, two joints, tip
+    if chains is None:
+        from . import clothes
+        chains = clothes.hand_chains()                                 # every finger: knuckle, two joints, tip
     for s, sd in ((1, "L"), (-1, "R")):
         m = lambda p: side(p, s)
         b += [(f"shoulder.{sd}", m(J["clavicle"]), m(J["shoulder"]), "chest"),
@@ -33,14 +34,28 @@ def _bones():
             pts = chains[finger]
             for i in range(3):
                 b.append((f"{finger}.{i + 1}.{sd}", m(pts[i]), m(pts[i + 1]), f"{finger}.{i}.{sd}" if i else f"hand.{sd}"))
+        from . import arm
+        for name, head, tail in arm.twist_bones():           # the forearm's skin held back from its twist (arm.TWISTS)
+            b.append((f"{name}.{sd}", m(head), m(tail), f"forearm.{sd}"))
+        from . import trunk
+        name, head, tail = trunk.half_bone()                 # the shoulder's skin carried half of the arm's turn (trunk.HALF)
+        b.append((f"{name}.{sd}", m(head), m(tail), f"shoulder.{sd}"))
     return b
 
 
+GRIP_ALONG, GRIP_DEEP = 0.100, 0.030     # a bar in the closed fist: this far from the wrist along the hand and into the palm, metres
 HEEL_BACK = 0.06                        # the heel's end of the sole lies this far behind the ankle, metres
 # three bones a finger (1 from the knuckle … 3 the tip); a take bends "fingers" / "thumb" as a whole (Poser.bend)
 FINGERS = ("thumb", "index", "middle", "ring", "little")
 CURL = (0.85, 1.0, 0.6)                 # how a finger's curl is shared between its three joints
 BONES = _bones()
+
+
+def use_hand(chains):
+    """The skeleton's finger bones on another hand's joints ({finger: [knuckle, joint, joint, tip]} of the left hand):
+    a figure with its own hands calls it before `skeleton`."""
+    global BONES
+    BONES = _bones(chains)
 
 
 def skeleton():
@@ -102,14 +117,38 @@ class Poser:
         outward (away from the body) and twisted about its own length (outward for a positive angle). Degrees."""
         s = -1.0 if bone.endswith(".R") else 1.0
         base, sd = bone.split(".")[0], bone.split(".")[-1]
-        if base == "fingers" or bone == f"thumb.{sd}":
-            # the whole hand's fingers (or the whole thumb): every joint takes its share of the curl; the little finger
-            # closes a little more than the index, as a hand does
-            for k, finger in enumerate(FINGERS[1:] if base == "fingers" else FINGERS[:1]):
-                for i, share in enumerate(CURL if base == "fingers" else (0.5, 0.7, 0.6)):
+        from . import arm as A
+        side_of = lambda v: Vector((v[0] * s, v[1], v[2]))            # (a left hand's axis on this side: its turn runs the other way)
+        if bone == f"thumb.{sd}":
+            # the whole thumb: its first bone swings across the palm (opposition) and closes a little, its two outer
+            # joints — hinges — close it over the fingers
+            k = side_of(A.way_world(A.thumb_hinge()))
+            self.q[f"thumb.1.{sd}"] = (self.q[f"thumb.1.{sd}"] @ Quaternion(side_of(A.way_world((1, 0, 0))), math.radians(1.05 * fwd) * s)
+                                       @ Quaternion(k, math.radians(0.45 * fwd) * s))
+            self.bend(f"thumb.2.{sd}", fwd=1.15 * fwd)
+            self.bend(f"thumb.3.{sd}", fwd=1.40 * fwd)
+            return
+        if base == "fingers":
+            # the whole hand's fingers: every joint takes its share of the curl; the little finger closes a little more
+            # than the index, as a hand does
+            for k, finger in enumerate(FINGERS[1:]):
+                for i, share in enumerate(CURL):
                     self.bend(f"{finger}.{i + 1}.{sd}", fwd=fwd * share * (1.0 + 0.06 * k), out=out if i == 0 else 0.0, twist=twist if i == 0 else 0.0)
             return
         d = self._dir(bone)
+        if base in FINGERS:
+            # a finger's joint: a hinge about the finger's own axis (the three of a finger are parallel; the fingers'
+            # are not: bent, they converge on the base of the thumb — humanlib/arm.py), spread about the palm's normal
+            k = side_of(A.way_world(A.thumb_hinge() if base == "thumb" else A.finger_hinge(base)))
+            q = Quaternion()
+            if out:
+                q = q @ Quaternion(side_of(A.way_world((0, 0, 1))), math.radians(out) * s)
+            if fwd:
+                q = q @ Quaternion(k, math.radians(fwd) * s)
+            if twist:
+                q = q @ Quaternion(d, math.radians(-twist * s))
+            self.q[bone] = self.q[bone] @ q
+            return
         if base in ("hand",) + FINGERS:
             from . import body as B
             palm = Vector((B.HAND_N[0] * s, B.HAND_N[1], B.HAND_N[2]))
@@ -140,18 +179,45 @@ class Poser:
             q = q @ Quaternion(self._towards(bone, (0, -1, 0), (1, 0, 0)), math.radians(fwd))
         self.q[bone] = self.q[bone] @ q
 
-    def reach(self, sd, fwd=0.0, spread=0.0, twist=0.0):
+    def reach(self, sd, fwd=0.0, spread=0.0, twist=0.0, girdle=True, out=0.0):
         """The upper arm of a side ("L" / "R") by where it points, not by how far it is from the rest pose: hanging
-        straight down, raised `fwd` degrees to the front (90 level, 180 overhead), then swung `spread` degrees away from
-        the body, twisted about itself (outward for a positive angle)."""
+        straight down, lifted `out` degrees away from the body to its side, raised `fwd` degrees to the front (90 level,
+        180 overhead), then swung `spread` degrees away from the body about the vertical, twisted about itself (outward
+        for a positive angle). A hanging arm is taken off the body by `out` — `spread` turns an arm that hangs straight
+        down about its own length and moves it nowhere (the takes' arms hung plumb, inside the clothes' sides: a standing
+        man's are 12–16 degrees off his body). The shoulder girdle goes with it (raise_arm); `girdle=False`: the arm's
+        own joint alone."""
+        if girdle:
+            return self.raise_arm(sd, fwd, spread, twist, out)
         from .body import ARM_OUT
         s = -1.0 if sd == "R" else 1.0
         bone = f"upper_arm.{sd}"
-        down = Quaternion(Vector((0, 1, 0)), ARM_OUT * s)                 # (the rest pose holds the arm ARM_OUT off the body)
+        down = Quaternion(Vector((0, 1, 0)), (ARM_OUT - math.radians(out)) * s)     # (the rest pose holds the arm ARM_OUT off the body)
         q = Quaternion(Vector((0, 0, 1)), math.radians(spread) * s) @ Quaternion(Vector((1, 0, 0)), math.radians(-fwd)) @ down
         if twist:
             q = q @ Quaternion(self._dir(bone), math.radians(-twist * s))
         self.q[bone] = self.q[bone] @ q
+
+    def raise_arm(self, sd, fwd=0.0, spread=0.0, twist=0.0, out=0.0):
+        """`reach`, with the shoulder girdle going with the arm (humanlib/trunk.py: the scapulohumeral rhythm): past the
+        first 30 degrees of raising it the collar bone's bone lifts the shoulder's point (whichever way the arm is
+        raised: turned in the arm's own plane, it wrung the shoulder's skin about the collar bone for an arm raised
+        ahead) and carries it a little forward with an arm ahead, back with an arm behind; the arm's own joint does the
+        rest — the arm points where `reach` would point it."""
+        from . import trunk
+        from .body import ARM_OUT
+        s = -1.0 if sd == "R" else 1.0
+        down = Quaternion(Vector((0, 1, 0)), (ARM_OUT - math.radians(out)) * s)
+        q = Quaternion(Vector((0, 0, 1)), math.radians(spread) * s) @ Quaternion(Vector((1, 0, 0)), math.radians(-fwd)) @ down
+        way = q @ self._dir(f"upper_arm.{sd}")                         # where the arm points (the chest's axes)
+        hang = Vector((0, 0, -1))
+        lift = trunk.girdle_lift(math.degrees(hang.angle(way)))
+        ahead = trunk.girdle_ahead(-way.y)
+        g = Quaternion(Vector((0, 0, 1)), math.radians(-ahead) * s) @ Quaternion(Vector((0, 1, 0)), math.radians(-lift) * s)
+        self.q[f"shoulder.{sd}"] = self.q[f"shoulder.{sd}"] @ g
+        if twist:
+            q = q @ Quaternion(self._dir(f"upper_arm.{sd}"), math.radians(-twist * s))
+        self.q[f"upper_arm.{sd}"] = self.q[f"upper_arm.{sd}"] @ (g.inverted() @ q)
 
     def move(self, dx=0.0, dy=0.0, dz=0.0):
         """The pelvis moved in the figure's axes (metres)."""
@@ -240,6 +306,82 @@ class Poser:
             return self.soles(sd)[1].x - ball[0]       # (the sole under the ball: what step puts at `ball`)
         self.solve(miss, -20.0, 20.0)
 
+    def arm_to(self, sd, wrist, elbow=(0.0, 0.3, -1.0)):
+        """The arm of a side by where its wrist goes (the figure's axes), by the two-bone rule; the elbow leans the way
+        `elbow` points from the shoulder (x is given for the left arm: mirrored for the right). Call it after the spine
+        and the shoulder are posed; `hand_face` then turns the hand."""
+        s = -1.0 if sd == "R" else 1.0
+        up, fo, hand = (self.rig.data.bones[f"{n}.{sd}"] for n in ("upper_arm", "forearm", "hand"))
+        parent, _ = self.world(f"shoulder.{sd}")
+        self.q[f"upper_arm.{sd}"] = Quaternion()
+        _, root = self.world(f"upper_arm.{sd}")
+        a, b = (fo.head_local - up.head_local).length, (hand.head_local - fo.head_local).length
+        to = Vector(wrist) - root
+        d = max(abs(a - b) + 1e-4, min((a + b) * 0.995, to.length))
+        way = to.normalized()
+        along = (a * a + d * d - b * b) / (2 * d)
+        off = math.sqrt(max(0.0, a * a - along * along))
+        lean = Vector((elbow[0] * s, elbow[1], elbow[2]))
+        lean = lean - way * lean.dot(way)
+        lean = lean.normalized() if lean.length > 1e-6 else Vector((0, 0, -1))
+        mid = root + way * along + lean * off
+        end = root + way * d
+        u0 = (fo.head_local - up.head_local).normalized()
+        f0 = (hand.head_local - fo.head_local).normalized()
+        u1, f1 = (mid - root).normalized(), (end - mid).normalized()
+        qu = u0.rotation_difference(u1)
+        # the upper arm rolled about itself until the elbow bends about its own hinge (the axis the rest pose's slight
+        # bend is about): swung there the shortest way, the elbow bent sideways through its skin — and the game's
+        # humanoid, which knows the hinge, turned the upper arm by half a right angle from the take
+        h0, h1 = u0.cross(f0), u1.cross(f1)
+        if h0.length > 1e-4 and h1.length > 1e-4:
+            now = (qu @ h0.normalized())
+            now = (now - u1 * now.dot(u1)).normalized()
+            want = h1.normalized()
+            roll = math.atan2(now.cross(want).dot(u1), now.dot(want))
+            qu = Quaternion(u1, roll) @ qu
+        qf = (qu @ f0).rotation_difference(f1) @ qu
+        self.q[f"upper_arm.{sd}"] = parent.inverted() @ qu
+        self.q[f"forearm.{sd}"] = qu.inverted() @ qf
+        return end
+
+    def hand_face(self, sd, fingers, palm):
+        """The hand of a side turned in the figure's axes: its fingers pointing along `fingers`, its palm looking along
+        `palm` (x is given for the left hand: mirrored for the right). Call it after the arm is posed."""
+        from . import body as B
+        s = -1.0 if sd == "R" else 1.0
+        d0 = Vector((B.HAND_D[0] * s, B.HAND_D[1], B.HAND_D[2]))
+        n0 = Vector((B.HAND_N[0] * s, B.HAND_N[1], B.HAND_N[2]))
+        d1 = Vector((fingers[0] * s, fingers[1], fingers[2])).normalized()
+        n1 = Vector((palm[0] * s, palm[1], palm[2]))
+        n1 = (n1 - d1 * n1.dot(d1)).normalized()
+        q = d0.rotation_difference(d1)
+        q = (q @ n0).rotation_difference(n1) @ q
+        fore, _ = self.world(f"forearm.{sd}")
+        # the hand's turn about the forearm's length is the forearm's own (its two bones cross: the wrist only bends) —
+        # left in the wrist it wrung the skin there, and the game's humanoid moved it to the forearm anyway
+        rel = fore.inverted() @ q
+        b = self.rig.data.bones[f"forearm.{sd}"]
+        axis = (b.tail_local - b.head_local).normalized()
+        along = Vector((rel.x, rel.y, rel.z)).dot(axis)
+        twist = Quaternion((rel.w, *(axis * along)))
+        if twist.magnitude > 1e-6:
+            twist.normalize()
+            self.q[f"forearm.{sd}"] = self.q[f"forearm.{sd}"] @ twist
+            fore = fore @ twist
+        self.q[f"hand.{sd}"] = fore.inverted() @ q
+
+    def swivel(self, sd, degrees):
+        """The leg of a side turned about the line from its hip to its ankle (the knee out for a positive angle): the
+        foot stays where it stands. Call `sole` again after it (the foot turned with the shin)."""
+        s = -1.0 if sd == "R" else 1.0
+        parent, _ = self.world("hips")
+        _, hip = self.world(f"thigh.{sd}")
+        _, ankle = self.world(f"foot.{sd}")
+        axis = (ankle - hip).normalized()
+        turn = Quaternion(axis, -math.radians(degrees) * s)        # (the axis looks down the leg: the knee, ahead of it, goes out)
+        self.q[f"thigh.{sd}"] = parent.inverted() @ turn @ parent @ self.q[f"thigh.{sd}"]
+
     def stand(self, feet="LR"):
         """The pelvis moved up or down so the lower sole (of these feet) stands on the floor — the feet neither sink
         into it nor hang over it."""
@@ -269,7 +411,34 @@ class Poser:
         self.q[bone] = Quaternion()
         self.bend(bone, **bend)
 
+    def untwist(self):
+        """The forearms' twist bones set from each forearm's own turn about its length (arm.TWISTS): the skin at the
+        elbow stays with the upper arm, the skin at the wrist goes with the hand."""
+        from . import arm as A
+        for sd in "LR":
+            q = self.q.get(f"forearm.{sd}")
+            if q is None or f"forearm_twist.1.{sd}" not in self.rest:
+                continue
+            b = self.rig.data.bones[f"forearm.{sd}"]
+            a = (b.tail_local - b.head_local).normalized()
+            tw = Quaternion((q.w, *(a * Vector((q.x, q.y, q.z)).dot(a))))
+            if tw.magnitude < 1e-9:
+                tw = Quaternion()
+            tw.normalize()
+            for i, (_, share) in enumerate(A.TWISTS):
+                self.q[f"forearm_twist.{i + 1}.{sd}"] = Quaternion().slerp(tw.inverted(), -share)
+
+    def halve(self):
+        """The helper bones at the arms' joints: half of each upper arm's turn (trunk.HALF)."""
+        from . import trunk
+        for sd in "LR":
+            q = self.q.get(f"upper_arm.{sd}")
+            if q is not None and f"{trunk.HALF}.{sd}" in self.rest:
+                self.q[f"{trunk.HALF}.{sd}"] = Quaternion().slerp(q, trunk.HALF_SHARE)
+
     def apply(self):
+        self.untwist()
+        self.halve()
         for pb in self.rig.pose.bones:
             r = self.rest[pb.name]
             q = self.q.get(pb.name, Quaternion())
@@ -285,10 +454,37 @@ RUN_AHEAD, RUN_BEHIND = 0.38, 0.55      # a run's planted foot: from this far ah
 RUN_PLANTED = 0.29                      # the share of the run's cycle a foot is planted (under a half: a flight)
 CROUCH_STEP = 0.56                      # a crouched step's length on the floor, metres
 CROUCH_PLANTED = 0.58                   # the share of the crouched walk's cycle a foot is planted
-IDLE_STANCE = 0.10                      # standing: the balls of the feet this far either side of the middle, metres
-IDLE_SWAY = 0.022                       # standing: the pelvis drifts this far over the leg that carries it, metres
-IDLE_SOFT = 0.014                       # standing: the pelvis this much under the rest pose's height (soft knees), metres
+IDLE_STANCE = 0.135                     # standing: the balls of the feet this far either side of the middle, metres
+IDLE_SWAY = 0.028                       # standing: the pelvis drifts this far over the leg that carries it, metres
+IDLE_SOFT = 0.009                       # standing: the pelvis this much under the rest pose's height (soft knees: a centimetre and a half bent them by 25°), metres
+IDLE_AHEAD = 0.022                      # standing: the left foot this far ahead of the right one's line (a stance, not a parade), metres
 IDLE_HEEL = 8.0                         # standing: the free foot's heel lifts this many degrees off the floor
+
+
+# The ladder (the game's LadderMath.ColumnToRungs, ClimbRules: keep them the same): the rungs' line this far ahead of
+# the body, the rungs this far apart; a limb takes every second rung and spends CLIMB_TRAVEL of its step between rungs.
+LADDER_AHEAD, RUNG_SPACING, RUNG_R = 0.40, 0.30, 0.018
+CLIMB_TRAVEL = 0.42
+CLIMB_HANDS, CLIMB_FEET = 1.70, 0.20     # how high over the body's feet the hands hold and the feet stand on average (five rungs apart)
+CLIMB_HANDS_APART, CLIMB_FEET_APART = 0.17, 0.105
+CLIMB_HAND_LIFT, CLIMB_FOOT_LIFT = 0.07, 0.09
+
+
+def climb_limb(feet, over, parity):
+    """ClimbRules.Limb: the height (over rung zero) of the spot a limb holds for the body's feet at `feet`, and how far
+    it is off the rungs (0 on one … 1 halfway between two)."""
+    u = ((feet + over) / RUNG_SPACING - parity) * 0.5
+    whole = math.floor(u)
+    f = u - whole
+    start = (1 - CLIMB_TRAVEL) * 0.5
+    if f <= start:
+        at, lift = 0.0, 0.0
+    elif f >= start + CLIMB_TRAVEL:
+        at, lift = 1.0, 0.0
+    else:
+        t = (f - start) / CLIMB_TRAVEL
+        at, lift = _ease(t), math.sin(t * math.pi)
+    return (2 * (whole + at) + parity) * RUNG_SPACING, lift
 
 
 # A step's phase: the leg is furthest ahead at 90° and furthest behind at 270° — planted on the way back, in the air on
@@ -318,10 +514,11 @@ def animate(rig):
 
     # ---- shared pieces
 
-    def arms(fwd=2.0, spread=6.0, elbow=14.0, sway=0.0, hand=14.0):
-        """Arms hanging at the sides (a few degrees off the body: over the hips), elbows a little bent, fingers loose."""
+    def arms(fwd=2.0, spread=6.0, elbow=14.0, sway=0.0, hand=14.0, out=11.0):
+        """Arms hanging at the sides, `out` degrees off the body (over the hips and what is worn on them), elbows a
+        little bent, fingers loose."""
         for s, sg in (("L", 1.0), ("R", -1.0)):
-            P.reach(s, fwd=fwd + sway * sg, spread=spread, twist=-8)
+            P.reach(s, fwd=fwd + sway * sg, spread=spread, twist=-8, out=out)
             P.bend(f"forearm.{s}", fwd=elbow)
             P.bend(f"hand.{s}", fwd=4)
             P.bend(f"fingers.{s}", fwd=hand)
@@ -356,33 +553,39 @@ def animate(rig):
         shift = math.sin(t * two_pi)                       # + on the left leg
         b = breathe(t, 1.0, 3.0)
         # (a little under the rest pose's height: the knees are never locked, so the legs reach the floor all the time)
-        P.move(dx=IDLE_SWAY * shift, dz=-IDLE_SOFT - 0.004 * abs(shift))
+        P.move(dx=IDLE_SWAY * shift, dz=-IDLE_SOFT - 0.002 * abs(shift))
         P.lean("hips", side_=-1.6 * shift)                 # (no turn: a turning pelvis swings the heels about the balls)
-        P.lean("spine", side_=1.4 * shift)
-        P.lean("chest", side_=0.9 * shift, turn=-1.2 * shift)
+        # (the trunk a little forward over the feet and the head back over the trunk: it stood leaning back with the
+        # head pushed ahead — 2 degrees back and 10 forward against a library's 2 forward and 3)
+        P.lean("spine", fwd=2.2, side_=1.4 * shift)
+        P.lean("chest", fwd=2.2, side_=0.9 * shift, turn=-1.2 * shift)
         glance = math.sin(_ease(max(0.0, min(1.0, (t - 0.55) / 0.3))) * math.pi)
-        P.lean("neck", fwd=1.5 - 0.6 * b)
-        P.lean("head", turn=14 * glance - 2.0 * shift, fwd=2 - 0.8 * b, side_=-0.8 * shift)
+        P.lean("neck", fwd=-4.0 - 0.6 * b)
+        P.lean("head", turn=14 * glance - 2.0 * shift, fwd=-2.5 - 0.8 * b, side_=-0.8 * shift)
         ball = rig.data.bones["toe.L"].head_local.y
         for s, sg in (("L", 1.0), ("R", -1.0)):
             w = max(0.0, -shift * sg)                      # this leg is the free one
-            P.plant(s, (IDLE_STANCE * sg, ball, 0.0), heel=IDLE_HEEL * w, out=5)
-        arms(fwd=2, spread=6, elbow=16 + 1.5 * b, sway=1.5 * shift, hand=16)
+            P.plant(s, (IDLE_STANCE * sg, ball - IDLE_AHEAD * sg, 0.0), heel=IDLE_HEEL * w, out=9)
+        # (the arms off the body, the elbows a little behind it and bent: the hands hang beside the thighs, not before them)
+        arms(fwd=-5, spread=0, elbow=22 + 1.5 * b, sway=1.5 * shift, hand=16, out=13)
 
-    def gait(t, stride, knee, arm, elbow, lean, bob, sway, crouch=0.0, toe_off=18.0, twist=7.0, fist=16.0, flight=None):
+    def gait(t, stride, knee, arm, elbow, lean, bob, sway, crouch=0.0, toe_off=18.0, twist=7.0, fist=16.0, flight=None, out=10.0, soft=0.0, back=0.0):
         """One cycle of both legs: the heel strikes ahead, the body rides over the planted leg, the foot rolls off its
         toes, the knee folds through the swing; the pelvis drops on the passing side and turns with the stride, the
         chest and the arms counter it. `flight` — a run: (metres the planted foot lands ahead of the hips, leaves the
         floor behind them, the share of the cycle it is planted — under a half: the body flies between its steps —,
-        how high the heel kicks up): the feet are put where they step (Poser.step), back under the body at one speed."""
+        how high the heel kicks up): the feet are put where they step (Poser.step), back under the body at one speed.
+        `out`: the arms this far off the body; `soft`: the carrying knee bends this much as the body passes over it
+        (straight there, the hips rose 8 cm every step: a walking man's rise 3–4); `back`: the arms' swing is this much
+        more behind the body than ahead of it (the bent elbow carries the hand ahead)."""
         ph = t * two_pi
         # (a walk is lowest with the legs apart; a run lowest over the planted leg and highest in its flight)
         P.move(dz=-crouch - bob * (0.5 + (0.5 if flight else -0.5) * math.cos(2 * ph)), dx=sway * math.sin(ph))
         P.lean("hips", fwd=lean * 0.25, turn=twist * math.sin(ph), side_=3.0 * math.sin(ph + math.pi / 2))
         P.lean("spine", fwd=lean * 0.4, turn=-0.9 * twist * math.sin(ph), side_=-1.5 * math.sin(ph + math.pi / 2))
         P.lean("chest", fwd=lean * 0.35, turn=-1.3 * twist * math.sin(ph), side_=-2.0 * math.sin(ph + math.pi / 2))
-        P.lean("neck", fwd=-lean * 0.3)
-        P.lean("head", fwd=-lean * 0.45, turn=4 * math.sin(ph))
+        P.lean("neck", fwd=-lean * 0.3 - 3.0)                # (… and the head over the trunk, not ahead of it)
+        P.lean("head", fwd=-lean * 0.45 - 1.5, turn=4 * math.sin(ph))
         hips = P.world("hips")[1]
         for s, sg in (("L", 1.0), ("R", -1.0)):
             p = ph + (0 if sg > 0 else math.pi)
@@ -403,14 +606,15 @@ def animate(rig):
             else:
                 lift = max(0.0, math.cos(p + LIFT_LEAD))   # in the air: from toe-off, through the pass, to before the strike
                 push = max(0.0, -math.sin(p + 0.35)) ** 2  # the planted leg behind the body: pushing off
-                P.bend(f"thigh.{s}", fwd=stride * swing + 6 + knee * 0.28 * lift)
-                P.bend(f"shin.{s}", fwd=-(5 + knee * lift + 8 * push))
+                over = max(0.0, -math.cos(p)) ** 2 * (0.0 if lift > 0 else 1.0)     # planted, the body passing over it
+                P.bend(f"thigh.{s}", fwd=stride * swing + 6 + knee * 0.28 * lift + 0.5 * soft * over)
+                P.bend(f"shin.{s}", fwd=-(5 + knee * lift + 8 * push + soft * over))
                 # the sole: flat while it carries the body, the heel rising as the leg pushes off behind (the toes stay
                 # on the floor), the toes up as the heel comes to strike ahead
                 heel = (0.7 * stride + toe_off) * push - 0.6 * stride * max(0.0, swing) ** 3 * (1.0 if lift > 0 else max(0.0, swing))
                 P.sole(s, heel=heel, out=4)
             a = -swing                                     # the arm swings against its leg
-            P.reach(s, fwd=arm * a + 3, spread=6 + 2 * max(0.0, -a), twist=-8)
+            P.reach(s, fwd=arm * a + 3 - back, spread=6 + 2 * max(0.0, -a), twist=-8, out=out)
             P.bend(f"forearm.{s}", fwd=elbow + 0.5 * arm * max(0.0, a))
             P.bend(f"hand.{s}", fwd=4)
             P.bend(f"fingers.{s}", fwd=fist)
@@ -422,7 +626,9 @@ def animate(rig):
             P.move(dz=max(0.0, -min(P.low("L"), P.low("R"))))   # lifted clear of the floor where a foot would sink
 
     def walk(t):
-        gait(t, stride=24, knee=54, arm=26, elbow=16, lean=4, bob=0.0, sway=0.012, twist=8)
+        # (by a library's walk — Tools/human_reference.sh: a step of 64 cm, not 77; the hips level within 3–4 cm; the
+        # trunk 5 degrees forward; the arms 14 off the body, swinging 20 behind and 10 ahead with the elbow bent 30–40)
+        gait(t, stride=21, knee=62, arm=17, elbow=28, lean=11, bob=0.0, sway=0.012, twist=7, out=14, soft=24, back=6)
 
     def run(t):
         gait(t, stride=42, knee=112, arm=44, elbow=84, lean=19, bob=0.045, sway=0.006, crouch=0.075, toe_off=30, twist=11, fist=62,
@@ -540,29 +746,41 @@ def animate(rig):
     # ---- the new takes: a ladder, a terminal, work with the hands
 
     def climb(t):
-        """Up a ladder, hand over hand: the right hand and the left foot reach up together, then the others; the body
-        hangs close to the rungs and rises and sinks a little with every step. (The game plays it by the climbing
-        speed: backwards on the way down, held still when the player stops.)"""
+        """On a ladder, hand over hand, on its real rungs (LADDER_AHEAD before the body, RUNG_SPACING apart): the take
+        is one step of each limb — the body's feet two rungs higher at its end than at its start (the game plays it by
+        the body's height on the ladder, not by time: HumanRig) — and every hand and foot is where `climb_limb` says:
+        on its rung while the body passes, then off it, up to the next but one and on again; a hand goes with the
+        opposite foot. The hips hang back from the rungs, the trunk leans in, and the body sways over the foot that carries it."""
         ph = t * two_pi
-        P.move(dy=-0.06, dz=0.02 * math.sin(2 * ph))
-        P.lean("hips", fwd=4, turn=6 * math.sin(ph), side_=4 * math.sin(ph))
-        P.lean("spine", fwd=3, side_=-3 * math.sin(ph))
-        P.lean("chest", fwd=2, turn=-5 * math.sin(ph))
-        P.lean("neck", fwd=-12)
-        P.lean("head", fwd=-16)
+        feet = t * 2 * RUNG_SPACING                         # the body's feet over rung zero
+        sway = math.sin(ph + 0.5)
+        # (the hips hang back from the ladder, the trunk leans in to the hands: with the hips under the shoulders the
+        # raised knee went through the rungs and the arms were folded up by the face)
+        P.move(dy=0.09, dz=-0.04 + 0.010 * math.sin(2 * ph), dx=0.012 * sway)
+        P.lean("hips", fwd=10, turn=3 * sway, side_=-2.5 * sway)
+        P.lean("spine", fwd=8, side_=2.0 * sway)
+        P.lean("chest", fwd=6, turn=-3 * sway)
+        P.lean("neck", fwd=-11)
+        P.lean("head", fwd=-12)
         for s, sg in (("L", 1.0), ("R", -1.0)):
-            leg = 0.5 + 0.5 * math.sin(ph + (0 if sg > 0 else math.pi))            # 1 this foot is on the higher rung
-            arm_up = 0.5 + 0.5 * math.sin(ph + (math.pi if sg > 0 else 0))          # the opposite hand goes with it
-            P.bend(f"thigh.{s}", fwd=14 + 62 * leg, out=3)
-            P.bend(f"shin.{s}", fwd=-(18 + 74 * leg))
-            P.bend(f"foot.{s}", fwd=6 + 8 * leg)
-            # the arm reaches out and up to its rung and pulls down past the chest: never back beside the head
-            P.reach(s, fwd=66 + 74 * arm_up, spread=3, twist=-6)
-            P.bend(f"forearm.{s}", fwd=52 - 40 * arm_up)
-            P.bend(f"hand.{s}", fwd=-14)
-            grip = 1.0 - 0.6 * max(0.0, math.sin(ph + (math.pi if sg > 0 else 0) + 1.2))   # the hand opens while it travels
-            P.bend(f"fingers.{s}", fwd=70 * grip)
-            P.bend(f"thumb.{s}", fwd=28 * grip)
+            # the foot: the ball of its sole on the rung's top, the heel hanging a little; between rungs it comes back
+            # off the ladder and its toes drop
+            h, lift = climb_limb(feet, CLIMB_FEET, 1 if sg > 0 else 0)
+            P.plant(s, (CLIMB_FEET_APART * sg, -LADDER_AHEAD + 0.015 + CLIMB_FOOT_LIFT * lift, h - feet + RUNG_R), heel=24 * lift, out=4)
+            P.swivel(s, 9)                                  # the knees a little out (no further: the game's humanoid does not roll a raised thigh after it — 17 was 24° off with the hips hung back)
+            P.sole(s, heel=24 * lift, out=14)
+            # the hand: the rung in the fist's hollow — the fingers over it, the palm to the ladder
+            h, lift = climb_limb(feet, CLIMB_HANDS, 1 if sg > 0 else 0)
+            fingers, palm = Vector((0.10, -0.30, 0.95)).normalized(), Vector((-0.05, -0.95, -0.30))
+            rung = Vector((CLIMB_HANDS_APART * sg, -LADDER_AHEAD + CLIMB_HAND_LIFT * lift, h - feet))
+            fs = Vector((fingers.x * sg, fingers.y, fingers.z))
+            pn = Vector((palm.x * sg, palm.y, palm.z)).normalized()
+            P.bend(f"shoulder.{s}", fwd=10, out=9)        # the shoulder goes up after the hand
+            P.arm_to(s, rung - fs * GRIP_ALONG - pn * GRIP_DEEP, elbow=(0.55, 0.3, -1.0))
+            P.hand_face(s, fingers, palm)
+            grip = 1.0 - 0.75 * lift                        # the hand opens while it travels
+            P.bend(f"fingers.{s}", fwd=78 * grip + 8)
+            P.bend(f"thumb.{s}", fwd=30 * grip)
 
     def terminal(t):
         """At a terminal's keyboard: standing bent over it, forearms level, the hands typing in bursts — fingers drumming,
@@ -616,7 +834,7 @@ def animate(rig):
 
     acts = [key("Idle", 240, idle), key("Walk", 32, walk), key("Run", 22, run), key("CrouchIdle", 90, crouch_idle),
             key("CrouchWalk", 30, crouch_walk), key("Down", 120, down), key("Sit", 90, sit),
-            key("Climb", 36, climb), key("Terminal", 120, terminal), key("Work", 90, work)]
+            key("Climb", 48, climb), key("Terminal", 120, terminal), key("Work", 90, work)]
     rig.animation_data.action = None
     P.clear()
     P.apply()

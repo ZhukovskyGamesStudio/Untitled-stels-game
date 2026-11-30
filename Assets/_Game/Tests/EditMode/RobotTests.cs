@@ -30,6 +30,7 @@ namespace Stealth.Tests
                 Assert.AreSame(rc, rig.Robot);
                 var (eyes, ears, ground) = SensorRig.Mounts(rc.Senses);
                 bool lidar = rc.Senses.LidarRange > 0f && rc.Lidar != null && rc.Lidar.Head != null; // the spinning puck shows itself
+                if (rc.Kind == RobotKind.Smoker) continue; // the smoke machine senses nothing: no sensor to show
                 Assert.IsTrue(eyes || ears || ground || lidar, $"{go.name} shows at least one sensor");
                 foreach (var r in rig.Eyes[0].GetComponentsInChildren<Renderer>())
                     if (r.name.StartsWith("Eye")) CollectionAssert.Contains(rc.Status.Renderers, r, $"{go.name}: the eye lens glows in the status colour");
@@ -367,7 +368,11 @@ namespace Stealth.Tests
                 var w = web[i];
                 Assert.AreEqual(w.A.x, w.B.x, 1e-4f, "across the shorter side");
                 Assert.Less(w.A.y, 0.1f, "from the floor…");
-                Assert.Greater(w.Top, LevelMetrics.WallHeight - 0.2f, "…up to the ceiling: a whole sheet");
+                Assert.Greater(w.Top, LevelMetrics.WallHeight, "…up into the ceiling: a whole sheet, anchored in it");
+                // its wall end a little into the wall (the face is half a wall in from the rect), its gap end free
+                float wallFace = LevelMetrics.WallThickness / 2f;
+                float wallEnd = i % 2 == 0 ? w.A.z - room.yMin : room.yMax - w.B.z;
+                Assert.That(wallEnd, Is.InRange(wallFace - 0.08f, wallFace - 0.01f), $"wire {i}: spun from inside the wall");
                 // a gap at alternating ends: the way through zig-zags
                 bool gapAtFar = w.B.z < room.yMax - 0.5f;
                 Assert.AreEqual(i % 2 == 0, gapAtFar, $"wire {i}");
@@ -384,6 +389,69 @@ namespace Stealth.Tests
             Assert.IsTrue(SpiderWebs.Touches(s, onIt + Vector3.up * 1.2f, 1.8f), "no jumping over it");
             Assert.IsTrue(SpiderWebs.Touches(s, onIt, 0.9f), "no crawling under it");
             Assert.IsFalse(SpiderWebs.Touches(s, new Vector3(s.A.x, 0f, s.B.z + 0.6f), 1.8f), "through the gap at its end");
+        }
+
+        [Test]
+        public void TheSpidersSheetsLeanAFewDegreesAndSomeHangOnTheWallsAndTheCeiling()
+        {
+            var room = new Rect(0f, 0f, 10f, 5f);
+            var none = new List<Vector3>();
+            var plain = SpiderWebs.Plan(room, 0f, none, new System.Random(3));
+            var leant = SpiderWebs.Plan(room, 0f, none, new System.Random(3), look: new System.Random(5));
+            Assert.AreEqual(plain.Count, leant.Count, "the lean draws from its own stream: the maze stays");
+            bool both = false;
+            for (int i = 0; i < leant.Count; i++)
+            {
+                Assert.AreEqual(plain[i].A, leant[i].A);
+                float lean = Mathf.Abs(leant[i].Lean);
+                Assert.That(lean, Is.InRange(SpiderWebs.LeanMin, SpiderWebs.LeanMax), $"sheet {i}: about 5°");
+                var (_, turn, size) = SpiderWebs.Pose(leant[i]);
+                var up = turn * Vector3.up;
+                Assert.AreEqual(lean, Vector3.Angle(up, Vector3.up), 0.01f, "the model leans as much");
+                Assert.AreEqual(leant[i].Height, (up * size.y).y, 1e-3f, "and still reaches the ceiling");
+            }
+            for (int seed = 0; seed < 8; seed++)
+                foreach (var w in SpiderWebs.Plan(room, 0f, none, new System.Random(3), look: new System.Random(seed)))
+                    both |= w.Lean < 0f != leant[0].Lean < 0f;
+            Assert.IsTrue(both, "either way");
+            // a leaning sheet is touched where the body's middle meets it, not at its foot line
+            var s = leant[0];
+            var (_, t0, _) = SpiderWebs.Pose(s);
+            var tilt = t0 * Vector3.up;
+            var mid = new Vector3(tilt.x, 0f, tilt.z) * (0.9f / tilt.y);
+            var onIt = new Vector3(s.A.x, 0f, (s.A.z + s.B.z) / 2f) + mid;
+            Assert.IsTrue(SpiderWebs.Touches(s, onIt, 1.8f));
+
+            int walls = 0, ceilings = 0;
+            for (int seed = 0; seed < 20; seed++)
+                foreach (var w in SpiderWebs.Dressing(room, 0f, none, new System.Random(seed)))
+                {
+                    var (at, turn, size) = SpiderWebs.Pose(w);
+                    var up = turn * Vector3.up * size.y;
+                    var far = at + up;                                     // the sheet's far edge
+                    Assert.That(far.x, Is.InRange(room.xMin, room.xMax), "inside the room");
+                    Assert.That(far.z, Is.InRange(room.yMin, room.yMax));
+                    if (w.Kind == SpiderWebs.Place.Wall)
+                    {
+                        walls++;
+                        Assert.Greater(w.A.y, 1.2f, "high on the wall: walking under it");
+                        Assert.Greater(w.Top, LevelMetrics.WallHeight, "into the ceiling");
+                        // its top on the wall's face: the nearest wall of the room's rect, half a wall in
+                        float toWall = Mathf.Min(far.x - room.xMin, room.xMax - far.x, far.z - room.yMin, room.yMax - far.z);
+                        Assert.AreEqual(LevelMetrics.WallThickness / 2f + SpiderWebs.OffWall, toWall, 0.02f, "leaning onto the wall");
+                        Assert.IsFalse(SpiderWebs.Touches(w, new Vector3(5f, 0f, 2.5f), 1.8f), "not in the middle of the room");
+                    }
+                    else
+                    {
+                        Assert.AreEqual(SpiderWebs.Place.Ceiling, w.Kind);
+                        ceilings++;
+                        Assert.That(at.y, Is.GreaterThanOrEqualTo(LevelMetrics.WallHeight), "its edge in the ceiling");
+                        Assert.That(far.y, Is.InRange(LevelMetrics.WallHeight - 0.2f, LevelMetrics.WallHeight), "drooping a little under it");
+                        Assert.IsFalse(SpiderWebs.Touches(w, new Vector3(at.x, 0f, at.z), 1.8f), "out of reach");
+                    }
+                }
+            Assert.Greater(walls, 10);
+            Assert.Greater(ceilings, 10);
         }
     }
 }
