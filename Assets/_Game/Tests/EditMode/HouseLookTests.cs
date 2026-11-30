@@ -9,7 +9,7 @@ namespace Stealth.Tests
     /// <summary>Every kind of house has its look over the style: shell, furniture, light and colours.</summary>
     public class HouseLookTests
     {
-        static StyleConfig Styles => Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+        static StyleConfig Styles => GameConfig.Load().Styles;
 
         static HouseKind[] Kinds => (HouseKind[])System.Enum.GetValues(typeof(HouseKind));
 

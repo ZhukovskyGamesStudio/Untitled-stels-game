@@ -61,7 +61,20 @@ namespace Stealth.EditorTools
             foreach (var p in networkPrefabs)
                 if (!list.Contains(p)) { list.Add(new NetworkPrefab { Prefab = p }); EditorUtility.SetDirty(list); }
 
-            if (s_Force || !File.Exists(ScenePath)) BuildScene(actors.Player, session, list, ui);
+            // the game's content root (P27): what the scene used to link — the scene only boots it
+            EnsureFolder(GameContent.CatalogueFolder);
+            var gameRoot = DataAsset<GameRoot>(GameContent.CatalogueFolder + "/Game.asset", r => { });
+            gameRoot.Config = AssetDatabase.LoadAssetAtPath<Stealth.Configs.GameConfig>(GameConfigPath);
+            gameRoot.Session = session;
+            gameRoot.Player = actors.Player;
+            gameRoot.NetworkPrefabs = list;
+            gameRoot.Screens = ui.Screens.Where(s => s != null).ToArray();
+            gameRoot.AudioDirector = s_AudioDirector;
+            EditorUtility.SetDirty(gameRoot);
+
+            // (a scene from before the boot links the prefabs itself: made anew)
+            string bootGuid = AssetDatabase.AssetPathToGUID(Root + "/Scripts/Game/Boot.cs");
+            if (s_Force || !File.Exists(ScenePath) || (bootGuid.Length > 0 && !File.ReadAllText(ScenePath).Contains(bootGuid))) BuildScene();
             ConfigurePlayerSettings();
         }
 
@@ -120,9 +133,16 @@ namespace Stealth.EditorTools
             }
         }
 
-        static void BuildScene(GameObject player, GameObject session, NetworkPrefabsList list, UiPrefabs ui)
+        /// <summary>
+        /// The one scene: only what boots the game (P27) — the moon, the menu camera, the network, the input, the light and
+        /// the post-processing. The session, the player, the networked prefabs, the screens and the audio director come
+        /// from the game's content root (<see cref="GameRoot"/>, <see cref="Boot"/>): a link from here would build them into
+        /// the player as well as into the content.
+        /// </summary>
+        static void BuildScene()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            new GameObject("Boot").AddComponent<Boot>();
 
             // The moon: shadows from the roof and walls, so it only shines in through the windows (striped by the blinds).
             var sun = new GameObject("Moonlight");
@@ -155,27 +175,22 @@ namespace Stealth.EditorTools
             nm.NetworkConfig = new NetworkConfig
             {
                 NetworkTransport = utp,
-                PlayerPrefab = player,
-                TickRate = 30,
+                TickRate = 30, // (the player prefab and the networked prefabs: from the content root, GameNetwork)
                 ConnectionApproval = false,
             };
-            nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(list);
             net.AddComponent<SteamManager>();
             net.AddComponent<SteamLobby>();
             var gn = net.AddComponent<GameNetwork>();
             gn.Manager = nm;
             gn.LocalTransport = utp;
             gn.SteamTransport = steamTransport;
-            gn.SessionPrefab = session;
             gn.MenuCamera = mc;
             net.AddComponent<DevAutomation>();
 
-            // Interface: pre-built prefabs, placed in the scene as linked instances.
+            // Interface: the input here; the screens and the audio director are made by Boot from the content root.
             var events = new GameObject("EventSystem");
             events.AddComponent<EventSystem>();
             events.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
-            foreach (var prefab in ui.Screens) if (prefab != null) PrefabUtility.InstantiatePrefab(prefab);
-            if (s_AudioDirector != null) PrefabUtility.InstantiatePrefab(s_AudioDirector);
 
             // Night: no ambient at all — a closed room without lamps is pitch black; the lamps, the moon and glowing things do the rest.
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;

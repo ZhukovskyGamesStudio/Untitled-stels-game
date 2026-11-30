@@ -477,7 +477,7 @@ namespace Stealth.Tests
         [Test]
         public void EveryKitPieceHasAPrefabAndEveryFamilyHasVariants()
         {
-            var config = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var config = GameConfig.Load().Styles;
             foreach (ModelFamily f in System.Enum.GetValues(typeof(ModelFamily)))
             {
                 if (!ModelFamilies.InUse(f)) continue; // (the families removed with the storybook, 2026-11-30)

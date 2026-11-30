@@ -11,7 +11,7 @@ namespace Stealth.Tests
     /// <summary>What things are made of: the surface sets of the houses, the items' surfaces, the printed covers.</summary>
     public class SurfaceTests
     {
-        static StyleConfig Styles => Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+        static StyleConfig Styles => GameConfig.Load().Styles;
         static ItemVisuals Visuals => AssetDatabase.LoadAssetAtPath<ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
 
         static SurfaceSet Set(string name) => AssetDatabase.LoadAssetAtPath<SurfaceSet>($"Assets/_Game/Data/Styles/Surfaces/{name}.asset");

@@ -74,7 +74,7 @@ namespace Stealth.EditorTools
             }
             var ours = AssetDatabase.LoadAllAssetsAtPath(OurTakes).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview__")).ToArray();
             string who = System.Environment.GetEnvironmentVariable("HUMAN_REF_WHO") ?? "backend";
-            var humans = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans;
+            var humans = GameConfig.Load().Styles.PlayerHumans;
             var prefab = humans.FirstOrDefault(h => h != null && h.name.ToLowerInvariant().EndsWith(who)) ?? humans.First(h => h != null);
             string root = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "poses", "_reference");
             if (Directory.Exists(root)) Directory.Delete(root, true);

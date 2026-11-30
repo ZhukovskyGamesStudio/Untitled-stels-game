@@ -9,7 +9,7 @@ namespace Stealth.Tests
     /// <summary>The character editor: its rules (pure), the one model's shapes and the departments' presets.</summary>
     public class HumanLookTests
     {
-        static StyleConfig Styles => Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+        static StyleConfig Styles => GameConfig.Load().Styles;
 
         [Test]
         public void TheDefaultIsTheDepartmentsPerson()

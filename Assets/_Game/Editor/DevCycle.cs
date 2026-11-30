@@ -26,7 +26,13 @@ namespace Stealth.EditorTools
 
         static bool Env(string name) => Environment.GetEnvironmentVariable(name) == "1";
 
-        public static void RunBatch() => EditorApplication.Exit(Run());
+        public static void RunBatch()
+        {
+            int code = Run();
+            // (the result line before the exit: Tools/dev.sh goes on by it when Unity hangs in its own shutdown)
+            Debug.Log(code == 0 ? "[Cycle] done" : "[Cycle] FAILED (see the lines above)");
+            EditorApplication.Exit(code);
+        }
 
         /// <summary>The same loop in an open editor (its player build blocks the editor until it is done).</summary>
         [MenuItem("Stealth/Dev Cycle (assets + tests + dev build)")]

@@ -117,7 +117,7 @@ namespace Stealth.Tests
         public void TheStylesOwnScreensTakeThePictureToo()
         {
             var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
-            var styles = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var styles = GameConfig.Load().Styles;
             var families = styles.Styles.Select(st => st.Geometry.Family).Concat(styles.Houses.Select(h => h.Furniture)).ToHashSet(); // (those the game shows)
             var dead = new List<string>();
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
@@ -150,7 +150,7 @@ namespace Stealth.Tests
             // a piece replaced as a whole: its glowing parts stay only where the stand-in has no screen of its own, and then
             // only a lamp's bulb — never a screen's sheet in the air
             var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
-            var styles = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var styles = GameConfig.Load().Styles;
             var left = new List<string>();
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
             {
@@ -242,7 +242,7 @@ namespace Stealth.Tests
             Assert.Less((sat - head).magnitude, 0.4f, "but by the head, not where a standing one's eyes would be");
             // each person's own view is his own body without its head: the head's skin is a part of its own, or (an older
             // person, head and hands in one part) a copy of the skin without the head stands in; no arm is made for the view
-            foreach (var human in Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans)
+            foreach (var human in GameConfig.Load().Styles.PlayerHumans)
             {
                 var rig = human.GetComponent<HumanRig>();
                 Assert.IsNotNull(rig.Skin, human.name);

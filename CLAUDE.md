@@ -65,7 +65,7 @@ Tools/unity_test.sh Stealth.Tests.SpaceAudit.WriteReport   # аудит прос
 Scripts/<Audio|Config|Enemies|Game|Items|Level|Player|UI|Vehicles>  игра (asmdef Stealth.Game — без Netcode и Steam)
 Scripts/Net/          сетевой слой (Stealth.Net): NGO, Steam, сетевые двойники
 Editor/AssetBuilder*  генератор ассетов (Stealth.Editor)      Tests/EditMode/  тесты (Stealth.Tests.EditMode)
-Data/Config/          настройки: Player, Run, Level, Items, Perception, Audio      Resources/GameConfig.asset — корень настроек
+Data/Config/          настройки: Player, Run, Level, Items, Perception, Audio      Data/Config/GameConfig.asset — корень настроек
 Data/Styles/          визуальные стили и StyleKit                                 Data/  LevelArt, ItemVisuals, NetworkPrefabs, SoundBank
 Prefabs/<Level|Props|Robots|Sensors|Items|Player|Vehicles|UI|Network|FX|Audio|StyleKit>   (конфиг робота/датчика — рядом с префабом)
 Art/<Models|Materials|Audio|Textures|Sprites|Shaders|External>   модели — FBX из Tools/Blender, звуки — из Tools/Audio, CC0 — CREDITS.md
@@ -86,6 +86,7 @@ Resources/Strings/*.csv   все тексты      Scenes/Game.unity — еди�
 `IIntruder`, `IHackable`, `IRobotBody` (фейки в `Tests/EditMode/Fakes.cs`). Подробно — `stealth-robots`.
 
 Цикл забега: дом (`RunPhase.Playing`) → канализация и машина (`Sewer`) → следующий дом или `Failed`. Добыча — топливо машины, склад — ящик мула.
+**Контент грузится по дому** (P27, `Docs/Backlog.md`): игра — встроенный контент Unity 6.6 (`Data/Content`, собирает `ContentBuild` перед билдом плеера); сцена — только загрузчик `Boot`, корень `Data/Content/Game.asset` держит настройки, сессию, игрока, сетевые префабы, экраны. То, что нужно не каждому дому, — ссылкой `Loadable<T>` в каталоге, а не прямой (тематическая мебель `LevelArt.RoomProps`, карты моделей `ShapeMapsContent`); список дома — `HouseManifest`. Сцена и префабы плеера на каталоги не ссылаются.
 Уровень каждый пир строит сам из общего сида (`LevelGenerator.Generate` → `ActiveLevel.Load`, только из префабов `LevelArt`); навмеш, лут и роботы — только на сервере.
 
 **Рандом — только по сиду.** Сид забега (`GameManager.RunSeed`) → сиды домов (`LevelRandom.LevelSeed`) → отдельный поток на каждую цель

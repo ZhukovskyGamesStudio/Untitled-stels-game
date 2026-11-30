@@ -61,7 +61,7 @@ namespace Stealth.Tests
         [Test]
         public void OnlyRealisticStylesWearTheirFinishes()
         {
-            var config = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var config = GameConfig.Load().Styles;
             foreach (var style in config.Styles)
             {
                 if (style == null) continue;

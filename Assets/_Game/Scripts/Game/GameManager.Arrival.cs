@@ -232,7 +232,7 @@ namespace Stealth.Game
             bool spread = Application.isPlaying && DriveUntil > 0;
             if (!spread)
             {
-                var all = BuildLocalSteps(Level);
+                var all = BuildLocalSteps(Level, false);
                 while (all.MoveNext()) { }
                 return;
             }
@@ -242,7 +242,7 @@ namespace Stealth.Game
 
         IEnumerator BuildSpread(LevelInfo info)
         {
-            var steps = Timed(BuildLocalSteps(info), "the next house");
+            var steps = Timed(BuildLocalSteps(info, true), "the next house");
             while (steps.MoveNext()) yield return null;
             m_LocalBuild = null;
         }

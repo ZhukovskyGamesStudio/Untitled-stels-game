@@ -58,7 +58,7 @@ namespace Stealth.Tests
         [Test]
         public void TheStartingItemsAndClassToolsLieInTheHousesToo()
         {
-            var table = Resources.Load<Configs.GameConfig>(Configs.GameConfig.ResourcePath).Level.Loot.Table.Select(r => r.Item).ToList();
+            var table = Configs.GameConfig.Load().Level.Loot.Table.Select(r => r.Item).ToList();
             foreach (var t in ItemCatalog.ClassTools.Concat(ItemCatalog.StartItems))
                 Assert.Contains(ItemCatalog.Shapes[t].Id, table, "not found in houses");
             for (int shape = ItemCatalog.FirstJunk; shape <= ItemCatalog.LastJunk; shape++)

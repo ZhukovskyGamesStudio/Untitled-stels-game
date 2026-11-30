@@ -80,16 +80,40 @@ EOF
     # cycle is at it (a killed one leaves that), 0 only after the player step ran and all went well; a cycle without the
     # player step (NOPLAYER) that succeeds leaves what was there.
     mkdir -p "$ROOT/Builds"; was="$(cat "$ROOT/Builds/last_cycle.txt" 2>/dev/null || echo 1)"; [ "$was" = running ] && was=1
-    echo running > "$ROOT/Builds/last_cycle.txt"; rm -f "$LOGS/cycle.log"
-    "$UNITY" -batchmode -nographics -projectPath "$P" -executeMethod Stealth.EditorTools.DevCycle.RunBatch ${FORCE:+-force} -logFile "$P/Logs/cycle.log"
-    code=$?
-    grep -E "error CS|Exception|\[Builder\] Assets built|\[Cycle\]" "$LOGS/cycle.log" | sed 's/^\[Cycle\] //' | awk '!seen[$0]++' | head -60
+    echo running > "$ROOT/Builds/last_cycle.txt"; rm -f "$LOGS/cycle.log" 2>/dev/null
+    # (a log of its own each run: a Unity stuck in its shutdown keeps the old cycle.log open — it cannot be deleted, and its
+    # "[Cycle] done" would be read as this run's; copied to cycle.log at the end)
+    clog="cycle_$(date +%s).log"
+    # Unity now and then finishes the cycle (the log says "[Cycle] done" / "FAILED") and then never exits — stuck in its
+    # own shutdown, a process Windows cannot even end (2026-11-30, twice after content builds). So it runs in the
+    # background and is watched: two minutes after the cycle said its result, that result counts and we go on.
+    "$UNITY" -batchmode -nographics -projectPath "$P" -executeMethod Stealth.EditorTools.DevCycle.RunBatch ${FORCE:+-force} -logFile "$P/Logs/$clog" &
+    upid=$!
+    trap 'kill "$upid" 2>/dev/null' INT TERM
+    said=0; stuck=0
+    while kill -0 "$upid" 2>/dev/null; do
+      if [ "$said" -eq 0 ] && grep -aqE "^\[Cycle\] (done|FAILED)" "$LOGS/$clog" 2>/dev/null; then said=$(date +%s); fi
+      if [ "$said" -gt 0 ] && [ $(( $(date +%s) - said )) -gt 120 ]; then
+        echo "cycle: Unity finished but did not exit in 2 min — left behind (stuck in its shutdown)"
+        taskkill //F //PID "$(cat /proc/$upid/winpid 2>/dev/null || echo 0)" > /dev/null 2>&1
+        stuck=1
+        break
+      fi
+      sleep 5
+    done
+    if [ "$stuck" -eq 1 ]; then
+      grep -aq "^\[Cycle\] done" "$LOGS/$clog" && code=0 || code=1
+    else
+      wait "$upid"; code=$?
+    fi
+    trap - INT TERM
+    grep -E "error CS|Exception|\[Builder\] Assets built|\[Cycle\]" "$LOGS/$clog" | sed 's/^\[Cycle\] //' | awk '!seen[$0]++' | head -60
     # A shader that does not compile does not stop Unity's build: the player is made and draws the house with a broken
     # shader. So the cycle fails, and its stamp goes — the next cycle builds everything again (a scripts-only build would
     # compile no shader and print no error).
-    [ -f "$LOGS/cycle.log" ] || { echo "cycle: Unity wrote no log (did it start?)"; code=1; }
-    if grep -q "Shader error in" "$LOGS/cycle.log" 2>/dev/null; then
-      grep "Shader error in" "$LOGS/cycle.log" | sort -u
+    [ -f "$LOGS/$clog" ] || { echo "cycle: Unity wrote no log (did it start?)"; code=1; }
+    if grep -q "Shader error in" "$LOGS/$clog" 2>/dev/null; then
+      grep "Shader error in" "$LOGS/$clog" | sort -u
       rm -f "$ROOT/Builds/Windows/dev_build_stamp.txt"
       echo "cycle: FAILED - a shader does not compile (the player was built with it: do not judge pictures by it)"
       code=1
@@ -97,6 +121,7 @@ EOF
     if [ "$code" -ne 0 ]; then echo "$code" > "$ROOT/Builds/last_cycle.txt"
     elif [ "${NOPLAYER:-}" = 1 ]; then echo "$was" > "$ROOT/Builds/last_cycle.txt"
     else echo 0 > "$ROOT/Builds/last_cycle.txt"; fi
+    cp -f "$LOGS/$clog" "$LOGS/cycle.log" 2>/dev/null && rm -f "$LOGS/$clog" 2>/dev/null || echo "cycle: Logs/cycle.log is held by a stuck Unity — this run's log is Logs/$clog"
     echo "cycle: $(( $(date +%s) - start )) s, exit $code"
     exit $code ;;
   run)

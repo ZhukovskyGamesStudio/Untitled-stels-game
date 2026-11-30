@@ -26,7 +26,7 @@ namespace Stealth.Tests
         [Test]
         public void StylesAreConfiguredAndTheFilterIsOnTheRenderer()
         {
-            var root = Resources.Load<GameConfig>(GameConfig.ResourcePath);
+            var root = GameConfig.Load();
             Assert.IsNotNull(root.Styles, "GameConfig has no styles");
             var styles = root.Styles.Styles;
             Assert.AreEqual(1, styles.Length, "one style: the quiet facility (the storybook was removed 2026-11-30)");

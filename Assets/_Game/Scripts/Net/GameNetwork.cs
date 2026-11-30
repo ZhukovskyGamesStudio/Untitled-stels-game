@@ -31,6 +31,20 @@ namespace Stealth.Net
         void Awake()
         {
             Instance = this;
+            // the session, the player and every networked prefab come from the game's content root (P27: the scene
+            // links to none of them — Boot found the root before any other script woke)
+            var root = Stealth.Game.Boot.Root;
+            if (root != null)
+            {
+                if (root.Session != null) SessionPrefab = root.Session;
+                if (root.Player != null) Manager.NetworkConfig.PlayerPrefab = root.Player;
+                if (root.NetworkPrefabs is NetworkPrefabsList list && !Manager.NetworkConfig.Prefabs.NetworkPrefabsLists.Contains(list))
+                {
+                    Manager.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(list);
+                    Manager.NetworkConfig.Prefabs.Initialize();
+                }
+            }
+            if (SessionPrefab == null) Debug.LogError("[Net] no session prefab: the game's content root is missing");
             // -port N: another local UDP port (several test windows hosting at once must not share one)
             var args = System.Environment.GetCommandLineArgs();
             int i = System.Array.IndexOf(args, "-port");

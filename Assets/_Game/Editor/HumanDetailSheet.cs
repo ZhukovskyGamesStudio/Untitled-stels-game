@@ -126,7 +126,7 @@ namespace Stealth.EditorTools
         public static void Render()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var humans = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans;
+            var humans = GameConfig.Load().Styles.PlayerHumans;
             string root = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "poses", "_details");
             string onlyWho = System.Environment.GetEnvironmentVariable("HUMAN_DETAIL_WHO");
             var wanted = Set("HUMAN_DETAIL_ONLY");
@@ -181,7 +181,7 @@ namespace Stealth.EditorTools
                     if (wear != null && go.TryGetComponent<HumanWardrobe>(out var wardrobe))
                         foreach (var item in wear)
                         {
-                            var piece = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.Wardrobe.FirstOrDefault(w => w != null && w.Who == who && w.Item == item);
+                            var piece = GameConfig.Load().Styles.Wardrobe.FirstOrDefault(w => w != null && w.Who == who && w.Item == item);
                             if (piece != null) wardrobe.Wear(piece);
                             else if (wardrobe.Own.Any(o => o.Item == item)) wardrobe.WearOwn(wardrobe.Own.First(o => o.Item == item).Slot);
                         }

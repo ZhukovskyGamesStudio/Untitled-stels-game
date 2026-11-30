@@ -264,9 +264,12 @@ namespace Stealth.EditorTools
                     if (FurnitureLamps.TryGetValue(kind, out var lamp)) FurnitureLamp(go, lamp);
                     return go;
                 });
-                list.Add(new PropPrefab { Kind = kind, Prefab = prefab });
+                var id = LoadableObjectIdEditorUtility.CreateLoadableObjectId(prefab);
+                list.Add(new PropPrefab { Kind = kind, Prefab = new Unity.Loading.Loadable<GameObject>(in id) });
             }
-            if (art.RoomProps != null && art.RoomProps.Length == list.Count && art.RoomProps.Zip(list, (a, b) => a.Kind == b.Kind && a.Prefab == b.Prefab).All(x => x)) return;
+            // (loadable, P27: a house loads only the pieces it places)
+            static Object Of(PropPrefab p) => p.Prefab != null ? LoadableObjectIdEditorUtility.LoadableObjectIdToObject(p.Prefab.LoadableObjectId) : null;
+            if (art.RoomProps != null && art.RoomProps.Length == list.Count && art.RoomProps.Zip(list, (a, b) => a.Kind == b.Kind && Of(a) == Of(b) && Of(a) != null).All(x => x)) return;
             art.RoomProps = list.ToArray();
             EditorUtility.SetDirty(art);
         }

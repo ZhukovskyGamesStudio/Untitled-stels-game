@@ -375,7 +375,7 @@ namespace Stealth.Game
         /// Every peer: builds the house of <paramref name="info"/> (its layout from the background generation when it is
         /// the house the drive went to, else generated now), a piece per step.
         /// </summary>
-        IEnumerator BuildLocalSteps(LevelInfo info)
+        IEnumerator BuildLocalSteps(LevelInfo info, bool canWait)
         {
             if (info.Seed == 0 || info.Seed == m_BuiltSeed) yield break;
             m_BuiltSeed = info.Seed;
@@ -387,7 +387,13 @@ namespace Stealth.Game
             ItemCatalog.ConfigureLoot(level.Loot.Table); // what this house's loot is (every peer: the same table)
             FrameBudget.Step = "the plan (generated in the background, else here)";
             var layout = TakePrepared(info) ?? LevelGenerator.Generate(info.Seed, info.Index, level.Building, level.Security, Mathf.Max(1, info.Players), level.Features);
+            // what this house places and the game does not hold always (P27): loaded before it is built — on the drive
+            // asynchronously, a house built at once in this frame
+            FrameBudget.Step = "the house's own furniture: loading";
+            foreach (var _ in Art.LoadSteps(HouseManifest.PropKinds(layout), canWait)) yield return null;
             foreach (var _ in ActiveLevel.LoadSteps(layout, Art)) yield return null;
+            int build = ++m_Builds;
+            if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReleaseAfterTeardown(build)); // (the house before is gone at the end of this frame: then its pieces go)
             Exploration = new ExplorationMap(layout);
             Pings.Clear();
             ApplyAtmosphere();
@@ -395,6 +401,19 @@ namespace Stealth.Game
             foreach (var _ in VisualStyles.ReapplySteps()) yield return null; // (a piece of a frame at a time: FrameBudget)
             if (PlayerController.Local != null) PlayerController.Local.SnapAir(); // under the house in the sewer: its air at once
             Debug.Log($"[Game] Level {info.Index} built: seed {info.Seed}, {HouseKinds.Name(layout.Kind)} ({layout.Mass}) {layout.SizeX:0}x{layout.SizeZ:0} m, {layout.Rooms.Count} rooms, {layout.Floors} floors for {layout.Players} players");
+        }
+
+        /// <summary>Houses built so far this play: a release belongs to the build that started it.</summary>
+        int m_Builds;
+
+        /// <summary>A couple of frames after a house went up: the old one is destroyed by then — the furniture only it placed is let go.</summary>
+        IEnumerator ReleaseAfterTeardown(int build)
+        {
+            yield return null;
+            yield return null;
+            if (build != m_Builds) yield break; // (another house began meanwhile: its own build lets go of what it does not place)
+            int released = Art != null ? Art.ReleaseUnwanted() : 0;
+            if (released > 0) Debug.Log($"[Content] {released} kinds of furniture of the house before let go ({Art.HeldCount} held)");
         }
 
         /// <summary>The level settings of the house now standing (<see cref="Tuning.LevelOf"/>: the test rooms have their own).</summary>
@@ -455,7 +474,7 @@ namespace Stealth.Game
             int players = TeamSize;
             var info = new LevelInfo { Seed = seed, Index = index, Players = players, Lane = lane, RunSeed = m_RunSeed };
             if (!arriving) m_Prepared = null; // (a house started some other way: nothing generated for it)
-            var build = BuildLocalSteps(info);
+            var build = BuildLocalSteps(info, arriving);
             while (build.MoveNext()) if (arriving) yield return null;
             var layout = ActiveLevel.Layout;
 

@@ -53,7 +53,7 @@ namespace Stealth.Tests
             var lamp = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Level/RoomLight.prefab").GetComponent<RoomLight>();
             Assert.IsNotNull(lamp.PoolCookie, "RoomLight has no pooled cookie (rebuild the prefab)");
             Assert.AreNotSame(lamp.SoftCookie, lamp.PoolCookie);
-            var style = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.Default;
+            var style = GameConfig.Load().Styles.Default;
             Assert.Greater(style.World.LampPool, 0f, $"{style.name}: even lamps — every room lit flat, like a toy shop");
             Assert.AreEqual(1f, style.World.LightScale, 1e-3f, $"{style.name}: the lamps' boost is the pooled lamps' own, not every light's");
         }
