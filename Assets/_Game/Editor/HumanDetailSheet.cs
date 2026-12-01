@@ -178,13 +178,20 @@ namespace Stealth.EditorTools
                     var animator = rig.Animator;
                     var dept = (Department)System.Array.IndexOf(humans, prefab);
                     // try items on (HUMAN_DETAIL_WEAR=bob,glasses: the ones made for this person)
-                    if (wear != null && go.TryGetComponent<HumanWardrobe>(out var wardrobe))
-                        foreach (var item in wear)
-                        {
-                            var piece = GameConfig.Load().Styles.Wardrobe.FirstOrDefault(w => w != null && w.Who == who && w.Item == item);
-                            if (piece != null) wardrobe.Wear(piece);
-                            else if (wardrobe.Own.Any(o => o.Item == item)) wardrobe.WearOwn(wardrobe.Own.First(o => o.Item == item).Slot);
-                        }
+                    // as the game shows a department: its outfit on the one model, its preset's shapes
+                    var styles = GameConfig.Load().Styles;
+                    if (go.TryGetComponent<HumanWardrobe>(out var wardrobe))
+                    {
+                        wardrobe.Dress(styles.OutfitFor((int)dept), styles.Wardrobe);
+                        if (wear != null)
+                            foreach (var item in wear)
+                            {
+                                var piece = styles.Wardrobe.FirstOrDefault(w => w != null && w.Who == wardrobe.Who && w.Item == item);
+                                if (piece != null) wardrobe.Wear(piece);
+                                else if (wardrobe.Own.Any(o => o.Item == item)) wardrobe.WearOwn(wardrobe.Own.First(o => o.Item == item).Slot);
+                            }
+                    }
+                    rig.ApplyLook(rig.PresetLook);
                     PlayerLooks.Paint(go.transform, (int)dept, dept);
                     foreach (var skin in go.GetComponentsInChildren<SkinnedMeshRenderer>())
                     {
