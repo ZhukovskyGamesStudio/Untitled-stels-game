@@ -76,32 +76,18 @@ namespace Stealth.EditorTools
             config.Robots = MaterialsIn("Robots");
             config.Players = MaterialsIn("Player");
             config.Loot = MaterialsIn("Items");
-            config.Kits = BuildStyleKits();
+            var kits = BuildStyleKits();
+            config.Kit = kits[(int)ModelFamily.None];
             PrintCovers();
             BuildSurfaceSets();
-            config.Houses = BuildHouseLooks();
+            // the house kinds' looks and the families are loadable (P27 step 4): a house loads its own
+            config.Houses = BuildHouseLooks().Select(LoadableOf).ToArray();
             config.Batch = BuildBatchHolder();
-            config.Meshes = BuildMeshVariants();
-            config.Materials = BuildMaterialVariants();
-            config.Wear = BuildWearVariants(config.Materials);
-            config.Props = BuildPropReplacements();
+            config.Families = BuildFamilyContents(kits, config);
             config.StyleModels = BuildStyleModels(styles);
             config.Wardrobe = BuildWardrobe();
             config.PlayerHumans = BuildDepartmentHumans();
             if (config.PlayerOutfits == null || config.PlayerOutfits.Length == 0) config.PlayerOutfits = DefaultOutfits();
-            // the palette of a style recolours the family versions of a material too
-            Material[] WithVariants(Material[] a) => a.Concat(config.Materials.SelectMany(set =>
-                set.From.Select((m, i) => (m, i)).Where(x => a.Contains(x.m)).Select(x => set.To[x.i]))).ToArray();
-            config.Building = WithVariants(config.Building);
-            config.Furniture = WithVariants(config.Furniture);
-            config.Robots = WithVariants(config.Robots);
-            config.Players = WithVariants(config.Players);
-            // ...and their wear levels
-            Material[] WithWear(Material[] a) => a.Concat(config.Wear.Where(w => a.Contains(w.From)).SelectMany(w => w.To)).ToArray();
-            config.Building = WithWear(config.Building);
-            config.Furniture = WithWear(config.Furniture);
-            config.Robots = WithWear(config.Robots);
-            config.Players = WithWear(config.Players);
             EditorUtility.SetDirty(config);
 
             var root = AssetDatabase.LoadAssetAtPath<GameConfig>(GameConfigPath);

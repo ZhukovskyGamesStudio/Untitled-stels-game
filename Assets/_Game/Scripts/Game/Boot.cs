@@ -48,6 +48,7 @@ namespace Stealth.Game
             // (a new play holds nothing yet: in the editor the level art outlives the play before, its loads do not)
             if (root.Session != null && root.Session.TryGetComponent<GameManager>(out var game) && game.Art != null) game.Art.ForgetHeld();
             Tuning.Apply();
+            Tuning.Styles?.ForgetHeld(); // (the same for the styles' looks and families)
             Debug.Log($"[Boot] the game's content in {Time.realtimeSinceStartup - t0:0.0} s");
             foreach (var screen in root.Screens)
                 if (screen != null) Instantiate(screen).name = screen.name;

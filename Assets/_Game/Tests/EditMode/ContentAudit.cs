@@ -12,7 +12,7 @@ using UnityEngine.Experimental.Rendering;
 namespace Stealth.Tests
 {
     /// <summary>
-    /// What each part of the game's content pins in memory (P27 step 4): for every field of the style config and of the
+    /// What each part of the game's content pins in memory (P27 step 4; the content root: what loads at the start, the loadable parts not followed): for every field of the style config and of the
     /// level art, the textures and meshes it reaches (its direct dependencies, not through loadable references), with
     /// their size on the card at full texture size — and what only it reaches. Says which lists are worth loading per house.
     /// Logs/content_audit.txt.
@@ -65,17 +65,18 @@ namespace Stealth.Tests
             var parts = new List<(string name, IEnumerable<Object> roots)>
             {
                 ("style.Building", styles.Building), ("style.Furniture", styles.Furniture), ("style.Robots", styles.Robots),
-                ("style.Players", styles.Players), ("style.Loot", styles.Loot), ("style.Kits", styles.Kits),
-                ("style.Meshes (family variants)", styles.Meshes.SelectMany(v => v.From.Cast<Object>().Concat(v.To))),
-                ("style.Materials (family variants)", styles.Materials.SelectMany(v => v.From.Cast<Object>().Concat(v.To))),
-                ("style.Wear", styles.Wear.SelectMany(v => v.To.Cast<Object>().Append(v.From))),
-                ("style.Props (scans)", styles.Props.Select(p => (Object)p.Prefab)),
-                ("style.Props keys", styles.Props.Select(p => (Object)p.Key)),
+                ("style.Players", styles.Players), ("style.Loot", styles.Loot), ("style.Kit (plain)", new Object[] { styles.Kit }),
                 ("style.StyleModels", styles.StyleModels.SelectMany(v => v.From.Cast<Object>().Concat(v.To))),
                 ("style.PlayerHumans", styles.PlayerHumans), ("style.Wardrobe", styles.Wardrobe.Select(w => (Object)w)),
                 ("style.Styles", styles.Styles),
             };
-            foreach (var look in styles.Houses.Where(h => h != null)) parts.Add(($"style.Houses/{look.name}", new Object[] { look }));
+            // loadable, P27 step 4: each house kind's look, each family (its versions, wear, kit) and its replacements
+            foreach (var look in styles.AllLooks()) parts.Add(($"style.Houses/{look.name}", new Object[] { look }));
+            foreach (var family in styles.AllFamilies())
+            {
+                parts.Add(($"style.Families/{family.Family}", new Object[] { family }));
+                parts.Add(($"style.Families/{family.Family} replacements", family.Props.Select(p => (Object)styles.PrefabOf(p))));
+            }
             // the level art: every direct field (the themed room props are loadable: not reached)
             var so = new SerializedObject(art);
             var it = so.GetIterator();

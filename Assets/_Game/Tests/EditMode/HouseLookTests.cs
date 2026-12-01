@@ -54,8 +54,9 @@ namespace Stealth.Tests
                 Assert.AreEqual(kind == HouseKind.Abandoned ? ModelFamily.Derelict : ModelFamily.None, look.FurnitureFor(ModelFamily.Realistic), kind.ToString());
                 Assert.AreEqual(ModelFamily.None, look.FurnitureFor(ModelFamily.Clean), $"{kind}: the drawn style keeps its drawn furniture");
             }
-            Assert.Greater(Styles.Props.Count(p => p.Family == ModelFamily.Derelict && p.Prefab != null && p.Key != null), 100, "the station's own furniture");
-            Assert.IsTrue(Styles.Meshes.Any(m => m.Family == ModelFamily.Derelict));
+            Assert.IsNotNull(Styles.FamilyOf(ModelFamily.Derelict), "the derelict family's content");
+            Assert.Greater(Styles.FamilyOf(ModelFamily.Derelict).Props.Count(p => Styles.PrefabOf(p) != null && p.Key != null), 100, "the station's own furniture");
+            Assert.Greater(Styles.FamilyOf(ModelFamily.Derelict).Meshes.To.Length, 0);
         }
 
         [Test]

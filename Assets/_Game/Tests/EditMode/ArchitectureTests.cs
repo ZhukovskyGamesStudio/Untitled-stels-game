@@ -493,17 +493,18 @@ namespace Stealth.Tests
                 }
                 Assert.IsNotNull(kit.Finish);
             }
-            Assert.GreaterOrEqual(config.Props.Count(p => p.Family == ModelFamily.Realistic && p.Prefab != null && p.Key != null), 9,
+            Assert.IsNotNull(config.FamilyOf(ModelFamily.Realistic), "the realistic family's content");
+            Assert.GreaterOrEqual(config.FamilyOf(ModelFamily.Realistic).Props.Count(p => config.PrefabOf(p) != null && p.Key != null), 9,
                 "the realistic family swaps the furniture for scanned models"); // (not the office chair: the designed swivel chair)
-            foreach (var p in config.Props)
+            foreach (var p in config.AllFamilies().SelectMany(c => c.Props))
             {
                 Assert.Greater(p.Scale.x, 0.05f); Assert.Greater(p.Scale.y, 0.05f); Assert.Greater(p.Scale.z, 0.05f);
-                foreach (var c in p.Prefab.GetComponentsInChildren<Collider>(true)) Assert.Fail($"{p.Prefab.name} has a collider");
+                foreach (var c in config.PrefabOf(p).GetComponentsInChildren<Collider>(true)) Assert.Fail($"{config.PrefabOf(p).name} has a collider");
             }
             // the robots are creatures of their own, the same in every style (VisualStyles.Invariant): only the spider has
             // its style versions (Tools/Blender/build_bestiary.py) — every part of it, or the original would show through
             string[] robots = VisualStyles.Styled.ToArray();
-            foreach (var m in config.StyleModels.Concat<object>(config.Meshes))
+            foreach (var m in config.StyleModels.Concat<object>(config.AllFamilies().Select(c => c.Meshes)))
             {
                 var from = m is StyleMeshes sm ? sm.From : ((MeshVariants)m).From;
                 foreach (var mesh in from)
@@ -529,10 +530,10 @@ namespace Stealth.Tests
             foreach (ModelFamily t in System.Enum.GetValues(typeof(ModelFamily)))
             {
                 if (t == ModelFamily.None || !ModelFamilies.InUse(t)) continue;
-                var mats = config.Materials.FirstOrDefault(m => m.Family == t);
+                var mats = config.FamilyOf(t)?.Materials;
                 Assert.IsNotNull(mats, $"no {t} materials");
                 Assert.Greater(mats.To.Length, 40, $"{t}: too few materials have a version");
-                var set = config.Meshes.FirstOrDefault(m => m.Family == t);
+                var set = config.FamilyOf(t)?.Meshes;
                 Assert.IsNotNull(set, $"no {t} meshes");
                 Assert.Greater(set.From.Length, 60, $"{t}: too few meshes have a variant"); // (the robots have none: they look the same in every style; nor the designed furniture — one model for every style, 45 pieces by batch 3: the count falls as more are designed)
                 for (int i = 0; i < set.From.Length; i++)

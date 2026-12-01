@@ -597,7 +597,7 @@ namespace Stealth.EditorTools
                 var key = ourMeshes.FirstOrDefault(m => m.name == "Body") ?? ourMeshes.FirstOrDefault();
                 if (key == null) continue;
                 var pos = new Vector3(ob.center.x - nb.center.x * s.x, ob.min.y - nb.min.y * s.y, ob.center.z - nb.center.z * s.z);
-                list.Add(new PropReplacement { Family = ModelFamily.Realistic, Key = key, Prefab = prefab, Position = pos, Scale = s, HideGlow = ownScreen });
+                list.Add(new PropReplacement { Family = ModelFamily.Realistic, Key = key, Prefab = LoadableOf(prefab), Position = pos, Scale = s, HideGlow = ownScreen });
             }
             AssetDatabase.SaveAssets();
             return list.ToArray();
@@ -647,7 +647,7 @@ namespace Stealth.EditorTools
                 var s = new Vector3(Mathf.Min(1.05f, ob.size.x / nb.size.x), sy, Mathf.Min(1.05f, ob.size.z / nb.size.z));
                 var pos = new Vector3(ob.center.x - nb.center.x * s.x, ob.min.y - nb.min.y * s.y, ob.center.z - nb.center.z * s.z);
                 bool ownScreens = prefab.GetComponentsInChildren<MeshRenderer>(true).Any(r => r.name.StartsWith("Screen") || r.name.StartsWith("Glass"));
-                list.Add(new PropReplacement { Family = ModelFamily.Derelict, Key = key, Prefab = prefab, Position = pos, Scale = s, HideGlow = ownScreens });
+                list.Add(new PropReplacement { Family = ModelFamily.Derelict, Key = key, Prefab = LoadableOf(prefab), Position = pos, Scale = s, HideGlow = ownScreens });
             }
             AssetDatabase.SaveAssets();
             return list;

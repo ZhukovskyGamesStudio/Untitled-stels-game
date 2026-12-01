@@ -33,7 +33,7 @@ namespace Stealth.Game
             var (used, ready, capacity) = ShapeLibrary.SlotStats();
             long gfx = 0;
             using (var r = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "Gfx Used Memory")) gfx = r.Valid ? r.CurrentValue : -1;
-            Log($"houses: {at}: furniture kinds held {(art != null ? art.HeldCount : -1)}, map slots {used} used / {capacity}, " +
+            Log($"houses: {at}: furniture kinds held {(art != null ? art.HeldCount : -1)}, looks/families/scans held {VisualStyles.HeldCount}, map slots {used} used / {capacity}, " +
                 $"memory reserved {Profiler.GetTotalReservedMemoryLong() / 1048576} MB, gfx {gfx / 1048576} MB, objects {Resources.FindObjectsOfTypeAll<GameObject>().Length}");
         }
     }

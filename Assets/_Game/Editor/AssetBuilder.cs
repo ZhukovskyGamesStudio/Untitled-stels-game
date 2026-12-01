@@ -102,6 +102,7 @@ namespace Stealth.EditorTools
                 var ui = BuildUi(); Step("ui");
                 var car = BuildSewerPrefab(art, ui.RouteSign); Step("sewer");
                 BuildSceneAndSession(art, actors, ui, car); Step("scene");
+                ScanKinds(art); Step("scans by furniture kind"); // (after every prefab that may carry a key: the car, the sewer, the actors)
                 BuildRoomsTest(); Step("rooms test");
                 SharpPrints(); Step("sharp prints");
                 Shapes(); Step("shapes");

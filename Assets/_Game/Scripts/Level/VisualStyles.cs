@@ -175,6 +175,7 @@ namespace Stealth.Level
             }
             s_Active = true;
             s_Current = style;
+            if (style != null && style.Geometry != null && Config != null) Config.Keep(style.Geometry.Family); // (players, loot, the car wear it too: never let go)
             ApplyVolume(style);
             ApplyWorld(World);
             ApplyPalette(style != null ? style.Palette : null);
@@ -200,6 +201,7 @@ namespace Stealth.Level
                 yield break;
             }
             s_BaseAmbient = RenderSettings.ambientLight;
+            s_Building = false;
             var style = s_Current;
             ApplyVolume(style);
             ApplyWorld(World);
@@ -359,40 +361,128 @@ namespace Stealth.Level
             foreach (var step in PropBatches.RebuildSteps(holder)) yield return step;
         }
 
+        /// <summary>The swap tables of the families on screen (the style's, the house's), filled from their loaded content.</summary>
         static void Load()
         {
-            if (s_Loaded) return;
-            s_Loaded = true;
-            var c = Config;
+            if (!s_Loaded)
+            {
+                s_Loaded = true;
+                foreach (var set in Config != null && Config.StyleModels != null ? Config.StyleModels : new StyleMeshes[0])
+                    for (int i = 0; i < set.From.Length && i < set.To.Length; i++)
+                        if (set.From[i] != null && set.To[i] != null) s_MeshOriginal[set.To[i]] = set.From[i];
+            }
+            Know(s_Family);
+            Know(s_HouseFamily);
+        }
+
+        /// <summary>The content each family's tables were filled from (null: empty), and the keys it put in the shared tables.</summary>
+        static readonly FamilyContent[] s_Filled = new FamilyContent[System.Enum.GetValues(typeof(ModelFamily)).Length];
+        static readonly List<Mesh>[] s_FilledMeshes = NewLists<Mesh>();
+        static readonly List<Material>[] s_FilledMats = NewLists<Material>();
+
+        static List<T>[] NewLists<T>()
+        {
+            var a = new List<T>[System.Enum.GetValues(typeof(ModelFamily)).Length];
+            for (int i = 0; i < a.Length; i++) a[i] = new List<T>();
+            return a;
+        }
+
+        /// <summary>Fills a family's tables from its content (P27: loaded with the house or kept by the style), once per load.</summary>
+        static void Know(ModelFamily family)
+        {
+            if (family == ModelFamily.None || Config == null) return;
+            int f = (int)family;
+            var c = Config.FamilyOf(family);
+            if (ReferenceEquals(c, s_Filled[f])) return;
+            Forget(family);
+            s_Filled[f] = c;
             if (c == null) return;
-            foreach (var set in c.Meshes ?? new MeshVariants[0])
-                for (int i = 0; i < set.From.Length && i < set.To.Length; i++)
-                    if (set.From[i] != null && set.To[i] != null)
+            var meshes = c.Meshes;
+            if (meshes != null)
+                for (int i = 0; i < meshes.From.Length && i < meshes.To.Length; i++)
+                    if (meshes.From[i] != null && meshes.To[i] != null)
                     {
-                        s_MeshVariants[(int)set.Family][set.From[i]] = set.To[i];
-                        s_MeshOriginal[set.To[i]] = set.From[i];
+                        s_MeshVariants[f][meshes.From[i]] = meshes.To[i];
+                        s_MeshOriginal[meshes.To[i]] = meshes.From[i];
+                        s_FilledMeshes[f].Add(meshes.To[i]);
                     }
-            foreach (var set in c.Materials ?? new MaterialVariants[0])
-                for (int i = 0; i < set.From.Length && i < set.To.Length; i++)
-                    if (set.From[i] != null && set.To[i] != null)
+            var mats = c.Materials;
+            if (mats != null)
+                for (int i = 0; i < mats.From.Length && i < mats.To.Length; i++)
+                    if (mats.From[i] != null && mats.To[i] != null)
                     {
-                        s_MatVariants[(int)set.Family][set.From[i]] = set.To[i];
-                        s_MatOriginal[set.To[i]] = set.From[i];
+                        s_MatVariants[f][mats.From[i]] = mats.To[i];
+                        s_MatOriginal[mats.To[i]] = mats.From[i];
+                        s_FilledMats[f].Add(mats.To[i]);
                     }
             foreach (var w in c.Wear ?? new WearVariants[0])
             {
                 if (w.From == null || w.To == null || w.To.Length == 0) continue;
                 s_Wear[w.From] = w.To;
+                s_FilledMats[f].Add(w.From);
                 var back = s_MatOriginal.TryGetValue(w.From, out var o) ? o : w.From;
                 foreach (var m in w.To)
-                    if (m != null) s_MatOriginal[m] = back;
+                    if (m != null) { s_MatOriginal[m] = back; s_FilledMats[f].Add(m); }
             }
             foreach (var p in c.Props ?? new PropReplacement[0])
-                if (p.Key != null && p.Prefab != null) s_Props[(int)p.Family][p.Key] = p;
-            foreach (var set in c.StyleModels ?? new StyleMeshes[0])
-                for (int i = 0; i < set.From.Length && i < set.To.Length; i++)
-                    if (set.From[i] != null && set.To[i] != null) s_MeshOriginal[set.To[i]] = set.From[i];
+                if (p.Key != null) s_Props[f][p.Key] = p;
         }
+
+        /// <summary>Empties a family's tables (its content let go, or loaded anew).</summary>
+        static void Forget(ModelFamily family)
+        {
+            int f = (int)family;
+            s_Filled[f] = null;
+            s_MeshVariants[f].Clear();
+            s_MatVariants[f].Clear();
+            s_Props[f].Clear();
+            foreach (var m in s_FilledMeshes[f]) s_MeshOriginal.Remove(m);
+            // (not the palette's originals: in the editor the material is the asset, already tinted — taken as its own colour
+            // again it would be tinted twice; a let-go one is dropped from them once destroyed, ReleaseUnwanted)
+            foreach (var m in s_FilledMats[f]) { s_MatOriginal.Remove(m); s_Wear.Remove(m); }
+            s_FilledMeshes[f].Clear();
+            s_FilledMats[f].Clear();
+        }
+
+        /// <summary>
+        /// Loads what a house needs of the styles before it is built (P27 step 4): its kind's look, the families it shows
+        /// and their replacements of the furniture <paramref name="kinds"/> it places — see <see cref="StyleConfig.LoadSteps"/>.
+        /// </summary>
+        public static IEnumerable<bool> LoadSteps(LevelLayout layout, ICollection<PropKind> kinds, bool canWait)
+        {
+            var c = Config;
+            if (c == null || layout == null) yield break;
+            var style = s_Current != null ? s_Current : c.Default;
+            var family = style != null && style.Geometry != null ? style.Geometry.Family : ModelFamily.None;
+            foreach (var step in c.LoadSteps(layout.PlanKind, family, kinds, canWait)) yield return step;
+            s_Building = true; // (until the styles go on the new house: ReapplySteps)
+        }
+
+        /// <summary>
+        /// A house is being put up: its pieces are dressed as they appear, still by the families of the house before — no
+        /// whole-model replacement then (it would load a scan the new house did not ask for); the styles going on puts them.
+        /// </summary>
+        static bool s_Building;
+
+        /// <summary>Lets go of the looks, families and replacements the house now standing does not show; how many.</summary>
+        public static int ReleaseUnwanted()
+        {
+            var c = Config;
+            if (c == null) return 0;
+            int released = c.ReleaseUnwanted();
+            if (released == 0) return 0;
+            foreach (ModelFamily f in System.Enum.GetValues(typeof(ModelFamily)))
+                if (f != s_Family && f != s_HouseFamily && s_Filled[(int)f] != null) Forget(f);
+            s_Gone.Clear();
+            foreach (var m in s_Originals.Keys) if (m == null) s_Gone.Add(m);
+            foreach (var m in s_Gone) s_Originals.Remove(m);
+            return released;
+        }
+
+        static readonly List<Material> s_Gone = new();
+
+        /// <summary>How many looks, families and replacements the styles hold loaded now.</summary>
+        public static int HeldCount => Config != null ? Config.HeldCount : 0;
 
         static void LoadStyleMeshes()
         {
@@ -537,9 +627,11 @@ namespace Stealth.Level
         /// </summary>
         static void Replace(Transform root, PropReplacement prop)
         {
-            if (root == null || !Application.isPlaying) return;
+            if (root == null || !Application.isPlaying || s_Building) return;
             if (root.GetComponentInParent<Items.Storage>() != null) return; // opening furniture keeps its own moving parts
             foreach (var (r0, _, _) in s_Replaced) if (r0 == root) return;
+            var prefab = Config != null ? Config.PrefabOf(prop) : null; // (loaded with the house that places it)
+            if (prefab == null) return;
             var hidden = new List<Renderer>();
             Material screen = null; // what our screen shows in this house (off, static, the boot menu…): the replacement's shows it too
             ScreenLook? look = null;
@@ -554,7 +646,7 @@ namespace Stealth.Level
                     r.enabled = false;
                     hidden.Add(r);
                 }
-            var go = Object.Instantiate(prop.Prefab, root);
+            var go = Object.Instantiate(prefab, root);
             if (screen != null)
                 foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
                     if (r.gameObject.name.StartsWith("EyeScreen"))
@@ -754,6 +846,19 @@ namespace Stealth.Level
             // (the robots keep their own colours in every style: Invariant — the spider's palette went with them)
             Recolor(c.Players, p?.Players);
             Recolor(c.Loot, p?.Loot);
+            // the family versions of those materials, and their wear levels: of the families on screen (loaded)
+            var style = s_Current != null && s_Current.Geometry != null ? s_Current.Geometry.Family : ModelFamily.None;
+            var look = Look;
+            var house = look != null ? look.FurnitureFor(style) : ModelFamily.None;
+            foreach (var f in house != style ? new[] { style, house } : new[] { style })
+            {
+                if (f == ModelFamily.None) continue;
+                var own = c.FamilyOf(f);
+                if (own == null) continue;
+                Recolor(own.Building, p?.Building);
+                Recolor(own.Furniture, p?.Furniture);
+                Recolor(own.Players, p?.Players);
+            }
         }
 
         static void Recolor(Material[] materials, StyleTint tint)

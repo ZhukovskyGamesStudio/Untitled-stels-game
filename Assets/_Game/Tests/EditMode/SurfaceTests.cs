@@ -97,7 +97,7 @@ namespace Stealth.Tests
         [Test]
         public void TheModelsOnScreenHaveUvsForTheSurfaces()
         {
-            var realistic = Styles.Meshes.First(m => m.Family == ModelFamily.Realistic);
+            var realistic = Styles.FamilyOf(ModelFamily.Realistic).Meshes;
             var own = Styles.StyleModels.Where(m => m.Style == Styles.Default && m.Variant == -1).ToArray();
             foreach (var p in Set("Clean").Parts)
             {
@@ -113,7 +113,7 @@ namespace Stealth.Tests
         [Test]
         public void ItemsAreMadeOfSomething()
         {
-            var realistic = Styles.Materials.First(m => m.Family == ModelFamily.Realistic);
+            var realistic = Styles.FamilyOf(ModelFamily.Realistic).Materials;
             foreach (var model in Visuals.Models.Where(m => m != null && m.name != "LureSpeakerModel"))
                 foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
                 {
@@ -145,7 +145,7 @@ namespace Stealth.Tests
             {
                 var m = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Art/Materials/Props/{name}.mat");
                 Assert.IsNotNull(m.GetTexture("_BaseMap"), name);
-                foreach (var set in Styles.Materials.Where(s => s.Family is ModelFamily.Realistic or ModelFamily.Derelict))
+                foreach (var set in Styles.AllFamilies().Select(c => c.Materials))
                 {
                     int i = System.Array.IndexOf(set.From, m);
                     if (i >= 0) Assert.AreEqual(m.GetTexture("_BaseMap"), set.To[i].GetTexture("_BaseMap"), $"{name} in {set.Family}");

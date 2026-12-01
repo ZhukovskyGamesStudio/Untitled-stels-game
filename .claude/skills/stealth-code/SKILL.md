@@ -30,7 +30,7 @@ description: How to write and change code in the USG (untitled stels game) Unity
 ## Контент — не в сцене (P27)
 
 - Сцена — только загрузчик (`Boot`): новое «всегда нужное» (экран, сетевой префаб) — полем `GameRoot` (`Data/Content/Game.asset`), не объектом сцены и не полем компонента сцены: прямая ссылка из сцены построит ассет и в плеер, и в контент — две копии, и стиль, который ищет материалы по объекту, их не узнает.
-- Нужное не каждому дому — ссылкой `Loadable<T>` в каталоге (`LevelArt.RoomProps`, `ShapeMapsContent`), в список дома — `HouseManifest`; загрузка до постройки, отпускание после (`LevelArt.LoadSteps/ReleaseUnwanted`). Вне режима игры `Loadable` грузится из проекта по требованию — тесты и инструменты работают как раньше.
+- Нужное не каждому дому — ссылкой `Loadable<T>` в каталоге (`LevelArt.RoomProps`, `ShapeMapsContent`), в список дома — `HouseManifest`; загрузка до постройки, отпускание после (`LevelArt.LoadSteps/ReleaseUnwanted`; стили — виды домов, семейства моделей, сканы: `VisualStyles.LoadSteps/ReleaseUnwanted`). Вне режима игры `Loadable` грузится из проекта по требованию — тесты и инструменты работают как раньше.
 - Настройки — `GameConfig.Load()` / `Tuning`, не `Resources`.
 
 ## Сеть — отдельная сборка

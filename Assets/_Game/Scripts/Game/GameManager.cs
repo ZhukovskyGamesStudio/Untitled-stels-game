@@ -390,7 +390,10 @@ namespace Stealth.Game
             // what this house places and the game does not hold always (P27): loaded before it is built — on the drive
             // asynchronously, a house built at once in this frame
             FrameBudget.Step = "the house's own furniture: loading";
-            foreach (var _ in Art.LoadSteps(HouseManifest.PropKinds(layout), canWait)) yield return null;
+            var kinds = new HashSet<PropKind>(HouseManifest.PropKinds(layout));
+            foreach (var _ in Art.LoadSteps(kinds, canWait)) yield return null;
+            FrameBudget.Step = "the house's look, model families and scans: loading";
+            foreach (var _ in VisualStyles.LoadSteps(layout, kinds, canWait)) yield return null; // (its look, the derelict furniture of an abandoned house, the scans it places)
             foreach (var _ in ActiveLevel.LoadSteps(layout, Art)) yield return null;
             int build = ++m_Builds;
             if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReleaseAfterTeardown(build)); // (the house before is gone at the end of this frame: then its pieces go)
@@ -415,6 +418,8 @@ namespace Stealth.Game
             if (build != m_Builds) yield break; // (another house began meanwhile: its own build lets go of what it does not place)
             int released = Art != null ? Art.ReleaseUnwanted() : 0;
             if (released > 0) Debug.Log($"[Content] {released} kinds of furniture of the house before let go ({Art.HeldCount} held)");
+            int looks = VisualStyles.ReleaseUnwanted();
+            if (looks > 0) Debug.Log($"[Content] {looks} looks, model families and scans of the house before let go ({VisualStyles.HeldCount} held)");
         }
 
         /// <summary>The level settings of the house now standing (<see cref="Tuning.LevelOf"/>: the test rooms have their own).</summary>

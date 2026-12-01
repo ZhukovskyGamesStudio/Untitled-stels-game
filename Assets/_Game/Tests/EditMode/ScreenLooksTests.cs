@@ -118,7 +118,7 @@ namespace Stealth.Tests
         {
             var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
             var styles = GameConfig.Load().Styles;
-            var families = styles.Styles.Select(st => st.Geometry.Family).Concat(styles.Houses.Select(h => h.Furniture)).ToHashSet(); // (those the game shows)
+            var families = styles.Styles.Select(st => st.Geometry.Family).Concat(styles.AllLooks().Select(h => h.Furniture)).ToHashSet(); // (those the game shows)
             var dead = new List<string>();
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
             {
@@ -133,7 +133,7 @@ namespace Stealth.Tests
                         return ScreenFaces.Fit(m.vertices, m.triangles).Any(uv => uv.x > 0.95f && uv.y > 0.95f);
                     }
                     if (!Takes(mesh)) continue; // (little displays: lit as they are on every model)
-                    foreach (var set in styles.Meshes.Where(m => families.Contains(m.Family)))
+                    foreach (var set in styles.AllFamilies().Select(c => c.Meshes).Where(m => families.Contains(m.Family)))
                         for (int i = 0; i < set.From.Length; i++)
                             if (set.From[i] == mesh && set.To[i] != null && !Takes(set.To[i])) dead.Add($"{kind} in {set.Family}");
                     foreach (var set in styles.StyleModels.Where(m => styles.Styles.Contains(m.Style)))
@@ -157,11 +157,11 @@ namespace Stealth.Tests
                 var prefab = art.Prop(kind);
                 if (prefab == null || prefab.GetComponentInChildren<Stealth.Items.Storage>(true) != null) continue;
                 var meshes = prefab.GetComponentsInChildren<MeshFilter>(true).Select(f => f.sharedMesh).ToHashSet();
-                foreach (var p in styles.Props.Where(p => p.Family is ModelFamily.Realistic or ModelFamily.Derelict && !p.HideGlow && meshes.Contains(p.Key)))
+                foreach (var p in styles.AllFamilies().SelectMany(c => c.Props).Where(p => p.Family is ModelFamily.Realistic or ModelFamily.Derelict && !p.HideGlow && meshes.Contains(p.Key)))
                     foreach (var r in prefab.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("Eye") && r.sharedMaterial == art.Screens[0]))
                     {
                         // is it inside (or on) the stand-in?
-                        var stand = p.Prefab.GetComponentsInChildren<MeshFilter>(true);
+                        var stand = styles.PrefabOf(p).GetComponentsInChildren<MeshFilter>(true);
                         bool any = false;
                         var b = new Bounds();
                         foreach (var f in stand)
