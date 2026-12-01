@@ -16,6 +16,8 @@ namespace Stealth.Player
         CallHelp,
         // voice chat: hold to talk (when the microphone is set to push-to-talk)
         PushToTalk,
+        // testing: fly through walls (the cheat panel's ghost mode)
+        Ghost,
     }
 
     /// <summary>
@@ -103,6 +105,7 @@ namespace Stealth.Player
             new(GameAction.BotExit, "team", KeyBinding.Of(Key.N)),
             new(GameAction.CallHelp, "team", KeyBinding.Of(Key.Z)),
             new(GameAction.PushToTalk, "team", KeyBinding.Of(Key.CapsLock)),
+            new(GameAction.Ghost, "other", KeyBinding.Of(Key.F5)),
         };
 
         const string Prefix = "stealth.key.";

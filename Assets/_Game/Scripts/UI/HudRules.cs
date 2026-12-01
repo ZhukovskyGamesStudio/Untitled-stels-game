@@ -20,6 +20,8 @@ namespace Stealth.UI
         public bool CanHack;
         /// <summary>The hack target is a robot and no keyboard is in the hand: E only searches it (what it carries falls off).</summary>
         public bool SearchOnly;
+        /// <summary>The robot under the crosshair is a worker with something in its bed: E takes it.</summary>
+        public bool TakeCargo;
         /// <summary>The upgraded screwdriver: E at the device in reach takes it apart (not a hack).</summary>
         public bool Unscrew;
         /// <summary>The robot or sensor looked at is hacked only with the keyboard in the hand, and it is not there.</summary>
@@ -258,6 +260,7 @@ namespace Stealth.UI
             if (c.Driving || c.Passenger) return new Reticle(ReticleIcon.Dot);
             if (c.CanRevive) return new Reticle(ReticleIcon.Revive, true, c.ReviveProgress);
             if (c.CanHack && c.NeedsKeyboard && !c.Unscrew) return new Reticle(ReticleIcon.Hack, false); // dim: not with these hands
+            if (c.CanHack && c.TakeCargo) return new Reticle(ReticleIcon.Hand, true, c.HackProgress);
             if (c.CanHack) return new Reticle(c.Unscrew ? ReticleIcon.Vent : c.SearchOnly ? ReticleIcon.Search : ReticleIcon.Hack, true, c.HackProgress);
             if (c.LockedDoor) return new Reticle(ReticleIcon.Lock, true, c.DoorProgress);
             if (c.SafeNear) return new Reticle(ReticleIcon.Safe);
@@ -279,6 +282,7 @@ namespace Stealth.UI
             Level.UseKind.GateLever => ReticleIcon.Lever,
             Level.UseKind.CarSeat => ReticleIcon.Seat,
             Level.UseKind.CarPanic => ReticleIcon.Hand,
+            Level.UseKind.NameSign => ReticleIcon.Hand, // (a showroom sign: E copies its name)
             Level.UseKind.CarHopper => ReticleIcon.Fuel,
             Level.UseKind.CarCargo => ReticleIcon.Hand,
             Level.UseKind.VaultConsole => ReticleIcon.Terminal,
@@ -377,6 +381,7 @@ namespace Stealth.UI
             if (c.CursorMode) return default;
             if (c.CanRevive) return new Hint(e, Loc.T("hint.revive"));
             if (c.CanHack && c.NeedsKeyboard && !c.Unscrew) return new Hint(e, Loc.T("hint.need_keyboard"), true);
+            if (c.CanHack && c.TakeCargo) return new Hint(e, Loc.T("hint.take"));
             if (c.CanHack) return new Hint(e, Loc.T(c.Unscrew ? "hint.take_apart" : c.SearchOnly ? "hint.search" : "hint.hack"));
             if (c.LockedDoor) return new Hint(e, Loc.T(c.LockedByUnit ? "hint.hack" : "hint.pick_lock"));
             if (c.SafeNear) return new Hint(e, Loc.T("hint.safe"));

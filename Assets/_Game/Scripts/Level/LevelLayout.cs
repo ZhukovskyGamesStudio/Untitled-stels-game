@@ -464,6 +464,8 @@ namespace Stealth.Level
         /// </summary>
         public Rect RoomRectAt(Vector3 p)
         {
+            // a pen of the cheat's robot zoo is its robot's room
+            if (Pens.Count > 0 && p.y > PensY - 1f && RobotZoo.PenAt(Pens, p) is int pen && pen >= 0) return Pens[pen];
             var r = RoomAt(p);
             if (r == null) return new Rect(p.x - 5f, p.z - 5f, 10f, 10f);
             var q = new Vector2(p.x, p.z);
@@ -484,10 +486,21 @@ namespace Stealth.Level
         /// <summary>Below this height a point is underground (the basement and its tunnels, the sewer): never in the street's gas, never on the map.</summary>
         public const float Underground = -1.5f;
 
+        /// <summary>The furniture showroom of the cheat panel, once built here (<see cref="FurnitureShowroom"/>): its platform and its height; no gas on it.</summary>
+        [System.NonSerialized] public Rect Showroom;
+        [System.NonSerialized] public float ShowroomY;
+
+        /// <summary>The robot zoo of the cheat panel, once built here (<see cref="RobotZoo"/>): its platform, its pens (inside, x/z) and their floor's height.</summary>
+        [System.NonSerialized] public Rect Zoo;
+        [System.NonSerialized] public readonly List<Rect> Pens = new();
+        [System.NonSerialized] public float PensY;
+
         /// <summary>Inside the building footprint (gas is everywhere else, a courtyard too).</summary>
         public bool IsInside(Vector3 p)
         {
             if (p.y < Underground) return true; // the basement, its tunnels and the sewer under it: no gas down there
+            if (Showroom.width > 0f && p.y > ShowroomY - 1f && Showroom.Contains(new Vector2(p.x, p.z))) return true; // the cheat's furniture showroom
+            if (Zoo.width > 0f && p.y > PensY - 1f && Zoo.Contains(new Vector2(p.x, p.z))) return true;               // and its robot zoo
             if (Basement.Contains(Cellar, p)) return true;
             if (Plan == null) return false;
             if (Plan.IsInside(new Vector2(p.x, p.z))) return true;

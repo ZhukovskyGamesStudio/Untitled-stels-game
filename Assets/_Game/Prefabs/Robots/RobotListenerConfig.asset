@@ -39,8 +39,8 @@ MonoBehaviour:
     CanUseStairs: 0
     HoverHeight: 0
     PatrolSpeed: 1.5
-    InvestigateSpeed: 3.2
-    ChaseSpeed: 4.5
+    InvestigateSpeed: 1.4
+    ChaseSpeed: 2.2
     LoseTargetAfter: 3
     WarningTime: 1.5
     CanAttack: 1
@@ -55,3 +55,5 @@ MonoBehaviour:
     PatrolWaitMax: 3.5
     InvestigateLookTime: 3
     StareTime: 4
+    HeardOnly: 1.2
+    StrikeTime: 0.9

@@ -16,6 +16,7 @@ hint.locker.open,открыть шкафчик,open locker
 hint.locker.close,закрыть шкафчик,close locker
 hint.terminal,терминал,terminal
 hint.take,взять,take
+hint.copy_name,скопировать название,copy the name
 hint.hatch.in,в люк,hide in hatch
 hint.hatch.out,вылезти,climb out
 hint.stash,рюкзак {=name.raccoon.gen},{=name.raccoon}'s backpack

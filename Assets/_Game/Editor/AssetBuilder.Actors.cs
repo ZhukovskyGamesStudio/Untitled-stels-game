@@ -72,6 +72,28 @@ namespace Stealth.EditorTools
                 rc.CargoRenderer = cargo.AddComponent<MeshRenderer>();
                 rc.CargoRenderer.enabled = false;
                 rc.CargoVisuals = visuals;
+                // The battery on its back (Tools/Blender/guard_battery.py): a flat pack half the back's size with a tall
+                // window; the bar in it shows the charge left before it goes to its dock (BatteryGauge). No writing.
+                if (HasModel("guard_battery"))
+                {
+                    var anim = go.GetComponent<RobotAnimator>();
+                    var pack = Model("guard_battery");
+                    pack.name = "Battery";
+                    pack.transform.SetParent(anim.Model != null ? anim.Model : go.transform, false);
+                    pack.transform.localPosition = GuardBatteryAt;
+                    Paint(pack, "RobotBody", "RobotAccent", "SensorGlow");
+                    foreach (var c in pack.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+                    var bar = Find(pack, "EyeBatteryFill");
+                    var bb = bar.GetComponent<Renderer>().bounds;
+                    // the bar on a pivot at its lower edge: scaled up from there
+                    var fill = Child(pack.transform, "Fill", pack.transform.InverseTransformPoint(new Vector3(bb.center.x, bb.min.y, bb.center.z)));
+                    bar.SetParent(fill.transform, true);
+                    var gauge = go.AddComponent<BatteryGauge>();
+                    gauge.Robot = rc;
+                    gauge.Fill = fill.transform;
+                    gauge.Bar = bar.GetComponent<Renderer>();
+                    bar.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
                 // no motor hum of the old guard: its own voice says what it does (GuardSounds)
                 foreach (var loop in go.GetComponents<Stealth.Audio.LoopSound>())
                 {
@@ -89,12 +111,63 @@ namespace Stealth.EditorTools
                 gs.Chasing = s_Bank.GuardChase;
                 return go;
             });
-            Robot(RobotKind.Listener, RobotPrefabs + "/RobotListener.prefab", () => MobileRobot("RobotListener", "robot_listener", "ListenerBody", 0.55f, new Vector3(0, 1.2f, 0f), ripple, (s, t, anim) =>
+            Robot(RobotKind.Listener, RobotPrefabs + "/RobotListener.prefab", () =>
             {
-                s.HasEyes = false; s.HearingMultiplier = 1.6f; s.HearingSpeed = 0.25f; // hears far, makes sure slowly
-                t.CanUseStairs = false; // wheels
-                t.PatrolSpeed = 1.5f; t.InvestigateSpeed = 3.2f; t.ChaseSpeed = 4.5f; t.LoseTargetAfter = 3f;
-            }));
+                // a studio microphone on a tripod (Tools/Blender/listener_tripod.py); until its model is exported the old
+                // listener stands in (it rolls, and has no boom to strike with)
+                bool tripod = HasModel("listener_tripod");
+                var go = MobileRobot("RobotListener", tripod ? "listener_tripod" : "robot_listener", "ListenerBody", 0.55f,
+                    tripod ? new Vector3(0, 1.45f, 0.1f) : new Vector3(0, 1.2f, 0f), ripple, (s, t, anim) =>
+                {
+                    s.HasEyes = false; s.HearingMultiplier = 1.6f; s.HearingSpeed = 0.25f; // hears far, makes sure slowly
+                    t.CanUseStairs = false; // a tripod
+                    t.PatrolSpeed = 1.5f; t.InvestigateSpeed = 1.4f; t.ChaseSpeed = 2.2f; t.LoseTargetAfter = 3f;
+                    t.HeardOnly = 1.2f;  // it stands still; it moves and strikes only while it hears someone
+                    t.StrikeTime = 0.9f; // the microphone's boom swings: the hit lands when it comes down
+                });
+                if (!tripod) return go;
+                var rc = go.GetComponent<RobotController>();
+                var anim = go.GetComponent<RobotAnimator>();
+                var model = anim.Model.gameObject;
+                // The model stands with its legs straight down under the head. Its parts by their names (after
+                // Body / Accent / Eye): Leg{n}, Foot{n} — a leg on a pivot at its hinge; Crown, Column — the head;
+                // Holder — the microphone's swivel; Boom, Mic, Pop — what swings on it. TripodRig poses the pivots.
+                var rig = go.AddComponent<TripodRig>();
+                rig.Robot = rc;
+                rc.Tripod = rig;
+                var root = Child(model.transform, "Rig");
+                var head = Child(root.transform, "Head", TripodGait.Crown);
+                var holder = Child(head.transform, "Holder", TripodGait.BoomJoint - TripodGait.Crown);
+                var boom = Child(holder.transform, "Boom");
+                rig.Head = head.transform;
+                rig.Holder = holder.transform;
+                rig.Boom = boom.transform;
+                rig.Legs = Enumerable.Range(0, 3).Select(i =>
+                {
+                    var outward = TripodGait.Dir(i * 120f);
+                    var leg = Child(root.transform, "Leg" + i, TripodGait.Crown + outward * TripodGait.HingeRadius);
+                    leg.transform.localRotation = Quaternion.LookRotation(outward, Vector3.up);
+                    return leg.transform;
+                }).ToArray();
+                foreach (var part in model.GetComponentsInChildren<MeshRenderer>(true).Select(r => r.transform).ToArray())
+                {
+                    string n = part.name;
+                    foreach (var prefix in new[] { "Body", "Accent", "Eye" })
+                        if (n.StartsWith(prefix)) { n = n.Substring(prefix.Length); break; }
+                    Transform to = null;
+                    if (n.StartsWith("Leg") || n.StartsWith("Foot"))
+                    {
+                        // the leg under the nearest hinge (the import mirrors the model's X: not by its number)
+                        var c = part.GetComponent<Renderer>().bounds.center;
+                        to = rig.Legs.OrderBy(l => new Vector2(l.position.x - c.x, l.position.z - c.z).sqrMagnitude).First();
+                    }
+                    if (n.StartsWith("Crown") || n.StartsWith("Column")) to = head.transform;
+                    else if (n.StartsWith("Holder")) to = holder.transform;
+                    else if (n.StartsWith("Boom") || n.StartsWith("Mic") || n.StartsWith("Pop")) to = boom.transform;
+                    if (to != null) part.SetParent(to, true);
+                }
+                return go;
+            });
             Robot(RobotKind.Drone, RobotPrefabs + "/RobotDrone.prefab", () => MobileRobot("RobotDrone", "robot_drone", "DroneBody", 0.45f, new Vector3(0, -0.1f, 0.25f), ripple, (s, t, anim) =>
             {
                 anim.Lean = 14f;
@@ -118,44 +191,63 @@ namespace Stealth.EditorTools
             }));
             Robot(RobotKind.Worker, RobotPrefabs + "/RobotWorker.prefab", () =>
             {
-                var go = MobileRobot("RobotWorker", "robot_worker", "WorkerBody", 0.45f, new Vector3(0, 0.5f, 0.4f), ripple, (s, t, anim) =>
+                // a little truck (Tools/Blender/worker_truck.py): a cab in front, an open bed behind, an arm on a post between
+                // them; until the truck's model is exported the old worker stands in (and has no arm)
+                bool truck = HasModel("worker_truck") && HasModel("worker_arm");
+                var go = MobileRobot("RobotWorker", truck ? "worker_truck" : "robot_worker", "WorkerBody", 0.45f,
+                    truck ? new Vector3(0, 0.56f, CargoMotion.CabFront - 0.07f) : new Vector3(0, 0.5f, 0.4f), ripple, (s, t, anim) =>
                 {
-                    s.ViewDistance = 10f; s.ViewAngle = 90f; s.DetectionSpeed = 0.5f; s.HearingMultiplier = 0.5f;
+                    s.ViewDistance = 10f; s.ViewAngle = 90f; s.DetectionSpeed = 0.5f; s.HearingMultiplier = 0f; // eyes only: no sound sensors
                     t.CanAttack = false;    // harmless, but a snitch
                     t.AlarmRadius = 40f;
                     t.CanUseStairs = false; // wheels
                     t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 1.8f;
-                    t.CargoChance = 0.6f;   // carries loot on its tray: hack it and it drops it
-                    t.MovesLoot = true;     // lifts loot lying on the floor onto its tray, sets it down elsewhere
+                    t.CargoChance = 0.6f;   // carries loot in its bed: walk up and take it — it finds out at the storage
+                    t.MovesLoot = true;     // its arm puts loot lying about into its bed and leaves it elsewhere
                 });
-                // The lift (Tools/Blender/worker_lift.py): arms on a pivot at their hinge, the tray on a pivot at the arms'
-                // end pin; what it carries lies on the tray. RobotAnimator swings them (CargoMotion).
                 var rc = go.GetComponent<RobotController>();
                 var anim = go.GetComponent<RobotAnimator>();
-                var lift = Model("worker_lift");
-                lift.name = "Lift";
                 // under the animated body: it leans and sags with it (the poses are the robot's own: the body sits at its origin)
-                lift.transform.SetParent(anim.Model != null ? anim.Model : go.transform, false);
-                Paint(lift, "WorkerBody", "RobotAccent", "SensorGlow");
-                rc.Status.Dark = rc.Status.Dark.Concat(Parts(lift, "Eye")).ToArray(); // the lift's lamps: no sense of its own
-                var armPivot = Child(lift.transform, "LiftArmPivot", CargoMotion.Hinge);
-                var trayPivot = Child(lift.transform, "LiftTrayPivot", CargoMotion.PinRest);
-                Find(lift, "AccentLiftArm").SetParent(armPivot.transform, true);
-                Find(lift, "BodyLiftTray").SetParent(trayPivot.transform, true);
-                anim.LiftArm = armPivot.transform;
-                anim.LiftTray = trayPivot.transform;
-                var cargo = Child(trayPivot.transform, "Cargo", new Vector3(0f, CargoMotion.OnTray, 0f));
+                var arm = new GameObject("Arm");
+                arm.transform.SetParent(anim.Model != null ? anim.Model : go.transform, false);
+                if (truck)
+                {
+                    // The arm (Tools/Blender/worker_truck.py arm): modelled straight up from the shoulder — the upper link,
+                    // the fore link on top of it, the gripper at the wrist with its fingers down. Each on a pivot at its
+                    // joint; RobotAnimator poses them (CargoMotion).
+                    var model = Model("worker_arm");
+                    model.name = "ArmModel";
+                    model.transform.SetParent(arm.transform, false);
+                    Paint(model, "WorkerBody", "RobotAccent", "SensorGlow");
+                    foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+                    var elbow = CargoMotion.Shoulder + Vector3.up * CargoMotion.UpperLength;
+                    var wrist = elbow + Vector3.up * CargoMotion.ForeLength;
+                    var upper = Child(arm.transform, "ArmUpperPivot", CargoMotion.Shoulder);
+                    var fore = Child(arm.transform, "ArmForePivot", elbow);
+                    var hand = Child(arm.transform, "ArmHandPivot", wrist);
+                    Find(model, "AccentArmUpper").SetParent(upper.transform, true);
+                    Find(model, "BodyArmFore").SetParent(fore.transform, true);
+                    Find(model, "AccentArmHand").SetParent(hand.transform, true);
+                    var fingers = new[] { Find(model, "BodyArmFingerL"), Find(model, "BodyArmFingerR") };
+                    // (each finger on its own pivot at its place by the wrist: it slides to the middle to close)
+                    anim.ArmFingers = fingers.Select((f, i) =>
+                    {
+                        var b = f.GetComponent<Renderer>().bounds;
+                        var p = Child(hand.transform, "ArmFinger" + i, new Vector3(b.center.x, 0f, b.center.z - wrist.z));
+                        f.SetParent(p.transform, true);
+                        return p.transform;
+                    }).ToArray();
+                    anim.ArmUpper = upper.transform;
+                    anim.ArmFore = fore.transform;
+                    anim.ArmHand = hand.transform;
+                    rc.Status.Dark = rc.Status.Dark.Concat(Parts(model, "Eye")).ToArray(); // the arm's lamps: no sense of its own
+                }
+                // what it carries: in the bed, in the gripper on the way there and back (RobotAnimator)
+                var cargo = Child(arm.transform, "Cargo", truck ? CargoMotion.BedSpot : new Vector3(0f, 1.4f, 0.15f));
                 rc.CargoMesh = cargo.AddComponent<MeshFilter>();
                 rc.CargoRenderer = cargo.AddComponent<MeshRenderer>();
                 rc.CargoRenderer.enabled = false;
                 rc.CargoVisuals = visuals;
-                // the microphones stand on the mast's cap (the booms swing past the sides of the pod where the usual seat is):
-                // SensorRig casts down from these spots onto the body of the current style
-                var rig = go.GetComponent<SensorRig>();
-                if (rig != null && rig.Microphones != null)
-                    for (int i = 0; i < rig.Microphones.Length; i++)
-                        if (rig.Microphones[i] != null)
-                            rig.Microphones[i].transform.localPosition = new Vector3(i == 0 ? -0.17f : 0.17f, 0.55f, -0.25f);
                 return go;
             });
             Robot(RobotKind.Sweeper, RobotPrefabs + "/RobotSweeper.prefab", () =>
@@ -166,7 +258,7 @@ namespace Stealth.EditorTools
                     s.LidarRange = 6f; s.LidarHeight = 0.22f; s.LidarTurnSpeed = 140f; s.LidarRate = 15f;
                     t.CanUseStairs = false; // wheels
                     t.PatrolSpeed = 1.4f; t.InvestigateSpeed = 2.2f; t.ChaseSpeed = 3.1f; t.AttackRange = 1.3f;
-                    t.Role = RobotRole.Mopper; t.RolePeriod = 6f; t.RoleRadius = 1.4f; t.RoleDuration = 35f;
+                    // (no puddles: those are the polluter's — RobotKind.Polluter)
                 });
                 var rc = go.GetComponent<RobotController>();
                 var lidar = go.AddComponent<RobotLidar>();
@@ -174,7 +266,6 @@ namespace Stealth.EditorTools
                 lidar.Head = Find(go, "AccentLidar");
                 lidar.Line = Beam(go, "LidarBeam", 0.025f);
                 rc.Lidar = lidar;
-                rc.PatchPrefab = BuildPatch("GooPuddle", Stealth.Player.HazardKind.Goo); // the cleaner leaves sticky goo behind it
                 return go;
             });
             var gooPatch = BuildPatch("GooPuddle", Stealth.Player.HazardKind.Goo);
@@ -691,6 +782,9 @@ namespace Stealth.EditorTools
                 }
             return root;
         }
+
+        /// <summary>Where the battery sits on the guard's body: the middle of its back (the pack's origin is its mounting face's centre).</summary>
+        static readonly Vector3 GuardBatteryAt = new(0f, 1.33f, -0.215f);
 
         static RadioRipple s_StompRipple;
 

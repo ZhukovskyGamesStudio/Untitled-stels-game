@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using Stealth.Level;
+using Stealth.UI;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -147,6 +148,53 @@ namespace Stealth.EditorTools
             if (panel != null) Link(art, ref art.ElectricPanel, panel);
             Link(art, ref art.CityPiece, piece);
             Link(art, ref art.CityLamp, lamp);
+            // the cheat's furniture showroom (FurnitureShowroom): a flat grey floor and plain white lamps over it — no
+            // shadows, no LightSource (nothing there senses anyone)
+            Link(art, ref art.ShowroomFloor, Prefab($"{LevelPrefabs}/ShowroomFloor.prefab", () =>
+                Block("ShowroomFloor", Mat("ShowroomFloor", new Color(0.45f, 0.45f, 0.45f), null, 0.15f))));
+            Link(art, ref art.ShowroomLamp, Prefab($"{LevelPrefabs}/ShowroomLamp.prefab", () =>
+            {
+                var go = new GameObject("ShowroomLamp");
+                var l = Lamp(go.transform, "Light", Vector3.zero, Quaternion.Euler(90f, 0f, 0f), LightType.Spot, Color.white, 60f, 16f, LightShadows.None);
+                l.spotAngle = 120f;
+                l.innerSpotAngle = 80f;
+                Object.DestroyImmediate(l.GetComponent<LightSource>());
+                return go;
+            }));
+            // a name sign (NameSign): a small paper card tilted up from the floor with the name typed on it, read from −z
+            Link(art, ref art.NameSign, Prefab($"{LevelPrefabs}/NameSign.prefab", () =>
+            {
+                var go = new GameObject("NameSign");
+                var sign = go.AddComponent<NameSign>();
+                var face = new GameObject("Face", typeof(RectTransform));
+                face.transform.SetParent(go.transform, false);
+                var canvas = face.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                face.AddComponent<UnityEngine.UI.CanvasScaler>().dynamicPixelsPerUnit = 4f;
+                var rt = (RectTransform)face.transform;
+                rt.sizeDelta = new Vector2(560f, 150f);
+                rt.localScale = Vector3.one * 0.001f;
+                rt.localPosition = new Vector3(0f, 0.1f, 0f);
+                rt.localRotation = Quaternion.Euler(50f, 0f, 0f); // tilted back: read from above and in front
+                Card(rt, UiPalette.Paper);
+                var text = Ink(R(rt, "Name", Center, Center, Vector2.zero, new Vector2(520f, 120f)), "Name", 64, TextAnchor.MiddleCenter, Face.Mono);
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 20;
+                text.resizeTextMaxSize = 64;
+                text.raycastTarget = false;
+                sign.Label = text;
+                SetLayerRecursive(go, LevelMetrics.WorldTextLayer);
+                return go;
+            }));
+            // a pen of the robot zoo (RobotZoo): the same lamp, but the robots see by it (its LightSource stays)
+            Link(art, ref art.ZooLamp, Prefab($"{LevelPrefabs}/ZooLamp.prefab", () =>
+            {
+                var go = new GameObject("ZooLamp");
+                var l = Lamp(go.transform, "Light", Vector3.zero, Quaternion.Euler(90f, 0f, 0f), LightType.Spot, Color.white, 50f, 12f, LightShadows.None);
+                l.spotAngle = 120f;
+                l.innerSpotAngle = 80f;
+                return go;
+            }));
             LinkAll(art, ref art.CityMaterials, mats);
             art.CityMeshes = BuildCityMeshes();
             EditorUtility.SetDirty(art);

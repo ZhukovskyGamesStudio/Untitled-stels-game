@@ -97,8 +97,9 @@ namespace Stealth.Enemies
             m_Brain.StateChanged += s => SetMode(ModeOf(s));
             m_LootRng = new System.Random(rng.Next());
             BeginRoleServer();
+            BeginTripodServer();
             NoiseSystem.OnNoise += OnNoise;
-            PatrolToNextPoint();
+            if (Traits.HeardOnly <= 0f) PatrolToNextPoint(); // (ears only: it stands where it was put)
         }
 
         protected override void OnDespawned()
@@ -108,7 +109,14 @@ namespace Stealth.Enemies
         }
 
         public override bool CanBeHackedFrom(Vector3 player, float reach) =>
-            !IsHacked && Hacking.CanHackRobot(transform.position, transform.forward, player, State is RobotState.Chase or RobotState.Alerted, reach);
+            !IsHacked && (GivesCargo ? Hacking.CanHackDevice(transform.position, player, reach)
+                : Hacking.CanHackRobot(transform.position, transform.forward, player, State is RobotState.Chase or RobotState.Alerted, reach));
+
+        /// <summary>
+        /// A worker with something in its bed: a player in reach, from any side, just takes it (no hack, no keyboard) —
+        /// E on it is "take", and only an empty worker is hacked.
+        /// </summary>
+        public bool GivesCargo => Profile != null && Traits.MovesLoot && Cargo >= 0 && !IsHacked;
 
         protected override void OnHackedServer()
         {
@@ -121,6 +129,7 @@ namespace Stealth.Enemies
             DropHauledServer(); // the body on its back falls where it stands
             EndRoleErrand();
             EndLootErrand(); // whatever it was lifting or lowering falls in front of it
+            m_Robbed = false;
             DropCargoServer();
         }
 
@@ -223,8 +232,11 @@ namespace Stealth.Enemies
             else if (UpdateRoleServer(now, dt)) { }
             else if (!Traits.MovesLoot || !UpdateLootErrandServer(now, dt)) m_Brain.Tick(now, dt);
             UpdateDoorways(now, dt);
-            HoldOnDock(dt);
+            UpdateStrikeServer(now);
+            if (m_Walk != null) UpdateTripodServer(dt);
+            else HoldOnDock(dt);
             SetMode(ModeOf(m_Brain.State)); // (resting comes and goes without a change of state)
+            SetCharge(m_Brain.Charge(now));
             if (DevFlags.HoldRobots) m_Agent.isStopped = true;
             ReportAwarenessServer(m_Brain.Awareness, m_Brain.AwarenessFocus);
         }
@@ -418,6 +430,21 @@ namespace Stealth.Enemies
                 if (anim != null) anim.Stomp();
                 return;
             }
+            if (effect == PulseStrike)
+            {
+                // the microphone's boom swings (TripodRig); a whoosh
+                if (Tripod != null) Tripod.Strike(Traits.StrikeTime);
+                Audio.Sfx.At(Audio.Sfx.Bank?.NetThrow, Position, 0.9f, Audio.Sfx.Group.Robots);
+                return;
+            }
+            if (effect == PulseRobbed)
+            {
+                // the bed is empty: the arm pats it, the body jolts (RobotAnimator), a dismayed beep
+                var arm = GetComponent<RobotAnimator>();
+                if (arm != null) arm.FindBedEmpty();
+                Audio.Sfx.At(Audio.Sfx.Bank?.Radio, Position, 0.7f, Audio.Sfx.Group.Robots);
+                return;
+            }
             if (effect >= PulseLiftFrom)
             {
                 PlayCargoMotion(SwingKind.Lift, LiftSurface(effect)); // a lift off a table: the surface's height rides in the pulse
@@ -455,6 +482,12 @@ namespace Stealth.Enemies
         Vector3 ChoosePatrolPoint()
         {
             var layout = ActiveLevel.Layout;
+            // in a pen of the cheat's robot zoo its rounds are the pen
+            if (layout != null && layout.Pens.Count > 0 && transform.position.y > layout.PensY - 1f && RobotZoo.PenAt(layout.Pens, transform.position) is int pen && pen >= 0)
+            {
+                var stop = RobotZoo.PatrolSpot(layout.Pens[pen], layout.PensY, LevelRandom.Shared(RandomChannel.Patrol));
+                return NavMesh.SamplePosition(stop, out var inPen, 2f, m_Agent.areaMask) ? inPen.position : transform.position;
+            }
             if (layout == null || layout.PatrolPoints.Count == 0) return transform.position;
             int myFloor = LevelLayout.FloorOf(transform.position.y);
             // Robots without legs patrol only their floor; walkers mostly stay but sometimes change floors.

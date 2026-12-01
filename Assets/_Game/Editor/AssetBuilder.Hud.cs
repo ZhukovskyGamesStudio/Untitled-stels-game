@@ -142,10 +142,6 @@ namespace Stealth.EditorTools
                 Img(tick, UiPalette.Ink.A(0.55f));
                 return tick;
             }).ToArray();
-            // the marker over the bar's end: where the next robot is on the way
-            var marker = R(panel, "Marker", BottomRight, Center, new Vector2(-14, 13), new Vector2(8, 8));
-            marker.localEulerAngles = new Vector3(0, 0, 45);
-            Img(marker, UiPalette.Stamp);
             panel.gameObject.SetActive(false);
         }
 
@@ -507,9 +503,9 @@ namespace Stealth.EditorTools
             diamond.gameObject.AddComponent<Outline>().effectColor = UiPalette.Rim;
             hud.HatchLabel = WorldTxt(R(hud.HatchMarker, "Label", Center, Center, new Vector2(0, -19), new Vector2(120, 18)), "12 m", 13, TextAnchor.MiddleCenter, Face.Bold, UiPalette.Exit);
 
-            // Bottom left, on a card: the eye (how lit = how visible), the speaker (how loud), the team's hack slots, the
-            // hearts under them. No words.
-            var status = R(content, "Status", BottomLeft, BottomLeft, new Vector2(12, 12), new Vector2(212, 68));
+            // Bottom left, on a card: the eye (how lit = how visible), the speaker (how loud), the hearts under them. No
+            // words. The team's hack slots are a card of their own beside it, there only with the keyboard in the hand.
+            var status = R(content, "Status", BottomLeft, BottomLeft, new Vector2(12, 12), new Vector2(114, 68));
             Card(status).color = UiPalette.Paper.A(0.94f);
             hud.Eye = Img(R(status, "Eye", BottomLeft, BottomLeft, new Vector2(9, 30), new Vector2(32, 32)), Color.white, Icon("eye_0"));
             hud.EyeSprites = Enumerable.Range(0, 8).Select(i => Icon($"eye_{i}")).ToArray();
@@ -521,9 +517,12 @@ namespace Stealth.EditorTools
                 .Select(i => Img(R(status, $"Heart{i}", BottomLeft, BottomLeft, new Vector2(11 + i * 23, 9), new Vector2(20, 20)), UiPalette.Stamp, hud.HeartFull)).ToArray();
             // The team's hack slots right of the speaker: a blue bolt when free, the grey picture of what is switched off
             // when taken; the leftmost is the next to go (GameHUD.ShowHackSlots)
-            RuleLine(status, BottomLeft, BottomLeft, new Vector2(84, 31), 1f, UiPalette.Rule, 30f); // a thin upright line between the self and the team
+            var hacks = R(content, "HackSlots", BottomLeft, BottomLeft, new Vector2(12 + 114 + 6, 12), new Vector2(GameHUD.HackPad * 2f + 4 * GameHUD.HackStep, 40));
+            Card(hacks).color = UiPalette.Paper.A(0.94f);
+            hud.HackPanel = hacks;
             hud.HackSlots = Enumerable.Range(0, 4)
-                .Select(i => Img(R(status, $"Hack{i}", BottomLeft, BottomLeft, new Vector2(90 + i * 28, 33), new Vector2(26, 26)), Color.white, Icon("ret_hack"))).ToArray();
+                .Select(i => Img(R(hacks, $"Hack{i}", BottomLeft, BottomLeft, new Vector2(GameHUD.HackPad + i * GameHUD.HackStep, 7), new Vector2(26, 26)), Color.white, Icon("ret_hack"))).ToArray();
+            hacks.gameObject.SetActive(false);
             foreach (var slot in hud.HackSlots) slot.preserveAspect = true;
             hud.HackFree = Icon("ret_hack");
             // tired arms (the hammer, once per house) right of the hearts

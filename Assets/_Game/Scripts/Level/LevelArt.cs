@@ -84,6 +84,13 @@ namespace Stealth.Level
         [Tooltip("A navmesh link up the shaft (the storage robot climbs the ladder while the lid is open).")]
         public GameObject ShaftLink;
         public GameObject CityLamp;
+        [Tooltip("The furniture showroom of the cheat panel (FurnitureShowroom): its flat grey floor (a unit cube scaled to it) and a lamp over it.")]
+        public GameObject ShowroomFloor;
+        public GameObject ShowroomLamp;
+        [Tooltip("A lamp over a pen of the robot zoo (RobotZoo): it lights the players for the robots to see by (a LightSource), unlike the showroom lamp.")]
+        public GameObject ZooLamp;
+        [Tooltip("A little sign with a name on it by a piece of furniture of the showroom or a pen of the zoo: E copies the name (NameSign).")]
+        public GameObject NameSign;
 
         [Header("Pieces")]
         public GameObject Stairs;

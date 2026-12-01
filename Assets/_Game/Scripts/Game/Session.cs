@@ -95,7 +95,7 @@ namespace Stealth.Game
     /// (<see cref="CheatArgs"/>): on/off, an item and its colour (<see cref="SpawnItem"/>), an upgrade and its level
     /// (<see cref="SetUpgrade"/>). <see cref="StartHouse"/> + a <see cref="Stealth.Level.HouseKind"/>: start a house of that kind now.
     /// </summary>
-    public enum Cheat : byte { KillRobots, Invulnerable, Invisible, FillQuota, SpawnItem, SetUpgrade, StartHouse = 32 }
+    public enum Cheat : byte { KillRobots, Invulnerable, Invisible, FillQuota, SpawnItem, SetUpgrade, Showroom, Zoo, StartHouse = 32 }
 
     /// <summary>What a thing made at the workbench does on request (<see cref="IPlayerLink.SendGear"/>).</summary>
     public enum GearAction : byte { Ram, Unscrew, Hammer }

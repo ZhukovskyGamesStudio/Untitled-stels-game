@@ -40,8 +40,10 @@ namespace Stealth.Tests
             "RobotController.CargoMesh",     // only workers carry loot
             "RobotController.CargoRenderer",
             "RobotController.CargoVisuals",
-            "RobotAnimator.LiftArm",         // only workers have a lift
-            "RobotAnimator.LiftTray",
+            "RobotAnimator.ArmUpper",        // only workers have an arm
+            "RobotAnimator.ArmFore",
+            "RobotAnimator.ArmHand",
+            "RobotController.Tripod",        // only the listener is a tripod
             "Blob.m_Material",               // a UI graphic: empty is Unity's default UI material
             "AutoDoor.Swing",                // sliding doors have panels, the vault's round door a hinge instead
             "AutoDoor.PanelA",

@@ -690,6 +690,8 @@ namespace Stealth.Game
             _ = Book; // this run's recipes on every peer (a blueprint's worth reads them)
             UpdateHoles();
             UpdateWallBreaks();
+            UpdateShowroom();
+            UpdateZoo();
             PrepareNextHouse();
             UpdateDrive();
             EnsureHouseSewer();

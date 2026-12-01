@@ -22,7 +22,7 @@ namespace Stealth.Enemies
         [Tooltip("Where its shots come from.")]
         public Transform Muzzle;
 
-        protected const byte PulsePatch = 7, PulseShriek = 8, PulseNet = 9, PulseGun = 10, PulseTalk = 11, PulseBreak = 12, PulseWork = 13;
+        protected const byte PulsePatch = 7, PulseShriek = 8, PulseNet = 9, PulseGun = 10, PulseTalk = 11, PulseBreak = 12, PulseWork = 13, PulseRobbed = 14, PulseStrike = 15;
 
         float m_RoleAt;
         int m_RoleUses;
@@ -86,6 +86,7 @@ namespace Stealth.Enemies
                     Pulse(PulseGun);
                     break;
                 default:
+                    if (Traits.StrikeTime > 0f) { BeginStrikeServer(target); return; } // a swing: it lands a moment later
                     target.HitServer(transform.position, Cause);
                     break;
             }

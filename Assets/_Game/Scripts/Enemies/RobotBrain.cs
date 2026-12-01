@@ -126,6 +126,16 @@ namespace Stealth.Enemies
         [Tooltip("How long lifting or lowering takes, seconds (the animation and the stop).")]
         public float LootHandleTime = 1.8f;
 
+        [Header("Ears only (the listener)")]
+        [Tooltip("0: off. Above 0, the robot has no rounds — it stands where it is — and it moves and strikes only while it " +
+                 "hears: for this many seconds after the last noise it heard. Silence: it freezes as it is. It answers no alarm and no radio.")]
+        public float HeardOnly;
+        [Tooltip("Its hit is a swing that takes this long, seconds (0: the hit is at once): it lands part of the way through, " +
+                 "if the player is still in reach.")]
+        public float StrikeTime;
+        [Tooltip("How a robot that is a tripod walks (a prefab with a TripodRig).")]
+        public TripodSettings Tripod = new();
+
         [Header("Attention")]
         [Tooltip("Above this suspicion a patrolling robot stops and stares.")]
         public float SuspiciousAt = 0.25f;
@@ -275,6 +285,7 @@ namespace Stealth.Enemies
             m_Dock = dock;
             m_DockFacing = facing.sqrMagnitude > 1e-4f ? facing.normalized : Vector3.forward;
             Rest(now);
+            m_RestFrom = 1f; // put into the house charged
         }
 
         /// <summary>Where it rests at its dock (its back to the station).</summary>
@@ -310,8 +321,19 @@ namespace Stealth.Enemies
             BeginInvestigation(position, true, now);
         }
 
+        float m_RestSince, m_RestFrom;
+
+        /// <summary>
+        /// The battery's charge left, 0..1 (<see cref="BatteryRules.Charge"/>): a docked robot's runs down while it hunts
+        /// and fills on its dock; one without a dock never goes to charge — full.
+        /// </summary>
+        public float Charge(float now) => !Docked ? 1f
+            : BatteryRules.Charge(Shift, m_HuntUntil - now, m_Traits.AlarmHuntTime, now - m_RestSince, m_Traits.RechargeTime, m_RestFrom);
+
         void Rest(float now)
         {
+            m_RestFrom = Docked && Shift != GuardShift.Resting ? Charge(now) : m_RestFrom; // it fills from what it came home with
+            m_RestSince = now;
             Shift = GuardShift.Resting;
             Target = null;
             Suspect = null;
@@ -406,8 +428,20 @@ namespace Stealth.Enemies
         public void OnNoise(Vector3 position, float suspicion, IIntruder source, float now)
         {
             if (m_Senses.HearingMultiplier <= 0f) return;
+            if (suspicion > 0f && !Resting && !Recharging) m_LastHeard = now;
             OnStimulus(position, suspicion * Mathf.Max(0f, m_Senses.HearingSpeed), source, now);
         }
+
+        float m_LastHeard = float.NegativeInfinity;
+
+        /// <summary>
+        /// It may move and strike now: always, but for a robot of ears only (<see cref="RobotTraits.HeardOnly"/>) — that one
+        /// only for a moment after each noise it hears.
+        /// </summary>
+        public bool Hears(float now) => m_Traits.HeardOnly <= 0f || now - m_LastHeard <= m_Traits.HeardOnly;
+
+        /// <summary>A robot of ears only: no rounds, no answer to alarms.</summary>
+        bool EarsOnly => m_Traits.HeardOnly > 0f;
 
         /// <summary>A floor wave caught a moving player (seismic): like a noise, but felt through walls.</summary>
         public void OnFelt(Vector3 position, float suspicion, IIntruder source, float now) => OnStimulus(position, suspicion, source, now);
@@ -437,7 +471,7 @@ namespace Stealth.Enemies
         /// <summary>Go and check a spot (radio call, alarm, noise). Ignored once it has detected someone.</summary>
         public void Investigate(Vector3 position, bool alarm, float now)
         {
-            if (State == RobotState.Chase || State == RobotState.Alerted || Resting || Recharging) return;
+            if (State == RobotState.Chase || State == RobotState.Alerted || Resting || Recharging || EarsOnly) return; // (ears only: what it hears itself)
             BeginInvestigation(position, alarm, now);
         }
 
@@ -505,9 +539,23 @@ namespace Stealth.Enemies
         {
             if (TickRecharge(now, dt)) return;
             if (TickShift(now, dt)) return;
+            if (!Hears(now))
+            {
+                // silence: it stands as it is — no step, no turn, no strike; long enough, and it forgets whom it was after
+                m_Body.Stop();
+                if (State != RobotState.Patrol && now - m_LastHeard > m_Traits.HeardOnly + m_Traits.LoseTargetAfter + m_Traits.InvestigateLookTime)
+                {
+                    Target = null;
+                    Suspect = null;
+                    Suspicion = 0f;
+                    SetState(RobotState.Patrol, now);
+                }
+                return;
+            }
             switch (State)
             {
                 case RobotState.Patrol:
+                    if (EarsOnly) { m_Body.Stop(); break; } // no rounds: it stands where it is until it hears something
                     if (!m_Body.Arrived)
                     {
                         m_Body.Move(m_Traits.PatrolSpeed);
@@ -630,6 +678,7 @@ namespace Stealth.Enemies
         void NextPatrolPoint()
         {
             m_WaitUntil = -1f;
+            if (EarsOnly) { m_Body.Stop(); return; } // it stays where the trail went cold
             m_Body.PatrolToNextPoint();
         }
 

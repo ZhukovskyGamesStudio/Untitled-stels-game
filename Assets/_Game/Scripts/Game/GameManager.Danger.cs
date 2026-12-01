@@ -43,8 +43,7 @@ namespace Stealth.Game
             float clock = HouseClock;
             if (!m_RedAnnounced && Escalation.Tier(clock, s) == DangerZone.Red)
             {
-                m_RedAnnounced = true;
-                Banner(Loc.Pack("banner.danger_red"));
+                m_RedAnnounced = true; // (no banner: the clock's card going red says it — the user's call, 2026-12-02)
             }
             if (m_ArmedGuards >= Escalation.ArmedDue(clock, s)) return;
             m_ArmedGuards++;

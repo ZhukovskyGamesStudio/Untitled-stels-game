@@ -2033,6 +2033,10 @@ MonoBehaviour:
   ShaftLadder: {fileID: 61568645482147654, guid: 5d90450a2ffe414489492bc59aa58546, type: 3}
   ShaftLink: {fileID: 725104108348211422, guid: 573baefb7f72119428d44f9e4050a109, type: 3}
   CityLamp: {fileID: 4567454582595928682, guid: 6337ae86f8becf545b2ff8cd18850e06, type: 3}
+  ShowroomFloor: {fileID: 8328932016509253207, guid: ac12e8d48ea729a4a95ae5096bcaf2a5, type: 3}
+  ShowroomLamp: {fileID: 4937835661080720699, guid: c2ab2b8fe3d89a446ada52260de94dbf, type: 3}
+  ZooLamp: {fileID: 1581835485223595944, guid: 27fac8baf24e2b94ebfe266d7131976d, type: 3}
+  NameSign: {fileID: 382237586568554956, guid: 9ef0b48eb5660d74e83b4f5e959941db, type: 3}
   Stairs: {fileID: 88955795120192794, guid: e598afc1efbb1fc4283490c1d3628d2f, type: 3}
   StairsMirrored: {fileID: 8773920831799945847, guid: db7f30d9a3606c6408e0e51e43269a5b, type: 3}
   StairsStacked: {fileID: 3135435927288516007, guid: 3e214fcf7ddda1f48bcf8ad2da5f2a75, type: 3}

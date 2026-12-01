@@ -17,7 +17,7 @@ namespace Stealth.Enemies
         Repairman,
         /// <summary>Every Period puffs a cloud of smoke of Radius for Duration: players see a few steps.</summary>
         Smoker,
-        /// <summary>Leaves a puddle of sticky goo of Radius every Period while it rolls; it stays for Duration.</summary>
+        /// <summary>Leaves a puddle of sticky goo of Radius every Period while it rolls; it stays for Duration (the polluter: a floor washer gone wrong).</summary>
         Mopper,
         /// <summary>Breaks the shut and locked doors in its way for good while it is after someone.</summary>
         Driller,

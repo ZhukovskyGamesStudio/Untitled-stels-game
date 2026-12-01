@@ -35,10 +35,16 @@ namespace Stealth.UI
         [Header("Cheats")]
         public Button KillRobots;
         public Button Invulnerable, Invisible, Quota, ToHatch, RevealMap;
+        [Tooltip("Ghost mode on / off: flying through walls (also its own key, GameAction.Ghost).")]
+        public Button Ghost;
 
         [Header("Locations")]
         [Tooltip("Start a house of a kind now (index = HouseKind): for testing a kind without waiting for it.")]
         public Button[] Houses = new Button[0];
+        [Tooltip("Send everyone to the furniture showroom: a flat platform by the house with one of every piece of furniture (FurnitureShowroom).")]
+        public Button Showroom;
+        [Tooltip("Send everyone to the robot zoo: a platform by the house with one robot of every kind, each in a pen of its own it cannot leave (RobotZoo).")]
+        public Button Zoo;
 
         [Header("Items")]
         [Tooltip("Spawn this item in front of you (index = ItemCatalog shape; none for the old tetris pieces): its icon and, small, its name.")]
@@ -66,6 +72,7 @@ namespace Stealth.UI
             Invulnerable.onClick.AddListener(() => { m_Invulnerable = !m_Invulnerable; Me?.RequestCheat(Cheat.Invulnerable, m_Invulnerable); });
             Invisible.onClick.AddListener(() => { m_Invisible = !m_Invisible; Me?.RequestCheat(Cheat.Invisible, m_Invisible); });
             Quota.onClick.AddListener(() => Me?.RequestCheat(Cheat.FillQuota, true));
+            if (Ghost != null) Ghost.onClick.AddListener(() => Me?.SetGhost(!Me.Ghost));
             ToHatch.onClick.AddListener(() =>
             {
                 var layout = ActiveLevel.Layout;
@@ -82,6 +89,8 @@ namespace Stealth.UI
                 var kind = (HouseKind)i;
                 if (Houses[i] != null) Houses[i].onClick.AddListener(() => Me?.RequestCheat(Cheat.StartHouse + (byte)kind, true));
             }
+            if (Showroom != null) Showroom.onClick.AddListener(() => Me?.RequestCheat(Cheat.Showroom, true));
+            if (Zoo != null) Zoo.onClick.AddListener(() => Me?.RequestCheat(Cheat.Zoo, true));
             for (int i = 0; i < Items.Length; i++)
             {
                 int shape = i;
@@ -161,6 +170,7 @@ namespace Stealth.UI
                 case Tab.Cheats:
                     Label(Invulnerable, Loc.F("cheats.invulnerable", Loc.T(m_Invulnerable ? "cheats.on" : "cheats.off")));
                     Label(Invisible, Loc.F("cheats.invisible", Loc.T(m_Invisible ? "cheats.on" : "cheats.off")));
+                    if (Ghost != null) Label(Ghost, Loc.F("cheats.ghost", Loc.T(Me.Ghost ? "cheats.on" : "cheats.off")));
                     break;
                 case Tab.Items:
                     RefreshItems();

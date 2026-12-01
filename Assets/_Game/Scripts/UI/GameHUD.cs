@@ -95,6 +95,10 @@ namespace Stealth.UI
         public Sprite HeartFull, HeartEmpty;
         [Tooltip("The team's hack slots, bottom left: lit = a robot / device is switched off.")]
         public Image[] HackSlots;
+        [Tooltip("The card the hack slots lie on, beside the status card: shown only while there are slots to show (the keyboard in the hand), as wide as they are.")]
+        public RectTransform HackPanel;
+        /// <summary>The hack card's layout: from one slot to the next, and its padding left and right.</summary>
+        public const float HackStep = 28f, HackPad = 8f;
         [Tooltip("Tired arms: this player has swung a hammer in this house (it cannot again; a teammate can).")]
         public Image TiredArms;
         [Header("The house's clock")]
@@ -676,6 +680,7 @@ namespace Stealth.UI
                 ReviveProgress = me.ReviveShare,
                 CanHack = me.HackTarget != null,
                 SearchOnly = me.HackTarget is RobotController && !me.CanHackByHand && me.HackTarget.Cargo >= 0,
+                TakeCargo = me.TakesCargo,
                 Unscrew = me.Unscrewing,
                 NeedsKeyboard = me.HackNeedsKeyboard,
                 HackProgress = me.HackShare,
@@ -1122,6 +1127,14 @@ namespace Stealth.UI
                     m_HackedKinds.Add(k);
                 }
             var layout = HackSlotRules.Layout(Mathf.Min(max, HackSlots.Length), m_HackedKinds);
+            if (HackPanel != null)
+            {
+                // no slots to show: no card at all (it used to hang there empty)
+                bool any = layout.Length > 0;
+                if (HackPanel.gameObject.activeSelf != any) HackPanel.gameObject.SetActive(any);
+                float width = HackPad * 2f + layout.Length * HackStep;
+                if (any && !Mathf.Approximately(HackPanel.sizeDelta.x, width)) HackPanel.sizeDelta = new Vector2(width, HackPanel.sizeDelta.y);
+            }
             for (int i = 0; i < HackSlots.Length; i++)
             {
                 bool shown = i < layout.Length;

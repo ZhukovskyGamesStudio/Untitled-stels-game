@@ -674,25 +674,28 @@ namespace Stealth.Items
         /// <summary>A thing's name alone (a book, socks, the keyboard), for lists: its table name, else its description.</summary>
         public static string ShortName(int shape) => Loc.Has(NameKey(shape)) ? Loc.T(NameKey(shape)) : Describe(shape, 0);
 
-        /// <summary>The item's short name for the player: its name and points, never its colour ("Перчатки · 20 очк.", "Ключ").</summary>
+        /// <summary>A thing named by a key of the table, with the points it gives ("Ключ · 20 очк."): every item says its points.</summary>
+        static string Named(string key, int shape, int color) => Loc.F("item.junk", Loc.T(key), Value(shape, color));
+
+        /// <summary>The item's short name for the player: its name and its points — every item's — never its colour ("Перчатки · 20 очк.").</summary>
         public static string Describe(int shape, int color) => shape switch
         {
-            Key => Loc.T("item.key"),
-            Stun => Loc.T("item.stun"),
-            Speaker => Loc.T("item.speaker"),
-            CageKey => Loc.T("item.cagekey"),
+            Key => Named("item.key", shape, color),
+            Stun => Named("item.stun", shape, color),
+            Speaker => Named("item.speaker", shape, color),
+            CageKey => Named("item.cagekey", shape, color),
             Diamond => Loc.F("item.diamond", Value(shape, color)),
             Shovel => Loc.F("item.shovel", Value(shape, color)),
-            Flashlight => Loc.F("item.flashlight", Mathf.Min(color, FullCharge)),
+            Flashlight => Loc.F("item.flashlight", Mathf.Min(color, FullCharge), Value(shape, color)),
             Battery => Loc.F("item.battery", Value(shape, color)),
             Book => Loc.F("item.book", Value(shape, color)),
             Cans => Loc.F("item.cans", Value(shape, color)),
-            Screwdriver => Loc.T("item.screwdriver"),
-            BeltBag => Loc.T("item.beltbag"),
+            Screwdriver => Named("item.screwdriver", shape, color),
+            BeltBag => Named("item.beltbag", shape, color),
             Blueprint => Loc.F("item.blueprint", Value(shape, color)), // the name and its own points: what it makes is drawn on it
             Cassette => Loc.F("item.cassette", Loc.T(CassetteKey(color)), Value(shape, color)),
             _ when IsCrafted(shape) => Loc.F("item.crafted", Loc.T(NameKey(shape)), Value(shape, color)),
-            _ when IsTool(shape) => Loc.T(NameKey(shape)),
+            _ when IsTool(shape) => Named(NameKey(shape), shape, color),
             _ when IsJunk(shape) || IsTrinket(shape) => Loc.F("item.junk", Loc.T(NameKey(shape)), Value(shape, color)),
             _ => Loc.F("item.loot", Value(shape, color)),
         };

@@ -8,13 +8,15 @@ using UnityEngine.AI;
 namespace Stealth.Enemies
 {
     /// <summary>
-    /// Workers move loot around the house (<see cref="RobotTraits.MovesLoot"/>), server side. Empty-handed on patrol a
-    /// worker drives up to loot lying nearby — on the floor (it scoops it onto its tray) or on a table, a counter, a shelf
-    /// it reaches over (<see cref="SwingKind.Lift"/>). Loaded, it goes straight to the house's storage room
+    /// Workers move loot around the house (<see cref="RobotTraits.MovesLoot"/>), server side. Empty on patrol a worker —
+    /// a little truck with an arm — drives up to loot lying nearby, on the floor or on a table, a counter, a shelf its arm
+    /// reaches over (<see cref="SwingKind.Lift"/>), and the arm puts it into its bed. Loaded, it goes straight to the house's storage room
     /// (<see cref="LevelLayout.StorageRoom"/>) — through its locked door, which opens for robots — and leaves it on a rack
     /// or in the pile (<see cref="LevelLayout.StorageDrops"/>); in a house without one, or when it cannot get there (wheels
     /// and another floor) or the room is full, it sets it down at some patrol stop. Every peer plays the swing from a pulse (<see cref="RobotAnimator.HandleCargo"/>,
     /// <see cref="CargoMotion"/>). Anything else — a suspicion, a chase, a hack — cuts the errand short.
+    /// A player takes the thing out of its bed without hacking it (<see cref="TakeCargoServer"/>): the worker drives on as if
+    /// loaded and finds out only when its arm reaches into the empty bed — at the storage — and then raises the alarm.
     /// </summary>
     public partial class RobotController
     {
@@ -24,7 +26,8 @@ namespace Stealth.Enemies
         SwingKind m_Swing;
         float m_ErrandStart, m_ErrandUntil, m_NextErrand, m_NextSeek;
         bool m_Touched;
-        float m_Rolled;
+        /// <summary>A player took the thing out of its bed and it has not found out yet: it still thinks it is loaded.</summary>
+        bool m_Robbed;
         WorldItem m_Fetch;
         Vector3 m_ErrandSpot, m_ErrandFace;
         /// <summary>Hauling: where the loot goes (a storage drop); none: the floor in front.</summary>
@@ -67,13 +70,13 @@ namespace Stealth.Enemies
                     return Approach(now, dt, patrol, BeginLowerServer);
             }
             if (!patrol || now < m_NextErrand) return false;
-            if (Cargo < 0)
+            if (!LootErrands.BelievesLoaded(Cargo, m_Robbed))
             {
                 if (now < m_NextSeek) return false;
                 m_NextSeek = now + 0.5f;
                 return Seek(now);
             }
-            if (!LootErrands.CanTake(DecodeCargo(Cargo).shape)) return false; // a key it guards stays with it
+            if (Cargo >= 0 && !LootErrands.CanTake(DecodeCargo(Cargo).shape)) return false; // a key it guards stays with it
             var layout = ActiveLevel.Layout;
             if (layout != null && layout.StorageRoom >= 0 && now >= m_NextSeek)
             {
@@ -113,7 +116,7 @@ namespace Stealth.Enemies
             }
             var flat = m_ErrandSpot - transform.position;
             flat.y = 0f;
-            // right up to the spot: the tray lands where the item lies (Arrived alone stops half a metre short)
+            // right up to the spot: the gripper comes down where the item lies (Arrived alone stops half a metre short)
             if (flat.magnitude > 0.12f && (m_Agent.pathPending || m_Agent.remainingDistance > 0.08f))
             {
                 Move(Traits.PatrolSpeed); // the path was set when it chose the errand
@@ -187,8 +190,8 @@ namespace Stealth.Enemies
 
         /// <summary>
         /// Where it stops to take the item and which way it faces. From the floor: straight from where it is (it drives
-        /// right up). Off a surface: from the side the tray can roll in from (open floor up to the edge), the side towards
-        /// the robot first, and it can drive there.
+        /// right up). Off a surface: from a side it can stand at within its arm's reach, the side towards the robot first,
+        /// and it can drive there.
         /// </summary>
         bool FetchFrom(Vector3 from, Vector3 item, out Vector3 stand, out Vector3 face, out float surface)
         {
@@ -205,7 +208,7 @@ namespace Stealth.Enemies
                 face.y = 0f;
                 return true;
             }
-            float off = CargoMotion.StandOff(SwingKind.Lift, surface);
+            float off = CargoMotion.StandOff(SwingKind.Lift);
             var toward = item - from;
             toward.y = 0f;
             toward = toward.sqrMagnitude > 1e-4f ? toward.normalized : Vector3.forward;
@@ -216,9 +219,6 @@ namespace Stealth.Enemies
             {
                 var at = new Vector3(item.x, from.y, item.z) - side * off;
                 if (!NavMesh.SamplePosition(at, out var hit, 0.25f, m_Agent.areaMask)) continue;
-                // the tray rolls in this far: open floor all the way (no table leg, no wall in between)
-                var end = hit.position + side * CargoMotion.ShelfScoop;
-                if (NavMesh.Raycast(hit.position, end, out _, m_Agent.areaMask)) continue;
                 if (!m_Agent.CalculatePath(hit.position, path) || path.status != NavMeshPathStatus.PathComplete || Length(path) > Traits.LootSeekRadius * 2f) continue;
                 stand = hit.position;
                 face = side;
@@ -235,14 +235,14 @@ namespace Stealth.Enemies
             return d;
         }
 
-        /// <summary>From the floor: the scoop; off a surface: the lift (its height in the pulse).</summary>
+        /// <summary>From the floor, or off a surface (its height in the pulse).</summary>
         void BeginTakeServer(float now)
         {
             if (m_FetchSurface > 0f) BeginSwing(SwingKind.Lift, LiftPulse(m_FetchSurface), now, m_FetchSurface);
             else BeginSwing(SwingKind.Pickup, PulseLift, now);
         }
 
-        /// <summary>The tray lies under the item: the world item goes, the cargo shows on the tray and rises with it.</summary>
+        /// <summary>The gripper closes on the item: the world item goes, the cargo shows in the gripper and rides to the bed.</summary>
         void TakeFetchedServer()
         {
             var item = m_Fetch;
@@ -276,11 +276,13 @@ namespace Stealth.Enemies
                 var stand = d.Spot - face * CargoMotion.StandOff(kind);
                 stand.y = LevelLayout.FloorY(room.Floor);
                 if (!NavMesh.SamplePosition(stand, out var hit, 0.3f, m_Agent.areaMask)) continue;
-                // its way: open floor up to the pile spot and room to roll back from it, or room to roll in to the shelf
-                var end = d.Shelf ? hit.position + face * CargoMotion.ShelfScoop : d.Spot;
-                end.y = hit.position.y;
-                if (NavMesh.Raycast(hit.position, end, out _, m_Agent.areaMask)) continue;
-                if (!d.Shelf && NavMesh.Raycast(hit.position, hit.position - face * CargoMotion.Scoop, out _, m_Agent.areaMask)) continue;
+                // a pile spot: open floor up to it (a shelf's board is reached over its front)
+                if (!d.Shelf)
+                {
+                    var end = d.Spot;
+                    end.y = hit.position.y;
+                    if (NavMesh.Raycast(hit.position, end, out _, m_Agent.areaMask)) continue;
+                }
                 if (!m_Agent.CalculatePath(hit.position, path) || path.status != NavMeshPathStatus.PathComplete) continue;
                 m_DropAt = d.Spot;
                 m_Swing = kind;
@@ -299,13 +301,12 @@ namespace Stealth.Enemies
 
         // ------------------------------------------------------------------ put down
 
-        /// <summary>The floor in front of it is free: navmesh there, no wall between, nothing standing there, not at a hatch, room to roll back.</summary>
+        /// <summary>The floor in front of it is free: navmesh there, no wall between, nothing standing there, not at a hatch.</summary>
         bool CanSetDown()
         {
             var spot = transform.TransformPoint(CargoMotion.FloorSpot);
             if (!NavMesh.SamplePosition(spot, out var hit, 0.3f, NavMesh.AllAreas)) return false;
             if (NavMesh.Raycast(transform.position, hit.position, out _, NavMesh.AllAreas)) return false;
-            if (NavMesh.Raycast(transform.position, transform.position - Forward * CargoMotion.Scoop, out _, m_Agent.areaMask)) return false;
             if (Physics.CheckSphere(spot + Vector3.up * 0.25f, 0.18f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
             var gm = GameManager.Instance;
             return gm == null || !gm.CanTradeAt(spot);
@@ -313,13 +314,15 @@ namespace Stealth.Enemies
 
         void BeginLowerServer(float now)
         {
+            if (LootErrands.NoticesTheft(Cargo, m_Robbed)) { NoticeTheftServer(now); return; }
             var kind = m_DropAt.HasValue ? m_Swing : SwingKind.PutDown;
             BeginSwing(kind, kind == SwingKind.Shelve ? PulseShelve : PulseLower, now);
         }
 
-        /// <summary>The tray has left the cargo on the floor or the shelf: it becomes a world item there, the tray goes up empty.</summary>
+        /// <summary>The gripper lets the cargo go on the floor or the shelf: it becomes a world item there.</summary>
         void FinishLowerServer()
         {
+            if (LootErrands.NoticesTheft(Cargo, m_Robbed)) { NoticeTheftServer(Time.time); return; } // (taken out of the gripper's way mid-swing)
             if (Cargo < 0 || GameManager.Instance == null) return;
             var (shape, color) = DecodeCargo(Cargo);
             SetCargo(-1);
@@ -327,8 +330,7 @@ namespace Stealth.Enemies
             if (m_DropAt is Vector3 drop) at = drop;
             else
             {
-                // it has rolled back part of the way: the loot lies where the tray put it down
-                at = transform.TransformPoint(CargoMotion.FloorSpot - Vector3.forward * m_Rolled);
+                at = transform.TransformPoint(CargoMotion.FloorSpot);
                 if (NavMesh.SamplePosition(at, out var hit, 0.3f, NavMesh.AllAreas)) at.y = hit.position.y + CargoMotion.FloorHeight;
             }
             GameManager.Instance.SpawnItemServer(shape, color, at, transform.eulerAngles.y);
@@ -343,7 +345,6 @@ namespace Stealth.Enemies
             m_Swing = kind;
             m_Errand = LootErrand.Swing;
             m_Touched = false;
-            m_Rolled = 0f;
             m_ErrandStart = now;
             m_ErrandUntil = now + CargoMotion.TimeOf(kind, Traits.LootHandleTime);
             // loaded, it sets off for the storage room right away; the rest after leaving something
@@ -355,17 +356,10 @@ namespace Stealth.Enemies
 
         bool Swing(float now, bool patrol)
         {
-            // anything else (a suspicion, a chase) cuts the swing short; before the tray touched nothing changes hands —
-            // the arms on every peer just finish their swing
+            // anything else (a suspicion, a chase) cuts the swing short; before the gripper closed nothing changes hands —
+            // the arm on every peer just finishes its swing
             if (!patrol || now >= m_ErrandUntil) { EndLootErrand(); return false; }
             float t = (now - m_ErrandStart) / Mathf.Max(CargoMotion.TimeOf(m_Swing, Traits.LootHandleTime), 0.1f);
-            // the tray on the surface: it rolls in or out while the tray slides
-            float rolled = CargoMotion.Rolled(t, m_Swing);
-            if (!Mathf.Approximately(rolled, m_Rolled))
-            {
-                m_Agent.Move(Forward * (rolled - m_Rolled));
-                m_Rolled = rolled;
-            }
             if (!m_Touched && t >= CargoMotion.TouchAt)
             {
                 m_Touched = true;
@@ -375,6 +369,42 @@ namespace Stealth.Enemies
             m_Agent.isStopped = true;
             return true;
         }
+
+        // ------------------------------------------------------------------ robbed
+
+        /// <summary>
+        /// Server: a player takes what the robot carries — out of a worker's bed, off a guard's belt — with no hack: it goes
+        /// into their backpack if it fits, else it falls by the robot. A worker does not feel it: it drives on to where it
+        /// was taking the thing and finds out there (<see cref="NoticeTheftServer"/>).
+        /// </summary>
+        public void TakeCargoServer(Player.PlayerController by)
+        {
+            if (Cargo < 0 || GameManager.Instance == null) return;
+            var (shape, color) = DecodeCargo(Cargo);
+            var at = CargoMesh != null ? CargoMesh.transform.position : transform.position + Vector3.up * 0.5f;
+            SetCargo(-1);
+            if (Traits.MovesLoot && !IsHacked) m_Robbed = true;
+            var item = GameManager.Instance.SpawnItemServer(shape, color, at, transform.eulerAngles.y);
+            var bag = by != null ? by.GetComponent<Player.PlayerInventory>() : null;
+            if (bag != null && item != null && bag.FindSpot(shape, out byte x, out byte y, out byte rot)) bag.PickupServer(item, x, y, rot);
+        }
+
+        /// <summary>
+        /// Server: its arm reached into the bed and found it empty. It starts (every peer: the arm pats the bed, the body
+        /// jolts) and, a snitch, raises the alarm where it stands — far from where it was robbed.
+        /// </summary>
+        void NoticeTheftServer(float now)
+        {
+            m_Robbed = false;
+            EndLootErrand();
+            m_NextErrand = now + Traits.LootErrandCooldown;
+            m_Agent.isStopped = true;
+            Pulse(PulseRobbed);
+            RaiseAlarm(transform.position, Traits.AlarmRadius);
+        }
+
+        /// <summary>Server: it thinks it is loaded though its bed is empty (a test's and the HUD's question).</summary>
+        public bool Robbed => m_Robbed;
 
         // ------------------------------------------------------------------ every peer
 

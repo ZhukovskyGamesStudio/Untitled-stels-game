@@ -68,7 +68,7 @@ namespace Stealth.Tests
         [Test]
         public void EveryKindHasItsZoneAndFaction()
         {
-            foreach (var k in new[] { RobotKind.Worker, RobotKind.Warden, RobotKind.Repairman, RobotKind.Smoker, RobotKind.Sweeper, RobotKind.Listener, RobotKind.Lidar })
+            foreach (var k in new[] { RobotKind.Worker, RobotKind.Warden, RobotKind.Repairman, RobotKind.Smoker, RobotKind.Polluter, RobotKind.Sweeper, RobotKind.Listener, RobotKind.Lidar })
                 Assert.AreEqual(DangerZone.Green, RobotRoster.ZoneOf(k), k.ToString());
             foreach (var k in new[] { RobotKind.Guard, RobotKind.Drone, RobotKind.Relay, RobotKind.Nurse, RobotKind.Mimic, RobotKind.Spider, RobotKind.Salesman })
                 Assert.AreEqual(DangerZone.Yellow, RobotRoster.ZoneOf(k), k.ToString());

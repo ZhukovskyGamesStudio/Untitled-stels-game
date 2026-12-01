@@ -26,6 +26,7 @@ action.mark,Пометить робота,Mark robot
 action.unstuck,Я застрял,Unstuck
 action.restart,Новый забег,New run
 action.cheats,Чит-панель,Cheats
+action.ghost,Режим призрака,Ghost mode
 action.gadget,Оглушитель,Stunner
 action.usehand,Предмет в руке,Use item in hand
 action.horn,Гудок,Horn

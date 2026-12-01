@@ -105,7 +105,9 @@ namespace Stealth.Player
         /// <summary>0..1 of holding E at a robot / device.</summary>
         public float HackShare => HackProgress / HackHoldTime;
         /// <summary>Seconds of E the target in reach takes: a hack, or the upgraded screwdriver taking a device apart.</summary>
-        float HackHoldTime => Unscrewing ? Configs.Tuning.Items.Crafted.UnscrewTime : m_Interaction.HackHoldTime;
+        float HackHoldTime => TakesCargo ? m_Interaction.TakeCargoTime : Unscrewing ? Configs.Tuning.Items.Crafted.UnscrewTime : m_Interaction.HackHoldTime;
+        /// <summary>The robot under the crosshair is a worker with something in its bed: E takes it (no hack).</summary>
+        public bool TakesCargo => HackTarget is Enemies.RobotController { GivesCargo: true };
         /// <summary>Owner: E at <see cref="HackTarget"/> (a robot or a device) takes it apart with the upgraded screwdriver (not a hack).</summary>
         public bool Unscrewing { get; private set; }
         public float HackReach => m_Interaction.HackReach;
@@ -148,6 +150,15 @@ namespace Stealth.Player
         public bool Invisible { get; private set; }
 
         /// <summary>Owner: a cheat from the F4 panel (the server carries it out).</summary>
+        /// <summary>Ghost mode (a cheat, this player's own): flying through walls (<see cref="PlayerMotor.SetGhost"/>); the gas outside does nothing to a ghost.</summary>
+        public bool Ghost => Motor != null && Motor.Ghost;
+
+        /// <summary>Owner: ghost mode on or off (the cheat panel's button, or its key).</summary>
+        public void SetGhost(bool on)
+        {
+            if (Motor != null && IsOwner) Motor.SetGhost(on);
+        }
+
         public void RequestCheat(Cheat cheat, bool on) => RequestCheat(cheat, on ? 1 : 0);
 
         /// <summary>Owner: a cheat from the F4 panel with its argument (<see cref="CheatArgs"/>).</summary>
@@ -183,6 +194,8 @@ namespace Stealth.Player
                     gm?.CheatUpgradeServer(upgrade, level);
                     break;
                 }
+                case Cheat.Showroom: gm?.ShowroomServer(); break;
+                case Cheat.Zoo: gm?.ZooServer(); break;
                 default:
                     if (cheat >= Cheat.StartHouse) gm?.StartHouseServer((Stealth.Level.HouseKind)(cheat - Cheat.StartHouse));
                     break;
@@ -352,6 +365,7 @@ namespace Stealth.Player
             PlaceOnLevelIfNeeded();
             bool menu = GameMenu.IsOpen || CheatPanel.IsOpen;
             if (Keyboard.current == null) return;
+            if (!GameMenu.IsOpen && Controls.Pressed(GameAction.Ghost)) SetGhost(!Ghost);
 
             bool cracking = Cracking != null || UsingTerminal != null || AtConsole != null; // busy at a dial, a lock or a terminal: no walking
             UpdateBench(menu);
@@ -489,7 +503,7 @@ namespace Stealth.Player
             var layout = ActiveLevel.Layout;
             bool outside = layout != null && !layout.IsInside(transform.position);
             // Lying, watching a teammate or in god mode, the gas has nothing to do with you (no overlay, no knockout).
-            if (Downed || Invulnerable) { Gas.Reset(); GasShare = 0f; return; }
+            if (Downed || Invulnerable || Ghost) { Gas.Reset(); GasShare = 0f; return; }
             // (an exterminator's cloud is the same gas, indoors)
             outside |= Hazards.At(HazardKind.Gas, transform.position, Session.ServerTime);
             var effect = Gas.Tick(outside, Time.deltaTime);
@@ -543,7 +557,7 @@ namespace Stealth.Player
             HackTarget = ReviveTarget == null ? FindHackTarget() : null;
             // the upgraded screwdriver (once per house): a robot or a device is taken apart instead of hacked — off for good,
             // no hack slot, its innards fall out (a hack is the keyboard's: two slots, three with the upgraded one)
-            Unscrewing = HackTarget != null && CanUnscrew(m_Inventory);
+            Unscrewing = HackTarget != null && !TakesCargo && CanUnscrew(m_Inventory);
             // (a hack needs the keyboard in the hand; taking a device apart needs only the screwdriver)
             if (HackTarget != null && !HackNeedsKeyboard && holdE && m_HackHeld.Hold(HackTarget, WorkDt, HackHoldTime))
             {
@@ -753,6 +767,8 @@ namespace Stealth.Player
         public void OnHackRequest(IHackable target)
         {
             if (Downed || target == null || !target.CanBeHackedFrom(transform.position, HackReach + 0.5f) || !target.ReachableFrom(Hands)) return;
+            // a worker with something in its bed: the thing is simply taken (no hack, no keyboard); it drives on
+            if (target is Enemies.RobotController { GivesCargo: true } worker) { worker.TakeCargoServer(this); return; }
             // every robot and sensor needs the keyboard in the hand (terminals hack for anyone); without it, a robot that
             // carries something is only searched: it drops it
             if (target is Enemies.Detector && !CanHackByHand)

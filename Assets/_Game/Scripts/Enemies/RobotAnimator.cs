@@ -84,44 +84,103 @@ namespace Stealth.Enemies
         /// <summary>Seismic stomp (every peer, from the network pulse): the body dips, the floor probes punch.</summary>
         public void Stomp() => m_Stomp = 1f;
 
-        [Tooltip("Worker: the pivot of the lift's arms, at their hinge on the body (CargoMotion).")]
-        public Transform LiftArm;
-        [Tooltip("Worker: the pivot of the lift's tray, at the arms' end pin; carried loot is its child.")]
-        public Transform LiftTray;
+        [Tooltip("Worker: the arm's upper link, a pivot at its shoulder (CargoMotion.Shoulder); the link runs along the pivot's +Y.")]
+        public Transform ArmUpper;
+        [Tooltip("Worker: the arm's fore link, a pivot at the elbow; the link runs along the pivot's +Y.")]
+        public Transform ArmFore;
+        [Tooltip("Worker: the gripper, a pivot at the wrist; it stays level, its fingers down.")]
+        public Transform ArmHand;
+        [Tooltip("Worker: the gripper's two fingers (they close on what it holds), children of the wrist.")]
+        public Transform[] ArmFingers = new Transform[0];
 
-        // one down-and-up swing of the worker's lift (CargoMotion), from the network pulse
+        // one motion of the worker's arm (CargoMotion), from the network pulse
         float m_SwingT = -1f, m_SwingTime = 1f, m_Bow, m_Dip;
         SwingKind m_Swing;
         float m_Surface;
+        // the bed found empty: the gripper pats it, the body jolts
+        float m_Pat = -1f;
+        const float PatTime = 1.1f;
+        Vector3[] m_FingerRest;
 
-        /// <summary>Every peer: the lift swings down and back up in <paramref name="seconds"/> (picking up, setting down, shelving).</summary>
+        /// <summary>How far a finger closes on a thing, metres (towards the gripper's middle, along its X).</summary>
+        const float FingerGrip = 0.035f;
+
+        /// <summary>Every peer: one motion of the arm in <paramref name="seconds"/> (taking a thing into the bed, leaving it on the floor or a shelf).</summary>
         public void HandleCargo(SwingKind kind, float seconds, float surface = -1f)
         {
-            if (LiftArm == null || LiftTray == null) return;
+            if (ArmUpper == null || ArmFore == null || ArmHand == null) return;
             m_Swing = kind;
             m_Surface = surface >= 0f ? surface : CargoMotion.Surface(kind);
             m_SwingTime = Mathf.Max(seconds, 0.1f);
             m_SwingT = 0f;
+            m_Pat = -1f;
         }
 
-        void AnimateLift(float dt)
+        /// <summary>Every peer: the worker reached into its bed and it is empty — the gripper pats the bed twice, the body starts.</summary>
+        public void FindBedEmpty()
+        {
+            m_SwingT = -1f;
+            m_Pat = 0f;
+            m_Recoil = 1f;
+        }
+
+        void AnimateArm(float dt)
         {
             m_Bow = m_Dip = 0f;
-            if (LiftArm == null || LiftTray == null || m_SwingT < 0f) return;
-            float before = m_SwingT;
-            m_SwingT = Mathf.Min(m_SwingT + dt / m_SwingTime, 1f);
-            var pose = CargoMotion.At(m_SwingT, m_Swing, m_Surface);
-            LiftArm.localRotation = Quaternion.Euler(pose.Arm, 0f, 0f);
-            LiftTray.localPosition = pose.Tray; // the tray stays level
-            // the loot stays put on the floor while the tray slides under it / out from under it
+            if (ArmUpper == null || ArmFore == null || ArmHand == null) return;
+            var pose = CargoMotion.AtRest;
+            if (m_SwingT >= 0f)
+            {
+                float before = m_SwingT;
+                m_SwingT = Mathf.Min(m_SwingT + dt / m_SwingTime, 1f);
+                pose = CargoMotion.At(m_SwingT, m_Swing, m_Surface);
+                if (CargoMotion.Touched(before, m_SwingT))
+                    Audio.Sfx.At(CargoMotion.Taking(m_Swing) ? Audio.Sfx.Bank?.Pickup : Audio.Sfx.Bank?.Drop, ArmHand.position, 0.8f, Audio.Sfx.Group.Robots);
+                if (m_SwingT >= 1f) m_SwingT = -1f;
+            }
+            else if (m_Pat >= 0f)
+            {
+                m_Pat += dt / PatTime;
+                // down into the bed and up, twice
+                float down = Mathf.Abs(Mathf.Sin(Mathf.Clamp01(m_Pat) * Mathf.PI * 2f));
+                var hand = Vector3.Lerp(CargoMotion.Rest, CargoMotion.Over(CargoMotion.BedSpot) - Vector3.up * 0.08f, down);
+                pose.Hand = CargoMotion.Reachable(hand);
+                pose.Elbow = CargoMotion.ElbowFor(pose.Hand);
+                if (m_Pat >= 1f) m_Pat = -1f;
+            }
+            if (m_Slump > 0f)
+            {
+                // switched off: the arm sinks onto the bed
+                pose.Hand = CargoMotion.Reachable(Vector3.Lerp(pose.Hand, CargoMotion.Over(CargoMotion.BedSpot), m_Slump));
+                pose.Elbow = CargoMotion.ElbowFor(pose.Hand);
+            }
+            Place(ArmUpper, CargoMotion.Shoulder, pose.Elbow);
+            Place(ArmFore, pose.Elbow, pose.Hand);
+            ArmHand.localPosition = pose.Hand;
+            ArmHand.localRotation = Quaternion.identity; // level, fingers down
+            if (ArmFingers != null && ArmFingers.Length > 0)
+            {
+                m_FingerRest ??= System.Array.ConvertAll(ArmFingers, f => f != null ? f.localPosition : Vector3.zero);
+                for (int i = 0; i < ArmFingers.Length; i++)
+                {
+                    if (ArmFingers[i] == null) continue;
+                    var rest = m_FingerRest[i];
+                    ArmFingers[i].localPosition = rest - new Vector3(Mathf.Sign(rest.x) * FingerGrip * pose.Grip, 0f, 0f);
+                }
+            }
+            // what it carries: in the gripper on the way, in the bed else
             var cargo = m_Robot != null && m_Robot.CargoMesh != null ? m_Robot.CargoMesh.transform : null;
-            if (cargo != null && cargo.parent == LiftTray)
-                cargo.localPosition = new Vector3(0f, CargoMotion.OnTray, m_SwingT >= 1f ? 0f : CargoMotion.CargoAhead(m_SwingT, m_Swing));
+            if (cargo != null && cargo.parent == ArmUpper.parent) cargo.localPosition = CargoMotion.CargoSpot(pose);
             m_Bow = pose.Bow;
             m_Dip = pose.Dip;
-            if (CargoMotion.Touched(before, m_SwingT))
-                Audio.Sfx.At(m_Swing is SwingKind.Pickup or SwingKind.Lift ? Audio.Sfx.Bank?.Pickup : Audio.Sfx.Bank?.Drop, LiftTray.position, 0.8f, Audio.Sfx.Group.Robots);
-            if (m_SwingT >= 1f) m_SwingT = -1f;
+        }
+
+        /// <summary>A link's pivot at <paramref name="from"/>, its +Y towards <paramref name="to"/> (the arm works in its own plane: about X).</summary>
+        static void Place(Transform link, Vector3 from, Vector3 to)
+        {
+            var d = to - from;
+            link.localPosition = from;
+            link.localRotation = Quaternion.Euler(Mathf.Atan2(d.z, d.y) * Mathf.Rad2Deg, 0f, 0f);
         }
 
         void Awake()
@@ -193,7 +252,7 @@ namespace Stealth.Enemies
                 leg.localRotation = Quaternion.Euler(Mathf.Sin(m_Phase + phase) * swing, 0f, 0f);
 
             AnimateSensors(dt, hacked, state);
-            AnimateLift(dt);
+            AnimateArm(dt);
             // Devices (turret, spider, vacuum…) move their bodies themselves; only mobile robots get the body motion.
             if (Model == null || m_Robot == null) return;
 

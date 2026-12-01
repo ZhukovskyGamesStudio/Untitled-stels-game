@@ -634,6 +634,7 @@ namespace Stealth.EditorTools
             panel.KillRobots = ButtonIn(e, col, "KillRobots", L("cheats.kill_robots"), 36);
             panel.Invulnerable = ButtonIn(e, col, "Invulnerable", "", 36);
             panel.Invisible = ButtonIn(e, col, "Invisible", "", 36);
+            panel.Ghost = ButtonIn(e, col, "Ghost", "", 36);
             panel.Quota = ButtonIn(e, col, "Quota", L("cheats.quota"), 36);
             panel.ToHatch = ButtonIn(e, col, "ToHatch", L("cheats.to_hatch"), 36);
             panel.RevealMap = ButtonIn(e, col, "RevealMap", L("cheats.reveal_map"), 36);
@@ -642,6 +643,10 @@ namespace Stealth.EditorTools
             var houses = CheatGrid(pages[1], "Houses", Vector2.zero, new Vector2(900, 300), new Vector2(288, 40), 3);
             panel.Houses = System.Enum.GetValues(typeof(Stealth.Level.HouseKind)).Cast<Stealth.Level.HouseKind>()
                 .Select(k => CheatButton(e, houses, "House" + k, L(Stealth.Level.HouseKinds.NameKey(k)), 17)).ToArray();
+            // …and, next to the test rooms, the furniture showroom: everyone onto a flat platform with every piece of furniture
+            panel.Showroom = CheatButton(e, houses, "Showroom", L("cheats.showroom"), 17);
+            // …and the robot zoo: one robot of every kind, each in a pen it cannot leave
+            panel.Zoo = CheatButton(e, houses, "Zoo", L("cheats.zoo"), 17);
 
             // 3: an item of any kind in front of you (its own rarity), its icon left of its name (set by the panel); no old
             // tetris pieces; the check box over them hides what is only fuel
