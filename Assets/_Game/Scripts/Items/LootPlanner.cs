@@ -45,6 +45,10 @@ namespace Stealth.Items
         public int KeyRoomBonus = 12;
         [Tooltip("A spot this rich (the sum of the bonuses above: deep, dark, high up, an office…) gets the more valuable of two draws of the loot table — things have a fixed rarity, a rich spot finds the rarer ones more often.")]
         public int RichBonus = 14;
+
+        [Header("Furniture's own things")]
+        [Tooltip("Books on bookcases, paper in toilet cubicles, junk in bins (PropDressing): on top of the loot above.")]
+        public DressingSettings Dressing = new();
     }
 
     /// <summary>Server-side loot placement rules (pure, unit tested).</summary>

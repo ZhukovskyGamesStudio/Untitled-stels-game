@@ -20,6 +20,30 @@ namespace Stealth.Items
         [Tooltip("Every door is a compartment of its own (staff lockers): all hinged on the right, handle on the left, no pairs opening from the middle — but a bank of just two opens from the middle like a cupboard (each door stands at its own outer side, neither before the other's compartment)")]
         public bool Individual;
 
+        [Tooltip("The parts open at the back of the piece (the model's −Z): the reception desk's drawers face the receptionist, not the visitor")]
+        public bool OpensBack;
+
+        [Tooltip("No loot is hidden behind its parts by the house (a toilet cubicle's door, a safe's door: the safe fills itself when cracked)")]
+        public bool NoLoot;
+
+        /// <summary>Where the parts open to (world, flat): the piece's front, or its back (<see cref="OpensBack"/>).</summary>
+        public Vector3 Front => OpensBack ? -transform.forward : transform.forward;
+        /// <summary>The right of a viewer facing the parts (world).</summary>
+        Vector3 Side => OpensBack ? -transform.right : transform.right;
+
+        SafeBox m_Safe;
+        bool m_SafeLooked;
+
+        /// <summary>The door of a safe not cracked yet: it does not open (the dial first, <see cref="SafeBox"/>).</summary>
+        public bool Locked
+        {
+            get
+            {
+                if (!m_SafeLooked) { m_Safe = GetComponent<SafeBox>(); m_SafeLooked = true; }
+                return m_Safe != null && !m_Safe.Opened;
+            }
+        }
+
 
         /// <summary>Index in <see cref="LevelLayout.Props"/>: the same on every peer, names the furniture in requests.</summary>
         public int Index { get; private set; } = -1;
@@ -88,7 +112,7 @@ namespace Stealth.Items
             var block = new MaterialPropertyBlock();
             var closed = new List<Bounds>();
             foreach (var p in m_Parts) closed.Add(WorldBounds(p.T, panelOnly: !Drawers)); // (a drawer's box may ride on its front: all of it)
-            var rightHinged = StorageMath.RightHinged(closed, transform.right);
+            var rightHinged = StorageMath.RightHinged(closed, Side);
             for (int i = 0; i < m_Parts.Count; i++)
             {
                 var p = m_Parts[i];
@@ -96,7 +120,7 @@ namespace Stealth.Items
                 p.ClosedRot = p.T.rotation;
                 p.Closed = closed[i];
                 p.RightHinge = !Drawers && ((Individual && m_Parts.Count != 2) || rightHinged[i]);
-                p.Hinge = StorageMath.Hinge(p.Closed, transform.right, transform.forward, p.RightHinge);
+                p.Hinge = StorageMath.Hinge(p.Closed, Side, Front, p.RightHinge);
                 p.Tween = default;
                 p.Ajar = default;
                 p.Posed = false;
@@ -141,7 +165,7 @@ namespace Stealth.Items
         {
             if (Drawers)
             {
-                p.T.SetPositionAndRotation(p.ClosedPos + transform.forward * StorageMath.Slide(t, ajar, Travel), p.ClosedRot);
+                p.T.SetPositionAndRotation(p.ClosedPos + Front * StorageMath.Slide(t, ajar, Travel), p.ClosedRot);
                 return;
             }
             // outwards: a left-hinged door's free edge (its right) swings to the front, a right-hinged one's (its left) too
@@ -167,7 +191,7 @@ namespace Stealth.Items
             var others = new List<int>();
             if (!Drawers || part < 0 || part >= m_Parts.Count) return others;
             for (int i = 0; i < m_Parts.Count; i++)
-                if (i != part && StorageMath.SameColumn(m_Parts[part].Closed, m_Parts[i].Closed, transform.right)) others.Add(i);
+                if (i != part && StorageMath.SameColumn(m_Parts[part].Closed, m_Parts[i].Closed, Side)) others.Add(i);
             return others;
         }
 
@@ -175,7 +199,7 @@ namespace Stealth.Items
         public Bounds OpenInside(int part)
         {
             var b = m_Parts[Mathf.Clamp(part, 0, m_Parts.Count - 1)].Closed;
-            b.center += transform.forward * Travel + Vector3.up * 0.15f;
+            b.center += Front * Travel + Vector3.up * 0.15f;
             b.size += new Vector3(0.1f, 0.3f, 0.1f);
             return b;
         }
@@ -205,19 +229,19 @@ namespace Stealth.Items
         public Vector3 LootSpot(int part)
         {
             var b = m_Parts[Mathf.Clamp(part, 0, m_Parts.Count - 1)].Closed;
-            return StorageMath.LootSpot(b, transform.forward, transform.position.y, Drawers, Travel);
+            return StorageMath.LootSpot(b, Front, transform.position.y, Drawers, Travel);
         }
 
         /// <summary>Where and how an item of this shape is put behind a part so it fits inside (see <see cref="StorageMath.LootPose"/>).</summary>
         public (Vector3 pos, Quaternion rot) LootPose(int part, int shape)
         {
             var b = m_Parts[Mathf.Clamp(part, 0, m_Parts.Count - 1)].Closed;
-            return StorageMath.LootPose(ItemCatalog.ModelSize(shape), b, transform.forward, m_Depth, Drawers, transform.position.y);
+            return StorageMath.LootPose(ItemCatalog.ModelSize(shape), b, Front, m_Depth, Drawers, transform.position.y);
         }
 
         /// <summary>An item of this shape fits behind this part (a shovel stands only in a tall compartment).</summary>
         public bool Fits(int part, int shape) =>
-            part >= 0 && part < m_Parts.Count && StorageMath.Fits(ItemCatalog.ModelSize(shape), m_Parts[part].Closed, transform.forward, m_Depth, Drawers, transform.position.y);
+            part >= 0 && part < m_Parts.Count && StorageMath.Fits(ItemCatalog.ModelSize(shape), m_Parts[part].Closed, Front, m_Depth, Drawers, transform.position.y);
 
         /// <summary>A part named <c>&lt;Role&gt;Door{k}</c> (not the door itself, <c>BodyDoor{k}</c>) belongs to door k.</summary>
         public static bool Follows(string name, string what, out int k)
@@ -258,7 +282,7 @@ namespace Stealth.Items
     public static class StorageMath
     {
         /// <summary>Furniture of sheet steel (the rest is wood): what it sounds like.</summary>
-        public static bool Steel(PropKind kind) => kind is PropKind.Cabinet or PropKind.Lockers or PropKind.FilingCabinet or PropKind.FilePedestal or PropKind.PartsCabinet
+        public static bool Steel(PropKind kind) => kind is PropKind.Cabinet or PropKind.Lockers or PropKind.Safe or PropKind.FilingCabinet or PropKind.FilePedestal or PropKind.PartsCabinet
             or PropKind.MedicineCabinet or PropKind.Fridge or PropKind.Dishwasher;
 
         /// <summary>Seconds to open or close a part.</summary>

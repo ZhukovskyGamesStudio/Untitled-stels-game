@@ -395,6 +395,8 @@ namespace Stealth.Player
             // carried by a robot or held in a place: the body stays there (the view still turns)
             if (HoldCaptive()) input = new PlayerInputState { Look = input.Look };
             else if (BoardingInput(out var run)) Motor.Tick(run, !Downed, Downed, Head, Camera, Time.deltaTime);
+            else if (CrackingSafe != null && !menu && !Downed) // at a safe's dial: crouched before it, still (the mouse turns the dial)
+                Motor.Tick(new PlayerInputState { CrouchHeld = true }, true, false, Head, Camera, Time.deltaTime);
             else
             Motor.Tick(input, !menu && !Downed && !cracking, Downed, Head, Camera, Time.deltaTime);
             IntoDuctIfJumping();

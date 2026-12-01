@@ -838,6 +838,32 @@ namespace Stealth.EditorTools
 
             view.Hint = Ink(R(root, "Hint", BottomCenter, BottomCenter, new Vector2(0, 12), new Vector2(440, 26)), "", 13, TextAnchor.MiddleCenter, Face.Sans, UiPalette.InkSoft);
             all.gameObject.SetActive(false);
+
+            // At a safe the dial turns on its door: on screen only the recorder — a strip of graph paper low in the middle
+            // (under it the safe stays in view), a sticker per number found, the keys.
+            var at = R(content, "SafeScope", BottomCenter, BottomCenter, new Vector2(0, 150), Vector2.zero);
+            view.ScopeRoot = at.gameObject;
+            var (strip, _) = Sheet(at, "Panel", Center, Center, Vector2.zero, new Vector2(400, 150));
+            view.ScopePanel = strip;
+            view.ScopeFlash = Sliced(Img(Stretch(strip, "Flash"), UiPalette.Stamp.A(0.3f), SheetSprite));
+            var box = R(strip, "Scope", TopCenter, TopCenter, new Vector2(0, -16), new Vector2(360, 82));
+            FormBox(box, UiPalette.Paper);
+            var paper = Img(Stretch(box, "Graph", 1.5f), UiPalette.Rule.A(0.8f), PaperSprite("graph"));
+            paper.type = Image.Type.Tiled;
+            var line = R(box, "Trace", Center, Center, Vector2.zero, new Vector2(340, 68));
+            view.ScopeTrace = line;
+            view.ScopeGlow = new Image[segments];
+            view.ScopeLine = new Image[segments];
+            for (int i = 0; i < segments; i++)
+            {
+                view.ScopeGlow[i] = Img(R(line, $"G{i}", Center, Center, Vector2.zero, new Vector2(8, 6)), Color.clear, S("SoftGlow"));
+                view.ScopeLine[i] = Img(R(line, $"L{i}", Center, Center, Vector2.zero, new Vector2(8, 2.2f)), UiPalette.Pen);
+            }
+            view.ScopeLeds = new Image[3];
+            for (int i = 0; i < 3; i++)
+                view.ScopeLeds[i] = Img(R(strip, $"Led{i}", BottomCenter, BottomCenter, new Vector2((i - 1) * 24f, 38), new Vector2(14, 14)), UiPalette.PaperShade, PaperSprite("sticker"));
+            view.ScopeHint = Ink(R(strip, "Hint", BottomCenter, BottomCenter, new Vector2(0, 10), new Vector2(380, 22)), "", 13, TextAnchor.MiddleCenter, Face.Sans, UiPalette.InkSoft);
+            at.gameObject.SetActive(false);
         }
 
         /// <summary>

@@ -54,13 +54,62 @@ namespace Stealth.Player
             m_CrackStartFrame = Time.frameCount;
         }
 
+        // ------------------------------------------------------------------ the dial everyone sees
+
+        /// <summary>The safe whose dial this player turns (its index in the house's props, -1: none) — every peer (the owner's, replicated).</summary>
+        public int DialSafe { get; private set; } = -1;
+        /// <summary>Where that dial stands, a share of a whole turn (0..1) — every peer.</summary>
+        public float DialTurn { get; private set; }
+        /// <summary>Both as one number for the wire: the safe + 1 in the high half (0: none), the turn in 1/65535 in the low.</summary>
+        public int DialPacked => DialSafe < 0 ? 0 : ((DialSafe + 1) << 16) | (Mathf.RoundToInt(Mathf.Repeat(DialTurn, 1f) * 65535f) & 0xFFFF);
+
+        /// <summary>Other peers: the owner's dial (<see cref="DialPacked"/>).</summary>
+        public void ApplyDial(int packed)
+        {
+            DialSafe = (packed >> 16) - 1;
+            DialTurn = (packed & 0xFFFF) / 65535f;
+        }
+
+        /// <summary>Every peer: the dial this player turns shows where it stands, the right hand on its knob.</summary>
+        void ShowDial()
+        {
+            var safe = Downed ? null : Items.SafeBox.Find(DialSafe);
+            if (safe != null) safe.TurnDial(DialTurn);
+            if (m_Rig == null) return;
+            if (safe == null) m_Rig.LetGoOfDial();
+            else m_Rig.HoldDial(safe.KnobPoint, safe.Outward, safe.DialRadius, DialTurn);
+        }
+
+        /// <summary>Owner, cracking a safe: the eyes go to its dial (the mouse turns the dial, not the view).</summary>
+        void LookAtDial(Items.SafeBox safe)
+        {
+            if (Camera == null) return;
+            var to = safe.KnobPoint - Camera.transform.position;
+            float flat = new Vector2(to.x, to.z).magnitude;
+            if (flat < 0.05f) return;
+            float step = DialLookRate * Time.deltaTime;
+            float yaw = Mathf.MoveTowardsAngle(transform.eulerAngles.y, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, step);
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            Motor.SetPitch(Mathf.MoveTowards(Motor.Pitch, Mathf.Clamp(Mathf.Atan2(-to.y, flat) * Mathf.Rad2Deg, -80f, 80f), step));
+        }
+
+        /// <summary>How fast the view turns to a safe's dial, degrees a second.</summary>
+        const float DialLookRate = 260f;
+
+        /// <summary>
+        /// Owner: E at a closed safe starts on its dial (crouched, the eyes on it: the dial turns on the door itself, and a
+        /// small strip of graph paper listens to it, SafeCrackView); the mouse turns it, the left button tries the number;
+        /// E again or Esc leaves (LeaveModeOnEscape). A vault console's dial works the same, on its panel.
+        /// </summary>
         void UpdateSafe()
         {
             SafeTarget = ReviveTarget == null && HackTarget == null && DoorTarget == null ? Items.SafeBox.ClosedNear(transform.position, Hands, Items.SafeBox.Reach, View) : null;
             if (Cracking == null)
             {
+                DialSafe = -1;
                 if (SafeTarget == null || !Controls.Pressed(GameAction.Interact) || CursorMode) return;
                 Cracking = DialOf(SafeTarget); // the digits found before are still found
+                Cracking.SetDial(SafeTarget.ShownTurn * Cracking.DialSize); // (from where the dial stands on the door)
                 CrackingSafe = SafeTarget;
                 m_CrackStartFrame = Time.frameCount;
                 LastTry = Items.SafeLock.Result.Nothing;
@@ -70,7 +119,8 @@ namespace Stealth.Player
             var host = safe != null ? safe.transform : CrackingConsole != null ? CrackingConsole.transform : null;
             bool away = host == null || (safe != null && safe.Opened) || (CrackingConsole != null && CrackingConsole.Solved)
                         || (host.position - transform.position).magnitude > Items.SafeBox.Reach + 0.6f;
-            if (away) // (Esc leaves: LeaveModeOnEscape; E tries a number here)
+            bool leave = Time.frameCount != m_CrackStartFrame && Controls.Pressed(GameAction.Interact); // E again: step away (Esc too)
+            if (away || leave)
             {
                 StopCracking();
                 return;
@@ -83,12 +133,17 @@ namespace Stealth.Player
                     Audio.Sfx.At(Audio.Sfx.Bank?.SafeTick, host.position + Vector3.up, 0.15f + 0.85f * Cracking.Closeness(), Audio.Sfx.Group.Items,
                         0.8f + 0.5f * Cracking.Closeness());
             }
-            bool tryNow = Time.frameCount != m_CrackStartFrame &&
-                          (Controls.Pressed(GameAction.Interact) || (mouse != null && mouse.leftButton.wasPressedThisFrame));
+            if (safe != null)
+            {
+                DialSafe = safe.Index;
+                DialTurn = Cracking.Dial / Cracking.DialSize;
+                LookAtDial(safe);
+            }
+            bool tryNow = Time.frameCount != m_CrackStartFrame && mouse != null && mouse.leftButton.wasPressedThisFrame;
             if (tryNow) TryDial();
         }
 
-        /// <summary>Owner: try the number under the pointer (LMB / E; also a test hook).</summary>
+        /// <summary>Owner: try the number under the pointer (LMB; also a test hook).</summary>
         public void TryDial()
         {
             var safe = CrackingSafe;
@@ -121,6 +176,7 @@ namespace Stealth.Player
         /// <summary>Owner: the dial (a safe's or a lock panel's) leaves the screen.</summary>
         void StopCracking()
         {
+            DialSafe = -1;
             Cracking = null;
             CrackingSafe = null;
             CrackingConsole = null;

@@ -371,11 +371,13 @@ def slab(axis, c, t, u0, u1, z0, z1, bands=(), e=0.006):
 def model_toilet_stall():
     """Office WC cubicle 1.06 x 1.53, 2.0 high: 28 mm compact-laminate partitions with eased corners and a darker
     rounded edge band, raised 15 cm off the floor (cleaning), a front of two pilasters standing in stainless shoes and
-    the door between them — 61 cm, hung on a full-height continuous hinge on the right pilaster, left ajar inward (65°) —
+    the door between them — 61 cm, hung on a full-height continuous hinge on the right pilaster, shut (BodyDoor0: Items.Storage
+    swings it open; what rides on it is AccentEdgeDoor0, TrimDoor0, AccentIndicatorDoor0) —
     an anti-grip aluminium headrail over the front clamped onto the pilasters' tops by brackets, aluminium angle brackets
     where the panels meet. On the door: the occupancy indicator outside (a green window: vacant), the slide bolt inside
     with its keep on the left pilaster, a double coat hook. Inside: a duct panel to 1.1 hiding the cistern with the chrome
-    flush plate on it, a wall-hung china pan with a white seat and its lid up, a roll holder with paper on the left wall.
+    flush plate on it, a wall-hung china pan with a white seat and its lid up, an empty roll holder on the left wall (the
+    paper is a real item the house sometimes leaves on the duct's top: PropDressing).
     What reads from 4 m: the coloured slabs lifted off the floor (the dark band under them) with their edge beads, the
     vertical gaps either side of the door, the hinge line, the bright headrail and shoes, the white pan inside."""
     H0, H1 = 0.15, 1.95                                       # the panels' bottom and top
@@ -401,7 +403,7 @@ def model_toilet_stall():
     add(slab("Y", front + t / 2, t, pil_r[0], pil_r[1], pz0, H1, ("top", "u0")))
 
     # the door, built shut in its own frame (hinge axis at the origin, the leaf along -X, its inner face 5 mm in front
-    # of the axis), then swung 65° in about the continuous hinge on the inner side of the right pilaster's edge
+    # of the axis), then moved onto the continuous hinge on the inner side of the right pilaster's edge, shut
     hinge = Vector((dr + 0.003, front + t + 0.005, 0))
     leaf_w = dr - dl - 0.002
     dz0, dz1 = H0, H1 - 0.03
@@ -422,17 +424,14 @@ def model_toilet_stall():
     door_steel.append(s.tube([(hx, yi + 0.006, hz - 0.006), (hx, yi + 0.03, hz - 0.03), (hx, yi + 0.05, hz - 0.08),
                               (hx, yi + 0.07, hz - 0.085), (hx, yi + 0.078, hz - 0.07)], 0.005, res=1, segments_per=4))   # lower (coat)
     door_steel.append(s.rbox((0.03, 0.012, 0.03), (hx, yi + 0.006, 0.45), r=0.008, seg=2))                    # rubber-faced door stop pad
-    ang = -65 * DEG                                            # the free edge swung in, towards +Y
     for bm in [door_core, *door_bands, *door_steel, *door_ind]:
-        s.place(bm, tuple(hinge), (0, 0, ang))
-    cores.append(door_core)
-    bands += door_bands
+        s.place(bm, tuple(hinge))
 
     # the duct panel over the cistern, its top cap
     duct_y = 0.56
     cores.append(s.rbox((2 * (xo - t) + 0.008, back_y - t / 2 - duct_y + 0.004, 1.1), (0, (duct_y + back_y - t / 2 + 0.004) / 2, 0.55), r=0.006, seg=2))
     cores.append(s.rbox((2 * (xo - t) + 0.008, back_y - t / 2 - duct_y + 0.03, 0.02), (0, (duct_y - 0.026 + back_y - t / 2) / 2, 1.105), r=0.006, seg=2))
-    parts = {"Body": cores, "AccentEdge": bands}
+    parts = {"Body": cores, "AccentEdge": bands, "BodyDoor0": [door_core], "AccentEdgeDoor0": door_bands}
 
     # the wall-hung pan: an egg seen from above, flat at the back on the duct
     pan = s.loft([(0.27, 0.085, 0.15, 2.3, 0, 0.4), (0.32, 0.15, 0.235, 2.3, 0, 0.33), (0.37, 0.175, 0.262, 2.3, 0, 0.305),
@@ -451,10 +450,9 @@ def model_toilet_stall():
     s.place(lid, (0, 0, 0), (-92 * DEG, 0, 0))
     s.place(lid, (0, duct_y - 0.03, 0.43 + 0.235))
     parts["AccentSeat"] = [seat, *buffers, lid]
-    roll_c = (-xo + 0.025 + 0.075, 0.12, 0.72)
-    parts["AccentRoll"] = [s.rcyl(0.055, 0.1, roll_c, axis="X", seg=18, r=0.006, bevel_seg=1)]
+    roll_c = (-xo + 0.025 + 0.075, 0.12, 0.72)              # (where the roll would hang: the holder stays empty)
 
-    steel = list(door_steel)
+    steel = []
     # the headrail: an anti-grip aluminium bar on the pilasters' tops, a bracket clamping it onto each pilaster
     ry = front + t / 2
     steel.append(s.rbox((2 * xo - 0.004, 0.036, 0.03), (0, ry, H1 + 0.0145), r=0.011, seg=3))
@@ -491,7 +489,8 @@ def model_toilet_stall():
     steel.append(s.rcyl(0.008, 0.13, (-0.43, roll_c[1], roll_c[2]), axis="X", seg=10, r=0.002, bevel_seg=1))  # its spindle
     steel.append(s.rbox((0.13, 0.11, 0.008), (roll_c[0] - 0.01, roll_c[1], roll_c[2] + 0.07), r=0.003, seg=1))   # the flap over the roll
     parts["Trim"] = steel
-    parts["AccentIndicator"] = door_ind
+    parts["TrimDoor0"] = door_steel
+    parts["AccentIndicatorDoor0"] = door_ind
 
     extra = []
     for sx in (-1, 1):                                        # the brackets' screws

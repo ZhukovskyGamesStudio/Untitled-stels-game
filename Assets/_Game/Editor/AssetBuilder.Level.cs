@@ -82,7 +82,7 @@ namespace Stealth.EditorTools
             var exitSign = Prefab($"{LevelPrefabs}/ExitSign.prefab", BuildExitSign);
 
             string p = PropPrefabs + "/";
-            var desk = Prefab(p + "Desk.prefab", () => PropObject("Desk", "desk", "PropBody", "PropAccent", "PropScreen"));
+            var desk = Prefab(p + "Desk.prefab", () => Opening(PropObject("Desk", "desk", "PropBody", "PropAccent", "PropScreen"))); // the pedestal's drawers open (office_desks.py)
             var chair = Prefab(p + "Chair.prefab", () => PropObject("Chair", "chair", "PropAccent", "PropBody", "PropScreen"));
             var rack = Prefab(p + "ServerRack.prefab", () => PropObject("ServerRack", "server_rack", "Rack", "Rack", "RackLights"));
             var cabinet = Prefab(p + "Cabinet.prefab", () =>
@@ -97,19 +97,32 @@ namespace Stealth.EditorTools
             var cooler = Prefab(p + "WaterCooler.prefab", () => PropObject("WaterCooler", "water_cooler", "PropBody", "PropAccent", "Water"));
             var board = Prefab(p + "Whiteboard.prefab", () => PropObject("Whiteboard", "whiteboard", "Ceiling", "PropAccent", "PropScreen"));
             var sofa = Prefab(p + "Sofa.prefab", () => PropObject("Sofa", "sofa", "Fabric", "PropAccent", "PropAccent"));
-            var stall = Prefab(p + "ToiletStall.prefab", () => PropObject("ToiletStall", "toilet_stall", "Stall", "Ceiling", "Ceiling"));
+            var stall = Prefab(p + "ToiletStall.prefab", () =>
+            {
+                var go = Opening(PropObject("ToiletStall", "toilet_stall", "Stall", "Ceiling", "Ceiling")); // the door swings open (BodyDoor0; on the left seen from the front, Storage's own side: its continuous hinge)
+                var storage = go.GetComponent<Stealth.Items.Storage>();
+                storage.NoLoot = true;
+                return go;
+            });
             var pPartition = Prefab(p + "Partition.prefab", () => PropObject("Partition", "partition", "Fabric", "PropAccent", "PropAccent"));
-            var pBookshelf = Prefab(p + "Bookshelf.prefab", () => { var go = PropObject("Bookshelf", "bookshelf", "Wood", "Folders", "Folders"); ShelfBooks(go); return go; }); // its books differ every time
+            // empty boards: books baked onto them looked like things to take (real books lie there now and then: PropDressing)
+            var pBookshelf = Prefab(p + "Bookshelf.prefab", () => Strip(PropObject("Bookshelf", "bookshelf", "Wood", "Folders", "Folders"), "Accent"));
             var pPrinter = Prefab(p + "Printer.prefab", () => PropObject("Printer", "printer", "Ceiling", "PropAccent", "PropScreen"));
             var pFridge = Prefab(p + "Fridge.prefab", () => Opening(PropObject("Fridge", "fridge", "Ceiling", "Metal", "Metal"))); // fridge and freezer doors open
-            var pCoffeeMachine = Prefab(p + "CoffeeMachine.prefab", () => PropObject("CoffeeMachine", "coffee_machine", "Rack", "Metal", "RackLights"));
+            var pCoffeeMachine = Prefab(p + "CoffeeMachine.prefab", () => PropObject("CoffeeMachine", "coffee_machine", "Rack", "Metal", "ApplianceDisplay"));
             var pRoundTable = Prefab(p + "RoundTable.prefab", () => PropObject("RoundTable", "round_table", "Wood", "Metal", "Metal"));
             var pArmchair = Prefab(p + "Armchair.prefab", () => PropObject("Armchair", "armchair", "Fabric", "PropAccent", "PropAccent"));
             var pCoffeeTable = Prefab(p + "CoffeeTable.prefab", () => PropObject("CoffeeTable", "coffee_table", "Wood", "Metal", "Metal"));
             var pTvStand = Prefab(p + "TvStand.prefab", () => Opening(PropObject("TvStand", "tv_stand", "Wood", "Rack", "PropScreen")));
-            var pReceptionDesk = Prefab(p + "ReceptionDesk.prefab", () => PropObject("ReceptionDesk", "reception_desk", "Wood", "Ceiling", "PropScreen"));
+            var pReceptionDesk = Prefab(p + "ReceptionDesk.prefab", () =>
+            {
+                var go = Opening(PropObject("ReceptionDesk", "reception_desk", "Wood", "Ceiling", "PropScreen"));
+                go.GetComponent<Stealth.Items.Storage>().OpensBack = true; // the pedestal's drawers face the receptionist
+                return go;
+            });
             var pTrashBin = Prefab(p + "TrashBin.prefab", () => PropObject("TrashBin", "trash_bin", "Metal", "PropAccent", "PropAccent"));
-            var pCoatRack = Prefab(p + "CoatRack.prefab", () => { var go = PropObject("CoatRack", "coat_rack", "Wood", "Metal", "Metal"); HookGarments(go, "coat_stand_bare"); return go; }); // its coats differ every time (the designed stand, office_boards.py: its hook cradles sit on the bare stand's hook points, which the coats are fitted to)
+            // the bare stand (office_boards.py): coats hung on it looked like things to take
+            var pCoatRack = Prefab(p + "CoatRack.prefab", () => PropObject("CoatRack", "coat_rack", "Wood", "Metal", "Metal"));
             var pLockers = Prefab(p + "Lockers.prefab", () =>
             {
                 var go = PropObject("Lockers", "lockers", "Lockers", "PropAccent", "PropAccent");
@@ -135,8 +148,10 @@ namespace Stealth.EditorTools
             var pArcade = Prefab(p + "ArcadeMachine.prefab", () => PropObject("ArcadeMachine", "arcade_machine", "Arcade", "PropAccent", "PropScreen"));
             var pSafe = Prefab(p + "Safe.prefab", () =>
             {
-                var go = PropObject("Safe", "safe", "SafeMetal", "Metal", "Keypad");
-                // Crackable: the keypad turns from red to green (SafeBox keeps it out of the merged furniture).
+                // Tools/Blender/safe.py: hollow, its door opens once the dial is cracked (Items.Storage, locked by SafeBox),
+                // the dial turns on the door itself; the lamp turns from red to green (SafeBox keeps it out of the merged furniture)
+                var go = Opening(PropObject("Safe", "safe", "SafeMetal", "Metal", "Keypad"));
+                go.GetComponent<Stealth.Items.Storage>().NoLoot = true; // (it fills itself when cracked)
                 var box = go.AddComponent<Stealth.Items.SafeBox>();
                 box.Keypad = go.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Eye"));
                 return go;
@@ -1094,6 +1109,14 @@ namespace Stealth.EditorTools
                 board.AddComponent<BoxCollider>().size = size;
                 board.transform.SetParent(t, true); // it slides with the drawer
             }
+            return go;
+        }
+
+        /// <summary>Takes the parts whose names begin with <paramref name="prefix"/> off a prop (and their colliders with them).</summary>
+        static GameObject Strip(GameObject go, string prefix)
+        {
+            foreach (var t in go.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith(prefix)).ToArray())
+                if (t != null) Object.DestroyImmediate(t.gameObject);
             return go;
         }
 

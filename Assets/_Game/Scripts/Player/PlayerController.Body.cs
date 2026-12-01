@@ -123,6 +123,7 @@ namespace Stealth.Player
                 }
             }
             UpdateBodyPose();
+            ShowDial(); // (the safe's dial turns without a rig too)
             if (!IsOwner) UpdateOwnLook(); // (watched through its eyes or not: the plain model too)
             if (m_Rig == null) return;
             UpdateBootsWorn();
@@ -344,7 +345,8 @@ namespace Stealth.Player
             if (HumanMath.Growing(hold.x, m_HoldWas.x) || HumanMath.Growing(hold.y, m_HoldWas.y) || HumanMath.Growing(hold.z, m_HoldWas.z)
                 || HumanMath.Growing(hold.w, m_HoldWas.w)) m_WorkingUntil = Time.time + 0.2f;
             m_HoldWas = hold;
-            bool atTerminal = UsingTerminal != null || Cracking != null || AtConsole != null;
+            // (at a safe's dial the body crouches before it, the right hand on the knob: HumanRig.HoldDial — no take of its own)
+            bool atTerminal = UsingTerminal != null || (Cracking != null && CrackingSafe == null) || AtConsole != null;
             Pose = Downed ? BodyPose.None : HumanMath.PoseOf(Climbing, atTerminal, Time.time < m_WorkingUntil);
         }
 

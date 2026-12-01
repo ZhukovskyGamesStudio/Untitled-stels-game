@@ -62,9 +62,6 @@ MonoBehaviour:
     - {fileID: 2959467708922500008, guid: 18254814a5126fa4b8e6d13abc09f0ab, type: 3}
     - {fileID: -938679423908619351, guid: 09fdeece8a168a14ea4b9f11dddade60, type: 3}
     - {fileID: 2959467708922500008, guid: 09fdeece8a168a14ea4b9f11dddade60, type: 3}
-    - {fileID: -938679423908619351, guid: b820cc1d4e3c024478f26fe41752ecae, type: 3}
-    - {fileID: 2959467708922500008, guid: b820cc1d4e3c024478f26fe41752ecae, type: 3}
-    - {fileID: 2943395109716765318, guid: b820cc1d4e3c024478f26fe41752ecae, type: 3}
     - {fileID: -938679423908619351, guid: a688331e0b86db34683c6e7748683681, type: 3}
     - {fileID: 2959467708922500008, guid: a688331e0b86db34683c6e7748683681, type: 3}
     - {fileID: -938679423908619351, guid: 416b268f263ec494e806cbb6556e604f, type: 3}
@@ -143,9 +140,6 @@ MonoBehaviour:
     - {fileID: 2959467708922500008, guid: 4d3b13f67b277654f8d6b46f566b7c67, type: 3}
     - {fileID: -938679423908619351, guid: 77f456235adc334499318ed8374edfe9, type: 3}
     - {fileID: 2959467708922500008, guid: 77f456235adc334499318ed8374edfe9, type: 3}
-    - {fileID: -938679423908619351, guid: 8acf942291ed15949b14107ff3e00d0c, type: 3}
-    - {fileID: 2959467708922500008, guid: 8acf942291ed15949b14107ff3e00d0c, type: 3}
-    - {fileID: 2943395109716765318, guid: 8acf942291ed15949b14107ff3e00d0c, type: 3}
     - {fileID: -938679423908619351, guid: 62c2adb7324ee5040a3b418c29dbd922, type: 3}
     - {fileID: 2959467708922500008, guid: 62c2adb7324ee5040a3b418c29dbd922, type: 3}
     - {fileID: -938679423908619351, guid: 0067f8e6cb491054185c285b7c7657ae, type: 3}
@@ -193,6 +187,7 @@ MonoBehaviour:
     - {fileID: 2100000, guid: 50e914f7c0b43244396f2b6129f74bec, type: 2}
     - {fileID: 2100000, guid: 48b3138e50e9486418000885c96b29d9, type: 2}
     - {fileID: 2100000, guid: 7e9ee546644eff64fa0626edc252f4f6, type: 2}
+    - {fileID: 2100000, guid: 90bffb4304c29894a9a2de48fb24195c, type: 2}
     - {fileID: 2100000, guid: 573f7eadffbe17f4b90b2ccbc593eca1, type: 2}
     - {fileID: 2100000, guid: 763a87da0149b9f4da5c00bd1d781b86, type: 2}
     - {fileID: 2100000, guid: fccc489f278e19048902f5dbca55abc7, type: 2}
@@ -478,6 +473,7 @@ MonoBehaviour:
     - {fileID: 2100000, guid: c87c1ad8b4f4e3e40a9d20aecdf6bbfc, type: 2}
     - {fileID: 2100000, guid: 436458652bc079c449c431fb83d38efe, type: 2}
     - {fileID: 2100000, guid: 4f2071b1ed7f11546bc9aa1101f38703, type: 2}
+    - {fileID: 2100000, guid: a0826fec14c664c43b5180cb5a9174be, type: 2}
     - {fileID: 2100000, guid: e9392e226cf63a945b12258773dd0a9b, type: 2}
     - {fileID: 2100000, guid: dd4845a7d9b958740a2ed508811d8b96, type: 2}
     - {fileID: 2100000, guid: 27440442c35521f4fb9a7f5d8f2036c3, type: 2}
@@ -773,8 +769,8 @@ MonoBehaviour:
     Prefab:
       m_LoadableObjectId: {fileID: 5343934269966984121, loadable: 1, guid: f10e9c41d3129354b89b02b5bf102717, type: 3}
     Kinds: 
-    Position: {x: -0.004999995, y: 0, z: 0}
-    Scale: {x: 1.0981848, y: 1.5447834, z: 1.095246}
+    Position: {x: -0.004999995, y: 0.5077599, z: 0.36}
+    Scale: {x: 1.0981848, y: 1.5447834, z: 0.85594183}
     HideGlow: 0
   - Family: 5
     Key: {fileID: 2959467708922500008, guid: a688331e0b86db34683c6e7748683681, type: 3}
@@ -854,6 +850,7 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 436458652bc079c449c431fb83d38efe, type: 2}
   - {fileID: 2100000, guid: 4f2071b1ed7f11546bc9aa1101f38703, type: 2}
   Furniture:
+  - {fileID: 2100000, guid: a0826fec14c664c43b5180cb5a9174be, type: 2}
   - {fileID: 2100000, guid: e9392e226cf63a945b12258773dd0a9b, type: 2}
   - {fileID: 2100000, guid: dd4845a7d9b958740a2ed508811d8b96, type: 2}
   - {fileID: 2100000, guid: 27440442c35521f4fb9a7f5d8f2036c3, type: 2}

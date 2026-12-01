@@ -34,6 +34,9 @@ namespace Stealth.Enemies
         [Tooltip("How fast what it hears makes it suspicious: each heard noise adds this share of its suspicion " +
                  "(1 = as loud as it is; 0.25 = four times as many noises before it is sure).")]
         public float HearingSpeed = 1f;
+        [Tooltip("A noise is not a click: for this many seconds after it the robot still hears its source — it follows where " +
+                 "the source is now and that noise's suspicion goes on adding up, spread over this time (0: only the instant of the noise).")]
+        public float HearingLinger;
 
         [Header("Other")]
         [Tooltip("Seismic: stomps the floor and a wave runs out to this range along its floor, through walls (0 = no seismic sensor). " +
@@ -428,11 +431,34 @@ namespace Stealth.Enemies
         public void OnNoise(Vector3 position, float suspicion, IIntruder source, float now)
         {
             if (m_Senses.HearingMultiplier <= 0f) return;
-            if (suspicion > 0f && !Resting && !Recharging) m_LastHeard = now;
+            if (suspicion > 0f && !Resting && !Recharging)
+            {
+                m_LastHeard = now;
+                if (source != null)
+                {
+                    m_HeardSource = source;
+                    m_HeardSuspicion = suspicion;
+                }
+            }
             OnStimulus(position, suspicion * Mathf.Max(0f, m_Senses.HearingSpeed), source, now);
         }
 
         float m_LastHeard = float.NegativeInfinity;
+        IIntruder m_HeardSource;      // whom the last noise came from, and how much suspicion it gave (HearingLinger)
+        float m_HeardSuspicion;
+
+        /// <summary>
+        /// The last noise still rings (<see cref="RobotSenses.HearingLinger"/>): its source is heard where it is now, and the
+        /// noise's suspicion goes on adding up over the linger — between two steps of a player running past it the robot
+        /// no longer loses him (it heard each step only for its instant, at the spot it was made).
+        /// </summary>
+        void TickLinger(float now, float dt)
+        {
+            float linger = m_Senses.HearingLinger;
+            if (linger <= 0f || m_HeardSource == null || now - m_LastHeard > linger || Resting || Recharging) return;
+            if (m_HeardSource.IsDown) { m_HeardSource = null; return; }
+            OnStimulus(m_HeardSource.Position, m_HeardSuspicion * Mathf.Max(0f, m_Senses.HearingSpeed) * dt / linger, m_HeardSource, now);
+        }
 
         /// <summary>
         /// It may move and strike now: always, but for a robot of ears only (<see cref="RobotTraits.HeardOnly"/>) — that one
@@ -539,6 +565,7 @@ namespace Stealth.Enemies
         {
             if (TickRecharge(now, dt)) return;
             if (TickShift(now, dt)) return;
+            TickLinger(now, dt);
             if (!Hears(now))
             {
                 // silence: it stands as it is — no step, no turn, no strike; long enough, and it forgets whom it was after

@@ -1375,6 +1375,7 @@ def coffee_machine(L):
     return P
 
 
+# (not built any more: the game's safe opens and is cracked at its own dial — Tools/Blender/safe.py, parts of its own)
 def safe(L):
     """An institutional floor safe: a heavy rounded body on four cast feet, a door with a reveal, two barrel hinges,
     a combination dial in a ring and a T-lever handle."""
@@ -1614,7 +1615,7 @@ def ceiling_lamp(L):
 
 DESIGNS.update({
     "desk": desk, "terminal": terminal, "chair": chair, "server_rack": server_rack, "vending_machine": vending_machine,
-    "water_cooler": water_cooler, "coffee_machine": coffee_machine, "safe": safe, "plant": plant, "desk_lamp": desk_lamp,
+    "water_cooler": water_cooler, "coffee_machine": coffee_machine, "plant": plant, "desk_lamp": desk_lamp,
     "floor_lamp": floor_lamp, "printer": printer, "reception_desk": reception_desk, "trash_bin": trash_bin,
     "ceiling_lamp": ceiling_lamp, "sofa": sofa, "armchair": armchair, "meeting_table": meeting_table,
     "round_table": round_table, "shelf": shelf, "bean_bag": bean_bag, "bookshelf": bookshelf,

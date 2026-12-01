@@ -26,8 +26,9 @@ MonoBehaviour:
     DetectionSpeed: 0.6
     EyePitch: 0
     ColorSorter: 0
-    HearingMultiplier: 1.1
+    HearingMultiplier: 3.3
     HearingSpeed: 0.25
+    HearingLinger: 0.5
     ContactDistance: 1.4
     SeismicRange: 0
     SeismicSpeed: 0.45

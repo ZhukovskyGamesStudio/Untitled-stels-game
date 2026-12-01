@@ -157,6 +157,9 @@ namespace Stealth.EditorTools
             Mat(props, "PlantPot", new Color(0.55f, 0.35f, 0.25f));
             Mat(props, "Rack", new Color(0.12f, 0.13f, 0.15f), smoothness: 0.5f);
             Mat(props, "RackLights", new Color(0.2f, 1f, 0.4f), new Color(0.06f, 0.48f, 0.15f));
+            // an appliance's small display (the coffee machine's): a dull green glass, not lit — RackLights made it a green lamp
+            // across the kitchen (and a dim glow is neither: LightLeakTests)
+            Mat(props, "ApplianceDisplay", new Color(0.1f, 0.24f, 0.14f), smoothness: 0.8f);
             Mat(props, "Cardboard", new Color(0.62f, 0.47f, 0.3f));
             // a cooler's bottle: pale and see-through (it was a solid bright blue: a toy's)
             var water = Mat(props, "Water", new Color(0.62f, 0.8f, 0.92f, 0.42f), smoothness: 0.92f);

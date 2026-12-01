@@ -182,7 +182,7 @@ namespace Stealth.Player
             StoragePart = -1;
             if (ReviveTarget != null || HackTarget != null || DoorTarget != null || SafeTarget != null || Cracking != null || Camera == null) return;
             var storage = LookTarget.At<Items.Storage>(Camera.transform, transform, m_Interaction.LookReach, m_Interaction.LookRadius, out var hit);
-            if (storage == null || storage.Index < 0) return;
+            if (storage == null || storage.Index < 0 || storage.Locked) return; // (a safe's door: its dial first)
             // only the very front looked at, a small drawer's too: the carcass, a glass top, the worktop offer nothing
             // (the nearest door used to answer for them — the hand showed on what does not open)
             int part = storage.PartUnder(Camera.transform.position, Camera.transform.forward);

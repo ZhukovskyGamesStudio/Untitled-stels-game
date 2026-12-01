@@ -301,6 +301,22 @@ namespace Stealth.Player
 
         /// <summary>Not driving: the hands go back to what the take does with them.</summary>
         public void LetGoOfWheel() => m_Driving = false;
+
+        /// <summary>A safe's dial this body turns (<see cref="HoldDial"/>, every frame; <see cref="LetGoOfDial"/>): the knob's face, its axis out of the door, its radius, the turn.</summary>
+        struct DialHand { public Vector3 Knob, Out; public float Radius, Turn; }
+        DialHand m_DialAt;
+        bool m_Dialing;
+        float m_Dial;
+
+        /// <summary>The right hand on a safe's dial this frame (world): the fist on the knob, the wrist twisting with the dial (<see cref="HumanMath.DialRoll"/>).</summary>
+        public void HoldDial(Vector3 knob, Vector3 outward, float radius, float turn)
+        {
+            m_DialAt = new DialHand { Knob = knob, Out = outward.normalized, Radius = radius, Turn = turn };
+            m_Dialing = true;
+        }
+
+        /// <summary>Off the dial: the hand goes back to what the take does with it.</summary>
+        public void LetGoOfDial() => m_Dialing = false;
         bool m_Planted, m_Holding;
         static readonly RaycastHit[] s_Floor = new RaycastHit[6];
 
@@ -317,6 +333,7 @@ namespace Stealth.Player
             m_Hold = Mathf.MoveTowards(m_Hold, m_Holding ? 1f : 0f, Time.deltaTime * 4f);
             m_Type = Mathf.MoveTowards(m_Type, Types && m_Holding ? 1f : 0f, Time.deltaTime * 5f);
             m_Wheel = Mathf.MoveTowards(m_Wheel, m_Driving && seated && !downed ? 1f : 0f, Time.deltaTime * HumanMath.WheelReachRate);
+            m_Dial = Mathf.MoveTowards(m_Dial, m_Dialing && !seated && !downed ? 1f : 0f, Time.deltaTime * HumanMath.WheelReachRate);
             m_Pitch = HumanMath.HeadPitch(pitch, HumanMath.HeadShare(HeadFollow, pose), downed);
             m_Look = pitch;
             m_ClimbFeet = pose == BodyPose.Ladder ? m_ClimbFeet + climb * Time.deltaTime : 0f;
@@ -334,8 +351,8 @@ namespace Stealth.Player
             // the Climb take by the body's height on the ladder: a step of each limb is two rungs (it is posed on them)
             Animator.SetFloat(ClimbId, HumanMath.ClimbShare(ClimbFeet, transform.lossyScale.y));
             // the right fingers close round the wheel's rim as they do round a handle (the fist, not the cupped palm)
-            if (Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, m_Wheel));
-            Animator.SetFloat(CupId, Cupped && m_Wheel <= 0f ? 1f : 0f, 0.08f, Time.deltaTime);
+            if (Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, Mathf.Max(m_Wheel, m_Dial)));
+            Animator.SetFloat(CupId, Cupped && m_Wheel <= 0f && m_Dial <= 0f ? 1f : 0f, 0.08f, Time.deltaTime);
         }
 
         /// <summary>Skips the blend of the hold (a still picture: Stealth → Human Pose Pictures).</summary>
@@ -364,6 +381,11 @@ namespace Stealth.Player
             if (layer == HumanLayers.UpperBody && m_Wheel > 0f)
             {
                 OnTheWheel(size);
+                return;
+            }
+            if (layer == HumanLayers.UpperBody && m_Dial > 0f)
+            {
+                OnTheDial(size);
                 return;
             }
             if (layer == HumanLayers.UpperBody)
@@ -435,6 +457,34 @@ namespace Stealth.Player
                 Animator.SetIKRotation(goal, rotation);
                 Animator.SetIKHintPosition(hint, chest - shift + (body.right * (side * elbow.x) + body.up * elbow.y + body.forward * elbow.z) * size);
             }
+        }
+
+        /// <summary>
+        /// The right fist on a safe's dial (the IK pass of the upper body): the carrying fist (<see cref="HumanSkeleton.CarryHand"/>)
+        /// turned to face the door, its middle on the knob, the wrist twisting with the dial — a few dozen degrees either way,
+        /// then it takes a new hold (<see cref="HumanMath.DialRoll"/>); the elbow low and out to the side. The left hand keeps
+        /// the take's. The owner's body is moved under the eyes after the animation: the target allows for last frame's shift.
+        /// </summary>
+        void OnTheDial(float size)
+        {
+            var d = m_DialAt;
+            var shift = Eyes != null ? m_EyeShift : Vector3.zero;
+            var up = Vector3.ProjectOnPlane(Vector3.up, d.Out);
+            up = up.sqrMagnitude > 1e-4f ? up.normalized : Vector3.up;
+            var facing = Quaternion.LookRotation(-d.Out, up);               // a body square to the door
+            var twist = Quaternion.AngleAxis(HumanMath.DialRoll(d.Turn), d.Out);
+            var wrist = d.Knob + d.Out * (HumanMath.DialWristOut * size) - up * (HumanMath.DialWristDrop * size);
+            var chest = Chest != null ? Chest.position : transform.position + transform.up * (ChestStanding.y * 0.6f * size);
+            var elbow = HumanSkeleton.WheelElbow;
+            Animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0f);
+            Animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
+            Animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+            Animator.SetIKPositionWeight(AvatarIKGoal.RightHand, m_Dial);
+            Animator.SetIKRotationWeight(AvatarIKGoal.RightHand, m_Dial);
+            Animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, m_Dial);
+            Animator.SetIKPosition(AvatarIKGoal.RightHand, wrist - shift);
+            Animator.SetIKRotation(AvatarIKGoal.RightHand, twist * facing * HumanSkeleton.CarryHand);
+            Animator.SetIKHintPosition(AvatarIKHint.RightElbow, chest - shift + facing * new Vector3(elbow.x, elbow.y, elbow.z) * size);
         }
 
         void LateUpdate() => AfterAnimation();
@@ -739,6 +789,18 @@ namespace Stealth.Player
 
         /// <summary>The head's turn at most, degrees; the neck takes <see cref="NeckShare"/> of it, the head the rest.</summary>
         public const float MaxHeadYaw = 110f, NeckShare = 0.4f;
+
+        /// <summary>
+        /// How far the wrist is twisted on a safe's dial, degrees (about the dial's axis out of the door): the dial's turn, but
+        /// a wrist turns only so far — within ±<see cref="DialRollSpan"/>/2 it follows the knob, then it lets go and takes a
+        /// new hold (pure: every peer twists the same from the replicated turn).
+        /// </summary>
+        public static float DialRoll(float turn) => Mathf.Repeat(-turn * 360f + DialRollSpan / 2f, DialRollSpan) - DialRollSpan / 2f;
+
+        /// <summary>The wrist's twist on a dial between two holds, degrees.</summary>
+        public const float DialRollSpan = 90f;
+        /// <summary>The wrist on a safe's dial: out of the knob's face (the fist is round the knob), and a little under its middle, metres for a person of scale 1.</summary>
+        public const float DialWristOut = 0.09f, DialWristDrop = 0.025f;
 
         /// <summary>The speed the walk blend gets: none in a seat (riding in the car is not walking) or busy with the hands.</summary>
         public static float WalkSpeed(float speed, bool seated) => seated ? 0f : speed;

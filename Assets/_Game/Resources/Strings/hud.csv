@@ -12,8 +12,8 @@ inventory.belt,Поясная сумка,Belt bag
 inventory.full_charge,Фонарик заряжен,Flashlight is full
 hint.drawer.open,открыть ящик,open drawer
 hint.drawer.close,закрыть ящик,close drawer
-hint.locker.open,открыть шкафчик,open locker
-hint.locker.close,закрыть шкафчик,close locker
+hint.locker.open,открыть дверцу,open the door
+hint.locker.close,закрыть дверцу,close the door
 hint.terminal,терминал,terminal
 hint.take,взять,take
 hint.copy_name,скопировать название,copy the name

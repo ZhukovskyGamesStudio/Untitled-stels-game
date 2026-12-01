@@ -8,7 +8,8 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; Unity mirrors X). Object names are material roles: Body (the laminate), Accent… (steel, plastic,
 rubber: a part of another material has a name of its own for AssetBuilder.Surfaces.PartSurfaces), Trim (bright steel),
-Eye (a screen's glass: ScreenFaces fits the picture on it), Keys (keyboard.py). Neither desk has moving parts.
+Eye (a screen's glass: ScreenFaces fits the picture on it), Keys (keyboard.py). The office desk's pedestal drawers open
+(BodyDrawer0..2, Items.Storage; AccentPullDrawer{n} rides on drawer n); the consulting desk has no moving parts.
 """
 import os
 import sys
@@ -61,10 +62,10 @@ def model_desk():
     """Office desk 1.6 x 0.8, its top at 0.918 (LevelMetrics.DeskTop: a jump up), the kind every open-plan office has:
     a 25 mm laminate top with a dark ABS edge band round it (the thin dark line that draws the top's edge from across a
     room), 30 mm, standing on two closed steel 'O' frames of rectangular tube (posts, foot rail on levelling glides, top rail
-    under the top), a fixed three-drawer laminate pedestal on a dark plinth at one end (the desk's block of mass: fixed,
-    the desk has no moving parts), a beam from the far frame to it, a steel modesty panel bolted to the back posts, a
-    round cable grommet in the top that the monitor's cable runs into. On it: a big flat monitor and a
-    keyboard with a mouse at the front (the middle of the top stays clear for what lies on it: Furnisher's loot).
+    under the top), a three-drawer laminate pedestal on a dark plinth at one end (the desk's block of mass; its drawers
+    open: a hollow carcass, a box behind each front), a beam from the far frame to it, a steel modesty panel bolted to the
+    back posts, a round cable grommet in the top that the monitor's cable runs into. On it: a big flat monitor, nothing
+    else (a keyboard and a mouse baked into the top looked like things to take: the top stays clear for Furnisher's loot).
     What reads at 3–5 m: the dark band under the pale top, the dark frames with the light through them, the pale
     pedestal with its gaps and pulls, the panel shadow at the back of the knee space, the monitor's dark housing."""
     top_z, t = 0.918, 0.03
@@ -86,19 +87,19 @@ def model_desk():
         glides += [s.rcyl(0.017, 0.02, (x, y, 0.01), seg=8, r=0.003, bevel_seg=1) for y in (-0.33, 0.33)]
     frame.append(s.rbox((0.995, 0.05, 0.04), (-0.2175, 0.10, top_z - t - 0.019), r=0.006, seg=2))   # the beam: frame to pedestal
     parts["AccentFrame"] = frame
-    # the fixed pedestal at Blender +X (Unity mirrors X: on the left seen from the front, under the sitter's right hand) —
-    # a laminate carcass screwed under the top, a pencil, a box and a file drawer (fixed: the desk has no moving parts),
-    # 18 mm fronts with 3 mm shadow gaps, a lip pull each, on a dark plinth set 4.5 cm back
+    # the pedestal at Blender +X (Unity mirrors X: on the left seen from the front, under the sitter's right hand) —
+    # a hollow laminate carcass screwed under the top, a file, a box and a pencil drawer (BodyDrawer0 bottom .. 2 top: a
+    # box behind each 18 mm front, 3 mm shadow gaps), a lip pull each, on a dark plinth set 4.5 cm back
     qx, qw, q_front = 0.48, 0.42, -0.31
-    ped = [s.rbox((qw, 0.59, 0.84 + 0.002), (qx, q_front + 0.295, 0.05 + 0.421), r=0.004, seg=2)]
-    q_fronts = [(0.055, 0.40), (0.403, 0.70), (0.703, top_z - t - 0.004)]
-    for z0, z1 in q_fronts:
-        ped.append(s.rbox((qw - 0.006, 0.02, z1 - z0), (qx, q_front - 0.008, (z0 + z1) / 2), r=0.003, seg=2))
-    parts["BodyPedestal"] = ped
+    parts["BodyPedestal"] = s.cupboard(qx - qw / 2, qx + qw / 2, q_front, q_front + 0.59, 0.05, top_z - t + 0.002, t=0.018, r=0.003)
+    q_fronts = [(0.055, 0.40, 0.29), (0.403, 0.70, 0.21), (0.703, top_z - t - 0.004, 0.13)]
+    for k, (z0, z1, h) in enumerate(q_fronts):
+        front = s.rbox((qw - 0.006, 0.02, z1 - z0), (qx, q_front - 0.008, (z0 + z1) / 2), r=0.003, seg=2)
+        tray = s.tray(qx - qw / 2 + 0.024, qx + qw / 2 - 0.024, q_front - 0.0, q_front + 0.54, z0 + 0.016, h, t=0.012, r=0.0)
+        parts[f"BodyDrawer{k}"] = [front] + tray
+        # an aluminium lip pull along the front's top edge (a modern pedestal's: one bright line per drawer, 1.4 cm proud)
+        parts[f"AccentPullDrawer{k}"] = [s.rbox((0.22, 0.03, 0.012), (qx, q_front - 0.018 - 0.012 + 0.003, z1 - 0.008), r=0.003, seg=1)]
     parts["AccentKick"] = [s.rbox((qw - 0.03, 0.55, 0.054), (qx, 0.01, 0.027), r=0.003, seg=1)]
-    # aluminium lip pulls along each front's top edge (a modern pedestal's: one bright line per drawer, 1.4 cm proud)
-    parts["AccentPull"] = [s.rbox((0.22, 0.03, 0.012), (qx, q_front - 0.018 - 0.012 + 0.003, z1 - 0.008), r=0.003, seg=1)
-                           for _, z1 in q_fronts]
     parts["AccentGlide"] = glides
     # the modesty panel: folded sheet steel between the back posts (its ends inside them)
     parts["AccentPanel"] = [s.rbox((1.43, 0.012, 0.34), (0, 0.30, 0.70), r=0.005, seg=2)]
@@ -116,7 +117,6 @@ def model_desk():
     parts["AccentCable"] = cable
     for name, bms in parts.items():
         s.part(name, bms)
-    keyboard.add("Keys", (-0.04, -0.255, top_z), light=False, mouse=0.31)
     # baked only: the four bolts holding the panel to each frame's posts
     extra = shapebake.rivets([(sx * 0.695, 0.2938, z) for sx in (-1, 1) for z in (0.58, 0.82)], "-Y", r=0.006, h=0.0015)
     shapebake.detail("desk", extra, waves=0.0003, wavy=("AccentPanel",))

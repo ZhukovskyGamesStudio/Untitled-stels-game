@@ -189,6 +189,34 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ANoiseRingsOnForItsLingerAndTheRobotFollowsItsSource()
+        {
+            var body = new FakeBody { Position = Vector3.zero, Arrived = true };
+            var player = new FakeIntruder { ClientId = 1, Position = new Vector3(0f, 0f, 6f) };
+            var senses = new RobotSenses { HasEyes = false, HearingMultiplier = 3.3f, HearingSpeed = 0.25f, HearingLinger = 0.5f };
+            var traits = new RobotTraits { HeardOnly = 1.2f, LoseTargetAfter = 3f, InvestigateLookTime = 3f, WarningTime = 0.5f, SuspiciousAt = 0.25f, SuspicionDecay = 0.35f };
+            var brain = new RobotBrain(senses, traits, body, new System.Random(1));
+            float now = 1f;
+            brain.OnNoise(player.Position, 0.4f, player, now);
+            float once = brain.Suspicion;
+            // the player runs on: the robot still hears him for half a second, where he is now, and grows surer
+            for (int i = 1; i <= 4; i++)
+            {
+                player.Position = new Vector3(i * 0.5f, 0f, 6f);
+                brain.Tick(now + i * 0.1f, 0.1f);
+            }
+            Assert.Greater(brain.Suspicion, once, "the noise's suspicion goes on adding up");
+            Assert.AreEqual(2f, brain.LookPoint.x, 0.01f, "it turns to where the source is now, not where the noise was");
+            // past the linger nothing more comes from that noise
+            for (int i = 6; i <= 9; i++) brain.Tick(now + i * 0.1f, 0.1f);
+            float after = brain.Suspicion;
+            player.Position = new Vector3(4f, 0f, 6f);
+            brain.Tick(now + 1.0f, 0.1f);
+            Assert.LessOrEqual(brain.Suspicion, after + 1e-4f);
+            Assert.AreEqual(2f, brain.LookPoint.x, 0.6f, "nor follows it any more");
+        }
+
+        [Test]
         public void ItStrikesOnlyWhileItHears()
         {
             var (brain, body, player) = Listener();

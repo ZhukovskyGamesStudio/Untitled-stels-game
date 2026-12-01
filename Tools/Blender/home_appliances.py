@@ -318,10 +318,10 @@ def model_coffee_machine():
     bay at the front (side profile a C, every edge soft), a parting line down the sides and over the top; the hood's
     brushed steel front with the display in a dark bezel (Eye, the old one unchanged) and four buttons; in the bay a
     dark lining, the spout unit with its two steel spouts under the hood, the steel hot-water wand beside it; the
-    drip tray at the bottom â€” dark, a steel front, a slatted steel grate with a white cup on it; on top the smoked lid
+    drip tray at the bottom â€” dark, a steel front, an empty slatted steel grate; on top the smoked lid
     of the bean hopper and the water tank's lid at the back, a smoked water-level window down the right side.
     What reads at 3â€“6 m: the dark machine with the bright steel band of its hood and tray, the lit display, the dark
-    mouth of the bay with the white cup in it."""
+    mouth of the bay."""
     p, det = Parts(), []
     X = 0.165
     yb, yt, yh = 0.195, -0.075, -0.198          # the back, the bay's back wall, the hood's front
@@ -344,17 +344,12 @@ def model_coffee_machine():
     p.add("AccentSpout", *[s.rcyl(0.0065, 0.03, (sx * 0.016, -0.145, zh - 0.065), seg=12, r=0.0015, bevel_seg=1) for sx in (-1, 1)])
     p.add("AccentSpout", s.tube([(0.115, -0.12, zh + 0.01), (0.115, -0.125, 0.3), (0.118, -0.14, 0.24)], 0.005, segments_per=6),
           s.rcyl(0.012, 0.022, (0.115, -0.12, zh - 0.006), seg=12, r=0.003, bevel_seg=1))   # its collar under the hood
-    # the drip tray: dark, steel front, slatted steel grate; the cup on it
+    # the drip tray: dark, steel front, slatted steel grate (empty: a cup baked onto it looked like a thing to take)
     p.add("AccentDark", s.rbox((0.29, 0.163, 0.06), (0, -0.1465, 0.032), r=0.006, seg=2))
     p.add("AccentFront", s.rbox((0.3, 0.008, 0.066), (0, -0.231, 0.035), r=0.004, seg=2))
     grate = bars(*[((0.255, 0.008, 0.004), (0, -0.215 + k * 0.016, 0.063)) for k in range(9)])
     grate += [s.rbox((0.01, 0.145, 0.006), (sx * 0.132, -0.151, 0.0625), r=0.002, seg=1) for sx in (-1, 1)]
     p.add("AccentGrate", *grate)
-    cup = s.lathe([(0.0, 0.064), (0.028, 0.064), (0.032, 0.07), (0.038, 0.13), (0.04, 0.135), (0.036, 0.135),
-                   (0.034, 0.128), (0.0, 0.124)], seg=24, loc=(0, -0.145, 0))
-    handle = s.tube([(0.035, -0.145, 0.122), (0.055, -0.145, 0.118), (0.058, -0.145, 0.095), (0.034, -0.145, 0.085)],
-                    0.005, segments_per=5)
-    p.add("AccentCup", cup, handle)
     # on top: the bean hopper's lid and the water tank's lid (smoked), the water-level window down the right side
     p.add("AccentLid", s.lathe([(0.062, 0.495), (0.062, 0.505), (0.055, 0.512), (0.03, 0.517), (0.0, 0.518)], seg=32, loc=(-0.06, -0.06, 0)),
           s.rbox((0.13, 0.1, 0.012), (0.07, 0.125, 0.501), r=0.004, seg=2),
@@ -371,7 +366,7 @@ def model_coffee_machine():
     p.add("Body", *[s.rbox((0.16, 0.005, 0.007), (0, yb + 0.0065, 0.29 + k * 0.016), r=0.002, seg=1) for k in range(6)])
     det += shapebake.rivets([(sx * 0.11, yb + 0.004, z) for sx in (-1, 1) for z in (0.11, 0.41)], "Y", r=0.004, h=0.001)
     shapebake.detail("coffee_machine", det, waves=0.0, wavy=("Body",))
-    return export("coffee_machine", p, soft=("AccentCup", "AccentLid"))
+    return export("coffee_machine", p, soft=("AccentLid",))
 
 
 MODELS = {
