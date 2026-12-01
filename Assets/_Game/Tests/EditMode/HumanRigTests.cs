@@ -180,7 +180,7 @@ namespace Stealth.Tests
             Assert.IsTrue(System.IO.File.Exists(file), "no reference: run Tools/human_audit.sh");
             var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Art/Models/Humans/human_{who}.fbx");
             Assert.IsNotNull(asset);
-            var clips = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans[0].GetComponent<HumanRig>().Animator.runtimeAnimatorController.animationClips;
+            var clips = GameConfig.Load().Styles.PlayerHumans[0].GetComponent<HumanRig>().Animator.runtimeAnimatorController.animationClips;
             var go = Object.Instantiate(asset);
             try
             {
@@ -239,7 +239,7 @@ namespace Stealth.Tests
         [Test]
         public void TheFeetStayPutStandingStill([Values(0, 1, 2, 3)] int department, [Values(false, true)] bool crouching)
         {
-            var prefab = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans[department];
+            var prefab = GameConfig.Load().Styles.PlayerHumans[department];
             var go = Object.Instantiate(prefab);
             try
             {
@@ -283,7 +283,7 @@ namespace Stealth.Tests
         [Test]
         public void EveryStyleShowsTheDepartments()
         {
-            var styles = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var styles = GameConfig.Load().Styles;
             Assert.AreEqual(4, styles.PlayerHumans.Length, "one rigged human per department");
             foreach (var style in styles.Styles.Where(s => s != null))
                 Assert.IsNull(style.Geometry.PlayerRig, $"{style.name} has a human of its own: its players would not show their departments");
@@ -293,7 +293,7 @@ namespace Stealth.Tests
         [Test]
         public void DepartmentHumansWork([Values(0, 1, 2, 3)] int department)
         {
-            var prefab = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans[department];
+            var prefab = GameConfig.Load().Styles.PlayerHumans[department];
             Assert.IsNotNull(prefab, "no rigged human");
 
             var rig = prefab.GetComponent<HumanRig>();
@@ -376,7 +376,7 @@ namespace Stealth.Tests
             // of hairs lie in the model, one shown)
             Assert.That(triangles, Is.InRange(9000, 60000), "the triangle budget of a player");
             // the four are different people on the one model: their presets differ — in height too —, the mesh is shared
-            var presets = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans.Select(h => h.GetComponent<HumanRig>().PresetLook).ToArray();
+            var presets = GameConfig.Load().Styles.PlayerHumans.Select(h => h.GetComponent<HumanRig>().PresetLook).ToArray();
             var heights = presets.Select(HumanLookRules.HeightScale).ToArray();
             Assert.Greater(heights.Max() - heights.Min(), 0.05f, "the tallest and the shortest differ by a few centimetres at least");
             Assert.AreEqual(presets.Length, presets.Select(HumanLookRules.Save).Distinct().Count(), "each department a person of its own");

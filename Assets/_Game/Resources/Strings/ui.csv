@@ -25,7 +25,6 @@ cheats.tab_cheats,Читы,Cheats
 cheats.tab_houses,Локации,Locations
 cheats.tab_items,Предметы,Items
 cheats.tab_car,Машина,Car
-cheats.tab_visual,Визуал,Visuals
 cheats.kill_robots,Выключить всех роботов,Switch off all robots
 cheats.invulnerable,Неуязвимость: {0},Invulnerable: {0}
 cheats.invisible,Невидимость: {0},Invisible: {0}
@@ -35,3 +34,4 @@ cheats.quota,Выполнить квоту,Fill the quota
 cheats.to_hatch,Телепорт к люку,Teleport to hatch
 cheats.reveal_map,Открыть карту,Reveal map
 cheats.only_interactive,Только интерактивные,Only interactive
+boot.loading,Загрузка…,Loading…

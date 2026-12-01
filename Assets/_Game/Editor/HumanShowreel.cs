@@ -69,7 +69,7 @@ namespace Stealth.EditorTools
         public static void Render()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var styles = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var styles = GameConfig.Load().Styles;
             var humans = styles.PlayerHumans;
             string who = System.Environment.GetEnvironmentVariable("WHO");
             if (string.IsNullOrEmpty(who)) who = "sysadmin";

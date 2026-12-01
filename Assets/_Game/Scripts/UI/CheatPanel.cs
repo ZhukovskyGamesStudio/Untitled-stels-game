@@ -9,10 +9,10 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// Cheats for testing (prefab UI/HUD, F4 — <see cref="GameAction.Cheats"/>), on five tabs: the cheats (switch off every
+    /// Cheats for testing (prefab UI/HUD, F4 — <see cref="GameAction.Cheats"/>), on four tabs: the cheats (switch off every
     /// robot, be invulnerable or invisible to the robots, fill the quota, jump to the hatch, see the whole map), start a house
-    /// of any kind right now (the test rooms too), spawn any item in front of you, set any car upgrade to any level, pick the
-    /// visual style (<see cref="StylePanel"/>). The server carries them out (<see cref="PlayerController.RequestCheat(Cheat,int)"/>);
+    /// of any kind right now (the test rooms too), spawn any item in front of you, set any car upgrade to any level (the
+    /// visual style tab went with the storybook, 2026-11-30: the game has one). The server carries them out (<see cref="PlayerController.RequestCheat(Cheat,int)"/>);
     /// the panel frees the cursor while it is open.
     /// </summary>
     public class CheatPanel : MonoBehaviour
@@ -21,7 +21,7 @@ namespace Stealth.UI
         public static CheatPanel Instance { get; private set; }
 
         /// <summary>The tabs, in order (index into <see cref="Tabs"/> and <see cref="Pages"/>).</summary>
-        public enum Tab { Cheats, Houses, Items, Car, Visual }
+        public enum Tab { Cheats, Houses, Items, Car }
 
         public GameObject Root;
         [Header("Tabs")]

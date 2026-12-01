@@ -21,7 +21,6 @@ namespace Stealth.Configs
         [Tooltip("The look the style had before its light was reworked (Settings → Look sets the two side by side).")]
         public StyleOldLook Old = new();
         public StyleGrade Grade = new();
-        public StyleScreen Screen = new();
         public StyleWorld World = new();
         public StylePalette Palette = new();
         public StyleGeometry Geometry = new();
@@ -48,6 +47,16 @@ namespace Stealth.Configs
     /// sci-fi facility: dented, panelled, self-made grimy PBR surfaces and its own furniture). Append only.
     /// </summary>
     public enum ModelFamily { None, Lowpoly, Toy, Lofi, Clean, Realistic, Derelict }
+
+    /// <summary>
+    /// The families the game still has (2026-11-30: one style, "Quiet facility", in the realistic family; the abandoned
+    /// station's furniture in the derelict one). Lowpoly, Toy, Lofi and Clean are gone with the storybook and the old
+    /// styles — their values stay in the enum only so saved data keeps its numbers.
+    /// </summary>
+    public static class ModelFamilies
+    {
+        public static bool InUse(ModelFamily f) => f is ModelFamily.None or ModelFamily.Realistic or ModelFamily.Derelict;
+    }
 
     /// <summary>What frames the doorways.</summary>
     public enum DoorTrim { None, Casing, Pilasters, Arch }
@@ -221,71 +230,6 @@ namespace Stealth.Configs
         [Range(-1, 1)] public float LensDistortion;
 
         public StyleGrade Clone() => (StyleGrade)MemberwiseClone();
-    }
-
-    /// <summary>The whole-screen filter (Art/Shaders/StyleScreen.shader). Zero = that part is off.</summary>
-    [Serializable]
-    public class StyleScreen
-    {
-        [Tooltip("Pixel block size at 720p (1 = full resolution)")] public float PixelSize = 1f;
-        [Tooltip("Cel shading: number of light bands (0 = off)")] public float CelBands;
-        [Range(0, 0.5f)] public float CelSoftness = 0.05f;
-        [Range(0, 1), Tooltip("How much of the cel bands is mixed in")] public float CelMix = 1f;
-        [Tooltip("Colours per channel (0 = off): 6 ≈ VGA, 32 ≈ PS1")] public float ColorLevels;
-        [Tooltip("Ordered dither for the colour levels")] public bool OrderedDither;
-        [Tooltip("Painterly filter radius, pixels (0 = off)")] public float PaintRadius;
-
-        [Header("Outlines")]
-        [Range(0, 1)] public float OutlineStrength;
-        public float OutlineWidth = 1f;
-        public float OutlineDepth = 8f;
-        public float OutlineNormal = 2f;
-        public Color OutlineColor = Color.black;
-        [Range(0, 1), Tooltip("0 = ink colour, 1 = a darker shade of the surface")] public float OutlineSurfaceTint;
-        [Tooltip("Lines are light on dark surfaces and dark on light ones (Obra Dinn)")] public bool OutlineInvert;
-
-        [Header("Hatching and paper")]
-        [Range(0, 1)] public float HatchStrength;
-        public float HatchSpacing = 5f;
-        [Range(0, 1), Tooltip("Brightness below which hatching starts")] public float HatchStart = 0.4f;
-        [Range(0, 1)] public float PaperGrain;
-        [Range(0, 1)] public float PaperTint;
-        public Color PaperColor = Color.white;
-
-        [Header("1-bit")]
-        public bool OneBit;
-        public Color Ink = Color.black;
-        public Color Light = Color.white;
-        public float DotSize = 1f;
-        [Range(-0.5f, 0.5f)] public float DitherBias;
-
-        [Header("Camcorder")]
-        [Range(0, 1)] public float Scanlines;
-        public float ChromaShift;
-        [Range(0, 1)] public float Noise;
-        public float Wobble;
-        public bool RecDot;
-        [Tooltip("Viewfinder corner brackets")] public bool Viewfinder;
-        [Range(0, 1), Tooltip("Grey world: only bright, glowing things keep their colour (lamps, lasers, screens)")] public float ColorOnlyLights;
-        [Range(0, 1), Tooltip("A helmet visor: dark curved rims at the top and bottom of the view")] public float Visor;
-
-        [Header("Gradient map")]
-        [Range(0, 1), Tooltip("Brightness picks a colour on a three-stop ramp (thermal camera, blueprint); 0 = off")] public float GradientMap;
-        public Color MapDark = Color.black;
-        public Color MapMid = Color.grey;
-        public Color MapLight = Color.white;
-
-        [Header("Grid paper")]
-        [Range(0, 1), Tooltip("Lines of a drawing sheet over the picture (0 = off)")] public float GridStrength;
-        [Tooltip("Cell size, pixels at 720p")] public float GridSpacing = 16f;
-        public Color GridColor = Color.white;
-
-        [Header("Neon edges")]
-        public float NeonStrength;
-        [Range(0, 1), Tooltip("How much of the normal picture stays under the edges")] public float NeonKeep = 1f;
-        public float NeonFar = 20f;
-        public Color NeonNear = Color.cyan;
-        public Color NeonFarColor = Color.magenta;
     }
 
     /// <summary>The air: ambient light and the fog (the gas keeps its density — it is gameplay).</summary>

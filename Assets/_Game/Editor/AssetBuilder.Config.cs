@@ -9,7 +9,7 @@ namespace Stealth.EditorTools
     public static partial class AssetBuilder
     {
         const string ConfigDir = DataDir + "/Config";
-        const string GameConfigPath = Root + "/Resources/" + GameConfig.ResourcePath + ".asset";
+        const string GameConfigPath = GameConfig.AssetPath; // (once Resources/GameConfig: P27, the game's content root reaches it now)
 
         /// <summary>
         /// Tuning assets with the defaults from code. Created once and then edited by hand: never overwritten,

@@ -5,7 +5,7 @@
   the dark top frame and bands);
 - cage_door: the front's bars with their bands and a padlock on a hasp (Body steel, EyeLock = the lock's lamp: red
   while locked);
-- cage_hostage: the tied-up person sitting inside against the back bars (rooms2_special.hostage, as in the storybook cage).
+- cage_hostage: the tied-up person sitting inside against the back bars (rooms2_special.hostage).
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/cage.py -- Assets/_Game/Art/Models
 
@@ -16,7 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshfix  # noqa: E402
-import rooms2_special as rs  # noqa: E402  (the tied-up hostage, shared with the storybook cage)
+import rooms2_special as rs  # noqa: E402  (the tied-up hostage)
 import shapes as s  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

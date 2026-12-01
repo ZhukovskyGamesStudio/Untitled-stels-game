@@ -59,7 +59,7 @@ namespace Stealth.Tests
         {
             var scenes = EditorBuildSettings.scenes.Select(s => s.path).ToArray();
             CollectionAssert.AreEqual(new[] { "Assets/_Game/Scenes/Game.unity" }, scenes, "one scene: the main game");
-            var main = Resources.Load<GameConfig>(GameConfig.ResourcePath);
+            var main = GameConfig.Load();
             var level = AssetDatabase.LoadAssetAtPath<LevelConfig>(LevelPath);
             Assert.IsNotNull(level);
             Assert.AreEqual(level, main.TestRoomsLevel);

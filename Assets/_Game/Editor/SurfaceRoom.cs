@@ -31,7 +31,7 @@ namespace Stealth.EditorTools
         static System.Collections.IEnumerator Steps()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var config = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var config = GameConfig.Load().Styles;
             var style = config.Default;
             string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "surfaces");
             Directory.CreateDirectory(dir);

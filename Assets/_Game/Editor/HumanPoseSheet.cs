@@ -79,7 +79,7 @@ namespace Stealth.EditorTools
         public static void Render()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var humans = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans;
+            var humans = GameConfig.Load().Styles.PlayerHumans;
             string root = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "poses");
             var visuals = AssetDatabase.LoadAssetAtPath<Items.ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
 
@@ -174,7 +174,7 @@ namespace Stealth.EditorTools
         {
             var prefab = AssetDatabase.LoadAssetAtPath<Vehicles.Car>("Assets/_Game/Prefabs/Vehicles/Car.prefab");
             var car = Object.Instantiate(prefab);
-            car.ApplySides(Resources.Load<GameConfig>(GameConfig.ResourcePath).Run.Car);
+            car.ApplySides(GameConfig.Load().Run.Car);
             foreach (var r in car.GetComponentsInChildren<Renderer>(true)) r.enabled = r.transform.IsChildOf(car.Steering);
             foreach (var l in car.GetComponentsInChildren<Light>(true)) l.enabled = false;
             body.transform.SetPositionAndRotation(car.Seats[0].position - Vector3.up * PlayerController.SeatDrop, car.transform.rotation);

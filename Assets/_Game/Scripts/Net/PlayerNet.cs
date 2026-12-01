@@ -193,6 +193,10 @@ namespace Stealth.Net
         public void SendGasKnockout() => GasKnockoutRpc();
         public void SendRevive(PlayerController target) => ReviveRpc(target.GetComponent<NetworkObject>());
         public void SendGetUp() => GetUpRpc();
+        public void SendBuilt(int seed) => BuiltRpc(seed);
+
+        [Rpc(SendTo.Server)]
+        void BuiltRpc(int seed) => m_Player.OnBuiltReport(seed);
 
         [Rpc(SendTo.Server)]
         void GetUpRpc() => m_Player.OnGetUpRequest();

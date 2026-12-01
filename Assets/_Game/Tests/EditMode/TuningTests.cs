@@ -18,8 +18,8 @@ namespace Stealth.Tests
         [Test]
         public void GameConfigIsFoundAtRuntimeAndComplete()
         {
-            var root = Resources.Load<GameConfig>(GameConfig.ResourcePath);
-            Assert.IsNotNull(root, "Resources/GameConfig.asset");
+            var root = GameConfig.Load();
+            Assert.IsNotNull(root, "Data/Config/GameConfig.asset");
             Assert.IsNotNull(root.Player);
             Assert.IsNotNull(root.Run);
             Assert.IsNotNull(root.Level);

@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using Stealth.Game;
+using Unity.Loading;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
@@ -6,18 +9,22 @@ namespace Stealth.Level
 {
     /// <summary>
     /// Every model's own baked maps (the builder lists them: AssetBuilder.Shapes), a model a slice in the order of
-    /// <see cref="Models"/>. When the game starts they are copied into two texture arrays, one pair of textures for the
-    /// whole game — so the furniture of a room can still be merged into one mesh whatever models it is made of
-    /// (<see cref="ShapeMaps"/>). The copy is the graphics card's (compressed blocks as they are): all the pictures of
-    /// one kind must be of one size and format, which the builder sees to.
+    /// <see cref="Models"/>. The shaders read them from two texture arrays, one pair for the whole game — so the furniture
+    /// of a room can still be merged into one mesh whatever models it is made of (<see cref="ShapeMaps"/>).
+    /// <para>
+    /// Playing (P27, 2026-11-30), the arrays hold only what is shown: a model gets a slot the first time a renderer shows
+    /// it (<see cref="SlotFor"/>), its two pictures are loaded on demand from the built content (<see cref="ShapeMapsContent"/>,
+    /// asynchronously), copied into its slot on the card and let go; until then the slot holds the neutral maps. A slot no
+    /// renderer shows any more is freed and taken by the next model (<see cref="Tick"/>): slots are never renumbered — a
+    /// merged mesh carries its parts' slots in its vertices. Before, the arrays held all 278 models in every house (1.85 GB
+    /// at texture size Full, the card paging every few seconds while a house showed ~100 of them).
+    /// </para>
+    /// Outside play mode (the editor's tools, the tests) the slot is the slice and the whole library is packed at once.
+    /// The copy is the card's (compressed blocks as they are): the pictures of one kind are of one size and format.
     /// </summary>
     [CreateAssetMenu(menuName = "Stealth/Shape Library", fileName = "ShapeLibrary")]
     public class ShapeLibrary : ScriptableObject
     {
-        [Tooltip("Normals of the models' detailed versions: RG, tangent space of the second UV set.")]
-        public Texture2D[] Normals = System.Array.Empty<Texture2D>();
-        [Tooltip("R occlusion (1 open), G outer edges (0 an edge), B cavities (0 a tight corner).")]
-        public Texture2D[] Masks = System.Array.Empty<Texture2D>();
         [Tooltip("The model files the slices belong to, in order (Tools/Blender/shapebake.py's names).")]
         public string[] Models = System.Array.Empty<string>();
         [Tooltip("Every mesh of those models…")]
@@ -28,28 +35,26 @@ namespace Stealth.Level
         public int[] Channels = System.Array.Empty<int>();
         [Tooltip("The surface textures that came at twice their old size (2K scans): shown a detail level down when the player asks for the old models.")]
         public Texture2D[] HighRes = System.Array.Empty<Texture2D>();
+        [Tooltip("A flat normal map of the arrays' size and format: a slot shows it until its model's own arrive.")]
+        public Texture2D NeutralNormal;
+        [Tooltip("An open mask (no occlusion, edge or cavity) of the masks' size and format, the same.")]
+        public Texture2D NeutralMask;
 
         static readonly int NormalsId = Shader.PropertyToID("_ShapeNormals"), MasksId = Shader.PropertyToID("_ShapeMasks"), BoundId = Shader.PropertyToID("_ShapesBound");
         static ShapeLibrary s_Bound;
-        static Texture2DArray s_Normals, s_Masks;          // what the shaders read
-        static Texture2DArray s_TopNormals, s_TopMasks;    // packed from the pictures, at s_PackedSkip: the smaller ones are cut from these
+        static Texture2DArray s_Normals, s_Masks; // what the shaders read
         static bool s_Detail = true;
         static int s_Skip;
-        static int s_PackedSkip;                // the Skip the arrays were packed from the pictures at
+        static int s_ArraySkip = -1;              // the Skip the arrays are made at (streaming)
+        static int s_PackedSkip = -1;             // the same, the whole library packed (outside play mode)
 
-        /// <summary>
-        /// The pictures are let go of once packed (a player's build only): held by the library they stayed in video memory
-        /// beside their copies - GBs twice over at full size, past an 8 GB card's room, the driver paging textures in and
-        /// out for frames of 100 ms. Read back from disk later they copied as garbage (blotched and black furniture), so
-        /// they are never packed again in that run. The editor keeps them (its tools pack again, play after play).
-        /// </summary>
-        static bool LetsGo => Application.isPlaying && !Application.isEditor;
+        /// <summary>Whether the arrays hold only what is shown, loaded on demand (playing), or the whole library (the editor's tools).</summary>
+        static bool Streams => Application.isPlaying;
 
         /// <summary>
         /// The detail levels of the baked maps left out from the top (Settings → Picture: texture size; 0 the full 2K).
-        /// The pictures themselves ignore the engine's global limit (the builder imports them so): the level is chosen here.
-        /// Smaller than the arrays were packed at: cut from them on the card (and back to it any time). Bigger: from the next
-        /// start of the game (<see cref="AfterRestart"/>; the pictures are gone - <see cref="LetsGo"/>).
+        /// The pictures ignore the engine's global limit (the builder imports them so): the level is chosen here. Playing,
+        /// a new size reloads the shown maps at it — up or down, at once (they come from disk again).
         /// </summary>
         public static int Skip
         {
@@ -60,28 +65,14 @@ namespace Stealth.Level
                 if (s_Skip == value) return;
                 s_Skip = value;
                 var bound = s_Bound;
-                if (bound == null) return;
-                if (s_TopNormals != null && s_TopMasks != null && value >= s_PackedSkip)
-                {
-                    Show(value - s_PackedSkip);
-                    return;
-                }
-                if (!LetsGo) { s_Bound = null; bound.Bind(); }
+                if (bound == null || Streams) return; // (streaming: the next Tick makes the arrays anew)
+                s_Bound = null;
+                bound.Bind();
             }
         }
 
-        /// <summary>A bigger texture size was chosen than the arrays were packed at: it takes effect at the next start (the settings say so).</summary>
-        public static bool AfterRestart => s_Bound != null && LetsGo && s_Skip < s_PackedSkip;
-
-        /// <summary>The arrays the shaders read: the packed ones, or copies of them without their top <paramref name="by"/> levels.</summary>
-        static void Show(int by)
-        {
-            if (s_Normals != null && s_Normals != s_TopNormals) Drop(s_Normals);
-            if (s_Masks != null && s_Masks != s_TopMasks) Drop(s_Masks);
-            s_Normals = Cut(s_TopNormals, by);
-            s_Masks = Cut(s_TopMasks, by);
-            Publish();
-        }
+        /// <summary>A bigger texture size applies at once now (the maps stream): nothing waits for a restart.</summary>
+        public static bool AfterRestart => false;
 
         /// <summary>
         /// The models and surfaces at their new detail (Settings → Look: "new models"). Off, the 2K surface textures are
@@ -107,7 +98,7 @@ namespace Stealth.Level
         /// <summary>The slice of a model's maps, −1: it has none.</summary>
         public int SliceOf(string model) => System.Array.IndexOf(Models, model);
 
-        System.Collections.Generic.Dictionary<Mesh, (int slice, int channel)> m_ByMesh;
+        Dictionary<Mesh, (int slice, int channel)> m_ByMesh;
 
         /// <summary>The slice of the maps baked for a mesh, −1: it has none (another variant of the model, a model without maps).</summary>
         public int SliceOf(Mesh mesh) => Of(mesh).slice;
@@ -117,7 +108,7 @@ namespace Stealth.Level
         {
             if (m_ByMesh == null)
             {
-                m_ByMesh = new System.Collections.Generic.Dictionary<Mesh, (int, int)>();
+                m_ByMesh = new Dictionary<Mesh, (int, int)>();
                 for (int i = 0; i < Meshes.Length && i < Slices.Length; i++)
                     if (Meshes[i] != null) m_ByMesh[Meshes[i]] = (Slices[i], i < Channels.Length ? Channels[i] : 1);
             }
@@ -126,33 +117,241 @@ namespace Stealth.Level
 
         void OnEnable() => m_ByMesh = null;
 
-        /// <summary>An array packed before (in the editor's tools — the look-dev turntable — nothing plays: destroyed at once).</summary>
-        static void Drop(Object o)
-        {
-            if (Application.isPlaying) Destroy(o);
-            else DestroyImmediate(o);
-        }
+        static bool NoCard => SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || SystemInfo.copyTextureSupport == CopyTextureSupport.None;
 
-        /// <summary>Packs the pictures into the two arrays and hands them to the shaders (once: they are global).</summary>
+        /// <summary>The arrays go to the shaders: the whole library outside play mode; playing, they stream (<see cref="Tick"/>).</summary>
         public void Bind()
         {
-            if (s_Bound == this) return;
+            // (outside play mode after a play session the arrays are the streamed ones, slot-ordered: pack the whole library anew)
+            if (s_Bound == this && (Streams || s_PackedSkip >= 0)) return;
             s_Bound = this;
             Sharpen();
-            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || SystemInfo.copyTextureSupport == CopyTextureSupport.None) return; // (tests, a server: nothing draws)
-            DropAll();
-            s_Normals = s_TopNormals = Pack(Normals, "ShapeNormals", s_Skip);
-            s_Masks = s_TopMasks = Pack(Masks, "ShapeMasks", s_Skip);
+            if (NoCard) return; // (tests on a server: nothing draws)
+            if (Streams) return; // (made and filled as slots are asked for)
+            DropArrays();
+            s_Slots.Clear();
+            s_SlotOf.Clear();
+            s_FreeSlots.Clear();
+            s_Capacity = 0;
+            s_ArraySkip = -1;
+            var content = GameContent.Root<ShapeMapsContent>();
+            if (content == null) { Debug.LogWarning("[Shapes] no ShapeMapsContent: the models go without their maps"); return; }
+            s_Normals = PackAll(content.Normals, "ShapeNormals", s_Skip);
+            s_Masks = PackAll(content.Masks, "ShapeMasks", s_Skip);
             s_PackedSkip = s_Skip;
-            if (s_Normals == null || s_Masks == null) return;
+            if (s_Normals != null && s_Masks != null) Publish();
+        }
+
+        // ------------------------------------------------------------------ slots (playing)
+
+        /// <summary>A slot of the arrays: whose maps it holds, whether they are in, whether they are on the way.</summary>
+        sealed class Slot
+        {
+            public int Slice = -1;
+            public bool Ready, Loading, Free;
+        }
+
+        static readonly List<Slot> s_Slots = new();
+        static readonly Dictionary<int, int> s_SlotOf = new();
+        static readonly Stack<int> s_FreeSlots = new();
+        static ShapeMapsContent s_Content;
+        static int s_Capacity;
+        static float s_NextSweep;
+
+        /// <summary>Slots are added this many at a time when the arrays grow (each is a copy of the arrays on the card).</summary>
+        const int GrowBy = 16;
+        /// <summary>Pictures loading at once.</summary>
+        const int InFlight = 12;
+
+        /// <summary>The slot of a slice's maps in the arrays (−1: none); playing, the slice is given one and its maps are on their way.</summary>
+        public static int SlotFor(int slice)
+        {
+            if (slice < 0) return -1;
+            if (!Streams) return slice;
+            if (s_SlotOf.TryGetValue(slice, out int k)) return k;
+            if (s_FreeSlots.Count > 0)
+            {
+                k = s_FreeSlots.Pop();
+                // (a freed slot still holds the last model's maps: neutral until its new model's arrive — or for good, if they fail)
+                var lib = s_Bound;
+                if (lib != null && s_Normals != null && k < s_Capacity && lib.NeutralNormal != null && lib.NeutralMask != null)
+                {
+                    Copy(lib.NeutralNormal, s_Normals, k);
+                    Copy(lib.NeutralMask, s_Masks, k);
+                }
+            }
+            else { k = s_Slots.Count; s_Slots.Add(new Slot()); }
+            var slot = s_Slots[k];
+            slot.Slice = slice;
+            slot.Ready = slot.Loading = slot.Free = false;
+            s_SlotOf[slice] = k;
+            return k;
+        }
+
+        /// <summary>How many slots hold a model's maps now, how many of them are in, and the arrays' size (the scenario "texmem").</summary>
+        public static (int used, int ready, int capacity) SlotStats()
+        {
+            int used = 0, ready = 0;
+            foreach (var s in s_Slots) { if (s.Free) continue; used++; if (s.Ready) ready++; }
+            return (used, ready, s_Capacity);
+        }
+
+        /// <summary>
+        /// Once a frame, playing (ScreenSmoothing, before the frame is drawn): the arrays made or grown to fit the slots,
+        /// the asked-for maps loaded, copied in and let go, and every few seconds the slots no renderer shows freed.
+        /// </summary>
+        public static void Tick()
+        {
+            var lib = s_Bound;
+            if (!Streams || lib == null || NoCard) return;
+            if (s_Content == null) s_Content = GameContent.Root<ShapeMapsContent>();
+            if (s_Content == null || lib.NeutralNormal == null || lib.NeutralMask == null) return;
+            if (s_ArraySkip != s_Skip) Remake(lib);
+            if (s_Slots.Count > s_Capacity) Grow(lib, s_Slots.Count);
+            if (Time.unscaledTime >= s_NextSweep) { s_NextSweep = Time.unscaledTime + 2f; Sweep(); }
+            int loading = 0;
+            for (int k = 0; k < s_Slots.Count; k++)
+            {
+                var slot = s_Slots[k];
+                if (slot.Free || slot.Ready) continue;
+                if (slot.Slice >= s_Content.Normals.Length || slot.Slice >= s_Content.Masks.Length) { slot.Ready = true; continue; }
+                var n = s_Content.Normals[slot.Slice];
+                var m = s_Content.Masks[slot.Slice];
+                if (n == null || m == null) { slot.Ready = true; continue; } // (a model whose pictures are missing: neutral)
+                if (!slot.Loading)
+                {
+                    if (loading >= InFlight) continue;
+                    _ = n.LoadAsync();
+                    _ = m.LoadAsync();
+                    slot.Loading = true;
+                }
+                if (n.Status == LoadableStatus.Loading || m.Status == LoadableStatus.Loading) { loading++; continue; }
+                slot.Loading = false;
+                slot.Ready = true;
+                if (n.Target != null && m.Target != null)
+                {
+                    Copy(n.Target, s_Normals, k);
+                    Copy(m.Target, s_Masks, k);
+                }
+                else Debug.LogWarning($"[Shapes] {lib.Models[slot.Slice]}: its maps did not load ({n.Status}, {m.Status})");
+                n.Release();
+                m.Release();
+            }
+        }
+
+        /// <summary>Frees the slots of the models no renderer shows any more (a house taken down): the next model takes them.</summary>
+        static void Sweep()
+        {
+            ShapeMaps.Prune();
+            var shown = ShapeMaps.ShownSlices();
+            for (int k = 0; k < s_Slots.Count; k++)
+            {
+                var slot = s_Slots[k];
+                if (slot.Free || slot.Loading || shown.Contains(slot.Slice)) continue;
+                s_SlotOf.Remove(slot.Slice);
+                slot.Free = true;
+                slot.Slice = -1;
+                s_FreeSlots.Push(k);
+            }
+        }
+
+        /// <summary>New arrays at the texture size now, every slot back on its way (a new size: the maps come from disk again).</summary>
+        static void Remake(ShapeLibrary lib)
+        {
+            DropArrays();
+            s_Capacity = 0;
+            s_ArraySkip = s_Skip;
+            foreach (var slot in s_Slots)
+                if (!slot.Free && !slot.Loading) slot.Ready = false;
+            Grow(lib, Mathf.Max(s_Slots.Count, GrowBy));
+        }
+
+        /// <summary>Bigger arrays (whole steps of <see cref="GrowBy"/>): what is in copied over on the card, the new slots neutral.</summary>
+        static void Grow(ShapeLibrary lib, int needed)
+        {
+            int capacity = (needed + GrowBy - 1) / GrowBy * GrowBy;
+            var normals = Make(lib.NeutralNormal, "ShapeNormals", capacity);
+            var masks = Make(lib.NeutralMask, "ShapeMasks", capacity);
+            for (int k = 0; k < capacity; k++)
+            {
+                bool keep = k < s_Capacity && s_Normals != null && k < s_Slots.Count && s_Slots[k].Ready;
+                if (keep) { CopyElement(s_Normals, normals, k); CopyElement(s_Masks, masks, k); }
+                else { Copy(lib.NeutralNormal, normals, k); Copy(lib.NeutralMask, masks, k); }
+            }
+            DropArrays();
+            s_Normals = normals;
+            s_Masks = masks;
+            s_Capacity = capacity;
             Publish();
         }
 
-        static void DropAll()
+        static Texture2DArray Make(Texture2D like, string name, int depth)
         {
-            foreach (var a in new[] { s_Normals, s_Masks, s_TopNormals, s_TopMasks })
-                if (a != null) Drop(a);
-            s_Normals = s_Masks = s_TopNormals = s_TopMasks = null;
+            int skip = Mathf.Clamp(s_ArraySkip, 0, Mathf.Max(0, like.mipmapCount - 3)); // (blocks of 4 pixels: the last levels stay)
+            var array = new Texture2DArray(Mathf.Max(1, like.width >> skip), Mathf.Max(1, like.height >> skip), depth, like.graphicsFormat,
+                TextureCreationFlags.MipChain, like.mipmapCount - skip)
+            {
+                name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, hideFlags = HideFlags.HideAndDontSave,
+            };
+            // An array made in code keeps a copy of itself in system memory, as big as the card's, that nothing here ever
+            // fills (the slices are copied card to card): let go of it before the copies (Apply after them would send
+            // that empty copy over them).
+            array.Apply(false, true);
+            return array;
+        }
+
+        /// <summary>A picture into a slot, level by level from the array's top level down (the whole-element copy left the smaller levels unwritten).</summary>
+        static void Copy(Texture2D picture, Texture2DArray array, int slot)
+        {
+            int skip = picture.mipmapCount - array.mipmapCount;
+            if (skip < 0 || (picture.width >> skip) != array.width || picture.graphicsFormat != array.graphicsFormat)
+            {
+                Debug.LogWarning($"[Shapes] {picture.name}: {picture.width}×{picture.height} {picture.graphicsFormat} does not fit the array ({array.width}×{array.height} {array.graphicsFormat})");
+                return;
+            }
+            for (int mip = 0; mip < array.mipmapCount; mip++) Graphics.CopyTexture(picture, 0, mip + skip, array, slot, mip);
+        }
+
+        static void CopyElement(Texture2DArray from, Texture2DArray to, int slot)
+        {
+            for (int mip = 0; mip < to.mipmapCount; mip++) Graphics.CopyTexture(from, slot, mip, to, slot, mip);
+        }
+
+        // ------------------------------------------------------------------ the whole library (outside play mode)
+
+        static Texture2DArray PackAll(Loadable<Texture2D>[] pictures, string name, int skip)
+        {
+            Texture2D first = null;
+            var loaded = new Texture2D[pictures.Length];
+            for (int i = 0; i < pictures.Length; i++)
+            {
+                loaded[i] = pictures[i] != null ? pictures[i].Load() : null;
+                if (first == null) first = loaded[i];
+            }
+            if (first == null) return null;
+            skip = Mathf.Clamp(skip, 0, Mathf.Max(0, first.mipmapCount - 3));
+            int levels = first.mipmapCount - skip;
+            var array = new Texture2DArray(Mathf.Max(1, first.width >> skip), Mathf.Max(1, first.height >> skip), loaded.Length, first.graphicsFormat, TextureCreationFlags.MipChain, levels)
+            {
+                name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, hideFlags = HideFlags.HideAndDontSave,
+            };
+            array.Apply(false, true); // (see Make)
+            for (int i = 0; i < loaded.Length; i++)
+                if (loaded[i] != null) Copy(loaded[i], array, i);
+            return array;
+        }
+
+        // ------------------------------------------------------------------
+
+        static void DropArrays()
+        {
+            foreach (var a in new[] { s_Normals, s_Masks })
+                if (a != null)
+                {
+                    if (Application.isPlaying) Destroy(a);
+                    else DestroyImmediate(a);
+                }
+            s_Normals = s_Masks = null;
         }
 
         static void Publish()
@@ -162,62 +361,19 @@ namespace Stealth.Level
             Shader.SetGlobalFloat(BoundId, 1f);
         }
 
-        /// <summary>A copy of the array without its top <paramref name="by"/> levels, made on the card (0: the array itself).</summary>
-        static Texture2DArray Cut(Texture2DArray from, int by)
-        {
-            by = Mathf.Clamp(by, 0, Mathf.Max(0, from.mipmapCount - 3)); // (as Pack: blocks of 4 pixels, the last levels stay)
-            if (by == 0) return from;
-            int levels = from.mipmapCount - by;
-            var to = new Texture2DArray(Mathf.Max(1, from.width >> by), Mathf.Max(1, from.height >> by), from.depth, from.graphicsFormat, TextureCreationFlags.MipChain, levels)
-            {
-                name = from.name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, hideFlags = HideFlags.HideAndDontSave,
-            };
-            to.Apply(false, true); // (no copy in system memory: only the card's is filled — see Pack)
-            for (int i = 0; i < from.depth; i++)
-                for (int mip = 0; mip < levels; mip++) Graphics.CopyTexture(from, i, mip + by, to, i, mip);
-            return to;
-        }
-
-        static Texture2DArray Pack(Texture2D[] pictures, string name, int skip)
-        {
-            Texture2D first = null;
-            foreach (var p in pictures) if (p != null) { first = p; break; }
-            if (first == null) return null;
-            skip = Mathf.Clamp(skip, 0, Mathf.Max(0, first.mipmapCount - 3)); // (blocks of 4 pixels: the last levels stay)
-            int levels = first.mipmapCount - skip;
-            var array = new Texture2DArray(Mathf.Max(1, first.width >> skip), Mathf.Max(1, first.height >> skip), pictures.Length, first.graphicsFormat, TextureCreationFlags.MipChain, levels)
-            {
-                name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, hideFlags = HideFlags.HideAndDontSave,
-            };
-            // An array made in code keeps a copy of itself in system memory, as big as the card's, that nothing here ever
-            // fills (the slices are copied card to card): 1.85 GB at texture size Full (2026-11-30, scenario "texmem").
-            // Let go of it now, before the copies — Apply after them would send that empty copy over them.
-            array.Apply(false, true);
-            for (int i = 0; i < pictures.Length; i++)
-            {
-                var p = pictures[i];
-                if (p == null) continue;
-                if (p.width != first.width || p.height != first.height || p.graphicsFormat != first.graphicsFormat || p.mipmapCount != first.mipmapCount)
-                {
-                    Debug.LogWarning($"[Shapes] {p.name}: {p.width}×{p.height} {p.graphicsFormat}, the others are {first.width}×{first.height} {first.graphicsFormat} — its model goes without its maps");
-                    continue;
-                }
-                for (int mip = 0; mip < levels; mip++) Graphics.CopyTexture(p, 0, mip + skip, array, i, mip); // (level by level: the whole-element copy left the smaller levels unwritten)
-            }
-            // the pictures themselves are not drawn, only the arrays (see LetsGo)
-            if (LetsGo)
-                foreach (var p in pictures)
-                    if (p != null) Resources.UnloadAsset(p);
-            return array;
-        }
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset()
         {
             s_Bound = null;
             s_Skip = 0;
-            DropAll(); // (the editor without a domain reload: the last play's arrays)
-            s_PackedSkip = 0;
+            DropArrays(); // (the editor without a domain reload: the last play's arrays)
+            s_PackedSkip = s_ArraySkip = -1;
+            s_Slots.Clear();
+            s_SlotOf.Clear();
+            s_FreeSlots.Clear();
+            s_Content = null;
+            s_Capacity = 0;
+            s_NextSweep = 0f;
             Shader.SetGlobalFloat(BoundId, 0f);
         }
     }

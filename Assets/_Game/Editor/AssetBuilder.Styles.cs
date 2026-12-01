@@ -13,8 +13,6 @@ namespace Stealth.EditorTools
     {
         const string StylesDir = DataDir + "/Styles";
         const string StyleConfigPath = StylesDir + "/Styles.asset";
-        const string StyleMaterialPath = StylesDir + "/StyleScreen.mat";
-        const string StyleShaderPath = Root + "/Art/Shaders/StyleScreen.shader";
         const string FxaaMaterialPath = StylesDir + "/ScreenFxaa.mat";
         const string FxaaShaderPath = Root + "/Art/Shaders/ScreenFxaa.shader";
         const string PcRendererPath = "Assets/Settings/PC_Renderer.asset";
@@ -26,15 +24,9 @@ namespace Stealth.EditorTools
         static void BuildStyles()
         {
             EnsureFolder(StylesDir);
-            var shader = AssetDatabase.LoadAssetAtPath<Shader>(StyleShaderPath);
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(StyleMaterialPath);
-            if (mat == null)
-            {
-                mat = new Material(shader) { name = "StyleScreen" };
-                AssetDatabase.CreateAsset(mat, StyleMaterialPath);
-            }
-            else if (mat.shader != shader) { mat.shader = shader; EditorUtility.SetDirty(mat); }
-            AddStyleFeature(mat);
+            // (the whole-screen style filter — outlines, hatching, pixels, 1-bit — went with the storybook, 2026-11-30:
+            // the one style left draws none of it, and its pass was a full-screen copy every frame for nothing)
+            RemoveRendererFeature("StyleScreen");
             AddFxaaFeature();
             AddXrayFeature();
             AddWorldTextFeature();
@@ -77,39 +69,25 @@ namespace Stealth.EditorTools
                 AssetDatabase.CreateAsset(config, StyleConfigPath);
             }
             config.Styles = styles.ToArray();
-            // the game's look (chosen by hand later; first time: the storybook style)
+            // the game's look: the one style (the quiet facility)
             if (config.Default == null || !styles.Contains(config.Default)) config.Default = styles.FirstOrDefault(s => s.name == "S16_Derelict");
             config.Building = MaterialsIn("Environment");
             config.Furniture = MaterialsIn("Props");
             config.Robots = MaterialsIn("Robots");
             config.Players = MaterialsIn("Player");
             config.Loot = MaterialsIn("Items");
-            config.Kits = BuildStyleKits();
+            var kits = BuildStyleKits();
+            config.Kit = kits[(int)ModelFamily.None];
             PrintCovers();
             BuildSurfaceSets();
-            config.Houses = BuildHouseLooks();
+            // the house kinds' looks and the families are loadable (P27 step 4): a house loads its own
+            config.Houses = BuildHouseLooks().Select(LoadableOf).ToArray();
             config.Batch = BuildBatchHolder();
-            config.Meshes = BuildMeshVariants();
-            config.Materials = BuildMaterialVariants();
-            config.Wear = BuildWearVariants(config.Materials);
-            config.Props = BuildPropReplacements();
+            config.Families = BuildFamilyContents(kits, config);
             config.StyleModels = BuildStyleModels(styles);
             config.Wardrobe = BuildWardrobe();
             config.PlayerHumans = BuildDepartmentHumans();
             if (config.PlayerOutfits == null || config.PlayerOutfits.Length == 0) config.PlayerOutfits = DefaultOutfits();
-            // the palette of a style recolours the family versions of a material too
-            Material[] WithVariants(Material[] a) => a.Concat(config.Materials.SelectMany(set =>
-                set.From.Select((m, i) => (m, i)).Where(x => a.Contains(x.m)).Select(x => set.To[x.i]))).ToArray();
-            config.Building = WithVariants(config.Building);
-            config.Furniture = WithVariants(config.Furniture);
-            config.Robots = WithVariants(config.Robots);
-            config.Players = WithVariants(config.Players);
-            // ...and their wear levels
-            Material[] WithWear(Material[] a) => a.Concat(config.Wear.Where(w => a.Contains(w.From)).SelectMany(w => w.To)).ToArray();
-            config.Building = WithWear(config.Building);
-            config.Furniture = WithWear(config.Furniture);
-            config.Robots = WithWear(config.Robots);
-            config.Players = WithWear(config.Players);
             EditorUtility.SetDirty(config);
 
             var root = AssetDatabase.LoadAssetAtPath<GameConfig>(GameConfigPath);
@@ -264,7 +242,7 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// World-space text (route panels in the sewer, the stash board) is kept out of the normal passes and drawn by a
-        /// RenderObjects pass after the style filter: pixel blocks, hatching, 1-bit or neon never eat the letters.
+        /// RenderObjects pass after post-processing: no screen effect eats the letters.
         /// The scene depth still hides it behind walls.
         /// </summary>
         static void AddWorldTextFeature()
@@ -293,7 +271,7 @@ namespace Stealth.EditorTools
             }
             var s = feature.settings;
             s.passTag = name;
-            s.Event = RenderPassEvent.AfterRenderingPostProcessing + 1; // after the StyleScreen pass
+            s.Event = RenderPassEvent.AfterRenderingPostProcessing + 1; // after post-processing
             s.filterSettings.RenderQueueType = RenderQueueType.Transparent;
             s.filterSettings.LayerMask = bit;
             s.overrideMode = RenderObjects.RenderObjectsSettings.OverrideMaterialMode.None;
@@ -303,13 +281,30 @@ namespace Stealth.EditorTools
             EditorUtility.SetDirty(data);
         }
 
-        /// <summary>A full-screen pass after post-processing that reads depth and normals (for outlines).</summary>
-        static void AddStyleFeature(Material mat) =>
-            AddFullScreenFeature("StyleScreen", mat, ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal);
+        /// <summary>Takes a renderer feature of ours off the PC renderer (and out of its asset), if it is there.</summary>
+        static void RemoveRendererFeature(string name)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(PcRendererPath);
+            if (data == null) return;
+            var so = new SerializedObject(data);
+            var list = so.FindProperty("m_RendererFeatures");
+            var map = so.FindProperty("m_RendererFeatureMap");
+            for (int i = list.arraySize - 1; i >= 0; i--)
+            {
+                if (list.GetArrayElementAtIndex(i).objectReferenceValue is not ScriptableRendererFeature f || f.name != name) continue;
+                list.GetArrayElementAtIndex(i).objectReferenceValue = null;
+                list.DeleteArrayElementAtIndex(i);
+                map.DeleteArrayElementAtIndex(i);
+                so.ApplyModifiedProperties();
+                AssetDatabase.RemoveObjectFromAsset(f);
+                UnityEngine.Object.DestroyImmediate(f, true);
+                so.Update();
+            }
+            EditorUtility.SetDirty(data);
+        }
 
         /// <summary>
-        /// FXAA after the style filter (same injection point, later in the list): the filter's outlines are drawn after
-        /// the camera's SMAA and would stay jagged.
+        /// FXAA over the finished picture, after post-processing (the "FXAA" and "temporal + FXAA" smoothing choices).
         /// </summary>
         static void AddFxaaFeature()
         {
@@ -476,31 +471,6 @@ namespace Stealth.EditorTools
         /// </summary>
         static IEnumerable<VisualStyle> StyleDefinitions()
         {
-            yield return Style("S06_Storybook", "Книжка-чертёж", "Blue Prince, Disco Elysium, The Wolf Among Us", // loc-ok
-                "Дом как иллюстрация из графического романа: арки и пилястры у дверей, кессонный потолок, панели, карнизы, паркет. " + // loc-ok
-                "Тонкий чернильный контур, серо-голубые стены и тёплые лампы.", // loc-ok
-                s =>
-                {
-                    var g = s.Grade;
-                    g.Exposure = 0.55f; g.Contrast = 6f; g.Saturation = 0f; g.BloomIntensity = 0.9f; g.Vignette = 0.25f;
-                    g.SplitShadows = C(0.42f, 0.48f, 0.58f); g.SplitHighlights = C(0.62f, 0.56f, 0.46f);
-                    var sc = s.Screen;
-                    sc.CelBands = 5f; sc.CelSoftness = 0.12f; sc.CelMix = 0.6f;
-                    sc.OutlineStrength = 0.85f; sc.OutlineWidth = 1f; sc.OutlineSurfaceTint = 0.2f; sc.OutlineColor = C(0.1f, 0.1f, 0.12f);
-                    sc.HatchStrength = 0.25f; sc.HatchSpacing = 4f; sc.HatchStart = 0.3f;
-                    sc.PaperGrain = 0.08f; sc.PaperTint = 0.15f; sc.PaperColor = C(1f, 0.97f, 0.9f);
-                    s.World.Ambient = C(0.12f, 0.13f, 0.15f);
-                    s.World.IndoorFog = C(0.16f, 0.18f, 0.22f); s.World.IndoorFogDensity = 0.03f;
-                    s.World.GasFog = C(0.6f, 0.64f, 0.68f);
-                    var geo = s.Geometry;
-                    geo.Family = ModelFamily.Clean;
-                    geo.WainscotHeight = 1f; geo.Crown = true; geo.Doors = DoorTrim.Arch;
-                    geo.Floor = K("Real_Herringbone"); geo.FloorTile = 1.2f; geo.Wall = K("Wall_PlasterPale"); geo.WallTile = 2f;
-                    geo.RoomFloors = StorybookRoomFloors();
-                    geo.RoomLooks = StorybookRoomLooks();
-                    geo.Trim = K("Trim_White"); geo.Panel = K("Panel_PaleBlue"); geo.Column = K("Trim_PaleBlue"); geo.Beam = K("Trim_White");
-                });
-
             // Sasha's style (merged from feature_visual_style_11_prototype), now the mood without the decay: the abandoned
             // station is a house of its own (HouseKind.Abandoned, Data/Styles/Houses) in every style; here every house keeps
             // its own look in realistic materials, each kind of room in its own finishes

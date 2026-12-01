@@ -98,13 +98,13 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ThePanelHasFiveTabsAndEveryItemUpgradeAndStyle()
+        public void ThePanelHasFourTabsAndEveryItemAndUpgrade()
         {
             var hud = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/UI/HUD.prefab");
             var panel = hud != null ? hud.GetComponentInChildren<CheatPanel>(true) : null;
             Assert.IsNotNull(panel, "the cheat panel is in the HUD");
             int tabs = System.Enum.GetValues(typeof(CheatPanel.Tab)).Length;
-            Assert.AreEqual(5, tabs);
+            Assert.AreEqual(4, tabs);
             Assert.AreEqual(tabs, panel.Tabs.Length);
             Assert.AreEqual(tabs, panel.Pages.Length);
             Assert.IsTrue(panel.Tabs.All(t => t != null) && panel.Pages.All(p => p != null));
@@ -128,11 +128,7 @@ namespace Stealth.Tests
             Assert.AreEqual(upgrades * (CarUpgrades.MaxLevelled + 1), panel.UpgradeLevels.Length, "a button for every level of every upgrade");
             Assert.IsTrue(panel.UpgradeLevels.All(b => b != null && b.transform.IsChildOf(panel.Pages[(int)CheatPanel.Tab.Car].transform)));
             Assert.IsTrue(panel.Houses.All(b => b.transform.IsChildOf(panel.Pages[(int)CheatPanel.Tab.Houses].transform)));
-            var styles = panel.Pages[(int)CheatPanel.Tab.Visual].GetComponent<StylePanel>();
-            Assert.IsNotNull(styles, "the style picker is the last page (no F8 panel of its own)");
-            Assert.IsNotNull(styles.List);
-            Assert.IsNotNull(styles.Template);
-            Assert.AreEqual(1, hud.GetComponentsInChildren<StylePanel>(true).Length);
+            Assert.AreEqual(4, panel.Pages.Length, "cheats, houses, items, car: no style tab (one style)");
         }
     }
 }

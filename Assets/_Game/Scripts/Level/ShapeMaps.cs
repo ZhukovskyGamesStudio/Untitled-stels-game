@@ -30,11 +30,16 @@ namespace Stealth.Level
         public static int ChannelOf(Renderer r) => r != null && s_Slices.TryGetValue(r, out var entry) ? entry.channel : 1;
 
         /// <summary>How many different slices the renderers now show (dev tooling: the scenario "texmem").</summary>
-        public static int SlicesInUse()
+        public static int SlicesInUse() => ShownSlices().Count;
+
+        static readonly HashSet<int> s_Shown = new();
+
+        /// <summary>The slices the renderers that are still there show (ShapeLibrary frees the arrays' slots of the others). Reused set.</summary>
+        public static HashSet<int> ShownSlices()
         {
-            var seen = new HashSet<int>();
-            foreach (var kv in s_Slices) if (kv.Key != null) seen.Add(kv.Value.slice);
-            return seen.Count;
+            s_Shown.Clear();
+            foreach (var kv in s_Slices) if (kv.Key != null) s_Shown.Add(kv.Value.slice);
+            return s_Shown;
         }
 
         /// <summary>A part by its name takes maps (pure): not what glows (Eye…) and not what is printed or shines through a picture.</summary>
@@ -103,7 +108,7 @@ namespace Stealth.Level
                     continue;
                 }
                 r.GetPropertyBlock(s_Block);
-                s_Block.SetFloat(SliceId, slice + 1); // (the slice + 1: zero, what a value lost on the way reads as, is "none")
+                s_Block.SetFloat(SliceId, ShapeLibrary.SlotFor(slice) + 1); // (its slot in the arrays + 1: zero, what a value lost on the way reads as, is "none")
                 s_Block.SetFloat(UvId, channel);
                 r.SetPropertyBlock(s_Block, i);
             }

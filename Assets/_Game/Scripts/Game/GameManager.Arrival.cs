@@ -101,6 +101,8 @@ namespace Stealth.Game
         /// <summary>Server: a house starts some other way (the cheat, a new run) — the arrival being built is dropped.</summary>
         void CancelArrival()
         {
+            m_AwaitingPeers = false;
+            m_ArrivalLayout = null;
             if (m_ArriveRoutine != null) StopCoroutine(m_ArriveRoutine);
             m_ArriveRoutine = null;
             m_Arriving = false;
@@ -137,6 +139,29 @@ namespace Stealth.Game
         /// Server, the house stands: when the car changes into the basement's approach and when it stops (the same place of
         /// the pattern in both tunnels, late enough for every peer to have built the house).
         /// </summary>
+        /// <summary>Server: the house stands on the server; the car arrives once every peer has built it too (<see cref="Arrival.PeersReady"/>).</summary>
+        bool m_AwaitingPeers;
+        LevelLayout m_ArrivalLayout;
+        double m_ArrivalBuiltAt;
+
+        /// <summary>Server, every frame of a drive whose house stands here: the car's arrival set once every peer has built it.</summary>
+        void UpdateArrivalServer()
+        {
+            if (!m_AwaitingPeers) return;
+            if (Phase != RunPhase.Playing) { m_AwaitingPeers = false; m_ArrivalLayout = null; return; } // (the run ended meanwhile)
+            double waited = Session.ServerTime - m_ArrivalBuiltAt;
+            s_Built.Clear();
+            foreach (var p in PlayerController.All) if (p != null) s_Built.Add(p.BuiltSeed);
+            if (!Arrival.PeersReady(Level.Seed, s_Built, waited)) return;
+            m_AwaitingPeers = false;
+            if (waited >= Arrival.MostPeerWait) Debug.LogWarning($"[Game] a peer has not built house {Level.Seed} after {waited:0} s: the car arrives all the same");
+            else if (waited > 1.0) Debug.Log($"[Game] every peer built the house {waited:0.0} s after the server");
+            ArriveCarServer(m_ArrivalLayout);
+            m_ArrivalLayout = null;
+        }
+
+        static readonly System.Collections.Generic.List<int> s_Built = new();
+
         void ArriveCarServer(LevelLayout layout)
         {
             if (DriveBranch < 0 || Car.Active == null)
@@ -232,7 +257,7 @@ namespace Stealth.Game
             bool spread = Application.isPlaying && DriveUntil > 0;
             if (!spread)
             {
-                var all = BuildLocalSteps(Level);
+                var all = BuildLocalSteps(Level, false);
                 while (all.MoveNext()) { }
                 return;
             }
@@ -242,7 +267,7 @@ namespace Stealth.Game
 
         IEnumerator BuildSpread(LevelInfo info)
         {
-            var steps = Timed(BuildLocalSteps(info), "the next house");
+            var steps = Timed(BuildLocalSteps(info, true), "the next house");
             while (steps.MoveNext()) yield return null;
             m_LocalBuild = null;
         }
@@ -284,6 +309,23 @@ namespace Stealth.Game
         public const float GiveUpWaiting = 15f;
         /// <summary>Seconds the other peers get to build the house after the server has.</summary>
         public const float ClientSlack = 2.5f;
+
+        /// <summary>
+        /// The longest the car drives on waiting for a peer that has not built the house yet (P27: a peer loads the house's
+        /// content first — a cold disk after a restart is slow). Past it the car arrives all the same.
+        /// </summary>
+        public const float MostPeerWait = 60f;
+
+        /// <summary>
+        /// Whether the car may change into the basement: every peer says it has built this house (<paramref name="built"/>:
+        /// each player's last built house seed), or the server has waited long enough (pure).
+        /// </summary>
+        public static bool PeersReady(int seed, System.Collections.Generic.IEnumerable<int> built, double waited)
+        {
+            if (waited >= MostPeerWait) return true;
+            foreach (int b in built) if (b != seed) return false;
+            return true;
+        }
 
         /// <summary>The earliest change into the basement: no sooner than the drive's own length, late enough for every peer to build the house.</summary>
         public static double SwapAt(double departed, double built, float driveTime) =>

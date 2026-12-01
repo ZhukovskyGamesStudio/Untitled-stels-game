@@ -1,13 +1,18 @@
+using System.Collections.Generic;
+using Unity.Loading;
 using UnityEngine;
 
 namespace Stealth.Level
 {
-    /// <summary>A furniture prefab of a kind (<see cref="LevelArt.RoomProps"/>).</summary>
+    /// <summary>
+    /// A furniture prefab of a kind (<see cref="LevelArt.RoomProps"/>), loaded only for a house that places it (P27: a
+    /// loadable reference, not a link — the themed rooms' pieces of every house kind are not all in memory at once).
+    /// </summary>
     [System.Serializable]
     public struct PropPrefab
     {
         public PropKind Kind;
-        public GameObject Prefab;
+        public Loadable<GameObject> Prefab;
     }
 
     /// <summary>
@@ -235,10 +240,89 @@ namespace Stealth.Level
             _ => RoomProp(kind),
         };
 
-        GameObject RoomProp(PropKind kind)
+        Loadable<GameObject> RoomLoadable(PropKind kind)
         {
             if (RoomProps != null) foreach (var p in RoomProps) if (p.Kind == kind) return p.Prefab;
             return null;
         }
+
+        /// <summary>The themed pieces this art holds loaded now (playing): what <see cref="LoadSteps"/> loaded, until released.</summary>
+        [System.NonSerialized] readonly HashSet<PropKind> m_Held = new();
+        [System.NonSerialized] readonly HashSet<PropKind> m_Wanted = new();
+        [System.NonSerialized] readonly HashSet<PropKind> m_Warned = new();
+
+        /// <summary>A play starts: nothing is held yet (the asset outlives a play in the editor, its loadables do not).</summary>
+        public void ForgetHeld()
+        {
+            m_Held.Clear();
+            m_Wanted.Clear();
+            m_Warned.Clear();
+        }
+
+        GameObject RoomProp(PropKind kind)
+        {
+            var l = RoomLoadable(kind);
+            if (l == null) return null;
+            if (l.Status == LoadableStatus.Loaded && l.Target != null) return l.Target;
+            // (outside play mode — tools, tests — on demand; playing, a piece the house's list missed: loaded now, all
+            // the same — never a hole in the room — and said, so the list can be put right)
+            if (Application.isPlaying)
+            {
+                if (m_Warned.Add(kind)) Debug.LogWarning($"[Content] {kind} was not loaded with the house ({l.Status}; HouseManifest missed it?): loaded now");
+                m_Held.Add(kind);
+                m_Wanted.Add(kind);
+            }
+            return l.Load();
+        }
+
+        /// <summary>
+        /// Loads the themed pieces of these kinds (the house's list: <see cref="HouseManifest.PropKinds"/>) before the
+        /// house is built. <paramref name="canWait"/>: the steps run over frames (the drive) — loaded asynchronously,
+        /// waiting a frame at a time; else in this frame (a house built at once: an async load could never finish).
+        /// </summary>
+        public IEnumerable<bool> LoadSteps(IEnumerable<PropKind> kinds, bool canWait)
+        {
+            if (!Application.isPlaying) yield break; // (outside play mode they load on demand)
+            m_Wanted.Clear();
+            foreach (var kind in kinds)
+            {
+                var l = RoomLoadable(kind);
+                if (l == null) continue; // (a common piece: always in, linked from here)
+                m_Wanted.Add(kind);
+                m_Held.Add(kind);
+                if (l.Status == LoadableStatus.Loaded || l.Status == LoadableStatus.Loading) continue; // (held from the house before)
+                if (canWait) _ = l.LoadAsync();
+                else l.Load();
+            }
+            if (!canWait) yield break;
+            while (true)
+            {
+                bool loading = false;
+                foreach (var kind in m_Wanted)
+                    if (RoomLoadable(kind)?.Status == LoadableStatus.Loading) { loading = true; break; }
+                if (!loading) yield break;
+                yield return true;
+            }
+        }
+
+        /// <summary>Lets go of the themed pieces the house now standing does not place (once the house before is gone).</summary>
+        public int ReleaseUnwanted()
+        {
+            int released = 0;
+            s_Drop.Clear();
+            foreach (var kind in m_Held) if (!m_Wanted.Contains(kind)) s_Drop.Add(kind);
+            foreach (var kind in s_Drop)
+            {
+                RoomLoadable(kind)?.Release();
+                m_Held.Remove(kind);
+                released++;
+            }
+            return released;
+        }
+
+        static readonly List<PropKind> s_Drop = new();
+
+        /// <summary>How many themed pieces are held loaded now (the scenario "texmem").</summary>
+        public int HeldCount => m_Held.Count;
     }
 }

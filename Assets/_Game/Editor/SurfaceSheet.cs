@@ -39,7 +39,7 @@ namespace Stealth.EditorTools
         public static void Render()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var config = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var config = GameConfig.Load().Styles;
             var style = config.Default;
             string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "surfaces");
             Directory.CreateDirectory(dir);
@@ -168,16 +168,18 @@ namespace Stealth.EditorTools
             var family = style.Geometry.Family;
             var house = look != null ? look.FurnitureFor(family) : ModelFamily.None;
             var f = house != ModelFamily.None ? house : family;
-            var meshes = config.Meshes.FirstOrDefault(m => m.Family == f);
+            var content = config.FamilyOf(f); // (loaded on demand: the editor)
+            var meshes = content != null ? content.Meshes : null;
             var own = config.StyleModels.Where(m => m.Style == style && m.Variant == -1).ToArray();
-            var mats = config.Materials.FirstOrDefault(m => m.Family == f);
+            var mats = content != null ? content.Materials : null;
+            var wears = content != null ? content.Wear : new WearVariants[0];
             var set = surfaces && look != null ? look.SurfacesFor(family) : null;
             bool opens = go.GetComponentInChildren<Storage>(true) != null;
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
             {
                 if (!r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
                 var mesh = mf.sharedMesh;
-                var replace = opens ? null : config.Props.FirstOrDefault(p => p.Family == f && p.Key == mesh);
+                var replace = opens ? null : content?.Props.FirstOrDefault(p => p.Key == mesh);
                 foreach (var m in own)
                 {
                     int i = house == ModelFamily.None ? System.Array.IndexOf(m.From, mesh) : -1;
@@ -194,13 +196,14 @@ namespace Stealth.EditorTools
                     if (set != null && set.TryGet(mesh, m, out var s)) return s;
                     int i = mats != null ? System.Array.IndexOf(mats.From, m) : -1;
                     var to = i >= 0 ? mats.To[i] : m;
-                    var wear = config.Wear.FirstOrDefault(v => v.From == to);
+                    var wear = wears.FirstOrDefault(v => v.From == to);
                     return wear != null ? wear.To[Mathf.Min(1, wear.To.Length - 1)] : to;
                 }).ToArray();
-                if (replace == null) continue;
+                var prefab = replace != null ? config.PrefabOf(replace) : null;
+                if (prefab == null) continue;
                 foreach (var o in mf.transform.parent.GetComponentsInChildren<MeshRenderer>(true))
                     if (replace.HideGlow || !o.name.StartsWith("Eye")) o.enabled = false;
-                var made = Object.Instantiate(replace.Prefab, mf.transform.parent);
+                var made = Object.Instantiate(prefab, mf.transform.parent);
                 made.transform.localPosition = replace.Position;
                 made.transform.localRotation = Quaternion.identity;
                 made.transform.localScale = replace.Scale;

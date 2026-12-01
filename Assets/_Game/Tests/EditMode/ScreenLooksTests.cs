@@ -117,8 +117,8 @@ namespace Stealth.Tests
         public void TheStylesOwnScreensTakeThePictureToo()
         {
             var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
-            var styles = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
-            var families = styles.Styles.Select(st => st.Geometry.Family).Concat(styles.Houses.Select(h => h.Furniture)).ToHashSet(); // (those the game shows)
+            var styles = GameConfig.Load().Styles;
+            var families = styles.Styles.Select(st => st.Geometry.Family).Concat(styles.AllLooks().Select(h => h.Furniture)).ToHashSet(); // (those the game shows)
             var dead = new List<string>();
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
             {
@@ -133,7 +133,7 @@ namespace Stealth.Tests
                         return ScreenFaces.Fit(m.vertices, m.triangles).Any(uv => uv.x > 0.95f && uv.y > 0.95f);
                     }
                     if (!Takes(mesh)) continue; // (little displays: lit as they are on every model)
-                    foreach (var set in styles.Meshes.Where(m => families.Contains(m.Family)))
+                    foreach (var set in styles.AllFamilies().Select(c => c.Meshes).Where(m => families.Contains(m.Family)))
                         for (int i = 0; i < set.From.Length; i++)
                             if (set.From[i] == mesh && set.To[i] != null && !Takes(set.To[i])) dead.Add($"{kind} in {set.Family}");
                     foreach (var set in styles.StyleModels.Where(m => styles.Styles.Contains(m.Style)))
@@ -150,18 +150,18 @@ namespace Stealth.Tests
             // a piece replaced as a whole: its glowing parts stay only where the stand-in has no screen of its own, and then
             // only a lamp's bulb — never a screen's sheet in the air
             var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
-            var styles = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var styles = GameConfig.Load().Styles;
             var left = new List<string>();
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
             {
                 var prefab = art.Prop(kind);
                 if (prefab == null || prefab.GetComponentInChildren<Stealth.Items.Storage>(true) != null) continue;
                 var meshes = prefab.GetComponentsInChildren<MeshFilter>(true).Select(f => f.sharedMesh).ToHashSet();
-                foreach (var p in styles.Props.Where(p => p.Family is ModelFamily.Realistic or ModelFamily.Derelict && !p.HideGlow && meshes.Contains(p.Key)))
+                foreach (var p in styles.AllFamilies().SelectMany(c => c.Props).Where(p => p.Family is ModelFamily.Realistic or ModelFamily.Derelict && !p.HideGlow && meshes.Contains(p.Key)))
                     foreach (var r in prefab.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("Eye") && r.sharedMaterial == art.Screens[0]))
                     {
                         // is it inside (or on) the stand-in?
-                        var stand = p.Prefab.GetComponentsInChildren<MeshFilter>(true);
+                        var stand = styles.PrefabOf(p).GetComponentsInChildren<MeshFilter>(true);
                         bool any = false;
                         var b = new Bounds();
                         foreach (var f in stand)
@@ -242,7 +242,7 @@ namespace Stealth.Tests
             Assert.Less((sat - head).magnitude, 0.4f, "but by the head, not where a standing one's eyes would be");
             // each person's own view is his own body without its head: the head's skin is a part of its own, or (an older
             // person, head and hands in one part) a copy of the skin without the head stands in; no arm is made for the view
-            foreach (var human in Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans)
+            foreach (var human in GameConfig.Load().Styles.PlayerHumans)
             {
                 var rig = human.GetComponent<HumanRig>();
                 Assert.IsNotNull(rig.Skin, human.name);
@@ -273,11 +273,11 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheGameKeepsTwoStyles()
+        public void TheGameKeepsOneStyle()
         {
             var config = AssetDatabase.LoadAssetAtPath<StyleConfig>("Assets/_Game/Data/Styles/Styles.asset");
             Assert.IsNotNull(config);
-            CollectionAssert.AreEquivalent(new[] { "S06_Storybook", "S16_Derelict" }, config.Styles.Select(s => s.name).ToArray());
+            CollectionAssert.AreEquivalent(new[] { "S16_Derelict" }, config.Styles.Select(s => s.name).ToArray(), "the quiet facility only (the storybook removed 2026-11-30)");
             Assert.AreEqual("S16_Derelict", config.Default.name);
             // a dark room is dark: the house-wide fill is small, the lamps light their own rooms
             var quiet = config.Styles.First(s => s.name == "S16_Derelict");

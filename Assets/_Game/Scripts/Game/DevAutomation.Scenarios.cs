@@ -32,6 +32,9 @@ namespace Stealth.Game
             m_Scenarios["gallery"] = GalleryScenario;
             m_Scenarios["lamps"] = LampsScenario;
             m_Scenarios["texmem"] = TexMemScenario;
+            m_Scenarios["content"] = ContentScenario;
+            m_Scenarios["houses"] = HousesScenario;
+            m_Scenarios["outside"] = OutsideScenario;
             m_Scenarios["lasers"] = LasersScenario;
             m_Scenarios["radio"] = RadioScenario;
             m_Scenarios["hack"] = HackScenario;
@@ -42,7 +45,6 @@ namespace Stealth.Game
             m_Scenarios["runthrough"] = RunThroughScenario;
             m_Scenarios["newbots"] = NewBotsScenario;
             m_Scenarios["fog"] = FogScenario;
-            m_Scenarios["styles"] = StylesScenario;
             m_Scenarios["map"] = MapScenario;
             m_Scenarios["sewer"] = SewerScenario;
             m_Scenarios["legs"] = LegsScenario;

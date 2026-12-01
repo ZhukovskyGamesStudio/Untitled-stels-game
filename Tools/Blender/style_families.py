@@ -34,7 +34,7 @@ import robots as r  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ROOT = argv[0] if argv else os.path.join(os.getcwd(), "Assets", "_Game", "Art", "Models")
-FAMILIES = argv[1:] or ["lowpoly", "toy", "lofi", "clean", "realistic", "derelict"]
+FAMILIES = argv[1:] or ["realistic", "derelict"]  # (lowpoly, toy, lofi and clean went with the storybook, 2026-11-30)
 
 orig_box, orig_cyl, orig_sphere, orig_merge = g.box, g.cylinder, g.sphere, g.merge
 family = None

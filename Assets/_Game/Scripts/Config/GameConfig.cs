@@ -4,13 +4,27 @@ using UnityEngine;
 namespace Stealth.Configs
 {
     /// <summary>
-    /// Root of the tuning: points to the configs the game reads (Resources/GameConfig.asset, so it is found in every
-    /// build without scene references). Swap a config here to try another balance.
+    /// Root of the tuning: points to the configs the game reads (Data/Config/GameConfig.asset, reached through the
+    /// game's content root — <see cref="Stealth.Game.GameRoot"/>, P27). Swap a config here to try another balance.
     /// </summary>
     [CreateAssetMenu(menuName = "Stealth/Config/Game Config", fileName = "GameConfig")]
     public class GameConfig : ScriptableObject
     {
-        public const string ResourcePath = "GameConfig";
+        /// <summary>The game's tuning root (the content root's; in the editor, the project's): null if there is none.</summary>
+        public static GameConfig Load()
+        {
+            var root = Stealth.Game.GameContent.Root<Stealth.Game.GameRoot>();
+            if (root != null && root.Config != null) return root.Config;
+#if UNITY_EDITOR
+            // (the editor before the content root is built: the asset itself)
+            return UnityEditor.AssetDatabase.LoadAssetAtPath<GameConfig>(AssetPath);
+#else
+            return null;
+#endif
+        }
+
+        /// <summary>Where the tuning root lives in the project.</summary>
+        public const string AssetPath = "Assets/_Game/Data/Config/GameConfig.asset";
 
         public PlayerConfig Player;
         public RunConfig Run;
@@ -25,7 +39,7 @@ namespace Stealth.Configs
     }
 
     /// <summary>
-    /// Read access to the tuning: <c>Tuning.Player.Movement.WalkSpeed</c>. Loads Resources/GameConfig once; a missing
+    /// Read access to the tuning: <c>Tuning.Player.Movement.WalkSpeed</c>. Loads the game config once (<see cref="GameConfig.Load"/>: the content root); a missing
     /// asset or entry falls back to the defaults in code (tests, a fresh checkout before the assets are built).
     /// </summary>
     public static class Tuning
@@ -62,8 +76,8 @@ namespace Stealth.Configs
             {
                 if (s_Loaded) return s_Root;
                 s_Loaded = true;
-                s_Root = Resources.Load<GameConfig>(GameConfig.ResourcePath);
-                if (s_Root == null) Debug.LogWarning("[Tuning] Resources/GameConfig not found — using defaults from code");
+                s_Root = GameConfig.Load();
+                if (s_Root == null) Debug.LogWarning("[Tuning] no GameConfig in the game's content — using defaults from code");
                 return s_Root;
             }
         }
@@ -75,10 +89,7 @@ namespace Stealth.Configs
             return fallback;
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void OnGameStart() => Apply();
-
-        /// <summary>Applies the global parts of the tuning (item colours and values). Called before the scene loads.</summary>
+        /// <summary>Applies the global parts of the tuning (item colours and values). Called by Boot once the game's content is in.</summary>
         public static void Apply()
         {
             ItemCatalog.Configure(Items.Colors, Items.PointsPerCell);
@@ -86,7 +97,7 @@ namespace Stealth.Configs
             ItemCatalog.ConfigureLoot(Level.Loot.Table);
         }
 
-        /// <summary>Use another root (tests, A/B balance); null returns to Resources/GameConfig.</summary>
+        /// <summary>Use another root (tests, A/B balance); null returns to the game config (<see cref="GameConfig.Load"/>).</summary>
         public static void Use(GameConfig root)
         {
             s_Root = root;

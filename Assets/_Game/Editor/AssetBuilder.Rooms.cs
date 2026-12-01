@@ -264,9 +264,12 @@ namespace Stealth.EditorTools
                     if (FurnitureLamps.TryGetValue(kind, out var lamp)) FurnitureLamp(go, lamp);
                     return go;
                 });
-                list.Add(new PropPrefab { Kind = kind, Prefab = prefab });
+                var id = LoadableObjectIdEditorUtility.CreateLoadableObjectId(prefab);
+                list.Add(new PropPrefab { Kind = kind, Prefab = new Unity.Loading.Loadable<GameObject>(in id) });
             }
-            if (art.RoomProps != null && art.RoomProps.Length == list.Count && art.RoomProps.Zip(list, (a, b) => a.Kind == b.Kind && a.Prefab == b.Prefab).All(x => x)) return;
+            // (loadable, P27: a house loads only the pieces it places)
+            static Object Of(PropPrefab p) => p.Prefab != null ? LoadableObjectIdEditorUtility.LoadableObjectIdToObject(p.Prefab.LoadableObjectId) : null;
+            if (art.RoomProps != null && art.RoomProps.Length == list.Count && art.RoomProps.Zip(list, (a, b) => a.Kind == b.Kind && Of(a) == Of(b) && Of(a) != null).All(x => x)) return;
             art.RoomProps = list.ToArray();
             EditorUtility.SetDirty(art);
         }
@@ -340,34 +343,6 @@ namespace Stealth.EditorTools
             dryer.Sound = sound;
             dryer.Led = go.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Eye"));
             if (dryer.Led != null) dryer.Led.enabled = false;
-        }
-
-        /// <summary>
-        /// Walls and ceilings of the themed rooms in the storybook style (Blue Prince): tiles to head height where water is,
-        /// padding and bare concrete in the gym, white paint and acoustic tiles where people work with machines and medicine,
-        /// brick in the game room, damask in the library; plain rooms have no panels and chair rail.
-        /// </summary>
-        static RoomLook[] StorybookRoomLooks()
-        {
-            RoomLook R(RoomType room, string wall, float wallTile, string lower, float lowerHeight, bool plain, string ceiling, float ceilingTile) => new()
-            {
-                Room = room, Wall = wall != null ? K(wall) : null, WallTile = wallTile, Lower = lower != null ? K(lower) : null, LowerTile = 1f,
-                LowerHeight = lowerHeight, Plain = plain, Ceiling = ceiling != null ? K(ceiling) : null, CeilingTile = ceilingTile,
-            };
-            return new[]
-            {
-                R(RoomType.Restroom, "Wall_PaintWhite", 2f, "Wall_TilesWhite", 2.0f, true, "Ceiling_Acoustic", 1.2f),
-                R(RoomType.LockerRoom, "Wall_PlasterPale", 2f, "Wall_TilesMint", 1.6f, true, "Ceiling_Acoustic", 1.2f),
-                R(RoomType.Kitchen, "Wall_PlasterWarm", 2f, "Wall_TilesCream", 1.4f, true, "Ceiling_Plain", 2f),
-                R(RoomType.Gym, "Wall_Concrete", 3f, "Wall_Padding", 1.2f, true, "Ceiling_Concrete", 3f),
-                R(RoomType.Infirmary, "Wall_PaintWhite", 2f, "Wall_TilesWhite", 1.2f, true, "Ceiling_Acoustic", 1.2f),
-                R(RoomType.Lab, "Wall_PaintWhite", 2f, null, 0f, true, "Ceiling_Acoustic", 1.2f),
-                R(RoomType.Server, "Wall_Panels", 2f, null, 0f, true, "Ceiling_Acoustic", 1.2f),
-                R(RoomType.Storage, "Wall_Concrete", 3f, null, 0f, true, "Ceiling_Concrete", 3f),
-                R(RoomType.Studio, "Wall_Boards", 2f, null, 0f, true, null, 0f),
-                R(RoomType.GameRoom, "Wall_Brick", 2f, null, 0f, true, null, 0f),
-                R(RoomType.Library, "Wall_Damask", 1.5f, null, 0f, false, null, 0f),
-            };
         }
 
         /// <summary>
@@ -465,26 +440,5 @@ namespace Stealth.EditorTools
         /// <summary>Floors of the realistic facility style's rooms, one for each look (<see cref="RealisticRooms"/>).</summary>
         static RoomFloor[] RealisticRoomFloors() => RealisticRooms().Select(r => r.floor).ToArray();
 
-        /// <summary>Floors of the themed rooms in the storybook style (Blue Prince): tiles where water is, rubber, carpet, lino.</summary>
-        static RoomFloor[] StorybookRoomFloors()
-        {
-            RoomFloor F(RoomType room, string mat, float tile) => new() { Room = room, Material = K(mat), Tile = tile };
-            return new[]
-            {
-                F(RoomType.Kitchen, "Floor_Checker", 1.2f),
-                F(RoomType.Restroom, "Floor_SmallTiles", 1f),
-                F(RoomType.LockerRoom, "Floor_SmallTiles", 1f),
-                F(RoomType.Gym, "Floor_Rubber", 1f),
-                F(RoomType.Library, "Floor_CarpetGreen", 1f),
-                F(RoomType.NapRoom, "Floor_CarpetBlue", 1f),
-                F(RoomType.Studio, "Floor_CarpetCharcoal", 1f),
-                F(RoomType.GameRoom, "Floor_CarpetRed", 1f),
-                F(RoomType.Infirmary, "Floor_Lino", 1.2f),
-                F(RoomType.Lab, "Floor_Lino", 1.2f),
-                F(RoomType.Server, "Floor_Lino", 1.2f),
-                F(RoomType.CopyRoom, "Floor_CarpetCharcoal", 1f),
-                F(RoomType.ControlRoom, "Floor_CarpetCharcoal", 1f),
-            };
-        }
     }
 }

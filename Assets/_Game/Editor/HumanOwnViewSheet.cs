@@ -30,7 +30,7 @@ namespace Stealth.EditorTools
         public static void Render()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var humans = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans;
+            var humans = GameConfig.Load().Styles.PlayerHumans;
             var visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
             var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab").GetComponent<PlayerController>();
             string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "poses", "_own");

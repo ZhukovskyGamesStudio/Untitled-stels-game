@@ -199,7 +199,7 @@ namespace Stealth.Tests
             Assert.AreEqual(StepSurface.Concrete, StepSurfaces.OfMaterial(null));
             Assert.AreEqual(StepSurface.Metal, StepSurfaces.OfStairs(StairStyle.Steel));
             // the styles' floors: only a bare slab is concrete by default
-            var styles = Resources.Load<Configs.GameConfig>(Configs.GameConfig.ResourcePath).Styles.Styles;
+            var styles = Configs.GameConfig.Load().Styles.Styles;
             foreach (var style in styles)
                 foreach (var f in style.Geometry.RoomFloors)
                     if (f.Material != null && !f.Material.name.Contains("Concrete"))

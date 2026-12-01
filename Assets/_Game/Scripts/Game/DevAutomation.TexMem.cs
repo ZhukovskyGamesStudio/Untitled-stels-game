@@ -14,9 +14,22 @@ namespace Stealth.Game
         /// </summary>
         IEnumerator TexMemScenario()
         {
+            float readyAt = Time.realtimeSinceStartup; // (the scenario starts once the house stands: the start up to here)
             yield return new WaitForSeconds(12f); // (the house built, its pictures taken)
+            // the baseline of per-house loading (P27): what the game holds besides textures, and how long the start took
+            using (var gfx = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "Gfx Used Memory"))
+            {
+                yield return null;
+                long Sum<T>() where T : Object => Resources.FindObjectsOfTypeAll<T>().Sum(o => Profiler.GetRuntimeMemorySizeLong(o));
+                int Count<T>() where T : Object => Resources.FindObjectsOfTypeAll<T>().Length;
+                Log($"texmem: baseline house {Stealth.Level.ActiveLevel.Layout?.Kind} — ready {readyAt:0.0} s after start; memory reserved {Profiler.GetTotalReservedMemoryLong() / 1048576} MB, " +
+                    $"allocated {Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB, mono {Profiler.GetMonoUsedSizeLong() / 1048576} MB, gfx {(gfx.Valid ? gfx.LastValue / 1048576 : -1)} MB; " +
+                    $"textures {Sum<Texture>() / 1048576} MB ({Count<Texture>()}), meshes {Sum<Mesh>() / 1048576} MB ({Count<Mesh>()}), audio {Sum<AudioClip>() / 1048576} MB ({Count<AudioClip>()}), " +
+                    $"materials {Count<Material>()}, shaders {Count<Shader>()}, game objects {Count<GameObject>()}");
+            }
             Log($"texmem: texture size {Stealth.Player.GameSettings.TextureSize}, mip limit {QualitySettings.globalTextureMipmapLimit}, streaming {QualitySettings.streamingMipmapsActive} (budget {QualitySettings.streamingMipmapsMemoryBudget} MB)");
-            Log($"texmem: model map slices shown now {Stealth.Level.ShapeMaps.SlicesInUse()} of {(Shader.GetGlobalTexture("_ShapeNormals") is Texture2DArray arr ? arr.depth : 0)}");
+            var (used, ready, capacity) = Stealth.Level.ShapeLibrary.SlotStats();
+            Log($"texmem: model map slices shown now {Stealth.Level.ShapeMaps.SlicesInUse()}; slots {used} used, {ready} loaded, arrays of {capacity} (library {(Shader.GetGlobalTexture("_ShapeNormals") is Texture2DArray arr ? arr.depth : 0)} deep)");
             var all = Resources.FindObjectsOfTypeAll<Texture>().Select(t => (t, bytes: Profiler.GetRuntimeMemorySizeLong(t))).ToList();
             foreach (var g in all.GroupBy(x => x.t.GetType().Name).OrderByDescending(g => g.Sum(x => x.bytes)))
                 Log($"texmem: {g.Key}: {g.Count()} textures, {g.Sum(x => x.bytes) / 1048576} MB");
@@ -24,6 +37,12 @@ namespace Stealth.Game
             Log($"texmem: Texture2D streaming {t2.Count(x => ((Texture2D)x.t).streamingMipmaps)} of {t2.Count}, {t2.Where(x => ((Texture2D)x.t).streamingMipmaps).Sum(x => x.bytes) / 1048576} MB");
             foreach (var g in t2.GroupBy(x => $"{x.t.width}x{x.t.height} {((Texture2D)x.t).format}").OrderByDescending(g => g.Sum(x => x.bytes)).Take(12))
                 Log($"texmem: size {g.Key}: {g.Count()} textures, {g.Sum(x => x.bytes) / 1048576} MB");
+            // meshes (P27 step 4): made here (merged per house, city, generated) or loaded; readable (a copy in system memory too) or not
+            var meshes = Resources.FindObjectsOfTypeAll<Mesh>().Select(m => (m, bytes: Profiler.GetRuntimeMemorySizeLong(m))).ToList();
+            foreach (var g in meshes.GroupBy(x => (made: x.m.hideFlags != HideFlags.None || string.IsNullOrEmpty(x.m.name), x.m.isReadable)).OrderByDescending(g => g.Sum(x => x.bytes)))
+                Log($"texmem: meshes {(g.Key.made ? "made at run time" : "loaded")}, {(g.Key.isReadable ? "readable" : "not readable")}: {g.Count()}, {g.Sum(x => x.bytes) / 1048576} MB");
+            foreach (var (m, bytes) in meshes.OrderByDescending(x => x.bytes).Take(25))
+                Log($"texmem: mesh {bytes / 1048576.0:0.0} MB '{m.name}' {m.vertexCount} verts{(m.isReadable ? " readable" : "")}{(m.hideFlags != HideFlags.None ? " flags " + m.hideFlags : "")}");
             foreach (var (t, bytes) in all.OrderByDescending(x => x.bytes).Take(40))
                 Log($"texmem: {bytes / 1048576.0:0.0} MB {t.GetType().Name} '{t.name}' {t.width}x{t.height} mips {t.mipmapCount}{(t is Texture2D d && d.streamingMipmaps ? " streams" : "")}");
         }

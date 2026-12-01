@@ -48,7 +48,7 @@ Unity триангулирует сам) и `no material` (материалы п
 ### Много моделей сразу
 
 ```bash
-"$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/audit_models.py -- <scratchpad>/audit.md Assets/_Game/Art/Models/Styles/Lofi --json <scratchpad>/audit.json
+"$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/audit_models.py -- <scratchpad>/audit.md Assets/_Game/Art/Models/Styles/Realistic --json <scratchpad>/audit.json
 "$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/review.py -- <scratchpad>/lineup.png Assets/_Game/Art/Models/Styles/PerStyle/S13_Comic/robot_*.fbx --lineup 4 --no-check
 ```
 `audit_models` — 70 моделей за секунды; мебель, предметы и уровень проверяются с полом как опорой (`review.check floor=True`),
@@ -103,12 +103,10 @@ Unity триангулирует сам) и `no material` (материалы п
 - **Читаемость на 64 px**: силуэт головы, плеч, ног и главный светящийся элемент должны угадываться на миниатюре.
 - **Детали — на плоских участках.** Над скруглением болт/решётка повисают (DETACHED).
 - **Детали входят друг в друга на 1–3 см, а не касаются.** Стык «грань в грань» в базовой модели разваливается в семействах
-  стилей: lowpoly сужает коробки, toy/clean/realistic снимают фаски с рёбер, realistic утапливает панели, lofi сдвигает всё на
-  сетку 2 см, derelict гнёт и мнёт. `meshfix` притягивает куски до 7 см, но зазор — ошибка модели, а не повод для починки.
+  стилей: realistic снимает фаски с рёбер и утапливает панели, derelict гнёт и мнёт (семейства lowpoly, toy, clean, lofi
+  убраны 2026-11-30). `meshfix` притягивает куски до 7 см, но зазор — ошибка модели, а не повод для починки.
 - **Стоящее на полу не двигается.** Ступня, колесо, гусеница: если они отстают, к ним опускается корпус (`meshfix`), иначе робот
   ходил бы по воздуху. Ногу тяни до самого ботинка (`limb` до z ≈ 0.04, а не 0.1).
-- **В lofi ничего тоньше клетки сетки (2 см)** — тоньше схлопнется в ноль; `style_families` утолщает коробки и цилиндры, но
-  в `players.py` (`limb` 7 мм) и в стилях бестиария следи сам.
 - **Люди не похожи на роботов.** Шары в плечах, коленях и кистях делают персонажа манекеном: людям — рукава, варежки, ботинки;
   шарниры — роботам.
 - **Детали перекрываются объёмом, а не гранью.** Два торца в одной плоскости (дно шеи и дно воротника, верх ремня и верх таза,

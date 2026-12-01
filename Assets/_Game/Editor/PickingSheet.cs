@@ -25,7 +25,7 @@ namespace Stealth.EditorTools
         public static void Render()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var config = Resources.Load<GameConfig>(GameConfig.ResourcePath);
+            var config = GameConfig.Load();
             var humans = config.Styles.PlayerHumans.Where(h => h != null).Take(4).ToArray();
             string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "picking");
             Directory.CreateDirectory(dir);

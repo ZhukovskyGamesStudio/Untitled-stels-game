@@ -602,8 +602,8 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The F4 cheat panel: its own canvas with a raycaster (the HUD takes no clicks), hidden until opened; five tabs along
-        /// the top, a page each (<see cref="CheatPanel.Tab"/>): the cheats, the locations, the items, the car, the visual style.
+        /// The F4 cheat panel: its own canvas with a raycaster (the HUD takes no clicks), hidden until opened; four tabs along
+        /// the top, a page each (<see cref="CheatPanel.Tab"/>): the cheats, the locations, the items, the car.
         /// </summary>
         static void BuildCheatPanel(UiElements e, Transform content)
         {
@@ -622,7 +622,7 @@ namespace Stealth.EditorTools
             row.spacing = 8;
             row.childControlWidth = row.childControlHeight = true;
             row.childForceExpandWidth = row.childForceExpandHeight = true;
-            var tabKeys = new[] { "cheats.tab_cheats", "cheats.tab_houses", "cheats.tab_items", "cheats.tab_car", "cheats.tab_visual" };
+            var tabKeys = new[] { "cheats.tab_cheats", "cheats.tab_houses", "cheats.tab_items", "cheats.tab_car" };
             if (tabKeys.Length != System.Enum.GetValues(typeof(CheatPanel.Tab)).Length) throw new System.InvalidOperationException("CheatPanel: a label per tab");
             panel.Tabs = tabKeys.Select((k, i) => ButtonIn(e, tabs, "Tab" + (CheatPanel.Tab)i, L(k), 36)).ToArray();
             RuleLine(root, TopCenter, TopCenter, new Vector2(0, -64), 900, UiPalette.Ink, 2f);
@@ -690,13 +690,6 @@ namespace Stealth.EditorTools
                 }
                 panel.UpgradeRows[(int)u] = line.gameObject;
             }
-
-            // 5: the visual style (the page makes a button per style from the template)
-            var styles = pages[4].gameObject.AddComponent<StylePanel>();
-            styles.List = CheatGrid(pages[4], "List", Vector2.zero, new Vector2(900, 488), new Vector2(288, 36), 3);
-            styles.Template = Instance<Button>(e.Button, pages[4], "Template");
-            SetText(styles.Template.GetComponentInChildren<Text>(), "");
-            styles.Template.gameObject.SetActive(false);
 
             for (int i = 1; i < pages.Length; i++) pages[i].gameObject.SetActive(false);
             root.gameObject.SetActive(false);

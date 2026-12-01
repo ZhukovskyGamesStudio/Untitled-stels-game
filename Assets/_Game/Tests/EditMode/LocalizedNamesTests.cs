@@ -63,7 +63,7 @@ namespace Stealth.Tests
         [Test]
         public void EveryLootColourDepartmentAndLightLevelHasAName()
         {
-            var colors = Resources.Load<GameConfig>(GameConfig.ResourcePath)?.Items?.Colors ?? ItemCatalog.DefaultColors();
+            var colors = GameConfig.Load()?.Items?.Colors ?? ItemCatalog.DefaultColors();
             for (int i = 0; i < colors.Length; i++) AssertKey(ItemCatalog.ColorKey(i));
             for (int i = 0; i < Enum.GetValues(typeof(Department)).Length; i++) AssertKey("department." + i);
             for (int i = 0; i < 4; i++) AssertKey("light." + i);
@@ -73,7 +73,7 @@ namespace Stealth.Tests
         [Test]
         public void EveryVisualStyleHasAName()
         {
-            var root = Resources.Load<GameConfig>(GameConfig.ResourcePath);
+            var root = GameConfig.Load();
             Assert.IsNotNull(root?.Styles);
             foreach (var style in root.Styles.Styles.Where(s => s != null))
                 AssertKey(VisualStyles.TitleKey(style));

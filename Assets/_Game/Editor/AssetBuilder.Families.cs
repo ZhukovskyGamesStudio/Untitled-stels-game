@@ -374,7 +374,7 @@ namespace Stealth.EditorTools
             var sets = new List<MaterialVariants>();
             foreach (ModelFamily f in System.Enum.GetValues(typeof(ModelFamily)))
             {
-                if (f == ModelFamily.None) continue;
+                if (!ModelFamilies.InUse(f) || f == ModelFamily.None) continue;
                 var to = new List<Material>();
                 // the items are made of something only among scanned surfaces; elsewhere they stay as painted
                 var here = f == ModelFamily.Realistic ? originals.Concat(items).ToArray() : originals;
@@ -475,26 +475,6 @@ namespace Stealth.EditorTools
             var c = o.GetColor("_BaseColor");
             switch (f)
             {
-                case ModelFamily.Lowpoly:
-                    m.SetColor("_BaseColor", Saturate(c, 1.2f, 1.05f));
-                    m.SetFloat("_Smoothness", 0.02f);
-                    m.SetFloat("_Metallic", 0f);
-                    break;
-                case ModelFamily.Toy:
-                    m.SetColor("_BaseColor", Saturate(c, 1.35f, 1.08f));
-                    m.SetFloat("_Smoothness", 0.8f);
-                    m.SetFloat("_Metallic", 0f);
-                    break;
-                case ModelFamily.Clean:
-                    m.SetFloat("_Smoothness", 0.12f);
-                    m.SetFloat("_Metallic", 0f);
-                    break;
-                case ModelFamily.Lofi:
-                    if (structure || player) break;
-                    string px = wood ? "dark_wood" : fabric ? "dirty_carpet" : pot ? "concrete_floor_worn_001" : metal ? "metal_plate"
-                              : painted ? "green_metal_rust" : "painted_metal_shutter";
-                    SetPixel(m, px, c * 1.35f);
-                    break;
                 case ModelFamily.Realistic:
                     if (structure) break;
                     if (player) { m.SetFloat("_Smoothness", 0.35f); break; }
@@ -617,7 +597,7 @@ namespace Stealth.EditorTools
                 var key = ourMeshes.FirstOrDefault(m => m.name == "Body") ?? ourMeshes.FirstOrDefault();
                 if (key == null) continue;
                 var pos = new Vector3(ob.center.x - nb.center.x * s.x, ob.min.y - nb.min.y * s.y, ob.center.z - nb.center.z * s.z);
-                list.Add(new PropReplacement { Family = ModelFamily.Realistic, Key = key, Prefab = prefab, Position = pos, Scale = s, HideGlow = ownScreen });
+                list.Add(new PropReplacement { Family = ModelFamily.Realistic, Key = key, Prefab = LoadableOf(prefab), Position = pos, Scale = s, HideGlow = ownScreen });
             }
             AssetDatabase.SaveAssets();
             return list.ToArray();
@@ -667,7 +647,7 @@ namespace Stealth.EditorTools
                 var s = new Vector3(Mathf.Min(1.05f, ob.size.x / nb.size.x), sy, Mathf.Min(1.05f, ob.size.z / nb.size.z));
                 var pos = new Vector3(ob.center.x - nb.center.x * s.x, ob.min.y - nb.min.y * s.y, ob.center.z - nb.center.z * s.z);
                 bool ownScreens = prefab.GetComponentsInChildren<MeshRenderer>(true).Any(r => r.name.StartsWith("Screen") || r.name.StartsWith("Glass"));
-                list.Add(new PropReplacement { Family = ModelFamily.Derelict, Key = key, Prefab = prefab, Position = pos, Scale = s, HideGlow = ownScreens });
+                list.Add(new PropReplacement { Family = ModelFamily.Derelict, Key = key, Prefab = LoadableOf(prefab), Position = pos, Scale = s, HideGlow = ownScreens });
             }
             AssetDatabase.SaveAssets();
             return list;

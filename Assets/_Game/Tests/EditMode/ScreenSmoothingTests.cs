@@ -34,12 +34,6 @@ namespace Stealth.Tests
                 Assert.AreEqual(CameraSmoothing.Smaa, SmoothingRules.Camera(choice, false), $"{choice}");
                 Assert.IsTrue(SmoothingRules.FinalPass(choice, false), $"{choice}: the ink lines are drawn after the camera's own smoothing");
             }
-            Assert.IsTrue(ScreenSmoothing.TemporalFits(null));
-            Assert.IsTrue(ScreenSmoothing.TemporalFits(new StyleScreen()));
-            Assert.IsFalse(ScreenSmoothing.TemporalFits(new StyleScreen { OutlineStrength = 0.6f }), "outlines come from the frame's depth: they would tremble");
-            Assert.IsFalse(ScreenSmoothing.TemporalFits(new StyleScreen { HatchStrength = 0.4f }));
-            Assert.IsFalse(ScreenSmoothing.TemporalFits(new StyleScreen { PixelSize = 3f }));
-            Assert.IsFalse(ScreenSmoothing.TemporalFits(new StyleScreen { OneBit = true }));
         }
 
         [Test]
@@ -128,7 +122,7 @@ namespace Stealth.Tests
         [Test]
         public void TheDefaultStyleRemembersTheLookItHadBefore()
         {
-            var style = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.Default;
+            var style = GameConfig.Load().Styles.Default;
             Assert.IsTrue(style.Old.Has, $"{style.name}: \"old style\" in the settings would change nothing");
             Assert.AreNotEqual(style.Grade.Tonemap, style.Old.Tonemap);
             Assert.AreEqual(0f, style.Old.LampPool, "the old lamps lit their rooms evenly");

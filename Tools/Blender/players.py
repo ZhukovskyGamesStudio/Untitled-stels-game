@@ -236,8 +236,6 @@ def visor_band(p):
 # --------------------------------------------------------------------------- the styles
 
 PLANS = {
-    "S06_Storybook": ("clean", Plan(hip=0.95, leg_r=0.06, torso=(0.36, 0.22), top=1.45, shoulder_x=0.22, arm_r=0.045, head_r=0.12,
-                                    head_z=1.62, seg=20, taper=1.12)),
     # real adult proportions (1.75 m, head 1/7.5 of the height); the stand-in until the rigged human replaces it
     "S16_Derelict": ("realistic", Plan(hip=0.92, leg_r=0.068, torso=(0.4, 0.23), top=1.44, shoulder_x=0.23, arm_r=0.048, arm_len=0.64,
                                        head_r=0.108, head_z=1.63, hand_r=0.045, foot=(0.1, 0.27, 0.07), seg=24, taper=1.12,

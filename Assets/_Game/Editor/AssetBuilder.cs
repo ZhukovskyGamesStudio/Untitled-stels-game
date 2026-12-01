@@ -18,7 +18,7 @@ namespace Stealth.EditorTools
     ///  * <b>overwrite</b> ("Stealth / Rebuild All Assets", batch flag -force): everything is regenerated
     ///    in place (GUIDs and network hashes are preserved because paths do not change).
     ///
-    /// Tuning assets (Data/Config, …Config.asset next to robot / device prefabs, Resources/GameConfig) are only ever created, never overwritten —
+    /// Tuning assets (Data/Config, …Config.asset next to robot / device prefabs, Data/Config/GameConfig) are only ever created, never overwritten —
     /// even with -force: they hold hand-tuned balance.
     ///
     /// Batch: Unity -batchmode -executeMethod Stealth.EditorTools.AssetBuilder.BuildAllBatch [-force]
@@ -102,6 +102,7 @@ namespace Stealth.EditorTools
                 var ui = BuildUi(); Step("ui");
                 var car = BuildSewerPrefab(art, ui.RouteSign); Step("sewer");
                 BuildSceneAndSession(art, actors, ui, car); Step("scene");
+                ScanKinds(art); Step("scans by furniture kind"); // (after every prefab that may carry a key: the car, the sewer, the actors)
                 BuildRoomsTest(); Step("rooms test");
                 SharpPrints(); Step("sharp prints");
                 Shapes(); Step("shapes");

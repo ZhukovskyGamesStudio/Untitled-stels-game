@@ -413,24 +413,6 @@ namespace Stealth.Game
             var start = VisualStyles.Current;
             foreach (var (d, tag) in picked)
                 yield return ShootDoorway(d, $"{start?.name}_{tag}", true);
-            // the ink outlines by channel over a door's head: a joint that looks seamless can still be inked (a chamfer, a
-            // smoothed normal, a gap in the depth); "normalink" exaggerates the creases
-            var ink = Shader.GetGlobalVector("_StyOutline");
-            foreach (var (d, tag) in picked)
-            {
-                if (!tag.StartsWith("door")) continue;
-                var across = d.Rotation * Vector3.forward;
-                var near = d.Position + across * 1.3f + d.Rotation * Vector3.right * 0.3f;
-                LookAtFrom(new Pose(near + Vector3.up * 0.05f, Quaternion.LookRotation(-across)), d.Position + d.Rotation * Vector3.right * 0.25f + Vector3.up * 2.35f);
-                foreach (var (name, v) in new[] { ("noink", new Vector4(0f, ink.y, ink.z, ink.w)), ("depthink", new Vector4(1f, ink.y, 8f, 0f)), ("normalink", new Vector4(1f, ink.y, 0f, 8f)) })
-                {
-                    Shader.SetGlobalVector("_StyOutline", v);
-                    yield return new WaitForSeconds(0.3f);
-                    yield return Shot($"{tag}_debug_{name}");
-                }
-                Shader.SetGlobalVector("_StyOutline", ink);
-                break;
-            }
             // the other kinds of door trim (pilasters, casings with panels or a cornice): the same doorways from the front
             foreach (var name in new[] { "S16_Derelict" })
             {

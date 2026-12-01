@@ -61,7 +61,7 @@ namespace Stealth.Tests
         [Test]
         public void OnlyTheStationIsDressedDerelict()
         {
-            var config = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var config = GameConfig.Load().Styles;
             var station = Stations()[0];
             var others = new[] { HouseKind.Office, HouseKind.Hospital, HouseKind.Garage, HouseKind.Apartments }
                 .Select(k => { int seed = Enumerable.Range(1, 400).First(s => HouseKinds.Of(s, 2) == k); return TestHouses.Get(seed, 2); }).ToArray();
@@ -84,7 +84,7 @@ namespace Stealth.Tests
         [Test]
         public void TheQuietFacilityStyleGivesEveryKindOfRoomItsOwnFinish()
         {
-            var style = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.Styles.First(s => s != null && s.name == "S16_Derelict");
+            var style = GameConfig.Load().Styles.Styles.First(s => s != null && s.name == "S16_Derelict");
             var g = style.Geometry;
             Assert.AreEqual(ModelFamily.Realistic, g.Family);
             Assert.AreEqual(0f, g.DecayDensity, "no decay of its own");

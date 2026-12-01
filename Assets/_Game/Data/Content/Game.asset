@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d372635d17eec9419d2e113d2f5aa7f, type: 3}
+  m_Name: Game
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Game.GameRoot
+  Config: {fileID: 11400000, guid: 27b2349d246d01c439d7efafaa1e484c, type: 2}
+  Session: {fileID: 4598846925603026726, guid: bcfd6137fb7b4164298d8120dc1b3951, type: 3}
+  Player: {fileID: 2713312316762577673, guid: 6889c67352f247f4ca1e85d83fb54f67, type: 3}
+  NetworkPrefabs: {fileID: 11400000, guid: 3b1a331e432f7a84294c1937340e13e3, type: 2}
+  Screens:
+  - {fileID: 4425600465537341939, guid: d2c741beadc1aba4d857bd054a698d3c, type: 3}
+  - {fileID: 3397846210669184047, guid: b3102e503dcae5d49a1d5c5deaf4aeca, type: 3}
+  - {fileID: 6387340418944958374, guid: cadec2ca5da6c62478b4023cae5d0da3, type: 3}
+  - {fileID: 4708755305545730581, guid: ceed1dbd4e909a84bb45bbd5ebea701a, type: 3}
+  AudioDirector: {fileID: 7728867318770160624, guid: 4a7c65a4d88af4e42af6ce7ecb8937ba, type: 3}

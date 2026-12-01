@@ -176,25 +176,38 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void GameSceneHoldsTheInterfaceScreens()
+        public void GameSceneOnlyBootsAndTheContentRootHoldsTheGame()
         {
+            // (P27: the scene links to no prefab — every asset is built once, into the content; Boot makes the screens)
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
             try
             {
                 var roots = scene.GetRootGameObjects();
-                foreach (var screen in new[] { "HUD", "Inventory", "Menu", "StashBoard", "AudioDirector" })
-                {
-                    var go = roots.FirstOrDefault(r => r.name == screen);
-                    Assert.IsNotNull(go, $"{screen} is in the scene");
-                    Assert.IsTrue(PrefabUtility.IsPartOfPrefabInstance(go), $"{screen} is a prefab instance, not a copy");
-                }
+                var boot = roots.Select(r => r.GetComponent<Stealth.Game.Boot>()).FirstOrDefault(b => b != null);
+                Assert.IsNotNull(boot, "the scene boots the game");
+                Assert.IsNotNull(boot.Screen, "a boot screen: the only picture before the game's content is in");
+                Assert.IsNotNull(boot.Screen.GetComponentInChildren<Stealth.UI.LocText>(true), "its word follows the language");
+                Assert.IsFalse(roots.Any(PrefabUtility.IsPartOfPrefabInstance), "no prefab instance in the scene: it would be built into the player as well");
                 Assert.IsTrue(roots.Any(r => r.GetComponent<UnityEngine.EventSystems.EventSystem>() != null), "an event system for the menu");
-                Assert.IsTrue(roots.Any(r => r.GetComponent<NetworkManager>() != null));
+                var nm = roots.Select(r => r.GetComponent<NetworkManager>()).FirstOrDefault(n => n != null);
+                Assert.IsNotNull(nm);
+                Assert.IsNull(nm.NetworkConfig.PlayerPrefab, "the player prefab comes from the content root");
+                Assert.IsEmpty(nm.NetworkConfig.Prefabs.NetworkPrefabsLists, "the networked prefabs come from the content root");
             }
             finally
             {
                 EditorSceneManager.CloseScene(scene, true);
             }
+            var root = AssetDatabase.LoadAssetAtPath<Stealth.Game.GameRoot>("Assets/_Game/Data/Content/Game.asset");
+            Assert.IsNotNull(root, "the game's content root (build the assets)");
+            Assert.IsNotNull(root.Config);
+            Assert.IsNotNull(root.Session);
+            Assert.IsNotNull(root.Session.GetComponent<GameManager>());
+            Assert.IsNotNull(root.Player);
+            Assert.IsTrue(root.NetworkPrefabs is NetworkPrefabsList);
+            foreach (var screen in new[] { "HUD", "Inventory", "Menu", "StashBoard" })
+                Assert.IsTrue(root.Screens.Any(s => s != null && s.name == screen), $"{screen} is made at the start");
+            Assert.IsNotNull(root.AudioDirector);
         }
 
         /// <summary>

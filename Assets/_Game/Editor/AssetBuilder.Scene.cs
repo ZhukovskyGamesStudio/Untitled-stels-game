@@ -61,7 +61,20 @@ namespace Stealth.EditorTools
             foreach (var p in networkPrefabs)
                 if (!list.Contains(p)) { list.Add(new NetworkPrefab { Prefab = p }); EditorUtility.SetDirty(list); }
 
-            if (s_Force || !File.Exists(ScenePath)) BuildScene(actors.Player, session, list, ui);
+            // the game's content root (P27): what the scene used to link — the scene only boots it
+            EnsureFolder(GameContent.CatalogueFolder);
+            var gameRoot = DataAsset<GameRoot>(GameContent.CatalogueFolder + "/Game.asset", r => { });
+            gameRoot.Config = AssetDatabase.LoadAssetAtPath<Stealth.Configs.GameConfig>(GameConfigPath);
+            gameRoot.Session = session;
+            gameRoot.Player = actors.Player;
+            gameRoot.NetworkPrefabs = list;
+            gameRoot.Screens = ui.Screens.Where(s => s != null).ToArray();
+            gameRoot.AudioDirector = s_AudioDirector;
+            EditorUtility.SetDirty(gameRoot);
+
+            // (a scene from before the boot links the prefabs itself: made anew)
+            string bootGuid = AssetDatabase.AssetPathToGUID(Root + "/Scripts/Game/Boot.cs");
+            if (s_Force || !File.Exists(ScenePath) || (bootGuid.Length > 0 && !File.ReadAllText(ScenePath).Contains(bootGuid)) || !File.ReadAllText(ScenePath).Contains("BootScreen")) BuildScene();
             ConfigurePlayerSettings();
         }
 
@@ -120,9 +133,42 @@ namespace Stealth.EditorTools
             }
         }
 
-        static void BuildScene(GameObject player, GameObject session, NetworkPrefabsList list, UiPrefabs ui)
+        /// <summary>
+        /// The boot screen (the scene's own: the only picture before the game's content is in — a minute and more on a cold
+        /// disk): the desk's colour and a word in the corner, drawn over everything. Its font is the one thing it shares with
+        /// the content (a small copy in the player).
+        /// </summary>
+        static GameObject BuildBootScreen(Transform parent)
+        {
+            var go = new GameObject("BootScreen", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 1000;
+            var scaler = go.AddComponent<UnityEngine.UI.CanvasScaler>();
+            scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280, 720);
+            scaler.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.Expand;
+            var back = R(go.transform, "Desk", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+            back.anchorMin = Vector2.zero; back.anchorMax = Vector2.one; back.offsetMin = back.offsetMax = Vector2.zero;
+            back.gameObject.AddComponent<UnityEngine.UI.Image>().color = Stealth.UI.UiPalette.Desk;
+            var word = R(go.transform, "Loading", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-48, 40), new Vector2(400, 40));
+            Ink(word, L("boot.loading"), 22, TextAnchor.LowerRight, Face.Caps, Stealth.UI.UiPalette.Paper);
+            go.SetActive(false);
+            return go;
+        }
+
+        /// <summary>
+        /// The one scene: only what boots the game (P27) — the moon, the menu camera, the network, the input, the light and
+        /// the post-processing. The session, the player, the networked prefabs, the screens and the audio director come
+        /// from the game's content root (<see cref="GameRoot"/>, <see cref="Boot"/>): a link from here would build them into
+        /// the player as well as into the content.
+        /// </summary>
+        static void BuildScene()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var boot = new GameObject("Boot").AddComponent<Boot>();
+            boot.Screen = BuildBootScreen(boot.transform);
 
             // The moon: shadows from the roof and walls, so it only shines in through the windows (striped by the blinds).
             var sun = new GameObject("Moonlight");
@@ -155,27 +201,22 @@ namespace Stealth.EditorTools
             nm.NetworkConfig = new NetworkConfig
             {
                 NetworkTransport = utp,
-                PlayerPrefab = player,
-                TickRate = 30,
+                TickRate = 30, // (the player prefab and the networked prefabs: from the content root, GameNetwork)
                 ConnectionApproval = false,
             };
-            nm.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(list);
             net.AddComponent<SteamManager>();
             net.AddComponent<SteamLobby>();
             var gn = net.AddComponent<GameNetwork>();
             gn.Manager = nm;
             gn.LocalTransport = utp;
             gn.SteamTransport = steamTransport;
-            gn.SessionPrefab = session;
             gn.MenuCamera = mc;
             net.AddComponent<DevAutomation>();
 
-            // Interface: pre-built prefabs, placed in the scene as linked instances.
+            // Interface: the input here; the screens and the audio director are made by Boot from the content root.
             var events = new GameObject("EventSystem");
             events.AddComponent<EventSystem>();
             events.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
-            foreach (var prefab in ui.Screens) if (prefab != null) PrefabUtility.InstantiatePrefab(prefab);
-            if (s_AudioDirector != null) PrefabUtility.InstantiatePrefab(s_AudioDirector);
 
             // Night: no ambient at all — a closed room without lamps is pitch black; the lamps, the moon and glowing things do the rest.
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
@@ -280,6 +321,8 @@ namespace Stealth.EditorTools
             // (ShaderRuntime::Variants::ShaderVariantMonitor::FrameFinished, a race with the worker threads uploading new shader variants)
             if (PlayerSettings.graphicsJobs) PlayerSettings.graphicsJobs = false;
             SetAppIcon();
+            // the content the player loads on demand (P27): built first, carried in by ContentIntoPlayer
+            if (!ContentBuild.Build()) { Debug.LogError("[Builder] the content build failed: no player"); return false; }
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 // the build list (RoomsTest first: a new game starts there), or the game scene alone before it is set up

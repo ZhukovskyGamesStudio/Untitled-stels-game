@@ -27,6 +27,12 @@ description: How to write and change code in the USG (untitled stels game) Unity
   Новый префаб: метод `Build…()` в нужном partial-файле + вызов `Prefab(path, Build…)` + ссылка в поле, откуда его инстанцируют.
 - Один `MonoBehaviour` = один файл с тем же именем. Иначе в префабе будет «Missing Script» (`PrefabIntegrityTests` это ловит).
 
+## Контент — не в сцене (P27)
+
+- Сцена — только загрузчик (`Boot`): новое «всегда нужное» (экран, сетевой префаб) — полем `GameRoot` (`Data/Content/Game.asset`), не объектом сцены и не полем компонента сцены: прямая ссылка из сцены построит ассет и в плеер, и в контент — две копии, и стиль, который ищет материалы по объекту, их не узнает.
+- Нужное не каждому дому — ссылкой `Loadable<T>` в каталоге (`LevelArt.RoomProps`, `ShapeMapsContent`), в список дома — `HouseManifest`; загрузка до постройки, отпускание после (`LevelArt.LoadSteps/ReleaseUnwanted`; стили — виды домов, семейства моделей, сканы: `VisualStyles.LoadSteps/ReleaseUnwanted`). Вне режима игры `Loadable` грузится из проекта по требованию — тесты и инструменты работают как раньше.
+- Настройки — `GameConfig.Load()` / `Tuning`, не `Resources`.
+
 ## Сеть — отдельная сборка
 
 - `Stealth.Game` не ссылается на Netcode и Steam (`NetworkBoundaryTests` упадут). `NetworkBehaviour`, `NetworkVariable`, `Rpc`, `NetworkManager` — только в `Scripts/Net` (`Stealth.Net`).

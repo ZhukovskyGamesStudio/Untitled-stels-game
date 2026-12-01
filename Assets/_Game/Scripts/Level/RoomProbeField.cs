@@ -147,6 +147,10 @@ namespace Stealth.Level
             }
             if (m_Taking != null && m_Taking.Busy) return;
             m_Taking = null;
+            // (outside the house no new pictures: its rooms' reflections are not seen from the street, and a picture
+            // there was a 50–70 ms frame — 2026-12-01, a playtest's long frames outside)
+            var layout = ActiveLevel.Layout;
+            if (layout != null && !layout.IsInside(camera)) return;
             int next = RoomProbes.Next(m_States);
             if (next < 0) return;
             m_Taking = all[next];
