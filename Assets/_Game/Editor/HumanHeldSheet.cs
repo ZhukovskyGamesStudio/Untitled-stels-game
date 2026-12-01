@@ -38,6 +38,7 @@ namespace Stealth.EditorTools
             bool grips = System.Environment.GetEnvironmentVariable("GRIPS") != "0";      // (GRIPS=0: the old fist and cupped palm)
             string outName = grips ? "held" : "held_old";
             bool solve = System.Environment.GetEnvironmentVariable("SOLVE") == "1";
+            float use = float.TryParse(System.Environment.GetEnvironmentVariable("USE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float u0) ? u0 : -1f;
             float pitch = float.TryParse(System.Environment.GetEnvironmentVariable("PITCH"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float p0) ? p0 : 0f;
             var baked = AssetDatabase.LoadAssetAtPath<HeldGrips>(HeldGripBaker.Path);
             int tile = int.TryParse(System.Environment.GetEnvironmentVariable("TILE"), out int t0) ? t0 : 640;
@@ -147,6 +148,27 @@ namespace Stealth.EditorTools
                             Debug.Log("[Held] " + log);
                         }
                         rig.Hold = held;
+                        if (use >= 0f && id is "screwdriver" or "proscrewdriver")
+                        {
+                            // the screwdriver at work, `use` seconds into it (as PlayerController.AnchorNow does)
+                            var size = ItemCatalog.ModelSize(shape);
+                            float end = ItemCatalog.HeldPoseOf(shape).Forward < 0f ? -1f : 1f;
+                            var at0 = anchor.localPosition;
+                            var turn0 = anchor.localRotation;
+                            HeldGripRules.Unscrew(ref at0, ref turn0, held.Thing + held.ThingTurn * (new Vector3(0f, size.y * 0.5f, 0f) * thing.transform.localScale.x),
+                                held.ThingTurn * (Vector3.right * end), 1f, use);
+                            anchor.SetLocalPositionAndRotation(at0, turn0);
+                        }
+                        if (use >= 0f && id is "keyboard" or "prokeyboard" && baked != null)
+                        {
+                            rig.Types = true;
+                            rig.TypeOn = thing.transform;
+                            rig.TypeBox = PlayerController.ModelBounds(shape);
+                            rig.TypeHand = baked.Typing;
+                            rig.UseClock = use;
+                            rig.Pose(0f, false, false, pitch, holding: true);
+                            rig.Settle();
+                        }
                         for (int n = 0; n < 4; n++)
                         {
                             rig.Animator.Update(1f / 30f);

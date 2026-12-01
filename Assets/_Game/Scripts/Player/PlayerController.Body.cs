@@ -148,7 +148,12 @@ namespace Stealth.Player
             m_Rig.Hold = grip;
             m_Rig.HoldLeft = null;
             m_Rig.Grip = inside ? holding ? held : torch ? ViewFlashlight.transform : null : grip != null ? held : null;
-            HeldGripRules.Anchor(m_Lowered, out m_Rig.HeldAt, out m_Rig.HeldTurn);
+            AnchorNow(out m_Rig.HeldAt, out m_Rig.HeldTurn);
+            // hacking with the keyboard in the hand: the other hand types on it
+            m_Rig.Types = grip != null && Pose == BodyPose.Work && m_HeldShape is Items.ItemCatalog.Keyboard or Items.ItemCatalog.ProKeyboard;
+            m_Rig.TypeOn = HeldThing != null ? HeldThing.transform : null;
+            m_Rig.TypeBox = m_HeldShape >= 0 ? ModelBounds(m_HeldShape) : default;
+            m_Rig.TypeHand = Grips != null ? Grips.Typing : null;
             // the shelter map: open in both of the body's own hands (its sheet is the frame both grips are in)
             var map = HeldMap != null && HeldMap.activeSelf && Grips != null && Grips.Map(false) != null ? HeldMap.transform : null;
             if (map != null)

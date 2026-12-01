@@ -74,7 +74,7 @@ namespace Stealth.Player
         void UpdateRaise(GameObject anchor)
         {
             // (its place by the rule: before the eyes, or on its way out of the pocket and back)
-            HeldGripRules.Anchor(m_Lowered, out m_HolderPos, out m_HolderRot);
+            AnchorNow(out m_HolderPos, out m_HolderRot);
             m_HolderKnown = true;
             if (!m_HasScreen) TabletOpen = false;
             m_Raise = Mathf.MoveTowards(m_Raise, TabletOpen && m_HasScreen ? 1f : 0f, Time.deltaTime * 4f);
@@ -137,6 +137,32 @@ namespace Stealth.Player
 
         /// <summary>The flashlight is held by its baked grip, as every thing is (else: the old view model with a hand of its own).</summary>
         bool TorchByGrip => Grips != null && Grips.Of(Items.ItemCatalog.Flashlight) != null;
+
+        /// <summary>
+        /// The held thing's anchor from the eyes now, for every peer: on its way out of the pocket or back
+        /// (<see cref="HeldGripRules.Anchor"/>), and — the hands at work with a screwdriver in them — brought to the work
+        /// and turned (<see cref="HeldGripRules.Unscrew"/>).
+        /// </summary>
+        void AnchorNow(out Vector3 at, out Quaternion turn)
+        {
+            HeldGripRules.Anchor(m_Lowered, out at, out turn);
+            bool screws = Pose == BodyPose.Work && m_Lowered <= 0f && m_HeldShape is Items.ItemCatalog.Screwdriver or Items.ItemCatalog.ProScrewdriver;
+            if (Time.frameCount != m_UnscrewFrame)
+            {
+                m_UnscrewFrame = Time.frameCount;
+                m_Unscrew = Mathf.MoveTowards(m_Unscrew, screws ? 1f : 0f, Time.deltaTime * 5f);
+            }
+            var grip = m_Unscrew > 0f && Grips != null && m_HeldShape >= 0 ? Grips.Of(m_HeldShape) : null;
+            if (grip == null || HeldThing == null) return;
+            // the tool's own axis in the anchor: a model lies along X, its middle half its height up; the working end by its held pose
+            var size = Items.ItemCatalog.ModelSize(m_HeldShape);
+            float end = Items.ItemCatalog.HeldPoseOf(m_HeldShape).Forward < 0f ? -1f : 1f;
+            var pivot = grip.Thing + grip.ThingTurn * (new Vector3(0f, size.y * 0.5f, 0f) * HeldThing.transform.localScale.x);
+            HeldGripRules.Unscrew(ref at, ref turn, pivot, grip.ThingTurn * (Vector3.right * end), m_Unscrew, Time.time);
+        }
+
+        float m_Unscrew;
+        int m_UnscrewFrame = -1;
 
         int m_HeldShape = -1, m_HeldColor = -1;
         float m_Lowered = 1f;          // 0 the thing held up .. 1 in the pocket (HeldGripRules.Anchor)

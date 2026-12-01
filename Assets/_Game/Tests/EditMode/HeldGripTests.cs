@@ -72,15 +72,16 @@ namespace Stealth.Tests
         [Test]
         public void OthersSeeTheThingWhereItsHolderDoes()
         {
-            // the holder's body stands with its head OwnBack behind his camera (OwnShift); another player's thing is hung
-            // from the head's bone (ViewFrom): the same place — a body with its view there needs no shift
+            // another player's thing is hung before his body's own eyes (ViewFrom): a body with its eyes there needs no
+            // shift (EyeShift) — the holder's own camera is OwnBack further on, his body hangs behind it
             var head = new Vector3(1f, 1.52f, 2f);
             var forward = new Vector3(0.6f, 0f, 0.8f);
             foreach (float size in new[] { 0.94f, 1f, 1.07f })
             {
                 var eyes = HumanMath.ViewFrom(head, forward, size);
-                Assert.Less(HumanMath.OwnShift(eyes, head, forward, size, planted: true).magnitude, 1e-4f);
-                Assert.Greater(Vector3.Dot(eyes - head, forward), 0.25f * size, "ahead of the head");
+                Assert.Less(HumanMath.EyeShift(eyes, head, forward, size).magnitude, 1e-4f);
+                Assert.Greater(Vector3.Dot(eyes - head, forward), 0f, "ahead of the head's bone");
+                Assert.Less(Vector3.Dot(eyes - head, forward), 0.1f * size, "in the head, not an arm's length before it");
             }
         }
 
@@ -113,11 +114,71 @@ namespace Stealth.Tests
             Assert.Less((up - HeldGripRules.AnchorFromEyes).magnitude, 1e-5f, "held up: where the view has the thing");
             Assert.Less(Quaternion.Angle(upTurn, HeldGripRules.AnchorTurn), 0.01f);
             Assert.Less((down - (HeldGripRules.AnchorFromEyes + HeldGripRules.PocketOff)).magnitude, 1e-4f, "put away: by the hip");
-            Assert.Less(down.y, -0.55f, "below the view (the view's lower edge is 37.5° down)");
+            Assert.Less(down.y, -0.7f, "by the hip: below the view");
             Assert.Greater(Quaternion.Angle(downTurn, upTurn), 20f);
             HeldGripRules.Anchor(0.5f, out var half, out _);
             Assert.Less(half.y, up.y);
             Assert.Greater(half.y, down.y);
+        }
+
+        [Test]
+        public void AScrewdriverTurnsOneWayAndComesBack()
+        {
+            float period = HeldGripRules.UnscrewGo + HeldGripRules.UnscrewBack, was = HeldGripRules.UnscrewAngle(0f);
+            Assert.AreEqual(-HeldGripRules.UnscrewLead, was, 0.01f);
+            Assert.AreEqual(-(HeldGripRules.UnscrewLead + HeldGripRules.UnscrewTurn), HeldGripRules.UnscrewAngle(HeldGripRules.UnscrewGo), 0.01f);
+            Assert.AreEqual(was, HeldGripRules.UnscrewAngle(period * 3f), 0.5f, "every go the same");
+            for (float t = 0f; t < period * 2f; t += 0.01f)
+            {
+                float a = HeldGripRules.UnscrewAngle(t);
+                Assert.Less(Mathf.Abs(a - was), 12f, "no jump");
+                Assert.LessOrEqual(a, 0f, "to one side of the hand's own turn only");
+                was = a;
+            }
+
+            // at work the tool looks most of the way to the work, its axis still through the point it turns about
+            var at = HeldGripRules.AnchorFromEyes;
+            var turn = HeldGripRules.AnchorTurn;
+            Vector3 pivot = new(0.02f, 0.05f, 0.03f), tip = new Vector3(0.1f, 0.9f, 0.3f).normalized;
+            float before = Vector3.Angle(tip, HeldGripRules.WorkAhead);
+            var turn0 = turn;
+            var at0 = at;
+            HeldGripRules.Unscrew(ref at, ref turn, pivot, tip, 1f, 0.1f);
+            var now = Quaternion.Inverse(turn0) * turn * tip;
+            Assert.Less(Vector3.Angle(now, HeldGripRules.WorkAhead), before * 0.4f);
+            var moved = Quaternion.Inverse(turn0) * (at + turn * pivot - (at0 + turn0 * pivot));
+            Assert.Less(Vector3.Cross(moved, now).magnitude, 1e-4f, "the tool only goes on along itself");
+            Assert.AreEqual(HeldGripRules.UnscrewReach, Vector3.Dot(moved, now), 1e-4f);
+            HeldGripRules.Unscrew(ref at0, ref turn0, pivot, tip, 0f, 0.1f);
+            Assert.AreEqual(HeldGripRules.AnchorFromEyes, at0, "not at work: as held");
+        }
+
+        [Test]
+        public void TheTypingFingerGoesFromKeyToKey()
+        {
+            var keys = new System.Collections.Generic.HashSet<Vector2>();
+            HeldGripRules.Typing(0f, out var was, out float liftWas);
+            for (float t = 0f; t < 6f; t += 0.005f)
+            {
+                HeldGripRules.Typing(t, out var key, out float lift);
+                Assert.LessOrEqual(Mathf.Abs(key.x), 1f);
+                Assert.LessOrEqual(Mathf.Abs(key.y), 1f);
+                Assert.That(lift, Is.InRange(0f, 1f));
+                Assert.Less((key - was).magnitude, 0.2f, "no jump");
+                Assert.Less(Mathf.Abs(lift - liftWas), 0.2f);
+                float tap = Mathf.Repeat(t * HeldGripRules.TapsPerSecond, 1f);
+                if (tap < HeldGripRules.TapDown * 0.9f)
+                {
+                    Assert.AreEqual(0f, lift, 1e-4f, "down on its key");
+                    keys.Add(new Vector2(Mathf.Round(key.x * 100f), Mathf.Round(key.y * 100f)));
+                }
+                was = key;
+                liftWas = lift;
+            }
+            Assert.Greater(keys.Count, 20, "all over the keys");
+            var grips = UnityEditor.AssetDatabase.LoadAssetAtPath<HeldGrips>("Assets/_Game/Data/HeldGrips.asset");
+            Assert.IsTrue(grips.Typing != null && grips.Typing.Made, "Tools/held_grips.sh");
+            Assert.That(grips.Typing.Tip.magnitude, Is.InRange(0.1f, 0.24f), "the index fingertip, a hand's length from the wrist");
         }
 
         [Test]

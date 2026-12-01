@@ -53,6 +53,7 @@ namespace Stealth.EditorTools
             asset.ByShape = grips;
             asset.MapRight = mapRight;
             asset.MapLeft = mapLeft;
+            asset.Typing = MakeTyping(prefab, grips[ItemCatalog.Key]);
             EditorUtility.SetDirty(asset);
             AssetDatabase.SaveAssets();
             Debug.Log($"[Grip] {made} grips in {Path}");
@@ -74,6 +75,33 @@ namespace Stealth.EditorTools
             var grip = HeldGripSolver.Solve(rig, anchor, head, thing.transform, shape, rest, log);
             rig.Hold = grip;
             return grip;
+        }
+
+        /// <summary>
+        /// The left hand as it types: the fingers a key's pinch tucks (the grip of the key, mirrored) with the index finger
+        /// and the thumb left loose as the model rests them; the index fingertip and the hand's axes measured on the
+        /// model's own left hand.
+        /// </summary>
+        public static TypingHand MakeTyping(GameObject prefab, HeldGrip pinch)
+        {
+            var rig = Stand(prefab, HeldGripRules.AnchorFromEyes, HeldGripRules.AnchorTurn, false, out _, out _, out var rest);
+            var an = rig.Animator;
+            var fingers = new Quaternion[HeldGrip.FingerBones];
+            for (int i = 0; i < fingers.Length; i++) fingers[i] = HeldGrip.Flip(i < 6 ? rest[i] : pinch.Fingers[i]);     // (0…2 the thumb, 3…5 the index finger)
+            var bones = Enumerable.Range(0, HeldGrip.FingerBones).Select(i => an.GetBoneTransform(HeldGrip.Bone(i, true))).ToArray();
+            for (int i = 0; i < bones.Length; i++) bones[i].localRotation = fingers[i];
+            var hand = an.GetBoneTransform(HumanBodyBones.LeftHand);
+            float size = rig.transform.lossyScale.y;
+            Vector3 Local(Vector3 world) => hand.InverseTransformDirection(world).normalized;
+            var along = Local(bones[6].position - hand.position);
+            var palm = Vector3.Cross(along, Local(bones[3].position - bones[12].position)).normalized;
+            if (Vector3.Dot(palm, Local(bones[1].position - bones[3].position)) < 0f) palm = -palm;       // (the thumb lies on the palm's side)
+            // the fingertip's pad: past the last bone's joint by its own length, a pad's depth to the palm's side
+            var last = bones[5].position - bones[4].position;
+            var tip = bones[5].position + last.normalized * (last.magnitude * 0.85f) + hand.TransformDirection(palm) * (0.006f * size);
+            var made = new TypingHand { Fingers = fingers, Tip = Quaternion.Inverse(hand.rotation) * (tip - hand.position) / Mathf.Max(1e-4f, size), Along = along, Palm = palm };
+            Object.DestroyImmediate(rig.gameObject);
+            return made;
         }
 
         /// <summary>The size of the open map's sheet in its own frame (Tools/Blender/apartments.py held_map: 0.62 × 0.46, tilted back 20°).</summary>

@@ -38,8 +38,21 @@ namespace Stealth.Player
             Fingers = Fingers == null ? null : System.Array.ConvertAll(Fingers, Flip), Kind = Kind, Strain = Strain,
         };
 
-        static Vector3 Flip(Vector3 v) => new(-v.x, v.y, v.z);
-        static Quaternion Flip(Quaternion q) => new(q.x, -q.y, -q.z, q.w);
+        public static Vector3 Flip(Vector3 v) => new(-v.x, v.y, v.z);
+        public static Quaternion Flip(Quaternion q) => new(q.x, -q.y, -q.z, q.w);
+    }
+
+    /// <summary>
+    /// The left hand as it types on a keyboard held in the right (baked with the grips: Editor/HeldGripBaker): its fingers
+    /// — the index finger out, the rest tucked —, where the index fingertip is from the wrist, and the hand's own axes
+    /// (wrist to knuckles, out of the palm), all in the hand bone's frame, metres of a person of scale 1.
+    /// </summary>
+    [System.Serializable]
+    public class TypingHand
+    {
+        public Quaternion[] Fingers;
+        public Vector3 Tip, Along = Vector3.up, Palm = Vector3.forward;
+        public bool Made => Fingers != null && Fingers.Length == HeldGrip.FingerBones;
     }
 
     /// <summary>The ways a hand takes a thing (the user's reference photos, Docs/HeldRefs).</summary>
@@ -83,7 +96,7 @@ namespace Stealth.Player
         /// Out of the pocket and back: where the anchor is when the thing is in the pocket, from its place before the eyes
         /// (down by the right hip, a little back), how it is tipped there, and how long the hand takes up and down, seconds.
         /// </summary>
-        public static readonly Vector3 PocketOff = new(0.08f, -0.46f, -0.3f);
+        public static readonly Vector3 PocketOff = new(0.1f, -0.56f, -0.32f);
         public static readonly Quaternion PocketTip = Quaternion.Euler(50f, 10f, -25f);
         public const float DrawTime = 0.3f, StowTime = 0.22f;
 
@@ -97,6 +110,69 @@ namespace Stealth.Player
             k = k * k * (3f - 2f * k);
             at = AnchorFromEyes + PocketOff * k + new Vector3(0.05f, 0f, 0.04f) * Mathf.Sin(k * Mathf.PI);
             turn = Quaternion.Slerp(AnchorTurn, AnchorTurn * PocketTip, k);
+        }
+
+        // ---- a screwdriver at work: the hand brings its tip to the thing and turns it, a wrist's turn at a time
+        /// <summary>How far the tool is turned a go, degrees; how long a go and the hand's way back for the next take, seconds.</summary>
+        public const float UnscrewTurn = 65f, UnscrewLead = 12f, UnscrewGo = 0.38f, UnscrewBack = 0.2f;
+        /// <summary>How far the tool is brought on along itself and how much of the way its tip is turned to where the work is.</summary>
+        public const float UnscrewReach = 0.09f, UnscrewAim = 0.7f;
+        /// <summary>Where the work is, in the anchor's frame: ahead, a little down and to the middle.</summary>
+        public static readonly Vector3 WorkAhead = new Vector3(-0.3f, -0.15f, 1f).normalized;
+
+        /// <summary>The tool's turn about itself at a time, degrees: a go one way (the screw comes out), a quicker way back, round the hand's middle turn.</summary>
+        public static float UnscrewAngle(float time)
+        {
+            float t = Mathf.Repeat(time, UnscrewGo + UnscrewBack);
+            float k = t < UnscrewGo ? t / UnscrewGo : 1f - (t - UnscrewGo) / UnscrewBack;
+            k = k * k * (3f - 2f * k);
+            // (all of it to one side of how the hand holds the tool: turned the other way the forearm came up across the view)
+            return -(UnscrewLead + UnscrewTurn * k);
+        }
+
+        /// <summary>
+        /// The anchor of a screwdriver at work (<paramref name="blend"/> 0…1 of the way into it): turned so the tool's
+        /// working end (<paramref name="tip"/>, a direction; <paramref name="pivot"/>, a point on the tool's axis — both in
+        /// the anchor's frame) looks to where the work is, brought on along it, and turned about the tool itself
+        /// (<see cref="UnscrewAngle"/>). The hand and the arm follow the anchor: the grip is counted from it.
+        /// </summary>
+        public static void Unscrew(ref Vector3 at, ref Quaternion turn, Vector3 pivot, Vector3 tip, float blend, float time)
+        {
+            if (blend <= 0f) return;
+            tip.Normalize();
+            var aim = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(tip, WorkAhead), UnscrewAim * blend);
+            var r = aim * Quaternion.AngleAxis(UnscrewAngle(time) * blend, tip);
+            var off = pivot - r * pivot + aim * tip * (UnscrewReach * blend);
+            at += turn * off;
+            turn *= r;
+        }
+
+        // ---- a keyboard typed on: the other hand's index finger from key to key
+        public const float TapsPerSecond = 4.5f;
+        /// <summary>The share of a tap the finger stays down on its key, and how high it lifts on its way to the next, metres.</summary>
+        public const float TapDown = 0.3f, TapLift = 0.022f;
+
+        /// <summary>
+        /// Where the typing finger is at a time: over which key (<paramref name="key"/>: −1…1 along the keyboard and across
+        /// it) and how high over the keys, 0…1 of <see cref="TapLift"/> — down on a key, then over to the next in an arc.
+        /// The keys follow one another by a fixed rule (no random numbers: every peer sees the same hand).
+        /// </summary>
+        public static void Typing(float time, out Vector2 key, out float lift)
+        {
+            float t = Mathf.Max(0f, time) * TapsPerSecond;
+            int i = Mathf.FloorToInt(t);
+            float f = t - i;
+            float move = Mathf.Clamp01((f - TapDown) / (1f - TapDown));
+            lift = Mathf.Sin(move * Mathf.PI);
+            move = move * move * (3f - 2f * move);
+            key = Vector2.Lerp(Key(i), Key(i + 1), move);
+        }
+
+        static Vector2 Key(int n)
+        {
+            // (golden-ratio steps: all over the keys, never twice the same one in a row)
+            float a = Mathf.Repeat(n * 0.618034f, 1f), b = Mathf.Repeat(n * 0.754878f + 0.31f, 1f);
+            return new Vector2(a * 1.5f - 0.8f, b * 1.2f - 0.6f);     // (the left hand's side of the keyboard and its middle)
         }
 
         /// <summary>A handle lies across the palm from the heel of the hand to the index finger's root: degrees off the knuckles' line.</summary>

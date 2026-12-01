@@ -152,6 +152,16 @@ namespace Stealth.Player
         /// <summary>The left hand's grip of the same thing (the map, held in both hands), in the same frame; null: the left hand is free.</summary>
         [System.NonSerialized] public HeldGrip HoldLeft;
         /// <summary>Where <see cref="Held"/> hangs from this body's eyes (another player's: <see cref="PlaceHeld"/>) — what its owner's view has it at.</summary>
+        /// <summary>
+        /// The left hand types on the keyboard the right one holds (<see cref="TypeOn"/>: the keyboard, <see cref="TypeBox"/>:
+        /// its box in its own frame, the keys on its top; <see cref="TypeHand"/>: the baked typing hand).
+        /// </summary>
+        [System.NonSerialized] public bool Types;
+        [System.NonSerialized] public Transform TypeOn;
+        [System.NonSerialized] public Bounds TypeBox;
+        [System.NonSerialized] public TypingHand TypeHand;
+        /// <summary>The time the hands' work is played by (a still picture sets it; below zero: the game's own).</summary>
+        [System.NonSerialized] public float UseClock = -1f;
         [System.NonSerialized] public Vector3 HeldAt = HeldGripRules.AnchorFromEyes;
         [System.NonSerialized] public Quaternion HeldTurn = HeldGripRules.AnchorTurn;
 
@@ -279,7 +289,7 @@ namespace Stealth.Player
         /// </summary>
         public float ClimbFeet => m_Ladder.On ? transform.position.y - m_Ladder.Zero : m_ClimbFeet;
 
-        float m_Pitch, m_Yaw, m_Ground, m_Hold, m_Look;
+        float m_Pitch, m_Yaw, m_Ground, m_Hold, m_Look, m_Type;
         Transform m_Neck;
 
         /// <summary>The driver's hands on the wheel this frame (world points; see <see cref="HumanMath.WheelWrist"/>).</summary>
@@ -305,6 +315,7 @@ namespace Stealth.Player
             m_Seated = seated && !downed;
             m_Holding = HumanMath.Carries(holding, downed, seated, pose);
             m_Hold = Mathf.MoveTowards(m_Hold, m_Holding ? 1f : 0f, Time.deltaTime * 4f);
+            m_Type = Mathf.MoveTowards(m_Type, Types && m_Holding ? 1f : 0f, Time.deltaTime * 5f);
             m_Wheel = Mathf.MoveTowards(m_Wheel, m_Driving && seated && !downed ? 1f : 0f, Time.deltaTime * HumanMath.WheelReachRate);
             m_Pitch = HumanMath.HeadPitch(pitch, HumanMath.HeadShare(HeadFollow, pose), downed);
             m_Look = pitch;
@@ -332,6 +343,7 @@ namespace Stealth.Player
         {
             m_OnLadder = Animator != null && Animator.GetInteger(PoseId) == (int)BodyPose.Ladder ? 1f : 0f;
             m_Hold = m_Holding ? 1f : 0f;
+            m_Type = Types && m_Holding ? 1f : 0f;
             m_Wheel = m_Driving ? 1f : 0f;
             if (Animator != null && Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, m_Wheel));
             if (Animator != null) Animator.SetFloat(CupId, Cupped && m_Wheel <= 0f ? 1f : 0f);
@@ -509,6 +521,30 @@ namespace Stealth.Player
             FindBones();
             HandTo(false, Hold);
             if (HoldLeft != null) HandTo(true, HoldLeft);
+            else TypeOnHeld();
+        }
+
+        /// <summary>
+        /// After the right hand has its keyboard: the left hand's index finger from key to key on it
+        /// (<see cref="HeldGripRules.Typing"/>) — the hand over the keys from the left, palm down, its fingertip on the
+        /// keyboard's own top wherever the right hand holds it.
+        /// </summary>
+        void TypeOnHeld()
+        {
+            if (m_Type <= 0f || TypeOn == null || TypeHand == null || !TypeHand.Made || m_HandL == null) return;
+            float size = transform.lossyScale.y;
+            HeldGripRules.Typing(UseClock >= 0f ? UseClock : Time.time, out var key, out float lift);
+            var up = TypeOn.up;
+            var on = TypeOn.TransformPoint(new Vector3(TypeBox.center.x + key.x * TypeBox.extents.x, TypeBox.max.y, TypeBox.center.z + key.y * TypeBox.extents.z));
+            var tip = on + up * (0.003f + lift * HeldGripRules.TapLift);
+            // the hand comes over the keys from the body's left: its fingers on to the right and ahead, tipped down to the keys
+            var body = Grip.rotation;
+            var flat = Vector3.ProjectOnPlane(body * new Vector3(0.75f, 0f, 0.55f), up).normalized;
+            const float Down = 38f * Mathf.Deg2Rad;
+            var along = flat * Mathf.Cos(Down) - up * Mathf.Sin(Down);
+            var palm = -up * Mathf.Cos(Down) - flat * Mathf.Sin(Down);
+            var turn = HeldGripRules.Turn(TypeHand.Along, TypeHand.Palm, along, palm);
+            HandAt(true, tip - turn * (TypeHand.Tip * size), turn, new Vector3(-0.5f, -0.6f, -0.6f), TypeHand.Fingers, m_Hold * m_Type);
         }
 
         /// <summary>A hand to its grip in <see cref="Grip"/>'s frame (the right one without a grip: its fist to the anchor, the old way).</summary>
@@ -519,22 +555,42 @@ namespace Stealth.Player
             float size = transform.lossyScale.y;
             var keep = g != null ? Grip.rotation * g.WristTurn : hand.rotation;
             var wrist = g != null ? Grip.position + Grip.rotation * g.Wrist : hand.position + (Grip.position - HeldSpot());
-            float upper = (forearm.position - upperArm.position).magnitude, fore = (hand.position - forearm.position).magnitude;
             var fromWrist = g != null ? HeldGripRules.ElbowFromWrist : HumanSkeleton.GripElbowFromWrist;
             if (left) fromWrist.x = -fromWrist.x;
-            var elbow = wrist + Grip.rotation * fromWrist.normalized * fore;
+            HandAt(left, wrist, keep, fromWrist, g?.Fingers, m_Hold);
+        }
+
+        /// <summary>
+        /// A hand's wrist to a place and a turn in the world, its elbow <paramref name="fromWrist"/> of the wrist (in
+        /// <see cref="Grip"/>'s frame), its fingers as given; <paramref name="weight"/> 0…1 from the pose as it is.
+        /// </summary>
+        void HandAt(bool left, Vector3 wrist, Quaternion keep, Vector3 fromWrist, Quaternion[] fingers, float weight)
+        {
+            Transform upperArm = left ? m_UpperArmL : m_UpperArmR, forearm = left ? m_ForearmL : m_ForearmR, hand = left ? m_HandL : HandR;
+            if (upperArm == null || forearm == null || hand == null || weight <= 0f) return;
+            float size = transform.lossyScale.y;
+            float upper = (forearm.position - upperArm.position).magnitude, fore = (hand.position - forearm.position).magnitude;
+            // (the elbow by the VIEW, not by the thing: a screwdriver turned in the hand swung the elbow up to the shoulder with it)
+            var view = Eyes != null ? Eyes.rotation : Quaternion.AngleAxis(m_Look, transform.right) * transform.rotation;
+            var elbow = wrist + view * fromWrist.normalized * fore;
             // the shoulder: an upper arm's length from that elbow, towards where the body has it — as far as it may go
             var root = upperArm.position;
             var want = elbow + (root - elbow).normalized * upper;
-            var bring = Vector3.ClampMagnitude(want - root, HumanSkeleton.GripShoulderReach * size) * m_Hold;
-            var clavicle = upperArm.parent != null && upperArm.parent != Chest ? upperArm.parent : upperArm;
-            clavicle.position += bring;
-            upperArm.position += LimbIK.Short(upperArm.position, upper, fore, wrist) * m_Hold;
-            LimbIK.Reach(upperArm, forearm, hand, wrist, elbow, m_Hold);
-            keep = Quaternion.Slerp(hand.rotation, keep, m_Hold);
+            // (only under its owner's eyes, where the body hangs a way behind the view and the shoulder is out of it — and
+            // never down: seen by the others, a shoulder pulled off the body tore the sleeve from the hood and the chest,
+            // and went down to the hip with a hand going to the pocket)
+            if (Eyes != null)
+            {
+                var bring = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(want - root, transform.up), HumanSkeleton.GripShoulderReach * size) * weight;
+                var clavicle = upperArm.parent != null && upperArm.parent != Chest ? upperArm.parent : upperArm;
+                clavicle.position += bring;
+                upperArm.position += LimbIK.Short(upperArm.position, upper, fore, wrist) * weight;      // (what is still out of reach: the hand must be on its thing)
+            }
+            LimbIK.Reach(upperArm, forearm, hand, wrist, elbow, weight);
+            keep = Quaternion.Slerp(hand.rotation, keep, weight);
             TurnForearmWith(forearm, keep);
             hand.rotation = keep;
-            CloseFingers(left, g);
+            CloseFingers(left, fingers, weight);
         }
 
         /// <summary>
@@ -559,9 +615,9 @@ namespace Stealth.Player
         Transform[] m_FingerBones, m_FingerBonesLeft;
 
         /// <summary>A hand's fingers as its grip has them (over whatever the hand's layer plays).</summary>
-        void CloseFingers(bool left, HeldGrip g)
+        void CloseFingers(bool left, Quaternion[] fingers, float weight)
         {
-            if (g == null || g.Fingers == null || g.Fingers.Length < HeldGrip.FingerBones || Animator == null || !Animator.isHuman) return;
+            if (fingers == null || fingers.Length < HeldGrip.FingerBones || Animator == null || !Animator.isHuman) return;
             ref var bones = ref left ? ref m_FingerBonesLeft : ref m_FingerBones;
             if (bones == null)
             {
@@ -569,7 +625,7 @@ namespace Stealth.Player
                 for (int i = 0; i < bones.Length; i++) bones[i] = Animator.GetBoneTransform(HeldGrip.Bone(i, left));
             }
             for (int i = 0; i < bones.Length; i++)
-                if (bones[i] != null) bones[i].localRotation = Quaternion.Slerp(bones[i].localRotation, g.Fingers[i], m_Hold);
+                if (bones[i] != null) bones[i].localRotation = Quaternion.Slerp(bones[i].localRotation, fingers[i], weight);
         }
 
         /// <summary>After the animation and the feet: the owner's own body under his eyes (<see cref="Eyes"/>).</summary>
@@ -745,11 +801,12 @@ namespace Stealth.Player
         /// ladder it is brought to the eyes' height too, and less far back — the hands are at something.
         /// </summary>
         /// <summary>
-        /// Where the view of a standing body is, from its head's bone (pure): the eyes its owner looks out of —
-        /// <see cref="OwnShift"/> the other way round (it keeps a standing body's head <see cref="OwnBack"/> behind them).
+        /// Where a body's own eyes are, from its head's bone (pure): what another player's held thing hangs before. Not
+        /// where its owner's camera is — that is <see cref="OwnBack"/> further on (his body hangs behind his view), and
+        /// hung from there the others saw the arm stretched out straight, the shoulder pulled after it.
         /// </summary>
         public static Vector3 ViewFrom(Vector3 head, Vector3 forward, float size) =>
-            head + Vector3.up * (EyesUp * size) + forward * ((EyesAhead + OwnBack) * size);
+            head + Vector3.up * (EyesUp * size) + forward * (EyesAhead * size);
 
         public static Vector3 OwnShift(Vector3 eyes, Vector3 head, Vector3 forward, float size, bool planted, bool onLadder = false)
         {

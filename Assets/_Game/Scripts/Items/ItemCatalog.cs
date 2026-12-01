@@ -428,7 +428,7 @@ namespace Stealth.Items
         {
             if (shape == Key) return new HeldPose(0.13f, 1f, 0.12f, 75f, 72f);   // pinched by its bow (−X), the blade (+X) up
             if (shape == CageKey) return new HeldPose(0.2f, 1f, 0.1f, 75f, 72f); // pinched by its trefoil bow (−X), the bit (+X) up
-            if (shape == Screwdriver) return new HeldPose(0.23f, -1f, 0.24f, 0f, 72f); // the handle at +X in the fist, the blade (−X) up
+            if (shape == Screwdriver) return new HeldPose(0.23f, -1f, 0.24f, 0f, 20f); // the handle at +X along the hand, the blade (−X) ahead and up: ready to work
             if (shape == Flashlight) return new HeldPose(0.24f, -1f, 0.3f, 0f, 6f); // by its ribbed tail (+X), the lens (−X) ahead
             if (shape == Battery) return new HeldPose(0.07f, 0f, 0f, 0f);
             if (shape == Stun) return new HeldPose(0.13f, 0f, 0f, 0f);
