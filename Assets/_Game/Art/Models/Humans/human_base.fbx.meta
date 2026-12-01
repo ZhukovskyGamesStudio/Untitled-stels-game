@@ -972,17 +972,17 @@ ModelImporter:
       parentName: 
       position: {x: 0.009011647, y: 0.015999828, z: 0.024388297}
       rotation: {x: 0.3000386, y: 0.29156482, z: 0.09322374, w: 0.90348005}
-      scale: {x: 0.99999994, y: 1, z: 0.9999999}
+      scale: {x: 1, y: 1, z: 0.9999999}
     - name: thumb.2.L
       parentName: 
-      position: {x: 0.00000007965719, y: 0.045999914, z: 0.0000001229346}
+      position: {x: 0.000000079657184, y: 0.045999914, z: 0.0000001229346}
       rotation: {x: -0.12473069, y: 0.02541475, z: 0.03846316, w: 0.991119}
-      scale: {x: 1, y: 0.99999994, z: 1.0000001}
+      scale: {x: 1.0000001, y: 1, z: 1.0000001}
     - name: thumb.3.L
       parentName: 
-      position: {x: 0.000000005122274, y: 0.032000165, z: 0.0000000027939673}
+      position: {x: 0.0000000053551044, y: 0.03200016, z: 0.0000000027939673}
       rotation: {x: -0.10104048, y: 0.01435771, z: 0.026776182, w: 0.99441826}
-      scale: {x: 1, y: 1.0000001, z: 1.0000001}
+      scale: {x: 1, y: 1, z: 1}
     - name: upper_arm_half.L
       parentName: 
       position: {x: 0.00000013649695, y: 0.13536988, z: -0.00000016670673}
@@ -1087,17 +1087,17 @@ ModelImporter:
       parentName: 
       position: {x: -0.009011644, y: 0.015999824, z: 0.024388297}
       rotation: {x: 0.3000386, y: -0.29156482, z: -0.09322374, w: 0.90348005}
-      scale: {x: 1, y: 1.0000001, z: 0.99999994}
+      scale: {x: 0.9999999, y: 1, z: 0.99999994}
     - name: thumb.2.R
       parentName: 
-      position: {x: -0.000000075931894, y: 0.04599991, z: 0.00000012852253}
+      position: {x: -0.0000000759319, y: 0.045999914, z: 0.00000012852253}
       rotation: {x: -0.12473069, y: -0.02541475, z: -0.03846316, w: 0.991119}
-      scale: {x: 0.99999994, y: 0.99999994, z: 1}
+      scale: {x: 0.99999994, y: 1, z: 1.0000001}
     - name: thumb.3.R
       parentName: 
-      position: {x: 0.000000002095476, y: 0.032000143, z: 0.000000006519258}
+      position: {x: 0.000000002095476, y: 0.032000143, z: 0.0000000074505797}
       rotation: {x: -0.10104048, y: -0.01435771, z: -0.026776182, w: 0.99441826}
-      scale: {x: 1, y: 1, z: 1}
+      scale: {x: 1.0000001, y: 1.0000002, z: 1.0000001}
     - name: upper_arm_half.R
       parentName: 
       position: {x: -0.00000013649695, y: 0.13536988, z: -0.00000016670673}
@@ -1169,6 +1169,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 0
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: 'humanoid: T-pose from the bind pose, facing +Z, palms down, the feet where the rest pose stands; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles; no shape curves in the takes #44-AC-16-5A-3B-96'
+  userData: 'humanoid: T-pose from the bind pose, facing +Z, palms down, the feet where the rest pose stands; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles; no shape curves in the takes #D7-03-C4-2A-1F-BC'
   assetBundleName: 
   assetBundleVariant: 

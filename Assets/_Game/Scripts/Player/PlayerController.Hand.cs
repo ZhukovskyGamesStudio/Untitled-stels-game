@@ -26,6 +26,8 @@ namespace Stealth.Player
         public MeshFilter HeldThing;
         [Tooltip("The right hand closed round what it holds, in the first-person view (owner only; a child of the held thing's anchor, its fist at the anchor).")]
         public GameObject HeldHand;
+        [Tooltip("How the hand holds each thing (Data/HeldGrips, baked by Stealth → Bake Held Grips); none or no grip of a thing: the old fist at the anchor.")]
+        public HeldGrips Grips;
         [Tooltip("The items' meshes, colours and models (Data/ItemVisuals).")]
         public Items.ItemVisuals Visuals;
         /// <summary>The flashlight in the hand shines (server-decided, replicated).</summary>
@@ -71,7 +73,9 @@ namespace Stealth.Player
         /// </summary>
         void UpdateRaise(GameObject anchor)
         {
-            if (!m_HolderKnown) { m_HolderPos = anchor.transform.localPosition; m_HolderRot = anchor.transform.localRotation; m_HolderKnown = true; }
+            // (its place by the rule: before the eyes, or on its way out of the pocket and back)
+            HeldGripRules.Anchor(m_Lowered, out m_HolderPos, out m_HolderRot);
+            m_HolderKnown = true;
             if (!m_HasScreen) TabletOpen = false;
             m_Raise = Mathf.MoveTowards(m_Raise, TabletOpen && m_HasScreen ? 1f : 0f, Time.deltaTime * 4f);
             float k = m_Raise * m_Raise * (3f - 2f * m_Raise);
@@ -80,7 +84,8 @@ namespace Stealth.Player
             // the screen's centre in the anchor's own space; raised, it sits RaisedAt before the eyes, facing them
             var centre = new Vector3(m_ScreenBox.center.x, m_ScreenBox.max.y, m_ScreenBox.center.z);
             var inAnchor = t.InverseTransformPoint(HeldThing.transform.TransformPoint(centre));
-            var up = Quaternion.Euler(-35f, 0f, 0f); // the tablet tilts 55° to the eyes on the fingers: 35° more faces them
+            // (however the hand holds it low: raised, its screen — the model's +Y — faces the eyes, its length level)
+            var up = Quaternion.LookRotation(Vector3.up, Vector3.back) * Quaternion.Inverse(HeldThing.transform.localRotation);
             var upPos = RaisedAt - up * inAnchor;
             t.SetLocalPositionAndRotation(Vector3.Lerp(m_HolderPos, upPos, k), Quaternion.Slerp(m_HolderRot, up, k));
         }
@@ -130,7 +135,11 @@ namespace Stealth.Player
             if (charge == 0) FlashlightOn = false;
         }
 
+        /// <summary>The flashlight is held by its baked grip, as every thing is (else: the old view model with a hand of its own).</summary>
+        bool TorchByGrip => Grips != null && Grips.Of(Items.ItemCatalog.Flashlight) != null;
+
         int m_HeldShape = -1, m_HeldColor = -1;
+        float m_Lowered = 1f;          // 0 the thing held up .. 1 in the pocket (HeldGripRules.Anchor)
         GameObject m_HeldModel;
         Quaternion? m_HeldRot;
         Vector3? m_HeldPos;
@@ -163,9 +172,23 @@ namespace Stealth.Player
             {
                 // (not on a ladder: both hands are on its rungs)
                 var e = inv.Items[hand];
-                if (e.Shape != Items.ItemCatalog.Flashlight && e.Shape != Items.ItemCatalog.ShelterMap) { shape = e.Shape; color = e.Color; }
+                // (the flashlight too, by its grip like any thing; without a grip of it: its own view model, below)
+                bool ownWay = e.Shape == Items.ItemCatalog.ShelterMap || (e.Shape == Items.ItemCatalog.Flashlight && !TorchByGrip);
+                if (!ownWay) { shape = e.Shape; color = e.Color; }
             }
-            bool show = shape >= 0;
+            // Out of the pocket and back: the hand goes down with what it holds, the thing changes there, and it comes up
+            // with the new one (or empty). A hand that is taken off at once — its owner falls, takes a ladder, a seat, a
+            // terminal — just lets go.
+            bool up = shape >= 0 && shape == m_HeldShape;
+            if (up && color != m_HeldColor) ShowHeld(shape, color);
+            if (shape < 0 && hand >= 0) m_Lowered = 1f;
+            m_Lowered = Mathf.MoveTowards(m_Lowered, up ? 0f : 1f, Time.deltaTime / (up ? HeldGripRules.DrawTime : HeldGripRules.StowTime));
+            if (!up && m_Lowered >= 1f)
+            {
+                if (shape >= 0) ShowHeld(shape, color);
+                else m_HeldShape = -1;
+            }
+            bool show = m_HeldShape >= 0;
             if (anchor.activeSelf != show) anchor.SetActive(show);
             if (!show && IsOwner && m_HolderKnown && (m_Raise > 0f || TabletOpen))
             {
@@ -177,7 +200,6 @@ namespace Stealth.Player
             bool viewHand = show && IsOwner && !m_BodyShown;
             if (HeldHand != null && HeldHand.activeSelf != viewHand) HeldHand.SetActive(viewHand);
             if (!show) return;
-            if (shape != m_HeldShape || color != m_HeldColor) ShowHeld(shape, color);
             if (IsOwner) UpdateRaise(anchor);
             // a remote player's head does not pitch: the thing follows their look up and down
             // (with a rigged human the rig then carries it in its right palm, after the animation: HumanRig.PlaceHeld)
@@ -221,6 +243,9 @@ namespace Stealth.Player
                 b = mesh != null ? mesh.bounds : new Bounds(Vector3.zero, Vector3.one * HeldSize);
             }
             HeldLocal(shape, b, out var position, out var rotation, out float scale);
+            // the hand's own grip of it: the thing where a hand at ease has it (the hand is then brought to it: UpdateRig)
+            var grip = Grips != null && model != null ? Grips.Of(shape) : null;
+            if (grip != null) { position = grip.Thing; rotation = grip.ThingTurn; }
             var t = HeldThing.transform;
             t.localScale = Vector3.one * scale;
             t.SetLocalPositionAndRotation(position, rotation);
@@ -301,7 +326,7 @@ namespace Stealth.Player
             {
                 var inv = GetComponent<PlayerInventory>();
                 int hand = inv != null ? inv.HandIndex() : -1;
-                bool show = IsOwner && hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.Flashlight && !Downed && !InHatch && UsingTerminal == null
+                bool show = IsOwner && !TorchByGrip && hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.Flashlight && !Downed && !InHatch && UsingTerminal == null
                             && Pose != BodyPose.Ladder;
                 if (ViewFlashlight.activeSelf != show) ViewFlashlight.SetActive(show);
             }

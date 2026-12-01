@@ -141,7 +141,33 @@ namespace Stealth.Player
             var watcher = WatchedHere && SeatIndex < 0 ? Local.Camera : null;
             m_Rig.Eyes = inside && Camera != null ? Camera.transform : watcher != null ? watcher.transform : null;
             bool torch = ViewFlashlight != null && ViewFlashlight.activeSelf;
-            m_Rig.Grip = !inside ? null : holding ? held : torch ? ViewFlashlight.transform : null;
+            // One way for every eye: the thing hangs before the holder's eyes and his right hand takes it there by its
+            // grip — in his own view (the anchor under the camera) and in everyone else's (the rig puts the anchor before
+            // its own head the same way: HumanRig.PlaceHeld). A thing without a grip: the old fist, carried before the chest.
+            var grip = holding && Grips != null && m_HeldModel != null ? Grips.Of(m_HeldShape) : null;
+            m_Rig.Hold = grip;
+            m_Rig.HoldLeft = null;
+            m_Rig.Grip = inside ? holding ? held : torch ? ViewFlashlight.transform : null : grip != null ? held : null;
+            HeldGripRules.Anchor(m_Lowered, out m_Rig.HeldAt, out m_Rig.HeldTurn);
+            // the shelter map: open in both of the body's own hands (its sheet is the frame both grips are in)
+            var map = HeldMap != null && HeldMap.activeSelf && Grips != null && Grips.Map(false) != null ? HeldMap.transform : null;
+            if (map != null)
+            {
+                holding = true;
+                m_Rig.Held = inside ? null : map;
+                m_Rig.Grip = map;
+                m_Rig.Hold = Grips.Map(false);
+                m_Rig.HoldLeft = Grips.Map(true);
+                m_Rig.HeldAt = HeldGripRules.MapFromEyes;
+                m_Rig.HeldTurn = Quaternion.identity;
+            }
+            if (HeldMap != null && m_MapHandsHidden != (Grips != null && Grips.Map(false) != null))
+            {
+                // (the map's own plain hands and sleeves step aside for the body's)
+                m_MapHandsHidden = !m_MapHandsHidden;
+                foreach (var r in HeldMap.GetComponentsInChildren<Renderer>(true))
+                    if (r.name.StartsWith("AccentHand") || r.name.StartsWith("AccentSleeve")) r.enabled = !m_MapHandsHidden;
+            }
             HoldTheWheel();
             HoldTheLadder();
             m_Rig.Pose(speed, Crouching, Downed, IsOwner ? Motor.Pitch : LookPitch, SeatIndex >= 0, Pose, m_ClimbSpeed, holding || (inside && torch), ShownLookYaw);
@@ -232,6 +258,7 @@ namespace Stealth.Player
         }
 
         int m_OwnLook = -1;
+        bool m_MapHandsHidden;
 
         /// <summary>
         /// How the body is drawn for whoever looks out of it now — its owner, or a knocked-out teammate watching through

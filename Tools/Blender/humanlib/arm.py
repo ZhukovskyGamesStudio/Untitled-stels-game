@@ -69,10 +69,10 @@ CONVERGE = 0.5                                      # how far a finger's hinge i
 # (the breadths leave two millimetres between neighbours at the knuckles: fingers that touch in the sculpt are one
 # skin there, and it stretches between them as a web when they spread)
 FINGERS = {
-    "index":  ((0.093, 0.0300, -0.0010), 3.0, (0.040, 0.022, 0.0195), 0.0089, 0.0088, 1.00),
-    "middle": ((0.097, 0.0100, -0.0015), 0.0, (0.045, 0.026, 0.0205), 0.0091, 0.0090, 1.10),
-    "ring":   ((0.090, -0.0100, 0.0010), -4.0, (0.041, 0.026, 0.0205), 0.0087, 0.0086, 1.25),
-    "little": ((0.081, -0.0290, 0.0045), -9.0, (0.033, 0.018, 0.0190), 0.0078, 0.0077, 1.40),
+    "index":  ((0.093, 0.0300, -0.0010), 3.0, (0.040, 0.022, 0.0195), 0.0097, 0.0096, 1.00),
+    "middle": ((0.097, 0.0100, -0.0015), 0.0, (0.045, 0.026, 0.0205), 0.0099, 0.0098, 1.10),
+    "ring":   ((0.090, -0.0100, 0.0010), -4.0, (0.041, 0.026, 0.0205), 0.0094, 0.0093, 1.25),
+    "little": ((0.081, -0.0290, 0.0045), -9.0, (0.033, 0.018, 0.0190), 0.0085, 0.0084, 1.40),
 }
 REST_CURL = (13.0, 19.0, 8.0)                      # the index's joints when the hand hangs loose, degrees
 # the thumb: its saddle joint at the wrist, the way its first bone goes, what it closes towards, its three links
@@ -216,7 +216,7 @@ def hand(p, girth=1.0):
     # thinner towards the fingers
     arch = n + 2.2 * t * t
     half = np.interp(a, [-0.005, 0.030, 0.085, 0.105], [0.0285, 0.0330, 0.0415, 0.0400])
-    deep = np.interp(a, [0.0, 0.050, 0.100], [0.0165, 0.0135, 0.0105]) * (0.5 + 0.5 * girth)
+    deep = np.interp(a, [0.0, 0.050, 0.100], [0.0200, 0.0168, 0.0132]) * (0.5 + 0.5 * girth)
     half = half * (0.7 + 0.3 * girth)
     lo, hi = -0.014, 0.103
     # (its section a rounded lens, not a box: a box's flat top lay on the hand's back as a plate with corners)
@@ -226,11 +226,11 @@ def hand(p, girth=1.0):
     d = smin(d, ell(q, at(0.052, -0.002, 0.0045), (0.042, 0.0300, 0.0090)), 0.014)      # the palm's middle: hollow, but not a tray
     # the palm's pads: the ball of the thumb (the biggest: from the wrist to the thumb's knuckle), the heel under the
     # little finger, the row under the fingers; between them the palm is hollow
-    d = smin(d, ell(q, at(0.036, 0.023, 0.0120), (0.034, 0.0185, 0.0130), sdf.rot_z(0.62)), 0.016)
-    d = smin(d, ell(q, at(0.036, -0.0290, 0.0090), (0.038, 0.0115, 0.0110)), 0.016)
-    d = smin(d, ell(q, at(0.096, 0.000, 0.0075), (0.0170, 0.0375, 0.0058)), 0.016)      # … and the web: on the palm's side the fingers begin a third down their first bone
+    d = smin(d, ell(q, at(0.036, 0.023, 0.0150), (0.036, 0.0210, 0.0165), sdf.rot_z(0.62)), 0.016)
+    d = smin(d, ell(q, at(0.036, -0.0290, 0.0115), (0.038, 0.0135, 0.0140)), 0.016)
+    d = smin(d, ell(q, at(0.096, 0.000, 0.0095), (0.0170, 0.0385, 0.0070)), 0.016)      # … and the web: on the palm's side the fingers begin a third down their first bone
     # the wrist: flat, the ulna's head on its back by the little finger's side, the radius's end by the thumb's
-    d = smin(d, _flat(q, at(-0.050, 0.0, 0.0), at(0.008, 0.0, 0.0), 0.0190, 0.0178, at(0, 1, 0), 1.55), 0.022)
+    d = smin(d, _flat(q, at(-0.050, 0.0, 0.0), at(0.008, 0.0, 0.0), 0.0206, 0.0196, at(0, 1, 0), 1.55), 0.022)
     d = smin(d, ell(q, at(-0.010, -0.0235, -0.0125), (0.0105, 0.0090, 0.0085)), 0.007)
     d = smin(d, ell(q, at(-0.004, 0.0270, -0.0040), (0.0130, 0.0070, 0.0085)), 0.007)
     fingers = None
@@ -259,7 +259,7 @@ def hand(p, girth=1.0):
     d = smin(d, fingers, 0.0050)
     # the thumb: its first bone inside the ball of the thumb, two links broader than a finger's, a broad flat tip
     th, k = chains["thumb"], thumb_hinge()
-    r = tuple(x * girth for x in (0.0125, 0.0108, 0.0098, 0.0082))
+    r = tuple(x * girth for x in (0.0136, 0.0118, 0.0106, 0.0089))
     tf = None
     for i in range(3):
         seg = _flat(q, th[i], th[i + 1], r[i], r[i + 1], k, 1.0 if i == 0 else 1.14)
@@ -282,8 +282,8 @@ def forearm(p, girth=1.0, grow=0.0):
     length = float(np.linalg.norm(w - e))
     q = np.stack([(p - e) @ u, (p - e) @ t, (p - e) @ n], -1)
     s = q[..., 0] / length
-    wide = _curve(s, [-0.05, 0.05, 0.22, 0.50, 0.75, 1.0, 1.1], [0.040, 0.0445, 0.0485, 0.0400, 0.0320, 0.0295, 0.0295])
-    deep = _curve(s, [-0.05, 0.05, 0.22, 0.50, 0.75, 1.0, 1.1], [0.037, 0.0400, 0.0420, 0.0340, 0.0245, 0.0190, 0.0185])
+    wide = _curve(s, [-0.05, 0.05, 0.22, 0.50, 0.75, 1.0, 1.1], [0.040, 0.0445, 0.0490, 0.0415, 0.0345, 0.0318, 0.0318])
+    deep = _curve(s, [-0.05, 0.05, 0.22, 0.50, 0.75, 1.0, 1.1], [0.037, 0.0400, 0.0425, 0.0352, 0.0265, 0.0206, 0.0200])
     # (its middle line leans to the thumb's side above — the brachioradialis — and to the palm's below the elbow)
     ct = _curve(s, [0.0, 0.25, 0.6, 1.0], [0.004, 0.006, 0.002, 0.0])
     cn = _curve(s, [0.0, 0.25, 0.6, 1.0], [0.002, 0.004, 0.001, 0.0])

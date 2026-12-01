@@ -426,9 +426,10 @@ namespace Stealth.Items
         /// </summary>
         public static HeldPose HeldPoseOf(int shape)
         {
-            if (shape == Key) return new HeldPose(0.13f, 1f, 0.12f, 75f);        // blade at +X (the bow at −X)
-            if (shape == CageKey) return new HeldPose(0.2f, 1f, 0.1f, 75f);      // the bit at +X, the trefoil bow at −X
-            if (shape == Screwdriver) return new HeldPose(0.23f, -1f, 0.24f, 0f); // the handle at +X, the blade at −X
+            if (shape == Key) return new HeldPose(0.13f, 1f, 0.12f, 75f, 72f);   // pinched by its bow (−X), the blade (+X) up
+            if (shape == CageKey) return new HeldPose(0.2f, 1f, 0.1f, 75f, 72f); // pinched by its trefoil bow (−X), the bit (+X) up
+            if (shape == Screwdriver) return new HeldPose(0.23f, -1f, 0.24f, 0f, 72f); // the handle at +X in the fist, the blade (−X) up
+            if (shape == Flashlight) return new HeldPose(0.24f, -1f, 0.3f, 0f, 6f); // by its ribbed tail (+X), the lens (−X) ahead
             if (shape == Battery) return new HeldPose(0.07f, 0f, 0f, 0f);
             if (shape == Stun) return new HeldPose(0.13f, 0f, 0f, 0f);
             if (shape == Radio) return new HeldPose(0.19f, -1f, 0.3f, 0f, 78f);  // the antenna at −X: up, the display (+Y) to the eyes
@@ -442,9 +443,9 @@ namespace Stealth.Items
             if (shape == ProKeyboard) return new HeldPose(0.3f, 0f, 0f, 0f, 0f, 0f);
             if (shape == ProTablet) return new HeldPose(0.22f, 0f, 0f, 0f, -55f, 0f);
             if (shape == Espresso) return new HeldPose(0.1f, 0f, 0f, -90f);           // lying along X, lid at −X: stood up, lid up
-            if (shape == Hammer) return new HeldPose(0.6f, -1f, 0.12f, 0f, 30f);     // by the end of the handle, the head (−X) ahead and up
+            if (shape == Hammer) return new HeldPose(0.4f, -1f, 0.22f, 0f, 76f);    // a hand's breadth up its handle, the head (−X) up
             if (shape == ChessDetector) return new HeldPose(0.2f, -1f, 0.3f, 0f, 5f); // the dish (−X) ahead
-            if (shape == ProFinder) return new HeldPose(0.21f, 0f, 0f, 0f, -25f, 90f);  // on the fingers along the view, the dial ahead tilted to the eyes
+            if (shape == ProFinder) return new HeldPose(0.21f, -1f, 0.26f, 0f, 74f);    // by its body (+X) in the fist, the dial (−X) up, its face (+Y) to the eyes
             return new HeldPose(0.12f, 0f, 0f, 0f);
         }
 

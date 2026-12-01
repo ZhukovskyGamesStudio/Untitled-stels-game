@@ -345,7 +345,7 @@ namespace Stealth.EditorTools
             var held = Model("held_map");
             held.name = "HeldMap";
             held.transform.SetParent(head.transform, false);
-            held.transform.localPosition = new Vector3(0f, -0.2f, 0.42f);
+            held.transform.localPosition = HeldGripRules.MapFromEyes;
             foreach (var r in held.GetComponentsInChildren<MeshRenderer>(true))
             {
                 string n = r.gameObject.name;
@@ -357,8 +357,8 @@ namespace Stealth.EditorTools
             held.SetActive(false);
             // anything else held in the hand (PlayerController.HeldThing): its mesh or model, sized to the hand, low right in the view
             // where the flashlight's hand is: the fist's grip on the anchor, pointing ahead (+Z)
-            var holder = Child(head.transform, "HeldAnchor", new Vector3(0.16f, -0.2f, 0.3f));
-            holder.transform.localRotation = Quaternion.Euler(-4f, -6f, 0f);
+            var holder = Child(head.transform, "HeldAnchor", HeldGripRules.AnchorFromEyes);
+            holder.transform.localRotation = HeldGripRules.AnchorTurn;
             var thing = Child(holder.transform, "HeldThing", Vector3.zero);
             var thingMesh = thing.AddComponent<MeshFilter>();
             var thingRenderer = thing.AddComponent<MeshRenderer>();
@@ -411,6 +411,7 @@ namespace Stealth.EditorTools
             pc.HeldThing = thingMesh;
             pc.HeldHand = grip;
             pc.Visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>(DataDir + "/ItemVisuals.asset");
+            pc.Grips = AssetDatabase.LoadAssetAtPath<HeldGrips>(HeldGripBaker.Path);     // (baked apart: Stealth → Bake Held Grips)
             pc.Model = model.transform;
             pc.HeadPivot = headPivot.transform;
             pc.BodyRenderers = model.GetComponentsInChildren<Renderer>(true);
