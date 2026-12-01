@@ -185,6 +185,67 @@ namespace Stealth.Level
             return true;
         }
 
+        /// <summary>
+        /// From outside the house (the yard, the street): the rooms seen through its outer walls (every outer wall a window,
+        /// as from inside) — on every storey, a ray across the ground from the eye into the first wing it meets, as deep
+        /// as a look through a window goes (<see cref="AcrossYard"/>). The rooms facing away and those deep inside are not
+        /// (2026-12-01: from outside every room of the house was drawn — the frames there took twice as long). False:
+        /// the eye is farther than the rays go — then everything shows.
+        /// </summary>
+        public bool SeeFromOutside(Vector3 eye, bool[] seen, byte[] doors = null)
+        {
+            var from = new Vector2(eye.x, eye.z);
+            // (the rays reach the plan's farthest corner; the eye counts as near while the plan's nearest point is within Reach)
+            float nx = Mathf.Clamp(from.x, 0f, m_P.SizeX), nz = Mathf.Clamp(from.y, 0f, m_P.SizeZ);
+            if ((from - new Vector2(nx, nz)).magnitude > Reach) return false;
+            float far = 0f;
+            foreach (var corner in new[] { Vector2.zero, new Vector2(m_P.SizeX, 0f), new Vector2(0f, m_P.SizeZ), new Vector2(m_P.SizeX, m_P.SizeZ) })
+                far = Mathf.Max(far, (from - corner).magnitude);
+            // the eye's own storey: the look from inside, started out here — through an open outer doorway (the lobby's
+            // glass front, a garage's vehicle door, a balcony's door) as deep as the open doors go, a shut one stops it
+            int own = Mathf.Clamp(LevelLayout.FloorOf(eye.y), 0, m_P.Floors - 1);
+            Fan(own, from, Reach, seen, doors, fromOutside: true);
+            // every storey: through the near walls' windows, as deep as a look through a window goes
+            const float step = HousePlan.Res;
+            for (int f = 0; f < m_P.Floors; f++)
+                for (int k = 0; k < Rays; k++)
+                {
+                    var dir = m_Dirs[k];
+                    // (only the stretch of the ray over the plan's rectangle: most rays from the yard miss most of it)
+                    if (!ClipToPlan(from, dir, far, out float enter, out float leave)) continue;
+                    float inside = -1f;
+                    for (float s = enter; s <= leave; s += step)
+                    {
+                        var c = HousePlan.CellOf(from + dir * s);
+                        var kind = m_P.KindAt(f, c.x, c.y);
+                        if (kind == CellKind.Outside) { if (inside >= 0f) break; continue; } // (out of the wing again)
+                        if (kind != CellKind.Room && kind != CellKind.Void) { if (inside >= 0f) break; continue; } // (a pocket: a wall)
+                        Mark(seen, m_P.IdAt(f, c.x, c.y));
+                        if (inside < 0f) inside = s;
+                        if (s - inside > AcrossYard) break;
+                    }
+                }
+            return true;
+        }
+
+        /// <summary>Where a ray from <paramref name="from"/> enters and leaves the plan's rectangle (pure slab test); false: it misses.</summary>
+        bool ClipToPlan(Vector2 from, Vector2 dir, float far, out float enter, out float leave)
+        {
+            enter = 0f;
+            leave = far;
+            for (int axis = 0; axis < 2; axis++)
+            {
+                float o = axis == 0 ? from.x : from.y, d = axis == 0 ? dir.x : dir.y, max = axis == 0 ? m_P.SizeX : m_P.SizeZ;
+                if (Mathf.Abs(d) < 1e-6f) { if (o < 0f || o > max) return false; continue; }
+                float t0 = (0f - o) / d, t1 = (max - o) / d;
+                if (t0 > t1) (t0, t1) = (t1, t0);
+                enter = Mathf.Max(enter, t0);
+                leave = Mathf.Min(leave, t1);
+                if (enter > leave) return false;
+            }
+            return true;
+        }
+
         /// <summary>The storey a stair opens: the room it arrives in and what is seen from that room's middle.</summary>
         void Storey(int room, int floor, bool[] seen, byte[] doors)
         {
@@ -256,9 +317,9 @@ namespace Stealth.Level
 
         static bool Is(bool[] seen, int room) => room >= 0 && room < seen.Length && seen[room];
 
-        void Fan(int f, Vector2 from, float reach, bool[] seen, byte[] doors)
+        void Fan(int f, Vector2 from, float reach, bool[] seen, byte[] doors, bool fromOutside = false)
         {
-            if (f < 0 || f >= m_P.Floors || !m_P.IsInside(f, from)) return;
+            if (f < 0 || f >= m_P.Floors || (!fromOutside && !m_P.IsInside(f, from))) return;
             // how far each ray goes before a solid wall: every wall against the rays that point at it only (a wall spans
             // a few of the nine hundred; all of them against every wall was 70 ms a look)
             for (int k = 0; k < Rays; k++) m_Open[k] = reach;

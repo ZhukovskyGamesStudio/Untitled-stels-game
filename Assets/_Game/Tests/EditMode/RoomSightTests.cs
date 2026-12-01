@@ -17,6 +17,58 @@ namespace Stealth.Tests
 
         static Vector3 EyeIn(PlanRoom r) => r.Center + Vector3.up * 1.6f;
 
+        /// <summary>
+        /// From outside (2026-12-01): through the windows of the near walls only — the lobby from the street in front of it,
+        /// and far from every room (a look from outside drew the whole house).
+        /// </summary>
+        [Test]
+        public void FromOutsideOnlyTheRoomsBehindTheNearWallsShow()
+        {
+            bool deeper = false;
+            foreach (var l in Houses())
+            {
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                var plan = l.Plan;
+                var sight = new RoomSight(l);
+                var seen = new bool[sight.Rooms];
+                var lobby = plan.Rooms.FirstOrDefault(r => r.Type == RoomType.Lobby && r.Floor == 0);
+                Assert.IsNotNull(lobby, name);
+                // in front of the lobby, out in the yard: from its middle away from the middle of the house, past the plan's edge
+                var mid = new Vector2(plan.SizeX, plan.SizeZ) * 0.5f;
+                var at = new Vector2(lobby.Center.x, lobby.Center.z);
+                var away = (at - mid).sqrMagnitude > 0.01f ? (at - mid).normalized : Vector2.down;
+                var eye2 = at;
+                while (plan.IsInside(0, eye2) || plan.KindAt(0, HousePlan.CellOf(eye2).x, HousePlan.CellOf(eye2).y) != CellKind.Outside) eye2 += away;
+                eye2 += away * 6f;
+                var eye = new Vector3(eye2.x, 1.6f, eye2.y);
+                Assert.IsFalse(sight.See(eye, seen), $"{name}: the eye is outside");
+                Assert.IsTrue(sight.SeeFromOutside(eye, seen), $"{name}: near enough to look in");
+                Assert.IsTrue(seen[lobby.Id], $"{name}: the lobby, right in front");
+                int shown = seen.Count(x => x), all = plan.Rooms.Count;
+                Assert.Less(shown, all * 0.7f, $"{name}: {shown} of {all} rooms from outside — far from the whole house");
+                Assert.Greater(shown, 0);
+                // right outside an outer doorway, looking through it: open, the look goes on past the room behind it as far
+                // as the open doors inside go; every door shut, only through the windows
+                foreach (var d in l.Doorways.Where(d => d.Exterior && d.Floor == 0))
+                {
+                    var room = plan.Rooms[d.RoomA >= 0 ? d.RoomA : d.RoomB];
+                    var toRoom = new Vector3(room.Center.x - d.Position.x, 0f, room.Center.z - d.Position.z).normalized;
+                    var outside = d.Position - toRoom * 1.5f + Vector3.up * 1.6f;
+                    var open = new bool[sight.Rooms];
+                    sight.See(outside, open);
+                    if (!sight.SeeFromOutside(outside, open)) continue;
+                    var shut = new byte[sight.Openings];
+                    for (int i = 0; i < shut.Length; i++) shut[i] = RoomSight.Shut;
+                    var closed = new bool[sight.Rooms];
+                    sight.See(outside, closed, shut);
+                    sight.SeeFromOutside(outside, closed, shut);
+                    for (int i = 0; i < closed.Length; i++) Assert.IsTrue(!closed[i] || open[i], $"{name}: room {i} shows with the doors shut but not open");
+                    deeper |= open.Count(x => x) > closed.Count(x => x);
+                }
+            }
+            Assert.IsTrue(deeper, "in some house the open front door shows rooms the windows do not");
+        }
+
         [Test]
         public void ARoomAStraightLineReachesIsSeenAndMostOfTheHouseIsNot()
         {

@@ -34,6 +34,7 @@ namespace Stealth.Game
             m_Scenarios["texmem"] = TexMemScenario;
             m_Scenarios["content"] = ContentScenario;
             m_Scenarios["houses"] = HousesScenario;
+            m_Scenarios["outside"] = OutsideScenario;
             m_Scenarios["lasers"] = LasersScenario;
             m_Scenarios["radio"] = RadioScenario;
             m_Scenarios["hack"] = HackScenario;

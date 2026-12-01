@@ -108,7 +108,7 @@ namespace Stealth.Level
         static bool[] s_Seen, s_Next, s_Yard, s_YardNext;
         static float[] s_YardAt;
         static bool s_All = true, s_SawOut = true, s_InHouse;
-        static Task<(bool inside, bool sawOut)> s_Task;
+        static Task<(bool inside, bool sawOut, bool part)> s_Task;
         static Vector3 s_AskedAt;
         static bool s_Asked;
         static float s_NextApply;
@@ -168,8 +168,9 @@ namespace Stealth.Level
                 {
                     (s_Seen, s_Next) = (s_Next, s_Seen);
                     (s_Yard, s_YardNext) = (s_YardNext, s_Yard);
-                    (s_InHouse, s_SawOut) = s_Task.Result;
-                    s_All = !s_InHouse;
+                    bool part;
+                    (s_InHouse, s_SawOut, part) = s_Task.Result;
+                    s_All = !s_InHouse && !part;
                 }
                 s_Task = null;
                 s_NextApply = 0f;
@@ -211,12 +212,17 @@ namespace Stealth.Level
                             // (a frame of a room without its furniture shows)
                             s_InHouse = sight.See(eye, into, doors, yard);
                             s_SawOut = sight.YardSeen;
-                            s_All = !s_InHouse;
+                            // (outside: the rooms its windows show — every room drawn from the street was twice the frame)
+                            s_All = !s_InHouse && !sight.SeeFromOutside(eye, into, doors);
                             (s_Seen, s_Next) = (s_Next, s_Seen);
                             (s_Yard, s_YardNext) = (s_YardNext, s_Yard);
                             s_NextApply = 0f;
                         }
-                        else s_Task = Task.Run(() => (sight.See(eye, into, doors, yard), sight.YardSeen));
+                        else s_Task = Task.Run(() =>
+                        {
+                            bool inside = sight.See(eye, into, doors, yard);
+                            return (inside, sight.YardSeen, !inside && sight.SeeFromOutside(eye, into, doors));
+                        });
                     }
                 }
             }
