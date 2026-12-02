@@ -116,7 +116,14 @@ namespace Stealth.Audio
     /// <summary>The voices of people: a player in the laughing gas, the hostage (pure).</summary>
     public static class PeopleSounds
     {
-        /// <summary>The recorded voice's pitch for a person (pure): one man's coughs and groans, higher for the tester and the designer.</summary>
+        /// <summary>
+        /// The recorded voice's pitch for a person (pure): one man's coughs and groans, higher for a woman — by the form of
+        /// the look the player made, or, untouched, by the template person (higher for the tester and the designer).
+        /// </summary>
+        public static float VoicePitch(Stealth.Player.HumanLook look, Stealth.Player.Department who) =>
+            look.Custom ? 0.96f + 0.26f * Stealth.Player.HumanLookRules.Get(look, Stealth.Player.HumanLookRules.Sex) : VoicePitch(who);
+
+        /// <summary>The voice's pitch of a template person.</summary>
         public static float VoicePitch(Stealth.Player.Department who) => who switch
         {
             Stealth.Player.Department.Qa => 1.2f,

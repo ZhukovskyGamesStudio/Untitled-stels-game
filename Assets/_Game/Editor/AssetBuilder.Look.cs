@@ -7,9 +7,10 @@ using UnityEngine.UI;
 namespace Stealth.EditorTools
 {
     /// <summary>
-    /// The character editor in the main menu (GameMenu's look page, <see cref="HumanLook"/>): a form with the sliders on
-    /// the desk, the person's picture beside it, and the stage that draws the picture (prefab UI/LookStage: a spot, a
-    /// camera into a render texture, three lights).
+    /// The character editor in the main menu (GameMenu's look page, <see cref="HumanLook"/>): a form with the outfit and
+    /// the sliders on the desk, the person's picture beside it under a strip with the player's characters
+    /// (<see cref="HumanRoster"/>: previous / next, the name, new, delete), and the stage that draws the picture (prefab
+    /// UI/LookStage: a spot, a camera into a render texture, three lights).
     /// </summary>
     public static partial class AssetBuilder
     {
@@ -24,6 +25,19 @@ namespace Stealth.EditorTools
             rt = new RenderTexture(768, 960, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = "LookStage" };
             AssetDatabase.CreateAsset(rt, LookTexturePath);
             return rt;
+        }
+
+        /// <summary>A row in a column whose children keep their own widths (a LayoutElement's flexible width takes the rest).</summary>
+        static RectTransform FreeRow(Transform column, string name, float height)
+        {
+            var row = R(column, name, Center, Center, Vector2.zero, Vector2.zero);
+            Fixed(row, height);
+            var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = 8;
+            h.childControlWidth = h.childControlHeight = true;
+            h.childForceExpandWidth = false;
+            h.childForceExpandHeight = true;
+            return row;
         }
 
         /// <summary>A row of equal buttons in a column.</summary>
@@ -98,9 +112,19 @@ namespace Stealth.EditorTools
             menu.LookTone = ButtonIn(e, picks, "Tone", "", 32);
             menu.LookBrow = ButtonIn(e, picks, "Brow", "", 32);
             menu.LookEyes = ButtonIn(e, picks, "Eyes", "", 32);
+            // the outfit: any top with any trousers, shoes and headwear (the class has no say), three a row
+            int slots = HumanLookRules.WearSlots.Length;
+            menu.LookWear = new Button[slots];
+            RectTransform wear = null;
+            for (int i = 0; i < slots; i++)
+            {
+                if (i % 3 == 0) wear = Row(head, "Wear" + (i / 3 + 1));
+                menu.LookWear[i] = ButtonIn(e, wear, "Wear_" + HumanLookRules.WearSlots[i], "", 32); // the labels are set by GameMenu
+            }
             int n = HumanLookRules.EditorSliders.Length, rows = (n + 2) / 3;
             menu.LookSliders = new Slider[n];
-            var cols = new[] { Column(page, "Sliders1", new Vector2(-455, -168), 205, 2f), Column(page, "Sliders2", new Vector2(-230, -168), 205, 2f), Column(page, "Sliders3", new Vector2(-5, -168), 205, 2f) };
+            const float top = -244f; // (under the outfit's rows)
+            var cols = new[] { Column(page, "Sliders1", new Vector2(-455, top), 205, 2f), Column(page, "Sliders2", new Vector2(-230, top), 205, 2f), Column(page, "Sliders3", new Vector2(-5, top), 205, 2f) };
             for (int i = 0; i < n; i++)
             {
                 var col = cols[i / rows];
@@ -109,7 +133,7 @@ namespace Stealth.EditorTools
                 menu.LookSliders[i] = SliderIn(e, col, "Slider" + i, min, max, false);
                 Spacer(col, 2);
             }
-            var foot = Column(page, "Foot", new Vector2(-230, -566), 660);
+            var foot = Column(page, "Foot", new Vector2(-230, -576), 660);
             var row = Row(foot, "Buttons");
             menu.LookZoom = ButtonIn(e, row, "Zoom", "", 32); // "face" / "whole": set by GameMenu
             menu.LookRandom = ButtonIn(e, row, "Random", L("look.random"), 32);
@@ -117,10 +141,31 @@ namespace Stealth.EditorTools
             Spacer(foot, 8);
             menu.LookDone = ButtonIn(e, foot, "Done", L("menu.done"), 36);
 
-            // the picture: a photo pinned beside the form; dragging over it turns the person
-            var (photo, _) = Sheet(page, "Photo", TopCenter, TopCenter, new Vector2(372, -50), new Vector2(420, 560));
+            // the player's characters: a strip above the picture — previous, which of them, next; the name, new, delete
+            var (strip, _) = Sheet(page, "Characters", TopCenter, TopCenter, new Vector2(372, -12), new Vector2(420, 90));
+            strip.localEulerAngles = new Vector3(0, 0, 0.6f);
+            var roster = Column(page, "Roster", new Vector2(372, -22), 392);
+            var which = FreeRow(roster, "Which", 30);
+            menu.LookPrev = ButtonIn(e, which, "Prev", L("look.prev"), 30);
+            menu.LookPrev.GetComponent<LayoutElement>().preferredWidth = 56;
+            menu.LookNumber = Ink(R(which, "Number", Center, Center, Vector2.zero, Vector2.zero), "", 18, TextAnchor.MiddleCenter, Face.Hand);
+            menu.LookNumber.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+            menu.LookNext = ButtonIn(e, which, "Next", L("look.next"), 30);
+            menu.LookNext.GetComponent<LayoutElement>().preferredWidth = 56;
+            var name = FreeRow(roster, "Name", 30);
+            menu.LookName = Instance<InputField>(e.InputField, name, "Name");
+            menu.LookName.characterLimit = HumanRoster.NameLength;
+            menu.LookName.lineType = InputField.LineType.SingleLine;
+            menu.LookName.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+            menu.LookNew = ButtonIn(e, name, "New", L("look.new"), 30);
+            menu.LookNew.GetComponent<LayoutElement>().preferredWidth = 92;
+            menu.LookDelete = ButtonIn(e, name, "Delete", L("look.delete"), 30);
+            menu.LookDelete.GetComponent<LayoutElement>().preferredWidth = 112;
+
+            // the picture: a photo pinned beside the form, under the strip; dragging over it turns the person
+            var (photo, _) = Sheet(page, "Photo", TopCenter, TopCenter, new Vector2(372, -110), new Vector2(420, 540));
             photo.localEulerAngles = new Vector3(0, 0, -0.8f);
-            var view = R(photo, "View", Center, Center, new Vector2(0, 10), new Vector2(388, 485));
+            var view = R(photo, "View", Center, Center, new Vector2(0, 10), new Vector2(372, 465));
             var raw = view.gameObject.AddComponent<RawImage>();
             raw.texture = LookTexture();
             raw.raycastTarget = true;

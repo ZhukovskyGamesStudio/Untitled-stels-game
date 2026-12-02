@@ -18,7 +18,7 @@ namespace Stealth.Player
 
         GameObject m_RigPrefab;
         HumanRig m_Rig;
-        /// <summary>The department the model and the rig are dressed as now (<see cref="Department"/> follows the class).</summary>
+        /// <summary>The template person the model and the rig are now (<see cref="Person"/> follows the look).</summary>
         Department m_LookDepartment = (Department)(-1);
 
         /// <summary>
@@ -47,7 +47,7 @@ namespace Stealth.Player
             var look = HumanLookRules.Load(saved);
             if (look.Equals(Look)) return;
             Look = look;
-            DressHair();
+            DressOutfit(); // (another template person: UpdateRig swaps the rig and dresses the new one)
             if (m_Rig != null) m_Rig.ApplyLook(ShownLook);
         }
 
@@ -55,6 +55,21 @@ namespace Stealth.Player
         void DressHair()
         {
             if (m_Wardrobe != null && m_Rig != null) m_Wardrobe.WearHair(HumanLookRules.HairItem(HumanLookRules.Resolve(Look, m_Rig.PresetLook)), VisualStyles.Wardrobe);
+        }
+
+        /// <summary>What the look wears: its picks over the template person's own outfit (HumanLookRules.Outfit).</summary>
+        List<string> Outfit => HumanLookRules.Outfit(Look, VisualStyles.OutfitFor(m_LookDepartment));
+
+        /// <summary>The clothes' colour: the top's (worn on the rig, or the look's pick).</summary>
+        Color Clothes => PlayerLooks.ClothesColor(m_Wardrobe != null ? m_Wardrobe.ItemIn("top") : HumanLookRules.WornIn(Look, 0, VisualStyles.OutfitFor(Person)));
+
+        /// <summary>The look's outfit and hairstyle on the rig; boots carried go on again after it.</summary>
+        void DressOutfit()
+        {
+            if (m_Wardrobe == null || m_Rig == null) return;
+            m_Wardrobe.Dress(Outfit, VisualStyles.Wardrobe);
+            DressHair();
+            m_BootsWorn = -1;
         }
 
         /// <summary>
@@ -77,7 +92,7 @@ namespace Stealth.Player
         void LoadOwnLook()
         {
             Look = HumanLookPrefs.Load();
-            DressHair();
+            DressOutfit();
             if (m_Rig != null) m_Rig.ApplyLook(ShownLook);
         }
 
@@ -90,12 +105,8 @@ namespace Stealth.Player
         /// </summary>
         void UpdateRig()
         {
-            // a class picked on the start screen dresses the player anew
-            if (Department != m_LookDepartment)
-            {
-                ApplyColor();
-                if (m_Rig != null) PlayerLooks.Paint(m_Rig.transform, PlayerLooks.SlotOf(ClientId), m_LookDepartment);
-            }
+            // another template person (the look came over the wire): its rig in place of this one
+            if (Person != m_LookDepartment) ApplyColor();
             var prefab = VisualStyles.PlayerRigFor(m_LookDepartment);
             if (prefab != m_RigPrefab)
             {
@@ -110,13 +121,13 @@ namespace Stealth.Player
                     var go = Instantiate(prefab, Model.parent);
                     go.transform.SetLocalPositionAndRotation(Model.localPosition, Quaternion.identity);
                     m_Rig = go.GetComponent<HumanRig>();
-                    // the department's outfit (the person's own unless the config dresses them otherwise); later swaps repaint
+                    // the look's outfit (its picks over the template person's own); later swaps repaint
                     m_BootsWorn = -1;
+                    m_Wardrobe = null;
                     if (go.TryGetComponent<HumanWardrobe>(out var wardrobe))
                     {
                         m_Wardrobe = wardrobe;
-                        wardrobe.Dress(VisualStyles.OutfitFor(m_LookDepartment), VisualStyles.Wardrobe);
-                        DressHair();
+                        DressOutfit();
                         wardrobe.Changed += DressRig;
                     }
                     DressRig();
@@ -236,9 +247,7 @@ namespace Stealth.Player
                 else m_Wardrobe.WearOwn(slot); // (the person whose own shoes are the boots)
                 return;
             }
-            var outfit = VisualStyles.OutfitFor(m_LookDepartment);
-            if (outfit != null && outfit.Count > 0) m_Wardrobe.Dress(outfit, VisualStyles.Wardrobe);
-            else m_Wardrobe.WearOwn(slot);
+            m_Wardrobe.Dress(Outfit, VisualStyles.Wardrobe);
             DressHair();
         }
 
@@ -251,7 +260,7 @@ namespace Stealth.Player
         {
             if (m_Rig == null) return;
             m_Rig.ApplyLook(ShownLook);                                        // (the new renderers take the person's shapes too)
-            PlayerLooks.Paint(m_Rig.transform, PlayerLooks.SlotOf(ClientId), m_LookDepartment);
+            PlayerLooks.Paint(m_Rig.transform, PlayerLooks.SlotOf(ClientId), Clothes);
             if (!IsOwner)
             {
                 if (m_OwnLook != -1) m_OwnLook = -2; // looked out of here once: the new renderers are drawn anew

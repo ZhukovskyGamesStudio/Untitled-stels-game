@@ -270,7 +270,7 @@ namespace Stealth.Audio
 
                 if (p.Downed != w.Downed)
                 {
-                    Sfx.At(p.Downed ? Bank.Downed : Bank.Revive, pos + Vector3.up, 1f, Sfx.Group.Items, p.Downed ? PeopleSounds.VoicePitch(p.Department) : 1f);
+                    Sfx.At(p.Downed ? Bank.Downed : Bank.Revive, pos + Vector3.up, 1f, Sfx.Group.Items, p.Downed ? PeopleSounds.VoicePitch(p.Look, p.Person) : 1f);
                     w.Downed = p.Downed;
                 }
                 if (p.Downed) continue;
@@ -282,7 +282,7 @@ namespace Stealth.Audio
                     var clip = gasClip < 0 ? Bank.GasBreath : Bank.GasCough != null && gasClip < Bank.GasCough.Length ? Bank.GasCough[gasClip] : null;
                     if (clip != null)
                     {
-                        float voice = PeopleSounds.VoicePitch(p.Department);
+                        float voice = PeopleSounds.VoicePitch(p.Look, p.Person);
                         Sfx.At(clip, pos + Vector3.up * 1.6f, volume * gasVolume, Sfx.Group.Footsteps, voice);
                         w.NextGas = Time.time + clip.length / voice + gasGap;
                     }

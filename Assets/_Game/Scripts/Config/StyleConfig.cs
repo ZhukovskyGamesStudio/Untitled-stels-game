@@ -71,7 +71,7 @@ namespace Stealth.Configs
         public GameObject[] PlayerHumans = new GameObject[0];
         [Tooltip("Items the rigged humans can wear (Prefabs/Player/Wear/<who>/<item>, Tools/Blender/human.py item=…): every item made for every person's build")]
         public Stealth.Player.WearPiece[] Wardrobe = new Stealth.Player.WearPiece[0];
-        [Tooltip("What each department wears (PlayerLooks.Department order): item names, a slot each (a slot not named is bare); an empty list keeps the person's own outfit")]
+        [Tooltip("What each department's person wears (PlayerLooks.Department order): the character editor's template outfits — a character's untouched slot wears its template's item (HumanLookRules.Outfit); item names, a slot each")]
         public HumanOutfit[] PlayerOutfits = new HumanOutfit[0];
 
         /// <summary>The outfit of a department (empty: the person's own).</summary>

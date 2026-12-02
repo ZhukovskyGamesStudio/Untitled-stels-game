@@ -642,10 +642,15 @@ namespace Stealth.EditorTools
             On(go.GetComponentInChildren<StudioSplash>(true), false);
             On(menu.MainPage, false);
             On(menu.LookPage);
-            menu.LookPerson.GetComponentInChildren<Text>().text = "Примерка: Бэкенд";
+            menu.LookPerson.GetComponentInChildren<Text>().text = "Шаблон: Бэкенд";
             menu.LookZoom.GetComponentInChildren<Text>().text = "Лицо";
+            menu.LookDelete.GetComponentInChildren<Text>().text = "Удалить";
+            menu.LookNumber.text = "2 / 3";
+            menu.LookName.text = "Ночной админ";
+            string[] wear = { "Верх: жилет", "Брюки: джинсы", "Обувь: красные кеды", "На голове: берет", "Очки: нет", "Борода: щетина" };
+            for (int i = 0; i < menu.LookWear.Length && i < wear.Length; i++) menu.LookWear[i].GetComponentInChildren<Text>().text = wear[i];
             float[] values = { 0f, 0.3f, -0.4f, 0.2f, 0.5f };
-            for (int i = 0; i < menu.LookSliders.Length; i++) menu.LookSliders[i].value = values[i];
+            for (int i = 0; i < menu.LookSliders.Length && i < values.Length; i++) menu.LookSliders[i].value = values[i];
             return new List<GameObject> { go };
         }
 

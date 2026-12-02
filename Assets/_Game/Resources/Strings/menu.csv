@@ -124,3 +124,35 @@ look.eyes_hazel,ореховые,hazel
 look.eyes_green,зелёные,green
 look.eyes_grey,серые,grey
 look.eyes_blue,голубые,blue
+look.prev,‹,‹
+look.next,›,›
+look.number,"{0} / {1}","{0} / {1}"
+look.char_n,"Персонаж {0}","Character {0}"
+look.new,Новый,New
+look.delete,Удалить,Delete
+look.delete_sure,Точно удалить?,Delete for sure?
+look.w_top,"Верх: {0}","Top: {0}"
+look.w_bottom,"Брюки: {0}","Trousers: {0}"
+look.w_feet,"Обувь: {0}","Shoes: {0}"
+look.w_head,"На голове: {0}","Headwear: {0}"
+look.w_eyes,"Очки: {0}","Glasses: {0}"
+look.w_beard,"Борода: {0}","Beard: {0}"
+look.i_none,нет,none
+look.i_hoodie,толстовка,hoodie
+look.i_shirt,рубашка,shirt
+look.i_vest,жилет,vest
+look.i_jumper,джемпер,jumper
+look.i_jeans,джинсы,jeans
+look.i_slacks,узкие,slim
+look.i_cargo,карго,cargo
+look.i_wide,широкие,wide
+look.i_sneakers,кеды,sneakers
+look.i_flats,туфли,flats
+look.i_boots,ботинки,boots
+look.i_red_sneakers,красные кеды,red sneakers
+look.i_headphones,наушники,headphones
+look.i_torch,фонарь,head torch
+look.i_beret,берет,beret
+look.i_glasses,есть,yes
+look.i_stubble,щетина,stubble
+look.i_beard,борода,beard

@@ -114,8 +114,11 @@ namespace Stealth.Player
         public float Height => Crouching ? CrouchHeight : StandHeight;
         public bool IsSprinting => Motor != null && Motor.IsSprinting;
 
-        /// <summary>The department of this player (by slot): an IT person from backend, QA, sysadmins or design.</summary>
-        public Department Department => PlayerLooks.DepartmentOfClass(LoadoutClass); // the class dresses the player
+        /// <summary>
+        /// The person this player's look is made on (<see cref="HumanLook.Person"/>; untouched — the slot's): the rig, the
+        /// preset, the template outfit. Purely visual: the class gives the main tool and nothing else.
+        /// </summary>
+        public Department Person => HumanLookRules.PersonOf(Look, PlayerLooks.SlotOf(ClientId));
 
         CharacterController m_Controller;
         IPlayerLink m_Link;
@@ -333,15 +336,15 @@ namespace Stealth.Player
             ViewFov = Camera.fieldOfView;
         }
 
-        /// <summary>Team colour on the small things only, the department's clothes, skin, dark details (PlayerLooks).</summary>
+        /// <summary>Team colour on the small things only, the clothes of the top worn, skin, dark details (PlayerLooks).</summary>
         void ApplyColor()
         {
             int slot = PlayerLooks.SlotOf(ClientId);
-            m_LookDepartment = Department;
+            m_LookDepartment = Person;
             if (Model != null)
             {
-                VisualStyles.SetVariant(Model.gameObject, (int)m_LookDepartment); // the department's model in the current style
-                PlayerLooks.Paint(Model, slot, m_LookDepartment);
+                VisualStyles.SetVariant(Model.gameObject, (int)m_LookDepartment); // the template person's model in the current style
+                PlayerLooks.Paint(Model, slot, Clothes);
             }
         }
 
