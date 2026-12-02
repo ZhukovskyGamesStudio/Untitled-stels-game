@@ -105,11 +105,10 @@ namespace Stealth.Tests
                     var from = d.bounds.center + front * 1.2f;
                     Assert.GreaterOrEqual(storage.PartUnder(from, -front), 0, $"{d.name}: looked at, it answers");
                 }
-                // the glass top: over the doors, nothing opens there
-                float top = doors.Max(d => d.bounds.max.y);
-                Assert.Greater(all.max.y, top + 0.4f, "the cabinet has a top that does not open");
-                var glass = new Vector3(all.center.x, (top + all.max.y) / 2f, all.center.z) + front * 1.2f;
-                Assert.AreEqual(-1, storage.PartUnder(glass, -front), "the glass top offers nothing");
+                // its side, square to the doors: nothing opens there
+                var side = go.transform.right;
+                var flank = all.center + side * (all.extents.x + 1.2f);
+                Assert.AreEqual(-1, storage.PartUnder(flank, -side), "the cabinet's side offers nothing");
             }
             finally { Object.DestroyImmediate(go); }
         }

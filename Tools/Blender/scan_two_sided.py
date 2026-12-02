@@ -58,9 +58,11 @@ def main():
         print(f"{o.name}: {len(back)} faces given a back")
     for o in bpy.context.scene.objects:
         o.select_set(o in meshes)
-    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, apply_scale_options="FBX_SCALE_ALL",
-                             axis_forward="-Z", axis_up="Y", bake_space_transform=True, object_types={"MESH"},
-                             use_mesh_modifiers=True, mesh_smooth_type="FACE", add_leaf_bones=False, use_custom_props=True)
+    # written back the way it was read (Blender's defaults: the object keeps its own turn, nothing baked) — baked, the
+    # game imported the plant turned on its side and squashed into its place
+    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, axis_forward="-Z", axis_up="Y", bake_space_transform=False,
+                             object_types={"MESH"}, use_mesh_modifiers=True, mesh_smooth_type="FACE", add_leaf_bones=False,
+                             use_custom_props=True)
     print("DONE", path)
 
 

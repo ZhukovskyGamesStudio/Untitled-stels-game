@@ -32,7 +32,7 @@ namespace Stealth.Vehicles
         public int[] RecipeSize = { 2, 3, 4 };
         [Tooltip("The teleport recharges on this much fuel put into the shredder over what the drive needs.")]
         public int TeleportRecharge = 150;
-        [Tooltip("With the radio: cassettes lying in each house (each a random song).")]
+        [Tooltip("Cassettes lying in each house (each a random song), before the radio is built too.")]
         public int CassettesPerHouse = 1;
         [Tooltip("How many things a unique upgrade's recipe asks for.")]
         public int UniqueRecipeSize = 4;

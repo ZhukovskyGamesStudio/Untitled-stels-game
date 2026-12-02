@@ -157,6 +157,9 @@ namespace Stealth.EditorTools
             Mat(props, "PlantPot", new Color(0.55f, 0.35f, 0.25f));
             Mat(props, "Rack", new Color(0.12f, 0.13f, 0.15f), smoothness: 0.5f);
             Mat(props, "RackLights", new Color(0.2f, 1f, 0.4f), new Color(0.06f, 0.48f, 0.15f));
+            // a status lamp or a printed sign on a piece of decor (the defibrillator's heart, a hand dryer's or a shredder's LED):
+            // painted, not lit — glowing, they drew the eye in every dark room as if they mattered
+            Mat(props, "IndicatorOff", new Color(0.62f, 0.66f, 0.62f), smoothness: 0.6f);
             // an appliance's small display (the coffee machine's): a dull green glass, not lit — RackLights made it a green lamp
             // across the kitchen (and a dim glow is neither: LightLeakTests)
             Mat(props, "ApplianceDisplay", new Color(0.1f, 0.24f, 0.14f), smoothness: 0.8f);

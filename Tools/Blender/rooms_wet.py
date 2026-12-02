@@ -141,23 +141,44 @@ def model_kitchen_sink():
 def model_stove():
     """Free-standing cooker 0.6 m: a white enamel body from floor to hob on a dark plinth set 5 cm back, a hob with two
     cast-iron grates over four burners, a control fascia flush with the door (four skirted knobs and a clock), a 40 mm
-    oven door with a recessed smoked-glass window and a tube handle on standoffs, a storage drawer below."""
+    oven door with a recessed smoked-glass window and a tube handle on standoffs, a storage drawer below.
+    What opens (Items.Storage): the oven door drops down on its bottom edge (BodyFlap0, its glass and handle riding on
+    it: AccentGlassFlap0, AccentHandleFlap0) onto a hollow oven — a dark enamel liner (AccentGlassLiner: the glass's
+    dark ceramic) with pressed shelf runners down its sides, its floor level with the door's bottom (the loot stands
+    there); the storage drawer pulls out (BodyDrawer1: its front and its box, the pull AccentHandleDrawer1)."""
     front = -0.27                                                        # the body's front face
     body = s.rbox((0.6, 0.58, 0.83), (0, 0.02, 0.495), r=0.008, seg=2)   # 0.08 … 0.91
+    # the hollows behind the door and the drawer (the door covers the oven's mouth by 5 mm at the bottom, 2 cm elsewhere)
+    ox, oz0, oz1, oy1 = 0.245, 0.24, 0.755, 0.26                         # the oven: half width, floor, roof, back
+    body = s.boolean(body, s.rbox((2 * ox, 0.6, oz1 - oz0), (0, oy1 - 0.3, (oz0 + oz1) / 2), r=0.004, seg=1), "DIFFERENCE")
+    body = s.boolean(body, s.rbox((0.53, 0.6, 0.095), (0, 0.27 - 0.3, 0.1575), r=0.004, seg=1), "DIFFERENCE")
+    s.bevel_edges(body, 0.002, 1, angle=50)
     hob = s.rbox((0.6, 0.59, 0.02), (0, 0.015, 0.915), r=0.006, seg=2)  # 5 mm proud at the front
     fascia = s.rbox((0.594, 0.04, 0.1), (0, front - 0.016, 0.85), r=0.006, seg=2)      # flush with the door's face
     door_face = front - 0.036
     door = s.rbox((0.59, 0.04, 0.54), (0, front - 0.016, 0.505), r=0.008, seg=2)
     door = s.boolean(door, s.rbox((0.38, 0.04, 0.22), (0, door_face - 0.005, 0.53), r=0.012, seg=2, vertical_only=True), "DIFFERENCE")
     s.bevel_edges(door, 0.003, 1, angle=50)
-    drawer = s.rbox((0.59, 0.04, 0.12), (0, front - 0.016, 0.155), r=0.008, seg=2)
-    s.part("Body", [body, hob, fascia, door, drawer])
+    s.part("BodyFlap0", [door])
+    # the drawer: its front and its box (4 mm into the front's back), behind it the body's lower hollow
+    drawer = [s.rbox((0.59, 0.04, 0.12), (0, front - 0.016, 0.155), r=0.008, seg=2)]
+    drawer += s.tray(-0.258, 0.258, front + 0.0, 0.25, 0.117, 0.08, t=0.01)
+    s.part("BodyDrawer1", drawer)
+    # the oven's liner: dark enamel boards 6 mm thick, 2 mm into the body's walls, open at the front; shelf runners
+    liner = s.cupboard(-ox - 0.002, ox + 0.002, front + 0.006, oy1 + 0.004, oz0 - 0.002, oz1 + 0.002, t=0.006,
+                       back_t=0.006, r=0.001)
+    liner += [s.rbox((0.012, 0.44, 0.008), (sx * (ox - 0.008), -0.02, z), r=0.003, seg=1)
+              for sx in (-1, 1) for z in (0.42, 0.56)]                      # pressed runners: 1 cm proud of the liner
+    s.part("AccentGlassLiner", liner)
+    s.part("Body", [body, hob, fascia])
     s.part("AccentKick", [s.rbox((0.56, 0.5, 0.084), (0, 0.03, 0.04), r=0.004, seg=1)])    # front 5 cm behind the body's, back 1 cm inside it
     # the window: smoked glass at the bottom of its 15 mm recess
-    s.part("AccentGlass", [s.rbox((0.39, 0.006, 0.23), (0, door_face + 0.016, 0.53), r=0.002, seg=1)])
+    # and the door's inner pane on its back (seen when it is down), 3 mm proud of it, inside the oven's mouth
+    s.part("AccentGlassFlap0", [s.rbox((0.39, 0.006, 0.23), (0, door_face + 0.016, 0.53), r=0.002, seg=1),
+                                s.rbox((0.44, 0.004, 0.38), (0, front + 0.005, 0.5), r=0.002, seg=1)])
+    s.part("AccentHandleFlap0", bar_handle(0, 0.745, door_face, 0.48, axis="X", r=0.01, stand=0.024))   # (within the footprint: Furnisher.Foot)
+    s.part("AccentHandleDrawer1", bar_handle(0, 0.19, door_face, 0.22, axis="X", r=0.008, stand=0.02))
     acc = []
-    acc += bar_handle(0, 0.745, door_face, 0.48, axis="X", r=0.01, stand=0.024)   # (within the footprint: Furnisher.Foot)
-    acc += bar_handle(0, 0.19, door_face, 0.22, axis="X", r=0.008, stand=0.02)
     for x in (-0.235, -0.135, 0.135, 0.235):
         skirt = s.rcyl(0.024, 0.006, (x, door_face - 0.002, 0.85), axis="Y", seg=20, r=0.002, bevel_seg=1)
         knob = s.rcyl(0.019, 0.022, (x, door_face - 0.014, 0.85), axis="Y", seg=16, r=0.005, bevel_seg=2)

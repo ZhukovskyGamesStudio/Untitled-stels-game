@@ -12,8 +12,8 @@ namespace Stealth.UI
     /// cap), three recessed code windows that light up with the numbers found (a LED under each: waiting, listening,
     /// found), and an oscilloscope — every click of the dial is a pulse running across it, as tall and as green as the
     /// dial is close. The panel pops in; a wrong try shakes it red, a right one rings green. That is a vault console's dial;
-    /// at a safe the dial turns on the safe's own door (<see cref="SafeBox"/>), and the screen shows only the recorder — a
-    /// strip of graph paper low in the middle, three stickers for the numbers found, the keys (<see cref="ScopeRoot"/>).
+    /// at a safe the dial turns on the safe's own door (<see cref="SafeBox"/>, its lamps show the numbers found), and the
+    /// screen shows only the recorder — a strip of graph paper low in the middle (<see cref="ScopeRoot"/>).
     /// Rules: <see cref="SafeLock"/>; input: <see cref="PlayerController.Cracking"/>; this only shows it.
     /// </summary>
     public class SafeCrackView : MonoBehaviour
@@ -46,10 +46,7 @@ namespace Stealth.UI
         public RectTransform ScopePanel;
         public RectTransform ScopeTrace;
         public Image[] ScopeLine, ScopeGlow;
-        [Tooltip("A sticker per number of the code: lit while listened for, green once found.")]
-        public Image[] ScopeLeds;
         public Image ScopeFlash;
-        public Text ScopeHint;
 
         // on paper: numbers written in pen, a highlighter over the box being listened for, green ink once found, the
         // recorder's pen blue far off and red close by
@@ -155,8 +152,8 @@ namespace Stealth.UI
         }
 
         /// <summary>
-        /// At a safe: only the recorder (the dial is on the door) — the trace, a sticker per number (the one listened for
-        /// blinks, the found ones green), a red flash and a shake for a wrong try, the keys.
+        /// At a safe: only the recorder (the dial and the lamps of the numbers found are on the door) — the trace, a red flash
+        /// and a shake for a wrong try.
         /// </summary>
         void ShowRecorder(PlayerController me, SafeLock dial, float now)
         {
@@ -171,14 +168,6 @@ namespace Stealth.UI
                 m_PulseNext = (m_PulseNext + 1) % Pulses;
             }
             DrawScope(now, close, ScopeTrace, ScopeLine, ScopeGlow);
-            for (int i = 0; i < ScopeLeds.Length; i++)
-            {
-                bool used = i < dial.Digits;
-                Ui.Show(ScopeLeds[i], used);
-                if (!used) continue;
-                bool found = i < dial.Found, current = i == dial.Found;
-                ScopeLeds[i].color = found ? UiPalette.MarkGreen : current ? Color.Lerp(LedOff, Mark, 0.5f + 0.5f * Mathf.Sin(now * 7f)) : LedOff;
-            }
             float age = now - me.LastTryTime;
             bool wrong = me.LastTry == SafeLock.Result.Wrong && age < 0.45f;
             ScopePanel.anchoredPosition = m_ScopeHome + (wrong ? new Vector2(Mathf.Sin(age * 90f) * 9f * (1f - age / 0.45f), 0f) : Vector2.zero);
@@ -186,12 +175,6 @@ namespace Stealth.UI
             {
                 Ui.Show(ScopeFlash, wrong);
                 if (wrong) ScopeFlash.color = new Color(Red.r, Red.g, Red.b, 0.3f * (1f - age / 0.45f));
-            }
-            if (ScopeHint != null && (m_HintControls != Controls.Version || m_HintLoc != Loc.Version || ScopeHint.text.Length == 0))
-            {
-                m_HintControls = Controls.Version;
-                m_HintLoc = Loc.Version;
-                ScopeHint.text = Loc.F("safe.hint", Loc.T("key.mouse"), Loc.T("key.lmb"), Controls.Label(GameAction.Interact), Loc.T("key.esc"));
             }
         }
 

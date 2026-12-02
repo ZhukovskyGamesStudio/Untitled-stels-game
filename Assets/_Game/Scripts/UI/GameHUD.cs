@@ -693,7 +693,7 @@ namespace Stealth.UI
                 DoorProgress = me.DoorShare,
                 SafeNear = me.SafeTarget != null && me.Cracking == null,
                 Storage = me.StorageTarget != null
-                    ? Loc.T((me.StorageTarget.Drawers ? "hint.drawer." : "hint.locker.") + (me.StorageTarget.IsOpen(me.StoragePart) ? "close" : "open"))
+                    ? Loc.T((me.StorageTarget.IsDrawer(me.StoragePart) ? "hint.drawer." : "hint.locker.") + (me.StorageTarget.IsOpen(me.StoragePart) ? "close" : "open"))
                     : null,
                 Cracking = me.Cracking != null || me.AtConsole != null,
                 NearTerminal = me.TerminalTarget != null && terminal == null,

@@ -154,14 +154,16 @@ namespace Stealth.Tests
             foreach (int shape in new[] { (int)ItemCatalog.Book, ItemCatalog.Radio + 9 })
                 Assert.IsTrue(Visuals.Models[shape].GetComponentsInChildren<MeshRenderer>(true).Any(r => r.name.StartsWith("Body") && r.sharedMaterial.GetTexture("_BaseMap") != null),
                     Visuals.Models[shape].name);
-            foreach (var prop in new[] { "MagazineRack", "SideTable", "ReadingTable" })
+            foreach (var prop in new[] { "SideTable" }) // (the magazine rack's magazines and the reading table's books are spots now: PropSpots)
                 Assert.IsTrue(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{prop}.prefab").GetComponentsInChildren<MeshRenderer>(true)
                     .Any(r => r.sharedMaterial.name == "Printed"), prop);
             var board = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Props/NoticeBoard.prefab").GetComponentsInChildren<MeshRenderer>(true).First(r => r.name.StartsWith("Accent"));
             Assert.AreEqual("Sheets", board.sharedMaterial.name);
             Assert.IsNotNull(board.sharedMaterial.GetTexture("_BaseMap"));
-            var bookcase = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Props/TallBookcase.prefab").GetComponent<PropVariants>();
-            Assert.IsTrue(bookcase.Own.Any(r => r.name.StartsWith("Trim")), "the model's own blank books give way to the printed ones");
+            var bookcase = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Props/TallBookcase.prefab");
+            Assert.IsFalse(bookcase.GetComponentsInChildren<MeshRenderer>(true).Any(r => r.name.StartsWith("Trim") || r.name.StartsWith("Accent") || r.name == "Book"),
+                "the bookcase's boards are bare: real books lie there now and then");
+            Assert.IsNotNull(bookcase.GetComponent<PropSpots>(), "a spot for a book on its boards");
         }
 
         [Test]

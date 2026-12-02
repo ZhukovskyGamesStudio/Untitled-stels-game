@@ -9,7 +9,19 @@ namespace Stealth.Tests
     /// <summary>The things that lie with furniture (PropDressing): on the piece they belong to, the same for the same seed.</summary>
     public class PropDressingTests
     {
-        static readonly DressingSettings Always = new() { BookshelfChance = 1f, ToiletPaperChance = 1f, BinChance = 1f, MaxBooks = 2 };
+        static readonly DressingSettings Always = new() { ToiletPaperChance = 1f, BinChance = 1f, SpotChance = 1f };
+
+        /// <summary>A bookcase's spots as its prefab has them (one a board), for the pure planner.</summary>
+        static PropSpots Spots(PropKind kind)
+        {
+            if (kind != PropKind.Bookshelf) return null;
+            var go = new GameObject("spots");
+            var s = go.AddComponent<PropSpots>();
+            s.Items = new[] { "book", "book" };
+            s.Points = new[] { new Vector3(0f, 0.52f, 0f), new Vector3(0f, 1.02f, 0f) };
+            s.Yaws = new[] { 0f, 0f };
+            return s;
+        }
 
         [Test]
         public void EveryPieceGetsItsThingOnItselfWhenTheChanceIsCertain()
@@ -17,7 +29,7 @@ namespace Stealth.Tests
             int books = 0, junk = 0;
             foreach (var l in TestHouses.Offices())
             {
-                var things = PropDressing.Plan(l, new System.Random(5), Always);
+                var things = PropDressing.Plan(l, new System.Random(5), Always, Spots);
                 foreach (var t in things)
                 {
                     // the piece under it: its footprint holds the thing
@@ -29,7 +41,7 @@ namespace Stealth.Tests
                     {
                         case PropKind.Bookshelf:
                             Assert.AreEqual(ItemCatalog.Book, t.Shape);
-                            Assert.IsTrue(PropDressing.BookshelfBoards.Any(b => Mathf.Abs(over - b - 0.03f) < 0.01f), $"a book {over:0.00} m up: on no board");
+                            Assert.IsTrue(Mathf.Abs(over - 0.54f) < 0.01f || Mathf.Abs(over - 1.04f) < 0.01f, $"a book {over:0.00} m up: on none of its spots");
                             books++;
                             break;
                         case PropKind.ToiletStall:
@@ -61,8 +73,8 @@ namespace Stealth.Tests
         [Test]
         public void NothingLiesWhereTheChanceIsNil()
         {
-            var none = new DressingSettings { BookshelfChance = 0f, ToiletPaperChance = 0f, BinChance = 0f };
-            Assert.IsEmpty(PropDressing.Plan(TestHouses.Offices()[0], new System.Random(3), none));
+            var none = new DressingSettings { ToiletPaperChance = 0f, BinChance = 0f, SpotChance = 0f };
+            Assert.IsEmpty(PropDressing.Plan(TestHouses.Offices()[0], new System.Random(3), none, Spots));
         }
     }
 }

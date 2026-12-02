@@ -5,7 +5,8 @@ SSD drive, a game controller, a gaming keyboard, a fuel canister and a roll of b
 screwdriver, a mechanical keyboard with a radio, a field tablet), a double espresso, spring boots, a gas mask, a
 sledgehammer, a floor motion sensor, a chess-piece detector, a field detector with a ring of lamps (the upgraded
 fuel finder), the crafting parts (a blueprint, a circuit board, wires,
-a chip) and collectible Staunton chess pieces (each exported twice: item_<piece>_w_model and _b_model).
+a chip), collectible Staunton chess pieces (each exported twice: item_<piece>_w_model and _b_model), and more junk:
+a wired office mouse and a stethoscope lying coiled.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/items_more.py -- Assets/_Game/Art/Models [--only a,b]
       (--only takes model names: item_radio_model,item_mop_model; files land in <root>/Items/item_<id>_model.fbx)
@@ -1684,6 +1685,93 @@ def model_item_stun_model():
     return export("item_stun_model")
 
 
+# --------------------------------------------------------------------------- office and clinic junk
+
+def _mouse_ring(t):
+    """The mouse shell's section at t (-1 the rear .. 1 the front): (half height, half width). The hump sits a third of
+    the way from the back, the front over the buttons is lower and a little narrower; both ends round off."""
+    w = 0.031 - (0.0055 * t if t > 0 else 0.0)
+    h = 0.036 - 0.0075 * (t + 0.3) ** 2
+    k = 2.3 if t > 0 else 2.7                                    # the outline from above: an egg, blunter at the back
+    return h * max(0.0, 1 - abs(t) ** 2.2) ** (1 / 2.2), w * max(0.0, 1 - abs(t) ** k) ** (1 / k)
+
+
+def model_item_mouse_model():
+    """A wired office mouse lying the right way up, 0.113 x 0.062 x 0.034, its front (buttons, cable) at +X: the pale
+    shell with the two buttons split off by seams and the slot of the wheel (Body), the dark base under it, the cable's
+    strain relief, a short curl of cable and its USB plug with the plug's tongue (Accent), the rubber scroll wheel
+    (Trim), the plug's steel shell (TrimSteel)."""
+    L = 0.113
+    rings = []
+    for t in (-1.0, -0.985, -0.95, -0.88, -0.78, -0.62, -0.42, -0.2, 0.0, 0.2, 0.4, 0.58, 0.74, 0.86, 0.94, 0.98, 1.0):
+        hz, hy = _mouse_ring(t)
+        rings.append((t * L / 2, hz, hy, 2.5))
+    full = xloft(rings, seg=32)                                  # symmetric about z = 0: its sides stand upright at z 0
+    base = s.copy(full)
+    shell = s.boolean(full, s.rbox((0.2, 0.1, 0.05), (0, 0, 0.0045 - 0.025), r=0.0))         # the shell from z 0.0045 up
+    shell = s.boolean(shell, s.rbox((0.022, 0.0085, 0.04), (0.03, 0, 0.036), r=0.0))         # the wheel's slot
+    shell = s.boolean(shell, s.rbox((0.07, 0.0011, 0.04), (0.038, 0, 0.032), r=0.0))         # between the buttons
+    shell = s.boolean(shell, s.rbox((0.0011, 0.06, 0.034), (0.0, 0, 0.043), r=0.0))          # buttons | palm rest
+    s.bevel_edges(shell, 0.0003, 1, angle=50)
+    s.part("Body", [shell])
+    # the base: the same form a hair smaller, from the floor up into the shell (its edge shows as a dark seam)
+    s.place(base, scale=(0.985, 0.985, 1.0))
+    base = s.boolean(base, s.rbox((0.2, 0.1, 0.006), (0, 0, 0.003), r=0.0), "INTERSECT")
+    s.bevel_edges(base, 0.0008, 1, angle=40)
+    relief = s.rcyl(0.0038, 0.018, (0.056, 0, 0.0095), axis="X", seg=14, r=0.0008, bevel_seg=1, radius2=0.0026)
+    cable = s.tube([(0.06, 0.0, 0.0095), (0.071, 0.0, 0.0066), (0.081, 0.008, 0.0024), (0.0855, 0.028, 0.0019),
+                    (0.078, 0.046, 0.0019), (0.058, 0.055, 0.0019), (0.034, 0.0558, 0.0019), (0.016, 0.0555, 0.0024)],
+                   0.0019, res=1, segments_per=6)
+    plug = s.rbox((0.024, 0.0125, 0.0075), (0.01, 0.0555, 0.00375), r=0.0015, seg=2)
+    tongue = s.rbox((0.005, 0.0085, 0.0011), (-0.0085, 0.0555, 0.0031), r=0.0002, seg=1)
+    s.part("Accent", [base, relief, cable, plug, tongue])
+    s.part("Trim", [s.rcyl(0.0092, 0.0062, (0.03, 0, 0.0203), axis="Y", seg=20, r=0.0012, bevel_seg=1)])
+    steel = s.rbox((0.0125, 0.0121, 0.0046), (-0.0045, 0.0555, 0.00375), r=0.0003, seg=1)
+    steel = s.boolean(steel, s.rbox((0.01, 0.0104, 0.003), (-0.0115, 0.0555, 0.00375), r=0.0))   # its open mouth
+    s.part("TrimSteel", [steel])
+    return export("item_mouse_model")
+
+
+def model_item_stethoscope_model():
+    """A stethoscope lying coiled flat, 0.38 x 0.13: the chrome chest piece (bell below, diaphragm head on top) in the
+    middle of the coil, its stem toward -X; the tubing curling out from it, round the far end (+X) and back to the Y
+    where it splits in two (Body); the two chrome ear tubes bowed apart by a leaf spring (Accent) ending in soft ear tips
+    at -X; the black diaphragm (Trim)."""
+    R, rb, rm = 0.005, 0.0034, 0.0022                            # tubing, the two branches, the ear tubes
+    cx, cy = 0.09, 0.0                                           # the chest piece
+    head = s.lathe([(0.0, 0.0), (0.0112, 0.0), (0.0124, 0.0011), (0.0126, 0.0028), (0.0108, 0.0052), (0.0086, 0.0072),
+                    (0.0084, 0.0094), (0.0195, 0.0104), (0.0222, 0.0116), (0.0228, 0.0135), (0.0228, 0.0168),
+                    (0.0222, 0.0186), (0.0208, 0.0194), (0.0198, 0.019), (0.0196, 0.018), (0.0, 0.018)],
+                   seg=28, loc=(cx, cy, 0))
+    stem = s.rcyl(0.0032, 0.03, (cx - 0.021, cy, 0.0052), axis="X", seg=12, r=0.0006, bevel_seg=1)
+    # a spiral, never crossing itself: out of the stem, a tight curl up, the run along +Y to the far end, round it,
+    # back along -Y to the Y
+    tubing = s.tube([(cx - 0.026, cy, R), (cx - 0.045, cy + 0.002, R), (0.012, 0.016, R), (-0.006, 0.04, R),
+                     (0.012, 0.06, R), (0.06, 0.064, R), (0.125, 0.06, R), (0.168, 0.036, R), (0.178, -0.004, R),
+                     (0.162, -0.042, R), (0.115, -0.06, R), (0.045, -0.06, R), (-0.012, -0.042, R),
+                     (-0.042, -0.014, R), (-0.058, 0.0, 0.0055)], R, res=2, segments_per=4)
+    yoke = s.ball(0.0062, (-0.06, 0.0, 0.0056), seg=16, scale=(1.6, 1.0, 0.9))
+    body, metal, tips = [tubing, yoke], [head, stem], []
+    for sg in (-1, 1):
+        body.append(s.tube([(-0.058, 0.0, 0.0048), (-0.07, sg * 0.008, rb), (-0.085, sg * 0.019, rb),
+                            (-0.112, sg * 0.0352, rb)], rb, res=1, segments_per=5))
+        ear = [(-0.097, sg * 0.0262, rb), (-0.115, sg * 0.037, rb), (-0.142, sg * 0.053, rb), (-0.166, sg * 0.058, rb),
+               (-0.183, sg * 0.052, rb), (-0.191, sg * 0.045, rb)]
+        metal.append(s.tube(ear, rm, res=1, segments_per=6))
+        d = Vector(ear[-1]) - Vector(ear[-2])
+        d.z = 0.0
+        d.normalize()
+        tip = s.ball(0.0066, seg=14, scale=(1.3, 1.0, 1.0))
+        tips.append(s.place(tip, (ear[-1][0] + d.x * 0.003, ear[-1][1] + d.y * 0.003, 0.0066),
+                            (0, 0, math.atan2(d.y, d.x))))
+    metal.append(s.tube([(-0.1305, -0.0472, rb), (-0.1215, -0.025, rb), (-0.118, 0.0, rb), (-0.1215, 0.025, rb),
+                         (-0.1305, 0.0472, rb)], 0.0015, res=1, segments_per=6))          # the leaf spring
+    s.part("Body", body)
+    s.part("Accent", metal)
+    s.part("Trim", tips + [s.rcyl(0.0193, 0.0016, (cx, cy, 0.018), seg=28, r=0.0004, bevel_seg=1)])
+    return export("item_stethoscope_model")
+
+
 MODELS = {
     "item_stun_model": model_item_stun_model,
     "item_radio_model": model_item_radio_model,
@@ -1714,6 +1802,8 @@ MODELS = {
     "item_gamekeyboard_model": model_item_gamekeyboard_model,
     "item_canister_model": model_item_canister_model,
     "item_bandage_model": model_item_bandage_model,
+    "item_mouse_model": model_item_mouse_model,
+    "item_stethoscope_model": model_item_stethoscope_model,
 }
 MODELS.update(NEW_MODELS)
 

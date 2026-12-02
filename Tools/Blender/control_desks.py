@@ -108,6 +108,16 @@ def slats(cx, y_face, cz, w, h, n, part, back_part, facing=-1):
 
 # --------------------------------------------------------------------------- the supervisor desk
 
+def loose_mouse(name, x, y, z):
+    """A loose mouse's spot (PropSpots: the game takes it off the model and now and then puts a real thing there): the
+    body of keyboard.py's mouse, its middle at x, y on the desk top z, as a part of its own."""
+    body = s.loft([(0.0, 0.029, 0.054, 2.6), (0.012, 0.031, 0.056, 2.5), (0.026, 0.027, 0.047, 2.3, 0, 0.004),
+                   (0.034, 0.016, 0.03, 2.2, 0, 0.008), (0.0365, 0.0, 0.0, 2, 0, 0.01)], seg=24)
+    s.groove(body, "X", 0.0, 0.0012, 0.0014)
+    s.place(body, (x, y, z))
+    return s.part(name, [body])
+
+
 def model_supervisor_desk():
     """Control-room supervisor station 1.8 x 0.8, its top at standing height 1.10 (as before: Furnisher's loot lies at
     1.105, 0.2 in front of the middle): an electric sit-stand desk of the technical-furniture kind. A 25 mm pale
@@ -117,8 +127,8 @@ def model_supervisor_desk():
     slimmer: the steps read as a lift desk) on long feet with glides, side brackets and a crossbeam, the motor
     controller and the up/down paddle under the front edge; a perforated steel modesty panel hung at the back; a cable
     tray under the top and a cable spine down to the floor. On it: two monitors on a beam of a pole clamped to the
-    rail (toed in), a keyboard and mouse, a desk phone, a gooseneck paging microphone. What reads at 3-6 m: the dark
-    front edge under the pale top, the stepped columns on their feet, the monitors floating on the beam, the
+    rail (toed in), a loose keyboard and mouse (LooseGamekeyboard0, LooseMouse0), a desk phone, a gooseneck paging
+    microphone. What reads at 3-6 m: the dark front edge under the pale top, the stepped columns on their feet, the monitors floating on the beam, the
     microphone's curve, the perforated panel's shade at the back."""
     top_z, t = 1.10, 0.025
     p = {k: [] for k in ("Body", "AccentEdge", "TrimRail", "AccentKick", "AccentFrame", "AccentGlide", "AccentPanel",
@@ -188,7 +198,11 @@ def model_supervisor_desk():
     p["AccentMic"].append(s.rcyl(0.013, 0.075, (mx + 0.022, my - 0.16, top_z + 0.345), axis="Y", seg=14, r=0.004, bevel_seg=1,
                                  rot=(math.radians(-12), 0, 0)))
     p["Eye"].append(s.rbox((0.01, 0.012, 0.006), (mx + 0.03, my + 0.02, top_z + 0.022), r=0.0, rot=(math.radians(-30), 0, 0)))  # its talk lamp
-    keyboard.add("Keys", (-0.08, -0.03, top_z), light=False, mouse=0.31)
+    # a loose desk keyboard and mouse: loose things of the game (PropSpots takes them off and now and then puts a real
+    # keyboard there): parts of their own, and the top is baked as if they were not there
+    keyboard.add("LooseGamekeyboard0", (-0.08, -0.03, top_z), light=False, mouse=0.0)
+    loose_mouse("LooseMouse0", -0.08 + 0.31, -0.03 - 0.012, top_z)
+    shapebake.SWAPPED["supervisor_desk"] = ("Loose",)
     shapebake.detail("supervisor_desk", det, waves=0.0003, wavy=("AccentPanel",))
     return export("supervisor_desk", p)
 

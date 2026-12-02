@@ -135,6 +135,9 @@ namespace Stealth.Items
             new Shape { Id = "king_b",   Cells = new[] { V(0, 0), V(0, 1) } },
             // a cassette for the car's radio (the unique upgrade): its colour byte is its song
             new Shape { Id = "cassette", Cells = new[] { V(0, 0) } },
+            // what furniture used to have baked in (PropSpots): a desk's mouse, a doctor's stethoscope — fuel, nothing to use
+            new Shape { Id = "mouse",       Cells = new[] { V(0, 0) } },
+            new Shape { Id = "stethoscope", Cells = new[] { V(0, 0), V(0, 1) } },
         };
 
         /// <summary>The first shapes are the loot of the houses (what lies around, robots carry, crates hold).</summary>
@@ -171,6 +174,8 @@ namespace Stealth.Items
         public const byte FirstChess = 62, LastChess = 73;
         /// <summary>A cassette for the car's radio: its colour byte is its song, 0..<see cref="CassetteSongs"/> − 1 (shown in that colour).</summary>
         public const byte Cassette = 74;
+        /// <summary>A computer mouse and a stethoscope: they lie where a desk's or a doctor's desk's model had them (PropSpots), fuel only.</summary>
+        public const byte Mouse = 75, Stethoscope = 76;
         public const int CassetteSongs = 4;
 
         /// <summary>The table key of a cassette's song name.</summary>
@@ -239,6 +244,7 @@ namespace Stealth.Items
             r[ProScrewdriver] = 2; r[ProKeyboard] = 3; r[ProTablet] = 2; r[Espresso] = 1; r[JumpBoots] = 3;
             r[GasMask] = 2; r[Hammer] = 3; r[RoboSensor] = 2; r[ChessDetector] = 4; r[ProFinder] = 3;
             r[Circuit] = 1; r[Wires] = 0; r[Chip] = 2;
+            r[Mouse] = 0; r[Stethoscope] = 1;
             // the dearer a piece in chess, the rarer: pawn grey, knight and bishop green, rook blue, queen purple, king gold
             for (int k = 0; k < 6; k++) r[ChessPiece(k, false)] = r[ChessPiece(k, true)] = (sbyte)(k switch { 0 => 0, 1 or 2 => 1, 3 => 2, 4 => 3, _ => 4 });
             return r;
@@ -390,6 +396,8 @@ namespace Stealth.Items
             if (shape == Screwdriver) return new Vector3(0.23f, 0.033f, 0.035f);
             if (shape == BeltBag) return new Vector3(0.262f, 0.079f, 0.138f);
             // the classes' tools, the starting items and the junk (Tools/Blender/items_more.py prints their bounds)
+            if (shape == Mouse) return new Vector3(0.143f, 0.036f, 0.093f);        // items_more.py item_mouse_model (with its cable)
+            if (shape == Stethoscope) return new Vector3(0.384f, 0.019f, 0.138f);  // item_stethoscope_model, coiled flat
             if (shape >= Radio && shape - Radio < GearSizes.Length) return GearSizes[shape - Radio];
             var size = Size(Shapes[shape].Cells);
             return new Vector3(size.x * StorageMath.ItemCell, StorageMath.ItemCell, size.y * StorageMath.ItemCell);
@@ -511,7 +519,7 @@ namespace Stealth.Items
         /// <summary>Plain loot: sold, burned, combined at a workbench.</summary>
         public static bool IsLoot(int shape) => shape < LootShapes || shape == Shovel || shape == Book || shape == Cans || IsJunk(shape) || IsTrinket(shape) || shape == Blueprint;
         /// <summary>Loot of a fixed rarity that never lies about on its own: a device's innards, the chess pieces.</summary>
-        public static bool IsTrinket(int shape) => shape is Circuit or Wires or Chip || IsChess(shape);
+        public static bool IsTrinket(int shape) => shape is Circuit or Wires or Chip or Mouse or Stethoscope || IsChess(shape);
         /// <summary>The junk: tomatoes, chess, a magazine, pills … — loot of a fixed rarity, nothing to use.</summary>
         public static bool IsJunk(int shape) => shape >= FirstJunk && shape <= LastJunk;
         /// <summary>A tool: the key block, the stun cube, the lure speaker, the screwdriver, the belt bag, the shelter map, the classes' tools and the starting items (worth nothing, used instead).</summary>

@@ -155,6 +155,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 9104045259324390205}
+  - component: {fileID: 1393290346794735643}
   m_Layer: 0
   m_Name: ShoeRack
   m_TagString: Untagged
@@ -178,6 +179,30 @@ Transform:
   - {fileID: 2220938475771435314}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1393290346794735643
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3032237123084602390}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2656d71e91e43994292b8890753bf8b4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Items.PropSpots
+  Items:
+  - jumpboots
+  - jumpboots
+  - jumpboots
+  Points:
+  - {x: 0.31, y: 0.3635, z: 0.010000005}
+  - {x: -0.31, y: 0.3635, z: 0.010000005}
+  - {x: 0, y: 0.13350001, z: 0.010000005}
+  Yaws:
+  - 90
+  - 90
+  - 90
 --- !u!1 &9001646271014560683
 GameObject:
   m_ObjectHideFlags: 0

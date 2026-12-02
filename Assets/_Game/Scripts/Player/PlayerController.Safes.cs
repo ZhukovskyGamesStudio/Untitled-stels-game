@@ -60,21 +60,29 @@ namespace Stealth.Player
         public int DialSafe { get; private set; } = -1;
         /// <summary>Where that dial stands, a share of a whole turn (0..1) — every peer.</summary>
         public float DialTurn { get; private set; }
-        /// <summary>Both as one number for the wire: the safe + 1 in the high half (0: none), the turn in 1/65535 in the low.</summary>
-        public int DialPacked => DialSafe < 0 ? 0 : ((DialSafe + 1) << 16) | (Mathf.RoundToInt(Mathf.Repeat(DialTurn, 1f) * 65535f) & 0xFFFF);
+        /// <summary>How many numbers of its code the player at the dial has found — every peer (the safe's digit lamps).</summary>
+        public int DialFound { get; private set; }
+        /// <summary>All three as one number for the wire: the safe + 1 in the high half (0: none), the numbers found in the next
+        /// 2 bits, the turn in 1/16383 in the low 14.</summary>
+        public int DialPacked => DialSafe < 0 ? 0 : ((DialSafe + 1) << 16) | (Mathf.Clamp(DialFound, 0, 3) << 14) | (Mathf.RoundToInt(Mathf.Repeat(DialTurn, 1f) * 16383f) & 0x3FFF);
 
         /// <summary>Other peers: the owner's dial (<see cref="DialPacked"/>).</summary>
         public void ApplyDial(int packed)
         {
             DialSafe = (packed >> 16) - 1;
-            DialTurn = (packed & 0xFFFF) / 65535f;
+            DialFound = (packed >> 14) & 3;
+            DialTurn = (packed & 0x3FFF) / 16383f;
         }
 
         /// <summary>Every peer: the dial this player turns shows where it stands, the right hand on its knob.</summary>
         void ShowDial()
         {
             var safe = Downed ? null : Items.SafeBox.Find(DialSafe);
-            if (safe != null) safe.TurnDial(DialTurn);
+            if (safe != null)
+            {
+                safe.TurnDial(DialTurn);
+                safe.ShowFound(DialFound);
+            }
             if (m_Rig == null) return;
             if (safe == null) m_Rig.LetGoOfDial();
             else m_Rig.HoldDial(safe.KnobPoint, safe.Outward, safe.DialRadius, DialTurn);
@@ -137,6 +145,7 @@ namespace Stealth.Player
             {
                 DialSafe = safe.Index;
                 DialTurn = Cracking.Dial / Cracking.DialSize;
+                DialFound = Cracking.Found;
                 LookAtDial(safe);
             }
             bool tryNow = Time.frameCount != m_CrackStartFrame && mouse != null && mouse.leftButton.wasPressedThisFrame;

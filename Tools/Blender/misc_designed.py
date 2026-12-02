@@ -259,6 +259,16 @@ def link(p0, p1, w, h):
     return s.rbox((length, w, h), ((p0 + p1) / 2), r=min(w, h) * 0.45, seg=2, rot=(0, 0, ang))
 
 
+def loose_mouse(name, x, y, z):
+    """A loose mouse's spot (PropSpots: the game takes it off the model and now and then puts a real thing there): the
+    body of keyboard.py's mouse, its middle at x, y on the desk top z, as a part of its own."""
+    body = s.loft([(0.0, 0.029, 0.054, 2.6), (0.012, 0.031, 0.056, 2.5), (0.026, 0.027, 0.047, 2.3, 0, 0.004),
+                   (0.034, 0.016, 0.03, 2.2, 0, 0.008), (0.0365, 0.0, 0.0, 2, 0, 0.01)], seg=24)
+    s.groove(body, "X", 0.0, 0.0012, 0.0014)
+    s.place(body, (x, y, z))
+    return s.part(name, [body])
+
+
 def model_standing_desk():
     """Sit-stand desk 1.4 x 0.7 at standing height, its top at 1.1 (the footprint and the loot's height as before).
     How one is made: a 30 mm oak-veneer top on a black powder-coated steel frame — two T-feet on rubber glides, two
@@ -266,7 +276,8 @@ def model_standing_desk():
     column is what says 'this desk goes up'), a motor housing at each column's head, side brackets screwed under the top
     and a crossbar between them, a wire tray hanging under the back for the cables; the up/down handset under the front
     edge. On it a 27" monitor floating on a clamp-mounted aluminium arm (a pole at the back edge, two links), keyboard
-    and mouse at the front (the middle of the top stays clear: Furnisher's loot at 1.105).
+    and mouse at the front, loose things of the game (LooseGamekeyboard0, LooseMouse0; the middle of the top stays
+    clear: Furnisher's loot at 1.105).
     What reads at 3–5 m: the warm slab high on two slim dark columns with their steps, the flat T-feet, the shadow of
     the tray under the back, the dark monitor held off the top by the bright arm."""
     p = defaultdict(list)
@@ -329,7 +340,11 @@ def model_standing_desk():
                                    0.0035, res=1, segments_per=5))
     for name, bms in p.items():
         s.part(name, bms)
-    keyboard.add("Keys", (-0.04, -0.17, top), light=False, mouse=0.31)
+    # the keyboard and the mouse are loose things of the game (PropSpots takes them off and now and then puts a real
+    # keyboard there): parts of their own, and the top is baked as if they were not there
+    keyboard.add("LooseGamekeyboard0", (-0.04, -0.17, top), light=False, mouse=0.0)
+    loose_mouse("LooseMouse0", -0.04 + 0.31, -0.17 - 0.012, top)
+    shapebake.SWAPPED["standing_desk"] = ("Loose",)
     # baked only: the bracket screws under the top, the handset's buttons and its display window
     # (the screws' heads on the brackets' undersides; the handset's face leans by -30°, the plates lie on it)
     extra = shapebake.rivets([(sx * 0.6, y, under + 0.003 - 0.03 - 0.0005) for sx in (-1, 1) for y in (-0.25, 0.25)], "-Z", r=0.006, h=0.0015)

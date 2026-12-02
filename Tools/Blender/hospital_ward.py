@@ -10,8 +10,10 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; X is mirrored in Unity). Object names are material roles: Body (the main material),
 Accent… / Trim… (a part of another real material has a name of its own for AssetBuilder.Surfaces.PartSurfaces),
-Eye (screen glass), Keys{n} (keyboard.py). Nothing here moves (no BodyDoor / BodyDrawer). These models used to be
-made by hospital.py (gurney, nurse station, waiting seats) and rooms2_body.py (drip stand).
+Eye (screen glass). Only the nurse station's pedestal moves: its drawers open on the nurses' side, the model's back
+(BodyDrawer0..2, AccentPullDrawer{n} rides on drawer n; the prefab needs Storage.OpensBack); its keyboards are spots
+(LooseGamekeyboard{n}: Items.PropSpots), not geometry it keeps. These models used to be made by hospital.py (gurney,
+nurse station, waiting seats) and rooms2_body.py (drip stand).
 """
 import math
 import os
@@ -214,6 +216,9 @@ def model_nurse_station():
     1.07..1.10 overhanging the front 7 cm; at +X a lowered accessible section (ledge at 0.85, behind a recessed divider);
     behind it a pale grey work top at 0.76 on the end panels, a mid gable and a three-drawer pedestal, a white riser
     up to the ledge; two monitors and keyboards facing the nurses, a desk phone, a row of binders against the riser.
+    The pedestal is a hollow carcass and its three drawers open towards the nurses — the model's back, Blender +Y
+    (BodyDrawer0 bottom .. 2 top, a box behind each front; AccentPullDrawer{n} rides on drawer n: the prefab needs
+    Storage.OpensBack). The keyboards are spots (LooseGamekeyboard0/1: Items.PropSpots), not geometry it keeps.
 
     What reads at 3–5 m: the long counter with its bright ledge and the deep shadow under it, the step down to the
     low section, the teal band over the warm front and the reveals splitting it, the dark plinth; from behind, the
@@ -283,14 +288,24 @@ def model_nurse_station():
                                  r=0.003, seg=1))
     P["AccentTop"].append(s.rbox((2 * xe + 0.004, 0.47 - yb + 0.002, 0.03), (0, (yb - 0.002 + 0.47) / 2, top_z - 0.015), r=0.005, seg=2))
     pxc, pw = -1.24, 0.42
-    P["AccentTop"].append(s.rbox((pw, 0.56, top_z - 0.03 + 0.003 - 0.06), (pxc, 0.17, 0.06 + (top_z - 0.03 - 0.06) / 2), r=0.004, seg=1))
+    import bmesh
+    from mathutils import Matrix
+
+    def turned(bms):
+        """Shapes built facing -Y about x = pxc, turned half round to face the nurses (+Y)."""
+        for b in bms:
+            bmesh.ops.rotate(b, cent=Vector((pxc, 0, 0)), matrix=Matrix.Rotation(math.pi, 3, "Z"), verts=b.verts)
+        return bms
+    # the hollow carcass (built facing -Y with its front at -0.45, then turned: open at y 0.45, its back at -0.11)
+    P["AccentTop"] += turned(s.cupboard(pxc - pw / 2, pxc + pw / 2, -0.45, 0.11, 0.06, top_z - 0.03 + 0.003, t=0.018, r=0.003))
     P["AccentKick"].append(s.rbox((pw - 0.04, 0.52, 0.065), (pxc, 0.15, 0.0325), r=0.003, seg=1))
     fronts = [(0.065, 0.36), (0.366, 0.55), (0.556, top_z - 0.034)]
-    for z0, z1 in fronts:
-        P["AccentTop"].append(s.rbox((pw - 0.006, 0.02, z1 - z0), (pxc, 0.45 + 0.009, (z0 + z1) / 2), r=0.003, seg=2))
-        P["AccentPull"] += [s.rbox((0.16, 0.012, 0.022), (pxc, 0.47 + 0.014, z1 - 0.03), r=0.004, seg=1)]  # a bar on two posts
-        P["AccentPull"] += [s.rcyl(0.007, 0.022, (pxc + dx, 0.47 + 0.004, z1 - 0.03), axis="Y", seg=8, r=0.0015, bevel_seg=1)
-                            for dx in (-0.06, 0.06)]
+    for k, (z0, z1) in enumerate(fronts):
+        box = turned(s.tray(pxc - pw / 2 + 0.024, pxc + pw / 2 - 0.024, -0.45, 0.06, z0 + 0.016, min(z1 - z0 - 0.04, 0.25), t=0.012, r=0.0))
+        P[f"BodyDrawer{k}"] = [s.rbox((pw - 0.006, 0.02, z1 - z0), (pxc, 0.45 + 0.009, (z0 + z1) / 2), r=0.003, seg=2)] + box
+        P[f"AccentPullDrawer{k}"] = [s.rbox((0.16, 0.012, 0.022), (pxc, 0.47 + 0.014, z1 - 0.03), r=0.004, seg=1)]  # a bar on two posts
+        P[f"AccentPullDrawer{k}"] += [s.rcyl(0.007, 0.022, (pxc + dx, 0.47 + 0.004, z1 - 0.03), axis="Y", seg=8, r=0.0015, bevel_seg=1)
+                                      for dx in (-0.06, 0.06)]
     # ---- the monitors facing the nurses, the phone, the binders
     for x in (-0.7, 0.7):
         housing, glass = monitor(x, 0.0, top_z, 0.52, 0.31, lift=0.16, facing=1)
@@ -300,10 +315,11 @@ def model_nurse_station():
                          s.rbox((0.055, 0.2, 0.035), (1.09, 0.195, top_z + 0.058), r=0.016, seg=2)]
     for k, h in enumerate((0.31, 0.31, 0.29, 0.31, 0.29, 0.31, 0.31)):
         P["AccentBinder"].append(s.rbox((0.052, 0.27, h), (-1.42 + 0.056 * k + 0.03, -0.035, top_z + h / 2 - 0.002), r=0.006, seg=1))
-    # the keyboards face the nurses: made in their own frame, turned as an object, the turn applied (reception_desk)
+    # the keyboards face the nurses: made in their own frame, turned as an object, the turn applied (reception_desk);
+    # spots (only their bounds matter: the game takes them off)
     import bpy
     for k, x in enumerate((-0.7, 0.7)):
-        keys = keyboard.add(f"Keys{k}", (0, 0, 0), light=True, mouse=0.0)
+        keys = keyboard.add(f"LooseGamekeyboard{k}", (0, 0, 0), light=True, mouse=0.0)
         keys.rotation_euler = (0, 0, math.pi)
         keys.location = (x, 0.3, top_z)
         bpy.ops.object.select_all(action="DESELECT")

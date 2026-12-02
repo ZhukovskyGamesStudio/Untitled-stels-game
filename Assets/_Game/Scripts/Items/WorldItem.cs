@@ -108,7 +108,7 @@ namespace Stealth.Items
         /// </summary>
         public void RideServer(Storage drawers, int part)
         {
-            if (drawers == null || !drawers.Drawers) return;
+            if (drawers == null || !drawers.IsDrawer(part)) return;
             m_RidesIn = drawers;
             m_RidesPart = part;
             m_RideEnd = transform.position;

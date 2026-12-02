@@ -322,7 +322,9 @@ namespace Stealth.EditorTools
         static void BuildUpgradeScreen(UiElements e, Transform root)
         {
             var holder = Stretch(root, "UpgradeScreen");
-            holder.gameObject.AddComponent<Canvas>();
+            var canvas = holder.gameObject.AddComponent<Canvas>();
+            canvas.overrideSorting = true;   // over the backpack's bar (it peeks out under the sheet, never over it)
+            canvas.sortingOrder = 20;
             holder.gameObject.AddComponent<GraphicRaycaster>();
             var view = holder.gameObject.AddComponent<CarUpgradeScreen>();
             var screen = Stretch(holder, "Screen");
@@ -330,7 +332,8 @@ namespace Stealth.EditorTools
             view.Visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>(DataDir + "/ItemVisuals.asset");
             view.Tick = PaperSprite("tick");
             view.Cross = PaperSprite("cross");
-            var (sheet, _) = Sheet(screen, "Sheet", Center, Center, new Vector2(0, -6), new Vector2(1180, 650));
+            // (up off the bottom: the backpack's bar stays in view under the sheet)
+            var (sheet, _) = Sheet(screen, "Sheet", Center, Center, new Vector2(0, 24), new Vector2(1180, 600));
             Clip(sheet, new Vector2(0, 8));
             Ink(R(sheet, "Title", TopCenter, TopCenter, new Vector2(0, -22), new Vector2(700, 40)), L("upgrade.title"), 30, TextAnchor.MiddleCenter, Face.Caps);
             RuleLine(sheet, TopCenter, TopCenter, new Vector2(0, -64), 1100, UiPalette.Ink, 1.5f);
@@ -348,13 +351,23 @@ namespace Stealth.EditorTools
             for (int i = 0; i < icons.Length; i++)
             {
                 int col = i % 3, row = i / 3;
-                var card = R(sheet, $"Card{i}", Center, Center, new Vector2(-376 + col * 376, 132 - row * 296), new Vector2(356, 272));
+                // (the top row clear of the title and its rule: a card's tape stood on the title)
+                var card = R(sheet, $"Card{i}", Center, Center, new Vector2(-376 + col * 376, 98 - row * 256), new Vector2(356, 240));
                 var v = card.gameObject.AddComponent<CarUpgradeCardView>();
                 Card(card, row == 0 ? UiPalette.Paper : UiPalette.PaperShade);
                 Tape(card, TopCenter, new Vector2(0, -2), 64, (i % 2 == 0 ? -1 : 1) * 3f);
                 v.Icon = Img(R(card, "Icon", TopLeft, TopLeft, new Vector2(14, -16), new Vector2(64, 64)), UiPalette.Paper, Icon(icons[i]));
                 v.Icon.preserveAspect = true;
-                v.Name = Ink(R(card, "Name", TopLeft, TopLeft, new Vector2(90, -16), new Vector2(252, 28)), "—", 21, TextAnchor.MiddleLeft, Face.Bold);
+                v.Name = Ink(R(card, "Name", TopLeft, TopLeft, new Vector2(90, -16), new Vector2(150, 28)), "—", 21, TextAnchor.MiddleLeft, Face.Bold);
+                v.Name.resizeTextForBestFit = true;
+                v.Name.resizeTextMinSize = 14;
+                v.Name.resizeTextMaxSize = 21;
+                // what it gives now, top right: a small caption over the value
+                v.StatusLabel = Ink(R(card, "StatusLabel", TopRight, TopRight, new Vector2(-14, -16), new Vector2(104, 18)), "—", 12, TextAnchor.MiddleRight, Face.Sans, UiPalette.InkSoft);
+                v.Status = Ink(R(card, "Status", TopRight, TopRight, new Vector2(-14, -36), new Vector2(104, 40)), "—", 28, TextAnchor.MiddleRight, Face.Sans);
+                v.Status.resizeTextForBestFit = true;
+                v.Status.resizeTextMinSize = 12;
+                v.Status.resizeTextMaxSize = 28;
                 v.Boxes = new Image[CarUpgrades.MaxLevelled];
                 v.Ticks = new Image[CarUpgrades.MaxLevelled];
                 for (int b = 0; b < CarUpgrades.MaxLevelled; b++)
@@ -363,17 +376,15 @@ namespace Stealth.EditorTools
                     v.Ticks[b] = Img(R(v.Boxes[b].rectTransform, "Tick", Center, Center, new Vector2(2, 3), new Vector2(26, 26)), UiPalette.Good, PaperSprite("tick"));
                 }
                 RuleLine(card, TopCenter, TopCenter, new Vector2(0, -90), 326, UiPalette.Rule);
-                v.What = Ink(R(card, "What", TopLeft, TopLeft, new Vector2(16, -96), new Vector2(326, 40)), "—", 14, TextAnchor.UpperLeft, Face.Sans, UiPalette.InkSoft);
-                v.Now = Ink(R(card, "Now", TopLeft, TopLeft, new Vector2(16, -138), new Vector2(326, 20)), "—", 14, TextAnchor.MiddleLeft, Face.Bold);
-                var recipe = R(card, "Recipe", TopLeft, TopLeft, new Vector2(16, -158), new Vector2(326, 52));
-                v.Recipe = recipe.gameObject;
-                Ink(R(recipe, "Need", TopLeft, TopLeft, Vector2.zero, new Vector2(70, 18)), L("upgrade.need"), 13, TextAnchor.MiddleLeft, Face.Caps, UiPalette.InkSoft);
+                v.What = Ink(R(card, "What", TopLeft, TopLeft, new Vector2(16, -98), new Vector2(326, 22)), "—", 15, TextAnchor.MiddleLeft, Face.Sans, UiPalette.InkSoft);
                 int things = CarUpgrades.MostThings;
+                var recipe = R(card, "Recipe", TopCenter, TopCenter, new Vector2(0, -130), new Vector2(things * 60 - 10, 52));
+                v.Recipe = recipe.gameObject;
                 v.Things = new Image[things];
                 v.Marks = new Image[things];
                 for (int k = 0; k < things; k++)
                 {
-                    var spot = R(recipe, $"Thing{k}", TopLeft, TopLeft, new Vector2(74 + k * 60, 0), new Vector2(50, 50));
+                    var spot = R(recipe, $"Thing{k}", TopLeft, TopLeft, new Vector2(k * 60, 0), new Vector2(50, 50));
                     FormBox(spot, UiPalette.PaperShade);
                     v.Things[k] = Img(R(spot, "Picture", Center, Center, Vector2.zero, new Vector2(42, 42)), UiPalette.Paper);
                     v.Things[k].preserveAspect = true;

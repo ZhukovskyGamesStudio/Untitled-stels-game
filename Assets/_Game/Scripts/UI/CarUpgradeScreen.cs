@@ -75,8 +75,15 @@ namespace Stealth.UI
                 if (v.Ticks != null && b < v.Ticks.Length) Ui.Show(v.Ticks[b], b < level);
             }
             var s = Tuning.Run.Upgrades;
-            Ui.Set(v.What, u == CarUpgrade.Engine ? Loc.F(key + ".what", Mathf.RoundToInt(s.EngineCutPerLevel * 100f)) : Loc.T(key + ".what"), UiPalette.InkSoft);
-            Ui.Set(v.Now, NowText(u, level, s), UiPalette.Ink);
+            Ui.Set(v.What, Loc.T(key + ".what"), UiPalette.InkSoft);
+            string status = Status(u, level, s);
+            Ui.Show(v.StatusLabel, status.Length > 0);
+            Ui.Show(v.Status, status.Length > 0);
+            if (status.Length > 0)
+            {
+                Ui.Set(v.StatusLabel, Loc.T(key + ".status"), UiPalette.InkSoft);
+                Ui.Set(v.Status, status, UiPalette.Ink);
+            }
             Ui.Show(v.Planned, planned);
             Ui.Show(v.Done, top);
             var recipe = planned || top ? null : gm.UpgradeBook.Recipe(u, level + 1);
@@ -108,20 +115,15 @@ namespace Stealth.UI
             if (v.RaiseLabel != null) v.RaiseLabel.text = Loc.T(have ? "upgrade.raise" : "upgrade.missing");
         }
 
-        /// <summary>What the upgrade has given so far.</summary>
-        static string NowText(CarUpgrade u, int level, CarUpgradeSettings s)
+        /// <summary>What the upgrade gives now, as a value for the card's corner (empty: nothing to show — the teleport, a radio not built).</summary>
+        static string Status(CarUpgrade u, int level, CarUpgradeSettings s) => u switch
         {
-            string key = GameManager.UpgradeKey(u) + ".now";
-            return u switch
-            {
-                CarUpgrade.Engine => Loc.F(key, Mathf.RoundToInt((1f - CarUpgrades.FuelFactor(level, s)) * 100f)),
-                CarUpgrade.Trunk => Loc.F(key, level),
-                CarUpgrade.Kennel => Loc.F(key, CarUpgrades.StashSize(level, s).x, CarUpgrades.StashSize(level, s).y),
-                CarUpgrade.Teleport => Loc.T(level > 0 ? key : key + ".none"),
-                CarUpgrade.Radio => level == 0 ? "" : GameManager.Instance != null && GameManager.Instance.Cassette >= 0
-                    ? Loc.F(key, Loc.T(Items.ItemCatalog.CassetteKey(GameManager.Instance.Cassette))) : Loc.T(key + ".none"),
-                _ => "",
-            };
-        }
+            CarUpgrade.Engine => Mathf.RoundToInt((1f - CarUpgrades.FuelFactor(level, s)) * 100f) + "%",
+            CarUpgrade.Trunk => level.ToString(),
+            CarUpgrade.Kennel => CarUpgrades.StashSize(level, s).x + " × " + CarUpgrades.StashSize(level, s).y,
+            CarUpgrade.Radio => level == 0 ? "" : GameManager.Instance != null && GameManager.Instance.Cassette >= 0
+                ? Loc.T(Items.ItemCatalog.CassetteKey(GameManager.Instance.Cassette)) : "—",
+            _ => "",
+        };
     }
 }

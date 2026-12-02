@@ -14,7 +14,9 @@ steel, Eye* the lamp that glows red / green):
   BodyDialDoor0        the dial's knob, dark like the door; AccentDialLineDoor0 the bright line on it — both turn
                        about the knob's axis (Items.SafeBox: the dial's number is the tick the line points at)
   AccentTicksDoor0     the fixed ring of ticks round the dial: one per number (40), every fifth longer
-  AccentHandleDoor0    the T-lever, AccentHingeDoor0 the barrel hinges, EyeLampDoor0 the lamp
+  AccentHandleDoor0    the T-lever, AccentHingeDoor0 the barrel hinges, EyeLampDoor0 the lamp (red locked, green open)
+  EyeDigitADoor0 … EyeDigitCDoor0   three small lamps over the dial, left to right seen from the front: a number of the
+                       code found each (Items.SafeBox.Digits), everyone sees how far the one at the dial has got
 None of the names is the old model's (Body / Accent / Eye): no family or style variant of it matches this one.
 """
 import math
@@ -97,6 +99,10 @@ def model_safe():
                                  for z in (0.26, 0.8)]
     # the lamp at the free edge, level with the dial
     parts["EyeLampDoor0"] = [s.rbox((0.034, 0.008, 0.05), (-0.29, face - 0.002, dzc), r=0.004, seg=1)]
+    # the three digit lamps over the ring of ticks, left to right seen from the front (Blender +X is the left)
+    for k, letter in enumerate("ABC"):
+        x = dx + (1 - k) * 0.05
+        parts[f"EyeDigit{letter}Door0"] = [s.rcyl(0.011, 0.008, (x, face - 0.002, dzc + 0.16), axis="Y", seg=16, r=0.002, bevel_seg=1)]
     for name, bms in parts.items():
         s.part(name, bms)
     return export("safe")

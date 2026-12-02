@@ -19,6 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rooms2_special as rs  # noqa: E402  (export(), torus())
 import keyboard  # noqa: E402
+import rooms_fun as rf  # noqa: E402  (cut_box)
 import shapes as s  # noqa: E402
 
 DESK_TOP = 0.76
@@ -53,15 +54,19 @@ def _monitor(cx, cy, yaw, body, accent, eye, w=0.54, h=0.33, frames=None):
 
 
 def model_terminal_console():
-    """The robots' control console: a steel desk on two pedestals, three monitors in an arc at its back, a keyboard, a
-    console panel of chunky buttons and a joystick to the right, a cable trunk at the back; screens in one Eye part."""
+    """The robots' control console: a steel desk on two pedestals of open shelf niches (no doors or drawers: nothing in
+    it opens, and one sees at once the niches are empty), three monitors in an arc at its back, a keyboard (part of the
+    console, not a loose one), a console panel of chunky buttons and a joystick to the right, a cable trunk at the back;
+    screens in one Eye part."""
     body, accent, eye, screens, frames = [], [], [], [], []
     cases, stands = [], []                          # the monitors: parts of their own (a player's body goes through them)
     body.append(s.rbox((1.6, 0.8, 0.04), (0, 0, DESK_TOP - 0.02), r=0.01, seg=2))                  # top
+    z0, z1 = 0.01, DESK_TOP - 0.05                  # the pedestals (as they were: meshfix seats the top on them)
     for x in (-0.58, 0.58):
-        body.append(s.rbox((0.42, 0.72, DESK_TOP - 0.06), (x, 0.02, (DESK_TOP - 0.04) / 2), r=0.012, seg=2))   # pedestals
-        accent.append(s.rbox((0.36, 0.01, 0.012), (x, -0.345, 0.5), r=0.003, seg=1))                     # drawer pulls
-        accent.append(s.rbox((0.36, 0.01, 0.012), (x, -0.345, 0.24), r=0.003, seg=1))
+        pedestal = s.rbox((0.42, 0.72, z1 - z0), (x, 0.02, (z0 + z1) / 2), r=0.012, seg=2)
+        # two open niches each, one over the other: 30 mm sides, a 40 mm shelf between them, a 30 mm back
+        niches = [s.rbox((0.36, 0.75, zt - zb), (x, -0.025, (zb + zt) / 2), r=0.0) for zb, zt in ((0.06, 0.345), (0.385, 0.675))]
+        body.append(rf.cut_box(pedestal, niches, bevel=0.004))
     body.append(s.rbox((0.74, 0.02, 0.4), (0, 0.36, 0.42), r=0.004, seg=1))                         # modesty panel
     for x, y, yaw in ((-0.5, 0.18, -22), (0.0, 0.24, 0), (0.5, 0.18, 22)):
         _monitor(x, y, yaw, cases, stands, screens, frames=frames)

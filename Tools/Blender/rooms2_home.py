@@ -455,7 +455,11 @@ def model_side_table():
 
 def model_magazine_rack():
     """Floor magazine rack 0.6 x 0.36 x 1.0: two leaning trapezoid side frames (open in the middle), three stepped
-    tiers — each a shelf with a front lip and a slanted back board — and magazines leaning on the boards."""
+    tiers — each a shelf with a front lip and a slanted back board. No magazines of its own (baked ones looked like a
+    thing to take and were not): where each leaned on its board, a LooseMagazine{n} slab of its size
+    (AssetBuilder.LooseSpots takes them off and keeps their places; PropDressing now and then lays a real magazine)."""
+    import shapebake
+    shapebake.SWAPPED["magazine_rack"] = ("Loose",)      # (the spots are taken off: they shadow nothing in the bake)
     side_poly = [(-0.17, 0.0), (0.17, 0.0), (0.17, 1.0), (0.01, 1.0)]
     hole_poly = [(-0.09, 0.07), (0.1, 0.07), (0.1, 0.93), (0.045, 0.93)]
     sides = []
@@ -464,7 +468,7 @@ def model_magazine_rack():
         sp = s.boolean(sp, prism(hole_poly, x - 0.05, x + 0.05, axis="X"), "DIFFERENCE")
         s.bevel_edges(sp, 0.006, 2, angle=30)
         sides.append(sp)
-    body, lips, mags, spots = [], [], [], []
+    body, lips, mags = [], [], []
     tilt = -12 * DEG
     for k, zb in enumerate((0.08, 0.4, 0.72)):
         yf = -0.17 + 0.16 * zb + 0.012
@@ -477,17 +481,11 @@ def model_magazine_rack():
             mx += 0.02 * ((k + j) % 2)
             yb, zb2 = yf + 0.108, zb + 0.012
             c = (mx, yb + 0.5 * mh * math.sin(13 * DEG), zb2 + 0.5 * mh * math.cos(13 * DEG))
-            spots.append((c[0], w, c[2], mh))
             mags.append(s.rbox((w, 0.01, mh), c, r=0.003, seg=1, rot=(-13 * DEG, 0, (j - 0.5) * 3 * DEG)))
     s.part("Body", [*sides, *body])
     s.part("Accent", lips)
-    def cover(n, c, co):                         # each magazine's front shows a cover of its own, the rest is paper
-        k = min(range(len(spots)), key=lambda i: abs(spots[i][0] - c.x) + abs(spots[i][2] - c.z))
-        mx, w, mz, mh = spots[k]
-        if n.y < -0.6:
-            return printed.cell_uv(k, (co.x - mx) / w + 0.5, (co.z - mz) / (mh * math.cos(13 * DEG)) + 0.5)
-        return printed.cell_uv(printed.PAPER, 0.5 + co.x, 0.5 + co.y)
-    printed.paint(s.part("Trim", mags), cover)
+    for n, m in enumerate(mags):
+        s.part(f"LooseMagazine{n}", [m])
     return export("magazine_rack")
 
 

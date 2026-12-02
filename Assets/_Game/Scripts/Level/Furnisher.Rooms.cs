@@ -1042,7 +1042,7 @@ namespace Stealth.Level
                     break;
                 case RoomType.Operating: // the table under its lamps, the anaesthesia machine at the head, the instruments at the side
                     b.Add(PropKind.SurgicalTable, f.P(0, 0), f.AlongU);
-                    b.Add(PropKind.AnesthesiaMachine, f.P(-1.75f, 0), f.AlongU);
+                    b.Add(PropKind.AnesthesiaMachine, f.P(-2.0f, 0), f.AlongU); // (its drawers open towards the table: room for them before it)
                     b.Add(PropKind.InstrumentTable, f.P(0.3f, 1.5f), f.Back);
                     b.Add(PropKind.VitalsMonitor, f.P(-1.6f, 1.0f), f.Back);
                     break;

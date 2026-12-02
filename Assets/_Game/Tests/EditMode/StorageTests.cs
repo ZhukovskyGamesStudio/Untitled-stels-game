@@ -108,7 +108,7 @@ namespace Stealth.Tests
                     storage.Configure(0);
                     for (int part = 0; part < storage.PartCount; part++)
                     {
-                        if (!storage.Drawers) continue;
+                        if (!storage.IsDrawer(part) || storage.NoLoot) continue; // (what never hides loot: a workstation's pencil drawers)
                         drawers++;
                         int takes = 0;
                         for (int shape = 0; shape < ItemCatalog.Shapes.Length; shape++)
@@ -145,7 +145,7 @@ namespace Stealth.Tests
                 int checkedDoors = 0;
                 foreach (var t in go.GetComponentsInChildren<Transform>(true))
                 {
-                    if (!t.name.StartsWith("BodyDoor") || !int.TryParse(t.name.Substring(8), out int k)) continue;
+                    if (!StorageMath.ParsePart(t.name, out var motion, out int k, out _) || motion != PartMotion.Door) continue;
                     var mf = t.GetComponent<MeshFilter>();
                     if (mf == null || mf.sharedMesh == null) continue;
                     // the panel's own front: its mesh's furthest point along the furniture's forward

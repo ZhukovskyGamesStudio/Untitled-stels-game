@@ -577,7 +577,8 @@ namespace Stealth.Game
                 if (FrameBudget.Over) yield return true;
             }
             // what belongs to the furniture: books on a bookcase, a roll in a cubicle, junk in a bin (now and then)
-            foreach (var thing in PropDressing.Plan(layout, LevelRandom.Stream(RandomChannel.Dressing), lootSettings.Dressing))
+            PropSpots SpotsOf(PropKind kind) => Art != null && Art.Prop(kind) is { } prefab ? prefab.GetComponent<PropSpots>() : null;
+            foreach (var thing in PropDressing.Plan(layout, LevelRandom.Stream(RandomChannel.Dressing), lootSettings.Dressing, SpotsOf))
                 total += SpawnItemServer(thing.Shape, ItemCatalog.FreshColor(thing.Shape, 0), thing.Position, thing.Yaw).Value;
             total += SpawnFeatures(layout);
             total += SpawnCraftingLoot(layout, seed, planned);
@@ -959,7 +960,7 @@ namespace Stealth.Game
                 foreach (int other in storage.Stacked(part))
                     if (m_Opened.Remove(OpenKeys.Storage(prop, other)) && !StowServer(storage, other)) m_Opened.Add(OpenKeys.Ajar(prop, other));
             }
-            else if (storage.Drawers && !StowServer(storage, part)) m_Opened.Add(OpenKeys.Ajar(prop, part));
+            else if (storage.IsDrawer(part) && !StowServer(storage, part)) m_Opened.Add(OpenKeys.Ajar(prop, part));
             OpenedVersion++;
             if (!open || !m_Hidden.Remove(key, out var loot)) return;
             var (pos, rot) = storage.LootPose(part, loot.shape);

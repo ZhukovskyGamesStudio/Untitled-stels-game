@@ -287,7 +287,8 @@ namespace Stealth.Tests
             Assert.AreEqual("bandage", ItemCatalog.Shapes[ItemCatalog.Bandage].Id);
             Assert.AreEqual(ItemCatalog.FirstCrafted - 1, ItemCatalog.LastJunk, "the junk runs up to the workbench's things");
             Assert.AreEqual(ItemCatalog.Cassette - 1, ItemCatalog.LastChess, "the chess pieces, then the radio's cassette");
-            Assert.AreEqual(ItemCatalog.Shapes.Length - 1, ItemCatalog.Cassette, "the cassette ends the catalogue");
+            Assert.AreEqual(ItemCatalog.Cassette + 1, ItemCatalog.Mouse, "the cassette, then the furniture's things");
+            Assert.AreEqual(ItemCatalog.Shapes.Length - 1, ItemCatalog.Stethoscope, "the stethoscope ends the catalogue");
             Assert.AreEqual("cassette", ItemCatalog.Shapes[ItemCatalog.Cassette].Id);
             Assert.AreEqual(4, ItemCatalog.Rarity(ItemCatalog.Canister), "fuel is gold");
             int best = Enumerable.Range(ItemCatalog.FirstJunk, ItemCatalog.LastJunk - ItemCatalog.FirstJunk + 1).Max(s => ItemCatalog.Value(s, 0));

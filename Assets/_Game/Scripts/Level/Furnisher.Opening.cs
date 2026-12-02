@@ -25,10 +25,12 @@ namespace Stealth.Level
             PropKind.KitchenSink, PropKind.BathVanity, PropKind.MirrorSink, PropKind.Dishwasher, PropKind.DoubleSink, PropKind.Credenza, PropKind.AvCredenza,
             PropKind.FilingCabinet, PropKind.FilePedestal, PropKind.ExecutiveDesk, PropKind.NightTable,
             PropKind.Desk, PropKind.ReceptionDesk, PropKind.ToiletStall, PropKind.Safe,
+            PropKind.DoctorDesk, PropKind.NurseStationDesk, PropKind.AnesthesiaMachine, PropKind.MedicationCart, PropKind.MedWorkstation,
+            PropKind.FumeHood, PropKind.GamingCorner, PropKind.Stove, PropKind.Microwave, PropKind.WashingMachine, PropKind.KitchenIsland,
         };
 
         /// <summary>Of <see cref="Opens"/>: those whose drawers face the back (the model's −Z: the reception desk's, the receptionist's side).</summary>
-        public static readonly HashSet<PropKind> OpensAtBack = new() { PropKind.ReceptionDesk };
+        public static readonly HashSet<PropKind> OpensAtBack = new() { PropKind.ReceptionDesk, PropKind.NurseStationDesk, PropKind.KitchenIsland };
 
         /// <summary>Standing pieces with a face to be seen (their front, the model's +Z): it keeps a strip of floor clear before it, like a cupboard's doors.</summary>
         public static readonly HashSet<PropKind> Faced = new()

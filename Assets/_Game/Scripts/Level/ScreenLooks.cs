@@ -100,9 +100,10 @@ namespace Stealth.Level
 
     /// <summary>
     /// The screens of the built house: their pictures fitted to each screen's face (<see cref="ScreenFaces"/>, again whenever
-    /// a style swaps the furniture's models), the static jumping a dozen times a second and the "no signal" boxes moving
-    /// every few seconds (a property block per screen — which also keeps them out of the merged furniture — only on the
-    /// ones in view). Picture only, on every peer.
+    /// a style swaps the furniture's models), the static and the "no signal" box each at a place of its own (a property
+    /// block per screen — which also keeps them out of the merged furniture). They stand still: the snow jumping a dozen
+    /// times a second and the boxes moving drew the eye across every room as if something were going on there
+    /// (<see cref="Animated"/>). Picture only, on every peer.
     /// </summary>
     public static class LiveScreens
     {
@@ -192,10 +193,13 @@ namespace Stealth.Level
             if (fitted != mf.sharedMesh) mf.sharedMesh = fitted;
         }
 
+        /// <summary>The screens' snow jumps and the "no signal" boxes drift (off: decor that moves draws the eye where nothing is).</summary>
+        public static readonly bool Animated = false;
+
         /// <summary>One frame (called by the level's light budget, which runs wherever a house stands).</summary>
         public static void Tick(float time)
         {
-            if (s_Screens.Count == 0) return;
+            if (!Animated || s_Screens.Count == 0) return;
             bool snow = !(time >= s_Next - Interval && time < s_Next), drift = !(time >= s_NextDrift - DriftEvery && time < s_NextDrift);
             if (!snow && !drift) return;
             if (snow) { s_Next = time + Interval; s_Step++; }

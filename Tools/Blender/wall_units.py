@@ -98,15 +98,18 @@ def bottle(x, y, z, r, h):
 def model_medicine_cabinet():
     """Medical cabinet 0.9 x 0.4 x 1.83 against the wall: powder-coated sheet steel. A carcass on a dark plinth set 7 cm
     back; below, two solid steel doors with folded edges and a slight crown that open from the middle (BodyDoor0/1:
-    Items.Storage), a bar pull at each meeting edge, a label holder, a lock in the right one; above, a fixed pair of
-    glazed doors (steel frames 50 mm, the glass 1 cm behind their face) over two shelves of bottles and boxes; a mullion
-    between the two tiers, steel hinge knuckles at the outer edges, a top cap and the red-cross plate on it. What reads
-    from 4 m: the white steel box with its dark plinth, the dark glass with the stock behind it, the gaps between the
-    four doors, the two pulls and the red cross."""
+    Items.Storage), a bar pull at each meeting edge, a label holder, a lock in the right one; above, a pair of glazed
+    doors (steel frames 50 mm, the glass 1 cm behind their face) that open too — BodyDoorR2 at -X and BodyDoorL3 at +X,
+    each hinged at its outer edge (Storage's L/R: its transform.right is Unity +X = Blender -X), the glass riding on
+    them (EyeDoor2/3), a short pull on each meeting stile and the lock in the +X one (AccentHandleDoor2/3) — over two
+    shelves of bottles and boxes, the lower one 0.6 m over the compartment's floor (the loot stands on the floor);
+    a mullion between the two tiers, steel hinge knuckles at the outer edges, a top cap and the red-cross plate on it.
+    What reads from 4 m: the white steel box with its dark plinth, the dark glass with the stock behind it, the gaps
+    between the four doors, the pulls and the red cross."""
     W2 = 0.44
     front, back = -0.165, 0.2
     door_face, door_back = -0.185, front + 0.001
-    body = s.cupboard(-W2, W2, front, back, 0.1, 1.63, t=0.02, back_t=0.01, shelves=(0.9, 1.25), r=0.003)
+    body = s.cupboard(-W2, W2, front, back, 0.1, 1.63, t=0.02, back_t=0.01, shelves=(1.13, 1.38), r=0.003)
     body.append(s.rbox((0.868, 0.19 - front - 0.003, 0.02), (0, (front + 0.003 + 0.19) / 2, 0.52), r=0.003, seg=1))   # the mullion (2 mm into the back panel)
     body.append(s.rbox((0.9, 0.39, 0.03), (0, 0.005, 1.643), r=0.01, seg=2))                  # the top cap (2 mm into the carcass)
     body.append(s.rbox((0.3, 0.025, 0.17), (0, -0.05, 1.753), r=0.01, seg=2))                 # the red-cross plate over it
@@ -120,23 +123,26 @@ def model_medicine_cabinet():
         if i == 1:
             ride.append(s.rcyl(0.011, 0.012, (hx, door_face - 0.004, 0.27), axis="Y", seg=12, r=0.002, bevel_seg=1))       # the lock
         parts[f"AccentHandleDoor{i}"] = ride
-    # the glazed doors (fixed: the cabinet's top does not open) — steel frames, glass behind them, a handle and a lock
-    frames, glass = [], []
-    for x in (-0.2195, 0.2195):
-        frames.append(wet.frame((0.435, 0.021, 1.07), (x, (door_face + door_back) / 2, 1.07), 0.05, r=0.008, seg=2))
-        glass.append(s.rbox((0.347, 0.005, 0.982), (x, -0.172, 1.07), r=0.002, seg=1))           # 6 mm into the frame each side
-    parts["AccentFrame"] = frames
-    # (a lock in the right glazed door's meeting stile and no handle: the top does not open)
-    steel = [s.rcyl(0.01, 0.012, (0.035, door_face - 0.004, 1.07), axis="Y", seg=12, r=0.002, bevel_seg=1)]
+    # the glazed doors: steel frames (the door parts), the glass behind their face, a short pull on each meeting stile
+    # (on the frame, clear of the glass), the lock in the +X one's
+    for n, x in ((2, -0.2195), (3, 0.2195)):
+        name = f"BodyDoor{'R' if x < 0 else 'L'}{n}"
+        parts[name] = [wet.frame((0.435, 0.021, 1.07), (x, (door_face + door_back) / 2, 1.07), 0.05, r=0.008, seg=2)]
+        parts[f"EyeDoor{n}"] = [s.rbox((0.347, 0.005, 0.982), (x, -0.172, 1.07), r=0.002, seg=1)]   # 6 mm into the frame each side
+        sx = 1 if x < 0 else -1                                                                  # towards the meeting edge
+        ride = k.bar_handle(x + sx * 0.1905, door_face, 0.76, 0.94, width=0.02, thick=0.012, stand=0.016)
+        if x > 0:
+            ride.append(s.rcyl(0.01, 0.012, (0.035, door_face - 0.004, 1.07), axis="Y", seg=12, r=0.002, bevel_seg=1))
+        parts[f"AccentHandleDoor{n}"] = ride
     # hinge knuckles at the outer edges, 2 mm into the carcass's front
-    steel += [s.rbox((0.012, 0.014, 0.06), (sx * 0.438, -0.17, z), r=0.0045, seg=1)
-              for sx in (-1, 1) for z in (0.17, 0.45, 1.07)]
+    steel = [s.rbox((0.012, 0.014, 0.06), (sx * 0.438, -0.17, z), r=0.0045, seg=1)
+             for sx in (-1, 1) for z in (0.17, 0.45, 1.07)]
     parts["AccentHandle"] = steel
     parts["AccentKick"] = [s.rbox((0.84, 0.3, 0.104), (0, 0.04, 0.052), r=0.004, seg=1)]
     stuff = []
-    for z, row in ((0.53, ((-0.32, "b", 0.032, 0.16), (-0.24, "x", 0.1, 0.12), (0.0, "x", 0.12, 0.2), (0.15, "b", 0.04, 0.2), (0.3, "b", 0.034, 0.15))),
-                   (0.91, ((-0.3, "x", 0.13, 0.1), (-0.15, "b", 0.03, 0.13), (0.08, "b", 0.045, 0.22), (0.26, "x", 0.14, 0.14))),
-                   (1.26, ((-0.28, "b", 0.04, 0.18), (-0.18, "b", 0.034, 0.15), (-0.03, "x", 0.16, 0.09),
+    # (the stock on the two shelves only: the compartment's floor is where the loot stands)
+    for z, row in ((1.14, ((-0.3, "x", 0.13, 0.1), (-0.15, "b", 0.03, 0.13), (0.08, "b", 0.045, 0.21), (0.26, "x", 0.14, 0.14))),
+                   (1.39, ((-0.28, "b", 0.04, 0.18), (-0.18, "b", 0.034, 0.15), (-0.03, "x", 0.16, 0.09),
                            (0.29, "x", 0.1, 0.16)))):
         for x, kind, w, h in row:
             stuff.append(bottle(x, 0.04, z, w, h) if kind == "b" else
@@ -144,7 +150,6 @@ def model_medicine_cabinet():
     stuff += [s.rbox((0.16, 0.01, 0.05), (0, -0.065, 1.753), r=0.004, seg=1),                   # the cross, 2.5 mm into its plate
               s.rbox((0.05, 0.01, 0.16), (0, -0.0655, 1.753), r=0.004, seg=1)]
     parts["Trim"] = stuff
-    parts["Eye"] = glass
     # baked: the door faces' pressed panel and screws, spot welds down the carcass sides, the sheet a little uneven
     extra = []
     for x in (-0.2195, 0.2195):

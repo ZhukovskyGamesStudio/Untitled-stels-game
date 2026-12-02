@@ -555,8 +555,11 @@ namespace Stealth.EditorTools
                 int max = Vehicles.CarUpgrades.MaxLevel(u), level = levels[i];
                 bool planned = max == 0, top = !planned && level >= max;
                 v.Name.text = Loc.T(Game.GameManager.UpgradeKey(u));
-                v.What.text = Loc.F(Game.GameManager.UpgradeKey(u) + ".what", 10);
-                v.Now.text = i switch { 0 => Loc.F("upgrade.engine.now", 10), 1 => Loc.F("upgrade.trunk.now", 3), 2 => Loc.F("upgrade.kennel.now", 5, 3), 3 => Loc.T("upgrade.teleport.now.none"), _ => "" };
+                v.What.text = Loc.T(Game.GameManager.UpgradeKey(u) + ".what");
+                string status = i switch { 0 => "10%", 1 => "3", 2 => "5 × 3", _ => "" };
+                On(v.StatusLabel, status.Length > 0);
+                On(v.Status, status.Length > 0);
+                if (status.Length > 0) { v.StatusLabel.text = Loc.T(Game.GameManager.UpgradeKey(u) + ".status"); v.Status.text = status; }
                 for (int b = 0; b < v.Boxes.Length; b++) { On(v.Boxes[b], b < max); On(v.Ticks[b], b < level); }
                 On(v.Planned, planned);
                 On(v.Done, top);

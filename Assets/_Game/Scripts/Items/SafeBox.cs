@@ -19,6 +19,8 @@ namespace Stealth.Items
 
         [Tooltip("The glowing keypad: red locked, green open.")]
         public Renderer Keypad;
+        [Tooltip("A small lamp per number of the code, left to right: lit for each number the player at the dial has found, all green once open.")]
+        public Renderer[] Digits;
 
 
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -49,6 +51,35 @@ namespace Stealth.Items
         {
             Show(Opened);
             PoseDial();
+            ShowDigits(Opened ? -1 : Time.frameCount - m_FoundAt <= 1 ? m_Found : 0);
+        }
+
+        int m_Found, m_FoundAt = -10, m_DigitsShown = -2;
+        static readonly Color DigitOff = new(0.08f, 0.07f, 0.06f), DigitFound = new(1f, 0.72f, 0.2f);
+
+        /// <summary>A player at the dial has found this many numbers (every frame while there; nobody — the lamps go dark).</summary>
+        public void ShowFound(int found)
+        {
+            m_Found = found;
+            m_FoundAt = Time.frameCount;
+        }
+
+        /// <summary>The digit lamps: <paramref name="found"/> lit amber, the rest dark; −1 — all green (open).</summary>
+        void ShowDigits(int found)
+        {
+            if (found == m_DigitsShown || Digits == null || Digits.Length == 0) return;
+            m_DigitsShown = found;
+            m_Block ??= new MaterialPropertyBlock();
+            for (int i = 0; i < Digits.Length; i++)
+            {
+                if (Digits[i] == null) continue;
+                var c = found < 0 ? OpenColor : i < found ? DigitFound : DigitOff;
+                float glow = found < 0 || i < found ? 2f : 0f;
+                Digits[i].GetPropertyBlock(m_Block);
+                m_Block.SetColor(BaseColorId, c);
+                m_Block.SetColor(EmissionId, c * glow);
+                Digits[i].SetPropertyBlock(m_Block);
+            }
         }
 
         // ------------------------------------------------------------------ the dial on the door
@@ -123,8 +154,8 @@ namespace Stealth.Items
         void Show(bool open)
         {
             int state = open ? 1 : 0;
-            if (state == m_DialShown || Keypad == null) return;
-            m_DialShown = state;
+            if (state == m_Shown || Keypad == null) return;
+            m_Shown = state;
             m_Block ??= new MaterialPropertyBlock();
             var c = open ? OpenColor : LockedColor;
             Keypad.GetPropertyBlock(m_Block);
