@@ -419,9 +419,9 @@ namespace Stealth.UI
             if (m_Report == null) m_Report = Instantiate(DriveReportPrefab);
             Ui.Show(m_Report.Panel, on);
             if (!on) return;
-            // on the windscreen from outside, a few centimetres off the glass: read through it from every seat (with the body: it sways on the road)
+            // before the windscreen from outside, its lower edge a few centimetres off the glass: read through it from every seat (with the body: it sways on the road)
             var body = car.Body != null ? car.Body : car.transform;
-            var (at, turn) = DriveReportView.Pose(m_Report.Windscreen, m_Report.Lean, m_Report.Gap);
+            var (at, turn) = DriveReportView.Pose(m_Report.Windscreen, m_Report.Lean, m_Report.Tilt, m_Report.Gap, m_Report.Height);
             m_Report.transform.SetPositionAndRotation(body.TransformPoint(at), body.rotation * turn);
             var sheet = (RectTransform)m_Report.transform;
             if (sheet.rect.height > 0f) sheet.localScale = Vector3.one * (m_Report.Height / sheet.rect.height);

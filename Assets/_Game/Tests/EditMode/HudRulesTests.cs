@@ -438,17 +438,21 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheDriveReportLiesOnTheWindscreenAFewCentimetresOut()
+        public void TheDriveReportStandsBeforeTheWindscreenLeaningHalfAsFar()
         {
             var glass = new Vector3(0f, 1.515f, 0.52f);
-            var (at, turn) = DriveReportView.Pose(glass, 38.66f, 0.05f);
-            Assert.AreEqual(0.057f, Vector3.Distance(at, glass), 1e-4f, "5 cm off the glass's outer face (half its 14 mm out)");
+            const float lean = 38.66f, tilt = 19.33f, height = 0.68f;
+            var (at, turn) = DriveReportView.Pose(glass, lean, tilt, 0.05f, height);
             var look = turn * Vector3.forward;
             Assert.Greater(look.z, 0f, "outside the car: ahead of the glass");
-            Assert.Greater(look.y, 0f, "the glass leans back: its normal looks forward and up");
-            Assert.AreEqual(38.66f, Vector3.Angle(look, Vector3.forward), 0.01f, "it leans with the glass");
-            Assert.Greater((turn * Vector3.up).y, 0.7f, "upright text, its top towards the roof");
-            Assert.Less((turn * Vector3.up).z, 0f, "…and back with the glass");
+            Assert.AreEqual(tilt, Vector3.Angle(look, Vector3.forward), 0.01f, "half the glass's lean");
+            Assert.Less((turn * Vector3.up).z, 0f, "its top leans back a little");
+            // every point of the sheet is out of the glass: its lower edge 5 cm off, its top further
+            var normal = Quaternion.Euler(-lean, 0f, 0f) * Vector3.forward;
+            float Off(Vector3 p) => Vector3.Dot(p - glass, normal) - 0.007f;
+            var up = turn * Vector3.up * (height / 2f);
+            Assert.AreEqual(0.05f, Off(at - up), 1e-4f, "the lower edge 5 cm off the glass");
+            Assert.Greater(Off(at + up), 0.05f, "the top stands further off");
         }
 
         [Test]
