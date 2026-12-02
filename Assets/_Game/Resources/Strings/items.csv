@@ -7,18 +7,17 @@ item.color.3,Фиолетовый,Purple
 item.color.4,Золотой,Gold
 "# Item names (tooltip, cargo)"
 item.loot,Добыча · {0} очк.,Loot · {0} pts
-item.diamond,Алмаз · {0} очк.,Diamond · {0} pts
-item.shovel,Лопата · {0} очк.,Shovel · {0} pts
+item.name.loot,Добыча,Loot
 item.flashlight,Фонарик · заряд {0}% · {1} очк.,Flashlight · {0}% charge · {1} pts
-item.battery,Батарейки · {0} очк.,Batteries · {0} pts
-item.book,Книга · {0} очк.,Book · {0} pts
-item.cans,Консервы · {0} очк.,Canned food · {0} pts
-item.screwdriver,Отвёртка,Screwdriver
-item.beltbag,Поясная сумка,Belt bag
-item.key,Ключ,Key
-item.stun,Оглушитель,Stunner
-item.speaker,Колонка,Speaker
-item.cagekey,Ключ от клетки,Cage key
+# every item's name alone (the cheat panel, the bench, lists): item.name.<shape id>
+item.name.diamond,Алмаз,Diamond
+item.name.shovel,Лопата,Shovel
+item.name.flashlight,Фонарик,Flashlight
+item.name.beltbag,Поясная сумка,Belt bag
+item.name.key,Ключ,Key
+item.name.stun,Оглушитель,Stunner
+item.name.speaker,Колонка,Speaker
+item.name.cagekey,Ключ от клетки,Cage key
 # the classes' tools, the starting items and the junk (ItemCatalog.Describe)
 item.junk,{0} · {1} очк.,{0} · {1} pts
 item.name.radio,Рация,Radio
@@ -80,7 +79,6 @@ item.name.queen_b,Чёрный ферзь,Black queen
 item.name.king_w,Белый король,White king
 item.name.king_b,Чёрный король,Black king
 item.blueprint,Чертёж · {0} очк.,Blueprint · {0} pts
-item.crafted,{0} · {1} очк.,{0} · {1} pts
 item.name.map,Карта,Map
 item.name.cassette,Кассета,Cassette
 item.cassette,"Кассета «{0}» · {1} очк.","Cassette “{0}” · {1} pts"

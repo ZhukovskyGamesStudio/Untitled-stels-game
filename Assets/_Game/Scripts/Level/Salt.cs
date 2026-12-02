@@ -12,12 +12,18 @@ namespace Stealth.Level
         public const int Furniture = 0xF0E, Practice = 0xD0C7, StorageRoom = 0x5702, RaisedVents = 0x4856, Terminals = 0x7E41, Locks = 0x10C4;
         public const int ChargingRoom = 0xC4A6, Wards = 0x3A2D, Vents = 0x7E47, VentLids = 0x6A7E, VentClimbs = 0xC1B;
         public const int Utilities = 0x51E7, City = 0xC17E, CityDetail = 0xC1D7, Decor = 0x0DECA7, StreetDoors = 0xD00E;
+        // the house's own grounds: paths, car parks, lawns, trees, fences (YardPlan; one stream per step: index = the step)
+        public const int Yard = 0x7A2D;
         public const int Railings = 0x57A1, StairLooks = 0x57A3, PropVariants = 0x7A21, SpiderWebs = 0x5E8, SpiderWebLook = 0x5E9, Screens = 0x5C4E, Pictures = 0x91C7, Ruins = 0x2B1C, RoomLooks = 0x100C, WallThings = 0x7B19;
         // the special places and the main job
         public const int ShelterMap = 0x3A9E, HideRoom = 0x41DE, KeyDoors = 0x6E7D, Crates = 0xC7A7, CrateContents = 0xC7A8;
         public const int PointOfInterest = 0x9017, Reinforcements = 0x4E1F;
+        // the hostage: a person made like a player's (looks, outfit) and its voice's pitch
+        public const int HostageLook = 0x405E;
         public const int Objective = 0x0B7E, ObjectiveFinish = 0x0B81, VaultTreasure = 0x0B82;
         public const int SafeCode = 0x5AFE, VaultConsoleCode = 0x0C05;
+        // code safes: which safes take a keypad and their codes; where their notes lie
+        public const int CodeSafes = 0xC0DE, CodeNotes = 0xC0D7, SafeLoot = 0x5AF1;
         // the sewer
         public const int Sewer = 0x5E3E, SewerHall = 0x5E4A, CarUnload = 0xCA60, CarLoad = 0xCA61, RouteFuel = 0xF0E1, RouteLate = 0x1A7E;
         // crafting: the run's recipes, what breaks at a failed combine, the blueprints and chess pieces of a house, what an unscrewed device drops
@@ -31,5 +37,9 @@ namespace Stealth.Level
         public const int Muddle = 0x3D1E;
         // which way a wall a driller broke looks (the ruin frame's variant)
         public const int WallBreaks = 0xB4EA;
+        // the furniture's grey filler (PropFiller): which compartments hold it, which look a set shows
+        public const int Filler = 0xF111, FillerLook = 0xF112;
+        // which of the vault's shelf places its treasure takes (HouseFeatures.ShelveTreasure)
+        public const int VaultShelves = 0x0B83;
     }
 }

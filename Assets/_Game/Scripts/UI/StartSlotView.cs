@@ -17,6 +17,9 @@ namespace Stealth.UI
         public Image ItemIcon;
         public Text ItemName;
         public Button ItemPrev, ItemNext;
+        [Tooltip("The local player's own card only: which of their saved characters they come as (HumanRoster), with arrows")]
+        public Text LookName;
+        public Button LookPrev, LookNext;
         [Tooltip("Lit when this player is ready.")]
         public Image ReadyMark;
         public Text ReadyLabel;

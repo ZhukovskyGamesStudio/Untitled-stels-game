@@ -353,6 +353,15 @@ namespace Stealth.Level
         public DangerZone ZoneAt(Vector3 p) => ZoneOf(RoomAt(p + Vector3.up * 0.3f)?.Id ?? -1);
         /// <summary>Doors locked with a key block, and where each key lies (<see cref="HouseFeatures.KeyDoors"/>).</summary>
         public readonly List<KeyDoor> KeyDoors = new();
+        /// <summary>The safes that open with a code typed on their keypad, and their notes (<see cref="SafeCodes"/>).</summary>
+        public readonly List<CodeSafe> CodeSafes = new();
+
+        /// <summary>The code safe that is prop <paramref name="prop"/>, or null (a safe with a dial, or not a safe).</summary>
+        public CodeSafe? CodeSafeOf(int prop)
+        {
+            foreach (var c in CodeSafes) if (c.Prop == prop) return c;
+            return null;
+        }
         /// <summary>Searchable crates: indices in <see cref="Props"/>.</summary>
         public readonly List<int> Crates = new();
         /// <summary>The location's point of interest: index in <see cref="Props"/>, -1 if none.</summary>
@@ -366,6 +375,8 @@ namespace Stealth.Level
         /// <summary>Vault: its doorway (index in <see cref="Doorways"/> and the plan's openings).</summary>
         public int VaultDoorway = -1;
         public readonly List<Vector3> VaultTreasure = new();
+        /// <summary>The yaw of each <see cref="VaultTreasure"/> lying on a shelf (its long side along the shelf); none: any.</summary>
+        public readonly List<float> VaultTreasureYaw = new();
         /// <summary>
         /// Vault: its lock panels on the walls of the rooms next to it (the face of the wall at hand height, facing into
         /// the room); the n-th is <see cref="VaultGame"/> n.

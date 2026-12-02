@@ -99,6 +99,7 @@ namespace Stealth.EditorTools
             mats[(int)CitySlot.Concrete] = Mat("CityConcrete", new Color(0.55f, 0.55f, 0.53f), "paving", 0.15f);
             mats[(int)CitySlot.Chrome] = Mat("CityChrome", new Color(0.75f, 0.76f, 0.78f), null, 0.85f, 0.9f);
             mats[(int)CitySlot.Frame] = Mat("CityFrame", new Color(0.86f, 0.86f, 0.84f), null, 0.4f);
+            mats[(int)CitySlot.Grass] = Mat("CityGrass", new Color(0.2f, 0.3f, 0.13f), "asphalt", 0.05f); // the yard's lawns (YardPlan): the asphalt's grain, green
             // resolved per copy (CityProp.Paint / Pane) before merging: never drawn as themselves, kept filled as a fallback
             mats[(int)CitySlot.Livery] = mats[(int)CitySlot.CarWhite];
             mats[(int)CitySlot.Pane] = mats[(int)CitySlot.WindowDark];

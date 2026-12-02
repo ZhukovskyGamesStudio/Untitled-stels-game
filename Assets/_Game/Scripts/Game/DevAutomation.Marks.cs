@@ -45,7 +45,7 @@ namespace Stealth.Game
                 near.y = LevelLayout.FloorY(room.Floor);
                 LookFrom(near + Vector3.up * 0.05f, at);
                 yield return new WaitForSeconds(0.4f);
-                yield return PressKey(Controls.Get(GameAction.Mark).Key);
+                yield return PressKey(Controls.Get(GameAction.Ping).Key);
                 yield return new WaitForSeconds(0.4f);
                 var r = item.GetComponentInChildren<Renderer>();
                 bool lit = r != null && r.gameObject.layer == MarkedThings.XrayLayer;

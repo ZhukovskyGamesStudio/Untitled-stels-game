@@ -70,6 +70,9 @@ namespace Stealth.Tests
             Assert.AreNotSame(guard.Profile, listener.Profile);
             Assert.IsTrue(guard.Senses.HasEyes);
             Assert.Greater(listener.Senses.HearingMultiplier, 0f);
+            var repairman = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Robots/RobotRepairman.prefab").GetComponent<RobotController>();
+            Assert.IsTrue(repairman.Senses.HasEyes, "the repairman sees…");
+            Assert.AreEqual(0f, repairman.Senses.HearingMultiplier, "…but never hears a player");
         }
 
         [Test]

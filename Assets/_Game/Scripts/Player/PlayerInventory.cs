@@ -279,6 +279,32 @@ namespace Stealth.Player
             if (evicted is { } held) game.Cargo.Add(held.Shape, held.Color, item.X, item.Z, item.Yaw);
         }
 
+        /// <summary>A worker's bed's thing (the robot by its net id) into a cell of the backpack.</summary>
+        public void RequestTakeRobotCargo(Enemies.RobotController robot, byte x, byte y, byte rot)
+        {
+            if (robot != null) Link.RequestTakeRobotCargo(robot.NetId, x, y, rot);
+        }
+
+        /// <summary>
+        /// Server: the thing in a worker's bed straight into this cell — it lies there like on a shelf, no hack and no
+        /// holding E; the worker drives on and finds out later (<see cref="Enemies.RobotController.HandOverCargoServer"/>).
+        /// </summary>
+        public void TakeRobotCargoServer(ulong robotNetId, byte x, byte y, byte rot)
+        {
+            var game = GameManager.Instance;
+            if (game == null || !CanAct) return;
+            Enemies.RobotController robot = null;
+            foreach (var r in Enemies.RobotController.Robots)
+                if (r != null && r.NetId == robotNetId) { robot = r; break; }
+            if (robot == null || !robot.GivesCargo) return;
+            if ((robot.CargoPoint - transform.position).magnitude > ReachDistance + 1.5f) return;
+            var (shape, _) = Enemies.Detector.DecodeCargo(robot.Cargo);
+            if (!CanTake(shape, rot, x, y)) return;
+            if (!robot.HandOverCargoServer(out shape, out byte color)) return;
+            PlaceTaken(shape, color, x, y, rot, out var evicted);
+            if (evicted is { } held) game.SpawnItemServer(held.Shape, held.Color, transform.position + transform.forward * 0.4f, transform.eulerAngles.y);
+        }
+
         /// <summary>How far from the car's middle its bed and hopper are within reach.</summary>
         public const float CarReach = 5f;
 

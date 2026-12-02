@@ -170,23 +170,55 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The hacking terminal's list in the middle of the screen: a form with the title and the charges and up to
-        /// <see cref="GameHUD.HackRowsShown"/> rows (kind icon, name, state, the hold's highlighter fill), copies of a hidden row.
+        /// The terminals' monitors (<see cref="TerminalScreens"/>, detached into the world on start like the tablet's screen):
+        /// a canvas per floor of a map terminal with its map (the whole house, north-up), and the hacking terminal's list —
+        /// a form with the title and the charges and its rows (kind icon, name, state, the hold's highlighter fill), copies of a
+        /// hidden row. Each is <see cref="TerminalScreens.ScreenWidth"/> units wide, the shape of a monitor's screen; on the
+        /// WorldText layer: drawn after the style filter, readable in every style.
         /// </summary>
-        static void BuildHackList(GameHUD hud, Transform content)
+        static void BuildTerminalScreens(UiElements e, Transform root)
         {
-            const float w = 440f, rowH = 28f, head = 46f;
-            var panel = R(content, "HackList", Center, Center, new Vector2(0, 20), new Vector2(w, head + GameHUD.HackRowsShown * rowH + 14f));
-            Card(panel);
-            hud.HackTitle = Ink(R(panel, "Title", TopCenter, TopCenter, new Vector2(0, -6), new Vector2(w - 28, 30)), "—", 19, TextAnchor.LowerCenter, Face.Caps);
-            RuleLine(panel, TopCenter, TopCenter, new Vector2(0, -head + 6), w - 28, UiPalette.Ink, 2f);
-            var rows = R(panel, "Rows", TopLeft, TopLeft, new Vector2(12, -head), new Vector2(w - 28, GameHUD.HackRowsShown * rowH));
+            const float w = TerminalScreens.ScreenWidth, h = 314f; // (a console monitor's screen: 0.50 x 0.29 m)
+            var holder = R(root, "TerminalScreens", Center, Center, Vector2.zero, Vector2.zero);
+            var screens = holder.gameObject.AddComponent<TerminalScreens>();
+            RectTransform Screen(string name)
+            {
+                var screen = R(holder, name, Center, Center, Vector2.zero, new Vector2(w, h));
+                // (its world-space mode is set once detached: a nested canvas's renderMode is its root's)
+                screen.gameObject.AddComponent<Canvas>();
+                screen.gameObject.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 4f;
+                return screen;
+            }
+            screens.MapScreens = new RectTransform[Stealth.Level.MonitorRules.MaxMapFloors];
+            screens.Maps = new MapView[Stealth.Level.MonitorRules.MaxMapFloors];
+            for (int i = 0; i < screens.MapScreens.Length; i++)
+            {
+                var screen = Screen($"MapScreen{i}");
+                var map = BuildMap(e, screen, "Map", false, Center, Center, Vector2.zero, new Vector2(w, h), 1f);
+                var mr = (RectTransform)map.transform;
+                mr.anchorMin = Vector2.zero;
+                mr.anchorMax = Vector2.one;
+                mr.offsetMin = mr.offsetMax = Vector2.zero;
+                screens.MapScreens[i] = screen;
+                screens.Maps[i] = map;
+                SetLayerRecursive(screen.gameObject, Stealth.Level.LevelMetrics.WorldTextLayer);
+                screen.gameObject.SetActive(false);
+            }
+            MapCameraFor(holder, screens); // (the maps are photographed into the screens' own textures, not laid on them)
+
+            const float rowH = 26f, head = 42f;
+            var hack = Screen("HackScreen");
+            Card(hack);
+            screens.HackTitle = Ink(R(hack, "Title", TopCenter, TopCenter, new Vector2(0, -4), new Vector2(w - 28, 30)), "—", 19, TextAnchor.LowerCenter, Face.Caps);
+            RuleLine(hack, TopCenter, TopCenter, new Vector2(0, -head + 6), w - 28, UiPalette.Ink, 2f);
+            screens.HackRowsShown = Mathf.FloorToInt((h - head - 10f) / rowH);
+            var rows = R(hack, "Rows", TopLeft, TopLeft, new Vector2(12, -head), new Vector2(w - 28, screens.HackRowsShown * rowH));
             var layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
             layout.spacing = 2f;
             layout.childControlHeight = false;
             layout.childControlWidth = true;
             layout.childForceExpandHeight = false;
-            hud.HackRows = rows;
+            screens.HackRows = rows;
             var row = R(rows, "Row", TopLeft, TopLeft, Vector2.zero, new Vector2(w - 28, rowH - 2));
             var view = row.gameObject.AddComponent<HackRowView>();
             view.Back = Sliced(Img(row, Color.clear, HighlightSprite));
@@ -195,14 +227,15 @@ namespace Stealth.EditorTools
             view.Fill = Sliced(Img(fill, UiPalette.MarkGreen.A(0.6f), HighlightSprite));
             view.Icon = Img(R(row, "Icon", Left, Left, new Vector2(6, 0), new Vector2(20, 20)), Color.white);
             view.Icon.preserveAspect = true;
-            view.Name = Ink(R(row, "Name", Left, Left, new Vector2(34, 0), new Vector2(260, rowH - 2)), "—", 15, TextAnchor.MiddleLeft, Face.Sans);
-            view.State = Ink(R(row, "State", Right, Right, new Vector2(-8, 0), new Vector2(110, rowH - 2)), "", 14, TextAnchor.MiddleRight, Face.Mono);
+            view.Name = Ink(R(row, "Name", Left, Left, new Vector2(34, 0), new Vector2(330, rowH - 2)), "—", 15, TextAnchor.MiddleLeft, Face.Sans);
+            view.State = Ink(R(row, "State", Right, Right, new Vector2(-8, 0), new Vector2(120, rowH - 2)), "", 14, TextAnchor.MiddleRight, Face.Mono);
             RuleLine(row, BottomLeft, BottomLeft, new Vector2(0, -1), w - 28, UiPalette.Rule.A(0.6f));
             row.gameObject.SetActive(false);
-            hud.HackRowTemplate = view;
-            hud.HackKindPictures = RobotKindIcons();
-            panel.gameObject.SetActive(false);
-            hud.HackList = panel.gameObject;
+            screens.HackRowTemplate = view;
+            screens.HackKindPictures = RobotKindIcons();
+            screens.HackScreen = hack;
+            SetLayerRecursive(hack.gameObject, Stealth.Level.LevelMetrics.WorldTextLayer);
+            hack.gameObject.SetActive(false);
         }
 
         /// <summary>The team is up in the house and its clock starts: a big red stamp on a sheet across the screen (fades in and out).</summary>
@@ -223,16 +256,32 @@ namespace Stealth.EditorTools
             band.gameObject.SetActive(false);
         }
 
-        /// <summary>The drive's panel: the last house's report — a row per player with their title in handwriting.</summary>
+        /// <summary>
+        /// The drive's report (prefab UI/DriveReport): the last house's titles — a row per player with their title in
+        /// handwriting — on a world-space canvas the HUD lays on the car's windscreen from outside, one for the team.
+        /// </summary>
         static void BuildStatsPanel(GameHUD hud, Transform root)
         {
-            var panel = R(root, "HouseStats", Center, Center, new Vector2(0, 20), new Vector2(760, 446));
-            hud.StatsPanel = panel.gameObject;
+            hud.DriveReportPrefab = Prefab(UiPrefabsDir + "/DriveReport.prefab", BuildDriveReport).GetComponent<DriveReportView>();
+        }
+
+        static GameObject BuildDriveReport()
+        {
+            var go = new GameObject("DriveReport", typeof(RectTransform));
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            go.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 4f;
+            var rt = (RectTransform)go.transform;
+            rt.sizeDelta = new Vector2(760, 446);
+            rt.localScale = Vector3.one * 0.0015f; // ~1.15 x 0.68 m: it lies on the windscreen (the HUD sizes it by DriveReportView.Height)
+            var report = go.AddComponent<DriveReportView>();
+            var panel = R(go.transform, "HouseStats", Center, Center, Vector2.zero, new Vector2(760, 446));
+            report.Panel = panel.gameObject;
             Card(panel);
             Clip(panel, new Vector2(0, 0));
-            hud.StatsHeader = Ink(R(panel, "Header", TopCenter, TopCenter, new Vector2(0, -16), new Vector2(720, 36)), "—", 26, TextAnchor.LowerCenter, Face.Caps);
+            report.Header = Ink(R(panel, "Header", TopCenter, TopCenter, new Vector2(0, -16), new Vector2(720, 36)), "—", 26, TextAnchor.LowerCenter, Face.Caps);
             RuleLine(panel, TopCenter, TopCenter, new Vector2(0, -58), 712, UiPalette.Ink, 2f);
-            hud.StatsRows = new StatsRowView[4];
+            report.Rows = new StatsRowView[4];
             for (int i = 0; i < 4; i++)
             {
                 var row = R(panel, $"Row{i}", TopCenter, TopCenter, new Vector2(0, -68 - i * 92), new Vector2(712, 86));
@@ -244,9 +293,11 @@ namespace Stealth.EditorTools
                 view.Title.horizontalOverflow = HorizontalWrapMode.Overflow;
                 view.Did = Ink(R(row, "Did", BottomLeft, BottomLeft, new Vector2(262, 10), new Vector2(450, 26)), "—", 15, TextAnchor.MiddleLeft, Face.Sans, UiPalette.InkSoft);
                 if (i < 3) RuleLine(row, BottomCenter, BottomCenter, new Vector2(0, -3), 712, UiPalette.Rule);
-                hud.StatsRows[i] = view;
+                report.Rows[i] = view;
             }
             panel.gameObject.SetActive(false);
+            SetLayerRecursive(go, Stealth.Level.LevelMetrics.WorldTextLayer); // drawn after the style filter: readable in every style
+            return go;
         }
 
         /// <summary>
@@ -272,7 +323,7 @@ namespace Stealth.EditorTools
             view.Slots = new StartSlotView[4];
             for (int i = 0; i < 4; i++)
             {
-                var col = R(layer, $"Slot{i}", BottomLeft, TopCenter, new Vector2(320 + i * 220, 300), new Vector2(204, 198));
+                var col = R(layer, $"Slot{i}", BottomLeft, TopCenter, new Vector2(320 + i * 220, 300), new Vector2(204, 232));
                 var slot = col.gameObject.AddComponent<StartSlotView>();
                 slot.Rect = col;
                 Card(col);
@@ -294,6 +345,13 @@ namespace Stealth.EditorTools
                 slot.ItemName.resizeTextForBestFit = true;
                 slot.ItemName.resizeTextMinSize = 9;
                 slot.ItemName.resizeTextMaxSize = 13;
+                // the character the local player comes as (their own card only): its name between arrows
+                slot.LookName = Ink(R(col, "LookName", TopCenter, Center, new Vector2(-2, -178), new Vector2(124, 22)), "—", 15, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Pen);
+                slot.LookName.resizeTextForBestFit = true;
+                slot.LookName.resizeTextMinSize = 10;
+                slot.LookName.resizeTextMaxSize = 15;
+                slot.LookPrev = Arrow(e, col, "LookPrev", new Vector2(-76, -178), "arrow_left");
+                slot.LookNext = Arrow(e, col, "LookNext", new Vector2(72, -178), "arrow_right");
                 slot.ReadyMark = Sliced(Img(R(col, "ReadyMark", BottomCenter, BottomCenter, new Vector2(-2, 10), new Vector2(170, 24)), UiPalette.PaperShade, HighlightSprite));
                 slot.ReadyLabel = Ink(R(col, "ReadyLabel", BottomCenter, BottomCenter, new Vector2(-2, 10), new Vector2(190, 24)), "—", 15, TextAnchor.MiddleCenter, Face.Caps);
                 view.Slots[i] = slot;
@@ -584,9 +642,6 @@ namespace Stealth.EditorTools
             hud.TaskRowPrefab = e.TaskRow;
             tasks.gameObject.SetActive(false);
 
-            hud.TerminalLabel = Ink(R(content, "Terminal", BottomCenter, BottomCenter, new Vector2(0, 150), new Vector2(700, 24)), "1 / 3", 16, TextAnchor.MiddleCenter, Face.Mono);
-            Slip(hud.TerminalLabel, true, new Vector2(12, 4));
-            BuildHackList(hud, content);
 
             // The roster top right: a card with a line per teammate (no minimap there: the map is a terminal's, TerminalKind.Map).
             hud.TeamList = R(content, "Team", TopRight, TopRight, new Vector2(-12, -12), new Vector2(240, 0));
@@ -611,21 +666,28 @@ namespace Stealth.EditorTools
             hud.BannerLabel = Ink(Stretch(hud.BannerRect, "Label"), "—", 17, TextAnchor.MiddleCenter, Face.Bold);
             Slip(hud.BannerLabel, true, new Vector2(18, 5)).MinWidth = 160f;
 
-            // Run over: a sheet with a big stamp.
-            var over = R(content, "RunOver", TopCenter, TopCenter, new Vector2(0, -250), new Vector2(540, 170));
+            // Run over: a sheet with a big stamp and the button of the next run (a canvas with a raycaster of its own: the HUD takes no clicks).
+            var over = R(content, "RunOver", TopCenter, TopCenter, new Vector2(0, -250), new Vector2(540, 186));
+            over.gameObject.AddComponent<Canvas>();
+            over.gameObject.AddComponent<GraphicRaycaster>();
             Card(over);
             Clip(over, new Vector2(0, 0));
             Stamp(over, "Stamp", TopCenter, TopCenter, new Vector2(0, -24), new Vector2(420, 64), L("hud.run_over"), 34, -2.5f);
             hud.RunOverTotal = Ink(R(over, "Total", TopCenter, TopCenter, new Vector2(0, -98), new Vector2(500, 26)), "0", 17, TextAnchor.MiddleCenter, Face.Mono);
-            hud.RunOverRestart = Ink(R(over, "Restart", TopCenter, TopCenter, new Vector2(0, -128), new Vector2(500, 24)), "R", 15, TextAnchor.MiddleCenter, Face.Sans, UiPalette.InkSoft);
+            hud.RunOverNewRun = Instance<Button>(e.Button, over, "NewRun");
+            var newRun = (RectTransform)hud.RunOverNewRun.transform;
+            newRun.anchorMin = newRun.anchorMax = newRun.pivot = TopCenter;
+            newRun.anchoredPosition = new Vector2(0, -132);
+            newRun.sizeDelta = new Vector2(240, 36);
+            SetText(hud.RunOverNewRun.GetComponentInChildren<Text>(), L("hud.new_run"));
             hud.RunOver = over.gameObject;
 
-            // The map terminal's map (the whole building, a floor at a time, north-up); the HUD has no minimap.
+            // The whole building's map (the test hook's; a map terminal shows its floors on its monitors); the HUD has no minimap.
             hud.BigMap = BuildMap(e, content, "BigMap", false, Center, Center, new Vector2(0, 6), new Vector2(940, 660), 1f);
             hud.BigMap.gameObject.SetActive(false);
             BuildTabletScreen(e, hud, root.transform);
+            BuildTerminalScreens(e, root.transform);
             BuildSafeCrack(e, content);
-            BuildVaultLock(content);
             BuildCheatPanel(e, content);
             BuildEntryBanner(hud, root.transform);
             BuildStatsPanel(hud, root.transform);

@@ -87,20 +87,20 @@ namespace Stealth.Player
             (0.16f, 0.09f, 0.05f), (0.33f, 0.19f, 0.09f), (0.42f, 0.33f, 0.16f), (0.27f, 0.40f, 0.22f), (0.38f, 0.45f, 0.50f), (0.22f, 0.40f, 0.62f),
         };
 
-        /// <summary>The text key of each eye colour choice: the preset's, then <see cref="EyeColours"/>.</summary>
-        public static readonly string[] EyeToneKeys = { "look.eyes_own", "look.eyes_dark", "look.eyes_brown", "look.eyes_hazel", "look.eyes_green", "look.eyes_grey", "look.eyes_blue" };
+        /// <summary>The text key of each eye colour (<see cref="EyeColours"/> order).</summary>
+        public static readonly string[] EyeToneKeys = { "look.eyes_dark", "look.eyes_brown", "look.eyes_hazel", "look.eyes_green", "look.eyes_grey", "look.eyes_blue" };
 
         /// <summary>The brows to choose from: the four people's (human.py BROWS — baked masks A … D).</summary>
         public static readonly string[] BrowStyles = { "backend", "qa", "sysadmin", "designer" };
 
-        /// <summary>The text key of each brow choice: the preset's, then <see cref="BrowStyles"/>.</summary>
-        public static readonly string[] BrowKeys = { "look.brow_own", "look.brow_straight", "look.brow_round", "look.brow_heavy", "look.brow_angled" };
+        /// <summary>The text key of each brow style (<see cref="BrowStyles"/> order).</summary>
+        public static readonly string[] BrowKeys = { "look.brow_straight", "look.brow_round", "look.brow_heavy", "look.brow_angled" };
 
         /// <summary>The hairstyles to choose from: wardrobe items made for the base (human.py ITEMS, slot "hair").</summary>
         public static readonly string[] HairStyles = { "messy", "crop", "bob", "buzz", "bun" };
 
-        /// <summary>The text key of each hair choice: the preset's, then <see cref="HairStyles"/>.</summary>
-        public static readonly string[] HairKeys = { "look.hair_own", "look.hair_messy", "look.hair_crop", "look.hair_bob", "look.hair_buzz", "look.hair_bun" };
+        /// <summary>The text key of each hairstyle (<see cref="HairStyles"/> order).</summary>
+        public static readonly string[] HairKeys = { "look.hair_messy", "look.hair_crop", "look.hair_bob", "look.hair_buzz", "look.hair_bun" };
 
         /// <summary>Hair colours to choose from (sRGB): black, dark brown, chestnut, light brown, ginger, blond, grey.</summary>
         public static readonly (float r, float g, float b)[] HairColours =
@@ -108,10 +108,10 @@ namespace Stealth.Player
             (0.07f, 0.06f, 0.06f), (0.20f, 0.13f, 0.09f), (0.36f, 0.20f, 0.11f), (0.50f, 0.36f, 0.24f), (0.62f, 0.28f, 0.12f), (0.80f, 0.66f, 0.42f), (0.62f, 0.62f, 0.62f),
         };
 
-        /// <summary>The text key of each hair colour choice: the preset's, then <see cref="HairColours"/>.</summary>
+        /// <summary>The text key of each hair colour (<see cref="HairColours"/> order).</summary>
         public static readonly string[] HairToneKeys =
         {
-            "look.tone_own", "look.tone_black", "look.tone_dark", "look.tone_chestnut", "look.tone_light", "look.tone_ginger", "look.tone_blond", "look.tone_grey",
+            "look.tone_black", "look.tone_dark", "look.tone_chestnut", "look.tone_light", "look.tone_ginger", "look.tone_blond", "look.tone_grey",
         };
 
         /// <summary>The slots of the outfit a player picks (WardrobeRules.Slots; hair has its own choice — <see cref="HairStyles"/>).</summary>
@@ -263,23 +263,39 @@ namespace Stealth.Player
             return chosen;
         }
 
+        /// <summary>The choice after <paramref name="now"/> of <paramref name="count"/> (1 … count, round; 0 — the first).</summary>
+        static byte Next(byte now, int count) => (byte)(now % count + 1);
+
+        /// <summary>The colour of <paramref name="colours"/> nearest to <paramref name="c"/>, 1-based (the editor writes a preset's colour out as a choice).</summary>
+        public static byte Nearest((float r, float g, float b)[] colours, (float r, float g, float b) c)
+        {
+            int best = 0;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < colours.Length; i++)
+            {
+                float dr = colours[i].r - c.r, dg = colours[i].g - c.g, db = colours[i].b - c.b, d = dr * dr + dg * dg + db * db;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            return (byte)(best + 1);
+        }
+
         public static HumanLook NextHair(HumanLook look)
         {
-            look.Hair = (byte)((look.Hair + 1) % (HairStyles.Length + 1));
+            look.Hair = Next(look.Hair, HairStyles.Length);
             look.Custom = true;
             return look;
         }
 
         public static HumanLook NextBrow(HumanLook look)
         {
-            look.Brow = (byte)((look.Brow + 1) % (BrowStyles.Length + 1));
+            look.Brow = Next(look.Brow, BrowStyles.Length);
             look.Custom = true;
             return look;
         }
 
         public static HumanLook NextEyeTone(HumanLook look)
         {
-            look.EyeTone = (byte)((look.EyeTone + 1) % (EyeColours.Length + 1));
+            look.EyeTone = Next(look.EyeTone, EyeColours.Length);
             look.Custom = true;
             return look;
         }
@@ -294,7 +310,7 @@ namespace Stealth.Player
 
         public static HumanLook NextHairTone(HumanLook look)
         {
-            look.HairTone = (byte)((look.HairTone + 1) % (HairColours.Length + 1));
+            look.HairTone = Next(look.HairTone, HairColours.Length);
             look.Custom = true;
             return look;
         }

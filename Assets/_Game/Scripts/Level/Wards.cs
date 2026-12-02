@@ -112,7 +112,8 @@ namespace Stealth.Level
                     if (entry.HasValue)
                     {
                         var (at, inward) = entry.Value;
-                        var plate = at + inward * 1.1f;
+                        // the vault's plate waits in its middle (where the treasure ring was), not a step past its round door
+                        var plate = vault ? room.Center : at + inward * 1.1f;
                         plate.y = y;
                         if (room.Floor != 0 || Vector3.Distance(plate, l.HatchPosition) > NearHatch) any = true;
                         if (room.Floor != 0 || Vector3.Distance(plate, l.HatchPosition) > NearHatch) l.RobotSpawns.Add(new RobotSpawn { Kind = RobotKind.PressurePlate, Floor = room.Floor, Position = plate, Rotation = Quaternion.LookRotation(inward) });

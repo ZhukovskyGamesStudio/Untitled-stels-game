@@ -48,8 +48,7 @@ namespace Stealth.Game
             if (m_ArmedGuards >= Escalation.ArmedDue(clock, s)) return;
             m_ArmedGuards++;
             var at = FurthestEntry(layout);
-            if (SpawnRobotServer(RobotRoster.ArmedGuard, at, Quaternion.identity) == null) return;
-            Banner(Loc.Pack("banner.armed_guard"));
+            if (SpawnRobotServer(RobotRoster.ArmedGuard, at, Quaternion.identity) == null) return; // (no banner: the user's call, 2026-12-02)
             Debug.Log($"[Game] Armed guard #{m_ArmedGuards} at {at} (clock {clock:0} s)");
         }
     }

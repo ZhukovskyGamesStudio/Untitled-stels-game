@@ -181,7 +181,10 @@ namespace Stealth.Player
             bool on = arg != 0;
             switch (cheat)
             {
-                case Cheat.Invulnerable: Invulnerable = on; break;
+                case Cheat.Invulnerable:
+                    Invulnerable = on;
+                    if (on) RestoreServer();
+                    break;
                 case Cheat.Invisible: Invisible = on; break;
                 case Cheat.KillRobots: gm?.KillAllRobotsServer(); break;
                 case Cheat.FillQuota: gm?.FillQuotaServer(); break;
@@ -380,7 +383,9 @@ namespace Stealth.Player
             bool pickingNow = GameManager.Instance != null && GameManager.Instance.Picking;
             bool boarding = pickingNow && GameManager.Instance.Boarding; // everyone ready: the figure runs to the car by itself
             if (pickingNow) cracking = true;
-            bool freeCursor = menu || CursorMode || (pickingNow && !boarding) || AtUpgrades;
+            // the run is over: the mouse is free for the sheet's button «new run»
+            bool runOver = GameManager.Instance != null && GameManager.Instance.Phase == RunPhase.Failed;
+            bool freeCursor = menu || CursorMode || (pickingNow && !boarding) || AtUpgrades || runOver;
             Cursor.lockState = freeCursor ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = freeCursor;
 
@@ -529,10 +534,6 @@ namespace Stealth.Player
             }
             if (GameMenu.IsOpen) { ReviveProgress = 0; ReviveTarget = null; return; }
             if (Controls.Pressed(GameAction.Unstuck) && !CursorMode) RequestUnstuck();
-            // A failed run is restarted by any player — usually everybody is down by then.
-            var game = GameManager.Instance;
-            if (game != null && Controls.Pressed(GameAction.Restart) && game.Phase == RunPhase.Failed && !CursorMode)
-                game.RequestRestart();
             if (Downed) { ReviveProgress = 0; ReviveTarget = null; LeaveAllModes(); return; }
             bool holdE = Controls.Held(GameAction.Interact) || DevFlags.AutoInteract;
             if (UsingTerminal != null) { UpdateTerminal(holdE); return; }
@@ -584,10 +585,6 @@ namespace Stealth.Player
             UpdateStorage();
             UpdateTerminal(holdE);
             UpdateUse(holdE);
-            if (Controls.Pressed(GameAction.Gadget) && !CursorMode && m_Inventory != null && m_Inventory.Holds(Items.ItemCatalog.Stun))
-            {
-                Link.SendGadget();
-            }
             // the storage robot: B calls it here, N sends it to the exit (once the exit room is known)
             if (!CursorMode && !Downed)
                 foreach (var (action, command) in new[] { (GameAction.BotCall, (byte)0), (GameAction.BotExit, (byte)1) })
@@ -597,7 +594,7 @@ namespace Stealth.Player
                     }
 
             var gm = GameManager.Instance;
-            if (gm == null || !Controls.Pressed(GameAction.Hatch) || gm.Phase != RunPhase.Playing) return;
+            if (gm == null || !Controls.Pressed(GameAction.Interact) || gm.Phase != RunPhase.Playing) return;
             // (the exit is a shaft with a ladder like the entry's: nothing to sit in; out of a hatch if ever put in one)
             if (InHatch) SetHatch(false);
         }
@@ -626,10 +623,42 @@ namespace Stealth.Player
             {
                 if (m_PickingView) { m_PickingView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
                 UpdateWatching();
+                bool carried = Watching == null && Captive == CaptiveKind.Carried && Captor != null;
+                if (carried) ShowCarriedView();
+                else if (m_CarriedView) { m_CarriedView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
             }
             // through a teammate's eyes the body lying on the floor is seen like anyone's; on the start screen the team stands in a row
             ShowOwnBody(Watching != null || picking);
             if (Watching == null) PublishView(); // (watching, the camera is someone else's: the last own view stays)
+        }
+
+        bool m_CarriedView;
+        static readonly RaycastHit[] s_CarryHits = new RaycastHit[8];
+
+        /// <summary>
+        /// Owner, carried away on a robot's back: the view from behind and over the robot and the body it carries (from the
+        /// head it looked out of the body's inside and clipped through it and the robot), kept off the walls.
+        /// </summary>
+        void ShowCarriedView()
+        {
+            var robot = Captor;
+            m_CarriedView = true;
+            var pivot = CarryPoint(robot) + Vector3.up * 0.25f;
+            var back = Vector3.ProjectOnPlane(-robot.transform.forward, Vector3.up).normalized;
+            var want = pivot + back * 2.3f + Vector3.up * 1.1f;
+            var dir = want - pivot;
+            float dist = dir.magnitude;
+            dir /= Mathf.Max(dist, 1e-4f);
+            int n = Physics.RaycastNonAlloc(pivot, dir, s_CarryHits, dist, Enemies.Perception.SightMask, QueryTriggerInteraction.Ignore);
+            float free = dist;
+            for (int i = 0; i < n; i++)
+            {
+                var h = s_CarryHits[i];
+                if (h.collider.transform.IsChildOf(transform) || h.collider.transform.IsChildOf(robot.transform)) continue;
+                free = Mathf.Min(free, Mathf.Max(0.3f, h.distance - 0.2f));
+            }
+            var at = pivot + dir * free;
+            Camera.transform.SetPositionAndRotation(at, Quaternion.LookRotation(pivot - at, Vector3.up));
         }
 
         /// <summary>
@@ -665,6 +694,20 @@ namespace Stealth.Player
         }
 
         public void ReviveServer() => FreeServer();
+
+        /// <summary>
+        /// Server: the invulnerability cheat brings the player back at once — on their feet with full health (a gold heart
+        /// kept), out of a robot's arms, a place, a net or a stun; a robot carrying them lets go (it sees them free).
+        /// </summary>
+        public void RestoreServer()
+        {
+            int had = m_Health.Hp;
+            m_Health = HealthState.Full(Time.time, m_HealthSettings);
+            if (had > HealthState.MaxHp) m_Health.Heal(had);
+            ClearCaptivityServer();
+            ClearAilmentsServer();
+            PublishHealth();
+        }
 
         /// <summary>Lying with nobody holding them (a carrier may lift them).</summary>
         public bool CanBeCarried => IsSpawned && KnockedOut && Captive == CaptiveKind.None && !InHatch;

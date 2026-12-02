@@ -88,11 +88,11 @@ namespace Stealth.Player
             else m_Rig.HoldDial(safe.KnobPoint, safe.Outward, safe.DialRadius, DialTurn);
         }
 
-        /// <summary>Owner, cracking a safe: the eyes go to its dial (the mouse turns the dial, not the view).</summary>
-        void LookAtDial(Items.SafeBox safe)
+        /// <summary>Owner, cracking a safe or at a vault panel: the eyes go to its dial or face (the mouse works it, not the view).</summary>
+        void LookAtPoint(Vector3 point)
         {
             if (Camera == null) return;
-            var to = safe.KnobPoint - Camera.transform.position;
+            var to = point - Camera.transform.position;
             float flat = new Vector2(to.x, to.z).magnitude;
             if (flat < 0.05f) return;
             float step = DialLookRate * Time.deltaTime;
@@ -107,7 +107,7 @@ namespace Stealth.Player
         /// <summary>
         /// Owner: E at a closed safe starts on its dial (crouched, the eyes on it: the dial turns on the door itself, and a
         /// small strip of graph paper listens to it, SafeCrackView); the mouse turns it, the left button tries the number;
-        /// E again or Esc leaves (LeaveModeOnEscape). A vault console's dial works the same, on its panel.
+        /// E again or Esc leaves (LeaveModeOnEscape). A vault console's dial works the same, its knob turning on the panel.
         /// </summary>
         void UpdateSafe()
         {
@@ -131,6 +131,7 @@ namespace Stealth.Player
             if (away || leave)
             {
                 StopCracking();
+                if (leave) m_UseWaitRelease = true; // (that E does not start a vault panel again)
                 return;
             }
             var mouse = Mouse.current;
@@ -146,7 +147,12 @@ namespace Stealth.Player
                 DialSafe = safe.Index;
                 DialTurn = Cracking.Dial / Cracking.DialSize;
                 DialFound = Cracking.Found;
-                LookAtDial(safe);
+                LookAtPoint(safe.KnobPoint);
+            }
+            else if (CrackingConsole != null)
+            {
+                LookAtPoint(CrackingConsole.KnobPoint);
+                PublishConsole(); // (the knob turns on the panel for everyone)
             }
             bool tryNow = Time.frameCount != m_CrackStartFrame && mouse != null && mouse.leftButton.wasPressedThisFrame;
             if (tryNow) TryDial();
@@ -166,9 +172,11 @@ namespace Stealth.Player
                     // A loud clank: robots with ears may come.
                     Audio.Sfx.At(Audio.Sfx.Bank?.Clank, host.position + Vector3.up, 1f, Audio.Sfx.Group.Items);
                     EmitNoise(Tuning.Items.Safes.WrongNoise);
+                    if (CrackingConsole != null) PanelEventNow(VaultConsoleRules.Wrong);
                     break;
                 case Items.SafeLock.Result.Digit:
                     Audio.Sfx.At(Audio.Sfx.Bank?.Latch, host.position + Vector3.up, 0.9f, Audio.Sfx.Group.Items);
+                    if (CrackingConsole != null) PanelEventNow(VaultConsoleRules.Found);
                     break;
                 case Items.SafeLock.Result.Opened:
                     Audio.Sfx.At(Audio.Sfx.Bank?.Unlock, host.position + Vector3.up, 1f, Audio.Sfx.Group.Items);
@@ -185,6 +193,7 @@ namespace Stealth.Player
         /// <summary>Owner: the dial (a safe's or a lock panel's) leaves the screen.</summary>
         void StopCracking()
         {
+            if (CrackingConsole != null) m_ConsoleWire = 0;
             DialSafe = -1;
             Cracking = null;
             CrackingSafe = null;

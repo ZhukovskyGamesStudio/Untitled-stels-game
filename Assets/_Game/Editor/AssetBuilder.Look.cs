@@ -98,7 +98,7 @@ namespace Stealth.EditorTools
             Img(page, UiPalette.Desk).raycastTarget = true;
             Img(Stretch(page, "Vignette", -80f), UiPalette.DeskDeep.A(0.9f), S("Vignette"));
 
-            // the form: the title, whose person / hair / hair colour, the sliders in two columns, then the camera, dice,
+            // the form: the title, hair / hair colour / brows / eyes, the outfit, the sliders in three columns, then the camera, dice,
             // as made, done
             var (sheet, _) = Sheet(page, "Sheet", TopCenter, TopCenter, new Vector2(-230, -30), new Vector2(720, 664));
             sheet.localEulerAngles = new Vector3(0, 0, 0.4f);
@@ -107,8 +107,7 @@ namespace Stealth.EditorTools
             ColumnTitle(head, L("look.title"), 30);
             Spacer(head, 4);
             var picks = Row(head, "Picks");
-            menu.LookPerson = ButtonIn(e, picks, "Person", "", 32); // the labels are set by GameMenu
-            menu.LookHair = ButtonIn(e, picks, "Hair", "", 32);
+            menu.LookHair = ButtonIn(e, picks, "Hair", "", 32); // the labels are set by GameMenu
             menu.LookTone = ButtonIn(e, picks, "Tone", "", 32);
             menu.LookBrow = ButtonIn(e, picks, "Brow", "", 32);
             menu.LookEyes = ButtonIn(e, picks, "Eyes", "", 32);

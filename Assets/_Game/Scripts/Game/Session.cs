@@ -178,6 +178,8 @@ namespace Stealth.Game
         void RequestStashAll();
         /// <summary>A thing from the car's bed into a cell of the backpack (named by value: <see cref="Vehicles.CargoItem.Pack"/>).</summary>
         void RequestTakeCargo(ulong cargo, byte x, byte y, byte rot);
+        /// <summary>The thing in a worker's bed (the robot's net id) into a cell of the backpack.</summary>
+        void RequestTakeRobotCargo(ulong robot, byte x, byte y, byte rot);
         /// <summary>A battery (backpack index) onto a flashlight (backpack index): recharge.</summary>
         void RequestRecharge(int battery, int flashlight);
         /// <summary>A battery lying in the world onto a flashlight (backpack index): recharge.</summary>

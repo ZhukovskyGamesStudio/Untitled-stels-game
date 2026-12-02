@@ -47,6 +47,8 @@ namespace Stealth.Net
         readonly NetworkVariable<byte> m_Pose = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         // the safe whose dial the player turns and where it stands (PlayerController.DialPacked): everyone sees the dial turn
         readonly NetworkVariable<int> m_Dial = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // the vault panel the player works and its face (PlayerController.ConsolePacked): everyone sees its toggles, lamps, keys and knob
+        readonly NetworkVariable<int> m_Console = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         /// <summary>The person from the character editor (PlayerController.Look, HumanLookRules.Save): purely visual, the owner's word.</summary>
         readonly NetworkVariable<FixedString128Bytes> m_Look = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<FixedString32Bytes> m_Name = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -86,6 +88,7 @@ namespace Stealth.Net
             m_LookYaw.OnValueChanged += (_, _) => Pull();
             m_Pose.OnValueChanged += (_, _) => Pull();
             m_Dial.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyDial(now); };
+            m_Console.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyConsole(now); };
             m_Name.OnValueChanged += (_, _) => Pull();
             m_Look.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyLook(now.ToString()); };
             m_Identity.OnValueChanged += (_, now) => m_Player.ApplyIdentity(now.ToString());
@@ -98,6 +101,7 @@ namespace Stealth.Net
             if (!IsOwner) m_Player.ApplyIdentity(m_Identity.Value.ToString());
             if (!IsOwner) m_Player.ApplyLook(m_Look.Value.ToString());
             if (!IsOwner) m_Player.ApplyDial(m_Dial.Value);
+            if (!IsOwner) m_Player.ApplyConsole(m_Console.Value);
             Pull();
         }
 
@@ -135,6 +139,7 @@ namespace Stealth.Net
             NetSync.Set(m_LookYaw, m_Player.LookYaw);
             NetSync.Set(m_Pose, (byte)m_Player.Pose);
             NetSync.Set(m_Dial, m_Player.DialPacked);
+            NetSync.Set(m_Console, m_Player.ConsolePacked);
             if (m_PushedLook != m_Player.LookSaved)
             {
                 m_PushedLook = m_Player.LookSaved;

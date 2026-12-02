@@ -234,6 +234,9 @@ namespace Stealth.EditorTools
             Mat(props, "BookCream", new Color(0.86f, 0.82f, 0.7f), smoothness: 0.25f);
             Mat(props, "BookTeal", new Color(0.12f, 0.42f, 0.44f), smoothness: 0.3f);
             Mat(props, "BookPages", Color.white, smoothness: 0.1f);
+            // the furniture's filler (PropFiller): dull, flat, one grey and its paler tone, plainly not loot
+            Mat(props, "Filler", new Color(0.34f, 0.34f, 0.35f), smoothness: 0.04f);
+            Mat(props, "FillerPale", new Color(0.52f, 0.52f, 0.53f), smoothness: 0.04f);
             // machines (Tools/Blender/machines.py, keyboard.py; pictures: Tools/Art/generate_machines.py, set by PrintCovers)
             Mat(props, "KeyCaps", Color.white, smoothness: 0.4f);
             Mat(props, "MachinePrint", Color.white, smoothness: 0.5f);

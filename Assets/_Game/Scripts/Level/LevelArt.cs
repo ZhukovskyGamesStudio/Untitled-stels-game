@@ -75,6 +75,8 @@ namespace Stealth.Level
         [Tooltip("A light switch beside a doorway (UtilityPlan.SwitchSpots): switches its room's lamps.")]
         public GameObject LightSwitch;
         [Tooltip("The push button inside the storage room that lets one out (ExitButton)")] public GameObject ExitButton;
+        [Tooltip("A sticky note with a code safe's code written on it, lying on a desk, a table or a shelf (CodeNote, SafeCodes).")]
+        public GameObject CodeNote;
         [Tooltip("A grate in a room's ceiling: the way into the crawl ducts (VentPlan).")]
         public GameObject VentGrate;
         [Tooltip("The lid over the shaft in the lobby (ShaftHatch), with the ladder's top under it (ShaftLadder).")]

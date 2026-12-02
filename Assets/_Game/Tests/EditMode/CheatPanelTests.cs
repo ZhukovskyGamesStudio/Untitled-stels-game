@@ -130,5 +130,58 @@ namespace Stealth.Tests
             Assert.IsTrue(panel.Houses.All(b => b.transform.IsChildOf(panel.Pages[(int)CheatPanel.Tab.Houses].transform)));
             Assert.AreEqual(4, panel.Pages.Length, "cheats, houses, items, car: no style tab (one style)");
         }
+
+        [Test]
+        public void EveryItemIsNamedAloneWithoutItsPoints()
+        {
+            Loc.Use(Language.Ru, save: false);
+            for (int i = 0; i < ItemCatalog.Shapes.Length; i++)
+            {
+                if (ItemCatalog.IsPiece(i)) continue;
+                string id = ItemCatalog.Shapes[i].Id;
+                Assert.IsTrue(Loc.Has(ItemCatalog.NameKey(i)), $"{id}: a name of its own in the table");
+                StringAssert.DoesNotContain("очк", ItemCatalog.ShortName(i), $"{id}: the panel's label is the name alone");
+                StringAssert.Contains("очк", ItemCatalog.Describe(i, 1), $"{id}: the tooltip still says the points");
+            }
+        }
+
+        [Test]
+        public void EveryButtonOfEveryPageLiesOnThePanelAndNoNameRunsOverItsIcon()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/UI/HUD.prefab");
+            var hud = Object.Instantiate(prefab);
+            try
+            {
+                var panel = hud.GetComponentInChildren<CheatPanel>(true);
+                panel.Root.SetActive(true);
+                var root = (RectTransform)panel.Root.transform;
+                var area = Rect(root);
+                foreach (var page in panel.Pages)
+                {
+                    foreach (var p in panel.Pages) p.SetActive(p == page);
+                    foreach (var g in page.GetComponentsInChildren<UnityEngine.UI.LayoutGroup>(true))
+                        UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)g.transform);
+                    foreach (var b in page.GetComponentsInChildren<UnityEngine.UI.Button>(true))
+                    {
+                        var r = Rect((RectTransform)b.transform);
+                        Assert.IsTrue(r.xMin >= area.xMin - 0.5f && r.xMax <= area.xMax + 0.5f && r.yMin >= area.yMin - 0.5f && r.yMax <= area.yMax + 0.5f,
+                            $"{page.name}/{b.name} {r} sticks out of the panel {area}");
+                        var icon = b.transform.Find("Icon") as RectTransform;
+                        var text = b.GetComponentInChildren<UnityEngine.UI.Text>();
+                        if (icon == null || text == null) continue;
+                        Assert.LessOrEqual(Rect(icon).xMax, Rect(text.rectTransform).xMin + 0.5f, $"{b.name}: the name starts right of the icon");
+                        Assert.GreaterOrEqual(Rect(icon).xMin, r.xMin, $"{b.name}: the icon inside the button");
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(hud); }
+        }
+
+        static Rect Rect(RectTransform t)
+        {
+            var c = new Vector3[4];
+            t.GetWorldCorners(c);
+            return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y);
+        }
     }
 }

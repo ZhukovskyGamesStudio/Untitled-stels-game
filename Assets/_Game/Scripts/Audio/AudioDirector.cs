@@ -347,10 +347,10 @@ namespace Stealth.Audio
                 int line = Mathf.Clamp(PeopleSounds.HostageLine(m_HostageSaid, m_HostageLast, keyHeld, rng.Next(1000)), 0, Bank.HostageVoice.Length - 1);
                 var clip = Bank.HostageVoice[line];
                 if (clip == null) continue;
-                Sfx.At(clip, head + Vector3.up * 0.3f, 1f, Sfx.Group.Items);
+                Sfx.At(clip, head + Vector3.up * 0.3f, 1f, Sfx.Group.Items, cage.VoicePitch);
                 m_HostageSaid++;
                 m_HostageLast = line;
-                m_NextHostage = Time.time + clip.length + rng.Range(6f, 11f);
+                m_NextHostage = Time.time + clip.length / Mathf.Max(0.5f, cage.VoicePitch) + rng.Range(6f, 11f);
                 return;
             }
         }

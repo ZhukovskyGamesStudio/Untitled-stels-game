@@ -5,6 +5,7 @@ using Stealth.Level;
 using Stealth.Player;
 using Stealth.UI;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Stealth.Tests
 {
@@ -30,6 +31,8 @@ namespace Stealth.Tests
             Assert.IsFalse(TabPanelRules.Open(true, false, picking: true, false, false), "nor the start screen");
             Assert.IsFalse(TabPanelRules.Open(true, false, false, driving: true, false), "nor the drive to the next house");
             Assert.IsFalse(TabPanelRules.Open(true, false, false, false, runOver: true), "nor the run's end");
+            Assert.IsTrue(TabPanelRules.Open(false, false, false, false, false, atShredder: true), "the crosshair on the shredder: the fuel needed, without TAB");
+            Assert.IsFalse(TabPanelRules.Open(false, menu: true, false, false, false, atShredder: true), "…but not over a menu");
             // it slides: all the way in SlideSeconds, eased out — quick at first, settling at the end
             float shown = 0f;
             int frames = 0;
@@ -193,13 +196,11 @@ namespace Stealth.Tests
         public void TheHatchAndTheStashHintTheirKeys()
         {
             var c = Idle;
-            c.NearHatch = true;
             c.NearTrade = true;
             c.CarriedItems = 2;
             var keys = Hints(c).Select(h => h.Key).ToList();
             CollectionAssert.Contains(keys, Controls.Get(GameAction.Hands));
             CollectionAssert.Contains(keys, Controls.Get(GameAction.StashAll));
-            Assert.AreEqual(Controls.Get(GameAction.Hatch), Hints(c)[^1].Key, "into the hatch: the nearest thing to do");
             c.InHatch = true;
             Assert.IsFalse(ReticleRules.Choose(c).Visible, "no reticle while hiding");
             Assert.AreEqual("вылезти", Hints(c)[^1].Text);
@@ -250,10 +251,11 @@ namespace Stealth.Tests
             c.Cracking = true;
             Assert.IsFalse(ReticleRules.Choose(c).Visible, "the dial has its own screen");
             CollectionAssert.IsEmpty(Hints(c));
-            var t = new PromptContext { AtTerminal = true, SittingKind = TerminalKind.Cameras };
+            CollectionAssert.IsEmpty(Hints(new PromptContext { AtTerminal = true, SittingKind = TerminalKind.Cameras }), "cameras: only the monitors");
+            var t = new PromptContext { AtTerminal = true, SittingKind = TerminalKind.Hacking, SittingCanHack = true };
             var keys = Hints(t).Select(h => h.Key).ToList();
-            CollectionAssert.Contains(keys, Controls.Get(GameAction.Mark), "cameras: mark a robot");
-            CollectionAssert.Contains(keys, Controls.Get(GameAction.Interact), "and stand up: the use key again");
+            CollectionAssert.Contains(keys, Controls.Get(GameAction.Interact), "hacking: stand up and hold to hack — the use key");
+            Assert.AreEqual(3, keys.Count, "stand up, pick, hack");
             // (a tap of it; a hold is the hacking terminal's hack)
             Assert.IsTrue(TerminalRules.IsTap(0.1f));
             Assert.IsFalse(TerminalRules.IsTap(0f), "the key was not down");
@@ -428,11 +430,39 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheHandKeyIsRSharedOnlyWithRotateAndRestart()
+        public void TheHandKeyIsRSharedOnlyWithRotate()
         {
             Controls.ResetToDefaults();
             Assert.AreEqual(Controls.Get(GameAction.Rotate), Controls.Get(GameAction.UseHand), "R");
             Assert.IsFalse(Controls.Conflicts(GameAction.UseHand, out var other), $"no clash (but {other})");
+        }
+
+        [Test]
+        public void TheDriveReportLiesOnTheWindscreenAFewCentimetresOut()
+        {
+            var glass = new Vector3(0f, 1.515f, 0.52f);
+            var (at, turn) = DriveReportView.Pose(glass, 38.66f, 0.05f);
+            Assert.AreEqual(0.057f, Vector3.Distance(at, glass), 1e-4f, "5 cm off the glass's outer face (half its 14 mm out)");
+            var look = turn * Vector3.forward;
+            Assert.Greater(look.z, 0f, "outside the car: ahead of the glass");
+            Assert.Greater(look.y, 0f, "the glass leans back: its normal looks forward and up");
+            Assert.AreEqual(38.66f, Vector3.Angle(look, Vector3.forward), 0.01f, "it leans with the glass");
+            Assert.Greater((turn * Vector3.up).y, 0.7f, "upright text, its top towards the roof");
+            Assert.Less((turn * Vector3.up).z, 0f, "…and back with the glass");
+        }
+
+        [Test]
+        public void TheStunnerIsUsedByTheHandKeyAndTheCalloutHasTwoKeys()
+        {
+            Controls.ResetToDefaults();
+            var c = Idle;
+            c.HandUse = "оглушить";
+            var hint = Hints(c).Single(h => h.Text == "оглушить");
+            Assert.AreEqual(Controls.Get(GameAction.UseHand), hint.Key, "whatever is in the hand: R");
+            Assert.AreEqual(KeyBinding.Of(Key.Q), Controls.Get(GameAction.Ping), "the callout: Q first");
+            Assert.AreEqual(KeyBinding.MouseButton(2), Controls.Get(GameAction.PingAlt), "…and the middle mouse button");
+            foreach (var a in new[] { GameAction.Ping, GameAction.PingAlt, GameAction.Interact, GameAction.UseHand })
+                Assert.IsFalse(Controls.Conflicts(a, out var other), $"{a} clashes with {other}");
         }
     }
 }

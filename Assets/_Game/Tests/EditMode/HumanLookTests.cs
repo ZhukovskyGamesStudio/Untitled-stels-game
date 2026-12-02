@@ -118,18 +118,27 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheHairCyclesThroughTheStylesAndBackToThePresets()
+        public void TheChoicesCycleRoundWithNoPresetsAmongThem()
         {
             var look = default(HumanLook);
-            Assert.IsNull(HumanLookRules.HairItem(look));
+            Assert.IsNull(HumanLookRules.HairItem(look), "an untouched look: the slot's person");
             for (int i = 0; i < HumanLookRules.HairStyles.Length; i++)
             {
                 look = HumanLookRules.NextHair(look);
                 Assert.AreEqual(HumanLookRules.HairStyles[i], HumanLookRules.HairItem(look));
             }
-            Assert.IsNull(HumanLookRules.HairItem(HumanLookRules.NextHair(look)), "after the last: the preset's again");
-            Assert.AreEqual(HumanLookRules.HairStyles.Length + 1, HumanLookRules.HairKeys.Length);
-            Assert.AreEqual(HumanLookRules.HairColours.Length + 1, HumanLookRules.HairToneKeys.Length);
+            Assert.AreEqual(HumanLookRules.HairStyles[0], HumanLookRules.HairItem(HumanLookRules.NextHair(look)), "after the last: the first, never \"own\"");
+            var tone = look;
+            for (int i = 0; i < 3 * HumanLookRules.HairColours.Length; i++)
+            {
+                tone = HumanLookRules.NextHairTone(tone);
+                Assert.IsTrue(HumanLookRules.HairColour(tone, out _), "always one of the colours");
+            }
+            Assert.AreEqual(HumanLookRules.HairStyles.Length, HumanLookRules.HairKeys.Length);
+            Assert.AreEqual(HumanLookRules.HairColours.Length, HumanLookRules.HairToneKeys.Length);
+            Assert.AreEqual(HumanLookRules.BrowStyles.Length, HumanLookRules.BrowKeys.Length);
+            Assert.AreEqual(HumanLookRules.EyeColours.Length, HumanLookRules.EyeToneKeys.Length);
+            Assert.AreEqual(3, HumanLookRules.Nearest(HumanLookRules.HairColours, HumanLookRules.HairColours[2]));
         }
 
         [Test]
@@ -221,6 +230,18 @@ namespace Stealth.Tests
             Assert.AreEqual(1, back.Count);
             Assert.AreEqual(HumanRoster.NameLength, HumanRoster.CleanName(new string('я', 40)).Length);
             Assert.AreEqual(0, HumanRoster.Load("garbage").Count);
+        }
+
+        [Test]
+        public void TheHostagesVoiceIsHigherForAWomanAndDeeperForAMan()
+        {
+            var man = HumanLookRules.Set(default, HumanLookRules.Sex, 0f);
+            var woman = HumanLookRules.Set(default, HumanLookRules.Sex, 1f);
+            for (float roll = 0f; roll <= 1f; roll += 0.25f)
+                Assert.Less(Audio.PeopleSounds.HostagePitch(man, roll), Audio.PeopleSounds.HostagePitch(woman, 0f), "every man's below every woman's");
+            Assert.Less(Audio.PeopleSounds.HostagePitch(man, 1f), 1f, "a man's is deeper than the recording");
+            Assert.Greater(Audio.PeopleSounds.HostagePitch(woman, 0f), 1.1f);
+            Assert.AreNotEqual(Audio.PeopleSounds.HostagePitch(man, 0.1f), Audio.PeopleSounds.HostagePitch(man, 0.9f), "a little random");
         }
 
         /// <summary>Every item a player can pick is made for the one model (a piece of the wardrobe, or the model's own).</summary>

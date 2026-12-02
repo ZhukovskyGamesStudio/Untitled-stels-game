@@ -499,6 +499,7 @@ namespace Stealth.Player
             PlantFeet();
             FirstPerson();
             OnTheRungs();
+            GripTheRim();
             PlaceHeld();
             HoldInView();
             UntwistForearms();
@@ -556,6 +557,29 @@ namespace Stealth.Player
             Hand(false, m_UpperArmR, m_ForearmR, HandR, m_KnuckleR, m_TipR);
             Foot(true, m_ThighL, m_ShinL, FootL, ToeL);
             Foot(false, m_ThighR, m_ShinR, FootR, ToeR);
+        }
+
+        /// <summary>
+        /// After the animation, driving: each fist's hollow exactly on its point of the rim. The IK pass only aims the hands
+        /// (the humanoid's limits and the owner's body moved under the eyes leave them short of the rim once the wheel is
+        /// turned — the fists hung in the air beside it); this solves the arm onto the point, the hand keeping its turn.
+        /// </summary>
+        void GripTheRim()
+        {
+            if (m_Wheel <= 0f || !m_Driving) return;
+            FindBones();
+            float size = transform.lossyScale.y;
+            void Hand(bool left, Transform upper, Transform fore, Transform hand, Transform knuckle, Transform tip, Vector3 rim)
+            {
+                if (upper == null || fore == null || hand == null || knuckle == null || tip == null) return;
+                var hollow = HumanMath.FistHollow(hand.position, knuckle.position, tip.position);
+                var keep = hand.rotation;
+                var elbow = fore.position - transform.up * (0.2f * size) + transform.right * ((left ? -1f : 1f) * 0.12f * size);
+                LimbIK.Reach(upper, fore, hand, hand.position + (rim - hollow), elbow, m_Wheel);
+                hand.rotation = keep;
+            }
+            Hand(true, m_UpperArmL, m_ForearmL, m_HandL, m_KnuckleL, m_TipL, m_WheelAt.Left);
+            Hand(false, m_UpperArmR, m_ForearmR, HandR, m_KnuckleR, m_TipR, m_WheelAt.Right);
         }
 
         /// <summary>
@@ -623,6 +647,10 @@ namespace Stealth.Player
             // (the elbow by the VIEW, not by the thing: a screwdriver turned in the hand swung the elbow up to the shoulder with it)
             var view = Eyes != null ? Eyes.rotation : Quaternion.AngleAxis(m_Look, transform.right) * transform.rotation;
             var elbow = wrist + view * fromWrist.normalized * fore;
+            // the wrist kept near straight: the elbow lifts and goes out until the forearm runs on in the hand's line (a hand
+            // bent far back at the wrist under a hanging upper arm is what made the held things look held unnaturally)
+            if (StraightForearm(forearm, hand, keep, out var along))
+                elbow = LimbIK.EaseWrist(elbow, wrist, along, fore, upperArm.position, transform.up, WristEase, ElbowRise * size);
             // the shoulder: an upper arm's length from that elbow, towards where the body has it — as far as it may go
             var root = upperArm.position;
             var want = elbow + (root - elbow).normalized * upper;
@@ -641,6 +669,30 @@ namespace Stealth.Player
             TurnForearmWith(forearm, keep);
             hand.rotation = keep;
             CloseFingers(left, fingers, weight);
+        }
+
+        /// <summary>How far the elbow goes towards keeping the wrist straight (<see cref="LimbIK.EaseWrist"/>): 0 — as the pose has it, 1 — all the way.</summary>
+        const float WristEase = 0.75f;
+        /// <summary>The highest the elbow lifts over the shoulder for it, metres of a body of the model's size.</summary>
+        const float ElbowRise = 0.1f;
+
+        /// <summary>
+        /// The forearm's direction (elbow to wrist, world) with which the hand turned to <paramref name="hand"/> would sit
+        /// straight on it — the hand's rest on the forearm (<see cref="Forearm.HandRest"/>) taken back off the hand's turn.
+        /// False for a forearm the builder wrote nothing for.
+        /// </summary>
+        bool StraightForearm(Transform forearm, Transform handBone, Quaternion hand, out Vector3 along)
+        {
+            along = default;
+            foreach (var f in Forearms)
+            {
+                if (f.Bone != forearm || f.HandRest == default || f.Axis == Vector3.zero) continue;
+                along = hand * Quaternion.Inverse(f.HandRest) * f.Axis;
+                // (the axis may run either way along the bone: towards the wrist it is)
+                if (Vector3.Dot(forearm.rotation * f.Axis, handBone.position - forearm.position) < 0f) along = -along;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>

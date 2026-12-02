@@ -7,6 +7,30 @@ namespace Stealth.Tests
     /// <summary>The limbs' IK (<see cref="LimbIK"/>) and the hand-over-hand rule of a ladder (<see cref="ClimbRules"/>).</summary>
     public class LimbIKTests
     {
+        /// <summary>
+        /// A thing held up before the chest with the hand bent back at the wrist under a hanging upper arm: the elbow lifts
+        /// and goes out so the forearm runs on in the hand's line — the wrist bends less — but not over the shoulder.
+        /// </summary>
+        [Test]
+        public void TheElbowLiftsAndGoesOutSoTheWristStaysStraight()
+        {
+            var shoulder = new Vector3(0.2f, 1.45f, 0f);
+            var wrist = new Vector3(0.22f, 1.35f, 0.35f);
+            var hanging = new Vector3(0.24f, 1.05f, 0.3f);                // the elbow under the wrist: the forearm straight up
+            var hand = new Vector3(0.1f, 0.25f, 1f).normalized;          // the hand points ahead: bent back ~70° on that forearm
+            float lower = 0.26f;
+            var eased = LimbIK.EaseWrist(hanging, wrist, hand, lower, shoulder, Vector3.up, 0.75f, 0.1f);
+            float Bend(Vector3 elbow) => Vector3.Angle(wrist - elbow, hand);
+            Assert.Less(Bend(eased), Bend(hanging) - 30f, "the wrist bends far less");
+            Assert.Greater(eased.y, hanging.y + 0.1f, "the elbow lifts");
+            Assert.LessOrEqual(eased.y, shoulder.y + 0.1f + 1e-4f, "never over the shoulder by more than the rise");
+            Assert.AreEqual(hanging, LimbIK.EaseWrist(hanging, wrist, hand, lower, shoulder, Vector3.up, 0f, 0.1f), "share 0: as the pose has it");
+            Assert.AreEqual(hanging, LimbIK.EaseWrist(hanging, wrist, Vector3.zero, lower, shoulder, Vector3.up, 1f, 0.1f), "no direction: as it was");
+            // a hand pointing straight up would want the elbow right under the wrist: it does not go over the shoulder anyway
+            var up = LimbIK.EaseWrist(hanging, new Vector3(0.3f, 1.8f, 0.3f), Vector3.down, lower, shoulder, Vector3.up, 1f, 0.1f);
+            Assert.LessOrEqual(up.y, shoulder.y + 0.1f + 1e-4f);
+        }
+
         [Test]
         public void ALimbReachesItsTargetWithItsBonesAsLongAsTheyWere()
         {

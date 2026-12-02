@@ -45,6 +45,12 @@ namespace Stealth.Level
         public float CratesPerHouse = 1f;
         public int MaxCrates = 8;
 
+        [Header("Code safes (a keypad instead of the dial; the code is on a note somewhere in the house)")]
+        [Tooltip("Share of the house's safes that open with a code of three symbols typed on a keypad on the door (the rest keep the dial). Each one gets a note with its code on a desk, a table or a shelf.")]
+        [Range(0f, 1f)] public float CodeSafeShare = 0.5f;
+        [Tooltip("Share of the code safes whose keys are letters A to J (the rest: digits 1 to 0).")]
+        [Range(0f, 1f)] public float LetterCodeShare = 0.5f;
+
         [Header("Main job (optional; shown on the tunnel's panel in the sewer)")]
         [Tooltip("From which house every house has one (0 = the first).")]
         public int ObjectivesFromHouse = 0;
@@ -490,6 +496,45 @@ namespace Stealth.Level
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// The vault's treasure off the floor: once the vault is furnished, onto the tops of the stacks of cash on its cash
+        /// shelves (<see cref="Furnisher.CashShelfSpots"/>; not where a loot spot already is), in a shuffled order (its own
+        /// stream) so the first few — the ones the server lays — are spread over the shelves, each with its long side along
+        /// its shelf. With fewer than three such places (a vault of deposit boxes only) the ring on the floor stays.
+        /// </summary>
+        public static void ShelveTreasure(LevelLayout l)
+        {
+            if (l.Objective != ObjectiveKind.Vault || l.VaultRoom < 0 || l.Plan == null) return;
+            var spots = new List<(Vector3 at, float yaw)>();
+            foreach (var p in l.Props)
+            {
+                if (p.Kind != PropKind.CashShelf || l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id != l.VaultRoom) continue;
+                var rot = Quaternion.Euler(0f, p.RotationY, 0f);
+                float scale = p.Scale > 0f ? p.Scale : 1f;
+                foreach (var local in Furnisher.CashShelfSpots)
+                {
+                    var at = p.Position + rot * (local * scale);
+                    bool taken = false;
+                    foreach (var s in l.ItemSpots) if ((s - at).sqrMagnitude < 0.09f) { taken = true; break; }
+                    if (!taken) spots.Add((at, p.RotationY));
+                }
+            }
+            if (spots.Count < 3) return;
+            var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.VaultShelves, 0));
+            for (int i = spots.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (spots[i], spots[j]) = (spots[j], spots[i]);
+            }
+            l.VaultTreasure.Clear();
+            l.VaultTreasureYaw.Clear();
+            foreach (var (at, yaw) in spots)
+            {
+                l.VaultTreasure.Add(at);
+                l.VaultTreasureYaw.Add(yaw);
+            }
         }
 
         /// <summary>

@@ -102,6 +102,8 @@ namespace Stealth.Enemies
         public float RoleDuration = 10f;
         [Tooltip("Uses of the role per house, 0 = no limit (the locks a warden sets again).")]
         public int RoleLimit;
+        [Tooltip("A warden: seconds between the padlocks it hangs on doors that have no lock (0 = never).")]
+        public float HangLockPeriod;
         [Tooltip("What it does to the player it has caught up with (AttackKind): AttackRange and AttackCooldown are its reach and pace.")]
         public AttackKind Attack;
         [Tooltip("Attacks it has before it must recharge (0 = no limit): a drone carries one net — thrown, it raises the alarm and flies off to a charging dock.")]

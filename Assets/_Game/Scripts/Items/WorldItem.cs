@@ -234,7 +234,7 @@ namespace Stealth.Items
             }
             Renderer.forceRenderingOff = m_Special != null;
             if (Shape == ItemCatalog.Blueprint && m_Special != null && m_Special.TryGetComponent(out BlueprintSheet sheet))
-                sheet.Show(Color, Visuals.Icons); // a blueprint shows what it takes (its colour byte is its recipe)
+                sheet.Show(Color, Visuals.Icons, Game.GameManager.Instance != null && BenchRules.IsKnown(Game.GameManager.Instance.KnownRecipes, Color)); // a blueprint shows what it takes and a «?» for what it makes, as in the backpack (its colour byte is its recipe)
             ApplyPhysics(hidden: Taking);
             Level.VisualStyles.Dress(gameObject); // the item's model in the current visual style
         }

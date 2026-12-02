@@ -3,8 +3,8 @@
 - cage_base: a steel floor plate with a rolled edge and rivets, four round corner posts with caps and feet, a top
   frame with cross bars, round bars on the back and both sides held by a band at mid height (Body = steel, Accent =
   the dark top frame and bands);
-- cage_door: the front's bars with their bands and a padlock on a hasp (Body steel, EyeLock = the lock's lamp: red
-  while locked);
+- cage_door: the front's bars with their bands and a padlock on a hasp (Body steel, Accent = the padlock, EyeLock =
+  the small lamp on its face: red while locked — only it glows);
 - cage_hostage: the tied-up person sitting inside against the back bars (rooms2_special.hostage).
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/cage.py -- Assets/_Game/Art/Models
@@ -82,10 +82,12 @@ def door():
     lx = -(HALF - 0.35)                              # (Unity +X once imported)
     parts.append(s.rbox((0.2, 0.025, 0.06), (lx, -e - 0.03, 1.18), r=0.006, seg=1))                    # the hasp
     s.part("Body", parts)
-    lock = [s.rbox((0.12, 0.05, 0.12), (lx, -e - 0.06, 1.08), r=0.02, seg=2)]
-    shackle = s.tube([(lx - 0.035, -e - 0.06, 1.13), (lx - 0.035, -e - 0.06, 1.19), (lx, -e - 0.06, 1.22),
-                      (lx + 0.035, -e - 0.06, 1.19), (lx + 0.035, -e - 0.06, 1.13)], 0.008, res=2, segments_per=4)
-    s.part("EyeLock", lock + [shackle])
+    lock = [s.rbox((0.12, 0.05, 0.12), (lx, -e - 0.038, 1.08), r=0.02, seg=2)]  # (hung close on the hasp: with its lamp it stays in the footprint)
+    shackle = s.tube([(lx - 0.035, -e - 0.038, 1.13), (lx - 0.035, -e - 0.038, 1.19), (lx, -e - 0.038, 1.22),
+                      (lx + 0.035, -e - 0.038, 1.19), (lx + 0.035, -e - 0.038, 1.13)], 0.008, res=2, segments_per=4)
+    s.part("Accent", lock + [shackle])               # the padlock itself: dark steel, it does not glow
+    # its lamp: a small round light on the lock's face (the only part that glows: red while locked)
+    s.part("EyeLock", [s.rcyl(0.014, 0.006, (lx, -e - 0.065, 1.095), axis="Y", seg=12, r=0.003)])
     export("cage_door")
 
 

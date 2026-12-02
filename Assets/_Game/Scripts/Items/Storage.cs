@@ -261,9 +261,24 @@ namespace Stealth.Items
             return StorageMath.LootPose(ItemCatalog.ModelSize(shape), b, Front, m_Depth, IsDrawer(part), transform.position.y);
         }
 
-        /// <summary>An item of this shape fits behind this part (a shovel stands only in a tall compartment).</summary>
-        public bool Fits(int part, int shape) =>
-            part >= 0 && part < m_Parts.Count && StorageMath.Fits(ItemCatalog.ModelSize(shape), m_Parts[part].Closed, Front, m_Depth, IsDrawer(part), transform.position.y);
+        /// <summary>
+        /// An item of this shape fits behind this part (a shovel stands only in a tall compartment) and, where the part holds
+        /// grey filler in this house (<see cref="PropFiller"/>), would not meet it.
+        /// </summary>
+        public bool Fits(int part, int shape)
+        {
+            if (part < 0 || part >= m_Parts.Count) return false;
+            var size = ItemCatalog.ModelSize(shape);
+            var closed = m_Parts[part].Closed;
+            if (!StorageMath.Fits(size, closed, Front, m_Depth, IsDrawer(part), transform.position.y)) return false;
+            if (!m_FillerLooked) { m_Filler = GetComponent<PropFiller>(); m_FillerLooked = true; }
+            if (m_Filler == null) return true;
+            var zones = m_Filler.ZonesOf(part);
+            return zones.Count == 0 || FillerRules.Clear(FillerRules.LootBox(size, closed, Front, m_Depth, IsDrawer(part), transform.position.y), zones);
+        }
+
+        PropFiller m_Filler;
+        bool m_FillerLooked;
 
         /// <summary>A part named <c>&lt;Role&gt;Door{k}</c> (not the door itself, <c>BodyDoor{k}</c>) belongs to door k.</summary>
         public static bool Follows(string name, string what, out int k)

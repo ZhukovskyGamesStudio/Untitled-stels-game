@@ -102,6 +102,7 @@ namespace Stealth.Game
                 case UseKind.ExitButton: if (thing is ExitButton b) EscapeStorageServer(player, b.Door); break;
                 case UseKind.LiftCall: LiftServer(player, index, false); break;
                 case UseKind.LiftFloor: LiftServer(player, index, true); break;
+                case UseKind.SafeKey: SafeKeyServer(player, index); break;
                 case UseKind.VentGrille:
                     // the grille is screwed on: a screwdriver in hand
                     if (Phase == RunPhase.Playing && player.GetComponent<PlayerInventory>() is { } grilleInv && grilleInv.Holds(ItemCatalog.Screwdriver)

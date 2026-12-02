@@ -28,7 +28,7 @@ MonoBehaviour:
     ColorSorter: 0
     HearingMultiplier: 3.3
     HearingSpeed: 0.25
-    HearingLinger: 0.5
+    HearingLinger: 2
     ContactDistance: 1.4
     SeismicRange: 0
     SeismicSpeed: 0.45

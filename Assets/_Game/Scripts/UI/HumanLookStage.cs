@@ -54,6 +54,10 @@ namespace Stealth.UI
         /// <summary>The department's person on the stage now (what an untouched look wears).</summary>
         public HumanLook Preset => m_Rig != null ? m_Rig.PresetLook : default;
 
+        /// <summary>The preset's hair and eye colours (an untouched look's: the editor writes them out as choices).</summary>
+        public Color PresetHair => m_Rig != null ? m_Rig.PresetHairColour : Color.black;
+        public Color PresetIris => m_Rig != null ? m_Rig.PresetIrisColour : Color.black;
+
         /// <summary>The template person's own outfit (what an untouched slot of the look wears).</summary>
         public System.Collections.Generic.IReadOnlyList<string> Template => VisualStyles.OutfitFor(m_Department);
 

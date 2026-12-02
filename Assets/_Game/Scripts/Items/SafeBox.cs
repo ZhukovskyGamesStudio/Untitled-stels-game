@@ -9,6 +9,8 @@ namespace Stealth.Items
     /// — the knob with its line turns on the door, everyone sees it turn (the player at it reports where:
     /// <see cref="TurnDial"/>) — then its door unlocks (<see cref="Storage.Locked"/>) and the valuables lie inside. Its lamp is
     /// red while locked and green once open. The server keeps the opened safes (<see cref="World"/>); every peer only shows them.
+    /// A code safe (<see cref="SetCode"/>, <see cref="LevelLayout.CodeSafes"/>) has a keypad on its door instead of the dial
+    /// (<see cref="SafeKeypad"/>): its code is typed there, key by key, nobody listens to a dial.
     /// </summary>
     public class SafeBox : MonoBehaviour, IReachTarget
     {
@@ -21,6 +23,8 @@ namespace Stealth.Items
         public Renderer Keypad;
         [Tooltip("A small lamp per number of the code, left to right: lit for each number the player at the dial has found, all green once open.")]
         public Renderer[] Digits;
+        [Tooltip("The keypad that takes the dial's place on a code safe (hidden on a safe with a dial).")]
+        public SafeKeypad CodePad;
 
 
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -32,6 +36,12 @@ namespace Stealth.Items
         public bool Opened => Index >= 0 && World.IsOpened(OpenKeys.Safe(Index));
         /// <summary>Seed of the combination (from the house seed and the index: the same on every peer).</summary>
         public int Seed { get; private set; }
+        /// <summary>A code safe: opened by its code on the keypad (<see cref="Code"/>), not by the dial.</summary>
+        public bool HasCode { get; private set; }
+        /// <summary>A code safe's keys: digits or letters.</summary>
+        public CodeAlphabet Alphabet { get; private set; }
+        /// <summary>A code safe's code (<see cref="CodeLock"/>; the same on every peer, from the house's layout).</summary>
+        public int Code { get; private set; }
 
         MaterialPropertyBlock m_Block;
         int m_Shown = -1;
@@ -47,6 +57,25 @@ namespace Stealth.Items
             FindDial();
         }
 
+        /// <summary>
+        /// It opens with a code (after <see cref="Configure"/>): the dial and its ticks go, the keypad shows in their place
+        /// and its keys take this safe's index and symbols.
+        /// </summary>
+        public void SetCode(CodeAlphabet alphabet, int code)
+        {
+            HasCode = true;
+            Alphabet = alphabet;
+            Code = code;
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+                if (r.name.Contains("Dial") || r.name.StartsWith("AccentTicks")) r.enabled = false;
+            foreach (var c in GetComponentsInChildren<Collider>(true))
+                if (c.name.Contains("Dial")) c.enabled = false;
+            m_Dial.Clear();
+            if (CodePad == null) return;
+            CodePad.gameObject.SetActive(true);
+            CodePad.Setup(this);
+        }
+
         void Update()
         {
             Show(Opened);
@@ -54,7 +83,7 @@ namespace Stealth.Items
             ShowDigits(Opened ? -1 : Time.frameCount - m_FoundAt <= 1 ? m_Found : 0);
         }
 
-        int m_Found, m_FoundAt = -10, m_DigitsShown = -2;
+        int m_Found, m_FoundAt = -10, m_DigitsShown = -3;
         static readonly Color DigitOff = new(0.08f, 0.07f, 0.06f), DigitFound = new(1f, 0.72f, 0.2f);
 
         /// <summary>A player at the dial has found this many numbers (every frame while there; nobody — the lamps go dark).</summary>
@@ -64,7 +93,10 @@ namespace Stealth.Items
             m_FoundAt = Time.frameCount;
         }
 
-        /// <summary>The digit lamps: <paramref name="found"/> lit amber, the rest dark; −1 — all green (open).</summary>
+        /// <summary>A code safe's keypad: this many symbols typed (the lamps light amber), or a wrong try (all red) — every frame.</summary>
+        public void ShowEntry(int typed, bool wrong) => ShowFound(wrong ? -2 : typed);
+
+        /// <summary>The digit lamps: <paramref name="found"/> lit amber, the rest dark; −1 — all green (open), −2 — all red (a wrong code).</summary>
         void ShowDigits(int found)
         {
             if (found == m_DigitsShown || Digits == null || Digits.Length == 0) return;
@@ -73,7 +105,7 @@ namespace Stealth.Items
             for (int i = 0; i < Digits.Length; i++)
             {
                 if (Digits[i] == null) continue;
-                var c = found < 0 ? OpenColor : i < found ? DigitFound : DigitOff;
+                var c = found == -2 ? LockedColor : found < 0 ? OpenColor : i < found ? DigitFound : DigitOff;
                 float glow = found < 0 || i < found ? 2f : 0f;
                 Digits[i].GetPropertyBlock(m_Block);
                 m_Block.SetColor(BaseColorId, c);
@@ -168,7 +200,7 @@ namespace Stealth.Items
         public static SafeBox ClosedNear(Vector3 player, Vector3 hands, float reach = Reach, Player.Aim? aim = null)
             => ReachSearch.Nearest(All, player, hands, reach, aim);
 
-        bool IReachTarget.CanReach(Vector3 player) => Index >= 0 && !Opened;
+        bool IReachTarget.CanReach(Vector3 player) => Index >= 0 && !Opened && !HasCode; // (a code safe: its keys are pressed, SafeKey)
         (Vector3, Vector3, float) IReachTarget.AimSpan => (transform.position + Vector3.up * 0.15f, transform.position + Vector3.up * 0.9f, 0.45f);
         Vector3 IReachTarget.ReachPoint => transform.position + Vector3.up * ReachSearch.Middle;
         float IReachTarget.MaxReach => float.PositiveInfinity;

@@ -298,8 +298,8 @@ namespace Stealth.Tests
                 Assert.AreEqual(KeyBinding.Of(Key.G), Stealth.UI.HintRules.Collect(new Stealth.UI.PromptContext { Playing = true, CanRevive = true }, new System.Collections.Generic.List<Stealth.UI.Hint>())[^1].Key);
                 Controls.Set(GameAction.Ping, KeyBinding.MouseButton(4));
                 Assert.AreEqual("Мышь 5", Controls.Label(GameAction.Ping));
-                Controls.Set(GameAction.Mark, KeyBinding.Of(Key.G));
-                Assert.IsTrue(Controls.Conflicts(GameAction.Mark, out var other));
+                Controls.Set(GameAction.PingAlt, KeyBinding.Of(Key.G));
+                Assert.IsTrue(Controls.Conflicts(GameAction.PingAlt, out var other));
                 Assert.AreEqual(GameAction.Interact, other);
                 Assert.AreEqual("Пробел", Controls.Name(KeyBinding.Of(Key.Space)));
                 Assert.AreEqual("5", Controls.Name(KeyBinding.Of(Key.Digit5)));

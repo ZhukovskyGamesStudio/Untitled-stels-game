@@ -189,6 +189,8 @@ namespace Stealth.Level
     {
         readonly LevelArt m_Art;
         readonly LevelLayout m_Layout;
+        Dictionary<int, HashSet<int>> m_Dressed;   // the spots where the server lays the real thing (PropDressing): their grey stand-ins hide
+        float m_FillerChance = new Items.DressingSettings().FillerChance;
         readonly HousePlan m_Plan;
         Transform m_Root;
         int m_Floor;
@@ -421,12 +423,18 @@ namespace Stealth.Level
             BuildSwitches();
             yield return true;
             FrameBudget.Step = "house: props";
+            // which spots get the real thing (the server's dressing, worked out here from the same seed): the grey stand-ins step aside
+            var dressing = Stealth.Configs.Tuning.LevelOf(l.Kind).Loot.Dressing ?? new Items.DressingSettings();
+            m_FillerChance = dressing.FillerChance;
+            m_Dressed = Items.PropDressing.Dressed(Items.PropDressing.Plan(l, Items.PropDressing.Stream(l), dressing,
+                kind => m_Art.Prop(kind) is { } prefab ? prefab.GetComponent<Items.PropSpots>() : null));
 
             for (int i = 0; i < l.Props.Count; i++)
             {
                 PlaceProp(i);
                 if (FrameBudget.Over) yield return true; // (by the frame's budget: 80 at a time was a 50 ms step)
             }
+            BuildCodeNotes(); // after the props: they lie on them
             BuildBasement(); // after the props: the lid over the shaft is one
         }
 
@@ -440,10 +448,15 @@ namespace Stealth.Level
             var go = Place(prefab, p.Kind.ToString(), p.Position, Quaternion.Euler(0, p.RotationY, 0));
             if (p.Scale > 0f) go.transform.localScale = Vector3.one * p.Scale;
             RecordProp(go, p.Kind, LevelLayout.FloorOf(p.Position.y));
-            if (go.TryGetComponent<Items.SafeBox>(out var safe)) safe.Configure(i, l.Seed);
+            if (go.TryGetComponent<Items.SafeBox>(out var safe))
+            {
+                safe.Configure(i, l.Seed);
+                if (l.CodeSafeOf(i) is { } code) safe.SetCode(code.Alphabet, code.Code); // a keypad instead of the dial
+            }
             if (go.TryGetComponent<Interactable>(out var use)) use.Configure(i);
             if (go.TryGetComponent<Items.Storage>(out var storage)) storage.Configure(i);
             if (go.TryGetComponent<PropVariants>(out var variants)) variants.Dress(LevelRandom.Mix(l.Seed, Salt.PropVariants, i)); // its coats, its books
+            if (go.TryGetComponent<PropFiller>(out var filler)) filler.Fill(l.Seed, i, m_FillerChance, m_Dressed != null && m_Dressed.TryGetValue(i, out var dressed) ? dressed : null); // its grey filler
             DressScreens(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Screens, i));
             DressPictures(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Pictures, i));
             if (go.TryGetComponent<SecurityTerminal>(out var terminal))
@@ -1379,6 +1392,24 @@ namespace Stealth.Level
 
         /// <summary>The house's services (<see cref="UtilityPlan"/>: ducts, pipes, panels, sockets): one mesh, a submesh per material.</summary>
         /// <summary>A light switch beside every doorway of a room (<see cref="UtilityPlan.SwitchSpots"/>), numbered in the plan's order on every peer.</summary>
+        /// <summary>
+        /// The code safes' notes (<see cref="LevelLayout.CodeSafes"/>): each lies on the top of the furniture under its spot
+        /// (found by a ray down: a spot is a little over the surface), turned to read from the front of that furniture.
+        /// </summary>
+        void BuildCodeNotes()
+        {
+            if (m_Art.CodeNote == null || m_Layout.CodeSafes.Count == 0) return;
+            Physics.SyncTransforms(); // (the props were just placed)
+            foreach (var c in m_Layout.CodeSafes)
+            {
+                var at = c.Note;
+                if (Physics.Raycast(c.Note + Vector3.up * 0.06f, Vector3.down, out var hit, 0.4f, ~0, QueryTriggerInteraction.Ignore) && hit.normal.y > 0.7f)
+                    at = hit.point + Vector3.up * 0.001f;
+                var go = Place(m_Art.CodeNote, $"CodeNote_{c.Prop}", at, Quaternion.Euler(0f, c.NoteYaw, 0f));
+                if (go.TryGetComponent<CodeNote>(out var note)) note.Show(Items.CodeLock.Text(c.Alphabet, c.Code));
+            }
+        }
+
         void BuildSwitches()
         {
             if (m_Art.LightSwitch == null) return;
@@ -1437,7 +1468,8 @@ namespace Stealth.Level
             if (m_Art.CityPiece == null || mats == null || mats.Length == 0) yield break;
             var house = new Rect(0f, 0f, w, h);
             var lobby = m_Layout.Lobby.Center;
-            var city = CityPlan.Make(house, CityPlan.SideNearest(house, new Vector2(lobby.x, lobby.z)), m_Layout.Floors, m_Layout.Seed);
+            int front = CityPlan.SideNearest(house, new Vector2(lobby.x, lobby.z));
+            var city = CityPlan.Make(house, front, m_Layout.Floors, m_Layout.Seed);
             // the house's own corners (an L, a courtyard): pavement too
             foreach (var r in Rectangles(m_Plan.NX, m_Plan.NZ, (x, z) => m_Plan.KindAt(0, x, z) == CellKind.Outside))
             {
@@ -1446,6 +1478,8 @@ namespace Stealth.Level
                 city.Boxes.Add(box);
                 city.Ground.Add(box.Bounds);
             }
+            // the house's own plot: paths from the doors, car parks, lawns, trees, a hedge or a fence, lamps (YardPlan)
+            YardPlan.Make(YardSite.Of(m_Layout, front, city.Lot), city, Stealth.Configs.Tuning.LevelOf(m_Layout.Kind).Yard);
             // the shafts (down to the basement, down from the exit hatch) go through the asphalt under the block
             foreach (var hole in m_Layout.ShaftHoles) CityPlan.CutHole(city, hole);
             // what players reach (inside the invisible wall and a bit): the pavements to stand on, the buildings, cars, posts to bump into

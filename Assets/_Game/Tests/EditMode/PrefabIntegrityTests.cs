@@ -37,6 +37,7 @@ namespace Stealth.Tests
             "CheatPanel.Items.Array.data[0]", "CheatPanel.Items.Array.data[1]", "CheatPanel.Items.Array.data[2]", "CheatPanel.Items.Array.data[3]",
             "CheatPanel.Items.Array.data[4]", "CheatPanel.Items.Array.data[5]", "CheatPanel.Items.Array.data[6]", "CheatPanel.Items.Array.data[7]", // (no buttons for the old tetris pieces)
             "RobotController.Lidar",         // only the sweeper has a floor lidar
+            "PropFiller.Frame",              // only a bookcase's filler hides behind a style's own frame
             "RobotController.CargoMesh",     // only workers carry loot
             "RobotController.CargoRenderer",
             "RobotController.CargoVisuals",
@@ -57,6 +58,7 @@ namespace Stealth.Tests
             "LiftButton.Cab",                // a call button on a landing is not in the cab
             "AutoDoor.Number",               // only a flat's entry door carries its number
             "PropVariants.Frame",            // only shelves swap their books for a style's own model
+            "SecurityTerminal.Pictures",     // the kiosk's screen (set when it stands as one): the console's monitors have their own
             "VoicePlayback.Owner",           // the relay's loudspeaker plays a voice that is nobody's own
         };
 
@@ -107,7 +109,7 @@ namespace Stealth.Tests
         /// <summary>A slot of a table by robot kind whose number no robot has any more (<see cref="RobotRoster.KindCount"/>).</summary>
         static bool IsGap(string id)
         {
-            var m = System.Text.RegularExpressions.Regex.Match(id, @"^(GameManager.RobotPrefabs|GameHUD.HackKindIcons|GameHUD.HackKindPictures|MapView.KindIcons)\.Array\.data\[(\d+)\]$");
+            var m = System.Text.RegularExpressions.Regex.Match(id, @"^(GameManager.RobotPrefabs|GameHUD.HackKindIcons|GameHUD.HackKindPictures|TerminalScreens.HackKindPictures|MapView.KindIcons)\.Array\.data\[(\d+)\]$");
             return m.Success && !RobotRoster.Kinds.Contains((RobotKind)int.Parse(m.Groups[2].Value));
         }
 

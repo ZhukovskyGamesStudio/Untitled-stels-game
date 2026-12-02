@@ -27,7 +27,7 @@ namespace Stealth.UI
         /// <summary>The robot or sensor looked at is hacked only with the keyboard in the hand, and it is not there.</summary>
         public bool NeedsKeyboard;
         public float HackProgress;
-        public bool Playing, NearHatch;
+        public bool Playing;
         /// <summary>The hatch in reach is the exit (the way down), not the entry.</summary>
         public bool NearExit;
         /// <summary>At a stash (a hatch of the house) or at the car.</summary>
@@ -57,7 +57,6 @@ namespace Stealth.UI
         public float UseProgress;
         /// <summary>Sitting in the car: at the wheel / as a passenger.</summary>
         public bool Driving, Passenger;
-        public bool HasStun;
         /// <summary>What the hand key does now (the item in the hand slot), null if nothing.</summary>
         public string HandUse;
         /// <summary>A world item under the crosshair (it can be taken).</summary>
@@ -292,6 +291,7 @@ namespace Stealth.UI
             Level.UseKind.ExitButton => ReticleIcon.Hand,
             Level.UseKind.PetBot => ReticleIcon.Hand,
             Level.UseKind.LiftCall or Level.UseKind.LiftFloor => ReticleIcon.Hand,
+            Level.UseKind.SafeKey => ReticleIcon.Hand, // (a key of a code safe's keypad: pressed like a lift's button)
             Level.UseKind.VentGrille => ReticleIcon.Vent,
             Level.UseKind.VaultDoor => ReticleIcon.Lever,
             Level.UseKind.VentGrate => ReticleIcon.Vent,
@@ -329,16 +329,11 @@ namespace Stealth.UI
             if (c.Cracking) return into; // the safe's own screen
             if (c.AtTerminal)
             {
-                bool cams = c.SittingKind == Level.TerminalKind.Cameras;
+                // the cameras and the map: only the monitors, like a safe's dial — nothing on the screen (E or Esc stands up)
+                if (c.SittingKind != Level.TerminalKind.Hacking) return into;
                 into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.leave"))); // (a tap; Esc too)
-                if (c.SittingKind == Level.TerminalKind.Map)
-                {
-                    into.Add(new Hint(Wheel, Loc.T("hint.map.floor"))); // (A / D and the mouse buttons too)
-                    return into;
-                }
-                into.Add(new Hint(Lmb, Rmb, Loc.T(cams ? "hint.terminal.next_camera" : "hint.terminal.next_target")));
-                if (cams) into.Add(new Hint(K(GameAction.Mark), Loc.T("hint.mark")));
-                else if (c.SittingCanHack) into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.hack_hold")));
+                into.Add(new Hint(Lmb, Rmb, Loc.T("hint.terminal.next_target")));
+                if (c.SittingCanHack) into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.hack_hold")));
                 return into;
             }
             if (c.Driving || c.Passenger)
@@ -353,13 +348,12 @@ namespace Stealth.UI
                 into.Add(new Hint(K(GameAction.Rotate), Loc.T("hint.rotate")));
                 into.Add(new Hint(K(GameAction.Mirror), Loc.T("hint.mirror")));
             }
-            if (c.HasStun && !c.CursorMode) into.Add(new Hint(K(GameAction.Gadget), Loc.T("hint.stun")));
             if (c.HandUse != null && !c.CursorMode) into.Add(new Hint(K(GameAction.UseHand), c.HandUse));
             if (c.InHatch)
             {
                 into.Add(new Hint(K(GameAction.Hands), Loc.T("hint.stash")));
                 if (c.CarriedItems > 0) into.Add(new Hint(K(GameAction.StashAll), Loc.T("hint.stash_all")));
-                into.Add(new Hint(K(GameAction.Hatch), Loc.T("hint.hatch.out")));
+                into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.hatch.out")));
                 return into;
             }
             // at Linus with things on us: G puts everything in his backpack — with the cursor out too (the board has no button for it)
@@ -368,7 +362,6 @@ namespace Stealth.UI
                 if (!c.CursorMode) into.Add(new Hint(K(GameAction.Hands), Loc.T("hint.stash")));
                 into.Add(new Hint(K(GameAction.StashAll), Loc.T("hint.stash_all")));
             }
-            if (c.Playing && c.NearHatch) into.Add(new Hint(K(GameAction.Hatch), Loc.T("hint.hatch.in")));
             var target = Target(c);
             if (target.Text != null) into.Add(target);
             return into;
@@ -429,10 +422,11 @@ namespace Stealth.UI
 
         /// <summary>
         /// Out while TAB is held — knocked out, stunned, on a ladder, in the car or the sewer alike (the fuel and the tasks
-        /// matter there too) — but never over a menu, the run's start screen, the drive to the next house or the run's end.
+        /// matter there too) — and while the crosshair is on the car's shredder (how much fuel the way on needs, without TAB);
+        /// never over a menu, the run's start screen, the drive to the next house or the run's end.
         /// </summary>
-        public static bool Open(bool tabHeld, bool menu, bool picking, bool driving, bool runOver) =>
-            tabHeld && !menu && !picking && !driving && !runOver;
+        public static bool Open(bool tabHeld, bool menu, bool picking, bool driving, bool runOver, bool atShredder = false) =>
+            (tabHeld || atShredder) && !menu && !picking && !driving && !runOver;
 
         /// <summary>How far out the cards are (0 hidden … 1 out) after <paramref name="dt"/> seconds of sliding towards <paramref name="open"/>.</summary>
         public static float Step(float shown, bool open, float dt) =>

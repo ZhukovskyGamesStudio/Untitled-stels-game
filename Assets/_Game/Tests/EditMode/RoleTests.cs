@@ -19,6 +19,10 @@ namespace Stealth.Tests
             Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, false, true, true, false, locksLeft: 0), "out of locks");
             Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, false, true, lockHacked: false, false, 3), "still locked");
             Assert.AreEqual(DoorJob.None, RoleRules.Warden(true, false, true, true, special: true, 3), "the vault is not its business");
+            Assert.AreEqual(DoorJob.HangLock, RoleRules.Warden(false, false, hasLock: false, false, false, 0, hangDue: true), "now and then a padlock on a door with none");
+            Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, false, hasLock: false, false, false, 3, hangDue: false), "not yet");
+            Assert.AreEqual(DoorJob.Shut, RoleRules.Warden(true, false, false, false, false, 3, hangDue: true), "an open one is shut first");
+            Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, false, false, false, special: true, 3, hangDue: true), "never on the vault");
         }
 
         [Test]

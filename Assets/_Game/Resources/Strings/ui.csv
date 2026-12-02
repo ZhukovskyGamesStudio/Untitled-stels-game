@@ -20,6 +20,7 @@ route.board,Все в машину,Everyone in the car
 # Safe
 safe.title,С Е Й Ф,S A F E
 safe.hint,<b>{0}</b> — крутить    <b>{1}</b> — число    <b>{2}</b> / <b>{3}</b> — отойти,<b>{0}</b> turn    <b>{1}</b> try    <b>{2}</b> / <b>{3}</b> leave
+safe.key_enter,ВВОД,ENTER
 # Cheat panel (F4)
 cheats.tab_cheats,Читы,Cheats
 cheats.tab_houses,Локации,Locations

@@ -46,12 +46,12 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void AtAMapTerminalTheKeysFlipTheFloors()
+        public void AtAMapTerminalOnlyItsMonitorsShow()
         {
+            // its floors are on its monitors, all at once: nothing to flip, nothing on the screen (E or Esc stands up, as at a safe)
             var c = new PromptContext { AtTerminal = true, SittingKind = TerminalKind.Map };
-            var hints = HintRules.Collect(c, new List<Hint>());
-            Assert.IsTrue(hints.Any(h => h.Key.Equals(Controls.Get(GameAction.Interact))), "stand up");
-            Assert.AreEqual(2, hints.Count, "stand up and the floor: nothing to hack or mark");
+            CollectionAssert.IsEmpty(HintRules.Collect(c, new List<Hint>()));
+            Assert.IsFalse(ReticleRules.Choose(c).Visible);
         }
 
         [Test]

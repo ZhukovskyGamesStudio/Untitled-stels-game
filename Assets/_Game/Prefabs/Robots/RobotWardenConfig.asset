@@ -29,7 +29,7 @@ MonoBehaviour:
     DetectionSpeed: 0.5
     EyePitch: 0
     ColorSorter: 0
-    HearingMultiplier: 0.4
+    HearingMultiplier: 0
     SeismicRange: 0
     SeismicSpeed: 0.8
     SeismicPeriod: 2.6
@@ -58,6 +58,7 @@ MonoBehaviour:
     RoleRadius: 14
     RoleDuration: 10
     RoleLimit: 3
+    HangLockPeriod: 45
     Attack: 0
     CarriesPlayers: 0
     CarrySpeed: 2.2

@@ -193,7 +193,7 @@ namespace Stealth.EditorTools
             }));
             robot(RobotKind.Repairman, RobotPrefabs + "/RobotRepairman.prefab", () => MobileRobot("RobotRepairman", ModelOr("robot_repairman", "robot_thumper"), "WorkerBody", 0.4f, new Vector3(0.15f, 0.58f, 0.22f), ripple, (s, t, anim) =>
             {
-                s.ViewDistance = 8f; s.ViewAngle = 90f; s.DetectionSpeed = 0.45f; s.HearingMultiplier = 0.4f;
+                s.ViewDistance = 8f; s.ViewAngle = 90f; s.DetectionSpeed = 0.45f; s.HearingMultiplier = 0f; // only eyes: deaf to the players
                 t.CanAttack = false; t.WarningTime = 3f; t.AlarmRadius = 35f;
                 t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 2f; t.ChaseSpeed = 2f;
                 t.Role = RobotRole.Repairman; t.RolePeriod = 10f; t.RoleRadius = 18f;

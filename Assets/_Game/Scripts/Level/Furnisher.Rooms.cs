@@ -109,6 +109,7 @@ namespace Stealth.Level
             }
             var faces = FacesOf(room);
             float y = LevelLayout.FloorY(room.Floor);
+            int cash = 0; // the cash shelves standing: the vault's loot lies on them (HouseFeatures.ShelveTreasure) — the first two come sooner
             foreach (var (w, n) in faces)
             {
                 var u = new Vector3(w.Dir.x, 0, w.Dir.y);
@@ -117,12 +118,14 @@ namespace Stealth.Level
                     var face = new Vector3(w.A.x, y, w.A.y) + u * t + n * (LevelMetrics.WallThickness / 2f);
                     var f = new Frame(face, u, n);
                     var batch = new Batch();
-                    bool boxes = Chance(0.7);
+                    bool boxes = Chance(cash < 2 ? 0.3 : 0.7);
                     var kind = boxes ? PropKind.DepositWall : PropKind.CashShelf;
                     float width = boxes ? 2.05f : 1.65f;
-                    batch.Add(kind, f.P(width / 2f, BackOf(kind)), f.Face);
-                    if (!boxes) batch.Item(f.P(width / 2f + R(-0.5f, 0.5f), BackOf(kind), 1.06f));
-                    if (t + width <= w.Length - 0.05f && Deep(room, face, n, batch, 0.9f) && TryCommit(room, batch, 0.02f)) t += width + 0.02f;
+                    var at = f.P(width / 2f, BackOf(kind));
+                    batch.Add(kind, at, f.Face);
+                    // loot on one of the shelf's stacks of cash (not in them: a random place along the board was inside the bricks)
+                    if (!boxes) batch.Item(at + Quaternion.Euler(0f, f.Face, 0f) * CashShelfSpots[Mathf.Clamp((int)((R(-0.5f, 0.5f) + 0.5f) * CashShelfSpots.Length), 0, CashShelfSpots.Length - 1)]);
+                    if (t + width <= w.Length - 0.05f && Deep(room, face, n, batch, 0.9f) && TryCommit(room, batch, 0.02f)) { t += width + 0.02f; if (!boxes) cash++; }
                     else t += 0.25f;
                 }
             }
@@ -140,10 +143,22 @@ namespace Stealth.Level
                 var batch = new Batch();
                 var kind = Chance(0.6) ? PropKind.GoldPallet : PropKind.MoneyCart;
                 batch.Add(kind, s, m_Rng.Next(4) * 90f);
-                if (kind == PropKind.GoldPallet && Chance(0.5)) batch.Item(s + Vector3.up * 0.6f);
+                if (kind == PropKind.GoldPallet) Chance(0.5); // (no loot on the gold's pyramid: it slid off onto the floor; the roll stays)
                 if (TryCommit(room, batch, 0.05f, 0.75f)) placed++;
             }
         }
+
+        /// <summary>
+        /// Where a thing lies on a cash shelf (Tools/Blender/rooms2_special.py cash_shelf, in the prefab's space: Blender's X
+        /// mirrored, its −Y to the front): on the top of each stack of strapped bricks of the shelves within reach — between
+        /// the bags, next to the money, never on the floor. The middle of the stack's top, the long side along the shelf.
+        /// </summary>
+        public static readonly Vector3[] CashShelfSpots =
+        {
+            new(0.368f, 0.787f, 0.077f), new(-0.398f, 0.724f, 0.077f),   // the second shelf (top 0.60): four bricks three high, three two high
+            new(0.452f, 1.184f, 0.077f), new(-0.448f, 1.247f, 0.077f),   // the third (1.06)
+            new(-0.032f, 1.644f, 0.077f),                                // the fourth (1.52), between its bags
+        };
 
         /// <summary>
         /// A meeting room is its table. Where the islands found no place for one (doors on every wall leave little of a
@@ -872,7 +887,11 @@ namespace Stealth.Level
                             b.Add(PropKind.TallBookcase, f.P(u, 0.18f), f.Face);
                             b.Add(PropKind.TallBookcase, f.P(u, -0.18f), f.Back);
                         }
-                        b.Item(f.P(R(-0.8f, 0.8f), Chance(0.5) ? 0.2f : -0.2f, BookcaseLevels[m_Rng.Next(3)]));
+                        // (no loot spot on the boards: grey books fill them, a real one stands among them now and then — PropFiller;
+                        // the rolls stay, so the rest is furnished as before)
+                        R(-0.8f, 0.8f);
+                        Chance(0.5);
+                        m_Rng.Next(3);
                     }
                     else
                     {   // study carrels back to back, a chair at each

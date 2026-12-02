@@ -117,6 +117,11 @@ namespace Stealth.Net
         [Rpc(SendTo.Server)]
         void TakeCargoRpc(ulong cargo, byte x, byte y, byte rot) => m_Inventory.TakeCargoServer(Vehicles.CargoItem.Unpack(cargo), x, y, rot);
 
+        public void RequestTakeRobotCargo(ulong robot, byte x, byte y, byte rot) => TakeRobotCargoRpc(robot, x, y, rot);
+
+        [Rpc(SendTo.Server)]
+        void TakeRobotCargoRpc(ulong robot, byte x, byte y, byte rot) => m_Inventory.TakeRobotCargoServer(robot, x, y, rot);
+
         public void RequestRecharge(int battery, int flashlight) => RechargeRpc(battery, flashlight);
         public void RequestRechargeWorld(WorldItem battery, int flashlight) => RechargeWorldRpc(battery.GetComponent<NetworkObject>(), flashlight);
         public void RequestDropStashed(InventoryEntry from, Vector3 position, float yaw) => DropStashedRpc(NetInventoryEntry.From(from), position, yaw);

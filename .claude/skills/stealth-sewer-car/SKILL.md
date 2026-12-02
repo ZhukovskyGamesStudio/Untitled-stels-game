@@ -39,7 +39,7 @@ description: "Цикл между домами USG: два люка и шахт�
 туннели не пересекаются, формы разные) и `SewerKitTests`; туннели 110 м, зона выбора пути до
 `SewerLocation.VoteTo` = 90 м, стена — `StopAt` = 95 м: можно уехать в туннель, пока идёт отсчёт;
 префабы `Prefabs/Level/Sewer/*`, `AssetBuilder.Sewer`). Дорога — решётка (`SewerGrate`, alpha-clip, `Art/Textures/Sewer/grate.png`) над водой.
-Ворота (`SewerGate`, рычаг `GateLever` на стороне спуска) — `OpenKeys.Gate` в `Opened`; в начале забега открыты.
+Ворота (`SewerGate`, рычаг `GateLever` на стороне спуска, **нажатие E, без удержания**) — `OpenKeys.Gate` в `Opened`; в начале забега открыты.
 **Машина** — `Vehicles/Car` (сетевой префаб; двойник `CarNet` отдаёт владение водителю: owner-authoritative `NetworkTransform`):
 4 места (`CarSeat`, `Car.SitServer`, игрок в машине — `PlayerController.SeatIndex`, `PlayerMotor.Seated`; руль слева — `CarSettings.LeftHandDrive`:
 модель из Blender праворульная, левый руль — она же в зеркале, `CarLook.Mirror`, места водителя и пассажира меняются), езда — чистый `CarPhysics`
@@ -67,3 +67,13 @@ description: "Цикл между домами USG: два люка и шахт�
 ## Руль
 
 Руль машины поворачивается в сторону поворота, в `CarSettings.SteeringRatio` раз дальше колёс (`CarLook.SteeringWheel`). **Руки водителя на руле** — IK обеих кистей (`PlayerController.HoldTheWheel` → `HumanRig.HoldWheel`, `HumanRig.OnTheWheel`; каждый пир по рулю машины): хват на ободе «без десяти два» (`CarLook.HandsAt` = 60°, точка обода в пространстве самого руля — `CarLook.RimPoint`, радиус `RimRadius`; `Car.WheelGrip` переводит её в мир через позу покоя и масштаб руля, поэтому у зеркальной леворульной машины кисти тоже на ободе — какая кисть левая, решает сторона тела), кисти поворачиваются с рулём до `CarLook.HandsFollow` = 90°, дальше руль проворачивается в ладонях (полная выкрутка — 136°: руки перекрещивались и локоть уходил сквозь тело); запястье — так, чтобы полость кулака (`HumanMath.FistHollow` по костям кисти) легла на обод; поворот кисти — как держит дубль Sit, повёрнутый вместе с ободом; локти — подсказкой `HumanSkeleton.WheelElbow`; правые пальцы — слой RightHand в кулак; у владельца цели учитывают сдвиг тела под глаза. Blend tree поз «влево–центр–вправо» не подошёл: смешение ведёт кисти по хорде, а не по ободу, и не знает роста человека. Кадры — `Tools/human_poses.sh` (`drive*`: виден только руль), тесты — `CarLookTests.TheHandsHoldTheRimOfTheWheelsModel`, `TheGripTurnsWithTheWheelAsItIsShown`. Пассажиры держат руки дубля Sit (вперёд, как на руле) — отдельной позы у них пока нет.
+
+## Правки 02.12.2026: люк, таблички, итоги поездки
+
+- **Крышка люка шахты не входит в стену**: при первом открытии `ShaftHatch.StopAtWalls` поворачивает коробку коллайдера крышки шагами по 3°
+  и останавливает её на последнем свободном угле (то, чего касалась закрытая крышка, — край пола, рама — не в счёт), на 2° раньше стены.
+- **Таблички туннелей темнеют по свету**: world-канвас рисуется без освещения — `RouteSignView.Update` дважды в секунду кладёт тёмный лист
+  `Shade` по освещённости перед табличкой (`Perception.Illumination`, пороги `DarkLevel/LitLevel`, `DarkShade` 0,82).
+- **Итоги дома на поездке — в мире, общие**: префаб `UI/DriveReport` (`DriveReportView`, world-канвас высотой `Height` 0,68 м) лежит снаружи
+  на лобовом стекле, в `Gap` 5 см от него и с его наклоном (`Windscreen`/`Lean` — из `Tools/Blender/car.py` glass(), поза — чистый `DriveReportView.Pose`,
+  в осях `Car.Body`), его ставит и заполняет `GameHUD.ShowHouseStats`; в HUD панели больше нет.

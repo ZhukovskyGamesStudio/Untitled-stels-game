@@ -379,14 +379,28 @@ namespace Stealth.Enemies
         /// </summary>
         public void TakeCargoServer(Player.PlayerController by)
         {
-            if (Cargo < 0 || GameManager.Instance == null) return;
-            var (shape, color) = DecodeCargo(Cargo);
-            var at = CargoMesh != null ? CargoMesh.transform.position : transform.position + Vector3.up * 0.5f;
-            SetCargo(-1);
-            if (Traits.MovesLoot && !IsHacked) m_Robbed = true;
+            if (GameManager.Instance == null || !HandOverCargoServer(out byte shape, out byte color)) return;
+            var at = CargoPoint;
             var item = GameManager.Instance.SpawnItemServer(shape, color, at, transform.eulerAngles.y);
             var bag = by != null ? by.GetComponent<Player.PlayerInventory>() : null;
             if (bag != null && item != null && bag.FindSpot(shape, out byte x, out byte y, out byte rot)) bag.PickupServer(item, x, y, rot);
+        }
+
+        /// <summary>Where the bed's thing is (world): a player drags it from here.</summary>
+        public Vector3 CargoPoint => CargoMesh != null ? CargoMesh.transform.position : transform.position + Vector3.up * 0.5f;
+
+        /// <summary>
+        /// Server: the thing in the bed leaves it for a player's hands (dragged into a backpack, or taken by E); a worker
+        /// drives on as if loaded and finds out at the storage. False: nothing to give.
+        /// </summary>
+        public bool HandOverCargoServer(out byte shape, out byte color)
+        {
+            shape = color = 0;
+            if (!GivesCargo) return false;
+            (shape, color) = DecodeCargo(Cargo);
+            SetCargo(-1);
+            if (Traits.MovesLoot && !IsHacked) m_Robbed = true;
+            return true;
         }
 
         /// <summary>

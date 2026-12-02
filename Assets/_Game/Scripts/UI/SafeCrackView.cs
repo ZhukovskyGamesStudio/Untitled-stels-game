@@ -11,9 +11,10 @@ namespace Stealth.UI
     /// for every number, numbers every five, a fluted knob turning with it, a fixed gold pointer, the number on the knob's
     /// cap), three recessed code windows that light up with the numbers found (a LED under each: waiting, listening,
     /// found), and an oscilloscope — every click of the dial is a pulse running across it, as tall and as green as the
-    /// dial is close. The panel pops in; a wrong try shakes it red, a right one rings green. That is a vault console's dial;
-    /// at a safe the dial turns on the safe's own door (<see cref="SafeBox"/>, its lamps show the numbers found), and the
-    /// screen shows only the recorder — a strip of graph paper low in the middle (<see cref="ScopeRoot"/>).
+    /// dial is close. The panel pops in; a wrong try shakes it red, a right one rings green (kept for a dial with nothing
+    /// in the world to turn). At a safe the dial turns on the safe's own door (<see cref="SafeBox"/>, its lamps show the
+    /// numbers found), at a vault panel on the panel (<see cref="Level.VaultConsole"/>, its LEDs), and the screen shows only
+    /// the recorder — a strip of graph paper low in the middle (<see cref="ScopeRoot"/>).
     /// Rules: <see cref="SafeLock"/>; input: <see cref="PlayerController.Cracking"/>; this only shows it.
     /// </summary>
     public class SafeCrackView : MonoBehaviour
@@ -70,7 +71,8 @@ namespace Stealth.UI
         {
             var me = PlayerController.Local;
             var dial = me != null ? me.Cracking : null;
-            bool atSafe = dial != null && me.CrackingSafe != null && ScopeRoot != null;
+            // at a safe and at a vault panel's dial alike the dial turns on the thing itself: only the recorder here
+            bool atSafe = dial != null && (me.CrackingSafe != null || me.CrackingConsole != null) && ScopeRoot != null;
             Ui.Show(Root, dial != null && !atSafe);
             if (ScopeRoot != null) Ui.Show(ScopeRoot, atSafe);
             if (dial == null) { m_WasShown = false; return; }

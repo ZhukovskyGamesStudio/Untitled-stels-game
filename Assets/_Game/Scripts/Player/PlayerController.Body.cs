@@ -88,6 +88,23 @@ namespace Stealth.Player
             }
         }
 
+        /// <summary>
+        /// Owner, the start screen: come as the previous / next of the saved characters (<see cref="HumanRoster"/>; the choice is
+        /// saved — the next game starts with it). The figure changes at once; the wire takes the new look. False: fewer than two.
+        /// </summary>
+        public bool StepOwnCharacter(int by)
+        {
+            if (!IsOwner) return false;
+            var roster = HumanLookPrefs.LoadRoster();
+            if (roster.Count < 2) return false;
+            roster.Step(by);
+            HumanLookPrefs.Save(roster);
+            Look = roster.CurrentLook;
+            DressOutfit();
+            if (m_Rig != null) m_Rig.ApplyLook(ShownLook);
+            return true;
+        }
+
         /// <summary>Owner: the person from the profile (on spawning; the editor is in the main menu, before any game).</summary>
         void LoadOwnLook()
         {
@@ -161,8 +178,9 @@ namespace Stealth.Player
             m_Rig.HoldLeft = null;
             m_Rig.Grip = inside ? holding ? held : torch ? ViewFlashlight.transform : null : grip != null ? held : null;
             AnchorNow(out m_Rig.HeldAt, out m_Rig.HeldTurn);
-            // hacking with the keyboard in the hand: the other hand types on it
-            m_Rig.Types = grip != null && Pose == BodyPose.Work && m_HeldShape is Items.ItemCatalog.Keyboard or Items.ItemCatalog.ProKeyboard;
+            // hacking a robot or a sensor with the keyboard in the hand: the other hand types on it (a door, a lock, a
+            // grille worked with the keyboard in hand is not typed at)
+            m_Rig.Types = grip != null && Pose == BodyPose.Work && m_HeldShape is Items.ItemCatalog.Keyboard or Items.ItemCatalog.ProKeyboard && WorksOnDevice();
             m_Rig.TypeOn = HeldThing != null ? HeldThing.transform : null;
             m_Rig.TypeBox = m_HeldShape >= 0 ? ModelBounds(m_HeldShape) : default;
             m_Rig.TypeHand = Grips != null ? Grips.Typing : null;
@@ -252,6 +270,25 @@ namespace Stealth.Player
         }
 
         /// <summary>
+        /// At work on a robot or a sensor (the keyboard is typed at only then): the owner knows his target; everyone else
+        /// sees a robot or a device within hacking reach before the body (what is worked on is not on the wire).
+        /// </summary>
+        bool WorksOnDevice()
+        {
+            if (IsOwner) return HackTarget is Enemies.Detector;
+            float reach = HackReach + 0.6f;
+            foreach (var d in Enemies.Detector.All)
+            {
+                if (d == null) continue;
+                var to = d.transform.position - transform.position;
+                float vertical = Mathf.Abs(to.y);
+                to.y = 0f;
+                if (to.magnitude <= reach && vertical < 3.2f && (to.sqrMagnitude < 0.25f || Vector3.Dot(to.normalized, transform.forward) > 0.2f)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// The rig's renderers as they are now (a wardrobe swap brings new ones): coloured for the slot; the owner's own are
         /// on their own layer (his flashlight casts no shadows of them) and, while he looks out of the body, what is on its
         /// head is a shadow only (<see cref="HumanMath.OnTheHead"/>).
@@ -259,6 +296,7 @@ namespace Stealth.Player
         void DressRig()
         {
             if (m_Rig == null) return;
+            WidenBounds();
             m_Rig.ApplyLook(ShownLook);                                        // (the new renderers take the person's shapes too)
             PlayerLooks.Paint(m_Rig.transform, PlayerLooks.SlotOf(ClientId), Clothes);
             if (!IsOwner)
@@ -273,6 +311,27 @@ namespace Stealth.Player
         }
 
         int m_OwnLook = -1;
+
+        /// <summary>How much every skinned part's box grows each way, metres (<see cref="WidenBounds"/>).</summary>
+        const float BoundsReach = 0.6f;
+        readonly HashSet<SkinnedMeshRenderer> m_Widened = new();
+
+        /// <summary>
+        /// Every skinned part of the rig gets a box wide enough for the arms wherever they reach. The boxes are the bind
+        /// pose's round the hips; an arm held out before the eyes (the owner's body hangs behind them) or on the wheel left
+        /// its sleeve outside the box, and the sleeve was culled whenever the hips' box was out of view — the arm went bare
+        /// at some turns of the camera. Once per renderer (a wardrobe swap brings new ones).
+        /// </summary>
+        void WidenBounds()
+        {
+            foreach (var r in m_Rig.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (!m_Widened.Add(r)) continue;
+                var b = r.localBounds;
+                b.Expand(2f * BoundsReach);
+                r.localBounds = b;
+            }
+        }
         bool m_MapHandsHidden;
 
         /// <summary>

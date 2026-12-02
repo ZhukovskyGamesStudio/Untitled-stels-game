@@ -3,7 +3,7 @@ namespace Stealth
     /// <summary>What a key of the house's replicated state (<see cref="IWorldState.IsOpened"/>) is about.</summary>
     public enum OpenKind : byte
     {
-        Door = 1, Safe, Terminal, Storage, Crate, Med, Dryer, Console, Cage, Escape, HackSlot, Lights, Shaft, Vent, Crawl, Gate, Stage, Ajar, Hole, DoorSwung, Wall, Showroom, Zoo,
+        Door = 1, Safe, Terminal, Storage, Crate, Med, Dryer, Console, Cage, Escape, HackSlot, Lights, Shaft, Vent, Crawl, Gate, Stage, Ajar, Hole, DoorSwung, Wall, Showroom, Zoo, Padlock,
     }
 
     /// <summary>The stages of a house's main job kept with the opened things (<see cref="OpenKind.Stage"/>).</summary>
@@ -29,6 +29,8 @@ namespace Stealth
         public static int IndexOf(int key) => key & MaxIndex;
 
         public static int Door(int door) => Of(OpenKind.Door, door);
+        /// <summary>A padlock a warden hung on a door that had no lock (the door is locked by it until hacked).</summary>
+        public static int Padlock(int door) => Of(OpenKind.Padlock, door);
         /// <summary>A door that stands open (its spot in the house; a both-ways door <paramref name="back"/>: to its −Z).</summary>
         public static int DoorSwung(int spot, bool back) => Of(OpenKind.DoorSwung, spot * 2 + (back ? 1 : 0));
         public static int Safe(int safe) => Of(OpenKind.Safe, safe);

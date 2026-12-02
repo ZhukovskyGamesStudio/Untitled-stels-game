@@ -47,7 +47,7 @@ namespace Stealth.Enemies
     }
 
     /// <summary>What a warden does with a door.</summary>
-    public enum DoorJob : byte { None, Shut, Relock }
+    public enum DoorJob : byte { None, Shut, Relock, HangLock }
 
     /// <summary>The rules of the roles and the attacks (pure, unit tested).</summary>
     public static class RoleRules
@@ -63,13 +63,15 @@ namespace Stealth.Enemies
 
         /// <summary>
         /// What a warden does with a door: one standing open by a player's hand it shuts; a lock the team hacked it sets
-        /// again, while it has locks left. A door a robot holds open, a vault, a key door — not its business.
+        /// again, while it has locks left; and now and then (<paramref name="hangDue"/>) it hangs a padlock on a shut door
+        /// that has no lock at all. A door a robot holds open, a vault, a key door — not its business.
         /// </summary>
-        public static DoorJob Warden(bool open, bool byRobot, bool hasLock, bool lockHacked, bool special, int locksLeft)
+        public static DoorJob Warden(bool open, bool byRobot, bool hasLock, bool lockHacked, bool special, int locksLeft, bool hangDue = false)
         {
             if (special) return DoorJob.None;
             if (open && !byRobot) return DoorJob.Shut;
             if (!open && hasLock && lockHacked && locksLeft > 0) return DoorJob.Relock;
+            if (!open && !hasLock && hangDue) return DoorJob.HangLock;
             return DoorJob.None;
         }
 

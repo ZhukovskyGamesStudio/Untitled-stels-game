@@ -58,10 +58,11 @@ namespace Stealth.Items
     {
         readonly bool[] m_Lit;
 
-        public SwitchPuzzle(int seed, ObjectiveSettings s = null)
+        /// <param name="count">The lamps (0: as configured) — a panel has only so many toggles (<see cref="Level.VaultConsoleRules.SwitchCount"/>).</param>
+        public SwitchPuzzle(int seed, ObjectiveSettings s = null, int count = 0)
         {
             s ??= new ObjectiveSettings();
-            m_Lit = new bool[Mathf.Max(3, s.Switches)];
+            m_Lit = new bool[Mathf.Max(3, count > 0 ? count : s.Switches)];
             for (int i = 0; i < m_Lit.Length; i++) m_Lit[i] = true;
             var rng = new System.Random(seed);
             for (int k = 0; k < Mathf.Max(1, s.Scramble); k++) Flip(rng.Next(m_Lit.Length));
@@ -79,6 +80,24 @@ namespace Stealth.Items
             }
         }
         public int Presses { get; private set; }
+
+        /// <summary>The lamps as bits (lamp i lit: bit i) — what the panel shows to everyone.</summary>
+        public int Mask
+        {
+            get
+            {
+                int m = 0;
+                for (int i = 0; i < m_Lit.Length; i++) if (m_Lit[i]) m |= 1 << i;
+                return m;
+            }
+        }
+
+        /// <summary>The lamps as another player left them on the panel (<see cref="Mask"/>); never handed over open.</summary>
+        public void SetMask(int mask)
+        {
+            for (int i = 0; i < m_Lit.Length; i++) m_Lit[i] = (mask & (1 << i)) != 0;
+            if (Solved) Flip(0);
+        }
 
         /// <summary>Press switch <paramref name="i"/> (0-based); true when that opened the lock.</summary>
         public bool Press(int i)
@@ -108,11 +127,14 @@ namespace Stealth.Items
 
         readonly int[] m_Sequence;
         readonly ObjectiveSettings m_S;
+        readonly int m_MaxLamps;
         float m_ShowFrom;
 
-        public SequenceLock(int seed, float now, ObjectiveSettings s = null)
+        /// <param name="maxLamps">The most lamps it may have (0: no limit) — a panel's keypad has nine keys.</param>
+        public SequenceLock(int seed, float now, ObjectiveSettings s = null, int maxLamps = 0)
         {
             m_S = s ?? new ObjectiveSettings();
+            m_MaxLamps = maxLamps;
             var rng = new System.Random(seed);
             m_Sequence = new int[Mathf.Max(2, m_S.SequenceLength)];
             for (int i = 0; i < m_Sequence.Length; i++)
@@ -125,7 +147,7 @@ namespace Stealth.Items
             Replay(now);
         }
 
-        public int Lamps => Mathf.Max(2, m_S.SequenceLamps);
+        public int Lamps => m_MaxLamps > 0 ? Mathf.Clamp(m_S.SequenceLamps, 2, Mathf.Max(2, m_MaxLamps)) : Mathf.Max(2, m_S.SequenceLamps);
         public int Length => m_Sequence.Length;
         /// <summary>Steps repeated right so far.</summary>
         public int Done { get; private set; }

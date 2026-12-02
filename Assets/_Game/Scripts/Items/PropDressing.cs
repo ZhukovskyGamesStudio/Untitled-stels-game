@@ -16,6 +16,8 @@ namespace Stealth.Items
         public string[] BinJunk = { "applecore", "tape", "matches", "pills", "socks", "gloves", "tomatoes" };
         [Tooltip("Chance of each of a piece's own spots (PropSpots: where its model had a keyboard, a magazine, shoes…) to have the real thing on it.")]
         [Range(0, 1)] public float SpotChance = 0.3f;
+        [Tooltip("Chance of each compartment of furniture that opens (a cupboard's door, a drawer) to hold dull grey filler (PropFiller: never loot, never in loot's way).")]
+        [Range(0, 1)] public float FillerChance = 0.5f;
     }
 
     /// <summary>
@@ -30,14 +32,22 @@ namespace Stealth.Items
         public struct Thing
         {
             public Vector3 Position;
+            /// <summary>Degrees about up of its long side (the whole pose: <see cref="Rotation"/>).</summary>
             public float Yaw;
+            /// <summary>Its pose in the world (upright on a bookcase's board, leaning in a magazine rack, flat elsewhere).</summary>
+            public Quaternion Rotation;
             public byte Shape;
+            /// <summary>The piece it lies with (index in <see cref="LevelLayout.Props"/>) and its spot there (−1: not a spot).</summary>
+            public int Prop, Spot;
         }
 
         /// <summary>The top of a toilet cubicle's duct over the cistern, and its middle front to back (the model's +Z is the door: the duct is at the back).</summary>
         public const float DuctTop = 1.115f, DuctZ = -0.64f;
         /// <summary>How high over a waste bin's floor its junk is let go (it falls to the bottom).</summary>
         public const float BinDrop = 0.25f;
+
+        /// <summary>The stream the house's dressing draws from (the server lays it, every peer works out which spots hold a real thing).</summary>
+        public static System.Random Stream(LevelLayout l) => new(LevelRandom.Mix(l.Seed, (int)RandomChannel.Dressing, 0));
 
         /// <summary>
         /// What lies with the furniture of this house (in the order of its props; the same for the same seed).
@@ -53,8 +63,9 @@ namespace Stealth.Items
                 if (i >= 0) junk.Add((byte)i);
             }
             var result = new List<Thing>();
-            foreach (var p in l.Props)
+            for (int pi = 0; pi < l.Props.Count; pi++)
             {
+                var p = l.Props[pi];
                 var rot = Quaternion.Euler(0f, p.RotationY, 0f);
                 float scale = p.Scale > 0f ? p.Scale : 1f;
                 Vector3 At(Vector3 local) => p.Position + rot * (local * scale);
@@ -66,21 +77,80 @@ namespace Stealth.Items
                         int shape = System.Array.FindIndex(ItemCatalog.Shapes, x => x.Id == spots.Items[k]);
                         if (shape < 0) continue;
                         float yaw = k < spots.Yaws.Length ? spots.Yaws[k] : 0f;
-                        result.Add(new Thing { Position = At(spots.Points[k] + Vector3.up * 0.02f), Yaw = p.RotationY + yaw + rng.Range(-6f, 6f), Shape = (byte)shape });
+                        var pose = spots.PoseOf(k);
+                        // (the same roll as ever: a book standing among books or a magazine in its slot barely turns)
+                        float turn = rng.Range(-6f, 6f) * (pose == SpotPose.Flat ? 1f : 0.25f);
+                        var (local, offset) = Pose(pose, spots.TiltOf(k), yaw + turn, ItemCatalog.ModelSize(shape));
+                        float lift = pose == SpotPose.Flat ? 0.02f : 0.004f;
+                        result.Add(new Thing { Position = At(spots.Points[k] + offset + Vector3.up * lift), Yaw = p.RotationY + yaw + turn, Rotation = rot * local,
+                                               Shape = (byte)shape, Prop = pi, Spot = k });
                     }
                 switch (p.Kind)
                 {
-                    case PropKind.ToiletStall:
-                        if (rng.NextDouble() >= s.ToiletPaperChance) break;
-                        result.Add(new Thing { Position = At(new Vector3(rng.Range(-0.3f, 0.3f), DuctTop + 0.02f, DuctZ)), Yaw = p.RotationY + rng.Range(0f, 360f), Shape = ToiletPaper });
+                    case PropKind.ToiletStall when rng.NextDouble() < s.ToiletPaperChance:
+                    {
+                        var at = At(new Vector3(rng.Range(-0.3f, 0.3f), DuctTop + 0.02f, DuctZ));
+                        float yaw = p.RotationY + rng.Range(0f, 360f);
+                        result.Add(new Thing { Position = at, Yaw = yaw, Rotation = Quaternion.Euler(0f, yaw, 0f), Shape = ToiletPaper, Prop = pi, Spot = -1 });
                         break;
-                    case PropKind.TrashBin:
-                        if (junk.Count == 0 || rng.NextDouble() >= s.BinChance) break;
-                        result.Add(new Thing { Position = At(new Vector3(0f, BinDrop, 0f)), Yaw = rng.Range(0f, 360f), Shape = junk[rng.Next(junk.Count)] });
+                    }
+                    case PropKind.TrashBin when junk.Count > 0 && rng.NextDouble() < s.BinChance:
+                    {
+                        var at = At(new Vector3(0f, BinDrop, 0f));
+                        float yaw = rng.Range(0f, 360f);
+                        result.Add(new Thing { Position = at, Yaw = yaw, Rotation = Quaternion.Euler(0f, yaw, 0f), Shape = junk[rng.Next(junk.Count)], Prop = pi, Spot = -1 });
                         break;
+                    }
                 }
             }
             return result;
+        }
+
+        /// <summary>
+        /// How an item rests on a spot, in the piece's frame: its turn (<paramref name="yaw"/> about up, then the pose) and
+        /// the step from the spot's point (the middle of the bottom of what lies there) to the item's pivot, so the turned
+        /// model's lowest point is on the spot and it is centred over it (<paramref name="size"/>: the model as
+        /// <see cref="ItemCatalog.ModelSize"/> gives it — lying along X, centred, resting on y = 0).
+        /// </summary>
+        public static (Quaternion rotation, Vector3 offset) Pose(SpotPose pose, float tilt, float yaw, Vector3 size)
+        {
+            var rotation = Quaternion.Euler(0f, yaw, 0f) * Stance(pose, tilt);
+            var box = Turned(rotation, size);
+            return (rotation, new Vector3(-box.center.x, -box.min.y, -box.center.z));
+        }
+
+        /// <summary>
+        /// The pose itself, before the spot's yaw: flat — as the model lies; upright — the top (the model's +X) up, the
+        /// spine (+Z) to the front, the thickness (+Y) along the board; leaning — the cover (+Y) to the front, the top (+X)
+        /// up, the spine (+Z) to the side, tipped back by <paramref name="tilt"/>°.
+        /// </summary>
+        public static Quaternion Stance(SpotPose pose, float tilt) => pose switch
+        {
+            SpotPose.Upright => Quaternion.Euler(0f, 0f, 90f),
+            SpotPose.Leaning => Quaternion.Euler(-tilt, 0f, 0f) * Quaternion.LookRotation(Vector3.right, Vector3.forward),
+            _ => Quaternion.identity,
+        };
+
+        /// <summary>The bounds of an item's model box (x and z centred, y from 0) turned by <paramref name="rotation"/>.</summary>
+        public static Bounds Turned(Quaternion rotation, Vector3 size)
+        {
+            var b = new Bounds(rotation * new Vector3(-size.x / 2f, 0f, -size.z / 2f), Vector3.zero);
+            for (int k = 1; k < 8; k++)
+                b.Encapsulate(rotation * new Vector3((k & 1) == 0 ? -size.x / 2f : size.x / 2f, (k & 2) == 0 ? 0f : size.y, (k & 4) == 0 ? -size.z / 2f : size.z / 2f));
+            return b;
+        }
+
+        /// <summary>Which spots of which pieces hold a real thing (by piece index): the spots' grey stand-ins step aside there (<see cref="Level.PropFiller"/>).</summary>
+        public static Dictionary<int, HashSet<int>> Dressed(List<Thing> things)
+        {
+            var map = new Dictionary<int, HashSet<int>>();
+            foreach (var t in things)
+            {
+                if (t.Spot < 0) continue;
+                if (!map.TryGetValue(t.Prop, out var set)) map[t.Prop] = set = new HashSet<int>();
+                set.Add(t.Spot);
+            }
+            return map;
         }
 
         static byte s_Paper = 255;

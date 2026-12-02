@@ -79,7 +79,8 @@ namespace Stealth.Tests
             var passable = prefab.GetComponent<PassableForPlayers>();
             Assert.IsNotNull(passable, "no PassableForPlayers");
             // the cases, the stands and the screens of the console's monitors: everything over the desk's top but the low panel
-            Assert.AreEqual(3, passable.Parts.Length, "the monitors' cases, their stands and their screens");
+            // (the monitors are split into their own pieces now — a case, a stand and a screen each, up to six monitors)
+            Assert.GreaterOrEqual(passable.Parts.Length, 3, "the monitors' cases, their stands and their screens");
             Assert.IsTrue(passable.Parts.All(c => c != null));
             var console = prefab.transform.Find("Console");
             foreach (var c in console.GetComponentsInChildren<MeshCollider>(true))

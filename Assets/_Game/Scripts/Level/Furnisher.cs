@@ -371,8 +371,6 @@ namespace Stealth.Level
         const float Aisle = 1.25f;      // free walkway around an island and in front of a wall group (robots are 0.8 m wide)
         const float Facing = 0.3f;      // more than that between two pieces facing each other across a walkway
         static readonly float[] ShelfLevels = { 0.47f, 1.07f, 1.67f };
-        /// <summary>The tall bookcase's shelves within reach (Tools/Blender/rooms_paper.py).</summary>
-        static readonly float[] BookcaseLevels = { 0.56f, 0.97f, 1.38f };
 
         readonly LevelLayout m_L;
         readonly HousePlan m_P;

@@ -1,0 +1,36 @@
+using Stealth.Level;
+using Stealth.Player;
+using UnityEngine;
+
+namespace Stealth.Items
+{
+    /// <summary>
+    /// A key of a code safe's keypad on its door (prefab Props/Safe, <see cref="SafeKeypad"/>): pressed with E like a lift's
+    /// button — the server takes the key (<see cref="Game.GameManager.UseServer"/>, <see cref="CodeLock.Press"/>) and every
+    /// peer sees what was typed. <see cref="Interactable.Index"/> is the safe and the key (<see cref="CodeLock.KeyIndex"/>).
+    /// </summary>
+    public class SafeKey : Interactable
+    {
+        [Tooltip("The key's id: 0 … 9 a symbol (CodeLock.Glyph), 10 enter.")]
+        public int Key;
+        [Tooltip("The lamp ring round the key: it flashes when the key is pressed.")]
+        public Renderer Lamp;
+        [Tooltip("The safe it is on: its own body does not stand between the hands and the key.")]
+        public SafeBox Safe;
+
+        public override UseKind Kind => UseKind.SafeKey;
+        public override Vector3 Point => transform.position + transform.forward * 0.014f;
+        public override float AimRadius => 0.026f;
+        public override float Reach => 1.5f;
+        public override Transform ReachRoot => Safe != null ? Safe.transform : transform;
+
+        public override bool Usable(PlayerController player) => Safe != null && Safe.HasCode && !Safe.Opened;
+
+        public override string Prompt(PlayerController player, out bool available)
+        {
+            available = Usable(player);
+            if (Key == CodeLock.Enter || Safe == null) return Loc.T("use.safe_enter");
+            return Loc.F("use.safe_key", CodeLock.Glyph(Safe.Alphabet, Key).ToString());
+        }
+    }
+}

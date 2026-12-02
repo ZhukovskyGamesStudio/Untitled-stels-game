@@ -16,10 +16,16 @@ namespace Stealth.Items
         public float TurnSpeed = 0.06f;
         [Tooltip("How far a wrong try clanks: robots with ears hear it, metres.")]
         public float WrongNoise = 7f;
-        [Tooltip("Valuable items inside.")]
+        [Tooltip("Valuable items inside (more, up to MaxItems, if they are not worth MinValueTimesLoose yet).")]
         public int LootItems = 2;
-        [Tooltip("Colours of the loot (index in ItemsConfig): the most valuable ones.")]
+        [Tooltip("Colours of the loot (index in ItemsConfig): the most valuable ones. Things of a fixed rarity keep their own.")]
         public int[] LootColors = { 3, 4 };
+        [Tooltip("A safe's things are drawn only from this share of the loot table's kinds, the most valuable ones (those that fit inside): never the tape and matches lying about.")]
+        [Range(0.05f, 1f)] public float TopShare = 0.3f;
+        [Tooltip("A safe holds at least this many times what an average loose item of the house is worth (topped up with the most valuable kind, then the cheapest thing swapped for it).")]
+        public float MinValueTimesLoose = 4f;
+        [Tooltip("At most this many things inside (it has room for four: two on its floor, two on its shelf).")]
+        public int MaxItems = 4;
     }
 
     /// <summary>

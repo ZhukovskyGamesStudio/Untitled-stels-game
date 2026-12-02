@@ -83,7 +83,10 @@ namespace Stealth.Game
             {
                 byte shape = ItemCatalog.LootShape(rng);
                 byte color = (byte)Mathf.Clamp(s.TreasureColors[rng.Next(s.TreasureColors.Length)], 0, ItemCatalog.Colors.Length - 1);
-                SpawnItemServer(shape, color, l.VaultTreasure[i] + Vector3.up * 0.05f, rng.Next(4) * 90f);
+                float yaw = rng.Next(4) * 90f;
+                // on a shelf: its long side along it (a turn more or less of a half: the same lie)
+                if (i < l.VaultTreasureYaw.Count) yaw = l.VaultTreasureYaw[i] + (yaw >= 180f ? 180f : 0f);
+                SpawnItemServer(shape, color, l.VaultTreasure[i] + Vector3.up * 0.03f, yaw);
             }
         }
 

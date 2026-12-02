@@ -17,8 +17,8 @@ namespace Stealth.Player
         TeamSettings Team => Tuning.Player.Team;
 
         /// <summary>
-        /// Owner: the ping key calls "here!" where the crosshair points; the mark key marks the robot / device in the
-        /// crosshair for the whole team (or pings the spot when there is none).
+        /// Owner: the callout (Q, or the middle mouse button) marks the robot / device or the thing in the crosshair for the
+        /// whole team, and calls "here!" on the spot when there is none — one key for both.
         /// </summary>
         void UpdateCallouts()
         {
@@ -31,8 +31,7 @@ namespace Stealth.Player
             // Knocked out: still a teammate — pings and marks from the eyes of the one being watched.
             bool canCall = !Downed || Watching != null;
             if (GameMenu.IsOpen || !canCall || CursorMode || Camera == null || GameManager.Instance == null) return;
-            bool ping = Controls.Pressed(GameAction.Ping), mark = Controls.Pressed(GameAction.Mark);
-            if (ping || mark) Callout(mark);
+            if (Controls.PingPressed()) Callout(true);
         }
 
         int[] m_Layers;
@@ -60,10 +59,11 @@ namespace Stealth.Player
             if (Camera == null) return;
             var eye = Camera.transform.position;
             var forward = Camera.transform.forward;
-            if (UsingTerminal != null && TerminalViewPose(out var at, out var rotation))
+            if (UsingTerminal != null && Camera.transform.parent != null)
             {
-                eye = at;
-                forward = rotation * Vector3.forward;
+                // at a terminal the camera is at its monitors: a callout still comes from the player's own eyes
+                eye = Camera.transform.parent.position;
+                forward = Camera.transform.parent.forward;
             }
             var view = (position: eye, forward: forward);
             if (mark)
