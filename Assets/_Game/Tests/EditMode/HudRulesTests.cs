@@ -158,6 +158,19 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void InANetTheReticleFillsItsRingWhileETearsOut()
+        {
+            var c = Idle;
+            c.Netted = true;
+            c.CanRevive = true; // whatever is under the crosshair: E tears the net
+            Assert.AreEqual(ReticleIcon.Hand, ReticleRules.Choose(c).Icon);
+            Assert.LessOrEqual(ReticleRules.Choose(c).Progress, 0f, "no ring before E is held");
+            c.StruggleProgress = 0.4f;
+            Assert.AreEqual(0.4f, ReticleRules.Choose(c).Progress, 1e-4f, "the ring at the centre fills while E is held");
+            Assert.IsTrue(Hints(c).Any(h => h.Key.Equals(Controls.Get(GameAction.Interact)) && h.Text == Loc.T("hint.struggle")), "the key to hold is in the stack");
+        }
+
+        [Test]
         public void ReviveBeatsEverythingAndShowsTheHold()
         {
             var c = Idle;

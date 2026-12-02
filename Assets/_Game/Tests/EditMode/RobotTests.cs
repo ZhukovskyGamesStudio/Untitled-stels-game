@@ -356,6 +356,17 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void AHackedSpidersWebFeelsNothingForAnySpiderOfItsRoom()
+        {
+            var room = new Rect(0f, 0f, 6f, 5f);
+            var next = new Rect(6f, 0f, 4f, 5f);
+            Assert.IsTrue(SpiderBot.WebLive(room, new[] { (room, false), (next, true) }), "a hacked spider next door changes nothing here");
+            // two spiders of one room string the very same wires: hacking either silences the web for both
+            Assert.IsFalse(SpiderBot.WebLive(room, new[] { (room, false), (room, true) }));
+            Assert.IsFalse(SpiderBot.WebLive(room, new[] { (room, true) }));
+        }
+
+        [Test]
         public void TheSpidersWebIsAMazeOfSheetsAwayFromTheDoors()
         {
             var room = new Rect(0f, 0f, 10f, 5f);

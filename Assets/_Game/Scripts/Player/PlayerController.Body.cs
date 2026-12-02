@@ -205,6 +205,7 @@ namespace Stealth.Player
             }
             HoldTheWheel();
             HoldTheLadder();
+            m_Rig.Wrapped = Downed && Captive == CaptiveKind.Cocoon;
             m_Rig.Pose(speed, Crouching, Downed, IsOwner ? Motor.Pitch : LookPitch, SeatIndex >= 0, Pose, m_ClimbSpeed, holding || (inside && torch), ShownLookYaw);
         }
 
@@ -415,7 +416,7 @@ namespace Stealth.Player
             m_HoldWas = hold;
             // (at a safe's dial the body crouches before it, the right hand on the knob: HumanRig.HoldDial — no take of its own)
             bool atTerminal = UsingTerminal != null || (Cracking != null && CrackingSafe == null) || AtConsole != null;
-            Pose = Downed ? BodyPose.None : HumanMath.PoseOf(Climbing, atTerminal, Time.time < m_WorkingUntil);
+            Pose = Downed ? BodyPose.None : HumanMath.PoseOf(Climbing, atTerminal, Time.time < m_WorkingUntil, Tearing && Netted);
         }
 
         bool m_BodyShown;

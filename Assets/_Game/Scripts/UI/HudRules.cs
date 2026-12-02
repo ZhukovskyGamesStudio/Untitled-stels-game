@@ -10,6 +10,8 @@ namespace Stealth.UI
         public bool Downed, MenuOpen, CursorMode, Cracking;
         /// <summary>Caught in a drone's net: E tears out of it.</summary>
         public bool Netted;
+        /// <summary>0..1 of tearing out of the net (held E).</summary>
+        public float StruggleProgress;
         public int Hp;
         public bool CanGetUp;
         /// <summary>Knocked out and looking through a teammate's eyes.</summary>
@@ -257,6 +259,8 @@ namespace Stealth.UI
         {
             if (c.MenuOpen || c.CursorMode || c.Downed || c.Cracking || c.AtTerminal || c.InHatch) return Reticle.Hidden;
             if (c.Driving || c.Passenger) return new Reticle(ReticleIcon.Dot);
+            // in a net: E tears out of it whatever is under the crosshair - the ring fills while it is held
+            if (c.Netted) return new Reticle(ReticleIcon.Hand, true, c.StruggleProgress);
             if (c.CanRevive) return new Reticle(ReticleIcon.Revive, true, c.ReviveProgress);
             if (c.CanHack && c.NeedsKeyboard && !c.Unscrew) return new Reticle(ReticleIcon.Hack, false); // dim: not with these hands
             if (c.CanHack && c.TakeCargo) return new Reticle(ReticleIcon.Hand, true, c.HackProgress);

@@ -32,12 +32,31 @@ namespace Stealth.Player
         [Tooltip("The drone's net over the player (shown while netted).")]
         public GameObject NetView;
 
+        /// <summary>How far the cocoon's point hangs under the held body's soles, metres for a person of the model's height.</summary>
+        const float CocoonBelowSoles = 0.1f;
+        /// <summary>How much wider the net is pulled with each heave of a struggling player (a share of its size).</summary>
+        const float NetStretch = 0.12f;
+
         /// <summary>Every peer: the cocoon and the net show while the player is in them.</summary>
         void ShowHeld()
         {
             bool cocoon = Captive == CaptiveKind.Cocoon, net = Netted && !Downed;
-            if (CocoonView != null && CocoonView.activeSelf != cocoon) CocoonView.SetActive(cocoon);
+            if (CocoonView != null && CocoonView.activeSelf != cocoon)
+            {
+                CocoonView.SetActive(cocoon);
+                // the cocoon is made round a person of the model's height: as tall as this one, and a little lower than the soles
+                // (its point is under the drooping toes, its top over the head)
+                float tall = m_Rig != null ? m_Rig.transform.localScale.y : 1f;
+                CocoonView.transform.localScale = Vector3.one * tall;
+                CocoonView.transform.localPosition = Vector3.down * (CocoonBelowSoles * tall);
+            }
             if (NetView != null && NetView.activeSelf != net) NetView.SetActive(net);
+            if (NetView != null && net)
+            {
+                // torn at: the net stretches across with each pull of the hands (the same clock as the body's struggle)
+                float pull = Pose == BodyPose.Struggle ? HumanMath.StrugglePull(Time.time) : 0f;
+                NetView.transform.localScale = new Vector3(1f + NetStretch * pull, 1f - NetStretch * 0.5f * pull, 1f + NetStretch * 0.5f * pull);
+            }
         }
 
         /// <summary>A teammate can bring this player round with E right now.</summary>

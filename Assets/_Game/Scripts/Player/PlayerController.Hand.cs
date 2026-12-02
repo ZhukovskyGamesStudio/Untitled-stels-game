@@ -217,9 +217,9 @@ namespace Stealth.Player
                 shape = Items.ItemCatalog.ClassTools[Mathf.Clamp(LoadoutClass, 0, Items.ItemCatalog.ClassTools.Length - 1)];
                 color = Items.ItemCatalog.FreshColor(shape, 0);
             }
-            else if (hand >= 0 && !Downed && !InHatch && UsingTerminal == null && SeatIndex < 0 && Pose != BodyPose.Ladder)
+            else if (hand >= 0 && !Downed && !InHatch && UsingTerminal == null && SeatIndex < 0 && Pose != BodyPose.Ladder && !Netted)
             {
-                // (not on a ladder: both hands are on its rungs)
+                // (not on a ladder: both hands are on its rungs; not in a net: they are in it)
                 var e = inv.Items[hand];
                 // (the flashlight too, by its grip like any thing; without a grip of it: its own view model, below)
                 bool ownWay = e.Shape == Items.ItemCatalog.ShelterMap || (e.Shape == Items.ItemCatalog.Flashlight && !TorchByGrip);
@@ -424,7 +424,7 @@ namespace Stealth.Player
                 var inv = GetComponent<PlayerInventory>();
                 int hand = inv != null ? inv.HandIndex() : -1;
                 bool show = IsOwner && !TorchByGrip && hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.Flashlight && !Downed && !InHatch && UsingTerminal == null
-                            && Pose != BodyPose.Ladder;
+                            && Pose != BodyPose.Ladder && !Netted;
                 if (ViewFlashlight.activeSelf != show) ViewFlashlight.SetActive(show);
             }
             if (EyeGlow != null)

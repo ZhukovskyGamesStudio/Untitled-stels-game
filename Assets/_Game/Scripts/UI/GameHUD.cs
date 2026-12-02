@@ -664,6 +664,7 @@ namespace Stealth.UI
             {
                 Downed = me.Downed,
                 Netted = me.Netted && !me.Downed,
+                StruggleProgress = me.StruggleShare,
                 Hp = me.Hp,
                 CanGetUp = me.CanGetUp,
                 Watching = me.Watching != null,
