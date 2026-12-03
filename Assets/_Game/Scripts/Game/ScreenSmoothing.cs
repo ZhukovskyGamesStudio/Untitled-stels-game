@@ -19,9 +19,10 @@ namespace Stealth.Game
 
         static int s_Sync = -1;
         static RenderObjects s_WorldText;
+        static ScriptableRendererFeature s_Fxaa;
         static bool s_Looked;
 
-        /// <summary>The pass that draws world-space text after post-processing (the renderer's "WorldText" feature).</summary>
+        /// <summary>The pass that draws world-space text after post-processing (the renderer's "WorldText" feature); finds the FXAA pass too.</summary>
         static RenderObjects WorldText()
         {
             if (s_Looked) return s_WorldText;
@@ -31,7 +32,10 @@ namespace Stealth.Game
                 {
                     if (data == null) continue;
                     foreach (var f in data.rendererFeatures)
+                    {
                         if (f is RenderObjects objects && f.name == "WorldText") s_WorldText = objects;
+                        if (f != null && f.name == "ScreenFxaa") s_Fxaa = f;
+                    }
                 }
             return s_WorldText;
         }
@@ -42,6 +46,7 @@ namespace Stealth.Game
             s_Sync = -1;
             s_Looked = false;
             s_WorldText = null;
+            s_Fxaa = null;
             RenderPipelineManager.beginContextRendering -= Apply;
             RenderPipelineManager.beginContextRendering += Apply;
         }
@@ -77,7 +82,12 @@ namespace Stealth.Game
             const bool fits = true; // (no screen filter any more — the storybook's outlines and pixels went with it, 2026-11-30)
             var choice = GameSettings.Smoothing;
             var mode = SmoothingRules.Camera(choice, fits);
-            Shader.SetGlobalFloat(FinalPassOffId, SmoothingRules.FinalPass(choice, fits) ? 0f : 1f);
+            bool final = SmoothingRules.FinalPass(choice, fits);
+            Shader.SetGlobalFloat(FinalPassOffId, final ? 0f : 1f);
+            // (not chosen, the FXAA pass is switched off: with _FxaaOff alone it still copied the whole screen through every
+            // frame — under TAA, almost always. Only in the player: in the editor the switch would be saved into the renderer asset)
+            WorldText();
+            if (s_Fxaa != null && !Application.isEditor && !DevFlags.PinnedPicture && !DevFlags.PinnedPasses && s_Fxaa.isActive != final) s_Fxaa.SetActive(final);
             var tuning = Tuning.Player.Picture;
             // Text drawn after post-processing would be drawn with the frame's sub-pixel shake and nothing to blend it
             // away: under the temporal filter its pass gets the camera's own projection, without the shake.
@@ -85,6 +95,7 @@ namespace Stealth.Game
             if (text != null) text.settings.cameraSettings.overrideCamera = false;
             foreach (var cam in cameras)
             {
+                if (DevFlags.PinnedPicture) break; // (a measurement set the camera itself)
                 if (cam == null || cam.cameraType != CameraType.Game || cam.targetTexture != null) continue;
                 if (!cam.TryGetComponent<UniversalAdditionalCameraData>(out var data) || data.renderType != CameraRenderType.Base) continue;
                 var wanted = mode switch

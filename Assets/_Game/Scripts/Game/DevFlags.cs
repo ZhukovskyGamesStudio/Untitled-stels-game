@@ -54,6 +54,16 @@ namespace Stealth.Game
         public static int SoftShadows;
         /// <summary>Room lamps draw their static shadows every frame, not from the cache (-noshadowcache: what it saves).</summary>
         public static bool NoShadowCache;
+        /// <summary>
+        /// A measurement has set the camera's smoothing and the renderer's passes itself: ScreenSmoothing leaves them as they are
+        /// (it would put TAA and the FXAA pass back the next frame).
+        /// </summary>
+        public static bool PinnedPicture;
+        /// <summary>
+        /// A measurement has switched renderer passes off itself: ScreenSmoothing leaves the FXAA pass as it is, but still sets
+        /// the camera's smoothing (PinnedPicture pins both).
+        /// </summary>
+        public static bool PinnedPasses;
         /// <summary>The shadow cache's merge depth test (-mergeztest N, a CompareFunction; 0 = the shader's): finding the right one.</summary>
         public static int MergeZTest;
         /// <summary>Sensors work from the first second of a house (robot checks).</summary>
@@ -87,6 +97,8 @@ namespace Stealth.Game
             NoShadowProxies = false;
             SoftShadows = 0;
             NoShadowCache = false;
+            PinnedPicture = false;
+            PinnedPasses = false;
             MergeZTest = 0;
             Mute = false;
             Autopilot = null;

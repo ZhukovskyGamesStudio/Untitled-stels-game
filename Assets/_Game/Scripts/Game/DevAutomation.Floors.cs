@@ -241,6 +241,7 @@ namespace Stealth.Game
                 if (light.enabled && light.gameObject.activeInHierarchy && light.cullingMask != 0) { lights++; if (light.shadows != LightShadows.None) shadowed++; }
             Log($"perf worst view: {lights} lights on, {shadowed} with shadows; rooms not drawn: {RoomCulling.Hidden} of {RoomCulling.Rooms}; shell pieces not drawn: {RoomCulling.AreasHidden} of {RoomCulling.Areas}; city {(RoomCulling.CityShown ? "drawn" : "not drawn")}, underground {(RoomCulling.BelowShown ? "drawn" : "not drawn")}");
             foreach (var c in counters) c.rec.Dispose();
+            DevFlags.PinnedPicture = true; // (each pass is switched off by hand here: the smoothing must not switch it back)
             foreach (var (label, off) in PerfToggles())
             {
                 var undo = off();
@@ -279,6 +280,7 @@ namespace Stealth.Game
                 bool normals = f.name is "ScreenSpaceAmbientOcclusion" or "ScreenBounce" or "ScreenSpaceReflection";
                 if (!(normals && off.Contains("normals")) && !off.Contains("feature:" + f.name)) continue;
                 f.SetActive(false);
+                DevFlags.PinnedPasses = true; // (the smoothing would switch the FXAA pass back on; the camera keeps the player's smoothing)
                 Debug.Log($"[AUTOTEST] perfoff: renderer feature {f.name} off");
             }
         }
