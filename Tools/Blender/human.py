@@ -15,8 +15,8 @@ How a figure is made (Tools/Blender/humanlib):
     one build per person (broad, slim, soft), the joints the same for all, so every figure plays the same takes;
   * the head is a skull, a jaw, a nose, lips and lids by the measurements of a real head, and a `Face` of proportions
     makes a person of it (face.py): four different faces, hair as a volume in combed locks, a beard;
-  * clothes are the body let out by the cloth's ease, hanging where cloth hangs, hollow at the cuffs, with a few
-    deliberate folds (clothes.py); hands and shoes are fields too;
+  * tops are real cloth: cut round the body as one piece, hung on it by the cloth simulation, then what is sewn on
+    raised and painted (cloth.py); trousers, hands and shoes are fields (clothes.py);
   * each piece is meshed dense (surface nets), painted on its vertices, cut to a triangle budget, unwrapped, and the
     dense sculpt is baked onto it: normals, colour, occlusion, smoothness (build.py);
   * the rest pose is an A-pose; the skin follows the bones by distance within each piece's own bones (anim.py holds
@@ -74,19 +74,16 @@ BUILDS = {
     "scientist": Build(),
     "base": Build(),
 }
-# what each wears: the top's cut, trousers and shoes (colours are linear RGB)
+# what each outfit's trousers and shoes are like (colours are linear RGB); `tucked`: a belt comes with the trousers;
+# the tops are cut of cloth: humanlib/cloth.py CUTS
 OUTFITS = {
-    "backend": dict(top=dict(ease=0.017, sleeve_ease=0.012, hem=0.965, straight=0.75, neck_z=1.498, neck_r=0.072, rib=0.045, blouse=0.015, stack=1.0, loose=0.007), hood=True, cloth=True,
-                    trousers=(0.10, 0.14, 0.24), taper=0.0, shoe="sneaker", shoe_colour=(0.78, 0.78, 0.76), sole=(0.85, 0.85, 0.83)),
-    "qa": dict(top=dict(ease=0.009, sleeve_ease=0.008, hem=1.032, straight=0.25, neck_z=1.482, neck_r=0.062, folds=0.8, blouse=0.009, stack=0.4, loose=0.003), collar=True, tucked=True,
-               trousers=(0.085, 0.085, 0.10), taper=0.014, trouser_stack=0.25, crease=1.0, shoe="flat", shoe_colour=(0.05, 0.045, 0.045), sole=(0.03, 0.03, 0.03)),
-    "sysadmin": dict(top=dict(ease=0.010, sleeve_ease=0.010, hem=1.032, straight=0.3, neck_z=1.482, neck_r=0.066, cuff_t=0.46, rib=0.03, loose=0.004), vest=True, collar=True, trouser_stack=0.6,
-                     tucked=True, shirt=(0.42, 0.47, 0.52), trousers=(0.17, 0.16, 0.12), taper=-0.006, cargo=True, trouser_ease=0.014, shoe="boot", shoe_colour=(0.16, 0.10, 0.06),
-                     sole=(0.04, 0.035, 0.03)),
-    "designer": dict(top=dict(ease=0.016, sleeve_ease=0.012, hem=0.985, straight=0.6, neck_z=1.486, neck_r=0.066, rib=0.035, folds=0.8, blouse=0.011, stack=0.7, loose=0.005),
-                     trousers=(0.045, 0.045, 0.05), taper=-0.046, trouser_stack=0.0, trouser_hem=0.125, shoe="sneaker", shoe_colour=(0.60, 0.16, 0.14), sole=(0.88, 0.87, 0.84)),
-    "scientist": dict(top=dict(ease=0.008, sleeve_ease=0.009, hem=1.032, straight=0.2, neck_z=1.482, neck_r=0.064), collar=True, tucked=True, coat=True,
-                      trousers=(0.12, 0.13, 0.15), taper=0.0, shoe="flat", shoe_colour=(0.07, 0.06, 0.05), sole=(0.03, 0.03, 0.03)),
+    "backend": dict(trousers=(0.10, 0.14, 0.24), taper=0.0, shoe="sneaker", shoe_colour=(0.78, 0.78, 0.76), sole=(0.85, 0.85, 0.83)),
+    "qa": dict(tucked=True, trousers=(0.085, 0.085, 0.10), taper=0.014, trouser_stack=0.25, crease=1.0, trouser_style="slacks", shoe="flat",
+               shoe_colour=(0.05, 0.045, 0.045), sole=(0.03, 0.03, 0.03)),
+    "sysadmin": dict(tucked=True, shirt=(0.42, 0.47, 0.52), trousers=(0.17, 0.16, 0.12), taper=-0.006, cargo=True, trouser_ease=0.014, trouser_stack=0.6,
+                     trouser_style="slacks", shoe="boot", shoe_colour=(0.16, 0.10, 0.06), sole=(0.04, 0.035, 0.03)),
+    "designer": dict(trousers=(0.045, 0.045, 0.05), taper=-0.046, trouser_stack=0.0, trouser_hem=0.125, trouser_style="slacks", shoe="sneaker",
+                     shoe_colour=(0.60, 0.16, 0.14), sole=(0.88, 0.87, 0.84)),
 }
 
 TORSO = ["hips", "spine", "chest"]
@@ -539,23 +536,28 @@ def item_stubble(c, worn):
     return [piece]
 
 
-def trousers_of(c, o):
+def trousers_of(c, o, loops=None):
+    """An outfit's trousers on this body: their field and the waistband's height. With a belt (`tucked`) the belt loops
+    stand over it; `loops=0`: without them — what the belt itself lies on."""
     waist = 1.040
+    loops = (0.0080 if o.get("tucked") else 0.0030) if loops is None else loops
     return (lambda p: clothes.trousers(p, c.b, ease=o.get("trouser_ease", 0.009), hem=o.get("trouser_hem", 0.075 if o["shoe"] != "boot" else 0.10), stack=o.get("trouser_stack", 1.0), crease=o.get("crease", 0.0),
-                                       waist=waist, taper=o["taper"], cargo=o.get("cargo", False))), waist
+                                       waist=waist, taper=o["taper"], cargo=o.get("cargo", False), style=o.get("trouser_style", "jeans"), loops=loops)), waist
 
 
 def item_bottom(origin):
     def make(c, worn):
         o, b = OUTFITS[origin], c.b
         tr_f, waist = trousers_of(c, o)
-        tr = sculpt("trousers", tr_f, (0, -0.22, 0.05), (0.30, 0.22, 1.08), 0.0032, mirror=True)
-        build.paint(tr, *paint_trousers(sdf.points_of(tr), build.normals_of(tr), o["trousers"]))
+        tr = sculpt("trousers", tr_f, (-0.30, -0.22, 0.05), (0.30, 0.22, 1.08), 0.0032)       # (both halves: the folds of the two legs differ)
+        build.paint(tr, *paint_trousers(sdf.points_of(tr), build.normals_of(tr), o["trousers"], o.get("trouser_style", "jeans"), b.hips))
         pieces = [Piece("trousers", "Outfit", "outfit", tr, 2000, ["hips", "spine"] + both("thigh", "shin"))]
         if o.get("tucked"):
             # a belt where the shirt goes into the trousers, with a buckle
+            under_f = trousers_of(c, o, loops=0.0)[0]                          # (the loops go over the belt: they belong to the trousers)
+
             def belt_f(p):
-                d = tr_f(p)
+                d = under_f(p)
                 band = smax(smax(d - 0.0045, -(d + 0.004), 0.001), np.abs(p[..., 2] - (waist - 0.022)) - 0.017, 0.002)
                 return smin(band, sdf.box(p, (0, -0.118 - 0.9 * b.belly - (0.02 if b.waist > 1.1 else 0.0), waist - 0.022), (0.022, 0.012, 0.016), 0.003), 0.002)
             belt = sculpt("belt", belt_f, (-0.22, -0.24, waist - 0.06), (0.22, 0.2, waist + 0.02), 0.0018)
@@ -588,83 +590,45 @@ def item_feet(origin):
     return make
 
 
-def top_of(c, o, origin):
-    """The garment of an outfit made for this body: [Piece] and the outermost garment's surface (what a lanyard and
-    drawstrings lie on). No armband: the team's colour is not on the sleeve any more."""
-    b = c.b
-    top_f = lambda p: clothes.top(p, b, **o["top"])
-    garment_f = top_f
-    arms = both("shoulder", "upper_arm", "forearm")
-    if o.get("cloth"):
-        # real cloth, hung on this body by simulation (humanlib/cloth.py): the garment, its hood and drawstrings, each
-        # lying on the hung cloth
-        # (cached by the body under it and the cloth's code: the simulation is the slowest step after the sculpts)
-        probe = np.random.default_rng(7).random((4000, 3)) * (0.7, 0.5, 0.9) + (-0.35, -0.25, 0.75)
-        import hashlib
-        key = f"{WHO}|{K}|{cache.sources_hash(cloth, clothes, body, trunk)}|{hashlib.sha1(body.body(probe, b).tobytes()).hexdigest()}"
-        made = cache.objects("cloth", key, ["top", "hood", "strings", "armband"], lambda: cloth.hoodie(b, K))
-        return [Piece("top", "BodyClothes", "outfit", made["top"], 3400, TORSO + ["neck"] + arms),
-                Piece("hood", "BodyClothes", "outfit", made["hood"], 520, ["chest", "neck", "spine"]),
-                Piece("strings", "Outfit", "outfit", made["strings"], 160, ["chest", "spine"])], garment_f
-    if o.get("collar"):
-        top_f_plain = top_f
-        top_f = lambda p: smin(top_f_plain(p), clothes.collar(p), 0.004)
-        garment_f = top_f
-    top = sculpt("top", top_f, (0, -0.24, 0.93), (0.62, 0.24, 1.56), 0.0032, mirror=True)
-    arms = both("shoulder", "upper_arm", "forearm")
-    pieces = []
-    if o.get("vest"):
-        # under a vest: a shirt of its own colour, and the vest is the department's garment
-        build.paint(top, *paint_cloth(sdf.points_of(top), o["shirt"], 0.16, weave=0.03))
-        pieces.append(Piece("shirt", "Outfit", "outfit", top, 2200, TORSO + ["neck"] + arms))
-        garment_f = lambda p: clothes.vest(p, b)
-        vest = sculpt("vest", garment_f, (0, -0.26, 0.97), (0.26, 0.24, 1.54), 0.0032, mirror=True)
-        build.paint(vest, *paint_vest(sdf.points_of(vest)))
-        pieces.append(Piece("vest", "BodyClothes", "outfit", vest, 1500, TORSO + both("shoulder")))
-    else:
-        build.paint(top, *paint_top(sdf.points_of(top), origin, o))
-        pieces.append(Piece("top", "BodyClothes", "outfit", top, 3000, TORSO + ["neck"] + arms))
-    if o.get("hood"):
-        hood = sculpt("hood", clothes.hood, (-0.14, 0.0, 1.31), (0.14, 0.18, 1.56), 0.0032)
-        build.paint(hood, 1.0, 0.14)
-        pieces.append(Piece("hood", "BodyClothes", "outfit", hood, 420, ["chest", "neck", "spine"]))
+CLOTH_PARTS = {"hoodie": ["top", "hood", "strings"], "jumper": ["top"], "shirt": ["top", "collar", "lanyard", "badge"],
+               "shirt_rolled": ["top", "collar"], "vest": ["top"]}
 
-    return pieces, garment_f
+
+def hung(c, kind, over=None, tint=(1.0, 1.0, 1.0)):
+    """A garment of real cloth hung on this body by simulation (humanlib/cloth.py) and what lies on it, by name.
+    (Cached by the body under it and the cloth's code: the simulation is the slowest step after the sculpts.)"""
+    import hashlib
+    probe_at = np.random.default_rng(7).random((4000, 3)) * (0.7, 0.5, 0.9) + (-0.35, -0.25, 0.75)
+    key = f"{kind}|{K}|{tint}|{cache.sources_hash(cloth, clothes, body, trunk)}|{hashlib.sha1(body.body(probe_at, c.b).tobytes()).hexdigest()}"
+    return cache.objects("cloth", key, CLOTH_PARTS[kind], lambda: cloth.garment(c.b, kind, K, over=over, tint=tint))
 
 
 def item_top(origin):
+    """A top of an outfit made for this body: every one is cut of cloth and hung (humanlib/cloth.py); a collar, a
+    hood, drawstrings, a lanyard and a badge come laid on it."""
     def make(c, worn):
         o = OUTFITS[origin]
-        pieces, surface = top_of(c, o, origin)
-        if origin == "backend" and not o.get("cloth"):
-            def strings_f(p):                                                    # the hoodie's drawstrings
-                d = np.minimum(*[np.hypot(p[..., 0] - np.interp(p[..., 2], [1.31, 1.467], [s * 0.034, s * 0.026]), 0) for s in (1, -1)])
-                z = p[..., 2]
-                return np.maximum(np.maximum(surface(p) - 0.0075, -(surface(p)) - 0.003), np.maximum(d - 0.0036, np.maximum(1.31 - z, z - 1.467)))
-            st = sculpt("strings", strings_f, (-0.06, -0.2, 1.29), (0.06, 0.0, 1.48), 0.0012)
-            build.paint(st, 0.86, 0.2)
-            pieces.append(Piece("strings", "Outfit", "outfit", st, 160, ["chest", "spine"]))
-        elif origin == "qa":
-            def lanyard_f(p):                                                    # a lanyard round the neck to a badge on the chest
-                q = mx(p)
-                flat = np.hypot(q[..., 0] - np.interp(q[..., 2], [1.215, 1.30, 1.41, 1.474], [0.004, 0.026, 0.046, 0.058]), 0) - 0.0055
-                z = q[..., 2]
-                strap = np.maximum(shell(surface, p, 0.0008, 0.0022), np.maximum(flat, np.maximum(1.215 - z, z - 1.482)))
-                return np.maximum(strap, p[..., 1] + 0.0)                        # only down the front
-            ln = sculpt("lanyard", lanyard_f, (-0.08, -0.22, 1.20), (0.08, 0.01, 1.49), 0.0011)
-            build.paint(ln, 1.0, 0.25)
-            pieces.append(Piece("lanyard", "AccentBand", "outfit", ln, 260, ["chest", "spine", "neck"]))
-
-            def badge_f(p):
-                return np.maximum(shell(surface, p, 0.001, 0.004), sdf.box(p * (1, 0, 1), (0.0, 0.0, 1.175), (0.027, 1.0, 0.040), 0.004))
-            bg = sculpt("badge", badge_f, (-0.04, -0.22, 1.12), (0.04, -0.03, 1.23), 0.0011)
-            gp = sdf.points_of(bg)
-            photo = (np.abs(gp[:, 0] + 0.006) < 0.012) & (np.abs(gp[:, 2] - 1.186) < 0.014)
-            lines = (gp[:, 2] < 1.166) & (np.sin(gp[:, 2] * 900) > 0.2) & (np.abs(gp[:, 0]) < 0.02)
-            col = np.where(photo[:, None], (0.25, 0.3, 0.38), np.where(lines[:, None], (0.3, 0.3, 0.32), (0.86, 0.86, 0.84)))
-            build.paint(bg, col, 0.55)
-            pieces.append(Piece("badge", "Outfit", "outfit", bg, 120, ["chest", "spine"]))
-        return pieces
+        arms = both("shoulder", "upper_arm", "forearm")
+        on_chest = ["chest", "neck", "spine"]
+        if origin == "backend":
+            m = hung(c, "hoodie")
+            return [Piece("top", "BodyClothes", "outfit", m["top"], 3400, TORSO + ["neck"] + arms),
+                    Piece("hood", "BodyClothes", "outfit", m["hood"], 520, on_chest),
+                    Piece("strings", "Outfit", "outfit", m["strings"], 160, ["chest", "spine"])]
+        if origin == "designer":
+            return [Piece("top", "BodyClothes", "outfit", hung(c, "jumper")["top"], 3400, TORSO + ["neck"] + arms)]
+        if origin == "sysadmin":
+            # under a vest: a shirt of its own colour, its sleeves rolled; the vest is the department's garment
+            s = hung(c, "shirt_rolled", tint=tuple(o["shirt"]))
+            v = hung(c, "vest", over=s["top"])
+            return [Piece("shirt", "Outfit", "outfit", s["top"], 2400, TORSO + ["neck"] + arms),
+                    Piece("collar", "Outfit", "outfit", s["collar"], 800, on_chest),
+                    Piece("vest", "BodyClothes", "outfit", v["top"], 2800, TORSO + both("shoulder"))]
+        m = hung(c, "shirt")
+        return [Piece("top", "BodyClothes", "outfit", m["top"], 3200, TORSO + ["neck"] + arms),
+                Piece("collar", "BodyClothes", "outfit", m["collar"], 800, on_chest),
+                Piece("lanyard", "AccentBand", "outfit", m["lanyard"], 260, on_chest),
+                Piece("badge", "Outfit", "outfit", m["badge"], 120, ["chest", "spine"])]
     return make
 
 
@@ -958,12 +922,6 @@ def beret_solid(p, c):
     return smin(d, cone(q, (0.008, 0.014, 0.040), (0.009, 0.014, 0.052), 0.0045, 0.0035) * HEAD_S, 0.004)   # the stalk
 
 
-def shell(surface, p, lift=0.0012, thick=0.0026):
-    """A thin layer lying on a garment: between `lift` and `lift + thick` over its surface."""
-    d = surface(p)
-    return np.maximum(d - (lift + thick), -(d - lift) - 0.004)
-
-
 def along_path(p, pts):
     """Distance to a polyline."""
     d = None
@@ -1207,20 +1165,31 @@ def paint_cloth(p, colour, gloss, weave=0.05, wear=None):
     return np.array(colour)[None, :] * k[:, None], gloss
 
 
-def paint_trousers(p, normals, colour):
+def paint_trousers(p, normals, colour, style="jeans", hips=1.0):
+    """Trousers' cloth: faded on the thighs and the knees, darker along what is sewn (clothes.trousers' own measures:
+    the side seams, the fly, the pockets, the yoke, the waistband)."""
     q = mx(p)
-    H, Kn = J["hip"], J["knee"]
+    x, y, z = q[:, 0], q[:, 1], q[:, 2]
+    band = 1.040 - 0.038
     front = np.clip(-normals[:, 1], 0, 1)
-    wear = 0.22 * front * gauss(q[:, 2] - 0.72, 0.16) + 0.14 * np.clip(-normals[:, 1], 0, 1) * gauss(q[:, 2] - 0.5, 0.05)      # faded on the thighs and the knees
-    seam = gauss(np.abs(normals[:, 0]) - 1.0, 0.18) * gauss(q[:, 1] - 0.012, 0.004) * (q[:, 2] < 0.98)                         # the side seam
-    fly = gauss(q[:, 0] - 0.012, 0.0022) * front * win(q[:, 2], 0.90, 1.01, 0.01)
-    pocket = gauss(np.hypot(q[:, 0] - 0.165, q[:, 2] - 1.02) - 0.085, 0.0022) * front * (q[:, 2] > 0.93) * (q[:, 0] < 0.165)
-    stitch = np.clip(seam + fly + pocket, 0, 1)
+    behind = np.clip(normals[:, 1], 0, 1)
+    wear = 0.22 * front * gauss(z - 0.72, 0.16) + 0.14 * front * gauss(z - 0.5, 0.05)
+    seam = gauss(np.abs(normals[:, 0]) - 1.0, 0.18) * gauss(y - 0.012, 0.004) * (z < band)
+    fly = gauss(x - 0.028, 0.0022) * front * win(z, 0.895, band, 0.006)
+    stitch = seam + fly
+    if style == "jeans":
+        arc = np.hypot(x - 0.172 * hips, z - band) - 0.088
+        stitch = stitch + gauss(arc + 0.005, 0.0020) * front * (z < band) * (x < 0.172 * hips)
+        stitch = stitch + gauss(z - (band - 0.030 - 0.22 * x), 0.002) * behind * (z > 0.90)
+        cx, top_z, half, deep = 0.086 * hips, band - 0.062, 0.062, 0.135
+        inside = np.minimum(np.minimum(half - np.abs(x - cx), top_z - z), z - (top_z - deep) - 0.30 * np.abs(x - cx) + 0.018)
+        stitch = stitch + gauss(inside - 0.005, 0.0018) * behind
+    elif style == "slacks":
+        stitch = stitch + 0.6 * gauss((x - 0.105 * hips) - 0.42 * (band - z), 0.002) * front * win(z, band - 0.15, band, 0.006) * (x > 0.06)
     rgb, gloss = paint_cloth(p, colour, 0.14, 0.06, wear)
-    rgb = rgb * (1 - 0.35 * stitch[:, None])
-    band = q[:, 2] > 1.003
-    rgb = np.where(band[:, None], rgb * 0.82, rgb)
-    rgb *= (1 - 0.3 * gauss(q[:, 0], 0.0025) * win(q[:, 2], 0.80, 0.99, 0.01))[:, None]            # the seam between the legs
+    rgb = rgb * (1 - 0.35 * np.clip(stitch, 0, 1)[:, None])
+    rgb = np.where((z > band)[:, None], rgb * 0.86, rgb)
+    rgb *= (1 - 0.3 * gauss(x, 0.0025) * win(z, 0.80, 0.99, 0.01))[:, None]            # the seam between the legs
     return rgb, gloss
 
 
@@ -1253,58 +1222,6 @@ def paint_shoe(p, fit):
     rgb = rgb * (1 - 0.75 * np.clip((z - (top_z - 0.004)) / 0.004, 0, 1))[:, None]   # the opening (the leg goes into it)
     gloss = np.where(on_sole, 0.3, 0.5 if kind != "sneaker" else 0.28)
     return rgb, gloss
-
-
-def paint_top(p, who, fit):
-    """The department's garment: white (the game tints it), its seams, ribs and pocket a shade darker."""
-    q = mx(p)
-    k = np.ones(len(p))
-    hem, rib = fit["top"].get("hem", 0.99), fit["top"].get("rib", 0.0)
-    if rib:
-        ribs = 0.86 + 0.08 * np.sin(np.arctan2(q[:, 1], q[:, 0]) * 150)
-        k = np.where(q[:, 2] < hem + rib, ribs, k)
-        W, E = J["wrist"], J["elbow"]
-        axis = (W - E) / np.linalg.norm(W - E)
-        cuff = ((q - W) @ axis > -rib) & (q[:, 0] > 0.3)
-        k = np.where(cuff, 0.86 + 0.08 * np.sin((q @ np.cross(axis, (0, 1.0, 0))) * 900), k)
-    if who == "backend":
-        pocket = (np.abs(q[:, 2] - 1.07) < 0.062) & (q[:, 0] < 0.115 - 0.3 * np.abs(q[:, 2] - 1.07)) & (p[:, 1] < 0)
-        edge = pocket & ~((np.abs(q[:, 2] - 1.07) < 0.057) & (q[:, 0] < 0.110 - 0.3 * np.abs(q[:, 2] - 1.07)))
-        k = np.where(edge, 0.62, np.where(pocket, 0.96, k))
-        seam = gauss(q[:, 0], 0.0016) * (p[:, 1] < 0) * (q[:, 2] > 1.14) * (q[:, 2] < 1.46)          # the zip's line
-        k = k * (1 - 0.4 * seam)
-    if who in ("qa", "scientist"):
-        placket = (q[:, 0] < 0.014) & (p[:, 1] < 0) & (q[:, 2] < 1.46)
-        k = np.where(placket & (q[:, 0] > 0.0115), 0.75, k)                                          # the placket's stitched edge
-        button = (np.hypot(q[:, 0], (q[:, 2] - 1.06) % 0.085 - 0.0425) < 0.0055) & (p[:, 1] < 0) & (q[:, 2] < 1.44) & (q[:, 2] > 1.03)
-        k = np.where(button, 0.55, k)
-    if who == "designer":
-        knit = 0.93 + 0.07 * np.sin(q[:, 2] * 700) * np.sin(np.arctan2(q[:, 1], q[:, 0] - 0.0) * 90)   # a chunky knit
-        k = k * knit
-    armhole = gauss(np.linalg.norm(q - np.array((J["shoulder"][0] - 0.012, 0.02, J["shoulder"][2] - 0.01)), axis=1) - 0.078, 0.0018)
-    k = k * (1 - 0.25 * armhole)                                                                     # the sleeve's seam
-    k = k * (0.97 + 0.06 * build.noise(p, 240))
-    gloss = {"backend": 0.10, "designer": 0.08}.get(who, 0.2)
-    return np.repeat(np.clip(k, 0, 1)[:, None], 3, 1), gloss
-
-
-def paint_vest(p):
-    q = mx(p)
-    k = 0.97 + 0.06 * build.noise(p, 240)
-    zipper = (q[:, 0] < 0.008) & (p[:, 1] < 0)
-    k = np.where(zipper, 0.45, k)
-    for z0, w, h in ((1.275, 0.042, 0.042), (1.095, 0.05, 0.05)):                                    # two chest pockets, two hip pockets
-        dx, dz = np.abs(q[:, 0] - 0.088), np.abs(q[:, 2] - z0)
-        box_ = (dx < w) & (dz < h) & (p[:, 1] < 0)
-        edge = box_ & ~((dx < w - 0.004) & (dz < h - 0.004))
-        flap = box_ & (q[:, 2] > z0 + h * 0.45)
-        k = np.where(edge, 0.6, np.where(flap, 0.88, k))
-    hems = gauss(np.abs(clothes_edge(q)), 0.004)
-    return np.repeat(np.clip(k * (1 - 0.2 * hems), 0, 1)[:, None], 3, 1), 0.16
-
-
-def clothes_edge(q):
-    return q[:, 2] - 1.012
 
 
 # --------------------------------------------------------------------------- assembling the game model

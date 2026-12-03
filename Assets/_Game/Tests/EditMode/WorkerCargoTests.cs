@@ -6,80 +6,109 @@ using UnityEngine;
 
 namespace Stealth.Tests
 {
-    /// <summary>The worker's lift: the tray swings down, scoops loot from the floor and brings it up; what it takes and where it stands.</summary>
+    /// <summary>
+    /// The worker's arm: from over the bed it reaches the loot in front, grips it, carries it over the cab into the bed (and
+    /// the other way to leave it); what it takes and where it stands; robbed, it finds out only when it reaches into the bed.
+    /// </summary>
     public class WorkerCargoTests
     {
+        const float Mid = (CargoMotion.DownAt + CargoMotion.UpFrom) / 2f;
+
         [Test]
-        public void TheTrayRestsOverTheCrateAndLandsFlatOnTheFloorInFront()
+        public void TheGripperRestsOverTheBedAndComesDownOnTheLootInFront()
         {
             var rest = CargoMotion.At(0f);
-            Assert.AreEqual(0f, rest.Arm, 1e-4f);
-            Assert.That(Vector3.Distance(rest.Tray, CargoMotion.PinRest), Is.LessThan(1e-4f));
-            Assert.That(CargoMotion.PinRest.y - 0.015f, Is.GreaterThan(1.35f), "rests on top, over the crate (top at 1.35 m)");
-            var down = CargoMotion.At((CargoMotion.DownAt + CargoMotion.UpFrom) / 2f);
-            Assert.AreEqual(CargoMotion.ArmDown, down.Arm, 1e-3f);
-            Assert.AreEqual(CargoMotion.PinOnFloor, down.Tray.y, 1e-3f, "the tray lies on the floor");
-            Assert.AreEqual(CargoMotion.Reach, down.Tray.z, 1e-3f, "where the loot is set down");
+            Assert.That(Vector3.Distance(rest.Hand, CargoMotion.Rest), Is.LessThan(1e-4f));
+            Assert.That(CargoMotion.Rest.z, Is.LessThan(0f), "over the bed, behind the cab");
+            Assert.That(CargoMotion.Rest.y, Is.GreaterThan(CargoMotion.BedSpot.y + 0.3f), "clear of what lies in the bed");
+            var down = CargoMotion.At(Mid);
+            Assert.AreEqual(CargoMotion.FloorHeight + CargoMotion.GripHeight, down.Hand.y, 1e-3f, "the gripper on the thing on the floor");
+            Assert.AreEqual(CargoMotion.StandOff(), down.Hand.z, 1e-3f, "where the loot lies");
+            Assert.That(CargoMotion.StandOff(), Is.GreaterThan(CargoMotion.CabFront + 0.2f), "in front of the truck's nose");
             var end = CargoMotion.At(1f);
-            Assert.AreEqual(0f, end.Arm, 1e-4f, "back at rest");
-            Assert.AreEqual(0f, end.Bow, 1e-4f);
-            Assert.AreEqual(0f, end.Dip, 1e-4f);
+            Assert.That(Vector3.Distance(end.Hand, CargoMotion.Rest), Is.LessThan(1e-3f), "back at rest");
+            Assert.IsFalse(end.Holding);
         }
 
         [Test]
-        public void TheArmsKeepTheirLengthAndTheTrayNeverGoesUnderTheFloor()
+        public void TheArmNeverStretchesPastItsLinksNorGoesThroughTheCab([Values(SwingKind.Pickup, SwingKind.PutDown, SwingKind.Shelve, SwingKind.Lift)] SwingKind k)
         {
-            for (int i = 0; i <= 50; i++)
-            {
-                var p = CargoMotion.At(i / 50f);
-                Assert.AreEqual(CargoMotion.ArmLength, Vector3.Distance(p.Tray, CargoMotion.Hinge), 1e-3f);
-                Assert.That(p.Tray.y, Is.GreaterThanOrEqualTo(CargoMotion.PinOnFloor - 1e-3f), $"t={i / 50f}");
-                Assert.That(p.Arm, Is.InRange(-1e-3f, CargoMotion.ArmDown + 1e-3f));
-            }
+            foreach (float surface in k == SwingKind.Lift ? new[] { 0.45f, 0.75f, CargoMotion.LiftMax } : new[] { CargoMotion.Surface(k) })
+                for (int i = 0; i <= 100; i++)
+                {
+                    float t = i / 100f;
+                    var p = CargoMotion.At(t, k, surface);
+                    Assert.AreEqual(CargoMotion.UpperLength, Vector3.Distance(CargoMotion.Shoulder, p.Elbow), 1e-3f, $"upper link, t={t}");
+                    Assert.AreEqual(CargoMotion.ForeLength, Vector3.Distance(p.Elbow, p.Hand), 1e-3f, $"fore link, t={t}");
+                    Assert.AreEqual(0f, p.Hand.x, 1e-5f, "in the truck's middle plane");
+                    Assert.That(p.Elbow.y, Is.GreaterThanOrEqualTo(Mathf.Min(CargoMotion.Shoulder.y, p.Hand.y) - 1e-3f), $"the elbow bends up, t={t}");
+                    // over the cab the wrist — and the thing hanging under it — clear the roof
+                    if (p.Hand.z > 0.02f && p.Hand.z < CargoMotion.CabFront)
+                        Assert.That(p.Hand.y - (p.Holding ? CargoMotion.GripHeight : 0f), Is.GreaterThan(CargoMotion.CabTop), $"over the cab at t={t} ({k}, {surface})");
+                    Assert.That(p.Grip, Is.InRange(0f, 1f));
+                }
         }
 
         [Test]
-        public void TheLootKeepsStillWhileTheTraySlidesUnderIt()
+        public void TakingTheThingRidesFromWhereItLayIntoTheBed([Values(SwingKind.Pickup, SwingKind.Lift)] SwingKind k)
         {
-            // picking up: the item lies StandOff ahead; the robot rolls Scoop forward while the tray slides under it
-            Assert.AreEqual(CargoMotion.Reach + CargoMotion.Scoop, CargoMotion.StandOff(), 1e-5f);
-            for (int i = 0; i <= 20; i++)
-            {
-                float t = Mathf.Lerp(CargoMotion.DownAt, CargoMotion.UpFrom, i / 20f);
-                float rolled = CargoMotion.Slide(t) * CargoMotion.Scoop;
-                float fromRobot = CargoMotion.StandOff() - rolled;                          // the item, still on the floor
-                Assert.AreEqual(fromRobot, CargoMotion.Reach + CargoMotion.CargoAhead(t, SwingKind.Pickup), 1e-4f, "on the tray where it lay");
-                // setting down: the robot rolls back, the loot stays where the tray put it
-                Assert.AreEqual(CargoMotion.Reach + rolled, CargoMotion.Reach + CargoMotion.CargoAhead(t, SwingKind.PutDown), 1e-4f);
-            }
-            Assert.AreEqual(0f, CargoMotion.Slide(CargoMotion.DownAt), 1e-5f, "no rolling before the tray is down");
-            Assert.AreEqual(1f, CargoMotion.Slide(CargoMotion.UpFrom), 1e-5f, "all rolled before it swings up");
-            Assert.AreEqual(0f, CargoMotion.CargoAhead(CargoMotion.UpFrom, SwingKind.Pickup), 1e-5f, "loaded: in the middle of the tray");
+            float surface = k == SwingKind.Lift ? 0.75f : 0f;
+            Assert.IsFalse(CargoMotion.At(CargoMotion.TouchAt - 0.01f, k, surface).Holding, "not before the gripper closed");
+            var took = CargoMotion.At(CargoMotion.TouchAt, k, surface);
+            Assert.IsTrue(took.Holding);
+            Assert.That(Vector3.Distance(CargoMotion.CargoSpot(took), CargoMotion.Target(k, surface)), Is.LessThan(1e-3f), "it leaves the surface from where it lay");
+            Assert.AreEqual(1f, took.Grip, 1e-3f, "gripped");
+            var stowed = CargoMotion.At(CargoMotion.StowAt - 1e-3f, k, surface);
+            Assert.That(Vector3.Distance(CargoMotion.CargoSpot(stowed), CargoMotion.BedSpot), Is.LessThan(0.02f), "let go on the bed's floor");
+            Assert.AreEqual(CargoMotion.BedSpot, CargoMotion.CargoSpot(CargoMotion.At(1f, k, surface)), "in the bed after");
             Assert.IsTrue(CargoMotion.Touched(CargoMotion.TouchAt - 0.01f, CargoMotion.TouchAt + 0.01f));
             Assert.IsFalse(CargoMotion.Touched(CargoMotion.TouchAt + 0.01f, CargoMotion.TouchAt + 0.02f));
         }
 
         [Test]
-        public void ItShelvesOnTheBottomBoardWithoutHittingTheShelf()
+        public void LeavingTheThingRidesFromTheBedToItsPlace([Values(SwingKind.PutDown, SwingKind.Shelve)] SwingKind k)
         {
-            var k = SwingKind.Shelve;
             float surface = CargoMotion.Surface(k);
-            var on = CargoMotion.At((CargoMotion.DownAt + CargoMotion.UpFrom) / 2f, k);
-            Assert.AreEqual(surface + CargoMotion.Clearance + CargoMotion.TrayHalf, on.Tray.y, 1e-3f, "the tray on the board");
-            // it begins StandOff from the place for the item; the shelf's front is ShelfDepth nearer
-            float shelfFront = CargoMotion.StandOff(k) - CargoMotion.ShelfDepth;
-            for (int i = 0; i <= 40; i++)
+            var grabbed = CargoMotion.At(CargoMotion.GrabAt, k);
+            Assert.IsTrue(grabbed.Holding);
+            Assert.That(Vector3.Distance(CargoMotion.CargoSpot(grabbed), CargoMotion.BedSpot), Is.LessThan(1e-3f), "taken up from the bed's floor");
+            var there = CargoMotion.At(CargoMotion.TouchAt - 1e-3f, k);
+            Assert.IsTrue(there.Holding);
+            Assert.That(Vector3.Distance(CargoMotion.CargoSpot(there), CargoMotion.Target(k, surface)), Is.LessThan(1e-3f), "set on its place");
+            Assert.IsFalse(CargoMotion.At(CargoMotion.TouchAt, k).Holding, "let go: the server makes it a world item here");
+            Assert.AreEqual(surface + CargoMotion.FloorHeight, CargoMotion.Target(k, surface).y, 1e-5f);
+            if (k == SwingKind.PutDown) Assert.AreEqual(CargoMotion.FloorSpot, CargoMotion.Target(k, surface), "where the server spawns it");
+        }
+
+        [Test]
+        public void IntoAShelfTheGripperGoesLevelFromItsFront()
+        {
+            const SwingKind k = SwingKind.Shelve;
+            var target = CargoMotion.Over(CargoMotion.Target(k, CargoMotion.ShelfTop));
+            float shelfFront = target.z - CargoMotion.ShelfDepth;
+            for (int i = 0; i <= 200; i++)
             {
-                float t = i / 40f;
+                float t = i / 200f;
                 var p = CargoMotion.At(t, k);
-                float front = p.Tray.z + 0.2f + CargoMotion.Rolled(t, k);                   // the tray's front edge, from where it began
-                if (p.Tray.y > surface + 0.1f)
-                    Assert.That(front, Is.LessThan(shelfFront), $"t={t}: swinging, the tray stays out of the shelf");
+                if (p.Hand.z <= shelfFront) continue;
+                // past the shelf's front it is level with the board it serves: under the board above
+                Assert.That(p.Hand.y, Is.LessThan(target.y + 0.08f), $"t={t}: over the board, not through the one above");
+                Assert.That(p.Hand.y, Is.GreaterThan(CargoMotion.ShelfTop), $"t={t}: not through the board");
             }
-            Assert.AreEqual(CargoMotion.ShelfScoop, CargoMotion.Rolled(CargoMotion.TouchAt, k), 1e-4f, "rolled all the way in when it leaves the item");
-            Assert.AreEqual(0f, CargoMotion.Rolled(CargoMotion.UpFrom, k), 1e-4f, "and back out before it swings up");
-            Assert.AreEqual(CargoMotion.StandOff(k) - CargoMotion.ShelfScoop, CargoMotion.ReachFor(surface), 1e-4f, "the item ends where it should lie");
             Assert.AreEqual(0.47f, CargoMotion.ShelfTop, 1e-5f, "the furnisher's lowest shelf level");
+            Assert.That(CargoMotion.TimeOf(k, 1f), Is.GreaterThan(CargoMotion.TimeOf(SwingKind.PutDown, 1f)), "a careful reach takes longer");
+        }
+
+        [Test]
+        public void ARobbedWorkerThinksItIsLoadedUntilItReachesIntoItsBed()
+        {
+            short cargo = Detector.EncodeCargo(3, 1);
+            Assert.IsTrue(LootErrands.BelievesLoaded(cargo, false), "loaded");
+            Assert.IsFalse(LootErrands.BelievesLoaded(-1, false), "empty: it looks for loot");
+            Assert.IsTrue(LootErrands.BelievesLoaded(-1, true), "robbed: it drives on to the storage as if loaded");
+            Assert.IsFalse(LootErrands.NoticesTheft(cargo, false));
+            Assert.IsTrue(LootErrands.NoticesTheft(-1, true), "the arm reaches into an empty bed");
+            Assert.IsFalse(LootErrands.NoticesTheft(-1, false), "nothing was taken from it");
         }
 
         [Test]
@@ -114,7 +143,7 @@ namespace Stealth.Tests
             var item = new Vector3(3f, 0.02f, 4f);
             var stop = LootErrands.Approach(robot, item);
             var flat = new Vector3(item.x - stop.x, 0f, item.z - stop.z);
-            Assert.AreEqual(CargoMotion.StandOff(), flat.magnitude, 1e-4f, "the tray lands just behind it");
+            Assert.AreEqual(CargoMotion.StandOff(), flat.magnitude, 1e-4f, "the arm's reach in front of it");
             Assert.AreEqual(robot.y, stop.y, 1e-5f, "stands on its own floor");
             Assert.That(Vector3.Dot(flat.normalized, new Vector3(3f, 0f, 4f).normalized), Is.GreaterThan(0.999f), "comes at it from where it is");
         }

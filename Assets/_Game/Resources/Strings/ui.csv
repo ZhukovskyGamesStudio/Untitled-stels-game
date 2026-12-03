@@ -19,7 +19,8 @@ route.here,Здесь: {0},Here: {0}
 route.board,Все в машину,Everyone in the car
 # Safe
 safe.title,С Е Й Ф,S A F E
-safe.hint,<b>{0}</b> — крутить    <b>{1}</b> / <b>{2}</b> — число    <b>{3}</b> — отойти,<b>{0}</b> turn    <b>{1}</b> / <b>{2}</b> try    <b>{3}</b> leave
+safe.hint,<b>{0}</b> — крутить    <b>{1}</b> — число    <b>{2}</b> / <b>{3}</b> — отойти,<b>{0}</b> turn    <b>{1}</b> try    <b>{2}</b> / <b>{3}</b> leave
+safe.key_enter,ВВОД,ENTER
 # Cheat panel (F4)
 cheats.tab_cheats,Читы,Cheats
 cheats.tab_houses,Локации,Locations
@@ -28,10 +29,13 @@ cheats.tab_car,Машина,Car
 cheats.kill_robots,Выключить всех роботов,Switch off all robots
 cheats.invulnerable,Неуязвимость: {0},Invulnerable: {0}
 cheats.invisible,Невидимость: {0},Invisible: {0}
+cheats.ghost,Призрак (полёт сквозь стены): {0},Ghost (fly through walls): {0}
 cheats.on,ВКЛ,ON
 cheats.off,выкл,off
 cheats.quota,Выполнить квоту,Fill the quota
 cheats.to_hatch,Телепорт к люку,Teleport to hatch
 cheats.reveal_map,Открыть карту,Reveal map
+cheats.showroom,Комната мебели,Furniture room
+cheats.zoo,Комната роботов,Robot room
 cheats.only_interactive,Только интерактивные,Only interactive
 boot.loading,Загрузка…,Loading…

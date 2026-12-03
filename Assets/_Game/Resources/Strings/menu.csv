@@ -74,13 +74,11 @@ look.drag,тяни — повернётся,drag to turn
 look.face,Лицо,Face
 look.whole,Во весь рост,Whole
 look.hair,"Причёска: {0}","Hair: {0}"
-look.hair_own,своя,own
 look.hair_messy,лохматая,messy
 look.hair_crop,короткая,crop
 look.hair_bob,каре,bob
 look.hair_buzz,ёжик,buzz cut
 look.hair_bun,пучок,bun
-look.person,"Шаблон: {0}","Template: {0}"
 look.p_sex,Мужская — женская форма,Male — female form
 look.p_height,Рост,Height
 look.p_shoulders,Плечи,Shoulders
@@ -97,7 +95,6 @@ look.p_nose_w,Ширина носа,Nose width
 look.p_lips,Губы,Lips
 look.p_ear,Уши,Ears
 look.tone,"Цвет волос: {0}","Hair colour: {0}"
-look.tone_own,свой,own
 look.tone_black,чёрный,black
 look.tone_dark,тёмно-русый,dark brown
 look.tone_chestnut,каштановый,chestnut
@@ -109,7 +106,6 @@ look.p_stubble,Щетина,Stubble
 look.p_freckles,Веснушки,Freckles
 look.p_lip_colour,Цвет губ,Lip colour
 look.brow,"Брови: {0}","Brows: {0}"
-look.brow_own,свои,own
 look.brow_straight,прямые,straight
 look.brow_round,дугой,arched
 look.brow_heavy,тяжёлые,heavy
@@ -118,10 +114,41 @@ look.p_eye_tilt,Наклон глаз,Eye tilt
 look.p_eye_open,Разрез: узкий — широкий,Eyes: narrow — wide
 look.p_lid,Нависшее веко,Heavy lids
 look.eyes,"Глаза: {0}","Eyes: {0}"
-look.eyes_own,свои,own
 look.eyes_dark,тёмно-карие,dark brown
 look.eyes_brown,карие,brown
 look.eyes_hazel,ореховые,hazel
 look.eyes_green,зелёные,green
 look.eyes_grey,серые,grey
 look.eyes_blue,голубые,blue
+look.prev,‹,‹
+look.next,›,›
+look.number,"{0} / {1}","{0} / {1}"
+look.char_n,"Персонаж {0}","Character {0}"
+look.new,Новый,New
+look.delete,Удалить,Delete
+look.delete_sure,Точно удалить?,Delete for sure?
+look.w_top,"Верх: {0}","Top: {0}"
+look.w_bottom,"Брюки: {0}","Trousers: {0}"
+look.w_feet,"Обувь: {0}","Shoes: {0}"
+look.w_head,"На голове: {0}","Headwear: {0}"
+look.w_eyes,"Очки: {0}","Glasses: {0}"
+look.w_beard,"Борода: {0}","Beard: {0}"
+look.i_none,нет,none
+look.i_hoodie,толстовка,hoodie
+look.i_shirt,рубашка,shirt
+look.i_vest,жилет,vest
+look.i_jumper,джемпер,jumper
+look.i_jeans,джинсы,jeans
+look.i_slacks,узкие,slim
+look.i_cargo,карго,cargo
+look.i_wide,широкие,wide
+look.i_sneakers,кеды,sneakers
+look.i_flats,туфли,flats
+look.i_boots,ботинки,boots
+look.i_red_sneakers,красные кеды,red sneakers
+look.i_headphones,наушники,headphones
+look.i_torch,фонарь,head torch
+look.i_beret,берет,beret
+look.i_glasses,есть,yes
+look.i_stubble,щетина,stubble
+look.i_beard,борода,beard

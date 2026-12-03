@@ -36,6 +36,19 @@ namespace Stealth.Game
             return true;
         }
 
+        /// <summary>
+        /// Server: the warden hangs a padlock on a shut door that had no lock — it is locked now, until the team hacks it
+        /// open like any padlock. True if it hung one.
+        /// </summary>
+        public bool HangLockServer(AutoDoor door)
+        {
+            if (!m_IsServer || door == null || door.Index < 0 || door.HasLock || door.State.Open || door.Vault || door.Storage || m_BrokenDoors.Contains(door.Index)) return false;
+            if (!m_Opened.Add(OpenKeys.Padlock(door.Index))) return false;
+            m_Opened.Remove(OpenKeys.Door(door.Index));
+            OpenedVersion++;
+            return true;
+        }
+
         /// <summary>Server: the repairman screws a crawl way's grille back on.</summary>
         public void ShutGrilleServer(int index)
         {

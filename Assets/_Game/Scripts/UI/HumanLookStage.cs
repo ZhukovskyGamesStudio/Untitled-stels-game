@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Stealth.UI
 {
     /// <summary>
-    /// The character editor's stage (prefab UI/LookStage, put far from everything while the editor is open): a
-    /// department's person on a spot, dressed and painted as in a game, the player's look on it, standing in its Idle,
+    /// The character editor's stage (prefab UI/LookStage, put far from everything while the editor is open): the template
+    /// person on a spot, in the character's outfit and painted as in a game, the player's look on it, standing in its Idle,
     /// turned by dragging the picture; its camera draws into the render texture the editor page shows.
     /// </summary>
     [DefaultExecutionOrder(100)] // (after HumanRig's LateUpdate: the feet are on the floor, the head where it will be drawn)
@@ -54,7 +54,14 @@ namespace Stealth.UI
         /// <summary>The department's person on the stage now (what an untouched look wears).</summary>
         public HumanLook Preset => m_Rig != null ? m_Rig.PresetLook : default;
 
-        /// <summary>The person of a department (made anew only when it changes) with the look on it.</summary>
+        /// <summary>The preset's hair and eye colours (an untouched look's: the editor writes them out as choices).</summary>
+        public Color PresetHair => m_Rig != null ? m_Rig.PresetHairColour : Color.black;
+        public Color PresetIris => m_Rig != null ? m_Rig.PresetIrisColour : Color.black;
+
+        /// <summary>The template person's own outfit (what an untouched slot of the look wears).</summary>
+        public System.Collections.Generic.IReadOnlyList<string> Template => VisualStyles.OutfitFor(m_Department);
+
+        /// <summary>The person of a department (made anew only when it changes) with the look and its outfit on it.</summary>
         public void Show(Department department, HumanLook look)
         {
             if (department != m_Department || m_Rig == null)
@@ -71,14 +78,17 @@ namespace Stealth.UI
                 var go = Instantiate(prefab, Spot);
                 go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
                 m_Rig = go.GetComponent<HumanRig>();
-                if (go.TryGetComponent<HumanWardrobe>(out var wardrobe)) wardrobe.Dress(VisualStyles.OutfitFor(department), VisualStyles.Wardrobe);
-                PlayerLooks.Paint(go.transform, 0, department);
                 if (m_Rig != null && m_Rig.Animator != null) m_Rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
             if (m_Rig != null)
             {
                 var worn = HumanLookRules.Resolve(look, m_Rig.PresetLook);
-                if (m_Rig.TryGetComponent<HumanWardrobe>(out var wardrobe)) wardrobe.WearHair(HumanLookRules.HairItem(worn), VisualStyles.Wardrobe);
+                if (m_Rig.TryGetComponent<HumanWardrobe>(out var wardrobe))
+                {
+                    wardrobe.Dress(HumanLookRules.Outfit(look, Template), VisualStyles.Wardrobe);
+                    wardrobe.WearHair(HumanLookRules.HairItem(worn), VisualStyles.Wardrobe);
+                }
+                PlayerLooks.Paint(m_Rig.transform, 0, PlayerLooks.ClothesColor(wardrobe != null ? wardrobe.ItemIn("top") : HumanLookRules.WornIn(look, 0, Template)));
                 m_Rig.ApplyLook(worn);
             }
             Aim();

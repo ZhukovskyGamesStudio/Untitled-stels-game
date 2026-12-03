@@ -68,7 +68,7 @@ namespace Stealth.UI
         public RectTransform HandItems;
         public Text HandLabel;
 
-        enum DragSource { None, Inventory, World, Stash, Cargo, Bench, Shelf }
+        enum DragSource { None, Inventory, World, Stash, Cargo, Bench, Shelf, Robot }
         enum Target { None, Backpack, Stash, Sell, Hand, Belt, Bench, Combine, Info, Shelf }
 
         DragSource m_Source;
@@ -80,6 +80,8 @@ namespace Stealth.UI
         Vector2Int m_GrabCell;
         WorldItem m_Hover, m_Highlighted;
         Vehicles.CargoPiece m_HoverCargo;
+        /// <summary>A worker whose bed's thing is under the crosshair / cursor (it lies there like on a shelf), and the one dragged from.</summary>
+        Enemies.RobotController m_HoverRobot, m_DragRobot;
         Vehicles.CargoItem m_DragCargo;
         float m_FullUntil = -1f;
         string m_Tooltip;
@@ -239,6 +241,7 @@ namespace Stealth.UI
                 var look = new Ray(me.Camera.transform.position, me.Camera.transform.forward);
                 m_Hover = RaycastWorldItem(me, look);
                 m_HoverCargo = m_Hover == null ? RaycastCargo(me, look) : null;
+                m_HoverRobot = m_Hover == null && m_HoverCargo == null ? RaycastRobotCargo(me, look) : null;
                 // Grab it: the camera freezes and the cursor appears until the button is released.
                 if (m_Hover != null && mouse.leftButton.wasPressedThisFrame)
                 {
@@ -250,6 +253,11 @@ namespace Stealth.UI
                     BeginCargoDrag(m_HoverCargo);
                     PlayerController.HoldCursor = true;
                 }
+                else if (m_HoverRobot != null && mouse.leftButton.wasPressedThisFrame)
+                {
+                    BeginRobotDrag(m_HoverRobot);
+                    PlayerController.HoldCursor = true;
+                }
                 return;
             }
 
@@ -257,6 +265,7 @@ namespace Stealth.UI
             var over = MouseTarget(me, out var cell);
             m_Hover = over != Target.None ? null : RaycastWorldItem(me, mouseRay);
             m_HoverCargo = over != Target.None || m_Hover != null ? null : RaycastCargo(me, mouseRay);
+            m_HoverRobot = over != Target.None || m_Hover != null || m_HoverCargo != null ? null : RaycastRobotCargo(me, mouseRay);
 
             if (m_Source == DragSource.None)
             {
@@ -267,6 +276,7 @@ namespace Stealth.UI
             if (m_Source == DragSource.World && (m_DragWorld == null || !m_DragWorld.isActiveAndEnabled)) { CancelDrag(); return; }
             if (m_Source == DragSource.Stash && (Stash == null || Stash.IndexOf(m_DragStashed) < 0)) { CancelDrag(); return; }
             if (m_Source == DragSource.Cargo && !InBed(m_DragCargo)) { CancelDrag(); return; }
+            if (m_Source == DragSource.Robot && (m_DragRobot == null || !m_DragRobot.GivesCargo)) { CancelDrag(); return; }
             if (m_Source == DragSource.Bench && (BenchStash == null || BenchStash.IndexOf(m_DragBenched) < 0)) { CancelDrag(); return; }
             if (m_Source == DragSource.Shelf && !ShelvedStillThere(me)) { CancelDrag(); return; }
 
@@ -350,6 +360,12 @@ namespace Stealth.UI
                 m_Tooltip = ItemCatalog.Describe(m_HoverCargo.Item.Shape, m_HoverCargo.Item.Color);
                 if (press) BeginCargoDrag(m_HoverCargo);
             }
+            else if (m_HoverRobot != null)
+            {
+                var (shape, color) = Enemies.Detector.DecodeCargo(m_HoverRobot.Cargo);
+                m_Tooltip = ItemCatalog.Describe(shape, color);
+                if (press) BeginRobotDrag(m_HoverRobot);
+            }
         }
 
         void StartShape(InventoryEntry e, Vector2Int cell)
@@ -375,6 +391,34 @@ namespace Stealth.UI
             m_DragShape = piece.Item.Shape; m_DragColor = piece.Item.Color; m_DragRot = 0;
             m_GrabCell = Vector2Int.zero;
             m_DragTravel = 0f;
+        }
+
+        void BeginRobotDrag(Enemies.RobotController robot)
+        {
+            var (shape, color) = Enemies.Detector.DecodeCargo(robot.Cargo);
+            m_Source = DragSource.Robot;
+            m_DragRobot = robot;
+            m_DragShape = shape; m_DragColor = color; m_DragRot = 0;
+            m_GrabCell = Vector2Int.zero;
+            m_DragTravel = 0f;
+        }
+
+        /// <summary>A worker's bed's thing nearest to the ray (within the hands' reach and a small aim radius), or null.</summary>
+        static Enemies.RobotController RaycastRobotCargo(PlayerController me, Ray ray)
+        {
+            const float aim = 0.22f;
+            Enemies.RobotController best = null;
+            float bestMiss = float.MaxValue;
+            foreach (var robot in Enemies.RobotController.Robots)
+            {
+                if (robot == null || !robot.GivesCargo) continue;
+                var v = robot.CargoPoint - ray.origin;
+                float along = Vector3.Dot(v, ray.direction);
+                if (along <= 0f || along > PlayerInventory.ReachDistance + 0.5f) continue;
+                float miss = (v - ray.direction * along).magnitude;
+                if (miss < aim && miss < bestMiss) { best = robot; bestMiss = miss; }
+            }
+            return best;
         }
 
         static bool InBed(Vehicles.CargoItem item)
@@ -439,6 +483,7 @@ namespace Stealth.UI
                     // from outside (the floor, the car's bed, the stash): the held thing makes way on the server
                     if (m_Source == DragSource.World) Take(inv, PlayerInventory.HandX, 0, 0);
                     else if (m_Source == DragSource.Cargo) { inv.RequestTakeCargo(m_DragCargo, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Robot) { inv.RequestTakeRobotCargo(m_DragRobot, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Source == DragSource.Stash) { inv.RequestUnstash(m_DragStashed, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Source == DragSource.Bench) { inv.RequestUnbench(m_DragBenched, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Source == DragSource.Shelf) UnshelfTo(inv, PlayerInventory.HandX, 0, 0);
@@ -453,6 +498,7 @@ namespace Stealth.UI
                     else if (m_Source == DragSource.Inventory && inv.CanPlace(m_DragShape, rot, x, y, m_DragIndex)) { inv.RequestMove(m_DragIndex, x, y, rot); Sfx.Ui(bank?.Click, 0.5f); }
                     else if (m_Source == DragSource.Stash && inv.CanPlace(m_DragShape, rot, x, y)) { inv.RequestUnstash(m_DragStashed, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Source == DragSource.Cargo && inv.CanPlace(m_DragShape, rot, x, y)) { inv.RequestTakeCargo(m_DragCargo, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Robot && inv.CanPlace(m_DragShape, rot, x, y)) { inv.RequestTakeRobotCargo(m_DragRobot, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Source == DragSource.Bench && inv.CanPlace(m_DragShape, rot, x, y)) { inv.RequestUnbench(m_DragBenched, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Source == DragSource.Shelf && inv.CanPlace(m_DragShape, rot, x, y)) UnshelfTo(inv, x, y, rot);
                     return;
@@ -498,6 +544,12 @@ namespace Stealth.UI
             else if (m_Source == DragSource.Cargo)
             {
                 if (inv.FindSpot(m_DragShape, out var cx, out var cy, out var cr)) { inv.RequestTakeCargo(m_DragCargo, cx, cy, cr); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                else m_FullUntil = Time.time + 1.5f;
+            }
+            // a worker's bed's thing let go anywhere but a cell: into the first free spot, like a thing off a shelf
+            else if (m_Source == DragSource.Robot)
+            {
+                if (inv.FindSpot(m_DragShape, out var rx, out var ry, out var rr)) { inv.RequestTakeRobotCargo(m_DragRobot, rx, ry, rr); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                 else m_FullUntil = Time.time + 1.5f;
             }
             // from the team stash straight onto the floor, the same way as from the backpack
@@ -574,6 +626,7 @@ namespace Stealth.UI
             m_Source = DragSource.None;
             m_DragIndex = -1;
             m_DragWorld = null;
+            m_DragRobot = null;
             PlayerController.HoldCursor = false;
         }
 

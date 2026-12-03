@@ -18,7 +18,7 @@ namespace Stealth.Player
 
         GameObject m_RigPrefab;
         HumanRig m_Rig;
-        /// <summary>The department the model and the rig are dressed as now (<see cref="Department"/> follows the class).</summary>
+        /// <summary>The template person the model and the rig are now (<see cref="Person"/> follows the look).</summary>
         Department m_LookDepartment = (Department)(-1);
 
         /// <summary>
@@ -47,7 +47,7 @@ namespace Stealth.Player
             var look = HumanLookRules.Load(saved);
             if (look.Equals(Look)) return;
             Look = look;
-            DressHair();
+            DressOutfit(); // (another template person: UpdateRig swaps the rig and dresses the new one)
             if (m_Rig != null) m_Rig.ApplyLook(ShownLook);
         }
 
@@ -55,6 +55,21 @@ namespace Stealth.Player
         void DressHair()
         {
             if (m_Wardrobe != null && m_Rig != null) m_Wardrobe.WearHair(HumanLookRules.HairItem(HumanLookRules.Resolve(Look, m_Rig.PresetLook)), VisualStyles.Wardrobe);
+        }
+
+        /// <summary>What the look wears: its picks over the template person's own outfit (HumanLookRules.Outfit).</summary>
+        List<string> Outfit => HumanLookRules.Outfit(Look, VisualStyles.OutfitFor(m_LookDepartment));
+
+        /// <summary>The clothes' colour: the top's (worn on the rig, or the look's pick).</summary>
+        Color Clothes => PlayerLooks.ClothesColor(m_Wardrobe != null ? m_Wardrobe.ItemIn("top") : HumanLookRules.WornIn(Look, 0, VisualStyles.OutfitFor(Person)));
+
+        /// <summary>The look's outfit and hairstyle on the rig; boots carried go on again after it.</summary>
+        void DressOutfit()
+        {
+            if (m_Wardrobe == null || m_Rig == null) return;
+            m_Wardrobe.Dress(Outfit, VisualStyles.Wardrobe);
+            DressHair();
+            m_BootsWorn = -1;
         }
 
         /// <summary>
@@ -73,11 +88,28 @@ namespace Stealth.Player
             }
         }
 
+        /// <summary>
+        /// Owner, the start screen: come as the previous / next of the saved characters (<see cref="HumanRoster"/>; the choice is
+        /// saved — the next game starts with it). The figure changes at once; the wire takes the new look. False: fewer than two.
+        /// </summary>
+        public bool StepOwnCharacter(int by)
+        {
+            if (!IsOwner) return false;
+            var roster = HumanLookPrefs.LoadRoster();
+            if (roster.Count < 2) return false;
+            roster.Step(by);
+            HumanLookPrefs.Save(roster);
+            Look = roster.CurrentLook;
+            DressOutfit();
+            if (m_Rig != null) m_Rig.ApplyLook(ShownLook);
+            return true;
+        }
+
         /// <summary>Owner: the person from the profile (on spawning; the editor is in the main menu, before any game).</summary>
         void LoadOwnLook()
         {
             Look = HumanLookPrefs.Load();
-            DressHair();
+            DressOutfit();
             if (m_Rig != null) m_Rig.ApplyLook(ShownLook);
         }
 
@@ -90,12 +122,8 @@ namespace Stealth.Player
         /// </summary>
         void UpdateRig()
         {
-            // a class picked on the start screen dresses the player anew
-            if (Department != m_LookDepartment)
-            {
-                ApplyColor();
-                if (m_Rig != null) PlayerLooks.Paint(m_Rig.transform, PlayerLooks.SlotOf(ClientId), m_LookDepartment);
-            }
+            // another template person (the look came over the wire): its rig in place of this one
+            if (Person != m_LookDepartment) ApplyColor();
             var prefab = VisualStyles.PlayerRigFor(m_LookDepartment);
             if (prefab != m_RigPrefab)
             {
@@ -110,19 +138,20 @@ namespace Stealth.Player
                     var go = Instantiate(prefab, Model.parent);
                     go.transform.SetLocalPositionAndRotation(Model.localPosition, Quaternion.identity);
                     m_Rig = go.GetComponent<HumanRig>();
-                    // the department's outfit (the person's own unless the config dresses them otherwise); later swaps repaint
+                    // the look's outfit (its picks over the template person's own); later swaps repaint
                     m_BootsWorn = -1;
+                    m_Wardrobe = null;
                     if (go.TryGetComponent<HumanWardrobe>(out var wardrobe))
                     {
                         m_Wardrobe = wardrobe;
-                        wardrobe.Dress(VisualStyles.OutfitFor(m_LookDepartment), VisualStyles.Wardrobe);
-                        DressHair();
+                        DressOutfit();
                         wardrobe.Changed += DressRig;
                     }
                     DressRig();
                 }
             }
             UpdateBodyPose();
+            ShowDial(); // (the safe's dial turns without a rig too)
             if (!IsOwner) UpdateOwnLook(); // (watched through its eyes or not: the plain model too)
             if (m_Rig == null) return;
             UpdateBootsWorn();
@@ -141,9 +170,42 @@ namespace Stealth.Player
             var watcher = WatchedHere && SeatIndex < 0 ? Local.Camera : null;
             m_Rig.Eyes = inside && Camera != null ? Camera.transform : watcher != null ? watcher.transform : null;
             bool torch = ViewFlashlight != null && ViewFlashlight.activeSelf;
-            m_Rig.Grip = !inside ? null : holding ? held : torch ? ViewFlashlight.transform : null;
+            // One way for every eye: the thing hangs before the holder's eyes and his right hand takes it there by its
+            // grip — in his own view (the anchor under the camera) and in everyone else's (the rig puts the anchor before
+            // its own head the same way: HumanRig.PlaceHeld). A thing without a grip: the old fist, carried before the chest.
+            var grip = holding && Grips != null && m_HeldModel != null ? Grips.Of(m_HeldShape) : null;
+            m_Rig.Hold = grip;
+            m_Rig.HoldLeft = null;
+            m_Rig.Grip = inside ? holding ? held : torch ? ViewFlashlight.transform : null : grip != null ? held : null;
+            AnchorNow(out m_Rig.HeldAt, out m_Rig.HeldTurn);
+            // hacking a robot or a sensor with the keyboard in the hand: the other hand types on it (a door, a lock, a
+            // grille worked with the keyboard in hand is not typed at)
+            m_Rig.Types = grip != null && Pose == BodyPose.Work && m_HeldShape is Items.ItemCatalog.Keyboard or Items.ItemCatalog.ProKeyboard && WorksOnDevice();
+            m_Rig.TypeOn = HeldThing != null ? HeldThing.transform : null;
+            m_Rig.TypeBox = m_HeldShape >= 0 ? ModelBounds(m_HeldShape) : default;
+            m_Rig.TypeHand = Grips != null ? Grips.Typing : null;
+            // the shelter map: open in both of the body's own hands (its sheet is the frame both grips are in)
+            var map = HeldMap != null && HeldMap.activeSelf && Grips != null && Grips.Map(false) != null ? HeldMap.transform : null;
+            if (map != null)
+            {
+                holding = true;
+                m_Rig.Held = inside ? null : map;
+                m_Rig.Grip = map;
+                m_Rig.Hold = Grips.Map(false);
+                m_Rig.HoldLeft = Grips.Map(true);
+                m_Rig.HeldAt = HeldGripRules.MapFromEyes;
+                m_Rig.HeldTurn = Quaternion.identity;
+            }
+            if (HeldMap != null && m_MapHandsHidden != (Grips != null && Grips.Map(false) != null))
+            {
+                // (the map's own plain hands and sleeves step aside for the body's)
+                m_MapHandsHidden = !m_MapHandsHidden;
+                foreach (var r in HeldMap.GetComponentsInChildren<Renderer>(true))
+                    if (r.name.StartsWith("AccentHand") || r.name.StartsWith("AccentSleeve")) r.enabled = !m_MapHandsHidden;
+            }
             HoldTheWheel();
             HoldTheLadder();
+            m_Rig.Wrapped = Downed && Captive == CaptiveKind.Cocoon;
             m_Rig.Pose(speed, Crouching, Downed, IsOwner ? Motor.Pitch : LookPitch, SeatIndex >= 0, Pose, m_ClimbSpeed, holding || (inside && torch), ShownLookYaw);
         }
 
@@ -204,10 +266,27 @@ namespace Stealth.Player
                 else m_Wardrobe.WearOwn(slot); // (the person whose own shoes are the boots)
                 return;
             }
-            var outfit = VisualStyles.OutfitFor(m_LookDepartment);
-            if (outfit != null && outfit.Count > 0) m_Wardrobe.Dress(outfit, VisualStyles.Wardrobe);
-            else m_Wardrobe.WearOwn(slot);
+            m_Wardrobe.Dress(Outfit, VisualStyles.Wardrobe);
             DressHair();
+        }
+
+        /// <summary>
+        /// At work on a robot or a sensor (the keyboard is typed at only then): the owner knows his target; everyone else
+        /// sees a robot or a device within hacking reach before the body (what is worked on is not on the wire).
+        /// </summary>
+        bool WorksOnDevice()
+        {
+            if (IsOwner) return HackTarget is Enemies.Detector;
+            float reach = HackReach + 0.6f;
+            foreach (var d in Enemies.Detector.All)
+            {
+                if (d == null) continue;
+                var to = d.transform.position - transform.position;
+                float vertical = Mathf.Abs(to.y);
+                to.y = 0f;
+                if (to.magnitude <= reach && vertical < 3.2f && (to.sqrMagnitude < 0.25f || Vector3.Dot(to.normalized, transform.forward) > 0.2f)) return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -218,8 +297,9 @@ namespace Stealth.Player
         void DressRig()
         {
             if (m_Rig == null) return;
+            WidenBounds();
             m_Rig.ApplyLook(ShownLook);                                        // (the new renderers take the person's shapes too)
-            PlayerLooks.Paint(m_Rig.transform, PlayerLooks.SlotOf(ClientId), m_LookDepartment);
+            PlayerLooks.Paint(m_Rig.transform, PlayerLooks.SlotOf(ClientId), Clothes);
             if (!IsOwner)
             {
                 if (m_OwnLook != -1) m_OwnLook = -2; // looked out of here once: the new renderers are drawn anew
@@ -232,6 +312,28 @@ namespace Stealth.Player
         }
 
         int m_OwnLook = -1;
+
+        /// <summary>How much every skinned part's box grows each way, metres (<see cref="WidenBounds"/>).</summary>
+        const float BoundsReach = 0.6f;
+        readonly HashSet<SkinnedMeshRenderer> m_Widened = new();
+
+        /// <summary>
+        /// Every skinned part of the rig gets a box wide enough for the arms wherever they reach. The boxes are the bind
+        /// pose's round the hips; an arm held out before the eyes (the owner's body hangs behind them) or on the wheel left
+        /// its sleeve outside the box, and the sleeve was culled whenever the hips' box was out of view — the arm went bare
+        /// at some turns of the camera. Once per renderer (a wardrobe swap brings new ones).
+        /// </summary>
+        void WidenBounds()
+        {
+            foreach (var r in m_Rig.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (!m_Widened.Add(r)) continue;
+                var b = r.localBounds;
+                b.Expand(2f * BoundsReach);
+                r.localBounds = b;
+            }
+        }
+        bool m_MapHandsHidden;
 
         /// <summary>
         /// How the body is drawn for whoever looks out of it now — its owner, or a knocked-out teammate watching through
@@ -312,8 +414,9 @@ namespace Stealth.Player
             if (HumanMath.Growing(hold.x, m_HoldWas.x) || HumanMath.Growing(hold.y, m_HoldWas.y) || HumanMath.Growing(hold.z, m_HoldWas.z)
                 || HumanMath.Growing(hold.w, m_HoldWas.w)) m_WorkingUntil = Time.time + 0.2f;
             m_HoldWas = hold;
-            bool atTerminal = UsingTerminal != null || Cracking != null || AtConsole != null;
-            Pose = Downed ? BodyPose.None : HumanMath.PoseOf(Climbing, atTerminal, Time.time < m_WorkingUntil);
+            // (at a safe's dial the body crouches before it, the right hand on the knob: HumanRig.HoldDial — no take of its own)
+            bool atTerminal = UsingTerminal != null || (Cracking != null && CrackingSafe == null) || AtConsole != null;
+            Pose = Downed ? BodyPose.None : HumanMath.PoseOf(Climbing, atTerminal, Time.time < m_WorkingUntil, Tearing && Netted);
         }
 
         bool m_BodyShown;

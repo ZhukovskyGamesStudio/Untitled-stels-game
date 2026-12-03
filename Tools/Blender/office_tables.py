@@ -11,7 +11,8 @@ Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, 
 footprint (Furnisher.Foot; Unity mirrors X). Object names are material roles: Body (the piece's wood or laminate),
 Accent… (steel, plastic, rubber, another laminate: a part of another material has a name of its own for
 AssetBuilder.Surfaces.PartSurfaces), Trim… (bright steel, leather), Eye (a screen's glass, a lamp's glow), Keys (keyboard.py).
-Moving parts: the executive desk's BodyDrawer0..5 (Items.Storage slides them; AccentPullDrawer{n} rides on drawer n).
+Moving parts: the executive desk's BodyDrawer0..5 (Items.Storage slides them; AccentPullDrawer{n} rides on drawer n), the
+reception desk's BodyDrawer0..2 (they face the receptionist, the model's +Y: Items.Storage.OpensBack).
 The models used to be made by generate_models.py (meeting table, reception desk) and rooms2_work.py (conference table,
 executive desk); the heights things lie on are kept (Furnisher's item spots).
 """
@@ -231,9 +232,9 @@ def model_reception_desk():
     shows first — between two 40 mm end panels with soft edges standing 2 cm proud of it; a 41 mm pale solid-surface transaction ledge
     at 1.26..1.30 (as before) with a rounded front edge, overhanging the slats 8 cm (its deep shadow line) and floating
     18 mm over the front's cap on satin-steel stand-offs; a dark plinth set 5 cm back under the slats. Behind: a pale
-    laminate work top at 0.918 (as before: the office desk's), a fixed three-drawer pedestal under it, a pale lining
-    under the ledge's back edge on three steel brackets; on the work top a monitor and a keyboard facing the
-    receptionist, a desk phone. What reads at 3–5 m: the rhythm of the slats, the bright ledge and its shadow, the dark
+    laminate work top at 0.918 (as before: the office desk's), a three-drawer pedestal under it (a hollow carcass, the
+    drawers open towards the receptionist), a pale lining under the ledge's back edge on three steel brackets; on the
+    work top a monitor facing the receptionist and a desk phone (no keyboard: one baked in looked like the hacker's). What reads at 3–5 m: the rhythm of the slats, the bright ledge and its shadow, the dark
     gap at the floor, the end panels framing it all."""
     W = 2.4                                         # between the end panels' outer faces
     xe = W / 2 - 0.04                               # the end panels' inner faces (1.16)
@@ -276,14 +277,22 @@ def model_reception_desk():
     # the work top: 30 mm pale laminate between the end panels (2 mm into them), from the lining to 3 cm short of their back
     wt_y0, wt_y1 = lin_y1 - 0.003, 0.37
     worktop = [s.rbox((2 * xe + 0.004, wt_y1 - wt_y0, 0.03), (0, (wt_y0 + wt_y1) / 2, top_z - 0.015), r=0.004, seg=2)]
-    # the fixed pedestal under it at Blender -X: a carcass, three fronts with 4 mm gaps, a lip pull each
+    # the pedestal under it at Blender -X, its front to the receptionist (+Y): a hollow carcass (built facing -Y, then
+    # mirrored), three drawers with 4 mm gaps (BodyDrawer0 bottom .. 2 top: a box behind each front), a lip pull each
     px, pw, p_front = -0.84, 0.42, 0.33
-    ped = [s.rbox((pw, 0.56, top_z - 0.03 - 0.108 + 0.004), (px, p_front - 0.28, 0.108 + (top_z - 0.03 - 0.108) / 2 - 0.001), r=0.004, seg=2)]
-    fronts = [(0.115, 0.43), (0.434, 0.66), (0.664, top_z - 0.034)]
-    for z0, z1 in fronts:
-        ped.append(s.rbox((pw - 0.006, 0.02, z1 - z0), (px, p_front + 0.008, (z0 + z1) / 2), r=0.003, seg=2))
+
+    def to_back(bms):
+        for bm in bms:
+            s.place(bm, scale=(1, -1, 1))
+        return bms
+    ped = to_back(s.cupboard(px - pw / 2, px + pw / 2, -p_front, -p_front + 0.56, 0.108, top_z - 0.026, t=0.018, r=0.003))
+    fronts = [(0.115, 0.43, 0.26), (0.434, 0.66, 0.17), (0.664, top_z - 0.034, 0.12)]
+    for k, (z0, z1, h) in enumerate(fronts):
+        front = s.rbox((pw - 0.006, 0.02, z1 - z0), (px, p_front + 0.008, (z0 + z1) / 2), r=0.003, seg=2)
+        tray = to_back(s.tray(px - pw / 2 + 0.024, px + pw / 2 - 0.024, -p_front, -p_front + 0.5, z0 + 0.016, h, t=0.012, r=0.0))
+        parts[f"BodyDrawer{k}"] = [front] + tray
+        parts[f"AccentPullDrawer{k}"] = [s.rbox((0.2, 0.03, 0.012), (px, p_front + 0.018 + 0.012, z1 - 0.008), r=0.003, seg=1)]
     parts["AccentTop"] = worktop + lining + ped
-    pulls = [s.rbox((0.2, 0.03, 0.012), (px, p_front + 0.018 + 0.012, z1 - 0.008), r=0.003, seg=1) for _, z1 in fronts]
     # the monitor (facing the receptionist at +Y), its cable down behind the work top
     housing, glass = monitor(0.4, 0.15, top_z, 0.55, 0.32, lift=0.1, facing=1)
     parts["AccentMonitor"] = housing
@@ -293,19 +302,8 @@ def model_reception_desk():
     phone = [s.rbox((0.2, 0.19, 0.05), (ph_x, ph_y, top_z + 0.022), r=0.012, seg=2, taper=(1.0, 0.7)),
              s.rbox((0.055, 0.2, 0.035), (ph_x - 0.06, ph_y - 0.005, top_z + 0.058), r=0.016, seg=2)]
     parts["AccentPhone"] = phone
-    parts["AccentPull"] = pulls
     for name, bms in parts.items():
         s.part(name, bms)
-    # the keyboard faces the receptionist: made in its own frame, then turned as an object and the turn applied
-    # (keyboard.add's own yaw turned the mesh but left one closed piece inside out for the gate)
-    import bpy
-    keys = keyboard.add("Keys", (0, 0, 0), light=False, mouse=0.0)
-    keys.rotation_euler = (0, 0, math.pi)
-    keys.location = (0.4, 0.27, top_z)
-    bpy.ops.object.select_all(action="DESELECT")
-    keys.select_set(True)
-    bpy.context.view_layer.objects.active = keys
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=False)
     shapebake.detail("reception_desk", [], waves=0.0)
     return export("reception_desk")
 

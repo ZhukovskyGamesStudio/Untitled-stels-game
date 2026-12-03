@@ -40,7 +40,7 @@ namespace Stealth.EditorTools
             // (2026-11-29, skill designed-model "scan or our own": static pieces — a modern office clock, a warehouse hand truck.
             // Fetched but not used: metal_stool_01 — bar stools repeat, they are designed; side_table_01 — ours carries a
             // lamp; barrel_03 — the drums stand in groups; ceramic_vase_01 — ours is tinted per shelf)
-            ["wall_clock"] = "wall_clock", ["hand_truck"] = "hand_truck",
+            ["hand_truck"] = "hand_truck", // (not the clock any more: its hands were baked in — ours go, ClockHands)
             // (not the street's rusted trash can, the chipped desk lamp and the scuffed bookshelf: the style's own stand there)
         };
 

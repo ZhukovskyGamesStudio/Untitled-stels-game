@@ -28,6 +28,9 @@ namespace Stealth.Player
         public bool InGoo { get; private set; }
         public bool InSmoke { get; private set; }
 
+        /// <summary>Owner: holding E in the net this frame - the body struggles (<see cref="BodyPose.Struggle"/>, seen by all).</summary>
+        public bool Tearing { get; private set; }
+
         AilmentSettings m_Ailments = new();
         float m_Struggle, m_NettedAt;
 
@@ -59,7 +62,8 @@ namespace Stealth.Player
                 input.Jump = false;
                 input.Sprint = false;
             }
-            if (Netted && !Downed && !GameMenu.IsOpen && Controls.Held(GameAction.Interact))
+            Tearing = Netted && !Downed && !GameMenu.IsOpen && Controls.Held(GameAction.Interact);
+            if (Tearing)
             {
                 m_Struggle += Time.deltaTime;
                 if (m_Struggle >= m_Ailments.NetHoldTime)

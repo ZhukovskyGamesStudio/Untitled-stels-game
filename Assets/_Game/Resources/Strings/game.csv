@@ -18,7 +18,6 @@ banner.cheat_robots_off,Все роботы выключены,All robots off
 banner.team_quota,Игроков: {0} · квота {1},Players: {0} · quota {1}
 banner.run_over,Забег окончен · итог {0} очк.,Run over · total {0} pts
 banner.danger_red,Здание бросает в бой худших,The house sends in its worst
-banner.armed_guard,В здание вошёл охранник с оружием — пора уходить,An armed guard has come in — time to leave
 banner.came_round,Вы пришли в себя. Осталось раз: {0},You came round. Times left: {0}
 banner.left_behind,Оставили лежать: {0} · топлива на {1}% больше,Left behind: {0} · {1}% more fuel
 banner.hatch_lost,Пропало из люка входа: {0},Lost from the entry hatch: {0}
@@ -31,7 +30,6 @@ banner.bot_exit_unknown,Сначала найдите комнату выход�
 banner.bot_no_way,{=name.raccoon.dat} туда не пробраться,{=name.raccoon} can't get there
 banner.bot_unsafe,{=name.raccoon} ждёт в вентиляции: внизу охрана,{=name.raccoon} waits in the vent: there are guards below
 banner.bot_left,{=name.raccoon} вывез груз через люк выхода,{=name.raccoon} took the load out through the exit hatch
-banner.safe,{0} вскрыл сейф · {1} очк.,{0} cracked a safe · {1} pts
 banner.healed,{0}: здоровье {1},{0}: health {1}
 banner.car_upgraded,{0}: {1} — уровень {2},{0}: {1} — level {2}
 banner.stun,{0}: оглушитель · {1} с,{0}: stunner · {1} s

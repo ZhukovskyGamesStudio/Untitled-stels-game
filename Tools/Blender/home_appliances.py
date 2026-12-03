@@ -14,13 +14,15 @@ the coffee machine: on their own bottom, they stand on a worktop) in the middle 
 Unity mirrors X). Object names are material roles: Body (the painted / enamelled shell), Accentâ€¦ (a part of another
 real material has a name of its own for AssetBuilder.Surfaces.PartSurfaces), Trim (the dishwasher's worktop), Eye (a
 display: the game puts the machine's picture on it â€” ScreenLooks; every Eye is the old model's, unchanged). Only the
-dishwasher opens: its front pulls out like a drawer (BodyDrawer0) and what rides on it ends in Drawer0.
+dishwasher, the washing machine and the microwave open: the dishwasher's front pulls out like a drawer (BodyDrawer0),
+the other two swing their doors (BodyDoorR0); what rides on a moving part ends in its name (Drawer0, Door0).
 """
 import math
 import os
 import sys
 
-from mathutils import Vector
+import bmesh
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generate_models as g  # noqa: E402  (out_dir from the first argument after --)
@@ -139,7 +141,22 @@ def model_washing_machine():
     sockets = [(0.22, 0.78, 0.019), (-0.22, 0.7, 0.023), (-0.2, 0.62, 0.02), (0.2, 0.62, 0.02), (0.0, 0.2, 0.02)]
     shell = s.boolean(shell, merge([s.rcyl(r, 0.02, (x, back, z), axis="Y", seg=16, r=0.0) for x, z, r in sockets]),
                       "DIFFERENCE")
+    # the drum's mouth behind the door: a round hollow 15 cm in radius, 40 cm deep (lined by the drum below)
+    shell = s.boolean(shell, s.rcyl(0.15, 0.42, (0, F + 0.2, cz), axis="Y", seg=40, r=0.0), "DIFFERENCE")
     p.add("Body", shell)
+    # the hinge block on the front at the door's right edge seen from the front (Blender -X)
+    p.add("Body", s.rbox((0.026, 0.026, 0.09), (-0.249, F - 0.01, cz), r=0.006, seg=2))
+    # the drum: a stainless shell 12 mm thick, 4 mm into the hollow's wall, its back with the hub, three lifters
+    # (none at the bottom: the loot stands there)
+    drum = [ring([(0.142, -0.395), (0.154, -0.395), (0.154, -0.006), (0.142, -0.006)], (0, F, cz), seg=40),
+            s.rcyl(0.154, 0.012, (0, F + 0.401, cz), axis="Y", seg=40, r=0.0),
+            s.rcyl(0.035, 0.012, (0, F + 0.392, cz), axis="Y", seg=16, r=0.004, bevel_seg=1)]
+    for a in (90, 210, 330):
+        drum.append(s.rbox((0.03, 0.36, 0.024), (0.0, F + 0.2, cz + 0.136), r=0.008, seg=1))
+        bm = drum[-1]
+        bmesh.ops.rotate(bm, cent=Vector((0, F, cz)), verts=bm.verts,
+                         matrix=Matrix.Rotation(math.radians(a - 90), 3, "Y"))
+    p.add("AccentRingDrum", *drum)
     # the filter flap: a white flap 4 mm proud over a dark reveal, its finger slot
     p.add("AccentDark", s.rbox((0.15, 0.006, 0.09), (-0.205, F - 0.001, 0.13), r=0.002, seg=1))
     p.add("Body", s.rbox((0.142, 0.008, 0.082), (-0.205, F - 0.004, 0.13), r=0.004, seg=2))
@@ -165,14 +182,19 @@ def model_washing_machine():
     det += [shapebake.plate((0.004, 0.008), (dx + 0.048 * math.cos(a), fascia, dz + 0.048 * math.sin(a)), axis="-Y",
                             r=0.0015, proud=0.0007) for a in [k * 30 * DEG for k in range(12) if k != 9]]
     det.append(shapebake.plate((0.07, 0.012), (-0.2, F, 0.69), axis="-Y", r=0.003, proud=0.0008))
-    # the door: chromed ring, its grip lug, the dark glass sunk behind its face
-    p.add("AccentRing", ring([(0.165, -0.003), (0.236, -0.003), (0.236, 0.018), (0.233, 0.029), (0.225, 0.036),
-                              (0.198, 0.038), (0.183, 0.034), (0.172, 0.024), (0.165, 0.016)], (0, F, cz), seg=40))
-    p.add("AccentRing", s.rbox((0.05, 0.03, 0.1), (0.228, F - 0.019, cz), r=0.012, seg=2))
-    # inside the ring: the dark rubber seal, the glass bowl sunk 2.4 cm behind the ring's face
+    # the door (Items.Storage: BodyDoorR0 — hinged at Blender -X, away from the grip lug, which a viewer facing the
+    # front sees on the left, as on a real machine; Storage's "right" is transform.right, Unity +X): the door's inner ring of white plastic (the back of the door, seen when it is open) with
+    # the hinge arm out to the hinge block — its front edge and outer end are the hinge — and riding on it the chromed
+    # ring with its grip lug and the dark glass bowl sunk behind the ring's face
+    p.add("BodyDoorR0", ring([(0.105, -0.004), (0.15, -0.004), (0.15, 0.003), (0.105, 0.003)], (0, F, cz), seg=40),
+          s.rbox((0.115, 0.026, 0.05), (-0.1875, F - 0.017, cz), r=0.006, seg=2))
+    p.add("AccentRingDoor0", ring([(0.165, -0.003), (0.236, -0.003), (0.236, 0.018), (0.233, 0.029), (0.225, 0.036),
+                                   (0.198, 0.038), (0.183, 0.034), (0.172, 0.024), (0.165, 0.016)], (0, F, cz), seg=40),
+          s.rbox((0.05, 0.03, 0.1), (0.228, F - 0.019, cz), r=0.012, seg=2))
+    p.add("AccentGlassDoor0", s.lathe([(0.152, 0.004), (0.152, 0.009), (0.13, 0.012), (0.07, 0.0135), (0.0, 0.014)],
+                                      seg=40, axis="-Y", loc=(0, F, cz)))
+    # on the machine round the drum's mouth: the dark rubber seal
     p.add("AccentGasket", ring([(0.146, 0.001), (0.168, 0.001), (0.168, 0.02), (0.158, 0.022), (0.146, 0.014)], (0, F, cz), seg=40))
-    p.add("AccentGlass", s.lathe([(0.152, 0.004), (0.152, 0.009), (0.13, 0.012), (0.07, 0.0135), (0.0, 0.014)],
-                                 seg=40, axis="-Y", loc=(0, F, cz)))
     # feet under the wrap; hose fittings and transport caps on the back
     p.add("AccentKick", *[s.rcyl(0.024, 0.03, (sx * 0.25, y, 0.015), seg=12, r=0.004, bevel_seg=1)
                           for sx in (-1, 1) for y in (-0.22, 0.24)])
@@ -190,7 +212,8 @@ def model_washing_machine():
     det += shapebake.rivets([(sx * 0.27, back, z) for sx in (-1, 1) for z in (0.1, 0.45, 0.78)], "Y", r=0.005, h=0.0012)
     # the sides: one folded sheet each — no stamped panel; the fold seam near the back is the groove above
     shapebake.detail("washing_machine", det, waves=0.0003, wavy=("Body",))
-    return export("washing_machine", p, soft=("AccentGlass", "AccentRing", "AccentKnob", "AccentGasket"))
+    return export("washing_machine", p, soft=("AccentGlassDoor0", "AccentRing", "AccentRingDoor0", "AccentRingDrum",
+                                              "AccentKnob", "AccentGasket", "BodyDoorR0"))
 
 
 # --------------------------------------------------------------------------- dishwasher
@@ -261,27 +284,42 @@ def model_microwave():
     smoked glass sunk 4 mm into it (the perforated screen behind the glass baked as dots), a chromed pull bar at its
     free edge; a dark reveal between door and panel; the silver control panel with its display (Eye, the old one
     unchanged), eight membrane buttons and the timer dial with its skirt; four rubber feet. What reads at 3â€“6 m: the
-    white box with the big dark door and the bright bar on it, the lighter strip of the panel with the dial."""
+    white box with the big dark door and the bright bar on it, the lighter strip of the panel with the dial.
+    It opens as a real one (Items.Storage): the door swings on its left edge seen from the front (Blender -X: the
+    panel and the pull are on the right, Blender +X), so it is BodyDoorR0 — Storage's "right" is its transform.right
+    side, Unity +X = Blender -X, which a viewer facing the front sees on the left. The door part is its inner steel
+    plate, the face that closes the chamber, whose front edge is the hinge; the dark frame, the glass and the pull ride
+    on it (AccentFrameDoor0, AccentGlassDoor0, AccentHandleDoor0). Behind it the cooking chamber, a hollow in the case
+    (the loot stands on its floor, level with the plate's bottom)."""
     p, det = Parts(), []
     F = -0.146                                     # the case's front
     case = s.rbox((0.5, 0.326, 0.28), (0, F + 0.163, 0.02 + 0.14), r=0.02, seg=3)
     s.groove(case, "Z", 0.055, 0.004, 0.002)       # the base pan's seam
     s.groove(case, "Y", 0.15, 0.004, 0.002)        # the back panel's seam
-    p.add("Body", case)
-    p.add("AccentKick", *[s.rcyl(0.016, 0.024, (sx * 0.2, y, 0.012), seg=12, r=0.003, bevel_seg=1)
-                          for sx in (-1, 1) for y in (-0.1, 0.13)])
     # the door (2 mm into the case): its frame, the window sunk 4 mm, the glass in it, the pull bar
     dx0, dx1, dz0, dz1 = -0.242, 0.092, 0.03, 0.29
     dcx, dcz = (dx0 + dx1) / 2, (dz0 + dz1) / 2
+    # the cooking chamber behind the door: inside the frame's border, 3.6 cm short of the back
+    cz0 = 0.045
+    case = s.boolean(case, s.rbox((dx1 - dx0 - 0.03, 0.31, 0.23), (dcx - 0.004, F - 0.02 + 0.155, cz0 + 0.115),
+                                  r=0.006, seg=1), "DIFFERENCE")
+    s.bevel_edges(case, 0.0015, 1, angle=50)
+    p.add("Body", case)
+    p.add("AccentKick", *[s.rcyl(0.016, 0.024, (sx * 0.2, y, 0.012), seg=12, r=0.003, bevel_seg=1)
+                          for sx in (-1, 1) for y in (-0.1, 0.13)])
     door = s.rbox((dx1 - dx0, 0.024, dz1 - dz0), (dcx, F - 0.01, dcz), r=0.008, seg=2)
     wx, wz, ww, wh = dcx - 0.012, dcz + 0.004, 0.24, 0.17
     door = s.boolean(door, s.rbox((ww, 0.028, wh), (wx, F - 0.024, wz), r=0.01, seg=2, vertical_only=True), "DIFFERENCE")
     s.bevel_edges(door, 0.0015, 1, angle=50)
-    p.add("AccentFrame", door)
-    p.add("AccentGlass", s.rbox((ww + 0.004, 0.004, wh + 0.004), (wx, F - 0.009, wz), r=0.002, seg=1))   # 1 mm proud of the recess's floor
+    p.add("AccentFrameDoor0", door)
+    # the door's inner steel plate: the door's full width (its front edge is the hinge), 4 mm out of the frame's back
+    # into the chamber's mouth; its bottom just over the chamber's floor (the loot stands 1 cm over it)
+    p.add("BodyDoorR0", s.rbox((dx1 - dx0 - 0.002, 0.006, dz1 - cz0 - 0.012), (dcx, F + 0.003, (cz0 + 0.002 + dz1 - 0.01) / 2),
+                               r=0.002, seg=1))
+    p.add("AccentGlassDoor0", s.rbox((ww + 0.004, 0.004, wh + 0.004), (wx, F - 0.009, wz), r=0.002, seg=1))   # 1 mm proud of the recess's floor
     det += shapebake.rivets([(wx - ww / 2 + 0.012 + i * 0.018, F - 0.011, wz - wh / 2 + 0.012 + j * 0.018)
                              for i in range(13) for j in range(9)], "-Y", r=0.0035, h=0.0006, seg=8)
-    p.add("AccentHandle", *bar_handle(0.07, F - 0.022, 0.07, 0.25, width=0.02, thick=0.012, stand=0.01))
+    p.add("AccentHandleDoor0", *bar_handle(0.07, F - 0.022, 0.07, 0.25, width=0.02, thick=0.012, stand=0.01))
     # the reveal between door and panel, the panel (1.5 mm into the case) with display, buttons, dial
     p.add("AccentDark", s.rbox((0.008, 0.004, 0.262), (0.096, F - 0.001, 0.16), r=0.001, seg=1))
     p.add("AccentPanel", s.rbox((0.148, 0.012, 0.26), (0.172, F - 0.0045, 0.16), r=0.006, seg=2))
@@ -318,10 +356,10 @@ def model_coffee_machine():
     bay at the front (side profile a C, every edge soft), a parting line down the sides and over the top; the hood's
     brushed steel front with the display in a dark bezel (Eye, the old one unchanged) and four buttons; in the bay a
     dark lining, the spout unit with its two steel spouts under the hood, the steel hot-water wand beside it; the
-    drip tray at the bottom â€” dark, a steel front, a slatted steel grate with a white cup on it; on top the smoked lid
+    drip tray at the bottom â€” dark, a steel front, an empty slatted steel grate; on top the smoked lid
     of the bean hopper and the water tank's lid at the back, a smoked water-level window down the right side.
     What reads at 3â€“6 m: the dark machine with the bright steel band of its hood and tray, the lit display, the dark
-    mouth of the bay with the white cup in it."""
+    mouth of the bay."""
     p, det = Parts(), []
     X = 0.165
     yb, yt, yh = 0.195, -0.075, -0.198          # the back, the bay's back wall, the hood's front
@@ -344,17 +382,12 @@ def model_coffee_machine():
     p.add("AccentSpout", *[s.rcyl(0.0065, 0.03, (sx * 0.016, -0.145, zh - 0.065), seg=12, r=0.0015, bevel_seg=1) for sx in (-1, 1)])
     p.add("AccentSpout", s.tube([(0.115, -0.12, zh + 0.01), (0.115, -0.125, 0.3), (0.118, -0.14, 0.24)], 0.005, segments_per=6),
           s.rcyl(0.012, 0.022, (0.115, -0.12, zh - 0.006), seg=12, r=0.003, bevel_seg=1))   # its collar under the hood
-    # the drip tray: dark, steel front, slatted steel grate; the cup on it
+    # the drip tray: dark, steel front, slatted steel grate (empty: a cup baked onto it looked like a thing to take)
     p.add("AccentDark", s.rbox((0.29, 0.163, 0.06), (0, -0.1465, 0.032), r=0.006, seg=2))
     p.add("AccentFront", s.rbox((0.3, 0.008, 0.066), (0, -0.231, 0.035), r=0.004, seg=2))
     grate = bars(*[((0.255, 0.008, 0.004), (0, -0.215 + k * 0.016, 0.063)) for k in range(9)])
     grate += [s.rbox((0.01, 0.145, 0.006), (sx * 0.132, -0.151, 0.0625), r=0.002, seg=1) for sx in (-1, 1)]
     p.add("AccentGrate", *grate)
-    cup = s.lathe([(0.0, 0.064), (0.028, 0.064), (0.032, 0.07), (0.038, 0.13), (0.04, 0.135), (0.036, 0.135),
-                   (0.034, 0.128), (0.0, 0.124)], seg=24, loc=(0, -0.145, 0))
-    handle = s.tube([(0.035, -0.145, 0.122), (0.055, -0.145, 0.118), (0.058, -0.145, 0.095), (0.034, -0.145, 0.085)],
-                    0.005, segments_per=5)
-    p.add("AccentCup", cup, handle)
     # on top: the bean hopper's lid and the water tank's lid (smoked), the water-level window down the right side
     p.add("AccentLid", s.lathe([(0.062, 0.495), (0.062, 0.505), (0.055, 0.512), (0.03, 0.517), (0.0, 0.518)], seg=32, loc=(-0.06, -0.06, 0)),
           s.rbox((0.13, 0.1, 0.012), (0.07, 0.125, 0.501), r=0.004, seg=2),
@@ -371,7 +404,7 @@ def model_coffee_machine():
     p.add("Body", *[s.rbox((0.16, 0.005, 0.007), (0, yb + 0.0065, 0.29 + k * 0.016), r=0.002, seg=1) for k in range(6)])
     det += shapebake.rivets([(sx * 0.11, yb + 0.004, z) for sx in (-1, 1) for z in (0.11, 0.41)], "Y", r=0.004, h=0.001)
     shapebake.detail("coffee_machine", det, waves=0.0, wavy=("Body",))
-    return export("coffee_machine", p, soft=("AccentCup", "AccentLid"))
+    return export("coffee_machine", p, soft=("AccentLid",))
 
 
 MODELS = {

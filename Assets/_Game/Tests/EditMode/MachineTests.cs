@@ -77,7 +77,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void DesksHaveRealKeyboards([Values("SupervisorDesk", "StandingDesk", "DoctorDesk", "ConsoleDesk", "NurseStationDesk", "Terminal")] string name)
+        public void DesksHaveRealKeyboards([Values("ConsoleDesk", "Terminal")] string name) // (a keyboard lying on a desk is a spot now: PropSpots)
         {
             var keys = Parts(Prop(name), "Keys");
             Assert.IsNotEmpty(keys);

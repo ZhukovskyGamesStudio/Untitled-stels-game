@@ -200,6 +200,6 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 0}
   m_AABB:
-    m_Center: {x: 0.00021660328, y: 0.3151899, z: -0.022821605}
-    m_Extent: {x: 0.5721295, y: 0.32127202, z: 0.17998251}
+    m_Center: {x: -0.0019864142, y: 0.28792787, z: -0.0007246882}
+    m_Extent: {x: 0.5640148, y: 0.35203028, z: 0.18123423}
   m_DirtyAABB: 0

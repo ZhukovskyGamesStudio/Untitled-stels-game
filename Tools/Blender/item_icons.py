@@ -12,7 +12,8 @@ Writes <out>/<id>.png (RGBA, 128 px per inventory cell, the size of the shape's 
   radio, keyboard, tablet, medkit, coffee, finder, boots, tomatoes, chess, magazine, pills, toothpaste, tape,
   matches, toiletpaper, applecore, soap, gloves, necklace, mop, plush, socks, ssd, gamepad, gamekeyboard, canister,
   bandage, proscrewdriver, prokeyboard, protablet, espresso, jumpboots, gasmask, hammer, robosensor, chessdetector, profinder,
-  blueprint, circuit, wires, chip, pawn_w/_b, knight_w/_b, bishop_w/_b, rook_w/_b, queen_w/_b, king_w/_b
+  blueprint, circuit, wires, chip, pawn_w/_b, knight_w/_b, bishop_w/_b, rook_w/_b, queen_w/_b, king_w/_b, mouse,
+  stethoscope
             item_<id>_model.fbx (items_more.py)
 Each model lies along X in its file; it is turned to stand along the picture's height (its head up), seen from
 above with a little tilt, lit by a soft key and a rim light, rendered with Cycles on a transparent film, then given
@@ -269,6 +270,16 @@ ITEMS = {
         "Body": ((0.06, 0.06, 0.06), 0.0, 0.5, 0.0),                     # epoxy package
         "Trim": ((0.95, 0.75, 0.25), 0.9, 0.3, 0.0),                     # gold pins
         "Accent": ((0.78, 0.8, 0.82), 0.9, 0.25, 0.0)}, "tilted"),       # heat spreader
+    # office and clinic junk (items_more.py)
+    "mouse": (1, 1, "item_mouse_model", {
+        "Body": ((0.7, 0.71, 0.73), 0.0, 0.45, 0.0),                     # pale shell
+        "TrimSteel": ((0.7, 0.72, 0.75), 0.9, 0.3, 0.0),                 # the USB plug's shell
+        "Trim": ((0.12, 0.12, 0.13), 0.0, 0.8, 0.0),                     # rubber wheel
+        "Accent": ((0.08, 0.08, 0.09), 0.0, 0.5, 0.0)}, "tilted"),       # base, cable, plug
+    "stethoscope": (1, 2, "item_stethoscope_model", {
+        "Body": ((0.42, 0.06, 0.1), 0.0, 0.4, 0.0),                      # burgundy tubing
+        "Trim": ((0.06, 0.06, 0.065), 0.0, 0.6, 0.0),                    # diaphragm, ear tips
+        "Accent": ((0.75, 0.77, 0.8), 0.9, 0.22, 0.0)}),                 # chrome chest piece, ear tubes, spring
 }
 # collectible chess pieces: one model, white ivory or glossy black (still lit enough to read on the dark grid)
 for _kind, _tall in (("pawn", 1), ("knight", 1), ("bishop", 1), ("rook", 1), ("queen", 2), ("king", 2)):

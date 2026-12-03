@@ -138,12 +138,61 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void StrugglingTheHandsDragTheNetApartAndGatherItBack()
+        {
+            float min = 1f, max = 0f;
+            for (float t = 0f; t < HumanMath.StrugglePeriod; t += 0.02f)
+            {
+                float pull = HumanMath.StrugglePull(t);
+                Assert.That(pull, Is.InRange(0f, 1f));
+                Assert.AreEqual(pull, HumanMath.StrugglePull(t + 3f * HumanMath.StrugglePeriod), 1e-3f, "a heave each period");
+                min = Mathf.Min(min, pull);
+                max = Mathf.Max(max, pull);
+                foreach (bool own in new[] { true, false })
+                {
+                    var l = HumanMath.StruggleWrist(true, pull, own);
+                    var r = HumanMath.StruggleWrist(false, pull, own);
+                    Assert.Less(l.x, 0f, "the left hand on the left");
+                    Assert.Greater(r.x, 0f);
+                    Assert.Greater(l.z, 0.2f, "before the face");
+                    Assert.Less(l.y, 0f, "below the eyes: the owner sees his hands at the bottom of the view");
+                }
+            }
+            Assert.Less(min, 0.05f, "together");
+            Assert.Greater(max, 0.95f, "apart");
+            float near = HumanMath.StruggleWrist(false, 0f, false).x, far = HumanMath.StruggleWrist(false, 1f, false).x;
+            Assert.Greater(far - near, 0.15f, "pulled well apart");
+        }
+
+        [Test]
+        public void InACocoonTheArmsCrossOnTheChestAndTheLegsPressTogether()
+        {
+            var chest = new Vector3(0f, 1.3f, -0.02f);
+            var l = HumanMath.WrappedWrist(chest, left: true);
+            var r = HumanMath.WrappedWrist(chest, left: false);
+            Assert.Greater(l.x, 0f, "the left wrist on the right of the chest");
+            Assert.Less(r.x, 0f);
+            Assert.Greater(l.y, r.y, "the left forearm over the right: they cross, not run through each other");
+            Assert.Greater(l.z, chest.z + 0.1f, "before the chest");
+            Assert.Less(l.y, chest.y, "below the chest bone");
+            Assert.Less(HumanMath.WrappedElbow(chest, true).x, 0f, "the elbow at its own side");
+            var ankle = HumanMath.WrappedAnkle(new Vector3(-0.12f, 0.08f, 0.05f), left: true);
+            Assert.AreEqual(-HumanMath.WrappedAnkleSide, ankle.x, 1e-5f);
+            Assert.AreEqual(0.08f, ankle.y, 1e-5f, "its own height");
+            Assert.AreEqual(0f, ankle.z, 1e-5f, "side by side");
+            Assert.Less(HumanMath.WrappedAnkleSide, 0.08f, "pressed together (the cocoon narrows to its point)");
+        }
+
+        [Test]
         public void TheBodyIsBusyWithOneThingAtATime()
         {
             Assert.AreEqual(BodyPose.Ladder, HumanMath.PoseOf(true, true, true), "on a ladder nothing else shows");
             Assert.AreEqual(BodyPose.Terminal, HumanMath.PoseOf(false, true, true));
             Assert.AreEqual(BodyPose.Work, HumanMath.PoseOf(false, false, true));
             Assert.AreEqual(BodyPose.None, HumanMath.PoseOf(false, false, false));
+            Assert.AreEqual(BodyPose.Struggle, HumanMath.PoseOf(false, true, true, struggling: true), "tearing at a net beats the hands' other work");
+            Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Struggle), "both hands are in the net");
+            Assert.AreEqual(0f, HumanMath.HeadShare(0.7f, BodyPose.Struggle), "the head does not follow the look while struggling");
             Assert.AreEqual(BodyPose.None, HumanMath.Shown(BodyPose.Work, downed: true, seated: false), "knocked out, the hands are not at work");
             Assert.AreEqual(BodyPose.None, HumanMath.Shown(BodyPose.Terminal, downed: false, seated: true));
             Assert.AreEqual(BodyPose.Ladder, HumanMath.Shown(BodyPose.Ladder, false, false));

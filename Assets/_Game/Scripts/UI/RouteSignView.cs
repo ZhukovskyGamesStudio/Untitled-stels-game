@@ -17,6 +17,10 @@ namespace Stealth.UI
         public Image FuelIcon;
         public Text Votes;
         public Image Frame;
+        [Tooltip("A dark sheet over the whole sign: as dark as the tunnel is where it hangs (world UI takes no light of its own)")]
+        public Image Shade;
+        [Tooltip("How dark the sign gets in full darkness (the shade's opacity)")]
+        public float DarkShade = 0.82f;
         [Tooltip("What the house is (office, hospital, garage…).")]
         public Image KindIcon;
         [Tooltip("One per HouseKind, in its order.")]
@@ -65,6 +69,25 @@ namespace Stealth.UI
             var p = Title.rectTransform.anchoredPosition;
             float y = status.Length > 0 ? TitleOverStatus : TitleAlone;
             if (!Mathf.Approximately(p.y, y)) Title.rectTransform.anchoredPosition = new Vector2(p.x, y);
+        }
+
+        float m_NextLight;
+
+        /// <summary>
+        /// The sign is as lit as the spot before it: the light there (<see cref="Enemies.Perception.Illumination"/> — the
+        /// ambient light and the lamps in range with nothing in between, what the robots see a player by) darkens it. A
+        /// world canvas is drawn unlit and shone at full brightness in the darkest tunnel. Twice a second.
+        /// </summary>
+        void Update()
+        {
+            if (Shade == null || Time.time < m_NextLight) return;
+            m_NextLight = Time.time + 0.5f;
+            var s = Configs.Tuning.Perception.Illumination;
+            float light = Enemies.Perception.Illumination(transform.position - transform.forward * 0.3f, s);
+            float lit = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(s.DarkLevel, s.LitLevel, light));
+            var c = Shade.color;
+            c.a = (1f - lit) * DarkShade;
+            Shade.color = c;
         }
     }
 }

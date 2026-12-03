@@ -19,6 +19,8 @@ namespace Stealth.Net
         readonly NetworkVariable<short> m_Cargo = new(-1);
         readonly NetworkVariable<float> m_Marked = new();
         readonly NetworkVariable<short> m_Aim = new(Detector.NotSteered);
+        readonly NetworkVariable<byte> m_Charge = new(255);
+        readonly NetworkVariable<UnityEngine.Vector3> m_Anchor = new(Detector.NoAnchor);
         Detector m_Detector;
 
         void Awake() => m_Detector = GetComponent<Detector>();
@@ -37,6 +39,8 @@ namespace Stealth.Net
             m_Cargo.OnValueChanged += (_, _) => Pull();
             m_Marked.OnValueChanged += (_, _) => Pull();
             m_Aim.OnValueChanged += (_, _) => Pull();
+            m_Charge.OnValueChanged += (_, _) => Pull();
+            m_Anchor.OnValueChanged += (_, _) => Pull();
         }
 
         public override void OnNetworkDespawn() => m_Detector.Despawned();
@@ -58,6 +62,8 @@ namespace Stealth.Net
             NetSync.Set(m_Cargo, s.Cargo);
             NetSync.Set(m_Marked, s.MarkedUntil);
             NetSync.Set(m_Aim, s.Aim);
+            NetSync.Set(m_Charge, s.Charge);
+            NetSync.Set(m_Anchor, s.Anchor);
         }
 
         void Pull() => m_Detector.ApplyReplicated(new DetectorSnapshot
@@ -71,6 +77,8 @@ namespace Stealth.Net
             Cargo = m_Cargo.Value,
             MarkedUntil = m_Marked.Value,
             Aim = m_Aim.Value,
+            Charge = m_Charge.Value,
+            Anchor = m_Anchor.Value,
         });
 
         public void BroadcastPulse(byte effect) => PulseRpc(effect);

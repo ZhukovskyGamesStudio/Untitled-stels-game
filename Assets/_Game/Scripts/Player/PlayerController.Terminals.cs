@@ -14,10 +14,10 @@ namespace Stealth.Player
     {
         // ------------------------------------------------------------------ security terminals
 
-        /// <summary>Owner: the terminal being used (null = none) and the robot / camera on its screen.</summary>
+        /// <summary>Owner: the terminal being used (null = none) and, at the hacking terminal, the robot picked on its list.</summary>
         public SecurityTerminal UsingTerminal { get; private set; }
 
-        /// <summary>Server: the terminal this player sits at (-1 none): cameras do not notice them, marks come from the screen.</summary>
+        /// <summary>Server: the terminal this player sits at (-1 none): cameras do not notice them.</summary>
         public int AtTerminal { get; private set; } = -1;
         SecurityCamera m_Steered;
 
@@ -30,45 +30,22 @@ namespace Stealth.Player
             if (camera != null) camera.SteerServer(this, yaw);
         }
 
-        SecurityCamera m_SteerCamera;
-        float m_SteerYaw, m_TerminalSent;
+        float m_TerminalSent;
 
-        /// <summary>Owner at a camera terminal: the mouse and A/D turn the camera on the screen; its yaw goes to the server.</summary>
-        void SteerTerminalCamera(Detector view)
-        {
-            var camera = view as SecurityCamera;
-            if (camera != m_SteerCamera)
-            {
-                m_SteerCamera = camera;
-                m_SteerYaw = camera != null ? camera.CurrentYaw : 0f;
-            }
-            if (camera != null)
-            {
-                float keys = (Controls.Held(GameAction.Right) ? 1f : 0f) - (Controls.Held(GameAction.Left) ? 1f : 0f);
-                var mouse = Mouse.current;
-                float mouseX = mouse != null ? mouse.delta.ReadValue().x * GameSettings.Sensitivity : 0f;
-                m_SteerYaw = Mathf.Clamp(m_SteerYaw + keys * 70f * Time.deltaTime + mouseX, -SecurityCamera.SteerLimit, SecurityCamera.SteerLimit);
-                camera.PreviewAim(m_SteerYaw);
-            }
-            SendTerminalState(UsingTerminal != null ? UsingTerminal.Index : -1, camera, m_SteerYaw, false);
-        }
-
-        void SendTerminalState(int terminal, Detector steered, float yaw, bool now)
+        void SendTerminalState(int terminal, bool now)
         {
             if (!now && Time.time < m_TerminalSent) return;
             m_TerminalSent = Time.time + 0.1f;
-            Link.SendTerminal(terminal, steered, yaw);
+            Link.SendTerminal(terminal, null, 0f); // (no camera is steered from a terminal any more: its monitors show them all)
         }
         public Detector TerminalView { get; private set; }
-        /// <summary>Owner at a terminal: what it shows (the cameras, or the hacking terminal's list) and which one is picked.</summary>
+        /// <summary>Owner at the hacking terminal: its list and which one is picked.</summary>
         public IReadOnlyList<Detector> TerminalTargets => m_TerminalTargets;
         public int TerminalIndex => m_TerminalIndex;
         public int TerminalViewNumber => m_TerminalIndex + 1;
         public int TerminalViewCount => m_TerminalTargets.Count;
         /// <summary>Owner: a terminal in reach (press E to use it), null if none.</summary>
         public SecurityTerminal TerminalTarget { get; private set; }
-        /// <summary>Owner at a map terminal: the floor its map shows (A/D, the mouse buttons or the wheel flip it).</summary>
-        public int TerminalFloor { get; private set; }
         /// <summary>0..1 of holding E at a hacking terminal.</summary>
         public float TerminalHackShare => m_TerminalHold / Mathf.Max(0.05f, m_Interaction.TerminalHackTime);
 
@@ -100,12 +77,14 @@ namespace Stealth.Player
         }
         bool m_TerminalWaitRelease;
 
-        /// <summary>A key of the terminal pressed: sitting down at it, another camera, another floor.</summary>
+        /// <summary>A key of the terminal pressed: sitting down at it, another robot on the hacking list.</summary>
         void TerminalKeySound() => Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.TerminalKey : null, Hands, 0.7f, Audio.Sfx.Group.Items);
 
         /// <summary>
-        /// Owner: E at a terminal sits down at it. A/D (or the mouse buttons) flip through what it shows, Space or S stands up.
-        /// At a hacking terminal holding E hacks the robot on the screen (a charge of the terminal is spent on the server).
+        /// Owner: E at a terminal sits down at it — no screen of the HUD: the eyes go to its monitors (<see cref="ShowTerminalView"/>),
+        /// they show what it does (the cameras' pictures, the floors' maps, the hacking list). At the hacking terminal A/D (or the
+        /// mouse buttons, the wheel) pick a robot on its list and holding E hacks it (a charge of the terminal is spent on the
+        /// server). A tap of E or Esc stands up.
         /// </summary>
         void UpdateTerminal(bool holdE)
         {
@@ -129,38 +108,29 @@ namespace Stealth.Player
                 StopTerminal();
                 return;
             }
-            var mouse = Mouse.current;
-            if (t.Kind == TerminalKind.Map)
+            SendTerminalState(t.Index, false);
+            if (t.Kind != TerminalKind.Hacking)
             {
-                // the map: no picture to look through, the floors to flip
+                // the cameras and the map: all on the monitors at once — nothing to flip through, nothing to steer
                 TerminalView = null;
                 m_TerminalTargets.Clear();
-                SendTerminalState(t.Index, null, 0f, false);
-                float scroll = mouse != null ? mouse.scroll.ReadValue().y : 0f;
-                int step = (Controls.Pressed(GameAction.Right) || (mouse != null && mouse.leftButton.wasPressedThisFrame) || scroll > 0f ? 1 : 0)
-                         - (Controls.Pressed(GameAction.Left) || (mouse != null && mouse.rightButton.wasPressedThisFrame) || scroll < 0f ? 1 : 0);
-                int floors = Mathf.Max(1, ActiveLevel.Layout != null ? ActiveLevel.Layout.Floors : 1);
-                if (step != 0) TerminalKeySound();
-                TerminalFloor = Mathf.Clamp(TerminalFloor + step, 0, floors - 1);
                 return;
             }
             SecurityTerminal.Targets(t.Kind, t.transform.position, m_TerminalTargets);
-            if (m_TerminalTargets.Count == 0) { TerminalView = null; SteerTerminalCamera(null); return; }
-            // cameras: A/D and the mouse turn the camera, the mouse buttons and the wheel switch it; robots: A/D switch too
-            bool steer = t.Kind == TerminalKind.Cameras;
+            if (m_TerminalTargets.Count == 0) { TerminalView = null; return; }
+            var mouse = Mouse.current;
             float wheel = mouse != null ? mouse.scroll.ReadValue().y : 0f;
             int shown = m_TerminalIndex;
-            if ((!steer && Controls.Pressed(GameAction.Right)) || (mouse != null && mouse.leftButton.wasPressedThisFrame) || wheel < 0f) m_TerminalIndex++;
-            if ((!steer && Controls.Pressed(GameAction.Left)) || (mouse != null && mouse.rightButton.wasPressedThisFrame) || wheel > 0f) m_TerminalIndex--;
+            if (Controls.Pressed(GameAction.Right) || (mouse != null && mouse.leftButton.wasPressedThisFrame) || wheel < 0f) m_TerminalIndex++;
+            if (Controls.Pressed(GameAction.Left) || (mouse != null && mouse.rightButton.wasPressedThisFrame) || wheel > 0f) m_TerminalIndex--;
             if (m_TerminalIndex != shown) TerminalKeySound();
             int n = m_TerminalTargets.Count;
             m_TerminalIndex = (m_TerminalIndex % n + n) % n;
             var view = m_TerminalTargets[m_TerminalIndex];
             if (view != TerminalView) m_TerminalHold = 0f;
             TerminalView = view;
-            SteerTerminalCamera(steer ? view : null);
             if (!holdE) m_TerminalWaitRelease = false;
-            bool hacking = t.Kind == TerminalKind.Hacking && t.Charges > 0 && holdE && !m_TerminalWaitRelease && !view.IsHacked;
+            bool hacking = t.Charges > 0 && holdE && !m_TerminalWaitRelease && !view.IsHacked;
             if (!hacking) { m_TerminalHold = 0f; return; }
             m_TerminalHold += Time.deltaTime;
             if (m_TerminalHold < m_Interaction.TerminalHackTime) return;
@@ -174,17 +144,16 @@ namespace Stealth.Player
         public void StartTerminal(SecurityTerminal terminal, bool waitRelease = true)
         {
             UsingTerminal = terminal;
-            m_SteerCamera = null;
-            SendTerminalState(terminal.Index, null, 0f, true);
+            SendTerminalState(terminal.Index, true);
             TerminalView = null;
             m_TerminalIndex = 0;
             m_TerminalHold = 0f;
             m_TerminalWaitRelease = waitRelease; // the E that sat us down is not a hack
             m_TerminalPress = waitRelease ? -1f : 0f; // …nor a tap to leave
-            TerminalFloor = Mathf.Max(0, LevelLayout.FloorOf(transform.position.y)); // the map opens on this floor
+            m_TerminalLook = 0f;
         }
 
-        /// <summary>Test hook: the next thing on the terminal's screen (as if D was pressed).</summary>
+        /// <summary>Test hook: the next robot on the hacking terminal's list (as if D was pressed).</summary>
         public void NextTerminalViewForTest() => m_TerminalIndex++;
 
         /// <summary>Owner: stand up from the terminal; the camera is ours again.</summary>
@@ -193,59 +162,30 @@ namespace Stealth.Player
             if (ReferenceEquals(UsingTerminal, null)) return;
             UsingTerminal = null;
             TerminalView = null;
-            m_SteerCamera = null;
-            SendTerminalState(-1, null, 0f, true);
+            SendTerminalState(-1, true);
             m_TerminalHold = 0f;
             if (Camera == null) return;
             Camera.transform.localPosition = Vector3.zero;
             Camera.transform.localRotation = Quaternion.identity;
         }
 
-        /// <summary>Owner at a terminal: the camera looks through the security camera on the screen, or at the robot from a clear side.</summary>
+        /// <summary>How far the eyes have gone from the head to the terminal's monitors (0..1) and how fast, a second.</summary>
+        float m_TerminalLook;
+        const float TerminalLookRate = 3.5f;
+
+        /// <summary>
+        /// Owner at a terminal: the eyes go to its monitors and stay there — in front of them, as far as it takes to see every
+        /// lit one comfortably (<see cref="SecurityTerminal.ViewPose"/>), easing over from the head (like a safe's dial: no
+        /// screen of the HUD, nothing to steer).
+        /// </summary>
         void ShowTerminalView()
         {
-            if (TerminalViewPose(out var at, out var rotation)) Camera.transform.SetPositionAndRotation(at, rotation);
-        }
-
-        /// <summary>Where the terminal's picture is seen from (also where pings and marks come from while sitting at it).</summary>
-        bool TerminalViewPose(out Vector3 position, out Quaternion rotation)
-        {
-            position = default;
-            rotation = Quaternion.identity;
-            var d = TerminalView;
-            if (d == null) return false;
-            // the hacking terminal is a list on its screen: nothing seen through the robots, the player's own eyes stay
-            if (UsingTerminal != null && UsingTerminal.Kind == TerminalKind.Hacking) return false;
-            if (d is SecurityCamera cam && cam.Pivot != null)
-            {
-                // just in front of the lens: the camera's own housing and glow stay behind the view
-                position = d.Position + cam.Pivot.forward * 0.4f;
-                rotation = cam.Pivot.rotation;
-                return true;
-            }
-            // A robot: from behind (or the first side with no wall in between), a little above it and under the ceiling.
-            var target = d.Position;
-            float ceiling = LevelLayout.FloorY(LevelLayout.FloorOf(d.transform.position.y)) + LevelMetrics.WallHeight - 0.35f;
-            var forward = Vector3.ProjectOnPlane(d.transform.forward, Vector3.up).normalized;
-            if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
-            var right = Vector3.Cross(Vector3.up, forward);
-            Vector3 At(Vector3 dir)
-            {
-                var at = target + dir.normalized * 2.2f + Vector3.up * 0.6f;
-                at.y = Mathf.Min(at.y, ceiling);
-                return at;
-            }
-            Vector3 best = At(-forward);
-            foreach (var dir in new[] { -forward, -forward + right, -forward - right, right, -right, forward })
-            {
-                var at = At(dir);
-                if (Physics.Linecast(target + Vector3.up * 0.1f, at, Perception.SightMask, QueryTriggerInteraction.Ignore)) continue;
-                best = at;
-                break;
-            }
-            position = best;
-            rotation = Quaternion.LookRotation(target - best);
-            return true;
+            var t = UsingTerminal;
+            var head = Camera.transform.parent;
+            if (t == null || head == null || !t.ViewPose(Camera.fieldOfView, Camera.aspect, out var at, out var rotation)) return;
+            m_TerminalLook = Mathf.MoveTowards(m_TerminalLook, 1f, TerminalLookRate * Time.unscaledDeltaTime);
+            float k = m_TerminalLook * m_TerminalLook * (3f - 2f * m_TerminalLook);
+            Camera.transform.SetPositionAndRotation(Vector3.Lerp(head.position, at, k), Quaternion.Slerp(head.rotation, rotation, k));
         }
 
         /// <summary>

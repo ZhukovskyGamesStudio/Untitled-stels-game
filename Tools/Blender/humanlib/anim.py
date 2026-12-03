@@ -123,10 +123,10 @@ class Poser:
             # the whole thumb: its first bone swings across the palm (opposition) and closes a little, its two outer
             # joints — hinges — close it over the fingers
             k = side_of(A.way_world(A.thumb_hinge()))
-            self.q[f"thumb.1.{sd}"] = (self.q[f"thumb.1.{sd}"] @ Quaternion(side_of(A.way_world((1, 0, 0))), math.radians(1.05 * fwd) * s)
-                                       @ Quaternion(k, math.radians(0.45 * fwd) * s))
-            self.bend(f"thumb.2.{sd}", fwd=1.15 * fwd)
-            self.bend(f"thumb.3.{sd}", fwd=1.40 * fwd)
+            self.q[f"thumb.1.{sd}"] = (self.q[f"thumb.1.{sd}"] @ Quaternion(side_of(A.way_world((1, 0, 0))), math.radians(2.6 * fwd) * s)
+                                       @ Quaternion(k, math.radians(-0.3 * fwd) * s))
+            self.bend(f"thumb.2.{sd}", fwd=0.6 * fwd)
+            self.bend(f"thumb.3.{sd}", fwd=1.3 * fwd)
             return
         if base == "fingers":
             # the whole hand's fingers: every joint takes its share of the curl; the little finger closes a little more

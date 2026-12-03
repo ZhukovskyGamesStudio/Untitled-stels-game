@@ -75,6 +75,8 @@ namespace Stealth.Level
         [Tooltip("A light switch beside a doorway (UtilityPlan.SwitchSpots): switches its room's lamps.")]
         public GameObject LightSwitch;
         [Tooltip("The push button inside the storage room that lets one out (ExitButton)")] public GameObject ExitButton;
+        [Tooltip("A sticky note with a code safe's code written on it, lying on a desk, a table or a shelf (CodeNote, SafeCodes).")]
+        public GameObject CodeNote;
         [Tooltip("A grate in a room's ceiling: the way into the crawl ducts (VentPlan).")]
         public GameObject VentGrate;
         [Tooltip("The lid over the shaft in the lobby (ShaftHatch), with the ladder's top under it (ShaftLadder).")]
@@ -84,6 +86,13 @@ namespace Stealth.Level
         [Tooltip("A navmesh link up the shaft (the storage robot climbs the ladder while the lid is open).")]
         public GameObject ShaftLink;
         public GameObject CityLamp;
+        [Tooltip("The furniture showroom of the cheat panel (FurnitureShowroom): its flat grey floor (a unit cube scaled to it) and a lamp over it.")]
+        public GameObject ShowroomFloor;
+        public GameObject ShowroomLamp;
+        [Tooltip("A lamp over a pen of the robot zoo (RobotZoo): it lights the players for the robots to see by (a LightSource), unlike the showroom lamp.")]
+        public GameObject ZooLamp;
+        [Tooltip("A little sign with a name on it by a piece of furniture of the showroom or a pen of the zoo: E copies the name (NameSign).")]
+        public GameObject NameSign;
 
         [Header("Pieces")]
         public GameObject Stairs;

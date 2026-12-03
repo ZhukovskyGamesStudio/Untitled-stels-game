@@ -30,7 +30,7 @@ namespace Stealth.Tests
                 Assert.AreSame(rc, rig.Robot);
                 var (eyes, ears, ground) = SensorRig.Mounts(rc.Senses);
                 bool lidar = rc.Senses.LidarRange > 0f && rc.Lidar != null && rc.Lidar.Head != null; // the spinning puck shows itself
-                if (rc.Kind == RobotKind.Smoker) continue; // the smoke machine senses nothing: no sensor to show
+                if (rc.Kind is RobotKind.Smoker or RobotKind.Polluter) continue; // the smoke machine and the polluter sense nothing: no sensor to show
                 Assert.IsTrue(eyes || ears || ground || lidar, $"{go.name} shows at least one sensor");
                 foreach (var r in rig.Eyes[0].GetComponentsInChildren<Renderer>())
                     if (r.name.StartsWith("Eye")) CollectionAssert.Contains(rc.Status.Renderers, r, $"{go.name}: the eye lens glows in the status colour");
@@ -201,7 +201,7 @@ namespace Stealth.Tests
         {
             var robot = Vector3.zero;
             Assert.IsTrue(Hacking.CanHackRobot(robot, Vector3.forward, new Vector3(0, 0, -1.2f), false), "from behind");
-            Assert.IsFalse(Hacking.CanHackRobot(robot, Vector3.forward, new Vector3(0, 0, 1.2f), false), "not from the front");
+            Assert.IsTrue(Hacking.CanHackRobot(robot, Vector3.forward, new Vector3(0, 0, 1.2f), false), "from the front too: any side");
             Assert.IsFalse(Hacking.CanHackRobot(robot, Vector3.forward, new Vector3(0, 0, -1.2f), true), "not while it chases you");
             Assert.IsFalse(Hacking.CanHackRobot(robot, Vector3.forward, new Vector3(0, 0, -3f), false), "too far");
             Assert.IsTrue(Hacking.CanHackDevice(new Vector3(0, 2.2f, 0), new Vector3(1f, 0, 0)), "wall device from below");
@@ -353,6 +353,17 @@ namespace Stealth.Tests
                 Assert.AreNotEqual(RobotKind.Worker, k, "never a harmless one");
                 Assert.IsFalse(RobotRoster.IsDevice(k));
             }
+        }
+
+        [Test]
+        public void AHackedSpidersWebFeelsNothingForAnySpiderOfItsRoom()
+        {
+            var room = new Rect(0f, 0f, 6f, 5f);
+            var next = new Rect(6f, 0f, 4f, 5f);
+            Assert.IsTrue(SpiderBot.WebLive(room, new[] { (room, false), (next, true) }), "a hacked spider next door changes nothing here");
+            // two spiders of one room string the very same wires: hacking either silences the web for both
+            Assert.IsFalse(SpiderBot.WebLive(room, new[] { (room, false), (room, true) }));
+            Assert.IsFalse(SpiderBot.WebLive(room, new[] { (room, true) }));
         }
 
         [Test]

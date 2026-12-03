@@ -10,9 +10,9 @@ namespace Stealth.Game
     public partial class DevAutomation
     {
         /// <summary>
-        /// Security terminals and "I'm stuck" (<c>LEVEL=3 Tools/dev.sh run terminals</c>): the camera terminal shows two
-        /// cameras, the hacking terminal hacks the robot on its screen (a charge is spent); then the player is put inside a
-        /// wall and gets out with "I'm stuck".
+        /// Security terminals and "I'm stuck" (<c>LEVEL=3 Tools/dev.sh run terminals</c>): at each terminal the eyes go to its
+        /// monitors (cameras, maps, the hacking list), the hacking terminal hacks the robot picked on its list (a charge is
+        /// spent); then the player is put inside a wall and gets out with "I'm stuck".
         /// </summary>
         IEnumerator TerminalsScenario()
         {
@@ -36,15 +36,10 @@ namespace Stealth.Game
                 Me.StartTerminal(t, waitRelease: false);
                 yield return new WaitForSeconds(0.5f);
                 var first = Me.TerminalView;
-                Log($"{t.Kind}: shows {(first != null ? first.DisplayName : "nothing")} ({Me.TerminalViewNumber}/{Me.TerminalViewCount}), camera at {Me.Camera.transform.position}");
+                Log($"{t.Kind}: {t.Shown} monitor(s) lit, picked {(first != null ? first.DisplayName : "nothing")} ({Me.TerminalViewNumber}/{Me.TerminalViewCount}), camera at {Me.Camera.transform.position}");
+                if (t.Kind == TerminalKind.Cameras) yield return new WaitForSeconds(SecurityTerminal.FeedPeriod + 0.2f); // (its pictures: once a second)
                 yield return Shot($"{t.Kind}_view_1");
-                if (t.Kind == TerminalKind.Cameras)
-                {
-                    Me.NextTerminalViewForTest();
-                    yield return new WaitForSeconds(0.4f);
-                    yield return Shot($"{t.Kind}_view_2");
-                }
-                else
+                if (t.Kind == TerminalKind.Hacking)
                 {
                     int before = t.Charges;
                     yield return new WaitForSeconds(Configs.Tuning.Player.Interaction.TerminalHackTime + 0.6f);

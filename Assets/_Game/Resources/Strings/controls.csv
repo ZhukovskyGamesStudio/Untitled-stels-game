@@ -19,14 +19,12 @@ action.interact,Использовать,Use
 action.hands,Руки (рюкзак),Hands (backpack)
 action.rotate,Повернуть предмет,Rotate item
 action.mirror,Отзеркалить предмет,Flip item
-action.hatch,Люк,Hatch
 action.stashall,Сложить всё в рюкзак {=name.raccoon.gen},Put everything in {=name.raccoon}'s backpack
-action.ping,Пинг,Ping
-action.mark,Пометить робота,Mark robot
+action.ping,Пинг и метка,Ping and mark
+action.pingalt,Пинг и метка (вторая клавиша),Ping and mark (second key)
 action.unstuck,Я застрял,Unstuck
-action.restart,Новый забег,New run
 action.cheats,Чит-панель,Cheats
-action.gadget,Оглушитель,Stunner
+action.ghost,Режим призрака,Ghost mode
 action.usehand,Предмет в руке,Use item in hand
 action.horn,Гудок,Horn
 action.botcall,Позвать {=name.raccoon.gen},Call {=name.raccoon}

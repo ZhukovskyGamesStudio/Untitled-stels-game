@@ -35,6 +35,8 @@ robot.repairman.name,Ремонтник,Repairman
 robot.repairman.senses,ставит решётки на место · тревога,refits vent grilles · alarm
 robot.smoker.name,Дымогенератор,Smoke machine
 robot.smoker.senses,слеп и глух · пускает дым,blind and deaf · puffs smoke
+robot.polluter.name,Загрязнитель,Polluter
+robot.polluter.senses,слеп и глух · оставляет лужи,blind and deaf · leaves puddles
 robot.relay.name,Ретранслятор,Relay
 robot.relay.senses,зовёт голосами команды · рядом ловушки,calls in your team's voices · traps nearby
 robot.nurse.name,Медсестра,Nurse

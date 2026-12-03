@@ -8,7 +8,11 @@ namespace Stealth.Player
     public enum GameAction
     {
         Forward, Back, Left, Right, Sprint, Jump, CrouchHold, CrouchToggle,
-        Interact, Hands, Rotate, Mirror, Hatch, StashAll, Ping, Mark, Unstuck, Restart, Cheats, Gadget, Horn,
+        // E uses whatever is looked at (a drawer, a hatch, a lever…), R whatever is in the hand (a flashlight, the stunner…)
+        Interact, Hands, Rotate, Mirror, StashAll,
+        // one callout on two keys: Q, and the middle mouse button (a mark on a robot or a thing, else a ping on the spot)
+        Ping, PingAlt,
+        Unstuck, Cheats, Horn,
         UseHand,
         // the team's storage robot: come to me; go to the exit through the ducts
         BotCall, BotExit,
@@ -16,6 +20,8 @@ namespace Stealth.Player
         CallHelp,
         // voice chat: hold to talk (when the microphone is set to push-to-talk)
         PushToTalk,
+        // testing: fly through walls (the cheat panel's ghost mode)
+        Ghost,
     }
 
     /// <summary>
@@ -89,20 +95,18 @@ namespace Stealth.Player
             new(GameAction.Hands, "actions", KeyBinding.Of(Key.Tab)),
             new(GameAction.Rotate, "actions", KeyBinding.Of(Key.R)),
             new(GameAction.Mirror, "actions", KeyBinding.Of(Key.T)),
-            new(GameAction.Hatch, "actions", KeyBinding.Of(Key.F)),
             new(GameAction.StashAll, "actions", KeyBinding.Of(Key.G)),
-            new(GameAction.Ping, "team", KeyBinding.MouseButton(2)),
-            new(GameAction.Mark, "team", KeyBinding.Of(Key.Q)),
+            new(GameAction.Ping, "team", KeyBinding.Of(Key.Q)),
+            new(GameAction.PingAlt, "team", KeyBinding.MouseButton(2)),
             new(GameAction.Unstuck, "other", KeyBinding.Of(Key.K)),
-            new(GameAction.Restart, "other", KeyBinding.Of(Key.R)),
             new(GameAction.Cheats, "other", KeyBinding.Of(Key.F4)),
-            new(GameAction.Gadget, "actions", KeyBinding.Of(Key.X)),
             new(GameAction.Horn, "car", KeyBinding.Of(Key.H)),
             new(GameAction.UseHand, "actions", KeyBinding.Of(Key.R)),
             new(GameAction.BotCall, "team", KeyBinding.Of(Key.B)),
             new(GameAction.BotExit, "team", KeyBinding.Of(Key.N)),
             new(GameAction.CallHelp, "team", KeyBinding.Of(Key.Z)),
             new(GameAction.PushToTalk, "team", KeyBinding.Of(Key.CapsLock)),
+            new(GameAction.Ghost, "other", KeyBinding.Of(Key.F5)),
         };
 
         const string Prefix = "stealth.key.";
@@ -140,8 +144,8 @@ namespace Stealth.Player
         }
 
         /// <summary>
-        /// Other actions on the same key. Some share it on purpose: R rotates a dragged thing in the backpack (hands out), uses
-        /// the thing in the hand (hands in, on one's feet) and restarts a failed run — never two at once.
+        /// Other actions on the same key. Some share it on purpose: R rotates a dragged thing in the backpack (hands out) and uses
+        /// the thing in the hand (hands in, on one's feet) — never both at once.
         /// </summary>
         public static bool Conflicts(GameAction a, out GameAction other)
         {
@@ -158,7 +162,7 @@ namespace Stealth.Player
 
         static bool SharedOnPurpose(GameAction a, GameAction b) => a != b && OnR(a) && OnR(b);
 
-        static bool OnR(GameAction a) => a is GameAction.Rotate or GameAction.Restart or GameAction.UseHand;
+        static bool OnR(GameAction a) => a is GameAction.Rotate or GameAction.UseHand;
 
         public static void Load()
         {
@@ -183,6 +187,9 @@ namespace Stealth.Player
 
         /// <summary>The binding went down this frame.</summary>
         public static bool Pressed(GameAction a) => WentDown(Get(a));
+
+        /// <summary>The callout went down this frame: its main key (Q) or its second one (the middle mouse button).</summary>
+        public static bool PingPressed() => Pressed(GameAction.Ping) || Pressed(GameAction.PingAlt);
 
         /// <summary>
         /// A number key went down this frame (1–9, the top row or the keypad): the switches of a lock panel. Fixed keys,

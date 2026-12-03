@@ -610,7 +610,7 @@ namespace Stealth.Level
                     if (roll < 58) return Single(PropKind.WaterCooler, 0.4f);
                     if (roll < 65) { b.Add(PropKind.BeanBag, f.P(0, 0.6f), f.Face); return 0.95f; }
                     if (roll < 76) { b.Add(PropKind.EggChair, f.P(-0.3f, BackOf(PropKind.EggChair)), f.Face); b.Add(PropKind.SideTable, f.P(0.45f, BackOf(PropKind.SideTable)), f.Face); return 1.45f; }
-                    if (roll < 84) { Single(PropKind.MagazineRack, 0.65f); b.Item(f.P(0, BackOf(PropKind.MagazineRack), 0.41f)); return 0.65f; }
+                    if (roll < 84) return Single(PropKind.MagazineRack, 0.65f); // (no loot spot: its slots hold magazines, grey or a real one — PropFiller, PropDressing)
                     if (roll < 92) return Single(PropKind.FloorLamp, 0.45f);
                     return Single(PropKind.Plant, 0.75f);
                 case RoomType.Gym:
@@ -629,7 +629,9 @@ namespace Stealth.Level
                     if (roll < 36)
                     {
                         Row(f, b, PropKind.TallBookcase, 2, 1.02f);
-                        if (Chance(0.6)) b.Item(f.P(R(-0.8f, 0.8f), BackOf(PropKind.TallBookcase), BookcaseLevels[m_Rng.Next(3)]));
+                        // (no loot spot on the boards any more: they are full of grey books, a real book stands among them now and
+                        // then — PropFiller, PropDressing; the rolls stay, so the rest of the room is furnished as before)
+                        if (Chance(0.6)) { R(-0.8f, 0.8f); m_Rng.Next(3); }
                         return 2.05f;
                     }
                     if (roll < 48)
@@ -780,7 +782,8 @@ namespace Stealth.Level
                     if (roll < 56) { b.Add(PropKind.Bench, f.P(0, 0.35f), f.Face); if (Chance(0.4)) b.Item(f.P(R(-0.5f, 0.5f), 0.35f, 0.46f)); return 1.65f; }
                     if (roll < 60) return Single(PropKind.TrashBin, 0.45f);
                     if (roll < 70) { Single(PropKind.TowelShelf, 0.95f); b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.TowelShelf), 0.865f)); return 0.95f; }
-                    if (roll < 80) { Single(PropKind.ShoeRack, 1.05f); b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.ShoeRack), 0.605f)); return 1.05f; }
+                    // (loot in the middle of the top: a pair of boots may stand at each end — PropDressing)
+                    if (roll < 80) { Single(PropKind.ShoeRack, 1.05f); b.Item(f.P(R(-0.3f, 0.3f) * 0.1f, BackOf(PropKind.ShoeRack), 0.605f)); return 1.05f; }
                     if (roll < 88) return Single(PropKind.WeighingScale, 0.45f);
                     return Single(PropKind.LaundryCart, 0.85f);
                 case RoomType.Infirmary:

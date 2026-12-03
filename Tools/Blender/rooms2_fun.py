@@ -16,6 +16,7 @@ Attached pieces sink E = 5 mm into what carries them: no two faces share a plane
 import math
 import os
 import random
+import re
 import sys
 
 import bmesh
@@ -27,6 +28,7 @@ import meshfix  # noqa: E402
 import poi  # noqa: E402  (ring, sweep_rect, arch_path)
 import rooms_fun as rf  # noqa: E402  (rod, link, prism, torus, tray, cut_box)
 import rooms_paper as rp  # noqa: E402  (open_book)
+import shapebake  # noqa: E402
 import shapes as s  # noqa: E402
 
 E = 0.005  # how deep an attached piece sinks into its carrier
@@ -37,11 +39,13 @@ def export(filename):
     import bpy
     bpy.context.view_layer.update()
     objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    meshfix.fix_objects(objs, floor=True, name=filename)
+    meshfix.fix_objects(objs, floor=True, name=filename, pinned=meshfix.moving)  # doors and sashes stay put
     path = os.path.join(g.out_dir, "Props", filename + ".fbx")
     s.export_fbx(path, objs)
     s.clear_scene()
     return path
+
+
 
 
 # --------------------------------------------------------------------------- helpers
@@ -233,17 +237,25 @@ def model_book_cart():
 # --------------------------------------------------------------------------- lab
 
 def model_fume_hood():
-    """Lab fume hood 1.5 x 0.8 x 2.2: a base cabinet with three doors, a dark worktop, the hood (side walls, back
-    wall with a baffle, a top housing with a grille), a glass sash raised half way with a bar handle, an airfoil
-    sill, a round exhaust duct on top and two glass flasks inside."""
+    """Lab fume hood 1.5 x 0.8 x 2.2: a base cabinet with three doors that open (BodyDoorR0 | BodyDoorL1 BodyDoorL2,
+    seen from the front: the outer two hinged at the outer sides, the middle one pairs with the right one; their steel
+    pulls ride on them, TrimHandleDoor{n}; behind each an empty bay), a dark worktop, the hood (side walls, back wall
+    with a baffle, a top housing with a grille and a fascia under it), the glass sash closed down on the airfoil sill
+    (BodySash3, its frame; the glass EyeSash3 and the bar handle TrimSash3 ride on it: Items.Storage slides it up by 80 %
+    of its height, behind the fascia into the housing), a round exhaust duct on top and two glass flasks inside."""
+    carcass = s.rbox((1.48, 0.743, 0.805), (0, 0.0285, 0.4925), r=0.012, seg=2)      # 0.09..0.895, front 2 mm behind the doors
+    bays = [s.rbox((w, 0.78, 0.69), (x, -0.01, 0.495), r=0.0) for x, w in ((-0.48, 0.44), (0.0, 0.43), (0.48, 0.44))]
     body = [s.rbox((1.44, 0.68, 0.1), (0, 0.05, 0.05), r=0.008, seg=1),
-            s.rbox((1.48, 0.75, 0.805), (0, 0.025, 0.4925), r=0.012, seg=2),       # cabinet 0.09..0.895
+            rf.cut_box(carcass, bays, bevel=0.004),                                    # three empty bays behind the doors
             s.rbox((1.3, 0.06, 0.86), (0, 0.365, 1.355), r=0.006, seg=1),          # back wall
-            s.rbox((1.5, 0.8, 0.3), (0, 0, 1.92), r=0.014, seg=2)]                 # top housing 1.77..2.07
+            s.rbox((1.5, 0.8, 0.3), (0, 0, 1.92), r=0.014, seg=2),                 # top housing 1.77..2.07
+            s.rbox((1.48, 0.028, 0.24), (0, -0.384, 1.655), r=0.006, seg=2)]       # fascia 1.535..1.775: the sash goes up behind it
     body += [s.rbox((0.12, 0.74, 0.86), (sx * 0.685, 0.03, 1.355), r=0.012, seg=2) for sx in (-1, 1)]
-    doors = [s.rbox((0.47, 0.02, 0.72), (x, -0.355, 0.495), r=0.006, seg=2) for x in (-0.48, 0, 0.48)]
-    body += doors
     s.part("Body", body)
+    # the doors (Blender +X is the left seen from the front): pulls at the free edges, 3 mm into the doors
+    for n, (name, x, pull_x) in enumerate((("BodyDoorR0", -0.48, -0.29), ("BodyDoorL1", 0.0, -0.19), ("BodyDoorL2", 0.48, 0.29))):
+        s.part(name, [s.rbox((0.47, 0.02, 0.72), (x, -0.355, 0.495), r=0.006, seg=2)])
+        s.part(f"TrimHandleDoor{n}", [s.rbox((0.02, 0.02, 0.16), (pull_x, -0.372, 0.75), r=0.006, seg=1)])
 
     baffle = s.rbox((1.2, 0.02, 0.7), (0, 0.33, 1.33), r=0.004, seg=1)
     for z in (1.2, 1.45):
@@ -252,18 +264,21 @@ def model_fume_hood():
            s.rbox((1.26, 0.07, 0.018), (0, -0.36, 0.94), r=0.006, seg=1, rot=(math.radians(-8), 0, 0))]
     s.part("Accent", acc)
 
-    trim = [s.rbox((0.16, 0.02, 0.02), (x, -0.372, 0.8), r=0.006, seg=1) for x in (-0.48, 0, 0.48)]
-    trim += [s.rbox((1.28, 0.03, 0.06), (0, -0.35, 1.35), r=0.008, seg=2)]                    # sash bottom rail
-    trim += [s.rbox((0.04, 0.03, 0.47), (sx * 0.62, -0.35, 1.585), r=0.006, seg=1) for sx in (-1, 1)]
-    trim.append(s.rcyl(0.014, 1.0, (0, -0.395, 1.34), axis="X", seg=10, r=0.004, bevel_seg=1))
-    trim += [s.rcyl(0.009, 0.04, (sx * 0.45, -0.375, 1.34), axis="Y", seg=8, r=0.002, bevel_seg=1) for sx in (-1, 1)]
-    trim += s.grille((0.42, -0.4, 1.92), 0.4, 0.14, n=4, axis="-Y")
+    trim = s.grille((0.42, -0.4, 1.92), 0.4, 0.14, n=4, axis="-Y")
     trim.append(s.rcyl(0.18, 0.03, (0, 0.08, 2.08), seg=20, r=0.006, bevel_seg=1))
     trim.append(s.rcyl(0.16, 0.14, (0, 0.08, 2.135), seg=20, r=0.01, bevel_seg=1))
     s.part("Trim", trim)
 
-    glass = [s.rbox((1.2, 0.008, 0.46), (0, -0.35, 1.6), r=0.003, seg=1),
-             s.lathe([(0.0, 0.926), (0.075, 0.926), (0.08, 0.935), (0.024, 1.08), (0.02, 1.13), (0.026, 1.135),
+    # the sash, closed: its bottom on the sill, h tall (opened by 0.8 h its top stays in the housing: zb + 1.8 h < 2.07)
+    zb, h = 0.955, 0.61
+    s.part("BodySash3", [s.rbox((1.28, 0.03, 0.06), (0, -0.35, zb + 0.03), r=0.008, seg=2),             # bottom rail
+                         s.rbox((1.28, 0.03, 0.035), (0, -0.35, zb + h - 0.0175), r=0.006, seg=1)]       # top rail
+           + [s.rbox((0.04, 0.034, h), (sx * 0.62, -0.35, zb + h / 2), r=0.006, seg=1) for sx in (-1, 1)])   # side rails
+    s.part("EyeSash3", [s.rbox((1.21, 0.008, h - 0.085), (0, -0.35, zb + 0.055 + (h - 0.085) / 2), r=0.003, seg=1)])
+    s.part("TrimSash3", [s.rcyl(0.014, 1.0, (0, -0.395, zb + 0.03), axis="X", seg=10, r=0.004, bevel_seg=1)]
+           + [s.rcyl(0.009, 0.04, (sx * 0.45, -0.375, zb + 0.03), axis="Y", seg=8, r=0.002, bevel_seg=1) for sx in (-1, 1)])
+
+    glass = [s.lathe([(0.0, 0.926), (0.075, 0.926), (0.08, 0.935), (0.024, 1.08), (0.02, 1.13), (0.026, 1.135),
                       (0.0, 1.14)], seg=16, loc=(0.28, 0.08, 0)),                                # Erlenmeyer flask
              s.lathe([(0.0, 0.926), (0.04, 0.926), (0.045, 0.935), (0.045, 1.12), (0.05, 1.13), (0.0, 1.132)],
                      seg=14, loc=(-0.32, 0.12, 0))]                                               # beaker
@@ -786,25 +801,32 @@ def model_pinball():
 
 
 def model_gaming_corner():
-    """Gaming corner 1.6 x 0.6 x 1.1: a low TV stand (two doors, an open middle cubby with a console and game cases,
-    short feet), a 55" TV on a pedestal, a soundbar in front of it and a gamepad on the top."""
-    carcass = s.rbox((1.58, 0.57, 0.305), (0, 0.015, 0.1925), r=0.01, seg=2)           # 0.04..0.345
-    carcass = rf.cut_box(carcass, [s.rbox((0.5, 0.5, 0.2), (0, -0.07, 0.19), r=0.008, seg=1)], bevel=0.004)
+    """Gaming corner 1.6 x 0.6 x 1.1: a low TV stand (two doors that open — BodyDoorR0 at the right, BodyDoorL1 at the
+    left seen from the front, each hinged at its outer side, its pull near the free edge riding on it, AccentHandleDoor{n};
+    an empty bay behind each — an open middle cubby with a console and game cases, short feet), a 55" TV on a pedestal,
+    a soundbar in front of it and a gamepad on the top: a loose thing of the game's (LooseGamepad0: PropSpots takes it
+    off and now and then puts a real gamepad there)."""
+    carcass = s.rbox((1.58, 0.563, 0.305), (0, 0.0185, 0.1925), r=0.01, seg=2)         # 0.04..0.345, front 2 mm behind the doors
+    carcass = rf.cut_box(carcass, [s.rbox((0.5, 0.5, 0.2), (0, -0.07, 0.19), r=0.008, seg=1)]                   # the cubby
+                         + [s.rbox((0.46, 0.58, 0.22), (sx * 0.53, -0.01, 0.19), r=0.0) for sx in (-1, 1)],     # the bays
+                         bevel=0.004)
     body = [carcass, s.rbox((1.6, 0.59, 0.035), (0, 0.005, 0.3575), r=0.01, seg=2)]  # top 0.34..0.375
-    body += [s.rbox((0.5, 0.02, 0.24), (sx * 0.53, -0.275, 0.19), r=0.006, seg=2) for sx in (-1, 1)]
     s.part("Body", body)
-    acc = [s.rbox((0.12, 0.018, 0.016), (sx * 0.53, -0.29, 0.28), r=0.005, seg=1) for sx in (-1, 1)]
-    acc += [s.rbox((0.05, 0.05, 0.045), (x, y, 0.0225), r=0.006, seg=1) for x in (-0.74, 0.74) for y in (-0.22, 0.22)]
+    for n, (name, sx) in enumerate((("BodyDoorR0", -1), ("BodyDoorL1", 1))):        # (Blender +X is the left seen from the front)
+        s.part(name, [s.rbox((0.5, 0.02, 0.24), (sx * 0.53, -0.275, 0.19), r=0.006, seg=2)])
+        s.part(f"AccentHandleDoor{n}", [s.rbox((0.12, 0.018, 0.016), (sx * 0.37, -0.29, 0.28), r=0.005, seg=1)])
+    acc = [s.rbox((0.05, 0.05, 0.045), (x, y, 0.0225), r=0.006, seg=1) for x in (-0.74, 0.74) for y in (-0.22, 0.22)]
     acc += [s.rbox((0.38, 0.26, 0.07), (-0.02, -0.03, 0.123), r=0.012, seg=2),
             s.rbox((0.9, 0.08, 0.06), (0, -0.13, 0.4), r=0.02, seg=2),
             s.rbox((0.36, 0.22, 0.015), (0, 0.1, 0.38), r=0.005, seg=1),
             s.rbox((0.07, 0.03, 0.1), (0, 0.135, 0.43), r=0.006, seg=1),
             s.rbox((1.24, 0.045, 0.7), (0, 0.13, 0.75), r=0.01, seg=2),
-            s.rbox((0.8, 0.06, 0.4), (0, 0.17, 0.72), r=0.02, seg=2),
-            s.rbox((0.15, 0.08, 0.03), (0.5, -0.17, 0.388), r=0.012, seg=2)]
-    acc += [s.rbox((0.045, 0.07, 0.03), (0.5 + sx * 0.065, -0.185, 0.388), r=0.012, seg=2, rot=(0, 0, sx * 0.4))
-            for sx in (-1, 1)]
+            s.rbox((0.8, 0.06, 0.4), (0, 0.17, 0.72), r=0.02, seg=2)]
     s.part("Accent", acc)
+    pad = [s.rbox((0.15, 0.08, 0.03), (0.5, -0.17, 0.388), r=0.012, seg=2)]
+    pad += [s.rbox((0.045, 0.07, 0.03), (0.5 + sx * 0.065, -0.185, 0.388), r=0.012, seg=2, rot=(0, 0, sx * 0.4)) for sx in (-1, 1)]
+    s.part("LooseGamepad0", pad)
+    shapebake.SWAPPED["gaming_corner"] = ("Loose",)    # (the stand's top is baked as if the gamepad were not there)
     s.part("Trim", [s.rbox((0.014, 0.135, 0.17), (0.2 - k * 0.018, -0.02, 0.09 + 0.085 - 0.002), r=0.002, seg=1)
                     for k in range(5)])
     s.part("Eye", [s.rbox((1.2, 0.008, 0.66), (0, 0.106, 0.755), r=0.002, seg=1),

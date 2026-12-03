@@ -150,6 +150,7 @@ namespace Stealth.Player
             UseProgress = hold > 0f ? m_UseHeld.Of(UseTarget) / hold : 0f; // the ring is a share of the hold, not seconds
             if (!done) return;
             m_UseWaitRelease = true; // one use per press
+            if (UseTarget is NameSign sign) { sign.Copy(); return; } // a showroom sign: its name into this player's clipboard, here
             if (UseTarget is VaultConsole console) { StartConsole(console); return; } // its minigame, here; the server hears when solved
             if (UseTarget.Kind == UseKind.CarBench) { AtBench = true; AtShelf = -1; return; }      // the bench opens here; its moves are asked of the server
             if (UseTarget.Kind == UseKind.CarShelf) { AtShelf = UseTarget.Index; AtBench = false; return; } // a shelf's grid, the same way
@@ -181,7 +182,7 @@ namespace Stealth.Player
             StoragePart = -1;
             if (ReviveTarget != null || HackTarget != null || DoorTarget != null || SafeTarget != null || Cracking != null || Camera == null) return;
             var storage = LookTarget.At<Items.Storage>(Camera.transform, transform, m_Interaction.LookReach, m_Interaction.LookRadius, out var hit);
-            if (storage == null || storage.Index < 0) return;
+            if (storage == null || storage.Index < 0 || storage.Locked) return; // (a safe's door: its dial first)
             // only the very front looked at, a small drawer's too: the carcass, a glass top, the worktop offer nothing
             // (the nearest door used to answer for them — the hand showed on what does not open)
             int part = storage.PartUnder(Camera.transform.position, Camera.transform.forward);

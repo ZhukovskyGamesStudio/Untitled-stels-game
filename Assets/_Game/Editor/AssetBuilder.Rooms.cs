@@ -21,7 +21,7 @@ namespace Stealth.EditorTools
             (PropKind.WallCabinet, "wall_cabinet", "PropBody", "Metal", "Metal", "Metal"),
             (PropKind.Urinal, "urinal", "Ceiling", "Metal", "Metal", "Metal"),
             (PropKind.MirrorSink, "mirror_sink", "Ceiling", "Metal", "Metal", "Mirror"),
-            (PropKind.HandDryer, "hand_dryer", "Ceiling", "Metal", "Metal", "LampBulb"),
+            (PropKind.HandDryer, "hand_dryer", "Ceiling", "Metal", "Metal", "IndicatorOff"),
             (PropKind.Bench, "bench", "Wood", "Metal", "Metal", "Metal"),
             (PropKind.ShowerStall, "shower_stall", "Ceiling", "Metal", "Metal", "StairGlass"),
             (PropKind.Treadmill, "treadmill", "Rack", "Rubber", "Metal", "PropScreen"),
@@ -40,7 +40,7 @@ namespace Stealth.EditorTools
             (PropKind.Copier, "copier", "Ceiling", "Rack", "Rack", "PropScreen"),
             (PropKind.PaperStack, "paper_stack", "Cardboard", "Ceiling", "Wood", "Ceiling"),
             (PropKind.MailShelf, "mail_shelf", "Wood", "Ceiling", "Cardboard", "Ceiling"),
-            (PropKind.Shredder, "shredder", "Rack", "Metal", "Metal", "LampBulb"),
+            (PropKind.Shredder, "shredder", "Rack", "Metal", "Metal", "IndicatorOff"),
             (PropKind.MonitorWall, "monitor_wall", "Rack", "Rack", "Rack", "PropScreen"),
             (PropKind.ConsoleDesk, "console_desk", "PropBody", "Rack", "Rack", "PropScreen"),
             (PropKind.MixingDesk, "mixing_desk", "Wood", "Rack", "Metal", "PropScreen"),
@@ -54,7 +54,7 @@ namespace Stealth.EditorTools
             (PropKind.BarStool, "bar_stool", "Metal", "Fabric", "Fabric", "Metal"),
             (PropKind.LabBench, "lab_bench", "PropBody", "Rack", "Metal", "PropScreen"),
             (PropKind.PartsCabinet, "parts_cabinet", "Metal", "PropAccent", "Rack", "PropAccent"),
-            (PropKind.RobotArm, "robot_arm", "BeanBag", "Rack", "Rack", "LampBulb"), // the arm in safety orange
+            (PropKind.RobotArm, "robot_arm", "BeanBag", "Rack", "Rack", "IndicatorOff"), // the arm in safety orange
             // round 2 (Tools/Blender/rooms2_*.py): five more pieces for every room type, and the vault
             (PropKind.StandingDesk, "standing_desk", "Wood", "PropAccent", "PropAccent", "PropScreen"),
             (PropKind.PlanterDivider, "planter_divider", "PlantPot", "Plant", "PropAccent", "PropScreen"),
@@ -69,7 +69,7 @@ namespace Stealth.EditorTools
             (PropKind.ConferenceTable, "conference_table", "Wood", "Metal", "Metal", "PropScreen"),
             (PropKind.ProjectorScreen, "projector_screen", "PropBody", "PropAccent", "Ceiling", "PropScreen"),
             (PropKind.Flipchart, "flipchart", "PropAccent", "Metal", "Ceiling", "PropScreen"),
-            (PropKind.AvCredenza, "av_credenza", "PropBody", "Rack", "Wood", "PropScreen"),
+            (PropKind.AvCredenza, "av_credenza", "PropBody", "Rack", "Wood", "IndicatorOff"), // (its LEDs and the speakerphone's ring: painted, not lit)
             (PropKind.MeetingChair, "meeting_chair", "Fabric", "PropAccent", "Rubber", "PropScreen"),
             (PropKind.InfoKiosk, "info_kiosk", "PropBody", "PropAccent", "PropAccent", "PropScreen"),
             (PropKind.SecurityTurnstile, "security_turnstile", "PropBody", "PropAccent", "StairGlass", "PropScreen"),
@@ -135,7 +135,7 @@ namespace Stealth.EditorTools
             (PropKind.Wheelchair, "wheelchair", "PropBody", "PropAccent", "Metal", "PropScreen"),
             (PropKind.IvStand, "iv_stand", "Metal", "Rubber", "StairGlass", "PropScreen"),
             (PropKind.DoctorDesk, "doctor_desk", "Wood", "PropAccent", "Metal", "PropScreen"),
-            (PropKind.DefibCabinet, "defib_cabinet", "Plant", "Vending", "StairGlass", "LampBulb"),
+            (PropKind.DefibCabinet, "defib_cabinet", "Plant", "Vending", "StairGlass", "IndicatorOff"),
             (PropKind.BunkBed, "bunk_bed", "Metal", "Fabric", "Ceiling", "PropScreen"),
             (PropKind.Daybed, "daybed", "Wood", "Fabric", "BeanBag", "PropScreen"),
             (PropKind.CurtainDivider, "curtain_divider", "Metal", "Fabric", "Rubber", "PropScreen"),
@@ -154,7 +154,7 @@ namespace Stealth.EditorTools
             (PropKind.GuitarStand, "guitar_stand", "Vending", "Rack", "Wood", "PropScreen"),
             (PropKind.SynthStand, "synth_stand", "Vending", "Rack", "Ceiling", "PropScreen"),
             (PropKind.VocalBooth, "vocal_booth", "PropBody", "PropAccent", "Fabric", "StairGlass"),
-            (PropKind.AmpCabinet, "amp_cabinet", "Rack", "Metal", "Fabric", "LampBulb"),
+            (PropKind.AmpCabinet, "amp_cabinet", "Rack", "Metal", "Fabric", "IndicatorOff"),
             (PropKind.StudioCouch, "studio_couch", "PropAccent", "Metal", "Metal", "PropScreen"),
             (PropKind.AirHockey, "air_hockey", "Folders", "Rack", "Ceiling", "PropScreen"),
             (PropKind.PokerTable, "poker_table", "Felt", "Rack", "Vending", "PropScreen"),
@@ -230,17 +230,43 @@ namespace Stealth.EditorTools
             (PropKind.ElevatorDoors, "elevator_doors", "Metal", "PropBody", "Metal", "LampBulb"),
         };
 
+        /// <summary>Furniture that opens but whose parts are too shallow for any loot (a workstation's pencil drawers): the house hides nothing there.</summary>
+        static readonly HashSet<PropKind> EmptyInside = new() { PropKind.MedWorkstation };
+
         /// <summary>Kinds hung on a wall or standing on a counter: no collider (nothing walks into them, nothing stands on them).</summary>
         static readonly HashSet<PropKind> NoCollider = new() { PropKind.Microwave, PropKind.HandDryer, PropKind.AcousticPanel, PropKind.DartBoard, PropKind.AreaRug,
             PropKind.BayLines, PropKind.HoseReel, PropKind.BedHeadwall, PropKind.BedCurtain, PropKind.SurgicalLights, PropKind.HandSanitizer,
             PropKind.HallHooks, PropKind.Mailboxes };
 
-        /// <summary>Cupboards whose doors open (Items.Storage, models with BodyDoor{n} parts): loot may hide behind them.</summary>
-        static readonly HashSet<PropKind> Opens = new() { PropKind.WallCabinet, PropKind.MedicineCabinet, PropKind.PartsCabinet, PropKind.MailShelf, PropKind.PantryCabinet,
-            PropKind.Wardrobe, PropKind.Dresser, PropKind.ShoeCabinet,
-            // every little door opens: the sink and vanity cupboards, the dishwasher, sideboards, drawers of desks and night tables
-            PropKind.KitchenSink, PropKind.BathVanity, PropKind.MirrorSink, PropKind.Dishwasher, PropKind.DoubleSink, PropKind.Credenza, PropKind.AvCredenza,
-            PropKind.FilingCabinet, PropKind.FilePedestal, PropKind.ExecutiveDesk, PropKind.NightTable };
+
+        /// <summary>
+        /// The wall clock goes (<see cref="Stealth.Level.ClockHands"/>): its model's hands (AccentClockHour/Minute/Second, made
+        /// pointing at twelve) turn about the dial's middle — the middle of the rest of the clock.
+        /// </summary>
+        static void ClockHands(GameObject go)
+        {
+            Transform Hand(string name) => go.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name.StartsWith(name));
+            var c = go.AddComponent<Stealth.Level.ClockHands>();
+            c.Hour = Hand("AccentClockHour");
+            c.Minute = Hand("AccentClockMinute");
+            c.Second = Hand("AccentClockSecond");
+            bool any = false;
+            var b = new Bounds();
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (r.name.StartsWith("AccentClock")) continue;
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+                foreach (var v in mf.sharedMesh.vertices)
+                {
+                    var p = go.transform.InverseTransformPoint(r.transform.TransformPoint(v));
+                    if (!any) { b = new Bounds(p, Vector3.zero); any = true; }
+                    else b.Encapsulate(p);
+                }
+            }
+            c.Pivot = new Vector3(b.center.x, b.center.y, b.max.z);
+            if (c.Hour == null && c.Minute == null) Debug.LogWarning("[Builder] the wall clock's model has no hands of its own (AccentClockHour/Minute): it stands still");
+        }
 
         /// <summary>Prefabs of the themed rooms' furniture whose models exist, into <see cref="LevelArt.RoomProps"/>.</summary>
         static void BuildRoomProps(LevelArt art)
@@ -255,12 +281,17 @@ namespace Stealth.EditorTools
                     var go = PropObject(kind.ToString(), file, body, accent, eye, collider: !NoCollider.Contains(kind));
                     PaintTrim(go, trim);
                     if (kind == PropKind.HandDryer) DressDryer(go);
-                    if (Opens.Contains(kind)) Opening(go);
+                    if (Furnisher.Opens.Contains(kind)) Opening(go, kind); // (one list of what opens: the furnisher's — two lists had drifted apart)
+                    if (EmptyInside.Contains(kind)) go.GetComponent<Stealth.Items.Storage>().NoLoot = true;
                     if (kind == PropKind.ChargingDock) go.AddComponent<Stealth.Level.ChargingDock>(); // its glow pulses while a robot charges
-                    if (kind == PropKind.TallBookcase) ShelfBooks(go); // its books differ every time
+                    if (kind == PropKind.TallBookcase) ShelfFiller(BookSpots(Strip(Strip(go, "Accent"), "Trim"))); // grey books on the boards, a real one standing among them now and then
                     if (kind == PropKind.LowShelf) CubeThings(go);
+                    if (kind == PropKind.WallClock) ClockHands(go);
                     if (kind == PropKind.BookCart) CartBooks(go);
-                    if (kind == PropKind.HallHooks) HookGarments(go, "hall_hooks_bare");
+                    if (kind == PropKind.MagazineRack) SpotStandIns(go, "magazine"); // a grey magazine in every slot the real one is not in
+                    if (kind == PropKind.ShoeRack) ShoeRackFiller(go);             // grey shoes on the tiers, the real boots on top
+                    if (Furnisher.Opens.Contains(kind)) Filler(go, kind);          // grey filler in its compartments (half of them, by the house)
+                    // (no garments on the hall's hooks: they looked like things to take)
                     if (FurnitureLamps.TryGetValue(kind, out var lamp)) FurnitureLamp(go, lamp);
                     return go;
                 });

@@ -88,7 +88,8 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// A lock panel of the vault on a wall (the root on the wall's face, +Z into the room), one look per minigame: a round
-        /// safe dial, a box of toggle switches, a grid of glowing buttons; the lamp over it is red, green once solved.
+        /// safe dial, a box of toggle switches, a grid of glowing buttons — worked on the face itself (BuildVaultFaces); the
+        /// lamp over it is red, green once solved.
         /// No collider: it hangs flat on the wall.
         /// </summary>
         static GameObject BuildVaultConsole()
@@ -123,6 +124,8 @@ namespace Stealth.EditorTools
             Face(0, "FaceDial", "vault_console_dial", "Metal");             // a round steel safe door's dial and handle
             Face(1, "FaceSwitches", "vault_console_switches", "PropAccent"); // an electrical box, four toggles with lamps
             Face(2, "FaceSequence", "vault_console_sequence", "PropBody");   // a white panel with a 3 x 3 lit keypad
+            // no screen: what the player works moves and lights on the face itself (the knob, the toggles, the keys, the LEDs)
+            BuildVaultFaces(root, console);
             return root;
         }
 
@@ -159,10 +162,11 @@ namespace Stealth.EditorTools
             // and solid like a wall: the faces and the bore between them
             root.AddComponent<MeshCollider>().sharedMesh = corners.collider;
             // the hinge at the doorway's +X edge, on the vault's side of the wall; the leaf turned to show its front to the
-            // corridor, grown so its rim covers the bore and the sleeve (the model's disc, r 1.10, is smaller than the bore,
-            // r 1.135: a ring of light showed round it), its face flat against the wall just clear of the sleeve's lip
+            // corridor, grown so its rim covers the bore and the sleeve with room to spare (the model's disc, r 1.10, is smaller
+            // than the bore, r 1.135: a ring of light showed round it; grown only to 1.166 and 1.5 cm off the wall, the vault
+            // still showed through the gap at a slant), its face flat against the wall, a few millimetres off the sleeve's lip
             const float grow = VaultDoorScale;
-            var hinge = Child(root.transform, "Hinge", new Vector3(VaultDoorOffAxis * grow, VaultBoreCentre * (1f - grow), wall / 2f + VaultDoorFront + 0.015f));
+            var hinge = Child(root.transform, "Hinge", new Vector3(VaultDoorOffAxis * grow, VaultBoreCentre * (1f - grow), wall / 2f + VaultDoorFront + 0.006f));
             var leaf = Model("vault_door");
             leaf.transform.SetParent(hinge.transform, false);
             leaf.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
@@ -199,8 +203,8 @@ namespace Stealth.EditorTools
         const float VaultBoreCentre = 1.15f, VaultBoreRadius = 1.135f;
         /// <summary>The round door's model (rooms2_special.py vault_door): disc centre off the hinge axis, its face in front of the hinge.</summary>
         const float VaultDoorOffAxis = 1.1f, VaultDoorFront = 0.185f;
-        /// <summary>The door's disc grown from r 1.10 to 1.166: over the bore (1.135) and its sleeve (1.15).</summary>
-        const float VaultDoorScale = 1.06f;
+        /// <summary>The door's disc grown from r 1.10 to 1.232: well over the bore (1.135) and its sleeve (1.15) — shut, it seals.</summary>
+        const float VaultDoorScale = 1.12f;
 
         /// <summary>
         /// The wall round a round bore in a rectangular doorway (width × height, bottom centre at the origin): the face
@@ -426,7 +430,8 @@ namespace Stealth.EditorTools
             var doorCollider = door.AddComponent<BoxCollider>();
             doorCollider.center = new Vector3(0f, h / 2f, half - 0.04f);
             doorCollider.size = new Vector3(2f * half, h, 0.1f);
-            // the person inside: a player's model, standing at the back, facing the door
+            // the person inside: a player's rigged human with a random look and outfit, put there by the cage itself on
+            // every peer (Cage.OnConfigured) — here only its place
             var hostage = new GameObject("Hostage");
             hostage.transform.SetParent(root.transform, false);
             hostage.AddComponent<KeepUnmerged>();
@@ -436,16 +441,6 @@ namespace Stealth.EditorTools
             Mat("Props", "HostageSkin", new Color(0.86f, 0.68f, 0.56f), smoothness: 0.3f);
             Mat("Props", "HostageHair", new Color(0.18f, 0.12f, 0.08f), smoothness: 0.25f);
             Mat("Props", "Rope", new Color(0.66f, 0.55f, 0.36f), smoothness: 0.1f);
-            // the tied-up person sitting at the back, knees up (Tools/Blender/cage.py cage_hostage)
-            var person = Model("cage_hostage");
-            person.name = "BaseHostage";
-            person.transform.SetParent(hostage.transform, false);
-            foreach (var r in person.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                string n = r.gameObject.name;
-                r.sharedMaterial = M(n.StartsWith("HostageSkin") ? "HostageSkin" : n.StartsWith("HostageHair") ? "HostageHair"
-                    : n.StartsWith("HostageRope") ? "Rope" : "HostageCoat");
-            }
 
             var cage = root.AddComponent<Cage>();
             cage.Door = door;
@@ -474,6 +469,10 @@ namespace Stealth.EditorTools
             ["pills"] = new[] { ("Body", new Color(0.3f, 0.55f, 0.9f), 0.5f, false), ("Accent", new Color(0.78f, 0.8f, 0.82f), 0.75f, false) },
             ["toothpaste"] = new[] { ("Body", new Color(0.95f, 0.95f, 0.97f), 0.7f, false), ("Accent", new Color(0.15f, 0.4f, 0.85f), 0.65f, false) },
             ["tape"] = new[] { ("Body", new Color(0.5f, 0.52f, 0.54f), 0.5f, false), ("Accent", new Color(0.62f, 0.45f, 0.27f), 0.2f, false) },
+            ["mouse"] = new[] { ("Body", new Color(0.7f, 0.71f, 0.73f), 0.55f, false), ("Accent", new Color(0.08f, 0.08f, 0.09f), 0.5f, false),
+                ("Trim", new Color(0.12f, 0.12f, 0.13f), 0.2f, false), ("TrimSteel", new Color(0.7f, 0.72f, 0.75f), 0.75f, false) },
+            ["stethoscope"] = new[] { ("Body", new Color(0.42f, 0.06f, 0.1f), 0.6f, false), ("Accent", new Color(0.75f, 0.77f, 0.8f), 0.85f, false),
+                ("Trim", new Color(0.06f, 0.06f, 0.065f), 0.4f, false) },
             ["matches"] = new[] { ("Body", new Color(0.9f, 0.7f, 0.15f), 0.4f, false), ("Accent", new Color(0.85f, 0.68f, 0.42f), 0.3f, false), ("Trim", new Color(0.75f, 0.1f, 0.08f), 0.5f, false) },
             ["toiletpaper"] = new[] { ("Body", new Color(0.95f, 0.95f, 0.93f), 0.1f, false), ("Accent", new Color(0.6f, 0.45f, 0.28f), 0.15f, false) },
             ["applecore"] = new[] { ("Body", new Color(0.95f, 0.9f, 0.72f), 0.4f, false), ("Accent", new Color(0.72f, 0.08f, 0.06f), 0.7f, false), ("Trim", new Color(0.3f, 0.18f, 0.08f), 0.3f, false) },
@@ -575,7 +574,8 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// A blueprint's face (<see cref="BlueprintSheet"/>): a world-space canvas lying on the sheet's flat middle
-        /// (16 × 10 cm, inside its border, clear of the curled corners) with a slot for every ingredient a recipe can take;
+        /// (16 × 10 cm, inside its border, clear of the curled corners) with a slot for every ingredient a recipe can take and
+        /// one for what it makes (a «?» on a sticker, as in the backpack);
         /// on the WorldText layer, drawn after the style filter — the pictures read in every style.
         /// </summary>
         static void BlueprintFace(GameObject model)
@@ -603,6 +603,21 @@ namespace Stealth.EditorTools
                 img.enabled = false;
                 sheet.Pictures[i] = img;
             }
+            // what it makes, as in the backpack: a «?» on a sticker of its rarity's colour, in the bottom right place
+            UnityEngine.UI.Image Slot(string name, Sprite sprite)
+            {
+                var p = new GameObject(name, typeof(RectTransform));
+                p.transform.SetParent(rt, false);
+                var img = p.AddComponent<UnityEngine.UI.Image>();
+                img.sprite = sprite;
+                img.raycastTarget = false;
+                img.preserveAspect = sprite != null;
+                img.enabled = false;
+                return img;
+            }
+            sheet.ResultSticker = Slot("ResultSticker", null);
+            sheet.Result = Slot("Result", null);
+            sheet.Question = Icon("question");
             SetLayerRecursive(go, LevelMetrics.WorldTextLayer);
         }
 

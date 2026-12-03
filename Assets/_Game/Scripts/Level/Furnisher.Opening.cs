@@ -24,7 +24,13 @@ namespace Stealth.Level
             PropKind.Wardrobe, PropKind.Dresser, PropKind.ShoeCabinet,
             PropKind.KitchenSink, PropKind.BathVanity, PropKind.MirrorSink, PropKind.Dishwasher, PropKind.DoubleSink, PropKind.Credenza, PropKind.AvCredenza,
             PropKind.FilingCabinet, PropKind.FilePedestal, PropKind.ExecutiveDesk, PropKind.NightTable,
+            PropKind.Desk, PropKind.ReceptionDesk, PropKind.ToiletStall, PropKind.Safe,
+            PropKind.DoctorDesk, PropKind.NurseStationDesk, PropKind.AnesthesiaMachine, PropKind.MedicationCart, PropKind.MedWorkstation,
+            PropKind.FumeHood, PropKind.GamingCorner, PropKind.Stove, PropKind.Microwave, PropKind.WashingMachine, PropKind.KitchenIsland,
         };
+
+        /// <summary>Of <see cref="Opens"/>: those whose drawers face the back (the model's −Z: the reception desk's, the receptionist's side).</summary>
+        public static readonly HashSet<PropKind> OpensAtBack = new() { PropKind.ReceptionDesk, PropKind.NurseStationDesk, PropKind.KitchenIsland };
 
         /// <summary>Standing pieces with a face to be seen (their front, the model's +Z): it keeps a strip of floor clear before it, like a cupboard's doors.</summary>
         public static readonly HashSet<PropKind> Faced = new()
@@ -50,13 +56,15 @@ namespace Stealth.Level
         /// narrow door's leaf with a little to spare; the wide leaves of a wardrobe, a fridge, a pantry and lockers reach further.
         /// </summary>
         public static float OpenReach(PropKind k) =>
-            k is PropKind.Wardrobe or PropKind.Fridge or PropKind.PantryCabinet or PropKind.Lockers ? 0.55f : Faced.Contains(k) ? 0.7f : 0.45f;
+            k is PropKind.ToiletStall ? 0.62f :
+            k is PropKind.Wardrobe or PropKind.Fridge or PropKind.PantryCabinet or PropKind.Lockers or PropKind.Safe ? 0.55f : Faced.Contains(k) ? 0.7f : 0.45f;
 
-        /// <summary>The strip of floor a placed piece opens into (world x/z): as wide as the piece, <see cref="OpenReach"/> deep in front of it.</summary>
+        /// <summary>The strip of floor a placed piece opens into (world x/z): as wide as the piece, <see cref="OpenReach"/> deep in front of it (behind it: <see cref="OpensAtBack"/>).</summary>
         public static Rect SwingAt(PropKind k, Vector3 p, float yaw)
         {
             var r = FootprintOf(k);
             const float side = 0.03f; // (neighbours along one wall touch: their strips do not overlap)
+            if (OpensAtBack.Contains(k)) return RectAt(Rect.MinMaxRect(r.xMin + side, r.yMin - OpenReach(k), r.xMax - side, r.yMin - 0.01f), p, yaw);
             return RectAt(Rect.MinMaxRect(r.xMin + side, r.yMax + 0.01f, r.xMax - side, r.yMax + OpenReach(k)), p, yaw);
         }
 

@@ -95,7 +95,7 @@ namespace Stealth.Game
     /// (<see cref="CheatArgs"/>): on/off, an item and its colour (<see cref="SpawnItem"/>), an upgrade and its level
     /// (<see cref="SetUpgrade"/>). <see cref="StartHouse"/> + a <see cref="Stealth.Level.HouseKind"/>: start a house of that kind now.
     /// </summary>
-    public enum Cheat : byte { KillRobots, Invulnerable, Invisible, FillQuota, SpawnItem, SetUpgrade, StartHouse = 32 }
+    public enum Cheat : byte { KillRobots, Invulnerable, Invisible, FillQuota, SpawnItem, SetUpgrade, Showroom, Zoo, StartHouse = 32 }
 
     /// <summary>What a thing made at the workbench does on request (<see cref="IPlayerLink.SendGear"/>).</summary>
     public enum GearAction : byte { Ram, Unscrew, Hammer }
@@ -178,6 +178,8 @@ namespace Stealth.Game
         void RequestStashAll();
         /// <summary>A thing from the car's bed into a cell of the backpack (named by value: <see cref="Vehicles.CargoItem.Pack"/>).</summary>
         void RequestTakeCargo(ulong cargo, byte x, byte y, byte rot);
+        /// <summary>The thing in a worker's bed (the robot's net id) into a cell of the backpack.</summary>
+        void RequestTakeRobotCargo(ulong robot, byte x, byte y, byte rot);
         /// <summary>A battery (backpack index) onto a flashlight (backpack index): recharge.</summary>
         void RequestRecharge(int battery, int flashlight);
         /// <summary>A battery lying in the world onto a flashlight (backpack index): recharge.</summary>

@@ -72,6 +72,8 @@ namespace Stealth.EditorTools
                 return go;
             });
             Link(art, ref art.ExitButton, exitButton);
+            // a code safe's note (CodeNote): a sticky note with the code written on it, lying on a desk, a table or a shelf
+            Link(art, ref art.CodeNote, Prefab($"{LevelPrefabs}/CodeNote.prefab", BuildCodeNote));
             // a grate in a room's ceiling (VentGrate, the way into the crawl ducts): a frame in the ceiling board and a grille
             // on a hinge along one edge that swings down while a player is near; the pivot in the frame's middle on the ceiling
             var ventGrate = Prefab($"{LevelPrefabs}/VentGrate.prefab", () =>

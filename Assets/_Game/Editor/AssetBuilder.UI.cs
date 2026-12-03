@@ -582,6 +582,9 @@ namespace Stealth.EditorTools
                 view.Votes.resizeTextMinSize = 10;
                 view.Votes.resizeTextMaxSize = 15;
                 view.Votes.enabled = false;
+                // over everything: as dark as the tunnel where it hangs (RouteSignView.Update)
+                view.Shade = Img(Stretch(go.transform, "Shade"), new Color(0f, 0f, 0f, 0f));
+                view.Shade.raycastTarget = false;
                 SetLayerRecursive(go, Stealth.Level.LevelMetrics.WorldTextLayer); // drawn after the style filter: readable in every style
                 return go;
             }).GetComponent<RouteSignView>();
@@ -634,6 +637,7 @@ namespace Stealth.EditorTools
             panel.KillRobots = ButtonIn(e, col, "KillRobots", L("cheats.kill_robots"), 36);
             panel.Invulnerable = ButtonIn(e, col, "Invulnerable", "", 36);
             panel.Invisible = ButtonIn(e, col, "Invisible", "", 36);
+            panel.Ghost = ButtonIn(e, col, "Ghost", "", 36);
             panel.Quota = ButtonIn(e, col, "Quota", L("cheats.quota"), 36);
             panel.ToHatch = ButtonIn(e, col, "ToHatch", L("cheats.to_hatch"), 36);
             panel.RevealMap = ButtonIn(e, col, "RevealMap", L("cheats.reveal_map"), 36);
@@ -642,25 +646,39 @@ namespace Stealth.EditorTools
             var houses = CheatGrid(pages[1], "Houses", Vector2.zero, new Vector2(900, 300), new Vector2(288, 40), 3);
             panel.Houses = System.Enum.GetValues(typeof(Stealth.Level.HouseKind)).Cast<Stealth.Level.HouseKind>()
                 .Select(k => CheatButton(e, houses, "House" + k, L(Stealth.Level.HouseKinds.NameKey(k)), 17)).ToArray();
+            // …and, next to the test rooms, the furniture showroom: everyone onto a flat platform with every piece of furniture
+            panel.Showroom = CheatButton(e, houses, "Showroom", L("cheats.showroom"), 17);
+            // …and the robot zoo: one robot of every kind, each in a pen it cannot leave
+            panel.Zoo = CheatButton(e, houses, "Zoo", L("cheats.zoo"), 17);
 
             // 3: an item of any kind in front of you (its own rarity), its icon left of its name (set by the panel); no old
             // tetris pieces; the check box over them hides what is only fuel
             var filter = CheatGrid(pages[2], "Filter", Vector2.zero, new Vector2(900, 30), new Vector2(320, 30), 1);
             filter.GetComponent<GridLayoutGroup>().childAlignment = TextAnchor.UpperLeft;
             panel.OnlyInteractive = CheatButton(e, filter, "OnlyInteractive", "", 15);
-            var items = CheatGrid(pages[2], "Items", new Vector2(0, -38), new Vector2(900, 450), new Vector2(145, 36), 6, 4f);
+            // (every item fits on the page: the rows get lower as the catalogue grows, the icon with them)
+            const int itemColumns = 6;
+            const float itemGap = 4f, itemsHeight = 450f;
+            int itemCount = Enumerable.Range(0, ItemCatalog.Shapes.Length).Count(i => !ItemCatalog.IsPiece(i));
+            int itemRows = (itemCount + itemColumns - 1) / itemColumns;
+            float cellHeight = Mathf.Floor(Mathf.Min(36f, (itemsHeight - itemGap * (itemRows - 1)) / itemRows));
+            float iconSize = cellHeight - 6f;
+            var items = CheatGrid(pages[2], "Items", new Vector2(0, -38), new Vector2(900, itemsHeight), new Vector2(145, cellHeight), itemColumns, itemGap);
             var visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>(DataDir + "/ItemVisuals.asset");
             panel.Items = ItemCatalog.Shapes.Select((s, i) =>
             {
                 if (ItemCatalog.IsPiece(i)) return null;
                 var b = CheatButton(e, items, "Item_" + s.Id, "", 11);
                 var icon = visuals != null && visuals.Icons != null && i < visuals.Icons.Length ? visuals.Icons[i] : null;
-                var img = Img(R(b.transform, "Icon", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(19, 0), new Vector2(30, 30)), Color.white, icon);
+                // the icon's left edge 5 from the button's, the name to the right of it (R's pivot is its anchor: the left edge)
+                var img = Img(R(b.transform, "Icon", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(5, 0), new Vector2(iconSize, iconSize)), Color.white, icon);
                 img.preserveAspect = true;
                 img.raycastTarget = false;
                 var text = b.GetComponentInChildren<Text>();
-                text.rectTransform.offsetMin = new Vector2(38, text.rectTransform.offsetMin.y);
+                text.rectTransform.offsetMin = new Vector2(5 + iconSize + 4, 1);
+                text.rectTransform.offsetMax = new Vector2(-4, -1);
                 text.alignment = TextAnchor.MiddleLeft;
+                text.verticalOverflow = VerticalWrapMode.Truncate; // (best fit shrinks a long name into the button, never over its edge)
                 return b;
             }).ToArray();
 
@@ -833,48 +851,28 @@ namespace Stealth.EditorTools
 
             view.Hint = Ink(R(root, "Hint", BottomCenter, BottomCenter, new Vector2(0, 12), new Vector2(440, 26)), "", 13, TextAnchor.MiddleCenter, Face.Sans, UiPalette.InkSoft);
             all.gameObject.SetActive(false);
-        }
 
-        /// <summary>
-        /// The vault's switch and sequence locks on a sheet: a row of round stickers that light up (a highlighter haze round
-        /// a lit one), a paper key with the number under each; the sequence's progress as small stickers; a red flash for a
-        /// wrong press; the keys to use.
-        /// </summary>
-        static void BuildVaultLock(Transform content)
-        {
-            var holder = R(content, "VaultLock", Center, Center, Vector2.zero, Vector2.zero);
-            var view = holder.gameObject.AddComponent<VaultLockView>();
-            var all = R(holder, "All", Center, Center, Vector2.zero, Vector2.zero);
-            view.Root = all.gameObject;
-            var (root, flash, title) = MinigamePanel(all, new Vector2(0, -20), new Vector2(600, 340), "", 520);
-            view.Flash = flash;
-            view.Title = title;
-            const int lamps = 7;
-            view.Slots = new RectTransform[lamps];
-            view.Halos = new Image[lamps];
-            view.Lamps = new Image[lamps];
-            view.Keys = new Text[lamps];
-            for (int i = 0; i < lamps; i++)
+            // At a safe the dial turns on its door: on screen only the recorder — a bare strip of graph paper low in the middle
+            // (over it the safe stays in view; the numbers found light on the safe itself).
+            var at = R(content, "SafeScope", BottomCenter, BottomCenter, new Vector2(0, 150), Vector2.zero);
+            view.ScopeRoot = at.gameObject;
+            // (only the strip itself: no sheet with its border round it — it took too much of the screen)
+            var box = R(at, "Scope", Center, Center, Vector2.zero, new Vector2(360, 82));
+            view.ScopePanel = box;
+            FormBox(box, UiPalette.Paper);
+            var paper = Img(Stretch(box, "Graph", 1.5f), UiPalette.Rule.A(0.8f), PaperSprite("graph"));
+            paper.type = Image.Type.Tiled;
+            view.ScopeFlash = Sliced(Img(Stretch(box, "Flash", 1.5f), UiPalette.Stamp.A(0.3f), SheetSprite));
+            var line = R(box, "Trace", Center, Center, Vector2.zero, new Vector2(340, 68));
+            view.ScopeTrace = line;
+            view.ScopeGlow = new Image[segments];
+            view.ScopeLine = new Image[segments];
+            for (int i = 0; i < segments; i++)
             {
-                var slot = R(root, $"Lamp{i}", Center, Center, new Vector2(0, 22), Vector2.zero);
-                view.Slots[i] = slot;
-                view.Halos[i] = Img(R(slot, "Halo", Center, Center, Vector2.zero, new Vector2(120, 120)), UiPalette.MarkYellow.A(0f), S("SoftGlow"));
-                Img(R(slot, "Ring", Center, Center, new Vector2(0, -1), new Vector2(74, 74)), UiPalette.InkSoft.A(0.6f), S("Ring"));
-                view.Lamps[i] = Img(R(slot, "Lens", Center, Center, Vector2.zero, new Vector2(64, 64)), UiPalette.PaperShade, PaperSprite("sticker"));
-                var cap = R(slot, "Cap", Center, Center, new Vector2(0, -72), new Vector2(38, 38));
-                Sliced(Img(cap, Color.white, PaperSprite("keycap", new Vector4(10, 13, 10, 10))));
-                view.Keys[i] = Ink(R(cap, "Key", Center, Center, new Vector2(0, 2), new Vector2(38, 32)), (i + 1).ToString(), 18, TextAnchor.MiddleCenter, Face.Mono);
+                view.ScopeGlow[i] = Img(R(line, $"G{i}", Center, Center, Vector2.zero, new Vector2(8, 6)), Color.clear, S("SoftGlow"));
+                view.ScopeLine[i] = Img(R(line, $"L{i}", Center, Center, Vector2.zero, new Vector2(8, 2.2f)), UiPalette.Pen);
             }
-            const int dots = 8;
-            view.Dots = new Image[dots];
-            view.DotGlows = new Image[dots];
-            for (int i = 0; i < dots; i++)
-            {
-                view.DotGlows[i] = Img(R(root, $"DotGlow{i}", Center, Center, new Vector2(0, -122), new Vector2(30, 30)), UiPalette.MarkGreen.A(0f), S("SoftGlow"));
-                view.Dots[i] = Img(R(root, $"Dot{i}", Center, Center, new Vector2(0, -122), new Vector2(16, 16)), UiPalette.PaperShade, PaperSprite("sticker"));
-            }
-            view.Hint = Ink(R(root, "Hint", BottomCenter, BottomCenter, new Vector2(0, 12), new Vector2(560, 24)), "", 13, TextAnchor.MiddleCenter, Face.Sans, UiPalette.InkSoft);
-            all.gameObject.SetActive(false);
+            at.gameObject.SetActive(false);
         }
 
         /// <summary>

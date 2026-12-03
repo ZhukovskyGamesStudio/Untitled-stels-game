@@ -4,6 +4,22 @@ using UnityEngine.InputSystem;
 namespace Stealth.Player
 {
     /// <summary>Raw input of one frame. Filled from the keyboard/mouse or by the test autopilot.</summary>
+    /// <summary>Ghost mode's flight (pure): where the view looks, at the cheat's speed.</summary>
+    public static class GhostRules
+    {
+        /// <summary>
+        /// The ghost's velocity: <paramref name="move"/>.y along the look (its pitch too: looking up, forward climbs),
+        /// .x sideways, straight up and down with the two keys; never faster than the speed, whatever is held together.
+        /// </summary>
+        public static Vector3 Velocity(float pitch, float yaw, Vector2 move, bool up, bool down, bool fast, float speed, float fastSpeed)
+        {
+            var look = Quaternion.Euler(pitch, yaw, 0f);
+            var wish = look * Vector3.forward * move.y + look * Vector3.right * move.x + Vector3.up * ((up ? 1f : 0f) - (down ? 1f : 0f));
+            if (wish.sqrMagnitude > 1f) wish.Normalize();
+            return wish * (fast ? fastSpeed : speed);
+        }
+    }
+
     public struct PlayerInputState
     {
         public Vector2 Move;
@@ -47,6 +63,9 @@ namespace Stealth.Player
 
         [Header("Jump")]
         public float JumpHeight = 1.05f;
+        [Tooltip("Ghost mode (a cheat: flying through walls): metres a second, and with the sprint key held.")]
+        public float GhostSpeed = 7f;
+        public float GhostFastSpeed = 20f;
         [Tooltip("Jump still works this long after walking off an edge.")]
         public float CoyoteTime = 0.12f;
         [Tooltip("A jump pressed this long before landing is executed on landing.")]
@@ -181,6 +200,22 @@ namespace Stealth.Player
             m_Controller.center = new Vector3(0, m_Controller.height / 2f, 0);
         }
 
+        /// <summary>
+        /// Ghost mode (a cheat of the F4 panel, owner side): the body collides with nothing and flies where the view looks —
+        /// forward and back along the look, sideways, up with jump, down with crouch, faster with sprint.
+        /// </summary>
+        public bool Ghost { get; private set; }
+
+        public void SetGhost(bool on)
+        {
+            if (Ghost == on) return;
+            Ghost = on;
+            if (m_Controller == null) m_Controller = GetComponent<CharacterController>();
+            m_Controller.enabled = !on;
+            if (!on) Level.PassableForPlayers.Refresh(m_Controller); // (a body switched off and on has lost what it went through)
+            ResetMotion();
+        }
+
         public void ResetMotion()
         {
             m_Impulse = Vector3.zero;
@@ -215,6 +250,18 @@ namespace Stealth.Player
             }
             m_WasHeld = LookHeld;
             m_Pitch = Mathf.Clamp(m_Pitch - input.Look.y * sens * (GameSettings.InvertY ? -1f : 1f), -88f, 88f);
+
+            if (Ghost && !Seated)
+            {
+                // flying: no floor, no walls, no gravity; what is left of the frame only turns the view
+                if (m_Controller.enabled) m_Controller.enabled = false;
+                bool up = canAct && Controls.Held(GameAction.Jump);
+                transform.position += GhostRules.Velocity(m_Pitch, transform.eulerAngles.y + HeadYaw, input.Move, up, input.CrouchHeld, input.Sprint,
+                    m_S.GhostSpeed, m_S.GhostFastSpeed) * dt;
+                m_Velocity = Vector3.zero;
+                m_LastGroundedTime = -10f;
+                input = new PlayerInputState { Look = input.Look };
+            }
 
             if (input.CrouchToggle) m_CrouchToggled = !m_CrouchToggled;
             if (input.Sprint && input.Move.y > 0.1f && m_CrouchToggled && CanStandUp()) m_CrouchToggled = false; // sprint stands up

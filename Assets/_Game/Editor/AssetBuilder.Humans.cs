@@ -188,6 +188,7 @@ namespace Stealth.EditorTools
                         Axis = hand != null ? hand.localPosition.normalized : Vector3.up,
                         Twists = twists.Select(n => At(bones, n)).ToArray(),
                         TwistsRest = twists.Select(n => At(bound, n) != null ? At(bound, n).localRotation : Quaternion.identity).ToArray(),
+                        HandRest = hand != null ? hand.localRotation : Quaternion.identity,
                     };
                 }).Where(f => f.Bone != null && f.Twists.All(t => t != null)).ToArray();
                 rig.ArmRoots = new[] { "L", "R" }.Select(side =>

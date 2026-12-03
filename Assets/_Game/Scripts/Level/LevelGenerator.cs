@@ -441,7 +441,7 @@ namespace Stealth.Level
             Furnish,         // patrol points kept free, every room furnished, then walkable
             Zones,           // every room green, yellow or red (the way out never red)
             Guards,          // guards, devices, lasers, terminals (or the quiet house's own doors)
-            Extras,          // key doors, crates, the point of interest, the main job's finish, the shelter map
+            Extras,          // key doors, crates, the point of interest, the main job's finish, the shelter map, the code safes' notes
             DoorKinds,       // every door's kind, its way and hinges, round the furniture now there
             Finish,          // the building's bounds, windows, dimming
         };
@@ -628,6 +628,7 @@ namespace Stealth.Level
             furnisher.EnsureWalkable();
             if (furnisher.RestoreFridges()) furnisher.EnsureWalkable(); // every kitchen keeps its one fridge
             DropFailedClimbs(l);
+            HouseFeatures.ShelveTreasure(l); // the vault's treasure onto its cash shelves, off the floor
             Timing.Walk += watch.ElapsedMilliseconds;
             ChargingRooms.Docks(l);
         }
@@ -662,6 +663,7 @@ namespace Stealth.Level
             HouseFeatures.PointOfInterest(l);
             HouseFeatures.FinishObjective(l);
             HouseFeatures.PlanShelterMap(l);
+            SafeCodes.Plan(l, f); // (last: the safes stand where they will, the notes take spots the others left)
             DropFailedClimbs(l); // (and anything since that changed their pieces)
         }
 

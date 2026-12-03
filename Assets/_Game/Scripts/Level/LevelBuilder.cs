@@ -20,6 +20,9 @@ namespace Stealth.Level
         /// <summary>The level stands whole (not being built a piece at a time).</summary>
         public static bool Ready { get; private set; }
 
+        /// <summary>A piece of furniture added to the standing house (the cheat's showroom): the next one of <see cref="Props"/>.</summary>
+        public static void AddProp(GameObject prop) => s_Props.Add(prop);
+
         /// <summary>Builds <paramref name="layout"/> from the prefabs in <paramref name="art"/>, replacing the previous level.</summary>
         public static GameObject Load(LevelLayout layout, LevelArt art)
         {
@@ -189,6 +192,8 @@ namespace Stealth.Level
     {
         readonly LevelArt m_Art;
         readonly LevelLayout m_Layout;
+        Dictionary<int, HashSet<int>> m_Dressed;   // the spots where the server lays the real thing (PropDressing): their grey stand-ins hide
+        float m_FillerChance = new Items.DressingSettings().FillerChance;
         readonly HousePlan m_Plan;
         Transform m_Root;
         int m_Floor;
@@ -421,28 +426,155 @@ namespace Stealth.Level
             BuildSwitches();
             yield return true;
             FrameBudget.Step = "house: props";
+            // which spots get the real thing (the server's dressing, worked out here from the same seed): the grey stand-ins step aside
+            var dressing = Stealth.Configs.Tuning.LevelOf(l.Kind).Loot.Dressing ?? new Items.DressingSettings();
+            m_FillerChance = dressing.FillerChance;
+            m_Dressed = Items.PropDressing.Dressed(Items.PropDressing.Plan(l, Items.PropDressing.Stream(l), dressing,
+                kind => m_Art.Prop(kind) is { } prefab ? prefab.GetComponent<Items.PropSpots>() : null));
 
             for (int i = 0; i < l.Props.Count; i++)
             {
-                var p = l.Props[i];
-                var prefab = m_Art.Prop(p.Kind);
-                if (prefab == null) continue;
-                var go = Place(prefab, p.Kind.ToString(), p.Position, Quaternion.Euler(0, p.RotationY, 0));
-                if (p.Scale > 0f) go.transform.localScale = Vector3.one * p.Scale;
-                RecordProp(go, p.Kind, LevelLayout.FloorOf(p.Position.y));
-                if (go.TryGetComponent<Items.SafeBox>(out var safe)) safe.Configure(i, l.Seed);
-                if (go.TryGetComponent<Interactable>(out var use)) use.Configure(i);
-                if (go.TryGetComponent<Items.Storage>(out var storage)) storage.Configure(i);
-                if (go.TryGetComponent<PropVariants>(out var variants)) variants.Dress(LevelRandom.Mix(l.Seed, Salt.PropVariants, i)); // its coats, its books
-                DressScreens(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Screens, i));
-                DressPictures(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Pictures, i));
-                if (go.TryGetComponent<SecurityTerminal>(out var terminal))
-                    foreach (var t in l.Terminals)
-                        if (t.prop == i) terminal.Configure(i, t.kind, l.KioskTerminals.Contains(i));
-                Props.Add(go);
+                PlaceProp(i);
                 if (FrameBudget.Over) yield return true; // (by the frame's budget: 80 at a time was a 50 ms step)
             }
+            BuildCodeNotes(); // after the props: they lie on them
             BuildBasement(); // after the props: the lid over the shaft is one
+        }
+
+        /// <summary>The <paramref name="i"/>-th prop of the layout placed and set up (its index is what its drawers, its uses and its looks go by).</summary>
+        GameObject PlaceProp(int i)
+        {
+            var l = m_Layout;
+            var p = l.Props[i];
+            var prefab = m_Art.Prop(p.Kind);
+            if (prefab == null) return null;
+            var go = Place(prefab, p.Kind.ToString(), p.Position, Quaternion.Euler(0, p.RotationY, 0));
+            if (p.Scale > 0f) go.transform.localScale = Vector3.one * p.Scale;
+            RecordProp(go, p.Kind, LevelLayout.FloorOf(p.Position.y));
+            if (go.TryGetComponent<Items.SafeBox>(out var safe))
+            {
+                safe.Configure(i, l.Seed);
+                if (l.CodeSafeOf(i) is { } code) safe.SetCode(code.Alphabet, code.Code); // a keypad instead of the dial
+            }
+            if (go.TryGetComponent<Interactable>(out var use)) use.Configure(i);
+            if (go.TryGetComponent<Items.Storage>(out var storage)) storage.Configure(i);
+            if (go.TryGetComponent<PropVariants>(out var variants)) variants.Dress(LevelRandom.Mix(l.Seed, Salt.PropVariants, i)); // its coats, its books
+            if (go.TryGetComponent<PropFiller>(out var filler)) filler.Fill(l.Seed, i, m_FillerChance, m_Dressed != null && m_Dressed.TryGetValue(i, out var dressed) ? dressed : null); // its grey filler
+            DressScreens(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Screens, i));
+            DressPictures(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Pictures, i));
+            if (go.TryGetComponent<SecurityTerminal>(out var terminal))
+                foreach (var t in l.Terminals)
+                    if (t.prop == i) terminal.Configure(i, t.kind, l.KioskTerminals.Contains(i));
+            Props.Add(go);
+            return go;
+        }
+
+        /// <summary>
+        /// The cheat's furniture showroom added to the standing house (<see cref="FurnitureShowroom"/>; every peer, the same):
+        /// a flat grey platform with lamps over it and an unseen wall round it, and one of every piece of furniture on a
+        /// grid — each appended to the layout's props, so it is placed, indexed and used like the house's own. A piece
+        /// that would sink into the platform (what hangs on a wall: its pivot is its middle) is lifted onto it. Nothing if it stands already.
+        /// </summary>
+        public static void AddShowroom(LevelArt art, LevelLayout layout, GameObject root)
+        {
+            if (art == null || layout == null || root == null || layout.Showroom.width > 0f) return;
+            var kinds = FurnitureShowroom.Kinds();
+            kinds.RemoveAll(k => art.Prop(k) == null);
+            int count = kinds.Count;
+            var origin = FurnitureShowroom.Origin(layout.SizeX, layout.Floors);
+            var area = FurnitureShowroom.Area(origin, count);
+            var builder = new LevelBuilder(art, layout) { m_Root = root.transform };
+            var centre = new Vector3(area.center.x, origin.y, area.center.y);
+            if (art.ShowroomFloor != null)
+                builder.Block(art.ShowroomFloor, "ShowroomFloor", centre + Vector3.down * (FurnitureShowroom.Thickness / 2f), new Vector3(area.width, FurnitureShowroom.Thickness, area.height));
+            if (art.Fence != null)
+            {
+                // nobody walks off the edge
+                builder.Block(art.Fence, "ShowroomFence", centre + new Vector3(0f, 4f, -area.height / 2f - 0.5f), new Vector3(area.width + 2f, 8f, 1f));
+                builder.Block(art.Fence, "ShowroomFence", centre + new Vector3(0f, 4f, area.height / 2f + 0.5f), new Vector3(area.width + 2f, 8f, 1f));
+                builder.Block(art.Fence, "ShowroomFence", centre + new Vector3(-area.width / 2f - 0.5f, 4f, 0f), new Vector3(1f, 8f, area.height + 2f));
+                builder.Block(art.Fence, "ShowroomFence", centre + new Vector3(area.width / 2f + 0.5f, 4f, 0f), new Vector3(1f, 8f, area.height + 2f));
+            }
+            if (art.ShowroomLamp != null)
+                foreach (var at in FurnitureShowroom.Lamps(origin, count)) builder.Place(art.ShowroomLamp, "ShowroomLamp", at, Quaternion.identity);
+            for (int k = 0; k < count; k++)
+            {
+                int i = layout.Props.Count;
+                var spot = FurnitureShowroom.Spot(origin, k, count);
+                layout.Props.Add(new PropPlacement { Kind = kinds[k], Position = spot, RotationY = 180f });
+                var go = builder.PlaceProp(i);
+                if (go == null) continue;
+                // what would sink into the platform is lifted onto it (a wall clock's pivot is its middle); what hangs
+                // over the floor in a room (a punching bag) hangs here too
+                float low = float.MaxValue;
+                foreach (var r in go.GetComponentsInChildren<Renderer>()) low = Mathf.Min(low, r.bounds.min.y);
+                if (low < origin.y - 0.01f)
+                {
+                    spot.y += origin.y - low;
+                    go.transform.position = spot;
+                    layout.Props[i] = new PropPlacement { Kind = kinds[k], Position = spot, RotationY = 180f };
+                }
+                ActiveLevel.AddProp(go);
+                // its name on a little sign at the corner of its cell, by the aisle: E copies it
+                builder.Sign(kinds[k].ToString(), FurnitureShowroom.Spot(origin, k, count) + FurnitureShowroom.SignOffset, k);
+            }
+            layout.Showroom = area;
+            layout.ShowroomY = origin.y;
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>
+        /// The cheat's robot zoo added to the standing house (<see cref="RobotZoo"/>; every peer, the same): a platform on
+        /// the house's other side from the furniture showroom, a walled pen for every kind of robot with a doorway onto
+        /// the walk, a lamp over each. The walks' floor is not part of the navmesh (the ceiling layer); each pen has a
+        /// floor of its own that is — so a robot's navmesh ends at its pen's walls and doorway. The robots are the
+        /// server's to spawn (GameManager). Nothing if it stands already.
+        /// </summary>
+        public static void AddZoo(LevelArt art, LevelLayout layout, GameObject root)
+        {
+            if (art == null || layout == null || root == null || layout.Pens.Count > 0) return;
+            int count = RobotZoo.Kinds().Count;
+            var origin = RobotZoo.Origin(layout.Floors, count);
+            var area = RobotZoo.Area(origin, count);
+            var builder = new LevelBuilder(art, layout) { m_Root = root.transform };
+            var centre = new Vector3(area.center.x, origin.y, area.center.y);
+            const float under = 0.4f, penFloor = 0.1f, lower = 0.01f;
+            // the walks: under everything, a touch lower than the pens' floors, kept out of the navmesh by its layer
+            if (art.OutsideGround != null)
+                builder.Block(art.OutsideGround, "ZooWalk", centre + Vector3.down * (under / 2f + lower), new Vector3(area.width, under, area.height));
+            if (art.Fence != null)
+            {
+                builder.Block(art.Fence, "ZooFence", centre + new Vector3(0f, 4f, -area.height / 2f - 0.5f), new Vector3(area.width + 2f, 8f, 1f));
+                builder.Block(art.Fence, "ZooFence", centre + new Vector3(0f, 4f, area.height / 2f + 0.5f), new Vector3(area.width + 2f, 8f, 1f));
+                builder.Block(art.Fence, "ZooFence", centre + new Vector3(-area.width / 2f - 0.5f, 4f, 0f), new Vector3(1f, 8f, area.height + 2f));
+                builder.Block(art.Fence, "ZooFence", centre + new Vector3(area.width / 2f + 0.5f, 4f, 0f), new Vector3(1f, 8f, area.height + 2f));
+            }
+            for (int i = 0; i < count; i++)
+            {
+                var pen = RobotZoo.PenOf(origin, i, count);
+                var mid = new Vector3(pen.center.x, origin.y, pen.center.y);
+                if (art.ShowroomFloor != null)
+                    builder.Block(art.ShowroomFloor, "ZooPen", mid + Vector3.down * (penFloor / 2f), new Vector3(pen.width, penFloor, pen.height));
+                if (art.WallBlock != null)
+                    foreach (var (at, size) in RobotZoo.Walls(pen, LevelMetrics.WallHeight, LevelMetrics.WallThickness))
+                        builder.Block(art.WallBlock, "ZooWall", new Vector3(at.x, origin.y + at.y, at.z), size);
+                var lamp = art.ZooLamp != null ? art.ZooLamp : art.ShowroomLamp;
+                if (lamp != null) builder.Place(lamp, "ZooLamp", mid + Vector3.up * RobotZoo.LampHeight, Quaternion.identity);
+                layout.Pens.Add(pen);
+                // the robot's name on a sign on the walk, by the pen's doorway
+                builder.Sign(RobotZoo.Kinds()[i].ToString(), RobotZoo.SignSpot(pen, origin.y), 100000 + i);
+            }
+            layout.Zoo = area;
+            layout.PensY = origin.y;
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>A name sign (<see cref="NameSign"/>) on the floor here, read from the −z side.</summary>
+        void Sign(string name, Vector3 at, int index)
+        {
+            if (m_Art.NameSign == null) return;
+            var sign = Place(m_Art.NameSign, "NameSign", at, Quaternion.identity).GetComponent<NameSign>();
+            if (sign != null) sign.Setup(index, name);
         }
 
         // ------------------------------------------------------------------ helpers
@@ -1263,6 +1395,24 @@ namespace Stealth.Level
 
         /// <summary>The house's services (<see cref="UtilityPlan"/>: ducts, pipes, panels, sockets): one mesh, a submesh per material.</summary>
         /// <summary>A light switch beside every doorway of a room (<see cref="UtilityPlan.SwitchSpots"/>), numbered in the plan's order on every peer.</summary>
+        /// <summary>
+        /// The code safes' notes (<see cref="LevelLayout.CodeSafes"/>): each lies on the top of the furniture under its spot
+        /// (found by a ray down: a spot is a little over the surface), turned to read from the front of that furniture.
+        /// </summary>
+        void BuildCodeNotes()
+        {
+            if (m_Art.CodeNote == null || m_Layout.CodeSafes.Count == 0) return;
+            Physics.SyncTransforms(); // (the props were just placed)
+            foreach (var c in m_Layout.CodeSafes)
+            {
+                var at = c.Note;
+                if (Physics.Raycast(c.Note + Vector3.up * 0.06f, Vector3.down, out var hit, 0.4f, ~0, QueryTriggerInteraction.Ignore) && hit.normal.y > 0.7f)
+                    at = hit.point + Vector3.up * 0.001f;
+                var go = Place(m_Art.CodeNote, $"CodeNote_{c.Prop}", at, Quaternion.Euler(0f, c.NoteYaw, 0f));
+                if (go.TryGetComponent<CodeNote>(out var note)) note.Show(Items.CodeLock.Text(c.Alphabet, c.Code));
+            }
+        }
+
         void BuildSwitches()
         {
             if (m_Art.LightSwitch == null) return;
@@ -1321,7 +1471,8 @@ namespace Stealth.Level
             if (m_Art.CityPiece == null || mats == null || mats.Length == 0) yield break;
             var house = new Rect(0f, 0f, w, h);
             var lobby = m_Layout.Lobby.Center;
-            var city = CityPlan.Make(house, CityPlan.SideNearest(house, new Vector2(lobby.x, lobby.z)), m_Layout.Floors, m_Layout.Seed);
+            int front = CityPlan.SideNearest(house, new Vector2(lobby.x, lobby.z));
+            var city = CityPlan.Make(house, front, m_Layout.Floors, m_Layout.Seed);
             // the house's own corners (an L, a courtyard): pavement too
             foreach (var r in Rectangles(m_Plan.NX, m_Plan.NZ, (x, z) => m_Plan.KindAt(0, x, z) == CellKind.Outside))
             {
@@ -1330,6 +1481,8 @@ namespace Stealth.Level
                 city.Boxes.Add(box);
                 city.Ground.Add(box.Bounds);
             }
+            // the house's own plot: paths from the doors, car parks, lawns, trees, a hedge or a fence, lamps (YardPlan)
+            YardPlan.Make(YardSite.Of(m_Layout, front, city.Lot), city, Stealth.Configs.Tuning.LevelOf(m_Layout.Kind).Yard);
             // the shafts (down to the basement, down from the exit hatch) go through the asphalt under the block
             foreach (var hole in m_Layout.ShaftHoles) CityPlan.CutHole(city, hole);
             // what players reach (inside the invisible wall and a bit): the pavements to stand on, the buildings, cars, posts to bump into

@@ -9,8 +9,8 @@ namespace Stealth.UI
     /// <summary>
     /// The run's start screen (prefab UI/HUD, outside its content): while <see cref="GameManager.Picking"/> the team stands
     /// in a small half-circle before the car (<see cref="PickingRules"/>), a column under each figure shows their class and extra item;
-    /// the local player changes theirs with the arrows under their own figure (or ←/→ and ↑/↓) and says ready (button,
-    /// Space or Enter). Everything is pre-built in the prefab; this only places, fills and wires it.
+    /// the local player changes theirs with the arrows under their own figure (or ←/→ and ↑/↓), picks which of their saved
+    /// characters they come as (the look row of their own card) and says ready (button, Space or Enter). Everything is pre-built in the prefab; this only places, fills and wires it.
     /// </summary>
     public class StartScreen : MonoBehaviour
     {
@@ -35,6 +35,8 @@ namespace Stealth.UI
                 slot.ClassNext.onClick.AddListener(() => Change(1, 0));
                 slot.ItemPrev.onClick.AddListener(() => Change(0, -1));
                 slot.ItemNext.onClick.AddListener(() => Change(0, 1));
+                if (slot.LookPrev != null) slot.LookPrev.onClick.AddListener(() => ChangeLook(-1));
+                if (slot.LookNext != null) slot.LookNext.onClick.AddListener(() => ChangeLook(1));
             }
             if (ReadyButton != null) ReadyButton.onClick.AddListener(ToggleReady);
         }
@@ -45,6 +47,15 @@ namespace Stealth.UI
             if (me == null || me.LoadoutReady) return;
             me.ChooseLoadout(me.LoadoutClass + cls, me.LoadoutItem + item, false);
             Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
+        }
+
+        /// <summary>The previous / next saved character (the figure in the row changes at once, for everyone).</summary>
+        static void ChangeLook(int by)
+        {
+            var me = PlayerController.Local;
+            if (me == null || me.LoadoutReady) return;
+            s_CharactersAt = -1f;
+            if (me.StepOwnCharacter(by)) Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
         }
 
         static void ToggleReady()
@@ -106,8 +117,34 @@ namespace Stealth.UI
             Ui.Show(v.ClassNext, arrows);
             Ui.Show(v.ItemPrev, arrows);
             Ui.Show(v.ItemNext, arrows);
+            // the look: only on the local player's own card (the characters' names are their own, not on the wire)
+            bool look = mine && v.LookName != null;
+            Ui.Show(v.LookName, look);
+            if (look) Ui.Set(v.LookName, CharacterName(), UiPalette.Pen);
+            bool lookArrows = arrows && look && s_Characters > 1;
+            Ui.Show(v.LookPrev, lookArrows);
+            Ui.Show(v.LookNext, lookArrows);
             if (v.ReadyMark != null) v.ReadyMark.color = p.LoadoutReady ? UiPalette.MarkGreen : UiPalette.PaperShade;
             Ui.Set(v.ReadyLabel, Loc.T(p.LoadoutReady ? "start.is_ready" : "start.choosing"), p.LoadoutReady ? UiPalette.Good : UiPalette.InkFaint);
+        }
+
+        static int s_Characters;
+        static float s_CharactersAt = -1f;
+        static string s_CharacterName = "";
+
+        /// <summary>The name of the character the local player comes as ("Character N" when unnamed; the slot's person when none is saved).</summary>
+        static string CharacterName()
+        {
+            if (Time.unscaledTime - s_CharactersAt > 0.5f || s_CharactersAt < 0f)
+            {
+                var roster = HumanLookPrefs.LoadRoster();
+                s_Characters = roster.Count;
+                s_CharactersAt = Time.unscaledTime;
+                int at = roster.Current;
+                s_CharacterName = at < 0 ? Loc.T("start.look_none")
+                    : !string.IsNullOrEmpty(roster.Characters[at].Name) ? roster.Characters[at].Name : Loc.F("look.char_n", at + 1);
+            }
+            return s_CharacterName;
         }
 
         /// <summary>The table key of a class's name (<c>start.class.&lt;n&gt;</c>).</summary>
@@ -121,7 +158,7 @@ namespace Stealth.UI
             if (sprite != null && image.sprite != sprite) image.sprite = sprite;
         }
 
-        /// <summary>The keys: ←/→ the class, ↑/↓ the item, Space or Enter — ready.</summary>
+        /// <summary>The keys: ←/→ the class, ↑/↓ the item, Space or Enter — ready (the character: its arrows only).</summary>
         static void Keys(PlayerController me)
         {
             var k = UnityEngine.InputSystem.Keyboard.current;

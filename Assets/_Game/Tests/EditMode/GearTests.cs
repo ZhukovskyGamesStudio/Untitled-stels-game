@@ -213,19 +213,21 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>The class gives the main tool and nothing else: the person and the clothes are the player's character.</summary>
         [Test]
-        public void EachClassDressesThePlayerAsItsOwnDepartment()
+        public void TheClassGivesTheToolNotTheLook()
         {
-            var depts = Enumerable.Range(0, ItemCatalog.ClassTools.Length).Select(Player.PlayerLooks.DepartmentOfClass).Distinct().Count();
-            Assert.AreEqual(ItemCatalog.ClassTools.Length, depts, "four classes, four looks");
-            Assert.AreEqual(Player.Department.Backend, Player.PlayerLooks.DepartmentOfClass(1), "the hacker with a keyboard: hoodie and headphones");
-            // the clothes follow the class, the team colour and the face stay the slot's
-            Assert.IsTrue(Player.PlayerLooks.PartColor("Body", 2, Player.Department.Backend, out var body));
-            Assert.AreEqual(Player.PlayerLooks.DepartmentColors[(int)Player.Department.Backend], body);
-            Assert.IsTrue(Player.PlayerLooks.PartColor("Accent", 2, Player.Department.Backend, out var team));
+            // the person: the character's template, or the slot's when untouched — no class in it
+            var made = new Player.HumanLook { Person = 3 };
+            for (int slot = 0; slot < 4; slot++) Assert.AreEqual(Player.Department.Sysadmin, Player.HumanLookRules.PersonOf(made, slot));
+            Assert.AreEqual(4, Enumerable.Range(0, 4).Select(s => Player.HumanLookRules.PersonOf(default, s)).Distinct().Count(), "untouched, the team comes different");
+            // the clothes' colour is the top's, the team colour and the face stay the slot's
+            var shirt = Player.PlayerLooks.ClothesColor("shirt");
+            Assert.IsTrue(Player.PlayerLooks.PartColor("Body", 2, shirt, out var body));
+            Assert.AreEqual(Player.PlayerLooks.DepartmentColors[1], body, "the shirt is white on anyone");
+            Assert.AreNotEqual(Player.PlayerLooks.ClothesColor("hoodie"), shirt);
+            Assert.IsTrue(Player.PlayerLooks.PartColor("Accent", 2, shirt, out var team));
             Assert.AreEqual(Player.PlayerLooks.TeamColor(2), team);
-            // before anyone picks, the team comes dressed differently
-            Assert.AreEqual(4, Enumerable.Range(0, 4).Select(s => Player.PlayerLooks.DepartmentOfClass(Player.PlayerLooks.DefaultClass(s))).Distinct().Count());
         }
 
         [Test]
@@ -287,7 +289,8 @@ namespace Stealth.Tests
             Assert.AreEqual("bandage", ItemCatalog.Shapes[ItemCatalog.Bandage].Id);
             Assert.AreEqual(ItemCatalog.FirstCrafted - 1, ItemCatalog.LastJunk, "the junk runs up to the workbench's things");
             Assert.AreEqual(ItemCatalog.Cassette - 1, ItemCatalog.LastChess, "the chess pieces, then the radio's cassette");
-            Assert.AreEqual(ItemCatalog.Shapes.Length - 1, ItemCatalog.Cassette, "the cassette ends the catalogue");
+            Assert.AreEqual(ItemCatalog.Cassette + 1, ItemCatalog.Mouse, "the cassette, then the furniture's things");
+            Assert.AreEqual(ItemCatalog.Shapes.Length - 1, ItemCatalog.Stethoscope, "the stethoscope ends the catalogue");
             Assert.AreEqual("cassette", ItemCatalog.Shapes[ItemCatalog.Cassette].Id);
             Assert.AreEqual(4, ItemCatalog.Rarity(ItemCatalog.Canister), "fuel is gold");
             int best = Enumerable.Range(ItemCatalog.FirstJunk, ItemCatalog.LastJunk - ItemCatalog.FirstJunk + 1).Max(s => ItemCatalog.Value(s, 0));

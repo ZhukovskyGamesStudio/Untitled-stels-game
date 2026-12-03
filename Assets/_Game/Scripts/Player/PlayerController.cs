@@ -105,15 +105,20 @@ namespace Stealth.Player
         /// <summary>0..1 of holding E at a robot / device.</summary>
         public float HackShare => HackProgress / HackHoldTime;
         /// <summary>Seconds of E the target in reach takes: a hack, or the upgraded screwdriver taking a device apart.</summary>
-        float HackHoldTime => Unscrewing ? Configs.Tuning.Items.Crafted.UnscrewTime : m_Interaction.HackHoldTime;
+        float HackHoldTime => TakesCargo ? m_Interaction.TakeCargoTime : Unscrewing ? Configs.Tuning.Items.Crafted.UnscrewTime : m_Interaction.HackHoldTime;
+        /// <summary>The robot under the crosshair is a worker with something in its bed: E takes it (no hack).</summary>
+        public bool TakesCargo => HackTarget is Enemies.RobotController { GivesCargo: true };
         /// <summary>Owner: E at <see cref="HackTarget"/> (a robot or a device) takes it apart with the upgraded screwdriver (not a hack).</summary>
         public bool Unscrewing { get; private set; }
         public float HackReach => m_Interaction.HackReach;
         public float Height => Crouching ? CrouchHeight : StandHeight;
         public bool IsSprinting => Motor != null && Motor.IsSprinting;
 
-        /// <summary>The department of this player (by slot): an IT person from backend, QA, sysadmins or design.</summary>
-        public Department Department => PlayerLooks.DepartmentOfClass(LoadoutClass); // the class dresses the player
+        /// <summary>
+        /// The person this player's look is made on (<see cref="HumanLook.Person"/>; untouched — the slot's): the rig, the
+        /// preset, the template outfit. Purely visual: the class gives the main tool and nothing else.
+        /// </summary>
+        public Department Person => HumanLookRules.PersonOf(Look, PlayerLooks.SlotOf(ClientId));
 
         CharacterController m_Controller;
         IPlayerLink m_Link;
@@ -148,6 +153,15 @@ namespace Stealth.Player
         public bool Invisible { get; private set; }
 
         /// <summary>Owner: a cheat from the F4 panel (the server carries it out).</summary>
+        /// <summary>Ghost mode (a cheat, this player's own): flying through walls (<see cref="PlayerMotor.SetGhost"/>); the gas outside does nothing to a ghost.</summary>
+        public bool Ghost => Motor != null && Motor.Ghost;
+
+        /// <summary>Owner: ghost mode on or off (the cheat panel's button, or its key).</summary>
+        public void SetGhost(bool on)
+        {
+            if (Motor != null && IsOwner) Motor.SetGhost(on);
+        }
+
         public void RequestCheat(Cheat cheat, bool on) => RequestCheat(cheat, on ? 1 : 0);
 
         /// <summary>Owner: a cheat from the F4 panel with its argument (<see cref="CheatArgs"/>).</summary>
@@ -167,7 +181,10 @@ namespace Stealth.Player
             bool on = arg != 0;
             switch (cheat)
             {
-                case Cheat.Invulnerable: Invulnerable = on; break;
+                case Cheat.Invulnerable:
+                    Invulnerable = on;
+                    if (on) RestoreServer();
+                    break;
                 case Cheat.Invisible: Invisible = on; break;
                 case Cheat.KillRobots: gm?.KillAllRobotsServer(); break;
                 case Cheat.FillQuota: gm?.FillQuotaServer(); break;
@@ -183,6 +200,8 @@ namespace Stealth.Player
                     gm?.CheatUpgradeServer(upgrade, level);
                     break;
                 }
+                case Cheat.Showroom: gm?.ShowroomServer(); break;
+                case Cheat.Zoo: gm?.ZooServer(); break;
                 default:
                     if (cheat >= Cheat.StartHouse) gm?.StartHouseServer((Stealth.Level.HouseKind)(cheat - Cheat.StartHouse));
                     break;
@@ -323,15 +342,15 @@ namespace Stealth.Player
             ViewFov = Camera.fieldOfView;
         }
 
-        /// <summary>Team colour on the small things only, the department's clothes, skin, dark details (PlayerLooks).</summary>
+        /// <summary>Team colour on the small things only, the clothes of the top worn, skin, dark details (PlayerLooks).</summary>
         void ApplyColor()
         {
             int slot = PlayerLooks.SlotOf(ClientId);
-            m_LookDepartment = Department;
+            m_LookDepartment = Person;
             if (Model != null)
             {
-                VisualStyles.SetVariant(Model.gameObject, (int)m_LookDepartment); // the department's model in the current style
-                PlayerLooks.Paint(Model, slot, m_LookDepartment);
+                VisualStyles.SetVariant(Model.gameObject, (int)m_LookDepartment); // the template person's model in the current style
+                PlayerLooks.Paint(Model, slot, Clothes);
             }
         }
 
@@ -357,6 +376,7 @@ namespace Stealth.Player
             PlaceOnLevelIfNeeded();
             bool menu = GameMenu.IsOpen || CheatPanel.IsOpen;
             if (Keyboard.current == null) return;
+            if (!GameMenu.IsOpen && Controls.Pressed(GameAction.Ghost)) SetGhost(!Ghost);
 
             bool cracking = Cracking != null || UsingTerminal != null || AtConsole != null; // busy at a dial, a lock or a terminal: no walking
             UnityEngine.Profiling.Profiler.BeginSample("PC.BenchUpgrades");
@@ -370,7 +390,9 @@ namespace Stealth.Player
             bool pickingNow = GameManager.Instance != null && GameManager.Instance.Picking;
             bool boarding = pickingNow && GameManager.Instance.Boarding; // everyone ready: the figure runs to the car by itself
             if (pickingNow) cracking = true;
-            bool freeCursor = menu || CursorMode || (pickingNow && !boarding) || AtUpgrades;
+            // the run is over: the mouse is free for the sheet's button «new run»
+            bool runOver = GameManager.Instance != null && GameManager.Instance.Phase == RunPhase.Failed;
+            bool freeCursor = menu || CursorMode || (pickingNow && !boarding) || AtUpgrades || runOver;
             Cursor.lockState = freeCursor ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = freeCursor;
 
@@ -390,6 +412,8 @@ namespace Stealth.Player
             // carried by a robot or held in a place: the body stays there (the view still turns)
             if (HoldCaptive()) input = new PlayerInputState { Look = input.Look };
             else if (BoardingInput(out var run)) Motor.Tick(run, !Downed, Downed, Head, Camera, Time.deltaTime);
+            else if (CrackingSafe != null && !menu && !Downed) // at a safe's dial: crouched before it, still (the mouse turns the dial)
+                Motor.Tick(new PlayerInputState { CrouchHeld = true }, true, false, Head, Camera, Time.deltaTime);
             else
             Motor.Tick(input, !menu && !Downed && !cracking, Downed, Head, Camera, Time.deltaTime);
             UnityEngine.Profiling.Profiler.BeginSample("PC.DuctSeat");
@@ -508,7 +532,7 @@ namespace Stealth.Player
             var layout = ActiveLevel.Layout;
             bool outside = layout != null && !layout.IsInside(transform.position);
             // Lying, watching a teammate or in god mode, the gas has nothing to do with you (no overlay, no knockout).
-            if (Downed || Invulnerable) { Gas.Reset(); GasShare = 0f; return; }
+            if (Downed || Invulnerable || Ghost) { Gas.Reset(); GasShare = 0f; return; }
             // (an exterminator's cloud is the same gas, indoors)
             outside |= Hazards.At(HazardKind.Gas, transform.position, Session.ServerTime);
             var effect = Gas.Tick(outside, Time.deltaTime);
@@ -529,10 +553,6 @@ namespace Stealth.Player
             }
             if (GameMenu.IsOpen) { ReviveProgress = 0; ReviveTarget = null; return; }
             if (Controls.Pressed(GameAction.Unstuck) && !CursorMode) RequestUnstuck();
-            // A failed run is restarted by any player — usually everybody is down by then.
-            var game = GameManager.Instance;
-            if (game != null && Controls.Pressed(GameAction.Restart) && game.Phase == RunPhase.Failed && !CursorMode)
-                game.RequestRestart();
             if (Downed) { ReviveProgress = 0; ReviveTarget = null; LeaveAllModes(); return; }
             bool holdE = Controls.Held(GameAction.Interact) || DevFlags.AutoInteract;
             if (UsingTerminal != null) { UpdateTerminal(holdE); return; }
@@ -564,7 +584,7 @@ namespace Stealth.Player
             UnityEngine.Profiling.Profiler.EndSample();
             // the upgraded screwdriver (once per house): a robot or a device is taken apart instead of hacked — off for good,
             // no hack slot, its innards fall out (a hack is the keyboard's: two slots, three with the upgraded one)
-            Unscrewing = HackTarget != null && CanUnscrew(m_Inventory);
+            Unscrewing = HackTarget != null && !TakesCargo && CanUnscrew(m_Inventory);
             // (a hack needs the keyboard in the hand; taking a device apart needs only the screwdriver)
             if (HackTarget != null && !HackNeedsKeyboard && holdE && m_HackHeld.Hold(HackTarget, WorkDt, HackHoldTime))
             {
@@ -588,10 +608,6 @@ namespace Stealth.Player
             UnityEngine.Profiling.Profiler.BeginSample("PC.I.Storage"); UpdateStorage(); UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("PC.I.Terminal"); UpdateTerminal(holdE); UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("PC.I.Use"); UpdateUse(holdE); UnityEngine.Profiling.Profiler.EndSample();
-            if (Controls.Pressed(GameAction.Gadget) && !CursorMode && m_Inventory != null && m_Inventory.Holds(Items.ItemCatalog.Stun))
-            {
-                Link.SendGadget();
-            }
             // the storage robot: B calls it here, N sends it to the exit (once the exit room is known)
             if (!CursorMode && !Downed)
                 foreach (var (action, command) in BotKeys)
@@ -601,7 +617,7 @@ namespace Stealth.Player
                     }
 
             var gm = GameManager.Instance;
-            if (gm == null || !Controls.Pressed(GameAction.Hatch) || gm.Phase != RunPhase.Playing) return;
+            if (gm == null || !Controls.Pressed(GameAction.Interact) || gm.Phase != RunPhase.Playing) return;
             // (the exit is a shaft with a ladder like the entry's: nothing to sit in; out of a hatch if ever put in one)
             if (InHatch) SetHatch(false);
         }
@@ -630,10 +646,42 @@ namespace Stealth.Player
             {
                 if (m_PickingView) { m_PickingView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
                 UpdateWatching();
+                bool carried = Watching == null && Captive == CaptiveKind.Carried && Captor != null;
+                if (carried) ShowCarriedView();
+                else if (m_CarriedView) { m_CarriedView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
             }
             // through a teammate's eyes the body lying on the floor is seen like anyone's; on the start screen the team stands in a row
             ShowOwnBody(Watching != null || picking);
             if (Watching == null) PublishView(); // (watching, the camera is someone else's: the last own view stays)
+        }
+
+        bool m_CarriedView;
+        static readonly RaycastHit[] s_CarryHits = new RaycastHit[8];
+
+        /// <summary>
+        /// Owner, carried away on a robot's back: the view from behind and over the robot and the body it carries (from the
+        /// head it looked out of the body's inside and clipped through it and the robot), kept off the walls.
+        /// </summary>
+        void ShowCarriedView()
+        {
+            var robot = Captor;
+            m_CarriedView = true;
+            var pivot = CarryPoint(robot) + Vector3.up * 0.25f;
+            var back = Vector3.ProjectOnPlane(-robot.transform.forward, Vector3.up).normalized;
+            var want = pivot + back * 2.3f + Vector3.up * 1.1f;
+            var dir = want - pivot;
+            float dist = dir.magnitude;
+            dir /= Mathf.Max(dist, 1e-4f);
+            int n = Physics.RaycastNonAlloc(pivot, dir, s_CarryHits, dist, Enemies.Perception.SightMask, QueryTriggerInteraction.Ignore);
+            float free = dist;
+            for (int i = 0; i < n; i++)
+            {
+                var h = s_CarryHits[i];
+                if (h.collider.transform.IsChildOf(transform) || h.collider.transform.IsChildOf(robot.transform)) continue;
+                free = Mathf.Min(free, Mathf.Max(0.3f, h.distance - 0.2f));
+            }
+            var at = pivot + dir * free;
+            Camera.transform.SetPositionAndRotation(at, Quaternion.LookRotation(pivot - at, Vector3.up));
         }
 
         /// <summary>
@@ -669,6 +717,20 @@ namespace Stealth.Player
         }
 
         public void ReviveServer() => FreeServer();
+
+        /// <summary>
+        /// Server: the invulnerability cheat brings the player back at once — on their feet with full health (a gold heart
+        /// kept), out of a robot's arms, a place, a net or a stun; a robot carrying them lets go (it sees them free).
+        /// </summary>
+        public void RestoreServer()
+        {
+            int had = m_Health.Hp;
+            m_Health = HealthState.Full(Time.time, m_HealthSettings);
+            if (had > HealthState.MaxHp) m_Health.Heal(had);
+            ClearCaptivityServer();
+            ClearAilmentsServer();
+            PublishHealth();
+        }
 
         /// <summary>Lying with nobody holding them (a carrier may lift them).</summary>
         public bool CanBeCarried => IsSpawned && KnockedOut && Captive == CaptiveKind.None && !InHatch;
@@ -776,6 +838,8 @@ namespace Stealth.Player
         public void OnHackRequest(IHackable target)
         {
             if (Downed || target == null || !target.CanBeHackedFrom(transform.position, HackReach + 0.5f) || !target.ReachableFrom(Hands)) return;
+            // a worker with something in its bed: the thing is simply taken (no hack, no keyboard); it drives on
+            if (target is Enemies.RobotController { GivesCargo: true } worker) { worker.TakeCargoServer(this); return; }
             // every robot and sensor needs the keyboard in the hand (terminals hack for anyone); without it, a robot that
             // carries something is only searched: it drops it
             if (target is Enemies.Detector && !CanHackByHand)

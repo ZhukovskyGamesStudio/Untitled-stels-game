@@ -95,6 +95,10 @@ namespace Stealth.UI
         public Sprite HeartFull, HeartEmpty;
         [Tooltip("The team's hack slots, bottom left: lit = a robot / device is switched off.")]
         public Image[] HackSlots;
+        [Tooltip("The card the hack slots lie on, beside the status card: shown only while there are slots to show (the keyboard in the hand), as wide as they are.")]
+        public RectTransform HackPanel;
+        /// <summary>The hack card's layout: from one slot to the next, and its padding left and right.</summary>
+        public const float HackStep = 28f, HackPad = 8f;
         [Tooltip("Tired arms: this player has swung a hammer in this house (it cannot again; a teammate can).")]
         public Image TiredArms;
         [Header("The house's clock")]
@@ -114,9 +118,9 @@ namespace Stealth.UI
         public CanvasGroup EntryBanner;
         public Text EntryTitle, EntrySub;
         [Header("The drive: the last house's titles")]
-        public GameObject StatsPanel;
-        public Text StatsHeader;
-        public StatsRowView[] StatsRows;
+        [Tooltip("The last house's report on the drive: a world-space sheet outside the car, before its windscreen (prefab UI/DriveReport)")]
+        public DriveReportView DriveReportPrefab;
+        DriveReportView m_Report;
         [Tooltip("A free hack slot: the bolt.")]
         public Sprite HackFree;
         [Tooltip("A taken hack slot: the picture of what is switched off (indexed by RobotKind).")]
@@ -139,17 +143,6 @@ namespace Stealth.UI
         public RectTransform TaskRows;
         public TaskRowView TaskRowPrefab;
         UiPool<TaskRowView> m_TaskRows;
-        [Tooltip("Sitting at a security terminal: what is on the screen.")]
-        public Text TerminalLabel;
-        [Tooltip("The hacking terminal: a list of every robot and device but the cameras (no view through them).")]
-        public GameObject HackList;
-        public Text HackTitle;
-        public RectTransform HackRows;
-        [Tooltip("A hidden row copied for each line of the list.")]
-        public HackRowView HackRowTemplate;
-        [Tooltip("The kinds' pictures (robot_*), one per RobotKind.")]
-        public Sprite[] HackKindPictures;
-        UiPool<HackRowView> m_HackRows;
         [Tooltip("The roster card top right (hidden while playing alone).")]
         public RectTransform TeamList;
         public TeamRowView TeamRowPrefab;
@@ -158,10 +151,11 @@ namespace Stealth.UI
         public Text BannerLabel;
         public GameObject RunOver;
         public Text RunOverTotal;
-        public Text RunOverRestart;
+        [Tooltip("The button 'new run' on the run-over sheet (any player starts the next run; the cursor is free while the run is over).")]
+        public Button RunOverNewRun;
 
         [Header("Map and callouts")]
-        [Tooltip("The map terminal's map: the whole building, a floor at a time, north-up (the HUD has no map of its own).")]
+        [Tooltip("The whole building's map on the screen, north-up — only for the test hook (a map terminal shows its floors on its monitors: TerminalScreens).")]
         public MapView BigMap;
         [Tooltip("The tablet's screen (world-space canvas, laid on the screen of the tablet in the hand): its minimap of what the team has seen.")]
         public RectTransform TabletScreen;
@@ -186,7 +180,6 @@ namespace Stealth.UI
         UiPool<CalloutMarkerView> m_Callouts;
         UiPool<HintView> m_HintRows;
         bool m_ForceMap;
-        int m_KeysVersion = -1;
         GameManager m_Subscribed;
 
         /// <summary>The hint lines of this frame, joined (logs of the autopilot).</summary>
@@ -208,6 +201,7 @@ namespace Stealth.UI
             m_TaskRows = new UiPool<TaskRowView>(TaskRowPrefab, TaskRows);
             m_Callouts = new UiPool<CalloutMarkerView>(CalloutPrefab, CalloutLayer);
             m_HintRows = new UiPool<HintView>(HintPrefab, HintStack);
+            if (RunOverNewRun != null) RunOverNewRun.onClick.AddListener(() => GameManager.Instance?.RequestRestart());
             // the tablet's screen lives in the world (on the tablet in the hand), not under the HUD's overlay canvas
             if (TabletScreen != null)
             {
@@ -282,7 +276,7 @@ namespace Stealth.UI
             ShowHatchMarker(gm, me);
             ShowHealth(me);
             ShowHackSlots(gm, me);
-            ShowTopLeft(gm);
+            ShowTopLeft(gm, me);
             UnityEngine.Profiling.Profiler.EndSample();
             if (TiredArms != null) Ui.Show(TiredArms, me.TiredArms && !me.Downed && gm.Phase == RunPhase.Playing);
             UnityEngine.Profiling.Profiler.BeginSample("HUD.ClockTeamMaps");
@@ -296,9 +290,6 @@ namespace Stealth.UI
             UnityEngine.Profiling.Profiler.EndSample();
             Ui.Show(RunOver, gm.Phase == RunPhase.Failed);
             if (gm.Phase == RunPhase.Failed) RunOverTotal.text = Loc.F("hud.run_total", gm.RunTotal);
-            UnityEngine.Profiling.Profiler.BeginSample("HUD.NameTheKeys");
-            NameTheKeys();
-            UnityEngine.Profiling.Profiler.EndSample();
         }
 
         // ------------------------------------------------------------------ the house's clock, its first moment, its titles
@@ -371,15 +362,15 @@ namespace Stealth.UI
         }
 
         /// <summary>
-        /// The top-left column slides in from the left while TAB is held and back out when it is let go
-        /// (<see cref="TabPanelRules"/>); hidden, it is off the screen's edge and switched off.
+        /// The top-left column slides in from the left while TAB is held or the crosshair is on the car's shredder, and back
+        /// out after (<see cref="TabPanelRules"/>); hidden, it is off the screen's edge and switched off.
         /// </summary>
-        void ShowTopLeft(GameManager gm)
+        void ShowTopLeft(GameManager gm, PlayerController me)
         {
             if (TopLeftColumn == null) return;
             if (float.IsNaN(m_TopLeftX)) m_TopLeftX = TopLeftColumn.anchoredPosition.x; // (where the builder put it: out)
             bool open = TabPanelRules.Open(Controls.Held(GameAction.Hands) || DevFlags.ForceHandsMode, GameMenu.IsOpen || CheatPanel.IsOpen,
-                gm.Picking, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed);
+                gm.Picking, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed, me != null && me.UseTarget is Stealth.Vehicles.CarHopper);
             m_TopLeftShown = TabPanelRules.Step(m_TopLeftShown, open, Time.unscaledDeltaTime);
             float hidden = -(TopLeftColumn.rect.width + 24f); // past the edge, the zone tab and the shadows too
             var p = TopLeftColumn.anchoredPosition;
@@ -427,17 +418,31 @@ namespace Stealth.UI
             EntryTitle.rectTransform.localScale = Vector3.one * (1f + 0.08f * Mathf.Exp(-age * 4f));
         }
 
-        /// <summary>The drive to the next house: who did what in the last one, and everyone's title.</summary>
+        /// <summary>
+        /// The drive to the next house: who did what in the last one, and everyone's title — on a sheet lying on the car's
+        /// windscreen from outside (the same for the whole team, in the world), not on each player's screen.
+        /// </summary>
         void ShowHouseStats(GameManager gm)
         {
-            if (StatsPanel == null) return;
-            bool on = gm.DriveUntil > 0 && gm.LastTitles.Count > 0 && gm.LastTitlesAt >= 0f && Time.time - gm.LastTitlesAt < 240f;
-            Ui.Show(StatsPanel, on);
-            if (!on || StatsRows == null) return;
-            Ui.Set(StatsHeader, Loc.F("stats.header", gm.LastTitlesHouse), UiPalette.Ink);
-            for (int i = 0; i < StatsRows.Length; i++)
+            if (DriveReportPrefab == null) return;
+            var car = Vehicles.Car.Active;
+            bool on = car != null && gm.DriveUntil > 0 && gm.LastTitles.Count > 0 && gm.LastTitlesAt >= 0f && Time.time - gm.LastTitlesAt < 240f;
+            if (!on && m_Report == null) return;
+            if (m_Report == null) m_Report = Instantiate(DriveReportPrefab);
+            Ui.Show(m_Report.Panel, on);
+            if (!on) return;
+            // before the windscreen from outside, its lower edge a few centimetres off the glass: read through it from every seat (with the body: it sways on the road)
+            var body = car.Body != null ? car.Body : car.transform;
+            var (at, turn) = DriveReportView.Pose(m_Report.Windscreen, m_Report.Lean, m_Report.Tilt, m_Report.Gap, m_Report.Height);
+            m_Report.transform.SetPositionAndRotation(body.TransformPoint(at), body.rotation * turn);
+            var sheet = (RectTransform)m_Report.transform;
+            if (sheet.rect.height > 0f) sheet.localScale = Vector3.one * (m_Report.Height / sheet.rect.height);
+            var rows = m_Report.Rows;
+            if (rows == null) return;
+            Ui.Set(m_Report.Header, Loc.F("stats.header", gm.LastTitlesHouse), UiPalette.Ink);
+            for (int i = 0; i < rows.Length; i++)
             {
-                var row = StatsRows[i];
+                var row = rows[i];
                 bool shown = i < gm.LastTitles.Count;
                 Ui.Show(row, shown);
                 if (!shown) continue;
@@ -450,15 +455,6 @@ namespace Stealth.UI
                 Ui.Set(row.Numbers, Loc.F("stats.numbers", t.Fuel, t.Downs, t.Revives, t.Metres), UiPalette.InkFaint);
                 if (row.Bar != null) row.Bar.color = team;
             }
-        }
-
-        /// <summary>Texts that name keys follow the rebinds and the language.</summary>
-        void NameTheKeys()
-        {
-            int version = Controls.Version * 1000 + Loc.Version;
-            if (m_KeysVersion == version) return;
-            m_KeysVersion = version;
-            RunOverRestart.text = Loc.F("hud.restart", Controls.Label(GameAction.Restart));
         }
 
         float m_Fade = 1f, m_LoadingSince = -1f;
@@ -538,12 +534,11 @@ namespace Stealth.UI
         /// <summary>Test hook: show the whole-house map as if sitting at a map terminal (on the player's floor).</summary>
         public void SetBigMap(bool open) => m_ForceMap = open;
 
-        /// <summary>Sitting at a map terminal (or the test hook): the whole building, the floor the player flips to.</summary>
+        /// <summary>The test hook's whole-house map on the screen (a map terminal shows its floors on its own monitors: <see cref="TerminalScreens"/>).</summary>
         bool MapOpen(GameManager gm, PlayerController me)
         {
             if (GameMenu.IsOpen || gm.Exploration == null) return false;
-            var t = me.UsingTerminal;
-            return m_ForceMap || (t != null && t.Kind == TerminalKind.Map);
+            return m_ForceMap;
         }
 
         void ShowMaps(GameManager gm, PlayerController me)
@@ -552,10 +547,9 @@ namespace Stealth.UI
             bool open = MapOpen(gm, me);
             Ui.Show(BigMap, open);
             if (!open) return;
-            // the map terminal shows the whole house and everything in it
+            // the whole house and everything in it, on the player's floor
             BigMap.WholeHouse = true;
-            var t = me.UsingTerminal;
-            BigMap.ViewFloor = t != null && t.Kind == TerminalKind.Map ? me.TerminalFloor : -1;
+            BigMap.ViewFloor = -1;
             BigMap.Refresh(gm, me);
         }
 
@@ -652,7 +646,7 @@ namespace Stealth.UI
             Ui.Set(m.Label, label, new Color(color.r, color.g, color.b, color.a * (clamped ? 0.8f : 1f)));
         }
 
-        /// <summary>The hint of the hand key: switch the flashlight, or put the battery in a flashlight.</summary>
+        /// <summary>The hint of the hand key (R: whatever the hand holds is used by it): switch the flashlight, put the battery in a flashlight, set off the stunner…</summary>
         static string HandUse(PlayerController me, PlayerInventory inventory)
         {
             int hand = inventory.HandIndex();
@@ -668,6 +662,7 @@ namespace Stealth.UI
             if (e.Shape is ItemCatalog.Tablet or ItemCatalog.ProTablet) return Loc.T("hint.tablet");
             if (e.Shape == ItemCatalog.Hammer) return me.TiredArms ? null : Loc.T("hint.hammer");
             if (e.Shape == ItemCatalog.RoboSensor) return Loc.T("hint.robosensor");
+            if (e.Shape == ItemCatalog.Stun) return Loc.T("hint.stun");
             return null;
         }
 
@@ -681,6 +676,7 @@ namespace Stealth.UI
             {
                 Downed = me.Downed,
                 Netted = me.Netted && !me.Downed,
+                StruggleProgress = me.StruggleShare,
                 Hp = me.Hp,
                 CanGetUp = me.CanGetUp,
                 Watching = me.Watching != null,
@@ -690,6 +686,7 @@ namespace Stealth.UI
                 ReviveProgress = me.ReviveShare,
                 CanHack = me.HackTarget != null,
                 SearchOnly = me.HackTarget is RobotController && !me.CanHackByHand && me.HackTarget.Cargo >= 0,
+                TakeCargo = me.TakesCargo,
                 Unscrew = me.Unscrewing,
                 NeedsKeyboard = me.HackNeedsKeyboard,
                 HackProgress = me.HackShare,
@@ -702,7 +699,7 @@ namespace Stealth.UI
                 DoorProgress = me.DoorShare,
                 SafeNear = me.SafeTarget != null && me.Cracking == null,
                 Storage = me.StorageTarget != null
-                    ? Loc.T((me.StorageTarget.Drawers ? "hint.drawer." : "hint.locker.") + (me.StorageTarget.IsOpen(me.StoragePart) ? "close" : "open"))
+                    ? Loc.T((me.StorageTarget.IsDrawer(me.StoragePart) ? "hint.drawer." : "hint.locker.") + (me.StorageTarget.IsOpen(me.StoragePart) ? "close" : "open"))
                     : null,
                 Cracking = me.Cracking != null || me.AtConsole != null,
                 NearTerminal = me.TerminalTarget != null && terminal == null,
@@ -718,7 +715,6 @@ namespace Stealth.UI
                 UseProgress = me.UseProgress,
                 Driving = me.SeatIndex == 0,
                 Passenger = me.SeatIndex > 0,
-                HasStun = inventory.Holds(ItemCatalog.Stun),
                 HandUse = HandUse(me, inventory),
                 HoverItem = hover != null,
                 BigMap = MapOpen(gm, me),
@@ -957,7 +953,6 @@ namespace Stealth.UI
                 ShowFuelTicks();
                 Ui.Show(GainLabel, false);
                 ShowObjective(gm);
-                ShowTerminal(PlayerController.Local);
                 return;
             }
             Ui.Show(QuotaLabel, true);
@@ -990,7 +985,6 @@ namespace Stealth.UI
                 Ui.Set(GainLabel, $"+{m_Gain.Amount}", UiPalette.Exit.A(Mathf.Clamp01(2f - age)));
             }
             ShowObjective(gm);
-            ShowTerminal(PlayerController.Local);
         }
 
         readonly List<int> m_Costs = new();
@@ -1018,62 +1012,6 @@ namespace Stealth.UI
                 if (tick.color != color) tick.color = color;
             }
             m_TickPool.End();
-        }
-
-        /// <summary>Rows the hacking list shows at once (it scrolls with the pick).</summary>
-        public const int HackRowsShown = 12;
-
-        /// <summary>
-        /// The hacking terminal: every robot and device but the cameras, by kind (numbered when there are several of a kind),
-        /// hacked ones greyed; the pick highlighted, the hold of E filling it. Where they are is not shown.
-        /// </summary>
-        void ShowHackList(PlayerController me)
-        {
-            if (HackList == null) return;
-            var t = me.UsingTerminal;
-            bool on = t != null && t.Kind == TerminalKind.Hacking;
-            if (HackList.activeSelf != on) HackList.SetActive(on);
-            if (!on) return;
-            m_HackRows ??= new UiPool<HackRowView>(HackRowTemplate, HackRows);
-            Ui.Set(HackTitle, Loc.F("hud.hack.title", t.Charges), t.Charges > 0 ? UiPalette.Ink : UiPalette.Stamp);
-            var list = me.TerminalTargets;
-            int pick = list.Count > 0 ? Mathf.Clamp(me.TerminalIndex, 0, list.Count - 1) : -1;
-            int start = HackListRules.FirstShown(pick, list.Count, HackRowsShown);
-            m_HackRows.Begin();
-            for (int i = start; i < Mathf.Min(list.Count, start + HackRowsShown); i++)
-            {
-                var d = list[i];
-                if (d == null) continue;
-                var row = m_HackRows.Next();
-                bool picked = i == pick;
-                var icon = HackKindPictures != null && (int)d.Kind < HackKindPictures.Length ? HackKindPictures[(int)d.Kind] : null;
-                if (row.Icon.sprite != icon) row.Icon.sprite = icon;
-                row.Icon.color = d.IsHacked ? Color.white.A(0.4f) : Color.white;
-                Ui.Set(row.Name, HackListRules.Label(d.DisplayName, list, i, x => x.Kind), d.IsHacked ? UiPalette.InkFaint : UiPalette.Ink);
-                float share = picked && !d.IsHacked ? me.TerminalHackShare : 0f;
-                string state = d.IsHacked ? Loc.T("hud.terminal.hacked") : share > 0f ? $"{Mathf.RoundToInt(share * 100f)}%" : "";
-                Ui.Set(row.State, state, d.IsHacked ? UiPalette.InkFaint : UiPalette.Good);
-                // the pick: a highlighter stroke over the line
-                var back = picked ? UiPalette.MarkYellow.A(0.75f) : Color.clear;
-                if (row.Back.color != back) row.Back.color = back;
-                row.Fill.rectTransform.anchorMax = new Vector2(share, 1f);
-                Ui.Show(row.Fill, share > 0f);
-            }
-            m_HackRows.End();
-        }
-
-        /// <summary>At a terminal: what is on the screen, which of how many, and the charges of a hacking terminal.</summary>
-        void ShowTerminal(PlayerController me)
-        {
-            if (TerminalLabel == null) return;
-            var t = me.UsingTerminal;
-            ShowHackList(me);
-            Ui.Show(TerminalLabel, t != null && t.Kind == TerminalKind.Cameras); // the map and the hacking list have their own captions
-            if (t == null || t.Kind != TerminalKind.Cameras) return;
-            var shown = me.TerminalView;
-            string text = me.TerminalViewCount == 0 ? "—"
-                : $"{(shown != null ? shown.DisplayName : "")} · {me.TerminalViewNumber} / {me.TerminalViewCount}";
-            if (TerminalLabel.text != text) TerminalLabel.text = text;
         }
 
         /// <summary>
@@ -1149,6 +1087,14 @@ namespace Stealth.UI
                     m_HackedKinds.Add(k);
                 }
             var layout = HackSlotRules.Layout(Mathf.Min(max, HackSlots.Length), m_HackedKinds);
+            if (HackPanel != null)
+            {
+                // no slots to show: no card at all (it used to hang there empty)
+                bool any = layout.Length > 0;
+                if (HackPanel.gameObject.activeSelf != any) HackPanel.gameObject.SetActive(any);
+                float width = HackPad * 2f + layout.Length * HackStep;
+                if (any && !Mathf.Approximately(HackPanel.sizeDelta.x, width)) HackPanel.sizeDelta = new Vector2(width, HackPanel.sizeDelta.y);
+            }
             for (int i = 0; i < HackSlots.Length; i++)
             {
                 bool shown = i < layout.Length;

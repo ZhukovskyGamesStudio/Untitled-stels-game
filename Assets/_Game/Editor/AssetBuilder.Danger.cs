@@ -193,7 +193,7 @@ namespace Stealth.EditorTools
             }));
             robot(RobotKind.Repairman, RobotPrefabs + "/RobotRepairman.prefab", () => MobileRobot("RobotRepairman", ModelOr("robot_repairman", "robot_thumper"), "WorkerBody", 0.4f, new Vector3(0.15f, 0.58f, 0.22f), ripple, (s, t, anim) =>
             {
-                s.ViewDistance = 8f; s.ViewAngle = 90f; s.DetectionSpeed = 0.45f; s.HearingMultiplier = 0.4f;
+                s.ViewDistance = 8f; s.ViewAngle = 90f; s.DetectionSpeed = 0.45f; s.HearingMultiplier = 0f; // only eyes: deaf to the players
                 t.CanAttack = false; t.WarningTime = 3f; t.AlarmRadius = 35f;
                 t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 2f; t.ChaseSpeed = 2f;
                 t.Role = RobotRole.Repairman; t.RolePeriod = 10f; t.RoleRadius = 18f;
@@ -209,6 +209,24 @@ namespace Stealth.EditorTools
                     t.Role = RobotRole.Smoker; t.RolePeriod = 22f; t.RoleRadius = 3.5f; t.RoleDuration = 14f;
                 });
                 GivePatch(go, smoke);
+                return go;
+            });
+            // a floor washer gone wrong: it notices nobody, rolls about the house and now and then leaves a puddle of the
+            // sticky goo it should have mopped up
+            robot(RobotKind.Polluter, RobotPrefabs + "/RobotPolluter.prefab", () =>
+            {
+                var go = MobileRobot("RobotPolluter", ModelOr("robot_polluter", "robot_sweeper"), "SweeperBody", 0.42f, new Vector3(0, 0.6f, 0.3f), ripple, (s, t, anim) =>
+                {
+                    s.HasEyes = false; s.HearingMultiplier = 0f; // it senses nothing
+                    t.CanAttack = false; t.CanUseStairs = false;
+                    t.PatrolSpeed = 1.3f; t.InvestigateSpeed = 1.3f; t.ChaseSpeed = 1.3f;
+                    t.PatrolWaitMin = 1f; t.PatrolWaitMax = 3f;
+                    t.Role = RobotRole.Mopper; t.RolePeriod = 9f; t.RoleRadius = 1.4f; t.RoleDuration = 35f;
+                });
+                GivePatch(go, goo);
+                // what leaks out of it is the puddles' own goo
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+                    if (r.gameObject.name.StartsWith("Goo")) r.sharedMaterial = M("Goo");
                 return go;
             });
             robot(RobotKind.Nurse, RobotPrefabs + "/RobotNurse.prefab", () => MobileRobot("RobotNurse", ModelOr("robot_nurse", "robot_sorter"), "RobotBody", 0.32f, new Vector3(0, 1.53f, 0.25f), ripple, (s, t, anim) =>

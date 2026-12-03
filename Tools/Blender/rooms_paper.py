@@ -31,7 +31,7 @@ def export(filename):
     import bpy
     bpy.context.view_layer.update()
     objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    meshfix.fix_objects(objs, floor=True, name=filename)
+    meshfix.fix_objects(objs, floor=True, name=filename, pinned=meshfix.moving)  # doors and what rides on them stay put
     path = os.path.join(g.out_dir, g.category(filename), filename + ".fbx")
     s.export_fbx(path, objs)
     s.clear_scene()
@@ -459,10 +459,15 @@ def cubby_floors():
 
 def model_mail_shelf():
     """Mail-room cabinet 1.2 x 0.4 x 1.8: a base cupboard with three doors and a counter top, on it a 6 x 5 grid
-    of open pigeonholes with bundles of letters (Accent) and parcels (Trim) in some of them."""
-    # the base cupboard: open-fronted (sides, dividers, bottom, the back) behind three swinging doors
+    of open pigeonholes with bundles of letters (Accent) and parcels (Trim) in some of them.
+    The doors (Items.Storage) are each hinged on the edge away from its knob, named explicitly (Storage's L/R: its
+    transform.right is Unity +X = Blender -X, so L hinges at Blender +X): the -X door BodyDoorR0 and the middle one
+    BodyDoorR1 at their -X edges, the +X door BodyDoorL2 at its +X edge — the two outer doors from their outer edges.
+    The knobs ride on them (BodyKnobDoor{n}: kept out of the door's own mesh, whose front edge is the hinge)."""
+    # the base cupboard: open-fronted (sides, dividers, bottom, the back) behind three swinging doors; its bottom's top
+    # level with the doors' bottoms (the loot stands there)
     base = [s.rbox((0.02, 0.37, 0.76), (x, 0.015, 0.45), r=0.004, seg=1) for x in (-0.58, -0.196, 0.196, 0.58)]
-    base += [s.rbox((1.18, 0.37, 0.02), (0, 0.015, 0.08), r=0.004, seg=1),
+    base += [s.rbox((1.18, 0.37, 0.02), (0, 0.015, 0.104), r=0.004, seg=1),
              s.rbox((1.14, 0.02, 0.74), (0, 0.19, 0.45), r=0.003, seg=1)]
     kick = s.rbox((1.14, 0.34, 0.08), (0, 0.02, 0.04), r=0.006, seg=1)
     counter = s.rbox((1.2, 0.4, 0.035), (0, 0.0, 0.8375), r=0.008, seg=2)
@@ -487,8 +492,9 @@ def model_mail_shelf():
                            r=0.003, seg=1))
     cap = s.rbox((1.2, 0.345, 0.03), (0, 0.0275, MAIL_Z0 + MAIL_H - 0.005), r=0.008, seg=2)
     s.part("Body", [*base, kick, counter, *grid, cap])
-    for i, (d, k) in enumerate(zip(doors, (knobs[0], knobs[1], knobs[2]))):
-        s.part(f"BodyDoor{i}", [d, k])
+    for i, (d, k, side) in enumerate(zip(doors, knobs, "RRL")):
+        s.part(f"BodyDoor{side}{i}", [d])
+        s.part(f"BodyKnobDoor{i}", [k])
 
     rng = random.Random(4106)
     letters, parcels = [], []

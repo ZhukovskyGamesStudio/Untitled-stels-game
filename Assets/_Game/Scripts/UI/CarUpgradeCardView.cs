@@ -16,7 +16,9 @@ namespace Stealth.UI
         public Image[] Boxes;
         public Image[] Ticks;
         public Text What;
-        public Text Now;
+        [Tooltip("What it gives now, as short as it goes, top right of the card: a caption and a value (fuel saved 10%, shelves 1…).")]
+        public Text StatusLabel;
+        public Text Status;
         [Tooltip("The next level's recipe: a caption, the things' pictures, and a tick or a cross on each.")]
         public GameObject Recipe;
         public Image[] Things;

@@ -55,6 +55,9 @@ namespace Stealth.Net
         NetworkList<int> m_Opened;
         NetworkList<NetVote> m_Votes;
         int m_PushedOpened = -1, m_PushedVotes = -1;
+        /// <summary>What is typed on the code safes' keypads (CodeLock.Wire: one int a safe).</summary>
+        NetworkList<int> m_SafeEntries;
+        int m_PushedSafeEntries = -1;
         readonly List<KeyValuePair<ulong, int>> m_VoteBuffer = new();
         NetworkList<NetInventoryEntry> m_Stash, m_ExitStash, m_Bench;
         /// <summary>The car's workbench: the recipes made this run (bits) and the last press of «combine».</summary>
@@ -101,6 +104,7 @@ namespace Stealth.Net
             m_Explored = new NetworkList<ulong>();
             m_Opened = new NetworkList<int>();
             m_Votes = new NetworkList<NetVote>();
+            m_SafeEntries = new NetworkList<int>();
         }
 
         public override void OnNetworkSpawn()
@@ -119,6 +123,8 @@ namespace Stealth.Net
             m_Chosen.OnValueChanged += (_, _) => Pull();
             PullOpened();
             m_Opened.OnListChanged += _ => PullOpened();
+            PullSafeEntries();
+            m_SafeEntries.OnListChanged += _ => PullSafeEntries();
             PullVotes();
             m_Votes.OnListChanged += _ => PullVotes();
             PullStash();
@@ -186,6 +192,7 @@ namespace Stealth.Net
             NetSync.Set(m_GoAt, m_Game.GoAt);
             NetSync.Set(m_Chosen, (sbyte)Mathf.Clamp(m_Game.ChosenLane, -1, 127));
             NetSync.SetList(m_Opened, ref m_PushedOpened, m_Game.OpenedVersion, m_Game.Opened, k => k);
+            NetSync.SetList(m_SafeEntries, ref m_PushedSafeEntries, m_Game.SafeEntriesVersion, m_Game.SafeEntryWire, w => w);
             NetSync.SetList(m_Votes, ref m_PushedVotes, m_Game.Votes.Version, m_Game.Votes.All, v => new NetVote { Client = v.Key, Lane = (byte)v.Value });
             PushExplored();
             NetSync.SetList(m_Stash, ref m_PushedStash, m_Game.Stash.Version, m_Game.Stash.Items, NetInventoryEntry.From);
@@ -245,6 +252,13 @@ namespace Stealth.Net
             var keys = new List<int>();
             foreach (var k in m_Opened) keys.Add(k);
             m_Game.ApplyOpened(keys);
+        }
+
+        void PullSafeEntries()
+        {
+            var wire = new List<int>();
+            foreach (var w in m_SafeEntries) wire.Add(w);
+            m_Game.ApplySafeEntries(wire);
         }
 
         void PullVotes()

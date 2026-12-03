@@ -65,6 +65,23 @@ namespace Stealth.Player
         /// How far the limb's root must move for its end to reach a target beyond its length (zero within reach): the
         /// shoulder goes after a hand that must be somewhere.
         /// </summary>
+        /// <summary>
+        /// Where the elbow goes so the hand holding a thing is not bent hard at the wrist (pure): a person does not like a
+        /// wrist bent far back or aside — they lift the elbow and take it out until the forearm runs on in the hand's line.
+        /// <paramref name="elbow"/> — the elbow as the pose would have it; <paramref name="along"/> — the forearm's direction
+        /// (elbow to wrist) that leaves the wrist straight for the hand's turn; it moves <paramref name="share"/> of the way to
+        /// the elbow on that line, and never higher than <paramref name="rise"/> over the shoulder (along <paramref name="up"/>).
+        /// </summary>
+        public static Vector3 EaseWrist(Vector3 elbow, Vector3 wrist, Vector3 along, float lower, Vector3 shoulder, Vector3 up, float share, float rise)
+        {
+            if (along.sqrMagnitude < 1e-8f) return elbow;
+            var straight = wrist - along.normalized * lower;
+            var e = Vector3.Lerp(elbow, straight, Mathf.Clamp01(share));
+            float over = Vector3.Dot(e - shoulder, up.normalized) - rise;
+            if (over > 0f) e -= up.normalized * over;
+            return e;
+        }
+
         public static Vector3 Short(Vector3 root, float upper, float lower, Vector3 target)
         {
             var to = target - root;

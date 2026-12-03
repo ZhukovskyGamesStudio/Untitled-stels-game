@@ -540,27 +540,68 @@ def model_guest_chair():
     return export("guest_chair")
 
 
+CLOCK_CENTRE = (0.0, -0.012, 2.175)   # the dial's centre on its face (Blender): the hands turn about the Y axis through it
+
+
+def clock_hand(length, tail, w_root, w_tip, hub, y0, y1, counterweight=0.0, seg=20):
+    """A clock hand lying flat on the dial (in the XZ plane, y0..y1 thick), pointing at 12 (+Z) from the centre (0, 0):
+    a tapered blade to a point, a short tail behind the centre, a round boss over the arbor 0.3 mm proud of the blade on
+    both faces (and a round counterweight on the tail, as proud). Returns bmeshes centred on the arbor; place them at the
+    dial's centre."""
+    blade = [(-w_root / 2, -tail), (w_root / 2, -tail), (w_tip / 2, length - w_tip * 1.5), (0.0, length),
+             (-w_tip / 2, length - w_tip * 1.5)]
+    out = [prism(blade, "Y", y0, y1),
+           s.rcyl(hub, y1 - y0 + 0.0006, (0, (y0 + y1) / 2, 0), axis="Y", seg=seg, r=0.0006, bevel_seg=1)]
+    if counterweight:
+        out.append(s.rcyl(counterweight, y1 - y0 + 0.0006, (0, (y0 + y1) / 2, -tail + counterweight * 0.6), axis="Y", seg=16,
+                          r=0.0006, bevel_seg=1))
+    return out
+
+
 def model_wall_clock():
-    """Round wall clock hung at 2.0..2.35: a dark case with a recessed white dial, twelve hour marks, two hands at
-    ten past ten and a centre cap. The back is flush with the wall (Blender +y 0.03)."""
-    cz = 2.175
-    case = s.rcyl(0.175, 0.056, (0, 0.002, cz), axis="Y", seg=48, r=0.01, bevel_seg=2)
-    case = s.boolean(case, s.rcyl(0.152, 0.03, (0, -0.03, cz), axis="Y", seg=48, r=0), "DIFFERENCE")
-    s.bevel_edges(case, 0.002, 1, angle=50)
-    acc = [case]
-    for k in range(12):
-        a = 2 * math.pi * k / 12
-        long = 0.03 if k % 3 == 0 else 0.016
-        rr = 0.13 - long / 2
-        acc.append(s.rbox((0.008 if k % 3 == 0 else 0.005, 0.004, long), (rr * math.sin(a), -0.0185, cz + rr * math.cos(a)),
-                          r=0.0015, seg=1, rot=(0, a, 0)))
-    for length, width, ang, y in ((0.085, 0.01, math.radians(-60), -0.0205), (0.12, 0.007, math.radians(60), -0.0235)):
-        hand = s.rbox((width, 0.003, length + 0.02), (0, y, length / 2 - 0.01), r=0.001, seg=1)
-        s.place(hand, (0, 0, cz), (0, ang, 0))
-        acc.append(hand)
-    acc.append(s.rcyl(0.009, 0.01, (0, -0.022, cz), axis="Y", seg=12, r=0.002, bevel_seg=1))
-    s.part("Accent", acc)
-    s.part("Body", [s.rcyl(0.154, 0.012, (0, -0.012, cz), axis="Y", seg=48, r=0.001, bevel_seg=1)])
+    """Round office wall clock hung at 2.0..2.35 (35 cm across, 57 mm deep; the back flush with the wall at Blender
+    +y 0.03). How one is made: a moulded dark plastic bezel ring — rounded outside, a lip stepping in over the dial —
+    on a shallow back shell; a flat white dial inside with a printed minute track (60 short ticks, the five-minute ones
+    longer) and twelve bold hour marks, the quarters (12, 3, 6, 9) double width; three hands on one arbor: a broad hour
+    hand, a long slim minute hand, a thin seconds hand with a round counterweight, and a cap over the arbor.
+    The game turns the hands: AccentClockHour, AccentClockMinute, AccentClockSecond are parts of their own, each pointing
+    at 12 (+Z), flat on the dial, all turning about the Y axis through CLOCK_CENTRE (the dial's centre).
+    What reads at 3–5 m: the dark ring round the pale disc, the twelve marks, the dark hands against the white."""
+    cx, cy, cz = CLOCK_CENTRE
+    # the bezel: a revolved ring profile (r, depth; depth +z is toward the room, then turned so it points to -Y)
+    profile = [(0.149, -0.03), (0.168, -0.03), (0.175, -0.022), (0.175, 0.012), (0.172, 0.021), (0.165, 0.027),
+               (0.157, 0.027), (0.152, 0.022), (0.150, 0.010)]
+    bezel = revolve(profile, seg=64)
+    s.place(bezel, rot=(math.pi / 2, 0, 0))
+    s.place(bezel, (cx, 0.0, cz))
+    # the back shell's plate, closing the ring behind the dial (0.5 mm short of the bezel's back: no shared plane)
+    back = s.rcyl(0.152, 0.004, (cx, 0.0275, cz), axis="Y", seg=64, r=0.001, bevel_seg=1)
+    s.part("Accent", [bezel, back])
+    # the dial: a disc from its face (y -0.012) back to 2 mm short of the bezel's back, its rim 3 mm into the bezel's lip
+    dial = s.rcyl(0.153, 0.04, (cx, 0.008, cz), axis="Y", seg=64, r=0.0015, bevel_seg=1)
+    s.part("Body", [dial])
+    # the printed marks (Trim: dark), 1 mm into the dial's face, 0.6 mm proud of it
+    marks = []
+    for k in range(60):
+        a = 2 * math.pi * k / 60
+        if k % 5 == 0:
+            quarter = k % 15 == 0
+            w, ln = (0.011, 0.03) if quarter else (0.0055, 0.024)
+            rr = 0.138 - ln / 2
+        else:
+            w, ln, rr = 0.0018, 0.007, 0.1405
+        marks.append(s.rbox((w, 0.0016, ln), (cx + rr * math.sin(a), -0.0122, cz + rr * math.cos(a)),
+                            r=0.0 if w < 0.003 else 0.0005, seg=1, rot=(0, a, 0)))   # (the minute ticks: printed-thin boxes)
+    s.part("Trim", marks)
+    # the hands, stacked on the arbor (each 0.5 mm into the one below it, the hour hand 0.5 mm into the dial)
+    for name, args in (("AccentClockHour", dict(length=0.088, tail=0.018, w_root=0.012, w_tip=0.007, hub=0.009, y0=-0.0145, y1=-0.0115)),
+                       ("AccentClockMinute", dict(length=0.128, tail=0.02, w_root=0.008, w_tip=0.0045, hub=0.0075, y0=-0.017, y1=-0.014)),
+                       ("AccentClockSecond", dict(length=0.136, tail=0.036, w_root=0.0022, w_tip=0.0016, hub=0.0055, y0=-0.0193, y1=-0.0165,
+                                                  counterweight=0.0065))):
+        s.part(name, [s.place(bm, (cx, 0.0, cz)) for bm in clock_hand(**args)])
+    # the cap over the arbor: round, so it may stand still while the hands turn under it
+    s.part("AccentCap", [s.rcyl(0.0045, 0.004, (cx, -0.0205, cz), axis="Y", seg=16, r=0.0012, bevel_seg=1)])
+    shapebake.SWAPPED["wall_clock"] = ("AccentClock",)   # (the dial is baked without the hands' shadows: they turn)
     return export("wall_clock")
 
 

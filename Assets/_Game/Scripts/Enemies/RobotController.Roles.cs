@@ -22,7 +22,7 @@ namespace Stealth.Enemies
         [Tooltip("Where its shots come from.")]
         public Transform Muzzle;
 
-        protected const byte PulsePatch = 7, PulseShriek = 8, PulseNet = 9, PulseGun = 10, PulseTalk = 11, PulseBreak = 12, PulseWork = 13;
+        protected const byte PulsePatch = 7, PulseShriek = 8, PulseNet = 9, PulseGun = 10, PulseTalk = 11, PulseBreak = 12, PulseWork = 13, PulseRobbed = 14, PulseStrike = 15;
 
         float m_RoleAt;
         int m_RoleUses;
@@ -86,6 +86,7 @@ namespace Stealth.Enemies
                     Pulse(PulseGun);
                     break;
                 default:
+                    if (Traits.StrikeTime > 0f) { BeginStrikeServer(target); return; } // a swing: it lands a moment later
                     target.HitServer(transform.position, Cause);
                     break;
             }
@@ -207,10 +208,11 @@ namespace Stealth.Enemies
             s_Spots.Clear();
             s_Doors.Clear();
             int left = Traits.RoleLimit <= 0 ? int.MaxValue : Traits.RoleLimit - m_RoleUses;
+            bool hang = RoleRules.Due(Time.time, m_HungAt, Traits.HangLockPeriod);
             foreach (var d in AutoDoor.All)
             {
                 if (d == null || d.Index < 0) continue;
-                var job = RoleRules.Warden(d.State.Open, d.State.ByRobot, d.HasLock, d.HasLock && !d.Locked, d.Vault || d.Storage || d.NeedsKey, left);
+                var job = RoleRules.Warden(d.State.Open, d.State.ByRobot, d.HasLock, d.HasLock && !d.Locked, d.Vault || d.Storage || d.NeedsKey, left, hang && d.Spot >= 0);
                 if (job == DoorJob.None) continue;
                 s_Doors.Add(d);
                 s_Spots.Add(d.transform.position);
@@ -224,10 +226,18 @@ namespace Stealth.Enemies
             StartRoleErrand(door.transform.position + door.transform.forward * sign * 1.1f, () =>
             {
                 if (door == null) return;
+                if (!door.HasLock && !door.State.Open)
+                {
+                    if (gm.HangLockServer(door)) m_HungAt = Time.time;
+                    return;
+                }
                 if (gm.WardenDoorServer(door)) m_RoleUses++;
             });
             return true;
         }
+
+        /// <summary>When the warden last hung a padlock (<see cref="RobotTraits.HangLockPeriod"/> counts from the start, too).</summary>
+        float m_HungAt;
 
         /// <summary>Server, the repairman: the nearest grille taken off its crawl way — walk over and screw it back on.</summary>
         bool SeekGrille()

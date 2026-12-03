@@ -135,6 +135,9 @@ namespace Stealth.Items
             new Shape { Id = "king_b",   Cells = new[] { V(0, 0), V(0, 1) } },
             // a cassette for the car's radio (the unique upgrade): its colour byte is its song
             new Shape { Id = "cassette", Cells = new[] { V(0, 0) } },
+            // what furniture used to have baked in (PropSpots): a desk's mouse, a doctor's stethoscope — fuel, nothing to use
+            new Shape { Id = "mouse",       Cells = new[] { V(0, 0) } },
+            new Shape { Id = "stethoscope", Cells = new[] { V(0, 0), V(0, 1) } },
         };
 
         /// <summary>The first shapes are the loot of the houses (what lies around, robots carry, crates hold).</summary>
@@ -171,6 +174,8 @@ namespace Stealth.Items
         public const byte FirstChess = 62, LastChess = 73;
         /// <summary>A cassette for the car's radio: its colour byte is its song, 0..<see cref="CassetteSongs"/> − 1 (shown in that colour).</summary>
         public const byte Cassette = 74;
+        /// <summary>A computer mouse and a stethoscope: they lie where a desk's or a doctor's desk's model had them (PropSpots), fuel only.</summary>
+        public const byte Mouse = 75, Stethoscope = 76;
         public const int CassetteSongs = 4;
 
         /// <summary>The table key of a cassette's song name.</summary>
@@ -239,6 +244,7 @@ namespace Stealth.Items
             r[ProScrewdriver] = 2; r[ProKeyboard] = 3; r[ProTablet] = 2; r[Espresso] = 1; r[JumpBoots] = 3;
             r[GasMask] = 2; r[Hammer] = 3; r[RoboSensor] = 2; r[ChessDetector] = 4; r[ProFinder] = 3;
             r[Circuit] = 1; r[Wires] = 0; r[Chip] = 2;
+            r[Mouse] = 0; r[Stethoscope] = 1;
             // the dearer a piece in chess, the rarer: pawn grey, knight and bishop green, rook blue, queen purple, king gold
             for (int k = 0; k < 6; k++) r[ChessPiece(k, false)] = r[ChessPiece(k, true)] = (sbyte)(k switch { 0 => 0, 1 or 2 => 1, 3 => 2, 4 => 3, _ => 4 });
             return r;
@@ -390,6 +396,8 @@ namespace Stealth.Items
             if (shape == Screwdriver) return new Vector3(0.23f, 0.033f, 0.035f);
             if (shape == BeltBag) return new Vector3(0.262f, 0.079f, 0.138f);
             // the classes' tools, the starting items and the junk (Tools/Blender/items_more.py prints their bounds)
+            if (shape == Mouse) return new Vector3(0.143f, 0.036f, 0.093f);        // items_more.py item_mouse_model (with its cable)
+            if (shape == Stethoscope) return new Vector3(0.384f, 0.019f, 0.138f);  // item_stethoscope_model, coiled flat
             if (shape >= Radio && shape - Radio < GearSizes.Length) return GearSizes[shape - Radio];
             var size = Size(Shapes[shape].Cells);
             return new Vector3(size.x * StorageMath.ItemCell, StorageMath.ItemCell, size.y * StorageMath.ItemCell);
@@ -426,9 +434,10 @@ namespace Stealth.Items
         /// </summary>
         public static HeldPose HeldPoseOf(int shape)
         {
-            if (shape == Key) return new HeldPose(0.13f, 1f, 0.12f, 75f);        // blade at +X (the bow at −X)
-            if (shape == CageKey) return new HeldPose(0.2f, 1f, 0.1f, 75f);      // the bit at +X, the trefoil bow at −X
-            if (shape == Screwdriver) return new HeldPose(0.23f, -1f, 0.24f, 0f); // the handle at +X, the blade at −X
+            if (shape == Key) return new HeldPose(0.13f, 1f, 0.12f, 75f, 72f);   // pinched by its bow (−X), the blade (+X) up
+            if (shape == CageKey) return new HeldPose(0.2f, 1f, 0.1f, 75f, 72f); // pinched by its trefoil bow (−X), the bit (+X) up
+            if (shape == Screwdriver) return new HeldPose(0.23f, -1f, 0.24f, 0f, 20f); // the handle at +X along the hand, the blade (−X) ahead and up: ready to work
+            if (shape == Flashlight) return new HeldPose(0.24f, -1f, 0.3f, 0f, 6f); // by its ribbed tail (+X), the lens (−X) ahead
             if (shape == Battery) return new HeldPose(0.07f, 0f, 0f, 0f);
             if (shape == Stun) return new HeldPose(0.13f, 0f, 0f, 0f);
             if (shape == Radio) return new HeldPose(0.19f, -1f, 0.3f, 0f, 78f);  // the antenna at −X: up, the display (+Y) to the eyes
@@ -442,9 +451,9 @@ namespace Stealth.Items
             if (shape == ProKeyboard) return new HeldPose(0.3f, 0f, 0f, 0f, 0f, 0f);
             if (shape == ProTablet) return new HeldPose(0.22f, 0f, 0f, 0f, -55f, 0f);
             if (shape == Espresso) return new HeldPose(0.1f, 0f, 0f, -90f);           // lying along X, lid at −X: stood up, lid up
-            if (shape == Hammer) return new HeldPose(0.6f, -1f, 0.12f, 0f, 30f);     // by the end of the handle, the head (−X) ahead and up
+            if (shape == Hammer) return new HeldPose(0.4f, -1f, 0.22f, 0f, 76f);    // a hand's breadth up its handle, the head (−X) up
             if (shape == ChessDetector) return new HeldPose(0.2f, -1f, 0.3f, 0f, 5f); // the dish (−X) ahead
-            if (shape == ProFinder) return new HeldPose(0.21f, 0f, 0f, 0f, -25f, 90f);  // on the fingers along the view, the dial ahead tilted to the eyes
+            if (shape == ProFinder) return new HeldPose(0.21f, -1f, 0.26f, 0f, 74f);    // by its body (+X) in the fist, the dial (−X) up, its face (+Y) to the eyes
             return new HeldPose(0.12f, 0f, 0f, 0f);
         }
 
@@ -510,7 +519,7 @@ namespace Stealth.Items
         /// <summary>Plain loot: sold, burned, combined at a workbench.</summary>
         public static bool IsLoot(int shape) => shape < LootShapes || shape == Shovel || shape == Book || shape == Cans || IsJunk(shape) || IsTrinket(shape) || shape == Blueprint;
         /// <summary>Loot of a fixed rarity that never lies about on its own: a device's innards, the chess pieces.</summary>
-        public static bool IsTrinket(int shape) => shape is Circuit or Wires or Chip || IsChess(shape);
+        public static bool IsTrinket(int shape) => shape is Circuit or Wires or Chip or Mouse or Stethoscope || IsChess(shape);
         /// <summary>The junk: tomatoes, chess, a magazine, pills … — loot of a fixed rarity, nothing to use.</summary>
         public static bool IsJunk(int shape) => shape >= FirstJunk && shape <= LastJunk;
         /// <summary>A tool: the key block, the stun cube, the lure speaker, the screwdriver, the belt bag, the shelter map, the classes' tools and the starting items (worth nothing, used instead).</summary>
@@ -670,30 +679,20 @@ namespace Stealth.Items
         /// <summary>The table key of a thing's name (<c>item.name.&lt;id&gt;</c>): the classes' tools, the starting items, the junk.</summary>
         public static string NameKey(int shape) => "item.name." + Shapes[shape].Id;
 
-        /// <summary>A thing's name alone (a book, socks, the keyboard), for lists: its table name, else its description.</summary>
-        public static string ShortName(int shape) => Loc.Has(NameKey(shape)) ? Loc.T(NameKey(shape)) : Describe(shape, 0);
+        /// <summary>
+        /// A thing's name alone, never its points (a book, socks, the keyboard), for lists — the cheat panel, the bench: every
+        /// thing but the old tetris pieces has its table name (<see cref="NameKey"/>); a piece is "loot".
+        /// </summary>
+        public static string ShortName(int shape) => IsPiece(shape) ? Loc.T("item.name.loot") : Loc.T(NameKey(shape));
 
-        /// <summary>The item's short name for the player: its name and points, never its colour ("Перчатки · 20 очк.", "Ключ").</summary>
+        /// <summary>The item's short name for the player: its name and its points — every item's — never its colour ("Перчатки · 20 очк.").</summary>
         public static string Describe(int shape, int color) => shape switch
         {
-            Key => Loc.T("item.key"),
-            Stun => Loc.T("item.stun"),
-            Speaker => Loc.T("item.speaker"),
-            CageKey => Loc.T("item.cagekey"),
-            Diamond => Loc.F("item.diamond", Value(shape, color)),
-            Shovel => Loc.F("item.shovel", Value(shape, color)),
-            Flashlight => Loc.F("item.flashlight", Mathf.Min(color, FullCharge)),
-            Battery => Loc.F("item.battery", Value(shape, color)),
-            Book => Loc.F("item.book", Value(shape, color)),
-            Cans => Loc.F("item.cans", Value(shape, color)),
-            Screwdriver => Loc.T("item.screwdriver"),
-            BeltBag => Loc.T("item.beltbag"),
+            Flashlight => Loc.F("item.flashlight", Mathf.Min(color, FullCharge), Value(shape, color)),
             Blueprint => Loc.F("item.blueprint", Value(shape, color)), // the name and its own points: what it makes is drawn on it
             Cassette => Loc.F("item.cassette", Loc.T(CassetteKey(color)), Value(shape, color)),
-            _ when IsCrafted(shape) => Loc.F("item.crafted", Loc.T(NameKey(shape)), Value(shape, color)),
-            _ when IsTool(shape) => Loc.T(NameKey(shape)),
-            _ when IsJunk(shape) || IsTrinket(shape) => Loc.F("item.junk", Loc.T(NameKey(shape)), Value(shape, color)),
-            _ => Loc.F("item.loot", Value(shape, color)),
+            _ when IsPiece(shape) => Loc.F("item.loot", Value(shape, color)),
+            _ => Loc.F("item.junk", Loc.T(NameKey(shape)), Value(shape, color)),
         };
     }
 

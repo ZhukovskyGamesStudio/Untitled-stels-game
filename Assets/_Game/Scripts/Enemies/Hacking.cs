@@ -20,8 +20,7 @@ namespace Stealth.Enemies
             var to = player - robotPos;
             to.y = 0;
             if (to.magnitude > reach) return false;
-            var f = new Vector3(robotForward.x, 0, robotForward.z);
-            return Vector3.Angle(f, to) > BehindAngle; // standing behind it or at its side
+            return true; // from any side (it used to be from behind or the side only: BehindAngle)
         }
 
         public static bool CanHackDevice(Vector3 devicePos, Vector3 player, float reach = Reach)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -8,8 +9,9 @@ namespace Stealth.Player
     /// How a player made their person in the character editor (main menu). There is one model for everyone (human.py
     /// "base", Tools/Blender/humanlib/morph.py): every parameter of its body and face is a slider — a pair of blend
     /// shapes —, and the four departments' people are presets of the sliders (<see cref="HumanRig.Preset"/>). Pure data;
-    /// <see cref="HumanLookRules"/> turns it into the model's shape weights, height, hairstyle and hair colour. The default
-    /// (not <see cref="Custom"/>) is the department's own person.
+    /// <see cref="HumanLookRules"/> turns it into the model's shape weights, height, hairstyle, hair colour and outfit. The
+    /// default (not <see cref="Custom"/>) is the slot's person (<see cref="PlayerLooks.DepartmentOf"/>) in their outfit.
+    /// The class a player picks never shows here: it gives the main tool, nothing else.
     /// </summary>
     [Serializable]
     public struct HumanLook : IEquatable<HumanLook>
@@ -26,6 +28,13 @@ namespace Stealth.Player
         public byte Brow;
         /// <summary>The eyes' colour: 0 — the preset's, 1 … <see cref="HumanLookRules.EyeColours"/> — one of them.</summary>
         public byte EyeTone;
+        /// <summary>The template person the look is made on (its rig, preset and outfit): 0 — the slot's, 1 … 4 — a department's + 1.</summary>
+        public byte Person;
+        /// <summary>
+        /// What is worn, a byte per <see cref="HumanLookRules.WearSlots"/>: 0 — the template person's own item, 1 … — one of
+        /// <see cref="HumanLookRules.WearItems"/> of the slot (some are "nothing").
+        /// </summary>
+        public byte[] Wear;
 
         public bool Equals(HumanLook o) => HumanLookRules.Save(this) == HumanLookRules.Save(o);
         public override bool Equals(object obj) => obj is HumanLook o && Equals(o);
@@ -78,20 +87,20 @@ namespace Stealth.Player
             (0.16f, 0.09f, 0.05f), (0.33f, 0.19f, 0.09f), (0.42f, 0.33f, 0.16f), (0.27f, 0.40f, 0.22f), (0.38f, 0.45f, 0.50f), (0.22f, 0.40f, 0.62f),
         };
 
-        /// <summary>The text key of each eye colour choice: the preset's, then <see cref="EyeColours"/>.</summary>
-        public static readonly string[] EyeToneKeys = { "look.eyes_own", "look.eyes_dark", "look.eyes_brown", "look.eyes_hazel", "look.eyes_green", "look.eyes_grey", "look.eyes_blue" };
+        /// <summary>The text key of each eye colour (<see cref="EyeColours"/> order).</summary>
+        public static readonly string[] EyeToneKeys = { "look.eyes_dark", "look.eyes_brown", "look.eyes_hazel", "look.eyes_green", "look.eyes_grey", "look.eyes_blue" };
 
         /// <summary>The brows to choose from: the four people's (human.py BROWS — baked masks A … D).</summary>
         public static readonly string[] BrowStyles = { "backend", "qa", "sysadmin", "designer" };
 
-        /// <summary>The text key of each brow choice: the preset's, then <see cref="BrowStyles"/>.</summary>
-        public static readonly string[] BrowKeys = { "look.brow_own", "look.brow_straight", "look.brow_round", "look.brow_heavy", "look.brow_angled" };
+        /// <summary>The text key of each brow style (<see cref="BrowStyles"/> order).</summary>
+        public static readonly string[] BrowKeys = { "look.brow_straight", "look.brow_round", "look.brow_heavy", "look.brow_angled" };
 
         /// <summary>The hairstyles to choose from: wardrobe items made for the base (human.py ITEMS, slot "hair").</summary>
         public static readonly string[] HairStyles = { "messy", "crop", "bob", "buzz", "bun" };
 
-        /// <summary>The text key of each hair choice: the preset's, then <see cref="HairStyles"/>.</summary>
-        public static readonly string[] HairKeys = { "look.hair_own", "look.hair_messy", "look.hair_crop", "look.hair_bob", "look.hair_buzz", "look.hair_bun" };
+        /// <summary>The text key of each hairstyle (<see cref="HairStyles"/> order).</summary>
+        public static readonly string[] HairKeys = { "look.hair_messy", "look.hair_crop", "look.hair_bob", "look.hair_buzz", "look.hair_bun" };
 
         /// <summary>Hair colours to choose from (sRGB): black, dark brown, chestnut, light brown, ginger, blond, grey.</summary>
         public static readonly (float r, float g, float b)[] HairColours =
@@ -99,11 +108,98 @@ namespace Stealth.Player
             (0.07f, 0.06f, 0.06f), (0.20f, 0.13f, 0.09f), (0.36f, 0.20f, 0.11f), (0.50f, 0.36f, 0.24f), (0.62f, 0.28f, 0.12f), (0.80f, 0.66f, 0.42f), (0.62f, 0.62f, 0.62f),
         };
 
-        /// <summary>The text key of each hair colour choice: the preset's, then <see cref="HairColours"/>.</summary>
+        /// <summary>The text key of each hair colour (<see cref="HairColours"/> order).</summary>
         public static readonly string[] HairToneKeys =
         {
-            "look.tone_own", "look.tone_black", "look.tone_dark", "look.tone_chestnut", "look.tone_light", "look.tone_ginger", "look.tone_blond", "look.tone_grey",
+            "look.tone_black", "look.tone_dark", "look.tone_chestnut", "look.tone_light", "look.tone_ginger", "look.tone_blond", "look.tone_grey",
         };
+
+        /// <summary>The slots of the outfit a player picks (WardrobeRules.Slots; hair has its own choice — <see cref="HairStyles"/>).</summary>
+        public static readonly string[] WearSlots = { "top", "bottom", "feet", "head", "eyes", "beard" };
+
+        /// <summary>
+        /// The items to pick from in each of <see cref="WearSlots"/>: wardrobe items made for the base (human.py ITEMS); ""
+        /// — nothing in the slot. Any of them goes with any other: the class does not choose clothes.
+        /// </summary>
+        public static readonly string[][] WearItems =
+        {
+            new[] { "hoodie", "shirt", "vest", "jumper" },
+            new[] { "jeans", "slacks", "cargo", "wide" },
+            new[] { "sneakers", "flats", "boots", "red_sneakers" },
+            new[] { "", "headphones", "torch", "beret" },
+            new[] { "", "glasses" },
+            new[] { "", "stubble", "beard" },
+        };
+
+        /// <summary>The text key of a slot's button ("Top: {0}").</summary>
+        public static string WearSlotKey(int slot) => "look.w_" + WearSlots[slot];
+
+        /// <summary>The text key of an item's name ("" — nothing).</summary>
+        public static string WearItemKey(string item) => "look.i_" + (string.IsNullOrEmpty(item) ? "none" : item);
+
+        /// <summary>The slot of <see cref="WearSlots"/> an item is picked in (-1: not one of them).</summary>
+        public static int WearSlotOf(string item)
+        {
+            if (string.IsNullOrEmpty(item)) return -1;
+            for (int s = 0; s < WearItems.Length; s++)
+                if (Array.IndexOf(WearItems[s], item) >= 0) return s;
+            return -1;
+        }
+
+        /// <summary>The department whose person a look is made on: its own template, else the slot's.</summary>
+        public static Department PersonOf(HumanLook look, int slot) =>
+            look.Person >= 1 && look.Person <= PlayerLooks.Slots ? (Department)(look.Person - 1) : PlayerLooks.DepartmentOf(slot);
+
+        /// <summary>
+        /// What the look wears in a slot of <see cref="WearSlots"/> ("" — nothing): its own pick, else the template person's
+        /// own item of the slot (<paramref name="template"/> — that person's outfit, item names).
+        /// </summary>
+        public static string WornIn(HumanLook look, int slot, IReadOnlyList<string> template)
+        {
+            var items = WearItems[slot];
+            int k = look.Wear != null && slot < look.Wear.Length ? look.Wear[slot] : 0;
+            if (k >= 1 && k <= items.Length) return items[k - 1];
+            if (template != null)
+                foreach (var item in template)
+                    if (!string.IsNullOrEmpty(item) && Array.IndexOf(items, item) >= 0) return item;
+            return "";
+        }
+
+        /// <summary>
+        /// The whole outfit the look wears, item names for HumanWardrobe.Dress: the pick of each of <see cref="WearSlots"/>,
+        /// and whatever else the template person wears (the hair — the look's own hairstyle then goes over it).
+        /// </summary>
+        public static List<string> Outfit(HumanLook look, IReadOnlyList<string> template)
+        {
+            var outfit = new List<string>();
+            if (template != null)
+                foreach (var item in template)
+                    if (!string.IsNullOrEmpty(item) && WearSlotOf(item) < 0) outfit.Add(item);
+            for (int s = 0; s < WearSlots.Length; s++)
+            {
+                string item = WornIn(look, s, template);
+                if (item.Length > 0) outfit.Add(item);
+            }
+            return outfit;
+        }
+
+        /// <summary>The look with every slot's pick written out (an untouched slot — the template person's item).</summary>
+        public static HumanLook FillWear(HumanLook look, IReadOnlyList<string> template)
+        {
+            var wear = new byte[WearSlots.Length];
+            for (int s = 0; s < wear.Length; s++) wear[s] = (byte)(Array.IndexOf(WearItems[s], WornIn(look, s, template)) + 1);
+            look.Wear = wear;
+            return look;
+        }
+
+        /// <summary>The next item of a slot (after the last — the first; the look is the player's own from then on).</summary>
+        public static HumanLook NextWear(HumanLook look, int slot, IReadOnlyList<string> template)
+        {
+            look = FillWear(look, template);
+            look.Wear[slot] = (byte)(look.Wear[slot] % WearItems[slot].Length + 1);
+            look.Custom = true;
+            return look;
+        }
 
         /// <summary>The tallest and the shortest the height slider makes a person: this share of the model's height.</summary>
         public const float HeightRange = 0.07f;
@@ -167,23 +263,39 @@ namespace Stealth.Player
             return chosen;
         }
 
+        /// <summary>The choice after <paramref name="now"/> of <paramref name="count"/> (1 … count, round; 0 — the first).</summary>
+        static byte Next(byte now, int count) => (byte)(now % count + 1);
+
+        /// <summary>The colour of <paramref name="colours"/> nearest to <paramref name="c"/>, 1-based (the editor writes a preset's colour out as a choice).</summary>
+        public static byte Nearest((float r, float g, float b)[] colours, (float r, float g, float b) c)
+        {
+            int best = 0;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < colours.Length; i++)
+            {
+                float dr = colours[i].r - c.r, dg = colours[i].g - c.g, db = colours[i].b - c.b, d = dr * dr + dg * dg + db * db;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            return (byte)(best + 1);
+        }
+
         public static HumanLook NextHair(HumanLook look)
         {
-            look.Hair = (byte)((look.Hair + 1) % (HairStyles.Length + 1));
+            look.Hair = Next(look.Hair, HairStyles.Length);
             look.Custom = true;
             return look;
         }
 
         public static HumanLook NextBrow(HumanLook look)
         {
-            look.Brow = (byte)((look.Brow + 1) % (BrowStyles.Length + 1));
+            look.Brow = Next(look.Brow, BrowStyles.Length);
             look.Custom = true;
             return look;
         }
 
         public static HumanLook NextEyeTone(HumanLook look)
         {
-            look.EyeTone = (byte)((look.EyeTone + 1) % (EyeColours.Length + 1));
+            look.EyeTone = Next(look.EyeTone, EyeColours.Length);
             look.Custom = true;
             return look;
         }
@@ -198,19 +310,26 @@ namespace Stealth.Player
 
         public static HumanLook NextHairTone(HumanLook look)
         {
-            look.HairTone = (byte)((look.HairTone + 1) % (HairColours.Length + 1));
+            look.HairTone = Next(look.HairTone, HairColours.Length);
             look.Custom = true;
             return look;
         }
 
+        /// <summary>The flags byte's bit: the save carries the template person and the outfit (an older save does not).</summary>
+        const int Dressed = 2;
+
         /// <summary>
-        /// The saved and wire form: hex of flags, hair, hair colour, then a byte per parameter (fewer in an older save: the
-        /// rest at 0). Anything unreadable is the department's preset.
+        /// The saved and wire form: hex of flags, hair, hair colour, brows, eyes, the template person, the count of outfit
+        /// slots and a byte each, then a byte per parameter (fewer in an older save: the rest at 0; a save made before the
+        /// outfit has neither the person nor the outfit). Anything unreadable is the slot's person.
         /// </summary>
         public static string Save(HumanLook look)
         {
-            var sb = new StringBuilder(6 + 2 * Params.Length);
-            sb.Append((look.Custom ? 1 : 0).ToString("x2")).Append(look.Hair.ToString("x2")).Append(look.HairTone.ToString("x2")).Append(look.Brow.ToString("x2")).Append(look.EyeTone.ToString("x2"));
+            var sb = new StringBuilder(2 * (7 + WearSlots.Length + Params.Length));
+            sb.Append(((look.Custom ? 1 : 0) | Dressed).ToString("x2")).Append(look.Hair.ToString("x2")).Append(look.HairTone.ToString("x2")).Append(look.Brow.ToString("x2")).Append(look.EyeTone.ToString("x2"));
+            sb.Append(look.Person.ToString("x2")).Append(WearSlots.Length.ToString("x2"));
+            for (int s = 0; s < WearSlots.Length; s++)
+                sb.Append((look.Wear != null && s < look.Wear.Length ? look.Wear[s] : (byte)0).ToString("x2"));
             for (int i = 0; i < Params.Length; i++)
                 sb.Append(((byte)(look.Values != null && i < look.Values.Length ? look.Values[i] : 0)).ToString("x2"));
             return sb.ToString();
@@ -222,13 +341,22 @@ namespace Stealth.Player
             byte At(int i) => byte.Parse(saved.Substring(2 * i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             try
             {
+                int flags = At(0), at = 5;
                 var look = new HumanLook
                 {
-                    Custom = At(0) != 0, Hair = (byte)Math.Min((int)At(1), HairStyles.Length), HairTone = (byte)Math.Min((int)At(2), HairColours.Length),
+                    Custom = (flags & 1) != 0, Hair = (byte)Math.Min((int)At(1), HairStyles.Length), HairTone = (byte)Math.Min((int)At(2), HairColours.Length),
                     Brow = (byte)Math.Min((int)At(3), BrowStyles.Length), EyeTone = (byte)Math.Min((int)At(4), EyeColours.Length),
                 };
+                if ((flags & Dressed) != 0)
+                {
+                    look.Person = (byte)Math.Min((int)At(at++), PlayerLooks.Slots);
+                    int worn = At(at++);
+                    look.Wear = new byte[WearSlots.Length];
+                    for (int s = 0; s < worn; s++, at++)
+                        if (s < WearSlots.Length) look.Wear[s] = (byte)Math.Min((int)At(at), WearItems[s].Length);
+                }
                 look.Values = new sbyte[Params.Length];
-                for (int i = 0; i < Params.Length && 5 + i < saved.Length / 2; i++) look.Values[i] = (sbyte)At(5 + i);
+                for (int i = 0; i < Params.Length && at + i < saved.Length / 2; i++) look.Values[i] = (sbyte)At(at + i);
                 for (int i = 0; i < Params.Length; i++)
                     if (Range(i).min >= 0f && look.Values[i] < 0) look.Values[i] = 0;
                 return look;
@@ -238,7 +366,7 @@ namespace Stealth.Player
 
         /// <summary>
         /// A random person (the editor's dice), by random numbers 0 … 1: a form, every slider round the middle more often
-        /// than at its ends (a crowd, not a gallery of extremes), a hairstyle and a hair colour.
+        /// than at its ends (a crowd, not a gallery of extremes), a hairstyle, a hair colour and an outfit.
         /// </summary>
         public static HumanLook Random(Func<float> next)
         {
@@ -253,6 +381,8 @@ namespace Stealth.Player
             look.HairTone = (byte)(1 + Math.Min(HairColours.Length - 1, (int)(next() * HairColours.Length)));
             look.Brow = (byte)(1 + Math.Min(BrowStyles.Length - 1, (int)(next() * BrowStyles.Length)));
             look.EyeTone = (byte)(1 + Math.Min(EyeColours.Length - 1, (int)(next() * EyeColours.Length)));
+            look.Wear = new byte[WearSlots.Length];
+            for (int s = 0; s < WearSlots.Length; s++) look.Wear[s] = (byte)(1 + Math.Min(WearItems[s].Length - 1, (int)(next() * WearItems[s].Length)));
             return look;
         }
     }

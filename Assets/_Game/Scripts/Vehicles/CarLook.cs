@@ -65,9 +65,10 @@ namespace Stealth.Vehicles
 
         /// <summary>
         /// The hands turn with the wheel this far (degrees of the wheel); past it the wheel slides on in the palms. At full
-        /// lock it turns 136°: hands that followed all the way crossed the arms and pulled one elbow through the body.
+        /// lock it turns 136°: hands that followed all the way crossed the arms and pulled one elbow through the body; at 90°
+        /// the crossing hand could not reach the rim's top any more.
         /// </summary>
-        public const float HandsFollow = 90f;
+        public const float HandsFollow = 50f;
 
         /// <summary>How far the hands turn for the wheel's turn (degrees, + clockwise as the driver sees it): with it, up to <see cref="HandsFollow"/>.</summary>
         public static float HandTurn(float wheelTurn) => Mathf.Clamp(wheelTurn, -HandsFollow, HandsFollow);

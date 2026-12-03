@@ -19,7 +19,7 @@ namespace Stealth.Level
         MotionSensor = 12,      // wall PIR: notices fast movement
         PressurePlate = 13,     // floor tile: stepping on it raises an alarm
         Camera = 14,            // wall camera sweeping left-right, raises alarms (placed by the camera spots, not the roster)
-        Sweeper = 15,           // floor cleaner, blind; a lidar spins at ankle height — stand on a chair or a desk; leaves sticky goo
+        Sweeper = 15,           // floor cleaner, blind; a lidar spins at ankle height — stand on a chair or a desk
         Warden = 17,            // green: shuts doors, sets hacked locks again; snitches
         Repairman = 18,         // green: screws crawl-way grilles back on; snitches
         Smoker = 19,            // green: wanders and puffs smoke; senses nothing
@@ -32,6 +32,7 @@ namespace Stealth.Level
         Exterminator = 26,      // red: sprays laughing gas round itself
         Banshee = 27,           // red renegade: blind, hunts by ear, stuns with a shriek
         Maniac = 28,            // red renegade: stalks one player, carries them to its lair
+        Polluter = 29,          // green: a broken floor washer — senses nothing, rolls about and leaves puddles of sticky goo
     }
 
     /// <summary>One line of the security roster: from which house a kind appears and how often.</summary>
@@ -79,7 +80,7 @@ namespace Stealth.Level
     public static class RobotRoster
     {
         /// <summary>Slots of a table by kind (the numbers are saved and travel: 7, 10 and 16 were robots the game no longer has).</summary>
-        public const int KindCount = 29;
+        public const int KindCount = 30;
 
         public static readonly RobotKind[] Kinds = (RobotKind[])System.Enum.GetValues(typeof(RobotKind));
 
@@ -102,6 +103,7 @@ namespace Stealth.Level
             new(RobotKind.Nurse, 0, 3f),
             new(RobotKind.Repairman, 1, 1.5f),
             new(RobotKind.Smoker, 1, 1.5f),
+            new(RobotKind.Polluter, 0, 2f),
             new(RobotKind.Mimic, 1, 1f),
             new(RobotKind.Salesman, 1, 1.5f),
             new(RobotKind.Exterminator, 2, 1f),
@@ -125,6 +127,8 @@ namespace Stealth.Level
             new(RobotKind.Sorter, HouseKind.Warehouse, 2f),
             new(RobotKind.Listener, HouseKind.DataCenter, 2f),
             new(RobotKind.Sweeper, HouseKind.Hospital, 2f),
+            new(RobotKind.Polluter, HouseKind.Hospital, 1.5f),
+            new(RobotKind.Polluter, HouseKind.Garage, 1.5f),
             new(RobotKind.Spider, HouseKind.Abandoned, 3f),
             new(RobotKind.Drone, HouseKind.Headquarters, 2f),
             new(RobotKind.Nurse, HouseKind.Hospital, 1f, true),        // nurses work in hospitals only
@@ -146,7 +150,7 @@ namespace Stealth.Level
         public static DangerZone ZoneOf(RobotKind k) => k switch
         {
             RobotKind.Worker or RobotKind.Sweeper or RobotKind.Listener or RobotKind.Lidar
-                or RobotKind.Warden or RobotKind.Repairman or RobotKind.Smoker => DangerZone.Green,
+                or RobotKind.Warden or RobotKind.Repairman or RobotKind.Smoker or RobotKind.Polluter => DangerZone.Green,
             RobotKind.Turret or RobotKind.Gunner or RobotKind.Driller or RobotKind.Exterminator or RobotKind.Banshee or RobotKind.Maniac => DangerZone.Red,
             _ => DangerZone.Yellow,
         };

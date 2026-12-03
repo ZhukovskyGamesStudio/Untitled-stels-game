@@ -29,12 +29,16 @@ namespace Stealth.Enemies
         public float MarkedUntil;
         /// <summary>A camera steered from a terminal: its yaw in tenths of a degree; <see cref="Detector.NotSteered"/> = sweeping by itself.</summary>
         public short Aim;
+        /// <summary>The battery's charge left before it goes to its dock, 0..255 (<see cref="BatteryRules.Pack"/>); 255: full, or a kind that never charges.</summary>
+        public byte Charge;
+        /// <summary>Kind-specific point of the world: a tripod's planted foot (<see cref="Detector.Anchor"/>); <see cref="Detector.NoAnchor"/> = none.</summary>
+        public Vector3 Anchor;
 
-        public static DetectorSnapshot Initial => new() { Focus = Detector.Nobody, Variant = -1, Target = Detector.Nobody, Cargo = -1, Aim = Detector.NotSteered };
+        public static DetectorSnapshot Initial => new() { Focus = Detector.Nobody, Variant = -1, Target = Detector.Nobody, Cargo = -1, Aim = Detector.NotSteered, Charge = 255, Anchor = Detector.NoAnchor };
 
         public bool Equals(DetectorSnapshot o) =>
             Awareness == o.Awareness && Focus == o.Focus && Hacked == o.Hacked && Mode == o.Mode && Variant == o.Variant && Target == o.Target
-            && Cargo == o.Cargo && MarkedUntil.Equals(o.MarkedUntil) && Aim == o.Aim;
+            && Cargo == o.Cargo && MarkedUntil.Equals(o.MarkedUntil) && Aim == o.Aim && Charge == o.Charge && Anchor == o.Anchor;
     }
 
     /// <summary>
@@ -212,6 +216,28 @@ namespace Stealth.Enemies
         protected void SetAim(short aim)
         {
             if (m_State.Aim != aim) m_State.Aim = aim;
+        }
+
+        /// <summary>No anchor (a kind without one, or not yet sent).</summary>
+        public static readonly Vector3 NoAnchor = new(0f, -10000f, 0f);
+        /// <summary>A tripod's planted foot (every peer; see <see cref="HasAnchor"/>).</summary>
+        public Vector3 Anchor => m_State.Anchor;
+        public bool HasAnchor => m_State.Anchor.y > -9000f;
+
+        /// <summary>Server: the kind's point (a tripod's planted foot).</summary>
+        protected void SetAnchor(Vector3 anchor)
+        {
+            if (m_State.Anchor != anchor) m_State.Anchor = anchor;
+        }
+
+        /// <summary>The battery's charge left before it goes off to charge, 0..1 (every peer; 1 for a kind that never does).</summary>
+        public float Charge => BatteryRules.Unpack(m_State.Charge);
+
+        /// <summary>Server: the battery's charge now (sent in coarse steps).</summary>
+        protected void SetCharge(float share)
+        {
+            byte packed = BatteryRules.Pack(share);
+            if (m_State.Charge != packed) m_State.Charge = packed;
         }
 
         public static short EncodeCargo(byte shape, byte color) => (short)(shape * 16 + color);

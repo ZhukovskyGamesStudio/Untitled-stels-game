@@ -18,13 +18,13 @@ Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, 
 footprint (Furnisher.Foot; Unity mirrors X). Object names are material roles: Body, Accent…, Trim…, Eye (glows).
 The game's contract kept here:
 - reading table: top at 0.76 (Furnisher lays loot at 0.765–0.77 within x ±0.7, y ±0.2: the lamps stand at the ends of
-  the centre line, the books by the seats); its printed books are the part Trim (material Printed, UVs on
-  Art/Textures/Covers/printed.png — SurfaceTests); its lamps' glow is Eye (GlowLamp hangs the light over it).
+  the centre line, the books by the seats); its printed books are loose things, LooseBook0..2 (PropSpots: the game
+  takes them off; UVs still on Art/Textures/Covers/printed.png); its lamps' glow is Eye (GlowLamp hangs the light over it).
 - globe: the ball is the only Trim* part (material GlobeMap, UVs the map's longitude/latitude — PropPicturesTests).
 - card catalogue: top at 1.30 (Furnisher's item at 1.305); its 35 drawers are fixed fronts of Body (nothing in it
   opens — no BodyDrawer{n}, as before).
 - study carrel: desk top at 0.76 (item at 0.765, ~0.1 in front of the middle, x ±0.3: kept clear).
-- lectern: the open book's cover Accent (Folders), its pages Trim (paper).
+- lectern: the open book is a loose thing, LooseBook0 (PropSpots); the lectern itself is Body only.
 """
 import math
 import os
@@ -134,7 +134,8 @@ def model_reading_table():
     that draws the top's outline from across the room; an apron set 1 cm behind the legs with a bead along its foot; four
     turned legs (a square block under the apron, a vase and rings, a block at the floor rail, a bun foot) joined by an
     H stretcher of boards. Two brass banker's lamps with green cased shades at the ends of the centre line (their opal
-    undersides glow: Eye), two open books before two seats and a stack of three before a third (Trim: printed).
+    undersides glow: Eye), two open books before two seats and a stack of three before a third (printed; loose
+    things of the game: LooseBook0, LooseBook1 the open ones, LooseBook2 the stack).
 
     What reads at 3–5 m: the thick pale top with its stepped edge and plank lines, the shadow under it, the ringed legs,
     the H at the floor, the two green shades and their pools of light."""
@@ -176,7 +177,6 @@ def model_reading_table():
     table["Eye"] = glows
     parts(table)
 
-    books = [b for loc, yaw in READING_BOOKS for b in open_book(loc, yaw)]
     rng = random.Random(4102)
     stack = []
     book_stack(rng, READING_STACK[0], top_z, READING_STACK[1] - 0.11, 3, stack, stack)
@@ -194,7 +194,12 @@ def model_reading_table():
         if n.z > 0.8:
             return printed.cell_uv(printed.BOOK, 0.5 - (co.y - sy) / 0.2, 0.5 + (co.x - sx) / 0.24)
         return printed.cell_uv(printed.CLOTH if n.y < -0.6 else printed.PAPER, co.x - sx + 0.5, co.y - sy + 0.5)
-    printed.paint(s.part("Trim", books + stack), print_on)
+    # the books are loose things of the game (PropSpots takes them off and now and then puts a real book there): each
+    # open book a spot, the stack one spot (a book lies on the table, not in the air); the top is baked without them
+    for k, (loc, yaw) in enumerate(READING_BOOKS):
+        printed.paint(s.part(f"LooseBook{k}", open_book(loc, yaw)), print_on)
+    printed.paint(s.part(f"LooseBook{len(READING_BOOKS)}", stack), print_on)
+    shapebake.SWAPPED["reading_table"] = ("Loose",)
     # the screws of the lamps' bases, the dowels pinning the apron into the legs
     extra = []
     for x in (-0.8, 0.8):
@@ -418,8 +423,8 @@ def model_lectern():
     """Reading lectern 0.5 x 0.5 x 1.2 (the footprint and the desk as before). Oak: a moulded plinth on four bun feet
     and a stepped base, a tapered square column 18 cm across, five flutes on every face, between a collar with a
     torus step and a two-step capital with an astragal band under it, a desk
-    box carrying the sloped reading board (20°) with a raised book ledge along its front, an open book on it (cover
-    Accent, pages Trim).
+    box carrying the sloped reading board (20°) with a raised book ledge along its front, an open book on it (a loose
+    thing of the game: LooseBook0).
 
     What reads at 3–5 m: the plinth's two steps at the floor, the fluted column catching the lamp in lines, the heavy
     slanted board with the pale open book on it."""
@@ -454,10 +459,13 @@ def model_lectern():
     body.append(s.rbox((0.5, 0.42, 0.03), tuple(C), r=0.008, seg=2, rot=(a, 0, 0)))             # the reading board
     body.append(s.rbox((0.5, 0.032, 0.05), on_board((0, -0.192, 0.015 + 0.025 - 0.005)), r=0.008, seg=2,
                        rot=(a, 0, 0)))                                                              # the book ledge
-    cover, p1, p2, spine = open_book((0, 0, 0), 0, w=0.36, d=0.26)
-    for b in (cover, p1, p2, spine):
+    # the open book is a loose thing of the game (LooseBook0: PropSpots takes it off and now and then puts a real book
+    # there); the board is baked as if it were not there
+    book = open_book((0, 0, 0), 0, w=0.36, d=0.26)
+    for b in book:
         s.place(b, on_board((0, 0.02, 0.015 - 0.002)), (a, 0, 0))
-    parts({"Body": body, "Accent": [cover, spine], "Trim": [p1, p2]})
+    parts({"Body": body, "LooseBook0": book})
+    shapebake.SWAPPED["lectern"] = ("Loose",)
     shapebake.detail("lectern", [], waves=0.0002, wavy=("Body",))
     return export("lectern")
 

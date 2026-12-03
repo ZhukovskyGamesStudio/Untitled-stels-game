@@ -183,9 +183,14 @@ namespace Stealth.Level
         public int Index { get; private set; } = -1;
         /// <summary>Which door of the house this is for players and the server's word (inner doors first, then the outer ones); -1: none.</summary>
         public int Spot { get; set; } = -1;
-        public bool HasLock { get; private set; }
-        /// <summary>What holds it shut: a padlock of the people who lived here, or the robots' electronic unit.</summary>
-        public LockKind Lock { get; private set; } = LockKind.Electronic;
+        /// <summary>A lock holds it (one it was built with, or a padlock a warden hung on it since: <see cref="HungLock"/>).</summary>
+        public bool HasLock => m_BuiltLock || HungLock;
+        bool m_BuiltLock;
+        /// <summary>A warden hung a padlock on this door that had no lock (every peer: it is one of the opened keys).</summary>
+        public bool HungLock => !m_BuiltLock && Index >= 0 && World.IsOpened(OpenKeys.Padlock(Index));
+        /// <summary>What holds it shut: a padlock of the people who lived here (or a warden's), or the robots' electronic unit.</summary>
+        public LockKind Lock => HungLock ? LockKind.Mechanical : m_Lock;
+        LockKind m_Lock = LockKind.Electronic;
         /// <summary>Opens only with a key block (not hacked).</summary>
         public bool NeedsKey { get; private set; }
         /// <summary>The vault's door: opened by its three lock panels (not hacked, no key).</summary>
@@ -258,11 +263,11 @@ namespace Stealth.Level
         public void Configure(int index, bool locked, bool keyed = false, bool vault = false, bool storage = false, Vector3 inward = default, Rect room = default,
             LockKind kind = LockKind.Electronic)
         {
-            Lock = kind;
+            m_Lock = kind;
             m_Posed = false;
             Room = room;
             Index = index;
-            HasLock = locked || keyed || vault || storage;
+            m_BuiltLock = locked || keyed || vault || storage;
             NeedsKey = keyed || vault; // neither can be hacked
             Vault = vault;
             Storage = storage;

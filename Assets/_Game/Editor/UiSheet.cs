@@ -75,7 +75,6 @@ namespace Stealth.EditorTools
             Shot("hud_moments", "Builds/shots/tour_5_5/tour_06_f1_Library_40_36m.png", HudMoments);
             Shot("hud_stats", "Builds/shots/tour_5_5/tour_06_f1_Library_40_36m.png", HudStats);
             Shot("safe", "Builds/shots/tour_5_5/tour_04_f0_Kitchen_27_16m.png", Safe);
-            Shot("vault", "Builds/shots/tour_5_5/tour_04_f0_Kitchen_27_16m.png", Vault);
             Shot("start", "Builds/shots/tour_5_5/tour_03_f0_Restroom_24_20m.png", Start);
             Shot("upgrades", "Builds/shots/tour_5_5/tour_03_f0_Restroom_24_20m.png", Upgrades);
             Shot("inventory", "Builds/shots/tour_5_5/tour_05_f0_Kitchen_33_54m.png", Inventory);
@@ -193,7 +192,7 @@ namespace Stealth.EditorTools
             On(hud.LoadingFade, false);
             On(hud.RunOver, false);
             foreach (var g in new Component[] { hud.LowHpVignette, hud.HitFlash, hud.GasVignette, hud.GasTint, hud.LaughText, hud.GasText, hud.DownedTint,
-                         hud.DownedText, hud.HatchTint, hud.HatchText, hud.RouteCountdown, hud.TerminalLabel, hud.HatchMarker, hud.HitArc, hud.ReticleRing })
+                         hud.DownedText, hud.HatchTint, hud.HatchText, hud.RouteCountdown, hud.HatchMarker, hud.HitArc, hud.ReticleRing })
                 On(g, false);
             On(hud.AlarmFrame, false);
             On(hud.Banner, false);
@@ -347,14 +346,16 @@ namespace Stealth.EditorTools
             hud.QuotaLabel.text = "120 / 120";
             hud.QuotaLabel.color = UiPalette.Good;
             hud.QuotaBar.Set(1f, UiPalette.MarkGreen);
-            On(hud.HackList);
-            hud.HackTitle.text = "Взлом · зарядов: 2";
+            // (the list lies on the hacking terminal's monitor in the game: here it is shown where the canvas sits in the HUD)
+            var screens = go.GetComponentInChildren<TerminalScreens>(true);
+            On(screens.HackScreen);
+            screens.HackTitle.text = "Взлом · зарядов: 2";
             var names = new[] { ("Охранник", 0, false, 0f), ("Охранник 2", 0, true, 0f), ("Камера", 7, false, 0.55f), ("Паук", 5, false, 0f), ("Датчик движения", 9, false, 0f), ("Лазер", 10, false, 0f) };
             for (int i = 0; i < names.Length; i++)
             {
                 var (n, kind, hacked, share) = names[i];
-                var row = Add(hud.HackRowTemplate, hud.HackRows);
-                row.Icon.sprite = hud.HackKindPictures[Mathf.Min(kind, hud.HackKindPictures.Length - 1)];
+                var row = Add(screens.HackRowTemplate, screens.HackRows);
+                row.Icon.sprite = screens.HackKindPictures[Mathf.Min(kind, screens.HackKindPictures.Length - 1)];
                 row.Icon.color = hacked ? Color.white.A(0.4f) : Color.white;
                 row.Name.text = n;
                 row.Name.color = hacked ? UiPalette.InkFaint : UiPalette.Ink;
@@ -364,8 +365,6 @@ namespace Stealth.EditorTools
                 row.Fill.rectTransform.anchorMax = new Vector2(share, 1f);
                 On(row.Fill, share > 0f);
             }
-            On(hud.TerminalLabel);
-            hud.TerminalLabel.text = "Камера 2 · 2 / 5";
             Hint(hud, "W", "S", "Выбрать");
             Hint(hud, "E", null, "Взломать");
             return new List<GameObject> { go };
@@ -424,7 +423,6 @@ namespace Stealth.EditorTools
             hud.EntryBanner.alpha = 1f;
             On(hud.RunOver);
             hud.RunOverTotal.text = "Итого за забег: 412";
-            hud.RunOverRestart.text = "R — начать заново";
             On(hud.HatchText);
             hud.HatchText.text = "Ждём: Саша, Лёша";
             On(hud.HatchTint);
@@ -433,14 +431,23 @@ namespace Stealth.EditorTools
 
         static List<GameObject> HudStats()
         {
-            var hud = Hud(out var go);
-            On(hud.Content, false);
-            On(hud.StatsPanel);
-            hud.StatsHeader.text = "Итоги: Больница «Мега-Лаб»";
+            // the report stands in the world before the car's windscreen; for the sheet it is put on the screen
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{Ui}/DriveReport.prefab"));
+            var report = go.GetComponent<DriveReportView>();
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = s_Camera;
+            canvas.planeDistance = 1f;
+            var scaler = go.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280, 720);
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 5;
+            On(report.Panel);
+            report.Header.text = "Итоги: Больница «Мега-Лаб»";
             var rows = new[] { ("Саша", 1, "Кормилец команды", "принёс 140 топлива"), ("Лёша", 2, "Любитель полежать", "падал 3 раза"), ("Петя", 3, "Самый многословный", "говорил 4 минуты") };
-            for (int i = 0; i < hud.StatsRows.Length; i++)
+            for (int i = 0; i < report.Rows.Length; i++)
             {
-                var row = hud.StatsRows[i];
+                var row = report.Rows[i];
                 On(row, i < rows.Length);
                 if (i >= rows.Length) continue;
                 var (nick, slot, title, did) = rows[i];
@@ -477,36 +484,6 @@ namespace Stealth.EditorTools
             On(view.Ring, false);
             Call(view, "DrawScope", 0f, 0.7f);
             view.Hint.text = "Мышь — крутить · ЛКМ — попробовать · Пробел — уйти";
-            return new List<GameObject> { go };
-        }
-
-        static List<GameObject> Vault()
-        {
-            var hud = Hud(out var go);
-            var view = go.GetComponentInChildren<VaultLockView>(true);
-            On(view.Root);
-            view.Title.text = "Порядок ламп";
-            int count = 6;
-            for (int i = 0; i < view.Slots.Length; i++)
-            {
-                On(view.Slots[i], i < count);
-                view.Slots[i].anchoredPosition = new Vector2((i - (count - 1) / 2f) * 86f, view.Slots[i].anchoredPosition.y);
-                float g = i == 2 ? 1f : 0f;
-                view.Lamps[i].color = Color.Lerp(UiPalette.PaperShade, UiPalette.MarkYellow, g);
-                view.Halos[i].color = UiPalette.MarkYellow.A(0.55f * g);
-            }
-            for (int i = 0; i < view.Dots.Length; i++)
-            {
-                On(view.Dots[i], i < 5);
-                On(view.DotGlows[i], i < 5);
-                var at = new Vector2((i - 2f) * 26f, view.Dots[i].rectTransform.anchoredPosition.y);
-                view.Dots[i].rectTransform.anchoredPosition = at;
-                view.DotGlows[i].rectTransform.anchoredPosition = at;
-                view.Dots[i].color = i < 2 ? UiPalette.MarkGreen : i == 2 ? UiPalette.MarkYellow : UiPalette.PaperShade;
-                view.DotGlows[i].color = i < 2 ? UiPalette.MarkGreen.A(0.5f) : Color.clear;
-            }
-            On(view.Flash, false);
-            view.Hint.text = "1–6 — нажать · Пробел — уйти";
             return new List<GameObject> { go };
         }
 
@@ -555,8 +532,11 @@ namespace Stealth.EditorTools
                 int max = Vehicles.CarUpgrades.MaxLevel(u), level = levels[i];
                 bool planned = max == 0, top = !planned && level >= max;
                 v.Name.text = Loc.T(Game.GameManager.UpgradeKey(u));
-                v.What.text = Loc.F(Game.GameManager.UpgradeKey(u) + ".what", 10);
-                v.Now.text = i switch { 0 => Loc.F("upgrade.engine.now", 10), 1 => Loc.F("upgrade.trunk.now", 3), 2 => Loc.F("upgrade.kennel.now", 5, 3), 3 => Loc.T("upgrade.teleport.now.none"), _ => "" };
+                v.What.text = Loc.T(Game.GameManager.UpgradeKey(u) + ".what");
+                string status = i switch { 0 => "10%", 1 => "3", 2 => "5 × 3", _ => "" };
+                On(v.StatusLabel, status.Length > 0);
+                On(v.Status, status.Length > 0);
+                if (status.Length > 0) { v.StatusLabel.text = Loc.T(Game.GameManager.UpgradeKey(u) + ".status"); v.Status.text = status; }
                 for (int b = 0; b < v.Boxes.Length; b++) { On(v.Boxes[b], b < max); On(v.Ticks[b], b < level); }
                 On(v.Planned, planned);
                 On(v.Done, top);
@@ -639,10 +619,15 @@ namespace Stealth.EditorTools
             On(go.GetComponentInChildren<StudioSplash>(true), false);
             On(menu.MainPage, false);
             On(menu.LookPage);
-            menu.LookPerson.GetComponentInChildren<Text>().text = "Примерка: Бэкенд";
+            menu.LookHair.GetComponentInChildren<Text>().text = "Причёска: каре";
             menu.LookZoom.GetComponentInChildren<Text>().text = "Лицо";
+            menu.LookDelete.GetComponentInChildren<Text>().text = "Удалить";
+            menu.LookNumber.text = "2 / 3";
+            menu.LookName.text = "Ночной админ";
+            string[] wear = { "Верх: жилет", "Брюки: джинсы", "Обувь: красные кеды", "На голове: берет", "Очки: нет", "Борода: щетина" };
+            for (int i = 0; i < menu.LookWear.Length && i < wear.Length; i++) menu.LookWear[i].GetComponentInChildren<Text>().text = wear[i];
             float[] values = { 0f, 0.3f, -0.4f, 0.2f, 0.5f };
-            for (int i = 0; i < menu.LookSliders.Length; i++) menu.LookSliders[i].value = values[i];
+            for (int i = 0; i < menu.LookSliders.Length && i < values.Length; i++) menu.LookSliders[i].value = values[i];
             return new List<GameObject> { go };
         }
 

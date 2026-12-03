@@ -446,6 +446,8 @@ def model_crash_cart():
     at the back; a 19" monitor on a VESA pole clamped at the back of the top shelf, a keyboard and a mouse in front of
     it, a power strip under the top shelf, a coil of KVM cable on the middle shelf, a small UPS on the bottom one.
     0.6 x 0.46, 1.1 to the monitor's top; the top shelf's floor at 0.81 with its middle clear (Furnisher's item).
+    The keyboard and the mouse are spots, not geometry the cart keeps (LooseGamekeyboard0, LooseMouse0:
+    Items.PropSpots — the game takes them off and now and then lays the real thing there); no drawers, no doors.
 
     What reads at 3–5 m: the three pale shelves stacked on thin bright posts, the black monitor on its pole, the black
     wheels and the dark things on the shelves."""
@@ -475,13 +477,13 @@ def model_crash_cart():
     P["AccentDevice"].append(mon)
     P["AccentDevice"].append(s.rbox((0.24, 0.05, 0.18), (0, 0.163, 0.962), r=0.02, seg=2))
     P["Eye"].append(s.rbox((0.405, 0.004, 0.235), (0, 0.1105, 0.968), r=0.001, seg=1))
-    # the keyboard (its keys baked: rows of caps) and the mouse in front; the middle stays clear
+    # the keyboard and the mouse in front (spots: only their bounds matter); the middle stays clear
     kx, ky, kw, kd = -0.035, -0.14, 0.44, 0.14
     kb = s.rbox((kw, kd, 0.022), (kx, ky, zf + 0.009), r=0.006, seg=1)
     s.inset_faces(kb, s.facing((0, 0, 1), min_area=0.02), thickness=0.012, depth=-0.006)
-    P["AccentDevice"].append(kb)
-    P["AccentDevice"].append(s.loft([(0.0, 0.03, 0.05, 2.6), (0.018, 0.031, 0.052, 2.5), (0.03, 0.016, 0.03, 2.2), (0.036, 0.0, 0.0)],
-                                    seg=12, loc=(kx + kw / 2 + 0.06, ky + 0.01, zf - 0.002)))
+    P["LooseGamekeyboard0"] = [kb]
+    P["LooseMouse0"] = [s.loft([(0.0, 0.03, 0.05, 2.6), (0.018, 0.031, 0.052, 2.5), (0.03, 0.016, 0.03, 2.2), (0.036, 0.0, 0.0)],
+                               seg=12, loc=(kx + kw / 2 + 0.06, ky + 0.01, zf - 0.002))]
     # the power strip under the top shelf, the cable coil on the middle shelf with its tail, the UPS at the bottom
     P["AccentDevice"].append(s.rbox((0.34, 0.05, 0.042), (0, 0.17, zs[2] - 0.016), r=0.008, seg=1))
     P["AccentCable"].append(revolve([(0.055, 0.0), (0.063, -0.016), (0.087, -0.016), (0.095, 0.0), (0.087, 0.016), (0.063, 0.016)], seg=20,
@@ -494,10 +496,6 @@ def model_crash_cart():
     # baked only: the asset tag on the front lip, the UPS's buttons, the monitor's buttons
     extra = [shapebake.plate((0.08, 0.025), (0, -0.2335, zs[1] + 0.03), axis="-Y", r=0.003, proud=0.0009)]
     extra += shapebake.rivets([(x, 0.1095, 0.836) for x in (0.12, 0.14, 0.16)], "-Y", r=0.004, h=0.0012)
-    for row in range(5):                            # the caps: 5 rows of 18 mm keys in the board's well
-        y = ky + kd / 2 - 0.024 - row * 0.0195
-        for k in range(21):
-            extra.append(shapebake.plate((0.016, 0.016), (kx - kw / 2 + 0.0255 + k * 0.0185, y, zf + 0.0144), axis="Z", r=0.003, proud=0.0028))
     shapebake.detail("crash_cart", extra, waves=0.0003, wavy=("Body",))
     return export("crash_cart", P)
 

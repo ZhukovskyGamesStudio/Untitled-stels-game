@@ -67,7 +67,14 @@ def _swapped(part_name):
     """Whether the part (a game part's name, or its detailed copy's "_hi_<name>") is one the game swaps out."""
     if part_name.startswith("_hi_"):
         part_name = part_name[4:]
+    # every model: its loose things (Loose<Item>{n}: the game takes them off and an item lies there now and then) and a
+    # clock's hands (they turn) — baked in, a removed keyboard's or a turned hand's shadow stayed on the surface under it
+    if part_name.startswith(ALWAYS_SWAPPED):
+        return True
     return bool(_swap) and part_name.startswith(_swap)
+
+
+ALWAYS_SWAPPED = ("Loose", "AccentClock")
 _last_hidden = []    # per object of the last unwrap, per face: never seen while all is shut
 
 
@@ -78,8 +85,10 @@ def _group(part_name):
     and stayed there as dark blots and a smeared edge when the door was opened."""
     if part_name.startswith("_hi_"):
         part_name = part_name[4:]
-    m = re.match(r"^Body(Door|Drawer)(\d+)$", part_name) or re.search(r"(Door|Drawer)(\d+)$", part_name)
-    return m.group(1) + m.group(2) if m else ""
+    # (every motion of Items.Storage: BodyDoor{n} / BodyDoorL{n} / BodyDoorR{n}, BodyDrawer{n}, BodyFlap{n}, BodySash{n};
+    # the number is unique in the model, so it alone names the piece)
+    m = re.match(r"^Body(Door|Drawer|Flap|Sash)[LR]?(\d+)$", part_name) or re.search(r"(Door|Drawer|Flap|Sash)(\d+)$", part_name)
+    return "Part" + m.group(2) if m else ""
 
 
 def detail(name, bms=(), waves=0.0, wavy=("Body",)):

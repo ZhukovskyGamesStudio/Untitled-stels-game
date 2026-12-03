@@ -71,10 +71,11 @@ namespace Stealth.Audio
 
         /// <summary>
         /// A robot of this kind's voice line for a change of state: the guards' lines (<see cref="Voice(RobotState, RobotState)"/>)
-        /// for every kind but the salesman — a renegade that talks its own talk never calls out «Обнаружен нарушитель».
+        /// for every kind but the salesman — a renegade that talks its own talk never calls out «Обнаружен нарушитель» — and the
+        /// listener, which only listens: it says nothing.
         /// </summary>
         public static RobotVoice Voice(Level.RobotKind kind, RobotState from, RobotState to) =>
-            kind == Level.RobotKind.Salesman ? RobotVoice.None : Voice(from, to);
+            kind is Level.RobotKind.Salesman or Level.RobotKind.Listener ? RobotVoice.None : Voice(from, to);
 
         /// <summary>
         /// A camera noticing someone beeps: slow at first, faster and faster as its suspicion fills (a second apart
@@ -116,7 +117,25 @@ namespace Stealth.Audio
     /// <summary>The voices of people: a player in the laughing gas, the hostage (pure).</summary>
     public static class PeopleSounds
     {
-        /// <summary>The recorded voice's pitch for a person (pure): one man's coughs and groans, higher for the tester and the designer.</summary>
+        /// <summary>
+        /// The recorded voice's pitch for a person (pure): one man's coughs and groans, higher for a woman — by the form of
+        /// the look the player made, or, untouched, by the template person (higher for the tester and the designer).
+        /// </summary>
+        public static float VoicePitch(Stealth.Player.HumanLook look, Stealth.Player.Department who) =>
+            look.Custom ? 0.96f + 0.26f * Stealth.Player.HumanLookRules.Get(look, Stealth.Player.HumanLookRules.Sex) : VoicePitch(who);
+
+        /// <summary>
+        /// The hostage's voice (pure): the one recorded voice pitched by the person it was made as — a woman's higher
+        /// (1.16 … 1.30), a man's deeper (0.84 … 0.98), a little different each time by <paramref name="roll"/> 0 … 1.
+        /// </summary>
+        public static float HostagePitch(Stealth.Player.HumanLook look, float roll)
+        {
+            float woman = Stealth.Player.HumanLookRules.Get(look, Stealth.Player.HumanLookRules.Sex);
+            float low = woman >= 0.5f ? 1.16f : 0.84f;
+            return low + 0.14f * Mathf.Clamp01(roll);
+        }
+
+        /// <summary>The voice's pitch of a template person.</summary>
         public static float VoicePitch(Stealth.Player.Department who) => who switch
         {
             Stealth.Player.Department.Qa => 1.2f,

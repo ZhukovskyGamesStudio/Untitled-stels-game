@@ -353,6 +353,15 @@ namespace Stealth.Level
         public DangerZone ZoneAt(Vector3 p) => ZoneOf(RoomAt(p + Vector3.up * 0.3f)?.Id ?? -1);
         /// <summary>Doors locked with a key block, and where each key lies (<see cref="HouseFeatures.KeyDoors"/>).</summary>
         public readonly List<KeyDoor> KeyDoors = new();
+        /// <summary>The safes that open with a code typed on their keypad, and their notes (<see cref="SafeCodes"/>).</summary>
+        public readonly List<CodeSafe> CodeSafes = new();
+
+        /// <summary>The code safe that is prop <paramref name="prop"/>, or null (a safe with a dial, or not a safe).</summary>
+        public CodeSafe? CodeSafeOf(int prop)
+        {
+            foreach (var c in CodeSafes) if (c.Prop == prop) return c;
+            return null;
+        }
         /// <summary>Searchable crates: indices in <see cref="Props"/>.</summary>
         public readonly List<int> Crates = new();
         /// <summary>The location's point of interest: index in <see cref="Props"/>, -1 if none.</summary>
@@ -366,6 +375,8 @@ namespace Stealth.Level
         /// <summary>Vault: its doorway (index in <see cref="Doorways"/> and the plan's openings).</summary>
         public int VaultDoorway = -1;
         public readonly List<Vector3> VaultTreasure = new();
+        /// <summary>The yaw of each <see cref="VaultTreasure"/> lying on a shelf (its long side along the shelf); none: any.</summary>
+        public readonly List<float> VaultTreasureYaw = new();
         /// <summary>
         /// Vault: its lock panels on the walls of the rooms next to it (the face of the wall at hand height, facing into
         /// the room); the n-th is <see cref="VaultGame"/> n.
@@ -464,6 +475,8 @@ namespace Stealth.Level
         /// </summary>
         public Rect RoomRectAt(Vector3 p)
         {
+            // a pen of the cheat's robot zoo is its robot's room
+            if (Pens.Count > 0 && p.y > PensY - 1f && RobotZoo.PenAt(Pens, p) is int pen && pen >= 0) return Pens[pen];
             var r = RoomAt(p);
             if (r == null) return new Rect(p.x - 5f, p.z - 5f, 10f, 10f);
             var q = new Vector2(p.x, p.z);
@@ -484,10 +497,21 @@ namespace Stealth.Level
         /// <summary>Below this height a point is underground (the basement and its tunnels, the sewer): never in the street's gas, never on the map.</summary>
         public const float Underground = -1.5f;
 
+        /// <summary>The furniture showroom of the cheat panel, once built here (<see cref="FurnitureShowroom"/>): its platform and its height; no gas on it.</summary>
+        [System.NonSerialized] public Rect Showroom;
+        [System.NonSerialized] public float ShowroomY;
+
+        /// <summary>The robot zoo of the cheat panel, once built here (<see cref="RobotZoo"/>): its platform, its pens (inside, x/z) and their floor's height.</summary>
+        [System.NonSerialized] public Rect Zoo;
+        [System.NonSerialized] public readonly List<Rect> Pens = new();
+        [System.NonSerialized] public float PensY;
+
         /// <summary>Inside the building footprint (gas is everywhere else, a courtyard too).</summary>
         public bool IsInside(Vector3 p)
         {
             if (p.y < Underground) return true; // the basement, its tunnels and the sewer under it: no gas down there
+            if (Showroom.width > 0f && p.y > ShowroomY - 1f && Showroom.Contains(new Vector2(p.x, p.z))) return true; // the cheat's furniture showroom
+            if (Zoo.width > 0f && p.y > PensY - 1f && Zoo.Contains(new Vector2(p.x, p.z))) return true;               // and its robot zoo
             if (Basement.Contains(Cellar, p)) return true;
             if (Plan == null) return false;
             if (Plan.IsInside(new Vector2(p.x, p.z))) return true;

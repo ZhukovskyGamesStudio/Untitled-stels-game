@@ -82,39 +82,52 @@ namespace Stealth.EditorTools
             var exitSign = Prefab($"{LevelPrefabs}/ExitSign.prefab", BuildExitSign);
 
             string p = PropPrefabs + "/";
-            var desk = Prefab(p + "Desk.prefab", () => PropObject("Desk", "desk", "PropBody", "PropAccent", "PropScreen"));
+            var desk = Prefab(p + "Desk.prefab", () => Filler(Opening(PropObject("Desk", "desk", "PropBody", "PropAccent", "PropScreen")), PropKind.Desk)); // the pedestal's drawers open (office_desks.py)
             var chair = Prefab(p + "Chair.prefab", () => PropObject("Chair", "chair", "PropAccent", "PropBody", "PropScreen"));
             var rack = Prefab(p + "ServerRack.prefab", () => PropObject("ServerRack", "server_rack", "Rack", "Rack", "RackLights"));
             var cabinet = Prefab(p + "Cabinet.prefab", () =>
             {
-                return Opening(PropObject("Cabinet", "cabinet", "PropBody", "PropAccent", "PropScreen")); // the drawers slide out (BodyDrawer0..2)
+                return Filler(Opening(PropObject("Cabinet", "cabinet", "PropBody", "PropAccent", "PropScreen")), PropKind.Cabinet); // the drawers slide out (BodyDrawer0..2)
             });
             var meeting = Prefab(p + "MeetingTable.prefab", () => PropObject("MeetingTable", "meeting_table", "PropBody", "PropAccent", "PropScreen"));
             var plant = Prefab(p + "Plant.prefab", () => PropObject("Plant", "plant", "Plant", "PlantPot", "Plant"));
-            var kitchen = Prefab(p + "KitchenCounter.prefab", () => Opening(PropObject("KitchenCounter", "kitchen_counter", "PropBody", "PropAccent", "PropAccent"))); // its doors open (BodyDoor0..3)
+            var kitchen = Prefab(p + "KitchenCounter.prefab", () => Filler(Opening(PropObject("KitchenCounter", "kitchen_counter", "PropBody", "PropAccent", "PropAccent")), PropKind.KitchenCounter)); // its doors open (BodyDoor0..3)
             var shelf = Prefab(p + "Shelf.prefab", () => PropObject("Shelf", "shelf", "Rack", "Cardboard", "PropScreen"));
             var boxes = Prefab(p + "Boxes.prefab", () => PropObject("Boxes", "boxes", "Cardboard", "Cardboard", "Cardboard"));
             var cooler = Prefab(p + "WaterCooler.prefab", () => PropObject("WaterCooler", "water_cooler", "PropBody", "PropAccent", "Water"));
             var board = Prefab(p + "Whiteboard.prefab", () => PropObject("Whiteboard", "whiteboard", "Ceiling", "PropAccent", "PropScreen"));
             var sofa = Prefab(p + "Sofa.prefab", () => PropObject("Sofa", "sofa", "Fabric", "PropAccent", "PropAccent"));
-            var stall = Prefab(p + "ToiletStall.prefab", () => PropObject("ToiletStall", "toilet_stall", "Stall", "Ceiling", "Ceiling"));
+            var stall = Prefab(p + "ToiletStall.prefab", () =>
+            {
+                var go = Opening(PropObject("ToiletStall", "toilet_stall", "Stall", "Ceiling", "Ceiling")); // the door swings open (BodyDoor0; on the left seen from the front, Storage's own side: its continuous hinge)
+                var storage = go.GetComponent<Stealth.Items.Storage>();
+                storage.NoLoot = true;
+                return go;
+            });
             var pPartition = Prefab(p + "Partition.prefab", () => PropObject("Partition", "partition", "Fabric", "PropAccent", "PropAccent"));
-            var pBookshelf = Prefab(p + "Bookshelf.prefab", () => { var go = PropObject("Bookshelf", "bookshelf", "Wood", "Folders", "Folders"); ShelfBooks(go); return go; }); // its books differ every time
+            // the model's books came off (they looked like things to take): grey books fill the boards, a real one stands among them now and then (PropFiller, PropDressing)
+            var pBookshelf = Prefab(p + "Bookshelf.prefab", () => ShelfFiller(BookSpots(Strip(Strip(PropObject("Bookshelf", "bookshelf", "Wood", "Folders", "Folders"), "Accent"), "Trim"))));
             var pPrinter = Prefab(p + "Printer.prefab", () => PropObject("Printer", "printer", "Ceiling", "PropAccent", "PropScreen"));
-            var pFridge = Prefab(p + "Fridge.prefab", () => Opening(PropObject("Fridge", "fridge", "Ceiling", "Metal", "Metal"))); // fridge and freezer doors open
-            var pCoffeeMachine = Prefab(p + "CoffeeMachine.prefab", () => PropObject("CoffeeMachine", "coffee_machine", "Rack", "Metal", "RackLights"));
+            var pFridge = Prefab(p + "Fridge.prefab", () => Filler(Opening(PropObject("Fridge", "fridge", "Ceiling", "Metal", "Metal")), PropKind.Fridge)); // fridge and freezer doors open
+            var pCoffeeMachine = Prefab(p + "CoffeeMachine.prefab", () => PropObject("CoffeeMachine", "coffee_machine", "Rack", "Metal", "ApplianceDisplay"));
             var pRoundTable = Prefab(p + "RoundTable.prefab", () => PropObject("RoundTable", "round_table", "Wood", "Metal", "Metal"));
             var pArmchair = Prefab(p + "Armchair.prefab", () => PropObject("Armchair", "armchair", "Fabric", "PropAccent", "PropAccent"));
             var pCoffeeTable = Prefab(p + "CoffeeTable.prefab", () => PropObject("CoffeeTable", "coffee_table", "Wood", "Metal", "Metal"));
-            var pTvStand = Prefab(p + "TvStand.prefab", () => Opening(PropObject("TvStand", "tv_stand", "Wood", "Rack", "PropScreen")));
-            var pReceptionDesk = Prefab(p + "ReceptionDesk.prefab", () => PropObject("ReceptionDesk", "reception_desk", "Wood", "Ceiling", "PropScreen"));
+            var pTvStand = Prefab(p + "TvStand.prefab", () => Filler(Opening(PropObject("TvStand", "tv_stand", "Wood", "Rack", "PropScreen")), PropKind.TvStand));
+            var pReceptionDesk = Prefab(p + "ReceptionDesk.prefab", () =>
+            {
+                var go = Opening(PropObject("ReceptionDesk", "reception_desk", "Wood", "Ceiling", "PropScreen"));
+                go.GetComponent<Stealth.Items.Storage>().OpensBack = true; // the pedestal's drawers face the receptionist
+                return Filler(go, PropKind.ReceptionDesk);
+            });
             var pTrashBin = Prefab(p + "TrashBin.prefab", () => PropObject("TrashBin", "trash_bin", "Metal", "PropAccent", "PropAccent"));
-            var pCoatRack = Prefab(p + "CoatRack.prefab", () => { var go = PropObject("CoatRack", "coat_rack", "Wood", "Metal", "Metal"); HookGarments(go, "coat_stand_bare"); return go; }); // its coats differ every time (the designed stand, office_boards.py: its hook cradles sit on the bare stand's hook points, which the coats are fitted to)
+            // the bare stand (office_boards.py): coats hung on it looked like things to take
+            var pCoatRack = Prefab(p + "CoatRack.prefab", () => PropObject("CoatRack", "coat_rack", "Wood", "Metal", "Metal"));
             var pLockers = Prefab(p + "Lockers.prefab", () =>
             {
                 var go = PropObject("Lockers", "lockers", "Lockers", "PropAccent", "PropAccent");
                 go.AddComponent<Stealth.Items.Storage>().Individual = true; // the doors swing open (BodyDoor0..1: two — from the middle)
-                return go;
+                return Filler(go, PropKind.Lockers);
             });
             var pPallet = Prefab(p + "Pallet.prefab", () => PropObject("Pallet", "pallet", "Cardboard", "Wood", "Wood"));
             var pWashBasin = Prefab(p + "WashBasin.prefab", () => PropObject("WashBasin", "wash_basin", "Ceiling", "Metal", "Mirror"));
@@ -135,10 +148,14 @@ namespace Stealth.EditorTools
             var pArcade = Prefab(p + "ArcadeMachine.prefab", () => PropObject("ArcadeMachine", "arcade_machine", "Arcade", "PropAccent", "PropScreen"));
             var pSafe = Prefab(p + "Safe.prefab", () =>
             {
-                var go = PropObject("Safe", "safe", "SafeMetal", "Metal", "Keypad");
-                // Crackable: the keypad turns from red to green (SafeBox keeps it out of the merged furniture).
+                // Tools/Blender/safe.py: hollow, its door opens once the dial is cracked (Items.Storage, locked by SafeBox),
+                // the dial turns on the door itself; the lamp turns from red to green (SafeBox keeps it out of the merged furniture)
+                var go = Opening(PropObject("Safe", "safe", "SafeMetal", "Metal", "Keypad"));
+                go.GetComponent<Stealth.Items.Storage>().NoLoot = true; // (it fills itself when cracked)
                 var box = go.AddComponent<Stealth.Items.SafeBox>();
-                box.Keypad = go.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Eye"));
+                box.Keypad = go.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("EyeLamp"));
+                box.Digits = go.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("EyeDigit")).OrderBy(r => r.name).ToArray();
+                box.CodePad = BuildSafeKeypad(go, box); // (hidden: a code safe shows it in the dial's place, SafeBox.SetCode)
                 return go;
             });
             var pTerminal = Prefab(p + "Terminal.prefab", () =>
@@ -149,10 +166,9 @@ namespace Stealth.EditorTools
                 var go = PropObject("Terminal", "terminal_console", "PropBody", "PropAccent", "Keypad");
                 var console = go.transform.GetChild(0).gameObject;
                 console.name = "Console";
-                // its three monitors (cases, stands, screens: parts of their own): a player's body goes through them, as
-                // through a desk's — they stood in the way into the duct over the terminal
-                go.AddComponent<PassableForPlayers>().Parts = console.GetComponentsInChildren<MeshCollider>(true)
-                    .Where(c => c.name.StartsWith("BodyMonitors") || c.name.StartsWith("AccentMonitors") || c.name.StartsWith("EyeScreen")).Cast<Collider>().ToArray();
+                // its monitors (cases, stands, screens: cut apart in BuildTerminalMonitors): a player's body goes through them,
+                // as through a desk's — they stood in the way into the duct over the terminal
+                go.AddComponent<PassableForPlayers>();
                 var access = Model("terminal_access");
                 access.name = "Access";
                 access.transform.SetParent(go.transform, false);
@@ -164,11 +180,12 @@ namespace Stealth.EditorTools
                 terminal.Access = access;
                 terminal.Screens = console.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Eye") && !r.name.StartsWith("EyeScreen"));
                 terminal.AccessScreens = access.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Eye") && !r.name.StartsWith("EyeScreen"));
-                // the monitors show the kind's picture (Tools/Art/generate_screens.py) through a glowing screen material
+                // the monitors show the kind's picture (Tools/Art/generate_screens.py) through a glowing screen material — one by
+                // one: as many as its work needs (the cameras' feeds, the floors' maps, the hacking list: MonitorRules)
                 var screenMat = TerminalScreenMaterial();
-                terminal.Pictures = console.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("EyeScreen"));
                 terminal.AccessPictures = access.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("EyeScreen"));
-                foreach (var r in new[] { terminal.Pictures, terminal.AccessPictures }) if (r != null) r.sharedMaterial = screenMat;
+                if (terminal.AccessPictures != null) terminal.AccessPictures.sharedMaterial = screenMat;
+                BuildTerminalMonitors(go, console, access, terminal, screenMat);
                 terminal.CamerasPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_cameras.png");
                 terminal.HackingPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_hack.png");
                 terminal.DoorsPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_doors.png");
@@ -1189,6 +1206,14 @@ namespace Stealth.EditorTools
         /// the drawer, with a collider — loot lies and falls on it): on the model's own bottom, a third of a metre under
         /// the front's top at chest height, the front hid the loot from a standing player.
         /// </summary>
+        /// <summary>As <see cref="Opening(GameObject)"/>, the parts facing the back for a kind that opens there (<see cref="Furnisher.OpensAtBack"/>).</summary>
+        static GameObject Opening(GameObject go, PropKind kind)
+        {
+            Opening(go);
+            go.GetComponent<Stealth.Items.Storage>().OpensBack = Furnisher.OpensAtBack.Contains(kind);
+            return go;
+        }
+
         static GameObject Opening(GameObject go)
         {
             go.AddComponent<Stealth.Items.Storage>();
@@ -1214,6 +1239,129 @@ namespace Stealth.EditorTools
                 board.AddComponent<BoxCollider>().size = size;
                 board.transform.SetParent(t, true); // it slides with the drawer
             }
+            return go;
+        }
+
+        /// <summary>
+        /// The loose things of a prop's model (<c>Loose&lt;Item&gt;{n}</c>: a keyboard, a book, shoes the model was made with)
+        /// come off it, their places kept in <see cref="Stealth.Items.PropSpots"/> — the real item lies there now and then
+        /// (<see cref="Stealth.Items.PropDressing"/>).
+        /// </summary>
+        static void LooseSpots(GameObject root, GameObject model)
+        {
+            var loose = model.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name.StartsWith("Loose")).ToArray();
+            if (loose.Length == 0) return;
+            var items = new List<string>();
+            var points = new List<Vector3>();
+            var yaws = new List<float>();
+            var poses = new List<Stealth.Items.SpotPose>();
+            var tilts = new List<float>();
+            foreach (var f in loose)
+            {
+                string id = new string(f.name.Substring(5).TakeWhile(char.IsLetter).ToArray()).ToLowerInvariant();
+                var pts = f.sharedMesh.vertices.Select(v => root.transform.InverseTransformPoint(f.transform.TransformPoint(v))).ToArray();
+                var b = new Bounds(pts[0], Vector3.zero);
+                foreach (var q in pts) b.Encapsulate(q);
+                items.Add(id);
+                points.Add(new Vector3(b.center.x, b.min.y, b.center.z));
+                // a slab standing on edge (a magazine leaning on its rack's board): the real thing leans there too, its face
+                // the way the slab's biggest face looks, tipped back as far
+                var face = MainFace(pts, f.sharedMesh.triangles);
+                if (Mathf.Abs(face.y) < 0.6f)
+                {
+                    if (face.z < 0f) face = -face;
+                    float tilt = Mathf.Asin(Mathf.Abs(face.y)) * Mathf.Rad2Deg, yaw = Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg;
+                    poses.Add(Stealth.Items.SpotPose.Leaning);
+                    tilts.Add(tilt);
+                    yaws.Add(yaw);
+                    // the real thing is thicker than the slab: its back where the slab's was (against the board), not past it
+                    int shape = System.Array.FindIndex(Stealth.Items.ItemCatalog.Shapes, x => x.Id == id);
+                    if (shape >= 0)
+                    {
+                        var real = Stealth.Items.PropDressing.Turned(Quaternion.Euler(0f, yaw, 0f) * Stealth.Items.PropDressing.Stance(Stealth.Items.SpotPose.Leaning, tilt), Stealth.Items.ItemCatalog.ModelSize(shape));
+                        var across = new Vector3(face.x, 0f, face.z).normalized;
+                        float extra = (Mathf.Abs(Vector3.Dot(real.size, Abs3(across))) - Mathf.Abs(Vector3.Dot(b.size, Abs3(across)))) / 2f;
+                        if (extra > 0f) points[^1] += across * extra;
+                    }
+                }
+                else
+                {
+                    poses.Add(Stealth.Items.SpotPose.Flat);
+                    tilts.Add(0f);
+                    yaws.Add(b.size.x >= b.size.z ? 0f : 90f); // (an item's model lies along its X)
+                }
+                Object.DestroyImmediate(f.gameObject);
+            }
+            var spots = root.AddComponent<Stealth.Items.PropSpots>();
+            spots.Items = items.ToArray();
+            spots.Points = points.ToArray();
+            spots.Yaws = yaws.ToArray();
+            spots.Poses = poses.ToArray();
+            spots.Tilts = tilts.ToArray();
+        }
+
+        static Vector3 Abs3(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+
+        /// <summary>The way the biggest flat face of a mesh looks (its faces summed by direction, the largest area wins): up for a thing lying flat.</summary>
+        static Vector3 MainFace(Vector3[] points, int[] tris)
+        {
+            var area = new Dictionary<Vector3Int, Vector3>();
+            for (int i = 0; i + 2 < tris.Length; i += 3)
+            {
+                var n = Vector3.Cross(points[tris[i + 1]] - points[tris[i]], points[tris[i + 2]] - points[tris[i]]);
+                if (n.sqrMagnitude < 1e-12f) continue;
+                // (a face and its opposite count together: a slab's two big faces are one direction)
+                var key = Vector3Int.RoundToInt(n.normalized * 4f);
+                if (key.y < 0 || (key.y == 0 && (key.z < 0 || (key.z == 0 && key.x < 0)))) { key = -key; n = -n; }
+                area[key] = area.TryGetValue(key, out var sum) ? sum + n : n;
+            }
+            var best = Vector3.up;
+            float most = 0f;
+            foreach (var v in area.Values)
+                if (v.magnitude > most) { most = v.magnitude; best = v.normalized; }
+            return best;
+        }
+
+        /// <summary>Where along each board of a bookcase its book's spot is (a share of the board): not the middle of every board, or the gaps in the grey rows would line up.</summary>
+        static readonly float[] BookSpotAlong = { 0.5f, 0.32f, 0.68f, 0.42f, 0.58f, 0.26f, 0.74f };
+
+        /// <summary>
+        /// A spot for a book on every board of a bookcase (<see cref="Shelves"/>, <see cref="Stealth.Items.PropSpots"/>): the
+        /// real book stands there upright among the grey ones, spine out a couple of centimetres in from the board's front
+        /// edge, where the board is high and deep enough; else it lies flat in the board's middle.
+        /// </summary>
+        static GameObject BookSpots(GameObject go)
+        {
+            var book = Stealth.Items.ItemCatalog.ModelSize(Stealth.Items.ItemCatalog.Book);
+            var boards = Shelves(go);
+            for (int s = 0; s < boards.Count; s++)
+            {
+                var (y, clear, x0, x1, z0, z1) = boards[s];
+                bool upright = clear >= book.x + 0.02f && z1 - z0 >= book.z + 0.03f;
+                float x = Mathf.Clamp(Mathf.Lerp(x0, x1, BookSpotAlong[s % BookSpotAlong.Length]), x0 + 0.06f, x1 - 0.06f);
+                if (upright) AddSpot(go, "book", new Vector3(x, y, z1 - 0.02f - book.z / 2f), 0f, Stealth.Items.SpotPose.Upright);
+                else AddSpot(go, "book", new Vector3((x0 + x1) / 2f, y, (z0 + z1) / 2f), 0f);
+            }
+            return go;
+        }
+
+        /// <summary>One more spot of a prop's own thing.</summary>
+        static void AddSpot(GameObject go, string item, Vector3 point, float yaw, Stealth.Items.SpotPose pose = Stealth.Items.SpotPose.Flat, float tilt = 0f)
+        {
+            var spots = go.GetComponent<Stealth.Items.PropSpots>() ?? go.AddComponent<Stealth.Items.PropSpots>();
+            // (the poses of the spots before: as long as the list of items; a prefab of older spots has none)
+            spots.Poses = Enumerable.Range(0, spots.Items.Length).Select(k => spots.PoseOf(k)).Append(pose).ToArray();
+            spots.Tilts = Enumerable.Range(0, spots.Items.Length).Select(k => spots.TiltOf(k)).Append(tilt).ToArray();
+            spots.Items = spots.Items.Append(item).ToArray();
+            spots.Points = spots.Points.Append(point).ToArray();
+            spots.Yaws = spots.Yaws.Append(yaw).ToArray();
+        }
+
+        /// <summary>Takes the parts whose names begin with <paramref name="prefix"/> off a prop (and their colliders with them).</summary>
+        static GameObject Strip(GameObject go, string prefix)
+        {
+            foreach (var t in go.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith(prefix)).ToArray())
+                if (t != null) Object.DestroyImmediate(t.gameObject);
             return go;
         }
 
@@ -1662,6 +1810,7 @@ namespace Stealth.EditorTools
             var root = new GameObject(name);
             var model = Model(file);
             model.transform.SetParent(root.transform, false);
+            LooseSpots(root, model);
             Paint(model, body, accent, eye);
             MachinePaint(model);
             if (collider)

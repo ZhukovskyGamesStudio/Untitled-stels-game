@@ -79,7 +79,8 @@ namespace Stealth.Tests
             var passable = prefab.GetComponent<PassableForPlayers>();
             Assert.IsNotNull(passable, "no PassableForPlayers");
             // the cases, the stands and the screens of the console's monitors: everything over the desk's top but the low panel
-            Assert.AreEqual(3, passable.Parts.Length, "the monitors' cases, their stands and their screens");
+            // (the monitors are split into their own pieces now — a case, a stand and a screen each, up to six monitors)
+            Assert.GreaterOrEqual(passable.Parts.Length, 3, "the monitors' cases, their stands and their screens");
             Assert.IsTrue(passable.Parts.All(c => c != null));
             var console = prefab.transform.Find("Console");
             foreach (var c in console.GetComponentsInChildren<MeshCollider>(true))
@@ -105,11 +106,10 @@ namespace Stealth.Tests
                     var from = d.bounds.center + front * 1.2f;
                     Assert.GreaterOrEqual(storage.PartUnder(from, -front), 0, $"{d.name}: looked at, it answers");
                 }
-                // the glass top: over the doors, nothing opens there
-                float top = doors.Max(d => d.bounds.max.y);
-                Assert.Greater(all.max.y, top + 0.4f, "the cabinet has a top that does not open");
-                var glass = new Vector3(all.center.x, (top + all.max.y) / 2f, all.center.z) + front * 1.2f;
-                Assert.AreEqual(-1, storage.PartUnder(glass, -front), "the glass top offers nothing");
+                // its side, square to the doors: nothing opens there
+                var side = go.transform.right;
+                var flank = all.center + side * (all.extents.x + 1.2f);
+                Assert.AreEqual(-1, storage.PartUnder(flank, -side), "the cabinet's side offers nothing");
             }
             finally { Object.DestroyImmediate(go); }
         }

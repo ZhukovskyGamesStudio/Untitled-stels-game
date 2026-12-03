@@ -5,10 +5,14 @@ using UnityEngine;
 namespace Stealth.Items
 {
     /// <summary>
-    /// Furniture that opens for real (Props/Cabinet, Props/Lockers and the themed rooms' cupboards: wall cabinet, medicine
-    /// cabinet, parts cabinet, mail cabinet): drawers slide out, doors swing open on their hinges — every part on its own
-    /// (look at it, press E). The parts are the model's
-    /// children named <c>BodyDrawer{n}</c> / <c>BodyDoor{n}</c>; where they move is worked out from their meshes, so every
+    /// Furniture that opens for real (cupboards, desks, appliances…): every moving part on its own (look at it, press E).
+    /// The parts are the model's children, named by how they move (<see cref="PartMotion"/>, the number n unique in the model):
+    /// <c>BodyDrawer{n}</c> slides out; <c>BodyDoor{n}</c> swings on a side hinge — <c>BodyDoorL{n}</c> / <c>BodyDoorR{n}</c>
+    /// hinged on the piece's own left / right (as it faces you: L is on your right — the model's −X in Unity, Blender's +X),
+    /// a plain one by the rule of pairs (<see cref="StorageMath.RightHinged"/>);
+    /// <c>BodyFlap{n}</c> drops down on a hinge along its bottom (an oven's door); <c>BodySash{n}</c> slides up (a fume
+    /// hood's window). A part of another material that rides on one is <c>&lt;Role&gt;Door{n}</c> (or Drawer, Flap, Sash:
+    /// the number says whose — the glass of a door, its handle). Where they move is worked out from their meshes, so every
     /// model family works. The server keeps which parts are open (<see cref="World"/>, replicated with the house's
     /// opened set) and what loot is hidden behind them; every peer only animates. Moving parts stay out of the merged
     /// furniture (<see cref="MeshBatcher.KeepApart"/>).
@@ -20,6 +24,30 @@ namespace Stealth.Items
         [Tooltip("Every door is a compartment of its own (staff lockers): all hinged on the right, handle on the left, no pairs opening from the middle — but a bank of just two opens from the middle like a cupboard (each door stands at its own outer side, neither before the other's compartment)")]
         public bool Individual;
 
+        [Tooltip("The parts open at the back of the piece (the model's −Z): the reception desk's drawers face the receptionist, not the visitor")]
+        public bool OpensBack;
+
+        [Tooltip("No loot is hidden behind its parts by the house (a toilet cubicle's door, a safe's door: the safe fills itself when cracked)")]
+        public bool NoLoot;
+
+        /// <summary>Where the parts open to (world, flat): the piece's front, or its back (<see cref="OpensBack"/>).</summary>
+        public Vector3 Front => OpensBack ? -transform.forward : transform.forward;
+        /// <summary>The right of a viewer facing the parts (world).</summary>
+        Vector3 Side => OpensBack ? -transform.right : transform.right;
+
+        SafeBox m_Safe;
+        bool m_SafeLooked;
+
+        /// <summary>The door of a safe not cracked yet: it does not open (the dial first, <see cref="SafeBox"/>).</summary>
+        public bool Locked
+        {
+            get
+            {
+                if (!m_SafeLooked) { m_Safe = GetComponent<SafeBox>(); m_SafeLooked = true; }
+                return m_Safe != null && !m_Safe.Opened;
+            }
+        }
+
 
         /// <summary>Index in <see cref="LevelLayout.Props"/>: the same on every peer, names the furniture in requests.</summary>
         public int Index { get; private set; } = -1;
@@ -29,8 +57,14 @@ namespace Stealth.Items
         /// <summary>The vertical axis a door swings about (world; a drawer: unused).</summary>
         public Vector3 HingeOf(int part) => m_Parts[Mathf.Clamp(part, 0, m_Parts.Count - 1)].Hinge;
 
-        /// <summary>Drawers (they slide) or doors (they swing).</summary>
-        public bool Drawers { get; private set; }
+        /// <summary>Every part is a drawer (they slide; none swings).</summary>
+        public bool Drawers => m_Parts.Count > 0 && m_Parts.TrueForAll(p => p.Motion == PartMotion.Drawer);
+
+        /// <summary>This part is a drawer (it slides out, its loot rides on it).</summary>
+        public bool IsDrawer(int part) => part >= 0 && part < m_Parts.Count && m_Parts[part].Motion == PartMotion.Drawer;
+
+        /// <summary>How this part moves.</summary>
+        public PartMotion MotionOf(int part) => m_Parts[Mathf.Clamp(part, 0, m_Parts.Count - 1)].Motion;
         readonly List<Part> m_Parts = new();
         float m_Depth = 0.46f;  // inside, front to back (from the whole piece's bounds)
 
@@ -39,7 +73,9 @@ namespace Stealth.Items
             public Transform T;
             public Vector3 ClosedPos;
             public Quaternion ClosedRot;
-            public Vector3 Hinge;       // doors: the vertical axis at the front edge, world
+            public PartMotion Motion;
+            public int Side = -1;       // doors: the hinge named in the model (0 left, 1 right seen from the front), -1: by the rule of pairs
+            public Vector3 Hinge;       // doors: the vertical axis at the front edge; flaps: a point of the bottom front edge (world)
             public bool RightHinge;     // doors: the right leaf of a pair, hinged on its right edge, swings the other way
             public OpenTween Tween;     // 0 closed .. 1 open (shown)
             public OpenTween Ajar;      // drawers: 0 shut .. 1 left ajar (searched, empty: OpenKeys.Ajar)
@@ -56,24 +92,18 @@ namespace Stealth.Items
         void FindParts()
         {
             if (m_Parts.Count > 0) return;
-            var found = new SortedDictionary<int, Transform>();
+            var found = new SortedDictionary<int, (Transform t, PartMotion motion, int side)>();
+            foreach (var t in GetComponentsInChildren<Transform>(true))
+                if (StorageMath.ParsePart(t.name, out var motion, out int k, out int side) && !found.ContainsKey(k)) found[k] = (t, motion, side);
+            // a part of another material that belongs to a moving one (TrimDoor2: the mirror on the bathroom cabinet's door,
+            // AccentGlassDoor1: a glass door's pane) rides on it: under it in the hierarchy, so it moves with it
             foreach (var t in GetComponentsInChildren<Transform>(true))
             {
-                string n = t.name;
-                bool drawer = n.StartsWith("BodyDrawer"), door = n.StartsWith("BodyDoor");
-                if (!drawer && !door) continue;
-                if (!int.TryParse(n.Substring(drawer ? 10 : 8), out int k) || found.ContainsKey(k)) continue;
-                found[k] = t;
-                Drawers = drawer;
+                if (!StorageMath.RiderOf(t.name, out int k) || !found.TryGetValue(k, out var part) || t == part.t || t.IsChildOf(part.t)) continue;
+                t.SetParent(part.t, true);
             }
-            // a part of another material that belongs to a door or drawer (TrimDoor2: the mirror on the bathroom cabinet's door)
-            // rides on it: under it in the hierarchy, so it moves with it
-            foreach (var t in GetComponentsInChildren<Transform>(true))
-            {
-                if (!Follows(t.name, Drawers ? "Drawer" : "Door", out int k) || !found.TryGetValue(k, out var part) || t == part || t.IsChildOf(part)) continue;
-                t.SetParent(part, true);
-            }
-            foreach (var t in found.Values) m_Parts.Add(new Part { T = t, Colliders = t.GetComponentsInChildren<Collider>(true) });
+            foreach (var (t, motion, side) in found.Values)
+                m_Parts.Add(new Part { T = t, Motion = motion, Side = side, Colliders = t.GetComponentsInChildren<Collider>(true) });
         }
 
         /// <summary>Placed in a house: remembers where its parts sit closed (furniture never moves afterwards).</summary>
@@ -85,16 +115,21 @@ namespace Stealth.Items
             var fwd = transform.forward;
             m_Depth = Mathf.Max(0.1f, Mathf.Abs(body.size.x * fwd.x) + Mathf.Abs(body.size.z * fwd.z) - 0.06f);
             var closed = new List<Bounds>();
-            foreach (var p in m_Parts) closed.Add(WorldBounds(p.T, panelOnly: !Drawers)); // (a drawer's box may ride on its front: all of it)
-            var rightHinged = StorageMath.RightHinged(closed, transform.right);
+            foreach (var p in m_Parts) closed.Add(WorldBounds(p.T, panelOnly: p.Motion != PartMotion.Drawer)); // (a drawer's box may ride on its front: all of it)
+            // the rule of pairs among the side-hinged doors whose hinge the model leaves to it
+            var auto = new List<int>();
+            for (int i = 0; i < m_Parts.Count; i++) if (m_Parts[i].Motion == PartMotion.Door && m_Parts[i].Side < 0) auto.Add(i);
+            var paired = StorageMath.RightHinged(auto.ConvertAll(i => closed[i]), Side);
+            var rightHinged = new bool[m_Parts.Count];
+            for (int j = 0; j < auto.Count; j++) rightHinged[auto[j]] = paired[j];
             for (int i = 0; i < m_Parts.Count; i++)
             {
                 var p = m_Parts[i];
                 p.ClosedPos = p.T.position;
                 p.ClosedRot = p.T.rotation;
                 p.Closed = closed[i];
-                p.RightHinge = !Drawers && ((Individual && m_Parts.Count != 2) || rightHinged[i]);
-                p.Hinge = StorageMath.Hinge(p.Closed, transform.right, transform.forward, p.RightHinge);
+                p.RightHinge = p.Motion == PartMotion.Door && (p.Side >= 0 ? p.Side == 1 : (Individual && m_Parts.Count != 2) || rightHinged[i]);
+                p.Hinge = p.Motion == PartMotion.Flap ? StorageMath.FlapHinge(p.Closed, Front) : StorageMath.Hinge(p.Closed, Side, Front, p.RightHinge);
                 p.Tween = default;
                 p.Ajar = default;
                 p.Posed = false;
@@ -122,12 +157,12 @@ namespace Stealth.Items
             {
                 var p = m_Parts[i];
                 float was = p.Tween.Value, wasAjar = p.Ajar.Value;
-                bool open = World.IsOpened(OpenKeys.Storage(Index, i)), ajar = Drawers && World.IsOpened(OpenKeys.Ajar(Index, i));
+                bool open = World.IsOpened(OpenKeys.Storage(Index, i)), ajar = p.Motion == PartMotion.Drawer && World.IsOpened(OpenKeys.Ajar(Index, i));
                 var move = p.Tween.Step(open, Time.deltaTime, StorageMath.OpenSeconds);
                 if (move != OpenMove.None) Sound(p, move == OpenMove.StartedOpening);
-                if (Drawers) p.Ajar.Step(ajar, Time.deltaTime, StorageMath.OpenSeconds);
+                if (p.Motion == PartMotion.Drawer) p.Ajar.Step(ajar, Time.deltaTime, StorageMath.OpenSeconds);
                 // (still on its way to where the state says: not "at an end" — a frame of no time would stop it at the wrong one)
-                if (p.Tween.Value != (open ? 1f : 0f) || (Drawers && p.Ajar.Value != (ajar ? 1f : 0f))) m_Moving = true;
+                if (p.Tween.Value != (open ? 1f : 0f) || (p.Motion == PartMotion.Drawer && p.Ajar.Value != (ajar ? 1f : 0f))) m_Moving = true;
                 if (p.Posed && p.Tween.Value == was && p.Ajar.Value == wasAjar) continue;
                 p.Posed = true;
                 Pose(p, p.Tween.Smooth, p.Ajar.Smooth);
@@ -142,17 +177,28 @@ namespace Stealth.Items
             if (bank == null) return;
             var layout = ActiveLevel.Layout;
             bool steel = layout != null && Index >= 0 && Index < layout.Props.Count && StorageMath.Steel(layout.Props[Index].Kind);
-            var clip = Drawers ? steel ? (open ? bank.SteelDrawerOpen : bank.SteelDrawerClose) : open ? bank.DrawerOpen : bank.DrawerClose
+            var clip = p.Motion == PartMotion.Drawer ? steel ? (open ? bank.SteelDrawerOpen : bank.SteelDrawerClose) : open ? bank.DrawerOpen : bank.DrawerClose
                 : steel ? (open ? bank.SteelCupboardOpen : bank.SteelCupboardClose) : open ? bank.CupboardOpen : bank.CupboardClose;
             Audio.Sfx.At(clip, p.Closed.center, 0.7f, Audio.Sfx.Group.Items, LevelRandom.Shared(RandomChannel.Audio).Range(0.95f, 1.06f));
         }
 
         void Pose(Part p, float t, float ajar)
         {
-            if (Drawers)
+            switch (p.Motion)
             {
-                p.T.SetPositionAndRotation(p.ClosedPos + transform.forward * StorageMath.Slide(t, ajar, Travel), p.ClosedRot);
-                return;
+                case PartMotion.Drawer:
+                    p.T.SetPositionAndRotation(p.ClosedPos + Front * StorageMath.Slide(t, ajar, Travel), p.ClosedRot);
+                    return;
+                case PartMotion.Sash:
+                    p.T.SetPositionAndRotation(p.ClosedPos + Vector3.up * (StorageMath.SashLift * p.Closed.size.y * t), p.ClosedRot);
+                    return;
+                case PartMotion.Flap:
+                {
+                    // its top falls forward and down about its bottom edge (the axis across the front: up turns into Front)
+                    var drop = Quaternion.AngleAxis(StorageMath.FlapAngle * t, Side);
+                    p.T.SetPositionAndRotation(p.Hinge + drop * (p.ClosedPos - p.Hinge), drop * p.ClosedRot);
+                    return;
+                }
             }
             // outwards: a left-hinged door's free edge (its right) swings to the front, a right-hinged one's (its left) too
             var turn = Quaternion.AngleAxis((p.RightHinge ? 1f : -1f) * StorageMath.DoorAngle * t, transform.up);
@@ -163,7 +209,7 @@ namespace Stealth.Items
 
         /// <summary>How far out a drawer stands now as shown here, metres (0 shut … <see cref="Travel"/>); its loot rides on it (WorldItem.RideServer).</summary>
         public float OutBy(int part) =>
-            !Drawers || part < 0 || part >= m_Parts.Count ? Travel : StorageMath.Slide(m_Parts[part].Tween.Smooth, m_Parts[part].Ajar.Smooth, Travel);
+            !IsDrawer(part) ? Travel : StorageMath.Slide(m_Parts[part].Tween.Smooth, m_Parts[part].Ajar.Smooth, Travel);
 
         /// <summary>How far this piece's drawers come out, metres (<see cref="StorageMath.Travel"/>).</summary>
         public float Travel => StorageMath.Travel(m_Depth);
@@ -175,9 +221,9 @@ namespace Stealth.Items
         public List<int> Stacked(int part)
         {
             var others = new List<int>();
-            if (!Drawers || part < 0 || part >= m_Parts.Count) return others;
+            if (!IsDrawer(part)) return others;
             for (int i = 0; i < m_Parts.Count; i++)
-                if (i != part && StorageMath.SameColumn(m_Parts[part].Closed, m_Parts[i].Closed, transform.right)) others.Add(i);
+                if (i != part && m_Parts[i].Motion == PartMotion.Drawer && StorageMath.SameColumn(m_Parts[part].Closed, m_Parts[i].Closed, Side)) others.Add(i);
             return others;
         }
 
@@ -185,7 +231,7 @@ namespace Stealth.Items
         public Bounds OpenInside(int part)
         {
             var b = m_Parts[Mathf.Clamp(part, 0, m_Parts.Count - 1)].Closed;
-            b.center += transform.forward * Travel + Vector3.up * 0.15f;
+            b.center += Front * Travel + Vector3.up * 0.15f;
             b.size += new Vector3(0.1f, 0.3f, 0.1f);
             return b;
         }
@@ -215,19 +261,34 @@ namespace Stealth.Items
         public Vector3 LootSpot(int part)
         {
             var b = m_Parts[Mathf.Clamp(part, 0, m_Parts.Count - 1)].Closed;
-            return StorageMath.LootSpot(b, transform.forward, transform.position.y, Drawers, Travel);
+            return StorageMath.LootSpot(b, Front, transform.position.y, IsDrawer(part), Travel);
         }
 
         /// <summary>Where and how an item of this shape is put behind a part so it fits inside (see <see cref="StorageMath.LootPose"/>).</summary>
         public (Vector3 pos, Quaternion rot) LootPose(int part, int shape)
         {
             var b = m_Parts[Mathf.Clamp(part, 0, m_Parts.Count - 1)].Closed;
-            return StorageMath.LootPose(ItemCatalog.ModelSize(shape), b, transform.forward, m_Depth, Drawers, transform.position.y);
+            return StorageMath.LootPose(ItemCatalog.ModelSize(shape), b, Front, m_Depth, IsDrawer(part), transform.position.y);
         }
 
-        /// <summary>An item of this shape fits behind this part (a shovel stands only in a tall compartment).</summary>
-        public bool Fits(int part, int shape) =>
-            part >= 0 && part < m_Parts.Count && StorageMath.Fits(ItemCatalog.ModelSize(shape), m_Parts[part].Closed, transform.forward, m_Depth, Drawers, transform.position.y);
+        /// <summary>
+        /// An item of this shape fits behind this part (a shovel stands only in a tall compartment) and, where the part holds
+        /// grey filler in this house (<see cref="PropFiller"/>), would not meet it.
+        /// </summary>
+        public bool Fits(int part, int shape)
+        {
+            if (part < 0 || part >= m_Parts.Count) return false;
+            var size = ItemCatalog.ModelSize(shape);
+            var closed = m_Parts[part].Closed;
+            if (!StorageMath.Fits(size, closed, Front, m_Depth, IsDrawer(part), transform.position.y)) return false;
+            if (!m_FillerLooked) { m_Filler = GetComponent<PropFiller>(); m_FillerLooked = true; }
+            if (m_Filler == null) return true;
+            var zones = m_Filler.ZonesOf(part);
+            return zones.Count == 0 || FillerRules.Clear(FillerRules.LootBox(size, closed, Front, m_Depth, IsDrawer(part), transform.position.y), zones);
+        }
+
+        PropFiller m_Filler;
+        bool m_FillerLooked;
 
         /// <summary>A part named <c>&lt;Role&gt;Door{k}</c> (not the door itself, <c>BodyDoor{k}</c>) belongs to door k.</summary>
         public static bool Follows(string name, string what, out int k)
@@ -264,11 +325,63 @@ namespace Stealth.Items
         }
     }
 
+    /// <summary>How a moving part of furniture moves (<see cref="Storage"/>; by its name in the model).</summary>
+    public enum PartMotion : byte { Drawer, Door, Flap, Sash }
+
     /// <summary>How storage parts move and where hidden loot goes (pure, unit tested).</summary>
     public static class StorageMath
     {
+        /// <summary>
+        /// A moving part by its name (pure): <c>BodyDrawer{n}</c>, <c>BodyDoor{n}</c> / <c>BodyDoorL{n}</c> / <c>BodyDoorR{n}</c>,
+        /// <c>BodyFlap{n}</c>, <c>BodySash{n}</c>; <paramref name="side"/> — a door's hinge named in it (0: on the piece's own
+        /// left, the model's −X in Unity; 1: its right), -1: not named.
+        /// </summary>
+        public static bool ParsePart(string name, out PartMotion motion, out int n, out int side)
+        {
+            motion = PartMotion.Door;
+            n = -1;
+            side = -1;
+            string rest;
+            if (name.StartsWith("BodyDrawer")) { motion = PartMotion.Drawer; rest = name.Substring(10); }
+            else if (name.StartsWith("BodyFlap")) { motion = PartMotion.Flap; rest = name.Substring(8); }
+            else if (name.StartsWith("BodySash")) { motion = PartMotion.Sash; rest = name.Substring(8); }
+            else if (name.StartsWith("BodyDoor"))
+            {
+                rest = name.Substring(8);
+                if (rest.StartsWith("L") || rest.StartsWith("R")) { side = rest[0] == 'R' ? 1 : 0; rest = rest.Substring(1); }
+            }
+            else return false;
+            return int.TryParse(rest, out n);
+        }
+
+        /// <summary>A part riding on moving part n (<c>&lt;Role&gt;Door{n}</c>, …Drawer{n}, …Flap{n}, …Sash{n}; not the part itself).</summary>
+        public static bool RiderOf(string name, out int n)
+        {
+            n = -1;
+            if (ParsePart(name, out _, out _, out _)) return false;
+            foreach (var word in Riders)
+                if (Storage.Follows(name, word, out n)) return true;
+            return false;
+        }
+
+        static readonly string[] Riders = { "Drawer", "Door", "Flap", "Sash" };
+
+        /// <summary>How far a flap drops, degrees (an oven's door lies flat open).</summary>
+        public const float FlapAngle = 88f;
+        /// <summary>How far a sash slides up, a share of its own height.</summary>
+        public const float SashLift = 0.8f;
+
+        /// <summary>The axis a flap drops about: a point of its bottom front edge (world, from its closed bounds).</summary>
+        public static Vector3 FlapHinge(Bounds flap, Vector3 forward)
+        {
+            forward.y = 0;
+            forward.Normalize();
+            float halfD = Mathf.Abs(Vector3.Dot(flap.extents, new Vector3(Mathf.Abs(forward.x), 0f, Mathf.Abs(forward.z))));
+            return flap.center - Vector3.up * flap.extents.y + forward * halfD;
+        }
+
         /// <summary>Furniture of sheet steel (the rest is wood): what it sounds like.</summary>
-        public static bool Steel(PropKind kind) => kind is PropKind.Cabinet or PropKind.Lockers or PropKind.FilingCabinet or PropKind.FilePedestal or PropKind.PartsCabinet
+        public static bool Steel(PropKind kind) => kind is PropKind.Cabinet or PropKind.Lockers or PropKind.Safe or PropKind.FilingCabinet or PropKind.FilePedestal or PropKind.PartsCabinet
             or PropKind.MedicineCabinet or PropKind.Fridge or PropKind.Dishwasher;
 
         /// <summary>Seconds to open or close a part.</summary>

@@ -33,6 +33,8 @@ namespace Stealth.Enemies
         public IReadOnlyList<SpiderWebs.Strand> Web => m_Web;
 
         Mode m_Mode;
+        /// <summary>The room it strings and guards (every spider of one room strings the same web: it is the room's).</summary>
+        Rect m_Room;
         Vector3 m_Min, m_Max;
         float m_FloorY, m_T, m_Dir = 1f, m_ModeStart, m_NextLeap, m_PauseUntil;
         System.Random m_Rng = new(1);
@@ -60,6 +62,7 @@ namespace Stealth.Enemies
         {
             var layout = ActiveLevel.Layout;
             var rect = layout != null ? layout.RoomRectAt(transform.position) : new Rect(transform.position.x - 5f, transform.position.z - 5f, 10f, 10f);
+            m_Room = rect;
             StringWeb(layout, rect);
             if (!IsServer) return;
             // Hugging the wall: the body a few centimetres off its face, the feet planted on it (ProceduralLegs).
@@ -248,16 +251,46 @@ namespace Stealth.Enemies
             }
         }
 
-        /// <summary>A player touching a wire of its web: found at once (the device's alarm), it comes for them.</summary>
+        /// <summary>
+        /// A player touching a wire of its web: found at once (the device's alarm), it comes for them. A hacked spider's web
+        /// is dead for every spider of its room (two of one room string the very same wires: hacking one of them silenced
+        /// only it, and the other still felt the web).
+        /// </summary>
         void Feel()
         {
-            if (IsHacked) return;
+            if (IsHacked || !WebLive(m_Room, Spiders())) return;
             foreach (var p in PlayerController.All)
             {
                 if (p.IsDown) continue;
                 foreach (var w in m_Web)
                     if (SpiderWebs.Touches(w, p.Position, p.Height)) { Trip(p); return; }
             }
+        }
+
+        /// <summary>Every spider of the house: its room and whether it is hacked.</summary>
+        static IEnumerable<(Rect room, bool hacked)> Spiders()
+        {
+            foreach (var d in All)
+                if (d is SpiderBot s) yield return (s.m_Room, s.IsHacked);
+        }
+
+        /// <summary>A room's web feels a touch while no spider of that room is hacked (pure).</summary>
+        public static bool WebLive(Rect room, IEnumerable<(Rect room, bool hacked)> spiders)
+        {
+            foreach (var (r, hacked) in spiders)
+                if (hacked && r == room) return false;
+            return true;
+        }
+
+        /// <summary>Hacked mid-leap: back on its wall, still (it froze where the hack caught it, in the air); on a wall or the ceiling it stays.</summary>
+        protected override void OnHackedServer()
+        {
+            base.OnHackedServer();
+            m_Prey = null;
+            if (m_Mode is Mode.Crawl or Mode.Cross) return;
+            m_Mode = Mode.Crawl;
+            var (p, rot) = OnWall(m_T, m_Dir);
+            transform.SetPositionAndRotation(p, rot);
         }
 
         protected override void OnDetected(IIntruder p)

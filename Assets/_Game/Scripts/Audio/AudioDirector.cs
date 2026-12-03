@@ -270,7 +270,7 @@ namespace Stealth.Audio
 
                 if (p.Downed != w.Downed)
                 {
-                    Sfx.At(p.Downed ? Bank.Downed : Bank.Revive, pos + Vector3.up, 1f, Sfx.Group.Items, p.Downed ? PeopleSounds.VoicePitch(p.Department) : 1f);
+                    Sfx.At(p.Downed ? Bank.Downed : Bank.Revive, pos + Vector3.up, 1f, Sfx.Group.Items, p.Downed ? PeopleSounds.VoicePitch(p.Look, p.Person) : 1f);
                     w.Downed = p.Downed;
                 }
                 if (p.Downed) continue;
@@ -282,7 +282,7 @@ namespace Stealth.Audio
                     var clip = gasClip < 0 ? Bank.GasBreath : Bank.GasCough != null && gasClip < Bank.GasCough.Length ? Bank.GasCough[gasClip] : null;
                     if (clip != null)
                     {
-                        float voice = PeopleSounds.VoicePitch(p.Department);
+                        float voice = PeopleSounds.VoicePitch(p.Look, p.Person);
                         Sfx.At(clip, pos + Vector3.up * 1.6f, volume * gasVolume, Sfx.Group.Footsteps, voice);
                         w.NextGas = Time.time + clip.length / voice + gasGap;
                     }
@@ -347,10 +347,10 @@ namespace Stealth.Audio
                 int line = Mathf.Clamp(PeopleSounds.HostageLine(m_HostageSaid, m_HostageLast, keyHeld, rng.Next(1000)), 0, Bank.HostageVoice.Length - 1);
                 var clip = Bank.HostageVoice[line];
                 if (clip == null) continue;
-                Sfx.At(clip, head + Vector3.up * 0.3f, 1f, Sfx.Group.Items);
+                Sfx.At(clip, head + Vector3.up * 0.3f, 1f, Sfx.Group.Items, cage.VoicePitch);
                 m_HostageSaid++;
                 m_HostageLast = line;
-                m_NextHostage = Time.time + clip.length + rng.Range(6f, 11f);
+                m_NextHostage = Time.time + clip.length / Mathf.Max(0.5f, cage.VoicePitch) + rng.Range(6f, 11f);
                 return;
             }
         }

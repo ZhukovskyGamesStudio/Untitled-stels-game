@@ -779,6 +779,20 @@ def robot_smoker(g):
         _dot(g, cx, 0.84, 0.035, on="d")
 
 
+def robot_polluter(g):
+    # a broken floor washer: a boxy tank on two wheels with a bent pipe at the back, drops falling into a puddle behind it
+    g.rrect((0.30, 0.26, 0.90, 0.66), 0.10)
+    g.rrect((0.50, 0.14, 0.74, 0.28), 0.03)
+    g.line([(0.42, 0.40), (0.78, 0.40)], 0.04, on="d")
+    for cx in (0.44, 0.76):
+        _dot(g, cx, 0.72, 0.10)
+        _dot(g, cx, 0.72, 0.035, on="d")
+    g.line([(0.32, 0.50), (0.16, 0.50), (0.16, 0.60)], RS * 0.8)
+    for cx, cy, r in ((0.16, 0.70, 0.035), (0.10, 0.78, 0.03)):
+        _dot(g, cx, cy, r)
+    g.rrect((0.03, 0.86, 0.50, 0.94), 0.04)
+
+
 def robot_relay(g):
     # a loudspeaker mast: a horn on top facing right, a box on the pole, a tripod foot, sound waves out of the horn
     g.poly([(0.40, 0.92), (0.30, 0.70), (0.38, 0.70), (0.46, 0.86)])
@@ -1018,7 +1032,7 @@ ROBOTS = {
     "robot_sorter": robot_sorter, "robot_worker": robot_worker, "robot_lidar": robot_lidar,
     "robot_motionsensor": robot_motionsensor, "robot_pressureplate": robot_pressureplate, "robot_camera": robot_camera,
     "robot_sweeper": robot_sweeper,
-    "robot_warden": robot_warden, "robot_repairman": robot_repairman, "robot_smoker": robot_smoker, "robot_relay": robot_relay,
+    "robot_warden": robot_warden, "robot_repairman": robot_repairman, "robot_smoker": robot_smoker, "robot_polluter": robot_polluter, "robot_relay": robot_relay,
     "robot_nurse": robot_nurse, "robot_mimic": robot_mimic, "robot_salesman": robot_salesman, "robot_gunner": robot_gunner,
     "robot_driller": robot_driller, "robot_exterminator": robot_exterminator, "robot_banshee": robot_banshee, "robot_maniac": robot_maniac,
 }

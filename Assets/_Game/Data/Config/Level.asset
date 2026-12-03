@@ -112,6 +112,9 @@ MonoBehaviour:
       - Kind: 19
         MinLevel: 1
         Weight: 1.5
+      - Kind: 29
+        MinLevel: 0
+        Weight: 2
       - Kind: 22
         MinLevel: 1
         Weight: 1

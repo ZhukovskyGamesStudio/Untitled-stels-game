@@ -181,6 +181,8 @@ namespace Stealth.Player
         public float ReviveDistance = 2.2f;
         [Tooltip("Seconds to hold E to hack.")]
         public float HackHoldTime = 1.75f;
+        [Tooltip("Seconds to hold E to take what a worker carries out of its bed (no hack: it drives on and finds out at the storage).")]
+        public float TakeCargoTime = 0.4f;
         [Tooltip("Seconds a hacked robot / device stays off; 0 = for good (until a hack over the limit wakes it, MaxHacked).")]
         public float HackDuration = 0f;
         [Tooltip("Robots and devices the team can keep switched off at once: hacking one more wakes the first.")]

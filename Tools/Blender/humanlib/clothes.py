@@ -1,9 +1,8 @@
-"""Clothes, hands and shoes as distance fields over the body (humanlib.body).
+"""Trousers, hands and shoes as distance fields over the body (humanlib.body).
 
-A garment is the body let out by the cloth's ease, hanging straight where cloth would (a trouser leg below the knee, a
-hoodie below the chest), cut at its hems, hollow at the openings (a cuff, a hem: the wrist goes into the sleeve), with a
-few deliberate folds where cloth really breaks — the crook of the elbow, behind the knee, the stack over the shoe, the
-drag lines from the shoulder — instead of noise all over.
+Trousers are the legs let out by the cloth's ease, spanning the seat and hanging straight where cloth would, cut at the
+waistband and the hems, with what is sewn on them (a fly, pockets, belt loops, seams) and a few deliberate folds where
+cloth really breaks — behind the knee, the stack over the shoe. Tops are real cloth, cut and hung: humanlib/cloth.py.
 """
 import math
 from dataclasses import replace
@@ -21,199 +20,93 @@ def _mirror(p):
     return q
 
 
-def _open(d, depth_field, inner=0.0045):
-    """Hollows a garment near an opening: `depth_field` > 0 is how far a point is inside the opening's zone (metres
-    from the hem, counted only near it); what lies deeper than the cloth's thickness under the surface there is cut."""
-    cavity = np.maximum(d + inner, -depth_field)
-    return smax(d, -cavity, 0.0015)
-
-
 def _along(a, b, t):
     return a + (b - a) * t
 
 
 # --------------------------------------------------------------------------- trousers
 
-def trousers(p, b: Build, ease=0.009, hem=0.075, waist=1.040, taper=0.0, cargo=False, stack=1.0, crease=0.0):
+def trousers(p, b: Build, ease=0.009, hem=0.075, waist=1.040, taper=0.0, cargo=False, stack=1.0, crease=0.0, style="jeans", loops=0.0030):
     """Trousers from the waistband to the shoe. taper: metres narrower at the hem (slim; negative: a wide leg);
     cargo: a bellows pocket on the outside of each thigh; stack: how much the cloth breaks in rings over the shoe (jeans
     1, pressed slacks a little, a wide leg hangs straight: 0 — rings on every cut made them one tube with a roll at the
-    ankle); crease: a pressed crease down the front of the leg."""
+    ankle); crease: a pressed crease down the front of the leg; style: what is sewn on — "jeans" (a yoke, patch
+    pockets behind, scooped pockets in front), "slacks" (slanted side pockets, welt pockets behind), "plain"; loops: how proud the belt loops stand (over a
+    belt: more than the belt is thick; 0: none — what a belt lies on).
+    The cut is symmetric, the way it sits is not quite: the folds of the two legs differ a little (`s`)."""
     q = _mirror(p)
-    z = q[..., 2]
+    s = np.where(np.asarray(p)[..., 0] < 0, -1.0, 1.0)             # the wearer's left / right
+    x, y, z = q[..., 0], q[..., 1], q[..., 2]
     H, K, A = J["hip"], J["knee"], J["ankle"]
     seat = B.torso(q, b) - ease
     leg = B.leg(q, b) - ease
+    # cloth spans the seat from one round to the other and hangs from their fullest line: no cleft, no fold under them
+    # (the body's own let out was a pair of tights)
+    seat = smin(seat, ell(q, (0.0, 0.048 * b.hips, 0.925), (0.105 * b.hips, 0.064 * b.hips + ease, 0.095)), 0.03)
+    hang = cone(q, (0.080 * b.hips, 0.040 * b.hips, 0.905), (K[0], K[1] + 0.022, K[2] + 0.02), 0.066 * b.hips + ease, 0.052 * b.limbs + ease)
     # hanging straight from the thigh; a wide leg is wide from the hip down (wider at the hem alone it is a flare)
     wide = max(0.0, -taper)
-    drape = cone(q, _along(H, K, 0.55 - 8.0 * wide), (A[0], A[1] - 0.004, hem - 0.02), 0.070 * b.limbs + 0.75 * wide, 0.068 - taper)
+    drape = cone(q, _along(H, K, 0.30 - 4.0 * wide), (A[0], A[1] - 0.004, hem - 0.02), 0.078 * b.limbs + 0.75 * wide, 0.068 - taper)
     d = smin(leg, drape, 0.03)
+    d = smin(d, hang, 0.035)
     d = smin(d, seat, 0.03)
-    # folds: behind the knee, the break over the shoe, the pull lines from the crotch, the knee's bag in front
+    front = _step01(-(y - 0.005) / 0.03)                       # 1 on the front half … 0 behind
+    back = _step01((y - 0.015) / 0.03)
+    # folds: behind the knee, the break over the shoe, the pull lines from the crotch
     f = 0.0
     for dz, w in ((0.030, 0.012), (-0.012, 0.013)):
-        f += 0.0030 * ridge(q, K + (0.045, 0.055, dz), K + (-0.045, 0.055, dz - 0.004), w)
+        f += (0.0030 + 0.0008 * s) * ridge(q + np.array((0.0, 0.0, 1.0)) * (0.007 * s)[..., None], K + (0.045, 0.055, dz), K + (-0.045, 0.055, dz - 0.004), w)
     for dz, amp in ((0.080, 0.0035), (0.038, 0.0045)):
         c = np.array((A[0], A[1] - 0.005, hem + dz))
-        ring = gauss(z - c[2] - 0.012 * np.sin(3.0 * np.arctan2(q[..., 1] - c[1], q[..., 0] - c[0])), 0.013)
-        f += stack * amp * ring * win(z, hem, hem + 0.16, 0.02)
-    for t0, t1 in ((0.05, 0.30), (0.12, 0.42), (0.20, 0.52)):
+        ring = gauss(z - c[2] - 0.006 * s - 0.012 * np.sin(3.0 * np.arctan2(y - c[1], x - c[0]) + 0.9 * s), 0.013)
+        f += stack * amp * (1 + 0.25 * s) * ring * win(z, hem, hem + 0.16, 0.02)
+    for t0, t1 in ((0.05, 0.30), (0.12, 0.42)):
         a = _along(H, K, t0) + (-0.065, -0.050, 0.0)
-        f += 0.0035 * ridge(q, a, _along(H, K, t1) + (0.075, -0.030, 0.0), 0.014)
-    f += 0.003 * gauss(np.linalg.norm(q - (K + (0.0, -0.058, 0.0)), axis=-1), 0.05)
-    f -= 0.0035 * gauss(q[..., 0], 0.007) * win(z, 0.80, 0.94, 0.02)                # the seam between the legs
+        f += 0.0025 * (1 + 0.45 * s) * ridge(q, a, _along(H, K, t1) + (0.075, -0.030, 0.0), 0.014)
+    # one leg carries a little more weight: a soft drag fold down that thigh, the other knee a little baggier
+    f += 0.0016 * (s > 0) * ridge(q, _along(H, K, 0.30) + (0.060, -0.040, 0.0), _along(H, K, 0.72) + (-0.040, -0.050, 0.0), 0.020)
+    f += 0.0020 * (s < 0) * gauss(np.linalg.norm(q - (K + (0.0, -0.058, 0.012)), axis=-1), 0.045)
+    f -= 0.0030 * gauss(x, 0.005) * win(z, 0.80, waist - 0.05, 0.02)                # the seam between the legs, up the seat
     if crease:
         f += crease * 0.0045 * ridge(q, _along(H, K, 0.25) + (0.004, -0.085, 0.0), (A[0], A[1] - 0.075, hem + 0.03), 0.006)
     if cargo:
-        pocket = win(z, 0.640, 0.790, 0.006) * win(q[..., 1], -0.050, 0.055, 0.006) * np.clip((q[..., 0] - H[0] - 0.02) / 0.02, 0, 1)
-        flap = win(z, 0.755, 0.795, 0.004) * win(q[..., 1], -0.054, 0.059, 0.005) * np.clip((q[..., 0] - H[0] - 0.02) / 0.02, 0, 1)
+        pocket = win(z, 0.640, 0.790, 0.006) * win(y, -0.050, 0.055, 0.006) * np.clip((x - H[0] - 0.02) / 0.02, 0, 1)
+        flap = win(z, 0.755, 0.795, 0.004) * win(y, -0.054, 0.059, 0.005) * np.clip((x - H[0] - 0.02) / 0.02, 0, 1)
         f += 0.011 * pocket + 0.004 * flap
+    # what is sewn: the fly, the pockets, the yoke, the side seams, the hem
+    band = waist - 0.038                                                             # the waistband's lower edge
+    f += 0.0016 * win(x, -0.01, 0.026, 0.003) * win(z, 0.875, band, 0.008) * front                  # the fly's flap …
+    f -= 0.0012 * gauss(x - 0.028, 0.0022) * win(z, 0.895, band, 0.006) * front                     # … and its stitched edge
+    f -= 0.0010 * gauss(y - 0.012, 0.0030) * np.clip((x - 0.10) / 0.03, 0, 1) * (z < band)           # the side seam
+    f += 0.0014 * gauss(z - (hem + 0.018), 0.004) * (1 - stack * 0.6)                                # the turned hem
+    if style == "jeans":
+        arc = np.hypot(x - 0.172 * b.hips, z - band) - 0.088                         # scooped front pockets
+        f -= 0.0022 * gauss(arc, 0.0035) * front * (z < band) * (x < 0.172 * b.hips)
+        f += 0.0012 * _step01(-arc / 0.006) * front * (z < band) * (x < 0.172 * b.hips)
+        f -= 0.0014 * gauss(z - (band - 0.030 - 0.22 * x), 0.003) * back * (z > 0.90)               # the yoke's seam behind
+        cx, top_z, half, deep = 0.086 * b.hips, band - 0.062, 0.062, 0.135             # patch pockets, a point down
+        inside = np.minimum(np.minimum(half - np.abs(x - cx), top_z - z), z - (top_z - deep) - 0.30 * np.abs(x - cx) + 0.018)
+        f += 0.0020 * _step01(inside / 0.004 + 0.5) * back
+    elif style == "slacks":
+        slant = (x - 0.105 * b.hips) - 0.42 * (band - z)                                  # slanted side pockets
+        f -= 0.0020 * gauss(slant, 0.003) * front * win(z, band - 0.15, band, 0.006) * (x > 0.06)
+        welt = np.maximum(np.abs(x - 0.088 * b.hips) - 0.058, np.abs(z - (band - 0.075)) - 0.0035)   # welt pockets behind
+        f -= 0.0022 * _step01(-welt / 0.003 + 0.5) * back
     d = d - f
-    d = d - 0.0035 * gauss(z - (waist - 0.022), 0.016)                            # the waistband
+    # the waistband, with belt loops over it
+    d = d - 0.0030 * _step01((z - band) / 0.004)
+    ang = np.arctan2(x, -(y - 0.01))                                                 # 0 in front … pi behind (mirrored)
+    near = np.minimum.reduce([np.abs(ang - a0) for a0 in (0.62, 1.55, 2.95)]) * 0.14
+    if loops:
+        d = d - loops * _step01((0.008 - near) / 0.003) * win(z, band - 0.010, waist + 0.004, 0.003)
     d = smax(d, z - waist, 0.004)
     d = smax(d, hem - z, 0.003)                                                   # (closed under the hem: the shoe goes into it)
     return d
 
 
-# --------------------------------------------------------------------------- tops
-
-def _sleeve_folds(q, b, wrist_t=1.0):
-    S = np.array((J["shoulder"][0] * b.shoulders, J["shoulder"][1], J["shoulder"][2]))
-    E, W = J["elbow"], J["wrist"]
-    across = np.array((0.0, 1.0, 0.0))
-    f = 0.0
-    # the crook of the elbow: three creases across the inside (the front) of the joint
-    inner = np.array((-0.030, -0.032, 0.020))
-    for t, w in ((-0.035, 0.010), (0.0, 0.011), (0.036, 0.010)):
-        c = E + (S - E) / np.linalg.norm(S - E) * t + inner * 0.9
-        f += 0.0045 * ridge(q, c + (0.02, 0.0, -0.028), c + (-0.020, 0.0, 0.028), w)
-    # two drag lines from the shoulder's point down to the armpit, one spiral down the forearm
-    f += 0.0030 * ridge(q, _along(S, E, 0.18) + (0.030, -0.045, 0.0), _along(S, E, 0.50) + (-0.045, -0.02, 0.0), 0.013)
-    f += 0.0030 * ridge(q, _along(S, E, 0.20) + (0.030, 0.048, 0.0), _along(S, E, 0.55) + (-0.045, 0.02, 0.0), 0.013)
-    f += 0.0030 * ridge(q, _along(E, W, 0.15) + (0.03, 0.03, 0.02), _along(E, W, 0.75 * wrist_t) + (-0.02, -0.03, 0.0), 0.012)
-    return f
-
-
-def _body_folds(q, amount=1.0):
-    """The torso's few folds: bunched above the hem at the sides, pulled from the armpits, the spine's furrow."""
-    x, y, z = q[..., 0], q[..., 1], q[..., 2]
-    f = 0.0
-    for zz, amp in ((1.075, 0.0030), (1.035, 0.0035)):
-        f += amp * gauss(z - zz - 0.10 * (x - 0.12), 0.011) * win(x, 0.105, 0.3, 0.018)       # at the waist, towards the sides
-    f += 0.0008 * ridge(q, (0.165, -0.040, 1.340), (0.105, -0.080, 1.250), 0.018)           # from the armpit towards the chest (faint: a deep one outlined a breast)
-    f += 0.0035 * ridge(q, (0.165, 0.060, 1.330), (0.085, 0.100, 1.215), 0.018)             # … and across the back
-    f -= 0.0035 * gauss(x, 0.016) * np.clip(y * 12, 0, 1) * win(z, 1.08, 1.40, 0.05)        # the spine
-    return f * amount
-
-
-def top(p, b: Build, ease=0.010, sleeve_ease=None, hem=0.99, straight=0.0, neck_z=1.462, neck_r=0.066, cuff_t=0.985,
-        folds=1.0, sleeves=True, rib=0.0, v_neck=0.0, skirt=False, blouse=0.0, stack=0.0, loose=0.0, armhole=0.085):
-    """A shirt, a jumper or a hoodie's body. hem: where it ends (z); straight: 0 follows the waist … 1 hangs straight
-    from the chest; cuff_t: where the sleeve ends along the forearm (1 = the wrist, 0.45 = rolled to the forearm);
-    rib: metres of ribbed band at the hem and the cuffs; v_neck: metres the neckline dips in front; blouse: metres
-    the cloth hangs out over the hem's band or the belt (a hoodie's body, a tucked shirt); stack: the sleeve's cloth
-    gathered in rings above the cuff (0…1); loose: metres the sleeve is wider than the arm's own tube; armhole: a
-    sleeveless one's armhole's radius."""
-    q = _mirror(p)
-    x, y, z = q[..., 0], q[..., 1], q[..., 2]
-    sleeve_ease = ease if sleeve_ease is None else sleeve_ease
-    S = np.array((J["shoulder"][0] * b.shoulders, J["shoulder"][1], J["shoulder"][2]))
-    E, W = J["elbow"], J["wrist"]
-    # cloth does not cling: it spans from the chest's fullest line to the next (no muscle shows through a shirt), and a
-    # sleeve is a tube round the arm, not a skin over the biceps
-    under = replace(b, soft=1.0)
-    d = B.torso(q, under)
-    # (the chest's fullness, under the shoulders: reaching up to them it squared the shoulder line into a hanger —
-    # the slope from the neck to the shoulder's point is the trunk's own)
-    d = smin(d, ell(q, (0, -0.004 - 0.5 * b.bust, 1.250), (0.150 * b.chest, 0.100 * b.chest + 0.012 + 0.9 * b.bust, 0.130)), 0.045)
-    d = d - ease
-    if straight:
-        column = ell(q, (0, 0.004 - 0.4 * b.belly, 1.13), ((0.150 * b.chest + ease) , (0.108 * b.chest + ease + 0.4 * b.belly), 0.30))
-        d = smin(d, column + (1 - straight) * 0.02, 0.04)
-    if skirt:                                                                    # a coat: a skirt hanging in a few flutes down to the hem
-        tube = ell(q, (0, 0.006, hem + 0.02), (0.150 * b.hips + ease + 0.035, 0.105 * b.hips + ease + 0.03, 1.10 - hem))
-        flutes = 0.006 * np.sin(5.0 * np.arctan2(y, x) + 2.0 * z) * np.clip((0.95 - z) / 0.3, 0, 1)
-        d = smin(d, tube - flutes, 0.05)
-    d = d - _body_folds(q, folds)
-    if sleeves:
-        end = _along(E, W, cuff_t)
-        g = b.limbs
-        tube = smin(cone(q, S, E, 0.050 * g + loose, 0.044 * g + loose), cone(q, E, W, 0.044 * g + loose, 0.031 * g + 0.6 * loose), 0.02)
-        arm = smin(B.arm(q, under), tube, 0.02) - sleeve_ease
-        arm = arm - _sleeve_folds(q, b, cuff_t) * folds
-        axis = (W - E) / np.linalg.norm(W - E)
-        along = (q - end) @ axis                                              # > 0 past the cuff
-        if stack:                                                             # the sleeve's length gathered above the cuff
-            arm = arm - stack * (0.0050 * gauss(-along - 0.034, 0.010) + 0.0042 * gauss(-along - 0.068, 0.011) + 0.0032 * gauss(-along - 0.108, 0.013))
-            arm = arm + stack * (0.0022 * gauss(-along - 0.051, 0.008) + 0.0018 * gauss(-along - 0.088, 0.009))
-        if rib:
-            arm = arm + 0.004 * gauss(-along - rib, 0.006) - 0.002 * win(-along, 0.0, rib - 0.008, 0.004)      # the ribbed cuff: gathered above it
-        arm = smax(arm, along, 0.003)                                         # (closed at the cuff: the wrist goes into it)
-        d = smin(d, arm, 0.02)
-    else:
-        hole = cone(q, S + (0.0, 0.0, -0.02), S + (0.25, 0.0, -0.02), armhole, armhole)     # armholes of a vest
-        d = smax(d, -hole, 0.006)
-    if blouse:                                                                   # cloth hanging out over the band / the belt
-        d = d - blouse * gauss(z - (hem + rib + 0.034), 0.030)
-    if rib:
-        d = d + 0.005 * gauss(z - (hem + rib), 0.007) - 0.002 * win(z, hem, hem + rib - 0.008, 0.004)           # the ribbed hem
-    d = smax(d, hem - z, 0.004)
-    # the neckline: a hole round the neck, dipping in front
-    neck_hole = cone(q, (0, 0.022, neck_z - 0.10), (0, 0.020 - 0.5 * v_neck, neck_z + 0.2), neck_r, neck_r)
-    if v_neck:
-        neck_hole = smin(neck_hole, cone(q, (0, -0.06, neck_z - 0.01), (0, -0.115, neck_z - v_neck), 0.03, 0.006), 0.02)
-    d = smax(d, -smax(neck_hole, neck_z - 0.03 - v_neck - z, 0.01), 0.004)
-    # (cut off well above the neckline only: level with it, the cut sliced the shoulders' slope flat from the neck to the
-    # shoulder's point — every top had a hanger's square shoulders)
-    d = smax(d, z - (neck_z + 0.060), 0.004)
-    return d
-
-
-def hood(p):
-    """A hood lying on the upper back, with the rim of its opening."""
-    d = ell(p, (0, 0.100, 1.425), (0.118, 0.058, 0.100))
-    d = smin(d, ell(p, (0, 0.074, 1.498), (0.098, 0.056, 0.042)), 0.03)                   # its rim rolled round the back of the neck
-    d = smin(d, ell(np.abs(p) * (1, 0, 0) + p * (0, 1, 1), (0.070, 0.020, 1.500), (0.036, 0.040, 0.030)), 0.03)   # … and forward over the shoulders
-    d = d - 0.005 * ridge(p, (-0.08, 0.150, 1.47), (0.08, 0.150, 1.47), 0.016) - 0.004 * ridge(p, (-0.07, 0.150, 1.40), (0.07, 0.150, 1.40), 0.016)
-    return d
-
-
-def collar(p, height=0.042, spread=0.055, at=1.503):
-    """A shirt's collar: a stand round the neck and two leaves folded down over it, open in front. (`at`: its ring's
-    height — over the shoulders' slope, which the shirt now follows up to the neck: lower, it was buried in the shirt.)"""
-    q = _mirror(p)
-    ring_c = np.array((0, 0.022, at))
-    r = np.hypot(q[..., 0], (q[..., 1] - ring_c[1]) * 1.04)
-    band = np.maximum(np.abs(r - 0.064) - 0.0065, np.abs(q[..., 2] - (ring_c[2] - 0.011)) - (height * 0.5 + 0.011))   # down into the shirt's neck: no slot behind
-    leaf = np.maximum(np.abs(r - 0.076) - 0.0055, np.abs(q[..., 2] - (ring_c[2] - 0.004 - 0.016 * np.clip(-q[..., 1] / 0.06, 0, 1))) - height * 0.62)
-    d = smin(band, leaf, 0.006)
-    half = 0.012 + spread * np.clip((at + 0.002 - q[..., 2]) / 0.05, 0, 1)                    # the opening in front: a V widening downwards
-    gap = np.maximum(np.maximum(q[..., 0] - half, np.abs(q[..., 1] + 0.075) - 0.04), np.abs(q[..., 2] - (at - 0.018)) - 0.06)
-    return smax(d, -gap, 0.004)
-
-
-def vest(p, b: Build, ease=0.020, hem=0.985):
-    """A sleeveless utility vest over the shirt: armholes, a deep V, a zip's two edges. (Its neckline and hem end at
-    other heights than the shirt's and the belt's: two caps in one plane would flicker.)"""
-    d = top(p, b, ease=ease, hem=hem, straight=0.7, neck_z=1.470, neck_r=0.076, folds=0.4, sleeves=False, v_neck=0.16, armhole=0.100)
-    q = _mirror(p)
-    front = np.clip(-q[..., 1] * 20, 0, 1)
-    d = d - 0.003 * gauss(q[..., 0] - 0.012, 0.006) * front * win(q[..., 2], hem, 1.30, 0.01)   # the zip's edge
-    for z0, w, h in ((1.275, 0.040, 0.040), (1.100, 0.048, 0.050)):                        # bellows pockets: chest and hip
-        d = d - 0.008 * win(q[..., 0], 0.088 - w, 0.088 + w, 0.005) * win(q[..., 2], z0 - h, z0 + h, 0.005) * front
-        d = d - 0.003 * win(q[..., 0], 0.088 - w - 0.003, 0.088 + w + 0.003, 0.004) * win(q[..., 2], z0 + h * 0.4, z0 + h + 0.004, 0.004) * front
-    return d
-
-
-def scarf(p):
-    """A scarf wound twice round the neck, one end hanging down the chest."""
-    c = np.array((0, 0.020, 1.487))
-    r = np.hypot(p[..., 0], p[..., 1] - c[1])
-    a = np.arctan2(p[..., 1] - c[1], p[..., 0])
-    lower = np.hypot(r - 0.074, p[..., 2] - (c[2] - 0.010 + 0.006 * np.sin(a))) - 0.026
-    upper = np.hypot(r - 0.068, p[..., 2] - (c[2] + 0.026 + 0.006 * np.sin(a + 1.3))) - 0.022
-    d = smin(lower, upper, 0.008)
-    return d                                                                         # (its hanging end lies on the garment: human.py; the knit is painted)
+def _step01(t):
+    t = np.clip(t, 0, 1)
+    return t * t * (3 - 2 * t)
 
 
 # --------------------------------------------------------------------------- hands
@@ -245,13 +138,17 @@ def hand(p, female=False, curl=1.0):
     return A.hand(p, 1.0 - 0.10 * float(female))
 
 
-def forearm_skin(p, b: Build, hand_female=False, to=0.42):
-    """The hand with the forearm up towards the elbow (rolled sleeves show it)."""
+def forearm_skin(p, b: Build, hand_female=False, to=0.36):
+    """The hand with the forearm up towards the elbow (rolled sleeves show it). Its upper end, inside any sleeve, runs
+    thin to its cut: at the arm's full girth the cut's rim came through a long sleeve as a spot of skin whenever the
+    elbow bent (the full girth is back before a rolled cuff's edge, 0.46)."""
     q = np.array(p, float)
     d = hand(q, hand_female)
     E, W = J["elbow"], J["wrist"]
     arm = B.arm(q, b)
     axis = (W - E) / np.linalg.norm(W - E)
+    t = ((q - E) @ axis) / np.linalg.norm(W - E)
+    arm = arm + 0.014 * np.clip((0.445 - t) / (0.445 - to), 0.0, 1.0)
     arm = smax(arm, -((q - _along(E, W, to)) @ axis), 0.003)
     return smin(d, arm, 0.012)
 

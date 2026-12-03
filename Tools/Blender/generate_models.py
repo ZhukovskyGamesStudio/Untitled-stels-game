@@ -501,6 +501,8 @@ SHAPES = {
     "queen_w": [(0, 0), (0, 1)], "queen_b": [(0, 0), (0, 1)],     # (1 x 2)
     "king_w": [(0, 0), (0, 1)], "king_b": [(0, 0), (0, 1)],       # (1 x 2)
     "cassette": [(0, 0)],                                         # a cassette for the car's radio
+    "mouse": [(0, 0)],                                            # wired office mouse
+    "stethoscope": [(0, 0), (0, 1)],                              # stethoscope (1 x 2)
 }
 
 

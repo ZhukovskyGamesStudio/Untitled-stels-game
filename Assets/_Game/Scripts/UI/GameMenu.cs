@@ -18,7 +18,7 @@ namespace Stealth.UI
         public static bool SettingsOpen { get; private set; }
         /// <summary>The controls page opened from the main menu (in a game they are on the pause page).</summary>
         public static bool ControlsOpen { get; private set; }
-        /// <summary>The character editor opened from the main menu (<see cref="HumanLook"/>).</summary>
+        /// <summary>The character editor opened from the main menu (<see cref="HumanRoster"/>, <see cref="HumanLook"/>).</summary>
         public static bool LookOpen { get; private set; }
 
         /// <summary>Test hook: opens the pause menu.</summary>
@@ -60,15 +60,26 @@ namespace Stealth.UI
         public UiDrag LookDrag;
         [Tooltip("One per HumanLookRules.EditorSliders, in its order")]
         public Slider[] LookSliders = new Slider[0];
-        [Tooltip("Cycles the departments' people: the look starts over from the one picked (its outfit on the stage)")]
-        public Button LookPerson;
-        [Tooltip("Cycles the hairstyles (HumanLookRules.HairStyles; first the person's own)")]
+        [Tooltip("The previous / the next of the player's characters (HumanRoster)")]
+        public Button LookPrev;
+        public Button LookNext;
+        [Tooltip("Which of the characters is open: 2 / 3")]
+        public Text LookNumber;
+        [Tooltip("The open character's name (empty: shown by its number)")]
+        public InputField LookName;
+        [Tooltip("A new character (a random person, like the dice); the open one stays saved")]
+        public Button LookNew;
+        [Tooltip("Deletes the open character (the last one stays)")]
+        public Button LookDelete;
+        [Tooltip("One per HumanLookRules.WearSlots, in its order: cycles that slot's items (any with any: the class has no say)")]
+        public Button[] LookWear = new Button[0];
+        [Tooltip("Cycles the hairstyles (HumanLookRules.HairStyles)")]
         public Button LookHair;
-        [Tooltip("Cycles the eye colours (HumanLookRules.EyeColours; first the preset's)")]
+        [Tooltip("Cycles the eye colours (HumanLookRules.EyeColours)")]
         public Button LookEyes;
-        [Tooltip("Cycles the brows (HumanLookRules.BrowStyles; first the preset's)")]
+        [Tooltip("Cycles the brows (HumanLookRules.BrowStyles)")]
         public Button LookBrow;
-        [Tooltip("Cycles the hair colours (HumanLookRules.HairColours; first the preset's)")]
+        [Tooltip("Cycles the hair colours (HumanLookRules.HairColours)")]
         public Button LookTone;
         [Tooltip("The camera on the face / on the whole person")]
         public Button LookZoom;
@@ -148,8 +159,14 @@ namespace Stealth.UI
 
         UiPool<FriendLobbyRowView> m_FriendRows;
         HumanLookStage m_Stage;
+        HumanRoster m_Roster;
+        /// <summary>The open character's look as it is being edited (written back to the roster on switching and closing).</summary>
         HumanLook m_Look;
+        /// <summary>The open character as it was opened ("as made" goes back to it).</summary>
+        HumanLook m_Opened;
         Department m_LookDepartment;
+        /// <summary>The delete button was clicked once: the next click deletes the open character.</summary>
+        bool m_ConfirmDelete;
         // (the editor's dice: one player's own choice in the main menu, before any run — no seed to keep in step)
         readonly System.Random m_Dice = new(System.Environment.TickCount);
         float m_NextFriendsRefresh;
@@ -213,25 +230,42 @@ namespace Stealth.UI
             if (MainLook == null) return; // an old prefab without the character editor
             MainLook.onClick.AddListener(OpenLook);
             LookDone.onClick.AddListener(CloseLook);
-            // a department's person to start from (its outfit on the stage too): the look becomes a copy of it
-            LookPerson.onClick.AddListener(() =>
-            {
-                m_LookDepartment = (Department)(((int)m_LookDepartment + 1) % PlayerLooks.Slots);
-                m_Look = default;
-                ShowLook(false);
-                m_Look = Own();
-                ShowLook(true);
-            });
             LookRandom.onClick.AddListener(() =>
             {
-                m_Look = HumanLookRules.Random(() => (float)m_Dice.NextDouble());
+                m_Look = Dice();
                 ShowLook(true);
             });
             LookReset.onClick.AddListener(() =>
             {
-                m_Look = default;
+                m_Look = m_Opened;
                 ShowLook(true);
             });
+            if (LookPrev != null) LookPrev.onClick.AddListener(() => StepCharacter(-1));
+            if (LookNext != null) LookNext.onClick.AddListener(() => StepCharacter(1));
+            if (LookNew != null)
+                LookNew.onClick.AddListener(() =>
+                {
+                    StoreLook();
+                    if (m_Roster.Add(Dice())) OpenCharacter();
+                });
+            if (LookDelete != null)
+                LookDelete.onClick.AddListener(() =>
+                {
+                    // twice: the first click asks (the label), the second deletes; anything else in between calls it off
+                    if (!m_ConfirmDelete)
+                    {
+                        m_ConfirmDelete = true;
+                        SetLabel(LookDelete, Loc.T("look.delete_sure"));
+                        return;
+                    }
+                    if (m_Roster.RemoveCurrent()) OpenCharacter();
+                });
+            if (LookName != null) LookName.onValueChanged.AddListener(name => m_Roster?.SetCurrentName(name));
+            for (int i = 0; i < LookWear.Length && i < HumanLookRules.WearSlots.Length; i++)
+            {
+                int slot = i;
+                LookWear[i].onClick.AddListener(() => { m_Look = HumanLookRules.NextWear(Own(), slot, m_Stage != null ? m_Stage.Template : null); ShowLook(true); });
+            }
             if (LookHair != null) LookHair.onClick.AddListener(() => { m_Look = HumanLookRules.NextHair(Own()); ShowLook(true); });
             if (LookEyes != null) LookEyes.onClick.AddListener(() => { m_Look = HumanLookRules.NextEyeTone(Own()); ShowLook(true); });
             if (LookBrow != null) LookBrow.onClick.AddListener(() => { m_Look = HumanLookRules.NextBrow(Own()); ShowLook(true); });
@@ -254,29 +288,74 @@ namespace Stealth.UI
             if (LookDrag != null) LookDrag.Dragged += d => { if (m_Stage != null) m_Stage.Turn(d.x); };
         }
 
-        /// <summary>The look as the player's own: an untouched one becomes a copy of the department's person on the stage.</summary>
+        /// <summary>A random person (the dice), made on the person on the stage.</summary>
+        HumanLook Dice()
+        {
+            var look = HumanLookRules.Random(() => (float)m_Dice.NextDouble());
+            look.Person = (byte)((int)m_LookDepartment + 1);
+            return look;
+        }
+
+        /// <summary>
+        /// The look with every choice written out — no "the preset's" left (the editor has no such choices): an untouched
+        /// look becomes a copy of the person on the stage, its outfit, hair and eye colours included.
+        /// </summary>
         HumanLook Own()
         {
-            if (m_Look.Custom) return m_Look;
-            var own = HumanLookRules.Resolve(m_Look, m_Stage != null ? m_Stage.Preset : default);
-            own.Custom = true;
-            if (own.Values == null) own.Values = new sbyte[HumanLookRules.Params.Length];
+            var own = m_Look;
+            var template = m_Stage != null ? m_Stage.Template : null;
+            if (!own.Custom)
+            {
+                own = HumanLookRules.Resolve(m_Look, m_Stage != null ? m_Stage.Preset : default);
+                own.Custom = true;
+                own.Wear = m_Look.Wear;
+                if (own.Values == null) own.Values = new sbyte[HumanLookRules.Params.Length];
+            }
+            else own = HumanLookRules.Resolve(own, m_Stage != null ? m_Stage.Preset : default); // (hair and brows: the preset's written out)
+            own = HumanLookRules.FillWear(own, template);
+            if (own.HairTone == 0 && m_Stage != null) own.HairTone = HumanLookRules.Nearest(HumanLookRules.HairColours, (m_Stage.PresetHair.r, m_Stage.PresetHair.g, m_Stage.PresetHair.b));
+            if (own.EyeTone == 0 && m_Stage != null) own.EyeTone = HumanLookRules.Nearest(HumanLookRules.EyeColours, (m_Stage.PresetIris.r, m_Stage.PresetIris.g, m_Stage.PresetIris.b));
+            if (own.Hair == 0) own.Hair = 1;
+            if (own.Brow == 0) own.Brow = 1;
+            own.Person = (byte)((int)m_LookDepartment + 1);
             return own;
         }
 
         void OpenLook()
         {
-            m_Look = HumanLookPrefs.Load();
+            m_Roster = HumanLookPrefs.LoadRoster();
+            if (m_Roster.Count == 0) m_Roster.Add(default); // (the first: the slot's person until touched)
             if (m_Stage == null && LookStagePrefab != null) m_Stage = Instantiate(LookStagePrefab, LookStageAt, Quaternion.identity);
             if (m_Stage != null && LookView != null) LookView.texture = m_Stage.Camera.targetTexture;
             if (m_Stage != null) m_Stage.Frame(false);
             LookOpen = true;
+            OpenCharacter();
+        }
+
+        /// <summary>The roster's current character into the editor (its template person on the stage).</summary>
+        void OpenCharacter()
+        {
+            m_Look = m_Roster.CurrentLook;
+            m_LookDepartment = HumanLookRules.PersonOf(m_Look, 0);
+            ShowLook(false);                   // (the person on the stage first: its preset writes the choices out)
+            m_Look = m_Opened = Own();
             ShowLook(true);
+        }
+
+        /// <summary>The look being edited back into the roster.</summary>
+        void StoreLook() => m_Roster?.SetCurrentLook(m_Look);
+
+        void StepCharacter(int by)
+        {
+            StoreLook();
+            m_Roster.Step(by);
+            OpenCharacter();
         }
 
         void CloseLook()
         {
-            HumanLookPrefs.Save(m_Look);
+            StoreLook();
+            if (m_Roster != null) HumanLookPrefs.Save(m_Roster);
             LookOpen = false;
             if (m_Stage != null) Destroy(m_Stage.gameObject);
             m_Stage = null;
@@ -285,17 +364,36 @@ namespace Stealth.UI
         /// <summary>The look on the stage; the sliders and labels follow it when it changed other than by a slider.</summary>
         void ShowLook(bool sliders)
         {
+            m_ConfirmDelete = false;
+            if (LookDelete != null) SetLabel(LookDelete, Loc.T("look.delete"));
             if (m_Stage != null) m_Stage.Show(m_LookDepartment, m_Look);
             if (!sliders) return;
             var shown = HumanLookRules.Resolve(m_Look, m_Stage != null ? m_Stage.Preset : default);
             for (int i = 0; i < LookSliders.Length && i < HumanLookRules.EditorSliders.Length; i++)
                 LookSliders[i].SetValueWithoutNotify(HumanLookRules.Get(shown, HumanLookRules.EditorSliders[i]));
-            SetLabel(LookPerson, Loc.F("look.person", PlayerLooks.DepartmentNames[(int)m_LookDepartment]));
-            if (LookHair != null) SetLabel(LookHair, Loc.F("look.hair", Loc.T(HumanLookRules.HairKeys[m_Look.Custom ? m_Look.Hair : 0])));
-            if (LookEyes != null) SetLabel(LookEyes, Loc.F("look.eyes", Loc.T(HumanLookRules.EyeToneKeys[m_Look.EyeTone])));
-            if (LookBrow != null) SetLabel(LookBrow, Loc.F("look.brow", Loc.T(HumanLookRules.BrowKeys[m_Look.Custom ? m_Look.Brow : 0])));
-            if (LookTone != null) SetLabel(LookTone, Loc.F("look.tone", Loc.T(HumanLookRules.HairToneKeys[m_Look.HairTone])));
+            static string Pick(string[] keys, byte chosen) => Loc.T(keys[System.Math.Clamp(chosen - 1, 0, keys.Length - 1)]);
+            if (LookHair != null) SetLabel(LookHair, Loc.F("look.hair", Pick(HumanLookRules.HairKeys, m_Look.Hair)));
+            if (LookEyes != null) SetLabel(LookEyes, Loc.F("look.eyes", Pick(HumanLookRules.EyeToneKeys, m_Look.EyeTone)));
+            if (LookBrow != null) SetLabel(LookBrow, Loc.F("look.brow", Pick(HumanLookRules.BrowKeys, m_Look.Brow)));
+            if (LookTone != null) SetLabel(LookTone, Loc.F("look.tone", Pick(HumanLookRules.HairToneKeys, m_Look.HairTone)));
             if (LookZoom != null) SetLabel(LookZoom, Loc.T(m_Stage != null && m_Stage.Close ? "look.whole" : "look.face"));
+            var template = m_Stage != null ? m_Stage.Template : null;
+            for (int i = 0; i < LookWear.Length && i < HumanLookRules.WearSlots.Length; i++)
+                SetLabel(LookWear[i], Loc.F(HumanLookRules.WearSlotKey(i), Loc.T(HumanLookRules.WearItemKey(HumanLookRules.WornIn(m_Look, i, template)))));
+            if (m_Roster != null)
+            {
+                int at = Mathf.Max(0, m_Roster.Current);
+                if (LookNumber != null) LookNumber.text = Loc.F("look.number", at + 1, m_Roster.Count);
+                if (LookName != null)
+                {
+                    LookName.SetTextWithoutNotify(m_Roster.Count > 0 ? m_Roster.Characters[at].Name : "");
+                    if (LookName.placeholder is Text hint) hint.text = Loc.F("look.char_n", at + 1);
+                }
+                if (LookDelete != null) LookDelete.interactable = m_Roster.Count > 1;
+                if (LookNew != null) LookNew.interactable = m_Roster.Count < HumanRoster.Most;
+                if (LookPrev != null) LookPrev.interactable = m_Roster.Count > 1;
+                if (LookNext != null) LookNext.interactable = m_Roster.Count > 1;
+            }
         }
 
         /// <summary>The next language of <see cref="Loc.All"/> (saved at once; every label follows it).</summary>

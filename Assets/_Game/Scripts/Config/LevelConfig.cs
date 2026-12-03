@@ -17,5 +17,6 @@ namespace Stealth.Configs
         public LootSettings Loot = new();
         public FeatureSettings Features = new();
         public DoorSettings Doors = new();
+        public YardSettings Yard = new();
     }
 }

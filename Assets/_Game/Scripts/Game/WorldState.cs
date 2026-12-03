@@ -18,6 +18,8 @@ namespace Stealth
         /// <summary>Remote hacks a hacking terminal has left.</summary>
         int TerminalCharges(int terminal);
         LiftState Lift { get; }
+        /// <summary>What has been typed on a code safe's keypad (the safe's index in the house's props).</summary>
+        Items.CodeEntry SafeEntry(int safe);
         /// <summary>The shared clock (server time).</summary>
         double Now { get; }
     }
@@ -46,6 +48,7 @@ namespace Stealth
             public int VaultSolved => 0;
             public int TerminalCharges(int terminal) => 0;
             public LiftState Lift => LiftState.ParkedAt(0);
+            public Items.CodeEntry SafeEntry(int safe) => default;
             public double Now => Time.timeAsDouble;
         }
     }

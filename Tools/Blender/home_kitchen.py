@@ -156,14 +156,21 @@ def model_dining_table():
 # --------------------------------------------------------------------------- the kitchen island
 
 def model_kitchen_island():
-    """Kitchen island 2.0 x 0.91, worktop at 0.92 (the footprint and the worktop as before; nothing in it opens). A 40 mm
+    """Kitchen island 2.0 x 0.91, worktop at 0.92 (the footprint and the worktop as before). A 40 mm
     pale quartz worktop overhanging the stool side (-Y) by 30 cm on three painted corbels, 2 cm at the ends and 2.5 cm
     over the cook's side; under it a painted cabinet: framed end panels to the floor, a stool-side back of shaker fields
     matching the fronts' columns (a narrow one over each big one), and on the cook's side (+Y) three columns of a drawer over a frame-and-panel door, 4 mm dark gaps between
     every front, steel bar pulls; a dark plinth set back 5 cm on both sides; a ceramic fruit bowl on the overhang.
 
     What reads at 3–5 m: the thin pale slab floating on its shadow over the slate-blue cabinet, the corbels, the grid of
-    fronts with their dark joints and bright pulls, the dark notch at the floor."""
+    fronts with their dark joints and bright pulls, the dark notch at the floor.
+
+    What opens (Items.Storage): the cook side's fronts — the model's back, +Y — so the prefab needs Storage.OpensBack
+    (every moving part faces +Y; the stool side has none). Doors BodyDoorL0, BodyDoorL1 (hinged at Blender -X: with
+    OpensBack, Storage's "left" is its -transform.right side, Unity +X = Blender -X) and BodyDoorR2 (at Blender +X), each
+    hinged away from its pull; the drawers over them BodyDrawer3..5 (front and box); pulls ride as AccentHandleDoor{n} /
+    AccentHandleDrawer{n}. Behind them the carcass is hollow: a bottom board level with the doors' bottoms (the loot
+    stands on it), two dividers between the columns, a board under the drawers."""
     top_z = 0.92
     xo = 0.975                                  # the cabinet's ends
     yb, yc = -0.155, 0.43                      # the stool-side back's face, the cook side's front edge
@@ -189,25 +196,39 @@ def model_kitchen_island():
         c = gusset([(yb + 0.015, zc), (-0.38, zc)] + curve[1:], x - 0.019, x + 0.019)   # (the curve ends on the back)
         s.bevel_edges(c, 0.005, 1, angle=40)
         body.append(c)
-    # the cook's side, built facing -Y and turned round (flip_y): three columns of a drawer over a door
+    # the cook's side, built facing -Y and turned round (flip_y): three columns of a drawer over a door, each a moving
+    # part (OpensBack) with its pull riding on it; a door is hinged away from its pull
     cw = 2 * xi / 3
-    fronts, pulls = [], []
+    parts = {}
     face, f_back = -(yc - 0.002), -(yc - 0.022)  # 2 mm behind the end panels' edges, 20 mm board
+    y_box = -(yb + 0.03)                         # a drawer box's back, 1.4 cm before the stool side's back
     for k in range(3):
         x0 = -xi + k * cw + 0.002
         x1 = x0 + cw - 0.004
         xm = (x0 + x1) / 2
-        fronts.append(framed_door(x0, x1, face, f_back, 0.104, 0.724, frame=0.065, depth=-0.008, r=0.004))
-        fronts.append(s.rbox((x1 - x0, 0.02, 0.146), (xm, (face + f_back) / 2, 0.728 + 0.073), r=0.004, seg=2))
-        pulls += flat_pull(xm, 0.801, face, 0.22)
+        door = f"Door{'R' if k == 2 else 'L'}{k}"
+        parts[f"Body{door}"] = [flip_y(framed_door(x0, x1, face, f_back, 0.104, 0.724, frame=0.065, depth=-0.008, r=0.004))]
         hx = x1 - 0.045 if k != 2 else x0 + 0.045
-        pulls += flat_pull(hx, 0.6, face, 0.16, axis="Z")
-    body += [flip_y(b) for b in fronts]
+        parts[f"AccentHandleDoor{k}"] = [flip_y(b) for b in flat_pull(hx, 0.6, face, 0.16, axis="Z")]
+        # the drawer: its front and its box between the dividers (4 mm clear of them), over the board under it
+        bx0 = -xi + k * cw + (0.013 if k else 0.004)
+        bx1 = -xi + (k + 1) * cw - (0.013 if k < 2 else 0.004)
+        drawer = [s.rbox((x1 - x0, 0.02, 0.146), (xm, (face + f_back) / 2, 0.728 + 0.073), r=0.004, seg=2)]
+        drawer += s.tray(bx0, bx1, f_back - 0.004, y_box, 0.738, 0.12, t=0.012)
+        parts[f"BodyDrawer{k + 3}"] = [flip_y(b) for b in drawer]
+        parts[f"AccentHandleDrawer{k + 3}"] = [flip_y(b) for b in flat_pull(xm, 0.801, face, 0.22)]
     # the face frame the fronts hang on: mullions behind the joints between the columns, a rail under the fronts
     # (1 mm into their backs; seen only as the dark joints' floor)
     body += [s.rbox((0.04, 0.04, zc - 0.1), (x, yc - 0.041, (zc + 0.1) / 2), r=0.002, seg=1) for x in (-xi / 3, xi / 3)]
     body.append(s.rbox((2 * xi + 0.006, 0.04, 0.03), (0.0, yc - 0.041, 0.095), r=0.002, seg=1))
-    parts = {"Body": body, "AccentHandle": [flip_y(b) for b in pulls]}
+    # the hollow behind the fronts: a bottom board on the plinth (its top level with the doors' bottoms), a board under
+    # the drawers, dividers between the columns — 4 mm into the end panels, the stool side's back and the face frame
+    yi0, yi1 = yb + 0.019, yc - 0.058
+    for z0, z1 in ((0.096, 0.112), (0.716, 0.734)):
+        body.append(s.rbox((2 * xi + 0.008, yi1 - yi0, z1 - z0), (0.0, (yi0 + yi1) / 2, (z0 + z1) / 2), r=0.002, seg=1))
+    body += [s.rbox((0.018, yi1 - yi0, zc - 0.108), (x, (yi0 + yi1) / 2, (zc + 0.108) / 2), r=0.002, seg=1)
+             for x in (-xi / 3, xi / 3)]
+    parts["Body"] = body
     parts["Trim"] = [s.rbox((2.0, 0.91, 0.04), (0.0, 0.0, top_z - 0.02), r=0.006, seg=2)]   # (a crisp eased edge: a slab)
     parts["AccentKick"] = [s.rbox((2 * xi + 0.006, (yc - 0.05) - (yb + 0.05), 0.104), (0.0, (yb + yc) / 2, 0.052),
                                   r=0.004, seg=1)]
@@ -354,11 +375,11 @@ def model_shoe_cabinet():
     shelf at 0.66 (what is hidden stands on the bottom under it), a 30 mm top overhanging front and ends with a rounded
     edge; two louvred doors — a 30 mm frame of 6 cm stiles and rails and a mid rail round two panels of 36 mm slats at
     45°, so the shoes breathe — BodyDoor0 at
-    -X, BodyDoor1 at +X, opening from the middle, a round knob on each meeting stile (AccentKnobDoor{n}); a pair of
-    shoes on top; a hardboard back (AccentBack) set 9 mm in behind the sides, its screws baked.
+    -X, BodyDoor1 at +X, opening from the middle, a round knob on each meeting stile (AccentKnobDoor{n}); the top bare;
+    a hardboard back (AccentBack) set 9 mm in behind the sides, its screws baked.
 
     What reads at 3–5 m: the louvres' fine stripes inside their frames, the dark line between the doors, the thicker top
-    with its shadow, the notch of the plinth, the shoes."""
+    with its shadow, the notch of the plinth."""
     W, H = 0.896, 0.922
     y_front, y_back = -0.13, 0.155
     t, plinth = 0.018, 0.07
@@ -390,15 +411,7 @@ def model_shoe_cabinet():
         parts[f"BodyDoor{i}"] = door
         kx = x1 - 0.028 if i == 0 else x0 + 0.028
         parts[f"AccentKnobDoor{i}"] = knob(kx, face, 0.8, r=0.014)
-    shoes = []
-    for k, x in enumerate((0.17, 0.29)):
-        rings = [(-0.135, 0.02, 0.012, 2.2, 0, -0.012), (-0.12, 0.035, 0.018, 3, 0, -0.018), (-0.08, 0.042, 0.025, 3, 0, -0.025),
-                 (0.0, 0.045, 0.035, 3, 0, -0.035), (0.08, 0.045, 0.05, 3, 0, -0.05), (0.125, 0.04, 0.046, 3, 0, -0.046)]
-        shoe = s.loft(rings, seg=16, axis="Y")
-        s.place(shoe, (x, 0.0 + 0.01 * k, H + 0.025), (0, 0, (k - 0.5) * 8 * DEG))
-        sole = s.rbox((0.094, 0.27, 0.012), (x, 0.0 + 0.01 * k, H + 0.031), r=0.005, seg=1, rot=(0, 0, (k - 0.5) * 8 * DEG))
-        shoes += [shoe, sole]
-    parts["AccentShoe"] = shoes
+    # (no shoes on top: baked shoes looked like a thing to take and were not)
     extra = list(screws)
     for sx in (-1, 1):                           # the hinges' cups on the doors' backs, at the outer edges
         extra += shapebake.rivets([(sx * (W / 2 - 0.03), d_back + 0.0002, z) for z in (0.2, 0.78)], "Y", r=0.0175, h=0.0015)

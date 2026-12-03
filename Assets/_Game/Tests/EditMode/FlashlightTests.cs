@@ -24,7 +24,7 @@ namespace Stealth.Tests
         }
 
         [TestCase("WallCabinet", 2)]
-        [TestCase("MedicineCabinet", 2)]
+        [TestCase("MedicineCabinet", 4)] // (the glazed upper doors open too)
         [TestCase("PartsCabinet", 2)]
         [TestCase("MailShelf", 3)]
         public void TheThemedRoomsCupboardsOpenLikeLockers(string prefab, int doors)

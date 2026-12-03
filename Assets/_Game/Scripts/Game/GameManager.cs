@@ -503,6 +503,7 @@ namespace Stealth.Game
             foreach (var item in WorldItem.All.ToArray()) Session.Despawn(item.gameObject);
             m_Opened.Clear();
             m_Hacked.Clear();
+            ClearSafeEntries();
             OpenedVersion++;
             Lift = LiftState.ParkedAt(0); // a new house: the lift stands open on the ground floor
             LeaveAt = 0;
@@ -548,7 +549,7 @@ namespace Stealth.Game
             var free = new List<int>();
             var parts = new Dictionary<int, (Items.Storage storage, int part)>();
             foreach (var s in Items.Storage.All)
-                if (s.Index >= 0)
+                if (s.Index >= 0 && !s.NoLoot)
                     for (int part = 0; part < s.PartCount; part++)
                     {
                         free.Add(OpenKeys.Storage(s.Index, part));
@@ -576,6 +577,11 @@ namespace Stealth.Game
                 total += SpawnItemServer((byte)loot.Shape, (byte)loot.Color, loot.Position, yaw).Value;
                 if (FrameBudget.Over) yield return true;
             }
+            // what belongs to the furniture: books on a bookcase, a roll in a cubicle, junk in a bin (now and then)
+            PropSpots SpotsOf(PropKind kind) => Art != null && Art.Prop(kind) is { } prefab ? prefab.GetComponent<PropSpots>() : null;
+            // (in the spot's pose: a book upright among the grey ones, a magazine leaning in its slot; every peer hid the grey stand-in there — LevelBuilder)
+            foreach (var thing in PropDressing.Plan(layout, PropDressing.Stream(layout), lootSettings.Dressing, SpotsOf))
+                total += SpawnItemServer(thing.Shape, ItemCatalog.FreshColor(thing.Shape, 0), thing.Position, thing.Rotation).Value;
             total += SpawnFeatures(layout);
             total += SpawnCraftingLoot(layout, seed, planned);
             yield return true;
@@ -646,8 +652,11 @@ namespace Stealth.Game
         }
 
         /// <summary>Spawns a loot item (server): level loot and items dropped from inventories.</summary>
-        public WorldItem SpawnItemServer(byte shape, byte color, Vector3 position, float yaw) =>
-            Session.Spawn(ItemPrefab, position, Quaternion.Euler(0, yaw, 0), go => go.GetComponent<WorldItem>().SetLook(shape, color))
+        public WorldItem SpawnItemServer(byte shape, byte color, Vector3 position, float yaw) => SpawnItemServer(shape, color, position, Quaternion.Euler(0, yaw, 0));
+
+        /// <summary>Server: a loot item at <paramref name="position"/> in any pose (standing on a shelf, leaning in a rack).</summary>
+        public WorldItem SpawnItemServer(byte shape, byte color, Vector3 position, Quaternion rotation) =>
+            Session.Spawn(ItemPrefab, position, rotation, go => go.GetComponent<WorldItem>().SetLook(shape, color))
                 .GetComponent<WorldItem>();
 
         public void AddCollectedServer(int value) => m_Run.Deposit(value);
@@ -693,6 +702,8 @@ namespace Stealth.Game
             UnityEngine.Profiling.Profiler.BeginSample("GM.HolesWalls");
             UpdateHoles();
             UpdateWallBreaks();
+            UpdateShowroom();
+            UpdateZoo();
             UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("GM.DriveSewer");
             PrepareNextHouse();
@@ -847,6 +858,7 @@ namespace Stealth.Game
             ResetDangerServer();
             m_Opened.Clear();
             m_Hacked.Clear();
+            ClearSafeEntries();
             ForgetLeavers();
             OpenedVersion++;
             LeaveAt = 0;
@@ -957,7 +969,7 @@ namespace Stealth.Game
         {
             if (Phase != RunPhase.Playing || player == null || player.Downed) return;
             var storage = Items.Storage.All.FirstOrDefault(s => s.Index == prop);
-            if (storage == null || part < 0 || part >= storage.PartCount) return;
+            if (storage == null || part < 0 || part >= storage.PartCount || storage.Locked) return;
             if (Vector3.Distance(storage.transform.position, player.transform.position) > StorageReach) return;
             int key = OpenKeys.Storage(prop, part);
             bool open = !m_Opened.Remove(key);
@@ -968,7 +980,7 @@ namespace Stealth.Game
                 foreach (int other in storage.Stacked(part))
                     if (m_Opened.Remove(OpenKeys.Storage(prop, other)) && !StowServer(storage, other)) m_Opened.Add(OpenKeys.Ajar(prop, other));
             }
-            else if (storage.Drawers && !StowServer(storage, part)) m_Opened.Add(OpenKeys.Ajar(prop, part));
+            else if (storage.IsDrawer(part) && !StowServer(storage, part)) m_Opened.Add(OpenKeys.Ajar(prop, part));
             OpenedVersion++;
             if (!open || !m_Hidden.Remove(key, out var loot)) return;
             var (pos, rot) = storage.LootPose(part, loot.shape);
@@ -999,25 +1011,28 @@ namespace Stealth.Game
         /// <summary>How far from a drawer cabinet / lockers a player can be to use them (the client asks by looking at a part).</summary>
         const float StorageReach = 3.2f;
 
-        /// <summary>Server: a player cracked a safe — it opens and gives valuable loot.</summary>
+        /// <summary>Server: a player cracked a safe — its door unlocks, the valuables lie inside (behind the shut door: whoever opens it finds them).</summary>
         void OpenSafeServer(PlayerController player, int safe)
         {
             if (Phase != RunPhase.Playing || player == null || player.Downed || IsOpened(OpenKeys.Safe(safe))) return;
             var box = Items.SafeBox.All.FirstOrDefault(s => s.Index == safe);
-            if (box == null || !ServerReach.Within(player.transform.position, box.transform.position, Items.SafeBox.Reach)) return;
+            if (box == null || box.HasCode || !ServerReach.Within(player.transform.position, box.transform.position, Items.SafeBox.Reach)) return; // (a code safe: only its code)
             if (!Perception.ReachClear(player.Hands, box.transform.position + Vector3.up * 0.5f, box.transform)) return; // not through a wall
-            m_Opened.Add(OpenKeys.Safe(safe));
+            UnlockSafeServer(player, box);
+        }
+
+        /// <summary>Server: a safe cracked at its dial or opened with its code (checked by the caller) — its door unlocks, the valuables lie inside.</summary>
+        void UnlockSafeServer(PlayerController player, Items.SafeBox box)
+        {
+            int safe = box.Index;
+            if (!m_Opened.Add(OpenKeys.Safe(safe))) return;
             OpenedVersion++;
-            var s = Tuning.Items.Safes;
-            var rng = new System.Random(box.Seed);
-            int value = 0;
-            for (int i = 0; i < s.LootItems; i++)
-            {
-                byte color = (byte)Mathf.Clamp(s.LootColors[rng.Next(s.LootColors.Length)], 0, ItemCatalog.Colors.Length - 1);
-                byte shape = ItemCatalog.LootShape(rng);
-                value += SpawnItemServer(shape, color, box.LootSpot(i), rng.Next(360)).Value;
-            }
-            Banner(Loc.Pack("banner.safe", player.Nick, value));
+            // the valuable end of the loot table, worth several loose things (Items.SafeLoot); its own stream of the house's seed.
+            // No banner: what is inside is the reward, found by whoever opens the door.
+            var rng = new System.Random(LevelRandom.Mix(Level.Seed, Salt.SafeLoot, safe));
+            var things = Items.SafeLoot.Plan(rng, Tuning.Items.Safes, shape => Items.SafeBox.FitsInside(ItemCatalog.ModelSize(shape)));
+            for (int i = 0; i < things.Count; i++)
+                SpawnItemServer(things[i].shape, things[i].color, box.LootSpot(i), box.transform.eulerAngles.y + rng.Next(-8, 9));
             NoteServer(player, StatKind.Locks);
         }
 
