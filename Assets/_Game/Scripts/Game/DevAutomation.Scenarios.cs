@@ -13,6 +13,8 @@ namespace Stealth.Game
         partial void RegisterExtraScenarios()
         {
             m_Scenarios["ui"] = UiScenario;
+            m_Scenarios["switch"] = SwitchScenario;
+            m_Scenarios["watch"] = WatchScenario;
             m_Scenarios["menu"] = MenuScenario;
             m_Scenarios["floors"] = FloorsScenario;
             m_Scenarios["rooms"] = RoomsScenario;

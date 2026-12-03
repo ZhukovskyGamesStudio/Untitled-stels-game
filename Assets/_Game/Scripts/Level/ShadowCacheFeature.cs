@@ -86,7 +86,7 @@ namespace Stealth.Level
             static readonly ProfilingSampler s_Sampler = new("Stealth shadow cache");
 
             static readonly FieldInfo s_PassField = typeof(UniversalRenderer).GetField("m_AdditionalLightsShadowCasterPass", BindingFlags.Instance | BindingFlags.NonPublic);
-            static FieldInfo s_Slices, s_SliceToLight, s_SliceToFace, s_LightToVisible;
+            static FieldInfo s_Slices, s_SliceToLight, s_SliceToFace, s_LightToVisible, s_Empty;
             static readonly int CacheId = Shader.PropertyToID("_ShadowCacheTex"), MapId = Shader.PropertyToID("_ShadowCacheMap"),
                 BiasId = Shader.PropertyToID("_ShadowBias"), LightPositionId = Shader.PropertyToID("_LightPosition");
 
@@ -107,7 +107,8 @@ namespace Stealth.Level
                 s_SliceToLight = t.GetField("m_ShadowSliceToAdditionalLightIndex", f);
                 s_SliceToFace = t.GetField("m_GlobalShadowSliceIndexToPerLightShadowSliceIndex", f);
                 s_LightToVisible = t.GetField("m_AdditionalLightIndexToVisibleLightIndex", f);
-                bool ok = s_Slices != null && s_SliceToLight != null && s_SliceToFace != null && s_LightToVisible != null;
+                s_Empty = t.GetField("m_CreateEmptyShadowmap", f);
+                bool ok = s_Slices != null && s_SliceToLight != null && s_SliceToFace != null && s_LightToVisible != null && s_Empty != null;
                 if (!ok)
                 {
                     Debug.LogWarning("[ShadowCache] the pipeline's shadow pass is not as expected (a URP update?): no cache");
@@ -126,6 +127,9 @@ namespace Stealth.Level
                 if (cameraData.renderer is not UniversalRenderer urp || s_PassField == null) { Why("not the universal renderer, or its shadow pass field is gone"); return; }
                 var pass = s_PassField.GetValue(urp);
                 if (pass == null || !Bind(pass)) { Why("no shadow pass object"); return; }
+                // (a camera without shadows — the terminal feeds and the map — gets an empty shadow map, and the pass's lists
+                // still hold the player camera's faces: drawn now, a face would be cached with no bias and stay dark)
+                if (!shadowData.supportsAdditionalLightShadows || (bool)s_Empty.GetValue(pass)) { Why("this camera draws no lamp shadows"); return; }
                 var slices = s_Slices.GetValue(pass) as ShadowSliceData[];
                 var sliceToLight = s_SliceToLight.GetValue(pass) as List<short>;
                 var sliceToFace = s_SliceToFace.GetValue(pass) as List<byte>;
@@ -151,7 +155,7 @@ namespace Stealth.Level
                     int additional = sliceToLight[g];
                     if (additional < 0 || additional >= lightToVisible.Length) continue;
                     int vi = lightToVisible[additional];
-                    if (vi < 0 || vi >= visible.Length) continue;
+                    if (vi < 0 || vi >= visible.Length || vi >= shadowData.bias.Count) continue;
                     var vl = visible[vi];
                     var light = vl.light;
                     // (a lamp of the cache leaves its static shadows to it: the layer is out of its mask)

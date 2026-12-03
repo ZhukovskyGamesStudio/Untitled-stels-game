@@ -396,12 +396,15 @@ namespace Stealth.Game
             foreach (var _ in VisualStyles.LoadSteps(layout, kinds, canWait)) yield return null; // (its look, the derelict furniture of an abandoned house, the scans it places)
             foreach (var _ in ActiveLevel.LoadSteps(layout, Art)) yield return null;
             int build = ++m_Builds;
-            if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReleaseAfterTeardown(build)); // (the house before is gone at the end of this frame: then its pieces go)
             Exploration = new ExplorationMap(layout);
             Pings.Clear();
             ApplyAtmosphere();
             FrameBudget.Step = "style: dressing, architecture, merging";
             foreach (var _ in VisualStyles.ReapplySteps()) yield return null; // (a piece of a frame at a time: FrameBudget)
+            // the house before is let go only now: the styles go on over many frames, and until a piece is dressed anew it still
+            // wears the look of the house before — let go earlier, those materials were destroyed under it (pink, for everyone)
+            if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReleaseAfterTeardown(build));
+            if (Debug.isDebugBuild) VisualStyles.AuditMissing(); // (dev builds: what would draw pink, named)
             PlayerController.Local?.ReportBuilt(info.Seed); // (the server holds the car's arrival until every peer says so)
             if (PlayerController.Local != null) PlayerController.Local.SnapAir(); // under the house in the sewer: its air at once
             Debug.Log($"[Game] Level {info.Index} built: seed {info.Seed}, {HouseKinds.Name(layout.Kind)} ({layout.Mass}) {layout.SizeX:0}x{layout.SizeZ:0} m, {layout.Rooms.Count} rooms, {layout.Floors} floors for {layout.Players} players");
