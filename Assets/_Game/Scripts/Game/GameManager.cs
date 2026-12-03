@@ -685,14 +685,20 @@ namespace Stealth.Game
 
         void Update()
         {
+            UnityEngine.Profiling.Profiler.BeginSample("GM.RevealMap");
             Pings.Expire(Time.time);
             RevealMap();
+            UnityEngine.Profiling.Profiler.EndSample();
             _ = Book; // this run's recipes on every peer (a blueprint's worth reads them)
+            UnityEngine.Profiling.Profiler.BeginSample("GM.HolesWalls");
             UpdateHoles();
             UpdateWallBreaks();
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("GM.DriveSewer");
             PrepareNextHouse();
             UpdateDrive();
             EnsureHouseSewer();
+            UnityEngine.Profiling.Profiler.EndSample();
             if (!m_IsServer) return;
             UpdateArrivalServer();
             if (DriveUntil > 0 && Phase == RunPhase.Playing && !m_Arriving && !m_AwaitingPeers && Session.ServerTime >= ArriveAt)
@@ -705,18 +711,26 @@ namespace Stealth.Game
             UpdateShredderServer();
             if (m_Run.SetPlayers(TeamSize))
                 Banner(Loc.Pack("banner.team_quota", m_Run.Players, Quota));
+            UnityEngine.Profiling.Profiler.BeginSample("GM.Stats");
             UpdateStatsServer();
+            UnityEngine.Profiling.Profiler.EndSample();
             if (Phase == RunPhase.Sewer) { UpdatePickingServer(); UpdateSewer(); return; }
             if (Phase != RunPhase.Playing || PlayerController.All.Count == 0) return;
+            UnityEngine.Profiling.Profiler.BeginSample("GM.LuresHacksSensors");
             UpdateLures();
             UpdateHacks();
             UpdateRoboSensorsServer();
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("GM.DoorsLift");
             UpdateDryers();
             UpdateStorageDoor();
             UpdateDoorsServer();
             UpdateLift();
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("GM.ObjectiveEntry");
             UpdateObjective();
             UpdateHouseEntry();
+            UnityEngine.Profiling.Profiler.EndSample();
             if (m_Sewer != null && m_Sewer.UnderHouse && m_Sewer.Built && ActiveLevel.Ready) UpdateRouteServer(); // (may drive off)
             if (Phase != RunPhase.Playing) return;
             UpdateReinforcements();

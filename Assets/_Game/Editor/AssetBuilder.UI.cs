@@ -1357,6 +1357,7 @@ namespace Stealth.EditorTools
             Spacer(vc, 4);
             menu.Smoothing = ButtonIn(e, vc, "Smoothing", "", 30); // the label names the mode: set by GameMenu
             menu.VSync = ToggleIn(e, vc, "VSync", L("menu.vsync"));
+            menu.ShadowCache = ToggleIn(e, vc, "ShadowCache", L("menu.shadow_cache"));
             menu.Lighting = ButtonIn(e, vc, "Lighting", "", 30); // the labels name the choice: set by GameMenu
             menu.Textures = ButtonIn(e, vc, "Textures", "", 30);
             menu.TextureSize = ButtonIn(e, vc, "TextureSize", "", 30);

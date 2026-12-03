@@ -226,8 +226,8 @@ namespace Stealth.EditorTools
         /// <summary>For the command line (with graphics).</summary>
         public static void Batch()
         {
-            try { Render(); EditorApplication.Exit(0); }
-            catch (System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+            try { Render(); BatchExit.Quit(0); }
+            catch (System.Exception e) { Debug.LogException(e); BatchExit.Quit(1); }
         }
     }
 }

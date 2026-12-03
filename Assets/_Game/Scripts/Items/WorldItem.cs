@@ -237,6 +237,22 @@ namespace Stealth.Items
                 sheet.Show(Color, Visuals.Icons); // a blueprint shows what it takes (its colour byte is its recipe)
             ApplyPhysics(hidden: Taking);
             Level.VisualStyles.Dress(gameObject); // the item's model in the current visual style
+            NoShadows();
+        }
+
+        static readonly List<Renderer> s_Parts = new();
+
+        /// <summary>
+        /// Loot casts no shadows (user, 2026-12-01): small and lying about, its shadow is hardly seen, and every piece in a
+        /// lamp's reach was drawn into that lamp's shadow maps each frame. The model a tool puts on, and the style's dress,
+        /// too.
+        /// </summary>
+        void NoShadows()
+        {
+            GetComponentsInChildren(true, s_Parts);
+            foreach (var r in s_Parts)
+                if (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            s_Parts.Clear();
         }
     }
 }

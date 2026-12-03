@@ -35,6 +35,18 @@ namespace Stealth.Player
         public float Sharpen = 0.35f;
         [Range(-1f, 0f), Tooltip("Textures are read this many detail levels sharper under the temporal filter (it averages the extra detail back): 0 = as without it. Lower shimmers more.")]
         public float MipBias = 0f;
+
+        [Header("Mipmap streaming (P12)")]
+        [Tooltip("Textures keep on the card only the detail levels the cameras need (a surface across the room: its small levels). Off: every level of every texture, as before")]
+        public bool Streaming = true;
+        [Min(128), Tooltip("Megabytes every texture may take on the card at texture size Full (halved for Half, quartered for Quarter); over it, the farthest lose detail first")]
+        public int StreamingBudget = 2048;
+        [Range(0, 6), Tooltip("Under the budget's pressure, at most this many detail levels dropped from a texture")]
+        public int StreamingReduction = 2;
+
+        [Header("Shadow cache (P31)")]
+        [Tooltip("The room lamps' shadows of walls and furniture are drawn once and kept (Level.ShadowCache); each frame only what moves is drawn. Off: every lamp draws everything every frame")]
+        public bool ShadowCache = true;
     }
 
     /// <summary>

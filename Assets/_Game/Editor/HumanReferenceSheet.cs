@@ -318,10 +318,10 @@ namespace Stealth.EditorTools
             catch (System.Exception e)
             {
                 Debug.LogError("[Reference] " + e);
-                EditorApplication.Exit(1);
+                BatchExit.Quit(1);
                 return;
             }
-            EditorApplication.Exit(0);
+            BatchExit.Quit(0);
         }
     }
 }

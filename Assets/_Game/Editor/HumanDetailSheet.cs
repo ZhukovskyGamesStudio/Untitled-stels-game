@@ -333,7 +333,7 @@ namespace Stealth.EditorTools
             int code = 0;
             try { Render(); }
             catch (System.Exception e) { Debug.LogException(e); code = 1; }
-            EditorApplication.Exit(code);
+            BatchExit.Quit(code);
         }
     }
 }

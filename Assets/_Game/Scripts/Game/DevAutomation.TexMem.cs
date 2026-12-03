@@ -15,6 +15,9 @@ namespace Stealth.Game
         IEnumerator TexMemScenario()
         {
             float readyAt = Time.realtimeSinceStartup; // (the scenario starts once the house stands: the start up to here)
+            // -texsize Full: at that texture size (the player's own setting put back at the end)
+            var ownSize = Stealth.Player.GameSettings.TextureSize;
+            if (System.Enum.TryParse<Stealth.Player.TextureSize>(Arg("-texsize") ?? "", true, out var texSize)) Stealth.Player.GameSettings.TextureSize = texSize;
             yield return new WaitForSeconds(12f); // (the house built, its pictures taken)
             // the baseline of per-house loading (P27): what the game holds besides textures, and how long the start took
             using (var gfx = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "Gfx Used Memory"))
@@ -28,6 +31,8 @@ namespace Stealth.Game
                     $"materials {Count<Material>()}, shaders {Count<Shader>()}, game objects {Count<GameObject>()}");
             }
             Log($"texmem: texture size {Stealth.Player.GameSettings.TextureSize}, mip limit {QualitySettings.globalTextureMipmapLimit}, streaming {QualitySettings.streamingMipmapsActive} (budget {QualitySettings.streamingMipmapsMemoryBudget} MB)");
+            Log($"texmem: streaming (P12): {Texture.streamingTextureCount} textures stream, {Texture.streamingTextureLoadingCount} loading; texture memory now {Texture.currentTextureMemory / 1048576} MB, " +
+                $"desired {Texture.desiredTextureMemory / 1048576} MB, target {Texture.targetTextureMemory / 1048576} MB, total (every level) {Texture.totalTextureMemory / 1048576} MB, not streaming {Texture.nonStreamingTextureMemory / 1048576} MB");
             var (used, ready, capacity) = Stealth.Level.ShapeLibrary.SlotStats();
             Log($"texmem: model map slices shown now {Stealth.Level.ShapeMaps.SlicesInUse()}; slots {used} used, {ready} loaded, arrays of {capacity} (library {(Shader.GetGlobalTexture("_ShapeNormals") is Texture2DArray arr ? arr.depth : 0)} deep)");
             var all = Resources.FindObjectsOfTypeAll<Texture>().Select(t => (t, bytes: Profiler.GetRuntimeMemorySizeLong(t))).ToList();
@@ -44,7 +49,8 @@ namespace Stealth.Game
             foreach (var (m, bytes) in meshes.OrderByDescending(x => x.bytes).Take(25))
                 Log($"texmem: mesh {bytes / 1048576.0:0.0} MB '{m.name}' {m.vertexCount} verts{(m.isReadable ? " readable" : "")}{(m.hideFlags != HideFlags.None ? " flags " + m.hideFlags : "")}");
             foreach (var (t, bytes) in all.OrderByDescending(x => x.bytes).Take(40))
-                Log($"texmem: {bytes / 1048576.0:0.0} MB {t.GetType().Name} '{t.name}' {t.width}x{t.height} mips {t.mipmapCount}{(t is Texture2D d && d.streamingMipmaps ? " streams" : "")}");
+                Log($"texmem: {bytes / 1048576.0:0.0} MB {t.GetType().Name} '{t.name}' {t.width}x{t.height} mips {t.mipmapCount}{(t is Texture2D d && d.streamingMipmaps ? $" streams, level {d.loadedMipmapLevel} loaded" : "")}");
+            Stealth.Player.GameSettings.TextureSize = ownSize;
         }
     }
 }

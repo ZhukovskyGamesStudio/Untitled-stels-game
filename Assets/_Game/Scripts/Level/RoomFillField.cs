@@ -40,12 +40,14 @@ namespace Stealth.Level
             var layout = ActiveLevel.Layout;
             if (layout != m_Layout) Adopt(layout);
             if (m_Grid == null || now < m_Next) return;
+            // (looked at ten times a second, changed or not: the sum walks every lamp of the house and found its room in
+            // the plan every frame while nothing changed — the timer was set only after a change)
+            m_Next = now + 0.1f;
             Sum(m_Layout, m_Rooms);
             bool changed = false;
             for (int i = 0; i < m_Rooms.Length && !changed; i++)
                 changed = Mathf.Abs(m_Rooms[i].r - m_Baked[i].r) + Mathf.Abs(m_Rooms[i].g - m_Baked[i].g) + Mathf.Abs(m_Rooms[i].b - m_Baked[i].b) > 0.004f;
             if (!changed) return;
-            m_Next = now + 0.1f;
             Array.Copy(m_Rooms, m_Baked, m_Rooms.Length);
             m_Grid.Bake(m_Rooms, m_Cells);
             m_Buffer.SetData(m_Cells);

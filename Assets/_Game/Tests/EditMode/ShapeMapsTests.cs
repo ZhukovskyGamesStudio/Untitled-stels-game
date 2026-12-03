@@ -65,6 +65,14 @@ namespace Stealth.Tests
                 Assert.IsNotNull(mesh);
                 string model = library.Models[library.Slices[i]];
                 string file = AssetDatabase.GetAssetPath(mesh);
+                if (file.Contains("/Merged/"))
+                {
+                    // a prefab's parts merged into one mesh (AssetBuilder.Merge): named after the model whose maps it shows
+                    StringAssert.StartsWith($"{model}@", Path.GetFileName(file), $"{mesh.name}: another model's maps");
+                    Assert.AreEqual(1, library.Channels[i], $"{mesh.name}: a merged mesh keeps the maps' UVs in its second set");
+                    Assert.AreEqual(mesh.vertexCount, mesh.uv2.Length, $"{mesh.name}: no UV set of the maps");
+                    continue;
+                }
                 StringAssert.EndsWith($"/{model}.fbx", file, $"{mesh.name}: another model's maps");
                 // (a style's own furniture has the base model's file name and is another model: the base model's maps
                 // must not land on its UVs)
@@ -95,20 +103,20 @@ namespace Stealth.Tests
             renderer.sharedMaterials = new[] { surface, other };
             filter.sharedMesh = baked;
             var block = new MaterialPropertyBlock();
-            int sliceId = Shader.PropertyToID("_ShapeSlice");
             ShapeMaps.Tag(renderer, library);
             Assert.AreEqual(library.SliceOf(baked), ShapeMaps.SliceOf(renderer));
+            // (2026-12-01: the renderer's own number, not a property block — a block took it out of the SRP Batcher)
+            uint told = renderer.GetShaderUserValue();
+            Assert.AreEqual(ShapeLibrary.SlotFor(library.SliceOf(baked)) + 1, (int)(told & 0xFFFF), "its slot (+ 1: zero is nobody's) travels in the renderer's value while it is drawn alone");
+            Assert.AreEqual(0u, (told >> 18) & 1u, "not merged");
             renderer.GetPropertyBlock(block, 0);
-            Assert.AreEqual(library.SliceOf(baked) + 1, (int)block.GetFloat(sliceId), "its slice (+ 1: zero is nobody's) travels in the block of the material that reads it while it is drawn alone");
-            renderer.GetPropertyBlock(block, 1);
-            Assert.IsTrue(block.isEmpty, "a material that does not read the maps is told nothing");
+            Assert.IsTrue(block.isEmpty, "no property block: it would take the part out of the batcher");
             Assert.IsFalse(MeshBatcher.DrawsItself(renderer), "the renderer's own block is not ours to take: it is the sign of a part that draws itself");
             var plain = new Mesh { vertices = new[] { Vector3.zero, Vector3.right, Vector3.up }, triangles = new[] { 0, 1, 2 } };
             filter.sharedMesh = plain;                           // (the style changed: another variant of the model, without maps)
             ShapeMaps.Tag(renderer, library);
             Assert.AreEqual(-1, ShapeMaps.SliceOf(renderer));
-            renderer.GetPropertyBlock(block, 0);
-            Assert.IsTrue(block.isEmpty, "the maps of the model it showed before were left on it");
+            Assert.AreEqual(0u, renderer.GetShaderUserValue(), "the maps of the model it showed before were left on it");
             go.name = "EyeScreen";
             filter.sharedMesh = baked;
             ShapeMaps.Tag(renderer, library);
@@ -140,8 +148,9 @@ namespace Stealth.Tests
             Assert.IsFalse(MeshBatcher.CanMerge(renderer, out _), "a part that moves was merged into the room: it would stand still while the real one moves unseen");
             ShapeMaps.Tag(renderer, library);                    // (the style is applied again)
             Assert.IsFalse(MeshBatcher.CanMerge(renderer, out _), "…after its maps were named again");
-            renderer.GetPropertyBlock(block, 0);
-            Assert.AreEqual(1f, block.GetFloat("_StorageMoving"), "the material's block stands in place of the renderer's: what that one said is carried along");
+            renderer.GetPropertyBlock(block);
+            Assert.AreEqual(1f, block.GetFloat("_StorageMoving"), "the renderer's own block is left as it was");
+            Assert.AreNotEqual(0u, renderer.GetShaderUserValue(), "…and the maps are named beside it");
             Object.DestroyImmediate(go);
             Object.DestroyImmediate(surface);
         }
@@ -210,6 +219,24 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheRenderersNumberCarriesSlotUvSetAndMerge()
+        {
+            // (ShapeMaps.Pack, read in SurfaceVertex: slot + 1 in bits 0–15, the UV set in 16–17, merged in 18)
+            uint v = ShapeMaps.Pack(37, 2, false);
+            Assert.AreEqual(37u, v & 0xFFFF);
+            Assert.AreEqual(2u, (v >> 16) & 3u, "a part whose maps lie over its third UV set");
+            Assert.AreEqual(0u, (v >> 18) & 1u);
+            Assert.AreEqual(0u, ShapeMaps.Pack(0, 0, false), "nothing: the material's own values");
+            var go = new GameObject("Batch");
+            go.AddComponent<MeshFilter>();
+            var r = go.AddComponent<MeshRenderer>();
+            ShapeMaps.MarkMerged(r);
+            Assert.AreEqual(1u, (r.GetShaderUserValue() >> 18) & 1u, "a merged mesh says its vertices name the maps");
+            Assert.IsFalse(MeshBatcher.DrawsItself(r), "no property block: the batcher takes it");
+            Object.DestroyImmediate(go);
+        }
+
+        [Test]
         public void TheSurfaceShaderReadsThem()
         {
             var shader = Shader.Find("Stealth/Surface");
@@ -220,7 +247,8 @@ namespace Stealth.Tests
             // (drawers and stall doors wore the acoustic panel's relief)
             Assert.AreEqual(0f, material.GetFloat("_ShapeSlice"), "a model without maps of its own is shaded as before");
             string code = System.IO.File.ReadAllText("Assets/_Game/Art/Shaders/SurfaceForward.hlsl");
-            StringAssert.Contains("_ShapeSlice) : 0.0) - 1.0", code, "the shader no longer reads the number as the slice + 1");
+            StringAssert.Contains("shapeSlice) : 0.0) - 1.0", code, "the shader no longer reads the number as the slice + 1");
+            StringAssert.Contains("unity_RendererUserValue", code, "the renderer's own value (ShapeMaps.Pack) is not read");
             foreach (var path in AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Game" }).Select(AssetDatabase.GUIDToAssetPath))
             {
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);

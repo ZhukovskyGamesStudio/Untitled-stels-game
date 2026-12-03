@@ -551,8 +551,8 @@ namespace Stealth.EditorTools
             var steps = Steps(); // (run without -quit: it leaves by itself)
             EditorApplication.update += () =>
             {
-                try { if (!steps.MoveNext()) EditorApplication.Exit(0); }
-                catch (System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+                try { if (!steps.MoveNext()) BatchExit.Quit(0); }
+                catch (System.Exception e) { Debug.LogException(e); BatchExit.Quit(1); }
             };
         }
     }

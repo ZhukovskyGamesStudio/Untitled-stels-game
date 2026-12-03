@@ -81,6 +81,18 @@ namespace Stealth.EditorTools
                         slices.Add(i);
                         channels.Add(channel);
                     }
+            // the meshes merged of a prefab's parts (AssetBuilder.Merge): <model>@<part>.asset shows that model's maps in its second set
+            if (Directory.Exists(MergedDir))
+                foreach (string file in Directory.GetFiles(MergedDir, "*@*.asset").Select(f => f.Replace('\\', '/')).OrderBy(f => f, System.StringComparer.Ordinal))
+                {
+                    string model = Path.GetFileName(file);
+                    int i = System.Array.IndexOf(models, model.Substring(0, model.IndexOf('@')));
+                    var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(file);
+                    if (i < 0 || mesh == null) continue;
+                    meshes.Add(mesh);
+                    slices.Add(i);
+                    channels.Add(1);
+                }
             if (spare > 0) Debug.Log($"[Builder] {spare} of {meshes.Count} baked meshes carry their maps' UVs as the third set");
             if (!s_Shapes.Models.SequenceEqual(models) || !s_Shapes.HighRes.SequenceEqual(highRes) || s_Shapes.NeutralNormal != neutralNormal || s_Shapes.NeutralMask != neutralMask
                 || !s_Shapes.Meshes.SequenceEqual(meshes) || !s_Shapes.Slices.SequenceEqual(slices) || !s_Shapes.Channels.SequenceEqual(channels))
@@ -92,6 +104,7 @@ namespace Stealth.EditorTools
                 s_Shapes.Meshes = meshes.ToArray();
                 s_Shapes.Slices = slices.ToArray();
                 s_Shapes.Channels = channels.ToArray();
+                s_Shapes.Forget();
                 EditorUtility.SetDirty(s_Shapes);
             }
             // the styles' dressing tells every renderer the slice of the mesh it shows

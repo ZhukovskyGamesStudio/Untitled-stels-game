@@ -15,6 +15,9 @@ namespace Stealth.Player
         /// <summary>The detail levels skipped from the top (0: the full picture).</summary>
         public static int Skip(TextureSize s) => (int)s;
 
+        /// <summary>The mipmap streaming budget (MB) at a texture size, from the one at Full: halved per level skipped.</summary>
+        public static int Budget(TextureSize s, int full) => System.Math.Max(64, full >> Skip(s));
+
         public static TextureSize Clamp(int v) => v < 0 || v > 2 ? Default : (TextureSize)v;
 
         /// <summary>The next choice of the menu's button: full → half → quarter → full.</summary>

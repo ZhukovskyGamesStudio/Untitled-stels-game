@@ -68,12 +68,12 @@ namespace Stealth.EditorTools
             try
             {
                 BuildAll(Environment.GetCommandLineArgs().Contains("-force"));
-                EditorApplication.Exit(0);
+                BatchExit.Quit(0);
             }
             catch (Exception e)
             {
                 Debug.LogException(e);
-                EditorApplication.Exit(1);
+                BatchExit.Quit(1);
             }
         }
 
@@ -93,6 +93,7 @@ namespace Stealth.EditorTools
                 ConfigureModelImport(); Step("model import");
                 BuildConfigs(); Step("configs");
                 BuildMaterials(); Step("materials");
+                StreamTextures(); Step("mipmap streaming");
                 BuildLighting(); Step("lighting");
                 BuildStyles(); Step("styles (humans, wardrobe)");
                 BuildSprites(); Step("sprites");

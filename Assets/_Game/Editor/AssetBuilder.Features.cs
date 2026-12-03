@@ -137,6 +137,7 @@ namespace Stealth.EditorTools
             root.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
             float h = LevelMetrics.DoorHeight - 0.02f, w = LevelMetrics.ClearWidth(LevelMetrics.VaultDoorWidth), wall = LevelMetrics.WallThickness;
             var door = root.AddComponent<AutoDoor>();
+            LockLooks(door);
             door.Width = w;
             // the steel ring through the wall: a collar on the corridor's face, the sleeve lining the bore, rivets
             var frame = Model("vault_frame");
@@ -309,6 +310,7 @@ namespace Stealth.EditorTools
             float clear = LevelMetrics.ClearWidth(LevelMetrics.DoorWidth), height = LevelMetrics.DoorHeight, wall = LevelMetrics.WallThickness;
             const float lining = 0.06f, proud = 0.02f, casing = 0.12f, casingDepth = 0.03f;
             var door = root.AddComponent<AutoDoor>();
+            LockLooks(door);
             door.Width = clear;
             // the frame: a lining on the reveals (2 cm proud of both faces) and casings on both faces, all over the wall's cut edge
             var steel = M("Metal");

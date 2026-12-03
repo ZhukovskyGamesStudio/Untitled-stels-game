@@ -256,6 +256,33 @@ namespace Stealth.Game
             Application.targetFrameRate = 144;
         }
 
+        /// <summary>The renderer features a perf run goes without (-perfoff normals / feature:Name,…): off in the renderer's data for this run.</summary>
+        static void FeaturesOff(string off)
+        {
+            string priming = Arg("-depthpriming");
+            if (!off.Contains("normals") && !off.Contains("feature:") && priming == null) return;
+            var asset = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            var field = typeof(UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset).GetField("m_RendererDataList",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var data = asset != null && field != null ? field.GetValue(asset) as UnityEngine.Rendering.Universal.ScriptableRendererData[] : null;
+            if (data == null || data.Length == 0) return;
+            // (-depthpriming auto|forced: the picture's pass shades only the pixels the depth prepass left in front)
+            if (priming != null && data[0] is UnityEngine.Rendering.Universal.UniversalRendererData urp
+                && System.Enum.TryParse<UnityEngine.Rendering.Universal.DepthPrimingMode>(priming, true, out var mode))
+            {
+                urp.depthPrimingMode = mode;
+                Debug.Log($"[AUTOTEST] depth priming {urp.depthPrimingMode}");
+            }
+            foreach (var f in data[0].rendererFeatures)
+            {
+                if (f == null || !f.isActive) continue;
+                bool normals = f.name is "ScreenSpaceAmbientOcclusion" or "ScreenBounce" or "ScreenSpaceReflection";
+                if (!(normals && off.Contains("normals")) && !off.Contains("feature:" + f.name)) continue;
+                f.SetActive(false);
+                Debug.Log($"[AUTOTEST] perfoff: renderer feature {f.name} off");
+            }
+        }
+
         /// <summary>The things the perf scenario switches off one at a time (each returns how to switch it back on).</summary>
         static System.Collections.Generic.IEnumerable<(string, System.Func<System.Action>)> PerfToggles()
         {

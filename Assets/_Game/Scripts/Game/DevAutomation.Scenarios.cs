@@ -42,6 +42,8 @@ namespace Stealth.Game
             m_Scenarios["darkbox"] = DarkBoxScenario;
             m_Scenarios["leaks"] = LeaksScenario;
             m_Scenarios["bench"] = BenchScenario;
+            m_Scenarios["frame"] = FrameScenario;
+            m_Scenarios["isolate"] = IsolateScenario;
             m_Scenarios["runthrough"] = RunThroughScenario;
             m_Scenarios["newbots"] = NewBotsScenario;
             m_Scenarios["fog"] = FogScenario;

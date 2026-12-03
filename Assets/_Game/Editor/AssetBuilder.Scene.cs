@@ -317,9 +317,41 @@ namespace Stealth.EditorTools
             if ((options & BuildOptions.Development) == 0 && File.Exists("Builds/Windows/dev_build_stamp.txt")) File.Delete("Builds/Windows/dev_build_stamp.txt");
             // no Unity splash: the game opens with the studio's own (StudioSplash, over the menu)
             if (PlayerSettings.SplashScreen.show) { PlayerSettings.SplashScreen.show = false; PlayerSettings.SplashScreen.showUnityLogo = false; }
-            // no graphics jobs: with them the player crashed now and then at a level's start inside the engine
-            // (ShaderRuntime::Variants::ShaderVariantMonitor::FrameFinished, a race with the worker threads uploading new shader variants)
-            if (PlayerSettings.graphicsJobs) PlayerSettings.graphicsJobs = false;
+            // native graphics jobs (DX11): the draw setup leaves the main thread — 2026-12-03 bench, where the CPU is the limit,
+            // main 6.2 → 4.9 ms (whole house, lamps off), 4.5 → 4.1 ms (a room). They were off from A36 to A100: the player crashed now
+            // and then at a level's start (ShaderRuntime::Variants::ShaderVariantMonitor::FrameFinished, a race with the workers
+            // uploading new shader variants); a soak of 60 house starts on Unity 6.6 did not crash. Split jobs (what DX12 runs) made
+            // the GPU ~1 ms slower. A measurement build — GFXJOBS=off|split|native|legacy, P34 — gets its own and puts the default back.
+            var jobs = System.Environment.GetEnvironmentVariable("GFXJOBS");
+            bool off = string.Equals(jobs, "off", System.StringComparison.OrdinalIgnoreCase);
+            GraphicsJobMode mode = GraphicsJobMode.Native;
+            bool trial = off || !string.IsNullOrEmpty(jobs) && System.Enum.TryParse(jobs, true, out mode) && System.Enum.IsDefined(typeof(GraphicsJobMode), mode);
+            if (!trial) mode = GraphicsJobMode.Native;
+            if (PlayerSettings.graphicsJobs != !off) PlayerSettings.graphicsJobs = !off;
+            if (!off && PlayerSettings.graphicsJobMode != mode) PlayerSettings.graphicsJobMode = mode;
+            Debug.Log(off ? "[Builder] graphics jobs off (a measurement build)" : $"[Builder] graphics jobs on, {PlayerSettings.graphicsJobMode}{(trial ? " (a measurement build)" : "")}");
+            // IL2CPP=1: a measurement build on IL2CPP instead of Mono (2026-12-02: URP's frame setup and our scripts are C#,
+            // ~4 ms of the main thread), the setting put back afterwards
+            var standalone = UnityEditor.Build.NamedBuildTarget.Standalone;
+            var backend = PlayerSettings.GetScriptingBackend(standalone);
+            bool il2cpp = System.Environment.GetEnvironmentVariable("IL2CPP") == "1";
+            if (il2cpp)
+            {
+                PlayerSettings.SetScriptingBackend(standalone, ScriptingImplementation.IL2CPP);
+                Debug.Log("[Builder] IL2CPP (a measurement build)");
+            }
+            try { return BuildPlayerWithSettings(options); }
+            // (saved now: a batch run ends without Unity's teardown, which used to save the project settings — BatchExit)
+            finally
+            {
+                if (trial) { PlayerSettings.graphicsJobs = true; PlayerSettings.graphicsJobMode = GraphicsJobMode.Native; }
+                if (il2cpp) PlayerSettings.SetScriptingBackend(standalone, backend);
+                AssetDatabase.SaveAssets(); // (the default jobs setting lands in ProjectSettings too)
+            }
+        }
+
+        static bool BuildPlayerWithSettings(BuildOptions options)
+        {
             SetAppIcon();
             // the content the player loads on demand (P27): built first, carried in by ContentIntoPlayer
             if (!ContentBuild.Build()) { Debug.LogError("[Builder] the content build failed: no player"); return false; }
@@ -344,7 +376,7 @@ namespace Stealth.EditorTools
             bool ok = false;
             try { ok = BuildPlayerWindows(System.Environment.GetEnvironmentVariable("DEV") == "1" ? BuildOptions.Development : BuildOptions.None); } // (as the menu's)
             catch (System.Exception e) { Debug.LogException(e); }
-            EditorApplication.Exit(ok ? 0 : 1);
+            BatchExit.Quit(ok ? 0 : 1);
         }
     }
 }

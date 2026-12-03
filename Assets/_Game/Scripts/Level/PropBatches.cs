@@ -34,16 +34,23 @@ namespace Stealth.Level
 
         /// <summary>Renderers drawn merged / merged renderers drawing them.</summary>
         public static int Merged => s_Hidden.Count;
+
+        /// <summary>The originals the merge hid (their batch draws and casts for them).</summary>
+        static readonly HashSet<Renderer> s_HiddenSet = new();
+
+        /// <summary>Whether the merge took this renderer's place (it neither draws nor casts itself).</summary>
+        public static bool IsMerged(Renderer r) => s_HiddenSet.Contains(r);
         public static int Renderers => s_Batches.Count;
 
         /// <summary>Names of the house's pieces (children of the level root, <see cref="LevelBuilder"/>) that never change once built.</summary>
-        static readonly string[] ShellNames = { "Wall", "Floor", "Slab", "Roof", "Fence", "OutsideGround", "Window", "VentFrame", "SqueezeFrame", "ExitSign", "Light_", "ElectricPanel", "Breach", "Hole" };
+        static readonly string[] ShellNames = { "Wall", "Floor", "Slab", "Deck", "CeilingBoard", "Roof", "Fence", "OutsideGround", "Window", "VentFrame", "SqueezeFrame", "ExitSign", "Light_", "ElectricPanel", "Breach", "Hole" };
 
         /// <summary>The floor slabs and the roof: merged in groups of their own (this added to the storey of the key).</summary>
         const int SlabGroup = 1000;
 
         static bool IsSlabName(string name) =>
             name.StartsWith("Floor", System.StringComparison.Ordinal) || name.StartsWith("Slab", System.StringComparison.Ordinal)
+            || name.StartsWith("Deck", System.StringComparison.Ordinal) || name.StartsWith("CeilingBoard", System.StringComparison.Ordinal) // (over the ducts: 2026-12-01, ≈200 pieces drew and cast one by one)
             || name.StartsWith("Roof", System.StringComparison.Ordinal);
 
         static bool IsShellName(string name)
@@ -87,13 +94,21 @@ namespace Stealth.Level
             Version++;
             s_RoomBatches.Clear();
             ShapeMaps.Prune();                                 // (the parts of a house taken down)
+            ShadowCache.Prune();
+            MeshBatcher.PruneApart();
             foreach (var r in s_Hidden)
                 if (r != null) r.forceRenderingOff = false;
             foreach (var go in s_Batches)
-                if (go != null) Object.Destroy(go);
+                if (go != null)
+                {
+                    if (go.layer == ShadowCache.Layer && go.TryGetComponent<MeshRenderer>(out var shadow)) ShadowCache.Remove(shadow);
+                    Object.Destroy(go);
+                }
             foreach (var m in s_Meshes)
                 if (m != null) Object.Destroy(m);
             s_Hidden.Clear();
+            s_HiddenSet.Clear();
+            ShadowRests.StirAll();
             s_Batches.Clear();
             s_Meshes.Clear();
         }
@@ -164,18 +179,29 @@ namespace Stealth.Level
             }
             var baked = batcher.Bake();
             foreach (var b in baked) s_Meshes.Add(b.Mesh);
+            // their shadows: one mesh a group, one draw in a lamp's shadow view instead of one a material (MeshBatcher.BakeShadows)
+            var absorbed = new bool[baked.Count];
+            var shadows = VisualStyles.Config != null && VisualStyles.Config.ShadowCaster != null && !Stealth.Game.DevFlags.NoShadowProxies
+                ? MeshBatcher.BakeShadows(baked, absorbed) : new List<(Vector3Int, Mesh, bool)>();
+            foreach (var (_, m, _) in shadows) s_Meshes.Add(m);
             int first = s_Batches.Count;
             MeshBatcher.Spawn(baked, holder, root, "Props", s_Batches);
             for (int i = 0; i < baked.Count; i++)
                 if (baked[i].Chunk.z == RoomGroup && s_Batches[first + i].TryGetComponent<MeshRenderer>(out var drawn)) s_RoomBatches.Add((baked[i].Chunk.x, drawn));
+            var made = new List<(Vector3Int chunk, MeshRenderer renderer)>();
+            MeshBatcher.SpawnShadows(shadows, baked, absorbed, s_Batches.GetRange(first, baked.Count), holder, VisualStyles.Config?.ShadowCaster, VisualStyles.Config?.ShadowCasterTwoSided, root, "Props", s_Batches, made);
+            foreach (var (chunk, r) in made)
+                if (chunk.z == RoomGroup) s_RoomBatches.Add((chunk.x, r)); // (hidden with its room: RoomCulling)
             foreach (var r in merged)
             {
                 if (r == null) continue;
                 r.forceRenderingOff = true;
                 s_Hidden.Add(r);
+                s_HiddenSet.Add(r);
             }
             Version++;
             Complete = true;
+            ShadowRests.StirAll(); // (the merged originals no longer cast from the cache: their batches do)
         }
     }
 }

@@ -60,7 +60,7 @@ namespace Stealth.EditorTools
                 Debug.Log($"[Builder] Humans built in {watch.Elapsed.TotalSeconds:F1} s");
             }
             catch (System.Exception e) { Debug.LogException(e); code = 1; }
-            EditorApplication.Exit(code);
+            BatchExit.Quit(code);
         }
 
         /// <summary>The players' rigged humans, one per department (human.py <c>-- … backend</c> etc.), in PlayerLooks.Department order.</summary>

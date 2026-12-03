@@ -11,7 +11,7 @@ namespace Stealth.Items
     /// children named <c>BodyDrawer{n}</c> / <c>BodyDoor{n}</c>; where they move is worked out from their meshes, so every
     /// model family works. The server keeps which parts are open (<see cref="World"/>, replicated with the house's
     /// opened set) and what loot is hidden behind them; every peer only animates. Moving parts stay out of the merged
-    /// furniture (they carry a property block).
+    /// furniture (<see cref="MeshBatcher.KeepApart"/>).
     /// </summary>
     public class Storage : MonoBehaviour
     {
@@ -33,7 +33,6 @@ namespace Stealth.Items
         public bool Drawers { get; private set; }
         readonly List<Part> m_Parts = new();
         float m_Depth = 0.46f;  // inside, front to back (from the whole piece's bounds)
-        static readonly int MovingId = Shader.PropertyToID("_StorageMoving");
 
         sealed class Part
         {
@@ -85,7 +84,6 @@ namespace Stealth.Items
             var body = WorldBounds(transform);
             var fwd = transform.forward;
             m_Depth = Mathf.Max(0.1f, Mathf.Abs(body.size.x * fwd.x) + Mathf.Abs(body.size.z * fwd.z) - 0.06f);
-            var block = new MaterialPropertyBlock();
             var closed = new List<Bounds>();
             foreach (var p in m_Parts) closed.Add(WorldBounds(p.T, panelOnly: !Drawers)); // (a drawer's box may ride on its front: all of it)
             var rightHinged = StorageMath.RightHinged(closed, transform.right);
@@ -100,28 +98,40 @@ namespace Stealth.Items
                 p.Tween = default;
                 p.Ajar = default;
                 p.Posed = false;
-                foreach (var r in p.T.GetComponentsInChildren<Renderer>(true))
-                {
-                    r.GetPropertyBlock(block);
-                    block.SetFloat(MovingId, 1f); // a property block keeps the part out of the merged furniture: it moves
-                    r.SetPropertyBlock(block);
-                }
+                m_SeenVersion = -1; // (pose it again)
+                // (it moves: never merged into the room's furniture — and no property block, which would take it out of the SRP Batcher)
+                foreach (var r in p.T.GetComponentsInChildren<Renderer>(true)) MeshBatcher.KeepApart(r);
             }
         }
+
+        IWorldState m_SeenState;
+        int m_SeenVersion = -1;
+        bool m_Moving;
 
         void Update()
         {
             if (Index < 0) return;
+            // nothing opened or shut since, and nothing still on its way: a frame with nothing to do (~190 pieces a house)
+            var state = World.State;
+            int version = state.OpenedVersion;
+            if (!m_Moving && version == m_SeenVersion && state == m_SeenState) return;
+            m_SeenState = state;
+            m_SeenVersion = version;
+            m_Moving = false;
             for (int i = 0; i < m_Parts.Count; i++)
             {
                 var p = m_Parts[i];
                 float was = p.Tween.Value, wasAjar = p.Ajar.Value;
-                var move = p.Tween.Step(World.IsOpened(OpenKeys.Storage(Index, i)), Time.deltaTime, StorageMath.OpenSeconds);
+                bool open = World.IsOpened(OpenKeys.Storage(Index, i)), ajar = Drawers && World.IsOpened(OpenKeys.Ajar(Index, i));
+                var move = p.Tween.Step(open, Time.deltaTime, StorageMath.OpenSeconds);
                 if (move != OpenMove.None) Sound(p, move == OpenMove.StartedOpening);
-                if (Drawers) p.Ajar.Step(World.IsOpened(OpenKeys.Ajar(Index, i)), Time.deltaTime, StorageMath.OpenSeconds);
+                if (Drawers) p.Ajar.Step(ajar, Time.deltaTime, StorageMath.OpenSeconds);
+                // (still on its way to where the state says: not "at an end" — a frame of no time would stop it at the wrong one)
+                if (p.Tween.Value != (open ? 1f : 0f) || (Drawers && p.Ajar.Value != (ajar ? 1f : 0f))) m_Moving = true;
                 if (p.Posed && p.Tween.Value == was && p.Ajar.Value == wasAjar) continue;
                 p.Posed = true;
                 Pose(p, p.Tween.Smooth, p.Ajar.Smooth);
+                ShadowRests.Stir(this); // (out of the shadow cache while it moves)
             }
         }
 

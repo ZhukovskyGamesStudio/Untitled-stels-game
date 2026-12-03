@@ -44,6 +44,8 @@ namespace Stealth.Level
         /// <summary>A sharp map (1024²) is four medium ones (512²).</summary>
         public const float SharpCost = 4f;
 
+        const int NotLooked = int.MinValue;
+
         struct Entry
         {
             public Light Light;
@@ -53,6 +55,9 @@ namespace Stealth.Level
             public UniversalAdditionalLightData Data;
             /// <summary>A room lamp on medium maps of its own: it may be given sharp ones while it is among the nearest.</summary>
             public bool Sharpable;
+            /// <summary>The plan room the light was last found in, and where it stood then (a lamp does not move: found once).</summary>
+            public int Room;
+            public Vector3 RoomAt;
         }
 
         readonly List<Entry> m_Lights = new();
@@ -73,7 +78,16 @@ namespace Stealth.Level
         /// <summary>The same for a light whose own shadow map is bigger than its kind's (the local player's flashlight: a whole 1024² one).</summary>
         static float CostOf(Light l) =>
             l.type != LightType.Point && l.TryGetComponent<UniversalAdditionalLightData>(out var data) && !data.usePipelineSettings
-            && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierHigh ? 1f : Cost(l.type, l.range);
+            && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierHigh ? 1f
+            : Cost(l.type == LightType.Spot && l.spotAngle >= WideSpot ? LightType.Point : l.type, l.range);
+
+        /// <summary>
+        /// A spot this wide (degrees: the room lamp shining down, IlluminationSettings.RoomLampCone) costs as a point light:
+        /// the shadow work is per caster its views see, not per map, and one wide view sees about as much as a point
+        /// light's six together (2026-12-01, bench: counted by their one map each, ~30 lamps took shadows — 20–30 thousand
+        /// casters, frames 19–28 ms against the point lamps' 12–15).
+        /// </summary>
+        public const float WideSpot = 120f;
 
         /// <summary>Which lights to draw, nearest first, while they fit the budget (pure).</summary>
         public static void Choose(IReadOnlyList<float> costsNearestFirst, float budget, bool[] into, float small = 0f) =>
@@ -131,6 +145,9 @@ namespace Stealth.Level
         // it — without shadows they cost the atlas nothing — so a probe can be taken anywhere in the house, not only near
         // the player (the whole house at load: RoomProbeField.Prime). The player's own view never sees them.
         readonly List<(Light light, LightShadows shadows, int mask)> m_Muted = new();
+
+        // (after everything has moved this frame, before the cameras cull: doors and drawers into the shadow cache or out of it)
+        void LateUpdate() => ShadowRests.Settle(Time.time);
 
         void OnEnable()
         {
@@ -195,14 +212,24 @@ namespace Stealth.Level
 
         void Update()
         {
+            UnityEngine.Profiling.Profiler.BeginSample("LB.Screens");
             LiveScreens.Tick(Time.time); // (the house's screens of static: this runs wherever a house stands)
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("LB.Fill");
             (m_Fill ??= new RoomFillField()).Tick(Time.time); // (and the soft light its lamps leave in their rooms)
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("LB.Scan");
             if (Time.time >= m_NextScan) Scan();
+            UnityEngine.Profiling.Profiler.EndSample();
             var cam = PlayerController.Local != null && PlayerController.Local.Camera != null ? PlayerController.Local.Camera : Camera.main;
             if (cam == null) return;
             var eye = cam.transform.position;
+            UnityEngine.Profiling.Profiler.BeginSample("LB.RoomCulling");
             RoomCulling.Tick(eye, Time.time); // (the furniture of rooms the camera does not see into is not drawn)
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("LB.ProbesPrime");
             bool priming = m_Probes.Prime(Time.time, eye); // (the house's rooms, every frame, until each has a picture)
+            UnityEngine.Profiling.Profiler.EndSample();
             if (Time.time < m_NextSort) return;
             m_NextSort = Time.time + 0.2f;
             ContactShadows.Tick(eye); // (the lamps the picture's contact shadows walk towards)
@@ -219,8 +246,17 @@ namespace Stealth.Level
                 var at = light.transform.position;
                 float d = (at - eye).sqrMagnitude;
                 // (the room on the lamp's own floor; under the ground — basement, sewer — there are no rooms of the plan)
-                if (plan != null && at.y > LevelLayout.Underground && eye.y > LevelLayout.Underground
-                    && !RoomCulling.Shows(plan.RoomAt(new Vector3(at.x, LevelLayout.FloorY(LevelLayout.FloorOf(at.y)) + 0.3f, at.z))?.Id ?? -1)) d += Unseen;
+                if (plan != null && at.y > LevelLayout.Underground && eye.y > LevelLayout.Underground)
+                {
+                    var e = m_Lights[i];
+                    if (e.RoomAt != at || e.Room == NotLooked)
+                    {
+                        e.Room = plan.RoomAt(new Vector3(at.x, LevelLayout.FloorY(LevelLayout.FloorOf(at.y)) + 0.3f, at.z))?.Id ?? -1;
+                        e.RoomAt = at;
+                        m_Lights[i] = e;
+                    }
+                    if (!RoomCulling.Shows(e.Room)) d += Unseen;
+                }
                 m_Order.Add((d, i));
             }
             m_Order.Sort((a, b) => a.distance.CompareTo(b.distance));
@@ -243,7 +279,9 @@ namespace Stealth.Level
                     if (e.Data.additionalLightsShadowResolutionTier != tier) e.Data.additionalLightsShadowResolutionTier = tier;
                 }
             }
+            UnityEngine.Profiling.Profiler.BeginSample("LB.PanelLights");
             PanelLights.Tick(eye); // (the ceiling panels the picture draws as rectangles: those this pass has just left drawn)
+            UnityEngine.Profiling.Profiler.EndSample();
         }
 
         /// <summary>Picks up lights that appeared (robots spawn, doors, lamps) — the ones that cast shadows.</summary>
@@ -259,9 +297,12 @@ namespace Stealth.Level
             {
                 if (l.type == LightType.Directional || l.shadows == LightShadows.None || known.Contains(l)) continue;
                 l.TryGetComponent<UniversalAdditionalLightData>(out var data);
-                bool sharpable = l.type == LightType.Point && l.range >= 4f && data != null && !data.usePipelineSettings
+                if (Stealth.Game.DevFlags.SoftShadows > 0 && data != null) data.softShadowQuality = (SoftShadowQuality)Stealth.Game.DevFlags.SoftShadows; // (perf runs)
+                // (room lamps only — a point light, or the wide spot it may be: IlluminationSettings.RoomLampCone; the
+                // flashlight and the cameras' spots keep their own tiers)
+                bool sharpable = (l.type == LightType.Point || l.type == LightType.Spot && l.spotAngle >= WideSpot && l.GetComponentInParent<RoomLight>() != null) && l.range >= 4f && data != null && !data.usePipelineSettings
                                  && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
-                m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, Cost = CostOf(l), Data = data, Sharpable = sharpable });
+                m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, Cost = CostOf(l), Data = data, Sharpable = sharpable, Room = NotLooked });
             }
         }
     }

@@ -68,13 +68,19 @@ SurfaceVaryings SurfaceVertex(SurfaceAttributes input)
     // that did not reach the draw, a stream the mesh does not have — means no maps (as −1 it was the first model's:
     // drawers and stall doors, parts with a block of their own, wore the acoustic panel's relief in the build). And a
     // vertex names maps only with its sign of two: a stream of ones is not a name either.
-    bool merged = _ShapeInVertices > 0.5;
+    // The renderer's own number (ShapeMaps.Pack: slot + 1 in bits 0–15, the UV set in 16–17, merged in 18) where it has
+    // one — not a property block, which took it out of the SRP Batcher; else the material's own values (tools).
+    uint user = unity_RendererUserValue;
+    bool fromRenderer = user != 0u;
+    float shapeSlice = fromRenderer ? (float)(user & 0xFFFFu) : _ShapeSlice;
+    float shapeUv = fromRenderer ? (float)((user >> 16) & 3u) : _ShapeUv;
+    bool merged = fromRenderer ? ((user >> 18) & 1u) != 0u : _ShapeInVertices > 0.5;
     bool named = !merged || abs(abs(input.shapeId.y) - 2.0) < 0.25;
-    float slice = (named ? (merged ? input.shapeId.x : _ShapeSlice) : 0.0) - 1.0;
+    float slice = (named ? (merged ? input.shapeId.x : shapeSlice) : 0.0) - 1.0;
     float mirrored = merged ? (input.shapeId.y < 0.0 ? -1.0 : 1.0) : unity_WorldTransformParams.w;
     // (the mesh's second UV set, or its third where the part came with a spare one: nothing here is lightmapped; a
     // merged mesh always carries them as its second)
-    float2 own = !merged && _ShapeUv > 1.5 ? input.lit.dynamicLightmapUV : input.lit.staticLightmapUV;
+    float2 own = !merged && shapeUv > 1.5 ? input.lit.dynamicLightmapUV : input.lit.staticLightmapUV;
     o.shape = float4(own, slice, mirrored);
     return o;
 }

@@ -253,28 +253,39 @@ namespace Stealth.UI
             bool driveScene = gm.DriveUntil > 0; // the drive on to the next house speaks for itself
             bool hideHud = driveScene || gm.Picking; // (the start screen has its own)
             if (ContentGroup != null) ContentGroup.alpha = Mathf.MoveTowards(ContentGroup.alpha, hideHud ? 0f : 1f, Time.deltaTime * 2.5f);
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.ContextHints");
             var context = BuildContext(gm, me);
             CurrentReticle = driveScene ? Reticle.Hidden : ReticleRules.Choose(context);
             HintRules.Collect(context, m_Hints);
+            UnityEngine.Profiling.Profiler.EndSample();
             if (driveScene) m_Hints.Clear();
             CurrentPrompt = m_Hints.Count > 0 ? new Prompt(1, "", string.Join(" · ", m_Hints)) : default;
 
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.Overlays");
             ShowOverlays(gm, me, now);
             ShowHatch(gm, me);
             ShowRouteCountdown(gm);
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.DetectionIcons");
             ShowDetection(me, now);
             ShowRobotIcons(me);
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.ReticleBars");
             ShowReticle();
             ShowHints();
             ShowStamina(me);
             ShowNoise(me, now);
             ShowVisibility(me, now);
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.QuotaHealthSlots");
             ShowQuota(gm, now);
             ShowHatchMarker(gm, me);
             ShowHealth(me);
             ShowHackSlots(gm, me);
             ShowTopLeft(gm);
+            UnityEngine.Profiling.Profiler.EndSample();
             if (TiredArms != null) Ui.Show(TiredArms, me.TiredArms && !me.Downed && gm.Phase == RunPhase.Playing);
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.ClockTeamMaps");
             ShowHouseClock(gm);
             ShowEntryBanner(gm);
             ShowHouseStats(gm);
@@ -282,9 +293,12 @@ namespace Stealth.UI
             ShowCallouts(gm, me, now);
             ShowMaps(gm, me);
             ShowBannerLine(now);
+            UnityEngine.Profiling.Profiler.EndSample();
             Ui.Show(RunOver, gm.Phase == RunPhase.Failed);
             if (gm.Phase == RunPhase.Failed) RunOverTotal.text = Loc.F("hud.run_total", gm.RunTotal);
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.NameTheKeys");
             NameTheKeys();
+            UnityEngine.Profiling.Profiler.EndSample();
         }
 
         // ------------------------------------------------------------------ the house's clock, its first moment, its titles
@@ -660,7 +674,7 @@ namespace Stealth.UI
         PromptContext BuildContext(GameManager gm, PlayerController me)
         {
             var hover = InventoryUI.Instance != null ? InventoryUI.Instance.Hover : null;
-            var inventory = me.GetComponent<PlayerInventory>();
+            var inventory = me.Inventory;
             var terminal = me.UsingTerminal;
             var view = me.TerminalView;
             return new PromptContext
@@ -936,6 +950,7 @@ namespace Stealth.UI
             {
                 // the start of the run: the car comes with a full tank and the first drive costs nothing — no quota yet
                 if (HouseLabel.text != Loc.T("hud.sewer")) HouseLabel.text = Loc.T("hud.sewer");
+                m_TitleKey = int.MinValue; // (the house title is written again when it comes back)
                 Ui.Show(QuotaLabel, false);
                 QuotaBar.Set(1f, UiPalette.MarkGreen);
                 m_FuelTicks.Clear();
@@ -947,9 +962,19 @@ namespace Stealth.UI
             }
             Ui.Show(QuotaLabel, true);
             var layout = ActiveLevel.Layout;
-            string house = InTheSewer(gm) || layout == null ? Loc.T("hud.sewer") : HouseKinds.Title(gm.Level.Seed, layout.Kind);
-            if (HouseLabel.text != house) HouseLabel.text = house;
-            Ui.Set(QuotaLabel, $"{collected} / {quota}", met ? UiPalette.Good : UiPalette.Ink);
+            // (the title and the count made anew only when they change: a made-up company's name — a generator, three
+            // lists split, two formats — and the count's string were built every frame)
+            bool sewer = InTheSewer(gm) || layout == null;
+            int titleKey = System.HashCode.Combine(sewer, sewer ? 0 : gm.Level.Seed, sewer ? 0 : (int)layout.Kind, Loc.Version);
+            if (titleKey != m_TitleKey)
+            {
+                m_TitleKey = titleKey;
+                string house = sewer ? Loc.T("hud.sewer") : HouseKinds.Title(gm.Level.Seed, layout.Kind);
+                if (HouseLabel.text != house) HouseLabel.text = house;
+            }
+            int countKey = System.HashCode.Combine(collected, quota);
+            if (countKey != m_CountKey) { m_CountKey = countKey; m_CountText = $"{collected} / {quota}"; }
+            Ui.Set(QuotaLabel, m_CountText, met ? UiPalette.Good : UiPalette.Ink);
             // (the ways' prices change only with the house, the lane and the engine: not worked out every frame)
             int costKey = System.HashCode.Combine(gm.Level.Index, gm.Level.Lane, gm.Level.RunSeed, quota, gm.Quota, gm.Upgrades.Level(Vehicles.CarUpgrade.Engine));
             if (costKey != m_CostKey) { m_CostKey = costKey; gm.RouteCosts(m_Costs); }
@@ -969,6 +994,8 @@ namespace Stealth.UI
         }
 
         readonly List<int> m_Costs = new();
+        int m_TitleKey = int.MinValue, m_CountKey = int.MinValue;
+        string m_CountText = "";
         int m_CostKey;
         readonly List<(float at, bool reached, bool target)> m_FuelTicks = new();
         UiPool<Image> m_TickPool;

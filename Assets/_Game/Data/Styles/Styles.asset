@@ -48,6 +48,9 @@ MonoBehaviour:
   - {fileID: 2100000, guid: aa482b4ff8dea2d4e9458dac415e9bc3, type: 2}
   - {fileID: 2100000, guid: 3efb1068d73af5c4794486da4457b0fd, type: 2}
   - {fileID: 2100000, guid: 95231a145a3636a48a8bc5a7d942624c, type: 2}
+  - {fileID: 2100000, guid: 86510a3dfdaeee74193bde94929f9522, type: 2}
+  - {fileID: 2100000, guid: cc4a9d5f29d386a43b71cd848ebbb01f, type: 2}
+  - {fileID: 2100000, guid: 0d2323208be677d4a93dd61766243d75, type: 2}
   - {fileID: 2100000, guid: 6af009b3153f9b54dbf71c468b31113f, type: 2}
   - {fileID: 2100000, guid: 79cee26c1f8a1bb44a83cbd10ca823e7, type: 2}
   - {fileID: 2100000, guid: 50e914f7c0b43244396f2b6129f74bec, type: 2}
@@ -89,6 +92,7 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 8355e004c14024a459da6d2945b56c0c, type: 2}
   - {fileID: 2100000, guid: 8e3a606a9a98aed4abbb8c57e8ecdce7, type: 2}
   - {fileID: 2100000, guid: ebc1ca945c4e3134cbe81440481639c6, type: 2}
+  - {fileID: 2100000, guid: ad435301459f90343b96108b1c51de18, type: 2}
   - {fileID: 2100000, guid: 266473a2c357bed428ba388d491bbc21, type: 2}
   - {fileID: 2100000, guid: 1f64da822e63a0947acfdb1af4651d74, type: 2}
   - {fileID: 2100000, guid: 6ed802482f178784ea4f396732414816, type: 2}
@@ -104,6 +108,8 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 212dfe49d857f7546bd0b859b587f96f, type: 2}
   - {fileID: 2100000, guid: ce455c48ddbe18b43aadac07d829e59c, type: 2}
   - {fileID: 2100000, guid: 8a6ec9d9a3039794fae1317eb9e21b0f, type: 2}
+  - {fileID: 2100000, guid: 7705e6af05862154782e402c04cf5e78, type: 2}
+  - {fileID: 2100000, guid: 368dbb2d08b18b245aeb1ae23b82c920, type: 2}
   - {fileID: 2100000, guid: 8b2d4f0a4b3fb754f8abcbd3accdf4bf, type: 2}
   - {fileID: 2100000, guid: 9bc84c580994d424fb39a653548cb820, type: 2}
   - {fileID: 2100000, guid: 521b01f9bf3145e4d92a2cb16ef247a5, type: 2}
@@ -735,6 +741,8 @@ MonoBehaviour:
     - {fileID: 5888234138113666834, guid: 0d88bc16faac0834f8b26e1c1918d460, type: 3}
   Shapes: {fileID: 11400000, guid: f7c7dc26884363f47b2c6af97601efb2, type: 2}
   Batch: {fileID: 6559135619814449539, guid: 39b3a7336c0138e42adf12e2f77b59eb, type: 3}
+  ShadowCaster: {fileID: 2100000, guid: ed87670821b5aa743b51a9b546d6bfa4, type: 2}
+  ShadowCasterTwoSided: {fileID: 2100000, guid: 8098d100bde11d64e856bca129bd5083, type: 2}
   PlayerHumans:
   - {fileID: 6625126599773820290, guid: 2d857ad7992d9b04b8aaf0b3763f29a2, type: 3}
   - {fileID: 1414531543345954062, guid: 231086dd3e0853c4f9dcea9a5ed8b1e1, type: 3}

@@ -55,6 +55,7 @@ namespace Stealth.Game
                 ChargeTeleport(Collected, fuel); // (what is over the drive's need recharges the red button)
                 m_Run.Deposit(fuel);
                 m_StrandedAt = -1f;
+                m_BurnableAt = 0f;
                 m_ChewFuel += fuel;
             }
             if (Shredder.Busy || m_ChewFuel <= 0) return;
@@ -390,6 +391,31 @@ namespace Stealth.Game
         {
             int cheapest = CheapestCost;
             if (Collected >= cheapest) { m_StrandedAt = -1f; return; }
+            // (counted twice a second, not every frame: a walk over every item, stash and unopened crate — the crates'
+            // contents drawn anew each time — ran every frame while the team was short of fuel; the grace is seconds)
+            if (Time.time >= m_BurnableAt)
+            {
+                m_BurnableAt = Time.time + 0.5f;
+                m_Burnable = BurnableLeft();
+            }
+            if (RunState.CanStillGo(Collected, cheapest, m_Burnable)) { m_StrandedAt = -1f; return; }
+            if (m_StrandedAt < 0f)
+            {
+                m_StrandedAt = Time.time;
+                Banner(Loc.Pack("banner.stranded", Collected, cheapest));
+                return;
+            }
+            if (Time.time - m_StrandedAt < m_Run.Settings.StrandedGrace || !m_Run.Strand()) return;
+            SyncLocation();
+            Banner(Loc.Pack("banner.run_over", RunTotal));
+        }
+
+        float m_BurnableAt;
+        int m_Burnable;
+
+        /// <summary>The fuel the team could still burn: the car's bed, the backpacks, what lies in the house, its stashes and unopened crates.</summary>
+        int BurnableLeft()
+        {
             int burnable = CarHopper.BedFuel(Cargo);
             foreach (var p in PlayerController.All) burnable += CarHopper.BackpackFuel(p.GetComponent<PlayerInventory>());
             foreach (var item in WorldItem.All) if (!ItemCatalog.IsTool(item.Shape)) burnable += item.Value;
@@ -403,16 +429,7 @@ namespace Stealth.Game
                 foreach (int c in house.Crates)
                     if (!IsOpened(OpenKeys.Crate(c)))
                         foreach (var (shape, color) in CrateContents(house, c, Gadgets, HouseLevel.Loot)) burnable += ItemCatalog.Value(shape, color);
-            if (RunState.CanStillGo(Collected, cheapest, burnable)) { m_StrandedAt = -1f; return; }
-            if (m_StrandedAt < 0f)
-            {
-                m_StrandedAt = Time.time;
-                Banner(Loc.Pack("banner.stranded", Collected, cheapest));
-                return;
-            }
-            if (Time.time - m_StrandedAt < m_Run.Settings.StrandedGrace || !m_Run.Strand()) return;
-            SyncLocation();
-            Banner(Loc.Pack("banner.run_over", RunTotal));
+            return burnable;
         }
 
         void DepartServer()

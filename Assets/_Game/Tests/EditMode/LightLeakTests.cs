@@ -36,7 +36,7 @@ namespace Stealth.Tests
                 if (door == null) continue;
                 // the leaves (and a hinged door's jambs and head) cast shadows (the builder's own: from both sides, as the wall does)
                 var parts = new List<Transform> { door.PanelA, door.PanelB, door.Swing, door.SwingB };
-                foreach (var t in prefab.transform) if (((Transform)t).name is "Jamb" or "Head") parts.Add((Transform)t);
+                foreach (var t in prefab.transform) if (((Transform)t).name is "Jamb" or "Head" or "Frame") parts.Add((Transform)t);
                 int blocking = 0;
                 foreach (var part in parts)
                     if (part != null)
@@ -81,7 +81,16 @@ namespace Stealth.Tests
             Assert.AreNotEqual(LightShadows.None, room.Lamp.shadows, "light sent up must be shadowed: it would cross the slab");
             // A shadow-only renderer still writes depth in Forward+: it hid the glowing panels and the ceiling.
             foreach (var r in lamp.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.name == "ShadowAnchor")
+                {
+                    // (the lamp's own speck for the shadow cache: inside the slab, wholly above the ceiling — it hides nothing seen from the room)
+                    float low = r.transform.localPosition.y - r.transform.localScale.y * 0.5f;
+                    Assert.Greater(low, 0.005f, "the shadow anchor pokes out of the ceiling");
+                    continue;
+                }
                 Assert.AreNotEqual(ShadowCastingMode.ShadowsOnly, r.shadowCastingMode, $"{r.name}: invisible geometry hides what is behind it");
+            }
         }
 
         [Test]
@@ -133,6 +142,7 @@ namespace Stealth.Tests
                     Assert.IsTrue(unlitAllowed.Contains(mat.name), $"{mat.name} is unlit: it ignores the lamps");
                     continue;
                 }
+                if (!mat.HasProperty("_EmissionColor")) continue; // (a shader without emission — Stealth/Surface — cannot glow)
                 var e = mat.GetColor("_EmissionColor");
                 float glow = Mathf.Max(e.r, Mathf.Max(e.g, e.b));
                 bool keyword = mat.IsKeywordEnabled("_EMISSION");

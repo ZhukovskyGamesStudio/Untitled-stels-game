@@ -1,5 +1,22 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-8376093121128090379
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e08363abd0d9061489bf997e8a074c47, type: 3}
+  m_Name: ShadowCache
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.ShadowCacheFeature
+  m_Active: 1
+  Merge: {fileID: 2100000, guid: 819d8e287dfdec74eacda7b3fb402591, type: 2}
+  Caster: {fileID: 2100000, guid: ed87670821b5aa743b51a9b546d6bfa4, type: 2}
+  AtlasSize: 8192
+  Cell: 512
 --- !u!114 &-8256586793682030324
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -368,7 +385,8 @@ MonoBehaviour:
   - {fileID: 4345883759522515528}
   - {fileID: -1811608203366865928}
   - {fileID: 6956536029396897054}
-  m_RendererFeatureMap: ad6b866f10d7b46c20f47c6ae54871200b8885769de5eca577c6671bd1acbbbf82def970b8ab72b9e3081d71f619f78e8bcf8507d81b6b1cbc79cbf7c6a87378822f37ef959e6810f81adcab9c76c4410ce4c6b4d00ee29aa1f826190351a26d2ea38ae0ab2f1a2f8da4a1509e824662fa7aa87233220205a376080477c856310cb166710eb66a8d1f7b3996f6ffe9f0934051cbf66abc75488a7af940ae4f3cf86322f6efdfdbe61e8d6853a9948a60l
+  - {fileID: -8376093121128090379}
+  m_RendererFeatureMap: ad6b866f10d7b46c20f47c6ae54871200b8885769de5eca577c6671bd1acbbbf82def970b8ab72b9e3081d71f619f78e8bcf8507d81b6b1cbc79cbf7c6a87378822f37ef959e6810f81adcab9c76c4410ce4c6b4d00ee29aa1f826190351a26d2ea38ae0ab2f1a2f8da4a1509e824662fa7aa87233220205a376080477c856310cb166710eb66a8d1f7b3996f6ffe9f0934051cbf66abc75488a7af940ae4f3cf86322f6efdfdbe61e8d6853a9948a60f534914daf23c28bl
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3

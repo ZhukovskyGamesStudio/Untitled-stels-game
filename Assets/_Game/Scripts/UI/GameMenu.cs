@@ -125,6 +125,8 @@ namespace Stealth.UI
         [Tooltip("How big the textures are read: full, half or a quarter (GameSettings.TextureSize); its label names the current one.")]
         public Button TextureSize;
         public Toggle VSync;
+        [Tooltip("The room lamps' shadows of walls and furniture drawn once and kept (GameSettings.ShadowCache; from the next house).")]
+        public Toggle ShadowCache;
         [Tooltip("The frame rate and the frame's time on screen (GameHUD.FpsLabel)")]
         public Toggle ShowFps;
         public Button Defaults;
@@ -199,6 +201,7 @@ namespace Stealth.UI
             if (Language != null) Language.onClick.AddListener(NextLanguage);
             if (Smoothing != null) Smoothing.onClick.AddListener(() => GameSettings.Smoothing = SmoothingRules.Next(GameSettings.Smoothing));
             if (VSync != null) VSync.onValueChanged.AddListener(v => GameSettings.VSync = v);
+            if (ShadowCache != null) ShadowCache.onValueChanged.AddListener(v => GameSettings.ShadowCache = v);
             if (ShowFps != null) ShowFps.onValueChanged.AddListener(v => GameSettings.ShowFps = v);
             if (Lighting != null) Lighting.onClick.AddListener(() => GameSettings.NewLighting = !GameSettings.NewLighting);
             if (Textures != null) Textures.onClick.AddListener(() => GameSettings.NewTextures = !GameSettings.NewTextures);
@@ -406,6 +409,7 @@ namespace Stealth.UI
             HeadBob.SetIsOnWithoutNotify(GameSettings.HeadBob);
             CrouchToggle.SetIsOnWithoutNotify(GameSettings.CrouchToggle);
             if (VSync != null) VSync.SetIsOnWithoutNotify(GameSettings.VSync);
+            if (ShadowCache != null) ShadowCache.SetIsOnWithoutNotify(GameSettings.ShadowCache);
             if (ShowFps != null) ShowFps.SetIsOnWithoutNotify(GameSettings.ShowFps);
             Volume.SetValueWithoutNotify(GameSettings.MasterVolume);
             Music.SetValueWithoutNotify(GameSettings.MusicVolume);

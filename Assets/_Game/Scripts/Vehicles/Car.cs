@@ -487,19 +487,36 @@ namespace Stealth.Vehicles
             // (their strength as built, without the style's visual scale: LightSource writes that over the light)
             m_HeadlightFull ??= System.Array.ConvertAll(Headlights, l => l == null ? 0f : l.TryGetComponent<Stealth.Level.LightSource>(out var source) ? source.RawIntensity : l.intensity);
             m_HeadlightNow ??= (float[])m_HeadlightFull.Clone();
+            m_HeadlightWant ??= (float[])m_HeadlightFull.Clone();
+            // what is ahead of the beams, looked at again only when the car has moved or a while has passed (2026-12-03: a
+            // parked car cast its lamps' rays through the house every frame): a player walking into a beam dims it a little later
+            bool look = Time.time >= m_AheadUntil || (transform.position - m_AheadPos).sqrMagnitude > 1e-4f || Quaternion.Angle(transform.rotation, m_AheadRot) > 0.1f;
+            if (look)
+            {
+                m_AheadUntil = Time.time + AheadEvery;
+                m_AheadPos = transform.position;
+                m_AheadRot = transform.rotation;
+            }
             for (int i = 0; i < Headlights.Length; i++)
             {
                 var l = Headlights[i];
                 if (l == null) continue;
                 if (l.enabled != lights) l.enabled = lights;
                 // close to a wall the beam dims (CarLook.Headlight): what it shines at is never burnt out
-                float want = CarLook.Headlight(m_HeadlightFull[i], AheadOf(l.transform, s.HeadlightReach), s.HeadlightGlare);
-                m_HeadlightNow[i] = Mathf.Lerp(m_HeadlightNow[i], want, 1f - Mathf.Exp(-s.HeadlightEase * dt));
+                if (look) m_HeadlightWant[i] = CarLook.Headlight(m_HeadlightFull[i], AheadOf(l.transform, s.HeadlightReach), s.HeadlightGlare);
+                float want = m_HeadlightWant[i];
+                if (m_HeadlightNow[i] == want) continue; // (settled: LightSource keeps showing what was set last)
+                m_HeadlightNow[i] = Mathf.Abs(m_HeadlightNow[i] - want) < 1e-4f ? want : Mathf.Lerp(m_HeadlightNow[i], want, 1f - Mathf.Exp(-s.HeadlightEase * dt));
                 l.intensity = m_HeadlightNow[i];
             }
         }
 
-        float[] m_HeadlightFull, m_HeadlightNow;
+        /// <summary>How often a standing car's beams look again at what is ahead (seconds).</summary>
+        const float AheadEvery = 0.25f;
+        float[] m_HeadlightFull, m_HeadlightNow, m_HeadlightWant;
+        float m_AheadUntil;
+        Vector3 m_AheadPos;
+        Quaternion m_AheadRot = Quaternion.identity;
         static readonly RaycastHit[] s_Ahead = new RaycastHit[8];
 
         /// <summary>How far before a lamp the first thing it shines at is (not the car itself, not a trigger), or infinity within <paramref name="reach"/>.</summary>

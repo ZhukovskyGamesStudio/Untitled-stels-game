@@ -59,6 +59,20 @@ namespace Stealth.Game
             int skip = TextureSizeRules.Skip(GameSettings.TextureSize);
             if (QualitySettings.globalTextureMipmapLimit != skip) QualitySettings.globalTextureMipmapLimit = skip;
             ShapeLibrary.Skip = Stealth.Game.DevFlags.ShapeSkip >= 0 ? Stealth.Game.DevFlags.ShapeSkip : skip;
+            // only the detail levels the cameras need on the card (P12), within a budget that follows the texture size
+            var picture = Tuning.Player.Picture;
+            bool stream = picture.Streaming && !DevFlags.NoStreaming;
+            if (QualitySettings.streamingMipmapsActive != stream) QualitySettings.streamingMipmapsActive = stream;
+            // (levels the cameras no longer need are let go at once: else Unity keeps all it loaded until the budget runs out —
+            // a hospital at Full held 805 MB of streamed textures while its views wanted 147)
+            if (Texture.streamingTextureDiscardUnusedMips != stream) Texture.streamingTextureDiscardUnusedMips = stream;
+            float budget = TextureSizeRules.Budget(GameSettings.TextureSize, picture.StreamingBudget);
+            if (stream)
+            {
+                if (!Mathf.Approximately(QualitySettings.streamingMipmapsMemoryBudget, budget)) QualitySettings.streamingMipmapsMemoryBudget = budget;
+                if (QualitySettings.streamingMipmapsMaxLevelReduction != picture.StreamingReduction) QualitySettings.streamingMipmapsMaxLevelReduction = picture.StreamingReduction;
+                if (!QualitySettings.streamingMipmapsAddAllCameras) QualitySettings.streamingMipmapsAddAllCameras = true;
+            }
             ShapeLibrary.Tick(); // (the models' maps the frame shows: loaded into their slots, the others' slots freed)
             const bool fits = true; // (no screen filter any more — the storybook's outlines and pixels went with it, 2026-11-30)
             var choice = GameSettings.Smoothing;

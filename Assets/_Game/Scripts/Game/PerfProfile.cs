@@ -17,11 +17,19 @@ namespace Stealth.Game
         readonly List<(string name, ProfilerRecorder rec)> m_Markers = new();
         readonly Dictionary<string, double> m_Total = new();
         readonly FrameTiming[] m_Timing = new FrameTiming[1];
-        double m_Cpu, m_Render, m_Gpu, m_Alloc;
+        double m_Cpu, m_Wait, m_Render, m_Gpu, m_Alloc;
         float m_Worst;
         int m_Frames, m_AllFrames, m_Hitches, m_Gc0;
         ProfilerRecorder m_GcAlloc, m_GfxMemory, m_TextureMemory;
         readonly List<float> m_Times = new();
+        /// <summary>The renderer's counters (batches, set-pass calls, draw calls, triangles, shadow casters…): their sum over the phase.</summary>
+        readonly List<(string name, ProfilerRecorder rec)> m_Counters = new();
+        readonly Dictionary<string, double> m_Counted = new();
+        static readonly string[] CounterNames =
+        {
+            "Batches Count", "SetPass Calls Count", "Draw Calls Count", "Triangles Count", "Vertices Count", "Shadow Casters Count",
+            "Visible Skinned Meshes Count", "Render Textures Changes Count", "Used Buffers Count",
+        };
         long m_GfxPeak, m_TexturePeak;
 
         public PerfProfile()
@@ -29,6 +37,7 @@ namespace Stealth.Game
             m_GcAlloc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
             m_GfxMemory = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Gfx Used Memory");
             m_TextureMemory = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Texture Memory");
+            foreach (var name in CounterNames) m_Counters.Add((name, ProfilerRecorder.StartNew(ProfilerCategory.Render, name)));
             var handles = new List<ProfilerRecorderHandle>();
             ProfilerRecorderHandle.GetAvailable(handles);
             foreach (var h in handles)
@@ -47,12 +56,13 @@ namespace Stealth.Game
 
         public void Begin()
         {
-            m_Cpu = m_Render = m_Gpu = m_Alloc = 0;
+            m_Cpu = m_Wait = m_Render = m_Gpu = m_Alloc = 0;
             m_Worst = 0f;
             m_Frames = m_Hitches = 0;
             m_Gc0 = GC.CollectionCount(0);
             m_Times.Clear();
             m_GfxPeak = m_TexturePeak = 0;
+            m_Counted.Clear();
         }
 
         /// <summary>Once a frame.</summary>
@@ -62,6 +72,7 @@ namespace Stealth.Game
             if (FrameTimingManager.GetLatestTimings(1, m_Timing) > 0)
             {
                 m_Cpu += m_Timing[0].cpuMainThreadFrameTime;
+                m_Wait += m_Timing[0].cpuMainThreadPresentWaitTime;
                 m_Render += m_Timing[0].cpuRenderThreadFrameTime;
                 m_Gpu += m_Timing[0].gpuFrameTime;
             }
@@ -70,6 +81,8 @@ namespace Stealth.Game
             if (m_GfxMemory.Valid) m_GfxPeak = Math.Max(m_GfxPeak, m_GfxMemory.LastValue);
             if (m_TextureMemory.Valid) m_TexturePeak = Math.Max(m_TexturePeak, m_TextureMemory.LastValue);
             if (m_GcAlloc.Valid) m_Alloc += m_GcAlloc.LastValue;
+            foreach (var (name, rec) in m_Counters)
+                if (rec.Valid) m_Counted[name] = (m_Counted.TryGetValue(name, out var c) ? c : 0) + rec.LastValue;
             m_Frames++;
             m_AllFrames++;
             bool spike = m_Frames > 1 && dt > SpikeMs;
@@ -97,8 +110,12 @@ namespace Stealth.Game
 
         static readonly List<(string name, double ms)> s_Frame = new();
 
+        /// <summary>The renderer's counters, per frame on average over the phase (a development player has them).</summary>
+        public string Counts() => m_Frames == 0 || m_Counted.Count == 0 ? "(no counters)" :
+            string.Join(", ", m_Counted.Select(kv => $"{kv.Key.Replace(" Count", "").ToLowerInvariant()} {kv.Value / m_Frames:0}"));
+
         public string Summary() => m_Frames == 0 ? "" :
-            $"main {m_Cpu / m_Frames:0.0} ms, render {m_Render / m_Frames:0.0} ms, gpu {m_Gpu / m_Frames:0.0} ms, worst frame {m_Worst:0} ms, " +
+            $"main {m_Cpu / m_Frames:0.0} ms (waiting for present {m_Wait / m_Frames:0.0}), render {m_Render / m_Frames:0.0} ms, gpu {m_Gpu / m_Frames:0.0} ms, worst frame {m_Worst:0} ms, " +
             $"{m_Hitches} hitches > 33 ms, GC {m_Alloc / m_Frames / 1024:0.0} KB/frame, {GC.CollectionCount(0) - m_Gc0} collections" +
             (m_Markers.Count == 0 ? " (no markers: not a development player)" : "");
 
@@ -117,9 +134,17 @@ namespace Stealth.Game
         public IEnumerable<string> Top(int n) => m_Total.OrderByDescending(kv => kv.Value).Take(n)
             .Select(kv => $"{kv.Value / Math.Max(1, m_AllFrames):0.00} ms  {kv.Key}");
 
+        /// <summary>Forget the markers' totals (<see cref="Top"/> then covers only what is sampled from here on).</summary>
+        public void ClearTop()
+        {
+            m_Total.Clear();
+            m_AllFrames = 0;
+        }
+
         public void Dispose()
         {
             foreach (var (_, rec) in m_Markers) rec.Dispose();
+            foreach (var (_, rec) in m_Counters) rec.Dispose();
             m_GcAlloc.Dispose();
             m_GfxMemory.Dispose();
             m_TextureMemory.Dispose();

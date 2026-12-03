@@ -35,6 +35,7 @@ namespace Stealth.Level
         {
             FrameBudget.Step = "the house before taken down";
             foreach (var step in ClearSteps()) yield return step; // the house before comes down a piece at a time (on the drive)
+            ShadowCache.Begin(); // (whether this house's lamps use the shadow cache: the player's setting as it is now)
             Layout = layout;
             Art = art;
             var builder = new LevelBuilder(art, layout);
@@ -94,6 +95,8 @@ namespace Stealth.Level
             Root = null;
             Layout = null;
             Shell = null;
+            ShadowRests.Forget();
+            ShadowCache.Forget(); // (the house's shadow meshes go with it: none stays among the cache's casters)
             s_Props.Clear();
             foreach (var m in s_Meshes)
                 if (m != null)
@@ -1361,6 +1364,7 @@ namespace Stealth.Level
             if (FrameBudget.Over) yield return true;
             // (playing: on the card only — nothing reads it back: no collider, the navmesh bakes from colliders; its copy in
             // system memory was ~60 of the 122 MB this mesh of ~1.5 M vertices takes, P27. The tests read it: they keep it)
+            mesh.RecalculateUVDistributionMetrics(); // (mipmap streaming picks a texture's level by it: a mesh made here has none)
             if (Application.isPlaying) mesh.UploadMeshData(true);
             var go = Place(m_Art.CityPiece, "City", Vector3.zero, Quaternion.identity);
             go.GetComponent<MeshFilter>().sharedMesh = mesh;

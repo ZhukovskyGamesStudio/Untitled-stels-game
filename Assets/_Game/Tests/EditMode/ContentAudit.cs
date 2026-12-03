@@ -108,5 +108,89 @@ namespace Stealth.Tests
             File.WriteAllText("Logs/content_audit.txt", sb.ToString());
             Debug.Log("[ContentAudit]\n" + sb);
         }
+        /// <summary>
+        /// The rooms' finishes (walls, lower bands, ceilings, floors of the style and of every house kind's look): what all
+        /// of them reach, what one house of each kind uses (the room types it has), and how much of that the always-loaded
+        /// content reaches anyway (the content root without the finishes) — what loading them per house would save.
+        /// Logs/finishes_audit.txt.
+        /// </summary>
+        [Test]
+        public void WriteFinishesReport()
+        {
+            var styles = GameConfig.Load().Styles;
+            var style = styles.Default;
+            static IEnumerable<Material> Finishes(StyleGeometry g, System.Func<RoomType, bool> has)
+            {
+                foreach (var r in g.RoomLooks) if (has(r.Room)) { yield return r.Wall; yield return r.Lower; yield return r.Ceiling; }
+                foreach (var f in g.RoomFloors) if (has(f.Room)) yield return f.Material;
+            }
+            static IEnumerable<Material> Base(StyleGeometry g) => new[] { g.Floor, g.Wall, g.CeilingFinish, g.Trim, g.Panel, g.Column, g.Beam, g.Pipe };
+            var looks = styles.AllLooks().ToList();
+            var every = Finishes(style.Geometry, _ => true).Concat(looks.SelectMany(l => Finishes(l.Dress(style.Geometry), _ => true))).Where(m => m != null).Distinct().ToList();
+            var allFinishes = Reach(every.Cast<Object>());
+            // the always-loaded rest: the config's palette lists, the realistic family, the level art's direct fields, humans
+            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var so = new SerializedObject(art);
+            var it = so.GetIterator();
+            var direct = new List<Object>();
+            while (it.NextVisible(true))
+                if (it.propertyType == SerializedPropertyType.ObjectReference && it.objectReferenceValue != null && it.name != "m_Script") direct.Add(it.objectReferenceValue);
+            var rest = Reach(direct.Concat(styles.Building).Concat(styles.Furniture).Concat(styles.Players).Concat(styles.Loot)
+                .Append(styles.FamilyOf(style.Geometry.Family)).Append(styles.Kit).Concat(styles.PlayerHumans).Concat(styles.Wardrobe.Select(w => (Object)w)));
+            var sb = new StringBuilder();
+            var a = Size(allFinishes); var onlyF = Size(allFinishes.Where(x => !rest.Contains(x)));
+            sb.Append($"every finish ({every.Count} materials): textures {a.tex / 1048576} MB ({a.ntex}); not reached by the always-loaded rest: {onlyF.tex / 1048576} MB ({onlyF.ntex})\n\n");
+            sb.Append("house kind: its finishes reach | of them not in the rest\n");
+            foreach (var (kind, _, layout) in TestHouses.Kinds(3))
+            {
+                var g = (styles.LookOf(kind) != null ? styles.LookOf(kind).Dress(style.Geometry) : style.Geometry);
+                var types = layout.Rooms.Select(r => r.Type).ToHashSet();
+                var used = Finishes(g, types.Contains).Concat(Base(g)).Where(m => m != null).Distinct().Cast<Object>();
+                var set = Reach(used);
+                var s1 = Size(set); var s2 = Size(set.Where(x => !rest.Contains(x)));
+                sb.Append($"{kind,-14} {s1.tex / 1048576,5} MB ({s1.ntex}) | {s2.tex / 1048576,5} MB ({s2.ntex})\n");
+            }
+            // the furniture's materials: the style family's versions and the house look's surfaces — all of them, against
+            // those of the materials and parts on what one house places (plus the shell, players, loot and robots: always)
+            var family = styles.FamilyOf(style.Geometry.Family);
+            var surfaces = looks.Select(l => l.SurfacesFor(style.Geometry.Family)).Where(x => x != null).Distinct().ToList();
+            var allMats = family.Materials.To.Cast<Object>().Concat(family.Wear.SelectMany(w => w.To))
+                .Concat(surfaces.SelectMany(x => x.Materials.Select(m => (Object)m.To).Concat(x.Parts.Select(p => (Object)p.To))));
+            var allSet = Reach(allMats.Where(o => o != null));
+            var am = Size(allSet);
+            sb.Append($"\nfurniture materials (family versions + every look's surfaces): {am.tex / 1048576} MB ({am.ntex})\nhouse kind: what its placed things and the shell use\n");
+            var always = new HashSet<Material>(styles.Building.Concat(styles.Players).Concat(styles.Loot).Concat(styles.Robots));
+            foreach (var (kind, _, layout) in TestHouses.Kinds(3))
+            {
+                var look = styles.LookOf(kind);
+                var set = look != null ? look.SurfacesFor(style.Geometry.Family) : null;
+                var parts = new HashSet<(Mesh, Material)>();
+                foreach (var k in Stealth.Level.HouseManifest.PropKinds(layout))
+                {
+                    var prefab = art.Prop(k);
+                    if (prefab == null) continue;
+                    foreach (var r in prefab.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        var mesh = r.GetComponent<MeshFilter>() != null ? r.GetComponent<MeshFilter>().sharedMesh : null;
+                        foreach (var m in r.sharedMaterials) if (m != null) parts.Add((mesh, m));
+                    }
+                }
+                var mats = new HashSet<Material>(always);
+                foreach (var (_, m) in parts) mats.Add(m);
+                var used = new List<Object>();
+                for (int i = 0; i < family.Materials.From.Length; i++)
+                    if (mats.Contains(family.Materials.From[i])) used.Add(family.Materials.To[i]);
+                if (set != null)
+                {
+                    foreach (var (mesh, m) in parts) if (set.TryGet(mesh, m, out var sf)) used.Add(sf);
+                    foreach (var m in always) if (set.TryGet(null, m, out var sf)) used.Add(sf);
+                }
+                var u = Size(Reach(used.Where(o => o != null)));
+                sb.Append($"{kind,-14} {u.tex / 1048576,5} MB ({u.ntex})\n");
+            }
+            Directory.CreateDirectory("Logs");
+            File.WriteAllText("Logs/finishes_audit.txt", sb.ToString());
+            Debug.Log("[FinishesAudit]\n" + sb);
+        }
     }
 }

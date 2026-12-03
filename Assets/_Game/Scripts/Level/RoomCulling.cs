@@ -388,6 +388,7 @@ namespace Stealth.Level
                 foreach (var r in found)
                 {
                     if (!r.enabled || r.forceRenderingOff) continue;
+                    if (r.name == "ShadowAnchor") continue; // (a lamp's own caster: hidden, the lamp would lose its shadow — ShadowCache)
                     if (rooms.Count == 1) { foreach (int id in rooms) Of(id).Things.Add(r); continue; }
                     if (ids == null)
                     {

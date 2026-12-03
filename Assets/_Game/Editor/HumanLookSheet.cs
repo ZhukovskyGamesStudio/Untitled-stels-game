@@ -194,7 +194,7 @@ namespace Stealth.EditorTools
             int code = 0;
             try { RenderHair(); }
             catch (System.Exception e) { Debug.LogException(e); code = 1; }
-            EditorApplication.Exit(code);
+            BatchExit.Quit(code);
         }
 
         public static void Batch()
@@ -202,7 +202,7 @@ namespace Stealth.EditorTools
             int code = 0;
             try { Render(); }
             catch (System.Exception e) { Debug.LogException(e); code = 1; }
-            EditorApplication.Exit(code);
+            BatchExit.Quit(code);
         }
     }
 }
