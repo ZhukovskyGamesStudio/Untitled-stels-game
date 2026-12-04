@@ -191,6 +191,7 @@ namespace Stealth.Game
         {
             bool about = PartAboutServer();
             if (!about) PartHouse = -1;
+            else if (PartHouse < 0) PartHouse = Level.Index; // one came some other way (a cheat): the courier waits from the next house
             int part = MetaRules.PartToSpawn(Camp, m_Run.FuelSpent, about, CampRules);
             if (part < 0) return;
             var rng = new System.Random(LevelRandom.Mix(seed, Salt.ReactorPart, 0));

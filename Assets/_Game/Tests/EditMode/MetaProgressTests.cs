@@ -83,12 +83,13 @@ namespace Stealth.Tests
         public void AReactorPartLiesInTheHousesFromItsDistanceAndOnlyOnce()
         {
             var p = new MetaProgress();
-            Assert.AreEqual(-1, MetaRules.PartToSpawn(p, 999, false), "not far enough this run");
-            Assert.AreEqual(0, MetaRules.PartToSpawn(p, 1000, false), "1000 fuel spent: the first part");
-            Assert.AreEqual(-1, MetaRules.PartToSpawn(p, 1000, true), "one is about already: no second");
+            var d = new MetaSettings().PartDistances;
+            Assert.AreEqual(-1, MetaRules.PartToSpawn(p, d[0] - 1, false), "not far enough this run");
+            Assert.AreEqual(0, MetaRules.PartToSpawn(p, d[0], false), "its fuel spent: the first part");
+            Assert.AreEqual(-1, MetaRules.PartToSpawn(p, d[0], true), "one is about already: no second");
             p.PartDelivered();
-            Assert.AreEqual(-1, MetaRules.PartToSpawn(p, 2999, false), "the second wants 3000");
-            Assert.AreEqual(1, MetaRules.PartToSpawn(p, 3000, false));
+            Assert.AreEqual(-1, MetaRules.PartToSpawn(p, d[1] - 1, false), "the second wants its own");
+            Assert.AreEqual(1, MetaRules.PartToSpawn(p, d[1], false));
             p.Add(CampBuilding.Reactor, 2);
             Assert.AreEqual(-1, MetaRules.PartToSpawn(p, 100000, false), "all handed over: no more parts");
         }

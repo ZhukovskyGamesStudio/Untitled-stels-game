@@ -22,15 +22,15 @@ namespace Stealth.Game
 
         [Header("Sewer stalls (the barracks)")]
         [Tooltip("The chance a stall stands in the sewer under a house, for each level of the barracks (level 1 first); its kind is one of those the level has opened, all as likely.")]
-        public float[] StallChance = { 0.35f, 0.45f, 0.55f };
+        public float[] StallChance = { 0.4f, 0.5f, 0.6f };
 
         [Header("How lived-in the camp looks")]
         [Tooltip("The sum of every building's level the camp needs for each stage past the first (CampPlan: 0 — a few tents and a fire, then more tents and garlands, a common table and a second fire, decks and a garden).")]
         public int[] CampStages = { 2, 5, 9 };
 
         [Header("Reactor")]
-        [Tooltip("Fuel the team must have spent on drives in one run before reactor part N lies in every house (until the courier takes it). One entry per part: their number is the reactor's levels.")]
-        public int[] PartDistances = { 1000, 3000, 7000 };
+        [Tooltip("Fuel the team must have spent on drives in one run before reactor part N lies in every house (until the courier takes it). One entry per part: their number is the reactor's levels. With the default trip prices (RunSettings.Quotas: 240, 320, 420… +160 a house) a team of one finds part 1 in house 4, part 2 in house 6, part 3 in house 8 (more players: sooner).")]
+        public int[] PartDistances = { 900, 2200, 4000 };
         [Tooltip("How fast a player walks with a reactor part in the backpack (a share of the usual speed).")]
         [Range(0.3f, 1f)] public float PartCarrySpeed = 0.75f;
     }
