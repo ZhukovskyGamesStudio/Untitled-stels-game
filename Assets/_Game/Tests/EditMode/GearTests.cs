@@ -146,47 +146,6 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void WhenAllAreReadyEachRunsRoundTheBonnetToItsOwnSeat()
-        {
-            var slots = new[] { 3, 0, 2 };
-            Assert.AreEqual(0, PickingRules.RowIndex(0, slots));
-            Assert.AreEqual(1, PickingRules.RowIndex(2, slots));
-            Assert.AreEqual(2, PickingRules.RowIndex(3, slots));
-            // the driver's seat on the car's left (x < 0), the passenger's on its right, the bed's two behind them
-            var seatsAt = new[] { new Vector3(-0.45f, 0.9f, 0.3f), new Vector3(0.45f, 0.9f, 0.3f), new Vector3(-0.5f, 1f, -1.6f), new Vector3(0.5f, 1f, -1.6f) };
-            var four = Enumerable.Range(0, 4).Select(i => PickingRules.SeatOf(i, 4, seatsAt)).ToArray();
-            CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3 }, four, "a seat each");
-            // the camera's left is the car's right: the two on its left take the right-hand seats, the inner one in front
-            Assert.AreEqual(new[] { 3, 1, 0, 2 }, four, "nobody's way crosses another's");
-            Assert.AreEqual(0, PickingRules.SeatOf(0, 1, seatsAt), "alone: the driver");
-            CollectionAssert.AreEquivalent(new[] { 0, 1 }, Enumerable.Range(0, 2).Select(i => PickingRules.SeatOf(i, 2, seatsAt)).ToArray(), "two: in front");
-
-            var car = new Vector3(4f, 0f, -2f);
-            var rot = Quaternion.Euler(0f, 90f, 0f);
-            for (int i = 0; i < 4; i++)
-            {
-                var (at, _) = PickingRules.Spot(car, rot, i, 4);
-                foreach (float side in new[] { -1f, 1f })
-                {
-                    var door = car + rot * new Vector3(side * 2.1f, 0.1f, 0.4f);
-                    // walk the way the targets lead, a small step at a time: it never goes through the car and ends at the door
-                    var p = at;
-                    for (int step = 0; step < 400 && Vector3.Distance(p, door) > 0.1f; step++)
-                    {
-                        var target = PickingRules.BoardingTarget(p, car, rot, door);
-                        var to = target - p;
-                        to.y = 0f;
-                        if (to.magnitude < 0.05f) { p = target; continue; }
-                        p += to.normalized * Mathf.Min(0.05f, to.magnitude);
-                        var local = Quaternion.Inverse(rot) * (p - car);
-                        Assert.IsFalse(Mathf.Abs(local.x) < 1.0f + 0.3f && Mathf.Abs(local.z) < 2.5f + 0.3f, $"figure {i} ran into the car at {local}");
-                    }
-                    Assert.Less(Vector3.Distance(new Vector3(p.x, door.y, p.z), door), 0.2f, $"figure {i} reached the {(side > 0 ? "right" : "left")} door");
-                }
-            }
-        }
-
-        [Test]
         public void ASingleFigureStandsBigInTheMiddleWithRoomForItsColumnUnderIt()
         {
             var car = new Vector3(-3f, 0f, 8f);

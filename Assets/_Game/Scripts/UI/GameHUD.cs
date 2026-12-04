@@ -151,8 +151,8 @@ namespace Stealth.UI
         public Text BannerLabel;
         public GameObject RunOver;
         public Text RunOverTotal;
-        [Tooltip("The button 'new run' on the run-over sheet (any player starts the next run; the cursor is free while the run is over).")]
-        public Button RunOverNewRun;
+        [Tooltip("The button 'back to camp' on the run-over sheet (any player takes the team back to the camp for a new run; the cursor is free while the run is over).")]
+        public Button RunOverToCamp;
 
         [Header("Map and callouts")]
         [Tooltip("The whole building's map on the screen, north-up — only for the test hook (a map terminal shows its floors on its monitors: TerminalScreens).")]
@@ -201,7 +201,7 @@ namespace Stealth.UI
             m_TaskRows = new UiPool<TaskRowView>(TaskRowPrefab, TaskRows);
             m_Callouts = new UiPool<CalloutMarkerView>(CalloutPrefab, CalloutLayer);
             m_HintRows = new UiPool<HintView>(HintPrefab, HintStack);
-            if (RunOverNewRun != null) RunOverNewRun.onClick.AddListener(() => GameManager.Instance?.RequestRestart());
+            if (RunOverToCamp != null) RunOverToCamp.onClick.AddListener(() => GameManager.Instance?.RequestRestart());
             // the tablet's screen lives in the world (on the tablet in the hand), not under the HUD's overlay canvas
             if (TabletScreen != null)
             {
@@ -245,7 +245,7 @@ namespace Stealth.UI
             m_Banners.Update(now);
             m_Gain.Observe(gm.Collected, now);
             bool driveScene = gm.DriveUntil > 0; // the drive on to the next house speaks for itself
-            bool hideHud = driveScene || gm.Picking; // (the start screen has its own)
+            bool hideHud = driveScene || me != null && me.Choosing; // (the start screen has its own)
             if (ContentGroup != null) ContentGroup.alpha = Mathf.MoveTowards(ContentGroup.alpha, hideHud ? 0f : 1f, Time.deltaTime * 2.5f);
             var context = BuildContext(gm, me);
             CurrentReticle = driveScene ? Reticle.Hidden : ReticleRules.Choose(context);
@@ -358,7 +358,7 @@ namespace Stealth.UI
             if (TopLeftColumn == null) return;
             if (float.IsNaN(m_TopLeftX)) m_TopLeftX = TopLeftColumn.anchoredPosition.x; // (where the builder put it: out)
             bool open = TabPanelRules.Open(Controls.Held(GameAction.Hands) || DevFlags.ForceHandsMode, GameMenu.IsOpen || CheatPanel.IsOpen,
-                gm.Picking, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed, me != null && me.UseTarget is Stealth.Vehicles.CarHopper);
+                me != null && me.Choosing, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed, me != null && me.UseTarget is Stealth.Vehicles.CarHopper);
             m_TopLeftShown = TabPanelRules.Step(m_TopLeftShown, open, Time.unscaledDeltaTime);
             float hidden = -(TopLeftColumn.rect.width + 24f); // past the edge, the zone tab and the shadows too
             var p = TopLeftColumn.anchoredPosition;

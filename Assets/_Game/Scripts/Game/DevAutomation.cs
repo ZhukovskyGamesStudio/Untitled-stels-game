@@ -41,7 +41,7 @@ namespace Stealth.Game
             m_Scenarios["move"] = MoveScenario;
             RegisterExtraScenarios();
             // Silent from the very first frame (the developer keeps working while autotests run).
-            if (Arg("-autotest") != null) DevFlags.SkipPicking = true; // the autopilot does not pick a class
+            if (Arg("-autotest") != null) DevFlags.SkipPicking = true; // the autopilot does not pick a look
             if (Arg("-autotest") != null) DevFlags.CampFile = ""; // the autopilot's runs never touch the player's camp
             // (-mysettings: with the developer's own saved settings — texture size, smoothing — as they play; 2026-11-30, the
             // spikes seen only in hand play. Nothing is saved over them all the same: scenarios change settings in place)

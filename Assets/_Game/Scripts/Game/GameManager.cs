@@ -721,7 +721,8 @@ namespace Stealth.Game
             if (m_Run.SetPlayers(TeamSize))
                 Banner(Loc.Pack("banner.team_quota", m_Run.Players, Quota));
             UpdateStatsServer();
-            if (Phase == RunPhase.Sewer) { UpdatePickingServer(); UpdateSewer(); return; }
+            UpdateChoosingServer();
+            if (Phase == RunPhase.Sewer) { UpdateSewer(); return; }
             if (Phase != RunPhase.Playing || PlayerController.All.Count == 0) return;
             UpdateLures();
             UpdateHacks();
@@ -874,7 +875,7 @@ namespace Stealth.Game
             }
             SyncLocation();
             SpawnCarServer();
-            BeginPickingServer();
+            PlaceTeamInCampServer();
             Debug.Log($"[Game] Run started in the sewer (run seed {m_RunSeed}): {RouteOptions.Count} ways");
         }
 

@@ -11,9 +11,8 @@ using UnityEngine;
 namespace Stealth.EditorTools
 {
     /// <summary>
-    /// Pictures of the run's start screen without the game (<see cref="PickingRules"/>): the car and the four departments'
-    /// humans where the start screen stands them, seen through its camera; the moment they run to the car, half-way; from
-    /// above with the ways each runs to its door; everyone seated. → Logs/picking/*.png. Menu Stealth → Start Screen
+    /// Pictures of the camp's start screen without the game (<see cref="PickingRules"/>): the car and the four departments'
+    /// humans on their spots, seen through its camera; from above. → Logs/picking/*.png. Menu Stealth → Start Screen
     /// Pictures, or in batch (with graphics):
     /// <c>Unity -batchmode -projectPath . -executeMethod Stealth.EditorTools.PickingSheet.Batch -logFile Logs/picking.log</c>.
     /// </summary>
@@ -91,81 +90,19 @@ namespace Stealth.EditorTools
                 for (float t = 0f; t < 0.8f; t += 1f / 30f) rig.Animator.Update(1f / 30f);
             }
 
-            // 1. the start screen: the half-circle before the car, through its camera
+            // 1. the start screen: the spots before the car, through its camera
             int n = bodies.Count;
-            var spots = Enumerable.Range(0, n).Select(i => PickingRules.Spot(carAt, carTurn, i, n)).ToArray();
+            var spots = Enumerable.Range(0, n).Select(i => PickingRules.Spot(carAt, carTurn, i, PickingRules.Spots)).ToArray();
             for (int i = 0; i < n; i++) Pose(i, spots[i].at, spots[i].yaw, 0f, false);
             var (camAt, camTurn) = PickingRules.Camera(carAt, carTurn);
             cam.transform.SetPositionAndRotation(camAt, camTurn);
             cam.fieldOfView = PickingRules.Fov;
             Shot("01_picking");
 
-            // the ways to the doors, walked the way the owners run them (PlayerController.BoardingInput), a 30th of a second at a time
-            const float run = 6.2f, dt = 1f / 30f;
-            var seatsLocal = PickingRules.SeatsOf(car);
-            int SeatOf(int i) => PickingRules.SeatOf(i, n, seatsLocal);
-            var ways = new List<List<Vector3>>();
-            for (int i = 0; i < n; i++)
-            {
-                var door = car.ExitPoint(SeatOf(i));
-                var p = spots[i].at;
-                var way = new List<Vector3> { p };
-                for (float t = 0f; t < 6f; t += dt)
-                {
-                    var flat = door - p;
-                    flat.y = 0f;
-                    if (flat.magnitude < PickingRules.DoorReach) break;
-                    if (t < i * PickingRules.BoardingStagger) { way.Add(p); continue; }
-                    var to = PickingRules.BoardingTarget(p, carAt, carTurn, door) - p;
-                    to.y = 0f;
-                    p += to.normalized * Mathf.Min(run * dt, to.magnitude);
-                    way.Add(p);
-                }
-                ways.Add(way);
-            }
-
-            // 2. half-way to the car, still through the start screen's camera
-            for (int i = 0; i < n; i++)
-            {
-                var way = ways[i];
-                int k = Mathf.Min(way.Count - 1, Mathf.RoundToInt(0.45f / dt));
-                var dir2 = way[Mathf.Min(way.Count - 1, k + 1)] - way[Mathf.Max(0, k - 1)];
-                dir2.y = 0f;
-                float yaw = dir2.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(dir2).eulerAngles.y : spots[i].yaw;
-                Pose(i, way[k], yaw, 4.5f, false);
-            }
-            Shot("02_boarding");
-
-            // 3. from above: the spots, the ways (lines) and where each ends, beside its door
-            var lines = new List<GameObject>();
-            var colors = new[] { Color.red, Color.green, Color.cyan, Color.yellow };
-            for (int i = 0; i < n; i++)
-            {
-                var go = new GameObject("Way" + i);
-                var line = go.AddComponent<LineRenderer>();
-                line.positionCount = ways[i].Count;
-                line.SetPositions(ways[i].Select(v => v + Vector3.up * 0.05f).ToArray());
-                line.widthMultiplier = 0.08f;
-                line.sharedMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default")) { color = colors[i] };
-                lines.Add(go);
-                var end = ways[i][ways[i].Count - 1];
-                var dir3 = car.transform.position - end; // facing the car, by its door
-                dir3.y = 0f;
-                Pose(i, end, dir3.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(dir3).eulerAngles.y : car.transform.eulerAngles.y, 0f, false);
-            }
+            // 2. from above: the spots before the car
             cam.transform.SetPositionAndRotation(carAt + carTurn * new Vector3(0f, 16f, 3.2f), carTurn * Quaternion.Euler(90f, 0f, 0f));
             cam.fieldOfView = 50f;
-            Shot("03_from_above");
-            foreach (var l in lines) Object.DestroyImmediate(l);
-
-            // 4. everyone in: on the seats the order gives (the driver first), seen from before the car
-            for (int i = 0; i < n; i++)
-            {
-                var seat = car.Seats[SeatOf(i)];
-                Pose(i, seat.position - Vector3.up * PlayerController.SeatDrop, car.transform.eulerAngles.y, 0f, true);
-            }
-            cam.transform.SetPositionAndRotation(carAt + carTurn * new Vector3(2.6f, 3.2f, 7.5f), Quaternion.LookRotation(carAt + Vector3.up * 0.8f - (carAt + carTurn * new Vector3(2.6f, 3.2f, 7.5f))));
-            Shot("04_seated");
+            Shot("02_from_above");
 
             cam.targetTexture = null;
             Object.DestroyImmediate(rt);

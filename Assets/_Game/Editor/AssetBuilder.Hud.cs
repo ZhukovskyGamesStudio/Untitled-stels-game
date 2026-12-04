@@ -301,8 +301,9 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The run's start screen: an index card per player under their figure in the row (name, the class's tool and the
-        /// extra item with arrows, ready), a title, the ready button and who is still choosing. Outside the HUD's content (it fades out).
+        /// The camp's start screen: an index card per player under their figure on its spot (name; the local player's own:
+        /// the character they come as with arrows; a teammate's: «choosing…»), a title and the button into the camp. Outside
+        /// the HUD's content (it fades out).
         /// </summary>
         static void BuildStartScreen(UiElements e, Transform root)
         {
@@ -316,59 +317,41 @@ namespace Stealth.EditorTools
             var screen = Stretch(holder, "Screen");
             view.Root = screen.gameObject;
             view.Canvas = (RectTransform)root;
-            view.Visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>(DataDir + "/ItemVisuals.asset");
             var title = Ink(R(screen, "Title", TopCenter, TopCenter, new Vector2(0, -24), new Vector2(900, 40)), L("start.title"), 28, TextAnchor.MiddleCenter, Face.Caps);
             Slip(title, true, new Vector2(18, 4));
             var layer = R(screen, "Slots", BottomLeft, BottomLeft, Vector2.zero, Vector2.zero);
             view.Slots = new StartSlotView[4];
             for (int i = 0; i < 4; i++)
             {
-                var col = R(layer, $"Slot{i}", BottomLeft, TopCenter, new Vector2(320 + i * 220, 300), new Vector2(204, 232));
+                var col = R(layer, $"Slot{i}", BottomLeft, TopCenter, new Vector2(320 + i * 220, 300), new Vector2(204, 96));
                 var slot = col.gameObject.AddComponent<StartSlotView>();
                 slot.Rect = col;
                 Card(col);
                 Tape(col, TopCenter, new Vector2(0, -2), 70, (i % 2 == 0 ? -1 : 1) * 4f);
                 slot.Name = Ink(R(col, "Name", TopCenter, TopCenter, new Vector2(-2, -10), new Vector2(190, 24)), "Player", 17, TextAnchor.MiddleCenter, Face.Bold);
                 RuleLine(col, TopCenter, TopCenter, new Vector2(-2, -36), 176, UiPalette.Rule);
-                // the class: its tool's picture between arrows, its name under it
-                // (centred pivots: an Image keeping its aspect hugs its pivot — a top pivot pushed the pictures up)
-                slot.ClassIcon = Img(R(col, "ClassIcon", TopCenter, Center, new Vector2(-2, -62), new Vector2(96, 46)), Color.white);
-                slot.ClassIcon.preserveAspect = true;
-                slot.ClassPrev = Arrow(e, col, "ClassPrev", new Vector2(-76, -62), "arrow_left");
-                slot.ClassNext = Arrow(e, col, "ClassNext", new Vector2(72, -62), "arrow_right");
-                slot.ClassName = Ink(R(col, "ClassName", TopCenter, TopCenter, new Vector2(-2, -86), new Vector2(196, 20)), "—", 14, TextAnchor.MiddleCenter, Face.Bold);
-                slot.ItemIcon = Img(R(col, "ItemIcon", TopCenter, Center, new Vector2(-2, -126), new Vector2(96, 38)), Color.white);
-                slot.ItemIcon.preserveAspect = true;
-                slot.ItemPrev = Arrow(e, col, "ItemPrev", new Vector2(-76, -126), "arrow_left");
-                slot.ItemNext = Arrow(e, col, "ItemNext", new Vector2(72, -126), "arrow_right");
-                slot.ItemName = Ink(R(col, "ItemName", TopCenter, TopCenter, new Vector2(-2, -148), new Vector2(190, 18)), "—", 13, TextAnchor.MiddleCenter, Face.Sans, UiPalette.InkSoft);
-                slot.ItemName.resizeTextForBestFit = true;
-                slot.ItemName.resizeTextMinSize = 9;
-                slot.ItemName.resizeTextMaxSize = 13;
                 // the character the local player comes as (their own card only): its name between arrows
-                slot.LookName = Ink(R(col, "LookName", TopCenter, Center, new Vector2(-2, -178), new Vector2(124, 22)), "—", 15, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Pen);
+                slot.LookName = Ink(R(col, "LookName", TopCenter, Center, new Vector2(-2, -62), new Vector2(124, 22)), "—", 15, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Pen);
                 slot.LookName.resizeTextForBestFit = true;
                 slot.LookName.resizeTextMinSize = 10;
                 slot.LookName.resizeTextMaxSize = 15;
-                slot.LookPrev = Arrow(e, col, "LookPrev", new Vector2(-76, -178), "arrow_left");
-                slot.LookNext = Arrow(e, col, "LookNext", new Vector2(72, -178), "arrow_right");
-                slot.ReadyMark = Sliced(Img(R(col, "ReadyMark", BottomCenter, BottomCenter, new Vector2(-2, 10), new Vector2(170, 24)), UiPalette.PaperShade, HighlightSprite));
-                slot.ReadyLabel = Ink(R(col, "ReadyLabel", BottomCenter, BottomCenter, new Vector2(-2, 10), new Vector2(190, 24)), "—", 15, TextAnchor.MiddleCenter, Face.Caps);
+                slot.LookPrev = Arrow(e, col, "LookPrev", new Vector2(-76, -62), "arrow_left");
+                slot.LookNext = Arrow(e, col, "LookNext", new Vector2(72, -62), "arrow_right");
+                // a teammate's card: still choosing
+                slot.Status = Ink(R(col, "Status", TopCenter, Center, new Vector2(-2, -62), new Vector2(190, 22)), "—", 15, TextAnchor.MiddleCenter, Face.Caps, UiPalette.InkFaint);
                 view.Slots[i] = slot;
             }
-            view.ReadyButton = Instance<Button>(e.Button, screen, "Ready");
-            var rb = (RectTransform)view.ReadyButton.transform;
-            // bottom right, under the columns of the figures (PickingRules frames the feet above it)
+            view.DoneButton = Instance<Button>(e.Button, screen, "Done");
+            var rb = (RectTransform)view.DoneButton.transform;
+            // bottom right, under the cards of the figures (PickingRules frames the feet above it)
             rb.anchorMin = rb.anchorMax = new Vector2(1, 0);
             rb.pivot = new Vector2(1, 0);
             rb.anchoredPosition = new Vector2(-16, 16);
             rb.sizeDelta = new Vector2(190, 42);
-            view.ReadyButtonLabel = view.ReadyButton.GetComponentInChildren<Text>();
-            view.ReadyButtonLabel.resizeTextMaxSize = 17;
-            view.ReadyButtonLabel.fontSize = 17;
-            SetText(view.ReadyButtonLabel, L("start.ready"));
-            view.Waiting = Ink(R(screen, "Waiting", BottomRight, BottomRight, new Vector2(-222, 20), new Vector2(260, 34)), "—", 15, TextAnchor.MiddleRight, Face.Sans);
-            Slip(view.Waiting, true, new Vector2(10, 2));
+            var label = view.DoneButton.GetComponentInChildren<Text>();
+            label.resizeTextMaxSize = 17;
+            label.fontSize = 17;
+            SetText(label, L("start.ready"));
             screen.gameObject.SetActive(false);
         }
 
@@ -674,12 +657,12 @@ namespace Stealth.EditorTools
             Clip(over, new Vector2(0, 0));
             Stamp(over, "Stamp", TopCenter, TopCenter, new Vector2(0, -24), new Vector2(420, 64), L("hud.run_over"), 34, -2.5f);
             hud.RunOverTotal = Ink(R(over, "Total", TopCenter, TopCenter, new Vector2(0, -98), new Vector2(500, 26)), "0", 17, TextAnchor.MiddleCenter, Face.Mono);
-            hud.RunOverNewRun = Instance<Button>(e.Button, over, "NewRun");
-            var newRun = (RectTransform)hud.RunOverNewRun.transform;
-            newRun.anchorMin = newRun.anchorMax = newRun.pivot = TopCenter;
-            newRun.anchoredPosition = new Vector2(0, -132);
-            newRun.sizeDelta = new Vector2(240, 36);
-            SetText(hud.RunOverNewRun.GetComponentInChildren<Text>(), L("hud.new_run"));
+            hud.RunOverToCamp = Instance<Button>(e.Button, over, "ToCamp");
+            var toCamp = (RectTransform)hud.RunOverToCamp.transform;
+            toCamp.anchorMin = toCamp.anchorMax = toCamp.pivot = TopCenter;
+            toCamp.anchoredPosition = new Vector2(0, -132);
+            toCamp.sizeDelta = new Vector2(240, 36);
+            SetText(hud.RunOverToCamp.GetComponentInChildren<Text>(), L("hud.to_camp"));
             hud.RunOver = over.gameObject;
 
             // The whole building's map (the test hook's; a map terminal shows its floors on its monitors); the HUD has no minimap.

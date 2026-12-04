@@ -206,18 +206,7 @@ namespace Stealth.Player
             var inv = GetComponent<PlayerInventory>();
             int hand = inv != null ? inv.HandIndex() : -1;
             int shape = -1, color = 0;
-            var game = GameManager.Instance;
-            bool picking = game != null && game.Picking;
-            UpdateBeltThing(picking);
-            if (picking)
-            {
-                // the run's start screen: the class's main tool is in the hand already, the extra item hangs on the belt
-                // (UpdateBeltThing) — the team in the row sees what everyone takes (the backpack gets both when the run
-                // starts: GiveLoadoutServer)
-                shape = Items.ItemCatalog.ClassTools[Mathf.Clamp(LoadoutClass, 0, Items.ItemCatalog.ClassTools.Length - 1)];
-                color = Items.ItemCatalog.FreshColor(shape, 0);
-            }
-            else if (hand >= 0 && !Downed && !InHatch && UsingTerminal == null && SeatIndex < 0 && Pose != BodyPose.Ladder && !Netted)
+            if (hand >= 0 && !Downed && !InHatch && UsingTerminal == null && SeatIndex < 0 && Pose != BodyPose.Ladder && !Netted)
             {
                 // (not on a ladder: both hands are on its rungs; not in a net: they are in it)
                 var e = inv.Items[hand];
@@ -256,54 +245,6 @@ namespace Stealth.Player
                 anchor.transform.SetLocalPositionAndRotation(m_HeldPos ??= anchor.transform.localPosition,
                     (m_HeldRot ??= anchor.transform.localRotation) * Quaternion.Euler(LookPitch * 0.6f, 0f, 0f));
         }
-
-        GameObject m_BeltModel;
-        int m_BeltShape = -1;
-
-        /// <summary>How far out from the hips' middle the belt's thing hangs (on the left hip: the right hand holds), metres.</summary>
-        const float BeltSide = 0.185f;
-        /// <summary>The belt's height under the hips' bone, metres.</summary>
-        const float BeltDrop = 0.02f;
-
-        /// <summary>
-        /// Every peer, the start screen: the extra item picked hangs on the rig's belt by the left hip, its longest side
-        /// down, sized as it is in the hand (the main tool is in the hand: <see cref="UpdateHeldThing"/>). Gone otherwise.
-        /// </summary>
-        void UpdateBeltThing(bool picking)
-        {
-            int want = picking && m_Rig != null && m_Rig.Hips != null && m_BodyShownOrRemote
-                ? Items.ItemCatalog.StartItems[Mathf.Clamp(LoadoutItem, 0, Items.ItemCatalog.StartItems.Length - 1)] : -1;
-            var model = want >= 0 && Visuals != null && Visuals.Models != null && want < Visuals.Models.Length ? Visuals.Models[want] : null;
-            if (model == null) want = -1;
-            if (want != m_BeltShape)
-            {
-                if (m_BeltModel != null) Destroy(m_BeltModel);
-                m_BeltModel = null;
-                m_BeltShape = want;
-                if (want >= 0)
-                {
-                    m_BeltModel = Instantiate(model, transform);
-                    foreach (var c in m_BeltModel.GetComponentsInChildren<Collider>(true)) c.enabled = false;
-                }
-            }
-            if (m_BeltModel == null) return;
-            var b = ModelBounds(want);
-            float longest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-            float scale = longest > 1e-3f ? Items.ItemCatalog.HeldPoseOf(want).Length / longest : 1f;
-            // its longest side down: model X or Z turned onto the vertical
-            var hang = b.size.y >= b.size.x && b.size.y >= b.size.z ? Quaternion.identity
-                     : b.size.x >= b.size.z ? Quaternion.Euler(0f, 0f, 90f) : Quaternion.Euler(90f, 0f, 0f);
-            var body = m_Rig.transform;
-            var turn = body.rotation * Quaternion.Euler(0f, 90f, 0f) * hang;  // its broad face against the thigh
-            var e = b.extents * scale;
-            float halfUp = Mathf.Abs((turn * Vector3.right).y) * e.x + Mathf.Abs((turn * Vector3.up).y) * e.y + Mathf.Abs((turn * Vector3.forward).y) * e.z;
-            var top = m_Rig.Hips.position - body.right * BeltSide - body.up * BeltDrop;
-            m_BeltModel.transform.SetPositionAndRotation(top - body.up * halfUp - turn * (b.center * scale), turn);
-            m_BeltModel.transform.localScale = Vector3.one * scale / Mathf.Max(1e-4f, transform.lossyScale.x);
-        }
-
-        /// <summary>The body is seen here (its owner on the start screen, or anyone else's): the belt's thing is worth showing.</summary>
-        bool m_BodyShownOrRemote => !IsOwner || m_BodyShown;
 
         void ShowHeld(int shape, int color)
         {

@@ -178,7 +178,7 @@ namespace Stealth.UI
         void Update()
         {
             var me = Me;
-            if (GameManager.Instance != null && GameManager.Instance.Picking) me = null; // the start screen: no backpack, no hand
+            if (me != null && me.Choosing) me = null; // the start screen: no backpack, no hand
             bool atTerminal = me != null && me.UsingTerminal != null; // its screen fills the view (the map terminal's sheet sat under the backpack)
             Ui.Show(Panel, me != null && !atTerminal);
             m_Tooltip = null;

@@ -76,7 +76,7 @@ use.door_shut,закрыть,close
 use.vault_door.locked,заблокирована,locked
 # HUD,,
 hud.run_total,Итог забега: {0},Run total: {0}
-hud.new_run,Новый забег,New run
+hud.to_camp,В лагерь,Back to camp
 hud.hatch.waiting,Ждём: {0},Waiting for: {0}
 hud.hatch.need_exit,Кто-то должен ждать в люке выхода,Someone must wait in the exit hatch
 hud.metres,{0:0} м,{0:0} m
@@ -178,11 +178,8 @@ stats.did.falls.few,разбился о пол {0} раза,crashed into the flo
 stats.did.falls.many,разбился о пол {0} раз,crashed into the floor {0} times
 stats.did.none,ничем не выделялся — и это тоже талант,stood out in nothing — a talent too
 # the run's start screen (StartScreen)
-start.title,Выберите класс и стартовый предмет,Pick a class and a starting item
-start.ready,Готов,Ready
-start.not_ready,Ещё выбираю,Not yet
-start.waiting,Готовы {0} из {1},Ready {0} of {1}
-start.is_ready,готов,ready
+start.title,Выберите персонажа,Pick your character
+start.ready,В лагерь,Into the camp
 start.choosing,выбирает…,choosing…
 start.class.0,Монтажник,Fitter
 start.class.1,Хакер,Hacker
