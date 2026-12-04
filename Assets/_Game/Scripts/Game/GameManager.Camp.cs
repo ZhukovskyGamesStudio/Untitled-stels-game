@@ -110,6 +110,49 @@ namespace Stealth.Game
             Debug.Log("[Camp] reset");
         }
 
+        /// <summary>
+        /// Server: a player used an offer of a sewer stall (<see cref="Stealth.Level.SewerStallView"/>, M10) — the draftsman's blueprint
+        /// into the backpack (or onto the counter when it is full), the collector's two things a colour lower onto the counter
+        /// for the coloured loot thing in hand. The stall must stand now (the host's camp) and not have made its one deal.
+        /// </summary>
+        void StallServer(PlayerController player, int index)
+        {
+            if (Phase == RunPhase.Failed) return;
+            int depth = Stealth.Level.SewerStallRules.DepthOf(index), slot = Stealth.Level.SewerStallRules.SlotOf(index);
+            var stall = Stealth.Level.SewerStallView.Of(depth);
+            if (stall == null || IsOpened(OpenKeys.Stall(depth))) return;
+            int kind = stall.Kind;
+            if (kind < 0 || !Stealth.Level.SewerStallRules.Belongs((SewerStall)kind, slot)) return;
+            var inv = player.GetComponent<PlayerInventory>();
+            if (inv == null) return;
+            switch ((SewerStall)kind)
+            {
+                case SewerStall.Draftsman:
+                {
+                    int recipe = stall.Offer(slot);
+                    if (recipe < 0) return;
+                    if (!inv.GiveServer(Stealth.Items.ItemCatalog.Blueprint, (byte)recipe))
+                        SpawnItemServer(Stealth.Items.ItemCatalog.Blueprint, (byte)recipe, stall.GivePoint(0), stall.transform.eulerAngles.y);
+                    break;
+                }
+                case SewerStall.Collector:
+                {
+                    int hand = inv.HandIndex();
+                    if (hand < 0) return;
+                    var held = inv.Items[hand];
+                    if (!Stealth.Level.SewerStallRules.CanTrade(held.Shape, held.Color)) return;
+                    if (!inv.TakeServer(new System.Collections.Generic.List<int> { hand })) return;
+                    var give = Stealth.Level.SewerStallRules.Trade(held.Color, RunSeed, depth);
+                    for (int i = 0; i < give.Count; i++)
+                        SpawnItemServer(give[i].shape, give[i].color, stall.GivePoint(i), stall.transform.eulerAngles.y + 90f);
+                    break;
+                }
+                default: return; // the stranger has nothing yet
+            }
+            m_Opened.Add(OpenKeys.Stall(depth));
+            OpenedVersion++;
+        }
+
         void OnApplicationQuit() => SaveCampServer();
     }
 }

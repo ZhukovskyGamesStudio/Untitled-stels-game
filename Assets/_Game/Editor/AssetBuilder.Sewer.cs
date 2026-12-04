@@ -189,6 +189,7 @@ namespace Stealth.EditorTools
                 return root;
             });
             var campKit = BuildCampKit();
+            var stallPrefab = Prefab($"{SewerKit}/Stall.prefab", () => BuildSewerStall(campKit.Person)).GetComponent<SewerStallView>();
             var sewer = Prefab($"{LevelPrefabs}/Sewer.prefab", () =>
             {
                 var root = new GameObject("Sewer");
@@ -219,6 +220,7 @@ namespace Stealth.EditorTools
                 loc.SignStandPrefab = stand;
                 loc.CampStandPrefab = campStand.GetComponent<CampStand>();
                 loc.Camp = campKit;
+                loc.StallPrefab = stallPrefab;
                 return root;
             });
 

@@ -20,6 +20,10 @@ namespace Stealth.Game
         [Tooltip("How many start items (ItemCatalog.StartItems, in their order: flashlight, medkit, coffee, finder, boots) each level of the food storehouse opens, level 1 first.")]
         public int[] StartItemsByLevel = { 2, 3, 4, 5 };
 
+        [Header("Sewer stalls (the barracks)")]
+        [Tooltip("The chance a stall stands in the sewer under a house, for each level of the barracks (level 1 first); its kind is one of those the level has opened, all as likely.")]
+        public float[] StallChance = { 0.35f, 0.45f, 0.55f };
+
         [Header("How lived-in the camp looks")]
         [Tooltip("The sum of every building's level the camp needs for each stage past the first (CampPlan: 0 — a few tents and a fire, then more tents and garlands, a common table and a second fire, decks and a garden).")]
         public int[] CampStages = { 2, 5, 9 };
@@ -188,6 +192,20 @@ namespace Stealth.Game
         /// <summary>Has the barracks opened <paramref name="stall"/> (one kind per level, in the enum's order).</summary>
         public static bool StallOpen(SewerStall stall, MetaProgress progress, MetaSettings s = null) =>
             (int)stall < Level(CampBuilding.Barracks, progress, s);
+
+        /// <summary>
+        /// The kind of stall standing in a sewer under a house (-1: none): with the plan's rolls (<paramref name="roll"/>,
+        /// <paramref name="pick"/> in 0..1), one of the kinds the barracks have opened, at the chance of their level.
+        /// </summary>
+        public static int StallHere(float roll, float pick, MetaProgress progress, MetaSettings s = null)
+        {
+            s ??= Defaults;
+            int open = Mathf.Min(Level(CampBuilding.Barracks, progress, s), (int)SewerStall.Third + 1);
+            if (open <= 0 || s.StallChance == null || s.StallChance.Length == 0) return -1;
+            float chance = s.StallChance[Mathf.Min(open, s.StallChance.Length) - 1];
+            if (roll >= chance) return -1;
+            return Mathf.Clamp((int)(pick * open), 0, open - 1);
+        }
 
         /// <summary>
         /// The reactor part that lies in every house now (its index), or -1: the next part not handed over yet, once the run

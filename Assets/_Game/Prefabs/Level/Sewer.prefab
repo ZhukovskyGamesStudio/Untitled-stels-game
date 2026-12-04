@@ -85,6 +85,7 @@ MonoBehaviour:
   SignPrefab: {fileID: 9082246146209251330, guid: 7e078ca9752fb9c46aa1427b2a86b3e2, type: 3}
   SignStandPrefab: {fileID: 1141244595075674282, guid: 7bd2100fae73e1640b80aa449335a4c1, type: 3}
   CampStandPrefab: {fileID: 6141811275042028258, guid: a4da910db0766e447a8cb02977c7d8a5, type: 3}
+  StallPrefab: {fileID: 3551016298141460266, guid: 7eb9083ca0943d947b358030607e0bd3, type: 3}
   Camp:
     Buildings:
     - {fileID: 2430243029328374658, guid: bbc981f4498e7694ebfab05527665eb1, type: 3}
@@ -103,7 +104,7 @@ MonoBehaviour:
     - {fileID: 6660178277951118109, guid: 932274206b3a6a042b6c3c2e553a0cff, type: 3}
     - {fileID: 5614733473348389359, guid: 53797fd51e4502940a0605cce282d1f5, type: 3}
     Board: {fileID: 8125224767411078698, guid: 08f0436f604e6eb41a73666d088c0bf8, type: 3}
-    Person: {fileID: 1771579060477010146, guid: 7f50d79bde900924fbdcb4c6a4c8f2b9, type: 3}
+    Person: {fileID: 3862787423193956887, guid: 7f50d79bde900924fbdcb4c6a4c8f2b9, type: 3}
   Spawns: []
   CarSpot:
     position: {x: 0, y: 0, z: 0}

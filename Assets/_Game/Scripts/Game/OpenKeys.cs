@@ -3,7 +3,7 @@ namespace Stealth
     /// <summary>What a key of the house's replicated state (<see cref="IWorldState.IsOpened"/>) is about.</summary>
     public enum OpenKind : byte
     {
-        Door = 1, Safe, Terminal, Storage, Crate, Med, Dryer, Console, Cage, Escape, HackSlot, Lights, Shaft, Vent, Crawl, Gate, Stage, Ajar, Hole, DoorSwung, Wall, Showroom, Zoo, Padlock,
+        Door = 1, Safe, Terminal, Storage, Crate, Med, Dryer, Console, Cage, Escape, HackSlot, Lights, Shaft, Vent, Crawl, Gate, Stage, Ajar, Hole, DoorSwung, Wall, Showroom, Zoo, Padlock, Stall,
     }
 
     /// <summary>The stages of a house's main job kept with the opened things (<see cref="OpenKind.Stage"/>).</summary>
@@ -82,5 +82,7 @@ namespace Stealth
         public static int Showroom(int visit) => Of(OpenKind.Showroom, visit);
         /// <summary>The cheat's robot zoo stands by this house; <paramref name="visit"/>: how many times the team was sent there.</summary>
         public static int Zoo(int visit) => Of(OpenKind.Zoo, visit);
+        /// <summary>The stall in the sewer under house <paramref name="depth"/> made its one deal.</summary>
+        public static int Stall(int depth) => Of(OpenKind.Stall, depth);
     }
 }

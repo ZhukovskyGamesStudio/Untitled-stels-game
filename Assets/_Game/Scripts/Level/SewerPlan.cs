@@ -110,6 +110,17 @@ namespace Stealth.Level
         /// </summary>
         public CampPlan Camp;
 
+        /// <summary>The run's seed and this sewer's depth (its house's index; −1: the camp's) — what a stall's offers come from.</summary>
+        public int RunSeed, Depth;
+        /// <summary>
+        /// Whether a stall of the camp's barracks may stand here (sewers under houses, a free wall for it) and where
+        /// (sewer-local: its back to the hall's wall, +Z into the hall; <see cref="SewerStallView"/>); whether it does and
+        /// of which kind follows the camp (<see cref="Stealth.Game.MetaRules.StallHere"/> with <see cref="StallRoll"/> and <see cref="StallPick"/>).
+        /// </summary>
+        public bool HasStall;
+        public Pose Stall;
+        public float StallRoll, StallPick;
+
         /// <summary>The camp's stands, one in front of each building's plot (sewer-local, facing the hall's middle); empty with no camp.</summary>
         public IReadOnlyList<(Stealth.Game.CampBuilding building, Vector3 at, float yaw)> CampStands =>
             Camp != null ? Camp.Stands : System.Array.Empty<(Stealth.Game.CampBuilding, Vector3, float)>();
@@ -286,7 +297,40 @@ namespace Stealth.Level
             var hallRng = new System.Random(LevelRandom.Mix(runSeed, Salt.SewerHall, depth + 7));
             p.Hall = afterHouse ? SewerHall.Make(hallRng) : SewerHall.MakeCamp(hallRng);
             if (!afterHouse) p.Camp = CampPlan.Make(p.HubX, new System.Random(LevelRandom.Mix(runSeed, Salt.Camp, 0)));
+            p.RunSeed = runSeed;
+            p.Depth = depth;
+            if (afterHouse) PlaceStall(p, new System.Random(LevelRandom.Mix(runSeed, Salt.Stalls, depth)));
             return p;
+        }
+
+        /// <summary>
+        /// A stall's place in the hall, from its own stream: against the middle of a plain wall of a cell that is not the way
+        /// in and has no mouth (the car turns there), the cells with the most walls first — bays and corners, off the car's
+        /// ways; and the rolls of whether it stands and of which kind.
+        /// </summary>
+        static void PlaceStall(SewerPlan p, System.Random rng)
+        {
+            p.StallRoll = (float)rng.NextDouble();
+            p.StallPick = (float)rng.NextDouble();
+            var hall = p.Hall;
+            var mouthCells = new HashSet<Vector2Int>();
+            foreach (var e in hall.Edges) if (e.Kind != HallSide.Wall) mouthCells.Add(e.Cell);
+            var walls = new List<HallEdge>();
+            int most = 0;
+            foreach (var e in hall.Edges)
+            {
+                if (e.Kind != HallSide.Wall || e.Cell == SewerHall.EntryCell || mouthCells.Contains(e.Cell)) continue;
+                int n = 0;
+                foreach (var f in hall.Edges) if (f.Cell == e.Cell && f.Kind == HallSide.Wall) n++;
+                if (n > most) { most = n; walls.Clear(); }
+                if (n == most) walls.Add(e);
+            }
+            if (walls.Count == 0) return;
+            var w = walls[rng.Next(walls.Count)];
+            var outward = new Vector3(w.Out.x, 0f, w.Out.y);
+            var inner = w.Frame.position - outward * SewerHall.Wall;
+            p.HasStall = true;
+            p.Stall = new Pose(new Vector3(p.HubX, 0f, 0f) + inner, Quaternion.LookRotation(-outward, Vector3.up));
         }
     }
 }

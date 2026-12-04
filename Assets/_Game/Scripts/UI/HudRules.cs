@@ -280,6 +280,7 @@ namespace Stealth.UI
             Level.UseKind.MedTable => ReticleIcon.Heal,
             Level.UseKind.Workbench => ReticleIcon.Craft,
             Level.UseKind.CampStand => ReticleIcon.Hand, // (the camp's HR tent, its storehouse: pick a class, a start item)
+            Level.UseKind.Stall => ReticleIcon.Hand,     // (a sewer stall: a blueprint, a trade)
             Level.UseKind.CarBench => ReticleIcon.Craft,
             Level.UseKind.CarShelf => ReticleIcon.Crate, // (a place to keep things, like a crate)
             Level.UseKind.KeyDoor => ReticleIcon.Key,

@@ -1,5 +1,7 @@
 using System;
 using Stealth.Game;
+using Stealth.Items;
+using UnityEditor;
 using Stealth.Level;
 using Stealth.UI;
 using UnityEngine;
@@ -37,15 +39,67 @@ namespace Stealth.EditorTools
             kit.Board = Prefab($"{CampKitDir}/CampBoard.prefab", BuildCampBoard).GetComponent<CampBoardView>();
             kit.Person = Prefab($"{CampKitDir}/CampPerson.prefab", () =>
             {
-                // a person of the camp (M9): only its body's capsule; SewerLocation puts the person (People.Make) under it
+                // a person living down here (M9): its body's capsule and its head's turn; the person (People.Make) goes under it
                 var root = new GameObject("CampPerson");
                 var body = root.AddComponent<CapsuleCollider>();
                 body.center = new Vector3(0f, 0.85f, 0f);
                 body.radius = 0.3f;
                 body.height = 1.7f;
+                root.AddComponent<Resident>();
                 return root;
-            });
+            }).GetComponent<Resident>();
             return kit;
+        }
+
+        /// <summary>
+        /// A stall of the camp's barracks in a sewer under a house (<see cref="SewerStallView"/>, M10): its back to the hall's
+        /// wall at z 0, +Z into the hall — a tarp on four poles over a counter of three crates (z 2.2), the keeper behind it
+        /// (z 1.1), the offers on the counter (the draftsman's two blueprints, the collector's trade in the middle, the
+        /// stranger), and what each kind shows: the draftsman a rack of rolled plans, the collector sacks and barrels, the
+        /// stranger a fire barrel.
+        /// </summary>
+        static GameObject BuildSewerStall(Resident person)
+        {
+            var root = new GameObject("Stall");
+            var view = root.AddComponent<SewerStallView>();
+            var body = new GameObject("Body");
+            body.transform.SetParent(root.transform, false);
+            view.Body = body;
+            var t = body.transform;
+            CampCanopy(t, new Vector3(0f, 0f, 1.5f), 0f, CampCanvas("Barracks"));
+            foreach (float x in new[] { -0.65f, 0f, 0.65f })
+                CampCrate(t, new Vector3(x, 0f, 2.2f), x * 7f);
+            CampLight(t, new Vector3(0f, 2.0f, 1.6f), CampWarm, 2.2f, 6f);
+            var keeper = new GameObject("Keeper");
+            keeper.transform.SetParent(t, false);
+            keeper.transform.localPosition = new Vector3(0f, 0f, 1.1f);
+            view.KeeperSpot = keeper.transform;
+            view.Person = person;
+            view.Visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>(DataDir + "/ItemVisuals.asset");
+            // the offers, on the counter's top (0.6), in SewerStallRules' slots
+            var spots = new[] { new Vector3(-0.62f, 0.61f, 2.2f), new Vector3(0.62f, 0.61f, 2.2f), new Vector3(0f, 0.61f, 2.2f), new Vector3(0f, 0.61f, 2.2f) };
+            view.Offers = new SewerStallOffer[SewerStallRules.Slots];
+            for (int i = 0; i < spots.Length; i++)
+            {
+                var o = new GameObject($"Offer{i}");
+                o.transform.SetParent(t, false);
+                o.transform.SetLocalPositionAndRotation(spots[i], Quaternion.Euler(0f, i == 0 ? 8f : -6f, 0f));
+                view.Offers[i] = o.AddComponent<SewerStallOffer>();
+            }
+            var kinds = new GameObject[Enum.GetValues(typeof(SewerStall)).Length];
+            for (int k = 0; k < kinds.Length; k++)
+            {
+                var g = new GameObject(((SewerStall)k).ToString());
+                g.transform.SetParent(t, false);
+                kinds[k] = g;
+            }
+            CampRack(kinds[(int)SewerStall.Draftsman].transform, new Vector3(0f, 0f, 0.35f), 0f);
+            CampSacks(kinds[(int)SewerStall.Collector].transform, new Vector3(-0.8f, 0f, 0.6f), 20f);
+            CampBarrel(kinds[(int)SewerStall.Collector].transform, new Vector3(1.0f, 0f, 0.45f));
+            CampBarrel(kinds[(int)SewerStall.Collector].transform, new Vector3(1.55f, 0f, 0.7f));
+            BuildFireBarrel(kinds[(int)SewerStall.Third].transform, new Vector3(1.3f, 0f, 0.6f));
+            view.Kinds = kinds;
+            return root;
         }
 
         /// <summary>
