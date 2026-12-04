@@ -440,7 +440,8 @@ namespace Stealth.UI
 
         /// <summary>
         /// Out while TAB is held — knocked out, stunned, on a ladder, in the car or the sewer alike (the fuel and the tasks
-        /// matter there too) — and while the crosshair is on the car's shredder (how much fuel the way on needs, without TAB);
+        /// matter there too) — while the crosshair is on the car's shredder (how much fuel the way on needs, without TAB) and
+        /// with <paramref name="news"/> (a moment after the chief's errand is given or done; all the time in the camp);
         /// never over a menu, the run's start screen, the drive to the next house or the run's end.
         /// </summary>
         public static bool Open(bool tabHeld, bool menu, bool picking, bool driving, bool runOver, bool atShredder = false, bool news = false) =>

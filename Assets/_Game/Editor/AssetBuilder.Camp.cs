@@ -61,9 +61,8 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The camp's chief (CampChief): the use point on the root, the person (a capsule and its head's turn) under it, an
-        /// exclamation mark on a sticky note over his head and a speech bubble above it — world-space paper that turns to the
-        /// camera.
+        /// The camp's chief (CampChief): the use point on the root, the person (a capsule and its head's turn) under it, and an
+        /// exclamation mark icon over his head — world-space UI that turns to the camera (his lines are heard, not shown).
         /// </summary>
         static GameObject BuildCampChief()
         {
@@ -90,26 +89,13 @@ namespace Stealth.EditorTools
                 rt.localPosition = new Vector3(0f, height, 0f);
                 return rt;
             }
-            // the mark: a yellow sticky note with a red «!» (0.41 x 0.5 m), over his head
-            var mark = WorldSheet("Mark", new Vector2(170, 210), 0.0024f, 2.35f);
-            NoteBack(mark, UiPalette.NoteYellow);
-            var bang = Ink(R(mark, "Bang", Center, Center, new Vector2(0, -4), new Vector2(170, 210)), "!", 170, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Stamp);
+            // the mark: a big yellow «!» icon with a dark rim, nothing behind it (0.6 m tall), over his head
+            var mark = WorldSheet("Mark", new Vector2(128, 128), 0.0047f, 2.5f);
+            var bang = Img(R(mark, "Bang", Center, Center, Vector2.zero, new Vector2(128, 128)), UiPalette.MarkYellow, Icon("exclaim"));
+            bang.preserveAspect = true;
             bang.raycastTarget = false;
-            bang.verticalOverflow = VerticalWrapMode.Overflow;
             chief.Mark = mark;
-            // the bubble: a paper card with his line in handwriting (2.2 x 0.57 m), above the mark
-            var bubble = WorldSheet("Bubble", new Vector2(1000, 260), 0.0022f, 3.0f);
-            Card(bubble, UiPalette.Paper);
-            var line = Ink(R(bubble, "Line", Center, Center, Vector2.zero, new Vector2(950, 230)), "", 84, TextAnchor.MiddleCenter, Face.Hand);
-            line.raycastTarget = false;
-            line.resizeTextForBestFit = true;
-            line.resizeTextMinSize = 44;
-            line.resizeTextMaxSize = 84;
-            chief.Line = line;
-            chief.Bubble = bubble;
-            bubble.gameObject.SetActive(false);
             SetLayerRecursive(mark.gameObject, LevelMetrics.WorldTextLayer);
-            SetLayerRecursive(bubble.gameObject, LevelMetrics.WorldTextLayer);
             return root;
         }
 

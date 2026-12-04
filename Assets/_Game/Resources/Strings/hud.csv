@@ -89,6 +89,7 @@ hud.ward,Под наркозом,Sedated
 hud.lair,В логове — ждите союзников,In a lair — wait for your team
 hud.alarm,ТРЕВОГА · {0},ALARM · {0}
 hud.sewer,Канализация,Sewer
+hud.camp,Лагерь,Camp
 hud.terminal.hacked,взломан,hacked
 hud.terminal.charges,зарядов: {0},charges: {0}
 hud.hack.title,Взлом · зарядов: {0},Hacking · charges: {0}
@@ -241,9 +242,9 @@ camp.level,ур. {0}/{1},lvl {0}/{1}
 camp.parts,деталей: {0} из {1},parts: {0} of {1}
 camp.done,Всё построено,All built
 camp.new,новое!,new!
-camp.goal.hr.one,Пройдите {0} дом,Get through {0} house
-camp.goal.hr.few,Пройдите {0} дома,Get through {0} houses
-camp.goal.hr.many,Пройдите {0} домов,Get through {0} houses
+camp.goal.hr.one,Исследуйте {0} дом,Explore {0} house
+camp.goal.hr.few,Исследуйте {0} дома,Explore {0} houses
+camp.goal.hr.many,Исследуйте {0} домов,Explore {0} houses
 camp.goal.storehouse.one,Сожгите {0} предмет,Burn {0} item
 camp.goal.storehouse.few,Сожгите {0} предмета,Burn {0} items
 camp.goal.storehouse.many,Сожгите {0} предметов,Burn {0} items

@@ -66,6 +66,8 @@ namespace Stealth.Audio
         public AudioClip[] GasCough = new AudioClip[0];
         [Tooltip("The hostage calling to a player who sees it (Tools/Audio/generate_voices.py).")]
         public AudioClip[] HostageVoice = new AudioClip[0];
+        [Tooltip("The camp chief's lines, a clip per line and language, named chief_<line>_<ru|en> (CampChiefRules.ClipName; Tools/Audio/generate_voices.py).")]
+        public AudioClip[] ChiefVoice = new AudioClip[0];
 
         [Header("Environment")]
         public AudioClip LaserHum, DoorSlide, Alarm, OfficeHum, GasWind;

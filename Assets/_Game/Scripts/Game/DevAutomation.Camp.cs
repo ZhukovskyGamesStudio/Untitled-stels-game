@@ -37,9 +37,7 @@ namespace Stealth.Game
                 var cp = chief.transform.position;
                 var cf = chief.transform.forward;
                 LookFrom(cp + cf * 4.5f + chief.transform.right * 1.2f, cp + Vector3.up * 2.1f);
-                float t1 = Time.time; // (he calls every few seconds: wait for one)
-                while (Time.time - t1 < 12f && !chief.Bubble.gameObject.activeSelf) yield return null;
-                yield return new WaitForSeconds(0.6f);
+                yield return new WaitForSeconds(1.2f);
                 yield return Shot("00_chief_calls");
                 LookFrom(cp + chief.transform.right * 1.6f + cf * 0.9f, cp + Vector3.up * 1.55f);
                 yield return new WaitForSeconds(0.6f);

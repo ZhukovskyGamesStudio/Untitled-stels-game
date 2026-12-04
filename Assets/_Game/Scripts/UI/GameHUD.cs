@@ -364,7 +364,7 @@ namespace Stealth.UI
             if (float.IsNaN(m_TopLeftX)) m_TopLeftX = TopLeftColumn.anchoredPosition.x; // (where the builder put it: out)
             bool open = TabPanelRules.Open(Controls.Held(GameAction.Hands) || DevFlags.ForceHandsMode, GameMenu.IsOpen || CheatPanel.IsOpen,
                 me != null && me.Choosing, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed, me != null && me.UseTarget is Stealth.Vehicles.CarHopper,
-                Time.unscaledTime < m_NewsUntil);
+                Time.unscaledTime < m_NewsUntil || gm.InCamp); // (in the camp the cards stay out: its name, the chief's errand)
             m_TopLeftShown = TabPanelRules.Step(m_TopLeftShown, open, Time.unscaledDeltaTime);
             float hidden = -(TopLeftColumn.rect.width + 24f); // past the edge, the zone tab and the shadows too
             var p = TopLeftColumn.anchoredPosition;
@@ -939,7 +939,8 @@ namespace Stealth.UI
             if (gm.Level.Index < 0)
             {
                 // the start of the run: the car comes with a full tank and the first drive costs nothing — no quota yet
-                if (HouseLabel.text != Loc.T("hud.sewer")) HouseLabel.text = Loc.T("hud.sewer");
+                string where = Loc.T(gm.InCamp ? "hud.camp" : "hud.sewer");
+                if (HouseLabel.text != where) HouseLabel.text = where;
                 Ui.Show(QuotaLabel, false);
                 QuotaBar.Set(1f, UiPalette.MarkGreen);
                 m_FuelTicks.Clear();

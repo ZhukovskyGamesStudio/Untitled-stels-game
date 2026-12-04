@@ -20,6 +20,8 @@ namespace Stealth.Level
 
         [Tooltip("The notice's text: «?» until the building is built, its name after.")]
         public Text Title;
+        [Tooltip("Under the «?» of a building not built yet: what builds it (the board's goal, «Исследуйте 1 дом»); empty once built.")]
+        public Text Goal;
 
         /// <summary>Which building this is.</summary>
         public CampBuilding Building { get; private set; }
@@ -58,6 +60,13 @@ namespace Stealth.Level
             return null;
         }
 
+        /// <summary>What builds <paramref name="building"/>'s first level, as the board says it: «Исследуйте 1 дом».</summary>
+        public static string GoalLine(CampBuilding building)
+        {
+            int target = MetaRules.CountFor(building, 1, GameManager.CampRules);
+            return string.Format(Loc.Plural(MetaRules.GoalKey(building), target), target);
+        }
+
         /// <summary>The building's level now (the host's camp; 0 with no game).</summary>
         int LevelNow => GameManager.Instance != null ? MetaRules.Level(Building, GameManager.Instance.Camp, GameManager.CampRules) : 0;
 
@@ -78,6 +87,7 @@ namespace Stealth.Level
             if (level == m_ShownLevel || Title == null) return;
             m_ShownLevel = level;
             Title.text = level > 0 ? Loc.T(NameKey(Building)) : "?";
+            if (Goal != null) Goal.text = level > 0 ? "" : GoalLine(Building);
         }
     }
 }

@@ -32,6 +32,8 @@ namespace Stealth.Tests
             Assert.IsFalse(TabPanelRules.Open(true, false, false, driving: true, false), "nor the drive to the next house");
             Assert.IsFalse(TabPanelRules.Open(true, false, false, false, runOver: true), "nor the run's end");
             Assert.IsTrue(TabPanelRules.Open(false, false, false, false, false, atShredder: true), "the crosshair on the shredder: the fuel needed, without TAB");
+            Assert.IsTrue(TabPanelRules.Open(false, false, false, false, false, news: true), "news (the chief's errand, the camp): out without TAB");
+            Assert.IsFalse(TabPanelRules.Open(false, menu: true, false, false, false, news: true), "but never over a menu");
             Assert.IsFalse(TabPanelRules.Open(false, menu: true, false, false, false, atShredder: true), "…but not over a menu");
             // it slides: all the way in SlideSeconds, eased out — quick at first, settling at the end
             float shown = 0f;

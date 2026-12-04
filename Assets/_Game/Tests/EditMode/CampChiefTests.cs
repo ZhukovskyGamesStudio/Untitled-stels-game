@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Stealth.Game;
@@ -119,6 +120,35 @@ namespace Stealth.Tests
                 var face = camp.Chief.rotation * Vector3.forward;
                 Assert.Less(face.z, -0.5f, "facing the hall's middle");
             }
+        }
+
+        [Test]
+        public void EveryLineHeSaysIsVoicedInBothLanguages()
+        {
+            var bank = UnityEditor.AssetDatabase.LoadAssetAtPath<Stealth.Audio.SoundBank>("Assets/_Game/Data/SoundBank.asset");
+            var names = new HashSet<string>(bank.ChiefVoice.Where(c => c != null).Select(c => c.name));
+            var keys = Enumerable.Range(0, 12).SelectMany(n => new[] { CampChiefRules.CallKey(n, true), CampChiefRules.CallKey(n, false) })
+                .Concat(System.Enum.GetValues(typeof(CampBuilding)).Cast<CampBuilding>().Select(CampChiefRules.GiveKey)).Distinct();
+            foreach (var key in keys)
+                foreach (int players in new[] { 1, 3 })
+                    foreach (var lang in new[] { Language.Ru, Language.En })
+                    {
+                        string clip = CampChiefRules.ClipName(CampChiefRules.Line(key, players), lang);
+                        Assert.IsTrue(names.Contains(clip), clip + ": run python Tools/Audio/generate_voices.py");
+                    }
+            Assert.AreEqual("chief_call_first_one_ru", CampChiefRules.ClipName("chief.call.first.one", Language.Ru));
+        }
+
+        [Test]
+        public void AStandOfABuildingNotBuiltYetSaysWhatBuildsIt()
+        {
+            foreach (CampBuilding b in System.Enum.GetValues(typeof(CampBuilding)))
+            {
+                string line = CampStand.GoalLine(b);
+                StringAssert.Contains(MetaRules.CountFor(b, 1, GameManager.CampRules).ToString(), line, b.ToString());
+                StringAssert.DoesNotContain("{0}", line);
+            }
+            Assert.AreEqual("Исследуйте 1 дом", string.Format(Loc.T("camp.goal.hr.one", Language.Ru), 1));
         }
 
         [Test]

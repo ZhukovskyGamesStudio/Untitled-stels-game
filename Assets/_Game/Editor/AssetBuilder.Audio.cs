@@ -154,6 +154,17 @@ namespace Stealth.EditorTools
                 s_Bank.HostageVoice = new[] { "help", "key", "out", "quiet", "hurry" }.Select(n => Clip($"Voices/hostage_{n}")).ToArray();
                 EditorUtility.SetDirty(s_Bank);
             }
+            {
+                // the camp chief's lines: every chief_*.wav (a clip per line and language)
+                var chief = AssetDatabase.FindAssets("chief_ t:AudioClip", new[] { $"{AudioDir}/Voices" })
+                    .Select(g => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(g)))
+                    .Where(c => c != null && c.name.StartsWith("chief_")).OrderBy(c => c.name).ToArray();
+                if (s_Bank.ChiefVoice == null || s_Bank.ChiefVoice.Length != chief.Length || s_Bank.ChiefVoice.Any(c => c == null))
+                {
+                    s_Bank.ChiefVoice = chief;
+                    EditorUtility.SetDirty(s_Bank);
+                }
+            }
             if (new[] { s_Bank.GooSplat, s_Bank.GasHiss, s_Bank.Shriek, s_Bank.NetThrow, s_Bank.SalesPitch, s_Bank.DoorBreak, s_Bank.LockClack, s_Bank.GunShot, s_Bank.LureCall }.Any(c => c == null))
             {
                 FillEnemyClips(s_Bank);

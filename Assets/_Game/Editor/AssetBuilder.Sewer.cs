@@ -179,12 +179,19 @@ namespace Stealth.EditorTools
                 rt.localRotation = Quaternion.Euler(12f, 180f, 0f); // propped up on the counter, its face to the road (+Z), leaning back
                 Card(rt, UiPalette.Paper);
                 Tape(rt, TopCenter, new Vector2(0, -4), 120, 3f);
-                var text = Ink(R(rt, "Title", Center, Center, new Vector2(0, -8), new Vector2(520f, 240f)), "?", 110, TextAnchor.MiddleCenter, Face.Hand);
+                var text = Ink(R(rt, "Title", Center, Center, new Vector2(0, 22), new Vector2(520f, 190f)), "?", 110, TextAnchor.MiddleCenter, Face.Hand);
                 text.resizeTextForBestFit = true;
                 text.resizeTextMinSize = 30;
                 text.resizeTextMaxSize = 110;
                 text.raycastTarget = false;
                 stand.Title = text;
+                // under the «?» of a building not built yet: what builds it («Исследуйте 1 дом»)
+                var goal = Ink(R(rt, "Goal", Center, Center, new Vector2(0, -100), new Vector2(520f, 80f)), "", 46, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Pen);
+                goal.resizeTextForBestFit = true;
+                goal.resizeTextMinSize = 26;
+                goal.resizeTextMaxSize = 46;
+                goal.raycastTarget = false;
+                stand.Goal = goal;
                 SetLayerRecursive(face, LevelMetrics.WorldTextLayer);
                 return root;
             });

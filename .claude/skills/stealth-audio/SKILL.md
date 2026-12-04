@@ -40,6 +40,8 @@ description: "Звук USG: откуда звуки (CC0-записи, recorded.
 
 **Звуки людей** — `PeopleSounds`: в газе сначала тяжёлое дыхание, потом кашель всё громче и чаще (`PlayerController.GasShare`, реплицирует `PlayerNet`,
 клипы `gas_breath`/`gas_cough_0..2`; высота голоса — по отделу, `PeopleSounds.VoicePitch`); заложник окликает игрока, который сам подошёл и видит клетку (глазами тела, не через камеру терминала) (реплики `Voices/hostage_*` из
+
+**Главный лагеря говорит голосом** (`CampChief`, без текста на экране): реплики `Voices/chief_<строка>_<ru|en>.wav` делает `Tools/Audio/generate_voices.py` из строк `chief.*` в `hud.csv` — русский мужским голосом OneCore «Microsoft Pavel» (WinRT `Windows.Media.SpeechSynthesis` через Windows PowerShell), английский — «Microsoft Zira Desktop» (System.Speech), замедленной и пониженной на 16 %; лёгкое эхо зала. Сборщик кладёт все `chief_*` в `SoundBank.ChiefVoice`, играет `Sfx.At` у его рта (группа Items). Поменял фразу в `hud.csv` — перезапусти скрипт (роботов и заложника он пишет те же, байт в байт).
 `generate_voices.py`); прыжки и приземления — `AirState` (подъём на мебель и дрожь на краю — не прыжок).
 
 ## Войс-чат
