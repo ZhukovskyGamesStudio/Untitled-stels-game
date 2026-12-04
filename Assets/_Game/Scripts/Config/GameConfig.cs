@@ -33,6 +33,8 @@ namespace Stealth.Configs
         public AudioConfig Audio;
         public PerceptionConfig Perception;
         public StyleConfig Styles;
+        [Tooltip("The camp of survivors (metaprogression): the buildings' thresholds and what their levels open.")]
+        public MetaConfig Meta;
         [Tooltip("The level settings of the test rooms houses (HouseKind.TestRooms, started from the cheat panel F4): a quiet house of " +
                  "one floor with every room type, workers only (Data/Config/RoomsTest/Level.asset). The rest of the tuning is this root's.")]
         public LevelConfig TestRoomsLevel;
@@ -53,6 +55,7 @@ namespace Stealth.Configs
         static AudioConfig s_Audio;
         static PerceptionConfig s_Perception;
         static StyleConfig s_Styles;
+        static MetaConfig s_Meta;
 
         public static PlayerConfig Player => Pick(Root != null ? Root.Player : null, ref s_Player);
         public static RunConfig Run => Pick(Root != null ? Root.Run : null, ref s_Run);
@@ -62,6 +65,8 @@ namespace Stealth.Configs
         public static PerceptionConfig Perception => Pick(Root != null ? Root.Perception : null, ref s_Perception);
         /// <summary>Visual styles (an empty list without the asset: the game keeps its base look).</summary>
         public static StyleConfig Styles => Pick(Root != null ? Root.Styles : null, ref s_Styles);
+        /// <summary>The camp of survivors: thresholds and unlocks of the metaprogression.</summary>
+        public static MetaConfig Meta => Pick(Root != null ? Root.Meta : null, ref s_Meta);
 
         /// <summary>
         /// The level settings a house of <paramref name="kind"/> is built and filled by: the test rooms' own

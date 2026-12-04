@@ -1,0 +1,194 @@
+using System;
+using Stealth.Items;
+using UnityEngine;
+
+namespace Stealth.Game
+{
+    /// <summary>Tuning of the camp (MetaConfig): the buildings' thresholds, what their levels open, the reactor parts' distances.</summary>
+    [Serializable]
+    public class MetaSettings
+    {
+        [Header("Thresholds (all-time counters)")]
+        [Tooltip("Houses the team must get through (drive on to the next one), in total over all runs, for each level of the HR tent. Every level opens one more class, in the order of ItemCatalog.ClassTools (screwdriver, keyboard, radio, tablet).")]
+        public int[] HrSteps = { 1, 3, 7, 15 };
+        [Tooltip("Items burned in the car's engine, in total over all runs, for each level of the food storehouse.")]
+        public int[] StorehouseSteps = { 50, 150, 350, 750 };
+        [Tooltip("People rescued (hostages freed), in total over all runs, for each level of the barracks. Every level opens one more kind of stall in the sewers (the draftsman, the collector, the third one).")]
+        public int[] BarracksSteps = { 1, 3, 7 };
+
+        [Header("What the levels open")]
+        [Tooltip("How many start items (ItemCatalog.StartItems, in their order: flashlight, medkit, coffee, finder, boots) each level of the food storehouse opens, level 1 first.")]
+        public int[] StartItemsByLevel = { 2, 3, 4, 5 };
+
+        [Header("Reactor")]
+        [Tooltip("Fuel the team must have spent on drives in one run before reactor part N lies in every house (until the courier takes it). One entry per part: their number is the reactor's levels.")]
+        public int[] PartDistances = { 1000, 3000, 7000 };
+    }
+
+    /// <summary>The kinds of stall the barracks open in the sewers under the houses, one more per level.</summary>
+    public enum SewerStall : byte
+    {
+        /// <summary>The draftsman: pick one of two blueprints, free.</summary>
+        Draftsman,
+        /// <summary>The collector: one item for two random ones a colour lower.</summary>
+        Collector,
+        /// <summary>Not designed yet.</summary>
+        Third,
+    }
+
+    /// <summary>One line of the camp's progress board (<see cref="MetaRules.Board"/>).</summary>
+    public struct BoardRow
+    {
+        public CampBuilding Building;
+        /// <summary>The building's level now (0: not built, shown as a question mark).</summary>
+        public int Level;
+        /// <summary>The building's top level.</summary>
+        public int MaxLevel;
+        /// <summary>The counter now.</summary>
+        public int Have;
+        /// <summary>What the counter must reach for the next level (0 at the top).</summary>
+        public int Target;
+        /// <summary>A level the board has not shown yet (the "new" sticker).</summary>
+        public bool New;
+
+        public bool Built => Level > 0;
+        public bool Done => Level >= MaxLevel;
+    }
+
+    /// <summary>
+    /// The camp's rules: a building's level from its counter, the next step, what is open (classes, start items, sewer
+    /// stalls), the board's lines, and which reactor part lies in the houses. Pure: the settings come as a parameter
+    /// (none: the defaults from code).
+    /// </summary>
+    public static class MetaRules
+    {
+        static readonly MetaSettings Defaults = new();
+
+        /// <summary>The thresholds of <paramref name="building"/>'s levels, level 1 first.</summary>
+        public static int[] Steps(CampBuilding building, MetaSettings s = null)
+        {
+            s ??= Defaults;
+            return building switch
+            {
+                CampBuilding.Hr => s.HrSteps,
+                CampBuilding.Storehouse => s.StorehouseSteps,
+                CampBuilding.Barracks => s.BarracksSteps,
+                _ => PartSteps(s),
+            } ?? Array.Empty<int>();
+        }
+
+        /// <summary>The reactor's thresholds: a level per part handed over.</summary>
+        static int[] PartSteps(MetaSettings s)
+        {
+            int parts = s.PartDistances?.Length ?? 0;
+            var steps = new int[parts];
+            for (int i = 0; i < parts; i++) steps[i] = i + 1;
+            return steps;
+        }
+
+        /// <summary>The top level of <paramref name="building"/>.</summary>
+        public static int MaxLevel(CampBuilding building, MetaSettings s = null) => Steps(building, s).Length;
+
+        /// <summary>The level a counter of <paramref name="count"/> gives <paramref name="building"/>.</summary>
+        public static int Level(CampBuilding building, int count, MetaSettings s = null)
+        {
+            var steps = Steps(building, s);
+            int level = 0;
+            while (level < steps.Length && count >= steps[level]) level++;
+            return level;
+        }
+
+        /// <summary>The level of <paramref name="building"/> now.</summary>
+        public static int Level(CampBuilding building, MetaProgress progress, MetaSettings s = null) =>
+            progress == null ? 0 : Level(building, progress.Count(building), s);
+
+        /// <summary>What the counter must reach for the next level (0: the top is reached).</summary>
+        public static int NextTarget(CampBuilding building, int count, MetaSettings s = null)
+        {
+            var steps = Steps(building, s);
+            int level = Level(building, count, s);
+            return level < steps.Length ? steps[level] : 0;
+        }
+
+        /// <summary>The sum of every building's level: how lived-in the camp looks.</summary>
+        public static int TotalLevel(MetaProgress progress, MetaSettings s = null)
+        {
+            int total = 0;
+            for (int i = 0; i < MetaProgress.BuildingCount; i++) total += Level((CampBuilding)i, progress, s);
+            return total;
+        }
+
+        /// <summary>How many classes (from the front of <see cref="ItemCatalog.ClassTools"/>) the HR tent opens.</summary>
+        public static int OpenClasses(MetaProgress progress, MetaSettings s = null) =>
+            Mathf.Min(Level(CampBuilding.Hr, progress, s), ItemCatalog.ClassTools.Length);
+
+        /// <summary>Is class <paramref name="index"/> (in <see cref="ItemCatalog.ClassTools"/>) open.</summary>
+        public static bool ClassOpen(int index, MetaProgress progress, MetaSettings s = null) =>
+            index >= 0 && index < OpenClasses(progress, s);
+
+        /// <summary>How many start items (from the front of <see cref="ItemCatalog.StartItems"/>) the food storehouse opens.</summary>
+        public static int OpenStartItems(MetaProgress progress, MetaSettings s = null)
+        {
+            s ??= Defaults;
+            int level = Level(CampBuilding.Storehouse, progress, s);
+            if (level <= 0 || s.StartItemsByLevel == null || s.StartItemsByLevel.Length == 0) return 0;
+            int count = s.StartItemsByLevel[Mathf.Min(level, s.StartItemsByLevel.Length) - 1];
+            return Mathf.Clamp(count, 0, ItemCatalog.StartItems.Length);
+        }
+
+        /// <summary>Is start item <paramref name="index"/> (in <see cref="ItemCatalog.StartItems"/>) open.</summary>
+        public static bool StartItemOpen(int index, MetaProgress progress, MetaSettings s = null) =>
+            index >= 0 && index < OpenStartItems(progress, s);
+
+        /// <summary>Has the barracks opened <paramref name="stall"/> (one kind per level, in the enum's order).</summary>
+        public static bool StallOpen(SewerStall stall, MetaProgress progress, MetaSettings s = null) =>
+            (int)stall < Level(CampBuilding.Barracks, progress, s);
+
+        /// <summary>
+        /// The reactor part that lies in every house now (its index), or -1: the next part not handed over yet, once the run
+        /// has spent its distance on drives — and only while no copy of it is about already (<paramref name="partAbout"/>:
+        /// in a backpack, the car, the mule's box or a house).
+        /// </summary>
+        public static int PartToSpawn(MetaProgress progress, int runFuelSpent, bool partAbout, MetaSettings s = null)
+        {
+            s ??= Defaults;
+            if (partAbout || s.PartDistances == null) return -1;
+            int next = progress == null ? 0 : progress.Count(CampBuilding.Reactor);
+            if (next < 0 || next >= s.PartDistances.Length) return -1;
+            return runFuelSpent >= s.PartDistances[next] ? next : -1;
+        }
+
+        /// <summary>The board's lines, one per building in the enum's order.</summary>
+        public static BoardRow[] Board(MetaProgress progress, MetaSettings s = null)
+        {
+            var rows = new BoardRow[MetaProgress.BuildingCount];
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var b = (CampBuilding)i;
+                int have = progress?.Count(b) ?? 0;
+                int level = Level(b, have, s);
+                rows[i] = new BoardRow
+                {
+                    Building = b,
+                    Level = level,
+                    MaxLevel = MaxLevel(b, s),
+                    Have = have,
+                    Target = NextTarget(b, have, s),
+                    New = progress != null && level > progress.Seen(b),
+                };
+            }
+            return rows;
+        }
+
+        /// <summary>The board has shown everything that is new: every building's seen level up to its level now.</summary>
+        public static void MarkAllSeen(MetaProgress progress, MetaSettings s = null)
+        {
+            if (progress == null) return;
+            for (int i = 0; i < MetaProgress.BuildingCount; i++)
+            {
+                var b = (CampBuilding)i;
+                progress.MarkSeen(b, Level(b, progress, s));
+            }
+        }
+    }
+}

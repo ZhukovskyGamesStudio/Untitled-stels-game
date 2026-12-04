@@ -105,6 +105,7 @@ Resources/Strings/*.csv   все тексты      Scenes/Game.unity — еди�
 | `Data/Config/Items` | цвета лута, сейфы, задания, крафт |
 | `Data/Config/Perception` | зрение, свет, слух, вибрации роботов |
 | `Data/Config/Audio` | громкости групп, дальность, музыка, войс-чат |
+| `Data/Config/Meta` | лагерь выживших (метапрогрессия): пороги построек, что открывают уровни, дальности деталей реактора — [Docs/Metaprogression.md](Docs/Metaprogression.md) |
 | `Prefabs/Robots|Sensors/<Префаб>Config` | числа каждого робота и устройства (в префабах чисел нет — `TuningTests`) |
 
 - Чистые правила получают группу настроек параметром (`RunSettings`, `BuildingSettings`…), без параметра — значения по умолчанию из кода (их видят тесты).
