@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using NUnit.Framework;
 using Stealth.Game;
@@ -230,6 +232,37 @@ namespace Stealth.Tests
             Assert.AreEqual(15, MetaRules.PackPick(MetaRules.NoPick));
             Assert.AreEqual(MetaRules.NoPick, MetaRules.UnpackPick(0xFF), "only the low nibble counts");
             Assert.AreEqual(3, MetaRules.UnpackPick(0x53));
+        }
+
+        [Test]
+        public void TheBoardNamesWhatEachBuildingOpenedAndEveryTextIsInTheTables()
+        {
+            var s = new MetaSettings();
+            var p = new MetaProgress();
+            for (int i = 0; i < MetaProgress.BuildingCount; i++) CollectionAssert.IsEmpty(MetaRules.OpenKeys((CampBuilding)i, p, s), "nothing open at first");
+            p.Set(CampBuilding.Hr, 3);
+            p.Set(CampBuilding.Storehouse, 50);
+            p.Set(CampBuilding.Barracks, 7);
+            p.Set(CampBuilding.Reactor, 3);
+            CollectionAssert.AreEqual(new[] { "start.class.0", "start.class.1" }, MetaRules.OpenKeys(CampBuilding.Hr, p, s), "the first two classes");
+            Assert.AreEqual(s.StartItemsByLevel[0], MetaRules.OpenKeys(CampBuilding.Storehouse, p, s).Count, "the first level's start items");
+            Assert.AreEqual(3, MetaRules.OpenKeys(CampBuilding.Barracks, p, s).Count, "every stall");
+            CollectionAssert.IsEmpty(MetaRules.OpenKeys(CampBuilding.Reactor, p, s), "the reactor counts its parts instead");
+
+            Loc.Reload();
+            var keys = new List<string> { "camp.board", "camp.level", "camp.parts", "camp.done", "camp.new" };
+            for (int i = 0; i < MetaProgress.BuildingCount; i++)
+            {
+                var b = (CampBuilding)i;
+                keys.Add(MetaRules.NameKey(b));
+                foreach (var form in new[] { "one", "few", "many" }) keys.Add(MetaRules.GoalKey(b) + "." + form);
+            }
+            p.Set(CampBuilding.Hr, 100);
+            p.Set(CampBuilding.Storehouse, 100000);
+            for (int i = 0; i < 3; i++) keys.AddRange(MetaRules.OpenKeys((CampBuilding)i, p, s));
+            foreach (var key in keys) Assert.IsTrue(Loc.Has(key), $"{key} is in the tables");
+            foreach (var key in keys.Where(k => k.StartsWith("camp.goal")))
+                StringAssert.Contains("{0}", Loc.T(key), $"{key} shows the target");
         }
 
         [Test]

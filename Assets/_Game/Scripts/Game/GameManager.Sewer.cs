@@ -428,7 +428,11 @@ namespace Stealth.Game
             if (fromHouse) SendHouseStatsServer();
             if (m_Run.Advance(cost) != RunState.Exit.NextLevel) return;
             NoteDepartureForCampServer(fromHouse);
-            if (fromCamp) GiveCampLoadoutsServer();
+            if (fromCamp)
+            {
+                GiveCampLoadoutsServer();
+                MetaRules.MarkAllSeen(Camp, CampRules); // (the board has shown what was new: the «new» stickers come off)
+            }
             // the team stays in its seats: the car drives on down the tunnel to the next house's basement while the house is
             // built (GameManager.Arrival)
             DepartCarServer(Car.Active);

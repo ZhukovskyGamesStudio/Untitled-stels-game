@@ -77,6 +77,9 @@ namespace Stealth.Level
         /// <summary>Where a resident stands or sits (M9), from a stage on.</summary>
         public readonly List<(Pose pose, int from)> Residents = new();
 
+        /// <summary>The board's turn: its face to the way in (and the car's stretch behind it), so it greets the team coming in.</summary>
+        public const float BoardYaw = -160f;
+
         /// <summary>A plot's half size: the building's stages stay inside it.</summary>
         public const float PlotHalf = 2.5f;
         /// <summary>How far a plot's middle is from the hall's side wall, and its stand from the plot's middle.</summary>
@@ -115,7 +118,7 @@ namespace Stealth.Level
             Plot(CampBuilding.Storehouse, x0, -1);
             Plot(CampBuilding.Barracks, x1, 1);
             Plot(CampBuilding.Reactor, x1, -1);
-            p.Board = new Pose(hub + new Vector3(2.4f, 0f, 6.2f), Quaternion.Euler(0f, -120f, 0f));
+            p.Board = new Pose(hub + new Vector3(2.4f, 0f, 6.2f), Quaternion.Euler(0f, BoardYaw, 0f));
 
             // hall-local: x along the way in, z across (+ left); tents turn a little each run
             void Add(CampPieceKind kind, float x, float z, float yaw, int from, int until = Stages)

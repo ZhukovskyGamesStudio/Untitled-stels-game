@@ -116,7 +116,7 @@ namespace Stealth.Tests
                         }
                     }
                     var board = new Vector2(p.Camp.Board.position.x - p.HubX, p.Camp.Board.position.z);
-                    things.Add(("the board", board, 1f));
+                    things.Add(("the board", board, 1.1f)); // (2.1 m wide)
                     for (int i = 0; i < things.Count; i++)
                     {
                         var (name, at, r) = things[i];
@@ -133,6 +133,18 @@ namespace Stealth.Tests
                     }
                 }
             }
+        }
+
+        [Test]
+        public void TheBoardFacesTheTeamComingIn()
+        {
+            var p = Start(7);
+            var board = p.Camp.Board;
+            var face = board.rotation * Vector3.forward;
+            var entry = new Vector3(p.HubX, 0f, 0f);
+            var toEntry = (entry - board.position).normalized;
+            Assert.Greater(Vector3.Dot(face, toEntry), 0.9f, "its face to the way in");
+            Assert.Greater(board.position.x, p.HubX, "in the hall");
         }
 
         [Test]

@@ -203,6 +203,37 @@ namespace Stealth.Game
             return runFuelSpent >= s.PartDistances[next] ? next : -1;
         }
 
+        /// <summary>The table key of a building's name (<c>camp.hr</c>, <c>camp.storehouse</c>…).</summary>
+        public static string NameKey(CampBuilding building) => "camp." + building.ToString().ToLowerInvariant();
+
+        /// <summary>The table key (plural: <c>.one/.few/.many</c>, <c>{0}</c> the target) of what grows a building: «Get through 3 houses».</summary>
+        public static string GoalKey(CampBuilding building) => "camp.goal." + building.ToString().ToLowerInvariant();
+
+        /// <summary>The table key of a kind of sewer stall's name.</summary>
+        public static string StallKey(SewerStall stall) => "camp.stall." + stall.ToString().ToLowerInvariant();
+
+        /// <summary>
+        /// The table keys of what <paramref name="building"/> has opened so far, in order: the HR tent's classes, the food
+        /// storehouse's start items, the barracks' stalls; none for the reactor (the board counts its parts).
+        /// </summary>
+        public static System.Collections.Generic.List<string> OpenKeys(CampBuilding building, MetaProgress progress, MetaSettings s = null)
+        {
+            var keys = new System.Collections.Generic.List<string>();
+            switch (building)
+            {
+                case CampBuilding.Hr:
+                    for (int i = 0; i < OpenClasses(progress, s); i++) keys.Add($"start.class.{i}");
+                    break;
+                case CampBuilding.Storehouse:
+                    for (int i = 0; i < OpenStartItems(progress, s); i++) keys.Add(ItemCatalog.NameKey(ItemCatalog.StartItems[i]));
+                    break;
+                case CampBuilding.Barracks:
+                    for (int i = 0; i < Level(CampBuilding.Barracks, progress, s) && i <= (int)SewerStall.Third; i++) keys.Add(StallKey((SewerStall)i));
+                    break;
+            }
+            return keys;
+        }
+
         /// <summary>The board's lines, one per building in the enum's order.</summary>
         public static BoardRow[] Board(MetaProgress progress, MetaSettings s = null)
         {

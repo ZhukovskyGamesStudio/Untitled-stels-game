@@ -1,8 +1,10 @@
 using System;
 using Stealth.Game;
 using Stealth.Level;
+using Stealth.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.UI;
 
 namespace Stealth.EditorTools
 {
@@ -33,7 +35,66 @@ namespace Stealth.EditorTools
                 var k = (CampPieceKind)i;
                 kit.Pieces[i] = Prefab($"{CampKitDir}/Camp{k}.prefab", () => BuildCampPiece(k));
             }
+            kit.Board = Prefab($"{CampKitDir}/CampBoard.prefab", BuildCampBoard).GetComponent<CampBoardView>();
             return kit;
+        }
+
+        /// <summary>
+        /// The camp's progress board (<see cref="CampBoardView"/>): a plywood board on two posts with a paper sheet pinned
+        /// to it, its face +Z — a title and a line per building (name and level, what is open, the next goal, its count and
+        /// «?», a «new» sticker), readable from a few steps away.
+        /// </summary>
+        static GameObject BuildCampBoard()
+        {
+            var root = new GameObject("CampBoard");
+            var view = root.AddComponent<CampBoardView>();
+            var wood = SewerMat("SewerWood");
+            foreach (float x in new[] { -1.0f, 1.0f }) Cube(root.transform, "Post", new Vector3(x, 1.15f, -0.05f), new Vector3(0.09f, 2.3f, 0.09f), wood);
+            Cube(root.transform, "Board", new Vector3(0f, 1.5f, 0f), new Vector3(2.1f, 1.42f, 0.04f), wood);
+
+            var face = new GameObject("Sheet", typeof(RectTransform));
+            face.transform.SetParent(root.transform, false);
+            var canvas = face.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            face.AddComponent<UnityEngine.UI.CanvasScaler>().dynamicPixelsPerUnit = 4f;
+            var rt = (RectTransform)face.transform;
+            rt.sizeDelta = new Vector2(1000f, 660f);
+            rt.localScale = Vector3.one * 0.002f; // 2 x 1.32 m
+            rt.localPosition = new Vector3(0f, 1.5f, 0.025f);
+            rt.localRotation = Quaternion.Euler(0f, 180f, 0f); // (a world-space canvas reads along its +Z: its face to the board's front)
+            Card(rt, UiPalette.Paper);
+            Tape(rt, TopLeft, new Vector2(40, -6), 120, -8f);
+            Tape(rt, TopRight, new Vector2(-40, -6), 120, 8f);
+            Ink(R(rt, "Title", TopCenter, TopCenter, new Vector2(0, -12), new Vector2(900, 70)), L("camp.board"), 54, TextAnchor.MiddleCenter, Face.Hand);
+            var rows = new CampBoardRowView[MetaProgress.BuildingCount];
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var row = R(rt, $"Row{i}", TopLeft, TopLeft, new Vector2(34, -96 - i * 138), new Vector2(932, 128));
+                var v = row.gameObject.AddComponent<CampBoardRowView>();
+                Text T(string name, Vector2 anchor, Vector2 pos, Vector2 size, int fontSize, TextAnchor align, Face f)
+                {
+                    var t = Ink(R(row, name, anchor, anchor, pos, size), "", fontSize, align, f);
+                    t.raycastTarget = false;
+                    t.resizeTextForBestFit = true; // («Продовольственный склад», five start items: smaller, never cut)
+                    t.resizeTextMinSize = fontSize * 3 / 5;
+                    t.resizeTextMaxSize = fontSize;
+                    return t;
+                }
+                v.Name = T("Name", TopLeft, new Vector2(0, 0), new Vector2(440, 60), 46, TextAnchor.MiddleLeft, Face.Hand);
+                v.Level = T("Level", TopLeft, new Vector2(446, -10), new Vector2(150, 44), 26, TextAnchor.MiddleLeft, Face.Mono);
+                v.Open = T("Open", TopLeft, new Vector2(0, -62), new Vector2(590, 60), 24, TextAnchor.UpperLeft, Face.Sans);
+                v.Goal = T("Goal", TopRight, new Vector2(0, -4), new Vector2(340, 52), 28, TextAnchor.MiddleRight, Face.Bold);
+                v.Count = T("Count", TopRight, new Vector2(-64, -60), new Vector2(220, 56), 38, TextAnchor.MiddleRight, Face.Hand);
+                v.Reward = T("Reward", TopRight, new Vector2(0, -58), new Vector2(56, 60), 46, TextAnchor.MiddleCenter, Face.Hand);
+                var note = Note(row, "New", TopLeft, Center, new Vector2(-12, 6), new Vector2(112, 44), UiPalette.NoteYellow, -9f);
+                Ink(R(note, "Text", Center, Center, Vector2.zero, new Vector2(104, 40)), L("camp.new"), 26, TextAnchor.MiddleCenter, Face.Hand).raycastTarget = false;
+                v.New = note.gameObject;
+                if (i < rows.Length - 1) RuleLine(row, BottomLeft, BottomLeft, new Vector2(0, -4), 932f);
+                rows[i] = v;
+            }
+            view.Rows = rows;
+            SetLayerRecursive(face, LevelMetrics.WorldTextLayer);
+            return root;
         }
 
         static void BuildCampMaterials()

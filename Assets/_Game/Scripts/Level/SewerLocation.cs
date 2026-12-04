@@ -97,6 +97,8 @@ namespace Stealth.Level
             public CampBuildingView[] Buildings = Array.Empty<CampBuildingView>();
             [Tooltip("The camp's other pieces, in CampPieceKind's order (small tent, big tent, canopy, fire barrel, garland, table, deck, garden, crates, barrels).")]
             public GameObject[] Pieces = Array.Empty<GameObject>();
+            [Tooltip("The progress board (CampPlan.Board).")]
+            public Stealth.UI.CampBoardView Board;
         }
 
         [Header("The camp of survivors (the run's first sewer: CampPlan)")]
@@ -455,6 +457,12 @@ namespace Stealth.Level
                 view.name = $"Camp{building}Plot";
                 view.transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
                 m_CampBuildings.Add(view);
+            }
+            if (Camp.Board != null)
+            {
+                var board = Instantiate(Camp.Board, transform);
+                board.name = "CampBoard";
+                board.transform.SetLocalPositionAndRotation(plan.Camp.Board.position, plan.Camp.Board.rotation);
             }
             for (int n = 0; n < plan.Camp.Pieces.Count; n++)
             {

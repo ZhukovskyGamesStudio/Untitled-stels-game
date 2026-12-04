@@ -236,3 +236,23 @@ camp.hr,Отдел кадров,HR tent
 camp.storehouse,Продовольственный склад,Food store
 camp.barracks,Бараки,Barracks
 camp.reactor,Реактор,Reactor
+camp.board,Лагерь,The camp
+camp.level,ур. {0}/{1},lvl {0}/{1}
+camp.parts,деталей: {0} из {1},parts: {0} of {1}
+camp.done,Всё построено,All built
+camp.new,новое!,new!
+camp.goal.hr.one,Пройдите {0} дом,Get through {0} house
+camp.goal.hr.few,Пройдите {0} дома,Get through {0} houses
+camp.goal.hr.many,Пройдите {0} домов,Get through {0} houses
+camp.goal.storehouse.one,Сожгите {0} предмет,Burn {0} item
+camp.goal.storehouse.few,Сожгите {0} предмета,Burn {0} items
+camp.goal.storehouse.many,Сожгите {0} предметов,Burn {0} items
+camp.goal.barracks.one,Спасите {0} человека,Rescue {0} person
+camp.goal.barracks.few,Спасите {0} человек,Rescue {0} people
+camp.goal.barracks.many,Спасите {0} человек,Rescue {0} people
+camp.goal.reactor.one,Доставьте {0} деталь,Deliver {0} part
+camp.goal.reactor.few,Доставьте {0} детали,Deliver {0} parts
+camp.goal.reactor.many,Доставьте {0} деталей,Deliver {0} parts
+camp.stall.draftsman,чертёжник,draftsman
+camp.stall.collector,коллекционер,collector
+camp.stall.third,незнакомец,stranger

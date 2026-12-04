@@ -62,7 +62,7 @@ namespace Stealth.Level
         int LevelNow => GameManager.Instance != null ? MetaRules.Level(Building, GameManager.Instance.Camp, GameManager.CampRules) : 0;
 
         /// <summary>The table key of a building's name (<c>camp.hr</c>, <c>camp.storehouse</c>…).</summary>
-        public static string NameKey(CampBuilding building) => "camp." + building.ToString().ToLowerInvariant();
+        public static string NameKey(CampBuilding building) => MetaRules.NameKey(building);
 
         public override bool Usable(PlayerController player) => MetaRules.PicksAt(Building) && LevelNow > 0;
 
