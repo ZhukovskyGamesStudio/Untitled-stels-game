@@ -586,6 +586,7 @@ namespace Stealth.Game
                 total += SpawnItemServer(thing.Shape, ItemCatalog.FreshColor(thing.Shape, 0), thing.Position, thing.Rotation).Value;
             total += SpawnFeatures(layout);
             total += SpawnCraftingLoot(layout, seed, planned);
+            SpawnReactorPartServer(layout, seed, planned); // not in the total: not fuel worth carrying
             yield return true;
             SpawnObjective(layout); // not in the total: the main job is optional
             counted[0] = total;
@@ -862,6 +863,7 @@ namespace Stealth.Game
             ExitStash.Clear();
             ClearCraftingServer();
             ClearUpgradesServer();
+            PartHouse = -1; // a part carried when the run ended is gone: it lies in a house again later
             CancelArrival();
             DriveUntil = 0;
             m_Opened.Add(OpenKeys.Gate); // the start of the run: no gate to open

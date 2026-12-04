@@ -86,6 +86,7 @@ MonoBehaviour:
   SignStandPrefab: {fileID: 1141244595075674282, guid: 7bd2100fae73e1640b80aa449335a4c1, type: 3}
   CampStandPrefab: {fileID: 6141811275042028258, guid: a4da910db0766e447a8cb02977c7d8a5, type: 3}
   StallPrefab: {fileID: 3551016298141460266, guid: 7eb9083ca0943d947b358030607e0bd3, type: 3}
+  CourierPrefab: {fileID: 4706756265086876875, guid: 3840cac08d0d02f469b29a37691b2f79, type: 3}
   Camp:
     Buildings:
     - {fileID: 2430243029328374658, guid: bbc981f4498e7694ebfab05527665eb1, type: 3}

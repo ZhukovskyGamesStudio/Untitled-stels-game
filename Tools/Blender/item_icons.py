@@ -14,7 +14,7 @@ Writes <out>/<id>.png (RGBA, 128 px per inventory cell, the size of the shape's 
   bandage, proscrewdriver, prokeyboard, protablet, espresso, jumpboots, gasmask, hammer, robosensor, chessdetector, profinder,
   blueprint, circuit, wires, chip, pawn_w/_b, knight_w/_b, bishop_w/_b, rook_w/_b, queen_w/_b, king_w/_b, mouse,
   stethoscope
-            item_<id>_model.fbx (items_more.py)
+            item_<id>_model.fbx (items_more.py); reactor 4 x 4 — item_reactor_model.fbx (camp.py)
 Each model lies along X in its file; it is turned to stand along the picture's height (its head up), seen from
 above with a little tilt, lit by a soft key and a rim light, rendered with Cycles on a transparent film, then given
 a dark outline so it reads on any cell colour. The UI turns and mirrors the picture with the item.
@@ -280,6 +280,12 @@ ITEMS = {
         "Body": ((0.42, 0.06, 0.1), 0.0, 0.4, 0.0),                      # burgundy tubing
         "Trim": ((0.06, 0.06, 0.065), 0.0, 0.6, 0.0),                    # diaphragm, ear tips
         "Accent": ((0.75, 0.77, 0.8), 0.9, 0.22, 0.0)}),                 # chrome chest piece, ear tubes, spring
+    # a reactor part (camp.py reactor_item): steel flanges, the glowing core in its brass cage
+    "reactor": (4, 4, "item_reactor_model", {
+        "Body": ((0.62, 0.64, 0.66), 0.9, 0.35, 0.0),                    # steel flanges
+        "Accent": ((0.8, 0.6, 0.25), 0.9, 0.3, 0.0),                     # brass cage
+        "Trim": ((0.08, 0.08, 0.09), 0.0, 0.5, 0.0),                     # handle
+        "Eye": ((0.2, 0.8, 0.9), 0.0, 0.3, 0.8)}),                      # the core, glowing
 }
 # collectible chess pieces: one model, white ivory or glossy black (still lit enough to read on the dark grid)
 for _kind, _tall in (("pawn", 1), ("knight", 1), ("bishop", 1), ("rook", 1), ("queen", 2), ("king", 2)):

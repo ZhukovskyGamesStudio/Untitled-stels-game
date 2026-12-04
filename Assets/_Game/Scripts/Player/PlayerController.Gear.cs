@@ -156,6 +156,7 @@ namespace Stealth.Player
         {
             float scale = GearRules.SlowNow(m_LandSlow, Time.time - m_LandedAt, Gear.FallSlowSeconds);
             if (Caffeinated) scale *= Gear.CoffeeMoveScale;
+            if (m_Inventory != null && m_Inventory.Carries(ItemCatalog.Reactor)) scale *= GameManager.CampRules.PartCarrySpeed; // a reactor part is heavy
             Motor.SpeedScale = scale * AilmentSpeed;
             Rush = UI.RushRules.Strength(Caffeinated, Motor.HorizontalSpeed, Motor.WalkSpeed);
             Motor.FovBoost = Rush * UI.RushRules.FovKick;

@@ -260,3 +260,5 @@ use.stall.blueprint,взять чертёж,take the blueprint
 use.stall.trade,обменять на две попроще,trade for two plainer ones
 use.stall.trade.hand,цветную вещь — в руку,take a coloured thing in hand
 use.stall.stranger,пока нечего предложить,nothing to offer yet
+use.courier,отдать деталь реактора,hand over the reactor part
+use.courier.none,ждёт деталь реактора,waits for the reactor part

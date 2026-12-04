@@ -120,6 +120,14 @@ namespace Stealth.Level
         public bool HasStall;
         public Pose Stall;
         public float StallRoll, StallPick;
+        /// <summary>
+        /// Where the reactor's courier waits (sewers under houses; sewer-local, its face +Z into the hall), when it does
+        /// (<see cref="Stealth.Game.MetaRules.CourierHere"/>): by another plain wall of the hall than the stall's.
+        /// </summary>
+        public bool HasCourier;
+        public Pose Courier;
+        /// <summary>How far from its wall the courier stands.</summary>
+        public const float CourierOff = 0.9f;
 
         /// <summary>The camp's stands, one in front of each building's plot (sewer-local, facing the hall's middle); empty with no camp.</summary>
         public IReadOnlyList<(Stealth.Game.CampBuilding building, Vector3 at, float yaw)> CampStands =>
@@ -304,7 +312,7 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// A stall's place in the hall, from its own stream: against the middle of a plain wall of a cell that is not the way
+        /// A stall's place in the hall (and the reactor's courier's), from its own stream: against the middle of a plain wall of a cell that is not the way
         /// in and has no mouth (the car turns there), the cells with the most walls first — bays and corners, off the car's
         /// ways; and the rolls of whether it stands and of which kind.
         /// </summary>
@@ -325,12 +333,35 @@ namespace Stealth.Level
                 if (n > most) { most = n; walls.Clear(); }
                 if (n == most) walls.Add(e);
             }
-            if (walls.Count == 0) return;
-            var w = walls[rng.Next(walls.Count)];
+            var hub = new Vector3(p.HubX, 0f, 0f);
+            HallEdge? stallAt = null;
+            if (walls.Count > 0)
+            {
+                var w = walls[rng.Next(walls.Count)];
+                stallAt = w;
+                p.HasStall = true;
+                p.Stall = InnerFace(w, 0f, hub);
+            }
+            // the courier: by any other plain wall, away from the way in and the mouths if it can be
+            var others = new List<HallEdge>();
+            foreach (var e in hall.Edges)
+                if (e.Kind == HallSide.Wall && e.Cell != SewerHall.EntryCell && !mouthCells.Contains(e.Cell) && !Same(e, stallAt)) others.Add(e);
+            if (others.Count == 0)
+                foreach (var e in hall.Edges)
+                    if (e.Kind == HallSide.Wall && !Same(e, stallAt)) others.Add(e);
+            if (others.Count == 0) return;
+            p.HasCourier = true;
+            p.Courier = InnerFace(others[rng.Next(others.Count)], CourierOff, hub);
+        }
+
+        static bool Same(HallEdge e, HallEdge? f) => f.HasValue && f.Value.Cell == e.Cell && f.Value.Out == e.Out;
+
+        /// <summary>A pose on a wall's inner face, <paramref name="off"/> m into the hall, facing in (sewer-local).</summary>
+        static Pose InnerFace(HallEdge w, float off, Vector3 hub)
+        {
             var outward = new Vector3(w.Out.x, 0f, w.Out.y);
-            var inner = w.Frame.position - outward * SewerHall.Wall;
-            p.HasStall = true;
-            p.Stall = new Pose(new Vector3(p.HubX, 0f, 0f) + inner, Quaternion.LookRotation(-outward, Vector3.up));
+            var inner = w.Frame.position - outward * (SewerHall.Wall + off);
+            return new Pose(hub + inner, Quaternion.LookRotation(-outward, Vector3.up));
         }
     }
 }

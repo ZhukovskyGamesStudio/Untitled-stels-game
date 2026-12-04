@@ -133,13 +133,16 @@ def sack(size, at, yaw=0.0, pitch=0.0):
     return turned(bm, yaw, pitch, 0.0, (at[0], at[1], at[2] + z / 2))
 
 
-def export(name, objs=None):
+def export(name, objs=None, folder=None):
     if ONLY and name not in ONLY:
         s.clear_scene()
         return
     objs = objs or [o for o in bpy.context.scene.objects if o.type == "MESH"]
     meshfix.fix_objects(objs, floor=True, name=name)
-    s.export_fbx(os.path.join(OUT, name + ".fbx"), objs)
+    s.export_fbx(os.path.join(folder or OUT, name + ".fbx"), objs)
+    lo = [min(v[i] for o in objs for v in o.bound_box) for i in range(3)]
+    hi = [max(v[i] for o in objs for v in o.bound_box) for i in range(3)]
+    print("BOUNDS", name, " ".join(f"{h - l:.3f}" for l, h in zip(lo, hi)))
     s.clear_scene()
 
 
@@ -616,7 +619,28 @@ def reactor_part():
     export("camp_reactor_part")
 
 
-MODELS = (tent_small, tent_big, canopy, fire_barrel, garland, table, garden, plot, rack, sacks, deck, board, reactor_frame, reactor_part)
+def reactor_item():
+    """A reactor part as the item a player carries (ItemCatalog.Reactor, 4 x 4 cells): the cradle's canister lying on its
+    side along X, smaller (0.62 m long), its parts named as an item's (Body steel, Accent the cage, Trim the handle, Eye
+    the core: it glows) — Art/Models/Items/item_reactor_model.fbx."""
+    k = 0.62 / 0.88
+    def lay(bm):
+        bm = turned(bm, pitch=90.0)              # its axis (Z) along X
+        bmesh.ops.scale(bm, vec=(k, k, k), verts=bm.verts)
+        bmesh.ops.translate(bm, vec=(-0.44 * k, 0.0, 0.3 * k), verts=bm.verts)
+        return bm
+    P("Body", lay(s.lathe([(0.0, 0.0), (0.3, 0.0), (0.3, 0.07), (0.25, 0.09), (0.0, 0.09)], seg=20)),
+      lay(s.lathe([(0.0, 0.6), (0.25, 0.6), (0.3, 0.62), (0.3, 0.69), (0.16, 0.71), (0.16, 0.76), (0.0, 0.76)], seg=20)))
+    P("Eye", lay(s.rcyl(0.22, 0.56, (0, 0, 0.345), seg=20, r=0.01)))
+    bars = [lay(rod((0.262 * math.cos(q * math.tau / 10), 0.262 * math.sin(q * math.tau / 10), 0.06),
+                    (0.262 * math.cos(q * math.tau / 10), 0.262 * math.sin(q * math.tau / 10), 0.64), 0.014, seg=6)) for q in range(10)]
+    bars.append(lay(s.lathe([(0.255, 0.33), (0.28, 0.33), (0.28, 0.37), (0.255, 0.37)], seg=20)))
+    P("Accent", bars)
+    P("Trim", lay(s.tube([(-0.12, 0, 0.74), (-0.1, 0, 0.88), (0.1, 0, 0.88), (0.12, 0, 0.74)], 0.018, res=1, segments_per=4)))
+    export("item_reactor_model", folder=os.path.join(ROOT, "Items"))
+
+
+MODELS = (tent_small, tent_big, canopy, fire_barrel, garland, table, garden, plot, rack, sacks, deck, board, reactor_frame, reactor_part, reactor_item)
 
 if __name__ == "__main__":
     s.clear_scene()

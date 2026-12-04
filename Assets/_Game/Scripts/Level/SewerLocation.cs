@@ -92,6 +92,8 @@ namespace Stealth.Level
         public CampStand CampStandPrefab;
         [Tooltip("A stall of the camp's barracks in a sewer under a house (M10): SewerStallView.")]
         public SewerStallView StallPrefab;
+        [Tooltip("The camp's courier who takes a reactor part in a sewer under a house (M11): ReactorCourier.")]
+        public ReactorCourier CourierPrefab;
 
         [Serializable]
         public class CampKit
@@ -292,6 +294,14 @@ namespace Stealth.Level
                 stall.name = "Stall";
                 stall.transform.SetLocalPositionAndRotation(plan.Stall.position, plan.Stall.rotation);
                 stall.Setup(plan.RunSeed, plan.Depth, plan.StallRoll, plan.StallPick);
+            }
+            // the reactor's courier (sewers under houses): it waits while a part from an earlier house is about (ReactorCourier)
+            if (plan.HasCourier && CourierPrefab != null)
+            {
+                var courier = Instantiate(CourierPrefab, transform);
+                courier.name = "Courier";
+                courier.transform.SetLocalPositionAndRotation(plan.Courier.position, plan.Courier.rotation);
+                courier.Setup(plan.Depth);
             }
             if (plan.ExitLadderX >= 0f)
             {

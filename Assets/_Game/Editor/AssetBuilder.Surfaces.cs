@@ -712,6 +712,7 @@ namespace Stealth.EditorTools
             ["Gear_chess_Accent"] = ("wood", 0.3f), ["Gear_magazine_Accent"] = ("paper", 0.5f), ["Gear_pills_Accent"] = ("steel", 0.2f),
             ["Gear_toothpaste_Body"] = ("plastic", 0.5f), ["Gear_toothpaste_Accent"] = ("plastic", 0.4f), ["Gear_tape_Body"] = ("cloth", 0.5f), ["Gear_tape_Accent"] = ("cardboard", 0.4f),
             ["Gear_mouse_Body"] = ("plastic", 0.5f), ["Gear_mouse_Accent"] = ("plastic", 0.4f), ["Gear_mouse_Trim"] = ("rubber", 0.4f), ["Gear_mouse_TrimSteel"] = ("steel", 0.5f),
+            ["Gear_reactor_Body"] = ("steel", 0.5f), ["Gear_reactor_Accent"] = ("steel", 0.4f), ["Gear_reactor_Trim"] = ("rubber", 0.4f),
             ["Gear_stethoscope_Body"] = ("rubber", 0.5f), ["Gear_stethoscope_Accent"] = ("steel", 0.5f), ["Gear_stethoscope_Trim"] = ("rubber", 0.4f),
             ["Gear_matches_Accent"] = ("timber", 0.15f), ["Gear_matches_Trim"] = ("rubber", 0.3f), ["Gear_toiletpaper_Body"] = ("paper", 0.4f),
             ["Gear_toiletpaper_Accent"] = ("cardboard", 0.4f), ["Gear_applecore_Body"] = ("leaf", 0.3f), ["Gear_applecore_Accent"] = ("leaf", 0.4f), ["Gear_applecore_Trim"] = ("timber", 0.1f),

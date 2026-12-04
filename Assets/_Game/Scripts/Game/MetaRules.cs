@@ -31,6 +31,8 @@ namespace Stealth.Game
         [Header("Reactor")]
         [Tooltip("Fuel the team must have spent on drives in one run before reactor part N lies in every house (until the courier takes it). One entry per part: their number is the reactor's levels.")]
         public int[] PartDistances = { 1000, 3000, 7000 };
+        [Tooltip("How fast a player walks with a reactor part in the backpack (a share of the usual speed).")]
+        [Range(0.3f, 1f)] public float PartCarrySpeed = 0.75f;
     }
 
     /// <summary>The kinds of stall the barracks open in the sewers under the houses, one more per level.</summary>
@@ -220,6 +222,12 @@ namespace Stealth.Game
             if (next < 0 || next >= s.PartDistances.Length) return -1;
             return runFuelSpent >= s.PartDistances[next] ? next : -1;
         }
+
+        /// <summary>
+        /// Whether the courier waits in the sewer under house <paramref name="depth"/> for the reactor part that first lay in
+        /// house <paramref name="partHouse"/> (-1: none about): only under a later house — the part must ride the car there.
+        /// </summary>
+        public static bool CourierHere(int partHouse, int depth) => partHouse >= 0 && depth > partHouse;
 
         /// <summary>The counter that gives <paramref name="building"/> exactly <paramref name="level"/> (0: none; past the top: the top's).</summary>
         public static int CountFor(CampBuilding building, int level, MetaSettings s = null)

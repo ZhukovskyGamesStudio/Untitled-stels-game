@@ -65,6 +65,8 @@ namespace Stealth.Net
         NetworkList<NetInventoryEntry> m_Stash, m_ExitStash, m_Bench;
         /// <summary>The car's workbench: the recipes made this run (bits) and the last press of «combine».</summary>
         readonly NetworkVariable<int> m_Known = new(), m_LastCombine = new();
+        /// <summary>The house the reactor part about now first lay in (GameManager.PartHouse; -1: none).</summary>
+        readonly NetworkVariable<int> m_PartHouse = new(-1);
         int m_PushedBench = -1;
         /// <summary>The trunk's shelves (GameManager.Shelves), one list each (fields of their own: NGO finds no list in an array).</summary>
         NetworkList<NetInventoryEntry> m_Shelf0, m_Shelf1, m_Shelf2;
@@ -139,6 +141,8 @@ namespace Stealth.Net
             m_Known.OnValueChanged += (_, _) => m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
             m_LastCombine.OnValueChanged += (_, _) => m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
             m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
+            m_PartHouse.OnValueChanged += (_, v) => m_Game.ApplyPartHouse(v);
+            m_Game.ApplyPartHouse(m_PartHouse.Value);
             m_Cargo.OnListChanged += _ => PullCargo();
             PullCargo();
             m_Shred.OnListChanged += _ => PullShred();
@@ -202,6 +206,7 @@ namespace Stealth.Net
             for (int i = 0; i < m_Shelves.Length; i++)
                 NetSync.SetList(m_Shelves[i], ref m_PushedShelves[i], m_Game.Shelves[i].Version, m_Game.Shelves[i].Items, NetInventoryEntry.From);
             NetSync.Set(m_Known, m_Game.KnownRecipes);
+            NetSync.Set(m_PartHouse, m_Game.PartHouse);
             NetSync.Set(m_LastCombine, m_Game.LastCombine);
             NetSync.SetList(m_Cargo, ref m_PushedCargo, m_Game.Cargo.Version, m_Game.Cargo.Items, c => c.Pack());
             double shredBase = m_Game.Shredder.Started; // the starts go as offsets from the heap's earliest

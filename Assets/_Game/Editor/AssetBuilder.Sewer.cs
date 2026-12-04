@@ -190,6 +190,21 @@ namespace Stealth.EditorTools
             });
             var campKit = BuildCampKit();
             var stallPrefab = Prefab($"{SewerKit}/Stall.prefab", () => BuildSewerStall(campKit.Person)).GetComponent<SewerStallView>();
+            var courierPrefab = Prefab($"{SewerKit}/Courier.prefab", () =>
+            {
+                // the reactor's courier (M11): the use point on the root, the person (a capsule and its head's turn) under it, hidden until it waits
+                var root = new GameObject("Courier");
+                var courier = root.AddComponent<ReactorCourier>();
+                var body = new GameObject("Body");
+                body.transform.SetParent(root.transform, false);
+                var capsule = body.AddComponent<CapsuleCollider>();
+                capsule.center = new Vector3(0f, 0.85f, 0f);
+                capsule.radius = 0.3f;
+                capsule.height = 1.7f;
+                courier.Body = body.AddComponent<Resident>();
+                body.SetActive(false);
+                return root;
+            }).GetComponent<ReactorCourier>();
             var sewer = Prefab($"{LevelPrefabs}/Sewer.prefab", () =>
             {
                 var root = new GameObject("Sewer");
@@ -221,6 +236,7 @@ namespace Stealth.EditorTools
                 loc.CampStandPrefab = campStand.GetComponent<CampStand>();
                 loc.Camp = campKit;
                 loc.StallPrefab = stallPrefab;
+                loc.CourierPrefab = courierPrefab;
                 return root;
             });
 

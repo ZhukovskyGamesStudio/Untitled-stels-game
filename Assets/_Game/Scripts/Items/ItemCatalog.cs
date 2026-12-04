@@ -138,6 +138,9 @@ namespace Stealth.Items
             // what furniture used to have baked in (PropSpots): a desk's mouse, a doctor's stethoscope — fuel, nothing to use
             new Shape { Id = "mouse",       Cells = new[] { V(0, 0) } },
             new Shape { Id = "stethoscope", Cells = new[] { V(0, 0), V(0, 1) } },
+            // a reactor part for the camp's reactor (Docs/Metaprogression.md, M11): a 4 x 4 square, its colour byte the part's number
+            new Shape { Id = "reactor", Cells = new[] { V(0, 0), V(1, 0), V(2, 0), V(3, 0), V(0, 1), V(1, 1), V(2, 1), V(3, 1),
+                                                        V(0, 2), V(1, 2), V(2, 2), V(3, 2), V(0, 3), V(1, 3), V(2, 3), V(3, 3) } },
         };
 
         /// <summary>The first shapes are the loot of the houses (what lies around, robots carry, crates hold).</summary>
@@ -176,6 +179,14 @@ namespace Stealth.Items
         public const byte Cassette = 74;
         /// <summary>A computer mouse and a stethoscope: they lie where a desk's or a doctor's desk's model had them (PropSpots), fuel only.</summary>
         public const byte Mouse = 75, Stethoscope = 76;
+        /// <summary>
+        /// A reactor part (M11): one of the three the camp's reactor takes, its colour byte the part's number; slow to carry
+        /// (<see cref="Stealth.Game.MetaSettings.PartCarrySpeed"/>), handed to the courier in a sewer, worth little as fuel
+        /// (<see cref="ReactorFuelCells"/>).
+        /// </summary>
+        public const byte Reactor = 77;
+        /// <summary>What a reactor part gives burned, in cells of the grey colour (little: it comes back in a later house).</summary>
+        public const int ReactorFuelCells = 2;
         public const int CassetteSongs = 4;
 
         /// <summary>The table key of a cassette's song name.</summary>
@@ -245,6 +256,7 @@ namespace Stealth.Items
             r[GasMask] = 2; r[Hammer] = 3; r[RoboSensor] = 2; r[ChessDetector] = 4; r[ProFinder] = 3;
             r[Circuit] = 1; r[Wires] = 0; r[Chip] = 2;
             r[Mouse] = 0; r[Stethoscope] = 1;
+            r[Reactor] = 4; // unique: gold
             // the dearer a piece in chess, the rarer: pawn grey, knight and bishop green, rook blue, queen purple, king gold
             for (int k = 0; k < 6; k++) r[ChessPiece(k, false)] = r[ChessPiece(k, true)] = (sbyte)(k switch { 0 => 0, 1 or 2 => 1, 3 => 2, 4 => 3, _ => 4 });
             return r;
@@ -356,7 +368,7 @@ namespace Stealth.Items
         /// The colour byte a new item of this shape spawns with: a flashlight comes fully charged, a thing of a fixed rarity
         /// has its rarity whatever was rolled (<see cref="Rarity"/>), the rest keep the colour given.
         /// </summary>
-        public static byte FreshColor(int shape, int color) => shape == Flashlight ? FullCharge : shape == Blueprint ? (byte)color
+        public static byte FreshColor(int shape, int color) => shape == Flashlight ? FullCharge : shape is Blueprint or Reactor ? (byte)color
             : IsCrafted(shape) ? (byte)0 : (byte)RarityOr(shape, color); // (a made thing's byte marks the house it was used in)
 
         /// <summary>The colour a thing counts as (a robot sorting by colour): its fixed rarity, a blueprint's recipe's, else its byte.</summary>
@@ -398,6 +410,7 @@ namespace Stealth.Items
             // the classes' tools, the starting items and the junk (Tools/Blender/items_more.py prints their bounds)
             if (shape == Mouse) return new Vector3(0.143f, 0.036f, 0.093f);        // items_more.py item_mouse_model (with its cable)
             if (shape == Stethoscope) return new Vector3(0.384f, 0.019f, 0.138f);  // item_stethoscope_model, coiled flat
+            if (shape == Reactor) return new Vector3(0.658f, 0.423f, 0.423f);      // camp.py item_reactor_model, lying on its side
             if (shape >= Radio && shape - Radio < GearSizes.Length) return GearSizes[shape - Radio];
             var size = Size(Shapes[shape].Cells);
             return new Vector3(size.x * StorageMath.ItemCell, StorageMath.ItemCell, size.y * StorageMath.ItemCell);
@@ -613,6 +626,7 @@ namespace Stealth.Items
 
         static int ValueOf(int shape, int color) =>
             shape == ShelterMap ? 0
+            : shape == Reactor ? ReactorFuelCells * Colors[0].Multiplier * PointsPerCell
             : Plain(shape) ? Shapes[shape].Cells.Length * Colors[0].Multiplier * PointsPerCell
             : (shape == Diamond ? DiamondValueCells : Shapes[shape].Cells.Length) * Colors[color].Multiplier * PointsPerCell;
 

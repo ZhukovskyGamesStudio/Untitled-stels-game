@@ -1,3 +1,7 @@
+using System.Collections.Generic;
+using Stealth.Configs;
+using Stealth.Items;
+using Stealth.Level;
 using Stealth.Player;
 using UnityEngine;
 
@@ -151,6 +155,64 @@ namespace Stealth.Game
             }
             m_Opened.Add(OpenKeys.Stall(depth));
             OpenedVersion++;
+        }
+
+        // ------------------------------------------------------------------ the reactor's parts (M11)
+
+        /// <summary>
+        /// The house the reactor part about now first lay in (-1: none about) — the courier waits under every later one
+        /// (<see cref="MetaRules.CourierHere"/>); replicated by the network twin (<see cref="ApplyPartHouse"/>).
+        /// </summary>
+        public int PartHouse { get; private set; } = -1;
+
+        /// <summary>Client: the host's <see cref="PartHouse"/>.</summary>
+        public void ApplyPartHouse(int house) => PartHouse = house;
+
+        /// <summary>Server: is a reactor part anywhere — in a backpack, the car's bed, the mule's box, the exit's stash, a house.</summary>
+        bool PartAboutServer()
+        {
+            foreach (var item in WorldItem.All) if (item != null && item.Shape == ItemCatalog.Reactor) return true;
+            foreach (var p in PlayerController.All)
+                if (p != null && p.GetComponent<PlayerInventory>() is { } inv && inv.Carries(ItemCatalog.Reactor)) return true;
+            foreach (var c in Cargo.Items) if (c.Shape == ItemCatalog.Reactor) return true;
+            foreach (var stash in new[] { Stash, ExitStash, Bench })
+                foreach (var e in stash.Items) if (e.Shape == ItemCatalog.Reactor) return true;
+            foreach (var shelf in Shelves)
+                foreach (var e in shelf.Items) if (e.Shape == ItemCatalog.Reactor) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Server, a new house: the reactor part the run's distance has earned lies in it (<see cref="MetaRules.PartToSpawn"/>:
+        /// the next part not handed over, once the run spent its distance on drives, while no part is about), on a spot the
+        /// loot left free; with none about any more (burned, left behind) the courier stops waiting.
+        /// </summary>
+        void SpawnReactorPartServer(LevelLayout layout, int seed, List<LootPlanner.Loot> loot)
+        {
+            bool about = PartAboutServer();
+            if (!about) PartHouse = -1;
+            int part = MetaRules.PartToSpawn(Camp, m_Run.FuelSpent, about, CampRules);
+            if (part < 0) return;
+            var rng = new System.Random(LevelRandom.Mix(seed, Salt.ReactorPart, 0));
+            var spots = LootPlanner.Extras(layout, rng, 1, loot, Tuning.Level.Loot.MinSpacing);
+            if (spots.Count == 0) return;
+            SpawnItemServer(ItemCatalog.Reactor, (byte)part, spots[0], rng.Next(360));
+            PartHouse = Level.Index;
+            Debug.Log($"[Camp] reactor part {part + 1} lies in house {Level.Index} (fuel spent {m_Run.FuelSpent})");
+        }
+
+        /// <summary>
+        /// Server: a player hands a reactor part from the backpack to the courier in the sewer under house
+        /// <paramref name="depth"/>: it goes to the camp — the reactor has one more part.
+        /// </summary>
+        void CourierServer(PlayerController player, int depth)
+        {
+            if (Phase == RunPhase.Failed || !MetaRules.CourierHere(PartHouse, depth)) return;
+            var inv = player.GetComponent<PlayerInventory>();
+            if (inv == null || !inv.TakeServer(ItemCatalog.Reactor)) return;
+            Camp.PartDelivered();
+            PartHouse = -1;
+            Debug.Log($"[Camp] reactor part handed to the courier: {Camp.Count(CampBuilding.Reactor)} parts");
         }
 
         void OnApplicationQuit() => SaveCampServer();
