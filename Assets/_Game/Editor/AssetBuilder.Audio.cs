@@ -78,6 +78,7 @@ namespace Stealth.EditorTools
                 b.Banner = Clip("UI/banner");
                 b.RunFailed = Clip("UI/fail");
                 b.LevelDone = Clip("UI/level_done");
+                b.CampLevel = Clip("UI/camp_level");
                 b.Ping = Clip("UI/ping");
                 b.Mark = Clip("UI/mark");
                 b.Suspicious = Clip("Robots/robot_suspicious");
@@ -130,6 +131,11 @@ namespace Stealth.EditorTools
                 s_Bank.GuardCharge = Clip("Robots/guard_charge");
                 s_Bank.GuardPatrol = Clip("Robots/guard_patrol");
                 s_Bank.GuardChase = Clip("Robots/guard_chase");
+                EditorUtility.SetDirty(s_Bank);
+            }
+            if (s_Bank.CampLevel == null)
+            {
+                s_Bank.CampLevel = Clip("UI/camp_level");
                 EditorUtility.SetDirty(s_Bank);
             }
             if (s_Bank.Grind == null)

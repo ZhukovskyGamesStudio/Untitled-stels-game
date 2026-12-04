@@ -625,7 +625,7 @@ namespace Stealth.EditorTools
             row.spacing = 8;
             row.childControlWidth = row.childControlHeight = true;
             row.childForceExpandWidth = row.childForceExpandHeight = true;
-            var tabKeys = new[] { "cheats.tab_cheats", "cheats.tab_houses", "cheats.tab_items", "cheats.tab_car" };
+            var tabKeys = new[] { "cheats.tab_cheats", "cheats.tab_houses", "cheats.tab_items", "cheats.tab_car", "cheats.tab_camp" };
             if (tabKeys.Length != System.Enum.GetValues(typeof(CheatPanel.Tab)).Length) throw new System.InvalidOperationException("CheatPanel: a label per tab");
             panel.Tabs = tabKeys.Select((k, i) => ButtonIn(e, tabs, "Tab" + (CheatPanel.Tab)i, L(k), 36)).ToArray();
             RuleLine(root, TopCenter, TopCenter, new Vector2(0, -64), 900, UiPalette.Ink, 2f);
@@ -708,6 +708,33 @@ namespace Stealth.EditorTools
                 }
                 panel.UpgradeRows[(int)u] = line.gameObject;
             }
+
+            // 5: the camp of survivors (Docs/Metaprogression.md): a row per building — its name, a button per level 0..4
+            // (above its top hidden by the panel) — and «start the camp from nothing»
+            var campCol = Column(pages[4], "Camp", Vector2.zero, 640, 8f);
+            panel.CampButtons = new Button[Stealth.Game.MetaProgress.BuildingCount * CheatPanel.CampLevels];
+            for (int bi = 0; bi < Stealth.Game.MetaProgress.BuildingCount; bi++)
+            {
+                var building = (Stealth.Game.CampBuilding)bi;
+                var line = R(campCol, building.ToString(), Center, Center, Vector2.zero, Vector2.zero);
+                Fixed(line, 36);
+                var h = line.gameObject.AddComponent<HorizontalLayoutGroup>();
+                h.spacing = 8;
+                h.childControlWidth = h.childControlHeight = true;
+                h.childForceExpandWidth = false;
+                h.childForceExpandHeight = true;
+                var name = Ink(R(line, "Name", Center, Center, Vector2.zero, Vector2.zero), "", 18, TextAnchor.MiddleLeft, Face.Caps);
+                SetText(name, L(Stealth.Game.MetaRules.NameKey(building)));
+                Fixed(name, 36, 240);
+                for (int level = 0; level < CheatPanel.CampLevels; level++)
+                {
+                    var b = ButtonIn(e, line, "Level" + level, level.ToString(), 36);
+                    Fixed(b, 36, 64);
+                    panel.CampButtons[bi * CheatPanel.CampLevels + level] = b;
+                }
+            }
+            Spacer(campCol, 10);
+            panel.CampReset = ButtonIn(e, campCol, "CampReset", L("cheats.camp_reset"), 36);
 
             for (int i = 1; i < pages.Length; i++) pages[i].gameObject.SetActive(false);
             root.gameObject.SetActive(false);
@@ -1318,6 +1345,7 @@ namespace Stealth.EditorTools
             bh.childControlWidth = bh.childControlHeight = true;
             bh.childForceExpandWidth = bh.childForceExpandHeight = true;
             menu.Defaults = ButtonIn(e, buttons, "Defaults", L("menu.defaults"), 32);
+            menu.CampReset = ButtonIn(e, buttons, "CampReset", L("menu.camp_reset"), 32);
             menu.Done = ButtonIn(e, buttons, "Done", L("menu.done"), 32);
 
             pause.gameObject.SetActive(false);

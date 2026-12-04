@@ -291,6 +291,20 @@ def level_done():
     return fade(out)
 
 
+def camp_level():
+    """A building of the camp grew (heard on coming back to the camp): a warm, wooden arpeggio up a major chord over a
+    soft low pad — homely, slower and lower than level_done's bright run."""
+    d = 2.0
+    out = silence(d)
+    for k, f in enumerate([392.0, 493.9, 587.3, 784.0]):
+        n = 1.3
+        body = sine(f, n) + 0.45 * sine(2 * f, n) * env(int(n * SR), 0.002, 0.25) + 0.15 * sine(3.01 * f, n) * env(int(n * SR), 0.002, 0.12)
+        tone = lowpass(body, 3200) * env(int(n * SR), 0.004, 0.9, curve=3.5)
+        out = mix(out, at(tone * 0.32, k * 0.14, d))
+    pad = (sine(196.0, 1.8) + 0.5 * sine(293.7, 1.8)) * env(int(1.8 * SR), 0.25, 1.1, curve=2.5)
+    return fade(mix(out, at(lowpass(pad, 900) * 0.16, 0.0, d)))
+
+
 def ping():
     """A teammate pings a spot: two bright, short tones going up."""
     d = 0.45
@@ -1144,6 +1158,7 @@ def main():
     write(P("UI", "banner"), banner(), 0.7)
     write(P("UI", "fail"), fail(), 0.8)
     write(P("UI", "level_done"), level_done(), 0.8)
+    write(P("UI", "camp_level"), camp_level(), 0.75)
     write(P("UI", "ping"), ping(), 0.6)
     write(P("UI", "mark"), mark(), 0.6)
 

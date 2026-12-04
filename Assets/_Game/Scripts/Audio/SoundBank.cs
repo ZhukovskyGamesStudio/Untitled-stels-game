@@ -19,6 +19,8 @@ namespace Stealth.Audio
 
         [Header("Interface")]
         public AudioClip Click, Hover, BackpackOpen, Banner, RunFailed, LevelDone;
+        [Tooltip("A building of the camp grew: heard on coming back to the camp with something new on the board.")]
+        public AudioClip CampLevel;
         [Tooltip("A teammate's ping / a robot marked for the team.")]
         public AudioClip Ping, Mark;
 

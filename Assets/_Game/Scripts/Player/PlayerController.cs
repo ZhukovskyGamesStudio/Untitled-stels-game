@@ -200,6 +200,13 @@ namespace Stealth.Player
                     gm?.CheatUpgradeServer(upgrade, level);
                     break;
                 }
+                case Cheat.SetCamp:
+                {
+                    var (building, level) = CheatArgs.CampOf(arg);
+                    gm?.CheatCampServer(building, level);
+                    break;
+                }
+                case Cheat.ResetCamp: gm?.ResetCampServer(); break;
                 case Cheat.Showroom: gm?.ShowroomServer(); break;
                 case Cheat.Zoo: gm?.ZooServer(); break;
                 default:

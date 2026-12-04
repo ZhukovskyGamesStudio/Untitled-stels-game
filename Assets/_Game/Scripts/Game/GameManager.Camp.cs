@@ -95,6 +95,21 @@ namespace Stealth.Game
                 if (p.IsSpawned && !p.KnockedOut) p.GiveLoadoutServer();
         }
 
+        /// <summary>Server, a cheat: <paramref name="building"/> straight to <paramref name="level"/> (its counter to that level's threshold).</summary>
+        public void CheatCampServer(CampBuilding building, int level)
+        {
+            if (!m_IsServer || (int)building >= MetaProgress.BuildingCount) return;
+            Camp.Set(building, MetaRules.CountFor(building, level, CampRules));
+        }
+
+        /// <summary>Server: the camp from nothing again (the cheat, the menu's «reset the camp»), saved a moment later.</summary>
+        public void ResetCampServer()
+        {
+            if (!m_IsServer) return;
+            Camp.Clear();
+            Debug.Log("[Camp] reset");
+        }
+
         void OnApplicationQuit() => SaveCampServer();
     }
 }

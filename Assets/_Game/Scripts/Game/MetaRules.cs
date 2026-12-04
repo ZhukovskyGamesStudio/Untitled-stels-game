@@ -203,6 +203,24 @@ namespace Stealth.Game
             return runFuelSpent >= s.PartDistances[next] ? next : -1;
         }
 
+        /// <summary>The counter that gives <paramref name="building"/> exactly <paramref name="level"/> (0: none; past the top: the top's).</summary>
+        public static int CountFor(CampBuilding building, int level, MetaSettings s = null)
+        {
+            var steps = Steps(building, s);
+            if (level <= 0 || steps.Length == 0) return 0;
+            return steps[Mathf.Min(level, steps.Length) - 1];
+        }
+
+        /// <summary>How many buildings have a level the board has not shown yet (its «new» stickers).</summary>
+        public static int NewCount(MetaProgress progress, MetaSettings s = null)
+        {
+            if (progress == null) return 0;
+            int n = 0;
+            for (int i = 0; i < MetaProgress.BuildingCount; i++)
+                if (Level((CampBuilding)i, progress, s) > progress.Seen((CampBuilding)i)) n++;
+            return n;
+        }
+
         /// <summary>The table key of a building's name (<c>camp.hr</c>, <c>camp.storehouse</c>…).</summary>
         public static string NameKey(CampBuilding building) => "camp." + building.ToString().ToLowerInvariant();
 

@@ -56,6 +56,11 @@ namespace Stealth.Tests
             foreach (CarUpgrade u in System.Enum.GetValues(typeof(CarUpgrade)))
                 for (int level = 0; level <= CarUpgrades.MaxLevelled; level++)
                     Assert.AreEqual((u, level), CheatArgs.UpgradeOf(CheatArgs.Upgrade(u, level)));
+            for (int b = 0; b < MetaProgress.BuildingCount; b++)
+                for (int level = 0; level < CheatPanel.CampLevels; level++)
+                    Assert.AreEqual(((CampBuilding)b, level), CheatArgs.CampOf(CheatArgs.Camp((CampBuilding)b, level)));
+            for (int b = 0; b < MetaProgress.BuildingCount; b++)
+                Assert.Less(MetaRules.MaxLevel((CampBuilding)b), CheatPanel.CampLevels, "a camp button for every level");
             Assert.IsTrue(CheatArgs.ValidItem(ItemCatalog.Shovel, 4));
             Assert.IsFalse(CheatArgs.ValidItem(ItemCatalog.Shapes.Length, 0), "no such item");
             Assert.IsFalse(CheatArgs.ValidItem(ItemCatalog.Shovel, ItemCatalog.Colors.Length), "no such colour");
@@ -98,13 +103,13 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ThePanelHasFourTabsAndEveryItemAndUpgrade()
+        public void ThePanelHasFiveTabsAndEveryItemUpgradeAndCampLevel()
         {
             var hud = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/UI/HUD.prefab");
             var panel = hud != null ? hud.GetComponentInChildren<CheatPanel>(true) : null;
             Assert.IsNotNull(panel, "the cheat panel is in the HUD");
             int tabs = System.Enum.GetValues(typeof(CheatPanel.Tab)).Length;
-            Assert.AreEqual(4, tabs);
+            Assert.AreEqual(5, tabs);
             Assert.AreEqual(tabs, panel.Tabs.Length);
             Assert.AreEqual(tabs, panel.Pages.Length);
             Assert.IsTrue(panel.Tabs.All(t => t != null) && panel.Pages.All(p => p != null));
@@ -128,7 +133,10 @@ namespace Stealth.Tests
             Assert.AreEqual(upgrades * (CarUpgrades.MaxLevelled + 1), panel.UpgradeLevels.Length, "a button for every level of every upgrade");
             Assert.IsTrue(panel.UpgradeLevels.All(b => b != null && b.transform.IsChildOf(panel.Pages[(int)CheatPanel.Tab.Car].transform)));
             Assert.IsTrue(panel.Houses.All(b => b.transform.IsChildOf(panel.Pages[(int)CheatPanel.Tab.Houses].transform)));
-            Assert.AreEqual(4, panel.Pages.Length, "cheats, houses, items, car: no style tab (one style)");
+            Assert.AreEqual(MetaProgress.BuildingCount * CheatPanel.CampLevels, panel.CampButtons.Length, "a button for every level of every camp building");
+            Assert.IsTrue(panel.CampButtons.All(b => b != null && b.transform.IsChildOf(panel.Pages[(int)CheatPanel.Tab.Camp].transform)));
+            Assert.IsNotNull(panel.CampReset, "the camp from nothing");
+            Assert.AreEqual(5, panel.Pages.Length, "cheats, houses, items, car, camp: no style tab (one style)");
         }
 
         [Test]

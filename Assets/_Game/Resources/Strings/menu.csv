@@ -151,3 +151,6 @@ look.i_beret,берет,beret
 look.i_glasses,есть,yes
 look.i_stubble,щетина,stubble
 look.i_beard,борода,beard
+menu.camp_reset,Сбросить лагерь,Reset the camp
+menu.camp_reset_sure,"Точно? Всё построенное пропадёт","Sure? Everything built will be gone"
+menu.camp_reset_done,Лагерь сброшен,Camp reset

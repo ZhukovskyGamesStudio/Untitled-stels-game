@@ -11,7 +11,7 @@ namespace Stealth.UI
     /// <summary>
     /// Cheats for testing (prefab UI/HUD, F4 — <see cref="GameAction.Cheats"/>), on four tabs: the cheats (switch off every
     /// robot, be invulnerable or invisible to the robots, fill the quota, jump to the hatch, see the whole map), start a house
-    /// of any kind right now (the test rooms too), spawn any item in front of you, set any car upgrade to any level (the
+    /// of any kind right now (the test rooms too), spawn any item in front of you, set any car upgrade to any level, set the camp's buildings to any level or start it from nothing (the
     /// visual style tab went with the storybook, 2026-11-30: the game has one). The server carries them out (<see cref="PlayerController.RequestCheat(Cheat,int)"/>);
     /// the panel frees the cursor while it is open.
     /// </summary>
@@ -21,7 +21,7 @@ namespace Stealth.UI
         public static CheatPanel Instance { get; private set; }
 
         /// <summary>The tabs, in order (index into <see cref="Tabs"/> and <see cref="Pages"/>).</summary>
-        public enum Tab { Cheats, Houses, Items, Car }
+        public enum Tab { Cheats, Houses, Items, Car, Camp }
 
         public GameObject Root;
         [Header("Tabs")]
@@ -58,7 +58,17 @@ namespace Stealth.UI
         [Tooltip("The level buttons, row by row: upgrade × (CarUpgrades.MaxLevelled + 1) + level; those above an upgrade's top are hidden.")]
         public Button[] UpgradeLevels = new Button[0];
 
+        [Header("Camp")]
+        [Tooltip("The level buttons of the camp's buildings, row by row: building × CampLevels + level; those above a building's top are hidden.")]
+        public Button[] CampButtons = new Button[0];
+        [Tooltip("The camp from nothing again (the host's save too).")]
+        public Button CampReset;
+
+        /// <summary>Level buttons per building on the camp tab (0..4: the HR tent and the food storehouse have four levels).</summary>
+        public const int CampLevels = 5;
+
         bool m_Invulnerable, m_Invisible;
+        int m_CampVersion = -1;
         Tab m_Tab;
         int m_LocVersion = -1, m_UpgradesVersion = -1;
         bool m_OnlyInteractive;
@@ -103,6 +113,15 @@ namespace Stealth.UI
                 int level = i % LevelsPerRow;
                 if (UpgradeLevels[i] != null) UpgradeLevels[i].onClick.AddListener(() => Me?.RequestCheat(Cheat.SetUpgrade, CheatArgs.Upgrade(upgrade, level)));
             }
+            for (int i = 0; i < CampButtons.Length; i++)
+            {
+                var building = (CampBuilding)(i / CampLevels);
+                int level = i % CampLevels;
+                if (CampButtons[i] == null) continue;
+                CampButtons[i].onClick.AddListener(() => Me?.RequestCheat(Cheat.SetCamp, CheatArgs.Camp(building, level)));
+                CampButtons[i].gameObject.SetActive(level <= MetaRules.MaxLevel(building, GameManager.CampRules));
+            }
+            if (CampReset != null) CampReset.onClick.AddListener(() => Me?.RequestCheat(Cheat.ResetCamp, true));
             for (int u = 0; u < UpgradeRows.Length; u++)
             {
                 int top = CarUpgrades.MaxLevel((CarUpgrade)u);
@@ -144,6 +163,7 @@ namespace Stealth.UI
                 if (Tabs[i] != null && Tabs[i].image != null) Tabs[i].image.color = i == (int)tab ? CurrentColor : Color.white;
             m_LocVersion = -1;
             m_UpgradesVersion = -1;
+            m_CampVersion = -1;
         }
 
         /// <summary>
@@ -177,6 +197,9 @@ namespace Stealth.UI
                     break;
                 case Tab.Car:
                     RefreshUpgrades();
+                    break;
+                case Tab.Camp:
+                    RefreshCamp();
                     break;
             }
         }
@@ -214,11 +237,25 @@ namespace Stealth.UI
                 }
         }
 
+        /// <summary>Each building's current level highlighted.</summary>
+        void RefreshCamp()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || gm.Camp.Version == m_CampVersion) return;
+            m_CampVersion = gm.Camp.Version;
+            for (int i = 0; i < CampButtons.Length; i++)
+            {
+                var b = CampButtons[i];
+                if (b != null && b.image != null)
+                    b.image.color = MetaRules.Level((CampBuilding)(i / CampLevels), gm.Camp, GameManager.CampRules) == i % CampLevels ? CurrentColor : Color.white;
+            }
+        }
+
         void Show(bool on)
         {
             IsOpen = on;
             if (Root.activeSelf != on) Root.SetActive(on);
-            if (on) { m_LocVersion = -1; m_UpgradesVersion = -1; }
+            if (on) { m_LocVersion = -1; m_UpgradesVersion = -1; m_CampVersion = -1; }
         }
 
         static void Label(Button b, string text)

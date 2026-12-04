@@ -11,6 +11,18 @@ namespace Stealth.Tests
 {
     public class AudioTests
     {
+        [Test]
+        public void TheCampChimesOnComingBackWithSomethingNewOrWhenALevelRisesThere()
+        {
+            Assert.IsTrue(AudioRules.CampChime(false, true, 0, 1), "back in the camp, a building grew");
+            Assert.IsFalse(AudioRules.CampChime(false, true, 0, 0), "back in the camp, nothing new");
+            Assert.IsFalse(AudioRules.CampChime(true, true, 1, 1), "once, not every frame");
+            Assert.IsTrue(AudioRules.CampChime(true, true, 1, 2), "another level while there (a cheat, the host's camp arriving)");
+            Assert.IsFalse(AudioRules.CampChime(true, true, 2, 0), "the stickers off: silence");
+            Assert.IsFalse(AudioRules.CampChime(false, false, 0, 3), "out of the camp: silence");
+            Assert.IsTrue(AudioRules.CampChime(false, true, 3, 2), "out and back in: new is new again");
+        }
+
         /// <summary>Feeds a height track (one value per 60 fps frame) and counts the events.</summary>
         static (int jumps, int lands) Fly(params float[] heights)
         {

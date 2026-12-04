@@ -266,6 +266,27 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ACheatSetsABuildingToALevelAndTheBoardCountsWhatIsNew()
+        {
+            var s = new MetaSettings();
+            var p = new MetaProgress();
+            for (int i = 0; i < MetaProgress.BuildingCount; i++)
+            {
+                var b = (CampBuilding)i;
+                for (int level = 0; level <= MetaRules.MaxLevel(b, s) + 1; level++)
+                    Assert.AreEqual(Mathf.Min(level, MetaRules.MaxLevel(b, s)), MetaRules.Level(b, MetaRules.CountFor(b, level, s), s), $"{b} at {level}");
+            }
+            Assert.AreEqual(0, MetaRules.NewCount(p, s));
+            p.Set(CampBuilding.Hr, MetaRules.CountFor(CampBuilding.Hr, 2, s));
+            p.Set(CampBuilding.Barracks, 1);
+            Assert.AreEqual(2, MetaRules.NewCount(p, s), "two buildings grew");
+            MetaRules.MarkAllSeen(p, s);
+            Assert.AreEqual(0, MetaRules.NewCount(p, s), "the board has shown them");
+            p.Clear();
+            Assert.AreEqual(0, MetaRules.NewCount(p, s), "a reset camp has nothing new");
+        }
+
+        [Test]
         public void TheCampGetsMoreLivedInWithTheSumOfTheBuildingsLevels()
         {
             var s = new MetaSettings();
