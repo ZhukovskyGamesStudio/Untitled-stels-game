@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using Stealth.Game;
 using Stealth.Level;
+using Stealth.Player;
 using UnityEngine;
 
 namespace Stealth.Tests
@@ -161,7 +162,66 @@ namespace Stealth.Tests
             var other = Start(4).Camp;
             Assert.IsTrue(a.Pieces.Where((x, i) => x.Yaw != other.Pieces[i].Yaw).Any(), "another run turns the tents a little");
             for (int stage = 0; stage < CampPlan.Stages; stage++)
-                Assert.GreaterOrEqual(a.Residents.Count(r => r.from <= stage), 2 + stage, $"stage {stage}: more people each stage");
+                Assert.GreaterOrEqual(a.Residents.Count(r => r.Keeper < 0 && r.From <= stage), 2 + stage, $"stage {stage}: more people each stage");
+        }
+
+        [Test]
+        public void EveryBuildingHasAKeeperBesideItsStandShownOnceItIsBuilt()
+        {
+            foreach (int seed in Seeds)
+            {
+                var p = Start(seed);
+                var camp = p.Camp;
+                var keepers = camp.Residents.Where(r => r.Keeper >= 0).ToList();
+                CollectionAssert.AreEquivalent(Enumerable.Range(0, MetaProgress.BuildingCount), keepers.Select(k => k.Keeper), "one keeper a building");
+                foreach (var k in keepers)
+                {
+                    var stand = camp.Stands.Single(s => (int)s.building == k.Keeper);
+                    Assert.AreEqual(CampPlan.KeeperAside, Vector3.Distance(stand.at, k.Pose.position), 0.05f, "beside its stand");
+                    Assert.AreEqual(stand.yaw, k.Pose.rotation.eulerAngles.y, 0.5f, "facing the hall's middle with it");
+                    Assert.IsFalse(k.Shown(3, _ => 0), "not before its building is built");
+                    Assert.IsTrue(k.Shown(0, b => (int)b == k.Keeper ? 1 : 0), "there once it is");
+                    // clear of whatever the camp puts round it, at every stage
+                    var at = Local(p, k.Pose.position);
+                    foreach (var x in camp.Pieces)
+                    {
+                        if (x.Radius > 0f) Assert.GreaterOrEqual(Vector2.Distance(at, Local(p, x.At)), x.Radius + 0.3f, $"keeper {k.Keeper}: clear of {x.Kind}");
+                        if (x.Kind != CampPieceKind.Garland) continue;
+                        var (g0, g1) = CampPlan.GarlandPoles(x);
+                        Assert.GreaterOrEqual(Mathf.Min(Vector2.Distance(at, Local(p, g0)), Vector2.Distance(at, Local(p, g1))), 0.6f, $"keeper {k.Keeper}: clear of a garland's pole");
+                    }
+                    foreach (var way in CampPlan.CarWays) Assert.GreaterOrEqual(DistanceToRect(at, way), 0.4f, $"keeper {k.Keeper}: off the car's ways");
+                }
+                var resident = camp.Residents.First(r => r.Keeper < 0);
+                Assert.AreEqual(resident.From <= 1, resident.Shown(1, _ => 0), "a resident comes with its stage");
+            }
+        }
+
+        [Test]
+        public void TheCampsPeopleAreTheSameEveryRunAndNotAllAlike()
+        {
+            var a = CampResidentRules.LookOf(3);
+            var b = CampResidentRules.LookOf(3);
+            Assert.AreEqual(HumanLookRules.Save(a), HumanLookRules.Save(b), "the same person every run and on every peer");
+            var all = Enumerable.Range(0, 12).Select(i => HumanLookRules.Save(CampResidentRules.LookOf(i))).ToList();
+            Assert.AreEqual(all.Count, all.Distinct().Count(), "everyone their own face");
+        }
+
+        [Test]
+        public void AResidentLooksAtAPlayerWhoComesNearButNotBehindItOrFarAway()
+        {
+            var eyes = new Vector3(0f, 1.6f, 0f);
+            var body = Quaternion.identity; // facing +Z
+            var right = CampResidentRules.HeadTurn(eyes, body, new Vector3(2f, 1.6f, 2f));
+            Assert.AreEqual(45f, right.x, 0.5f, "to the right");
+            Assert.AreEqual(0f, right.y, 0.5f, "level");
+            Assert.Less(CampResidentRules.HeadTurn(eyes, body, new Vector3(-1f, 1.6f, 1f)).x, 0f, "to the left");
+            Assert.Greater(CampResidentRules.HeadTurn(eyes, body, new Vector3(0f, 0.6f, 2f)).y, 0f, "down at a squatting player");
+            Assert.AreEqual(CampResidentRules.MaxYaw, CampResidentRules.HeadTurn(eyes, body, new Vector3(3f, 1.6f, -0.5f)).x, 0.01f, "at most so far round");
+            Assert.AreEqual(Vector2.zero, CampResidentRules.HeadTurn(eyes, body, new Vector3(0.2f, 1.6f, -3f)), "not behind it");
+            Assert.AreEqual(Vector2.zero, CampResidentRules.HeadTurn(eyes, body, new Vector3(0f, 1.6f, 9f)), "not from far away");
+            var turned = CampResidentRules.HeadTurn(eyes, Quaternion.Euler(0f, 90f, 0f), new Vector3(2f, 1.6f, -2f));
+            Assert.AreEqual(45f, turned.x, 0.5f, "in its own turn");
         }
     }
 }

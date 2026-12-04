@@ -40,19 +40,9 @@ namespace Stealth.Level
             VoicePitch = Audio.PeopleSounds.HostagePitch(look, (float)rng.NextDouble());
             if (m_Rig != null) Destroy(m_Rig.gameObject);
             m_Rig = null;
-            var person = HumanLookRules.PersonOf(look, 0);
-            var prefab = VisualStyles.PlayerRigFor(person);
-            if (prefab == null || Hostage == null) return;
-            var go = Instantiate(prefab, Hostage.transform);
-            go.transform.SetLocalPositionAndRotation(HostageAt, Quaternion.identity);
-            m_Rig = go.GetComponent<HumanRig>();
-            if (go.TryGetComponent<HumanWardrobe>(out var wardrobe))
-            {
-                wardrobe.Dress(HumanLookRules.Outfit(look, VisualStyles.OutfitFor(person)), VisualStyles.Wardrobe);
-                wardrobe.WearHair(HumanLookRules.HairItem(look), VisualStyles.Wardrobe);
-            }
-            PlayerLooks.Paint(go.transform, Index, PlayerLooks.ClothesColor(wardrobe != null ? wardrobe.ItemIn("top") : HumanLookRules.WornIn(look, 0, null)));
-            if (m_Rig != null) m_Rig.ApplyLook(look);
+            if (Hostage == null) return;
+            m_Rig = People.Make(look, Hostage.transform, Index);
+            if (m_Rig != null) m_Rig.transform.localPosition = HostageAt;
         }
 
         void Update()

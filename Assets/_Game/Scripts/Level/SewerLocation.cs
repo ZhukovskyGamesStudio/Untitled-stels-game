@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Stealth.Game;
+using Stealth.Player;
 using UnityEngine;
 
 namespace Stealth.Level
@@ -99,6 +100,8 @@ namespace Stealth.Level
             public GameObject[] Pieces = Array.Empty<GameObject>();
             [Tooltip("The progress board (CampPlan.Board).")]
             public Stealth.UI.CampBoardView Board;
+            [Tooltip("A person of the camp: its body's collider (players do not walk through it); the person (People.Make) goes under it.")]
+            public GameObject Person;
         }
 
         [Header("The camp of survivors (the run's first sewer: CampPlan)")]
@@ -436,7 +439,17 @@ namespace Stealth.Level
 
         readonly List<CampBuildingView> m_CampBuildings = new();
         readonly List<(GameObject go, CampPiece piece)> m_CampPieces = new();
+        readonly List<CampPerson> m_CampPeople = new();
         int m_CampKey = -1;
+
+        /// <summary>A person of the camp put in the sewer: its place and when it is there, its head's turn now.</summary>
+        sealed class CampPerson
+        {
+            public GameObject Body;
+            public HumanRig Rig;
+            public CampResident At;
+            public Vector2 Head;
+        }
 
         /// <summary>
         /// The camp in the run's first sewer (<see cref="SewerPlan.Camp"/>): every building with all its stages and every piece
@@ -447,6 +460,7 @@ namespace Stealth.Level
         {
             m_CampBuildings.Clear();
             m_CampPieces.Clear();
+            m_CampPeople.Clear();
             m_CampKey = -1;
             if (plan.Camp == null || Camp == null) return;
             foreach (var (building, at, yaw) in plan.Camp.Buildings)
@@ -473,13 +487,54 @@ namespace Stealth.Level
                 go.SetActive(false);
                 m_CampPieces.Add((go, piece));
             }
+            // its people: the same every run (they live here), each a person of the character editor
+            for (int n = 0; n < plan.Camp.Residents.Count; n++)
+            {
+                var at = plan.Camp.Residents[n];
+                if (Camp.Person == null) break;
+                var body = Instantiate(Camp.Person, transform);
+                body.name = $"CampPerson{n}";
+                body.transform.SetLocalPositionAndRotation(at.Pose.position, at.Pose.rotation);
+                var rig = People.Make(CampResidentRules.LookOf(n), body.transform, n % PlayerLooks.Slots);
+                body.SetActive(false);
+                m_CampPeople.Add(new CampPerson { Body = body, Rig = rig, At = at });
+            }
             UpdateCamp();
+        }
+
+        /// <summary>
+        /// The camp's people this frame: standing in their Idle (or squatting at a fire), the head turned to the nearest player
+        /// who comes near (<see cref="CampResidentRules.HeadTurn"/>).
+        /// </summary>
+        void UpdateCampPeople()
+        {
+            foreach (var p in m_CampPeople)
+            {
+                if (p.Rig == null || !p.Rig.isActiveAndEnabled) continue;
+                var rt = p.Rig.transform;
+                var eyes = rt.position + Vector3.up * (1.6f * rt.lossyScale.y * (p.At.Crouch ? 0.65f : 1f));
+                var want = Vector2.zero;
+                float best = float.MaxValue;
+                foreach (var player in PlayerController.All)
+                {
+                    if (player == null) continue;
+                    var head = player.transform.position + Vector3.up * 1.6f;
+                    float d = (head - eyes).sqrMagnitude;
+                    if (d >= best) continue;
+                    var turn = CampResidentRules.HeadTurn(eyes, rt.rotation, head);
+                    if (turn == Vector2.zero) continue;
+                    best = d;
+                    want = turn;
+                }
+                p.Head = Vector2.MoveTowards(p.Head, want, CampResidentRules.TurnRate * Time.deltaTime);
+                p.Rig.Pose(0f, p.At.Crouch, false, p.Head.y, yaw: p.Head.x);
+            }
         }
 
         /// <summary>Shows each building's stage and the camp's stage from the host's camp, when they change.</summary>
         void UpdateCamp()
         {
-            if (m_CampBuildings.Count == 0 && m_CampPieces.Count == 0) return;
+            if (m_CampBuildings.Count == 0 && m_CampPieces.Count == 0 && m_CampPeople.Count == 0) return;
             var gm = GameManager.Instance;
             var camp = gm != null ? gm.Camp : null;
             var rules = GameManager.CampRules;
@@ -490,6 +545,8 @@ namespace Stealth.Level
             foreach (var view in m_CampBuildings) view.Show(MetaRules.Level(view.Building, camp, rules));
             int stage = MetaRules.CampStage(camp, rules);
             foreach (var (go, piece) in m_CampPieces) go.SetActive(piece.Shown(stage));
+            foreach (var p in m_CampPeople)
+                if (p.Body != null) p.Body.SetActive(p.At.Shown(stage, b => MetaRules.Level(b, camp, rules)));
         }
 
         /// <summary>The lever's height on the wall and the stretch past the gate (exit side, +X) it may hang along.</summary>
@@ -597,6 +654,7 @@ namespace Stealth.Level
         void Update()
         {
             UpdateCamp();
+            UpdateCampPeople();
             if (Water == null || m_FloodStart < 0f) return;
             float t = Mathf.Clamp01((Time.time - m_FloodStart) / 6f);
             var p = Water.localPosition;

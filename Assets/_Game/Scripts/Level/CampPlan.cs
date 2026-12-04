@@ -55,10 +55,29 @@ namespace Stealth.Level
     }
 
     /// <summary>
+    /// Where a resident of the camp stands (sewer-local, its face +Z) and when: from a camp stage on, or — the keeper of a
+    /// building, by its stand — once the building is built (M9: <see cref="SewerLocation"/> puts a person there).
+    /// </summary>
+    public struct CampResident
+    {
+        public Pose Pose;
+        /// <summary>The camp stage it comes at (not a keeper's).</summary>
+        public int From;
+        /// <summary>Squatting (warming its hands at a fire) instead of standing.</summary>
+        public bool Crouch;
+        /// <summary>The building it keeps (shown once that is built), −1: a resident of the camp.</summary>
+        public int Keeper;
+
+        /// <summary>Whether it is in the camp now: its stage reached, or its building built.</summary>
+        public bool Shown(int stage, System.Func<CampBuilding, int> level) =>
+            Keeper >= 0 ? level((CampBuilding)Keeper) > 0 : stage >= From;
+    }
+
+    /// <summary>
     /// The camp of survivors in the run's first sewer (Docs/Metaprogression.md; pure, unit tested): where each building's
     /// plot is (its stages: SewerLocation.CampKit), the stand in front of it (<see cref="CampStand"/>), the progress board,
     /// and the camp's life — tents, fires, garlands, a table, a garden — each shown from a stage of how lived-in the camp is
-    /// (<see cref="MetaRules.CampStage"/>: the sum of the buildings' levels), and where its residents stand (M9). A draft
+    /// (<see cref="MetaRules.CampStage"/>: the sum of the buildings' levels), and where its people stand (<see cref="CampResident"/>, M9). A draft
     /// laid by hand in the camp's hall (<see cref="SewerHall.MakeCamp"/>: x along the way in from its entry wall, the
     /// middle rows kept clear for the car's ways to the tunnels); the run's seed only turns the tents a little.
     /// </summary>
@@ -74,8 +93,11 @@ namespace Stealth.Level
         /// <summary>Where the progress board stands (M6), its face (+Z) to the way in.</summary>
         public Pose Board;
         public readonly List<CampPiece> Pieces = new();
-        /// <summary>Where a resident stands or sits (M9), from a stage on.</summary>
-        public readonly List<(Pose pose, int from)> Residents = new();
+        /// <summary>Where the camp's people stand (M9): residents from a stage on, and a keeper by each building's stand.</summary>
+        public readonly List<CampResident> Residents = new();
+
+        /// <summary>How far a keeper stands aside from its building's stand (along the hall, away from the garland's pole).</summary>
+        public const float KeeperAside = 1.3f;
 
         /// <summary>The board's turn: its face to the way in (and the car's stretch behind it), so it greets the team coming in.</summary>
         public const float BoardYaw = -160f;
@@ -113,6 +135,13 @@ namespace Stealth.Level
                 float yaw = s > 0 ? 180f : 0f;
                 p.Buildings.Add((b, hub + new Vector3(x, 0f, s * side), yaw));
                 p.Stands.Add((b, hub + new Vector3(x, 0.02f, s * (side - StandAhead)), yaw));
+                // its keeper beside the stand, facing the hall's middle too: the first two toward the way in, the far two away
+                float aside = x < x1 - 0.1f ? -KeeperAside : KeeperAside;
+                p.Residents.Add(new CampResident
+                {
+                    Pose = new Pose(hub + new Vector3(x + aside, 0f, s * (side - StandAhead)), Quaternion.Euler(0f, yaw, 0f)),
+                    Keeper = (int)b,
+                });
             }
             Plot(CampBuilding.Hr, x0, 1);
             Plot(CampBuilding.Storehouse, x0, -1);
@@ -126,8 +155,8 @@ namespace Stealth.Level
                 if (kind is CampPieceKind.TentSmall or CampPieceKind.TentBig or CampPieceKind.Canopy) yaw += (float)(rng.NextDouble() * 16.0 - 8.0);
                 p.Pieces.Add(new CampPiece { Kind = kind, At = hub + new Vector3(x, 0f, z), Yaw = yaw, From = from, Until = until });
             }
-            void Resident(float x, float z, float yaw, int from) =>
-                p.Residents.Add((new Pose(hub + new Vector3(x, 0f, z), Quaternion.Euler(0f, yaw, 0f)), from));
+            void Resident(float x, float z, float yaw, int from, bool crouch = false) =>
+                p.Residents.Add(new CampResident { Pose = new Pose(hub + new Vector3(x, 0f, z), Quaternion.Euler(0f, yaw, 0f)), From = from, Crouch = crouch, Keeper = -1 });
 
             // stage 0: a few tents by the way in, a fire and a tarp over the supplies at the far end
             Add(CampPieceKind.TentSmall, 21.0f, 17.6f, 200f, 0, 2);
@@ -136,7 +165,7 @@ namespace Stealth.Level
             Add(CampPieceKind.FireBarrel, 19.6f, 14.4f, 0f, 0);
             Add(CampPieceKind.Canopy, 21.0f, -17.0f, 0f, 0);
             Add(CampPieceKind.Crates, 6.8f, 10.6f, 15f, 0);
-            Resident(18.8f, 13.4f, 40f, 0);
+            Resident(18.8f, 13.4f, 40f, 0, true);
             Resident(20.6f, 13.3f, -20f, 0);
             // stage 1: more tents, the first garland over the fire
             Add(CampPieceKind.Garland, 20.6f, 12.7f, 0f, 1);
@@ -152,7 +181,7 @@ namespace Stealth.Level
             Add(CampPieceKind.TentSmall, 23.2f, -14.2f, 270f, 2);
             Resident(19.6f, -12.4f, 180f, 2);
             Resident(21.0f, -12.4f, 180f, 2);
-            Resident(7.2f, -6.2f, 220f, 2);
+            Resident(7.2f, -6.2f, 220f, 2, true);
             // stage 3: a community — decks, a big tent by the way in, a garden, garlands along the plots
             Add(CampPieceKind.TentBig, 3.1f, 9.8f, 90f, 3);
             Add(CampPieceKind.Deck, 3.1f, 9.8f, 90f, 3);

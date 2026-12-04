@@ -35,6 +35,16 @@ namespace Stealth.EditorTools
                 kit.Pieces[i] = Prefab($"{CampKitDir}/Camp{k}.prefab", () => BuildCampPiece(k));
             }
             kit.Board = Prefab($"{CampKitDir}/CampBoard.prefab", BuildCampBoard).GetComponent<CampBoardView>();
+            kit.Person = Prefab($"{CampKitDir}/CampPerson.prefab", () =>
+            {
+                // a person of the camp (M9): only its body's capsule; SewerLocation puts the person (People.Make) under it
+                var root = new GameObject("CampPerson");
+                var body = root.AddComponent<CapsuleCollider>();
+                body.center = new Vector3(0f, 0.85f, 0f);
+                body.radius = 0.3f;
+                body.height = 1.7f;
+                return root;
+            });
             return kit;
         }
 
