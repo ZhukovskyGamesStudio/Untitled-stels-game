@@ -423,10 +423,12 @@ namespace Stealth.Game
             int cost = CostOf(ChosenLane);
             if (Collected < cost) return;
             bool fromHouse = Phase == RunPhase.Playing;
+            bool fromCamp = InCamp;
             if (fromHouse && !LeaveHouseServer()) return;
             if (fromHouse) SendHouseStatsServer();
             if (m_Run.Advance(cost) != RunState.Exit.NextLevel) return;
             NoteDepartureForCampServer(fromHouse);
+            if (fromCamp) GiveCampLoadoutsServer();
             // the team stays in its seats: the car drives on down the tunnel to the next house's basement while the house is
             // built (GameManager.Arrival)
             DepartCarServer(Car.Active);

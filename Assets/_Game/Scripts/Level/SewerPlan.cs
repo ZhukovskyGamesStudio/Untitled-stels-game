@@ -104,6 +104,33 @@ namespace Stealth.Level
         public bool StartLights;
         public const float StartLampBoost = 1.6f;
 
+        /// <summary>
+        /// The run's first sewer is the camp of survivors (Docs/Metaprogression.md): where its buildings stand (sewer-local,
+        /// on the walkway, facing the road). Empty under and between houses.
+        /// </summary>
+        public List<(Stealth.Game.CampBuilding building, Vector3 at, float yaw)> CampStands = new();
+        /// <summary>How far ahead of the car's spot the camp's stands are, metres (past the start screen's camera).</summary>
+        public const float CampStandAhead = 11f;
+
+        /// <summary>
+        /// The camp's stands (set after the rolls, so nothing else of the plan moves): the HR tent on the left walkway, the
+        /// food storehouse on the right, ahead of the car; the junk where they stand is cleared away.
+        /// </summary>
+        void LayCamp()
+        {
+            float x = Mathf.Min(CarX + CampStandAhead, HubX - 2f);
+            CampStands.Clear();
+            CampStands.Add((Stealth.Game.CampBuilding.Hr, new Vector3(x, 0.15f, WalkwayZ - 0.25f), 180f));
+            CampStands.Add((Stealth.Game.CampBuilding.Storehouse, new Vector3(x, 0.15f, -(WalkwayZ - 0.25f)), 0f));
+            for (int i = 0; i < Segments.Count; i++)
+            {
+                var seg = Segments[i];
+                if (seg.Junk == null) continue;
+                seg.Junk.RemoveAll(j => Mathf.Abs(j.x - x) < 1.6f);
+                Segments[i] = seg;
+            }
+        }
+
         static readonly Color[] Palette =
         {
             new(1f, 0.78f, 0.5f),   // old sodium
@@ -270,6 +297,7 @@ namespace Stealth.Level
                     s.LampBroken = false;
                     p.Segments[i] = s;
                 }
+                p.LayCamp();
             }
             // the hall's shape and its ways on: a stream of its own (the rolls above stay where they were)
             p.Hall = SewerHall.Make(new System.Random(LevelRandom.Mix(runSeed, Salt.SewerHall, depth + 7)));

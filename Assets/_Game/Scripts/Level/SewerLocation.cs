@@ -87,6 +87,8 @@ namespace Stealth.Level
         public Stealth.UI.RouteSignView SignPrefab;
         [Tooltip("The route sign's hanger (Tools/Blender/road_sign.py): origin on the floor under the board, its face to −Z like the panel's, two rods up to the tunnel's vault.")]
         public GameObject SignStandPrefab;
+        [Tooltip("A building's place in the camp of survivors (the run's first sewer): CampStand.")]
+        public CampStand CampStandPrefab;
         /// <summary>
         /// Where a tunnel's panel hangs, in its mouth's frame (+X into the tunnel): a little inside the tunnel, over the
         /// middle of the road, its face to the hall — high enough that the car's roof, roll bar and spot lamps pass under its
@@ -255,6 +257,15 @@ namespace Stealth.Level
                 spawns.Add(new Pose(transform.TransformPoint(at), transform.rotation * Quaternion.Euler(0f, yaw, 0f)));
             }
             Spawns = spawns.ToArray();
+            // the camp of survivors (the run's first sewer): its buildings' places
+            if (CampStandPrefab != null)
+                foreach (var (building, at, yaw) in plan.CampStands)
+                {
+                    var stand = Instantiate(CampStandPrefab, transform);
+                    stand.name = $"Camp{building}";
+                    stand.transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+                    stand.Setup(building);
+                }
             if (plan.ExitLadderX >= 0f)
             {
                 Put(Ladder, "ExitLadder", new Vector3(plan.ExitLadderX, 0.15f, 3.45f));

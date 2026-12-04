@@ -140,6 +140,37 @@ namespace Stealth.Game
         public static bool StartItemOpen(int index, MetaProgress progress, MetaSettings s = null) =>
             index >= 0 && index < OpenStartItems(progress, s);
 
+        /// <summary>No class or start item picked (<see cref="Player.PlayerController.LoadoutClass"/>/<c>LoadoutItem</c>).</summary>
+        public const int NoPick = -1;
+
+        /// <summary>A pick as a nibble on the wire: 0..14, <see cref="NoPick"/> as 15.</summary>
+        public static int PackPick(int pick) => pick < 0 || pick > 14 ? 15 : pick;
+
+        /// <summary>A pick from its nibble (15: <see cref="NoPick"/>).</summary>
+        public static int UnpackPick(int nibble) => (nibble & 15) == 15 ? NoPick : nibble & 15;
+
+        /// <summary>The building where a player picks something (the HR tent: a class, the food storehouse: a start item), or false.</summary>
+        public static bool PicksAt(CampBuilding building) => building is CampBuilding.Hr or CampBuilding.Storehouse;
+
+        /// <summary>How many things <paramref name="building"/> picks from, open or not (the classes, the start items; 0 elsewhere).</summary>
+        public static int PickCount(CampBuilding building) => building switch
+        {
+            CampBuilding.Hr => ItemCatalog.ClassTools.Length,
+            CampBuilding.Storehouse => ItemCatalog.StartItems.Length,
+            _ => 0,
+        };
+
+        /// <summary>
+        /// May <paramref name="pick"/> be taken at <paramref name="building"/> now: <see cref="NoPick"/> (taking nothing) always,
+        /// else only what the building's level has opened.
+        /// </summary>
+        public static bool PickOpen(CampBuilding building, int pick, MetaProgress progress, MetaSettings s = null)
+        {
+            if (!PicksAt(building)) return false;
+            if (pick == NoPick) return true;
+            return building == CampBuilding.Hr ? ClassOpen(pick, progress, s) : StartItemOpen(pick, progress, s);
+        }
+
         /// <summary>Has the barracks opened <paramref name="stall"/> (one kind per level, in the enum's order).</summary>
         public static bool StallOpen(SewerStall stall, MetaProgress progress, MetaSettings s = null) =>
             (int)stall < Level(CampBuilding.Barracks, progress, s);

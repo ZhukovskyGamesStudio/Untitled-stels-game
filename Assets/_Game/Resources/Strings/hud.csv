@@ -232,3 +232,7 @@ use.teleport.charging,заряжается: {0}%,charging: {0}%
 # the frame meter (Settings: show FPS),,
 hud.fps,{0} к/с · {1} мс,{0} fps · {1} ms
 start.look_none,своя внешность не создана,no character made
+camp.hr,Отдел кадров,HR tent
+camp.storehouse,Продовольственный склад,Food store
+camp.barracks,Бараки,Barracks
+camp.reactor,Реактор,Reactor

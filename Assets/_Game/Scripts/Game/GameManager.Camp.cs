@@ -1,3 +1,4 @@
+using Stealth.Player;
 using UnityEngine;
 
 namespace Stealth.Game
@@ -73,6 +74,25 @@ namespace Stealth.Game
         void NoteBurnedForCampServer(int count)
         {
             if (count > 0) Camp.ItemsBurned(count);
+        }
+
+        /// <summary>
+        /// Server: may <paramref name="player"/> pick <paramref name="pick"/> at <paramref name="building"/>'s stand now — the
+        /// team in the camp, the player out of the start screen and in reach of the stand, the building's level has it open
+        /// (<see cref="MetaRules.PickOpen"/>; taking nothing is always allowed there).
+        /// </summary>
+        public bool CampPickAllowed(PlayerController player, CampBuilding building, int pick)
+        {
+            if (player == null || player.Choosing || !InCamp || !MetaRules.PickOpen(building, pick, Camp, CampRules)) return false;
+            var stand = Stealth.Level.CampStand.Of(building);
+            return stand != null && ServerReach.WithinFlat(player.transform.position, stand.Point, stand.Reach + 0.6f);
+        }
+
+        /// <summary>Server: the car leaves the camp — everyone in it gets what they picked at the stands (every run anew).</summary>
+        void GiveCampLoadoutsServer()
+        {
+            foreach (var p in PlayerController.All)
+                if (p.IsSpawned && !p.KnockedOut) p.GiveLoadoutServer();
         }
 
         void OnApplicationQuit() => SaveCampServer();

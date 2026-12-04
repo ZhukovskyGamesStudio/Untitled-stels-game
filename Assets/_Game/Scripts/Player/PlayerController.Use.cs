@@ -138,7 +138,7 @@ namespace Stealth.Player
         void UpdateUse(bool holdE)
         {
             bool busy = ReviveTarget != null || HackTarget != null || DoorTarget != null || SafeTarget != null || TerminalTarget != null || StorageTarget != null
-                        || Cracking != null || AtConsole != null || CursorMode || SeatIndex >= 2 || AtUpgrades; // (in a front seat: its door, the button)
+                        || Cracking != null || AtConsole != null || CursorMode || SeatIndex >= 2 || AtUpgrades || AtCamp != null; // (in a front seat: its door, the button)
             UseTarget = busy ? null : Interactable.Near(this, Hands, View);
             bool available = false;
             UsePrompt = UseTarget != null ? UseTarget.Prompt(this, out available) : null;
@@ -154,7 +154,8 @@ namespace Stealth.Player
             if (UseTarget is VaultConsole console) { StartConsole(console); return; } // its minigame, here; the server hears when solved
             if (UseTarget.Kind == UseKind.CarBench) { AtBench = true; AtShelf = -1; return; }      // the bench opens here; its moves are asked of the server
             if (UseTarget.Kind == UseKind.CarShelf) { AtShelf = UseTarget.Index; AtBench = false; return; } // a shelf's grid, the same way
-            if (UseTarget.Kind == UseKind.Workbench) { OpenUpgrades(); return; }   // the car upgrade bench: its screen here, the upgrades asked of the server
+            if (UseTarget.Kind == UseKind.Workbench) { OpenUpgrades(); return; }
+            if (UseTarget is CampStand stand) { OpenCamp(stand); return; }        // a camp's stand: its sheet here, the pick asked of the server   // the car upgrade bench: its screen here, the upgrades asked of the server
             Link.SendUse(UseTarget.Kind, UseTarget.Index);
         }
 

@@ -2,6 +2,8 @@ using System.IO;
 using NUnit.Framework;
 using Stealth.Game;
 using Stealth.Items;
+using Stealth.Level;
+using UnityEngine;
 
 namespace Stealth.Tests
 {
@@ -196,6 +198,58 @@ namespace Stealth.Tests
             {
                 if (Directory.Exists(dir)) Directory.Delete(dir, true);
             }
+        }
+
+        [Test]
+        public void StandsPickOnlyWhatTheirLevelOpened()
+        {
+            var p = new MetaProgress();
+            Assert.IsTrue(MetaRules.PicksAt(CampBuilding.Hr) && MetaRules.PicksAt(CampBuilding.Storehouse));
+            Assert.IsFalse(MetaRules.PicksAt(CampBuilding.Barracks) || MetaRules.PicksAt(CampBuilding.Reactor), "nothing to pick there");
+            Assert.AreEqual(ItemCatalog.ClassTools.Length, MetaRules.PickCount(CampBuilding.Hr));
+            Assert.AreEqual(ItemCatalog.StartItems.Length, MetaRules.PickCount(CampBuilding.Storehouse));
+            Assert.AreEqual(0, MetaRules.PickCount(CampBuilding.Reactor));
+
+            Assert.IsFalse(MetaRules.PickOpen(CampBuilding.Hr, 0, p), "not built: no class");
+            Assert.IsTrue(MetaRules.PickOpen(CampBuilding.Hr, MetaRules.NoPick, p), "taking nothing is always allowed");
+            Assert.IsFalse(MetaRules.PickOpen(CampBuilding.Reactor, MetaRules.NoPick, p), "but only at a stand that picks");
+            p.HouseCleared();
+            Assert.IsTrue(MetaRules.PickOpen(CampBuilding.Hr, 0, p), "HR 1: the screwdriver");
+            Assert.IsFalse(MetaRules.PickOpen(CampBuilding.Hr, 1, p), "the keyboard is still a question mark");
+            Assert.IsFalse(MetaRules.PickOpen(CampBuilding.Storehouse, 0, p), "the storehouse is not built");
+            p.ItemsBurned(50);
+            Assert.IsTrue(MetaRules.PickOpen(CampBuilding.Storehouse, 1, p));
+            Assert.IsFalse(MetaRules.PickOpen(CampBuilding.Storehouse, 2, p));
+        }
+
+        [Test]
+        public void APickGoesOnTheWireAsANibbleNoneIncluded()
+        {
+            for (int pick = -1; pick < 15; pick++)
+                Assert.AreEqual(pick, MetaRules.UnpackPick(MetaRules.PackPick(pick)), $"pick {pick}");
+            Assert.AreEqual(15, MetaRules.PackPick(MetaRules.NoPick));
+            Assert.AreEqual(MetaRules.NoPick, MetaRules.UnpackPick(0xFF), "only the low nibble counts");
+            Assert.AreEqual(3, MetaRules.UnpackPick(0x53));
+        }
+
+        [Test]
+        public void TheCampsStandsStandInTheRunsFirstSewerOnly()
+        {
+            var start = SewerPlan.Make(7, RunMap.StartDepth);
+            Assert.AreEqual(2, start.CampStands.Count, "the HR tent and the food storehouse");
+            Assert.AreEqual(CampBuilding.Hr, start.CampStands[0].building);
+            Assert.AreEqual(CampBuilding.Storehouse, start.CampStands[1].building);
+            foreach (var (building, at, _) in start.CampStands)
+            {
+                Assert.Greater(at.x, start.CarX + 8f, $"{building}: ahead of the car, past the start screen's camera");
+                Assert.Less(at.x, start.HubX, $"{building}: before the hall");
+                Assert.AreEqual(SewerPlan.WalkwayZ - 0.25f, Mathf.Abs(at.z), 1e-3f, $"{building}: on a walkway");
+                foreach (var seg in start.Segments)
+                    if (seg.Junk != null)
+                        foreach (var j in seg.Junk) Assert.GreaterOrEqual(Mathf.Abs(j.x - at.x), 1.6f, $"{building}: junk cleared away");
+            }
+            Assert.AreNotEqual(Mathf.Sign(start.CampStands[0].at.z), Mathf.Sign(start.CampStands[1].at.z), "one on each walkway");
+            Assert.AreEqual(0, SewerPlan.Make(7, 2).CampStands.Count, "not between houses");
         }
     }
 }

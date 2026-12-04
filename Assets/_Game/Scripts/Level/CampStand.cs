@@ -1,0 +1,83 @@
+using System.Collections.Generic;
+using Stealth.Game;
+using Stealth.Player;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Stealth.Level
+{
+    /// <summary>
+    /// A building's place in the camp of survivors (prefab Level/Sewer/CampStand, put by <see cref="SewerLocation"/> where the
+    /// camp's plan says: <see cref="SewerPlan.CampStands"/>): a counter with a notice on it — a question mark until the
+    /// building is built, its name after. E at a built one where something is picked (the HR tent: a class, the food
+    /// storehouse: a start item) opens its sheet on this peer (UI.CampPickScreen); the server checks the pick
+    /// (<see cref="GameManager.CampPickAllowed"/>). Docs/Metaprogression.md.
+    /// </summary>
+    public class CampStand : Interactable
+    {
+        /// <summary>Every stand standing now (the server checks a pick against its stand's reach).</summary>
+        public static readonly List<CampStand> Stands = new();
+
+        [Tooltip("The notice's text: «?» until the building is built, its name after.")]
+        public Text Title;
+
+        /// <summary>Which building this is.</summary>
+        public CampBuilding Building { get; private set; }
+
+        int m_ShownLevel = -1;
+
+        public override UseKind Kind => UseKind.CampStand;
+        public override float Reach => 2.4f;
+        public override float AimRadius => 0.8f;
+        public override Vector3 Point => transform.position + Vector3.up * 0.9f;
+
+        /// <summary>Sets up the stand as <paramref name="building"/>'s place.</summary>
+        public void Setup(CampBuilding building)
+        {
+            Building = building;
+            m_ShownLevel = -1;
+            Configure((int)building);
+        }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            Stands.Add(this);
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            Stands.Remove(this);
+        }
+
+        /// <summary>The stand of <paramref name="building"/>, or null.</summary>
+        public static CampStand Of(CampBuilding building)
+        {
+            foreach (var s in Stands) if (s != null && s.Building == building) return s;
+            return null;
+        }
+
+        /// <summary>The building's level now (the host's camp; 0 with no game).</summary>
+        int LevelNow => GameManager.Instance != null ? MetaRules.Level(Building, GameManager.Instance.Camp, GameManager.CampRules) : 0;
+
+        /// <summary>The table key of a building's name (<c>camp.hr</c>, <c>camp.storehouse</c>…).</summary>
+        public static string NameKey(CampBuilding building) => "camp." + building.ToString().ToLowerInvariant();
+
+        public override bool Usable(PlayerController player) => MetaRules.PicksAt(Building) && LevelNow > 0;
+
+        public override string Prompt(PlayerController player, out bool available)
+        {
+            available = MetaRules.PicksAt(Building) && LevelNow > 0;
+            return available ? Loc.T(NameKey(Building)) : null;
+        }
+
+        void Update()
+        {
+            int level = LevelNow;
+            if (level == m_ShownLevel || Title == null) return;
+            m_ShownLevel = level;
+            Title.text = level > 0 ? Loc.T(NameKey(Building)) : "?";
+        }
+    }
+}

@@ -451,6 +451,68 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
+        /// A camp stand's sheet (<see cref="CampPickScreen"/>): the building's name, a row of index cards — one per class or
+        /// start item, each a button with its picture and name, a big «?» instead while the building has not opened it, a
+        /// tick on the player's pick — and a close button. Outside the HUD's content, with its own canvas and raycaster.
+        /// </summary>
+        static void BuildCampPickScreen(UiElements e, Transform root)
+        {
+            var holder = Stretch(root, "CampPickScreen");
+            var canvas = holder.gameObject.AddComponent<Canvas>();
+            canvas.overrideSorting = true;   // over the backpack's bar
+            canvas.sortingOrder = 20;
+            holder.gameObject.AddComponent<GraphicRaycaster>();
+            var view = holder.gameObject.AddComponent<CampPickScreen>();
+            var screen = Stretch(holder, "Screen");
+            view.Root = screen.gameObject;
+            view.Visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>(DataDir + "/ItemVisuals.asset");
+            int most = Mathf.Max(ItemCatalog.ClassTools.Length, ItemCatalog.StartItems.Length);
+            const float cw = 176f, gap = 16f;
+            float width = most * cw + (most - 1) * gap + 80f;
+            var (sheet, _) = Sheet(screen, "Sheet", Center, Center, new Vector2(0, 24), new Vector2(width, 360));
+            Clip(sheet, new Vector2(0, 8));
+            view.Title = Ink(R(sheet, "Title", TopCenter, TopCenter, new Vector2(0, -22), new Vector2(600, 40)), "—", 30, TextAnchor.MiddleCenter, Face.Caps);
+            RuleLine(sheet, TopCenter, TopCenter, new Vector2(0, -64), width - 80f, UiPalette.Ink, 1.5f);
+            view.Close = Instance<Button>(e.Button, sheet, "Close");
+            var cb = (RectTransform)view.Close.transform;
+            cb.anchorMin = cb.anchorMax = new Vector2(1, 1);
+            cb.pivot = new Vector2(1, 1);
+            cb.anchoredPosition = new Vector2(-18, -18);
+            cb.sizeDelta = new Vector2(40, 40);
+            var ct = view.Close.GetComponentInChildren<Text>();
+            if (ct != null) { ct.text = ""; ct.enabled = false; }
+            Img(R(cb, "Glyph", Center, Center, Vector2.zero, new Vector2(22, 22)), UiPalette.Ink, PaperSprite("cross")).raycastTarget = false;
+            view.Cards = new CampPickCardView[most];
+            for (int i = 0; i < most; i++)
+            {
+                float x = -(most - 1) * (cw + gap) / 2f + i * (cw + gap);
+                var card = R(sheet, $"Card{i}", Center, Center, new Vector2(x, -28), new Vector2(cw, 220));
+                var v = card.gameObject.AddComponent<CampPickCardView>();
+                var paper = Card(card);
+                Tape(card, TopCenter, new Vector2(0, -2), 56, (i % 2 == 0 ? -1 : 1) * 3f);
+                v.Button = card.gameObject.AddComponent<Button>();
+                v.Button.targetGraphic = paper;
+                card.gameObject.AddComponent<UiHover>().HoverScale = 1.05f;
+                var spot = R(card, "Spot", TopCenter, TopCenter, new Vector2(0, -22), new Vector2(120, 120));
+                FormBox(spot, UiPalette.PaperShade);
+                v.Icon = Img(R(spot, "Picture", Center, Center, Vector2.zero, new Vector2(104, 104)), Color.white);
+                v.Icon.preserveAspect = true;
+                v.Icon.raycastTarget = false;
+                v.Unknown = Ink(R(spot, "Unknown", Center, Center, new Vector2(0, -4), new Vector2(110, 110)), "?", 90, TextAnchor.MiddleCenter, Face.Hand, UiPalette.InkFaint);
+                v.Unknown.raycastTarget = false;
+                v.Name = Ink(R(card, "Name", BottomCenter, BottomCenter, new Vector2(0, 26), new Vector2(cw - 16, 44)), "—", 17, TextAnchor.MiddleCenter, Face.Bold);
+                v.Name.resizeTextForBestFit = true;
+                v.Name.resizeTextMinSize = 11;
+                v.Name.resizeTextMaxSize = 17;
+                v.Name.raycastTarget = false;
+                v.Picked = Img(R(card, "Picked", TopRight, Center, new Vector2(-18, -18), new Vector2(34, 34)), UiPalette.Good, PaperSprite("tick"));
+                v.Picked.raycastTarget = false;
+                view.Cards[i] = v;
+            }
+            screen.gameObject.SetActive(false);
+        }
+
+        /// <summary>
         /// A small square arrow button of the start screen: a paper button with a drawn chevron (Tools/Art/generate_icons.py),
         /// highlighter yellow and a little bigger under the mouse (<see cref="UiHover"/>).
         /// </summary>
@@ -676,6 +738,7 @@ namespace Stealth.EditorTools
             BuildStatsPanel(hud, root.transform);
             BuildStartScreen(e, root.transform);
             BuildUpgradeScreen(e, root.transform);
+            BuildCampPickScreen(e, root.transform);
             // the screen goes black between the drive to the next house and the house itself (GameHUD.ShowLoadingFade):
             // over everything, outside Content (which fades out on its own while the drive scene plays)
             hud.LoadingFade = Img(Stretch(root.transform, "LoadingFade"), Color.black);

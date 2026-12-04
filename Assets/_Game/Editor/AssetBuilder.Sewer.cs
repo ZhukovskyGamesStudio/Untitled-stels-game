@@ -150,6 +150,44 @@ namespace Stealth.EditorTools
                 foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
                 return root;
             });
+            // a building's place in the camp of survivors (CampStand, M4 of Docs/Metaprogression.md; the buildings' own models
+            // come later): two of the sewer's crates side by side as a counter, a paper notice tilted up on it — «?» until the
+            // building is built, its name after
+            var campStand = Prefab($"{SewerKit}/CampStand.prefab", () =>
+            {
+                var root = new GameObject("CampStand");
+                var stand = root.AddComponent<CampStand>();
+                foreach (float side in new[] { -0.33f, 0.33f })
+                {
+                    var box = KitPiece("sewer_crate", false);
+                    box.name = "Crate";
+                    box.transform.SetParent(root.transform, false);
+                    box.transform.localPosition = new Vector3(side, 0f, 0f);
+                    var c = box.AddComponent<BoxCollider>();
+                    c.center = new Vector3(0f, 0.3f, 0f);
+                    c.size = new Vector3(0.62f, 0.6f, 0.62f);
+                }
+                var face = new GameObject("Notice", typeof(RectTransform));
+                face.transform.SetParent(root.transform, false);
+                var canvas = face.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                face.AddComponent<UnityEngine.UI.CanvasScaler>().dynamicPixelsPerUnit = 4f;
+                var rt = (RectTransform)face.transform;
+                rt.sizeDelta = new Vector2(560f, 300f);
+                rt.localScale = Vector3.one * 0.002f; // 1.1 x 0.6 m
+                rt.localPosition = new Vector3(0f, 0.92f, 0.05f);
+                rt.localRotation = Quaternion.Euler(12f, 180f, 0f); // propped up on the counter, its face to the road (+Z), leaning back
+                Card(rt, UiPalette.Paper);
+                Tape(rt, TopCenter, new Vector2(0, -4), 120, 3f);
+                var text = Ink(R(rt, "Title", Center, Center, new Vector2(0, -8), new Vector2(520f, 240f)), "?", 110, TextAnchor.MiddleCenter, Face.Hand);
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 30;
+                text.resizeTextMaxSize = 110;
+                text.raycastTarget = false;
+                stand.Title = text;
+                SetLayerRecursive(face, LevelMetrics.WorldTextLayer);
+                return root;
+            });
             var sewer = Prefab($"{LevelPrefabs}/Sewer.prefab", () =>
             {
                 var root = new GameObject("Sewer");
@@ -178,6 +216,7 @@ namespace Stealth.EditorTools
                 loc.Flooding = flood;
                 loc.SignPrefab = sign;
                 loc.SignStandPrefab = stand;
+                loc.CampStandPrefab = campStand.GetComponent<CampStand>();
                 return root;
             });
 

@@ -14,18 +14,18 @@ namespace Stealth.Player
     /// </summary>
     public partial class PlayerController
     {
-        /// <summary>The class (index in <see cref="ItemCatalog.ClassTools"/>), server-decided, replicated.</summary>
-        public int LoadoutClass { get; private set; }
-        /// <summary>The extra item (index in <see cref="ItemCatalog.StartItems"/>), replicated.</summary>
-        public int LoadoutItem { get; private set; }
+        /// <summary>The class picked at the camp's HR tent (index in <see cref="ItemCatalog.ClassTools"/>; <see cref="MetaRules.NoPick"/>: none), server-decided, replicated.</summary>
+        public int LoadoutClass { get; private set; } = MetaRules.NoPick;
+        /// <summary>The start item picked at the camp's food storehouse (index in <see cref="ItemCatalog.StartItems"/>; <see cref="MetaRules.NoPick"/>: none), replicated.</summary>
+        public int LoadoutItem { get; private set; } = MetaRules.NoPick;
         /// <summary>
         /// Just joined the camp and picking the look on the start screen (server-decided, replicated): the figure stands on its
         /// spot before the car, nobody else waits; the car cannot leave until this player is out and sitting in it.
         /// </summary>
         public bool Choosing { get; private set; }
 
-        /// <summary>The loadout as one number for the wire: class | item &lt;&lt; 4 | choosing &lt;&lt; 8.</summary>
-        public ushort LoadoutPacked => (ushort)((LoadoutClass & 15) | (LoadoutItem & 15) << 4 | (Choosing ? 1 << 8 : 0));
+        /// <summary>The loadout as one number for the wire: class | item &lt;&lt; 4 | choosing &lt;&lt; 8 (no pick: 15, <see cref="MetaRules.PackPick"/>).</summary>
+        public ushort LoadoutPacked => (ushort)(MetaRules.PackPick(LoadoutClass) | MetaRules.PackPick(LoadoutItem) << 4 | (Choosing ? 1 << 8 : 0));
 
         /// <summary>Server time the instant coffee wears off (0: none), replicated: the owner runs and works faster until then.</summary>
         public double CoffeeUntil { get; private set; }
@@ -39,38 +39,50 @@ namespace Stealth.Player
         public void ApplyGear(double coffeeUntil, ushort loadout)
         {
             CoffeeUntil = coffeeUntil;
-            LoadoutClass = loadout & 15;
-            LoadoutItem = loadout >> 4 & 15;
+            LoadoutClass = MetaRules.UnpackPick(loadout);
+            LoadoutItem = MetaRules.UnpackPick(loadout >> 4);
             Choosing = (loadout & 1 << 8) != 0;
         }
 
         /// <summary>Owner: the look is picked — into the camp (the start screen closes, the figure walks).</summary>
         public void FinishChoosing()
         {
-            if (Choosing) Link.SendLoadout((byte)LoadoutClass, (byte)LoadoutItem, true);
+            if (Choosing) Link.SendLoadout((byte)MetaRules.PackPick(LoadoutClass), (byte)MetaRules.PackPick(LoadoutItem), true);
         }
 
         /// <summary>
-        /// Server: a loadout request — <paramref name="done"/>: the look is picked, into the camp. (The class and the item are
-        /// picked at the camp's buildings: Docs/Metaprogression.md, M4.)
+        /// Server: a loadout request — <paramref name="done"/>: the look is picked, into the camp; a class or a start item
+        /// different from the one held: picked at its stand in the camp, if the server allows it there
+        /// (<see cref="GameManager.CampPickAllowed"/>: in reach, the building's level has it open).
         /// </summary>
         public void OnLoadoutRequest(byte cls, byte item, bool done)
         {
             if (done) Choosing = false;
+            var gm = GameManager.Instance;
+            if (gm == null) return;
+            int c = MetaRules.UnpackPick(cls), i = MetaRules.UnpackPick(item);
+            if (c != LoadoutClass && gm.CampPickAllowed(this, CampBuilding.Hr, c)) LoadoutClass = c;
+            if (i != LoadoutItem && gm.CampPickAllowed(this, CampBuilding.Storehouse, i)) LoadoutItem = i;
         }
 
         /// <summary>Server: a player new to the camp picks their look first (<see cref="GameManager"/> places them).</summary>
         public void BeginChoosingServer() => Choosing = true;
 
-        /// <summary>Server: the class's tool and the extra item into the backpack (the tool in the hand when it is free).</summary>
+        /// <summary>Server: the picked class's tool and start item into the backpack (the tool in the hand when it is free); nothing picked — nothing.</summary>
         public void GiveLoadoutServer()
         {
             var inv = GetComponent<PlayerInventory>();
             if (inv == null) return;
-            byte tool = ItemCatalog.ClassTools[Mathf.Clamp(LoadoutClass, 0, ItemCatalog.ClassTools.Length - 1)];
-            byte extra = ItemCatalog.StartItems[Mathf.Clamp(LoadoutItem, 0, ItemCatalog.StartItems.Length - 1)];
-            if (!inv.GiveToHandServer(tool, ItemCatalog.FreshColor(tool, 0))) inv.GiveServer(tool, ItemCatalog.FreshColor(tool, 0));
-            inv.GiveServer(extra, ItemCatalog.FreshColor(extra, 0));
+            if (LoadoutClass >= 0 && LoadoutClass < ItemCatalog.ClassTools.Length)
+            {
+                byte tool = ItemCatalog.ClassTools[LoadoutClass];
+                if (!inv.GiveToHandServer(tool, ItemCatalog.FreshColor(tool, 0))) inv.GiveServer(tool, ItemCatalog.FreshColor(tool, 0));
+            }
+            if (LoadoutItem >= 0 && LoadoutItem < ItemCatalog.StartItems.Length)
+            {
+                byte extra = ItemCatalog.StartItems[LoadoutItem];
+                inv.GiveServer(extra, ItemCatalog.FreshColor(extra, 0));
+            }
         }
 
         /// <summary>Server, the hand key on a medkit (heals to full, used up), a bandage (heals a little) or the instant coffee (drunk: faster for a while).</summary>

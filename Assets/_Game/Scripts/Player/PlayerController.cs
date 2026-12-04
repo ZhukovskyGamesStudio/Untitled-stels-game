@@ -256,7 +256,6 @@ namespace Stealth.Player
             IsServer = isServer;
             IsSpawned = true;
             All.Add(this);
-            if (isServer) LoadoutClass = PlayerLooks.DefaultClass(PlayerLooks.SlotOf(clientId)); // until picked on the start screen
             ApplyColor();
             name = $"Player_{clientId}";
             VisualStyles.Dress(gameObject);
@@ -376,14 +375,15 @@ namespace Stealth.Player
             bool cracking = Cracking != null || UsingTerminal != null || AtConsole != null; // busy at a dial, a lock or a terminal: no walking
             UpdateBench(menu);
             UpdateUpgrades(menu);
-            if (AtUpgrades) cracking = true; // at the car upgrade bench: the mouse picks, nobody walks
+            UpdateCamp(menu);
+            if (AtUpgrades || AtCamp != null) cracking = true; // at the car upgrade bench: the mouse picks, nobody walks
             CursorMode = !menu && !Downed && !cracking && // in the hatch too: the stash and the sell area are in reach
                           (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench || AtShelf >= 0);
             // the start screen (just joined the camp): the figure stands on its spot, the mouse picks the look, it does not walk
             if (Choosing) cracking = true;
             // the run is over: the mouse is free for the sheet's button «to the camp»
             bool runOver = GameManager.Instance != null && GameManager.Instance.Phase == RunPhase.Failed;
-            bool freeCursor = menu || CursorMode || Choosing || AtUpgrades || runOver;
+            bool freeCursor = menu || CursorMode || Choosing || AtUpgrades || AtCamp != null || runOver;
             Cursor.lockState = freeCursor ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = freeCursor;
 

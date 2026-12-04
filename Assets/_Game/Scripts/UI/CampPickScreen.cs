@@ -1,0 +1,79 @@
+using Stealth.Game;
+using Stealth.Items;
+using Stealth.Level;
+using Stealth.Player;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Stealth.UI
+{
+    /// <summary>
+    /// A camp stand's sheet, open (E at a built HR tent or food storehouse: <see cref="PlayerController.AtCamp"/>): a card per
+    /// class or start item (<see cref="CampPickCardView"/>) — the ones the building's level has opened with their picture and
+    /// name, the rest as question marks (Docs/Metaprogression.md: what comes next is a riddle). A click picks it (again:
+    /// takes nothing), the server checks (<see cref="PlayerController.RequestCampPick"/>); the tick shows the pick the server
+    /// holds. Everything is pre-built in the prefab: this fills it.
+    /// </summary>
+    public class CampPickScreen : MonoBehaviour
+    {
+        public GameObject Root;
+        public Text Title;
+        [Tooltip("As many cards as the most things a stand picks from (the start items).")]
+        public CampPickCardView[] Cards;
+        public Button Close;
+        [Tooltip("The things' pictures (Data/ItemVisuals Icons).")]
+        public ItemVisuals Visuals;
+
+        bool m_Wired;
+
+        void Wire()
+        {
+            if (m_Wired) return;
+            m_Wired = true;
+            for (int i = 0; i < Cards.Length; i++)
+            {
+                int k = i;
+                if (Cards[i] != null && Cards[i].Button != null) Cards[i].Button.onClick.AddListener(() => Pick(k));
+            }
+            if (Close != null) Close.onClick.AddListener(() => PlayerController.Local?.CloseCamp());
+        }
+
+        static void Pick(int k)
+        {
+            var me = PlayerController.Local;
+            if (me == null || me.AtCamp == null) return;
+            me.RequestCampPick(me.AtCamp.Building, k);
+            Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
+        }
+
+        void Update()
+        {
+            var gm = GameManager.Instance;
+            var me = PlayerController.Local;
+            bool on = gm != null && me != null && me.AtCamp != null && !GameMenu.IsOpen;
+            Ui.Show(Root, on);
+            if (!on) return;
+            Wire();
+            var building = me.AtCamp.Building;
+            Ui.Set(Title, Loc.T(CampStand.NameKey(building)), UiPalette.Ink);
+            int count = MetaRules.PickCount(building), mine = me.PickOf(building);
+            for (int k = 0; k < Cards.Length; k++)
+            {
+                var v = Cards[k];
+                if (v == null) continue;
+                Ui.Show(v, k < count);
+                if (k >= count) continue;
+                bool open = MetaRules.PickOpen(building, k, gm.Camp, GameManager.CampRules);
+                byte shape = building == CampBuilding.Hr ? ItemCatalog.ClassTools[k] : ItemCatalog.StartItems[k];
+                var sprite = open && Visuals != null && Visuals.Icons != null && shape < Visuals.Icons.Length ? Visuals.Icons[shape] : null;
+                Ui.Show(v.Icon, sprite != null);
+                if (sprite != null && v.Icon.sprite != sprite) v.Icon.sprite = sprite;
+                Ui.Show(v.Unknown, !open);
+                Ui.Show(v.Name, open);
+                if (open) Ui.Set(v.Name, building == CampBuilding.Hr ? Loc.T($"start.class.{k}") : Loc.T(ItemCatalog.NameKey(shape)), UiPalette.Ink);
+                Ui.Show(v.Picked, open && k == mine);
+                if (v.Button != null) v.Button.interactable = open;
+            }
+        }
+    }
+}
