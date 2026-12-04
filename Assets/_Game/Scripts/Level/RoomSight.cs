@@ -52,6 +52,9 @@ namespace Stealth.Level
         readonly List<int>[] m_Walls;
         readonly Vector2[] m_Dirs = new Vector2[Rays];
         readonly float[] m_Open = new float[Rays];
+        /// <summary>How far each ray goes before a wall light does not pass (a shut door's glass lets it through, from any distance).</summary>
+        readonly float[] m_Lit = new float[Rays];
+        int[] m_Counted = System.Array.Empty<int>();
         readonly List<Gap>[] m_Gaps;
         readonly int[] m_DoorwayOpening;
         readonly int m_YardX, m_YardZ;
@@ -135,18 +138,20 @@ namespace Stealth.Level
         /// <paramref name="yard"/> (<see cref="YardCells"/> long, or null): the squares of the ground outside the rays
         /// crossed (<see cref="YardIndex"/>); <see cref="YardSeen"/> says whether there were any.
         /// </summary>
-        public bool See(Vector3 eye, bool[] seen, byte[] doors = null, bool[] yard = null)
+        public bool See(Vector3 eye, bool[] seen, byte[] doors = null, bool[] yard = null, float[] share = null)
         {
             System.Array.Clear(seen, 0, seen.Length);
+            if (share != null) System.Array.Clear(share, 0, share.Length);
             if (yard != null) System.Array.Clear(yard, 0, yard.Length);
             m_Yard = yard;
             m_SawYard = false;
             int floor = Mathf.Clamp(LevelLayout.FloorOf(eye.y), 0, m_P.Floors - 1);
             var from = new Vector2(eye.x, eye.z);
             if (!m_P.IsInside(floor, from)) return false;
-            Fan(floor, from, Reach, seen, doors);
+            Fan(floor, from, Reach, seen, doors, share: share);
             // the eye's own room, and the rooms behind the doorways right by the eye
             Mark(seen, m_P.SpaceAt(floor, from));
+            if (share != null) { int own = m_P.SpaceAt(floor, from); if (own >= 0 && own < share.Length) share[own] = Mathf.Max(share[own], 1f); }
             for (int i = 0; i < m_L.Doorways.Count; i++)
             {
                 var d = m_L.Doorways[i];
@@ -310,6 +315,14 @@ namespace Stealth.Level
             return rooms.Count > 0 || yard.Count > 0;
         }
 
+        /// <summary>Counts the room once for ray <paramref name="k"/> of this fan (<see cref="m_Counted"/> holds the last ray that counted it).</summary>
+        void Share(float[] share, int room, int k)
+        {
+            if (room < 0 || room >= share.Length || m_Counted[room] == k + 1) return;
+            m_Counted[room] = k + 1;
+            share[room] += 1f / Rays;
+        }
+
         static void Mark(bool[] seen, int room)
         {
             if (room >= 0 && room < seen.Length) seen[room] = true;
@@ -317,9 +330,21 @@ namespace Stealth.Level
 
         static bool Is(bool[] seen, int room) => room >= 0 && room < seen.Length && seen[room];
 
-        void Fan(int f, Vector2 from, float reach, bool[] seen, byte[] doors, bool fromOutside = false)
+        /// <summary>
+        /// The share of the view each room takes (<see cref="See"/>'s <c>share</c>, 0…1): the part of the eye's fan of rays
+        /// that crosses it, rays going on through a shut door's glass too (its light reaches the eye that way, though the
+        /// room is not drawn from farther than <see cref="SlotDistance"/>); the eye's own room is 1. What the lamps' shadow
+        /// budget is shared out by (<see cref="LightBudget.Rank"/>).
+        /// </summary>
+        void Fan(int f, Vector2 from, float reach, bool[] seen, byte[] doors, bool fromOutside = false, float[] share = null)
         {
             if (f < 0 || f >= m_P.Floors || (!fromOutside && !m_P.IsInside(f, from))) return;
+            if (share != null)
+            {
+                if (m_Counted.Length != share.Length) m_Counted = new int[share.Length];
+                else System.Array.Clear(m_Counted, 0, m_Counted.Length);
+            }
+            for (int k = 0; k < Rays; k++) m_Lit[k] = reach;
             // how far each ray goes before a solid wall: every wall against the rays that point at it only (a wall spans
             // a few of the nine hundred; all of them against every wall was 70 ms a look)
             for (int k = 0; k < Rays; k++) m_Open[k] = reach;
@@ -346,17 +371,19 @@ namespace Stealth.Level
                 {
                     int k = ((first + n) % Rays + Rays) % Rays;
                     if (!HousePlan.Intersects(from, from + m_Dirs[k] * reach, w.A, w.B, out float along)) continue;
-                    bool through = false;
+                    bool through = false, glass = false;
                     if (gaps != null)
                         foreach (var g in gaps)
                         {
                             if (Mathf.Abs(along - g.At) > g.Half) continue;
                             byte door = doors != null ? doors[g.Opening] : Open;
                             through |= door == Open || (door == ShutSlot && (g.Middle - from).sqrMagnitude <= SlotDistance * SlotDistance);
+                            glass |= door == ShutSlot;
                         }
                     if (through) continue;
                     float hit = (w.A + w.Dir * along - from).magnitude;
                     if (hit < m_Open[k]) m_Open[k] = hit;
+                    if (!glass && hit < m_Lit[k]) m_Lit[k] = hit;
                 }
             }
             for (int k = 0; k < Rays; k++)
@@ -372,9 +399,22 @@ namespace Stealth.Level
                     var c = HousePlan.CellOf(at);
                     var kind = m_P.KindAt(f, c.x, c.y);
                     outside = kind == CellKind.Outside;
-                    if (kind == CellKind.Room || kind == CellKind.Void) Mark(seen, m_P.IdAt(f, c.x, c.y));
+                    if (kind == CellKind.Room || kind == CellKind.Void)
+                    {
+                        int id = m_P.IdAt(f, c.x, c.y);
+                        Mark(seen, id);
+                        if (share != null) Share(share, id, k);
+                    }
                     else if (outside) Yard(at); // (out through an open outer doorway)
                 }
+                // on through a shut glazed door's glass: its light, not its room (the share only)
+                if (share != null)
+                    for (float t = s; t <= m_Lit[k]; t += Step)
+                    {
+                        var c = HousePlan.CellOf(from + dir * t);
+                        var kind = m_P.KindAt(f, c.x, c.y);
+                        if (kind == CellKind.Room || kind == CellKind.Void) Share(share, m_P.IdAt(f, c.x, c.y), k);
+                    }
                 // past the wall that stopped it: an outer wall is a window — across the yard, into the wing beyond
                 float inside = -1f;
                 for (; s <= reach; s += Step)

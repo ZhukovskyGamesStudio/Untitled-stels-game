@@ -87,6 +87,15 @@ namespace Stealth.Game
             var l = ActiveLevel.Layout;
             float phase = float.TryParse(Arg("-phase"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float p) ? p : 12f;
             var rooms = l.Rooms.Where(r => r.Floor == 0 && r.Levels == 1 && r.Area >= 12f).OrderByDescending(r => r.Area).Take(3).ToList();
+            // -perfoff plants (P39): without the potted plants — the 80-thousand-triangle scan, 47 in the hospital — what they cost
+            if ((Arg("-perfoff") ?? "").Contains("plants"))
+            {
+                int hidden = 0;
+                foreach (var r in Object.FindObjectsByType<Renderer>())
+                    for (var t = r.transform; t != null; t = t.parent)
+                        if (t.name == "Plant" || t.name.StartsWith("Plant(", System.StringComparison.Ordinal)) { r.enabled = false; hidden++; break; }
+                Log($"bench: plants hidden ({hidden} renderers)");
+            }
             using var profile = new PerfProfile { SpikeMs = 18f };
             var modes = new (string name, bool lights, bool probes)[] { ("lights off", false, false), ("lights on, probes off", true, false), ("lights on, probes on", true, true) };
             foreach (var r in rooms)

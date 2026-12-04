@@ -52,6 +52,7 @@ namespace Stealth.Level
             Probe.enabled = true;
             Probe.timeSlicingMode = atOnce ? UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.NoTimeSlicing : UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.IndividualFaces;
             m_Render = Probe.RenderProbe();
+            if (Debug.isDebugBuild) FrameEvents.Add(atOnce ? "probe whole" : "probe started");
             LampsThen = lamps;
             TakenAt = now;
         }

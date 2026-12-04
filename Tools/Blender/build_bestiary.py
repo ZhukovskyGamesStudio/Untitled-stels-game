@@ -44,7 +44,7 @@ LEVEL = ("hatch", "window", "ceiling_lamp", "exit_sign")
 # model family's version, which has those parts (the fridge: its one designed model, kitchen.py); the designs here are
 # single closed bodies and are not built.
 OPENING = ("cabinet", "lockers", "fridge", "kitchen_counter", "tv_stand", "wardrobe", "dresser", "executive_desk", "dishwasher",
-           "pantry_cabinet", "double_sink", "shoe_cabinet")
+           "pantry_cabinet", "double_sink", "shoe_cabinet", "clinic_bench", "med_fridge")
 # Furniture designed once for every style in a script of its own (skill designed-model): the styles show that one model,
 # their own versions are not built (office_seating.py, upholstery.py, bins.py, office_desks.py)
 DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "server_rack", "bean_bag",

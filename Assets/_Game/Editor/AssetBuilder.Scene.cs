@@ -330,7 +330,7 @@ namespace Stealth.EditorTools
             if (PlayerSettings.graphicsJobs != !off) PlayerSettings.graphicsJobs = !off;
             if (!off && PlayerSettings.graphicsJobMode != mode) PlayerSettings.graphicsJobMode = mode;
             Debug.Log(off ? "[Builder] graphics jobs off (a measurement build)" : $"[Builder] graphics jobs on, {PlayerSettings.graphicsJobMode}{(trial ? " (a measurement build)" : "")}");
-            // IL2CPP=1: a measurement build on IL2CPP instead of Mono (2026-12-02: URP's frame setup and our scripts are C#,
+            // IL2CPP=1: a measurement build on IL2CPP instead of the usual backend (CoreCLR on Unity 7, there is no Mono player) (2026-12-02: URP's frame setup and our scripts are C#,
             // ~4 ms of the main thread), the setting put back afterwards
             var standalone = UnityEditor.Build.NamedBuildTarget.Standalone;
             var backend = PlayerSettings.GetScriptingBackend(standalone);

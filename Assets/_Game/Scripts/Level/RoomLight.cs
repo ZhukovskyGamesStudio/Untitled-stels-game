@@ -75,6 +75,44 @@ namespace Stealth.Level
             Apply(color, intensity);
         }
 
+        /// <summary>What of the lamp's light the room's fill counts: 1 / its boost in a tall room (the floor gets what a low room's does).</summary>
+        float m_FillScale = 1f;
+
+        /// <summary>
+        /// A lamp under the top ceiling of a room several storeys high (<see cref="RoomLighting.TallRoom"/>): it reaches
+        /// <paramref name="extraRange"/> further down; its intensity is already <paramref name="boost"/> times a low room's, which
+        /// the fill (<see cref="Output"/>) does not count.
+        /// </summary>
+        public void Tall(float extraRange, float boost)
+        {
+            if (m_Light != null)
+            {
+                m_Light.range += extraRange;
+                // a spot down, whatever the style's lamps are: its brightened light goes to the floor storeys below, not
+                // sideways onto the galleries open to the void (robots read that light) or up the atrium's top walls
+                if (!m_Spot)
+                {
+                    m_Spot = true;
+                    m_Light.type = LightType.Spot;
+                    m_Light.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    m_Light.cookie = null;
+                    m_Light.shadowBias = SpotBias;
+                    m_Light.shadowNormalBias = SpotNormalBias;
+                }
+                m_Light.spotAngle = TallCone;
+                m_Light.innerSpotAngle = TallCone * 0.5f;
+                // the prefab's shadow anchor sits above the lamp, outside a spot's cone: with nothing live in the cone the
+                // pipeline makes no shadow slice and the cache has nothing to paste into — the brightened lamp lit through
+                // the gallery slabs. Such lamps draw the static casters live (a few per atrium house).
+                m_Light.cullingMask |= 1 << ShadowCache.Layer;
+            }
+            m_FillScale = 1f / Mathf.Max(1f, boost);
+            Output *= m_FillScale;
+        }
+
+        /// <summary>The cone of a tall room's lamp (<see cref="Tall"/>), full angle in degrees: wide, the whole floor below.</summary>
+        public const float TallCone = 130f;
+
         /// <summary>The shadow bias of a spot (AssetBuilder.ShadowedLight's for spots).</summary>
         const float SpotBias = 0.03f, SpotNormalBias = 0.2f;
 
@@ -129,7 +167,7 @@ namespace Stealth.Level
             float ownIntensity = !switched ? m_BaseIntensity : LightMath.SwitchedOn(m_Dark, true) ? m_LitIntensity : 0f;
             var color = alarm ? Color.Lerp(own, AlarmColor, 0.8f) : own;
             float baseIntensity = alarm ? Mathf.Max(ownIntensity, LightMath.AlarmIntensity) : ownIntensity; // alarm lights even dark rooms
-            Output = color.linear * (baseIntensity * (alarm ? 0.7f : 1f));
+            Output = color.linear * (baseIntensity * (alarm ? 0.7f : 1f) * m_FillScale);
             Apply(color, baseIntensity * k * (alarm ? 0.7f + 0.3f * Mathf.Sin(Time.time * 6f) : 1f));
         }
 

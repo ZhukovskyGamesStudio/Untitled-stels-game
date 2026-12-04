@@ -27,6 +27,7 @@ namespace Stealth.Level
             PropKind.Desk, PropKind.ReceptionDesk, PropKind.ToiletStall, PropKind.Safe,
             PropKind.DoctorDesk, PropKind.NurseStationDesk, PropKind.AnesthesiaMachine, PropKind.MedicationCart, PropKind.MedWorkstation,
             PropKind.FumeHood, PropKind.GamingCorner, PropKind.Stove, PropKind.Microwave, PropKind.WashingMachine, PropKind.KitchenIsland,
+            PropKind.ClinicBench, PropKind.MedFridge, // (2026-12-04 play: they looked like storage and did not open)
         };
 
         /// <summary>Of <see cref="Opens"/>: those whose drawers face the back (the model's −Z: the reception desk's, the receptionist's side).</summary>
@@ -57,7 +58,7 @@ namespace Stealth.Level
         /// </summary>
         public static float OpenReach(PropKind k) =>
             k is PropKind.ToiletStall ? 0.62f :
-            k is PropKind.Wardrobe or PropKind.Fridge or PropKind.PantryCabinet or PropKind.Lockers or PropKind.Safe ? 0.55f : Faced.Contains(k) ? 0.7f : 0.45f;
+            k is PropKind.Wardrobe or PropKind.Fridge or PropKind.MedFridge or PropKind.PantryCabinet or PropKind.Lockers or PropKind.Safe ? 0.55f : Faced.Contains(k) ? 0.7f : 0.45f;
 
         /// <summary>The strip of floor a placed piece opens into (world x/z): as wide as the piece, <see cref="OpenReach"/> deep in front of it (behind it: <see cref="OpensAtBack"/>).</summary>
         public static Rect SwingAt(PropKind k, Vector3 p, float yaw)

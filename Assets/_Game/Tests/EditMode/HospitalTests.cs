@@ -23,6 +23,46 @@ namespace Stealth.Tests
             return s_Hospitals;
         }
 
+        /// <summary>
+        /// 2026-12-04 play: the doctor's chair stood before the desk's drawer pedestal — the drawers opened through it, and it
+        /// hid their loot. Groups along walls seen from their other side came mirrored (Furnisher.FaceInto); the chair belongs
+        /// in the knee space, the model's −X in Unity (its pedestal is at Blender −X, mirrored on import).
+        /// </summary>
+        [Test]
+        public void TheDoctorsChairStandsInTheKneeSpaceNotBeforeTheDrawers()
+        {
+            int desks = 0;
+            foreach (var l in Hospitals())
+                foreach (var desk in l.Props.Where(p => p.Kind == PropKind.DoctorDesk))
+                {
+                    var toLocal = Quaternion.Inverse(Quaternion.Euler(0f, desk.RotationY, 0f));
+                    foreach (var chair in l.Props.Where(p => p.Kind == PropKind.Chair))
+                    {
+                        var at = toLocal * (chair.Position - desk.Position);
+                        if (Mathf.Abs(at.y) > 0.5f || at.z < 0.3f || at.z > 1.4f || Mathf.Abs(at.x) > 0.9f) continue; // (not this desk's chair)
+                        desks++;
+                        Assert.Less(at.x, 0.05f, $"{l.Seed}/{l.LevelIndex}: the chair of the doctor's desk at {desk.Position} stands before its drawers ({at})");
+                    }
+                }
+            Assert.Greater(desks, 0, "no doctor's desk with its chair in the test hospitals");
+        }
+
+        [Test]
+        public void AWallSeenFromItsOtherSideComesReversed()
+        {
+            var w = new PlanWall { A = new Vector2(0f, 0f), B = new Vector2(4f, 0f), RoomA = 1, RoomB = 2 };
+            var (same, up) = Furnisher.FaceInto(w, (x, z) => z > 0f);
+            Assert.AreSame(w, same);
+            Assert.AreEqual(Vector3.forward, up);
+            var (back, down) = Furnisher.FaceInto(w, (x, z) => z < 0f);
+            Assert.AreEqual(Vector3.back, down);
+            Assert.AreEqual(new Vector2(4f, 0f), back.A);
+            Assert.AreEqual((2, 1), (back.RoomA, back.RoomB));
+            var left = new Vector3(-back.Dir.y, 0f, back.Dir.x);
+            Assert.AreEqual(down, left, "the normal into the room is to the left of the wall's direction on either side");
+            Assert.IsNull(Furnisher.FaceInto(w, (x, z) => false).wall);
+        }
+
         [Test]
         public void TheHospitalHasItsDepartmentsOnCorridorsThatTurn()
         {

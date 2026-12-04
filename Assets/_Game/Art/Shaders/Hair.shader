@@ -37,7 +37,9 @@ Shader "Stealth/Hair"
         HLSLINCLUDE
         #define _ALPHATEST_ON 1
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/SurfaceInput.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/SurfaceData.hlsl"
+        #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/DebugMipmapStreamingMacros.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/NormalMap.hlsl"
 
         CBUFFER_START(UnityPerMaterial)
         float4 _BaseMap_ST;
@@ -54,6 +56,21 @@ Shader "Stealth/Hair"
         half _Soft;
         half _Opacity;
         CBUFFER_END
+
+        // URP 17.7: the material owns its textures, and URP's shared passes (shadow caster, depth, depth-normals) read them
+        // through these getters, which the including shader defines (see URP's Shaders/LitInput.hlsl)
+        TEXTURE2D(_BaseMap);            SAMPLER(sampler_BaseMap);
+        UNITY_TEXTURE_STREAMING_DEBUG_VARS_FOR_TEX(_BaseMap);
+        half4 SampleBaseMap(float2 uv)          { return SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv); }
+        half4 SampleMetallicGlossMap(float2 uv) { return half4(0, 0, 0, 0); }
+        half4 SampleSpecGlossMap(float2 uv)     { return half4(0, 0, 0, 0); }
+        half4 GetBaseColor()                    { return _BaseColor; }
+        half4 GetSpecColor()                    { return _SpecColor; }
+        half GetCutoff()                        { return _Cutoff; }
+        half GetMetallic()                      { return 0; }
+        half GetSmoothness()                    { return 0; }
+        half4 SampleBumpMap(float2 uv)          { return half4(0.5, 0.5, 1, 1); } // (no normal map: strands are cards)
+        half GetBumpScale()                     { return 1; }
         ENDHLSL
 
         Pass

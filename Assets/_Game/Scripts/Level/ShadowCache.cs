@@ -24,9 +24,16 @@ namespace Stealth.Level
         public static bool Enabled { get; private set; }
 
         /// <summary>A house starts to be built: whether its lamps use the cache (the player's setting, the tuning, -noshadowcache).</summary>
-        public static void Begin() => Enabled = Wanted;
+        public static void Begin()
+        {
+            Enabled = Wanted;
+            // (the pipeline's shadow pass not as the cache expects — an engine update: the lamps keep drawing the house's shadows)
+            if (!ShadowCacheFeature.Supported && !s_Unsupported) { s_Unsupported = true; Debug.LogWarning("[ShadowCache] the pipeline's shadow pass is not as expected (an engine or URP update?): no cache, lamps draw every shadow"); }
+        }
 
-        static bool Wanted => !Stealth.Game.DevFlags.NoShadowCache && Stealth.Player.GameSettings.ShadowCache
+        static bool s_Unsupported;
+
+        static bool Wanted => ShadowCacheFeature.Supported && !Stealth.Game.DevFlags.NoShadowCache && Stealth.Player.GameSettings.ShadowCache
             // (not before the game's content is in: the tuning read here would load it all before the boot screen is drawn)
             && Stealth.Game.Boot.Root != null && (Stealth.Configs.Tuning.Player?.Picture?.ShadowCache ?? true);
 

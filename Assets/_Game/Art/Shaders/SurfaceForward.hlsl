@@ -117,7 +117,7 @@ void SurfaceFragment(
     half3 shapeBend = -(shapeT * shapeXY.x + shapeB * shapeXY.y) * shapeScale * shapeOn * sv.shape.w;
 
     half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
-    half4 mask = SampleMetallicSpecGloss(input.uv, 1.0);
+    half4 mask = SurfaceMaskMap(input.uv);
     half3 albedo = base.rgb * _BaseColor.rgb;
     half metal = max(mask.r, _Metallic);                                // (a material with the flat mask says it itself)
     half smooth = mask.a;
@@ -227,6 +227,12 @@ void SurfaceFragment(
     s.normalTS = SampleNormal(input.uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
     s.occlusion = occlusion;
 
+    // A glossy surface seen at a grazing angle mirrors the lamps across the room in its slow waves: big wet blotches a few
+    // metres ahead that swim as one walks (2026-12-04 play, polished floors). The waves fade there — the shine stays even;
+    // looked down at, or on a matt surface, they are as they were.
+    float3 toEye = normalize(GetCameraPositionWS() - input.positionWS);
+    half graze = saturate(dot(faceN, toEye) * 2.5);                     // (1 from ~24° to the surface up, fading to 0 at grazing)
+    waves *= lerp(1.0, graze * graze, saturate((s.smoothness - 0.35) * 2.5));
     s.normalTS = normalize(half3(s.normalTS.xy + waves, s.normalTS.z));
 
 #if defined(_SURFACE_VIEW)

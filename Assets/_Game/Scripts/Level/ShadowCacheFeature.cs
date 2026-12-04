@@ -47,6 +47,45 @@ namespace Stealth.Level
 
         protected override void Dispose(bool disposing) => m_Pass?.Dispose();
 
+        /// <summary>
+        /// Whether this pipeline's shadow pass is one the cache can read (its internal fields, found by name): checked
+        /// once on the types, so a house's lamps leave the static shadows to the cache only when it will draw them
+        /// (<see cref="ShadowCache.Begin"/>). Unity 7's URP moved the pass (into a shadow pass group of the frame's shadow
+        /// data) and replaced its empty-map flag with a mode: an engine update that moves them again turns the cache off
+        /// instead of leaving the lamps without the house's shadows. <c>ShadowRestTests</c> fails when it is false.
+        /// </summary>
+        public static bool Supported => Urp.Ok;
+
+        /// <summary>The internal fields of URP's additional-lights shadow pass the cache reads, found once.</summary>
+        static class Urp
+        {
+            const BindingFlags F = BindingFlags.Instance | BindingFlags.NonPublic;
+            static readonly System.Type Pass = typeof(UnityEngine.Rendering.Universal.Internal.AdditionalLightsShadowCasterPass);
+            // where the pass is: a field of the renderer (URP of Unity 6), or the frame's shadow data → its pass group (Unity 7)
+            public static readonly FieldInfo OnRenderer = typeof(UniversalRenderer).GetField("m_AdditionalLightsShadowCasterPass", F);
+            public static readonly FieldInfo Group = typeof(UniversalShadowData).GetField("shadowPassGroup", F);
+            public static readonly PropertyInfo GroupPass = Group?.FieldType.GetProperty("additionalLightShadowmapPass", F);
+            public static readonly FieldInfo Slices = Pass.GetField("m_AdditionalLightsShadowSlices", F);
+            public static readonly FieldInfo SliceToLight = Pass.GetField("m_ShadowSliceToAdditionalLightIndex", F);
+            public static readonly FieldInfo SliceToFace = Pass.GetField("m_GlobalShadowSliceIndexToPerLightShadowSliceIndex", F);
+            public static readonly FieldInfo LightToVisible = Pass.GetField("m_AdditionalLightIndexToVisibleLightIndex", F);
+            // whether this camera's map is the empty one: a flag (Unity 6) or the pass's mode being Empty (Unity 7)
+            public static readonly FieldInfo EmptyFlag = Pass.GetField("m_CreateEmptyShadowmap", F);
+            public static readonly FieldInfo Mode = Pass.GetField("m_ShadowPassMode", F);
+
+            public static readonly bool Ok = (OnRenderer != null || GroupPass != null) && Slices != null && SliceToLight != null
+                && SliceToFace != null && LightToVisible != null && (EmptyFlag?.FieldType == typeof(bool) || Mode?.FieldType.IsEnum == true);
+
+            public static object PassOf(UniversalRenderer renderer, UniversalShadowData shadowData)
+            {
+                if (OnRenderer != null) return OnRenderer.GetValue(renderer);
+                var group = Group.GetValue(shadowData);
+                return group != null ? GroupPass.GetValue(group) : null;
+            }
+
+            public static bool Empty(object pass) => EmptyFlag != null ? (bool)EmptyFlag.GetValue(pass) : Mode.GetValue(pass).ToString() == "Empty";
+        }
+
         sealed class CachePass : ScriptableRenderPass
         {
             struct Entry
@@ -77,16 +116,14 @@ namespace Stealth.Level
             readonly ShadowCacheFeature m_Owner;
             RTHandle m_Cache;
             ShadowCache.Grid m_Grid;
-            readonly Dictionary<(Light light, int face), Entry> m_Entries = new();
-            readonly List<(Light light, int face)> m_Evict = new();
+            readonly Dictionary<(Light light, int face, int size), Entry> m_Entries = new();
+            readonly List<(Light light, int face, int size)> m_Evict = new();
             Work[] m_Work = new Work[64];
             int m_Frame;
             static float s_NextLog;
             static bool s_Reported;
             static readonly ProfilingSampler s_Sampler = new("Stealth shadow cache");
 
-            static readonly FieldInfo s_PassField = typeof(UniversalRenderer).GetField("m_AdditionalLightsShadowCasterPass", BindingFlags.Instance | BindingFlags.NonPublic);
-            static FieldInfo s_Slices, s_SliceToLight, s_SliceToFace, s_LightToVisible, s_Empty;
             static readonly int CacheId = Shader.PropertyToID("_ShadowCacheTex"), MapId = Shader.PropertyToID("_ShadowCacheMap"),
                 BiasId = Shader.PropertyToID("_ShadowBias"), LightPositionId = Shader.PropertyToID("_LightPosition");
 
@@ -98,25 +135,6 @@ namespace Stealth.Level
                 m_Cache = null;
             }
 
-            static bool Bind(object pass)
-            {
-                if (s_Slices != null) return true;
-                var t = pass.GetType();
-                const BindingFlags f = BindingFlags.Instance | BindingFlags.NonPublic;
-                s_Slices = t.GetField("m_AdditionalLightsShadowSlices", f);
-                s_SliceToLight = t.GetField("m_ShadowSliceToAdditionalLightIndex", f);
-                s_SliceToFace = t.GetField("m_GlobalShadowSliceIndexToPerLightShadowSliceIndex", f);
-                s_LightToVisible = t.GetField("m_AdditionalLightIndexToVisibleLightIndex", f);
-                s_Empty = t.GetField("m_CreateEmptyShadowmap", f);
-                bool ok = s_Slices != null && s_SliceToLight != null && s_SliceToFace != null && s_LightToVisible != null && s_Empty != null;
-                if (!ok)
-                {
-                    Debug.LogWarning("[ShadowCache] the pipeline's shadow pass is not as expected (a URP update?): no cache");
-                    s_Slices = null;
-                }
-                return ok;
-            }
-
             public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
             {
                 var resources = frameData.Get<UniversalResourceData>();
@@ -124,16 +142,16 @@ namespace Stealth.Level
                 var cameraData = frameData.Get<UniversalCameraData>();
                 var lightData = frameData.Get<UniversalLightData>();
                 var shadowData = frameData.Get<UniversalShadowData>();
-                if (cameraData.renderer is not UniversalRenderer urp || s_PassField == null) { Why("not the universal renderer, or its shadow pass field is gone"); return; }
-                var pass = s_PassField.GetValue(urp);
-                if (pass == null || !Bind(pass)) { Why("no shadow pass object"); return; }
+                if (cameraData.renderer is not UniversalRenderer urp || !Urp.Ok) { Why("not the universal renderer, or its shadow pass is not as expected"); return; }
+                var pass = Urp.PassOf(urp, shadowData);
+                if (pass == null) { Why("no shadow pass object"); return; }
                 // (a camera without shadows — the terminal feeds and the map — gets an empty shadow map, and the pass's lists
                 // still hold the player camera's faces: drawn now, a face would be cached with no bias and stay dark)
-                if (!shadowData.supportsAdditionalLightShadows || (bool)s_Empty.GetValue(pass)) { Why("this camera draws no lamp shadows"); return; }
-                var slices = s_Slices.GetValue(pass) as ShadowSliceData[];
-                var sliceToLight = s_SliceToLight.GetValue(pass) as List<short>;
-                var sliceToFace = s_SliceToFace.GetValue(pass) as List<byte>;
-                var lightToVisible = s_LightToVisible.GetValue(pass) as short[];
+                if (!shadowData.supportsAdditionalLightShadows || Urp.Empty(pass)) { Why("this camera draws no lamp shadows"); return; }
+                var slices = Urp.Slices.GetValue(pass) as ShadowSliceData[];
+                var sliceToLight = Urp.SliceToLight.GetValue(pass) as List<short>;
+                var sliceToFace = Urp.SliceToFace.GetValue(pass) as List<byte>;
+                var lightToVisible = Urp.LightToVisible.GetValue(pass) as short[];
                 if (slices == null || sliceToLight == null || sliceToFace == null || lightToVisible == null) { Why("the shadow pass's lists are not as expected"); return; }
 
                 int size = Mathf.ClosestPowerOfTwo(Mathf.Clamp(m_Owner.AtlasSize, 1024, 16384));
@@ -163,18 +181,23 @@ namespace Stealth.Level
                     var slice = slices[g];
                     int res = slice.resolution;
                     if (res <= 0) continue;
-                    var key = (light, (int)sliceToFace[g]);
+                    // (a tile per size: the two sharp lamps go between 1024² and 512² as the camera walks — one tile each, the
+                    // other kept, so going back costs nothing; one tile per face redrew all six faces at every swap, 60 % of the
+                    // redraws of scenario "spikes" and its long frames, 2026-12-04)
+                    var key = (light, (int)sliceToFace[g], res);
                     var lightPos = (Vector3)vl.localToWorldMatrix.GetColumn(3);
-                    bool draw = !m_Entries.TryGetValue(key, out var e) || e.Size != res || ShadowCache.StaleSince(e.Version, lightPos, vl.range)
-                        || !Same(e.View, slice.viewMatrix) || !Same(e.Proj, slice.projectionMatrix);
+                    bool known = m_Entries.TryGetValue(key, out var e);
+                    bool stale = known && ShadowCache.StaleSince(e.Version, lightPos, vl.range);
+                    bool moved = known && !stale && (!Same(e.View, slice.viewMatrix) || !Same(e.Proj, slice.projectionMatrix));
+                    bool draw = !known || stale || moved;
+                    if (Debug.isDebugBuild && draw) FrameEvents.Add(!known ? "cache new" : stale ? "cache stale" : "cache moved");
                     if (draw)
                     {
-                        if (m_Entries.ContainsKey(key) && e.Size != res) { m_Grid.Give(e.At, e.Size); m_Entries.Remove(key); }
-                        if (!m_Entries.ContainsKey(key))
+                        if (!known)
                         {
                             int at = m_Grid.Take(res);
                             while (at < 0 && EvictOldest(key)) at = m_Grid.Take(res);
-                            if (at < 0) continue; // (no room this frame: this face keeps only what moves)
+                            if (at < 0) { if (Debug.isDebugBuild) FrameEvents.Add("cache full"); continue; } // (no room this frame: this face keeps only what moves)
                             e = new Entry { At = at, Size = res };
                         }
                         e.Version = version;
@@ -230,10 +253,10 @@ namespace Stealth.Level
                 Debug.Log($"[ShadowCache] skipped: {reason}");
             }
 
-            bool EvictOldest((Light, int) keep)
+            bool EvictOldest((Light, int, int) keep)
             {
                 int oldest = int.MaxValue;
-                (Light, int) victim = default;
+                (Light, int, int) victim = default;
                 bool found = false;
                 foreach (var (k, e) in m_Entries)
                     if (!k.Equals(keep) && e.Used < oldest && e.Used < m_Frame) { oldest = e.Used; victim = k; found = true; }
@@ -251,9 +274,13 @@ namespace Stealth.Level
             }
 
             static readonly List<Material> s_Materials = new();
+            static readonly Plane[] s_Planes = new Plane[6];
+
+            static int s_Draws;
 
             static void Execute(PassData d, UnsafeGraphContext ctx)
             {
+                s_Draws = 0;
                 var cmd = CommandBufferHelpers.GetNativeCommandBuffer(ctx.cmd);
                 var casters = ShadowCache.Casters;
                 // (viewports into render textures are not flipped on any device: a RenderDoc capture showed the slice at
@@ -281,10 +308,17 @@ namespace Stealth.Level
                     cmd.SetGlobalVector(LightPositionId, new Vector4(w.Light.x, w.Light.y, w.Light.z, 1f));
                     var at = new Vector3(w.Light.x, w.Light.y, w.Light.z);
                     float reach = w.Light.w;
+                    // (only what this face sees: a point lamp's face is a sixth of its sphere — every caster in reach for
+                    // each of its six faces was thousands of draws when a room's lamps came in, the 30–140 ms frames of
+                    // scenario "spikes", 2026-12-04. The planes are exact: the slice's projection is the plain GL-style one URP
+                    // itself hands to SetViewProjectionMatrices, its fov guard band included; punctual shadows are not clamped)
+                    GeometryUtility.CalculateFrustumPlanes(w.Proj * w.View, s_Planes);
                     foreach (var r in casters)
                     {
-                        if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || !r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
-                        if (r.bounds.SqrDistance(at) > reach * reach) continue;
+                        if (r == null || !r.enabled) continue;
+                        var bounds = r.bounds;
+                        if (bounds.SqrDistance(at) > reach * reach || !GeometryUtility.TestPlanesAABB(s_Planes, bounds)) continue;
+                        if (!r.gameObject.activeInHierarchy || !r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
                         // (each submesh with its own material's caster pass: a door or a drawer at rest has several)
                         r.GetSharedMaterials(s_Materials);
                         var mesh = mf.sharedMesh;
@@ -296,12 +330,13 @@ namespace Stealth.Level
                             // at rest darkened the cupboard behind them)
                             if (mat != d.Caster && !mat.GetShaderPassEnabled("ShadowCaster")) continue;
                             int pass = mat == d.Caster ? d.CasterPass : mat.FindPass("ShadowCaster");
-                            if (pass >= 0) cmd.DrawMesh(mesh, r.localToWorldMatrix, mat, sub, pass);
+                            if (pass >= 0) { cmd.DrawMesh(mesh, r.localToWorldMatrix, mat, sub, pass); s_Draws++; }
                         }
                     }
                 }
                 if (drew)
                 {
+                    if (Debug.isDebugBuild) FrameEvents.Add("cache draws", s_Draws);
                     cmd.SetGlobalDepthBias(0.0f, 0.0f);
                     cmd.SetViewProjectionMatrices(d.CameraView, d.CameraProj);
                 }

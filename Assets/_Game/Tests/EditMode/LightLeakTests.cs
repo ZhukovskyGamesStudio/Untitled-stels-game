@@ -129,6 +129,28 @@ namespace Stealth.Tests
         /// <summary>Things that only decorate (desk monitors, lamp shades and bulbs, server lights, a vending machine's glass): a faint glow, below the bloom — they must not draw the eye away from what the player can use.</summary>
         public static readonly HashSet<string> DimDecor = new() { "PropScreen", "ScreenStatic", "ScreenNoSignal", "ScreenBoot", "LampShade", "LampBulb", "RackLights", "VendingGlass", "MachineLit", "MachineGlow", "Displays", "MedGlow" };
 
+        /// <summary>
+        /// A see-through material stays out of the screen-space effects (AssetBuilder.NoScreenReflections): drawn into the
+        /// depth-normals prepass it stood in for the surface behind it, and SSR/SSAO/bounce lit that surface as if it were
+        /// glass; taking SSR it painted the reflection of what lies behind it (blotches through windows, 2026-12-04).
+        /// </summary>
+        [Test]
+        public void SeeThroughMaterialsStayOutOfTheScreenEffects()
+        {
+            int checkedCount = 0;
+            foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Game" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (mat == null || mat.shader == null || mat.renderQueue < (int)RenderQueue.Transparent) continue;
+                if (mat.shader.name != "Universal Render Pipeline/Lit") continue;
+                checkedCount++;
+                Assert.IsFalse(mat.GetShaderPassEnabled("DepthNormals"), $"{path} draws into the depth-normals prepass");
+                Assert.IsTrue(mat.IsKeywordEnabled("_SCREENSPACEREFLECTIONS_OFF"), $"{path} takes screen-space reflections");
+            }
+            Assert.Greater(checkedCount, 5, "no see-through Lit materials found: did the shader name change?");
+        }
+
         [Test]
         public void MaterialsEitherTakeLightOrReallyGlow()
         {
@@ -156,6 +178,21 @@ namespace Stealth.Tests
         [Test]
         public void OnlyTheNearestLampsThatFitTheShadowAtlasAreDrawn()
         {
+            // The camera's own room comes first, however near the lamps seen through its doorways are; unseen rooms last.
+            float own = LightBudget.Rank(8f * 8f, true, true), seen = LightBudget.Rank(2f * 2f, true, false), unseen = LightBudget.Rank(1f, false, false);
+            Assert.Less(own, seen, "the lamp of the room the camera stands in before a nearer one seen through a doorway");
+            Assert.Less(seen, unseen, "a seen room's lamp before an unseen room's");
+            Assert.Less(LightBudget.Rank(4f, true, true), LightBudget.Rank(9f, true, true), "within the camera's room: nearest first");
+            // by the share of the view: a big room seen whole before a nearer one glimpsed through a door's edge
+            Assert.Less(LightBudget.Rank(8f * 8f, true, false, 0.3f), LightBudget.Rank(5f * 5f, true, false, 0.02f), "a room taking much of the view before a nearer sliver");
+            Assert.Less(LightBudget.Rank(5f * 5f, true, false, 0.1f), LightBudget.Rank(6f * 6f, true, false, 0.1f), "same share: nearest first");
+            Assert.Less(LightBudget.Rank(20f * 20f, false, false, 0.01f), LightBudget.Rank(1f, false, false, 0f), "light through a shut glazed door counts, though the room is not drawn");
+            Assert.Less(LightBudget.Rank(30f * 30f, true, false, 0f), LightBudget.Rank(1f, false, false, 0f), "any seen room before an unseen one");
+            Assert.Less(LightBudget.Rank(9f * 9f, true, true, 1f), LightBudget.Rank(2f * 2f, true, false, 0.9f), "the camera's own room first, whatever the shares");
+            // the queue holds on to what it gave: a shadowed lamp a bit farther stays before a newcomer, a much farther one not
+            Assert.Less(LightBudget.Sticky(5.4f * 5.4f, true, false), LightBudget.Sticky(5f * 5f, false, false), "a shadowed lamp keeps its place against one a little nearer");
+            Assert.Greater(LightBudget.Sticky(7f * 7f, true, false), LightBudget.Sticky(5f * 5f, false, false), "but not against one much nearer");
+            Assert.Less(LightBudget.Sticky(6f * 6f, true, true), LightBudget.Sticky(5f * 5f, true, false), "sharp maps stay with their lamp against one a little nearer");
             // Small lamps must really use low maps, or the budget underestimates them and the atlas overflows.
             var desk = Art.DeskLamp.GetComponentInChildren<Light>();
             var data = new SerializedObject(desk.GetComponent("UniversalAdditionalLightData"));

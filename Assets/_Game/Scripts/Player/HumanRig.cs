@@ -834,7 +834,7 @@ namespace Stealth.Player
             }
             m_SeatEyeSet = false;
             // (kept: the wheel's IK targets allow for last frame's shift)
-            m_EyeShift = HumanMath.OwnShift(Eyes.position, HeadBone.position, transform.forward, transform.lossyScale.y, m_Planted, m_OnLadder > 0f);
+            m_EyeShift = HumanMath.OwnShift(Eyes.position, HeadBone.position, transform.forward, transform.lossyScale.y, m_Planted, m_OnLadder > 0f, -Eyes.forward.y);
             Hips.position += m_EyeShift;
         }
 
@@ -949,7 +949,8 @@ namespace Stealth.Player
         public static float StrugglePull(float time)
         {
             float k = Mathf.Repeat(time / StrugglePeriod, 1f);
-            return k < 0.35f ? Mathf.SmoothStep(0f, 1f, k / 0.35f) : Mathf.SmoothStep(1f, 0f, (k - 0.35f) / 0.65f);
+            // (clamped: Unity 7's SmoothStep(1, 0, 1) comes out a hair below 0)
+            return Mathf.Clamp01(k < 0.35f ? Mathf.SmoothStep(0f, 1f, k / 0.35f) : Mathf.SmoothStep(1f, 0f, (k - 0.35f) / 0.65f));
         }
 
         /// <summary>The chest's turn now (pure, -1 .. 1): to one side with one heave, to the other with the next.</summary>
@@ -1060,13 +1061,24 @@ namespace Stealth.Player
         public static Vector3 ViewFrom(Vector3 head, Vector3 forward, float size) =>
             head + Vector3.up * (EyesUp * size) + forward * (EyesAhead * size);
 
-        public static Vector3 OwnShift(Vector3 eyes, Vector3 head, Vector3 forward, float size, bool planted, bool onLadder = false)
+        public static Vector3 OwnShift(Vector3 eyes, Vector3 head, Vector3 forward, float size, bool planted, bool onLadder = false, float lookDown = 0f)
         {
-            // (on a ladder the hands are on its rungs, an arm's length ahead: the body stays nearly under the eyes)
-            var shift = EyeShift(eyes - forward * ((planted ? OwnBack : onLadder ? OwnBackLadder : OwnBackBusy) * size), head, forward, size);
+            // (on a ladder the hands are on its rungs, an arm's length ahead: the body stays nearly under the eyes — but looking
+            // down past them the camera stood between the raised shoulders, big grey shapes at both edges of the screen
+            // (2026-12-04 play): the body slides back and down as the look goes down, the shoulders out of the view)
+            float down = onLadder && !planted ? LadderLookDown(lookDown) : 0f;
+            float back = planted ? OwnBack : onLadder ? Mathf.Lerp(OwnBackLadder, OwnBack, down) : OwnBackBusy;
+            var shift = EyeShift(eyes - forward * (back * size), head, forward, size);
             if (planted) shift.y = 0f;
+            else shift.y -= LadderDuck * down * size;
             return shift;
         }
+
+        /// <summary>How far the own body on a ladder drops when the look is straight down, metres (at size 1).</summary>
+        public const float LadderDuck = 0.14f;
+
+        /// <summary>How much the look is down for the body on a ladder (pure): 0 to ~25° under the horizon, 1 from ~55°; <paramref name="lookDown"/> is −(the view's forward).y.</summary>
+        public static float LadderLookDown(float lookDown) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.42f, 0.82f, lookDown));
 
         /// <summary>
         /// Where the owner's view is while he sits (pure): at his sitting head's eyes, <see cref="OwnBackBusy"/> ahead of where

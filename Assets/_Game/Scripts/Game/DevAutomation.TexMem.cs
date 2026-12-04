@@ -50,6 +50,22 @@ namespace Stealth.Game
                 Log($"texmem: mesh {bytes / 1048576.0:0.0} MB '{m.name}' {m.vertexCount} verts{(m.isReadable ? " readable" : "")}{(m.hideFlags != HideFlags.None ? " flags " + m.hideFlags : "")}");
             foreach (var (t, bytes) in all.OrderByDescending(x => x.bytes).Take(40))
                 Log($"texmem: {bytes / 1048576.0:0.0} MB {t.GetType().Name} '{t.name}' {t.width}x{t.height} mips {t.mipmapCount}{(t is Texture2D d && d.streamingMipmaps ? $" streams, level {d.loadedMipmapLevel} loaded" : "")}");
+            // the triangles of the house by model (P39: which models a mesh LOD would pay for): copies placed × triangles each,
+            // the merged room meshes apart; and the textures by the size of what wears them
+            var filters = Object.FindObjectsByType<MeshFilter>().Where(f => f.sharedMesh != null && f.TryGetComponent<MeshRenderer>(out var r) && r.enabled
+                && r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly
+                && !Stealth.Level.PropBatches.IsMerged(r)).ToList(); // (a piece merged into its room's batch is drawn by the batch, not itself) // (the per-room shadow meshes apart: the same walls again)
+            // (the object a part belongs to: two levels up at most, the prefab's name without "(Clone)")
+            string Owner(Transform t) => string.Join("/", new[] { t.parent?.parent?.name, t.parent?.name }.Where(x => x != null).Select(x => x.Replace("(Clone)", "")));
+            long Tris(Mesh m) { long t = 0; for (int s = 0; s < m.subMeshCount; s++) t += m.GetIndexCount(s) / 3; return t; }
+            var byMesh = filters.GroupBy(f => f.sharedMesh).Select(g => (mesh: g.Key, copies: g.Count(), tris: Tris(g.Key), owner: Owner(g.First().transform))).ToList();
+            long all3 = byMesh.Sum(x => x.copies * x.tris);
+            // (made at run time: the batcher's "Batch N", the city, the utilities — named, without hide flags)
+            var madeMeshes = byMesh.Where(x => x.mesh.hideFlags != HideFlags.None || string.IsNullOrEmpty(x.mesh.name)
+                || x.mesh.name.StartsWith("Batch ") || x.mesh.name == "City" || x.mesh.name == "Utilities").ToList();
+            Log($"texmem: triangles placed {all3 / 1000} k in {filters.Count} renderers; merged/made at run time {madeMeshes.Sum(x => x.copies * x.tris) / 1000} k in {madeMeshes.Sum(x => x.copies)}");
+            foreach (var x in byMesh.Except(madeMeshes).OrderByDescending(x => x.copies * x.tris).Take(30))
+                Log($"texmem: tris {x.copies * x.tris / 1000} k = {x.copies} × {x.tris} '{x.owner}/{x.mesh.name}' {x.mesh.bounds.size.x:0.00}x{x.mesh.bounds.size.y:0.00}x{x.mesh.bounds.size.z:0.00} m");
             Stealth.Player.GameSettings.TextureSize = ownSize;
         }
     }

@@ -68,7 +68,7 @@ namespace Stealth.EditorTools
                     m.EnableKeyword("_EMISSION");
                     m.SetColor("_EmissionColor", glow.Value);
                     m.SetTexture("_EmissionMap", glowTex != null ? T(glowTex) : null);
-                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmission | MaterialGlobalIlluminationFlags.RealtimeDirectEmission; // (URP 17.7: _EMISSION follows RealtimeDirectEmission)
                 }
                 else
                 {

@@ -84,9 +84,12 @@ hud.laugh,ХА-ХА-ХА-ХА,HA-HA-HA-HA
 hud.out_cold,Без сознания,Knocked out
 hud.carried,Вас несут в тюрьму,You are being carried to prison
 hud.prison,В тюрьме — ждите союзников,In prison — wait for your team
+hud.prison.solo,В тюрьме — скоро придёте в себя,In prison — you will come round soon
 hud.cocoon,В коконе — ждите союзников,In a cocoon — wait for your team
+hud.cocoon.solo,В коконе — скоро придёте в себя,In a cocoon — you will come round soon
 hud.ward,Под наркозом,Sedated
 hud.lair,В логове — ждите союзников,In a lair — wait for your team
+hud.lair.solo,В логове — скоро придёте в себя,In a lair — you will come round soon
 hud.alarm,ТРЕВОГА · {0},ALARM · {0}
 hud.sewer,Канализация,Sewer
 hud.terminal.hacked,взломан,hacked

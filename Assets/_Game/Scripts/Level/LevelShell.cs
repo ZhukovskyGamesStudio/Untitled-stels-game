@@ -26,6 +26,14 @@ namespace Stealth.Level
         /// meets them from the other side): this face and the next one share the post's face — half of it each.
         /// </summary>
         public bool StraightA, StraightB;
+        /// <summary>
+        /// The room the face looks into, plus one (0: not known — then <see cref="ArchitecturePlanner"/> probes the plan in
+        /// front of it). Known from the cells the builder looked at for the wall's sides: probing again later missed the room
+        /// of a short bent piece by a pocket, and it was dressed in the style's plain wall.
+        /// </summary>
+        public int RoomTag;
+        /// <summary>The room the face looks into (<see cref="RoomTag"/>), or −1.</summary>
+        public int Room => RoomTag - 1;
 
         public Vector3 Along => (B - A).normalized;
         public float Length => (B - A).magnitude;

@@ -35,6 +35,8 @@ namespace Stealth.Game
                 yield return new WaitForSeconds(2.5f); // (the budget re-sorts the lamps every 0.2 s; the picture settles)
                 int lit = Object.FindObjectsByType<Light>().Count(x => x.enabled && x.type != LightType.Directional && x.range >= 4f && x.cullingMask != 0 && x.shadows != LightShadows.None);
                 Log($"lamps: room {r.Id} {r.Type} floor {r.Floor}, {r.Area:0} m2, {Mathf.Max(b.width, b.height):0} m long, {lit} shadowed lamps drawn");
+                var budget = Object.FindFirstObjectByType<LightBudget>();
+                if (budget != null) Log($"lamps: queue {budget.DescribeQueue(14)}");
                 yield return Shot($"room{r.Id}");
             }
         }

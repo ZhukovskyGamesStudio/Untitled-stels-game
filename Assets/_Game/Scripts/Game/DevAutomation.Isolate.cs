@@ -148,6 +148,9 @@ namespace Stealth.Game
                     yield return null;
                 }
                 Log($"isolate: {name}: {profile.Spread()}");
+                foreach (var m in FindObjectsByType<UnityEngine.UI.RectMask2D>(FindObjectsInactive.Exclude))
+                    if (m.isActiveAndEnabled)
+                        Log($"isolate mask [{name}]: {MaskPath(m.transform)}: {m.GetComponentsInChildren<UnityEngine.UI.MaskableGraphic>(false).Length} graphics");
                 Log($"isolate: {name}: {profile.Summary()}; {profile.Counts()}");
                 foreach (var line in profile.Top(45)) Log($"isolate top [{name}]: {line}");
                 if (name == "whole house, lights on") LogBlocks();
@@ -229,5 +232,8 @@ namespace Stealth.Game
             Log($"isolate lamps: {string.Join("; ", lampLooks.OrderByDescending(k => k.Value).Select(k => $"{k.Key} ×{k.Value}"))}");
             Log($"isolate shaders: {odd} materials on other shaders: {string.Join(", ", byShader.OrderByDescending(k => k.Value).Take(20).Select(k => $"{k.Key} {k.Value}"))}");
         }
+
+        // (dev: which UI masks are live — ClipperRegistry.Cull cost 0.74 ms in every phase, 2026-12-04)
+        static string MaskPath(Transform x) { var s = x.name; while (x.parent != null) { x = x.parent; s = x.name + "/" + s; } return s; }
     }
 }

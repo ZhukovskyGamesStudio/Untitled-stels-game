@@ -804,6 +804,12 @@ namespace Stealth.Level
             s.minimumSmoothness.Override(0.2f);
             s.smoothnessFadeStart.Override(0.45f);
             s.reflectSky.Override(false);
+            // A ray passing behind something near (a car's door frame, a window's mullion) took it for a hit and painted it on
+            // what lies far behind — seen through glass, the street and the tunnel gate got blotches (2026-12-04 play): a
+            // thinner hit shell than the profile's 0.01 (the hierarchical trace reads only this one; ray length and the fine
+            // thickness are the linear march's). (Tracing after the opaques instead blends the reflection over the whole
+            // pixel, no Fresnel: every satin floor a mirror — the feature stays before them, feeding the Surface shader.)
+            s.objectThickness.Override(0.004f);
 #endif
         }
 

@@ -783,7 +783,7 @@ namespace Stealth.UI
             Ui.Show(DownedTint, down);
             // Lying with health left needs no words (the hint names the key to get up); out cold — whose eyes these are.
             string downed = !down || gm.Phase != RunPhase.Playing || me.Hp > 0 ? null
-                : me.Watching != null ? me.Watching.Nick : Loc.T(DownedRules.Key(me.Captive));
+                : me.Watching != null ? me.Watching.Nick : Loc.T(DownedRules.Key(me.Captive, PlayerController.All.Count <= 1));
             Ui.Show(DownedText, downed != null);
             if (downed != null && DownedText.text != downed) DownedText.text = downed;
 

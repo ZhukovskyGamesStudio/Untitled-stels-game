@@ -160,7 +160,7 @@ Material:
     - _DirtColor: {r: 0.4, g: 0.36, b: 0.31, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _WearColor: {r: 0.85308003, g: 0.75696003, b: 0.53703994, a: 1}
+    - _WearColor: {r: 0.85308003, g: 0.75696003, b: 0.53704, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &1069294745445018773

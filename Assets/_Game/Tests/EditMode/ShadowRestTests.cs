@@ -14,6 +14,13 @@ namespace Stealth.Tests
         MeshRenderer m_Part;
         Mesh m_Mesh;
 
+        /// <summary>
+        /// The cache reads URP's shadow pass by its internal fields: an engine update that moves them (Unity 7 did) must
+        /// fail here, not leave every lamp without the house's static shadows in the game.
+        /// </summary>
+        [Test]
+        public void ThePipelinesShadowPassIsOneTheCacheCanRead() => Assert.IsTrue(ShadowCacheFeature.Supported, "URP's additional-lights shadow pass is not as ShadowCacheFeature expects");
+
         [SetUp]
         public void SetUp()
         {

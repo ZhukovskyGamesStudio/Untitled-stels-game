@@ -82,6 +82,13 @@ namespace Stealth.UI
     /// <summary>What a knocked-out player reads on the screen (pure): where they are held.</summary>
     public static class DownedRules
     {
+        /// <summary>
+        /// The text for a held player; alone in the run, a prison, cocoon or lair does not say "wait for your team" — nobody is
+        /// coming: one comes round there by oneself (<see cref="Player.CaptiveRules.SoloRescueAfter"/>), while rescues last.
+        /// </summary>
+        public static string Key(Player.CaptiveKind kind, bool solo) =>
+            solo && kind is Player.CaptiveKind.Prison or Player.CaptiveKind.Cocoon or Player.CaptiveKind.Lair ? Key(kind) + ".solo" : Key(kind);
+
         public static string Key(Player.CaptiveKind kind) => kind switch
         {
             Player.CaptiveKind.Carried => "hud.carried",

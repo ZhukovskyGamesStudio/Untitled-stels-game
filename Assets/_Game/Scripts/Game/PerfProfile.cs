@@ -96,7 +96,8 @@ namespace Stealth.Game
                 if (spike && ms > 1.0) s_Frame.Add((name, ms));
             }
             if (spike)
-                Spikes.Add($"{dt:0} ms [{Tag}] (main {m_Timing[0].cpuMainThreadFrameTime:0.0}, render {m_Timing[0].cpuRenderThreadFrameTime:0.0}, gpu {m_Timing[0].gpuFrameTime:0.0}): " + string.Join(", ", s_Frame.OrderByDescending(m => m.ms).Take(14).Select(m => $"{m.name} {m.ms:0.0}")));
+                Spikes.Add($"{dt:0} ms [{Tag}] (main {m_Timing[0].cpuMainThreadFrameTime:0.0}, render {m_Timing[0].cpuRenderThreadFrameTime:0.0}, gpu {m_Timing[0].gpuFrameTime:0.0}): " + string.Join(", ", s_Frame.OrderByDescending(m => m.ms).Take(14).Select(m => $"{m.name} {m.ms:0.0}"))
+                    + " | events " + Stealth.Level.FrameEvents.Recent(4));
         }
 
         /// <summary>A frame longer than this is a spike: its biggest markers are written down (<see cref="Spikes"/>).</summary>
