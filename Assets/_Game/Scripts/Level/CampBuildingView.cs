@@ -6,7 +6,7 @@ namespace Stealth.Level
     /// <summary>
     /// A building of the camp of survivors on its plot (prefabs Level/Sewer/Camp/Camp&lt;Building&gt;, put by
     /// <see cref="SewerLocation"/> where <see cref="CampPlan.Buildings"/> says): one child per level, the one of the
-    /// building's level now shown — 0 the marked empty plot, then what it grows into. Draft stages until the models of M8.
+    /// building's level now shown — 0 the marked empty plot, then what it grows into.
     /// </summary>
     public class CampBuildingView : MonoBehaviour
     {

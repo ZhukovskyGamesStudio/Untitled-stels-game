@@ -13,8 +13,7 @@ namespace Stealth.EditorTools
         const string CampKitDir = SewerKit + "/Camp";
 
         /// <summary>
-        /// The camp of survivors' draft pieces (Docs/Metaprogression.md, M5; models: Tools/Blender/camp.py — the proper ones
-        /// come with M8): each building on its plot with a stage per level (<see cref="CampBuildingView"/>) and the camp's
+        /// The camp of survivors' pieces (Docs/Metaprogression.md, M5, models M8: Tools/Blender/camp.py): each building on its plot with a stage per level (<see cref="CampBuildingView"/>) and the camp's
         /// other pieces in <see cref="CampPieceKind"/>'s order. Every building's tarp has its own colour.
         /// </summary>
         static SewerLocation.CampKit BuildCampKit()
@@ -40,17 +39,16 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The camp's progress board (<see cref="CampBoardView"/>): a plywood board on two posts with a paper sheet pinned
-        /// to it, its face +Z — a title and a line per building (name and level, what is open, the next goal, its count and
+        /// The camp's progress board (<see cref="CampBoardView"/>): a plywood board on two posts under a tin roof
+        /// (camp_board) with a paper sheet pinned to it, its face +Z — a title and a line per building (name and level, what is open, the next goal, its count and
         /// «?», a «new» sticker), readable from a few steps away.
         /// </summary>
         static GameObject BuildCampBoard()
         {
             var root = new GameObject("CampBoard");
             var view = root.AddComponent<CampBoardView>();
-            var wood = SewerMat("SewerWood");
-            foreach (float x in new[] { -1.0f, 1.0f }) Cube(root.transform, "Post", new Vector3(x, 1.15f, -0.05f), new Vector3(0.09f, 2.3f, 0.09f), wood);
-            Cube(root.transform, "Board", new Vector3(0f, 1.5f, 0f), new Vector3(2.1f, 1.42f, 0.04f), wood);
+            var model = CampModel("camp_board", root.transform, Vector3.zero, 0f, null);
+            CampSolid(model, new Vector3(0f, 1.2f, -0.02f), new Vector3(2.2f, 2.4f, 0.16f));
 
             var face = new GameObject("Sheet", typeof(RectTransform));
             face.transform.SetParent(root.transform, false);
@@ -116,6 +114,12 @@ namespace Stealth.EditorTools
             Plain("CampCanvasB", new Color(0.38f, 0.42f, 0.37f), 0.12f);
             Plain("CampLeaf", new Color(0.22f, 0.45f, 0.16f), 0.3f);
             Plain("CampSoil", new Color(0.16f, 0.11f, 0.07f), 0.05f);
+            Plain("CampPatch", new Color(0.58f, 0.53f, 0.4f), 0.12f);      // a lighter scrap sewn over a tear
+            Plain("CampSack", new Color(0.5f, 0.42f, 0.29f), 0.08f);       // burlap
+            Plain("CampBag", new Color(0.5f, 0.2f, 0.13f), 0.25f);         // a sleeping bag's nylon
+            Plain("CampCans", new Color(0.6f, 0.27f, 0.18f), 0.45f);       // tins and jars with faded labels
+            Plain("CampBox", new Color(0.56f, 0.43f, 0.28f), 0.1f);        // cardboard
+            Plain("CampRope", new Color(0.66f, 0.62f, 0.52f), 0.1f);
         }
 
         static Material CampCanvas(string which) => SewerMat($"CampCanvas{which}");
@@ -130,7 +134,12 @@ namespace Stealth.EditorTools
                 if (n.StartsWith("Canvas")) r.sharedMaterial = canvas;
                 else if (n.StartsWith("Leaf")) r.sharedMaterial = SewerMat("CampLeaf");
                 else if (n.StartsWith("Soil")) r.sharedMaterial = SewerMat("CampSoil");
-                if (n.StartsWith("Metal") && file.StartsWith("camp_tent")) r.shadowCastingMode = ShadowCastingMode.Off; // (guy lines)
+                else if (n.StartsWith("Patch")) r.sharedMaterial = SewerMat("CampPatch");
+                else if (n.StartsWith("Sack")) r.sharedMaterial = SewerMat("CampSack");
+                else if (n.StartsWith("Bag")) r.sharedMaterial = SewerMat("CampBag");
+                else if (n.StartsWith("Cans")) r.sharedMaterial = SewerMat("CampCans");
+                else if (n.StartsWith("Box")) r.sharedMaterial = SewerMat("CampBox");
+                else if (n.StartsWith("Rope")) { r.sharedMaterial = SewerMat("CampRope"); r.shadowCastingMode = ShadowCastingMode.Off; } // (guy lines)
             }
             return m;
         }
@@ -183,18 +192,21 @@ namespace Stealth.EditorTools
             CampSolid(r, new Vector3(0f, 0.95f, 0f), new Vector3(2.06f, 1.9f, 0.66f));
         }
 
-        static void CampDeck(Transform parent, Vector3 pos, float yaw)
+        static void CampDeck(Transform parent, Vector3 pos, float yaw) => CampModel("camp_deck", parent, pos, yaw, null);
+
+        static void CampSacks(Transform parent, Vector3 pos, float yaw)
         {
-            var d = Child(parent, "Deck", pos);
-            d.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            for (int k = 0; k < 9; k++)
-                Cube(d.transform, $"Plank{k}", new Vector3(-1.9f + k * 0.475f, 0.04f, 0f), new Vector3(0.43f, 0.08f, 4.5f), SewerMat("SewerWood"));
+            var s = CampModel("camp_sacks", parent, pos, yaw, null);
+            CampSolid(s, new Vector3(0f, 0.36f, 0f), new Vector3(1.2f, 0.72f, 1.2f));
         }
 
         static void CampLight(Transform parent, Vector3 pos, Color color, float intensity, float range) =>
             Lamp(parent, "Light", pos, Quaternion.identity, LightType.Point, color, intensity, range);
 
         static readonly Color CampWarm = new(1f, 0.74f, 0.45f);
+
+        /// <summary>Where a building's big tent stands on its plot: back a little, so its sandbags leave the front for what stands there.</summary>
+        const float TentZ = -0.6f;
 
         /// <summary>A building's plot and its stages: Stage0 the marked empty plot, then one per level (front +Z: to the hall).</summary>
         static GameObject BuildCampBuilding(CampBuilding b)
@@ -221,36 +233,38 @@ namespace Stealth.EditorTools
                             CampBarrel(s, new Vector3(1.75f, 0f, 1.0f));
                             break;
                         }
-                        if (level >= 4) CampDeck(s, new Vector3(0f, 0f, -0.3f), 0f);
-                        CampTentBig(s, new Vector3(0f, level >= 4 ? 0.08f : 0f, -0.4f), 0f, canvas);
+                        if (level >= 4) CampDeck(s, new Vector3(0f, 0f, TentZ), 0f);
+                        CampTentBig(s, new Vector3(0f, level >= 4 ? 0.08f : 0f, TentZ), 0f, canvas);
                         if (level >= 3)
                         {
-                            CampRack(s, new Vector3(-2.2f, 0f, -0.4f), 90f);
-                            CampCrate(s, new Vector3(1.4f, 0f, 2.15f), 5f);
-                            CampCrate(s, new Vector3(2.05f, 0f, 2.1f), -8f);
+                            CampCrate(s, new Vector3(1.4f, 0f, 2.0f), 5f);
+                            CampCrate(s, new Vector3(2.05f, 0f, 1.95f), -8f);
+                            CampCrate(s, new Vector3(1.7f, 0.6f, 1.98f), 24f);
+                            CampBarrel(s, new Vector3(-1.6f, 0f, 1.9f));
                         }
                         if (level >= 4) CampLight(s, new Vector3(0f, 2.2f, 2.0f), CampWarm, 1.6f, 6f);
                         break;
                     case CampBuilding.Storehouse:
-                        // a tarp over a few crates → a rack behind it → a big tent → racks both sides and a lamp
+                        // a tarp over crates and sacks → a rack of tins behind it → a big tent with a rack and sacks in front →
+                        // more crates, a barrel and a lamp
                         if (level <= 2)
                         {
                             CampCanopy(s, new Vector3(0f, 0f, 0.4f), 0f, canvas);
                             CampCrate(s, new Vector3(-0.7f, 0f, 0.5f), 4f);
                             CampCrate(s, new Vector3(0.0f, 0f, 0.6f), -6f);
                             CampCrate(s, new Vector3(-0.4f, 0.6f, 0.5f), 20f);
-                            CampBarrel(s, new Vector3(0.9f, 0f, 0.2f));
+                            CampSacks(s, new Vector3(0.85f, 0f, 0.3f), 8f);
                             if (level == 2) CampRack(s, new Vector3(0f, 0f, -1.75f), 0f);
                             break;
                         }
-                        CampTentBig(s, new Vector3(0f, 0f, -0.4f), 0f, canvas);
-                        CampRack(s, new Vector3(2.2f, 0f, -0.4f), 90f);
-                        CampCrate(s, new Vector3(-1.3f, 0f, 2.15f), 0f);
-                        CampCrate(s, new Vector3(-0.68f, 0f, 2.15f), 12f);
+                        CampTentBig(s, new Vector3(0f, 0f, TentZ), 0f, canvas);
+                        CampRack(s, new Vector3(-1.3f, 0f, 1.95f), 0f);
+                        CampSacks(s, new Vector3(1.15f, 0f, 2.0f), -4f);
                         if (level >= 4)
                         {
-                            CampRack(s, new Vector3(-2.2f, 0f, -0.4f), 90f);
-                            CampBarrel(s, new Vector3(1.2f, 0f, 2.1f));
+                            CampCrate(s, new Vector3(0.12f, 0f, 1.95f), 6f);
+                            CampCrate(s, new Vector3(0.12f, 0.6f, 1.92f), -14f);
+                            CampBarrel(s, new Vector3(2.15f, 0f, 0.9f));
                             CampLight(s, new Vector3(0f, 2.2f, 2.0f), CampWarm, 1.6f, 6f);
                         }
                         break;
@@ -262,9 +276,9 @@ namespace Stealth.EditorTools
                             CampTentSmall(s, new Vector3(1.1f, 0f, -0.9f), -6f, canvas);
                             break;
                         }
-                        if (level >= 3) CampDeck(s, new Vector3(0f, 0f, -0.3f), 0f);
-                        CampTentBig(s, new Vector3(0f, level >= 3 ? 0.08f : 0f, -0.4f), 0f, canvas);
-                        CampCrate(s, new Vector3(-2.0f, 0f, 2.0f), 14f);
+                        if (level >= 3) CampDeck(s, new Vector3(0f, 0f, TentZ), 0f);
+                        CampTentBig(s, new Vector3(0f, level >= 3 ? 0.08f : 0f, TentZ), 0f, canvas);
+                        CampCrate(s, new Vector3(-1.9f, 0f, 2.0f), 14f);
                         if (level >= 3) BuildFireBarrel(s, new Vector3(1.6f, 0f, 2.1f));
                         break;
                     default:
