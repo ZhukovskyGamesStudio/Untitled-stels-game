@@ -54,11 +54,23 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheCampsThreeTunnelsLeadToThreeDifferentPlaces()
+        {
+            for (int run = 1; run <= 60; run++)
+            {
+                var map = new RunMap(run);
+                var kinds = Enumerable.Range(0, map.LanesAt(0)).Select(l => map.Node(0, l).Kind).ToList();
+                Assert.AreEqual(3, kinds.Distinct().Count(), $"run {run}: {string.Join(", ", kinds)}");
+                Assert.AreEqual(map.Node(0, 2).Seed, new RunMap(run).Node(0, 2).Seed, "the same on every peer");
+            }
+        }
+
+        [Test]
         public void TheRouteStartsInTheSewerAndAlwaysBranches()
         {
             var map = new RunMap(12345);
             Assert.AreEqual(1, map.LanesAt(RunMap.StartDepth), "one sewer at the start");
-            Assert.That(map.LanesAt(0), Is.InRange(2, 3), "2–3 first houses: the sewer has three tunnels");
+            Assert.AreEqual(SewerBranches.Count, map.LanesAt(0), "three first houses: one per tunnel of the camp");
             CollectionAssert.AreEqual(Enumerable.Range(0, map.LanesAt(0)), map.Next(RunMap.StartDepth, 0), "every first house is open");
             bool sawOne = false, sawThree = false;
             for (int d = 0; d < 30; d++)

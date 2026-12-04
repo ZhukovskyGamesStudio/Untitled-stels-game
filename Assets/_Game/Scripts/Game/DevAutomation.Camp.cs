@@ -64,15 +64,19 @@ namespace Stealth.Game
                 yield return new WaitForSeconds(0.6f);
                 yield return Shot($"L{level}_01_from_entry");
                 // from each side wall's corner across
-                LookFrom(t.TransformPoint(new Vector3(x0 + 1f, 0.1f, 17f)), t.TransformPoint(new Vector3(x1 - 4f, 1f, -6f)));
+                LookFrom(t.TransformPoint(new Vector3(x0 + 1f, 0.1f, 11f)), t.TransformPoint(new Vector3(x1 - 4f, 1f, -6f)));
                 yield return new WaitForSeconds(0.4f);
                 yield return Shot($"L{level}_02_left_corner");
-                LookFrom(t.TransformPoint(new Vector3(x1 - 1.5f, 0.1f, -17f)), t.TransformPoint(new Vector3(x0 + 4f, 1f, 6f)));
+                LookFrom(t.TransformPoint(new Vector3(x1 - 1.5f, 0.1f, -11f)), t.TransformPoint(new Vector3(x0 + 4f, 1f, 6f)));
                 yield return new WaitForSeconds(0.4f);
-                yield return Shot($"L{level}_03_far_right_corner");
+                yield return Shot($"L{level}_03b_far_right_corner");
+                // from the car's bay through the cordon
+                LookFrom(t.TransformPoint(new Vector3(x1 + 3f, 0.1f, 2.2f)), t.TransformPoint(new Vector3(x0 + 10f, 1f, 0f)));
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot($"L{level}_03_from_the_bay");
                 // from above (the vaults are one-sided: seen from above they are not drawn)
                 bool fog = RenderSettings.fog;
-                Me.TeleportOwner(t.TransformPoint(new Vector3((x0 + x1) / 2f, 26f, 0f)), Quaternion.LookRotation(t.right));
+                Me.TeleportOwner(t.TransformPoint(new Vector3((x0 + x1) / 2f + 4f, 30f, 0f)), Quaternion.LookRotation(t.right));
                 Me.Motor.SetPitch(89f);
                 yield return new WaitForSeconds(0.5f);
                 RenderSettings.fog = false;
@@ -102,7 +106,24 @@ namespace Stealth.Game
                 yield return Shot($"06_resident_{shown++}");
             }
 
-            // the board, from the way in
+            // the campfire as a newcomer's start screen sees it: from the fire at our own seat, our name on it
+            if (gm.ChoosingCamera(Me, out var camAt, out var camTurn))
+            {
+                var seat = camAt + camTurn * Vector3.forward * 3f;
+                LookFrom(new Vector3(camAt.x, t.position.y + 0.1f, camAt.z), seat);
+                yield return new WaitForSeconds(0.6f);
+                yield return Shot("07a_campfire_seat");
+            }
+            // a newcomer's start screen for real: we sit down on our seat (the camera at the fire), then get up
+            Me.BeginChoosingServer();
+            GameManager.SitDownServer(Me);
+            yield return new WaitForSeconds(1.5f);
+            yield return Shot("07b_start_screen_seated");
+            Log($"choosing: seated at {Me.transform.position.y - t.position.y:0.00} m, seat {CampPlan.SeatOf(Me.ClientId)}");
+            Me.FinishChoosing();
+            yield return new WaitForSeconds(1.0f);
+            Log($"got up: choosing {Me.Choosing}, at {Me.transform.position.y - t.position.y:0.00} m");
+            // the board
             var board = camp.Board;
             LookFrom(t.TransformPoint(board.position + board.rotation * Vector3.forward * 2.6f), t.TransformPoint(board.position + Vector3.up * 1.6f));
             yield return new WaitForSeconds(0.5f);

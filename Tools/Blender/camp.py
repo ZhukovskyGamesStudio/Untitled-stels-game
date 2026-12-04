@@ -667,7 +667,73 @@ def backpack():
     export("camp_backpack")
 
 
-MODELS = (tent_small, tent_big, canopy, fire_barrel, garland, table, garden, plot, rack, sacks, deck, board, reactor_frame, reactor_part, reactor_item, backpack)
+# --------------------------------------------------------------------------- the campfire and its seats
+
+def campfire():
+    """The camp's campfire, where newcomers sit down (CampPlan.Fire): a ring of rough stones round a bed of embers, split
+    logs leaned into a cone over it, charred ends glowing, broad flames melting into each other at the base."""
+    stones = []
+    for k in range(13):                                                 # long side along the ring: each leans on its neighbours
+        a = k * math.tau / 13 + 0.08 * math.sin(k * 2.3)
+        r = 0.5 + 0.025 * math.sin(k * 1.7)
+        w = 0.17 + 0.025 * math.sin(k * 3.1)
+        stones.append(s.rbox((w * 1.45, w, w * 0.8), (math.cos(a) * r, math.sin(a) * r, w * 0.32), r=w * 0.35, seg=2,
+                             rot=(0.15 * math.sin(k), 0.12 * math.cos(k * 1.3), a + math.pi / 2)))
+    P("Concrete", stones)
+    P("Glow", s.rcyl(0.36, 0.05, (0, 0, 0.02), seg=20, r=0.02))
+    logs = []
+    for k in range(6):
+        a = k * math.tau / 6 + 0.3
+        foot = Vector((math.cos(a) * 0.38, math.sin(a) * 0.38, 0.04))
+        top = Vector((math.cos(a) * 0.05, math.sin(a) * 0.05, 0.52 + 0.04 * (k % 2)))
+        logs.append(rod(foot, top, 0.045 + 0.008 * (k % 3), seg=7))
+    for k, (a, l) in enumerate(((0.9, 0.7), (2.6, 0.6))):                # two logs lying ready by the ring
+        c, sn = math.cos(a), math.sin(a)
+        logs.append(rod((c * 0.66 - sn * l / 2, sn * 0.66 + c * l / 2, 0.07), (c * 0.66 + sn * l / 2, sn * 0.66 - c * l / 2, 0.07), 0.06, seg=7))
+    P("Wood", logs)
+    flames = []
+    for k, (a, h, lean) in enumerate(((0.3, 0.38, 0.05), (1.9, 0.32, -0.04), (3.3, 0.42, 0.06), (4.7, 0.3, 0.03), (0, 0.6, 0.0))):
+        r = 0.13 if k < 4 else 0.0
+        x, y = math.cos(a) * r, math.sin(a) * r
+        w = 0.17 if k < 4 else 0.22
+        z0 = 0.06
+        flames.append(s.loft([(z0, w, w * 0.9, 2, x, y), (z0 + h * 0.35, w * 0.85, w * 0.75, 2, x + lean * 0.4, y),
+                              (z0 + h * 0.7, w * 0.45, w * 0.4, 2, x + lean, y + lean * 0.3), (z0 + h, 0.0, 0.0, 2, x + lean * 1.2, y)], seg=10))
+    P("GlowFlames", flames)
+    export("camp_campfire")
+
+
+def chair():
+    """A plain wooden chair someone dragged down (its seat's front to -Y): four square legs with stretchers, a seat of three
+    planks at 0.45 m, a back of two slats between the rear legs."""
+    wood = []
+    hw, hd, seat = 0.21, 0.2, 0.45
+    for sx in (-1, 1):
+        wood.append(s.rbox((0.04, 0.04, seat), (sx * hw, -hd, seat / 2), r=0.006, seg=1))          # front legs
+        wood.append(s.rbox((0.04, 0.04, 0.92), (sx * hw, hd, 0.46), r=0.006, seg=1, rot=(-0.06, 0, 0)))  # rear legs, raked
+        wood.append(s.rbox((0.025, 2 * hd, 0.03), (sx * hw, 0, 0.16), r=0.004, seg=1))             # side stretchers
+    wood.append(s.rbox((2 * hw, 0.025, 0.03), (0, -hd, 0.2), r=0.004, seg=1))
+    for k in range(3):
+        wood.append(s.rbox((2 * hw + 0.04, 0.13, 0.025), (0, -hd + 0.07 + k * 0.135, seat + 0.012), r=0.006, seg=1))
+    for z in (0.66, 0.84):
+        wood.append(s.rbox((2 * hw, 0.022, 0.09), (0, hd + 0.03 + (z - 0.46) * 0.06, z), r=0.006, seg=1, rot=(-0.06, 0, 0)))
+    P("Wood", wood)
+    export("camp_chair")
+
+
+def seat():
+    """A newcomer's seat by the campfire (CampSeat): a low oak keg on end, its staves bulging between two iron hoops, a lid
+    of planks with a sack folded on it for a cushion; the newcomer's name is painted on its side (the builder's label)."""
+    prof = [(0.0, 0.0), (0.22, 0.0), (0.235, 0.02), (0.258, 0.12), (0.268, 0.24), (0.258, 0.36), (0.235, 0.46),
+            (0.225, 0.47), (0.0, 0.47)]
+    P("Wood", s.loft([(z, r, r, 2.0) for r, z in prof], seg=24))
+    hoops = [s.lathe([(r + 0.006, z - 0.02), (r + 0.008, z), (r + 0.006, z + 0.02), (0.0, z + 0.02)], seg=24) for r, z in ((0.247, 0.07), (0.249, 0.4))]
+    P("Metal", hoops)
+    P("Sack", sack((0.36, 0.3, 0.05), (0.0, 0.02, 0.468), yaw=12))
+    export("camp_seat")
+
+
+MODELS = (tent_small, tent_big, canopy, fire_barrel, garland, table, garden, plot, rack, sacks, deck, board, reactor_frame, reactor_part, reactor_item, backpack, campfire, chair, seat)
 
 if __name__ == "__main__":
     s.clear_scene()

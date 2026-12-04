@@ -60,7 +60,7 @@ namespace Stealth.Tests
         public void ThreeTunnelsLeaveByMouthsOnTheBoundary()
         {
             int sideways = 0, ahead = 0;
-            foreach (var p in Plans(40))
+            foreach (var p in Plans(40).Where(p => p.Camp == null)) // (the camp's bay: CampPlanTests.TheCarTurnsFromItsBayIntoEachTunnel)
             {
                 var h = p.Hall;
                 Assert.GreaterOrEqual(h.Mouths.Length, 3);
@@ -151,7 +151,7 @@ namespace Stealth.Tests
         public void TheCarGetsFromTheWayInToEveryMouth()
         {
             const float step = 0.5f;
-            foreach (var p in Plans())
+            foreach (var p in Plans().Where(p => p.Camp == null)) // (the camp has no way in: its car starts in the bay, CampPlanTests)
             {
                 var h = p.Hall;
                 var columns = new HashSet<Vector2Int>(h.Columns);

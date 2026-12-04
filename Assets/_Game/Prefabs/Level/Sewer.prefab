@@ -104,9 +104,14 @@ MonoBehaviour:
     - {fileID: 3555438361425817097, guid: 7a6d3f00318a2644884a4853b4b15fd1, type: 3}
     - {fileID: 6660178277951118109, guid: 932274206b3a6a042b6c3c2e553a0cff, type: 3}
     - {fileID: 5614733473348389359, guid: 53797fd51e4502940a0605cce282d1f5, type: 3}
+    - {fileID: 1327336499607464883, guid: 7c630a242cb45fd41b74dfc918486b1c, type: 3}
+    - {fileID: 5718212670299887319, guid: 92401af2099b21942a67cd304fc74b3d, type: 3}
+    - {fileID: 2261059749858810161, guid: 16f35ac7267cd134cadffd5495f943d7, type: 3}
+    - {fileID: 2112468593776367588, guid: f0838f7cf4d61044c9c120010019e7a5, type: 3}
     Board: {fileID: 8125224767411078698, guid: 08f0436f604e6eb41a73666d088c0bf8, type: 3}
     Person: {fileID: 3862787423193956887, guid: 7f50d79bde900924fbdcb4c6a4c8f2b9, type: 3}
     Chief: {fileID: 4652445256594428676, guid: 2087af4018700404bb362c48e2a138e1, type: 3}
+    Seat: {fileID: 8288920003581099630, guid: 6504e0fb51d441a41a7696bfde7683f0, type: 3}
   Spawns: []
   CarSpot:
     position: {x: 0, y: 0, z: 0}

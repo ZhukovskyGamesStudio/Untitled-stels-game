@@ -401,7 +401,7 @@ namespace Stealth.Player
             EnterHatchIfNeeded();
             Motor.InHatch = InHatch;
             UpdateLadder(input, Time.deltaTime);
-            Motor.Seated = SeatIndex >= 0 || Climbing; // on the ladder: the view turns, the ladder moves the body
+            Motor.Seated = SeatIndex >= 0 || Climbing || Choosing; // on the ladder: the view turns, the ladder moves the body; picking the look: on the seat by the fire
             HoldLook();
             UpdateGearMotion();
             UpdateCrafted();

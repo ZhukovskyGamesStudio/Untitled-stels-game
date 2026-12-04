@@ -7,7 +7,7 @@ namespace Stealth.UI
 {
     /// <summary>
     /// The camp's start screen (prefab UI/HUD, outside its content): while the local player is <see cref="PlayerController.Choosing"/>
-    /// (just joined the camp) they stand on their spot before the car (<see cref="PickingRules"/>), pick which of their saved
+    /// (just joined the camp) they sit on their seat by the campfire (<see cref="PickingRules"/>), pick which of their saved
     /// characters they come as (the arrows on their card, or ←/→) and go into the camp (the button, Space or Enter). Teammates
     /// choosing at the same moment stand on their spots with a card of their own; nobody waits for anybody. Everything is
     /// pre-built in the prefab; this only places, fills and wires it.

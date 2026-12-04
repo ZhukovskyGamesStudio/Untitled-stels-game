@@ -57,8 +57,12 @@ namespace Stealth.Player
         /// </summary>
         public void OnLoadoutRequest(byte cls, byte item, bool done)
         {
-            if (done) Choosing = false;
             var gm = GameManager.Instance;
+            if (done && Choosing)
+            {
+                Choosing = false;
+                GameManager.StandUpServer(this); // up from the seat by the campfire
+            }
             if (gm == null) return;
             int c = MetaRules.UnpackPick(cls), i = MetaRules.UnpackPick(item);
             if (c != LoadoutClass && gm.CampPickAllowed(this, CampBuilding.Hr, c)) LoadoutClass = c;
@@ -141,11 +145,11 @@ namespace Stealth.Player
 
         bool m_ChoosingView;
 
-        /// <summary>Owner, on the start screen: the camera stands before the row of spots at the car and looks at the figure.</summary>
+        /// <summary>Owner, on the start screen: the camera stands at the campfire and looks at the figure on its seat.</summary>
         void ShowChoosingView()
         {
             var gm = GameManager.Instance;
-            if (gm == null || !gm.ChoosingCamera(out var at, out var rotation)) return;
+            if (gm == null || !gm.ChoosingCamera(this, out var at, out var rotation)) return;
             m_ChoosingView = true;
             Camera.transform.SetPositionAndRotation(at, rotation);
             Camera.fieldOfView = PickingRules.Fov; // (the motor sets the player's own again once the screen is over)

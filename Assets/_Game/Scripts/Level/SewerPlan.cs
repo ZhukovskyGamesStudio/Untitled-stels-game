@@ -237,6 +237,9 @@ namespace Stealth.Level
         /// exit's stretch runs on past the hatch and a passage leads from a doorway in it to the shaft under the hatch: the
         /// team climbs down and up there (<see cref="Passage"/>); no ladder in the tunnel itself then.
         /// </summary>
+        /// <summary>Where the car stands in the camp's bay: this far past its first cell's middle (the turn into the side tunnels needs the rest).</summary>
+        public const float CampCarAhead = -0.4f;
+
         public static SewerPlan Make(int runSeed, int depth, Vector2? exitHatch = null)
         {
             var rng = new System.Random(LevelRandom.Mix(runSeed, Salt.Sewer, depth + 7));
@@ -295,16 +298,12 @@ namespace Stealth.Level
             }
             if (!afterHouse)
             {
-                // the spawn: no dark gaps (set after the rolls, so nothing else of the plan moves)
+                // the camp: no tunnel comes in (the rolls above stay where they were, so nothing else of the plan moves) — the
+                // hall starts at the sewer's origin and the car stands in its bay, facing the tunnels (SewerHall.MakeCamp)
+                p.Segments.Clear();
                 p.StartLights = true;
-                for (int i = 0; i < p.Segments.Count; i++)
-                {
-                    var s = p.Segments[i];
-                    s.LampSide = i % 2 == 0 ? 1 : -1;
-                    s.LampBoth = true;
-                    s.LampBroken = false;
-                    p.Segments[i] = s;
-                }
+                p.HubX = 0f;
+                p.CarX = SewerHall.CellCentre(SewerHall.CampBayFirst).x + CampCarAhead;
             }
             // the hall's shape and its ways on: a stream of its own (the rolls above stay where they were); the run's first
             // is the camp's hall, the same shape every run, and the camp in it a stream of its own again

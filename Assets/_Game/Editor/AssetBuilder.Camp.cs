@@ -57,7 +57,41 @@ namespace Stealth.EditorTools
                 return root;
             }).GetComponent<Resident>();
             kit.Chief = Prefab($"{CampKitDir}/CampChief.prefab", BuildCampChief).GetComponent<CampChief>();
+            kit.Seat = Prefab($"{CampKitDir}/CampSeat.prefab", BuildCampSeat).GetComponent<CampSeat>();
             return kit;
+        }
+
+        /// <summary>
+        /// A newcomer's seat by the campfire (CampSeat): the keg (camp_seat) and its collider under Body, the player's name
+        /// painted on its side toward the fire (+Z) — world-space text in the hand face.
+        /// </summary>
+        static GameObject BuildCampSeat()
+        {
+            var root = new GameObject("CampSeat");
+            var seat = root.AddComponent<CampSeat>();
+            var body = Child(root.transform, "Body");
+            seat.Body = body;
+            var m = CampModel("camp_seat", body.transform, Vector3.zero, 0f, null);
+            CampSolid(m, new Vector3(0f, 0.25f, 0f), new Vector3(0.52f, 0.5f, 0.52f));
+            var face = new GameObject("Name", typeof(RectTransform));
+            face.transform.SetParent(body.transform, false);
+            var canvas = face.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            face.AddComponent<UnityEngine.UI.CanvasScaler>().dynamicPixelsPerUnit = 4f;
+            var rt = (RectTransform)face.transform;
+            rt.sizeDelta = new Vector2(300f, 110f);
+            rt.localScale = Vector3.one * 0.0016f; // 0.48 x 0.18 m on the staves
+            rt.localPosition = new Vector3(0f, 0.25f, 0.272f);
+            rt.localRotation = Quaternion.Euler(0f, 180f, 0f); // its face to the fire (+Z)
+            var text = Ink(R(rt, "Text", Center, Center, Vector2.zero, new Vector2(290f, 105f)), "", 90, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Paper);
+            text.fontStyle = FontStyle.Bold;
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = 24;
+            text.resizeTextMaxSize = 90;
+            text.raycastTarget = false;
+            seat.Name = text;
+            SetLayerRecursive(face, LevelMetrics.WorldTextLayer);
+            return root;
         }
 
         /// <summary>
@@ -465,6 +499,34 @@ namespace Stealth.EditorTools
                     CampBarrel(t, new Vector3(0.32f, 0f, 0.1f));
                     CampBarrel(t, new Vector3(0f, 0f, 0.5f));
                     break;
+                case CampPieceKind.Cordon:
+                    // crates along X from the gap (CampPlan.CordonGap) out to the columns, some stacked, a barrel at each end:
+                    // a person passes in the middle, the car does not
+                    foreach (int side in new[] { -1, 1 })
+                    {
+                        for (int n = 0; n < 4; n++)
+                        {
+                            float x = side * (CampPlan.CordonGap + 0.36f + n * 0.68f);
+                            CampCrate(t, new Vector3(x, 0f, 0.04f * ((n + side) % 3)), side * 7f * (n % 3 - 1));
+                            if (n % 2 == (side > 0 ? 1 : 0)) CampCrate(t, new Vector3(x, 0.6f, 0f), 18f * side + n * 9f);
+                        }
+                        CampBarrel(t, new Vector3(side * (CampPlan.CordonHalf - 0.3f), 0f, -0.6f)); // (on the room's side)
+                    }
+                    break;
+                case CampPieceKind.Campfire:
+                {
+                    var g = CampModel("camp_campfire", t, Vector3.zero, 0f, null);
+                    CampSolid(g, new Vector3(0f, 0.25f, 0f), new Vector3(1.2f, 0.5f, 1.2f));
+                    CampLight(t, new Vector3(0f, 0.95f, 0f), new Color(1f, 0.55f, 0.22f), 3.2f, 9f);
+                    break;
+                }
+                case CampPieceKind.Chair:
+                {
+                    var g = CampModel("camp_chair", t, Vector3.zero, 0f, null);
+                    CampSolid(g, new Vector3(0f, 0.46f, 0f), new Vector3(0.46f, 0.92f, 0.48f));
+                    break;
+                }
+                case CampPieceKind.Rack: CampRack(t, Vector3.zero, 0f); break;
             }
             return root;
         }

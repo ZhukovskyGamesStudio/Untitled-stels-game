@@ -149,20 +149,28 @@ namespace Stealth.Level
             return box;
         }
 
-        /// <summary>The camp's hall (<see cref="MakeCamp"/>): cells along the way in, cells across it (odd: the way in in the middle).</summary>
-        public const int CampLength = 3, CampWidth = 5;
-
         /// <summary>
-        /// The run's first sewer: the camp of survivors' hall (Docs/Metaprogression.md), the same shape every run — a high box
-        /// <see cref="CampLength"/> × <see cref="CampWidth"/> cells, the three tunnels leaving by its far wall from the middle
-        /// rows, so the rows along the side walls stay free for the camp (<see cref="CampPlan"/>). The lamps still roll.
+        /// The camp's hall (<see cref="MakeCamp"/>): its room's cells along and across (odd: the way in in the middle), and
+        /// the car's bay beyond the room's far wall, cells deep (one wide, in the middle).
+        /// </summary>
+        public const int CampLength = 3, CampWidth = 3, CampBay = 2;
+        /// <summary>The bay's cells: the car stands in the first, the tunnels leave the last.</summary>
+        public static readonly Vector2Int CampBayFirst = new(CampLength, 0), CampBayLast = new(CampLength + CampBay - 1, 0);
+        /// <summary>
+        /// The run's first sewer: the camp of survivors' hall (Docs/Metaprogression.md), the same shape every run — a high
+        /// room <see cref="CampLength"/> × <see cref="CampWidth"/> cells (four columns stand free round its middle cell, the
+        /// reactor's), and beyond the middle of its far wall the car's bay, <see cref="CampBay"/> cells deep: the three tunnels
+        /// leave its last cell to the left, ahead and to the right, to three different places. No tunnel comes in: the room's
+        /// way in is a plain wall, the team starts at the campfire and the car in its bay (a cordon keeps it out of the
+        /// room: <see cref="CampPlan"/>). The lamps still roll.
         /// </summary>
         public static SewerHall MakeCamp(System.Random rng)
         {
             var h = new SewerHall { Height = Heights - 1, Form = HallForm.Camp };
             h.Fill(CampLength, CampWidth, -(CampWidth / 2));
+            for (int i = 0; i < CampBay; i++) h.Cells.Add(CampBayFirst + new Vector2Int(i, 0));
             h.m_Mouths.Clear();
-            for (int k = 1; k >= -1; k--) h.m_Mouths.Add((new Vector2Int(CampLength - 1, k), Ways[0])); // left to right as the car comes in
+            foreach (var way in new[] { Ways[1], Ways[0], Ways[2] }) h.m_Mouths.Add((CampBayLast, way)); // left to right as the car faces them
             h.Mouths = h.m_Mouths.Select(m => Frame(m.cell, m.side)).ToArray();
             for (int i = 0; i < TunnelCount; i++) h.Tunnels[i] = i;
             h.Finish(rng);
@@ -343,7 +351,7 @@ namespace Stealth.Level
                 {
                     if (Cells.Contains(c + s)) continue;
                     int mouth = m_Mouths.FindIndex(m => m.cell == c && m.side == s);
-                    var kind = mouth >= 0 ? HallSide.Mouth : c == EntryCell && s == Back ? HallSide.Entry : HallSide.Wall;
+                    var kind = mouth >= 0 ? HallSide.Mouth : c == EntryCell && s == Back && Form != HallForm.Camp ? HallSide.Entry : HallSide.Wall; // (no tunnel comes into the camp)
                     Edges.Add(new HallEdge { Cell = c, Out = s, Kind = kind, Mouth = mouth, Frame = Frame(c, s) });
                 }
 

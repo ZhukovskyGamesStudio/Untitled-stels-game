@@ -100,7 +100,7 @@ namespace Stealth.Level
         {
             [Tooltip("Each building on its plot with a stage per level (CampBuildingView), in CampBuilding's order: HR tent, food storehouse, barracks, reactor.")]
             public CampBuildingView[] Buildings = Array.Empty<CampBuildingView>();
-            [Tooltip("The camp's other pieces, in CampPieceKind's order (small tent, big tent, canopy, fire barrel, garland, table, deck, garden, crates, barrels).")]
+            [Tooltip("The camp's other pieces, in CampPieceKind's order (small tent, big tent, canopy, fire barrel, garland, table, deck, garden, crates, barrels, cordon, campfire, chair, rack).")]
             public GameObject[] Pieces = Array.Empty<GameObject>();
             [Tooltip("The progress board (CampPlan.Board).")]
             public Stealth.UI.CampBoardView Board;
@@ -108,6 +108,8 @@ namespace Stealth.Level
             public Resident Person;
             [Tooltip("The camp's chief by the HR tent (CampChief): gives the team the camp's nearest goal.")]
             public CampChief Chief;
+            [Tooltip("A newcomer's seat by the campfire (CampSeat): a keg with the player's name, one per seat (CampPlan.Seats).")]
+            public CampSeat Seat;
         }
 
         [Header("The camp of survivors (the run's first sewer: CampPlan)")]
@@ -218,8 +220,10 @@ namespace Stealth.Level
             Built = false;
             // the way the car came from: a long tunnel behind it, dimly lit, closed by an invisible wall where the sewer starts
             // (under a house that is the basement's: here only from its gate on)
-            if (!UnderHouse) Put(BackWall, "BackWall", Vector3.zero);
-            for (int i = 1; i <= BackSegments && !UnderHouse; i++)
+            // (the camp's hall has no tunnel coming in: SewerHall.MakeCamp)
+            bool behind = !UnderHouse && plan.Camp == null;
+            if (behind) Put(BackWall, "BackWall", Vector3.zero);
+            for (int i = 1; i <= BackSegments && behind; i++)
             {
                 float bx = -i * SewerPlan.SegmentLength;
                 if (Segments != null && Segments.Length > 0) Put(Segments[(i * 3 + plan.Segments.Count) % Segments.Length], $"BackSegment{i}", new Vector3(bx, 0f, 0f));
@@ -231,7 +235,7 @@ namespace Stealth.Level
                     SewerLamp.Set(lamp, plan.LampColor, plan.LampIntensity * (near ? 0.9f - 0.15f * i : 0.45f), 11f); // fading into the distance
                 }
             }
-            if (!UnderHouse) Put(Cap, "Cap", new Vector3(-BackSegments * SewerPlan.SegmentLength, 0f, 0f));
+            if (behind) Put(Cap, "Cap", new Vector3(-BackSegments * SewerPlan.SegmentLength, 0f, 0f));
             for (int i = 0; i < plan.Segments.Count; i++)
             {
                 var s = plan.Segments[i];
@@ -258,7 +262,7 @@ namespace Stealth.Level
                     Put(barrel ? Barrel : Crate, "Junk", new Vector3(x, 0.15f, side * (SewerPlan.WalkwayZ + 0.1f)), x * 47f);
             }
 
-            CarSpot = new Pose(transform.TransformPoint(new Vector3(plan.CarX, 0.05f, -0.4f)), transform.rotation * Quaternion.Euler(0f, 90f, 0f)); // facing +X
+            CarSpot = new Pose(transform.TransformPoint(new Vector3(plan.CarX, 0.05f, plan.Camp != null ? 0f : -0.4f)), transform.rotation * Quaternion.Euler(0f, 90f, 0f)); // facing +X
 
             if (plan.GateX >= 0f && GatePrefab != null)
             {
@@ -269,15 +273,19 @@ namespace Stealth.Level
                 PlaceLever(Gate);
             }
 
-            // where the team stands when it comes down: at the exit's ladder (after a house) or around the car (the start)
+            // where the team stands when it comes down: at the exit's ladder (after a house), at the campfire (the camp: by
+            // their seats, CampPlan.Seat)
             var spawns = new List<Pose>();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < (plan.Camp != null ? CampPlan.Seats : 4); i++)
             {
-                Vector3 at = plan.ExitLadderX >= 0f
-                    ? new Vector3(plan.ExitLadderX + 0.8f + i * 0.7f, 0.2f, SewerPlan.WalkwayZ - 0.1f - (i % 2) * 0.5f)
-                    : new Vector3(plan.CarX - 3.5f + i * 1.6f, 0.1f, 2.4f);
-                float yaw = plan.ExitLadderX >= 0f ? -90f : 180f; // towards the gate / the car
-                spawns.Add(new Pose(transform.TransformPoint(at), transform.rotation * Quaternion.Euler(0f, yaw, 0f)));
+                if (plan.Camp != null)
+                {
+                    var (at, yaw) = plan.Camp.StandBy(i);
+                    spawns.Add(new Pose(transform.TransformPoint(at), transform.rotation * Quaternion.Euler(0f, yaw, 0f)));
+                    continue;
+                }
+                var from = new Vector3(plan.ExitLadderX + 0.8f + i * 0.7f, 0.2f, SewerPlan.WalkwayZ - 0.1f - (i % 2) * 0.5f);
+                spawns.Add(new Pose(transform.TransformPoint(from), transform.rotation * Quaternion.Euler(0f, -90f, 0f))); // towards the gate
             }
             Spawns = spawns.ToArray();
             // the camp of survivors (the run's first sewer): its buildings' places
@@ -515,6 +523,16 @@ namespace Stealth.Level
                 chief.transform.SetLocalPositionAndRotation(plan.Camp.Chief.position, plan.Camp.Chief.rotation);
                 chief.Setup();
             }
+            // the seats round the campfire, one per player who comes (CampSeat shows its own)
+            if (Camp.Seat != null)
+                for (int i = 0; i < CampPlan.Seats; i++)
+                {
+                    var seat = Instantiate(Camp.Seat, transform);
+                    seat.name = $"CampSeat{i}";
+                    var (at, yaw) = plan.Camp.Seat(i);
+                    seat.transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+                    seat.Setup(i);
+                }
             // its people: the same every run (they live here), each a person of the character editor
             for (int n = 0; n < plan.Camp.Residents.Count; n++)
             {
@@ -550,7 +568,7 @@ namespace Stealth.Level
             m_CampKey = key;
             foreach (var view in m_CampBuildings) view.Show(MetaRules.Level(view.Building, camp, rules));
             int stage = MetaRules.CampStage(camp, rules);
-            foreach (var (go, piece) in m_CampPieces) go.SetActive(piece.Shown(stage));
+            foreach (var (go, piece) in m_CampPieces) go.SetActive(piece.Shown(stage, b => MetaRules.Level(b, camp, rules)));
             foreach (var p in m_CampPeople)
                 if (p.Body != null) p.Body.gameObject.SetActive(p.At.Shown(stage, b => MetaRules.Level(b, camp, rules)));
         }

@@ -106,7 +106,7 @@ namespace Stealth.Tests
                 }
                 for (int stage = 0; stage < CampPlan.Stages; stage++)
                 {
-                    foreach (var x in camp.Pieces.Where(x => x.Shown(stage)))
+                    foreach (var x in camp.Pieces.Where(x => x.Shown(stage, _ => stage)))
                     {
                         Assert.Greater(Vector2.Distance(chief, L(x.At)), x.Radius + 0.4f, $"stage {stage}: clear of {x.Kind}");
                         if (x.Kind != CampPieceKind.Garland) continue;
@@ -118,7 +118,9 @@ namespace Stealth.Tests
                     Assert.Greater(Vector2.Distance(chief, L(camp.Board.position)), 2f, "clear of the board");
                 }
                 var face = camp.Chief.rotation * Vector3.forward;
-                Assert.Less(face.z, -0.5f, "facing the hall's middle");
+                Assert.Greater(Vector3.Dot(face, (camp.Fire - camp.Chief.position).normalized), 0.7f, "facing the campfire, where newcomers sit");
+                for (int seat = 0; seat < CampPlan.Seats; seat++)
+                    Assert.Greater(Vector2.Distance(chief, L(camp.StandBy(seat).at)), 1.5f, "clear of the campfire's seats");
             }
         }
 

@@ -10,8 +10,9 @@ namespace Stealth.Tests
 {
     /// <summary>
     /// The camp of survivors in the run's first sewer (<see cref="CampPlan"/>, <see cref="SewerHall.MakeCamp"/>): the same
-    /// hall every run with the tunnels in its far wall, a plot and a stand for every building, and the camp's pieces of every
-    /// stage inside the hall, clear of the car's ways, the columns, the plots, the stands and each other.
+    /// hall every run — a room of 3 × 3 cells and the car's bay beyond it, the three tunnels leaving the bay — a cordon the
+    /// car does not pass, a plot and a stand for every building, the campfire's seats, and the camp's pieces of every stage
+    /// inside the room, clear of the bay, the columns, the plots, the stands, the seats and each other.
     /// </summary>
     public class CampPlanTests
     {
@@ -37,7 +38,7 @@ namespace Stealth.Tests
         const float StandRadius = 0.7f, PoleRadius = 0.15f;
 
         [Test]
-        public void TheCampsHallIsTheSameEveryRunWithItsTunnelsInTheFarWall()
+        public void TheCampsHallIsARoomWithTheCarsBayBeyondItAndTheTunnelsLeaveTheBay()
         {
             var first = Start(Seeds[0]).Hall;
             foreach (int seed in Seeds)
@@ -45,24 +46,75 @@ namespace Stealth.Tests
                 var p = Start(seed);
                 var h = p.Hall;
                 Assert.AreEqual(HallForm.Camp, h.Form);
-                Assert.AreEqual(SewerHall.CampLength * SewerHall.CampWidth, h.Cells.Count, "a full box");
+                Assert.AreEqual(SewerHall.CampLength * SewerHall.CampWidth + SewerHall.CampBay, h.Cells.Count, "a full room and the bay");
                 Assert.AreEqual(SewerHall.Heights - 1, h.Height, "the high vaults");
                 CollectionAssert.AreEquivalent(first.Cells, h.Cells, "the same shape every run");
+                Assert.IsFalse(h.Edges.Any(e => e.Kind == HallSide.Entry), "no tunnel comes in");
+                Assert.AreEqual(0, p.Segments.Count, "no tunnel behind the camp");
                 Assert.AreEqual(SewerHall.TunnelCount, h.Mouths.Length, "no mouth bricked up");
                 for (int i = 0; i < h.Mouths.Length; i++)
                 {
-                    Assert.AreEqual(h.MaxX, h.Mouths[i].position.x, 1e-3f, "in the far wall");
-                    Assert.LessOrEqual(Mathf.Abs(h.Mouths[i].position.z), SewerHall.Cell * 1.01f, "from the middle rows");
+                    Assert.AreEqual(SewerHall.CampBayLast, h.MouthSide(i).cell, "they leave the bay's far cell");
+                    var r = SewerHall.TunnelRect(h.MouthSide(i).cell, h.MouthSide(i).side);
+                    foreach (var c in h.Cells) Assert.IsFalse(SewerHall.Overlap(r, SewerHall.CellRect(c)), $"tunnel {i} clear of the hall");
+                    for (int j = 0; j < i; j++) Assert.IsFalse(SewerHall.Overlap(r, SewerHall.TunnelRect(h.MouthSide(j).cell, h.MouthSide(j).side)), "the tunnels apart");
                 }
-                Assert.Greater(h.Mouths[h.Tunnels[0]].position.z, h.Mouths[h.Tunnels[1]].position.z, "left to right as the car comes in");
+                Assert.Greater(h.Mouths[h.Tunnels[0]].position.z, h.Mouths[h.Tunnels[1]].position.z, "left, ahead, right as the car faces them");
                 Assert.Greater(h.Mouths[h.Tunnels[1]].position.z, h.Mouths[h.Tunnels[2]].position.z);
+                // four columns stand free round the middle cell (the reactor's)
+                var free = h.Columns.Where(v => h.Cells.Contains(v) && h.Cells.Contains(v - Vector2Int.right) && h.Cells.Contains(v - Vector2Int.up) && h.Cells.Contains(v - Vector2Int.one)).ToList();
+                CollectionAssert.AreEquivalent(new[] { new Vector2Int(1, 0), new Vector2Int(2, 0), new Vector2Int(1, 1), new Vector2Int(2, 1) }, free);
+                // the car in its bay, facing the tunnels; the cordon between it and the room
+                var car = new Vector2(p.CarX - p.HubX, 0f);
+                Assert.IsTrue(CampPlan.CarWays[0].Contains(car), "the car in its bay");
+                Assert.Greater(car.x - CampPlan.CordonX, 2.8f, "its tail clear of the cordon");
                 Assert.IsNotNull(p.Camp);
             }
             Assert.AreNotEqual(HallForm.Camp, SewerPlan.Make(7, 0).Hall.Form, "the halls under the houses roll their shapes");
         }
 
+        /// <summary>
+        /// The car stands in the bay's first cell facing the middle tunnel; for a side one it drives on and turns on full lock
+        /// (Vehicles.CarSettings: wheelbase, steering): the quarter circle starts ahead of where it stands, and where it
+        /// crosses the bay's side wall it is in the tunnel's mouth with room for the car's width.
+        /// </summary>
         [Test]
-        public void EveryBuildingHasAPlotAndAStandFacingTheHallsMiddle()
+        public void TheCarTurnsFromItsBayIntoEachTunnel()
+        {
+            var car = new Stealth.Vehicles.CarSettings();
+            float radius = car.Wheelbase / Mathf.Tan(car.MaxSteer * Mathf.Deg2Rad);
+            var p = Start(7);
+            var h = p.Hall;
+            float x = p.CarX - p.HubX;
+            for (int i = 0; i < h.Mouths.Length; i++)
+            {
+                var (cell, side) = h.MouthSide(i);
+                var mouth = h.Mouths[i].position;
+                if (side.x > 0) { Assert.AreEqual(0f, mouth.z, 1e-3f, "the middle one straight ahead"); continue; }
+                float turnFrom = mouth.x - radius;
+                Assert.Greater(turnFrom, x, $"mouth {i}: the turn starts ahead of the car");
+                float wall = SewerHall.Cell / 2f;
+                float crossing = turnFrom + Mathf.Sqrt(radius * radius - (radius - wall) * (radius - wall));
+                Assert.Less(Mathf.Abs(crossing - mouth.x), SewerLocation.BranchHalf - 1.0f, $"mouth {i}: the car's width in the tunnel where it leaves the bay");
+            }
+        }
+
+        [Test]
+        public void ThePersonPassesTheCordonAndTheCarDoesNot()
+        {
+            var camp = Start(7).Camp;
+            var cordon = camp.Pieces.Single(x => x.Kind == CampPieceKind.Cordon);
+            Assert.AreEqual(CampPlan.CordonX, cordon.At.x, 1e-3f);
+            Assert.AreEqual(0f, cordon.At.z, 1e-3f, "across the middle of the opening");
+            Assert.AreEqual(0, cordon.From);
+            Assert.AreEqual(CampPlan.Stages, cordon.Until, "always");
+            Assert.That(2f * CampPlan.CordonGap, Is.InRange(1.0f, 1.6f), "a person passes the gap, the car (1.9 m) does not");
+            Assert.Less(SewerHall.Cell / 2f - SewerHall.ColumnHalf - CampPlan.CordonHalf, 0.5f, "no car's way round its ends");
+            Assert.Less(CampPlan.Inside.xMax - CampPlan.CordonX, 1.2f, "at the opening");
+        }
+
+        [Test]
+        public void EveryBuildingHasAPlotAndAStandFacingIntoTheRoom()
         {
             foreach (int seed in Seeds)
             {
@@ -77,7 +129,8 @@ namespace Stealth.Tests
                     Assert.IsTrue(CampPlan.Inside.Contains(plot.min) && CampPlan.Inside.Contains(plot.max), $"{building}: its plot in the hall");
                     foreach (var way in CampPlan.CarWays) Assert.IsFalse(plot.Overlaps(way), $"{building}: off the car's ways");
                     var front = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
-                    Assert.Less(Mathf.Abs(at.z + front.z * 3f), Mathf.Abs(at.z), $"{building}: faces the hall's middle");
+                    var ahead = Local(p, at + front * (CampPlan.StandAhead + 2.5f));
+                    Assert.IsTrue(CampPlan.Inside.Contains(ahead), $"{building}: faces into the room, not a wall");
                     var stand = camp.Stands.Single(s => s.building == building);
                     Assert.AreEqual(yaw, stand.yaw, 1e-3f, $"{building}: its stand faces the same way");
                     var s2 = Local(p, stand.at);
@@ -91,7 +144,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ThePiecesOfEveryStageStandInTheHallClearOfTheCarTheColumnsThePlotsAndEachOther()
+        public void ThePiecesOfEveryStageStandInTheRoomClearOfTheBayTheColumnsThePlotsTheSeatsAndEachOther()
         {
             foreach (int seed in Seeds)
             {
@@ -102,8 +155,9 @@ namespace Stealth.Tests
                 var stands = camp.Stands.Select(s => Local(p, s.at)).ToList();
                 for (int stage = 0; stage < CampPlan.Stages; stage++)
                 {
-                    var shown = camp.Pieces.Where(x => x.Shown(stage)).ToList();
-                    Assert.Greater(shown.Count, 3 + stage, $"stage {stage}: more of the camp each stage");
+                    // (the buildings' own things at the same level as the camp's stage)
+                    var shown = camp.Pieces.Where(x => x.Shown(stage, _ => stage)).ToList();
+                    Assert.Greater(shown.Count(x => !x.OfBuilding), 3 + stage, $"stage {stage}: more of the camp each stage");
                     // the ground each thing takes: its circle, and a garland's two poles
                     var things = new List<(string name, Vector2 at, float r)>();
                     foreach (var x in shown)
@@ -116,8 +170,15 @@ namespace Stealth.Tests
                             things.Add(($"garland pole@{Local(p, b)}", Local(p, b), PoleRadius));
                         }
                     }
-                    var board = new Vector2(p.Camp.Board.position.x - p.HubX, p.Camp.Board.position.z);
-                    things.Add(("the board", board, 1.1f)); // (2.1 m wide)
+                    // the board (2.1 m wide, against the far wall): the ground before its face
+                    var board = Local(p, camp.Board.position + camp.Board.rotation * Vector3.forward * 0.55f);
+                    things.Add(("the board", board, 1.05f));
+                    for (int seat = 0; seat < CampPlan.Seats; seat++)
+                    {
+                        things.Add(($"seat {seat}", Local(p, camp.Seat(seat).at), 0.35f));
+                        things.Add(($"standing by seat {seat}", Local(p, camp.StandBy(seat).at), 0.3f));
+                    }
+                    var cordon = Rect.MinMaxRect(CampPlan.CordonX - 0.7f, -CampPlan.CordonHalf, CampPlan.CordonX + 0.4f, CampPlan.CordonHalf);
                     for (int i = 0; i < things.Count; i++)
                     {
                         var (name, at, r) = things[i];
@@ -129,23 +190,48 @@ namespace Stealth.Tests
                         foreach (var c in columns) Assert.GreaterOrEqual(Vector2.Distance(at, c), r + SewerHall.ColumnHalf, where + ": clear of a column");
                         foreach (var plot in plots) Assert.GreaterOrEqual(DistanceToRect(at, plot), Mathf.Min(r, 0.5f), where + ": off a building's plot");
                         foreach (var s in stands) Assert.GreaterOrEqual(Vector2.Distance(at, s), r + StandRadius, where + ": clear of a stand");
+                        Assert.GreaterOrEqual(DistanceToRect(at, cordon), r - 1e-3f, where + ": off the cordon");
                         for (int j = 0; j < i; j++)
+                        {
+                            if (name.StartsWith("standing") && things[j].name.StartsWith("seat")) continue; // (behind its seat, out of the way)
                             Assert.GreaterOrEqual(Vector2.Distance(at, things[j].at), r + things[j].r, $"{where}: clear of {things[j].name}");
+                        }
                     }
                 }
             }
         }
 
         [Test]
-        public void TheBoardFacesTheTeamComingIn()
+        public void TheBoardStandsAgainstTheFarWallFacingTheCampfire()
         {
             var p = Start(7);
             var board = p.Camp.Board;
             var face = board.rotation * Vector3.forward;
-            var entry = new Vector3(p.HubX, 0f, 0f);
-            var toEntry = (entry - board.position).normalized;
-            Assert.Greater(Vector3.Dot(face, toEntry), 0.9f, "its face to the way in");
-            Assert.Greater(board.position.x, p.HubX, "in the hall");
+            Assert.Greater(Vector3.Dot(face, (p.Camp.Fire - board.position).normalized), 0.9f, "its face to the campfire and the room");
+            Assert.Less(CampPlan.Inside.xMax - Local(p, board.position).x, 1f, "against the far wall");
+            Assert.Greater(Local(p, board.position).y, 0f, "on the left, by the bay");
+        }
+
+        [Test]
+        public void TheZonesLieWhereTheSketchPutThem()
+        {
+            var camp = Start(7).Camp;
+            Vector2 B(CampBuilding b) { var at = camp.Buildings.Single(x => x.building == b).at; return new Vector2(at.x, at.z); }
+            float mid = (CampPlan.Inside.xMin + CampPlan.Inside.xMax) / 2f;
+            Assert.Less(B(CampBuilding.Hr).x, mid - 4f, "the research post at the back…");
+            Assert.Greater(B(CampBuilding.Hr).y, 4f, "…on the left");
+            Assert.Less(B(CampBuilding.Storehouse).x, mid - 4f, "the storehouse at the back…");
+            Assert.Less(B(CampBuilding.Storehouse).y, -4f, "…on the right");
+            Assert.Greater(B(CampBuilding.Barracks).x, mid + 4f, "the sleeping quarters by the bay…");
+            Assert.Less(B(CampBuilding.Barracks).y, -4f, "…on the right");
+            Assert.Less(Vector2.Distance(B(CampBuilding.Reactor), new Vector2(mid, 0f)), 0.1f, "the reactor in the middle");
+            Assert.Greater(camp.Fire.z, 4f, "the campfire on the left…");
+            Assert.Less(Mathf.Abs(camp.Fire.x - mid), 2f, "…in the middle");
+            var fire = camp.Pieces.Single(x => x.Kind == CampPieceKind.Campfire);
+            Assert.AreEqual(camp.Fire, fire.At, "the campfire stands where the seats are round");
+            for (int level = 1; level <= 3; level++)
+                Assert.Greater(camp.Pieces.Count(x => x.OfBuilding && x.Building == CampBuilding.Storehouse && x.Shown(0, _ => level)),
+                    camp.Pieces.Count(x => x.OfBuilding && x.Building == CampBuilding.Storehouse && x.Shown(0, _ => level - 1)), $"level {level}: more tables and racks by the storehouse");
         }
 
         [Test]
@@ -166,12 +252,12 @@ namespace Stealth.Tests
         }
 
         /// <summary>
-        /// The way to each stand from the hall's middle: a strip 1.6 m wide straight in front of the stand, out to the car's
-        /// open ground — no tent, crate, pole, board or resident in it at any stage (a big tent once stood right in front
-        /// of the HR stand, and the stand could only be reached from the side).
+        /// The way up to each stand: a strip 1.6 m wide and 2.5 m long straight in front of it — no tent, crate, pole, board,
+        /// seat or resident in it at any stage (a big tent once stood right in front of the HR stand, and the stand could
+        /// only be reached from the side).
         /// </summary>
         [Test]
-        public void TheWayFromTheHallsMiddleToEveryStandStaysFreeAtEveryStage()
+        public void TheWayUpToEveryStandStaysFreeAtEveryStage()
         {
             const float half = 0.8f;
             foreach (int seed in Seeds)
@@ -183,14 +269,16 @@ namespace Stealth.Tests
                     var s = Local(p, sAt);
                     var front = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
                     var dir = new Vector2(front.x, front.z);
-                    // out from the stand until the car's open ground
-                    float length = 0f;
-                    while (length < 12f && !CampPlan.CarWays.Any(w => w.Contains(s + dir * length))) length += 0.1f;
-                    var strip = Rect.MinMaxRect(Mathf.Min(s.x - half, s.x + dir.x * length - half), Mathf.Min(s.y, s.y + dir.y * length),
-                        Mathf.Max(s.x + half, s.x + dir.x * length + half), Mathf.Max(s.y, s.y + dir.y * length));
+                    const float length = 2.5f;
+                    var side = new Vector2(dir.y, -dir.x) * half;
+                    var end = s + dir * length;
+                    var strip = Rect.MinMaxRect(Mathf.Min(s.x, end.x) - Mathf.Abs(side.x), Mathf.Min(s.y, end.y) - Mathf.Abs(side.y),
+                        Mathf.Max(s.x, end.x) + Mathf.Abs(side.x), Mathf.Max(s.y, end.y) + Mathf.Abs(side.y));
+                    for (int seat = 0; seat < CampPlan.Seats; seat++)
+                        Assert.Greater(DistanceToRect(Local(p, camp.Seat(seat).at), strip), 0.35f, $"seat {seat} in the way to the {building} stand");
                     for (int stage = 0; stage < CampPlan.Stages; stage++)
                     {
-                        foreach (var x in camp.Pieces.Where(x => x.Shown(stage)))
+                        foreach (var x in camp.Pieces.Where(x => x.Shown(stage, _ => stage)))
                         {
                             if (x.Radius > 0f) Assert.GreaterOrEqual(DistanceToRect(Local(p, x.At), strip), x.Radius - 1e-3f, $"seed {seed}, stage {stage}: {x.Kind}@{Local(p, x.At)} in the way to the {building} stand");
                             if (x.Kind != CampPieceKind.Garland) continue;
@@ -220,7 +308,7 @@ namespace Stealth.Tests
                 {
                     var stand = camp.Stands.Single(s => (int)s.building == k.Keeper);
                     Assert.AreEqual(CampPlan.KeeperAside, Vector3.Distance(stand.at, k.Pose.position), 0.05f, "beside its stand");
-                    Assert.AreEqual(stand.yaw, k.Pose.rotation.eulerAngles.y, 0.5f, "facing the hall's middle with it");
+                    Assert.AreEqual(Mathf.Repeat(stand.yaw, 360f), k.Pose.rotation.eulerAngles.y, 0.5f, "facing the room with it");
                     Assert.IsFalse(k.Shown(3, _ => 0), "not before its building is built");
                     Assert.IsTrue(k.Shown(0, b => (int)b == k.Keeper ? 1 : 0), "there once it is");
                     // clear of whatever the camp puts round it, at every stage
@@ -268,7 +356,7 @@ namespace Stealth.Tests
         {
             var p = Start(7);
             var camp = p.Camp;
-            var table = camp.Pieces.Single(x => x.Kind == CampPieceKind.Table);
+            var table = camp.Pieces.Where(x => x.Kind == CampPieceKind.Table && !x.OfBuilding).Single(); // (the common one; the storehouse's are its own)
             var sitters = camp.Residents.Where(r => r.Seated).ToList();
             Assert.GreaterOrEqual(sitters.Count, 2, "people at the table");
             foreach (var r in sitters)
