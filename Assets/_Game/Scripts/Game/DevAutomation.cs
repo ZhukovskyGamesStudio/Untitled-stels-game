@@ -76,7 +76,7 @@ namespace Stealth.Game
             if (float.TryParse(Arg("-shadowbudget"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float budget)) DevFlags.ShadowBudget = budget; // (perf and look scenarios compare the lamps' shadow budgets)
             m_Name = Arg("-autotest");
             // Scenarios start right in a house; the sewer scenario starts a run the normal way, in the sewer.
-            DevFlags.StartInHouse = m_Name != null && m_Name != "sewer";
+            DevFlags.StartInHouse = m_Name != null && m_Name != "sewer" && m_Name != "camp";
             if (m_Name != null)
             {
                 m_ShotDir = Arg("-shotdir") ?? Path.Combine(Application.persistentDataPath, "shots");

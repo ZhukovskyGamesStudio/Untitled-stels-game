@@ -53,6 +53,8 @@ namespace Stealth.Game
             m_Scenarios["cheats"] = CheatsScenario;
             m_Scenarios["features"] = FeaturesScenario;
             m_Scenarios["held"] = HeldScenario;
+            m_Scenarios["camp"] = CampScenario;
+            m_Scenarios["stall"] = StallScenario;
         }
 
         /// <summary>The F4 cheat panel (robots off, invulnerable) and the map outside the building.</summary>
