@@ -222,7 +222,10 @@ namespace Stealth.Player
         public float GroundSpeed => ServerSpeed;
         public bool Carries(int color) => m_Inventory != null && m_Inventory.Carries(color);
 
+        static readonly (GameAction, byte)[] BotKeys = { (GameAction.BotCall, 0), (GameAction.BotExit, 1) };
         PlayerInventory m_Inventory;
+        /// <summary>The player's inventory (held once: it was looked up several times a frame).</summary>
+        public PlayerInventory Inventory => m_Inventory != null ? m_Inventory : m_Inventory = GetComponent<PlayerInventory>();
 
         public static PlayerController Find(ulong clientId)
         {
@@ -369,9 +372,11 @@ namespace Stealth.Player
                 UpdateFlashlightServer(Time.deltaTime);
                 UpdateAilmentsServer();
             }
+            UnityEngine.Profiling.Profiler.BeginSample("PC.ViewPoseHeld");
             UpdateFlashlightView();
             UpdateModelPose();
             ShowHeld();
+            UnityEngine.Profiling.Profiler.EndSample();
             if (!IsOwner) return;
 
             PlaceOnLevelIfNeeded();
@@ -380,9 +385,11 @@ namespace Stealth.Player
             if (!GameMenu.IsOpen && Controls.Pressed(GameAction.Ghost)) SetGhost(!Ghost);
 
             bool cracking = Cracking != null || UsingTerminal != null || AtConsole != null; // busy at a dial, a lock or a terminal: no walking
+            UnityEngine.Profiling.Profiler.BeginSample("PC.BenchUpgrades");
             UpdateBench(menu);
             UpdateUpgrades(menu);
             UpdateCamp(menu);
+            UnityEngine.Profiling.Profiler.EndSample();
             if (AtUpgrades || AtCamp != null) cracking = true; // at the car upgrade bench: the mouse picks, nobody walks
             CursorMode = !menu && !Downed && !cracking && // in the hatch too: the stash and the sell area are in reach
                           (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench || AtShelf >= 0);
@@ -402,30 +409,42 @@ namespace Stealth.Player
             Motor.InHatch = InHatch;
             UpdateLadder(input, Time.deltaTime);
             Motor.Seated = SeatIndex >= 0 || Climbing || Choosing; // on the ladder: the view turns, the ladder moves the body; picking the look: on the seat by the fire
+            UnityEngine.Profiling.Profiler.BeginSample("PC.GearCrafted");
             HoldLook();
             UpdateGearMotion();
             UpdateCrafted();
+            UnityEngine.Profiling.Profiler.EndSample();
             // carried by a robot or held in a place: the body stays there (the view still turns)
             if (HoldCaptive()) input = new PlayerInputState { Look = input.Look };
             else if (CrackingSafe != null && !menu && !Downed) // at a safe's dial: crouched before it, still (the mouse turns the dial)
                 Motor.Tick(new PlayerInputState { CrouchHeld = true }, true, false, Head, Camera, Time.deltaTime);
             else
             Motor.Tick(input, !menu && !Downed && !cracking, Downed, Head, Camera, Time.deltaTime);
+            UnityEngine.Profiling.Profiler.BeginSample("PC.DuctSeat");
             IntoDuctIfJumping();
             UpdateSeat(menu);
+            UnityEngine.Profiling.Profiler.EndSample();
             // seated, the body is put on its seat again now that the player is (UpdateModelPose ran before the seat moved
             // the player with the car: the body, and the view held to it, trailed by a frame's drive — the car shook)
             if (SeatIndex >= 0) FollowRig();
             Crouching = Motor.IsCrouching;
             SyncLookPitch();
 
+            UnityEngine.Profiling.Profiler.BeginSample("PC.NoiseGas");
             UpdateNoise();
             UpdateGas();
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("PC.Hand");
             UpdateHand();
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("PC.Interactions");
             UpdateInteractions();
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("PC.SoundsCalloutsFog");
             WorkSounds();
             UpdateCallouts();
             UpdateFog();
+            UnityEngine.Profiling.Profiler.EndSample();
         }
 
         /// <summary>Dark haze indoors (it only takes the distance away, it does not light anything), the gas fog outside.</summary>
@@ -564,7 +583,9 @@ namespace Stealth.Player
 
             // Hack: hold E next to a device, or behind a robot that is not chasing you.
             // Walking away keeps the progress on that machine: coming back goes on from there.
+            UnityEngine.Profiling.Profiler.BeginSample("PC.I.HackTarget");
             HackTarget = ReviveTarget == null ? FindHackTarget() : null;
+            UnityEngine.Profiling.Profiler.EndSample();
             // the upgraded screwdriver (once per house): a robot or a device is taken apart instead of hacked — off for good,
             // no hack slot, its innards fall out (a hack is the keyboard's: two slots, three with the upgraded one)
             Unscrewing = HackTarget != null && !TakesCargo && CanUnscrew(m_Inventory);
@@ -577,21 +598,23 @@ namespace Stealth.Player
             HackProgress = m_HackHeld.Of(HackTarget);
 
             // A locked door: hold E next to it to hack the lock (when nothing more urgent is in reach).
+            UnityEngine.Profiling.Profiler.BeginSample("PC.I.DoorTarget");
             DoorTarget = ReviveTarget == null && HackTarget == null ? AutoDoor.LockedNear(transform.position, AutoDoor.HackReach, View) ?? StorageDoorAtTerminal() : null;
+            UnityEngine.Profiling.Profiler.EndSample();
             if (DoorTarget != null && holdE && m_DoorHeld.Hold(DoorTarget, WorkDt, m_Interaction.DoorHackTime))
             {
                 Link.SendUse(UseKind.DoorLock, DoorTarget.Index);
             }
             DoorProgress = m_DoorHeld.Of(DoorTarget);
 
-            UpdateSafe();
-            UpdateConsole();
-            UpdateStorage();
-            UpdateTerminal(holdE);
-            UpdateUse(holdE);
+            UnityEngine.Profiling.Profiler.BeginSample("PC.I.Safe"); UpdateSafe(); UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("PC.I.Console"); UpdateConsole(); UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("PC.I.Storage"); UpdateStorage(); UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("PC.I.Terminal"); UpdateTerminal(holdE); UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("PC.I.Use"); UpdateUse(holdE); UnityEngine.Profiling.Profiler.EndSample();
             // the storage robot: B calls it here, N sends it to the exit (once the exit room is known)
             if (!CursorMode && !Downed)
-                foreach (var (action, command) in new[] { (GameAction.BotCall, (byte)0), (GameAction.BotExit, (byte)1) })
+                foreach (var (action, command) in BotKeys)
                     if (Controls.Pressed(action))
                     {
                         Link.SendBot(command);

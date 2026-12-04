@@ -33,6 +33,11 @@ namespace Stealth.Player
         public static bool ShowFps { get; set; }
         /// <summary>Frames wait for the screen's refresh: no tearing.</summary>
         public static bool VSync { get; set; } = true;
+        /// <summary>
+        /// The room lamps' shadows of walls and furniture are drawn once and kept (Level.ShadowCache: ~1 ms of the GPU in a lit
+        /// house, 2026-12-03); off — every lamp draws everything every frame. Picture only; shows from the next house.
+        /// </summary>
+        public static bool ShadowCache { get; set; } = true;
 
         static bool s_Loaded;
 
@@ -60,6 +65,7 @@ namespace Stealth.Player
             MusicVolume = Mathf.Clamp01(Float("music", DefaultMusicVolume));
             Smoothing = SmoothingRules.Clamp(Int("smoothing", (int)SmoothingRules.Default));
             VSync = Int("vsync", 1) == 1;
+            ShadowCache = Int("shadowCache", 1) == 1;
             ShowFps = Int("showFps", 0) == 1;
             NewLighting = Int("lighting", 1) == 1;
             NewTextures = Int("textures", 1) == 1;
@@ -78,6 +84,7 @@ namespace Stealth.Player
             PlayerPrefs.SetFloat(Prefix + "music", MusicVolume);
             PlayerPrefs.SetInt(Prefix + "smoothing", (int)Smoothing);
             PlayerPrefs.SetInt(Prefix + "vsync", VSync ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "shadowCache", ShadowCache ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "showFps", ShowFps ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "lighting", NewLighting ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "textures", NewTextures ? 1 : 0);
@@ -97,6 +104,7 @@ namespace Stealth.Player
             MusicVolume = DefaultMusicVolume;
             Smoothing = SmoothingRules.Default;
             VSync = true;
+            ShadowCache = true;
             ShowFps = false;
             NewLighting = true;
             NewTextures = true;

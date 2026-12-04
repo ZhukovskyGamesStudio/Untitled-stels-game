@@ -356,6 +356,7 @@ namespace Stealth.EditorTools
             nt.Interpolate = true;
             mf.sharedMesh = visuals.Meshes[0];
             mr.sharedMaterial = visuals.ColorMaterials[0];
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // (loot casts none: WorldItem.NoShadows)
             var item = root.AddComponent<WorldItem>();
             root.AddComponent<WorldItemNet>();
             item.Visuals = visuals;

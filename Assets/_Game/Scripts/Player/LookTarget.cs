@@ -13,6 +13,8 @@ namespace Stealth.Player
     {
         static readonly List<RaycastHit> s_Hits = new();
         static RaycastHit[] s_Buffer = new RaycastHit[32];
+        static (int frame, Vector3 from, Vector3 along, float reach, float radius) s_Cast = (-1, default, default, 0f, 0f);
+        static readonly System.Comparison<RaycastHit> s_ByDistance = (a, b) => a.distance.CompareTo(b.distance);
 
         /// <summary>The component <typeparamref name="T"/> on (or above) the first solid thing under the crosshair, or null.</summary>
         public static T At<T>(Transform eye, Transform self, float reach, float radius) where T : Component =>
@@ -24,13 +26,20 @@ namespace Stealth.Player
             hit = default;
             if (eye == null) return null;
             var ray = new Ray(eye.position, eye.forward);
-            int n = Physics.SphereCastNonAlloc(ray, radius, s_Buffer, reach, ~(1 << LevelMetrics.CeilingLayer), QueryTriggerInteraction.Ignore);
-            if (n == s_Buffer.Length) s_Buffer = new RaycastHit[n * 2];
-            s_Hits.Clear();
-            for (int i = 0; i < n; i++) s_Hits.Add(s_Buffer[i]);
-            s_Hits.Sort((a, b) => a.distance.CompareTo(b.distance));
+            // one cast a frame for the same view: the hack target and the drawer under the crosshair ask the same question
+            var key = (Time.frameCount, ray.origin, ray.direction, reach, radius);
+            if (key != s_Cast || !Application.isPlaying) // (tests move things within one "frame")
+            {
+                s_Cast = key;
+                int n = Physics.SphereCastNonAlloc(ray, radius, s_Buffer, reach, ~(1 << LevelMetrics.CeilingLayer), QueryTriggerInteraction.Ignore);
+                if (n == s_Buffer.Length) s_Buffer = new RaycastHit[n * 2];
+                s_Hits.Clear();
+                for (int i = 0; i < n; i++) s_Hits.Add(s_Buffer[i]);
+                s_Hits.Sort(s_ByDistance);
+            }
             foreach (var h in s_Hits)
             {
+                if (h.collider == null) continue; // (destroyed since the cast, earlier this frame)
                 if (self != null && h.collider.transform.IsChildOf(self)) continue;
                 if (h.distance <= 0f && h.point == Vector3.zero) continue; // overlapping at the start: not something in view
                 hit = h;

@@ -33,8 +33,10 @@ namespace Stealth.Game
                 var to = corner ? new Vector3(b.xMax, y + 1.2f, b.yMax) : alongX ? new Vector3(b.xMax, y + 1.4f, b.center.y) : new Vector3(b.center.x, y + 1.4f, b.yMax);
                 LookFrom(from, to);
                 yield return new WaitForSeconds(2.5f); // (the budget re-sorts the lamps every 0.2 s; the picture settles)
-                int lit = Object.FindObjectsByType<Light>().Count(x => x.enabled && x.type == LightType.Point && x.cullingMask != 0 && x.shadows != LightShadows.None);
+                int lit = Object.FindObjectsByType<Light>().Count(x => x.enabled && x.type != LightType.Directional && x.range >= 4f && x.cullingMask != 0 && x.shadows != LightShadows.None);
                 Log($"lamps: room {r.Id} {r.Type} floor {r.Floor}, {r.Area:0} m2, {Mathf.Max(b.width, b.height):0} m long, {lit} shadowed lamps drawn");
+                var budget = Object.FindFirstObjectByType<LightBudget>();
+                if (budget != null) Log($"lamps: queue {budget.DescribeQueue(14)}");
                 yield return Shot($"room{r.Id}");
             }
         }

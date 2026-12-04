@@ -14,8 +14,12 @@ namespace Stealth.Level
     {
         /// <summary>Probes are taken only this near the camera, metres: farther lamps are not drawn (<see cref="LightBudget"/>), the picture would be dark.</summary>
         public const float Reach = 14f;
-        /// <summary>The room the camera stands in is taken again this often, seconds: doors, drawers and robots have moved.</summary>
-        public const float RefreshEvery = 12f;
+        /// <summary>
+        /// The room the camera stands in is taken again this often, seconds: doors, drawers and robots have moved. Each face
+        /// is a render of the house round it (~8 ms of main thread, 2026-12-04 scenario "spikes": at 12 s it was a quarter
+        /// of all long frames); a 128-pixel blurred picture does not show a moved drawer soon anyway.
+        /// </summary>
+        public const float RefreshEvery = 60f;
         /// <summary>A room's lamps changed by this share: its picture is stale.</summary>
         public const float Changed = 0.05f;
         /// <summary>The probe's eye above the room's floor, metres.</summary>
@@ -72,6 +76,12 @@ namespace Stealth.Level
 
         /// <summary>Whether a probe with a picture is on, <paramref name="distance"/> metres from the camera to its box (pure).</summary>
         public static bool Shown(float distance) => distance <= ShowWithin;
+
+        /// <summary>A probe on stays on this much farther than <see cref="ShowWithin"/>, metres: one at the edge no longer goes in and out of the pipeline's probe atlas (a long frame each time) as the camera walks.</summary>
+        public const float KeepWithin = 4f;
+
+        /// <summary>Whether a probe is used, held on a little longer once it is (<see cref="KeepWithin"/>).</summary>
+        public static bool Shown(float distance, bool on) => distance <= ShowWithin + (on ? KeepWithin : 0f);
 
         /// <summary>Seconds after a house is built before its rooms' pictures are taken (its lamps have come on).</summary>
         public const float PrimeAfter = 0.5f;

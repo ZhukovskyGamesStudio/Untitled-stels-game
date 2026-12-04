@@ -189,6 +189,43 @@ namespace Stealth.Level
         }
 
         /// <summary>
+        /// Development builds: names every renderer of the house (and the car, the players) that would draw pink — a
+        /// material slot whose material is gone (let go with content, never loaded) or whose shader is missing or not
+        /// supported — with the material it had. Once per house, after the styles went on.
+        /// </summary>
+        public static void AuditMissing()
+        {
+            int bad = 0;
+            foreach (var r in Object.FindObjectsByType<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var m = mats[i];
+                    string why = ReferenceEquals(m, null) ? null
+                        : m == null ? "material destroyed"
+                        : m.shader == null ? "no shader"
+                        : !m.shader.isSupported ? $"shader {m.shader.name} not supported"
+                        : m.shader.name == "Hidden/InternalErrorShader" ? "error shader" : null;
+                    if (why == null) continue;
+                    if (++bad <= 40)
+                    {
+                        string was = ReferenceEquals(m, null) ? "" : s_MatOriginal.TryGetValue(m, out var o) && o != null ? o.name : "?";
+                        Debug.LogWarning($"[Pink] {Path(r.transform)} slot {i}: {why} (original {was}, mesh {(r.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh != null ? f.sharedMesh.name : "-")})");
+                    }
+                }
+            }
+            Debug.Log($"[Pink] {bad} material slots would draw pink");
+        }
+
+        static string Path(Transform t)
+        {
+            string p = t.name;
+            for (int k = 0; k < 4 && t.parent != null; k++) { t = t.parent; p = t.name + "/" + p; }
+            return p;
+        }
+
+        /// <summary>
         /// The same a piece of the frame at a time (<see cref="FrameBudget"/>): the house put up on the drive — dressing
         /// every renderer, the style's architecture and the merge of the furniture were one long frame at its end.
         /// </summary>
@@ -591,8 +628,9 @@ namespace Stealth.Level
             for (int i = 0; i < mats.Length; i++)
             {
                 var m = mats[i];
-                if (m == null) continue;
-                var original = s_MatOriginal.TryGetValue(m, out var o) ? o : m;
+                // (a material let go with the house before reads as null, but its original is still known: dressed anew)
+                if (m == null && (ReferenceEquals(m, null) || !s_MatOriginal.TryGetValue(m, out var lost) || lost == null)) continue;
+                var original = s_MatOriginal.TryGetValue(m, out var o) && o != null ? o : m;
                 if (RobotMade(original)) continue; // the robots' own make (the charging room): the same in every style
                 var target = s_MatVariants[f].TryGetValue(original, out var v) ? v : original;
                 if (surfaces != null && surfaces.TryGet(model, original, out var surface))
@@ -766,6 +804,12 @@ namespace Stealth.Level
             s.minimumSmoothness.Override(0.2f);
             s.smoothnessFadeStart.Override(0.45f);
             s.reflectSky.Override(false);
+            // A ray passing behind something near (a car's door frame, a window's mullion) took it for a hit and painted it on
+            // what lies far behind — seen through glass, the street and the tunnel gate got blotches (2026-12-04 play): a
+            // thinner hit shell than the profile's 0.01 (the hierarchical trace reads only this one; ray length and the fine
+            // thickness are the linear march's). (Tracing after the opaques instead blends the reflection over the whole
+            // pixel, no Fresnel: every satin floor a mirror — the feature stays before them, feeding the Surface shader.)
+            s.objectThickness.Override(0.004f);
 #endif
         }
 

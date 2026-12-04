@@ -63,6 +63,43 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>
+        /// 2026-12-04 play: a short bent piece of a library wall stood bare cream between panelled ones — probing the plan in
+        /// front of it found the pocket behind the bend, not the room. Every wall face knows the room it looks into, and it is
+        /// the room in front of it wherever a probe finds one.
+        /// </summary>
+        [Test]
+        public void EveryWallFaceKnowsTheRoomItLooksInto()
+        {
+            var shell = Shell(out var layout);
+            int probed = 0;
+            bool OverVoid(WallFace f)
+            {
+                var mid = f.At(f.Length / 2f);
+                for (float d = 0.25f; d <= 0.8f; d += 0.25f)
+                {
+                    var c = HousePlan.CellOf(new Vector2(mid.x + f.Normal.x * d, mid.z + f.Normal.z * d));
+                    if (layout.Plan.KindAt(f.Floor, c.x, c.y) == CellKind.Void) return true;
+                }
+                return false;
+            }
+            foreach (var f in shell.Walls)
+            {
+                if (OverVoid(f)) { Assert.Less(f.Room, 0, "over an atrium's void a face has no room on its storey"); continue; }
+                Assert.GreaterOrEqual(f.Room, 0, $"a face at {f.At(f.Length / 2f)} (floor {f.Floor}, facing {f.Normal}) knows no room");
+                var front = layout.Plan.RoomAt(f.At(f.Length / 2f) + f.Normal * 0.4f + Vector3.up * 0.5f);
+                if (front == null) continue;
+                probed++;
+                Assert.AreEqual(front.Id, f.Room, $"the face at {f.At(f.Length / 2f)} looks into room {front.Id}");
+            }
+            Assert.Greater(probed, shell.Walls.Count / 2);
+            foreach (var p in shell.Posts)
+            {
+                var front = layout.Plan.RoomAt(p.At(p.Length / 2f) + p.Normal * 0.3f + Vector3.up * 0.5f);
+                if (front != null) Assert.AreEqual(front.Id, p.Room, $"the post face at {p.At(0f)} looks into room {front.Id}");
+            }
+        }
+
         [Test]
         public void OuterWallsRunUpToTheNextFloor()
         {

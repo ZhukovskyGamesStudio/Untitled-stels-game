@@ -171,6 +171,7 @@ namespace Stealth.EditorTools
                 m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
                 m.SetFloat("_ZWrite", 0f);
                 m.renderQueue = (int)RenderQueue.Transparent;
+                NoScreenReflections(m); // (see-through: nothing of it in the screen's depth and normals)
             }
             m.SetShaderPassEnabled("ShadowCaster", false);
             EditorUtility.SetDirty(m);
@@ -204,6 +205,7 @@ namespace Stealth.EditorTools
             m.SetFloat("_ZWrite", 0f);
             m.renderQueue = (int)RenderQueue.Transparent;
             m.SetShaderPassEnabled("ShadowCaster", false);
+            NoScreenReflections(m); // (glass: the screen reflection of what stands behind it is not its own)
         }
 
         static void SetPixel(Material m, string id, Color tint, float smoothness = 0.08f)
@@ -314,7 +316,7 @@ namespace Stealth.EditorTools
             screen.SetFloat("_Smoothness", 0.85f);
             screen.EnableKeyword("_EMISSION");
             screen.SetColor("_EmissionColor", new Color(0.25f, 1f, 0.75f) * 0.36f); // decor: a faint glow, never drawing the eye
-            screen.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+            screen.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmission | MaterialGlobalIlluminationFlags.RealtimeDirectEmission; // (URP 17.7: _EMISSION follows RealtimeDirectEmission)
             EditorUtility.SetDirty(screen);
             s_Kit["Dr_Screen"] = screen;
             // decay decals (soft transparent stains) and posters (torn paper: alpha clipped)
@@ -333,7 +335,7 @@ namespace Stealth.EditorTools
                 m.EnableKeyword("_EMISSION");
                 m.SetTexture("_EmissionMap", Tex($"{DerelictDecals}/{image}.png"));
                 m.SetColor("_EmissionColor", Color.white * glow);
-                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmission | MaterialGlobalIlluminationFlags.RealtimeDirectEmission; // (URP 17.7: _EMISSION follows RealtimeDirectEmission)
                 EditorUtility.SetDirty(m);
                 s_Kit[name] = m;
                 return m;

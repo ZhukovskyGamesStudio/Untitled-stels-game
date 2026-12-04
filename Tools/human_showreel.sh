@@ -3,7 +3,7 @@
 # with ffmpeg — Logs/showreel/<who>/<clip>.mp4 and all of them one after another in Logs/showreel/<who>.mp4.
 # WHO=sysadmin — the person; ONLY=ladder_side,own_tool — these clips; STILL=1 — three frames of every clip, no films.
 P="$(cd "$(dirname "$0")/.." && pwd -W 2>/dev/null || pwd)"
-UNITY="${UNITY:-/d/Apps/Unity/Hub/Editor/6000.6.0f1/Editor/Unity.exe}"
+UNITY="${UNITY:-/d/Apps/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe}"
 WHO="${WHO:-sysadmin}"
 WHO="$WHO" ONLY="$ONLY" STILL="$STILL" "$UNITY" -batchmode -projectPath "$P" -executeMethod Stealth.EditorTools.HumanShowreel.Batch -logFile "$P/Logs/showreel.log"
 code=$?

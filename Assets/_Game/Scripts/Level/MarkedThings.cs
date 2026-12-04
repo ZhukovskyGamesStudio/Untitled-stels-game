@@ -120,6 +120,7 @@ namespace Stealth.Level
                 r.gameObject.layer = XrayLayer;
             }
             s_Marked[thing] = list;
+            ShadowRests.StirAll(); // (a marked part stays out of the shadow cache's layer)
         }
 
         static void Unmark(Component thing)
@@ -128,6 +129,7 @@ namespace Stealth.Level
             foreach (var (r, layer) in list)
                 if (r != null) r.gameObject.layer = layer;
             s_Marked.Remove(thing);
+            ShadowRests.StirAll(); // (a part that woke while marked gets its own layer back)
         }
 
         /// <summary>A new house: nothing is marked any more (its things are gone with the old one).</summary>

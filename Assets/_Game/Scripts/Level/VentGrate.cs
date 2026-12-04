@@ -101,7 +101,11 @@ namespace Stealth.Level
             if (Lid == null) return;
             if (m_Open.Step(open, Time.deltaTime, 1f / 3f) == OpenMove.StartedOpening) // its lid swings down: every peer hears it
                 Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.GrilleOff : null, transform.position, 0.8f, Audio.Sfx.Group.Items);
+            if (m_Open.Value == m_LidShown) return; // (at rest: no transform write — a moved transform is work for the renderer)
+            m_LidShown = m_Open.Value;
             Lid.localRotation = Quaternion.Euler(m_Open.Value * 85f, 0f, 0f);
         }
+
+        float m_LidShown = -1f;
     }
 }

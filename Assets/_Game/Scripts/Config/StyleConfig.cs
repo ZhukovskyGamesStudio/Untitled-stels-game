@@ -67,6 +67,10 @@ namespace Stealth.Configs
         public Stealth.Level.ShapeLibrary Shapes;
         [Tooltip("Draws a merged mesh of the house (style architecture, furniture): MeshFilter + MeshRenderer, nothing else")]
         public GameObject Batch;
+        [Tooltip("Draws the merged houses' shadow meshes (MeshBatcher.BakeShadows): a plain solid material, both faces; null = every merged mesh casts its own shadows, a draw per material")]
+        public Material ShadowCaster;
+        [Tooltip("The same casting by both faces (what casts TwoSided: walls of a single quad)")]
+        public Material ShadowCasterTwoSided;
         [Tooltip("The players as rigged humans, one per department (PlayerLooks.Department; Tools/Blender/human.py): shown in every style that has no rigged human of its own (StyleGeometry.PlayerRig)")]
         public GameObject[] PlayerHumans = new GameObject[0];
         [Tooltip("Items the rigged humans can wear (Prefabs/Player/Wear/<who>/<item>, Tools/Blender/human.py item=…): every item made for every person's build")]

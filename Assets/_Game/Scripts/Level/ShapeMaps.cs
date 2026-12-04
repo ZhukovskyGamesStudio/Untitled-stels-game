@@ -57,7 +57,8 @@ namespace Stealth.Level
             {
                 if (!had) return;
                 s_Slices.Remove(r);
-                for (int i = 0; i < entry.materials; i++) r.SetPropertyBlock(null, i);
+                if (!SetUserValue(r, 0u))
+                    for (int i = 0; i < entry.materials; i++) r.SetPropertyBlock(null, i);
                 return;
             }
             library.Bind();
@@ -79,9 +80,30 @@ namespace Stealth.Level
         /// <summary>A mesh merged of many models: its vertices name each model's maps, and its renderer says that they do.</summary>
         public static void MarkMerged(Renderer r)
         {
+            if (SetUserValue(r, Pack(0, 1, true))) return;
             r.GetPropertyBlock(s_Block);
             s_Block.SetFloat(InVerticesId, 1f);
             r.SetPropertyBlock(s_Block);
+        }
+
+        /// <summary>
+        /// The renderer's own number for the shader (2026-12-01, <c>unity_RendererUserValue</c>; Stealth/Surface reads it in
+        /// SurfaceVertex): bits 0–15 the slot + 1 (0: none), 16–17 the UV set, 18 merged. A property block took the renderer
+        /// out of the SRP Batcher — every model with maps and every merged mesh was a draw set up on its own (≈700–1000
+        /// set-pass calls a frame) — the renderer's value does not. 0: nothing from the renderer (the material's own).
+        /// </summary>
+        public static uint Pack(int slotPlusOne, int channel, bool merged) =>
+            (uint)Mathf.Clamp(slotPlusOne, 0, 0xFFFF) | (uint)(Mathf.Clamp(channel, 0, 3) << 16) | (merged ? 1u << 18 : 0u);
+
+        /// <summary>Sets the renderer's value (false: a renderer that has none — the caller uses blocks).</summary>
+        static bool SetUserValue(Renderer r, uint v)
+        {
+            switch (r)
+            {
+                case MeshRenderer m: m.SetShaderUserValue(v); return true;
+                case SkinnedMeshRenderer s: s.SetShaderUserValue(v); return true;
+                default: return false;
+            }
         }
 
         /// <summary>Every renderer under a root (the tools that show a prop without the game's styles).</summary>
@@ -97,6 +119,12 @@ namespace Stealth.Level
         /// </summary>
         static int Write(Renderer r, int slice, int channel, int before)
         {
+            if (SetUserValue(r, Pack(ShapeLibrary.SlotFor(slice) + 1, channel, false)))
+            {
+                // (a block of ours from before — set when the slice lived there — would take it out of the batcher still)
+                for (int i = 0; i < before; i++) r.SetPropertyBlock(null, i);
+                return 0;
+            }
             r.GetSharedMaterials(s_Materials);
             int count = s_Materials.Count;
             for (int i = 0; i < Mathf.Max(count, before); i++)

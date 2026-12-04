@@ -88,7 +88,7 @@ namespace Stealth.Tests
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 if (!path.EndsWith(".mat")) continue; // (inside an imported model: the importer's, not ours to switch)
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-                if (!MaterialGloss.Lit(m) || m.name == "CarGlass") continue;
+                if (!MaterialGloss.Lit(m) || m.name is "CarGlass" or "ClinicDoorBaked") continue; // (their own: AssetBuilder.s_OwnMirror)
                 var (smoothness, metal) = MaterialGloss.Of(m);
                 bool should = RoomProbes.Mirrors(smoothness, metal);
                 // (a material right at the line may read a hair differently on another graphics card)

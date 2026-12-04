@@ -40,7 +40,6 @@ namespace Stealth.Level
         /// <summary>The room it lights (its id in the plan; −1: none).</summary>
         public int Room => m_Room;
         bool m_Dark;
-        MaterialPropertyBlock m_Block, m_GlowBlock;
 
         /// <summary>Every ceiling lamp that stands in the world (the room fill sums them: RoomFillField).</summary>
         public static readonly System.Collections.Generic.List<RoomLight> All = new();
@@ -61,6 +60,9 @@ namespace Stealth.Level
         public void Init(Color color, float intensity, bool flicker, float seed, int room, bool dark, Color litColor, float litIntensity)
         {
             m_Light = Lamp != null ? Lamp : GetComponentInChildren<Light>();
+            Shape();
+            // the static shadows come from the cache (ShadowCache): the lamp draws only what moves into its own
+            if (m_Light != null && ShadowCache.Enabled) m_Light.cullingMask &= ~(1 << ShadowCache.Layer);
             m_BaseColor = color;
             m_BaseIntensity = intensity;
             m_Room = room;
@@ -73,6 +75,75 @@ namespace Stealth.Level
             Apply(color, intensity);
         }
 
+        /// <summary>What of the lamp's light the room's fill counts: 1 / its boost in a tall room (the floor gets what a low room's does).</summary>
+        float m_FillScale = 1f;
+
+        /// <summary>
+        /// A lamp under the top ceiling of a room several storeys high (<see cref="RoomLighting.TallRoom"/>): it reaches
+        /// <paramref name="extraRange"/> further down; its intensity is already <paramref name="boost"/> times a low room's, which
+        /// the fill (<see cref="Output"/>) does not count.
+        /// </summary>
+        public void Tall(float extraRange, float boost)
+        {
+            if (m_Light != null)
+            {
+                m_Light.range += extraRange;
+                // a spot down, whatever the style's lamps are: its brightened light goes to the floor storeys below, not
+                // sideways onto the galleries open to the void (robots read that light) or up the atrium's top walls
+                if (!m_Spot)
+                {
+                    m_Spot = true;
+                    m_Light.type = LightType.Spot;
+                    m_Light.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    m_Light.cookie = null;
+                    m_Light.shadowBias = SpotBias;
+                    m_Light.shadowNormalBias = SpotNormalBias;
+                }
+                m_Light.spotAngle = TallCone;
+                m_Light.innerSpotAngle = TallCone * 0.5f;
+                // the prefab's shadow anchor sits above the lamp, outside a spot's cone: with nothing live in the cone the
+                // pipeline makes no shadow slice and the cache has nothing to paste into — the brightened lamp lit through
+                // the gallery slabs. Such lamps draw the static casters live (a few per atrium house).
+                m_Light.cullingMask |= 1 << ShadowCache.Layer;
+            }
+            m_FillScale = 1f / Mathf.Max(1f, boost);
+            Output *= m_FillScale;
+        }
+
+        /// <summary>The cone of a tall room's lamp (<see cref="Tall"/>), full angle in degrees: wide, the whole floor below.</summary>
+        public const float TallCone = 130f;
+
+        /// <summary>The shadow bias of a spot (AssetBuilder.ShadowedLight's for spots).</summary>
+        const float SpotBias = 0.03f, SpotNormalBias = 0.2f;
+
+        /// <summary>A spot shining down (<see cref="IlluminationSettings.RoomLampCone"/>), not the prefab's point light.</summary>
+        bool m_Spot;
+
+        /// <summary>
+        /// The lamp's shape (2026-12-01): a spot straight down — one shadow map, where the point light rendered six, the
+        /// upward one for nothing (its cookie lets no light up) — unless the cone is 0 or -pointlamps asks for the point light.
+        /// </summary>
+        void Shape()
+        {
+            if (m_Light == null) return;
+            var s = Stealth.Configs.Tuning.Perception.Illumination;
+            m_Spot = s.RoomLampCone > 0f && !DevFlags.PointLamps;
+            if (!m_Spot) return;
+            m_Light.type = LightType.Spot;
+            m_Light.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // (straight down)
+            m_Light.spotAngle = s.RoomLampCone;
+            m_Light.innerSpotAngle = Mathf.Min(s.RoomLampInner, s.RoomLampCone);
+            m_Light.cookie = null; // (the cube cookies are a point light's: a spot down sends nothing up anyway)
+            m_Light.shadowBias = SpotBias; // (a point light's bias on a spot: shadows float off what casts them)
+            m_Light.shadowNormalBias = SpotNormalBias;
+        }
+
+        /// <summary>How long a steady lamp goes without applying its look again.</summary>
+        const float SteadyRecheck = 1f;
+        bool m_Steady;
+        (bool, float, float, float) m_SteadyKey;
+        float m_SteadyUntil;
+
         void Update()
         {
             if (m_Light == null) return;
@@ -80,11 +151,23 @@ namespace Stealth.Level
             var gm = GameManager.Instance;
             bool alarm = gm != null && gm.AlarmActive;
             bool switched = m_Room >= 0 && World.IsOpened(OpenKeys.Lights(m_Room));
+            // A steady lamp (no flicker, no alarm) whose switch and style look are as last frame has nothing to change
+            // (2026-12-02: ~300 lamps rewrote their light every frame). Once in a while it applies anyway, in case the style
+            // dressed its panels in another material since.
+            if (!Flicker && !alarm)
+            {
+                var key = (switched, LightSource.GlowScale, LightSource.CeilingGlow, LightSource.LampPool);
+                if (m_Steady && key == m_SteadyKey && Time.time < m_SteadyUntil) return;
+                m_Steady = true;
+                m_SteadyKey = key;
+                m_SteadyUntil = Time.time + SteadyRecheck * (1f + Mathf.Repeat(Seed, 1f)); // (spread: not all on one frame)
+            }
+            else m_Steady = false;
             var own = switched ? m_LitColor : m_BaseColor;
             float ownIntensity = !switched ? m_BaseIntensity : LightMath.SwitchedOn(m_Dark, true) ? m_LitIntensity : 0f;
             var color = alarm ? Color.Lerp(own, AlarmColor, 0.8f) : own;
             float baseIntensity = alarm ? Mathf.Max(ownIntensity, LightMath.AlarmIntensity) : ownIntensity; // alarm lights even dark rooms
-            Output = color.linear * (baseIntensity * (alarm ? 0.7f : 1f));
+            Output = color.linear * (baseIntensity * (alarm ? 0.7f : 1f) * m_FillScale);
             Apply(color, baseIntensity * k * (alarm ? 0.7f + 0.3f * Mathf.Sin(Time.time * 6f) : 1f));
         }
 
@@ -94,43 +177,42 @@ namespace Stealth.Level
             m_Light.intensity = intensity;
             m_Light.enabled = intensity > 0.001f;
             if (Panels == null || Panels.Length == 0) return;
-            // The panel glows with the lamp (property block: the shared material stays untouched).
+            // The panel glows with the lamp: a shared copy of its material per step of glow (GlowMaterials — a property
+            // block took every lamp's panels, cores and halo out of the SRP Batcher).
             float lit = Mathf.Clamp01(intensity / LightMath.RoomIntensity);
             float glow = lit * LightSource.GlowScale; // the style's look of the diffusers
             float soft = lit * LightSource.CeilingGlow;
-            bool pooled = LightSource.LampPool > 0f && PoolCookie != null;
-            var cookie = pooled ? PoolCookie : LightSource.CeilingGlow > 0f && SoftCookie != null ? SoftCookie : Cookie;
+            bool pooled = !m_Spot && LightSource.LampPool > 0f && PoolCookie != null;
+            var cookie = m_Spot ? null : pooled ? PoolCookie : LightSource.CeilingGlow > 0f && SoftCookie != null ? SoftCookie : Cookie;
             if (cookie != null && m_Light.cookie != cookie) m_Light.cookie = cookie;
             // a pooled lamp looks brighter under itself by what its cookie takes from the sides (the eye's only: robots read
             // the lamp as the game set it)
             if (m_Source == null) m_Source = m_Light.GetComponent<LightSource>();
             if (m_Source != null) m_Source.VisualShare = pooled ? Mathf.Lerp(1f, LightMath.PoolBoost, Mathf.Clamp01(LightSource.LampPool)) : 1f;
-            if (Mathf.Abs(glow - m_LastGlow) < 0.02f && Mathf.Abs(soft - m_LastSoft) < 0.02f && color == m_LastColor) return;
+            // (and again when the style has dressed the panels in another material since: that one is the base now)
+            bool dressed = Panels[0] == null || GlowMaterials.Shows(Panels[0]);
+            if (dressed && Mathf.Abs(glow - m_LastGlow) < 0.02f && Mathf.Abs(soft - m_LastSoft) < 0.02f && color == m_LastColor) return;
             m_LastGlow = glow;
             m_LastSoft = soft;
             m_LastColor = color;
-            m_Block ??= new MaterialPropertyBlock();
-            m_Block.SetColor(EmissionId, color * (LightMath.PanelGlow * glow));
-            foreach (var p in Panels) if (p != null) p.SetPropertyBlock(m_Block);
+            Vector4 panel = color * (LightMath.PanelGlow * glow);
+            foreach (var p in Panels) GlowMaterials.Show(p, EmissionId, panel, false);
             // the soft look: the diffusers' hot middle and the light on the ceiling round the fixture (linear values, as
-            // vectors: a property block's colours are taken as sRGB)
+            // vectors: a colour set on a material is taken as sRGB)
             bool show = soft > 0.01f;
             var linear = color.linear;
-            m_GlowBlock ??= new MaterialPropertyBlock();
             if (Cores != null)
                 foreach (var c in Cores)
                 {
                     if (c == null) continue;
                     if (c.enabled != show) c.enabled = show;
                     if (!show) continue;
-                    m_GlowBlock.SetVector(BaseColorId, LightMath.Glow(linear, LightMath.CoreGlow * soft));
-                    c.SetPropertyBlock(m_GlowBlock);
+                    GlowMaterials.Show(c, BaseColorId, LightMath.Glow(linear, LightMath.CoreGlow * soft), true);
                 }
             if (Halo == null) return;
             if (Halo.enabled != show) Halo.enabled = show;
             if (!show) return;
-            m_GlowBlock.SetVector(BaseColorId, LightMath.Glow(linear, LightMath.HaloGlow * soft));
-            Halo.SetPropertyBlock(m_GlowBlock);
+            GlowMaterials.Show(Halo, BaseColorId, LightMath.Glow(linear, LightMath.HaloGlow * soft), true);
         }
     }
 

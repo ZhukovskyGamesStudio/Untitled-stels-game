@@ -28,16 +28,31 @@ namespace Stealth.EditorTools
             var roots = AssetDatabase.FindAssets("t:ScriptableObject", new[] { GameContent.CatalogueFolder })
                 .Select(AssetDatabase.GUIDToAssetPath).Where(p => p.EndsWith(".asset")).OrderBy(p => p).ToArray();
             if (roots.Length == 0) { Debug.LogWarning("[Content] no catalogues: nothing to build"); return true; }
+            // The content build keeps compiled shaders in its own cache, keyed by the shader's own text: after an engine
+            // or render-pipeline upgrade it went on shipping a compile from the first days of the upgrade (6.7: the
+            // Stealth/Surface DepthNormals pass with every variant stripped — furniture missing from the depth texture,
+            // see-through under TAA and the screen-space passes). A new engine or pipeline starts from a clean cache.
+            string stamp = BuildStamp(), stampPath = OutputPath + "Stamp.txt"; // (beside the content, not in it: the player ships the folder)
+            bool clean = !File.Exists(stampPath) || File.ReadAllText(stampPath) != stamp || !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("CLEANCONTENT"));
             var report = BuildPipeline.BuildContentDirectory(new BuildContentDirectoryParameters
             {
                 name = "USG",
                 outputPath = OutputPath,
                 rootAssetPaths = roots,
-                options = BuildContentOptions.UseArchive,
+                options = BuildContentOptions.UseArchive | (clean ? BuildContentOptions.CleanBuildCache : BuildContentOptions.None),
             });
             bool ok = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
-            Debug.Log($"[Content] build: {report.summary.result}, {roots.Length} catalogues, {report.summary.totalErrors} errors, {report.summary.totalSize / (1024 * 1024)} MB → {OutputPath}");
+            if (ok) File.WriteAllText(stampPath, stamp);
+            Debug.Log($"[Content] build: {report.summary.result}{(clean ? " (clean cache)" : "")}, {roots.Length} catalogues, {report.summary.totalErrors} errors, {report.summary.totalSize / (1024 * 1024)} MB → {OutputPath}");
             return ok;
+        }
+
+        /// <summary>What the content's compiled shaders depend on beyond their own text: the engine and the render pipeline.</summary>
+        static string BuildStamp()
+        {
+            var urp = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset).Assembly);
+            var core = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(UnityEngine.Rendering.CoreUtils).Assembly);
+            return $"{Application.unityVersion} urp {urp?.version} core {core?.version}";
         }
 
         /// <summary>The catalogues the builder owns, made if missing (the probe of the pipeline: one model's normals).</summary>

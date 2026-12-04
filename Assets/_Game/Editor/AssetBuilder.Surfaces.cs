@@ -203,7 +203,7 @@ namespace Stealth.EditorTools
             ["ServerRack/AccentCable"] = ("plastic", "2F6DB5"), ["ServerRack/AccentBundle"] = ("plastic_rough", "44464A"), ["ServerRack/AccentKick"] = ("plastic_rough", "2A2B2E"),
             ["HandDryer/AccentBack"] = ("plastic_rough", "5A5C60"), ["HandDryer/AccentNozzle"] = ("steel", "C8CCCF"), ["HandDryer/AccentGlass"] = ("ceramic", "1B1D20"),
             // misc (misc_designed.py): a lab bench with an epoxy top and its instruments; a sit-stand desk; a vinyl bean bag
-            ["ClinicBench/BodyFront"] = ("laminate", "C4CDD1"), ["ClinicBench/AccentTop"] = ("plastic", "2B2E31"), ["ClinicBench/AccentKick"] = ("plastic_rough", "303236"),
+            ["ClinicBench/BodyFront"] = ("laminate", "C4CDD1"), ["ClinicBench/BodyDrawer"] = ("laminate", "C4CDD1"), ["ClinicBench/BodyDoor"] = ("laminate", "C4CDD1"), ["ClinicBench/AccentTop"] = ("plastic", "2B2E31"), ["ClinicBench/AccentKick"] = ("plastic_rough", "303236"),
             ["ClinicBench/AccentFrame"] = ("powdercoat", "3B3F43"), ["ClinicBench/AccentDuct"] = ("powdercoat", "B8BCBE"), ["ClinicBench/Trim"] = ("steel", "B6BABC"),
             ["ClinicBench/AccentBottle"] = ("ceramic", "7A4A20"), ["ClinicBench/AccentCap"] = ("plastic", "2A5FA8"), ["ClinicBench/AccentDevice"] = ("plastic", "E4E2DA"),
             ["ClinicBench/AccentOptic"] = ("plastic", "25272A"),

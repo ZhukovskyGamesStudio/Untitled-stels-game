@@ -58,7 +58,7 @@ namespace Stealth.EditorTools
                 mat.SetColor("_EmissionColor", emission.Value);
                 // Not "None": URP's material validation reads None as "emission is black" and switches _EMISSION off on import —
                 // nothing ever glowed. Baked-emissive keeps the keyword (there is no lightmap baking, so it costs nothing).
-                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmission | MaterialGlobalIlluminationFlags.RealtimeDirectEmission; // (URP 17.7: _EMISSION follows RealtimeDirectEmission)
                 mat.EnableKeyword("_EMISSION");
             }
             else
@@ -86,7 +86,24 @@ namespace Stealth.EditorTools
             mat.SetOverrideTag("RenderType", "Transparent");
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            NoScreenReflections(mat);
             EditorUtility.SetDirty(mat);
+        }
+
+        /// <summary>
+        /// A see-through material stays out of the screen-space effects (2026-12-04: blotches on what one sees through car and
+        /// house windows). It does not draw into the depth-normals prepass — there it stood in for the surface behind it, and
+        /// SSR, SSAO and the bounce lit that surface as if it were glass — and it does not take SSR: at its pixel the SSR
+        /// picture is the reflection of what lies behind it. URP's material editor sets both for transparents (BaseShaderGUI:
+        /// UpdateScreenSpaceReflection*); a material made in code kept the defaults.
+        /// </summary>
+        internal static void NoScreenReflections(Material mat)
+        {
+            if (mat.HasProperty("_ScreenSpaceReflections")) mat.SetFloat("_ScreenSpaceReflections", 0f);
+            if (mat.HasProperty("_ScreenSpaceReflectionsContributeTransparent")) mat.SetFloat("_ScreenSpaceReflectionsContributeTransparent", 0f);
+            mat.EnableKeyword("_SCREENSPACEREFLECTIONS_OFF");
+            mat.SetShaderPassEnabled("DepthNormals", false);
+            mat.SetShaderPassEnabled("DepthNormalsOnly", false);
         }
 
         /// <summary>Lit glass you see through (balustrades): transparent, alpha-blended, both sides, no depth write.</summary>
@@ -103,6 +120,7 @@ namespace Stealth.EditorTools
             mat.SetOverrideTag("RenderType", "Transparent");
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            NoScreenReflections(mat);
             EditorUtility.SetDirty(mat);
         }
 

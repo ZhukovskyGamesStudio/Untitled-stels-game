@@ -40,6 +40,7 @@ namespace Stealth.Game
             int rooms = 0;
             float started = Time.realtimeSinceStartup;
             profile.Begin();
+            Stealth.Level.FrameEvents.ClearTotals();
             while (left.Count > 0 && rooms < 30)
             {
                 var r = left.OrderBy(x => (x.Center - at).sqrMagnitude + Mathf.Abs(x.Center.y - at.y) * 50f).First();
@@ -71,6 +72,7 @@ namespace Stealth.Game
             }
             Log($"spikes: {rooms} rooms in {Time.realtimeSinceStartup - started:0} s; {profile.Summary()}");
             Log($"spikes: {profile.Spread()}");
+            Log($"spikes: events {Stealth.Level.FrameEvents.Totals()}");
             Log($"spikes: {profile.Spikes.Count} frames over {profile.SpikeMs:0} ms");
             foreach (var s in profile.Spikes) Log("spike " + s);
             foreach (var line in profile.Top(25)) Log("spikes top: " + line);

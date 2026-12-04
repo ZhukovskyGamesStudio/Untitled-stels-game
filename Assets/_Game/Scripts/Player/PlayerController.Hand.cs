@@ -39,7 +39,7 @@ namespace Stealth.Player
         {
             if (!Controls.Pressed(GameAction.UseHand) || CursorMode || Downed) return;
             // the tablet opens and closes its map on this peer only
-            var inv = GetComponent<PlayerInventory>();
+            var inv = Inventory;
             if (inv != null && inv.Holds(Items.ItemCatalog.Tablet)) { TabletOpen = !TabletOpen; return; }
             // the stunner: every robot and camera of the house freezes (the server takes it out of the hand)
             if (inv != null && inv.Holds(Items.ItemCatalog.Stun)) { Link.SendGadget(); return; }
@@ -100,7 +100,7 @@ namespace Stealth.Player
         /// </summary>
         public void UseHandServer()
         {
-            var inv = GetComponent<PlayerInventory>();
+            var inv = Inventory;
             int hand = inv.HandIndex();
             if (Downed || hand < 0) return;
             var e = inv.Items[hand];
@@ -119,7 +119,7 @@ namespace Stealth.Player
         void UpdateFlashlightServer(float dt)
         {
             if (!FlashlightOn) { m_Drain = 0f; return; }
-            var inv = GetComponent<PlayerInventory>();
+            var inv = Inventory;
             int hand = inv.HandIndex();
             if (Downed || InHatch || hand < 0 || inv.Items[hand].Shape != Items.ItemCatalog.Flashlight || inv.Items[hand].Color == 0)
             {
@@ -203,7 +203,7 @@ namespace Stealth.Player
         {
             if (HeldThing == null || Visuals == null) return;
             var anchor = HeldThing.transform.parent != null ? HeldThing.transform.parent.gameObject : HeldThing.gameObject;
-            var inv = GetComponent<PlayerInventory>();
+            var inv = Inventory;
             int hand = inv != null ? inv.HandIndex() : -1;
             int shape = -1, color = 0;
             if (hand >= 0 && !Downed && !InHatch && UsingTerminal == null && SeatIndex < 0 && Pose != BodyPose.Ladder && !Netted)
@@ -353,7 +353,7 @@ namespace Stealth.Player
             UpdateHeldThing();
             if (HeldMap != null)
             {
-                var inv = GetComponent<PlayerInventory>();
+                var inv = Inventory;
                 int hand = inv != null ? inv.HandIndex() : -1;
                 bool show = hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.ShelterMap && !Downed && !InHatch && UsingTerminal == null;
                 if (HeldMap.activeSelf != show) HeldMap.SetActive(show);
@@ -362,7 +362,7 @@ namespace Stealth.Player
             }
             if (ViewFlashlight != null)
             {
-                var inv = GetComponent<PlayerInventory>();
+                var inv = Inventory;
                 int hand = inv != null ? inv.HandIndex() : -1;
                 bool show = IsOwner && !TorchByGrip && hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.Flashlight && !Downed && !InHatch && UsingTerminal == null
                             && Pose != BodyPose.Ladder && !Netted;

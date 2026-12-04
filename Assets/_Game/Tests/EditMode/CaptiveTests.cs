@@ -140,7 +140,14 @@ namespace Stealth.Tests
         {
             Assert.AreEqual("hud.out_cold", DownedRules.Key(CaptiveKind.None));
             foreach (CaptiveKind k in System.Enum.GetValues(typeof(CaptiveKind)))
+            {
                 Assert.IsTrue(Loc.Has(DownedRules.Key(k)), $"{k}: {DownedRules.Key(k)} has its text");
+                Assert.IsTrue(Loc.Has(DownedRules.Key(k, true)), $"{k} alone: {DownedRules.Key(k, true)} has its text");
+            }
+            // alone, nobody comes: a prison does not say to wait for the team (2026-12-04 play)
+            Assert.AreEqual("hud.prison.solo", DownedRules.Key(CaptiveKind.Prison, true));
+            Assert.AreEqual("hud.prison", DownedRules.Key(CaptiveKind.Prison, false));
+            Assert.AreEqual("hud.carried", DownedRules.Key(CaptiveKind.Carried, true));
         }
     }
 }

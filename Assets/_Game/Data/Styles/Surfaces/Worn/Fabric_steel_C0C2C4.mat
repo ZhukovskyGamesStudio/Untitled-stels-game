@@ -113,6 +113,8 @@ Material:
     - _Dust: 0
     - _EdgePolish: 0
     - _EdgeWear: 0.57
+    - _EmissionIntensity: 1
+    - _EmissionIntensityUnit: 0
     - _EnvironmentReflections: 1
     - _Finish: 0
     - _FloorDirt: 0.95
@@ -124,6 +126,7 @@ Material:
     - _OcclusionStrength: 1
     - _Parallax: 0.005
     - _QueueOffset: 0
+    - _ReceiveFog: 1
     - _ReceiveShadows: 1
     - _Relief: 1.2
     - _ReliefTile: 1.6
@@ -146,6 +149,7 @@ Material:
     - _Stains: 0.61
     - _Streaks: 0.6
     - _Surface: 0
+    - _UseEmissionIntensity: 0
     - _WallBand: 0
     - _WearMetal: 0.8
     - _WearSmooth: 0.7
@@ -154,10 +158,11 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.7057299, g: 0.7097089, b: 0.71368796, a: 1}
+    - _BaseColor: {r: 0.7057299, g: 0.709709, b: 0.71368796, a: 1}
     - _Color: {r: 0.34999996, g: 0.24999997, b: 0.45, a: 1}
     - _DirtColor: {r: 0.27, g: 0.24, b: 0.2, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _EmissionColorLDR: {r: 1, g: 1, b: 1, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
     - _WearColor: {r: 0.6609285, g: 0.6592202, b: 0.653112, a: 1}
   m_BuildTextureStacks: []

@@ -7,7 +7,7 @@ AnimationClip:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: HumanCup
-  serializedVersion: 8
+  serializedVersion: 10
   m_Legacy: 0
   m_Compressed: 0
   m_UseHighQualityCurve: 1
@@ -413,7 +413,7 @@ AnimationClip:
       m_Curve:
       - serializedVersion: 3
         time: 0
-        value: 0.0100000035
+        value: 0.010000005
         inSlope: 0
         outSlope: 0
         tangentMode: 0
@@ -422,7 +422,7 @@ AnimationClip:
         outWeight: 0
       - serializedVersion: 3
         time: 1
-        value: 0.0100000035
+        value: 0.010000005
         inSlope: 0
         outSlope: 0
         tangentMode: 0
@@ -618,6 +618,7 @@ AnimationClip:
     script: {fileID: 0}
     flags: 16
   m_PPtrCurves: []
+  m_DiscreteCurves: []
   m_SampleRate: 60
   m_WrapMode: 0
   m_Bounds:
@@ -1243,7 +1244,7 @@ AnimationClip:
       m_Curve:
       - serializedVersion: 3
         time: 0
-        value: 0.0100000035
+        value: 0.010000005
         inSlope: 0
         outSlope: 0
         tangentMode: 0
@@ -1252,7 +1253,7 @@ AnimationClip:
         outWeight: 0
       - serializedVersion: 3
         time: 1
-        value: 0.0100000035
+        value: 0.010000005
         inSlope: 0
         outSlope: 0
         tangentMode: 0

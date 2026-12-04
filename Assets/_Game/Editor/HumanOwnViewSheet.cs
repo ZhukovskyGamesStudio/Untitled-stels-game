@@ -151,8 +151,8 @@ namespace Stealth.EditorTools
         public static void Batch()
         {
             try { Render(); }
-            catch (System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
-            EditorApplication.Exit(0);
+            catch (System.Exception e) { Debug.LogException(e); BatchExit.Quit(1); return; }
+            BatchExit.Quit(0);
         }
     }
 }

@@ -154,7 +154,11 @@ namespace Stealth.Level
                     if ((q.n - p.n).sqrMagnitude > 1e-4f || Mathf.Abs(q.line - p.line) > 0.01f || q.a > b + 0.01f) break;
                     b = Mathf.Max(b, q.b);
                 }
-                if (j == i + 1) { if (p.w.Length >= 0.9f) list.Add((p.w, new Vector3(p.n.x, 0, p.n.y))); }
+                if (j == i + 1)
+                {
+                    // (as a merged run: the room on its left — a piece seen from its other side comes reversed, FaceInto)
+                    if (p.w.Length >= 0.9f) list.Add(FaceInto(p.w, (x, z) => Vector2.Dot(new Vector2(x, z) - p.w.At(p.w.Length / 2f), p.n) > 0f));
+                }
                 else if (b - a >= 0.9f)
                 {
                     var along = new Vector2(p.n.y, -p.n.x);

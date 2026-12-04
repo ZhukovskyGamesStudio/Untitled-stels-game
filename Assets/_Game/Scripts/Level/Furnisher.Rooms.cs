@@ -728,7 +728,12 @@ namespace Stealth.Level
             return 0f;
         }
 
-        /// <summary>The walls of a room with the normal into it, longest first (rails, curves and stubs left out).</summary>
+        /// <summary>
+        /// The walls of a room with the normal into it, longest first (rails, curves and stubs left out). Each runs so that
+        /// its normal is to the left of its direction — a wall seen from its other side comes reversed (B to A) — so a group
+        /// laid out along it (<see cref="Frame"/>: u along, n out) has the models' own handedness on every wall. With the
+        /// normal merely flipped, half the walls mirrored the groups: a desk's chair stood before its drawer pedestal.
+        /// </summary>
         List<(PlanWall w, Vector3 n)> FacesOf(PlanRoom room)
         {
             var list = new List<(PlanWall w, Vector3 n)>();
@@ -736,15 +741,30 @@ namespace Stealth.Level
             {
                 if (w.Floor != room.Floor || w.Railing || w.Shaped || w.Length < 0.9f) continue;
                 if (w.RoomA != room.Id && w.RoomB != room.Id) continue;
-                var d = w.Dir;
-                var n = new Vector3(-d.y, 0, d.x);
-                var mid = w.At(w.Length / 2f);
-                if (!InRoom(room.Floor, room.Id, mid.x + n.x * 0.3f, mid.y + n.z * 0.3f)) n = -n;
-                if (!InRoom(room.Floor, room.Id, mid.x + n.x * 0.3f, mid.y + n.z * 0.3f)) continue;
-                list.Add((w, n));
+                var (wall, n) = FaceInto(w, (x, z) => InRoom(room.Floor, room.Id, x, z));
+                if (wall != null) list.Add((wall, n));
             }
             list.Sort((p, q) => q.w.Length.CompareTo(p.w.Length));
             return list;
+        }
+
+        /// <summary>
+        /// A wall as seen from the side where <paramref name="inside"/> holds 0.3 m off its middle (pure): itself, or reversed,
+        /// so that the normal into that side is to the left of its direction ((−d.z, d.x)); null if neither side is inside.
+        /// </summary>
+        public static (PlanWall wall, Vector3 n) FaceInto(PlanWall w, System.Func<float, float, bool> inside)
+        {
+            var d = w.Dir;
+            var n = new Vector3(-d.y, 0, d.x);
+            var mid = w.At(w.Length / 2f);
+            if (inside(mid.x + n.x * 0.3f, mid.y + n.z * 0.3f)) return (w, n);
+            if (!inside(mid.x - n.x * 0.3f, mid.y - n.z * 0.3f)) return (null, Vector3.zero);
+            var back = new PlanWall
+            {
+                Floor = w.Floor, A = w.B, B = w.A, RoomA = w.RoomB, RoomB = w.RoomA, Exterior = w.Exterior, Shaped = w.Shaped,
+                Railing = w.Railing, FullHeight = w.FullHeight,
+            };
+            return (back, -n);
         }
 
         void Islands(PlanRoom room, int count)

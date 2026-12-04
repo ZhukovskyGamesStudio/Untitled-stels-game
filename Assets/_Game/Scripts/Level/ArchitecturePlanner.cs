@@ -185,6 +185,7 @@ namespace Stealth.Level
         static PlanRoom RoomOf(WallFace f, LevelLayout layout)
         {
             if (layout == null || layout.Plan == null) return null;
+            if (f.Room >= 0 && f.Room < layout.Plan.Rooms.Count) return layout.Plan.Rooms[f.Room]; // (the builder knew it)
             foreach (float depth in new[] { 0.3f, 0.7f, 1.2f })
                 foreach (float t in new[] { 0.5f, 0.25f, 0.75f })
                 {
@@ -758,6 +759,11 @@ namespace Stealth.Level
             void Rect(float a, float b, float y0, float y1)
             {
                 if (b - a < 0.02f || y1 - y0 < 0.02f) return;
+                // at the face's ends the quad runs on by its lift: at an outer corner (a pillar, a doorway's edge) the two
+                // finishes, each 6 mm off its face, left the block's bare edge between them — a thin white line down a pillar
+                // (2026-12-04 play); at an inner corner the extra goes into the other finish, unseen
+                if (a <= 0.001f) a -= FinishLift;
+                if (b >= f.Length - 0.001f) b += FinishLift;
                 var c = f.At((a + b) / 2f) + f.Normal * FinishLift + Vector3.up * ((y0 + y1) / 2f);
                 // the texture follows the world along the quad's own x axis, so neighbouring pieces line up
                 var right = Vector3.Cross(Vector3.up, -f.Normal);

@@ -114,7 +114,7 @@ namespace Stealth.EditorTools
             var prefabs = new List<GameObject>();
             foreach (var name in only.Length > 0 ? only : Pieces)
             {
-                var prefab = AssetDatabase.FindAssets(name + " t:Prefab", new[] { "Assets/_Game/Prefabs/Props", "Assets/_Game/Prefabs/StyleKit/Things", "Assets/_Game/Prefabs/StyleKit/Scanned", "Assets/_Game/Prefabs/Items" })
+                var prefab = AssetDatabase.FindAssets(name + " t:Prefab", new[] { "Assets/_Game/Prefabs/Props", "Assets/_Game/Prefabs/StyleKit/Things", "Assets/_Game/Prefabs/StyleKit/Scanned", "Assets/_Game/Prefabs/Items", "Assets/_Game/Prefabs/Level" })
                     .Select(g => AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(g))).FirstOrDefault(p => p != null && p.name == name);
                 if (prefab != null) prefabs.Add(prefab);
                 else Debug.LogWarning($"[LookDev] no prefab '{name}'");
@@ -710,8 +710,8 @@ namespace Stealth.EditorTools
             var steps = Steps();
             EditorApplication.update += () =>
             {
-                try { if (!steps.MoveNext()) EditorApplication.Exit(0); }
-                catch (System.Exception e) { Debug.LogException(e); Restore(); EditorApplication.Exit(1); }
+                try { if (!steps.MoveNext()) BatchExit.Quit(0); }
+                catch (System.Exception e) { Debug.LogException(e); Restore(); BatchExit.Quit(1); }
             };
         }
     }

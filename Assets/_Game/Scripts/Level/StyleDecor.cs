@@ -46,7 +46,11 @@ namespace Stealth.Level
         {
             s_Run++;
             foreach (var go in s_Batches)
-                if (go != null) Object.Destroy(go);
+                if (go != null)
+                {
+                    if (go.layer == ShadowCache.Layer && go.TryGetComponent<MeshRenderer>(out var shadow)) ShadowCache.Remove(shadow);
+                    Object.Destroy(go);
+                }
             foreach (var m in s_Meshes)
                 if (m != null) Object.Destroy(m);
             s_Batches.Clear();
@@ -141,7 +145,13 @@ namespace Stealth.Level
             }
             var baked = batcher.Bake();
             foreach (var b in baked) s_Meshes.Add(b.Mesh);
+            var absorbed = new bool[baked.Count];
+            var shadows = VisualStyles.Config != null && VisualStyles.Config.ShadowCaster != null && !Stealth.Game.DevFlags.NoShadowProxies
+                ? MeshBatcher.BakeShadows(baked, absorbed) : new List<(Vector3Int, Mesh, bool)>();
+            foreach (var (_, m, _) in shadows) s_Meshes.Add(m);
+            int first = s_Batches.Count;
             MeshBatcher.Spawn(baked, holder, root, "Decor", s_Batches);
+            MeshBatcher.SpawnShadows(shadows, baked, absorbed, s_Batches.GetRange(first, baked.Count), holder, VisualStyles.Config?.ShadowCaster, VisualStyles.Config?.ShadowCasterTwoSided, root, "Decor", s_Batches);
         }
 
         /// <summary>

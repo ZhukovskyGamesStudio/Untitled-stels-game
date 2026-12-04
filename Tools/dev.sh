@@ -10,11 +10,37 @@
 #   Tools/dev.sh cycle           ONE Unity launch: missing assets + EditMode tests + development player (scripts only when
 #                                only code changed). FILTER / FORCE / REBUILD as above; NOASSETS / NOTESTS / NOPLAYER / FULL = 1
 set -u
-UNITY="${UNITY:-/d/Apps/Unity/Hub/Editor/6000.6.0f1/Editor/Unity.exe}"
+UNITY="${UNITY:-/d/Apps/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 P="$(cygpath -w "$ROOT" 2>/dev/null || echo "$ROOT")"
 LOGS="$ROOT/Logs"
 mkdir -p "$LOGS"
+
+# Unity in batch, watched (2026-12-02): now and then it does its work, says so, and then never exits — one thread loops
+# forever in its allocator's exit hook (_mi_auto_process_done -> _mi_page_free_collect, caught under cdb), and Windows
+# will not terminate a process that is already exiting. Our own -executeMethod runs end before that hook
+# (Assets/_Game/Editor/BatchExit.cs); this is the net for the rest (-runTests ends through Unity itself). Two minutes after
+# DONE (a shell test: the log's result line, the results file) holds, the work counts as finished and the stuck thread is
+# ended (Tools/kill_stuck_unity.ps1). Returns Unity's exit code, or 99 when it had to be ended.
+unity_watched() {
+  local done="$1"; shift
+  "$UNITY" "$@" &
+  local upid=$! said=0
+  trap 'kill "$upid" 2>/dev/null' INT TERM
+  while kill -0 "$upid" 2>/dev/null; do
+    if [ "$said" -eq 0 ] && eval "$done" 2>/dev/null; then said=$(date +%s); fi
+    if [ "$said" -gt 0 ] && [ $(( $(date +%s) - said )) -gt 120 ]; then
+      echo "unity: finished but did not exit in 2 min - its stuck thread ended (Tools/kill_stuck_unity.ps1)"
+      powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT/Tools/kill_stuck_unity.ps1")" "$(cat /proc/$upid/winpid 2>/dev/null || echo 0)" > /dev/null 2>&1
+      trap - INT TERM
+      return 99
+    fi
+    sleep 5
+  done
+  wait "$upid"; local code=$?
+  trap - INT TERM
+  return $code
+}
 
 case "${1:-}" in
   tests)
@@ -29,9 +55,10 @@ case "${1:-}" in
       exit $? ;
     fi
     rm -f "$LOGS/tests.xml"
-    "$UNITY" -batchmode -nographics -projectPath "$P" -runTests -testPlatform EditMode \
+    unity_watched '[ -s "$LOGS/tests.xml" ]' -batchmode -nographics -projectPath "$P" -runTests -testPlatform EditMode \
       -testResults "$P/Logs/tests.xml" -logFile "$P/Logs/tests.log" ${FILTER:+-testFilter "$FILTER"}
     code=$?
+    if [ "$code" -eq 99 ]; then grep -q '<test-run[^>]* failed="0"' "$LOGS/tests.xml" 2>/dev/null && code=0 || code=2; fi   # (the run's own count, not a fixture's)
     grep -E "error CS" "$LOGS/tests.log" | sort -u | head -30
     PYTHONIOENCODING=utf-8 python - "$LOGS/tests.xml" <<'EOF'
 import sys, xml.etree.ElementTree as ET
@@ -52,20 +79,31 @@ EOF
     ls "$LOGS/plans" 2>/dev/null
     exit 0 ;;
   assets)
-    "$UNITY" -batchmode -nographics -projectPath "$P" -executeMethod Stealth.EditorTools.AssetBuilder.BuildAllBatch ${FORCE:+-force} -logFile "$P/Logs/build_assets.log"
+    rm -f "$LOGS/build_assets.log"
+    [ -e "$LOGS/build_assets.log" ] && { echo "Logs/build_assets.log is held by another Unity (a stuck one? Tools/kill_stuck_unity.ps1)"; exit 1; }
+    unity_watched 'grep -aq "\[Builder\] Assets built" "$LOGS/build_assets.log"' -batchmode -nographics -projectPath "$P" \
+      -executeMethod Stealth.EditorTools.AssetBuilder.BuildAllBatch ${FORCE:+-force} -logFile "$P/Logs/build_assets.log"
     code=$?
+    [ "$code" -eq 99 ] && code=0
     grep -E "error CS|Exception|\[Builder\] Assets built" "$LOGS/build_assets.log" | sort -u | head -30
     exit $code ;;
   humans)
     # only the people: the wardrobe's and the departments' prefabs (AssetBuilder.BuildHumansBatch), not the whole builder
-    "$UNITY" -batchmode -nographics -projectPath "$P" -executeMethod Stealth.EditorTools.AssetBuilder.BuildHumansBatch -logFile "$P/Logs/build_humans.log"
+    rm -f "$LOGS/build_humans.log"
+    [ -e "$LOGS/build_humans.log" ] && { echo "Logs/build_humans.log is held by another Unity (a stuck one? Tools/kill_stuck_unity.ps1)"; exit 1; }
+    unity_watched 'grep -aq "\[Builder\] Humans built" "$LOGS/build_humans.log"' -batchmode -nographics -projectPath "$P" \
+      -executeMethod Stealth.EditorTools.AssetBuilder.BuildHumansBatch -logFile "$P/Logs/build_humans.log"
     code=$?
+    [ "$code" -eq 99 ] && code=0
     grep -E "error CS|Exception|\[Builder\] (step|Humans)" "$LOGS/build_humans.log" | sort -u | head -30
     exit $code ;;
   player)
     mkdir -p "$ROOT/Builds"; echo running > "$ROOT/Builds/last_cycle.txt"; rm -f "$LOGS/build_player.log"
-    "$UNITY" -batchmode -nographics -projectPath "$P" -executeMethod Stealth.EditorTools.AssetBuilder.BuildPlayerBatch -logFile "$P/Logs/build_player.log"
+    [ -e "$LOGS/build_player.log" ] && { echo "Logs/build_player.log is held by another Unity (a stuck one? Tools/kill_stuck_unity.ps1)"; echo 1 > "$ROOT/Builds/last_cycle.txt"; exit 1; }
+    unity_watched 'grep -aq "\[Builder\] Player build:" "$LOGS/build_player.log"' -batchmode -nographics -projectPath "$P" \
+      -executeMethod Stealth.EditorTools.AssetBuilder.BuildPlayerBatch -logFile "$P/Logs/build_player.log"
     code=$?
+    if [ "$code" -eq 99 ]; then grep -aq "\[Builder\] Player build: Succeeded" "$LOGS/build_player.log" && code=0 || code=1; fi
     grep -E "error CS|\[Builder\] Player" "$LOGS/build_player.log" | sort -u | head -30
     if grep -q "Shader error in" "$LOGS/build_player.log" 2>/dev/null; then
       grep "Shader error in" "$LOGS/build_player.log" | sort -u
@@ -152,7 +190,7 @@ EOF
       for seed in ${SEEDS//,/ }; do
         dir="$ROOT/Builds/shots/${scenario}_$seed"; rm -rf "$dir"; mkdir -p "$dir"
         port=$((port + 1))   # each window hosts on its own UDP port
-        python "$ROOT/Tools/launch_quiet.py" "$exe" -nosteam -host-local -port $port -autotest "$scenario" -seed "$seed" ${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SHAPESKIP:+-shapeskip $SHAPESKIP}           -shotdir "$(cygpath -w "$dir" 2>/dev/null || echo "$dir")" -screen-width ${RESW:-1280} -screen-height ${RESH:-720} -screen-fullscreen 0           -logFile "$P/Builds/host_$seed.log" &
+        python "$ROOT/Tools/launch_quiet.py" "$exe" -nosteam -host-local -port $port -autotest "$scenario" -seed "$seed" ${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SHAPESKIP:+-shapeskip $SHAPESKIP} ${NOSTREAM:+-nostream} ${POINTLAMPS:+-pointlamps} ${NOPROXIES:+-noshadowproxies} ${NOSHADOWCACHE:+-noshadowcache} ${MERGEZTEST:+-mergeztest $MERGEZTEST} ${SOFTSHADOWS:+-softshadows $SOFTSHADOWS} ${GFXAPI:+-force-$GFXAPI} ${DEPTHPRIMING:+-depthpriming $DEPTHPRIMING}           -shotdir "$(cygpath -w "$dir" 2>/dev/null || echo "$dir")" -screen-width ${RESW:-1280} -screen-height ${RESH:-720} -screen-fullscreen 0           -logFile "$P/Builds/host_$seed.log" &
         pids+=($!)
       done
       for pid in "${pids[@]}"; do wait "$pid"; done
@@ -173,7 +211,7 @@ EOF
     launch=(python "$ROOT/Tools/launch_quiet.py" "$exe")
     [ -n "${FRONT:-}" ] && launch=("$exe")
     extra=(); [ -n "${SOUND:-}" ] && extra+=(-autotest-sound); [ -n "${FRONT:-}" ] && extra+=(-autotest-front)
-    "${launch[@]}" $([ -z "${STEAM:-}" ] && echo -nosteam) -host-local "${extra[@]}" -autotest "$scenario" $linger ${SEED:+-seed $SEED} ${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${HOSTILE:+-hostile} ${KINDS:+-kinds $KINDS} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SHAPESKIP:+-shapeskip $SHAPESKIP} -shotdir "$shots" -screen-width ${RESW:-1280} -screen-height ${RESH:-720} -screen-fullscreen ${FULLSCREEN:-0} -logFile "$P/Builds/host.log" &
+    "${launch[@]}" $([ -z "${STEAM:-}" ] && echo -nosteam) -host-local "${extra[@]}" -autotest "$scenario" $linger ${SEED:+-seed $SEED} ${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${HOSTILE:+-hostile} ${KINDS:+-kinds $KINDS} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SHAPESKIP:+-shapeskip $SHAPESKIP} ${NOSTREAM:+-nostream} ${POINTLAMPS:+-pointlamps} ${NOPROXIES:+-noshadowproxies} ${NOSHADOWCACHE:+-noshadowcache} ${MERGEZTEST:+-mergeztest $MERGEZTEST} ${SOFTSHADOWS:+-softshadows $SOFTSHADOWS} ${GFXAPI:+-force-$GFXAPI} ${DEPTHPRIMING:+-depthpriming $DEPTHPRIMING} -shotdir "$shots" -screen-width ${RESW:-1280} -screen-height ${RESH:-720} -screen-fullscreen ${FULLSCREEN:-0} -logFile "$P/Builds/host.log" &
     pids=($!)
     for i in $(seq 1 "$clients"); do
       sleep 5

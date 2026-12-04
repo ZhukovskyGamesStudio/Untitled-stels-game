@@ -11,7 +11,7 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; Unity mirrors X). Object names are material roles: Body…, Accent…, Trim…, Eye (a screen's
 glass: ScreenFaces fits the picture on it), Keys (keyboard.py); a part of another real material has a name of its own
-(AssetBuilder.Surfaces.PartSurfaces). None of the three has moving parts.
+(AssetBuilder.Surfaces.PartSurfaces). The lab bench's drawers and doors open (Items.Storage); the other two have no moving parts.
 """
 import math
 import os
@@ -88,7 +88,9 @@ def model_clinic_bench():
     turned to show its profile (left), a benchtop centrifuge (right), a blue rack of sample tubes at the back.
     What reads at 3–5 m: the black slab with its bright lip over the pale units, the dark gaps between the fronts and the
     bright pulls, the shadow band of the plinth and the knee space, the dark uprights and shelf lips with the amber
-    bottles, the two instruments' silhouettes. Nothing moves (no BodyDoor/BodyDrawer: Items.Storage leaves it alone)."""
+    bottles, the two instruments' silhouettes. The drawers and the doors open (2026-12-04 play: it looked like storage and
+    did not): hollow carcasses, a box behind each drawer front (BodyDrawer0 top .. 3 bottom), the cupboard's two doors
+    from the middle (BodyDoor4/5) over an empty cupboard; each pull rides on its front (TrimPullDrawer{n}, TrimPullDoor{n})."""
     p = defaultdict(list)
     top, t = 0.9, 0.028
     car_front = -0.33                       # the carcasses' front; the fronts' faces 18 mm in front of it
@@ -101,27 +103,31 @@ def model_clinic_bench():
     p["AccentTop"] += [s.rbox((0.018, 0.72, 0.011), (sx * 0.89, -0.002, top + 0.0025), r=0.005, seg=1) for sx in (-1, 1)]
     p["AccentTop"].append(s.rbox((1.796, 0.02, 0.1), (0, 0.363, top + 0.046), r=0.006, seg=2))
     # the units: carcasses 2 mm into the top's underside, plinths 4 mm into the carcasses
+    # (hollow, open at the front: the drawers' boxes and the empty cupboard behind the fronts)
     for sx in (-1, 1):
         xc = sx * 0.61
-        p["Body"].append(s.rbox((0.56, 0.68, 0.774), (xc, car_front + 0.34, 0.1 + 0.387), r=0.004, seg=2))
+        p["Body"] += s.cupboard(xc - 0.28, xc + 0.28, car_front, car_front + 0.68, 0.1, 0.874, t=0.018,
+                                shelves=())  # no shelf: loot stands on end behind the doors (LootPose)
         p["AccentKick"].append(s.rbox((0.52, 0.6, 0.104), (xc, car_front + 0.05 + 0.3, 0.052), r=0.004, seg=1))
     # the modesty panel at the back of the knee space (5 mm into each carcass and up to the top)
     p["Body"].append(s.rbox((0.67, 0.018, 0.424), (0, 0.33, 0.662), r=0.004, seg=1))
-    # the drawer stack on the left, a pull near each front's top; a label holder on each (baked)
+    # the drawer stack on the left, a pull near each front's top; a label holder on each (baked); a box behind each
     labels = []
     z = z_hi
-    for h in (0.13, 0.17, 0.2, 0.252):
+    for k, h in enumerate((0.13, 0.17, 0.2, 0.252)):
         zc = z - h / 2
-        p["BodyFront"].append(s.rbox((0.552, 0.02, h), (-0.61, car_front - 0.008, zc), r=0.003, seg=1))
-        p["Trim"] += bow(-0.61, z - 0.042, face, length=0.2, r=0.007)
+        p[f"BodyDrawer{k}"].append(s.rbox((0.552, 0.02, h), (-0.61, car_front - 0.008, zc), r=0.003, seg=1))
+        p[f"BodyDrawer{k}"] += s.tray(-0.89 + 0.024, -0.33 - 0.024, car_front + 0.002, car_front + 0.6, z - h + 0.016,
+                                       min(h - 0.04, 0.2), t=0.012, r=0.0)
+        p[f"TrimPullDrawer{k}"] += bow(-0.61, z - 0.042, face, length=0.2, r=0.007)
         labels.append(shapebake.plate((0.07, 0.028), (-0.61, face - 0.0005, z - 0.085 if h > 0.14 else z - 0.09), r=0.003))
         z -= h + 0.004
-    # the cupboard on the right: two doors, their pulls upright at the meeting edges
+    # the cupboard on the right: two doors from the middle, their pulls upright at the meeting edges
     dw = (0.552 - 0.004) / 2
-    for sd in (-1, 1):
+    for i, sd in enumerate((-1, 1)):
         xd = 0.61 + sd * (dw + 0.004) / 2
-        p["BodyFront"].append(s.rbox((dw, 0.02, z_hi - z_lo), (xd, car_front - 0.008, (z_lo + z_hi) / 2), r=0.003, seg=1))
-        p["Trim"] += bow(0.61 + sd * 0.032, 0.7, face, length=0.2, r=0.007, vertical=True)
+        p[f"BodyDoor{4 + i}"].append(s.rbox((dw, 0.02, z_hi - z_lo), (xd, car_front - 0.008, (z_lo + z_hi) / 2), r=0.003, seg=1))
+        p[f"TrimPullDoor{4 + i}"] += bow(0.61 + sd * 0.032, 0.7, face, length=0.2, r=0.007, vertical=True)
     # the service duct along the back (into the upstand), the sockets on its face, two gas cocks
     duct_face = 0.3
     p["AccentDuct"].append(s.rbox((1.72, 0.064, 0.18), (0, duct_face + 0.032, top + 0.086), r=0.008, seg=2))

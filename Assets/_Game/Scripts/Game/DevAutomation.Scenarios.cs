@@ -13,6 +13,8 @@ namespace Stealth.Game
         partial void RegisterExtraScenarios()
         {
             m_Scenarios["ui"] = UiScenario;
+            m_Scenarios["switch"] = SwitchScenario;
+            m_Scenarios["watch"] = WatchScenario;
             m_Scenarios["menu"] = MenuScenario;
             m_Scenarios["floors"] = FloorsScenario;
             m_Scenarios["rooms"] = RoomsScenario;
@@ -31,6 +33,9 @@ namespace Stealth.Game
             m_Scenarios["spikes"] = SpikesScenario;
             m_Scenarios["gallery"] = GalleryScenario;
             m_Scenarios["lamps"] = LampsScenario;
+            m_Scenarios["threshold"] = ThresholdScenario;
+            m_Scenarios["cacheredraw"] = CacheRedrawScenario;
+            m_Scenarios["props"] = PropsScenario;
             m_Scenarios["texmem"] = TexMemScenario;
             m_Scenarios["content"] = ContentScenario;
             m_Scenarios["houses"] = HousesScenario;
@@ -42,6 +47,8 @@ namespace Stealth.Game
             m_Scenarios["darkbox"] = DarkBoxScenario;
             m_Scenarios["leaks"] = LeaksScenario;
             m_Scenarios["bench"] = BenchScenario;
+            m_Scenarios["frame"] = FrameScenario;
+            m_Scenarios["isolate"] = IsolateScenario;
             m_Scenarios["runthrough"] = RunThroughScenario;
             m_Scenarios["newbots"] = NewBotsScenario;
             m_Scenarios["fog"] = FogScenario;

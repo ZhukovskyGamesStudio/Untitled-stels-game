@@ -96,7 +96,7 @@ namespace Stealth.Net
         public void StartHostLocal()
         {
             UsingSteam = false;
-            LocalTransport.SetConnectionData("127.0.0.1", LocalPort, "0.0.0.0");
+            LocalTransport.SetConnectionData(true, "127.0.0.1", LocalPort, "0.0.0.0"); // (true: NGO itself reads -port/-ip from the command line and would override what we pass — a -port window then joined its own port)
             Manager.NetworkConfig.NetworkTransport = LocalTransport;
             if (Manager.StartHost()) OnHostStarted();
             else SetStatus(Loc.F("net.port_failed", LocalPort));
@@ -105,9 +105,14 @@ namespace Stealth.Net
         public void StartClientLocal(string address)
         {
             UsingSteam = false;
-            LocalTransport.SetConnectionData(string.IsNullOrWhiteSpace(address) ? "127.0.0.1" : address.Trim(), LocalPort);
+            // "address:port" joins a host on another port (a window that hosted on its own port joining another, the autopilot "switch")
+            string host = string.IsNullOrWhiteSpace(address) ? "127.0.0.1" : address.Trim();
+            ushort port = LocalPort;
+            int colon = host.LastIndexOf(':');
+            if (colon > 0 && host.IndexOf(':') == colon && ushort.TryParse(host.Substring(colon + 1), out var given)) { port = given; host = host.Substring(0, colon); }
+            LocalTransport.SetConnectionData(true, host, port);
             Manager.NetworkConfig.NetworkTransport = LocalTransport;
-            SetStatus(Loc.F("net.connecting", address, LocalPort));
+            SetStatus(Loc.F("net.connecting", host, port));
             if (!Manager.StartClient()) SetStatus(Loc.T("net.connect_failed"));
         }
 

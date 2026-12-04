@@ -234,6 +234,12 @@ namespace Stealth.Tests
             Assert.AreEqual(0f, own.y, 1e-5f, "standing: the feet stay on the floor");
             Assert.Less((head + own).z, eyes.z - 0.25f, "the neck is behind the view: no look down the collar");
             Assert.AreNotEqual(0f, HumanMath.OwnShift(eyes, head, Vector3.forward, 1f, planted: false).y, "on a ladder: at the eyes' height");
+            // looking down a ladder: the body slides back and down, the shoulders leave the view (2026-12-04 play)
+            var ahead = HumanMath.OwnShift(eyes, head, Vector3.forward, 1f, planted: false, onLadder: true, lookDown: 0f);
+            var below = HumanMath.OwnShift(eyes, head, Vector3.forward, 1f, planted: false, onLadder: true, lookDown: 1f);
+            Assert.AreEqual(HumanMath.OwnBack - HumanMath.OwnBackLadder, ahead.z - below.z, 1e-4f, "back by the standing distance");
+            Assert.AreEqual(HumanMath.LadderDuck, ahead.y - below.y, 1e-4f, "and down");
+            Assert.AreEqual(ahead, HumanMath.OwnShift(eyes, head, Vector3.forward, 1f, planted: false, onLadder: true, lookDown: 0.3f), "a look ahead keeps the hands on the rungs");
             // in a seat the body stays on the seat (pulled back under the standing eyes it sank into the backrest): the view
             // goes to the sitting head, ahead of it and over it — the chest and the lap in sight, not the collar
             var sat = HumanMath.SeatEyes(head, Vector3.forward, Vector3.up, 1f);

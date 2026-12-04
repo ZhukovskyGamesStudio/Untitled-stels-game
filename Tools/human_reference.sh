@@ -3,7 +3,7 @@
 # Logs/poses/_reference/<ours>__<theirs>.png (rows: ours, theirs — three quarters; ours, theirs — from the side) and compare.txt.
 #   WHO=backend|qa|sysadmin|designer Tools/human_reference.sh
 P="$(cd "$(dirname "$0")/.." && pwd -W 2>/dev/null || pwd)"
-UNITY="${UNITY:-/d/Apps/Unity/Hub/Editor/6000.6.0f1/Editor/Unity.exe}"
+UNITY="${UNITY:-/d/Apps/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe}"
 HUMAN_REF_WHO="${WHO:-backend}" "$UNITY" -batchmode -projectPath "$P" -executeMethod Stealth.EditorTools.HumanReferenceSheet.Batch -logFile "$P/Logs/reference.log"
 code=$?
 grep -E "error CS|Exception|\[Reference\]" "$P/Logs/reference.log" | head -20

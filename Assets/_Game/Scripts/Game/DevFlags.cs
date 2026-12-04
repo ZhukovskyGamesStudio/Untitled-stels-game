@@ -44,6 +44,28 @@ namespace Stealth.Game
         public static float ShadowBudget;
         /// <summary>The models' baked maps packed this many levels down whatever the texture size, −1 = as the size says (finding what the size changes).</summary>
         public static int ShapeSkip = -1;
+        /// <summary>Mipmap streaming off whatever the tuning says (-nostream: what streaming saves, measured against the same run without it).</summary>
+        public static bool NoStreaming;
+        /// <summary>The room lamps stay point lights whatever the tuning says (-pointlamps: the cost of the old lamps against the spots).</summary>
+        public static bool PointLamps;
+        /// <summary>The merged house casts its shadows a draw per material, not by its shadow meshes (-noshadowproxies: what they save).</summary>
+        public static bool NoShadowProxies;
+        /// <summary>Every shadowed light's soft-shadow filter (-softshadows low|medium|high; 0 = the pipeline's): what each costs the GPU.</summary>
+        public static int SoftShadows;
+        /// <summary>Room lamps draw their static shadows every frame, not from the cache (-noshadowcache: what it saves).</summary>
+        public static bool NoShadowCache;
+        /// <summary>
+        /// A measurement has set the camera's smoothing and the renderer's passes itself: ScreenSmoothing leaves them as they are
+        /// (it would put TAA and the FXAA pass back the next frame).
+        /// </summary>
+        public static bool PinnedPicture;
+        /// <summary>
+        /// A measurement has switched renderer passes off itself: ScreenSmoothing leaves the FXAA pass as it is, but still sets
+        /// the camera's smoothing (PinnedPicture pins both).
+        /// </summary>
+        public static bool PinnedPasses;
+        /// <summary>The shadow cache's merge depth test (-mergeztest N, a CompareFunction; 0 = the shader's): finding the right one.</summary>
+        public static int MergeZTest;
         /// <summary>Sensors work from the first second of a house (robot checks).</summary>
         public static bool SkipGracePeriod;
         /// <summary>Show these friends' sessions in the main menu instead of asking Steam (menu screenshots).</summary>
@@ -73,6 +95,14 @@ namespace Stealth.Game
             ForceFlashlight = false;
             ShadowBudget = 0f;
             ShapeSkip = -1;
+            NoStreaming = false;
+            PointLamps = false;
+            NoShadowProxies = false;
+            SoftShadows = 0;
+            NoShadowCache = false;
+            PinnedPicture = false;
+            PinnedPasses = false;
+            MergeZTest = 0;
             Mute = false;
             Autopilot = null;
             AutoInteract = false;

@@ -75,7 +75,7 @@ namespace Stealth.Player
         /// <summary>Server: the picked class's tool and start item into the backpack (the tool in the hand when it is free); nothing picked — nothing.</summary>
         public void GiveLoadoutServer()
         {
-            var inv = GetComponent<PlayerInventory>();
+            var inv = Inventory;
             if (inv == null) return;
             if (LoadoutClass >= 0 && LoadoutClass < ItemCatalog.ClassTools.Length)
             {
@@ -124,7 +124,7 @@ namespace Stealth.Player
         {
             if (!IsOwner || Downed || SeatIndex >= 0 || Climbing || InHatch) return;
             float height = GearRules.FallHeight(impactSpeed, -Physics.gravity.y);
-            var inv = GetComponent<PlayerInventory>();
+            var inv = Inventory;
             bool boots = inv != null && inv.Carries(ItemCatalog.Boots);
             var (slow, hurt) = GearRules.Landing(height, boots, Gear);
             if (slow >= 1f) return;
@@ -137,7 +137,7 @@ namespace Stealth.Player
         /// <summary>Server: the owner fell from too high (movement is the owner's: its word is taken).</summary>
         public void OnFallHurtRequest()
         {
-            var inv = GetComponent<PlayerInventory>();
+            var inv = Inventory;
             if (inv != null && inv.Carries(ItemCatalog.Boots)) return;
             GameManager.Instance?.NoteFallServer(this);
             HitServer(transform.position + Vector3.down, DownCause.Self);
@@ -176,10 +176,10 @@ namespace Stealth.Player
         float WorkDt => Time.deltaTime * WorkScale;
 
         /// <summary>The radio is in this player's hand: they hear the team from anywhere, and the radio sounds when they talk.</summary>
-        public bool HoldsRadio => GetComponent<PlayerInventory>() is { } inv && inv.Holds(ItemCatalog.Radio);
+        public bool HoldsRadio => Inventory is { } inv && inv.Holds(ItemCatalog.Radio);
 
         /// <summary>The keyboard is in this player's hand: robots can be hacked (devices need none).</summary>
-        public bool HoldsKeyboard => GetComponent<PlayerInventory>() is { } inv && inv.Holds(ItemCatalog.Keyboard);
+        public bool HoldsKeyboard => Inventory is { } inv && inv.Holds(ItemCatalog.Keyboard);
         /// <summary>Robots and sensors are hacked by hand only with the keyboard in it (the autopilot of the scenarios hacks as it always did).</summary>
         public bool CanHackByHand => HoldsKeyboard || DevFlags.AutoInteract;
         /// <summary>Looking at a robot or a sensor one cannot hack now for want of the keyboard (and it carries nothing to search it for).</summary>

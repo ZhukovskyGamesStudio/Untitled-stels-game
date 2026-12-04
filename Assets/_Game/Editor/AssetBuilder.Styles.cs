@@ -83,6 +83,9 @@ namespace Stealth.EditorTools
             // the house kinds' looks and the families are loadable (P27 step 4): a house loads its own
             config.Houses = BuildHouseLooks().Select(LoadableOf).ToArray();
             config.Batch = BuildBatchHolder();
+            config.ShadowCaster = BuildShadowCaster("ShadowCaster", 2f);
+            config.ShadowCasterTwoSided = BuildShadowCaster("ShadowCasterTwoSided", 0f);
+            AddShadowCacheFeature(config.ShadowCaster);
             config.Families = BuildFamilyContents(kits, config);
             config.StyleModels = BuildStyleModels(styles);
             config.Wardrobe = BuildWardrobe();

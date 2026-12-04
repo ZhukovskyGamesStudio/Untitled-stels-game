@@ -39,6 +39,38 @@ namespace Stealth.Tests
             Assert.IsEmpty(bad, "these open but their models have no BodyDoor/BodyDrawer/BodyFlap/BodySash: " + string.Join(", ", bad));
         }
 
+        /// <summary>
+        /// Pieces with doors, drawers or fronts that are drawn shut for good, on purpose: what nobody would search (a fuse
+        /// box, a copier) or what is not furniture to open. Everything else that shows a door or a drawer opens.
+        /// </summary>
+        static readonly HashSet<PropKind> FixedFronts = new()
+        {
+            PropKind.CoffeeMachine,  // (its front panel: an appliance's face, not a door)
+            PropKind.ArcadeMachine,  // (the coin door: locked, nobody searches it)
+            PropKind.DrumKit,        // (the bass drum's front head)
+            PropKind.InfoKiosk,      // (its screen's housing)
+        };
+
+        /// <summary>
+        /// 2026-12-04 play: a lab bench with four drawers and a cupboard, a glass-door medicine fridge — they looked like
+        /// storage and did not open. A part named for a door, a drawer or a front is a moving part (Items.Storage), unless
+        /// the piece is one of <see cref="FixedFronts"/>.
+        /// </summary>
+        [Test]
+        public void WhatLooksLikeItOpensOpens()
+        {
+            var bad = new List<string>();
+            foreach (var (kind, prefab) in Props())
+            {
+                if (Furnisher.Opens.Contains(kind) || FixedFronts.Contains(kind)) continue;
+                var shut = prefab.GetComponentsInChildren<Renderer>(true).Select(r => r.name)
+                    .Where(n => !StorageMath.ParsePart(n, out _, out _, out _) && (n.Contains("Door") || n.Contains("Drawer") || n.Contains("Front")))
+                    .Distinct().ToList();
+                if (shut.Count > 0) bad.Add($"{kind} ({string.Join(" ", shut.Take(4))})");
+            }
+            Assert.IsEmpty(bad, "these show doors or drawers that do not open (make them open, or list them in FixedFronts): " + string.Join(", ", bad));
+        }
+
         [Test]
         public void ThePartsAreNumberedOncePerModel()
         {

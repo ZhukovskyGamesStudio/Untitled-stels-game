@@ -115,6 +115,17 @@ namespace Stealth.UI
             return best;
         }
 
+        /// <summary>The mask of floor <paramref name="i"/>'s map viewport on or off (off between the redraws' photographs).</summary>
+        void Clip(int i, bool on)
+        {
+            if (Maps[i] == null || Maps[i].Viewport == null) return;
+            m_Clips ??= new RectMask2D[Maps.Length];
+            if (m_Clips[i] == null) m_Clips[i] = Maps[i].Viewport.GetComponent<RectMask2D>();
+            if (m_Clips[i] != null && m_Clips[i].enabled != on) m_Clips[i].enabled = on;
+        }
+
+        RectMask2D[] m_Clips;
+
         SecurityTerminal m_MapOn;
         int m_MapStep = -1, m_MapShots;
 
@@ -163,6 +174,7 @@ namespace Stealth.UI
                     MapScreens[i].localScale = Vector3.one * (size.x / ScreenWidth);
                     Maps[i].WholeHouse = true;
                     Maps[i].ViewFloor = t.MapFloors[i];
+                    Clip(i, true);
                     Maps[i].Refresh(gm, me);
                 }
                 m_MapShots = t.OnKiosk ? 1 : n;
@@ -172,6 +184,10 @@ namespace Stealth.UI
             {
                 MapCamera.enabled = false;
                 m_MapStep = -1;
+                // photographed: the viewports' masks off until the next redraw — left on, they clipped the ~1,800 map pieces
+                // every frame (ClipperRegistry.Cull 0.74 ms, 2026-12-04 profile); switching the canvases off instead rebuilt
+                // every piece on the way back on (44 ms frames twice a second)
+                for (int i = 0; i < Maps.Length; i++) Clip(i, false);
                 return;
             }
             // this frame's picture: the camera square in front of its canvas (or of the kiosk's board), as wide as the screen

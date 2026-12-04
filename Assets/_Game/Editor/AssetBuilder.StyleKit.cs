@@ -68,7 +68,7 @@ namespace Stealth.EditorTools
                     m.EnableKeyword("_EMISSION");
                     m.SetColor("_EmissionColor", glow.Value);
                     m.SetTexture("_EmissionMap", glowTex != null ? T(glowTex) : null);
-                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmission | MaterialGlobalIlluminationFlags.RealtimeDirectEmission; // (URP 17.7: _EMISSION follows RealtimeDirectEmission)
                 }
                 else
                 {
@@ -314,6 +314,61 @@ namespace Stealth.EditorTools
         /// The object a merged mesh of the house is drawn with (MeshBatcher: style architecture, furniture); the batcher
         /// gives it the mesh, the materials and the shadow settings of what it merged.
         /// </summary>
+        /// <summary>
+        /// The material of the merged houses' shadow meshes (MeshBatcher.BakeShadows): plain URP Lit, front faces cast as the
+        /// models' own (Stealth/Surface culls back faces; two-sided casters are not merged into it), never drawn on screen —
+        /// only its shadow pass runs.
+        /// </summary>
+        static Material BuildShadowCaster(string name, float cull)
+        {
+            var m = LitAsset($"{StylesDir}/{name}.mat");
+            m.name = name;
+            if (m.HasProperty("_Cull") && m.GetFloat("_Cull") != cull) m.SetFloat("_Cull", cull);
+            m.enableInstancing = false;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>
+        /// The room lamps' shadow cache on the PC renderer (Level.ShadowCacheFeature, after the pipeline's shadows): its
+        /// merge material (Art/Shaders/ShadowCacheMerge) and what it draws the static shadow meshes with.
+        /// </summary>
+        static void AddShadowCacheFeature(Material caster)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRendererData>(PcRendererPath);
+            var shader = Shader.Find("Hidden/Stealth/ShadowCacheMerge");
+            if (data == null || shader == null) { Debug.LogWarning("[Builder] no PC renderer or shadow cache shader: no shadow cache"); return; }
+            string path = $"{StylesDir}/ShadowCacheMerge.mat";
+            var merge = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (merge == null)
+            {
+                merge = new Material(shader) { name = "ShadowCacheMerge" };
+                AssetDatabase.CreateAsset(merge, path);
+            }
+            else if (merge.shader != shader) { merge.shader = shader; EditorUtility.SetDirty(merge); }
+            var feature = data.rendererFeatures.OfType<ShadowCacheFeature>().FirstOrDefault();
+            if (feature == null)
+            {
+                feature = ScriptableObject.CreateInstance<ShadowCacheFeature>();
+                feature.name = "ShadowCache";
+                AssetDatabase.AddObjectToAsset(feature, data);
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long id);
+                var so = new SerializedObject(data);
+                var list = so.FindProperty("m_RendererFeatures");
+                var map = so.FindProperty("m_RendererFeatureMap");
+                list.arraySize++;
+                list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = feature;
+                map.arraySize++;
+                map.GetArrayElementAtIndex(map.arraySize - 1).longValue = id;
+                so.ApplyModifiedProperties();
+            }
+            feature.Merge = merge;
+            feature.Caster = caster;
+            feature.SetActive(true);
+            EditorUtility.SetDirty(feature);
+            EditorUtility.SetDirty(data);
+        }
+
         static GameObject BuildBatchHolder() => Prefab($"{KitPrefabsDir}/Batch.prefab", () =>
         {
             var go = new GameObject("Batch");

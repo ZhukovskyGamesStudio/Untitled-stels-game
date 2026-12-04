@@ -106,6 +106,7 @@ namespace Stealth.Level
         static GameObject s_Root;
         static int s_Version = -1;
         static bool[] s_Seen, s_Next, s_Yard, s_YardNext;
+        static float[] s_Share, s_ShareNext;
         static float[] s_YardAt;
         static bool s_All = true, s_SawOut = true, s_InHouse;
         static Task<(bool inside, bool sawOut, bool part)> s_Task;
@@ -119,6 +120,12 @@ namespace Stealth.Level
         /// <summary>Whether the room's contents are drawn now (the camera sees into it, or saw it a moment ago); any room
         /// it does not know (−1, no house) counts as seen. The lamps' shadow budget goes to seen rooms first.</summary>
         public static bool Shows(int room) => s_Rooms == null || room < 0 || room >= s_Rooms.Length || s_Rooms[room].Shown;
+        /// <summary>The share of the eye's all-round fan of rays that crosses the room as the last look had it (0…1; its own
+        /// room 1; a shut glazed door lets the share through at any distance — the light behind it reaches the eye), or −1
+        /// when there is no such look (outside the house, under it, no house).
+        /// What the lamps' shadow budget is shared out by.</summary>
+        public static float ViewShare(int room) =>
+            !s_InHouse || s_Share == null || room < 0 || room >= s_Share.Length ? -1f : s_Share[room];
         /// <summary>Merged pieces of the shell and the decor not drawn now / pieces told by what they stand in.</summary>
         public static int AreasHidden { get; private set; }
         public static int Areas => s_Areas.Count;
@@ -167,6 +174,7 @@ namespace Stealth.Level
                 if (s_Task.Status == TaskStatus.RanToCompletion && !under)
                 {
                     (s_Seen, s_Next) = (s_Next, s_Seen);
+                    (s_Share, s_ShareNext) = (s_ShareNext, s_Share);
                     (s_Yard, s_YardNext) = (s_YardNext, s_Yard);
                     bool part;
                     (s_InHouse, s_SawOut, part) = s_Task.Result;
@@ -204,23 +212,25 @@ namespace Stealth.Level
                     {
                         var sight = s_Sight;
                         var into = s_Next;
+                        var share = s_ShareNext;
                         var yard = s_YardNext;
                         var doors = s_DoorStates;
                         if (jumped || doorNear)
                         {
                             // a teleport, a fall through a hole, the first look, a door opening by the camera: at once
                             // (a frame of a room without its furniture shows)
-                            s_InHouse = sight.See(eye, into, doors, yard);
+                            s_InHouse = sight.See(eye, into, doors, yard, share);
                             s_SawOut = sight.YardSeen;
                             // (outside: the rooms its windows show — every room drawn from the street was twice the frame)
                             s_All = !s_InHouse && !sight.SeeFromOutside(eye, into, doors);
                             (s_Seen, s_Next) = (s_Next, s_Seen);
+                            (s_Share, s_ShareNext) = (s_ShareNext, s_Share);
                             (s_Yard, s_YardNext) = (s_YardNext, s_Yard);
                             s_NextApply = 0f;
                         }
                         else s_Task = Task.Run(() =>
                         {
-                            bool inside = sight.See(eye, into, doors, yard);
+                            bool inside = sight.See(eye, into, doors, yard, share);
                             return (inside, sight.YardSeen, !inside && sight.SeeFromOutside(eye, into, doors));
                         });
                     }
@@ -333,6 +343,8 @@ namespace Stealth.Level
             }
             s_Seen = new bool[s_Rooms.Length];
             s_Next = new bool[s_Rooms.Length];
+            s_Share = new float[s_Rooms.Length];
+            s_ShareNext = new float[s_Rooms.Length];
             s_Yard = new bool[s_Sight.YardCells];
             s_YardNext = new bool[s_Sight.YardCells];
             s_YardAt = new float[s_Sight.YardCells];
@@ -388,6 +400,7 @@ namespace Stealth.Level
                 foreach (var r in found)
                 {
                     if (!r.enabled || r.forceRenderingOff) continue;
+                    if (r.name == "ShadowAnchor") continue; // (a lamp's own caster: hidden, the lamp would lose its shadow — ShadowCache)
                     if (rooms.Count == 1) { foreach (int id in rooms) Of(id).Things.Add(r); continue; }
                     if (ids == null)
                     {

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Concurrent;
+using System.Threading;
 using Stealth.Configs;
 using Stealth.Game;
 using Stealth.Player;
@@ -11,6 +13,8 @@ namespace Stealth.Audio
     /// noise (RNNoise, which also says whether a frame is voice), opens the gate by voice or by the push-to-talk key
     /// (<see cref="VoiceGate"/>), evens out the level (<see cref="VoiceGain"/>), encodes 20 ms Opus frames and hands them
     /// to <see cref="VoiceHub"/>. Runs while there is a local player, or while the settings page tests the microphone.
+    /// The main thread only reads the microphone and sends what came out: the rest runs on a worker thread of its own
+    /// (2026-12-03: RNNoise listening to a quiet room was ~0.3–0.4 ms of every frame on the main thread).
     /// </summary>
     public class VoiceCapture : MonoBehaviour
     {
@@ -20,7 +24,7 @@ namespace Stealth.Audio
         public static bool Testing { get; set; }
 
         /// <summary>The microphone's level after noise suppression, before gain (dBFS, smoothed for the meter).</summary>
-        public float LevelDb { get; private set; } = VoiceLevel.Silence;
+        public float LevelDb => m_LevelDb;
         /// <summary>The gate is open: this player is being heard.</summary>
         public bool Transmitting { get; private set; }
         public bool Running => m_Clip != null;
@@ -29,7 +33,40 @@ namespace Stealth.Audio
         int m_Version = -1;
         AudioClip m_Clip;
         int m_Rate, m_Block, m_ReadPos;
-        float[] m_BlockData;
+        VoiceDenoiser m_Denoiser;
+        VoiceEncoder m_Encoder;
+
+        // ---- handed between the threads
+        /// <summary>A 10 ms block of the microphone with the settings and the key as they were when it was read.</summary>
+        struct Block
+        {
+            public float[] Data;
+            public VoiceMode Mode;
+            public bool Key, Suppress;
+            public float Sensitivity;
+        }
+
+        /// <summary>An encoded packet, ready to send, and the level it was spoken at.</summary>
+        struct Packet
+        {
+            public byte[] Data;
+            public int Length;
+            public float Raw;
+        }
+
+        readonly ConcurrentQueue<Block> m_Blocks = new();
+        readonly ConcurrentQueue<Packet> m_Packets = new();
+        readonly ConcurrentBag<float[]> m_FreeBlocks = new();
+        readonly ConcurrentBag<byte[]> m_FreePackets = new();
+        Thread m_Worker;
+        AutoResetEvent m_Wake;
+        volatile bool m_Quit;
+        volatile bool m_Open;
+        volatile bool m_Failed;
+        volatile float m_LevelDb = VoiceLevel.Silence;
+        VoiceSettings m_Settings;
+
+        // ---- the worker's own (touched by the main thread only while no worker runs)
         float[] m_Resampled;
         VoiceResampler m_In;
         readonly float[] m_Acc = new float[4096];
@@ -40,10 +77,7 @@ namespace Stealth.Audio
         int m_FrameFill;
         float m_FrameProb;
         readonly byte[] m_Opus = new byte[VoicePacket.MaxPayload];
-        readonly byte[] m_Packet = new byte[VoicePacket.MaxSize];
         ushort m_Seq;
-        VoiceDenoiser m_Denoiser;
-        VoiceEncoder m_Encoder;
         readonly VoiceGate m_Gate = new();
         readonly VoiceGain m_Gain = new();
 
@@ -59,7 +93,7 @@ namespace Stealth.Audio
 
         void Update()
         {
-            bool want = VoiceNative.Available && VoicePrefs.Mode != VoiceMode.Off
+            bool want = !m_Failed && VoiceNative.Available && VoicePrefs.Mode != VoiceMode.Off
                 && (Testing || PlayerController.Local != null) && HasMicrophone();
             if (!want)
             {
@@ -70,6 +104,7 @@ namespace Stealth.Audio
             m_Version = VoicePrefs.Version;
             if (m_Clip == null) return;
             Pump();
+            Send();
         }
 
         static bool s_HasMic;
@@ -103,27 +138,45 @@ namespace Stealth.Audio
             if (m_Clip == null) return;
             m_Rate = m_Clip.frequency;
             m_Block = m_Rate / 100;
-            m_BlockData = new float[m_Block];
             m_In = new VoiceResampler(m_Rate, VoiceNative.SampleRate);
             m_Resampled = new float[m_In.MaxOut(m_Block)];
+            while (m_FreeBlocks.TryTake(out _)) { } // (blocks of the old rate)
             m_ReadPos = 0;
             m_AccCount = m_FrameFill = 0;
+            m_FrameProb = 0f;
             m_Denoiser ??= new VoiceDenoiser();
-            var s = Tuning.Audio.Voice;
-            m_Encoder ??= new VoiceEncoder(s.Bitrate, s.PacketLoss);
+            m_Settings = Tuning.Audio.Voice;
+            m_Encoder ??= new VoiceEncoder(m_Settings.Bitrate, m_Settings.PacketLoss);
             m_Gate.Reset();
+            m_Open = false;
+            m_Quit = false;
+            m_Wake = new AutoResetEvent(false);
+            m_Worker = new Thread(Work) { IsBackground = true, Name = "Voice capture", Priority = System.Threading.ThreadPriority.AboveNormal };
+            m_Worker.Start();
             Debug.Log($"[Voice] microphone '{m_Device ?? "default"}' at {m_Rate} Hz");
         }
 
         void StopMic()
         {
-            if (m_Clip == null) return;
-            Microphone.End(m_Device);
+            if (ReferenceEquals(m_Clip, null) && m_Worker == null) return; // (a clip destroyed under us still stops the worker)
+            if (m_Worker != null)
+            {
+                m_Quit = true;
+                m_Wake.Set();
+                m_Worker.Join();
+                m_Worker = null;
+                m_Wake.Dispose();
+                m_Wake = null;
+            }
+            while (m_Blocks.TryDequeue(out var b)) m_FreeBlocks.Add(b.Data);
+            while (m_Packets.TryDequeue(out var p)) m_FreePackets.Add(p.Data);
+            if (m_Clip != null) Microphone.End(m_Device);
             m_Clip = null;
-            Transmitting = false;
-            LevelDb = VoiceLevel.Silence;
+            Transmitting = m_Open = false;
+            m_LevelDb = VoiceLevel.Silence;
         }
 
+        /// <summary>Main thread: the microphone's new 10 ms blocks go to the worker.</summary>
         void Pump()
         {
             int pos = Microphone.GetPosition(m_Device);
@@ -136,29 +189,79 @@ namespace Stealth.Audio
                 m_ReadPos = (pos - pos % m_Block - m_Block + samples) % samples;
                 available = m_Block;
             }
+            if (available < m_Block) return;
+            // the settings and the key once a frame (the worker must not touch PlayerPrefs or the input system)
+            var mode = VoicePrefs.Mode;
+            bool key = Controls.Held(GameAction.PushToTalk), suppress = VoicePrefs.NoiseSuppression;
+            float sensitivity = VoicePrefs.Sensitivity;
             while (available >= m_Block)
             {
-                m_Clip.GetData(m_BlockData, m_ReadPos);
+                if (!m_FreeBlocks.TryTake(out var data) || data.Length != m_Block) data = new float[m_Block];
+                m_Clip.GetData(data, m_ReadPos);
                 m_ReadPos = (m_ReadPos + m_Block) % samples;
                 available -= m_Block;
-                int n = m_In.Process(m_BlockData, 0, m_Block, m_Resampled, 0);
-                n = Math.Min(n, m_Acc.Length - m_AccCount);
-                Array.Copy(m_Resampled, 0, m_Acc, m_AccCount, n);
-                m_AccCount += n;
-                while (m_AccCount >= VoiceNative.DenoiseFrame)
+                m_Blocks.Enqueue(new Block { Data = data, Mode = mode, Key = key, Suppress = suppress, Sensitivity = sensitivity });
+            }
+            m_Wake.Set();
+        }
+
+        /// <summary>Main thread: what the worker has encoded goes out, and the robots hear this player talk.</summary>
+        void Send()
+        {
+            var me = PlayerController.Local;
+            Transmitting = m_Open && me != null;
+            while (m_Packets.TryDequeue(out var p))
+            {
+                if (me != null)
                 {
-                    Array.Copy(m_Acc, 0, m_Half, 0, VoiceNative.DenoiseFrame);
-                    m_AccCount -= VoiceNative.DenoiseFrame;
-                    Array.Copy(m_Acc, VoiceNative.DenoiseFrame, m_Acc, 0, m_AccCount);
-                    Half();
+                    VoiceHub.SendLocal(p.Data, p.Length);
+                    me.HearOwnVoice(VoiceNoise.Radius(p.Raw, m_Settings));
                 }
+                m_FreePackets.Add(p.Data);
             }
         }
 
-        void Half()
+        /// <summary>The worker thread: blocks in, packets out, until told to stop.</summary>
+        void Work()
+        {
+            try
+            {
+                while (!m_Quit)
+                {
+                    m_Wake.WaitOne(200);
+                    while (!m_Quit && m_Blocks.TryDequeue(out var b))
+                    {
+                        Process(b);
+                        m_FreeBlocks.Add(b.Data);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                m_Failed = true; // (the main thread stops the microphone: nothing would take its blocks)
+            }
+        }
+
+        void Process(in Block b)
+        {
+            int n = m_In.Process(b.Data, 0, b.Data.Length, m_Resampled, 0);
+            n = Math.Min(n, m_Acc.Length - m_AccCount);
+            Array.Copy(m_Resampled, 0, m_Acc, m_AccCount, n);
+            m_AccCount += n;
+            while (m_AccCount >= VoiceNative.DenoiseFrame)
+            {
+                Array.Copy(m_Acc, 0, m_Half, 0, VoiceNative.DenoiseFrame);
+                m_AccCount -= VoiceNative.DenoiseFrame;
+                Array.Copy(m_Acc, VoiceNative.DenoiseFrame, m_Acc, 0, m_AccCount);
+                Half(b);
+            }
+        }
+
+        void Half(in Block b)
         {
             float prob;
-            if (VoicePrefs.NoiseSuppression) prob = m_Denoiser.Process(m_Half);
+            if (b.Suppress) prob = m_Denoiser.Process(m_Half);
             else
             {
                 Array.Copy(m_Half, m_Probe, m_Half.Length);
@@ -166,30 +269,29 @@ namespace Stealth.Audio
             }
             Array.Copy(m_Half, 0, m_Frame, m_FrameFill, m_Half.Length);
             m_FrameFill += m_Half.Length;
-            m_FrameProb = Mathf.Max(m_FrameProb, prob);
+            m_FrameProb = Math.Max(m_FrameProb, prob);
             if (m_FrameFill < VoiceNative.Frame) return;
-            Frame();
+            Frame(b);
             m_FrameFill = 0;
             m_FrameProb = 0f;
         }
 
-        void Frame()
+        void Frame(in Block b)
         {
             const float dt = VoiceNative.Frame / (float)VoiceNative.SampleRate;
-            var s = Tuning.Audio.Voice;
+            var s = m_Settings;
             float raw = VoiceLevel.RmsDb(m_Frame, 0, m_Frame.Length);
-            LevelDb = raw > LevelDb ? raw : Mathf.Max(raw, LevelDb - 30f * dt);
-            bool key = Controls.Held(GameAction.PushToTalk);
-            bool open = m_Gate.Step(VoicePrefs.Mode, key, m_FrameProb, raw, VoicePrefs.Sensitivity, dt, s);
+            float level = m_LevelDb;
+            m_LevelDb = raw > level ? raw : Math.Max(raw, level - 30f * dt);
+            bool open = m_Gate.Step(b.Mode, b.Key, m_FrameProb, raw, b.Sensitivity, dt, s);
             m_Gain.Process(m_Frame, 0, m_Frame.Length, raw, open && m_FrameProb >= s.VoiceProbability, dt, s);
-            var me = PlayerController.Local;
-            Transmitting = open && me != null;
-            if (!Transmitting) return;
+            m_Open = open;
+            if (!open) return;
             int n = m_Encoder.Encode(m_Frame, m_Opus);
             if (n <= 0 || n > VoicePacket.MaxPayload) return;
-            int length = VoicePacket.Write(m_Packet, m_Seq++, raw, m_Opus, n);
-            VoiceHub.SendLocal(m_Packet, length);
-            me.HearOwnVoice(VoiceNoise.Radius(raw, s));
+            if (!m_FreePackets.TryTake(out var packet)) packet = new byte[VoicePacket.MaxSize];
+            int length = VoicePacket.Write(packet, m_Seq++, raw, m_Opus, n);
+            m_Packets.Enqueue(new Packet { Data = packet, Length = length, Raw = raw });
         }
     }
 }

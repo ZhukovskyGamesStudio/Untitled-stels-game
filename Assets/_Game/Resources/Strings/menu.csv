@@ -39,6 +39,7 @@ menu.smoothing_smaa,SMAA + FXAA,SMAA + FXAA
 menu.smoothing_taa,TAA,TAA
 menu.smoothing_taa_fxaa,TAA + FXAA,TAA + FXAA
 menu.vsync,Вертикальная синхронизация,VSync
+menu.shadow_cache,Кэш теней (со следующего дома),Shadow cache (from the next house)
 menu.lighting_new,Свет: новый,Lighting: new
 menu.lighting_old,Свет: старый,Lighting: old
 menu.textures_new,Текстуры: новые,Textures: new

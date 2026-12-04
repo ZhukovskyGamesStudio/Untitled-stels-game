@@ -29,6 +29,8 @@ MonoBehaviour:
     LitLevel: 0.12
     DarkFactor: 0.15
     AmbientWeight: 1
+    RoomLampCone: 0
+    RoomLampInner: 130
   Hearing:
     Wall: 0.35
     Door: 0.6

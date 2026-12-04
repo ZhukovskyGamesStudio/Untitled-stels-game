@@ -38,6 +38,7 @@ namespace Stealth.Level
         {
             FrameBudget.Step = "the house before taken down";
             foreach (var step in ClearSteps()) yield return step; // the house before comes down a piece at a time (on the drive)
+            ShadowCache.Begin(); // (whether this house's lamps use the shadow cache: the player's setting as it is now)
             Layout = layout;
             Art = art;
             var builder = new LevelBuilder(art, layout);
@@ -97,6 +98,8 @@ namespace Stealth.Level
             Root = null;
             Layout = null;
             Shell = null;
+            ShadowRests.Forget();
+            ShadowCache.Forget(); // (the house's shadow meshes go with it: none stays among the cache's casters)
             s_Props.Clear();
             foreach (var m in s_Meshes)
                 if (m != null)
@@ -142,6 +145,29 @@ namespace Stealth.Level
     {
         /// <summary>Ceiling panels sit this far either side of the room centre (along x).</summary>
         public const float LampOffset = 2.5f;
+
+        /// <summary>
+        /// The lamps of a room <paramref name="levels"/> storeys high (an atrium: the floors above are its void, its only floor
+        /// is the bottom one) hang under its top ceiling: they reach that much further, and burn that much brighter, to give
+        /// its floor what a one-storey room's lamps
+        /// give theirs, by the falloff the lamps are drawn with (pure) — 2 to 6 m aside; under a high lamp the floor is evener, and
+        /// every lamp of an atrium reaches all of it. One storey: (0, 1). <paramref name="range"/>: the lamp's own.
+        /// </summary>
+        public static (float extraRange, float boost) TallRoom(int levels, float range)
+        {
+            if (levels <= 1) return (0f, 1f);
+            float extra = (levels - 1) * LevelMetrics.FloorHeight;
+            float h0 = LevelMetrics.WallHeight, h = h0 + extra, low = 0f, tall = 0f;
+            for (float side = 2f; side <= 6f; side += 2f) // (not the hot spot right under a low lamp: the floor around it)
+            {
+                low += LightMath.Attenuation(Mathf.Sqrt(h0 * h0 + side * side), range);
+                tall += LightMath.Attenuation(Mathf.Sqrt(h * h + side * side), range + extra);
+            }
+            return (extra, tall > 0f ? Mathf.Clamp(low / tall, 1f, MaxTallBoost) : 1f);
+        }
+
+        /// <summary>The most a tall room's lamp is brightened (<see cref="TallRoom"/>).</summary>
+        public const float MaxTallBoost = 4f; // (more lit the galleries open to the void too brightly — robots read that light; an atrium's lamps also add up on its floor)
 
         /// <summary>The soft warm light of this house, or null: the hospital and the abandoned station keep theirs (<see cref="HouseRules.WarmLight"/>).</summary>
         public static LightMood MoodOf(LevelLayout l) => l != null && l.Mood != null && HouseRules.Of(l).WarmLight ? l.Mood : null;
@@ -891,6 +917,19 @@ namespace Stealth.Level
             }
         }
 
+        /// <summary>The room in front of a post's face (out past the pocket a bent wall leaves), or −1.</summary>
+        int FacedRoom(Vector3 at, Vector3 n)
+        {
+            for (float s = LevelMetrics.WallThickness / 2f + HousePlan.Res * 0.5f; s <= 1f; s += HousePlan.Res * 0.5f)
+            {
+                var c = HousePlan.CellOf(new Vector2(at.x + n.x * s, at.z + n.z * s));
+                var k = m_Plan.KindAt(m_Floor, c.x, c.y);
+                if (k == CellKind.Room) return m_Plan.IdAt(m_Floor, c.x, c.y);
+                if (k != CellKind.Pocket) return -1; // (a void: no room on this storey)
+            }
+            return -1;
+        }
+
         /// <summary>The faces of a post that no wall goes on from (<see cref="LevelShell.Posts"/>).</summary>
         void RecordPost(Vector3 key, Vector3 at, float height, Quaternion rot)
         {
@@ -900,7 +939,7 @@ namespace Stealth.Level
                 var n = rot * axis;
                 if (GoesOn(key, new Vector2(n.x, n.z))) continue;
                 var along = rot * new Vector3(axis.z, 0f, -axis.x);
-                Shell.Posts.Add(new WallFace { A = at - along * half, B = at + along * half, Y0 = 0f, Y1 = height, Normal = n, Floor = m_Floor });
+                Shell.Posts.Add(new WallFace { A = at - along * half, B = at + along * half, Y0 = 0f, Y1 = height, Normal = n, Floor = m_Floor, RoomTag = FacedRoom(at, n) + 1 });
             }
         }
 
@@ -1181,18 +1220,25 @@ namespace Stealth.Level
         List<Vector3> InnerNormals(PlanWall w)
         {
             var list = new List<Vector3>();
+            m_Inner = list;
+            m_InnerRooms.Clear();
             var d = w.Dir;
             var n = new Vector2(-d.y, d.x);
             var mid = w.At(w.Length / 2f);
             foreach (var side in new[] { n, -n })
             {
                 var k = CellKind.Pocket;
+                var c = Vector2Int.zero;
                 for (float s = HousePlan.Res * 0.5f; s <= 0.8f && k == CellKind.Pocket; s += HousePlan.Res * 0.5f)
                 {
-                    var c = HousePlan.CellOf(mid + side * s);
+                    c = HousePlan.CellOf(mid + side * s);
                     k = m_Plan.KindAt(w.Floor, c.x, c.y);
                 }
-                if (k == CellKind.Room || k == CellKind.Void) list.Add(new Vector3(side.x, 0f, side.y));
+                if (k == CellKind.Room || k == CellKind.Void)
+                {
+                    list.Add(new Vector3(side.x, 0f, side.y));
+                    m_InnerRooms.Add(k == CellKind.Room ? m_Plan.IdAt(w.Floor, c.x, c.y) : -1); // (over an atrium's void: no room on this storey — its look's band would float)
+                }
             }
             return list;
         }
@@ -1221,14 +1267,19 @@ namespace Stealth.Level
             bool jointA = false, bool jointB = false)
         {
             if ((b - a).magnitude < 0.05f) return;
-            foreach (var side in sides)
+            bool known = ReferenceEquals(sides, m_Inner); // (the sides InnerNormals found: their rooms are known)
+            for (int i = 0; i < sides.Count; i++)
                 Shell.Walls.Add(new WallFace
                 {
-                    A = a, B = b, Y0 = y0, Y1 = y1, Normal = side, Floor = m_Floor, Exterior = outside,
+                    A = a, B = b, Y0 = y0, Y1 = y1, Normal = sides[i], Floor = m_Floor, Exterior = outside,
                     CornerA = cornerA, CornerB = cornerB, JointA = jointA, JointB = jointB,
                     StraightA = cornerA && m_StraightA, StraightB = cornerB && m_StraightB,
+                    RoomTag = known && i < m_InnerRooms.Count ? m_InnerRooms[i] + 1 : 0,
                 });
         }
+
+        List<Vector3> m_Inner;                       // the last InnerNormals list, and the room each of its sides looks into
+        readonly List<int> m_InnerRooms = new();
 
         /// <summary>
         /// Where a wall runs along the hole in the slab above it that the stairs leaving its floor climb through: spans
@@ -1300,6 +1351,10 @@ namespace Stealth.Level
 
         // ------------------------------------------------------------------ light, stairs, facade
 
+        /// <summary>The ceiling lamp prefab's reach (its Light's range).</summary>
+        float LampRange => m_LampRangeCache ??= m_Art.RoomLight != null && m_Art.RoomLight.GetComponentInChildren<Light>(true) is { } l ? l.range : 9.5f;
+        float? m_LampRangeCache;
+
         /// <summary>Ceiling lights of a room: about one per 70 m², spread over its floor (clear of stair holes), under its own ceiling.</summary>
         void BuildLights(PlanRoom r)
         {
@@ -1307,11 +1362,14 @@ namespace Stealth.Level
             var (color, intensity) = RoomLighting.For(r.Type, r.Dark, m_Layout.DarkRoomsDim ? m_Layout.DimShare : 0f, mood);
             var (litColor, litIntensity) = RoomLighting.For(r.Type, false, 0f, mood); // a light switch turns a dark room on
             float ceiling = LevelLayout.FloorY(r.Floor + r.Levels - 1) + LevelMetrics.WallHeight;
+            var (extraRange, boost) = RoomLighting.TallRoom(r.Levels, LampRange); // an atrium: its floor lies storeys below the lamps
             int k = 0;
             foreach (var p in LightSpots(m_Layout, r))
             {
                 var go = Place(m_Art.RoomLight, $"Light_{r.Id}_{k}", new Vector3(p.x, ceiling, p.y), Quaternion.identity);
-                go.GetComponent<RoomLight>().Init(color, intensity, r.Flicker, r.Id * 3.7f + k * 1.9f, r.Id, r.Dark && !m_Layout.DarkRoomsDim, litColor, litIntensity); // a dim room's lamps are on: its switch puts them out
+                var lamp = go.GetComponent<RoomLight>();
+                lamp.Init(color, intensity * boost, r.Flicker, r.Id * 3.7f + k * 1.9f, r.Id, r.Dark && !m_Layout.DarkRoomsDim, litColor, litIntensity * boost); // a dim room's lamps are on: its switch puts them out
+                if (boost > 1f) lamp.Tall(extraRange, boost);
                 k++;
             }
         }
@@ -1514,6 +1572,7 @@ namespace Stealth.Level
             if (FrameBudget.Over) yield return true;
             // (playing: on the card only — nothing reads it back: no collider, the navmesh bakes from colliders; its copy in
             // system memory was ~60 of the 122 MB this mesh of ~1.5 M vertices takes, P27. The tests read it: they keep it)
+            mesh.RecalculateUVDistributionMetrics(); // (mipmap streaming picks a texture's level by it: a mesh made here has none)
             if (Application.isPlaying) mesh.UploadMeshData(true);
             var go = Place(m_Art.CityPiece, "City", Vector3.zero, Quaternion.identity);
             go.GetComponent<MeshFilter>().sharedMesh = mesh;

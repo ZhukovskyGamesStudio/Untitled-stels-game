@@ -993,13 +993,14 @@ def model_clinic_bench():
 def model_med_fridge():
     """Medical refrigerator 0.7 x 0.68 x 2.0 on four castor feet: a white cabinet, a tall control header with a big
     temperature readout, a lock and an alarm beacon on top; a door with a broad frame round its window, a long bar
-    handle on standoffs; behind the glass four shelves of boxes and vial trays. Roles here: Trim is the glass, Accent
-    the dark metal and plastic, Eye the readout."""
+    handle on standoffs; behind the glass one high shelf of boxes and vial trays (the floor below them is where loot stands). Roles here: Trim is the glass, Accent
+    the dark metal and plastic, Eye the readout. The door opens (2026-12-04 play: it looked like storage and did not):
+    BodyDoorR0, hinged on the fridge's own right (Blender −X, away from the handle), its glass and handle riding on it."""
     p = Parts()
     w, d, h = 0.7, 0.66, 1.95
     z0 = 0.09
     case = s.rbox((w, d - 0.04, h - z0), (0, 0.02, z0 + (h - z0) / 2), r=0.02, seg=2)
-    hole = s.rbox((w - 0.1, d - 0.1, 1.42), (0, -0.05, 0.93), r=0.01, seg=1)
+    hole = s.rbox((w - 0.1, d - 0.1, 1.45), (0, -0.05, 0.915), r=0.01, seg=1)  # floor at the door's bottom
     case = s.boolean(case, hole, "DIFFERENCE")
     s.bevel_edges(case, 0.004, 1, angle=50)
     p.add("Body", case)
@@ -1017,8 +1018,9 @@ def model_med_fridge():
           s.rbox((0.05, 0.012, 0.025), (0.14, -0.3, zh - 0.03), r=0.004, seg=1))
     p.add("Accent", s.rcyl(0.04, 0.02, (0.2, 0.05, h + 0.008), seg=14, r=0.004, bevel_seg=1))
     p.add("Eye", s.lathe([(0, 0), (0.032, 0), (0.032, 0.03), (0.02, 0.05), (0, 0.055)], seg=14, loc=(0.2, 0.05, h + 0.015)))
-    # shelves and what stands on them
-    for k, z in enumerate((0.36, 0.7, 1.04, 1.36)):
+    # one shelf high up and what stands on it: below it is the compartment floor where stored loot stands on end in the
+    # middle (StorageMath.LootPose stands it from the door's bottom: up to the shovel, 1.105 m, so 0.19 to 1.30)
+    for k, z in enumerate((1.34,)):
         p.add("Accent", s.rbox((w - 0.11, d - 0.16, 0.012), (0, -0.01, z), r=0.003, seg=1))
         for i in range(3):
             x = -0.19 + i * 0.19
@@ -1040,10 +1042,10 @@ def model_med_fridge():
     window = s.rbox((w - 0.18, 0.2, 1.32), (0, yd, 0.93), r=0.045, seg=3, vertical_only=False)
     door = s.boolean(door, window, "DIFFERENCE")
     s.bevel_edges(door, 0.004, 1, angle=50)
-    p.add("Body", door)
-    p.add("Trim", s.rbox((w - 0.14, 0.012, 1.36), (0, yd, 0.93), r=0.002, seg=1))
+    p.add("BodyDoorR0", door)
+    p.add("TrimGlassDoor0", s.rbox((w - 0.14, 0.012, 1.36), (0, yd, 0.93), r=0.002, seg=1))
     hx = w / 2 - 0.05
-    p.add("Accent", s.rbox((0.026, 0.026, 0.62), (hx, yd - 0.06, 1.0), r=0.008, seg=2),
+    p.add("AccentHandleDoor0", s.rbox((0.026, 0.026, 0.62), (hx, yd - 0.06, 1.0), r=0.008, seg=2),
           s.rbox((0.024, 0.06, 0.03), (hx, yd - 0.04, 1.27), r=0.005, seg=1),
           s.rbox((0.024, 0.06, 0.03), (hx, yd - 0.04, 0.73), r=0.005, seg=1))
     recentre(p)

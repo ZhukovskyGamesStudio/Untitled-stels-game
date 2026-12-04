@@ -56,7 +56,7 @@ namespace Stealth.EditorTools
                 {
                     m.EnableKeyword("_EMISSION");
                     m.SetColor("_EmissionColor", glow.Value);
-                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmission | MaterialGlobalIlluminationFlags.RealtimeDirectEmission; // (URP 17.7: _EMISSION follows RealtimeDirectEmission)
                 }
                 return m;
             }
@@ -551,8 +551,8 @@ namespace Stealth.EditorTools
             var steps = Steps(); // (run without -quit: it leaves by itself)
             EditorApplication.update += () =>
             {
-                try { if (!steps.MoveNext()) EditorApplication.Exit(0); }
-                catch (System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+                try { if (!steps.MoveNext()) BatchExit.Quit(0); }
+                catch (System.Exception e) { Debug.LogException(e); BatchExit.Quit(1); }
             };
         }
     }

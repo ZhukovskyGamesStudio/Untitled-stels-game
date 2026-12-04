@@ -133,7 +133,7 @@ namespace Stealth.Level
                     if (Mathf.Abs(p.Probe.intensity - intensity) > 0.01f) p.Probe.intensity = intensity;
                     // (only the near ones on: every probe the camera's frustum touches takes room in the pipeline's atlas,
                     // which grows — one long frame each time — and holds 64)
-                    bool on = RoomProbes.Shown(distance) || p == m_Taking;
+                    bool on = RoomProbes.Shown(distance, p.Probe.enabled) || p == m_Taking;
                     if (p.Probe.enabled != on) p.Probe.enabled = on;
                 }
                 m_States.Add(new RoomProbes.State
@@ -145,7 +145,7 @@ namespace Stealth.Level
                     Dark = lamps <= 0.001f,
                 });
             }
-            if (m_Taking != null && m_Taking.Busy) return;
+            if (m_Taking != null && m_Taking.Busy) { if (Debug.isDebugBuild) FrameEvents.Add("probe face"); return; }
             m_Taking = null;
             // (outside the house no new pictures: its rooms' reflections are not seen from the street, and a picture
             // there was a 50–70 ms frame — 2026-12-01, a playtest's long frames outside)

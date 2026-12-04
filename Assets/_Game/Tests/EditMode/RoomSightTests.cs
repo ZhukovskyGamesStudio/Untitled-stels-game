@@ -69,6 +69,40 @@ namespace Stealth.Tests
             Assert.IsTrue(deeper, "in some house the open front door shows rooms the windows do not");
         }
 
+        /// <summary>
+        /// The share of the view each room takes (2026-12-04, the lamps' shadow budget shared out by it): the own room is
+        /// whole, with every door open a room has a share only if it is seen, and with the glazed doors shut the share goes
+        /// on through their glass past the distance the room is drawn from.
+        /// </summary>
+        [Test]
+        public void TheShareOfTheViewFollowsTheRaysAndGoesThroughGlass()
+        {
+            bool beyondGlass = false;
+            foreach (var l in Houses())
+            {
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                var sight = new RoomSight(l);
+                var seen = new bool[sight.Rooms];
+                var share = new float[sight.Rooms];
+                var slots = new byte[sight.Openings];
+                for (int i = 0; i < slots.Length; i++) slots[i] = RoomSight.ShutSlot;
+                foreach (var r in l.Plan.Rooms.Where(r => r.Floor == 0 && r.Type != RoomType.Corridor).Take(6))
+                {
+                    var eye = EyeIn(r);
+                    if (!sight.See(eye, seen, null, null, share)) continue;
+                    Assert.GreaterOrEqual(share[r.Id], 1f, $"{name}: room {r.Id} is the eye's own");
+                    for (int i = 0; i < share.Length; i++)
+                    {
+                        Assert.That(share[i], Is.InRange(0f, 1f), $"{name}: room {i}'s share");
+                        if (share[i] > 0f) Assert.IsTrue(seen[i], $"{name}: room {i} has a share of the view with every door open, so it is seen");
+                    }
+                    sight.See(eye, seen, slots, null, share);
+                    for (int i = 0; i < share.Length; i++) beyondGlass |= share[i] > 0f && !seen[i];
+                }
+            }
+            Assert.IsTrue(beyondGlass, "somewhere the light of a room comes through a shut glazed door from farther than the room is drawn");
+        }
+
         [Test]
         public void ARoomAStraightLineReachesIsSeenAndMostOfTheHouseIsNot()
         {

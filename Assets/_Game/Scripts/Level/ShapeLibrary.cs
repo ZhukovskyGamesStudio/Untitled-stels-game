@@ -117,6 +117,9 @@ namespace Stealth.Level
 
         void OnEnable() => m_ByMesh = null;
 
+        /// <summary>The meshes changed (the editor's builder added some): the lookup is built anew.</summary>
+        public void Forget() => m_ByMesh = null;
+
         static bool NoCard => SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || SystemInfo.copyTextureSupport == CopyTextureSupport.None;
 
         /// <summary>The arrays go to the shaders: the whole library outside play mode; playing, they stream (<see cref="Tick"/>).</summary>

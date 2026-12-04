@@ -241,6 +241,7 @@ namespace Stealth.Game
                 if (light.enabled && light.gameObject.activeInHierarchy && light.cullingMask != 0) { lights++; if (light.shadows != LightShadows.None) shadowed++; }
             Log($"perf worst view: {lights} lights on, {shadowed} with shadows; rooms not drawn: {RoomCulling.Hidden} of {RoomCulling.Rooms}; shell pieces not drawn: {RoomCulling.AreasHidden} of {RoomCulling.Areas}; city {(RoomCulling.CityShown ? "drawn" : "not drawn")}, underground {(RoomCulling.BelowShown ? "drawn" : "not drawn")}");
             foreach (var c in counters) c.rec.Dispose();
+            DevFlags.PinnedPicture = true; // (each pass is switched off by hand here: the smoothing must not switch it back)
             foreach (var (label, off) in PerfToggles())
             {
                 var undo = off();
@@ -254,6 +255,34 @@ namespace Stealth.Game
             profile.Dispose();
             Log($"perf: building {l.Mass} {l.SizeX:0}x{l.SizeZ:0} m x {l.Floors} floors, {l.Rooms.Count} rooms, {renderers} renderers drawn, avg {sum / views.Length:0} fps, worst {worst:0} fps");
             Application.targetFrameRate = 144;
+        }
+
+        /// <summary>The renderer features a perf run goes without (-perfoff normals / feature:Name,…): off in the renderer's data for this run.</summary>
+        static void FeaturesOff(string off)
+        {
+            string priming = Arg("-depthpriming");
+            if (!off.Contains("normals") && !off.Contains("feature:") && priming == null) return;
+            var asset = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            var field = typeof(UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset).GetField("m_RendererDataList",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var data = asset != null && field != null ? field.GetValue(asset) as UnityEngine.Rendering.Universal.ScriptableRendererData[] : null;
+            if (data == null || data.Length == 0) return;
+            // (-depthpriming auto|forced: the picture's pass shades only the pixels the depth prepass left in front)
+            if (priming != null && data[0] is UnityEngine.Rendering.Universal.UniversalRendererData urp
+                && System.Enum.TryParse<UnityEngine.Rendering.Universal.DepthPrimingMode>(priming, true, out var mode))
+            {
+                urp.depthPrimingMode = mode;
+                Debug.Log($"[AUTOTEST] depth priming {urp.depthPrimingMode}");
+            }
+            foreach (var f in data[0].rendererFeatures)
+            {
+                if (f == null || !f.isActive) continue;
+                bool normals = f.name is "ScreenSpaceAmbientOcclusion" or "ScreenBounce" or "ScreenSpaceReflection";
+                if (!(normals && off.Contains("normals")) && !off.Contains("feature:" + f.name)) continue;
+                f.SetActive(false);
+                DevFlags.PinnedPasses = true; // (the smoothing would switch the FXAA pass back on; the camera keeps the player's smoothing)
+                Debug.Log($"[AUTOTEST] perfoff: renderer feature {f.name} off");
+            }
         }
 
         /// <summary>The things the perf scenario switches off one at a time (each returns how to switch it back on).</summary>

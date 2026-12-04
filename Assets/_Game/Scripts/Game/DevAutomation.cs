@@ -73,6 +73,16 @@ namespace Stealth.Game
             DevFlags.Peaceful = Arg("-peaceful") != null;
             if (int.TryParse(Arg("-level"), out var level)) DevFlags.ForcedLevel = level;
             if (int.TryParse(Arg("-shapeskip"), out int shapeSkip)) DevFlags.ShapeSkip = shapeSkip;
+            DevFlags.NoStreaming = Arg("-nostream") != null;
+            DevFlags.PointLamps = Arg("-pointlamps") != null;
+            DevFlags.NoShadowProxies = Arg("-noshadowproxies") != null;
+            DevFlags.NoShadowCache = Arg("-noshadowcache") != null;
+            DevFlags.MergeZTest = int.TryParse(Arg("-mergeztest"), out int zt) ? zt : 0;
+            if ((Arg("-perfoff") ?? "").Contains("shadows")) DevFlags.NoLampShadows = true; // (any scenario: the lamps light without shadow maps — the light's own cost)
+            // (-perfoff normals: without the features that ask for the depth-normals prepass — what drawing the house a
+            // second time costs, the most a deferred path could save; -perfoff feature:<Name> switches one off)
+            FeaturesOff(Arg("-perfoff") ?? "");
+            DevFlags.SoftShadows = (Arg("-softshadows") ?? "").ToLowerInvariant() switch { "low" => 1, "medium" => 2, "high" => 3, _ => 0 };
             if (float.TryParse(Arg("-shadowbudget"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float budget)) DevFlags.ShadowBudget = budget; // (perf and look scenarios compare the lamps' shadow budgets)
             m_Name = Arg("-autotest");
             // Scenarios start right in a house; the sewer scenario starts a run the normal way, in the sewer.

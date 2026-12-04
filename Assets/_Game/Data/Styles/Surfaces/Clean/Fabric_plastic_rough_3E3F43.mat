@@ -127,6 +127,8 @@ Material:
     - _Dust: 0
     - _EdgePolish: 0
     - _EdgeWear: 0.55
+    - _EmissionIntensity: 1
+    - _EmissionIntensityUnit: 0
     - _EnvironmentReflections: 0
     - _Finish: 0
     - _FloorDirt: 0.45
@@ -138,11 +140,12 @@ Material:
     - _OcclusionStrength: 1
     - _Parallax: 0.005
     - _QueueOffset: 0
+    - _ReceiveFog: 1
     - _ReceiveShadows: 1
     - _Relief: 0.6
     - _ReliefTile: 1.6
     - _RoomHeight: 2.75
-    - _Scratches: 0.38783237
+    - _Scratches: 0.38783234
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
     - _ShapeInVertices: 0
@@ -160,6 +163,7 @@ Material:
     - _Stains: 0.06
     - _Streaks: 0
     - _Surface: 0
+    - _UseEmissionIntensity: 0
     - _WallBand: 0
     - _WearMetal: 0
     - _WearSmooth: 0.55
@@ -172,7 +176,8 @@ Material:
     - _Color: {r: 0.34999996, g: 0.24999997, b: 0.45, a: 1}
     - _DirtColor: {r: 0.4, g: 0.36, b: 0.31, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _EmissionColorLDR: {r: 1, g: 1, b: 1, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _WearColor: {r: 0.3788471, g: 0.3775059, b: 0.3809412, a: 1}
+    - _WearColor: {r: 0.37884712, g: 0.3775059, b: 0.3809412, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

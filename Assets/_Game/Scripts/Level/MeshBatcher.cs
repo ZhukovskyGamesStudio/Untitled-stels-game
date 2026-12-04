@@ -14,7 +14,8 @@ namespace Stealth.Level
 
         public static BatchLook Of(Renderer r) => new()
         {
-            Layer = r.gameObject.layer, Shadows = r.shadowCastingMode, ReceiveShadows = r.receiveShadows, RenderingLayers = r.renderingLayerMask,
+            // (a part at rest sits on the shadow cache's layer for now — ShadowRests: its batch takes the layer it has of its own)
+            Layer = r.gameObject.layer == ShadowCache.Layer ? 0 : r.gameObject.layer, Shadows = r.shadowCastingMode, ReceiveShadows = r.receiveShadows, RenderingLayers = r.renderingLayerMask,
         };
 
         public bool Equals(BatchLook o) => Layer == o.Layer && Shadows == o.Shadows && ReceiveShadows == o.ReceiveShadows && RenderingLayers == o.RenderingLayers;
@@ -106,18 +107,35 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// The renderer has a property block of its own: it draws itself (a drawer that moves, a shade that glows by its
-        /// bulb, a lamp that follows the alarm). The blocks on its materials are another matter — there a model's own baked
-        /// maps are named (<see cref="ShapeMaps"/>), and the merged mesh carries those in its vertices.
+        /// The renderer draws itself: it was kept apart (<see cref="KeepApart"/>: a door or drawer that moves, a lamp whose
+        /// glow changes), or it has a property block of its own (a shade that glows by its bulb). The blocks on its
+        /// materials are another matter — there a model's own baked maps are named (<see cref="ShapeMaps"/>), and the
+        /// merged mesh carries those in its vertices.
         /// </summary>
         public static bool DrawsItself(Renderer r)
         {
+            if (s_Apart.Contains(r)) return true;
             if (!r.HasPropertyBlock()) return false;
             r.GetPropertyBlock(s_Probe);
             return !s_Probe.isEmpty;
         }
 
         static readonly MaterialPropertyBlock s_Probe = new();
+
+        /// <summary>
+        /// The renderers that are never merged into a room's mesh. A property block used to say so (2026-12-02: but a block
+        /// takes the renderer out of the SRP Batcher — 102 furniture doors and drawers, a slow draw each, set up on its own).
+        /// </summary>
+        static readonly System.Collections.Generic.HashSet<Renderer> s_Apart = new();
+
+        /// <summary>This renderer is never merged: it moves, or changes how it looks, on its own.</summary>
+        public static void KeepApart(Renderer r)
+        {
+            if (r != null) s_Apart.Add(r);
+        }
+
+        /// <summary>Forgets the renderers that are gone (a house was taken down).</summary>
+        public static void PruneApart() => s_Apart.RemoveWhere(r => r == null);
 
         /// <summary>A renderer as it is drawn now can be merged (its mesh can, no material is see-through, nothing animates it).</summary>
         public static bool CanMerge(MeshRenderer r, out Mesh mesh)
@@ -214,10 +232,123 @@ namespace Stealth.Level
                 mesh.subMeshCount = subMeshes.Count;
                 for (int i = 0; i < subMeshes.Count; i++) mesh.SetTriangles(subMeshes[i], i, false);
                 mesh.RecalculateBounds();
+                mesh.RecalculateUVDistributionMetrics(); // (mipmap streaming picks a texture's level by it: a mesh made here has none)
                 result.Add(new BakedBatch { Mesh = mesh, Materials = materials.ToArray(), Look = key.look, Chunk = key.chunk, Shaped = shaped });
             }
             m_Sources.Clear();
             return result;
+        }
+
+        /// <summary>
+        /// A material that casts like a solid: not cut out by its texture (leaves, grilles cast the shape of their holes —
+        /// those keep casting themselves).
+        /// </summary>
+        public static bool CastsSolid(Material m) =>
+            m != null && !m.IsKeywordEnabled("_ALPHATEST_ON") && !(m.HasProperty(AlphaClipId) && m.GetFloat(AlphaClipId) > 0.5f);
+
+        static readonly int AlphaClipId = Shader.PropertyToID("_AlphaClip");
+
+        /// <summary>
+        /// The shadows of merged meshes as one mesh a group (shadow proxies, 2026-12-01): a merged mesh is still one draw
+        /// per material in each lamp's shadow views — hundreds a view, the frame's longest CPU work — while a shadow needs
+        /// only the shape. Every submesh of the group that casts and casts solid (<see cref="CastsSolid"/>) goes into one mesh
+        /// of positions and normals (the normals for the shadow's bias), one submesh — two a group at most: what casts by
+        /// its front faces and what casts by both (walls of a single quad, TwoSided: drawn with a material that culls nothing). <paramref name="absorbed"/>[i]: every casting submesh of batch i went in — it need cast no more. Call
+        /// before <see cref="Spawn"/> (the batches must still be readable).
+        /// </summary>
+        public static List<(Vector3Int chunk, Mesh mesh, bool twoSided)> BakeShadows(IReadOnlyList<BakedBatch> baked, bool[] absorbed)
+        {
+            var result = new List<(Vector3Int, Mesh, bool)>();
+            var order = new List<(Vector3Int, bool)>();
+            var groups = new Dictionary<(Vector3Int, bool), List<int>>();
+            for (int i = 0; i < baked.Count; i++)
+            {
+                absorbed[i] = false;
+                if (baked[i].Mesh == null || baked[i].Look.Shadows == ShadowCastingMode.Off || !baked[i].Mesh.isReadable) continue;
+                var key = (baked[i].Chunk, baked[i].Look.Shadows == ShadowCastingMode.TwoSided);
+                if (!groups.TryGetValue(key, out var list)) { groups[key] = list = new List<int>(); order.Add(key); }
+                list.Add(i);
+            }
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var indices = new List<int>();
+            var src = new List<Vector3>();
+            var srcNormals = new List<Vector3>();
+            var tris = new List<int>();
+            foreach (var key in order)
+            {
+                var (chunk, twoSided) = key;
+                vertices.Clear(); normals.Clear(); indices.Clear();
+                foreach (int i in groups[key])
+                {
+                    var b = baked[i];
+                    b.Mesh.GetVertices(src);
+                    b.Mesh.GetNormals(srcNormals);
+                    bool all = true;
+                    int start = vertices.Count;
+                    bool used = false;
+                    for (int s = 0; s < b.Mesh.subMeshCount; s++)
+                    {
+                        var mat = s < b.Materials.Length ? b.Materials[s] : null;
+                        if (!CastsSolid(mat)) { all = false; continue; }
+                        b.Mesh.GetTriangles(tris, s);
+                        foreach (int t in tris) indices.Add(start + t);
+                        used = true;
+                    }
+                    if (used)
+                    {
+                        vertices.AddRange(src);
+                        if (srcNormals.Count == src.Count) normals.AddRange(srcNormals);
+                        else for (int k = 0; k < src.Count; k++) normals.Add(Vector3.up);
+                    }
+                    absorbed[i] = all;
+                }
+                if (indices.Count == 0) continue;
+                var mesh = new Mesh { name = $"Shadow {chunk}{(twoSided ? " both faces" : "")}", indexFormat = vertices.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+                mesh.SetVertices(vertices);
+                mesh.SetNormals(normals);
+                mesh.SetTriangles(indices, 0, true);
+                result.Add((chunk, mesh, twoSided));
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Puts the shadow meshes (<see cref="BakeShadows"/>) in the house: drawn only into shadow maps (<paramref name="caster"/>,
+        /// a plain solid material; <paramref name="casterTwoSided"/> the same culling nothing, for what casts by both faces), and the merged meshes they stand for stop casting (<paramref name="absorbed"/>; one that
+        /// only cast shadows goes off). Call after <see cref="Spawn"/>; <paramref name="spawned"/> are its objects, in order.
+        /// </summary>
+        public static void SpawnShadows(List<(Vector3Int chunk, Mesh mesh, bool twoSided)> shadows, IReadOnlyList<BakedBatch> baked, bool[] absorbed, IReadOnlyList<GameObject> spawned,
+            GameObject holder, Material caster, Material casterTwoSided, Transform parent, string name, List<GameObject> objects, List<(Vector3Int chunk, MeshRenderer renderer)> made = null)
+        {
+            if (caster == null || casterTwoSided == null || shadows.Count == 0) return;
+            for (int i = 0; i < baked.Count && i < spawned.Count; i++)
+            {
+                if (!absorbed[i] || spawned[i] == null || !spawned[i].TryGetComponent<MeshRenderer>(out var r)) continue;
+                if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) r.enabled = false;
+                else r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            foreach (var (chunk, mesh, twoSided) in shadows)
+            {
+                mesh.UploadMeshData(true);
+                var go = Object.Instantiate(holder, parent);
+                go.name = $"{name}Shadow_{chunk.y}_{chunk.x}_{chunk.z}";
+                go.transform.localPosition = Vector3.zero;
+                go.transform.localRotation = Quaternion.identity;
+                go.transform.localScale = Vector3.one;
+                go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                var r = go.GetComponent<MeshRenderer>();
+                r.sharedMaterial = twoSided ? casterTwoSided : caster;
+                r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                r.receiveShadows = false;
+                if (ShadowCache.Enabled)
+                {
+                    go.layer = ShadowCache.Layer; // (the room lamps leave it to the cache: ShadowCache)
+                    ShadowCache.Add(r);
+                }
+                objects.Add(go);
+                made?.Add((chunk, r));
+            }
         }
 
         /// <summary>Puts the merged meshes on screen: one <paramref name="holder"/> (MeshFilter + MeshRenderer) each, under <paramref name="parent"/>.</summary>
