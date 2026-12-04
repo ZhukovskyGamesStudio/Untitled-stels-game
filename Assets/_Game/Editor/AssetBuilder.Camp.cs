@@ -1,0 +1,283 @@
+using System;
+using Stealth.Game;
+using Stealth.Level;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Stealth.EditorTools
+{
+    public static partial class AssetBuilder
+    {
+        const string CampKitDir = SewerKit + "/Camp";
+
+        /// <summary>
+        /// The camp of survivors' draft pieces (Docs/Metaprogression.md, M5; models: Tools/Blender/camp.py — the proper ones
+        /// come with M8): each building on its plot with a stage per level (<see cref="CampBuildingView"/>) and the camp's
+        /// other pieces in <see cref="CampPieceKind"/>'s order. Every building's tarp has its own colour.
+        /// </summary>
+        static SewerLocation.CampKit BuildCampKit()
+        {
+            BuildCampMaterials();
+            var kit = new SewerLocation.CampKit
+            {
+                Buildings = new CampBuildingView[MetaProgress.BuildingCount],
+                Pieces = new GameObject[Enum.GetValues(typeof(CampPieceKind)).Length],
+            };
+            for (int i = 0; i < kit.Buildings.Length; i++)
+            {
+                var b = (CampBuilding)i;
+                kit.Buildings[i] = Prefab($"{CampKitDir}/Camp{b}.prefab", () => BuildCampBuilding(b)).GetComponent<CampBuildingView>();
+            }
+            for (int i = 0; i < kit.Pieces.Length; i++)
+            {
+                var k = (CampPieceKind)i;
+                kit.Pieces[i] = Prefab($"{CampKitDir}/Camp{k}.prefab", () => BuildCampPiece(k));
+            }
+            return kit;
+        }
+
+        static void BuildCampMaterials()
+        {
+            void Plain(string name, Color color, float smooth)
+            {
+                var m = LitAsset($"{SewerMaterials}/{name}.mat");
+                m.SetColor("_BaseColor", color);
+                m.SetFloat("_Smoothness", smooth);
+                m.SetFloat("_Metallic", 0f);
+                UnityEditor.EditorUtility.SetDirty(m);
+            }
+            // weathered tarps: muted, a different one per building, two for the residents' tents
+            Plain("CampCanvasHr", new Color(0.33f, 0.37f, 0.24f), 0.12f);
+            Plain("CampCanvasStorehouse", new Color(0.19f, 0.3f, 0.45f), 0.18f);
+            Plain("CampCanvasBarracks", new Color(0.52f, 0.45f, 0.31f), 0.12f);
+            Plain("CampCanvasReactor", new Color(0.3f, 0.3f, 0.3f), 0.15f);
+            Plain("CampCanvasA", new Color(0.5f, 0.3f, 0.17f), 0.12f);
+            Plain("CampCanvasB", new Color(0.38f, 0.42f, 0.37f), 0.12f);
+            Plain("CampLeaf", new Color(0.22f, 0.45f, 0.16f), 0.3f);
+            Plain("CampSoil", new Color(0.16f, 0.11f, 0.07f), 0.05f);
+        }
+
+        static Material CampCanvas(string which) => SewerMat($"CampCanvas{which}");
+
+        /// <summary>A camp model (no colliders: <see cref="CampSolid"/> adds simple ones), its tarp in <paramref name="canvas"/>.</summary>
+        static GameObject CampModel(string file, Transform parent, Vector3 pos, float yaw, Material canvas)
+        {
+            var m = SewerModel(file, parent, pos, yaw, false, file);
+            foreach (var r in m.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                string n = r.gameObject.name;
+                if (n.StartsWith("Canvas")) r.sharedMaterial = canvas;
+                else if (n.StartsWith("Leaf")) r.sharedMaterial = SewerMat("CampLeaf");
+                else if (n.StartsWith("Soil")) r.sharedMaterial = SewerMat("CampSoil");
+                if (n.StartsWith("Metal") && file.StartsWith("camp_tent")) r.shadowCastingMode = ShadowCastingMode.Off; // (guy lines)
+            }
+            return m;
+        }
+
+        /// <summary>A box collider on <paramref name="go"/> (its local frame).</summary>
+        static void CampSolid(GameObject go, Vector3 center, Vector3 size)
+        {
+            var c = go.AddComponent<BoxCollider>();
+            c.center = center;
+            c.size = size;
+        }
+
+        static GameObject CampCrate(Transform parent, Vector3 pos, float yaw)
+        {
+            var c = SewerModel("sewer_crate", parent, pos, yaw, false, "Crate");
+            CampSolid(c, new Vector3(0f, 0.3f, 0f), new Vector3(0.62f, 0.6f, 0.62f));
+            return c;
+        }
+
+        static GameObject CampBarrel(Transform parent, Vector3 pos)
+        {
+            var b = SewerModel("sewer_barrel", parent, pos, pos.x * 53f, false, "Barrel");
+            CampSolid(b, new Vector3(0f, 0.44f, 0f), new Vector3(0.6f, 0.88f, 0.6f));
+            return b;
+        }
+
+        static void CampTentSmall(Transform parent, Vector3 pos, float yaw, Material canvas)
+        {
+            var t = CampModel("camp_tent_small", parent, pos, yaw, canvas);
+            CampSolid(t, new Vector3(0f, 0.6f, 0f), new Vector3(1.8f, 1.2f, 2.2f));
+        }
+
+        static void CampTentBig(Transform parent, Vector3 pos, float yaw, Material canvas)
+        {
+            var t = CampModel("camp_tent_big", parent, pos, yaw, canvas);
+            CampSolid(t, new Vector3(0f, 1.25f, 0f), new Vector3(3.6f, 2.5f, 4.1f));
+        }
+
+        static void CampCanopy(Transform parent, Vector3 pos, float yaw, Material canvas)
+        {
+            var c = CampModel("camp_canopy", parent, pos, yaw, canvas);
+            foreach (float x in new[] { -1.6f, 1.6f })
+                foreach (float z in new[] { -1.5f, 1.5f })
+                    CampSolid(c, new Vector3(x, 1.1f, z), new Vector3(0.1f, 2.2f, 0.1f));
+        }
+
+        static void CampRack(Transform parent, Vector3 pos, float yaw)
+        {
+            var r = CampModel("camp_rack", parent, pos, yaw, null);
+            CampSolid(r, new Vector3(0f, 0.95f, 0f), new Vector3(2.06f, 1.9f, 0.66f));
+        }
+
+        static void CampDeck(Transform parent, Vector3 pos, float yaw)
+        {
+            var d = Child(parent, "Deck", pos);
+            d.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            for (int k = 0; k < 9; k++)
+                Cube(d.transform, $"Plank{k}", new Vector3(-1.9f + k * 0.475f, 0.04f, 0f), new Vector3(0.43f, 0.08f, 4.5f), SewerMat("SewerWood"));
+        }
+
+        static void CampLight(Transform parent, Vector3 pos, Color color, float intensity, float range) =>
+            Lamp(parent, "Light", pos, Quaternion.identity, LightType.Point, color, intensity, range);
+
+        static readonly Color CampWarm = new(1f, 0.74f, 0.45f);
+
+        /// <summary>A building's plot and its stages: Stage0 the marked empty plot, then one per level (front +Z: to the hall).</summary>
+        static GameObject BuildCampBuilding(CampBuilding b)
+        {
+            var root = new GameObject($"Camp{b}");
+            var view = root.AddComponent<CampBuildingView>();
+            view.Building = b;
+            int levels = MetaRules.MaxLevel(b);
+            var stages = new GameObject[levels + 1];
+            var canvas = CampCanvas(b.ToString());
+            for (int level = 0; level <= levels; level++)
+            {
+                var s = Child(root.transform, $"Stage{level}").transform;
+                stages[level] = s.gameObject;
+                if (level == 0) { CampModel("camp_plot", s, Vector3.zero, 0f, canvas); continue; }
+                switch (b)
+                {
+                    case CampBuilding.Hr:
+                        // a small tent with a crate for a desk → a big tent → with crates and a rack of files → a deck and a lamp
+                        if (level == 1)
+                        {
+                            CampTentSmall(s, new Vector3(0f, 0f, -0.7f), 0f, canvas);
+                            CampCrate(s, new Vector3(1.0f, 0f, 1.1f), 10f);
+                            CampBarrel(s, new Vector3(1.75f, 0f, 1.0f));
+                            break;
+                        }
+                        if (level >= 4) CampDeck(s, new Vector3(0f, 0f, -0.3f), 0f);
+                        CampTentBig(s, new Vector3(0f, level >= 4 ? 0.08f : 0f, -0.4f), 0f, canvas);
+                        if (level >= 3)
+                        {
+                            CampRack(s, new Vector3(-2.2f, 0f, -0.4f), 90f);
+                            CampCrate(s, new Vector3(1.4f, 0f, 2.15f), 5f);
+                            CampCrate(s, new Vector3(2.05f, 0f, 2.1f), -8f);
+                        }
+                        if (level >= 4) CampLight(s, new Vector3(0f, 2.2f, 2.0f), CampWarm, 1.6f, 6f);
+                        break;
+                    case CampBuilding.Storehouse:
+                        // a tarp over a few crates → a rack behind it → a big tent → racks both sides and a lamp
+                        if (level <= 2)
+                        {
+                            CampCanopy(s, new Vector3(0f, 0f, 0.4f), 0f, canvas);
+                            CampCrate(s, new Vector3(-0.7f, 0f, 0.5f), 4f);
+                            CampCrate(s, new Vector3(0.0f, 0f, 0.6f), -6f);
+                            CampCrate(s, new Vector3(-0.4f, 0.6f, 0.5f), 20f);
+                            CampBarrel(s, new Vector3(0.9f, 0f, 0.2f));
+                            if (level == 2) CampRack(s, new Vector3(0f, 0f, -1.75f), 0f);
+                            break;
+                        }
+                        CampTentBig(s, new Vector3(0f, 0f, -0.4f), 0f, canvas);
+                        CampRack(s, new Vector3(2.2f, 0f, -0.4f), 90f);
+                        CampCrate(s, new Vector3(-1.3f, 0f, 2.15f), 0f);
+                        CampCrate(s, new Vector3(-0.68f, 0f, 2.15f), 12f);
+                        if (level >= 4)
+                        {
+                            CampRack(s, new Vector3(-2.2f, 0f, -0.4f), 90f);
+                            CampBarrel(s, new Vector3(1.2f, 0f, 2.1f));
+                            CampLight(s, new Vector3(0f, 2.2f, 2.0f), CampWarm, 1.6f, 6f);
+                        }
+                        break;
+                    case CampBuilding.Barracks:
+                        // two small tents → a big tent → on a deck with a fire in front
+                        if (level == 1)
+                        {
+                            CampTentSmall(s, new Vector3(-1.1f, 0f, -0.6f), 8f, canvas);
+                            CampTentSmall(s, new Vector3(1.1f, 0f, -0.9f), -6f, canvas);
+                            break;
+                        }
+                        if (level >= 3) CampDeck(s, new Vector3(0f, 0f, -0.3f), 0f);
+                        CampTentBig(s, new Vector3(0f, level >= 3 ? 0.08f : 0f, -0.4f), 0f, canvas);
+                        CampCrate(s, new Vector3(-2.0f, 0f, 2.0f), 14f);
+                        if (level >= 3) BuildFireBarrel(s, new Vector3(1.6f, 0f, 2.1f));
+                        break;
+                    default:
+                        // the reactor's frame with as many parts in their cradles as were handed over; whole, it glows
+                        CampModel("camp_reactor_frame", s, Vector3.zero, 0f, canvas);
+                        CampSolid(s.GetChild(0).gameObject, new Vector3(0f, 1.15f, 0f), new Vector3(2.7f, 2.3f, 2.3f));
+                        float[] cradles = { 0.85f, 0f, -0.85f }; // (Blender x mirrored)
+                        for (int k = 0; k < Mathf.Min(level, cradles.Length); k++)
+                            CampModel("camp_reactor_part", s, new Vector3(cradles[k], 0.25f, 0f), 0f, canvas);
+                        if (level >= levels) CampLight(s, new Vector3(0f, 1.4f, 1.6f), new Color(0.55f, 0.85f, 1f), 2.2f, 6f);
+                        break;
+                }
+            }
+            view.Stages = stages;
+            return root;
+        }
+
+        static GameObject BuildFireBarrel(Transform parent, Vector3 pos)
+        {
+            var f = CampModel("camp_fire_barrel", parent, pos, 0f, null);
+            CampSolid(f, new Vector3(0f, 0.45f, 0f), new Vector3(0.62f, 0.9f, 0.62f));
+            CampLight(f.transform, new Vector3(0f, 1.25f, 0f), new Color(1f, 0.55f, 0.22f), 2.6f, 7f);
+            return f;
+        }
+
+        /// <summary>A piece of the camp's life (<see cref="CampPlan.Pieces"/>), its front +Z.</summary>
+        static GameObject BuildCampPiece(CampPieceKind kind)
+        {
+            var root = new GameObject($"Camp{kind}");
+            var t = root.transform;
+            switch (kind)
+            {
+                case CampPieceKind.TentSmall: CampTentSmall(t, Vector3.zero, 0f, CampCanvas("A")); break;
+                case CampPieceKind.TentBig: CampTentBig(t, new Vector3(0f, 0.08f, 0f), 0f, CampCanvas("B")); break;
+                case CampPieceKind.Canopy:
+                    CampCanopy(t, Vector3.zero, 0f, CampCanvas("B"));
+                    CampCrate(t, new Vector3(-0.8f, 0f, 0.3f), 8f);
+                    CampCrate(t, new Vector3(-0.15f, 0f, 0.4f), -5f);
+                    CampBarrel(t, new Vector3(0.9f, 0f, -0.3f));
+                    break;
+                case CampPieceKind.FireBarrel: BuildFireBarrel(t, Vector3.zero); break;
+                case CampPieceKind.Garland:
+                {
+                    var g = CampModel("camp_garland", t, Vector3.zero, 0f, null);
+                    foreach (float x in new[] { -3f, 3f }) CampSolid(g, new Vector3(x, 1.4f, 0f), new Vector3(0.12f, 2.8f, 0.12f));
+                    foreach (float x in new[] { -1.5f, 1.5f }) CampLight(t, new Vector3(x, 2.15f, 0f), CampWarm, 1.1f, 5.5f);
+                    break;
+                }
+                case CampPieceKind.Table:
+                {
+                    var g = CampModel("camp_table", t, Vector3.zero, 0f, null);
+                    CampSolid(g, new Vector3(0f, 0.4f, 0f), new Vector3(2.4f, 0.8f, 1.8f));
+                    break;
+                }
+                case CampPieceKind.Deck: CampDeck(t, Vector3.zero, 0f); break;
+                case CampPieceKind.Garden:
+                {
+                    var g = CampModel("camp_garden", t, Vector3.zero, 0f, null);
+                    CampSolid(g, new Vector3(0f, 0.2f, 0f), new Vector3(2.06f, 0.4f, 0.96f));
+                    CampLight(t, new Vector3(0f, 1.45f, 0f), new Color(0.95f, 0.6f, 1f), 1.2f, 3.5f);
+                    break;
+                }
+                case CampPieceKind.Crates:
+                    CampCrate(t, new Vector3(-0.32f, 0f, 0f), 6f);
+                    CampCrate(t, new Vector3(0.33f, 0f, 0.05f), -9f);
+                    CampCrate(t, new Vector3(0f, 0.6f, 0f), 30f);
+                    break;
+                case CampPieceKind.Barrels:
+                    CampBarrel(t, new Vector3(-0.3f, 0f, 0f));
+                    CampBarrel(t, new Vector3(0.32f, 0f, 0.1f));
+                    CampBarrel(t, new Vector3(0f, 0f, 0.5f));
+                    break;
+            }
+            return root;
+        }
+    }
+}

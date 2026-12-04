@@ -9,7 +9,7 @@ namespace Stealth.Level
     public enum HallSide { Wall, Entry, Mouth }
 
     /// <summary>The outline the hall's footprint started from (for logs and tests: the cells say what it is).</summary>
-    public enum HallForm { Box, L, T, Cross, Ragged }
+    public enum HallForm { Box, L, T, Cross, Ragged, Camp }
 
     /// <summary>One side of the hall: a wall, the way in from the sewer's tunnel, or a mouth of a tunnel leading on.</summary>
     public struct HallEdge
@@ -147,6 +147,26 @@ namespace Stealth.Level
             box.PlaceMouths(rng);
             box.Finish(rng);
             return box;
+        }
+
+        /// <summary>The camp's hall (<see cref="MakeCamp"/>): cells along the way in, cells across it (odd: the way in in the middle).</summary>
+        public const int CampLength = 3, CampWidth = 5;
+
+        /// <summary>
+        /// The run's first sewer: the camp of survivors' hall (Docs/Metaprogression.md), the same shape every run — a high box
+        /// <see cref="CampLength"/> × <see cref="CampWidth"/> cells, the three tunnels leaving by its far wall from the middle
+        /// rows, so the rows along the side walls stay free for the camp (<see cref="CampPlan"/>). The lamps still roll.
+        /// </summary>
+        public static SewerHall MakeCamp(System.Random rng)
+        {
+            var h = new SewerHall { Height = Heights - 1, Form = HallForm.Camp };
+            h.Fill(CampLength, CampWidth, -(CampWidth / 2));
+            h.m_Mouths.Clear();
+            for (int k = 1; k >= -1; k--) h.m_Mouths.Add((new Vector2Int(CampLength - 1, k), Ways[0])); // left to right as the car comes in
+            h.Mouths = h.m_Mouths.Select(m => Frame(m.cell, m.side)).ToArray();
+            for (int i = 0; i < TunnelCount; i++) h.Tunnels[i] = i;
+            h.Finish(rng);
+            return h;
         }
 
         bool TryBuild(System.Random rng)

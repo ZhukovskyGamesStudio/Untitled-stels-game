@@ -105,31 +105,14 @@ namespace Stealth.Level
         public const float StartLampBoost = 1.6f;
 
         /// <summary>
-        /// The run's first sewer is the camp of survivors (Docs/Metaprogression.md): where its buildings stand (sewer-local,
-        /// on the walkway, facing the road). Empty under and between houses.
+        /// The run's first sewer is the camp of survivors (Docs/Metaprogression.md): its hall is the camp's
+        /// (<see cref="SewerHall.MakeCamp"/>) and this says what stands in it. Null under and between houses.
         /// </summary>
-        public List<(Stealth.Game.CampBuilding building, Vector3 at, float yaw)> CampStands = new();
-        /// <summary>How far ahead of the car's spot the camp's stands are, metres (past the start screen's camera).</summary>
-        public const float CampStandAhead = 11f;
+        public CampPlan Camp;
 
-        /// <summary>
-        /// The camp's stands (set after the rolls, so nothing else of the plan moves): the HR tent on the left walkway, the
-        /// food storehouse on the right, ahead of the car; the junk where they stand is cleared away.
-        /// </summary>
-        void LayCamp()
-        {
-            float x = Mathf.Min(CarX + CampStandAhead, HubX - 2f);
-            CampStands.Clear();
-            CampStands.Add((Stealth.Game.CampBuilding.Hr, new Vector3(x, 0.15f, WalkwayZ - 0.25f), 180f));
-            CampStands.Add((Stealth.Game.CampBuilding.Storehouse, new Vector3(x, 0.15f, -(WalkwayZ - 0.25f)), 0f));
-            for (int i = 0; i < Segments.Count; i++)
-            {
-                var seg = Segments[i];
-                if (seg.Junk == null) continue;
-                seg.Junk.RemoveAll(j => Mathf.Abs(j.x - x) < 1.6f);
-                Segments[i] = seg;
-            }
-        }
+        /// <summary>The camp's stands, one in front of each building's plot (sewer-local, facing the hall's middle); empty with no camp.</summary>
+        public IReadOnlyList<(Stealth.Game.CampBuilding building, Vector3 at, float yaw)> CampStands =>
+            Camp != null ? Camp.Stands : System.Array.Empty<(Stealth.Game.CampBuilding, Vector3, float)>();
 
         static readonly Color[] Palette =
         {
@@ -297,10 +280,12 @@ namespace Stealth.Level
                     s.LampBroken = false;
                     p.Segments[i] = s;
                 }
-                p.LayCamp();
             }
-            // the hall's shape and its ways on: a stream of its own (the rolls above stay where they were)
-            p.Hall = SewerHall.Make(new System.Random(LevelRandom.Mix(runSeed, Salt.SewerHall, depth + 7)));
+            // the hall's shape and its ways on: a stream of its own (the rolls above stay where they were); the run's first
+            // is the camp's hall, the same shape every run, and the camp in it a stream of its own again
+            var hallRng = new System.Random(LevelRandom.Mix(runSeed, Salt.SewerHall, depth + 7));
+            p.Hall = afterHouse ? SewerHall.Make(hallRng) : SewerHall.MakeCamp(hallRng);
+            if (!afterHouse) p.Camp = CampPlan.Make(p.HubX, new System.Random(LevelRandom.Mix(runSeed, Salt.Camp, 0)));
             return p;
         }
     }

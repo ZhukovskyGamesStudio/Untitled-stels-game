@@ -233,22 +233,38 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheCampGetsMoreLivedInWithTheSumOfTheBuildingsLevels()
+        {
+            var s = new MetaSettings();
+            var p = new MetaProgress();
+            Assert.AreEqual(0, MetaRules.CampStage(p, s), "a few tents at first");
+            p.Set(CampBuilding.Hr, 1);
+            Assert.AreEqual(0, MetaRules.CampStage(p, s), "one level: still the first stage");
+            p.Set(CampBuilding.Hr, 3);
+            Assert.AreEqual(1, MetaRules.CampStage(p, s), "two levels in all");
+            p.Set(CampBuilding.Storehouse, 150);
+            p.Set(CampBuilding.Barracks, 1);
+            Assert.AreEqual(2, MetaRules.CampStage(p, s), "five levels");
+            p.Set(CampBuilding.Hr, 1000);
+            p.Set(CampBuilding.Storehouse, 100000);
+            p.Set(CampBuilding.Barracks, 100);
+            p.Set(CampBuilding.Reactor, 3);
+            Assert.AreEqual(s.CampStages.Length, MetaRules.CampStage(p, s), "everything built: the last stage");
+            Assert.AreEqual(CampPlan.Stages - 1, s.CampStages.Length, "a stage of the camp's plan per threshold past the first");
+        }
+
+        [Test]
         public void TheCampsStandsStandInTheRunsFirstSewerOnly()
         {
             var start = SewerPlan.Make(7, RunMap.StartDepth);
-            Assert.AreEqual(2, start.CampStands.Count, "the HR tent and the food storehouse");
-            Assert.AreEqual(CampBuilding.Hr, start.CampStands[0].building);
-            Assert.AreEqual(CampBuilding.Storehouse, start.CampStands[1].building);
-            foreach (var (building, at, _) in start.CampStands)
+            Assert.AreEqual(MetaProgress.BuildingCount, start.CampStands.Count, "a stand at every building");
+            for (int i = 0; i < start.CampStands.Count; i++)
             {
-                Assert.Greater(at.x, start.CarX + 8f, $"{building}: ahead of the car, past the start screen's camera");
-                Assert.Less(at.x, start.HubX, $"{building}: before the hall");
-                Assert.AreEqual(SewerPlan.WalkwayZ - 0.25f, Mathf.Abs(at.z), 1e-3f, $"{building}: on a walkway");
-                foreach (var seg in start.Segments)
-                    if (seg.Junk != null)
-                        foreach (var j in seg.Junk) Assert.GreaterOrEqual(Mathf.Abs(j.x - at.x), 1.6f, $"{building}: junk cleared away");
+                var (building, at, _) = start.CampStands[i];
+                Assert.AreEqual((CampBuilding)i, building);
+                Assert.Greater(at.x, start.HubX, $"{building}: in the camp's hall");
             }
-            Assert.AreNotEqual(Mathf.Sign(start.CampStands[0].at.z), Mathf.Sign(start.CampStands[1].at.z), "one on each walkway");
+            Assert.IsNull(SewerPlan.Make(7, 2).Camp, "no camp between houses");
             Assert.AreEqual(0, SewerPlan.Make(7, 2).CampStands.Count, "not between houses");
         }
     }

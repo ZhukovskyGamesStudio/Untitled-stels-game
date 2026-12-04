@@ -85,6 +85,23 @@ MonoBehaviour:
   SignPrefab: {fileID: 9082246146209251330, guid: 7e078ca9752fb9c46aa1427b2a86b3e2, type: 3}
   SignStandPrefab: {fileID: 1141244595075674282, guid: 7bd2100fae73e1640b80aa449335a4c1, type: 3}
   CampStandPrefab: {fileID: 6141811275042028258, guid: a4da910db0766e447a8cb02977c7d8a5, type: 3}
+  Camp:
+    Buildings:
+    - {fileID: 2430243029328374658, guid: bbc981f4498e7694ebfab05527665eb1, type: 3}
+    - {fileID: 6982745303257325215, guid: 3341ff3f2101d5d49a00edfeed45bb96, type: 3}
+    - {fileID: 7690471258545196853, guid: 3d15d95d41258b443869285133c0e302, type: 3}
+    - {fileID: 8667903123567539287, guid: 5f08039f378893a4082431b99d7f25af, type: 3}
+    Pieces:
+    - {fileID: 4836176439359811259, guid: d50cda7ed3ef9074493a941410f50be8, type: 3}
+    - {fileID: 3413494656142182187, guid: ec5cec2ee18be0d49867930d284f2886, type: 3}
+    - {fileID: 7184901015016780613, guid: ce2e3319a3f9fc34289947006b64bee1, type: 3}
+    - {fileID: 2339455894207050737, guid: a001a6c7976f74942b8afa0ff5984e04, type: 3}
+    - {fileID: 1430270805167680304, guid: 7de6e289538dc8c4ea1278f6043a124b, type: 3}
+    - {fileID: 1386150301466330847, guid: 519871666fb552a43aa221db21875271, type: 3}
+    - {fileID: 5744029617671115618, guid: 9941a0d9fef104f40915a5673b5d47ea, type: 3}
+    - {fileID: 3555438361425817097, guid: 7a6d3f00318a2644884a4853b4b15fd1, type: 3}
+    - {fileID: 6660178277951118109, guid: 932274206b3a6a042b6c3c2e553a0cff, type: 3}
+    - {fileID: 5614733473348389359, guid: 53797fd51e4502940a0605cce282d1f5, type: 3}
   Spawns: []
   CarSpot:
     position: {x: 0, y: 0, z: 0}

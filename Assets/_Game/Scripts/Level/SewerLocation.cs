@@ -89,6 +89,18 @@ namespace Stealth.Level
         public GameObject SignStandPrefab;
         [Tooltip("A building's place in the camp of survivors (the run's first sewer): CampStand.")]
         public CampStand CampStandPrefab;
+
+        [Serializable]
+        public class CampKit
+        {
+            [Tooltip("Each building on its plot with a stage per level (CampBuildingView), in CampBuilding's order: HR tent, food storehouse, barracks, reactor.")]
+            public CampBuildingView[] Buildings = Array.Empty<CampBuildingView>();
+            [Tooltip("The camp's other pieces, in CampPieceKind's order (small tent, big tent, canopy, fire barrel, garland, table, deck, garden, crates, barrels).")]
+            public GameObject[] Pieces = Array.Empty<GameObject>();
+        }
+
+        [Header("The camp of survivors (the run's first sewer: CampPlan)")]
+        public CampKit Camp = new();
         /// <summary>
         /// Where a tunnel's panel hangs, in its mouth's frame (+X into the tunnel): a little inside the tunnel, over the
         /// middle of the road, its face to the hall — high enough that the car's roof, roll bar and spot lamps pass under its
@@ -278,6 +290,7 @@ namespace Stealth.Level
             // the hall: its cells (floor and vault), walls (plain, the way in, the mouths), columns, arches, lamps
             BuildHall(plan);
             yield return true;
+            BuildCamp(plan);
             // the three tunnels at their mouths; the mouths no tunnel takes are bricked up
             var hub = new Vector3(plan.HubX, 0f, 0f);
             for (int m = 0; m < plan.Mouths.Length; m++)
@@ -417,6 +430,60 @@ namespace Stealth.Level
             }
         }
 
+        // ------------------------------------------------------------------ the camp of survivors
+
+        readonly List<CampBuildingView> m_CampBuildings = new();
+        readonly List<(GameObject go, CampPiece piece)> m_CampPieces = new();
+        int m_CampKey = -1;
+
+        /// <summary>
+        /// The camp in the run's first sewer (<see cref="SewerPlan.Camp"/>): every building with all its stages and every piece
+        /// of every stage, all put now; which show follows the host's camp (<see cref="UpdateCamp"/>: on a client it may come a
+        /// moment after the sewer is built).
+        /// </summary>
+        void BuildCamp(SewerPlan plan)
+        {
+            m_CampBuildings.Clear();
+            m_CampPieces.Clear();
+            m_CampKey = -1;
+            if (plan.Camp == null || Camp == null) return;
+            foreach (var (building, at, yaw) in plan.Camp.Buildings)
+            {
+                int i = (int)building;
+                if (i >= Camp.Buildings.Length || Camp.Buildings[i] == null) continue;
+                var view = Instantiate(Camp.Buildings[i], transform);
+                view.name = $"Camp{building}Plot";
+                view.transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+                m_CampBuildings.Add(view);
+            }
+            for (int n = 0; n < plan.Camp.Pieces.Count; n++)
+            {
+                var piece = plan.Camp.Pieces[n];
+                int k = (int)piece.Kind;
+                var go = k < Camp.Pieces.Length ? Put(Camp.Pieces[k], $"Camp{piece.Kind}{n}", piece.At, piece.Yaw) : null;
+                if (go == null) continue;
+                go.SetActive(false);
+                m_CampPieces.Add((go, piece));
+            }
+            UpdateCamp();
+        }
+
+        /// <summary>Shows each building's stage and the camp's stage from the host's camp, when they change.</summary>
+        void UpdateCamp()
+        {
+            if (m_CampBuildings.Count == 0 && m_CampPieces.Count == 0) return;
+            var gm = GameManager.Instance;
+            var camp = gm != null ? gm.Camp : null;
+            var rules = GameManager.CampRules;
+            int key = MetaRules.CampStage(camp, rules);
+            for (int i = 0; i < MetaProgress.BuildingCount; i++) key = key * 16 + Mathf.Min(MetaRules.Level((CampBuilding)i, camp, rules), 15);
+            if (key == m_CampKey) return;
+            m_CampKey = key;
+            foreach (var view in m_CampBuildings) view.Show(MetaRules.Level(view.Building, camp, rules));
+            int stage = MetaRules.CampStage(camp, rules);
+            foreach (var (go, piece) in m_CampPieces) go.SetActive(piece.Shown(stage));
+        }
+
         /// <summary>The lever's height on the wall and the stretch past the gate (exit side, +X) it may hang along.</summary>
         static readonly float[] LeverAlong = { 1.2f, 1.6f, 2.0f, 2.4f, 2.8f, 3.2f, 0.9f };
         const float LeverHeight = 1.25f;
@@ -521,6 +588,7 @@ namespace Stealth.Level
 
         void Update()
         {
+            UpdateCamp();
             if (Water == null || m_FloodStart < 0f) return;
             float t = Mathf.Clamp01((Time.time - m_FloodStart) / 6f);
             var p = Water.localPosition;

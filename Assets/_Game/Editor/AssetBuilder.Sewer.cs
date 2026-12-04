@@ -188,6 +188,7 @@ namespace Stealth.EditorTools
                 SetLayerRecursive(face, LevelMetrics.WorldTextLayer);
                 return root;
             });
+            var campKit = BuildCampKit();
             var sewer = Prefab($"{LevelPrefabs}/Sewer.prefab", () =>
             {
                 var root = new GameObject("Sewer");
@@ -217,6 +218,7 @@ namespace Stealth.EditorTools
                 loc.SignPrefab = sign;
                 loc.SignStandPrefab = stand;
                 loc.CampStandPrefab = campStand.GetComponent<CampStand>();
+                loc.Camp = campKit;
                 return root;
             });
 

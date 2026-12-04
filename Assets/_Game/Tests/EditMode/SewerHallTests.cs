@@ -40,7 +40,7 @@ namespace Stealth.Tests
         [Test]
         public void ShapesDifferFromSewerToSewer()
         {
-            var plans = Plans().ToList();
+            var plans = Plans(38).Where(p => p.Camp == null).ToList(); // (the camp's hall is the same every run: CampPlanTests)
             var shapes = plans.Select(p => Footprint(p.Hall)).Distinct().Count();
             Assert.GreaterOrEqual(shapes, 20, "hardly two halls alike in 30 sewers");
             Assert.GreaterOrEqual(plans.Select(p => p.Hall.Form).Distinct().Count(), 4, "boxes, L, T, crosses, ragged");

@@ -20,6 +20,10 @@ namespace Stealth.Game
         [Tooltip("How many start items (ItemCatalog.StartItems, in their order: flashlight, medkit, coffee, finder, boots) each level of the food storehouse opens, level 1 first.")]
         public int[] StartItemsByLevel = { 2, 3, 4, 5 };
 
+        [Header("How lived-in the camp looks")]
+        [Tooltip("The sum of every building's level the camp needs for each stage past the first (CampPlan: 0 — a few tents and a fire, then more tents and garlands, a common table and a second fire, decks and a garden).")]
+        public int[] CampStages = { 2, 5, 9 };
+
         [Header("Reactor")]
         [Tooltip("Fuel the team must have spent on drives in one run before reactor part N lies in every house (until the courier takes it). One entry per part: their number is the reactor's levels.")]
         public int[] PartDistances = { 1000, 3000, 7000 };
@@ -116,6 +120,16 @@ namespace Stealth.Game
             int total = 0;
             for (int i = 0; i < MetaProgress.BuildingCount; i++) total += Level((CampBuilding)i, progress, s);
             return total;
+        }
+
+        /// <summary>How lived-in the camp is (its stage, 0..<c>CampStages.Length</c>): from the sum of every building's level.</summary>
+        public static int CampStage(MetaProgress progress, MetaSettings s = null)
+        {
+            s ??= Defaults;
+            int total = TotalLevel(progress, s), stage = 0;
+            var steps = s.CampStages ?? Array.Empty<int>();
+            while (stage < steps.Length && total >= steps[stage]) stage++;
+            return stage;
         }
 
         /// <summary>How many classes (from the front of <see cref="ItemCatalog.ClassTools"/>) the HR tent opens.</summary>

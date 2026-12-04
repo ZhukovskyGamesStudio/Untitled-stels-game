@@ -1,0 +1,155 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using Stealth.Game;
+using Stealth.Level;
+using UnityEngine;
+
+namespace Stealth.Tests
+{
+    /// <summary>
+    /// The camp of survivors in the run's first sewer (<see cref="CampPlan"/>, <see cref="SewerHall.MakeCamp"/>): the same
+    /// hall every run with the tunnels in its far wall, a plot and a stand for every building, and the camp's pieces of every
+    /// stage inside the hall, clear of the car's ways, the columns, the plots, the stands and each other.
+    /// </summary>
+    public class CampPlanTests
+    {
+        static readonly int[] Seeds = { 1, 7, 42, 1234 };
+
+        static SewerPlan Start(int seed) => SewerPlan.Make(seed, RunMap.StartDepth);
+
+        /// <summary>Hall-local ground of a point (x → x, z → y).</summary>
+        static Vector2 Local(SewerPlan p, Vector3 at) => new(at.x - p.HubX, at.z);
+
+        static float DistanceToRect(Vector2 c, Rect r)
+        {
+            float dx = Mathf.Max(r.xMin - c.x, 0f, c.x - r.xMax), dy = Mathf.Max(r.yMin - c.y, 0f, c.y - r.yMax);
+            return Mathf.Sqrt(dx * dx + dy * dy);
+        }
+
+        static Rect PlotRect(SewerPlan p, Vector3 at)
+        {
+            var c = Local(p, at);
+            return new Rect(c.x - CampPlan.PlotHalf, c.y - CampPlan.PlotHalf, 2f * CampPlan.PlotHalf, 2f * CampPlan.PlotHalf);
+        }
+
+        const float StandRadius = 0.7f, PoleRadius = 0.15f;
+
+        [Test]
+        public void TheCampsHallIsTheSameEveryRunWithItsTunnelsInTheFarWall()
+        {
+            var first = Start(Seeds[0]).Hall;
+            foreach (int seed in Seeds)
+            {
+                var p = Start(seed);
+                var h = p.Hall;
+                Assert.AreEqual(HallForm.Camp, h.Form);
+                Assert.AreEqual(SewerHall.CampLength * SewerHall.CampWidth, h.Cells.Count, "a full box");
+                Assert.AreEqual(SewerHall.Heights - 1, h.Height, "the high vaults");
+                CollectionAssert.AreEquivalent(first.Cells, h.Cells, "the same shape every run");
+                Assert.AreEqual(SewerHall.TunnelCount, h.Mouths.Length, "no mouth bricked up");
+                for (int i = 0; i < h.Mouths.Length; i++)
+                {
+                    Assert.AreEqual(h.MaxX, h.Mouths[i].position.x, 1e-3f, "in the far wall");
+                    Assert.LessOrEqual(Mathf.Abs(h.Mouths[i].position.z), SewerHall.Cell * 1.01f, "from the middle rows");
+                }
+                Assert.Greater(h.Mouths[h.Tunnels[0]].position.z, h.Mouths[h.Tunnels[1]].position.z, "left to right as the car comes in");
+                Assert.Greater(h.Mouths[h.Tunnels[1]].position.z, h.Mouths[h.Tunnels[2]].position.z);
+                Assert.IsNotNull(p.Camp);
+            }
+            Assert.AreNotEqual(HallForm.Camp, SewerPlan.Make(7, 0).Hall.Form, "the halls under the houses roll their shapes");
+        }
+
+        [Test]
+        public void EveryBuildingHasAPlotAndAStandFacingTheHallsMiddle()
+        {
+            foreach (int seed in Seeds)
+            {
+                var p = Start(seed);
+                var camp = p.Camp;
+                Assert.AreEqual(MetaProgress.BuildingCount, camp.Buildings.Count);
+                CollectionAssert.AreEquivalent(Enumerable.Range(0, MetaProgress.BuildingCount).Select(i => (CampBuilding)i), camp.Buildings.Select(b => b.building));
+                for (int i = 0; i < camp.Buildings.Count; i++)
+                {
+                    var (building, at, yaw) = camp.Buildings[i];
+                    var plot = PlotRect(p, at);
+                    Assert.IsTrue(CampPlan.Inside.Contains(plot.min) && CampPlan.Inside.Contains(plot.max), $"{building}: its plot in the hall");
+                    foreach (var way in CampPlan.CarWays) Assert.IsFalse(plot.Overlaps(way), $"{building}: off the car's ways");
+                    var front = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+                    Assert.Less(Mathf.Abs(at.z + front.z * 3f), Mathf.Abs(at.z), $"{building}: faces the hall's middle");
+                    var stand = camp.Stands.Single(s => s.building == building);
+                    Assert.AreEqual(yaw, stand.yaw, 1e-3f, $"{building}: its stand faces the same way");
+                    var s2 = Local(p, stand.at);
+                    Assert.GreaterOrEqual(DistanceToRect(s2, plot), StandRadius, $"{building}: its stand outside the plot");
+                    Assert.Less(Vector2.Distance(s2, Local(p, at)), CampPlan.PlotHalf + 1.5f, $"{building}: its stand right in front");
+                    foreach (var way in CampPlan.CarWays) Assert.GreaterOrEqual(DistanceToRect(s2, way), StandRadius - 0.01f, $"{building}: its stand off the car's ways");
+                    for (int j = 0; j < i; j++)
+                        Assert.IsFalse(plot.Overlaps(PlotRect(p, camp.Buildings[j].at)), $"{building}: its own plot");
+                }
+            }
+        }
+
+        [Test]
+        public void ThePiecesOfEveryStageStandInTheHallClearOfTheCarTheColumnsThePlotsAndEachOther()
+        {
+            foreach (int seed in Seeds)
+            {
+                var p = Start(seed);
+                var camp = p.Camp;
+                var columns = p.Hall.Columns.Select(v => new Vector2(SewerHall.Corner(v).x, SewerHall.Corner(v).z)).ToList();
+                var plots = camp.Buildings.Select(b => PlotRect(p, b.at)).ToList();
+                var stands = camp.Stands.Select(s => Local(p, s.at)).ToList();
+                for (int stage = 0; stage < CampPlan.Stages; stage++)
+                {
+                    var shown = camp.Pieces.Where(x => x.Shown(stage)).ToList();
+                    Assert.Greater(shown.Count, 3 + stage, $"stage {stage}: more of the camp each stage");
+                    // the ground each thing takes: its circle, and a garland's two poles
+                    var things = new List<(string name, Vector2 at, float r)>();
+                    foreach (var x in shown)
+                    {
+                        if (x.Radius > 0f) things.Add(($"{x.Kind}@{Local(p, x.At)}", Local(p, x.At), x.Radius));
+                        if (x.Kind == CampPieceKind.Garland)
+                        {
+                            var (a, b) = CampPlan.GarlandPoles(x);
+                            things.Add(($"garland pole@{Local(p, a)}", Local(p, a), PoleRadius));
+                            things.Add(($"garland pole@{Local(p, b)}", Local(p, b), PoleRadius));
+                        }
+                    }
+                    var board = new Vector2(p.Camp.Board.position.x - p.HubX, p.Camp.Board.position.z);
+                    things.Add(("the board", board, 1f));
+                    for (int i = 0; i < things.Count; i++)
+                    {
+                        var (name, at, r) = things[i];
+                        string where = $"stage {stage}, {name}";
+                        Assert.GreaterOrEqual(at.x - r, CampPlan.Inside.xMin - 1e-3f, where + ": inside the hall");
+                        Assert.LessOrEqual(at.x + r, CampPlan.Inside.xMax + 1e-3f, where + ": inside the hall");
+                        Assert.LessOrEqual(Mathf.Abs(at.y) + r, CampPlan.Inside.yMax + 1e-3f, where + ": inside the hall");
+                        foreach (var way in CampPlan.CarWays) Assert.GreaterOrEqual(DistanceToRect(at, way), r - 1e-3f, where + ": off the car's ways");
+                        foreach (var c in columns) Assert.GreaterOrEqual(Vector2.Distance(at, c), r + SewerHall.ColumnHalf, where + ": clear of a column");
+                        foreach (var plot in plots) Assert.GreaterOrEqual(DistanceToRect(at, plot), Mathf.Min(r, 0.5f), where + ": off a building's plot");
+                        foreach (var s in stands) Assert.GreaterOrEqual(Vector2.Distance(at, s), r + StandRadius, where + ": clear of a stand");
+                        for (int j = 0; j < i; j++)
+                            Assert.GreaterOrEqual(Vector2.Distance(at, things[j].at), r + things[j].r, $"{where}: clear of {things[j].name}");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TheCampsPiecesAndResidentsComeEveryRunTheSameButForTheTentsTurn()
+        {
+            var a = Start(3).Camp;
+            var b = Start(3).Camp;
+            Assert.AreEqual(a.Pieces.Count, b.Pieces.Count);
+            for (int i = 0; i < a.Pieces.Count; i++)
+            {
+                Assert.AreEqual(a.Pieces[i].At, b.Pieces[i].At, "the same on every peer");
+                Assert.AreEqual(a.Pieces[i].Yaw, b.Pieces[i].Yaw);
+            }
+            var other = Start(4).Camp;
+            Assert.IsTrue(a.Pieces.Where((x, i) => x.Yaw != other.Pieces[i].Yaw).Any(), "another run turns the tents a little");
+            for (int stage = 0; stage < CampPlan.Stages; stage++)
+                Assert.GreaterOrEqual(a.Residents.Count(r => r.from <= stage), 2 + stage, $"stage {stage}: more people each stage");
+        }
+    }
+}
