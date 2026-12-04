@@ -226,6 +226,16 @@ namespace Stealth.UI
         };
 
         /// <summary>
+        /// The camp chief's errand line (<see cref="Game.MetaRules.ErrandKey"/>): «Исследовать район 0/1» — the camp's counter
+        /// (no further than the target) out of the target; null for no errand.
+        /// </summary>
+        public static string Errand(int building, int have, int target)
+        {
+            if (building < 0 || building >= Game.MetaProgress.BuildingCount || target <= 0) return null;
+            return Loc.F(Game.MetaRules.ErrandKey((Game.CampBuilding)building), Mathf.Min(have, target), target);
+        }
+
+        /// <summary>
         /// The task list in the top left corner, in order (pure): in a house — find the exit first, then the house's main
         /// job; in the sewer — open the way for the car, fuel it, then choose a tunnel; in the run's first sewer (no gate, the
         /// first drive free: <paramref name="runStart"/>) only choose a tunnel. Each line with whether it is done.
@@ -282,6 +292,7 @@ namespace Stealth.UI
             Level.UseKind.CampStand => ReticleIcon.Hand, // (the camp's HR tent, its storehouse: pick a class, a start item)
             Level.UseKind.Stall => ReticleIcon.Hand,     // (a sewer stall: a blueprint, a trade)
             Level.UseKind.Courier => ReticleIcon.Hand,   // (the reactor's courier: hand it the part)
+            Level.UseKind.Chief => ReticleIcon.Hand,     // (the camp's chief: talk, take his errand)
             Level.UseKind.CarBench => ReticleIcon.Craft,
             Level.UseKind.CarShelf => ReticleIcon.Crate, // (a place to keep things, like a crate)
             Level.UseKind.KeyDoor => ReticleIcon.Key,
@@ -432,8 +443,11 @@ namespace Stealth.UI
         /// matter there too) — and while the crosshair is on the car's shredder (how much fuel the way on needs, without TAB);
         /// never over a menu, the run's start screen, the drive to the next house or the run's end.
         /// </summary>
-        public static bool Open(bool tabHeld, bool menu, bool picking, bool driving, bool runOver, bool atShredder = false) =>
-            (tabHeld || atShredder) && !menu && !picking && !driving && !runOver;
+        public static bool Open(bool tabHeld, bool menu, bool picking, bool driving, bool runOver, bool atShredder = false, bool news = false) =>
+            (tabHeld || atShredder || news) && !menu && !picking && !driving && !runOver;
+
+        /// <summary>Seconds the cards stay out by themselves after news on them (the chief's errand given or done).</summary>
+        public const float NewsSeconds = 4.5f;
 
         /// <summary>How far out the cards are (0 hidden … 1 out) after <paramref name="dt"/> seconds of sliding towards <paramref name="open"/>.</summary>
         public static float Step(float shown, bool open, float dt) =>

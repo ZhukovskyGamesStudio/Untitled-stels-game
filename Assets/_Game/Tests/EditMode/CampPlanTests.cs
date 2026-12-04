@@ -165,6 +165,48 @@ namespace Stealth.Tests
                 Assert.GreaterOrEqual(a.Residents.Count(r => r.Keeper < 0 && r.From <= stage), 2 + stage, $"stage {stage}: more people each stage");
         }
 
+        /// <summary>
+        /// The way to each stand from the hall's middle: a strip 1.6 m wide straight in front of the stand, out to the car's
+        /// open ground — no tent, crate, pole, board or resident in it at any stage (a big tent once stood right in front
+        /// of the HR stand, and the stand could only be reached from the side).
+        /// </summary>
+        [Test]
+        public void TheWayFromTheHallsMiddleToEveryStandStaysFreeAtEveryStage()
+        {
+            const float half = 0.8f;
+            foreach (int seed in Seeds)
+            {
+                var p = Start(seed);
+                var camp = p.Camp;
+                foreach (var (building, sAt, yaw) in camp.Stands)
+                {
+                    var s = Local(p, sAt);
+                    var front = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+                    var dir = new Vector2(front.x, front.z);
+                    // out from the stand until the car's open ground
+                    float length = 0f;
+                    while (length < 12f && !CampPlan.CarWays.Any(w => w.Contains(s + dir * length))) length += 0.1f;
+                    var strip = Rect.MinMaxRect(Mathf.Min(s.x - half, s.x + dir.x * length - half), Mathf.Min(s.y, s.y + dir.y * length),
+                        Mathf.Max(s.x + half, s.x + dir.x * length + half), Mathf.Max(s.y, s.y + dir.y * length));
+                    for (int stage = 0; stage < CampPlan.Stages; stage++)
+                    {
+                        foreach (var x in camp.Pieces.Where(x => x.Shown(stage)))
+                        {
+                            if (x.Radius > 0f) Assert.GreaterOrEqual(DistanceToRect(Local(p, x.At), strip), x.Radius - 1e-3f, $"seed {seed}, stage {stage}: {x.Kind}@{Local(p, x.At)} in the way to the {building} stand");
+                            if (x.Kind != CampPieceKind.Garland) continue;
+                            var (g0, g1) = CampPlan.GarlandPoles(x);
+                            foreach (var g in new[] { g0, g1 })
+                                Assert.Greater(DistanceToRect(Local(p, g), strip), PoleRadius, $"seed {seed}, stage {stage}: a garland pole in the way to the {building} stand");
+                        }
+                        foreach (var r in camp.Residents.Where(r => r.Keeper < 0 && r.From <= stage))
+                            Assert.Greater(DistanceToRect(Local(p, r.Pose.position), strip), 0.3f, $"seed {seed}, stage {stage}: a resident@{Local(p, r.Pose.position)} in the way to the {building} stand");
+                        var board = Local(p, camp.Board.position);
+                        Assert.Greater(DistanceToRect(board, strip), 1.0f, $"the board in the way to the {building} stand");
+                    }
+                }
+            }
+        }
+
         [Test]
         public void EveryBuildingHasAKeeperBesideItsStandShownOnceItIsBuilt()
         {
@@ -205,6 +247,41 @@ namespace Stealth.Tests
             Assert.AreEqual(HumanLookRules.Save(a), HumanLookRules.Save(b), "the same person every run and on every peer");
             var all = Enumerable.Range(0, 12).Select(i => HumanLookRules.Save(CampResidentRules.LookOf(i))).ToList();
             Assert.AreEqual(all.Count, all.Distinct().Count(), "everyone their own face");
+        }
+
+        [Test]
+        public void MostOfTheCampsPeopleWearABeanieOrACapAndSomeCarryARucksack()
+        {
+            int head = System.Array.IndexOf(HumanLookRules.WearSlots, "head");
+            const int n = 200;
+            var hats = Enumerable.Range(0, n).Select(i => HumanLookRules.WearItems[head][CampResidentRules.LookOf(i).Wear[head] - 1]).ToList();
+            int beanies = hats.Count(h => h == "beanie"), caps = hats.Count(h => h == "cap");
+            Assert.Greater(beanies, n * 0.3f, "beanies");
+            Assert.Greater(caps, n * 0.15f, "caps");
+            int packs = Enumerable.Range(0, n).Count(CampResidentRules.CarriesPack);
+            Assert.That(packs, Is.InRange(n / 4, n * 3 / 5), "some carry a rucksack");
+            Assert.AreEqual(CampResidentRules.CarriesPack(5), CampResidentRules.CarriesPack(5), "the same every run");
+        }
+
+        [Test]
+        public void TheTablesPeopleSitOnItsBenchesFacingIt()
+        {
+            var p = Start(7);
+            var camp = p.Camp;
+            var table = camp.Pieces.Single(x => x.Kind == CampPieceKind.Table);
+            var sitters = camp.Residents.Where(r => r.Seated).ToList();
+            Assert.GreaterOrEqual(sitters.Count, 2, "people at the table");
+            foreach (var r in sitters)
+            {
+                var at = r.Pose.position - table.At;
+                Assert.AreEqual(CampPlan.BenchTop, r.Pose.position.y, 1e-3f, "on the bench's top");
+                Assert.AreEqual(CampPlan.BenchOff, Mathf.Abs(at.z), 1e-3f, "on a bench");
+                Assert.Less(Mathf.Abs(at.x), 1.0f, "along it, not off its end");
+                var face = r.Pose.rotation * Vector3.forward;
+                Assert.Greater(Vector3.Dot(face, -new Vector3(0f, 0f, at.z).normalized), 0.99f, "facing the table");
+                Assert.IsFalse(r.Crouch, "sitting, not squatting");
+                Assert.Greater(camp.Residents.Where(o => o.Seated && !o.Equals(r)).Min(o => Vector3.Distance(o.Pose.position, r.Pose.position)), 0.55f, "room for each");
+            }
         }
 
         [Test]

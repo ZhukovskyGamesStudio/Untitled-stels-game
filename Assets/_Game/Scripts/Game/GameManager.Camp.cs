@@ -49,6 +49,11 @@ namespace Stealth.Game
         /// <summary>Server, every frame: a change is written once it has settled for <see cref="CampSaveDelay"/>.</summary>
         void UpdateCampServer()
         {
+            if (Errand >= 0 && MetaRules.ErrandDone(Camp, Errand, ErrandTarget))
+            {
+                Debug.Log($"[Camp] the chief's errand done: {(CampBuilding)Errand} {Camp.Count((CampBuilding)Errand)}/{ErrandTarget}");
+                (Errand, ErrandTarget) = (-1, 0);
+            }
             if (Camp.Version == m_CampSaved) { m_CampDirtySince = -1f; return; }
             if (m_CampDirtySince < 0f) m_CampDirtySince = Time.unscaledTime;
             if (Time.unscaledTime - m_CampDirtySince >= CampSaveDelay) SaveCampServer();
@@ -214,6 +219,29 @@ namespace Stealth.Game
             Camp.PartDelivered();
             PartHouse = -1;
             Debug.Log($"[Camp] reactor part handed to the courier: {Camp.Count(CampBuilding.Reactor)} parts");
+        }
+
+        // ------------------------------------------------------------------ the chief's errand
+
+        /// <summary>
+        /// The errand the camp's chief gave the team (a <see cref="CampBuilding"/>; -1: none) and the counter it waits for:
+        /// shown to everyone under the tasks until the camp's counter gets there (then it is gone — the chief gives the next
+        /// one when the team is in the camp again); replicated by the network twin (<see cref="ApplyErrand"/>).
+        /// </summary>
+        public int Errand { get; private set; } = -1;
+        public int ErrandTarget { get; private set; }
+
+        /// <summary>Client: the host's errand.</summary>
+        public void ApplyErrand(int building, int target) => (Errand, ErrandTarget) = (building, target);
+
+        /// <summary>Server: a player talked to the chief — in the camp with none taken, the team gets the camp's nearest goal.</summary>
+        void ChiefServer()
+        {
+            if (!InCamp || Errand >= 0) return;
+            var (building, target) = MetaRules.ChiefErrand(Camp, CampRules);
+            if (building < 0) return;
+            (Errand, ErrandTarget) = (building, target);
+            Debug.Log($"[Camp] the chief's errand: {(CampBuilding)building} {Camp.Count((CampBuilding)building)}/{target}");
         }
 
         void OnApplicationQuit() => SaveCampServer();

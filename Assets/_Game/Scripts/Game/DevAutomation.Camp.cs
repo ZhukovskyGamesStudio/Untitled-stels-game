@@ -28,6 +28,33 @@ namespace Stealth.Game
             var t = sewer.transform;
             float x0 = plan.HubX + SewerHall.Wall, x1 = x0 + SewerHall.Cell * SewerHall.CampLength;
 
+            // the chief by the HR tent, a fresh camp: his «!» and a call, then talked to — the errand on everyone's notes
+            for (int b = 0; b < MetaProgress.BuildingCount; b++) gm.CheatCampServer((CampBuilding)b, 0);
+            var chief = Object.FindAnyObjectByType<CampChief>();
+            if (chief == null) Log("FAIL: no chief in the camp");
+            else
+            {
+                var cp = chief.transform.position;
+                var cf = chief.transform.forward;
+                LookFrom(cp + cf * 4.5f + chief.transform.right * 1.2f, cp + Vector3.up * 2.1f);
+                float t1 = Time.time; // (he calls every few seconds: wait for one)
+                while (Time.time - t1 < 12f && !chief.Bubble.gameObject.activeSelf) yield return null;
+                yield return new WaitForSeconds(0.6f);
+                yield return Shot("00_chief_calls");
+                LookFrom(cp + chief.transform.right * 1.6f + cf * 0.9f, cp + Vector3.up * 1.55f);
+                yield return new WaitForSeconds(0.6f);
+                yield return Shot("00_chief_close");
+                LookFrom(cp + cf * 1.9f, cp + Vector3.up * 1.6f);
+                yield return new WaitForSeconds(0.4f);
+                Log($"at the chief: target {(Me.UseTarget != null ? Me.UseTarget.name : "none")}, prompt '{Me.UsePrompt}'");
+                gm.UseServer(Me, UseKind.Chief, 0);
+                yield return new WaitForSeconds(0.8f);
+                Log($"the chief's errand: {gm.Errand} target {gm.ErrandTarget}");
+                LookFrom(cp + cf * 4.5f + chief.transform.right * 1.2f, cp + Vector3.up * 2.1f);
+                yield return new WaitForSeconds(0.5f);
+                yield return Shot("00_chief_errand");
+            }
+
             for (int level = 0; level <= 3; level += level == 0 ? 1 : 2)
             {
                 for (int b = 0; b < MetaProgress.BuildingCount; b++) gm.CheatCampServer((CampBuilding)b, level);

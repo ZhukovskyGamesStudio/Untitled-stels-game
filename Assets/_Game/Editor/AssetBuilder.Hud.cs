@@ -686,6 +686,19 @@ namespace Stealth.EditorTools
             hud.TaskRows = tasks;
             hud.TaskRowPrefab = e.TaskRow;
             tasks.gameObject.SetActive(false);
+            // the camp chief's errand on a blue note of its own under the tasks (GameHUD.ShowErrand)
+            var errand = R(column, "Errand", TopLeft, TopLeft, new Vector2(0, 0), new Vector2(276, 40));
+            NoteBack(errand, UiPalette.NoteBlue);
+            errand.localEulerAngles = new Vector3(0, 0, 1.2f);
+            var el = errand.gameObject.AddComponent<VerticalLayoutGroup>();
+            el.padding = new RectOffset(12, 12, 10, 10);
+            el.childControlWidth = el.childControlHeight = true;
+            el.childForceExpandWidth = true;
+            el.childForceExpandHeight = false;
+            errand.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            hud.ErrandNote = errand.gameObject;
+            hud.ErrandRow = Nested(e.TaskRow.gameObject, errand, "Line").GetComponent<TaskRowView>();
+            errand.gameObject.SetActive(false);
 
 
             // The roster top right: a card with a line per teammate (no minimap there: the map is a terminal's, TerminalKind.Map).

@@ -143,6 +143,11 @@ namespace Stealth.UI
         public RectTransform TaskRows;
         public TaskRowView TaskRowPrefab;
         UiPool<TaskRowView> m_TaskRows;
+        [Tooltip("The camp chief's errand on a note of its own under the tasks (hidden when there is none).")]
+        public GameObject ErrandNote;
+        public TaskRowView ErrandRow;
+        int m_ErrandShown = -1, m_ErrandShownTarget, m_ErrandDone = -1;
+        float m_NewsUntil = -1f;
         [Tooltip("The roster card top right (hidden while playing alone).")]
         public RectTransform TeamList;
         public TeamRowView TeamRowPrefab;
@@ -358,7 +363,8 @@ namespace Stealth.UI
             if (TopLeftColumn == null) return;
             if (float.IsNaN(m_TopLeftX)) m_TopLeftX = TopLeftColumn.anchoredPosition.x; // (where the builder put it: out)
             bool open = TabPanelRules.Open(Controls.Held(GameAction.Hands) || DevFlags.ForceHandsMode, GameMenu.IsOpen || CheatPanel.IsOpen,
-                me != null && me.Choosing, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed, me != null && me.UseTarget is Stealth.Vehicles.CarHopper);
+                me != null && me.Choosing, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed, me != null && me.UseTarget is Stealth.Vehicles.CarHopper,
+                Time.unscaledTime < m_NewsUntil);
             m_TopLeftShown = TabPanelRules.Step(m_TopLeftShown, open, Time.unscaledDeltaTime);
             float hidden = -(TopLeftColumn.rect.width + 24f); // past the edge, the zone tab and the shadows too
             var p = TopLeftColumn.anchoredPosition;
@@ -995,6 +1001,7 @@ namespace Stealth.UI
         /// </summary>
         void ShowObjective(GameManager gm)
         {
+            ShowErrand(gm);
             if (ObjectiveNote == null) return;
             var l = ActiveLevel.Layout;
             bool sewer = InTheSewer(gm);
@@ -1011,6 +1018,29 @@ namespace Stealth.UI
                 Ui.Set(row.Label, line, done ? UiPalette.InkFaint : UiPalette.Pen);
             }
             m_TaskRows.End();
+        }
+
+        /// <summary>
+        /// The camp chief's errand on its note under the tasks, wherever the team is, until it is done; given or done, the
+        /// cards come out by themselves for a moment (done: the line ticked, then gone).
+        /// </summary>
+        void ShowErrand(GameManager gm)
+        {
+            if (ErrandNote == null || ErrandRow == null) return;
+            if (gm.Errand != m_ErrandShown)
+            {
+                if (gm.Errand >= 0) (m_ErrandDone, m_ErrandShown, m_ErrandShownTarget) = (-1, gm.Errand, gm.ErrandTarget);
+                else (m_ErrandDone, m_ErrandShown) = (m_ErrandShown, -1); // (its target stays for the ticked line)
+                m_NewsUntil = Time.unscaledTime + TabPanelRules.NewsSeconds;
+            }
+            bool flash = gm.Errand < 0 && m_ErrandDone >= 0 && Time.unscaledTime < m_NewsUntil;
+            int building = gm.Errand >= 0 ? gm.Errand : flash ? m_ErrandDone : -1;
+            string line = building < 0 ? null
+                : ObjectiveRules.Errand(building, gm.Camp.Count((CampBuilding)building), gm.Errand >= 0 ? gm.ErrandTarget : m_ErrandShownTarget);
+            Ui.Show(ErrandNote, line != null);
+            if (line == null) return;
+            Ui.Show(ErrandRow.Tick, flash);
+            Ui.Set(ErrandRow.Label, line, flash ? UiPalette.InkFaint : UiPalette.Pen);
         }
 
         /// <summary>

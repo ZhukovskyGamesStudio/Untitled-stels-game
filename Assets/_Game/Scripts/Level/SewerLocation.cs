@@ -106,6 +106,8 @@ namespace Stealth.Level
             public Stealth.UI.CampBoardView Board;
             [Tooltip("A person living down here: its body's collider (players do not walk through it) and its head's turn (Resident); the person (People.Make) goes under it.")]
             public Resident Person;
+            [Tooltip("The camp's chief by the HR tent (CampChief): gives the team the camp's nearest goal.")]
+            public CampChief Chief;
         }
 
         [Header("The camp of survivors (the run's first sewer: CampPlan)")]
@@ -451,7 +453,8 @@ namespace Stealth.Level
             for (int i = 0; i < hall.Lamps.Count; i++)
             {
                 var lamp = PutAt(Lamp, $"HallLamp{i}", hub + hall.Lamps[i].position, hall.Lamps[i].rotation);
-                SewerLamp.Set(lamp, plan.LampColor, plan.LampIntensity, 14f);
+                bool camp = plan.Camp != null;
+                SewerLamp.Set(lamp, plan.LampColor, plan.LampIntensity * (camp ? SewerPlan.CampLampBoost : 1f), camp ? SewerPlan.CampLampRange : 14f);
             }
         }
 
@@ -505,6 +508,13 @@ namespace Stealth.Level
                 go.SetActive(false);
                 m_CampPieces.Add((go, piece));
             }
+            if (Camp.Chief != null)
+            {
+                var chief = Instantiate(Camp.Chief, transform);
+                chief.name = "CampChief";
+                chief.transform.SetLocalPositionAndRotation(plan.Camp.Chief.position, plan.Camp.Chief.rotation);
+                chief.Setup();
+            }
             // its people: the same every run (they live here), each a person of the character editor
             for (int n = 0; n < plan.Camp.Residents.Count; n++)
             {
@@ -513,10 +523,17 @@ namespace Stealth.Level
                 var body = Instantiate(Camp.Person, transform);
                 body.name = $"CampPerson{n}";
                 body.transform.SetLocalPositionAndRotation(at.Pose.position, at.Pose.rotation);
-                body.Dress(CampResidentRules.LookOf(n), n % PlayerLooks.Slots, at.Crouch);
+                body.Dress(CampResidentRules.LookOf(n), n % PlayerLooks.Slots, at.Crouch, at.Seated, CampResidentRules.CarriesPack(n));
                 body.gameObject.SetActive(false);
                 m_CampPeople.Add(new CampPerson { Body = body, At = at });
             }
+            // the camp is lived in: its own lights brighter than the prefabs' (the stalls under houses keep theirs)
+            foreach (var light in transform.GetComponentsInChildren<Light>(true))
+                if (light.GetComponentInParent<CampBuildingView>(true) != null || m_CampPieces.Exists(p => light.transform.IsChildOf(p.go.transform)))
+                {
+                    light.intensity *= SewerPlan.CampLightBoost;
+                    light.range *= 1.25f;
+                }
             UpdateCamp();
         }
 

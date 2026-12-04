@@ -361,18 +361,19 @@ namespace Stealth.Level
                 if (Cells.Contains(c + new Vector2Int(0, 1))) Arches.Add(new Pose(new Vector3(CellCentre(c).x, 0f, Cell * c.y + Cell / 2f), Quaternion.Euler(0f, 90f, 0f)));
             }
 
-            // lamps on about half the plain walls, and on a few columns standing free
+            // lamps on about half the plain walls (the camp's: on all), and on a few columns standing free
             Lamps.Clear();
             var walls = Edges.Where(e => e.Kind == HallSide.Wall).ToList();
             Shuffle(walls, rng);
-            int lit = Mathf.Clamp(Mathf.RoundToInt(walls.Count * (0.35f + 0.25f * (float)rng.NextDouble())), Mathf.Min(2, walls.Count), MaxLamps);
+            int lit = Form == HallForm.Camp ? walls.Count // the camp lives here: a lamp on every plain wall
+                : Mathf.Clamp(Mathf.RoundToInt(walls.Count * (0.35f + 0.25f * (float)rng.NextDouble())), Mathf.Min(2, walls.Count), MaxLamps);
             float y = Springing[Height] - 0.3f;
             foreach (var e in walls.Take(lit))
                 Lamps.Add(new Pose(e.Frame.position + e.Frame.rotation * new Vector3(-Wall - 0.1f, y, 0f), e.Frame.rotation * Quaternion.Euler(0f, 180f, 0f)));
             foreach (var v in Columns)
             {
                 bool free = Cells.Contains(v) && Cells.Contains(v - new Vector2Int(1, 0)) && Cells.Contains(v - new Vector2Int(0, 1)) && Cells.Contains(v - new Vector2Int(1, 1));
-                if (!free || rng.NextDouble() > 0.3) continue;
+                if (!free || (rng.NextDouble() > 0.3 && Form != HallForm.Camp)) continue; // (the camp's: every free column)
                 var s = Sides[rng.Next(Sides.Length)];
                 var o = new Vector3(s.x, 0f, s.y);
                 Lamps.Add(new Pose(Corner(v) + o * (ShaftHalf + 0.1f) + Vector3.up * (Springing[Height] - 0.8f),

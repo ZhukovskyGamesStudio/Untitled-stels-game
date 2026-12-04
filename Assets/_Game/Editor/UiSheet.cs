@@ -235,6 +235,12 @@ namespace Stealth.EditorTools
                 row.Label.text = line;
                 row.Label.color = done ? UiPalette.InkFaint : UiPalette.Pen;
             }
+            if (hud.ErrandNote != null)
+            {
+                On(hud.ErrandNote);
+                On(hud.ErrandRow.Tick, false);
+                hud.ErrandRow.Label.text = "Исследовать район 0/1";
+            }
             On(hud.TeamList);
             foreach (var (nick, slot, hp, state) in new[] { ("Саша", 1, 2, ""), ("Лёша", 2, 1, ""), ("Петя", 3, 0, "лежит") })
             {

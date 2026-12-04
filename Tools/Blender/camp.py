@@ -640,7 +640,34 @@ def reactor_item():
     export("item_reactor_model", folder=os.path.join(ROOT, "Items"))
 
 
-MODELS = (tent_small, tent_big, canopy, fire_barrel, garland, table, garden, plot, rack, sacks, deck, board, reactor_frame, reactor_part, reactor_item)
+def backpack():
+    """A worn canvas rucksack of a camp's person (Level/Sewer/Camp/Backpack, hung on a resident's chest bone): its back at
+    y 0 against the wearer (the pack goes +Y, behind), bottom at z 0 — a soft body 0.32 x 0.16 x 0.42 m fuller at the
+    bottom, a top flap with two leather straps and buckles, a front pocket, two side pockets, and the shoulder straps
+    rising from its top over the shoulders and down the chest a little."""
+    body = s.loft([(0.0, 0.135, 0.07, 3.2), (0.04, 0.155, 0.082, 3.4), (0.2, 0.16, 0.08, 3.6), (0.36, 0.15, 0.072, 3.4),
+                   (0.42, 0.125, 0.06, 3.0)], seg=24, loc=(0, 0.082, 0))
+    flap = s.loft([(0.30, 0.152, 0.074, 3.6), (0.40, 0.142, 0.068, 3.2), (0.445, 0.12, 0.055, 2.8)], seg=24, loc=(0, 0.088, 0))
+    pocket = s.rbox((0.22, 0.05, 0.16), (0, 0.172, 0.13), r=0.02, seg=2)
+    sides = [s.rbox((0.045, 0.1, 0.15), (sd * 0.165, 0.085, 0.12), r=0.018, seg=2) for sd in (-1, 1)]
+    P("Canvas", [body, pocket] + sides)
+    P("Patch", flap)
+    leather = []
+    for sd in (-1, 1):
+        x = sd * 0.07
+        leather.append(s.rbox((0.028, 0.006, 0.20), (x, 0.170, 0.33), r=0.002, seg=1, rot=(-0.12, 0, 0)))   # down the flap's front
+        pts = [(sd * 0.085, 0.01, 0.40), (sd * 0.095, -0.03, 0.50), (sd * 0.10, -0.12, 0.535), (sd * 0.105, -0.20, 0.49),
+               (sd * 0.11, -0.235, 0.40)]
+        for p0, p1 in zip(pts, pts[1:]):                                              # a flat strap, 4.5 cm wide, segment by segment
+            d = Vector(p1) - Vector(p0)
+            leather.append(s.rbox((0.045, 0.008, d.length + 0.012), tuple((Vector(p0) + Vector(p1)) / 2), r=0.003, seg=1,
+                                  rot=(math.atan2(-d.y, d.z), 0, 0)))
+    P("Leather", leather)
+    P("Metal", [s.rbox((0.034, 0.012, 0.03), (sd * 0.07, 0.178, 0.24), r=0.003, seg=1) for sd in (-1, 1)])
+    export("camp_backpack")
+
+
+MODELS = (tent_small, tent_big, canopy, fire_barrel, garland, table, garden, plot, rack, sacks, deck, board, reactor_frame, reactor_part, reactor_item, backpack)
 
 if __name__ == "__main__":
     s.clear_scene()

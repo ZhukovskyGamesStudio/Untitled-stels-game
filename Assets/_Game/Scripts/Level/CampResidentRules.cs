@@ -25,8 +25,23 @@ namespace Stealth.Level
             var rng = new System.Random(LevelRandom.Mix(Salt.CampPeople, index, 0));
             var look = HumanLookRules.Random(() => (float)rng.NextDouble());
             look.Person = (byte)(1 + rng.Next(PlayerLooks.Slots));
+            // they live down here: most wear a knitted beanie or a cap (a stream of its own: the rest of the look stays)
+            var wear = new System.Random(LevelRandom.Mix(Salt.CampPeople, index, 1));
+            double hat = wear.NextDouble();
+            string item = hat < BeanieShare ? "beanie" : hat < BeanieShare + CapShare ? "cap" : null;
+            int head = System.Array.IndexOf(HumanLookRules.WearSlots, "head");
+            if (item != null) look.Wear[head] = (byte)(System.Array.IndexOf(HumanLookRules.WearItems[head], item) + 1);
             return look;
         }
+
+        /// <summary>The camp's people's hats: who wears a beanie, who a cap (the others whatever their look rolled).</summary>
+        public const double BeanieShare = 0.4, CapShare = 0.25;
+        /// <summary>How many of the camp's people carry a rucksack.</summary>
+        public const double PackShare = 0.4;
+
+        /// <summary>Does the <paramref name="index"/>-th person of the camp carry a rucksack (the same every run).</summary>
+        public static bool CarriesPack(int index) =>
+            new System.Random(LevelRandom.Mix(Salt.CampPeople, index, 2)).NextDouble() < PackShare;
 
         /// <summary>
         /// The head's turn (yaw + right, pitch + down, degrees) of a resident whose eyes are at <paramref name="eyes"/> and body

@@ -103,6 +103,12 @@ namespace Stealth.Level
         /// </summary>
         public bool StartLights;
         public const float StartLampBoost = 1.6f;
+        /// <summary>
+        /// The camp's hall is lived in: its lamps <see cref="CampLampBoost"/> brighter than a sewer's and reaching
+        /// <see cref="CampLampRange"/>, the camp's own lights (fires, garlands, stands) <see cref="CampLightBoost"/> brighter
+        /// than their prefabs' (SewerLocation.BuildCamp; the stalls under the houses keep theirs).
+        /// </summary>
+        public const float CampLampBoost = 3f, CampLampRange = 22f, CampLightBoost = 1.8f;
 
         /// <summary>
         /// The run's first sewer is the camp of survivors (Docs/Metaprogression.md): its hall is the camp's

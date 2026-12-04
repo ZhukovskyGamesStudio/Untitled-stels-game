@@ -105,6 +105,7 @@ namespace Stealth.Game
                 case UseKind.SafeKey: SafeKeyServer(player, index); break;
                 case UseKind.Stall: StallServer(player, index); break;
                 case UseKind.Courier: CourierServer(player, index); break;
+                case UseKind.Chief: ChiefServer(); break;
                 case UseKind.VentGrille:
                     // the grille is screwed on: a screwdriver in hand
                     if (Phase == RunPhase.Playing && player.GetComponent<PlayerInventory>() is { } grilleInv && grilleInv.Holds(ItemCatalog.Screwdriver)

@@ -37,6 +37,14 @@ namespace Stealth.EditorTools
                 kit.Pieces[i] = Prefab($"{CampKitDir}/Camp{k}.prefab", () => BuildCampPiece(k));
             }
             kit.Board = Prefab($"{CampKitDir}/CampBoard.prefab", BuildCampBoard).GetComponent<CampBoardView>();
+            var pack = Prefab($"{CampKitDir}/Backpack.prefab", () =>
+            {
+                // a camp person's rucksack (Resident.Pack): its back at z 0 against the wearer (+Z the wearer's front), bottom at y 0
+                var root = new GameObject("Backpack");
+                var m = CampModel("camp_backpack", root.transform, Vector3.zero, 0f, CampCanvas("Barracks"));
+                foreach (var r in m.GetComponentsInChildren<MeshRenderer>(true)) r.shadowCastingMode = ShadowCastingMode.On;
+                return root;
+            });
             kit.Person = Prefab($"{CampKitDir}/CampPerson.prefab", () =>
             {
                 // a person living down here (M9): its body's capsule and its head's turn; the person (People.Make) goes under it
@@ -45,10 +53,64 @@ namespace Stealth.EditorTools
                 body.center = new Vector3(0f, 0.85f, 0f);
                 body.radius = 0.3f;
                 body.height = 1.7f;
-                root.AddComponent<Resident>();
+                root.AddComponent<Resident>().Pack = pack;
                 return root;
             }).GetComponent<Resident>();
+            kit.Chief = Prefab($"{CampKitDir}/CampChief.prefab", BuildCampChief).GetComponent<CampChief>();
             return kit;
+        }
+
+        /// <summary>
+        /// The camp's chief (CampChief): the use point on the root, the person (a capsule and its head's turn) under it, an
+        /// exclamation mark on a sticky note over his head and a speech bubble above it — world-space paper that turns to the
+        /// camera.
+        /// </summary>
+        static GameObject BuildCampChief()
+        {
+            var root = new GameObject("CampChief");
+            var chief = root.AddComponent<CampChief>();
+            var body = new GameObject("Body");
+            body.transform.SetParent(root.transform, false);
+            var capsule = body.AddComponent<CapsuleCollider>();
+            capsule.center = new Vector3(0f, 0.85f, 0f);
+            capsule.radius = 0.3f;
+            capsule.height = 1.7f;
+            chief.Body = body.AddComponent<Resident>();
+
+            RectTransform WorldSheet(string name, Vector2 size, float scale, float height)
+            {
+                var go = new GameObject(name, typeof(RectTransform));
+                go.transform.SetParent(root.transform, false);
+                var canvas = go.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                go.AddComponent<UnityEngine.UI.CanvasScaler>().dynamicPixelsPerUnit = 4f;
+                var rt = (RectTransform)go.transform;
+                rt.sizeDelta = size;
+                rt.localScale = Vector3.one * scale;
+                rt.localPosition = new Vector3(0f, height, 0f);
+                return rt;
+            }
+            // the mark: a yellow sticky note with a red «!» (0.41 x 0.5 m), over his head
+            var mark = WorldSheet("Mark", new Vector2(170, 210), 0.0024f, 2.35f);
+            NoteBack(mark, UiPalette.NoteYellow);
+            var bang = Ink(R(mark, "Bang", Center, Center, new Vector2(0, -4), new Vector2(170, 210)), "!", 170, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Stamp);
+            bang.raycastTarget = false;
+            bang.verticalOverflow = VerticalWrapMode.Overflow;
+            chief.Mark = mark;
+            // the bubble: a paper card with his line in handwriting (2.2 x 0.57 m), above the mark
+            var bubble = WorldSheet("Bubble", new Vector2(1000, 260), 0.0022f, 3.0f);
+            Card(bubble, UiPalette.Paper);
+            var line = Ink(R(bubble, "Line", Center, Center, Vector2.zero, new Vector2(950, 230)), "", 84, TextAnchor.MiddleCenter, Face.Hand);
+            line.raycastTarget = false;
+            line.resizeTextForBestFit = true;
+            line.resizeTextMinSize = 44;
+            line.resizeTextMaxSize = 84;
+            chief.Line = line;
+            chief.Bubble = bubble;
+            bubble.gameObject.SetActive(false);
+            SetLayerRecursive(mark.gameObject, LevelMetrics.WorldTextLayer);
+            SetLayerRecursive(bubble.gameObject, LevelMetrics.WorldTextLayer);
+            return root;
         }
 
         /// <summary>
@@ -184,6 +246,7 @@ namespace Stealth.EditorTools
             Plain("CampCans", new Color(0.6f, 0.27f, 0.18f), 0.45f);       // tins and jars with faded labels
             Plain("CampBox", new Color(0.56f, 0.43f, 0.28f), 0.1f);        // cardboard
             Plain("CampRope", new Color(0.66f, 0.62f, 0.52f), 0.1f);
+            Plain("CampLeather", new Color(0.28f, 0.17f, 0.1f), 0.3f);     // straps
         }
 
         static Material CampCanvas(string which) => SewerMat($"CampCanvas{which}");
@@ -203,6 +266,7 @@ namespace Stealth.EditorTools
                 else if (n.StartsWith("Bag")) r.sharedMaterial = SewerMat("CampBag");
                 else if (n.StartsWith("Cans")) r.sharedMaterial = SewerMat("CampCans");
                 else if (n.StartsWith("Box")) r.sharedMaterial = SewerMat("CampBox");
+                else if (n.StartsWith("Leather")) r.sharedMaterial = SewerMat("CampLeather");
                 else if (n.StartsWith("Rope")) { r.sharedMaterial = SewerMat("CampRope"); r.shadowCastingMode = ShadowCastingMode.Off; } // (guy lines)
             }
             return m;

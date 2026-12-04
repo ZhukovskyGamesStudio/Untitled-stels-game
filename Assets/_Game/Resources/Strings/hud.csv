@@ -262,3 +262,26 @@ use.stall.trade.hand,цветную вещь — в руку,take a coloured thi
 use.stall.stranger,пока нечего предложить,nothing to offer yet
 use.courier,отдать деталь реактора,hand over the reactor part
 use.courier.none,ждёт деталь реактора,waits for the reactor part
+use.chief,Поговорить,Talk
+camp.errand.hr,Исследовать район {0}/{1},Explore a district {0}/{1}
+camp.errand.storehouse,Сжечь вещи в шредере {0}/{1},Burn things in the shredder {0}/{1}
+camp.errand.barracks,Спасти людей {0}/{1},Rescue people {0}/{1}
+camp.errand.reactor,Доставить детали реактора {0}/{1},Deliver reactor parts {0}/{1}
+chief.call.first.one,"Айтишник, ты готов к первой вылазке?","Hey, techie, are you ready for your first run?"
+chief.call.first.many,"Айтишники, вы готовы к первой вылазке?","Techies, are you ready for your first run?"
+chief.call.talk.one,"Айтишник, подойди на разговор","Techie, come over, let's talk"
+chief.call.talk.many,"Айтишники, подойдите на разговор","Techies, come over, let's talk"
+chief.call.deal.one,"Айтишник, есть дело!","Techie, I've got a job for you!"
+chief.call.deal.many,"Айтишники, есть дело!","Techies, I've got a job for you!"
+chief.call.here.one,"Эй, айтишник! Сюда, на пару слов","Hey, techie! Over here, a quick word"
+chief.call.here.many,"Эй, айтишники! Сюда, на пару слов","Hey, techies! Over here, a quick word"
+chief.call.wait.one,"Айтишник, не проходи мимо — разговор есть","Techie, don't walk past, we need to talk"
+chief.call.wait.many,"Айтишники, не проходите мимо — разговор есть","Techies, don't walk past, we need to talk"
+chief.give.hr.one,Разведай район и возвращайся живым,Scout a district and come back alive
+chief.give.hr.many,Разведайте район и возвращайтесь живыми,Scout a district and come back alive
+chief.give.storehouse.one,Складу нужно топливо: жги в шредере всё лишнее,The store needs fuel: burn anything spare in the shredder
+chief.give.storehouse.many,Складу нужно топливо: жгите в шредере всё лишнее,The store needs fuel: burn anything spare in the shredder
+chief.give.barracks.one,Там наверху ещё есть люди. Вытащи их,There are still people up there. Get them out
+chief.give.barracks.many,Там наверху ещё есть люди. Вытащите их,There are still people up there. Get them out
+chief.give.reactor.one,Реактору нужны детали. Найди и передай курьеру,"The reactor needs parts. Find one, hand it to the courier"
+chief.give.reactor.many,Реактору нужны детали. Найдите и передайте курьеру,"The reactor needs parts. Find one, hand it to the courier"

@@ -65,6 +65,8 @@ namespace Stealth.Level
         public int From;
         /// <summary>Squatting (warming its hands at a fire) instead of standing.</summary>
         public bool Crouch;
+        /// <summary>Sitting on a bench (its <see cref="Pose"/> on the bench's top, facing the table) instead of standing.</summary>
+        public bool Seated;
         /// <summary>The building it keeps (shown once that is built), −1: a resident of the camp.</summary>
         public int Keeper;
 
@@ -92,6 +94,8 @@ namespace Stealth.Level
         public readonly List<(CampBuilding building, Vector3 at, float yaw)> Stands = new();
         /// <summary>Where the progress board stands (M6), its face (+Z) to the way in.</summary>
         public Pose Board;
+        /// <summary>Where the camp's chief stands (<see cref="CampChief"/>): by the HR tent's plot, off the way to its stand, facing the hall.</summary>
+        public Pose Chief;
         public readonly List<CampPiece> Pieces = new();
         /// <summary>Where the camp's people stand (M9): residents from a stage on, and a keeper by each building's stand.</summary>
         public readonly List<CampResident> Residents = new();
@@ -99,8 +103,15 @@ namespace Stealth.Level
         /// <summary>How far a keeper stands aside from its building's stand (along the hall, away from the garland's pole).</summary>
         public const float KeeperAside = 1.3f;
 
+        /// <summary>The common table's benches (camp_table): how far from its middle across, and their top's height.</summary>
+        public const float BenchOff = 0.75f, BenchTop = 0.465f;
+
         /// <summary>The board's turn: its face to the way in (and the car's stretch behind it), so it greets the team coming in.</summary>
         public const float BoardYaw = -160f;
+
+        /// <summary>Where the chief stands from the HR tent's stand (along the hall, across), and his turn: to the hall and the way in.</summary>
+        public static readonly Vector2 ChiefAt = new(3.3f, 0.5f);
+        public const float ChiefYaw = 200f;
 
         /// <summary>A plot's half size: the building's stages stay inside it.</summary>
         public const float PlotHalf = 2.5f;
@@ -148,6 +159,7 @@ namespace Stealth.Level
             Plot(CampBuilding.Barracks, x1, 1);
             Plot(CampBuilding.Reactor, x1, -1);
             p.Board = new Pose(hub + new Vector3(2.4f, 0f, 6.2f), Quaternion.Euler(0f, BoardYaw, 0f));
+            p.Chief = new Pose(hub + new Vector3(x0 + ChiefAt.x, 0f, side - StandAhead + ChiefAt.y), Quaternion.Euler(0f, ChiefYaw, 0f));
 
             // hall-local: x along the way in, z across (+ left); tents turn a little each run
             void Add(CampPieceKind kind, float x, float z, float yaw, int from, int until = Stages)
@@ -157,10 +169,17 @@ namespace Stealth.Level
             }
             void Resident(float x, float z, float yaw, int from, bool crouch = false) =>
                 p.Residents.Add(new CampResident { Pose = new Pose(hub + new Vector3(x, 0f, z), Quaternion.Euler(0f, yaw, 0f)), From = from, Crouch = crouch, Keeper = -1 });
+            // on the bench of the table at (tx, tz) by its +z side (side 1, facing −z) or its −z side (side −1)
+            void Sitter(float tx, float tz, float along, int side, int from) =>
+                p.Residents.Add(new CampResident
+                {
+                    Pose = new Pose(hub + new Vector3(tx + along, BenchTop, tz + side * BenchOff), Quaternion.Euler(0f, side > 0 ? 180f : 0f, 0f)),
+                    From = from, Seated = true, Keeper = -1,
+                });
 
             // stage 0: a few tents by the way in, a fire and a tarp over the supplies at the far end
             Add(CampPieceKind.TentSmall, 21.0f, 17.6f, 200f, 0, 2);
-            Add(CampPieceKind.TentSmall, 2.4f, 10.0f, 90f, 0, 3);
+            Add(CampPieceKind.TentSmall, 2.4f, 10.0f, 90f, 0);
             Add(CampPieceKind.TentSmall, 2.4f, -10.0f, 90f, 0);
             Add(CampPieceKind.FireBarrel, 19.6f, 14.4f, 0f, 0);
             Add(CampPieceKind.Canopy, 21.0f, -17.0f, 0f, 0);
@@ -170,27 +189,28 @@ namespace Stealth.Level
             // stage 1: more tents, the first garland over the fire
             Add(CampPieceKind.Garland, 20.6f, 12.7f, 0f, 1);
             Add(CampPieceKind.TentSmall, 17.9f, 17.9f, 160f, 1);
-            Add(CampPieceKind.TentSmall, 5.6f, -9.8f, 90f, 1);
+            Add(CampPieceKind.TentSmall, 7.0f, -9.8f, 90f, 1);
             Add(CampPieceKind.Barrels, 7.2f, 9.0f, 0f, 1);
-            Resident(4.0f, -8.0f, 120f, 1);
+            Resident(3.2f, -7.8f, 120f, 1);
             // stage 2: a big tent, a common table under lights, a second fire
             Add(CampPieceKind.TentBig, 21.8f, 17.4f, 180f, 2);
             Add(CampPieceKind.Table, 20.2f, -13.4f, 0f, 2);
             Add(CampPieceKind.Garland, 20.6f, -12.7f, 0f, 2);
             Add(CampPieceKind.FireBarrel, 6.4f, -7.0f, 0f, 2);
             Add(CampPieceKind.TentSmall, 23.2f, -14.2f, 270f, 2);
-            Resident(19.6f, -12.4f, 180f, 2);
-            Resident(21.0f, -12.4f, 180f, 2);
+            Sitter(20.2f, -13.4f, -0.6f, 1, 2);
+            Sitter(20.2f, -13.4f, 0.75f, 1, 2);
             Resident(7.2f, -6.2f, 220f, 2, true);
-            // stage 3: a community — decks, a big tent by the way in, a garden, garlands along the plots
-            Add(CampPieceKind.TentBig, 3.1f, 9.8f, 90f, 3);
-            Add(CampPieceKind.Deck, 3.1f, 9.8f, 90f, 3);
+            // stage 3: a community — decks under the tents, a garden, garlands along the plots (the way from the hall's
+            // middle to each stand stays free: StandWays)
+            Add(CampPieceKind.Deck, 2.8f, 10.0f, 90f, 3);
             Add(CampPieceKind.Deck, 21.8f, 17.4f, 180f, 3);
             Add(CampPieceKind.Garden, 2.6f, -6.4f, 0f, 3);
             Add(CampPieceKind.Garland, 8.6f, 13.0f, 0f, 3);
             Add(CampPieceKind.Garland, 8.6f, -13.0f, 0f, 3);
-            Resident(3.8f, -4.9f, 200f, 3);
+            Resident(3.2f, -4.9f, 200f, 3);
             Resident(22.4f, 14.6f, 230f, 3);
+            Sitter(20.2f, -13.4f, 0.1f, -1, 3);
             return p;
         }
 

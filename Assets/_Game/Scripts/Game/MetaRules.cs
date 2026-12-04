@@ -253,6 +253,36 @@ namespace Stealth.Game
         /// <summary>The table key (plural: <c>.one/.few/.many</c>, <c>{0}</c> the target) of what grows a building: «Get through 3 houses».</summary>
         public static string GoalKey(CampBuilding building) => "camp.goal." + building.ToString().ToLowerInvariant();
 
+        /// <summary>
+        /// The errand the camp's chief gives (<c>CampChief</c>): the camp's nearest goal not reached yet — the building whose
+        /// next level is least of its step away (what is left of the counter's way from the level before to the next one),
+        /// the earlier building in <see cref="CampBuilding"/>'s order on a tie — and the counter its next level needs.
+        /// (-1, 0): everything is built.
+        /// </summary>
+        public static (int building, int target) ChiefErrand(MetaProgress progress, MetaSettings s = null)
+        {
+            int best = -1, bestTarget = 0;
+            float bestLeft = float.MaxValue;
+            for (int i = 0; i < MetaProgress.BuildingCount; i++)
+            {
+                var b = (CampBuilding)i;
+                int have = progress?.Count(b) ?? 0;
+                int target = NextTarget(b, have, s);
+                if (target <= 0) continue;
+                int from = CountFor(b, Level(b, have, s), s);
+                float left = (target - have) / (float)Mathf.Max(1, target - from);
+                if (left < bestLeft - 1e-4f) (best, bestTarget, bestLeft) = (i, target, left);
+            }
+            return (best, bestTarget);
+        }
+
+        /// <summary>Is the chief's errand at <paramref name="building"/> (-1: none) done: its counter reached <paramref name="target"/>.</summary>
+        public static bool ErrandDone(MetaProgress progress, int building, int target) =>
+            building < 0 || building >= MetaProgress.BuildingCount || (progress?.Count((CampBuilding)building) ?? 0) >= target;
+
+        /// <summary>The table key (<c>{0}</c> the counter, <c>{1}</c> the target) of the chief's errand line: «Исследовать район 0/1».</summary>
+        public static string ErrandKey(CampBuilding building) => "camp.errand." + building.ToString().ToLowerInvariant();
+
         /// <summary>The table key of a kind of sewer stall's name.</summary>
         public static string StallKey(SewerStall stall) => "camp.stall." + stall.ToString().ToLowerInvariant();
 

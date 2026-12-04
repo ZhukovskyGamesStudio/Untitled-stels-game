@@ -107,7 +107,7 @@ needed or many systems.
 | # | Item | Difficulty |
 | --- | --- | --- |
 | MP1 | **What the reactor gives** (Docs/Metaprogression.md, open question 2): three parts handed to the courier finish it, and now nothing happens. Ideas to choose from: (a) a new mode — a «night run» with the lights out and richer houses, or an endless run; (b) the camp gets power: lit garlands everywhere, the stalls stand in every sewer, a fourth stall kind; (c) the car: a third shredder lane or a bigger tank for the rest of the game; (d) a story ending — the survivors leave the sewers (credits, then the camp starts over with a bonus). Decide with the user, then build | L |
-| MP2 | New clothes for the camp's people (capes, scarves, home-made vests, patches, hats, backpacks) and seated residents — left out of M9 (models of people take 10–15 min a piece, seats need furniture in the camp) | L |
+| MP2 | More clothes for the camp's people: capes, scarves, home-made vests, patches (beanies, caps, backpacks and residents seated at the common table — done in M13, 2026-12-04) | M |
 | MP3 | Play-test the camp's numbers (M12 set them by reckoning, not by play): building thresholds, stall chances, part distances, the walk with a part | S |
 
 ## Audio and text

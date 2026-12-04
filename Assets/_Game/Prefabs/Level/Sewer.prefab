@@ -106,6 +106,7 @@ MonoBehaviour:
     - {fileID: 5614733473348389359, guid: 53797fd51e4502940a0605cce282d1f5, type: 3}
     Board: {fileID: 8125224767411078698, guid: 08f0436f604e6eb41a73666d088c0bf8, type: 3}
     Person: {fileID: 3862787423193956887, guid: 7f50d79bde900924fbdcb4c6a4c8f2b9, type: 3}
+    Chief: {fileID: 4652445256594428676, guid: 2087af4018700404bb362c48e2a138e1, type: 3}
   Spawns: []
   CarSpot:
     position: {x: 0, y: 0, z: 0}
