@@ -16,7 +16,6 @@ namespace Stealth.Level
         public Renderer[] Glow;
 
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
-        static readonly int MovingId = Shader.PropertyToID("_StorageMoving");
         MaterialPropertyBlock m_Block;
         Color[] m_Base;
         float m_NextLook, m_Charge;
@@ -36,13 +35,7 @@ namespace Stealth.Level
             for (int i = 0; i < Glow.Length; i++)
                 m_Base[i] = Glow[i] != null && Glow[i].sharedMaterial != null && Glow[i].sharedMaterial.HasProperty(EmissionId)
                     ? Glow[i].sharedMaterial.GetColor(EmissionId) : Color.white;
-            for (int i = 0; i < Glow.Length; i++)
-            {
-                if (Glow[i] == null) continue;
-                Glow[i].GetPropertyBlock(m_Block);
-                m_Block.SetFloat(MovingId, 1f);
-                Glow[i].SetPropertyBlock(m_Block);
-            }
+            foreach (var g in Glow) MeshBatcher.KeepApart(g); // (its glow pulses: never merged)
         }
 
         /// <summary>The glow's strength (pure): dim and still while free, a rising pulse while a robot charges.</summary>
@@ -77,7 +70,6 @@ namespace Stealth.Level
             {
                 if (Glow[i] == null) continue;
                 Glow[i].GetPropertyBlock(m_Block);
-                m_Block.SetFloat(MovingId, 1f);
                 m_Block.SetColor(EmissionId, m_Base[i] * k);
                 Glow[i].SetPropertyBlock(m_Block);
             }

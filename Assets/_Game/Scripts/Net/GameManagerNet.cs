@@ -14,10 +14,8 @@ namespace Stealth.Net
         public int Index;
         public byte Players;
         public byte Lane;
-        public byte ClassicEnemies;
         public int RunSeed;
-        public bool Equals(NetLevelInfo o) => Seed == o.Seed && Index == o.Index && Players == o.Players && Lane == o.Lane && RunSeed == o.RunSeed
-            && ClassicEnemies == o.ClassicEnemies;
+        public bool Equals(NetLevelInfo o) => Seed == o.Seed && Index == o.Index && Players == o.Players && Lane == o.Lane && RunSeed == o.RunSeed;
     }
 
     /// <summary>Wire format of a vote for the next house.</summary>
@@ -54,24 +52,37 @@ namespace Stealth.Net
         readonly NetworkVariable<double> m_LeaveAt = new();
         readonly NetworkVariable<double> m_GoAt = new();
         readonly NetworkVariable<sbyte> m_Chosen = new(-1);
-        readonly NetworkVariable<double> m_HunterAt = new();
-        readonly NetworkVariable<sbyte> m_Style = new(-1);
-        readonly NetworkVariable<sbyte> m_HunterAlarms = new(-1);
         NetworkList<int> m_Opened;
         NetworkList<NetVote> m_Votes;
         int m_PushedOpened = -1, m_PushedVotes = -1;
+        /// <summary>What is typed on the code safes' keypads (CodeLock.Wire: one int a safe).</summary>
+        NetworkList<int> m_SafeEntries;
+        int m_PushedSafeEntries = -1;
+        /// <summary>The host's camp of survivors (MetaProgress.Pack: the counters, then the seen levels).</summary>
+        NetworkList<int> m_Camp;
+        int m_PushedCamp = -1;
         readonly List<KeyValuePair<ulong, int>> m_VoteBuffer = new();
         NetworkList<NetInventoryEntry> m_Stash, m_ExitStash, m_Bench;
         /// <summary>The car's workbench: the recipes made this run (bits) and the last press of «combine».</summary>
         readonly NetworkVariable<int> m_Known = new(), m_LastCombine = new();
+        /// <summary>The house the reactor part about now first lay in (GameManager.PartHouse; -1: none).</summary>
+        readonly NetworkVariable<int> m_PartHouse = new(-1);
+        /// <summary>The camp chief's errand (GameManager.Errand, ErrandTarget): the building + 8 × the target; -1: none.</summary>
+        readonly NetworkVariable<int> m_Errand = new(-1);
         int m_PushedBench = -1;
+        /// <summary>The trunk's shelves (GameManager.Shelves), one list each (fields of their own: NGO finds no list in an array).</summary>
+        NetworkList<NetInventoryEntry> m_Shelf0, m_Shelf1, m_Shelf2;
+        NetworkList<NetInventoryEntry>[] m_Shelves;
+        readonly int[] m_PushedShelves = { -1, -1, -1 };
         NetworkList<ulong> m_Cargo, m_Shred;
         readonly NetworkVariable<double> m_ShredStart = new();
         int m_PushedShred = -1;
         readonly NetworkVariable<double> m_DriveUntil = new(), m_ArriveAt = new(), m_StunnedUntil = new(), m_DepartAt = new();
         readonly NetworkVariable<Vector4> m_DriveFrom = new();
         readonly NetworkVariable<double> m_HouseClock = new();
-        readonly NetworkVariable<bool> m_Picking = new();
+        readonly NetworkVariable<uint> m_Upgrades = new();
+        readonly NetworkVariable<byte> m_TeleportCharge = new();
+        readonly NetworkVariable<sbyte> m_Cassette = new(-1);
         readonly NetworkVariable<sbyte> m_DriveBranch = new(-1);
         readonly NetworkVariable<NetLift> m_Lift = new(NetLift.Of(Stealth.Level.LiftState.ParkedAt(0)));
         int m_PushedExitStash = -1, m_PushedCargo = -1;
@@ -89,11 +100,17 @@ namespace Stealth.Net
             m_Stash = new NetworkList<NetInventoryEntry>();
             m_ExitStash = new NetworkList<NetInventoryEntry>();
             m_Bench = new NetworkList<NetInventoryEntry>();
+            m_Shelf0 = new NetworkList<NetInventoryEntry>();
+            m_Shelf1 = new NetworkList<NetInventoryEntry>();
+            m_Shelf2 = new NetworkList<NetInventoryEntry>();
+            m_Shelves = new[] { m_Shelf0, m_Shelf1, m_Shelf2 };
             m_Cargo = new NetworkList<ulong>();
             m_Shred = new NetworkList<ulong>();
             m_Explored = new NetworkList<ulong>();
             m_Opened = new NetworkList<int>();
             m_Votes = new NetworkList<NetVote>();
+            m_SafeEntries = new NetworkList<int>();
+            m_Camp = new NetworkList<int>();
         }
 
         public override void OnNetworkSpawn()
@@ -110,22 +127,26 @@ namespace Stealth.Net
             m_LeaveAt.OnValueChanged += (_, _) => Pull();
             m_GoAt.OnValueChanged += (_, _) => Pull();
             m_Chosen.OnValueChanged += (_, _) => Pull();
-            m_HunterAt.OnValueChanged += (_, _) => PullHunter();
-            m_HunterAlarms.OnValueChanged += (_, _) => PullHunter();
-            PullHunter();
-            m_Style.OnValueChanged += (_, v) => m_Game.ApplyStyle(v);
-            m_Game.ApplyStyle(m_Style.Value); // a late joiner sees what the team sees
             PullOpened();
             m_Opened.OnListChanged += _ => PullOpened();
+            PullSafeEntries();
+            m_SafeEntries.OnListChanged += _ => PullSafeEntries();
+            PullCamp();
+            m_Camp.OnListChanged += _ => PullCamp();
             PullVotes();
             m_Votes.OnListChanged += _ => PullVotes();
             PullStash();
             m_Stash.OnListChanged += _ => PullStash();
             m_ExitStash.OnListChanged += _ => PullStash();
             m_Bench.OnListChanged += _ => PullStash();
+            foreach (var shelf in m_Shelves) shelf.OnListChanged += _ => PullStash();
             m_Known.OnValueChanged += (_, _) => m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
             m_LastCombine.OnValueChanged += (_, _) => m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
             m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
+            m_PartHouse.OnValueChanged += (_, v) => m_Game.ApplyPartHouse(v);
+            m_Game.ApplyPartHouse(m_PartHouse.Value);
+            m_Errand.OnValueChanged += (_, v) => PullErrand(v);
+            PullErrand(m_Errand.Value);
             m_Cargo.OnListChanged += _ => PullCargo();
             PullCargo();
             m_Shred.OnListChanged += _ => PullShred();
@@ -147,8 +168,12 @@ namespace Stealth.Net
             m_StunnedUntil.OnValueChanged += (_, v) => m_Game.ApplyStun(v);
             m_HouseClock.OnValueChanged += (_, v) => m_Game.ApplyHouseClock(v);
             m_Game.ApplyHouseClock(m_HouseClock.Value);
-            m_Picking.OnValueChanged += (_, v) => m_Game.ApplyPicking(v);
-            m_Game.ApplyPicking(m_Picking.Value);
+            m_Upgrades.OnValueChanged += (_, v) => m_Game.ApplyUpgrades(v);
+            m_Game.ApplyUpgrades(m_Upgrades.Value);
+            m_TeleportCharge.OnValueChanged += (_, v) => m_Game.ApplyTeleportCharge(v);
+            m_Game.ApplyTeleportCharge(m_TeleportCharge.Value);
+            m_Cassette.OnValueChanged += (_, v) => m_Game.ApplyCassette(v);
+            m_Game.ApplyCassette(m_Cassette.Value);
             m_Explored.OnListChanged += _ => PullExplored();
         }
 
@@ -165,7 +190,6 @@ namespace Stealth.Net
             {
                 Seed = m_Game.Level.Seed, Index = m_Game.Level.Index, Players = (byte)Mathf.Clamp(m_Game.Level.Players, 0, 255),
                 Lane = (byte)Mathf.Clamp(m_Game.Level.Lane, 0, 255), RunSeed = m_Game.Level.RunSeed,
-                ClassicEnemies = (byte)(m_Game.Level.ClassicEnemies ? 1 : 0),
             });
             NetSync.Set(m_Quota, m_Game.Quota);
             NetSync.Set(m_Collected, m_Game.Collected);
@@ -175,17 +199,19 @@ namespace Stealth.Net
             NetSync.Set(m_LeaveAt, m_Game.LeaveAt);
             NetSync.Set(m_GoAt, m_Game.GoAt);
             NetSync.Set(m_Chosen, (sbyte)Mathf.Clamp(m_Game.ChosenLane, -1, 127));
-            // Whole seconds are enough for a countdown (and keep the variable from changing every frame).
-            NetSync.Set(m_HunterAt, m_Game.HunterAt <= 0 ? 0 : System.Math.Round(m_Game.HunterAt));
-            NetSync.Set(m_Style, (sbyte)Mathf.Clamp(m_Game.StyleIndex, -1, 127));
-            NetSync.Set(m_HunterAlarms, (sbyte)Mathf.Clamp(m_Game.HunterAlarmsLeft, -1, 127));
             NetSync.SetList(m_Opened, ref m_PushedOpened, m_Game.OpenedVersion, m_Game.Opened, k => k);
+            NetSync.SetList(m_SafeEntries, ref m_PushedSafeEntries, m_Game.SafeEntriesVersion, m_Game.SafeEntryWire, w => w);
+            if (m_PushedCamp != m_Game.Camp.Version) NetSync.SetList(m_Camp, ref m_PushedCamp, m_Game.Camp.Version, m_Game.Camp.Pack(), w => w);
             NetSync.SetList(m_Votes, ref m_PushedVotes, m_Game.Votes.Version, m_Game.Votes.All, v => new NetVote { Client = v.Key, Lane = (byte)v.Value });
             PushExplored();
             NetSync.SetList(m_Stash, ref m_PushedStash, m_Game.Stash.Version, m_Game.Stash.Items, NetInventoryEntry.From);
             NetSync.SetList(m_ExitStash, ref m_PushedExitStash, m_Game.ExitStash.Version, m_Game.ExitStash.Items, NetInventoryEntry.From);
             NetSync.SetList(m_Bench, ref m_PushedBench, m_Game.Bench.Version, m_Game.Bench.Items, NetInventoryEntry.From);
+            for (int i = 0; i < m_Shelves.Length; i++)
+                NetSync.SetList(m_Shelves[i], ref m_PushedShelves[i], m_Game.Shelves[i].Version, m_Game.Shelves[i].Items, NetInventoryEntry.From);
             NetSync.Set(m_Known, m_Game.KnownRecipes);
+            NetSync.Set(m_PartHouse, m_Game.PartHouse);
+            NetSync.Set(m_Errand, m_Game.Errand < 0 ? -1 : m_Game.Errand + 8 * m_Game.ErrandTarget);
             NetSync.Set(m_LastCombine, m_Game.LastCombine);
             NetSync.SetList(m_Cargo, ref m_PushedCargo, m_Game.Cargo.Version, m_Game.Cargo.Items, c => c.Pack());
             double shredBase = m_Game.Shredder.Started; // the starts go as offsets from the heap's earliest
@@ -199,7 +225,9 @@ namespace Stealth.Net
             NetSync.Set(m_StunnedUntil, m_Game.StunnedUntil);
             NetSync.Set(m_Lift, NetLift.Of(m_Game.Lift));
             NetSync.Set(m_HouseClock, m_Game.HouseClockAt);
-            NetSync.Set(m_Picking, m_Game.Picking);
+            NetSync.Set(m_Upgrades, m_Game.Upgrades.Pack());
+            NetSync.Set(m_TeleportCharge, (byte)m_Game.TeleportChargePercent);
+            NetSync.Set(m_Cassette, (sbyte)m_Game.Cassette);
         }
 
         /// <summary>Sends only the changed chunks, a few times a second; a new house resends the whole list.</summary>
@@ -228,13 +256,25 @@ namespace Stealth.Net
             for (int i = 0; i < map.ChunkCount; i++) map.Merge(i, m_Explored[i + 1]);
         }
 
-        void PullHunter() => m_Game.ApplyHunter(m_HunterAt.Value, m_HunterAlarms.Value);
-
         void PullOpened()
         {
             var keys = new List<int>();
             foreach (var k in m_Opened) keys.Add(k);
             m_Game.ApplyOpened(keys);
+        }
+
+        void PullCamp()
+        {
+            var packed = new int[m_Camp.Count];
+            for (int i = 0; i < packed.Length; i++) packed[i] = m_Camp[i];
+            m_Game.ApplyCamp(packed);
+        }
+
+        void PullSafeEntries()
+        {
+            var wire = new List<int>();
+            foreach (var w in m_SafeEntries) wire.Add(w);
+            m_Game.ApplySafeEntries(wire);
         }
 
         void PullVotes()
@@ -255,6 +295,13 @@ namespace Stealth.Net
             m_Buffer.Clear();
             foreach (var e in m_Bench) m_Buffer.Add(e.ToEntry());
             m_Game.Bench.ApplyReplicated(m_Buffer);
+            for (int i = 0; i < m_Shelves.Length; i++)
+            {
+                if (m_Shelves[i] == null) continue;
+                m_Buffer.Clear();
+                foreach (var e in m_Shelves[i]) m_Buffer.Add(e.ToEntry());
+                m_Game.Shelves[i].ApplyReplicated(m_Buffer);
+            }
         }
 
         readonly List<ulong> m_CargoBuffer = new();
@@ -276,7 +323,7 @@ namespace Stealth.Net
         void Pull()
         {
             var l = m_Level.Value;
-            m_Game.ApplyReplicated(new LevelInfo { Seed = l.Seed, Index = l.Index, Players = l.Players, Lane = l.Lane, RunSeed = l.RunSeed, ClassicEnemies = l.ClassicEnemies != 0 },
+            m_Game.ApplyReplicated(new LevelInfo { Seed = l.Seed, Index = l.Index, Players = l.Players, Lane = l.Lane, RunSeed = l.RunSeed },
                 m_Quota.Value, m_Collected.Value, m_RunTotal.Value, m_Phase.Value, m_AlarmUntil.Value, m_LeaveAt.Value, m_GoAt.Value, m_Chosen.Value);
             PullExplored(); // the house may have just been built
         }
@@ -285,12 +332,13 @@ namespace Stealth.Net
 
 
         public void RequestRestart() => RestartRpc();
-        public void RequestStyle(int index) => StyleRpc(index);
-
-        [Rpc(SendTo.Server)]
-        void StyleRpc(int index) => m_Game.SetStyleServer(index);
         public void BroadcastBanner(string text) => BannerRpc(text);
         public void BroadcastHouseStats(string packed) => HouseStatsRpc(packed);
+
+        public void BroadcastSound(Stealth.Audio.GameSound sound, Vector3 at) => SoundRpc((byte)sound, at);
+
+        [Rpc(SendTo.Everyone)]
+        void SoundRpc(byte sound, Vector3 at) => m_Game.ReceiveSound((Stealth.Audio.GameSound)sound, at);
 
         [Rpc(SendTo.Everyone)]
         void HouseStatsRpc(string packed) => m_Game.ReceiveHouseStats(packed);
@@ -306,5 +354,11 @@ namespace Stealth.Net
 
         [Rpc(SendTo.Everyone)]
         void BannerRpc(string text) => m_Game.ShowBanner(text);
+
+        void PullErrand(int v)
+        {
+            if (v < 0) m_Game.ApplyErrand(-1, 0);
+            else m_Game.ApplyErrand(v % 8, v / 8);
+        }
     }
 }

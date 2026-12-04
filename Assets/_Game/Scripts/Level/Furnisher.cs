@@ -22,18 +22,18 @@ namespace Stealth.Level
             [PropKind.ServerRack] = Rect.MinMaxRect(-0.35f, -0.5f, 0.35f, 0.52f),
             [PropKind.Cabinet] = Rect.MinMaxRect(-0.45f, -0.25f, 0.45f, 0.28f),
             [PropKind.MeetingTable] = Rect.MinMaxRect(-1.6f, -0.65f, 1.6f, 0.65f),
-            [PropKind.Plant] = Rect.MinMaxRect(-0.35f, -0.35f, 0.35f, 0.35f),
+            [PropKind.Plant] = Rect.MinMaxRect(-0.39f, -0.36f, 0.39f, 0.36f),
             [PropKind.KitchenCounter] = Rect.MinMaxRect(-1.22f, -0.35f, 1.22f, 0.35f),
             [PropKind.Shelf] = Rect.MinMaxRect(-1.0f, -0.3f, 1.0f, 0.3f),
             [PropKind.StorageRack] = Rect.MinMaxRect(-1.0f, -0.3f, 1.0f, 0.3f),
-            [PropKind.ChargingDock] = Rect.MinMaxRect(-0.5f, -0.32f, 0.5f, 0.32f),
-            [PropKind.BatteryStack] = Rect.MinMaxRect(-0.45f, -0.3f, 0.45f, 0.3f),
+            [PropKind.ChargingDock] = Rect.MinMaxRect(-0.5f, -0.36f, 0.5f, 0.32f),
+            [PropKind.BatteryStack] = Rect.MinMaxRect(-0.45f, -0.3f, 0.54f, 0.3f),
             [PropKind.Generator] = Rect.MinMaxRect(-0.8f, -0.6f, 0.8f, 0.6f),
             [PropKind.ScrapShrine] = Rect.MinMaxRect(-0.7f, -0.25f, 0.7f, 0.25f),
             [PropKind.ConduitGrowth] = Rect.MinMaxRect(-0.6f, -0.12f, 0.6f, 0.12f),
             [PropKind.CableMass] = Rect.MinMaxRect(-1.0f, -0.6f, 1.0f, 0.6f),
             [PropKind.Boxes] = Rect.MinMaxRect(-0.78f, -0.33f, 0.3f, 0.3f), // Unity mirrors X on import: the stack leans to −X
-            [PropKind.WaterCooler] = Rect.MinMaxRect(-0.17f, -0.17f, 0.17f, 0.17f),
+            [PropKind.WaterCooler] = Rect.MinMaxRect(-0.18f, -0.18f, 0.18f, 0.22f),
             [PropKind.Whiteboard] = Rect.MinMaxRect(-0.95f, -0.08f, 0.95f, 0.08f),
             [PropKind.Sofa] = Rect.MinMaxRect(-1.1f, -0.43f, 1.1f, 0.43f),
             [PropKind.ToiletStall] = Rect.MinMaxRect(-0.53f, -0.78f, 0.53f, 0.75f),
@@ -48,7 +48,7 @@ namespace Stealth.Level
             [PropKind.TvStand] = Rect.MinMaxRect(-0.7f, -0.2f, 0.7f, 0.2f),
             [PropKind.ReceptionDesk] = Rect.MinMaxRect(-1.25f, -0.4f, 1.25f, 0.48f),
             [PropKind.TrashBin] = Rect.MinMaxRect(-0.19f, -0.2f, 0.19f, 0.2f),
-            [PropKind.CoatRack] = Rect.MinMaxRect(-0.42f, -0.42f, 0.42f, 0.42f), // with its coats on (PropVariants)
+            [PropKind.CoatRack] = Rect.MinMaxRect(-0.42f, -0.43f, 0.47f, 0.43f), // with its coats on (PropVariants)
             [PropKind.Lockers] = Rect.MinMaxRect(-0.5f, -0.25f, 0.5f, 0.28f),
             [PropKind.Pallet] = Rect.MinMaxRect(-0.6f, -0.5f, 0.6f, 0.5f),
             [PropKind.WashBasin] = Rect.MinMaxRect(-0.8f, -0.26f, 0.8f, 0.25f),
@@ -62,7 +62,7 @@ namespace Stealth.Level
             [PropKind.ShaftHatch] = Rect.MinMaxRect(-0.9f, -0.9f, 0.9f, 0.9f),
             [PropKind.Crate] = Rect.MinMaxRect(-0.4f, -0.3f, 0.4f, 0.3f),
             [PropKind.MedTable] = Rect.MinMaxRect(-0.97f, -0.53f, 0.97f, 0.53f),
-            [PropKind.Workbench] = Rect.MinMaxRect(-1.0f, -0.43f, 1.0f, 0.55f),
+            [PropKind.Workbench] = Rect.MinMaxRect(-2.45f, -0.76f, 2.45f, 0.76f), // the car upgrade station (poi.py model_workbench: 4.8 x 1.5, a gantry over a bench)
             [PropKind.Programmer] = Rect.MinMaxRect(-0.99f, -0.5f, 0.99f, 0.42f),
             [PropKind.Cage] = Rect.MinMaxRect(-1.0f, -1.0f, 1.0f, 1.0f),
             // the themed rooms (Tools/Blender/rooms_*.py)
@@ -108,7 +108,7 @@ namespace Stealth.Level
             [PropKind.RobotArm] = Rect.MinMaxRect(-0.3f, -0.3f, 0.3f, 0.45f),
             // round 2: five more pieces for every room type, and the vault (Tools/Blender/rooms2_*.py)
             [PropKind.StandingDesk] = Rect.MinMaxRect(-0.7f, -0.35f, 0.7f, 0.37f),
-            [PropKind.PlanterDivider] = Rect.MinMaxRect(-0.81f, -0.18f, 0.81f, 0.18f),
+            [PropKind.PlanterDivider] = Rect.MinMaxRect(-0.85f, -0.18f, 0.88f, 0.18f),
             [PropKind.MobileWhiteboard] = Rect.MinMaxRect(-0.71f, -0.28f, 0.71f, 0.28f),
             [PropKind.FilePedestal] = Rect.MinMaxRect(-0.2f, -0.28f, 0.2f, 0.29f),
             [PropKind.SofaPod] = Rect.MinMaxRect(-0.9f, -0.45f, 0.9f, 0.45f),
@@ -151,16 +151,17 @@ namespace Stealth.Level
             [PropKind.UpsUnit] = Rect.MinMaxRect(-0.25f, -0.4f, 0.25f, 0.4f),
             [PropKind.CrashCart] = Rect.MinMaxRect(-0.3f, -0.25f, 0.3f, 0.24f),
             [PropKind.CracUnit] = Rect.MinMaxRect(-0.5f, -0.4f, 0.5f, 0.4f),
-            [PropKind.TapeLibrary] = Rect.MinMaxRect(-0.6f, -0.4f, 0.6f, 0.41f),
+            [PropKind.TapeLibrary] = Rect.MinMaxRect(-0.62f, -0.44f, 0.62f, 0.42f), // (its lift-off panels and handles: server_room.py)
             [PropKind.MetalShelving] = Rect.MinMaxRect(-0.9f, -0.25f, 0.9f, 0.25f),
             [PropKind.DrumPair] = Rect.MinMaxRect(-0.45f, -0.3f, 0.45f, 0.3f),
             [PropKind.HandTruck] = Rect.MinMaxRect(-0.24f, -0.26f, 0.24f, 0.25f),
+            [PropKind.LowShelf] = Rect.MinMaxRect(-0.45f, -0.23f, 0.45f, 0.23f),
             [PropKind.CrateStack] = Rect.MinMaxRect(-0.6f, -0.39f, 0.6f, 0.39f),
             [PropKind.RollingCage] = Rect.MinMaxRect(-0.44f, -0.34f, 0.44f, 0.34f),
             [PropKind.Plotter] = Rect.MinMaxRect(-0.75f, -0.3f, 0.75f, 0.3f),
             [PropKind.WorkTable] = Rect.MinMaxRect(-0.8f, -0.4f, 0.8f, 0.4f),
             [PropKind.SupplyShelf] = Rect.MinMaxRect(-0.5f, -0.2f, 0.5f, 0.2f),
-            [PropKind.MailCart] = Rect.MinMaxRect(-0.43f, -0.24f, 0.47f, 0.24f),
+            [PropKind.MailCart] = Rect.MinMaxRect(-0.47f, -0.24f, 0.43f, 0.24f),
             [PropKind.PaperBin] = Rect.MinMaxRect(-0.3f, -0.2f, 0.3f, 0.2f),
             [PropKind.MapBoard] = Rect.MinMaxRect(-1f, -0.05f, 1f, 0.04f),
             [PropKind.RadioRack] = Rect.MinMaxRect(-0.3f, -0.3f, 0.3f, 0.3f),
@@ -168,7 +169,7 @@ namespace Stealth.Level
             [PropKind.SupervisorDesk] = Rect.MinMaxRect(-0.9f, -0.4f, 0.9f, 0.4f),
             [PropKind.AlarmPanel] = Rect.MinMaxRect(-0.4f, -0.06f, 0.4f, 0.08f),
             [PropKind.DisplayCase] = Rect.MinMaxRect(-0.5f, -0.25f, 0.5f, 0.25f),
-            [PropKind.PlanterLarge] = Rect.MinMaxRect(-0.49f, -0.47f, 0.5f, 0.46f),
+            [PropKind.PlanterLarge] = Rect.MinMaxRect(-0.53f, -0.55f, 0.57f, 0.55f),
             [PropKind.HallBench] = Rect.MinMaxRect(-0.9f, -0.24f, 0.9f, 0.24f),
             [PropKind.Sculpture] = Rect.MinMaxRect(-0.3f, -0.3f, 0.3f, 0.3f),
             [PropKind.DirectoryBoard] = Rect.MinMaxRect(-0.4f, -0.15f, 0.4f, 0.15f),
@@ -217,27 +218,27 @@ namespace Stealth.Level
             [PropKind.MoneyCart] = Rect.MinMaxRect(-0.456f, -0.282f, 0.44f, 0.282f),
             [PropKind.CashShelf] = Rect.MinMaxRect(-0.8f, -0.25f, 0.8f, 0.25f),
             // the auto repair shop (Tools/Blender/garage.py)
-            [PropKind.CarParked] = Rect.MinMaxRect(-0.95f, -2.27f, 0.95f, 2.27f),
-            [PropKind.CarHoodOpen] = Rect.MinMaxRect(-0.95f, -2.27f, 0.95f, 2.27f),
+            [PropKind.CarParked] = Rect.MinMaxRect(-1.01f, -2.3f, 1.01f, 2.3f),
+            [PropKind.CarHoodOpen] = Rect.MinMaxRect(-1.01f, -2.3f, 1.01f, 2.3f),
             [PropKind.LiftCar] = Rect.MinMaxRect(-1.7f, -2.27f, 1.7f, 2.27f),
             [PropKind.LiftEmpty] = Rect.MinMaxRect(-1.7f, -1.25f, 1.7f, 1.25f),
             [PropKind.CarOnStands] = Rect.MinMaxRect(-1.25f, -2.27f, 1.6f, 2.27f), // (Blender x is mirrored: the loose wheels lie on +x)
             [PropKind.ToolChest] = Rect.MinMaxRect(-0.57f, -0.25f, 0.57f, 0.25f),
             [PropKind.TireChanger] = Rect.MinMaxRect(-0.7f, -0.52f, 0.42f, 0.61f),
             [PropKind.WheelBalancer] = Rect.MinMaxRect(-0.53f, -0.42f, 0.6f, 0.42f),
-            [PropKind.TireRack] = Rect.MinMaxRect(-1.0f, -0.28f, 1.0f, 0.28f),
+            [PropKind.TireRack] = Rect.MinMaxRect(-1.0f, -0.31f, 1.0f, 0.31f),
             [PropKind.TireStack] = Rect.MinMaxRect(-0.38f, -0.38f, 0.38f, 0.38f),
             [PropKind.EngineStand] = Rect.MinMaxRect(-0.34f, -0.46f, 0.44f, 0.46f),
             [PropKind.EngineHoist] = Rect.MinMaxRect(-0.45f, -0.66f, 0.45f, 1.1f),
             [PropKind.AirCompressor] = Rect.MinMaxRect(-0.61f, -0.26f, 0.61f, 0.26f),
-            [PropKind.OilDrain] = Rect.MinMaxRect(-0.3f, -0.3f, 0.3f, 0.3f),
+            [PropKind.OilDrain] = Rect.MinMaxRect(-0.32f, -0.42f, 0.3f, 0.3f),
             [PropKind.HoseReel] = Rect.MinMaxRect(-0.19f, -0.1f, 0.19f, 0.27f),
             [PropKind.FloorJack] = Rect.MinMaxRect(-0.16f, -0.87f, 0.16f, 0.59f),
             [PropKind.OilDrums] = Rect.MinMaxRect(-0.6f, -0.55f, 0.6f, 0.55f),
-            [PropKind.WeldingCart] = Rect.MinMaxRect(-0.28f, -0.61f, 0.28f, 0.35f),
+            [PropKind.WeldingCart] = Rect.MinMaxRect(-0.33f, -0.61f, 0.28f, 0.35f),
             [PropKind.BayLines] = Rect.MinMaxRect(-1.7f, -2.9f, 1.7f, 2.9f), // (paint: a hand's breadth inside the bay's ends)
             [PropKind.GarageDoor] = Rect.MinMaxRect(-1.7f, 0f, 1.7f, 0.1f),
-            [PropKind.PaintRack] = Rect.MinMaxRect(-0.8f, -0.25f, 0.66f, 0.25f),
+            [PropKind.PaintRack] = Rect.MinMaxRect(-0.8f, -0.25f, 0.66f, 0.31f),
             // the hospital (Tools/Blender/hospital.py; Blender x mirrored)
             [PropKind.BedHeadwall] = Rect.MinMaxRect(-0.73f, -0.21f, 0.73f, 0.21f),
             [PropKind.BedCurtain] = Rect.MinMaxRect(-0.65f, -1.18f, 0.42f, 1.2f),
@@ -255,6 +256,9 @@ namespace Stealth.Level
             [PropKind.WaitingSeats] = Rect.MinMaxRect(-1.23f, -0.31f, 1.23f, 0.31f),
             [PropKind.VitalsMonitor] = Rect.MinMaxRect(-0.3f, -0.3f, 0.3f, 0.3f),
             [PropKind.HandSanitizer] = Rect.MinMaxRect(-0.06f, -0.06f, 0.06f, 0.06f),
+            [PropKind.ClinicBench] = Rect.MinMaxRect(-0.9f, -0.375f, 0.9f, 0.375f),
+            [PropKind.MedFridge] = Rect.MinMaxRect(-0.35f, -0.36f, 0.35f, 0.36f),
+            [PropKind.MedWorkstation] = Rect.MinMaxRect(-0.33f, -0.33f, 0.33f, 0.39f), // (its keyboard's tray out in front)
             // the apartment block (Tools/Blender/apartments.py)
             [PropKind.DoubleBed] = Rect.MinMaxRect(-0.8f, -1.025f, 0.8f, 1.025f),
             [PropKind.Wardrobe] = Rect.MinMaxRect(-0.6f, -0.3f, 0.6f, 0.31f),
@@ -292,7 +296,7 @@ namespace Stealth.Level
             PropKind.ChargingDock, PropKind.BatteryStack, PropKind.Generator, PropKind.ScrapShrine,
             PropKind.LiftCar, PropKind.LiftEmpty, PropKind.TireChanger, PropKind.ToolChest, PropKind.TireRack, PropKind.EngineHoist, PropKind.PaintRack, PropKind.GarageDoor,
             PropKind.BedCurtain, PropKind.Gurney, PropKind.AnesthesiaMachine, PropKind.XrayMachine, PropKind.CtScanner,
-            PropKind.Wardrobe, PropKind.ElevatorDoors, PropKind.HallHooks, PropKind.BathVanity,
+            PropKind.Wardrobe, PropKind.ElevatorDoors, PropKind.HallHooks, PropKind.BathVanity, PropKind.MedFridge,
         };
 
         /// <summary>Pieces that hang on the wall itself: never on a window's glass or its frame.</summary>
@@ -309,6 +313,26 @@ namespace Stealth.Level
         /// How many of a kind one room takes (twice that in a hall of a room, over 70 m²): one water cooler, one clock, one
         /// safe… — three coolers along one wall read as a mistake, not as an office.
         /// </summary>
+        /// <summary>
+        /// Whether a piece belongs in a house of this kind at all (pure). The rooms' tables are the office's; a hospital
+        /// shares its room types (a staff lounge, a lab, offices) but not their toys and workshop: no arcade machines,
+        /// egg chairs or bean bags in its lounges, no robot arms, 3D printers or electronics in its labs.
+        /// </summary>
+        public static bool Belongs(HouseKind house, PropKind k) => house != HouseKind.Hospital || k is not (
+            PropKind.ArcadeMachine or PropKind.Pinball or PropKind.Jukebox or PropKind.DartBoard or PropKind.BeanBag or PropKind.EggChair or
+            PropKind.Hammock or PropKind.FloorCushions or PropKind.FloorLamp or PropKind.RobotArm or PropKind.RobotTable or PropKind.Printer3d or
+            PropKind.ComponentShelf or PropKind.PartsCabinet or PropKind.ScopeCart);
+
+        /// <summary>
+        /// Whether a piece belongs in a room of this type in a house of this kind (pure): no office desk with its PC in a
+        /// hospital's medical rooms, whatever table the room's furniture came from — their computer is the workstation on
+        /// wheels, their desk the doctor's.
+        /// </summary>
+        public static bool BelongsIn(HouseKind house, RoomType room, PropKind k) =>
+            house != HouseKind.Hospital
+            || k is not (PropKind.Desk or PropKind.StandingDesk or PropKind.ExecutiveDesk or PropKind.SupervisorDesk)
+            || room is not (RoomType.Imaging or RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.NurseStation or RoomType.Lab or RoomType.Office);
+
         public static int CapOf(PropKind k) => k switch
         {
             PropKind.DoubleBed or PropKind.Wardrobe or PropKind.Dresser or PropKind.Bathtub or PropKind.HomeToilet or PropKind.BathVanity or
@@ -325,7 +349,8 @@ namespace Stealth.Level
                 PropKind.GamingCorner or PropKind.BarCounter or PropKind.KitchenSink or PropKind.MobileWhiteboard or PropKind.SofaPod or
                 PropKind.DisplayCase or PropKind.CracUnit or PropKind.TapeLibrary or PropKind.TireChanger or PropKind.WheelBalancer or
                 PropKind.AirCompressor or PropKind.WeldingCart or PropKind.EngineHoist or PropKind.CtScanner or PropKind.XrayMachine or
-                PropKind.SurgicalTable or PropKind.AnesthesiaMachine or PropKind.NurseStationDesk or PropKind.ScrubSink => 1,
+                PropKind.SurgicalTable or PropKind.AnesthesiaMachine or PropKind.NurseStationDesk or PropKind.ScrubSink or PropKind.MedFridge or
+                PropKind.DoctorDesk or PropKind.MedWorkstation => 1, // (one desk, one computer a room: a medical room is not an office)
             // (drawers: a wall of them in one room was a chore to open, and most were empty)
             PropKind.Cabinet or PropKind.FilingCabinet or PropKind.FilePedestal or
             PropKind.TrashBin or PropKind.SanitaryBin or PropKind.FireCabinet or PropKind.FloorLamp or PropKind.IvStand or PropKind.PunchingBag or
@@ -346,8 +371,6 @@ namespace Stealth.Level
         const float Aisle = 1.25f;      // free walkway around an island and in front of a wall group (robots are 0.8 m wide)
         const float Facing = 0.3f;      // more than that between two pieces facing each other across a walkway
         static readonly float[] ShelfLevels = { 0.47f, 1.07f, 1.67f };
-        /// <summary>The tall bookcase's shelves within reach (Tools/Blender/rooms_paper.py).</summary>
-        static readonly float[] BookcaseLevels = { 0.56f, 0.97f, 1.38f };
 
         readonly LevelLayout m_L;
         readonly HousePlan m_P;

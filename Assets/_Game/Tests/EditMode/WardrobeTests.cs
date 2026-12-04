@@ -52,9 +52,9 @@ namespace Stealth.Tests
         [Test]
         public void EveryItemOfTheWardrobeIsMadeForEveryPersonAndKnowsItsBones()
         {
-            var styles = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var styles = GameConfig.Load().Styles;
             if (styles.Wardrobe == null || styles.Wardrobe.Length == 0) Assert.Ignore("the wardrobe is not built (human.py item=all, then the assets)");
-            var people = new[] { "backend", "qa", "sysadmin", "designer" };
+            var people = new[] { "base" };    // (one model for every department: its items are made once, on it)
             foreach (var piece in styles.Wardrobe)
             {
                 Assert.IsNotNull(piece, "a missing item prefab");
@@ -79,8 +79,8 @@ namespace Stealth.Tests
         [Test]
         public void AnItemWornOnAPersonFollowsTheirSkeleton()
         {
-            var styles = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
-            var item = styles.Wardrobe?.FirstOrDefault(p => p != null && p.Who == "qa" && p.Slot == "hair");
+            var styles = GameConfig.Load().Styles;
+            var item = styles.Wardrobe?.FirstOrDefault(p => p != null && p.Who == "base" && p.Slot == "hair" && p.Item == "bob");
             if (item == null) Assert.Ignore("the wardrobe is not built");
             var go = Object.Instantiate(styles.PlayerHumans[(int)Department.Qa]);
             try

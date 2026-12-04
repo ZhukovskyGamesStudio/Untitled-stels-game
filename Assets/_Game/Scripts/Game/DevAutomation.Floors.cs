@@ -177,10 +177,71 @@ namespace Stealth.Game
             Release();
             Log($"perf walking: {profile.Summary()}");
             foreach (var line in profile.Top(18)) Log("perf top: " + line);
-            // the first view again with one thing off at a time: what the frame's GPU time goes to
-            Me.TeleportOwner(views[0].position, views[0].rotation);
+            // the sweep: the corridors, halls and biggest rooms of every floor, eight ways each — where the frame is worst
+            // (a house drops frames looking one way: down its long axis everything behind the walls is still in the frustum)
+            var counters = new (string label, Unity.Profiling.ProfilerRecorder rec)[]
+            {
+                ("batches", Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Batches Count")),
+                ("setpass", Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "SetPass Calls Count")),
+                ("tris", Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Triangles Count")),
+                ("shadow casters", Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Shadow Casters Count")),
+            };
+            var spots = l.Rooms.Where(r => r.Type is RoomType.Corridor or RoomType.Hall or RoomType.Lobby).OrderByDescending(r => r.Area).Take(14)
+                .Concat(l.Rooms.Where(r => r.Type is not (RoomType.Corridor or RoomType.Hall or RoomType.Lobby)).OrderByDescending(r => r.Area).Take(8)).ToList();
+            var worstPose = views[0];
+            float worstMs = 0f;
+            var sweep = new System.Collections.Generic.List<(float ms, string line)>();
+            foreach (var room in spots)
+                for (int k = 0; k < 8; k++)
+                {
+                    var pose = new Pose(room.Center + Vector3.up * 0.05f, Quaternion.Euler(0f, k * 45f, 0f));
+                    Me.TeleportOwner(pose.position, pose.rotation);
+                    Me.Motor.SetPitch(0);
+                    yield return new WaitForSeconds(0.3f);
+                    int frames = 0;
+                    float t0 = Time.realtimeSinceStartup;
+                    profile.Begin();
+                    while (Time.realtimeSinceStartup - t0 < 0.5f) { frames++; profile.Sample(); yield return null; }
+                    float ms = (Time.realtimeSinceStartup - t0) * 1000f / Mathf.Max(1, frames);
+                    string line = $"{ms:0.0} ms ({1000f / ms:0} fps) floor {room.Floor} room {room.Id} {room.Type} {room.Area:0} m2 yaw {k * 45}: {profile.Summary()}; " +
+                        string.Join(", ", counters.Select(c => $"{c.label} {(c.rec.Valid ? c.rec.LastValue : -1)}"));
+                    sweep.Add((ms, line));
+                    if (ms > worstMs) { worstMs = ms; worstPose = pose; }
+                }
+            sweep.Sort((x, y) => y.ms.CompareTo(x.ms));
+            for (int i = 0; i < sweep.Count; i++) if (i < 12 || i >= sweep.Count - 4 || i == sweep.Count / 2) Log($"perf sweep #{i + 1} of {sweep.Count}: {sweep[i].line}");
+            // the worst view: what its frame goes to, then one thing off at a time
+            Me.TeleportOwner(worstPose.position, worstPose.rotation);
             Me.Motor.SetPitch(0);
             yield return new WaitForSeconds(0.5f);
+            using (var worstProfile = new PerfProfile())
+            {
+                worstProfile.Begin();
+                float t2 = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - t2 < 3f) { worstProfile.Sample(); yield return null; }
+                Log($"perf worst view: {worstProfile.Summary()}; " + string.Join(", ", counters.Select(c => $"{c.label} {(c.rec.Valid ? c.rec.LastValue : -1)}")));
+                foreach (var line in worstProfile.Top(24)) Log("perf worst top: " + line);
+            }
+            // what the worst view draws, by the kind of thing: triangles and renderers in sight of a camera or a shadow map
+            var drawn = new System.Collections.Generic.Dictionary<string, (long tris, int renderers)>();
+            foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (!r.enabled || r.forceRenderingOff || !r.isVisible || !r.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null) continue;
+                long tris = 0;
+                for (int i = 0; i < filter.sharedMesh.subMeshCount; i++) tris += filter.sharedMesh.GetIndexCount(i) / 3;
+                var top = r.transform;
+                while (top.parent != null && top.parent != ActiveLevel.Root.transform) top = top.parent;
+                string kind = System.Text.RegularExpressions.Regex.Replace(top.name, @"[_\-\d]+$|\(Clone\)", "");
+                drawn[kind] = drawn.TryGetValue(kind, out var was) ? (was.tris + tris, was.renderers + 1) : (tris, 1);
+            }
+            Log($"perf worst view draws {drawn.Values.Sum(v => v.tris) / 1000} k triangles in {drawn.Values.Sum(v => v.renderers)} renderers (once each; shadows and passes draw them again): " +
+                string.Join(", ", drawn.OrderByDescending(kv => kv.Value.tris).Take(14).Select(kv => $"{kv.Key} {kv.Value.tris / 1000} k in {kv.Value.renderers}")));
+            int lights = 0, shadowed = 0;
+            foreach (var light in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                if (light.enabled && light.gameObject.activeInHierarchy && light.cullingMask != 0) { lights++; if (light.shadows != LightShadows.None) shadowed++; }
+            Log($"perf worst view: {lights} lights on, {shadowed} with shadows; rooms not drawn: {RoomCulling.Hidden} of {RoomCulling.Rooms}; shell pieces not drawn: {RoomCulling.AreasHidden} of {RoomCulling.Areas}; city {(RoomCulling.CityShown ? "drawn" : "not drawn")}, underground {(RoomCulling.BelowShown ? "drawn" : "not drawn")}");
+            foreach (var c in counters) c.rec.Dispose();
+            DevFlags.PinnedPicture = true; // (each pass is switched off by hand here: the smoothing must not switch it back)
             foreach (var (label, off) in PerfToggles())
             {
                 var undo = off();
@@ -196,10 +257,40 @@ namespace Stealth.Game
             Application.targetFrameRate = 144;
         }
 
+        /// <summary>The renderer features a perf run goes without (-perfoff normals / feature:Name,…): off in the renderer's data for this run.</summary>
+        static void FeaturesOff(string off)
+        {
+            string priming = Arg("-depthpriming");
+            if (!off.Contains("normals") && !off.Contains("feature:") && priming == null) return;
+            var asset = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            var field = typeof(UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset).GetField("m_RendererDataList",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var data = asset != null && field != null ? field.GetValue(asset) as UnityEngine.Rendering.Universal.ScriptableRendererData[] : null;
+            if (data == null || data.Length == 0) return;
+            // (-depthpriming auto|forced: the picture's pass shades only the pixels the depth prepass left in front)
+            if (priming != null && data[0] is UnityEngine.Rendering.Universal.UniversalRendererData urp
+                && System.Enum.TryParse<UnityEngine.Rendering.Universal.DepthPrimingMode>(priming, true, out var mode))
+            {
+                urp.depthPrimingMode = mode;
+                Debug.Log($"[AUTOTEST] depth priming {urp.depthPrimingMode}");
+            }
+            foreach (var f in data[0].rendererFeatures)
+            {
+                if (f == null || !f.isActive) continue;
+                bool normals = f.name is "ScreenSpaceAmbientOcclusion" or "ScreenBounce" or "ScreenSpaceReflection";
+                if (!(normals && off.Contains("normals")) && !off.Contains("feature:" + f.name)) continue;
+                f.SetActive(false);
+                DevFlags.PinnedPasses = true; // (the smoothing would switch the FXAA pass back on; the camera keeps the player's smoothing)
+                Debug.Log($"[AUTOTEST] perfoff: renderer feature {f.name} off");
+            }
+        }
+
         /// <summary>The things the perf scenario switches off one at a time (each returns how to switch it back on).</summary>
         static System.Collections.Generic.IEnumerable<(string, System.Func<System.Action>)> PerfToggles()
         {
             yield return ("nothing", () => null);
+            yield return ("room culling (everything drawn)", () => { RoomCulling.Enabled = false; return () => RoomCulling.Enabled = true; });
+            yield return ("robots' sight rays and the light on players", () => { DevFlags.BlindRobots = true; return () => DevFlags.BlindRobots = false; });
             var asset = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             var field = typeof(UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset).GetField("m_RendererDataList",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
@@ -351,24 +442,6 @@ namespace Stealth.Game
             var start = VisualStyles.Current;
             foreach (var (d, tag) in picked)
                 yield return ShootDoorway(d, $"{start?.name}_{tag}", true);
-            // the ink outlines by channel over a door's head: a joint that looks seamless can still be inked (a chamfer, a
-            // smoothed normal, a gap in the depth); "normalink" exaggerates the creases
-            var ink = Shader.GetGlobalVector("_StyOutline");
-            foreach (var (d, tag) in picked)
-            {
-                if (!tag.StartsWith("door")) continue;
-                var across = d.Rotation * Vector3.forward;
-                var near = d.Position + across * 1.3f + d.Rotation * Vector3.right * 0.3f;
-                LookAtFrom(new Pose(near + Vector3.up * 0.05f, Quaternion.LookRotation(-across)), d.Position + d.Rotation * Vector3.right * 0.25f + Vector3.up * 2.35f);
-                foreach (var (name, v) in new[] { ("noink", new Vector4(0f, ink.y, ink.z, ink.w)), ("depthink", new Vector4(1f, ink.y, 8f, 0f)), ("normalink", new Vector4(1f, ink.y, 0f, 8f)) })
-                {
-                    Shader.SetGlobalVector("_StyOutline", v);
-                    yield return new WaitForSeconds(0.3f);
-                    yield return Shot($"{tag}_debug_{name}");
-                }
-                Shader.SetGlobalVector("_StyOutline", ink);
-                break;
-            }
             // the other kinds of door trim (pilasters, casings with panels or a cornice): the same doorways from the front
             foreach (var name in new[] { "S16_Derelict" })
             {

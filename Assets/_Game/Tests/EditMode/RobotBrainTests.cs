@@ -238,6 +238,63 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ADroneThrowsItsOneNetRaisesTheAlarmAndFliesOffToRecharge()
+        {
+            m_Traits.CanAttack = true;
+            m_Traits.Attack = AttackKind.Net;
+            m_Traits.AttacksPerCharge = 1;
+            m_Traits.RechargeTime = 10f;
+            m_Traits.WarningTime = 0.5f;
+            m_Player.Position = new Vector3(0, 0, 1f);
+            Sense(5f, 2f);
+            Assert.AreEqual(RobotState.Chase, m_Brain.State);
+            int alarms = m_Body.Alarms.Count;
+            var dock = new Vector3(20, 0, 5);
+            m_Brain.Spend(dock, m_Now); // the net is thrown
+            Assert.AreEqual(alarms + 1, m_Body.Alarms.Count, "the alarm goes up");
+            Assert.AreEqual(RobotState.Patrol, m_Brain.State, "it leaves the netted player");
+            Assert.AreEqual(RechargeStep.Going, m_Brain.Recharge);
+            Assert.AreEqual(dock, m_Body.Destination, "off to the charging dock");
+
+            m_Body.Arrived = false;
+            Sense(5f, 3f); // a player right before it on the way: nothing — it has no net
+            Assert.AreEqual(RobotState.Patrol, m_Brain.State, "blind and deaf on its way");
+            Assert.AreEqual(0f, m_Brain.Suspicion);
+            m_Brain.OnNoise(m_Player.Position, 1f, m_Player, m_Now);
+            Assert.AreEqual(RobotState.Patrol, m_Brain.State);
+
+            m_Body.Position = dock;
+            m_Body.Arrived = true;
+            Wait(1f);
+            Assert.AreEqual(RechargeStep.Charging, m_Brain.Recharge, "at the dock: charging");
+            int patrols = m_Body.PatrolRequests;
+            Wait(9.5f);
+            Assert.AreEqual(RechargeStep.None, m_Brain.Recharge, "a new net after RechargeTime");
+            Assert.Greater(m_Body.PatrolRequests, patrols, "and back on its rounds");
+            Sense(5f, 2f);
+            Assert.AreNotEqual(RobotState.Patrol, m_Brain.State, "it notices players again");
+        }
+
+        [Test]
+        public void ARobotWithoutAChargeLimitNeverRecharges()
+        {
+            m_Brain.Spend(new Vector3(9, 0, 9), m_Now);
+            Assert.AreEqual(RechargeStep.None, m_Brain.Recharge);
+        }
+
+        [Test]
+        public void ASlowEarNeedsFourTimesTheNoise()
+        {
+            var slow = new RobotBrain(new RobotSenses { HearingMultiplier = 1f, HearingSpeed = 0.25f }, m_Traits, new FakeBody(), new System.Random(1));
+            var spot = new Vector3(0, 0, 3);
+            for (int i = 0; i < 4; i++) slow.OnNoise(spot, 0.3f, m_Player, m_Now);
+            Assert.AreEqual(0.3f, slow.Suspicion, 1e-4f, "four noises: what one does to a quick ear");
+            Assert.AreNotEqual(RobotState.Alerted, slow.State);
+            for (int i = 0; i < 12; i++) slow.OnNoise(spot, 0.3f, m_Player, m_Now);
+            Assert.AreEqual(RobotState.Alerted, slow.State, "sixteen: sure (four times the quick ear's four)");
+        }
+
+        [Test]
         public void EnoughNoiseDetectsTheSourceWithAWarning()
         {
             for (int i = 0; i < 4; i++) m_Brain.OnNoise(new Vector3(0, 0, 3), 0.3f, m_Player, m_Now);
@@ -317,35 +374,6 @@ namespace Stealth.Tests
             m_Brain.StateChanged += _ => changes++;
             Spot();
             Assert.AreEqual(3, changes, "suspicious, alerted, chase");
-        }
-
-        [Test]
-        public void TheHunterSleepsUntilSomeoneElseSpotsAPlayer()
-        {
-            m_Senses.FollowsSightings = true;
-            m_Senses.HearingMultiplier = 0f;
-            m_Brain = new RobotBrain(m_Senses, m_Traits, m_Body, new System.Random(1));
-            Wait(3f);
-            Assert.AreEqual(RobotState.Patrol, m_Brain.State);
-            Assert.IsTrue(m_Brain.Asleep);
-            Assert.IsTrue(m_Body.Stopped, "does not walk around while asleep");
-
-            Sense(0f, 2f);
-            Assert.IsTrue(m_Brain.Asleep, "standing right next to it does not wake it");
-            m_Brain.Investigate(new Vector3(5, 0, 5), true, m_Now);
-            m_Brain.OnFelt(new Vector3(5, 0, 5), 1f, m_Player, m_Now);
-            Wait(1f);
-            Assert.IsTrue(m_Brain.Asleep, "alarms, radio calls and footsteps do not wake it");
-            Assert.IsTrue(m_Body.Stopped);
-
-            Spot(); // a relayed sighting: some other detector sees the player
-            Assert.AreEqual(RobotState.Chase, m_Brain.State, "wakes up and runs to the spotted player");
-            Assert.IsFalse(m_Body.Stopped);
-
-            m_Body.Arrived = true;
-            Wait(m_Traits.LoseTargetAfter + m_Traits.InvestigateLookTime + 30f);
-            Assert.IsTrue(m_Brain.Asleep, "lost them: falls asleep again where it is");
-            Assert.IsTrue(m_Body.Stopped);
         }
     }
 }

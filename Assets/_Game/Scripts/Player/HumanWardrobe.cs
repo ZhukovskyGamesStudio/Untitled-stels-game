@@ -77,6 +77,30 @@ namespace Stealth.Player
         }
 
         /// <summary>
+        /// The character editor's hairstyle (<see cref="HumanLookRules.HairItem"/>; null — the person's own) out of
+        /// <paramref name="library"/>. Under a hat the style's own cut ("&lt;hair&gt;@&lt;hat&gt;", human.py: the hair
+        /// cut away where the hat is) — a whole hairstyle would show through it. Call again after the hat changes.
+        /// </summary>
+        public void WearHair(string item, IEnumerable<WearPiece> library)
+        {
+            const string hair = "hair", head = "head";
+            string own = Own.FirstOrDefault(w => w.Slot == hair)?.Item;
+            string want = item ?? own;
+            if (want == null) return;
+            var mine = (library ?? Enumerable.Empty<WearPiece>()).Where(p => p != null && p.Who == Who).ToList();
+            string hat = ItemIn(head);
+            var cut = hat != null ? mine.FirstOrDefault(p => p.Item == want + "@" + hat) : null;
+            string target = cut != null ? cut.Item : want;
+            if (ItemIn(hair) == target) return;
+            if (cut != null) Wear(cut);
+            else if (want == own) WearOwn(hair);
+            else if (mine.FirstOrDefault(p => p.Item == want) is { } piece) Wear(piece);
+        }
+
+        /// <summary>The hairstyle worn, whatever hat it is cut for ("bun@beret" → "bun"; null: none).</summary>
+        public string HairStyle => ItemIn("hair") is { } h ? h.Split('@')[0] : null;
+
+        /// <summary>
         /// Dresses an outfit — item names, a slot each; a slot not named is left bare — out of <paramref name="library"/>
         /// (items made for every person; this one's are taken). An empty outfit keeps what is worn.
         /// </summary>

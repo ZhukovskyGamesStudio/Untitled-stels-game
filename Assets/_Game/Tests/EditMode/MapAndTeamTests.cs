@@ -12,68 +12,6 @@ namespace Stealth.Tests
     /// <summary>Houses that grow with the run and the team, the shared map, pings and rebindable controls.</summary>
     public class MapAndTeamTests
     {
-        // ------------------------------------------------------------------ size and quota
-
-        [Test]
-        public void HousesKeepGrowingDuringARun()
-        {
-            var b = new BuildingSettings();
-            int prev = 0;
-            for (int house = 0; house < 12; house++)
-            {
-                var g = b.GridFor(house, 1);
-                Assert.GreaterOrEqual(g.x, g.y, "wider than deep");
-                Assert.GreaterOrEqual(g.x * g.y, prev, $"house {house}");
-                prev = g.x * g.y;
-            }
-            Assert.AreEqual(new Vector2Int(3, 3), b.GridFor(0, 1), "the first house: 3 x 3");
-            Assert.Greater(b.GridFor(8, 1).x * b.GridFor(8, 1).y, 20, "later houses are bigger than the old cap (5 x 4)");
-            Assert.LessOrEqual(prev, Mathf.CeilToInt(b.MaxRooms), "never above the cap");
-        }
-
-        [Test]
-        public void ABiggerTeamGetsABiggerHouseButNotTimesN()
-        {
-            var b = new BuildingSettings();
-            for (int house = 0; house < 4; house++)
-            {
-                int solo = Area(b.GridFor(house, 1)), four = Area(b.GridFor(house, 4));
-                Assert.Greater(four, solo, $"house {house}");
-                Assert.Less(four, solo * 2.1f, "much softer than x4");
-            }
-            var small = TestHouses.Get(42, 2);
-            var big = TestHouses.Get(42, 2, 4);
-            Assert.AreEqual(4, big.Players);
-            Assert.Greater(big.RoomUnits, small.RoomUnits);
-            Assert.Greater(big.RobotSpawns.Count, small.RobotSpawns.Count, "more rooms, more guards");
-        }
-
-        static int Area(Vector2Int g) => g.x * g.y;
-
-        [Test]
-        public void QuotaGrowsSoftlyWithTheTeam()
-        {
-            int solo = RunState.QuotaFor(1000, 1, 0), duo = RunState.QuotaFor(1000, 1, 0, null, 2), four = RunState.QuotaFor(1000, 1, 0, null, 4);
-            Assert.Greater(duo, solo);
-            Assert.Greater(four, duo);
-            Assert.Less(four, solo * 1.5f, "the share grows softly (the bigger house adds the loot)");
-            Assert.AreEqual(RunState.QuotaFor(1000, 1, 0, null, 4), RunState.QuotaFor(1000, 1, 0, null, 9), "the last entry repeats");
-        }
-
-        [Test]
-        public void QuotaFollowsTheTeamDuringAHouse()
-        {
-            var run = new RunState();
-            run.BeginLevel(0, 1000, 1);
-            int solo = run.Quota;
-            Assert.IsTrue(run.SetPlayers(3), "a friend joined");
-            Assert.AreEqual(RunState.QuotaFor(1000, 0, 0, null, 3), run.Quota);
-            Assert.Greater(run.Quota, solo);
-            Assert.IsFalse(run.SetPlayers(3), "no change");
-            run.SetPlayers(1);
-            Assert.AreEqual(solo, run.Quota, "and back when they leave");
-        }
-
         [Test]
         public void TheTeamSizeIsPartOfTheHouse()
         {
@@ -83,6 +21,27 @@ namespace Stealth.Tests
         }
 
         // ------------------------------------------------------------------ exploration
+
+        [Test]
+        public void EveryStaircaseIsMarkedWithTheWayItGoes()
+        {
+            var l = TestHouses.Sample.First(h => h.Floors >= 3);
+            var map = new ExplorationMap(l);
+            var marks = new List<(Vector2 at, bool up)>();
+            MapSketch.StairMarks(map, 0, marks);
+            Assert.IsEmpty(marks, "nothing seen yet");
+            map.RevealAll();
+            for (int floor = 0; floor < l.Floors; floor++)
+            {
+                MapSketch.StairMarks(map, floor, marks);
+                Assert.AreEqual(l.Stairs.Count(s => s.Floor == floor), marks.Count(m => m.up), $"floor {floor}: one up mark a flight leaving it");
+                Assert.AreEqual(l.Stairs.Count(s => s.Floor + 1 == floor), marks.Count(m => !m.up), $"floor {floor}: one down mark a flight arriving");
+                for (int i = 0; i < marks.Count; i++)
+                    for (int j = i + 1; j < marks.Count; j++)
+                        Assert.Greater((marks[i].at - marks[j].at).magnitude, MapSketch.MarkApart * 0.99f, $"floor {floor}: two marks on one spot");
+            }
+            Assert.IsTrue(l.Stairs.Any(), "the house has stairs");
+        }
 
         [Test]
         public void NothingIsSeenUntilSomebodyLooks()
@@ -316,7 +275,7 @@ namespace Stealth.Tests
                 Assert.IsFalse(info.Default.IsNone, info.Title);
                 Assert.IsNotEmpty(info.Title);
             }
-            Assert.AreEqual("F8", Controls.Name(Controls.All[(int)GameAction.Style].Default), "the style key is listed");
+            Assert.AreEqual("F4", Controls.Name(Controls.All[(int)GameAction.Cheats].Default), "the cheat panel's key is listed (the styles are its page: no F8)");
         }
 
         [Test]
@@ -339,8 +298,8 @@ namespace Stealth.Tests
                 Assert.AreEqual(KeyBinding.Of(Key.G), Stealth.UI.HintRules.Collect(new Stealth.UI.PromptContext { Playing = true, CanRevive = true }, new System.Collections.Generic.List<Stealth.UI.Hint>())[^1].Key);
                 Controls.Set(GameAction.Ping, KeyBinding.MouseButton(4));
                 Assert.AreEqual("Мышь 5", Controls.Label(GameAction.Ping));
-                Controls.Set(GameAction.Mark, KeyBinding.Of(Key.G));
-                Assert.IsTrue(Controls.Conflicts(GameAction.Mark, out var other));
+                Controls.Set(GameAction.PingAlt, KeyBinding.Of(Key.G));
+                Assert.IsTrue(Controls.Conflicts(GameAction.PingAlt, out var other));
                 Assert.AreEqual(GameAction.Interact, other);
                 Assert.AreEqual("Пробел", Controls.Name(KeyBinding.Of(Key.Space)));
                 Assert.AreEqual("5", Controls.Name(KeyBinding.Of(Key.Digit5)));
@@ -349,6 +308,67 @@ namespace Stealth.Tests
             {
                 Controls.ResetToDefaults();
             }
+        }
+
+        [Test]
+        public void MapLabelsByTheEdgeLeanInwards()
+        {
+            var extent = new Vector2(800f, 600f);
+            Assert.AreEqual((0, -1), Stealth.UI.MapView.LabelPlace(new Vector2(400f, 300f), extent, 30f), "in the middle: centred under the icon");
+            Assert.AreEqual((1, 1), Stealth.UI.MapView.LabelPlace(new Vector2(10f, 10f), extent, 30f), "bottom left corner: to the right, above");
+            Assert.AreEqual((-1, -1), Stealth.UI.MapView.LabelPlace(new Vector2(790f, 590f), extent, 30f), "top right corner: to the left, under");
+        }
+
+        [Test]
+        public void AMapLabelKeepsOffTheWallsInk()
+        {
+            var extent = new Vector2(800f, 600f);
+            var at = new Vector2(400f, 300f);
+            // a wall running under the mark, where the words would go: they go over it instead
+            var under = new System.Collections.Generic.List<Rect> { new(300f, 282f, 200f, 6f) };
+            Assert.AreEqual((0, 1), Stealth.UI.MapView.LabelPlace(at, extent, 30f, 1f, under), "a wall under the mark: the words over it");
+            // walls under and over: level with the mark, to the right
+            var both = new System.Collections.Generic.List<Rect> { new(300f, 282f, 200f, 6f), new(300f, 311f, 200f, 6f) };
+            Assert.AreEqual((1, 0), Stealth.UI.MapView.LabelPlace(at, extent, 30f, 1f, both), "walls under and over: to the right");
+            // and a wall to the right as well: to the left
+            both.Add(new Rect(420f, 290f, 6f, 20f));
+            Assert.AreEqual((-1, 0), Stealth.UI.MapView.LabelPlace(at, extent, 30f, 1f, both), "and one to the right: to the left");
+            // wherever it lands, the words' box shares nothing with the ink
+            foreach (var walls in new[] { under, both })
+            {
+                var box = Stealth.UI.MapView.LabelBox(at, Stealth.UI.MapView.LabelPlace(at, extent, 30f, 1f, walls), 30f);
+                Assert.IsFalse(walls.Any(w => w.Overlaps(box)), "the words lie on a wall");
+            }
+        }
+
+        [Test]
+        public void TheHatchesLabelsOnTheMapOfAWholeHouseLieOnNoWall()
+        {
+            // the play's case: "way in" and "way out" ran across the black wall lines of the map terminal's plan
+            int crossed = 0, marks = 0;
+            foreach (var l in TestHouses.Corpus(12))
+            {
+                var map = new ExplorationMap(l);
+                map.RevealAll();
+                var sketch = new System.Collections.Generic.List<MapRect>();
+                MapSketch.Build(map, 0, null, sketch);
+                float scale = Mathf.Min(900f / l.SizeX, 600f / l.SizeZ) * 0.92f;
+                var walls = new System.Collections.Generic.List<Rect>();
+                Stealth.UI.MapView.InkOf(sketch, scale, walls);
+                Assert.IsNotEmpty(walls);
+                foreach (var hatch in new[] { l.HatchPosition, l.ExitHatchPosition })
+                {
+                    var at = new Vector2(hatch.x, hatch.z) * scale;
+                    var extent = new Vector2(l.SizeX, l.SizeZ) * scale;
+                    var box = Stealth.UI.MapView.LabelBox(at, Stealth.UI.MapView.LabelPlace(at, extent, 22f, 1f, walls), 22f);
+                    marks++;
+                    // (the ink itself: the list has a pixel and a half of air round every wall)
+                    var words = Rect.MinMaxRect(box.xMin + 2f, box.yMin + 2f, box.xMax - 2f, box.yMax - 2f);
+                    if (walls.Any(w => w.Overlaps(words))) crossed++;
+                }
+            }
+            // (a hatch in a closet may have no free side at all: rare)
+            Assert.LessOrEqual(crossed, marks / 10, $"{crossed} of {marks} hatch labels lie across a wall");
         }
     }
 }

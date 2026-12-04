@@ -21,6 +21,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generate_models as g  # noqa: E402  (out_dir from the first argument after --)
+import keyboard  # noqa: E402
 import meshfix  # noqa: E402
 import shapes as s  # noqa: E402
 
@@ -542,42 +543,35 @@ def model_weighing_scale():
     return export("weighing_scale")
 
 
-def shoe():
-    """A sneaker with its heel at the origin and the toe towards +y: (upper, sole)."""
-    rings = [(0.0, 0.03, 0.042, 2.6, 0, -0.05), (0.03, 0.04, 0.05, 2.6, 0, -0.052),
-             (0.11, 0.045, 0.04, 2.8, 0, -0.042), (0.2, 0.044, 0.03, 3.0, 0, -0.032),
-             (0.26, 0.032, 0.02, 2.6, 0, -0.022), (0.275, 0.0, 0.0, 2.0, 0, -0.02)]
-    upper = s.loft(rings, seg=12, axis="Y")
-    upper = s.boolean(upper, s.ball(1.0, (0, 0.06, 0.11), seg=12, scale=(0.032, 0.055, 0.03)), "DIFFERENCE")
-    sole = s.rbox((0.094, 0.285, 0.018), (0, 0.138, 0.009), r=0.007, seg=1, taper=(1.0, 1.0))
-    return upper, sole
-
-
 def model_shoe_rack():
-    """Low shoe rack 1.0 x 0.36 x 0.6: two side panels, a top board, two sloping tiers of round bars, three pairs of
-    sneakers on each tier, heels out."""
+    """Low shoe rack 1.0 x 0.36 x 0.6: two side frames, a top board with a lip, two sloping tiers of five slats, a shoe
+    horn hung at the side. No shoes of its own (baked ones looked like a thing to take and were not): where pairs stood,
+    three LooseJumpboots{n} boxes the size of a pair of boots (AssetBuilder.LooseSpots takes them off and keeps their
+    places; PropDressing now and then lays real jump boots there) — two on the upper tier, one on the lower."""
+    import machines as mc
+    import shapebake
+    shapebake.SWAPPED["shoe_rack"] = ("Loose",)            # (the spots are taken off: they shadow nothing in the bake)
     body = []
     for x in (-0.485, 0.485):
-        body.append(s.rbox((0.03, 0.36, 0.58), (x, 0, 0.29), r=0.008, seg=2))
-    body.append(s.rbox((1.0, 0.36, 0.025), (0, 0, 0.5875), r=0.008, seg=2))
+        body.append(s.rbox((0.028, 0.36, 0.58), (x, 0, 0.29), r=0.008, seg=2))
+    body.append(s.rbox((1.0, 0.36, 0.026), (0, 0, 0.5875), r=0.009, seg=3))
+    body.append(s.rbox((0.94, 0.014, 0.05), (0, 0.17, 0.62), r=0.004, seg=1))
+    body.append(s.rbox((0.94, 0.02, 0.06), (0, 0.165, 0.05), r=0.004, seg=1))
     slope = 0.25
     for z0 in (0.1, 0.33):
-        for y in (-0.12, 0.12):
-            z = z0 + (y + 0.12) * slope
-            body.append(bar((-0.475, y, z), (0.475, y, z), 0.011, seg=10))
+        for k in range(5):
+            y = -0.135 + k * 0.0675
+            body.append(s.rbox((0.945, 0.04, 0.014), (0, y, z0 + (y + 0.12) * slope), r=0.004, seg=1, rot=(math.atan(slope), 0, 0)))
     s.part("Body", body)
-    uppers, soles = [], []
-    ang = math.atan(slope)
-    for z0 in (0.1, 0.33):
-        z_heel = z0 + 0.011 + (-0.14 + 0.12) * slope - 0.004
-        for k, x in enumerate((-0.31, 0.0, 0.31)):
-            for d in (-1, 1):
-                u, so = shoe()
-                xx = x + d * 0.056 + 0.008 * ((k * 2 + d) % 3 - 1)
-                uppers += on([u], (xx, -0.14, z_heel), (ang, 0, 0.04 * d))
-                soles += on([so], (xx, -0.14, z_heel), (ang, 0, 0.04 * d))
-    s.part("Accent", uppers)
-    s.part("Trim", soles)
+    # the spots: a pair of boots' box (toes to the front, the long side front to back), its bottom on the slats at its
+    # middle (the slope lifts its back into them a little: it touches the rack)
+    yc = -0.01
+    for n, (x, z0) in enumerate(((-0.31, 0.33), (0.31, 0.33), (0.0, 0.1))):
+        zb = z0 + (yc + 0.12) * slope + 0.006
+        s.part(f"LooseJumpboots{n}", [s.rbox((0.2, 0.28, 0.13), (x, yc, zb + 0.065), r=0.0, seg=1)])
+    goods = [(s.rbox((0.012, 0.03, 0.28), (0.506, -0.08, 0.36), r=0.004, seg=1), "chrome"),     # the shoe horn on its hook
+             (s.rcyl(0.008, 0.02, (0.505, -0.08, 0.5), axis="X", seg=8, r=0.002, bevel_seg=1), "chrome")]
+    mc.plates("Print", [], goods)
     return export("shoe_rack")
 
 
@@ -723,9 +717,7 @@ def model_doctor_desk():
     acc.append(s.rbox((0.22, 0.16, 0.014), (0.1, 0.17, 0.764), r=0.005, seg=1))            # monitor foot
     acc.append(s.rbox((0.05, 0.03, 0.22), (0.1, 0.19, 0.87), r=0.008, seg=1))             # neck
     acc.append(s.rbox((0.56, 0.04, 0.34), (0.1, 0.16, 1.07), r=0.012, seg=2))             # housing
-    acc.append(s.rbox((0.44, 0.15, 0.02), (0.1, -0.13, 0.765), r=0.006, seg=1, taper=(1.0, 0.92)))  # keyboard
-    acc.append(s.loft([(0.755, 0.03, 0.05, 2.5), (0.77, 0.032, 0.052, 2.5), (0.785, 0.02, 0.04, 2.5)], seg=14,
-                      loc=(0.43, -0.12, 0)))                                                 # mouse
+    keyboard.add("Keys", (0.1, -0.13, 0.7545), light=True, mouse=0.33)
     # stethoscope tubing: chest piece -> Y joint, then the two ear tubes
     zs = 0.764
     acc.append(s.tube([(-0.36, -0.16, zs), (-0.24, -0.22, zs), (-0.13, -0.12, zs), (-0.17, 0.0, zs),
@@ -946,14 +938,14 @@ MODELS = {
     "shoe_rack": model_shoe_rack,
     "exam_table": model_exam_table,
     "wheelchair": model_wheelchair,
-    "iv_stand": model_iv_stand,
-    "doctor_desk": model_doctor_desk,
+    # "iv_stand": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
+    # "doctor_desk": now Tools/Blender/office_desks.py (a designed model, skill designed-model)
     "defib_cabinet": model_defib_cabinet,
-    "bunk_bed": model_bunk_bed,
-    "daybed": model_daybed,
+    # "bunk_bed": now Tools/Blender/rest_rooms.py (a designed model, skill designed-model)
+    # "daybed": now Tools/Blender/rest_rooms.py (a designed model, skill designed-model)
     "curtain_divider": model_curtain_divider,
     "floor_cushions": model_floor_cushions,
-    "night_table": model_night_table,
+    # "night_table": now Tools/Blender/office_storage.py (a designed model, skill designed-model)
 }
 
 

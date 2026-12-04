@@ -12,11 +12,9 @@ namespace Stealth.Tests
         public void SensorMountsFollowTheSenses()
         {
             var guard = new RobotSenses { HasEyes = true, HearingMultiplier = 0.8f };
-            Assert.AreEqual((true, true, false, false), SensorRig.Mounts(guard));
+            Assert.AreEqual((true, true, false), SensorRig.Mounts(guard));
             var thumper = new RobotSenses { HasEyes = false, HearingMultiplier = 0f, SeismicRange = 10f };
-            Assert.AreEqual((false, false, true, false), SensorRig.Mounts(thumper));
-            var hound = new RobotSenses { HasEyes = false, HearingMultiplier = 0.6f, SmellRange = 3f };
-            Assert.AreEqual((false, true, false, true), SensorRig.Mounts(hound));
+            Assert.AreEqual((false, false, true), SensorRig.Mounts(thumper));
         }
 
         [Test]
@@ -30,10 +28,10 @@ namespace Stealth.Tests
                 var rig = go.GetComponent<SensorRig>();
                 Assert.IsNotNull(rig, $"{go.name} has a sensor rig");
                 Assert.AreSame(rc, rig.Robot);
-                var (eyes, ears, ground, nose) = SensorRig.Mounts(rc.Senses);
+                var (eyes, ears, ground) = SensorRig.Mounts(rc.Senses);
                 bool lidar = rc.Senses.LidarRange > 0f && rc.Lidar != null && rc.Lidar.Head != null; // the spinning puck shows itself
-                if (rc.Senses.FollowsSightings) { Assert.IsFalse(eyes || ears || ground || nose, $"{go.name} has no sensors of its own and shows none"); continue; }
-                Assert.IsTrue(eyes || ears || ground || nose || lidar, $"{go.name} shows at least one sensor");
+                if (rc.Kind is RobotKind.Smoker or RobotKind.Polluter) continue; // the smoke machine and the polluter sense nothing: no sensor to show
+                Assert.IsTrue(eyes || ears || ground || lidar, $"{go.name} shows at least one sensor");
                 foreach (var r in rig.Eyes[0].GetComponentsInChildren<Renderer>())
                     if (r.name.StartsWith("Eye")) CollectionAssert.Contains(rc.Status.Renderers, r, $"{go.name}: the eye lens glows in the status colour");
             }
@@ -52,11 +50,9 @@ namespace Stealth.Tests
             var first = Kinds(0);
             var deep = Kinds(6);
             Assert.IsTrue(first.Contains(RobotKind.Guard) && first.Contains(RobotKind.Listener));
-            Assert.IsFalse(first.Contains(RobotKind.Hound), "hounds come later");
             Assert.Greater(deep.Count, first.Count);
             foreach (RobotKind k in System.Enum.GetValues(typeof(RobotKind)))
-                if (k != RobotKind.Hunter && k != RobotKind.Camera && k != RobotKind.Warden) Assert.IsTrue(deep.Contains(k), $"{k} appears on deep levels");
-            Assert.IsFalse(deep.Contains(RobotKind.Hunter), "hunters are never placed, they arrive");
+                if (k != RobotKind.Camera) Assert.IsTrue(deep.Contains(k), $"{k} appears on deep levels");
         }
 
         [Test]
@@ -77,7 +73,6 @@ namespace Stealth.Tests
             int devices = 0, robots = 0;
             foreach (var r in l.RobotSpawns)
             {
-                if (r.Kind == RobotKind.Warden) continue; // placed at loot rooms by HouseFeatures, not by the roster
                 Assert.IsTrue(RobotRoster.IsUnlocked(r.Kind, l.LevelIndex), r.Kind.ToString());
                 if (RobotRoster.IsDevice(r.Kind)) devices++; else robots++;
             }
@@ -93,19 +88,6 @@ namespace Stealth.Tests
             Assert.IsFalse(Perception.InCone(Vector3.zero, Vector3.forward, new Vector3(0, 0, 11), 10, 60));
             Assert.IsTrue(Perception.InFlatCone(Vector3.zero, Vector3.forward, new Vector3(0, 5, 3), 10, 60), "flat ignores height");
             Assert.IsFalse(Perception.InCone(Vector3.zero, Vector3.forward, new Vector3(0, 5, 3), 10, 60));
-        }
-
-        [Test]
-        public void ScentTrailLeadsTowardsThePlayer()
-        {
-            ScentTrail.Clear();
-            for (int i = 0; i <= 20; i++) ScentTrail.Record(7, new Vector3(i, 0, 0), i * 0.5f); // walked 20 m along +X
-            Assert.Greater(ScentTrail.Smell(7, new Vector3(2, 0, 1), 3f, 10f), 0.5f, "fresh scent near the start");
-            Assert.AreEqual(0f, ScentTrail.Smell(7, new Vector3(2, 0, 10), 3f, 10f), "nothing far from the trail");
-            Assert.IsTrue(ScentTrail.NextAlongTrail(7, new Vector3(3, 0, 0), 7f, out var next));
-            Assert.Greater(next.x, 3f, "the next breadcrumb is further along (newer)");
-            Assert.AreEqual(0f, ScentTrail.Smell(7, Vector3.zero, 3f, 200f), "scent fades");
-            ScentTrail.Clear();
         }
 
         [Test]
@@ -219,7 +201,7 @@ namespace Stealth.Tests
         {
             var robot = Vector3.zero;
             Assert.IsTrue(Hacking.CanHackRobot(robot, Vector3.forward, new Vector3(0, 0, -1.2f), false), "from behind");
-            Assert.IsFalse(Hacking.CanHackRobot(robot, Vector3.forward, new Vector3(0, 0, 1.2f), false), "not from the front");
+            Assert.IsTrue(Hacking.CanHackRobot(robot, Vector3.forward, new Vector3(0, 0, 1.2f), false), "from the front too: any side");
             Assert.IsFalse(Hacking.CanHackRobot(robot, Vector3.forward, new Vector3(0, 0, -1.2f), true), "not while it chases you");
             Assert.IsFalse(Hacking.CanHackRobot(robot, Vector3.forward, new Vector3(0, 0, -3f), false), "too far");
             Assert.IsTrue(Hacking.CanHackDevice(new Vector3(0, 2.2f, 0), new Vector3(1f, 0, 0)), "wall device from below");
@@ -299,7 +281,7 @@ namespace Stealth.Tests
             (eye, ear, light, lit) = SecurityPalette.Glow(calm, true, false, false);
             Assert.AreEqual(SecurityPalette.Off, eye);
             Assert.AreEqual(SecurityPalette.Off, ear);
-            Assert.IsFalse(lit, "no sensors (a lidar, the hunter): nothing glows, no light");
+            Assert.IsFalse(lit, "no sensors (a lidar): nothing glows, no light");
             (eye, ear, _, _) = SecurityPalette.Glow(SecurityPalette.Alarm, false, true, true);
             Assert.AreEqual(SecurityPalette.Alarm, eye, "the alarm shows on what it has");
             Assert.AreEqual(SecurityPalette.Alarm, ear);
@@ -308,7 +290,7 @@ namespace Stealth.Tests
         [Test]
         public void TheMobileRobotsGlowByTheirSenses()
         {
-            foreach (var name in new[] { "RobotGuard", "RobotListener", "RobotHound", "RobotSweeper", "RobotHunter", "RobotWorker" })
+            foreach (var name in new[] { "RobotGuard", "RobotListener", "RobotSweeper", "RobotSorter", "RobotWorker" })
             {
                 var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Robots/{name}.prefab");
                 var rc = prefab.GetComponent<RobotController>();
@@ -362,14 +344,8 @@ namespace Stealth.Tests
         }
     
         [Test]
-        public void ReinforcementsComeInAtThreeThenTwoThenEveryMinute()
+        public void ReinforcementsAreNeverHarmlessOnes()
         {
-            Assert.AreEqual(0, RobotRoster.ReinforcementsDue(179f, 180f, 120f, 60f));
-            Assert.AreEqual(1, RobotRoster.ReinforcementsDue(180f, 180f, 120f, 60f), "3 minutes in");
-            Assert.AreEqual(1, RobotRoster.ReinforcementsDue(299f, 180f, 120f, 60f));
-            Assert.AreEqual(2, RobotRoster.ReinforcementsDue(300f, 180f, 120f, 60f), "2 minutes after the first");
-            Assert.AreEqual(3, RobotRoster.ReinforcementsDue(360f, 180f, 120f, 60f), "then one a minute");
-            Assert.AreEqual(12, RobotRoster.ReinforcementsDue(900f, 180f, 120f, 60f), "for good");
             var table = RobotRoster.DefaultRobots();
             for (int i = 0; i < 200; i++)
             {
@@ -377,6 +353,17 @@ namespace Stealth.Tests
                 Assert.AreNotEqual(RobotKind.Worker, k, "never a harmless one");
                 Assert.IsFalse(RobotRoster.IsDevice(k));
             }
+        }
+
+        [Test]
+        public void AHackedSpidersWebFeelsNothingForAnySpiderOfItsRoom()
+        {
+            var room = new Rect(0f, 0f, 6f, 5f);
+            var next = new Rect(6f, 0f, 4f, 5f);
+            Assert.IsTrue(SpiderBot.WebLive(room, new[] { (room, false), (next, true) }), "a hacked spider next door changes nothing here");
+            // two spiders of one room string the very same wires: hacking either silences the web for both
+            Assert.IsFalse(SpiderBot.WebLive(room, new[] { (room, false), (room, true) }));
+            Assert.IsFalse(SpiderBot.WebLive(room, new[] { (room, true) }));
         }
 
         [Test]
@@ -392,7 +379,11 @@ namespace Stealth.Tests
                 var w = web[i];
                 Assert.AreEqual(w.A.x, w.B.x, 1e-4f, "across the shorter side");
                 Assert.Less(w.A.y, 0.1f, "from the floor…");
-                Assert.Greater(w.Top, LevelMetrics.WallHeight - 0.2f, "…up to the ceiling: a whole sheet");
+                Assert.Greater(w.Top, LevelMetrics.WallHeight, "…up into the ceiling: a whole sheet, anchored in it");
+                // its wall end a little into the wall (the face is half a wall in from the rect), its gap end free
+                float wallFace = LevelMetrics.WallThickness / 2f;
+                float wallEnd = i % 2 == 0 ? w.A.z - room.yMin : room.yMax - w.B.z;
+                Assert.That(wallEnd, Is.InRange(wallFace - 0.08f, wallFace - 0.01f), $"wire {i}: spun from inside the wall");
                 // a gap at alternating ends: the way through zig-zags
                 bool gapAtFar = w.B.z < room.yMax - 0.5f;
                 Assert.AreEqual(i % 2 == 0, gapAtFar, $"wire {i}");
@@ -409,6 +400,69 @@ namespace Stealth.Tests
             Assert.IsTrue(SpiderWebs.Touches(s, onIt + Vector3.up * 1.2f, 1.8f), "no jumping over it");
             Assert.IsTrue(SpiderWebs.Touches(s, onIt, 0.9f), "no crawling under it");
             Assert.IsFalse(SpiderWebs.Touches(s, new Vector3(s.A.x, 0f, s.B.z + 0.6f), 1.8f), "through the gap at its end");
+        }
+
+        [Test]
+        public void TheSpidersSheetsLeanAFewDegreesAndSomeHangOnTheWallsAndTheCeiling()
+        {
+            var room = new Rect(0f, 0f, 10f, 5f);
+            var none = new List<Vector3>();
+            var plain = SpiderWebs.Plan(room, 0f, none, new System.Random(3));
+            var leant = SpiderWebs.Plan(room, 0f, none, new System.Random(3), look: new System.Random(5));
+            Assert.AreEqual(plain.Count, leant.Count, "the lean draws from its own stream: the maze stays");
+            bool both = false;
+            for (int i = 0; i < leant.Count; i++)
+            {
+                Assert.AreEqual(plain[i].A, leant[i].A);
+                float lean = Mathf.Abs(leant[i].Lean);
+                Assert.That(lean, Is.InRange(SpiderWebs.LeanMin, SpiderWebs.LeanMax), $"sheet {i}: about 5°");
+                var (_, turn, size) = SpiderWebs.Pose(leant[i]);
+                var up = turn * Vector3.up;
+                Assert.AreEqual(lean, Vector3.Angle(up, Vector3.up), 0.01f, "the model leans as much");
+                Assert.AreEqual(leant[i].Height, (up * size.y).y, 1e-3f, "and still reaches the ceiling");
+            }
+            for (int seed = 0; seed < 8; seed++)
+                foreach (var w in SpiderWebs.Plan(room, 0f, none, new System.Random(3), look: new System.Random(seed)))
+                    both |= w.Lean < 0f != leant[0].Lean < 0f;
+            Assert.IsTrue(both, "either way");
+            // a leaning sheet is touched where the body's middle meets it, not at its foot line
+            var s = leant[0];
+            var (_, t0, _) = SpiderWebs.Pose(s);
+            var tilt = t0 * Vector3.up;
+            var mid = new Vector3(tilt.x, 0f, tilt.z) * (0.9f / tilt.y);
+            var onIt = new Vector3(s.A.x, 0f, (s.A.z + s.B.z) / 2f) + mid;
+            Assert.IsTrue(SpiderWebs.Touches(s, onIt, 1.8f));
+
+            int walls = 0, ceilings = 0;
+            for (int seed = 0; seed < 20; seed++)
+                foreach (var w in SpiderWebs.Dressing(room, 0f, none, new System.Random(seed)))
+                {
+                    var (at, turn, size) = SpiderWebs.Pose(w);
+                    var up = turn * Vector3.up * size.y;
+                    var far = at + up;                                     // the sheet's far edge
+                    Assert.That(far.x, Is.InRange(room.xMin, room.xMax), "inside the room");
+                    Assert.That(far.z, Is.InRange(room.yMin, room.yMax));
+                    if (w.Kind == SpiderWebs.Place.Wall)
+                    {
+                        walls++;
+                        Assert.Greater(w.A.y, 1.2f, "high on the wall: walking under it");
+                        Assert.Greater(w.Top, LevelMetrics.WallHeight, "into the ceiling");
+                        // its top on the wall's face: the nearest wall of the room's rect, half a wall in
+                        float toWall = Mathf.Min(far.x - room.xMin, room.xMax - far.x, far.z - room.yMin, room.yMax - far.z);
+                        Assert.AreEqual(LevelMetrics.WallThickness / 2f + SpiderWebs.OffWall, toWall, 0.02f, "leaning onto the wall");
+                        Assert.IsFalse(SpiderWebs.Touches(w, new Vector3(5f, 0f, 2.5f), 1.8f), "not in the middle of the room");
+                    }
+                    else
+                    {
+                        Assert.AreEqual(SpiderWebs.Place.Ceiling, w.Kind);
+                        ceilings++;
+                        Assert.That(at.y, Is.GreaterThanOrEqualTo(LevelMetrics.WallHeight), "its edge in the ceiling");
+                        Assert.That(far.y, Is.InRange(LevelMetrics.WallHeight - 0.2f, LevelMetrics.WallHeight), "drooping a little under it");
+                        Assert.IsFalse(SpiderWebs.Touches(w, new Vector3(at.x, 0f, at.z), 1.8f), "out of reach");
+                    }
+                }
+            Assert.Greater(walls, 10);
+            Assert.Greater(ceilings, 10);
         }
     }
 }

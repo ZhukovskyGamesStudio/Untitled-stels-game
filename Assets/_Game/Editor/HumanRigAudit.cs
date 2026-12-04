@@ -17,13 +17,13 @@ namespace Stealth.EditorTools
     /// </summary>
     public static class HumanRigAudit
     {
-        const string Source = "Assets/_Game/Art/Models/Humans/human_backend.fbx";
+        const string Source = "Assets/_Game/Art/Models/Humans/human_base.fbx";
         const string TempDir = "Assets/_HumanAudit";
         const string Truth = TempDir + "/human_truth.fbx";
         static string s_Game;
         /// <summary>The authored takes as numbers (under Assets): the test's reference.</summary>
         public const string ReferenceFile = "_Game/Tests/EditMode/HumanTakesReference.csv";
-        static readonly string[] People = { "backend", "qa", "sysadmin", "designer" };
+        static readonly string[] People = { "base" };   // (one model for every department: human.py base)
         static readonly float[] Moments = { 0.05f, 0.3f, 0.55f, 0.8f };
 
         [MenuItem("Stealth/Human Rig Audit")]
@@ -101,7 +101,9 @@ namespace Stealth.EditorTools
                 var reference = new StringBuilder("# written by Stealth → Human Rig Audit (Tools/human_audit.sh): the authored takes; clip,moment,bone,px,py,pz,qx,qy,qz,qw\n");
                 var model = Object.Instantiate(truthAsset);
                 model.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-                var bones = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).SelectMany(r => r.bones).Where(b => b != null).Distinct().OrderBy(b => b.name).ToArray();
+                // (the forearms' twist bones and the arms' helper bones are not the takes': the rig sets them after the animation — HumanRig.UntwistForearms, HalveArmRoots)
+                var bones = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).SelectMany(r => r.bones).Where(b => b != null && !Stealth.Player.HumanSkeleton.IsHelper(b.name))
+                    .Distinct().OrderBy(b => b.name).ToArray();
                 foreach (var clip in truthClips)
                     foreach (float moment in Moments)
                     {
@@ -164,7 +166,7 @@ namespace Stealth.EditorTools
                         var bonesA = a.GetComponentsInChildren<Transform>(true).ToDictionary(x => x.name, x => x);
                         foreach (var tb in b.GetComponentsInChildren<Transform>(true))
                         {
-                            if (!bonesA.TryGetValue(tb.name, out var ta) || tb == b.transform) continue;
+                            if (!bonesA.TryGetValue(tb.name, out var ta) || tb == b.transform || Stealth.Player.HumanSkeleton.IsHelper(tb.name)) continue;
                             if (tb.GetComponent<Renderer>() != null) continue;
                             float cm = Vector3.Distance(a.transform.InverseTransformPoint(ta.position), b.transform.InverseTransformPoint(tb.position)) * 100f;
                             float deg = Quaternion.Angle(Quaternion.Inverse(a.transform.rotation) * ta.rotation, Quaternion.Inverse(b.transform.rotation) * tb.rotation);
@@ -221,7 +223,7 @@ namespace Stealth.EditorTools
             int code = 0;
             try { Run(); }
             catch (System.Exception e) { Debug.LogException(e); code = 1; }
-            EditorApplication.Exit(code);
+            BatchExit.Quit(code);
         }
     }
 }

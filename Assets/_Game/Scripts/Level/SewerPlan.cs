@@ -103,6 +103,41 @@ namespace Stealth.Level
         /// </summary>
         public bool StartLights;
         public const float StartLampBoost = 1.6f;
+        /// <summary>
+        /// The camp's hall is lived in: its lamps <see cref="CampLampBoost"/> brighter than a sewer's and reaching
+        /// <see cref="CampLampRange"/>, the camp's own lights (fires, garlands, stands) <see cref="CampLightBoost"/> brighter
+        /// than their prefabs' (SewerLocation.BuildCamp; the stalls under the houses keep theirs).
+        /// </summary>
+        public const float CampLampBoost = 3f, CampLampRange = 22f, CampLightBoost = 1.8f;
+
+        /// <summary>
+        /// The run's first sewer is the camp of survivors (Docs/Metaprogression.md): its hall is the camp's
+        /// (<see cref="SewerHall.MakeCamp"/>) and this says what stands in it. Null under and between houses.
+        /// </summary>
+        public CampPlan Camp;
+
+        /// <summary>The run's seed and this sewer's depth (its house's index; −1: the camp's) — what a stall's offers come from.</summary>
+        public int RunSeed, Depth;
+        /// <summary>
+        /// Whether a stall of the camp's barracks may stand here (sewers under houses, a free wall for it) and where
+        /// (sewer-local: its back to the hall's wall, +Z into the hall; <see cref="SewerStallView"/>); whether it does and
+        /// of which kind follows the camp (<see cref="Stealth.Game.MetaRules.StallHere"/> with <see cref="StallRoll"/> and <see cref="StallPick"/>).
+        /// </summary>
+        public bool HasStall;
+        public Pose Stall;
+        public float StallRoll, StallPick;
+        /// <summary>
+        /// Where the reactor's courier waits (sewers under houses; sewer-local, its face +Z into the hall), when it does
+        /// (<see cref="Stealth.Game.MetaRules.CourierHere"/>): by another plain wall of the hall than the stall's.
+        /// </summary>
+        public bool HasCourier;
+        public Pose Courier;
+        /// <summary>How far from its wall the courier stands.</summary>
+        public const float CourierOff = 0.9f;
+
+        /// <summary>The camp's stands, one in front of each building's plot (sewer-local, facing the hall's middle); empty with no camp.</summary>
+        public IReadOnlyList<(Stealth.Game.CampBuilding building, Vector3 at, float yaw)> CampStands =>
+            Camp != null ? Camp.Stands : System.Array.Empty<(Stealth.Game.CampBuilding, Vector3, float)>();
 
         static readonly Color[] Palette =
         {
@@ -202,6 +237,9 @@ namespace Stealth.Level
         /// exit's stretch runs on past the hatch and a passage leads from a doorway in it to the shaft under the hatch: the
         /// team climbs down and up there (<see cref="Passage"/>); no ladder in the tunnel itself then.
         /// </summary>
+        /// <summary>Where the car stands in the camp's bay: this far past its first cell's middle (the turn into the side tunnels needs the rest).</summary>
+        public const float CampCarAhead = -0.4f;
+
         public static SewerPlan Make(int runSeed, int depth, Vector2? exitHatch = null)
         {
             var rng = new System.Random(LevelRandom.Mix(runSeed, Salt.Sewer, depth + 7));
@@ -260,20 +298,75 @@ namespace Stealth.Level
             }
             if (!afterHouse)
             {
-                // the spawn: no dark gaps (set after the rolls, so nothing else of the plan moves)
+                // the camp: no tunnel comes in (the rolls above stay where they were, so nothing else of the plan moves) — the
+                // hall starts at the sewer's origin and the car stands in its bay, facing the tunnels (SewerHall.MakeCamp)
+                p.Segments.Clear();
                 p.StartLights = true;
-                for (int i = 0; i < p.Segments.Count; i++)
-                {
-                    var s = p.Segments[i];
-                    s.LampSide = i % 2 == 0 ? 1 : -1;
-                    s.LampBoth = true;
-                    s.LampBroken = false;
-                    p.Segments[i] = s;
-                }
+                p.HubX = 0f;
+                p.CarX = SewerHall.CellCentre(SewerHall.CampBayFirst).x + CampCarAhead;
             }
-            // the hall's shape and its ways on: a stream of its own (the rolls above stay where they were)
-            p.Hall = SewerHall.Make(new System.Random(LevelRandom.Mix(runSeed, Salt.SewerHall, depth + 7)));
+            // the hall's shape and its ways on: a stream of its own (the rolls above stay where they were); the run's first
+            // is the camp's hall, the same shape every run, and the camp in it a stream of its own again
+            var hallRng = new System.Random(LevelRandom.Mix(runSeed, Salt.SewerHall, depth + 7));
+            p.Hall = afterHouse ? SewerHall.Make(hallRng) : SewerHall.MakeCamp(hallRng);
+            if (!afterHouse) p.Camp = CampPlan.Make(p.HubX, new System.Random(LevelRandom.Mix(runSeed, Salt.Camp, 0)));
+            p.RunSeed = runSeed;
+            p.Depth = depth;
+            if (afterHouse) PlaceStall(p, new System.Random(LevelRandom.Mix(runSeed, Salt.Stalls, depth)));
             return p;
+        }
+
+        /// <summary>
+        /// A stall's place in the hall (and the reactor's courier's), from its own stream: against the middle of a plain wall of a cell that is not the way
+        /// in and has no mouth (the car turns there), the cells with the most walls first — bays and corners, off the car's
+        /// ways; and the rolls of whether it stands and of which kind.
+        /// </summary>
+        static void PlaceStall(SewerPlan p, System.Random rng)
+        {
+            p.StallRoll = (float)rng.NextDouble();
+            p.StallPick = (float)rng.NextDouble();
+            var hall = p.Hall;
+            var mouthCells = new HashSet<Vector2Int>();
+            foreach (var e in hall.Edges) if (e.Kind != HallSide.Wall) mouthCells.Add(e.Cell);
+            var walls = new List<HallEdge>();
+            int most = 0;
+            foreach (var e in hall.Edges)
+            {
+                if (e.Kind != HallSide.Wall || e.Cell == SewerHall.EntryCell || mouthCells.Contains(e.Cell)) continue;
+                int n = 0;
+                foreach (var f in hall.Edges) if (f.Cell == e.Cell && f.Kind == HallSide.Wall) n++;
+                if (n > most) { most = n; walls.Clear(); }
+                if (n == most) walls.Add(e);
+            }
+            var hub = new Vector3(p.HubX, 0f, 0f);
+            HallEdge? stallAt = null;
+            if (walls.Count > 0)
+            {
+                var w = walls[rng.Next(walls.Count)];
+                stallAt = w;
+                p.HasStall = true;
+                p.Stall = InnerFace(w, 0f, hub);
+            }
+            // the courier: by any other plain wall, away from the way in and the mouths if it can be
+            var others = new List<HallEdge>();
+            foreach (var e in hall.Edges)
+                if (e.Kind == HallSide.Wall && e.Cell != SewerHall.EntryCell && !mouthCells.Contains(e.Cell) && !Same(e, stallAt)) others.Add(e);
+            if (others.Count == 0)
+                foreach (var e in hall.Edges)
+                    if (e.Kind == HallSide.Wall && !Same(e, stallAt)) others.Add(e);
+            if (others.Count == 0) return;
+            p.HasCourier = true;
+            p.Courier = InnerFace(others[rng.Next(others.Count)], CourierOff, hub);
+        }
+
+        static bool Same(HallEdge e, HallEdge? f) => f.HasValue && f.Value.Cell == e.Cell && f.Value.Out == e.Out;
+
+        /// <summary>A pose on a wall's inner face, <paramref name="off"/> m into the hall, facing in (sewer-local).</summary>
+        static Pose InnerFace(HallEdge w, float off, Vector3 hub)
+        {
+            var outward = new Vector3(w.Out.x, 0f, w.Out.y);
+            var inner = w.Frame.position - outward * (SewerHall.Wall + off);
+            return new Pose(hub + inner, Quaternion.LookRotation(-outward, Vector3.up));
         }
     }
 }

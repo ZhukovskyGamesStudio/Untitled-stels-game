@@ -27,13 +27,21 @@ namespace Stealth.EditorTools
         const string DerelictPropsDir = ModelsDir + "/StyleProps/Derelict";
 
         /// <summary>Scanned CC0 model → our model it replaces in the realistic family (see Tools/Art/fetch_cc0.py).</summary>
+        /// (Not the dining table: it wears a checked tablecloth, in a meeting room.)
         static readonly Dictionary<string, string> RealisticProps = new()
         {
-            ["metal_office_desk"] = "desk", ["modern_arm_chair_01"] = "chair", ["drawer_cabinet"] = "cabinet",
-            ["potted_plant_02"] = "plant", ["wooden_bookshelf_worn"] = "bookshelf", ["steel_frame_shelves_01"] = "shelf",
+            // (not the office chair: the scan is a wooden armchair, and a desk's chair is a swivel chair — our own designed
+            // one, Tools/Blender/office_seating.py. The desk, sofa and armchair scans stay; designed versions of them are in
+            // upholstery.py / office_desks.py for when they should go)
+            ["metal_office_desk"] = "desk", ["drawer_cabinet"] = "cabinet",
+            ["potted_plant_02"] = "plant", ["steel_frame_shelves_01"] = "shelf",
             ["cardboard_box_01"] = "boxes", ["sofa_02"] = "sofa", ["ArmChair_01"] = "armchair",
-            ["modern_coffee_table_01"] = "coffee_table", ["round_wooden_table_01"] = "round_table", ["dining_table"] = "meeting_table",
-            ["metal_trash_can"] = "trash_bin", ["desk_lamp_arm_01"] = "desk_lamp",
+            ["modern_coffee_table_01"] = "coffee_table", ["round_wooden_table_01"] = "round_table",
+            // (2026-11-29, skill designed-model "scan or our own": static pieces — a modern office clock, a warehouse hand truck.
+            // Fetched but not used: metal_stool_01 — bar stools repeat, they are designed; side_table_01 — ours carries a
+            // lamp; barrel_03 — the drums stand in groups; ceramic_vase_01 — ours is tinted per shelf)
+            ["hand_truck"] = "hand_truck", // (not the clock any more: its hands were baked in — ours go, ClockHands)
+            // (not the street's rusted trash can, the chipped desk lamp and the scuffed bookshelf: the style's own stand there)
         };
 
         // ------------------------------------------------------------------ textures
@@ -41,7 +49,7 @@ namespace Stealth.EditorTools
         /// <summary>Import settings of the downloaded textures: normal maps, linear masks, point-filtered pixel art.</summary>
         static void ConfigureExternalTextures()
         {
-            var roots = new[] { ExternalDir, DerelictTextures }.Where(AssetDatabase.IsValidFolder).ToArray();
+            var roots = new[] { ExternalDir, DerelictTextures, SurfaceTextures }.Where(AssetDatabase.IsValidFolder).ToArray();
             if (roots.Length == 0) return;
             foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", roots))
             {
@@ -50,11 +58,16 @@ namespace Stealth.EditorTools
                 var file = Path.GetFileNameWithoutExtension(path);
                 bool pixel = path.StartsWith(PixelTextures);
                 var type = file == "normal" ? TextureImporterType.NormalMap : TextureImporterType.Default;
-                bool srgb = file != "mask" && file != "normal";
+                bool srgb = file != "mask" && file != "normal" && file != "relief" && file != "height";
+                if (file == "relief" && imp.textureCompression != TextureImporterCompression.Uncompressed) // slopes of a degree or two: no blocks
+                {
+                    imp.textureCompression = TextureImporterCompression.Uncompressed;
+                    imp.SaveAndReimport();
+                }
                 var filter = pixel ? FilterMode.Point : FilterMode.Trilinear;
                 bool decal = path.StartsWith(DerelictDecals);            // single images with edges: never repeat
                 var wrap = decal ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
-                int maxSize = decal ? 2048 : 1024;                       // decals are single big images: keep their detail
+                int maxSize = 2048;                                      // the scans come at 2K (what is smaller stays as it is)
                 if (imp.textureType == type && imp.sRGBTexture == srgb && imp.filterMode == filter && imp.wrapMode == wrap &&
                     imp.mipmapEnabled == !pixel && imp.maxTextureSize == maxSize && imp.alphaIsTransparency == decal) continue;
                 imp.textureType = type;
@@ -89,6 +102,36 @@ namespace Stealth.EditorTools
             m.SetFloat("_Metallic", 0f);
             if (mask != null) { m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.EnableKeyword("_OCCLUSIONMAP"); }
             else { m.DisableKeyword("_METALLICSPECGLOSSMAP"); m.DisableKeyword("_OCCLUSIONMAP"); }
+            // depth where the surface has some (brick joints, panelling, plank gaps): the height worked out of the normal map
+            float depth = ParallaxOf(folder);
+            var height = depth > 0f ? Tex($"{folder}/height.png") : null;
+            m.SetTexture("_ParallaxMap", height);
+            m.SetFloat("_Parallax", height != null ? depth : 0.005f); // (a share of one repeat of the texture)
+            if (height != null) m.EnableKeyword("_PARALLAXMAP"); else m.DisableKeyword("_PARALLAXMAP");
+        }
+
+        static readonly Dictionary<string, Dictionary<string, float>> s_Heights = new();
+
+        /// <summary>
+        /// How deep a texture folder's relief is, as a share of one repeat (Tools/Art/generate_heights.py writes heights.csv
+        /// beside the folders and height.png in them); 0 — flat, no parallax.
+        /// </summary>
+        public static float ParallaxOf(string folder)
+        {
+            string set = Path.GetDirectoryName(folder)!.Replace('\\', '/');
+            if (!s_Heights.TryGetValue(set, out var table))
+            {
+                s_Heights[set] = table = new Dictionary<string, float>();
+                string csv = Path.Combine(Directory.GetCurrentDirectory(), set, "heights.csv");
+                if (File.Exists(csv))
+                    foreach (var line in File.ReadAllLines(csv).Skip(1))
+                    {
+                        var cells = line.Split(',');
+                        if (cells.Length == 2 && float.TryParse(cells[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v))
+                            table[cells[0]] = v;
+                    }
+            }
+            return table.TryGetValue(Path.GetFileName(folder), out float depth) ? depth : 0f;
         }
 
         /// <summary>
@@ -128,10 +171,41 @@ namespace Stealth.EditorTools
                 m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
                 m.SetFloat("_ZWrite", 0f);
                 m.renderQueue = (int)RenderQueue.Transparent;
+                NoScreenReflections(m); // (see-through: nothing of it in the screen's depth and normals)
             }
             m.SetShaderPassEnabled("ShadowCaster", false);
             EditorUtility.SetDirty(m);
             return m;
+        }
+
+        /// <summary>Clear glass on URP Lit: almost no colour, a mirror's sheen, see-through (a scan's cover glass).</summary>
+        static void ScanGlass(Material m)
+        {
+            m.shader = Shader.Find("Universal Render Pipeline/Lit");
+            m.SetTexture("_BaseMap", null);
+            m.SetTexture("_BumpMap", null);
+            m.SetTexture("_MetallicGlossMap", null);
+            m.SetTexture("_OcclusionMap", null);
+            m.DisableKeyword("_NORMALMAP"); m.DisableKeyword("_METALLICSPECGLOSSMAP"); m.DisableKeyword("_OCCLUSIONMAP");
+            m.SetColor("_BaseColor", new Color(0.9f, 0.93f, 0.95f, 0.12f));
+            m.SetFloat("_Smoothness", 0.95f);
+            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            // (set, not left to URP's default 1: its inspector would switch to premultiplied blending the first time someone
+            // opened the material — a faint cover glass here either way, as glass is)
+            m.SetFloat("_BlendModePreserveSpecular", 0f);
+            m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.renderQueue = (int)RenderQueue.Transparent;
+            m.SetShaderPassEnabled("ShadowCaster", false);
+            NoScreenReflections(m); // (glass: the screen reflection of what stands behind it is not its own)
         }
 
         static void SetPixel(Material m, string id, Color tint, float smoothness = 0.08f)
@@ -173,31 +247,53 @@ namespace Stealth.EditorTools
                 s_Kit[name] = m;
             }
             // realistic office / bank (PAYDAY)
-            Pbr("Real_Marble", "marble_01", Color.white);
-            Pbr("Real_Plaster", "plastered_wall_04", new Color(1f, 0.97f, 0.92f));
-            Pbr("Real_CeilingTiles", "ceiling_interior", Color.white);
-            Pbr("Real_DarkWood", "dark_wood", Color.white);
-            Pbr("Real_Carpet", "dirty_carpet", new Color(0.75f, 0.8f, 0.9f));
-            Pbr("Real_Laminate", "laminate_floor_02", Color.white);
-            Pbr("Real_BeigeWall", "beige_wall_001", Color.white);
+            Scan("Real_Marble", "marble_01", Color.white, KitPart.Floor);
+            // (painted walls and ceilings, skirting and door casings, pipes and trays: surfaces of the game's own — the scans were
+            // a flat colour (beige_wall_001), lumpy brown plaster (ceiling_interior) and orange stripes (dark_wood))
+            WallPaint("Real_BeigeWall", "9E8C78", 0.95f);
+            WallPaint("Real_Plaster", "A9A39A", 0.8f);
+            WallPaint("Real_Plaster2", "B0A898", 0.8f);
+            WallPaint("Paint_White", "C9CBC8", 1f);
+            WallPaint("Paint_Band", "837E6C", 1.5f);
+            // (rooms of one kind are not all one beige: a sage and a slate-blue wall among them, RealisticRoomLooks)
+            WallPaint("Paint_Sage", "8C9882", 1f);
+            WallPaint("Paint_Slate", "7F8D9A", 1f);
+            WallPaint("Real_CeilingTiles", "B9B6AE", 0.6f, true);
+            void Made(string name, string surface, string hex)
+            {
+                var m = LitAsset($"{KitMaterialsDir}/{name}.mat");
+                SetSurface(m, surface, Hex(hex));
+                EditorUtility.SetDirty(m);
+                s_Kit[name] = m;
+            }
+            Made("Real_DarkWood", "wood", "51341F");
+            Made("Trim_Metal", "powdercoat", "62666B");
+            // the scanned floors and walls of rooms on Stealth/Surface (they were URP's Lit: no wear, no corner and contact
+            // shading, no lamps' highlights of our own — a floor of a different material than the things standing on it)
+            void Scan(string name, string id, Color tint, KitPart part, float sheen = 0.9f, string wear = null)
+            {
+                Finish(name, wear ?? (part == KitPart.Floor ? "scan_floor" : "scan_wall"), null, part, sheen, $"{ExternalTextures}/{id}");
+                s_Kit[name].SetColor("_BaseColor", tint);
+            }
+            Scan("Real_Carpet", "dirty_carpet", new Color(1.1f, 1.15f, 1.25f), KitPart.Floor, wear: "scan_carpet"); // (the scan is dark, ~0.2: tinted down it read black in a dim office)
+            Scan("Real_Laminate", "laminate_floor_02", Color.white, KitPart.Floor);
             Pbr("Real_MetalPlate", "metal_plate", Color.white);
             // realistic old English house (Sir, You Are Being Hunted)
             Pbr("Real_OldFloor", "old_wooden_floor_01", Color.white);
             Pbr("Real_Peeling", "peeling_painted_wall", Color.white);
-            Pbr("Real_Brick", "large_red_bricks", Color.white);
+            Scan("Real_Brick", "large_red_bricks", Color.white, KitPart.Wall);
             Pbr("Real_DarkPlanks", "dark_planks", Color.white);
-            Pbr("Real_Plaster2", "plastered_wall", new Color(0.92f, 0.9f, 0.8f));
             // the mansion of R.E.P.O.
             Pbr("Real_Wallpaper", "decrepit_wallpaper", Color.white);
-            Pbr("Real_PaneledWood", "dark_paneled_wood", Color.white);
-            Pbr("Real_CheckerTiles", "checkered_pavement_tiles", Color.white);
+            Scan("Real_PaneledWood", "dark_paneled_wood", Color.white, KitPart.Wall);
+            Scan("Real_CheckerTiles", "checkered_pavement_tiles", Color.white, KitPart.Floor);
             // ship planks (Obra Dinn), parquet (Blue Prince), concrete (Content Warning)
-            Pbr("Real_PlankFloor", "plank_flooring", Color.white);
-            Pbr("Real_RawPlanks", "raw_plank_wall", Color.white);
-            Pbr("Real_Herringbone", "herringbone_parquet", new Color(0.95f, 0.9f, 0.85f));
-            Pbr("Real_HangarConcrete", "hangar_concrete_floor", Color.white);
-            Pbr("Real_ConcreteWall", "concrete_wall_006", Color.white);
-            Pbr("Real_ConcreteClean", "concrete_floor_01", new Color(0.98f, 0.99f, 1f));
+            Scan("Real_PlankFloor", "plank_flooring", Color.white, KitPart.Floor);
+            Scan("Real_RawPlanks", "raw_plank_wall", Color.white, KitPart.Wall);
+            Scan("Real_Herringbone", "herringbone_parquet", new Color(0.95f, 0.9f, 0.85f), KitPart.Floor);
+            Scan("Real_HangarConcrete", "hangar_concrete_floor", Color.white, KitPart.Floor);
+            Scan("Real_ConcreteWall", "concrete_wall_006", Color.white, KitPart.Wall);
+            Scan("Real_ConcreteClean", "concrete_floor_01", new Color(0.98f, 0.99f, 1f), KitPart.Floor);
             // bare grimy plate of the derelict props (Steel parts)
             Pbr("Real_GrimePlate", "metal_plate", new Color(0.45f, 0.5f, 0.5f), 0.85f);
             // the derelict family's own surfaces (self-made, Tools/Blender/derelict_textures.py)
@@ -220,7 +316,7 @@ namespace Stealth.EditorTools
             screen.SetFloat("_Smoothness", 0.85f);
             screen.EnableKeyword("_EMISSION");
             screen.SetColor("_EmissionColor", new Color(0.25f, 1f, 0.75f) * 0.36f); // decor: a faint glow, never drawing the eye
-            screen.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+            screen.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmission | MaterialGlobalIlluminationFlags.RealtimeDirectEmission; // (URP 17.7: _EMISSION follows RealtimeDirectEmission)
             EditorUtility.SetDirty(screen);
             s_Kit["Dr_Screen"] = screen;
             // decay decals (soft transparent stains) and posters (torn paper: alpha clipped)
@@ -239,7 +335,7 @@ namespace Stealth.EditorTools
                 m.EnableKeyword("_EMISSION");
                 m.SetTexture("_EmissionMap", Tex($"{DerelictDecals}/{image}.png"));
                 m.SetColor("_EmissionColor", Color.white * glow);
-                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmission | MaterialGlobalIlluminationFlags.RealtimeDirectEmission; // (URP 17.7: _EMISSION follows RealtimeDirectEmission)
                 EditorUtility.SetDirty(m);
                 s_Kit[name] = m;
                 return m;
@@ -274,25 +370,30 @@ namespace Stealth.EditorTools
         /// </summary>
         static MaterialVariants[] BuildMaterialVariants()
         {
-            var originals = new[] { "Environment", "Props", "Robots", "Player" }
-                .SelectMany(MaterialsIn)
-                .Where(m => m.shader != null && m.shader.name == "Universal Render Pipeline/Lit" && !m.IsKeywordEnabled("_EMISSION"))
-                .ToArray();
+            static bool Plain(Material m) => m.shader != null && m.shader.name == "Universal Render Pipeline/Lit" && !m.IsKeywordEnabled("_EMISSION");
+            var originals = new[] { "Environment", "Props", "Robots", "Player" }.SelectMany(MaterialsIn).Where(Plain).ToArray();
+            var items = MaterialsIn("Items").Where(m => Plain(m) && ItemSurfaces.ContainsKey(m.name)).ToArray();
             var sets = new List<MaterialVariants>();
             foreach (ModelFamily f in System.Enum.GetValues(typeof(ModelFamily)))
             {
-                if (f == ModelFamily.None) continue;
+                if (!ModelFamilies.InUse(f) || f == ModelFamily.None) continue;
                 var to = new List<Material>();
-                foreach (var o in originals)
+                // the items are made of something only among scanned surfaces; elsewhere they stay as painted
+                var here = f == ModelFamily.Realistic ? originals.Concat(items).ToArray() : originals;
+                foreach (var o in here)
                 {
                     var m = LitAsset($"{FamilyMaterialsDir}/{f}/{o.name}.mat");
                     m.CopyPropertiesFromMaterial(o);
                     m.shaderKeywords = o.shaderKeywords;
-                    FamilyLook(m, o, f);
+                    if (ItemSurfaces.TryGetValue(o.name, out var item) && items.Contains(o))
+                    {
+                        if (AssetDatabase.IsValidFolder($"{SurfaceTextures}/{item.surface}")) SetSurface(m, item.surface, o.GetColor("_BaseColor"), item.scale, thing: true);
+                    }
+                    else FamilyLook(m, o, f);
                     EditorUtility.SetDirty(m);
                     to.Add(m);
                 }
-                var from = originals.ToList();
+                var from = here.ToList();
                 // the derelict complex has no power: every screen is dead dark glass, not a glowing panel
                 var screen = AssetDatabase.LoadAssetAtPath<Material>($"{Root}/Art/Materials/Props/PropScreen.mat");
                 if (f == ModelFamily.Derelict && screen != null && K("Dr_Glass") != null) { from.Add(screen); to.Add(K("Dr_Glass")); }
@@ -363,6 +464,7 @@ namespace Stealth.EditorTools
         /// <summary>What a material becomes in a family, judged by its name (Wood, Fabric, Metal, …Body).</summary>
         static void FamilyLook(Material m, Material o, ModelFamily f)
         {
+            if (o.GetTexture("_BaseMap") != null) return; // printed (covers, spines): the picture is the thing
             string n = o.name;
             bool structure = n is "Wall" or "Floor" or "Ceiling" or "OutsideGround" or "Blinds" or "WindowFrame";
             bool wood = n.Contains("Wood") || n == "DoorFrame" || n == "PingPong";
@@ -375,26 +477,6 @@ namespace Stealth.EditorTools
             var c = o.GetColor("_BaseColor");
             switch (f)
             {
-                case ModelFamily.Lowpoly:
-                    m.SetColor("_BaseColor", Saturate(c, 1.2f, 1.05f));
-                    m.SetFloat("_Smoothness", 0.02f);
-                    m.SetFloat("_Metallic", 0f);
-                    break;
-                case ModelFamily.Toy:
-                    m.SetColor("_BaseColor", Saturate(c, 1.35f, 1.08f));
-                    m.SetFloat("_Smoothness", 0.8f);
-                    m.SetFloat("_Metallic", 0f);
-                    break;
-                case ModelFamily.Clean:
-                    m.SetFloat("_Smoothness", 0.12f);
-                    m.SetFloat("_Metallic", 0f);
-                    break;
-                case ModelFamily.Lofi:
-                    if (structure || player) break;
-                    string px = wood ? "dark_wood" : fabric ? "dirty_carpet" : pot ? "concrete_floor_worn_001" : metal ? "metal_plate"
-                              : painted ? "green_metal_rust" : "painted_metal_shutter";
-                    SetPixel(m, px, c * 1.35f);
-                    break;
                 case ModelFamily.Realistic:
                     if (structure) break;
                     if (player) { m.SetFloat("_Smoothness", 0.35f); break; }
@@ -429,6 +511,29 @@ namespace Stealth.EditorTools
 
         // ------------------------------------------------------------------ scanned furniture
 
+        /// <summary>Scans that stand for a piece of ours with a screen: they get a computer of their own (our screen is hidden with the rest).</summary>
+        static readonly HashSet<string> ScannedMonitors = new() { "metal_office_desk" };
+
+        /// <summary>A screen, keyboard and mouse (Tools/Blender/desk_monitor.py) on a scanned desk's top, kept in shape whatever the desk is stretched by.</summary>
+        static void AddMonitor(GameObject desk, Bounds bounds, Vector3 stretch)
+        {
+            var m = Model("desk_monitor");
+            m.name = "Monitor";
+            m.transform.SetParent(desk.transform, false);
+            m.transform.localScale = new Vector3(1f / stretch.x, 1f / stretch.y, 1f / stretch.z);
+            m.transform.localPosition = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z - 0.12f / stretch.z);
+            var plastic = LitAsset($"{FamilyMaterialsDir}/Scanned/desk_monitor.mat");
+            plastic.SetColor("_BaseColor", new Color(0.035f, 0.036f, 0.038f));
+            plastic.SetFloat("_Smoothness", 0.42f);
+            EditorUtility.SetDirty(plastic);
+            foreach (var r in m.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                r.sharedMaterial = r.name.StartsWith("Eye") ? M("PropScreen") : MachineMaterial(r.name) is { } made ? M(made) : plastic;
+                r.shadowCastingMode = r.name.StartsWith("Eye") ? ShadowCastingMode.Off : ShadowCastingMode.On;
+            }
+            foreach (var c in m.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+        }
+
         /// <summary>
         /// Prefabs of the scanned CC0 furniture (Art/External/Models, materials from their texture folders) and where each
         /// goes: stretched into the bounds of our model (never larger, at most 25 % out of proportion), standing on its floor.
@@ -439,12 +544,38 @@ namespace Stealth.EditorTools
             list.AddRange(BuildDerelictProps());
             if (!AssetDatabase.IsValidFolder(ExternalModels)) return list.ToArray();
             EnsureFolder($"{KitPrefabsDir}/Scanned");
+            // the scans are heavy (the potted plant 70 thousand triangles, a box 17): the importer makes their lower
+            // levels of detail, the renderer picks one by the size on screen — a room of plants was a third of a frame's triangles
+            foreach (var path in Directory.GetFiles(ExternalModels, "*.fbx"))
+                if (AssetImporter.GetAtPath(path.Replace('\\', '/')) is ModelImporter scan && !scan.generateMeshLods)
+                {
+                    scan.generateMeshLods = true;
+                    scan.SaveAndReimport();
+                }
             foreach (var (id, ours) in RealisticProps)
             {
                 var fbx = $"{ExternalModels}/{id}.fbx";
                 var imp = AssetImporter.GetAtPath(fbx) as ModelImporter;
                 if (imp == null) continue;
                 if (imp.materialImportMode != ModelImporterMaterialImportMode.None) { imp.materialImportMode = ModelImporterMaterialImportMode.None; imp.SaveAndReimport(); }
+                string ourPath;
+                try { ourPath = ModelPath(ours); }
+                catch (FileNotFoundException) { continue; }
+                var ob = BoundsOf(AssetDatabase.LoadAssetAtPath<GameObject>(ourPath), skipGlow: true);
+                var nb = BoundsOf(AssetDatabase.LoadAssetAtPath<GameObject>(fbx));
+                var s = new Vector3(ob.size.x / nb.size.x, ob.size.y / nb.size.y, ob.size.z / nb.size.z);
+                float mean = Mathf.Pow(s.x * s.y * s.z, 1f / 3f);
+                s = new Vector3(Mathf.Min(s.x, mean * 1.25f), Mathf.Min(s.y, mean * 1.25f), Mathf.Min(s.z, mean * 1.25f));
+                bool ownScreen = ScannedMonitors.Contains(id);
+                Material Fill(int i)
+                {
+                    var folder = $"{ExternalModels}/{id}/{id}_{i}";
+                    var m = LitAsset($"{FamilyMaterialsDir}/Scanned/{id}_{i}.mat");
+                    if (i > 0 && !AssetDatabase.IsValidFolder(folder)) ScanGlass(m); // (a second material with no pictures of its own: the scan's glass — the clock's face cover)
+                    else SetPbr(m, AssetDatabase.IsValidFolder(folder) ? folder : $"{ExternalModels}/{id}/{id}_0", Color.white);
+                    EditorUtility.SetDirty(m);
+                    return m;
+                }
                 var prefab = Prefab($"{KitPrefabsDir}/Scanned/{id}.prefab", () =>
                 {
                     var go = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(fbx));
@@ -452,33 +583,23 @@ namespace Stealth.EditorTools
                     foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
                     {
                         var mats = new Material[r.sharedMaterials.Length];
-                        for (int i = 0; i < mats.Length; i++)
-                        {
-                            var folder = $"{ExternalModels}/{id}/{id}_{i}";
-                            var m = LitAsset($"{FamilyMaterialsDir}/Scanned/{id}_{i}.mat");
-                            SetPbr(m, AssetDatabase.IsValidFolder(folder) ? folder : $"{ExternalModels}/{id}/{id}_0", Color.white);
-                            EditorUtility.SetDirty(m);
-                            mats[i] = m;
-                        }
+                        for (int i = 0; i < mats.Length; i++) mats[i] = Fill(i);
                         r.sharedMaterials = mats;
                         r.shadowCastingMode = ShadowCastingMode.On;
                     }
                     foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+                    if (ownScreen) AddMonitor(go, nb, s);
                     return go;
                 });
-                string ourPath;
-                try { ourPath = ModelPath(ours); }
-                catch (FileNotFoundException) { continue; }
+                // (the materials on every pass, not only when the prefab is first made: the clock's glass, added later, never
+                // reached its kept prefab and stayed an opaque copy of the face's picture — a chrome disc in the game)
+                foreach (var r in prefab.GetComponentsInChildren<MeshRenderer>(true))
+                    for (int i = 0; i < r.sharedMaterials.Length; i++) Fill(i);
                 var ourMeshes = AssetDatabase.LoadAllAssetsAtPath(ourPath).OfType<Mesh>().ToArray();
                 var key = ourMeshes.FirstOrDefault(m => m.name == "Body") ?? ourMeshes.FirstOrDefault();
                 if (key == null) continue;
-                var ob = BoundsOf(AssetDatabase.LoadAssetAtPath<GameObject>(ourPath), skipGlow: true);
-                var nb = BoundsOf(prefab);
-                var s = new Vector3(ob.size.x / nb.size.x, ob.size.y / nb.size.y, ob.size.z / nb.size.z);
-                float mean = Mathf.Pow(s.x * s.y * s.z, 1f / 3f);
-                s = new Vector3(Mathf.Min(s.x, mean * 1.25f), Mathf.Min(s.y, mean * 1.25f), Mathf.Min(s.z, mean * 1.25f));
                 var pos = new Vector3(ob.center.x - nb.center.x * s.x, ob.min.y - nb.min.y * s.y, ob.center.z - nb.center.z * s.z);
-                list.Add(new PropReplacement { Family = ModelFamily.Realistic, Key = key, Prefab = prefab, Position = pos, Scale = s });
+                list.Add(new PropReplacement { Family = ModelFamily.Realistic, Key = key, Prefab = LoadableOf(prefab), Position = pos, Scale = s, HideGlow = ownScreen });
             }
             AssetDatabase.SaveAssets();
             return list.ToArray();
@@ -528,7 +649,7 @@ namespace Stealth.EditorTools
                 var s = new Vector3(Mathf.Min(1.05f, ob.size.x / nb.size.x), sy, Mathf.Min(1.05f, ob.size.z / nb.size.z));
                 var pos = new Vector3(ob.center.x - nb.center.x * s.x, ob.min.y - nb.min.y * s.y, ob.center.z - nb.center.z * s.z);
                 bool ownScreens = prefab.GetComponentsInChildren<MeshRenderer>(true).Any(r => r.name.StartsWith("Screen") || r.name.StartsWith("Glass"));
-                list.Add(new PropReplacement { Family = ModelFamily.Derelict, Key = key, Prefab = prefab, Position = pos, Scale = s, HideGlow = ownScreens });
+                list.Add(new PropReplacement { Family = ModelFamily.Derelict, Key = key, Prefab = LoadableOf(prefab), Position = pos, Scale = s, HideGlow = ownScreens });
             }
             AssetDatabase.SaveAssets();
             return list;

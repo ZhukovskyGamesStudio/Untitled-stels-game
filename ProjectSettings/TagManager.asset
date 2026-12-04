@@ -17,15 +17,15 @@ TagManager:
   - WorldText
   - MarkedThing
   - OwnBody
+  - MuleXray
+  - 
+  - MuleCalled
   - 
   - 
   - 
   - 
   - 
-  - 
-  - 
-  - 
-  - 
+  - StaticShadow
   - 
   - 
   - 

@@ -15,7 +15,7 @@ namespace Stealth.EditorTools
         static AudioClip Clip(string path)
         {
             var clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{AudioDir}/{path}.wav");
-            if (clip == null) Debug.LogWarning($"[Builder] Missing sound {path}: run Tools/Audio/generate_sounds.py");
+            if (clip == null) Debug.LogWarning($"[Builder] Missing sound {path}: run Tools/Audio/import_cc0_sounds.py or generate_sounds.py");
             return clip;
         }
 
@@ -54,7 +54,8 @@ namespace Stealth.EditorTools
         static bool ShortLoop(string path)
         {
             string name = System.IO.Path.GetFileNameWithoutExtension(path);
-            return name == "car_engine" || name.StartsWith("motor_") || name == "robot_motor" || name == "drone_rotor" || name.EndsWith("_hum") || name == "grind";
+            return name == "car_engine" || name.StartsWith("motor_") || name == "robot_motor" || name == "drone_rotor" || name.EndsWith("_hum") || name == "grind"
+                || name.StartsWith("guard_") || name == "alarm";
         }
 
         static SoundBank BuildSoundBank()
@@ -62,7 +63,6 @@ namespace Stealth.EditorTools
             ConfigureAudioImport();
             s_Bank = DataAsset<SoundBank>(DataDir + "/SoundBank.asset", b =>
             {
-                b.Footsteps = Enumerable.Range(0, 4).Select(i => Clip($"Player/footstep_{i}")).ToArray();
                 b.Jump = Clip("Player/jump");
                 b.Land = Clip("Player/land");
                 b.Hurt = Clip("Player/hurt");
@@ -78,6 +78,7 @@ namespace Stealth.EditorTools
                 b.Banner = Clip("UI/banner");
                 b.RunFailed = Clip("UI/fail");
                 b.LevelDone = Clip("UI/level_done");
+                b.CampLevel = Clip("UI/camp_level");
                 b.Ping = Clip("UI/ping");
                 b.Mark = Clip("UI/mark");
                 b.Suspicious = Clip("Robots/robot_suspicious");
@@ -105,7 +106,14 @@ namespace Stealth.EditorTools
                 b.ExploreMusic = Clip("Music/music_explore");
                 b.ChaseMusic = Clip("Music/music_chase");
                 FillLateClips(b);
+                FillRecordedClips(b);
+                FillEnemyClips(b);
             });
+            if (RecordedClipsMissing(s_Bank))
+            {
+                FillRecordedClips(s_Bank);
+                EditorUtility.SetDirty(s_Bank);
+            }
             // Clips added after the bank was created (the bank itself is never overwritten without FORCE).
             if (s_Bank.Ping == null || s_Bank.Mark == null)
             {
@@ -125,16 +133,14 @@ namespace Stealth.EditorTools
                 s_Bank.GuardChase = Clip("Robots/guard_chase");
                 EditorUtility.SetDirty(s_Bank);
             }
+            if (s_Bank.CampLevel == null)
+            {
+                s_Bank.CampLevel = Clip("UI/camp_level");
+                EditorUtility.SetDirty(s_Bank);
+            }
             if (s_Bank.Grind == null)
             {
                 s_Bank.Grind = Clip("Car/grind");
-                EditorUtility.SetDirty(s_Bank);
-            }
-            if (s_Bank.WorkHack == null || s_Bank.WorkPick == null || s_Bank.WorkScrew == null)
-            {
-                s_Bank.WorkHack = Clip("Items/work_hack");
-                s_Bank.WorkPick = Clip("Items/work_pick");
-                s_Bank.WorkScrew = Clip("Items/work_screw");
                 EditorUtility.SetDirty(s_Bank);
             }
             if (s_Bank.HandDryer == null)
@@ -142,14 +148,111 @@ namespace Stealth.EditorTools
                 s_Bank.HandDryer = Clip("Environment/hand_dryer");
                 EditorUtility.SetDirty(s_Bank);
             }
-            if (s_Bank.GasBreath == null || s_Bank.GasLaugh == null || s_Bank.GasLaugh.Length != 3 || s_Bank.HostageVoice == null || s_Bank.HostageVoice.Length != 5)
+            if (s_Bank.GasBreath == null || s_Bank.HostageVoice == null || s_Bank.HostageVoice.Length != 5)
             {
                 s_Bank.GasBreath = Clip("Player/gas_breath");
-                s_Bank.GasLaugh = Enumerable.Range(0, 3).Select(i => Clip($"Player/gas_laugh_{i}")).ToArray();
                 s_Bank.HostageVoice = new[] { "help", "key", "out", "quiet", "hurry" }.Select(n => Clip($"Voices/hostage_{n}")).ToArray();
                 EditorUtility.SetDirty(s_Bank);
             }
+            {
+                // the camp chief's lines: every chief_*.wav (a clip per line and language)
+                var chief = AssetDatabase.FindAssets("chief_ t:AudioClip", new[] { $"{AudioDir}/Voices" })
+                    .Select(g => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(g)))
+                    .Where(c => c != null && c.name.StartsWith("chief_")).OrderBy(c => c.name).ToArray();
+                if (s_Bank.ChiefVoice == null || s_Bank.ChiefVoice.Length != chief.Length || s_Bank.ChiefVoice.Any(c => c == null))
+                {
+                    s_Bank.ChiefVoice = chief;
+                    EditorUtility.SetDirty(s_Bank);
+                }
+            }
+            if (new[] { s_Bank.GooSplat, s_Bank.GasHiss, s_Bank.Shriek, s_Bank.NetThrow, s_Bank.SalesPitch, s_Bank.DoorBreak, s_Bank.LockClack, s_Bank.GunShot, s_Bank.LureCall }.Any(c => c == null))
+            {
+                FillEnemyClips(s_Bank);
+                EditorUtility.SetDirty(s_Bank);
+            }
             return s_Bank;
+        }
+
+        /// <summary>The new robots' one-shots (Tools/Audio/generate_sounds.py).</summary>
+        static void FillEnemyClips(SoundBank b)
+        {
+            b.GooSplat = Clip("Robots/goo_splat");
+            b.GasHiss = Clip("Robots/gas_hiss");
+            b.Shriek = Clip("Robots/shriek");
+            b.NetThrow = Clip("Robots/net_throw");
+            b.SalesPitch = Clip("Robots/sales_pitch");
+            b.DoorBreak = Clip("Robots/door_break");
+            b.LockClack = Clip("Robots/lock_clack");
+            b.GunShot = Clip("Robots/gun_shot");
+            b.LureCall = Clip("Robots/lure_call");
+        }
+
+        static AudioClip[] Takes(string path, int count) => Enumerable.Range(0, count).Select(i => Clip($"{path}_{i}")).ToArray();
+
+        static bool RecordedClipsMissing(SoundBank b) =>
+            new[] { b.StepConcrete, b.StepTile, b.StepWood, b.StepSoft, b.StepCarpet, b.StepMetal, b.StepWet, b.GasCough, b.WorkHack, b.WorkPick, b.WorkScrew, b.WorkUnit, b.LadderFoot, b.LadderHand,
+                     b.MuleStep, b.MulePack, b.MuleDuct, b.MuleChatter, b.Cassettes }
+                .Any(a => a == null || a.Length == 0 || a.Any(c => c == null))
+            || new[] { b.UnlockUnit, b.DoorHeavyOpen, b.DoorHeavyShut, b.DrawerOpen, b.DrawerClose, b.SteelDrawerOpen, b.SteelDrawerClose, b.CupboardOpen, b.CupboardClose,
+                b.SteelCupboardOpen, b.SteelCupboardClose, b.SwitchOn, b.SwitchOff, b.HatchOpen, b.GrilleOff, b.SafeTick, b.Clank, b.Latch, b.TerminalKey, b.Bandage, b.Drink,
+                b.TerminalGranted, b.TerminalHackDone, b.ConsoleSolved, b.VaultUnlocked,
+                b.MuleHappy, b.MuleSnore, b.MuleSniff, b.MuleSqueak, b.MuleLeap, b.MuleDrop, b.MuleHop }
+                .Any(c => c == null);
+
+        /// <summary>The clips cut from recordings (Tools/Audio/recorded.py) that have no older generated namesake.</summary>
+        static void FillRecordedClips(SoundBank b)
+        {
+            b.StepConcrete = Takes("Player/step_concrete", 4);
+            b.StepTile = Takes("Player/step_tile", 4);
+            b.StepWood = Takes("Player/step_wood", 4);
+            b.StepSoft = Takes("Player/step_soft", 4);
+            b.StepCarpet = Takes("Player/step_carpet", 4);
+            b.StepMetal = Takes("Player/step_metal", 4);
+            b.StepWet = Takes("Player/step_wet", 4);
+            b.GasCough = Takes("Player/gas_cough", 3);
+            b.WorkHack = Takes("Items/work_hack", 4);
+            b.WorkPick = Takes("Items/work_pick", 4);
+            b.WorkScrew = Takes("Items/work_screw", 3);
+            b.WorkUnit = Takes("Items/work_unit", 3);
+            b.UnlockUnit = Clip("Items/unlock_unit");
+            b.LadderFoot = Takes("Player/ladder_foot", 4);
+            b.LadderHand = Takes("Player/ladder_hand", 4);
+            b.Cassettes = Takes("Music/cassette", Stealth.Items.ItemCatalog.CassetteSongs);
+            b.MuleStep = Takes("Mule/mule_step", 4);
+            b.MulePack = Takes("Mule/mule_pack", 3);
+            b.MuleDuct = Takes("Mule/mule_duct", 3);
+            b.MuleChatter = Takes("Mule/mule_chatter", 3);
+            b.MuleHappy = Clip("Mule/mule_happy");
+            b.MuleSnore = Clip("Mule/mule_snore");
+            b.MuleSniff = Clip("Mule/mule_sniff");
+            b.MuleSqueak = Clip("Mule/mule_squeak");
+            b.MuleLeap = Clip("Mule/mule_leap");
+            b.MuleDrop = Clip("Mule/mule_drop");
+            b.MuleHop = Clip("Mule/mule_hop");
+            b.TerminalGranted = Clip("Items/terminal_granted");
+            b.TerminalHackDone = Clip("Items/terminal_hack_done");
+            b.ConsoleSolved = Clip("Items/console_solved");
+            b.VaultUnlocked = Clip("Items/vault_unlocked");
+            b.DoorHeavyOpen = Clip("Environment/door_heavy_open");
+            b.DoorHeavyShut = Clip("Environment/door_heavy_shut");
+            b.DrawerOpen = Clip("Environment/drawer_open");
+            b.DrawerClose = Clip("Environment/drawer_close");
+            b.SteelDrawerOpen = Clip("Environment/steel_drawer_open");
+            b.SteelDrawerClose = Clip("Environment/steel_drawer_close");
+            b.CupboardOpen = Clip("Environment/cupboard_open");
+            b.CupboardClose = Clip("Environment/cupboard_close");
+            b.SteelCupboardOpen = Clip("Environment/steel_cupboard_open");
+            b.SteelCupboardClose = Clip("Environment/steel_cupboard_close");
+            b.SwitchOn = Clip("Environment/switch_on");
+            b.SwitchOff = Clip("Environment/switch_off");
+            b.HatchOpen = Clip("Environment/hatch_open");
+            b.GrilleOff = Clip("Environment/grille_off");
+            b.SafeTick = Clip("Items/safe_tick");
+            b.Clank = Clip("Items/clank");
+            b.Latch = Clip("Items/latch");
+            b.TerminalKey = Clip("Items/terminal_key");
+            b.Bandage = Clip("Items/bandage");
+            b.Drink = Clip("Items/drink");
         }
 
         static void FillLateClips(SoundBank b)

@@ -13,15 +13,6 @@ MonoBehaviour:
   m_Name: Level
   m_EditorClassIdentifier: Stealth.Game::Stealth.Configs.LevelConfig
   Building:
-    FloorsPerHouse: 020000000200000003000000030000000300000004000000i
-    BaseRooms: 9
-    RoomsPerHouse: 3.5
-    MaxRooms: 54
-    AreaByPlayers:
-    - 1
-    - 1.25
-    - 1.45
-    - 1.6
     RoomWeights:
     - Room: 1
       Weight: 28
@@ -72,15 +63,10 @@ MonoBehaviour:
     AutoDoorChance: 0.45
     LinkedChance: 0.3
   Security:
-    Robots: 1
-    RobotsPerHouse: 1
-    RobotsPerExtraFloor: 1
+    Robots: 0
     Devices: 0
-    DevicesPerHouse: 1
     Cameras: 1
-    CamerasPerHouse: 1
     Lasers: 0
-    LasersPerHouse: 1
     MovingLasersFromHouse: 2
     Roster:
       Robots:
@@ -114,9 +100,42 @@ MonoBehaviour:
       - Kind: 5
         MinLevel: 2
         Weight: 1.5
-      - Kind: 7
-        MinLevel: 3
+      - Kind: 17
+        MinLevel: 0
         Weight: 2
+      - Kind: 21
+        MinLevel: 0
+        Weight: 3
+      - Kind: 18
+        MinLevel: 1
+        Weight: 1.5
+      - Kind: 19
+        MinLevel: 1
+        Weight: 1.5
+      - Kind: 29
+        MinLevel: 0
+        Weight: 2
+      - Kind: 22
+        MinLevel: 1
+        Weight: 1
+      - Kind: 23
+        MinLevel: 1
+        Weight: 1.5
+      - Kind: 26
+        MinLevel: 2
+        Weight: 1
+      - Kind: 24
+        MinLevel: 3
+        Weight: 1
+      - Kind: 25
+        MinLevel: 3
+        Weight: 1
+      - Kind: 27
+        MinLevel: 3
+        Weight: 1
+      - Kind: 28
+        MinLevel: 4
+        Weight: 0.7
       Devices:
       - Kind: 13
         MinLevel: 0
@@ -127,6 +146,9 @@ MonoBehaviour:
       - Kind: 11
         MinLevel: 1
         Weight: 1.5
+      - Kind: 20
+        MinLevel: 2
+        Weight: 1
   Loot:
     BaseItems: 8
     Table:
@@ -406,7 +428,7 @@ MonoBehaviour:
       - 18
       FavouredBoost: 4
     ItemsPerHouse: 2
-    RoomsPerExtraItem: 3
+    RoomsPerExtraItem: 1.5
     MinSpacing: 1.5
     BonusPerHouse: 2
     BonusPerFloor: 4

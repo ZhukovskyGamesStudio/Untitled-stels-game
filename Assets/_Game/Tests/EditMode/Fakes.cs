@@ -20,7 +20,16 @@ namespace Stealth.Tests
         public int Hits;
 
         public bool Carries(int color) => color == CarriedColor;
-        public void HitServer(Vector3 source) => Hits++;
+        public Stealth.Player.DownCause LastCause;
+        /// <summary>A hit puts it down (one hit and you lie), as in the game.</summary>
+        public bool FallsWhenHit;
+        public bool CanBeCarried { get; set; }
+        public void HitServer(Vector3 source, Stealth.Player.DownCause cause = Stealth.Player.DownCause.Servant)
+        {
+            Hits++;
+            LastCause = cause;
+            if (FallsWhenHit) { IsDown = true; CanBeCarried = true; }
+        }
     }
 
     /// <summary>Records what a <see cref="RobotBrain"/> asks its body to do.</summary>
@@ -82,6 +91,8 @@ namespace Stealth.Tests
         public void SendRevive(PlayerController target) => Revives.Add(target);
         public int GetUps;
         public void SendGetUp() => GetUps++;
+        public void SendBuilt(int seed) { }
+        public void SendStruggle() { }
         public void SendHack(Detector target) => Hacks.Add(target);
         public readonly List<(Detector target, int terminal)> RemoteHacks = new();
         public void SendRemoteHack(Detector target, int terminal) => RemoteHacks.Add((target, terminal));
@@ -100,8 +111,8 @@ namespace Stealth.Tests
         public void SendGear(GearAction action, Detector target, Vector3 point) => Gear.Add((action, target, point));
         public readonly List<(byte cls, byte item, bool ready)> Loadouts = new();
         public void SendLoadout(byte cls, byte item, bool ready) => Loadouts.Add((cls, item, ready));
-        public readonly List<(Cheat cheat, bool on)> Cheats = new();
-        public void SendCheat(Cheat cheat, bool on) => Cheats.Add((cheat, on));
+        public readonly List<(Cheat cheat, int arg)> Cheats = new();
+        public void SendCheat(Cheat cheat, int arg) => Cheats.Add((cheat, arg));
         public readonly List<(Stealth.Level.UseKind kind, int index)> Uses = new();
         public void SendUse(Stealth.Level.UseKind kind, int index) => Uses.Add((kind, index));
         public int Gadgets;
@@ -122,6 +133,7 @@ namespace Stealth.Tests
         public void RequestSwapHand(int index) => Requests.Add($"swap-hand {index}");
         public void RequestDrop(int index, Vector3 position, float yaw) => Requests.Add($"drop {index}");
         public void RequestDeposit(int index) => Requests.Add($"deposit {index}");
+        public void RequestCassette(int index) => Requests.Add($"cassette {index}");
         public void RequestStash(int index, byte x, byte y, byte rot) => Requests.Add($"stash {index} {x},{y},{rot}");
         public void RequestUnstash(InventoryEntry from, byte x, byte y, byte rot) => Requests.Add($"unstash {from.X},{from.Y} {x},{y},{rot}");
         public void RequestStashMove(InventoryEntry from, byte x, byte y, byte rot) => Requests.Add($"stash-move {from.X},{from.Y} {x},{y},{rot}");
@@ -130,6 +142,7 @@ namespace Stealth.Tests
         public void RequestSellWorld(WorldItem item) => Requests.Add("sell-world");
         public void RequestStashAll() => Requests.Add("stash-all");
         public void RequestTakeCargo(ulong cargo, byte x, byte y, byte rot) => Requests.Add($"take-cargo {x},{y},{rot}");
+        public void RequestTakeRobotCargo(ulong robot, byte x, byte y, byte rot) => Requests.Add($"take-robot-cargo {robot} {x},{y},{rot}");
         public void RequestRecharge(int battery, int flashlight) => Requests.Add($"recharge {battery} {flashlight}");
         public void RequestRechargeWorld(WorldItem battery, int flashlight) => Requests.Add($"recharge-world {flashlight}");
         public void RequestDropStashed(InventoryEntry from, Vector3 position, float yaw) => Requests.Add($"drop-stashed {from.X},{from.Y}");
@@ -137,6 +150,10 @@ namespace Stealth.Tests
         public void RequestUnbench(InventoryEntry from, byte x, byte y, byte rot) => Requests.Add($"unbench {from.X},{from.Y} {x},{y},{rot}");
         public void RequestBenchMove(InventoryEntry from, byte x, byte y, byte rot) => Requests.Add($"bench-move {from.X},{from.Y} {x},{y},{rot}");
         public void RequestCombine() => Requests.Add("combine");
+        public void RequestShelf(byte shelf, int index, byte x, byte y, byte rot) => Requests.Add($"shelf {shelf} {index} {x},{y},{rot}");
+        public void RequestUnshelf(byte shelf, InventoryEntry from, byte x, byte y, byte rot) => Requests.Add($"unshelf {shelf} {from.X},{from.Y} {x},{y},{rot}");
+        public void RequestShelfMove(byte shelf, InventoryEntry from, byte x, byte y, byte rot) => Requests.Add($"shelf-move {shelf} {from.X},{from.Y} {x},{y},{rot}");
+        public void RequestCarUpgrade(byte upgrade) => Requests.Add($"upgrade {upgrade}");
     }
 
     /// <summary>Stands in for a detector's network twin.</summary>

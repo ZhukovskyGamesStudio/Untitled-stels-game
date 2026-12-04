@@ -96,33 +96,37 @@ def bar_handle(x, z, y_face, length, axis="Z", r=0.009, stand=0.022):
 # --------------------------------------------------------------------------- kitchen
 
 def model_kitchen_sink():
-    """Kitchen counter module 1.2 m: plinth, an open carcass (the basin's tub and its trap hang inside), two shaker
-    doors that open from the middle (BodyDoor0/1, each with its bar pull: Items.Storage), a wooden worktop at 0.92 with
-    an inset steel basin (left of centre, a drainer zone on the right) and a gooseneck tap at the back."""
+    """Kitchen counter module 1.2 m: a dark plinth set 6 cm back, an open carcass (the basin's tub and its trap hang
+    inside), two shaker doors with 65 mm rails that open from the middle (BodyDoor0/1, each with its bar pull:
+    Items.Storage), a wooden worktop at 0.92 with a back upstand, an inset steel basin with a rolled rim and a strainer
+    drain (left of centre, a drainer zone on the right) and a gooseneck tap on a deck plate at the back."""
     bx, by = -0.14, -0.02  # basin centre
-    plinth = s.rbox((1.14, 0.5, 0.1), (0, 0.04, 0.05), r=0.01, seg=1)
     carcass = s.cupboard(-0.6, 0.6, -0.25, 0.31, 0.082, 0.876, t=0.02, top=False)    # 2 mm under the worktop
     carcass.append(s.rbox((1.168, 0.02, 0.05), (0, -0.237, 0.86), r=0.003, seg=1))   # front rail under the worktop
-    s.part("Body", [plinth, *carcass])
+    s.part("Body", carcass)
+    s.part("AccentKick", [s.rbox((1.14, 0.48, 0.1), (0, 0.06, 0.05), r=0.004, seg=1)])  # front 6 cm behind the doors
     for i, x in enumerate((-0.2975, 0.2975)):
-        d = s.rbox((0.586, 0.022, 0.73), (x, -0.257, 0.485), r=0.008, seg=2)
-        shaker(d, 0.2, thickness=0.05)
+        d = s.rbox((0.586, 0.022, 0.73), (x, -0.257, 0.485), r=0.004, seg=2)
+        shaker(d, 0.2, thickness=0.065, depth=-0.008)
         pull = bar_handle(0.06 if x > 0 else -0.06, 0.72, -0.268, 0.16)                  # at the meeting edges
         s.part(f"BodyDoor{i}", [d, *pull])
 
-    top = s.rbox((1.2, 0.62, 0.042), (0, 0, 0.899), r=0.01, seg=2)
+    top = s.rbox((1.2, 0.62, 0.038), (0, -0.005, 0.901), r=0.003, seg=2)              # 2.5 cm over the doors
     top = s.boolean(top, s.rbox((0.52, 0.4, 0.2), (bx, by, 0.9), r=0.045, seg=3, vertical_only=True), "DIFFERENCE")
-    s.part("Trim", [top])
+    upstand = s.rbox((1.2, 0.015, 0.1), (0, 0.3, 0.968), r=0.003, seg=1)                # along the wall
+    s.part("Trim", [top, upstand])
 
-    # basin: a flange on the worktop, a tub under it, the bowl cut out of both
-    tub = s.rbox((0.56, 0.44, 0.012), (bx, by, 0.924), r=0.005, seg=1)
+    # basin: a rolled rim 3 mm proud of the worktop, a tub under it, the bowl cut out of both
+    tub = s.rbox((0.56, 0.44, 0.008), (bx, by, 0.922), r=0.006, seg=2)
     tub = s.boolean(tub, s.rbox((0.54, 0.42, 0.21), (bx, by, 0.815), r=0.05, seg=2, vertical_only=True), "UNION")
-    tub = s.boolean(tub, s.rbox((0.49, 0.37, 0.3), (bx, by, 0.89), r=0.04, seg=3), "DIFFERENCE")
+    tub = s.boolean(tub, s.rbox((0.49, 0.37, 0.3), (bx, by, 0.89), r=0.025, seg=3), "DIFFERENCE")
     s.bevel_edges(tub, 0.003, 1, angle=50)
-    drain = s.rcyl(0.04, 0.008, (bx, by, 0.742), seg=20, r=0.002)
-    # gooseneck tap behind the basin, lever on its right
+    drain = s.rcyl(0.045, 0.008, (bx, by, 0.742), seg=24, r=0.002)
+    strainer = s.rcyl(0.03, 0.004, (bx, by, 0.747), seg=20, r=0.001)
+    # gooseneck tap on a round deck plate behind the basin, lever on its right
     tx, ty = bx, 0.25
-    base = s.rcyl(0.03, 0.05, (tx, ty, 0.94), seg=20, r=0.006)
+    plate = s.rcyl(0.025, 0.006, (tx, ty, 0.922), seg=20, r=0.002)
+    base = s.rcyl(0.02, 0.04, (tx, ty, 0.94), seg=20, r=0.005)
     neck = s.tube([(tx, ty, 0.95), (tx, ty, 1.12), (tx, ty - 0.05, 1.2), (tx, ty - 0.13, 1.19), (tx, ty - 0.17, 1.12)],
                   0.012, segments_per=8)
     nozzle = s.rcyl(0.015, 0.03, (tx, ty - 0.17, 1.115), seg=12, r=0.003)
@@ -130,45 +134,71 @@ def model_kitchen_sink():
     hub = s.rcyl(0.014, 0.03, (tx + 0.025, ty, 0.965), axis="X", seg=10, r=0.003)
     trap = s.tube([(bx, by, 0.72), (bx, by, 0.58), (bx, by + 0.05, 0.5), (bx, by + 0.12, 0.58), (bx, 0.15, 0.6),
                    (bx, 0.295, 0.6)], 0.02, res=1, segments_per=6)                       # the trap behind the doors
-    s.part("Accent", [tub, drain, base, neck, nozzle, lever, hub, trap])
+    s.part("Accent", [tub, drain, strainer, plate, base, neck, nozzle, lever, hub, trap])
     return export("kitchen_sink")
 
 
 def model_stove():
-    """Free-standing cooker 0.6 m: white enamel body on a recessed plinth, a hob with four burners and pan supports, a
-    control strip with four knobs and a clock across the front top edge, an oven door with a window and a bar handle,
-    a storage drawer below."""
-    plinth = s.rbox((0.56, 0.52, 0.07), (0, 0.04, 0.035), r=0.008, seg=1)
-    body = s.rbox((0.6, 0.58, 0.85), (0, 0.02, 0.475), r=0.014, seg=2)
-    hob = s.rbox((0.6, 0.6, 0.028), (0, 0.008, 0.906), r=0.01, seg=2)
-    strip = s.rbox((0.594, 0.03, 0.1), (0, -0.276, 0.835), r=0.01, seg=2)
-    door = s.rbox((0.57, 0.024, 0.56), (0, -0.276, 0.47), r=0.012, seg=2)
-    door = s.boolean(door, s.rbox((0.42, 0.02, 0.26), (0, -0.291, 0.5), r=0.02, seg=2, vertical_only=True),
-                     "DIFFERENCE")
+    """Free-standing cooker 0.6 m: a white enamel body from floor to hob on a dark plinth set 5 cm back, a hob with two
+    cast-iron grates over four burners, a control fascia flush with the door (four skirted knobs and a clock), a 40 mm
+    oven door with a recessed smoked-glass window and a tube handle on standoffs, a storage drawer below.
+    What opens (Items.Storage): the oven door drops down on its bottom edge (BodyFlap0, its glass and handle riding on
+    it: AccentGlassFlap0, AccentHandleFlap0) onto a hollow oven — a dark enamel liner (AccentGlassLiner: the glass's
+    dark ceramic) with pressed shelf runners down its sides, its floor level with the door's bottom (the loot stands
+    there); the storage drawer pulls out (BodyDrawer1: its front and its box, the pull AccentHandleDrawer1)."""
+    front = -0.27                                                        # the body's front face
+    body = s.rbox((0.6, 0.58, 0.83), (0, 0.02, 0.495), r=0.008, seg=2)   # 0.08 … 0.91
+    # the hollows behind the door and the drawer (the door covers the oven's mouth by 5 mm at the bottom, 2 cm elsewhere)
+    ox, oz0, oz1, oy1 = 0.245, 0.24, 0.755, 0.26                         # the oven: half width, floor, roof, back
+    body = s.boolean(body, s.rbox((2 * ox, 0.6, oz1 - oz0), (0, oy1 - 0.3, (oz0 + oz1) / 2), r=0.004, seg=1), "DIFFERENCE")
+    body = s.boolean(body, s.rbox((0.53, 0.6, 0.095), (0, 0.27 - 0.3, 0.1575), r=0.004, seg=1), "DIFFERENCE")
+    s.bevel_edges(body, 0.002, 1, angle=50)
+    hob = s.rbox((0.6, 0.59, 0.02), (0, 0.015, 0.915), r=0.006, seg=2)  # 5 mm proud at the front
+    fascia = s.rbox((0.594, 0.04, 0.1), (0, front - 0.016, 0.85), r=0.006, seg=2)      # flush with the door's face
+    door_face = front - 0.036
+    door = s.rbox((0.59, 0.04, 0.54), (0, front - 0.016, 0.505), r=0.008, seg=2)
+    door = s.boolean(door, s.rbox((0.38, 0.04, 0.22), (0, door_face - 0.005, 0.53), r=0.012, seg=2, vertical_only=True), "DIFFERENCE")
     s.bevel_edges(door, 0.003, 1, angle=50)
-    drawer = s.rbox((0.57, 0.024, 0.13), (0, -0.276, 0.12), r=0.01, seg=2)
-    s.groove(body, "Z", 0.765, 0.008, 0.004)
-    s.part("Body", [plinth, body, hob, strip, door, drawer])
-
+    s.part("BodyFlap0", [door])
+    # the drawer: its front and its box (4 mm into the front's back), behind it the body's lower hollow
+    drawer = [s.rbox((0.59, 0.04, 0.12), (0, front - 0.016, 0.155), r=0.008, seg=2)]
+    drawer += s.tray(-0.258, 0.258, front + 0.0, 0.25, 0.117, 0.08, t=0.01)
+    s.part("BodyDrawer1", drawer)
+    # the oven's liner: dark enamel boards 6 mm thick, 2 mm into the body's walls, open at the front; shelf runners
+    liner = s.cupboard(-ox - 0.002, ox + 0.002, front + 0.006, oy1 + 0.004, oz0 - 0.002, oz1 + 0.002, t=0.006,
+                       back_t=0.006, r=0.001)
+    liner += [s.rbox((0.012, 0.44, 0.008), (sx * (ox - 0.008), -0.02, z), r=0.003, seg=1)
+              for sx in (-1, 1) for z in (0.42, 0.56)]                      # pressed runners: 1 cm proud of the liner
+    s.part("AccentGlassLiner", liner)
+    s.part("Body", [body, hob, fascia])
+    s.part("AccentKick", [s.rbox((0.56, 0.5, 0.084), (0, 0.03, 0.04), r=0.004, seg=1)])    # front 5 cm behind the body's, back 1 cm inside it
+    # the window: smoked glass at the bottom of its 15 mm recess
+    # and the door's inner pane on its back (seen when it is down), 3 mm proud of it, inside the oven's mouth
+    s.part("AccentGlassFlap0", [s.rbox((0.39, 0.006, 0.23), (0, door_face + 0.016, 0.53), r=0.002, seg=1),
+                                s.rbox((0.44, 0.004, 0.38), (0, front + 0.005, 0.5), r=0.002, seg=1)])
+    s.part("AccentHandleFlap0", bar_handle(0, 0.745, door_face, 0.48, axis="X", r=0.01, stand=0.024))   # (within the footprint: Furnisher.Foot)
+    s.part("AccentHandleDrawer1", bar_handle(0, 0.19, door_face, 0.22, axis="X", r=0.008, stand=0.02))
     acc = []
-    glass_frame = frame((0.44, 0.008, 0.28), (0, -0.289, 0.5), 0.025, r=0.004, seg=1)
-    acc.append(glass_frame)
-    acc += bar_handle(0, 0.715, -0.288, 0.48, axis="X", r=0.011)
-    acc += bar_handle(0, 0.16, -0.288, 0.2, axis="X", r=0.008, stand=0.016)
     for x in (-0.235, -0.135, 0.135, 0.235):
-        knob = s.rcyl(0.021, 0.026, (x, -0.297, 0.835), axis="Y", seg=12, r=0.005, bevel_seg=1)
-        mark = s.rbox((0.006, 0.01, 0.026), (x, -0.31, 0.835), r=0.002, seg=1)
-        acc += [knob, mark]
-    for x, y in ((-0.145, -0.135), (0.145, -0.135), (-0.145, 0.15), (0.145, 0.15)):
-        big = 0.06 if y < 0 else 0.075
-        acc.append(s.lathe([(big, 0.917), (big, 0.926), (big * 0.82, 0.93), (big * 0.6, 0.932), (big * 0.6, 0.938),
-                            (0.0, 0.94)], seg=16, loc=(x, y, 0)))
-        for rot in (math.pi / 4, -math.pi / 4):
-            acc.append(s.rbox((2 * big + 0.05, 0.012, 0.012), (x, y, 0.94), r=0.003, seg=1, rot=(0, 0, rot)))
+        skirt = s.rcyl(0.024, 0.006, (x, door_face - 0.002, 0.85), axis="Y", seg=20, r=0.002, bevel_seg=1)
+        knob = s.rcyl(0.019, 0.022, (x, door_face - 0.014, 0.85), axis="Y", seg=16, r=0.005, bevel_seg=2)
+        mark = s.rbox((0.005, 0.004, 0.022), (x, door_face - 0.026, 0.858), r=0.0015, seg=1)
+        acc += [skirt, knob, mark]
     s.part("Accent", acc)
-
-    clock = s.rbox((0.09, 0.01, 0.036), (0, -0.292, 0.835), r=0.003, seg=1)
-    s.part("Eye", [clock])
+    # two cast-iron grates over the burners: bars 10 mm on short feet
+    grate = []
+    for gx in (-0.15, 0.15):
+        for k in range(3):
+            grate.append(s.rbox((0.28, 0.01, 0.012), (gx, -0.12 + k * 0.12, 0.952), r=0.003, seg=1))
+        for xx in (-0.13, 0.13):
+            grate.append(s.rbox((0.01, 0.28, 0.012), (gx + xx, 0.0, 0.952), r=0.003, seg=1))
+        grate += [s.rbox((0.014, 0.014, 0.03), (gx + xx, yy, 0.937), r=0.003, seg=1) for xx in (-0.13, 0.13) for yy in (-0.13, 0.13)]
+    for x, y in ((-0.15, -0.08), (0.15, -0.08), (-0.15, 0.08), (0.15, 0.08)):
+        big = 0.045 if y < 0 else 0.055
+        grate.append(s.lathe([(big, 0.922), (big, 0.93), (big * 0.82, 0.934), (big * 0.6, 0.936), (big * 0.6, 0.942),
+                              (0.0, 0.944)], seg=16, loc=(x, y, 0)))
+    s.part("AccentGrate", grate)
+    s.part("Eye", [s.rbox((0.09, 0.006, 0.034), (0, door_face + 0.001, 0.85), r=0.003, seg=1)])   # the clock
     return export("stove")
 
 
@@ -364,11 +394,11 @@ def model_shower_stall():
 MODELS = {
     "kitchen_sink": model_kitchen_sink,
     "stove": model_stove,
-    "microwave": model_microwave,
-    "wall_cabinet": model_wall_cabinet,
-    "urinal": model_urinal,
-    "mirror_sink": model_mirror_sink,
-    "hand_dryer": model_hand_dryer,
+    # "microwave": now Tools/Blender/home_appliances.py (a designed model, skill designed-model)
+    # "wall_cabinet": now Tools/Blender/wall_units.py (a designed model, skill designed-model)
+    # "urinal": now Tools/Blender/bathrooms.py (a designed model, skill designed-model)
+    # "mirror_sink": now Tools/Blender/wall_units.py (a designed model, skill designed-model)
+    # "hand_dryer": now Tools/Blender/tech_units.py (a designed model, skill designed-model)
     "bench": model_bench,
     "shower_stall": model_shower_stall,
 }

@@ -29,12 +29,16 @@ namespace Stealth.Enemies
         public float MarkedUntil;
         /// <summary>A camera steered from a terminal: its yaw in tenths of a degree; <see cref="Detector.NotSteered"/> = sweeping by itself.</summary>
         public short Aim;
+        /// <summary>The battery's charge left before it goes to its dock, 0..255 (<see cref="BatteryRules.Pack"/>); 255: full, or a kind that never charges.</summary>
+        public byte Charge;
+        /// <summary>Kind-specific point of the world: a tripod's planted foot (<see cref="Detector.Anchor"/>); <see cref="Detector.NoAnchor"/> = none.</summary>
+        public Vector3 Anchor;
 
-        public static DetectorSnapshot Initial => new() { Focus = Detector.Nobody, Variant = -1, Target = Detector.Nobody, Cargo = -1, Aim = Detector.NotSteered };
+        public static DetectorSnapshot Initial => new() { Focus = Detector.Nobody, Variant = -1, Target = Detector.Nobody, Cargo = -1, Aim = Detector.NotSteered, Charge = 255, Anchor = Detector.NoAnchor };
 
         public bool Equals(DetectorSnapshot o) =>
             Awareness == o.Awareness && Focus == o.Focus && Hacked == o.Hacked && Mode == o.Mode && Variant == o.Variant && Target == o.Target
-            && Cargo == o.Cargo && MarkedUntil.Equals(o.MarkedUntil) && Aim == o.Aim;
+            && Cargo == o.Cargo && MarkedUntil.Equals(o.MarkedUntil) && Aim == o.Aim && Charge == o.Charge && Anchor == o.Anchor;
     }
 
     /// <summary>
@@ -85,6 +89,10 @@ namespace Stealth.Enemies
         protected ulong TargetClient => m_State.Target;
 
         public Vector3 Position => Point != null ? Point.position : transform.position + Vector3.up;
+        /// <summary>A servant of the machine (alarms, radio) or a renegade on its own (<see cref="RobotRoster.FactionOf"/>).</summary>
+        public Faction Faction => RobotRoster.FactionOf(Kind);
+        /// <summary>Whose hit this robot's is: a servant's victim is carried to prison, a renegade's is its own business.</summary>
+        public Stealth.Player.DownCause Cause => Faction == Stealth.Level.Faction.Renegade ? Stealth.Player.DownCause.Renegade : Stealth.Player.DownCause.Servant;
         public string DisplayName => RobotInfo.Name(Kind);
         public string SensesDescription => RobotInfo.Senses(Kind);
 
@@ -210,6 +218,28 @@ namespace Stealth.Enemies
             if (m_State.Aim != aim) m_State.Aim = aim;
         }
 
+        /// <summary>No anchor (a kind without one, or not yet sent).</summary>
+        public static readonly Vector3 NoAnchor = new(0f, -10000f, 0f);
+        /// <summary>A tripod's planted foot (every peer; see <see cref="HasAnchor"/>).</summary>
+        public Vector3 Anchor => m_State.Anchor;
+        public bool HasAnchor => m_State.Anchor.y > -9000f;
+
+        /// <summary>Server: the kind's point (a tripod's planted foot).</summary>
+        protected void SetAnchor(Vector3 anchor)
+        {
+            if (m_State.Anchor != anchor) m_State.Anchor = anchor;
+        }
+
+        /// <summary>The battery's charge left before it goes off to charge, 0..1 (every peer; 1 for a kind that never does).</summary>
+        public float Charge => BatteryRules.Unpack(m_State.Charge);
+
+        /// <summary>Server: the battery's charge now (sent in coarse steps).</summary>
+        protected void SetCharge(float share)
+        {
+            byte packed = BatteryRules.Pack(share);
+            if (m_State.Charge != packed) m_State.Charge = packed;
+        }
+
         public static short EncodeCargo(byte shape, byte color) => (short)(shape * 16 + color);
         public static (byte shape, byte color) DecodeCargo(short cargo) => ((byte)(cargo / 16), (byte)(cargo % 16));
 
@@ -291,10 +321,32 @@ namespace Stealth.Enemies
         /// <summary>It hears: its ear lamps glow (yellow when calm).</summary>
         public virtual bool GlowEars => false;
 
+        /// <summary>
+        /// A device that neither sees nor hears still shows its state — armed, hacked, tripped — by a faint line of its
+        /// status colour on its glowing parts (this share of the colour: well under a glow, no light cast); 0 — nothing.
+        /// </summary>
+        public virtual float StateLine => 0f;
+
         protected void RefreshStatus()
         {
-            Status.Apply(IsHacked ? SecurityPalette.Hacked : StatusColor, !IsHacked && AtEase, GlowEyes, GlowEars);
+            var colour = IsHacked ? SecurityPalette.Hacked : StatusColor;
+            Status.Apply(colour, !IsHacked && AtEase, GlowEyes, GlowEars);
+            if (!GlowEyes && !GlowEars && StateLine > 0f) Status.Line(colour, IsHacked ? 0f : StateLine);
+            ShowPower();
             OnStatusChanged();
+        }
+
+        Audio.LoopSound[] m_Loops;
+
+        /// <summary>
+        /// Every peer: hacked — from the terminal, by hand, taken apart with the screwdriver, any way — it is powered down,
+        /// and its own hum (a motor, a brush, a rotor: <see cref="Audio.LoopSound"/>) goes quiet with it; back on, it hums again.
+        /// </summary>
+        void ShowPower()
+        {
+            m_Loops ??= GetComponentsInChildren<Audio.LoopSound>(true);
+            foreach (var loop in m_Loops)
+                if (loop != null) loop.SetActive(!IsHacked);
         }
 
         /// <summary>Extra visuals after the status colour changed (spot lights, beams).</summary>

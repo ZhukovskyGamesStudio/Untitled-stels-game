@@ -11,11 +11,15 @@ namespace Stealth
     public interface IWorldState
     {
         bool IsOpened(int key);
+        /// <summary>Counts every change of what is open (a component can skip its frame while it stays the same).</summary>
+        int OpenedVersion { get; }
         /// <summary>The vault's lock panels the team has solved.</summary>
         int VaultSolved { get; }
         /// <summary>Remote hacks a hacking terminal has left.</summary>
         int TerminalCharges(int terminal);
         LiftState Lift { get; }
+        /// <summary>What has been typed on a code safe's keypad (the safe's index in the house's props).</summary>
+        Items.CodeEntry SafeEntry(int safe);
         /// <summary>The shared clock (server time).</summary>
         double Now { get; }
     }
@@ -40,9 +44,11 @@ namespace Stealth
         sealed class Nothing : IWorldState
         {
             public bool IsOpened(int key) => false;
+            public int OpenedVersion => 0;
             public int VaultSolved => 0;
             public int TerminalCharges(int terminal) => 0;
             public LiftState Lift => LiftState.ParkedAt(0);
+            public Items.CodeEntry SafeEntry(int safe) => default;
             public double Now => Time.timeAsDouble;
         }
     }

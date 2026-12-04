@@ -83,7 +83,10 @@ namespace Stealth.Game
             {
                 byte shape = ItemCatalog.LootShape(rng);
                 byte color = (byte)Mathf.Clamp(s.TreasureColors[rng.Next(s.TreasureColors.Length)], 0, ItemCatalog.Colors.Length - 1);
-                SpawnItemServer(shape, color, l.VaultTreasure[i] + Vector3.up * 0.05f, rng.Next(4) * 90f);
+                float yaw = rng.Next(4) * 90f;
+                // on a shelf: its long side along it (a turn more or less of a half: the same lie)
+                if (i < l.VaultTreasureYaw.Count) yaw = l.VaultTreasureYaw[i] + (yaw >= 180f ? 180f : 0f);
+                SpawnItemServer(shape, color, l.VaultTreasure[i] + Vector3.up * 0.03f, yaw);
             }
         }
 
@@ -120,6 +123,7 @@ namespace Stealth.Game
             if (Phase != RunPhase.Playing || l == null || l.Objective != ObjectiveKind.Vault || door != l.VaultDoor
                 || !IsOpened(OpenKeys.Door(door)) || IsOpened(OpenKeys.Stage(JobStage.VaultOpen))) return;
             m_Opened.Add(OpenKeys.Stage(JobStage.VaultOpen));
+            RaiseDangerServer(DangerEvent.Objective);
             OpenedVersion++;
         }
 
@@ -181,6 +185,7 @@ namespace Stealth.Game
             SetStage(OpenKeys.Stage(JobStage.CageFound), true);
             m_Opened.Add(OpenKeys.CageOpen(prop));
             OpenedVersion++;
+            Camp.PersonRescued();
             var cage = Interactable.All.FirstOrDefault(i => i.Kind == UseKind.Cage && i.Index == prop);
             var at = cage != null ? cage.transform.position + cage.transform.forward * (HouseFeatures.CageSize / 2f + 0.5f) : l.Props[prop].Position;
             byte color = (byte)Mathf.Clamp(Objectives.HostageRewardColor, 0, ItemCatalog.Colors.Length - 1);

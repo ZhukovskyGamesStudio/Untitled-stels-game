@@ -23,9 +23,9 @@ namespace Stealth.UI
 
         public const float IconRange = 25f;
         /// <summary>Where the "+N" of fuel starts, next to the fuel bar.</summary>
-        public const float GainX = 310f, GainY = -36f;
-        /// <summary>How opaque the hint stack is: there, but not calling for attention.</summary>
-        public const float HintAlpha = 0.6f;
+        public const float GainX = 310f, GainY = -47f;
+        /// <summary>How opaque the hint stack is: there, but not calling for attention (its slips are paper: much less and they wash out).</summary>
+        public const float HintAlpha = 0.88f;
 
         [Header("Root")]
         public RectTransform Canvas;
@@ -95,56 +95,72 @@ namespace Stealth.UI
         public Sprite HeartFull, HeartEmpty;
         [Tooltip("The team's hack slots, bottom left: lit = a robot / device is switched off.")]
         public Image[] HackSlots;
+        [Tooltip("The card the hack slots lie on, beside the status card: shown only while there are slots to show (the keyboard in the hand), as wide as they are.")]
+        public RectTransform HackPanel;
+        /// <summary>The hack card's layout: from one slot to the next, and its padding left and right.</summary>
+        public const float HackStep = 28f, HackPad = 8f;
         [Tooltip("Tired arms: this player has swung a hammer in this house (it cannot again; a teammate can).")]
         public Image TiredArms;
         [Header("The house's clock")]
-        [Tooltip("Its panel: tinted from calm blue to red as extra robots come.")]
+        [Tooltip("Its time card: from plain paper through the pink copy to a reddish sheet as extra robots come.")]
         public Image ClockPanel;
+        [Tooltip("A small tab on the clock's card in the colour of the danger zone the player stands in (green, yellow, red).")]
+        public Image ZoneTab;
         public Text ClockTime, ClockNext, ClockCount;
+        [Tooltip("The frame rate and the frame's time (Settings: show FPS), top middle")]
+        public Text FpsLabel;
         [Tooltip("From the last extra robot to the next.")]
         public BarView ClockBar;
+        [Tooltip("The clock bar's scale: ticks laid over it (HouseClockRules.Ticks), the unused ones hidden.")]
+        public RectTransform[] ClockTicks;
+        readonly List<float> m_Ticks = new();
         [Header("The team comes up into the house")]
         public CanvasGroup EntryBanner;
         public Text EntryTitle, EntrySub;
         [Header("The drive: the last house's titles")]
-        public GameObject StatsPanel;
-        public Text StatsHeader;
-        public StatsRowView[] StatsRows;
+        [Tooltip("The last house's report on the drive: a world-space sheet outside the car, before its windscreen (prefab UI/DriveReport)")]
+        public DriveReportView DriveReportPrefab;
+        DriveReportView m_Report;
         [Tooltip("A free hack slot: the bolt.")]
         public Sprite HackFree;
         [Tooltip("A taken hack slot: the picture of what is switched off (indexed by RobotKind).")]
         public Sprite[] HackKindIcons;
 
         [Header("Panels")]
+        [Tooltip("The top-left column (the house's card, the clock, the tasks): slides in from the left while TAB is held (TabPanelRules).")]
+        public RectTransform TopLeftColumn;
+        float m_TopLeftShown, m_TopLeftX = float.NaN;
         public Text HouseLabel;
         public Text QuotaLabel;
         public BarView QuotaBar;
+        [Tooltip("A tick on the fuel bar (a template, off): one at what each way on costs.")]
+        public Image FuelTick;
         public RectTransform GainRect;
         public Text GainLabel;
-        [Tooltip("The house's tasks and how far along they are, under the fuel bar.")]
-        public Text ObjectiveLabel;
-        [Tooltip("Sitting at a security terminal: what is on the screen.")]
-        public Text TerminalLabel;
-        [Tooltip("The hacking terminal: a list of every robot and device but the cameras (no view through them).")]
-        public GameObject HackList;
-        public Text HackTitle;
-        public RectTransform HackRows;
-        [Tooltip("A hidden row copied for each line of the list.")]
-        public HackRowView HackRowTemplate;
-        [Tooltip("The kinds' pictures (robot_*), one per RobotKind.")]
-        public Sprite[] HackKindPictures;
-        UiPool<HackRowView> m_HackRows;
+        [Tooltip("The house's tasks on a sticky note under the house's card (hidden when there are none).")]
+        public GameObject ObjectiveNote;
+        [Tooltip("Where the task lines go (the note itself: it grows with them).")]
+        public RectTransform TaskRows;
+        public TaskRowView TaskRowPrefab;
+        UiPool<TaskRowView> m_TaskRows;
+        [Tooltip("The camp chief's errand on a note of its own under the tasks (hidden when there is none).")]
+        public GameObject ErrandNote;
+        public TaskRowView ErrandRow;
+        int m_ErrandShown = -1, m_ErrandShownTarget, m_ErrandDone = -1;
+        float m_NewsUntil = -1f;
+        [Tooltip("The roster card top right (hidden while playing alone).")]
         public RectTransform TeamList;
-        public Text TeamRowPrefab;
+        public TeamRowView TeamRowPrefab;
         public CanvasGroup Banner;
         public RectTransform BannerRect;
         public Text BannerLabel;
         public GameObject RunOver;
         public Text RunOverTotal;
-        public Text RunOverRestart;
+        [Tooltip("The button 'back to camp' on the run-over sheet (any player takes the team back to the camp for a new run; the cursor is free while the run is over).")]
+        public Button RunOverToCamp;
 
         [Header("Map and callouts")]
-        [Tooltip("The map terminal's map: the whole building, a floor at a time, north-up (the HUD has no map of its own).")]
+        [Tooltip("The whole building's map on the screen, north-up — only for the test hook (a map terminal shows its floors on its monitors: TerminalScreens).")]
         public MapView BigMap;
         [Tooltip("The tablet's screen (world-space canvas, laid on the screen of the tablet in the hand): its minimap of what the team has seen.")]
         public RectTransform TabletScreen;
@@ -155,8 +171,8 @@ namespace Stealth.UI
         public RectTransform CalloutLayer;
         public CalloutMarkerView CalloutPrefab;
 
-        static readonly Color[] NoiseColors = { new(1f, 1f, 1f, 0.45f), new(0.6f, 0.9f, 1f), new(1f, 0.85f, 0.35f), new(1f, 0.35f, 0.25f) };
-        static readonly Color QuotaGreen = new(0.45f, 1f, 0.5f);
+        // The status card's icons are outlined pictures on paper: their fill is the colour (a pale one is "nothing").
+        static readonly Color[] NoiseColors = { UiPalette.PaperShade, UiPalette.NoteBlue, UiPalette.MarkOrange, UiPalette.Danger };
 
         readonly BannerQueue m_Banners = new();
         readonly GainTracker m_Gain = new();
@@ -165,11 +181,10 @@ namespace Stealth.UI
         UiPool<ArcView> m_Arcs;
         UiPool<SuspicionMarkerView> m_Icons;
         UiPool<TeamMarkerView> m_Markers;
-        UiPool<Text> m_TeamRows;
+        UiPool<TeamRowView> m_TeamRows;
         UiPool<CalloutMarkerView> m_Callouts;
         UiPool<HintView> m_HintRows;
         bool m_ForceMap;
-        int m_KeysVersion = -1;
         GameManager m_Subscribed;
 
         /// <summary>The hint lines of this frame, joined (logs of the autopilot).</summary>
@@ -187,9 +202,11 @@ namespace Stealth.UI
             m_Arcs = new UiPool<ArcView>(ArcPrefab, ArcLayer);
             m_Icons = new UiPool<SuspicionMarkerView>(SuspicionPrefab, IconLayer);
             m_Markers = new UiPool<TeamMarkerView>(TeamMarkerPrefab, MarkerLayer);
-            m_TeamRows = new UiPool<Text>(TeamRowPrefab, TeamList);
+            m_TeamRows = new UiPool<TeamRowView>(TeamRowPrefab, TeamList);
+            m_TaskRows = new UiPool<TaskRowView>(TaskRowPrefab, TaskRows);
             m_Callouts = new UiPool<CalloutMarkerView>(CalloutPrefab, CalloutLayer);
             m_HintRows = new UiPool<HintView>(HintPrefab, HintStack);
+            if (RunOverToCamp != null) RunOverToCamp.onClick.AddListener(() => GameManager.Instance?.RequestRestart());
             // the tablet's screen lives in the world (on the tablet in the hand), not under the HUD's overlay canvas
             if (TabletScreen != null)
             {
@@ -209,14 +226,6 @@ namespace Stealth.UI
 
         public void ShowBanner(string text) => m_Banners.Push(text);
 
-        /// <summary>Seconds the style banner stays (a new F8 replaces it at once).</summary>
-        const float StyleBannerTime = 1.6f;
-
-        void ShowStyleBanner(string text) => m_Banners.Push(text, "style", Time.time, StyleBannerTime);
-
-        void OnEnable() => GameManager.StyleAnnounced += ShowStyleBanner;
-        void OnDisable() => GameManager.StyleAnnounced -= ShowStyleBanner;
-
         // ------------------------------------------------------------------ frame
 
         void Update()
@@ -228,6 +237,7 @@ namespace Stealth.UI
                 if (gm != null) gm.OnBanner += ShowBanner;
                 m_Subscribed = gm;
             }
+            ShowFps();
             var me = PlayerController.Local;
             bool active = gm != null && me != null;
             if (gm != null) ShowLoadingFade(gm, me); // black from the first frame of a session until the player stands in place
@@ -240,29 +250,41 @@ namespace Stealth.UI
             m_Banners.Update(now);
             m_Gain.Observe(gm.Collected, now);
             bool driveScene = gm.DriveUntil > 0; // the drive on to the next house speaks for itself
-            bool hideHud = driveScene || gm.Picking; // (the start screen has its own)
+            bool hideHud = driveScene || me != null && me.Choosing; // (the start screen has its own)
             if (ContentGroup != null) ContentGroup.alpha = Mathf.MoveTowards(ContentGroup.alpha, hideHud ? 0f : 1f, Time.deltaTime * 2.5f);
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.ContextHints");
             var context = BuildContext(gm, me);
             CurrentReticle = driveScene ? Reticle.Hidden : ReticleRules.Choose(context);
             HintRules.Collect(context, m_Hints);
+            UnityEngine.Profiling.Profiler.EndSample();
             if (driveScene) m_Hints.Clear();
             CurrentPrompt = m_Hints.Count > 0 ? new Prompt(1, "", string.Join(" · ", m_Hints)) : default;
 
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.Overlays");
             ShowOverlays(gm, me, now);
             ShowHatch(gm, me);
             ShowRouteCountdown(gm);
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.DetectionIcons");
             ShowDetection(me, now);
             ShowRobotIcons(me);
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.ReticleBars");
             ShowReticle();
             ShowHints();
             ShowStamina(me);
             ShowNoise(me, now);
             ShowVisibility(me, now);
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.QuotaHealthSlots");
             ShowQuota(gm, now);
             ShowHatchMarker(gm, me);
             ShowHealth(me);
-            ShowHackSlots(gm);
+            ShowHackSlots(gm, me);
+            ShowTopLeft(gm, me);
+            UnityEngine.Profiling.Profiler.EndSample();
             if (TiredArms != null) Ui.Show(TiredArms, me.TiredArms && !me.Downed && gm.Phase == RunPhase.Playing);
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.ClockTeamMaps");
             ShowHouseClock(gm);
             ShowEntryBanner(gm);
             ShowHouseStats(gm);
@@ -270,41 +292,109 @@ namespace Stealth.UI
             ShowCallouts(gm, me, now);
             ShowMaps(gm, me);
             ShowBannerLine(now);
+            UnityEngine.Profiling.Profiler.EndSample();
             Ui.Show(RunOver, gm.Phase == RunPhase.Failed);
             if (gm.Phase == RunPhase.Failed) RunOverTotal.text = Loc.F("hud.run_total", gm.RunTotal);
-            NameTheKeys();
         }
 
         // ------------------------------------------------------------------ the house's clock, its first moment, its titles
 
         /// <summary>
-        /// The house's clock, top middle: it counts up from when the team came up into the house, shows when the next
-        /// extra robot comes (not a countdown: the clock's second it comes at) with a bar to it, and gets redder with every
-        /// robot that has come (<see cref="HouseClockRules"/>).
+        /// The house's clock, a time card under the house's card: it counts up from when the team came up into the house,
+        /// shows when the next extra robot comes (not a countdown: the clock's second it comes at) with a bar to it, and the
+        /// card gets redder with every robot that has come (<see cref="HouseClockRules.Heat"/>, <see cref="UiPalette.HeatPaper"/>).
         /// </summary>
+        readonly FrameMeter m_Frames = new();
+
+        /// <summary>The frame rate and the frame's time, if the player asked for them: a fresh pair twice a second.</summary>
+        void ShowFps()
+        {
+            if (FpsLabel == null) return;
+            bool on = GameSettings.ShowFps;
+            Ui.Show(FpsLabel, on);
+            if (!on) { m_Frames.Reset(); return; }
+            if (!m_Frames.Add(Time.unscaledDeltaTime)) return;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            FpsLabel.text = Loc.F("hud.fps", m_Frames.Fps.ToString("0", inv), m_Frames.Milliseconds.ToString("0.0", inv));
+        }
+
         void ShowHouseClock(GameManager gm)
         {
             if (ClockPanel == null) return;
             bool on = gm.Phase == RunPhase.Playing && gm.HouseClockAt > 0;
             Ui.Show(ClockPanel, on);
             if (!on) return;
-            var r = Tuning.Run.Rules;
             float t = gm.HouseClock;
-            float next = HouseClockRules.NextAt(t, r.ReinforceFirst, r.ReinforceSecond, r.ReinforceEvery);
-            float prev = HouseClockRules.PreviousAt(t, r.ReinforceFirst, r.ReinforceSecond, r.ReinforceEvery);
-            int came = RobotRoster.ReinforcementsDue(t, r.ReinforceFirst, r.ReinforceSecond, r.ReinforceEvery);
-            var color = HouseClockRules.ColorOf(HouseClockRules.Heat(came));
-            color.a = 0.82f;
+            var clock = Tuning.Run.Rules.ReinforcementsFor(FloorArea());
+            float next = clock.NextAt(t), prev = clock.PreviousAt(t);
+            int came = clock.Due(t);
+            var color = UiPalette.HeatPaper(HouseClockRules.Heat(came));
             if (ClockPanel.color != color) ClockPanel.color = color;
-            string time = HouseClockRules.Format(t), at = HouseClockRules.Format(next);
+            string time = HouseClockRules.Format(t), at = next < 0f ? "" : HouseClockRules.Format(next); // (no more of them: nothing)
             if (ClockTime.text != time) ClockTime.text = time;
             if (ClockNext.text != at) ClockNext.text = at;
-            if (ClockBar != null) ClockBar.Set(Mathf.InverseLerp(prev, next, t), new Color(1f, 1f, 1f, 0.9f));
+            if (ClockBar != null) ClockBar.Set(next < 0f ? 1f : Mathf.InverseLerp(prev, next, t), came > 0 ? UiPalette.Stamp.A(0.75f) : UiPalette.MarkPink);
+            if (ClockTicks != null)
+            {
+                HouseClockRules.Ticks(prev, next, ClockTicks.Length, m_Ticks);
+                for (int i = 0; i < ClockTicks.Length; i++)
+                {
+                    var tick = ClockTicks[i];
+                    bool shown = i < m_Ticks.Count;
+                    Ui.Show(tick, shown);
+                    if (!shown) continue;
+                    var anchor = new Vector2(m_Ticks[i], tick.anchorMin.y);
+                    if (tick.anchorMin != anchor) { tick.anchorMin = anchor; tick.anchorMax = new Vector2(m_Ticks[i], tick.anchorMax.y); }
+                }
+            }
+            if (ZoneTab != null)
+            {
+                var me = PlayerController.Local;
+                var layout = Stealth.Level.ActiveLevel.Layout;
+                bool inHouse = me != null && layout != null && layout.Zones != null && layout.RoomAt(me.transform.position + Vector3.up * 0.3f) != null;
+                Ui.Show(ZoneTab, inHouse);
+                if (inHouse)
+                {
+                    var zone = HudRules.ZoneColor(layout.ZoneAt(me.transform.position));
+                    if (ZoneTab.color != zone) ZoneTab.color = zone;
+                }
+            }
             if (ClockCount != null)
             {
                 string n = came > 0 ? "+" + came : "";
                 if (ClockCount.text != n) ClockCount.text = n;
             }
+        }
+
+        /// <summary>
+        /// The top-left column slides in from the left while TAB is held or the crosshair is on the car's shredder, and back
+        /// out after (<see cref="TabPanelRules"/>); hidden, it is off the screen's edge and switched off.
+        /// </summary>
+        void ShowTopLeft(GameManager gm, PlayerController me)
+        {
+            if (TopLeftColumn == null) return;
+            if (float.IsNaN(m_TopLeftX)) m_TopLeftX = TopLeftColumn.anchoredPosition.x; // (where the builder put it: out)
+            bool open = TabPanelRules.Open(Controls.Held(GameAction.Hands) || DevFlags.ForceHandsMode, GameMenu.IsOpen || CheatPanel.IsOpen,
+                me != null && me.Choosing, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed, me != null && me.UseTarget is Stealth.Vehicles.CarHopper,
+                Time.unscaledTime < m_NewsUntil || gm.InCamp); // (in the camp the cards stay out: its name, the chief's errand)
+            m_TopLeftShown = TabPanelRules.Step(m_TopLeftShown, open, Time.unscaledDeltaTime);
+            float hidden = -(TopLeftColumn.rect.width + 24f); // past the edge, the zone tab and the shadows too
+            var p = TopLeftColumn.anchoredPosition;
+            float x = TabPanelRules.X(m_TopLeftShown, hidden, m_TopLeftX);
+            if (!Mathf.Approximately(p.x, x)) TopLeftColumn.anchoredPosition = new Vector2(x, p.y);
+            Ui.Show(TopLeftColumn, m_TopLeftShown > 0f);
+        }
+
+        LevelLayout m_AreaOf;
+        float m_Area;
+
+        /// <summary>The house's floor area (its rooms are summed once per house).</summary>
+        float FloorArea()
+        {
+            var l = ActiveLevel.Layout;
+            if (l == null) return 0f;
+            if (m_AreaOf != l) (m_AreaOf, m_Area) = (l, l.FloorArea);
+            return m_Area;
         }
 
         double m_ClockSeen = -1;
@@ -334,38 +424,43 @@ namespace Stealth.UI
             EntryTitle.rectTransform.localScale = Vector3.one * (1f + 0.08f * Mathf.Exp(-age * 4f));
         }
 
-        /// <summary>The drive to the next house: who did what in the last one, and everyone's title.</summary>
+        /// <summary>
+        /// The drive to the next house: who did what in the last one, and everyone's title — on a sheet lying on the car's
+        /// windscreen from outside (the same for the whole team, in the world), not on each player's screen.
+        /// </summary>
         void ShowHouseStats(GameManager gm)
         {
-            if (StatsPanel == null) return;
-            bool on = gm.DriveUntil > 0 && gm.LastTitles.Count > 0 && gm.LastTitlesAt >= 0f && Time.time - gm.LastTitlesAt < 240f;
-            Ui.Show(StatsPanel, on);
-            if (!on || StatsRows == null) return;
-            Ui.Set(StatsHeader, Loc.F("stats.header", gm.LastTitlesHouse), Color.white);
-            for (int i = 0; i < StatsRows.Length; i++)
+            if (DriveReportPrefab == null) return;
+            var car = Vehicles.Car.Active;
+            bool on = car != null && gm.DriveUntil > 0 && gm.LastTitles.Count > 0 && gm.LastTitlesAt >= 0f && Time.time - gm.LastTitlesAt < 240f;
+            if (!on && m_Report == null) return;
+            if (m_Report == null) m_Report = Instantiate(DriveReportPrefab);
+            Ui.Show(m_Report.Panel, on);
+            if (!on) return;
+            // before the windscreen from outside, its lower edge a few centimetres off the glass: read through it from every seat (with the body: it sways on the road)
+            var body = car.Body != null ? car.Body : car.transform;
+            var (at, turn) = DriveReportView.Pose(m_Report.Windscreen, m_Report.Lean, m_Report.Tilt, m_Report.Gap, m_Report.Height);
+            m_Report.transform.SetPositionAndRotation(body.TransformPoint(at), body.rotation * turn);
+            var sheet = (RectTransform)m_Report.transform;
+            if (sheet.rect.height > 0f) sheet.localScale = Vector3.one * (m_Report.Height / sheet.rect.height);
+            var rows = m_Report.Rows;
+            if (rows == null) return;
+            Ui.Set(m_Report.Header, Loc.F("stats.header", gm.LastTitlesHouse), UiPalette.Ink);
+            for (int i = 0; i < rows.Length; i++)
             {
-                var row = StatsRows[i];
+                var row = rows[i];
                 bool shown = i < gm.LastTitles.Count;
                 Ui.Show(row, shown);
                 if (!shown) continue;
                 var t = gm.LastTitles[i];
                 var who = PlayerController.Find(t.Player);
                 var team = PlayerLooks.TeamColor(PlayerLooks.SlotOf(t.Player));
-                Ui.Set(row.Name, who != null ? who.Nick : "—", team);
-                Ui.Set(row.Title, Loc.T(HouseStats.TitleKey(t.Kind)), new Color(1f, 0.84f, 0.35f));
-                Ui.Set(row.Did, t.Kind == StatKind.None ? Loc.T(HouseStats.DidKey(t.Kind)) : string.Format(Loc.Plural(HouseStats.DidKey(t.Kind), Mathf.RoundToInt(t.Value)), Mathf.RoundToInt(t.Value)), new Color(1f, 1f, 1f, 0.85f));
-                Ui.Set(row.Numbers, Loc.F("stats.numbers", t.Fuel, t.Downs, t.Revives, t.Metres), new Color(1f, 1f, 1f, 0.6f));
+                Ui.Set(row.Name, who != null ? who.Nick : "—", UiPalette.InkOf(team));
+                Ui.Set(row.Title, Loc.T(HouseStats.TitleKey(t.Kind)), UiPalette.Pen);
+                Ui.Set(row.Did, t.Kind == StatKind.None ? Loc.T(HouseStats.DidKey(t.Kind)) : string.Format(Loc.Plural(HouseStats.DidKey(t.Kind), Mathf.RoundToInt(t.Value)), Mathf.RoundToInt(t.Value)), UiPalette.InkSoft);
+                Ui.Set(row.Numbers, Loc.F("stats.numbers", t.Fuel, t.Downs, t.Revives, t.Metres), UiPalette.InkFaint);
                 if (row.Bar != null) row.Bar.color = team;
             }
-        }
-
-        /// <summary>Texts that name keys follow the rebinds and the language.</summary>
-        void NameTheKeys()
-        {
-            int version = Controls.Version * 1000 + Loc.Version;
-            if (m_KeysVersion == version) return;
-            m_KeysVersion = version;
-            RunOverRestart.text = Loc.F("hud.restart", Controls.Label(GameAction.Restart));
         }
 
         float m_Fade = 1f, m_LoadingSince = -1f;
@@ -445,12 +540,11 @@ namespace Stealth.UI
         /// <summary>Test hook: show the whole-house map as if sitting at a map terminal (on the player's floor).</summary>
         public void SetBigMap(bool open) => m_ForceMap = open;
 
-        /// <summary>Sitting at a map terminal (or the test hook): the whole building, the floor the player flips to.</summary>
+        /// <summary>The test hook's whole-house map on the screen (a map terminal shows its floors on its own monitors: <see cref="TerminalScreens"/>).</summary>
         bool MapOpen(GameManager gm, PlayerController me)
         {
             if (GameMenu.IsOpen || gm.Exploration == null) return false;
-            var t = me.UsingTerminal;
-            return m_ForceMap || (t != null && t.Kind == TerminalKind.Map);
+            return m_ForceMap;
         }
 
         void ShowMaps(GameManager gm, PlayerController me)
@@ -459,10 +553,9 @@ namespace Stealth.UI
             bool open = MapOpen(gm, me);
             Ui.Show(BigMap, open);
             if (!open) return;
-            // the map terminal shows the whole house and everything in it
+            // the whole house and everything in it, on the player's floor
             BigMap.WholeHouse = true;
-            var t = me.UsingTerminal;
-            BigMap.ViewFloor = t != null && t.Kind == TerminalKind.Map ? me.TerminalFloor : -1;
+            BigMap.ViewFloor = -1;
             BigMap.Refresh(gm, me);
         }
 
@@ -511,7 +604,7 @@ namespace Stealth.UI
                 if (!marked || cam == null) continue;
                 var top = d.Position + Vector3.up * 0.7f;
                 float left = d.MarkedUntil - Session.ServerTimeF;
-                var red = new Color(1f, 0.25f, 0.18f, left < 2f ? 0.5f + 0.5f * Mathf.Sin(now * 14f) : 1f);
+                var red = UiPalette.Danger.A(left < 2f ? 0.5f + 0.5f * Mathf.Sin(now * 14f) : 1f);
                 Callout(cam, size, top, red, Loc.F("hud.metres", Vector3.Distance(me.transform.position, d.Position)), false, 0f);
             }
             // marked things: lit through walls (their layer) and a yellow-green marker over each
@@ -522,7 +615,7 @@ namespace Stealth.UI
                 s_ThingMarks.Add(p.Position);
                 if (cam == null) continue;
                 float left = p.Until - now;
-                var green = new Color(0.8f, 1f, 0.25f, left < 2f ? 0.5f + 0.5f * Mathf.Sin(now * 14f) : 1f);
+                var green = UiPalette.MarkYellow.A(left < 2f ? 0.5f + 0.5f * Mathf.Sin(now * 14f) : 1f);
                 Callout(cam, size, p.Position + Vector3.up * 0.35f, green, Loc.F("hud.metres", Vector3.Distance(me.transform.position, p.Position)), p.Age(now) < 0.6f, p.Age(now));
             }
             MarkedThings.Show(s_ThingMarks);
@@ -559,7 +652,7 @@ namespace Stealth.UI
             Ui.Set(m.Label, label, new Color(color.r, color.g, color.b, color.a * (clamped ? 0.8f : 1f)));
         }
 
-        /// <summary>The hint of the hand key: switch the flashlight, or put the battery in a flashlight.</summary>
+        /// <summary>The hint of the hand key (R: whatever the hand holds is used by it): switch the flashlight, put the battery in a flashlight, set off the stunner…</summary>
         static string HandUse(PlayerController me, PlayerInventory inventory)
         {
             int hand = inventory.HandIndex();
@@ -575,18 +668,21 @@ namespace Stealth.UI
             if (e.Shape is ItemCatalog.Tablet or ItemCatalog.ProTablet) return Loc.T("hint.tablet");
             if (e.Shape == ItemCatalog.Hammer) return me.TiredArms ? null : Loc.T("hint.hammer");
             if (e.Shape == ItemCatalog.RoboSensor) return Loc.T("hint.robosensor");
+            if (e.Shape == ItemCatalog.Stun) return Loc.T("hint.stun");
             return null;
         }
 
         PromptContext BuildContext(GameManager gm, PlayerController me)
         {
             var hover = InventoryUI.Instance != null ? InventoryUI.Instance.Hover : null;
-            var inventory = me.GetComponent<PlayerInventory>();
+            var inventory = me.Inventory;
             var terminal = me.UsingTerminal;
             var view = me.TerminalView;
             return new PromptContext
             {
                 Downed = me.Downed,
+                Netted = me.Netted && !me.Downed,
+                StruggleProgress = me.StruggleShare,
                 Hp = me.Hp,
                 CanGetUp = me.CanGetUp,
                 Watching = me.Watching != null,
@@ -595,18 +691,21 @@ namespace Stealth.UI
                 CanRevive = me.ReviveTarget != null,
                 ReviveProgress = me.ReviveShare,
                 CanHack = me.HackTarget != null,
-                SearchOnly = me.HackTarget is RobotController && !me.HoldsKeyboard,
+                SearchOnly = me.HackTarget is RobotController && !me.CanHackByHand && me.HackTarget.Cargo >= 0,
+                TakeCargo = me.TakesCargo,
                 Unscrew = me.Unscrewing,
+                NeedsKeyboard = me.HackNeedsKeyboard,
                 HackProgress = me.HackShare,
                 Playing = gm.Phase == RunPhase.Playing,
                 NearExit = Hatch.IndexNear(me.transform.position) == 1,
                 NearTrade = gm.CanTradeAt(me.transform.position),
                 InHatch = me.InHatch,
                 LockedDoor = me.DoorTarget != null,
+                LockedByUnit = me.DoorTarget != null && me.DoorTarget.Lock == LockKind.Electronic,
                 DoorProgress = me.DoorShare,
                 SafeNear = me.SafeTarget != null && me.Cracking == null,
                 Storage = me.StorageTarget != null
-                    ? Loc.T((me.StorageTarget.Drawers ? "hint.drawer." : "hint.locker.") + (me.StorageTarget.IsOpen(me.StoragePart) ? "close" : "open"))
+                    ? Loc.T((me.StorageTarget.IsDrawer(me.StoragePart) ? "hint.drawer." : "hint.locker.") + (me.StorageTarget.IsOpen(me.StoragePart) ? "close" : "open"))
                     : null,
                 Cracking = me.Cracking != null || me.AtConsole != null,
                 NearTerminal = me.TerminalTarget != null && terminal == null,
@@ -622,7 +721,6 @@ namespace Stealth.UI
                 UseProgress = me.UseProgress,
                 Driving = me.SeatIndex == 0,
                 Passenger = me.SeatIndex > 0,
-                HasStun = inventory.Holds(ItemCatalog.Stun),
                 HandUse = HandUse(me, inventory),
                 HoverItem = hover != null,
                 BigMap = MapOpen(gm, me),
@@ -649,7 +747,7 @@ namespace Stealth.UI
             if (arcAlpha > 0f && me.Camera != null)
             {
                 var cam = me.Camera.transform;
-                HitArc.Set(UiMath.ScreenAngle(cam.position, cam.forward, cam.position + m_Hit.Direction), 120f, new Color(1f, 0.15f, 0.1f, arcAlpha));
+                HitArc.Set(UiMath.ScreenAngle(cam.position, cam.forward, cam.position + m_Hit.Direction), 120f, UiPalette.Danger.A(arcAlpha));
             }
 
             // The coffee: running, streaks rush past the edges of the view (the motor widens the view too)
@@ -691,7 +789,7 @@ namespace Stealth.UI
             Ui.Show(DownedTint, down);
             // Lying with health left needs no words (the hint names the key to get up); out cold — whose eyes these are.
             string downed = !down || gm.Phase != RunPhase.Playing || me.Hp > 0 ? null
-                : me.Watching != null ? me.Watching.Nick : Loc.T("hud.out_cold");
+                : me.Watching != null ? me.Watching.Nick : Loc.T(DownedRules.Key(me.Captive, PlayerController.All.Count <= 1));
             Ui.Show(DownedText, downed != null);
             if (downed != null && DownedText.text != downed) DownedText.text = downed;
 
@@ -700,7 +798,7 @@ namespace Stealth.UI
             Ui.Show(AlarmFrame, alarm);
             if (!alarm) return;
             float left = (float)(gm.AlarmUntil - Session.ServerTime);
-            var red = new Color(1f, 0.15f, 0.1f, 0.35f + 0.25f * Mathf.Sin(now * 7f));
+            var red = UiPalette.Danger.A(0.35f + 0.25f * Mathf.Sin(now * 7f));
             foreach (var e in AlarmEdges) e.color = red;
             AlarmLabel.text = Loc.F("hud.alarm", Mathf.Max(0, Mathf.CeilToInt(left)));
         }
@@ -727,8 +825,8 @@ namespace Stealth.UI
                     if (Mathf.Abs(to.y) > 2.5f || new Vector2(to.x, to.z).magnitude > DetectionArcRange) continue;
                     bool detected = a >= 0.99f;
                     var color = detected
-                        ? new Color(1f, 0.12f, 0.08f, 0.75f + 0.25f * Mathf.Sin(now * 12f))
-                        : Color.Lerp(new Color(1f, 0.95f, 0.4f, 0.35f), new Color(1f, 0.55f, 0.1f, 0.95f), a);
+                        ? UiPalette.Danger.A(0.75f + 0.25f * Mathf.Sin(now * 12f))
+                        : Color.Lerp(UiPalette.MarkYellow.A(0.35f), UiPalette.MarkOrange.A(0.95f), a);
                     m_Arcs.Next().Set(UiMath.ScreenAngle(cam.position, cam.forward, d.Position), 70f + (1f - a) * 25f, color);
                 }
             }
@@ -764,9 +862,9 @@ namespace Stealth.UI
                     var (text, color) = icon switch
                     {
                         0 => (null, Color.clear),
-                        1 => ("?", new Color(1f, 0.9f, 0.3f)),
-                        2 => ("?", new Color(1f, 0.55f, 0.15f)),
-                        _ => ("!", new Color(1f, 0.15f, 0.1f)),
+                        1 => ("?", UiPalette.Caution),
+                        2 => ("?", UiPalette.MarkOrange),
+                        _ => ("!", UiPalette.Danger),
                     };
                     bool detected = mine >= 0.99f;
                     m_Icons.Next().Show(Ui.FromViewport(vp, size), Mathf.Lerp(1.15f, 0.7f, dist / IconRange), bar, mine,
@@ -789,7 +887,7 @@ namespace Stealth.UI
             if (ReticleGlyph.sprite != sprite) ReticleGlyph.sprite = sprite;
             float size = dot ? 5f : 30f;
             if (!Mathf.Approximately(ReticleGlyph.rectTransform.sizeDelta.x, size)) ReticleGlyph.rectTransform.sizeDelta = new Vector2(size, size);
-            var color = dot ? new Color(1f, 1f, 1f, 0.8f) : r.Available ? new Color(1f, 1f, 1f, 0.92f) : new Color(1f, 1f, 1f, 0.38f);
+            var color = dot ? UiPalette.OnWorld.A(0.85f) : r.Available ? UiPalette.OnWorld : UiPalette.OnWorld.A(0.4f);
             if (ReticleGlyph.color != color) ReticleGlyph.color = color;
             if (r.Progress > 0f) ReticleRing.fillAmount = Mathf.Clamp01(r.Progress);
         }
@@ -806,7 +904,7 @@ namespace Stealth.UI
             var stamina = me.Motor.Stamina;
             bool visible = stamina.Value < 0.999f && !me.Downed;
             Ui.Show(Stamina, visible);
-            if (visible) Stamina.Set(stamina.Value, stamina.Exhausted ? new Color(1f, 0.35f, 0.25f, 0.9f) : new Color(1f, 1f, 1f, 0.75f));
+            if (visible) Stamina.Set(stamina.Value, stamina.Exhausted ? UiPalette.Danger.A(0.9f) : UiPalette.OnWorld.A(0.8f));
         }
 
         float m_NextLight, m_Visibility;
@@ -826,7 +924,8 @@ namespace Stealth.UI
             }
             int frame = Mathf.Clamp(Mathf.RoundToInt(m_Visibility * (EyeSprites.Length - 1)), 0, EyeSprites.Length - 1);
             if (Eye.sprite != EyeSprites[frame]) Eye.sprite = EyeSprites[frame];
-            var color = Color.Lerp(new Color(0.75f, 0.8f, 0.9f, 0.6f), new Color(1f, 0.92f, 0.6f, 1f), m_Visibility);
+            // a pale eye in the dark, a highlighter-yellow one in full light (the picture itself opens too)
+            var color = Color.Lerp(UiPalette.PaperShade, UiPalette.MarkYellow, m_Visibility);
             if (Eye.color != color) Eye.color = color;
         }
 
@@ -841,7 +940,7 @@ namespace Stealth.UI
             int level = fresh ? UiMath.NoiseBars(me.LastNoiseRadius) : 0;
             if (Speaker.sprite != SpeakerSprites[level]) Speaker.sprite = SpeakerSprites[level];
             var color = NoiseColors[level];
-            if (level > 0) color.a = Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(1f - age / 0.9f));
+            if (level > 0) color = Color.Lerp(UiPalette.PaperShade, color, Mathf.Lerp(0.5f, 1f, Mathf.Clamp01(1f - age / 0.9f))); // fading on paper: towards the pale fill, not see-through
             if (Speaker.color != color) Speaker.color = color;
         }
 
@@ -852,119 +951,123 @@ namespace Stealth.UI
             if (gm.Level.Index < 0)
             {
                 // the start of the run: the car comes with a full tank and the first drive costs nothing — no quota yet
-                if (HouseLabel.text != Loc.T("hud.sewer")) HouseLabel.text = Loc.T("hud.sewer");
+                string where = Loc.T(gm.InCamp ? "hud.camp" : "hud.sewer");
+                if (HouseLabel.text != where) HouseLabel.text = where;
+                m_TitleKey = int.MinValue; // (the house title is written again when it comes back)
                 Ui.Show(QuotaLabel, false);
-                QuotaBar.Set(1f, new Color(0.3f, 0.9f, 0.4f));
+                QuotaBar.Set(1f, UiPalette.MarkGreen);
+                m_FuelTicks.Clear();
+                ShowFuelTicks();
                 Ui.Show(GainLabel, false);
                 ShowObjective(gm);
-                ShowTerminal(PlayerController.Local);
                 return;
             }
             Ui.Show(QuotaLabel, true);
             var layout = ActiveLevel.Layout;
-            string house = InTheSewer(gm) || layout == null ? Loc.T("hud.sewer") : HouseKinds.Title(gm.Level.Seed, layout.Kind);
-            if (HouseLabel.text != house) HouseLabel.text = house;
-            Ui.Set(QuotaLabel, $"{collected} / {quota}", met ? QuotaGreen : Color.white);
-            QuotaBar.Set(quota > 0 ? collected / (float)quota : 0f, met ? new Color(0.3f, 0.9f, 0.4f) : new Color(1f, 0.8f, 0.2f));
+            // (the title and the count made anew only when they change: a made-up company's name — a generator, three
+            // lists split, two formats — and the count's string were built every frame)
+            bool sewer = InTheSewer(gm) || layout == null;
+            int titleKey = System.HashCode.Combine(sewer, sewer ? 0 : gm.Level.Seed, sewer ? 0 : (int)layout.Kind, Loc.Version);
+            if (titleKey != m_TitleKey)
+            {
+                m_TitleKey = titleKey;
+                string house = sewer ? Loc.T("hud.sewer") : HouseKinds.Title(gm.Level.Seed, layout.Kind);
+                if (HouseLabel.text != house) HouseLabel.text = house;
+            }
+            int countKey = System.HashCode.Combine(collected, quota);
+            if (countKey != m_CountKey) { m_CountKey = countKey; m_CountText = $"{collected} / {quota}"; }
+            Ui.Set(QuotaLabel, m_CountText, met ? UiPalette.Good : UiPalette.Ink);
+            // (the ways' prices change only with the house, the lane and the engine: not worked out every frame)
+            int costKey = System.HashCode.Combine(gm.Level.Index, gm.Level.Lane, gm.Level.RunSeed, quota, gm.Quota, gm.Upgrades.Level(Vehicles.CarUpgrade.Engine));
+            if (costKey != m_CostKey) { m_CostKey = costKey; gm.RouteCosts(m_Costs); }
+            float fill = FuelBarRules.Marks(collected, m_Costs, quota, m_FuelTicks);
+            QuotaBar.Set(fill, met ? UiPalette.MarkGreen : UiPalette.MarkOrange);
+            ShowFuelTicks();
             bool gain = m_Gain.Visible(now);
             Ui.Show(GainLabel, gain);
             if (gain)
             {
                 float age = now - m_Gain.Time;
                 GainRect.anchoredPosition = new Vector2(GainX, GainY + age * 8f);
-                Ui.Set(GainLabel, $"+{m_Gain.Amount}", new Color(QuotaGreen.r, QuotaGreen.g, QuotaGreen.b, Mathf.Clamp01(2f - age)));
+                Ui.Set(GainLabel, $"+{m_Gain.Amount}", UiPalette.Exit.A(Mathf.Clamp01(2f - age)));
             }
             ShowObjective(gm);
-            ShowTerminal(PlayerController.Local);
         }
 
-        /// <summary>Rows the hacking list shows at once (it scrolls with the pick).</summary>
-        public const int HackRowsShown = 12;
+        readonly List<int> m_Costs = new();
+        int m_TitleKey = int.MinValue, m_CountKey = int.MinValue;
+        string m_CountText = "";
+        int m_CostKey;
+        readonly List<(float at, bool reached, bool target)> m_FuelTicks = new();
+        UiPool<Image> m_TickPool;
 
-        /// <summary>
-        /// The hacking terminal: every robot and device but the cameras, by kind (numbered when there are several of a kind),
-        /// hacked ones greyed; the pick highlighted, the hold of E filling it. Where they are is not shown.
-        /// </summary>
-        void ShowHackList(PlayerController me)
+        /// <summary>The fuel bar's ticks (<see cref="FuelBarRules"/>): ink where the fuel is short, faint once reached, the way
+        /// the team is after a little taller.</summary>
+        void ShowFuelTicks()
         {
-            if (HackList == null) return;
-            var t = me.UsingTerminal;
-            bool on = t != null && t.Kind == TerminalKind.Hacking;
-            if (HackList.activeSelf != on) HackList.SetActive(on);
-            if (!on) return;
-            m_HackRows ??= new UiPool<HackRowView>(HackRowTemplate, HackRows);
-            Ui.Set(HackTitle, Loc.F("hud.hack.title", t.Charges), t.Charges > 0 ? Color.white : new Color(1f, 0.5f, 0.4f));
-            var list = me.TerminalTargets;
-            int pick = list.Count > 0 ? Mathf.Clamp(me.TerminalIndex, 0, list.Count - 1) : -1;
-            int start = HackListRules.FirstShown(pick, list.Count, HackRowsShown);
-            m_HackRows.Begin();
-            for (int i = start; i < Mathf.Min(list.Count, start + HackRowsShown); i++)
+            if (FuelTick == null) return;
+            m_TickPool ??= new UiPool<Image>(FuelTick, FuelTick.transform.parent);
+            m_TickPool.Begin();
+            foreach (var (at, reached, target) in m_FuelTicks)
             {
-                var d = list[i];
-                if (d == null) continue;
-                var row = m_HackRows.Next();
-                bool picked = i == pick;
-                var icon = HackKindPictures != null && (int)d.Kind < HackKindPictures.Length ? HackKindPictures[(int)d.Kind] : null;
-                if (row.Icon.sprite != icon) row.Icon.sprite = icon;
-                var tone = d.IsHacked ? new Color(1f, 1f, 1f, 0.35f) : Color.white;
-                row.Icon.color = tone;
-                Ui.Set(row.Name, HackListRules.Label(d.DisplayName, list, i, x => x.Kind), tone);
-                float share = picked && !d.IsHacked ? me.TerminalHackShare : 0f;
-                string state = d.IsHacked ? Loc.T("hud.terminal.hacked") : share > 0f ? $"{Mathf.RoundToInt(share * 100f)}%" : "";
-                Ui.Set(row.State, state, d.IsHacked ? new Color(1f, 1f, 1f, 0.45f) : new Color(1f, 0.85f, 0.4f));
-                row.Back.color = picked ? new Color(0.25f, 0.6f, 1f, 0.35f) : new Color(1f, 1f, 1f, 0.04f);
-                row.Fill.rectTransform.anchorMax = new Vector2(share, 1f);
-                Ui.Show(row.Fill, share > 0f);
+                if (at >= 0.999f && !target) continue; // (the bar's end is its own mark)
+                var tick = m_TickPool.Next();
+                var rt = tick.rectTransform;
+                rt.anchorMin = new Vector2(at, target ? -0.25f : 0f);
+                rt.anchorMax = new Vector2(at, target ? 1.25f : 1f);
+                var color = reached ? UiPalette.InkFaint : UiPalette.Ink;
+                if (tick.color != color) tick.color = color;
             }
-            m_HackRows.End();
-        }
-
-        /// <summary>At a terminal: what is on the screen, which of how many, and the charges of a hacking terminal.</summary>
-        void ShowTerminal(PlayerController me)
-        {
-            if (TerminalLabel == null) return;
-            var t = me.UsingTerminal;
-            ShowHackList(me);
-            Ui.Show(TerminalLabel, t != null && t.Kind == TerminalKind.Cameras); // the map and the hacking list have their own captions
-            if (t == null || t.Kind != TerminalKind.Cameras) return;
-            var shown = me.TerminalView;
-            string text = me.TerminalViewCount == 0 ? "—"
-                : $"{(shown != null ? shown.DisplayName : "")} · {me.TerminalViewNumber} / {me.TerminalViewCount}";
-            if (t.Kind == TerminalKind.Hacking)
-            {
-                float hack = me.TerminalHackShare;
-                text += shown != null && shown.IsHacked ? " · " + Loc.T("hud.terminal.hacked")
-                    : hack > 0f ? $" · {Mathf.RoundToInt(hack * 100f)}%"
-                    : " · " + Loc.F("hud.terminal.charges", t.Charges);
-            }
-            if (TerminalLabel.text != text) TerminalLabel.text = text;
+            m_TickPool.End();
         }
 
         /// <summary>
-        /// The task list under the fuel: in a house find the exit, then the main job (gold once done); in the sewer open
-        /// the way, fuel the car, choose a tunnel. Done tasks stay, ticked and dim (<see cref="ObjectiveRules.Tasks"/>).
+        /// The task list on a sticky note under the house's card: in a house find the exit, then the main job; in the sewer
+        /// open the way, fuel the car, choose a tunnel. Done tasks stay, ticked and faded (<see cref="ObjectiveRules.Tasks"/>).
         /// </summary>
         void ShowObjective(GameManager gm)
         {
-            if (ObjectiveLabel == null) return;
+            ShowErrand(gm);
+            if (ObjectiveNote == null) return;
             var l = ActiveLevel.Layout;
             bool sewer = InTheSewer(gm);
-            if (!sewer && (gm.Phase != RunPhase.Playing || l == null)) { Ui.Show(ObjectiveLabel, false); return; }
+            if (!sewer && (gm.Phase != RunPhase.Playing || l == null)) { Ui.Show(ObjectiveNote, false); return; }
             bool exitSeen = !sewer && gm.Exploration != null && MapSketch.AnyRevealed(gm.Exploration, 0,
                 new Rect(l.ExitHatchPosition.x - 0.8f, l.ExitHatchPosition.z - 0.8f, 1.6f, 1.6f));
-            var tasks = ObjectiveRules.Tasks(sewer, exitSeen, sewer ? default : gm.ObjectiveStage, gm.GateOpen, gm.QuotaMet);
-            m_TaskText.Clear();
+            var tasks = ObjectiveRules.Tasks(sewer, exitSeen, sewer ? default : gm.ObjectiveStage, gm.GateOpen, gm.QuotaMet, sewer && gm.Level.Index < 0);
+            Ui.Show(ObjectiveNote, tasks.Count > 0);
+            m_TaskRows.Begin();
             foreach (var (line, done) in tasks)
             {
-                if (m_TaskText.Length > 0) m_TaskText.Append('\n');
-                m_TaskText.Append(done ? "<color=#8CE69Acc>✓ " : "<color=#ffffffcc>• ").Append(line).Append("</color>");
+                var row = m_TaskRows.Next();
+                Ui.Show(row.Tick, done);
+                Ui.Set(row.Label, line, done ? UiPalette.InkFaint : UiPalette.Pen);
             }
-            Ui.Show(ObjectiveLabel, tasks.Count > 0);
-            string text = m_TaskText.ToString();
-            if (ObjectiveLabel.text != text) ObjectiveLabel.text = text;
+            m_TaskRows.End();
         }
 
-        readonly System.Text.StringBuilder m_TaskText = new();
+        /// <summary>
+        /// The camp chief's errand on its note under the tasks, wherever the team is, until it is done; given or done, the
+        /// cards come out by themselves for a moment (done: the line ticked, then gone).
+        /// </summary>
+        void ShowErrand(GameManager gm)
+        {
+            if (ErrandNote == null || ErrandRow == null) return;
+            if (gm.Errand != m_ErrandShown)
+            {
+                if (gm.Errand >= 0) (m_ErrandDone, m_ErrandShown, m_ErrandShownTarget) = (-1, gm.Errand, gm.ErrandTarget);
+                else (m_ErrandDone, m_ErrandShown) = (m_ErrandShown, -1); // (its target stays for the ticked line)
+                m_NewsUntil = Time.unscaledTime + TabPanelRules.NewsSeconds;
+            }
+            bool flash = gm.Errand < 0 && m_ErrandDone >= 0 && Time.unscaledTime < m_NewsUntil;
+            int building = gm.Errand >= 0 ? gm.Errand : flash ? m_ErrandDone : -1;
+            string line = building < 0 ? null
+                : ObjectiveRules.Errand(building, gm.Camp.Count((CampBuilding)building), gm.Errand >= 0 ? gm.ErrandTarget : m_ErrandShownTarget);
+            Ui.Show(ErrandNote, line != null);
+            if (line == null) return;
+            Ui.Show(ErrandRow.Tick, flash);
+            Ui.Set(ErrandRow.Label, line, flash ? UiPalette.InkFaint : UiPalette.Pen);
+        }
 
         /// <summary>
         /// The local player is in the sewer: between houses, or under the house past the basement's gate (the basement the
@@ -993,7 +1096,7 @@ namespace Stealth.UI
             var vp = me.Camera.WorldToViewportPoint(exit + Vector3.up * 0.4f);
             var gui = UiMath.EdgeMarker(vp, size.x, size.y, 48f, out bool clamped);
             HatchMarker.anchoredPosition = new Vector2(gui.x, size.y - gui.y);
-            var c = new Color(0.45f, 1f, 0.5f, clamped ? 0.9f : 0.75f);
+            var c = UiPalette.Exit.A(clamped ? 0.95f : 0.85f);
             HatchDiamond.color = c;
             Ui.Set(HatchLabel, Loc.F("hud.metres", Vector3.Distance(me.transform.position, exit)), c);
         }
@@ -1001,10 +1104,10 @@ namespace Stealth.UI
         readonly List<int> m_HackedKinds = new();
 
         /// <summary>The team's hack slots: free ones (blue bolts) on the left, then what is switched off, oldest first, grey (HackSlotRules).</summary>
-        void ShowHackSlots(GameManager gm)
+        void ShowHackSlots(GameManager gm, PlayerController me)
         {
             if (HackSlots == null) return;
-            bool house = gm != null && gm.Phase == RunPhase.Playing;
+            bool house = HackSlotRules.Shown(gm != null && gm.Phase == RunPhase.Playing, me != null && me.HoldsKeyboard); // only with the keyboard in the hand
             int max = house ? gm.MaxHacked : 0;
             m_HackedKinds.Clear();
             if (house)
@@ -1015,6 +1118,14 @@ namespace Stealth.UI
                     m_HackedKinds.Add(k);
                 }
             var layout = HackSlotRules.Layout(Mathf.Min(max, HackSlots.Length), m_HackedKinds);
+            if (HackPanel != null)
+            {
+                // no slots to show: no card at all (it used to hang there empty)
+                bool any = layout.Length > 0;
+                if (HackPanel.gameObject.activeSelf != any) HackPanel.gameObject.SetActive(any);
+                float width = HackPad * 2f + layout.Length * HackStep;
+                if (any && !Mathf.Approximately(HackPanel.sizeDelta.x, width)) HackPanel.sizeDelta = new Vector2(width, HackPanel.sizeDelta.y);
+            }
             for (int i = 0; i < HackSlots.Length; i++)
             {
                 bool shown = i < layout.Length;
@@ -1023,7 +1134,7 @@ namespace Stealth.UI
                 int kind = layout[i];
                 var sprite = kind < 0 || HackKindIcons == null || kind >= HackKindIcons.Length || HackKindIcons[kind] == null ? HackFree : HackKindIcons[kind];
                 if (sprite != null && HackSlots[i].sprite != sprite) HackSlots[i].sprite = sprite;
-                var color = kind < 0 ? new Color(0.35f, 0.75f, 1f, 1f) : new Color(0.62f, 0.64f, 0.68f, 0.85f);
+                var color = kind < 0 ? UiPalette.MarkBlue : UiPalette.PaperShade;
                 if (HackSlots[i].color != color) HackSlots[i].color = color;
             }
         }
@@ -1039,14 +1150,14 @@ namespace Stealth.UI
                 bool full = i < me.Hp;
                 var sprite = full ? HeartFull : HeartEmpty;
                 if (Hearts[i].sprite != sprite) Hearts[i].sprite = sprite;
-                var color = !full ? new Color(1f, 1f, 1f, 0.35f) : i >= HealthState.MaxHp ? new Color(1f, 0.8f, 0.2f) : new Color(0.95f, 0.25f, 0.25f);
+                var color = !full ? UiPalette.PaperShade : i >= HealthState.MaxHp ? UiPalette.MarkOrange : UiPalette.Danger;
                 if (Hearts[i].color != color) Hearts[i].color = color;
             }
         }
 
         /// <summary>
-        /// Teammates: a compact list under the minimap (health as squares, or a word: down / in the hatch); names over heads
-        /// only when close and visible; a downed teammate gets a red marker through walls so the team can come and help.
+        /// Teammates: the roster card top right (the name in their ink, then hearts, or a word: down / in the hatch); names
+        /// over heads only when close and visible; a downed teammate gets a red marker through walls so the team can come and help.
         /// </summary>
         void ShowTeam(PlayerController me, float now)
         {
@@ -1058,8 +1169,20 @@ namespace Stealth.UI
             {
                 if (p == me) continue;
                 bool down = p.Downed;
-                string state = down ? Loc.T("hud.team.down") : p.InHatch ? Loc.T("hud.team.hatch") : new string('■', Mathf.Max(0, p.Hp));
-                Ui.Set(m_TeamRows.Next(), $"{p.Nick}  {state}", down ? new Color(1f, 0.35f, 0.3f) : p.InHatch ? new Color(0.6f, 1f, 0.65f, 0.85f) : new Color(1, 1, 1, 0.8f));
+                var row = m_TeamRows.Next();
+                Ui.Set(row.Name, p.Nick, UiPalette.InkOf(PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.ClientId))));
+                string state = down ? Loc.T("hud.team.down") : p.InHatch ? Loc.T("hud.team.hatch") : "";
+                Ui.Show(row.State, state.Length > 0);
+                if (state.Length > 0) Ui.Set(row.State, state, down ? UiPalette.Stamp : UiPalette.Good);
+                for (int i = 0; i < row.Hearts.Length; i++)
+                {
+                    bool shown = state.Length == 0 && i < Mathf.Max(HealthState.MaxHp, p.Hp);
+                    Ui.Show(row.Hearts[i], shown);
+                    if (!shown) continue;
+                    bool full = i < p.Hp;
+                    if (row.Hearts[i].sprite != (full ? HeartFull : HeartEmpty)) row.Hearts[i].sprite = full ? HeartFull : HeartEmpty;
+                    row.Hearts[i].color = !full ? UiPalette.PaperShade : i >= HealthState.MaxHp ? UiPalette.MarkOrange : UiPalette.Danger;
+                }
                 if (cam == null) continue;
 
                 var head = p.transform.position + Vector3.up * (down ? 0.6f : p.Height + 0.25f);
@@ -1071,10 +1194,10 @@ namespace Stealth.UI
                     var m = m_Markers.Next();
                     m.Rect.anchoredPosition = new Vector2(gui.x, size.y - gui.y);
                     Ui.Show(m.Cross, true);
-                    var red = new Color(1f, 0.25f, 0.2f, 0.7f + 0.3f * Mathf.Sin(now * 6f));
+                    var red = UiPalette.Danger.A(0.7f + 0.3f * Mathf.Sin(now * 6f));
                     foreach (var bar in m.CrossBars) bar.color = red;
                     m.Label.rectTransform.anchoredPosition = new Vector2(0f, -21f);
-                    Ui.Set(m.Label, $"{p.Nick} · {Loc.F("hud.metres", dist)}", new Color(1f, 0.5f, 0.45f));
+                    Ui.Set(m.Label, $"{p.Nick} · {Loc.F("hud.metres", dist)}", UiPalette.Danger);
                 }
                 else if (vp.z > 0f && dist < 14f && !Physics.Linecast(cam.transform.position, head, Perception.SightMask, QueryTriggerInteraction.Ignore))
                 {
@@ -1082,12 +1205,16 @@ namespace Stealth.UI
                     m.Rect.anchoredPosition = Ui.FromViewport(vp, size);
                     Ui.Show(m.Cross, false);
                     m.Label.rectTransform.anchoredPosition = new Vector2(0f, 9f);
-                    Ui.Set(m.Label, p.Nick, new Color(1, 1, 1, Mathf.Clamp01((14f - dist) / 4f) * 0.8f));
+                    Ui.Set(m.Label, p.Nick, UiPalette.OnWorld.A(Mathf.Clamp01((14f - dist) / 4f) * 0.9f));
                 }
             }
+            Ui.Show(TeamList, m_TeamRows.Used > 0); // alone: no empty card
             m_TeamRows.End();
             m_Markers.End();
         }
+
+        /// <summary>The banner's gap under the screen's top edge, canvas units (it is anchored to the top, not to the middle: lower, it sat in the view).</summary>
+        public const float BannerTop = 26f;
 
         void ShowBannerLine(float now)
         {
@@ -1095,7 +1222,7 @@ namespace Stealth.UI
             Ui.Show(Banner, a > 0f);
             if (a <= 0f) return;
             Banner.alpha = a;
-            BannerRect.anchoredPosition = new Vector2(0f, -115f + (1f - a) * 10f);
+            BannerRect.anchoredPosition = new Vector2(0f, -BannerTop + (1f - a) * 10f);
             if (BannerLabel.text != m_Banners.Current) BannerLabel.text = m_Banners.Current;
         }
     }

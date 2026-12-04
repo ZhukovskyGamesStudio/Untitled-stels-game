@@ -90,6 +90,19 @@ namespace Stealth.Vehicles
         /// <summary>The workbench in the bed (the team's bench: <see cref="Game.GameManager.Bench"/>).</summary>
         public CarWorkbench Bench => m_Bench != null ? m_Bench : m_Bench = GetComponentInChildren<CarWorkbench>();
         CarWorkbench m_Bench;
+
+        /// <summary>
+        /// The trunk's shelf of this number (<see cref="CarShelf.Number"/>), whether it is fitted or not (an unbought one is a
+        /// hidden part of the bed); null if the car has none.
+        /// </summary>
+        public CarShelf Shelf(int number)
+        {
+            m_Shelves ??= GetComponentsInChildren<CarShelf>(true);
+            foreach (var s in m_Shelves)
+                if (s != null && s.Number == number) return s;
+            return null;
+        }
+        CarShelf[] m_Shelves;
         static readonly RaycastHit[] s_Hits = new RaycastHit[16];
         static readonly Collider[] s_Overlaps = new Collider[16];
 
@@ -110,15 +123,50 @@ namespace Stealth.Vehicles
         {
             Active = this;
             m_Physics = new CarPhysics(Tuning.Run.Car);
-            if (CarLook.NeedsMirror(m_Physics.Settings)) MirrorSides();
+            ApplySides(m_Physics.Settings);
             m_WheelRest = new Quaternion[Wheels.Length];
             for (int i = 0; i < Wheels.Length; i++) if (Wheels[i] != null) m_WheelRest[i] = Wheels[i].localRotation;
-            if (Steering != null) m_SteeringRest = Steering.localRotation;
+            ReadSteeringRest();
             if (Grinder != null) m_GrinderRest = Grinder.localRotation;
             if (Body != null) m_BodyRest = Body.localPosition;
             m_LastPos = transform.position;
             m_LastYaw = transform.eulerAngles.y;
             if (Engine != null) { Engine.loop = true; Engine.volume = 0f; if (Engine.clip != null) Engine.Play(); }
+        }
+
+        bool m_SteeringRestRead;
+
+        /// <summary>The steering wheel's pose with the front wheels straight (once, after the mirror; editor pictures read it lazily).</summary>
+        void ReadSteeringRest()
+        {
+            if (m_SteeringRestRead || Steering == null) return;
+            m_SteeringRest = Steering.localRotation;
+            m_SteeringRestRead = true;
+        }
+
+        /// <summary>How far the steering wheel is turned now, degrees (+ clockwise as the driver sees it: a right turn).</summary>
+        public float WheelTurn => m_Physics == null ? 0f : SteerAngle * Settings.SteeringRatio;
+
+        /// <summary>
+        /// Where a driver's hand holds the steering wheel, in the world: the rim's point <paramref name="rimDegrees"/> clockwise
+        /// from its top as the driver sees it (<see cref="CarLook.RimPoint"/>), the wheel turned <paramref name="turn"/> degrees
+        /// — the point as the model shows it, mirrored car or not (through the wheel's own rest pose and scale). Also the hub
+        /// and the steering column there (from the wheel's face to the driver).
+        /// </summary>
+        public Vector3 WheelGrip(float rimDegrees, float turn, out Vector3 hub, out Vector3 column)
+        {
+            ReadSteeringRest();
+            var parent = Steering.parent;
+            Vector3 Local(Vector3 v) => Steering.localPosition + m_SteeringRest * (CarLook.SteeringWheel(turn, 1f) * Vector3.Scale(Steering.localScale, v));
+            hub = parent.TransformPoint(Steering.localPosition);
+            column = parent.TransformVector(m_SteeringRest * Vector3.Scale(Steering.localScale, CarLook.SteeringAxis)).normalized;
+            return parent.TransformPoint(Local(CarLook.RimPoint(rimDegrees)));
+        }
+
+        /// <summary>The wheel on the side the settings want (<see cref="CarLook.NeedsMirror"/>): in Awake, or for an editor picture.</summary>
+        public void ApplySides(CarSettings settings)
+        {
+            if (CarLook.NeedsMirror(settings)) MirrorSides();
         }
 
         /// <summary>The steering wheel to the other side: the model mirrored, the driver's and the passenger's seats swapped.</summary>
@@ -247,7 +295,7 @@ namespace Stealth.Vehicles
                 k = k * k * (3f - 2f * k);
                 m_DrivePose = new Pose(m_DrivePose.position + m_DriveOffset * k, Quaternion.Slerp(Quaternion.identity, m_DriveTurn, k) * m_DrivePose.rotation);
             }
-            bool drive = LocalDriver && !GameMenu.IsOpen && !CheatPanel.IsOpen && !StylePanel.IsOpen && !scripted;
+            bool drive = LocalDriver && !GameMenu.IsOpen && !CheatPanel.IsOpen && !scripted;
             m_Input = drive
                 ? new CarInput
                 {
@@ -439,19 +487,36 @@ namespace Stealth.Vehicles
             // (their strength as built, without the style's visual scale: LightSource writes that over the light)
             m_HeadlightFull ??= System.Array.ConvertAll(Headlights, l => l == null ? 0f : l.TryGetComponent<Stealth.Level.LightSource>(out var source) ? source.RawIntensity : l.intensity);
             m_HeadlightNow ??= (float[])m_HeadlightFull.Clone();
+            m_HeadlightWant ??= (float[])m_HeadlightFull.Clone();
+            // what is ahead of the beams, looked at again only when the car has moved or a while has passed (2026-12-03: a
+            // parked car cast its lamps' rays through the house every frame): a player walking into a beam dims it a little later
+            bool look = Time.time >= m_AheadUntil || (transform.position - m_AheadPos).sqrMagnitude > 1e-4f || Quaternion.Angle(transform.rotation, m_AheadRot) > 0.1f;
+            if (look)
+            {
+                m_AheadUntil = Time.time + AheadEvery;
+                m_AheadPos = transform.position;
+                m_AheadRot = transform.rotation;
+            }
             for (int i = 0; i < Headlights.Length; i++)
             {
                 var l = Headlights[i];
                 if (l == null) continue;
                 if (l.enabled != lights) l.enabled = lights;
                 // close to a wall the beam dims (CarLook.Headlight): what it shines at is never burnt out
-                float want = CarLook.Headlight(m_HeadlightFull[i], AheadOf(l.transform, s.HeadlightReach), s.HeadlightGlare);
-                m_HeadlightNow[i] = Mathf.Lerp(m_HeadlightNow[i], want, 1f - Mathf.Exp(-s.HeadlightEase * dt));
+                if (look) m_HeadlightWant[i] = CarLook.Headlight(m_HeadlightFull[i], AheadOf(l.transform, s.HeadlightReach), s.HeadlightGlare);
+                float want = m_HeadlightWant[i];
+                if (m_HeadlightNow[i] == want) continue; // (settled: LightSource keeps showing what was set last)
+                m_HeadlightNow[i] = Mathf.Abs(m_HeadlightNow[i] - want) < 1e-4f ? want : Mathf.Lerp(m_HeadlightNow[i], want, 1f - Mathf.Exp(-s.HeadlightEase * dt));
                 l.intensity = m_HeadlightNow[i];
             }
         }
 
-        float[] m_HeadlightFull, m_HeadlightNow;
+        /// <summary>How often a standing car's beams look again at what is ahead (seconds).</summary>
+        const float AheadEvery = 0.25f;
+        float[] m_HeadlightFull, m_HeadlightNow, m_HeadlightWant;
+        float m_AheadUntil;
+        Vector3 m_AheadPos;
+        Quaternion m_AheadRot = Quaternion.identity;
         static readonly RaycastHit[] s_Ahead = new RaycastHit[8];
 
         /// <summary>How far before a lamp the first thing it shines at is (not the car itself, not a trigger), or infinity within <paramref name="reach"/>.</summary>

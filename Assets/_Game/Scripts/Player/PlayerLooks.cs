@@ -2,14 +2,14 @@ using UnityEngine;
 
 namespace Stealth.Player
 {
-    /// <summary>The players are IT people from different departments; the class a player picked dresses them as one.</summary>
+    /// <summary>The players are IT people; the departments' four people are the character editor's templates (looks only).</summary>
     public enum Department { Backend, Qa, Sysadmin, Designer }
 
     /// <summary>
-    /// How a player looks (pure): the department of a slot and the colour of every part of the player model. The team
-    /// colour is kept to small things — the backpack, an armband, the lanyard or the scarf (part "Accent"); the clothes
-    /// wear the department's colour ("Body"), the face is skin ("AccentHead"), hair, glasses and headphones are dark
-    /// ("EyeGlasses"). The models of the departments come with the visual styles (Tools/Blender/players.py).
+    /// How a player looks (pure): the person of a slot before the player makes their own and the colour of every part of
+    /// the player model. The team colour is kept to small things — the backpack, an armband, the lanyard or the scarf (part
+    /// "Accent"); the clothes wear the colour of the top worn ("Body", <see cref="ClothesColor"/>), the face is skin
+    /// ("AccentHead"), hair, glasses and headphones are dark ("EyeGlasses"). The class a player picks changes none of it.
     /// </summary>
     public static class PlayerLooks
     {
@@ -20,7 +20,7 @@ namespace Stealth.Player
             new(0.95f, 0.55f, 0.2f), new(0.3f, 0.7f, 0.95f), new(0.6f, 0.9f, 0.3f), new(0.9f, 0.4f, 0.8f),
         };
 
-        /// <summary>Clothes of each department: a dark hoodie, a white shirt, a khaki vest, a warm beige jumper.</summary>
+        /// <summary>The colour of each top, in <c>HumanLookRules.WearItems[0]</c> order (the departments' own): a dark hoodie, a white shirt, a khaki vest, a warm beige jumper.</summary>
         public static readonly Color[] DepartmentColors =
         {
             new(0.22f, 0.24f, 0.3f), new(0.85f, 0.87f, 0.9f), new(0.45f, 0.43f, 0.32f), new(0.62f, 0.52f, 0.46f),
@@ -40,35 +40,30 @@ namespace Stealth.Player
 
         public static Department DepartmentOf(int slot) => (Department)(((slot % Slots) + Slots) % Slots);
 
-        /// <summary>
-        /// The department a class (index in <c>ItemCatalog.ClassTools</c>) dresses the player as: the fitter with a screwdriver
-        /// is a sysadmin (vest, cable, head torch), the hacker with a keyboard — backend (hoodie, headphones), the radio
-        /// operator — QA (badge, glasses), the cartographer with a tablet — a designer (scarf, beret).
-        /// </summary>
-        public static Department DepartmentOfClass(int cls) => cls switch
-        {
-            0 => Department.Sysadmin,
-            1 => Department.Backend,
-            2 => Department.Qa,
-            _ => Department.Designer,
-        };
-
-        /// <summary>The class a slot starts with before it picks one (the team comes dressed differently).</summary>
-        public static int DefaultClass(int slot) => ((slot % Slots) + Slots) % Slots;
-
         public static Color TeamColor(int slot) => TeamColors[((slot % Slots) + Slots) % Slots];
 
         /// <summary>The colour of a part of the player model (by the part's name), or false to keep the material's own.</summary>
         public static bool PartColor(string part, int slot, out Color color) => PartColor(part, slot, DepartmentOf(slot), out color);
 
+        /// <summary>The colour of the clothes under a top (an item of <c>HumanLookRules.WearItems[0]</c>; another — the first's).</summary>
+        public static Color ClothesColor(string top)
+        {
+            int i = System.Array.IndexOf(HumanLookRules.WearItems[0], top);
+            return DepartmentColors[i >= 0 && i < DepartmentColors.Length ? i : 0];
+        }
+
         /// <summary>The colour of a part for the slot (team colour, skin) dressed as a department (clothes).</summary>
-        public static bool PartColor(string part, int slot, Department department, out Color color)
+        public static bool PartColor(string part, int slot, Department department, out Color color) =>
+            PartColor(part, slot, DepartmentColors[(int)department], out color);
+
+        /// <summary>The colour of a part for the slot (team colour, skin) with clothes of <paramref name="clothes"/>.</summary>
+        public static bool PartColor(string part, int slot, Color clothes, out Color color)
         {
             int s = ((slot % Slots) + Slots) % Slots;
             if (part.StartsWith("AccentHead")) { color = SkinTones[s]; return true; }
             if (part.StartsWith("Accent")) { color = TeamColors[s]; return true; }
             if (part.StartsWith("Eye")) { color = Dark; return true; }
-            if (part.StartsWith("Body")) { color = DepartmentColors[(int)department]; return true; }
+            if (part.StartsWith("Body")) { color = clothes; return true; }
             color = default;
             return false;
         }
@@ -77,13 +72,16 @@ namespace Stealth.Player
         public static void Paint(Transform model, int slot) => Paint(model, slot, DepartmentOf(slot));
 
         /// <summary>Colours every part of a player model for the slot, dressed as a department.</summary>
-        public static void Paint(Transform model, int slot, Department department)
+        public static void Paint(Transform model, int slot, Department department) => Paint(model, slot, DepartmentColors[(int)department]);
+
+        /// <summary>Colours every part of a player model for the slot, with clothes of <paramref name="clothes"/>.</summary>
+        public static void Paint(Transform model, int slot, Color clothes)
         {
             var block = new MaterialPropertyBlock();
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             {
-                if (!PartColor(r.gameObject.name, slot, department, out var c)) continue;
-                block.Clear();
+                if (!PartColor(r.gameObject.name, slot, clothes, out var c)) continue;
+                r.GetPropertyBlock(block);                                  // (its own colour only: the skin's paint stays — HumanRig.ApplyLook)
                 block.SetColor("_BaseColor", c);
                 r.SetPropertyBlock(block);
             }

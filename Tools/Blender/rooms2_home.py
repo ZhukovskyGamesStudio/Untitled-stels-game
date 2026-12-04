@@ -18,11 +18,12 @@ import os
 import sys
 
 import bmesh
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generate_models as g  # noqa: E402  (out_dir from the first argument after --)
 import meshfix  # noqa: E402
+import printed  # noqa: E402
 import shapes as s  # noqa: E402
 from rooms_wet import bar_handle, frame  # noqa: E402  (shared helpers, read only)
 
@@ -441,13 +442,24 @@ def model_side_table():
     shade = s.lathe([(0.0, 0.79), (0.115, 0.79), (0.112, 0.8), (0.08, 0.95), (0.0, 0.95)], seg=28, loc=(lx, ly, 0))
     s.part("Eye", [shade])
     book = s.rbox((0.15, 0.2, 0.028), (-0.1, -0.06, 0.562), r=0.005, seg=1, rot=(0, 0, 18 * DEG))
-    s.part("Trim", [book])
+    turn = Matrix.Rotation(-18 * DEG, 3, "Z")
+
+    def cover(n, c, co):                         # a novel lying face up, its spine to the left
+        p = turn @ (co - Vector((-0.1, -0.06, 0.562)))
+        if n.z > 0.7:
+            return printed.cell_uv(printed.BOOK, p.x / 0.15 + 0.5, p.y / 0.2 + 0.5)
+        return printed.cell_uv(printed.CLOTH if (turn @ n).x < -0.5 or n.z < -0.5 else printed.PAPER, p.x + 0.5, p.y + 0.5)
+    printed.paint(s.part("Trim", [book]), cover)
     return export("side_table")
 
 
 def model_magazine_rack():
     """Floor magazine rack 0.6 x 0.36 x 1.0: two leaning trapezoid side frames (open in the middle), three stepped
-    tiers — each a shelf with a front lip and a slanted back board — and magazines leaning on the boards."""
+    tiers — each a shelf with a front lip and a slanted back board. No magazines of its own (baked ones looked like a
+    thing to take and were not): where each leaned on its board, a LooseMagazine{n} slab of its size
+    (AssetBuilder.LooseSpots takes them off and keeps their places; PropDressing now and then lays a real magazine)."""
+    import shapebake
+    shapebake.SWAPPED["magazine_rack"] = ("Loose",)      # (the spots are taken off: they shadow nothing in the bake)
     side_poly = [(-0.17, 0.0), (0.17, 0.0), (0.17, 1.0), (0.01, 1.0)]
     hole_poly = [(-0.09, 0.07), (0.1, 0.07), (0.1, 0.93), (0.045, 0.93)]
     sides = []
@@ -472,7 +484,8 @@ def model_magazine_rack():
             mags.append(s.rbox((w, 0.01, mh), c, r=0.003, seg=1, rot=(-13 * DEG, 0, (j - 0.5) * 3 * DEG)))
     s.part("Body", [*sides, *body])
     s.part("Accent", lips)
-    s.part("Trim", mags)
+    for n, m in enumerate(mags):
+        s.part(f"LooseMagazine{n}", [m])
     return export("magazine_rack")
 
 
@@ -555,7 +568,15 @@ def model_notice_board():
     s.part("Trim", [board, *pins])
     cork = s.rbox((1.13, 0.03, 0.73), (0, 0.013, 1.5), r=0.003, seg=1)
     s.part("Body", [cork])
-    s.part("Accent", papers)
+    sheets = s.part("Accent", papers)
+
+    def rule(n, c, co):                                                  # each its own sheet of Art/Textures/Covers/sheets.png
+        k = min(range(len(specs)), key=lambda i: (c.x - specs[i][0]) ** 2 + (c.z - specs[i][1]) ** 2)
+        x, z, w, h, a = specs[k]
+        dx, dz, t = co.x - x, co.z - z, a * DEG
+        u, v = dx * math.cos(t) - dz * math.sin(t), dx * math.sin(t) + dz * math.cos(t)
+        return printed.sheet_uv(k, u / w + 0.5, v / h + 0.5)
+    printed.paint(sheets, rule)
     return export("notice_board")
 
 
@@ -611,19 +632,19 @@ def model_umbrella_stand():
 
 
 MODELS = {
-    "dining_table": model_dining_table,
-    "kitchen_island": model_kitchen_island,
-    "dishwasher": model_dishwasher,
+    # "dining_table": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
+    # "kitchen_island": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
+    # "dishwasher": now Tools/Blender/home_appliances.py (a designed model, skill designed-model)
     "recycling_bins": model_recycling_bins,
-    "pantry_cabinet": model_pantry_cabinet,
-    "double_sink": model_double_sink,
+    # "pantry_cabinet": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
+    # "double_sink": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
     "janitor_cart": model_janitor_cart,
     "changing_table": model_changing_table,
     "towel_dispenser": model_towel_dispenser,
     "sanitary_bin": model_sanitary_bin,
     "sectional_sofa": model_sectional_sofa,
     "egg_chair": model_egg_chair,
-    "side_table": model_side_table,
+    # "side_table": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
     "magazine_rack": model_magazine_rack,
     "area_rug": model_area_rug,
     "corridor_bench": model_corridor_bench,

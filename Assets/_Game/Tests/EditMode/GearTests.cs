@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using Stealth.Enemies;
 using Stealth.Game;
+using Stealth.Level;
 using Stealth.Items;
 using Stealth.UI;
 using UnityEngine;
@@ -58,7 +59,7 @@ namespace Stealth.Tests
         [Test]
         public void TheStartingItemsAndClassToolsLieInTheHousesToo()
         {
-            var table = Resources.Load<Configs.GameConfig>(Configs.GameConfig.ResourcePath).Level.Loot.Table.Select(r => r.Item).ToList();
+            var table = Configs.GameConfig.Load().Level.Loot.Table.Select(r => r.Item).ToList();
             foreach (var t in ItemCatalog.ClassTools.Concat(ItemCatalog.StartItems))
                 Assert.Contains(ItemCatalog.Shapes[t].Id, table, "not found in houses");
             for (int shape = ItemCatalog.FirstJunk; shape <= ItemCatalog.LastJunk; shape++)
@@ -95,6 +96,15 @@ namespace Stealth.Tests
             Assert.AreEqual(10f * s.FinderBehind, GearRules.FinderReading(10f, -1f, s), 1e-3f);
             Assert.IsTrue(GearRules.FinderLit(0.01f, 1f));
             Assert.IsFalse(GearRules.FinderLit(0.5f, 1f));
+            // the glass comes up and dies away softly, dark again before the next flash, and does not bloom much
+            foreach (float period in new[] { s.FinderFastPeriod, s.FinderSlowPeriod })
+            {
+                float top = 0f;
+                for (float t = 0f; t < period; t += 0.002f) top = Mathf.Max(top, GearRules.FinderGlass(t, period));
+                Assert.Greater(top, 0.9f);
+                Assert.Less(GearRules.FinderGlass(period - 1e-3f, period), 0.05f);
+            }
+            Assert.LessOrEqual(s.FinderGlow, 1.3f, "before the eyes: no halo");
         }
 
         [Test]
@@ -108,75 +118,70 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ASnifferStopsNowAndThen()
+        public void TheStartScreensCameraLooksFromTheCampfireAtTheSitterWithTheNeighboursSeatsInTheFrame()
         {
-            Assert.IsFalse(RobotBrain.Sniffing(1f, 3f, 1f), "walks first");
-            Assert.IsTrue(RobotBrain.Sniffing(3.5f, 3f, 1f), "then sniffs");
-            Assert.IsFalse(RobotBrain.Sniffing(4.5f, 3f, 1f), "walks again");
-            Assert.IsTrue(RobotBrain.Sniffing(7.2f, 3f, 1f), "and sniffs again");
-            Assert.IsFalse(RobotBrain.Sniffing(100f, 0f, 1f), "0: never stops");
-        }
-
-        [Test]
-        public void TheTeamStandsInARowFacingTheCamera()
-        {
-            var car = new Vector3(10f, 0f, 5f);
-            var rot = Quaternion.Euler(0f, 90f, 0f);
-            var (cam, look) = PickingRules.Camera(car, rot);
-            var spots = Enumerable.Range(0, 4).Select(i => PickingRules.Spot(car, rot, i, 4)).ToArray();
-            for (int i = 0; i < 4; i++)
+            var camp = CampPlan.Make(0f, new System.Random(3));
+            for (int seat = 0; seat < CampPlan.Seats; seat++)
             {
-                var toCam = cam - spots[i].at;
-                toCam.y = 0f;
-                Assert.Less(Vector3.Angle(Quaternion.Euler(0f, spots[i].yaw, 0f) * Vector3.forward, toCam), 35f, "faces the camera");
-                Assert.Greater(Vector3.Dot(look * Vector3.forward, spots[i].at - cam), 0f, "in front of the camera");
-                if (i > 0) Assert.AreEqual(PickingRules.Gap, Vector3.Distance(spots[i].at, spots[i - 1].at), 1e-3f);
-            }
-            // left to right as the camera sees them
-            var right = look * Vector3.right;
-            Assert.Greater(Vector3.Dot(spots[3].at - spots[0].at, right), 0f);
-        }
-
-        [Test]
-        public void ASingleFigureStandsBigInTheMiddleWithRoomForItsColumnUnderIt()
-        {
-            var car = new Vector3(-3f, 0f, 8f);
-            var rot = Quaternion.Euler(0f, 30f, 0f);
-            var (cam, look) = PickingRules.Camera(car, rot);
-            var (at, _) = PickingRules.Spot(car, rot, 0, 1);
-            Vector2 View(Vector3 p)
-            {
-                var l = Quaternion.Inverse(look) * (p - cam);
-                float t = Mathf.Tan(PickingRules.Fov * 0.5f * Mathf.Deg2Rad);
-                return new Vector2(0.5f + l.x / (l.z * 2f * t * 16f / 9f), 0.5f + l.y / (l.z * 2f * t));
-            }
-            var feet = View(at);
-            var head = View(at + Vector3.up * 1.8f);
-            Assert.AreEqual(0.5f, feet.x, 1e-3f, "alone: in the middle");
-            Assert.Greater(head.y - feet.y, 0.45f, "big on the screen");
-            Assert.Less(head.y, 0.95f, "the head is in the frame");
-            Assert.Greater(feet.y, 0.34f, "the column of the class and the item fits under the feet, above the ready button");
-            // four: the outer ones are in the frame too
-            for (int i = 0; i < 4; i++)
-            {
-                float x = View(PickingRules.Spot(car, rot, i, 4).at).x;
-                Assert.IsTrue(x > 0.12f && x < 0.88f, $"figure {i} at {x}");
+                var way = CampPlan.SeatWay(seat);
+                var (cam, look) = PickingRules.Camera(camp.Fire, way);
+                Vector2 View(Vector3 p)
+                {
+                    var l = Quaternion.Inverse(look) * (p - cam);
+                    Assert.Greater(l.z, 0f, "in front of the camera");
+                    float t = Mathf.Tan(PickingRules.Fov * 0.5f * Mathf.Deg2Rad);
+                    return new Vector2(0.5f + l.x / (l.z * 2f * t * 16f / 9f), 0.5f + l.y / (l.z * 2f * t));
+                }
+                var (at, yaw) = camp.Seat(seat);
+                Assert.AreEqual(CampPlan.SeatRadius, Vector3.Distance(at, camp.Fire), 1e-3f, "round the fire");
+                Assert.Greater(Vector3.Dot(Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, camp.Fire - at), 0f, "its name to the fire");
+                Assert.Less(Vector3.Distance(new Vector3(cam.x, 0f, cam.z), camp.Fire), 1f, "the camera at the fire");
+                var hips = View(at + Vector3.up * CampPlan.SeatTop);
+                var head = View(at + Vector3.up * (CampPlan.SeatTop + 0.8f));
+                var feet = View(at - way * 0.45f);
+                Assert.AreEqual(0.5f, hips.x, 1e-3f, "the sitter in the middle");
+                Assert.Less(head.y, 0.95f, "the head in the frame");
+                Assert.Greater(feet.y, 0.3f, "the cards fit under the feet");
+                Assert.Greater(head.y - feet.y, 0.4f, "big on the screen");
+                foreach (int n in new[] { seat - 1, seat + 1 })
+                {
+                    float x = View(camp.Seat((n + CampPlan.Seats) % CampPlan.Seats).at + Vector3.up * 0.3f).x;
+                    Assert.IsTrue(x > 0.02f && x < 0.98f, $"seat {seat}: the neighbour's seat in the frame ({x})");
+                }
             }
         }
 
         [Test]
-        public void EachClassDressesThePlayerAsItsOwnDepartment()
+        public void EveryPlayerHasTheirOwnSeatAndGetsUpBehindIt()
         {
-            var depts = Enumerable.Range(0, ItemCatalog.ClassTools.Length).Select(Player.PlayerLooks.DepartmentOfClass).Distinct().Count();
-            Assert.AreEqual(ItemCatalog.ClassTools.Length, depts, "four classes, four looks");
-            Assert.AreEqual(Player.Department.Backend, Player.PlayerLooks.DepartmentOfClass(1), "the hacker with a keyboard: hoodie and headphones");
-            // the clothes follow the class, the team colour and the face stay the slot's
-            Assert.IsTrue(Player.PlayerLooks.PartColor("Body", 2, Player.Department.Backend, out var body));
-            Assert.AreEqual(Player.PlayerLooks.DepartmentColors[(int)Player.Department.Backend], body);
-            Assert.IsTrue(Player.PlayerLooks.PartColor("Accent", 2, Player.Department.Backend, out var team));
+            var camp = CampPlan.Make(0f, new System.Random(3));
+            CollectionAssert.AreEqual(Enumerable.Range(0, 8), Enumerable.Range(0, 8).Select(i => CampPlan.SeatOf((ulong)i)), "the first eight joiners: a seat each");
+            for (int seat = 0; seat < CampPlan.Seats; seat++)
+            {
+                var (at, _) = camp.Seat(seat);
+                var (up, yaw) = camp.StandBy(seat);
+                Assert.Greater(Vector3.Distance(up, camp.Fire), Vector3.Distance(at, camp.Fire) + 0.6f, "behind the seat, out from the fire");
+                Assert.Greater(Vector3.Dot(Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, camp.Fire - up), 0f, "facing the fire");
+                Assert.IsTrue(CampPlan.Inside.Contains(new Vector2(up.x, up.z)), "in the room");
+                for (int o = 0; o < seat; o++) Assert.Greater(Vector3.Distance(at, camp.Seat(o).at), 1.2f, "room between the seats");
+            }
+        }
+
+        /// <summary>The class gives the main tool and nothing else: the person and the clothes are the player's character.</summary>
+        [Test]
+        public void TheClassGivesTheToolNotTheLook()
+        {
+            // the person: the character's template, or the slot's when untouched — no class in it
+            var made = new Player.HumanLook { Person = 3 };
+            for (int slot = 0; slot < 4; slot++) Assert.AreEqual(Player.Department.Sysadmin, Player.HumanLookRules.PersonOf(made, slot));
+            Assert.AreEqual(4, Enumerable.Range(0, 4).Select(s => Player.HumanLookRules.PersonOf(default, s)).Distinct().Count(), "untouched, the team comes different");
+            // the clothes' colour is the top's, the team colour and the face stay the slot's
+            var shirt = Player.PlayerLooks.ClothesColor("shirt");
+            Assert.IsTrue(Player.PlayerLooks.PartColor("Body", 2, shirt, out var body));
+            Assert.AreEqual(Player.PlayerLooks.DepartmentColors[1], body, "the shirt is white on anyone");
+            Assert.AreNotEqual(Player.PlayerLooks.ClothesColor("hoodie"), shirt);
+            Assert.IsTrue(Player.PlayerLooks.PartColor("Accent", 2, shirt, out var team));
             Assert.AreEqual(Player.PlayerLooks.TeamColor(2), team);
-            // before anyone picks, the team comes dressed differently
-            Assert.AreEqual(4, Enumerable.Range(0, 4).Select(s => Player.PlayerLooks.DepartmentOfClass(Player.PlayerLooks.DefaultClass(s))).Distinct().Count());
         }
 
         [Test]
@@ -184,11 +189,6 @@ namespace Stealth.Tests
         {
             Assert.AreEqual("0:00", HouseClockRules.Format(0f));
             Assert.AreEqual("2:05", HouseClockRules.Format(125.9f));
-            Assert.AreEqual(180f, HouseClockRules.NextAt(0f, 180f, 120f, 60f), "at the start: the 3rd minute");
-            Assert.AreEqual(180f, HouseClockRules.NextAt(120f, 180f, 120f, 60f), "two minutes in: still the 3rd minute");
-            Assert.AreEqual(300f, HouseClockRules.NextAt(200f, 180f, 120f, 60f));
-            Assert.AreEqual(360f, HouseClockRules.NextAt(300f, 180f, 120f, 60f));
-            Assert.AreEqual(300f, HouseClockRules.PreviousAt(330f, 180f, 120f, 60f));
             Assert.AreEqual(0f, HouseClockRules.Heat(0));
             Assert.AreEqual(1f, HouseClockRules.Heat(20), "capped: it never gets redder than this");
             var calm = HouseClockRules.ColorOf(0f);
@@ -242,7 +242,10 @@ namespace Stealth.Tests
             Assert.AreEqual("canister", ItemCatalog.Shapes[ItemCatalog.Canister].Id);
             Assert.AreEqual("bandage", ItemCatalog.Shapes[ItemCatalog.Bandage].Id);
             Assert.AreEqual(ItemCatalog.FirstCrafted - 1, ItemCatalog.LastJunk, "the junk runs up to the workbench's things");
-            Assert.AreEqual(ItemCatalog.Shapes.Length - 1, ItemCatalog.LastChess, "the chess pieces end the catalogue");
+            Assert.AreEqual(ItemCatalog.Cassette - 1, ItemCatalog.LastChess, "the chess pieces, then the radio's cassette");
+            Assert.AreEqual(ItemCatalog.Cassette + 1, ItemCatalog.Mouse, "the cassette, then the furniture's things");
+            Assert.AreEqual(ItemCatalog.Shapes.Length - 1, ItemCatalog.Reactor, "the reactor part ends the catalogue");
+            Assert.AreEqual("cassette", ItemCatalog.Shapes[ItemCatalog.Cassette].Id);
             Assert.AreEqual(4, ItemCatalog.Rarity(ItemCatalog.Canister), "fuel is gold");
             int best = Enumerable.Range(ItemCatalog.FirstJunk, ItemCatalog.LastJunk - ItemCatalog.FirstJunk + 1).Max(s => ItemCatalog.Value(s, 0));
             Assert.AreEqual(best, ItemCatalog.Value(ItemCatalog.Canister, 0), "a canister of fuel burns best of all the junk");

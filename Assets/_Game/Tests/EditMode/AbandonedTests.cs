@@ -33,19 +33,22 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheStationIsASlabWithLabsBelowAndQuartersAbove()
+        public void TheStationHasLabsBelowAndQuartersAbove()
         {
             foreach (var l in Stations())
             {
                 string name = $"{l.Seed}/{l.LevelIndex}";
-                Assert.AreEqual("station", l.Mass, name);
+                Assert.IsTrue(new[] { "spokes", "dumbbell" }.Contains(l.Mass), $"{name}: {l.Mass}");
+                Assert.AreEqual("hub", l.Scheme, name);
                 Assert.AreEqual(HouseKind.Abandoned, l.PlanKind, name);
-                Assert.That(l.Floors, Is.InRange(2, 3), name);
+                Assert.That(l.Floors, Is.InRange(3, 4), name);
                 for (int f = 0; f < l.Floors; f++)
                 {
-                    var corridor = l.Rooms.Where(r => r.Floor == f && r.Type == RoomType.Corridor).OrderByDescending(r => r.Area).FirstOrDefault();
-                    Assert.IsNotNull(corridor, $"{name}: a corridor on floor {f}");
-                    Assert.Greater(corridor.Bounds.width, l.Plan.SizeX - 1f, $"{name}: the spine runs the building's length on floor {f}");
+                    // spokes out of the middle more ways than one: together the corridors span the floor both ways
+                    var corridors = l.Rooms.Where(r => r.Floor == f && r.Type == RoomType.Corridor).ToList();
+                    Assert.IsNotEmpty(corridors, $"{name}: a corridor on floor {f}");
+                    float across = corridors.Max(r => r.Bounds.xMax) - corridors.Min(r => r.Bounds.xMin), along = corridors.Max(r => r.Bounds.yMax) - corridors.Min(r => r.Bounds.yMin);
+                    Assert.Greater(Mathf.Min(across, along), 12f, $"{name}: the spokes run both ways on floor {f}");
                 }
                 Assert.Greater(l.Rooms.Count(r => r.Type == RoomType.Lab), 1, $"{name}: labs");
                 Assert.Greater(l.Rooms.Count(r => r.Type == RoomType.Server), 0, $"{name}: servers");
@@ -55,39 +58,23 @@ namespace Stealth.Tests
             }
         }
 
-        static StyleKit[] Kits() => Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.Kits.Where(k => k != null).ToArray();
-
-        [Test]
-        public void EveryStylesKitCarriesTheDerelictLook()
-        {
-            var kits = Kits();
-            Assert.Greater(kits.Length, 0);
-            foreach (var kit in kits)
-            {
-                Assert.IsNotNull(kit.DerelictWall, $"{kit.name}: steel panels");
-                Assert.IsNotNull(kit.DerelictFloor, $"{kit.name}: floor plates");
-                Assert.Greater(kit.FloorDecay.Length + kit.WallDecay.Length, 0, $"{kit.name}: decay");
-            }
-        }
-
         [Test]
         public void OnlyTheStationIsDressedDerelict()
         {
-            var config = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var config = GameConfig.Load().Styles;
             var station = Stations()[0];
             var others = new[] { HouseKind.Office, HouseKind.Hospital, HouseKind.Garage, HouseKind.Apartments }
                 .Select(k => { int seed = Enumerable.Range(1, 400).First(s => HouseKinds.Of(s, 2) == k); return TestHouses.Get(seed, 2); }).ToArray();
             foreach (var style in config.Styles.Where(s => s != null))
             {
-                var kit = config.KitFor(style.Geometry.Family);
-                if (kit == null) continue;
-                var dressed = HouseRules.Of(station).Look(style.Geometry, kit, station);
-                Assert.AreEqual(kit.DerelictWall, dressed.Wall, $"{style.name}: the station's walls are steel panels");
+                var dressed = VisualStyles.LookOf(station).Dress(style.Geometry);
+                Assert.AreEqual("Dr_SteelPanels", dressed.Wall.name, $"{style.name}: the station's walls are steel panels");
                 Assert.Greater(dressed.DecayDensity, 0f, $"{style.name}: the station decays");
+                Assert.Greater(dressed.FloorDecay.Length + dressed.WallDecay.Length, 0);
                 foreach (var l in others)
                 {
-                    var g = HouseRules.Of(l).Look(style.Geometry, kit, l);
-                    Assert.AreNotEqual(kit.DerelictWall, g.Wall, $"{style.name}, {l.Kind}: keeps its own walls");
+                    var g = VisualStyles.LookOf(l).Dress(style.Geometry);
+                    Assert.AreNotEqual(dressed.Wall, g.Wall, $"{style.name}, {l.Kind}: keeps its own walls");
                     Assert.AreEqual(0f, g.DecayDensity, $"{style.name}, {l.Kind}: no decay outside the station");
                     Assert.AreEqual(0f, g.PosterChance, $"{style.name}, {l.Kind}: no derelict posters outside the station");
                 }
@@ -97,7 +84,7 @@ namespace Stealth.Tests
         [Test]
         public void TheQuietFacilityStyleGivesEveryKindOfRoomItsOwnFinish()
         {
-            var style = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.Styles.First(s => s != null && s.name == "S16_Derelict");
+            var style = GameConfig.Load().Styles.Styles.First(s => s != null && s.name == "S16_Derelict");
             var g = style.Geometry;
             Assert.AreEqual(ModelFamily.Realistic, g.Family);
             Assert.AreEqual(0f, g.DecayDensity, "no decay of its own");

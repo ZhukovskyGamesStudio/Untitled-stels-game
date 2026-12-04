@@ -38,15 +38,13 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheTrayLandsOnATableTopForALift()
+        public void TheGripperComesDownOnATableTopForALift()
         {
             foreach (float surface in new[] { 0.45f, 0.75f, 0.92f, CargoMotion.LiftMax })
             {
                 var on = CargoMotion.At((CargoMotion.DownAt + CargoMotion.UpFrom) / 2f, SwingKind.Lift, surface);
-                Assert.AreEqual(surface + CargoMotion.PinOnFloor, on.Tray.y, 1e-3f, $"tray on a {surface} m top");
-                // rolled all the way in, the pin is where the item lies: the stand-off minus the roll
-                Assert.AreEqual(CargoMotion.StandOff(SwingKind.Lift, surface) - CargoMotion.ShelfScoop, on.Tray.z, 1e-3f);
-                Assert.AreEqual(CargoMotion.ShelfScoop, CargoMotion.Rolled(CargoMotion.TouchAt, SwingKind.Lift), 1e-4f, "fully in when it takes it");
+                Assert.AreEqual(surface + CargoMotion.FloorHeight + CargoMotion.GripHeight, on.Hand.y, 1e-3f, $"the gripper on a thing on a {surface} m top");
+                Assert.AreEqual(CargoMotion.StandOff(SwingKind.Lift), on.Hand.z, 1e-3f, "where the item lies");
             }
             Assert.AreEqual(SwingKind.Pickup, LootErrands.TakeKind(0.02f));
             Assert.AreEqual(SwingKind.Lift, LootErrands.TakeKind(0.76f));

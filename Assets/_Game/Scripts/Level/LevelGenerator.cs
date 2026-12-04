@@ -13,20 +13,60 @@ namespace Stealth.Level
         public RoomWeight(RoomType room, int weight) { Room = room; Weight = weight; }
     }
 
-    /// <summary>Tuning of the building (LevelConfig): size by depth, rooms, light, doors and vents.</summary>
+    /// <summary>How big a kind of building is: its floor area (all floors together) and its floors.</summary>
+    [System.Serializable]
+    public struct HouseSize
+    {
+        public HouseKind Kind;
+        [Tooltip("Floor area of all floors together, m².")]
+        public float MinArea, MaxArea;
+        public int MinFloors, MaxFloors;
+
+        public HouseSize(HouseKind kind, float minArea, float maxArea, int minFloors, int maxFloors)
+        {
+            Kind = kind;
+            MinArea = minArea;
+            MaxArea = maxArea;
+            MinFloors = minFloors;
+            MaxFloors = maxFloors;
+        }
+
+        /// <summary>
+        /// Big facilities from the first house on. The apartment block and the repair shop are as big as their one layout
+        /// goes (the area of the block is its flats': only its floors count).
+        /// </summary>
+        public static HouseSize[] Defaults() => new HouseSize[]
+        {
+            new(HouseKind.Office, 5000f, 9000f, 2, 4),
+            new(HouseKind.Business, 5000f, 9000f, 2, 4),
+            new(HouseKind.DataCenter, 5000f, 9000f, 2, 4),
+            new(HouseKind.Warehouse, 5000f, 9000f, 2, 3),
+            new(HouseKind.Headquarters, 5000f, 9000f, 2, 4),
+            new(HouseKind.Hospital, 4500f, 6400f, 3, 4),
+            new(HouseKind.Abandoned, 4500f, 6400f, 3, 4),
+            new(HouseKind.Garage, 1800f, 2400f, 2, 2),
+            new(HouseKind.Apartments, 1500f, 2700f, 5, 8),
+            new(HouseKind.TestRooms, 320f, 320f, 1, 1),
+        };
+
+        /// <summary>One size for every kind (tests).</summary>
+        public static HouseSize[] Every(float area, int floors) => new HouseSize[] { new(HouseKind.Office, area, area, floors, floors) };
+
+        public static HouseSize Of(HouseSize[] sizes, HouseKind kind)
+        {
+            if (sizes == null || sizes.Length == 0) sizes = Defaults();
+            foreach (var s in sizes) if (s.Kind == kind) return s;
+            return sizes[0];
+        }
+    }
+
+    /// <summary>Tuning of the building (LevelConfig): size by kind, rooms, light, doors and vents.</summary>
     [System.Serializable]
     public class BuildingSettings : System.ICloneable
     {
-        [Header("Size by house (0-based); the last entry repeats")]
-        public int[] FloorsPerHouse = { 2, 2, 3, 3, 3, 4 };
-        [Tooltip("Rooms per floor in the first house (9 = 3 x 3): enough room for the generator to vary even the first house.")]
-        public float BaseRooms = 9f;
-        [Tooltip("Every next house has this many more rooms per floor: the longer the run, the bigger the house.")]
-        public float RoomsPerHouse = 3.5f;
-        [Tooltip("Rooms per floor never go above this (54 = 9 x 6).")]
-        public float MaxRooms = 54f;
-        [Tooltip("Floor area by team size (1, 2, 3, 4… players; the last repeats): a bigger team gets a bigger house, much softer than ×N.")]
-        public float[] AreaByPlayers = { 1f, 1.25f, 1.45f, 1.6f };
+        [Header("Size (by the kind of building and its seed only: not by the house's number, not by the team)")]
+        [Tooltip("Floor area of all floors together, m², and floors, each drawn between its two ends. A kind not listed is as the first one.")]
+        public HouseSize[] Sizes = HouseSize.Defaults();
 
         [Header("Rooms")]
         public RoomWeight[] RoomWeights =
@@ -104,6 +144,10 @@ namespace Stealth.Level
         public float LinkedCorridorShare = 0.6f;
         [Tooltip("In a linked house: corridor length, metres (min, max).")]
         public Vector2Int LinkCorridorLength = new(3, 9);
+        [Tooltip("Share of the office houses laid out blocks first (PlanGenerator.Blocks): corridors that turn and cross between blocks of rooms, open plans with closed pods, departments off a private hall, rows of offices. The rest keep the wings with a spine down each (and a linked house is always its own kind).")]
+        [Range(0f, 1f)] public float BlocksChance = 1f;
+        [Tooltip("How an office of blocks is laid out. The kind of house sets it (HouseKinds.Apply): every kind has a plan of its own, not one plan with other numbers. Racetrack — a ring corridor a room's depth from the facade, a core inside it (the office). Court — an atrium in the middle, a gallery round it, suites behind (the business centre). Grid — halls as islands in a grid of aisles (the data centre). Sheds — a strip of rooms along the front, one corridor behind it, big halls that open into each other (the warehouse). Axis — a straight gallery on the lobby's axis, the plan mirrored either side of it (the headquarters).")]
+        public OfficeLayout Layout;
         [Tooltip("Every room type at least once in every house (the rooms test).")]
         public bool EveryRoomType;
         [Tooltip("Floor area the corridors take on top of the rooms (0.2 = a fifth more): corridors are never rooms, " +
@@ -135,6 +179,18 @@ namespace Stealth.Level
         public float RoomAreaMin;
         [Tooltip("Biggest room, m² (corridors and stair halls not counted; 0 = any): the splitter aims below it, a plan with a bigger room is redrawn.")]
         public float RoomAreaMax;
+
+        /// <summary>
+        /// With <see cref="EveryRoomType"/> (the test rooms): every type of the room program is in the plan (pure). The plan
+        /// may not fit a programmed room (rarely: the server room in one test rooms house of about 180) — it is redrawn.
+        /// </summary>
+        public bool TypesOk(LevelLayout l)
+        {
+            if (!EveryRoomType) return true;
+            foreach (var t in RoomRules.Programmed)
+                if (!l.Plan.Rooms.Exists(r => r.Type == t)) return false;
+            return true;
+        }
 
         /// <summary>Every room (not the corridors and stair halls) is inside the area limits (pure).</summary>
         public bool RoomAreasOk(LevelLayout l)
@@ -206,12 +262,10 @@ namespace Stealth.Level
         [System.NonSerialized] public bool Garage;
 
         /// <summary>
-        /// The hospital's plan (set by <see cref="HouseKinds.Apply"/> for <see cref="HouseKind.Hospital"/>, never saved): a slab
-        /// with a corridor down its length and rooms on both sides, admissions below, wards above, theatres on top (PlanGenerator.Hospital.cs).
+        /// The hospital's plan (set by <see cref="HouseKinds.Apply"/> for <see cref="HouseKind.Hospital"/>, never saved): a building
+        /// of blocks with corridors that turn between them, admissions below, wards above, theatres on top (PlanGenerator.Blocks.cs).
         /// </summary>
         [System.NonSerialized] public bool Hospital;
-        [Tooltip("The hospital's slab against the area an office of the same house would have (0.6: 40% smaller); its robots and devices stay as many as for the full size.")]
-        public float HospitalSize = 0.6f;
         /// <summary>
         /// The apartment block's plan (set by <see cref="HouseKinds.Apply"/> for <see cref="HouseKind.Apartments"/>, never
         /// saved): one entrance, the landing and the stairwell, a few flats a floor (<see cref="PlanGenerator"/>.Apartments).
@@ -219,8 +273,8 @@ namespace Stealth.Level
         [System.NonSerialized] public bool Apartments;
         /// <summary>
         /// The abandoned research station's plan (set by <see cref="HouseKinds.Apply"/> for <see cref="HouseKind.Abandoned"/>,
-        /// never saved): the hospital's slab with a spine corridor, labs, servers and control below, quarters above
-        /// (<see cref="PlanGenerator"/>.Station).
+        /// never saved): a building of blocks like the hospital's, labs, servers and control below, quarters above
+        /// (PlanGenerator.Blocks.cs).
         /// </summary>
         [System.NonSerialized] public bool Station;
 
@@ -233,28 +287,14 @@ namespace Stealth.Level
         [Tooltip("The lift: seconds its doors take to close or to open.")]
         public float LiftDoorTime = 0.9f;
 
-        public int FloorsFor(int house) => FloorsPerHouse.Length == 0 ? 2 : FloorsPerHouse[Mathf.Clamp(house, 0, FloorsPerHouse.Length - 1)];
-
-        public float AreaFor(int players) =>
-            AreaByPlayers == null || AreaByPlayers.Length == 0 ? 1f : AreaByPlayers[Mathf.Clamp(players - 1, 0, AreaByPlayers.Length - 1)];
-
-        /// <summary>Target rooms per floor: grows with every house and (softly) with the team.</summary>
-        public float RoomsFor(int house, int players) => Mathf.Min(MaxRooms, (BaseRooms + RoomsPerHouse * Mathf.Max(0, house)) * AreaFor(players));
-
-        /// <summary>Rooms along X and Z for a house: the grid closest to <see cref="RoomsFor"/> (never less than 2 x 2, X ≥ Z).</summary>
-        public Vector2Int GridFor(int house, int players) => GridOf(RoomsFor(house, players));
-
-        public static Vector2Int GridOf(float rooms)
+        /// <summary>The size of a house (pure): drawn from its kind's range by its own stream of the seed.</summary>
+        public (float area, int floors) SizeOf(HouseKind kind, int seed)
         {
-            int w = 2, h = 2;
-            while (w * h < 400)
-            {
-                int nw = w <= h ? w + 1 : w, nh = w <= h ? h : h + 1;
-                if (Mathf.Abs(nw * nh - rooms) > Mathf.Abs(w * h - rooms)) break; // the next size is further from the target
-                w = nw;
-                h = nh;
-            }
-            return new Vector2Int(w, h);
+            var size = HouseSize.Of(Sizes, kind);
+            var rng = new System.Random(LevelRandom.Mix(seed, Salt.HouseSize, 0));
+            float area = Mathf.Lerp(size.MinArea, size.MaxArea, (float)rng.NextDouble());
+            int floors = rng.Next(Mathf.Max(1, size.MinFloors), Mathf.Max(size.MinFloors, size.MaxFloors) + 1);
+            return (Mathf.Max(100f, area), floors);
         }
 
         public RoomType PickRoom(System.Random rng)
@@ -271,6 +311,13 @@ namespace Stealth.Level
         }
     }
 
+    /// <summary>A multiplier by the team's size (1, 2, 3, 4… players; the last entry repeats).</summary>
+    public static class TeamShare
+    {
+        public static float Of(float[] byPlayers, int players) =>
+            byPlayers == null || byPlayers.Length == 0 ? 1f : byPlayers[Mathf.Clamp(players - 1, 0, byPlayers.Length - 1)];
+    }
+
     /// <summary>Tuning of the guards (LevelConfig): how many robots, devices, cameras and lasers per house.</summary>
     [System.Serializable]
     public class SecuritySettings
@@ -278,31 +325,33 @@ namespace Stealth.Level
         [Tooltip("Guards at all: off = no robots, devices, cameras, lasers or terminals in the house (a quiet test level).")]
         public bool Enemies = true;
 
-        [Header("Counts: base + per house")]
-        public int Robots = 1;
-        public int RobotsPerHouse = 1;
-        [Tooltip("Extra robots per floor above the ground floor.")]
-        public int RobotsPerExtraFloor = 1;
+        [Header("Counts: a base and so many per 1000 m² of floor, more with every house and with the team")]
+        public int Robots = 0;
+        public float RobotsPer1000 = 0.8f, RobotsPer1000PerHouse = 0.15f;
         [Tooltip("Robots keep to the rooms deep inside: the deepest room is (1 + this) times as likely as one by the lobby (RoomDepth).")]
         public float DeepRoomWeight = 2f;
         public int Devices = 0;
-        public int DevicesPerHouse = 1;
+        public float DevicesPer1000 = 0f, DevicesPer1000PerHouse = 0.17f;
         public int Cameras = 1;
-        public int CamerasPerHouse = 1;
+        public float CamerasPer1000 = 0f, CamerasPer1000PerHouse = 0.17f;
         public int Lasers = 0;
-        public int LasersPerHouse = 1;
-        [Tooltip("A bigger team gets a bigger house: one more robot per this many rooms it adds (all floors).")]
-        public int TeamRoomsPerExtraRobot = 10;
+        public float LasersPer1000 = 0f, LasersPer1000PerHouse = 0.17f;
+        [Tooltip("The counts above by team size (1, 2, 3, 4… players; the last repeats).")]
+        public float[] ByPlayers = { 1f, 1.15f, 1.3f, 1.45f };
 
-        /// <summary>Mobile robots in a house: base, per house, per floor above the ground and per rooms a bigger team adds.</summary>
-        public int RobotsFor(int house, int floors, int teamRooms) =>
-            Robots + house * RobotsPerHouse + (floors - 1) * RobotsPerExtraFloor + teamRooms / Mathf.Max(1, TeamRoomsPerExtraRobot);
-        [Tooltip("…and one more device per this many.")]
-        public int TeamRoomsPerExtraDevice = 15;
+        /// <summary>A count for a house (pure): the base and its share of the floor area, by the house's number and the team.</summary>
+        public int CountFor(int count, float per1000, float perHouse, float area, int house, int players) =>
+            count + Mathf.RoundToInt(area / 1000f * (per1000 + perHouse * Mathf.Max(0, house)) * TeamShare.Of(ByPlayers, players));
+
+        public int RobotsFor(float area, int house, int players) => CountFor(Robots, RobotsPer1000, RobotsPer1000PerHouse, area, house, players);
+        public int DevicesFor(float area, int house, int players) => CountFor(Devices, DevicesPer1000, DevicesPer1000PerHouse, area, house, players);
+        public int CamerasFor(float area, int house, int players) => CountFor(Cameras, CamerasPer1000, CamerasPer1000PerHouse, area, house, players);
+        public int LasersFor(float area, int house, int players) => CountFor(Lasers, LasersPer1000, LasersPer1000PerHouse, area, house, players);
+
         [Tooltip("House (0-based) from which lasers can move up and down.")]
         public int MovingLasersFromHouse = 2;
 
-        [Header("New enemy mode")]
+        [Header("Docked guards and traps")]
         [Tooltip("Guards resting in the charging room, at least (more come from the roster).")]
         public int SleepingGuards = 2;
         [Tooltip("Traps on the valuable rooms (Wards).")]
@@ -319,6 +368,9 @@ namespace Stealth.Level
 
         [Header("Who")]
         public RosterSettings Roster = new();
+
+        [Header("Danger zones")]
+        public DangerSettings Danger = new();
     }
 
     /// <summary>
@@ -334,25 +386,8 @@ namespace Stealth.Level
         public static class Timing { [System.ThreadStatic] public static long Plan, Check, Furnish, Walk, Grid, Flood, Reach, Barrier, Rounds; public static void Reset() => Plan = Check = Furnish = Walk = Grid = Flood = Reach = Barrier = Rounds = 0; }
 
         /// <summary>Generates a house. Without settings the defaults are used (tests); the game passes LevelConfig.</summary>
-        /// <summary>
-        /// The classic generator (the main menu's switch, "-classicrooms"): the plan is cut into rooms first and each room's
-        /// type guessed from its size and proportions (<see cref="PlanGenerator.GenerateClassic"/>), instead of the room
-        /// program deciding the rooms first. Off by default; set before a game starts — every peer must match.
-        /// </summary>
-        public static bool Classic;
-
-        /// <summary>
-        /// The old enemies (the main menu's switch, "-classicenemies"): guards patrol, wardens guard loot rooms, hounds and
-        /// the hunter come. Off (the new mode): guards rest in the robots' charging room until an alarm, no hounds, hunter
-        /// or wardens — traps guard the rich rooms (<see cref="Wards"/>). The host decides (<c>LevelInfo.ClassicEnemies</c>).
-        /// </summary>
-        public static bool ClassicEnemies;
-
         public static LevelLayout Generate(int seed, int levelIndex, BuildingSettings building = null, SecuritySettings security = null, int players = 1,
-            FeatureSettings features = null) => Generate(seed, levelIndex, building, security, players, features, Classic, ClassicEnemies);
-
-        public static LevelLayout Generate(int seed, int levelIndex, BuildingSettings building, SecuritySettings security, int players,
-            FeatureSettings features, bool classic, bool classicEnemies = false)
+            FeatureSettings features = null)
         {
             var kind = HouseKinds.Of(seed, levelIndex);
             var h = new House
@@ -361,8 +396,6 @@ namespace Stealth.Level
                 LevelIndex = levelIndex,
                 Players = players,
                 Kind = kind,
-                Classic = classic,
-                ClassicEnemies = classicEnemies,
                 Building = HouseKinds.Apply(kind, building ?? new BuildingSettings()),
                 Security = security ?? new SecuritySettings(),
                 Features = features ?? new FeatureSettings(),
@@ -377,7 +410,6 @@ namespace Stealth.Level
         {
             public int Seed, LevelIndex, Players;
             public HouseKind Kind;
-            public bool Classic, ClassicEnemies;
             public BuildingSettings Building;
             public SecuritySettings Security;
             public FeatureSettings Features;
@@ -407,8 +439,9 @@ namespace Stealth.Level
             SpecialRooms,    // the main job, the storage room, the control room, the charging room
             Ducts,           // the crawl ducts over the ceilings and the ways up to their grates
             Furnish,         // patrol points kept free, every room furnished, then walkable
+            Zones,           // every room green, yellow or red (the way out never red)
             Guards,          // guards, devices, lasers, terminals (or the quiet house's own doors)
-            Extras,          // key doors, crates, the point of interest, wardens, the main job's finish, the shelter map
+            Extras,          // key doors, crates, the point of interest, the main job's finish, the shelter map, the code safes' notes
             DoorKinds,       // every door's kind, its way and hinges, round the furniture now there
             Finish,          // the building's bounds, windows, dimming
         };
@@ -416,10 +449,10 @@ namespace Stealth.Level
         static void DrawPlan(House h)
         {
             var building = h.Building;
-            int floors = building.FloorsFor(h.LevelIndex);
+            var (area, floors) = building.SizeOf(h.Kind, h.Seed);
             // what the house is made of comes first: its rooms, their types and sizes (corridors not counted); the plan is
             // then laid out to hold them. A storage room (it brings the workers) is decided here, from the house's own stream.
-            float roomArea = building.RoomsFor(h.LevelIndex, h.Players) * 100f * PlanGenerator.RoomShareOfArea;
+            float roomArea = area / floors * PlanGenerator.RoomShareOfArea;
             h.Storage = building.EveryRoomType || (h.Features.StorageChance > 0f && h.LevelIndex >= h.Features.StorageFromHouse
                 && new System.Random(LevelRandom.Mix(h.Seed, Salt.StorageRoom, 0)).NextDouble() < h.Features.StorageChance);
             // Generate and check: a plan where some room cannot be walked to (a doorway that did not fit, a sealed
@@ -430,19 +463,17 @@ namespace Stealth.Level
             for (int attempt = 0; attempt < attempts; attempt++)
             {
                 int planSeed = attempt == 0 ? h.Seed : LevelRandom.Mix(h.Seed, Salt.PlanAttempt, attempt);
-                var o = h.Classic
-                    ? PlanGenerator.GenerateClassic(planSeed, h.LevelIndex, floors, building.RoomsFor(h.LevelIndex, h.Players) * 100f, building)
-                    : PlanGenerator.Generate(planSeed, h.LevelIndex, floors, RoomProgram.Make(planSeed, floors, roomArea, building, h.Storage), building);
+                var o = PlanGenerator.Generate(planSeed, floors, RoomProgram.Make(planSeed, floors, roomArea, building, h.Storage), building);
                 var l = h.L = new LevelLayout
                 {
                     Seed = h.Seed,
                     LevelIndex = h.LevelIndex,
-                    ClassicEnemies = h.ClassicEnemies,
                     Players = Mathf.Max(1, h.Players),
                     Floors = floors,
                     Plan = o.Plan,
                     LobbyRoom = o.Lobby,
                     Mass = o.Mass,
+                    Scheme = o.Scheme,
                     Kind = h.Kind,
                     OwnPlan = building.Garage || building.Hospital || building.Apartments || building.Station,
                     PlanAttempt = attempt,
@@ -453,7 +484,7 @@ namespace Stealth.Level
                 HouseRules.Of(l).AfterDoorways(l);
                 l.HatchPosition = EntryHatch(l);
                 long planMs = watch.ElapsedMilliseconds;
-                bool countOk = building.RoomCountOk(BuildingSettings.CountRooms(l)) && building.RoomAreasOk(l) && building.CorridorsOk(l);
+                bool countOk = building.RoomCountOk(BuildingSettings.CountRooms(l)) && building.RoomAreasOk(l) && building.CorridorsOk(l) && building.TypesOk(l);
                 h.Checker = o.Unreached == 0 && countOk ? new Furnisher(l, new System.Random(0)) : null;
                 bool ok = h.Checker != null && h.Checker.Unreached().Count == 0;
                 Timing.Plan += planMs; Timing.Check += watch.ElapsedMilliseconds - planMs;
@@ -597,6 +628,7 @@ namespace Stealth.Level
             furnisher.EnsureWalkable();
             if (furnisher.RestoreFridges()) furnisher.EnsureWalkable(); // every kitchen keeps its one fridge
             DropFailedClimbs(l);
+            HouseFeatures.ShelveTreasure(l); // the vault's treasure onto its cash shelves, off the floor
             Timing.Walk += watch.ElapsedMilliseconds;
             ChargingRooms.Docks(l);
         }
@@ -617,7 +649,10 @@ namespace Stealth.Level
             }
         }
 
-        /// <summary>The storage room's finish, key doors, crates, the point of interest, wardens, the main job's finish, the shelter map.</summary>
+        /// <summary>The danger zones: who stands where, where the traps and the best loot are (<see cref="DangerZones"/>).</summary>
+        static void Zones(House h) => DangerZones.Assign(h.L, h.Security.Danger);
+
+        /// <summary>The storage room's finish, key doors, crates, the point of interest, the main job's finish, the shelter map.</summary>
         static void Extras(House h)
         {
             var l = h.L;
@@ -626,9 +661,9 @@ namespace Stealth.Level
             HouseFeatures.KeyDoors(l, f);
             HouseFeatures.Crates(l, f);
             HouseFeatures.PointOfInterest(l);
-            if (h.Security.Enemies && l.ClassicEnemies) HouseFeatures.Wardens(l, f); // a quiet house (rooms test): no guards with keys either; the new mode: traps instead
             HouseFeatures.FinishObjective(l);
             HouseFeatures.PlanShelterMap(l);
+            SafeCodes.Plan(l, f); // (last: the safes stand where they will, the notes take spots the others left)
             DropFailedClimbs(l); // (and anything since that changed their pieces)
         }
 
@@ -926,6 +961,9 @@ namespace Stealth.Level
         /// </summary>
         public const float HatchClear = 7.5f, HatchUnwatched = 9f;
 
+        /// <summary>A second map terminal stands at least this far from every other terminal, metres (else the house has one).</summary>
+        public const float MapTerminalSpread = 6f;
+
         /// <summary>A random free point of a room near its middle (on its floor, not on a staircase).</summary>
         static Vector3 SpotIn(LevelLayout l, PlanRoom r, System.Random rng, float spread)
         {
@@ -1078,6 +1116,8 @@ namespace Stealth.Level
                         foreach (var t in l.Terminals) near = Mathf.Min(near, (l.Props[d].Position - l.Props[t.prop].Position).sqrMagnitude);
                         if (near > best) { best = near; pick = d; }
                     }
+                    // a house too small to spread two map terminals has one (the second stood at the next desk)
+                    if (kind == TerminalKind.Map && best < MapTerminalSpread * MapTerminalSpread && l.Terminals.Exists(t => t.kind == TerminalKind.Map)) continue;
                 }
                 pool.Remove(pick);
                 var p = l.Props[pick];
@@ -1130,59 +1170,79 @@ namespace Stealth.Level
                     candidates.Add(r);
             if (candidates.Count == 0) foreach (var r in l.Rooms) if (r.Id != l.LobbyRoom) candidates.Add(r);
 
-            // A bigger team gets a bigger house — and the guards to go with it.
-            float solo = b.RoomsFor(level, 1) * l.Floors * PlanGenerator.RoomShareOfArea; // rooms only, like RoomUnits
-            // (a hospital is built smaller than its area, BuildingSettings.HospitalSize: its guards are counted for the full size)
-            float size = b.Hospital || b.Station ? Mathf.Clamp(b.HospitalSize, 0.1f, 1f) : 1f;
-            int teamRooms = Mathf.Max(0, Mathf.RoundToInt(l.RoomUnits / size - solo));
-            int robots = s.RobotsFor(level, l.Floors, teamRooms);
-            // the new mode: no hounds, hunters or wardens; the guards rest on their docks (at least SleepingGuards of them)
-            var table = l.ClassicEnemies ? s.Roster.Robots : RobotRoster.NewEnemies(s.Roster.Robots);
+            // robots are not shut in the vault or in the hidden room (they cannot get out of either)
+            var open = candidates.FindAll(r => r.Id != l.VaultRoom && r.Id != l.HiddenRoom);
+            if (open.Count == 0) open = candidates;
+
+            int robots = s.RobotsFor(l.FloorArea, level, l.Players);
+            // the guards rest on their docks (at least SleepingGuards of them)
+            var table = s.Roster.Robots;
             var freshRobots = RobotRoster.Newcomers(table, level);
             var freshDevices = RobotRoster.Newcomers(s.Roster.Devices, level);
-            for (int i = 0; i < robots; i++)
+            // (a house that introduces more kinds than it has robots still shows each of them)
+            for (int i = 0; i < (robots > 0 ? Mathf.Max(robots, freshRobots.Count) : 0); i++)
             {
-                // Every floor gets at least one robot, then they spread (bigger rooms more likely).
+                // the house that introduces a kind shows it, in a room dangerous enough for it
+                bool fresh = i < freshRobots.Count && RobotRoster.HouseScale(freshRobots[i], l.Kind, s.Roster.ByHouse) > 0f;
+                var rooms = fresh ? open.FindAll(c => l.ZoneOf(c.Id) >= RobotRoster.ZoneOf(freshRobots[i])) : open;
+                if (rooms.Count == 0) rooms = open;
+                // Every floor gets at least one robot, then they spread (bigger rooms more likely; nobody is shut in the vault).
                 PlanRoom room;
                 if (i < l.Floors)
                 {
-                    var onFloor = candidates.FindAll(c => c.Floor == i);
-                    room = onFloor.Count > 0 ? Weighted(onFloor, rng, l, s.DeepRoomWeight) : candidates[rng.Next(candidates.Count)];
+                    var onFloor = rooms.FindAll(c => c.Floor == i);
+                    room = onFloor.Count > 0 ? Weighted(onFloor, rng, l, s.DeepRoomWeight) : rooms[rng.Next(rooms.Count)];
                 }
-                else room = Weighted(candidates, rng, l, s.DeepRoomWeight);
+                else room = Weighted(rooms, rng, l, s.DeepRoomWeight);
                 var pos = SpotIn(l, room, rng, 1.2f);
                 if (room.Floor == 0 && Vector3.Distance(pos, l.HatchPosition) < MinDeviceDistanceToHatch) pos = room.Center;
-                var kind = RobotRoster.PickRobot(table, level, rng);
-                if (i < freshRobots.Count) kind = freshRobots[i]; // the house that introduces a kind shows it
+                // who works in a room is a matter of its zone: staff in the green ones, guards from the yellow, the worst in the red
+                var zone = l.ZoneOf(room.Id);
+                RobotKind Pick() => RobotRoster.PickRobot(table, level, rng, zone, l.Kind, s.Roster, s.Danger.OwnZoneWeight);
+                var kind = fresh ? freshRobots[i] : Pick();
                 // workers haul loot to the storage room: no storage room, no workers
-                for (int k = 0; k < 6 && kind == RobotKind.Worker && l.StorageRoom < 0; k++) kind = RobotRoster.PickRobot(table, level, rng);
-                if (kind == RobotKind.Worker && l.StorageRoom < 0) kind = RobotKind.Guard;
+                for (int k = 0; k < 6 && kind == RobotKind.Worker && l.StorageRoom < 0; k++) kind = Pick();
+                if (kind == RobotKind.Worker && l.StorageRoom < 0) kind = zone == DangerZone.Green ? RobotKind.Listener : RobotKind.Guard;
                 l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = room.Floor, Position = pos, Rotation = Quaternion.Euler(0, rng.Next(360), 0) });
             }
-            StorageWorkers(l, rng, s, candidates, storageWorkers, freshRobots.Count);
-            if (!l.ClassicEnemies) DockGuards(l, s);
+            StorageWorkers(l, rng, s, open, storageWorkers, freshRobots.Count);
+            DockGuards(l, s);
+            Prison.Plan(l); // where the guards take whoever they knock out
 
             // Doorways between rooms: pressure plates lie in some of them, lasers guard others.
             var doors = new List<LaserSpot>();
+            var calmDoors = new List<Vector3>();
+            var greenTraps = new System.Random(LevelRandom.Mix(l.Seed, Salt.GreenTraps, 0));
             for (int i = 0; i < l.Doorways.Count; i++)
             {
                 var d = l.Doorways[i];
                 // (the paint booth's: its big door, nothing in the way; a flat's entry, a bathroom…: their doors, below)
                 if (d.Kind == EdgeType.Door && !d.Exterior && i != l.BoothDoorway && !DoorRules.Always(l, d))
+                {
                     doors.Add(new LaserSpot { Position = d.Position, Rotation = d.Rotation, Width = ClearWidth(DoorWidth) });
+                    if (DangerZones.Of(l, d) == DangerZone.Green && greenTraps.NextDouble() >= s.Danger.GreenTraps) calmDoors.Add(d.Position);
+                }
             }
-            // the new mode: the valuable rooms are guarded by traps first (their doorways get no sliding door)
-            if (!l.ClassicEnemies && !b.EveryRoomType) Wards.Place(l, doors, s.Wards, s.MovingLasersFromHouse); // (the rooms test: workers only)
+            // a doorway between green rooms: no laser, no plate (a door it may still have)
+            bool Calm(Vector3 p)
+            {
+                foreach (var c in calmDoors) if ((c - p).sqrMagnitude < 0.01f) return true;
+                return false;
+            }
+            // a room for a device or a camera: a green one only now and then
+            bool CalmRoom(PlanRoom r) => l.ZoneOf(r.Id) == DangerZone.Green && greenTraps.NextDouble() >= s.Danger.GreenTraps;
+            // the valuable rooms are guarded by traps first (their doorways get no sliding door)
+            if (!b.EveryRoomType) Wards.Place(l, doors, s.Wards, s.MovingLasersFromHouse); // (the rooms test: workers only)
 
             // Fixed security devices: pressure plates in doorways, motion sensors on walls, lidar poles.
-            int devices = s.Devices + level * s.DevicesPerHouse + teamRooms / Mathf.Max(1, s.TeamRoomsPerExtraDevice);
+            int devices = s.DevicesFor(l.FloorArea, level, l.Players);
             var hatch = l.HatchPosition;
             for (int i = 0; i < devices; i++)
             {
                 var kind = RobotRoster.PickDevice(level, rng, s.Roster);
                 if (i < freshDevices.Count) kind = freshDevices[i];
                 // A pressure plate lies across a doorway: whoever goes through jumps over it, hacks it, or trips it.
-                if (kind == RobotKind.PressurePlate && TakeDoorway(doors, rng, hatch, out var doorway))
+                if (kind == RobotKind.PressurePlate && TakeDoorway(doors, rng, hatch, out var doorway, Calm))
                 {
                     l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = LevelLayout.FloorOf(doorway.Position.y), Position = doorway.Position, Rotation = doorway.Rotation });
                     continue;
@@ -1211,35 +1271,43 @@ namespace Stealth.Level
                             rot = Quaternion.identity;
                             break;
                     }
-                    if (room.Floor != 0 || Vector3.Distance(pos, hatch) >= MinDeviceDistanceToHatch) break;
+                    if ((room.Floor != 0 || Vector3.Distance(pos, hatch) >= MinDeviceDistanceToHatch) && (tries >= 12 || !CalmRoom(room))) break;
                 }
                 l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = room.Floor, Position = pos, Rotation = rot });
+                // a relay lures into a room with traps: two plates on its floor, between the ways in and the relay
+                if (kind == RobotKind.Relay)
+                    for (int k = 0; k < 2; k++)
+                        l.RobotSpawns.Add(new RobotSpawn { Kind = RobotKind.PressurePlate, Floor = room.Floor, Position = SpotIn(l, room, rng, 2f), Rotation = Quaternion.identity });
             }
 
-            int cameras = s.Cameras + level * s.CamerasPerHouse;
+            int cameras = s.CamerasFor(l.FloorArea, level, l.Players);
             var used = new HashSet<int>();
             for (int i = 0; i < cameras && used.Count < candidates.Count; i++)
             {
                 var room = candidates[rng.Next(candidates.Count)];
                 if (!used.Add(room.Id)) { i--; continue; }
+                if (CalmRoom(room)) { i--; continue; } // (the room is used up: the loop still ends)
                 var (c, inward) = CornerOf(l, room, rng, 0.45f);
                 if (room.Floor == 0 && Vector3.Distance(c, l.HatchPosition) < HatchUnwatched) continue; // not over the team's heads
                 var pos = c + Vector3.up * (WallHeight - 0.3f);
                 l.CameraSpots.Add(new Pose(pos, Quaternion.LookRotation(inward)));
             }
 
-            int lasers = s.Lasers + level * s.LasersPerHouse;
+            int lasers = s.LasersFor(l.FloorArea, level, l.Players);
+            var quiet = new List<LaserSpot>(); // green doorways passed over by the lasers: they may still get a door
             while (l.LaserSpots.Count < lasers && doors.Count > 0)
             {
                 int idx = rng.Next(doors.Count);
                 var spot = doors[idx];
                 doors.RemoveAt(idx);
                 if ((spot.Position - l.HatchPosition).magnitude < HatchClear) continue; // keep the lobby doorways free
+                if (Calm(spot.Position)) { quiet.Add(spot); continue; }
                 spot.Kind = (LaserPattern)rng.Next(level >= s.MovingLasersFromHouse ? 3 : 2);
                 l.LaserSpots.Add(spot);
             }
             // Doors in some of the remaining doorways (never together with a laser), more of them in flats and the hospital;
             // a flat's entry, a bathroom, a toilet, a bedroom and the plant room always have theirs.
+            doors.AddRange(quiet);
             foreach (var d in doors)
                 if (rng.NextDouble() < DoorRules.Chance(l, DoorRules.DoorwayAt(l, d.Position), b.AutoDoorChance)) l.AutoDoors.Add(new Pose(d.Position, d.Rotation));
             OwnDoors(l);
@@ -1270,7 +1338,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// The ways up into the ducts (<see cref="DuctGrate.ClimbDir"/>): handed to the furnisher, which sets them first in
-        /// their room — a crate stack (1.4 m) right under the grate and a desk (0.92 m) along its side — checked like any
+        /// their room — a chest-high piece right under the grate and a step along its side (Furnisher.ClimbOf) — checked like any
         /// group (no overlap, the room still walkable). <see cref="DropFailedClimbs"/> after the furniture.
         /// </summary>
         static void PlaceClimbs(LevelLayout l, Furnisher furnisher)
@@ -1282,7 +1350,7 @@ namespace Stealth.Level
                         furnisher.Climbs[g.Room] = (new Vector3(g.Position.x, LevelLayout.FloorY(net.Floor), g.Position.z), VentPlan.ClimbSide(g.ClimbDir));
         }
 
-        /// <summary>A climb whose crates did not fit (or were taken out by the walkability check) is no way up.</summary>
+        /// <summary>A climb whose pieces did not fit (or were taken out by the walkability check) is no way up.</summary>
         static void DropFailedClimbs(LevelLayout l)
         {
             foreach (var net in l.Vents)
@@ -1291,14 +1359,7 @@ namespace Stealth.Level
                     var g = net.Grates[i];
                     if (g.ClimbDir < 0) continue;
                     var under = new Vector3(g.Position.x, LevelLayout.FloorY(net.Floor), g.Position.z);
-                    var desk = under + VentPlan.ClimbSide(g.ClimbDir) * (VentPlan.StackHalf + VentPlan.DeskHalf + 0.02f);
-                    bool stack = false, table = false;
-                    foreach (var p in l.Props)
-                    {
-                        stack |= p.Kind == PropKind.CrateStack && (p.Position - under).sqrMagnitude < 0.01f;
-                        table |= p.Kind == PropKind.Desk && (p.Position - desk).sqrMagnitude < 0.01f;
-                    }
-                    if (stack && table) continue;
+                    if (g.Room >= 0 && Furnisher.HasClimb(l, l.Plan.Rooms[g.Room].Type, under, VentPlan.ClimbSide(g.ClimbDir))) continue;
                     g.ClimbDir = -1;
                     net.Grates[i] = g;
                 }
@@ -1356,13 +1417,14 @@ namespace Stealth.Level
         }
 
         /// <summary>A random doorway for a pressure plate (not next to the hatch); it is removed from the list. False if none.</summary>
-        static bool TakeDoorway(List<LaserSpot> doors, System.Random rng, Vector3 hatch, out LaserSpot spot)
+        static bool TakeDoorway(List<LaserSpot> doors, System.Random rng, Vector3 hatch, out LaserSpot spot, System.Func<Vector3, bool> calm = null)
         {
             spot = default;
             var free = new List<int>();
             for (int i = 0; i < doors.Count; i++)
             {
                 var p = doors[i].Position;
+                if (calm != null && calm(p)) continue;
                 if (LevelLayout.FloorOf(p.y) == 0 && Vector3.Distance(p, hatch) < MinDeviceDistanceToHatch) continue;
                 free.Add(i);
             }

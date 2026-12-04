@@ -32,6 +32,40 @@ namespace Stealth.Game
         public static bool AutoInteract;
         /// <summary>Behave as if Tab is held (hands mode, cursor visible).</summary>
         public static bool ForceHandsMode;
+        /// <summary>No sight rays and no light on players are worked out: nothing is seen (the perf scenario measures what they cost).</summary>
+        public static bool BlindRobots;
+        /// <summary>The rooms' reflection probes take no pictures and are off (the spikes scenario measures what they cost).</summary>
+        public static bool NoRoomProbes;
+        /// <summary>No room lamp casts a shadow (the spikes scenario measures what the lamps' shadow maps cost).</summary>
+        public static bool NoLampShadows;
+        /// <summary>The local player's flashlight shines as if switched on (perf scenarios: what the beam's shadow map costs).</summary>
+        public static bool ForceFlashlight;
+        /// <summary>The lamps' shadow budget instead of LightBudget.Budget, 0 = the game's (perf scenarios compare budgets).</summary>
+        public static float ShadowBudget;
+        /// <summary>The models' baked maps packed this many levels down whatever the texture size, −1 = as the size says (finding what the size changes).</summary>
+        public static int ShapeSkip = -1;
+        /// <summary>Mipmap streaming off whatever the tuning says (-nostream: what streaming saves, measured against the same run without it).</summary>
+        public static bool NoStreaming;
+        /// <summary>The room lamps stay point lights whatever the tuning says (-pointlamps: the cost of the old lamps against the spots).</summary>
+        public static bool PointLamps;
+        /// <summary>The merged house casts its shadows a draw per material, not by its shadow meshes (-noshadowproxies: what they save).</summary>
+        public static bool NoShadowProxies;
+        /// <summary>Every shadowed light's soft-shadow filter (-softshadows low|medium|high; 0 = the pipeline's): what each costs the GPU.</summary>
+        public static int SoftShadows;
+        /// <summary>Room lamps draw their static shadows every frame, not from the cache (-noshadowcache: what it saves).</summary>
+        public static bool NoShadowCache;
+        /// <summary>
+        /// A measurement has set the camera's smoothing and the renderer's passes itself: ScreenSmoothing leaves them as they are
+        /// (it would put TAA and the FXAA pass back the next frame).
+        /// </summary>
+        public static bool PinnedPicture;
+        /// <summary>
+        /// A measurement has switched renderer passes off itself: ScreenSmoothing leaves the FXAA pass as it is, but still sets
+        /// the camera's smoothing (PinnedPicture pins both).
+        /// </summary>
+        public static bool PinnedPasses;
+        /// <summary>The shadow cache's merge depth test (-mergeztest N, a CompareFunction; 0 = the shader's): finding the right one.</summary>
+        public static int MergeZTest;
         /// <summary>Sensors work from the first second of a house (robot checks).</summary>
         public static bool SkipGracePeriod;
         /// <summary>Show these friends' sessions in the main menu instead of asking Steam (menu screenshots).</summary>
@@ -39,22 +73,42 @@ namespace Stealth.Game
         /// <summary>Replaces the driver's pedals and wheel (autopilot drives the car).</summary>
         public static Stealth.Vehicles.CarInput? CarInput;
 
-        /// <summary>A new run starts right away, without the start screen (the autopilot's runs).</summary>
+        /// <summary>Players come into the camp without the start screen, as they are (the autopilot's runs).</summary>
         public static bool SkipPicking;
+        /// <summary>The settings are the defaults, not what is saved on this machine, and are not saved (the autopilot's runs: the same picture on any day).</summary>
+        public static bool DefaultSettings;
+        /// <summary>The camp's save file (<see cref="MetaSave"/>): null — the host's own (<see cref="MetaSave.DefaultPath"/>), empty — none, the camp lives in memory only (the autopilot's runs: the player's camp untouched).</summary>
+        public static string CampFile;
 
         public static void Reset()
         {
             SkipPicking = false;
+            DefaultSettings = false;
+            CampFile = null;
             ForcedSeed = 0;
             ForcedLevel = 0;
             Peaceful = false;
             FreezeRobots = false;
             HoldRobots = false;
+            NoRoomProbes = false;
+            NoLampShadows = false;
+            ForceFlashlight = false;
+            ShadowBudget = 0f;
+            ShapeSkip = -1;
+            NoStreaming = false;
+            PointLamps = false;
+            NoShadowProxies = false;
+            SoftShadows = 0;
+            NoShadowCache = false;
+            PinnedPicture = false;
+            PinnedPasses = false;
+            MergeZTest = 0;
             Mute = false;
             Autopilot = null;
             AutoInteract = false;
             ForceHandsMode = false;
             SkipGracePeriod = false;
+            BlindRobots = false;
             FriendLobbiesOverride = null;
             CarInput = null;
         }

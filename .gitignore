@@ -118,3 +118,4 @@ Tools/Audio/cache/
 # Python bytecode (Tools/Blender, Tools/Audio scripts)
 __pycache__/
 *.pyc
+Tools/Blender/cache/

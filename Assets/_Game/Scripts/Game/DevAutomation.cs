@@ -41,12 +41,28 @@ namespace Stealth.Game
             m_Scenarios["move"] = MoveScenario;
             RegisterExtraScenarios();
             // Silent from the very first frame (the developer keeps working while autotests run).
-            if (Arg("-autotest") != null) DevFlags.SkipPicking = true; // the autopilot does not pick a class
+            if (Arg("-autotest") != null) DevFlags.SkipPicking = true; // the autopilot does not pick a look
+            if (Arg("-autotest") != null) DevFlags.CampFile = ""; // the autopilot's runs never touch the player's camp
+            // (-mysettings: with the developer's own saved settings — texture size, smoothing — as they play; 2026-11-30, the
+            // spikes seen only in hand play. Nothing is saved over them all the same: scenarios change settings in place)
+            if (Arg("-autotest") != null && Arg("-mysettings") != null)
+            {
+                GameSettings.EnsureLoaded();
+                DevFlags.DefaultSettings = true; // (loaded first: the saved values are in, and nothing writes over them)
+            }
+            else if (Arg("-autotest") != null)
+            {
+                // (…and plays with the default settings: the developer's own — texture size, smoothing, field of view — changed
+                // its pictures from one day to the next)
+                DevFlags.DefaultSettings = true;
+                GameSettings.Load();
+            }
             if (Arg("-autotest") != null && Arg("-autotest-sound") == null)
             {
                 DevFlags.Mute = true;
                 AudioListener.volume = 0f;
             }
+            StartLivePerf(); // (a development build played by hand: its long frames to the log)
         }
 
         partial void RegisterExtraScenarios();
@@ -56,15 +72,28 @@ namespace Stealth.Game
             if (int.TryParse(Arg("-seed"), out var seed)) DevFlags.ForcedSeed = seed;
             DevFlags.Peaceful = Arg("-peaceful") != null;
             if (int.TryParse(Arg("-level"), out var level)) DevFlags.ForcedLevel = level;
+            if (int.TryParse(Arg("-shapeskip"), out int shapeSkip)) DevFlags.ShapeSkip = shapeSkip;
+            DevFlags.NoStreaming = Arg("-nostream") != null;
+            DevFlags.PointLamps = Arg("-pointlamps") != null;
+            DevFlags.NoShadowProxies = Arg("-noshadowproxies") != null;
+            DevFlags.NoShadowCache = Arg("-noshadowcache") != null;
+            DevFlags.MergeZTest = int.TryParse(Arg("-mergeztest"), out int zt) ? zt : 0;
+            if ((Arg("-perfoff") ?? "").Contains("shadows")) DevFlags.NoLampShadows = true; // (any scenario: the lamps light without shadow maps — the light's own cost)
+            // (-perfoff normals: without the features that ask for the depth-normals prepass — what drawing the house a
+            // second time costs, the most a deferred path could save; -perfoff feature:<Name> switches one off)
+            FeaturesOff(Arg("-perfoff") ?? "");
+            DevFlags.SoftShadows = (Arg("-softshadows") ?? "").ToLowerInvariant() switch { "low" => 1, "medium" => 2, "high" => 3, _ => 0 };
+            if (float.TryParse(Arg("-shadowbudget"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float budget)) DevFlags.ShadowBudget = budget; // (perf and look scenarios compare the lamps' shadow budgets)
             m_Name = Arg("-autotest");
             // Scenarios start right in a house; the sewer scenario starts a run the normal way, in the sewer.
-            DevFlags.StartInHouse = m_Name != null && m_Name != "sewer";
+            DevFlags.StartInHouse = m_Name != null && m_Name != "sewer" && m_Name != "camp";
             if (m_Name != null)
             {
                 m_ShotDir = Arg("-shotdir") ?? Path.Combine(Application.persistentDataPath, "shots");
                 Directory.CreateDirectory(m_ShotDir);
             }
             yield return new WaitForSeconds(0.5f);
+            while (Boot.Root == null) yield return null; // (the game's content in: the menu, the session, the prefabs)
             if (m_Name == "menu")
             {
                 yield return new WaitForSeconds(0.5f);

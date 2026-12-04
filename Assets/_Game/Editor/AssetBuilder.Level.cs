@@ -51,8 +51,8 @@ namespace Stealth.EditorTools
             var vent = Prefab($"{LevelPrefabs}/VentFrame.prefab", () => BuildVentFrame(false));
             var highVent = Prefab($"{LevelPrefabs}/HighVentFrame.prefab", () => BuildVentFrame(true));
             var squeeze = Prefab($"{LevelPrefabs}/SqueezeFrame.prefab", BuildSqueezeFrame);
-            var breach = Prefab($"{LevelPrefabs}/BreachFrame.prefab", () => BuildRuin("BreachFrame", LevelMetrics.BreachWidth, LevelMetrics.DoorHeight, false));
-            var hole = Prefab($"{LevelPrefabs}/HoleFrame.prefab", () => BuildRuin("HoleFrame", LevelMetrics.HoleWidth, LevelMetrics.HoleHeight, true));
+            var breach = Prefab($"{LevelPrefabs}/BreachFrame.prefab", () => BuildRuin("BreachFrame", "breach", LevelMetrics.BreachWidth, LevelMetrics.DoorHeight, false));
+            var hole = Prefab($"{LevelPrefabs}/HoleFrame.prefab", () => BuildRuin("HoleFrame", "hole", LevelMetrics.HoleWidth, LevelMetrics.HoleHeight, true));
             var innerWindow = Prefab($"{LevelPrefabs}/InnerWindowFrame.prefab", BuildInnerWindowFrame);
             var railingBay = Prefab($"{LevelPrefabs}/RailingBay.prefab", BuildRailingBay);
             var railingBlock = Prefab($"{LevelPrefabs}/RailingBlock.prefab", BuildRailingBlock);
@@ -82,45 +82,59 @@ namespace Stealth.EditorTools
             var exitSign = Prefab($"{LevelPrefabs}/ExitSign.prefab", BuildExitSign);
 
             string p = PropPrefabs + "/";
-            var desk = Prefab(p + "Desk.prefab", () => PropObject("Desk", "desk", "PropBody", "PropAccent", "PropScreen"));
+            var desk = Prefab(p + "Desk.prefab", () => Filler(Opening(PropObject("Desk", "desk", "PropBody", "PropAccent", "PropScreen")), PropKind.Desk)); // the pedestal's drawers open (office_desks.py)
             var chair = Prefab(p + "Chair.prefab", () => PropObject("Chair", "chair", "PropAccent", "PropBody", "PropScreen"));
             var rack = Prefab(p + "ServerRack.prefab", () => PropObject("ServerRack", "server_rack", "Rack", "Rack", "RackLights"));
             var cabinet = Prefab(p + "Cabinet.prefab", () =>
             {
-                return Opening(PropObject("Cabinet", "cabinet", "PropBody", "PropAccent", "PropScreen")); // the drawers slide out (BodyDrawer0..2)
+                return Filler(Opening(PropObject("Cabinet", "cabinet", "PropBody", "PropAccent", "PropScreen")), PropKind.Cabinet); // the drawers slide out (BodyDrawer0..2)
             });
             var meeting = Prefab(p + "MeetingTable.prefab", () => PropObject("MeetingTable", "meeting_table", "PropBody", "PropAccent", "PropScreen"));
             var plant = Prefab(p + "Plant.prefab", () => PropObject("Plant", "plant", "Plant", "PlantPot", "Plant"));
-            var kitchen = Prefab(p + "KitchenCounter.prefab", () => Opening(PropObject("KitchenCounter", "kitchen_counter", "PropBody", "PropAccent", "PropAccent"))); // its doors open (BodyDoor0..3)
+            var kitchen = Prefab(p + "KitchenCounter.prefab", () => Filler(Opening(PropObject("KitchenCounter", "kitchen_counter", "PropBody", "PropAccent", "PropAccent")), PropKind.KitchenCounter)); // its doors open (BodyDoor0..3)
             var shelf = Prefab(p + "Shelf.prefab", () => PropObject("Shelf", "shelf", "Rack", "Cardboard", "PropScreen"));
             var boxes = Prefab(p + "Boxes.prefab", () => PropObject("Boxes", "boxes", "Cardboard", "Cardboard", "Cardboard"));
             var cooler = Prefab(p + "WaterCooler.prefab", () => PropObject("WaterCooler", "water_cooler", "PropBody", "PropAccent", "Water"));
             var board = Prefab(p + "Whiteboard.prefab", () => PropObject("Whiteboard", "whiteboard", "Ceiling", "PropAccent", "PropScreen"));
             var sofa = Prefab(p + "Sofa.prefab", () => PropObject("Sofa", "sofa", "Fabric", "PropAccent", "PropAccent"));
-            var stall = Prefab(p + "ToiletStall.prefab", () => PropObject("ToiletStall", "toilet_stall", "Stall", "Ceiling", "Ceiling"));
+            var stall = Prefab(p + "ToiletStall.prefab", () =>
+            {
+                var go = Opening(PropObject("ToiletStall", "toilet_stall", "Stall", "Ceiling", "Ceiling")); // the door swings open (BodyDoor0; on the left seen from the front, Storage's own side: its continuous hinge)
+                var storage = go.GetComponent<Stealth.Items.Storage>();
+                storage.NoLoot = true;
+                return go;
+            });
             var pPartition = Prefab(p + "Partition.prefab", () => PropObject("Partition", "partition", "Fabric", "PropAccent", "PropAccent"));
-            var pBookshelf = Prefab(p + "Bookshelf.prefab", () => { var go = PropObject("Bookshelf", "bookshelf", "Wood", "Folders", "Folders"); ShelfBooks(go); return go; }); // its books differ every time
+            // the model's books came off (they looked like things to take): grey books fill the boards, a real one stands among them now and then (PropFiller, PropDressing)
+            var pBookshelf = Prefab(p + "Bookshelf.prefab", () => ShelfFiller(BookSpots(Strip(Strip(PropObject("Bookshelf", "bookshelf", "Wood", "Folders", "Folders"), "Accent"), "Trim"))));
             var pPrinter = Prefab(p + "Printer.prefab", () => PropObject("Printer", "printer", "Ceiling", "PropAccent", "PropScreen"));
-            var pFridge = Prefab(p + "Fridge.prefab", () => Opening(PropObject("Fridge", "fridge", "Ceiling", "Metal", "Metal"))); // fridge and freezer doors open
-            var pCoffeeMachine = Prefab(p + "CoffeeMachine.prefab", () => PropObject("CoffeeMachine", "coffee_machine", "Rack", "Metal", "RackLights"));
+            var pFridge = Prefab(p + "Fridge.prefab", () => Filler(Opening(PropObject("Fridge", "fridge", "Ceiling", "Metal", "Metal")), PropKind.Fridge)); // fridge and freezer doors open
+            var pCoffeeMachine = Prefab(p + "CoffeeMachine.prefab", () => PropObject("CoffeeMachine", "coffee_machine", "Rack", "Metal", "ApplianceDisplay"));
             var pRoundTable = Prefab(p + "RoundTable.prefab", () => PropObject("RoundTable", "round_table", "Wood", "Metal", "Metal"));
             var pArmchair = Prefab(p + "Armchair.prefab", () => PropObject("Armchair", "armchair", "Fabric", "PropAccent", "PropAccent"));
             var pCoffeeTable = Prefab(p + "CoffeeTable.prefab", () => PropObject("CoffeeTable", "coffee_table", "Wood", "Metal", "Metal"));
-            var pTvStand = Prefab(p + "TvStand.prefab", () => Opening(PropObject("TvStand", "tv_stand", "Wood", "Rack", "PropScreen")));
-            var pReceptionDesk = Prefab(p + "ReceptionDesk.prefab", () => PropObject("ReceptionDesk", "reception_desk", "Wood", "Ceiling", "PropScreen"));
+            var pTvStand = Prefab(p + "TvStand.prefab", () => Filler(Opening(PropObject("TvStand", "tv_stand", "Wood", "Rack", "PropScreen")), PropKind.TvStand));
+            var pReceptionDesk = Prefab(p + "ReceptionDesk.prefab", () =>
+            {
+                var go = Opening(PropObject("ReceptionDesk", "reception_desk", "Wood", "Ceiling", "PropScreen"));
+                go.GetComponent<Stealth.Items.Storage>().OpensBack = true; // the pedestal's drawers face the receptionist
+                return Filler(go, PropKind.ReceptionDesk);
+            });
             var pTrashBin = Prefab(p + "TrashBin.prefab", () => PropObject("TrashBin", "trash_bin", "Metal", "PropAccent", "PropAccent"));
-            var pCoatRack = Prefab(p + "CoatRack.prefab", () => { var go = PropObject("CoatRack", HasModel("coat_stand_bare") ? "coat_stand_bare" : "coat_rack", "Wood", "Metal", "Metal"); HookGarments(go, "coat_stand_bare"); return go; }); // its coats differ every time
+            // the bare stand (office_boards.py): coats hung on it looked like things to take
+            var pCoatRack = Prefab(p + "CoatRack.prefab", () => PropObject("CoatRack", "coat_rack", "Wood", "Metal", "Metal"));
             var pLockers = Prefab(p + "Lockers.prefab", () =>
             {
                 var go = PropObject("Lockers", "lockers", "Lockers", "PropAccent", "PropAccent");
                 go.AddComponent<Stealth.Items.Storage>().Individual = true; // the doors swing open (BodyDoor0..1: two — from the middle)
-                return go;
+                return Filler(go, PropKind.Lockers);
             });
             var pPallet = Prefab(p + "Pallet.prefab", () => PropObject("Pallet", "pallet", "Cardboard", "Wood", "Wood"));
             var pWashBasin = Prefab(p + "WashBasin.prefab", () => PropObject("WashBasin", "wash_basin", "Ceiling", "Metal", "Mirror"));
             var pVendingMachine = Prefab(p + "VendingMachine.prefab", () =>
             {
                 var go = PropObject("VendingMachine", "vending_machine", "Vending", "PropAccent", "VendingGlass");
+                VendingGoods(go, RealisticModel(go, "vending_window", "Vending", "PropAccent"));
                 // Shines forward and a bit down, away from the wall it stands at: nothing reaches the next room or floor.
                 var glow = Lamp(go.transform, "Glow", new Vector3(0f, 1.2f, 0.5f), Quaternion.Euler(25f, 0f, 0f), LightType.Spot, new Color(0.7f, 0.85f, 1f), 0.8f, 2.6f);
                 glow.spotAngle = 120f;
@@ -129,13 +143,19 @@ namespace Stealth.EditorTools
             });
             var pPingPong = Prefab(p + "PingPongTable.prefab", () => PropObject("PingPongTable", "ping_pong_table", "PingPong", "Ceiling", "Ceiling"));
             var pBeanBag = Prefab(p + "BeanBag.prefab", () => PropObject("BeanBag", "bean_bag", "BeanBag", "BeanBag", "BeanBag"));
+            // (one designed cabinet for every style, game_room.py: the realistic arcade_cabinet of machines.py it used to
+            // swap in for the default style is the same cabinet with less in it)
             var pArcade = Prefab(p + "ArcadeMachine.prefab", () => PropObject("ArcadeMachine", "arcade_machine", "Arcade", "PropAccent", "PropScreen"));
             var pSafe = Prefab(p + "Safe.prefab", () =>
             {
-                var go = PropObject("Safe", "safe", "SafeMetal", "Metal", "Keypad");
-                // Crackable: the keypad turns from red to green (SafeBox keeps it out of the merged furniture).
+                // Tools/Blender/safe.py: hollow, its door opens once the dial is cracked (Items.Storage, locked by SafeBox),
+                // the dial turns on the door itself; the lamp turns from red to green (SafeBox keeps it out of the merged furniture)
+                var go = Opening(PropObject("Safe", "safe", "SafeMetal", "Metal", "Keypad"));
+                go.GetComponent<Stealth.Items.Storage>().NoLoot = true; // (it fills itself when cracked)
                 var box = go.AddComponent<Stealth.Items.SafeBox>();
-                box.Keypad = go.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Eye"));
+                box.Keypad = go.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("EyeLamp"));
+                box.Digits = go.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("EyeDigit")).OrderBy(r => r.name).ToArray();
+                box.CodePad = BuildSafeKeypad(go, box); // (hidden: a code safe shows it in the dial's place, SafeBox.SetCode)
                 return go;
             });
             var pTerminal = Prefab(p + "Terminal.prefab", () =>
@@ -146,6 +166,9 @@ namespace Stealth.EditorTools
                 var go = PropObject("Terminal", "terminal_console", "PropBody", "PropAccent", "Keypad");
                 var console = go.transform.GetChild(0).gameObject;
                 console.name = "Console";
+                // its monitors (cases, stands, screens: cut apart in BuildTerminalMonitors): a player's body goes through them,
+                // as through a desk's — they stood in the way into the duct over the terminal
+                go.AddComponent<PassableForPlayers>();
                 var access = Model("terminal_access");
                 access.name = "Access";
                 access.transform.SetParent(go.transform, false);
@@ -157,11 +180,12 @@ namespace Stealth.EditorTools
                 terminal.Access = access;
                 terminal.Screens = console.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Eye") && !r.name.StartsWith("EyeScreen"));
                 terminal.AccessScreens = access.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Eye") && !r.name.StartsWith("EyeScreen"));
-                // the monitors show the kind's picture (Tools/Art/generate_screens.py) through a glowing screen material
+                // the monitors show the kind's picture (Tools/Art/generate_screens.py) through a glowing screen material — one by
+                // one: as many as its work needs (the cameras' feeds, the floors' maps, the hacking list: MonitorRules)
                 var screenMat = TerminalScreenMaterial();
-                terminal.Pictures = console.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("EyeScreen"));
                 terminal.AccessPictures = access.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("EyeScreen"));
-                foreach (var r in new[] { terminal.Pictures, terminal.AccessPictures }) if (r != null) r.sharedMaterial = screenMat;
+                if (terminal.AccessPictures != null) terminal.AccessPictures.sharedMaterial = screenMat;
+                BuildTerminalMonitors(go, console, access, terminal, screenMat);
                 terminal.CamerasPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_cameras.png");
                 terminal.HackingPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_hack.png");
                 terminal.DoorsPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_doors.png");
@@ -181,6 +205,7 @@ namespace Stealth.EditorTools
                     LightShadows.Soft, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow); // small: low maps (LightBudget.Cost)
                 lamp.spotAngle = 96f;
                 lamp.innerSpotAngle = 24f;
+                LitFromInside(go);
                 return go;
             });
             var pFloorLamp = Prefab(p + "FloorLamp.prefab", () =>
@@ -190,6 +215,7 @@ namespace Stealth.EditorTools
                     LightShadows.Soft);
                 lamp.spotAngle = 160f;
                 lamp.innerSpotAngle = 90f;
+                LitFromInside(go);
                 return go;
             });
 
@@ -256,6 +282,7 @@ namespace Stealth.EditorTools
                 art.VendingMachine = pVendingMachine;
             });
             // fields newer than the asset: filled without overwriting the rest
+            Link(levelArt, ref levelArt.RoomProbe, Prefab($"{LevelPrefabs}/RoomProbe.prefab", BuildRoomProbe));
             Link(levelArt, ref levelArt.BreachFrame, breach);
             Link(levelArt, ref levelArt.HoleFrame, hole);
             Link(levelArt, ref levelArt.InnerWindowFrame, innerWindow);
@@ -279,7 +306,10 @@ namespace Stealth.EditorTools
             Link(levelArt, ref levelArt.ClinicDoor, clinicDoor);
             Link(levelArt, ref levelArt.StorageDoor, storageDoor);
             Link(levelArt, ref levelArt.FloorHole, Prefab($"{LevelPrefabs}/FloorHole.prefab", BuildFloorHole));
-            LinkAll(levelArt, ref levelArt.Screens, new[] { M("PropScreen"), M("ScreenOff"), M("ScreenStatic"), M("ScreenCracked") });
+            Link(levelArt, ref levelArt.Displays, M("Displays"));
+            Link(levelArt, ref levelArt.Mirror, M("Mirror"));
+            LinkAll(levelArt, ref levelArt.Pictures, new[] { M("BoardSheet"), M("MirrorGlass"), M("ProjectorCloth") });
+            LinkAll(levelArt, ref levelArt.Screens, new[] { M("PropScreen"), M("ScreenOff"), M("ScreenStatic"), M("ScreenCracked"), M("ScreenNoSignal"), M("ScreenBoot") });
             BuildFeatureArt(levelArt);
             BuildCityArt(levelArt);
             BuildRoomProps(levelArt);
@@ -447,35 +477,55 @@ namespace Stealth.EditorTools
             return root;
         }
 
+        /// <summary>The wall the inner window's frame (Tools/Blender/ruins.py) was made for, metres thick: the prefab stretches it across today's.</summary>
+        const float RuinWall = 0.2f;
+        /// <summary>How many ways a hole in a wall broke (ruins.py VARIANTS).</summary>
+        const int RuinVariants = 3;
+
         /// <summary>
-        /// The ruin round a breach or a hole knocked through a wall (Tools/Blender/ruins.py): broken edges up both sides and
-        /// along the top, a pile of rubble at the foot on either face; along local X, no colliders (the wall pieces keep the
-        /// shape). A hole also keeps robots out with a navmesh volume: a player crawls through, a robot does not.
+        /// A breach or a hole knocked through a wall (Tools/Blender/ruins.py breach_k / hole_k): toothed brickwork in the
+        /// wall's thickness, the mortar behind it, heaps of rubble on both faces — in <see cref="RuinVariants"/> variants
+        /// (<see cref="RuinFrame"/>: the house shows one) — and on each face the torn plaster round the hole
+        /// (<see cref="RuinSkin"/>), which the style dresses in the room's wall finish. Along local X, no colliders (the wall
+        /// pieces keep the shape). A hole also keeps robots out with a navmesh volume: a player crawls through, a robot does not.
         /// </summary>
-        static GameObject BuildRuin(string name, float nominal, float height, bool robotsOut)
+        static GameObject BuildRuin(string name, string model, float nominal, float height, bool robotsOut)
         {
-            const float rimHeight = 2.3f; // breach_rim.fbx is modelled at the door height
             var root = new GameObject(name);
-            float w = LevelMetrics.ClearWidth(nominal);
-            void Piece(string file, string child, Vector3 pos, Quaternion rot, Vector3 scale)
+            float w = LevelMetrics.ClearWidth(nominal), wall = LevelMetrics.WallThickness;
+            var brick = RuinMaterial("Ruin_Brick", "stone", "8A4A36");
+            var mortar = RuinMaterial("Ruin_Mortar", "stone", "8C8880");
+            var plaster = RuinMaterial("Ruin_Plaster", "paper", "CFCBC0");
+            var frame = root.AddComponent<RuinFrame>();
+            frame.Variants = new GameObject[RuinVariants];
+            frame.Skins = new MeshRenderer[RuinVariants * 2];
+            for (int k = 0; k < RuinVariants; k++)
             {
-                var m = Model(file);
-                m.name = child;
-                m.transform.SetParent(root.transform, false);
-                m.transform.localPosition = pos;
-                m.transform.localRotation = rot;
-                m.transform.localScale = scale;
-                Paint(m, "Wall", "Wall", "Wall");
+                var variant = Child(root.transform, $"V{k}", Vector3.zero);
+                var m = Model($"{model}_{k}");
+                m.name = "Rubble";
+                m.transform.SetParent(variant.transform, false);
+                foreach (var r in m.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = r.gameObject.name;
+                    r.sharedMaterial = n.StartsWith("Brick") ? brick : n.StartsWith("Mortar") ? mortar : n.StartsWith("Plaster") ? plaster : M("Metal");
+                }
+                // the plaster skin on both faces: the bare wall's material here, the room's wall finish once StyleDecor
+                // dresses it (its +Z looks out of the wall)
+                var skin = RuinSkin(w, height, 7919 * (k + 1) + (robotsOut ? 104729 : 0), $"{model}_skin_{k}");
+                for (int f = 0; f < 2; f++)
+                {
+                    var part = Child(variant.transform, f == 0 ? "SkinFront" : "SkinBack", new Vector3(0f, 0f, f == 0 ? -wall / 2f : wall / 2f));
+                    if (f == 0) part.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                    part.AddComponent<MeshFilter>().sharedMesh = skin;
+                    var r = part.AddComponent<MeshRenderer>();
+                    r.sharedMaterial = M("Wall");
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    frame.Skins[2 * k + f] = r;
+                }
+                frame.Variants[k] = variant;
+                variant.SetActive(k == 0);
             }
-            // the sides: the rim stands on the cut line and juts into the gap (+X); the right one turned round
-            Piece("breach_rim", "EdgeLeft", new Vector3(-w / 2f, 0f, 0f), Quaternion.identity, new Vector3(1f, height / rimHeight, 1f));
-            Piece("breach_rim", "EdgeRight", new Vector3(w / 2f, 0f, 0f), Quaternion.Euler(0f, 180f, 0f), new Vector3(1f, height / rimHeight, 1f));
-            // the top: the same rim lying along the gap, jutting down
-            Piece("breach_rim", "EdgeTop", new Vector3(-w / 2f, height, 0f), Quaternion.Euler(0f, 0f, -90f), new Vector3(1f, w / rimHeight, 1f));
-            // rubble at the foot, one pile on each face, against the jambs
-            float face = LevelMetrics.WallThickness / 2f + 0.22f;
-            Piece("rubble", "RubbleA", new Vector3(-w / 2f + 0.05f, 0f, face), Quaternion.Euler(0f, 20f, 0f), Vector3.one);
-            Piece("rubble", "RubbleB", new Vector3(w / 2f - 0.05f, 0f, -face), Quaternion.Euler(0f, 200f, 0f), Vector3.one * 0.85f);
             if (robotsOut)
             {
                 var block = root.AddComponent<NavMeshModifierVolume>();
@@ -484,6 +534,69 @@ namespace Stealth.EditorTools
                 block.area = 1; // Not Walkable
             }
             return root;
+        }
+
+        /// <summary>
+        /// The plaster left round a hole in a wall, on one face: a strip from the opening's straight edge (up one jamb, along
+        /// the head, down the other) into the gap to a torn line — a few centimetres here, nothing there — with the thickness
+        /// of the coat along the tear. In the face's own frame: x along the wall, y up, the face at z 0 looking along +Z.
+        /// </summary>
+        static Mesh RuinSkin(float width, float height, int seed, string asset)
+        {
+            const float step = 0.045f, coat = 0.014f;
+            var rng = new System.Random(seed);
+            float hw = width / 2f;
+            // the path round the opening and the way into the gap at every point of it
+            var path = new List<(Vector2 at, Vector2 into)>();
+            for (float y = 0f; y < height - 0.001f; y += step) path.Add((new Vector2(-hw, y), Vector2.right));
+            path.Add((new Vector2(-hw, height), new Vector2(1f, -1f).normalized));
+            for (float x = -hw + step; x < hw - 0.001f; x += step) path.Add((new Vector2(x, height), Vector2.down));
+            path.Add((new Vector2(hw, height), new Vector2(-1f, -1f).normalized));
+            for (float y = height - step; y > 0.001f; y -= step) path.Add((new Vector2(hw, y), Vector2.left));
+            path.Add((new Vector2(hw, 0f), Vector2.left));
+
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 facing)
+            {
+                if (Vector3.Dot(Vector3.Cross(b - a, c - a), facing) < 0f) (b, c) = (c, b);
+                int n = verts.Count;
+                verts.Add(a); verts.Add(b); verts.Add(c);
+                tris.Add(n); tris.Add(n + 1); tris.Add(n + 2);
+            }
+            float depth = 0.02f, target = 0.03f;
+            Vector3 lastOuter = default, lastInner = default;
+            for (int i = 0; i < path.Count; i++)
+            {
+                // the tear wanders: stretches where the coat held, bites where it came away to the edge
+                if (rng.NextDouble() < 0.22) target = rng.NextDouble() < 0.3 ? 0.004f : 0.015f + (float)rng.NextDouble() * 0.06f;
+                depth = Mathf.Clamp(Mathf.Lerp(depth, target, 0.55f) + ((float)rng.NextDouble() - 0.5f) * 0.016f, 0.003f, 0.08f);
+                var (at, into) = path[i];
+                Vector3 outer = at, inner = at + into * depth;
+                if (i > 0)
+                {
+                    Tri(lastOuter, outer, inner, Vector3.forward);
+                    Tri(lastOuter, inner, lastInner, Vector3.forward);
+                    // the coat's thickness along the tear, looking into the gap
+                    var back = Vector3.back * coat;
+                    var gap = (Vector3)((path[i - 1].into + into) * 0.5f);
+                    Tri(lastInner, inner, inner + back, gap);
+                    Tri(lastInner, inner + back, lastInner + back, gap);
+                }
+                lastOuter = outer;
+                lastInner = inner;
+            }
+            var mesh = new Mesh { name = asset };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            var uv = new List<Vector2>(verts.Count);
+            foreach (var v in verts) uv.Add(new Vector2(v.x, v.y));
+            mesh.SetUVs(0, uv);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            EnsureFolder(Root + "/Art/Models/Level");
+            return SaveMesh(mesh, Root + $"/Art/Models/Level/{asset}.asset");
         }
 
         /// <summary>
@@ -505,6 +618,7 @@ namespace Stealth.EditorTools
             var m = Model("inner_window_frame");
             m.name = "Frame";
             m.transform.SetParent(root.transform, false);
+            m.transform.localScale = new Vector3(1f, 1f, LevelMetrics.WallThickness / RuinWall); // on both faces of today's wall
             Paint(m, "WindowFrame", "WindowFrame", "WindowFrame");
             return root;
         }
@@ -550,6 +664,7 @@ namespace Stealth.EditorTools
             float h = LevelMetrics.DoorHeight - 0.02f, w = width;
             float stretch = width / LevelMetrics.DoorWidth;
             var door = root.AddComponent<AutoDoor>();
+            LockLooks(door);
             door.Width = w;
             // the two leaves: a model of their own (Tools/Blender/door_leaf.py), so a style can give them its own form
             // (the derelict riveted steel leaf); B is A turned round, its pull and seal on the meeting edge too
@@ -563,10 +678,9 @@ namespace Stealth.EditorTools
                 leaf.transform.localScale = new Vector3(stretch, 1f, 1f);
                 Paint(leaf, paint, accent ?? paint, paint);
                 foreach (var r in leaf.GetComponentsInChildren<Renderer>())
-                {
-                    r.shadowCastingMode = ShadowCastingMode.Off;
                     if (glass && r.gameObject.name.StartsWith("Glass")) r.sharedMaterial = M("DoorGlass"); // the sliding glass door's satin panes
-                }
+                    else if (r.gameObject.name.StartsWith("BodyDark")) r.sharedMaterial = M("DoorShadow"); // the storage door's chevrons
+                BlocksLight(leaf);
                 return leaf.transform;
             }
             door.PanelA = Leaf("PanelA", leafModel, -w / 4f, 0f);
@@ -574,25 +688,39 @@ namespace Stealth.EditorTools
             door.Blocker = DoorBlocker(root, 0f, 0f, w, h, 0.1f);
             // Lock lamps above the door on both sides: red while locked, green once hacked (hidden on doors without a lock).
             if (!sign)
-                door.LockLamps = new Renderer[]
-                {
-                    ChamferBox(root.transform, "LockLampA", new Vector3(0, h + 0.1f, 0.08f), new Vector3(0.22f, 0.07f, 0.03f), M("LockLamp")).GetComponent<Renderer>(),
-                    ChamferBox(root.transform, "LockLampB", new Vector3(0, h + 0.1f, -0.08f), new Vector3(0.22f, 0.07f, 0.03f), M("LockLamp")).GetComponent<Renderer>(),
-                };
+                door.LockLamps = OverDoorLamps(root, h);
             else
             {
                 var lamps = new List<Renderer>();
+                var pictures = new List<Renderer>();
                 float face = LevelMetrics.WallThickness / 2f;
+                var over = LevelBuilder.StorageSign; // between the door's trim and the ceiling
                 foreach (float side in new[] { 1f, -1f })
                 {
                     // the sign: a steel housing on the wall over the door, its whole face lit
-                    ChamferBox(root.transform, side > 0 ? "SignHousingA" : "SignHousingB", new Vector3(0f, h + 0.34f, side * (face + 0.035f)), new Vector3(1.1f, 0.32f, 0.07f), M("ShopSteel"));
-                    lamps.Add(Cube(root.transform, side > 0 ? "SignLampA" : "SignLampB", new Vector3(0f, h + 0.34f, side * (face + 0.072f)), new Vector3(0.96f, 0.2f, 0.012f), M("LockLamp"), false).GetComponent<Renderer>());
+                    ChamferBox(root.transform, side > 0 ? "SignHousingA" : "SignHousingB", new Vector3(0f, over.Center.y, side * (face + 0.035f)), new Vector3(2f * over.HalfWidth, 2f * over.HalfHeight, 0.07f), M("ShopSteel"));
+                    foreach (float end in new[] { -1f, 1f })
+                        lamps.Add(Cube(root.transform, $"SignLamp{(side > 0 ? "A" : "B")}{(end < 0f ? "L" : "R")}", new Vector3(end * 0.395f, over.Center.y, side * (face + 0.072f)), new Vector3(0.2f, 0.17f, 0.012f), M("LockLamp"), false).GetComponent<Renderer>());
+                    // between the lamps: the picture its terminal shows (the shut doorway and padlock, or the open one)
+                    var picture = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    picture.name = side > 0 ? "SignPictureA" : "SignPictureB";
+                    Object.DestroyImmediate(picture.GetComponent<Collider>());
+                    picture.transform.SetParent(root.transform, false);
+                    picture.transform.localPosition = new Vector3(0f, over.Center.y, side * (face + 0.0745f));
+                    picture.transform.localRotation = Quaternion.Euler(0f, side > 0 ? 180f : 0f, 0f);
+                    picture.transform.localScale = new Vector3(0.368f, 0.23f, 1f);
+                    var pr = picture.GetComponent<MeshRenderer>();
+                    pr.sharedMaterial = TerminalScreenMaterial();
+                    pr.shadowCastingMode = ShadowCastingMode.Off;
+                    pictures.Add(pr);
                     // a band across each leaf, on the leaf (it slides with it), in front of its frame
                     foreach (var panel in new[] { door.PanelA, door.PanelB })
                         lamps.Add(Cube(panel, $"Band{(side > 0 ? "A" : "B")}", new Vector3(0f, 1.9f, side * 0.04f), new Vector3(0.62f, 0.07f, 0.01f), M("LockLamp"), false).GetComponent<Renderer>());
                 }
                 door.LockLamps = lamps.ToArray();
+                door.Pictures = pictures.ToArray();
+                door.LockedPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_doors.png");
+                door.OpenPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_doors_open.png");
             }
             foreach (var lamp in door.LockLamps) lamp.shadowCastingMode = ShadowCastingMode.Off;
             // a locked (hackable) door: a hasp across the seam with a padlock hanging from it, on both faces
@@ -615,8 +743,41 @@ namespace Stealth.EditorTools
             // (on leaf A by the meeting edge, on both faces of the 6 cm leaf: it slides away with it)
             keyLock.Panels = KeyLockPanels(door.PanelA, root.transform.TransformPoint(new Vector3(-0.17f, KeyLockY, 0.035f)),
                 root.transform.TransformPoint(new Vector3(-0.17f, KeyLockY, -0.035f)));
+            if (sign) { door.LockUnits = new GameObject[0]; door.UnitLamps = new Renderer[0]; }
+            else LockUnits(door, door.PanelA, root.transform.TransformPoint(new Vector3(-0.165f, KeyLockY, 0.03f)), root.transform.TransformPoint(new Vector3(-0.165f, KeyLockY, -0.03f)));
+            root.AddComponent<DoorHandle>().Door = door;
             Muffles(root, SoundMaterial.Door); // only while closed: the blocker collider is off when open
             return root;
+        }
+
+        /// <summary>
+        /// The robots' electronic lock (Tools/Blender/lock_unit.py) on both faces of a leaf: at the world points
+        /// <paramref name="front"/> (+Z face) and <paramref name="back"/>, its bolt towards the leaf's free edge on +X. Shown on
+        /// doors with such a lock (<see cref="AutoDoor.LockUnits"/>); it moves with the leaf.
+        /// </summary>
+        static void LockUnits(AutoDoor door, Transform leaf, Vector3 front, Vector3 back)
+        {
+            var lamps = new List<Renderer>();
+            door.LockUnits = new[] { 1f, -1f }.Select(side =>
+            {
+                var unit = Model("lock_unit");
+                unit.name = side > 0 ? "LockUnitA" : "LockUnitB";
+                unit.transform.SetParent(leaf, false);
+                unit.transform.position = side > 0 ? front : back;
+                unit.transform.rotation = leaf.root.rotation * Quaternion.Euler(0f, side > 0 ? 0f : 180f, 0f);
+                var ls = leaf.lossyScale;
+                // the model's bolt is on its −X: on the +Z face mirrored, on the other turned round
+                unit.transform.localScale = new Vector3((side > 0 ? -1f : 1f) / Mathf.Abs(ls.x), 1f / Mathf.Abs(ls.y), 1f / Mathf.Abs(ls.z));
+                Paint(unit, "Metal", "PropAccent", "LockLamp");
+                foreach (var r in unit.GetComponentsInChildren<Renderer>())
+                {
+                    r.shadowCastingMode = ShadowCastingMode.Off;
+                    if (r.gameObject.name.StartsWith("Eye")) lamps.Add(r);
+                }
+                unit.SetActive(false);
+                return unit;
+            }).ToArray();
+            door.UnitLamps = lamps.ToArray();
         }
 
         /// <summary>The height of a key lock's panel on a leaf: over the handle, at the hand.</summary>
@@ -656,6 +817,70 @@ namespace Stealth.EditorTools
         /// casings and a sill. Handles at the free edges (a lever on both faces; a pull on steel), barrel hinges, a closer and
         /// an intercom on the street door, push plates on swing doors; the lock lamps, padlocks and key panels of every door.
         /// </summary>
+        /// <summary>The hospital's door made as one game asset (Tools/Blender/clinic_door.py): its pieces and its baked pictures.</summary>
+        const string ClinicDoorModel = "clinic_door";
+        const string BakedTextures = Root + "/Art/Textures/Baked";
+        /// <summary>
+        /// The one material of the baked hospital door: the colour, the metal and smoothness and the grain of all its
+        /// materials (laminate, lipping, steel, powder coat, rubber, glass) baked over its unwrap, the wear of the hospital's
+        /// laminate over it (the "Clean" set's numbers: the hospital's), its tiles turned from metres into the unwrap's units.
+        /// </summary>
+        static Material ClinicDoorMaterial()
+        {
+            foreach (var (file, type, srgb) in new[] { ("albedo", TextureImporterType.Default, true), ("mask", TextureImporterType.Default, false), ("normal", TextureImporterType.NormalMap, false) })
+            {
+                if (AssetImporter.GetAtPath($"{BakedTextures}/{ClinicDoorModel}_{file}.png") is not TextureImporter imp) continue;
+                if (imp.textureType == type && imp.sRGBTexture == srgb && imp.wrapMode == TextureWrapMode.Clamp && imp.mipmapEnabled
+                    && imp.filterMode == FilterMode.Trilinear && imp.anisoLevel == 4 && imp.maxTextureSize == 2048) continue;
+                imp.textureType = type;
+                imp.sRGBTexture = srgb;
+                imp.wrapMode = TextureWrapMode.Clamp;
+                imp.mipmapEnabled = true;
+                imp.filterMode = FilterMode.Trilinear;
+                imp.anisoLevel = 4;
+                imp.maxTextureSize = 2048;
+                imp.SaveAndReimport();
+            }
+            var m = LitAsset($"{MaterialsDir}/Props/ClinicDoorBaked.mat");
+            SetSurface(m, "laminate", new Color(0.72f, 0.82f, 0.86f), 1f, 0f, furniture: true); // (the wear: as the hospital's laminate doors — its "Clean" set)
+            m.SetColor("_BaseColor", Color.white);
+            m.SetTexture("_BaseMap", Tex($"{BakedTextures}/{ClinicDoorModel}_albedo.png"));
+            var mask = Tex($"{BakedTextures}/{ClinicDoorModel}_mask.png");
+            m.SetTexture("_MetallicGlossMap", mask);
+            m.SetTexture("_OcclusionMap", mask);
+            m.SetTexture("_BumpMap", Tex($"{BakedTextures}/{ClinicDoorModel}_normal.png"));
+            foreach (var map in new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap", "_OcclusionMap" }) m.SetTextureScale(map, Vector2.one);
+            m.SetTexture("_ParallaxMap", null);
+            m.DisableKeyword("_PARALLAXMAP");
+            m.SetFloat("_Smoothness", 1f);
+            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_EnvironmentReflections", 1f); // (the steel reflects; the laminate's mask keeps it dull)
+            m.DisableKeyword(MaterialGloss.NoMirrorKeyword); // (OnlyGlossMirrors leaves it: s_OwnMirror)
+            // the shader reads the wear in metres as the first set over the base map's tiling: here a unit of the unwrap
+            // is metresPerUnit metres of the door
+            float area3 = 0f, areaUv = 0f;
+            var uvs = new List<Vector2>();
+            foreach (var mesh in AssetDatabase.LoadAllAssetsAtPath(ModelPath(ClinicDoorModel)).OfType<Mesh>())
+            {
+                var v = mesh.vertices;
+                var tri = mesh.triangles;
+                mesh.GetUVs(0, uvs);
+                if (uvs.Count != v.Length) continue;
+                for (int i = 0; i < tri.Length; i += 3)
+                {
+                    area3 += Vector3.Cross(v[tri[i + 1]] - v[tri[i]], v[tri[i + 2]] - v[tri[i]]).magnitude / 2f;
+                    var a = uvs[tri[i + 1]] - uvs[tri[i]];
+                    var b = uvs[tri[i + 2]] - uvs[tri[i]];
+                    areaUv += Mathf.Abs(a.x * b.y - a.y * b.x) / 2f;
+                }
+            }
+            float metresPerUnit = areaUv > 0f ? Mathf.Sqrt(area3 / areaUv) : 1f;
+            m.SetFloat("_WearTile", m.GetFloat("_WearTile") / metresPerUnit);
+            m.SetFloat("_ReliefTile", m.GetFloat("_ReliefTile") / metresPerUnit);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
         static GameObject BuildHingedDoor(string name, DoorKind kind, float nominal, string leaf, string second, string paint, string accent, string frame,
             bool exterior = false)
         {
@@ -666,6 +891,7 @@ namespace Stealth.EditorTools
             bool both = DoorRules.BothWays(kind), twin = DoorRules.Double(kind);
             var (mainW, secondW) = DoorRules.Leaves(kind, clear);
             var door = root.AddComponent<AutoDoor>();
+            LockLooks(door);
             door.Width = clear;
             door.SecondForRobots = !twin;
             door.BothWays = both;
@@ -673,12 +899,36 @@ namespace Stealth.EditorTools
             door.SwingTime = kind is DoorKind.Entrance or DoorKind.Entry ? 0.7f : 0.5f;
             door.Sound = kind is DoorKind.Steel or DoorKind.Entrance or DoorKind.Entry ? DoorSound.Heavy : DoorSound.Swing;
 
+            // the hospital's door, three ways (2026-12-02, the user: "a door of fifteen parts is a wrong asset"; CLINIC_DOOR picks
+            // one for the A/B bench): "baked" (the default) — one model made as a game asset (Tools/Blender/clinic_door.py): the
+            // frame and each leaf one mesh at their real size, hardware and all, one material baked over one unwrap, the
+            // glass apart (it casts no shadow); "merged" — the parts below merged into one mesh per piece at build time;
+            // "original" — the parts as they are
+            string clinicWay = kind == DoorKind.Clinic ? System.Environment.GetEnvironmentVariable("CLINIC_DOOR") ?? "baked" : "";
+            bool baked = clinicWay == "baked";
+            var bakedModel = baked ? Model(ClinicDoorModel) : null;
+            var bakedMaterial = baked ? ClinicDoorMaterial() : null; // (made anew each build: the pictures may be new)
+            void Adopt(Transform part, Transform parent, string name = null)
+            {
+                part.SetParent(parent, false);
+                part.localPosition = Vector3.zero;
+                part.localRotation = Quaternion.identity;
+                part.localScale = Vector3.one;
+                if (name != null) part.name = name;
+                // (the glass keeps the glass of the door it was: a renderer of its own anyway, the style dresses it as before)
+                part.GetComponent<MeshRenderer>().sharedMaterial = part.name.StartsWith("Eye") ? M("StairGlass") : bakedMaterial;
+            }
+
             // the frame: jambs and head lining the opening, flush with the faces (+5 mm)
             var fm = M(frame);
             float depth = wall + 0.01f;
-            foreach (float side in new[] { -1f, 1f })
-                ChamferBox(root.transform, "Jamb", new Vector3(side * (clear / 2f - lining / 2f), height / 2f, 0f), new Vector3(lining, height, depth), fm);
-            ChamferBox(root.transform, "Head", new Vector3(0f, height - lining / 2f, 0f), new Vector3(clear, lining, depth), fm);
+            if (baked) Adopt(bakedModel.transform.Find("Frame"), root.transform);
+            else
+            {
+                foreach (float side in new[] { -1f, 1f })
+                    ChamferBox(root.transform, "Jamb", new Vector3(side * (clear / 2f - lining / 2f), height / 2f, 0f), new Vector3(lining, height, depth), fm);
+                ChamferBox(root.transform, "Head", new Vector3(0f, height - lining / 2f, 0f), new Vector3(clear, lining, depth), fm);
+            }
             if (exterior)
             {
                 const float casing = 0.12f, casingDepth = 0.03f;
@@ -691,7 +941,13 @@ namespace Stealth.EditorTools
                         new Vector3(clear + 2f * (casing - lining), casing, casingDepth), fm);
                 ChamferBox(root.transform, "Sill", new Vector3(0f, 0.01f, 0f), new Vector3(clear, 0.02f, depth), M("Metal"));
             }
-            foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            BlocksLight(root); // (the jambs and head fill the wall's end between it and the leaf)
+            // the hospital's door is built of few parts (2026-12-02, the user: "a door of fifteen parts is a wrong asset"):
+            // the frame one mesh, each leaf one mesh of laminate and steel with its handles and hinges, its glass apart
+            bool merge = clinicWay == "merged";
+            if (merge)
+                MergeInto(root.transform, root.transform, root.transform.Cast<Transform>().Where(c => c.name is "Jamb" or "Head")
+                    .Select(c => c.GetComponent<MeshRenderer>()).ToList(), "Frame", $"{name}_Frame", ShadowCastingMode.TwoSided);
 
             // the leaves under their hinge pivots: the pivot on the leaf's opening face (both ways: in the wall's middle),
             // the leaf from the jamb towards the middle; a pivot on the +X jamb is mirrored, so one layout serves both
@@ -704,6 +960,24 @@ namespace Stealth.EditorTools
             {
                 var hinge = Child(root.transform, hingeName, new Vector3(side * (edge - (both ? t / 2f : 0f)), 0f, hingeZ)).transform;
                 hinge.localScale = new Vector3(side < 0f ? 1f : -1f, 1f, 1f);
+                if (baked)
+                {
+                    // the model's leaf as it is (made at this size: nothing stretched), its levers and hinges in it
+                    var leafGo = Child(hinge, "Leaf", new Vector3(gap + (w - 2f * gap) / 2f, 0.008f, leafZ));
+                    string n = hingeName == "HingeMain" ? "0" : "1";
+                    foreach (var part in new[] { "BodyDoor", "EyeDoor" })
+                        Adopt(bakedModel.transform.Find(part + n), leafGo.transform);
+                    var mesh = leafGo.GetComponentInChildren<MeshFilter>().sharedMesh;
+                    // (the free edge from the middle: the hinges' knuckles stand out of the other edge)
+                    if (Mathf.Abs(mesh.bounds.max.x - (w - 2f * gap) / 2f) > 0.002f || Mathf.Abs(mesh.bounds.size.y - leafH) > 0.002f)
+                        Debug.LogWarning($"[Builder] {name}: the baked leaf {n} reaches {mesh.bounds.max.x:0.000} x {mesh.bounds.size.y:0.000}, the door wants {(w - 2f * gap) / 2f:0.000} x {leafH:0.000} (clinic_door.py)");
+                    BlocksLight(leafGo);
+                    if (hardware)
+                        // (where the levers are: DoorRulesTests finds the handle by them)
+                        foreach (var (lever, z) in new[] { ("LeverA", leafZ + t / 2f), ("LeverB", leafZ - t / 2f) })
+                            Child(hinge, lever, new Vector3(w - 0.075f, 1.0f, z));
+                    return hinge;
+                }
                 var body = Model(model);
                 body.name = "Leaf";
                 body.transform.SetParent(hinge, false);
@@ -712,7 +986,13 @@ namespace Stealth.EditorTools
                 float flip = model == "flat_leaf" ? -1f : 1f;
                 body.transform.localScale = new Vector3(flip * (w - 2f * gap) / ModelW, leafH / ModelH, 1f);
                 Paint(body, paint, accent, "StairGlass");
-                foreach (var r in body.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                // (a leaf's own steel frame and its studs or trim are not its padding: flat_side_leaf's bars and studs came
+                // out in the leather of the door)
+                foreach (var r in body.GetComponentsInChildren<MeshRenderer>(true))
+                    if (r.name.StartsWith("BodyFrame")) r.sharedMaterial = M("Metal");
+                    else if (r.name.StartsWith("BodyDark")) r.sharedMaterial = M("DoorShadow");
+                    else if (r.name.StartsWith("Trim")) r.sharedMaterial = M(accent);
+                BlocksLight(body);
                 float free = w - 0.075f; // the handle side, from the hinges
                 float faceF = leafZ + t / 2f, faceB = leafZ - t / 2f;
                 void Piece(string file, string partName, Vector3 at, bool back, Material mat)
@@ -757,6 +1037,11 @@ namespace Stealth.EditorTools
                 if (!both)
                     foreach (float y in kind is DoorKind.Entrance or DoorKind.Entry ? new[] { 0.28f, leafH / 2f, leafH - 0.28f } : new[] { 0.25f, leafH - 0.25f })
                         Piece("door_hinge", "Hinge", new Vector3(0f, y, 0.0f), false, M("Metal"));
+                if (merge)
+                    // (the plain point of the leaf's maps: its face between the bed band and the vision slot; the handles'
+                    // and hinges' empty holders stay — the code and the tests find the handle by them)
+                    MergeInto(body.transform, hinge, hinge.GetComponentsInChildren<MeshRenderer>(true).Where(r => !r.name.StartsWith("Eye")).ToList(),
+                        "Body", $"{name}_{hingeName}", ShadowCastingMode.TwoSided, model, new Vector3(0.25f, 1.0f, 0.03f), t => t.parent == hinge);
                 return hinge;
             }
             door.Swing = Leaf("HingeMain", -1f, mainW, leaf, true);
@@ -794,6 +1079,10 @@ namespace Stealth.EditorTools
             DoorLocks(root, door, nominal, LevelMetrics.DoorHeight - 0.02f, twin ? 0f : seam, both ? t / 2f : hingeZ, both ? -t / 2f : hingeZ - t,
                 door.Swing, door.Swing.TransformPoint(new Vector3(keyX, KeyLockY, leafZ + t / 2f + 0.002f)),
                 door.Swing.TransformPoint(new Vector3(keyX, KeyLockY, leafZ - t / 2f - 0.002f)));
+            float unitY = kind == DoorKind.ClinicSwing ? 0.86f : KeyLockY; // (under a swing door's push plate)
+            LockUnits(door, door.Swing, door.Swing.TransformPoint(new Vector3(keyX, unitY, leafZ + t / 2f)), door.Swing.TransformPoint(new Vector3(keyX, unitY, leafZ - t / 2f)));
+            if (bakedModel != null) Object.DestroyImmediate(bakedModel); // (the model's empty holder: its pieces are taken)
+            root.AddComponent<DoorHandle>().Door = door;
             Muffles(root, SoundMaterial.Door); // only while closed: the blockers are off when open
             return root;
         }
@@ -839,7 +1128,7 @@ namespace Stealth.EditorTools
             door.HereLamp = Lamp("EyeHere", "LampBulb");
             door.UpLamp = Lamp("EyeUp", "LockLamp");
             door.DownLamp = Lamp("EyeDown", "LockLamp");
-            foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            BlocksLight(root); // (the portal; the indicator's lamps stay unshadowing)
             // the panels in the wall's plane, parting into it (LiftDoor slides them)
             Transform Panel(string name, float x)
             {
@@ -849,7 +1138,7 @@ namespace Stealth.EditorTools
                 panel.transform.localPosition = new Vector3(x, 0.005f, 0.02f);
                 panel.transform.localScale = new Vector3((clear / 2f + 0.015f) / 0.6f, (h - lining - 0.01f) / 2.28f, 1f);
                 Paint(panel, "LiftSteel", "Metal", "Metal");
-                NoShadows(panel);
+                BlocksLight(panel);
                 return panel.transform;
             }
             door.PanelA = Panel("PanelA", -clear / 4f);
@@ -917,6 +1206,14 @@ namespace Stealth.EditorTools
         /// the drawer, with a collider — loot lies and falls on it): on the model's own bottom, a third of a metre under
         /// the front's top at chest height, the front hid the loot from a standing player.
         /// </summary>
+        /// <summary>As <see cref="Opening(GameObject)"/>, the parts facing the back for a kind that opens there (<see cref="Furnisher.OpensAtBack"/>).</summary>
+        static GameObject Opening(GameObject go, PropKind kind)
+        {
+            Opening(go);
+            go.GetComponent<Stealth.Items.Storage>().OpensBack = Furnisher.OpensAtBack.Contains(kind);
+            return go;
+        }
+
         static GameObject Opening(GameObject go)
         {
             go.AddComponent<Stealth.Items.Storage>();
@@ -942,6 +1239,129 @@ namespace Stealth.EditorTools
                 board.AddComponent<BoxCollider>().size = size;
                 board.transform.SetParent(t, true); // it slides with the drawer
             }
+            return go;
+        }
+
+        /// <summary>
+        /// The loose things of a prop's model (<c>Loose&lt;Item&gt;{n}</c>: a keyboard, a book, shoes the model was made with)
+        /// come off it, their places kept in <see cref="Stealth.Items.PropSpots"/> — the real item lies there now and then
+        /// (<see cref="Stealth.Items.PropDressing"/>).
+        /// </summary>
+        static void LooseSpots(GameObject root, GameObject model)
+        {
+            var loose = model.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name.StartsWith("Loose")).ToArray();
+            if (loose.Length == 0) return;
+            var items = new List<string>();
+            var points = new List<Vector3>();
+            var yaws = new List<float>();
+            var poses = new List<Stealth.Items.SpotPose>();
+            var tilts = new List<float>();
+            foreach (var f in loose)
+            {
+                string id = new string(f.name.Substring(5).TakeWhile(char.IsLetter).ToArray()).ToLowerInvariant();
+                var pts = f.sharedMesh.vertices.Select(v => root.transform.InverseTransformPoint(f.transform.TransformPoint(v))).ToArray();
+                var b = new Bounds(pts[0], Vector3.zero);
+                foreach (var q in pts) b.Encapsulate(q);
+                items.Add(id);
+                points.Add(new Vector3(b.center.x, b.min.y, b.center.z));
+                // a slab standing on edge (a magazine leaning on its rack's board): the real thing leans there too, its face
+                // the way the slab's biggest face looks, tipped back as far
+                var face = MainFace(pts, f.sharedMesh.triangles);
+                if (Mathf.Abs(face.y) < 0.6f)
+                {
+                    if (face.z < 0f) face = -face;
+                    float tilt = Mathf.Asin(Mathf.Abs(face.y)) * Mathf.Rad2Deg, yaw = Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg;
+                    poses.Add(Stealth.Items.SpotPose.Leaning);
+                    tilts.Add(tilt);
+                    yaws.Add(yaw);
+                    // the real thing is thicker than the slab: its back where the slab's was (against the board), not past it
+                    int shape = System.Array.FindIndex(Stealth.Items.ItemCatalog.Shapes, x => x.Id == id);
+                    if (shape >= 0)
+                    {
+                        var real = Stealth.Items.PropDressing.Turned(Quaternion.Euler(0f, yaw, 0f) * Stealth.Items.PropDressing.Stance(Stealth.Items.SpotPose.Leaning, tilt), Stealth.Items.ItemCatalog.ModelSize(shape));
+                        var across = new Vector3(face.x, 0f, face.z).normalized;
+                        float extra = (Mathf.Abs(Vector3.Dot(real.size, Abs3(across))) - Mathf.Abs(Vector3.Dot(b.size, Abs3(across)))) / 2f;
+                        if (extra > 0f) points[^1] += across * extra;
+                    }
+                }
+                else
+                {
+                    poses.Add(Stealth.Items.SpotPose.Flat);
+                    tilts.Add(0f);
+                    yaws.Add(b.size.x >= b.size.z ? 0f : 90f); // (an item's model lies along its X)
+                }
+                Object.DestroyImmediate(f.gameObject);
+            }
+            var spots = root.AddComponent<Stealth.Items.PropSpots>();
+            spots.Items = items.ToArray();
+            spots.Points = points.ToArray();
+            spots.Yaws = yaws.ToArray();
+            spots.Poses = poses.ToArray();
+            spots.Tilts = tilts.ToArray();
+        }
+
+        static Vector3 Abs3(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+
+        /// <summary>The way the biggest flat face of a mesh looks (its faces summed by direction, the largest area wins): up for a thing lying flat.</summary>
+        static Vector3 MainFace(Vector3[] points, int[] tris)
+        {
+            var area = new Dictionary<Vector3Int, Vector3>();
+            for (int i = 0; i + 2 < tris.Length; i += 3)
+            {
+                var n = Vector3.Cross(points[tris[i + 1]] - points[tris[i]], points[tris[i + 2]] - points[tris[i]]);
+                if (n.sqrMagnitude < 1e-12f) continue;
+                // (a face and its opposite count together: a slab's two big faces are one direction)
+                var key = Vector3Int.RoundToInt(n.normalized * 4f);
+                if (key.y < 0 || (key.y == 0 && (key.z < 0 || (key.z == 0 && key.x < 0)))) { key = -key; n = -n; }
+                area[key] = area.TryGetValue(key, out var sum) ? sum + n : n;
+            }
+            var best = Vector3.up;
+            float most = 0f;
+            foreach (var v in area.Values)
+                if (v.magnitude > most) { most = v.magnitude; best = v.normalized; }
+            return best;
+        }
+
+        /// <summary>Where along each board of a bookcase its book's spot is (a share of the board): not the middle of every board, or the gaps in the grey rows would line up.</summary>
+        static readonly float[] BookSpotAlong = { 0.5f, 0.32f, 0.68f, 0.42f, 0.58f, 0.26f, 0.74f };
+
+        /// <summary>
+        /// A spot for a book on every board of a bookcase (<see cref="Shelves"/>, <see cref="Stealth.Items.PropSpots"/>): the
+        /// real book stands there upright among the grey ones, spine out a couple of centimetres in from the board's front
+        /// edge, where the board is high and deep enough; else it lies flat in the board's middle.
+        /// </summary>
+        static GameObject BookSpots(GameObject go)
+        {
+            var book = Stealth.Items.ItemCatalog.ModelSize(Stealth.Items.ItemCatalog.Book);
+            var boards = Shelves(go);
+            for (int s = 0; s < boards.Count; s++)
+            {
+                var (y, clear, x0, x1, z0, z1) = boards[s];
+                bool upright = clear >= book.x + 0.02f && z1 - z0 >= book.z + 0.03f;
+                float x = Mathf.Clamp(Mathf.Lerp(x0, x1, BookSpotAlong[s % BookSpotAlong.Length]), x0 + 0.06f, x1 - 0.06f);
+                if (upright) AddSpot(go, "book", new Vector3(x, y, z1 - 0.02f - book.z / 2f), 0f, Stealth.Items.SpotPose.Upright);
+                else AddSpot(go, "book", new Vector3((x0 + x1) / 2f, y, (z0 + z1) / 2f), 0f);
+            }
+            return go;
+        }
+
+        /// <summary>One more spot of a prop's own thing.</summary>
+        static void AddSpot(GameObject go, string item, Vector3 point, float yaw, Stealth.Items.SpotPose pose = Stealth.Items.SpotPose.Flat, float tilt = 0f)
+        {
+            var spots = go.GetComponent<Stealth.Items.PropSpots>() ?? go.AddComponent<Stealth.Items.PropSpots>();
+            // (the poses of the spots before: as long as the list of items; a prefab of older spots has none)
+            spots.Poses = Enumerable.Range(0, spots.Items.Length).Select(k => spots.PoseOf(k)).Append(pose).ToArray();
+            spots.Tilts = Enumerable.Range(0, spots.Items.Length).Select(k => spots.TiltOf(k)).Append(tilt).ToArray();
+            spots.Items = spots.Items.Append(item).ToArray();
+            spots.Points = spots.Points.Append(point).ToArray();
+            spots.Yaws = spots.Yaws.Append(yaw).ToArray();
+        }
+
+        /// <summary>Takes the parts whose names begin with <paramref name="prefix"/> off a prop (and their colliders with them).</summary>
+        static GameObject Strip(GameObject go, string prefix)
+        {
+            foreach (var t in go.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith(prefix)).ToArray())
+                if (t != null) Object.DestroyImmediate(t.gameObject);
             return go;
         }
 
@@ -1024,6 +1444,17 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
+        /// A lock lamp over a door on either face of its wall, on the head of the style's casing and proud of it (walls grew
+        /// from 20 to 30 cm: at the old depth the lamps were inside the lintel).
+        /// </summary>
+        static Renderer[] OverDoorLamps(GameObject root, float h)
+        {
+            const float proud = 0.07f; // past the casing's keystone and cornice (4-5 cm)
+            return new[] { 1f, -1f }.Select(side => ChamferBox(root.transform, side > 0f ? "LockLampA" : "LockLampB",
+                new Vector3(0f, h + 0.1f, side * (LevelMetrics.WallThickness / 2f + proud / 2f)), new Vector3(0.22f, 0.07f, proud), M("LockLamp")).GetComponent<Renderer>()).ToArray();
+        }
+
+        /// <summary>
         /// The locks every door has: lock lamps over it on both sides (red while locked, green once hacked; hidden on doors
         /// without a lock), a hasp with a padlock across the leaves' seam at <paramref name="seam"/> on both faces
         /// (<paramref name="front"/>, <paramref name="back"/>: the faces' z), and the key panels on the main leaf
@@ -1032,11 +1463,7 @@ namespace Stealth.EditorTools
         static void DoorLocks(GameObject root, AutoDoor door, float w, float h, float seam, float front, float back,
             Transform keyLeaf = null, Vector3 keyFront = default, Vector3 keyBack = default)
         {
-            door.LockLamps = new Renderer[]
-            {
-                ChamferBox(root.transform, "LockLampA", new Vector3(0, h + 0.1f, 0.08f), new Vector3(0.22f, 0.07f, 0.03f), M("LockLamp")).GetComponent<Renderer>(),
-                ChamferBox(root.transform, "LockLampB", new Vector3(0, h + 0.1f, -0.08f), new Vector3(0.22f, 0.07f, 0.03f), M("LockLamp")).GetComponent<Renderer>(),
-            };
+            door.LockLamps = OverDoorLamps(root, h);
             foreach (var lamp in door.LockLamps) lamp.shadowCastingMode = ShadowCastingMode.Off;
             door.Padlocks = new[] { 1f, -1f }.Select(side =>
             {
@@ -1077,14 +1504,20 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// Full-strength soft shadows with a small bias: 20 cm walls and slabs must not let any light through or under them.
+        /// Full-strength soft shadows with a small bias (a larger one for point lights): 30 cm walls and slabs must not let any
+        /// light through or under them.
         /// </summary>
         static void ShadowedLight(Light light, int tier)
         {
             light.shadows = LightShadows.Soft;
             light.shadowStrength = 1f;
-            light.shadowBias = 0.03f;
-            light.shadowNormalBias = 0.2f;
+            // A point light's cube faces see a cabinet front at a grazing angle: with the spots' depth bias its own shadow lay
+            // in horizontal bands across every front (look-dev LAMPBIAS: 0.2 keeps all of the light on a locker door). For a
+            // 512 px face of a room lamp that is about 1 cm of shift (0.03 was 1.4 mm), far inside 30 cm walls and slabs.
+            // URP drops the normal bias of point lights (ShadowUtils.GetShadowBias), so theirs is left at 0.
+            bool point = light.type == LightType.Point;
+            light.shadowBias = point ? 0.2f : 0.03f;
+            light.shadowNormalBias = point ? 0f : 0.2f;
             light.shadowNearPlane = 0.1f;
             // The property setters are play-mode only; the serialized fields are what the asset keeps anyway.
             var data = new SerializedObject(light.GetUniversalAdditionalLightData());
@@ -1100,10 +1533,50 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
+        /// A door's leaf or frame shuts the next room's lamp out like the wall it stands in (both sides): with its shadows off
+        /// a closed door let the whole pool of light through. Glass (Eye* parts, a glass material) and lamps stay see-through.
+        /// </summary>
+        static void BlocksLight(GameObject model)
+        {
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                // (a Glass* part is see-through only in glass: the vehicle door's panes keep its steel)
+                bool clear = r.gameObject.name.StartsWith("Eye") || (r.sharedMaterial != null && r.sharedMaterial.name.Contains("Glass"));
+                r.shadowCastingMode = clear ? ShadowCastingMode.Off : ShadowCastingMode.TwoSided;
+            }
+        }
+
+        /// <summary>
         /// Ceiling panel at the ceiling surface (the pivot) with a wide spot light shining down: soft shadows, pools of light
         /// under it, darker corners. <see cref="RoomLight"/> sets colour / brightness per room and switches it off in dark rooms.
         /// </summary>
         /// <summary>A monitor's screen showing a picture that glows through itself (the picture is set per terminal, by kind).</summary>
+        /// <summary>
+        /// A door's lock lamps and sign pictures by the lock's state, as shared materials (2026-12-02): the door swaps them
+        /// instead of tinting by a property block, which took every such renderer out of the SRP Batcher.
+        /// </summary>
+        static void LockLooks(AutoDoor door)
+        {
+            Material Lamp(string name, Color c) => Mat("Environment", name, c, c * AutoDoor.LampGlow);
+            door.LampLocked = Lamp("LockLampLocked", AutoDoor.LockedColor);
+            door.LampOpen = Lamp("LockLampOpen", AutoDoor.OpenColor);
+            door.LampKey = Lamp("LockLampKey", AutoDoor.KeyColor);
+            Material Picture(string name, string file, Color tint)
+            {
+                var m = Mat("Props", name, tint * 0.35f, tint * 1.3f, smoothness: 0.85f);
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/" + file);
+                if (tex != null && m.GetTexture("_EmissionMap") != tex)
+                {
+                    m.SetTexture("_BaseMap", tex);
+                    m.SetTexture("_EmissionMap", tex);
+                    EditorUtility.SetDirty(m);
+                }
+                return m;
+            }
+            door.PictureLocked = Picture("DoorSignLocked", "screen_doors.png", SecurityTerminal.DoorsColor);
+            door.PictureOpen = Picture("DoorSignOpen", "screen_doors_open.png", SecurityTerminal.DoorsOpenColor);
+        }
+
         static Material TerminalScreenMaterial()
         {
             var m = Mat("Props", "TerminalScreen", new Color(0.3f, 0.3f, 0.3f), Color.white * 1.2f, smoothness: 0.85f);
@@ -1115,6 +1588,41 @@ namespace Stealth.EditorTools
                 EditorUtility.SetDirty(m);
             }
             return m;
+        }
+
+        /// <summary>A lamp's shade (its Accent parts) glows by its bulb (the Eye parts): ShadeGlow.</summary>
+        static void LitFromInside(GameObject lamp)
+        {
+            var glow = lamp.AddComponent<ShadeGlow>();
+            var all = lamp.GetComponentsInChildren<Renderer>();
+            glow.Shades = all.Where(r => r.name.StartsWith("Accent")).ToArray();
+            glow.Bulbs = all.Where(r => r.name.StartsWith("Eye")).ToArray();
+        }
+
+        /// <summary>A room's reflection probe (RoomProbes): the engine takes its cube picture when asked, a face a frame.</summary>
+        static GameObject BuildRoomProbe()
+        {
+            var root = new GameObject("RoomProbe");
+            var probe = root.AddComponent<ReflectionProbe>();
+            probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+            probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting;
+            probe.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.IndividualFaces;
+            probe.boxProjection = true;
+            probe.blendDistance = 0f;
+            probe.resolution = 128;
+            probe.hdr = true;
+            probe.clearFlags = UnityEngine.Rendering.ReflectionProbeClearFlags.SolidColor;
+            probe.backgroundColor = Color.black;
+            probe.nearClipPlane = 0.05f;
+            // (a face of it is a whole render of the house round it: with the lamps' shadows each face cost 25–45 ms —
+            // the long frames on entering a room, scenario "spikes". Without shadows a lamp's light reaches past a wall in
+            // the reflection only, which is blurred and faint; nearer than 15 m is all a room's reflection shows anyway)
+            probe.farClipPlane = 15f;
+            probe.shadowDistance = 0f;
+            // not the player's own body, the X-ray silhouettes and world-space text
+            probe.cullingMask = ~LayerMask.GetMask("OwnBody", "Marked", "MarkedThing", "WorldText", "UI", "TransparentFX");
+            root.AddComponent<RoomProbe>().Probe = probe;
+            return root;
         }
 
         static GameObject BuildRoomLight()
@@ -1138,10 +1646,25 @@ namespace Stealth.EditorTools
             var light = Lamp(root.transform, "Lamp", new Vector3(0f, -0.3f, 0f), Quaternion.identity, LightType.Point,
                 Color.white, LightMath.RoomIntensity, 9.5f, LightShadows.Soft);
             light.cookie = LampCookie(LampCookiePath, 0f);
+            // a speck that only casts, inside the slab over the fixture (2026-12-01, ShadowCache): the pipeline gives a lamp
+            // no shadow at all when nothing in its reach casts, and the walls and furniture are the cache's — this keeps
+            // the lamp's own shadow map, where what moves is drawn (and the cookie lets nothing up: it shades nothing)
+            var anchor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            anchor.name = "ShadowAnchor";
+            Object.DestroyImmediate(anchor.GetComponent<Collider>());
+            anchor.transform.SetParent(root.transform, false);
+            anchor.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+            anchor.transform.localScale = Vector3.one * 0.04f;
+            var speck = anchor.GetComponent<MeshRenderer>();
+            speck.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>($"{StylesDir}/ShadowCaster.mat");
+            speck.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            speck.receiveShadows = false;
+            anchor.AddComponent<KeepUnmerged>();
             var rl = root.AddComponent<RoomLight>();
             rl.Lamp = light;
             rl.Cookie = light.cookie;
             rl.SoftCookie = LampCookie(SoftLampCookiePath, LightMath.SoftCeilingShare);
+            rl.PoolCookie = LampCookie(PoolLampCookiePath, LightMath.SoftCeilingShare, true);
             rl.Panels = panels.ToArray();
             // The soft look (where the style asks: LightSource.CeilingGlow; hidden otherwise): a hot middle just under
             // each diffuser, fading to its edges, and the light the fixture throws on the ceiling round it — glow over
@@ -1167,13 +1690,14 @@ namespace Stealth.EditorTools
             return root;
         }
 
-        const string LampCookiePath = SpritesDir + "/LampCookie.cubemap", SoftLampCookiePath = SpritesDir + "/LampCookieSoft.cubemap";
+        const string LampCookiePath = SpritesDir + "/LampCookie.cubemap", SoftLampCookiePath = SpritesDir + "/LampCookieSoft.cubemap",
+            PoolLampCookiePath = SpritesDir + "/LampCookiePool.cubemap";
 
         /// <summary>
         /// Cube cookie of the ceiling lamps: full light downwards and sideways, fading out above the horizon (no light onto
         /// the ceiling it hangs from).
         /// </summary>
-        static Cubemap LampCookie(string path, float up)
+        static Cubemap LampCookie(string path, float up, bool pool = false)
         {
             var cookie = AssetDatabase.LoadAssetAtPath<Cubemap>(path);
             if (cookie != null && !s_Force) return cookie;
@@ -1186,7 +1710,8 @@ namespace Stealth.EditorTools
                 for (int y = 0; y < size; y++)
                     for (int x = 0; x < size; x++)
                     {
-                        float v = LightMath.Cookie(CubeDirection(face, (x + 0.5f) / size * 2f - 1f, (y + 0.5f) / size * 2f - 1f).normalized.y, up);
+                        float dirY = CubeDirection(face, (x + 0.5f) / size * 2f - 1f, (y + 0.5f) / size * 2f - 1f).normalized.y;
+                        float v = pool ? LightMath.PoolCookie(dirY, up) : LightMath.Cookie(dirY, up);
                         px[y * size + x] = new Color(v, v, v, v);
                     }
                 cube.SetPixels(px, face);
@@ -1229,6 +1754,8 @@ namespace Stealth.EditorTools
             var model = Model("exit_sign");
             model.transform.SetParent(root.transform, false);
             Paint(model, "PropAccent", "ExitSignMark", "ExitSign");
+            // made for a 20 cm wall (its faces 15 cm off the middle): out of today's, past the casing's cornice
+            model.transform.localScale = new Vector3(1f, 1f, (LevelMetrics.WallThickness / 2f + 0.08f) / 0.15f);
             NoShadows(model);
             // Shines down into the doorway (both rooms): nothing goes up to the floor above.
             var glow = Lamp(root.transform, "Glow", new Vector3(0f, -0.12f, 0f), Quaternion.Euler(90f, 0f, 0f), LightType.Spot, new Color(0.35f, 1f, 0.5f), 0.35f, 2.6f);
@@ -1283,11 +1810,76 @@ namespace Stealth.EditorTools
             var root = new GameObject(name);
             var model = Model(file);
             model.transform.SetParent(root.transform, false);
+            LooseSpots(root, model);
             Paint(model, body, accent, eye);
+            MachinePaint(model);
             if (collider)
                 foreach (var mf in model.GetComponentsInChildren<MeshFilter>(true))
-                    mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
-            return root;
+                    if (MachineMaterial(mf.name) is null or "MachinePrint") mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh; // (a keyboard, glass, a glow: nothing to bump into)
+            // a desk's monitor and its stand: a player's body goes through them (they stood in the way into the duct over the desk)
+            if (collider && ScreensOnDesks.Contains(name))
+            {
+                var screens = model.GetComponentsInChildren<MeshCollider>(true).Where(c => c.name.StartsWith("Eye") || c.name.StartsWith("AccentMonitor")).Cast<Collider>().ToArray(); // (a designed desk: the monitor's case and stand a part of their own)
+                if (screens.Length > 0) root.AddComponent<PassableForPlayers>().Parts = screens;
+            }
+            return root; // (no maps wired here: the styles' dressing tells each part the slice of the mesh it shows)
+        }
+
+        /// <summary>Desks that carry screens: the screens are <see cref="PassableForPlayers"/>.</summary>
+        static readonly HashSet<string> ScreensOnDesks = new()
+        {
+            "Desk", "StandingDesk", "SupervisorDesk", "ExecutiveDesk", "DoctorDesk", "ReceptionDesk", "NurseStationDesk", "ConsoleDesk", "WorkTable", "StudyCarrel",
+        };
+
+        /// <summary>The material of a part printed or shining through a picture of its own (Tools/Blender/machines.py, keyboard.py), by how its name begins; null: none of these.</summary>
+        static string MachineMaterial(string part) =>
+            part.StartsWith("Keys") ? "KeyCaps" : part.StartsWith("Print") ? "MachinePrint" : part.StartsWith("Glow") ? "MachineGlow"
+            : part.StartsWith("Lit") ? "MachineLit" : part.StartsWith("Pane") ? "MachinePane" : null;
+
+        static void MachinePaint(GameObject model)
+        {
+            foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var m = MachineMaterial(r.name);
+                if (m == null) continue;
+                r.sharedMaterial = M(m);
+                if (m is "MachinePane" or "MachineGlow") r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
+        /// <summary>
+        /// A second model for the realistic style under a prop: the prop's own model shows in the other styles and in a house
+        /// furnished with models of its own (<see cref="Stealth.Level.StyleParts"/>). One box stops players and sight for both.
+        /// </summary>
+        static GameObject RealisticModel(GameObject go, string file, string body, string accent)
+        {
+            if (!HasModel(file)) return null;
+            var old = go.transform.GetChild(0).gameObject;
+            old.name = "Plain";
+            foreach (var c in old.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            var model = Model(file);
+            model.name = "Realistic";
+            model.transform.SetParent(go.transform, false);
+            Paint(model, body, accent, body);
+            MachinePaint(model);
+            bool first = true;
+            var bounds = new Bounds();
+            foreach (var mf in model.GetComponentsInChildren<MeshFilter>(true))
+                foreach (var v in mf.sharedMesh.vertices)
+                {
+                    var p = go.transform.InverseTransformPoint(mf.transform.TransformPoint(v));
+                    if (first) { bounds = new Bounds(p, Vector3.zero); first = false; }
+                    else bounds.Encapsulate(p);
+                }
+            var box = go.AddComponent<BoxCollider>();
+            box.center = bounds.center;
+            box.size = bounds.size;
+            var parts = go.AddComponent<Stealth.Level.StyleParts>();
+            parts.Style = "S16_Derelict";
+            parts.NotWhereFurnished = true;
+            parts.Own = new[] { model };
+            parts.Default = new[] { old };
+            return model;
         }
     }
 }

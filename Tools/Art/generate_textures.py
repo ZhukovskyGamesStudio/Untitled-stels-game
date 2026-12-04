@@ -221,11 +221,12 @@ def corrugated():
 
 
 def plaster():
-    """2 m: painted plaster, faint stains and cracks."""
-    a = 0.86 + (noise(23, 3) - 0.5) * 0.08 + (noise(24, 30, 2) - 0.5) * 0.04
-    cracks = lines_mask(lambda d: [d.line([(x, y), (x + dx, y + dy)], fill=255, width=1) for x, y, dx, dy in
-                                   ((90, 60, 30, 45), (120, 105, -10, 40), (380, 300, 25, -20), (405, 280, 10, -35))])
-    save("plaster", a - cracks * 0.2)
+    """2 m: painted plaster, faintly uneven. (No painted cracks and only a faint slow mottle: they repeated on every 2 m
+    tile — the same little arc again and again along a corridor — and the mottle read as dark blotches half a metre
+    across on a lit wall, the hospital's and the flats' walls. The shader's own clouds and relief give the wall its
+    unevenness, across the room, without a repeat.)"""
+    a = 0.86 + (noise(23, 3) - 0.5) * 0.025 + (noise(24, 30, 2) - 0.5) * 0.03
+    save("plaster", a)
 
 
 def panels():

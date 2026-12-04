@@ -3,7 +3,7 @@ namespace Stealth
     /// <summary>What a key of the house's replicated state (<see cref="IWorldState.IsOpened"/>) is about.</summary>
     public enum OpenKind : byte
     {
-        Door = 1, Safe, Terminal, Storage, Crate, Med, Dryer, Console, Cage, Escape, HackSlot, Lights, Shaft, Vent, Crawl, Gate, Stage, Ajar, Hole,
+        Door = 1, Safe, Terminal, Storage, Crate, Med, Dryer, Console, Cage, Escape, HackSlot, Lights, Shaft, Vent, Crawl, Gate, Stage, Ajar, Hole, DoorSwung, Wall, Showroom, Zoo, Padlock, Stall,
     }
 
     /// <summary>The stages of a house's main job kept with the opened things (<see cref="OpenKind.Stage"/>).</summary>
@@ -29,6 +29,10 @@ namespace Stealth
         public static int IndexOf(int key) => key & MaxIndex;
 
         public static int Door(int door) => Of(OpenKind.Door, door);
+        /// <summary>A padlock a warden hung on a door that had no lock (the door is locked by it until hacked).</summary>
+        public static int Padlock(int door) => Of(OpenKind.Padlock, door);
+        /// <summary>A door that stands open (its spot in the house; a both-ways door <paramref name="back"/>: to its −Z).</summary>
+        public static int DoorSwung(int spot, bool back) => Of(OpenKind.DoorSwung, spot * 2 + (back ? 1 : 0));
         public static int Safe(int safe) => Of(OpenKind.Safe, safe);
         /// <summary>The storage door held open from inside, for now.</summary>
         public static int Escape(int door) => Of(OpenKind.Escape, door);
@@ -49,6 +53,9 @@ namespace Stealth
         /// <summary>A hole the hammer knocked in floor <paramref name="floor"/>'s slab, its first cell (x, z) on the plan (its side: <see cref="Stealth.Items.CraftedSettings.HoleSize"/>).</summary>
         public static int Hole(int floor, int x, int z) => Of(OpenKind.Hole, (floor & 15) << 20 | (z & 1023) << 10 | (x & 1023));
         public static (int floor, int x, int z) HoleOf(int key) { int i = IndexOf(key); return (i >> 20 & 15, i & 1023, i >> 10 & 1023); }
+        /// <summary>A breach a driller knocked in a wall: the plan's wall and where on it (decimetres from its A end; Level.WallBreaks).</summary>
+        public static int WallBreak(int wall, float at) => Of(OpenKind.Wall, (wall & 8191) << 10 | (UnityEngine.Mathf.RoundToInt(at * 10f) & 1023));
+        public static (int wall, float at) WallBreakOf(int key) { int i = IndexOf(key); return (i >> 10 & 8191, (i & 1023) / 10f); }
         public static int Med(ulong client) => Of(OpenKind.Med, (int)(client % MaxIndex));
         public static int Dryer(int prop) => Of(OpenKind.Dryer, prop);
         /// <summary>A room whose lights a player switched (from how the house started).</summary>
@@ -71,5 +78,11 @@ namespace Stealth
         /// <summary>The sewer's gate is open.</summary>
         public static readonly int Gate = Of(OpenKind.Gate, 0);
         public static int Stage(JobStage stage) => Of(OpenKind.Stage, (int)stage);
+        /// <summary>The cheat's furniture showroom stands by this house; <paramref name="visit"/>: how many times the team was sent there.</summary>
+        public static int Showroom(int visit) => Of(OpenKind.Showroom, visit);
+        /// <summary>The cheat's robot zoo stands by this house; <paramref name="visit"/>: how many times the team was sent there.</summary>
+        public static int Zoo(int visit) => Of(OpenKind.Zoo, visit);
+        /// <summary>The stall in the sewer under house <paramref name="depth"/> made its one deal.</summary>
+        public static int Stall(int depth) => Of(OpenKind.Stall, depth);
     }
 }

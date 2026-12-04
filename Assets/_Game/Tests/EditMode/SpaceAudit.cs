@@ -14,7 +14,7 @@ namespace Stealth.Tests
     /// A report on how the built houses look in space, for whoever hunts 3D bugs: furniture standing or hanging over
     /// windows, rooms left empty, rooms without what makes them that room, the same piece many times in one room,
     /// wall faces and wall panels that overlap, slivers of panels. Writes Logs/space_audit.txt; AUDIT="seed:house,…"
-    /// picks the houses, AUDITSTYLE the style asset whose architecture is planned (S06_Storybook).
+    /// picks the houses, AUDITSTYLE the style asset whose architecture is planned (S16_Derelict).
     /// </summary>
     [Explicit("writes a report: Logs/space_audit.txt")]
     public class SpaceAudit
@@ -28,7 +28,7 @@ namespace Stealth.Tests
                 foreach (var s in wanted.Split(',')) { var p = s.Split(':'); houses.Add((int.Parse(p[0]), p.Length > 1 ? int.Parse(p[1]) : 3)); }
             else houses.AddRange(new[] { (7, 4), (5, 5), (42, 3), (1, 0), (1337, 2), (99991, 4) });
             string styleName = System.Environment.GetEnvironmentVariable("AUDITSTYLE");
-            if (string.IsNullOrEmpty(styleName)) styleName = "S06_Storybook";
+            if (string.IsNullOrEmpty(styleName)) styleName = "S16_Derelict";
             var style = AssetDatabase.LoadAssetAtPath<VisualStyle>($"Assets/_Game/Data/Styles/{styleName}.asset");
             var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
             var sb = new StringBuilder();

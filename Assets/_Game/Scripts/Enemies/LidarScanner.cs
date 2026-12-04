@@ -9,6 +9,8 @@ namespace Stealth.Enemies
     {
         /// <summary>No eye to glow (its laser line is what senses: no other glow).</summary>
         public override bool GlowEyes => false;
+        /// <summary>Armed, tripped or hacked shows on its glowing parts (it neither sees nor hears: no light cast).</summary>
+        public override float StateLine => 1.2f;
 
         [Tooltip("Tuning (LidarProfile) — a separate asset next to the prefab.")]
         public LidarProfile Profile;
@@ -17,6 +19,17 @@ namespace Stealth.Enemies
         public Transform Head;
 
         Vector3 Dir => ScanLine.Direction(Stealth.Game.Session.ServerTimeF, Profile.Speed, NetId * 53f);
+
+        int m_Frame = -1;
+        float m_Length;
+
+        /// <summary>The line's length this frame (worked out once: on the host both the drawing and the sensing want it).</summary>
+        float Length(Vector3 start, Vector3 dir)
+        {
+            if (m_Frame == Time.frameCount) return m_Length;
+            m_Frame = Time.frameCount;
+            return m_Length = Perception.BeamLength(start, dir, Profile.Range, transform);
+        }
 
         protected override void TickLocal()
         {
@@ -30,8 +43,8 @@ namespace Stealth.Enemies
             if (Head != null) Head.localRotation = Quaternion.LookRotation(-d); // emitter on the model's -Y side → Unity +Z
             if (Line == null) return;
             var start = transform.position + Vector3.up * Profile.BeamHeight;
-            // The beam stops at the first wall.
-            float len = Physics.Raycast(start, d, out var hit, Profile.Range, Perception.SightMask, QueryTriggerInteraction.Ignore) ? hit.distance : Profile.Range;
+            // The beam stops at the first wall, furniture part or door leaf.
+            float len = Length(start, d);
             Line.enabled = true;
             Line.SetPosition(0, start);
             Line.SetPosition(1, start + d * len);
@@ -41,7 +54,7 @@ namespace Stealth.Enemies
         {
             var d = Dir;
             var start = transform.position + Vector3.up * Profile.BeamHeight;
-            float len = Physics.Raycast(start, d, out var hit, Profile.Range, Perception.SightMask, QueryTriggerInteraction.Ignore) ? hit.distance : Profile.Range;
+            float len = Length(start, d);
             foreach (var p in PlayerController.All)
             {
                 if (p.IsDown || !Perception.SameFloor(p.Position, transform.position)) continue;

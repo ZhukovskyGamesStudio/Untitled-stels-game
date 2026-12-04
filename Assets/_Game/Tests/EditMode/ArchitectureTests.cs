@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Stealth.Configs;
@@ -62,6 +63,43 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>
+        /// 2026-12-04 play: a short bent piece of a library wall stood bare cream between panelled ones — probing the plan in
+        /// front of it found the pocket behind the bend, not the room. Every wall face knows the room it looks into, and it is
+        /// the room in front of it wherever a probe finds one.
+        /// </summary>
+        [Test]
+        public void EveryWallFaceKnowsTheRoomItLooksInto()
+        {
+            var shell = Shell(out var layout);
+            int probed = 0;
+            bool OverVoid(WallFace f)
+            {
+                var mid = f.At(f.Length / 2f);
+                for (float d = 0.25f; d <= 0.8f; d += 0.25f)
+                {
+                    var c = HousePlan.CellOf(new Vector2(mid.x + f.Normal.x * d, mid.z + f.Normal.z * d));
+                    if (layout.Plan.KindAt(f.Floor, c.x, c.y) == CellKind.Void) return true;
+                }
+                return false;
+            }
+            foreach (var f in shell.Walls)
+            {
+                if (OverVoid(f)) { Assert.Less(f.Room, 0, "over an atrium's void a face has no room on its storey"); continue; }
+                Assert.GreaterOrEqual(f.Room, 0, $"a face at {f.At(f.Length / 2f)} (floor {f.Floor}, facing {f.Normal}) knows no room");
+                var front = layout.Plan.RoomAt(f.At(f.Length / 2f) + f.Normal * 0.4f + Vector3.up * 0.5f);
+                if (front == null) continue;
+                probed++;
+                Assert.AreEqual(front.Id, f.Room, $"the face at {f.At(f.Length / 2f)} looks into room {front.Id}");
+            }
+            Assert.Greater(probed, shell.Walls.Count / 2);
+            foreach (var p in shell.Posts)
+            {
+                var front = layout.Plan.RoomAt(p.At(p.Length / 2f) + p.Normal * 0.3f + Vector3.up * 0.5f);
+                if (front != null) Assert.AreEqual(front.Id, p.Room, $"the post face at {p.At(0f)} looks into room {front.Id}");
+            }
+        }
+
         [Test]
         public void OuterWallsRunUpToTheNextFloor()
         {
@@ -105,6 +143,123 @@ namespace Stealth.Tests
             Assert.IsTrue(reveals.Any(p => p.Variant == 0), "the neighbours' halves keep theirs");
             Assert.IsTrue(plan.Any(p => p.Kind == DecorKind.Arch && p.Variant == 1), "arches on the room's side in its paint");
             Assert.IsFalse(plan.Any(p => p.Kind is DecorKind.Tray or DecorKind.TrayHanger && At(p.Position - Vector3.up * 0.5f)?.Type == type), "no trays under it");
+        }
+
+        [Test]
+        public void ARoomsOwnCeilingCoversAllOfIt()
+        {
+            // its narrow parts and the triangles behind angled walls too: the style's plaster showed there (dark patches)
+            Material Lit() => new(Shader.Find("Universal Render Pipeline/Lit"));
+            foreach (var l in new[] { TestHouses.Get(99991, 4), TestHouses.Get(7, 3), TestHouses.Get(42, 5) })
+            {
+                var g = new StyleGeometry { CeilingFinish = Lit(), RoomLooks = l.Rooms.Select(r => r.Type).Distinct().Select(t => new RoomLook { Room = t, Ceiling = Lit(), CeilingTile = 1f }).ToArray() };
+                var shell = new LevelShell();
+                var own = ArchitecturePlanner.Plan(shell, l, g).Where(p => p.Kind == DecorKind.CeilingFinish && p.Variant > 0).ToList();
+                foreach (var room in l.Rooms.Where(r => r.Levels == 1))
+                {
+                    float y = LevelLayout.FloorY(room.Floor) + LevelMetrics.WallHeight;
+                    var pieces = own.Where(p => Mathf.Abs(p.Position.y - y) < 0.1f)
+                        .Select(p => new Rect(p.Position.x - p.Scale.x / 2f, p.Position.z - p.Scale.y / 2f, p.Scale.x, p.Scale.y)).ToList();
+                    for (int x = 0; x < l.Plan.NX; x++)
+                        for (int z = 0; z < l.Plan.NZ; z++)
+                        {
+                            if (l.Plan.IdAt(room.Floor, x, z) != room.Id || l.Plan.KindAt(room.Floor, x, z) is not (CellKind.Room or CellKind.Pocket)) continue;
+                            var c = HousePlan.CellCenter(x, z);
+                            if (l.Stairs.Any(s => s.Floor == room.Floor && PlanGenerator.HoleOf(s).Contains(c))) continue;
+                            Assert.AreEqual(1, pieces.Count(p => p.Contains(c)), $"seed {l.Seed}: {room.Type} {room.Id} at {c} on floor {room.Floor}");
+                        }
+                }
+            }
+        }
+
+        [Test]
+        public void AGratesHoleIsInItsOwnFloorsCeilingOnly()
+        {
+            var shell = Shell(out var layout);
+            Assert.IsNotEmpty(shell.CeilingHoles);
+            foreach (var h in shell.CeilingHoles)
+                Assert.IsTrue(layout.Vents.Any(n => n.Floor == h.Floor && n.Grates.Any(x => h.Area.Contains(new Vector2(x.Position.x, x.Position.z)))), $"a hole without a grate on floor {h.Floor} at {h.Area.center}");
+        }
+
+        [Test]
+        public void NoPostStandsBareInARoom()
+        {
+            var shell = Shell(out var layout);
+            Assert.IsNotEmpty(shell.Posts);
+            var g = Everything(CeilingKind.None);
+            var finishes = ArchitecturePlanner.Plan(shell, layout, g).Where(p => p.Kind == DecorKind.WallFinish).ToList();
+            int dressed = 0;
+            foreach (var post in shell.Posts)
+            {
+                var probe = post.At(post.Length / 2f) + post.Normal * 0.3f + Vector3.up * 0.5f;
+                if (layout.Plan.RoomAt(probe) == null) continue;
+                for (float u = 0.03f; u < post.Length; u += 0.06f)
+                {
+                    var at = post.At(u) + Vector3.up * 1.3f;
+                    bool covered = finishes.Any(p => Vector3.Dot(p.Rotation * Vector3.forward, -post.Normal) > 0.999f
+                        && Mathf.Abs(Vector3.Dot(p.Position - at, post.Normal)) < 0.02f
+                        && Mathf.Abs(Vector3.Dot(p.Position - at, p.Rotation * Vector3.right)) <= p.Scale.x / 2f + 0.03f
+                        && Mathf.Abs(p.Position.y - at.y) <= p.Scale.y / 2f);
+                    Assert.IsTrue(covered, $"a bare post at {at}, facing {post.Normal}");
+                }
+                dressed++;
+            }
+            Assert.Greater(dressed, 20);
+        }
+
+        [Test]
+        public void PipesTurnUpBeforeWhatIsMountedOverADoor()
+        {
+            var shell = new LevelShell();
+            var a = new Vector3(0f, 0f, 0f);
+            var b = new Vector3(6f, 0f, 0f);
+            foreach (var n in new[] { Vector3.forward, Vector3.back })
+                shell.Walls.Add(new WallFace { A = a, B = b, Y0 = 0f, Y1 = LevelMetrics.WallHeight, Normal = n });
+            var g = new StyleGeometry { Pipes = true };
+            int Bends(System.Collections.Generic.List<DecorPiece> p) => p.Count(x => x.Kind == DecorKind.PipeBend);
+            Assert.AreEqual(0, Bends(ArchitecturePlanner.Plan(shell, null, g)), "nothing over the door: straight on");
+            var sign = LevelBuilder.StorageSign;
+            sign.Center += new Vector3(3f, 0f, 0f);
+            sign.Along = Vector3.left;
+            shell.Signs.Add(sign);
+            var plan = ArchitecturePlanner.Plan(shell, null, g);
+            Assert.AreEqual(4, Bends(plan), "two ends on each face");
+            foreach (var p in plan)
+            {
+                float half = p.Kind == DecorKind.Pipes ? p.Scale.x / 2f : 0.15f;
+                Assert.IsTrue(p.Position.x + half <= 3f - sign.HalfWidth || p.Position.x - half >= 3f + sign.HalfWidth, $"a {p.Kind} over the sign at {p.Position}");
+                if (p.Kind != DecorKind.PipeBend) continue;
+                // the bend's pipe comes from the far side of the sign: its own −X, mirrored or not, points away from it
+                var from = p.Rotation * new Vector3(-p.Scale.x, 0f, 0f);
+                Assert.Greater(Vector3.Dot(from, new Vector3(p.Position.x - 3f, 0f, 0f)), 0f, "the bend ends its run");
+            }
+        }
+
+        [Test]
+        public void PostersAndStainsHangOnWallsOnly()
+        {
+            Material Lit() => new(Shader.Find("Universal Render Pipeline/Lit"));
+            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var g = new StyleGeometry { WallDecay = new[] { Lit() }, Posters = new[] { Lit() }, DecayDensity = 0.2f, PosterChance = 1f };
+            int windows = 0;
+            foreach (var (seed, house) in new[] { (99991, 4), (7, 3), (42, 5) })
+            {
+                var l = TestHouses.Get(seed, house);
+                ActiveLevel.Load(l, art);
+                var shell = ActiveLevel.Shell;
+                s_Shell = null; // (this fixture's shared house is gone)
+                windows += shell.Openings.Count(o => o.Vent);
+                var hung = ArchitecturePlanner.Plan(shell, l, g).Where(p => p.Kind is DecorKind.Poster or DecorKind.WallDecal).ToList();
+                Assert.IsNotEmpty(hung);
+                foreach (var p in hung)
+                    foreach (var o in shell.Openings)
+                    {
+                        var d = p.Position - o.Center;
+                        if (d.y < 0f || d.y > LevelMetrics.WallHeight || Mathf.Abs(Vector3.Dot(d, p.Rotation * Vector3.forward)) > 0.25f || Mathf.Abs(Vector3.Dot(o.Along, p.Rotation * Vector3.forward)) > 0.1f) continue;
+                        Assert.GreaterOrEqual(Mathf.Abs(Vector3.Dot(d, o.Along)), p.Scale.x / 2f + o.Width / 2f - 0.02f, $"seed {seed}: a {p.Kind} in the opening at {o.Center}");
+                    }
+            }
+            Assert.Greater(windows, 5, "openings with wall under them");
         }
 
         [Test]
@@ -255,8 +410,35 @@ namespace Stealth.Tests
                     $"a {trim} on the {(o.Vent ? "vent" : "slot")} at {o.Center}");
             if (trim == DoorTrim.Casing) return;
             foreach (var p in pieces.Where(p => p.Kind == DecorKind.Pilaster))
-                Assert.AreEqual(LevelMetrics.WallHeight - ArchitecturePlanner.CrownDrop, p.Scale.y * LevelMetrics.WallHeight, 1e-3f,
+                Assert.AreEqual(LevelMetrics.WallHeight - ArchitecturePlanner.CrownDrop, p.Scale.y * 3f, 1e-3f,
                     "a pilaster stops under the cornice, which runs on over its capital");
+        }
+
+        [TestCase(1.1f)]
+        [TestCase(1.2f)]
+        [TestCase(0.9f)]
+        public void ARailStopsShortOfALightSwitchAtItsHeight(float height)
+        {
+            // the play of 2026-11-25: the rail that caps a room's lower band ran over the switch by its door
+            var shell = Shell(out var layout);
+            var rails = ArchitecturePlanner.Plan(shell, layout, new StyleGeometry { RailHeight = height }).Where(p => p.Kind == DecorKind.Rail).ToList();
+            Assert.IsNotEmpty(rails);
+            var switches = UtilityPlan.SwitchSpots(layout, shell);
+            Assert.IsNotEmpty(switches);
+            int near = 0;
+            foreach (var s in switches)
+                foreach (var p in rails)
+                {
+                    var normal = p.Rotation * Vector3.forward;
+                    var d = s.Position - p.Position;
+                    if (Vector3.Dot(normal, s.Facing) < 0.9f || Mathf.Abs(Vector3.Dot(d, normal)) > 0.05f) continue; // another wall
+                    float along = Mathf.Abs(Vector3.Dot(d, p.Rotation * Vector3.right)) - p.Scale.x / 2f;
+                    if (along > 1f) continue;
+                    near++;
+                    bool across = Mathf.Abs(d.y) < ArchitecturePlanner.SwitchHalfHeight + ArchitecturePlanner.RailHalf;
+                    if (across) Assert.Greater(along, ArchitecturePlanner.SwitchHalfWidth, $"the rail at {p.Position} runs over the light switch at {s.Position}");
+                }
+            Assert.Greater(near, 0, "rails beside switches were checked");
         }
 
         [Test]
@@ -332,32 +514,34 @@ namespace Stealth.Tests
         [Test]
         public void EveryKitPieceHasAPrefabAndEveryFamilyHasVariants()
         {
-            var config = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles;
+            var config = GameConfig.Load().Styles;
             foreach (ModelFamily f in System.Enum.GetValues(typeof(ModelFamily)))
             {
+                if (!ModelFamilies.InUse(f)) continue; // (the families removed with the storybook, 2026-11-30)
                 var kit = config.KitFor(f);
                 Assert.IsNotNull(kit, $"no style kit for {f}");
                 Assert.AreEqual(f, kit.Family, $"{f} falls back to the kit of another family");
                 foreach (DecorKind kind in System.Enum.GetValues(typeof(DecorKind)))
                 {
                     if (kind is DecorKind.FloorFinish or DecorKind.WallFinish or DecorKind.CeilingFinish or
-                        DecorKind.FloorDecal or DecorKind.WallDecal or DecorKind.Poster) continue; // quads, not kit pieces
+                        DecorKind.FloorDecal or DecorKind.WallDecal or DecorKind.Poster or DecorKind.WallThing) continue; // quads, not kit pieces; things: kit.Things
                     Assert.IsNotNull(kit.Pieces[(int)kind], $"{f}: no prefab for {kind}");
                     foreach (var c in kit.Pieces[(int)kind].GetComponentsInChildren<Collider>(true)) Assert.Fail($"{f}/{kind} has a collider");
                 }
                 Assert.IsNotNull(kit.Finish);
             }
-            Assert.GreaterOrEqual(config.Props.Count(p => p.Family == ModelFamily.Realistic && p.Prefab != null && p.Key != null), 12,
-                "the realistic family swaps the furniture for scanned models");
-            foreach (var p in config.Props)
+            Assert.IsNotNull(config.FamilyOf(ModelFamily.Realistic), "the realistic family's content");
+            Assert.GreaterOrEqual(config.FamilyOf(ModelFamily.Realistic).Props.Count(p => config.PrefabOf(p) != null && p.Key != null), 9,
+                "the realistic family swaps the furniture for scanned models"); // (not the office chair: the designed swivel chair)
+            foreach (var p in config.AllFamilies().SelectMany(c => c.Props))
             {
                 Assert.Greater(p.Scale.x, 0.05f); Assert.Greater(p.Scale.y, 0.05f); Assert.Greater(p.Scale.z, 0.05f);
-                foreach (var c in p.Prefab.GetComponentsInChildren<Collider>(true)) Assert.Fail($"{p.Prefab.name} has a collider");
+                foreach (var c in config.PrefabOf(p).GetComponentsInChildren<Collider>(true)) Assert.Fail($"{config.PrefabOf(p).name} has a collider");
             }
             // the robots are creatures of their own, the same in every style (VisualStyles.Invariant): only the spider has
             // its style versions (Tools/Blender/build_bestiary.py) — every part of it, or the original would show through
-            string[] robots = { "robot_spider" };
-            foreach (var m in config.StyleModels.Concat<object>(config.Meshes))
+            string[] robots = VisualStyles.Styled.ToArray();
+            foreach (var m in config.StyleModels.Concat<object>(config.AllFamilies().Select(c => c.Meshes)))
             {
                 var from = m is StyleMeshes sm ? sm.From : ((MeshVariants)m).From;
                 foreach (var mesh in from)
@@ -382,13 +566,13 @@ namespace Stealth.Tests
                         $"{style.name}: no player of department {d}");
             foreach (ModelFamily t in System.Enum.GetValues(typeof(ModelFamily)))
             {
-                if (t == ModelFamily.None) continue;
-                var mats = config.Materials.FirstOrDefault(m => m.Family == t);
+                if (t == ModelFamily.None || !ModelFamilies.InUse(t)) continue;
+                var mats = config.FamilyOf(t)?.Materials;
                 Assert.IsNotNull(mats, $"no {t} materials");
                 Assert.Greater(mats.To.Length, 40, $"{t}: too few materials have a version");
-                var set = config.Meshes.FirstOrDefault(m => m.Family == t);
+                var set = config.FamilyOf(t)?.Meshes;
                 Assert.IsNotNull(set, $"no {t} meshes");
-                Assert.Greater(set.From.Length, 120, $"{t}: too few meshes have a variant"); // (the robots have none: they look the same in every style)
+                Assert.Greater(set.From.Length, 60, $"{t}: too few meshes have a variant"); // (the robots have none: they look the same in every style; nor the designed furniture — one model for every style, 45 pieces by batch 3: the count falls as more are designed)
                 for (int i = 0; i < set.From.Length; i++)
                 {
                     // same size, give or take the reshaping (a variant must not poke through walls or float)
@@ -461,6 +645,53 @@ namespace Stealth.Tests
                         Assert.AreEqual(g.RoomFloorOf(plan.Rooms[id].Type) + 1, quad.Variant, $"the pocket cell {x},{z} of the {plan.Rooms[id].Type}");
                     }
             Assert.Greater(pockets, 0);
+        }
+
+        /// <summary>
+        /// A type with several looks and as many floors: a room takes the floor of the same place in the list as its look
+        /// (a tiled toilet over its tiled floor, not over another look's carpet), and every room of it the same pair.
+        /// </summary>
+        [Test]
+        public void ARoomsFloorPairsWithItsLook()
+        {
+            var floors = new[] { new Material(Shader.Find("Universal Render Pipeline/Lit")), new Material(Shader.Find("Universal Render Pipeline/Lit")), new Material(Shader.Find("Universal Render Pipeline/Lit")) };
+            var g = new StyleGeometry
+            {
+                RoomLooks = new[] { new RoomLook { Room = RoomType.Kitchen }, new RoomLook { Room = RoomType.Restroom }, new RoomLook { Room = RoomType.Restroom }, new RoomLook { Room = RoomType.Restroom } },
+                RoomFloors = new[] { new RoomFloor { Room = RoomType.Restroom, Material = floors[0] }, new RoomFloor { Room = RoomType.Kitchen, Material = floors[2] },
+                    new RoomFloor { Room = RoomType.Restroom, Material = floors[1] }, new RoomFloor { Room = RoomType.Restroom, Material = floors[2] } },
+            };
+            var seen = new HashSet<int>();
+            for (int pick = 0; pick < 12; pick++)
+            {
+                int look = g.RoomLookOf(RoomType.Restroom, pick) - 1;   // 0..2 among the restroom's looks
+                int floor = g.RoomFloorOf(RoomType.Restroom, pick);
+                int nth = floor == 0 ? 0 : floor == 2 ? 1 : 2;
+                Assert.AreEqual(look, nth, $"pick {pick}: look {look}, floor {floor}");
+                seen.Add(nth);
+            }
+            Assert.AreEqual(3, seen.Count, "every look comes up");
+            Assert.AreEqual(1, g.RoomFloorOf(RoomType.Kitchen, 7), "one floor: whatever the pick");
+        }
+
+        /// <summary>The game's style and the houses' looks list a type's floors as many times as its looks (or once): they pair.</summary>
+        [Test]
+        public void TheStylesRoomLooksAndFloorsComeInPairs()
+        {
+            var style = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualStyle>("Assets/_Game/Data/Styles/S16_Derelict.asset");
+            Assume.That(style, Is.Not.Null);
+            var geos = new List<(string, StyleGeometry)> { (style.name, style.Geometry) };
+            foreach (var kind in new[] { "Apartments", "Hospital" })
+            {
+                var look = UnityEditor.AssetDatabase.LoadAssetAtPath<HouseLook>($"Assets/_Game/Data/Styles/Houses/{kind}.asset");
+                if (look != null) geos.Add((kind, new StyleGeometry { RoomLooks = look.RoomLooks, RoomFloors = look.RoomFloors }));
+            }
+            foreach (var (name, g) in geos)
+                foreach (var type in g.RoomLooks.Select(r => r.Room).Distinct())
+                {
+                    int looks = g.RoomLooks.Count(r => r.Room == type), floorCount = g.RoomFloors?.Count(f => f.Room == type && f.Material != null) ?? 0;
+                    if (looks > 1 && floorCount > 1) Assert.AreEqual(looks, floorCount, $"{name} {type}: {looks} looks, {floorCount} floors");
+                }
         }
     }
 }

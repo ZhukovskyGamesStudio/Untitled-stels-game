@@ -82,6 +82,7 @@ namespace Stealth.Level
             {
                 bool must = room.Id == l.VaultRoom || Worth(l, room, -1) >= 800f || IsCageRoom(l, room);
                 if (guarded.Count >= want && !must) break;
+                if (!must && l.ZoneOf(room.Id) == DangerZone.Green) continue; // the green rooms stay all but free of traps
                 // by the team's way in nothing hostile starts (the vault and the hostage are never there)
                 if (!must && room.Floor == 0 && Vector3.Distance(room.Center, l.HatchPosition) < NearHatch) continue;
                 guarded.Add(room.Id);
@@ -111,7 +112,8 @@ namespace Stealth.Level
                     if (entry.HasValue)
                     {
                         var (at, inward) = entry.Value;
-                        var plate = at + inward * 1.1f;
+                        // the vault's plate waits in its middle (where the treasure ring was), not a step past its round door
+                        var plate = vault ? room.Center : at + inward * 1.1f;
                         plate.y = y;
                         if (room.Floor != 0 || Vector3.Distance(plate, l.HatchPosition) > NearHatch) any = true;
                         if (room.Floor != 0 || Vector3.Distance(plate, l.HatchPosition) > NearHatch) l.RobotSpawns.Add(new RobotSpawn { Kind = RobotKind.PressurePlate, Floor = room.Floor, Position = plate, Rotation = Quaternion.LookRotation(inward) });

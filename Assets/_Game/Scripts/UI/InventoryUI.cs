@@ -68,8 +68,8 @@ namespace Stealth.UI
         public RectTransform HandItems;
         public Text HandLabel;
 
-        enum DragSource { None, Inventory, World, Stash, Cargo, Bench }
-        enum Target { None, Backpack, Stash, Sell, StashAll, Hand, Belt, Bench, Combine, Info }
+        enum DragSource { None, Inventory, World, Stash, Cargo, Bench, Shelf, Robot }
+        enum Target { None, Backpack, Stash, Sell, Hand, Belt, Bench, Combine, Info, Shelf }
 
         DragSource m_Source;
         int m_DragIndex = -1;
@@ -80,6 +80,8 @@ namespace Stealth.UI
         Vector2Int m_GrabCell;
         WorldItem m_Hover, m_Highlighted;
         Vehicles.CargoPiece m_HoverCargo;
+        /// <summary>A worker whose bed's thing is under the crosshair / cursor (it lies there like on a shelf), and the one dragged from.</summary>
+        Enemies.RobotController m_HoverRobot, m_DragRobot;
         Vehicles.CargoItem m_DragCargo;
         float m_FullUntil = -1f;
         string m_Tooltip;
@@ -88,6 +90,7 @@ namespace Stealth.UI
         UiPool<Image> m_Highlights, m_StashHighlights;
         UiPool<Image> m_Icons, m_GhostIcons, m_StashIcons; // pictures of real items over their cells (ItemVisuals.Icons)
         UiPool<InventoryBlockView> m_HandBlocks;
+        Color m_HandColor; // the hand slot's own colour
         UiPool<Image> m_HandIcons;
         float m_FullChargeUntil = -1f;
 
@@ -114,6 +117,7 @@ namespace Stealth.UI
                 m_HandIcons = new UiPool<Image>(HighlightPrefab, HandItems);
             }
             AwakeBench();
+            AwakeShelf();
         }
 
         void OnDestroy()
@@ -153,13 +157,12 @@ namespace Stealth.UI
             if (HandSlot != null && RectTransformUtility.RectangleContainsScreenPoint(HandSlot, MouseScreen, null)) return Target.Hand;
             var bench = BenchTarget(me, out var benchCell);
             if (bench != Target.None) { cell = benchCell; return bench; }
+            var shelfOver = ShelfTarget(me, out var shelfCell);
+            if (shelfOver != Target.None) { cell = shelfCell; return shelfOver; }
             if (!StashActive(me) || !Board.Visible) return Target.None;
             if (CellIn(Board.Grid, me.Camera, MouseScreen, out cell)) return Target.Stash;
             if (Board.SellZone.gameObject.activeInHierarchy && RectTransformUtility.ScreenPointToLocalPointInRectangle(Board.SellZone, MouseScreen, me.Camera, out var local) &&
                 Board.SellZone.rect.Contains(local)) return Target.Sell;
-            if (Board.StashAllZone != null &&
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(Board.StashAllZone, MouseScreen, me.Camera, out var all) &&
-                Board.StashAllZone.rect.Contains(all)) return Target.StashAll;
             return Target.None;
         }
 
@@ -175,10 +178,11 @@ namespace Stealth.UI
         void Update()
         {
             var me = Me;
-            if (GameManager.Instance != null && GameManager.Instance.Picking) me = null; // the start screen: no backpack, no hand
-            Ui.Show(Panel, me != null);
+            if (me != null && me.Choosing) me = null; // the start screen: no backpack, no hand
+            bool atTerminal = me != null && me.UsingTerminal != null; // its screen fills the view (the map terminal's sheet sat under the backpack)
+            Ui.Show(Panel, me != null && !atTerminal);
             m_Tooltip = null;
-            if (me == null || Mouse.current == null)
+            if (me == null || Mouse.current == null || atTerminal)
             {
                 CancelDrag();
                 m_Hover = null; m_HoverCargo = null;
@@ -207,9 +211,10 @@ namespace Stealth.UI
             bool on = StashActive(me), was = Board.Visible;
             Board.Show(on);
             if (!on) return;
+            Board.Fit(Stash.Columns, Stash.Rows); // (the storage robot's box grows with its backpack)
             // the entry hatch is the tank's filler: its board has a zone that burns what is dropped on it; the exit's has none
             bool burn = GameManager.Instance.CanBurnStashAt(me.transform.position, Stash); // (the storage robot's crate: no fire)
-            if (Board.SellZone != null && Board.SellZone.gameObject.activeSelf != burn) Board.SellZone.gameObject.SetActive(burn);
+            Board.SetSell(burn);
             // Turns towards the viewer while the camera moves freely; stays still under the cursor.
             if (!me.CursorMode || !was)
             {
@@ -236,6 +241,7 @@ namespace Stealth.UI
                 var look = new Ray(me.Camera.transform.position, me.Camera.transform.forward);
                 m_Hover = RaycastWorldItem(me, look);
                 m_HoverCargo = m_Hover == null ? RaycastCargo(me, look) : null;
+                m_HoverRobot = m_Hover == null && m_HoverCargo == null ? RaycastRobotCargo(me, look) : null;
                 // Grab it: the camera freezes and the cursor appears until the button is released.
                 if (m_Hover != null && mouse.leftButton.wasPressedThisFrame)
                 {
@@ -247,6 +253,11 @@ namespace Stealth.UI
                     BeginCargoDrag(m_HoverCargo);
                     PlayerController.HoldCursor = true;
                 }
+                else if (m_HoverRobot != null && mouse.leftButton.wasPressedThisFrame)
+                {
+                    BeginRobotDrag(m_HoverRobot);
+                    PlayerController.HoldCursor = true;
+                }
                 return;
             }
 
@@ -254,6 +265,7 @@ namespace Stealth.UI
             var over = MouseTarget(me, out var cell);
             m_Hover = over != Target.None ? null : RaycastWorldItem(me, mouseRay);
             m_HoverCargo = over != Target.None || m_Hover != null ? null : RaycastCargo(me, mouseRay);
+            m_HoverRobot = over != Target.None || m_Hover != null || m_HoverCargo != null ? null : RaycastRobotCargo(me, mouseRay);
 
             if (m_Source == DragSource.None)
             {
@@ -264,7 +276,9 @@ namespace Stealth.UI
             if (m_Source == DragSource.World && (m_DragWorld == null || !m_DragWorld.isActiveAndEnabled)) { CancelDrag(); return; }
             if (m_Source == DragSource.Stash && (Stash == null || Stash.IndexOf(m_DragStashed) < 0)) { CancelDrag(); return; }
             if (m_Source == DragSource.Cargo && !InBed(m_DragCargo)) { CancelDrag(); return; }
+            if (m_Source == DragSource.Robot && (m_DragRobot == null || !m_DragRobot.GivesCargo)) { CancelDrag(); return; }
             if (m_Source == DragSource.Bench && (BenchStash == null || BenchStash.IndexOf(m_DragBenched) < 0)) { CancelDrag(); return; }
+            if (m_Source == DragSource.Shelf && !ShelvedStillThere(me)) { CancelDrag(); return; }
 
             m_DragTravel += mouse.delta.ReadValue().magnitude;
             if (Controls.Pressed(GameAction.Rotate))
@@ -328,14 +342,13 @@ namespace Stealth.UI
             {
                 BeginBenchDrag(over, cell, inv, press);
             }
+            else if (over == Target.Shelf)
+            {
+                BeginShelfDrag(Me, cell, press);
+            }
             else if (over == Target.Sell)
             {
                 m_Tooltip = null;
-            }
-            else if (over == Target.StashAll)
-            {
-                m_Tooltip = null;
-                if (press) StashAll(PlayerController.Local, inv);
             }
             else if (m_Hover != null)
             {
@@ -346,6 +359,12 @@ namespace Stealth.UI
             {
                 m_Tooltip = ItemCatalog.Describe(m_HoverCargo.Item.Shape, m_HoverCargo.Item.Color);
                 if (press) BeginCargoDrag(m_HoverCargo);
+            }
+            else if (m_HoverRobot != null)
+            {
+                var (shape, color) = Enemies.Detector.DecodeCargo(m_HoverRobot.Cargo);
+                m_Tooltip = ItemCatalog.Describe(shape, color);
+                if (press) BeginRobotDrag(m_HoverRobot);
             }
         }
 
@@ -372,6 +391,34 @@ namespace Stealth.UI
             m_DragShape = piece.Item.Shape; m_DragColor = piece.Item.Color; m_DragRot = 0;
             m_GrabCell = Vector2Int.zero;
             m_DragTravel = 0f;
+        }
+
+        void BeginRobotDrag(Enemies.RobotController robot)
+        {
+            var (shape, color) = Enemies.Detector.DecodeCargo(robot.Cargo);
+            m_Source = DragSource.Robot;
+            m_DragRobot = robot;
+            m_DragShape = shape; m_DragColor = color; m_DragRot = 0;
+            m_GrabCell = Vector2Int.zero;
+            m_DragTravel = 0f;
+        }
+
+        /// <summary>A worker's bed's thing nearest to the ray (within the hands' reach and a small aim radius), or null.</summary>
+        static Enemies.RobotController RaycastRobotCargo(PlayerController me, Ray ray)
+        {
+            const float aim = 0.22f;
+            Enemies.RobotController best = null;
+            float bestMiss = float.MaxValue;
+            foreach (var robot in Enemies.RobotController.Robots)
+            {
+                if (robot == null || !robot.GivesCargo) continue;
+                var v = robot.CargoPoint - ray.origin;
+                float along = Vector3.Dot(v, ray.direction);
+                if (along <= 0f || along > PlayerInventory.ReachDistance + 0.5f) continue;
+                float miss = (v - ray.direction * along).magnitude;
+                if (miss < aim && miss < bestMiss) { best = robot; bestMiss = miss; }
+            }
+            return best;
         }
 
         static bool InBed(Vehicles.CargoItem item)
@@ -432,13 +479,17 @@ namespace Stealth.UI
             switch (over)
             {
                 case Target.Hand:
-                    if (!ItemCatalog.Holdable(m_DragShape)) return;
-                    if (m_Source == DragSource.World && inv.CanPlace(m_DragShape, 0, PlayerInventory.HandX, 0)) Take(inv, PlayerInventory.HandX, 0, 0);
+                    if (!HandTakes(inv)) return;
+                    // from outside (the floor, the car's bed, the stash): the held thing makes way on the server
+                    if (m_Source == DragSource.World) Take(inv, PlayerInventory.HandX, 0, 0);
+                    else if (m_Source == DragSource.Cargo) { inv.RequestTakeCargo(m_DragCargo, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Robot) { inv.RequestTakeRobotCargo(m_DragRobot, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Stash) { inv.RequestUnstash(m_DragStashed, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Bench) { inv.RequestUnbench(m_DragBenched, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Shelf) UnshelfTo(inv, PlayerInventory.HandX, 0, 0);
                     else if (m_Source == DragSource.Inventory && inv.CanPlace(m_DragShape, 0, PlayerInventory.HandX, 0, m_DragIndex)) { inv.RequestMove(m_DragIndex, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Click, 0.5f); }
                     // the hand is busy: the two swap (the held one where this one was, if there is room)
                     else if (m_Source == DragSource.Inventory && inv.CanSwapHand(m_DragIndex, out _, out _, out _)) { inv.RequestSwapHand(m_DragIndex); Sfx.Ui(bank?.Click, 0.5f); }
-                    else if (m_Source == DragSource.Stash && inv.CanPlace(m_DragShape, 0, PlayerInventory.HandX, 0)) { inv.RequestUnstash(m_DragStashed, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Source == DragSource.Bench && inv.CanPlace(m_DragShape, 0, PlayerInventory.HandX, 0)) { inv.RequestUnbench(m_DragBenched, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     return;
                 case Target.Backpack:
                 case Target.Belt:
@@ -447,7 +498,12 @@ namespace Stealth.UI
                     else if (m_Source == DragSource.Inventory && inv.CanPlace(m_DragShape, rot, x, y, m_DragIndex)) { inv.RequestMove(m_DragIndex, x, y, rot); Sfx.Ui(bank?.Click, 0.5f); }
                     else if (m_Source == DragSource.Stash && inv.CanPlace(m_DragShape, rot, x, y)) { inv.RequestUnstash(m_DragStashed, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Source == DragSource.Cargo && inv.CanPlace(m_DragShape, rot, x, y)) { inv.RequestTakeCargo(m_DragCargo, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Robot && inv.CanPlace(m_DragShape, rot, x, y)) { inv.RequestTakeRobotCargo(m_DragRobot, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Source == DragSource.Bench && inv.CanPlace(m_DragShape, rot, x, y)) { inv.RequestUnbench(m_DragBenched, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Shelf && inv.CanPlace(m_DragShape, rot, x, y)) UnshelfTo(inv, x, y, rot);
+                    return;
+                case Target.Shelf:
+                    if (inside) DropOnShelf(me, inv, x, y, rot);
                     return;
                 case Target.Bench:
                     if (inside) DropOnBench(inv, x, y, rot);
@@ -471,7 +527,13 @@ namespace Stealth.UI
                     else if (m_Source == DragSource.Stash) inv.RequestSellStashed(m_DragStashed);
                     return;
             }
-            if (m_Source == DragSource.Inventory && AtHopper(me, mouseRay))
+            if (m_Source == DragSource.Inventory && m_DragShape == ItemCatalog.Cassette && AtRadio(mouseRay))
+            {
+                // onto the car's radio: it goes in and plays (the one in it comes out into the backpack)
+                inv.RequestCassette(m_DragIndex);
+                Sfx.At(bank?.Pickup, Vehicles.CarRadio.Active.transform.position, 0.8f, Sfx.Group.Items);
+            }
+            else if (m_Source == DragSource.Inventory && AtHopper(me, mouseRay))
             {
                 // into the shredder: this one thing burns into fuel
                 inv.RequestDeposit(m_DragIndex);
@@ -484,16 +546,32 @@ namespace Stealth.UI
                 if (inv.FindSpot(m_DragShape, out var cx, out var cy, out var cr)) { inv.RequestTakeCargo(m_DragCargo, cx, cy, cr); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                 else m_FullUntil = Time.time + 1.5f;
             }
+            // a worker's bed's thing let go anywhere but a cell: into the first free spot, like a thing off a shelf
+            else if (m_Source == DragSource.Robot)
+            {
+                if (inv.FindSpot(m_DragShape, out var rx, out var ry, out var rr)) { inv.RequestTakeRobotCargo(m_DragRobot, rx, ry, rr); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                else m_FullUntil = Time.time + 1.5f;
+            }
             // from the team stash straight onto the floor, the same way as from the backpack
             else if (m_Source == DragSource.Stash) DropIntoWorld(me, inv, mouseRay, stashed: true);
             // off the bench anywhere but a grid: into the backpack's first free spot
             else if (m_Source == DragSource.Bench) BenchToBackpack(inv);
+            // off the shelf anywhere but a grid: the same
+            else if (m_Source == DragSource.Shelf) ShelfToBackpack(inv);
             // A world item released anywhere but a grid (a click, or a drag that missed): into the first free spot.
             else if (m_Source == DragSource.World)
             {
                 if (inv.FindSpot(m_DragShape, out var fx, out var fy, out var fr)) Take(inv, fx, fy, fr);
                 else m_FullUntil = Time.time + 1.5f;
             }
+        }
+
+        /// <summary>Whether the dragged thing can be let go on the hand slot (the same from everywhere; a held thing swaps).</summary>
+        bool HandTakes(PlayerInventory inv)
+        {
+            if (m_Source == DragSource.Inventory)
+                return inv.CanPlace(m_DragShape, 0, PlayerInventory.HandX, 0, m_DragIndex) || inv.CanSwapHand(m_DragIndex, out _, out _, out _);
+            return inv.CanTake(m_DragShape, 0, PlayerInventory.HandX, 0);
         }
 
         /// <summary>The whole backpack onto the team stash (the server puts in what fits).</summary>
@@ -535,11 +613,20 @@ namespace Stealth.UI
             else inv.RequestDrop(m_DragIndex, at, yaw);
         }
 
+        /// <summary>The mouse is over the car's radio (fitted, within reach): a cassette let go there goes in.</summary>
+        static bool AtRadio(Ray ray)
+        {
+            var radio = Vehicles.CarRadio.Active;
+            return radio != null && radio.Slot != null && radio.isActiveAndEnabled
+                   && radio.Slot.Raycast(ray, out _, PlayerInventory.ReachDistance + 0.5f);
+        }
+
         void CancelDrag()
         {
             m_Source = DragSource.None;
             m_DragIndex = -1;
             m_DragWorld = null;
+            m_DragRobot = null;
             PlayerController.HoldCursor = false;
         }
 
@@ -643,17 +730,25 @@ namespace Stealth.UI
             if (HandSlot != null)
             {
                 Ui.Alpha(HandBackground, Mathf.Lerp(0.55f, 0.85f, m_Expand));
-                SetIfChanged(HandLabel, $"{Loc.T("inventory.hand")} [{Controls.Label(GameAction.UseHand)}]");
+                // something dragged over it: green if it can be held, red if not
+                var back = HandBackground.color;
+                bool overHand = m_Source != DragSource.None && MouseTarget(me, out _) == Target.Hand;
+                if (m_HandColor.a <= 0f) m_HandColor = new Color(back.r, back.g, back.b, 1f);
+                var tint = !overHand ? m_HandColor : HandTakes(inv) ? UiPalette.Good : UiPalette.Stamp;
+                HandBackground.color = new Color(tint.r, tint.g, tint.b, back.a);
+                SetIfChanged(HandLabel, Loc.T("inventory.hand")); // (its key is a hint of the stack, while there is something to use)
             }
 
             bool board = Board != null && Board.Visible && m_StashItems != null;
             if (board) DrawStashItems();
             DrawBench(me, inv);
+            DrawShelf(me);
 
             m_Highlights.Begin();
             m_GhostBlocks.Begin();
             m_GhostIcons.Begin();
             m_BenchHighlights?.Begin();
+            m_ShelfHighlights?.Begin();
             if (board) m_StashHighlights.Begin();
             bool dragging = m_Source != DragSource.None;
             string hint = null;
@@ -674,6 +769,7 @@ namespace Stealth.UI
                     int ignore = m_Source == DragSource.Bench ? BenchStash.IndexOf(m_DragBenched) : -1;
                     HighlightBench(target, BenchStash.CanPlace(m_DragShape, m_DragRot, target.x, target.y, ignore));
                 }
+                else if (over == Target.Shelf) HighlightShelf(me, target);
                 else if (over == Target.Stash && board)
                 {
                     int ignore = m_Source == DragSource.Stash ? Stash.IndexOf(m_DragStashed) : -1;
@@ -693,17 +789,11 @@ namespace Stealth.UI
             m_GhostBlocks.End();
             m_GhostIcons.End();
             m_BenchHighlights?.End();
+            m_ShelfHighlights?.End();
             if (board)
             {
                 m_StashHighlights.End();
-                Board.SellBackground.color = overSell ? new Color(1f, 0.75f, 0.1f, 0.85f) : new Color(1f, 0.75f, 0.1f, 0.45f);
-                if (Board.StashAllZone != null)
-                {
-                    bool overAll = !dragging && me.CursorMode && MouseTarget(me, out _) == Target.StashAll;
-                    bool any = inv.Items.Count > 0;
-                    Board.StashAllBackground.color = !any ? new Color(0.3f, 0.75f, 1f, 0.15f) : overAll ? new Color(0.3f, 0.75f, 1f, 0.85f) : new Color(0.3f, 0.75f, 1f, 0.45f);
-                    SetIfChanged(Board.StashAllLabel, Loc.F("stash.all", Controls.Label(GameAction.StashAll)));
-                }
+                Board.SellBackground.color = overSell ? UiPalette.MarkYellow : UiPalette.NoteYellow;
             }
 
             string tip = hint ?? (me.CursorMode && !dragging ? m_Tooltip : null);
@@ -712,11 +802,27 @@ namespace Stealth.UI
             if (tip == null && Time.time < m_FullChargeUntil) tip = Loc.T("inventory.full_charge");
             Ui.Show(Tooltip, tip != null);
             if (tip == null) return;
-            Tooltip.text = tip;
-            // Without a cursor the note sits under the crosshair.
+            var rt = Tooltip.rectTransform;
+            if (Tooltip.text != tip)
+            {
+                // the note as wide as its words up to TooltipWidth, then as many lines tall as they take (its slip follows: UiBacking)
+                Tooltip.text = tip;
+                rt.sizeDelta = new Vector2(TooltipWidth, TooltipLine);
+                float width = Mathf.Min(TooltipWidth, Mathf.Ceil(Tooltip.preferredWidth) + 2f);
+                rt.sizeDelta = new Vector2(width, TooltipLine);
+                rt.sizeDelta = new Vector2(width, Mathf.Max(TooltipLine, Mathf.Ceil(Tooltip.preferredHeight) + 2f));
+            }
+            // Without a cursor the note sits under the crosshair; near the screen's right or bottom edge it goes the other way.
             var at = me.CursorMode ? MouseCanvas : Canvas.rect.size / 2f;
-            Tooltip.rectTransform.anchoredPosition = at + new Vector2(16f, -8f);
+            var pos = at + new Vector2(16f, -8f);
+            var note = rt.sizeDelta;
+            if (pos.x + note.x + 10f > Canvas.rect.width) pos.x = at.x - 16f - note.x;
+            if (pos.y - note.y - 6f < 0f) pos.y = note.y + 6f;
+            rt.anchoredPosition = pos;
         }
+
+        /// <summary>The widest a tooltip note gets before its words wrap, and the height of one of its lines (canvas units).</summary>
+        const float TooltipWidth = 420f, TooltipLine = 22f;
 
         void DrawStashItems()
         {
@@ -747,7 +853,7 @@ namespace Stealth.UI
             {
                 var h = pool.Next();
                 h.rectTransform.anchoredPosition = new Vector2((UiColumn(target.x) + cc.x) * Cell + 1, -((target.y + cc.y) * Cell + 1));
-                h.color = ok ? new Color(0.3f, 1f, 0.4f, 0.35f) : new Color(1f, 0.25f, 0.2f, 0.4f);
+                h.color = ok ? UiPalette.MarkGreen.A(0.45f) : UiPalette.Stamp.A(0.4f);
             }
         }
 
@@ -813,6 +919,7 @@ namespace Stealth.UI
             m_HandIcons?.Begin(); m_HandIcons?.End();
             m_Highlights.Begin(); m_Highlights.End();
             HideBench();
+            HideShelf();
             Ui.Show(Tooltip, false);
         }
     }

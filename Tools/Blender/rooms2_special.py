@@ -402,15 +402,23 @@ def model_cash_shelf():
                         y = -0.15 + j * 0.082 + (0.03 if ny < 3 else 0)
                         b, band = brick(x, y, z0 + layer * (size[2] - 0.002), size,
                                         rot_z=math.radians(((i * 5 + j * 3 + layer) % 5 - 2) * 1.5))
-                        cash.append(b)
-                        trim.append(band)
+                        zb, rz = z0 + layer * (size[2] - 0.002) - 0.002, math.radians(((i * 5 + j * 3 + layer) % 5 - 2) * 1.5)
+
+                        def notes(n, c, co, x=x, y=y, zb=zb):                # the top: a note; the sides: their edges
+                            if n.z > 0.7:
+                                return mc.uv("notes", (co.x - x) / size[0] + 0.5, (co.y - y) / size[1] + 0.5)
+                            return mc.uv("noteedge", ((co.x - x) if abs(n.y) > 0.5 else (co.y - y)) / size[0] + 0.5, (co.z - zb) / size[2])
+
+                        def strap(n, c, co, y=y, zb=zb):
+                            return mc.uv("band", 0.5, 0.5 + (co.y - y) / size[1] * 0.9) if n.z > 0.7 else mc.uv("band", 0.5, 0.08)
+                        cash.append((b, notes))
+                        cash.append((band, strap))
         for k, (x, y) in enumerate(bags):
             bag, tie = money_bag(x, y, z0, h=0.22 + 0.03 * (k % 2), w=0.08 + 0.01 * ((k + shelf) % 2),
                                  rot_z=0.4 * k + shelf)
-            bags_out += [bag, tie]
-    s.part("Accent", cash)
-    s.part("Trim", trim)
-    s.part("TrimBags", bags_out)
+            bags_out += [(bag, "canvas"), (tie, "brown")]
+    import machines as mc
+    mc.plates("Print", [], cash + bags_out)
     return export("cash_shelf")
 
 
@@ -480,7 +488,7 @@ def model_exterior_door_panel():
     return export("exterior_door_panel")
 
 
-# --------------------------------------------------------------------------- the hostage's cage (storybook style)
+# --------------------------------------------------------------------------- the hostage (cage.py builds the cage around them)
 
 CAGE_H = 2.2          # top rail of the bars (the prefab's colliders); the dome rises over it
 CAGE_HALF = 1.0       # HouseFeatures.CageSize / 2
@@ -542,86 +550,6 @@ def hostage(base, hip_y=0.55, back_y=0.68):
     s.part("HostageRope", rope)
 
 
-def model_cage_storybook():
-    """The hostage's cage in the storybook style (Blue Prince): a big ornate birdcage on a dark wooden plinth — turned
-    brass corner columns with ball finials, rails top and bottom, round bars with two flat bands and a row of little
-    rings between them, a dome of eight curved ribs and a ring up to a crown finial with a hanging ring; the front is the
-    door (its own parts: bars, bands, hinges, a hasp and a big brass padlock with a red enamel keyhole plate); inside,
-    the hostage sits against the back bars hugging the knees, wrists and chest tied with rope.
-    Footprint 2 x 2 m (origin in the middle on the floor, front = Blender -Y), bars to 2.2 m, crown at 2.78 m.
-    Body = wood, Accent = brass, Door* = the door, Hostage* = the person (Body clothes, Skin, Hair (+ shoes), Rope)."""
-    h, half = CAGE_H, CAGE_HALF
-    plinth = 0.12
-    wood = [s.rbox((2 * half, 2 * half, plinth - 0.02), (0, 0, (plinth - 0.02) / 2), r=0.02, seg=2),
-            s.rbox((2 * half - 0.08, 2 * half - 0.08, 0.03), (0, 0, plinth - 0.015), r=0.012, seg=2)]
-    s.part("Body", wood)
-
-    brass = []
-    col = [(0.0, 0.0), (0.07, 0.0), (0.07, 0.04), (0.055, 0.06), (0.042, 0.09), (0.036, 0.3), (0.048, 0.33), (0.036, 0.36),
-           (0.03, h - plinth - 0.36), (0.042, h - plinth - 0.33), (0.03, h - plinth - 0.3), (0.03, h - plinth - 0.06),
-           (0.05, h - plinth - 0.03), (0.05, h - plinth), (0.0, h - plinth)]
-    for x in (-1, 1):
-        for y in (-1, 1):
-            cx, cy = x * (half - 0.06), y * (half - 0.06)
-            brass.append(s.lathe(col, seg=16, loc=(cx, cy, plinth)))
-            brass.append(s.ball(0.055, (cx, cy, h + 0.07), seg=14))
-            brass.append(s.rcyl(0.025, 0.06, (cx, cy, h + 0.02), seg=12, r=0.004))
-    for z in (plinth + 0.04, h - 0.02):                               # rails round the bottom and the top
-        for y in (-1, 1):
-            brass.append(s.rbox((2 * half - 0.08, 0.05, 0.045), (0, y * (half - 0.06), z), r=0.008, seg=1))
-        for x in (-1, 1):
-            brass.append(s.rbox((0.05, 2 * half - 0.08, 0.045), (x * (half - 0.06), 0, z), r=0.008, seg=1))
-    zb0, zb1 = plinth + 0.06, h - 0.04
-    brass += _bars(None, "x", half - 0.06, zb0, zb1)                  # back
-    brass += _bars(None, "y", -(half - 0.06), zb0, zb1)               # the two sides
-    brass += _bars(None, "y", half - 0.06, zb0, zb1)
-    for z in (0.75, 1.8):
-        brass.append(_band("x", half - 0.06, z))
-        brass.append(_band("y", -(half - 0.06), z))
-        brass.append(_band("y", half - 0.06, z))
-    brass += _scrolls("x", half - 0.06, 1.97)
-    brass += _scrolls("y", -(half - 0.06), 1.97)
-    brass += _scrolls("y", half - 0.06, 1.97)
-    # the dome: eight ribs from the top rail curving up to the crown, a ring round them halfway up
-    apex = h + 0.5
-    ring = []
-    for k in range(8):
-        a = math.pi / 4 * k
-        rr = (half - 0.06) / max(abs(math.cos(a)), abs(math.sin(a)))  # on the square rail
-        pts = []
-        for i in range(9):
-            t = i / 8
-            q = math.cos(t * math.pi / 2)
-            pts.append(Vector((rr * q * math.cos(a), rr * q * math.sin(a), h + (apex - h) * math.sin(t * math.pi / 2))))
-        brass.append(s.tube(pts, 0.016, res=2, smooth=True, segments_per=4))
-        ring.append(pts[4])
-    ring.append(ring[0])
-    brass.append(s.tube(ring, 0.012, res=1, smooth=False))
-    crown = [(0.0, 0.0), (0.09, 0.0), (0.1, 0.02), (0.05, 0.06), (0.035, 0.1), (0.06, 0.14), (0.035, 0.18), (0.0, 0.19)]
-    brass.append(s.lathe(crown, seg=16, loc=(0, 0, apex - 0.03)))
-    brass.append(torus(0.06, 0.01, (0, 0, apex + 0.22), seg=16, seg_r=6, rot=(math.pi / 2, 0, 0)))
-    s.part("Accent", brass)
-
-    # the door: the whole front between the columns
-    fy = -(half - 0.06)
-    door = _bars(None, "x", fy, zb0, zb1)
-    for z in (0.75, 1.8):
-        door.append(_band("x", fy, z))
-    door += _scrolls("x", fy, 1.97)
-    for z in (0.5, 1.6):                                              # hinge knuckles on the left column (Unity +X = Blender -X)
-        door.append(s.rcyl(0.022, 0.12, (half - 0.1, fy - 0.02, z), seg=10, r=0.004))
-    door.append(s.rbox((0.12, 0.03, 0.05), (-(half - 0.3), fy - 0.02, 1.12), r=0.006, seg=1))  # the hasp
-    s.part("DoorAccent", door)
-    lock = [s.rbox((0.17, 0.06, 0.19), (-(half - 0.3), fy - 0.06, 0.98), r=0.03, seg=3),
-            torus(0.055, 0.013, (-(half - 0.3), fy - 0.06, 1.08), seg=18, seg_r=6, rot=(math.pi / 2, 0, 0))]
-    s.part("DoorLock", lock)
-    s.part("DoorEye", [s.rbox((0.07, 0.01, 0.09), (-(half - 0.3), fy - 0.095, 0.96), r=0.012, seg=2)])
-
-    # the hostage: sitting on the plinth against the back bars, knees up, arms round them, facing the door
-    hostage(plinth)
-    return export("cage_storybook")
-
-
 MODELS = {
     "item_key_model": model_item_key_model,
     "item_cagekey_model": model_item_cagekey_model,
@@ -633,7 +561,6 @@ MODELS = {
     "cash_shelf": model_cash_shelf,
     "padlock": model_padlock,
     "exterior_door_panel": model_exterior_door_panel,
-    "cage_storybook": model_cage_storybook,
 }
 
 

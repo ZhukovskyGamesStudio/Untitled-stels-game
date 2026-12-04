@@ -16,10 +16,13 @@ import random
 import sys
 
 import bmesh
+from mathutils import Vector, Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generate_models as g  # noqa: E402  (out_dir, category())
+import keyboard  # noqa: E402
 import meshfix  # noqa: E402
+import printed  # noqa: E402
 import shapes as s  # noqa: E402
 
 
@@ -28,7 +31,7 @@ def export(filename):
     import bpy
     bpy.context.view_layer.update()
     objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    meshfix.fix_objects(objs, floor=True, name=filename)
+    meshfix.fix_objects(objs, floor=True, name=filename, pinned=meshfix.moving)  # doors and what rides on them stay put
     path = os.path.join(g.out_dir, g.category(filename), filename + ".fbx")
     s.export_fbx(path, objs)
     s.clear_scene()
@@ -209,6 +212,9 @@ def open_book(loc, yaw, w=0.34, d=0.24):
     return place_on([cover, *pages, spine], loc, (0, 0, yaw))
 
 
+OPEN_BOOKS = (((-0.55, -0.24, 0.758), math.radians(4)), ((0.45, 0.25, 0.758), math.radians(176)))
+
+
 def model_reading_table():
     """Library reading table 2.0 x 0.9, top at 0.76 with a molded edge, on four turned legs with an H-stretcher;
     two green banker's lamps on the centre line (shades glow), two open books and a closed stack."""
@@ -231,12 +237,23 @@ def model_reading_table():
     s.part("Accent", brass)
     s.part("Eye", glass)
 
-    books = open_book((-0.55, -0.24, 0.758), math.radians(4))
-    books += open_book((0.45, 0.25, 0.758), math.radians(176))
+    books = [b for loc, yaw in OPEN_BOOKS for b in open_book(loc, yaw)]
     rng = random.Random(4102)
     stack = []
     book_stack(rng, 0.0, 0.76, -0.2, 3, stack, stack)
-    s.part("Trim", books + stack)
+    opened = [Matrix.Translation(loc) @ Matrix.Rotation(yaw, 4, "Z") for loc, yaw in OPEN_BOOKS]
+
+    def print_on(n, c, co):                      # the open books' pages, the stack's cloth fronts, paper edges
+        if c.z > 0.758 and abs(c.x) > 0.2:
+            back = opened[0 if c.x < 0 else 1].inverted()
+            p = back @ co
+            if p.z > 0.0085 and n.z > 0.8:
+                return printed.cell_uv(printed.PAGE_L if p.x < 0 else printed.PAGE_R, abs(p.x) / 0.17 if p.x > 0 else 1 - abs(p.x) / 0.17, p.y / 0.224 + 0.5)
+            return printed.cell_uv(printed.PAPER if p.z > 0.0085 else printed.CLOTH, p.x * 2 + 0.5, p.y * 2 + 0.5)
+        if n.z > 0.8:
+            return printed.cell_uv(printed.BOOK, 0.5 - (co.y + 0.09) / 0.2, 0.5 + co.x / 0.24)
+        return printed.cell_uv(printed.CLOTH if n.y < -0.6 else printed.PAPER, co.x + 0.5, co.y + 0.5)
+    printed.paint(s.part("Trim", books + stack), print_on)
     return export("reading_table")
 
 
@@ -267,7 +284,24 @@ def model_globe():
 
     ball = s.ball(0.25, (0, 0, 0), seg=24)
     s.place(ball, (0, 0, zc), (0, tilt, 0))
-    s.part("Trim", [ball])
+    globe = s.part("Trim", [ball])
+    north = Vector((math.sin(tilt), 0, math.cos(tilt)))
+    east0 = Vector((math.cos(tilt), 0, -math.sin(tilt)))
+    side = north.cross(east0)
+
+    def lonlat(p):
+        d = (p - Vector((0, 0, zc))).normalized()
+        return math.atan2(d.dot(side), d.dot(east0)) / (2 * math.pi) + 0.5, math.asin(max(-1.0, min(1.0, d.dot(north)))) / math.pi + 0.5
+
+    def rule(n, c, co):                                                  # the map (Art/Textures/Covers/globe.png), whole round it
+        u, v = lonlat(co)
+        uc, _ = lonlat(c)
+        if u - uc > 0.5:
+            u -= 1.0
+        elif uc - u > 0.5:
+            u += 1.0
+        return u, v
+    printed.paint(globe, rule)
     return export("globe")
 
 
@@ -310,6 +344,8 @@ def model_copier():
     c = (0.02 + n[0] * 0.0175, -0.28 + n[1] * 0.0175, 0.985 + n[2] * 0.0175)
     screen = s.rbox((0.2, 0.08, 0.008), c, r=0.002, seg=1, rot=panel_rot)
     s.part("Eye", [screen])
+    import shapebake
+    shapebake.detail("copier", [], waves=0.0)                   # (its baked maps: rounded edges, occlusion)
     return export("copier")
 
 
@@ -423,10 +459,15 @@ def cubby_floors():
 
 def model_mail_shelf():
     """Mail-room cabinet 1.2 x 0.4 x 1.8: a base cupboard with three doors and a counter top, on it a 6 x 5 grid
-    of open pigeonholes with bundles of letters (Accent) and parcels (Trim) in some of them."""
-    # the base cupboard: open-fronted (sides, dividers, bottom, the back) behind three swinging doors
+    of open pigeonholes with bundles of letters (Accent) and parcels (Trim) in some of them.
+    The doors (Items.Storage) are each hinged on the edge away from its knob, named explicitly (Storage's L/R: its
+    transform.right is Unity +X = Blender -X, so L hinges at Blender +X): the -X door BodyDoorR0 and the middle one
+    BodyDoorR1 at their -X edges, the +X door BodyDoorL2 at its +X edge — the two outer doors from their outer edges.
+    The knobs ride on them (BodyKnobDoor{n}: kept out of the door's own mesh, whose front edge is the hinge)."""
+    # the base cupboard: open-fronted (sides, dividers, bottom, the back) behind three swinging doors; its bottom's top
+    # level with the doors' bottoms (the loot stands there)
     base = [s.rbox((0.02, 0.37, 0.76), (x, 0.015, 0.45), r=0.004, seg=1) for x in (-0.58, -0.196, 0.196, 0.58)]
-    base += [s.rbox((1.18, 0.37, 0.02), (0, 0.015, 0.08), r=0.004, seg=1),
+    base += [s.rbox((1.18, 0.37, 0.02), (0, 0.015, 0.104), r=0.004, seg=1),
              s.rbox((1.14, 0.02, 0.74), (0, 0.19, 0.45), r=0.003, seg=1)]
     kick = s.rbox((1.14, 0.34, 0.08), (0, 0.02, 0.04), r=0.006, seg=1)
     counter = s.rbox((1.2, 0.4, 0.035), (0, 0.0, 0.8375), r=0.008, seg=2)
@@ -451,8 +492,9 @@ def model_mail_shelf():
                            r=0.003, seg=1))
     cap = s.rbox((1.2, 0.345, 0.03), (0, 0.0275, MAIL_Z0 + MAIL_H - 0.005), r=0.008, seg=2)
     s.part("Body", [*base, kick, counter, *grid, cap])
-    for i, (d, k) in enumerate(zip(doors, (knobs[0], knobs[1], knobs[2]))):
-        s.part(f"BodyDoor{i}", [d, k])
+    for i, (d, k, side) in enumerate(zip(doors, knobs, "RRL")):
+        s.part(f"BodyDoor{side}{i}", [d])
+        s.part(f"BodyKnobDoor{i}", [k])
 
     rng = random.Random(4106)
     letters, parcels = [], []
@@ -561,11 +603,8 @@ def model_console_desk():
         d, sc = monitor(cx, cy, yaw)
         dark += d
         screens.append(sc)
-    for x in (-0.35, 0.35):
-        kb = s.rbox((0.44, 0.15, 0.022), (x, -0.2, 0.768), r=0.006, seg=1, rot=(math.radians(-3), 0, 0))
-        s.inset_faces(kb, s.facing((0, 0, 1), min_area=0.03, tol=0.9), thickness=0.012, depth=-0.004)
-        dark.append(kb)
-        dark.append(s.rbox((0.06, 0.1, 0.03), (x + 0.32, -0.2, 0.772), r=0.012, seg=1))
+    for k, x in enumerate((-0.35, 0.35)):
+        keyboard.add(f"Keys{k}", (x, -0.2, 0.757), mouse=0.3)
     sub_panels = []
     for x in (-0.7, 0.0, 0.7):
         loc, rot = on_slope(0.45, x, (0.5, 0.26, 0.012))
@@ -603,15 +642,15 @@ def model_console_desk():
 
 
 MODELS = {
-    "tall_bookcase": model_tall_bookcase,
-    "reading_table": model_reading_table,
-    "globe": model_globe,
-    "copier": model_copier,
+    # "tall_bookcase": now Tools/Blender/office_shelves.py (a designed model, skill designed-model)
+    # "reading_table": now Tools/Blender/library.py (a designed model, skill designed-model)
+    # "globe": now Tools/Blender/library.py (a designed model, skill designed-model)
+    # "copier": now Tools/Blender/office_boards.py (a designed model, skill designed-model)
     "paper_stack": model_paper_stack,
     "mail_shelf": model_mail_shelf,
     "shredder": model_shredder,
-    "monitor_wall": model_monitor_wall,
-    "console_desk": model_console_desk,
+    # "monitor_wall": now Tools/Blender/server_room.py (a designed model, skill designed-model)
+    # "console_desk": now Tools/Blender/control_desks.py (a designed model, skill designed-model)
 }
 
 

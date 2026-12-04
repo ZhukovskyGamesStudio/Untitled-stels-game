@@ -22,11 +22,46 @@ namespace Stealth.EditorTools
         const string HumanControllerPath = HumansDataDir + "/HumanRig.controller";
         const string HumanPrefabPath = PrefabsDir + "/Player/HumanRig_Scientist.prefab";
         /// <summary>The file whose takes every person plays (humanoid clips retarget onto every Avatar).</summary>
-        const string SharedTakes = ModelsDir + "/Humans/human_backend.fbx";
+        const string SharedTakes = ModelsDir + "/Humans/human_base.fbx";
+        /// <summary>The one model of every player (human.py base): each department's prefab is it with the department's preset.</summary>
+        const string BaseFbx = ModelsDir + "/Humans/human_base.fbx";
         const string HumanGripPath = HumansDataDir + "/HumanGrip.anim", HumanCupPath = HumansDataDir + "/HumanCup.anim";
 
         /// <summary>Builds the rigged human (null when the model has not been exported yet).</summary>
         static GameObject BuildHumanRig() => BuildHumanRig(HumanFbx, HumanPrefabPath, "HumanRig_Scientist");
+
+        /// <summary>
+        /// <c>Tools/dev.sh humans</c>: only the people — the wardrobe's prefabs (new items) and the four departments' prefabs
+        /// (made anew: their preset, their own view) — over what is built, then saved. The whole builder walks every style,
+        /// kit and variant first; for a human's change that was most of the wait.
+        /// </summary>
+        public static void BuildHumansBatch()
+        {
+            int code = 0;
+            try
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                if (string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("REBUILD")))
+                {
+                    // (the items too: a wear prefab only mirrors its FBX, and a remade item — the beard now of cards only —
+                    // kept its old parts, one without a mesh, when only the missing were built)
+                    var items = AssetDatabase.FindAssets("human_ t:Model", new[] { ModelsDir + "/Humans" })
+                        .Select(g => System.IO.Path.GetFileNameWithoutExtension(AssetDatabase.GUIDToAssetPath(g)))
+                        .Where(f => f.Contains("__")).Select(f => f.Substring(f.IndexOf("__", System.StringComparison.Ordinal) + 2));
+                    System.Environment.SetEnvironmentVariable("REBUILD", string.Join(",", items.Prepend("HumanRig_Backend,HumanRig_Qa,HumanRig_Sysadmin,HumanRig_Designer")));
+                }
+                var config = AssetDatabase.LoadAssetAtPath<Stealth.Configs.StyleConfig>(StyleConfigPath);
+                config.Wardrobe = BuildWardrobe();
+                Debug.Log($"[Builder] step wardrobe: {watch.Elapsed.TotalSeconds:F1} s");
+                config.PlayerHumans = BuildDepartmentHumans();
+                Debug.Log($"[Builder] step departments: {watch.Elapsed.TotalSeconds:F1} s");
+                EditorUtility.SetDirty(config);
+                AssetDatabase.SaveAssets();
+                Debug.Log($"[Builder] Humans built in {watch.Elapsed.TotalSeconds:F1} s");
+            }
+            catch (System.Exception e) { Debug.LogException(e); code = 1; }
+            BatchExit.Quit(code);
+        }
 
         /// <summary>The players' rigged humans, one per department (human.py <c>-- … backend</c> etc.), in PlayerLooks.Department order.</summary>
         static GameObject[] BuildDepartmentHumans()
@@ -35,14 +70,14 @@ namespace Stealth.EditorTools
             foreach (var dept in new[] { "backend", "qa", "sysadmin", "designer" })
             {
                 string name = "HumanRig_" + char.ToUpperInvariant(dept[0]) + dept.Substring(1);
-                var rig = BuildHumanRig($"{ModelsDir}/Humans/human_{dept}.fbx", $"{PrefabsDir}/Player/{name}.prefab", name);
+                var rig = BuildHumanRig(BaseFbx, $"{PrefabsDir}/Player/{name}.prefab", name, dept);
                 if (rig == null) return new GameObject[0]; // all four or none: the player models stay
                 list.Add(rig);
             }
             return list.ToArray();
         }
 
-        static GameObject BuildHumanRig(string fbx, string prefabPath, string rootName)
+        static GameObject BuildHumanRig(string fbx, string prefabPath, string rootName, string preset = null)
         {
             string HumanFbx = fbx, HumanPrefabPath = prefabPath;
             if (!(AssetImporter.GetAtPath(HumanFbx) is ModelImporter imp)) { Debug.LogWarning($"[Builder] {HumanFbx} missing: run Tools/Blender/human.py"); return null; }
@@ -75,14 +110,18 @@ namespace Stealth.EditorTools
                 model.name = "Model";
                 model.transform.SetParent(go.transform, false);
                 model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                // every figure is sculpted on the same skeleton (they share the takes): a person's height is the model's scale
-                model.transform.localScale = Vector3.one * HumanHeight(who);
+                // every figure is sculpted on the same skeleton (they share the takes); the base's people differ by their
+                // preset (the height slider scales the rig's root), an older person's height is the model's scale
+                model.transform.localScale = Vector3.one * (preset != null ? 1f : HumanHeight(who));
                 foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
                     // ("<part>.<slot>": a renderer of the person's own outfit — the part says the material)
                     string part = WardrobeRules.PartOf(r.gameObject.name);
-                    r.sharedMaterial = part == "Hair" ? HairCardMaterial($"Human_{who}_Hair", HairColourOf(who)) : mats.TryGetValue(part, out var m) ? m : PartMaterial(mats, part);
-                    r.shadowCastingMode = ShadowCastingMode.On;
+                    // (hair cards — the hair, the brows of hairs: the strand material, tinted per player by HumanRig.ApplyLook)
+                    bool brows = part.StartsWith("Brows");                 // (fine hairs on the skin: blended, no shadow of their own)
+                    r.sharedMaterial = brows ? HairCardMaterial($"Human_{who}_Brows", HairColourOf(who), true)
+                        : part == "Hair" ? HairCardMaterial($"Human_{who}_Hair", HairColourOf(who)) : mats.TryGetValue(part, out var m) ? m : PartMaterial(mats, part);
+                    r.shadowCastingMode = brows ? ShadowCastingMode.Off : ShadowCastingMode.On;
                     r.updateWhenOffscreen = false;
                 }
                 foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
@@ -92,6 +131,13 @@ namespace Stealth.EditorTools
                 animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
                 var rig = go.AddComponent<HumanRig>();
                 rig.Animator = animator;
+                rig.ModelScale = model.transform.localScale.y;
+                if (preset != null && PresetOf(fbx, preset) is { } p)
+                {
+                    rig.Preset = p.look;                                  // (the department's person as the editor's sliders)
+                    rig.PresetHairColour = p.hair;
+                    rig.PresetIrisColour = p.iris;
+                }
                 var bones = model.GetComponentsInChildren<Transform>(true);
                 rig.HeadBone = bones.FirstOrDefault(t => t.name == "head");
                 rig.Hips = bones.FirstOrDefault(t => t.name == "hips");
@@ -126,6 +172,40 @@ namespace Stealth.EditorTools
                     if (rig.Chest != null)
                         rig.ChestStanding = go.transform.InverseTransformPoint(rig.Chest.position) / Mathf.Max(1e-4f, model.transform.lossyScale.y);
                 }
+                // the forearms' twist bones, counted from the pose the meshes are bound in (the model itself stands in a take's frame)
+                var bind = Object.Instantiate(model);
+                ToBindPose(bind);
+                var bound = bind.GetComponentsInChildren<Transform>(true);
+                rig.Forearms = new[] { "L", "R" }.Select(side =>
+                {
+                    Transform At(Transform[] set, string name) => set.FirstOrDefault(t => t.name == name);
+                    var twists = Enumerable.Range(1, HumanSkeleton.ForearmUntwist.Length).Select(i => $"{HumanSkeleton.ForearmTwistBone}{i}.{side}").ToArray();
+                    var hand = At(bound, "hand." + side);
+                    return new HumanRig.Forearm
+                    {
+                        Bone = At(bones, "forearm." + side),
+                        Rest = At(bound, "forearm." + side) != null ? At(bound, "forearm." + side).localRotation : Quaternion.identity,
+                        Axis = hand != null ? hand.localPosition.normalized : Vector3.up,
+                        Twists = twists.Select(n => At(bones, n)).ToArray(),
+                        TwistsRest = twists.Select(n => At(bound, n) != null ? At(bound, n).localRotation : Quaternion.identity).ToArray(),
+                        HandRest = hand != null ? hand.localRotation : Quaternion.identity,
+                    };
+                }).Where(f => f.Bone != null && f.Twists.All(t => t != null)).ToArray();
+                rig.ArmRoots = new[] { "L", "R" }.Select(side =>
+                {
+                    Transform At(Transform[] set, string name) => set.FirstOrDefault(t => t.name == name);
+                    var arm = At(bound, "upper_arm." + side);
+                    var half = At(bound, HumanSkeleton.ArmHalfBone + side);
+                    return new HumanRig.ArmRoot
+                    {
+                        Bone = At(bones, "upper_arm." + side),
+                        Rest = arm != null ? arm.localRotation : Quaternion.identity,
+                        Half = At(bones, HumanSkeleton.ArmHalfBone + side),
+                        HalfRest = half != null ? half.localRotation : Quaternion.identity,
+                    };
+                }).Where(a => a.Bone != null && a.Half != null).ToArray();
+                Object.DestroyImmediate(bind);
+                AddOwnView(rig, who);
                 return go;
             });
         }
@@ -136,6 +216,7 @@ namespace Stealth.EditorTools
             public string Slot, Item;
             public System.Collections.Generic.Dictionary<string, string> Items = new();
             public Color HairColour = new(0.1f, 0.08f, 0.06f);
+            public float Female;
         }
 
         /// <summary>The sidecar of a human's file (json: "slot", "item", "items" {slot: item}, "hair_colour" [r, g, b] linear); empty when missing.</summary>
@@ -157,6 +238,8 @@ namespace Stealth.EditorTools
             if (items.Success)
                 foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(items.Groups[1].Value, "\"([^\"]+)\"\\s*:\\s*\"([^\"]+)\""))
                     car.Items[m.Groups[1].Value] = m.Groups[2].Value;
+            var female = System.Text.RegularExpressions.Regex.Match(json, "\"female\"\\s*:\\s*([0-9.]+)");
+            if (female.Success) car.Female = float.Parse(female.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
             var hair = System.Text.RegularExpressions.Regex.Match(json, "\"hair_colour\"\\s*:\\s*\\[([^\\]]*)\\]", S);
             if (hair.Success)
             {
@@ -164,6 +247,32 @@ namespace Stealth.EditorTools
                 if (v.Length >= 3) car.HairColour = new Color(v[0], v[1], v[2]).gamma;      // (linear in the file, the material's colour is sRGB)
             }
             return car;
+        }
+
+        [System.Serializable] sealed class PresetJson { public string who, hair, brow; public float[] hair_colour, iris, values; }
+        [System.Serializable] sealed class PresetsJson { public PresetJson[] presets; }
+
+        /// <summary>
+        /// A department's person out of the base's sidecar (human.py / human_presets.py "presets": the sliders in
+        /// HumanLookRules.Params' order, the hairstyle, the hair's colour): the saved look and the colour; null — none.
+        /// </summary>
+        static (string look, Color hair, Color iris)? PresetOf(string fbx, string who)
+        {
+            string path = System.IO.Path.ChangeExtension(fbx, ".json");
+            if (!System.IO.File.Exists(path)) return null;
+            var all = JsonUtility.FromJson<PresetsJson>(System.IO.File.ReadAllText(path));
+            var p = all?.presets?.FirstOrDefault(x => x.who == who);
+            if (p == null || p.values == null) return null;
+            var look = new HumanLook
+            {
+                Custom = true, Hair = (byte)(System.Array.IndexOf(HumanLookRules.HairStyles, p.hair) + 1),
+                Brow = (byte)(System.Array.IndexOf(HumanLookRules.BrowStyles, p.brow) + 1),
+            };
+            for (int i = 0; i < p.values.Length && i < HumanLookRules.Params.Length; i++) look = HumanLookRules.Set(look, i, p.values[i]);
+            look.Custom = true;
+            var c = p.hair_colour != null && p.hair_colour.Length >= 3 ? new Color(p.hair_colour[0], p.hair_colour[1], p.hair_colour[2]).gamma : new Color(0.2f, 0.14f, 0.1f);
+            var iris = p.iris != null && p.iris.Length >= 3 ? new Color(p.iris[0], p.iris[1], p.iris[2]).gamma : new Color(0.3f, 0.2f, 0.1f);
+            return (HumanLookRules.Save(look), c, iris);
         }
 
         static Color HairColourOf(string who) => SidecarOf($"{ModelsDir}/Humans/human_{who}.fbx").HairColour;
@@ -191,7 +300,8 @@ namespace Stealth.EditorTools
                 var car = SidecarOf(fbx);
                 if (AssetImporter.GetAtPath(fbx) is ModelImporter imp) ConfigureWearImport(imp);
                 var mat = HumanMaps($"Human_{who}__{item}", $"{who}__{item}", "outfit");
-                var hairMat = HairCardMaterial($"Human_{who}__{item}_Hair", HairColourOf(who));
+                bool soft = item == "stubble";                            // (hairs finer than a pixel: blended, see Stealth/Hair)
+                var hairMat = HairCardMaterial($"Human_{who}__{item}_Hair", HairColourOf(who), soft);
                 var piece = Prefab($"{WearDir}/{who}/{item}.prefab", () =>
                 {
                     var go = new GameObject(item);
@@ -209,7 +319,7 @@ namespace Stealth.EditorTools
                         r.sharedMesh = src.sharedMesh;
                         r.sharedMaterial = WardrobeRules.PartOf(src.gameObject.name) == "Hair" ? hairMat : mat;
                         r.localBounds = src.localBounds;
-                        r.shadowCastingMode = ShadowCastingMode.On;
+                        r.shadowCastingMode = soft ? ShadowCastingMode.Off : ShadowCastingMode.On;
                         r.updateWhenOffscreen = false;
                         parts.Add(new WearPiece.Part { Renderer = r, Bones = src.bones.Select(b => b != null ? b.name : "").ToArray(), Root = src.rootBone != null ? src.rootBone.name : "hips" });
                     }
@@ -225,7 +335,8 @@ namespace Stealth.EditorTools
         static void ConfigureWearImport(ModelImporter imp)
         {
             if (imp.animationType == ModelImporterAnimationType.Generic && !imp.importAnimation && imp.materialImportMode == ModelImporterMaterialImportMode.None
-                && imp.importNormals == ModelImporterNormals.Import && imp.importTangents == ModelImporterTangents.CalculateMikk && imp.bakeAxisConversion) return;
+                && imp.importNormals == ModelImporterNormals.Import && imp.importTangents == ModelImporterTangents.CalculateMikk && imp.bakeAxisConversion
+                && imp.importBlendShapeNormals == ModelImporterNormals.None) return;
             imp.animationType = ModelImporterAnimationType.Generic;
             imp.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
             imp.importAnimation = false;
@@ -234,6 +345,10 @@ namespace Stealth.EditorTools
             imp.importNormals = ModelImporterNormals.Import;
             imp.importTangents = ModelImporterTangents.CalculateMikk;
             imp.skinWeights = ModelImporterSkinWeights.Standard;     // (four bones a vertex)
+            imp.importBlendShapeNormals = ModelImporterNormals.None;
+            // (no shape in the takes: Blender bakes every shape key's value into them, and the Animator set them all to
+            // full every frame over the player's look — every slider at both its ends, every face alike)
+            imp.importBlendShapeDeformPercent = false; // (no shape curves: as the person's own, HumanRig sets them)
             imp.SaveAndReimport();
         }
 
@@ -244,23 +359,25 @@ namespace Stealth.EditorTools
         /// <summary>
         /// Hair cards: strips of the strand texture (Art/Textures/Humans/hair_strands.png, white strands — the colour is the
         /// person's hair) cut out by alpha (coverage kept in the mips: strands do not melt away in the distance), seen from
-        /// both sides, matte with a little sheen.
+        /// both sides, lit as hair by Stealth/Hair (round locks, a sheen along the hairs, shade deep in the hair).
         /// </summary>
-        static Material HairCardMaterial(string name, Color colour)
+        static Material HairCardMaterial(string name, Color colour, bool soft = false)
         {
             var m = LitAsset($"{HumansDataDir}/{name}.mat");
+            var hair = Shader.Find("Stealth/Hair");
+            if (hair != null && m.shader != hair) m.shader = hair;
             m.SetColor("_BaseColor", colour);
             m.SetTexture("_BaseMap", Tex(HumanTextures + "/hair_strands.png"));
-            m.SetFloat("_AlphaClip", 1f);
-            m.EnableKeyword("_ALPHATEST_ON");
             m.SetFloat("_Cutoff", 0.45f);
-            m.SetFloat("_Cull", (float)CullMode.Off);
-            m.SetFloat("_Smoothness", 0.35f);
-            m.SetFloat("_Metallic", 0f);
-            m.SetTexture("_BumpMap", null);
-            m.DisableKeyword("_NORMALMAP");
-            m.SetOverrideTag("RenderType", "TransparentCutout");
-            m.renderQueue = (int)RenderQueue.AlphaTest;
+            m.SetFloat("_Round", 0.55f);                 // (rounder, every lock was a tube: noodles)
+            // soft: blended by the alpha, after the opaque things, no depth written (stubble, brows — hairs finer than a pixel)
+            m.SetFloat("_Soft", soft ? 1f : 0f);
+            m.SetFloat("_Opacity", 0.85f);
+            m.SetFloat("_SrcBlend", (float)(soft ? BlendMode.SrcAlpha : BlendMode.One));
+            m.SetFloat("_DstBlend", (float)(soft ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero));
+            m.SetFloat("_ZWrite", soft ? 0f : 1f);
+            m.SetOverrideTag("RenderType", soft ? "Transparent" : "TransparentCutout");
+            m.renderQueue = soft ? (int)RenderQueue.Transparent : (int)RenderQueue.AlphaTest;
             EditorUtility.SetDirty(m);
             return m;
         }
@@ -320,6 +437,12 @@ namespace Stealth.EditorTools
         static Material HumanMaps(string name, string who, string atlas, bool normal = true)
         {
             var m = LitAsset($"{HumansDataDir}/{name}.mat");
+            // the skin of the one model: its paint laid per player (Stealth/Skin over URP's Lit, the masks human.py baked)
+            var paint = atlas == "skin" ? Tex($"{HumanTextures}/human_{who}_{atlas}_paint1.png") : null;
+            var skin = paint != null ? Shader.Find("Stealth/Skin") : null;
+            if (skin != null && m.shader != skin) m.shader = skin;
+            if (skin != null)
+                for (int i = 1; i <= 3; i++) m.SetTexture($"_SkinPaint{i}", Tex($"{HumanTextures}/human_{who}_{atlas}_paint{i}.png"));
             m.SetColor("_BaseColor", Color.white);
             m.SetTexture("_BaseMap", Tex($"{HumanTextures}/human_{who}_{atlas}_base.png"));
             var bump = normal ? Tex($"{HumanTextures}/human_{who}_{atlas}_normal.png") : null;
@@ -342,18 +465,32 @@ namespace Stealth.EditorTools
         /// The way the Avatar is described (<see cref="HumanDescriptionOf"/>), stamped on the import: a model imported with
         /// an older description is imported anew. Change it with the description.
         /// </summary>
-        const string HumanAvatarVersion = "humanoid: T-pose from the bind pose, facing +Z, palms down; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles";
+        const string HumanAvatarVersion = "humanoid: T-pose from the bind pose, facing +Z, palms down, the feet where the rest pose stands; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles; no shape curves in the takes";
+
+        /// <summary>
+        /// The stamp of a model's import: the way the Avatar is described and the file it was described from. The
+        /// description holds the skeleton's own T-pose: a model exported anew with other proportions (another figure on
+        /// the same bone names) kept the old one's — its arms were stretched to the old lengths and every take played 8 cm off.
+        /// </summary>
+        static string HumanStamp(string assetPath)
+        {
+            using var md5 = System.Security.Cryptography.MD5.Create();
+            using var file = System.IO.File.OpenRead(assetPath);
+            return HumanAvatarVersion + " #" + System.BitConverter.ToString(md5.ComputeHash(file), 0, 6);
+        }
 
         internal static void ConfigureHumanImport(ModelImporter imp, bool force = false)
         {
+            string stamp = HumanStamp(imp.assetPath);
             bool dirty = force || imp.animationType != ModelImporterAnimationType.Human || imp.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel
                          || imp.humanDescription.human == null || imp.humanDescription.human.Length != HumanSkeleton.Map.Length
-                         || imp.userData != HumanAvatarVersion
+                         || imp.userData != stamp
                          || imp.materialImportMode != ModelImporterMaterialImportMode.None ||
                          !imp.bakeAxisConversion || !imp.importAnimation || imp.clipAnimations.Length == 0 || imp.clipAnimations.Any(c => !c.loopTime || !c.lockRootRotation)
                          || imp.clipAnimations.Length != imp.defaultClipAnimations.Length // a take was added in Blender (Sit, Climb…)
                          || imp.importNormals != ModelImporterNormals.Import || imp.importTangents != ModelImporterTangents.CalculateMikk
-                         || imp.maxBonesPerVertex != 4;
+                         || imp.maxBonesPerVertex != 4 || !imp.isReadable || !imp.importBlendShapes
+                         || imp.importBlendShapeNormals != ModelImporterNormals.None || imp.importBlendShapeDeformPercent;
             if (!dirty) return;
             // the Avatar: our bones mapped onto the humanoid ones, described in a T-pose worked out from the model itself
             var description = HumanDescriptionOf(imp.assetPath);
@@ -367,8 +504,16 @@ namespace Stealth.EditorTools
             imp.importNormals = ModelImporterNormals.Import;
             imp.importTangents = ModelImporterTangents.CalculateMikk;
             imp.maxBonesPerVertex = 4;
+            imp.isReadable = true; // the own view is cut out of these meshes (AssetBuilder.OwnView)
+            imp.importBlendShapes = true; // the character editor's sliders (humanlib/morph.py, HumanRig.ApplyLook)
+            // (the shapes move the surface by millimetres: normals computed for each of them made dark blotches by the nose
+            // and the mouth against the baked normal map — the model's own normals serve every shape)
+            imp.importBlendShapeNormals = ModelImporterNormals.None;
+            // (no shape in the takes: Blender bakes every shape key's value into them, and the Animator set them all to
+            // full every frame over the player's look — every slider at both its ends, every face alike)
+            imp.importBlendShapeDeformPercent = false;
             imp.skinWeights = ModelImporterSkinWeights.Standard;
-            imp.userData = HumanAvatarVersion;
+            imp.userData = stamp;
             imp.SaveAndReimport();
             // every take loops, is called by its action name (the exporter writes "Rig|Walk") and stays in place: the player
             // controller moves the body, the takes keep the root where it was (height and turn included: lying, sitting)
@@ -419,6 +564,9 @@ namespace Stealth.EditorTools
                     var turnRound = Quaternion.Euler(0f, 180f, 0f);
                     armature.SetPositionAndRotation(turnRound * armature.position, turnRound * armature.rotation);
                 }
+                // (where the feet stand in the rest pose: the T-pose keeps them there)
+                Transform footL = Bone("foot.L"), footR = Bone("foot.R"), hips = Bone("hips");
+                var stood = (footL.position + footR.position) * 0.5f;
                 foreach (var (bone, child, aim) in HumanSkeleton.TPose)
                 {
                     Transform b = Bone(bone), c = child != null ? Bone(child) : null;
@@ -428,6 +576,11 @@ namespace Stealth.EditorTools
                     var turn = HumanSkeleton.Turn(c != null ? c.position - b.position : b.up, HumanSkeleton.Direction(aim, outward));
                     b.rotation = turn * b.rotation;
                 }
+                // the legs, turned straight down, reach lower and further back than the rest pose's (its knees are a little
+                // bent): the pelvis goes up by that much, so the feet are where the model stands. Unity takes the T-pose's feet
+                // for the ground: with them 1.6 cm under it every take was played that much lower than it was made — the
+                // feet, held where the take has them, bent a standing leg's knee by 28°
+                hips.position += stood - (footL.position + footR.position) * 0.5f;
                 // … and the palms face down, the thumbs ahead: the whole arm is rolled about its length until the thumb's side
                 // of the hand looks forward (from the A-pose it nearly does; a palm looking ahead is a quarter turn of twist in
                 // every take, which Unity then spreads over the upper arm and the forearm)
@@ -498,10 +651,10 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// The one controller of every rigged human, in four layers over the humanoid Avatar (<see cref="HumanLayers"/>):
-        /// <b>Legs</b> (the base: root, legs, feet), <b>UpperBody</b> (spine, arms, hands; its IK pass carries the held thing in
+        /// <b>Legs</b> (the base: the whole body, unmasked — the root, the legs and the feet are its own), <b>UpperBody</b> (spine, arms, hands; its IK pass carries the held thing in
         /// the right hand), <b>Head</b> (the head and the face; the look turns it after the animation) — the three play the
         /// same states: Speed (m/s) blends Idle → Walk → Run, Crouch blends crouched idle → crouch walk, Down lies on the
-        /// floor, Sit sits in the car, Pose (<see cref="BodyPose"/>) plays Climb (by ClimbSpeed: backwards on the way down,
+        /// floor, Sit sits in the car, Pose (<see cref="BodyPose"/>) plays Climb (by ClimbPhase — the body's height on the ladder: backwards on the way down,
         /// still when hanging), Terminal or Work — and <b>RightHand</b> (the right fingers) closes them on what the hand holds
         /// (its weight is set while holding).
         /// </summary>
@@ -517,7 +670,9 @@ namespace Stealth.EditorTools
             // clips) or its clips are gone (the takes were exported anew)
             if (existing != null && !s_Force && existing.layers.Length == HumanLayers.Count && !existing.layers[HumanLayers.Head].iKPass
                 && existing.parameters.Any(p => p.name == "Pose") && existing.parameters.Any(p => p.name == "Cup")
-                && existing.parameters.Any(p => p.name == "Stride")
+                && existing.parameters.Any(p => p.name == "Stride") && existing.parameters.Any(p => p.name == "ClimbPhase")
+                && existing.layers[HumanLayers.Legs].avatarMask == null
+                && existing.layers[HumanLayers.Legs].stateMachine.states.All(s => s.state.iKOnFeet)
                 && existing.animationClips.All(c => c != null) && (idle == null || existing.animationClips.Contains(idle))) return existing;
             AssetDatabase.DeleteAsset(HumanControllerPath);      // generated, never tuned by hand
             var c = AnimatorController.CreateAnimatorControllerAtPath(HumanControllerPath);
@@ -526,7 +681,7 @@ namespace Stealth.EditorTools
             c.AddParameter("Down", AnimatorControllerParameterType.Bool);
             c.AddParameter("Sit", AnimatorControllerParameterType.Bool);
             c.AddParameter("Pose", AnimatorControllerParameterType.Int);
-            c.AddParameter("ClimbSpeed", AnimatorControllerParameterType.Float);
+            c.AddParameter("ClimbPhase", AnimatorControllerParameterType.Float);
             c.AddParameter("Cup", AnimatorControllerParameterType.Float);
             // (the walking states play at it: 1 until HumanRig sets it)
             c.AddParameter(new AnimatorControllerParameter { name = "Stride", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
@@ -534,8 +689,11 @@ namespace Stealth.EditorTools
             // the layers and their masks: the base is the first layer the controller was created with
             var layers = c.layers;
             layers[0].name = "Legs";
-            layers[0].avatarMask = HumanMask("HumanLegs", AvatarMaskBodyPart.Root, AvatarMaskBodyPart.LeftLeg, AvatarMaskBodyPart.RightLeg,
-                AvatarMaskBodyPart.LeftFootIK, AvatarMaskBodyPart.RightFootIK);
+            // the base plays the whole body, unmasked (the layers over it play their parts again): a humanoid's pelvis is put
+            // by the whole pose's centre of mass, and a base masked down to the legs put it by a pose with the arms and the
+            // head left out — 1.6 cm lower and 1.3 cm further back than the take has it; the feet, held where the take has
+            // them, then bent a standing leg's knee by 28° (measured: Stealth → Human Showreel against the clip alone)
+            layers[0].avatarMask = null;
             c.layers = layers;
             void Layer(string name, AvatarMask mask, bool ik, float weight)
             {
@@ -623,15 +781,16 @@ namespace Stealth.EditorTools
                 To(seated, move, "Sit", false, 0.3f);
             }
             // busy with something (BodyPose): from anywhere but lying and the seat, back to moving when it is over
-            void Busy(string name, AnimationClip clip, BodyPose pose, float blend, bool byClimbSpeed = false)
+            void Busy(string name, AnimationClip clip, BodyPose pose, float blend, bool byClimbPhase = false)
             {
                 if (clip == null) return;
                 var state = sm.AddState(name);
                 state.motion = clip;
-                if (byClimbSpeed)
+                if (byClimbPhase)
                 {
-                    state.speedParameterActive = true;
-                    state.speedParameter = "ClimbSpeed";
+                    // where the body is on the ladder is where the take is (HumanRig: its hands and feet are posed on the rungs)
+                    state.timeParameterActive = true;
+                    state.timeParameter = "ClimbPhase";
                 }
                 var into = sm.AddAnyStateTransition(state);
                 into.hasExitTime = false;
@@ -645,9 +804,13 @@ namespace Stealth.EditorTools
                 back.duration = blend;
                 back.AddCondition(AnimatorConditionMode.NotEqual, (int)pose, "Pose");
             }
-            Busy("Climb", climb, BodyPose.Ladder, 0.2f, byClimbSpeed: true);
+            Busy("Climb", climb, BodyPose.Ladder, 0.2f, byClimbPhase: true);
             Busy("Terminal", terminal, BodyPose.Terminal, 0.3f);
             Busy("Work", work, BodyPose.Work, 0.22f);
+            // the legs' layer puts the feet where the take put them (Foot IK): the humanoid retargeting alone rebuilds the
+            // legs from their muscles and the standing feet slid 2-3 cm under a swaying body (HumanRigTests.TheFeetStayPutStandingStill)
+            if (layer == HumanLayers.Legs)
+                foreach (var s in sm.states) s.state.iKOnFeet = true;
         }
 
         /// <summary>A humanoid avatar mask with just these body parts (an asset next to the controller, rewritten each time).</summary>

@@ -20,6 +20,9 @@ namespace Stealth.Level
         /// <summary>The level stands whole (not being built a piece at a time).</summary>
         public static bool Ready { get; private set; }
 
+        /// <summary>A piece of furniture added to the standing house (the cheat's showroom): the next one of <see cref="Props"/>.</summary>
+        public static void AddProp(GameObject prop) => s_Props.Add(prop);
+
         /// <summary>Builds <paramref name="layout"/> from the prefabs in <paramref name="art"/>, replacing the previous level.</summary>
         public static GameObject Load(LevelLayout layout, LevelArt art)
         {
@@ -33,7 +36,9 @@ namespace Stealth.Level
         /// </summary>
         public static IEnumerable<bool> LoadSteps(LevelLayout layout, LevelArt art)
         {
+            FrameBudget.Step = "the house before taken down";
             foreach (var step in ClearSteps()) yield return step; // the house before comes down a piece at a time (on the drive)
+            ShadowCache.Begin(); // (whether this house's lamps use the shadow cache: the player's setting as it is now)
             Layout = layout;
             Art = art;
             var builder = new LevelBuilder(art, layout);
@@ -93,6 +98,8 @@ namespace Stealth.Level
             Root = null;
             Layout = null;
             Shell = null;
+            ShadowRests.Forget();
+            ShadowCache.Forget(); // (the house's shadow meshes go with it: none stays among the cache's casters)
             s_Props.Clear();
             foreach (var m in s_Meshes)
                 if (m != null)
@@ -138,6 +145,29 @@ namespace Stealth.Level
     {
         /// <summary>Ceiling panels sit this far either side of the room centre (along x).</summary>
         public const float LampOffset = 2.5f;
+
+        /// <summary>
+        /// The lamps of a room <paramref name="levels"/> storeys high (an atrium: the floors above are its void, its only floor
+        /// is the bottom one) hang under its top ceiling: they reach that much further, and burn that much brighter, to give
+        /// its floor what a one-storey room's lamps
+        /// give theirs, by the falloff the lamps are drawn with (pure) — 2 to 6 m aside; under a high lamp the floor is evener, and
+        /// every lamp of an atrium reaches all of it. One storey: (0, 1). <paramref name="range"/>: the lamp's own.
+        /// </summary>
+        public static (float extraRange, float boost) TallRoom(int levels, float range)
+        {
+            if (levels <= 1) return (0f, 1f);
+            float extra = (levels - 1) * LevelMetrics.FloorHeight;
+            float h0 = LevelMetrics.WallHeight, h = h0 + extra, low = 0f, tall = 0f;
+            for (float side = 2f; side <= 6f; side += 2f) // (not the hot spot right under a low lamp: the floor around it)
+            {
+                low += LightMath.Attenuation(Mathf.Sqrt(h0 * h0 + side * side), range);
+                tall += LightMath.Attenuation(Mathf.Sqrt(h * h + side * side), range + extra);
+            }
+            return (extra, tall > 0f ? Mathf.Clamp(low / tall, 1f, MaxTallBoost) : 1f);
+        }
+
+        /// <summary>The most a tall room's lamp is brightened (<see cref="TallRoom"/>).</summary>
+        public const float MaxTallBoost = 4f; // (more lit the galleries open to the void too brightly — robots read that light; an atrium's lamps also add up on its floor)
 
         /// <summary>The soft warm light of this house, or null: the hospital and the abandoned station keep theirs (<see cref="HouseRules.WarmLight"/>).</summary>
         public static LightMood MoodOf(LevelLayout l) => l != null && l.Mood != null && HouseRules.Of(l).WarmLight ? l.Mood : null;
@@ -185,6 +215,8 @@ namespace Stealth.Level
     {
         readonly LevelArt m_Art;
         readonly LevelLayout m_Layout;
+        Dictionary<int, HashSet<int>> m_Dressed;   // the spots where the server lays the real thing (PropDressing): their grey stand-ins hide
+        float m_FillerChance = new Items.DressingSettings().FillerChance;
         readonly HousePlan m_Plan;
         Transform m_Root;
         int m_Floor;
@@ -220,15 +252,31 @@ namespace Stealth.Level
         /// over several frames while the drive scene goes on (<see cref="ActiveLevel.LoadSteps"/>).
         /// </summary>
         /// <summary>
-        /// A piece's screens with nothing to show (the models' glowing screen material): off, static or cracked, by the
-        /// house's seed (<see cref="ScreenLooks"/>) — before the style dresses the piece. Little displays keep their glow.
+        /// A piece's screens with nothing to show (the models' glowing screen material): off, static, no signal, the boot menu
+        /// or cracked, by whose screen it is and the house's seed (<see cref="ScreenLooks"/>) — before the style dresses the
+        /// piece. Little displays keep their glow.
         /// </summary>
-        void DressScreens(GameObject go, int seed)
+        void DressScreens(GameObject go, PropKind kind, int seed)
         {
             var screens = m_Art.Screens;
-            if (screens == null || screens.Length < 4 || screens[0] == null) return;
-            var look = ScreenLooks.Pick(seed);
-            var to = screens[1 + (int)look];
+            if (screens == null || screens.Length == 0 || screens[0] == null) return;
+            int picture = ScreenLooks.DisplayOf(kind);
+            bool used = ScreenLooks.InUse(kind);
+            if (used && picture < 0) return; // (its screens are its own business: the terminal's pictures, the console's)
+            if (picture >= 0 && m_Art.Displays != null)
+            {
+                // an appliance's own little display: what such a thing shows, or dark (never dark on what the players use)
+                bool dark = !used && ScreenLooks.DisplayDark(seed);
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (r.sharedMaterial != screens[0]) continue;
+                    r.sharedMaterial = dark ? screens[1 + (int)ScreenLook.Off] : m_Art.Displays;
+                    if (!dark) LiveScreens.AddDisplay(r, picture);
+                }
+                return;
+            }
+            var look = ScreenLooks.Pick(seed, ScreenLooks.KindOf(kind));
+            var to = 1 + (int)look < screens.Length ? screens[1 + (int)look] : null;
             if (to == null) return;
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -236,7 +284,21 @@ namespace Stealth.Level
                 var size = r.bounds.size;
                 if (Mathf.Max(size.x, Mathf.Max(size.y, size.z)) < ScreenLooks.SmallScreen) continue;
                 r.sharedMaterial = to;
-                if (look == ScreenLook.Static) LiveScreens.Add(r);
+                LiveScreens.Add(r, look);
+            }
+        }
+
+        /// <summary>The piece's own picture (<see cref="PropPictures"/>): its board's writing, its mirror's state.</summary>
+        void DressPictures(GameObject go, PropKind kind, int seed)
+        {
+            if (m_Art.Pictures == null || !PropPictures.TryPick(kind, m_Layout.Kind, seed, out var pick) || (int)pick.Kind >= m_Art.Pictures.Length) return;
+            var material = m_Art.Pictures[(int)pick.Kind];
+            if (material == null) return;
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (pick.Part != null ? !r.name.StartsWith(pick.Part, System.StringComparison.Ordinal) : r.sharedMaterial != m_Art.Mirror) continue;
+                r.sharedMaterial = material;
+                LiveScreens.AddPicture(r, pick.Faces);
             }
         }
 
@@ -249,6 +311,7 @@ namespace Stealth.Level
             LiveScreens.Clear();
 
             float W = l.SizeX, H = l.SizeZ;
+            FrameBudget.Step = "house: slabs, roof, ground";
             // Ground under the building, slabs between floors (holes for stairs and atriums), the roof, the yard and its fence.
             for (int f = 0; f < l.Floors; f++) BuildSlab(f);
             BuildRoof();
@@ -267,6 +330,7 @@ namespace Stealth.Level
             Block(m_Art.Fence, "Fence", new Vector3(W + yard + 0.5f, 4f, H / 2), new Vector3(1f, 8f, H + 2f * yard + 2f));
             yield return true;
 
+            FrameBudget.Step = "house: window cuts";
             m_WindowCuts.Clear();
             foreach (var cut in WindowCuts(l))
             {
@@ -276,12 +340,21 @@ namespace Stealth.Level
             for (int f = 0; f < l.Floors; f++)
             {
                 m_Floor = f;
+                FrameBudget.Step = $"house: walls of floor {f}";
                 BuildWalls(f);
                 yield return true;
             }
+            FrameBudget.Step = "house: lights, stairs";
             foreach (var r in l.Rooms) BuildLights(r);
+            if (m_Art.RoomProbe != null)
+                foreach (var r in l.Rooms) // the room's own reflections (RoomProbes): a picture, robots do not read it
+                {
+                    var (eye, centre, size) = RoomProbes.Box(r);
+                    Place(m_Art.RoomProbe, $"Probe_{r.Id}", eye, Quaternion.identity).GetComponent<RoomProbe>().Setup(r.Id, eye, centre, size);
+                }
             foreach (var s in l.Stairs) BuildStair(s);
             yield return true;
+            FrameBudget.Step = "house: doors, consoles, facade";
             for (int i = 0; i < l.AutoDoors.Count; i++)
             {
                 var d = l.AutoDoors[i];
@@ -298,6 +371,7 @@ namespace Stealth.Level
                 var door = Place(prefab, vault ? "VaultDoor" : $"Door{spec.Kind}", d.position, rot).GetComponent<AutoDoor>();
                 if (door != null)
                 {
+                    door.Spot = i;
                     if (hinged && spec.HingeRight) door.HingeRight();
                     if (door.Number != null) door.Number.text = FlatNumber(l, i);
                     bool keyed = false;
@@ -315,17 +389,45 @@ namespace Stealth.Level
                         inward.Normalize();
                         room = l.Plan.Rooms[l.StorageRoom].Bounds;
                     }
-                    door.Configure(i, l.LockedDoors.Contains(i), keyed, i == l.VaultDoor, storage, inward, room);
+                    door.Configure(i, l.LockedDoors.Contains(i), keyed, i == l.VaultDoor, storage, inward, room, DoorRules.LockOf(l.PlanKind, spec.Kind));
+                    if (storage && m_Art.ExitButton != null)
+                    {
+                        // the way out for whoever is locked in: a push button on the room's side of the wall, on the side of
+                        // the doorway that is this room's wall and has no light switch
+                        var along = Vector3.Cross(Vector3.up, inward);
+                        float clear = LevelMetrics.ClearWidth(LevelMetrics.DoorWidth);
+                        float side = 1f, best = float.MinValue;
+                        foreach (float s in new[] { 1f, -1f })
+                        {
+                            var at = ExitButton.Spot(d.position, inward, along, clear, s);
+                            float score = l.Plan.RoomAt(at + inward * 0.4f)?.Id == l.StorageRoom ? 10f : 0f;
+                            float nearest = 3f;
+                            foreach (var sw in UtilityPlan.SwitchSpots(l, Shell)) nearest = Mathf.Min(nearest, (sw.Position - at).magnitude);
+                            score += nearest;
+                            if (score > best) { best = score; side = s; }
+                        }
+                        var button = Place(m_Art.ExitButton, "ExitButton", ExitButton.Spot(d.position, inward, along, clear, side), Quaternion.LookRotation(inward));
+                        if (button.TryGetComponent<ExitButton>(out var exit)) exit.Setup(0, i);
+                    }
                     if (door.WallParts != null)
                         foreach (var part in door.WallParts)
                             if (part != null) Shell.WallParts.Add(part);
+                }
+                // what is mounted over the doorway stays in sight: the pipes along the wall keep off it (StyleDecor)
+                var over = i == l.VaultDoor ? VaultSign : spec.Kind == DoorKind.Storage ? StorageSign : default;
+                if (over.HalfWidth > 0f)
+                {
+                    over.Center = d.position + Vector3.up * over.Center.y;
+                    over.Along = d.rotation * Vector3.right;
+                    over.Floor = LevelLayout.FloorOf(d.position.y);
+                    Shell.Signs.Add(over);
                 }
                 if (i == l.VaultDoor && m_Art.VaultPanel != null)
                 {
                     // the vault's plate with its three lamps over the doorway, on both faces of the wall
                     var across = d.rotation * Vector3.forward;
                     foreach (float side in new[] { 1f, -1f })
-                        Place(m_Art.VaultPanel, "VaultPanel", d.position + Vector3.up * (LevelMetrics.DoorHeight + 0.56f) + across * (side * (LevelMetrics.WallThickness / 2f + 0.01f)),
+                        Place(m_Art.VaultPanel, "VaultPanel", d.position + Vector3.up * VaultSign.Center.y + across * (side * (LevelMetrics.WallThickness / 2f + 0.01f)),
                             Quaternion.LookRotation(across * side));
                 }
             }
@@ -334,34 +436,168 @@ namespace Stealth.Level
                     Place(m_Art.VaultConsole, $"VaultConsole{i}", l.VaultConsoles[i].position, l.VaultConsoles[i].rotation).GetComponent<VaultConsole>()?.Configure(i);
             BuildFacade();
             yield return true;
-            if (Application.isPlaying) CombineStatic(root);
+            // static batching a piece at a time (the whole house in one call was the drive's longest frame, ~0.5 s)
+            if (Application.isPlaying)
+                foreach (var step in CombineStaticSteps(root)) yield return step;
             yield return true;
-            BuildCity(W, H); // one mesh of its own: not static-batched
+            FrameBudget.Step = "house: city";
+            foreach (var step in BuildCitySteps(W, H)) yield return step; // one mesh of its own: not static-batched
             yield return true;
+            FrameBudget.Step = "house: utilities, switches";
             BuildUtilities();
+            yield return true;
             BuildSwitches();
             yield return true;
+            FrameBudget.Step = "house: props";
+            // which spots get the real thing (the server's dressing, worked out here from the same seed): the grey stand-ins step aside
+            var dressing = Stealth.Configs.Tuning.LevelOf(l.Kind).Loot.Dressing ?? new Items.DressingSettings();
+            m_FillerChance = dressing.FillerChance;
+            m_Dressed = Items.PropDressing.Dressed(Items.PropDressing.Plan(l, Items.PropDressing.Stream(l), dressing,
+                kind => m_Art.Prop(kind) is { } prefab ? prefab.GetComponent<Items.PropSpots>() : null));
 
             for (int i = 0; i < l.Props.Count; i++)
             {
-                var p = l.Props[i];
-                var prefab = m_Art.Prop(p.Kind);
-                if (prefab == null) continue;
-                var go = Place(prefab, p.Kind.ToString(), p.Position, Quaternion.Euler(0, p.RotationY, 0));
-                if (p.Scale > 0f) go.transform.localScale = Vector3.one * p.Scale;
-                RecordProp(go, p.Kind, LevelLayout.FloorOf(p.Position.y));
-                if (go.TryGetComponent<Items.SafeBox>(out var safe)) safe.Configure(i, l.Seed);
-                if (go.TryGetComponent<Interactable>(out var use)) use.Configure(i);
-                if (go.TryGetComponent<Items.Storage>(out var storage)) storage.Configure(i);
-                if (go.TryGetComponent<PropVariants>(out var variants)) variants.Dress(LevelRandom.Mix(l.Seed, Salt.PropVariants, i)); // its coats, its books
-                DressScreens(go, LevelRandom.Mix(l.Seed, Salt.Screens, i));
-                if (go.TryGetComponent<SecurityTerminal>(out var terminal))
-                    foreach (var t in l.Terminals)
-                        if (t.prop == i) terminal.Configure(i, t.kind, l.KioskTerminals.Contains(i));
-                Props.Add(go);
-                if (i % 80 == 79) yield return true;
+                PlaceProp(i);
+                if (FrameBudget.Over) yield return true; // (by the frame's budget: 80 at a time was a 50 ms step)
             }
+            BuildCodeNotes(); // after the props: they lie on them
             BuildBasement(); // after the props: the lid over the shaft is one
+        }
+
+        /// <summary>The <paramref name="i"/>-th prop of the layout placed and set up (its index is what its drawers, its uses and its looks go by).</summary>
+        GameObject PlaceProp(int i)
+        {
+            var l = m_Layout;
+            var p = l.Props[i];
+            var prefab = m_Art.Prop(p.Kind);
+            if (prefab == null) return null;
+            var go = Place(prefab, p.Kind.ToString(), p.Position, Quaternion.Euler(0, p.RotationY, 0));
+            if (p.Scale > 0f) go.transform.localScale = Vector3.one * p.Scale;
+            RecordProp(go, p.Kind, LevelLayout.FloorOf(p.Position.y));
+            if (go.TryGetComponent<Items.SafeBox>(out var safe))
+            {
+                safe.Configure(i, l.Seed);
+                if (l.CodeSafeOf(i) is { } code) safe.SetCode(code.Alphabet, code.Code); // a keypad instead of the dial
+            }
+            if (go.TryGetComponent<Interactable>(out var use)) use.Configure(i);
+            if (go.TryGetComponent<Items.Storage>(out var storage)) storage.Configure(i);
+            if (go.TryGetComponent<PropVariants>(out var variants)) variants.Dress(LevelRandom.Mix(l.Seed, Salt.PropVariants, i)); // its coats, its books
+            if (go.TryGetComponent<PropFiller>(out var filler)) filler.Fill(l.Seed, i, m_FillerChance, m_Dressed != null && m_Dressed.TryGetValue(i, out var dressed) ? dressed : null); // its grey filler
+            DressScreens(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Screens, i));
+            DressPictures(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Pictures, i));
+            if (go.TryGetComponent<SecurityTerminal>(out var terminal))
+                foreach (var t in l.Terminals)
+                    if (t.prop == i) terminal.Configure(i, t.kind, l.KioskTerminals.Contains(i));
+            Props.Add(go);
+            return go;
+        }
+
+        /// <summary>
+        /// The cheat's furniture showroom added to the standing house (<see cref="FurnitureShowroom"/>; every peer, the same):
+        /// a flat grey platform with lamps over it and an unseen wall round it, and one of every piece of furniture on a
+        /// grid — each appended to the layout's props, so it is placed, indexed and used like the house's own. A piece
+        /// that would sink into the platform (what hangs on a wall: its pivot is its middle) is lifted onto it. Nothing if it stands already.
+        /// </summary>
+        public static void AddShowroom(LevelArt art, LevelLayout layout, GameObject root)
+        {
+            if (art == null || layout == null || root == null || layout.Showroom.width > 0f) return;
+            var kinds = FurnitureShowroom.Kinds();
+            kinds.RemoveAll(k => art.Prop(k) == null);
+            int count = kinds.Count;
+            var origin = FurnitureShowroom.Origin(layout.SizeX, layout.Floors);
+            var area = FurnitureShowroom.Area(origin, count);
+            var builder = new LevelBuilder(art, layout) { m_Root = root.transform };
+            var centre = new Vector3(area.center.x, origin.y, area.center.y);
+            if (art.ShowroomFloor != null)
+                builder.Block(art.ShowroomFloor, "ShowroomFloor", centre + Vector3.down * (FurnitureShowroom.Thickness / 2f), new Vector3(area.width, FurnitureShowroom.Thickness, area.height));
+            if (art.Fence != null)
+            {
+                // nobody walks off the edge
+                builder.Block(art.Fence, "ShowroomFence", centre + new Vector3(0f, 4f, -area.height / 2f - 0.5f), new Vector3(area.width + 2f, 8f, 1f));
+                builder.Block(art.Fence, "ShowroomFence", centre + new Vector3(0f, 4f, area.height / 2f + 0.5f), new Vector3(area.width + 2f, 8f, 1f));
+                builder.Block(art.Fence, "ShowroomFence", centre + new Vector3(-area.width / 2f - 0.5f, 4f, 0f), new Vector3(1f, 8f, area.height + 2f));
+                builder.Block(art.Fence, "ShowroomFence", centre + new Vector3(area.width / 2f + 0.5f, 4f, 0f), new Vector3(1f, 8f, area.height + 2f));
+            }
+            if (art.ShowroomLamp != null)
+                foreach (var at in FurnitureShowroom.Lamps(origin, count)) builder.Place(art.ShowroomLamp, "ShowroomLamp", at, Quaternion.identity);
+            for (int k = 0; k < count; k++)
+            {
+                int i = layout.Props.Count;
+                var spot = FurnitureShowroom.Spot(origin, k, count);
+                layout.Props.Add(new PropPlacement { Kind = kinds[k], Position = spot, RotationY = 180f });
+                var go = builder.PlaceProp(i);
+                if (go == null) continue;
+                // what would sink into the platform is lifted onto it (a wall clock's pivot is its middle); what hangs
+                // over the floor in a room (a punching bag) hangs here too
+                float low = float.MaxValue;
+                foreach (var r in go.GetComponentsInChildren<Renderer>()) low = Mathf.Min(low, r.bounds.min.y);
+                if (low < origin.y - 0.01f)
+                {
+                    spot.y += origin.y - low;
+                    go.transform.position = spot;
+                    layout.Props[i] = new PropPlacement { Kind = kinds[k], Position = spot, RotationY = 180f };
+                }
+                ActiveLevel.AddProp(go);
+                // its name on a little sign at the corner of its cell, by the aisle: E copies it
+                builder.Sign(kinds[k].ToString(), FurnitureShowroom.Spot(origin, k, count) + FurnitureShowroom.SignOffset, k);
+            }
+            layout.Showroom = area;
+            layout.ShowroomY = origin.y;
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>
+        /// The cheat's robot zoo added to the standing house (<see cref="RobotZoo"/>; every peer, the same): a platform on
+        /// the house's other side from the furniture showroom, a walled pen for every kind of robot with a doorway onto
+        /// the walk, a lamp over each. The walks' floor is not part of the navmesh (the ceiling layer); each pen has a
+        /// floor of its own that is — so a robot's navmesh ends at its pen's walls and doorway. The robots are the
+        /// server's to spawn (GameManager). Nothing if it stands already.
+        /// </summary>
+        public static void AddZoo(LevelArt art, LevelLayout layout, GameObject root)
+        {
+            if (art == null || layout == null || root == null || layout.Pens.Count > 0) return;
+            int count = RobotZoo.Kinds().Count;
+            var origin = RobotZoo.Origin(layout.Floors, count);
+            var area = RobotZoo.Area(origin, count);
+            var builder = new LevelBuilder(art, layout) { m_Root = root.transform };
+            var centre = new Vector3(area.center.x, origin.y, area.center.y);
+            const float under = 0.4f, penFloor = 0.1f, lower = 0.01f;
+            // the walks: under everything, a touch lower than the pens' floors, kept out of the navmesh by its layer
+            if (art.OutsideGround != null)
+                builder.Block(art.OutsideGround, "ZooWalk", centre + Vector3.down * (under / 2f + lower), new Vector3(area.width, under, area.height));
+            if (art.Fence != null)
+            {
+                builder.Block(art.Fence, "ZooFence", centre + new Vector3(0f, 4f, -area.height / 2f - 0.5f), new Vector3(area.width + 2f, 8f, 1f));
+                builder.Block(art.Fence, "ZooFence", centre + new Vector3(0f, 4f, area.height / 2f + 0.5f), new Vector3(area.width + 2f, 8f, 1f));
+                builder.Block(art.Fence, "ZooFence", centre + new Vector3(-area.width / 2f - 0.5f, 4f, 0f), new Vector3(1f, 8f, area.height + 2f));
+                builder.Block(art.Fence, "ZooFence", centre + new Vector3(area.width / 2f + 0.5f, 4f, 0f), new Vector3(1f, 8f, area.height + 2f));
+            }
+            for (int i = 0; i < count; i++)
+            {
+                var pen = RobotZoo.PenOf(origin, i, count);
+                var mid = new Vector3(pen.center.x, origin.y, pen.center.y);
+                if (art.ShowroomFloor != null)
+                    builder.Block(art.ShowroomFloor, "ZooPen", mid + Vector3.down * (penFloor / 2f), new Vector3(pen.width, penFloor, pen.height));
+                if (art.WallBlock != null)
+                    foreach (var (at, size) in RobotZoo.Walls(pen, LevelMetrics.WallHeight, LevelMetrics.WallThickness))
+                        builder.Block(art.WallBlock, "ZooWall", new Vector3(at.x, origin.y + at.y, at.z), size);
+                var lamp = art.ZooLamp != null ? art.ZooLamp : art.ShowroomLamp;
+                if (lamp != null) builder.Place(lamp, "ZooLamp", mid + Vector3.up * RobotZoo.LampHeight, Quaternion.identity);
+                layout.Pens.Add(pen);
+                // the robot's name on a sign on the walk, by the pen's doorway
+                builder.Sign(RobotZoo.Kinds()[i].ToString(), RobotZoo.SignSpot(pen, origin.y), 100000 + i);
+            }
+            layout.Zoo = area;
+            layout.PensY = origin.y;
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>A name sign (<see cref="NameSign"/>) on the floor here, read from the −z side.</summary>
+        void Sign(string name, Vector3 at, int index)
+        {
+            if (m_Art.NameSign == null) return;
+            var sign = Place(m_Art.NameSign, "NameSign", at, Quaternion.identity).GetComponent<NameSign>();
+            if (sign != null) sign.Setup(index, name);
         }
 
         // ------------------------------------------------------------------ helpers
@@ -450,7 +686,7 @@ namespace Stealth.Level
             foreach (var r in Rectangles(plan.NX, plan.NZ, Board))
                 SlabPiece("CeilingBoard", m_Art.FloorSlab, r, ceiling + LevelMetrics.CeilingBoard / 2f, LevelMetrics.CeilingBoard, floor, false);
             foreach (var g in net.Grates)
-                Shell.CeilingHoles.Add(new Rect(g.Cell.x * VentPlan.Res, g.Cell.y * VentPlan.Res, VentPlan.Res, VentPlan.Res));
+                Shell.CeilingHoles.Add(new CeilingHole { Floor = floor - 1, Area = new Rect(g.Cell.x * VentPlan.Res, g.Cell.y * VentPlan.Res, VentPlan.Res, VentPlan.Res) });
         }
 
         /// <summary>
@@ -677,7 +913,49 @@ namespace Stealth.Level
                 var at = new Vector2(p.x, p.z);
                 var rot = SmoothJoint(at, out float yaw) ? Quaternion.Euler(0f, yaw, 0f) : (Quaternion?)null;
                 Block(m_Art.WallBlock, "WallPost", p + Vector3.up * (y + h / 2f), new Vector3(t, h, t), rot);
+                RecordPost(kv.Key, p + Vector3.up * y, h, rot ?? Quaternion.identity);
             }
+        }
+
+        /// <summary>The room in front of a post's face (out past the pocket a bent wall leaves), or −1.</summary>
+        int FacedRoom(Vector3 at, Vector3 n)
+        {
+            for (float s = LevelMetrics.WallThickness / 2f + HousePlan.Res * 0.5f; s <= 1f; s += HousePlan.Res * 0.5f)
+            {
+                var c = HousePlan.CellOf(new Vector2(at.x + n.x * s, at.z + n.z * s));
+                var k = m_Plan.KindAt(m_Floor, c.x, c.y);
+                if (k == CellKind.Room) return m_Plan.IdAt(m_Floor, c.x, c.y);
+                if (k != CellKind.Pocket) return -1; // (a void: no room on this storey)
+            }
+            return -1;
+        }
+
+        /// <summary>The faces of a post that no wall goes on from (<see cref="LevelShell.Posts"/>).</summary>
+        void RecordPost(Vector3 key, Vector3 at, float height, Quaternion rot)
+        {
+            const float half = LevelMetrics.WallThickness / 2f;
+            foreach (var axis in new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left })
+            {
+                var n = rot * axis;
+                if (GoesOn(key, new Vector2(n.x, n.z))) continue;
+                var along = rot * new Vector3(axis.z, 0f, -axis.x);
+                Shell.Posts.Add(new WallFace { A = at - along * half, B = at + along * half, Y0 = 0f, Y1 = height, Normal = n, Floor = m_Floor, RoomTag = FacedRoom(at, n) + 1 });
+            }
+        }
+
+        /// <summary>A wall leaves this end point in that direction (the post's face is inside it).</summary>
+        bool GoesOn(Vector3 key, Vector2 way)
+        {
+            if (!m_Ends.TryGetValue(key, out var walls)) return false;
+            foreach (int i in walls)
+            {
+                var w = m_Plan.Walls[i];
+                if (Vector2.Dot(EndKey(w.A) == key ? w.Dir : -w.Dir, way) < 0.99f) continue;
+                bool open = false;
+                foreach (var op in m_Plan.OpeningsOf(i)) open |= op.Kind == EdgeType.Open;
+                if (!open) return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -812,8 +1090,13 @@ namespace Stealth.Level
                     if (frame.TryGetComponent<VentGrille>(out var grille)) grille.Configure(DoorwayIndex(mid));
                 }
                 else if (window) { if (m_Art.InnerWindowFrame != null) Place(m_Art.InnerWindowFrame, "InnerWindow", mid, along); }
-                else if (breach) { if (m_Art.BreachFrame != null) Place(m_Art.BreachFrame, "Breach", mid, along); }
-                else if (hole) { if (m_Art.HoleFrame != null) Place(m_Art.HoleFrame, "Hole", mid, along); }
+                else if (breach || hole)
+                {
+                    // one of the ways it broke, by the house's seed; the plaster round it is wall (each room's own finish)
+                    var prefab = breach ? m_Art.BreachFrame : m_Art.HoleFrame;
+                    if (prefab != null && Place(prefab, breach ? "Breach" : "Hole", mid, along).TryGetComponent<RuinFrame>(out var ruin))
+                        ruin.Show(LevelRandom.Mix(m_Layout.Seed, Salt.Ruins, Shell.Openings.Count), Shell.WallParts);
+                }
                 else if (w.Exterior)
                 {
                     // the street door's +Z out of the house: its leaves swing outwards (the apartment block's: thick steel with an
@@ -822,7 +1105,7 @@ namespace Stealth.Level
                     if (m_Floor > 0)
                     {
                         // a balcony's door (glazed leaves opening into the room) and the balcony outside
-                        if (m_Art.WoodDoubleDoor != null) Place(m_Art.WoodDoubleDoor, "BalconyDoor", mid, Quaternion.LookRotation(-outward));
+                        if (m_Art.WoodDoubleDoor != null) OuterDoor(Place(m_Art.WoodDoubleDoor, "BalconyDoor", mid, Quaternion.LookRotation(-outward)));
                         if (m_Art.Balcony != null) Place(m_Art.Balcony, "Balcony", mid + outward * (LevelMetrics.WallThickness / 2f), Quaternion.LookRotation(outward));
                         from = o1;
                         cornerA = false;
@@ -831,17 +1114,46 @@ namespace Stealth.Level
                     var street = DoorRules.StreetKind(m_Layout);
                     var prefab = street.HasValue ? m_Art.Door(street.Value, false) : m_Art.ExteriorDoor;
                     var go = Place(prefab != null ? prefab : m_Art.AutoDoor, "ExteriorDoor", mid, Quaternion.LookRotation(outward));
+                    OuterDoor(go);
                     if (street.HasValue && go.TryGetComponent<AutoDoor>(out var exit) && (LevelRandom.Mix(m_Layout.Seed, Salt.StreetDoors, index * 31 + cut.opening) & 1) == 1)
                         exit.HingeRight();
                 }
                 else if (squeeze) { if (m_Art.SqueezeFrame != null) Place(m_Art.SqueezeFrame, "SqueezeFrame", mid, along); }
-                else if (m_Art.ExitSign != null && !vault && OnEscapeRoute(w)) Place(m_Art.ExitSign, "ExitSign", mid + Vector3.up * (LevelMetrics.DoorHeight + 0.14f), along);
+                else if (m_Art.ExitSign != null && !vault && OnEscapeRoute(w)) Place(m_Art.ExitSign, "ExitSign", mid + d3 * (LampOver(mid) ? 0.36f : 0f) + Vector3.up * (LevelMetrics.DoorHeight + 0.14f), along); // (beside the door's lock lamp)
                 from = o1;
                 cornerA = false;
             }
             WallPiece(m_Art.WallBlock, a3 + d3 * from, a3 + d3 * (len - t / 2f), 0f, height);
             RecordFaces(a3 + d3 * from, a3 + d3 * (len - t / 2f), 0f, height, w.Exterior, inner, cornerA, !jointB,
                 jointA && from <= t / 2f + 0.001f, jointB);
+        }
+
+        /// <summary>The door in this doorway may have a lock lamp over it: it is locked, or opens to a key.</summary>
+        bool LampOver(Vector3 mid)
+        {
+            for (int i = 0; i < m_Layout.AutoDoors.Count; i++)
+            {
+                var at = m_Layout.AutoDoors[i].position;
+                if (Mathf.Abs(at.y - mid.y) > 1f || new Vector2(at.x - mid.x, at.z - mid.z).sqrMagnitude > 0.04f) continue;
+                if (m_Layout.LockedDoors.Contains(i)) return true;
+                foreach (var k in m_Layout.KeyDoors) if (k.Door == i) return true;
+            }
+            return false;
+        }
+
+        int m_OuterDoors;
+
+        /// <summary>
+        /// Over the doorways, between their trim and the ceiling: the storage room's lit sign and the vault's plate of lamps
+        /// (the middle's height over the floor, half the size; AssetBuilder builds them to these).
+        /// </summary>
+        public static readonly WallSign StorageSign = new() { Center = new Vector3(0f, LevelMetrics.WallHeight - 0.15f, 0f), HalfWidth = 0.55f, HalfHeight = 0.13f };
+        public static readonly WallSign VaultSign = new() { Center = new Vector3(0f, LevelMetrics.WallHeight - 0.13f, 0f), HalfWidth = 0.37f, HalfHeight = 0.1f };
+
+        /// <summary>An outer door (the street's, a balcony's): its spot comes after the inner doors', in the order they are built.</summary>
+        void OuterDoor(GameObject go)
+        {
+            if (go != null && go.TryGetComponent<AutoDoor>(out var door)) door.Spot = m_Layout.AutoDoors.Count + m_OuterDoors++;
         }
 
         /// <summary>The doorway (index in <see cref="LevelLayout.Doorways"/>) whose opening is at <paramref name="at"/> on this floor.</summary>
@@ -908,18 +1220,25 @@ namespace Stealth.Level
         List<Vector3> InnerNormals(PlanWall w)
         {
             var list = new List<Vector3>();
+            m_Inner = list;
+            m_InnerRooms.Clear();
             var d = w.Dir;
             var n = new Vector2(-d.y, d.x);
             var mid = w.At(w.Length / 2f);
             foreach (var side in new[] { n, -n })
             {
                 var k = CellKind.Pocket;
+                var c = Vector2Int.zero;
                 for (float s = HousePlan.Res * 0.5f; s <= 0.8f && k == CellKind.Pocket; s += HousePlan.Res * 0.5f)
                 {
-                    var c = HousePlan.CellOf(mid + side * s);
+                    c = HousePlan.CellOf(mid + side * s);
                     k = m_Plan.KindAt(w.Floor, c.x, c.y);
                 }
-                if (k == CellKind.Room || k == CellKind.Void) list.Add(new Vector3(side.x, 0f, side.y));
+                if (k == CellKind.Room || k == CellKind.Void)
+                {
+                    list.Add(new Vector3(side.x, 0f, side.y));
+                    m_InnerRooms.Add(k == CellKind.Room ? m_Plan.IdAt(w.Floor, c.x, c.y) : -1); // (over an atrium's void: no room on this storey — its look's band would float)
+                }
             }
             return list;
         }
@@ -948,14 +1267,19 @@ namespace Stealth.Level
             bool jointA = false, bool jointB = false)
         {
             if ((b - a).magnitude < 0.05f) return;
-            foreach (var side in sides)
+            bool known = ReferenceEquals(sides, m_Inner); // (the sides InnerNormals found: their rooms are known)
+            for (int i = 0; i < sides.Count; i++)
                 Shell.Walls.Add(new WallFace
                 {
-                    A = a, B = b, Y0 = y0, Y1 = y1, Normal = side, Floor = m_Floor, Exterior = outside,
+                    A = a, B = b, Y0 = y0, Y1 = y1, Normal = sides[i], Floor = m_Floor, Exterior = outside,
                     CornerA = cornerA, CornerB = cornerB, JointA = jointA, JointB = jointB,
                     StraightA = cornerA && m_StraightA, StraightB = cornerB && m_StraightB,
+                    RoomTag = known && i < m_InnerRooms.Count ? m_InnerRooms[i] + 1 : 0,
                 });
         }
+
+        List<Vector3> m_Inner;                       // the last InnerNormals list, and the room each of its sides looks into
+        readonly List<int> m_InnerRooms = new();
 
         /// <summary>
         /// Where a wall runs along the hole in the slab above it that the stairs leaving its floor climb through: spans
@@ -1027,6 +1351,10 @@ namespace Stealth.Level
 
         // ------------------------------------------------------------------ light, stairs, facade
 
+        /// <summary>The ceiling lamp prefab's reach (its Light's range).</summary>
+        float LampRange => m_LampRangeCache ??= m_Art.RoomLight != null && m_Art.RoomLight.GetComponentInChildren<Light>(true) is { } l ? l.range : 9.5f;
+        float? m_LampRangeCache;
+
         /// <summary>Ceiling lights of a room: about one per 70 m², spread over its floor (clear of stair holes), under its own ceiling.</summary>
         void BuildLights(PlanRoom r)
         {
@@ -1034,11 +1362,14 @@ namespace Stealth.Level
             var (color, intensity) = RoomLighting.For(r.Type, r.Dark, m_Layout.DarkRoomsDim ? m_Layout.DimShare : 0f, mood);
             var (litColor, litIntensity) = RoomLighting.For(r.Type, false, 0f, mood); // a light switch turns a dark room on
             float ceiling = LevelLayout.FloorY(r.Floor + r.Levels - 1) + LevelMetrics.WallHeight;
+            var (extraRange, boost) = RoomLighting.TallRoom(r.Levels, LampRange); // an atrium: its floor lies storeys below the lamps
             int k = 0;
             foreach (var p in LightSpots(m_Layout, r))
             {
                 var go = Place(m_Art.RoomLight, $"Light_{r.Id}_{k}", new Vector3(p.x, ceiling, p.y), Quaternion.identity);
-                go.GetComponent<RoomLight>().Init(color, intensity, r.Flicker, r.Id * 3.7f + k * 1.9f, r.Id, r.Dark, litColor, litIntensity);
+                var lamp = go.GetComponent<RoomLight>();
+                lamp.Init(color, intensity * boost, r.Flicker, r.Id * 3.7f + k * 1.9f, r.Id, r.Dark && !m_Layout.DarkRoomsDim, litColor, litIntensity * boost); // a dim room's lamps are on: its switch puts them out
+                if (boost > 1f) lamp.Tall(extraRange, boost);
                 k++;
             }
         }
@@ -1068,11 +1399,19 @@ namespace Stealth.Level
                 if (net.Floor == r.Floor + r.Levels - 1)
                     foreach (var g in net.Grates)
                         if (g.Room == r.Id) grates.Add(g.Cell);
-            for (int i = 0; i < list.Count && grates.Count > 0; i++)
+            // and what stands up to the ceiling in the room (the X-ray's column, Furnisher.ToCeiling): the lamp hangs beside it
+            var columns = new List<Rect>();
+            foreach (var prop in l.Props)
+                if (Furnisher.ToCeiling.TryGetValue(prop.Kind, out var part) && LevelLayout.FloorOf(prop.Position.y + 0.1f) == r.Floor + r.Levels - 1
+                    && l.Plan.RoomAt(prop.Position + Vector3.up * 0.3f) == r)
+                    columns.Add(Furnisher.RectAt(part, prop.Position, prop.RotationY));
+            for (int i = 0; i < list.Count && (grates.Count > 0 || columns.Count > 0); i++)
             {
                 bool Clear(Vector2 p)
                 {
                     foreach (var c in grates) if (VentPlan.ClashesLamp(c, new List<Vector2> { p })) return false;
+                    const float half = VentPlan.LampHalf + 0.08f;
+                    foreach (var c in columns) if (c.Overlaps(Rect.MinMaxRect(p.x - half, p.y - half, p.x + half, p.y + half))) return false;
                     return true;
                 }
                 if (Clear(list[i])) continue;
@@ -1111,6 +1450,24 @@ namespace Stealth.Level
 
         /// <summary>The house's services (<see cref="UtilityPlan"/>: ducts, pipes, panels, sockets): one mesh, a submesh per material.</summary>
         /// <summary>A light switch beside every doorway of a room (<see cref="UtilityPlan.SwitchSpots"/>), numbered in the plan's order on every peer.</summary>
+        /// <summary>
+        /// The code safes' notes (<see cref="LevelLayout.CodeSafes"/>): each lies on the top of the furniture under its spot
+        /// (found by a ray down: a spot is a little over the surface), turned to read from the front of that furniture.
+        /// </summary>
+        void BuildCodeNotes()
+        {
+            if (m_Art.CodeNote == null || m_Layout.CodeSafes.Count == 0) return;
+            Physics.SyncTransforms(); // (the props were just placed)
+            foreach (var c in m_Layout.CodeSafes)
+            {
+                var at = c.Note;
+                if (Physics.Raycast(c.Note + Vector3.up * 0.06f, Vector3.down, out var hit, 0.4f, ~0, QueryTriggerInteraction.Ignore) && hit.normal.y > 0.7f)
+                    at = hit.point + Vector3.up * 0.001f;
+                var go = Place(m_Art.CodeNote, $"CodeNote_{c.Prop}", at, Quaternion.Euler(0f, c.NoteYaw, 0f));
+                if (go.TryGetComponent<CodeNote>(out var note)) note.Show(Items.CodeLock.Text(c.Alphabet, c.Code));
+            }
+        }
+
         void BuildSwitches()
         {
             if (m_Art.LightSwitch == null) return;
@@ -1120,12 +1477,14 @@ namespace Stealth.Level
                 var s = spots[i];
                 var room = m_Layout.Plan.Rooms.Find(r => r.Id == s.Room);
                 var go = Place(m_Art.LightSwitch, $"LightSwitch_{i}", s.Position, Quaternion.LookRotation(s.Facing));
-                if (go.TryGetComponent<LightSwitch>(out var sw)) sw.Setup(i, s.Room, room != null && room.Dark);
+                if (go.TryGetComponent<LightSwitch>(out var sw)) sw.Setup(i, s.Room, room != null && room.Dark && !m_Layout.DarkRoomsDim);
             }
         }
 
         void BuildUtilities()
         {
+            if (m_Art.ElectricPanel != null)
+                foreach (var (at, facing) in UtilityPlan.PanelSpots(m_Layout, Shell)) Place(m_Art.ElectricPanel, "ElectricPanel", at, Quaternion.LookRotation(facing));
             var mats = m_Art.UtilityMaterials;
             if (m_Art.CityPiece == null || mats == null || mats.Length == 0) return;
             var parts = UtilityPlan.Make(m_Layout, Shell);
@@ -1147,6 +1506,7 @@ namespace Stealth.Level
                 if (tris[i].Count > 0 && i < mats.Length && mats[i] != null) { used.Add(mats[i]); subs.Add(tris[i]); }
             mesh.subMeshCount = subs.Count;
             for (int i = 0; i < subs.Count; i++) mesh.SetTriangles(subs[i], i, false);
+            mesh.RecalculateTangents(); // (their surfaces have relief)
             mesh.RecalculateBounds();
             Meshes.Add(mesh);
             var go = Place(m_Art.CityPiece, "Utilities", Vector3.zero, Quaternion.identity);
@@ -1155,13 +1515,19 @@ namespace Stealth.Level
         }
 
         /// <summary>The city round the yard (<see cref="CityPlan"/>): one mesh, a submesh per material, and the street lamps' lights.</summary>
-        void BuildCity(float w, float h)
+        /// <summary>
+        /// The city round the house a piece of the frame at a time (<see cref="FrameBudget"/>): its plan, the invisible
+        /// blocks, the models' faces into one mesh (the models' vertices are read once per game: <see cref="s_CityMeshData"/>)
+        /// — one call was a 0.37 s frame on the drive.
+        /// </summary>
+        IEnumerable<bool> BuildCitySteps(float w, float h)
         {
             var mats = m_Art.CityMaterials;
-            if (m_Art.CityPiece == null || mats == null || mats.Length == 0) return;
+            if (m_Art.CityPiece == null || mats == null || mats.Length == 0) yield break;
             var house = new Rect(0f, 0f, w, h);
             var lobby = m_Layout.Lobby.Center;
-            var city = CityPlan.Make(house, CityPlan.SideNearest(house, new Vector2(lobby.x, lobby.z)), m_Layout.Floors, m_Layout.Seed);
+            int front = CityPlan.SideNearest(house, new Vector2(lobby.x, lobby.z));
+            var city = CityPlan.Make(house, front, m_Layout.Floors, m_Layout.Seed);
             // the house's own corners (an L, a courtyard): pavement too
             foreach (var r in Rectangles(m_Plan.NX, m_Plan.NZ, (x, z) => m_Plan.KindAt(0, x, z) == CellKind.Outside))
             {
@@ -1170,14 +1536,18 @@ namespace Stealth.Level
                 city.Boxes.Add(box);
                 city.Ground.Add(box.Bounds);
             }
+            // the house's own plot: paths from the doors, car parks, lawns, trees, a hedge or a fence, lamps (YardPlan)
+            YardPlan.Make(YardSite.Of(m_Layout, front, city.Lot), city, Stealth.Configs.Tuning.LevelOf(m_Layout.Kind).Yard);
             // the shafts (down to the basement, down from the exit hatch) go through the asphalt under the block
             foreach (var hole in m_Layout.ShaftHoles) CityPlan.CutHole(city, hole);
             // what players reach (inside the invisible wall and a bit): the pavements to stand on, the buildings, cars, posts to bump into
             var reach = new Bounds(new Vector3(w / 2f, 0f, h / 2f), new Vector3(w + 2f * CityPlan.Yard + 2f, 100f, h + 2f * CityPlan.Yard + 2f));
+            if (FrameBudget.Over) yield return true;
             foreach (var b in city.Ground)
                 if (b.Intersects(reach)) Block(m_Art.Fence, "Fence", b.center, b.size);
             foreach (var b in city.Solids)
                 if (b.Intersects(reach)) Block(m_Art.Fence, "Fence", b.center, b.size);
+            if (FrameBudget.Over) yield return true;
             int slots = System.Enum.GetValues(typeof(CitySlot)).Length;
             var verts = new List<Vector3>();
             var normals = new List<Vector3>();
@@ -1185,7 +1555,8 @@ namespace Stealth.Level
             var tris = new List<int>[slots];
             for (int i = 0; i < slots; i++) tris[i] = new List<int>();
             foreach (var b in city.Boxes) CityPlan.AddFaces(b, verts, normals, uvs, tris);
-            AddCityModels(city, verts, normals, uvs, tris);
+            if (FrameBudget.Over) yield return true;
+            foreach (var step in AddCityModels(city, verts, normals, uvs, tris)) yield return step;
             var mesh = new Mesh { name = "City", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(verts);
             mesh.SetNormals(normals);
@@ -1198,6 +1569,11 @@ namespace Stealth.Level
             for (int i = 0; i < subs.Count; i++) mesh.SetTriangles(subs[i], i, false);
             mesh.RecalculateBounds();
             Meshes.Add(mesh);
+            if (FrameBudget.Over) yield return true;
+            // (playing: on the card only — nothing reads it back: no collider, the navmesh bakes from colliders; its copy in
+            // system memory was ~60 of the 122 MB this mesh of ~1.5 M vertices takes, P27. The tests read it: they keep it)
+            mesh.RecalculateUVDistributionMetrics(); // (mipmap streaming picks a texture's level by it: a mesh made here has none)
+            if (Application.isPlaying) mesh.UploadMeshData(true);
             var go = Place(m_Art.CityPiece, "City", Vector3.zero, Quaternion.identity);
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             go.GetComponent<MeshRenderer>().sharedMaterials = used.ToArray();
@@ -1210,15 +1586,19 @@ namespace Stealth.Level
         /// vertex lists: each part of its <see cref="CityMesh"/> posed and drawn with its slot (Livery / Pane from the copy).
         /// The models' meshes are read once per build.
         /// </summary>
-        void AddCityModels(City city, List<Vector3> verts, List<Vector3> normals, List<Vector2> uvs, List<int>[] tris)
+        /// <summary>The city models' vertices, normals and triangles, read once per game (they are assets: the same every house).</summary>
+        static readonly Dictionary<Mesh, (Vector3[] v, Vector3[] n, int[] t)> s_CityMeshData = new();
+
+        IEnumerable<bool> AddCityModels(City city, List<Vector3> verts, List<Vector3> normals, List<Vector2> uvs, List<int>[] tris)
         {
-            if (m_Art.CityMeshes == null || m_Art.CityMeshes.Length == 0) return;
+            if (m_Art.CityMeshes == null || m_Art.CityMeshes.Length == 0) yield break;
             var models = new Dictionary<CityPropKind, CityMesh>();
             foreach (var m in m_Art.CityMeshes)
                 if (m != null && m.Meshes != null) models[m.Kind] = m;
-            var cache = new Dictionary<Mesh, (Vector3[] v, Vector3[] n, int[] t)>();
+            var cache = s_CityMeshData;
             foreach (var p in city.Props)
             {
+                if (FrameBudget.Over) yield return true;
                 if (!models.TryGetValue(p.Kind, out var model)) continue;
                 var pose = p.Pose;
                 for (int i = 0; i < model.Meshes.Length; i++)
@@ -1339,8 +1719,12 @@ namespace Stealth.Level
         /// </summary>
         public static bool KeepsMoving(Renderer r) => r.GetComponentInParent<AutoDoor>(true) != null || r.GetComponentInParent<KeepUnmerged>(true) != null;
 
-        static void CombineStatic(GameObject root)
+        /// <summary>Renderers static-batched per call: each call is its own batch, so the work can be split over frames.</summary>
+        public const int CombinePerStep = 160;
+
+        static IEnumerable<bool> CombineStaticSteps(GameObject root)
         {
+            FrameBudget.Step = "house: static batching";
             var list = new List<GameObject>();
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
             {
@@ -1349,7 +1733,12 @@ namespace Stealth.Level
                 if (PropBatches.IsShell(r, root.transform) && MeshBatcher.CanMerge(r, out _)) continue;
                 list.Add(r.gameObject);
             }
-            StaticBatchingUtility.Combine(list.ToArray(), root);
+            yield return true;
+            for (int i = 0; i < list.Count; i += CombinePerStep)
+            {
+                StaticBatchingUtility.Combine(list.GetRange(i, Mathf.Min(CombinePerStep, list.Count - i)).ToArray(), root);
+                yield return true;
+            }
         }
     }
 }

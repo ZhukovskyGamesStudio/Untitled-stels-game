@@ -18,7 +18,7 @@ namespace Stealth.EditorTools
     ///  * <b>overwrite</b> ("Stealth / Rebuild All Assets", batch flag -force): everything is regenerated
     ///    in place (GUIDs and network hashes are preserved because paths do not change).
     ///
-    /// Tuning assets (Data/Config, …Config.asset next to robot / device prefabs, Resources/GameConfig) are only ever created, never overwritten —
+    /// Tuning assets (Data/Config, …Config.asset next to robot / device prefabs, Data/Config/GameConfig) are only ever created, never overwritten —
     /// even with -force: they hold hand-tuned balance.
     ///
     /// Batch: Unity -batchmode -executeMethod Stealth.EditorTools.AssetBuilder.BuildAllBatch [-force]
@@ -68,12 +68,12 @@ namespace Stealth.EditorTools
             try
             {
                 BuildAll(Environment.GetCommandLineArgs().Contains("-force"));
-                EditorApplication.Exit(0);
+                BatchExit.Quit(0);
             }
             catch (Exception e)
             {
                 Debug.LogException(e);
-                EditorApplication.Exit(1);
+                BatchExit.Quit(1);
             }
         }
 
@@ -82,20 +82,34 @@ namespace Stealth.EditorTools
             s_Force = force;
             try
             {
-                ConfigureModelImport();
-                BuildConfigs();
-                BuildMaterials();
-                BuildStyles();
-                BuildSprites();
-                s_AudioDirector = BuildAudioDirector(BuildSoundBank());
-                var art = BuildLevelArt();
-                var actors = BuildActors();
-                var ui = BuildUi();
-                var car = BuildSewerPrefab(art, ui.RouteSign);
-                BuildSceneAndSession(art, actors, ui, car);
-                BuildRoomsTest();
-                AssetDatabase.SaveAssets();
-                Debug.Log($"[Builder] Assets built ({(force ? "overwrite" : "missing only")})");
+                // (every step timed in the log: "[Builder] step <name>: <s>" — what a rebuild is waiting on)
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var total = System.Diagnostics.Stopwatch.StartNew();
+                void Step(string name)
+                {
+                    Debug.Log($"[Builder] step {name}: {watch.Elapsed.TotalSeconds:F1} s");
+                    watch.Restart();
+                }
+                ConfigureModelImport(); Step("model import");
+                BuildConfigs(); Step("configs");
+                BuildMaterials(); Step("materials");
+                StreamTextures(); Step("mipmap streaming");
+                BuildLighting(); Step("lighting");
+                BuildStyles(); Step("styles (humans, wardrobe)");
+                BuildSprites(); Step("sprites");
+                s_AudioDirector = BuildAudioDirector(BuildSoundBank()); Step("audio");
+                var art = BuildLevelArt(); Step("level art");
+                var actors = BuildActors(); Step("actors");
+                var ui = BuildUi(); Step("ui");
+                var car = BuildSewerPrefab(art, ui.RouteSign); Step("sewer");
+                BuildSceneAndSession(art, actors, ui, car); Step("scene");
+                ScanKinds(art); Step("scans by furniture kind"); // (after every prefab that may carry a key: the car, the sewer, the actors)
+                BuildRoomsTest(); Step("rooms test");
+                SharpPrints(); Step("sharp prints");
+                Shapes(); Step("shapes");
+                OnlyGlossMirrors(); Step("gloss mirrors");
+                AssetDatabase.SaveAssets(); Step("save");
+                Debug.Log($"[Builder] Assets built ({(force ? "overwrite" : "missing only")}) in {total.Elapsed.TotalSeconds:F1} s");
             }
             finally
             {
@@ -315,6 +329,7 @@ namespace Stealth.EditorTools
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (path.StartsWith(ModelsDir + "/Humans/")) continue; // rigged and animated: AssetBuilder.Humans sets them up
+                if (path.StartsWith(ModelsDir + "/Raccoon/")) continue; // the rigged raccoon and its pack: AssetBuilder.Raccoon
                 var importer = (ModelImporter)AssetImporter.GetAtPath(path);
                 bool dirty = false;
                 if (importer.materialImportMode != ModelImporterMaterialImportMode.None) { importer.materialImportMode = ModelImporterMaterialImportMode.None; dirty = true; }

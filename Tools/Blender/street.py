@@ -377,6 +377,83 @@ def m_planter():
     return export("planter")
 
 
+# =========================================================================== the house's own grounds (YardPlan)
+
+def m_bush():
+    """A garden shrub about 1.2 m across and 0.9 m high: lumpy leaf masses grown out of the ground (the lawn's top,
+    10 cm up, hides its foot)."""
+    import random
+    p = Parts()
+    rnd = random.Random(41)
+    balls = [((0.0, 0.0, 0.45), 0.42)]
+    for k in range(6):
+        a = 2 * math.pi * k / 6 + rnd.uniform(-0.3, 0.3)
+        balls.append(((math.cos(a) * 0.36, math.sin(a) * 0.36, rnd.uniform(0.28, 0.5)), rnd.uniform(0.24, 0.32)))
+    p.add("Leaves", foliage(balls, 0.04, 41, 0.05, 1100))
+    p.finish(sharp=60)
+    return export("bush")
+
+
+def m_hedge():
+    """A clipped hedge 1 m along x (x = -0.55..0.55: copies in a row overlap and read as one), 0.6 m thick, 0.95 m
+    high: a boxy mass of melted lumps. The planner stretches it a little along x to fit its run."""
+    import random
+    p = Parts()
+    rnd = random.Random(17)
+    balls = []
+    for k in range(9):                                       # a jittered lattice of lumps: clipped, but not a pillow
+        x = -0.44 + k * 0.11
+        for y in (-0.14, 0.14):
+            for z in (0.3, 0.55, 0.74):
+                balls.append(((x + rnd.uniform(-0.04, 0.04), y + rnd.uniform(-0.04, 0.04), z + rnd.uniform(-0.05, 0.05)),
+                              rnd.uniform(0.15, 0.21)))
+    p.add("Leaves", foliage(balls, 0.04, 17, 0.03, 700))
+    p.finish(sharp=60)
+    return export("hedge")
+
+
+def m_fence():
+    """A low steel garden fence panel 2 m along x (x = -1..1), 1 m high: a square post at x = -1 with a cap (the run's
+    last post is the planner's), two rails and sixteen flat pickets."""
+    p = Parts()
+    p.add("Metal", s.rbox((0.07, 0.07, 1.0), (-1.0, 0.0, 0.5), r=0.008, vertical_only=True))
+    p.add("Metal", s.rbox((0.09, 0.09, 0.03), (-1.0, 0.0, 1.015), r=0.006))
+    for z in (0.16, 0.84):
+        p.add("Metal", box(-0.965, 1.0, -0.018, 0.018, z - 0.02, z + 0.02, r=0.004))
+    for k in range(16):
+        x = -0.9375 + k * 0.125
+        p.add("Metal", box(x - 0.012, x + 0.012, -0.006, 0.006, 0.06, 0.94, r=0.002))
+    p.finish()
+    return export("fence")
+
+
+def m_bike_rack():
+    """Four Sheffield stands in a row 2.4 m along x: steel hoops 0.75 m high, each across the row (a bike leans on
+    either side), set in the paving."""
+    p = Parts()
+    for x in (-1.2, -0.4, 0.4, 1.2):
+        p.add("Chrome", s.tube([(x, -0.34, -0.02), (x, -0.34, 0.6), (x, -0.25, 0.75), (x, 0.25, 0.75), (x, 0.34, 0.6),
+                                (x, 0.34, -0.02)], 0.024, res=2, segments_per=4))
+    p.finish()
+    return export("bike_rack")
+
+
+def m_path_lamp():
+    """A park lamp 4 m beside a footpath: a cast foot, a slim pole, a lantern with a glowing glass and a cap (its light,
+    Level/CityLamp, hangs under the lantern at 3.5 m)."""
+    p = Parts()
+    p.add("Metal", s.lathe([(0.13, 0.0), (0.13, 0.04), (0.1, 0.08), (0.08, 0.45), (0.06, 0.5), (0.0, 0.5)], seg=16))
+    p.add("Metal", s.lathe([(0.05, 0.45), (0.045, 1.0), (0.038, 3.5), (0.0, 3.5)], seg=12))
+    p.add("Metal", s.lathe([(0.0, 3.48), (0.12, 3.5), (0.12, 3.54), (0.0, 3.54)], seg=16))      # the lantern's floor
+    p.add("LampGlow", s.lathe([(0.1, 3.54), (0.13, 3.72), (0.1, 3.86), (0.0, 3.86)], seg=16))
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        p.add("Metal", rod((math.cos(a) * 0.12, math.sin(a) * 0.12, 3.54), (math.cos(a) * 0.135, math.sin(a) * 0.135, 3.86), 0.008, seg=6))
+    p.add("Metal", s.lathe([(0.16, 3.86), (0.15, 3.9), (0.06, 3.98), (0.02, 4.02), (0.0, 4.04)], seg=16))  # the cap
+    p.finish()
+    return export("path_lamp")
+
+
 # =========================================================================== parked cars
 
 def taillights(p, yr, z=0.75, x=0.62):
@@ -395,7 +472,8 @@ def m_sedan():
     """The repair shop's sedan (garage.sedan) parked on the street: its paint is the copy's livery."""
     p = CarParts()
     yf, yr = garage.sedan(p)
-    taillights(p, yr)
+    for sx in (-1, 1):                                      # red lenses over the wrapped tail lamps
+        p.add("CarRed", s.rbox((0.34, 0.09, 0.1), (sx * 0.49, yr + 0.005, 0.665), r=0.022, seg=2, rot=(0, 0, sx * -0.2)))
     hubcaps(p, (-garage.WHEELBASE / 2, garage.WHEELBASE / 2), garage.TRACK)
     p.finish()
     return export("sedan")
@@ -908,6 +986,7 @@ MODELS = {
     "juliet": m_juliet, "wall_ac": m_wall_ac, "dish": m_dish, "awning": m_awning, "sign": m_sign,
     "roof_ac": m_roof_ac, "roof_vent": m_roof_vent, "roof_mast": m_roof_mast, "water_tank": m_water_tank,
     "roof_hut": m_roof_hut,
+    "bush": m_bush, "hedge": m_hedge, "fence": m_fence, "bike_rack": m_bike_rack, "path_lamp": m_path_lamp,
 }
 
 

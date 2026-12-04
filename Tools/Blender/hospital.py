@@ -23,6 +23,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generate_models as g  # noqa: E402  (out_dir from the first argument after --)
+import keyboard  # noqa: E402
 import meshfix  # noqa: E402
 import shapes as s  # noqa: E402
 from rooms2_work import flat_ring, prism, revolve, rounded_rect, rod  # noqa: E402
@@ -36,7 +37,7 @@ def export(filename):
     import bpy
     bpy.context.view_layer.update()
     objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    meshfix.fix_objects(objs, floor=True, name=filename)
+    meshfix.fix_objects(objs, floor=True, name=filename, pinned=meshfix.moving)
     path = os.path.join(g.out_dir, "Props", filename + ".fbx")
     s.export_fbx(path, objs)
     s.clear_scene()
@@ -54,9 +55,9 @@ class Parts:
     def add(self, role, *bms):
         for b in bms:
             if isinstance(b, (list, tuple)):
-                self.roles[role].extend(b)
+                self.roles.setdefault(role, []).extend(b)
             else:
-                self.roles[role].append(b)
+                self.roles.setdefault(role, []).append(b)
 
     def finish(self):
         for role, bms in self.roles.items():
@@ -83,6 +84,7 @@ def recentre(p, x=True, y=True):
     d = Vector((-(min(xs) + max(xs)) / 2 if x else 0.0, -(min(ys) + max(ys)) / 2 if y else 0.0, 0.0))
     for b in bms:
         bmesh.ops.translate(b, vec=d, verts=b.verts)
+    return d
 
 
 def hcaster(p, x, y, z_top, r=0.05, w=0.03):
@@ -326,8 +328,6 @@ def model_nurse_station():
               s.rbox((0.56, 0.035, 0.34), (x, 0.045, 1.12), r=0.01, seg=2),
               s.rbox((0.3, 0.03, 0.2), (x, 0.02, 1.11), r=0.012, seg=2))
         p.add("Eye", s.rbox((0.52, 0.006, 0.3), (x, 0.0625, 1.125), r=0.003, seg=1))
-        kb = s.rbox((0.44, 0.15, 0.02), (x, 0.3, 0.77), r=0.006, seg=1, taper=(0.99, 0.94))
-        p.add("Accent", kb, s.rbox((0.06, 0.1, 0.03), (x + 0.3, 0.3, 0.772), r=0.014, seg=2))
     # the phone
     p.add("Accent", s.rbox((0.19, 0.21, 0.05), (1.1, 0.2, 0.775), r=0.015, seg=2, taper=(1.0, 0.8)),
           s.rbox((0.055, 0.22, 0.045), (1.03, 0.2, 0.815), r=0.018, seg=2))
@@ -336,8 +336,10 @@ def model_nurse_station():
     for k in range(6):
         role = "Body" if k % 2 else "Accent"
         p.add(role, s.rbox((0.055, 0.27, 0.31), (-1.35 + k * 0.06, -0.06, 0.76 + 0.155), r=0.006, seg=1))
-    recentre(p)
+    d = recentre(p)
     p.finish()
+    for k, x in enumerate((-0.45, 0.55)):                                    # the sitter at +Y
+        keyboard.add(f"Keys{k}", (x + d.x, 0.3 + d.y, 0.7605 + d.z), yaw=math.pi, light=True)
     return export("nurse_station")
 
 
@@ -400,26 +402,33 @@ def model_gurney():
 def model_medication_cart():
     """Medication / crash cart 0.8 x 0.55 x 1.05: a cabinet of six drawers with long bar pulls and label clips, a
     worktop with a chrome gallery rail, corner bumpers, a push handle, a sharps box on its bracket at the side, a lock,
-    four casters."""
+    four casters. The drawers open (BodyDrawer0 bottom .. 5 top, Items.Storage): each front carries its box into a
+    pocket cut into the cabinet; AccentPullDrawer{n} (the bar pull) and TrimLabelDrawer{n} (the label clip; the lock on
+    the top one) ride on drawer n."""
     p = Parts()
     for sx in (-1, 1):
         for sy in (-1, 1):
             hcaster(p, sx * 0.29, sy * 0.19, 0.14, r=0.05)
     p.add("Accent", s.rbox((0.76, 0.53, 0.04), (0, 0, 0.15), r=0.015, seg=2))
     cab = s.rbox((0.7, 0.48, 0.82), (0, 0, 0.58), r=0.02, seg=2, vertical_only=True)
-    p.add("Body", cab)
     p.add("Accent", s.rbox((0.8, 0.56, 0.05), (0, 0, 0.99), r=0.018, seg=2))
     for sx in (-1, 1):
         for sy in (-1, 1):
             p.add("Accent", s.rbox((0.05, 0.05, 0.78), (sx * 0.35, sy * 0.24, 0.58), r=0.018, seg=2, vertical_only=True))
+    # six drawers: a front, its box in a pocket cut into the cabinet (2 cm webs between the pockets), a pull and a label
     z = 0.19
-    for hgt in (0.17, 0.15, 0.12, 0.12, 0.1, 0.1):
+    for k, hgt in enumerate((0.17, 0.15, 0.12, 0.12, 0.1, 0.1)):
         zc = z + hgt / 2
-        p.add("Body", s.rbox((0.6, 0.03, hgt - 0.008), (0, -0.25, zc), r=0.008, seg=1))
-        p.add("Accent", s.rbox((0.42, 0.024, 0.022), (0, -0.272, zc + hgt * 0.15), r=0.008, seg=1))
-        p.add("Trim", s.rbox((0.08, 0.006, 0.03), (-0.2, -0.267, zc - hgt * 0.15), r=0.002, seg=1))
+        z0, z1 = z + 0.012, z + hgt - 0.008 - 0.012                      # the pocket
+        cab = s.boolean(cab, s.rbox((0.56, 0.47, z1 - z0), (0, -0.25 + 0.235, (z0 + z1) / 2), r=0.0, seg=1), "DIFFERENCE")
+        box = s.tray(-0.274, 0.274, -0.24, 0.19, z0 + 0.004, z1 - z0 - 0.012, t=0.01, r=0.0)
+        p.add(f"BodyDrawer{k}", s.rbox((0.6, 0.03, hgt - 0.008), (0, -0.25, zc), r=0.008, seg=1), box)
+        p.add(f"AccentPullDrawer{k}", s.rbox((0.42, 0.024, 0.022), (0, -0.272, zc + hgt * 0.15), r=0.008, seg=1))
+        p.add(f"TrimLabelDrawer{k}", s.rbox((0.08, 0.006, 0.03), (-0.2, -0.267, zc - hgt * 0.15), r=0.002, seg=1))
         z += hgt
-    p.add("Trim", s.rcyl(0.014, 0.01, (0.24, -0.248, 0.92), axis="Y", seg=10, r=0.002, bevel_seg=1))
+    s.bevel_edges(cab, 0.003, 1, angle=50)
+    p.add("Body", cab)
+    p.add("TrimLabelDrawer5", s.rcyl(0.014, 0.01, (0.24, -0.267, 0.92), axis="Y", seg=10, r=0.002, bevel_seg=1))   # the lock
     # the gallery rail on the worktop: back and sides
     yr, xr, zr = 0.24, 0.36, 1.045
     for x, y in ((-xr, -yr), (-xr, yr), (xr, yr), (xr, -yr)):
@@ -554,16 +563,24 @@ def model_surgical_lights():
 def model_anesthesia_machine():
     """Anaesthesia workstation 0.8 x 0.7 x 1.4 (monitor to 1.8): a drawer cabinet on casters, a pull-out writing shelf,
     the upper section with a flowmeter bank, two vaporizers and an absorber canister, the breathing bag on its arm and
-    corrugated hoses looping to a Y-piece, two gas cylinders strapped at the back, side handles and a monitor on top."""
+    corrugated hoses looping to a Y-piece, two gas cylinders strapped at the back, side handles and a monitor on top.
+    The three drawers open (BodyDrawer0 bottom .. 2 top, Items.Storage): each front carries its box into a pocket cut
+    into the cabinet; AccentPullDrawer{n} rides on drawer n."""
     p = Parts()
     for sx in (-1, 1):
         for sy in (-1, 1):
             hcaster(p, sx * 0.33, sy * 0.25, 0.12, r=0.05)
-    p.add("Body", s.rbox((0.78, 0.62, 0.72), (0, 0.0, 0.48), r=0.025, seg=2))
+    cab = s.rbox((0.78, 0.62, 0.72), (0, 0.0, 0.48), r=0.025, seg=2)
     p.add("Accent", s.rbox((0.8, 0.64, 0.04), (0, 0.0, 0.13), r=0.015, seg=1))
-    for z, hgt in ((0.27, 0.2), (0.49, 0.2), (0.69, 0.16)):
-        p.add("Body", s.rbox((0.7, 0.03, hgt - 0.012), (0, -0.31, z), r=0.008, seg=1))
-        p.add("Accent", s.rbox((0.3, 0.024, 0.02), (0, -0.33, z + hgt * 0.25), r=0.008, seg=1))
+    # three drawers: a front, its box in a pocket cut into the cabinet (5 cm webs between the pockets), a pull
+    for k, (z, hgt) in enumerate(((0.27, 0.2), (0.49, 0.2), (0.69, 0.16))):
+        z0, z1 = z - (hgt - 0.012) / 2 + 0.012, z + (hgt - 0.012) / 2 - 0.012       # the pocket
+        cab = s.boolean(cab, s.rbox((0.66, 0.53, z1 - z0), (0, -0.33 + 0.265, (z0 + z1) / 2), r=0.0, seg=1), "DIFFERENCE")
+        box = s.tray(-0.324, 0.324, -0.3, 0.17, z0 + 0.004, z1 - z0 - 0.012, t=0.012, r=0.0)
+        p.add(f"BodyDrawer{k}", s.rbox((0.7, 0.03, hgt - 0.012), (0, -0.31, z), r=0.008, seg=1), box)
+        p.add(f"AccentPullDrawer{k}", s.rbox((0.3, 0.024, 0.02), (0, -0.33, z + hgt * 0.25), r=0.008, seg=1))
+    s.bevel_edges(cab, 0.003, 1, angle=50)
+    p.add("Body", cab)
     p.add("Accent", s.rbox((0.82, 0.36, 0.035), (0, -0.16, 0.855), r=0.012, seg=2))
     up = s.rbox((0.72, 0.42, 0.56), (0, 0.08, 1.14), r=0.025, seg=2)
     p.add("Body", up)
@@ -867,23 +884,293 @@ def model_hand_sanitizer():
     return export("hand_sanitizer")
 
 
+def _turned(bms, loc, angle):
+    """Shapes built round the origin, turned about z and moved to loc."""
+    for b in bms:
+        s.place(b, loc, (0, 0, angle))
+    return bms
+
+
+def model_clinic_bench():
+    """Clinical lab bench 1.8 x 0.75, the worktop at 0.9: a stack of four drawers on the left, a double-door cupboard
+    on the right and a knee space between them under a thick dark resin top with a raised lip; along the back a
+    service strip with sockets and, on two stout posts, two full-width reagent shelves (jars, a wash bottle, a
+    canister, boxes of gloves and tips). On the top a binocular microscope turned to show its profile (left) and a
+    low benchtop centrifuge (right), a rack of sample tubes between them. The front of the top stays clear in the
+    middle (loot lies there). The back is flush (Blender +y)."""
+    p = Parts()
+    top = 0.9
+    # the worktop: thick, a lip at the back and the sides
+    p.add("Accent", s.rbox((1.8, 0.75, 0.04), (0, 0, top - 0.02), r=0.008, seg=2))
+    p.add("Accent", s.rbox((1.8, 0.03, 0.07), (0, 0.36, top + 0.03), r=0.006, seg=1))
+    for sx in (-1, 1):
+        p.add("Accent", s.rbox((0.025, 0.4, 0.035), (sx * 0.8875, 0.175, top + 0.012), r=0.005, seg=1))
+    # the units: drawers on the left, doors on the right; a recessed toe-kick under each
+    for sx in (-1, 1):
+        p.add("Body", s.rbox((0.56, 0.66, 0.76), (sx * 0.61, 0.025, 0.11 + 0.38), r=0.012, seg=2))
+        p.add("Accent", s.rbox((0.52, 0.54, 0.12), (sx * 0.61, 0.07, 0.06), r=0.006, seg=1))
+    for k in range(4):                                             # four drawer fronts, a bar handle on each
+        z = 0.2 + k * 0.176
+        p.add("Body", s.rbox((0.52, 0.02, 0.16), (-0.61, -0.312, z + 0.07), r=0.006, seg=1))
+        p.add("Trim", s.rbox((0.26, 0.022, 0.016), (-0.61, -0.33, z + 0.115), r=0.005, seg=1))
+    for sd in (-1, 1):                                             # two doors, their handles at the meeting edges
+        p.add("Body", s.rbox((0.255, 0.02, 0.69), (0.61 + sd * 0.1325, -0.312, 0.505), r=0.006, seg=1))
+        p.add("Trim", s.rbox((0.016, 0.022, 0.22), (0.61 + sd * 0.03, -0.33, 0.66), r=0.005, seg=1))
+    p.add("Body", s.rbox((0.72, 0.02, 0.3), (0, 0.33, 0.72), r=0.006, seg=1))   # a rail between the units, high at the back
+    # the service strip and the shelves on their posts
+    p.add("Body", s.rbox((1.72, 0.05, 0.13), (0, 0.345, top + 0.13), r=0.008, seg=1))
+    for x in (-0.55, -0.25, 0.25, 0.55):
+        p.add("Accent", s.rbox((0.07, 0.012, 0.07), (x, 0.318, top + 0.13), r=0.004, seg=1))
+    for sx in (-1, 1):
+        p.add("Body", s.rbox((0.05, 0.06, 0.74), (sx * 0.86, 0.34, top + 0.37), r=0.008, seg=1))
+    shelves = (1.3, 1.52)
+    for z in shelves:
+        p.add("Body", s.rbox((1.76, 0.22, 0.028), (0, 0.262, z), r=0.007, seg=1))
+        p.add("Trim", s.rbox((1.7, 0.008, 0.03), (0, 0.156, z + 0.026), r=0.003, seg=1))
+
+    def jar(x, z, rad, h, role="Trim"):
+        p.add(role, s.lathe([(0, 0), (rad, 0), (rad, h * 0.74), (rad * 0.6, h * 0.86), (rad * 0.6, h * 0.94), (0, h * 0.94)], seg=16, loc=(x, 0.27, z)))
+        p.add("Accent", s.rcyl(rad * 0.68, h * 0.1, (x, 0.27, z + h * 0.95), seg=14, r=0.003, bevel_seg=1))
+
+    def box(x, z, w, h, d=0.14):
+        p.add("Body", s.rbox((w, d, h), (x, 0.27, z + h / 2), r=0.006, seg=1))
+        p.add("Accent", s.rbox((w * 0.5, 0.006, h * 0.4), (x, 0.27 - d / 2 - 0.001, z + h / 2), r=0.002, seg=1))
+
+    z0, z1 = shelves[0] + 0.012, shelves[1] + 0.012
+    jar(-0.7, z0, 0.065, 0.17, "Accent"); jar(-0.52, z0, 0.045, 0.15); box(-0.28, z0, 0.24, 0.09); jar(-0.04, z0, 0.04, 0.13)
+    jar(0.1, z0, 0.04, 0.16); box(0.36, z0, 0.2, 0.13); jar(0.62, z0, 0.065, 0.17, "Accent"); jar(0.77, z0, 0.035, 0.12)
+    box(-0.62, z1, 0.26, 0.1); jar(-0.36, z1, 0.05, 0.18); jar(-0.2, z1, 0.05, 0.14, "Accent"); box(0.12, z1, 0.3, 0.08, 0.16)
+    jar(0.72, z1, 0.06, 0.17)
+    # a wash bottle: its bent spout
+    wx = 0.5
+    p.add("Body", s.lathe([(0, 0), (0.04, 0), (0.04, 0.11), (0.018, 0.14), (0.018, 0.155), (0, 0.155)], seg=14, loc=(wx, 0.27, z1)))
+    p.add("Trim", s.tube([(wx, 0.27, z1 + 0.15), (wx, 0.27, z1 + 0.185), (wx - 0.02, 0.27, z1 + 0.195), (wx - 0.07, 0.27, z1 + 0.17)], 0.005, smooth=True, segments_per=6))
+    # the rack of sample tubes
+    p.add("Body", s.rbox((0.3, 0.1, 0.07), (0.02, 0.22, top + 0.033), r=0.008, seg=1))
+    for i in range(7):
+        x = -0.1 + i * 0.04
+        p.add("Trim", s.rcyl(0.011, 0.1, (x, 0.22, top + 0.085), seg=8, r=0.003, bevel_seg=1))
+        p.add("Accent", s.rcyl(0.013, 0.016, (x, 0.22, top + 0.141), seg=8, r=0.003, bevel_seg=1))
+    # the microscope (its front along -y here, then turned): a heavy foot, a C-arm, the stage with the light under it,
+    # the nosepiece with three objectives, a binocular head leaning to the user, a focus knob each side
+    m = []
+    roles = []
+
+    def mic(role, *bms):
+        for b in bms:
+            m.append(b); roles.append(role)
+
+    mic("Accent", s.rbox((0.2, 0.27, 0.045), (0, 0, 0.022), r=0.014, seg=2))
+    mic("Body", s.loft([(0.0, 0.055, 0.06, 3, 0, 0.085), (0.1, 0.05, 0.05, 3, 0, 0.1), (0.2, 0.05, 0.05, 3, 0, 0.095),
+                        (0.27, 0.055, 0.07, 3, 0, 0.05), (0.3, 0.055, 0.075, 3, 0, 0.02)], seg=16, round_caps=0.012, loc=(0, 0, 0.04)))
+    mic("Accent", s.rbox((0.17, 0.17, 0.016), (0, -0.02, 0.165), r=0.004, seg=1))
+    mic("Trim", s.rcyl(0.035, 0.03, (0, -0.02, 0.06), seg=14, r=0.004, bevel_seg=1))
+    mic("Trim", s.rcyl(0.038, 0.03, (0, -0.02, 0.29), seg=14, r=0.004, bevel_seg=1))
+    for a in (-1, 0, 1):
+        mic("Trim", s.rcyl(0.012, 0.06 - abs(a) * 0.012, (a * 0.024, -0.02 - (1 - abs(a)) * 0.014, 0.245 + abs(a) * 0.006), seg=10, r=0.002, bevel_seg=1))
+    mic("Body", s.rbox((0.13, 0.12, 0.075), (0, -0.005, 0.345), r=0.02, seg=2, rot=(math.radians(-20), 0, 0)))
+    lean = math.radians(-40)
+    for sx in (-1, 1):
+        mic("Body", s.rcyl(0.02, 0.1, (sx * 0.034, -0.085, 0.395), seg=12, r=0.003, bevel_seg=1, rot=(lean, 0, 0)))
+        mic("Accent", s.rcyl(0.025, 0.03, (sx * 0.034, -0.122, 0.44), seg=12, r=0.005, bevel_seg=1, rot=(lean, 0, 0)))
+        mic("Accent", s.rcyl(0.03, 0.035, (sx * 0.07, 0.085, 0.12), axis="X", seg=14, r=0.005, bevel_seg=1))
+    _turned(m, (-0.63, 0.14, top), math.radians(-50))
+    for role, b in zip(roles, m):
+        p.add(role, b)
+    # the centrifuge: low and wide, a flat lid with a round port, the hinge at the back, a sloped fascia with its display
+    cx, cy = 0.66, 0.17
+    p.add("Body", s.rbox((0.42, 0.36, 0.2), (cx, cy, top + 0.1), r=0.03, seg=2))
+    p.add("Accent", s.rbox((0.4, 0.3, 0.04), (cx, cy + 0.025, top + 0.21), r=0.014, seg=2))
+    p.add("Trim", s.rcyl(0.07, 0.014, (cx, cy + 0.03, top + 0.233), seg=20, r=0.003, bevel_seg=1))
+    p.add("Body", s.rbox((0.3, 0.05, 0.05), (cx, cy + 0.165, top + 0.2), r=0.015, seg=2))
+    p.add("Accent", s.rbox((0.4, 0.05, 0.09), (cx, cy - 0.165, top + 0.135), r=0.008, seg=1, rot=(math.radians(25), 0, 0)))
+    p.add("Eye", s.rbox((0.15, 0.012, 0.05), (cx - 0.09, cy - 0.185, top + 0.142), r=0.004, seg=1, rot=(math.radians(25), 0, 0)))
+    p.add("Trim", s.rcyl(0.02, 0.02, (cx + 0.1, cy - 0.19, top + 0.14), axis="Y", seg=12, r=0.004, bevel_seg=1, rot=(math.radians(25), 0, 0)))
+    p.finish()
+    return export("clinic_bench")
+
+
+def model_med_fridge():
+    """Medical refrigerator 0.7 x 0.68 x 2.0 on four castor feet: a white cabinet, a tall control header with a big
+    temperature readout, a lock and an alarm beacon on top; a door with a broad frame round its window, a long bar
+    handle on standoffs; behind the glass one high shelf of boxes and vial trays (the floor below them is where loot stands). Roles here: Trim is the glass, Accent
+    the dark metal and plastic, Eye the readout. The door opens (2026-12-04 play: it looked like storage and did not):
+    BodyDoorR0, hinged on the fridge's own right (Blender −X, away from the handle), its glass and handle riding on it."""
+    p = Parts()
+    w, d, h = 0.7, 0.66, 1.95
+    z0 = 0.09
+    case = s.rbox((w, d - 0.04, h - z0), (0, 0.02, z0 + (h - z0) / 2), r=0.02, seg=2)
+    hole = s.rbox((w - 0.1, d - 0.1, 1.45), (0, -0.05, 0.915), r=0.01, seg=1)  # floor at the door's bottom
+    case = s.boolean(case, hole, "DIFFERENCE")
+    s.bevel_edges(case, 0.004, 1, angle=50)
+    p.add("Body", case)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.add("Accent", s.rcyl(0.035, 0.1, (sx * 0.27, 0.02 + sy * 0.23, 0.05), seg=12, r=0.006, bevel_seg=1))
+    p.add("Accent", s.grille((0, -0.293, 0.155), 0.5, 0.07, n=5, axis="-Y"))
+    # the header: readout, lock, two keys; the beacon on top
+    zh = h - 0.15
+    p.add("Accent", s.rbox((w - 0.06, 0.016, 0.22), (0, -0.292, zh), r=0.01, seg=1))
+    p.add("Eye", s.rbox((0.26, 0.01, 0.1), (-0.13, -0.302, zh), r=0.006, seg=1))
+    p.add("Body", s.rcyl(0.02, 0.014, (0.14, -0.3, zh + 0.03), axis="Y", seg=12, r=0.003, bevel_seg=1),
+          s.rbox((0.05, 0.012, 0.025), (0.23, -0.3, zh + 0.03), r=0.004, seg=1),
+          s.rbox((0.05, 0.012, 0.025), (0.23, -0.3, zh - 0.03), r=0.004, seg=1),
+          s.rbox((0.05, 0.012, 0.025), (0.14, -0.3, zh - 0.03), r=0.004, seg=1))
+    p.add("Accent", s.rcyl(0.04, 0.02, (0.2, 0.05, h + 0.008), seg=14, r=0.004, bevel_seg=1))
+    p.add("Eye", s.lathe([(0, 0), (0.032, 0), (0.032, 0.03), (0.02, 0.05), (0, 0.055)], seg=14, loc=(0.2, 0.05, h + 0.015)))
+    # one shelf high up and what stands on it: below it is the compartment floor where stored loot stands on end in the
+    # middle (StorageMath.LootPose stands it from the door's bottom: up to the shovel, 1.105 m, so 0.19 to 1.30)
+    for k, z in enumerate((1.34,)):
+        p.add("Accent", s.rbox((w - 0.11, d - 0.16, 0.012), (0, -0.01, z), r=0.003, seg=1))
+        for i in range(3):
+            x = -0.19 + i * 0.19
+            kind = (i + k) % 3
+            if kind == 0:
+                p.add("Body", s.rbox((0.15, 0.2, 0.11), (x, -0.05, z + 0.062), r=0.008, seg=1))
+                p.add("Accent", s.rbox((0.152, 0.03, 0.03), (x, -0.138, z + 0.07), r=0.004, seg=1))
+            elif kind == 1:
+                p.add("Accent", s.rbox((0.16, 0.24, 0.035), (x, -0.05, z + 0.024), r=0.006, seg=1))
+                for j in range(3):
+                    for mm in range(4):
+                        p.add("Body", s.rcyl(0.014, 0.07, (x - 0.045 + j * 0.045, -0.135 + mm * 0.055, z + 0.07), seg=8, r=0.003, bevel_seg=1))
+            else:
+                p.add("Body", s.rbox((0.13, 0.13, 0.19), (x, -0.01, z + 0.102), r=0.01, seg=1))
+                p.add("Body", s.rbox((0.13, 0.1, 0.1), (x, -0.14, z + 0.057), r=0.008, seg=1))
+    # the door: a broad frame round the window, the glass, the handle on its standoffs
+    yd = -0.313
+    door = s.rbox((w - 0.02, 0.045, 1.5), (0, yd, 0.93), r=0.012, seg=2)
+    window = s.rbox((w - 0.18, 0.2, 1.32), (0, yd, 0.93), r=0.045, seg=3, vertical_only=False)
+    door = s.boolean(door, window, "DIFFERENCE")
+    s.bevel_edges(door, 0.004, 1, angle=50)
+    p.add("BodyDoorR0", door)
+    p.add("TrimGlassDoor0", s.rbox((w - 0.14, 0.012, 1.36), (0, yd, 0.93), r=0.002, seg=1))
+    hx = w / 2 - 0.05
+    p.add("AccentHandleDoor0", s.rbox((0.026, 0.026, 0.62), (hx, yd - 0.06, 1.0), r=0.008, seg=2),
+          s.rbox((0.024, 0.06, 0.03), (hx, yd - 0.04, 1.27), r=0.005, seg=1),
+          s.rbox((0.024, 0.06, 0.03), (hx, yd - 0.04, 0.73), r=0.005, seg=1))
+    recentre(p)
+    p.finish()
+    return export("med_fridge")
+
+
+def model_med_workstation():
+    """A hospital's computer: a workstation on wheels, 0.6 x 0.68 x 1.5 — not an office desk. A chunky moulded base with
+    the battery in it (a charge strip glows on its nose) on four big hooded castors, a broad two-stage column with a
+    collar, one deep moulded head (two locked medication drawers in its face, the keyboard on a tray pulled out of it, a
+    work mat on top) with a push rail wrapped round its back, a monitor with a thick bezel on a stout arm (a patient's
+    chart: a header, rows, a pane, bars — Eye), a wire basket with a sharps bin on the column's front, a hand scanner
+    in its cradle and a pump bottle on the top. The nurse stands at -Y. The medication drawers open (BodyDrawer0 lower,
+    1 upper, Items.Storage: a shallow box in a pocket cut into the head; AccentPullDrawer{n} and the lock TrimLockDrawer{n}
+    ride on drawer n). The keyboard and a mouse on the mat are spots (LooseGamekeyboard0, LooseMouse0: Items.PropSpots),
+    not geometry the cart keeps."""
+    p = Parts()
+    # the base: one moulded wedge, the battery's hump at its back, big castors under hoods
+    p.add("Body", s.rbox((0.5, 0.56, 0.1), (0, 0.02, 0.15), r=0.04, seg=3, taper=(0.8, 0.86)))
+    p.add("Body", s.rbox((0.32, 0.2, 0.1), (0, 0.17, 0.235), r=0.03, seg=3, taper=(0.86, 0.8)))
+    p.add("Eye", s.rbox((0.16, 0.022, 0.008), (0, -0.19, 0.2), r=0.003, seg=1))
+    p.add("Accent", s.rbox((0.42, 0.012, 0.03), (0, -0.262, 0.125), r=0.005, seg=1))            # the kick strip
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = sx * 0.21, 0.02 + sy * 0.23
+            hcaster(p, x, y, 0.1, r=0.055, w=0.04)
+            p.add("Body", s.rbox((0.1, 0.15, 0.05), (x, y, 0.125), r=0.022, seg=2))
+    # the column: a broad outer stage, the collar, the inner stage up into the head
+    p.add("Body", s.rbox((0.17, 0.12, 0.5), (0, 0.08, 0.47), r=0.04, seg=3, vertical_only=True))
+    p.add("Accent", s.rbox((0.19, 0.14, 0.045), (0, 0.08, 0.73), r=0.04, seg=2))
+    p.add("Trim", s.rbox((0.125, 0.085, 0.22), (0, 0.08, 0.84), r=0.03, seg=2, vertical_only=True))
+    p.add("Accent", s.rbox((0.014, 0.06, 0.02), (0.1, 0.05, 0.735), r=0.005, seg=1))             # the height lever
+    # the head: one deep moulded unit
+    top = 1.06
+    head = s.rbox((0.58, 0.46, 0.15), (0, 0.04, top - 0.075), r=0.04, seg=3, taper=(0.97, 0.97))
+    p.add("Accent", s.rbox((0.44, 0.3, 0.008), (0, 0.02, top + 0.002), r=0.012, seg=1))          # the work mat
+    yf = -0.19                                                                                    # its face
+    for k in range(2):                                                                            # (k 0: the lower one)
+        z = top - 0.09 + k * 0.05
+        head = s.boolean(head, s.rbox((0.41, 0.23, 0.032), (0, yf - 0.02 + 0.115, z), r=0.0, seg=1), "DIFFERENCE")   # its pocket
+        box = s.tray(-0.2, 0.2, yf, yf + 0.19, z - 0.013, 0.026, t=0.006, r=0.0)
+        p.add(f"BodyDrawer{k}", s.rbox((0.44, 0.012, 0.042), (0, yf - 0.004, z), r=0.005, seg=1), box)
+        p.add(f"AccentPullDrawer{k}", s.rbox((0.14, 0.016, 0.012), (-0.07, yf - 0.014, z + 0.006), r=0.004, seg=1))
+        p.add(f"TrimLockDrawer{k}", s.rcyl(0.008, 0.012, (0.17, yf - 0.012, z), axis="Y", seg=10, r=0.002, bevel_seg=1))
+    s.bevel_edges(head, 0.002, 1, angle=50)
+    p.add("Body", head)
+    # a mouse on the mat, right of the middle (keyboard.py's mouse body, on its own: a spot)
+    p.add("LooseMouse0", s.loft([(0.0, 0.029, 0.054, 2.6), (0.012, 0.031, 0.056, 2.5), (0.026, 0.027, 0.047, 2.3, 0, 0.004),
+                                 (0.034, 0.016, 0.03, 2.2, 0, 0.008), (0.0365, 0.0, 0.0, 2, 0, 0.01)], seg=24,
+                                loc=(0.15, -0.06, top + 0.005)))
+    # the keyboard's tray out of the head's foot, a lip at its front
+    tz = top - 0.132
+    p.add("Body", s.rbox((0.5, 0.26, 0.028), (0, -0.26, tz), r=0.012, seg=2))
+    p.add("Body", s.rbox((0.5, 0.016, 0.02), (0, -0.382, tz + 0.016), r=0.006, seg=1))
+    keyboard.add("LooseGamekeyboard0", (0, -0.28, tz + 0.014), light=True, mouse=0.0)          # a spot (Items.PropSpots)
+    # the push rail round the back, on four posts
+    rz = top + 0.07
+    p.add("Trim", s.tube([(-0.31, -0.08, rz), (-0.31, 0.2, rz), (-0.24, 0.3, rz), (0.24, 0.3, rz), (0.31, 0.2, rz), (0.31, -0.08, rz)], 0.015, smooth=False))
+    for x, y in ((-0.3, -0.06), (0.3, -0.06), (-0.22, 0.27), (0.22, 0.27)):
+        p.add("Trim", rod((x * 0.95, y * 0.93, top - 0.03), (x * 1.02, y * 1.05, rz), 0.011, seg=8))
+    # the monitor: a stout post from the head's back, a knuckle, a thick bezel round an inset screen, tipped back
+    p.add("Trim", s.rbox((0.085, 0.06, 0.24), (0, 0.2, top + 0.11), r=0.02, seg=2, vertical_only=True))
+    p.add("Accent", s.rcyl(0.04, 0.1, (0, 0.2, top + 0.24), axis="X", seg=16, r=0.008, bevel_seg=1))
+    p.add("Trim", s.rbox((0.07, 0.12, 0.05), (0, 0.16, top + 0.27), r=0.012, seg=2, rot=(math.radians(18), 0, 0)))
+    mz, my, tilt = top + 0.3, 0.1, math.radians(-8)
+
+    def on_head(x, ly, lz, w, d, h, r=0.002):
+        """A box in the monitor's own frame: ly from its middle towards its back, lz up its tipped face."""
+        yy, zz = ly * math.cos(tilt) - lz * math.sin(tilt), ly * math.sin(tilt) + lz * math.cos(tilt)
+        return s.rbox((w, d, h), (x, my + yy, mz + zz), r=r, seg=1, rot=(tilt, 0, 0))
+    mw, mh = 0.42, 0.27
+    p.add("Accent", s.rbox((mw, 0.04, mh), (0, my, mz), r=0.014, seg=3, rot=(tilt, 0, 0)))
+    p.add("Accent", on_head(0, 0.03, -0.01, 0.2, 0.03, 0.14, r=0.012))                            # the hump at its back
+    for sz in (-1, 1):
+        p.add("Body", on_head(0, -0.024, sz * (mh / 2 - 0.011), mw, 0.014, 0.024, r=0.005))       # the bezel: light, as the cart
+    for sx in (-1, 1):
+        p.add("Body", on_head(sx * (mw / 2 - 0.011), -0.024, 0, 0.024, 0.014, mh, r=0.005))
+
+    def lit(x, lz, w, h):
+        return on_head(x, -0.0215, lz, w, 0.004, h, r=0.0015)
+    p.add("Eye", lit(0, 0.092, 0.35, 0.026))                                                      # the header: the patient's name
+    for k in range(4):                                                                             # the chart's rows, a tick box each
+        p.add("Eye", lit(-0.06, 0.05 - k * 0.032, 0.2, 0.012), lit(-0.172, 0.05 - k * 0.032, 0.013, 0.013))
+    p.add("Eye", lit(0.118, 0.035, 0.11, 0.06))                                                   # a picture's pane
+    for k, h in enumerate((0.016, 0.03, 0.022, 0.038, 0.026)):                                    # a small chart of bars under it
+        p.add("Eye", lit(0.072 + k * 0.023, -0.07 + h / 2, 0.013, h))
+    p.add("Eye", lit(-0.085, -0.095, 0.18, 0.018))                                                # the bar of buttons
+    # the wire basket on the column's front, the sharps bin in it
+    p.add("Trim", s.rbox((0.06, 0.05, 0.04), (0, 0.0, 0.56), r=0.008, seg=1))
+    p.add("Trim", hollow_box((0.36, 0.2, 0.16), (0, -0.09, 0.56), 0.007))
+    p.add("Accent", s.rbox((0.15, 0.14, 0.2), (-0.08, -0.09, 0.6), r=0.02, seg=2, taper=(0.88, 0.88)))
+    p.add("Body", s.rbox((0.14, 0.13, 0.025), (-0.08, -0.09, 0.712), r=0.01, seg=1))
+    # on the top: the hand scanner in its cradle, the pump bottle
+    p.add("Trim", s.rbox((0.07, 0.07, 0.03), (0.21, 0.13, top + 0.015), r=0.01, seg=1))
+    p.add("Accent", s.rbox((0.036, 0.046, 0.11), (0.21, 0.13, top + 0.07), r=0.012, seg=2))
+    p.add("Accent", s.rbox((0.06, 0.1, 0.05), (0.21, 0.1, top + 0.14), r=0.016, seg=2, rot=(math.radians(-25), 0, 0)))
+    p.add("Eye", s.rbox((0.04, 0.006, 0.022), (0.21, 0.05, top + 0.118), r=0.003, seg=1, rot=(math.radians(-25), 0, 0)))
+    p.add("Body", s.rcyl(0.036, 0.13, (-0.21, 0.14, top + 0.065), seg=14, r=0.01, bevel_seg=2))
+    p.add("Accent", s.rcyl(0.014, 0.04, (-0.21, 0.14, top + 0.148), seg=10, r=0.003, bevel_seg=1))
+    p.add("Accent", s.rbox((0.016, 0.06, 0.012), (-0.21, 0.115, top + 0.17), r=0.004, seg=1))
+    p.finish()
+    return export("med_workstation")
+
+
 MODELS = {
     "bed_headwall": model_bed_headwall,
     "bed_curtain": model_bed_curtain,
-    "nurse_station": model_nurse_station,
-    "gurney": model_gurney,
+    # "nurse_station": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
+    # "gurney": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
     "medication_cart": model_medication_cart,
     "linen_cart": model_linen_cart,
-    "surgical_table": model_surgical_table,
-    "surgical_lights": model_surgical_lights,
+    # "surgical_table": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
+    # "surgical_lights": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
     "anesthesia_machine": model_anesthesia_machine,
     "instrument_table": model_instrument_table,
     "scrub_sink": model_scrub_sink,
-    "xray_machine": model_xray_machine,
-    "ct_scanner": model_ct_scanner,
-    "waiting_seats": model_waiting_seats,
+    # "xray_machine": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
+    # "ct_scanner": now Tools/Blender/game_room.py (a designed model, skill designed-model)
+    # "waiting_seats": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
     "vitals_monitor": model_vitals_monitor,
     "hand_sanitizer": model_hand_sanitizer,
+    # "clinic_bench": now Tools/Blender/misc_designed.py (a designed model, skill designed-model)
+    "med_fridge": model_med_fridge,
+    "med_workstation": model_med_workstation,
 }
 
 

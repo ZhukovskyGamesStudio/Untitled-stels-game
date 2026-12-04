@@ -1,7 +1,8 @@
 """The leaves and the hardware of the hinged doors (prefabs Level/WoodDoor, WoodDoubleDoor, NarrowDoor, ShopDoor,
 FlatDoor, EntranceDoor, ClinicDoor, ClinicSwingDoor; AssetBuilder.BuildHingedDoor, DoorRules).
 
-Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/doors.py -- Assets/_Game/Art/Models
+Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/doors.py -- Assets/_Game/Art/Models [a,b]
+      (SHAPEBAKE=wood_leaf,steel_leaf bakes their own maps with them — shapebake.py)
 Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet.png <root>/Level/wood_leaf.fbx --floor
 
 Writes <root>/Level/<name>.fbx. Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up.
@@ -30,6 +31,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshfix  # noqa: E402
+import shapebake  # noqa: E402
 import shapes as s  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -92,6 +94,12 @@ def panes(x0, x1, z0, z1, t, nx, nz, bar=0.022):
     return glass, bars
 
 
+def screws(points, y, r=0.0035, h=0.0009):
+    """Countersunk screw heads for the bake only (shapebake.detail): at (x, z) on both faces of a plate whose faces are
+    at y = -y and +y."""
+    return shapebake.rivets([(x, -y, z) for x, z in points], "-Y", r=r, h=h) + shapebake.rivets([(x, y, z) for x, z in points], "Y", r=r, h=h)
+
+
 # --------------------------------------------------------------------------- wooden leaves
 
 def model_wood_leaf(glass=False):
@@ -138,7 +146,9 @@ def model_steel_leaf():
     body[0] = s.boolean(body[0], louvre)
     for side in (-1, 1):
         acc += s.grille((0, side * (t / 2 + 0.002), 0.36), 0.46, 0.32, n=6, bar=0.018, proud=0.012, axis="-Y" if side < 0 else "Y")
-    acc.append(s.rbox((0.43, t - 0.004, 0.29), (0, 0, 0.36), r=0.002, seg=1))   # the back of the louvre: a dark plate inside
+    # the back of the louvre: a dark plate inside (BodyDark: the builder paints it DoorShadow — on the hardware's
+    # steel it read as a bright sheet behind the slats)
+    dark = [s.rbox((0.43, t - 0.004, 0.29), (0, 0, 0.36), r=0.002, seg=1)]
     # the wired-glass vision slot, a steel bezel round it on both faces
     slot = s.rbox((0.18, t * 3, 0.42), (0, 0, 1.55), r=0.0, seg=1)
     body[0] = s.boolean(body[0], slot)
@@ -149,8 +159,11 @@ def model_steel_leaf():
         s.bevel_edges(bez, 0.003, seg=1, angle=50)
         acc.append(bez)
     s.part("Body", body)
+    s.part("BodyDark", dark)
     s.part("Accent", acc)
     s.part("Eye", eye)
+    shapebake.detail("steel_leaf", screws([(x, 1.55 + dz) for x in (-0.1075, 0.1075) for dz in (-0.2275, 0.2275)], 0.025 + 0.004 + 0.007),
+                     waves=0.0004)
     export("steel_leaf")
 
 
@@ -174,6 +187,8 @@ def model_entrance_leaf():
     acc = [s.rbox((W - 0.08, t + 0.03, 0.16), (0, 0, 0.1), r=0.006, seg=2)]
     s.part("Body", body)
     s.part("Accent", acc)
+    shapebake.detail("entrance_leaf", screws([(x, z) for x in (-0.33, 0.0, 0.33) for z in (0.045, 0.155)], (t + 0.03) / 2),
+                     waves=0.0004)
     export("entrance_leaf")
 
 
@@ -197,6 +212,8 @@ def model_clinic_leaf():
     s.part("Body", body)
     s.part("Accent", acc)
     s.part("Eye", eye)
+    kick = screws([(x, z) for x in (-0.35, 0.0, 0.35) for z in (0.055, 0.305)], (t + 0.006) / 2)
+    shapebake.detail("clinic_leaf", kick + screws([(x, 0.72) for x in (-0.355, 0.355)], (t + 0.004) / 2))
     export("clinic_leaf")
 
 
@@ -218,6 +235,8 @@ def model_clinic_swing_leaf():
     s.part("Body", body)
     s.part("Accent", acc)
     s.part("Eye", eye)
+    kick = screws([(x, z) for x in (-0.35, 0.0, 0.35) for z in (0.045, 0.355)], (t + 0.006) / 2)
+    shapebake.detail("clinic_swing_leaf", kick + screws([(x, 0.9) for x in (-0.355, 0.355)], (t + 0.004) / 2))
     export("clinic_swing_leaf")
 
 

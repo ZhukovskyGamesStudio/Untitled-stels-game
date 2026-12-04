@@ -221,6 +221,38 @@ namespace Stealth.Player
             return FindSpotIn(held.Shape, occupied, out x, out y, out rot);
         }
 
+        /// <summary>
+        /// Whether a thing from outside the backpack (the floor, the car's bed, the team stash) can go to this place: a free one,
+        /// or the hand whatever it holds — the held thing makes way (<see cref="PlaceTaken"/>).
+        /// </summary>
+        public bool CanTake(int shape, int rot, int x, int y) =>
+            x == HandX ? ItemCatalog.Holdable(shape) : CanPlace(shape, rot, x, y);
+
+        /// <summary>
+        /// Puts a thing taken from outside at its place. Into a busy hand: the held one goes to the first free spot of the
+        /// backpack or the belt; with none, it is <paramref name="evicted"/> — the caller leaves it where the taken one was.
+        /// </summary>
+        bool PlaceTaken(byte shape, byte color, byte x, byte y, byte rot, out InventoryEntry? evicted)
+        {
+            evicted = null;
+            if (!CanTake(shape, rot, x, y)) return false;
+            int hand = x == HandX ? HandIndex() : -1;
+            if (hand >= 0)
+            {
+                var held = m_Items[hand];
+                m_Items.RemoveAt(hand);
+                if (FindSpotIn(held.Shape, Occupied(), out var hx, out var hy, out var hr))
+                {
+                    held.X = hx; held.Y = hy; held.Rot = hr;
+                    m_Items.Add(held);
+                }
+                else evicted = held;
+            }
+            m_Items.Add(new InventoryEntry { Shape = shape, Color = color, X = x, Y = y, Rot = rot });
+            Changed();
+            return true;
+        }
+
         // ------------------------------------------------------------------ requests (owner → server)
 
         public void RequestSwapHand(int index) => Link.RequestSwapHand(index);
@@ -241,10 +273,36 @@ namespace Stealth.Player
             var game = GameManager.Instance;
             var car = Vehicles.Car.Active;
             if (game == null || car == null || !CanAct || game.Phase is not (RunPhase.Sewer or RunPhase.Playing)) return;
-            if ((car.transform.position - transform.position).magnitude > CarReach || !CanPlace(item.Shape, rot, x, y)) return;
+            if ((car.transform.position - transform.position).magnitude > CarReach || !CanTake(item.Shape, rot, x, y)) return;
             if (!game.Cargo.Remove(item)) return; // taken by somebody else meanwhile
-            m_Items.Add(new InventoryEntry { Shape = item.Shape, Color = item.Color, X = x, Y = y, Rot = rot });
-            Changed();
+            PlaceTaken(item.Shape, item.Color, x, y, rot, out var evicted);
+            if (evicted is { } held) game.Cargo.Add(held.Shape, held.Color, item.X, item.Z, item.Yaw);
+        }
+
+        /// <summary>A worker's bed's thing (the robot by its net id) into a cell of the backpack.</summary>
+        public void RequestTakeRobotCargo(Enemies.RobotController robot, byte x, byte y, byte rot)
+        {
+            if (robot != null) Link.RequestTakeRobotCargo(robot.NetId, x, y, rot);
+        }
+
+        /// <summary>
+        /// Server: the thing in a worker's bed straight into this cell — it lies there like on a shelf, no hack and no
+        /// holding E; the worker drives on and finds out later (<see cref="Enemies.RobotController.HandOverCargoServer"/>).
+        /// </summary>
+        public void TakeRobotCargoServer(ulong robotNetId, byte x, byte y, byte rot)
+        {
+            var game = GameManager.Instance;
+            if (game == null || !CanAct) return;
+            Enemies.RobotController robot = null;
+            foreach (var r in Enemies.RobotController.Robots)
+                if (r != null && r.NetId == robotNetId) { robot = r; break; }
+            if (robot == null || !robot.GivesCargo) return;
+            if ((robot.CargoPoint - transform.position).magnitude > ReachDistance + 1.5f) return;
+            var (shape, _) = Enemies.Detector.DecodeCargo(robot.Cargo);
+            if (!CanTake(shape, rot, x, y)) return;
+            if (!robot.HandOverCargoServer(out shape, out byte color)) return;
+            PlaceTaken(shape, color, x, y, rot, out var evicted);
+            if (evicted is { } held) game.SpawnItemServer(held.Shape, held.Color, transform.position + transform.forward * 0.4f, transform.eulerAngles.y);
         }
 
         /// <summary>How far from the car's middle its bed and hopper are within reach.</summary>
@@ -263,6 +321,26 @@ namespace Stealth.Player
         public void RequestDeposit(int index)
         {
             Link.RequestDeposit(index);
+        }
+
+        /// <summary>Owner: a cassette dragged onto the car's radio.</summary>
+        public void RequestCassette(int index)
+        {
+            Link.RequestCassette(index);
+        }
+
+        /// <summary>Server: the radio takes a cassette of this backpack (GameManager.InsertCassetteServer checks the radio and the car).</summary>
+        public void CassetteServer(int index) => GameManager.Instance?.InsertCassetteServer(GetComponent<PlayerController>(), index);
+
+        /// <summary>Server: the cassette at <paramref name="index"/> leaves the backpack for the radio (false: not a cassette, or not now).</summary>
+        public bool TakeCassetteServer(int index, out int song)
+        {
+            song = -1;
+            if (index < 0 || index >= m_Items.Count || !CanAct || Locked(index) || m_Items[index].Shape != ItemCatalog.Cassette) return false;
+            song = Mathf.Clamp(m_Items[index].Color, 0, ItemCatalog.CassetteSongs - 1);
+            m_Items.RemoveAt(index);
+            Changed();
+            return true;
         }
 
         public void RequestStash(int index, byte x, byte y, byte rot)
@@ -330,10 +408,11 @@ namespace Stealth.Player
             if (!ServerReach.Within(transform.position, item.transform.position, ReachDistance)) return;
             // a belt bag is put on (its belt's grid appears), wherever it was dropped in the backpack
             if (item.Shape == ItemCatalog.BeltBag && !HasBelt) { x = WornX; y = 0; rot = 0; }
-            if (!CanPlace(item.Shape, rot, x, y)) return;
-            m_Items.Add(new InventoryEntry { Shape = item.Shape, Color = item.Color, X = x, Y = y, Rot = rot });
-            Changed();
+            if (!PlaceTaken(item.Shape, item.Color, x, y, rot, out var evicted)) return;
+            var at = item.transform.position;
+            float yaw = item.transform.eulerAngles.y;
             Session.Despawn(item.gameObject);
+            if (evicted is { } held) GameManager.Instance?.SpawnItemServer(held.Shape, held.Color, at, yaw);
             GameManager.Instance?.NoteServer(GetComponent<PlayerController>(), StatKind.Pickups);
         }
 
@@ -537,10 +616,12 @@ namespace Stealth.Player
 
         public void UnstashServer(InventoryEntry from, byte x, byte y, byte rot)
         {
-            if (!AtHatch(out var stash) || stash.IndexOf(from) < 0 || !CanPlace(from.Shape, rot, x, y)) return;
+            if (!AtHatch(out var stash) || stash.IndexOf(from) < 0 || !CanTake(from.Shape, rot, x, y)) return;
             stash.Take(from);
-            m_Items.Add(new InventoryEntry { Shape = from.Shape, Color = from.Color, X = x, Y = y, Rot = rot });
-            Changed();
+            PlaceTaken(from.Shape, from.Color, x, y, rot, out var evicted);
+            if (evicted is not { } held) return;
+            if (stash.AddAll(new[] { held }, out _) == 0) // (no room for its shape there either: at the feet)
+                GameManager.Instance?.SpawnItemServer(held.Shape, held.Color, transform.position + transform.forward * 0.6f + Vector3.up * 0.3f, 0f);
         }
 
         public void StashMoveServer(InventoryEntry from, byte x, byte y, byte rot)
@@ -655,28 +736,6 @@ namespace Stealth.Player
             m_Items.RemoveAt(i);
             Changed();
             return true;
-        }
-
-        /// <summary>Server: the workbench turns groups of one colour into diamonds (<see cref="Crafting"/>). Returns how many were made.</summary>
-        public int CraftServer(GadgetSettings settings)
-        {
-            var recipes = Crafting.Plan(m_Items, settings);
-            if (recipes.Count == 0) return 0;
-            var used = new HashSet<int>();
-            foreach (var r in recipes) used.UnionWith(r.Items);
-            var kept = new List<InventoryEntry>();
-            for (int i = 0; i < m_Items.Count; i++) if (!used.Contains(i)) kept.Add(m_Items[i]);
-            m_Items.Clear();
-            m_Items.AddRange(kept);
-            int made = 0;
-            foreach (var r in recipes)
-            {
-                if (!FindSpot(ItemCatalog.Diamond, out var x, out var y, out var rot)) break; // one cell: it fits where its parts were
-                m_Items.Add(new InventoryEntry { Shape = ItemCatalog.Diamond, Color = (byte)r.Color, X = x, Y = y, Rot = rot });
-                made++;
-            }
-            Changed();
-            return made;
         }
 
         public void ClearServer()

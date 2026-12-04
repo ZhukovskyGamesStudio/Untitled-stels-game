@@ -25,16 +25,19 @@ namespace Stealth.Level
 
         /// <summary>The soft look of the ceiling lamps in the current style (<see cref="Configs.StyleWorld.CeilingGlow"/>): 0 none. Visual only.</summary>
         public static float CeilingGlow;
+        /// <summary>The ceiling lamps gather their light under them in the current style (<see cref="Configs.StyleWorld.LampPool"/>): 0 an even room. Visual only.</summary>
+        public static float LampPool;
 
         /// <summary>
-        /// How bright this one light looks on this peer, × the style's scale (1: as set). Visual only, like
-        /// <see cref="VisualScale"/>: a fuel finder dims its flash in its own holder's eyes (<see cref="Items.FinderBlink"/>).
+        /// How much of this light is shown to the eye (1: all of it), on top of the style's scale: a lamp a hand's breadth from
+        /// the camera (the fuel finder's) would burn the picture out. Visual only: robots read the whole light.
         /// </summary>
-        [System.NonSerialized] public float LookScale = 1f;
+        [System.NonSerialized] public float VisualShare = 1f;
 
         Light m_Light;
         float m_Raw = -1f;      // the intensity the game set (lamp logic, flicker, alarm)
         float m_Shown = -1f;    // what we wrote into the light for the eye
+        float m_Scale = -1f;    // the scale it was written with
 
         public Light Light => m_Light != null ? m_Light : m_Light = GetComponent<Light>();
 
@@ -43,7 +46,7 @@ namespace Stealth.Level
         {
             All.Remove(this);
             if (m_Raw >= 0f && Light != null) Light.intensity = m_Raw; // leave the light as the game set it
-            m_Raw = m_Shown = -1f;
+            m_Raw = m_Shown = m_Scale = -1f;
         }
 
         /// <summary>The intensity the game set, without the visual scale of the style.</summary>
@@ -62,8 +65,12 @@ namespace Stealth.Level
             if (!Application.isPlaying) return;
             var l = Light;
             if (l == null) return;
-            m_Raw = LightMath.RawIntensity(l.intensity, m_Raw, m_Shown);
-            m_Shown = m_Raw * VisualScale * LookScale;
+            float now = l.intensity, scale = VisualScale * VisualShare;
+            // (nothing wrote to the light and the scale is the same: nothing to do — most lamps, most frames)
+            if (m_Raw >= 0f && scale == m_Scale && Mathf.Abs(now - m_Shown) < 1e-4f) return;
+            m_Raw = LightMath.RawIntensity(now, m_Raw, m_Shown);
+            m_Scale = scale;
+            m_Shown = m_Raw * scale;
             l.intensity = m_Shown;
         }
 

@@ -150,6 +150,68 @@ namespace Stealth.EditorTools
                 foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
                 return root;
             });
+            // a building's place in the camp of survivors (CampStand, M4 of Docs/Metaprogression.md; the buildings' own models
+            // come later): two of the sewer's crates side by side as a counter, a paper notice tilted up on it — «?» until the
+            // building is built, its name after
+            var campStand = Prefab($"{SewerKit}/CampStand.prefab", () =>
+            {
+                var root = new GameObject("CampStand");
+                var stand = root.AddComponent<CampStand>();
+                foreach (float side in new[] { -0.33f, 0.33f })
+                {
+                    var box = KitPiece("sewer_crate", false);
+                    box.name = "Crate";
+                    box.transform.SetParent(root.transform, false);
+                    box.transform.localPosition = new Vector3(side, 0f, 0f);
+                    var c = box.AddComponent<BoxCollider>();
+                    c.center = new Vector3(0f, 0.3f, 0f);
+                    c.size = new Vector3(0.62f, 0.6f, 0.62f);
+                }
+                var face = new GameObject("Notice", typeof(RectTransform));
+                face.transform.SetParent(root.transform, false);
+                var canvas = face.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                face.AddComponent<UnityEngine.UI.CanvasScaler>().dynamicPixelsPerUnit = 4f;
+                var rt = (RectTransform)face.transform;
+                rt.sizeDelta = new Vector2(560f, 300f);
+                rt.localScale = Vector3.one * 0.002f; // 1.1 x 0.6 m
+                rt.localPosition = new Vector3(0f, 0.92f, 0.05f);
+                rt.localRotation = Quaternion.Euler(12f, 180f, 0f); // propped up on the counter, its face to the road (+Z), leaning back
+                Card(rt, UiPalette.Paper);
+                Tape(rt, TopCenter, new Vector2(0, -4), 120, 3f);
+                var text = Ink(R(rt, "Title", Center, Center, new Vector2(0, 22), new Vector2(520f, 190f)), "?", 110, TextAnchor.MiddleCenter, Face.Hand);
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 30;
+                text.resizeTextMaxSize = 110;
+                text.raycastTarget = false;
+                stand.Title = text;
+                // under the «?» of a building not built yet: what builds it («Исследуйте 1 дом»)
+                var goal = Ink(R(rt, "Goal", Center, Center, new Vector2(0, -100), new Vector2(520f, 80f)), "", 46, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Pen);
+                goal.resizeTextForBestFit = true;
+                goal.resizeTextMinSize = 26;
+                goal.resizeTextMaxSize = 46;
+                goal.raycastTarget = false;
+                stand.Goal = goal;
+                SetLayerRecursive(face, LevelMetrics.WorldTextLayer);
+                return root;
+            });
+            var campKit = BuildCampKit();
+            var stallPrefab = Prefab($"{SewerKit}/Stall.prefab", () => BuildSewerStall(campKit.Person)).GetComponent<SewerStallView>();
+            var courierPrefab = Prefab($"{SewerKit}/Courier.prefab", () =>
+            {
+                // the reactor's courier (M11): the use point on the root, the person (a capsule and its head's turn) under it, hidden until it waits
+                var root = new GameObject("Courier");
+                var courier = root.AddComponent<ReactorCourier>();
+                var body = new GameObject("Body");
+                body.transform.SetParent(root.transform, false);
+                var capsule = body.AddComponent<CapsuleCollider>();
+                capsule.center = new Vector3(0f, 0.85f, 0f);
+                capsule.radius = 0.3f;
+                capsule.height = 1.7f;
+                courier.Body = body.AddComponent<Resident>();
+                body.SetActive(false);
+                return root;
+            }).GetComponent<ReactorCourier>();
             var sewer = Prefab($"{LevelPrefabs}/Sewer.prefab", () =>
             {
                 var root = new GameObject("Sewer");
@@ -178,6 +240,10 @@ namespace Stealth.EditorTools
                 loc.Flooding = flood;
                 loc.SignPrefab = sign;
                 loc.SignStandPrefab = stand;
+                loc.CampStandPrefab = campStand.GetComponent<CampStand>();
+                loc.Camp = campKit;
+                loc.StallPrefab = stallPrefab;
+                loc.CourierPrefab = courierPrefab;
                 return root;
             });
 
@@ -465,7 +531,7 @@ namespace Stealth.EditorTools
             Mat("Car", "CarSpot", new Color(1f, 0.85f, 0.5f), new Color(2.5f, 2.1f, 1.2f));
             Mat("Car", "CarDome", new Color(1f, 0.9f, 0.7f), new Color(2.2f, 1.9f, 1.35f)); // the cab's dome light: a real lamp
             // Dark tinted glass that only darkens what is behind it: a pale glass lit by the style's ambient added its own light,
-            // and underground the ink lines (which fade where nothing is lit, _StyDark) came back behind it — the cab looked
+            // and underground (once: the storybook's ink lines) the glass came back lighter than the dark behind it — the cab looked
             // clearer through the window than through the open door. No sky reflections either (nothing to reflect down there).
             var glass = Mat("Car", "CarGlass", new Color(0.04f, 0.05f, 0.06f, 0.4f), smoothness: 0.95f);
             Translucent(glass);
@@ -541,12 +607,59 @@ namespace Stealth.EditorTools
             ("Body", new Color(0.18f, 0.3f, 0.24f), 0.45f, false), ("Accent", new Color(0.7f, 0.5f, 0.3f), 0.3f, false),
             ("AccentBoard", new Color(0.75f, 0.74f, 0.7f), 0.2f, false), ("Trim", new Color(0.65f, 0.67f, 0.7f), 0.7f, false),
             ("TrimHandle", new Color(0.8f, 0.15f, 0.1f), 0.5f, false), ("EyeLamp", new Color(1f, 0.85f, 0.6f), 0.5f, true),
+            ("TrimChrome", new Color(0.85f, 0.87f, 0.9f), 0.92f, false), ("Hazard", new Color(0.95f, 0.75f, 0.1f), 0.4f, false),
+            ("Dark", new Color(0.08f, 0.08f, 0.09f), 0.35f, false), ("EyeBeacon", new Color(1f, 0.5f, 0.1f), 0.6f, true),
+            ("AccentWindow", new Color(0.12f, 0.1f, 0.09f), 0.9f, false), ("EyeRadio", new Color(0.35f, 1f, 0.45f), 0.7f, true),
+            ("BluePaint", new Color(0.15f, 0.3f, 0.58f), 0.45f, false),
         };
 
         /// <summary>
         /// The workbench at the cab's end of the bed (Tools/Blender/car_bench.py, modelled in the car's frame): its model on
         /// the car's body (it sways with it), the place E opens it (<see cref="CarWorkbench"/>) at its top.
         /// </summary>
+        /// <summary>
+        /// A shelf of the trunk upgrade (Vehicles.CarShelf on its level's holder): E opens its grid, its things lie on its
+        /// board — the grid's corner on the board's top (read off the board's mesh: its length along the bed, its middle across
+        /// clear of the lip on its inner edge), a piece per cell under it.
+        /// </summary>
+        static void BuildCarShelf(GameObject holder, int number, Transform body)
+        {
+            var board = holder.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f => f.name.Contains($"Shelf{number + 1}_Board"));
+            if (board == null || board.sharedMesh == null) { Debug.LogWarning($"[Builder] car shelf {number + 1}: no board"); return; }
+            // the board's box in the body's space (its holder is hidden: no renderer bounds)
+            var mb = board.sharedMesh.bounds;
+            Vector3 lo = Vector3.positiveInfinity, hi = Vector3.negativeInfinity;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                var p = body.InverseTransformPoint(board.transform.TransformPoint(corner));
+                lo = Vector3.Min(lo, p);
+                hi = Vector3.Max(hi, p);
+            }
+            bool alongZ = hi.z - lo.z >= hi.x - lo.x;
+            // across: toward the bed's wall (away from the middle), where the lip is not
+            var across = alongZ ? new Vector3(Mathf.Sign((lo.x + hi.x) * 0.5f), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign((lo.z + hi.z) * 0.5f));
+            var top = new Vector3((lo.x + hi.x) * 0.5f, lo.y + 0.025f, (lo.z + hi.z) * 0.5f) + across * 0.009f; // (board 25 mm thick; the lip 18 mm)
+            var turn = Quaternion.LookRotation(across, Vector3.up); // +Z across to the wall, +X along the board
+            var grid = Stealth.Vehicles.CarShelves.GridSize;
+            var corner0 = top - turn * Vector3.right * (grid.x / 2f) + turn * Vector3.forward * (grid.y / 2f); // rows run −Z from here
+            var bed = Child(holder.transform, "ShelfBoard").transform;
+            bed.SetPositionAndRotation(body.TransformPoint(corner0), body.rotation * turn);
+            var pieces = new System.Collections.Generic.List<MeshFilter>();
+            for (int i = 0; i < Stealth.Vehicles.CarShelves.Columns * Stealth.Vehicles.CarShelves.Rows; i++)
+            {
+                var piece = new GameObject($"Piece{i}");
+                piece.transform.SetParent(bed, false);
+                pieces.Add(piece.AddComponent<MeshFilter>());
+                piece.AddComponent<MeshRenderer>().enabled = false;
+            }
+            var shelf = holder.AddComponent<Stealth.Vehicles.CarShelf>();
+            shelf.Number = number;
+            shelf.Board = bed;
+            shelf.Pieces = pieces.ToArray();
+            shelf.Visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>(DataDir + "/ItemVisuals.asset");
+        }
+
         static void BuildCarBench(Transform root, Transform body)
         {
             if (AssetDatabase.FindAssets("car_workbench t:Model", new[] { ModelsDir }).Length > 0)
@@ -566,6 +679,127 @@ namespace Stealth.EditorTools
             }
             else Debug.LogWarning("[Builder] car_workbench.fbx missing: run Tools/Blender/car_bench.py");
             Child(root, "BenchUse", CarBenchTop).AddComponent<CarWorkbench>();
+        }
+
+        /// <summary>
+        /// Linus asleep in the trunk, in the car's frame: where the real one sleeps (StorageBot.TrunkSpot: the bed's
+        /// tailgate end + (0.45, 0.02, 0.4)), facing the tailgate.
+        /// </summary>
+        static readonly Vector3 KennelMuleAt = new(0.45f, 0.88f, -1.95f);
+
+        /// <summary>
+        /// The car's upgrades as they look (Tools/Blender/car_upgrades.py, modelled in the car's frame like the bench): the
+        /// engine's shredder levels, the trunk's three shelves and the kennel on the car's body, the teleport's panic button on
+        /// the pickup's own model (it moves to the other side with the steering wheel: CarLook.Mirror), and Linus curled up
+        /// asleep in the trunk, all shown by <see cref="CarUpgradeLook"/> from the replicated levels.
+        /// </summary>
+        static void BuildCarUpgrades(Transform root, Transform body, Transform pickup)
+        {
+            var look = root.gameObject.AddComponent<CarUpgradeLook>();
+            GameObject Part(string file, Transform parent)
+            {
+                if (AssetDatabase.FindAssets($"{file} t:Model", new[] { ModelsDir }).Length == 0)
+                {
+                    Debug.LogWarning($"[Builder] {file}.fbx missing: run Tools/Blender/car_upgrades.py");
+                    return null;
+                }
+                var model = Model(file);
+                model.transform.SetParent(parent, false);
+                foreach (var (part, color, smooth, glow) in CarBenchLooks)
+                    Mat("Props", $"CarBench_{part}", color, glow ? color * 1.4f : (Color?)null, smoothness: smooth);
+                foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = r.gameObject.name;
+                    string part = CarBenchLooks.Where(x => n.StartsWith(x.part)).OrderByDescending(x => x.part.Length).Select(x => x.part).FirstOrDefault() ?? "Body";
+                    r.sharedMaterial = M($"CarBench_{part}");
+                    if (n.StartsWith("Eye")) r.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+                return model;
+            }
+            // a holder per level: the level's objects (named …<tag>1…, …<tag>2…, …<tag>3…) under it, hidden
+            GameObject[] Levels(GameObject model, string tag)
+            {
+                var levels = new GameObject[3];
+                var parts = model.GetComponentsInChildren<MeshRenderer>(true).Select(r => r.transform).ToArray();
+                for (int i = 0; i < 3; i++)
+                {
+                    var holder = new GameObject($"{tag}{i + 1}").transform;
+                    holder.SetParent(model.transform, false);
+                    foreach (var t in parts.Where(t => t.name.Contains($"{tag}{i + 1}"))) t.SetParent(holder, true);
+                    holder.gameObject.SetActive(false);
+                    levels[i] = holder.gameObject;
+                }
+                return levels;
+            }
+            var shelves = Part("car_shelves", body);
+            if (shelves != null)
+            {
+                shelves.name = "Shelves";
+                look.Shelves = Levels(shelves, "Shelf");
+                for (int k = 0; k < look.Shelves.Length; k++) BuildCarShelf(look.Shelves[k], k, body);
+            }
+            var shredder = Part("car_shredder", body);
+            if (shredder != null)
+            {
+                shredder.name = "ShredderLevels";
+                look.Shredder = Levels(shredder, "Engine");
+            }
+            var car = root.GetComponent<Car>();
+            var panic = Part("car_panic", pickup);
+            if (panic != null)
+            {
+                panic.name = "PanicButton";
+                // pressed by looking at its red mushroom (E from a front seat: CarPanicButton)
+                var dome = panic.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("TrimHandle"));
+                var press = new GameObject("Press");
+                press.transform.SetParent(panic.transform, false);
+                press.transform.position = dome != null ? dome.bounds.center : panic.transform.position;
+                press.AddComponent<CarPanicButton>().Car = car;
+                panic.SetActive(false);
+                look.PanicButton = panic;
+            }
+            var radio = Part("car_radio", body);
+            if (radio != null)
+            {
+                radio.name = "Radio";
+                // its songs from the dash (CarRadio), the front a cassette is let go on (a trigger: nothing bumps into it)
+                var all = radio.GetComponentsInChildren<MeshRenderer>(true).Select(r => r.bounds).ToArray();
+                var b = all.Length > 0 ? all[0] : new Bounds(radio.transform.position, Vector3.one * 0.2f);
+                foreach (var x in all) b.Encapsulate(x);
+                var slot = radio.AddComponent<BoxCollider>();
+                slot.isTrigger = true;
+                slot.center = radio.transform.InverseTransformPoint(b.center);
+                slot.size = b.size + new Vector3(0.04f, 0.04f, 0.04f);
+                var source = radio.AddComponent<AudioSource>();
+                source.playOnAwake = false;
+                source.loop = true;
+                source.spatialBlend = 1f;
+                var player = radio.AddComponent<CarRadio>();
+                player.Source = source;
+                player.Slot = slot;
+                radio.SetActive(false);
+                look.Radio = radio;
+            }
+            // the front doors from inside: E at the door gets one out (E anywhere else does not)
+            for (int seat = 0; seat < 2; seat++)
+            {
+                var door = Child(root, $"Door{seat}").AddComponent<CarDoor>();
+                door.Car = car;
+                door.Seat = seat;
+            }
+            // Linus asleep in the trunk: curled up (a still pose, no animator), his own size and pack, where the real one sleeps
+            var mule = RaccoonModel(out var muleAnimator, out _);
+            var curl = AssetDatabase.LoadAllAssetsAtPath(RaccoonFbx).OfType<AnimationClip>().FirstOrDefault(c => c.name == "Curl");
+            if (curl != null) curl.SampleAnimation(muleAnimator.gameObject, 0f);
+            Object.DestroyImmediate(muleAnimator);
+            mule.name = "KennelMule";
+            mule.transform.SetParent(body, false);
+            mule.transform.SetLocalPositionAndRotation(KennelMuleAt, Quaternion.Euler(0f, 180f, 0f) * mule.transform.localRotation);
+            foreach (var c in mule.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            mule.AddComponent<Stealth.Game.StorageBotSounds>().Asleep = true; // (it snores)
+            mule.SetActive(false);
+            look.KennelMule = mule;
         }
 
         static GameObject BuildCar(CargoPiece piece)
@@ -620,6 +854,7 @@ namespace Stealth.EditorTools
             shredder.Chips = ShredderChips(hopper.transform);
             car.Bed = Child(root.transform, "Bed", new Vector3(0f, 0.86f, -2.35f)).transform;
             BuildCarBench(root.transform, body.transform);
+            BuildCarUpgrades(root.transform, body.transform, model.transform);
             car.CargoRoot = Child(root.transform, "Cargo").transform;
 
             // solid: the chassis with the bed walls and the cab; the hull (for the walls ahead) is not a collider of its own

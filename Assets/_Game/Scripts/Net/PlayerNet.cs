@@ -25,17 +25,38 @@ namespace Stealth.Net
         /// <summary>The double espresso's end (server time) and the gear's flags (PlayerController.GearFlags: the hammer's tired arms).</summary>
         readonly NetworkVariable<double> m_Ram = new();
         readonly NetworkVariable<byte> m_GearFlags = new();
+        /// <summary>Knocked out and held (PlayerController.Captive): where, by which robot, at which spot.</summary>
+        readonly NetworkVariable<byte> m_Captive = new();
+        readonly NetworkVariable<ulong> m_Captor = new();
+        readonly NetworkVariable<Vector3> m_CaptiveSpot = new();
+        /// <summary>Ailments (PlayerController.Ailments): a net, a stun's end, the muddled head and its end (server time).</summary>
+        readonly NetworkVariable<bool> m_Netted = new();
+        readonly NetworkVariable<double> m_StunUntil = new();
+        readonly NetworkVariable<byte> m_Muddle = new();
+        readonly NetworkVariable<double> m_MuddleUntil = new();
         readonly NetworkVariable<bool> m_Crouching = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<sbyte> m_LookPitch = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>The head's turn off the held body (the ladder, a seat), degrees (PlayerController.LookYaw).</summary>
+        readonly NetworkVariable<sbyte> m_LookYaw = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<byte> m_Gas = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>The owner's camera in the body's space and its field of view (PlayerController.ViewOffset/ViewTurn/ViewFov): a knocked-out teammate looks through it.</summary>
+        readonly NetworkVariable<Vector3> m_ViewOffset = new(new Vector3(0f, 1.6f, 0f), NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        readonly NetworkVariable<Quaternion> m_ViewTurn = new(Quaternion.identity, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        readonly NetworkVariable<ushort> m_ViewFov = new(700, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         /// <summary>What the body is busy with (PlayerController.Pose: a ladder, a terminal, work with the hands) — the rigged human's take.</summary>
         readonly NetworkVariable<byte> m_Pose = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // the safe whose dial the player turns and where it stands (PlayerController.DialPacked): everyone sees the dial turn
+        readonly NetworkVariable<int> m_Dial = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        // the vault panel the player works and its face (PlayerController.ConsolePacked): everyone sees its toggles, lamps, keys and knob
+        readonly NetworkVariable<int> m_Console = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>The person from the character editor (PlayerController.Look, HumanLookRules.Save): purely visual, the owner's word.</summary>
+        readonly NetworkVariable<FixedString128Bytes> m_Look = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<FixedString32Bytes> m_Name = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<FixedString64Bytes> m_Identity = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
         PlayerController m_Player;
         NetworkTransform m_Transform;
-        string m_PushedName, m_PushedIdentity;
+        string m_PushedName, m_PushedIdentity, m_PushedLook;
 
         void Awake()
         {
@@ -55,14 +76,32 @@ namespace Stealth.Net
             m_Loadout.OnValueChanged += (_, _) => Pull();
             m_Ram.OnValueChanged += (_, _) => Pull();
             m_GearFlags.OnValueChanged += (_, _) => Pull();
+            m_Captive.OnValueChanged += (_, _) => Pull();
+            m_Captor.OnValueChanged += (_, _) => Pull();
+            m_CaptiveSpot.OnValueChanged += (_, _) => Pull();
+            m_Netted.OnValueChanged += (_, _) => Pull();
+            m_StunUntil.OnValueChanged += (_, _) => Pull();
+            m_Muddle.OnValueChanged += (_, _) => Pull();
+            m_MuddleUntil.OnValueChanged += (_, _) => Pull();
             m_Crouching.OnValueChanged += (_, _) => Pull();
             m_LookPitch.OnValueChanged += (_, _) => Pull();
+            m_LookYaw.OnValueChanged += (_, _) => Pull();
             m_Pose.OnValueChanged += (_, _) => Pull();
+            m_Dial.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyDial(now); };
+            m_Console.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyConsole(now); };
             m_Name.OnValueChanged += (_, _) => Pull();
+            m_Look.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyLook(now.ToString()); };
             m_Identity.OnValueChanged += (_, now) => m_Player.ApplyIdentity(now.ToString());
             m_Gas.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyGas(now); };
+            m_ViewOffset.OnValueChanged += (_, _) => PullView();
+            m_ViewTurn.OnValueChanged += (_, _) => PullView();
+            m_ViewFov.OnValueChanged += (_, _) => PullView();
+            PullView();
             PushState();
             if (!IsOwner) m_Player.ApplyIdentity(m_Identity.Value.ToString());
+            if (!IsOwner) m_Player.ApplyLook(m_Look.Value.ToString());
+            if (!IsOwner) m_Player.ApplyDial(m_Dial.Value);
+            if (!IsOwner) m_Player.ApplyConsole(m_Console.Value);
             Pull();
         }
 
@@ -86,12 +125,28 @@ namespace Stealth.Net
                 NetSync.Set(m_Loadout, m_Player.LoadoutPacked);
                 NetSync.Set(m_Ram, m_Player.RamUntil);
                 NetSync.Set(m_GearFlags, m_Player.GearFlags);
+                NetSync.Set(m_Captive, (byte)m_Player.Captive);
+                NetSync.Set(m_Captor, m_Player.CaptorId);
+                NetSync.Set(m_CaptiveSpot, m_Player.CaptiveSpot);
+                NetSync.Set(m_Netted, m_Player.Netted);
+                NetSync.Set(m_StunUntil, m_Player.StunnedUntil);
+                NetSync.Set(m_Muddle, (byte)m_Player.Muddled);
+                NetSync.Set(m_MuddleUntil, m_Player.MuddledUntil);
             }
             if (!IsOwner) return;
             NetSync.Set(m_Crouching, m_Player.Crouching);
             NetSync.Set(m_LookPitch, m_Player.LookPitch);
+            NetSync.Set(m_LookYaw, m_Player.LookYaw);
             NetSync.Set(m_Pose, (byte)m_Player.Pose);
+            NetSync.Set(m_Dial, m_Player.DialPacked);
+            NetSync.Set(m_Console, m_Player.ConsolePacked);
+            if (m_PushedLook != m_Player.LookSaved)
+            {
+                m_PushedLook = m_Player.LookSaved;
+                m_Look.Value = new FixedString128Bytes(m_PushedLook);
+            }
             NetSync.Set(m_Gas, (byte)Mathf.RoundToInt(Mathf.Clamp01(m_Player.GasShare) * 255f));
+            PushView();
             if (m_PushedIdentity != m_Player.Identity)
             {
                 m_PushedIdentity = m_Player.Identity;
@@ -102,14 +157,34 @@ namespace Stealth.Net
             m_Name.Value = new FixedString32Bytes(m_PushedName);
         }
 
+        /// <summary>
+        /// Owner: the camera, when it moved more than the eye can tell (a millimetre, a tenth of a degree) — standing still
+        /// sends nothing; walking, the bob goes out every tick.
+        /// </summary>
+        void PushView()
+        {
+            var offset = m_Player.ViewOffset;
+            var turn = m_Player.ViewTurn;
+            if ((offset - m_ViewOffset.Value).sqrMagnitude > 1e-6f) m_ViewOffset.Value = offset;
+            if (Quaternion.Angle(turn, m_ViewTurn.Value) > 0.1f) m_ViewTurn.Value = turn;
+            NetSync.Set(m_ViewFov, (ushort)Mathf.Clamp(Mathf.RoundToInt(m_Player.ViewFov * 10f), 10, 1790)); // tenths of a degree
+        }
+
+        void PullView()
+        {
+            if (!IsOwner) m_Player.ApplyView(m_ViewOffset.Value, m_ViewTurn.Value, m_ViewFov.Value * 0.1f);
+        }
+
         void Pull()
         {
             if (!IsServer)
             {
                 m_Player.ApplyServerState(m_Hp.Value, m_Downed.Value, m_InHatch.Value, m_Hatch.Value, m_Flashlight.Value);
                 m_Player.ApplyGear(m_Coffee.Value, m_Loadout.Value, m_Ram.Value, m_GearFlags.Value);
+                m_Player.ApplyCaptivity((CaptiveKind)m_Captive.Value, m_Captor.Value, m_CaptiveSpot.Value);
+                m_Player.ApplyAilments(m_Netted.Value, m_StunUntil.Value, (Muddle)m_Muddle.Value, m_MuddleUntil.Value);
             }
-            if (!IsOwner) m_Player.ApplyOwnerState(m_Crouching.Value, m_LookPitch.Value, m_Name.Value.ToString(), (BodyPose)m_Pose.Value);
+            if (!IsOwner) m_Player.ApplyOwnerState(m_Crouching.Value, m_LookPitch.Value, m_Name.Value.ToString(), (BodyPose)m_Pose.Value, m_LookYaw.Value);
         }
 
         // ------------------------------------------------------------------ IPlayerLink
@@ -128,9 +203,18 @@ namespace Stealth.Net
         public void SendGasKnockout() => GasKnockoutRpc();
         public void SendRevive(PlayerController target) => ReviveRpc(target.GetComponent<NetworkObject>());
         public void SendGetUp() => GetUpRpc();
+        public void SendBuilt(int seed) => BuiltRpc(seed);
+
+        [Rpc(SendTo.Server)]
+        void BuiltRpc(int seed) => m_Player.OnBuiltReport(seed);
 
         [Rpc(SendTo.Server)]
         void GetUpRpc() => m_Player.OnGetUpRequest();
+
+        public void SendStruggle() => StruggleRpc();
+
+        [Rpc(SendTo.Server)]
+        void StruggleRpc() => m_Player.OnStruggleRequest();
         public void SendHack(Detector target) => HackRpc(target.GetComponent<NetworkObject>());
         public void SendRemoteHack(Detector target, int terminal) => RemoteHackRpc(target.GetComponent<NetworkObject>(), terminal);
 
@@ -161,7 +245,7 @@ namespace Stealth.Net
 
         [Rpc(SendTo.Server)]
         void UseHandRpc() => m_Player.UseHandServer();
-        public void SendCheat(Cheat cheat, bool on) => CheatRpc((byte)cheat, on);
+        public void SendCheat(Cheat cheat, int arg) => CheatRpc((byte)cheat, arg);
         public void SendUse(Stealth.Level.UseKind kind, int index) => UseRpc((byte)kind, index);
         public void SendGadget() => GadgetRpc();
         public void SendBot(byte command) => BotRpc(command);
@@ -182,7 +266,7 @@ namespace Stealth.Net
             m_Player.TerminalServer(terminal, hasSteered && steered.TryGet(out var obj) ? obj.GetComponent<Detector>() : null, yaw);
 
         [Rpc(SendTo.Server)]
-        void CheatRpc(byte cheat, bool on) => m_Player.CheatServer((Cheat)cheat, on);
+        void CheatRpc(byte cheat, int arg) => m_Player.CheatServer((Cheat)cheat, arg);
 
         [Rpc(SendTo.Server)]
         void HatchRpc(bool hide) => m_Player.OnHatchRequest(hide);

@@ -8,6 +8,10 @@ namespace Stealth.UI
     public struct PromptContext
     {
         public bool Downed, MenuOpen, CursorMode, Cracking;
+        /// <summary>Caught in a drone's net: E tears out of it.</summary>
+        public bool Netted;
+        /// <summary>0..1 of tearing out of the net (held E).</summary>
+        public float StruggleProgress;
         public int Hp;
         public bool CanGetUp;
         /// <summary>Knocked out and looking through a teammate's eyes.</summary>
@@ -18,10 +22,14 @@ namespace Stealth.UI
         public bool CanHack;
         /// <summary>The hack target is a robot and no keyboard is in the hand: E only searches it (what it carries falls off).</summary>
         public bool SearchOnly;
+        /// <summary>The robot under the crosshair is a worker with something in its bed: E takes it.</summary>
+        public bool TakeCargo;
         /// <summary>The upgraded screwdriver: E at the device in reach takes it apart (not a hack).</summary>
         public bool Unscrew;
+        /// <summary>The robot or sensor looked at is hacked only with the keyboard in the hand, and it is not there.</summary>
+        public bool NeedsKeyboard;
         public float HackProgress;
-        public bool Playing, NearHatch;
+        public bool Playing;
         /// <summary>The hatch in reach is the exit (the way down), not the entry.</summary>
         public bool NearExit;
         /// <summary>At a stash (a hatch of the house) or at the car.</summary>
@@ -29,6 +37,8 @@ namespace Stealth.UI
         public bool InHatch;
         /// <summary>A locked door in reach and how far its hack is (0..1).</summary>
         public bool LockedDoor;
+        /// <summary>Its lock is the robots' electronic unit (hacked, not picked).</summary>
+        public bool LockedByUnit;
         public float DoorProgress;
         /// <summary>A closed safe in reach.</summary>
         public bool SafeNear;
@@ -49,7 +59,6 @@ namespace Stealth.UI
         public float UseProgress;
         /// <summary>Sitting in the car: at the wheel / as a passenger.</summary>
         public bool Driving, Passenger;
-        public bool HasStun;
         /// <summary>What the hand key does now (the item in the hand slot), null if nothing.</summary>
         public string HandUse;
         /// <summary>A world item under the crosshair (it can be taken).</summary>
@@ -58,6 +67,39 @@ namespace Stealth.UI
     }
 
     /// <summary>The glyph in the middle of the screen: a dot, or what the thing in front of you is for.</summary>
+    /// <summary>Small rules of the HUD (pure).</summary>
+    public static class HudRules
+    {
+        /// <summary>The colour of a danger zone on the HUD and the map: green, yellow, red.</summary>
+        public static Color ZoneColor(Level.DangerZone zone) => zone switch
+        {
+            Level.DangerZone.Red => UiPalette.Stamp,
+            Level.DangerZone.Yellow => UiPalette.MarkYellow,
+            _ => UiPalette.MarkGreen,
+        };
+    }
+
+    /// <summary>What a knocked-out player reads on the screen (pure): where they are held.</summary>
+    public static class DownedRules
+    {
+        /// <summary>
+        /// The text for a held player; alone in the run, a prison, cocoon or lair does not say "wait for your team" — nobody is
+        /// coming: one comes round there by oneself (<see cref="Player.CaptiveRules.SoloRescueAfter"/>), while rescues last.
+        /// </summary>
+        public static string Key(Player.CaptiveKind kind, bool solo) =>
+            solo && kind is Player.CaptiveKind.Prison or Player.CaptiveKind.Cocoon or Player.CaptiveKind.Lair ? Key(kind) + ".solo" : Key(kind);
+
+        public static string Key(Player.CaptiveKind kind) => kind switch
+        {
+            Player.CaptiveKind.Carried => "hud.carried",
+            Player.CaptiveKind.Prison => "hud.prison",
+            Player.CaptiveKind.Cocoon => "hud.cocoon",
+            Player.CaptiveKind.Ward => "hud.ward",
+            Player.CaptiveKind.Lair => "hud.lair",
+            _ => "hud.out_cold",
+        };
+    }
+
     public enum ReticleIcon { Dot, Hand, Lock, Key, Hack, Revive, Heal, Search, Seat, Fuel, Terminal, Craft, Lever, Safe, Crate, Door, Vent }
 
     /// <summary>The reticle this frame: hidden (hands out, lying, in a menu), its glyph, dimmed when it can't be used now, the hold progress.</summary>
@@ -118,6 +160,31 @@ namespace Stealth.UI
         public bool Done;
     }
 
+    /// <summary>
+    /// The house card's fuel bar: its full length is the dearest way on, the fill is the fuel collected, and a tick stands at
+    /// what each way on costs (the ways from the next fork; ways of one price share a tick) — the team sees every checkpoint,
+    /// not only the one it is after.
+    /// </summary>
+    public static class FuelBarRules
+    {
+        /// <summary>The fill (0…1) and the ticks: where (0…1 along the bar), reached already, the way the team is after.</summary>
+        public static float Marks(int collected, IReadOnlyList<int> costs, int needed, List<(float at, bool reached, bool target)> ticks)
+        {
+            ticks.Clear();
+            int full = needed;
+            foreach (int c in costs) full = Mathf.Max(full, c);
+            if (full <= 0) return 1f;
+            foreach (int c in costs)
+            {
+                if (c <= 0) continue;
+                bool seen = false;
+                foreach (var t in ticks) seen |= Mathf.Approximately(t.at, c / (float)full);
+                if (!seen) ticks.Add((c / (float)full, collected >= c, c == needed));
+            }
+            return Mathf.Clamp01(collected / (float)full);
+        }
+    }
+
     /// <summary>When the screen stays black while a location is set up (pure, unit tested).</summary>
     public static class LoadingRules
     {
@@ -166,12 +233,28 @@ namespace Stealth.UI
         };
 
         /// <summary>
-        /// The task list in the top left corner, in order (pure): in a house — find the exit first, then the house's main
-        /// job; in the sewer — open the way for the car, fuel it, then choose a tunnel. Each line with whether it is done.
+        /// The camp chief's errand line (<see cref="Game.MetaRules.ErrandKey"/>): «Исследовать район 0/1» — the camp's counter
+        /// (no further than the target) out of the target; null for no errand.
         /// </summary>
-        public static List<(string text, bool done)> Tasks(bool sewer, bool exitSeen, in ObjectiveState job, bool gateOpen, bool fueled)
+        public static string Errand(int building, int have, int target)
+        {
+            if (building < 0 || building >= Game.MetaProgress.BuildingCount || target <= 0) return null;
+            return Loc.F(Game.MetaRules.ErrandKey((Game.CampBuilding)building), Mathf.Min(have, target), target);
+        }
+
+        /// <summary>
+        /// The task list in the top left corner, in order (pure): in a house — find the exit first, then the house's main
+        /// job; in the sewer — open the way for the car, fuel it, then choose a tunnel; in the run's first sewer (no gate, the
+        /// first drive free: <paramref name="runStart"/>) only choose a tunnel. Each line with whether it is done.
+        /// </summary>
+        public static List<(string text, bool done)> Tasks(bool sewer, bool exitSeen, in ObjectiveState job, bool gateOpen, bool fueled, bool runStart = false)
         {
             var list = new List<(string, bool)>();
+            if (sewer && runStart)
+            {
+                list.Add((Loc.T("hud.task.tunnel"), false));
+                return list;
+            }
             if (sewer)
             {
                 list.Add((Loc.T("hud.task.gate"), gateOpen));
@@ -193,7 +276,11 @@ namespace Stealth.UI
         {
             if (c.MenuOpen || c.CursorMode || c.Downed || c.Cracking || c.AtTerminal || c.InHatch) return Reticle.Hidden;
             if (c.Driving || c.Passenger) return new Reticle(ReticleIcon.Dot);
+            // in a net: E tears out of it whatever is under the crosshair - the ring fills while it is held
+            if (c.Netted) return new Reticle(ReticleIcon.Hand, true, c.StruggleProgress);
             if (c.CanRevive) return new Reticle(ReticleIcon.Revive, true, c.ReviveProgress);
+            if (c.CanHack && c.NeedsKeyboard && !c.Unscrew) return new Reticle(ReticleIcon.Hack, false); // dim: not with these hands
+            if (c.CanHack && c.TakeCargo) return new Reticle(ReticleIcon.Hand, true, c.HackProgress);
             if (c.CanHack) return new Reticle(c.Unscrew ? ReticleIcon.Vent : c.SearchOnly ? ReticleIcon.Search : ReticleIcon.Hack, true, c.HackProgress);
             if (c.LockedDoor) return new Reticle(ReticleIcon.Lock, true, c.DoorProgress);
             if (c.SafeNear) return new Reticle(ReticleIcon.Safe);
@@ -206,25 +293,36 @@ namespace Stealth.UI
 
         public static ReticleIcon IconOf(Level.UseKind kind) => kind switch
         {
-            Level.UseKind.Crate => ReticleIcon.Crate,
+            Level.UseKind.Crate or Level.UseKind.Mimic => ReticleIcon.Crate, // (a mimic passes for a crate)
             Level.UseKind.MedTable => ReticleIcon.Heal,
             Level.UseKind.Workbench => ReticleIcon.Craft,
+            Level.UseKind.CampStand => ReticleIcon.Hand, // (the camp's HR tent, its storehouse: pick a class, a start item)
+            Level.UseKind.Stall => ReticleIcon.Hand,     // (a sewer stall: a blueprint, a trade)
+            Level.UseKind.Courier => ReticleIcon.Hand,   // (the reactor's courier: hand it the part)
+            Level.UseKind.Chief => ReticleIcon.Hand,     // (the camp's chief: talk, take his errand)
             Level.UseKind.CarBench => ReticleIcon.Craft,
+            Level.UseKind.CarShelf => ReticleIcon.Crate, // (a place to keep things, like a crate)
             Level.UseKind.KeyDoor => ReticleIcon.Key,
             Level.UseKind.GateLever => ReticleIcon.Lever,
             Level.UseKind.CarSeat => ReticleIcon.Seat,
+            Level.UseKind.CarPanic => ReticleIcon.Hand,
+            Level.UseKind.NameSign => ReticleIcon.Hand, // (a showroom sign: E copies its name)
             Level.UseKind.CarHopper => ReticleIcon.Fuel,
             Level.UseKind.CarCargo => ReticleIcon.Hand,
             Level.UseKind.VaultConsole => ReticleIcon.Terminal,
             Level.UseKind.Cage => ReticleIcon.Key,
             Level.UseKind.HandDryer => ReticleIcon.Hand,
             Level.UseKind.LightSwitch => ReticleIcon.Hand,
+            Level.UseKind.ExitButton => ReticleIcon.Hand,
+            Level.UseKind.PetBot => ReticleIcon.Hand,
             Level.UseKind.LiftCall or Level.UseKind.LiftFloor => ReticleIcon.Hand,
+            Level.UseKind.SafeKey => ReticleIcon.Hand, // (a key of a code safe's keypad: pressed like a lift's button)
             Level.UseKind.VentGrille => ReticleIcon.Vent,
             Level.UseKind.VaultDoor => ReticleIcon.Lever,
             Level.UseKind.VentGrate => ReticleIcon.Vent,
             Level.UseKind.ShaftHatch => ReticleIcon.Lever,
             Level.UseKind.DoorLock => ReticleIcon.Lock,
+            Level.UseKind.Door => ReticleIcon.Door,
             Level.UseKind.Safe => ReticleIcon.Safe,
             Level.UseKind.StoragePart => ReticleIcon.Search,
             _ => ReticleIcon.Dot,
@@ -252,19 +350,15 @@ namespace Stealth.UI
                 else if (c.Hp > 0 && c.CanGetUp) into.Add(new Hint(K(GameAction.Jump), Loc.T("hint.get_up")));
                 return into;
             }
+            if (c.Netted) into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.struggle")));
             if (c.Cracking) return into; // the safe's own screen
             if (c.AtTerminal)
             {
-                bool cams = c.SittingKind == Level.TerminalKind.Cameras;
-                into.Add(new Hint(K(GameAction.Jump), Loc.T("hint.leave")));
-                if (c.SittingKind == Level.TerminalKind.Map)
-                {
-                    into.Add(new Hint(Wheel, Loc.T("hint.map.floor"))); // (A / D and the mouse buttons too)
-                    return into;
-                }
-                into.Add(new Hint(Lmb, Rmb, Loc.T(cams ? "hint.terminal.next_camera" : "hint.terminal.next_target")));
-                if (cams) into.Add(new Hint(K(GameAction.Mark), Loc.T("hint.mark")));
-                else if (c.SittingCanHack) into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.hack")));
+                // the cameras and the map: only the monitors, like a safe's dial — nothing on the screen (E or Esc stands up)
+                if (c.SittingKind != Level.TerminalKind.Hacking) return into;
+                into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.leave"))); // (a tap; Esc too)
+                into.Add(new Hint(Lmb, Rmb, Loc.T("hint.terminal.next_target")));
+                if (c.SittingCanHack) into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.hack_hold")));
                 return into;
             }
             if (c.Driving || c.Passenger)
@@ -279,21 +373,20 @@ namespace Stealth.UI
                 into.Add(new Hint(K(GameAction.Rotate), Loc.T("hint.rotate")));
                 into.Add(new Hint(K(GameAction.Mirror), Loc.T("hint.mirror")));
             }
-            if (c.HasStun && !c.CursorMode) into.Add(new Hint(K(GameAction.Gadget), Loc.T("hint.stun")));
             if (c.HandUse != null && !c.CursorMode) into.Add(new Hint(K(GameAction.UseHand), c.HandUse));
             if (c.InHatch)
             {
                 into.Add(new Hint(K(GameAction.Hands), Loc.T("hint.stash")));
                 if (c.CarriedItems > 0) into.Add(new Hint(K(GameAction.StashAll), Loc.T("hint.stash_all")));
-                into.Add(new Hint(K(GameAction.Hatch), Loc.T("hint.hatch.out")));
+                into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.hatch.out")));
                 return into;
             }
-            if (c.NearTrade && c.CarriedItems > 0 && !c.CursorMode)
+            // at Linus with things on us: G puts everything in his backpack — with the cursor out too (the board has no button for it)
+            if (c.NearTrade && c.CarriedItems > 0)
             {
-                into.Add(new Hint(K(GameAction.Hands), Loc.T("hint.stash")));
+                if (!c.CursorMode) into.Add(new Hint(K(GameAction.Hands), Loc.T("hint.stash")));
                 into.Add(new Hint(K(GameAction.StashAll), Loc.T("hint.stash_all")));
             }
-            if (c.Playing && c.NearHatch) into.Add(new Hint(K(GameAction.Hatch), Loc.T("hint.hatch.in")));
             var target = Target(c);
             if (target.Text != null) into.Add(target);
             return into;
@@ -305,8 +398,10 @@ namespace Stealth.UI
             var e = K(GameAction.Interact);
             if (c.CursorMode) return default;
             if (c.CanRevive) return new Hint(e, Loc.T("hint.revive"));
-            if (c.CanHack) return new Hint(e, Loc.T(c.Unscrew ? "hint.unscrew" : c.SearchOnly ? "hint.search" : "hint.hack"));
-            if (c.LockedDoor) return new Hint(e, Loc.T("hint.pick_lock"));
+            if (c.CanHack && c.NeedsKeyboard && !c.Unscrew) return new Hint(e, Loc.T("hint.need_keyboard"), true);
+            if (c.CanHack && c.TakeCargo) return new Hint(e, Loc.T("hint.take"));
+            if (c.CanHack) return new Hint(e, Loc.T(c.Unscrew ? "hint.take_apart" : c.SearchOnly ? "hint.search" : "hint.hack"));
+            if (c.LockedDoor) return new Hint(e, Loc.T(c.LockedByUnit ? "hint.hack" : "hint.pick_lock"));
             if (c.SafeNear) return new Hint(e, Loc.T("hint.safe"));
             if (c.Storage != null) return new Hint(e, c.Storage);
             if (c.HasUse && !string.IsNullOrEmpty(c.UseText)) return new Hint(e, c.UseText, !c.UseAvailable);
@@ -316,7 +411,6 @@ namespace Stealth.UI
         }
     }
 
-    /// <summary>The hunter line under the fuel bar (pure, unit tested): when it comes, or that it is in the house.</summary>
     /// <summary>
     /// The team's hack slots in the HUD, left to right: the free ones first (a blue bolt each), then what is switched off,
     /// oldest first (a grey picture of its kind) — the leftmost is always the next to go: a free slot is taken before
@@ -333,12 +427,48 @@ namespace Stealth.UI
             for (int i = 0; i < max; i++) slots[i] = i < free ? -1 : hackedOldestFirst[hackedOldestFirst.Count - used + (i - free)];
             return slots;
         }
+
+        /// <summary>
+        /// The slots are on screen only in a house and only while the hacker's keyboard (or its upgrade) is in the hand:
+        /// without it there is nothing to hack robots with, and the counter is just noise.
+        /// </summary>
+        public static bool Shown(bool inHouse, bool keyboardInHand) => inHouse && keyboardInHand;
     }
 
     /// <summary>
-    /// The house's clock in the HUD (after Risk of Rain's difficulty timer): it counts up from the moment the team is in
-    /// the house and always shows when the next extra robot comes; the more have come, the redder it is — up to a point.
+    /// The top-left cards of the HUD (the house and its fuel, the clock, the tasks) are out of sight unless asked for: they
+    /// slide in from the left while TAB (<see cref="Player.GameAction.Hands"/>) is held and slide back when it is let go
+    /// (pure, unit tested).
     /// </summary>
+    public static class TabPanelRules
+    {
+        /// <summary>Seconds the cards take to slide all the way in or out.</summary>
+        public const float SlideSeconds = 0.22f;
+
+        /// <summary>
+        /// Out while TAB is held — knocked out, stunned, on a ladder, in the car or the sewer alike (the fuel and the tasks
+        /// matter there too) — while the crosshair is on the car's shredder (how much fuel the way on needs, without TAB) and
+        /// with <paramref name="news"/> (a moment after the chief's errand is given or done; all the time in the camp);
+        /// never over a menu, the run's start screen, the drive to the next house or the run's end.
+        /// </summary>
+        public static bool Open(bool tabHeld, bool menu, bool picking, bool driving, bool runOver, bool atShredder = false, bool news = false) =>
+            (tabHeld || atShredder || news) && !menu && !picking && !driving && !runOver;
+
+        /// <summary>Seconds the cards stay out by themselves after news on them (the chief's errand given or done).</summary>
+        public const float NewsSeconds = 4.5f;
+
+        /// <summary>How far out the cards are (0 hidden … 1 out) after <paramref name="dt"/> seconds of sliding towards <paramref name="open"/>.</summary>
+        public static float Step(float shown, bool open, float dt) =>
+            Mathf.MoveTowards(Mathf.Clamp01(shown), open ? 1f : 0f, dt / SlideSeconds);
+
+        /// <summary>The cards' x for how far out they are: eased out (quick, then settling), from <paramref name="hidden"/> to <paramref name="shownX"/>.</summary>
+        public static float X(float shown, float hidden, float shownX)
+        {
+            float t = 1f - Mathf.Clamp01(shown);
+            return Mathf.Lerp(hidden, shownX, 1f - t * t * t);
+        }
+    }
+
     /// <summary>The coffee's feel of speed (pure, unit tested): how strong the speed lines and the wider view are now.</summary>
     public static class RushRules
     {
@@ -378,6 +508,10 @@ namespace Stealth.UI
         }
     }
 
+    /// <summary>
+    /// The house's clock in the HUD (after Risk of Rain's difficulty timer): it counts up from the moment the team is in
+    /// the house and always shows when the next extra robot comes; the more have come, the redder it is — up to a point.
+    /// </summary>
     public static class HouseClockRules
     {
         /// <summary>"M:SS" of <paramref name="seconds"/> (whole seconds, never negative).</summary>
@@ -387,22 +521,22 @@ namespace Stealth.UI
             return $"{s / 60}:{s % 60:00}";
         }
 
-        /// <summary>The clock's second at which the next reinforcement comes (after <paramref name="elapsed"/>).</summary>
-        public static float NextAt(float elapsed, float first, float second, float every)
-        {
-            if (elapsed < first) return first;
-            if (elapsed < first + second) return first + second;
-            every = Mathf.Max(1f, every);
-            return first + second + (Mathf.Floor((elapsed - first - second) / every) + 1f) * every;
-        }
+        /// <summary>The shortest step between the clock bar's ticks, seconds (it doubles while there would be too many).</summary>
+        public const float TickStep = 30f;
 
-        /// <summary>The clock's second the previous reinforcement came (0 before the first).</summary>
-        public static float PreviousAt(float elapsed, float first, float second, float every)
+        /// <summary>
+        /// The clock bar's scale: a tick every step of the house's clock between the last extra robot (<paramref name="from"/>)
+        /// and the next (<paramref name="to"/>), as fractions of the bar; the step is <see cref="TickStep"/> doubled until at
+        /// most <paramref name="most"/> ticks fit. None when no robot is coming (<paramref name="to"/> &lt; 0).
+        /// </summary>
+        public static void Ticks(float from, float to, int most, System.Collections.Generic.List<float> into)
         {
-            if (elapsed < first) return 0f;
-            if (elapsed < first + second) return first;
-            every = Mathf.Max(1f, every);
-            return first + second + Mathf.Floor((elapsed - first - second) / every) * every;
+            into.Clear();
+            float span = to - from;
+            if (to < 0f || span <= 1f || most <= 0) return;
+            float step = TickStep;
+            while (Mathf.Ceil(span / step) - 1f > most) step *= 2f;
+            for (float t = step; t < span - 0.5f; t += step) into.Add(t / span);
         }
 
         /// <summary>How hot the clock is, 0..1: the share of <paramref name="hottestAt"/> reinforcements already come (capped).</summary>

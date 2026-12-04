@@ -6,16 +6,6 @@ namespace Stealth.Level
     /// <summary>The kinds of place a house can be; each has its own unique feature (append only: the byte travels).</summary>
     public enum Location : byte { Office, Hospital, Garage, Apartments, Abandoned }
 
-    /// <summary>
-    /// A warden's post (<see cref="RobotKind.Warden"/>): in front of the only doorway of a loot room, walking a few steps
-    /// between <see cref="A"/> and <see cref="B"/> and watching <see cref="Facing"/>. Distract it to get past.
-    /// </summary>
-    public struct WardenPost
-    {
-        public Vector3 A, B, Facing;
-        public int Room, Door;
-    }
-
     /// <summary>A door opened only with a key block: it closes off a part of the house; the key lies somewhere else.</summary>
     public struct KeyDoor
     {
@@ -26,7 +16,7 @@ namespace Stealth.Level
         public List<int> Rooms;
     }
 
-    /// <summary>Tuning of the special places of a house (LevelConfig): hidden rooms, key doors, crates, wardens, lures.</summary>
+    /// <summary>Tuning of the special places of a house (LevelConfig): hidden rooms, key doors, crates, the main job, the storage room.</summary>
     [System.Serializable]
     public class FeatureSettings
     {
@@ -55,16 +45,11 @@ namespace Stealth.Level
         public float CratesPerHouse = 1f;
         public int MaxCrates = 8;
 
-        [Header("Wardens (guard a loot room's doorway; distract them to get in)")]
-        public int Wardens = 1;
-        public float WardensPerHouse = 0.5f;
-        public int MaxWardens = 3;
-        [Tooltip("Lure speakers lying near each warden.")]
-        public int LuresPerWarden = 2;
-        [Tooltip("Lure speakers anywhere else in the house.")]
-        public int ExtraLures = 1;
-        [Tooltip("Lures lie this far from the warden's post, metres (min, max).")]
-        public Vector2 LureDistance = new(6f, 14f);
+        [Header("Code safes (a keypad instead of the dial; the code is on a note somewhere in the house)")]
+        [Tooltip("Share of the house's safes that open with a code of three symbols typed on a keypad on the door (the rest keep the dial). Each one gets a note with its code on a desk, a table or a shelf.")]
+        [Range(0f, 1f)] public float CodeSafeShare = 0.5f;
+        [Tooltip("Share of the code safes whose keys are letters A to J (the rest: digits 1 to 0).")]
+        [Range(0f, 1f)] public float LetterCodeShare = 0.5f;
 
         [Header("Main job (optional; shown on the tunnel's panel in the sewer)")]
         [Tooltip("From which house every house has one (0 = the first).")]
@@ -514,6 +499,45 @@ namespace Stealth.Level
         }
 
         /// <summary>
+        /// The vault's treasure off the floor: once the vault is furnished, onto the tops of the stacks of cash on its cash
+        /// shelves (<see cref="Furnisher.CashShelfSpots"/>; not where a loot spot already is), in a shuffled order (its own
+        /// stream) so the first few — the ones the server lays — are spread over the shelves, each with its long side along
+        /// its shelf. With fewer than three such places (a vault of deposit boxes only) the ring on the floor stays.
+        /// </summary>
+        public static void ShelveTreasure(LevelLayout l)
+        {
+            if (l.Objective != ObjectiveKind.Vault || l.VaultRoom < 0 || l.Plan == null) return;
+            var spots = new List<(Vector3 at, float yaw)>();
+            foreach (var p in l.Props)
+            {
+                if (p.Kind != PropKind.CashShelf || l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id != l.VaultRoom) continue;
+                var rot = Quaternion.Euler(0f, p.RotationY, 0f);
+                float scale = p.Scale > 0f ? p.Scale : 1f;
+                foreach (var local in Furnisher.CashShelfSpots)
+                {
+                    var at = p.Position + rot * (local * scale);
+                    bool taken = false;
+                    foreach (var s in l.ItemSpots) if ((s - at).sqrMagnitude < 0.09f) { taken = true; break; }
+                    if (!taken) spots.Add((at, p.RotationY));
+                }
+            }
+            if (spots.Count < 3) return;
+            var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.VaultShelves, 0));
+            for (int i = spots.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (spots[i], spots[j]) = (spots[j], spots[i]);
+            }
+            l.VaultTreasure.Clear();
+            l.VaultTreasureYaw.Clear();
+            foreach (var (at, yaw) in spots)
+            {
+                l.VaultTreasure.Add(at);
+                l.VaultTreasureYaw.Add(yaw);
+            }
+        }
+
+        /// <summary>
         /// A place on a wall for a lock panel in each of the three rooms nearest to <paramref name="outside"/> (the room in
         /// front of the vault door, counted first): interior straight walls, away from openings, corners and stairs.
         /// </summary>
@@ -632,7 +656,7 @@ namespace Stealth.Level
                 if (l.RobotSpawns[i].Kind == RobotKind.Guard) carriers.Add(i);
             if (carriers.Count == 0)
                 for (int i = 0; i < l.RobotSpawns.Count; i++)
-                    if (!RobotRoster.IsDevice(l.RobotSpawns[i].Kind) && l.RobotSpawns[i].Kind != RobotKind.Hunter) carriers.Add(i);
+                    if (!RobotRoster.IsDevice(l.RobotSpawns[i].Kind)) carriers.Add(i);
             if (carriers.Count > 0) { l.KeyCarrier = carriers[rng.Next(carriers.Count)]; return; }
             // no robots at all (a calm house): the key lies in the room farthest from the cage
             var cage = l.Props[l.Cage].Position;
@@ -685,6 +709,13 @@ namespace Stealth.Level
         /// <summary>The smallest the point of interest is made to fit a piece's place, while a bigger piece is to be had.</summary>
         public const float MinPointScale = 0.85f;
 
+        /// <summary>
+        /// Points of interest that are never made smaller (the garage's car upgrade station, 4.8 m with its gantry): put
+        /// where they fit whole — against the wall of the piece they replace, inside its room, clear of the other furniture
+        /// and of the doors. Shrunk to a tyre rack's footprint it was a toy among the furniture.
+        /// </summary>
+        public static readonly HashSet<PropKind> FullSize = new() { PropKind.Workbench };
+
         public static void PointOfInterest(LevelLayout l)
         {
             if (PointOfInterestKind(LocationOf(l.Kind)) is not PropKind kind) return;
@@ -703,6 +734,14 @@ namespace Stealth.Level
             }
             // big enough first (a sofa's or a shelf's footprint shrank the medical table to a toy): at most a little smaller
             // than the place, then away from the hatch where the house allows it (a small first house has no "far")
+            bool full = FullSize.Contains(kind);
+            // the furnisher stood it whole against a wall already (Furnisher.Station)
+            int placed = full ? l.Props.FindIndex(p => p.Kind == kind) : -1;
+            if (placed >= 0) { l.PointOfInterest = placed; return; }
+            if (full && PlaceWhole(l, kind, need, rng, AtWindow)) return;
+            // the hospital's medical table belongs where patients are treated (it stood in a staff lounge, in a sofa's
+            // place): whole, in the place of a piece at a wall of a treatment or consulting room, where one has the room
+            if (kind == PropKind.MedTable && PlaceWhole(l, kind, need, rng, AtWindow, TreatmentOver, r => Treatment(l, r))) return;
             foreach (float least in new[] { MinPointScale, 0f })
             foreach (float away in new[] { 6f, 2.5f })
             // pieces that stand alone first: a table gives its place too, but its chairs stay around whatever replaces it
@@ -715,7 +754,7 @@ namespace Stealth.Level
             {
                 var options = new List<int>();
                 for (int i = 0; i < l.Props.Count; i++)
-                    if (l.Props[i].Kind == wanted && (l.Props[i].Position - l.HatchPosition).magnitude > away
+                    if (l.Props[i].Kind == wanted && !l.IsClimbPiece(l.Props[i].Position) && (l.Props[i].Position - l.HatchPosition).magnitude > away
                         && (!Furnisher.Tall.Contains(kind) || !AtWindow(l.Props[i].Position))) options.Add(i);
                 var room = Furnisher.FootprintOf(wanted);
                 if (options.Count == 0 || Mathf.Min(1f, room.width / need.width, room.height / need.height) < least) continue;
@@ -731,77 +770,121 @@ namespace Stealth.Level
             }
         }
 
-        // ------------------------------------------------------------------ wardens and lures
+        /// <summary>The pieces a whole point of interest may take the place of (any that stands against a wall).</summary>
+        static readonly PropKind[] WholeOver =
+        {
+            PropKind.TireRack, PropKind.PaintRack, PropKind.WorkTable, PropKind.MetalShelving, PropKind.Shelf, PropKind.StorageRack,
+            PropKind.Credenza, PropKind.LabBench, PropKind.ConsoleDesk, PropKind.SupervisorDesk, PropKind.HallBench, PropKind.Sofa,
+            PropKind.ReceptionDesk, PropKind.BarCounter, PropKind.MeetingTable, PropKind.ConferenceTable, PropKind.DiningTable,
+        };
+
+        /// <summary>The pieces at a wall of a treatment room the medical table may take the place of (not the room's own: the doctor's desk, the couch).</summary>
+        static readonly PropKind[] TreatmentOver =
+        {
+            PropKind.MedicineCabinet, PropKind.Cabinet, PropKind.FilingCabinet, PropKind.SupplyShelf, PropKind.Shelf, PropKind.MedicationCart,
+            PropKind.PrivacyScreen, PropKind.MirrorSink, PropKind.GuestChair, PropKind.WeighingScale, PropKind.CoatRack, PropKind.Plant,
+            PropKind.Wheelchair, PropKind.IvStand, PropKind.VitalsMonitor, PropKind.LinenCart, PropKind.TrashBin, PropKind.MedWorkstation,
+        };
+
+        /// <summary>A room where patients are treated (pure): a treatment room, or a hospital's consulting room.</summary>
+        public static bool Treatment(LevelLayout l, PlanRoom r) =>
+            r.Type == RoomType.Infirmary
+            || (r.Type == RoomType.Office && l.PlanKind == HouseKind.Hospital && Furnisher.PracticeOf(l.Seed, r.Id) == Practice.Consulting);
 
         /// <summary>
-        /// Wardens: in front of the only doorway of a room with loot in it (a dead end), outside, a few steps either way
-        /// along the wall, watching the way in. Lure speakers lie a little away from them (to switch on and draw them off),
-        /// and a few more anywhere. After the furniture (it needs the loot spots).
+        /// A <see cref="FullSize"/> point of interest at full size in the place of a piece (see <see cref="WholeAt"/>), away
+        /// from the hatch where it can be; false: nowhere whole (the caller falls back to a smaller one).
         /// </summary>
-        public static void Wardens(LevelLayout l, FeatureSettings s)
+        static bool PlaceWhole(LevelLayout l, PropKind kind, Rect need, System.Random rng, System.Func<Vector3, bool> atWindow,
+            PropKind[] over = null, System.Func<PlanRoom, bool> inRoom = null)
         {
-            if (s == null) return;
-            int want = Mathf.Min(s.MaxWardens, s.Wardens + Mathf.FloorToInt(l.LevelIndex * s.WardensPerHouse));
-            var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.Wardens, 0));
-            var plan = l.Plan;
-            var rooms = new List<PlanRoom>();
-            foreach (var r in plan.Rooms)
+            over ??= WholeOver;
+            foreach (float away in new[] { 6f, 2.5f, 0f })
             {
-                if (r.Id == l.LobbyRoom || r.Id == l.HiddenRoom || r.Levels > 1 || r.Type is RoomType.Corridor or RoomType.Hall) continue;
-                int spots = 0;
-                foreach (var p in l.ItemSpots) if (plan.RoomAt(p + Vector3.up * 0.3f) == r) spots++;
-                if (spots >= 2) rooms.Add(r);
-            }
-            Shuffle(rooms, rng);
-            var posts = new List<Vector3>();
-            foreach (var r in rooms)
-            {
-                if (l.Wardens.Count >= want) break;
-                int only = -1, count = 0;
-                for (int i = 0; i < l.Doorways.Count; i++)
+                var options = new List<(int index, Vector3 at)>();
+                for (int i = 0; i < l.Props.Count; i++)
                 {
-                    var d = l.Doorways[i];
-                    if (d.RoomA != r.Id && d.RoomB != r.Id) continue;
-                    if (d.Kind is EdgeType.Door or EdgeType.Open or EdgeType.Breach) { only = i; count++; }
+                    var p = l.Props[i];
+                    if (System.Array.IndexOf(over, p.Kind) < 0 || l.IsClimbPiece(p.Position) || (p.Position - l.HatchPosition).magnitude <= away) continue;
+                    if (inRoom != null && (l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) is not PlanRoom its || !inRoom(its))) continue;
+                    if (WholeAt(l, i, need) is not Vector3 at || (Furnisher.Tall.Contains(kind) && atWindow(at))) continue;
+                    options.Add((i, at));
                 }
-                if (count != 1) continue;
-                var door = l.Doorways[only];
-                int outsideRoom = door.RoomA == r.Id ? door.RoomB : door.RoomA;
-                if (outsideRoom < 0) continue;
-                var across = door.Rotation * Vector3.forward;
-                var outward = plan.RoomAt(door.Position + across * 0.8f + Vector3.up * 0.3f)?.Id == outsideRoom ? across : -across;
-                var along = door.Rotation * Vector3.right;
-                var post = door.Position + outward * 2.0f;
-                bool Free(Vector3 p) => plan.RoomAt(p + Vector3.up * 0.3f)?.Id == outsideRoom && !l.NearStair(door.Floor, p, 0.6f) && plan.IsFloor(door.Floor, new Vector2(p.x, p.z));
-                if (!Free(post) || (post - l.HatchPosition).magnitude < 13f || (post - l.ExitHatchPosition).magnitude < 9f) continue;
-                bool overlaps = false;
-                foreach (var other in posts) if ((other - post).magnitude < 6f) overlaps = true;
-                if (overlaps) continue;
-                var a = post - along * 1.3f;
-                var b = post + along * 1.3f;
-                if (!Free(a) || !Free(b)) a = b = post;
-                posts.Add(post);
-                l.Wardens.Add(new WardenPost { A = a, B = b, Facing = outward, Room = r.Id, Door = only });
-                l.RobotSpawns.Add(new RobotSpawn { Kind = RobotKind.Warden, Floor = door.Floor, Position = post, Rotation = Quaternion.LookRotation(outward) });
-
-                // lures around it on its floor, outside the room it guards
-                var near = new List<Vector3>();
-                foreach (var p in l.PatrolPoints)
+                if (options.Count == 0) continue;
+                int first = rng.Next(options.Count);
+                for (int k = 0; k < options.Count; k++)
                 {
-                    float dist = (p - post).magnitude;
-                    if (LevelLayout.FloorOf(p.y) == door.Floor && dist >= s.LureDistance.x && dist <= s.LureDistance.y && plan.RoomAt(p + Vector3.up * 0.3f)?.Id != r.Id)
-                        near.Add(p + Vector3.up * 0.02f);
+                    var (pick, spot) = options[(first + k) % options.Count];
+                    var was = l.Props[pick];
+                    var piece = was;
+                    piece.Kind = kind;
+                    piece.Scale = 1f;
+                    piece.Position = spot;
+                    l.Props[pick] = piece;
+                    // among a room's own furniture (a treatment room's): never in front of what opens beside it
+                    if (inRoom != null && Furnisher.OpeningClashes(l).Exists(c => c.prop == pick || c.other == pick)) { l.Props[pick] = was; continue; }
+                    l.PointOfInterest = pick;
+                    return true;
                 }
-                Shuffle(near, rng);
-                for (int k = 0; k < Mathf.Min(s.LuresPerWarden, near.Count); k++) l.LureSpots.Add(near[k] + Quaternion.Euler(0, k * 120f, 0) * Vector3.forward * 0.9f);
             }
-            var anywhere = new List<Vector3>(l.ItemSpots);
-            Shuffle(anywhere, rng);
-            for (int k = 0; k < Mathf.Min(s.ExtraLures, anywhere.Count); k++)
-            {
-                l.LureSpots.Add(anywhere[k]);
-                l.ItemSpots.Remove(anywhere[k]);
-            }
+            return false;
         }
+
+        /// <summary>
+        /// Where a whole piece of footprint <paramref name="need"/> stands in the place of prop <paramref name="index"/>, or
+        /// null if it does not fit (pure): its back against the same wall (the footprints' backs, local −Z, lined up), its
+        /// middle on the old piece's; every point of it in that piece's room, no other piece's footprint on it, no doorway
+        /// or hatch within reach of its front.
+        /// </summary>
+        public static Vector3? WholeAt(LevelLayout l, int index, Rect need)
+        {
+            var p = l.Props[index];
+            var have = Furnisher.FootprintOf(p.Kind);
+            float s = p.Scale > 0f ? p.Scale : 1f;
+            var turn = Quaternion.Euler(0f, p.RotationY, 0f);
+            var at = p.Position + turn * new Vector3(have.center.x * s - need.center.x, 0f, have.yMin * s - need.yMin);
+            var room = l.Plan?.RoomAt(p.Position + Vector3.up * 0.3f);
+            if (room == null) return null;
+            // every point of it in the room (an L-shaped room's box is not the room)
+            const int n = 6;
+            for (int i = 0; i <= n; i++)
+                for (int k = 0; k <= 2; k++)
+                {
+                    var local = new Vector3(Mathf.Lerp(need.xMin, need.xMax, i / (float)n), 0.3f, Mathf.Lerp(need.yMin, need.yMax, k / 2f));
+                    var q = l.Plan.RoomAt(at + turn * local);
+                    if (q == null || q.Id != room.Id) return null;
+                }
+            var box = Box(at, turn, need, 1f);
+            for (int j = 0; j < l.Props.Count; j++)
+            {
+                if (j == index) continue;
+                var o = l.Props[j];
+                if (Mathf.Abs(o.Position.y - p.Position.y) > 1.5f) continue;
+                var ob = Box(o.Position, Quaternion.Euler(0f, o.RotationY, 0f), Furnisher.FootprintOf(o.Kind), o.Scale > 0f ? o.Scale : 1f);
+                if (ob.Overlaps(Shrink(box, 0.03f))) return null;
+            }
+            var front = Shrink(box, -0.9f);                                // a step round it: doors open, hatches are reached
+            foreach (var d in l.AutoDoors)
+                if (Mathf.Abs(d.position.y - p.Position.y) < 1.5f && front.Contains(new Vector2(d.position.x, d.position.z))) return null;
+            foreach (var h in new[] { l.HatchPosition, l.ExitHatchPosition })
+                if (Mathf.Abs(h.y - p.Position.y) < 1.5f && front.Contains(new Vector2(h.x, h.z))) return null;
+            return at;
+        }
+
+        /// <summary>A footprint turned and placed, as a box in world x/z (its turn is in steps of 90° in a plan).</summary>
+        static Rect Box(Vector3 at, Quaternion turn, Rect foot, float scale)
+        {
+            float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+            foreach (var c in new[] { new Vector3(foot.xMin, 0f, foot.yMin), new Vector3(foot.xMax, 0f, foot.yMin), new Vector3(foot.xMin, 0f, foot.yMax), new Vector3(foot.xMax, 0f, foot.yMax) })
+            {
+                var w = at + turn * (c * scale);
+                x0 = Mathf.Min(x0, w.x); x1 = Mathf.Max(x1, w.x);
+                z0 = Mathf.Min(z0, w.z); z1 = Mathf.Max(z1, w.z);
+            }
+            return Rect.MinMaxRect(x0, z0, x1, z1);
+        }
+
+        static Rect Shrink(Rect r, float by) => Rect.MinMaxRect(r.xMin + by, r.yMin + by, r.xMax - by, r.yMax - by);
+
     }
 }

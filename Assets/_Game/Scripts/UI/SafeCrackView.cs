@@ -11,8 +11,11 @@ namespace Stealth.UI
     /// for every number, numbers every five, a fluted knob turning with it, a fixed gold pointer, the number on the knob's
     /// cap), three recessed code windows that light up with the numbers found (a LED under each: waiting, listening,
     /// found), and an oscilloscope — every click of the dial is a pulse running across it, as tall and as green as the
-    /// dial is close. The panel pops in; a wrong try shakes it red, a right one rings green. Rules: <see cref="SafeLock"/>;
-    /// input: <see cref="PlayerController.Cracking"/>; this only shows it.
+    /// dial is close. The panel pops in; a wrong try shakes it red, a right one rings green (kept for a dial with nothing
+    /// in the world to turn). At a safe the dial turns on the safe's own door (<see cref="SafeBox"/>, its lamps show the
+    /// numbers found), at a vault panel on the panel (<see cref="Level.VaultConsole"/>, its LEDs), and the screen shows only
+    /// the recorder — a strip of graph paper low in the middle (<see cref="ScopeRoot"/>).
+    /// Rules: <see cref="SafeLock"/>; input: <see cref="PlayerController.Cracking"/>; this only shows it.
     /// </summary>
     public class SafeCrackView : MonoBehaviour
     {
@@ -38,8 +41,18 @@ namespace Stealth.UI
         public Image[] TraceLine, TraceGlow;
         public Text Hint;
 
-        static readonly Color Gold = new(1f, 0.78f, 0.32f), Green = new(0.35f, 1f, 0.5f), Red = new(1f, 0.25f, 0.18f),
-            LedOff = new(0.22f, 0.24f, 0.27f), TraceCold = new(0.25f, 0.75f, 0.7f);
+        [Header("At a safe: the recorder alone")]
+        public GameObject ScopeRoot;
+        [Tooltip("What shakes on a wrong try (the strip with its shadow).")]
+        public RectTransform ScopePanel;
+        public RectTransform ScopeTrace;
+        public Image[] ScopeLine, ScopeGlow;
+        public Image ScopeFlash;
+
+        // on paper: numbers written in pen, a highlighter over the box being listened for, green ink once found, the
+        // recorder's pen blue far off and red close by
+        static readonly Color Gold = UiPalette.Pen, Mark = UiPalette.MarkYellow, Green = UiPalette.Good, Red = UiPalette.Stamp,
+            LedOff = UiPalette.PaperShade, TraceCold = UiPalette.Pen;
 
         /// <summary>How fast a pulse runs across the scope (its widths per second), and how many are remembered.</summary>
         const float ScopeSpeed = 0.55f;
@@ -51,23 +64,31 @@ namespace Stealth.UI
         int m_Built = -1, m_LastNumber = -1;
         int m_HintControls = -1, m_HintLoc = -1;
         float m_OpenedAt = -10f;
-        Vector2 m_PanelHome;
+        Vector2 m_PanelHome, m_ScopeHome;
         bool m_Home, m_WasShown;
 
         void Update()
         {
             var me = PlayerController.Local;
             var dial = me != null ? me.Cracking : null;
-            Ui.Show(Root, dial != null);
+            // at a safe and at a vault panel's dial alike the dial turns on the thing itself: only the recorder here
+            bool atSafe = dial != null && (me.CrackingSafe != null || me.CrackingConsole != null) && ScopeRoot != null;
+            Ui.Show(Root, dial != null && !atSafe);
+            if (ScopeRoot != null) Ui.Show(ScopeRoot, atSafe);
             if (dial == null) { m_WasShown = false; return; }
             float now = Time.time;
-            if (!m_Home) { m_PanelHome = Panel.anchoredPosition; m_Home = true; }
+            if (!m_Home) { m_PanelHome = Panel.anchoredPosition; m_ScopeHome = ScopePanel != null ? ScopePanel.anchoredPosition : Vector2.zero; m_Home = true; }
             if (!m_WasShown)
             {
                 m_WasShown = true;
                 m_OpenedAt = now;
                 m_LastNumber = dial.Number;
                 for (int i = 0; i < Pulses; i++) m_PulseTime[i] = -100f;
+            }
+            if (atSafe)
+            {
+                ShowRecorder(me, dial, now);
+                return;
             }
             Build(dial.DialSize);
 
@@ -88,8 +109,8 @@ namespace Stealth.UI
                 m_PulseAmp[m_PulseNext] = SafeScope.PulseHeight(close);
                 m_PulseNext = (m_PulseNext + 1) % Pulses;
             }
-            DrawScope(now, close);
-            ReadoutGlow.color = new Color(Gold.r, Gold.g, Gold.b, 0.12f + 0.25f * close);
+            DrawScope(now, close, Trace, TraceLine, TraceGlow);
+            ReadoutGlow.color = Mark.A(0.08f + 0.3f * close);
 
             // The code windows: the numbers found so far; the one being listened for blinks its LED.
             for (int i = 0; i < Slots.Length; i++)
@@ -100,8 +121,8 @@ namespace Stealth.UI
                 bool found = i < dial.Found, current = i == dial.Found;
                 SlotTexts[i].text = found ? dial.CodeAt(i).ToString("00") : current ? "--" : "";
                 SlotTexts[i].color = found ? Green : new Color(Gold.r, Gold.g, Gold.b, 0.35f + 0.25f * Mathf.Sin(now * 5f));
-                SlotGlows[i].color = found ? new Color(Green.r, Green.g, Green.b, 0.35f) : current ? new Color(Gold.r, Gold.g, Gold.b, 0.1f) : Color.clear;
-                SlotLeds[i].color = found ? Green : current ? Color.Lerp(LedOff, Gold, 0.5f + 0.5f * Mathf.Sin(now * 7f)) : LedOff;
+                SlotGlows[i].color = found ? UiPalette.MarkGreen.A(0.6f) : current ? Mark.A(0.55f) : Color.clear;
+                SlotLeds[i].color = found ? UiPalette.MarkGreen : current ? Color.Lerp(LedOff, Mark, 0.5f + 0.5f * Mathf.Sin(now * 7f)) : LedOff;
             }
 
             // A try: red shake for a wrong number, a green ring for a right one.
@@ -128,7 +149,34 @@ namespace Stealth.UI
             {
                 m_HintControls = Controls.Version;
                 m_HintLoc = Loc.Version;
-                Hint.text = Loc.F("safe.hint", Loc.T("key.mouse"), Loc.T("key.lmb"), Controls.Label(GameAction.Interact), Controls.Label(GameAction.Jump));
+                Hint.text = Loc.F("safe.hint", Loc.T("key.mouse"), Loc.T("key.lmb"), Controls.Label(GameAction.Interact), Loc.T("key.esc"));
+            }
+        }
+
+        /// <summary>
+        /// At a safe: only the recorder (the dial and the lamps of the numbers found are on the door) — the trace, a red flash
+        /// and a shake for a wrong try.
+        /// </summary>
+        void ShowRecorder(PlayerController me, SafeLock dial, float now)
+        {
+            float open = Mathf.Clamp01((now - m_OpenedAt) / 0.18f);
+            ScopePanel.localScale = Vector3.one * Mathf.Lerp(0.9f, 1f, 1f - (1f - open) * (1f - open));
+            float close = dial.Closeness();
+            if (dial.Number != m_LastNumber)
+            {
+                m_LastNumber = dial.Number;
+                m_PulseTime[m_PulseNext] = now;
+                m_PulseAmp[m_PulseNext] = SafeScope.PulseHeight(close);
+                m_PulseNext = (m_PulseNext + 1) % Pulses;
+            }
+            DrawScope(now, close, ScopeTrace, ScopeLine, ScopeGlow);
+            float age = now - me.LastTryTime;
+            bool wrong = me.LastTry == SafeLock.Result.Wrong && age < 0.45f;
+            ScopePanel.anchoredPosition = m_ScopeHome + (wrong ? new Vector2(Mathf.Sin(age * 90f) * 9f * (1f - age / 0.45f), 0f) : Vector2.zero);
+            if (ScopeFlash != null)
+            {
+                Ui.Show(ScopeFlash, wrong);
+                if (wrong) ScopeFlash.color = new Color(Red.r, Red.g, Red.b, 0.3f * (1f - age / 0.45f));
             }
         }
 
@@ -136,12 +184,12 @@ namespace Stealth.UI
         /// The trace across the scope: a faint hum, and each remembered click a damped ripple that entered at the right edge
         /// and runs to the left. Its colour warms from cold teal to bright green as the dial gets close.
         /// </summary>
-        void DrawScope(float now, float close)
+        void DrawScope(float now, float close, RectTransform trace, Image[] lines, Image[] glows)
         {
-            int n = TraceLine.Length;
-            var size = Trace.rect.size;
-            var line = Color.Lerp(TraceCold, Green, close);
-            var glow = new Color(line.r, line.g, line.b, 0.22f + 0.2f * close);
+            int n = lines.Length;
+            var size = trace.rect.size;
+            var line = Color.Lerp(TraceCold, Red, close * close);
+            var glow = line.A(0.06f + 0.12f * close); // ink does not glow: just a little bleed into the paper
             Vector2 prev = default;
             for (int i = 0; i <= n; i++)
             {
@@ -153,16 +201,16 @@ namespace Stealth.UI
                     var mid = (p + prev) * 0.5f;
                     float len = d.magnitude + 0.8f;
                     var turn = Quaternion.Euler(0, 0, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
-                    var l = TraceLine[i - 1].rectTransform;
+                    var l = lines[i - 1].rectTransform;
                     l.anchoredPosition = mid;
                     l.sizeDelta = new Vector2(len, 2.2f);
                     l.localRotation = turn;
-                    var g = TraceGlow[i - 1].rectTransform;
+                    var g = glows[i - 1].rectTransform;
                     g.anchoredPosition = mid;
                     g.sizeDelta = new Vector2(len + 8f, 10f);
                     g.localRotation = turn;
-                    TraceLine[i - 1].color = line;
-                    TraceGlow[i - 1].color = glow;
+                    lines[i - 1].color = line;
+                    glows[i - 1].color = glow;
                 }
                 prev = p;
             }
@@ -201,7 +249,7 @@ namespace Stealth.UI
                 tick.rectTransform.anchoredPosition = dir * (TickRadius - (major ? 8f : 4.5f));
                 tick.rectTransform.localRotation = Quaternion.Euler(0, 0, rot);
                 tick.rectTransform.sizeDelta = major ? new Vector2(3f, 16f) : new Vector2(1.5f, 9f);
-                tick.color = major ? new Color(1f, 0.86f, 0.5f) : new Color(0.78f, 0.8f, 0.82f, 0.85f);
+                tick.color = major ? UiPalette.Ink : UiPalette.InkSoft.A(0.8f);
                 tick.transform.SetAsFirstSibling();                       // under the knob
                 m_Marks.Add(tick.gameObject);
                 if (!major) continue;

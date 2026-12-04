@@ -21,7 +21,9 @@ from mathutils import Vector, noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generate_models as g  # noqa: E402  (out_dir from the first argument after --)
+import keyboard  # noqa: E402
 import meshfix  # noqa: E402
+import shapebake  # noqa: E402
 import shapes as s  # noqa: E402
 
 E = 0.005  # how deep an attached piece sinks into its carrier
@@ -207,6 +209,7 @@ def model_info_kiosk():
     s.part("Accent", [plate, bezel, slot])
     screen = s.rbox((0.48, 0.006, 0.34), tuple(mid + n * 0.0115), r=0.004, seg=1, rot=(tilt, 0, 0))
     s.part("Eye", [screen])
+    shapebake.detail("info_kiosk", [], waves=0.0003)          # (its baked maps: rounded edges, occlusion; sheet a little uneven)
     return export("info_kiosk")
 
 
@@ -236,34 +239,27 @@ def model_round_bench_planter():
     a small tree (trunk, branches, a lumpy crown) and low shrubs on the soil."""
     plinth = revolve(rounded_rect(0.52, 0.85, 0.0, 0.07, 0.01, n=1), seg=40)
     shell = revolve(rounded_rect(0.5, 0.88, 0.06, 0.31, 0.015, n=2), seg=40)
+    import plants
+    import plants
     planter = s.lathe([(0.0, 0.01), (0.51, 0.01), (0.505, 0.84), (0.53, 0.845), (0.535, 0.9), (0.47, 0.9),
                        (0.47, 0.88), (0.0, 0.88)], seg=40)
-    soil = s.rcyl(0.475, 0.03, (0, 0, 0.875), seg=32, r=0.005)
-    trunk = s.tube([(0, 0, 0.86), (0.02, 0.01, 1.15), (-0.01, 0.0, 1.45)], 0.035, segments_per=6, radii=[1.0, 0.75, 0.5])
-    br = [s.tube([(0.015, 0.008, 1.2), (0.12, 0.06, 1.38)], 0.016, segments_per=3, radii=[1.0, 0.6]),
-          s.tube([(0.0, 0.0, 1.3), (-0.12, 0.05, 1.45)], 0.015, segments_per=3, radii=[1.0, 0.6])]
-    s.part("Trim", [plinth, shell, planter, soil, trunk, *br])
+    wood, leaves = plants.tree((0.0, 0.0, 0.88), 0.95, seed=23, crown=0.4, branches=11, twigs=4, per_twig=10, leaf=(0.16, 0.075), trunk=0.036)
+    s.part("Trim", [plinth, shell, planter, *plants.soil(0.475, 0.89, seed=6, chips=24), *wood])
 
     cushions = []
     gap = math.radians(1.2)
     for k in range(6):
         a0 = k * math.pi / 3 + gap
         a1 = (k + 1) * math.pi / 3 - gap
-        cushions.append(revolve(rounded_rect(0.505, 0.9, 0.3, 0.46, 0.035, n=2), seg=10, a0=a0, a1=a1))
+        seat = revolve(rounded_rect(0.505, 0.9, 0.3, 0.46, 0.035, n=2), seg=10, a0=a0, a1=a1)
+        cushions.append(seat)
     s.part("Body", cushions)
 
-    # the crown: one lumpy leaf mass (five balls side by side showed seams between them)
-    balls = [((0.0, 0.0, 1.6), 0.24), ((0.17, 0.07, 1.5), 0.17), ((-0.16, 0.09, 1.54), 0.17), ((0.04, -0.17, 1.52), 0.16),
-             ((-0.02, 0.02, 1.76), 0.14)]
-    for k in range(7):                                       # small lumps round the rim: a ragged, leafy edge
-        a = 2 * math.pi * k / 7 + 0.4
-        balls.append(((0.24 * math.cos(a), 0.24 * math.sin(a), 1.56 + 0.06 * (k % 3)), 0.09 + 0.015 * (k % 2)))
-    leaves = [s.foliage(balls, 0.022, 1, 0.012, 2200)]
-    for k in range(7):
-        a = 2 * math.pi * k / 7 + 0.3
-        leaves.append(blob((0.32 * math.cos(a), 0.32 * math.sin(a), 0.93), (0.11, 0.11, 0.08), sub=2, amp=0.25,
-                           seed=10 + k))
-    s.part("Accent", leaves)
+    # round the trunk: clumps of arching leaves
+    for k in range(6):
+        a = 2 * math.pi * k / 6 + 0.3
+        leaves += plants.rosette((0.31 * math.cos(a), 0.31 * math.sin(a), 0.89), 11, 0.3, 0.065, seed=30 + k, lean=(0.3, 1.25))
+    s.part("Accent", leaves, sharp_angle=180)
     return export("round_bench_planter")
 
 
@@ -325,11 +321,9 @@ def model_standing_desk():
     acc.append(s.rbox((0.05, 0.03, 0.24), (0, 0.205, 1.215), r=0.008, seg=1))
     acc.append(s.rbox((0.3, 0.04, 0.2), (0, 0.185, 1.32), r=0.012, seg=2))
     acc.append(s.rbox((0.6, 0.04, 0.36), (0, 0.16, 1.32), r=0.008, seg=2))
-    kb = s.rbox((0.42, 0.13, 0.02), (0, -0.13, 1.107), r=0.006, seg=1, taper=(0.99, 0.94))
-    s.groove(kb, "X", 0.13, 0.004, 0.002)
-    acc += [kb, s.rbox((0.06, 0.1, 0.03), (0.3, -0.13, 1.108), r=0.014, seg=2)]
     s.part("Accent", acc)
     s.part("Eye", [s.rbox((0.57, 0.006, 0.32), (0, 0.139, 1.325), r=0.003, seg=1)])
+    keyboard.add("Keys", (-0.02, -0.13, 1.0995))
     return export("standing_desk")
 
 
@@ -352,10 +346,10 @@ def model_planter_divider():
             r = 0.03 if k % 2 else 0.012
             leaves.append(leaf((cx + r * math.cos(a), r * math.sin(a) * 0.6, 0.59), length, 0.03, lean, a + math.pi / 2,
                                    seg=10))
-    for k, cx in enumerate((-0.74, -0.26, 0.26, 0.74)):
-        rx = 0.065 if abs(cx) > 0.5 else 0.1
-        leaves.append(blob((cx, 0.0, 0.66), (rx, 0.12, 0.09), sub=2, amp=0.25, seed=20 + k))
-    s.part("Accent", leaves)
+    import plants
+    for k, cx in enumerate((-0.74, -0.26, 0.26, 0.74)):                  # between them: low clumps arching over the rim
+        leaves += plants.rosette((cx, 0.0, 0.6), 13, 0.17 if abs(cx) > 0.5 else 0.2, 0.05, seed=40 + k, lean=(0.3, 0.95))
+    s.part("Accent", leaves, sharp_angle=180)
     return export("planter_divider")
 
 
@@ -468,25 +462,38 @@ def model_executive_desk():
 
 
 def model_filing_cabinet():
-    """Four-drawer steel filing cabinet: an open carcass with runners on a recessed plinth and four drawers that slide
-    out (BodyDrawer0 bottom .. 3 top: a box behind each front with its bar pull and label holder, the lock in the top
-    one: Items.Storage)."""
-    body = s.cupboard(-0.23, 0.23, -0.258, 0.3, 0.03, 1.3, t=0.018)
-    acc = [s.rbox((0.42, 0.5, 0.04), (0, 0.02, 0.02), r=0.006, seg=1)]
+    """Four-drawer steel filing cabinet: an open carcass with rolled top edges and runners on a dark plinth set 3 cm back,
+    and four drawers that slide out (BodyDrawer0 bottom .. 3 top: a box behind each front, Items.Storage). Each front is
+    a flat panel with rolled edges and 4 mm dark gaps to its neighbours; on it a cast pull and a label holder above it
+    (AccentHandleDrawer{k}: steel, rides on the drawer), the lock in the top one."""
+    body = s.cupboard(-0.23, 0.23, -0.258, 0.3, 0.04, 1.3, t=0.018, r=0.005)
+    pitch, height = 0.31, 0.306
     for k in range(4):
-        bot = 0.05 + k * 0.31
-        top = bot + 0.296
+        bot = 0.052 + k * pitch
+        top = bot + height
         if k:
-            body.append(s.rbox((0.432, 0.5, 0.01), (0, 0.03, bot - 0.007), r=0.002, seg=1))   # runner
-        d = s.rbox((0.43, 0.02, top - bot), (0, -0.265, (top + bot) / 2), r=0.007, seg=2)
-        drawer = [d, *bar_handle(0, top - 0.06, -0.275, 0.18, r=0.008, stand=0.016)]
-        drawer.append(frame((0.1, 0.008, 0.04), (0, -0.276, top - 0.11), 0.008, r=0.002, seg=1))
-        drawer += s.tray(-0.195, 0.195, -0.259, 0.21, bot + 0.015, 0.22, t=0.01)
-        if k == 3:
-            drawer.append(s.rcyl(0.012, 0.016, (0.16, -0.278, 1.25), axis="Y", seg=12, r=0.003, bevel_seg=1))
+            body.append(s.rbox((0.432, 0.5, 0.01), (0, 0.03, bot - 0.004), r=0.002, seg=1))   # runner, in the gap's shadow
+        d = s.rbox((0.444, 0.022, height), (0, -0.268, (top + bot) / 2), r=0.009, seg=3)
+        drawer = [d]
+        drawer += s.tray(-0.195, 0.195, -0.258, 0.21, bot + 0.015, 0.22, t=0.01)
         s.part(f"BodyDrawer{k}", drawer)
+        grip = bar_handle(0, top - 0.075, -0.279, 0.12, r=0.011, stand=0.025)
+        grip.append(frame((0.1, 0.008, 0.04), (0, -0.281, top - 0.035), 0.008, r=0.002, seg=1))   # label holder
+        if k == 3:
+            grip.append(s.rcyl(0.012, 0.016, (0.17, -0.283, top - 0.03), axis="Y", seg=12, r=0.003, bevel_seg=1))
+        s.part(f"AccentHandleDrawer{k}", grip)
     s.part("Body", body)
-    s.part("Accent", acc)
+    s.part("AccentKick", [s.rbox((0.42, 0.5, 0.044), (0, 0.022, 0.02), r=0.004, seg=1)])
+    # what only its baked maps show (shapebake): a screw each side of the label, rows of spot welds on each side, the
+    # sheet a little uneven (no pressed panels: a flat front with rolled edges reads as sheet steel; a border read as a frame)
+    extra = []
+    for k in range(4):
+        top = 0.052 + k * pitch + height
+        extra += shapebake.rivets([(x, -0.2792, top - 0.035) for x in (-0.07, 0.07)], "-Y", r=0.0035, h=0.001)
+    for sx, axis in ((-1, "-X"), (1, "X")):
+        for z in (0.075, 1.262):
+            extra += shapebake.rivets([(sx * 0.23, -0.215 + i * 0.066, z) for i in range(8)], axis, r=0.0032, h=0.0007)
+    shapebake.detail("filing_cabinet", extra, waves=0.0005, wavy=("Body",))
     return export("filing_cabinet")
 
 
@@ -507,6 +514,7 @@ def model_credenza():
     s.part("Body", body)
     s.part("Accent", acc)
     s.part("Trim", [s.rbox((1.6, 0.46, 0.032), (0, 0, 0.734), r=0.008, seg=2)])
+    shapebake.detail("credenza", [], waves=0.0)          # (its baked maps: rounded edges, occlusion; sheet a little uneven)
     return export("credenza")
 
 
@@ -532,27 +540,68 @@ def model_guest_chair():
     return export("guest_chair")
 
 
+CLOCK_CENTRE = (0.0, -0.012, 2.175)   # the dial's centre on its face (Blender): the hands turn about the Y axis through it
+
+
+def clock_hand(length, tail, w_root, w_tip, hub, y0, y1, counterweight=0.0, seg=20):
+    """A clock hand lying flat on the dial (in the XZ plane, y0..y1 thick), pointing at 12 (+Z) from the centre (0, 0):
+    a tapered blade to a point, a short tail behind the centre, a round boss over the arbor 0.3 mm proud of the blade on
+    both faces (and a round counterweight on the tail, as proud). Returns bmeshes centred on the arbor; place them at the
+    dial's centre."""
+    blade = [(-w_root / 2, -tail), (w_root / 2, -tail), (w_tip / 2, length - w_tip * 1.5), (0.0, length),
+             (-w_tip / 2, length - w_tip * 1.5)]
+    out = [prism(blade, "Y", y0, y1),
+           s.rcyl(hub, y1 - y0 + 0.0006, (0, (y0 + y1) / 2, 0), axis="Y", seg=seg, r=0.0006, bevel_seg=1)]
+    if counterweight:
+        out.append(s.rcyl(counterweight, y1 - y0 + 0.0006, (0, (y0 + y1) / 2, -tail + counterweight * 0.6), axis="Y", seg=16,
+                          r=0.0006, bevel_seg=1))
+    return out
+
+
 def model_wall_clock():
-    """Round wall clock hung at 2.0..2.35: a dark case with a recessed white dial, twelve hour marks, two hands at
-    ten past ten and a centre cap. The back is flush with the wall (Blender +y 0.03)."""
-    cz = 2.175
-    case = s.rcyl(0.175, 0.056, (0, 0.002, cz), axis="Y", seg=48, r=0.01, bevel_seg=2)
-    case = s.boolean(case, s.rcyl(0.152, 0.03, (0, -0.03, cz), axis="Y", seg=48, r=0), "DIFFERENCE")
-    s.bevel_edges(case, 0.002, 1, angle=50)
-    acc = [case]
-    for k in range(12):
-        a = 2 * math.pi * k / 12
-        long = 0.03 if k % 3 == 0 else 0.016
-        rr = 0.13 - long / 2
-        acc.append(s.rbox((0.008 if k % 3 == 0 else 0.005, 0.004, long), (rr * math.sin(a), -0.0185, cz + rr * math.cos(a)),
-                          r=0.0015, seg=1, rot=(0, a, 0)))
-    for length, width, ang, y in ((0.085, 0.01, math.radians(-60), -0.0205), (0.12, 0.007, math.radians(60), -0.0235)):
-        hand = s.rbox((width, 0.003, length + 0.02), (0, y, length / 2 - 0.01), r=0.001, seg=1)
-        s.place(hand, (0, 0, cz), (0, ang, 0))
-        acc.append(hand)
-    acc.append(s.rcyl(0.009, 0.01, (0, -0.022, cz), axis="Y", seg=12, r=0.002, bevel_seg=1))
-    s.part("Accent", acc)
-    s.part("Body", [s.rcyl(0.154, 0.012, (0, -0.012, cz), axis="Y", seg=48, r=0.001, bevel_seg=1)])
+    """Round office wall clock hung at 2.0..2.35 (35 cm across, 57 mm deep; the back flush with the wall at Blender
+    +y 0.03). How one is made: a moulded dark plastic bezel ring — rounded outside, a lip stepping in over the dial —
+    on a shallow back shell; a flat white dial inside with a printed minute track (60 short ticks, the five-minute ones
+    longer) and twelve bold hour marks, the quarters (12, 3, 6, 9) double width; three hands on one arbor: a broad hour
+    hand, a long slim minute hand, a thin seconds hand with a round counterweight, and a cap over the arbor.
+    The game turns the hands: AccentClockHour, AccentClockMinute, AccentClockSecond are parts of their own, each pointing
+    at 12 (+Z), flat on the dial, all turning about the Y axis through CLOCK_CENTRE (the dial's centre).
+    What reads at 3–5 m: the dark ring round the pale disc, the twelve marks, the dark hands against the white."""
+    cx, cy, cz = CLOCK_CENTRE
+    # the bezel: a revolved ring profile (r, depth; depth +z is toward the room, then turned so it points to -Y)
+    profile = [(0.149, -0.03), (0.168, -0.03), (0.175, -0.022), (0.175, 0.012), (0.172, 0.021), (0.165, 0.027),
+               (0.157, 0.027), (0.152, 0.022), (0.150, 0.010)]
+    bezel = revolve(profile, seg=64)
+    s.place(bezel, rot=(math.pi / 2, 0, 0))
+    s.place(bezel, (cx, 0.0, cz))
+    # the back shell's plate, closing the ring behind the dial (0.5 mm short of the bezel's back: no shared plane)
+    back = s.rcyl(0.152, 0.004, (cx, 0.0275, cz), axis="Y", seg=64, r=0.001, bevel_seg=1)
+    s.part("Accent", [bezel, back])
+    # the dial: a disc from its face (y -0.012) back to 2 mm short of the bezel's back, its rim 3 mm into the bezel's lip
+    dial = s.rcyl(0.153, 0.04, (cx, 0.008, cz), axis="Y", seg=64, r=0.0015, bevel_seg=1)
+    s.part("Body", [dial])
+    # the printed marks (Trim: dark), 1 mm into the dial's face, 0.6 mm proud of it
+    marks = []
+    for k in range(60):
+        a = 2 * math.pi * k / 60
+        if k % 5 == 0:
+            quarter = k % 15 == 0
+            w, ln = (0.011, 0.03) if quarter else (0.0055, 0.024)
+            rr = 0.138 - ln / 2
+        else:
+            w, ln, rr = 0.0018, 0.007, 0.1405
+        marks.append(s.rbox((w, 0.0016, ln), (cx + rr * math.sin(a), -0.0122, cz + rr * math.cos(a)),
+                            r=0.0 if w < 0.003 else 0.0005, seg=1, rot=(0, a, 0)))   # (the minute ticks: printed-thin boxes)
+    s.part("Trim", marks)
+    # the hands, stacked on the arbor (each 0.5 mm into the one below it, the hour hand 0.5 mm into the dial)
+    for name, args in (("AccentClockHour", dict(length=0.088, tail=0.018, w_root=0.012, w_tip=0.007, hub=0.009, y0=-0.0145, y1=-0.0115)),
+                       ("AccentClockMinute", dict(length=0.128, tail=0.02, w_root=0.008, w_tip=0.0045, hub=0.0075, y0=-0.017, y1=-0.014)),
+                       ("AccentClockSecond", dict(length=0.136, tail=0.036, w_root=0.0022, w_tip=0.0016, hub=0.0055, y0=-0.0193, y1=-0.0165,
+                                                  counterweight=0.0065))):
+        s.part(name, [s.place(bm, (cx, 0.0, cz)) for bm in clock_hand(**args)])
+    # the cap over the arbor: round, so it may stand still while the hands turn under it
+    s.part("AccentCap", [s.rcyl(0.0045, 0.004, (cx, -0.0205, cz), axis="Y", seg=16, r=0.0012, bevel_seg=1)])
+    shapebake.SWAPPED["wall_clock"] = ("AccentClock",)   # (the dial is baked without the hands' shadows: they turn)
     return export("wall_clock")
 
 
@@ -707,26 +756,26 @@ def model_meeting_chair():
 
 
 MODELS = {
-    "info_kiosk": model_info_kiosk,
-    "security_turnstile": model_security_turnstile,
+    # "info_kiosk": now Tools/Blender/control_desks.py (a designed model, skill designed-model)
+    # "security_turnstile": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
     "round_bench_planter": model_round_bench_planter,
     "logo_totem": model_logo_totem,
     "queue_barrier": model_queue_barrier,
-    "standing_desk": model_standing_desk,
+    # "standing_desk": now Tools/Blender/misc_designed.py (a designed model, skill designed-model)
     "planter_divider": model_planter_divider,
     "mobile_whiteboard": model_mobile_whiteboard,
     "file_pedestal": model_file_pedestal,
-    "sofa_pod": model_sofa_pod,
-    "executive_desk": model_executive_desk,
+    # "sofa_pod": now Tools/Blender/rest_rooms.py (a designed model, skill designed-model)
+    # "executive_desk": now Tools/Blender/office_tables.py (a designed model, skill designed-model)
     "filing_cabinet": model_filing_cabinet,
-    "credenza": model_credenza,
-    "guest_chair": model_guest_chair,
+    # "credenza": now Tools/Blender/office_storage2.py (a designed model, skill designed-model)
+    # "guest_chair": now Tools/Blender/office_seating.py (a designed model, skill designed-model)
     "wall_clock": model_wall_clock,
-    "conference_table": model_conference_table,
+    # "conference_table": now Tools/Blender/office_tables.py (a designed model, skill designed-model)
     "projector_screen": model_projector_screen,
     "flipchart": model_flipchart,
     "av_credenza": model_av_credenza,
-    "meeting_chair": model_meeting_chair,
+    # "meeting_chair": now Tools/Blender/office_seating2.py (a designed model, skill designed-model)
 }
 
 

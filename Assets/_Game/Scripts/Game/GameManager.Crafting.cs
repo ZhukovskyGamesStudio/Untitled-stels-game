@@ -13,7 +13,7 @@ namespace Stealth.Game
     /// The car's workbench and what it makes (server-decided, replicated by the network twin): the bench's 4 x 4 grid
     /// (<see cref="Bench"/>), «combine» (<see cref="CombineServer"/>, <see cref="BenchRules"/>) and the recipes the team has
     /// made this run (<see cref="KnownRecipes"/>); the blueprints and chess pieces a house gets; the double espresso's ram,
-    /// the upgraded screwdriver's unscrewed devices, the hammer's holes, the robot sensors lying on the floor.
+    /// the robots and devices the upgraded screwdriver took apart, the hammer's holes, the robot sensors lying on the floor.
     /// </summary>
     public partial class GameManager
     {
@@ -108,7 +108,7 @@ namespace Stealth.Game
         }
 
         /// <summary>
-        /// Server: the upgraded screwdriver took a device apart — it is off for good (it never wakes, it takes no slot) and
+        /// Server: the upgraded screwdriver took a robot or a device apart (not a hack) — it is off for good (it never wakes, it takes no slot) and
         /// its innards fall out (a circuit board, wires, a chip: fuel).
         /// </summary>
         public bool UnscrewServer(PlayerController player, Detector device)
@@ -251,10 +251,19 @@ namespace Stealth.Game
             var spots = LootPlanner.Extras(layout, rng, things.Count, loot, Tuning.Level.Loot.MinSpacing);
             for (int i = 0; i < things.Count && i < spots.Count; i++)
                 total += SpawnItemServer(things[i].shape, things[i].color, spots[i], rng.Next(360)).Value;
+            // cassettes, each a random song (a stream of their own: the rest keeps its places) — before the radio is built
+            // too: found first, they are a reason to build it
+            {
+                var tapes = new System.Random(LevelRandom.Mix(seed, Salt.Cassettes, 0));
+                int n = Mathf.Max(0, UpgradeSettings.CassettesPerHouse);
+                var at = LootPlanner.Extras(layout, tapes, n, loot, Tuning.Level.Loot.MinSpacing);
+                for (int i = 0; i < n && i < at.Count; i++)
+                    total += SpawnItemServer(ItemCatalog.Cassette, (byte)tapes.Next(ItemCatalog.CassetteSongs), at[i], tapes.Next(360)).Value;
+            }
             return total;
         }
 
-        /// <summary>How many chess detectors the team has: on the players, in the car's bed, on the bench and in the stash.</summary>
+        /// <summary>How many chess detectors the team has: on the players, in the car's bed, on the bench, its shelves and in the stash.</summary>
         int ChessDetectors()
         {
             int n = 0;
@@ -262,6 +271,7 @@ namespace Stealth.Game
                 if (p.TryGetComponent<PlayerInventory>(out var inv)) n += inv.Items.Count(e => e.Shape == ItemCatalog.ChessDetector);
             n += Cargo.Items.Count(e => e.Shape == ItemCatalog.ChessDetector);
             n += Bench.Items.Count(e => e.Shape == ItemCatalog.ChessDetector);
+            foreach (var shelf in Shelves) n += shelf.Items.Count(e => e.Shape == ItemCatalog.ChessDetector);
             n += Stash.Items.Count(e => e.Shape == ItemCatalog.ChessDetector);
             return n;
         }

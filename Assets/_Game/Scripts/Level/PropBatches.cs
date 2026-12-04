@@ -18,12 +18,40 @@ namespace Stealth.Level
         static readonly List<GameObject> s_Batches = new();
         static readonly List<Mesh> s_Meshes = new();
 
+        /// <summary>
+        /// The merged furniture by the room it stands in (<see cref="RoomCulling"/> stops drawing a room nobody sees into):
+        /// one group a room, not a 10 m square as the shell has; the mark of such a group in its key.
+        /// </summary>
+        const int RoomGroup = int.MinValue;
+        static readonly List<(int room, Renderer renderer)> s_RoomBatches = new();
+        public static IReadOnlyList<(int room, Renderer renderer)> RoomBatches => s_RoomBatches;
+        /// <summary>Every merged renderer, the rooms' groups among them (<see cref="RoomCulling"/> takes the others by what they stand in).</summary>
+        public static IReadOnlyList<GameObject> Batches => s_Batches;
+
+        /// <summary>The merge stands whole (not being made or undone) / grows with every merge made or undone.</summary>
+        public static bool Complete { get; private set; }
+        public static int Version { get; private set; }
+
         /// <summary>Renderers drawn merged / merged renderers drawing them.</summary>
         public static int Merged => s_Hidden.Count;
+
+        /// <summary>The originals the merge hid (their batch draws and casts for them).</summary>
+        static readonly HashSet<Renderer> s_HiddenSet = new();
+
+        /// <summary>Whether the merge took this renderer's place (it neither draws nor casts itself).</summary>
+        public static bool IsMerged(Renderer r) => s_HiddenSet.Contains(r);
         public static int Renderers => s_Batches.Count;
 
         /// <summary>Names of the house's pieces (children of the level root, <see cref="LevelBuilder"/>) that never change once built.</summary>
-        static readonly string[] ShellNames = { "Wall", "Floor", "Slab", "Roof", "Fence", "OutsideGround", "Window", "VentFrame", "SqueezeFrame", "ExitSign", "Light_" };
+        static readonly string[] ShellNames = { "Wall", "Floor", "Slab", "Deck", "CeilingBoard", "Roof", "Fence", "OutsideGround", "Window", "VentFrame", "SqueezeFrame", "ExitSign", "Light_", "ElectricPanel", "Breach", "Hole" };
+
+        /// <summary>The floor slabs and the roof: merged in groups of their own (this added to the storey of the key).</summary>
+        const int SlabGroup = 1000;
+
+        static bool IsSlabName(string name) =>
+            name.StartsWith("Floor", System.StringComparison.Ordinal) || name.StartsWith("Slab", System.StringComparison.Ordinal)
+            || name.StartsWith("Deck", System.StringComparison.Ordinal) || name.StartsWith("CeilingBoard", System.StringComparison.Ordinal) // (over the ducts: 2026-12-01, ≈200 pieces drew and cast one by one)
+            || name.StartsWith("Roof", System.StringComparison.Ordinal);
 
         static bool IsShellName(string name)
         {
@@ -62,13 +90,25 @@ namespace Stealth.Level
         public static void Clear()
         {
             s_Run++;
+            Complete = false;
+            Version++;
+            s_RoomBatches.Clear();
+            ShapeMaps.Prune();                                 // (the parts of a house taken down)
+            ShadowCache.Prune();
+            MeshBatcher.PruneApart();
             foreach (var r in s_Hidden)
                 if (r != null) r.forceRenderingOff = false;
             foreach (var go in s_Batches)
-                if (go != null) Object.Destroy(go);
+                if (go != null)
+                {
+                    if (go.layer == ShadowCache.Layer && go.TryGetComponent<MeshRenderer>(out var shadow)) ShadowCache.Remove(shadow);
+                    Object.Destroy(go);
+                }
             foreach (var m in s_Meshes)
                 if (m != null) Object.Destroy(m);
             s_Hidden.Clear();
+            s_HiddenSet.Clear();
+            ShadowRests.StirAll();
             s_Batches.Clear();
             s_Meshes.Clear();
         }
@@ -90,6 +130,7 @@ namespace Stealth.Level
             bool Stale() => run != s_Run || ActiveLevel.Root != levelRoot || root == null;
             var batcher = new MeshBatcher(root.worldToLocalMatrix);
             var merged = new List<Renderer>();
+            var plan = ActiveLevel.Layout?.Plan;
             foreach (var prop in ActiveLevel.Props)
             {
                 if (FrameBudget.Over)
@@ -98,13 +139,15 @@ namespace Stealth.Level
                     if (Stale()) yield break;
                 }
                 if (prop == null) continue;
+                var room = plan?.RoomAt(prop.transform.position + Vector3.up * 0.3f);
                 foreach (var r in prop.GetComponentsInChildren<MeshRenderer>())
                 {
                     // things that are used (and can be marked: their layer changes) draw themselves
                     if (r.GetComponentInParent<KeepUnmerged>() != null || r.GetComponentInParent<Interactable>() != null
                         || r.GetComponentInParent<Items.SafeBox>() != null || r.GetComponentInParent<SecurityTerminal>() != null
                         || !MeshBatcher.CanMerge(r, out var mesh)) continue;
-                    batcher.Add(r, mesh);
+                    if (room != null) batcher.Add(r, mesh, new Vector3Int(room.Id, room.Floor, RoomGroup));
+                    else batcher.Add(r, mesh);
                     merged.Add(r);
                 }
             }
@@ -117,10 +160,15 @@ namespace Stealth.Level
                 }
                 var piece = root.GetChild(i);
                 if (!IsShellName(piece.name)) continue;
+                // a slab is the ceiling of one storey and the floor of the next: merged apart from the walls, or every wall of
+                // the storey over a room would be drawn with its ceiling (RoomCulling)
+                bool slab = IsSlabName(piece.name);
                 foreach (var r in piece.GetComponentsInChildren<MeshRenderer>())
                 {
                     if (!IsShell(r, root) || !MeshBatcher.CanMerge(r, out var mesh)) continue;
-                    batcher.Add(r, mesh);
+                    var chunk = MeshBatcher.ChunkOf(r.bounds.center);
+                    if (slab) chunk.y += SlabGroup;
+                    batcher.Add(r, mesh, chunk);
                     merged.Add(r);
                 }
             }
@@ -131,13 +179,29 @@ namespace Stealth.Level
             }
             var baked = batcher.Bake();
             foreach (var b in baked) s_Meshes.Add(b.Mesh);
+            // their shadows: one mesh a group, one draw in a lamp's shadow view instead of one a material (MeshBatcher.BakeShadows)
+            var absorbed = new bool[baked.Count];
+            var shadows = VisualStyles.Config != null && VisualStyles.Config.ShadowCaster != null && !Stealth.Game.DevFlags.NoShadowProxies
+                ? MeshBatcher.BakeShadows(baked, absorbed) : new List<(Vector3Int, Mesh, bool)>();
+            foreach (var (_, m, _) in shadows) s_Meshes.Add(m);
+            int first = s_Batches.Count;
             MeshBatcher.Spawn(baked, holder, root, "Props", s_Batches);
+            for (int i = 0; i < baked.Count; i++)
+                if (baked[i].Chunk.z == RoomGroup && s_Batches[first + i].TryGetComponent<MeshRenderer>(out var drawn)) s_RoomBatches.Add((baked[i].Chunk.x, drawn));
+            var made = new List<(Vector3Int chunk, MeshRenderer renderer)>();
+            MeshBatcher.SpawnShadows(shadows, baked, absorbed, s_Batches.GetRange(first, baked.Count), holder, VisualStyles.Config?.ShadowCaster, VisualStyles.Config?.ShadowCasterTwoSided, root, "Props", s_Batches, made);
+            foreach (var (chunk, r) in made)
+                if (chunk.z == RoomGroup) s_RoomBatches.Add((chunk.x, r)); // (hidden with its room: RoomCulling)
             foreach (var r in merged)
             {
                 if (r == null) continue;
                 r.forceRenderingOff = true;
                 s_Hidden.Add(r);
+                s_HiddenSet.Add(r);
             }
+            Version++;
+            Complete = true;
+            ShadowRests.StirAll(); // (the merged originals no longer cast from the cache: their batches do)
         }
     }
 }

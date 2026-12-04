@@ -275,19 +275,7 @@ def raise_top(old_top, new_top):
             v.co = inv @ w
 
 
-def model_desk():
-    merge("Body", [box((1.6, 0.8, 0.05), (0, 0, 0.74))])
-    merge("Accent", [
-        box((0.05, 0.75, 0.72), (-0.76, 0, 0.36)),
-        box((0.05, 0.75, 0.72), (0.76, 0, 0.36)),
-        box((1.5, 0.03, 0.4), (0, 0.36, 0.52)),
-    ])
-    merge("Eye", [
-        box((0.7, 0.05, 0.43), (0, 0.14, 1.19)),                    # monitor (a big one: the player is 1.8 m)
-        box((0.07, 0.07, 0.24), (0, 0.19, 0.885)),                  # its stand, 1.5 cm into the monitor
-    ])
-    raise_top(DESK_TOP, DESK_TOP_NEW)
-    export("desk")
+# model_desk: now a designed model of its own — Tools/Blender/office_desks.py (skill designed-model)
 
 
 def model_terminal():
@@ -315,63 +303,10 @@ def model_terminal():
     export("terminal")
 
 
-def model_chair():
-    merge("Body", [
-        box((0.5, 0.5, 0.08), (0, 0, 0.48)),
-        box((0.5, 0.08, 0.55), (0, 0.24, 0.8)),
-    ])
-    merge("Accent", [
-        cylinder(0.04, 0.42, (0, 0, 0.24), segments=8),
-        box((0.6, 0.06, 0.04), (0, 0, 0.03)),
-        box((0.06, 0.6, 0.04), (0, 0, 0.03)),
-    ])
-    export("chair")
+# model_chair: now a designed model of its own — Tools/Blender/office_seating.py (skill designed-model)
 
 
-def model_server_rack():
-    """A 42U rack 0.7 x 1.0 x 2.0: the cabinet, eleven servers in it (each a front plate with two handles and a vent
-    strip), a row of status LEDs and a drive lamp on each instead of a glowing bar across."""
-    units, lamps = [box((0.7, 1.0, 2.0), (0, 0, 1.0))], []      # (servers in Body: the styles' racks have no Accent part)
-    for i in range(11):
-        z = 0.2 + i * 0.16
-        units.append(box((0.6, 0.02, 0.13), (0, -0.505, z)))
-        units += [box((0.02, 0.025, 0.09), (x, -0.52, z)) for x in (-0.28, 0.28)]                 # handles
-        units.append(box((0.3, 0.008, 0.05), (-0.06, -0.517, z)))                                   # vent strip
-        lamps += [box((0.016, 0.006, 0.012), (0.12 + k * 0.03, -0.518, z + 0.035)) for k in range(4)]
-        lamps.append(box((0.05, 0.006, 0.01), (0.17, -0.518, z - 0.035)))
-    merge("Body", units)
-    merge("Eye", lamps)
-    export("server_rack")
-
-
-def model_cabinet():
-    """Office drawer cabinet 0.9 x 0.5 x 1.19 (waist-to-chest high next to a 1.8 m person): an open-fronted carcass and
-    three drawers that slide out (separate parts BodyDrawer0..2, each a tray with its front and handle: the game moves
-    them, Items.Storage)."""
-    H, P = 1.19, 0.37                      # height, drawer pitch
-    merge("Body", [box((0.02, 0.5, H), (x, 0, H / 2)) for x in (-0.44, 0.44)]          # sides
-          + [box((0.9, 0.5, 0.02), (0, 0, H - 0.01)), box((0.9, 0.5, 0.06), (0, 0, 0.03)),  # top, plinth
-             box((0.9, 0.02, H), (0, 0.24, H / 2))]                                    # back
-          + [box((0.86, 0.48, 0.02), (0, 0.01, 0.06 + k * P)) for k in range(1, 3)])   # runners between the drawers
-    for k in range(3):
-        z0 = 0.07 + k * P
-        merge(f"BodyDrawer{k}", [
-            box((0.86, 0.02, P - 0.03), (0, -0.24, z0 + (P - 0.03) / 2)),    # front
-            box((0.8, 0.4, 0.015), (0, -0.03, z0 + 0.02)),                   # bottom
-            box((0.015, 0.4, 0.19), (-0.4, -0.03, z0 + 0.105)), box((0.015, 0.4, 0.19), (0.4, -0.03, z0 + 0.105)),  # sides
-            box((0.8, 0.015, 0.19), (0, 0.17, z0 + 0.105)),                  # back
-            box((0.3, 0.03, 0.04), (0, -0.265, z0 + P - 0.1)),               # handle
-        ])
-    export("cabinet")
-
-
-def model_meeting_table():
-    merge("Body", [box((3.2, 1.3, 0.06), (0, 0, 0.75))])
-    merge("Accent", [
-        box((0.3, 0.3, 0.72), (-1.1, 0, 0.36)),
-        box((0.3, 0.3, 0.72), (1.1, 0, 0.36)),
-    ])
-    export("meeting_table")
+# model_server_rack: now a designed model of its own — Tools/Blender/tech_units.py (skill designed-model)
 
 
 def model_plant():
@@ -385,26 +320,7 @@ def model_plant():
     export("plant")
 
 
-def model_kitchen_counter():
-    """Kitchen base cupboards 2.4 x 0.65 under a worktop at 0.93 with a microwave on it: an open carcass (a divider in
-    the middle, a shelf) on a kick plinth and four doors that swing open in two pairs from their meeting edges
-    (BodyDoor0..3, each with its pull: Items.Storage)."""
-    merge("Body", [box((0.03, 0.63, 0.89), (x, 0.01, 0.445)) for x in (-1.185, 1.185)]      # sides (into the worktop), front edge y -0.305
-          + [box((2.344, 0.6, 0.098), (0, 0.025, 0.051)),                                    # plinth and bottom
-             box((2.344, 0.03, 0.776), (0, 0.307, 0.488)),                                   # back
-             box((0.03, 0.601, 0.776), (0, -0.0005, 0.488)),                               # divider
-             box((2.344, 0.55, 0.015), (0, 0.03, 0.46))])                                    # shelf
-    for i, x in enumerate((-0.9, -0.3, 0.3, 0.9)):
-        hx = x + (0.2 if i % 2 == 0 else -0.2)                                              # pull at the meeting edge
-        merge(f"BodyDoor{i}", [box((0.592, 0.022, 0.774), (x, -0.314, 0.488)),
-                               box((0.14, 0.025, 0.02), (hx, -0.332, 0.8))])
-    merge("Accent", [box((2.44, 0.7, 0.05), (0, 0, 0.905))])
-    # the microwave: a casing in the cupboards' colour on little feet, the glowing parts only its door window and display
-    # (it was one glowing box)
-    merge("Body", [box((0.5, 0.42, 0.3), (0.7, 0.01, 1.095)), box((0.46, 0.38, 0.02), (0.7, 0.01, 0.94))])
-    merge("Eye", [box((0.3, 0.012, 0.19), (0.63, -0.205, 1.095)), box((0.08, 0.012, 0.035), (0.89, -0.205, 1.18))])
-    merge("Accent", [box((0.02, 0.02, 0.2), (0.8, -0.215, 1.095))] + [box((0.03, 0.012, 0.03), (0.89, -0.207, z)) for z in (1.11, 1.06, 1.01)])
-    export("kitchen_counter")
+# (kitchen_counter is modelled in kitchen.py: one designed model for every style)
 
 
 def model_shelf():
@@ -424,123 +340,16 @@ def model_boxes():
     export("boxes")
 
 
-def model_water_cooler():
-    # (the taps and the tray are part of Body: the styles' own coolers have only Body and Eye, a part of its own would show
-    # through them)
-    merge("Body", [box((0.35, 0.35, 1.0), (0, 0, 0.5))]
-          + [box((0.03, 0.05, 0.06), (x, -0.195, 0.81)) for x in (-0.07, 0.07)]                 # hot and cold taps
-          + [box((0.26, 0.06, 0.02), (0, -0.19, 0.58))])                                       # the drip tray
-    # the bottle stands upside down: its neck in the cooler's top, the round bottom up
-    merge("Eye", [cylinder(0.045, 0.062, (0, 0, 1.03), segments=12), cylinder(0.045, 0.06, (0, 0, 1.09), segments=12, radius2=0.15),
-                  cylinder(0.15, 0.26, (0, 0, 1.25), segments=16), cylinder(0.15, 0.07, (0, 0, 1.415), segments=16, radius2=0.06)])
-    export("water_cooler")
+# model_water_cooler: now a designed model of its own — Tools/Blender/bins.py (skill designed-model)
 
 
-def model_whiteboard():
-    merge("Body", [box((1.8, 0.05, 1.0), (0, 0.0, 1.5))])
-    merge("Accent", [box((0.05, 0.05, 1.4), (-0.8, 0, 0.7)), box((0.05, 0.05, 1.4), (0.8, 0, 0.7)), box((1.9, 0.08, 0.06), (0, 0, 1.0))])
-    export("whiteboard")
-
-
-def model_sofa():
-    merge("Body", [box((2.0, 0.85, 0.45), (0, 0, 0.22)), box((2.0, 0.2, 0.45), (0, 0.33, 0.66))])
-    merge("Accent", [box((0.2, 0.85, 0.65), (-1.0, 0, 0.33)), box((0.2, 0.85, 0.65), (1.0, 0, 0.33))])
-    export("sofa")
-
-
-def model_toilet_stall():
-    """1.0 wide, 1.5 deep cubicle walls (2.0 high, raised), door side open towards -Y."""
-    merge("Body", [
-        box((0.05, 1.5, 1.9), (-0.5, 0, 1.05)), box((0.05, 1.5, 1.9), (0.5, 0, 1.05)), box((1.0, 0.05, 1.9), (0, 0.75, 1.05)),
-    ] + [box((0.05, 0.05, 0.12), (x, y, 0.06)) for x in (-0.5, 0.5) for y in (-0.7, 0.0)])   # the raised walls stand on feet
-    # the toilet against the back wall: a foot, the bowl, the seat with its lid down, the cistern with a flush button
-    merge("Accent", [cylinder(0.1, 0.26, (0, 0.42, 0.13), segments=14, radius2=0.12),
-                     cylinder(0.12, 0.14, (0, 0.42, 0.32), segments=16, radius2=0.18),
-                     box((0.38, 0.15, 0.34), (0, 0.655, 0.57)), box((0.06, 0.1, 0.1), (0, 0.57, 0.42))])
-    merge("Body", [cylinder(0.185, 0.03, (0, 0.42, 0.404), segments=16), box((0.4, 0.17, 0.03), (0, 0.655, 0.755)),
-                   cylinder(0.025, 0.012, (0, 0.655, 0.776), segments=10)])
-    export("toilet_stall")
+# model_sofa: now a designed model of its own — Tools/Blender/upholstery.py (skill designed-model)
 
 
 # --------------------------------------------------------------------------- more office furniture (layouts after office planning guides:
 # back-to-back desk clusters with privacy screens, storage walls, kitchenette along a wall + tables, lounge corners)
 
-def model_partition():
-    """Privacy screen between back-to-back desks: 1.6 x 0.05 x 1.25, fabric with a dark frame."""
-    merge("Body", [box((1.56, 0.04, 1.2), (0, 0, 0.62))])
-    merge("Accent", [box((1.6, 0.06, 0.04), (0, 0, 1.24)), box((0.04, 0.06, 1.25), (-0.79, 0, 0.62)), box((0.04, 0.06, 1.25), (0.79, 0, 0.62))])
-    export("partition")
-
-
-def model_bookshelf():
-    """Office bookcase 1.0 x 0.35 x 2.0 with rows of folders."""
-    parts = [box((0.04, 0.35, 2.0), (x, 0, 1.0)) for x in (-0.48, 0.48)]
-    parts += [box((1.0, 0.35, 0.03), (0, 0, h)) for h in (0.02, 0.5, 1.0, 1.5, 1.98)]
-    parts.append(box((1.0, 0.02, 2.0), (0, 0.17, 1.0)))
-    merge("Body", parts)
-    folders = []
-    for i, h in enumerate((0.04, 0.53, 1.03, 1.53)):
-        x = -0.42
-        for k in range(6 + i % 2):
-            w = 0.07 + 0.03 * ((k + i) % 3)
-            folders.append(box((w, 0.26, 0.32 - 0.04 * ((k * 7 + i) % 3)), (x + w / 2, 0.02, h + 0.17)))
-            x += w + 0.015
-    merge("Accent", folders)
-    export("bookshelf")
-
-
-def model_printer():
-    """Office copier 0.6 x 0.6 x 1.1: the cabinet with three paper drawers (handles), the scanner raised on a column at
-    its right over the inner output tray (copies lying in it), a document feeder on the scanner and the control panel
-    sticking out at its front right with a glowing screen. (Pieces inset 2 mm where they meet: no shared planes.)"""
-    merge("Body", [box((0.6, 0.6, 0.85), (0, 0, 0.425)),                                    # cabinet with the engine
-                   box((0.14, 0.596, 0.076), (0.229, 0, 0.884)),                             # the column under the scanner
-                   box((0.6, 0.6, 0.1), (0, 0, 0.97)),                                       # the scanner
-                   box((0.4, 0.36, 0.06), (-0.05, 0.05, 1.049)),                             # document feeder
-                   box((0.2, 0.12, 0.04), (0.18, -0.33, 0.99))]                              # control panel
-          + [box((0.56, 0.012, 0.16), (0, -0.304, z)) for z in (0.1, 0.28, 0.46)])          # drawer fronts
-    merge("Accent", [box((0.18, 0.02, 0.022), (0, -0.316, z + 0.05)) for z in (0.1, 0.28, 0.46)]   # drawer handles
-          + [box((0.3, 0.36, 0.018), (-0.1, -0.05, 0.859)),                                  # copies in the inner tray
-             box((0.3, 0.2, 0.012), (-0.05, -0.04, 1.085))])                                 # the feeder's tray
-    merge("Eye", [box((0.12, 0.07, 0.008), (0.18, -0.335, 1.013))])
-    export("printer")
-
-
-def model_fridge():
-    """Fridge-freezer 0.7 x 0.7 x 1.8: a hollow cabinet (a divider at 1.05, shelves) and two doors that swing open
-    (BodyDoor0 the fridge below, BodyDoor1 the freezer above), each with its bar handle; door bins on the fridge door.
-    A lone door hangs on its Blender +X edge (Items.StorageMath.Hinge; Unity mirrors X), so the handles are at -X."""
-    # boards between the sides stop 2 mm short of the outer faces: no two faces share a plane (meshfix would grow them)
-    merge("Body", [box((0.04, 0.65, 1.8), (x, 0.025, 0.9)) for x in (-0.33, 0.33)]           # sides, front edge y -0.3
-          + [box((0.624, 0.645, 0.038), (0, 0.0255, 1.779)),                                 # top
-             box((0.624, 0.645, 0.078), (0, 0.0255, 0.041)),                                 # bottom
-             box((0.624, 0.038, 1.71), (0, 0.327, 0.915)),                                   # back
-             box((0.624, 0.62, 0.04), (0, 0.016, 1.05))]                                     # fridge / freezer divider
-          + [box((0.624, 0.55, 0.015), (0, 0.05, z)) for z in (0.42, 0.74, 1.42)])           # shelves
-    merge("BodyDoor0", [box((0.696, 0.052, 1.035), (0, -0.324, 0.5275)),                    # fridge door
-                        box((0.04, 0.06, 0.35), (-0.28, -0.365, 0.6))]                       # handle, 15 mm into the door
-          + [box((0.54, 0.05, 0.08), (0, -0.278, z)) for z in (0.3, 0.62)])                  # door bins (inside)
-    merge("BodyDoor1", [box((0.696, 0.052, 0.74), (0, -0.324, 1.425)),                      # freezer door
-                        box((0.04, 0.06, 0.5), (-0.28, -0.365, 1.35))])
-    export("fridge")
-
-
-def model_coffee_machine():
-    """Espresso machine on a counter (0.93 m): 0.35 x 0.4 x 0.5 — a plinth, a back tower and a hood over a recessed brewing
-    bay; under the hood the group head with two spouts over a cup on the grated drip tray, a display and buttons on the
-    hood's front. (Boards inset 2 mm where they meet: no two faces share a plane.)"""
-    merge("Body", [box((0.35, 0.4, 0.06), (0, 0, 0.03)),                                    # plinth
-                   box((0.346, 0.216, 0.346), (0, 0.09, 0.229)),                             # the back tower
-                   box((0.35, 0.4, 0.1), (0, 0, 0.45)),                                      # the hood
-                   cylinder(0.034, 0.07, (0, -0.1, 0.115), segments=14)])                    # the cup
-    merge("Accent", [box((0.24, 0.17, 0.016), (0, -0.105, 0.068)),                         # drip tray
-                     cylinder(0.04, 0.045, (0, -0.1, 0.3775), segments=16),                  # group head
-                     cylinder(0.007, 0.03, (-0.016, -0.1, 0.34), segments=8),
-                     cylinder(0.007, 0.03, (0.016, -0.1, 0.34), segments=8)]
-           + [box((0.22, 0.012, 0.004), (0, -0.105 + k * 0.035, 0.078)) for k in (-2, -1, 0, 1, 2)]     # the tray's grate
-           + [box((0.03, 0.012, 0.022), (x, -0.206, 0.45)) for x in (-0.12, -0.075)])      # buttons
-    merge("Eye", [box((0.12, 0.01, 0.045), (0.07, -0.204, 0.45))])
-    export("coffee_machine")
+# (the fridge is modelled in kitchen.py: one designed model for every style — it has no versions by model family)
 
 
 def model_round_table():
@@ -549,10 +358,7 @@ def model_round_table():
     export("round_table")
 
 
-def model_armchair():
-    merge("Body", [box((0.75, 0.75, 0.42), (0, 0, 0.21)), box((0.75, 0.18, 0.45), (0, 0.29, 0.64))])
-    merge("Accent", [box((0.14, 0.75, 0.6), (-0.37, 0, 0.3)), box((0.14, 0.75, 0.6), (0.37, 0, 0.3))])
-    export("armchair")
+# model_armchair: now a designed model of its own — Tools/Blender/upholstery.py (skill designed-model)
 
 
 def model_coffee_table():
@@ -577,48 +383,10 @@ def model_tv_stand():
     export("tv_stand")
 
 
-def model_reception_desk():
-    """Front counter 2.4 x 0.8: high front panel towards the visitor (-Y), work top behind."""
-    # the sides start inside the front panel, a hair within its outline: flush with it, their faces met its in one plane
-    # (the styles' bevels made them flicker)
-    merge("Body", [box((2.4, 0.08, 1.1), (0, -0.36, 0.55)), box((0.078, 0.73, 1.096), (-1.159, 0.035, 0.548)),
-                   box((0.078, 0.73, 1.096), (1.159, 0.035, 0.548))])
-    merge("Accent", [box((2.5, 0.3, 0.04), (0, -0.33, 1.12)), box((2.3, 0.7, 0.04), (0, 0.02, 0.74))])
-    merge("Eye", [box((0.62, 0.05, 0.4), (0.4, 0.15, 1.0)), box((0.07, 0.07, 0.2), (0.4, 0.2, 0.84))])
-    raise_top(0.76, DESK_TOP_NEW)  # the work top at the office desk's height
-    export("reception_desk")
+# model_trash_bin: now a designed model of its own — Tools/Blender/bins.py (skill designed-model)
 
 
-def model_trash_bin():
-    merge("Body", [cylinder(0.17, 0.42, (0, 0, 0.21), segments=14, radius2=0.19)])
-    merge("Accent", [cylinder(0.195, 0.03, (0, 0, 0.43), segments=14)])
-    export("trash_bin")
-
-
-def model_coat_rack():
-    merge("Accent", [cylinder(0.03, 1.8, (0, 0, 0.9), segments=8), cylinder(0.25, 0.04, (0, 0, 0.02), segments=12)]
-          + [box((0.25, 0.03, 0.03), (0.1 * math.cos(a), 0.1 * math.sin(a), 1.7), rot_z=a) for a in (0.0, 2.1, 4.2)])
-    merge("Body", [box((0.35, 0.12, 0.6), (0.12, 0, 1.35)), box((0.3, 0.12, 0.55), (-0.08, 0.1, 1.38), rot_z=2.1)])
-    export("coat_rack")
-
-
-def model_lockers():
-    """Staff lockers, 1.0 x 0.5 x 2.05 (a head above a 1.8 m person): an open-fronted carcass with two compartments
-    0.47 m wide inside (any loot item stands in one on end: Items.StorageMath.LootPose; a hat shelf in each) and two
-    doors that swing open (separate parts BodyDoor0..1 with their vents and handle: the game moves them, Items.Storage).
-    The two open from the middle, each hinged at its outer side (neither stands open before the other's compartment):
-    the handles are at their meeting edges."""
-    W, H, C = 1.0, 2.05, 0.49              # width, height, compartment pitch
-    xs = (-C / 2, C / 2)
-    merge("Body", [box((0.02, 0.5, H), (x, 0, H / 2)) for x in (-W / 2 + 0.01, 0.0, W / 2 - 0.01)]  # sides and the divider
-          + [box((W, 0.5, 0.02), (0, 0, H - 0.01)), box((W, 0.5, 0.06), (0, 0, 0.03)),     # top, plinth
-             box((W, 0.02, H), (0, 0.24, H / 2))]                                         # back
-          + [box((C - 0.03, 0.46, 0.02), (x, 0.01, H - 0.38)) for x in xs])              # hat shelves
-    for i, x in enumerate(xs):
-        merge(f"BodyDoor{i}", [box((C - 0.02, 0.02, H - 0.08), (x, -0.245, H / 2 + 0.02))]  # the door
-              + [box((0.32, 0.012, 0.02), (x, -0.258, H - 0.17 - k * 0.04)) for k in range(3)]  # vents
-              + [box((0.03, 0.03, 0.12), (x + (C / 2 - 0.05) * (1 if x < 0 else -1), -0.265, 1.05))])  # handle, at the middle
-    export("lockers")
+# (lockers is modelled in kitchen.py: one designed model for every style)
 
 
 def model_pallet():
@@ -627,16 +395,6 @@ def model_pallet():
     merge("Body", [box((0.55, 0.45, 0.4), (x, y, 0.35)) for x in (-0.3, 0.3) for y in (-0.24, 0.24)]
           + [box((0.55, 0.45, 0.4), (-0.3, y, 0.75)) for y in (-0.24, 0.24)])
     export("pallet")
-
-
-def model_wash_basin():
-    """Restroom counter 1.6 x 0.5 with two sinks and a mirror on the wall behind (+Y)."""
-    merge("Body", [box((1.6, 0.5, 0.06), (0, 0, 0.85)), box((1.6, 0.45, 0.8), (0, 0.02, 0.4)),
-                   box((1.6, 0.03, 0.4), (0, 0.24, 1.06))])                # backsplash up to the mirror
-    merge("Accent", [cylinder(0.17, 0.08, (x, -0.02, 0.86), segments=14) for x in (-0.4, 0.4)]
-          + [box((0.04, 0.12, 0.15), (x, 0.17, 0.95)) for x in (-0.4, 0.4)])
-    merge("Eye", [box((1.5, 0.02, 0.8), (0, 0.235, 1.55))])
-    export("wash_basin")
 
 
 def model_vending_machine():
@@ -742,6 +500,10 @@ SHAPES = {
     "rook_w": [(0, 0)], "rook_b": [(0, 0)],
     "queen_w": [(0, 0), (0, 1)], "queen_b": [(0, 0), (0, 1)],     # (1 x 2)
     "king_w": [(0, 0), (0, 1)], "king_b": [(0, 0), (0, 1)],       # (1 x 2)
+    "cassette": [(0, 0)],                                         # a cassette for the car's radio
+    "mouse": [(0, 0)],                                            # wired office mouse
+    "stethoscope": [(0, 0), (0, 1)],                              # stethoscope (1 x 2)
+    "reactor": [(x, y) for y in range(4) for x in range(4)],       # a reactor part (4 x 4)
 }
 
 
@@ -793,18 +555,7 @@ def model_ping_pong_table():
     export("ping_pong_table")
 
 
-def model_bean_bag():
-    """Squashed bean bag ~0.9 m across."""
-    merge("Body", [cylinder(0.45, 0.32, (0, 0, 0.16), segments=16, radius2=0.36), sphere(0.33, (0, 0.08, 0.36), segments=14)])
-    export("bean_bag")
-
-
-def model_arcade_machine():
-    """Arcade cabinet 0.7 x 0.8 x 1.75 facing -Y; a glowing screen and a control panel."""
-    merge("Body", [box((0.7, 0.7, 1.75), (0, 0.05, 0.875))])
-    merge("Accent", [box((0.7, 0.3, 0.08), (0, -0.4, 1.0)), box((0.72, 0.1, 0.25), (0, -0.25, 1.68))])
-    merge("Eye", [box((0.56, 0.03, 0.42), (0, -0.31, 1.33))])
-    export("arcade_machine")
+# model_bean_bag: now a designed model of its own — Tools/Blender/misc_designed.py (skill designed-model)
 
 
 def model_safe():
@@ -864,35 +615,31 @@ if __name__ == "__main__":
     model_security_camera()
     model_laser_emitter()
     model_hatch()
-    model_desk()
+    # (desk: Tools/Blender/office_desks.py)
     model_terminal()
-    model_chair()
-    model_server_rack()
-    model_cabinet()
-    model_meeting_table()
+    # (chair: Tools/Blender/office_seating.py)
+    # (server_rack: Tools/Blender/tech_units.py)
+    # (meeting_table: Tools/Blender/office_tables.py)
     model_plant()
-    model_kitchen_counter()
     model_shelf()
     model_boxes()
-    model_water_cooler()
-    model_whiteboard()
-    model_sofa()
-    model_toilet_stall()
-    model_partition()
-    model_bookshelf()
-    model_printer()
-    model_fridge()
-    model_coffee_machine()
+    # (water_cooler: Tools/Blender/bins.py)
+    # (whiteboard: Tools/Blender/office_boards.py)
+    # (sofa: Tools/Blender/upholstery.py)
+    # (toilet_stall: Tools/Blender/bathrooms.py)
+    # (partition: Tools/Blender/office_boards.py)
+    # (bookshelf: Tools/Blender/office_shelves.py)
+    # (printer: Tools/Blender/office_boards.py)
+    # (coffee_machine: Tools/Blender/home_appliances.py)
     model_round_table()
-    model_armchair()
+    # (armchair: Tools/Blender/upholstery.py)
     model_coffee_table()
     model_tv_stand()
-    model_reception_desk()
-    model_trash_bin()
-    model_coat_rack()
-    model_lockers()
+    # (reception_desk: Tools/Blender/office_tables.py)
+    # (trash_bin: Tools/Blender/bins.py)
+    # (coat_rack: Tools/Blender/office_boards.py)
     model_pallet()
-    model_wash_basin()
+    # (wash_basin: Tools/Blender/bathrooms.py)
     model_vending_machine()
     model_window()
     model_ceiling_lamp()
@@ -901,8 +648,8 @@ if __name__ == "__main__":
     model_exit_sign()
     model_robot_sweeper()
     model_ping_pong_table()
-    model_bean_bag()
-    model_arcade_machine()
+    # (bean_bag: Tools/Blender/misc_designed.py)
+    # (arcade_machine: Tools/Blender/game_room.py)
     model_safe()
     model_items()
     print("DONE")

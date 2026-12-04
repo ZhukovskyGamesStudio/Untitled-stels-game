@@ -8,9 +8,10 @@ namespace Stealth.Level
     /// What a player uses with E (the server's handler is picked by it: <see cref="Game.GameManager.UseServer"/>).
     /// <see cref="DoorLock"/>, <see cref="Safe"/> and <see cref="StoragePart"/> are not <see cref="Interactable"/>s: a locked
     /// door's lock (index: the door), a safe's dial (the prop), a storage part (<see cref="OpenKeys.StoragePart"/>: the prop
-    /// and its part). <see cref="CarBench"/> — the car's workbench — opens the bench on this peer, the server is not asked.
+    /// and its part). <see cref="CarBench"/> — the car's workbench — and <see cref="CarShelf"/> — a shelf in its bed — open
+    /// their grid on this peer, the server is not asked. <see cref="SafeKey"/> — a key of a code safe's keypad (index: <see cref="Items.CodeLock.KeyIndex"/>).
     /// </summary>
-    public enum UseKind : byte { Crate, MedTable, Workbench, KeyDoor, GateLever, CarSeat, CarHopper, CarCargo, VaultConsole, Cage, HandDryer, VaultDoor, LightSwitch, VentGrate, ShaftHatch, LiftCall, LiftFloor, VentGrille, DoorLock, Safe, StoragePart, CarBench }
+    public enum UseKind : byte { Crate, MedTable, Workbench, KeyDoor, GateLever, CarSeat, CarHopper, CarCargo, VaultConsole, Cage, HandDryer, VaultDoor, LightSwitch, VentGrate, ShaftHatch, LiftCall, LiftFloor, VentGrille, DoorLock, Safe, StoragePart, CarBench, Door, ExitButton, PetBot, CarPanic, Mimic, CarShelf, NameSign, SafeKey, CampStand, Stall, Courier, Chief }
 
     /// <summary>
     /// Something in the world a player uses with E — press, or hold for <see cref="HoldTime"/>: a crate to search, the
@@ -34,6 +35,8 @@ namespace Stealth.Level
         public virtual Vector3 Point => transform.position + Vector3.up * 0.8f;
         /// <summary>How close to <see cref="Point"/> the crosshair must pass for the player to be looking at it, metres.</summary>
         public virtual float AimRadius => 0.45f;
+        /// <summary>The span the crosshair must pass near (its point, unless the thing is bigger than that).</summary>
+        protected virtual (Vector3 from, Vector3 to, float radius) Span { get { var p = Point; return (p, p, AimRadius); } }
         /// <summary>Colliders under this do not stand between the hands and <see cref="Point"/> (the thing's own body: a car's cab).</summary>
         public virtual Transform ReachRoot => transform;
 
@@ -42,6 +45,9 @@ namespace Stealth.Level
 
         /// <summary>Taken by E at all just now (an open vent grate is climbed through, not used).</summary>
         public virtual bool Usable(PlayerController player) => true;
+
+        /// <summary>Used from a car's seat (its door, the glovebox's button); everything else is not, and these only from the seat.</summary>
+        public virtual bool FromSeat => false;
 
         public void Configure(int index)
         {
@@ -59,12 +65,12 @@ namespace Stealth.Level
         /// under the crosshair; nearest first; null if none.
         /// </summary>
         public static Interactable Near(PlayerController player, Vector3 hands, Aim? aim = null)
-            => ReachSearch.Nearest(All, player.transform.position, hands, float.PositiveInfinity, aim, i => i.Usable(player));
+            => ReachSearch.Nearest(All, player.transform.position, hands, float.PositiveInfinity, aim, i => i.FromSeat == (player.SeatIndex >= 0) && i.Usable(player));
 
         bool IReachTarget.CanReach(Vector3 player) => Index >= 0 && isActiveAndEnabled;
         Vector3 IReachTarget.ReachPoint => Point;
         float IReachTarget.MaxReach => Reach;
-        (Vector3, Vector3, float) IReachTarget.AimSpan { get { var p = Point; return (p, p, AimRadius); } }
+        (Vector3, Vector3, float) IReachTarget.AimSpan => Span;
         Vector3? IReachTarget.HandsTo => Point;
         Transform IReachTarget.ReachRoot => ReachRoot;
     }

@@ -64,6 +64,28 @@ namespace Stealth.Level
 
         readonly List<Rect> m_Probe = new();
 
+        /// <summary>Set: <see cref="WallGroup"/> puts just this piece (one reserved before the room's own set, see <see cref="Station"/>).</summary>
+        PropKind? m_Only;
+
+        /// <summary>
+        /// The garage's car upgrade station whole (4.9 m, a gantry over a bench): against the hall's longest wall it fits,
+        /// before the hall's own benches and racks take the walls. Put in later in the place of a piece, a crowded hall
+        /// had no wall left for it and it shrank to a toy (<see cref="HouseFeatures.PointOfInterest"/> keeps it as it is).
+        /// </summary>
+        void Station(PlanRoom room)
+        {
+            if (room.Type != RoomType.Workshop || HouseFeatures.PointOfInterestKind(HouseFeatures.LocationOf(m_L.Kind)) != PropKind.Workbench) return;
+            if (m_L.Props.Exists(p => p.Kind == PropKind.Workbench)) return;
+            float need = FootprintOf(PropKind.Workbench).width + 2f * RunStart;
+            m_Only = PropKind.Workbench;
+            try
+            {
+                foreach (var (w, n) in RunsOf(room))
+                    if (w.Length >= need && AlongWall(room, w, n, Aisle + 0.1f, 1, false, () => true)) return;
+            }
+            finally { m_Only = null; }
+        }
+
         /// <summary>
         /// Where along a wall the next try goes after nothing fitted at <paramref name="t"/>: just past the furniture or the
         /// kept spot (a doorway's step, a stair's approach) standing at the wall there, else a quarter of a metre on. Stepping
@@ -132,7 +154,11 @@ namespace Stealth.Level
                     if ((q.n - p.n).sqrMagnitude > 1e-4f || Mathf.Abs(q.line - p.line) > 0.01f || q.a > b + 0.01f) break;
                     b = Mathf.Max(b, q.b);
                 }
-                if (j == i + 1) { if (p.w.Length >= 0.9f) list.Add((p.w, new Vector3(p.n.x, 0, p.n.y))); }
+                if (j == i + 1)
+                {
+                    // (as a merged run: the room on its left — a piece seen from its other side comes reversed, FaceInto)
+                    if (p.w.Length >= 0.9f) list.Add(FaceInto(p.w, (x, z) => Vector2.Dot(new Vector2(x, z) - p.w.At(p.w.Length / 2f), p.n) > 0f));
+                }
                 else if (b - a >= 0.9f)
                 {
                     var along = new Vector2(p.n.y, -p.n.x);
@@ -200,6 +226,7 @@ namespace Stealth.Level
                 if (Chance(0.3)) b.Add(PropKind.WallClock, f.P(0, BackOf(PropKind.WallClock)), f.Face, solid: false); // over something low
                 return w;
             }
+            if (m_Only is PropKind only) return Single(only, FootprintOf(only).width + 0.05f);
             int roll = m_Rng.Next(100);
             switch (room.Type)
             {
@@ -297,6 +324,51 @@ namespace Stealth.Level
                     if (roll < 80) return Row(f, b, PropKind.InfoKiosk, 2, 0.7f);
                     if (roll < 90) return Single(PropKind.PlanterLarge, 1.05f);
                     return Single(PropKind.DirectoryBoard, 0.85f);
+                case RoomType.Office when Clinic && m_Practice == Practice.Consulting:
+                    // a doctor's consulting room: the desk and a chair for the patient, the couch, a screen, a basin, the scales
+                    if (roll < 22)
+                    {
+                        b.Add(PropKind.DoctorDesk, f.P(-0.5f, BackOf(PropKind.DoctorDesk)), f.Face);
+                        b.Add(PropKind.Chair, f.P(-0.8f, 1.1f), f.Back);
+                        b.Add(PropKind.GuestChair, f.P(0.6f, BackOf(PropKind.GuestChair)), f.Face);
+                        b.Item(f.P(-0.15f, BackOf(PropKind.DoctorDesk) + 0.1f, 0.765f));
+                        return Clock(2.1f);
+                    }
+                    if (roll < 36) { float w = Along(PropKind.ExamTable); b.Item(f.P(0, 0.35f + WallGap, 0.725f)); return w; }
+                    if (roll < 45 && !m_InRoom.ContainsKey(PropKind.PrivacyScreen)) { b.Add(PropKind.PrivacyScreen, f.P(0, 0.35f), f.Face); return 1.65f; }
+                    if (roll < 56) { Single(PropKind.MedicineCabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.MedicineCabinet), 1.65f)); return 0.95f; }
+                    if (roll < 64 && !m_InRoom.ContainsKey(PropKind.MirrorSink)) return Single(PropKind.MirrorSink, 0.75f); // (one basin, one screen)
+                    if (roll < 71) return Single(PropKind.WeighingScale, 0.45f);
+                    if (roll < 80) return Row(f, b, PropKind.GuestChair, 2, 0.65f);
+                    if (roll < 87) { Single(PropKind.FilingCabinet, 0.5f); b.Item(f.P(0, BackOf(PropKind.FilingCabinet), 1.305f)); return 0.5f; }
+                    if (roll < 93) return Single(PropKind.CoatRack, 0.9f);
+                    return Single(PropKind.Plant, 0.75f);
+                case RoomType.Office when Clinic && m_Practice == Practice.Records:
+                    // the records office: the computer on wheels, files along the walls, the copier
+                    if (roll < 14) return Single(PropKind.MedWorkstation, 0.85f);
+                    if (roll < 20) return Row(f, b, PropKind.GuestChair, 2, 0.65f);
+                    if (roll < 46) { Row(f, b, PropKind.FilingCabinet, 3, 0.5f); b.Item(f.P(R(-0.4f, 0.4f), BackOf(PropKind.FilingCabinet), 1.305f)); return Clock(1.55f); }
+                    if (roll < 62) { Single(PropKind.Shelf, 2.05f); if (Chance(0.6)) b.Item(f.P(R(-0.6f, 0.6f), BackOf(PropKind.Shelf), ShelfLevels[m_Rng.Next(3)])); return 2.05f; }
+                    if (roll < 72) { Single(PropKind.Copier, 1.0f); b.Item(f.P(0.2f, BackOf(PropKind.Copier), 1.05f)); return 1.0f; }
+                    if (roll < 81) { Single(PropKind.Cabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
+                    if (roll < 90) return Row(f, b, PropKind.GuestChair, 2, 0.65f);
+                    return Single(PropKind.Plant, 0.75f);
+                case RoomType.Office when Clinic:
+                    // the on-call room: a bed to lie down on, the staff's lockers, an armchair, water
+                    if (roll < 26)
+                    {
+                        b.Add(PropKind.Daybed, f.P(-0.3f, BackOf(PropKind.Daybed)), f.Face);
+                        b.Add(PropKind.NightTable, f.P(1.0f, BackOf(PropKind.NightTable)), f.Face);
+                        b.Item(f.P(1.0f, BackOf(PropKind.NightTable), 0.405f));
+                        return 2.6f;
+                    }
+                    if (roll < 46) return Row(f, b, PropKind.Lockers, 2, 1.05f);
+                    if (roll < 58) return Single(PropKind.Armchair, 0.9f);
+                    if (roll < 68) return Single(PropKind.CoatRack, 0.9f);
+                    if (roll < 76) return Single(PropKind.WaterCooler, 0.4f);
+                    if (roll < 86) { Single(PropKind.Bookshelf, 1.05f); return Clock(1.05f); }
+                    if (roll < 93) return Single(PropKind.MirrorSink, 0.75f);
+                    return Single(PropKind.Plant, 0.75f);
                 case RoomType.Office:
                     if (roll < 20)
                     {   // a work desk against the wall
@@ -427,7 +499,7 @@ namespace Stealth.Level
                     { Single(PropKind.CrashCart, 0.65f); b.Item(f.P(0, BackOf(PropKind.CrashCart), 0.815f)); return 0.65f; }
                 case RoomType.Workshop:
                     // the benches and machines along the walls behind the bays: a real shop's equipment list
-                    if (roll < 22) { Single(PropKind.ToolChest, 1.2f); b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.ToolChest), 1.06f)); return 1.2f; }
+                    if (roll < 22) { Single(PropKind.ToolChest, 1.2f); b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.ToolChest) + 0.1f, 1.06f)); return 1.2f; } // (in front of the hutch at the back of its top: garage_shop.py)
                     if (roll < 34) return Single(PropKind.TireRack, 2.1f);
                     if (roll < 42) return Single(PropKind.TireChanger, 1.2f);
                     if (roll < 50) return Single(PropKind.WheelBalancer, 1.2f);
@@ -435,7 +507,7 @@ namespace Stealth.Level
                     if (roll < 64) { Single(PropKind.OilDrums, 1.25f); return 1.25f; }
                     if (roll < 70) return Single(PropKind.WeldingCart, 0.7f);
                     if (roll < 76) return Single(PropKind.EngineHoist, 1.0f);
-                    if (roll < 86) { Single(PropKind.WorkTable, 1.7f); b.Item(f.P(R(-0.5f, 0.5f), BackOf(PropKind.WorkTable), 0.92f)); return 1.7f; }
+                    if (roll < 86) { Single(PropKind.WorkTable, 1.7f); b.Item(f.P(R(-0.5f, 0.5f), BackOf(PropKind.WorkTable), DeskTop + 0.005f)); return 1.7f; }
                     if (roll < 93) return Hung(PropKind.HoseReel, 0.6f);
                     { Single(PropKind.MetalShelving, 1.85f); if (Chance(0.7)) b.Item(f.P(R(-0.6f, 0.6f), BackOf(PropKind.MetalShelving), StorageDecks[m_Rng.Next(3)])); return 1.85f; }
                 case RoomType.Ward:
@@ -446,6 +518,7 @@ namespace Stealth.Level
                     if (roll < 86) return Single(PropKind.Wheelchair, 0.75f);
                     return Single(PropKind.IvStand, 0.5f);
                 case RoomType.NurseStation:
+                    if (roll < 12) return Single(PropKind.MedWorkstation, 0.85f);
                     if (roll < 30) { Single(PropKind.MedicationCart, 1.05f); b.Item(f.P(0, BackOf(PropKind.MedicationCart), 1.06f)); return 1.05f; }
                     if (roll < 50) return Single(PropKind.LinenCart, 0.75f);
                     if (roll < 70) { Single(PropKind.Cabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
@@ -458,7 +531,9 @@ namespace Stealth.Level
                     if (roll < 88) return Single(PropKind.LinenCart, 0.75f);
                     return Hung(PropKind.HandSanitizer, 0.3f);
                 case RoomType.Imaging:
-                    if (roll < 35) { Single(PropKind.Desk, 1.45f); b.Item(f.P(R(-0.4f, 0.4f), 0.4f + WallGap, DeskTop + 0.005f)); return 1.45f; }
+                    // (the operator's computer: one, on wheels — three office desks with PCs stood here)
+                    if (roll < 22) return Single(PropKind.MedWorkstation, 0.85f);
+                    if (roll < 35) return Single(PropKind.GuestChair, 0.7f);
                     if (roll < 60) { Single(PropKind.Cabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
                     if (roll < 80) return Single(PropKind.Wheelchair, 0.75f);
                     return Hung(PropKind.HandSanitizer, 0.3f);
@@ -539,7 +614,7 @@ namespace Stealth.Level
                     if (roll < 58) return Single(PropKind.WaterCooler, 0.4f);
                     if (roll < 65) { b.Add(PropKind.BeanBag, f.P(0, 0.6f), f.Face); return 0.95f; }
                     if (roll < 76) { b.Add(PropKind.EggChair, f.P(-0.3f, BackOf(PropKind.EggChair)), f.Face); b.Add(PropKind.SideTable, f.P(0.45f, BackOf(PropKind.SideTable)), f.Face); return 1.45f; }
-                    if (roll < 84) { Single(PropKind.MagazineRack, 0.65f); b.Item(f.P(0, BackOf(PropKind.MagazineRack), 0.41f)); return 0.65f; }
+                    if (roll < 84) return Single(PropKind.MagazineRack, 0.65f); // (no loot spot: its slots hold magazines, grey or a real one — PropFiller, PropDressing)
                     if (roll < 92) return Single(PropKind.FloorLamp, 0.45f);
                     return Single(PropKind.Plant, 0.75f);
                 case RoomType.Gym:
@@ -558,7 +633,9 @@ namespace Stealth.Level
                     if (roll < 36)
                     {
                         Row(f, b, PropKind.TallBookcase, 2, 1.02f);
-                        if (Chance(0.6)) b.Item(f.P(R(-0.8f, 0.8f), BackOf(PropKind.TallBookcase), BookcaseLevels[m_Rng.Next(3)]));
+                        // (no loot spot on the boards any more: they are full of grey books, a real book stands among them now and
+                        // then — PropFiller, PropDressing; the rolls stay, so the rest of the room is furnished as before)
+                        if (Chance(0.6)) { R(-0.8f, 0.8f); m_Rng.Next(3); }
                         return 2.05f;
                     }
                     if (roll < 48)
@@ -603,7 +680,7 @@ namespace Stealth.Level
                         b.Add(PropKind.ConsoleDesk, f.P(0, 1.55f), f.Face); // its screens face the operators, who face the wall
                         b.Add(PropKind.OperatorChair, f.P(-0.6f, 2.35f), f.Back);
                         b.Add(PropKind.OperatorChair, f.P(0.6f, 2.35f), f.Back);
-                        b.Item(f.P(R(-0.9f, 0.9f), 1.45f, 0.77f));
+                        b.Item(f.P(R(-0.7f, 0.7f), 1.85f, DeskTop + 0.005f)); // (on its top in front of the keyboards and short of the phone: control_desks.py)
                         return 2.45f;
                     }
                     if (roll < 44) return Row(f, b, PropKind.ServerRack, 2, 0.72f);
@@ -619,6 +696,23 @@ namespace Stealth.Level
                     }
                     if (roll < 90) return Hung(PropKind.MapBoard, 2.05f);
                     return Hung(PropKind.AlarmPanel, 0.85f);
+                case RoomType.Lab when Clinic:
+                    // a hospital's lab: benches with a microscope and a centrifuge, the sample fridge, a steel sink, the fume
+                    // hood, reagents behind glass, supplies (the research lab's electronics and the kitchen's fridge read wrong here)
+                    if (roll < 34)
+                    {
+                        b.Add(PropKind.ClinicBench, f.P(0, BackOf(PropKind.ClinicBench)), f.Face);
+                        b.Add(PropKind.BarStool, f.P(R(-0.3f, 0.3f), 1.05f), f.Back);
+                        b.Item(f.P(R(-0.35f, 0.35f), BackOf(PropKind.ClinicBench) + 0.2f, 0.91f));
+                        return 1.85f;
+                    }
+                    if (roll < 46) return Single(PropKind.MedFridge, 0.75f);
+                    if (roll < 56) return Single(PropKind.ScrubSink, 1.6f);
+                    if (roll < 67) { Single(PropKind.FumeHood, 1.55f); b.Item(f.P(R(-0.4f, 0.4f), BackOf(PropKind.FumeHood) + 0.05f, 0.935f)); return 1.55f; }
+                    if (roll < 78) { Single(PropKind.MedicineCabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.MedicineCabinet), 1.65f)); return 0.95f; }
+                    if (roll < 87) { Single(PropKind.SupplyShelf, 1.05f); b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.SupplyShelf), 0.915f)); return 1.05f; }
+                    if (roll < 93) return Single(PropKind.MedicationCart, 1.05f);
+                    return Single(PropKind.TrashBin, 0.45f);
                 case RoomType.Lab:
                     if (roll < 26)
                     {
@@ -692,7 +786,8 @@ namespace Stealth.Level
                     if (roll < 56) { b.Add(PropKind.Bench, f.P(0, 0.35f), f.Face); if (Chance(0.4)) b.Item(f.P(R(-0.5f, 0.5f), 0.35f, 0.46f)); return 1.65f; }
                     if (roll < 60) return Single(PropKind.TrashBin, 0.45f);
                     if (roll < 70) { Single(PropKind.TowelShelf, 0.95f); b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.TowelShelf), 0.865f)); return 0.95f; }
-                    if (roll < 80) { Single(PropKind.ShoeRack, 1.05f); b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.ShoeRack), 0.605f)); return 1.05f; }
+                    // (loot in the middle of the top: a pair of boots may stand at each end — PropDressing)
+                    if (roll < 80) { Single(PropKind.ShoeRack, 1.05f); b.Item(f.P(R(-0.3f, 0.3f) * 0.1f, BackOf(PropKind.ShoeRack), 0.605f)); return 1.05f; }
                     if (roll < 88) return Single(PropKind.WeighingScale, 0.45f);
                     return Single(PropKind.LaundryCart, 0.85f);
                 case RoomType.Infirmary:

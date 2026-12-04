@@ -126,7 +126,7 @@ namespace Stealth.EditorTools
         public static void Render()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var humans = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.PlayerHumans;
+            var humans = GameConfig.Load().Styles.PlayerHumans;
             string root = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "poses", "_details");
             string onlyWho = System.Environment.GetEnvironmentVariable("HUMAN_DETAIL_WHO");
             var wanted = Set("HUMAN_DETAIL_ONLY");
@@ -178,13 +178,20 @@ namespace Stealth.EditorTools
                     var animator = rig.Animator;
                     var dept = (Department)System.Array.IndexOf(humans, prefab);
                     // try items on (HUMAN_DETAIL_WEAR=bob,glasses: the ones made for this person)
-                    if (wear != null && go.TryGetComponent<HumanWardrobe>(out var wardrobe))
-                        foreach (var item in wear)
-                        {
-                            var piece = Resources.Load<GameConfig>(GameConfig.ResourcePath).Styles.Wardrobe.FirstOrDefault(w => w != null && w.Who == who && w.Item == item);
-                            if (piece != null) wardrobe.Wear(piece);
-                            else if (wardrobe.Own.Any(o => o.Item == item)) wardrobe.WearOwn(wardrobe.Own.First(o => o.Item == item).Slot);
-                        }
+                    // as the game shows a department: its outfit on the one model, its preset's shapes
+                    var styles = GameConfig.Load().Styles;
+                    if (go.TryGetComponent<HumanWardrobe>(out var wardrobe))
+                    {
+                        wardrobe.Dress(styles.OutfitFor((int)dept), styles.Wardrobe);
+                        if (wear != null)
+                            foreach (var item in wear)
+                            {
+                                var piece = styles.Wardrobe.FirstOrDefault(w => w != null && w.Who == wardrobe.Who && w.Item == item);
+                                if (piece != null) wardrobe.Wear(piece);
+                                else if (wardrobe.Own.Any(o => o.Item == item)) wardrobe.WearOwn(wardrobe.Own.First(o => o.Item == item).Slot);
+                            }
+                    }
+                    rig.ApplyLook(rig.PresetLook);
                     PlayerLooks.Paint(go.transform, (int)dept, dept);
                     foreach (var skin in go.GetComponentsInChildren<SkinnedMeshRenderer>())
                     {
@@ -205,7 +212,7 @@ namespace Stealth.EditorTools
                         rig.Pose(stance.Speed, stance.Crouch, false, 0f, stance.Sit, stance.Pose, stance.Climb, stance.Hold);
                         rig.Settle();
                         animator.SetFloat("Speed", stance.Speed);
-                        animator.SetFloat("ClimbSpeed", stance.Climb);
+                        animator.SetFloat("ClimbPhase", stance.Climb);
                         for (float s = 0f; s < stance.Time; s += 1f / 30f) animator.Update(1f / 30f);
                     }
 
@@ -333,7 +340,7 @@ namespace Stealth.EditorTools
             int code = 0;
             try { Render(); }
             catch (System.Exception e) { Debug.LogException(e); code = 1; }
-            EditorApplication.Exit(code);
+            BatchExit.Quit(code);
         }
     }
 }

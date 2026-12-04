@@ -16,6 +16,8 @@ namespace Stealth.Enemies
     {
         /// <summary>No eye to glow (blind: it feels its webs).</summary>
         public override bool GlowEyes => false;
+        /// <summary>Armed, tripped or hacked shows on its glowing parts (it neither sees nor hears: no light cast).</summary>
+        public override float StateLine => 1f;
 
         [Tooltip("Tuning (SpiderProfile) — a separate asset next to the prefab.")]
         public SpiderProfile Profile;
@@ -31,6 +33,8 @@ namespace Stealth.Enemies
         public IReadOnlyList<SpiderWebs.Strand> Web => m_Web;
 
         Mode m_Mode;
+        /// <summary>The room it strings and guards (every spider of one room strings the same web: it is the room's).</summary>
+        Rect m_Room;
         Vector3 m_Min, m_Max;
         float m_FloorY, m_T, m_Dir = 1f, m_ModeStart, m_NextLeap, m_PauseUntil;
         System.Random m_Rng = new(1);
@@ -58,6 +62,7 @@ namespace Stealth.Enemies
         {
             var layout = ActiveLevel.Layout;
             var rect = layout != null ? layout.RoomRectAt(transform.position) : new Rect(transform.position.x - 5f, transform.position.z - 5f, 10f, 10f);
+            m_Room = rect;
             StringWeb(layout, rect);
             if (!IsServer) return;
             // Hugging the wall: the body a few centimetres off its face, the feet planted on it (ProceduralLegs).
@@ -83,18 +88,20 @@ namespace Stealth.Enemies
             var doors = new List<Vector3>();
             foreach (var d in layout.Doorways) doors.Add(d.Position);
             var rng = new System.Random(LevelRandom.Mix(layout.Seed, Salt.SpiderWebs, Mathf.RoundToInt(rect.x * 4f) * 7919 + Mathf.RoundToInt(rect.y * 4f)));
-            m_Web.AddRange(SpiderWebs.Plan(rect, floorY, doors, rng, Profile.StrandSpacing, Profile.StrandGap, Profile.MaxStrands));
+            // the sheets' lean and the webs on the walls and the ceiling: a stream of their own (the maze stays where it was)
+            var look = new System.Random(LevelRandom.Mix(layout.Seed, Salt.SpiderWebLook, Mathf.RoundToInt(rect.x * 4f) * 7919 + Mathf.RoundToInt(rect.y * 4f)));
+            m_Web.AddRange(SpiderWebs.Plan(rect, floorY, doors, rng, Profile.StrandSpacing, Profile.StrandGap, Profile.MaxStrands, look: look));
+            m_Web.AddRange(SpiderWebs.Dressing(rect, floorY, doors, look));
             if (Strand == null) return;
             var parent = ActiveLevel.Root != null ? ActiveLevel.Root.transform : null;
             foreach (var w in m_Web)
             {
                 // one web over the whole sheet (the unit square of the model stretched to it), one of its variants — a big orb,
                 // an orb and a cobweb's tangle, two orbs — the same on every peer
-                float length = (w.B - w.A).magnitude;
-                if (length < 0.1f) continue;
-                var dir = (w.B - w.A) / length;
-                var view = Instantiate(Strand, w.A, Quaternion.LookRotation(dir), parent);
-                view.transform.localScale = new Vector3(1f, w.Height, length);
+                if ((w.B - w.A).magnitude < 0.1f) continue;
+                var (at, turn, size) = SpiderWebs.Pose(w);
+                var view = Instantiate(Strand, at, turn, parent);
+                view.transform.localScale = size;
                 var variants = view.GetComponentsInChildren<MeshRenderer>(true);
                 int show = variants.Length > 0 ? rng.Next(variants.Length) : -1;
                 for (int v = 0; v < variants.Length; v++) variants[v].enabled = v == show;
@@ -212,7 +219,10 @@ namespace Stealth.Enemies
                     if (k >= 1f)
                     {
                         if (m_Prey != null && !m_Prey.IsDown && Vector3.Distance(m_Prey.Position, transform.position) < Profile.HitDistance)
-                            m_Prey.HitServer(transform.position);
+                        {
+                            m_Prey.HitServer(transform.position, Cause);
+                            Cocoon(m_Prey);
+                        }
                         m_Mode = Mode.Return;
                         m_ModeStart = Time.time;
                         m_From = transform.position;
@@ -241,16 +251,46 @@ namespace Stealth.Enemies
             }
         }
 
-        /// <summary>A player touching a wire of its web: found at once (the device's alarm), it comes for them.</summary>
+        /// <summary>
+        /// A player touching a wire of its web: found at once (the device's alarm), it comes for them. A hacked spider's web
+        /// is dead for every spider of its room (two of one room string the very same wires: hacking one of them silenced
+        /// only it, and the other still felt the web).
+        /// </summary>
         void Feel()
         {
-            if (IsHacked) return;
+            if (IsHacked || !WebLive(m_Room, Spiders())) return;
             foreach (var p in PlayerController.All)
             {
                 if (p.IsDown) continue;
                 foreach (var w in m_Web)
                     if (SpiderWebs.Touches(w, p.Position, p.Height)) { Trip(p); return; }
             }
+        }
+
+        /// <summary>Every spider of the house: its room and whether it is hacked.</summary>
+        static IEnumerable<(Rect room, bool hacked)> Spiders()
+        {
+            foreach (var d in All)
+                if (d is SpiderBot s) yield return (s.m_Room, s.IsHacked);
+        }
+
+        /// <summary>A room's web feels a touch while no spider of that room is hacked (pure).</summary>
+        public static bool WebLive(Rect room, IEnumerable<(Rect room, bool hacked)> spiders)
+        {
+            foreach (var (r, hacked) in spiders)
+                if (hacked && r == room) return false;
+            return true;
+        }
+
+        /// <summary>Hacked mid-leap: back on its wall, still (it froze where the hack caught it, in the air); on a wall or the ceiling it stays.</summary>
+        protected override void OnHackedServer()
+        {
+            base.OnHackedServer();
+            m_Prey = null;
+            if (m_Mode is Mode.Crawl or Mode.Cross) return;
+            m_Mode = Mode.Crawl;
+            var (p, rot) = OnWall(m_T, m_Dir);
+            transform.SetPositionAndRotation(p, rot);
         }
 
         protected override void OnDetected(IIntruder p)
@@ -260,6 +300,15 @@ namespace Stealth.Enemies
             // from the ceiling it drops straight on them; on a wall it runs to them first
             if (m_Mode == Mode.Cross) StartLeap(p);
             else m_Mode = Mode.Rush;
+        }
+
+        /// <summary>Server: the prey it knocked out is spun into a cocoon and hung under the ceiling where it fell.</summary>
+        void Cocoon(IIntruder prey)
+        {
+            if (prey is not Stealth.Player.PlayerController body || !body.CanBeCarried) return;
+            var at = body.transform.position;
+            at.y = LevelLayout.FloorY(LevelLayout.FloorOf(at.y)) + Profile.CocoonHeight;
+            body.ImprisonServer(Stealth.Player.CaptiveKind.Cocoon, at);
         }
 
         void StartLeap(IIntruder p)

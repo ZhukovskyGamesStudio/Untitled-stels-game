@@ -17,27 +17,21 @@ namespace Stealth.EditorTools
         static Material M(string name) =>
             s_Mats.TryGetValue(name, out var m) ? m : throw new KeyNotFoundException($"Material {name} is not registered in BuildMaterials");
 
-        /// <summary>The spider's web threads (Tools/Blender/web.py): pale silk with a faint glow.</summary>
+        /// <summary>The spider's web threads (Tools/Blender/web.py): grey dusty silk, a little see-through, lit like anything else.</summary>
         static Material WebMaterial()
         {
-            // the threads are geometry (Tools/Blender/web.py): opaque silk with a faint glow, so a careful player sees them
-            // in a dark room. (An alpha card of hair-thin threads read as a milky sheet: its mipmaps blend threads and air.)
+            // the threads are geometry (Tools/Blender/web.py): grey silk, a touch see-through, no glow of its own (it was a bright
+            // blue neon; a dim glow is not allowed — LightLeakTests: lit, or really glowing), seen by the light of the room or a
+            // flashlight. (An alpha card of hair-thin threads read as a milky sheet: its mipmaps blend threads and air — the
+            // threads stay geometry, only blended a little.)
             var mat = M("Web");
             mat.SetTexture("_BaseMap", null);
             mat.SetTexture("_EmissionMap", null);
-            mat.SetColor("_BaseColor", new Color(0.86f, 0.92f, 0.95f, 1f));
-            mat.SetColor("_EmissionColor", new Color(0.55f, 0.85f, 1f) * 1.2f);
-            mat.EnableKeyword("_EMISSION");
-            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
-            mat.SetFloat("_Surface", 0f);
-            mat.SetOverrideTag("RenderType", "Opaque");
-            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
-            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.Zero);
-            mat.SetFloat("_ZWrite", 1f);
-            mat.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Back);
-            mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            mat.renderQueue = -1;
-            EditorUtility.SetDirty(mat);
+            mat.SetColor("_BaseColor", new Color(0.56f, 0.57f, 0.58f, 0.82f));
+            mat.SetColor("_EmissionColor", Color.black);
+            mat.DisableKeyword("_EMISSION");
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+            Translucent(mat);
             return mat;
         }
 
@@ -64,7 +58,7 @@ namespace Stealth.EditorTools
                 mat.SetColor("_EmissionColor", emission.Value);
                 // Not "None": URP's material validation reads None as "emission is black" and switches _EMISSION off on import —
                 // nothing ever glowed. Baked-emissive keeps the keyword (there is no lightmap baking, so it costs nothing).
-                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmission | MaterialGlobalIlluminationFlags.RealtimeDirectEmission; // (URP 17.7: _EMISSION follows RealtimeDirectEmission)
                 mat.EnableKeyword("_EMISSION");
             }
             else
@@ -92,7 +86,24 @@ namespace Stealth.EditorTools
             mat.SetOverrideTag("RenderType", "Transparent");
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            NoScreenReflections(mat);
             EditorUtility.SetDirty(mat);
+        }
+
+        /// <summary>
+        /// A see-through material stays out of the screen-space effects (2026-12-04: blotches on what one sees through car and
+        /// house windows). It does not draw into the depth-normals prepass — there it stood in for the surface behind it, and
+        /// SSR, SSAO and the bounce lit that surface as if it were glass — and it does not take SSR: at its pixel the SSR
+        /// picture is the reflection of what lies behind it. URP's material editor sets both for transparents (BaseShaderGUI:
+        /// UpdateScreenSpaceReflection*); a material made in code kept the defaults.
+        /// </summary>
+        internal static void NoScreenReflections(Material mat)
+        {
+            if (mat.HasProperty("_ScreenSpaceReflections")) mat.SetFloat("_ScreenSpaceReflections", 0f);
+            if (mat.HasProperty("_ScreenSpaceReflectionsContributeTransparent")) mat.SetFloat("_ScreenSpaceReflectionsContributeTransparent", 0f);
+            mat.EnableKeyword("_SCREENSPACEREFLECTIONS_OFF");
+            mat.SetShaderPassEnabled("DepthNormals", false);
+            mat.SetShaderPassEnabled("DepthNormalsOnly", false);
         }
 
         /// <summary>Lit glass you see through (balustrades): transparent, alpha-blended, both sides, no depth write.</summary>
@@ -109,6 +120,7 @@ namespace Stealth.EditorTools
             mat.SetOverrideTag("RenderType", "Transparent");
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            NoScreenReflections(mat);
             EditorUtility.SetDirty(mat);
         }
 
@@ -135,6 +147,18 @@ namespace Stealth.EditorTools
             Mat(env, "ExitSign", new Color(0.1f, 0.75f, 0.3f), new Color(0.15f, 2.2f, 0.55f));
             Mat(env, "ExitSignMark", new Color(0.95f, 1f, 0.95f), new Color(1.3f, 1.4f, 1.3f));
             Mat(props, "LampShade", new Color(0.9f, 0.84f, 0.7f), new Color(0.39f, 0.32f, 0.18f), smoothness: 0.1f); // decor glows dimly (LightLeakTests.DimDecor)
+            // lit from inside: the glow falls off from the bulb (Art/Shaders/Shade.shader, ShadeGlow on the lamps)
+            var shadeShader = Shader.Find("Stealth/Shade");
+            if (shadeShader != null && (s_Mats["LampShade"].shader != shadeShader || s_Mats["LampShade"].GetFloat("_InnerPeak") != 3.4f))
+            {
+                var shade = s_Mats["LampShade"];
+                shade.shader = shadeShader;
+                // the cloth itself is darker than its glow: lit by the room alone it must not look as bright as by its bulb
+                shade.SetColor("_BaseColor", new Color(0.55f, 0.5f, 0.4f));
+                shade.SetFloat("_InnerPeak", 3.4f);
+                shade.SetFloat("_InnerFloor", 0.12f);
+                EditorUtility.SetDirty(shade);
+            }
             Mat(props, "LampBulb", new Color(1f, 0.9f, 0.7f), new Color(0.9f, 0.75f, 0.48f));
 
             Mat(props, "PingPong", new Color(0.08f, 0.35f, 0.25f), smoothness: 0.4f);
@@ -151,17 +175,45 @@ namespace Stealth.EditorTools
             Mat(props, "PlantPot", new Color(0.55f, 0.35f, 0.25f));
             Mat(props, "Rack", new Color(0.12f, 0.13f, 0.15f), smoothness: 0.5f);
             Mat(props, "RackLights", new Color(0.2f, 1f, 0.4f), new Color(0.06f, 0.48f, 0.15f));
+            // a status lamp or a printed sign on a piece of decor (the defibrillator's heart, a hand dryer's or a shredder's LED):
+            // painted, not lit — glowing, they drew the eye in every dark room as if they mattered
+            Mat(props, "IndicatorOff", new Color(0.62f, 0.66f, 0.62f), smoothness: 0.6f);
+            // an appliance's small display (the coffee machine's): a dull green glass, not lit — RackLights made it a green lamp
+            // across the kitchen (and a dim glow is neither: LightLeakTests)
+            Mat(props, "ApplianceDisplay", new Color(0.1f, 0.24f, 0.14f), smoothness: 0.8f);
             Mat(props, "Cardboard", new Color(0.62f, 0.47f, 0.3f));
-            Mat(props, "Water", new Color(0.4f, 0.7f, 1f), smoothness: 0.9f);
+            // a cooler's bottle: pale and see-through (it was a solid bright blue: a toy's)
+            var water = Mat(props, "Water", new Color(0.62f, 0.8f, 0.92f, 0.42f), smoothness: 0.92f);
+            water.SetColor("_BaseColor", new Color(0.62f, 0.8f, 0.92f, 0.42f));
+            Translucent(water);
+            EditorUtility.SetDirty(water);
             Mat(props, "Fabric", new Color(0.35f, 0.25f, 0.45f), smoothness: 0.05f);
             Mat(props, "Stall", new Color(0.55f, 0.65f, 0.6f), smoothness: 0.5f);
             Mat(props, "Wood", new Color(0.58f, 0.42f, 0.28f), smoothness: 0.35f);
             Mat(props, "Metal", new Color(0.55f, 0.57f, 0.6f), smoothness: 0.75f);
             Mat(props, "Folders", new Color(0.25f, 0.4f, 0.65f), smoothness: 0.2f);
             Mat(props, "Lockers", new Color(0.35f, 0.5f, 0.62f), smoothness: 0.55f);
-            Mat(props, "Mirror", new Color(0.7f, 0.78f, 0.82f), smoothness: 0.98f);
+            // a mirror is silver behind glass: metal, nearly white, so it shows its room's picture and not a grey of its own
+            // (a non-metal 0.98 reflected 4 % and read as polished grey stone)
+            // what is dark on a door (a steel door's louvre back plate, a storage door's chevrons): a leaf's BodyDark parts
+            Mat(props, "DoorShadow", new Color(0.075f, 0.075f, 0.08f), smoothness: 0.35f);
+            var mirror = Mat(props, "Mirror", new Color(0.86f, 0.88f, 0.89f), smoothness: 0.98f);
+            mirror.SetColor("_BaseColor", new Color(0.86f, 0.88f, 0.89f)); // (Mat keeps an existing asset as it is)
+            mirror.SetFloat("_Metallic", 1f);
+            EditorUtility.SetDirty(mirror);
             Mat(props, "Vending", new Color(0.75f, 0.12f, 0.12f), smoothness: 0.6f);
             Mat(props, "VendingGlass", new Color(0.6f, 0.85f, 1f), new Color(0.33f, 0.45f, 0.57f), smoothness: 0.9f); // lit display, dim
+            // the medical table's cross and scan band: the green of a pharmacy sign, dim (decor)
+            Mat(props, "MedGlow", new Color(0.25f, 0.8f, 0.45f), new Color(0.2f, 0.62f, 0.33f), smoothness: 0.6f);
+            // the programming console's monitors: one picture three screens wide (generate_screens.py screen_program), really lit — it is used
+            var program = Mat(props, "ProgrammerScreen", new Color(0.3f, 0.3f, 0.3f), Color.white * 1.1f, smoothness: 0.85f);
+            var programPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_program.png");
+            if (program.GetTexture("_BaseMap") != programPicture || program.GetTexture("_EmissionMap") != programPicture)
+            {
+                program.SetTexture("_BaseMap", programPicture);
+                program.SetTexture("_EmissionMap", programPicture);
+                EditorUtility.SetDirty(program);
+            }
             // the themed rooms' furniture (AssetBuilder.Rooms)
             Mat(props, "Rubber", new Color(0.1f, 0.1f, 0.11f), smoothness: 0.15f);
             Mat(props, "Felt", new Color(0.1f, 0.4f, 0.28f), smoothness: 0.05f);
@@ -171,6 +223,11 @@ namespace Stealth.EditorTools
             Mat(props, "CarBlue", new Color(0.1f, 0.22f, 0.48f), smoothness: 0.82f);
             Mat(props, "CarSilver", new Color(0.62f, 0.64f, 0.67f), smoothness: 0.86f);
             Mat(props, "CarGlass", new Color(0.05f, 0.07f, 0.09f), smoothness: 0.95f);
+            // a car's windows: tinted, and one sees the seats through them (CarGlass stays solid: the shop doors' panes)
+            var window = Mat(props, "CarWindow", new Color(0.05f, 0.08f, 0.09f, 0.5f), smoothness: 0.95f);
+            window.SetColor("_BaseColor", new Color(0.05f, 0.08f, 0.09f, 0.5f));
+            Translucent(window);
+            EditorUtility.SetDirty(window);
             Mat(props, "DoorGlass", new Color(0.58f, 0.68f, 0.72f), smoothness: 0.9f);      // satin glass of the sliding doors (opaque)
             Mat(props, "DoorFrameAlu", new Color(0.7f, 0.72f, 0.74f), smoothness: 0.6f);    // their anodised frames
             Mat(props, "DoorSeal", new Color(0.08f, 0.08f, 0.09f), smoothness: 0.2f);       // the rubber on the meeting edge
@@ -194,7 +251,41 @@ namespace Stealth.EditorTools
             Mat(props, "BookBlack", new Color(0.1f, 0.1f, 0.11f), smoothness: 0.35f);
             Mat(props, "BookCream", new Color(0.86f, 0.82f, 0.7f), smoothness: 0.25f);
             Mat(props, "BookTeal", new Color(0.12f, 0.42f, 0.44f), smoothness: 0.3f);
-            Mat(props, "BookPages", new Color(0.93f, 0.9f, 0.82f), smoothness: 0.1f);
+            Mat(props, "BookPages", Color.white, smoothness: 0.1f);
+            // the furniture's filler (PropFiller): dull, flat, one grey and its paler tone, plainly not loot
+            Mat(props, "Filler", new Color(0.34f, 0.34f, 0.35f), smoothness: 0.04f);
+            Mat(props, "FillerPale", new Color(0.52f, 0.52f, 0.53f), smoothness: 0.04f);
+            // machines (Tools/Blender/machines.py, keyboard.py; pictures: Tools/Art/generate_machines.py, set by PrintCovers)
+            Mat(props, "KeyCaps", Color.white, smoothness: 0.4f);
+            Mat(props, "MachinePrint", Color.white, smoothness: 0.5f);
+            Mat(props, "MachineLit", Color.white, new Color(0.3f, 0.31f, 0.32f), smoothness: 0.45f);   // a lit case and what is in it
+            Mat(props, "MachineGlow", new Color(0.25f, 0.25f, 0.25f), new Color(0.72f, 0.72f, 0.72f), smoothness: 0.7f); // screens, marquees, light tubes: dim, decor
+            Mat(props, "Displays", new Color(0.2f, 0.2f, 0.2f), new Color(0.7f, 0.7f, 0.7f), smoothness: 0.75f);         // the small displays of appliances
+            Translucent(Mat(props, "MachinePane", new Color(0.8f, 0.88f, 0.92f, 0.07f), smoothness: 0.95f));
+            Mat(props, "VaseGreen", new Color(0.16f, 0.27f, 0.22f), smoothness: 0.8f);
+            Mat(props, "VaseCream", new Color(0.78f, 0.72f, 0.6f), smoothness: 0.75f);
+            Mat(props, "VaseBlue", new Color(0.14f, 0.2f, 0.36f), smoothness: 0.8f);
+            Mat(props, "Wicker", new Color(0.46f, 0.32f, 0.18f), smoothness: 0.2f);
+            // what differs from piece to piece (Level.PropPictures; pictures: Tools/Art/generate_boards.py, set by PrintCovers)
+            Mat(props, "BoardSheet", Color.white, smoothness: 0.62f);
+            Mat(props, "ThingPrint", Color.white, smoothness: 0.4f); // what hangs on walls: prints, signs (wall_things.png)
+            var glass = Mat(props, "MirrorGlass", Color.white, smoothness: 0.94f);
+            // (a mirror is metal under glass: its state picture — fog, a wiped arch, specks — only tints what it mirrors; at
+            // 0.55 half of it was paint, and the mirror read as mottled grey stone)
+            glass.SetFloat("_Metallic", 1f);
+            EditorUtility.SetDirty(glass);
+            var cloth = Mat(props, "ProjectorCloth", Color.white, smoothness: 0.08f);
+            cloth.SetFloat("_AlphaClip", 1f);
+            cloth.SetFloat("_Cutoff", 0.5f);
+            cloth.EnableKeyword("_ALPHATEST_ON");
+            cloth.SetOverrideTag("RenderType", "TransparentCutout");
+            cloth.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            cloth.SetFloat("_Cull", 0f); // seen from behind through its tears
+            EditorUtility.SetDirty(cloth);
+            Mat(props, "GlobeMap", Color.white, smoothness: 0.5f);
+            Mat(props, "BookCharred", new Color(0.045f, 0.04f, 0.038f), smoothness: 0.12f);
+            Mat(props, "Sheets", Color.white, smoothness: 0.15f); // what is pinned to a notice board (PrintCovers)
+            Mat(props, "Printed", Color.white, smoothness: 0.35f); // magazines, book fronts, open pages (PrintCovers)
             Mat(props, "ClothNavy", new Color(0.12f, 0.15f, 0.28f), smoothness: 0.08f);
             Mat(props, "ClothGrey", new Color(0.42f, 0.43f, 0.45f), smoothness: 0.08f);
             Mat(props, "ClothBeige", new Color(0.7f, 0.62f, 0.48f), smoothness: 0.08f);
@@ -210,18 +301,16 @@ namespace Stealth.EditorTools
             Mat(props, "RobotShell", new Color(0.08f, 0.09f, 0.12f), smoothness: 0.85f);
             Mat(props, "RobotFlesh", new Color(0.42f, 0.2f, 0.3f), smoothness: 0.55f);
             Mat(props, "RobotGlow", new Color(0.3f, 1f, 0.6f), new Color(0.6f, 2.6f, 1.3f));
-            // the spider's web wires: thin and glowing, so a careful player can see them in a dark room
-            Mat(props, "Web", new Color(0.7f, 0.95f, 1f), new Color(0.9f, 1.6f, 1.8f));
+            // the spider's web wires: grey, thin, a touch see-through (WebMaterial)
+            Mat(props, "Web", new Color(0.56f, 0.57f, 0.58f));
 
             Mat(robots, "RobotBody", new Color(0.86f, 0.87f, 0.9f), smoothness: 0.6f);
             Mat(robots, "RobotAccent", new Color(0.18f, 0.19f, 0.22f), smoothness: 0.5f);
             Mat(robots, "ListenerBody", new Color(0.95f, 0.55f, 0.15f), smoothness: 0.5f);
             Mat(robots, "DroneBody", new Color(0.25f, 0.27f, 0.32f), smoothness: 0.7f);
             Mat(robots, "ThumperBody", new Color(0.55f, 0.5f, 0.2f), smoothness: 0.3f);
-            Mat(robots, "HoundBody", new Color(0.45f, 0.2f, 0.2f), smoothness: 0.4f);
             Mat(robots, "SorterBody", new Color(0.9f, 0.9f, 0.85f), smoothness: 0.8f);
             Mat(robots, "WorkerBody", new Color(0.95f, 0.8f, 0.1f), smoothness: 0.4f);
-            Mat(robots, "HunterBody", new Color(0.12f, 0.12f, 0.14f), smoothness: 0.85f);
             Mat(robots, "TurretBody", new Color(0.3f, 0.35f, 0.3f), smoothness: 0.6f);
             Mat(robots, "SpiderBody", new Color(0.15f, 0.12f, 0.12f), smoothness: 0.7f);
             Mat(robots, "VacuumBody", new Color(0.2f, 0.2f, 0.22f), smoothness: 0.8f);
@@ -238,6 +327,7 @@ namespace Stealth.EditorTools
             Translucent(Mat(props, "StairGlass", new Color(0.72f, 0.86f, 0.95f, 0.22f), smoothness: 0.92f));
             Mat(fx, "Radio", new Color(1f, 0.6f, 0.2f), unlit: true);
             Mat(fx, "Stomp", new Color(1f, 0.75f, 0.25f), unlit: true);
+            DangerMaterials();
 
             for (int i = 0; i < ItemCatalog.Colors.Length; i++)
             {
@@ -367,6 +457,20 @@ namespace Stealth.EditorTools
             cracked.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_cracked.png"));
             cracked.SetTextureScale("_BaseMap", Vector2.one);
             EditorUtility.SetDirty(cracked);
+            // a computer with nothing to show: the monitor's box and the boot menu, whole on each screen (ScreenFaces)
+            foreach (var (name, picture, glow) in new[] { ("ScreenNoSignal", "screen_nosignal", 0.75f), ("ScreenBoot", "screen_boot", 0.7f) })
+            {
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/Art/Textures/Screens/{picture}.png");
+                if (tex != null && AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex)) is TextureImporter ti && ti.wrapMode != TextureWrapMode.Clamp)
+                {
+                    ti.wrapMode = TextureWrapMode.Clamp; // (the box moves about: its picture's dark edge goes on past it)
+                    ti.SaveAndReimport();
+                }
+                var m = Mat("Props", name, new Color(0.04f, 0.042f, 0.046f), new Color(glow, glow, glow), smoothness: 0.85f);
+                m.SetTexture("_BaseMap", tex);
+                m.SetTexture("_EmissionMap", tex);
+                EditorUtility.SetDirty(m);
+            }
         }
 
         static void Sprite(string name, int w, int h, System.Func<float, float, float> alpha, Vector4 border = default)

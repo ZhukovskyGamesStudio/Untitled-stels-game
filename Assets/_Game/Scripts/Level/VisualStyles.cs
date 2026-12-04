@@ -7,8 +7,8 @@ using UnityEngine.Rendering.Universal;
 namespace Stealth.Level
 {
     /// <summary>
-    /// Puts a <see cref="VisualStyle"/> on screen, on this peer only: the post-processing volume of the scene, the
-    /// whole-screen filter (globals of Stealth/StyleScreen), ambient and fog, and the colours of the world's materials
+    /// Puts a <see cref="VisualStyle"/> on screen, on this peer only: the post-processing volume of the scene,
+    /// ambient and fog, and the colours of the world's materials
     /// (originals are kept and restored). Purely visual: robots read the light through <see cref="LightSource"/> and the
     /// gameplay ambient (<see cref="GameplayAmbient"/>), which no style changes.
     /// </summary>
@@ -26,8 +26,79 @@ namespace Stealth.Level
         /// <summary>Style on screen now; null = the look the game is built with.</summary>
         public static VisualStyle Current => s_Current;
 
-        /// <summary>The air of the current style (the defaults when there is none).</summary>
-        public static StyleWorld World => s_Current != null ? s_Current.World : s_DefaultWorld;
+        /// <summary>The look of the kind of house now standing (null: no house, or none of its own).</summary>
+        public static HouseLook Look => LookOf(ActiveLevel.Layout);
+
+        /// <summary>The look of a house's kind (null: none of its own).</summary>
+        public static HouseLook LookOf(LevelLayout l) => l == null || Config == null ? null : Config.LookOf(l.PlanKind);
+
+        static StyleWorld s_HouseWorld;
+        static (VisualStyle style, HouseLook look) s_HouseWorldOf;
+
+        /// <summary>The player asked for the style's light and colour as they were before the rework (<see cref="StyleOldLook"/>). Picture only.</summary>
+        public static bool OldLook
+        {
+            get => s_OldLook;
+            set
+            {
+                if (s_OldLook == value) return;
+                s_OldLook = value;
+                s_HouseWorld = null;
+                s_OldWorld = null;
+                if (!s_Active) return;
+                ApplyVolume(s_Current);
+                ApplyWorld(World);
+            }
+        }
+        static bool s_OldLook;
+        static StyleWorld s_OldWorld;
+        static StyleGrade s_OldGrade;
+        static VisualStyle s_OldOf;
+
+        /// <summary>The style's own air, or as it was before the rework.</summary>
+        static StyleWorld OwnWorld(VisualStyle style)
+        {
+            if (!s_OldLook || style.Old == null || !style.Old.Has) return style.World;
+            if (s_OldWorld == null || s_OldOf != style)
+            {
+                s_OldWorld = style.World.Clone();
+                s_OldWorld.Ambient = style.Old.Ambient;
+                s_OldWorld.LampPool = style.Old.LampPool;
+                s_OldGrade = style.Grade.Clone();
+                s_OldGrade.Tonemap = style.Old.Tonemap;
+                s_OldGrade.Exposure = style.Old.Exposure;
+                s_OldGrade.Contrast = style.Old.Contrast;
+                s_OldGrade.Saturation = style.Old.Saturation;
+                s_OldGrade.RoomFill = style.Old.RoomFill;
+                s_OldOf = style;
+            }
+            return s_OldWorld;
+        }
+
+        /// <summary>The style's own grade, or as it was before the rework.</summary>
+        static StyleGrade OwnGrade(VisualStyle style)
+        {
+            if (!s_OldLook || style.Old == null || !style.Old.Has) return style.Grade;
+            OwnWorld(style);
+            return s_OldGrade;
+        }
+
+        /// <summary>The air of the current style (the defaults when there is none) in the house now standing.</summary>
+        public static StyleWorld World
+        {
+            get
+            {
+                if (s_Current == null) return s_DefaultWorld;
+                var look = Look;
+                if (look == null) return OwnWorld(s_Current);
+                if (s_HouseWorld == null || s_HouseWorldOf != (s_Current, look))
+                {
+                    s_HouseWorld = look.Air.Over(OwnWorld(s_Current));
+                    s_HouseWorldOf = (s_Current, look);
+                }
+                return s_HouseWorld;
+            }
+        }
         static readonly StyleWorld s_DefaultWorld = new();
 
         /// <summary>The rigged human the current style shows instead of the player model (null = none of its own).</summary>
@@ -71,23 +142,15 @@ namespace Stealth.Level
         public static IReadOnlyList<VisualStyle> All => Config != null ? Config.Styles : System.Array.Empty<VisualStyle>();
 
         /// <summary>
-        /// Another list of styles (the test rooms play only «Заброшенный комплекс»): its default goes on at once. The model
-        /// and material variants are the same in every list, so nothing else reloads.
+        /// The game's own look (StyleConfig.Default) goes on once the game's content is in (Boot): reading the styles
+        /// before that loaded the whole content root before the boot screen was ever drawn (P27).
         /// </summary>
-        public static void UseConfig(StyleConfig config)
-        {
-            if (config == null || config == s_Config) return;
-            s_Config = config;
-            if (config.Default != null) Apply(config.Default);
-        }
-
-        /// <summary>The game's own look (StyleConfig.Default) is on from the first frame of the scene.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void ApplyDefault()
+        static void ApplyDefault() => Stealth.Game.Boot.Ready += _ =>
         {
             var style = Config != null ? Config.Default : null;
             if (style != null) Apply(style);
-        }
+        };
 
         /// <summary>Finds a style by asset name or title (case-insensitive); null if there is none.</summary>
         public static VisualStyle Find(string name)
@@ -102,27 +165,6 @@ namespace Stealth.Level
         /// <summary>The table key of a style's name for the player: <c>style.&lt;asset name&gt;</c> ("style.s01_nightshift").</summary>
         public static string TitleKey(VisualStyle style) => "style." + style.name.ToLowerInvariant();
 
-        /// <summary>The style's name for the player (the asset's own title if the table has none).</summary>
-        public static string TitleOf(VisualStyle style) =>
-            style == null ? "" : Loc.Has(TitleKey(style)) ? Loc.T(TitleKey(style)) : style.Title;
-
-        /// <summary>Index of the style in use in <see cref="All"/> (-1 = none of them).</summary>
-        public static int CurrentIndex
-        {
-            get
-            {
-                var all = All;
-                for (int k = 0; k < all.Count; k++) if (all[k] == s_Current) return k;
-                return -1;
-            }
-        }
-
-        /// <summary>Index of the next style in the list (wraps around), -1 if there are none.</summary>
-        public static int NextIndex() => All.Count == 0 ? -1 : (CurrentIndex + 1) % All.Count;
-
-        /// <summary>The style at an index of <see cref="All"/>, or null.</summary>
-        public static VisualStyle At(int index) => index >= 0 && index < All.Count ? All[index] : null;
-
         /// <summary>Applies a style (null = the base look). Safe to call again after a level is built.</summary>
         public static void Apply(VisualStyle style)
         {
@@ -133,8 +175,8 @@ namespace Stealth.Level
             }
             s_Active = true;
             s_Current = style;
+            if (style != null && style.Geometry != null && Config != null) Config.Keep(style.Geometry.Family); // (players, loot, the car wear it too: never let go)
             ApplyVolume(style);
-            ApplyScreen(style != null ? style.Screen : null);
             ApplyWorld(World);
             ApplyPalette(style != null ? style.Palette : null);
             ApplyGeometry(style != null ? style.Geometry : null);
@@ -144,6 +186,43 @@ namespace Stealth.Level
         public static void Reapply()
         {
             foreach (var _ in ReapplySteps()) { }
+        }
+
+        /// <summary>
+        /// Development builds: names every renderer of the house (and the car, the players) that would draw pink — a
+        /// material slot whose material is gone (let go with content, never loaded) or whose shader is missing or not
+        /// supported — with the material it had. Once per house, after the styles went on.
+        /// </summary>
+        public static void AuditMissing()
+        {
+            int bad = 0;
+            foreach (var r in Object.FindObjectsByType<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var m = mats[i];
+                    string why = ReferenceEquals(m, null) ? null
+                        : m == null ? "material destroyed"
+                        : m.shader == null ? "no shader"
+                        : !m.shader.isSupported ? $"shader {m.shader.name} not supported"
+                        : m.shader.name == "Hidden/InternalErrorShader" ? "error shader" : null;
+                    if (why == null) continue;
+                    if (++bad <= 40)
+                    {
+                        string was = ReferenceEquals(m, null) ? "" : s_MatOriginal.TryGetValue(m, out var o) && o != null ? o.name : "?";
+                        Debug.LogWarning($"[Pink] {Path(r.transform)} slot {i}: {why} (original {was}, mesh {(r.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh != null ? f.sharedMesh.name : "-")})");
+                    }
+                }
+            }
+            Debug.Log($"[Pink] {bad} material slots would draw pink");
+        }
+
+        static string Path(Transform t)
+        {
+            string p = t.name;
+            for (int k = 0; k < 4 && t.parent != null; k++) { t = t.parent; p = t.name + "/" + p; }
+            return p;
         }
 
         /// <summary>
@@ -159,9 +238,9 @@ namespace Stealth.Level
                 yield break;
             }
             s_BaseAmbient = RenderSettings.ambientLight;
+            s_Building = false;
             var style = s_Current;
             ApplyVolume(style);
-            ApplyScreen(style != null ? style.Screen : null);
             ApplyWorld(World);
             ApplyPalette(style != null ? style.Palette : null);
             foreach (var step in ApplyGeometrySteps(style != null ? style.Geometry : null)) yield return step;
@@ -172,7 +251,8 @@ namespace Stealth.Level
         {
             PropBatches.Clear();
             UndoReplacements();
-            s_Family = ModelFamily.None;
+            s_Family = s_HouseFamily = ModelFamily.None;
+            s_HouseLook = null;
             foreach (var r in Object.FindObjectsByType<Renderer>()) DressRenderer(r);
             StyleDecor.Clear();
             foreach (var (mat, orig) in s_Originals)
@@ -183,11 +263,12 @@ namespace Stealth.Level
             }
             s_Originals.Clear();
             if (s_Volume != null && s_BaseProfile != null) s_Volume.sharedProfile = s_BaseProfile;
-            Shader.SetGlobalFloat("_StyOn", 0f);
             if (s_Active) RenderSettings.ambientLight = s_BaseAmbient;
             LightSource.VisualScale = 1f;
             LightSource.GlowScale = 1f;
             LightSource.CeilingGlow = 0f;
+            LightSource.LampPool = 0f;
+            Shader.SetGlobalFloat(FinishWearId, 0f);
             s_Current = s_Default;
             s_Active = false;
         }
@@ -204,6 +285,15 @@ namespace Stealth.Level
         // ------------------------------------------------------------------ geometry
 
         static ModelFamily s_Family;
+        /// <summary>The models the house itself is furnished with (its <see cref="HouseLook"/>; None: the style's), and that look.</summary>
+        static ModelFamily s_HouseFamily;
+        /// <summary>The family of models the house in place is furnished with (None: the style's own).</summary>
+        public static ModelFamily HouseFamily => s_HouseFamily;
+        static HouseLook s_HouseLook;
+
+        /// <summary>A renderer of the house (its shell and furniture — not what comes and goes: players, loot, robots, the car).</summary>
+        static bool InHouse(Transform t) => ActiveLevel.Root != null && t.root == ActiveLevel.Root.transform;
+
         static bool s_Loaded;
         static readonly Dictionary<Mesh, Mesh>[] s_MeshVariants = NewMaps<Mesh>();
         static readonly Dictionary<Mesh, Mesh> s_MeshOriginal = new();
@@ -270,6 +360,13 @@ namespace Stealth.Level
             return false;
         }
 
+        /// <summary>A copy of a mesh made for the house (<see cref="ScreenFaces"/>): a style swaps it as it would the mesh itself.</summary>
+        public static void KnowCopy(Mesh copy, Mesh of)
+        {
+            Load();
+            s_MeshOriginal[copy] = s_MeshOriginal.TryGetValue(of, out var original) ? original : of;
+        }
+
         /// <summary>The family of models on screen now.</summary>
         public static ModelFamily Family => s_Family;
 
@@ -281,9 +378,13 @@ namespace Stealth.Level
         static IEnumerable<bool> ApplyGeometrySteps(StyleGeometry g)
         {
             var family = g != null ? g.Family : ModelFamily.None;
+            var look = g != null ? Look : null;
+            var house = look != null ? look.FurnitureFor(family) : ModelFamily.None;
             PropBatches.Clear(); // the furniture is about to change: it draws itself until merged again
-            if (family != s_Family) UndoReplacements();
+            if (family != s_Family || house != s_HouseFamily) UndoReplacements();
             s_Family = family;
+            s_HouseFamily = house;
+            s_HouseLook = look;
             StyleParts.ShowAll(s_Current != null && g != null ? s_Current.name : null); // things with a model of their own in a style
             foreach (var r in Object.FindObjectsByType<Renderer>())
             {
@@ -293,44 +394,132 @@ namespace Stealth.Level
             GeometryChanged?.Invoke(); // (furniture dressed in variants picks its own parts or the style's)
             if (!Application.isPlaying) yield break;
             var holder = Config != null ? Config.Batch : null;
-            foreach (var step in StyleDecor.RebuildSteps(g, Config != null ? Config.KitFor(family) : null, holder)) yield return step;
+            foreach (var step in StyleDecor.RebuildSteps(g, Config != null ? Config.KitFor(house != ModelFamily.None ? house : family) : null, holder)) yield return step;
             foreach (var step in PropBatches.RebuildSteps(holder)) yield return step;
         }
 
+        /// <summary>The swap tables of the families on screen (the style's, the house's), filled from their loaded content.</summary>
         static void Load()
         {
-            if (s_Loaded) return;
-            s_Loaded = true;
-            var c = Config;
+            if (!s_Loaded)
+            {
+                s_Loaded = true;
+                foreach (var set in Config != null && Config.StyleModels != null ? Config.StyleModels : new StyleMeshes[0])
+                    for (int i = 0; i < set.From.Length && i < set.To.Length; i++)
+                        if (set.From[i] != null && set.To[i] != null) s_MeshOriginal[set.To[i]] = set.From[i];
+            }
+            Know(s_Family);
+            Know(s_HouseFamily);
+        }
+
+        /// <summary>The content each family's tables were filled from (null: empty), and the keys it put in the shared tables.</summary>
+        static readonly FamilyContent[] s_Filled = new FamilyContent[System.Enum.GetValues(typeof(ModelFamily)).Length];
+        static readonly List<Mesh>[] s_FilledMeshes = NewLists<Mesh>();
+        static readonly List<Material>[] s_FilledMats = NewLists<Material>();
+
+        static List<T>[] NewLists<T>()
+        {
+            var a = new List<T>[System.Enum.GetValues(typeof(ModelFamily)).Length];
+            for (int i = 0; i < a.Length; i++) a[i] = new List<T>();
+            return a;
+        }
+
+        /// <summary>Fills a family's tables from its content (P27: loaded with the house or kept by the style), once per load.</summary>
+        static void Know(ModelFamily family)
+        {
+            if (family == ModelFamily.None || Config == null) return;
+            int f = (int)family;
+            var c = Config.FamilyOf(family);
+            if (ReferenceEquals(c, s_Filled[f])) return;
+            Forget(family);
+            s_Filled[f] = c;
             if (c == null) return;
-            foreach (var set in c.Meshes ?? new MeshVariants[0])
-                for (int i = 0; i < set.From.Length && i < set.To.Length; i++)
-                    if (set.From[i] != null && set.To[i] != null)
+            var meshes = c.Meshes;
+            if (meshes != null)
+                for (int i = 0; i < meshes.From.Length && i < meshes.To.Length; i++)
+                    if (meshes.From[i] != null && meshes.To[i] != null)
                     {
-                        s_MeshVariants[(int)set.Family][set.From[i]] = set.To[i];
-                        s_MeshOriginal[set.To[i]] = set.From[i];
+                        s_MeshVariants[f][meshes.From[i]] = meshes.To[i];
+                        s_MeshOriginal[meshes.To[i]] = meshes.From[i];
+                        s_FilledMeshes[f].Add(meshes.To[i]);
                     }
-            foreach (var set in c.Materials ?? new MaterialVariants[0])
-                for (int i = 0; i < set.From.Length && i < set.To.Length; i++)
-                    if (set.From[i] != null && set.To[i] != null)
+            var mats = c.Materials;
+            if (mats != null)
+                for (int i = 0; i < mats.From.Length && i < mats.To.Length; i++)
+                    if (mats.From[i] != null && mats.To[i] != null)
                     {
-                        s_MatVariants[(int)set.Family][set.From[i]] = set.To[i];
-                        s_MatOriginal[set.To[i]] = set.From[i];
+                        s_MatVariants[f][mats.From[i]] = mats.To[i];
+                        s_MatOriginal[mats.To[i]] = mats.From[i];
+                        s_FilledMats[f].Add(mats.To[i]);
                     }
             foreach (var w in c.Wear ?? new WearVariants[0])
             {
                 if (w.From == null || w.To == null || w.To.Length == 0) continue;
                 s_Wear[w.From] = w.To;
+                s_FilledMats[f].Add(w.From);
                 var back = s_MatOriginal.TryGetValue(w.From, out var o) ? o : w.From;
                 foreach (var m in w.To)
-                    if (m != null) s_MatOriginal[m] = back;
+                    if (m != null) { s_MatOriginal[m] = back; s_FilledMats[f].Add(m); }
             }
             foreach (var p in c.Props ?? new PropReplacement[0])
-                if (p.Key != null && p.Prefab != null) s_Props[(int)p.Family][p.Key] = p;
-            foreach (var set in c.StyleModels ?? new StyleMeshes[0])
-                for (int i = 0; i < set.From.Length && i < set.To.Length; i++)
-                    if (set.From[i] != null && set.To[i] != null) s_MeshOriginal[set.To[i]] = set.From[i];
+                if (p.Key != null) s_Props[f][p.Key] = p;
         }
+
+        /// <summary>Empties a family's tables (its content let go, or loaded anew).</summary>
+        static void Forget(ModelFamily family)
+        {
+            int f = (int)family;
+            s_Filled[f] = null;
+            s_MeshVariants[f].Clear();
+            s_MatVariants[f].Clear();
+            s_Props[f].Clear();
+            foreach (var m in s_FilledMeshes[f]) s_MeshOriginal.Remove(m);
+            // (not the palette's originals: in the editor the material is the asset, already tinted — taken as its own colour
+            // again it would be tinted twice; a let-go one is dropped from them once destroyed, ReleaseUnwanted)
+            foreach (var m in s_FilledMats[f]) { s_MatOriginal.Remove(m); s_Wear.Remove(m); }
+            s_FilledMeshes[f].Clear();
+            s_FilledMats[f].Clear();
+        }
+
+        /// <summary>
+        /// Loads what a house needs of the styles before it is built (P27 step 4): its kind's look, the families it shows
+        /// and their replacements of the furniture <paramref name="kinds"/> it places — see <see cref="StyleConfig.LoadSteps"/>.
+        /// </summary>
+        public static IEnumerable<bool> LoadSteps(LevelLayout layout, ICollection<PropKind> kinds, bool canWait)
+        {
+            var c = Config;
+            if (c == null || layout == null) yield break;
+            var style = s_Current != null ? s_Current : c.Default;
+            var family = style != null && style.Geometry != null ? style.Geometry.Family : ModelFamily.None;
+            foreach (var step in c.LoadSteps(layout.PlanKind, family, kinds, canWait)) yield return step;
+            s_Building = true; // (until the styles go on the new house: ReapplySteps)
+        }
+
+        /// <summary>
+        /// A house is being put up: its pieces are dressed as they appear, still by the families of the house before — no
+        /// whole-model replacement then (it would load a scan the new house did not ask for); the styles going on puts them.
+        /// </summary>
+        static bool s_Building;
+
+        /// <summary>Lets go of the looks, families and replacements the house now standing does not show; how many.</summary>
+        public static int ReleaseUnwanted()
+        {
+            var c = Config;
+            if (c == null) return 0;
+            int released = c.ReleaseUnwanted();
+            if (released == 0) return 0;
+            foreach (ModelFamily f in System.Enum.GetValues(typeof(ModelFamily)))
+                if (f != s_Family && f != s_HouseFamily && s_Filled[(int)f] != null) Forget(f);
+            s_Gone.Clear();
+            foreach (var m in s_Originals.Keys) if (m == null) s_Gone.Add(m);
+            foreach (var m in s_Gone) s_Originals.Remove(m);
+            return released;
+        }
+
+        static readonly List<Material> s_Gone = new();
+
+        /// <summary>How many looks, families and replacements the styles hold loaded now.</summary>
+        public static int HeldCount => Config != null ? Config.HeldCount : 0;
 
         static void LoadStyleMeshes()
         {
@@ -374,7 +563,7 @@ namespace Stealth.Level
         public static bool Invariant(Renderer r)
         {
             var d = r.GetComponentInParent<Enemies.Detector>(true);
-            if (d != null) return d.Kind != RobotKind.Spider;
+            if (d != null) return !Styled.Contains("robot_" + d.Kind.ToString().ToLowerInvariant());
             return r.GetComponentInParent<Enemies.LaserGate>(true) != null;
         }
 
@@ -383,23 +572,52 @@ namespace Stealth.Level
         /// their style versions (the spider and its web keep theirs).
         /// </summary>
         public static bool Creature(string model) =>
-            model != "robot_spider" && (model.StartsWith("robot_") || model.StartsWith("sensor_") || model.StartsWith("attach_")
+            !Styled.Contains(model) && (model.StartsWith("robot_") || model.StartsWith("sensor_") || model.StartsWith("attach_")
                 || model == "security_camera" || model == "laser_emitter" || model == "worker_lift");
+
+        /// <summary>
+        /// The robots that do have a version in every style (Tools/Blender/build_bestiary.py): the spider and the robots
+        /// of the danger zones. The old creature robots stay the same everywhere.
+        /// </summary>
+        public static readonly HashSet<string> Styled = new()
+        {
+            "robot_spider", "robot_warden", "robot_repairman", "robot_smoker", "robot_relay", "robot_nurse", "robot_mimic",
+            "robot_salesman", "robot_gunner", "robot_driller", "robot_exterminator", "robot_banshee", "robot_maniac",
+        };
 
         /// <summary>The robots' own materials (the charging room): never recoloured by a style's palette.</summary>
         static bool RobotMade(Material m) => m.name.StartsWith("RobotShell") || m.name.StartsWith("RobotFlesh") || m.name.StartsWith("RobotGlow");
+
+        /// <summary>The house's own material in place of one of the models' (<see cref="HouseLook.Materials"/>).</summary>
+        static bool Swapped(Material original, out Material to)
+        {
+            to = null;
+            if (s_HouseLook == null || s_HouseLook.Materials == null) return false;
+            foreach (var m in s_HouseLook.Materials)
+                if (m.From == original && m.To != null)
+                {
+                    to = m.To;
+                    if (!s_MatOriginal.ContainsKey(to) && !s_MatVariants[(int)s_Family].ContainsKey(to)) s_MatOriginal[to] = original;
+                    return true;
+                }
+            return false;
+        }
 
         static void DressRenderer(Renderer r)
         {
             if (r == null || Invariant(r)) return;
             Load();
             LoadStyleMeshes();
-            int f = (int)s_Family;
+            bool inHouse = (s_HouseFamily != ModelFamily.None || s_HouseLook != null) && InHouse(r.transform);
+            bool own = inHouse && s_HouseFamily != ModelFamily.None; // furnished with models of its own, not the style's
+            int f = (int)(own ? s_HouseFamily : s_Family);
+            var surfaces = inHouse && s_HouseLook != null ? s_HouseLook.SurfacesFor(s_Family) : null;
+            Mesh model = null;
             if (r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null)
             {
                 var mesh = mf.sharedMesh;
-                var original = s_MeshOriginal.TryGetValue(mesh, out var o) ? o : mesh;
-                var target = StyleMesh(original, r.transform, out var own) ? own
+                var original = model = s_MeshOriginal.TryGetValue(mesh, out var o) ? o : mesh;
+                var target = !own && StyleMesh(original, r.transform, out var styled) ? styled
                            : s_MeshVariants[f].TryGetValue(original, out var v) ? v : original;
                 if (target != mesh) mf.sharedMesh = target;
                 if (s_Props[f].TryGetValue(original, out var prop)) Replace(mf.transform.parent, prop);
@@ -410,10 +628,17 @@ namespace Stealth.Level
             for (int i = 0; i < mats.Length; i++)
             {
                 var m = mats[i];
-                if (m == null) continue;
-                var original = s_MatOriginal.TryGetValue(m, out var o) ? o : m;
+                // (a material let go with the house before reads as null, but its original is still known: dressed anew)
+                if (m == null && (ReferenceEquals(m, null) || !s_MatOriginal.TryGetValue(m, out var lost) || lost == null)) continue;
+                var original = s_MatOriginal.TryGetValue(m, out var o) && o != null ? o : m;
                 if (RobotMade(original)) continue; // the robots' own make (the charging room): the same in every style
                 var target = s_MatVariants[f].TryGetValue(original, out var v) ? v : original;
+                if (surfaces != null && surfaces.TryGet(model, original, out var surface))
+                {
+                    target = surface;
+                    if (surface != original) s_MatOriginal.TryAdd(surface, original);
+                }
+                if (inHouse && Swapped(original, out var swap)) target = swap;
                 if (s_Wear.TryGetValue(target, out var levels))
                 {
                     if (wear < 0) wear = WearMath.PartLevel(ObjectRoot(r.transform).position, r.name, levels.Length);
@@ -422,6 +647,8 @@ namespace Stealth.Level
                 if (target != m) { mats[i] = target; changed = true; }
             }
             if (changed) r.sharedMaterials = mats;
+            // the maps of the mesh now shown, if it has any (after the materials: only those that read the maps are told)
+            if (model != null && Config != null && Config.Shapes != null) ShapeMaps.Tag(r, Config.Shapes);
         }
 
         /// <summary>The object a renderer belongs to: the scene root's child it is under (a prop of the house), or its own root.</summary>
@@ -433,17 +660,38 @@ namespace Stealth.Level
 
         /// <summary>
         /// Hides our model under <paramref name="root"/> and puts the replacement in its place (colliders stay). Glowing
-        /// parts (Eye*: monitors, bulbs) stay: a scanned desk still carries our monitor.
+        /// parts (Eye*: bulbs) stay, unless the replacement has its own (<see cref="PropReplacement.HideGlow"/>: the scanned
+        /// desk's monitor — ours, its casing hidden, hung over the desk as a glowing sheet).
         /// </summary>
         static void Replace(Transform root, PropReplacement prop)
         {
-            if (root == null || !Application.isPlaying) return;
+            if (root == null || !Application.isPlaying || s_Building) return;
             if (root.GetComponentInParent<Items.Storage>() != null) return; // opening furniture keeps its own moving parts
             foreach (var (r0, _, _) in s_Replaced) if (r0 == root) return;
+            var prefab = Config != null ? Config.PrefabOf(prop) : null; // (loaded with the house that places it)
+            if (prefab == null) return;
             var hidden = new List<Renderer>();
+            Material screen = null; // what our screen shows in this house (off, static, the boot menu…): the replacement's shows it too
+            ScreenLook? look = null;
             foreach (var r in root.GetComponentsInChildren<Renderer>())
-                if (r.enabled && (prop.HideGlow || !r.gameObject.name.StartsWith("Eye"))) { r.enabled = false; hidden.Add(r); }
-            var go = Object.Instantiate(prop.Prefab, root);
+                if (r.enabled && (prop.HideGlow || !r.gameObject.name.StartsWith("Eye")))
+                {
+                    if (r.gameObject.name.StartsWith("Eye"))
+                    {
+                        screen = r.sharedMaterial;
+                        if (LiveScreens.TryGet(r, out var shown)) look = shown;
+                    }
+                    r.enabled = false;
+                    hidden.Add(r);
+                }
+            var go = Object.Instantiate(prefab, root);
+            if (screen != null)
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+                    if (r.gameObject.name.StartsWith("EyeScreen"))
+                    {
+                        r.sharedMaterial = screen;
+                        if (look.HasValue) LiveScreens.Add(r, look.Value);
+                    }
             go.transform.localPosition = prop.Position;
             go.transform.localRotation = Quaternion.identity;
             go.transform.localScale = prop.Scale;
@@ -473,7 +721,9 @@ namespace Stealth.Level
             }
             if (style == null) { s_Volume.sharedProfile = s_BaseProfile; return; }
             if (s_Profile == null) s_Profile = Object.Instantiate(s_BaseProfile);
-            var g = style.Grade;
+            s_GradeShare = HouseShare;
+            var look = Look;
+            var g = look != null ? look.Grade.Over(OwnGrade(style), s_GradeShare) : OwnGrade(style);
 
             var bloom = Get<Bloom>(s_Profile);
             bloom.intensity.Override(g.BloomIntensity);
@@ -519,7 +769,48 @@ namespace Stealth.Level
 
             Get<LensDistortion>(s_Profile).intensity.Override(g.LensDistortion);
 
+            Reflect(s_Profile, g.Reflections);
+            Bounce(g.Bounce, g.BounceReach);
+            RoomFillField.Strength = g.RoomFill;
+            RoomProbeField.Strength = g.Probes;
+            ContactShadows.Strength = g.Contact;
+
             s_Volume.sharedProfile = s_Profile;
+        }
+
+        static readonly int BounceStrengthId = Shader.PropertyToID("_BounceStrength"), BounceReachId = Shader.PropertyToID("_BounceReach");
+
+        /// <summary>Bounced light of the picture (Art/Shaders/ScreenBounce.shader, the pass ScreenBounce on the renderer): its strength and reach; 0 — the pass does nothing.</summary>
+        public static void Bounce(float strength, float reach)
+        {
+            Shader.SetGlobalFloat(BounceStrengthId, Mathf.Max(0f, strength));
+            Shader.SetGlobalFloat(BounceReachId, reach > 0f ? reach : 4.5f);
+        }
+
+        /// <summary>
+        /// Screen-space reflections of a profile: half resolution, blurred by roughness, only on what is smooth enough, never
+        /// the sky; a ray that leaves the screen finds nothing (RenderSettings.reflectionIntensity stays 0).
+        /// </summary>
+        public static void Reflect(VolumeProfile profile, float strength)
+        {
+#if URP_SCREEN_SPACE_REFLECTION
+            if (!profile.TryGet<ScreenSpaceReflectionVolumeSettings>(out var s)) s = profile.Add<ScreenSpaceReflectionVolumeSettings>(false);
+            s.active = true;
+            s.mode.Override(strength > 0f ? ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly : ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled);
+            s.reflectionStrength.Override(strength);
+            s.clampReflectedColor.Override(true);
+            s.maxColorValue.Override(4f); // a lamp in a steel door is bright, not a hole burnt in the picture
+            s.resolution.Override(ScreenSpaceReflectionVolumeSettings.Resolution.Half);
+            s.minimumSmoothness.Override(0.2f);
+            s.smoothnessFadeStart.Override(0.45f);
+            s.reflectSky.Override(false);
+            // A ray passing behind something near (a car's door frame, a window's mullion) took it for a hit and painted it on
+            // what lies far behind — seen through glass, the street and the tunnel gate got blotches (2026-12-04 play): a
+            // thinner hit shell than the profile's 0.01 (the hierarchical trace reads only this one; ray length and the fine
+            // thickness are the linear march's). (Tracing after the opaques instead blends the reflection over the whole
+            // pixel, no Fresnel: every satin floor a mirror — the feature stays before them, feeding the Surface shader.)
+            s.objectThickness.Override(0.004f);
+#endif
         }
 
         static T Get<T>(VolumeProfile profile) where T : VolumeComponent
@@ -527,38 +818,6 @@ namespace Stealth.Level
             if (!profile.TryGet<T>(out var c)) c = profile.Add<T>(true);
             c.active = true;
             return c;
-        }
-
-        // ------------------------------------------------------------------ whole-screen filter
-
-        static void ApplyScreen(StyleScreen s)
-        {
-            Shader.SetGlobalFloat("_StyOn", s != null ? 1f : 0f);
-            if (s == null) return;
-            Shader.SetGlobalVector("_StyPixel", new Vector4(s.PixelSize, 0, 0, 0));
-            Shader.SetGlobalVector("_StyCel", new Vector4(s.CelBands, s.ColorLevels, s.CelSoftness, s.CelMix));
-            Shader.SetGlobalVector("_StyOutline", new Vector4(s.OutlineStrength, s.OutlineWidth, s.OutlineDepth, s.OutlineNormal));
-            var oc = s.OutlineColor;
-            Shader.SetGlobalVector("_StyOutlineColor", new Vector4(oc.r, oc.g, oc.b, s.OutlineSurfaceTint));
-            Shader.SetGlobalVector("_StyPaint", new Vector4(s.PaintRadius, 0, 0, 0));
-            Shader.SetGlobalVector("_StyHatch", new Vector4(s.HatchStrength, s.HatchSpacing, s.HatchStart, 0));
-            Shader.SetGlobalVector("_StyPaper", new Vector4(s.PaperGrain, s.PaperTint, 0, 0));
-            Shader.SetGlobalColor("_StyPaperColor", s.PaperColor);
-            Shader.SetGlobalVector("_StyDither", new Vector4(s.OneBit ? 1 : 0, s.DotSize, s.DitherBias, s.OrderedDither ? 1 : 0));
-            Shader.SetGlobalColor("_StyInk", s.Ink);
-            Shader.SetGlobalColor("_StyLight", s.Light);
-            Shader.SetGlobalVector("_StyVhs", new Vector4(s.Scanlines, s.ChromaShift, s.Noise, s.Wobble));
-            Shader.SetGlobalVector("_StyRec", new Vector4(s.RecDot ? 1 : 0, 0, 0, 0));
-            Shader.SetGlobalVector("_StyGlow", new Vector4(s.NeonStrength, s.NeonKeep, s.NeonFar, 0));
-            Shader.SetGlobalColor("_StyGlowA", s.NeonNear);
-            Shader.SetGlobalColor("_StyGlowB", s.NeonFarColor);
-            Shader.SetGlobalVector("_StyExtra", new Vector4(s.OutlineInvert ? 1 : 0, s.ColorOnlyLights, s.Visor, s.Viewfinder ? 1 : 0));
-            Shader.SetGlobalVector("_StyMap", new Vector4(s.GradientMap, 0, 0, 0));
-            Shader.SetGlobalColor("_StyMapA", s.MapDark);
-            Shader.SetGlobalColor("_StyMapB", s.MapMid);
-            Shader.SetGlobalColor("_StyMapC", s.MapLight);
-            Shader.SetGlobalVector("_StyGrid", new Vector4(s.GridStrength, s.GridSpacing, 0, 0));
-            Shader.SetGlobalColor("_StyGridColor", s.GridColor);
         }
 
         // ------------------------------------------------------------------ air
@@ -582,9 +841,20 @@ namespace Stealth.Level
         public static float Underground
         {
             get => s_Underground;
-            set { s_Underground = Mathf.Clamp01(value); LightSource.VisualScale = LampScale(World); }
+            set
+            {
+                s_Underground = Mathf.Clamp01(value);
+                LightSource.VisualScale = LampScale(World);
+                // the house's own colours fade out on the way down (and in on the way up)
+                if (s_Active && s_Current != null && s_Profile != null && Look != null && (Mathf.Abs(HouseShare - s_GradeShare) > 0.03f || (HouseShare != s_GradeShare && HouseShare is 0f or 1f)))
+                    ApplyVolume(s_Current);
+            }
         }
         static float s_Underground;
+        static float s_GradeShare;
+
+        /// <summary>How much of the house's own colours is on the picture: all of it in the house, none underground.</summary>
+        static float HouseShare => 1f - s_Underground;
 
         static float LampScale(StyleWorld w)
         {
@@ -599,7 +869,12 @@ namespace Stealth.Level
             LightSource.VisualScale = LampScale(w);
             LightSource.GlowScale = s_Current != null && w.LampGlow >= 0f ? w.LampGlow : 1f;
             LightSource.CeilingGlow = s_Current != null ? Mathf.Max(0f, w.CeilingGlow) : 0f;
+            LightSource.LampPool = s_Current != null ? Mathf.Max(0f, w.LampPool) : 0f;
+            Shader.SetGlobalFloat(FinishWearId, s_Current != null ? Mathf.Clamp01(w.FinishWear) : 0f);
         }
+
+        /// <summary>Stealth/Surface's global: how worn the style's finishes are (<see cref="StyleWorld.FinishWear"/>).</summary>
+        public static readonly int FinishWearId = Shader.PropertyToID("_FinishWear");
 
         // ------------------------------------------------------------------ palette
 
@@ -615,6 +890,19 @@ namespace Stealth.Level
             // (the robots keep their own colours in every style: Invariant — the spider's palette went with them)
             Recolor(c.Players, p?.Players);
             Recolor(c.Loot, p?.Loot);
+            // the family versions of those materials, and their wear levels: of the families on screen (loaded)
+            var style = s_Current != null && s_Current.Geometry != null ? s_Current.Geometry.Family : ModelFamily.None;
+            var look = Look;
+            var house = look != null ? look.FurnitureFor(style) : ModelFamily.None;
+            foreach (var f in house != style ? new[] { style, house } : new[] { style })
+            {
+                if (f == ModelFamily.None) continue;
+                var own = c.FamilyOf(f);
+                if (own == null) continue;
+                Recolor(own.Building, p?.Building);
+                Recolor(own.Furniture, p?.Furniture);
+                Recolor(own.Players, p?.Players);
+            }
         }
 
         static void Recolor(Material[] materials, StyleTint tint)

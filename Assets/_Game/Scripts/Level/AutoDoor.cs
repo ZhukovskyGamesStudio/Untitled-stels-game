@@ -10,13 +10,18 @@ namespace Stealth.Level
 
     /// <summary>
     /// A door in a doorway: sliding leaves (<see cref="PanelA"/>/<see cref="PanelB"/>) or leaves on hinges (<see cref="Swing"/>,
-    /// <see cref="SwingB"/>; <see cref="DoorRules"/> decides the kind, the way it opens and the hinges' jamb). Opens when a player or a robot is close, closes behind them.
+    /// <see cref="SwingB"/>; <see cref="DoorRules"/> decides the kind, the way it opens and the hinges' jamb). Players open and shut it
+    /// with E (<see cref="DoorHandle"/>), a robot opens it after a moment at it and it shuts behind the robot: the server keeps the
+    /// door's word (<see cref="State"/>, <see cref="DoorState"/>) and every peer moves the leaves by it. With
+    /// <see cref="DoorSettings.Automatic"/> it opens by itself when a player or a robot is close and closes behind them, as it used to.
     /// A door-and-a-half opens its narrow leaf only for robots (<see cref="SecondForRobots"/>: they need the width); a both-ways
     /// door swings away from whoever comes (<see cref="BothWays"/>). A closed door blocks
-    /// vision (robots, cameras) but is ignored by the navmesh, so robots path through and open it on arrival.
-    /// Every peer runs it locally from replicated positions; the server's state is what sensors use.
+    /// vision (robots, cameras) but is ignored by the navmesh, so robots path through and open it on arrival
+    /// (<see cref="RobotController"/> waits at a shut one); only the vault's is a barrier to them (<see cref="Barrier"/>).
+    /// The server's state is what sensors use.
     /// A locked door (<see cref="LevelLayout.LockedDoors"/>) opens only for robots until a player hacks its lock
-    /// (hold E; the server keeps the list of unlocked doors, <see cref="World"/>). Its lamp is red, then green.
+    /// (hold E; the server keeps the list of unlocked doors, <see cref="World"/>): a padlock people left is picked, the robots'
+    /// electronic unit on the leaf is hacked (<see cref="LockKind"/>; its window and the lamps over the door: red, then green).
     /// A key door (<see cref="LevelLayout.KeyDoors"/>) cannot be hacked: it opens with a key block (<see cref="KeyLock"/>),
     /// its lamp is amber. The storage room's door (<see cref="LevelLayout.StorageDoor"/>) is locked unless: the door terminal
     /// unlocked it (for good); a worker is at the door or in the room (it lets them through — a player may slip in behind
@@ -123,9 +128,21 @@ namespace Stealth.Level
         public Transform Wheel;
         [Tooltip("Padlocks on both faces, hung on the panels' seam: shown while a hackable lock holds the door.")]
         public Transform[] Padlocks;
+        [Tooltip("The robots' electronic lock on both faces of the main leaf: shown on doors with such a lock, also once it is hacked.")]
+        public GameObject[] LockUnits;
+        [Tooltip("The units' status windows: red while locked, green once hacked.")]
+        public Renderer[] UnitLamps;
+        [Tooltip("The storage room's door: the picture on its sign, both sides — the same its terminal shows, locked and open — or empty.")]
+        public Renderer[] Pictures;
+        public Texture2D LockedPicture, OpenPicture;
+        [Tooltip("The lamps' and the sign pictures' materials by the lock's state (shared, built by the asset builder): swapped, " +
+                 "not tinted by a property block — a block takes a renderer out of the SRP Batcher. Empty: the old tint by block.")]
+        public Material LampLocked, LampOpen, LampKey, PictureLocked, PictureOpen;
         [Tooltip("Parts that are the wall itself (the corners round the vault's round door): dressed in the style's wall finish by StyleDecor.")]
         public MeshRenderer[] WallParts;
         public BoxCollider Blocker;
+        [Tooltip("The vault's door: carves its doorway out of the navmesh until a player has opened it (robots do not walk through it), or empty.")]
+        public UnityEngine.AI.NavMeshObstacle Barrier;
         public float Width = LevelMetrics.DoorWidth;
         [Tooltip("Lock lamps on both sides above the door (shown only on locked doors).")]
         public Renderer[] LockLamps;
@@ -155,11 +172,25 @@ namespace Stealth.Level
 
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-        static readonly Color LockedColor = new(1f, 0.12f, 0.08f), OpenColor = new(0.2f, 1f, 0.35f), KeyColor = new(1f, 0.62f, 0.05f);
+        static readonly int BaseMapId = Shader.PropertyToID("_BaseMap"), EmissionMapId = Shader.PropertyToID("_EmissionMap");
+        /// <summary>The lock lamps' colours (base; their glow is <see cref="LampGlow"/> times it).</summary>
+        public static readonly Color LockedColor = new(1f, 0.12f, 0.08f), OpenColor = new(0.2f, 1f, 0.35f), KeyColor = new(1f, 0.62f, 0.05f);
+
+        /// <summary>How much a lock lamp glows, times its colour.</summary>
+        public const float LampGlow = 2.5f;
 
         /// <summary>Index in <see cref="LevelLayout.AutoDoors"/> (-1: an outer door).</summary>
         public int Index { get; private set; } = -1;
-        public bool HasLock { get; private set; }
+        /// <summary>Which door of the house this is for players and the server's word (inner doors first, then the outer ones); -1: none.</summary>
+        public int Spot { get; set; } = -1;
+        /// <summary>A lock holds it (one it was built with, or a padlock a warden hung on it since: <see cref="HungLock"/>).</summary>
+        public bool HasLock => m_BuiltLock || HungLock;
+        bool m_BuiltLock;
+        /// <summary>A warden hung a padlock on this door that had no lock (every peer: it is one of the opened keys).</summary>
+        public bool HungLock => !m_BuiltLock && Index >= 0 && World.IsOpened(OpenKeys.Padlock(Index));
+        /// <summary>What holds it shut: a padlock of the people who lived here (or a warden's), or the robots' electronic unit.</summary>
+        public LockKind Lock => HungLock ? LockKind.Mechanical : m_Lock;
+        LockKind m_Lock = LockKind.Electronic;
         /// <summary>Opens only with a key block (not hacked).</summary>
         public bool NeedsKey { get; private set; }
         /// <summary>The vault's door: opened by its three lock panels (not hacked, no key).</summary>
@@ -229,11 +260,14 @@ namespace Stealth.Level
         MaterialPropertyBlock m_Block;
         int m_ShownLock = -1;
 
-        public void Configure(int index, bool locked, bool keyed = false, bool vault = false, bool storage = false, Vector3 inward = default, Rect room = default)
+        public void Configure(int index, bool locked, bool keyed = false, bool vault = false, bool storage = false, Vector3 inward = default, Rect room = default,
+            LockKind kind = LockKind.Electronic)
         {
+            m_Lock = kind;
+            m_Posed = false;
             Room = room;
             Index = index;
-            HasLock = locked || keyed || vault || storage;
+            m_BuiltLock = locked || keyed || vault || storage;
             NeedsKey = keyed || vault; // neither can be hacked
             Vault = vault;
             Storage = storage;
@@ -246,12 +280,100 @@ namespace Stealth.Level
             => ReachSearch.Nearest(All, player, player, reach, aim);
 
         // from outside the storage room's door: its terminal
-        bool IReachTarget.CanReach(Vector3 player) => Locked && !NeedsKey && (!Storage || IsInside(transform.position, Inward, player));
+        // (the storage room's door is no lock to work on: its terminal outside, its exit button inside)
+        bool IReachTarget.CanReach(Vector3 player) => Locked && !NeedsKey && !Storage;
         (Vector3, Vector3, float) IReachTarget.AimSpan => (transform.position + Vector3.up * 0.2f, transform.position + Vector3.up * 2.1f, 0.6f);
         Vector3 IReachTarget.ReachPoint => transform.position + Vector3.up * ReachSearch.Middle;
         float IReachTarget.MaxReach => float.PositiveInfinity;
         Transform IReachTarget.ReachRoot => transform;
         Vector3? IReachTarget.HandsTo => null; // the door is the wall
+
+        /// <summary>Doors open by themselves (the config, or the autopilot, which has no hand for them).</summary>
+        public static bool Automatic => Configs.Tuning.Level.Doors.Automatic || Game.DevFlags.Autopilot.HasValue;
+
+        /// <summary>Server: the door's word and what moved it.</summary>
+        public DoorState State { get; } = new();
+        /// <summary>Server: which way a both-ways door was last opened (+1 to its +Z).</summary>
+        public float OpenedWay { get; private set; } = 1f;
+        float m_RobotUntil;
+
+        /// <summary>Server: a robot stands at the door, wanting through (said every frame it does).</summary>
+        public void RobotAtServer(Vector3 robot)
+        {
+            m_RobotUntil = Time.time + 0.15f;
+            if (!State.Open) OpenedWay = AwayFrom(transform.position, transform.forward, robot);
+        }
+
+        /// <summary>Server: one frame of the door's word; true when it changed.</summary>
+        public bool StepServer(float dt)
+        {
+            var here = transform.position;
+            bool waits = Time.time < m_RobotUntil;
+            var bot = Stealth.Game.StorageBot.Active; // the team's storage robot: the door opens for it at once, it does not stop
+            bool helper = bot != null && !bot.InDuct && Near(here, bot.transform.position);
+            // a shut door nobody works at stays shut (DoorState.Step would say so): most doors, every frame — no robots or
+            // doorway looked at (2026-12-03 profile: 62 doors were ~0.2 ms a frame)
+            if (!State.Open && !waits && !helper && State.Work == 0f) return false;
+            bool robot = false;
+            foreach (var r in RobotController.Robots) if (r != null && !r.IsHacked && Near(here, r.Feet, RobotRadius)) { robot = true; break; }
+            if (helper && !State.Open) OpenedWay = AwayFrom(here, transform.forward, bot.transform.position);
+            return State.Step(new DoorInput
+            {
+                RobotWaits = waits, HelperComes = helper, RobotNear = robot || helper, Occupied = Occupied(), Locked = Locked,
+            }, dt, Configs.Tuning.Level.Doors);
+        }
+
+        /// <summary>Server: a player opens or shuts it; false when it stays as it is (someone in the doorway).</summary>
+        public bool ToggleServer(Vector3 player)
+        {
+            if (!State.Open) OpenedWay = AwayFrom(transform.position, transform.forward, player);
+            return State.Toggle(Occupied());
+        }
+
+        /// <summary>A door a robot opened stays open while one is this near, metres.</summary>
+        const float RobotRadius = 1.7f;
+
+        /// <summary>Someone stands in the doorway.</summary>
+        bool Occupied()
+        {
+            foreach (var p in PlayerController.All) if (p != null && InDoorway(p.transform.position)) return true;
+            foreach (var r in RobotController.Robots) if (r != null && InDoorway(r.Feet)) return true;
+            var bot = Stealth.Game.StorageBot.Active;
+            return bot != null && !bot.InDuct && InDoorway(bot.transform.position);
+        }
+
+        bool InDoorway(Vector3 p)
+        {
+            var d = p - transform.position;
+            return Mathf.Abs(d.y) < 1.6f && Mathf.Abs(Vector3.Dot(d, transform.right)) < Width / 2f + 0.1f && Mathf.Abs(Vector3.Dot(d, transform.forward)) < 0.5f;
+        }
+
+        /// <summary>A robot can walk through it now: the leaves are out of its way.</summary>
+        public bool Passable => m_Open.Value >= 0.8f && (!SecondForRobots || m_OpenB.Value >= 0.8f);
+
+        /// <summary>The leaf a robot at <paramref name="at"/> must stand clear of while it opens (0: sliding, or swinging away from it).</summary>
+        public float LeafTowards(Vector3 at)
+        {
+            if (Swing == null || BothWays || Vector3.Dot(at - transform.position, transform.forward) < 0f) return 0f; // (leaves open to +Z)
+            float span = Width - 2f * DoorRules.Lining;
+            return SecondForRobots ? span * DoorRules.MainShare : span / 2f;
+        }
+
+        /// <summary>The middle of a leaf as it stands now: the one nearer <paramref name="view"/> (what E is aimed at on an open door).</summary>
+        public Vector3 LeafMiddle(Aim? view)
+        {
+            var best = transform.position + Vector3.up * 1.1f;
+            float miss = float.MaxValue;
+            foreach (var part in Swing != null ? new[] { Swing, SecondForRobots ? null : SwingB } : new[] { PanelA, PanelB })
+            {
+                var r = part != null ? part.GetComponentInChildren<MeshRenderer>() : null;
+                if (r == null) continue;
+                var c = r.bounds.center;
+                float m = view.HasValue ? view.Value.Miss(c, c) : 0f;
+                if (m < miss) { miss = m; best = c; }
+            }
+            return best;
+        }
 
         OpenTween m_Open; // 0 closed .. 1 open
         OpenTween m_OpenB; // a door-and-a-half's narrow leaf
@@ -259,6 +381,8 @@ namespace Stealth.Level
         float m_Way = 1f; // a both-ways door: +1 opens to +Z, −1 to −Z
         bool m_Mirrored;
         public bool IsOpen => m_Open.Value > 0.5f;
+        /// <summary>Shut all the way, both leaves: nothing is seen past it (<see cref="RoomCulling"/>; a door on its way counts as open).</summary>
+        public bool Shut => m_Open.Value <= 0f && m_OpenB.Value <= 0f && m_Spin <= 0f;
         /// <summary>The vault's door a player has opened (unlocking alone does not move it).</summary>
         public bool SwungOpen => Vault && World.IsOpened(OpenKeys.Stage(JobStage.VaultOpen));
         public float OpenAmount => m_Open.Value;
@@ -271,6 +395,7 @@ namespace Stealth.Level
         {
             if (m_Mirrored) return;
             m_Mirrored = true;
+            m_Posed = false; // (its leaves are posed again)
             foreach (var t in new[] { Swing, SwingB })
             {
                 if (t == null) continue;
@@ -326,41 +451,71 @@ namespace Stealth.Level
         }
 
         static readonly List<Vector3> s_Agents = new();
+        static int s_Players, s_GatheredFrame = -1;
+        bool m_Posed;
+        float m_PosedWay;
+
+        /// <summary>
+        /// Where everyone who opens doors stands, once a frame for all doors (they each gathered it, ~60 × ~30 positions):
+        /// the players first (<see cref="s_Players"/> of them), then the robots and the storage robot.
+        /// </summary>
+        static void Gather()
+        {
+            if (Application.isPlaying && Time.frameCount == s_GatheredFrame) return;
+            s_GatheredFrame = Time.frameCount;
+            s_Agents.Clear();
+            foreach (var p in PlayerController.All) s_Agents.Add(p.transform.position);
+            s_Players = s_Agents.Count;
+            foreach (var r in RobotController.Robots) if (r != null) s_Agents.Add(r.Feet); // (a drone hovers over the door's reach)
+            var bot = Stealth.Game.StorageBot.Active; // the team's storage robot walks through doors like a robot (a locked one too)
+            if (bot != null && !bot.InDuct) s_Agents.Add(bot.transform.position);
+        }
 
         bool m_WasLocked;
 
         void Update()
         {
-            s_Agents.Clear();
+            Gather();
             bool locked = Locked;
             // a lock picked or opened from a terminal: its bolt is heard on every peer (not on the first frame: a house built so)
             if (m_WasLocked && !locked && HasLock && !Storage && Time.timeSinceLevelLoad > 1f && Index >= 0)
-                Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Unlock : null, transform.position + Vector3.up * 1f, 0.8f, Audio.Sfx.Group.Items);
+                Audio.Sfx.At(Audio.Sfx.Bank == null ? null : Lock == LockKind.Electronic && !NeedsKey ? Audio.Sfx.Bank.UnlockUnit : Audio.Sfx.Bank.Unlock,
+                    transform.position + Vector3.up * 1f, 0.8f, Audio.Sfx.Group.Items);
             m_WasLocked = locked;
-            if (!locked) foreach (var p in PlayerController.All) s_Agents.Add(p.transform.position); // a locked door ignores players
-            int players = s_Agents.Count;
-            foreach (var r in RobotController.Robots) s_Agents.Add(r.transform.position);
-            var bot = Stealth.Game.StorageBot.Active; // the team's storage robot walks through doors like a robot (a locked one too)
-            if (bot != null && !bot.InDuct) s_Agents.Add(bot.transform.position);
+            int from = locked ? s_Players : 0; // a locked door ignores players
             ShowLock(locked, Swing == null || m_Open.Value < 0.03f); // a hinged leaf swung open (a robot went through) takes no padlock in the air with it
             var here = transform.position;
-            bool open = ShouldOpen(here, s_Agents);
+            bool automatic = Automatic || Spot < 0, back = false, open;
+            if (automatic)
+            {
+                open = false;
+                for (int k = from; k < s_Agents.Count && !open; k++) open = Near(here, s_Agents[k]);
+            }
+            else
+            {
+                // the server's word
+                back = World.IsOpened(OpenKeys.DoorSwung(Spot, true));
+                open = back || World.IsOpened(OpenKeys.DoorSwung(Spot, false));
+            }
             bool openB = open;
-            if (SecondForRobots)
+            if (SecondForRobots && open)
             {
                 // the narrow leaf: for a robot near (players fit through the main leaf)
                 openB = false;
-                for (int k = players; k < s_Agents.Count && !openB; k++) openB = Near(here, s_Agents[k]);
+                for (int k = s_Players; k < s_Agents.Count && !openB; k++) openB = Near(here, s_Agents[k]);
             }
-            if (BothWays && open && m_Open.Value < 0.02f && s_Agents.Count > 0)
+            if (BothWays && open && !automatic && m_Open.Value < 0.02f) m_Way = back ? -1f : 1f;
+            else if (BothWays && open && m_Open.Value < 0.02f && s_Agents.Count > from)
             {
                 // from shut: away from the nearest agent
-                var nearest = s_Agents[0];
-                foreach (var a in s_Agents) if ((a - here).sqrMagnitude < (nearest - here).sqrMagnitude) nearest = a;
+                var nearest = s_Agents[from];
+                for (int k = from + 1; k < s_Agents.Count; k++)
+                    if ((s_Agents[k] - here).sqrMagnitude < (nearest - here).sqrMagnitude) nearest = s_Agents[k];
                 m_Way = AwayFrom(here, transform.forward, nearest);
             }
             if (Swing != null && Vault) open = !locked && SwungOpen; // unlocked by the panels, opened by a player
-            float dt = Time.deltaTime, was = m_Open.Value;
+            if (Barrier != null && Barrier.enabled == open) Barrier.enabled = !open; // robots stay out of the vault until it is open
+            float dt = Time.deltaTime, was = m_Open.Value, wasB = m_OpenB.Value, wasSpin = m_Spin;
             OpenMove move;
             if (Swing != null && Vault)
             {
@@ -376,12 +531,19 @@ namespace Stealth.Level
             if (Swing != null)
             {
                 m_OpenB.Step(openB, dt, Mathf.Max(0.05f, SwingTime));
+                // at rest as last frame: nothing to write (a written transform is work for the renderer, ~60 doors a house)
+                if (m_Posed && m_Open.Value == was && m_OpenB.Value == wasB && m_Spin == wasSpin && m_Way == m_PosedWay) return;
+                m_Posed = true;
+                m_PosedWay = m_Way;
                 if (Wheel != null) Wheel.localRotation = Quaternion.Euler(0f, 0f, -VaultWheelTurns * 360f * Mathf.SmoothStep(0f, 1f, m_Spin));
                 ShowSwing(m_Open.Value, SecondForRobots ? m_OpenB.Value : m_Open.Value, m_Way);
                 Blocker.enabled = m_Open.Value < 0.15f;
                 if (BlockerB != null) BlockerB.enabled = m_OpenB.Value < 0.15f;
+                if (m_Open.Value != was || m_OpenB.Value != wasB || m_Spin != wasSpin) ShadowRests.Stir(this); // (out of the shadow cache while it moves)
                 return;
             }
+            if (m_Posed && m_Open.Value == was) return;
+            m_Posed = true;
             float slide = Width / 4f * m_Open.Value;
             PanelA.localPosition = new Vector3(-Width / 4f - slide, PanelA.localPosition.y, 0);
             PanelB.localPosition = new Vector3(Width / 4f + slide, PanelB.localPosition.y, 0);
@@ -390,6 +552,7 @@ namespace Stealth.Level
                     if (p != null) p.localPosition = new Vector3(-slide, p.localPosition.y, p.localPosition.z); // rides on panel A's edge
             // Solid only while (almost) closed: never trap anyone in the panels.
             Blocker.enabled = m_Open.Value < 0.15f;
+            if (m_Open.Value != was) ShadowRests.Stir(this);
         }
 
         /// <summary>The lock's look: padlocks while a hackable lock holds the door and its hinged leaf is <paramref name="shut"/>, lamps' colour.</summary>
@@ -397,25 +560,58 @@ namespace Stealth.Level
         {
             int state = !HasLock ? 0 : locked ? (shut ? 1 : 3) : 2;
             if (state == m_ShownLock) return;
+            ShadowRests.Stir(this); // (padlocks shown or hidden)
             bool lampsSame = (state == 1 && m_ShownLock == 3) || (state == 3 && m_ShownLock == 1);
             m_ShownLock = state;
             if (Padlocks != null)
             {
-                bool padlock = locked && shut && !NeedsKey; // a key door has its key panels, the vault its lamps
+                bool padlock = locked && shut && !NeedsKey && !Storage && Lock == LockKind.Mechanical; // a key door has its key panels, the vault its lamps
                 foreach (var p in Padlocks)
                     if (p != null && p.gameObject.activeSelf != padlock) p.gameObject.SetActive(padlock);
             }
-            if (LockLamps == null || lampsSame) return;
+            bool unit = HasLock && !NeedsKey && !Storage && Lock == LockKind.Electronic;
+            if (LockUnits != null)
+                foreach (var u in LockUnits)
+                    if (u != null && u.activeSelf != unit) u.SetActive(unit);
+            if (lampsSame) return;
             m_Block ??= new MaterialPropertyBlock();
             var c = locked ? (NeedsKey ? KeyColor : LockedColor) : OpenColor;
-            foreach (var r in LockLamps)
+            Show(LockLamps, HasLock && (unit || NeedsKey || Storage)); // a padlock has no lamps
+            Show(UnitLamps, unit);
+            if (Pictures == null) return;
+            foreach (var r in Pictures)
             {
+                // as its terminal's screen (SecurityTerminal.Show): the shut doorway in red, the open one in green
                 if (r == null) continue;
-                r.enabled = HasLock;
+                var shared = locked ? PictureLocked : PictureOpen;
+                if (shared != null) { if (r.sharedMaterial != shared) r.sharedMaterial = shared; continue; }
+                var picture = locked ? LockedPicture : OpenPicture;
                 r.GetPropertyBlock(m_Block);
-                m_Block.SetColor(BaseColorId, c);
-                m_Block.SetColor(EmissionId, c * 2.5f);
+                if (picture != null)
+                {
+                    m_Block.SetTexture(BaseMapId, picture);
+                    m_Block.SetTexture(EmissionMapId, picture);
+                }
+                var tint = locked ? SecurityTerminal.DoorsColor : SecurityTerminal.DoorsOpenColor;
+                m_Block.SetColor(BaseColorId, tint * 0.35f);
+                m_Block.SetColor(EmissionId, tint * 1.3f);
                 r.SetPropertyBlock(m_Block);
+            }
+
+            void Show(Renderer[] lamps, bool on)
+            {
+                if (lamps == null) return;
+                foreach (var r in lamps)
+                {
+                    if (r == null) continue;
+                    r.enabled = on;
+                    var shared = locked ? (NeedsKey ? LampKey : LampLocked) : LampOpen;
+                    if (shared != null) { if (r.sharedMaterial != shared) r.sharedMaterial = shared; continue; }
+                    r.GetPropertyBlock(m_Block);
+                    m_Block.SetColor(BaseColorId, c);
+                    m_Block.SetColor(EmissionId, c * LampGlow);
+                    r.SetPropertyBlock(m_Block);
+                }
             }
         }
     }

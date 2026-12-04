@@ -52,6 +52,12 @@ namespace Stealth.Enemies
         public float DarkFactor = 0.15f;
         [Tooltip("How much the scene's ambient light counts.")]
         public float AmbientWeight = 1f;
+
+        [Header("Room lamps")]
+        [Range(0f, 170f), Tooltip("The ceiling lamp is a spot shining straight down with this cone, degrees (a recessed panel's beam): one shadow map instead of a point light's six. 0 = a point light, as before. Robots read the lamp as drawn")]
+        public float RoomLampCone = 0f;
+        [Range(0f, 170f), Tooltip("Full brightness inside this cone, degrees; it fades out to RoomLampCone")]
+        public float RoomLampInner = 130f;
     }
 
     /// <summary>How sounds travel to microphones (PerceptionConfig).</summary>

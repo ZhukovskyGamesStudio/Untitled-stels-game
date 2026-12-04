@@ -32,14 +32,22 @@ namespace Stealth.Configs
         public float LoopMaxDistance = 11f;
         [Tooltip("Share of a sound that gets through one floor slab (robots upstairs / downstairs are muffled, not loud).")]
         public float ThroughFloor = 0.12f;
-        [Tooltip("Automatic doors opening and closing (they do it all the time: keep it low).")]
-        public float Doors = 0.18f;
+        [Tooltip("Doors opening and shutting (robots work them all the time: not too loud).")]
+        public float Doors = 0.35f;
+        [Tooltip("On a ladder: a boot on a rung, of a footstep's volume.")]
+        public float LadderFeet = 0.9f;
+        [Tooltip("On a ladder: a hand closing on a rung, of a footstep's volume (soft: skin on steel).")]
+        public float LadderHands = 0.5f;
+        [Tooltip("On the way down a ladder the feet and hands are this much quieter (the body lowers itself onto them).")]
+        public float LadderDown = 0.75f;
 
         [Header("Footsteps")]
         [Tooltip("Metres per step: the faster you go, the quicker the steps.")]
         public float StepLength = 1.25f;
         [Tooltip("Relative loudness of a crouched / walking / running step.")]
         public float CrouchStep = 0.3f, WalkStep = 0.65f, RunStep = 1f;
+        [Tooltip("Steps in water and on the wet sewer floor (the squelch, StepSurface.Wet): this share of any other step's loudness.")]
+        public float WetStep = 0.5f;
         [Tooltip("Speed (m/s) above which steps count as running.")]
         public float RunSpeed = 5f;
 
@@ -95,9 +103,9 @@ namespace Stealth.Configs
         [Header("In the world")]
         public float Volume = 1f;
         [Tooltip("About full volume closer than this (m); the fade bends in smoothly around it.")]
-        public float MinDistance = 1.5f;
+        public float MinDistance = 3f;
         [Tooltip("Silent further than this (m).")]
-        public float MaxDistance = 60f;
+        public float MaxDistance = 120f;
         [Tooltip("How fast a voice gets quieter with distance: far away gain ≈ (MinDistance / distance) ^ this (1 = inverse distance, real life; lower = carries further).")]
         public float Rolloff = 0.55f;
         [Tooltip("Share of MaxDistance from which the voice eases out to silence (a smooth S, no edge).")]

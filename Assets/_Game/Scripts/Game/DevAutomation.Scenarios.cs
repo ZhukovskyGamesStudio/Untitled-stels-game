@@ -13,6 +13,8 @@ namespace Stealth.Game
         partial void RegisterExtraScenarios()
         {
             m_Scenarios["ui"] = UiScenario;
+            m_Scenarios["switch"] = SwitchScenario;
+            m_Scenarios["watch"] = WatchScenario;
             m_Scenarios["menu"] = MenuScenario;
             m_Scenarios["floors"] = FloorsScenario;
             m_Scenarios["rooms"] = RoomsScenario;
@@ -24,16 +26,32 @@ namespace Stealth.Game
             m_Scenarios["marks"] = MarksScenario;
             m_Scenarios["vent"] = VentScenario;
             m_Scenarios["perf"] = PerfScenario;
+            m_Scenarios["look"] = LookScenario;
+            m_Scenarios["distance"] = DistanceScenario;
+            m_Scenarios["stripes"] = StripesScenario;
+            m_Scenarios["finishes"] = FinishesScenario;
+            m_Scenarios["spikes"] = SpikesScenario;
             m_Scenarios["gallery"] = GalleryScenario;
-            m_Scenarios["hunter"] = HunterScenario;
+            m_Scenarios["lamps"] = LampsScenario;
+            m_Scenarios["threshold"] = ThresholdScenario;
+            m_Scenarios["cacheredraw"] = CacheRedrawScenario;
+            m_Scenarios["props"] = PropsScenario;
+            m_Scenarios["texmem"] = TexMemScenario;
+            m_Scenarios["content"] = ContentScenario;
+            m_Scenarios["houses"] = HousesScenario;
+            m_Scenarios["outside"] = OutsideScenario;
             m_Scenarios["lasers"] = LasersScenario;
             m_Scenarios["radio"] = RadioScenario;
             m_Scenarios["hack"] = HackScenario;
             m_Scenarios["detect"] = DetectScenario;
             m_Scenarios["darkbox"] = DarkBoxScenario;
+            m_Scenarios["leaks"] = LeaksScenario;
+            m_Scenarios["bench"] = BenchScenario;
+            m_Scenarios["frame"] = FrameScenario;
+            m_Scenarios["isolate"] = IsolateScenario;
+            m_Scenarios["runthrough"] = RunThroughScenario;
             m_Scenarios["newbots"] = NewBotsScenario;
             m_Scenarios["fog"] = FogScenario;
-            m_Scenarios["styles"] = StylesScenario;
             m_Scenarios["map"] = MapScenario;
             m_Scenarios["sewer"] = SewerScenario;
             m_Scenarios["legs"] = LegsScenario;
@@ -42,6 +60,8 @@ namespace Stealth.Game
             m_Scenarios["cheats"] = CheatsScenario;
             m_Scenarios["features"] = FeaturesScenario;
             m_Scenarios["held"] = HeldScenario;
+            m_Scenarios["camp"] = CampScenario;
+            m_Scenarios["stall"] = StallScenario;
         }
 
         /// <summary>The F4 cheat panel (robots off, invulnerable) and the map outside the building.</summary>

@@ -4,13 +4,27 @@ using UnityEngine;
 namespace Stealth.Configs
 {
     /// <summary>
-    /// Root of the tuning: points to the configs the game reads (Resources/GameConfig.asset, so it is found in every
-    /// build without scene references). Swap a config here to try another balance.
+    /// Root of the tuning: points to the configs the game reads (Data/Config/GameConfig.asset, reached through the
+    /// game's content root — <see cref="Stealth.Game.GameRoot"/>, P27). Swap a config here to try another balance.
     /// </summary>
     [CreateAssetMenu(menuName = "Stealth/Config/Game Config", fileName = "GameConfig")]
     public class GameConfig : ScriptableObject
     {
-        public const string ResourcePath = "GameConfig";
+        /// <summary>The game's tuning root (the content root's; in the editor, the project's): null if there is none.</summary>
+        public static GameConfig Load()
+        {
+            var root = Stealth.Game.GameContent.Root<Stealth.Game.GameRoot>();
+            if (root != null && root.Config != null) return root.Config;
+#if UNITY_EDITOR
+            // (the editor before the content root is built: the asset itself)
+            return UnityEditor.AssetDatabase.LoadAssetAtPath<GameConfig>(AssetPath);
+#else
+            return null;
+#endif
+        }
+
+        /// <summary>Where the tuning root lives in the project.</summary>
+        public const string AssetPath = "Assets/_Game/Data/Config/GameConfig.asset";
 
         public PlayerConfig Player;
         public RunConfig Run;
@@ -19,13 +33,15 @@ namespace Stealth.Configs
         public AudioConfig Audio;
         public PerceptionConfig Perception;
         public StyleConfig Styles;
-        [Tooltip("The test rooms: a root with its own level (small houses of 3–4 rooms, no guards, Data/Config/RoomsTest). " +
-                 "The main menu's switch plays it instead of this one (Tuning.TestRooms).")]
-        public GameConfig TestRooms;
+        [Tooltip("The camp of survivors (metaprogression): the buildings' thresholds and what their levels open.")]
+        public MetaConfig Meta;
+        [Tooltip("The level settings of the test rooms houses (HouseKind.TestRooms, started from the cheat panel F4): a quiet house of " +
+                 "one floor with every room type, workers only (Data/Config/RoomsTest/Level.asset). The rest of the tuning is this root's.")]
+        public LevelConfig TestRoomsLevel;
     }
 
     /// <summary>
-    /// Read access to the tuning: <c>Tuning.Player.Movement.WalkSpeed</c>. Loads Resources/GameConfig once; a missing
+    /// Read access to the tuning: <c>Tuning.Player.Movement.WalkSpeed</c>. Loads the game config once (<see cref="GameConfig.Load"/>: the content root); a missing
     /// asset or entry falls back to the defaults in code (tests, a fresh checkout before the assets are built).
     /// </summary>
     public static class Tuning
@@ -39,6 +55,7 @@ namespace Stealth.Configs
         static AudioConfig s_Audio;
         static PerceptionConfig s_Perception;
         static StyleConfig s_Styles;
+        static MetaConfig s_Meta;
 
         public static PlayerConfig Player => Pick(Root != null ? Root.Player : null, ref s_Player);
         public static RunConfig Run => Pick(Root != null ? Root.Run : null, ref s_Run);
@@ -48,23 +65,15 @@ namespace Stealth.Configs
         public static PerceptionConfig Perception => Pick(Root != null ? Root.Perception : null, ref s_Perception);
         /// <summary>Visual styles (an empty list without the asset: the game keeps its base look).</summary>
         public static StyleConfig Styles => Pick(Root != null ? Root.Styles : null, ref s_Styles);
-
-        /// <summary>Playing the test rooms (the main menu's switch) instead of the main game. Off by default.</summary>
-        public static bool TestRooms { get; private set; }
+        /// <summary>The camp of survivors: thresholds and unlocks of the metaprogression.</summary>
+        public static MetaConfig Meta => Pick(Root != null ? Root.Meta : null, ref s_Meta);
 
         /// <summary>
-        /// The main game or the test rooms: the test rooms swap the root for Resources/GameConfig's TestRooms (its own
-        /// level), the main game goes back to Resources/GameConfig. Set before a game is started; every peer must match.
+        /// The level settings a house of <paramref name="kind"/> is built and filled by: the test rooms' own
+        /// (<see cref="GameConfig.TestRoomsLevel"/>), every other kind the game's <see cref="Level"/>.
         /// </summary>
-        public static void SetTestRooms(bool on)
-        {
-            var main = Resources.Load<GameConfig>(GameConfig.ResourcePath);
-            var test = main != null ? main.TestRooms : null;
-            TestRooms = on && test != null;
-            s_Root = TestRooms ? test : main;
-            s_Loaded = true;
-            Apply();
-        }
+        public static LevelConfig LevelOf(Stealth.Level.HouseKind kind) =>
+            kind == Stealth.Level.HouseKind.TestRooms && Root != null && Root.TestRoomsLevel != null ? Root.TestRoomsLevel : Level;
 
         static GameConfig Root
         {
@@ -72,8 +81,8 @@ namespace Stealth.Configs
             {
                 if (s_Loaded) return s_Root;
                 s_Loaded = true;
-                s_Root = Resources.Load<GameConfig>(GameConfig.ResourcePath);
-                if (s_Root == null) Debug.LogWarning("[Tuning] Resources/GameConfig not found — using defaults from code");
+                s_Root = GameConfig.Load();
+                if (s_Root == null) Debug.LogWarning("[Tuning] no GameConfig in the game's content — using defaults from code");
                 return s_Root;
             }
         }
@@ -85,10 +94,7 @@ namespace Stealth.Configs
             return fallback;
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void OnGameStart() => Apply();
-
-        /// <summary>Applies the global parts of the tuning (item colours and values). Called before the scene loads.</summary>
+        /// <summary>Applies the global parts of the tuning (item colours and values). Called by Boot once the game's content is in.</summary>
         public static void Apply()
         {
             ItemCatalog.Configure(Items.Colors, Items.PointsPerCell);
@@ -96,7 +102,7 @@ namespace Stealth.Configs
             ItemCatalog.ConfigureLoot(Level.Loot.Table);
         }
 
-        /// <summary>Use another root (tests, A/B balance); null returns to Resources/GameConfig.</summary>
+        /// <summary>Use another root (tests, A/B balance); null returns to the game config (<see cref="GameConfig.Load"/>).</summary>
         public static void Use(GameConfig root)
         {
             s_Root = root;

@@ -12,18 +12,19 @@ inventory.belt,Поясная сумка,Belt bag
 inventory.full_charge,Фонарик заряжен,Flashlight is full
 hint.drawer.open,открыть ящик,open drawer
 hint.drawer.close,закрыть ящик,close drawer
-hint.locker.open,открыть шкафчик,open locker
-hint.locker.close,закрыть шкафчик,close locker
+hint.locker.open,открыть дверцу,open the door
+hint.locker.close,закрыть дверцу,close the door
 hint.terminal,терминал,terminal
 hint.take,взять,take
-hint.hatch.in,в люк,hide in hatch
+hint.copy_name,скопировать название,copy the name
 hint.hatch.out,вылезти,climb out
-hint.stash,склад,stash
+hint.stash,рюкзак {=name.raccoon.gen},{=name.raccoon}'s backpack
 hint.stash_all,сложить всё,stash all
 hint.stun,оглушитель,stun
 hint.horn,гудок,horn
 hint.car.exit,выйти,get out
 hint.get_up,встать,get up
+hint.struggle,вырваться из сети,tear out of the net
 hint.watch_next,другой союзник,next teammate
 hint.call_help,позвать,call for help
 hint.leave,встать,stand up
@@ -39,9 +40,10 @@ use.crate.empty,пусто,empty
 use.med,лечиться,heal
 use.med.used,уже лечился,already healed
 use.med.full,здоров,full health
-use.workbench,собрать алмаз ×{0},craft diamond ×{0}
-use.workbench.none,нечего собрать,nothing to craft
+use.upgrades,автоверстак,upgrade bench
 use.keydoor,открыть ключом,unlock
+use.exit_button,открыть дверь,open the door
+use.pet_bot,погладить {=name.raccoon.gen},pet {=name.raccoon}
 use.keydoor.nokey,нужен ключ,needs a key
 use.keydoor.hand,ключ — в руку,take the key in hand
 use.cage.hand,ключ — в руку,take the key in hand
@@ -59,6 +61,8 @@ use.lights_on,включить свет,lights on
 use.lift_call,вызвать лифт,call the lift
 use.vent_grille,снять решётку,take the grille off
 use.lift_floor,этаж {0},floor {0}
+use.safe_key,нажать {0},press {0}
+use.safe_enter,ввести код,enter the code
 use.vent_up,залезть в вентиляцию,climb into the vent
 use.vent_down,спуститься,climb down
 use.vent_unscrew,открутить решётку,unscrew the grate
@@ -67,24 +71,35 @@ use.shaft_open,открыть люк,open the hatch
 use.shaft_close,закрыть люк,close the hatch
 use.ladder_down,спуститься в подвал,climb down to the basement
 use.vault_door,открыть хранилище,open the vault
+use.door_open,открыть,open
+use.door_shut,закрыть,close
 use.vault_door.locked,заблокирована,locked
 # HUD,,
 hud.run_total,Итог забега: {0},Run total: {0}
-hud.restart,{0} — новый забег,{0} — new run
+hud.to_camp,В лагерь,Back to camp
 hud.hatch.waiting,Ждём: {0},Waiting for: {0}
 hud.hatch.need_exit,Кто-то должен ждать в люке выхода,Someone must wait in the exit hatch
 hud.metres,{0:0} м,{0:0} m
 hud.laugh,ХА-ХА-ХА-ХА,HA-HA-HA-HA
 hud.out_cold,Без сознания,Knocked out
+hud.carried,Вас несут в тюрьму,You are being carried to prison
+hud.prison,В тюрьме — ждите союзников,In prison — wait for your team
+hud.prison.solo,В тюрьме — скоро придёте в себя,In prison — you will come round soon
+hud.cocoon,В коконе — ждите союзников,In a cocoon — wait for your team
+hud.cocoon.solo,В коконе — скоро придёте в себя,In a cocoon — you will come round soon
+hud.ward,Под наркозом,Sedated
+hud.lair,В логове — ждите союзников,In a lair — wait for your team
+hud.lair.solo,В логове — скоро придёте в себя,In a lair — you will come round soon
 hud.alarm,ТРЕВОГА · {0},ALARM · {0}
 hud.sewer,Канализация,Sewer
+hud.camp,Лагерь,Camp
 hud.terminal.hacked,взломан,hacked
 hud.terminal.charges,зарядов: {0},charges: {0}
 hud.hack.title,Взлом · зарядов: {0},Hacking · charges: {0}
 hud.team.down,упал,down
 hud.team.hatch,в люке,in hatch
 hud.run_over,Забег окончен,Run over
-hud.objective,★ {0},★ {0}
+hud.objective,<b>{0}</b>,<b>{0}</b>
 hud.task.exit,Найдите выход,Find the exit
 hud.task.gate,Откройте проезд,Open the way
 hud.task.fuel,Заправьте автомобиль,Fuel the car
@@ -104,6 +119,8 @@ vault.switches.title,Зажги все лампы,Light every lamp
 vault.sequence.title,Повтори вспышки,Repeat the flashes
 vault.hint,{0}–{1} — кнопки · {2} — отойти,{0}–{1} — buttons · {2} — step away
 hint.search,обыскать,search
+hint.need_keyboard,нужна клавиатура,keyboard needed
+hint.hack_hold,держать — взломать,hold to hack
 hint.medkit,аптечка,medkit
 hint.coffee,выпить кофе,drink coffee
 hint.bandage,перевязаться,bandage up
@@ -165,11 +182,8 @@ stats.did.falls.few,разбился о пол {0} раза,crashed into the flo
 stats.did.falls.many,разбился о пол {0} раз,crashed into the floor {0} times
 stats.did.none,ничем не выделялся — и это тоже талант,stood out in nothing — a talent too
 # the run's start screen (StartScreen)
-start.title,Выберите класс и стартовый предмет,Pick a class and a starting item
-start.ready,Готов,Ready
-start.not_ready,Ещё выбираю,Not yet
-start.waiting,Готовы {0} из {1},Ready {0} of {1}
-start.is_ready,готов,ready
+start.title,Выберите персонажа,Pick your character
+start.ready,В лагерь,Into the camp
 start.choosing,выбирает…,choosing…
 start.class.0,Монтажник,Fitter
 start.class.1,Хакер,Hacker
@@ -178,6 +192,8 @@ start.class.3,Картограф,Cartographer
 # the car's workbench (InventoryUI.Bench)
 use.bench,верстак,workbench
 bench.title,Верстак,Workbench
+use.shelf,полка,shelf
+shelf.title,Полка {0},Shelf {0}
 bench.combine,Соединить,Combine
 bench.unknown,Результат неизвестен,Result unknown
 bench.made,Готово: {0},Made: {0}
@@ -191,4 +207,85 @@ A failed combine breaks one of the items with a 50% chance."
 hint.espresso,выпить эспрессо,drink espresso
 hint.hammer,пробить пол,break the floor
 hint.robosensor,поставить датчик,put the sensor down
-hint.unscrew,открутить,unscrew
+hint.take_apart,разобрать,take apart
+# автоверстак (улучшения машины)
+upgrade.title,АВТОВЕРСТАК,CAR UPGRADES
+upgrade.engine,Двигатель,Engine
+upgrade.engine.what,Уменьшает расход топлива,Uses less fuel
+upgrade.engine.status,экономия топлива,fuel saved
+upgrade.trunk.status,полок,shelves
+upgrade.kennel.status,рюкзак,backpack
+upgrade.radio.status,кассета,cassette
+upgrade.trunk,Багажник,Cargo bed
+upgrade.trunk.what,Увеличивает место хранения,More room to store things
+upgrade.kennel,Рюкзак {=name.raccoon.gen},{=name.raccoon}'s backpack
+upgrade.kennel.what,Увеличивает размер рюкзака,Makes the backpack bigger
+upgrade.teleport,Телепорт,Teleport
+upgrade.teleport.what,Телепортирует игроков в машину,Teleports the players into the car
+upgrade.radio,Магнитола,Car radio
+upgrade.radio.what,Позволяет запускать кассеты,Plays cassettes
+upgrade.unique6,Улучшение 6,Upgrade 6
+upgrade.unique6.what,Ещё не придумано,Not designed yet
+upgrade.raise,Улучшить,Upgrade
+upgrade.missing,Не хватает вещей,Missing things
+upgrade.top,МАКС,MAX
+upgrade.planned,скоро,coming soon
+use.seat.out,выйти,get out
+use.teleport,телепорт: все в машину,teleport: everyone into the car
+use.teleport.charging,заряжается: {0}%,charging: {0}%
+# the frame meter (Settings: show FPS),,
+hud.fps,{0} к/с · {1} мс,{0} fps · {1} ms
+start.look_none,своя внешность не создана,no character made
+camp.hr,Отдел кадров,HR tent
+camp.storehouse,Продовольственный склад,Food store
+camp.barracks,Бараки,Barracks
+camp.reactor,Реактор,Reactor
+camp.board,Лагерь,The camp
+camp.level,ур. {0}/{1},lvl {0}/{1}
+camp.parts,деталей: {0} из {1},parts: {0} of {1}
+camp.done,Всё построено,All built
+camp.new,новое!,new!
+camp.goal.hr.one,Исследуйте {0} дом,Explore {0} house
+camp.goal.hr.few,Исследуйте {0} дома,Explore {0} houses
+camp.goal.hr.many,Исследуйте {0} домов,Explore {0} houses
+camp.goal.storehouse.one,Сожгите {0} предмет,Burn {0} item
+camp.goal.storehouse.few,Сожгите {0} предмета,Burn {0} items
+camp.goal.storehouse.many,Сожгите {0} предметов,Burn {0} items
+camp.goal.barracks.one,Спасите {0} человека,Rescue {0} person
+camp.goal.barracks.few,Спасите {0} человек,Rescue {0} people
+camp.goal.barracks.many,Спасите {0} человек,Rescue {0} people
+camp.goal.reactor.one,Доставьте {0} деталь,Deliver {0} part
+camp.goal.reactor.few,Доставьте {0} детали,Deliver {0} parts
+camp.goal.reactor.many,Доставьте {0} деталей,Deliver {0} parts
+camp.stall.draftsman,чертёжник,draftsman
+camp.stall.collector,коллекционер,collector
+camp.stall.third,незнакомец,stranger
+use.stall.blueprint,взять чертёж,take the blueprint
+use.stall.trade,обменять на две попроще,trade for two plainer ones
+use.stall.trade.hand,цветную вещь — в руку,take a coloured thing in hand
+use.stall.stranger,пока нечего предложить,nothing to offer yet
+use.courier,отдать деталь реактора,hand over the reactor part
+use.courier.none,ждёт деталь реактора,waits for the reactor part
+use.chief,Поговорить,Talk
+camp.errand.hr,Исследовать район {0}/{1},Explore a district {0}/{1}
+camp.errand.storehouse,Сжечь вещи в шредере {0}/{1},Burn things in the shredder {0}/{1}
+camp.errand.barracks,Спасти людей {0}/{1},Rescue people {0}/{1}
+camp.errand.reactor,Доставить детали реактора {0}/{1},Deliver reactor parts {0}/{1}
+chief.call.first.one,"Айтишник, ты готов к первой вылазке?","Hey, techie, are you ready for your first run?"
+chief.call.first.many,"Айтишники, вы готовы к первой вылазке?","Techies, are you ready for your first run?"
+chief.call.talk.one,"Айтишник, подойди на разговор","Techie, come over, let's talk"
+chief.call.talk.many,"Айтишники, подойдите на разговор","Techies, come over, let's talk"
+chief.call.deal.one,"Айтишник, есть дело!","Techie, I've got a job for you!"
+chief.call.deal.many,"Айтишники, есть дело!","Techies, I've got a job for you!"
+chief.call.here.one,"Эй, айтишник! Сюда, на пару слов","Hey, techie! Over here, a quick word"
+chief.call.here.many,"Эй, айтишники! Сюда, на пару слов","Hey, techies! Over here, a quick word"
+chief.call.wait.one,"Айтишник, не проходи мимо — разговор есть","Techie, don't walk past, we need to talk"
+chief.call.wait.many,"Айтишники, не проходите мимо — разговор есть","Techies, don't walk past, we need to talk"
+chief.give.hr.one,Разведай район и возвращайся живым,Scout a district and come back alive
+chief.give.hr.many,Разведайте район и возвращайтесь живыми,Scout a district and come back alive
+chief.give.storehouse.one,Складу нужно топливо: жги в шредере всё лишнее,The store needs fuel: burn anything spare in the shredder
+chief.give.storehouse.many,Складу нужно топливо: жгите в шредере всё лишнее,The store needs fuel: burn anything spare in the shredder
+chief.give.barracks.one,Там наверху ещё есть люди. Вытащи их,There are still people up there. Get them out
+chief.give.barracks.many,Там наверху ещё есть люди. Вытащите их,There are still people up there. Get them out
+chief.give.reactor.one,Реактору нужны детали. Найди и передай курьеру,"The reactor needs parts. Find one, hand it to the courier"
+chief.give.reactor.many,Реактору нужны детали. Найдите и передайте курьеру,"The reactor needs parts. Find one, hand it to the courier"

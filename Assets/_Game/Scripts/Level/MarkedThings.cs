@@ -114,11 +114,13 @@ namespace Stealth.Level
             var list = new List<(Renderer, int)>();
             foreach (var r in RenderersOf(thing))
             {
-                if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || r.gameObject.layer == LevelMetrics.CeilingLayer || r.gameObject.layer == Detector.XrayLayer) continue;
+                if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || r.gameObject.layer == LevelMetrics.CeilingLayer || r.gameObject.layer == Detector.XrayLayer
+                    || r.gameObject.layer == Stealth.Game.StorageBotAnimator.XrayLayer || r.gameObject.layer == Stealth.Game.StorageBotAnimator.CalledLayer) continue; // (Linus keeps his own see-through layers)
                 list.Add((r, r.gameObject.layer));
                 r.gameObject.layer = XrayLayer;
             }
             s_Marked[thing] = list;
+            ShadowRests.StirAll(); // (a marked part stays out of the shadow cache's layer)
         }
 
         static void Unmark(Component thing)
@@ -127,6 +129,7 @@ namespace Stealth.Level
             foreach (var (r, layer) in list)
                 if (r != null) r.gameObject.layer = layer;
             s_Marked.Remove(thing);
+            ShadowRests.StirAll(); // (a part that woke while marked gets its own layer back)
         }
 
         /// <summary>A new house: nothing is marked any more (its things are gone with the old one).</summary>

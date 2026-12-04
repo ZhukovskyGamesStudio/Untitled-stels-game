@@ -15,7 +15,7 @@ namespace Stealth.Game
 {
     /// <summary>
     /// Session state, spawned by the host on the Session prefab. Owns the level lifecycle: generation (on every peer
-    /// from a shared seed), navmesh + content spawning (server), quota, alarms and hunters. The rules are in
+    /// from a shared seed), navmesh + content spawning (server), quota, alarms and reinforcements. The rules are in
     /// <see cref="RunState"/>; the network twin (GameManagerNet) replicates <see cref="Level"/> and the run state and
     /// carries requests and banners (<see cref="IGameLink"/>).
     /// </summary>
@@ -34,7 +34,7 @@ namespace Stealth.Game
 
         /// <summary>
         /// Server: someone climbed up into the house (out of the basement or up the exit's ladder): its clock runs from then
-        /// on without a break, wherever the team goes (the sewer under it included) — the hunter, the guards waking and the
+        /// on without a break, wherever the team goes (the sewer under it included) — the
         /// reinforcements count on it (<see cref="HouseTime"/>).
         /// </summary>
         bool m_HouseEntered;
@@ -63,7 +63,7 @@ namespace Stealth.Game
                 {
                     m_HouseEntered = true;
                     LevelStartTime = Time.time;
-                    HouseClockAt = Session.ServerTime;
+                    HouseClockAt = Session.ServerTime - m_CarriedDanger; // the run's danger so far: the clock does not start at zero
                     return;
                 }
         }
@@ -79,7 +79,6 @@ namespace Stealth.Game
         RunState m_Run = new();
         readonly List<GameObject> m_Spawned = new();
         /// <summary>The new enemy mode: this house's time is up and its guards are off their docks for good.</summary>
-        bool m_GuardsAwake;
         IGameLink m_Link;
         IGameLink m_Offline;
         /// <summary>Requests and broadcasts: through the network twin, or (no twin) handled right here.</summary>
@@ -145,7 +144,16 @@ namespace Stealth.Game
         public int Collected => m_Run.Collected;
 
         /// <summary>The fuel the drive to the house in row <paramref name="lane"/> of the next column costs (every peer works it out the same way).</summary>
-        public int CostOf(int lane) => RunState.RouteCost(Quota, RunState.RouteShare(Level.RunSeed, Level.Index + 1, lane, m_Run.Settings.RouteFuel));
+        public int CostOf(int lane) => Vehicles.CarUpgrades.EngineCost(RunState.RouteCost(Quota, RunState.RouteShare(Level.RunSeed, Level.Index + 1, lane, m_Run.Settings.RouteFuel)),
+            Upgrades.Level(Vehicles.CarUpgrade.Engine), UpgradeSettings); // (the upgraded engine burns less)
+
+        /// <summary>What each way on from here costs, in the order of <see cref="RouteOptions"/> (the HUD's fuel ticks).</summary>
+        public void RouteCosts(List<int> output)
+        {
+            output.Clear();
+            var options = RouteOptions;
+            for (int i = 0; i < options.Count; i++) output.Add(CostOf(options[i]));
+        }
 
         /// <summary>The cheapest way on from here (what the team must at least get).</summary>
         public int CheapestCost
@@ -183,18 +191,8 @@ namespace Stealth.Game
         public int RunTotal => m_Run.RunTotal;
         public RunPhase Phase => m_Run.Phase;
         public double AlarmUntil => m_Run.AlarmUntil;
-        /// <summary>Server time the next hunter comes anyway (0 = no more hunters in this house).</summary>
-        public double HunterAt { get; private set; }
-        /// <summary>Alarms that would bring the next hunter sooner (-1 = no more hunters in this house).</summary>
-        public int HunterAlarmsLeft { get; private set; } = -1;
-        bool m_HunterWarned;
         public bool AlarmActive => m_Run.AlarmActive(Session.ServerTime);
 
-        /// <summary>The visual style the team looks at (index in <see cref="VisualStyles.All"/>, -1 = each its own default).</summary>
-        public int StyleIndex { get; private set; } = -1;
-        int m_AppliedStyle = -1;
-        /// <summary>Every peer: the team's style changed — "Style: …" (the HUD shows it, replacing the previous one).</summary>
-        public static event Action<string> StyleAnnounced;
 
         public event Action<string> OnBanner;
         /// <summary>Any banner on this peer (the sound director listens).</summary>
@@ -210,6 +208,7 @@ namespace Stealth.Game
             m_Run = new RunState(Tuning.Run.Rules);
             World.Set(this);
             if (!isServer) return;
+            LoadCampServer();
             // A run starts in the sewer, at the first fork (tests and -level start right in a house).
             if (DevFlags.StartInHouse || DevFlags.ForcedLevel > 0)
             {
@@ -222,6 +221,7 @@ namespace Stealth.Game
 
         public void Unbind()
         {
+            SaveCampServer();
             ActiveLevel.Clear();
             LeaveSewerLocal();
             m_Link = null;
@@ -246,13 +246,6 @@ namespace Stealth.Game
             SyncLocation();
         }
 
-        /// <summary>Client: the server's forecast of the next hunter.</summary>
-        public void ApplyHunter(double at, int alarmsLeft)
-        {
-            HunterAt = at;
-            HunterAlarmsLeft = alarmsLeft;
-        }
-
         /// <summary>Client: the server's hacked doors and cracked safes.</summary>
         public void ApplyOpened(IEnumerable<int> keys)
         {
@@ -263,7 +256,7 @@ namespace Stealth.Game
 
         void EnsureRoute(int runSeed)
         {
-            if (Route == null || Route.RunSeed != runSeed) Route = new RunMap(runSeed);
+            if (Route == null || Route.RunSeed != runSeed) Route = new RunMap(runSeed, Tuning.Run.Rules.LateHouses);
         }
 
         // ------------------------------------------------------------------ the sewer between houses
@@ -384,7 +377,7 @@ namespace Stealth.Game
         /// Every peer: builds the house of <paramref name="info"/> (its layout from the background generation when it is
         /// the house the drive went to, else generated now), a piece per step.
         /// </summary>
-        IEnumerator BuildLocalSteps(LevelInfo info)
+        IEnumerator BuildLocalSteps(LevelInfo info, bool canWait)
         {
             if (info.Seed == 0 || info.Seed == m_BuiltSeed) yield break;
             m_BuiltSeed = info.Seed;
@@ -392,17 +385,50 @@ namespace Stealth.Game
             // Every peer: the streams of this house restart from its seed (cosmetic rolls match across peers too).
             LevelRandom.Begin(info.Seed);
             UnityEngine.Random.InitState(LevelRandom.Mix(info.Seed, (int)RandomChannel.Engine, 0));
-            var level = Tuning.Level;
-            var layout = TakePrepared(info) ?? LevelGenerator.Generate(info.Seed, info.Index, level.Building, level.Security, Mathf.Max(1, info.Players), level.Features,
-                LevelGenerator.Classic, info.ClassicEnemies);
+            var level = Tuning.LevelOf(HouseKinds.Of(info.Seed, info.Index)); // (the test rooms: their own settings)
+            ItemCatalog.ConfigureLoot(level.Loot.Table); // what this house's loot is (every peer: the same table)
+            FrameBudget.Step = "the plan (generated in the background, else here)";
+            var layout = TakePrepared(info) ?? LevelGenerator.Generate(info.Seed, info.Index, level.Building, level.Security, Mathf.Max(1, info.Players), level.Features);
+            // what this house places and the game does not hold always (P27): loaded before it is built — on the drive
+            // asynchronously, a house built at once in this frame
+            FrameBudget.Step = "the house's own furniture: loading";
+            var kinds = new HashSet<PropKind>(HouseManifest.PropKinds(layout));
+            foreach (var _ in Art.LoadSteps(kinds, canWait)) yield return null;
+            FrameBudget.Step = "the house's look, model families and scans: loading";
+            foreach (var _ in VisualStyles.LoadSteps(layout, kinds, canWait)) yield return null; // (its look, the derelict furniture of an abandoned house, the scans it places)
             foreach (var _ in ActiveLevel.LoadSteps(layout, Art)) yield return null;
+            int build = ++m_Builds;
             Exploration = new ExplorationMap(layout);
             Pings.Clear();
             ApplyAtmosphere();
+            FrameBudget.Step = "style: dressing, architecture, merging";
             foreach (var _ in VisualStyles.ReapplySteps()) yield return null; // (a piece of a frame at a time: FrameBudget)
+            // the house before is let go only now: the styles go on over many frames, and until a piece is dressed anew it still
+            // wears the look of the house before — let go earlier, those materials were destroyed under it (pink, for everyone)
+            if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReleaseAfterTeardown(build));
+            if (Debug.isDebugBuild) VisualStyles.AuditMissing(); // (dev builds: what would draw pink, named)
+            PlayerController.Local?.ReportBuilt(info.Seed); // (the server holds the car's arrival until every peer says so)
             if (PlayerController.Local != null) PlayerController.Local.SnapAir(); // under the house in the sewer: its air at once
             Debug.Log($"[Game] Level {info.Index} built: seed {info.Seed}, {HouseKinds.Name(layout.Kind)} ({layout.Mass}) {layout.SizeX:0}x{layout.SizeZ:0} m, {layout.Rooms.Count} rooms, {layout.Floors} floors for {layout.Players} players");
         }
+
+        /// <summary>Houses built so far this play: a release belongs to the build that started it.</summary>
+        int m_Builds;
+
+        /// <summary>A couple of frames after a house went up: the old one is destroyed by then — the furniture only it placed is let go.</summary>
+        IEnumerator ReleaseAfterTeardown(int build)
+        {
+            yield return null;
+            yield return null;
+            if (build != m_Builds) yield break; // (another house began meanwhile: its own build lets go of what it does not place)
+            int released = Art != null ? Art.ReleaseUnwanted() : 0;
+            if (released > 0) Debug.Log($"[Content] {released} kinds of furniture of the house before let go ({Art.HeldCount} held)");
+            int looks = VisualStyles.ReleaseUnwanted();
+            if (looks > 0) Debug.Log($"[Content] {looks} looks, model families and scans of the house before let go ({VisualStyles.HeldCount} held)");
+        }
+
+        /// <summary>The level settings of the house now standing (<see cref="Tuning.LevelOf"/>: the test rooms have their own).</summary>
+        static LevelConfig HouseLevel => Tuning.LevelOf(ActiveLevel.Layout != null ? ActiveLevel.Layout.Kind : HouseKind.Office);
 
         static void ApplyAtmosphere()
         {
@@ -413,7 +439,8 @@ namespace Stealth.Game
             // Night: no fill light from nowhere, no sky reflections — only the lamps and the moon light anything up.
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = Stealth.Level.LightMath.NightAmbient;
-            RenderSettings.reflectionIntensity = 0f;
+            RenderSettings.reflectionIntensity = 0f; // (the sky mirrors nothing; the rooms' probes do not depend on it)
+            QualitySettings.realtimeReflectionProbes = true; // the rooms' reflections (RoomProbes)
         }
 
         void StartLevel(int index, int lane, int houseSeed = 0)
@@ -432,6 +459,11 @@ namespace Stealth.Game
         {
             m_HouseEntered = false;
             HouseClockAt = 0;
+            BeginHouseDangerServer();
+            BeginHouseCaptivesServer();
+            BeginHouseRolesServer();
+            Hazards.Clear();
+            FrameBudget.Step = "the old house's things despawned";
             BeginHouseStatsServer();
             foreach (var obj in m_Spawned.ToArray())
             {
@@ -444,7 +476,6 @@ namespace Stealth.Game
                 Session.Despawn(item.gameObject);
                 if (arriving && FrameBudget.Over) yield return null;
             }
-            ScentTrail.Clear();
             m_RunSeed = RunMap.SeedFor(m_RunSeed, DevFlags.ForcedSeed, () => new System.Random().Next(1, int.MaxValue));
             DevFlags.ForcedSeed = 0;
             EnsureRoute(m_RunSeed);
@@ -452,9 +483,9 @@ namespace Stealth.Game
             int seed = houseSeed != 0 ? houseSeed : Route.Node(index, lane).Seed;
             // The house is sized for the team that is here now (friends who join later raise only the quota).
             int players = TeamSize;
-            var info = new LevelInfo { Seed = seed, Index = index, Players = players, Lane = lane, RunSeed = m_RunSeed, ClassicEnemies = LevelGenerator.ClassicEnemies };
+            var info = new LevelInfo { Seed = seed, Index = index, Players = players, Lane = lane, RunSeed = m_RunSeed };
             if (!arriving) m_Prepared = null; // (a house started some other way: nothing generated for it)
-            var build = BuildLocalSteps(info);
+            var build = BuildLocalSteps(info, arriving);
             while (build.MoveNext()) if (arriving) yield return null;
             var layout = ActiveLevel.Layout;
 
@@ -463,7 +494,10 @@ namespace Stealth.Game
             var surface = ActiveLevel.Root.GetComponent<NavMeshSurface>();
             if (arriving)
             {
-                var bake = BakeNavMeshAsync(surface);
+                FrameBudget.Step = "navmesh: sources gathered a piece at a time";
+                AsyncOperation bake = null;
+                foreach (var _ in NavBake.Steps(surface, op => bake = op)) yield return null;
+                FrameBudget.Step = "navmesh: baking on worker threads";
                 while (bake != null && !bake.isDone) yield return null;
                 yield return null;
             }
@@ -474,6 +508,7 @@ namespace Stealth.Game
             foreach (var item in WorldItem.All.ToArray()) Session.Despawn(item.gameObject);
             m_Opened.Clear();
             m_Hacked.Clear();
+            ClearSafeEntries();
             OpenedVersion++;
             Lift = LiftState.ParkedAt(0); // a new house: the lift stands open on the ground floor
             LeaveAt = 0;
@@ -482,32 +517,23 @@ namespace Stealth.Game
             Votes.Clear();
             Level = info;
             var counted = new int[1];
+            FrameBudget.Step = "the house's content spawned (robots, loot)";
             foreach (var _ in SpawnContentSteps(layout, seed, counted)) if (arriving) yield return null; // (a piece of a frame at a time)
             int totalValue = counted[0];
-            m_Run.BeginLevel(index, totalValue, players);
+            m_Run.BeginLevel(index, players);
             LevelStartTime = Time.time;
-            m_GuardsAwake = false;
             m_Reinforcements = 0;
             if (arriving) { Stash.Clear(); ExitStash.Clear(); } // (the bed is unloaded when the car stops: the team watches it on the drive)
             else UnloadCarServer();
-            SpawnStorageBotServer(layout);
+            // Linus rides in the car's trunk: arriving, he is there once the car stops; the first house's car is parked already
+            m_MuleInKennel = arriving;
             foreach (var p in PlayerController.All) p.ResetForLevelServer(); // (the team arrives down in the basement)
-            if (arriving) ArriveCarServer(layout);
+            // arriving: the car drives on until every peer has built the house too (UpdateArrivalServer)
+            if (arriving) { m_AwaitingPeers = true; m_ArrivalLayout = layout; m_ArrivalBuiltAt = Session.ServerTime; }
             else SpawnBasementCarServer(layout);
+            if (!m_MuleInKennel) SpawnStorageBotServer(layout);
             SyncLocation();
             Debug.Log($"[Game] Level {index} (lane {lane}) started (run seed {m_RunSeed}, house seed {seed}): items worth {totalValue}, quota {Quota}, robots {layout.RobotSpawns.Count}, cameras {layout.CameraSpots.Count}, lasers {layout.LaserSpots.Count}");
-        }
-
-        /// <summary>Server: the navmesh of a just built house baked on worker threads (the sources are gathered now), or null.</summary>
-        static AsyncOperation BakeNavMeshAsync(NavMeshSurface surface)
-        {
-            if (surface == null) return null;
-            if (surface.navMeshData == null)
-            {
-                surface.navMeshData = new NavMeshData(surface.agentTypeID) { position = surface.transform.position, rotation = surface.transform.rotation };
-                surface.AddData();
-            }
-            return surface.UpdateNavMesh(surface.navMeshData);
         }
 
         int SpawnContent(LevelLayout layout, int seed)
@@ -519,7 +545,7 @@ namespace Stealth.Game
 
         /// <summary>
         /// Server: the house's loot, features, main job, robots, cameras and lasers, a piece of a frame at a time
-        /// (<see cref="FrameBudget"/>: on the drive); the loot's value (the quota counts on it) into <paramref name="counted"/>[0].
+        /// (<see cref="FrameBudget"/>: on the drive); the loot's value into <paramref name="counted"/>[0].
         /// </summary>
         IEnumerable<bool> SpawnContentSteps(LevelLayout layout, int seed, int[] counted)
         {
@@ -528,7 +554,7 @@ namespace Stealth.Game
             var free = new List<int>();
             var parts = new Dictionary<int, (Items.Storage storage, int part)>();
             foreach (var s in Items.Storage.All)
-                if (s.Index >= 0)
+                if (s.Index >= 0 && !s.NoLoot)
                     for (int part = 0; part < s.PartCount; part++)
                     {
                         free.Add(OpenKeys.Storage(s.Index, part));
@@ -538,8 +564,9 @@ namespace Stealth.Game
             m_Hidden.Clear();
             HideShelterMap(layout, free, parts, hideRng);
             int total = 0;
-            float inStorage = Tuning.Level.Loot.InStorageChance;
-            var planned = LootPlanner.Plan(layout, rng, Tuning.Level.Loot);
+            var lootSettings = HouseLevel.Loot;
+            float inStorage = lootSettings.InStorageChance;
+            var planned = LootPlanner.Plan(layout, rng, lootSettings, m_Run.LootFor(layout.LevelIndex, TeamSize), HouseLevel.Security.Danger);
             foreach (var loot in planned)
             {
                 float yaw = rng.Next(4) * 90f + (float)rng.NextDouble() * 20f;
@@ -547,7 +574,7 @@ namespace Stealth.Game
                 int key = Items.StorageMath.Hide(free, hideRng, inStorage, k => parts[k].storage.Fits(parts[k].part, loot.Shape));
                 if (key >= 0)
                 {
-                    // hidden in a drawer or a locker: it appears when that part is first opened (it still counts for the quota)
+                    // hidden in a drawer or a locker: it appears when that part is first opened (it still counts)
                     m_Hidden[key] = ((byte)loot.Shape, (byte)loot.Color);
                     total += ItemCatalog.Value(loot.Shape, loot.Color);
                     continue;
@@ -555,28 +582,31 @@ namespace Stealth.Game
                 total += SpawnItemServer((byte)loot.Shape, (byte)loot.Color, loot.Position, yaw).Value;
                 if (FrameBudget.Over) yield return true;
             }
+            // what belongs to the furniture: books on a bookcase, a roll in a cubicle, junk in a bin (now and then)
+            PropSpots SpotsOf(PropKind kind) => Art != null && Art.Prop(kind) is { } prefab ? prefab.GetComponent<PropSpots>() : null;
+            // (in the spot's pose: a book upright among the grey ones, a magazine leaning in its slot; every peer hid the grey stand-in there — LevelBuilder)
+            foreach (var thing in PropDressing.Plan(layout, PropDressing.Stream(layout), lootSettings.Dressing, SpotsOf))
+                total += SpawnItemServer(thing.Shape, ItemCatalog.FreshColor(thing.Shape, 0), thing.Position, thing.Rotation).Value;
             total += SpawnFeatures(layout);
             total += SpawnCraftingLoot(layout, seed, planned);
+            SpawnReactorPartServer(layout, seed, planned); // not in the total: not fuel worth carrying
             yield return true;
-            SpawnObjective(layout); // not in the total: the main job is optional, the quota does not count on it
+            SpawnObjective(layout); // not in the total: the main job is optional
             counted[0] = total;
             yield return true;
 
-            var wardens = new List<GameObject>();
             for (int si = 0; si < layout.RobotSpawns.Count; si++)
             {
                 var spawn = layout.RobotSpawns[si];
                 var pos = spawn.Position;
-                bool onFloor = !RobotRoster.IsDevice(spawn.Kind) || spawn.Kind == RobotKind.Lidar;
+                bool onFloor = !RobotRoster.IsDevice(spawn.Kind) || spawn.Kind is RobotKind.Lidar or RobotKind.Relay;
                 if (onFloor && NavMesh.SamplePosition(spawn.Position, out var hit, 2f, NavMesh.AllAreas)) pos = hit.position;
                 var robot = SpawnRobotServer(spawn.Kind, pos, spawn.Rotation);
-                if (spawn.Kind == RobotKind.Warden) wardens.Add(robot);
                 // (its exact spot at the dock, not the navmesh's nearest: the dock's own carving would push it aside)
                 if (spawn.Docked && robot != null && robot.TryGetComponent<RobotController>(out var docked)) docked.DockServer(spawn.Position, spawn.Rotation * Vector3.forward);
                 GiveCageKey(layout, si, robot);
                 if (FrameBudget.Over) yield return true;
             }
-            PostWardens(layout, wardens);
 
             foreach (var pose in layout.CameraSpots)
             {
@@ -628,8 +658,11 @@ namespace Stealth.Game
         }
 
         /// <summary>Spawns a loot item (server): level loot and items dropped from inventories.</summary>
-        public WorldItem SpawnItemServer(byte shape, byte color, Vector3 position, float yaw) =>
-            Session.Spawn(ItemPrefab, position, Quaternion.Euler(0, yaw, 0), go => go.GetComponent<WorldItem>().SetLook(shape, color))
+        public WorldItem SpawnItemServer(byte shape, byte color, Vector3 position, float yaw) => SpawnItemServer(shape, color, position, Quaternion.Euler(0, yaw, 0));
+
+        /// <summary>Server: a loot item at <paramref name="position"/> in any pose (standing on a shelf, leaning in a rack).</summary>
+        public WorldItem SpawnItemServer(byte shape, byte color, Vector3 position, Quaternion rotation) =>
+            Session.Spawn(ItemPrefab, position, rotation, go => go.GetComponent<WorldItem>().SetLook(shape, color))
                 .GetComponent<WorldItem>();
 
         public void AddCollectedServer(int value) => m_Run.Deposit(value);
@@ -651,10 +684,13 @@ namespace Stealth.Game
 
         public void RaiseAlarmServer(Vector3 position, float radius)
         {
+            int alarms = m_Run.Alarms;
             m_Run.RaiseAlarm(Session.ServerTime);
+            if (m_Run.Alarms > alarms) RaiseDangerServer(DangerEvent.Alarm);
             m_Bot?.HideServer(ActiveLevel.Layout); // the team's storage robot runs home to the basement
             foreach (var robot in RobotController.Robots)
-                if (robot.Docked) robot.AlarmServer(position); // resting guards wake wherever they are
+                if (robot.Faction == Stealth.Level.Faction.Renegade) continue; // the renegades answer nobody's alarm
+                else if (robot.Docked) robot.AlarmServer(position); // resting guards wake wherever they are
                 else if ((robot.transform.position - position).magnitude <= radius)
                     robot.InvestigateServer(position, true);
         }
@@ -664,52 +700,61 @@ namespace Stealth.Game
 
         void Update()
         {
+            UnityEngine.Profiling.Profiler.BeginSample("GM.RevealMap");
             Pings.Expire(Time.time);
             RevealMap();
+            UnityEngine.Profiling.Profiler.EndSample();
             _ = Book; // this run's recipes on every peer (a blueprint's worth reads them)
+            UnityEngine.Profiling.Profiler.BeginSample("GM.HolesWalls");
             UpdateHoles();
+            UpdateWallBreaks();
+            UpdateShowroom();
+            UpdateZoo();
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("GM.DriveSewer");
             PrepareNextHouse();
             UpdateDrive();
             EnsureHouseSewer();
+            UnityEngine.Profiling.Profiler.EndSample();
             if (!m_IsServer) return;
-            if (DriveUntil > 0 && Phase == RunPhase.Playing && !m_Arriving && Session.ServerTime >= ArriveAt)
+            UpdateCampServer();
+            UpdateArrivalServer();
+            if (DriveUntil > 0 && Phase == RunPhase.Playing && !m_Arriving && !m_AwaitingPeers && Session.ServerTime >= ArriveAt)
             {
                 DriveUntil = 0; // the car stands at the gate: the team gets out
+                NoteArrivalForCampServer();
                 UnloadCarServer();
+                ReleaseMuleServer();
                 Banner(Loc.Pack("banner.house", Level.Index + 1));
             }
             UpdateShredderServer();
             if (m_Run.SetPlayers(TeamSize))
                 Banner(Loc.Pack("banner.team_quota", m_Run.Players, Quota));
-            foreach (var p in PlayerController.All)
-                if (!p.Downed && !p.Invisible) ScentTrail.Record(p.ClientId, p.transform.position, Time.time);
+            UnityEngine.Profiling.Profiler.BeginSample("GM.Stats");
             UpdateStatsServer();
-            if (Phase == RunPhase.Sewer) { UpdatePickingServer(); UpdateSewer(); return; }
+            UnityEngine.Profiling.Profiler.EndSample();
+            UpdateChoosingServer();
+            if (Phase == RunPhase.Sewer) { UpdateSewer(); return; }
             if (Phase != RunPhase.Playing || PlayerController.All.Count == 0) return;
+            UnityEngine.Profiling.Profiler.BeginSample("GM.LuresHacksSensors");
             UpdateLures();
             UpdateHacks();
             UpdateRoboSensorsServer();
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("GM.DoorsLift");
             UpdateDryers();
             UpdateStorageDoor();
+            UpdateDoorsServer();
             UpdateLift();
+            UnityEngine.Profiling.Profiler.EndSample();
+            UnityEngine.Profiling.Profiler.BeginSample("GM.ObjectiveEntry");
             UpdateObjective();
             UpdateHouseEntry();
+            UnityEngine.Profiling.Profiler.EndSample();
             if (m_Sewer != null && m_Sewer.UnderHouse && m_Sewer.Built && ActiveLevel.Ready) UpdateRouteServer(); // (may drive off)
             if (Phase != RunPhase.Playing) return;
-            // the new enemy mode has no hunter: the alarm wakes the guards in the charging room instead
-            bool classic = ActiveLevel.Layout == null || ActiveLevel.Layout.ClassicEnemies;
-            if (classic && m_HouseEntered && !InGracePeriod && m_Run.ShouldSendHunter(HouseTime)) SpawnHunter();
-            // the new mode: when the house's time is up (the hunter's timer) the guards leave their docks for good
-            if (!classic && m_HouseEntered && !m_GuardsAwake && m_Run.HunterForecast(HouseTime).seconds == 0f)
-            {
-                m_GuardsAwake = true;
-                foreach (var robot in RobotController.Robots) if (robot.Docked) robot.WakeForGoodServer();
-                Banner(Loc.Pack("banner.guards_awake"));
-            }
-            UpdateHunterForecast();
             UpdateReinforcements();
-            foreach (var p in PlayerController.All)
-                if (!p.KnockedOut) return; // lying with HP left is not out: they get up
+            if (!UpdateCaptivesServer()) return; // somebody is up, or comes back by themself
             if (m_Run.Wipe()) Banner(Loc.Pack("banner.run_over", RunTotal));
         }
 
@@ -754,23 +799,11 @@ namespace Stealth.Game
             Audio.Sfx.Ui(kind is PingKind.Enemy or PingKind.Thing ? bank?.Mark : bank?.Ping, 0.8f);
         }
 
-        /// <summary>Server: publish when the next hunter comes, and warn the team a minute before.</summary>
-        void UpdateHunterForecast()
-        {
-            var (seconds, alarms) = m_Run.HunterForecast(HouseTime);
-            HunterAt = seconds < 0f ? 0 : Session.ServerTime + seconds;
-            HunterAlarmsLeft = alarms;
-            if (seconds < 0f || seconds > HunterWarning) { m_HunterWarned = false; return; }
-            if (m_HunterWarned) return;
-            m_HunterWarned = true;
-            Banner(Loc.Pack("banner.hunter_soon"));
-        }
-
         int m_Reinforcements;
 
         /// <summary>
-        /// Server: the house sends more robots the longer the team stays — one 3 minutes in, the next 2 minutes later, then one
-        /// a minute for good (<see cref="RobotRoster.ReinforcementsDue"/>, RunSettings); any kind of the house's table but a
+        /// Server: the house sends more robots the longer the team stays, slower in a bigger house and not without end
+        /// (<see cref="ReinforcementClock"/>, RunSettings); any kind of the house's table but a
         /// harmless one, coming in through the furthest room of the ground floor from the players.
         /// </summary>
         void UpdateReinforcements()
@@ -778,16 +811,16 @@ namespace Stealth.Game
             var layout = ActiveLevel.Layout;
             if (layout == null || layout.PatrolPoints.Count == 0 || DriveUntil > 0 || !m_HouseEntered) return;
             var s = m_Run.Settings;
-            int due = RobotRoster.ReinforcementsDue(HouseTime, s.ReinforceFirst, s.ReinforceSecond, s.ReinforceEvery);
+            UpdateEscalation(layout);
+            // (the house's clock is the danger: it also jumps forward with what the team does, Escalation)
+            int due = s.ReinforcementsFor(layout.FloorArea).Due(HouseClock);
             if (m_Reinforcements >= due) return;
             var rng = new System.Random(LevelRandom.Mix(layout.Seed, Salt.Reinforcements, m_Reinforcements));
             m_Reinforcements++;
-            var roster = Tuning.Level.Security.Roster.Robots;
-            var table = layout.ClassicEnemies ? roster : RobotRoster.NewEnemies(roster);
-            var kind = RobotRoster.PickReinforcement(table, layout.LevelIndex, rng);
+            var roster = HouseLevel.Security.Roster.Robots;
+            var kind = RobotRoster.PickReinforcement(roster, layout.LevelIndex, rng, Escalation.Tier(HouseClock, s.Escalation), layout.Kind, HouseLevel.Security.Roster.ByHouse);
             var at = FurthestEntry(layout);
-            if (SpawnRobotServer(kind, at, Quaternion.identity) == null) return;
-            Banner(Loc.Pack("banner.reinforcement"));
+            if (SpawnRobotServer(kind, at, Quaternion.identity) == null) return; // quietly: no banner, no sound (the house's clock shows it)
             Debug.Log($"[Game] Reinforcement #{m_Reinforcements}: {kind} at {at}");
         }
 
@@ -798,7 +831,7 @@ namespace Stealth.Game
             float bestScore = -1f;
             foreach (var p in layout.PatrolPoints)
             {
-                if (LevelLayout.FloorOf(p.y) != 0) continue;
+                if (LevelLayout.FloorOf(p.y) != 0 || layout.IsVault(p)) continue;
                 float score = float.MaxValue;
                 foreach (var pl in PlayerController.All) score = Mathf.Min(score, Vector3.Distance(p, pl.transform.position));
                 if (score > bestScore) { bestScore = score; best = p; }
@@ -807,61 +840,9 @@ namespace Stealth.Game
             return best;
         }
 
-        /// <summary>Seconds before the hunter comes that the team is warned.</summary>
-        const float HunterWarning = 60f;
-
-        /// <summary>The hunter enters through the furthest room of the ground floor from the players.</summary>
-        void SpawnHunter()
-        {
-            m_Run.HunterSent();
-            var layout = ActiveLevel.Layout;
-            Vector3 best = layout.PatrolPoints[0];
-            float bestScore = -1f;
-            foreach (var p in layout.PatrolPoints)
-            {
-                if (LevelLayout.FloorOf(p.y) != 0) continue;
-                float score = float.MaxValue;
-                foreach (var pl in PlayerController.All) score = Mathf.Min(score, Vector3.Distance(p, pl.transform.position));
-                if (score > bestScore) { bestScore = score; best = p; }
-            }
-            if (NavMesh.SamplePosition(best, out var hit, 3f, NavMesh.AllAreas)) best = hit.position;
-            var obj = SpawnRobotServer(RobotKind.Hunter, best, Quaternion.identity);
-            if (obj == null) return;
-            // it sleeps where it came in until someone else spots a player (RobotSenses.FollowsSightings)
-            Banner(Loc.Pack("banner.hunter_in"));
-            Debug.Log($"[Game] Hunter spawned at {best} (alarms {m_Run.Alarms})");
-        }
-
         // ------------------------------------------------------------------ requests
 
 
-
-        /// <summary>Any player: switch the whole team to this visual style (F8).</summary>
-        public void RequestStyle(int index)
-        {
-            Link.RequestStyle(index);
-        }
-
-        /// <summary>Server: the team's style (replicated by the twin, applied on the host at once).</summary>
-        public void SetStyleServer(int index)
-        {
-            if (VisualStyles.At(index) == null) return;
-            StyleIndex = index;
-            ApplyStyle(index);
-        }
-
-        /// <summary>Every peer: put the team's style on (the twin calls it when the replicated index changes).</summary>
-        public void ApplyStyle(int index)
-        {
-            var style = VisualStyles.At(index);
-            if (style == null || index == m_AppliedStyle) return;
-            m_AppliedStyle = index;
-            VisualStyles.Apply(style);
-            var me = PlayerController.Local;
-            VisualStyles.SnapFog(me != null && ActiveLevel.Layout != null && !ActiveLevel.Layout.IsInside(me.transform.position));
-            Debug.Log($"[Game] Team style: {style.name}");
-            StyleAnnounced?.Invoke(Loc.F("banner.style", VisualStyles.TitleOf(style)));
-        }
 
         public void RequestRestart()
         {
@@ -879,13 +860,14 @@ namespace Stealth.Game
             foreach (var obj in m_Spawned) Session.Despawn(obj);
             m_Spawned.Clear();
             foreach (var item in WorldItem.All.ToArray()) Session.Despawn(item.gameObject);
-            ScentTrail.Clear();
             m_RunSeed = DevFlags.ForcedSeed != 0 ? DevFlags.ForcedSeed : new System.Random().Next(1, int.MaxValue);
             DevFlags.ForcedSeed = 0;
             EnsureRoute(m_RunSeed);
             m_Run.BeginRun();
+            ResetDangerServer();
             m_Opened.Clear();
             m_Hacked.Clear();
+            ClearSafeEntries();
             ForgetLeavers();
             OpenedVersion++;
             LeaveAt = 0;
@@ -897,6 +879,8 @@ namespace Stealth.Game
             Stash.Clear();
             ExitStash.Clear();
             ClearCraftingServer();
+            ClearUpgradesServer();
+            PartHouse = -1; // a part carried when the run ended is gone: it lies in a house again later
             CancelArrival();
             DriveUntil = 0;
             m_Opened.Add(OpenKeys.Gate); // the start of the run: no gate to open
@@ -910,7 +894,7 @@ namespace Stealth.Game
             }
             SyncLocation();
             SpawnCarServer();
-            BeginPickingServer();
+            PlaceTeamInCampServer();
             Debug.Log($"[Game] Run started in the sewer (run seed {m_RunSeed}): {RouteOptions.Count} ways");
         }
 
@@ -929,17 +913,20 @@ namespace Stealth.Game
                 // the storage room's door: from its terminal, or by hand from inside
                 bool terminal = SecurityTerminal.All.Any(t => t.Kind == TerminalKind.Doors
                     && ServerReach.WithinFlat(at, t.transform.position, SecurityTerminal.Reach) && Mathf.Abs(t.transform.position.y - at.y) < 2f);
-                if (!terminal)
-                {
-                    // by hand from inside: open for now, so the player gets out; locked again behind them (UpdateStorageDoor)
-                    if (!byHand || !AutoDoor.IsInside(d.transform.position, d.Inward, at)) return;
-                    m_EscapeSeen = Time.time;
-                    if (m_Opened.Add(OpenKeys.Escape(door))) OpenedVersion++;
-                    return;
-                }
+                if (!terminal) return; // (from inside: the exit button, EscapeStorageServer)
             }
             else if (!byHand) return;
             if (m_Opened.Add(OpenKeys.Door(door))) { OpenedVersion++; NoteServer(player, StatKind.Locks); }
+        }
+
+        /// <summary>Server: the exit button inside the storage room — the door opens for now, so who is in gets out; it locks again behind them (<see cref="UpdateStorageDoor"/>).</summary>
+        public void EscapeStorageServer(PlayerController player, int door)
+        {
+            if (Phase != RunPhase.Playing || player == null || player.Downed) return;
+            var d = AutoDoor.All.FirstOrDefault(a => a.Index == door && a.Storage);
+            if (d == null || !AutoDoor.IsInside(d.transform.position, d.Inward, player.transform.position)) return;
+            m_EscapeSeen = Time.time;
+            if (m_Opened.Add(OpenKeys.Escape(door))) OpenedVersion++;
         }
 
         static Vector3 Flat(Vector3 p) => new(p.x, 0f, p.z);
@@ -992,7 +979,7 @@ namespace Stealth.Game
         {
             if (Phase != RunPhase.Playing || player == null || player.Downed) return;
             var storage = Items.Storage.All.FirstOrDefault(s => s.Index == prop);
-            if (storage == null || part < 0 || part >= storage.PartCount) return;
+            if (storage == null || part < 0 || part >= storage.PartCount || storage.Locked) return;
             if (Vector3.Distance(storage.transform.position, player.transform.position) > StorageReach) return;
             int key = OpenKeys.Storage(prop, part);
             bool open = !m_Opened.Remove(key);
@@ -1003,11 +990,12 @@ namespace Stealth.Game
                 foreach (int other in storage.Stacked(part))
                     if (m_Opened.Remove(OpenKeys.Storage(prop, other)) && !StowServer(storage, other)) m_Opened.Add(OpenKeys.Ajar(prop, other));
             }
-            else if (storage.Drawers && !StowServer(storage, part)) m_Opened.Add(OpenKeys.Ajar(prop, part));
+            else if (storage.IsDrawer(part) && !StowServer(storage, part)) m_Opened.Add(OpenKeys.Ajar(prop, part));
             OpenedVersion++;
             if (!open || !m_Hidden.Remove(key, out var loot)) return;
             var (pos, rot) = storage.LootPose(part, loot.shape);
-            Session.Spawn(ItemPrefab, pos, rot, go => go.GetComponent<WorldItem>().SetLook(loot.shape, loot.color));
+            var item = Session.Spawn(ItemPrefab, pos, rot, go => go.GetComponent<WorldItem>().SetLook(loot.shape, loot.color));
+            if (item != null) item.GetComponent<WorldItem>().RideServer(storage, part);
         }
 
         /// <summary>
@@ -1033,25 +1021,28 @@ namespace Stealth.Game
         /// <summary>How far from a drawer cabinet / lockers a player can be to use them (the client asks by looking at a part).</summary>
         const float StorageReach = 3.2f;
 
-        /// <summary>Server: a player cracked a safe — it opens and gives valuable loot.</summary>
+        /// <summary>Server: a player cracked a safe — its door unlocks, the valuables lie inside (behind the shut door: whoever opens it finds them).</summary>
         void OpenSafeServer(PlayerController player, int safe)
         {
             if (Phase != RunPhase.Playing || player == null || player.Downed || IsOpened(OpenKeys.Safe(safe))) return;
             var box = Items.SafeBox.All.FirstOrDefault(s => s.Index == safe);
-            if (box == null || !ServerReach.Within(player.transform.position, box.transform.position, Items.SafeBox.Reach)) return;
+            if (box == null || box.HasCode || !ServerReach.Within(player.transform.position, box.transform.position, Items.SafeBox.Reach)) return; // (a code safe: only its code)
             if (!Perception.ReachClear(player.Hands, box.transform.position + Vector3.up * 0.5f, box.transform)) return; // not through a wall
-            m_Opened.Add(OpenKeys.Safe(safe));
+            UnlockSafeServer(player, box);
+        }
+
+        /// <summary>Server: a safe cracked at its dial or opened with its code (checked by the caller) — its door unlocks, the valuables lie inside.</summary>
+        void UnlockSafeServer(PlayerController player, Items.SafeBox box)
+        {
+            int safe = box.Index;
+            if (!m_Opened.Add(OpenKeys.Safe(safe))) return;
             OpenedVersion++;
-            var s = Tuning.Items.Safes;
-            var rng = new System.Random(box.Seed);
-            int value = 0;
-            for (int i = 0; i < s.LootItems; i++)
-            {
-                byte color = (byte)Mathf.Clamp(s.LootColors[rng.Next(s.LootColors.Length)], 0, ItemCatalog.Colors.Length - 1);
-                byte shape = ItemCatalog.LootShape(rng);
-                value += SpawnItemServer(shape, color, box.LootSpot(i), rng.Next(360)).Value;
-            }
-            Banner(Loc.Pack("banner.safe", player.Nick, value));
+            // the valuable end of the loot table, worth several loose things (Items.SafeLoot); its own stream of the house's seed.
+            // No banner: what is inside is the reward, found by whoever opens the door.
+            var rng = new System.Random(LevelRandom.Mix(Level.Seed, Salt.SafeLoot, safe));
+            var things = Items.SafeLoot.Plan(rng, Tuning.Items.Safes, shape => Items.SafeBox.FitsInside(ItemCatalog.ModelSize(shape)));
+            for (int i = 0; i < things.Count; i++)
+                SpawnItemServer(things[i].shape, things[i].color, box.LootSpot(i), box.transform.eulerAngles.y + rng.Next(-8, 9));
             NoteServer(player, StatKind.Locks);
         }
 

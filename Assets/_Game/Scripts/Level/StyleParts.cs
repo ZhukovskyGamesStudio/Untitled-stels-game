@@ -4,14 +4,16 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// A thing with a model of its own in one visual style (the hostage's cage in the storybook style): in that style its
+    /// A thing with a model of its own in one visual style (the vending machine in the quiet facility): in that style its
     /// <see cref="Own"/> parts show and the <see cref="Default"/> ones hide, in every other style the other way round.
     /// Looks only — colliders and gameplay stay on the object itself. <see cref="VisualStyles"/> switches them all with the style.
     /// </summary>
     public class StyleParts : MonoBehaviour
     {
-        [Tooltip("The style (asset name, e.g. S06_Storybook) that has its own model")]
+        [Tooltip("The style (asset name, e.g. S16_Derelict) that has its own model")]
         public string Style;
+        [Tooltip("In a house furnished with models of its own (the abandoned facility) the Default parts show: its furniture takes their place")]
+        public bool NotWhereFurnished;
         public GameObject[] Own = new GameObject[0];
         public GameObject[] Default = new GameObject[0];
 
@@ -28,7 +30,7 @@ namespace Stealth.Level
         /// <summary>Shows the parts for the style named <paramref name="style"/> (null = the base look).</summary>
         public void Show(string style)
         {
-            bool own = style != null && style == Style;
+            bool own = style != null && style == Style && !(NotWhereFurnished && VisualStyles.HouseFamily != Stealth.Configs.ModelFamily.None);
             foreach (var go in Own)
                 if (go != null && go.activeSelf != own) go.SetActive(own);
             foreach (var go in Default)

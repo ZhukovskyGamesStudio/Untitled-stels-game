@@ -792,7 +792,8 @@ def trash_bin():
 
 
 PROPS = [desk, chair, sofa, armchair, bean_bag, coffee_table, plant, bookshelf, round_table, meeting_table, ping_pong_table,
-         arcade_machine, coat_rack, whiteboard, reception_desk, partition, shelf, boxes, trash_bin,  # cabinet: opens (Items.Storage), keeps its family model
+         arcade_machine, whiteboard,  # (coat_rack: its IV stand took the coats off the designed stand, office_boards.py)
+         reception_desk, partition, shelf, boxes, trash_bin,  # cabinet: opens (Items.Storage), keeps its family model
          server_rack, tv_stand, printer]
 
 if __name__ == "__main__":

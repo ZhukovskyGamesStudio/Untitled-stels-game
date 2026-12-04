@@ -5,7 +5,8 @@ SSD drive, a game controller, a gaming keyboard, a fuel canister and a roll of b
 screwdriver, a mechanical keyboard with a radio, a field tablet), a double espresso, spring boots, a gas mask, a
 sledgehammer, a floor motion sensor, a chess-piece detector, a field detector with a ring of lamps (the upgraded
 fuel finder), the crafting parts (a blueprint, a circuit board, wires,
-a chip) and collectible Staunton chess pieces (each exported twice: item_<piece>_w_model and _b_model).
+a chip), collectible Staunton chess pieces (each exported twice: item_<piece>_w_model and _b_model), and more junk:
+a wired office mouse and a stethoscope lying coiled.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/items_more.py -- Assets/_Game/Art/Models [--only a,b]
       (--only takes model names: item_radio_model,item_mop_model; files land in <root>/Items/item_<id>_model.fbx)
@@ -27,6 +28,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generate_models as g  # noqa: E402  (out_dir, category())
 import meshfix  # noqa: E402
+import printed  # noqa: E402
 import poi  # noqa: E402  (ring(), sweep_rect(), _tin())
 import shapes as s  # noqa: E402
 
@@ -45,6 +47,31 @@ def _settle(objs):
     for o in objs:
         o.data.transform(shift)
         o.data.update()
+
+
+def label_wrap(row, x0, length, zc):
+    """A label round a can lying along X (its top at +X): labels.png's row `row`, once round (the sheet repeats sideways)."""
+    def rule(n, c, co):
+        if abs(n.x) > 0.7:
+            return (0.01, 1 - (row + 0.5) / 4)                    # the label's edge: its ground colour
+        a, ac = math.atan2(co.z - zc, co.y), math.atan2(c.z - zc, c.y)
+        if a - ac > math.pi:
+            a -= 2 * math.pi
+        elif ac - a > math.pi:
+            a += 2 * math.pi
+        v = min(max((co.x - x0) / length, 0.02), 0.98)
+        return (a / (2 * math.pi) + 0.5, 1 - (row + 1 - v) / 4)
+    return rule
+
+
+def label_face(half, cx, cy, w, d):
+    """A printed face on top of a box lying flat (w along X, d along Y, centred at cx, cy): a half of labels.png's last row."""
+    def rule(n, c, co):
+        u, v = (co.x - cx) / w + 0.5, (co.y - cy) / d + 0.5
+        if n.z < 0.7:
+            u, v = 0.5, 0.03                                      # the sides: the face's ground colour
+        return ((half + min(max(u, 0.02), 0.98)) / 2, 1 - (4 - min(max(v, 0.03), 0.97)) / 4)
+    return rule
 
 
 def export(filename):
@@ -313,7 +340,7 @@ def model_item_coffee_model():
                    (0.0345, 0.1025), (0.031, 0.105), (0.031, 0.109), (0.0, 0.109)], seg=32, axis="X", loc=(-0.067, 0, zc))
     s.part("Body", [jar])
     label = s.rcyl(0.0416, 0.062, (-0.067 + 0.048, 0, zc), axis="X", seg=32, r=0.0005, bevel_seg=1)
-    s.part("Trim", [label])
+    printed.paint(s.part("Trim", [label]), label_wrap(0, -0.067 + 0.048 - 0.031, 0.062, zc))
     lid = s.lathe([(0.0, 0.0), (0.0345, 0.0), (0.0358, 0.0015), (0.0358, 0.0205), (0.0345, 0.0222), (0.0, 0.0225)],
                   seg=32, axis="X", loc=(-0.067 + 0.1035, 0, zc))
     for k in range(4):
@@ -329,7 +356,7 @@ def model_item_tomatoes_model():
     for b in steel + labels:
         s.place(b, (0, 0, -0.055))
         s.place(b, (0, 0, 0.0398), rot=(0, math.pi / 2, 0))
-    s.part("Body", labels)
+    printed.paint(s.part("Body", labels), label_wrap(1, -0.0465, 0.093, 0.0398))
     s.part("Accent", steel)
     return export("item_tomatoes_model")
 
@@ -340,7 +367,7 @@ def model_item_pills_model():
     box = s.rbox((0.1, 0.05, 0.022), (0, 0.03, 0.011), r=0.002, seg=2)
     s.groove(box, "X", 0.043, width=0.0012, depth=0.0006)
     s.groove(box, "X", -0.043, width=0.0012, depth=0.0006)
-    s.part("Body", [box])
+    printed.paint(s.part("Body", [box]), label_face(0, 0.0, 0.03, 0.1, 0.05))
     blister = [s.rbox((0.09, 0.042, 0.0012), (0, 0, 0.0006), r=0.0005, seg=1)]
     for k in range(5):
         for j in (-1, 1):
@@ -359,7 +386,7 @@ def model_item_matches_model():
     sleeve = rect_tube(H, W, L, t, (0, 0, H / 2), axis="X", r=0.0005)
     strikers = [s.rbox((L - 0.012, 0.0012, H - 0.008), (0, sy * (W / 2 + 0.0002), H / 2), r=0.0004, seg=1)
                 for sy in (-1, 1)]
-    s.part("Body", [sleeve, *strikers])
+    printed.paint(s.part("Body", [sleeve, *strikers]), label_face(1, 0.0, 0.0, L, W))
     out = 0.03                                                    # how far the drawer is slid out
     x0, x1 = -L / 2 + 0.002 + out, L / 2 - 0.002 + out
     cx = (x0 + x1) / 2
@@ -409,8 +436,8 @@ def model_item_chess_model():
 
 def model_item_magazine_model():
     """A glossy magazine lying flat, 0.28 x 0.21, 7 mm thick (its top end at -X): the cover wrapped round a square
-    spine at -Y, the front cover's free corner curling up (Body), the page block between the covers (Accent), the
-    printed masthead, cover lines and barcode (Trim)."""
+    spine at -Y, the front cover's free corner curling up (Body, printed: printed.py), the page block between the
+    covers (Accent)."""
     L, W = 0.28, 0.21
     top = s.rbox((L, W, 0.0012), (0, 0, 0.0064), r=0.0005, seg=1)
     slice_grid(top, "X", [0.03 + k * 0.022 for k in range(6)])
@@ -421,16 +448,15 @@ def model_item_magazine_model():
         v.co.z += 0.016 * (fx * fy) ** 1.6
     bottom = s.rbox((L, W, 0.0012), (0, 0, 0.0006), r=0.0005, seg=1)
     spine = s.rbox((L - 0.001, 0.006, 0.0064), (0, -W / 2 + 0.002, 0.0035), r=0.002, seg=2)
-    s.part("Body", [top, bottom, spine])
+
+    def print_on(n, c, co):                                   # the top end at -X, the spine (-Y) on the left
+        if abs(n.z) > 0.6:
+            u, v = co.y / W + 0.5, 0.5 - co.x / L
+            return printed.cell_uv(0, u, v) if n.z > 0 else printed.cell_uv(printed.BACK, 1 - u, v)
+        return printed.cell_uv(0, 0.02, 0.5 - co.x / L)
+    printed.paint(s.part("Body", [top, bottom, spine]), print_on)
     pages = s.rbox((L - 0.004, W - 0.005, 0.0048), (-0.001, 0.0015, 0.0032), r=0.0006, seg=1)   # into the spine
     s.part("Accent", [pages])
-    # the cover's print: the masthead across the top end (-X), cover lines down the spine side, a barcode corner
-    z = 0.0071
-    trim = [s.rbox((0.034, 0.18, 0.0006), (-0.112, 0.0, z), r=0.0002, seg=1)]
-    trim += [s.rbox((0.009, w, 0.0006), (x, -0.07 + w / 2, z), r=0.0002, seg=1)
-             for x, w in ((-0.06, 0.07), (-0.04, 0.05), (-0.02, 0.06), (0.08, 0.055), (0.1, 0.04))]
-    trim.append(s.rbox((0.02, 0.03, 0.0006), (0.11, -0.075, z), r=0.0002, seg=1))
-    s.part("Trim", trim)
     return export("item_magazine_model")
 
 
@@ -755,6 +781,26 @@ def model_item_ssd_model():
             for x, y in ((-0.0435, 0.0285), (-0.0435, -0.0285), (0.0435, -0.0285), (0.031, 0.0285))]
     s.part("Accent", acc)
     return export("item_ssd_model")
+
+
+def model_item_cassette_model():
+    """A compact cassette lying flat, 0.10 x 0.064 x 0.012: the dark shell with its tapered head (Body), the cream label
+    with a coloured stripe (Trim, AccentStripe), the smoked window over the tape (Accent), the two reels' white hubs
+    with their teeth (AccentReel), five screws (AccentReel too)."""
+    L, W, H = 0.1, 0.064, 0.012
+    shell = s.rbox((L, W, H), (0, 0, H / 2), r=0.0025, seg=2)
+    head = s.rbox((0.06, 0.012, H * 0.8), (0, -W / 2 - 0.004, H * 0.42), r=0.002, seg=1, taper=(0.86, 1.0))
+    s.part("Body", [shell, head])
+    s.part("Trim", [s.rbox((0.088, 0.04, 0.0012), (0, 0.006, H + 0.0003), r=0.0008, seg=1)])
+    s.part("AccentStripe", [s.rbox((0.088, 0.008, 0.0013), (0, 0.021, H + 0.0006), r=0.0005, seg=1)])
+    s.part("Accent", [s.rbox((0.046, 0.017, 0.0016), (0, 0.002, H + 0.0008), r=0.003, seg=1)])
+    reels = []
+    for x in (-0.0155, 0.0155):
+        reels.append(s.rcyl(0.0062, 0.0018, (x, 0.002, H + 0.0012), seg=14, r=0.0005, bevel_seg=1))
+    reels += [s.rcyl(0.0018, 0.0014, (x, y, H + 0.0004), seg=8, r=0.0003, bevel_seg=1)
+              for x, y in ((-0.044, 0.026), (0.044, 0.026), (-0.044, -0.026), (0.044, -0.026), (0, -0.027))]
+    s.part("AccentReel", reels)
+    return export("item_cassette_model")
 
 
 def model_item_gamepad_model():
@@ -1586,7 +1632,148 @@ for _kind in ("pawn", "knight", "bishop", "rook", "queen", "king"):
         NEW_MODELS[f"item_{_kind}_{_colour}_model"] = globals()[f"model_item_{_kind}_{_colour}_model"]
 
 
+def model_item_stun_model():
+    """The stun device, a portable jammer 0.30 square: a painted steel case with two seams (Body), rubber corner bumpers,
+    feet and carry handles (Accent), steel side vents, the emitter's collar, guard ring, toggle and its bezel
+    (AccentSteel), the copper coil on its core (AccentCoil), the yellow warning plate and the stripes on its lid (Trim),
+    the glowing orb on top and the arming lamp (Eye)."""
+    case = s.rbox((0.28, 0.28, 0.15), (0, 0, 0.085), r=0.018, seg=3)
+    s.groove(case, "Z", 0.034, width=0.004, depth=0.002)
+    s.groove(case, "Z", 0.132, width=0.004, depth=0.002)
+    lid = s.rbox((0.24, 0.24, 0.016), (0, 0, 0.164), r=0.006, seg=2)
+    s.part("Body", [case, lid])
+
+    rubber = [s.rbox((0.05, 0.05, 0.16), (x * 0.126, y * 0.126, 0.086), r=0.012, seg=3) for x in (-1, 1) for y in (-1, 1)]
+    rubber += [s.rcyl(0.016, 0.014, (x * 0.1, y * 0.1, 0.007), seg=14, r=0.003) for x in (-1, 1) for y in (-1, 1)]
+    for x in (-1, 1):                                          # two handles over the sides
+        rubber.append(s.tube([(x * 0.137, -0.06, 0.11), (x * 0.158, -0.05, 0.118), (x * 0.158, 0.05, 0.118), (x * 0.137, 0.06, 0.11)],
+                             0.008, res=3, segments_per=5))
+    s.part("Accent", rubber)
+
+    steel = [poi.ring(0.098, 0.074, 0.018, (0, 0, 0.178), seg=28, r=0.003),        # the emitter's collar
+             s.lathe([(0.0, 0.168), (0.075, 0.168), (0.072, 0.178), (0.058, 0.182), (0.0, 0.182)], seg=32)]
+    for k in range(4):                                          # the guard: four struts up to a ring
+        a = math.pi / 4 + k * math.pi / 2
+        c, n = math.cos(a), math.sin(a)
+        steel.append(s.tube([(0.086 * c, 0.086 * n, 0.182), (0.092 * c, 0.092 * n, 0.22), (0.078 * c, 0.078 * n, 0.262)], 0.0048,
+                            res=3, segments_per=6))
+    steel.append(s.tube([(0.078 * math.cos(t), 0.078 * math.sin(t), 0.262) for t in [2 * math.pi * k / 24 for k in range(25)]], 0.0055,
+                        res=2, smooth=False, segments_per=1))
+    for y in (-1, 1):                                           # vents
+        steel += [s.rbox((0.09, 0.006, 0.006), (0.045, y * 0.1405, 0.068 + k * 0.014), r=0.0022, seg=1) for k in range(4)]
+    steel += [s.rcyl(0.014, 0.006, (-0.062, -0.1415, 0.1), axis="Y", seg=20, r=0.0015),
+              s.rcyl(0.0045, 0.024, (-0.062, -0.152, 0.104), axis="Y", seg=12, r=0.0015)]
+    for x in (-1, 1):
+        for y in (-1, 1):                                       # the lid's screws
+            steel.append(s.rcyl(0.0055, 0.004, (x * 0.09, y * 0.1, 0.1725), seg=12, r=0.001))
+    s.part("AccentSteel", steel)
+
+    coil = [s.lathe([(0.0, 0.18), (0.03, 0.18), (0.03, 0.238), (0.022, 0.246), (0.0, 0.246)], seg=28)]
+    turns, steps = 6, 12
+    pts = [(0.033 * math.cos(2 * math.pi * k / steps), 0.033 * math.sin(2 * math.pi * k / steps), 0.186 + 0.046 * k / (turns * steps))
+           for k in range(turns * steps + 1)]
+    coil.append(s.tube(pts, 0.0042, res=1, smooth=False, segments_per=1))
+    s.part("AccentCoil", coil)
+
+    plate = s.rbox((0.066, 0.004, 0.046), (-0.062, -0.1402, 0.062), r=0.0015, seg=1)
+    stripes = [s.rbox((0.01, 0.15, 0.004), (x, 0, 0.1718), r=0.001, seg=1) for x in (-0.109, 0.109)]
+    s.part("Trim", [plate, *stripes])
+
+    orb = s.ball(0.027, (0, 0, 0.264), seg=20)
+    lamp = s.rcyl(0.006, 0.006, (-0.028, -0.1415, 0.1), axis="Y", seg=14, r=0.0015)
+    s.part("Eye", [orb, lamp])
+    return export("item_stun_model")
+
+
+# --------------------------------------------------------------------------- office and clinic junk
+
+def _mouse_ring(t):
+    """The mouse shell's section at t (-1 the rear .. 1 the front): (half height, half width). The hump sits a third of
+    the way from the back, the front over the buttons is lower and a little narrower; both ends round off."""
+    w = 0.031 - (0.0055 * t if t > 0 else 0.0)
+    h = 0.036 - 0.0075 * (t + 0.3) ** 2
+    k = 2.3 if t > 0 else 2.7                                    # the outline from above: an egg, blunter at the back
+    return h * max(0.0, 1 - abs(t) ** 2.2) ** (1 / 2.2), w * max(0.0, 1 - abs(t) ** k) ** (1 / k)
+
+
+def model_item_mouse_model():
+    """A wired office mouse lying the right way up, 0.113 x 0.062 x 0.034, its front (buttons, cable) at +X: the pale
+    shell with the two buttons split off by seams and the slot of the wheel (Body), the dark base under it, the cable's
+    strain relief, a short curl of cable and its USB plug with the plug's tongue (Accent), the rubber scroll wheel
+    (Trim), the plug's steel shell (TrimSteel)."""
+    L = 0.113
+    rings = []
+    for t in (-1.0, -0.985, -0.95, -0.88, -0.78, -0.62, -0.42, -0.2, 0.0, 0.2, 0.4, 0.58, 0.74, 0.86, 0.94, 0.98, 1.0):
+        hz, hy = _mouse_ring(t)
+        rings.append((t * L / 2, hz, hy, 2.5))
+    full = xloft(rings, seg=32)                                  # symmetric about z = 0: its sides stand upright at z 0
+    base = s.copy(full)
+    shell = s.boolean(full, s.rbox((0.2, 0.1, 0.05), (0, 0, 0.0045 - 0.025), r=0.0))         # the shell from z 0.0045 up
+    shell = s.boolean(shell, s.rbox((0.022, 0.0085, 0.04), (0.03, 0, 0.036), r=0.0))         # the wheel's slot
+    shell = s.boolean(shell, s.rbox((0.07, 0.0011, 0.04), (0.038, 0, 0.032), r=0.0))         # between the buttons
+    shell = s.boolean(shell, s.rbox((0.0011, 0.06, 0.034), (0.0, 0, 0.043), r=0.0))          # buttons | palm rest
+    s.bevel_edges(shell, 0.0003, 1, angle=50)
+    s.part("Body", [shell])
+    # the base: the same form a hair smaller, from the floor up into the shell (its edge shows as a dark seam)
+    s.place(base, scale=(0.985, 0.985, 1.0))
+    base = s.boolean(base, s.rbox((0.2, 0.1, 0.006), (0, 0, 0.003), r=0.0), "INTERSECT")
+    s.bevel_edges(base, 0.0008, 1, angle=40)
+    relief = s.rcyl(0.0038, 0.018, (0.056, 0, 0.0095), axis="X", seg=14, r=0.0008, bevel_seg=1, radius2=0.0026)
+    cable = s.tube([(0.06, 0.0, 0.0095), (0.071, 0.0, 0.0066), (0.081, 0.008, 0.0024), (0.0855, 0.028, 0.0019),
+                    (0.078, 0.046, 0.0019), (0.058, 0.055, 0.0019), (0.034, 0.0558, 0.0019), (0.016, 0.0555, 0.0024)],
+                   0.0019, res=1, segments_per=6)
+    plug = s.rbox((0.024, 0.0125, 0.0075), (0.01, 0.0555, 0.00375), r=0.0015, seg=2)
+    tongue = s.rbox((0.005, 0.0085, 0.0011), (-0.0085, 0.0555, 0.0031), r=0.0002, seg=1)
+    s.part("Accent", [base, relief, cable, plug, tongue])
+    s.part("Trim", [s.rcyl(0.0092, 0.0062, (0.03, 0, 0.0203), axis="Y", seg=20, r=0.0012, bevel_seg=1)])
+    steel = s.rbox((0.0125, 0.0121, 0.0046), (-0.0045, 0.0555, 0.00375), r=0.0003, seg=1)
+    steel = s.boolean(steel, s.rbox((0.01, 0.0104, 0.003), (-0.0115, 0.0555, 0.00375), r=0.0))   # its open mouth
+    s.part("TrimSteel", [steel])
+    return export("item_mouse_model")
+
+
+def model_item_stethoscope_model():
+    """A stethoscope lying coiled flat, 0.38 x 0.13: the chrome chest piece (bell below, diaphragm head on top) in the
+    middle of the coil, its stem toward -X; the tubing curling out from it, round the far end (+X) and back to the Y
+    where it splits in two (Body); the two chrome ear tubes bowed apart by a leaf spring (Accent) ending in soft ear tips
+    at -X; the black diaphragm (Trim)."""
+    R, rb, rm = 0.005, 0.0034, 0.0022                            # tubing, the two branches, the ear tubes
+    cx, cy = 0.09, 0.0                                           # the chest piece
+    head = s.lathe([(0.0, 0.0), (0.0112, 0.0), (0.0124, 0.0011), (0.0126, 0.0028), (0.0108, 0.0052), (0.0086, 0.0072),
+                    (0.0084, 0.0094), (0.0195, 0.0104), (0.0222, 0.0116), (0.0228, 0.0135), (0.0228, 0.0168),
+                    (0.0222, 0.0186), (0.0208, 0.0194), (0.0198, 0.019), (0.0196, 0.018), (0.0, 0.018)],
+                   seg=28, loc=(cx, cy, 0))
+    stem = s.rcyl(0.0032, 0.03, (cx - 0.021, cy, 0.0052), axis="X", seg=12, r=0.0006, bevel_seg=1)
+    # a spiral, never crossing itself: out of the stem, a tight curl up, the run along +Y to the far end, round it,
+    # back along -Y to the Y
+    tubing = s.tube([(cx - 0.026, cy, R), (cx - 0.045, cy + 0.002, R), (0.012, 0.016, R), (-0.006, 0.04, R),
+                     (0.012, 0.06, R), (0.06, 0.064, R), (0.125, 0.06, R), (0.168, 0.036, R), (0.178, -0.004, R),
+                     (0.162, -0.042, R), (0.115, -0.06, R), (0.045, -0.06, R), (-0.012, -0.042, R),
+                     (-0.042, -0.014, R), (-0.058, 0.0, 0.0055)], R, res=2, segments_per=4)
+    yoke = s.ball(0.0062, (-0.06, 0.0, 0.0056), seg=16, scale=(1.6, 1.0, 0.9))
+    body, metal, tips = [tubing, yoke], [head, stem], []
+    for sg in (-1, 1):
+        body.append(s.tube([(-0.058, 0.0, 0.0048), (-0.07, sg * 0.008, rb), (-0.085, sg * 0.019, rb),
+                            (-0.112, sg * 0.0352, rb)], rb, res=1, segments_per=5))
+        ear = [(-0.097, sg * 0.0262, rb), (-0.115, sg * 0.037, rb), (-0.142, sg * 0.053, rb), (-0.166, sg * 0.058, rb),
+               (-0.183, sg * 0.052, rb), (-0.191, sg * 0.045, rb)]
+        metal.append(s.tube(ear, rm, res=1, segments_per=6))
+        d = Vector(ear[-1]) - Vector(ear[-2])
+        d.z = 0.0
+        d.normalize()
+        tip = s.ball(0.0066, seg=14, scale=(1.3, 1.0, 1.0))
+        tips.append(s.place(tip, (ear[-1][0] + d.x * 0.003, ear[-1][1] + d.y * 0.003, 0.0066),
+                            (0, 0, math.atan2(d.y, d.x))))
+    metal.append(s.tube([(-0.1305, -0.0472, rb), (-0.1215, -0.025, rb), (-0.118, 0.0, rb), (-0.1215, 0.025, rb),
+                         (-0.1305, 0.0472, rb)], 0.0015, res=1, segments_per=6))          # the leaf spring
+    s.part("Body", body)
+    s.part("Accent", metal)
+    s.part("Trim", tips + [s.rcyl(0.0193, 0.0016, (cx, cy, 0.018), seg=28, r=0.0004, bevel_seg=1)])
+    return export("item_stethoscope_model")
+
+
 MODELS = {
+    "item_stun_model": model_item_stun_model,
     "item_radio_model": model_item_radio_model,
     "item_keyboard_model": model_item_keyboard_model,
     "item_tablet_model": model_item_tablet_model,
@@ -1610,10 +1797,13 @@ MODELS = {
     "item_plush_model": model_item_plush_model,
     "item_socks_model": model_item_socks_model,
     "item_ssd_model": model_item_ssd_model,
+    "item_cassette_model": model_item_cassette_model,
     "item_gamepad_model": model_item_gamepad_model,
     "item_gamekeyboard_model": model_item_gamekeyboard_model,
     "item_canister_model": model_item_canister_model,
     "item_bandage_model": model_item_bandage_model,
+    "item_mouse_model": model_item_mouse_model,
+    "item_stethoscope_model": model_item_stethoscope_model,
 }
 MODELS.update(NEW_MODELS)
 

@@ -1,6 +1,6 @@
 ---
 name: blender-modeling
-description: How to model 3D assets for USG (untitled stels game) in Blender from Python so they look made by an artist, not stacked from boxes — the shapes.py vocabulary (rounded boxes, lofts, lathes, tubes, seams, subdivision, booleans, skin), the review.py contact sheet and mesh check, the look→fix loop with an independent critic, form rules, budgets and Blender 5.2 pitfalls. Use before writing or changing any model in Tools/Blender, and when asked to make, improve, compare or review a model.
+description: How to model 3D assets for USG (untitled stels game) in Blender from Python so they look made by an artist, not stacked from boxes — the shapes.py vocabulary (rounded boxes, lofts, lathes, tubes, seams, subdivision, booleans, skin), the review.py contact sheet and mesh check, the look→fix loop with an independent critic, form rules, budgets and Blender 5.2 pitfalls. Use before writing or changing any model in Tools/Blender, and when asked to make, improve, compare or review a model — with the designed-model skill (the method).
 ---
 
 # Как моделировать (Blender из Python)
@@ -48,7 +48,7 @@ Unity триангулирует сам) и `no material` (материалы п
 ### Много моделей сразу
 
 ```bash
-"$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/audit_models.py -- <scratchpad>/audit.md Assets/_Game/Art/Models/Styles/Lofi --json <scratchpad>/audit.json
+"$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/audit_models.py -- <scratchpad>/audit.md Assets/_Game/Art/Models/Styles/Realistic --json <scratchpad>/audit.json
 "$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/review.py -- <scratchpad>/lineup.png Assets/_Game/Art/Models/Styles/PerStyle/S13_Comic/robot_*.fbx --lineup 4 --no-check
 ```
 `audit_models` — 70 моделей за секунды; мебель, предметы и уровень проверяются с полом как опорой (`review.check floor=True`),
@@ -70,6 +70,10 @@ Unity триангулирует сам) и `no material` (материалы п
    «было/стало», читаемость на 64 px, пропорции, дефекты, **топ-6 правок по влиянию**. Шаблон — ниже. Применить 2–4 главные правки,
    повторить 5–6. Обычно хватает 2–3 кругов.
 7. Сравнивать **попарно** (старая и новая на одном листе), а не «в целом хорошо ли».
+
+## Создать или улучшить модель — метод `designed-model`
+
+Любая просьба «создай / переделай / улучши модель» идёт по скиллу **`designed-model`**: разобрать настоящую вещь, своя конструкция с настоящими пропорциями (образец — `Tools/Blender/kitchen.py`), материалы по частям, мелкая деталь в запечённые карты, стенд look-dev «до / после», критик, ревью. Здесь — только инструменты.
 
 ## Словарь форм (`shapes.py`)
 
@@ -99,12 +103,10 @@ Unity триангулирует сам) и `no material` (материалы п
 - **Читаемость на 64 px**: силуэт головы, плеч, ног и главный светящийся элемент должны угадываться на миниатюре.
 - **Детали — на плоских участках.** Над скруглением болт/решётка повисают (DETACHED).
 - **Детали входят друг в друга на 1–3 см, а не касаются.** Стык «грань в грань» в базовой модели разваливается в семействах
-  стилей: lowpoly сужает коробки, toy/clean/realistic снимают фаски с рёбер, realistic утапливает панели, lofi сдвигает всё на
-  сетку 2 см, derelict гнёт и мнёт. `meshfix` притягивает куски до 7 см, но зазор — ошибка модели, а не повод для починки.
+  стилей: realistic снимает фаски с рёбер и утапливает панели, derelict гнёт и мнёт (семейства lowpoly, toy, clean, lofi
+  убраны 2026-11-30). `meshfix` притягивает куски до 7 см, но зазор — ошибка модели, а не повод для починки.
 - **Стоящее на полу не двигается.** Ступня, колесо, гусеница: если они отстают, к ним опускается корпус (`meshfix`), иначе робот
   ходил бы по воздуху. Ногу тяни до самого ботинка (`limb` до z ≈ 0.04, а не 0.1).
-- **В lofi ничего тоньше клетки сетки (2 см)** — тоньше схлопнется в ноль; `style_families` утолщает коробки и цилиндры, но
-  в `players.py` (`limb` 7 мм) и в стилях бестиария следи сам.
 - **Люди не похожи на роботов.** Шары в плечах, коленях и кистях делают персонажа манекеном: людям — рукава, варежки, ботинки;
   шарниры — роботам.
 - **Детали перекрываются объёмом, а не гранью.** Два торца в одной плоскости (дно шеи и дно воротника, верх ремня и верх таза,
@@ -142,6 +144,7 @@ Unity триангулирует сам) и `no material` (материалы п
   (UnityMCP `blender_bridge`).
 - Unity отбрасывает задние грани: деталь с вывернутыми нормалями в игре станет дырой. `part()` пересчитывает нормали, но для
   чужих мешей проверяй рендером с отсечением задних граней.
+- **Одна роль — одна часть модели**: второй `merge("Body")` в скрипте модели даёт `Body.001`, который префаб теряет (так пропали корпус микроволновки и крышка унитаза) — проверяет `A69Tests.NoModelHasTwoPartsOfOneName`.
 
 ## Бестиарий: свои роботы, датчики и мебель у каждого стиля
 
@@ -184,6 +187,9 @@ Unity триангулирует сам) и `no material` (материалы п
 - Позы пиши через `anim.Poser`: `bend` (вперёд / в сторону / вокруг оси — оси берутся от направления кости в покое),
   `reach` (плечо «куда смотрит рука», а не «на сколько от А-позы»: поднятая вперёд рука в А-позе иначе уходит к середине),
   `lean` для позвоночника. Критик по листам дублей находит «руки сдаются» и «приседает на табуретке» лучше автора.
+
+
+**Зверь на этом же пути — `Tools/Blender/raccoon.py`** (енот-мул): одно поле на всё тело (`body_field`), раскраска по вершинам (маска, кольца хвоста по доле длины `tail_share`, ремни харнесса — полоса поля + цвет), `build.lowpoly/clean/unwrap/pack/bake`, свой четвероногий скелет (`BONES`) и веса `build.weights`. Позы — `Pose.turn(кость, x, y, z)` в осях покоя (поворот в пространстве арматуры, сопряжённый с `matrix_local` кости: x качает висящую лапу назад и опускает перед позвоночника), `Pose.pivot` поворачивает всё тело вокруг точки (встать на лестницу, сесть). Жёсткий аксессуар — отдельная модель в том же пространстве покоя, в игре висит на кости (`pack`); в превью он привязан к кости (`preview_together`: после `parent_bone` — `view_layer.update()`, иначе матрица родителя старая). Критик с первого круга: «хорёк, а не енот» — голова на 35–40 % больше, тело короче и толще, лапы короче; для мультяшного зверя пропорции важнее деталей.
 
 ## Что даёт прогон (ноябрь 2026, все 679 моделей стилей)
 

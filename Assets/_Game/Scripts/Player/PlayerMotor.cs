@@ -4,6 +4,22 @@ using UnityEngine.InputSystem;
 namespace Stealth.Player
 {
     /// <summary>Raw input of one frame. Filled from the keyboard/mouse or by the test autopilot.</summary>
+    /// <summary>Ghost mode's flight (pure): where the view looks, at the cheat's speed.</summary>
+    public static class GhostRules
+    {
+        /// <summary>
+        /// The ghost's velocity: <paramref name="move"/>.y along the look (its pitch too: looking up, forward climbs),
+        /// .x sideways, straight up and down with the two keys; never faster than the speed, whatever is held together.
+        /// </summary>
+        public static Vector3 Velocity(float pitch, float yaw, Vector2 move, bool up, bool down, bool fast, float speed, float fastSpeed)
+        {
+            var look = Quaternion.Euler(pitch, yaw, 0f);
+            var wish = look * Vector3.forward * move.y + look * Vector3.right * move.x + Vector3.up * ((up ? 1f : 0f) - (down ? 1f : 0f));
+            if (wish.sqrMagnitude > 1f) wish.Normalize();
+            return wish * (fast ? fastSpeed : speed);
+        }
+    }
+
     public struct PlayerInputState
     {
         public Vector2 Move;
@@ -47,6 +63,9 @@ namespace Stealth.Player
 
         [Header("Jump")]
         public float JumpHeight = 1.05f;
+        [Tooltip("Ghost mode (a cheat: flying through walls): metres a second, and with the sprint key held.")]
+        public float GhostSpeed = 7f;
+        public float GhostFastSpeed = 20f;
         [Tooltip("Jump still works this long after walking off an edge.")]
         public float CoyoteTime = 0.12f;
         [Tooltip("A jump pressed this long before landing is executed on landing.")]
@@ -129,6 +148,10 @@ namespace Stealth.Player
 
         void Awake() => m_Controller = GetComponent<CharacterController>();
 
+        // (desk monitors and the like: a body goes through them, PassableForPlayers)
+        void OnEnable() => Stealth.Level.PassableForPlayers.Register(m_Controller != null ? m_Controller : GetComponent<CharacterController>());
+        void OnDisable() => Stealth.Level.PassableForPlayers.Unregister(m_Controller);
+
         public void SetPitch(float pitch) => m_Pitch = pitch;
 
         /// <summary>Knockback: applied as velocity, horizontal part decays through normal deceleration.</summary>
@@ -144,6 +167,29 @@ namespace Stealth.Player
         public float FovBoost { get; set; }
         /// <summary>Sitting in the car: no walking, falling or crouching (the car carries the player).</summary>
         public bool Seated { get; set; }
+
+        /// <summary>
+        /// The body held facing <see cref="HoldYaw"/> (on the ladder: the rungs; in a seat: the road): the mouse turns the
+        /// head up to <see cref="HoldHead"/> degrees to either side and the body a share of it up to <see cref="HoldBody"/>
+        /// (<see cref="LookLimits"/>), never round the back. Let go, the body turns to where the head looked.
+        /// </summary>
+        public bool LookHeld { get; set; }
+        public float HoldYaw { get; set; }
+        public float HoldHead { get; set; } = 90f;
+        public float HoldBody { get; set; }
+        /// <summary>Held: the head's turn off the body, and the body's off <see cref="HoldYaw"/>, degrees (0 when free).</summary>
+        public float HeadYaw { get; private set; }
+        public float BodyYaw { get; private set; }
+
+        float m_Look;          // held: the look's degrees off HoldYaw
+        bool m_WasHeld;
+
+        /// <summary>The held look straight at the anchor (sitting down: eyes on the road).</summary>
+        public void ResetLook()
+        {
+            m_Look = 0f;
+            HeadYaw = BodyYaw = 0f;
+        }
         public const float HatchEyeHeight = 0.24f;
 
         /// <summary>Crouched at once (pulled up into a duct: no room to stand); it stays crouched until there is (BlockedByCeiling).</summary>
@@ -152,6 +198,22 @@ namespace Stealth.Player
             IsCrouching = true;
             m_Controller.height = PlayerController.CrouchHeight;
             m_Controller.center = new Vector3(0, m_Controller.height / 2f, 0);
+        }
+
+        /// <summary>
+        /// Ghost mode (a cheat of the F4 panel, owner side): the body collides with nothing and flies where the view looks —
+        /// forward and back along the look, sideways, up with jump, down with crouch, faster with sprint.
+        /// </summary>
+        public bool Ghost { get; private set; }
+
+        public void SetGhost(bool on)
+        {
+            if (Ghost == on) return;
+            Ghost = on;
+            if (m_Controller == null) m_Controller = GetComponent<CharacterController>();
+            m_Controller.enabled = !on;
+            if (!on) Level.PassableForPlayers.Refresh(m_Controller); // (a body switched off and on has lost what it went through)
+            ResetMotion();
         }
 
         public void ResetMotion()
@@ -170,8 +232,36 @@ namespace Stealth.Player
 
             // Raw mouse delta, no smoothing: the camera reacts on the same frame.
             float sens = GameSettings.Sensitivity;
-            transform.Rotate(0f, input.Look.x * sens, 0f);
+            float turn = input.Look.x * sens;
+            if (LookHeld)
+            {
+                // the body faces its anchor (a share of the look at most), the head turns within its limit
+                if (!m_WasHeld) m_Look = LookLimits.Take(transform.eulerAngles.y + HeadYaw, HoldYaw, HoldHead, HoldBody);
+                m_Look = LookLimits.Turn(m_Look, turn, HoldHead, HoldBody);
+                BodyYaw = LookLimits.Body(m_Look, HoldHead, HoldBody);
+                HeadYaw = m_Look - BodyYaw;
+                transform.rotation = Quaternion.Euler(0f, HoldYaw + BodyYaw, 0f);
+            }
+            else
+            {
+                if (m_WasHeld && HeadYaw != 0f) transform.Rotate(0f, HeadYaw, 0f); // let go: the body turns to where the head looked (the view stays)
+                HeadYaw = BodyYaw = 0f;
+                transform.Rotate(0f, turn, 0f);
+            }
+            m_WasHeld = LookHeld;
             m_Pitch = Mathf.Clamp(m_Pitch - input.Look.y * sens * (GameSettings.InvertY ? -1f : 1f), -88f, 88f);
+
+            if (Ghost && !Seated)
+            {
+                // flying: no floor, no walls, no gravity; what is left of the frame only turns the view
+                if (m_Controller.enabled) m_Controller.enabled = false;
+                bool up = canAct && Controls.Held(GameAction.Jump);
+                transform.position += GhostRules.Velocity(m_Pitch, transform.eulerAngles.y + HeadYaw, input.Move, up, input.CrouchHeld, input.Sprint,
+                    m_S.GhostSpeed, m_S.GhostFastSpeed) * dt;
+                m_Velocity = Vector3.zero;
+                m_LastGroundedTime = -10f;
+                input = new PlayerInputState { Look = input.Look };
+            }
 
             if (input.CrouchToggle) m_CrouchToggled = !m_CrouchToggled;
             if (input.Sprint && input.Move.y > 0.1f && m_CrouchToggled && CanStandUp()) m_CrouchToggled = false; // sprint stands up
@@ -225,8 +315,11 @@ namespace Stealth.Player
                 m_Controller.enabled = false;
                 transform.position += Vector3.up * carry;
                 m_Controller.enabled = true;
+                Level.PassableForPlayers.Refresh(m_Controller);
                 if (m_Velocity.y < 0f) m_Velocity.y = -2f;
             }
+            if (m_StepOffset < 0f) m_StepOffset = m_Controller.stepOffset;
+            m_Controller.stepOffset = StepFor(m_Controller, step, m_StepOffset);
             var flags = Seated || !m_Controller.enabled ? CollisionFlags.None : m_Controller.Move(step);
             if ((flags & CollisionFlags.Above) != 0 && m_Velocity.y > 0f) m_Velocity.y = 0f;
 
@@ -271,7 +364,7 @@ namespace Stealth.Player
             head.localPosition = new Vector3(bob.x, m_HeadHeight + bob.y + m_Dip, 0);
             m_Trauma = Mathf.Max(0f, m_Trauma - dt * 1.6f);
             var shake = MovementMath.Shake(m_Trauma, Time.time, 6f);
-            head.localRotation = Quaternion.Euler(m_Pitch + shake.x, shake.y, (downed ? 25f : 0f) + shake.z);
+            head.localRotation = Quaternion.Euler(m_Pitch + shake.x, HeadYaw + shake.y, (downed ? 25f : 0f) + shake.z);
 
             // Field of view: a subtle widening while actually running fast.
             bool fast = IsSprinting && HorizontalSpeed > WalkSpeed + 0.5f;
@@ -280,12 +373,40 @@ namespace Stealth.Player
             if (cam != null) cam.fieldOfView = m_Fov;
         }
 
+        float m_StepOffset = -1f; // the controller's own (the prefab's)
+        /// <summary>
+        /// How high the controller may step on this move. A CharacterController lifts itself by its step before it goes
+        /// sideways, so it needs that much headroom over its own height: crouched (1.1 m + 0.35) it was stopped by the edge
+        /// over a hole in a wall it fits into (1.25 m). With a ceiling that low over the body or just ahead, it does not step.
+        /// </summary>
+        public static float StepFor(CharacterController cc, Vector3 move, float step)
+        {
+            var dir = new Vector3(move.x, 0f, move.z);
+            if (dir.sqrMagnitude < 1e-8f || step <= LowStep) return step;
+            dir.Normalize();
+            var side = new Vector3(dir.z, 0f, -dir.x) * (cc.radius + 0.05f);
+            var middle = cc.transform.TransformPoint(cc.center);
+            float up = cc.height / 2f + step + cc.skinWidth + 0.02f;
+            for (int ahead = 0; ahead < 3; ahead++)
+                for (int s = -1; s <= 1; s++)
+                {
+                    var from = middle + dir * (ahead * (cc.radius + 0.05f)) + side * s;
+                    // (a ray that starts inside a wall does not see it: only what is over a free spot counts)
+                    if (Level.PassableForPlayers.Raycast(from, Vector3.up, out var hit, up, ~(1 << 2))
+                        && hit.normal.y < -0.5f && !hit.collider.transform.IsChildOf(cc.transform)) return LowStep;
+                }
+            return step;
+        }
+
+        /// <summary>The step left under a low ceiling, metres.</summary>
+        const float LowStep = 0.03f;
+
         /// <summary>Pulls the controller down onto walkable ground right below (stairs, curbs, slopes).</summary>
         bool TrySnapToGround()
         {
             const float lift = 0.1f;
             var origin = transform.position + Vector3.up * lift;
-            if (!Physics.Raycast(origin, Vector3.down, out var hit, GroundSnapDistance + lift, ~(1 << 2), QueryTriggerInteraction.Ignore))
+            if (!Level.PassableForPlayers.Raycast(origin, Vector3.down, out var hit, GroundSnapDistance + lift, ~(1 << 2)))
                 return false;
             if (Vector3.Angle(hit.normal, Vector3.up) > m_Controller.slopeLimit + 1f) return false;
             float drop = hit.distance - lift;
@@ -298,7 +419,7 @@ namespace Stealth.Player
         public int SnapCount { get; private set; }
 
         bool CanStandUp() =>
-            !Physics.SphereCast(transform.position + Vector3.up * 0.5f, m_Controller.radius * 0.9f, Vector3.up, out _,
-                PlayerController.StandHeight - 0.5f, ~(1 << 2), QueryTriggerInteraction.Ignore);
+            !Level.PassableForPlayers.SphereCast(transform.position + Vector3.up * 0.5f, m_Controller.radius * 0.9f, Vector3.up, out _,
+                PlayerController.StandHeight - 0.5f, ~(1 << 2));
     }
 }

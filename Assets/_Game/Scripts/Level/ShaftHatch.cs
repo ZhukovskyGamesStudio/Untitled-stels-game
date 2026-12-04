@@ -93,14 +93,64 @@ namespace Stealth.Level
         }
 
         static readonly RaycastHit[] s_Hits = new RaycastHit[8];
+        static readonly Collider[] s_Overlaps = new Collider[16];
+
+        /// <summary>The lid stops this far short of a wall it would swing into, degrees (it rests against it, not in it).</summary>
+        const float WallGap = 2f;
+
+        /// <summary>
+        /// The lid swings only as far as it is free: it is tried open step by step (its collider's box, a centimetre thinner),
+        /// and stops at the last angle where it touches nothing of the house — a wall beside the shaft or over it stops it,
+        /// as a real lid stops against a wall instead of going into it.
+        /// </summary>
+        void StopAtWalls()
+        {
+            if (Lid == null || LidCollider is not BoxCollider box) return;
+            var keep = Lid.localRotation;
+            const float step = 3f;
+            float free = 0f, sign = Mathf.Sign(m_OpenAngle);
+            // what the shut lid already touches (the floor's edge round the hole, the frame) does not stop it
+            var touched = new System.Collections.Generic.HashSet<Collider>();
+            int Overlap(float angle)
+            {
+                Lid.localRotation = m_LidBase * Quaternion.Euler(sign * angle, 0f, 0f);
+                var t = box.transform;
+                var half = Vector3.Max(Vector3.Scale(box.size * 0.5f, t.lossyScale) - Vector3.one * 0.015f, Vector3.one * 0.005f);
+                return Physics.OverlapBoxNonAlloc(t.TransformPoint(box.center), half, s_Overlaps, t.rotation, ~0, QueryTriggerInteraction.Ignore);
+            }
+            for (int i = 0, n = Overlap(0f); i < n; i++) touched.Add(s_Overlaps[i]);
+            for (float a = step; a <= Mathf.Abs(m_OpenAngle) + 0.01f; a += step)
+            {
+                float angle = Mathf.Min(a, Mathf.Abs(m_OpenAngle));
+                int n = Overlap(angle);
+                bool hit = false;
+                for (int i = 0; i < n && !hit; i++)
+                {
+                    var c = s_Overlaps[i];
+                    if (touched.Contains(c) || c.transform.IsChildOf(transform) || c.GetComponentInParent<PlayerController>() != null || c.attachedRigidbody != null) continue;
+                    hit = true;
+                }
+                if (hit) break;
+                free = angle;
+            }
+            Lid.localRotation = keep;
+            if (free < Mathf.Abs(m_OpenAngle)) m_OpenAngle = sign * Mathf.Max(0f, free - WallGap);
+        }
 
         void Update()
         {
             if (Lid == null) return;
             bool open = World.IsOpened(Key);
             // (decided the first time it opens: by then the house round it is built)
-            if (Exit && !m_Hinged && open && m_Open.Value <= 0f) { m_Hinged = true; HingeAgainstWall(); }
-            if (m_Open.Step(open, Time.deltaTime, SwingTime) != OpenMove.None) DoorSounds.Play(DoorSound.Heavy, transform.position, open);
+            if (!m_Hinged && open && m_Open.Value <= 0f)
+            {
+                m_Hinged = true;
+                if (Exit) HingeAgainstWall();
+                StopAtWalls();
+            }
+            var move = m_Open.Step(open, Time.deltaTime, SwingTime);
+            if (move == OpenMove.StartedOpening) Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.HatchOpen : null, transform.position, 0.8f, Audio.Sfx.Group.Items);
+            else if (move == OpenMove.StartedShutting) DoorSounds.Play(DoorSound.Heavy, transform.position, false);
             Lid.localRotation = m_LidBase * Quaternion.Euler(m_Open.Smooth * m_OpenAngle, 0f, 0f);
             if (LidCollider != null) LidCollider.enabled = m_Open.Value < 0.1f;
             if (Link != null && Link.activated != open) Link.activated = open;

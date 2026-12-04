@@ -10,7 +10,7 @@ namespace Stealth.Level
         Workshop, PaintBooth,
         // the plant room off the lobby at the outer wall: where the building's drain leaves for the street sewer — the entry hatch (PlanGenerator.UtilityCorner)
         Utility,
-        // the hospital (HouseKind.Hospital, PlanGenerator.Hospital): patient rooms, the nurse station open to the corridor, theatres, X-ray and CT rooms
+        // the hospital (HouseKind.Hospital, PlanGenerator.Blocks): patient rooms, the nurse station open to the corridor, theatres, X-ray and CT rooms
         Ward, NurseStation, Operating, Imaging,
         // the apartment block (HouseKind.Apartments, PlanGenerator.Apartments): a flat's hallway, living room, bedroom and bathroom (its kitchen is a Kitchen)
         FlatHall, Living, Bedroom, Bathroom,
@@ -101,7 +101,11 @@ namespace Stealth.Level
         // the robots' charging room (Tools/Blender/charging.py): what the robots built themselves
         ChargingDock, BatteryStack, Generator, ScrapShrine, ConduitGrowth, CableMass,
         // the lid over the shaft down to the basement the team arrives in (ShaftHatch), in the lobby's middle
-        ShaftHatch }
+        ShaftHatch,
+        // a chest-high cube shelf (Tools/Blender/low_shelf.py): the way up to a ceiling grate where filing cabinets or crates do not belong
+        LowShelf,
+        // the hospital's clinical lab (Tools/Blender/hospital.py): the bench with its microscope and centrifuge, the sample fridge
+        ClinicBench, MedFridge, MedWorkstation }
 
     /// <summary>The house's main job, optional, known from the sewer already: a vault behind three locks, or a hostage in a cage.</summary>
     public enum ObjectiveKind : byte { None, Vault, Hostage }
@@ -198,6 +202,8 @@ namespace Stealth.Level
         public HousePlan Plan;
         /// <summary>What the mass of the building is (bar, L, T, U, courtyard, H): for logs and the route panel.</summary>
         public string Mass = "";
+        /// <summary>How the house is laid out, by name (PlanGenerator.Output.Scheme): each kind of house has its own.</summary>
+        public string Scheme = "";
         /// <summary>Which variant of the plan was taken (0 = the first; more when earlier ones failed the walk check).</summary>
         public int PlanAttempt;
         /// <summary>What kind of building this is (an office of some character, the hospital, the repair shop, the flats): its name, its feature.</summary>
@@ -339,23 +345,38 @@ namespace Stealth.Level
             if (m_DeepestSteps < 0) { m_DeepestSteps = 1; foreach (int s in RoomSteps) m_DeepestSteps = Mathf.Max(m_DeepestSteps, s); }
             return RoomSteps[room] < 0 ? 1f : RoomSteps[room] / (float)m_DeepestSteps;
         }
+        /// <summary>The danger zone of every room by id (<see cref="DangerZones"/>); null before the zones are assigned.</summary>
+        public DangerZone[] Zones;
+        /// <summary>The zone of a room (yellow where there are no zones: the rules before them; green outside any room).</summary>
+        public DangerZone ZoneOf(int room) => Zones == null ? DangerZone.Yellow : room < 0 || room >= Zones.Length ? DangerZone.Green : Zones[room];
+        /// <summary>The zone of the room at a point.</summary>
+        public DangerZone ZoneAt(Vector3 p) => ZoneOf(RoomAt(p + Vector3.up * 0.3f)?.Id ?? -1);
         /// <summary>Doors locked with a key block, and where each key lies (<see cref="HouseFeatures.KeyDoors"/>).</summary>
         public readonly List<KeyDoor> KeyDoors = new();
+        /// <summary>The safes that open with a code typed on their keypad, and their notes (<see cref="SafeCodes"/>).</summary>
+        public readonly List<CodeSafe> CodeSafes = new();
+
+        /// <summary>The code safe that is prop <paramref name="prop"/>, or null (a safe with a dial, or not a safe).</summary>
+        public CodeSafe? CodeSafeOf(int prop)
+        {
+            foreach (var c in CodeSafes) if (c.Prop == prop) return c;
+            return null;
+        }
         /// <summary>Searchable crates: indices in <see cref="Props"/>.</summary>
         public readonly List<int> Crates = new();
-        /// <summary>Wardens' posts (their robots are in <see cref="RobotSpawns"/> too).</summary>
-        public readonly List<WardenPost> Wardens = new();
-        /// <summary>Where lure speakers lie when the house starts.</summary>
-        public readonly List<Vector3> LureSpots = new();
         /// <summary>The location's point of interest: index in <see cref="Props"/>, -1 if none.</summary>
         public int PointOfInterest = -1;
         /// <summary>The house's main job (<see cref="HouseFeatures.Objective"/>).</summary>
         public ObjectiveKind Objective;
         /// <summary>Vault: its room (plan id), its only door (index in <see cref="AutoDoors"/>), where its treasure lies.</summary>
         public int VaultRoom = -1, VaultDoor = -1;
+        /// <summary>A point in the vault (robots do not get in before the team opens it).</summary>
+        public bool IsVault(Vector3 p) => VaultRoom >= 0 && RoomAt(p + Vector3.up * 0.3f)?.Id == VaultRoom;
         /// <summary>Vault: its doorway (index in <see cref="Doorways"/> and the plan's openings).</summary>
         public int VaultDoorway = -1;
         public readonly List<Vector3> VaultTreasure = new();
+        /// <summary>The yaw of each <see cref="VaultTreasure"/> lying on a shelf (its long side along the shelf); none: any.</summary>
+        public readonly List<float> VaultTreasureYaw = new();
         /// <summary>
         /// Vault: its lock panels on the walls of the rooms next to it (the face of the wall at hand height, facing into
         /// the room); the n-th is <see cref="VaultGame"/> n.
@@ -367,18 +388,19 @@ namespace Stealth.Level
         public Vector3 CageKeySpot;
         public Location Location => HouseFeatures.LocationOf(Kind);
         public readonly List<RobotSpawn> RobotSpawns = new();
-        /// <summary>The old enemies (LevelGenerator.ClassicEnemies): wardens, hounds, the hunter, guards on patrol, no wards.</summary>
-        public bool ClassicEnemies;
         /// <summary>The robots' charging room (a human tech room they took over), or −1; its docks (guards rest there).</summary>
         public int ChargingRoom = -1;
         /// <summary>What the charging room was before the robots took it (its remnant shows it).</summary>
         public RoomType ChargingFrom = RoomType.Office;
         public readonly List<Pose> ChargingDocks = new();
+        /// <summary>Where the servants keep knocked-out players (<see cref="Prison"/>): its room (−1 none) and the spots on its floor.</summary>
+        public int PrisonRoom = -1;
+        public readonly List<Vector3> PrisonSpots = new();
         /// <summary>Rooms guarded by traps (<see cref="Wards"/>), new enemy mode.</summary>
         public readonly List<int> WardedRooms = new();
         /// <summary>The crawl ducts in each storey's ceiling void (index = the storey under it), <see cref="VentPlan"/>.</summary>
         public readonly List<VentNet> Vents = new();
-        /// <summary>Where the crates and desks of the ways up to the grates stand: never turned into a terminal or anything else.</summary>
+        /// <summary>Where the pieces of the ways up to the grates stand: never turned into a terminal or anything else.</summary>
         public readonly List<Vector3> ClimbPieces = new();
         public bool IsClimbPiece(Vector3 p)
         {
@@ -414,6 +436,17 @@ namespace Stealth.Level
             }
         }
 
+        /// <summary>Floor area of the whole house, m² (all floors, corridors too): what the guards, the loot and the reinforcements are counted by.</summary>
+        public float FloorArea
+        {
+            get
+            {
+                float a = 0f;
+                foreach (var r in Plan.Rooms) a += r.Area;
+                return a;
+            }
+        }
+
         public static float FloorY(int floor) => floor * LevelMetrics.FloorHeight;
 
         public static int FloorOf(float y) => Mathf.Max(0, Mathf.FloorToInt((y + 0.75f) / LevelMetrics.FloorHeight));
@@ -442,6 +475,8 @@ namespace Stealth.Level
         /// </summary>
         public Rect RoomRectAt(Vector3 p)
         {
+            // a pen of the cheat's robot zoo is its robot's room
+            if (Pens.Count > 0 && p.y > PensY - 1f && RobotZoo.PenAt(Pens, p) is int pen && pen >= 0) return Pens[pen];
             var r = RoomAt(p);
             if (r == null) return new Rect(p.x - 5f, p.z - 5f, 10f, 10f);
             var q = new Vector2(p.x, p.z);
@@ -462,10 +497,21 @@ namespace Stealth.Level
         /// <summary>Below this height a point is underground (the basement and its tunnels, the sewer): never in the street's gas, never on the map.</summary>
         public const float Underground = -1.5f;
 
+        /// <summary>The furniture showroom of the cheat panel, once built here (<see cref="FurnitureShowroom"/>): its platform and its height; no gas on it.</summary>
+        [System.NonSerialized] public Rect Showroom;
+        [System.NonSerialized] public float ShowroomY;
+
+        /// <summary>The robot zoo of the cheat panel, once built here (<see cref="RobotZoo"/>): its platform, its pens (inside, x/z) and their floor's height.</summary>
+        [System.NonSerialized] public Rect Zoo;
+        [System.NonSerialized] public readonly List<Rect> Pens = new();
+        [System.NonSerialized] public float PensY;
+
         /// <summary>Inside the building footprint (gas is everywhere else, a courtyard too).</summary>
         public bool IsInside(Vector3 p)
         {
             if (p.y < Underground) return true; // the basement, its tunnels and the sewer under it: no gas down there
+            if (Showroom.width > 0f && p.y > ShowroomY - 1f && Showroom.Contains(new Vector2(p.x, p.z))) return true; // the cheat's furniture showroom
+            if (Zoo.width > 0f && p.y > PensY - 1f && Zoo.Contains(new Vector2(p.x, p.z))) return true;               // and its robot zoo
             if (Basement.Contains(Cellar, p)) return true;
             if (Plan == null) return false;
             if (Plan.IsInside(new Vector2(p.x, p.z))) return true;

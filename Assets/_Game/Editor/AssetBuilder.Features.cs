@@ -28,15 +28,37 @@ namespace Stealth.EditorTools
             {
                 var go = PropObject("MedTable", "med_table", "Ceiling", "Metal", "PropScreen");
                 go.AddComponent<MedTable>();
+                // the cross and the scan band are green; the vitals screen shows its picture (ScreenLooks.Shows)
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+                    if (r.name.StartsWith("EyeSign")) r.sharedMaterial = M("MedGlow");
                 return go;
             });
             var bench = Prefab(p + "Workbench.prefab", () =>
             {
-                var go = PropObject("Workbench", "workbench", "Wood", "Metal", "LampBulb");
+                var go = PropObject("Workbench", "workbench", "Metal", "Metal", "LampBulb");
+                // the station's paints by part (garage_shop.py model_workbench; poi.py before): the gantry's blue, warning yellow, black, chrome, red tools, the pegboard
+                foreach (var (part, color, smooth, glow) in CarBenchLooks)
+                    Mat("Props", $"CarBench_{part}", color, glow ? color * 1.4f : (Color?)null, smoothness: smooth);
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string part = CarBenchLooks.Where(x => x.part is not ("Body" or "Accent") && r.gameObject.name.StartsWith(x.part)).OrderByDescending(x => x.part.Length).Select(x => x.part).FirstOrDefault();
+                    if (part != null && !part.StartsWith("Eye")) r.sharedMaterial = M($"CarBench_{part}");
+                }
                 go.AddComponent<Workbench>();
                 return go;
             });
-            var programmer = Prefab(p + "Programmer.prefab", () => PropObject("Programmer", "programmer_console", "PropBody", "PropAccent", "PropScreen"));
+            var programmer = Prefab(p + "Programmer.prefab", () =>
+            {
+                var go = PropObject("Programmer", "programmer_console", "PropBody", "PropAccent", "PropScreen");
+                // the three monitors show the console's own picture; its small lamps keep the plain glow
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+                    if (r.name.StartsWith("EyeScreen"))
+                    {
+                        r.sharedMaterial = M("ProgrammerScreen");
+                        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    }
+                return go;
+            });
             var illusion = Prefab($"{LevelPrefabs}/IllusionBlock.prefab", () =>
             {
                 // a wall block to look at, nothing to bump into; robots keep out (they would give it away)
@@ -66,7 +88,8 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// A lock panel of the vault on a wall (the root on the wall's face, +Z into the room), one look per minigame: a round
-        /// safe dial, a box of toggle switches, a grid of glowing buttons; the lamp over it is red, green once solved.
+        /// safe dial, a box of toggle switches, a grid of glowing buttons — worked on the face itself (BuildVaultFaces); the
+        /// lamp over it is red, green once solved.
         /// No collider: it hangs flat on the wall.
         /// </summary>
         static GameObject BuildVaultConsole()
@@ -101,6 +124,8 @@ namespace Stealth.EditorTools
             Face(0, "FaceDial", "vault_console_dial", "Metal");             // a round steel safe door's dial and handle
             Face(1, "FaceSwitches", "vault_console_switches", "PropAccent"); // an electrical box, four toggles with lamps
             Face(2, "FaceSequence", "vault_console_sequence", "PropBody");   // a white panel with a 3 x 3 lit keypad
+            // no screen: what the player works moves and lights on the face itself (the knob, the toggles, the keys, the LEDs)
+            BuildVaultFaces(root, console);
             return root;
         }
 
@@ -115,6 +140,7 @@ namespace Stealth.EditorTools
             root.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
             float h = LevelMetrics.DoorHeight - 0.02f, w = LevelMetrics.ClearWidth(LevelMetrics.VaultDoorWidth), wall = LevelMetrics.WallThickness;
             var door = root.AddComponent<AutoDoor>();
+            LockLooks(door);
             door.Width = w;
             // the steel ring through the wall: a collar on the corridor's face, the sleeve lining the bore, rivets
             var frame = Model("vault_frame");
@@ -136,10 +162,11 @@ namespace Stealth.EditorTools
             // and solid like a wall: the faces and the bore between them
             root.AddComponent<MeshCollider>().sharedMesh = corners.collider;
             // the hinge at the doorway's +X edge, on the vault's side of the wall; the leaf turned to show its front to the
-            // corridor, grown so its rim covers the bore and the sleeve (the model's disc, r 1.10, is smaller than the bore,
-            // r 1.135: a ring of light showed round it), its face flat against the wall just clear of the sleeve's lip
+            // corridor, grown so its rim covers the bore and the sleeve with room to spare (the model's disc, r 1.10, is smaller
+            // than the bore, r 1.135: a ring of light showed round it; grown only to 1.166 and 1.5 cm off the wall, the vault
+            // still showed through the gap at a slant), its face flat against the wall, a few millimetres off the sleeve's lip
             const float grow = VaultDoorScale;
-            var hinge = Child(root.transform, "Hinge", new Vector3(VaultDoorOffAxis * grow, VaultBoreCentre * (1f - grow), wall / 2f + VaultDoorFront + 0.015f));
+            var hinge = Child(root.transform, "Hinge", new Vector3(VaultDoorOffAxis * grow, VaultBoreCentre * (1f - grow), wall / 2f + VaultDoorFront + 0.006f));
             var leaf = Model("vault_door");
             leaf.transform.SetParent(hinge.transform, false);
             leaf.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
@@ -158,6 +185,16 @@ namespace Stealth.EditorTools
             door.Blocker = DoorBlocker(root, 0f, 0f, w, h, wall + 0.1f);
             door.LockLamps = new Renderer[0];
             door.Padlocks = new Transform[0];
+            door.LockUnits = new GameObject[0];
+            door.UnitLamps = new Renderer[0];
+            // robots do not walk through the shut vault: its doorway is cut out of the navmesh until a player has opened it
+            var barrier = root.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+            barrier.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
+            barrier.center = new Vector3(0f, h / 2f, 0f);
+            barrier.size = new Vector3(w + 0.4f, h, wall + 0.5f);
+            barrier.carving = true;
+            barrier.carveOnlyStationary = false;
+            door.Barrier = barrier;
             Muffles(root, SoundMaterial.Door);
             return root;
         }
@@ -166,8 +203,8 @@ namespace Stealth.EditorTools
         const float VaultBoreCentre = 1.15f, VaultBoreRadius = 1.135f;
         /// <summary>The round door's model (rooms2_special.py vault_door): disc centre off the hinge axis, its face in front of the hinge.</summary>
         const float VaultDoorOffAxis = 1.1f, VaultDoorFront = 0.185f;
-        /// <summary>The door's disc grown from r 1.10 to 1.166: over the bore (1.135) and its sleeve (1.15).</summary>
-        const float VaultDoorScale = 1.06f;
+        /// <summary>The door's disc grown from r 1.10 to 1.232: well over the bore (1.135) and its sleeve (1.15) — shut, it seals.</summary>
+        const float VaultDoorScale = 1.12f;
 
         /// <summary>
         /// The wall round a round bore in a rectangular doorway (width × height, bottom centre at the origin): the face
@@ -277,6 +314,7 @@ namespace Stealth.EditorTools
             float clear = LevelMetrics.ClearWidth(LevelMetrics.DoorWidth), height = LevelMetrics.DoorHeight, wall = LevelMetrics.WallThickness;
             const float lining = 0.06f, proud = 0.02f, casing = 0.12f, casingDepth = 0.03f;
             var door = root.AddComponent<AutoDoor>();
+            LockLooks(door);
             door.Width = clear;
             // the frame: a lining on the reveals (2 cm proud of both faces) and casings on both faces, all over the wall's cut edge
             var steel = M("Metal");
@@ -314,6 +352,9 @@ namespace Stealth.EditorTools
             door.Blocker = DoorBlocker(root, 0f, 0f, clear, height, 0.14f);
             door.LockLamps = new Renderer[0];
             door.Padlocks = new Transform[0];
+            door.LockUnits = new GameObject[0];
+            door.UnitLamps = new Renderer[0];
+            root.AddComponent<DoorHandle>().Door = door;
             Muffles(root, SoundMaterial.Door);
             return root;
         }
@@ -341,9 +382,7 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// The hostage's cage, 2 x 2 m (its door on +Z): a floor plate, corner posts, bars on every side and over the top,
-        /// the door's bars a part of their own (hidden once open), a person inside; box colliders keep everyone out. The
-        /// storybook style (Blue Prince) has a model of its own (Tools/Blender/rooms2_special.py cage_storybook: an ornate
-        /// brass birdcage on a wooden plinth, a padlock, a tied-up hostage sitting inside), switched by <see cref="StyleParts"/>.
+        /// the door's bars a part of their own (hidden once open), a person inside; box colliders keep everyone out.
         /// </summary>
         static GameObject BuildCage()
         {
@@ -391,7 +430,8 @@ namespace Stealth.EditorTools
             var doorCollider = door.AddComponent<BoxCollider>();
             doorCollider.center = new Vector3(0f, h / 2f, half - 0.04f);
             doorCollider.size = new Vector3(2f * half, h, 0.1f);
-            // the person inside: a player's model, standing at the back, facing the door
+            // the person inside: a player's rigged human with a random look and outfit, put there by the cage itself on
+            // every peer (Cage.OnConfigured) — here only its place
             var hostage = new GameObject("Hostage");
             hostage.transform.SetParent(root.transform, false);
             hostage.AddComponent<KeepUnmerged>();
@@ -401,42 +441,6 @@ namespace Stealth.EditorTools
             Mat("Props", "HostageSkin", new Color(0.86f, 0.68f, 0.56f), smoothness: 0.3f);
             Mat("Props", "HostageHair", new Color(0.18f, 0.12f, 0.08f), smoothness: 0.25f);
             Mat("Props", "Rope", new Color(0.66f, 0.55f, 0.36f), smoothness: 0.1f);
-            // the tied-up person sitting at the back, knees up (Tools/Blender/cage.py cage_hostage: the storybook cage's hostage)
-            var person = Model("cage_hostage");
-            person.name = "BaseHostage";
-            person.transform.SetParent(hostage.transform, false);
-            foreach (var r in person.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                string n = r.gameObject.name;
-                r.sharedMaterial = M(n.StartsWith("HostageSkin") ? "HostageSkin" : n.StartsWith("HostageHair") ? "HostageHair"
-                    : n.StartsWith("HostageRope") ? "Rope" : "HostageCoat");
-            }
-
-            // the storybook model: its frame, its door and its hostage go under the same groups as the base parts
-            var story = Model("cage_storybook");
-            story.name = "Storybook";
-            story.transform.SetParent(root.transform, false);
-            var storyDoor = Group(door.transform, "StoryDoor");
-            var storyHostage = Group(hostage.transform, "StoryHostage");
-            var materials = new Dictionary<string, string>
-            {
-                ["Body"] = "CageWood", ["Accent"] = "CageBrass", ["DoorAccent"] = "CageBrass", ["DoorLock"] = "CageBrass", ["DoorEye"] = "LockLamp",
-                ["HostageBody"] = "HostageCoat", ["HostageSkin"] = "HostageSkin", ["HostageHair"] = "HostageHair", ["HostageRope"] = "Rope",
-            };
-            foreach (var r in story.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                string n = r.gameObject.name;
-                r.sharedMaterial = M(materials.TryGetValue(n, out var m) ? m : "CageBrass");
-                if (n.StartsWith("Door")) r.transform.SetParent(storyDoor, true);
-                else if (n.StartsWith("Hostage")) r.transform.SetParent(storyHostage, true);
-            }
-            var parts = root.AddComponent<StyleParts>();
-            parts.Style = "S06_Storybook";
-            parts.Own = new[] { story, storyDoor.gameObject, storyHostage.gameObject };
-            parts.Default = new[] { frame.gameObject, baseDoor.gameObject, person };
-            story.SetActive(false);
-            storyDoor.gameObject.SetActive(false);
-            storyHostage.gameObject.SetActive(false);
 
             var cage = root.AddComponent<Cage>();
             cage.Door = door;
@@ -460,14 +464,23 @@ namespace Stealth.EditorTools
             ["boots"] = new[] { ("Body", new Color(0.36f, 0.22f, 0.12f), 0.4f, false), ("Accent", new Color(0.08f, 0.08f, 0.08f), 0.2f, false), ("Trim", new Color(0.8f, 0.65f, 0.3f), 0.3f, false) },
             ["tomatoes"] = new[] { ("Body", new Color(0.82f, 0.14f, 0.08f), 0.5f, false), ("Accent", new Color(0.7f, 0.72f, 0.74f), 0.7f, false) },
             ["chess"] = new[] { ("Body", new Color(0.32f, 0.17f, 0.08f), 0.6f, false), ("Accent", new Color(0.9f, 0.85f, 0.72f), 0.65f, false) },
-            ["magazine"] = new[] { ("Body", new Color(0.85f, 0.2f, 0.45f), 0.85f, false), ("Accent", new Color(0.92f, 0.9f, 0.86f), 0.3f, false), ("Trim", new Color(0.97f, 0.97f, 0.95f), 0.7f, false) },
+            ["magazine"] = new[] { ("Body", Color.white, 0.75f, false), ("Accent", new Color(0.92f, 0.9f, 0.86f), 0.3f, false) }, // its cover: PrintCovers
+            ["stun"] = new[] { ("Body", new Color(0.17f, 0.2f, 0.19f), 0.42f, false), ("Accent", new Color(0.05f, 0.05f, 0.052f), 0.25f, false), ("AccentSteel", new Color(0.6f, 0.62f, 0.64f), 0.65f, false), ("AccentCoil", new Color(0.72f, 0.36f, 0.18f), 0.6f, false), ("Trim", new Color(0.86f, 0.62f, 0.06f), 0.4f, false), ("Eye", new Color(0.1f, 0.85f, 0.95f), 0.6f, true) },
             ["pills"] = new[] { ("Body", new Color(0.3f, 0.55f, 0.9f), 0.5f, false), ("Accent", new Color(0.78f, 0.8f, 0.82f), 0.75f, false) },
             ["toothpaste"] = new[] { ("Body", new Color(0.95f, 0.95f, 0.97f), 0.7f, false), ("Accent", new Color(0.15f, 0.4f, 0.85f), 0.65f, false) },
             ["tape"] = new[] { ("Body", new Color(0.5f, 0.52f, 0.54f), 0.5f, false), ("Accent", new Color(0.62f, 0.45f, 0.27f), 0.2f, false) },
+            ["mouse"] = new[] { ("Body", new Color(0.7f, 0.71f, 0.73f), 0.55f, false), ("Accent", new Color(0.08f, 0.08f, 0.09f), 0.5f, false),
+                ("Trim", new Color(0.12f, 0.12f, 0.13f), 0.2f, false), ("TrimSteel", new Color(0.7f, 0.72f, 0.75f), 0.75f, false) },
+            ["reactor"] = new[] { ("Body", new Color(0.62f, 0.64f, 0.66f), 0.7f, false), ("Accent", new Color(0.8f, 0.6f, 0.25f), 0.65f, false),
+                ("Trim", new Color(0.08f, 0.08f, 0.09f), 0.4f, false), ("Eye", new Color(0.25f, 0.9f, 1f), 0.6f, true) }, // camp.py reactor_item: steel, brass cage, the core glows
+            ["stethoscope"] = new[] { ("Body", new Color(0.42f, 0.06f, 0.1f), 0.6f, false), ("Accent", new Color(0.75f, 0.77f, 0.8f), 0.85f, false),
+                ("Trim", new Color(0.06f, 0.06f, 0.065f), 0.4f, false) },
             ["matches"] = new[] { ("Body", new Color(0.9f, 0.7f, 0.15f), 0.4f, false), ("Accent", new Color(0.85f, 0.68f, 0.42f), 0.3f, false), ("Trim", new Color(0.75f, 0.1f, 0.08f), 0.5f, false) },
             ["toiletpaper"] = new[] { ("Body", new Color(0.95f, 0.95f, 0.93f), 0.1f, false), ("Accent", new Color(0.6f, 0.45f, 0.28f), 0.15f, false) },
             ["applecore"] = new[] { ("Body", new Color(0.95f, 0.9f, 0.72f), 0.4f, false), ("Accent", new Color(0.72f, 0.08f, 0.06f), 0.7f, false), ("Trim", new Color(0.3f, 0.18f, 0.08f), 0.3f, false) },
             ["soap"] = new[] { ("Body", new Color(0.95f, 0.8f, 0.85f), 0.6f, false), ("Accent", new Color(0.25f, 0.55f, 0.75f), 0.4f, false) },
+            ["cassette"] = new[] { ("Body", new Color(0.08f, 0.08f, 0.09f), 0.45f, false), ("Trim", new Color(0.92f, 0.88f, 0.78f), 0.3f, false),
+                ("AccentStripe", new Color(0.9f, 0.35f, 0.12f), 0.4f, false), ("AccentReel", new Color(0.95f, 0.95f, 0.95f), 0.5f, false), ("Accent", new Color(0.15f, 0.13f, 0.12f), 0.85f, false) },
             ["ssd"] = new[] { ("Body", new Color(0.1f, 0.1f, 0.11f), 0.55f, false), ("Accent", new Color(0.78f, 0.62f, 0.2f), 0.8f, false), ("Trim", new Color(0.85f, 0.2f, 0.15f), 0.5f, false) },
             ["gamepad"] = new[] { ("Body", new Color(0.16f, 0.17f, 0.2f), 0.45f, false), ("Accent", new Color(0.06f, 0.06f, 0.07f), 0.35f, false), ("Trim", new Color(0.85f, 0.25f, 0.2f), 0.5f, false), ("Eye", new Color(0.3f, 0.7f, 1f), 0.6f, true) },
             ["gamekeyboard"] = new[] { ("Body", new Color(0.07f, 0.07f, 0.08f), 0.5f, false), ("Accent", new Color(0.2f, 0.21f, 0.23f), 0.4f, false), ("Trim", new Color(0.92f, 0.92f, 0.94f), 0.45f, false), ("Eye", new Color(0.9f, 0.25f, 0.95f), 0.6f, true) },
@@ -533,6 +546,7 @@ namespace Stealth.EditorTools
                     string part = looks.Where(x => r.gameObject.name.StartsWith(x.part)).OrderByDescending(x => x.part.Length).Select(x => x.part).FirstOrDefault() ?? "Body";
                     r.sharedMaterial = M($"Gear_{id}_{part}");
                 }
+                if (id == "blueprint") BlueprintFace(m);
                 if (id is "finder" or "profinder")
                 {
                     var glass = m.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.gameObject.name.StartsWith("EyeLed"))
@@ -558,6 +572,55 @@ namespace Stealth.EditorTools
                 }
                 return m;
             });
+        }
+
+        /// <summary>
+        /// A blueprint's face (<see cref="BlueprintSheet"/>): a world-space canvas lying on the sheet's flat middle
+        /// (16 × 10 cm, inside its border, clear of the curled corners) with a slot for every ingredient a recipe can take and
+        /// one for what it makes (a «?» on a sticker, as in the backpack);
+        /// on the WorldText layer, drawn after the style filter — the pictures read in every style.
+        /// </summary>
+        static void BlueprintFace(GameObject model)
+        {
+            var go = new GameObject("Face", typeof(RectTransform));
+            go.transform.SetParent(model.transform, false);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            go.AddComponent<UnityEngine.UI.CanvasScaler>().dynamicPixelsPerUnit = 4f;
+            var rt = (RectTransform)go.transform;
+            rt.sizeDelta = new Vector2(160f, 100f);
+            rt.localScale = Vector3.one * 0.001f;
+            rt.localPosition = new Vector3(0f, 0.0035f, 0f);       // just over the lines of the plan drawn on it
+            rt.localRotation = Quaternion.Euler(90f, 0f, 0f);      // lying face up (a canvas shows its −Z side)
+            var sheet = model.AddComponent<BlueprintSheet>();
+            sheet.Face = rt;
+            sheet.Pictures = new UnityEngine.UI.Image[6];
+            for (int i = 0; i < sheet.Pictures.Length; i++)
+            {
+                var p = new GameObject($"Picture{i}", typeof(RectTransform));
+                p.transform.SetParent(rt, false);
+                var img = p.AddComponent<UnityEngine.UI.Image>();
+                img.raycastTarget = false;
+                img.preserveAspect = true;
+                img.enabled = false;
+                sheet.Pictures[i] = img;
+            }
+            // what it makes, as in the backpack: a «?» on a sticker of its rarity's colour, in the bottom right place
+            UnityEngine.UI.Image Slot(string name, Sprite sprite)
+            {
+                var p = new GameObject(name, typeof(RectTransform));
+                p.transform.SetParent(rt, false);
+                var img = p.AddComponent<UnityEngine.UI.Image>();
+                img.sprite = sprite;
+                img.raycastTarget = false;
+                img.preserveAspect = sprite != null;
+                img.enabled = false;
+                return img;
+            }
+            sheet.ResultSticker = Slot("ResultSticker", null);
+            sheet.Result = Slot("Result", null);
+            sheet.Question = Icon("question");
+            SetLayerRecursive(go, LevelMetrics.WorldTextLayer);
         }
 
         /// <summary>The tools among the items: their meshes (one per shape) and the lure speaker's own model.</summary>
@@ -634,8 +697,8 @@ namespace Stealth.EditorTools
                 return m;
             });
             // the book, canned food, the screwdriver, the belt bag (Tools/Blender/poi.py item_<id>_model)
-            Mat("Items", "BookCover", new Color(0.45f, 0.12f, 0.1f), smoothness: 0.25f);
-            Mat("Items", "BookPages", new Color(0.92f, 0.88f, 0.76f), smoothness: 0.1f);
+            Mat("Items", "BookCover", Color.white, smoothness: 0.25f);
+            Mat("Items", "BookPagesFlat", Color.white, smoothness: 0.1f);
             Mat("Items", "CanTin", new Color(0.72f, 0.74f, 0.76f), smoothness: 0.75f);
             Mat("Items", "CanLabel", new Color(0.85f, 0.32f, 0.12f), smoothness: 0.35f);
             Mat("Items", "ScrewHandle", new Color(0.95f, 0.72f, 0.08f), smoothness: 0.6f);
@@ -649,12 +712,13 @@ namespace Stealth.EditorTools
                 if (extra is var (part, mat)) foreach (var r in Parts(m, part)) r.sharedMaterial = M(mat);
                 return m;
             });
-            // parts: book — Body cover, Accent pages, AccentLabel the gilt title; cans — Body labels, Accent the tins;
+            // parts: book — Body the printed cover, Accent pages; cans — Body labels, Accent the tins;
             // screwdriver — Body handle, Accent steel; belt bag — Body nylon, Accent strap and buckle, AccentZip the zips
-            var book = ItemModel("item_book_model", "BookModel", "BookCover", "BookPages", "BookPages", ("AccentLabel", "KeyBrass"));
+            var book = ItemModel("item_book_model", "BookModel", "BookCover", "BookPagesFlat", "BookPagesFlat");
             var cans = ItemModel("item_cans_model", "CansModel", "CanLabel", "CanTin", "CanTin");
             var screwdriver = ItemModel("item_screwdriver_model", "ScrewdriverModel", "ScrewHandle", "ShovelSteel", "ShovelSteel");
             var beltBag = ItemModel("item_beltbag_model", "BeltBagModel", "BagFabric", "BagStrap", "ShovelSteel", ("AccentZip", "ShovelSteel"));
+            var stun = GearModel("stun"); // the robots' stunner off the programming console (Tools/Blender/items_more.py)
             var icons = new Sprite[ItemCatalog.Shapes.Length];
             icons[ItemCatalog.Book] = ItemIcon("book");
             icons[ItemCatalog.Cans] = ItemIcon("cans");
@@ -678,6 +742,7 @@ namespace Stealth.EditorTools
                 gear[shape] = GearModel(id);
                 icons[shape] = ItemIcon(id);
             }
+            PrintCovers();
             var meshes = ItemCatalog.Shapes.Select(s =>
             {
                 // the speaker's piece in a grid is a domino; the cage's key looks like the door keys; the shovel's piece in
@@ -685,7 +750,7 @@ namespace Stealth.EditorTools
                 return ItemPieceMesh(s.Id);
             }).ToArray();
             if (visuals.Meshes != null && visuals.Meshes.SequenceEqual(meshes) && visuals.Models != null && visuals.Models.Length == ItemCatalog.Shapes.Length
-                && visuals.Models[ItemCatalog.Speaker] == lure && visuals.Models[ItemCatalog.Shovel] == shovel
+                && visuals.Models[ItemCatalog.Speaker] == lure && visuals.Models[ItemCatalog.Stun] == stun && visuals.Models[ItemCatalog.Shovel] == shovel
                 && visuals.Models[ItemCatalog.Flashlight] == flashlight && visuals.Models[ItemCatalog.Battery] == battery
                 && visuals.Models[ItemCatalog.Key] == key && visuals.Models[ItemCatalog.CageKey] == cageKey && visuals.Models[ItemCatalog.ShelterMap] == map
                 && visuals.Models[ItemCatalog.Book] == book && visuals.Models[ItemCatalog.Cans] == cans
@@ -695,6 +760,7 @@ namespace Stealth.EditorTools
             visuals.Meshes = meshes;
             visuals.Models = new GameObject[ItemCatalog.Shapes.Length];
             visuals.Models[ItemCatalog.Speaker] = lure;
+            visuals.Models[ItemCatalog.Stun] = stun;
             visuals.Models[ItemCatalog.Shovel] = shovel;
             visuals.Models[ItemCatalog.Flashlight] = flashlight;
             visuals.Models[ItemCatalog.Battery] = battery;
@@ -806,34 +872,6 @@ namespace Stealth.EditorTools
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
-        }
-
-        /// <summary>The warden: a tall sentinel on wheels with a floodlight head; it watches a doorway and raises the alarm.</summary>
-        static GameObject BuildWarden(RadioRipple ripple)
-        {
-            Mat("Robots", "WardenBody", new Color(0.18f, 0.42f, 0.62f), smoothness: 0.45f);
-            var go = MobileRobot("RobotWarden", "robot_warden", "WardenBody", 0.42f, new Vector3(0, 1.55f, 0.27f), ripple, (s, t, anim) =>
-            {
-                // sharp eyes on the doorway, keen ears (that is how it is drawn away), no fighting: it calls the others
-                s.ViewDistance = 10f; s.ViewAngle = 110f; s.DetectionSpeed = 1.1f; s.PeripheralDistance = 3f;
-                s.HearingMultiplier = 1.8f;
-                t.CanAttack = false;
-                t.AlarmOnDetect = true;
-                t.AlarmRadius = 30f;
-                t.CanUseStairs = false;
-                t.PatrolSpeed = 1.1f; t.InvestigateSpeed = 2.6f; t.ChaseSpeed = 2.6f;
-                t.WarningTime = 0.8f;
-                t.PatrolWaitMin = 1.5f; t.PatrolWaitMax = 3f;
-            });
-            // the floodlight and the beacon turn with the head
-            var head = Find(go, "AccentHead" + RobotAnimator.PivotSuffix) ?? Find(go, "AccentHead");
-            if (head != null)
-                foreach (var n in new[] { "EyeLens", "EyeBeacon" })
-                {
-                    var part = Find(go, n);
-                    if (part != null) part.SetParent(head, true);
-                }
-            return go;
         }
     }
 }

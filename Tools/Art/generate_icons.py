@@ -1,4 +1,4 @@
-"""HUD icons: the reticle's interaction glyphs, hint/button glyphs (info, question, tired_arms, combine), robot and device markers (robot_<kind>), the noise speaker, the visibility eye, hearts, key caps and mouse buttons.
+"""HUD icons: the reticle's interaction glyphs, hint/button glyphs (info, question, tired_arms, combine), the camp chief's exclaim, robot and device markers (robot_<kind>), the noise speaker, the visibility eye, hearts, key caps and mouse buttons.
 
     python Tools/Art/generate_icons.py                  # everything
     python Tools/Art/generate_icons.py --only robot_    # only the icons whose name starts with the prefix
@@ -266,6 +266,13 @@ def question(g):
     g.ellipse((0.42, 0.75, 0.58, 0.91))
 
 
+def exclaim(g):
+    """A bold exclamation mark: a stem narrowing to its foot and a round dot (the camp chief's «I have something for you»)."""
+    g.poly([(0.36, 0.08), (0.64, 0.08), (0.57, 0.66), (0.43, 0.66)])
+    g.ellipse((0.36, 0.06, 0.64, 0.16))               # the stem's round top
+    g.ellipse((0.385, 0.74, 0.615, 0.97))
+
+
 def tired_arms(g):
     """A status glyph: an arm seen from the side, the biceps slack and the forearm hanging down, sweat dripping."""
     g.line([(0.08, 0.50), (0.50, 0.54)], 0.17)                     # upper arm out from the shoulder
@@ -477,6 +484,35 @@ def house_abandoned(g):
     g.line([(0.24, 0.56), (0.40, 0.42)], 0.05, on="d")
     g.rrect((0.58, 0.40, 0.76, 0.56), 0.01, on="d")
     g.poly([(0.50, 0.62), (0.60, 0.80), (0.40, 0.80)], on="d")
+
+
+def house_testrooms(g):
+    # the rooms test seen from above: a floor plan of three rooms off a corridor, a door gap in each wall
+    g.rrect((0.12, 0.16, 0.88, 0.84), 0.03)
+    g.rrect((0.19, 0.23, 0.45, 0.50), 0.01, on="d")
+    g.rrect((0.52, 0.23, 0.81, 0.50), 0.01, on="d")
+    g.rrect((0.19, 0.57, 0.81, 0.77), 0.01, on="d")
+    g.rrect((0.27, 0.48, 0.36, 0.59), 0.0)
+    g.rrect((0.62, 0.48, 0.71, 0.59), 0.0)
+
+
+def _steps(g):
+    # a flight seen from the side: three steps rising to the right, filled down to the floor
+    g.poly([(0.10, 0.88), (0.10, 0.70), (0.30, 0.70), (0.30, 0.52), (0.50, 0.52), (0.50, 0.34), (0.66, 0.34), (0.66, 0.88)])
+
+
+def stairs_up(g):
+    # the map's stairs going up from this floor: the steps and an arrow pointing up
+    _steps(g)
+    g.line([(0.82, 0.86), (0.82, 0.20)], STROKE * 1.3)
+    g.poly([(0.70, 0.30), (0.82, 0.10), (0.94, 0.30)])
+
+
+def stairs_down(g):
+    # the map's stairs arriving from the floor below: the steps and an arrow pointing down
+    _steps(g)
+    g.line([(0.82, 0.12), (0.82, 0.78)], STROKE * 1.3)
+    g.poly([(0.70, 0.68), (0.82, 0.88), (0.94, 0.68)])
 
 
 def job_vault(g):
@@ -704,24 +740,308 @@ def robot_sweeper(g):
 
 
 def robot_warden(g):
-    # a heavy guard behind a tall shield: wide shoulders, a head with its eye over the rim, feet below
-    g.rrect((0.32, 0.04, 0.68, 0.26), 0.06)
-    _dot(g, 0.50, 0.15, 0.06, on="d")
-    g.rrect((0.06, 0.26, 0.94, 0.44), 0.08)
-    g.rrect((0.20, 0.84, 0.40, 0.94), 0.03)
-    g.rrect((0.60, 0.84, 0.80, 0.94), 0.03)
-    shield = [(0.16, 0.32), (0.84, 0.32), (0.84, 0.64), (0.50, 0.90), (0.16, 0.64)]
-    g.poly(shield)
-    g.cut(mask_of(g.size, lambda m: [m.line([a, b], 0.035) for a, b in zip(shield, shield[1:] + shield[:1])]))
-    g.line([(0.32, 0.46), (0.50, 0.60), (0.68, 0.46)], 0.07, on="d")
+    # a stocky door-keeper: a peaked cap over a boxy head, a wide body with a padlock on its chest, stubby legs
+    g.poly([(0.30, 0.15), (0.33, 0.04), (0.67, 0.04), (0.70, 0.15)])
+    g.rrect((0.22, 0.13, 0.80, 0.19), 0.03)
+    g.rrect((0.30, 0.21, 0.70, 0.37), 0.05)
+    _dot(g, 0.50, 0.29, 0.045, on="d")
+    g.rrect((0.14, 0.40, 0.86, 0.80), 0.08)
+    g.arc((0.39, 0.44, 0.61, 0.66), 180, 360, 0.05, on="d")
+    g.line([(0.39, 0.55), (0.39, 0.60)], 0.05, on="d")
+    g.line([(0.61, 0.55), (0.61, 0.60)], 0.05, on="d")
+    g.rrect((0.33, 0.57, 0.67, 0.76), 0.03, on="d")
+    _dot(g, 0.50, 0.64, 0.03)
+    g.line([(0.50, 0.65), (0.50, 0.70)], 0.035)
+    g.rrect((0.20, 0.82, 0.42, 0.93), 0.03)
+    g.rrect((0.58, 0.82, 0.80, 0.93), 0.03)
+
+
+def robot_repairman(g):
+    # a low four-legged technician in profile, its head forward, one arm up with a big open-jaw wrench
+    g.rrect((0.16, 0.44, 0.72, 0.62), 0.07)
+    g.rrect((0.64, 0.32, 0.86, 0.50), 0.05)
+    _dot(g, 0.78, 0.40, 0.035, on="d")
+    for hip, knee, foot in (((0.22, 0.58), (0.10, 0.72), (0.14, 0.90)), ((0.36, 0.60), (0.30, 0.76), (0.34, 0.90)),
+                            ((0.52, 0.60), (0.58, 0.76), (0.54, 0.90)), ((0.66, 0.58), (0.80, 0.72), (0.76, 0.90))):
+        g.line([hip, knee, foot], RS * 0.8)
+    g.line([(0.40, 0.46), (0.22, 0.30)], RS * 0.8)
+    g.line([(0.10, 0.42), (0.32, 0.20)], 0.08)
+    _dot(g, 0.35, 0.17, 0.10)
+    slot = [(0.375, 0.195), (0.325, 0.145), (0.43, 0.04), (0.48, 0.09)]
+    g.cut(mask_of(g.size, lambda m: (m.poly(slot), _dot(m, 0.35, 0.17, 0.035))))
+
+
+def robot_smoker(g):
+    # a smoke machine: a round tank on two wheels, two chimneys on top puffing clouds
+    for cx, cy, r in ((0.22, 0.24, 0.07), (0.32, 0.15, 0.085), (0.45, 0.10, 0.06),
+                      (0.62, 0.27, 0.06), (0.73, 0.19, 0.08), (0.86, 0.12, 0.065)):
+        _dot(g, cx, cy, r)
+    g.rrect((0.22, 0.34, 0.33, 0.54), 0.02)
+    g.rrect((0.56, 0.40, 0.66, 0.54), 0.02)
+    g.rrect((0.08, 0.50, 0.88, 0.80), 0.15)
+    for x in (0.38, 0.62):
+        g.line([(x, 0.52), (x, 0.78)], 0.04, on="d")
+    for cx in (0.26, 0.70):
+        _dot(g, cx, 0.84, 0.10)
+        _dot(g, cx, 0.84, 0.035, on="d")
+
+
+def robot_polluter(g):
+    # a broken floor washer: a boxy tank on two wheels with a bent pipe at the back, drops falling into a puddle behind it
+    g.rrect((0.30, 0.26, 0.90, 0.66), 0.10)
+    g.rrect((0.50, 0.14, 0.74, 0.28), 0.03)
+    g.line([(0.42, 0.40), (0.78, 0.40)], 0.04, on="d")
+    for cx in (0.44, 0.76):
+        _dot(g, cx, 0.72, 0.10)
+        _dot(g, cx, 0.72, 0.035, on="d")
+    g.line([(0.32, 0.50), (0.16, 0.50), (0.16, 0.60)], RS * 0.8)
+    for cx, cy, r in ((0.16, 0.70, 0.035), (0.10, 0.78, 0.03)):
+        _dot(g, cx, cy, r)
+    g.rrect((0.03, 0.86, 0.50, 0.94), 0.04)
+
+
+def robot_relay(g):
+    # a loudspeaker mast: a horn on top facing right, a box on the pole, a tripod foot, sound waves out of the horn
+    g.poly([(0.40, 0.92), (0.30, 0.70), (0.38, 0.70), (0.46, 0.86)])
+    g.poly([(0.20, 0.92), (0.30, 0.70), (0.22, 0.70), (0.12, 0.86)])
+    g.rrect((0.08, 0.86, 0.44, 0.93), 0.03)
+    g.line([(0.26, 0.88), (0.26, 0.30)], RS)
+    g.rrect((0.14, 0.46, 0.38, 0.64), 0.04)
+    for y in (0.51, 0.59):
+        g.line([(0.19, y), (0.33, y)], 0.035, on="d")
+    g.poly([(0.12, 0.22), (0.30, 0.22), (0.56, 0.06), (0.56, 0.42), (0.30, 0.30), (0.12, 0.30)])
+    for r in (0.14, 0.28):
+        g.arc((0.56 - r, 0.24 - r, 0.56 + r, 0.24 + r), -45, 45, RS * 0.75)
+
+
+def robot_nurse(g):
+    # a nurse robot: a cap with a cross over its head, a small body, a big syringe held up at its side
+    g.poly([(0.12, 0.30), (0.18, 0.08), (0.52, 0.08), (0.58, 0.30)])
+    g.line([(0.35, 0.12), (0.35, 0.26)], 0.055, on="d")
+    g.line([(0.28, 0.19), (0.42, 0.19)], 0.055, on="d")
+    g.rrect((0.08, 0.28, 0.62, 0.60), 0.09)
+    g.line([(0.10, 0.31), (0.60, 0.31)], 0.035, on="d")
+    _dot(g, 0.25, 0.45, 0.045, on="d")
+    _dot(g, 0.45, 0.45, 0.045, on="d")
+    g.rrect((0.16, 0.64, 0.54, 0.92), 0.07)
+    g.line([(0.52, 0.74), (0.74, 0.64)], RS * 0.8)
+    g.rrect((0.74, 0.28, 0.90, 0.68), 0.03)
+    for y in (0.38, 0.48, 0.58):
+        g.line([(0.74, y), (0.81, y)], 0.03, on="d")
+    g.line([(0.82, 0.28), (0.82, 0.07)], 0.04)
+    g.line([(0.82, 0.68), (0.82, 0.84)], 0.05)
+    g.rrect((0.72, 0.83, 0.92, 0.90), 0.02)
+
+
+def robot_mimic(g):
+    # a crate with a zigzag mouth full of teeth, two eyes, and spindly legs under it
+    for hip, knee, foot in (((0.22, 0.62), (0.10, 0.76), (0.14, 0.92)), ((0.40, 0.64), (0.36, 0.78), (0.38, 0.92)),
+                            ((0.60, 0.64), (0.64, 0.78), (0.62, 0.92)), ((0.78, 0.62), (0.90, 0.76), (0.86, 0.92))):
+        g.line([hip, knee, foot], RS * 0.75)
+    g.rrect((0.08, 0.08, 0.92, 0.66), 0.03)
+    n, x0, x1 = 6, 0.16, 0.84
+    w = (x1 - x0) / n
+    top = []
+    for i in range(n):
+        top += [(x0 + i * w, 0.34), (x0 + (i + 0.5) * w, 0.47)]
+    top.append((x1, 0.34))
+    bottom = [(x1, 0.57)]
+    for i in range(n - 1, 0, -1):
+        bottom += [(x0 + (i + 0.5) * w, 0.57), (x0 + i * w, 0.43)]
+    bottom += [(x0 + 0.5 * w, 0.57), (x0, 0.57)]
+    mouth = top + bottom
+    g.cut(mask_of(g.size, lambda m: (m.poly(mouth), _dot(m, 0.32, 0.21, 0.055), _dot(m, 0.68, 0.21, 0.055))))
+
+
+def robot_salesman(g):
+    # a kiosk robot: a scalloped awning, a booth with a screen face, a megaphone to the right, a price tag on a string
+    g.rrect((0.04, 0.24, 0.62, 0.34), 0.02)
+    for x in (0.11, 0.255, 0.40, 0.545):
+        _dot(g, x, 0.34, 0.072)
+    g.rrect((0.10, 0.46, 0.56, 0.92), 0.04)
+    g.rrect((0.17, 0.53, 0.49, 0.70), 0.03, on="d")
+    _dot(g, 0.27, 0.615, 0.035)
+    _dot(g, 0.39, 0.615, 0.035)
+    g.line([(0.14, 0.79), (0.52, 0.79)], 0.035, on="d")
+    g.line([(0.54, 0.68), (0.64, 0.58)], RS * 0.8)
+    g.poly([(0.60, 0.50), (0.68, 0.50), (0.93, 0.38), (0.93, 0.72), (0.68, 0.60), (0.60, 0.60)])
+    g.line([(0.88, 0.42), (0.88, 0.68)], 0.035, on="d")
+    g.line([(0.60, 0.25), (0.70, 0.18)], 0.03)
+    tag = _rot([(0.68, 0.10), (0.84, 0.10), (0.92, 0.18), (0.84, 0.26), (0.68, 0.26)], 0.80, 0.18, -25)
+    g.poly(tag)
+    hole = _rot([(0.735, 0.18)], 0.80, 0.18, -25)[0]
+    _dot(g, hole[0], hole[1], 0.03, on="d")
+
+
+def robot_gunner(g):
+    # the guard's silhouette (shifted left) holding a rifle across its chest, the barrel out to the right
+    g.rrect((0.24, 0.06, 0.60, 0.32), 0.07)
+    _dot(g, 0.42, 0.19, 0.075, on="d")
+    _dot(g, 0.42, 0.19, 0.03)
+    g.rrect((0.19, 0.36, 0.65, 0.62), 0.07)
+    g.line([(0.32, 0.60), (0.27, 0.75), (0.30, 0.87)], RS)
+    g.line([(0.52, 0.60), (0.57, 0.75), (0.54, 0.87)], RS)
+    g.rrect((0.16, 0.84, 0.36, 0.93), 0.03)
+    g.rrect((0.48, 0.84, 0.68, 0.93), 0.03)
+
+    def gun(m, e):
+        m.rrect((0.30 - e, 0.42 - e, 0.78 + e, 0.52 + e), 0.03 + e)
+        m.rrect((0.76 - e, 0.44 - e, 0.95 + e, 0.49 + e), 0.02 + e)
+        m.poly([(0.48 - e, 0.50), (0.58 + e, 0.50), (0.56 + e, 0.62 + e), (0.46 - e, 0.62 + e)])
+    g.cut(mask_of(g.size, lambda m: gun(m, 0.035)))
+    gun(g, 0.0)
+
+
+def robot_driller(g):
+    # a tracked machine in profile: a cab with a window and an exhaust, a big cone drill pointing right
+    g.rrect((0.04, 0.70, 0.66, 0.92), 0.11)
+    for x in (0.15, 0.29, 0.43, 0.56):
+        _dot(g, x, 0.81, 0.04, on="d")
+    g.rrect((0.20, 0.24, 0.28, 0.42), 0.02)
+    g.rrect((0.10, 0.38, 0.56, 0.70), 0.06)
+    g.rrect((0.18, 0.45, 0.36, 0.58), 0.02, on="d")
+    g.rrect((0.52, 0.46, 0.64, 0.64), 0.02)
+    g.poly([(0.62, 0.34), (0.96, 0.55), (0.62, 0.76)])
+    for x in (0.70, 0.79):
+        h = 0.21 * (0.96 - x) / 0.34
+        g.line([(x - 0.03, 0.55 - h), (x + 0.03, 0.55 + h)], 0.035, on="d")
+
+
+def robot_exterminator(g):
+    # a sprayer: a gas-mask head (two round lenses, a filter snout), a gas tank on its back, a spray wand misting right
+    g.rrect((0.04, 0.40, 0.22, 0.84), 0.09)
+    g.rrect((0.10, 0.34, 0.16, 0.42), 0.01)
+    for y in (0.52, 0.72):
+        g.line([(0.06, y), (0.20, y)], 0.035, on="d")
+    g.rrect((0.28, 0.46, 0.64, 0.80), 0.07)
+    g.rrect((0.32, 0.80, 0.43, 0.94), 0.03)
+    g.rrect((0.49, 0.80, 0.60, 0.94), 0.03)
+    g.ellipse((0.28, 0.06, 0.64, 0.40))
+    _dot(g, 0.385, 0.20, 0.055, on="d")
+    _dot(g, 0.535, 0.20, 0.055, on="d")
+    g.rrect((0.39, 0.30, 0.53, 0.46), 0.04)
+    g.line([(0.40, 0.385), (0.52, 0.385)], 0.03, on="d")
+    g.line([(0.62, 0.58), (0.84, 0.46)], 0.06)
+    g.rrect((0.82, 0.42, 0.90, 0.50), 0.02)
+    for cx, cy, r in ((0.92, 0.32, 0.04), (0.84, 0.28, 0.03), (0.95, 0.42, 0.03)):
+        _dot(g, cx, cy, r)
+
+
+def robot_banshee(g):
+    # a tall thin wailer: a horn for a head (its wide mouth up), a stick body with long arms, sound rings to both sides
+    g.ellipse((0.30, 0.06, 0.70, 0.16))
+    g.poly([(0.31, 0.11), (0.69, 0.11), (0.55, 0.40), (0.45, 0.40)])
+    g.ellipse((0.36, 0.08, 0.64, 0.14), on="d")
+    g.line([(0.50, 0.38), (0.50, 0.70)], RS * 0.8)
+    g.line([(0.50, 0.48), (0.32, 0.58), (0.24, 0.76)], RS * 0.6)
+    g.line([(0.50, 0.48), (0.68, 0.58), (0.76, 0.76)], RS * 0.6)
+    g.line([(0.50, 0.68), (0.42, 0.90)], RS * 0.7)
+    g.line([(0.50, 0.68), (0.58, 0.90)], RS * 0.7)
+    for r in (0.30, 0.42):
+        g.arc((0.50 - r, 0.24 - r, 0.50 + r, 0.24 + r), 150, 210, RS * 0.7)
+        g.arc((0.50 - r, 0.24 - r, 0.50 + r, 0.24 + r), -30, 30, RS * 0.7)
+
+
+def robot_maniac(g):
+    # a lanky hunched figure stalking left: a big sack over its back, a long arm forward with a hook, a hook on the sack
+    g.ellipse((0.56, 0.04, 0.92, 0.44))
+    g.poly([(0.50, 0.14), (0.62, 0.10), (0.62, 0.24)])
+    g.line([(0.34, 0.26), (0.50, 0.18), (0.60, 0.52)], 0.14)
+    _dot(g, 0.27, 0.27, 0.085)
+    _dot(g, 0.24, 0.27, 0.025, on="d")
+    g.line([(0.60, 0.52), (0.52, 0.72), (0.46, 0.92)], RS * 0.85)
+    g.line([(0.60, 0.52), (0.70, 0.72), (0.70, 0.92)], RS * 0.85)
+    g.line([(0.42, 0.28), (0.28, 0.44), (0.24, 0.58)], RS * 0.75)
+    g.line([(0.24, 0.58), (0.24, 0.66)], 0.05)
+    g.arc((0.08, 0.58, 0.24, 0.74), 0, 180, 0.05)
+    g.line([(0.08, 0.66), (0.10, 0.61)], 0.05)
+    g.line([(0.88, 0.40), (0.88, 0.58)], 0.045)
+    g.arc((0.76, 0.52, 0.88, 0.64), 0, 180, 0.045)
+    g.line([(0.76, 0.58), (0.78, 0.53)], 0.045)
+
+
+# ------------------------------------------------------------------ car upgrades (the garage's upgrade bench, 96 px)
+
+def upgrade_engine(g):
+    """An engine block from the side: the block with cooling fins, a cylinder head on top, a pulley at the front."""
+    g.rrect((0.16, 0.36, 0.78, 0.82), 0.06)                       # the block
+    g.rrect((0.22, 0.22, 0.72, 0.38), 0.04)                       # the cylinder head
+    for x in (0.30, 0.42, 0.54, 0.66):
+        g.line([(x, 0.46), (x, 0.74)], 0.035, on="d")             # fins
+    g.ellipse((0.74, 0.50, 0.94, 0.70))                           # the pulley
+    g.ellipse((0.81, 0.57, 0.87, 0.63), on="d")
+    g.rrect((0.30, 0.10, 0.40, 0.24), 0.02)                       # an intake stub
+    g.rrect((0.50, 0.10, 0.60, 0.24), 0.02)
+    g.line([(0.20, 0.90), (0.74, 0.90)], 0.06)                    # the stand under it
+
+
+def upgrade_trunk(g):
+    """Shelves in a pickup's bed: the bed's walls seen from behind and three shelf boards across it."""
+    g.line([(0.10, 0.20), (0.10, 0.88), (0.90, 0.88), (0.90, 0.20)], 0.08)
+    for y in (0.36, 0.56, 0.74):
+        g.rrect((0.16, y - 0.035, 0.84, y + 0.035), 0.015)
+    g.rrect((0.22, 0.20, 0.38, 0.32), 0.02)                       # boxes on the shelves
+    g.rrect((0.56, 0.42, 0.74, 0.52), 0.02)
+    g.rrect((0.30, 0.60, 0.44, 0.70), 0.02)
+
+
+def upgrade_backpack(g):
+    """Linus's backpack: a rounded pack with a carry loop, a flap over its top with a buckle, a pocket on its front."""
+    g.arc((0.38, 0.06, 0.62, 0.30), 180, 360, 0.06)                # the carry loop
+    g.rrect((0.20, 0.20, 0.80, 0.92), 0.14)
+    g.rrect((0.20, 0.20, 0.80, 0.46), 0.12, on="d")                 # the flap's edge
+    g.rrect((0.24, 0.24, 0.76, 0.42), 0.10)
+    g.rrect((0.44, 0.38, 0.56, 0.52), 0.02, on="d")                 # the buckle
+    g.rrect((0.32, 0.60, 0.68, 0.84), 0.05, on="d")                 # the pocket
+    g.rrect((0.36, 0.64, 0.64, 0.80), 0.04)
+
+
+def upgrade_radio(g):
+    """The car radio: a deck with a cassette window (two reels), a display bar and two knobs."""
+    g.rrect((0.06, 0.26, 0.94, 0.78), 0.06)
+    g.rrect((0.28, 0.36, 0.72, 0.68), 0.03, fill=False, width=0.045, on="d")   # the cassette window's frame
+    g.ellipse((0.35, 0.44, 0.47, 0.56), on="d")                     # its two reels
+    g.ellipse((0.53, 0.44, 0.65, 0.56), on="d")
+    g.rrect((0.40, 0.31, 0.60, 0.35), 0.01, on="d")                 # the display
+    g.ellipse((0.11, 0.42, 0.25, 0.56), on="d")                     # the knobs
+    g.ellipse((0.75, 0.42, 0.89, 0.56), on="d")
+    g.line([(0.62, 0.26), (0.84, 0.06)], 0.035)                     # the antenna
+
+
+def upgrade_teleport(g):
+    """The panic button: a big round button on a square plate, rays around it."""
+    g.rrect((0.20, 0.48, 0.80, 0.88), 0.06)
+    g.ellipse((0.30, 0.30, 0.70, 0.70))
+    g.ellipse((0.38, 0.38, 0.62, 0.62), on="d")
+    for a in (200, 240, 270, 300, 340):
+        r = math.radians(a)
+        g.line([(0.50 + math.cos(r) * 0.30, 0.50 + math.sin(r) * 0.30), (0.50 + math.cos(r) * 0.44, 0.50 + math.sin(r) * 0.44)], 0.05)
+
+
+def upgrade_planned(g):
+    """Not made yet: a padlock with a question mark on its body."""
+    g.arc((0.30, 0.10, 0.70, 0.56), 180, 360, 0.08)
+    g.line([(0.30, 0.33), (0.30, 0.46)], 0.08)
+    g.line([(0.70, 0.33), (0.70, 0.46)], 0.08)
+    g.rrect((0.18, 0.44, 0.82, 0.92), 0.08)
+    g.arc((0.40, 0.52, 0.60, 0.70), 200, 380, 0.05, on="d")
+    g.line([(0.50, 0.70), (0.50, 0.76)], 0.05, on="d")
+    g.ellipse((0.47, 0.81, 0.53, 0.87), on="d")
+
+
+UPGRADES = {"upgrade_engine": upgrade_engine, "upgrade_trunk": upgrade_trunk, "upgrade_backpack": upgrade_backpack, "upgrade_radio": upgrade_radio,
+            "upgrade_teleport": upgrade_teleport, "upgrade_planned": upgrade_planned}
 
 
 ROBOTS = {
     "robot_guard": robot_guard, "robot_listener": robot_listener, "robot_drone": robot_drone, "robot_spider": robot_spider,
-    "robot_vacuum": robot_vacuum, "robot_turret": robot_turret, "robot_thumper": robot_thumper, "robot_hound": robot_hound,
-    "robot_sorter": robot_sorter, "robot_worker": robot_worker, "robot_hunter": robot_hunter, "robot_lidar": robot_lidar,
+    "robot_vacuum": robot_vacuum, "robot_turret": robot_turret, "robot_thumper": robot_thumper, 
+    "robot_sorter": robot_sorter, "robot_worker": robot_worker, "robot_lidar": robot_lidar,
     "robot_motionsensor": robot_motionsensor, "robot_pressureplate": robot_pressureplate, "robot_camera": robot_camera,
-    "robot_sweeper": robot_sweeper, "robot_warden": robot_warden,
+    "robot_sweeper": robot_sweeper,
+    "robot_warden": robot_warden, "robot_repairman": robot_repairman, "robot_smoker": robot_smoker, "robot_polluter": robot_polluter, "robot_relay": robot_relay,
+    "robot_nurse": robot_nurse, "robot_mimic": robot_mimic, "robot_salesman": robot_salesman, "robot_gunner": robot_gunner,
+    "robot_driller": robot_driller, "robot_exterminator": robot_exterminator, "robot_banshee": robot_banshee, "robot_maniac": robot_maniac,
 }
 
 
@@ -759,10 +1079,12 @@ def main(only=None):
         jobs.append((name, lambda n=name, d=draw: make(n, d)))
     for name, draw in {"house_office": house_office, "house_business": house_business, "house_datacenter": house_datacenter,
                        "house_warehouse": house_warehouse, "house_hq": house_hq, "house_hospital": house_hospital,
-                       "house_garage": house_garage, "house_apartments": house_apartments, "house_abandoned": house_abandoned, "job_vault": job_vault, "job_hostage": job_hostage}.items():
+                       "house_garage": house_garage, "house_apartments": house_apartments, "house_abandoned": house_abandoned, "house_testrooms": house_testrooms, "job_vault": job_vault, "job_hostage": job_hostage}.items():
         jobs.append((name, lambda n=name, d=draw: make(n, d, size=96)))
     for name, draw in ROBOTS.items():
         jobs.append((name, lambda n=name, d=draw: make(n, d)))
+    for name, draw in UPGRADES.items():
+        jobs.append((name, lambda n=name, d=draw: make(n, d, size=96)))
     for level in range(4):
         jobs.append((f"noise_{level}", lambda lv=level: make(f"noise_{lv}", speaker(lv))))
     frames = 8
@@ -773,6 +1095,9 @@ def main(only=None):
     jobs.append(("keycap", keycap))
     for name, draw in {"info": info, "question": question, "tired_arms": tired_arms, "combine": combine}.items():
         jobs.append((name, lambda n=name, d=draw: make(n, d)))
+    jobs.append(("exclaim", lambda: make("exclaim", exclaim, size=128)))
+    jobs.append(("stairs_up", lambda: make("stairs_up", stairs_up)))
+    jobs.append(("stairs_down", lambda: make("stairs_down", stairs_down)))
     jobs.append(("arrow_left", lambda: make("arrow_left", arrow_left)))
     jobs.append(("arrow_right", lambda: make("arrow_right", arrow_right)))
     for b in ("lmb", "rmb", "mmb", "wheel"):

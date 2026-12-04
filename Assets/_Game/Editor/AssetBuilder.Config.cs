@@ -9,7 +9,7 @@ namespace Stealth.EditorTools
     public static partial class AssetBuilder
     {
         const string ConfigDir = DataDir + "/Config";
-        const string GameConfigPath = Root + "/Resources/" + GameConfig.ResourcePath + ".asset";
+        const string GameConfigPath = GameConfig.AssetPath; // (once Resources/GameConfig: P27, the game's content root reaches it now)
 
         /// <summary>
         /// Tuning assets with the defaults from code. Created once and then edited by hand: never overwritten,
@@ -25,6 +25,7 @@ namespace Stealth.EditorTools
             if (root.Items == null) { root.Items = TuningAsset<ItemsConfig>(ConfigDir + "/Items.asset"); dirty = true; }
             if (root.Audio == null) { root.Audio = TuningAsset<AudioConfig>(ConfigDir + "/Audio.asset"); dirty = true; }
             if (root.Perception == null) { root.Perception = TuningAsset<PerceptionConfig>(ConfigDir + "/Perception.asset"); dirty = true; }
+            if (root.Meta == null) { root.Meta = TuningAsset<MetaConfig>(ConfigDir + "/Meta.asset"); dirty = true; }
             if (dirty) EditorUtility.SetDirty(root);
             AssetDatabase.SaveAssets();
             Tuning.Use(root); // item colours for the materials come from the config

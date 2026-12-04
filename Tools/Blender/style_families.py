@@ -34,7 +34,7 @@ import robots as r  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ROOT = argv[0] if argv else os.path.join(os.getcwd(), "Assets", "_Game", "Art", "Models")
-FAMILIES = argv[1:] or ["lowpoly", "toy", "lofi", "clean", "realistic", "derelict"]
+FAMILIES = argv[1:] or ["realistic", "derelict"]  # (lowpoly, toy, lofi and clean went with the storybook, 2026-11-30)
 
 orig_box, orig_cyl, orig_sphere, orig_merge = g.box, g.cylinder, g.sphere, g.merge
 family = None
@@ -190,6 +190,9 @@ def export(filename):
     folder = os.path.join(ROOT, "Styles", family.capitalize(), g.category(filename))
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, f"{filename}__{family}.fbx")
+    import shapebake
+    shapebake.for_export(path, [o for o in bpy.context.selected_objects if o.type == "MESH"])  # (its own baked maps: SHAPEBAKE=all)
+    bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z",
                              axis_up="Y", bake_space_transform=True, object_types={"MESH"}, use_mesh_modifiers=True,
                              mesh_smooth_type="FACE", add_leaf_bones=False)
@@ -205,7 +208,7 @@ for mod in (g, r):
     mod.box, mod.cylinder, mod.sphere, mod.merge, mod.export = box, cylinder, sphere, merge, export
 
 MODEL_FUNCS = [getattr(g, n) for n in dir(g) if n.startswith("model_")]
-ROBOT_FUNCS = [r.drone, r.spider, r.vacuum, r.turret, r.thumper, r.hound, r.sorter, r.worker, r.hunter, r.scanner, r.pir,
+ROBOT_FUNCS = [r.drone, r.spider, r.vacuum, r.turret, r.thumper, r.sorter, r.worker, r.scanner, r.pir,
                r.plate, r.attach_eye, r.attach_mic, r.attach_seismic, r.attach_nose]
 
 for family in FAMILIES:

@@ -90,9 +90,12 @@ namespace Stealth.Game
     // The game component talks to the twin only through these interfaces.
 
     /// <summary>Player → network: owner requests to the server and server events for the owner.</summary>
-    /// <summary>The test cheats of the F4 panel (<see cref="Stealth.UI.CheatPanel"/>), carried out by the server.</summary>
-    /// <summary>A cheat (F4 panel). <see cref="StartHouse"/> + a <see cref="Stealth.Level.HouseKind"/>: start a house of that kind now.</summary>
-    public enum Cheat : byte { KillRobots, Invulnerable, Invisible, FillQuota, StartHouse = 32 }
+    /// <summary>
+    /// A test cheat of the F4 panel (<see cref="Stealth.UI.CheatPanel"/>), carried out by the server, with its argument
+    /// (<see cref="CheatArgs"/>): on/off, an item and its colour (<see cref="SpawnItem"/>), an upgrade and its level
+    /// (<see cref="SetUpgrade"/>). <see cref="StartHouse"/> + a <see cref="Stealth.Level.HouseKind"/>: start a house of that kind now.
+    /// </summary>
+    public enum Cheat : byte { KillRobots, Invulnerable, Invisible, FillQuota, SpawnItem, SetUpgrade, Showroom, Zoo, SetCamp, ResetCamp, StartHouse = 32 }
 
     /// <summary>What a thing made at the workbench does on request (<see cref="IPlayerLink.SendGear"/>).</summary>
     public enum GearAction : byte { Ram, Unscrew, Hammer }
@@ -114,8 +117,8 @@ namespace Stealth.Game
         /// <summary>Owner → server: a command to the team's storage robot (0: come to me, 1: go to the exit).</summary>
         void SendBot(byte command);
 
-        /// <summary>Owner → server: a cheat from the F4 panel.</summary>
-        void SendCheat(Cheat cheat, bool on);
+        /// <summary>Owner → server: a cheat from the F4 panel and its argument (<see cref="CheatArgs"/>).</summary>
+        void SendCheat(Cheat cheat, int arg);
         /// <summary>Owner: move without interpolation (respawn, test teleports).</summary>
         void Teleport(Vector3 position, Quaternion rotation);
         /// <summary>Server → owner: stand here (a player who came back: where they left, or by the host).</summary>
@@ -125,6 +128,10 @@ namespace Stealth.Game
         void SendRevive(PlayerController target);
         /// <summary>Owner → server: get up after being knocked down (HP left).</summary>
         void SendGetUp();
+        /// <summary>Owner → server: this peer has built the house of this seed (the car's arrival waits for every peer).</summary>
+        void SendBuilt(int seed);
+        /// <summary>Owner → server: tore out of the net.</summary>
+        void SendStruggle();
         void SendHack(Detector target);
         /// <summary>Owner → server: hack this robot / device from the hacking terminal (index in the layout's props).</summary>
         void SendRemoteHack(Detector target, int terminal);
@@ -143,9 +150,9 @@ namespace Stealth.Game
         void SendHitFeedback(Vector3 awayFromSource);
         /// <summary>Owner → server: I fell from too high (it hurts).</summary>
         void SendFallHurt();
-        /// <summary>The workbench's things: ram a robot (double espresso), unscrew a device (upgraded screwdriver), break the floor (hammer).</summary>
+        /// <summary>The workbench's things: ram a robot (double espresso), take a robot or a device apart (upgraded screwdriver), break the floor (hammer).</summary>
         void SendGear(GearAction action, Detector target, Vector3 point);
-        /// <summary>Owner → server: the class and the extra item picked on the run's start screen, and whether I am ready.</summary>
+        /// <summary>Owner → server: the class and the extra item, and whether the look is picked (the camp's start screen: into the camp).</summary>
         void SendLoadout(byte cls, byte item, bool ready);
     }
 
@@ -158,6 +165,8 @@ namespace Stealth.Game
         void RequestSwapHand(int index);
         void RequestDrop(int index, Vector3 position, float yaw);
         void RequestDeposit(int index);
+        /// <summary>A cassette from the backpack into the car's radio.</summary>
+        void RequestCassette(int index);
         // Team stash at the hatch. Stash entries are named by value: another player may have changed the list meanwhile.
         void RequestStash(int index, byte x, byte y, byte rot);
         void RequestUnstash(InventoryEntry from, byte x, byte y, byte rot);
@@ -169,6 +178,8 @@ namespace Stealth.Game
         void RequestStashAll();
         /// <summary>A thing from the car's bed into a cell of the backpack (named by value: <see cref="Vehicles.CargoItem.Pack"/>).</summary>
         void RequestTakeCargo(ulong cargo, byte x, byte y, byte rot);
+        /// <summary>The thing in a worker's bed (the robot's net id) into a cell of the backpack.</summary>
+        void RequestTakeRobotCargo(ulong robot, byte x, byte y, byte rot);
         /// <summary>A battery (backpack index) onto a flashlight (backpack index): recharge.</summary>
         void RequestRecharge(int battery, int flashlight);
         /// <summary>A battery lying in the world onto a flashlight (backpack index): recharge.</summary>
@@ -179,21 +190,34 @@ namespace Stealth.Game
         void RequestBench(int index, byte x, byte y, byte rot);
         void RequestUnbench(InventoryEntry from, byte x, byte y, byte rot);
         void RequestBenchMove(InventoryEntry from, byte x, byte y, byte rot);
+        // A shelf in the car's bed (its number: Vehicles.CarShelf.Number), the same way.
+        void RequestShelf(byte shelf, int index, byte x, byte y, byte rot);
+        void RequestUnshelf(byte shelf, InventoryEntry from, byte x, byte y, byte rot);
+        void RequestShelfMove(byte shelf, InventoryEntry from, byte x, byte y, byte rot);
         /// <summary>«Combine»: what lies on the bench becomes its recipe's result (or may break).</summary>
         void RequestCombine();
+        /// <summary>Raise a car upgrade one level at the garage's upgrade bench (Vehicles.CarUpgrade).</summary>
+        void RequestCarUpgrade(byte upgrade);
     }
 
     /// <summary>Run state → network: requests from any player and banners for everyone.</summary>
     public interface IGameLink
     {
         void RequestRestart();
-        /// <summary>Any player → server: the whole team switches to this visual style (index in VisualStyles.All).</summary>
-        void RequestStyle(int index);
         void BroadcastBanner(string text);
         /// <summary>Server → everyone: a teammate's ping or mark.</summary>
         void BroadcastPing(ulong owner, PingKind kind, Vector3 position, ulong target);
         /// <summary>Server → everyone: the house is over — who did what in it and the titles (<see cref="HouseStats.Pack"/>).</summary>
         void BroadcastHouseStats(string packed);
+        /// <summary>Server → everyone: a sound somewhere (what only the server decides: a thing crafted, someone healed).</summary>
+        void BroadcastSound(Stealth.Audio.GameSound sound, Vector3 at);
+    }
+
+    /// <summary>The storage mule → network: its one-shot reactions shown on every peer.</summary>
+    public interface IStorageBotLink
+    {
+        /// <summary>Server → everyone: a player petted it (<see cref="StorageBot.ReceivePet"/>).</summary>
+        void BroadcastPet();
     }
 
     /// <summary>Robot / device → network: one-shot visual effects shown on every peer.</summary>

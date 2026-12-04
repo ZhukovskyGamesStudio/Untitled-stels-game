@@ -13,6 +13,28 @@ namespace Stealth.Tests
     public class RouteAndLocksTests
     {
         [Test]
+        public void LateHousesWaitTheirTurnOnTheRoute()
+        {
+            var late = new RunSettings().LateHouses;
+            Assert.IsTrue(late.Any(l => l.Kind == HouseKind.Abandoned && l.FromHouse > 0), "the abandoned station is a late house");
+            bool came = false;
+            for (int run = 1; run <= 60; run++)
+            {
+                var map = new RunMap(run * 7919, late);
+                for (int depth = 0; depth < 7; depth++)
+                    for (int lane = 0; lane < map.LanesAt(depth); lane++)
+                    {
+                        var node = map.Node(depth, lane);
+                        Assert.IsTrue(LateHouse.Allowed(late, node.Kind, depth), $"run {run}: {node.Kind} at house {depth}");
+                        Assert.AreEqual(HouseKinds.Of(node.Seed, depth), node.Kind);
+                        Assert.AreEqual(node.Seed, new RunMap(run * 7919, late).Node(depth, lane).Seed, "every peer agrees");
+                        came |= node.Kind == HouseKind.Abandoned;
+                    }
+            }
+            Assert.IsTrue(came, "and comes later");
+        }
+
+        [Test]
         public void TheHouseBuiltIsTheOneTheTunnelShowed()
         {
             // the run keeps its seed on the way from the sewer to the first house (it used to draw a new one there:
@@ -32,11 +54,23 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheCampsThreeTunnelsLeadToThreeDifferentPlaces()
+        {
+            for (int run = 1; run <= 60; run++)
+            {
+                var map = new RunMap(run);
+                var kinds = Enumerable.Range(0, map.LanesAt(0)).Select(l => map.Node(0, l).Kind).ToList();
+                Assert.AreEqual(3, kinds.Distinct().Count(), $"run {run}: {string.Join(", ", kinds)}");
+                Assert.AreEqual(map.Node(0, 2).Seed, new RunMap(run).Node(0, 2).Seed, "the same on every peer");
+            }
+        }
+
+        [Test]
         public void TheRouteStartsInTheSewerAndAlwaysBranches()
         {
             var map = new RunMap(12345);
             Assert.AreEqual(1, map.LanesAt(RunMap.StartDepth), "one sewer at the start");
-            Assert.That(map.LanesAt(0), Is.InRange(2, 3), "2–3 first houses: the sewer has three tunnels");
+            Assert.AreEqual(SewerBranches.Count, map.LanesAt(0), "three first houses: one per tunnel of the camp");
             CollectionAssert.AreEqual(Enumerable.Range(0, map.LanesAt(0)), map.Next(RunMap.StartDepth, 0), "every first house is open");
             bool sawOne = false, sawThree = false;
             for (int d = 0; d < 30; d++)

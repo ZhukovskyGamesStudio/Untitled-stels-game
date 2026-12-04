@@ -26,7 +26,7 @@ MonoBehaviour:
     DetectionSpeed: 0.5
     EyePitch: 0
     ColorSorter: 0
-    HearingMultiplier: 0.5
+    HearingMultiplier: 0
     ContactDistance: 0.9
     SeismicRange: 0
     SeismicSpeed: 0.45
@@ -41,7 +41,7 @@ MonoBehaviour:
     InvestigateSpeed: 1.8
     ChaseSpeed: 1.8
     LoseTargetAfter: 4
-    WarningTime: 1.5
+    WarningTime: 3
     CanAttack: 0
     CargoChance: 0.6
     AlarmOnDetect: 0

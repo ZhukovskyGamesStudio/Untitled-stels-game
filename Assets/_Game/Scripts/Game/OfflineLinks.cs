@@ -21,13 +21,15 @@ namespace Stealth.Game
         public void SendUse(UseKind kind, int index) => Game?.UseServer(m_P, kind, index);
         public void SendGadget() => Game?.GadgetServer(m_P);
         public void SendBot(byte command) => Game?.BotCommandServer(m_P, command);
-        public void SendCheat(Cheat cheat, bool on) => m_P.CheatServer(cheat, on);
+        public void SendCheat(Cheat cheat, int arg) => m_P.CheatServer(cheat, arg);
         public void Teleport(Vector3 position, Quaternion rotation) { } // nothing to smooth: the transform is already there
         public void PlaceOwner(Vector3 position, float yaw) => m_P.PlaceFromServer(position, yaw);
         public void SendNoise(Vector3 position, float radius) => m_P.OnNoiseRequest(position, radius);
         public void SendGasKnockout() => m_P.OnGasKnockoutRequest();
         public void SendRevive(PlayerController target) => m_P.OnReviveRequest(target);
         public void SendGetUp() => m_P.OnGetUpRequest();
+        public void SendBuilt(int seed) => m_P.OnBuiltReport(seed);
+        public void SendStruggle() => m_P.OnStruggleRequest();
         public void SendHack(Detector target) => m_P.OnHackRequest(target);
         public void SendRemoteHack(Detector target, int terminal) => Game?.RemoteHackServer(m_P, terminal, target);
         public void SendPing(Vector3 position) => m_P.OnPingRequest(position);
@@ -52,6 +54,7 @@ namespace Stealth.Game
         public void RequestSwapHand(int index) => m_I.SwapHandServer(index);
         public void RequestDrop(int index, Vector3 position, float yaw) => m_I.DropServer(index, position, yaw);
         public void RequestDeposit(int index) => m_I.DepositServer(index);
+        public void RequestCassette(int index) => m_I.CassetteServer(index);
         public void RequestStash(int index, byte x, byte y, byte rot) => m_I.StashServer(index, x, y, rot);
         public void RequestUnstash(InventoryEntry from, byte x, byte y, byte rot) => m_I.UnstashServer(from, x, y, rot);
         public void RequestStashMove(InventoryEntry from, byte x, byte y, byte rot) => m_I.StashMoveServer(from, x, y, rot);
@@ -60,13 +63,18 @@ namespace Stealth.Game
         public void RequestSellWorld(WorldItem item) => m_I.SellWorldServer(item);
         public void RequestStashAll() => m_I.StashAllServer();
         public void RequestTakeCargo(ulong cargo, byte x, byte y, byte rot) => m_I.TakeCargoServer(Vehicles.CargoItem.Unpack(cargo), x, y, rot);
+        public void RequestTakeRobotCargo(ulong robot, byte x, byte y, byte rot) => m_I.TakeRobotCargoServer(robot, x, y, rot);
         public void RequestRecharge(int battery, int flashlight) => m_I.RechargeServer(battery, flashlight);
         public void RequestRechargeWorld(WorldItem battery, int flashlight) => m_I.RechargeWorldServer(battery, flashlight);
         public void RequestDropStashed(InventoryEntry from, Vector3 position, float yaw) => m_I.DropStashedServer(from, position, yaw);
         public void RequestBench(int index, byte x, byte y, byte rot) => m_I.BenchServer(index, x, y, rot);
         public void RequestUnbench(InventoryEntry from, byte x, byte y, byte rot) => m_I.UnbenchServer(from, x, y, rot);
         public void RequestBenchMove(InventoryEntry from, byte x, byte y, byte rot) => m_I.BenchMoveServer(from, x, y, rot);
+        public void RequestShelf(byte shelf, int index, byte x, byte y, byte rot) => m_I.ShelfServer(shelf, index, x, y, rot);
+        public void RequestUnshelf(byte shelf, InventoryEntry from, byte x, byte y, byte rot) => m_I.UnshelfServer(shelf, from, x, y, rot);
+        public void RequestShelfMove(byte shelf, InventoryEntry from, byte x, byte y, byte rot) => m_I.ShelfMoveServer(shelf, from, x, y, rot);
         public void RequestCombine() => m_I.CombineServer();
+        public void RequestCarUpgrade(byte upgrade) => m_I.CarUpgradeServer(upgrade);
     }
 
     /// <summary>The run's requests and broadcasts on a peer that is its own server (<see cref="OfflinePlayerLink"/>).</summary>
@@ -76,9 +84,9 @@ namespace Stealth.Game
         public OfflineGameLink(GameManager game) => m_G = game;
 
         public void RequestRestart() => m_G.RestartRunServer();
-        public void RequestStyle(int index) => m_G.SetStyleServer(index);
         public void BroadcastBanner(string text) => m_G.ShowBanner(text);
         public void BroadcastPing(ulong owner, PingKind kind, Vector3 position, ulong target) => m_G.ReceivePing(owner, kind, position, target);
         public void BroadcastHouseStats(string packed) => m_G.ReceiveHouseStats(packed);
+        public void BroadcastSound(Stealth.Audio.GameSound sound, Vector3 at) => m_G.ReceiveSound(sound, at);
     }
 }

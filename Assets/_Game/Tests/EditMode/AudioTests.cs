@@ -1,3 +1,5 @@
+using Stealth.Level;
+using System.Linq;
 using Stealth.Enemies;
 using NUnit.Framework;
 using UnityEngine;
@@ -9,6 +11,18 @@ namespace Stealth.Tests
 {
     public class AudioTests
     {
+        [Test]
+        public void TheCampChimesOnComingBackWithSomethingNewOrWhenALevelRisesThere()
+        {
+            Assert.IsTrue(AudioRules.CampChime(false, true, 0, 1), "back in the camp, a building grew");
+            Assert.IsFalse(AudioRules.CampChime(false, true, 0, 0), "back in the camp, nothing new");
+            Assert.IsFalse(AudioRules.CampChime(true, true, 1, 1), "once, not every frame");
+            Assert.IsTrue(AudioRules.CampChime(true, true, 1, 2), "another level while there (a cheat, the host's camp arriving)");
+            Assert.IsFalse(AudioRules.CampChime(true, true, 2, 0), "the stickers off: silence");
+            Assert.IsFalse(AudioRules.CampChime(false, false, 0, 3), "out of the camp: silence");
+            Assert.IsTrue(AudioRules.CampChime(false, true, 3, 2), "out and back in: new is new again");
+        }
+
         /// <summary>Feeds a height track (one value per 60 fps frame) and counts the events.</summary>
         static (int jumps, int lands) Fly(params float[] heights)
         {
@@ -109,6 +123,15 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheSewersSquelchIsHalfAStep()
+        {
+            var mix = new AudioMix();
+            Assert.AreEqual(0.5f, AudioRules.SurfaceVolume(StepSurface.Wet, mix), 1e-4f);
+            Assert.AreEqual(1f, AudioRules.SurfaceVolume(StepSurface.Concrete, mix));
+            Assert.AreEqual(StepSurface.Wet, StepSurfaces.OfMaterial("SewerConcrete"), "the sewer floor is the wet one");
+        }
+
+        [Test]
         public void DetectorsBeepWhenTheyNoticeAndWhenTheyGiveUp()
         {
             Assert.AreEqual(0, AudioRules.AlertLevel(0.1f, false, false));
@@ -135,7 +158,64 @@ namespace Stealth.Tests
                 if (p.propertyType != SerializedPropertyType.ObjectReference || p.name == "m_Script") continue;
                 Assert.IsNotNull(p.objectReferenceValue, $"SoundBank.{p.propertyPath}");
             }
-            Assert.AreEqual(4, bank.Footsteps.Length);
+            foreach (StepSurface surface in System.Enum.GetValues(typeof(StepSurface)))
+                Assert.AreEqual(4, bank.Steps(surface).Distinct().Count(), $"{surface}: four different steps");
+            foreach (GameSound sound in System.Enum.GetValues(typeof(GameSound))) Assert.IsNotNull(bank.Of(sound), sound.ToString());
+            Assert.AreEqual(3, bank.GasCough.Length);
+            foreach (var takes in new[] { bank.WorkHack, bank.WorkPick, bank.WorkScrew, bank.WorkUnit }) Assert.GreaterOrEqual(takes.Length, 3);
+        }
+
+        [Test]
+        public void StepsOnEveryFloorAreAboutAsLoud()
+        {
+            // the surface is heard, it does not matter to anyone's ears: no floor's steps stand out
+            var bank = AssetDatabase.LoadAssetAtPath<SoundBank>("Assets/_Game/Data/SoundBank.asset");
+            var loud = new System.Collections.Generic.Dictionary<StepSurface, float>();
+            foreach (StepSurface surface in System.Enum.GetValues(typeof(StepSurface)))
+            {
+                float sum = 0f;
+                foreach (var clip in bank.Steps(surface))
+                {
+                    var data = new float[clip.samples * clip.channels];
+                    Assert.IsTrue(clip.GetData(data, 0), clip.name);
+                    float best = 0f;
+                    int n = clip.frequency / 20;
+                    for (int i = 0; i + n < data.Length; i += n / 4)
+                    {
+                        float e = 0f;
+                        for (int k = 0; k < n; k++) e += data[i + k] * data[i + k];
+                        best = Mathf.Max(best, Mathf.Sqrt(e / n));
+                    }
+                    sum += best;
+                }
+                loud[surface] = 20f * Mathf.Log10(sum / 4f);
+            }
+            Assert.Less(loud.Values.Max() - loud.Values.Min(), 5f, string.Join(", ", loud.Select(l => $"{l.Key} {l.Value:0.0}")));
+        }
+
+        [Test]
+        public void EveryFloorFinishOfTheGameHasItsStep()
+        {
+            Assert.AreEqual(StepSurface.Carpet, StepSurfaces.OfMaterial("Floor_CarpetBlue"));
+            Assert.AreEqual(StepSurface.Carpet, StepSurfaces.OfMaterial("Real_Carpet"));
+            Assert.AreEqual(StepSurface.Tile, StepSurfaces.OfMaterial("Real_CheckerTiles"));
+            Assert.AreEqual(StepSurface.Tile, StepSurfaces.OfMaterial("Real_Marble"));
+            Assert.AreEqual(StepSurface.Wood, StepSurfaces.OfMaterial("Real_Herringbone"));
+            Assert.AreEqual(StepSurface.Wood, StepSurfaces.OfMaterial("Home_Parquet"));
+            Assert.AreEqual(StepSurface.Soft, StepSurfaces.OfMaterial("Floor_Lino"));
+            Assert.AreEqual(StepSurface.Soft, StepSurfaces.OfMaterial("Clinic_Floor"));
+            Assert.AreEqual(StepSurface.Metal, StepSurfaces.OfMaterial("Dr_FloorPlate"));
+            Assert.AreEqual(StepSurface.Metal, StepSurfaces.OfMaterial("SewerGrate"));
+            Assert.AreEqual(StepSurface.Wet, StepSurfaces.OfMaterial("SewerConcrete"));
+            Assert.AreEqual(StepSurface.Concrete, StepSurfaces.OfMaterial("Real_ConcreteClean"));
+            Assert.AreEqual(StepSurface.Concrete, StepSurfaces.OfMaterial(null));
+            Assert.AreEqual(StepSurface.Metal, StepSurfaces.OfStairs(StairStyle.Steel));
+            // the styles' floors: only a bare slab is concrete by default
+            var styles = Configs.GameConfig.Load().Styles.Styles;
+            foreach (var style in styles)
+                foreach (var f in style.Geometry.RoomFloors)
+                    if (f.Material != null && !f.Material.name.Contains("Concrete"))
+                        Assert.AreNotEqual(StepSurface.Concrete, StepSurfaces.OfMaterial(f.Material.name), $"{style.name}: {f.Material.name} has no step of its own");
         }
 
         [Test]
@@ -159,6 +239,14 @@ namespace Stealth.Tests
             Assert.AreEqual(RobotVoice.None, AudioRules.Voice(RobotState.Patrol, RobotState.Investigate), "checking a noise is silent");
             Assert.AreEqual(RobotVoice.Eliminated, AudioRules.Voice(RobotState.Chase, RobotState.Patrol), "target knocked down");
             Assert.AreEqual(RobotVoice.None, AudioRules.Voice(RobotState.Alerted, RobotState.Alerted));
+        }
+
+        [Test]
+        public void TheSalesmanNeverCallsOutAnIntruder()
+        {
+            Assert.AreEqual(RobotVoice.None, AudioRules.Voice(Stealth.Level.RobotKind.Salesman, RobotState.Patrol, RobotState.Alerted));
+            Assert.AreEqual(RobotVoice.None, AudioRules.Voice(Stealth.Level.RobotKind.Salesman, RobotState.Alerted, RobotState.Chase));
+            Assert.AreEqual(RobotVoice.Spotted, AudioRules.Voice(Stealth.Level.RobotKind.Guard, RobotState.Patrol, RobotState.Alerted), "the guards still do");
         }
     }
 }

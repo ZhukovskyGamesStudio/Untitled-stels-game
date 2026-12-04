@@ -44,14 +44,12 @@ namespace Stealth.Game
             return list;
         }
 
-        /// <summary>Server: the tools of the house at the start — keys, lures, the stun cubes (one per player); the wardens' posts.
+        /// <summary>Server: the tools of the house at the start — keys, the stun cubes (one per player).
         /// Returns the value hidden in crates (it counts towards the house's loot).</summary>
         int SpawnFeatures(LevelLayout l)
         {
             foreach (var k in l.KeyDoors) SpawnItemServer(ItemCatalog.Key, 4, k.Key + Vector3.up * 0.02f, 0f);
-            bool gadgets = Tuning.Level.Features.Gadgets;
-            if (gadgets)
-                for (int i = 0; i < l.LureSpots.Count; i++) SpawnItemServer(ItemCatalog.Speaker, 1, l.LureSpots[i] + Vector3.up * 0.02f, i * 70f);
+            bool gadgets = HouseLevel.Features.Gadgets;
             if (gadgets && l.PointOfInterest >= 0 && l.Props[l.PointOfInterest].Kind == PropKind.Programmer)
             {
                 var p = l.Props[l.PointOfInterest];
@@ -67,16 +65,8 @@ namespace Stealth.Game
             }
             int value = 0;
             foreach (int c in l.Crates)
-                foreach (var (shape, color) in CrateContents(l, c, Gadgets, Tuning.Level.Loot)) value += ItemCatalog.Value(shape, color);
+                foreach (var (shape, color) in CrateContents(l, c, Gadgets, HouseLevel.Loot)) value += ItemCatalog.Value(shape, color);
             return value;
-        }
-
-        /// <summary>Server: the wardens just spawned get their posts (in the order of the layout).</summary>
-        void PostWardens(LevelLayout l, List<GameObject> wardens)
-        {
-            for (int i = 0; i < wardens.Count && i < l.Wardens.Count; i++)
-                if (wardens[i] != null && wardens[i].TryGetComponent<RobotController>(out var rc))
-                    rc.SetPost(l.Wardens[i].A, l.Wardens[i].B, l.Wardens[i].Facing);
         }
 
         // ------------------------------------------------------------------ using things
@@ -103,15 +93,19 @@ namespace Stealth.Game
             {
                 case UseKind.Crate: SearchCrateServer(index, thing.transform); break;
                 case UseKind.MedTable: HealServer(player); break;
-                case UseKind.Workbench: CraftServer(player); break;
                 case UseKind.KeyDoor: UnlockWithKeyServer(player, index); break;
                 case UseKind.VaultConsole: SolveConsoleServer(player, index); break;
                 case UseKind.VaultDoor: OpenVaultServer(index); break;
                 case UseKind.Cage: FreeHostageServer(player, index); break;
                 case UseKind.HandDryer: RunDryerServer(player, index, thing.Point); break;
                 case UseKind.LightSwitch: if (thing is LightSwitch s) SwitchLightsServer(s.Room); break;
+                case UseKind.ExitButton: if (thing is ExitButton b) EscapeStorageServer(player, b.Door); break;
                 case UseKind.LiftCall: LiftServer(player, index, false); break;
                 case UseKind.LiftFloor: LiftServer(player, index, true); break;
+                case UseKind.SafeKey: SafeKeyServer(player, index); break;
+                case UseKind.Stall: StallServer(player, index); break;
+                case UseKind.Courier: CourierServer(player, index); break;
+                case UseKind.Chief: ChiefServer(); break;
                 case UseKind.VentGrille:
                     // the grille is screwed on: a screwdriver in hand
                     if (Phase == RunPhase.Playing && player.GetComponent<PlayerInventory>() is { } grilleInv && grilleInv.Holds(ItemCatalog.Screwdriver)
@@ -119,6 +113,9 @@ namespace Stealth.Game
                     break;
                 case UseKind.ShaftHatch: ToggleShaftServer(thing is ShaftHatch { Exit: true }); break;
                 case UseKind.VentGrate: UnscrewServer(player, index); break;
+                case UseKind.Door: if (thing is DoorHandle handle) ToggleDoorServer(player, handle.Door); break;
+                case UseKind.Mimic: UseMimicServer(player, thing); break;
+                case UseKind.PetBot: if (thing is StorageBotPet pet && pet.TryGetComponent<StorageBot>(out var bot)) bot.PetServer(); break;
                 default: UseSewerServer(player, kind, index); break;
             }
         }
@@ -131,7 +128,6 @@ namespace Stealth.Game
             if (inv == null || !inv.Holds(ItemCatalog.Screwdriver)) return;
             m_Opened.Add(OpenKeys.Vent(grate));
             OpenedVersion++;
-            Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Unlock : null, player.transform.position + Vector3.up * 2f, 0.8f, Audio.Sfx.Group.Items);
         }
 
         /// <summary>Server: the lid over the shaft to the basement opens (or shuts) for everyone.</summary>
@@ -181,7 +177,7 @@ namespace Stealth.Game
             if (Phase != RunPhase.Playing || l == null || IsOpened(OpenKeys.Crate(prop))) return;
             m_Opened.Add(OpenKeys.Crate(prop));
             OpenedVersion++;
-            var items = CrateContents(l, prop, Gadgets, Tuning.Level.Loot);
+            var items = CrateContents(l, prop, Gadgets, HouseLevel.Loot);
             // inside the crate, on its floor: rows front to back, layers up (lengthwise, along the crate)
             for (int i = 0; i < items.Count; i++)
             {
@@ -197,15 +193,8 @@ namespace Stealth.Game
             m_Opened.Add(OpenKeys.Med(player.ClientId));
             OpenedVersion++;
             player.HealServer(Gadgets.MedTableHp);
+            SoundServer(Audio.GameSound.Heal, player.transform.position + Vector3.up);
             Banner(Loc.Pack("banner.healed", player.Nick, Gadgets.MedTableHp));
-        }
-
-        void CraftServer(PlayerController player)
-        {
-            var inventory = player.GetComponent<PlayerInventory>();
-            if (inventory == null) return;
-            int made = inventory.CraftServer(Gadgets);
-            if (made > 0) Banner(Loc.Pack("banner.crafted", player.Nick, made));
         }
 
         void UnlockWithKeyServer(PlayerController player, int door)
@@ -218,6 +207,13 @@ namespace Stealth.Game
             OpenedVersion++;
         }
 
+        /// <summary>Server: everyone hears it there.</summary>
+        public void SoundServer(Audio.GameSound sound, Vector3 at) => Link.BroadcastSound(sound, at);
+
+        /// <summary>Every peer: something the server told of is heard.</summary>
+        public void ReceiveSound(Audio.GameSound sound, Vector3 at) =>
+            Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Of(sound) : null, at, 1f, Audio.Sfx.Group.Items);
+
         /// <summary>Server: a player sets off the stun cube in the hand — every robot and camera of the house freezes.</summary>
         public void GadgetServer(PlayerController player)
         {
@@ -227,6 +223,7 @@ namespace Stealth.Game
             float seconds = Gadgets.StunDuration;
             foreach (var d in Detector.All.ToArray()) d.HackServer(seconds);
             StunnedUntil = Session.ServerTime + seconds;
+            SoundServer(Audio.GameSound.Stun, player.Hands);
             Banner(Loc.Pack("banner.stun", player.Nick, Mathf.RoundToInt(seconds)));
         }
 

@@ -13,8 +13,6 @@ namespace Stealth.EditorTools
     {
         const string StylesDir = DataDir + "/Styles";
         const string StyleConfigPath = StylesDir + "/Styles.asset";
-        const string StyleMaterialPath = StylesDir + "/StyleScreen.mat";
-        const string StyleShaderPath = Root + "/Art/Shaders/StyleScreen.shader";
         const string FxaaMaterialPath = StylesDir + "/ScreenFxaa.mat";
         const string FxaaShaderPath = Root + "/Art/Shaders/ScreenFxaa.shader";
         const string PcRendererPath = "Assets/Settings/PC_Renderer.asset";
@@ -26,22 +24,21 @@ namespace Stealth.EditorTools
         static void BuildStyles()
         {
             EnsureFolder(StylesDir);
-            var shader = AssetDatabase.LoadAssetAtPath<Shader>(StyleShaderPath);
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(StyleMaterialPath);
-            if (mat == null)
-            {
-                mat = new Material(shader) { name = "StyleScreen" };
-                AssetDatabase.CreateAsset(mat, StyleMaterialPath);
-            }
-            else if (mat.shader != shader) { mat.shader = shader; EditorUtility.SetDirty(mat); }
-            AddStyleFeature(mat);
+            // (the whole-screen style filter — outlines, hatching, pixels, 1-bit — went with the storybook, 2026-11-30:
+            // the one style left draws none of it, and its pass was a full-screen copy every frame for nothing)
+            RemoveRendererFeature("StyleScreen");
             AddFxaaFeature();
             AddXrayFeature();
             AddWorldTextFeature();
             AddGasFeature();
+            AddBounceFeature();
+#if URP_SCREEN_SPACE_REFLECTION
+            AddReflectionFeature();
+#endif
 
             BuildKitMaterials();
             BuildExternalKitMaterials();
+            BuildFinishes();
             BuildHumanRig(); // the scientist: no style shows him now (the derelict station shows the departments too), the prefab stays for a style that wants him
             // REBUILD_STYLES=1: every style from its definition below; REBUILD_STYLES=S16_Derelict,S03_Payday: only these
             var rebuildList = (Environment.GetEnvironmentVariable("REBUILD_STYLES") ?? "").Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
@@ -52,6 +49,14 @@ namespace Stealth.EditorTools
                 var path = $"{StylesDir}/{def.name}.asset";
                 var asset = AssetDatabase.LoadAssetAtPath<VisualStyle>(path);
                 if (asset != null && (rebuildAll || rebuildList.Contains(def.name))) { EditorUtility.CopySerialized(def, asset); asset.name = def.name; EditorUtility.SetDirty(asset); }
+                // ROOM_LOOKS=1: only the rooms' finishes (walls, ceilings, floors) anew from the definitions, the rest of a
+                // hand-tuned style kept
+                else if (asset != null && Environment.GetEnvironmentVariable("ROOM_LOOKS") == "1")
+                {
+                    asset.Geometry.RoomLooks = def.Geometry.RoomLooks;
+                    asset.Geometry.RoomFloors = def.Geometry.RoomFloors;
+                    EditorUtility.SetDirty(asset);
+                }
                 if (asset == null) { AssetDatabase.CreateAsset(def, path); asset = def; }
                 FillGenerated(asset, def);
                 styles.Add(asset);
@@ -64,36 +69,28 @@ namespace Stealth.EditorTools
                 AssetDatabase.CreateAsset(config, StyleConfigPath);
             }
             config.Styles = styles.ToArray();
-            // the game's look (chosen by hand later; first time: the storybook style)
+            // the game's look: the one style (the quiet facility)
             if (config.Default == null || !styles.Contains(config.Default)) config.Default = styles.FirstOrDefault(s => s.name == "S16_Derelict");
             config.Building = MaterialsIn("Environment");
             config.Furniture = MaterialsIn("Props");
             config.Robots = MaterialsIn("Robots");
             config.Players = MaterialsIn("Player");
             config.Loot = MaterialsIn("Items");
-            config.Kits = BuildStyleKits();
+            var kits = BuildStyleKits();
+            config.Kit = kits[(int)ModelFamily.None];
+            PrintCovers();
+            BuildSurfaceSets();
+            // the house kinds' looks and the families are loadable (P27 step 4): a house loads its own
+            config.Houses = BuildHouseLooks().Select(LoadableOf).ToArray();
             config.Batch = BuildBatchHolder();
-            config.Meshes = BuildMeshVariants();
-            config.Materials = BuildMaterialVariants();
-            config.Wear = BuildWearVariants(config.Materials);
-            config.Props = BuildPropReplacements();
+            config.ShadowCaster = BuildShadowCaster("ShadowCaster", 2f);
+            config.ShadowCasterTwoSided = BuildShadowCaster("ShadowCasterTwoSided", 0f);
+            AddShadowCacheFeature(config.ShadowCaster);
+            config.Families = BuildFamilyContents(kits, config);
             config.StyleModels = BuildStyleModels(styles);
             config.Wardrobe = BuildWardrobe();
             config.PlayerHumans = BuildDepartmentHumans();
             if (config.PlayerOutfits == null || config.PlayerOutfits.Length == 0) config.PlayerOutfits = DefaultOutfits();
-            // the palette of a style recolours the family versions of a material too
-            Material[] WithVariants(Material[] a) => a.Concat(config.Materials.SelectMany(set =>
-                set.From.Select((m, i) => (m, i)).Where(x => a.Contains(x.m)).Select(x => set.To[x.i]))).ToArray();
-            config.Building = WithVariants(config.Building);
-            config.Furniture = WithVariants(config.Furniture);
-            config.Robots = WithVariants(config.Robots);
-            config.Players = WithVariants(config.Players);
-            // ...and their wear levels
-            Material[] WithWear(Material[] a) => a.Concat(config.Wear.Where(w => a.Contains(w.From)).SelectMany(w => w.To)).ToArray();
-            config.Building = WithWear(config.Building);
-            config.Furniture = WithWear(config.Furniture);
-            config.Robots = WithWear(config.Robots);
-            config.Players = WithWear(config.Players);
             EditorUtility.SetDirty(config);
 
             var root = AssetDatabase.LoadAssetAtPath<GameConfig>(GameConfigPath);
@@ -162,6 +159,12 @@ namespace Stealth.EditorTools
             // marked things (loot, crates, panels…): the same three passes on their own layer, in yellow-green
             AddXray(MaterialsDir + "/FX/MarkedThingXray.mat", "MarkedThingXray", new[] { "MarkedThingVisible", "MarkedThing", "MarkedThingOutline", "MarkedThingFill" },
                 Stealth.Level.MarkedThings.XrayLayer, new Color(0.75f, 1f, 0.2f, 0.36f), new Color(0.85f, 1f, 0.35f, 1f));
+            // Linus crawling in a duct: the team sees where he is, in pale blue
+            AddXray(MaterialsDir + "/FX/MuleXray.mat", "MuleXray", new[] { "MuleXrayVisible", "MuleXray", "MuleXrayOutline", "MuleXrayFill" },
+                Stealth.Game.StorageBotAnimator.XrayLayer, new Color(0.35f, 0.75f, 1f, 0.34f), new Color(0.55f, 0.88f, 1f, 1f));
+            // Linus on his way to a call (floor or duct): green, so the team sees him coming
+            AddXray(MaterialsDir + "/FX/MuleCalledXray.mat", "MuleCalledXray", new[] { "MuleCalledVisible", "MuleCalled", "MuleCalledOutline", "MuleCalledFill" },
+                Stealth.Game.StorageBotAnimator.CalledLayer, new Color(0.3f, 1f, 0.45f, 0.34f), new Color(0.5f, 1f, 0.6f, 1f));
         }
 
         /// <summary>
@@ -242,7 +245,7 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// World-space text (route panels in the sewer, the stash board) is kept out of the normal passes and drawn by a
-        /// RenderObjects pass after the style filter: pixel blocks, hatching, 1-bit or neon never eat the letters.
+        /// RenderObjects pass after post-processing: no screen effect eats the letters.
         /// The scene depth still hides it behind walls.
         /// </summary>
         static void AddWorldTextFeature()
@@ -271,7 +274,7 @@ namespace Stealth.EditorTools
             }
             var s = feature.settings;
             s.passTag = name;
-            s.Event = RenderPassEvent.AfterRenderingPostProcessing + 1; // after the StyleScreen pass
+            s.Event = RenderPassEvent.AfterRenderingPostProcessing + 1; // after post-processing
             s.filterSettings.RenderQueueType = RenderQueueType.Transparent;
             s.filterSettings.LayerMask = bit;
             s.overrideMode = RenderObjects.RenderObjectsSettings.OverrideMaterialMode.None;
@@ -281,13 +284,30 @@ namespace Stealth.EditorTools
             EditorUtility.SetDirty(data);
         }
 
-        /// <summary>A full-screen pass after post-processing that reads depth and normals (for outlines).</summary>
-        static void AddStyleFeature(Material mat) =>
-            AddFullScreenFeature("StyleScreen", mat, ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal);
+        /// <summary>Takes a renderer feature of ours off the PC renderer (and out of its asset), if it is there.</summary>
+        static void RemoveRendererFeature(string name)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(PcRendererPath);
+            if (data == null) return;
+            var so = new SerializedObject(data);
+            var list = so.FindProperty("m_RendererFeatures");
+            var map = so.FindProperty("m_RendererFeatureMap");
+            for (int i = list.arraySize - 1; i >= 0; i--)
+            {
+                if (list.GetArrayElementAtIndex(i).objectReferenceValue is not ScriptableRendererFeature f || f.name != name) continue;
+                list.GetArrayElementAtIndex(i).objectReferenceValue = null;
+                list.DeleteArrayElementAtIndex(i);
+                map.DeleteArrayElementAtIndex(i);
+                so.ApplyModifiedProperties();
+                AssetDatabase.RemoveObjectFromAsset(f);
+                UnityEngine.Object.DestroyImmediate(f, true);
+                so.Update();
+            }
+            EditorUtility.SetDirty(data);
+        }
 
         /// <summary>
-        /// FXAA after the style filter (same injection point, later in the list): the filter's outlines are drawn after
-        /// the camera's SMAA and would stay jagged.
+        /// FXAA over the finished picture, after post-processing (the "FXAA" and "temporal + FXAA" smoothing choices).
         /// </summary>
         static void AddFxaaFeature()
         {
@@ -332,6 +352,25 @@ namespace Stealth.EditorTools
             feature.SetActive(true);
             EditorUtility.SetDirty(feature);
             EditorUtility.SetDirty(data);
+        }
+
+        /// <summary>
+        /// Bounced light from the screen (Art/Shaders/ScreenBounce.shader): a full-screen pass over the opaque things, before the
+        /// transparent ones and the gas; reads depth and normals. Its strength is the style's (StyleGrade.Bounce).
+        /// </summary>
+        static void AddBounceFeature()
+        {
+            const string path = StylesDir + "/ScreenBounce.mat";
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/ScreenBounce.shader");
+            if (shader == null) { Debug.LogWarning("[Builder] bounce shader not found"); return; }
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader) { name = "ScreenBounce" };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (mat.shader != shader) { mat.shader = shader; EditorUtility.SetDirty(mat); }
+            AddFullScreenFeature("ScreenBounce", mat, ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal, FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingTransparents);
         }
 
         const string GasMaterialPath = StylesDir + "/GasFog.mat";
@@ -408,6 +447,7 @@ namespace Stealth.EditorTools
             if ((a.Posters == null || a.Posters.Length == 0) && d.Posters.Length > 0) { a.Posters = d.Posters; dirty = true; }
             if (a.DecayDensity <= 0f && d.DecayDensity > 0f) { a.DecayDensity = d.DecayDensity; dirty = true; }
             if (a.PosterChance <= 0f && d.PosterChance > 0f) { a.PosterChance = d.PosterChance; dirty = true; }
+            if (a.ThingChance <= 0f && d.ThingChance > 0f) { a.ThingChance = d.ThingChance; dirty = true; }
             if (a.PlayerRig == null && d.PlayerRig != null) { a.PlayerRig = d.PlayerRig; dirty = true; }
             if ((a.RoomFloors == null || a.RoomFloors.Length == 0) && d.RoomFloors.Length > 0) { a.RoomFloors = d.RoomFloors; dirty = true; }
             if ((a.RoomLooks == null || a.RoomLooks.Length == 0) && d.RoomLooks.Length > 0) { a.RoomLooks = d.RoomLooks; dirty = true; }
@@ -434,37 +474,12 @@ namespace Stealth.EditorTools
         /// </summary>
         static IEnumerable<VisualStyle> StyleDefinitions()
         {
-            yield return Style("S06_Storybook", "Книжка-чертёж", "Blue Prince, Disco Elysium, The Wolf Among Us", // loc-ok
-                "Дом как иллюстрация из графического романа: арки и пилястры у дверей, кессонный потолок, панели, карнизы, паркет. " + // loc-ok
-                "Тонкий чернильный контур, серо-голубые стены и тёплые лампы.", // loc-ok
-                s =>
-                {
-                    var g = s.Grade;
-                    g.Exposure = 0.55f; g.Contrast = 6f; g.Saturation = 0f; g.BloomIntensity = 0.9f; g.Vignette = 0.25f;
-                    g.SplitShadows = C(0.42f, 0.48f, 0.58f); g.SplitHighlights = C(0.62f, 0.56f, 0.46f);
-                    var sc = s.Screen;
-                    sc.CelBands = 5f; sc.CelSoftness = 0.12f; sc.CelMix = 0.6f;
-                    sc.OutlineStrength = 0.85f; sc.OutlineWidth = 1f; sc.OutlineSurfaceTint = 0.2f; sc.OutlineColor = C(0.1f, 0.1f, 0.12f);
-                    sc.HatchStrength = 0.25f; sc.HatchSpacing = 4f; sc.HatchStart = 0.3f;
-                    sc.PaperGrain = 0.08f; sc.PaperTint = 0.15f; sc.PaperColor = C(1f, 0.97f, 0.9f);
-                    s.World.Ambient = C(0.12f, 0.13f, 0.15f);
-                    s.World.IndoorFog = C(0.16f, 0.18f, 0.22f); s.World.IndoorFogDensity = 0.03f;
-                    s.World.GasFog = C(0.6f, 0.64f, 0.68f);
-                    var geo = s.Geometry;
-                    geo.Family = ModelFamily.Clean;
-                    geo.WainscotHeight = 1f; geo.Crown = true; geo.Doors = DoorTrim.Arch;
-                    geo.Floor = K("Real_Herringbone"); geo.FloorTile = 1.2f; geo.Wall = K("Wall_PlasterPale"); geo.WallTile = 2f;
-                    geo.RoomFloors = StorybookRoomFloors();
-                    geo.RoomLooks = StorybookRoomLooks();
-                    geo.Trim = K("Trim_White"); geo.Panel = K("Panel_PaleBlue"); geo.Column = K("Trim_PaleBlue"); geo.Beam = K("Trim_White");
-                });
-
             // Sasha's style (merged from feature_visual_style_11_prototype), now the mood without the decay: the abandoned
-            // station is a house of its own (HouseKind.Abandoned, Level.DerelictLook) in every style; here every house keeps
+            // station is a house of its own (HouseKind.Abandoned, Data/Styles/Houses) in every style; here every house keeps
             // its own look in realistic materials, each kind of room in its own finishes
             yield return Style("S16_Derelict", "Тихий комплекс", "Dead Space, SOMA, Alien: Isolation, Signalis", // loc-ok
                 "Ночной комплекс, где давно никого нет: настоящие материалы — бетон, краска, плитка, ковролин, у каждой комнаты свои. " + // loc-ok
-                "Почти темно — светят только лампы. Бирюзово-болезненная гамма, зерно, плотный сырой воздух, мёртвый город за окнами. " + // loc-ok
+                "Почти темно — светят только лампы. Свои цвета материалов, зерно, мёртвый город за окнами; у каждого дома свой вид. " + // loc-ok
                 "Модели реалистичные, люди похожи на людей.", // loc-ok
                 s =>
                 {
@@ -474,22 +489,37 @@ namespace Stealth.EditorTools
                     // surface bloomed. The colours are the materials' own — the grade was taking a third of the
                     // saturation and tinting what was left green, the palette half of the rest: every room one grey-green.
                     var g = s.Grade;
-                    g.Tonemap = StyleTonemap.Neutral; g.Exposure = 0.9f; g.Contrast = -4f; g.Saturation = -8f;
-                    g.ColorFilter = C(0.98f, 1f, 0.985f); g.Temperature = 4f; g.Tint = -2f;
-                    g.SplitShadows = C(0.44f, 0.5f, 0.53f); g.SplitHighlights = C(0.55f, 0.52f, 0.47f); g.SplitBalance = 0f; // cool shadows under warm lamps
+                    // A film curve and muted colour over lamps that pool their light (LampPool): with the neutral curve, even
+                    // lamps and the materials' full colours every room was lit like a toy shop — flat, clean, no depth
+                    // (the user: "feels cartoonish"; the same models, relit, did not). Not the old burnt-out look: the
+                    // exposure is set so that nothing under a lamp clips and what a lamp does not reach still shows.
+                    // (first try: exposure 1.15, contrast +8, fill 0.35 — dark and dim rooms sank to black again; lifted)
+                    g.Tonemap = StyleTonemap.Aces; g.Exposure = 1.35f; g.Contrast = 0f; g.Saturation = -20f;
+                    // the look before it, kept to set the two side by side (Settings → Look)
+                    s.Old.Has = true; s.Old.Tonemap = StyleTonemap.Neutral; s.Old.Exposure = 0.9f; s.Old.Contrast = -4f; s.Old.Saturation = -8f;
+                    s.Old.RoomFill = 0.6f; s.Old.LampPool = 0f; s.Old.Ambient = C(0.10f, 0.103f, 0.108f);
+                    // (no green in it: that is the abandoned station's alone, its HouseLook)
+                    g.ColorFilter = C(1f, 1f, 1f); g.Temperature = 3f; g.Tint = 0f;
+                    g.SplitShadows = C(0.47f, 0.49f, 0.53f); g.SplitHighlights = C(0.55f, 0.52f, 0.47f); g.SplitBalance = 0f; // cool shadows under warm lamps
                     g.BloomIntensity = 0.3f; g.BloomThreshold = 1.2f; g.BloomScatter = 0.6f; // a little glow on what really shines, no halo over the room
-                    g.Vignette = 0.2f; g.VignetteColor = C(0f, 0.01f, 0.01f);
-                    g.ChromaticAberration = 0.08f; g.FilmGrain = 0.2f; g.LensDistortion = 0.03f;
+                    g.Vignette = 0.2f; g.VignetteColor = C(0f, 0f, 0f);
+                    g.ChromaticAberration = 0.08f; g.FilmGrain = 0.2f; g.Reflections = 1f; g.LensDistortion = 0.03f;
+                    g.Bounce = 0f; g.BounceReach = 1.6f; // off: unblurred, it drew a grainy halo round every glowing lampshade; the room fill does the soft light
+                    g.Contact = 0.5f; // small things are grounded where they touch (ContactShadows)
+                    g.Probes = 0.6f; // gloss and metal mirror their room (RoomProbes); matt things do not (RoomProbes.Mirrors)
+                    g.RoomFill = 0.45f; // and the room's own lamps fill its shadows (RoomFill): never through a wall; low — shadows have weight
                     // a small fill everywhere (sRGB: about 1 % of white) — a room whose lamps are off is dark, a flashlight's
                     // job; a lit room's fill is its own lamps' (CeilingGlow: they light its ceiling and the tops of its walls)
-                    s.World.Ambient = C(0.10f, 0.103f, 0.108f);
-                    s.World.IndoorFog = C(0.012f, 0.02f, 0.02f); s.World.IndoorFogDensity = 0.02f;
+                    s.World.Ambient = C(0.12f, 0.123f, 0.129f); // (0.10 under the neutral curve; the film curve takes some of it back — still under the guard: a room with its lamps off needs a flashlight)
+                    s.World.IndoorFog = C(0.014f, 0.016f, 0.019f); s.World.IndoorFogDensity = 0.02f;
                     s.World.LightScale = 1f;
                     // (what was tuned under the old exposure keeps its look: the tunnels' lamps, the gas and the sky outside)
                     s.World.UndergroundLights = 3.2f; s.World.GasFog = C(0.32f, 0.44f, 0.29f); s.World.SkyExposure = 2.3f;
                     // soft ceiling lamps: the diffusers glow evenly and low (not burnt-out white rectangles), hot only in
                     // their middle, with a pool of light on the ceiling round the fixture
                     s.World.LampGlow = 0.12f; s.World.CeilingGlow = 1f;
+                    s.World.LampPool = 1f; // …and most of their light goes down: pools under the lamps, dimmer walls between
+                    s.World.FinishWear = 1f; // the rooms' own finishes are handled and scuffed like the things in them
                     s.World.EyeGlow = 0.09f; s.World.EyeGlowRange = 3.2f; // what is right before the player is never pitch black
                     s.World.Sky = DerelictSky(); // a dead city under toxic clouds, above the gas
                     var p = s.Palette;
@@ -502,10 +532,11 @@ namespace Stealth.EditorTools
                     geo.Floor = K("Real_ConcreteClean"); geo.FloorTile = 2.5f; geo.Wall = K("Real_BeigeWall"); geo.WallTile = 2.5f;
                     geo.CeilingFinish = K("Real_CeilingTiles"); geo.CeilingTile = 1.2f;
                     // (door casings and skirting in the doors' own dark wood, pipes and trays plain galvanised steel: tread
-                    // plate here read as rust on every doorway — that look is the abandoned station's alone, Level.DerelictLook)
+                    // plate here read as rust on every doorway — that look is the abandoned station's alone, Data/Styles/Houses)
                     geo.Trim = K("Real_DarkWood"); geo.Pipe = K("Trim_Metal"); geo.Beam = K("Trim_Metal"); geo.Glow = K("Glow_DimCyan");
                     geo.RoomLooks = RealisticRoomLooks();
                     geo.RoomFloors = RealisticRoomFloors();
+                    geo.ThingChance = 0.8f; // people hung things on these walls: prints, certificates, plans, signs (WallThings)
                 });
         }
     }

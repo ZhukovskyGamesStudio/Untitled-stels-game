@@ -26,7 +26,9 @@ MonoBehaviour:
     DetectionSpeed: 0.6
     EyePitch: 0
     ColorSorter: 0
-    HearingMultiplier: 1.6
+    HearingMultiplier: 3.3
+    HearingSpeed: 0.25
+    HearingLinger: 2
     ContactDistance: 1.4
     SeismicRange: 0
     SeismicSpeed: 0.45
@@ -38,8 +40,8 @@ MonoBehaviour:
     CanUseStairs: 0
     HoverHeight: 0
     PatrolSpeed: 1.5
-    InvestigateSpeed: 3.2
-    ChaseSpeed: 4.5
+    InvestigateSpeed: 1.4
+    ChaseSpeed: 2.2
     LoseTargetAfter: 3
     WarningTime: 1.5
     CanAttack: 1
@@ -54,3 +56,5 @@ MonoBehaviour:
     PatrolWaitMax: 3.5
     InvestigateLookTime: 3
     StareTime: 4
+    HeardOnly: 1.2
+    StrikeTime: 0.9

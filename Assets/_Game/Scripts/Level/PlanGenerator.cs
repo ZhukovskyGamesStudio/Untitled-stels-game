@@ -20,6 +20,7 @@ namespace Stealth.Level
         const int MinSide = 3 * M;        // narrowest room
         const int StairHole = 4 * M;      // the stair and its hole (StairSize)
         const float DoorMargin = 0.9f;    // between a doorway and a corner / another opening / where the next wall continues
+        const double SecondDoorChance = 0.85; // a plan of islands: a room with the corridor on two sides has a door on each
 
         public sealed class Output
         {
@@ -29,13 +30,18 @@ namespace Stealth.Level
             /// <summary>The footprint parts (wings) the building was made of, in metres.</summary>
             public readonly List<RectInt> Wings = new();
             public string Mass;
+            /// <summary>
+            /// How the house is laid out, by name: a scheme of blocks ("streets", "hub", "racetrack", "court", "grid", "sheds",
+            /// "axis"), "linked" pavilions, "garage", "apartments", or "wings" with a spine each (the rooms test).
+            /// </summary>
+            public string Scheme;
             /// <summary>Rooms no doorway, open passage or staircase leads to (0 for a good plan).</summary>
             public int Unreached;
         }
 
         sealed class Ctx
         {
-            public int Seed, House, Floors;
+            public int Seed, Floors;
             public BuildingSettings B;
             public HousePlan Plan;
             public bool[,] Footprint;                // [x, z] cells inside the building
@@ -46,9 +52,12 @@ namespace Stealth.Level
             public readonly List<int> StairRooms = new();  // per hall: room on the lower floor, then on the upper
             public LinkedMass Linked;                       // a house of blocks joined by corridors (null: one mass)
             public GarageLayout Garage;                     // the auto repair shop's parts (null: any other house)
-            public HospitalLayout Hospital;                 // the hospital's corridor and bands (null: any other house)
+            public BlockPlan Blocks;                        // a building of blocks and corridors between them (the hospital, the station, the offices)
             public ApartmentLayout Apartments;              // the apartment block's landing and bands (null: any other house)
             public RoomProgram Program;                     // the rooms the house is to have (decided first)
+            public RectInt? LobbyWant;                      // cells: where the plan wants its lobby (a court's entrance, an axis)
+            public readonly List<RectInt> KeepClear = new();     // cells: no lobby or stair hall here (a court and its gallery, an axis)
+            public readonly HashSet<int> CourtRooms = new();     // plan rooms: the courts (their galleries are always open)
             public readonly List<RectInt> LinkBlocks = new();    // cells
             public readonly List<RectInt> LinkCorridors = new(); // cells
             public System.Random Rng(int channel, int k = 0) => new(LevelRandom.Mix(Seed, channel, k));
@@ -57,8 +66,8 @@ namespace Stealth.Level
         }
 
         /// <summary>A house of about <paramref name="area"/> m² of rooms per floor (its program drawn here: no storage room).</summary>
-        public static Output Generate(int seed, int house, int floors, float area, BuildingSettings b) =>
-            Generate(seed, house, floors, RoomProgram.Make(seed, floors, area * RoomShareOfArea, b, false), b);
+        public static Output Generate(int seed, int floors, float area, BuildingSettings b) =>
+            Generate(seed, floors, RoomProgram.Make(seed, floors, area * RoomShareOfArea, b, false), b);
 
         /// <summary>Of a floor's area, the share that is rooms (the rest: corridors, the lobby, the stair halls).</summary>
         public const float RoomShareOfArea = 0.75f;
@@ -67,25 +76,16 @@ namespace Stealth.Level
         /// The plan of a house that has the rooms of <paramref name="program"/>: the building is sized for them, every room
         /// gets a place of at least its type's smallest size and keeps its type.
         /// </summary>
-        public static Output Generate(int seed, int house, int floors, RoomProgram program, BuildingSettings b)
+        public static Output Generate(int seed, int floors, RoomProgram program, BuildingSettings b)
         {
-            var c = new Ctx { Seed = seed, House = house, Floors = Mathf.Max(1, floors), B = b, Program = program };
+            var c = new Ctx { Seed = seed, Floors = Mathf.Max(1, floors), B = b, Program = program };
             foreach (var list in program.Floors) for (int i = 0; i < list.Count; i++) { var r = list[i]; r.Block = -1; list[i] = r; }
             return Build(c, FootprintArea(program, b));
         }
 
-        /// <summary>
-        /// The classic way (the menu's switch, <see cref="LevelGenerator.Classic"/>): no room program — the mass of about
-        /// <paramref name="area"/> m² a floor is cut into rooms of every size (BSP, <see cref="Split"/>), then each room's
-        /// type is guessed from its size and proportions by the weights (<see cref="AssignTypes"/>, <see cref="Fit"/>).
-        /// </summary>
-        public static Output GenerateClassic(int seed, int house, int floors, float area, BuildingSettings b) =>
-            Build(new Ctx { Seed = seed, House = house, Floors = Mathf.Max(1, floors), B = b }, area);
-
         static Output Build(Ctx c, float area)
         {
             var b = c.B;
-            int house = c.House;
             var program = c.Program;
             var o = new Output();
             // first of all: does this house have corridors between its rooms? Then the links and corridor lengths come
@@ -95,13 +95,9 @@ namespace Stealth.Level
             var linkRng = c.Rng(0x11CC);
             if (!b.Garage && !b.Hospital && !b.Station && !b.Apartments && b.LinkedChance > 0f && linkRng.NextDouble() < b.LinkedChance)
             {
-                if (program != null)
-                {
-                    var (sizes, storage) = LinkedSizes(linkRng, c);
-                    c.Linked = Linked(linkRng, sizes, storage, c.Floors, b);
-                }
-                else c.Linked = Linked(linkRng, LinkedBlocks(linkRng, area, c.Floors, b), c.Floors, b);
-                if (c.Linked == null && program != null) foreach (var list in program.Floors) for (int i = 0; i < list.Count; i++) { var r = list[i]; r.Block = -1; list[i] = r; }
+                var (sizes, storage) = LinkedSizes(linkRng, c);
+                c.Linked = Linked(linkRng, sizes, storage, c.Floors, b);
+                if (c.Linked == null) foreach (var list in program.Floors) for (int i = 0; i < list.Count; i++) { var r = list[i]; r.Block = -1; list[i] = r; }
                 if (c.Linked != null)
                 {
                     wings = new List<RectInt>(c.Linked.Blocks);
@@ -109,10 +105,14 @@ namespace Stealth.Level
                     o.Mass = "linked";
                 }
             }
-            wings ??= b.Garage ? GarageMass(c, c.Rng(0xA55), out o.Mass)
-                : b.Hospital || b.Station ? HospitalMass(c, c.Rng(0xA55), area, Mathf.Clamp(b.HospitalSize, 0.1f, 1f), out o.Mass, b.Station)
+            // an office laid out blocks first (not the test house of every room type: its program is its plan)
+            bool officeBlocks = wings == null && !b.Garage && !b.Hospital && !b.Station && !b.Apartments && !b.EveryRoomType
+                && c.Rng(0xB0FF).NextDouble() < b.BlocksChance;
+            wings ??= b.Garage ? GarageMass(c, c.Rng(0xA55), area, out o.Mass)
+                : b.Hospital || b.Station ? BlockMass(c, c.Rng(0xA55), area, b.Station, out o.Mass)
                 : b.Apartments ? ApartmentsMass(c, c.Rng(0xA55), out o.Mass)
-                : Mass(c.Rng(0xA55), area, house, b, out o.Mass);
+                : officeBlocks ? OfficeMass(c, c.Rng(0xA55), area, b, out o.Mass)
+                : Mass(c.Rng(0xA55), area, b, out o.Mass);
             foreach (var w in wings) o.Wings.Add(w);
             int maxX = 0, maxZ = 0;
             foreach (var w in wings) { maxX = Mathf.Max(maxX, w.xMax); maxZ = Mathf.Max(maxZ, w.yMax); }
@@ -133,14 +133,16 @@ namespace Stealth.Level
             CarveCourtyards(c, wings);
 
             if (c.Garage != null) ReserveGarage(c);
-            else if (c.Hospital != null) ReserveHospital(c);
             else if (c.Apartments != null) ReserveApartments(c);
             else
             {
                 ReserveLobby(c);
                 ReserveHalls(c);
+                if (c.Blocks != null) PlanBlocks(c);
             }
             for (int f = 0; f < c.Floors; f++) ZoneFloor(c, f);
+            o.Scheme = c.Linked != null ? "linked" : c.Garage != null ? "garage" : c.Apartments != null ? "apartments"
+                : c.Blocks != null ? c.Blocks.Scheme.ToString().ToLowerInvariant() : "wings";
             var plan = c.Plan;
             SortStairRooms(c);
             Galleries(c);
@@ -201,10 +203,10 @@ namespace Stealth.Level
         /// floor area, plus sometimes an annex sticking out. Wings overlap where they meet. Public for the tests: the
         /// variety of masses is a property of this function alone.
         /// </summary>
-        public static List<RectInt> Mass(System.Random rng, float area, int house, out string kind) => Mass(rng, area, house, new BuildingSettings(), out kind);
+        public static List<RectInt> Mass(System.Random rng, float area, out string kind) => Mass(rng, area, new BuildingSettings(), out kind);
 
         /// <summary>The mass with the weights of kinds and the annex chance of these settings (the rooms test: a bar only).</summary>
-        public static List<RectInt> Mass(System.Random rng, float area, int house, BuildingSettings b, out string kind)
+        public static List<RectInt> Mass(System.Random rng, float area, BuildingSettings b, out string kind)
         {
             var list = new List<RectInt>();
             int Even(float v) => Mathf.Max(2, Mathf.RoundToInt(v / 2f) * 2);
@@ -304,6 +306,7 @@ namespace Stealth.Level
         static void ReserveLobby(Ctx c)
         {
             if (c.Linked != null) { c.Lobby = c.LinkBlocks[0]; return; } // a linked house: the first block is the lobby
+            if (c.LobbyWant is RectInt want && Inside(c, want) && TouchesOutside(c, want)) { c.Lobby = want; return; }
             var rng = c.Rng(0x10B);
             for (int attempt = 0; attempt < 200; attempt++)
             {
@@ -320,8 +323,9 @@ namespace Stealth.Level
                     default: z = wing.yMax - d; break;
                 }
                 var r = new RectInt(x / M * M, z / M * M, w, d);
-                if (!Inside(c, r) || !TouchesOutside(c, r)) continue;
+                if (!Inside(c, r) || !TouchesOutside(c, r) || Kept(c, r)) continue;
                 c.Lobby = Snug(c, r);
+                if (Kept(c, c.Lobby)) c.Lobby = r;
                 return;
             }
             c.Lobby = new RectInt(0, 0, 8 * M, 8 * M);
@@ -360,10 +364,10 @@ namespace Stealth.Level
                     var wing = c.Wings[rng.Next(c.Wings.Count)];
                     if (wing.width < w || wing.height < d) continue;
                     var r = new RectInt(wing.xMin + rng.Next(wing.width - w + 1) / M * M, wing.yMin + rng.Next(wing.height - d + 1) / M * M, w, d);
-                    if (!Inside(c, r)) continue;
+                    if (!Inside(c, r) || Kept(c, r)) continue;
                     if (f == 0 && Grow(c.Lobby, 2 * M).Overlaps(r)) continue;
                     if (HallClash(c, f, r)) continue;
-                    r = Snug(c, r);
+                    if (!Kept(c, Snug(c, r))) r = Snug(c, r);
                     // the stair goes into the corner whose walls face the outside (or are the fewest doors lost)
                     var corner = new Vector2Int(rng.Next(2) == 0 ? -1 : 1, rng.Next(2) == 0 ? -1 : 1);
                     int bestOut = -1;
@@ -410,6 +414,13 @@ namespace Stealth.Level
         const int CoreCandidates = 12;
 
         static RectInt Grow(RectInt r, int k) => new(r.x - k, r.y - k, r.width + 2 * k, r.height + 2 * k);
+
+        /// <summary>The rectangle (cells) lies on what the plan keeps clear of the lobby and the stair halls.</summary>
+        static bool Kept(Ctx c, RectInt r)
+        {
+            foreach (var k in c.KeepClear) if (k.Overlaps(r)) return true;
+            return false;
+        }
 
         /// <summary>Building cells just outside a rectangle along the two sides of one corner, within <paramref name="reach"/> of it.</summary>
         static int JoinedNear(Ctx c, RectInt r, Vector2Int corner, int reach)
@@ -516,6 +527,9 @@ namespace Stealth.Level
             public readonly List<RectInt> Rects = new();
             public int Levels = 1;
             public int Flat = -1;        // the apartment block: which flat the room belongs to
+            public int Cluster = -1;     // a building of blocks: the cluster (a private hall and its rooms) the room belongs to
+            public bool Court;           // a building round a court: the court (it rises through the floors, galleries round it)
+            public Piece Piece;          // a building of blocks: what part of its block the room is
         }
 
         static void ZoneFloor(Ctx c, int f)
@@ -589,9 +603,9 @@ namespace Stealth.Level
                 ZoneGarage(c, f, regions, owner, Claim);
                 return;
             }
-            if (c.Hospital != null)
+            if (c.Blocks != null)
             {
-                ZoneHospital(c, f, regions, owner, Claim);
+                ZoneBlocks(c, f, regions, owner, Claim);
                 return;
             }
             if (c.Apartments != null)
@@ -684,8 +698,8 @@ namespace Stealth.Level
                     regions.Add(reg);
                 }
 
-            // What is left: rectangles, cut into the program's rooms of this floor (the classic way: into rooms of any size).
-            Cut(c, f, Rectangles(owner, nx, nz), Claim, c.Rng(0x5D1, f));
+            // What is left: rectangles, cut into the program's rooms of this floor.
+            Fill(c, f, Rectangles(owner, nx, nz), Claim, c.Rng(0x5D1, f));
 
             Cleanup(regions, owner, nx, nz);
             Merge(regions, owner, nx, nz, c.Rng(0x3E6, f));
@@ -804,7 +818,7 @@ namespace Stealth.Level
                     for (int z = 0; z < nz; z++) mask[x, z] = block.Contains(new Vector2Int(x, z)) && owner[x, z] == -1 ? -1 : -2;
                 rects.AddRange(Rectangles(mask, nx, nz));
             }
-            Cut(c, f, rects, claim, c.Rng(0x5D1, f));
+            Fill(c, f, rects, claim, c.Rng(0x5D1, f));
             Cleanup(regions, owner, nx, nz);
             for (int settle = 0; settle < 2; settle++)
             {
@@ -838,16 +852,6 @@ namespace Stealth.Level
                 if (RoomRules.MinArea(t, b.RoomTypeRules) <= area) return t;
             }
             return RoomType.Office;
-        }
-
-        /// <summary>
-        /// Free rectangles into rooms: the program's rooms of the floor (<see cref="Fill"/>), or the classic way — split
-        /// until room-sized, the types guessed afterwards (<see cref="Split"/>, <see cref="AssignTypes"/>).
-        /// </summary>
-        static void Cut(Ctx c, int f, List<RectInt> rects, System.Func<RectInt, Region, int> claim, System.Random rng)
-        {
-            if (c.Program != null) { Fill(c, f, rects, claim, rng); return; }
-            foreach (var rect in rects) Split(rect, rng, c.House, c.B, r => claim(r, new Region { Shape = RoomShape.Rect }));
         }
 
         /// <summary>Width of a wing per corridor (metres): rooms on both sides about 8 m deep.</summary>
@@ -912,38 +916,6 @@ namespace Stealth.Level
             return list;
         }
 
-        /// <summary>Splits a rectangle in two until the pieces are room-sized; sizes of every kind, from closets to halls.</summary>
-        static void Split(RectInt r, System.Random rng, int house, BuildingSettings b, System.Action<RectInt> room)
-        {
-            float scale = b.RoomSizeScale;
-            float area = r.width * r.height / (float)(M * M);
-            double roll = rng.NextDouble();
-            float want = roll < 0.28 ? 9f + (float)rng.NextDouble() * 10f        // small: closets, offices, toilets
-                       : roll < 0.7 ? 20f + (float)rng.NextDouble() * 25f        // medium
-                       : 45f + (float)rng.NextDouble() * (60f + house * 8f);    // large: open spaces, halls
-            want *= scale;
-            // room area limits (the rooms test: 30..200 m²): aim inside them, never cut into pieces below the smallest
-            if (b.RoomAreaMax > 0f) want = Mathf.Min(want, b.RoomAreaMax / 1.3f);
-            if (b.RoomAreaMin > 0f) want = Mathf.Max(want, b.RoomAreaMin * 1.4f);
-            bool canX = r.width >= 2 * MinSide, canZ = r.height >= 2 * MinSide;
-            if (b.RoomAreaMin > 0f && area < b.RoomAreaMin * 2f && (b.RoomAreaMax <= 0f || area <= b.RoomAreaMax)) { room(r); return; }
-            if (area <= want * 1.25f || (!canX && !canZ)) { room(r); return; }
-            bool cutX = canX && (!canZ || (r.width > r.height * 1.25f || (r.height <= r.width * 1.25f && rng.Next(2) == 0)));
-            int side = cutX ? r.width : r.height;
-            float k = 0.3f + (float)rng.NextDouble() * 0.4f;
-            int at = Mathf.Clamp(Mathf.RoundToInt(side * k / M) * M, MinSide, side - MinSide);
-            if (cutX)
-            {
-                Split(new RectInt(r.x, r.y, at, r.height), rng, house, b, room);
-                Split(new RectInt(r.x + at, r.y, r.width - at, r.height), rng, house, b, room);
-            }
-            else
-            {
-                Split(new RectInt(r.x, r.y, r.width, at), rng, house, b, room);
-                Split(new RectInt(r.x, r.y + at, r.width, r.height - at), rng, house, b, room);
-            }
-        }
-
         /// <summary>Shared border length (cells) between every pair of regions.</summary>
         static Dictionary<(int, int), int> Borders(int[,] owner, int nx, int nz)
         {
@@ -1006,7 +978,7 @@ namespace Stealth.Level
         /// along (a strip left between a corridor and a facade, the arm of a merged room) goes to the neighbour it touches
         /// most. Repeated until nothing moves; reserved rooms (lobby, stair halls) never give or take cells.
         /// </summary>
-        static void Slim(List<Region> regions, int[,] owner, int nx, int nz)
+        static void Slim(List<Region> regions, int[,] owner, int nx, int nz, int corridorMin = 5)
         {
             var movedOnce = new HashSet<Vector2Int>();
             int Run(int x, int z, int id, int dx, int dz, int limit)
@@ -1026,7 +998,7 @@ namespace Stealth.Level
                         if (id < 0 || regions[id].Fixed) continue;
                         var cell = new Vector2Int(x, z);
                         if (movedOnce.Contains(cell)) continue;
-                        int min = regions[id].Type == RoomType.Corridor ? 5 : 4;
+                        int min = regions[id].Type == RoomType.Corridor ? corridorMin : 4;
                         if (Run(x, z, id, 1, 0, min) >= min && Run(x, z, id, 0, 1, min) >= min) continue;
                         // the neighbour this cell would be widest in (as if it were already theirs)
                         int best = -1, bestScore = -1;
@@ -1207,16 +1179,37 @@ namespace Stealth.Level
             var rng = c.Rng(0xA7E, f);
             var plan = c.Plan;
             int made = 0;
+            // a court: it rises through the house (three storeys at most), whatever its size
+            if (f == 0)
+                foreach (var r in regions)
+                {
+                    if (!r.Court || r.Cells.Count == 0) continue;
+                    int levels = Mathf.Min(3, c.Floors);
+                    bool ok = levels > 1;
+                    for (int up = 1; up < levels && ok; up++)
+                    {
+                        foreach (var h in c.Halls)
+                            if (h.floor == f + up || h.floor + 1 == f + up)
+                                foreach (var p in r.Cells) if (h.hall.Contains(p)) { ok = false; break; }
+                        var above = c.Blocks?.On(f + up);
+                        if (ok && above?.Corridor != null) foreach (var p in r.Cells) if (above.Corridor[p.x, p.y]) { ok = false; break; }
+                        if (ok) ok = StaysConnected(c, f + up, r.Cells);
+                    }
+                    if (!ok) continue;
+                    r.Levels = levels;
+                    made++;
+                }
             var order = new List<int>();
             for (int i = 0; i < regions.Count; i++) order.Add(i);
             order.Sort((a, b) => regions[b].Cells.Count.CompareTo(regions[a].Cells.Count));
             foreach (int i in order)
             {
                 var r = regions[i];
+                if (r.Levels > 1) continue;
                 float area = r.Cells.Count / (float)(M * M);
                 bool kind = r.Type is RoomType.Lobby or RoomType.OpenSpace or RoomType.Lounge or RoomType.Meeting
                     or RoomType.Library or RoomType.GameRoom or RoomType.Gym;
-                if (!kind || r.Hall >= 0 || area < 45f || area > 260f || made >= 1 + c.House / 3) continue;
+                if (!kind || r.Hall >= 0 || area < 45f || area > 260f || made >= 1 + plan.NX * plan.NZ / (M * M * 2500)) continue;
                 if (rng.NextDouble() > c.B.AtriumChance) continue;
                 int levels = f + 2 < c.Floors && rng.NextDouble() < 0.3 ? 3 : 2;
                 // no stair hall above, and the floors above stay in one piece around the void
@@ -1226,6 +1219,12 @@ namespace Stealth.Level
                     foreach (var h in c.Halls)
                         if ((h.floor == f + up || h.floor + 1 == f + up))
                             foreach (var p in r.Cells) if (h.hall.Contains(p)) { ok = false; break; }
+                    // a building of blocks: no corridor of the floor above runs over it (its floors have corridors of their own)
+                    if (ok && c.Blocks != null)
+                    {
+                        var above = c.Blocks.On(f + up);
+                        foreach (var p in r.Cells) if (above.Corridor != null && above.Corridor[p.x, p.y]) { ok = false; break; }
+                    }
                     if (ok) ok = StaysConnected(c, f + up, r.Cells);
                 }
                 if (!ok) continue;
@@ -1280,9 +1279,11 @@ namespace Stealth.Level
             {
                 var reg = regions[i];
                 if (reg.Cells.Count == 0) continue;
-                var room = new PlanRoom { Id = plan.Rooms.Count, Floor = f, Type = reg.Type, Shape = reg.Shape, Levels = reg.Levels, Flat = reg.Flat };
+                var room = new PlanRoom { Id = plan.Rooms.Count, Floor = f, Type = reg.Type, Shape = reg.Shape, Levels = reg.Levels, Flat = reg.Flat,
+                    Cluster = reg.Cluster, ClusterDoor = reg.Piece is Piece.ClusterHall or Piece.Anteroom };
                 room.Rects.AddRange(reg.Rects);
                 plan.Rooms.Add(room);
+                if (reg.Court && reg.Levels > 1) c.CourtRooms.Add(room.Id);
                 for (int lv = 0; lv < reg.Levels; lv++)
                     foreach (var p in reg.Cells) plan.Set(f + lv, p.x, p.y, lv == 0 ? CellKind.Room : CellKind.Void, room.Id);
                 if (reg.Type != RoomType.Lobby) Shape(c, room, reg, shapeRng);
@@ -1304,7 +1305,8 @@ namespace Stealth.Level
                     {
                         if (o.Floor != r.Floor + lv) continue;
                         double chance = o.Type is RoomType.Corridor or RoomType.Hall or RoomType.Lounge or RoomType.OpenSpace ? 0.85 : 0.35;
-                        c.Galleries[(o.Floor, r.Id, o.Id)] = rng.NextDouble() < chance;
+                        bool gallery = rng.NextDouble() < chance;
+                        c.Galleries[(o.Floor, r.Id, o.Id)] = gallery || c.CourtRooms.Contains(r.Id) && o.Type == RoomType.Corridor; // (a court's galleries: all open)
                     }
         }
 
@@ -1580,14 +1582,23 @@ namespace Stealth.Level
                 var reached = new HashSet<int> { start };
                 var done = new HashSet<(int, int)>();
 
-                bool TryOpen((int, int) key, EdgeType kind)
+                // a building of blocks: a whole wall left open only between rooms that are open by nature (a scanner
+                // or a theatre stood open to the staff lounge); the rest get doors
+                static bool OpenFits(HousePlan plan, (int, int) key)
+                {
+                    static bool Open(RoomType t) => t is RoomType.Corridor or RoomType.Hall or RoomType.Lobby or RoomType.Lounge or RoomType.OpenSpace
+                        or RoomType.Kitchen or RoomType.NurseStation;
+                    return Open(plan.Rooms[key.Item1].Type) && Open(plan.Rooms[key.Item2].Type);
+                }
+
+                bool TryOpen((int, int) key, EdgeType kind, float tight = -1f)
                 {
                     var walls = new List<int>(pairs[key]);
                     walls.Sort((p, q) => plan.Walls[q].Length.CompareTo(plan.Walls[p].Length));
                     bool narrow = kind == EdgeType.Door && NarrowDoor(plan, key);
                     float width = narrow ? LevelMetrics.NarrowDoorWidth : LevelMetrics.OpeningWidth(kind);
                     // a flat's doors (its own, its bathroom's narrow one, its entry) may stand nearer a corner, as in a real flat
-                    float margin = FlatOf(plan, key.Item1) >= 0 || FlatOf(plan, key.Item2) >= 0 ? 0.6f : DoorMargin;
+                    float margin = tight > 0f ? tight : FlatOf(plan, key.Item1) >= 0 || FlatOf(plan, key.Item2) >= 0 ? 0.6f : DoorMargin;
                     foreach (int wi in walls)
                     {
                         var w = plan.Walls[wi];
@@ -1628,6 +1639,7 @@ namespace Stealth.Level
                     // (the shop's paint booth too: sealed, its one door onto the workshop when it can)
                     float w = IsStorage(plan, kv.Key) ? (OwnDoor(plan, kv.Key) ? -0.5f : -1f) : (circulation ? 10f : 0f) + (float)rng.NextDouble();
                     if (Touches(plan, kv.Key, RoomType.FlatHall)) w += 5f; // a flat's rooms open off its hallway, not through each other
+                    if (SameCluster(plan, kv.Key)) w += 5f; // a cluster's rooms off its hall
                     order.Add((kv.Key, w));
                 }
                 order.Sort((p, q) => q.weight.CompareTo(p.weight));
@@ -1636,26 +1648,52 @@ namespace Stealth.Level
                 {
                     if (Find(key.Item1) == Find(key.Item2)) continue;
                     if (!FlatAllows(plan, key, EdgeType.Door)) continue; // the apartment block: flats apart, one door each onto the landing
+                    if (!ClusterAllows(plan, key)) continue; // a cluster: one way in, through its hall
                     if (IsStorage(plan, key))
                     {
                         int s = OneDoor(plan.Rooms[key.Item1].Type) ? key.Item1 : key.Item2;
                         if (storageDoor.Contains(s) || (OneDoor(plan.Rooms[key.Item1].Type) && OneDoor(plan.Rooms[key.Item2].Type))) continue;
+                        if (plan.Rooms[s].Cluster >= 0 && !IsCirculation(plan, s == key.Item1 ? key.Item2 : key.Item1)) continue; // (its hall, not a room of its cluster)
                         // the nurse station is open to its corridor (the whole wall), every other one-door room has a door
                         var way = Touches(plan, key, RoomType.NurseStation) && Touches(plan, key, RoomType.Corridor) ? EdgeType.Open : EdgeType.Door;
-                        if (TryOpen(key, way)) { storageDoor.Add(s); done.Add(key); groupOf[Find(key.Item1)] = Find(key.Item2); }
+                        // (a station waits for its corridor: its one way in is the open wall its counter faces; the passes
+                        // after this one still give it a door if no corridor touches it)
+                        if (plan.Rooms[s].Type == RoomType.NurseStation && way != EdgeType.Open) continue;
+                        if (TryOpen(key, way) || (way == EdgeType.Open && TryOpen(key, EdgeType.Door))) { storageDoor.Add(s); done.Add(key); groupOf[Find(key.Item1)] = Find(key.Item2); }
                         continue;
                     }
-                    bool open = rng.NextDouble() < b.OpenPassageChance && !IsHall(plan, key) && FlatAllows(plan, key, EdgeType.Open);
+                    bool open = rng.NextDouble() < b.OpenPassageChance && !IsHall(plan, key) && FlatAllows(plan, key, EdgeType.Open) && (c.Blocks == null || OpenFits(plan, key));
                     if ((open && TryOpen(key, EdgeType.Open)) || TryOpen(key, EdgeType.Door))
                     {
                         done.Add(key);
                         groupOf[Find(key.Item1)] = Find(key.Item2);
                     }
                 }
+                // still apart: a door where a cluster would not have one (a room of it its hall does not reach)
+                foreach (var (key, _) in order)
+                {
+                    if (Find(key.Item1) == Find(key.Item2) || IsStorage(plan, key) || !FlatAllows(plan, key, EdgeType.Door) || ClusterAllows(plan, key)) continue;
+                    if (TryOpen(key, EdgeType.Door)) { done.Add(key); groupOf[Find(key.Item1)] = Find(key.Item2); }
+                }
+                // a building of blocks: a room still apart rather gets a second door (a one-door room's) than stays shut in
+                if (c.Blocks != null)
+                    foreach (var (key, _) in order)
+                    {
+                        if (Find(key.Item1) == Find(key.Item2) || !FlatAllows(plan, key, EdgeType.Door)) continue;
+                        if (TryOpen(key, EdgeType.Door)) { done.Add(key); groupOf[Find(key.Item1)] = Find(key.Item2); }
+                    }
+                // …and failing that a door nearer the corner than a door should stand: 2 m of wall is all some rooms share with
+                // a corridor (the whole plan was thrown away for one such room)
+                if (c.Blocks != null && c.Blocks.Scheme != Scheme.Streets)
+                    foreach (var (key, _) in order)
+                    {
+                        if (Find(key.Item1) == Find(key.Item2) || !FlatAllows(plan, key, EdgeType.Door)) continue;
+                        if (TryOpen(key, EdgeType.Door, 0.45f)) { done.Add(key); groupOf[Find(key.Item1)] = Find(key.Item2); }
+                    }
                 // groups still apart (only short walls between them): an open passage on any walkable wall between them
                 foreach (var (key, _) in order)
                 {
-                    if (Find(key.Item1) == Find(key.Item2) || IsStorage(plan, key) || !FlatAllows(plan, key, EdgeType.Open)) continue;
+                    if (Find(key.Item1) == Find(key.Item2) || IsStorage(plan, key) || !FlatAllows(plan, key, EdgeType.Open) || (c.Blocks != null && !OpenFits(plan, key))) continue;
                     foreach (int wi in pairs[key])
                     {
                         var w = plan.Walls[wi];
@@ -1667,6 +1705,42 @@ namespace Stealth.Level
                     }
                 }
                 foreach (int r in rooms) if (Find(r) == Find(start)) reached.Add(r);
+
+                // a plan of islands (a ring's core, halls between aisles, a court's suites): a room with the corridor on two
+                // sides of it gets a door on each — the same corridor, the other way round (a second way out of the room)
+                if (c.Blocks != null && c.Blocks.Scheme >= Scheme.Racetrack && c.Blocks.Scheme != Scheme.Sheds)
+                {
+                    var second = c.Rng(0xD02, OpeningsFloor(c, f));
+                    foreach (var (key, _) in order)
+                    {
+                        if (!done.Contains(key) || pairs[key].Count < 2) continue;
+                        var ra = plan.Rooms[key.Item1];
+                        var rb = plan.Rooms[key.Item2];
+                        if ((ra.Type == RoomType.Corridor) == (rb.Type == RoomType.Corridor) || ra.Cluster >= 0 || rb.Cluster >= 0) continue;
+                        var room = ra.Type == RoomType.Corridor ? rb : ra;
+                        if (OneDoor(room.Type) || room.Type is RoomType.Restroom or RoomType.ControlRoom or RoomType.Hall or RoomType.Lobby) continue;
+                        if (second.NextDouble() > SecondDoorChance) continue;
+                        Vector2? door = null;
+                        foreach (int wi in pairs[key])
+                            foreach (var op in plan.OpeningsOf(wi)) door ??= plan.Walls[wi].At(op.At);
+                        if (door == null) continue;
+                        // the wall of the two farthest from its door (6 m and more: another side of the room)
+                        int far = -1;
+                        float best = 6f, width = LevelMetrics.OpeningWidth(EdgeType.Door);
+                        foreach (int wi in pairs[key])
+                        {
+                            var w = plan.Walls[wi];
+                            if (plan.OpeningsOf(wi).Count > 0 || w.Length < width + 2f * DoorMargin) continue;
+                            float d = (w.At(w.Length / 2f) - door.Value).magnitude;
+                            if (d > best) { best = d; far = wi; }
+                        }
+                        if (far < 0) continue;
+                        var fw = plan.Walls[far];
+                        float at = Mathf.Round(fw.Length) / 2f;
+                        if (!plan.FreeOn(far, at, width, DoorMargin) || NearStair(stairZones, f, fw, at - width / 2f - 0.3f, at + width / 2f + 0.3f)) continue;
+                        plan.Openings.Add(new PlanOpening { Wall = far, Kind = EdgeType.Door, At = at, Width = width });
+                    }
+                }
 
                 // loops, vents, slots: a budget a floor, each where it makes the longest way round (the walk between the
                 // two rooms before it, a little shuffled) — planned loops instead of a door in every other wall

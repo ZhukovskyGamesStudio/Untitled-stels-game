@@ -1,6 +1,6 @@
 """Downloads the CC0 assets of the realistic visual styles from Poly Haven (polyhaven.com, all assets CC0).
 
-Run:  python Tools/Art/fetch_cc0.py
+Run:  python Tools/Art/fetch_cc0.py        (RES=2k: 2K textures; ONLY=textures: no models; HAVE=1: only the textures the project has)
 
 1. Raw downloads go to Tools/Art/cache/ (ignored by git): textures (1k jpg: diffuse, OpenGL normal, ARM) and models
    (1k glTF with their textures).
@@ -23,6 +23,9 @@ CACHE = os.path.join(ROOT, "Tools", "Art", "cache")
 OUT_TEX = os.path.join(ROOT, "Assets", "_Game", "Art", "External", "Textures")
 CREDITS = os.path.join(ROOT, "Assets", "_Game", "Art", "External", "CREDITS.md")
 UA = {"User-Agent": "stealth-prototype-asset-fetch"}
+RES = os.environ.get("RES", "1k").lower()               # 1k, 2k: the size of the textures
+ONLY = os.environ.get("ONLY", "")                        # "textures": the models are left alone; "id,id": only these models
+HAVE = os.environ.get("HAVE", "") == "1"                 # only the textures whose folder the project already has
 
 # Surfaces of the styles (floors, walls, ceilings, trims, furniture materials).
 TEXTURES = [
@@ -51,6 +54,13 @@ MODELS = {
     "metal_trash_can": "trash_bin",
     "desk_lamp_arm_01": "desk_lamp",
     "mounted_fluorescent_lights": "ceiling_lamp",
+    # (2026-11-29 trial of static props: not yet in AssetBuilder.Families.RealisticProps)
+    "wall_clock": "wall_clock",                          # modern office clock, metal bezel — near our size (0.35 m)
+    "metal_stool_01": "bar_stool",                       # tall industrial stool, leather seat (0.88 m: fitted lower)
+    "side_table_01": "side_table",                       # oak two-shelf table — ours carries a lamp (0.95 m), this one has none
+    "barrel_03": "drum_pair",                            # one blue steel drum: drum_pair / oil_drums are groups of them
+    "hand_truck": "hand_truck",                          # red chipped sack truck, same proportions as ours
+    "ceramic_vase_01": "cube_vase",                      # white fluted vase (ours is tinted per slot)
 }
 
 
@@ -91,10 +101,10 @@ def convert(diff, nor, arm, out_dir):
 
 def fetch_texture(asset):
     f = files(asset)
-    cache = os.path.join(CACHE, "textures", asset)
-    diff = get(f["Diffuse"]["1k"]["jpg"]["url"], os.path.join(cache, "diff.jpg"))
-    nor = get(f["nor_gl"]["1k"]["jpg"]["url"], os.path.join(cache, "nor_gl.jpg"))
-    arm = get(f["arm"]["1k"]["jpg"]["url"], os.path.join(cache, "arm.jpg")) if "arm" in f else None
+    cache = os.path.join(CACHE, "textures" if RES == "1k" else "textures" + RES, asset)
+    diff = get(f["Diffuse"][RES]["jpg"]["url"], os.path.join(cache, "diff.jpg"))
+    nor = get(f["nor_gl"][RES]["jpg"]["url"], os.path.join(cache, "nor_gl.jpg"))
+    arm = get(f["arm"][RES]["jpg"]["url"], os.path.join(cache, "arm.jpg")) if "arm" in f else None
     convert(diff, nor, arm, os.path.join(OUT_TEX, asset))
 
 
@@ -107,22 +117,43 @@ def fetch_model(asset):
         get(info["url"], os.path.join(cache, rel))
 
 
+def append_credits(done):
+    """A partial run of chosen models: their rows are added to CREDITS.md (the rest of it stays)."""
+    with open(CREDITS, encoding="utf-8") as c:
+        text = c.read()
+    with open(CREDITS, "a", encoding="utf-8") as c:
+        for kind, a in done:
+            if f"| {kind} | {a} |" not in text:
+                c.write(f"| {kind} | {a} | https://polyhaven.com/a/{a} |\n")
+
+
 def main():
     done = []
+    if ONLY and ONLY != "textures":
+        for m in ONLY.split(","):
+            fetch_model(m)
+            done.append(("model", m))
+            print("model", m)
+        append_credits(done)
+        return
     for t in TEXTURES:
+        if HAVE and not os.path.isdir(os.path.join(OUT_TEX, t)):
+            continue
         try:
             fetch_texture(t)
             done.append(("texture", t))
             print("texture", t)
         except Exception as e:  # noqa: BLE001 — report and go on
             print("FAILED texture", t, e)
-    for m in MODELS:
+    for m in ({} if ONLY == "textures" else MODELS):
         try:
             fetch_model(m)
             done.append(("model", m))
             print("model", m)
         except Exception as e:  # noqa: BLE001
             print("FAILED model", m, e)
+    if ONLY or HAVE:
+        return                                           # (a partial run: the list of credits stays whole)
     os.makedirs(os.path.dirname(CREDITS), exist_ok=True)
     with open(CREDITS, "w", encoding="utf-8") as c:
         c.write("# External assets\n\nAll from [Poly Haven](https://polyhaven.com), licence [CC0](https://polyhaven.com/license) "

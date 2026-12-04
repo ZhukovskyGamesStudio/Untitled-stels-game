@@ -65,7 +65,7 @@ namespace Stealth.Net
 
         public void SendHorn() => HornRpc();
 
-        [Rpc(SendTo.Everyone, RequireOwnership = false)]
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Everyone)]
         void HornRpc() => m_Car.PlayHorn();
     }
 }

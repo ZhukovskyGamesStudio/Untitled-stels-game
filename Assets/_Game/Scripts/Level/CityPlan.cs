@@ -9,7 +9,8 @@ namespace Stealth.Level
     /// <see cref="CityProp.Paint"/> / <see cref="CityProp.Pane"/>.
     /// </summary>
     public enum CitySlot { Road, Sidewalk, Paint, Roof, FacadeA, FacadeB, FacadeC, Metal, LampGlow, Leaves, Bark, CarRed, CarBlue, CarSilver, Glass, Tyre,
-        Stone, Plinth, TailLight, Soil, Livery, Pane, WindowLit, WindowDim, WindowDark, CarWhite, CarBlack, CarGreen, Wood, Concrete, Chrome, Frame }
+        Stone, Plinth, TailLight, Soil, Livery, Pane, WindowLit, WindowDim, WindowDark, CarWhite, CarBlack, CarGreen, Wood, Concrete, Chrome, Frame,
+        Grass }
 
     /// <summary>
     /// A model of the city (Tools/Blender/street.py → Art/Models/City/<see cref="CityPlan.ModelFile"/>): street furniture,
@@ -22,6 +23,8 @@ namespace Stealth.Level
         WindowA, WindowB, CurtainBay, Shopfront, Entrance, Cornice, Band, Coping, Kerb, Pilaster, Quoin,
         Drainpipe, DrainHead, PipeClip, FireLanding, FireLadder, Balcony, Juliet, WallAc, Dish, Awning, Sign,
         RoofAc, RoofVent, RoofMast, WaterTank, RoofHut,
+        // the house's own grounds (YardPlan)
+        Bush, Hedge, Fence, BikeRack, PathLamp,
     }
 
     /// <summary>One box of the city: its sides in one material, its top in another (a bottom only when it floats).</summary>
@@ -80,6 +83,11 @@ namespace Stealth.Level
         public readonly List<Vector3> Lamps = new();
         public readonly List<Bounds> Solids = new();
         public readonly List<Bounds> Ground = new();
+        /// <summary>
+        /// The house's own plot (world x/z): from neighbour to neighbour along the street, from the building line back to
+        /// the alley's kerb, the house in it (<see cref="YardPlan"/> lays out its paths, car parks and lawns).
+        /// </summary>
+        public Rect Lot;
     }
 
     /// <summary>
@@ -168,6 +176,21 @@ namespace Stealth.Level
         public static float Gap(Rect a, Rect b) =>
             new Vector2(Mathf.Max(0f, Mathf.Max(a.xMin - b.xMax, b.xMin - a.xMax)), Mathf.Max(0f, Mathf.Max(a.yMin - b.yMax, b.yMin - a.yMax))).magnitude;
 
+        /// <summary>
+        /// The house's plot (<see cref="City.Lot"/>) without the city: the same first draws of its stream (the alleys to the
+        /// neighbours), the same frame.
+        /// </summary>
+        public static Rect LotOf(Rect house, int front, int seed)
+        {
+            var rng = new System.Random(LevelRandom.Mix(seed, Salt.City, 0));
+            float gapL = Range(rng, 3f, 6f), gapR = Range(rng, 3f, 6f);
+            var e = new Edge(house, front);
+            float D = front % 2 == 0 ? house.height : house.width;
+            var a = e.At(-gapL, -(D + 2f));
+            var b = e.At(e.Length + gapR, 0f);
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        }
+
         public static City Make(Rect house, int front, int floors, int seed)
         {
             var c = new City();
@@ -196,6 +219,7 @@ namespace Stealth.Level
                 uMax += w + Range(rng, 0f, 1.5f);
             }
             // the cross streets that close the block, the blocks beyond them
+            c.Lot = LotOf(house, front, seed); // (the same gaps: its first draws are these)
             var crossL = (lo: uMin - CrossWalk - CrossRoad, hi: uMin - CrossWalk);
             var crossR = (lo: uMax + CrossWalk, hi: uMax + CrossWalk + CrossRoad);
             var blocks = new[] { (lo: -Reach, hi: crossL.lo - CrossWalk), (lo: uMin - CrossWalk, hi: uMax + CrossWalk), (lo: crossR.hi + CrossWalk, hi: L + Reach) };

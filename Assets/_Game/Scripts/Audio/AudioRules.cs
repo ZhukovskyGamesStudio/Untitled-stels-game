@@ -24,9 +24,31 @@ namespace Stealth.Audio
         /// <summary>Volume of a camera's beeping while it notices someone.</summary>
         public const float CameraBeepVolume = 0.5f;
 
+        /// <summary>
+        /// The camp's chime (a building grew): in the camp, when the board has more «new» stickers than a moment ago — on
+        /// coming (back) into the camp with something new, or when a level rises while there (on a client the host's camp
+        /// arriving a moment late counts as that too). Nothing new, or out of the camp: silence.
+        /// </summary>
+        public static bool CampChime(bool wasInCamp, bool inCamp, int lastNew, int nowNew) => inCamp && nowNew > (wasInCamp ? lastNew : 0);
+
         /// <summary>Menu music outside a game; in a game — exploring, or the chase track while in danger and a bit after.</summary>
         public static MusicTrack ChooseMusic(bool inGame, float secondsSinceDanger, float chaseHold, bool levelMusic = true) =>
             !inGame ? MusicTrack.Menu : !levelMusic ? MusicTrack.None : secondsSinceDanger <= chaseHold ? MusicTrack.Chase : MusicTrack.Explore;
+
+        /// <summary>Rungs of a ladder are this far apart, metres: robots hear a noise on each (people hear the climber's own feet and hands: ClimbRules.Contacts).</summary>
+        public const float RungSpacing = 0.3f;
+
+        /// <summary>
+        /// Rungs passed by a climb of <paramref name="dy"/> metres, up or down: the height carried over from before is
+        /// added, what is left of a rung is kept for the next call (hanging still passes none).
+        /// </summary>
+        public static int Rungs(ref float carried, float dy, float spacing = RungSpacing)
+        {
+            carried += Mathf.Abs(dy);
+            int n = Mathf.FloorToInt(carried / spacing);
+            carried -= n * spacing;
+            return Mathf.Min(n, 3); // (a teleport is no drum roll)
+        }
 
         /// <summary>Seconds between footsteps at <paramref name="speed"/> m/s; infinity when standing.</summary>
         public static float StepInterval(float speed, float stepLength) =>
@@ -34,6 +56,9 @@ namespace Stealth.Audio
 
         public static float StepVolume(float speed, bool crouching, AudioMix mix) =>
             crouching ? mix.CrouchStep : speed >= mix.RunSpeed ? mix.RunStep : mix.WalkStep;
+
+        /// <summary>A step's loudness for what it lands on: the squelch of the wet sewer floor is quieter (<see cref="AudioMix.WetStep"/>).</summary>
+        public static float SurfaceVolume(StepSurface surface, AudioMix mix) => surface == StepSurface.Wet ? mix.WetStep : 1f;
 
         /// <summary>0 calm, 1 suspicious / investigating, 2 chasing / alarmed.</summary>
         public static int AlertLevel(float awareness, bool investigating, bool chasing) =>
@@ -50,6 +75,14 @@ namespace Stealth.Audio
             : from == RobotState.Chase && to == RobotState.Investigate ? RobotVoice.Lost
             : from == RobotState.Chase && to == RobotState.Patrol ? RobotVoice.Eliminated // its target is lying on the floor
             : RobotVoice.None;
+
+        /// <summary>
+        /// A robot of this kind's voice line for a change of state: the guards' lines (<see cref="Voice(RobotState, RobotState)"/>)
+        /// for every kind but the salesman — a renegade that talks its own talk never calls out «Обнаружен нарушитель» — and the
+        /// listener, which only listens: it says nothing.
+        /// </summary>
+        public static RobotVoice Voice(Level.RobotKind kind, RobotState from, RobotState to) =>
+            kind is Level.RobotKind.Salesman or Level.RobotKind.Listener ? RobotVoice.None : Voice(from, to);
 
         /// <summary>
         /// A camera noticing someone beeps: slow at first, faster and faster as its suspicion fills (a second apart
@@ -75,11 +108,9 @@ namespace Stealth.Audio
         /// <summary>Every kind of robot speaks in its own voice: the same phrases, pitched to its size.</summary>
         public static float VoicePitch(Stealth.Level.RobotKind kind) => kind switch
         {
-            Stealth.Level.RobotKind.Hunter => 0.78f,
             Stealth.Level.RobotKind.Thumper => 0.84f,
             Stealth.Level.RobotKind.Listener => 0.92f,
             Stealth.Level.RobotKind.Sorter => 1.08f,
-            Stealth.Level.RobotKind.Hound => 1.14f,
             Stealth.Level.RobotKind.Worker => 1.2f,
             Stealth.Level.RobotKind.Sweeper => 1.26f,
             Stealth.Level.RobotKind.Drone => 1.32f,
@@ -94,9 +125,36 @@ namespace Stealth.Audio
     public static class PeopleSounds
     {
         /// <summary>
-        /// A player in the gas: <paramref name="share"/> of the way to passing out, laughing from <paramref name="laughAt"/>.
-        /// First heavy breathing, then the laughing — a giggle, a laugh, a helpless fit — ever louder and more often.
-        /// <c>clip</c> −2 silence, −1 a breath, 0..2 a laugh; <c>gap</c> the pause after it (seconds).
+        /// The recorded voice's pitch for a person (pure): one man's coughs and groans, higher for a woman — by the form of
+        /// the look the player made, or, untouched, by the template person (higher for the tester and the designer).
+        /// </summary>
+        public static float VoicePitch(Stealth.Player.HumanLook look, Stealth.Player.Department who) =>
+            look.Custom ? 0.96f + 0.26f * Stealth.Player.HumanLookRules.Get(look, Stealth.Player.HumanLookRules.Sex) : VoicePitch(who);
+
+        /// <summary>
+        /// The hostage's voice (pure): the one recorded voice pitched by the person it was made as — a woman's higher
+        /// (1.16 … 1.30), a man's deeper (0.84 … 0.98), a little different each time by <paramref name="roll"/> 0 … 1.
+        /// </summary>
+        public static float HostagePitch(Stealth.Player.HumanLook look, float roll)
+        {
+            float woman = Stealth.Player.HumanLookRules.Get(look, Stealth.Player.HumanLookRules.Sex);
+            float low = woman >= 0.5f ? 1.16f : 0.84f;
+            return low + 0.14f * Mathf.Clamp01(roll);
+        }
+
+        /// <summary>The voice's pitch of a template person.</summary>
+        public static float VoicePitch(Stealth.Player.Department who) => who switch
+        {
+            Stealth.Player.Department.Qa => 1.2f,
+            Stealth.Player.Department.Sysadmin => 0.92f,
+            Stealth.Player.Department.Designer => 1.24f,
+            _ => 1f,
+        };
+
+        /// <summary>
+        /// A player in the gas: <paramref name="share"/> of the way to passing out, coughing from <paramref name="laughAt"/>.
+        /// First heavy breathing, then the coughing — a couple, hard ones, a fit — ever louder and more often.
+        /// <c>clip</c> −2 silence, −1 a breath, 0..2 a cough; <c>gap</c> the pause after it (seconds).
         /// </summary>
         public static (int clip, float volume, float gap) Gas(float share, float laughAt)
         {

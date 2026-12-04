@@ -28,6 +28,11 @@ namespace Stealth.Enemies
         Vector3 m_Velocity;
         readonly List<Transform> m_Rotors = new();
         readonly List<Transform> m_Wheels = new();
+        /// <summary>Drills: they spin about the forward axis, fast while the robot is after someone.</summary>
+        readonly List<Transform> m_Drills = new();
+        float m_Climb;
+        /// <summary>How high a robot at work up a wall hangs, and how far it leans in to it, metres.</summary>
+        const float ClimbHeight = 1.5f, ClimbReach = 0.35f;
         readonly List<(Transform t, float phase)> m_Legs = new();
         Vector3 m_LastPos;
         float m_Speed, m_Phase;
@@ -59,7 +64,7 @@ namespace Stealth.Enemies
         }
 
         static bool IsMovingPart(string n) =>
-            n.StartsWith("AccentRotor") || n.StartsWith("AccentWheel") || (n.StartsWith("AccentLeg") && !IsJointedLeg(n)) || n.StartsWith("AccentHead");
+            n.StartsWith("AccentRotor") || n.StartsWith("AccentWheel") || n.StartsWith("AccentDrill") || (n.StartsWith("AccentLeg") && !IsJointedLeg(n)) || n.StartsWith("AccentHead");
 
         /// <summary>Thigh / shin of a leg that walks by inverse kinematics (<see cref="ProceduralLegs"/>), not by swinging.</summary>
         static bool IsJointedLeg(string n) => n.Contains(ProceduralLegs.UpperSuffix) || n.Contains(ProceduralLegs.LowerSuffix);
@@ -69,7 +74,6 @@ namespace Stealth.Enemies
         readonly List<(Transform t, Quaternion rest)> m_Eyes = new();
         readonly List<(Transform t, Quaternion rest)> m_Mics = new();
         readonly List<(Transform t, Vector3 rest)> m_Probes = new();
-        readonly List<(Transform t, Quaternion rest)> m_Noses = new();
         Quaternion m_ModelRest;
         float m_Seed, m_LastYaw, m_TurnRate;
         float m_Recoil, m_Stomp, m_Slump, m_EyeYaw;
@@ -80,44 +84,103 @@ namespace Stealth.Enemies
         /// <summary>Seismic stomp (every peer, from the network pulse): the body dips, the floor probes punch.</summary>
         public void Stomp() => m_Stomp = 1f;
 
-        [Tooltip("Worker: the pivot of the lift's arms, at their hinge on the body (CargoMotion).")]
-        public Transform LiftArm;
-        [Tooltip("Worker: the pivot of the lift's tray, at the arms' end pin; carried loot is its child.")]
-        public Transform LiftTray;
+        [Tooltip("Worker: the arm's upper link, a pivot at its shoulder (CargoMotion.Shoulder); the link runs along the pivot's +Y.")]
+        public Transform ArmUpper;
+        [Tooltip("Worker: the arm's fore link, a pivot at the elbow; the link runs along the pivot's +Y.")]
+        public Transform ArmFore;
+        [Tooltip("Worker: the gripper, a pivot at the wrist; it stays level, its fingers down.")]
+        public Transform ArmHand;
+        [Tooltip("Worker: the gripper's two fingers (they close on what it holds), children of the wrist.")]
+        public Transform[] ArmFingers = new Transform[0];
 
-        // one down-and-up swing of the worker's lift (CargoMotion), from the network pulse
+        // one motion of the worker's arm (CargoMotion), from the network pulse
         float m_SwingT = -1f, m_SwingTime = 1f, m_Bow, m_Dip;
         SwingKind m_Swing;
         float m_Surface;
+        // the bed found empty: the gripper pats it, the body jolts
+        float m_Pat = -1f;
+        const float PatTime = 1.1f;
+        Vector3[] m_FingerRest;
 
-        /// <summary>Every peer: the lift swings down and back up in <paramref name="seconds"/> (picking up, setting down, shelving).</summary>
+        /// <summary>How far a finger closes on a thing, metres (towards the gripper's middle, along its X).</summary>
+        const float FingerGrip = 0.035f;
+
+        /// <summary>Every peer: one motion of the arm in <paramref name="seconds"/> (taking a thing into the bed, leaving it on the floor or a shelf).</summary>
         public void HandleCargo(SwingKind kind, float seconds, float surface = -1f)
         {
-            if (LiftArm == null || LiftTray == null) return;
+            if (ArmUpper == null || ArmFore == null || ArmHand == null) return;
             m_Swing = kind;
             m_Surface = surface >= 0f ? surface : CargoMotion.Surface(kind);
             m_SwingTime = Mathf.Max(seconds, 0.1f);
             m_SwingT = 0f;
+            m_Pat = -1f;
         }
 
-        void AnimateLift(float dt)
+        /// <summary>Every peer: the worker reached into its bed and it is empty — the gripper pats the bed twice, the body starts.</summary>
+        public void FindBedEmpty()
+        {
+            m_SwingT = -1f;
+            m_Pat = 0f;
+            m_Recoil = 1f;
+        }
+
+        void AnimateArm(float dt)
         {
             m_Bow = m_Dip = 0f;
-            if (LiftArm == null || LiftTray == null || m_SwingT < 0f) return;
-            float before = m_SwingT;
-            m_SwingT = Mathf.Min(m_SwingT + dt / m_SwingTime, 1f);
-            var pose = CargoMotion.At(m_SwingT, m_Swing, m_Surface);
-            LiftArm.localRotation = Quaternion.Euler(pose.Arm, 0f, 0f);
-            LiftTray.localPosition = pose.Tray; // the tray stays level
-            // the loot stays put on the floor while the tray slides under it / out from under it
+            if (ArmUpper == null || ArmFore == null || ArmHand == null) return;
+            var pose = CargoMotion.AtRest;
+            if (m_SwingT >= 0f)
+            {
+                float before = m_SwingT;
+                m_SwingT = Mathf.Min(m_SwingT + dt / m_SwingTime, 1f);
+                pose = CargoMotion.At(m_SwingT, m_Swing, m_Surface);
+                if (CargoMotion.Touched(before, m_SwingT))
+                    Audio.Sfx.At(CargoMotion.Taking(m_Swing) ? Audio.Sfx.Bank?.Pickup : Audio.Sfx.Bank?.Drop, ArmHand.position, 0.8f, Audio.Sfx.Group.Robots);
+                if (m_SwingT >= 1f) m_SwingT = -1f;
+            }
+            else if (m_Pat >= 0f)
+            {
+                m_Pat += dt / PatTime;
+                // down into the bed and up, twice
+                float down = Mathf.Abs(Mathf.Sin(Mathf.Clamp01(m_Pat) * Mathf.PI * 2f));
+                var hand = Vector3.Lerp(CargoMotion.Rest, CargoMotion.Over(CargoMotion.BedSpot) - Vector3.up * 0.08f, down);
+                pose.Hand = CargoMotion.Reachable(hand);
+                pose.Elbow = CargoMotion.ElbowFor(pose.Hand);
+                if (m_Pat >= 1f) m_Pat = -1f;
+            }
+            if (m_Slump > 0f)
+            {
+                // switched off: the arm sinks onto the bed
+                pose.Hand = CargoMotion.Reachable(Vector3.Lerp(pose.Hand, CargoMotion.Over(CargoMotion.BedSpot), m_Slump));
+                pose.Elbow = CargoMotion.ElbowFor(pose.Hand);
+            }
+            Place(ArmUpper, CargoMotion.Shoulder, pose.Elbow);
+            Place(ArmFore, pose.Elbow, pose.Hand);
+            ArmHand.localPosition = pose.Hand;
+            ArmHand.localRotation = Quaternion.identity; // level, fingers down
+            if (ArmFingers != null && ArmFingers.Length > 0)
+            {
+                m_FingerRest ??= System.Array.ConvertAll(ArmFingers, f => f != null ? f.localPosition : Vector3.zero);
+                for (int i = 0; i < ArmFingers.Length; i++)
+                {
+                    if (ArmFingers[i] == null) continue;
+                    var rest = m_FingerRest[i];
+                    ArmFingers[i].localPosition = rest - new Vector3(Mathf.Sign(rest.x) * FingerGrip * pose.Grip, 0f, 0f);
+                }
+            }
+            // what it carries: in the gripper on the way, in the bed else
             var cargo = m_Robot != null && m_Robot.CargoMesh != null ? m_Robot.CargoMesh.transform : null;
-            if (cargo != null && cargo.parent == LiftTray)
-                cargo.localPosition = new Vector3(0f, CargoMotion.OnTray, m_SwingT >= 1f ? 0f : CargoMotion.CargoAhead(m_SwingT, m_Swing));
+            if (cargo != null && cargo.parent == ArmUpper.parent) cargo.localPosition = CargoMotion.CargoSpot(pose);
             m_Bow = pose.Bow;
             m_Dip = pose.Dip;
-            if (CargoMotion.Touched(before, m_SwingT))
-                Audio.Sfx.At(m_Swing is SwingKind.Pickup or SwingKind.Lift ? Audio.Sfx.Bank?.Pickup : Audio.Sfx.Bank?.Drop, LiftTray.position, 0.8f, Audio.Sfx.Group.Robots);
-            if (m_SwingT >= 1f) m_SwingT = -1f;
+        }
+
+        /// <summary>A link's pivot at <paramref name="from"/>, its +Y towards <paramref name="to"/> (the arm works in its own plane: about X).</summary>
+        static void Place(Transform link, Vector3 from, Vector3 to)
+        {
+            var d = to - from;
+            link.localPosition = from;
+            link.localRotation = Quaternion.Euler(Mathf.Atan2(d.z, d.y) * Mathf.Rad2Deg, 0f, 0f);
         }
 
         void Awake()
@@ -130,9 +193,9 @@ namespace Stealth.Enemies
                 if (t.name.StartsWith("SensorEye")) m_Eyes.Add((t, t.localRotation));
                 else if (t.name.StartsWith("SensorMic")) m_Mics.Add((t, t.localRotation));
                 else if (t.name.StartsWith("SensorGround")) m_Probes.Add((t, t.localPosition));
-                else if (t.name.StartsWith("SensorNose")) m_Noses.Add((t, t.localRotation));
                 if (!t.name.EndsWith(PivotSuffix)) continue;
-                if (t.name.StartsWith("AccentRotor")) m_Rotors.Add(t);
+                if (t.name.StartsWith("AccentDrill")) m_Drills.Add(t);
+                else if (t.name.StartsWith("AccentRotor")) m_Rotors.Add(t);
                 else if (t.name.StartsWith("AccentWheel")) m_Wheels.Add(t);
                 else if (t.name.StartsWith("AccentLeg") && !IsJointedLeg(t.name)) m_Legs.Add((t, m_Legs.Count % 2 == 0 ? 0f : Mathf.PI));
             }
@@ -179,14 +242,17 @@ namespace Stealth.Enemies
             FitCapsule();
             PassThrough(hacked && m_Robot != null);
             float power = 1f - m_Slump; // a hacked robot winds down: rotors, wheels and legs stop
-            foreach (var r in m_Rotors) r.Rotate(0f, RotorSpeed * dt * Mathf.Max(power, 0.05f), 0f, Space.Self);
+            foreach (var r in m_Rotors) r.Rotate(0f, RotorSpeed * dt * power, 0f, Space.Self); // (hacked: to a standstill)
             foreach (var w in m_Wheels) w.Rotate(m_Speed / 0.12f * Mathf.Rad2Deg * dt, 0f, 0f, Space.Self);
+            float drill = state is RobotState.Chase or RobotState.Alerted ? 1f : 0.18f;
+            foreach (var bit in m_Drills) bit.Rotate(0f, 0f, RotorSpeed * 0.6f * drill * dt * power, Space.Self);
+            m_Climb = Mathf.MoveTowards(m_Climb, m_Robot != null && m_Robot.ClimbingShown && !hacked ? 1f : 0f, dt * 0.9f);
             float swing = Mathf.Clamp01(m_Speed / 2f) * LegSwing;
             foreach (var (leg, phase) in m_Legs)
                 leg.localRotation = Quaternion.Euler(Mathf.Sin(m_Phase + phase) * swing, 0f, 0f);
 
             AnimateSensors(dt, hacked, state);
-            AnimateLift(dt);
+            AnimateArm(dt);
             // Devices (turret, spider, vacuum…) move their bodies themselves; only mobile robots get the body motion.
             if (Model == null || m_Robot == null) return;
 
@@ -199,6 +265,14 @@ namespace Stealth.Enemies
                     Mathf.Clamp(local.z * Lean / 5f, -Lean, Lean) - m_Recoil * 18f + m_Slump * 25f, 0f,
                     Mathf.Clamp(-local.x * Lean / 5f - m_TurnRate * 0.05f, -Lean, Lean));
                 Model.localPosition = m_ModelBase + Vector3.up * (Mathf.Sin(t * 2.2f) * 0.05f * power - m_Slump * 0.6f + m_Recoil * 0.15f);
+                return;
+            }
+            if (m_Climb > 0f)
+            {
+                // up the wall in front of it: the body rises and turns its belly to the wall (a repairman at a high grille)
+                float up = RoleRules.ClimbEase(m_Climb);
+                Model.localRotation = m_ModelRest * Quaternion.Euler(-88f * up, 0f, 0f);
+                Model.localPosition = m_ModelBase + new Vector3(0f, ClimbHeight * up, ClimbReach * up) + Vector3.up * (Mathf.Sin(t * 9f) * 0.01f * up);
                 return;
             }
             // Ground robots: lean into speed and turns, startle back when they spot someone, sag when hacked,
@@ -254,7 +328,7 @@ namespace Stealth.Enemies
 
         /// <summary>
         /// The sensor attachments live: the camera eye sweeps while idle and tracks the player it notices, the microphones
-        /// twitch, the floor probes punch on a stomp, the nose sniffs. Everything droops when hacked.
+        /// twitch, the floor probes punch on a stomp. Everything droops when hacked.
         /// </summary>
         void AnimateSensors(float dt, bool hacked, RobotState state)
         {
@@ -278,8 +352,6 @@ namespace Stealth.Enemies
                 mic.localRotation = rest * Quaternion.Euler(Mathf.Sin(t * 3.1f) * 6f * (1f - m_Slump) - m_Slump * 30f, 0f, 0f);
             foreach (var (probe, rest) in m_Probes)
                 probe.localPosition = rest + Vector3.down * (m_Stomp * 0.08f);
-            foreach (var (nose, rest) in m_Noses)
-                nose.localRotation = rest * Quaternion.Euler(Mathf.Sin(t * 7f) * 4f * (1f - m_Slump) + m_Slump * 25f, 0f, 0f);
         }
     }
 }

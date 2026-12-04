@@ -18,8 +18,9 @@ namespace Stealth.Configs
         [TextArea(2, 5), Tooltip("The idea in two sentences")]
         public string Pitch = "";
 
+        [Tooltip("The look the style had before its light was reworked (Settings → Look sets the two side by side).")]
+        public StyleOldLook Old = new();
         public StyleGrade Grade = new();
-        public StyleScreen Screen = new();
         public StyleWorld World = new();
         public StylePalette Palette = new();
         public StyleGeometry Geometry = new();
@@ -28,11 +29,34 @@ namespace Stealth.Configs
     public enum StyleTonemap { Neutral, Aces, None }
 
     /// <summary>
+    /// What a style's light and colour were before they were reworked — only the numbers that changed: the player can
+    /// switch back to see the difference (Settings → Look; <see cref="Stealth.Level.VisualStyles.OldLook"/>).
+    /// </summary>
+    [System.Serializable]
+    public class StyleOldLook
+    {
+        [Tooltip("The style has such a look (off: old and new are the same)")] public bool Has;
+        public StyleTonemap Tonemap = StyleTonemap.Neutral;
+        public float Exposure, Contrast, Saturation, RoomFill, LampPool;
+        public Color Ambient = Color.black;
+    }
+
+    /// <summary>
     /// The modelling language of a style (Tools/Blender/style_families.py rebuilds every model per family; the realistic
     /// family also swaps furniture for CC0 scanned models and uses PBR materials; the derelict family is the abandoned
     /// sci-fi facility: dented, panelled, self-made grimy PBR surfaces and its own furniture). Append only.
     /// </summary>
     public enum ModelFamily { None, Lowpoly, Toy, Lofi, Clean, Realistic, Derelict }
+
+    /// <summary>
+    /// The families the game still has (2026-11-30: one style, "Quiet facility", in the realistic family; the abandoned
+    /// station's furniture in the derelict one). Lowpoly, Toy, Lofi and Clean are gone with the storybook and the old
+    /// styles — their values stay in the enum only so saved data keeps its numbers.
+    /// </summary>
+    public static class ModelFamilies
+    {
+        public static bool InUse(ModelFamily f) => f is ModelFamily.None or ModelFamily.Realistic or ModelFamily.Derelict;
+    }
 
     /// <summary>What frames the doorways.</summary>
     public enum DoorTrim { None, Casing, Pilasters, Arch }
@@ -103,6 +127,8 @@ namespace Stealth.Configs
         [Tooltip("Floor decals per square metre (walls: per metre of wall × 0.6); 0 = none")] public float DecayDensity;
         [Tooltip("Posters on the walls")] public Material[] Posters = new Material[0];
         [Range(0, 1), Tooltip("Chance of a poster on 4 m of wall")] public float PosterChance;
+        [Range(0, 2), Tooltip("Things hung on the walls per 4 m of free wall: framed prints, certificates, signs, thermostats (Level.WallThings picks by room); 0 = bare walls")]
+        public float ThingChance;
 
         [Header("Players")]
         [Tooltip("A rigged human (Player/HumanRig) shown instead of the player model; null = the style's player models")]
@@ -127,24 +153,40 @@ namespace Stealth.Configs
         public float CeilingTile = 1.2f;
 
         /// <summary>The index in <see cref="RoomFloors"/> of a room type's own floor, or −1 (the style's <see cref="Floor"/>).</summary>
-        public int RoomFloorOf(Stealth.Level.RoomType room)
+        public int RoomFloorOf(Stealth.Level.RoomType room, int pick = 0)
         {
             if (RoomFloors == null) return -1;
+            int first = -1, count = 0;
             for (int i = 0; i < RoomFloors.Length; i++)
-                if (RoomFloors[i].Room == room && RoomFloors[i].Material != null) return i;
-            return -1;
+                if (RoomFloors[i].Room == room && RoomFloors[i].Material != null) { if (count++ == 0) first = i; }
+            if (count <= 1) return first;
+            // (several floors of a type: the room's number takes one, as it takes one of its looks — the same count of
+            // both pairs the k-th floor with the k-th look, a tiled wall with its tiled floor)
+            int want = (int)((uint)pick % (uint)count);
+            for (int i = 0; i < RoomFloors.Length; i++)
+                if (RoomFloors[i].Room == room && RoomFloors[i].Material != null && want-- == 0) return i;
+            return first;
         }
 
-        /// <summary>The index in <see cref="RoomLooks"/> of a room type's own look, or −1.</summary>
-        public int RoomLookOf(Stealth.Level.RoomType room)
+        /// <summary>
+        /// The index in <see cref="RoomLooks"/> of a room type's own look, or −1. A type listed several times has that many
+        /// looks to choose from: <paramref name="pick"/> (a number of the room, from the house seed) takes one — every wall
+        /// of one room asks with the same number.
+        /// </summary>
+        public int RoomLookOf(Stealth.Level.RoomType room, int pick = 0)
         {
             if (RoomLooks == null) return -1;
+            int first = -1, count = 0;
             for (int i = 0; i < RoomLooks.Length; i++)
-                if (RoomLooks[i].Room == room) return i;
-            return -1;
+                if (RoomLooks[i].Room == room) { if (count++ == 0) first = i; }
+            if (count <= 1) return first;
+            int want = (int)((uint)pick % (uint)count);
+            for (int i = 0; i < RoomLooks.Length; i++)
+                if (RoomLooks[i].Room == room && want-- == 0) return i;
+            return first;
         }
 
-        /// <summary>A copy (the arrays shared until replaced): a house kind dresses itself on top of the style (Level.ShopLook).</summary>
+        /// <summary>A copy (the arrays shared until replaced): a house dresses itself on top of the style (<see cref="HouseLook"/>).</summary>
         public StyleGeometry Clone() => (StyleGeometry)MemberwiseClone();
 
         public bool HasArchitecture => CeilingFinish != null || Baseboard || Crown || WainscotHeight > 0f || RailHeight > 0f || Pipes || StripSpacing > 0f ||
@@ -175,72 +217,19 @@ namespace Stealth.Configs
         public Color VignetteColor = Color.black;
         [Range(0, 1)] public float ChromaticAberration;
         [Range(0, 1)] public float FilmGrain;
+        [Range(0, 1), Tooltip("Shiny and metal things mirror what is on the screen (0 = not at all). Nothing else is mirrored: a dark room stays dark")] public float Reflections;
+        [Range(0, 2), Tooltip("Bounced light: lit surfaces on the screen light what faces them — a ceiling over a lit floor, the underside of a desk (0 = none). A picture only; a dark room stays dark")]
+        public float Bounce;
+        [Range(0.5f, 6f), Tooltip("How far a surface throws its bounced light, metres")] public float BounceReach = 4.5f;
+        [Range(0, 3), Tooltip("Room fill: the soft light a room's burning lamps leave in it after bouncing off its walls — shadows in a lit room are not black (0 = none). Never crosses a wall; a room with its lamps off gets nothing. A picture only")]
+        public float RoomFill;
+        [Range(0, 2), Tooltip("The rooms' own reflections: every room has a reflection probe, so gloss and metal mirror the room and not only what is on the screen (0 = none). A picture only.")]
+        public float Probes;
+        [Range(0, 1), Tooltip("Contact shadows: small things on a desk get a shadow where they touch, which the lamps' shadow maps are too coarse for (0 = none). A picture only.")]
+        public float Contact;
         [Range(-1, 1)] public float LensDistortion;
-    }
 
-    /// <summary>The whole-screen filter (Art/Shaders/StyleScreen.shader). Zero = that part is off.</summary>
-    [Serializable]
-    public class StyleScreen
-    {
-        [Tooltip("Pixel block size at 720p (1 = full resolution)")] public float PixelSize = 1f;
-        [Tooltip("Cel shading: number of light bands (0 = off)")] public float CelBands;
-        [Range(0, 0.5f)] public float CelSoftness = 0.05f;
-        [Range(0, 1), Tooltip("How much of the cel bands is mixed in")] public float CelMix = 1f;
-        [Tooltip("Colours per channel (0 = off): 6 ≈ VGA, 32 ≈ PS1")] public float ColorLevels;
-        [Tooltip("Ordered dither for the colour levels")] public bool OrderedDither;
-        [Tooltip("Painterly filter radius, pixels (0 = off)")] public float PaintRadius;
-
-        [Header("Outlines")]
-        [Range(0, 1)] public float OutlineStrength;
-        public float OutlineWidth = 1f;
-        public float OutlineDepth = 8f;
-        public float OutlineNormal = 2f;
-        public Color OutlineColor = Color.black;
-        [Range(0, 1), Tooltip("0 = ink colour, 1 = a darker shade of the surface")] public float OutlineSurfaceTint;
-        [Tooltip("Lines are light on dark surfaces and dark on light ones (Obra Dinn)")] public bool OutlineInvert;
-
-        [Header("Hatching and paper")]
-        [Range(0, 1)] public float HatchStrength;
-        public float HatchSpacing = 5f;
-        [Range(0, 1), Tooltip("Brightness below which hatching starts")] public float HatchStart = 0.4f;
-        [Range(0, 1)] public float PaperGrain;
-        [Range(0, 1)] public float PaperTint;
-        public Color PaperColor = Color.white;
-
-        [Header("1-bit")]
-        public bool OneBit;
-        public Color Ink = Color.black;
-        public Color Light = Color.white;
-        public float DotSize = 1f;
-        [Range(-0.5f, 0.5f)] public float DitherBias;
-
-        [Header("Camcorder")]
-        [Range(0, 1)] public float Scanlines;
-        public float ChromaShift;
-        [Range(0, 1)] public float Noise;
-        public float Wobble;
-        public bool RecDot;
-        [Tooltip("Viewfinder corner brackets")] public bool Viewfinder;
-        [Range(0, 1), Tooltip("Grey world: only bright, glowing things keep their colour (lamps, lasers, screens)")] public float ColorOnlyLights;
-        [Range(0, 1), Tooltip("A helmet visor: dark curved rims at the top and bottom of the view")] public float Visor;
-
-        [Header("Gradient map")]
-        [Range(0, 1), Tooltip("Brightness picks a colour on a three-stop ramp (thermal camera, blueprint); 0 = off")] public float GradientMap;
-        public Color MapDark = Color.black;
-        public Color MapMid = Color.grey;
-        public Color MapLight = Color.white;
-
-        [Header("Grid paper")]
-        [Range(0, 1), Tooltip("Lines of a drawing sheet over the picture (0 = off)")] public float GridStrength;
-        [Tooltip("Cell size, pixels at 720p")] public float GridSpacing = 16f;
-        public Color GridColor = Color.white;
-
-        [Header("Neon edges")]
-        public float NeonStrength;
-        [Range(0, 1), Tooltip("How much of the normal picture stays under the edges")] public float NeonKeep = 1f;
-        public float NeonFar = 20f;
-        public Color NeonNear = Color.cyan;
-        public Color NeonFarColor = Color.magenta;
+        public StyleGrade Clone() => (StyleGrade)MemberwiseClone();
     }
 
     /// <summary>The air: ambient light and the fog (the gas keeps its density — it is gameplay).</summary>
@@ -257,6 +246,10 @@ namespace Stealth.Configs
         public float LampGlow = 1f;
         [Tooltip("The soft look of a ceiling lamp (0 = none: a flat glowing panel): a hot middle on each diffuser fading to its edges, and a pool of light on the ceiling round the fixture, fading out. 1 = full. Visual only (no light is cast)")]
         public float CeilingGlow;
+        [Tooltip("A ceiling lamp gathers its light under itself (0 = it shines as much sideways as down: an even room; 1 = a pool of light under each lamp, the walls and the corners between lamps dimmer). Visual only: robots still see the real, even light — keep LightScale so that what is under a lamp is not much brighter than it is for them")]
+        public float LampPool;
+        [Range(0, 1), Tooltip("How worn the rooms' finishes are — walls, floors, ceilings, trims of the style kit: marks where hands reach, scuffs, dirt in the corners (0 = clean, as a drawn style keeps them; 1 = as a kept house). Visual only")]
+        public float FinishWear;
         [Tooltip("A faint light round the player's own eyes, its strength (0 = none): what is right before the player — the inside of a drawer, a corner in his own shadow — is never pitch black. Only its owner sees it; robots do not (visual only)")]
         public float EyeGlow;
         [Tooltip("How far the light round the eyes reaches, metres")]
@@ -277,6 +270,8 @@ namespace Stealth.Configs
         [Tooltip("Height above the ground the gas stays full, metres")] public float GasLayer = 8f;
         [Tooltip("Above that it thins out over this many metres (exponentially): the sky shows overhead and from upper floors")]
         public float GasFalloff = 4f;
+
+        public StyleWorld Clone() => (StyleWorld)MemberwiseClone();
     }
 
     /// <summary>How the colours of the world change, by kind of material.</summary>

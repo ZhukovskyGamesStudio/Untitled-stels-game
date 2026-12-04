@@ -24,7 +24,7 @@ namespace Stealth.Tests
         }
 
         [TestCase("WallCabinet", 2)]
-        [TestCase("MedicineCabinet", 2)]
+        [TestCase("MedicineCabinet", 4)] // (the glazed upper doors open too)
         [TestCase("PartsCabinet", 2)]
         [TestCase("MailShelf", 3)]
         public void TheThemedRoomsCupboardsOpenLikeLockers(string prefab, int doors)
@@ -114,6 +114,32 @@ namespace Stealth.Tests
             var back = inv.Items.First(e => e.Shape == ItemCatalog.Flashlight);
             Assert.AreEqual((2, 1), ((int)back.X, (int)back.Y));
             Assert.IsFalse(inv.CanSwapHand(inv.HandIndex(), out _, out _, out _), "the held one itself: nothing to swap");
+        }
+
+        [Test]
+        public void AThingFromOutsideGoesStraightIntoTheHand()
+        {
+            var inv = Inventory();
+            inv.Bind(null);
+            for (int shape = 0; shape < ItemCatalog.Shapes.Length; shape++)
+            {
+                Assert.AreEqual(ItemCatalog.Holdable(shape), inv.CanTake(shape, 0, PlayerInventory.HandX, 0), $"shape {shape}: an empty hand");
+                inv.ApplyReplicated(new[] { new InventoryEntry { Shape = ItemCatalog.Flashlight, Color = 50, X = PlayerInventory.HandX } });
+                Assert.AreEqual(ItemCatalog.Holdable(shape), inv.CanTake(shape, 0, PlayerInventory.HandX, 0), $"shape {shape}: a busy hand");
+                inv.ApplyReplicated(new InventoryEntry[0]);
+            }
+            // a thing lying on the floor, the hand busy: the held one goes into the backpack
+            inv.ApplyReplicated(new[] { new InventoryEntry { Shape = ItemCatalog.Flashlight, Color = 50, X = PlayerInventory.HandX } });
+            var go = new GameObject("Item");
+            go.SetActive(false);
+            var item = go.AddComponent<WorldItem>();
+            item.SetLook(ItemCatalog.Screwdriver, 0);
+            go.transform.position = inv.transform.position;
+            inv.PickupServer(item, PlayerInventory.HandX, 0, 0);
+            Assert.AreEqual(ItemCatalog.Screwdriver, inv.Items[inv.HandIndex()].Shape);
+            Assert.AreEqual(2, inv.Items.Count, "nothing is lost");
+            Assert.IsFalse(PlayerInventory.InHand(inv.Items.First(e => e.Shape == ItemCatalog.Flashlight)));
+            if (go != null) Object.DestroyImmediate(go);
         }
 
         [Test]

@@ -47,11 +47,12 @@ namespace Stealth.Level
                 var t = all[i];
                 if (t == null) continue;
                 var p = t.ReachPoint;
-                if (Mathf.Abs(player.y + Middle - p.y) > Band || !t.CanReach(player) || (also != null && !also(t))) continue;
+                if (Mathf.Abs(player.y + Middle - p.y) > Band) continue;
                 var to = p - player;
                 to.y = 0f;
                 float d = to.magnitude;
-                if (d > bestD || d > t.MaxReach) continue;
+                // (the distance first: most of a house's targets are far, and asking them whether they can be used costs more)
+                if (d > bestD || d > t.MaxReach || !t.CanReach(player) || (also != null && !also(t))) continue;
                 if (aim.HasValue)
                 {
                     var (a, b, r) = t.AimSpan;

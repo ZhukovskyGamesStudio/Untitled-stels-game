@@ -48,12 +48,15 @@ namespace Stealth.Game
         {
             m_Chewed.Clear();
             if (Shredder.Tick(Session.ServerTime, m_Chewed) == 0) return;
+            NoteBurnedForCampServer(m_Chewed.Count);
             int fuel = 0;
             foreach (var (shape, color) in m_Chewed) fuel += ItemCatalog.Value(shape, color);
             if (fuel > 0)
             {
+                ChargeTeleport(Collected, fuel); // (what is over the drive's need recharges the red button)
                 m_Run.Deposit(fuel);
                 m_StrandedAt = -1f;
+                m_BurnableAt = 0f;
                 m_ChewFuel += fuel;
             }
             if (Shredder.Busy || m_ChewFuel <= 0) return;
@@ -92,15 +95,18 @@ namespace Stealth.Game
 
         StorageBot m_Bot;
 
-        /// <summary>Server, a house starts: the storage robot waits in the basement (with what the car brought).</summary>
+        /// <summary>Server, a house starts (the car parked in the basement): Linus sleeps curled up in the car's trunk until called (on the basement floor without a car).</summary>
         void SpawnStorageBotServer(LevelLayout l)
         {
             if (StorageBotPrefab == null) return;
-            var at = Basement.StashSpot(l.Cellar);
-            var go = Session.Spawn(StorageBotPrefab, at, Quaternion.LookRotation(Vector3.left));
+            var trunk = StorageBot.TrunkSpot();
+            var at = trunk ?? Basement.StashSpot(l.Cellar);
+            var facing = Car.Active != null && Car.Active.Bed != null ? -Car.Active.Bed.forward : Vector3.left;
+            facing.y = 0f;
+            var go = Session.Spawn(StorageBotPrefab, at, Quaternion.LookRotation(facing.sqrMagnitude > 1e-4f ? facing : Vector3.left));
             m_Spawned.Add(go);
             m_Bot = go.GetComponent<StorageBot>();
-            m_Bot?.BeginServer();
+            m_Bot?.BeginServer(trunk != null);
         }
 
         /// <summary>Server: a player's command to the storage robot — 0: come to me; 1: go to the exit through the ducts.</summary>
@@ -196,6 +202,7 @@ namespace Stealth.Game
         {
             if (fuel <= 0) return;
             NoteServer(player, StatKind.Fuel, fuel);
+            NoteBurnedForCampServer(1); // (every caller burns one thing)
             m_Run.Deposit(fuel);
             m_StrandedAt = -1f;
             Banner(Loc.Pack("banner.fuel_added", player != null ? player.Nick : "", fuel, Collected, FuelNeeded));
@@ -223,7 +230,9 @@ namespace Stealth.Game
         bool LeaveHouseServer()
         {
             int down = PlayerController.All.Count(p => p.KnockedOut);
+            float clock = HouseClock;
             if (!m_Run.EnterSewer(down)) return false;
+            m_CarriedDanger = Escalation.Carry(clock, m_Run.Settings.Escalation);
             int lost = LoadCarServer();
             foreach (var p in PlayerController.All)
             {
@@ -262,6 +271,9 @@ namespace Stealth.Game
                     break;
                 case UseKind.CarSeat:
                     if (car != null && DriveUntil <= 0) car.SitServer(player, index);
+                    break;
+                case UseKind.CarPanic:
+                    TeleportServer(player);
                     break;
                 case UseKind.CarHopper:
                     FeedServer(player);
@@ -381,6 +393,31 @@ namespace Stealth.Game
         {
             int cheapest = CheapestCost;
             if (Collected >= cheapest) { m_StrandedAt = -1f; return; }
+            // (counted twice a second, not every frame: a walk over every item, stash and unopened crate — the crates'
+            // contents drawn anew each time — ran every frame while the team was short of fuel; the grace is seconds)
+            if (Time.time >= m_BurnableAt)
+            {
+                m_BurnableAt = Time.time + 0.5f;
+                m_Burnable = BurnableLeft();
+            }
+            if (RunState.CanStillGo(Collected, cheapest, m_Burnable)) { m_StrandedAt = -1f; return; }
+            if (m_StrandedAt < 0f)
+            {
+                m_StrandedAt = Time.time;
+                Banner(Loc.Pack("banner.stranded", Collected, cheapest));
+                return;
+            }
+            if (Time.time - m_StrandedAt < m_Run.Settings.StrandedGrace || !m_Run.Strand()) return;
+            SyncLocation();
+            Banner(Loc.Pack("banner.run_over", RunTotal));
+        }
+
+        float m_BurnableAt;
+        int m_Burnable;
+
+        /// <summary>The fuel the team could still burn: the car's bed, the backpacks, what lies in the house, its stashes and unopened crates.</summary>
+        int BurnableLeft()
+        {
             int burnable = CarHopper.BedFuel(Cargo);
             foreach (var p in PlayerController.All) burnable += CarHopper.BackpackFuel(p.GetComponent<PlayerInventory>());
             foreach (var item in WorldItem.All) if (!ItemCatalog.IsTool(item.Shape)) burnable += item.Value;
@@ -393,17 +430,8 @@ namespace Stealth.Game
             if (Phase == RunPhase.Playing && house != null)
                 foreach (int c in house.Crates)
                     if (!IsOpened(OpenKeys.Crate(c)))
-                        foreach (var (shape, color) in CrateContents(house, c, Gadgets, Tuning.Level.Loot)) burnable += ItemCatalog.Value(shape, color);
-            if (RunState.CanStillGo(Collected, cheapest, burnable)) { m_StrandedAt = -1f; return; }
-            if (m_StrandedAt < 0f)
-            {
-                m_StrandedAt = Time.time;
-                Banner(Loc.Pack("banner.stranded", Collected, cheapest));
-                return;
-            }
-            if (Time.time - m_StrandedAt < m_Run.Settings.StrandedGrace || !m_Run.Strand()) return;
-            SyncLocation();
-            Banner(Loc.Pack("banner.run_over", RunTotal));
+                        foreach (var (shape, color) in CrateContents(house, c, Gadgets, HouseLevel.Loot)) burnable += ItemCatalog.Value(shape, color);
+            return burnable;
         }
 
         void DepartServer()
@@ -412,9 +440,16 @@ namespace Stealth.Game
             int cost = CostOf(ChosenLane);
             if (Collected < cost) return;
             bool fromHouse = Phase == RunPhase.Playing;
+            bool fromCamp = InCamp;
             if (fromHouse && !LeaveHouseServer()) return;
             if (fromHouse) SendHouseStatsServer();
             if (m_Run.Advance(cost) != RunState.Exit.NextLevel) return;
+            NoteDepartureForCampServer(fromHouse);
+            if (fromCamp)
+            {
+                GiveCampLoadoutsServer();
+                MetaRules.MarkAllSeen(Camp, CampRules); // (the board has shown what was new: the «new» stickers come off)
+            }
             // the team stays in its seats: the car drives on down the tunnel to the next house's basement while the house is
             // built (GameManager.Arrival)
             DepartCarServer(Car.Active);

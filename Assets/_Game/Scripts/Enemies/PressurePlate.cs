@@ -8,12 +8,14 @@ namespace Stealth.Enemies
     {
         /// <summary>No eye to glow (it feels a step: nothing to glow).</summary>
         public override bool GlowEyes => false;
+        /// <summary>Its border shows whether it is armed: a faint line (a trap — seen by who looks where they walk), red once stepped on, dark when hacked.</summary>
+        public override float StateLine => 1.4f; // (it really glows: at 0.3 an armed plate and a dead one looked alike)
 
         [Tooltip("Tuning (PressurePlateProfile) — a separate asset next to the prefab.")]
         public PressurePlateProfile Profile;
         protected override DeviceProfile Device => Profile;
 
-        protected override Color IdleColor => new(0.35f, 0.5f, 0.55f);
+        protected override Color IdleColor => new(0.62f, 0.3f, 1f); // violet: no other state wears it (the old grey-blue read as white steel)
 
         /// <summary>Feet on the plate (horizontal overlap with the player's capsule, standing on its surface).</summary>
         public static bool Steps(Vector3 plate, float halfSize, Vector3 feet, float radius = 0.3f) =>

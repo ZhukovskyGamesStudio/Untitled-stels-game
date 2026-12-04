@@ -36,7 +36,14 @@ namespace Stealth.Game
         readonly Dictionary<int, int> m_Lanes = new();
         readonly Dictionary<int, List<int>[]> m_Edges = new();
 
-        public RunMap(int runSeed) => m_RunSeed = runSeed;
+        readonly LateHouse[] m_Late;
+
+        /// <param name="late">Kinds that come only from a house on (the same on every peer: the run's settings).</param>
+        public RunMap(int runSeed, LateHouse[] late = null)
+        {
+            m_RunSeed = runSeed;
+            m_Late = late;
+        }
 
         /// <summary>
         /// The run's seed when a house starts: the forced one (command line), else the run's own — only a run that has none
@@ -51,13 +58,14 @@ namespace Stealth.Game
         /// <summary>The sewer where the run starts: before the first column.</summary>
         public const int StartDepth = -1;
 
-        /// <summary>Houses in a column: one start in the sewer, 2–3 first houses, then 2–4.</summary>
+        /// <summary>Houses in a column: one start in the sewer, three first houses (one per tunnel of the camp), then 2–4.</summary>
         public int LanesAt(int depth)
         {
             if (depth < 0) return 1;
             if (m_Lanes.TryGetValue(depth, out int n)) return n;
             var rng = new System.Random(LevelRandom.Mix(m_RunSeed, RouteSalt, depth));
-            n = rng.Next(MinLanes, (depth == 0 ? 3 : MaxLanes) + 1);
+            n = rng.Next(MinLanes, MaxLanes + 1);
+            if (depth == 0) n = SewerBranches.Count; // the camp's three tunnels, each its own place (set after the roll: nothing else moves)
             m_Lanes[depth] = n;
             return n;
         }
@@ -67,6 +75,20 @@ namespace Stealth.Game
         {
             int seed = LevelRandom.LevelSeed(m_RunSeed, depth);
             if (lane > 0) seed = (LevelRandom.Mix(seed, RouteSalt, lane) & int.MaxValue) | 1;
+            // too early for its kind: the next seed whose house may come
+            int drawn = seed;
+            for (int k = 1; k < 1000 && !LateHouse.Allowed(m_Late, HouseKinds.Of(seed, depth), depth); k++)
+                seed = (LevelRandom.Mix(drawn, Salt.RouteLate, k) & int.MaxValue) | 1;
+            // the camp's three tunnels lead to three different places: a first house of a kind a row above it has
+            // already is drawn again (its own stream: the other rolls stay)
+            if (depth == 0 && lane > 0)
+            {
+                var taken = new HashSet<HouseKind>();
+                for (int l = 0; l < lane; l++) taken.Add(Node(depth, l).Kind);
+                drawn = seed;
+                for (int k = 1; k < 1000 && (taken.Contains(HouseKinds.Of(seed, depth)) || !LateHouse.Allowed(m_Late, HouseKinds.Of(seed, depth), depth)); k++)
+                    seed = (LevelRandom.Mix(drawn, Salt.RouteApart, k) & int.MaxValue) | 1;
+            }
             return new RouteNode(depth, lane, seed, HouseKinds.Of(seed, depth));
         }
 

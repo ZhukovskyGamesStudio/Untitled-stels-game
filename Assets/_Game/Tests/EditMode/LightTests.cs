@@ -91,6 +91,38 @@ namespace Stealth.Tests
             Assert.Greater(RoomLighting.For(RoomType.Office, false).intensity, 1f);
         }
 
+        /// <summary>
+        /// 2026-12-04 play: the lamps of a three-storey atrium hung 11 m over its floor with a 9.5 m reach — the player stood in
+        /// the dark. A tall room's lamps reach its floor and light it about as a low room's lamps light theirs.
+        /// </summary>
+        [Test]
+        public void ATallRoomsLampsLightItsFloor()
+        {
+            var art = UnityEditor.AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            float range = art.RoomLight.GetComponentInChildren<Light>(true).range;
+            float Under(int levels, float side)
+            {
+                var (extra, boost) = RoomLighting.TallRoom(levels, range);
+                float h = LevelMetrics.WallHeight + extra;
+                return boost * LightMath.Attenuation(Mathf.Sqrt(h * h + side * side), range + extra);
+            }
+            Assert.AreEqual((0f, 1f), RoomLighting.TallRoom(1, range));
+            for (int levels = 2; levels <= 3; levels++)
+            {
+                float low = 0f, tall = 0f; // over the floor around a lamp (2–6 m aside): evener under a high lamp, as much in all
+                for (float side = 0f; side <= 6f; side += 2f)
+                {
+                    Assert.Greater(Under(levels, side), 0f, $"{levels} storeys, {side} m aside: no light on the floor");
+                    if (side < 2f) continue;
+                    low += Under(1, side);
+                    tall += Under(levels, side);
+                }
+                // two storeys: as a low room; three: as much as the cap allows (an atrium's lamps add up on its floor)
+                Assert.That(tall / low, Is.InRange(levels == 2 ? 0.9f : 0.4f, 1.1f), $"{levels} storeys: floor light {tall:0.0000} against a low room's {low:0.0000}");
+                Assert.LessOrEqual(RoomLighting.TallRoom(levels, range).boost, RoomLighting.MaxTallBoost, $"{levels} storeys: within the cap");
+            }
+        }
+
         [Test]
         public void ThePoorerTheLightTheHarderToSee()
         {

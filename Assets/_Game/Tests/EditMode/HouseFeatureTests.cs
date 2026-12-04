@@ -104,41 +104,9 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void WardensStandBeforeTheOnlyDoorOfALootRoomWithLuresAround()
+        public void DiamondsAreWorthMoreThanTheirCellAndToolsBurnGrey()
         {
-            int wardens = 0;
-            // wardens are the old enemies' (LevelGenerator.ClassicEnemies)
-            foreach (var (seed, level) in TestHouses.SampleKeys)
-            {
-                var l = TestHouses.Make(seed, level, null, null, 1, null, false, true);
-                foreach (var w in l.Wardens)
-                {
-                    wardens++;
-                    var room = l.Rooms[w.Room];
-                    Assert.AreNotEqual(room.Id, l.Plan.RoomAt(w.A + Vector3.up * 0.3f)?.Id, "outside the room it guards");
-                    Assert.LessOrEqual((w.A - l.Doorways[w.Door].Position).magnitude, 3f);
-                }
-                Assert.AreEqual(l.Wardens.Count, l.RobotSpawns.Count(r => r.Kind == RobotKind.Warden));
-                Assert.GreaterOrEqual(l.LureSpots.Count, l.Wardens.Count);
-            }
-            Assert.Greater(wardens, 0, "the shared houses have wardens");
-        }
-
-        [Test]
-        public void TheWorkbenchMakesDiamondsOfOneColour()
-        {
-            var items = new List<InventoryEntry>
-            {
-                new() { Shape = 3, Color = 1 }, new() { Shape = 4, Color = 1 }, // 4 + 4 cells of green: one diamond
-                new() { Shape = 0, Color = 1 },                                  // left over
-                new() { Shape = 2, Color = 2 },                                  // 3 cells of blue: not enough
-                new() { Shape = ItemCatalog.Key, Color = 1 },                    // a tool is never used up
-            };
-            var plan = Crafting.Plan(items, new GadgetSettings { DiamondInputCells = 8 });
-            Assert.AreEqual(1, plan.Count);
-            Assert.AreEqual(1, plan[0].Color);
-            CollectionAssert.AreEquivalent(new[] { 0, 1 }, plan[0].Items);
-            Assert.Greater(ItemCatalog.Value(ItemCatalog.Diamond, 1), ItemCatalog.Value(3, 1) + ItemCatalog.Value(4, 1) - 1, "worth more than what went in");
+            Assert.Greater(ItemCatalog.Value(ItemCatalog.Diamond, 1), ItemCatalog.Value(3, 1), "a one-cell diamond is worth more than a 4-cell thing of its colour");
             Assert.AreEqual(ItemCatalog.Cells(ItemCatalog.Key) * ItemCatalog.Value(0, 0), ItemCatalog.Value(ItemCatalog.Key, 4), "tools burn at the grey rate, whatever their colour");
             Assert.IsFalse(ItemCatalog.IsLoot(ItemCatalog.Stun));
         }
@@ -208,7 +176,7 @@ namespace Stealth.Tests
             Assert.AreEqual(1f, AudioRules.FloorFactor(1.6f, 2.9f, 0.12f), "a ceiling robot of this floor");
             Assert.Greater(PlayerRules.LegSwing(6f, false), PlayerRules.LegSwing(2f, false), "running: wider strides");
             Assert.Less(PlayerRules.LegSwing(3f, true), PlayerRules.LegSwing(3f, false), "crouched: shorter");
-            Assert.AreNotEqual(AudioRules.VoicePitch(RobotKind.Hunter), AudioRules.VoicePitch(RobotKind.Drone), "robots speak in their own voices");
+            Assert.AreNotEqual(AudioRules.VoicePitch(RobotKind.Thumper), AudioRules.VoicePitch(RobotKind.Drone), "robots speak in their own voices");
         }
     
         [Test]

@@ -11,11 +11,45 @@ namespace Stealth.Level
     /// </summary>
     public class Cage : Interactable
     {
+        /// <summary>Where the person stands in the cage (its space): at the back, facing the door (+Z).</summary>
+        static readonly Vector3 HostageAt = new(0f, 0.06f, -0.42f);
+
         [Tooltip("The bars of the door (hidden once open) and their collider.")]
         public GameObject Door;
         public Collider DoorCollider;
-        [Tooltip("The person inside (gone once freed).")]
+        [Tooltip("The person inside (gone once freed): a player's rigged human with a random look and outfit is put here.")]
         public GameObject Hostage;
+
+        /// <summary>The person in the cage: made like a player's character — by the house's seed, the same on every peer.</summary>
+        public HumanLook Look { get; private set; }
+        /// <summary>Its voice's pitch (<see cref="Audio.PeopleSounds.HostagePitch"/>): higher for a woman, deeper for a man.</summary>
+        public float VoicePitch { get; private set; } = 1f;
+
+        HumanRig m_Rig;
+
+        /// <summary>
+        /// Every peer, once the house is built: who sits in this cage — a random person of the character editor (looks and
+        /// outfit, <see cref="HumanLookRules.Random"/>) on a player's rigged human, standing at the back facing the door.
+        /// </summary>
+        protected override void OnConfigured()
+        {
+            var rng = new System.Random(LevelRandom.Mix(LevelRandom.Seed, Salt.HostageLook, Index));
+            var look = HumanLookRules.Random(() => (float)rng.NextDouble());
+            look.Person = (byte)(1 + rng.Next(PlayerLooks.Slots));
+            Look = look;
+            VoicePitch = Audio.PeopleSounds.HostagePitch(look, (float)rng.NextDouble());
+            if (m_Rig != null) Destroy(m_Rig.gameObject);
+            m_Rig = null;
+            if (Hostage == null) return;
+            m_Rig = People.Make(look, Hostage.transform, Index);
+            if (m_Rig != null) m_Rig.transform.localPosition = HostageAt;
+        }
+
+        void Update()
+        {
+            // standing in its Idle: nothing held, nowhere to go
+            if (m_Rig != null && m_Rig.isActiveAndEnabled) m_Rig.Pose(0f, false, false, 0f);
+        }
 
 
         public override UseKind Kind => UseKind.Cage;

@@ -5,6 +5,7 @@ using Stealth.Level;
 using Stealth.Player;
 using Stealth.UI;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Stealth.Tests
 {
@@ -12,6 +13,70 @@ namespace Stealth.Tests
     public class HudRulesTests
     {
         static PromptContext Idle => new() { Playing = true };
+
+        [Test]
+        public void TheHackCounterShowsOnlyWithTheKeyboardInTheHand()
+        {
+            Assert.IsTrue(HackSlotRules.Shown(inHouse: true, keyboardInHand: true));
+            Assert.IsFalse(HackSlotRules.Shown(inHouse: true, keyboardInHand: false), "nothing to hack robots with: no counter");
+            Assert.IsFalse(HackSlotRules.Shown(inHouse: false, keyboardInHand: true), "not in a house");
+        }
+
+        [Test]
+        public void TheTopLeftCardsSlideInOnlyWhileTabIsHeld()
+        {
+            Assert.IsTrue(TabPanelRules.Open(tabHeld: true, menu: false, picking: false, driving: false, runOver: false));
+            Assert.IsFalse(TabPanelRules.Open(false, false, false, false, false), "TAB let go: away");
+            Assert.IsFalse(TabPanelRules.Open(true, menu: true, false, false, false), "never over a menu");
+            Assert.IsFalse(TabPanelRules.Open(true, false, picking: true, false, false), "nor the start screen");
+            Assert.IsFalse(TabPanelRules.Open(true, false, false, driving: true, false), "nor the drive to the next house");
+            Assert.IsFalse(TabPanelRules.Open(true, false, false, false, runOver: true), "nor the run's end");
+            Assert.IsTrue(TabPanelRules.Open(false, false, false, false, false, atShredder: true), "the crosshair on the shredder: the fuel needed, without TAB");
+            Assert.IsTrue(TabPanelRules.Open(false, false, false, false, false, news: true), "news (the chief's errand, the camp): out without TAB");
+            Assert.IsFalse(TabPanelRules.Open(false, menu: true, false, false, false, news: true), "but never over a menu");
+            Assert.IsFalse(TabPanelRules.Open(false, menu: true, false, false, false, atShredder: true), "…but not over a menu");
+            // it slides: all the way in SlideSeconds, eased out — quick at first, settling at the end
+            float shown = 0f;
+            int frames = 0;
+            while (shown < 1f && frames++ < 100) shown = TabPanelRules.Step(shown, true, 1f / 60f);
+            Assert.AreEqual(Mathf.CeilToInt(TabPanelRules.SlideSeconds * 60f), frames, 1);
+            Assert.AreEqual(-340f, TabPanelRules.X(0f, -340f, 12f), 1e-3f, "hidden: past the edge");
+            Assert.AreEqual(12f, TabPanelRules.X(1f, -340f, 12f), 1e-3f, "out: where the builder put it");
+            Assert.Greater(TabPanelRules.X(0.5f, -340f, 12f), (12f - 340f) / 2f, "eased out: past half-way at half the time");
+            Assert.AreEqual(0.5f, TabPanelRules.Step(1f, false, TabPanelRules.SlideSeconds / 2f), 1e-4f, "and back the same way");
+        }
+
+        [Test]
+        public void TheClockBarIsAScaleOfTicks()
+        {
+            var ticks = new List<float>();
+            HouseClockRules.Ticks(0f, 120f, 8, ticks);
+            CollectionAssert.AreEqual(new[] { 0.25f, 0.5f, 0.75f }, ticks, "a tick every 30 s of the clock");
+            HouseClockRules.Ticks(249f, 463f + 249f, 8, ticks);
+            Assert.AreEqual(7, ticks.Count, "a long wait: a tick a minute, never crowded");
+            Assert.AreEqual(60f / 463f, ticks[0], 1e-4f);
+            for (int i = 1; i < ticks.Count; i++) Assert.Greater(ticks[i], ticks[i - 1]);
+            Assert.Less(ticks[ticks.Count - 1], 1f);
+            HouseClockRules.Ticks(0f, -1f, 8, ticks);
+            Assert.AreEqual(0, ticks.Count, "no more robots coming: no scale");
+            HouseClockRules.Ticks(0f, 4000f, 8, ticks);
+            Assert.LessOrEqual(ticks.Count, 8);
+        }
+
+        [Test]
+        public void TheFuelBarShowsWhatEveryWayOnCosts()
+        {
+            var ticks = new List<(float at, bool reached, bool target)>();
+            float fill = FuelBarRules.Marks(60, new[] { 50, 100, 80, 50 }, 80, ticks);
+            Assert.AreEqual(0.6f, fill, 1e-4f, "the bar's length is the dearest way");
+            Assert.AreEqual(3, ticks.Count, "ways of one price share a tick");
+            Assert.That(ticks.Select(t => t.at), Is.EquivalentTo(new[] { 0.5f, 1f, 0.8f }));
+            Assert.IsTrue(ticks.Single(t => Mathf.Approximately(t.at, 0.5f)).reached, "the cheap way is in reach");
+            Assert.IsFalse(ticks.Single(t => Mathf.Approximately(t.at, 0.8f)).reached);
+            Assert.IsTrue(ticks.Single(t => Mathf.Approximately(t.at, 0.8f)).target, "the way the car stands in");
+            Assert.AreEqual(1f, FuelBarRules.Marks(10, new int[0], 0, ticks), "nothing to pay: full");
+            Assert.IsEmpty(ticks);
+        }
 
         [Test]
         public void TheScreenStaysBlackUntilThePlayerStandsInPlace()
@@ -83,19 +148,6 @@ namespace Stealth.Tests
             Assert.AreEqual("Пылесос 3", HackListRules.Label("Пылесос", kinds, 5, k => k));
         }
 
-        [Test]
-        public void HunterForecastCountsDownToTheRule()
-        {
-            var s = new Stealth.Game.RunSettings();
-            var (seconds, alarms) = Stealth.Game.RunState.HunterForecast(1, 100f, 0, 0, s);
-            Assert.AreEqual(s.HunterTime - 100f, seconds, 1e-3f);
-            Assert.AreEqual(s.HunterAlarmsFirstHouse - 1, alarms);
-            Assert.IsFalse(Stealth.Game.RunState.HunterDue(1, 100f, 0, 0, s));
-            Assert.IsTrue(Stealth.Game.RunState.HunterDue(s.HunterAlarmsFirstHouse, 100f, 0, 0, s), "enough alarms");
-            Assert.IsTrue(Stealth.Game.RunState.HunterDue(0, s.HunterTime, 0, 0, s), "lingered too long");
-            Assert.AreEqual(-1, Stealth.Game.RunState.HunterForecast(0, 0f, 0, 1, s).alarms, "the only hunter of the first house came");
-        }
-
         static List<Hint> Hints(in PromptContext c) => HintRules.Collect(c, new List<Hint>());
 
         [Test]
@@ -105,6 +157,19 @@ namespace Stealth.Tests
             Assert.IsTrue(r.Visible);
             Assert.AreEqual(ReticleIcon.Dot, r.Icon);
             CollectionAssert.IsEmpty(Hints(Idle), "no text on the screen when there is nothing to do");
+        }
+
+        [Test]
+        public void InANetTheReticleFillsItsRingWhileETearsOut()
+        {
+            var c = Idle;
+            c.Netted = true;
+            c.CanRevive = true; // whatever is under the crosshair: E tears the net
+            Assert.AreEqual(ReticleIcon.Hand, ReticleRules.Choose(c).Icon);
+            Assert.LessOrEqual(ReticleRules.Choose(c).Progress, 0f, "no ring before E is held");
+            c.StruggleProgress = 0.4f;
+            Assert.AreEqual(0.4f, ReticleRules.Choose(c).Progress, 1e-4f, "the ring at the centre fills while E is held");
+            Assert.IsTrue(Hints(c).Any(h => h.Key.Equals(Controls.Get(GameAction.Interact)) && h.Text == Loc.T("hint.struggle")), "the key to hold is in the stack");
         }
 
         [Test]
@@ -146,18 +211,31 @@ namespace Stealth.Tests
         public void TheHatchAndTheStashHintTheirKeys()
         {
             var c = Idle;
-            c.NearHatch = true;
             c.NearTrade = true;
             c.CarriedItems = 2;
             var keys = Hints(c).Select(h => h.Key).ToList();
             CollectionAssert.Contains(keys, Controls.Get(GameAction.Hands));
             CollectionAssert.Contains(keys, Controls.Get(GameAction.StashAll));
-            Assert.AreEqual(Controls.Get(GameAction.Hatch), Hints(c)[^1].Key, "into the hatch: the nearest thing to do");
             c.InHatch = true;
             Assert.IsFalse(ReticleRules.Choose(c).Visible, "no reticle while hiding");
             Assert.AreEqual("вылезти", Hints(c)[^1].Text);
             c.CarriedItems = 0;
             CollectionAssert.DoesNotContain(Hints(c).Select(h => h.Key), Controls.Get(GameAction.StashAll), "nothing to stash");
+        }
+
+        [Test]
+        public void PuttingEverythingInIsAKeyInTheStackEvenWithTheCursorOut()
+        {
+            var c = Idle;
+            c.NearTrade = true;
+            c.CarriedItems = 3;
+            c.CursorMode = true; // the backpack's board open under the cursor: it has no button for it any more
+            var hints = Hints(c);
+            var all = hints.FirstOrDefault(h => h.Key.Equals(Controls.Get(GameAction.StashAll)));
+            Assert.AreEqual("сложить всё", all.Text, "[G] сложить всё");
+            CollectionAssert.DoesNotContain(hints.Select(h => h.Key), Controls.Get(GameAction.Hands), "the cursor is out already");
+            c.NearTrade = false;
+            CollectionAssert.DoesNotContain(Hints(c).Select(h => h.Key), Controls.Get(GameAction.StashAll), "away from Linus");
         }
 
         [Test]
@@ -188,10 +266,24 @@ namespace Stealth.Tests
             c.Cracking = true;
             Assert.IsFalse(ReticleRules.Choose(c).Visible, "the dial has its own screen");
             CollectionAssert.IsEmpty(Hints(c));
-            var t = new PromptContext { AtTerminal = true, SittingKind = TerminalKind.Cameras };
+            CollectionAssert.IsEmpty(Hints(new PromptContext { AtTerminal = true, SittingKind = TerminalKind.Cameras }), "cameras: only the monitors");
+            var t = new PromptContext { AtTerminal = true, SittingKind = TerminalKind.Hacking, SittingCanHack = true };
             var keys = Hints(t).Select(h => h.Key).ToList();
-            CollectionAssert.Contains(keys, Controls.Get(GameAction.Mark), "cameras: mark a robot");
-            CollectionAssert.Contains(keys, Controls.Get(GameAction.Jump), "and stand up");
+            CollectionAssert.Contains(keys, Controls.Get(GameAction.Interact), "hacking: stand up and hold to hack — the use key");
+            Assert.AreEqual(3, keys.Count, "stand up, pick, hack");
+            // (a tap of it; a hold is the hacking terminal's hack)
+            Assert.IsTrue(TerminalRules.IsTap(0.1f));
+            Assert.IsFalse(TerminalRules.IsTap(0f), "the key was not down");
+            Assert.IsFalse(TerminalRules.IsTap(-1f), "that press sat us down, or hacked");
+            Assert.IsFalse(TerminalRules.IsTap(TerminalRules.Tap + 0.2f), "a hold");
+            var keyless = new PromptContext { CanHack = true, NeedsKeyboard = true };
+            Assert.AreEqual(ReticleIcon.Hack, ReticleRules.Choose(keyless).Icon);
+            Assert.IsFalse(ReticleRules.Choose(keyless).Available, "robots and sensors: not without the keyboard");
+            // the upgraded screwdriver takes a robot or a sensor apart: not a hack — no keyboard, its own word
+            var apart = new PromptContext { CanHack = true, NeedsKeyboard = true, Unscrew = true };
+            Assert.IsTrue(ReticleRules.Choose(apart).Available, "taking apart needs no keyboard");
+            CollectionAssert.Contains(Hints(apart).Select(h => h.Text), Loc.T("hint.take_apart"));
+            CollectionAssert.DoesNotContain(Hints(apart).Select(h => h.Text), Loc.T("hint.hack"));
         }
 
         [Test]
@@ -298,6 +390,9 @@ namespace Stealth.Tests
             var ready = ObjectiveRules.Tasks(true, false, default, true, true);
             Assert.AreEqual(3, ready.Count, "both done: choose a tunnel");
             Assert.IsTrue(ready[0].done && ready[1].done && !ready[2].done);
+
+            var start = ObjectiveRules.Tasks(true, false, default, true, false, runStart: true);
+            CollectionAssert.AreEqual(new[] { Loc.T("hud.task.tunnel") }, start.Select(t => t.text), "the run's first sewer: only choose a tunnel");
         }
 
         [Test]
@@ -325,6 +420,68 @@ namespace Stealth.Tests
             h.Done = true;
             Assert.IsTrue(ObjectiveRules.Step(h).Value.done);
             Assert.IsNull(ObjectiveRules.Step(default), "no job, no line");
+        }
+
+        [Test]
+        public void ABlueprintShowsEveryThingAndItsResultApart()
+        {
+            // a 3 x 2 blueprint (cells of 32): four things and the result, all on the sheet
+            float w = 3 * 32f - 16f, h = 2 * 32f - 16f;
+            for (int things = 1; things <= 6; things++)
+            {
+                int n = things + 1;
+                var (columns, rows, size) = BlueprintLayout.Fit(n, w, h, 3f, 26f);
+                Assert.GreaterOrEqual(columns * rows, n, "a place for each");
+                Assert.LessOrEqual(columns * size + (columns - 1) * 3f, w + 1e-3f, $"{things} things: across the sheet");
+                Assert.LessOrEqual(rows * size + (rows - 1) * 3f, h + 1e-3f, $"{things} things: down the sheet");
+                Assert.Greater(size, 8f, "big enough to tell");
+                var places = new System.Collections.Generic.HashSet<Vector2Int>();
+                for (int i = 0; i < n; i++) Assert.IsTrue(places.Add(BlueprintLayout.Place(i, n, columns, rows)), "no two in one place");
+                Assert.AreEqual(new Vector2Int(columns - 1, rows - 1), BlueprintLayout.Place(n - 1, n, columns, rows), "the result: bottom right");
+            }
+            // the sheet turned upright: the same things, the grid turned
+            var (c2, r2, _) = BlueprintLayout.Fit(5, h, w, 3f, 26f);
+            Assert.GreaterOrEqual(r2, c2);
+        }
+
+        [Test]
+        public void TheHandKeyIsRSharedOnlyWithRotate()
+        {
+            Controls.ResetToDefaults();
+            Assert.AreEqual(Controls.Get(GameAction.Rotate), Controls.Get(GameAction.UseHand), "R");
+            Assert.IsFalse(Controls.Conflicts(GameAction.UseHand, out var other), $"no clash (but {other})");
+        }
+
+        [Test]
+        public void TheDriveReportStandsBeforeTheWindscreenLeaningHalfAsFar()
+        {
+            var glass = new Vector3(0f, 1.515f, 0.52f);
+            const float lean = 38.66f, tilt = 19.33f, height = 0.68f;
+            var (at, turn) = DriveReportView.Pose(glass, lean, tilt, 0.05f, height);
+            var look = turn * Vector3.forward;
+            Assert.Greater(look.z, 0f, "outside the car: ahead of the glass");
+            Assert.AreEqual(tilt, Vector3.Angle(look, Vector3.forward), 0.01f, "half the glass's lean");
+            Assert.Less((turn * Vector3.up).z, 0f, "its top leans back a little");
+            // every point of the sheet is out of the glass: its lower edge 5 cm off, its top further
+            var normal = Quaternion.Euler(-lean, 0f, 0f) * Vector3.forward;
+            float Off(Vector3 p) => Vector3.Dot(p - glass, normal) - 0.007f;
+            var up = turn * Vector3.up * (height / 2f);
+            Assert.AreEqual(0.05f, Off(at - up), 1e-4f, "the lower edge 5 cm off the glass");
+            Assert.Greater(Off(at + up), 0.05f, "the top stands further off");
+        }
+
+        [Test]
+        public void TheStunnerIsUsedByTheHandKeyAndTheCalloutHasTwoKeys()
+        {
+            Controls.ResetToDefaults();
+            var c = Idle;
+            c.HandUse = "оглушить";
+            var hint = Hints(c).Single(h => h.Text == "оглушить");
+            Assert.AreEqual(Controls.Get(GameAction.UseHand), hint.Key, "whatever is in the hand: R");
+            Assert.AreEqual(KeyBinding.Of(Key.Q), Controls.Get(GameAction.Ping), "the callout: Q first");
+            Assert.AreEqual(KeyBinding.MouseButton(2), Controls.Get(GameAction.PingAlt), "…and the middle mouse button");
+            foreach (var a in new[] { GameAction.Ping, GameAction.PingAlt, GameAction.Interact, GameAction.UseHand })
+                Assert.IsFalse(Controls.Conflicts(a, out var other), $"{a} clashes with {other}");
         }
     }
 }
