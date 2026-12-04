@@ -109,6 +109,7 @@ namespace Stealth.Game
             m_Prepared = null;
             ArriveAt = 0;
             DriveBranch = -1;
+            m_CampHousePending = false;
         }
 
         IEnumerator ArriveRoutine()
@@ -169,6 +170,7 @@ namespace Stealth.Game
                 // nothing drove (the car was missing): it stands in the basement
                 SpawnBasementCarServer(layout);
                 DriveUntil = 0;
+                NoteArrivalForCampServer();
                 return;
             }
             double swap = Arrival.SwapAt(DepartAt, Session.ServerTime, m_Run.Settings.DriveTime);

@@ -208,6 +208,7 @@ namespace Stealth.Game
             m_Run = new RunState(Tuning.Run.Rules);
             World.Set(this);
             if (!isServer) return;
+            LoadCampServer();
             // A run starts in the sewer, at the first fork (tests and -level start right in a house).
             if (DevFlags.StartInHouse || DevFlags.ForcedLevel > 0)
             {
@@ -220,6 +221,7 @@ namespace Stealth.Game
 
         public void Unbind()
         {
+            SaveCampServer();
             ActiveLevel.Clear();
             LeaveSewerLocal();
             m_Link = null;
@@ -705,10 +707,12 @@ namespace Stealth.Game
             UpdateDrive();
             EnsureHouseSewer();
             if (!m_IsServer) return;
+            UpdateCampServer();
             UpdateArrivalServer();
             if (DriveUntil > 0 && Phase == RunPhase.Playing && !m_Arriving && !m_AwaitingPeers && Session.ServerTime >= ArriveAt)
             {
                 DriveUntil = 0; // the car stands at the gate: the team gets out
+                NoteArrivalForCampServer();
                 UnloadCarServer();
                 ReleaseMuleServer();
                 Banner(Loc.Pack("banner.house", Level.Index + 1));

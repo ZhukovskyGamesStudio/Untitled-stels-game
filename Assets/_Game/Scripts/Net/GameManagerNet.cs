@@ -58,6 +58,9 @@ namespace Stealth.Net
         /// <summary>What is typed on the code safes' keypads (CodeLock.Wire: one int a safe).</summary>
         NetworkList<int> m_SafeEntries;
         int m_PushedSafeEntries = -1;
+        /// <summary>The host's camp of survivors (MetaProgress.Pack: the counters, then the seen levels).</summary>
+        NetworkList<int> m_Camp;
+        int m_PushedCamp = -1;
         readonly List<KeyValuePair<ulong, int>> m_VoteBuffer = new();
         NetworkList<NetInventoryEntry> m_Stash, m_ExitStash, m_Bench;
         /// <summary>The car's workbench: the recipes made this run (bits) and the last press of «combine».</summary>
@@ -105,6 +108,7 @@ namespace Stealth.Net
             m_Opened = new NetworkList<int>();
             m_Votes = new NetworkList<NetVote>();
             m_SafeEntries = new NetworkList<int>();
+            m_Camp = new NetworkList<int>();
         }
 
         public override void OnNetworkSpawn()
@@ -125,6 +129,8 @@ namespace Stealth.Net
             m_Opened.OnListChanged += _ => PullOpened();
             PullSafeEntries();
             m_SafeEntries.OnListChanged += _ => PullSafeEntries();
+            PullCamp();
+            m_Camp.OnListChanged += _ => PullCamp();
             PullVotes();
             m_Votes.OnListChanged += _ => PullVotes();
             PullStash();
@@ -193,6 +199,7 @@ namespace Stealth.Net
             NetSync.Set(m_Chosen, (sbyte)Mathf.Clamp(m_Game.ChosenLane, -1, 127));
             NetSync.SetList(m_Opened, ref m_PushedOpened, m_Game.OpenedVersion, m_Game.Opened, k => k);
             NetSync.SetList(m_SafeEntries, ref m_PushedSafeEntries, m_Game.SafeEntriesVersion, m_Game.SafeEntryWire, w => w);
+            if (m_PushedCamp != m_Game.Camp.Version) NetSync.SetList(m_Camp, ref m_PushedCamp, m_Game.Camp.Version, m_Game.Camp.Pack(), w => w);
             NetSync.SetList(m_Votes, ref m_PushedVotes, m_Game.Votes.Version, m_Game.Votes.All, v => new NetVote { Client = v.Key, Lane = (byte)v.Value });
             PushExplored();
             NetSync.SetList(m_Stash, ref m_PushedStash, m_Game.Stash.Version, m_Game.Stash.Items, NetInventoryEntry.From);
@@ -252,6 +259,13 @@ namespace Stealth.Net
             var keys = new List<int>();
             foreach (var k in m_Opened) keys.Add(k);
             m_Game.ApplyOpened(keys);
+        }
+
+        void PullCamp()
+        {
+            var packed = new int[m_Camp.Count];
+            for (int i = 0; i < packed.Length; i++) packed[i] = m_Camp[i];
+            m_Game.ApplyCamp(packed);
         }
 
         void PullSafeEntries()

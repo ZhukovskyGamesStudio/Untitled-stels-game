@@ -1,0 +1,80 @@
+using UnityEngine;
+
+namespace Stealth.Game
+{
+    /// <summary>
+    /// The camp of survivors (Docs/Metaprogression.md): the host's all-time progress (<see cref="MetaProgress"/>). The server
+    /// loads it from the host's file when it binds, counts into it as the run goes — a house cleared once the team gets to
+    /// the next one, every item that becomes fuel, every hostage freed — and saves it a moment after it changes and when the
+    /// session ends; the network twin sends it to the others (<see cref="ApplyCamp"/>). Levels come from
+    /// <see cref="MetaRules"/> and the camp's config (<see cref="Configs.Tuning.Meta"/>).
+    /// </summary>
+    public partial class GameManager
+    {
+        /// <summary>Seconds a change waits before it is written (a shredder chewing a pile changes the camp every few frames).</summary>
+        const float CampSaveDelay = 2f;
+
+        /// <summary>The camp's progress: the host's own, a copy from the host on the others.</summary>
+        public MetaProgress Camp { get; } = new();
+
+        /// <summary>The camp's tuning (thresholds, unlocks).</summary>
+        public static MetaSettings CampRules => Configs.Tuning.Meta.Rules;
+
+        string m_CampPath;
+        int m_CampSaved;
+        float m_CampDirtySince = -1f;
+        /// <summary>The car left a house for the next one: the house counts once it gets there.</summary>
+        bool m_CampHousePending;
+
+        /// <summary>Client: the host's camp (<see cref="MetaProgress.Pack"/>).</summary>
+        public void ApplyCamp(int[] packed) => Camp.Apply(packed);
+
+        /// <summary>Server, on binding: the host's camp from its file (<see cref="DevFlags.CampFile"/>: the autopilot keeps none).</summary>
+        void LoadCampServer()
+        {
+            m_CampPath = DevFlags.CampFile ?? MetaSave.DefaultPath;
+            Camp.Apply(string.IsNullOrEmpty(m_CampPath) ? null : MetaSave.Load(m_CampPath).Pack());
+            m_CampSaved = Camp.Version;
+            m_CampDirtySince = -1f;
+            m_CampHousePending = false;
+            Debug.Log($"[Camp] {(string.IsNullOrEmpty(m_CampPath) ? "in memory only" : m_CampPath)}: houses {Camp.Count(CampBuilding.Hr)}, " +
+                      $"burned {Camp.Count(CampBuilding.Storehouse)}, rescued {Camp.Count(CampBuilding.Barracks)}, parts {Camp.Count(CampBuilding.Reactor)}");
+        }
+
+        /// <summary>Server, every frame: a change is written once it has settled for <see cref="CampSaveDelay"/>.</summary>
+        void UpdateCampServer()
+        {
+            if (Camp.Version == m_CampSaved) { m_CampDirtySince = -1f; return; }
+            if (m_CampDirtySince < 0f) m_CampDirtySince = Time.unscaledTime;
+            if (Time.unscaledTime - m_CampDirtySince >= CampSaveDelay) SaveCampServer();
+        }
+
+        /// <summary>Server: the camp to the host's file now, if it changed (also when the session ends).</summary>
+        void SaveCampServer()
+        {
+            if (!m_IsServer || Camp.Version == m_CampSaved) return;
+            m_CampSaved = Camp.Version;
+            m_CampDirtySince = -1f;
+            if (!string.IsNullOrEmpty(m_CampPath)) MetaSave.Save(m_CampPath, Camp);
+        }
+
+        /// <summary>Server: the car drives off for the next house — from a house (not the run's first drive), it counts on arrival.</summary>
+        void NoteDepartureForCampServer(bool fromHouse) => m_CampHousePending = fromHouse;
+
+        /// <summary>Server: the car got to the next house — the house it left counts as cleared.</summary>
+        void NoteArrivalForCampServer()
+        {
+            if (!m_CampHousePending) return;
+            m_CampHousePending = false;
+            Camp.HouseCleared();
+        }
+
+        /// <summary>Server: <paramref name="count"/> items became fuel (the shredder, the entry hatch's fire).</summary>
+        void NoteBurnedForCampServer(int count)
+        {
+            if (count > 0) Camp.ItemsBurned(count);
+        }
+
+        void OnApplicationQuit() => SaveCampServer();
+    }
+}

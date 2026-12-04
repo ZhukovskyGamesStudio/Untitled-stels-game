@@ -48,6 +48,7 @@ namespace Stealth.Game
         {
             m_Chewed.Clear();
             if (Shredder.Tick(Session.ServerTime, m_Chewed) == 0) return;
+            NoteBurnedForCampServer(m_Chewed.Count);
             int fuel = 0;
             foreach (var (shape, color) in m_Chewed) fuel += ItemCatalog.Value(shape, color);
             if (fuel > 0)
@@ -200,6 +201,7 @@ namespace Stealth.Game
         {
             if (fuel <= 0) return;
             NoteServer(player, StatKind.Fuel, fuel);
+            NoteBurnedForCampServer(1); // (every caller burns one thing)
             m_Run.Deposit(fuel);
             m_StrandedAt = -1f;
             Banner(Loc.Pack("banner.fuel_added", player != null ? player.Nick : "", fuel, Collected, FuelNeeded));
@@ -424,6 +426,7 @@ namespace Stealth.Game
             if (fromHouse && !LeaveHouseServer()) return;
             if (fromHouse) SendHouseStatsServer();
             if (m_Run.Advance(cost) != RunState.Exit.NextLevel) return;
+            NoteDepartureForCampServer(fromHouse);
             // the team stays in its seats: the car drives on down the tunnel to the next house's basement while the house is
             // built (GameManager.Arrival)
             DepartCarServer(Car.Active);

@@ -55,11 +55,14 @@ namespace Stealth.Game
         public static bool SkipPicking;
         /// <summary>The settings are the defaults, not what is saved on this machine, and are not saved (the autopilot's runs: the same picture on any day).</summary>
         public static bool DefaultSettings;
+        /// <summary>The camp's save file (<see cref="MetaSave"/>): null — the host's own (<see cref="MetaSave.DefaultPath"/>), empty — none, the camp lives in memory only (the autopilot's runs: the player's camp untouched).</summary>
+        public static string CampFile;
 
         public static void Reset()
         {
             SkipPicking = false;
             DefaultSettings = false;
+            CampFile = null;
             ForcedSeed = 0;
             ForcedLevel = 0;
             Peaceful = false;
