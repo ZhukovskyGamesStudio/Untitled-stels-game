@@ -10,7 +10,8 @@
 #   Tools/dev.sh cycle           ONE Unity launch: missing assets + EditMode tests + development player (scripts only when
 #                                only code changed). FILTER / FORCE / REBUILD as above; NOASSETS / NOTESTS / NOPLAYER / FULL = 1
 set -u
-UNITY="${UNITY:-/c/Program Files/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe}"
+U7C="/c/Program Files/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe"; U7D="/d/Apps/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe"  # (this machine or the colleague's)
+UNITY="${UNITY:-$([ -e "$U7C" ] && echo "$U7C" || echo "$U7D")}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 P="$(cygpath -w "$ROOT" 2>/dev/null || echo "$ROOT")"
 LOGS="$ROOT/Logs"

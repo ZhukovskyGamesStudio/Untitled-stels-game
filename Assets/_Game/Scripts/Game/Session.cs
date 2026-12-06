@@ -95,7 +95,7 @@ namespace Stealth.Game
     /// (<see cref="CheatArgs"/>): on/off, an item and its colour (<see cref="SpawnItem"/>), an upgrade and its level
     /// (<see cref="SetUpgrade"/>). <see cref="StartHouse"/> + a <see cref="Stealth.Level.HouseKind"/>: start a house of that kind now.
     /// </summary>
-    public enum Cheat : byte { KillRobots, Invulnerable, Invisible, FillQuota, SpawnItem, SetUpgrade, Showroom, Zoo, StartHouse = 32 }
+    public enum Cheat : byte { KillRobots, Invulnerable, Invisible, FillQuota, SpawnItem, SetUpgrade, Showroom, Zoo, SetCamp, ResetCamp, StartHouse = 32 }
 
     /// <summary>What a thing made at the workbench does on request (<see cref="IPlayerLink.SendGear"/>).</summary>
     public enum GearAction : byte { Ram, Unscrew, Hammer }
@@ -152,7 +152,7 @@ namespace Stealth.Game
         void SendFallHurt();
         /// <summary>The workbench's things: ram a robot (double espresso), take a robot or a device apart (upgraded screwdriver), break the floor (hammer).</summary>
         void SendGear(GearAction action, Detector target, Vector3 point);
-        /// <summary>Owner → server: the class and the extra item picked on the run's start screen, and whether I am ready.</summary>
+        /// <summary>Owner → server: the class and the extra item, and whether the look is picked (the camp's start screen: into the camp).</summary>
         void SendLoadout(byte cls, byte item, bool ready);
     }
 

@@ -4,8 +4,8 @@
 Обзор для людей, управление и таблица роботов — [README.md](README.md). Здесь — только то, что нужно в любой задаче;
 подробности подсистем — в скиллах (таблица ниже), дизайн генератора — [Docs/HouseGenerator.md](Docs/HouseGenerator.md).
 
-- Unity **7000.0.0a22** (альфа Unity 7), URP Forward+, новый Input System (через `Controls`, не `Keyboard.current`).
-- Сеть: Netcode for GameObjects 2.13, транспорт Steam (Steamworks.NET, AppID 480) или UnityTransport UDP 7777.
+- Unity **7000.0.0a22** (Unity 7, с A112), URP Forward+, новый Input System (через `Controls`, не `Keyboard.current`).
+- Сеть: Netcode for GameObjects 3.2, транспорт Steam (Steamworks.NET, AppID 480) или UnityTransport UDP 7777.
 - UI: uGUI (legacy `Text`), вид «бумажные бланки и стикеры»: цвета — только `UiPalette`, шрифты — `Art/Fonts` (PT Sans/Narrow/Mono, Caveat). Тексты для игрока — только ключами из `Resources/Strings/*.csv` (`key,ru,en`), см. `stealth-ui`.
 - Навмеш: com.unity.ai.navigation, запекается в рантайме; зона `Stairs` — только роботам с ногами, `Ladder` — только мулу.
 
@@ -105,6 +105,7 @@ Resources/Strings/*.csv   все тексты      Scenes/Game.unity — еди�
 | `Data/Config/Items` | цвета лута, сейфы, задания, крафт |
 | `Data/Config/Perception` | зрение, свет, слух, вибрации роботов |
 | `Data/Config/Audio` | громкости групп, дальность, музыка, войс-чат |
+| `Data/Config/Meta` | лагерь выживших (метапрогрессия): пороги построек, что открывают уровни, дальности деталей реактора — [Docs/Metaprogression.md](Docs/Metaprogression.md) |
 | `Prefabs/Robots|Sensors/<Префаб>Config` | числа каждого робота и устройства (в префабах чисел нет — `TuningTests`) |
 
 - Чистые правила получают группу настроек параметром (`RunSettings`, `BuildingSettings`…), без параметра — значения по умолчанию из кода (их видят тесты).

@@ -45,6 +45,7 @@ namespace Stealth.Tests
             "RobotAnimator.ArmFore",
             "RobotAnimator.ArmHand",
             "RobotController.Tripod",        // only the listener is a tripod
+            "Resident.Pack",                 // only the camp's people carry a rucksack (not the courier, the chief)
             "Blob.m_Material",               // a UI graphic: empty is Unity's default UI material
             "AutoDoor.Swing",                // sliding doors have panels, the vault's round door a hinge instead
             "AutoDoor.PanelA",

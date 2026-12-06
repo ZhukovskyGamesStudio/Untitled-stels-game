@@ -58,10 +58,17 @@ namespace Stealth.Net
         /// <summary>What is typed on the code safes' keypads (CodeLock.Wire: one int a safe).</summary>
         NetworkList<int> m_SafeEntries;
         int m_PushedSafeEntries = -1;
+        /// <summary>The host's camp of survivors (MetaProgress.Pack: the counters, then the seen levels).</summary>
+        NetworkList<int> m_Camp;
+        int m_PushedCamp = -1;
         readonly List<KeyValuePair<ulong, int>> m_VoteBuffer = new();
         NetworkList<NetInventoryEntry> m_Stash, m_Bench;
         /// <summary>The car's workbench: the recipes made this run (bits) and the last press of «combine».</summary>
         readonly NetworkVariable<int> m_Known = new(), m_LastCombine = new();
+        /// <summary>The house the reactor part about now first lay in (GameManager.PartHouse; -1: none).</summary>
+        readonly NetworkVariable<int> m_PartHouse = new(-1);
+        /// <summary>The camp chief's errand (GameManager.Errand, ErrandTarget): the building + 8 × the target; -1: none.</summary>
+        readonly NetworkVariable<int> m_Errand = new(-1);
         int m_PushedBench = -1;
         /// <summary>The trunk's shelves (GameManager.Shelves), one list each (fields of their own: NGO finds no list in an array).</summary>
         NetworkList<NetInventoryEntry> m_Shelf0, m_Shelf1, m_Shelf2, m_Shelf3;
@@ -73,8 +80,6 @@ namespace Stealth.Net
         readonly NetworkVariable<double> m_DriveUntil = new(), m_ArriveAt = new(), m_StunnedUntil = new(), m_DepartAt = new();
         readonly NetworkVariable<Vector4> m_DriveFrom = new();
         readonly NetworkVariable<double> m_HouseClock = new();
-        readonly NetworkVariable<bool> m_Picking = new();
-        readonly NetworkVariable<bool> m_Boarding = new();
         readonly NetworkVariable<uint> m_Upgrades = new();
         readonly NetworkVariable<byte> m_TeleportCharge = new();
         readonly NetworkVariable<sbyte> m_Cassette = new(-1);
@@ -105,6 +110,7 @@ namespace Stealth.Net
             m_Opened = new NetworkList<int>();
             m_Votes = new NetworkList<NetVote>();
             m_SafeEntries = new NetworkList<int>();
+            m_Camp = new NetworkList<int>();
         }
 
         public override void OnNetworkSpawn()
@@ -125,6 +131,8 @@ namespace Stealth.Net
             m_Opened.OnListChanged += _ => PullOpened();
             PullSafeEntries();
             m_SafeEntries.OnListChanged += _ => PullSafeEntries();
+            PullCamp();
+            m_Camp.OnListChanged += _ => PullCamp();
             PullVotes();
             m_Votes.OnListChanged += _ => PullVotes();
             PullStash();
@@ -134,6 +142,10 @@ namespace Stealth.Net
             m_Known.OnValueChanged += (_, _) => m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
             m_LastCombine.OnValueChanged += (_, _) => m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
             m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
+            m_PartHouse.OnValueChanged += (_, v) => m_Game.ApplyPartHouse(v);
+            m_Game.ApplyPartHouse(m_PartHouse.Value);
+            m_Errand.OnValueChanged += (_, v) => PullErrand(v);
+            PullErrand(m_Errand.Value);
             m_Cargo.OnListChanged += _ => PullCargo();
             PullCargo();
             m_Shred.OnListChanged += _ => PullShred();
@@ -155,10 +167,6 @@ namespace Stealth.Net
             m_StunnedUntil.OnValueChanged += (_, v) => m_Game.ApplyStun(v);
             m_HouseClock.OnValueChanged += (_, v) => m_Game.ApplyHouseClock(v);
             m_Game.ApplyHouseClock(m_HouseClock.Value);
-            m_Picking.OnValueChanged += (_, v) => m_Game.ApplyPicking(v);
-            m_Game.ApplyPicking(m_Picking.Value);
-            m_Boarding.OnValueChanged += (_, v) => m_Game.ApplyBoarding(v);
-            m_Game.ApplyBoarding(m_Boarding.Value);
             m_Upgrades.OnValueChanged += (_, v) => m_Game.ApplyUpgrades(v);
             m_Game.ApplyUpgrades(m_Upgrades.Value);
             m_TeleportCharge.OnValueChanged += (_, v) => m_Game.ApplyTeleportCharge(v);
@@ -192,6 +200,7 @@ namespace Stealth.Net
             NetSync.Set(m_Chosen, (sbyte)Mathf.Clamp(m_Game.ChosenLane, -1, 127));
             NetSync.SetList(m_Opened, ref m_PushedOpened, m_Game.OpenedVersion, m_Game.Opened, k => k);
             NetSync.SetList(m_SafeEntries, ref m_PushedSafeEntries, m_Game.SafeEntriesVersion, m_Game.SafeEntryWire, w => w);
+            if (m_PushedCamp != m_Game.Camp.Version) NetSync.SetList(m_Camp, ref m_PushedCamp, m_Game.Camp.Version, m_Game.Camp.Pack(), w => w);
             NetSync.SetList(m_Votes, ref m_PushedVotes, m_Game.Votes.Version, m_Game.Votes.All, v => new NetVote { Client = v.Key, Lane = (byte)v.Value });
             PushExplored();
             NetSync.SetList(m_Stash, ref m_PushedStash, m_Game.Stash.Version, m_Game.Stash.Items, NetInventoryEntry.From);
@@ -199,6 +208,8 @@ namespace Stealth.Net
             for (int i = 0; i < m_Shelves.Length; i++)
                 NetSync.SetList(m_Shelves[i], ref m_PushedShelves[i], m_Game.Shelves[i].Version, m_Game.Shelves[i].Items, NetInventoryEntry.From);
             NetSync.Set(m_Known, m_Game.KnownRecipes);
+            NetSync.Set(m_PartHouse, m_Game.PartHouse);
+            NetSync.Set(m_Errand, m_Game.Errand < 0 ? -1 : m_Game.Errand + 8 * m_Game.ErrandTarget);
             NetSync.Set(m_LastCombine, m_Game.LastCombine);
             NetSync.SetList(m_Cargo, ref m_PushedCargo, m_Game.Cargo.Version, m_Game.Cargo.Items, c => c.Pack());
             double shredBase = m_Game.Shredder.Started; // the starts go as offsets from the heap's earliest
@@ -212,8 +223,6 @@ namespace Stealth.Net
             NetSync.Set(m_StunnedUntil, m_Game.StunnedUntil);
             NetSync.Set(m_Lift, NetLift.Of(m_Game.Lift));
             NetSync.Set(m_HouseClock, m_Game.HouseClockAt);
-            NetSync.Set(m_Picking, m_Game.Picking);
-            NetSync.Set(m_Boarding, m_Game.Boarding);
             NetSync.Set(m_Upgrades, m_Game.Upgrades.Pack());
             NetSync.Set(m_TeleportCharge, (byte)m_Game.TeleportChargePercent);
             NetSync.Set(m_Cassette, (sbyte)m_Game.Cassette);
@@ -250,6 +259,13 @@ namespace Stealth.Net
             var keys = new List<int>();
             foreach (var k in m_Opened) keys.Add(k);
             m_Game.ApplyOpened(keys);
+        }
+
+        void PullCamp()
+        {
+            var packed = new int[m_Camp.Count];
+            for (int i = 0; i < packed.Length; i++) packed[i] = m_Camp[i];
+            m_Game.ApplyCamp(packed);
         }
 
         void PullSafeEntries()
@@ -333,5 +349,11 @@ namespace Stealth.Net
 
         [Rpc(SendTo.Everyone)]
         void BannerRpc(string text) => m_Game.ShowBanner(text);
+
+        void PullErrand(int v)
+        {
+            if (v < 0) m_Game.ApplyErrand(-1, 0);
+            else m_Game.ApplyErrand(v % 8, v / 8);
+        }
     }
 }

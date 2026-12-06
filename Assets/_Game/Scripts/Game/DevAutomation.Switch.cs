@@ -46,7 +46,7 @@ namespace Stealth.Game
         IEnumerator WalkAndPick()
         {
             yield return new WaitForSeconds(4f);
-            Log($"state: hatch={Me.InHatch} seat={Me.SeatIndex} downed={Me.Downed} terminal={Me.AtTerminal} loadout={Me.LoadoutReady} cursor={Cursor.lockState} cam={(Camera.main != null ? Camera.main.name : "none")}");
+            Log($"state: hatch={Me.InHatch} seat={Me.SeatIndex} downed={Me.Downed} terminal={Me.AtTerminal} choosing={Me.Choosing} cursor={Cursor.lockState} cam={(Camera.main != null ? Camera.main.name : "none")}");
             if (Me.InHatch) { Me.SetHatch(false); yield return new WaitForSeconds(0.5f); }
             var from = Me.transform.position;
             Log($"walk from {from}");

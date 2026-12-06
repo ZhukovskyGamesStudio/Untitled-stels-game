@@ -23,6 +23,8 @@ description: "Звук USG: откуда звуки (CC0-записи, recorded.
 Шагов нет у сидящего в машине и на лестнице. Короткие звуки предзагружаются со сценой (`AssetBuilder.Audio`: иначе плеер не создавал FMOD-звук). Громкость из настроек применяется сразу (вес кроссфейда отдельно от громкости), фон исследования тихий (`AudioMix.ExploreMusic`),
 двери — `AudioMix.Doors`.
 
+**Звук лагеря** (A116): `camp_level` (`generate_sounds.py camp_level`, `SoundBank.CampLevel`) — тёплое арпеджио G-мажора над низким пэдом, когда команда входит в лагерь с новым на доске или уровень постройки растёт, пока она там (`AudioRules.CampChime` по `MetaRules.NewCount`, `AudioDirector.UpdateCamp`; работает и в лагере без дома, вне `inGame`).
+
 ## Звуки работы руками
 
 **Звуки работы руками** — пока держится E: стук клавиш при взломе, тики отмычки у замка, трещотка отвёртки у решётки (`PlayerController.WorkSounds`, клипы `work_*` — наборами, `SoundBank.Any`; рецепты — `recorded.py`); звучат, только пока прогресс удержания растёт (`PlayerController.m_WorkWas`: прогресс сохраняется, когда E отпущена, и виден при наведении — это не работа); снятый замок двери щёлкает на каждом пире (`AutoDoor`); навесной замок распахнутой двери (её открыл робот) прячется, а не висит в проёме (`AutoDoor.ShowLock`).
@@ -38,6 +40,8 @@ description: "Звук USG: откуда звуки (CC0-записи, recorded.
 
 **Звуки людей** — `PeopleSounds`: в газе сначала тяжёлое дыхание, потом кашель всё громче и чаще (`PlayerController.GasShare`, реплицирует `PlayerNet`,
 клипы `gas_breath`/`gas_cough_0..2`; высота голоса — по отделу, `PeopleSounds.VoicePitch`); заложник окликает игрока, который сам подошёл и видит клетку (глазами тела, не через камеру терминала) (реплики `Voices/hostage_*` из
+
+**Главный лагеря говорит голосом** (`CampChief`, без текста на экране): реплики `Voices/chief_<строка>_<ru|en>.wav` делает `Tools/Audio/generate_voices.py` из строк `chief.*` в `hud.csv` — русский мужским голосом OneCore «Microsoft Pavel» (WinRT `Windows.Media.SpeechSynthesis` через Windows PowerShell), английский — «Microsoft Zira Desktop» (System.Speech), замедленной и пониженной на 16 %; лёгкое эхо зала. Сборщик кладёт все `chief_*` в `SoundBank.ChiefVoice`, играет `Sfx.At` у его рта (группа Items). Поменял фразу в `hud.csv` — перезапусти скрипт (роботов и заложника он пишет те же, байт в байт).
 `generate_voices.py`); прыжки и приземления — `AirState` (подъём на мебель и дрожь на краю — не прыжок).
 
 ## Войс-чат

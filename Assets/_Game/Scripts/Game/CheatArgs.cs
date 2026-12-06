@@ -25,6 +25,11 @@ namespace Stealth.Game
 
         public static (CarUpgrade upgrade, int level) UpgradeOf(int arg) => ((CarUpgrade)(arg & 0xFF), arg >> 8 & 0xFF);
 
+        /// <summary>A camp building and a level to set it to (Docs/Metaprogression.md: the counter goes to that level's threshold).</summary>
+        public static int Camp(CampBuilding building, int level) => (int)building & 0xF | (level & 0xFF) << 4;
+
+        public static (CampBuilding building, int level) CampOf(int arg) => ((CampBuilding)(arg & 0xF), arg >> 4 & 0xFF);
+
         /// <summary>An item the server may spawn: a real shape and, but for a blueprint (its byte is a recipe), a real colour.</summary>
         public static bool ValidItem(int shape, int color) =>
             shape >= 0 && shape < ItemCatalog.Shapes.Length && color >= 0 && (shape == ItemCatalog.Blueprint || color < ItemCatalog.Colors.Length);

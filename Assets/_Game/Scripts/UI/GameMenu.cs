@@ -152,6 +152,8 @@ namespace Stealth.UI
         public Toggle ShadowCache;
         [Tooltip("The frame rate and the frame's time on screen (GameHUD.FpsLabel)")]
         public Toggle ShowFps;
+        [Tooltip("Start the camp of survivors from nothing (the host's progress: shown only to the host and in the main menu); asks once before (on the gameplay page).")]
+        public Button CampReset;
 
         [Header("Voice chat")]
         [Tooltip("Cycles voice activation / push-to-talk / off.")]
@@ -177,6 +179,8 @@ namespace Stealth.UI
         Department m_LookDepartment;
         /// <summary>The delete button was clicked once: the next click deletes the open character.</summary>
         bool m_ConfirmDelete;
+        /// <summary>The camp's reset was clicked once: the next click resets it.</summary>
+        bool m_ConfirmCampReset;
         // (the editor's dice: one player's own choice in the main menu, before any run — no seed to keep in step)
         readonly System.Random m_Dice = new(System.Environment.TickCount);
         float m_NextFriendsRefresh;
@@ -216,6 +220,20 @@ namespace Stealth.UI
             Volume.onValueChanged.AddListener(v => GameSettings.MasterVolume = v);
             Music.onValueChanged.AddListener(v => GameSettings.MusicVolume = v);
             WireSettingsPages();
+            if (CampReset != null)
+                CampReset.onClick.AddListener(() =>
+                {
+                    // twice: the first click asks (the label), the second resets; leaving the page calls it off
+                    if (!m_ConfirmCampReset)
+                    {
+                        m_ConfirmCampReset = m_CampResetAsked = true;
+                        SetLabel(CampReset, Loc.T("menu.camp_reset_sure"));
+                        return;
+                    }
+                    m_ConfirmCampReset = false;
+                    ResetCamp();
+                    SetLabel(CampReset, Loc.T("menu.camp_reset_done"));
+                });
             WireVoice();
             if (Language != null) Language.onClick.AddListener(NextLanguage);
             if (Smoothing != null) Smoothing.onValueChanged.AddListener(i => { if (m_SmoothingChoices != null && i >= 0 && i < m_SmoothingChoices.Count) GameSettings.Smoothing = m_SmoothingChoices[i]; });
@@ -509,6 +527,12 @@ namespace Stealth.UI
                 if (i >= 0 && i < TabApply.Length) TabApply[i].interactable = SettingsRules.Changed(open, s_Applied, SettingsStore.Capture());
             }
             VoiceCapture.Testing = settings && s_Tab == SettingsTab.Audio;
+            if (m_CampResetAsked && !(settings && s_Tab == SettingsTab.Gameplay))
+            {
+                // (left the page: the question and the «done» are called off)
+                m_ConfirmCampReset = m_CampResetAsked = false;
+                SetLabel(CampReset, Loc.T("menu.camp_reset"));
+            }
         }
 
         void LateUpdate()
@@ -704,8 +728,27 @@ namespace Stealth.UI
             if (label != null && label.text != text) label.text = text;
         }
 
+        /// <summary>The reset's label says something else than its name (the question, «done»).</summary>
+        bool m_CampResetAsked;
+
+        /// <summary>
+        /// The camp from nothing: in a session the host's camp (the server saves it a moment later); in the main menu the
+        /// save file on this machine, for the next session hosted here (Docs/Metaprogression.md, section 5).
+        /// </summary>
+        static void ResetCamp()
+        {
+            var gm = GameManager.Instance;
+            if (Session.IsRunning)
+            {
+                if (Session.IsServer && gm != null) gm.ResetCampServer();
+                return;
+            }
+            MetaSave.Save(MetaSave.DefaultPath, new MetaProgress());
+        }
+
         void UpdateSettingsLabels()
         {
+            if (CampReset != null) Ui.Show(CampReset, Session.IsServer);
             SensitivityLabel.text = Loc.F("menu.sensitivity", GameSettings.Sensitivity * 10f);
             FovLabel.text = Loc.F("menu.fov", GameSettings.Fov);
             VolumeLabel.text = Loc.F("menu.volume", GameSettings.MasterVolume * 100f);

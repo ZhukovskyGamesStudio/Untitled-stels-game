@@ -7,6 +7,25 @@ namespace Stealth.Tests
     public class RunStateTests
     {
         [Test]
+        public void TheRunsDistanceIsTheFuelSpentOnDrives()
+        {
+            var run = new RunState();
+            run.BeginRun();
+            run.Deposit(500);
+            Assert.AreEqual(RunState.Exit.NextLevel, run.Advance(200));
+            Assert.AreEqual(200, run.FuelSpent);
+            run.BeginLevel(0);
+            Assert.AreEqual(RunState.Exit.Ignored, run.Advance(100), "not in the sewer: no drive");
+            Assert.IsTrue(run.EnterSewer(0));
+            Assert.AreEqual(RunState.Exit.Ignored, run.Advance(1000), "not enough fuel: no drive, nothing spent");
+            Assert.AreEqual(RunState.Exit.NextLevel, run.Advance(300));
+            Assert.AreEqual(500, run.FuelSpent, "the drives add up");
+            Assert.AreEqual(0, run.Collected, "deposits are not the distance");
+            run.BeginRun();
+            Assert.AreEqual(0, run.FuelSpent, "a new run starts from nothing");
+        }
+
+        [Test]
         public void ANewHouseStartsWithAQuotaAndNothingCollected()
         {
             var run = new RunState();

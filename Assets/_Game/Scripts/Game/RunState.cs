@@ -120,6 +120,8 @@ namespace Stealth.Game
         public int Alarms { get; private set; }
         /// <summary>Players down at the end of the previous house: each one raises this house's quota.</summary>
         public int Penalties { get; private set; }
+        /// <summary>Fuel spent on drives this run (the run's distance: reactor parts lie in the houses from theirs, <see cref="MetaRules.PartToSpawn"/>).</summary>
+        public int FuelSpent { get; private set; }
 
         double m_LastAlarmCounted = double.NegativeInfinity;
 
@@ -166,6 +168,7 @@ namespace Stealth.Game
             Quota = 0;
             Collected = 0;
             Penalties = 0;
+            FuelSpent = 0;
             Phase = RunPhase.Sewer;
             AlarmUntil = 0;
             Alarms = 0;
@@ -239,6 +242,7 @@ namespace Stealth.Game
         {
             if (Phase != RunPhase.Sewer || Collected < cost) return Exit.Ignored;
             Collected -= cost;
+            FuelSpent += cost;
             return Exit.NextLevel;
         }
 

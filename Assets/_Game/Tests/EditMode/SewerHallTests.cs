@@ -40,7 +40,7 @@ namespace Stealth.Tests
         [Test]
         public void ShapesDifferFromSewerToSewer()
         {
-            var plans = Plans().ToList();
+            var plans = Plans(38).Where(p => p.Camp == null).ToList(); // (the camp's hall is the same every run: CampPlanTests)
             var shapes = plans.Select(p => Footprint(p.Hall)).Distinct().Count();
             Assert.GreaterOrEqual(shapes, 20, "hardly two halls alike in 30 sewers");
             Assert.GreaterOrEqual(plans.Select(p => p.Hall.Form).Distinct().Count(), 4, "boxes, L, T, crosses, ragged");
@@ -60,7 +60,7 @@ namespace Stealth.Tests
         public void ThreeTunnelsLeaveByMouthsOnTheBoundary()
         {
             int sideways = 0, ahead = 0;
-            foreach (var p in Plans(40))
+            foreach (var p in Plans(40).Where(p => p.Camp == null)) // (the camp's bay: CampPlanTests.TheCarTurnsFromItsBayIntoEachTunnel)
             {
                 var h = p.Hall;
                 Assert.GreaterOrEqual(h.Mouths.Length, 3);
@@ -151,7 +151,7 @@ namespace Stealth.Tests
         public void TheCarGetsFromTheWayInToEveryMouth()
         {
             const float step = 0.5f;
-            foreach (var p in Plans())
+            foreach (var p in Plans().Where(p => p.Camp == null)) // (the camp has no way in: its car starts in the bay, CampPlanTests)
             {
                 var h = p.Hall;
                 var columns = new HashSet<Vector2Int>(h.Columns);

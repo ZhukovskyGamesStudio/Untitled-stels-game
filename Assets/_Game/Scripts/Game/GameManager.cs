@@ -208,6 +208,7 @@ namespace Stealth.Game
             m_Run = new RunState(Tuning.Run.Rules);
             World.Set(this);
             if (!isServer) return;
+            LoadCampServer();
             // A run starts in the sewer, at the first fork (tests and -level start right in a house).
             if (DevFlags.StartInHouse || DevFlags.ForcedLevel > 0)
             {
@@ -220,6 +221,7 @@ namespace Stealth.Game
 
         public void Unbind()
         {
+            SaveCampServer();
             ActiveLevel.Clear();
             LeaveSewerLocal();
             m_Link = null;
@@ -585,6 +587,7 @@ namespace Stealth.Game
                 total += SpawnItemServer(thing.Shape, ItemCatalog.FreshColor(thing.Shape, 0), thing.Position, thing.Rotation).Value;
             total += SpawnFeatures(layout);
             total += SpawnCraftingLoot(layout, seed, planned);
+            SpawnReactorPartServer(layout, seed, planned); // not in the total: not fuel worth carrying
             yield return true;
             SpawnObjective(layout); // not in the total: the main job is optional
             counted[0] = total;
@@ -712,10 +715,12 @@ namespace Stealth.Game
             EnsureHouseSewer();
             UnityEngine.Profiling.Profiler.EndSample();
             if (!m_IsServer) return;
+            UpdateCampServer();
             UpdateArrivalServer();
             if (DriveUntil > 0 && Phase == RunPhase.Playing && !m_Arriving && !m_AwaitingPeers && Session.ServerTime >= ArriveAt)
             {
                 DriveUntil = 0; // the car stands at the gate: the team gets out
+                NoteArrivalForCampServer();
                 ReleaseMuleServer();
                 Banner(Loc.Pack("banner.house", Level.Index + 1));
             }
@@ -725,7 +730,8 @@ namespace Stealth.Game
             UnityEngine.Profiling.Profiler.BeginSample("GM.Stats");
             UpdateStatsServer();
             UnityEngine.Profiling.Profiler.EndSample();
-            if (Phase == RunPhase.Sewer) { UpdatePickingServer(); UpdateSewer(); return; }
+            UpdateChoosingServer();
+            if (Phase == RunPhase.Sewer) { UpdateSewer(); return; }
             if (Phase != RunPhase.Playing || PlayerController.All.Count == 0) return;
             UnityEngine.Profiling.Profiler.BeginSample("GM.LuresHacksSensors");
             UpdateLures();
@@ -870,6 +876,7 @@ namespace Stealth.Game
             Stash.Clear();
             ClearCraftingServer();
             ClearUpgradesServer();
+            PartHouse = -1; // a part carried when the run ended is gone: it lies in a house again later
             CancelArrival();
             DriveUntil = 0;
             m_Opened.Add(OpenKeys.Gate); // the start of the run: no gate to open
@@ -883,7 +890,7 @@ namespace Stealth.Game
             }
             SyncLocation();
             SpawnCarServer();
-            BeginPickingServer();
+            PlaceTeamInCampServer();
             Debug.Log($"[Game] Run started in the sewer (run seed {m_RunSeed}): {RouteOptions.Count} ways");
         }
 

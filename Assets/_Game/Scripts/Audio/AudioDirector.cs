@@ -43,7 +43,9 @@ namespace Stealth.Audio
         MusicTrack m_Track;
         float m_LastDanger = float.NegativeInfinity;
 
-        int m_LastLevel = -1;
+        int m_LastCollected = -1, m_LastLevel = -1;
+        bool m_WasInCamp;
+        int m_LastCampNew;
         RunPhase m_LastPhase = RunPhase.Playing;
         float m_BannerMuteUntil;
         bool m_WasCursor;
@@ -163,6 +165,7 @@ namespace Stealth.Audio
             // people are heard wherever they are: in the sewer too, where no house stands yet (or any more)
             if (me != null && gm != null) UpdatePlayers(me);
             else m_Players.Clear();
+            UpdateCamp(me != null ? gm : null);
             if (!inGame)
             {
                 m_Detectors.Clear();
@@ -240,6 +243,16 @@ namespace Stealth.Audio
             m_LastLevel = gm.Level.Index;
             if (gm.Phase == RunPhase.Failed && m_LastPhase != RunPhase.Failed) { Sfx.Ui(Bank.RunFailed); m_BannerMuteUntil = Time.time + 1f; }
             m_LastPhase = gm.Phase;
+        }
+
+        /// <summary>The camp's chime when the team comes into the camp with something new on its board (<see cref="AudioRules.CampChime"/>).</summary>
+        void UpdateCamp(GameManager gm)
+        {
+            bool inCamp = gm != null && gm.InCamp;
+            int fresh = inCamp ? MetaRules.NewCount(gm.Camp, GameManager.CampRules) : 0;
+            if (AudioRules.CampChime(m_WasInCamp, inCamp, m_LastCampNew, fresh)) Sfx.Ui(Bank.CampLevel, 0.9f);
+            m_WasInCamp = inCamp;
+            m_LastCampNew = fresh;
         }
 
         void OnBanner(string text)

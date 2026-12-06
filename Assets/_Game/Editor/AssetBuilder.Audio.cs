@@ -78,6 +78,7 @@ namespace Stealth.EditorTools
                 b.Banner = Clip("UI/banner");
                 b.RunFailed = Clip("UI/fail");
                 b.LevelDone = Clip("UI/level_done");
+                b.CampLevel = Clip("UI/camp_level");
                 b.Ping = Clip("UI/ping");
                 b.Mark = Clip("UI/mark");
                 b.Suspicious = Clip("Robots/robot_suspicious");
@@ -132,6 +133,11 @@ namespace Stealth.EditorTools
                 s_Bank.GuardChase = Clip("Robots/guard_chase");
                 EditorUtility.SetDirty(s_Bank);
             }
+            if (s_Bank.CampLevel == null)
+            {
+                s_Bank.CampLevel = Clip("UI/camp_level");
+                EditorUtility.SetDirty(s_Bank);
+            }
             if (s_Bank.Grind == null)
             {
                 s_Bank.Grind = Clip("Car/grind");
@@ -147,6 +153,17 @@ namespace Stealth.EditorTools
                 s_Bank.GasBreath = Clip("Player/gas_breath");
                 s_Bank.HostageVoice = new[] { "help", "key", "out", "quiet", "hurry" }.Select(n => Clip($"Voices/hostage_{n}")).ToArray();
                 EditorUtility.SetDirty(s_Bank);
+            }
+            {
+                // the camp chief's lines: every chief_*.wav (a clip per line and language)
+                var chief = AssetDatabase.FindAssets("chief_ t:AudioClip", new[] { $"{AudioDir}/Voices" })
+                    .Select(g => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(g)))
+                    .Where(c => c != null && c.name.StartsWith("chief_")).OrderBy(c => c.name).ToArray();
+                if (s_Bank.ChiefVoice == null || s_Bank.ChiefVoice.Length != chief.Length || s_Bank.ChiefVoice.Any(c => c == null))
+                {
+                    s_Bank.ChiefVoice = chief;
+                    EditorUtility.SetDirty(s_Bank);
+                }
             }
             if (new[] { s_Bank.GooSplat, s_Bank.GasHiss, s_Bank.Shriek, s_Bank.NetThrow, s_Bank.SalesPitch, s_Bank.DoorBreak, s_Bank.LockClack, s_Bank.GunShot, s_Bank.LureCall }.Any(c => c == null))
             {

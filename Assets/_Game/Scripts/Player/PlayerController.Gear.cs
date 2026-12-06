@@ -7,21 +7,25 @@ using UnityEngine;
 namespace Stealth.Player
 {
     /// <summary>
-    /// The player: the starting gear — the class and the extra item picked on the run's start screen (<see cref="Loadout"/>),
+    /// The player: picking the look on joining the camp (<see cref="Choosing"/>), the starting gear — the class and the extra
+    /// item (<see cref="GiveLoadoutServer"/>),
     /// the medkit and the instant coffee used from the hand, hard landings (the boots take them), the radio and the keyboard
     /// in the hand (see <see cref="PlayerController"/>).
     /// </summary>
     public partial class PlayerController
     {
-        /// <summary>The class picked on the run's start screen (index in <see cref="ItemCatalog.ClassTools"/>), server-decided, replicated.</summary>
-        public int LoadoutClass { get; private set; }
-        /// <summary>The extra item picked on the start screen (index in <see cref="ItemCatalog.StartItems"/>), replicated.</summary>
-        public int LoadoutItem { get; private set; }
-        /// <summary>Ready on the start screen, replicated.</summary>
-        public bool LoadoutReady { get; private set; }
+        /// <summary>The class picked at the camp's HR tent (index in <see cref="ItemCatalog.ClassTools"/>; <see cref="MetaRules.NoPick"/>: none), server-decided, replicated.</summary>
+        public int LoadoutClass { get; private set; } = MetaRules.NoPick;
+        /// <summary>The start item picked at the camp's food storehouse (index in <see cref="ItemCatalog.StartItems"/>; <see cref="MetaRules.NoPick"/>: none), replicated.</summary>
+        public int LoadoutItem { get; private set; } = MetaRules.NoPick;
+        /// <summary>
+        /// Just joined the camp and picking the look on the start screen (server-decided, replicated): the figure stands on its
+        /// spot before the car, nobody else waits; the car cannot leave until this player is out and sitting in it.
+        /// </summary>
+        public bool Choosing { get; private set; }
 
-        /// <summary>The loadout as one number for the wire: class | item &lt;&lt; 4 | ready &lt;&lt; 8.</summary>
-        public ushort LoadoutPacked => (ushort)((LoadoutClass & 15) | (LoadoutItem & 15) << 4 | (LoadoutReady ? 1 << 8 : 0));
+        /// <summary>The loadout as one number for the wire: class | item &lt;&lt; 4 | choosing &lt;&lt; 8 (no pick: 15, <see cref="MetaRules.PackPick"/>).</summary>
+        public ushort LoadoutPacked => (ushort)(MetaRules.PackPick(LoadoutClass) | MetaRules.PackPick(LoadoutItem) << 4 | (Choosing ? 1 << 8 : 0));
 
         /// <summary>Server time the instant coffee wears off (0: none), replicated: the owner runs and works faster until then.</summary>
         public double CoffeeUntil { get; private set; }
@@ -35,41 +39,54 @@ namespace Stealth.Player
         public void ApplyGear(double coffeeUntil, ushort loadout)
         {
             CoffeeUntil = coffeeUntil;
-            LoadoutClass = loadout & 15;
-            LoadoutItem = loadout >> 4 & 15;
-            LoadoutReady = (loadout & 1 << 8) != 0;
+            LoadoutClass = MetaRules.UnpackPick(loadout);
+            LoadoutItem = MetaRules.UnpackPick(loadout >> 4);
+            Choosing = (loadout & 1 << 8) != 0;
         }
 
-        /// <summary>Owner: pick a class / an extra item / say ready on the start screen (the server checks it is up).</summary>
-        public void ChooseLoadout(int cls, int item, bool ready)
+        /// <summary>Owner: the look is picked — into the camp (the start screen closes, the figure walks).</summary>
+        public void FinishChoosing()
         {
-            cls = (cls % ItemCatalog.ClassTools.Length + ItemCatalog.ClassTools.Length) % ItemCatalog.ClassTools.Length;
-            item = (item % ItemCatalog.StartItems.Length + ItemCatalog.StartItems.Length) % ItemCatalog.StartItems.Length;
-            Link.SendLoadout((byte)cls, (byte)item, ready);
+            if (Choosing) Link.SendLoadout((byte)MetaRules.PackPick(LoadoutClass), (byte)MetaRules.PackPick(LoadoutItem), true);
         }
 
-        /// <summary>Server: a loadout request (only while the start screen is up).</summary>
-        public void OnLoadoutRequest(byte cls, byte item, bool ready)
+        /// <summary>
+        /// Server: a loadout request — <paramref name="done"/>: the look is picked, into the camp; a class or a start item
+        /// different from the one held: picked at its stand in the camp, if the server allows it there
+        /// (<see cref="GameManager.CampPickAllowed"/>: in reach, the building's level has it open).
+        /// </summary>
+        public void OnLoadoutRequest(byte cls, byte item, bool done)
         {
             var gm = GameManager.Instance;
-            if (gm == null || !gm.Picking) return;
-            LoadoutClass = Mathf.Clamp(cls, 0, ItemCatalog.ClassTools.Length - 1);
-            LoadoutItem = Mathf.Clamp(item, 0, ItemCatalog.StartItems.Length - 1);
-            LoadoutReady = ready;
+            if (done && Choosing)
+            {
+                Choosing = false;
+                GameManager.StandUpServer(this); // up from the seat by the campfire
+            }
+            if (gm == null) return;
+            int c = MetaRules.UnpackPick(cls), i = MetaRules.UnpackPick(item);
+            if (c != LoadoutClass && gm.CampPickAllowed(this, CampBuilding.Hr, c)) LoadoutClass = c;
+            if (i != LoadoutItem && gm.CampPickAllowed(this, CampBuilding.Storehouse, i)) LoadoutItem = i;
         }
 
-        /// <summary>Server: the start screen is over — forget "ready" for the next run (the picks stay as the default).</summary>
-        public void ClearReadyServer() => LoadoutReady = false;
+        /// <summary>Server: a player new to the camp picks their look first (<see cref="GameManager"/> places them).</summary>
+        public void BeginChoosingServer() => Choosing = true;
 
-        /// <summary>Server: the class's tool and the extra item into the backpack (the tool in the hand when it is free).</summary>
+        /// <summary>Server: the picked class's tool and start item into the backpack (the tool in the hand when it is free); nothing picked — nothing.</summary>
         public void GiveLoadoutServer()
         {
             var inv = Inventory;
             if (inv == null) return;
-            byte tool = ItemCatalog.ClassTools[Mathf.Clamp(LoadoutClass, 0, ItemCatalog.ClassTools.Length - 1)];
-            byte extra = ItemCatalog.StartItems[Mathf.Clamp(LoadoutItem, 0, ItemCatalog.StartItems.Length - 1)];
-            if (!inv.GiveToHandServer(tool, ItemCatalog.FreshColor(tool, 0))) inv.GiveServer(tool, ItemCatalog.FreshColor(tool, 0));
-            inv.GiveServer(extra, ItemCatalog.FreshColor(extra, 0));
+            if (LoadoutClass >= 0 && LoadoutClass < ItemCatalog.ClassTools.Length)
+            {
+                byte tool = ItemCatalog.ClassTools[LoadoutClass];
+                if (!inv.GiveToHandServer(tool, ItemCatalog.FreshColor(tool, 0))) inv.GiveServer(tool, ItemCatalog.FreshColor(tool, 0));
+            }
+            if (LoadoutItem >= 0 && LoadoutItem < ItemCatalog.StartItems.Length)
+            {
+                byte extra = ItemCatalog.StartItems[LoadoutItem];
+                inv.GiveServer(extra, ItemCatalog.FreshColor(extra, 0));
+            }
         }
 
         /// <summary>Server, the hand key on a medkit (heals to full, used up), a bandage (heals a little) or the instant coffee (drunk: faster for a while).</summary>
@@ -126,54 +143,14 @@ namespace Stealth.Player
             HitServer(transform.position + Vector3.down, DownCause.Self);
         }
 
-        bool m_PickingView;
-        float m_BoardingSeen = -1f, m_BoardAskedAt = -10f;
-        static readonly List<int> s_TeamSlots = new();
+        bool m_ChoosingView;
 
-        /// <summary>
-        /// Owner, the start screen's last moment (<see cref="GameManager.Boarding"/>): the figure runs by itself round the
-        /// car's nose to its seat's door (<see cref="PickingRules.BoardingTarget"/>; the row's order — the seats' order, a
-        /// moment after the one before it) and asks to get in there. False when it is not running (then the usual input).
-        /// </summary>
-        bool BoardingInput(out PlayerInputState input)
-        {
-            input = default;
-            var gm = GameManager.Instance;
-            var car = Vehicles.Car.Active;
-            if (gm == null || !gm.Picking || !gm.Boarding || car == null || SeatIndex >= 0 || Downed)
-            {
-                m_BoardingSeen = -1f;
-                return false;
-            }
-            if (m_BoardingSeen < 0f) m_BoardingSeen = Time.time;
-            s_TeamSlots.Clear();
-            foreach (var p in All) if (p.IsSpawned) s_TeamSlots.Add(PlayerLooks.SlotOf(p.ClientId));
-            int index = PickingRules.RowIndex(PlayerLooks.SlotOf(ClientId), s_TeamSlots);
-            if (Time.time - m_BoardingSeen < index * PickingRules.BoardingStagger) return true; // its turn comes a moment later
-            int seat = PickingRules.SeatOf(index, s_TeamSlots.Count, PickingRules.SeatsOf(car));
-            var door = car.ExitPoint(seat);
-            var toDoor = door - transform.position;
-            toDoor.y = 0f;
-            if (toDoor.magnitude < PickingRules.DoorReach)
-            {
-                // at the door: in (asked again if the word got lost or the seat was taken a moment ago)
-                if (Time.time - m_BoardAskedAt > 1f) { m_BoardAskedAt = Time.time; Link.SendUse(Stealth.Level.UseKind.CarSeat, seat); }
-                return true;
-            }
-            var to = PickingRules.BoardingTarget(transform.position, car.transform.position, car.transform.rotation, door) - transform.position;
-            to.y = 0f;
-            if (to.sqrMagnitude > 1e-4f)
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(to), 720f * Time.deltaTime);
-            input = new PlayerInputState { Move = Vector2.up, Sprint = true };
-            return true;
-        }
-
-        /// <summary>Owner, on the start screen: the camera stands before the row of the team and looks at it.</summary>
-        void ShowPickingView()
+        /// <summary>Owner, on the start screen: the camera stands at the campfire and looks at the figure on its seat.</summary>
+        void ShowChoosingView()
         {
             var gm = GameManager.Instance;
-            if (gm == null || !gm.PickingCamera(out var at, out var rotation)) return;
-            m_PickingView = true;
+            if (gm == null || !gm.ChoosingCamera(this, out var at, out var rotation)) return;
+            m_ChoosingView = true;
             Camera.transform.SetPositionAndRotation(at, rotation);
             Camera.fieldOfView = PickingRules.Fov; // (the motor sets the player's own again once the screen is over)
         }
@@ -183,6 +160,7 @@ namespace Stealth.Player
         {
             float scale = GearRules.SlowNow(m_LandSlow, Time.time - m_LandedAt, Gear.FallSlowSeconds);
             if (Caffeinated) scale *= Gear.CoffeeMoveScale;
+            if (m_Inventory != null && m_Inventory.Carries(ItemCatalog.Reactor)) scale *= GameManager.CampRules.PartCarrySpeed; // a reactor part is heavy
             Motor.SpeedScale = scale * AilmentSpeed;
             Rush = UI.RushRules.Strength(Caffeinated, Motor.HorizontalSpeed, Motor.WalkSpeed);
             Motor.FovBoost = Rush * UI.RushRules.FovKick;

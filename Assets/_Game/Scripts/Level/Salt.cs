@@ -25,12 +25,14 @@ namespace Stealth.Level
         // code safes: which safes take a keypad and their codes; where their notes lie
         public const int CodeSafes = 0xC0DE, CodeNotes = 0xC0D7, SafeLoot = 0x5AF1;
         // the sewer
-        public const int Sewer = 0x5E3E, SewerHall = 0x5E4A, RouteFuel = 0xF0E1, RouteLate = 0x1A7E;
+        public const int Sewer = 0x5E3E, SewerHall = 0x5E4A, Camp = 0xCA3B, CampPeople = 0xCA3C, Stalls = 0x5A11, StallDeals = 0x5A12, StallTrade = 0x5A13, StallPeople = 0x5A14, CarUnload = 0xCA60, CarLoad = 0xCA61, RouteFuel = 0xF0E1, RouteLate = 0x1A7E, RouteApart = 0x1A7F;
         // crafting: the run's recipes, what breaks at a failed combine, the blueprints and chess pieces of a house, what an unscrewed device drops
         public const int Recipes = 0xC4AF, CraftBreak = 0xC4B0, Blueprints = 0xB1E9, ChessPieces = 0xC4E5, Unscrewed = 0x5C3E;
         // the car upgrade bench: the run's recipe of every upgrade and level
         public const int CarUpgrades = 0xCA67;
         public const int Cassettes = 0xCA55;
+        // where a house's reactor part lies (the camp's reactor, M11)
+        public const int ReactorPart = 0x7EAC;
         // the danger zones of a house (per room), which traps stay in green rooms, the kind of a robot by its room's zone
         public const int DangerZones = 0xDA26, GreenTraps = 0xDA27;
         // which muddle a player wakes with in the nurse's bed

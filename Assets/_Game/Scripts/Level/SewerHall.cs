@@ -9,7 +9,7 @@ namespace Stealth.Level
     public enum HallSide { Wall, Entry, Mouth }
 
     /// <summary>The outline the hall's footprint started from (for logs and tests: the cells say what it is).</summary>
-    public enum HallForm { Box, L, T, Cross, Ragged }
+    public enum HallForm { Box, L, T, Cross, Ragged, Camp }
 
     /// <summary>One side of the hall: a wall, the way in from the sewer's tunnel, or a mouth of a tunnel leading on.</summary>
     public struct HallEdge
@@ -147,6 +147,34 @@ namespace Stealth.Level
             box.PlaceMouths(rng);
             box.Finish(rng);
             return box;
+        }
+
+        /// <summary>
+        /// The camp's hall (<see cref="MakeCamp"/>): its room's cells along and across (odd: the way in in the middle), and
+        /// the car's bay beyond the room's far wall, cells deep (one wide, in the middle).
+        /// </summary>
+        public const int CampLength = 3, CampWidth = 3, CampBay = 2;
+        /// <summary>The bay's cells: the car stands in the first, the tunnels leave the last.</summary>
+        public static readonly Vector2Int CampBayFirst = new(CampLength, 0), CampBayLast = new(CampLength + CampBay - 1, 0);
+        /// <summary>
+        /// The run's first sewer: the camp of survivors' hall (Docs/Metaprogression.md), the same shape every run — a high
+        /// room <see cref="CampLength"/> × <see cref="CampWidth"/> cells (four columns stand free round its middle cell, the
+        /// reactor's), and beyond the middle of its far wall the car's bay, <see cref="CampBay"/> cells deep: the three tunnels
+        /// leave its last cell to the left, ahead and to the right, to three different places. No tunnel comes in: the room's
+        /// way in is a plain wall, the team starts at the campfire and the car in its bay (a cordon keeps it out of the
+        /// room: <see cref="CampPlan"/>). The lamps still roll.
+        /// </summary>
+        public static SewerHall MakeCamp(System.Random rng)
+        {
+            var h = new SewerHall { Height = Heights - 1, Form = HallForm.Camp };
+            h.Fill(CampLength, CampWidth, -(CampWidth / 2));
+            for (int i = 0; i < CampBay; i++) h.Cells.Add(CampBayFirst + new Vector2Int(i, 0));
+            h.m_Mouths.Clear();
+            foreach (var way in new[] { Ways[1], Ways[0], Ways[2] }) h.m_Mouths.Add((CampBayLast, way)); // left to right as the car faces them
+            h.Mouths = h.m_Mouths.Select(m => Frame(m.cell, m.side)).ToArray();
+            for (int i = 0; i < TunnelCount; i++) h.Tunnels[i] = i;
+            h.Finish(rng);
+            return h;
         }
 
         bool TryBuild(System.Random rng)
@@ -323,7 +351,7 @@ namespace Stealth.Level
                 {
                     if (Cells.Contains(c + s)) continue;
                     int mouth = m_Mouths.FindIndex(m => m.cell == c && m.side == s);
-                    var kind = mouth >= 0 ? HallSide.Mouth : c == EntryCell && s == Back ? HallSide.Entry : HallSide.Wall;
+                    var kind = mouth >= 0 ? HallSide.Mouth : c == EntryCell && s == Back && Form != HallForm.Camp ? HallSide.Entry : HallSide.Wall; // (no tunnel comes into the camp)
                     Edges.Add(new HallEdge { Cell = c, Out = s, Kind = kind, Mouth = mouth, Frame = Frame(c, s) });
                 }
 
@@ -341,18 +369,19 @@ namespace Stealth.Level
                 if (Cells.Contains(c + new Vector2Int(0, 1))) Arches.Add(new Pose(new Vector3(CellCentre(c).x, 0f, Cell * c.y + Cell / 2f), Quaternion.Euler(0f, 90f, 0f)));
             }
 
-            // lamps on about half the plain walls, and on a few columns standing free
+            // lamps on about half the plain walls (the camp's: on all), and on a few columns standing free
             Lamps.Clear();
             var walls = Edges.Where(e => e.Kind == HallSide.Wall).ToList();
             Shuffle(walls, rng);
-            int lit = Mathf.Clamp(Mathf.RoundToInt(walls.Count * (0.35f + 0.25f * (float)rng.NextDouble())), Mathf.Min(2, walls.Count), MaxLamps);
+            int lit = Form == HallForm.Camp ? walls.Count // the camp lives here: a lamp on every plain wall
+                : Mathf.Clamp(Mathf.RoundToInt(walls.Count * (0.35f + 0.25f * (float)rng.NextDouble())), Mathf.Min(2, walls.Count), MaxLamps);
             float y = Springing[Height] - 0.3f;
             foreach (var e in walls.Take(lit))
                 Lamps.Add(new Pose(e.Frame.position + e.Frame.rotation * new Vector3(-Wall - 0.1f, y, 0f), e.Frame.rotation * Quaternion.Euler(0f, 180f, 0f)));
             foreach (var v in Columns)
             {
                 bool free = Cells.Contains(v) && Cells.Contains(v - new Vector2Int(1, 0)) && Cells.Contains(v - new Vector2Int(0, 1)) && Cells.Contains(v - new Vector2Int(1, 1));
-                if (!free || rng.NextDouble() > 0.3) continue;
+                if (!free || (rng.NextDouble() > 0.3 && Form != HallForm.Camp)) continue; // (the camp's: every free column)
                 var s = Sides[rng.Next(Sides.Length)];
                 var o = new Vector3(s.x, 0f, s.y);
                 Lamps.Add(new Pose(Corner(v) + o * (ShaftHalf + 0.1f) + Vector3.up * (Springing[Height] - 0.8f),

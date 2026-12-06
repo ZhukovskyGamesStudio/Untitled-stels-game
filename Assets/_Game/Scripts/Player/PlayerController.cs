@@ -200,6 +200,13 @@ namespace Stealth.Player
                     gm?.CheatUpgradeServer(upgrade, level);
                     break;
                 }
+                case Cheat.SetCamp:
+                {
+                    var (building, level) = CheatArgs.CampOf(arg);
+                    gm?.CheatCampServer(building, level);
+                    break;
+                }
+                case Cheat.ResetCamp: gm?.ResetCampServer(); break;
                 case Cheat.Showroom: gm?.ShowroomServer(); break;
                 case Cheat.Zoo: gm?.ZooServer(); break;
                 default:
@@ -259,7 +266,6 @@ namespace Stealth.Player
             IsServer = isServer;
             IsSpawned = true;
             All.Add(this);
-            if (isServer) LoadoutClass = PlayerLooks.DefaultClass(PlayerLooks.SlotOf(clientId)); // until picked on the start screen
             ApplyColor();
             name = $"Player_{clientId}";
             VisualStyles.Dress(gameObject);
@@ -382,17 +388,16 @@ namespace Stealth.Player
             UnityEngine.Profiling.Profiler.BeginSample("PC.BenchUpgrades");
             UpdateBench(menu);
             UpdateUpgrades(menu);
+            UpdateCamp(menu);
             UnityEngine.Profiling.Profiler.EndSample();
-            if (AtUpgrades) cracking = true; // at the car upgrade bench: the mouse picks, nobody walks
+            if (AtUpgrades || AtCamp != null) cracking = true; // at the car upgrade bench: the mouse picks, nobody walks
             CursorMode = !menu && !Downed && !cracking && // in the hatch too: the stash and the sell area are in reach
                           (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench);
-            // the run's start screen: the team stands in a row, the mouse picks a class and an item, nobody walks
-            bool pickingNow = GameManager.Instance != null && GameManager.Instance.Picking;
-            bool boarding = pickingNow && GameManager.Instance.Boarding; // everyone ready: the figure runs to the car by itself
-            if (pickingNow) cracking = true;
-            // the run is over: the mouse is free for the sheet's button «new run»
+            // the start screen (just joined the camp): the figure stands on its spot, the mouse picks the look, it does not walk
+            if (Choosing) cracking = true;
+            // the run is over: the mouse is free for the sheet's button «to the camp»
             bool runOver = GameManager.Instance != null && GameManager.Instance.Phase == RunPhase.Failed;
-            bool freeCursor = menu || CursorMode || (pickingNow && !boarding) || AtUpgrades || runOver;
+            bool freeCursor = menu || CursorMode || Choosing || AtUpgrades || AtCamp != null || runOver;
             Cursor.lockState = freeCursor ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = freeCursor;
 
@@ -404,7 +409,7 @@ namespace Stealth.Player
             Motor.InHatch = InHatch;
             UpdateLadder(input, Time.deltaTime);
             UpdatePassThrough();
-            Motor.Seated = SeatIndex >= 0 || Climbing; // on the ladder: the view turns, the ladder moves the body
+            Motor.Seated = SeatIndex >= 0 || Climbing || Choosing; // on the ladder: the view turns, the ladder moves the body; picking the look: on the seat by the fire
             UnityEngine.Profiling.Profiler.BeginSample("PC.GearCrafted");
             HoldLook();
             UpdateGearMotion();
@@ -412,7 +417,6 @@ namespace Stealth.Player
             UnityEngine.Profiling.Profiler.EndSample();
             // carried by a robot or held in a place: the body stays there (the view still turns)
             if (HoldCaptive()) input = new PlayerInputState { Look = input.Look };
-            else if (BoardingInput(out var run)) Motor.Tick(run, !Downed, Downed, Head, Camera, Time.deltaTime);
             else if (CrackingSafe != null && !menu && !Downed) // at a safe's dial: crouched before it, still (the mouse turns the dial)
                 Motor.Tick(new PlayerInputState { CrouchHeld = true }, true, false, Head, Camera, Time.deltaTime);
             else
@@ -640,19 +644,19 @@ namespace Stealth.Player
             if (!IsOwner) { HoldRemoteSeat(); return; }
             if (Camera == null) return;
             if (!ReferenceEquals(UsingTerminal, null) && UsingTerminal == null) StopTerminal(); // the house went away
-            bool picking = GameManager.Instance != null && GameManager.Instance.Picking;
+            bool choosing = Choosing;
             if (UsingTerminal != null) ShowTerminalView();
-            else if (picking) ShowPickingView();
+            else if (choosing) ShowChoosingView();
             else
             {
-                if (m_PickingView) { m_PickingView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
+                if (m_ChoosingView) { m_ChoosingView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
                 UpdateWatching();
                 bool carried = Watching == null && Captive == CaptiveKind.Carried && Captor != null;
                 if (carried) ShowCarriedView();
                 else if (m_CarriedView) { m_CarriedView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
             }
-            // through a teammate's eyes the body lying on the floor is seen like anyone's; on the start screen the team stands in a row
-            ShowOwnBody(Watching != null || picking);
+            // through a teammate's eyes the body lying on the floor is seen like anyone's; on the start screen the figure stands on its spot
+            ShowOwnBody(Watching != null || choosing);
             if (Watching == null) PublishView(); // (watching, the camera is someone else's: the last own view stays)
         }
 

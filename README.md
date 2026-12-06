@@ -2,7 +2,7 @@
 
 Кооперативный стелс-рогалик. Дизайн-документ: https://claude.ai/artifact/GdaGu25vZ1ezVUmZ8KWFap
 
-Unity 6000.6.0f1, URP, Netcode for GameObjects 2.13, Steamworks.NET (AppID 480 / Spacewar для разработки).
+Unity 7000.0.0a22 (Unity 7), URP, Netcode for GameObjects 3.2, Steamworks.NET (AppID 480 / Spacewar для разработки).
 
 ## Как запустить
 

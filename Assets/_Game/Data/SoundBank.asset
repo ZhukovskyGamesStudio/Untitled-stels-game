@@ -62,6 +62,7 @@ MonoBehaviour:
   Banner: {fileID: 8300000, guid: 084905ee69760df45b282a3a35937103, type: 3}
   RunFailed: {fileID: 8300000, guid: be777c814d1a7fc498e032072323c1dd, type: 3}
   LevelDone: {fileID: 8300000, guid: 37d9783c267735b42a7d642dfbfab3fa, type: 3}
+  CampLevel: {fileID: 8300000, guid: 415ce7ab75f63154cb414368d2d5768a, type: 3}
   Ping: {fileID: 8300000, guid: 065cf3a7aa83fe2439814b556c23630a, type: 3}
   Mark: {fileID: 8300000, guid: 214d953501978894092e26ad20145784, type: 3}
   Suspicious: {fileID: 8300000, guid: e227c2cf7f6bda246a65acafd139225c, type: 3}
@@ -146,6 +147,43 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 1cf4b79a3c775db44a227f75554cc5ca, type: 3}
   - {fileID: 8300000, guid: 5aeb027dc96857b45844b7a675480ba1, type: 3}
   - {fileID: 8300000, guid: eba03882ff1fcaf47838fac197b7979e, type: 3}
+  ChiefVoice:
+  - {fileID: 8300000, guid: e5a94e4468f7d084e93a439e1fe5101a, type: 3}
+  - {fileID: 8300000, guid: c6a096d288e96f24481c5dd6cb3b0d84, type: 3}
+  - {fileID: 8300000, guid: 2ea54ead3a91cdd4c99e3ad3c2791449, type: 3}
+  - {fileID: 8300000, guid: f5224286b01331f4bb3cbd034c8d0133, type: 3}
+  - {fileID: 8300000, guid: 6dd4c1be4fd598c4d9b8dedf69e4094a, type: 3}
+  - {fileID: 8300000, guid: 3770ce33d14c42e468b2e8b523bbd81a, type: 3}
+  - {fileID: 8300000, guid: a45fc6dfcfcb36f4fb20e8ecaccac008, type: 3}
+  - {fileID: 8300000, guid: a648324dc10b8a9449b7f884a97eb124, type: 3}
+  - {fileID: 8300000, guid: ade1cd0a3affe1c419f1eceb250deb7e, type: 3}
+  - {fileID: 8300000, guid: f7ae88fc72c32bc4f8a530a783ddbbba, type: 3}
+  - {fileID: 8300000, guid: 09a2037dd804f924891858b7efac4aa1, type: 3}
+  - {fileID: 8300000, guid: 7444df84f8863064b9094ba93742d42e, type: 3}
+  - {fileID: 8300000, guid: dd4fdb69cf22a2742bdaf980c9e2ae36, type: 3}
+  - {fileID: 8300000, guid: e2b764868a664cb4cb2be2a0b4e00c15, type: 3}
+  - {fileID: 8300000, guid: 5557ef100cafd72478cd4e005b78b01d, type: 3}
+  - {fileID: 8300000, guid: e24eddb476a6b034395d530faaaf30ef, type: 3}
+  - {fileID: 8300000, guid: 53172695b66d99b4b9342a8802cb61ee, type: 3}
+  - {fileID: 8300000, guid: 6cb9364db03ec6c42804b4382eb39a0c, type: 3}
+  - {fileID: 8300000, guid: 2c9dfd2fa64f3c54da7ec2488e70f30b, type: 3}
+  - {fileID: 8300000, guid: 04125a4e2ab52d24e8d9f258cf300762, type: 3}
+  - {fileID: 8300000, guid: 13e9909bbafec9e4fb5b9a5e8784cd61, type: 3}
+  - {fileID: 8300000, guid: 4dc3f061e3e254f4583834afbd8a1c2e, type: 3}
+  - {fileID: 8300000, guid: 8bf40878a50ab7d4389c074e39d5b5a9, type: 3}
+  - {fileID: 8300000, guid: 0770882f29d5f9843a5d23d26d6d3395, type: 3}
+  - {fileID: 8300000, guid: 56ca26c3b8b564948927e00d5ebfa34a, type: 3}
+  - {fileID: 8300000, guid: da2eee4af019be74685c46b9ea783161, type: 3}
+  - {fileID: 8300000, guid: eeb2589f2a127504fb92088632cfa73d, type: 3}
+  - {fileID: 8300000, guid: 0f91214049f45954d91f6bce2f0ec977, type: 3}
+  - {fileID: 8300000, guid: d53cdf7164bb1ce47889bcd62f178591, type: 3}
+  - {fileID: 8300000, guid: 88a835e3ffd0c2a40bc5b7a55cdd8a24, type: 3}
+  - {fileID: 8300000, guid: 4a1c57be72952e549a33b4bbccf8d55d, type: 3}
+  - {fileID: 8300000, guid: 58bce108df042934cb0c35fa31d3ca30, type: 3}
+  - {fileID: 8300000, guid: 53ffc08cea0faaa4da5af5989d6ea4b8, type: 3}
+  - {fileID: 8300000, guid: b080045327b71d94eae65e82c0c73be6, type: 3}
+  - {fileID: 8300000, guid: f6fd9d1bc616d7f44b0455134d831976, type: 3}
+  - {fileID: 8300000, guid: 693bfd5c9458ac141833043772ae14b8, type: 3}
   LaserHum: {fileID: 8300000, guid: 89ddd27c7f992754995d390ca1a046d6, type: 3}
   DoorSlide: {fileID: 8300000, guid: 1dbcc96609a097841a1e66cd37289d15, type: 3}
   Alarm: {fileID: 8300000, guid: 267f9d79fe8010e47b0ffa4ab4a22afc, type: 3}

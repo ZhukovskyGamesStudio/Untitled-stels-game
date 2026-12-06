@@ -40,9 +40,6 @@ namespace Stealth.Player
 
         public static Department DepartmentOf(int slot) => (Department)(((slot % Slots) + Slots) % Slots);
 
-        /// <summary>The class a slot starts with before it picks one (gameplay only: the class gives the main tool, not a look).</summary>
-        public static int DefaultClass(int slot) => ((slot % Slots) + Slots) % Slots;
-
         public static Color TeamColor(int slot) => TeamColors[((slot % Slots) + Slots) % Slots];
 
         /// <summary>The colour of a part of the player model (by the part's name), or false to keep the material's own.</summary>

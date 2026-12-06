@@ -206,7 +206,7 @@ namespace Stealth.Player
             HoldTheWheel();
             HoldTheLadder();
             m_Rig.Wrapped = Downed && Captive == CaptiveKind.Cocoon;
-            m_Rig.Pose(speed, Crouching, Downed, IsOwner ? Motor.Pitch : LookPitch, SeatIndex >= 0, Pose, m_ClimbSpeed, holding || (inside && torch), ShownLookYaw);
+            m_Rig.Pose(speed, Crouching, Downed, IsOwner ? Motor.Pitch : LookPitch, SeatIndex >= 0 || Choosing, Pose, m_ClimbSpeed, holding || (inside && torch), ShownLookYaw);
         }
 
         /// <summary>
@@ -515,6 +515,9 @@ namespace Stealth.Player
                 Model.SetPositionAndRotation(car.Seats[seat].position - Vector3.up * ModelUnderSeat, car.transform.rotation);
                 Model.localScale = Vector3.one;
             }
+            // on the seat by the campfire while picking the look: the player stands on the seat's top, the sitting body
+            // under it as in the car (its hips on the seat)
+            else if (Choosing && Model != null) Model.localPosition = Vector3.down * (ModelUnderSeat + m_ModelSink);
             if (m_Rig != null && Model != null) m_Rig.transform.localPosition = Model.localPosition;
         }
 

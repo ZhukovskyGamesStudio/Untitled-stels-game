@@ -1,5 +1,4 @@
 using Stealth.Game;
-using Stealth.Items;
 using Stealth.Player;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,21 +6,18 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// The run's start screen (prefab UI/HUD, outside its content): while <see cref="GameManager.Picking"/> the team stands
-    /// in a small half-circle before the car (<see cref="PickingRules"/>), a column under each figure shows their class and extra item;
-    /// the local player changes theirs with the arrows under their own figure (or ←/→ and ↑/↓), picks which of their saved
-    /// characters they come as (the look row of their own card) and says ready (button, Space or Enter). Everything is pre-built in the prefab; this only places, fills and wires it.
+    /// The camp's start screen (prefab UI/HUD, outside its content): while the local player is <see cref="PlayerController.Choosing"/>
+    /// (just joined the camp) they sit on their seat by the campfire (<see cref="PickingRules"/>), pick which of their saved
+    /// characters they come as (the arrows on their card, or ←/→) and go into the camp (the button, Space or Enter). Teammates
+    /// choosing at the same moment stand on their spots with a card of their own; nobody waits for anybody. Everything is
+    /// pre-built in the prefab; this only places, fills and wires it.
     /// </summary>
     public class StartScreen : MonoBehaviour
     {
         public GameObject Root;
         public RectTransform Canvas;
         public StartSlotView[] Slots;
-        public Button ReadyButton;
-        public Text ReadyButtonLabel;
-        public Text Waiting;
-        [Tooltip("The items' pictures (Data/ItemVisuals Icons).")]
-        public ItemVisuals Visuals;
+        public Button DoneButton;
 
         bool m_Wired;
 
@@ -31,58 +27,37 @@ namespace Stealth.UI
             m_Wired = true;
             foreach (var slot in Slots)
             {
-                slot.ClassPrev.onClick.AddListener(() => Change(-1, 0));
-                slot.ClassNext.onClick.AddListener(() => Change(1, 0));
-                slot.ItemPrev.onClick.AddListener(() => Change(0, -1));
-                slot.ItemNext.onClick.AddListener(() => Change(0, 1));
                 if (slot.LookPrev != null) slot.LookPrev.onClick.AddListener(() => ChangeLook(-1));
                 if (slot.LookNext != null) slot.LookNext.onClick.AddListener(() => ChangeLook(1));
             }
-            if (ReadyButton != null) ReadyButton.onClick.AddListener(ToggleReady);
+            if (DoneButton != null) DoneButton.onClick.AddListener(Done);
         }
 
-        static void Change(int cls, int item)
-        {
-            var me = PlayerController.Local;
-            if (me == null || me.LoadoutReady) return;
-            me.ChooseLoadout(me.LoadoutClass + cls, me.LoadoutItem + item, false);
-            Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
-        }
-
-        /// <summary>The previous / next saved character (the figure in the row changes at once, for everyone).</summary>
+        /// <summary>The previous / next saved character (the figure changes at once, for everyone).</summary>
         static void ChangeLook(int by)
         {
             var me = PlayerController.Local;
-            if (me == null || me.LoadoutReady) return;
+            if (me == null || !me.Choosing) return;
             s_CharactersAt = -1f;
             if (me.StepOwnCharacter(by)) Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
         }
 
-        static void ToggleReady()
-        {
-            var me = PlayerController.Local;
-            if (me == null) return;
-            me.ChooseLoadout(me.LoadoutClass, me.LoadoutItem, !me.LoadoutReady);
-        }
+        static void Done() => PlayerController.Local?.FinishChoosing();
 
         void Update()
         {
-            var gm = GameManager.Instance;
             var me = PlayerController.Local;
-            bool on = gm != null && me != null && gm.Picking && !gm.Boarding && !GameMenu.IsOpen; // (the team runs to the car: just the picture)
+            bool on = GameManager.Instance != null && me != null && me.Choosing && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;
             Wire();
-            Keys(me);
+            Keys();
             var cam = me.Camera;
             var size = Canvas.rect.size;
-            int ready = 0, count = 0;
             foreach (var slot in Slots) Ui.Show(slot, false);
             foreach (var p in PlayerController.All)
             {
-                if (!p.IsSpawned) continue;
-                count++;
-                if (p.LoadoutReady) ready++;
+                if (!p.IsSpawned || !p.Choosing) continue;
                 int s = PlayerLooks.SlotOf(p.ClientId);
                 if (s < 0 || s >= Slots.Length) continue;
                 var view = Slots[s];
@@ -98,34 +73,21 @@ namespace Stealth.UI
                 }
                 Fill(view, p, p == me);
             }
-            Ui.Set(Waiting, Loc.F("start.waiting", ready, count), UiPalette.Ink);
-            if (ReadyButtonLabel != null) ReadyButtonLabel.text = Loc.T(me.LoadoutReady ? "start.not_ready" : "start.ready");
         }
 
-        void Fill(StartSlotView v, PlayerController p, bool mine)
+        static void Fill(StartSlotView v, PlayerController p, bool mine)
         {
-            byte tool = ItemCatalog.ClassTools[Mathf.Clamp(p.LoadoutClass, 0, ItemCatalog.ClassTools.Length - 1)];
-            byte extra = ItemCatalog.StartItems[Mathf.Clamp(p.LoadoutItem, 0, ItemCatalog.StartItems.Length - 1)];
             var team = PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.ClientId));
             Ui.Set(v.Name, p.Nick, UiPalette.InkOf(team));
-            Ui.Set(v.ClassName, Loc.T(ClassKey(p.LoadoutClass)), UiPalette.Ink);
-            Ui.Set(v.ItemName, ItemCatalog.Describe(extra, ItemCatalog.FreshColor(extra, 0)), UiPalette.InkSoft);
-            Picture(v.ClassIcon, tool);
-            Picture(v.ItemIcon, extra);
-            bool arrows = mine && !p.LoadoutReady;
-            Ui.Show(v.ClassPrev, arrows);
-            Ui.Show(v.ClassNext, arrows);
-            Ui.Show(v.ItemPrev, arrows);
-            Ui.Show(v.ItemNext, arrows);
             // the look: only on the local player's own card (the characters' names are their own, not on the wire)
             bool look = mine && v.LookName != null;
             Ui.Show(v.LookName, look);
             if (look) Ui.Set(v.LookName, CharacterName(), UiPalette.Pen);
-            bool lookArrows = arrows && look && s_Characters > 1;
-            Ui.Show(v.LookPrev, lookArrows);
-            Ui.Show(v.LookNext, lookArrows);
-            if (v.ReadyMark != null) v.ReadyMark.color = p.LoadoutReady ? UiPalette.MarkGreen : UiPalette.PaperShade;
-            Ui.Set(v.ReadyLabel, Loc.T(p.LoadoutReady ? "start.is_ready" : "start.choosing"), p.LoadoutReady ? UiPalette.Good : UiPalette.InkFaint);
+            bool arrows = look && s_Characters > 1;
+            Ui.Show(v.LookPrev, arrows);
+            Ui.Show(v.LookNext, arrows);
+            Ui.Show(v.Status, !mine);
+            if (!mine) Ui.Set(v.Status, Loc.T("start.choosing"), UiPalette.InkFaint);
         }
 
         static int s_Characters;
@@ -147,27 +109,14 @@ namespace Stealth.UI
             return s_CharacterName;
         }
 
-        /// <summary>The table key of a class's name (<c>start.class.&lt;n&gt;</c>).</summary>
-        static string ClassKey(int cls) => "start.class." + cls;
-
-        void Picture(Image image, byte shape)
-        {
-            if (image == null) return;
-            var sprite = Visuals != null && Visuals.Icons != null && shape < Visuals.Icons.Length ? Visuals.Icons[shape] : null;
-            Ui.Show(image, sprite != null);
-            if (sprite != null && image.sprite != sprite) image.sprite = sprite;
-        }
-
-        /// <summary>The keys: ←/→ the class, ↑/↓ the item, Space or Enter — ready (the character: its arrows only).</summary>
-        static void Keys(PlayerController me)
+        /// <summary>The keys: ←/→ the character, Space or Enter — into the camp.</summary>
+        static void Keys()
         {
             var k = UnityEngine.InputSystem.Keyboard.current;
             if (k == null) return;
-            if (k.leftArrowKey.wasPressedThisFrame) Change(-1, 0);
-            if (k.rightArrowKey.wasPressedThisFrame) Change(1, 0);
-            if (k.upArrowKey.wasPressedThisFrame) Change(0, -1);
-            if (k.downArrowKey.wasPressedThisFrame) Change(0, 1);
-            if (k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame) ToggleReady();
+            if (k.leftArrowKey.wasPressedThisFrame) ChangeLook(-1);
+            if (k.rightArrowKey.wasPressedThisFrame) ChangeLook(1);
+            if (k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame) Done();
         }
     }
 }

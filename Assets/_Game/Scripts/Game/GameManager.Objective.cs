@@ -185,6 +185,7 @@ namespace Stealth.Game
             SetStage(OpenKeys.Stage(JobStage.CageFound), true);
             m_Opened.Add(OpenKeys.CageOpen(prop));
             OpenedVersion++;
+            Camp.PersonRescued();
             var cage = Interactable.All.FirstOrDefault(i => i.Kind == UseKind.Cage && i.Index == prop);
             var at = cage != null ? cage.transform.position + cage.transform.forward * (HouseFeatures.CageSize / 2f + 0.5f) : l.Props[prop].Position;
             byte color = (byte)Mathf.Clamp(Objectives.HostageRewardColor, 0, ItemCatalog.Colors.Length - 1);

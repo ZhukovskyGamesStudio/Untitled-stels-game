@@ -471,6 +471,8 @@ namespace Stealth.EditorTools
             ["tape"] = new[] { ("Body", new Color(0.5f, 0.52f, 0.54f), 0.5f, false), ("Accent", new Color(0.62f, 0.45f, 0.27f), 0.2f, false) },
             ["mouse"] = new[] { ("Body", new Color(0.7f, 0.71f, 0.73f), 0.55f, false), ("Accent", new Color(0.08f, 0.08f, 0.09f), 0.5f, false),
                 ("Trim", new Color(0.12f, 0.12f, 0.13f), 0.2f, false), ("TrimSteel", new Color(0.7f, 0.72f, 0.75f), 0.75f, false) },
+            ["reactor"] = new[] { ("Body", new Color(0.62f, 0.64f, 0.66f), 0.7f, false), ("Accent", new Color(0.8f, 0.6f, 0.25f), 0.65f, false),
+                ("Trim", new Color(0.08f, 0.08f, 0.09f), 0.4f, false), ("Eye", new Color(0.25f, 0.9f, 1f), 0.6f, true) }, // camp.py reactor_item: steel, brass cage, the core glows
             ["stethoscope"] = new[] { ("Body", new Color(0.42f, 0.06f, 0.1f), 0.6f, false), ("Accent", new Color(0.75f, 0.77f, 0.8f), 0.85f, false),
                 ("Trim", new Color(0.06f, 0.06f, 0.065f), 0.4f, false) },
             ["matches"] = new[] { ("Body", new Color(0.9f, 0.7f, 0.15f), 0.4f, false), ("Accent", new Color(0.85f, 0.68f, 0.42f), 0.3f, false), ("Trim", new Color(0.75f, 0.1f, 0.08f), 0.5f, false) },

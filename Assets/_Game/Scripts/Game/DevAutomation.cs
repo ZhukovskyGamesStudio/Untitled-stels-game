@@ -41,7 +41,8 @@ namespace Stealth.Game
             m_Scenarios["move"] = MoveScenario;
             RegisterExtraScenarios();
             // Silent from the very first frame (the developer keeps working while autotests run).
-            if (Arg("-autotest") != null) DevFlags.SkipPicking = true; // the autopilot does not pick a class
+            if (Arg("-autotest") != null) DevFlags.SkipPicking = true; // the autopilot does not pick a look
+            if (Arg("-autotest") != null) DevFlags.CampFile = ""; // the autopilot's runs never touch the player's camp
             // (-mysettings: with the developer's own saved settings — texture size, smoothing — as they play; 2026-11-30, the
             // spikes seen only in hand play. Nothing is saved over them all the same: scenarios change settings in place)
             if (Arg("-autotest") != null && Arg("-mysettings") != null)
@@ -85,7 +86,7 @@ namespace Stealth.Game
             if (float.TryParse(Arg("-shadowbudget"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float budget)) DevFlags.ShadowBudget = budget; // (perf and look scenarios compare the lamps' shadow budgets)
             m_Name = Arg("-autotest");
             // Scenarios start right in a house; the sewer scenario starts a run the normal way, in the sewer.
-            DevFlags.StartInHouse = m_Name != null && m_Name != "sewer";
+            DevFlags.StartInHouse = m_Name != null && m_Name != "sewer" && m_Name != "camp";
             if (m_Name != null)
             {
                 m_ShotDir = Arg("-shotdir") ?? Path.Combine(Application.persistentDataPath, "shots");

@@ -2,8 +2,8 @@
 head, the sculpted mass under the cards and the cards with the strand texture cut out by alpha, lit (EEVEE) — from the
 front, three quarters, the side, the back, above, and two close-ups.
 
-Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/human_hairdo.py -- <out.png> <who> <style|beard> [fine] [beret]
-`beret`: the style as it is under the beret, and the beret on it.
+Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/human_hairdo.py -- <out.png> <who> <style|beard> [fine] [beret|beanie|cap]
+`beret` (any hat of human.HATS): the style as it is under that hat, and the hat on it.
 """
 import os
 import sys
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT, WHO, STYLE = os.path.abspath(argv[0]), argv[1], argv[2]
 FINE = "fine" in argv
-BERET = "beret" in argv
+HAT = next((a for a in argv[3:] if a in ("beret", "beanie", "cap")), None)
 sys.argv = sys.argv[:1]
 import human  # noqa: E402
 from human import H, HEAD_S  # noqa: E402
@@ -29,9 +29,9 @@ hd = human.sculpt("head", lambda p: sdf.smax(c.head_f(p), 1.48 - p[..., 2], 0.00
 rgb, gloss = human.paint_head(H(sdf.points_of(hd)), c.person)
 rgb = np.clip(rgb * skin[None, :], 0, 1)
 build.paint(hd, rgb, gloss)
-pieces = human.item_beard(c, []) if STYLE == "beard" else human.item_stubble(c, []) if STYLE == "stubble" else human.item_hair(STYLE)(c, [STYLE] + (["beret"] if BERET else []))
-if BERET:
-    pieces += human.item_beret(c, [STYLE, "beret"])
+pieces = human.item_beard(c, []) if STYLE == "beard" else human.item_stubble(c, []) if STYLE == "stubble" else human.item_hair(STYLE)(c, [STYLE] + ([HAT] if HAT else []))
+if HAT:
+    pieces += human.ITEM_MAKERS[HAT](c, [STYLE, HAT])
 if WHO in human.BROWS:
     pieces.append(human.brow_pieces(c, hd)[human.BROWS.index(WHO)])     # the person's own brows, of hairs
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")

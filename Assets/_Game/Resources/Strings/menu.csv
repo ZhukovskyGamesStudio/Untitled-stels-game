@@ -166,6 +166,11 @@ look.i_red_sneakers,красные кеды,red sneakers
 look.i_headphones,наушники,headphones
 look.i_torch,фонарь,head torch
 look.i_beret,берет,beret
+look.i_beanie,шапка,beanie
+look.i_cap,кепка,cap
 look.i_glasses,есть,yes
 look.i_stubble,щетина,stubble
 look.i_beard,борода,beard
+menu.camp_reset,Сбросить лагерь,Reset the camp
+menu.camp_reset_sure,"Точно? Всё построенное пропадёт","Sure? Everything built will be gone"
+menu.camp_reset_done,Лагерь сброшен,Camp reset

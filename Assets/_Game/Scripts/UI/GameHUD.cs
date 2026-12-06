@@ -143,6 +143,11 @@ namespace Stealth.UI
         public RectTransform TaskRows;
         public TaskRowView TaskRowPrefab;
         UiPool<TaskRowView> m_TaskRows;
+        [Tooltip("The camp chief's errand on a note of its own under the tasks (hidden when there is none).")]
+        public GameObject ErrandNote;
+        public TaskRowView ErrandRow;
+        int m_ErrandShown = -1, m_ErrandShownTarget, m_ErrandDone = -1;
+        float m_NewsUntil = -1f;
         [Tooltip("The roster card top right (hidden while playing alone).")]
         public RectTransform TeamList;
         public TeamRowView TeamRowPrefab;
@@ -151,8 +156,8 @@ namespace Stealth.UI
         public Text BannerLabel;
         public GameObject RunOver;
         public Text RunOverTotal;
-        [Tooltip("The button 'new run' on the run-over sheet (any player starts the next run; the cursor is free while the run is over).")]
-        public Button RunOverNewRun;
+        [Tooltip("The button 'back to camp' on the run-over sheet (any player takes the team back to the camp for a new run; the cursor is free while the run is over).")]
+        public Button RunOverToCamp;
 
         [Header("Map and callouts")]
         [Tooltip("The whole building's map on the screen, north-up — only for the test hook (a map terminal shows its floors on its monitors: TerminalScreens).")]
@@ -201,7 +206,7 @@ namespace Stealth.UI
             m_TaskRows = new UiPool<TaskRowView>(TaskRowPrefab, TaskRows);
             m_Callouts = new UiPool<CalloutMarkerView>(CalloutPrefab, CalloutLayer);
             m_HintRows = new UiPool<HintView>(HintPrefab, HintStack);
-            if (RunOverNewRun != null) RunOverNewRun.onClick.AddListener(() => GameManager.Instance?.RequestRestart());
+            if (RunOverToCamp != null) RunOverToCamp.onClick.AddListener(() => GameManager.Instance?.RequestRestart());
             // the tablet's screen lives in the world (on the tablet in the hand), not under the HUD's overlay canvas
             if (TabletScreen != null)
             {
@@ -246,7 +251,7 @@ namespace Stealth.UI
             m_Banners.Update(now);
             m_Gain.Observe(gm.Collected, now);
             bool driveScene = gm.DriveUntil > 0; // the drive on to the next house speaks for itself
-            bool hideHud = driveScene || gm.Picking; // (the start screen has its own)
+            bool hideHud = driveScene || me != null && me.Choosing; // (the start screen has its own)
             if (ContentGroup != null) ContentGroup.alpha = Mathf.MoveTowards(ContentGroup.alpha, hideHud ? 0f : 1f, Time.deltaTime * 2.5f);
             UnityEngine.Profiling.Profiler.BeginSample("HUD.ContextHints");
             var context = BuildContext(gm, me);
@@ -371,7 +376,8 @@ namespace Stealth.UI
             if (TopLeftColumn == null) return;
             if (float.IsNaN(m_TopLeftX)) m_TopLeftX = TopLeftColumn.anchoredPosition.x; // (where the builder put it: out)
             bool open = TabPanelRules.Open(Controls.Held(GameAction.Hands) || DevFlags.ForceHandsMode, GameMenu.IsOpen || CheatPanel.IsOpen,
-                gm.Picking, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed, me != null && me.UseTarget is Stealth.Vehicles.CarHopper);
+                me != null && me.Choosing, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed, me != null && me.UseTarget is Stealth.Vehicles.CarHopper,
+                Time.unscaledTime < m_NewsUntil || gm.InCamp); // (in the camp the cards stay out: its name, the chief's errand)
             m_TopLeftShown = TabPanelRules.Step(m_TopLeftShown, open, Time.unscaledDeltaTime);
             float hidden = -(TopLeftColumn.rect.width + 24f); // past the edge, the zone tab and the shadows too
             var p = TopLeftColumn.anchoredPosition;
@@ -949,7 +955,8 @@ namespace Stealth.UI
             if (gm.Level.Index < 0)
             {
                 // the start of the run: the car comes with a full tank and the first drive costs nothing — no quota yet
-                if (HouseLabel.text != Loc.T("hud.sewer")) HouseLabel.text = Loc.T("hud.sewer");
+                string where = Loc.T(gm.InCamp ? "hud.camp" : "hud.sewer");
+                if (HouseLabel.text != where) HouseLabel.text = where;
                 m_TitleKey = int.MinValue; // (the house title is written again when it comes back)
                 Ui.Show(QuotaLabel, false);
                 QuotaBar.Set(1f, UiPalette.MarkGreen);
@@ -1024,6 +1031,7 @@ namespace Stealth.UI
         /// </summary>
         void ShowObjective(GameManager gm)
         {
+            ShowErrand(gm);
             if (ObjectiveNote == null) return;
             var l = ActiveLevel.Layout;
             bool sewer = InTheSewer(gm);
@@ -1040,6 +1048,29 @@ namespace Stealth.UI
                 Ui.Set(row.Label, line, done ? UiPalette.InkFaint : UiPalette.Pen);
             }
             m_TaskRows.End();
+        }
+
+        /// <summary>
+        /// The camp chief's errand on its note under the tasks, wherever the team is, until it is done; given or done, the
+        /// cards come out by themselves for a moment (done: the line ticked, then gone).
+        /// </summary>
+        void ShowErrand(GameManager gm)
+        {
+            if (ErrandNote == null || ErrandRow == null) return;
+            if (gm.Errand != m_ErrandShown)
+            {
+                if (gm.Errand >= 0) (m_ErrandDone, m_ErrandShown, m_ErrandShownTarget) = (-1, gm.Errand, gm.ErrandTarget);
+                else (m_ErrandDone, m_ErrandShown) = (m_ErrandShown, -1); // (its target stays for the ticked line)
+                m_NewsUntil = Time.unscaledTime + TabPanelRules.NewsSeconds;
+            }
+            bool flash = gm.Errand < 0 && m_ErrandDone >= 0 && Time.unscaledTime < m_NewsUntil;
+            int building = gm.Errand >= 0 ? gm.Errand : flash ? m_ErrandDone : -1;
+            string line = building < 0 ? null
+                : ObjectiveRules.Errand(building, gm.Camp.Count((CampBuilding)building), gm.Errand >= 0 ? gm.ErrandTarget : m_ErrandShownTarget);
+            Ui.Show(ErrandNote, line != null);
+            if (line == null) return;
+            Ui.Show(ErrandRow.Tick, flash);
+            Ui.Set(ErrandRow.Label, line, flash ? UiPalette.InkFaint : UiPalette.Pen);
         }
 
         /// <summary>

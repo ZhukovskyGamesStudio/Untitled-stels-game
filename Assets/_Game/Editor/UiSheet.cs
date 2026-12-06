@@ -237,6 +237,12 @@ namespace Stealth.EditorTools
                 row.Label.text = line;
                 row.Label.color = done ? UiPalette.InkFaint : UiPalette.Pen;
             }
+            if (hud.ErrandNote != null)
+            {
+                On(hud.ErrandNote);
+                On(hud.ErrandRow.Tick, false);
+                hud.ErrandRow.Label.text = "Исследовать район 0/1";
+            }
             On(hud.TeamList);
             foreach (var (nick, slot, hp, state) in new[] { ("Саша", 1, 2, ""), ("Лёша", 2, 1, ""), ("Петя", 3, 0, "лежит") })
             {
@@ -495,26 +501,23 @@ namespace Stealth.EditorTools
             On(hud.Content, false);
             var view = go.GetComponentInChildren<StartScreen>(true);
             On(view.Root);
-            var players = new[] { ("Жора", 0, true, false), ("Саша", 1, false, true), ("Лёша", 2, false, false) };
+            var players = new[] { ("Жора", 0, true), ("Саша", 1, false) };
             for (int i = 0; i < view.Slots.Length; i++)
             {
                 var v = view.Slots[i];
                 On(v, i < players.Length);
                 if (i >= players.Length) continue;
-                var (nick, slot, mine, ready) = players[i];
+                var (nick, slot, mine) = players[i];
                 v.Rect.anchoredPosition = new Vector2(400 + i * 240, 330);
                 v.Name.text = nick;
                 v.Name.color = UiPalette.InkOf(Stealth.Player.PlayerLooks.TeamColor(slot));
-                v.ClassName.text = new[] { "Электрик", "Слесарь", "Связист" }[i];
-                v.ItemName.text = new[] { "Фонарик", "Кофе", "Бинт" }[i];
-                v.ClassIcon.sprite = ItemIcon(ItemCatalog.ClassTools[i % ItemCatalog.ClassTools.Length]);
-                v.ItemIcon.sprite = ItemIcon(ItemCatalog.StartItems[i % ItemCatalog.StartItems.Length]);
-                foreach (var b in new[] { v.ClassPrev, v.ClassNext, v.ItemPrev, v.ItemNext }) On(b, mine);
-                v.ReadyMark.color = ready ? UiPalette.MarkGreen : UiPalette.PaperShade;
-                v.ReadyLabel.text = ready ? "Готов" : "Выбирает";
-                v.ReadyLabel.color = ready ? UiPalette.Good : UiPalette.InkFaint;
+                On(v.LookName, mine);
+                On(v.LookPrev, mine);
+                On(v.LookNext, mine);
+                v.LookName.text = "Ночная смена";
+                On(v.Status, !mine);
+                v.Status.text = "выбирает…";
             }
-            view.Waiting.text = "Готовы 1 из 3";
             return new List<GameObject> { go };
         }
 

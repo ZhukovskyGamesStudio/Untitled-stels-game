@@ -30,6 +30,13 @@ namespace Stealth.Audio
         /// <summary>Volume of a camera's beeping while it notices someone.</summary>
         public const float CameraBeepVolume = 0.5f;
 
+        /// <summary>
+        /// The camp's chime (a building grew): in the camp, when the board has more «new» stickers than a moment ago — on
+        /// coming (back) into the camp with something new, or when a level rises while there (on a client the host's camp
+        /// arriving a moment late counts as that too). Nothing new, or out of the camp: silence.
+        /// </summary>
+        public static bool CampChime(bool wasInCamp, bool inCamp, int lastNew, int nowNew) => inCamp && nowNew > (wasInCamp ? lastNew : 0);
+
         /// <summary>Menu music outside a game; in a game — exploring, or the chase track while in danger and a bit after.</summary>
         public static MusicTrack ChooseMusic(bool inGame, float secondsSinceDanger, float chaseHold, bool levelMusic = true) =>
             !inGame ? MusicTrack.Menu : !levelMusic ? MusicTrack.None : secondsSinceDanger <= chaseHold ? MusicTrack.Chase : MusicTrack.Explore;

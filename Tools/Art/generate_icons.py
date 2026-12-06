@@ -1,4 +1,4 @@
-"""HUD icons: the reticle's interaction glyphs, hint/button glyphs (info, question, tired_arms, combine), robot and device markers (robot_<kind>), the noise speaker, the visibility eye, hearts, key caps and mouse buttons.
+"""HUD icons: the reticle's interaction glyphs, hint/button glyphs (info, question, tired_arms, combine), the camp chief's exclaim, robot and device markers (robot_<kind>), the noise speaker, the visibility eye, hearts, key caps and mouse buttons.
 
     python Tools/Art/generate_icons.py                  # everything
     python Tools/Art/generate_icons.py --only robot_    # only the icons whose name starts with the prefix
@@ -264,6 +264,13 @@ def question(g):
     end = (cx + rc * math.cos(math.radians(45)), cy + rc * math.sin(math.radians(45)))
     g.line([end, (0.505, 0.56), (0.50, 0.65)], w)
     g.ellipse((0.42, 0.75, 0.58, 0.91))
+
+
+def exclaim(g):
+    """A bold exclamation mark: a stem narrowing to its foot and a round dot (the camp chief's «I have something for you»)."""
+    g.poly([(0.36, 0.08), (0.64, 0.08), (0.57, 0.66), (0.43, 0.66)])
+    g.ellipse((0.36, 0.06, 0.64, 0.16))               # the stem's round top
+    g.ellipse((0.385, 0.74, 0.615, 0.97))
 
 
 def tired_arms(g):
@@ -1088,6 +1095,7 @@ def main(only=None):
     jobs.append(("keycap", keycap))
     for name, draw in {"info": info, "question": question, "tired_arms": tired_arms, "combine": combine}.items():
         jobs.append((name, lambda n=name, d=draw: make(n, d)))
+    jobs.append(("exclaim", lambda: make("exclaim", exclaim, size=128)))
     jobs.append(("stairs_up", lambda: make("stairs_up", stairs_up)))
     jobs.append(("stairs_down", lambda: make("stairs_down", stairs_down)))
     jobs.append(("arrow_left", lambda: make("arrow_left", arrow_left)))

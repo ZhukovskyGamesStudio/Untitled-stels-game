@@ -503,6 +503,7 @@ SHAPES = {
     "cassette": [(0, 0)],                                         # a cassette for the car's radio
     "mouse": [(0, 0)],                                            # wired office mouse
     "stethoscope": [(0, 0), (0, 1)],                              # stethoscope (1 x 2)
+    "reactor": [(x, y) for y in range(4) for x in range(4)],       # a reactor part (4 x 4)
 }
 
 

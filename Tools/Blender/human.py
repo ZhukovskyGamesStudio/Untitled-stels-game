@@ -251,6 +251,7 @@ ITEMS = {
     "messy": ("hair", None), "crop": ("hair", None), "bob": ("hair", None), "buzz": ("hair", None), "bun": ("hair", None),
     "beard": ("beard", None), "stubble": ("beard", None),
     "headphones": ("head", None), "torch": ("head", None), "beret": ("head", None),
+    "beanie": ("head", None), "cap": ("head", None),             # (the camp's people wear them most: CampResidentRules)
     "glasses": ("eyes", None),
 }
 # what each person wears out of the box (the game's HumanOutfits config says the same; the game can swap any of it)
@@ -488,13 +489,14 @@ def item_hair(style):
     def make(c, worn):
         hair_f = lambda p: face.hair(H(p), c.f, style) * HEAD_S
         press = None
-        if "beret" in worn:
+        hat = next((h for h in HATS if h in worn), None)
+        if hat is not None:
             # A beret does not cut hair away, it presses it: the whole style is grown as on a bare head, then every card
             # under the beret is pushed down to the scalp under its lining, and comes out from under the band as the
             # style goes on — thicker the further below the band. (Cut away where the beret is, only the hair rooted
             # below the band was left: a fringe, the sides and the back grow from under the hat — the hair "vanished",
             # a bare forehead and a few sticks.)
-            below = lambda p: -(((H(p) - np.array((0.0, 0.010, 0.100))) @ sdf.rot_x(-0.11))[..., 2] + 0.026) * HEAD_S   # metres under the band's lower edge
+            below, solid = HATS[hat]                                             # metres under the band's lower edge; the hat
 
             def press(x):
                 d = below(x)
@@ -504,7 +506,7 @@ def item_hair(style):
                 squeezed = room * (1.0 - np.exp(-np.maximum(h, 0.0) / room))
                 x = x - g * np.maximum(h - np.maximum(squeezed, 0.0004), 0.0)[..., None]
                 for _ in range(4):                                                   # and out of the crown slouching down over the band
-                    s = beret_solid(x, c)
+                    s = solid(x, c)
                     g, h = cards._grad(c.head_f, x)
                     move = np.where(d > 0.0, np.clip(0.0010 - s, 0.0, 0.004), 0.0)
                     x = x - g * np.minimum(move, np.maximum(h - 0.0004, 0.0))[..., None]
@@ -828,6 +830,87 @@ def item_beret(c, worn):
     return [Piece("beret", "Outfit", "outfit", br, 900, ["head"])]
 
 
+def _hat_line(front, back):
+    """A hat's lower edge as a height of the head's frame: `front` over the forehead, `back` at the nape (in between it
+    runs straight past the ears). Returns metres under that edge (positive below it)."""
+    def below(p):
+        q = H(p)
+        z = front + (back - front) * np.clip((q[..., 1] + 0.10) / 0.20, 0.0, 1.0)
+        return -(q[..., 2] - z) * HEAD_S
+    return below
+
+
+BEANIE_BELOW = _hat_line(0.054, 0.014)      # down to two fingers over the brows, just over the tops of the ears, low at the nape
+CAP_BELOW = _hat_line(0.064, 0.030)         # a cap sits higher: at the hairline in front, over the occiput at the back
+
+
+def beanie_solid(p, c):
+    """A knitted beanie as a solid: the knit hugging the head 5 mm out above its edge, a folded cuff twice as thick round
+    the bottom, and a little slack gathered at the back of the crown (a pot hugging the skull read as a swim cap)."""
+    q = H(p)
+    inner = skull_of(c)(p) - BERET_IN                                                 # (over the skull: wrapped round the ears' tops it bulged there)
+    above = -BEANIE_BELOW(p)
+    knit = smax(inner - 0.0055, -above, 0.002)
+    cuff = smax(smax(inner - 0.0098, -above, 0.002), above - 0.036, 0.003)
+    slack = smax(ell(q, (0.0, 0.030, 0.104), (0.068, 0.068, 0.040)) * HEAD_S, -above - 0.03, 0.01)   # (round: wide, it was a pot)
+    return smin(smin(knit, cuff, 0.003), slack, 0.018)
+
+
+def item_beanie(c, worn):
+    inner = lambda p: c.head_f(p) - BERET_IN
+    bn = sculpt("beanie", lambda p: smax(beanie_solid(p, c), -inner(p), 0.003), (-0.14, -0.15, 1.64), (0.14, 0.16, 1.86), 0.0015)
+    pts = sdf.points_of(bn)
+    q = H(pts)
+    rib = 0.5 + 0.5 * np.cos(np.arctan2(q[:, 0], q[:, 1]) * 64)                       # the knit's ribs, round the head
+    cuff = -BEANIE_BELOW(pts) < 0.036
+    shade = (0.82 + 0.18 * rib) * np.where(cuff, 0.92, 1.0) * (0.94 + 0.12 * build.noise(pts, 300))
+    build.paint(bn, np.array((0.17, 0.18, 0.17)) * shade[:, None], 0.08)
+    fit("beanie", bn, inner, lambda q: -BEANIE_BELOW(q) > 0.04)
+    return [Piece("beanie", "Outfit", "outfit", bn, 1000, ["head"])]
+
+
+def _visor(c):
+    """Where a cap's visor starts (the forehead at the band's height, the body's space) and its frame."""
+    z = HEAD_C[2] + 0.068 * HEAD_S
+    return probe(c.head_f, (0, -0.25, z), (0, 1, 0))
+
+
+def cap_solid(p, c):
+    """A baseball cap as a solid: six-panel crown 4 mm out over the head above its edge, a firmer band round the bottom,
+    a curved visor out of the front (tipped down 12°, bent down at its sides), a button on top."""
+    inner = c.head_f(p) - BERET_IN
+    above = -CAP_BELOW(p)
+    crown = smax(inner - 0.0040, -above, 0.0015)
+    band = smax(smax(inner - 0.0056, -above, 0.0015), above - 0.011, 0.002)
+    d = smin(crown, band, 0.002)
+    F = _visor(c)
+    v = (np.asarray(p, float) - F) @ sdf.rot_x(0.21)                                  # x across, y back (−: out in front), z up
+    u = -v[..., 1]                                                                    # out in front of the forehead
+    w = v[..., 2] + 0.0008 + 2.6 * v[..., 0] ** 2                                     # the bill bent down to its sides
+    rim = np.hypot(v[..., 0] / 0.094, np.maximum(u + 0.012, 0.0) / 0.074) - 1.0
+    visor = smax(smax(rim * 0.07, np.abs(w) - 0.0023, 0.001), -(u + 0.012), 0.002)
+    d = smin(d, visor, 0.003)
+    top = probe(c.head_f, (0, 0.01, 2.0), (0, 0, -1))
+    return np.minimum(d, cone(p, top + (0, 0, 0.0035), top + (0, 0, 0.0085), 0.0058, 0.0050))
+
+
+def item_cap(c, worn):
+    inner = lambda p: c.head_f(p) - BERET_IN
+    cp = sculpt("cap", lambda p: smax(cap_solid(p, c), -inner(p), 0.003), (-0.14, -0.23, 1.66), (0.14, 0.15, 1.88), 0.0013)
+    pts = sdf.points_of(cp)
+    q = H(pts)
+    F = _visor(c)
+    a = np.arctan2(q[:, 0], q[:, 1])
+    seam = np.abs(((a / (np.pi / 3.0)) % 1.0) - 0.5) > 0.488                        # six panels' seams
+    visor = pts[:, 1] < F[1] - 0.004
+    col = np.array((0.36, 0.34, 0.25)) * (0.9 + 0.2 * build.noise(pts, 250))[:, None]   # faded olive
+    col[seam & ~visor] *= 0.6
+    col[visor] *= 0.88
+    build.paint(cp, col, 0.15)
+    fit("cap", cp, inner, lambda q: (-CAP_BELOW(q) > 0.03) & (q[:, 1] > F[1] + 0.01))
+    return [Piece("cap", "Outfit", "outfit", cp, 1100, ["head"])]
+
+
 def item_glasses(c, worn):
     # round glasses standing in front of the eyes, clear of the brows, the cheeks and the nose's sides, the bridge
     # over the nose, pads on its sides, the temples along the head over the ears and hooked behind them
@@ -904,6 +987,7 @@ ITEM_MAKERS = {
     **{n: item_feet(o) for n, (s, o) in ITEMS.items() if s == "feet"},
     **{n: item_hair(n) for n, (s, o) in ITEMS.items() if s == "hair"},
     "beard": item_beard, "stubble": item_stubble, "headphones": item_headphones, "torch": item_torch, "beret": item_beret, "glasses": item_glasses,
+    "beanie": item_beanie, "cap": item_cap,
 }
 
 
@@ -920,6 +1004,14 @@ def beret_solid(p, c):
     crown = ell(q, (0.010, 0.016, 0.010), (0.118, 0.122, 0.034)) * HEAD_S
     d = smin(cap, crown, 0.024)
     return smin(d, cone(q, (0.008, 0.014, 0.040), (0.009, 0.014, 0.052), 0.0045, 0.0035) * HEAD_S, 0.004)   # the stalk
+
+
+# the hats hair goes under (item_hair presses it: "<hair>@<hat>"): the metres under each one's lower edge, and its solid
+HATS = {
+    "beret": (lambda p: -(((H(p) - np.array((0.0, 0.010, 0.100))) @ sdf.rot_x(-0.11))[..., 2] + 0.026) * HEAD_S, beret_solid),
+    "beanie": (BEANIE_BELOW, beanie_solid),
+    "cap": (CAP_BELOW, cap_solid),
+}
 
 
 def along_path(p, pts):

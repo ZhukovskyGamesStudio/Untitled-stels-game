@@ -126,7 +126,7 @@ namespace Stealth.Player
             new[] { "hoodie", "shirt", "vest", "jumper" },
             new[] { "jeans", "slacks", "cargo", "wide" },
             new[] { "sneakers", "flats", "boots", "red_sneakers" },
-            new[] { "", "headphones", "torch", "beret" },
+            new[] { "", "headphones", "torch", "beret", "beanie", "cap" },
             new[] { "", "glasses" },
             new[] { "", "stubble", "beard" },
         };
