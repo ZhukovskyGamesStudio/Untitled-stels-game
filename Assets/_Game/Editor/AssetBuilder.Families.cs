@@ -259,6 +259,25 @@ namespace Stealth.EditorTools
             WallPaint("Paint_Sage", "8C9882", 1f);
             WallPaint("Paint_Slate", "7F8D9A", 1f);
             WallPaint("Real_CeilingTiles", "B9B6AE", 0.6f, true);
+            // the house looks' own walls, floors and ceilings on the scanned surfaces too (2K, normal and mask maps): they were
+            // plain 512 px pictures without relief (BuildKitMaterials) — at any texture size the hospital's walls were blurred
+            // blotches and its floors and ceilings flat (play of P46, 2026-12-05)
+            WallPaint("Clinic_Wall", "D6EBE6", 1.1f);
+            WallPaint("Clinic_WardWall", "F2E6D1", 1.1f);
+            WallPaint("Theatre_Wall", "E6F5ED", 1.3f);
+            Finish("Clinic_Guard", "vinyl", "99B5C7", KitPart.Wall, 1.2f);
+            Finish("Clinic_Floor", "vinyl", "CCD6DB", KitPart.Floor, 1.2f);
+            Finish("Theatre_Floor", "vinyl", "8CB3A6", KitPart.Floor, 1.2f);
+            Finish("Clinic_Ceiling", "acoustic", "F2F2ED", KitPart.Ceiling);
+            Finish("Shop_Wall", "block_painted", "DBDDD9", KitPart.Wall);
+            Finish("Shop_WallLower", "block_painted", "525E70", KitPart.Wall, 1.2f);
+            WallPaint("Home_KitchenWall", "E6E0C2", 1f);
+            WallPaint("Home_StairWall", "E6E6DB", 0.9f);
+            WallPaint("Home_StairLower", "52807A", 1.4f);
+            WallPaint("Home_Ceiling", "F0EDE6", 0.6f, true);
+            foreach (var n in new[] { "Clinic_Wall", "Clinic_WardWall", "Theatre_Wall", "Clinic_Guard", "Clinic_Floor", "Theatre_Floor", "Clinic_Ceiling",
+                                      "Shop_Wall", "Shop_WallLower", "Home_KitchenWall", "Home_StairWall", "Home_StairLower", "Home_Ceiling" })
+                s_Kit[n] = AssetDatabase.LoadAssetAtPath<Material>($"{KitMaterialsDir}/{n}.mat");
             void Made(string name, string surface, string hex)
             {
                 var m = LitAsset($"{KitMaterialsDir}/{name}.mat");

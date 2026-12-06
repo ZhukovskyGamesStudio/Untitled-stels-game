@@ -164,6 +164,7 @@ namespace Stealth.Level
                     m_Entries.Clear();
                 }
                 m_Frame++;
+                GeometryUtility.CalculateFrustumPlanes(cameraData.camera, s_CameraPlanes);
                 int version = ShadowCache.Version;
                 int count = 0;
                 var visible = lightData.visibleLights;
@@ -187,7 +188,15 @@ namespace Stealth.Level
                     var key = (light, (int)sliceToFace[g], res);
                     var lightPos = (Vector3)vl.localToWorldMatrix.GetColumn(3);
                     bool known = m_Entries.TryGetValue(key, out var e);
-                    bool stale = known && ShadowCache.StaleSince(e.Version, lightPos, vl.range);
+                    // (a face no pixel of this camera can read — its pyramid out to the lamp's range wholly outside the
+                    // camera's view — is neither merged nor drawn this frame: a pixel reads only the face its direction from
+                    // the lamp falls in. Its tile keeps its version — a stale one is drawn when it is next seen — and its place)
+                    if (!ShadowCache.FaceSeen(slice.viewMatrix, slice.projectionMatrix, lightPos, vl.range, s_CameraPlanes))
+                    {
+                        if (known) { e.Used = m_Frame; m_Entries[key] = e; }
+                        continue;
+                    }
+                    bool stale = known && ShadowCache.CheckStale(ref e.Version, lightPos, vl.range);
                     bool moved = known && !stale && (!Same(e.View, slice.viewMatrix) || !Same(e.Proj, slice.projectionMatrix));
                     bool draw = !known || stale || moved;
                     if (Debug.isDebugBuild && draw) FrameEvents.Add(!known ? "cache new" : stale ? "cache stale" : "cache moved");
@@ -266,6 +275,8 @@ namespace Stealth.Level
                 return true;
             }
 
+            static readonly Plane[] s_CameraPlanes = new Plane[6];
+
             static bool Same(Matrix4x4 a, Matrix4x4 b)
             {
                 for (int i = 0; i < 16; i++)
@@ -277,12 +288,18 @@ namespace Stealth.Level
             static readonly Plane[] s_Planes = new Plane[6];
 
             static int s_Draws;
+            static readonly List<int> s_InReach = new();
+            static Vector3 s_ReachAt;
+            static float s_Reach = -1f;
+            static int s_Pass, s_ReachVersion = -1;
 
             static void Execute(PassData d, UnsafeGraphContext ctx)
             {
                 s_Draws = 0;
+                s_Pass++; // (the reach list is good within this pass only: casters come and go between passes)
                 var cmd = CommandBufferHelpers.GetNativeCommandBuffer(ctx.cmd);
                 var casters = ShadowCache.Casters;
+                var bounds = ShadowCache.CasterBounds;
                 // (viewports into render textures are not flipped on any device: a RenderDoc capture showed the slice at
                 // offset y 0 drawn with the device viewport y 0 — the slice's and the tile's pixels are counted alike)
                 const bool flip = false;
@@ -313,11 +330,21 @@ namespace Stealth.Level
                     // scenario "spikes", 2026-12-04. The planes are exact: the slice's projection is the plain GL-style one URP
                     // itself hands to SetViewProjectionMatrices, its fov guard band included; punctual shadows are not clamped)
                     GeometryUtility.CalculateFrustumPlanes(w.Proj * w.View, s_Planes);
-                    foreach (var r in casters)
+                    // (the casters in the lamp's reach, by the bounds they were put in with: found once for the lamp's
+                    // faces in a row, not for each face — and without asking thousands of renderers for their bounds)
+                    if (at != s_ReachAt || reach != s_Reach || s_ReachVersion != s_Pass)
                     {
-                        if (r == null || !r.enabled) continue;
-                        var bounds = r.bounds;
-                        if (bounds.SqrDistance(at) > reach * reach || !GeometryUtility.TestPlanesAABB(s_Planes, bounds)) continue;
+                        s_ReachAt = at;
+                        s_Reach = reach;
+                        s_ReachVersion = s_Pass;
+                        s_InReach.Clear();
+                        for (int c = 0; c < bounds.Count; c++)
+                            if (bounds[c].SqrDistance(at) <= reach * reach) s_InReach.Add(c);
+                    }
+                    foreach (int c in s_InReach)
+                    {
+                        var r = casters[c];
+                        if (r == null || !r.enabled || !GeometryUtility.TestPlanesAABB(s_Planes, bounds[c])) continue;
                         if (!r.gameObject.activeInHierarchy || !r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
                         // (each submesh with its own material's caster pass: a door or a drawer at rest has several)
                         r.GetSharedMaterials(s_Materials);

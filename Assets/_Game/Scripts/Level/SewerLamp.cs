@@ -28,13 +28,37 @@ namespace Stealth.Level
         public static (float intensity, float range) HaloFor(float beamIntensity, float beamRange) =>
             (beamIntensity * HaloShare, Mathf.Min(HaloReach, beamRange * 0.5f));
 
-        /// <summary>This lamp's colour and brightness (and its beam's reach, if given): the halo follows.</summary>
+        static MaterialPropertyBlock s_Glow;
+        static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor"), BaseColor = Shader.PropertyToID("_BaseColor");
+
+        /// <summary>
+        /// The glowing bulb takes the light's colour (its own emission's brightness kept): a green or cold lamp used to shine
+        /// out of a white bulb (play of P47, 2026-12-05).
+        /// </summary>
+        void TintBulbs(Color color)
+        {
+            s_Glow ??= new MaterialPropertyBlock();
+            foreach (var r in GetComponentsInChildren<Renderer>())
+            {
+                var m = r.sharedMaterial;
+                if (m == null || !m.IsKeywordEnabled("_EMISSION") || !m.HasProperty(EmissionColor)) continue;
+                var glow = m.GetColor(EmissionColor);
+                float level = Mathf.Max(glow.r, glow.g, glow.b);
+                s_Glow.Clear();
+                s_Glow.SetColor(EmissionColor, color * level);
+                if (m.HasProperty(BaseColor)) s_Glow.SetColor(BaseColor, Color.Lerp(m.GetColor(BaseColor), color, 0.6f));
+                r.SetPropertyBlock(s_Glow);
+            }
+        }
+
+        /// <summary>This lamp's colour and brightness (and its beam's reach, if given): the halo and the bulb follow.</summary>
         public void Set(Color color, float intensity, float range = -1f)
         {
             if (Beam == null) return;
             if (range > 0f) Beam.range = range;
             Beam.color = color;
             Beam.intensity = intensity;
+            TintBulbs(color);
             if (Halo == null) return;
             var (haloIntensity, haloRange) = HaloFor(intensity, Beam.range);
             Halo.color = color;

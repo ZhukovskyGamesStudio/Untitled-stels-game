@@ -504,6 +504,7 @@ namespace Stealth.EditorTools
         {
             var m = LitAsset($"{KitMaterialsDir}/{name}.mat");
             SetSurface(m, "wallpaint", Hex(hex));
+            m.SetFloat("_Finish", 0f); // (a kit material made before by Mat/KitWear has it on: world-space wear at another scale)
             m.SetFloat("_Smoothness", sheen);
             m.SetFloat("_WearTile", 1.7f);
             m.SetFloat("_WallBand", 1f);

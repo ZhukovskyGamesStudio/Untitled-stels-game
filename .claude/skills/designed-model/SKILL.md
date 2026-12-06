@@ -125,7 +125,7 @@ description: The method for creating or improving a model in USG so it reads as 
 
 - До сборки снять старую: `TAG=before`; после — `TAG=ours`. Редактор должен быть закрыт; запуск с графикой, без `-quit`:
   `ONLY=Fridge,Stove "$UNITY" -batchmode -projectPath . -executeMethod Stealth.EditorTools.LookDev.Batch -logFile Logs/lookdev.log`
-  (`$UNITY` — путь к Unity 6000.6.0f1, как у `Tools/dev.sh`; `ONLY` — имена **префабов** из `Prefabs/Props`, `StyleKit/Things`,
+  (`$UNITY` — путь к Unity 7000.0.0a22, как у `Tools/dev.sh`; `ONLY` — имена **префабов** из `Prefabs/Props`, `StyleKit/Things`,
   `StyleKit/Scanned`, `Items`; `SIZE` 1536 по умолчанию: рёбра судить на крупном кадре, не на 512), потом
   `python Tools/Art/lookdev_sheet.py --compare before ours` → `Logs/lookdev/sheets/compare_before_ours.jpg`.
   Редактор после прогона пересохраняет `ProjectSettings/QualitySettings.asset`: если до прогона файл был чистый (`git status`),

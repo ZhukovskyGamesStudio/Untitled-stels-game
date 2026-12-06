@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Stealth.Configs;
 using Stealth.Game;
 using Stealth.Player;
@@ -51,6 +52,35 @@ namespace Stealth.Enemies
         public const float SteerLimit = 80f;
         /// <summary>The head's yaw now, degrees from the middle.</summary>
         public float CurrentYaw => m_Yaw;
+
+        List<MountWall> m_Mount;
+
+        /// <summary>
+        /// The walls it hangs by (found once, server: the faces of walls within <see cref="MountReach"/> round it, looking
+        /// into its room). Nothing seen through them counts: rays past a corner camera slipped through its own corner, and it
+        /// saw into the next room (play of P46, 2026-12-05). A doorway further along the same wall line still lets it see.
+        /// </summary>
+        List<MountWall> MountWalls()
+        {
+            if (m_Mount != null) return m_Mount;
+            m_Mount = new List<MountWall>();
+            var from = transform.position;
+            for (int k = 0; k < 8; k++)
+            {
+                var dir = Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward;
+                if (!Physics.Raycast(from, dir, out var hit, MountReach, Perception.SightMask, QueryTriggerInteraction.Ignore)) continue;
+                if (hit.collider.GetComponentInParent<Level.SoundBlocker>() is not { } wall || wall.Material != Level.SoundMaterial.Wall) continue;
+                var size = hit.collider.bounds.size;
+                if (Mathf.Max(size.x, size.z) < 1f) continue; // (a wall, not a door's trim beside it: its side would cut the room)
+                var n = new Vector3(hit.normal.x, 0f, hit.normal.z);
+                if (n.sqrMagnitude < 0.5f) continue;
+                m_Mount.Add(new MountWall(new Plane(n.normalized, hit.point), hit.collider.bounds));
+            }
+            return m_Mount;
+        }
+
+        /// <summary>How far from its spot a wall counts as one it hangs by, metres (it hangs 0.45 m in from both walls of its corner).</summary>
+        const float MountReach = 0.8f;
 
         float m_PreviewYaw, m_PreviewUntil;
         object m_SteeredBy;
@@ -110,6 +140,7 @@ namespace Stealth.Enemies
             {
                 IIntruder target = p;
                 if (target.IsDown || p.AtTerminal >= 0) continue; // the one watching the cameras is not on them
+                if (SensorMath.BehindAny(eye, target.Position + Vector3.up * 0.9f, MountWalls())) continue;
                 if (!Perception.Look(eye, Pivot.forward, target, Profile.ViewDistance, Profile.ViewAngle, vision, out var g)) continue;
                 // Fully visible and moving at mid range in a lit room: about DetectTime / 0.7 seconds to detect.
                 float rate = SensorMath.VisionFactor(g, -1f, vision) / Mathf.Max(Profile.DetectTime, 0.05f);

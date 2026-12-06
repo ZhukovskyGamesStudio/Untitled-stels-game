@@ -43,7 +43,7 @@ namespace Stealth.Audio
         MusicTrack m_Track;
         float m_LastDanger = float.NegativeInfinity;
 
-        int m_LastCollected = -1, m_LastLevel = -1;
+        int m_LastLevel = -1;
         RunPhase m_LastPhase = RunPhase.Playing;
         float m_BannerMuteUntil;
         bool m_WasCursor;
@@ -166,7 +166,6 @@ namespace Stealth.Audio
             if (!inGame)
             {
                 m_Detectors.Clear();
-                m_LastCollected = -1;
                 m_LastLevel = -1;
                 return;
             }
@@ -234,8 +233,8 @@ namespace Stealth.Audio
 
         void UpdateRun(GameManager gm)
         {
-            if (m_LastCollected >= 0 && gm.Collected > m_LastCollected) Sfx.Ui(Bank.Sell, 1f, Sfx.Group.Items);
-            m_LastCollected = gm.Collected;
+            // (fuel taken: CarShredder's 3D gulp at its mouth, piece by piece — no till rung in every ear across the house,
+            // play of P46, 2026-12-05)
             if (m_LastLevel >= 0 && gm.Level.Index > m_LastLevel) { Sfx.Ui(Bank.LevelDone); m_BannerMuteUntil = Time.time + 1f; }
             if (m_LastLevel >= 0 && gm.Level.Index == 0 && m_LastLevel > 0) m_BannerMuteUntil = Time.time + 1f; // new run
             m_LastLevel = gm.Level.Index;
@@ -398,7 +397,7 @@ namespace Stealth.Audio
                     if (!float.IsInfinity(interval) && Time.time >= w.NextStep && speed < 15f)
                     {
                         w.NextStep = Time.time + interval;
-                        Sfx.At(Bank.RobotStep, pos, 0.6f, Sfx.Group.Robots, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(0.9f, 1.1f));
+                        PlayStep(r.Kind, pos, 0.9f, 1.1f);
                     }
                 }
             }
@@ -412,12 +411,16 @@ namespace Stealth.Audio
             if (d == null || !m_InHouse || !m_Detectors.TryGetValue(d, out var w)) return;
             if (w.FootFrame == Time.frameCount) return;
             w.FootFrame = Time.frameCount;
-            var (clip, volume) = d.Kind switch
-            {
-                RobotKind.Spider => (Bank.SpiderStep, 0.35f),
-                _ => (Bank.RobotStep, 0.6f),
-            };
-            Sfx.At(clip != null ? clip : Bank.RobotStep, foot, volume, Sfx.Group.Robots, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(0.92f, 1.08f));
+            PlayStep(d.Kind, foot, 0.92f, 1.08f);
+        }
+
+        /// <summary>One step of a robot of this kind: its own takes (AudioRules.StepOf), the common robot step if it has none.</summary>
+        void PlayStep(RobotKind kind, Vector3 at, float pitchLow, float pitchHigh)
+        {
+            var step = AudioRules.StepOf(kind);
+            var clip = SoundBank.Any(Bank.RobotSteps(step));
+            if (clip == null) { clip = Bank.RobotStep; step = RobotStepSound.Walker; }
+            Sfx.At(clip, at, AudioRules.StepVolume(step), Sfx.Group.Robots, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(pitchLow, pitchHigh));
         }
 
         /// <summary>A camera that is noticing someone beeps faster and faster until it raises the alarm.</summary>

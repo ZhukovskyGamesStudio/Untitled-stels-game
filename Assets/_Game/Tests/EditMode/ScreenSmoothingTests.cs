@@ -26,6 +26,65 @@ namespace Stealth.Tests
             Assert.IsTrue(SmoothingRules.FinalPass(Smoothing.TaaFxaa, true));
         }
 
+        /// <summary>
+        /// DLSS and FSR 2 (2026-12-04) run in place of URP's TAA: the camera stays temporal (they need its sub-pixel shake),
+        /// nothing is drawn over their picture, and a choice this machine cannot run (DLSS without an RTX card) runs as TAA.
+        /// </summary>
+        [Test]
+        public void AnUpscalerReplacesTheTemporalFilterAndFallsBackToItWhereItCannotRun()
+        {
+            foreach (var choice in new[] { Smoothing.DlssQuality, Smoothing.DlssBalanced, Smoothing.Dlaa, Smoothing.Fsr2Quality })
+            {
+                Assert.AreNotEqual(UpscalerKind.None, SmoothingRules.Upscaler(choice), $"{choice}");
+                Assert.IsNotNull(SmoothingRules.UpscalerMode(choice), $"{choice}");
+                Assert.AreEqual(CameraSmoothing.Temporal, SmoothingRules.Camera(choice, true), $"{choice}");
+                Assert.IsFalse(SmoothingRules.FinalPass(choice, true), $"{choice}: nothing over the upscaled picture");
+                Assert.IsTrue(SmoothingRules.TextBeforePost(choice), $"{choice}: world text drawn at the upscaler's size, not after it");
+                Assert.AreEqual(choice, SmoothingRules.Effective(choice, true, true), $"{choice}");
+                Assert.AreEqual(Smoothing.Taa, SmoothingRules.Effective(choice, false, false), $"{choice}: not on this machine");
+            }
+            foreach (var choice in new[] { Smoothing.Off, Smoothing.Fxaa, Smoothing.Smaa, Smoothing.Taa, Smoothing.TaaFxaa })
+            {
+                Assert.AreEqual(UpscalerKind.None, SmoothingRules.Upscaler(choice), $"{choice}");
+                Assert.AreEqual(choice, SmoothingRules.Effective(choice, false, false), $"{choice}");
+                Assert.IsFalse(SmoothingRules.TextBeforePost(choice), $"{choice}: world text after post-processing, untouched by it");
+            }
+            Assert.AreEqual(Smoothing.Fsr2Quality, SmoothingRules.Effective(Smoothing.Fsr2Quality, false, true), "FSR 2 runs on any card");
+            Assert.AreEqual(Smoothing.Taa, SmoothingRules.Effective(Smoothing.Dlaa, false, true));
+        }
+
+        [Test]
+        public void TheMenuSkipsTheUpscalersThisMachineHasNot()
+        {
+            var seen = SmoothingRules.Choices(dlss: false, fsr2: true);
+            Assert.IsFalse(seen.Contains(Smoothing.DlssQuality) || seen.Contains(Smoothing.DlssBalanced) || seen.Contains(Smoothing.Dlaa));
+            Assert.IsTrue(seen.Contains(Smoothing.Fsr2Quality));
+            CollectionAssert.AreEqual(new[] { Smoothing.Off, Smoothing.Fxaa, Smoothing.Smaa, Smoothing.Taa, Smoothing.TaaFxaa }, SmoothingRules.Choices(false, false), "no upscaler: the five of URP, in order");
+        }
+
+        /// <summary>
+        /// Depth priming (2026-12-04, scenario "gpu": ~0.8 ms of the card's ~7.5 ms at 1440p): the colour pass shades only the
+        /// pixels the depth-normals prepass left in front, so it never shades a pixel twice. Every opaque shader of the game
+        /// must then have a depth pass (Stealth/Surface, Skin, Hair, Shade, URP's own); a see-through material leaves the
+        /// prepass, which priming does not touch (it is drawn after it).
+        /// </summary>
+        [Test]
+        public void TheRendererPrimesDepth()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRendererData>("Assets/Settings/PC_Renderer.asset");
+            Assert.IsNotNull(data);
+            Assert.AreEqual(UnityEngine.Rendering.Universal.DepthPrimingMode.Forced, data.depthPrimingMode);
+            foreach (var name in new[] { "Stealth/Surface", "Stealth/Skin", "Stealth/Hair", "Stealth/Shade", "Hidden/Stealth/BoneTint" })
+            {
+                var shader = Shader.Find(name);
+                if (shader == null) continue;
+                bool depth = false;
+                for (int i = 0; i < shader.passCount; i++)
+                    depth |= shader.FindPassTagValue(i, new UnityEngine.Rendering.ShaderTagId("LightMode")).name is "DepthNormals" or "DepthNormalsOnly";
+                Assert.IsTrue(depth, $"{name}: no depth-normals pass — with depth priming it would not be drawn");
+            }
+        }
+
         [Test]
         public void AStyleThatDrawsItsLinesAfterTheBlendFallsBackToTheOldPair()
         {
@@ -37,13 +96,11 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheChoiceCyclesThroughEveryModeAndASavedNumberIsAlwaysAMode()
+        public void TheListHoldsEveryModeAndASavedNumberIsAlwaysAMode()
         {
-            var seen = new System.Collections.Generic.HashSet<Smoothing>();
-            var s = Smoothing.Off;
-            for (int i = 0; i < SmoothingRules.Count; i++) { seen.Add(s); s = SmoothingRules.Next(s); }
-            Assert.AreEqual(SmoothingRules.Count, seen.Count);
-            Assert.AreEqual(Smoothing.Off, s, "back where it started");
+            var seen = SmoothingRules.Choices();
+            Assert.AreEqual(SmoothingRules.Count, seen.Count, "every mode listed once");
+            Assert.AreEqual(SmoothingRules.Count, new System.Collections.Generic.HashSet<Smoothing>(seen).Count);
             Assert.AreEqual(System.Enum.GetValues(typeof(Smoothing)).Length, SmoothingRules.Count);
             Assert.AreEqual(SmoothingRules.Default, SmoothingRules.Clamp(-3));
             Assert.AreEqual(SmoothingRules.Default, SmoothingRules.Clamp(99));
@@ -97,28 +154,6 @@ namespace Stealth.Tests
             }
         }
     
-        [Test]
-        public void LightingAndTexturesAreSetApartAndBothStartNew()
-        {
-            bool lighting = GameSettings.NewLighting, textures = GameSettings.NewTextures;
-            try
-            {
-                GameSettings.NewLighting = GameSettings.NewTextures = false;
-                GameSettings.ResetToDefaults();
-                Assert.IsTrue(GameSettings.NewLighting, "the reworked light is the default");
-                Assert.IsTrue(GameSettings.NewTextures, "the models' maps and the 2K scans are the default");
-                GameSettings.NewLighting = false;
-                Assert.IsTrue(GameSettings.NewTextures, "one does not move the other");
-            }
-            finally
-            {
-                GameSettings.NewLighting = lighting;
-                GameSettings.NewTextures = textures;
-            }
-            foreach (string key in new[] { "menu.lighting_new", "menu.lighting_old", "menu.textures_new", "menu.textures_old" })
-                Assert.AreNotEqual(key, Loc.T(key), $"{key}: no name in the tables");
-        }
-
         [Test]
         public void TheDefaultStyleRemembersTheLookItHadBefore()
         {

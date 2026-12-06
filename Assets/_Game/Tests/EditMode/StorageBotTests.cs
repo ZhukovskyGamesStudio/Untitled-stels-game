@@ -18,7 +18,13 @@ namespace Stealth.Tests
         {
             Assert.AreEqual(StorageBotAnimator.CalledLayer, StorageBotRules.XrayOf(BotMode.Coming, false), "walking to the caller");
             Assert.AreEqual(StorageBotAnimator.CalledLayer, StorageBotRules.XrayOf(BotMode.Coming, true), "a call through the ducts stays green");
-            Assert.AreEqual(StorageBotAnimator.XrayLayer, StorageBotRules.XrayOf(BotMode.InDucts, true), "crawling to the exit: blue");
+            Assert.AreEqual(StorageBotAnimator.XrayLayer, StorageBotRules.XrayOf(BotMode.InDucts, true), "crawling in a duct otherwise: blue");
+            // play of P48: back to the car — sent (N) or at an alarm — every player sees him on his way, as on a call
+            foreach (var home in new[] { BotMode.ToGrate, BotMode.Hiding, BotMode.ToExit })
+            {
+                Assert.AreEqual(StorageBotAnimator.CalledLayer, StorageBotRules.XrayOf(home, false), $"{home}: on the floor");
+                Assert.AreEqual(StorageBotAnimator.CalledLayer, StorageBotRules.XrayOf(home, true), $"{home}: in a duct");
+            }
             Assert.AreEqual(-1, StorageBotRules.XrayOf(BotMode.Waiting, false), "sat where he was called: only in view");
             Assert.AreEqual("MuleCalled", LayerMask.LayerToName(StorageBotAnimator.CalledLayer), "the project's layer has the name");
         }
@@ -35,13 +41,14 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ItIsSentToTheExitOnlyOnceTheExitRoomIsKnown()
+        public void ItIsSentBackToTheCarOnlyWhenOutOfIt()
         {
             Assert.IsTrue(StorageBotRules.CanCall(BotMode.Waiting));
             Assert.IsFalse(StorageBotRules.CanCall(BotMode.ToExit), "on its way out");
-            Assert.IsFalse(StorageBotRules.CanSendToExit(BotMode.Waiting, false), "the exit room not seen yet");
-            Assert.IsTrue(StorageBotRules.CanSendToExit(BotMode.Coming, true));
-            Assert.IsFalse(StorageBotRules.CanSendToExit(BotMode.ToGrate, true), "sent already");
+            Assert.IsFalse(StorageBotRules.CanSendHome(BotMode.Waiting, true), "asleep in the trunk already");
+            Assert.IsTrue(StorageBotRules.CanSendHome(BotMode.Coming, false));
+            Assert.IsFalse(StorageBotRules.CanSendHome(BotMode.ToGrate, false), "sent already");
+            Assert.IsFalse(StorageBotRules.CanSendHome(BotMode.Hiding, false), "on his way back from an alarm");
         }
 
         [Test]
@@ -90,16 +97,11 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ItComesDownOnlyIntoASafeRoomAndRobotsThatSeeItRaiseTheAlarm()
+        public void ItComesDownOnlyIntoASafeRoom()
         {
             Assert.IsTrue(StorageBotRules.Safe(3, new[] { 1, 2 }, false));
             Assert.IsFalse(StorageBotRules.Safe(3, new[] { 1, 3 }, false), "a watcher in the room");
             Assert.IsFalse(StorageBotRules.Safe(3, new int[0], true), "an alarm going");
-            var eye = new Vector3(0f, 1.5f, 0f);
-            Assert.IsTrue(StorageBotRules.Sees(eye, Vector3.forward, new Vector3(0f, 0.3f, 6f), true));
-            Assert.IsFalse(StorageBotRules.Sees(eye, Vector3.forward, new Vector3(0f, 0.3f, 6f), false), "a wall between");
-            Assert.IsFalse(StorageBotRules.Sees(eye, Vector3.forward, new Vector3(0f, 0.3f, -6f), true), "behind its back");
-            Assert.IsFalse(StorageBotRules.Sees(eye, Vector3.forward, new Vector3(0f, 0.3f, 20f), true), "too far");
         }
 
         [Test]

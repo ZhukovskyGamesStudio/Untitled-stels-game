@@ -305,6 +305,24 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>A corner camera sees nothing behind the walls it hangs by (SecurityCamera.MountWalls).</summary>
+        [Test]
+        public void ACameraSeesNothingBehindItsOwnWalls()
+        {
+            // a corner at the origin: walls 5 m long along x = 0 and z = 0, the room at +x, +z, the camera in the corner
+            var walls = new List<MountWall>
+            {
+                new(new Plane(Vector3.right, Vector3.zero), new Bounds(new Vector3(-0.15f, 1.5f, 2.5f), new Vector3(0.3f, 3f, 5f))),
+                new(new Plane(Vector3.forward, Vector3.zero), new Bounds(new Vector3(2.5f, 1.5f, -0.15f), new Vector3(5f, 3f, 0.3f))),
+            };
+            var eye = new Vector3(0.3f, 2.5f, 0.3f);
+            Assert.IsFalse(SensorMath.BehindAny(eye, new Vector3(3f, 1f, 2f), walls), "in the room");
+            Assert.IsTrue(SensorMath.BehindAny(eye, new Vector3(-1f, 1f, 2f), walls), "behind one wall");
+            Assert.IsTrue(SensorMath.BehindAny(eye, new Vector3(2f, 1f, -0.5f), walls), "behind the other");
+            Assert.IsFalse(SensorMath.BehindAny(eye, new Vector3(-0.2f, 1f, 20f), walls), "past the wall's end (a doorway on the same line): seen");
+            Assert.IsFalse(SensorMath.BehindAny(eye, new Vector3(-1f, 1f, 2f), null), "no walls found: nothing hidden");
+        }
+
         [Test]
         public void MotionSensorsSitFlushInTheirCorners()
         {

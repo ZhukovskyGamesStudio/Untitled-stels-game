@@ -36,9 +36,9 @@ namespace Stealth.UI
         public Text[] SlotTexts;
         public Text Readout;
         public Image ReadoutGlow;
-        [Tooltip("The oscilloscope's drawing area and its trace: line segments with a glow under each.")]
+        [Tooltip("The oscilloscope's drawing area and its trace: the pen's line and its bleed into the paper under it.")]
         public RectTransform Trace;
-        public Image[] TraceLine, TraceGlow;
+        public InkLine TraceLine, TraceGlow;
         public Text Hint;
 
         [Header("At a safe: the recorder alone")]
@@ -46,7 +46,7 @@ namespace Stealth.UI
         [Tooltip("What shakes on a wrong try (the strip with its shadow).")]
         public RectTransform ScopePanel;
         public RectTransform ScopeTrace;
-        public Image[] ScopeLine, ScopeGlow;
+        public InkLine ScopeLine, ScopeGlow;
         public Image ScopeFlash;
 
         // on paper: numbers written in pen, a highlighter over the box being listened for, green ink once found, the
@@ -180,40 +180,30 @@ namespace Stealth.UI
             }
         }
 
+        /// <summary>Points along the trace (one every couple of canvas units: smooth at any size).</summary>
+        const int TracePoints = 140;
+        static readonly List<Vector2> s_Points = new();
+
         /// <summary>
         /// The trace across the scope: a faint hum, and each remembered click a damped ripple that entered at the right edge
         /// and runs to the left. Its colour warms from cold teal to bright green as the dial gets close.
         /// </summary>
-        void DrawScope(float now, float close, RectTransform trace, Image[] lines, Image[] glows)
+        void DrawScope(float now, float close, RectTransform trace, InkLine line, InkLine glow)
         {
-            int n = lines.Length;
+            if (line == null) return;
             var size = trace.rect.size;
-            var line = Color.Lerp(TraceCold, Red, close * close);
-            var glow = line.A(0.06f + 0.12f * close); // ink does not glow: just a little bleed into the paper
-            Vector2 prev = default;
-            for (int i = 0; i <= n; i++)
+            var ink = Color.Lerp(TraceCold, Red, close * close);
+            s_Points.Clear();
+            for (int i = 0; i <= TracePoints; i++)
             {
-                float x = i / (float)n;
-                var p = new Vector2((x - 0.5f) * size.x, Mathf.Clamp(ScopeY(x, now), -1f, 1f) * size.y * 0.47f);
-                if (i > 0)
-                {
-                    var d = p - prev;
-                    var mid = (p + prev) * 0.5f;
-                    float len = d.magnitude + 0.8f;
-                    var turn = Quaternion.Euler(0, 0, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
-                    var l = lines[i - 1].rectTransform;
-                    l.anchoredPosition = mid;
-                    l.sizeDelta = new Vector2(len, 2.2f);
-                    l.localRotation = turn;
-                    var g = glows[i - 1].rectTransform;
-                    g.anchoredPosition = mid;
-                    g.sizeDelta = new Vector2(len + 8f, 10f);
-                    g.localRotation = turn;
-                    lines[i - 1].color = line;
-                    glows[i - 1].color = glow;
-                }
-                prev = p;
+                float x = i / (float)TracePoints;
+                s_Points.Add(new Vector2((x - 0.5f) * size.x, Mathf.Clamp(ScopeY(x, now), -1f, 1f) * size.y * 0.47f));
             }
+            line.color = ink;
+            line.SetPoints(s_Points);
+            if (glow == null) return;
+            glow.color = ink.A(0.06f + 0.12f * close); // ink does not glow: just a little bleed into the paper
+            glow.SetPoints(s_Points);
         }
 
         /// <summary>The trace's height at <paramref name="x"/> (0 left .. 1 right), about -1..1.</summary>

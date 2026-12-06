@@ -73,11 +73,44 @@ namespace Stealth.Level
 
         /// <summary>A body at <paramref name="feet"/> is at the ladder: within reach of its rungs, or anywhere in the shaft's well.</summary>
         public bool InZone(Vector3 feet) => LadderMath.InZone(feet, Column, Shaft, ShaftHalf, Bottom, TopY);
+
+        /// <summary>A body at <paramref name="feet"/> is in this shaft: on the ladder, in the well, or over the hole at the top.</summary>
+        public bool Holds(Vector3 feet) => LadderMath.InShaft(feet, Column, Shaft, ShaftHalf, Bottom, TopY);
+
+        /// <summary>
+        /// Somebody is in the shaft under the lid of this key (any player, standing or knocked out): it may not be shut on
+        /// them — E aimed into the open hole closed it on the team on the ladder (play of 2026-12-06).
+        /// </summary>
+        public static bool Busy(int lidKey)
+        {
+            foreach (var l in All)
+            {
+                if (l == null || l.LidKey != lidKey) continue;
+                foreach (var p in Stealth.Player.PlayerController.All)
+                    if (p != null && l.Holds(p.transform.position)) return true;
+            }
+            return false;
+        }
     }
 
     /// <summary>The ladder's rules (pure, tested): when a body gets on, how it moves, when it gets off.</summary>
     public static class LadderMath
     {
+        /// <summary>
+        /// In the shaft: at the ladder (<see cref="InZone"/>) or over its hole in the floor (not the rim around it), so a lid
+        /// closing would come down on the body.
+        /// </summary>
+        public static bool InShaft(Vector3 feet, Vector3 column, Vector3 shaft, float shaftHalf, float bottom, float top) =>
+            InZone(feet, column, shaft, shaftHalf, bottom, top) ||
+            Mathf.Abs(feet.y - shaft.y) < 0.45f && Mathf.Max(Mathf.Abs(feet.x - shaft.x), Mathf.Abs(feet.z - shaft.z)) < shaftHalf;
+
+        /// <summary>
+        /// Two players pass through each other when either is at a ladder: on it, in its shaft or at its hole's rim. The
+        /// ladder holds every climber on one column, and a body on it or one resting over the hole blocked the next one in
+        /// (play of 2026-12-06); everywhere else players stay solid to each other.
+        /// </summary>
+        public static bool PassThrough(bool aAtLadder, bool bAtLadder) => aAtLadder || bAtLadder;
+
         /// <summary>How far from the rungs' column a body takes hold, metres.</summary>
         public const float Reach = 0.5f;
         /// <summary>From the column a climber is held on to the rungs, metres (the basement's and the exit passage's ladders alike).</summary>

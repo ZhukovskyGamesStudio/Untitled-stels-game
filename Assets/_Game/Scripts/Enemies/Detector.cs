@@ -189,6 +189,7 @@ namespace Stealth.Enemies
         {
             if (on == m_Xray) return;
             m_Xray = on;
+            Stealth.Level.XrayPasses.Use(this, XrayLayer, on);
             if (on)
             {
                 m_XrayLayers.Clear();
@@ -203,6 +204,17 @@ namespace Stealth.Enemies
             foreach (var (r, layer) in m_XrayLayers)
                 if (r != null) r.gameObject.layer = layer;
             m_XrayLayers.Clear();
+        }
+
+        /// <summary>
+        /// Every peer: a thing mark (<see cref="Stealth.Level.MarkedThings"/>) that ends while this robot mark still holds
+        /// <paramref name="r"/> hands over the layer it saved, so the robot mark puts that one back, not the thing's x-ray layer.
+        /// </summary>
+        public bool TakeSavedLayer(Renderer r, int layer)
+        {
+            for (int i = 0; i < m_XrayLayers.Count; i++)
+                if (m_XrayLayers[i].renderer == r) { m_XrayLayers[i] = (r, layer); return true; }
+            return false;
         }
 
         /// <summary>Carried loot (-1 none), see <see cref="EncodeCargo"/>.</summary>

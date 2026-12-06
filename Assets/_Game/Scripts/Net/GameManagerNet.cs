@@ -59,14 +59,14 @@ namespace Stealth.Net
         NetworkList<int> m_SafeEntries;
         int m_PushedSafeEntries = -1;
         readonly List<KeyValuePair<ulong, int>> m_VoteBuffer = new();
-        NetworkList<NetInventoryEntry> m_Stash, m_ExitStash, m_Bench;
+        NetworkList<NetInventoryEntry> m_Stash, m_Bench;
         /// <summary>The car's workbench: the recipes made this run (bits) and the last press of «combine».</summary>
         readonly NetworkVariable<int> m_Known = new(), m_LastCombine = new();
         int m_PushedBench = -1;
         /// <summary>The trunk's shelves (GameManager.Shelves), one list each (fields of their own: NGO finds no list in an array).</summary>
-        NetworkList<NetInventoryEntry> m_Shelf0, m_Shelf1, m_Shelf2;
+        NetworkList<NetInventoryEntry> m_Shelf0, m_Shelf1, m_Shelf2, m_Shelf3;
         NetworkList<NetInventoryEntry>[] m_Shelves;
-        readonly int[] m_PushedShelves = { -1, -1, -1 };
+        readonly int[] m_PushedShelves = { -1, -1, -1, -1 };
         NetworkList<ulong> m_Cargo, m_Shred;
         readonly NetworkVariable<double> m_ShredStart = new();
         int m_PushedShred = -1;
@@ -80,7 +80,7 @@ namespace Stealth.Net
         readonly NetworkVariable<sbyte> m_Cassette = new(-1);
         readonly NetworkVariable<sbyte> m_DriveBranch = new(-1);
         readonly NetworkVariable<NetLift> m_Lift = new(NetLift.Of(Stealth.Level.LiftState.ParkedAt(0)));
-        int m_PushedExitStash = -1, m_PushedCargo = -1;
+        int m_PushedCargo = -1;
         /// <summary>What the team has seen of the house: [0] = the house seed, then the bits of <see cref="Stealth.Level.ExplorationMap"/>.</summary>
         NetworkList<ulong> m_Explored;
         int m_PushedExplored = -1;
@@ -93,12 +93,12 @@ namespace Stealth.Net
         {
             m_Game = GetComponent<GameManager>();
             m_Stash = new NetworkList<NetInventoryEntry>();
-            m_ExitStash = new NetworkList<NetInventoryEntry>();
             m_Bench = new NetworkList<NetInventoryEntry>();
             m_Shelf0 = new NetworkList<NetInventoryEntry>();
             m_Shelf1 = new NetworkList<NetInventoryEntry>();
             m_Shelf2 = new NetworkList<NetInventoryEntry>();
-            m_Shelves = new[] { m_Shelf0, m_Shelf1, m_Shelf2 };
+            m_Shelf3 = new NetworkList<NetInventoryEntry>();
+            m_Shelves = new[] { m_Shelf0, m_Shelf1, m_Shelf2, m_Shelf3 };
             m_Cargo = new NetworkList<ulong>();
             m_Shred = new NetworkList<ulong>();
             m_Explored = new NetworkList<ulong>();
@@ -129,7 +129,6 @@ namespace Stealth.Net
             m_Votes.OnListChanged += _ => PullVotes();
             PullStash();
             m_Stash.OnListChanged += _ => PullStash();
-            m_ExitStash.OnListChanged += _ => PullStash();
             m_Bench.OnListChanged += _ => PullStash();
             foreach (var shelf in m_Shelves) shelf.OnListChanged += _ => PullStash();
             m_Known.OnValueChanged += (_, _) => m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
@@ -196,7 +195,6 @@ namespace Stealth.Net
             NetSync.SetList(m_Votes, ref m_PushedVotes, m_Game.Votes.Version, m_Game.Votes.All, v => new NetVote { Client = v.Key, Lane = (byte)v.Value });
             PushExplored();
             NetSync.SetList(m_Stash, ref m_PushedStash, m_Game.Stash.Version, m_Game.Stash.Items, NetInventoryEntry.From);
-            NetSync.SetList(m_ExitStash, ref m_PushedExitStash, m_Game.ExitStash.Version, m_Game.ExitStash.Items, NetInventoryEntry.From);
             NetSync.SetList(m_Bench, ref m_PushedBench, m_Game.Bench.Version, m_Game.Bench.Items, NetInventoryEntry.From);
             for (int i = 0; i < m_Shelves.Length; i++)
                 NetSync.SetList(m_Shelves[i], ref m_PushedShelves[i], m_Game.Shelves[i].Version, m_Game.Shelves[i].Items, NetInventoryEntry.From);
@@ -273,9 +271,6 @@ namespace Stealth.Net
             m_Buffer.Clear();
             foreach (var e in m_Stash) m_Buffer.Add(e.ToEntry());
             m_Game.Stash.ApplyReplicated(m_Buffer);
-            m_Buffer.Clear();
-            foreach (var e in m_ExitStash) m_Buffer.Add(e.ToEntry());
-            m_Game.ExitStash.ApplyReplicated(m_Buffer);
             m_Buffer.Clear();
             foreach (var e in m_Bench) m_Buffer.Add(e.ToEntry());
             m_Game.Bench.ApplyReplicated(m_Buffer);

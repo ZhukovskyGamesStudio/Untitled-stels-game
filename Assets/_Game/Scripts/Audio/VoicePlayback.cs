@@ -130,8 +130,9 @@ namespace Stealth.Audio
         {
             Vector3 mouth = transform.position, ears = AudioDirector.Ears;
             float distance = Vector3.Distance(mouth, ears);
-            float transmission = distance < 0.3f ? 1f : Perception.SoundTransmission(mouth, ears, Tuning.Perception.Hearing);
-            VoiceAcoustics.Blocked(transmission, s, out float blocked, out float cutoff);
+            var hearing = Tuning.Perception.Hearing;
+            float transmission = distance < 0.3f ? 1f : Perception.SoundTransmission(mouth, ears, hearing, furniture: false);
+            VoiceAcoustics.Blocked(transmission, s, out float blocked, out float cutoff, hearing.Wall);
             float gain = VoiceAcoustics.DistanceGain(distance, s) * blocked;
             // the radio in the listener's hand: the voice comes over it from anywhere, as loud and clear as a teammate
             // standing right by — at the ear, no walls, no room ringing round it

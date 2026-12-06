@@ -133,6 +133,7 @@ namespace Stealth.Game
         {
             if (Phase != RunPhase.Playing) return;
             int key = exit ? OpenKeys.ExitShaft : OpenKeys.Shaft;
+            if (m_Opened.Contains(key) && ShaftLadder.Busy(key)) return; // never shut on somebody in the shaft
             if (!m_Opened.Remove(key)) m_Opened.Add(key);
             OpenedVersion++;
         }

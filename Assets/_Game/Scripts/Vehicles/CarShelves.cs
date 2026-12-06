@@ -6,19 +6,24 @@ using UnityEngine;
 namespace Stealth.Vehicles
 {
     /// <summary>
-    /// The trunk upgrade's shelves in the car's bed (pure, unit tested): one per level, each a grid of its own
-    /// (<see cref="Columns"/> × <see cref="Rows"/>: the board is 1.36 × 0.27 m, a cell 22 cm — the things lie there in their
-    /// own size, along the board), the team's for the whole run (<see cref="GameManager.Shelves"/>). A shelf takes things
-    /// once its level is bought.
+    /// The trunk upgrade's shelves in the car's bed (pure, unit tested): their number doubles with each level — 1, 2, 4
+    /// (<see cref="CountAt"/>: the low shelf on the right wall's top, the rack over it, then the same pair on the left
+    /// wall; play of P48b, 2026-12-06), each a grid of its own (<see cref="Columns"/> × <see cref="Rows"/>: the board is
+    /// 1.36 m long, a cell 22 cm — the things lie there in their own size, along the board), the team's for the whole run
+    /// (<see cref="GameManager.Shelves"/>). A shelf takes things once its level is bought.
     /// </summary>
     public static class CarShelves
     {
-        public const int Count = CarUpgrades.MaxLevelled;
+        /// <summary>All the shelves the trunk's last level has.</summary>
+        public const int Count = 4;
         /// <summary>A shelf's grid: six cells along the board, one across it (geometry of the board, not tuning).</summary>
         public const int Columns = 6, Rows = 1;
 
+        /// <summary>How many shelves the trunk has at this level: none, then 1, 2, 4 (doubling).</summary>
+        public static int CountAt(int trunkLevel) => trunkLevel <= 0 ? 0 : Mathf.Min(Count, 1 << (trunkLevel - 1));
+
         /// <summary>The shelf of this number is in the car (its trunk level is bought).</summary>
-        public static bool Fitted(int shelf, int trunkLevel) => shelf >= 0 && shelf < Count && shelf < trunkLevel;
+        public static bool Fitted(int shelf, int trunkLevel) => shelf >= 0 && shelf < CountAt(trunkLevel);
 
         /// <summary>
         /// Where a thing of a shelf's grid lies on its board (in the board's space: the corner of the grid on the board's

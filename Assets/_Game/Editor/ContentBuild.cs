@@ -40,6 +40,8 @@ namespace Stealth.EditorTools
                 outputPath = OutputPath,
                 rootAssetPaths = roots,
                 options = BuildContentOptions.UseArchive | (clean ? BuildContentOptions.CleanBuildCache : BuildContentOptions.None),
+                // (M2: the archive was uncompressed, 3.47 GB; LZ4 is block-wise, so single assets still load on their own)
+                compression = BuildCompression.LZ4,
             });
             bool ok = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
             if (ok) File.WriteAllText(stampPath, stamp);

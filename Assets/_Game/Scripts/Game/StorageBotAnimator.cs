@@ -25,8 +25,9 @@ namespace Stealth.Game
 
         /// <summary>Layer of Linus's renderers while he crawls in a duct: the renderer draws them through walls (feature "MuleXray").</summary>
         public const int XrayLayer = 12;
-        /// <summary>Layer of Linus's renderers while he comes to a call: drawn through walls in green (feature "MuleCalled"),
-        /// so the team sees him on his way, on the floor or in a duct.</summary>
+        /// <summary>Layer of Linus's renderers while he comes to a call or runs back to the car (sent, or at an alarm): drawn
+        /// through walls in green (feature "MuleCalled") for every player, so the team sees him on his way, on the floor or in
+        /// a duct.</summary>
         public const int CalledLayer = 14;
 
         static readonly int SpeedId = Animator.StringToHash("Speed"), StrideId = Animator.StringToHash("Stride"), ClimbId = Animator.StringToHash("ClimbSpeed");
@@ -53,11 +54,13 @@ namespace Stealth.Game
             for (int i = 0; i < m_Renderers.Length; i++) m_Layers[i] = m_Renderers[i].gameObject.layer;
         }
 
-        /// <summary>Outlined through walls and ceilings: green while he comes to a call, blue while in a duct (or on his way
-        /// up into one and down out of it), otherwise on his own layers (-1).</summary>
+        /// <summary>Outlined through walls and ceilings: green while he comes to a call or runs back to the car, blue while in
+        /// a duct otherwise (or on his way up into one and down out of it), otherwise on his own layers (-1).</summary>
         void Xray(int layer)
         {
             if (layer == m_Xray || m_Renderers == null) return;
+            Stealth.Level.XrayPasses.Use(this, m_Xray, false);
+            Stealth.Level.XrayPasses.Use(this, layer, true);
             m_Xray = layer;
             for (int i = 0; i < m_Renderers.Length; i++)
                 if (m_Renderers[i] != null) m_Renderers[i].gameObject.layer = layer >= 0 ? layer : m_Layers[i];

@@ -610,6 +610,57 @@ namespace Stealth.Tests
         }
 
         /// <summary>A slanted wall cuts its pocket's cells at an angle: their room-side halves carry the room's floor, not the style's.</summary>
+        /// <summary>
+        /// A straight wall that runs on behind a cut corner or a rotunda into its pocket: the stretch the room still sees, from
+        /// the bent wall's end to the room's cells, gets the room's finish (it stood bare — a cream strip in the corner between
+        /// the wallpaper, play of 2026-12-06): a face of the room on that side covers the wall right past where the bent wall meets it.
+        /// </summary>
+        [Test]
+        public void TheWallRunningOnBehindACutCornerIsDressedUpToIt()
+        {
+            var shell = Shell(out var layout);
+            var plan = layout.Plan;
+            int meets = 0;
+            foreach (var o in plan.Walls.Where(w => w.Shaped))
+                foreach (var (m, q) in new[] { (o.A, o.B), (o.B, o.A) })
+                    foreach (var w in plan.Walls.Where(w => !w.Shaped && w.Floor == o.Floor))
+                    {
+                        var v = m - w.A;
+                        var n = new Vector2(-w.Dir.y, w.Dir.x);
+                        float along = Vector2.Dot(v, w.Dir);
+                        if (Mathf.Abs(Vector2.Dot(v, n)) > 0.05f || along < 0.1f || along > w.Length - 0.1f) continue;
+                        var side = Vector2.Dot(q - w.A, n) > 0f ? n : -n; // the bent wall's side: its room's pocket
+                        var c = HousePlan.CellOf(m + side * (HousePlan.Res * 0.5f));
+                        if (plan.KindAt(w.Floor, c.x, c.y) != CellKind.Pocket) continue;
+                        int room = plan.IdAt(w.Floor, c.x, c.y);
+                        // the end of the wall where the room's own cells are: the stretch from the bent wall's end to there is seen
+                        int toward = 0;
+                        foreach (int e in new[] { -1, 1 })
+                        {
+                            var past = HousePlan.CellOf(w.At(e < 0 ? -HousePlan.Res * 0.5f : w.Length + HousePlan.Res * 0.5f) + side * (HousePlan.Res * 0.5f));
+                            if (plan.KindAt(w.Floor, past.x, past.y) == CellKind.Room && plan.IdAt(w.Floor, past.x, past.y) == room) toward = e;
+                        }
+                        if (toward == 0) continue;
+                        meets++;
+                        var at = new Vector3(m.x, 0f, m.y);
+                        var into = new Vector3(w.Dir.x, 0f, w.Dir.y) * toward;
+                        // just past the bent wall's end, towards the room's end: a face of that room on that side covers it
+                        // (the stretch cut to it, or the whole wall where the probe from its middle already met the room)
+                        var probe = at + into * 0.05f;
+                        bool dressed = shell.Walls.Any(f =>
+                        {
+                            if (f.Floor != w.Floor || f.RoomTag != room + 1 || Vector3.Dot(f.Normal, new Vector3(side.x, 0f, side.y)) < 0.9f) return false;
+                            var a = new Vector3(f.A.x, 0f, f.A.z);
+                            var b = new Vector3(f.B.x, 0f, f.B.z);
+                            var ab = b - a;
+                            float u = Vector3.Dot(probe - a, ab.normalized);
+                            return Vector3.Cross(ab.normalized, probe - a).magnitude < 0.05f && u >= -0.01f && u <= ab.magnitude + 0.01f;
+                        });
+                        Assert.IsTrue(dressed, $"floor {w.Floor}: the wall behind the cut corner of room {room} at {m} is bare up to it");
+                    }
+            Assume.That(meets, Is.GreaterThan(0), "the shared house has a cut corner ending inside a straight wall");
+        }
+
         [Test]
         public void ThePocketBehindASlantedWallHasItsRoomsFloor()
         {

@@ -87,6 +87,9 @@ namespace Stealth.Game
             var l = ActiveLevel.Layout;
             float phase = float.TryParse(Arg("-phase"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float p) ? p : 12f;
             var rooms = l.Rooms.Where(r => r.Floor == 0 && r.Levels == 1 && r.Area >= 12f).OrderByDescending(r => r.Area).Take(3).ToList();
+            // and the biggest room two floors high, last (a workshop: many lamps a floor up — 2026-12-05)
+            var tallRoom = l.Rooms.Where(r => r.Floor == 0 && r.Levels > 1).OrderByDescending(r => r.Area).FirstOrDefault();
+            if (tallRoom != null) rooms.Add(tallRoom);
             // -perfoff plants (P39): without the potted plants — the 80-thousand-triangle scan, 47 in the hospital — what they cost
             if ((Arg("-perfoff") ?? "").Contains("plants"))
             {

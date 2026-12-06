@@ -30,6 +30,7 @@ Material:
   - _METALLICSPECGLOSSMAP
   - _NORMALMAP
   - _OCCLUSIONMAP
+  - _SCREENSPACEREFLECTIONS_OFF
   - _SURFACE_TYPE_TRANSPARENT
   m_InvalidKeywords: []
   m_LightmapFlags: 4
@@ -41,6 +42,8 @@ Material:
   - MOTIONVECTORS
   - DepthOnly
   - SHADOWCASTER
+  - DepthNormals
+  - DepthNormalsOnly
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
@@ -150,8 +153,8 @@ Material:
     - _ReliefTile: 1.6
     - _RoomHeight: 2.75
     - _Scratches: 0.58000004
-    - _ScreenSpaceReflections: 1
-    - _ScreenSpaceReflectionsContributeTransparent: 1
+    - _ScreenSpaceReflections: 0
+    - _ScreenSpaceReflectionsContributeTransparent: 0
     - _ShapeInVertices: 0
     - _ShapeShade: 0.55
     - _ShapeSlice: 0

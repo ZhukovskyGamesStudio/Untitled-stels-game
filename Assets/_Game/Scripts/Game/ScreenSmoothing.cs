@@ -57,9 +57,9 @@ namespace Stealth.Game
             if (Boot.Root == null) return; // (the boot screen's frames: the tuning read here would load the whole content before it is drawn)
             GameSettings.EnsureLoaded();
             // the look the player chose: the light of the style before or after its rework, the models' own maps on or off
-            VisualStyles.OldLook = !GameSettings.NewLighting;
-            Shader.SetGlobalFloat(ShapesOffId, GameSettings.NewTextures ? 0f : 1f);
-            ShapeLibrary.Detail = GameSettings.NewTextures;
+            VisualStyles.OldLook = DevFlags.OldLighting;
+            Shader.SetGlobalFloat(ShapesOffId, DevFlags.OldTextures ? 1f : 0f);
+            ShapeLibrary.Detail = !DevFlags.OldTextures;
             // the texture size: every texture's top levels skipped, the models' baked maps packed from the same level
             int skip = TextureSizeRules.Skip(GameSettings.TextureSize);
             if (QualitySettings.globalTextureMipmapLimit != skip) QualitySettings.globalTextureMipmapLimit = skip;
@@ -80,7 +80,9 @@ namespace Stealth.Game
             }
             ShapeLibrary.Tick(); // (the models' maps the frame shows: loaded into their slots, the others' slots freed)
             const bool fits = true; // (no screen filter any more — the storybook's outlines and pixels went with it, 2026-11-30)
-            var choice = GameSettings.Smoothing;
+            // (an upscaler this machine has not runs as TAA; the one it has is switched on in URP before the cameras render)
+            var choice = SmoothingRules.Effective(GameSettings.Smoothing, Upscalers.Has(UpscalerKind.Dlss), Upscalers.Has(UpscalerKind.Fsr2));
+            Upscalers.Apply(choice);
             var mode = SmoothingRules.Camera(choice, fits);
             bool final = SmoothingRules.FinalPass(choice, fits);
             Shader.SetGlobalFloat(FinalPassOffId, final ? 0f : 1f);
@@ -90,13 +92,35 @@ namespace Stealth.Game
             if (s_Fxaa != null && !Application.isEditor && !DevFlags.PinnedPicture && !DevFlags.PinnedPasses && s_Fxaa.isActive != final) s_Fxaa.SetActive(final);
             var tuning = Tuning.Player.Picture;
             // Text drawn after post-processing would be drawn with the frame's sub-pixel shake and nothing to blend it
-            // away: under the temporal filter its pass gets the camera's own projection, without the shake.
+            // away: under the temporal filter its pass gets the camera's own projection, without the shake. Under an
+            // upscaler it is drawn before post-processing instead (SmoothingRules.TextBeforePost) — with the shake, which
+            // the upscaler blends away like the rest of the frame.
             var text = WorldText();
-            if (text != null) text.settings.cameraSettings.overrideCamera = false;
+            // (or whenever the pipeline upscales, whoever switched it on: a measurement pins the upscaler itself)
+            bool textEarly = SmoothingRules.TextBeforePost(choice)
+                             || GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp && urp.scalingMode == ScalingMode.Upscaling;
+            if (text != null)
+            {
+                text.settings.cameraSettings.overrideCamera = false;
+                var at = textEarly ? RenderPassEvent.BeforeRenderingPostProcessing : RenderPassEvent.AfterRenderingPostProcessing + 1;
+                // (the pass takes its event when the feature is created; only in the player — in the editor it would be saved into the asset)
+                if (!Application.isEditor && text.settings.Event != at)
+                {
+                    text.settings.Event = at;
+                    text.Create();
+                }
+                if (textEarly) text = null; // (no steady projection below)
+            }
             foreach (var cam in cameras)
             {
                 if (DevFlags.PinnedPicture) break; // (a measurement set the camera itself)
-                if (cam == null || cam.cameraType != CameraType.Game || cam.targetTexture != null) continue;
+                if (cam == null || cam.cameraType != CameraType.Game) continue;
+                // a camera drawing into a texture (terminal feeds, the map, the menu's stage) keeps its own resolution: else
+                // URP lets the upscaler set it, and with no post-processing to upscale, the picture is stretched and soft
+                if (cam.targetTexture != null) { if (!cam.allowDynamicResolution) cam.allowDynamicResolution = true; continue; }
+                // (and one that drew into a texture for a moment — a measurement's capture — gives the upscaler back its resolution:
+                // the flag also switches TAA off)
+                if (cam.allowDynamicResolution) cam.allowDynamicResolution = false;
                 if (!cam.TryGetComponent<UniversalAdditionalCameraData>(out var data) || data.renderType != CameraRenderType.Base) continue;
                 var wanted = mode switch
                 {

@@ -471,6 +471,10 @@ namespace Stealth.EditorTools
             Translucent(glass);
             glass.SetFloat("_EnvironmentReflections", 0f);
             glass.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            // nor the lamps' highlights: a tunnel lamp's highlight on the windscreen (smoothness 0.95, a pin of HDR light)
+            // was blown up by the bloom into a bright blob in the middle of the view (play of P46, 2026-12-05)
+            glass.SetFloat("_SpecularHighlights", 0f);
+            glass.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
         }
 
         static void PaintCar(GameObject model)
@@ -552,8 +556,8 @@ namespace Stealth.EditorTools
         /// the car's body (it sways with it), the place E opens it (<see cref="CarWorkbench"/>) at its top.
         /// </summary>
         /// <summary>
-        /// A shelf of the trunk upgrade (Vehicles.CarShelf on its level's holder): E opens its grid, its things lie on its
-        /// board — the grid's corner on the board's top (read off the board's mesh: its length along the bed, its middle across
+        /// A shelf of the trunk upgrade (Vehicles.CarShelf on its level's holder): a surface like the bed, its grid drawn on
+        /// its board (<see cref="BuildGridBoard"/>), its things lie on its board — the grid's corner on the board's top (read off the board's mesh: its length along the bed, its middle across
         /// clear of the lip on its inner edge), a piece per cell under it.
         /// </summary>
         static void BuildCarShelf(GameObject holder, int number, Transform body)
@@ -592,6 +596,52 @@ namespace Stealth.EditorTools
             shelf.Board = bed;
             shelf.Pieces = pieces.ToArray();
             shelf.Visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>(DataDir + "/ItemVisuals.asset");
+            // its grid on the board's top, 4 mm over it: rows down along −Z, as CarShelves.Place
+            shelf.Surface = BuildGridBoard(bed, "ShelfGrid", Stealth.Vehicles.CarShelves.Columns, Stealth.Vehicles.CarShelves.Rows,
+                StashCart.Cell, new Vector3(0f, 0.004f, 0f), (_, _) => true);
+        }
+
+        /// <summary>
+        /// The bed's grid on its floor (Vehicles.BedBoard): 12 mm over the floor, its corner at the grid's row 0 by the
+        /// workbench (<see cref="Cargo.TopEdge"/>), cells as big as the bed's (<see cref="Cargo.Cell"/>), Linus's place without cells.
+        /// </summary>
+        static BedBoard BuildBedBoard(Transform bed) =>
+            BuildGridBoard(bed, "BedBoard", Cargo.Columns, Cargo.Rows, Cargo.Cell / 100f,
+                new Vector3(-Cargo.Columns * Cargo.Cell / 200f, 0.012f, Cargo.TopEdge / 100f), Cargo.Open);
+
+        /// <summary>
+        /// A grid drawn on a surface of the car (Vehicles.BedBoard: the bed, a shelf): a world-space canvas lying flat at
+        /// <paramref name="corner"/> of <paramref name="parent"/>, facing up, its x along the parent's +X, its rows down
+        /// along −Z, a cell of <see cref="InventoryUI.Cell"/> units <paramref name="cell"/> metres big, the cells
+        /// <paramref name="open"/> keeps; hidden until the inventory opens near it.
+        /// </summary>
+        static BedBoard BuildGridBoard(Transform parent, string name, int columns, int rows, float cell, Vector3 corner, System.Func<int, int, bool> open)
+        {
+            const float c = InventoryUI.Cell;
+            float gw = columns * c, gh = rows * c;
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.enabled = false;
+            go.AddComponent<UnityEngine.UI.CanvasScaler>().dynamicPixelsPerUnit = 3f;
+            var rt = (RectTransform)go.transform;
+            rt.pivot = new Vector2(0f, 1f);
+            rt.sizeDelta = new Vector2(gw, gh);
+            rt.localScale = Vector3.one * (cell / c);
+            rt.SetLocalPositionAndRotation(corner, Quaternion.Euler(90f, 0f, 0f)); // flat, facing up: its up (rows' minus) along +Z
+            var board = go.AddComponent<BedBoard>();
+            board.Canvas = canvas;
+            board.Grid = R(go.transform, "Grid", TopLeft, TopLeft, Vector2.zero, new Vector2(gw, gh));
+            for (int y = 0; y < rows; y++)
+                for (int x = 0; x < columns; x++)
+                    if (open(x, y))
+                        Img(R(board.Grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)),
+                            UiPalette.Paper.A(0.22f));
+            board.Highlights = Stretch(board.Grid, "Highlights");
+            board.Highlights.pivot = TopLeft;
+            SetLayerRecursive(go, LevelMetrics.WorldTextLayer); // (drawn after the style filter, like the stash board)
+            return board;
         }
 
         static void BuildCarBench(Transform root, Transform body)
@@ -623,7 +673,7 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// The car's upgrades as they look (Tools/Blender/car_upgrades.py, modelled in the car's frame like the bench): the
-        /// engine's shredder levels, the trunk's three shelves and the kennel on the car's body, the teleport's panic button on
+        /// engine's shredder levels, the trunk's four shelves and the kennel on the car's body, the teleport's panic button on
         /// the pickup's own model (it moves to the other side with the steering wheel: CarLook.Mirror), and Linus curled up
         /// asleep in the trunk, all shown by <see cref="CarUpgradeLook"/> from the replicated levels.
         /// </summary>
@@ -652,11 +702,11 @@ namespace Stealth.EditorTools
                 return model;
             }
             // a holder per level: the level's objects (named …<tag>1…, …<tag>2…, …<tag>3…) under it, hidden
-            GameObject[] Levels(GameObject model, string tag)
+            GameObject[] Levels(GameObject model, string tag, int count = 3)
             {
-                var levels = new GameObject[3];
+                var levels = new GameObject[count];
                 var parts = model.GetComponentsInChildren<MeshRenderer>(true).Select(r => r.transform).ToArray();
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < count; i++)
                 {
                     var holder = new GameObject($"{tag}{i + 1}").transform;
                     holder.SetParent(model.transform, false);
@@ -670,7 +720,7 @@ namespace Stealth.EditorTools
             if (shelves != null)
             {
                 shelves.name = "Shelves";
-                look.Shelves = Levels(shelves, "Shelf");
+                look.Shelves = Levels(shelves, "Shelf", Stealth.Vehicles.CarShelves.Count);
                 for (int k = 0; k < look.Shelves.Length; k++) BuildCarShelf(look.Shelves[k], k, body);
             }
             var shredder = Part("car_shredder", body);
@@ -790,6 +840,7 @@ namespace Stealth.EditorTools
             BuildCarBench(root.transform, body.transform);
             BuildCarUpgrades(root.transform, body.transform, model.transform);
             car.CargoRoot = Child(root.transform, "Cargo").transform;
+            car.Board = BuildBedBoard(car.Bed);
 
             // solid: the chassis with the bed walls and the cab; the hull (for the walls ahead) is not a collider of its own
             var chassis = Child(root.transform, "Chassis").AddComponent<BoxCollider>();

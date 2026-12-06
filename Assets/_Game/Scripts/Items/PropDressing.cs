@@ -15,7 +15,15 @@ namespace Stealth.Items
         [Tooltip("What lies in a waste bin (shape ids, one cell or a long one: it must fit in).")]
         public string[] BinJunk = { "applecore", "tape", "matches", "pills", "socks", "gloves", "tomatoes" };
         [Tooltip("Chance of each of a piece's own spots (PropSpots: where its model had a keyboard, a magazine, shoes…) to have the real thing on it.")]
-        [Range(0, 1)] public float SpotChance = 0.3f;
+        [Range(0, 1)] public float SpotChance = 0.15f;
+        [Tooltip("At most this many of one piece's spots hold a real thing (three magazines on one shelf read as a pile of loot).")]
+        [Min(0)] public int SpotsPerPiece = 1;
+        [Tooltip("At most this many spots of one room hold a real thing.")]
+        [Min(0)] public int SpotsPerRoom = 2;
+        [Tooltip("At most this many of one kind of thing on the spots of one room (five computer mice in a computer room).")]
+        [Min(0)] public int SameInRoom = 1;
+        [Tooltip("At most this many spots of the whole house hold a real thing: they come on top of the house's loot.")]
+        [Min(0)] public int SpotsPerHouse = 10;
         [Tooltip("Chance of each compartment of furniture that opens (a cupboard's door, a drawer) to hold dull grey filler (PropFiller: never loot, never in loot's way).")]
         [Range(0, 1)] public float FillerChance = 0.5f;
     }
@@ -63,6 +71,11 @@ namespace Stealth.Items
                 if (i >= 0) junk.Add((byte)i);
             }
             var result = new List<Thing>();
+            // (caps on the furniture's own spots: since the decor of the pieces became spots, the same thing repeated far
+            // too often — three magazines on a shelf, five mice in a computer room; play of P46, 2026-12-05)
+            var inRoom = new Dictionary<int, int>();
+            var sameInRoom = new Dictionary<(int room, int shape), int>();
+            int inHouse = 0;
             for (int pi = 0; pi < l.Props.Count; pi++)
             {
                 var p = l.Props[pi];
@@ -70,12 +83,20 @@ namespace Stealth.Items
                 float scale = p.Scale > 0f ? p.Scale : 1f;
                 Vector3 At(Vector3 local) => p.Position + rot * (local * scale);
                 var spots = spotsOf?.Invoke(p.Kind);
+                int onPiece = 0, room = spots != null ? l.RoomAt(p.Position + Vector3.up * 0.3f)?.Id ?? -1 : -1;
                 if (spots != null)
                     for (int k = 0; k < spots.Items.Length && k < spots.Points.Length; k++)
                     {
                         if (rng.NextDouble() >= s.SpotChance) continue;
                         int shape = System.Array.FindIndex(ItemCatalog.Shapes, x => x.Id == spots.Items[k]);
                         if (shape < 0) continue;
+                        inRoom.TryGetValue(room, out int roomCount);
+                        sameInRoom.TryGetValue((room, shape), out int sameCount);
+                        if (!Allowed(onPiece, roomCount, sameCount, inHouse, s)) continue;
+                        onPiece++;
+                        inRoom[room] = roomCount + 1;
+                        sameInRoom[(room, shape)] = sameCount + 1;
+                        inHouse++;
                         float yaw = k < spots.Yaws.Length ? spots.Yaws[k] : 0f;
                         var pose = spots.PoseOf(k);
                         // (the same roll as ever: a book standing among books or a magazine in its slot barely turns)
@@ -105,6 +126,10 @@ namespace Stealth.Items
             }
             return result;
         }
+
+        /// <summary>Whether one more spot may hold a real thing (pure): under every cap of <paramref name="s"/>.</summary>
+        public static bool Allowed(int onPiece, int inRoom, int sameInRoom, int inHouse, DressingSettings s) =>
+            onPiece < s.SpotsPerPiece && inRoom < s.SpotsPerRoom && sameInRoom < s.SameInRoom && inHouse < s.SpotsPerHouse;
 
         /// <summary>
         /// How an item rests on a spot, in the piece's frame: its turn (<paramref name="yaw"/> about up, then the pose) and

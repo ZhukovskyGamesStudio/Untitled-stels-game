@@ -181,6 +181,125 @@ float3 StealthProbeDiffuse(float3 N, float3 P, float2 screenUv)
     return DecodeHDREnvironment(e, unity_SpecCube0_HDR);
 }
 
+// One lamp of the additional-lights loop as URP's GetAdditionalLight(i, inputData, shadowMask, aoFactor, receiveShadows,
+// isSurfaceTypeTransparent) fetches it (RealtimeLights.hlsl, URP 17.7 of Unity 7000.0.0a22) — but its shadow (16 taps of the
+// soft-shadow tent) and cookie only where the lamp can add light: false, and the lamp is to be skipped, when it is not on the
+// mesh's light layers, its distance attenuation is 0 (past its range, behind a spot's cone) or, with needFacing, the surface
+// faces away from it (N·L as URP's LightingPhysicallyBased computes it is 0). Exact: URP adds brdf · colour · (distance ·
+// shadow) · N·L, which is exactly 0 then, whatever the shadow and the cookie say. The clusters know nothing of walls or facing:
+// a pixel is handed every lamp near it, and each paid its shadow fetch before (Lossless optimization review, G1).
+bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool receiveShadows,
+    bool isSurfaceTypeTransparent, uint meshRenderingLayers, bool needFacing, out Light light)
+{
+#if USE_CLUSTER_LIGHT_LOOP
+    int lightIndex = i;
+#else
+    int lightIndex = GetPerObjectLightIndex(i);
+#endif
+    light = GetAdditionalPerObjectLight(lightIndex, inputData.positionWS);
+    if (!IsMatchingLightLayer(light, meshRenderingLayers)) return false;
+    half NdotL = saturate(dot((half3)inputData.normalWS, light.direction)); // (as LightingPhysicallyBased: a half3 normal)
+    if (!(light.distanceAttenuation > 0.0) || (needFacing && !(NdotL > 0.0))) return false;
+    half4 occlusionProbeChannels = _AdditionalLightsOcclusionProbes[lightIndex];
+    light.shadowAttenuation = AdditionalLightShadow(lightIndex, inputData.positionWS, light.direction, shadowMask, occlusionProbeChannels,
+        receiveShadows, inputData.geometricNormalWS, inputData.positionCS.xy, true);
+    real3 cookieColor = SampleAdditionalLightCookie(lightIndex, inputData.positionWS);
+    light.color *= cookieColor;
+    if (!isSurfaceTypeTransparent && ScreenSpaceOcclusionAvailable() && IsLightingFeatureEnabled(DEBUGLIGHTINGFEATUREFLAGS_AMBIENT_OCCLUSION))
+        light.color *= aoFactor.directAmbientOcclusion;
+    return true;
+}
+
+// URP's UniversalFragmentPBR(inputData, surfaceData) — copied line for line from URP 17.7 (Unity 7000.0.0a22, Lighting.hlsl
+// and the two-argument overload in Lighting.deprecated.hlsl) — except that the additional lights are fetched by
+// StealthAdditionalLight: a lamp that adds nothing to this pixel skips its shadow and cookie. On a URP upgrade compare it
+// with the new UniversalFragmentPBR (the Meta Quest branches are left out: not a platform of ours).
+URP_LIGHT_ACCUM4 StealthUniversalPBR(InputData inputData, SurfaceData surfaceData)
+{
+    bool isSpecularSetup = IsSpecularSetup(), useSpecularHighlights = UseSpecularHighlights(), useAlphaPremultiply = UseAlphaPremultiply();
+    bool useClearCoat = UseClearCoat() || UseClearCoatMap(), receiveShadows = ReceiveShadows(), isSurfaceTypeTransparent = IsSurfaceTypeTransparent();
+    bool useEnvironmentReflections = UseEnvironmentReflections();
+
+    BRDFData brdfData = InitializeBRDFData(surfaceData, isSpecularSetup, useAlphaPremultiply);
+
+#if defined(DEBUG_DISPLAY)
+    float4 debugColor;
+
+    if (CanDebugOverrideOutputColor(inputData, surfaceData, brdfData, debugColor))
+    {
+        return CompensateDebugColorForPreExposure(debugColor);
+    }
+    #endif
+
+    BRDFData brdfDataClearCoat = CreateEmptyBRDFData();
+    if (useClearCoat)
+    {
+        brdfDataClearCoat = InitializeBRDFDataClearCoat(surfaceData.clearCoatMask, surfaceData.clearCoatSmoothness, brdfData);
+    }
+    half4 shadowMask = CalculateShadowMask(inputData);
+    AmbientOcclusionFactor aoFactor = CreateAmbientOcclusionFactor(inputData, surfaceData, isSurfaceTypeTransparent);
+    uint meshRenderingLayers = GetMeshRenderingLayer();
+
+    Light mainLight = GetMainLight(inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent);
+
+    MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
+
+    LightingData lightingData = CreateLightingData(inputData, surfaceData);
+
+    lightingData.giColor = GlobalIllumination(brdfData, brdfDataClearCoat, surfaceData.clearCoatMask,
+                                              inputData.bakedGI, aoFactor.indirectAmbientOcclusion, inputData.positionWS,
+                                              inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV, useClearCoat, useEnvironmentReflections);
+
+    if (IsMatchingLightLayer(mainLight, meshRenderingLayers))
+    {
+        lightingData.mainLightColor = LightingPhysicallyBased(brdfData, brdfDataClearCoat,
+                                                              mainLight,
+                                                              inputData.normalWS, inputData.viewDirectionWS,
+                                                              surfaceData.clearCoatMask, useSpecularHighlights, useClearCoat);
+    }
+
+    #if defined(_ADDITIONAL_LIGHTS)
+    uint pixelLightCount = GetAdditionalLightsCount();
+
+    #if USE_CLUSTER_LIGHT_LOOP
+    [loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
+    {
+        CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
+
+        Light light;
+        UNITY_BRANCH
+        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent, meshRenderingLayers, true, light))
+        {
+            lightingData.additionalLightsColor += LightingPhysicallyBased(brdfData, brdfDataClearCoat, light,
+                                                                          inputData.normalWS, inputData.viewDirectionWS,
+                                                                          surfaceData.clearCoatMask, useSpecularHighlights, useClearCoat);
+        }
+    }
+    #endif
+
+    LIGHT_LOOP_BEGIN(pixelLightCount)
+        Light light;
+        UNITY_BRANCH
+        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent, meshRenderingLayers, true, light))
+        {
+            lightingData.additionalLightsColor += LightingPhysicallyBased(brdfData, brdfDataClearCoat, light,
+                                                                          inputData.normalWS, inputData.viewDirectionWS,
+                                                                          surfaceData.clearCoatMask, useSpecularHighlights, useClearCoat);
+        }
+    LIGHT_LOOP_END
+    #endif
+
+    #if defined(_ADDITIONAL_LIGHTS_VERTEX)
+    lightingData.vertexLightingColor += inputData.vertexLighting * brdfData.diffuse;
+    #endif
+
+#if !defined(_EXPOSURE) && REAL_IS_HALF
+    return min(CalculateFinalColor(lightingData, surfaceData.alpha), HALF_MAX);
+#else
+    return CalculateFinalColor(lightingData, surfaceData.alpha);
+#endif
+}
+
 // URP's UniversalFragmentPBR with this lighting in its place: the same lights, shadows, AO, reflections and SSR.
 half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData)
 {
@@ -227,19 +346,18 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData)
     [loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
     {
         CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
-        Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
-    #ifdef _LIGHT_LAYERS
-        if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
-    #endif
-        color += StealthDirect(b, N, V, light.direction, light.color * (light.distanceAttenuation * light.shadowAttenuation), 1.0);
+        Light light;
+        // (a lamp out of reach here skips its shadow and cookie: every term below is × its distance attenuation, 0)
+        UNITY_BRANCH
+        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent(), meshRenderingLayers, false, light))
+            color += StealthDirect(b, N, V, light.direction, light.color * (light.distanceAttenuation * light.shadowAttenuation), 1.0);
     }
     #endif
 
     LIGHT_LOOP_BEGIN(pixelLightCount)
-        Light light = GetAdditionalLight(lightIndex, inputData, shadowMask, aoFactor);
-    #ifdef _LIGHT_LAYERS
-        if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
-    #endif
+        Light light;
+        UNITY_BRANCH
+        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent(), meshRenderingLayers, false, light))
         {
             int k = -1;
             float4 lightPos = 0;

@@ -15,14 +15,18 @@ namespace Stealth.Level
     public class LightBudget : MonoBehaviour
     {
         /// <summary>
-        /// Shadows drawn at once, in units of one 1024² map: the two sharp lamps (6 each) and three more at 512² — five
+        /// Shadows drawn at once, in units of one 1024² map: the two sharp lamps (6 each) and six more at 512² — eight
         /// shadowed room lamps, those of the rooms the camera sees first. Every shadowed lamp renders its six faces every
         /// frame — at 44 the shadows alone took 15–30 ms a frame (scenario "spikes"). 2026-11-30, scenario "bench" in a lit
         /// hospital at 1440p (-shadowbudget): at 20 (seven lamps, nearest first) 377 frames over 18 ms in its lit phases,
         /// at 17.5 — 200, at 16 (four) — 159; shots of corridors and big rooms (scenario "lamps") at 17.5 are those of 20,
         /// at 16 a lobby open to many rooms went dark. The atlas (8192², the pipeline asset) has room to spare.
+        /// 2026-12-05: 21.5 — eight lamps (the own room's three, five seen rooms'). Those numbers were measured before the
+        /// shadow cache (ShadowCache): a shadowed lamp now pastes its rooms' still casters and draws only what moves, and at
+        /// five lamps a corridor's own three and two side rooms took them all — every further room seen through a doorway
+        /// stayed dark until the player walked in (its lamps by the corridor's wall leak: <see cref="Leaks"/>; play of P46).
         /// </summary>
-        public const float Budget = 17.5f;
+        public const float Budget = 21.5f;
 
         /// <summary>
         /// How many of the room lamps nearest to the camera get sharp shadow maps (1024², <see cref="SharpCost"/> medium
@@ -52,6 +56,8 @@ namespace Stealth.Level
             public LightShadows Shadows;
             public int Mask;
             public float Cost;
+            /// <summary>Its shadow faces (<see cref="FacesOf"/>).</summary>
+            public int Faces;
             public UniversalAdditionalLightData Data;
             /// <summary>A room lamp on medium maps of its own: it may be given sharp ones while it is among the nearest.</summary>
             public bool Sharpable;
@@ -60,6 +66,8 @@ namespace Stealth.Level
             public Vector3 RoomAt;
             /// <summary>Whether the last pass gave it shadows, and sharp maps (<see cref="Sticky"/>).</summary>
             public bool WasOn, WasSharp;
+            /// <summary>When its room came into view (−1: not in view now) and was last in view (<see cref="CanLead"/>).</summary>
+            public float SeenFrom, SeenLast;
         }
 
         readonly List<Entry> m_Lights = new();
@@ -99,37 +107,67 @@ namespace Stealth.Level
         /// Which lights to draw, nearest first, while they fit the budget, and which of them get sharp maps (pure): the
         /// first <paramref name="sharp"/> that may (<paramref name="sharpable"/>), at <see cref="SharpCost"/> times their
         /// cost, as long as that fits — else they are drawn as they are. Lights of <see cref="SmallCost"/> or less take
-        /// <paramref name="small"/> first, then the budget.
+        /// <paramref name="small"/> first, then the budget. A light not <paramref name="allowed"/> gets nothing (too far:
+        /// the light distance setting; an unseen room's under an unlimited budget that lights seen rooms only).
         /// </summary>
-        public static void Plan(IReadOnlyList<float> costsNearestFirst, IReadOnlyList<bool> sharpable, float budget, int sharp, bool[] on, bool[] sharpOut, float small = 0f)
+        /// <remarks>
+        /// Two limits count besides the atlas's area (<paramref name="faces"/>: each light's shadow faces — a point light's
+        /// six, a spot's one): the pipeline draws at most <paramref name="maxFaces"/> faces (URP: as many as it has visible
+        /// lights, 256) and drops the rest — lit, then, without a shadow, through walls; and the shadow cache's grid holds
+        /// <paramref name="maxCells"/> cells (<see cref="ShadowCacheFeature"/>: 512² each, a sharp face takes four) — a face it has no cell for loses its walls' shadows. A light that would pass either is not drawn.
+        /// </remarks>
+        public static void Plan(IReadOnlyList<float> costsNearestFirst, IReadOnlyList<bool> sharpable, float budget, int sharp, bool[] on, bool[] sharpOut, float small = 0f,
+                                IReadOnlyList<bool> allowed = null, IReadOnlyList<int> faces = null, int maxFaces = int.MaxValue, int maxCells = int.MaxValue)
         {
             float used = 0f, smallUsed = 0f;
-            int given = 0;
+            int given = 0, facesUsed = 0, cellsUsed = 0;
             for (int i = 0; i < costsNearestFirst.Count; i++)
             {
                 float cost = costsNearestFirst[i];
+                int f = faces != null ? faces[i] : 0;
                 if (sharpOut != null) sharpOut[i] = false;
-                if (cost <= SmallCost && smallUsed + cost <= small)
+                on[i] = false;
+                if (allowed != null && !allowed[i]) continue;
+                if (facesUsed + f > maxFaces) continue;
+                bool cells1 = cellsUsed + f <= maxCells, cells4 = cellsUsed + f * 4 <= maxCells;
+                if (cost <= SmallCost && smallUsed + cost <= small && cells1)
                 {
                     on[i] = true;
                     smallUsed += cost;
+                    facesUsed += f;
+                    cellsUsed += f;
                     continue;
                 }
-                if (sharpable != null && sharpOut != null && sharpable[i] && given < sharp && used + cost * SharpCost <= budget)
+                if (sharpable != null && sharpOut != null && sharpable[i] && given < sharp && used + cost * SharpCost <= budget && cells4)
                 {
                     on[i] = sharpOut[i] = true;
                     used += cost * SharpCost;
                     given++;
+                    facesUsed += f;
+                    cellsUsed += f * 4;
                     continue;
                 }
-                on[i] = used + cost <= budget;
-                if (on[i]) used += cost;
+                if (!cells1 || used + cost > budget) continue;
+                on[i] = true;
+                used += cost;
+                facesUsed += f;
+                cellsUsed += f;
             }
         }
 
+        /// <summary>Shadow faces of a light: a point light's six, a spot's one.</summary>
+        public static int FacesOf(LightType type) => type == LightType.Point ? 6 : 1;
+
         static readonly List<float> s_Costs = new();
+        static readonly List<int> s_Faces = new();
         static readonly List<bool> s_Sharpable = new();
-        bool[] m_Sharp = new bool[0];
+        static readonly List<Place> s_Places = new(), s_QueuePlaces = new();
+        static readonly List<int> s_Rooms = new(), s_Queue = new();
+        static readonly List<bool> s_Lead = new(), s_QueueClear = new(), s_Shadowed = new();
+        static readonly List<(int id, Bounds box)> s_InView = new();
+
+        bool[] m_Sharp = new bool[0], m_Bare = new bool[0];
+        static readonly List<bool> s_Allowed = new(), s_QueueAllowed = new();
         RoomFillField m_Fill;
         readonly RoomProbeField m_Probes = new();
 
@@ -247,6 +285,132 @@ namespace Stealth.Level
             return distanceSq / Mathf.Max(share, MinShare);
         }
 
+        /// <summary>Where a lamp's room stands for the camera (<see cref="Queue"/>, <see cref="Bare"/>).</summary>
+        public enum Place
+        {
+            /// <summary>Not seen (or not known: under the ground, no plan): shadows by distance or nothing.</summary>
+            Unseen,
+            /// <summary>A room the camera sees (through a doorway, a glazed door, up the stairs).</summary>
+            Seen,
+            /// <summary>The room the camera stands in.</summary>
+            Own,
+        }
+
+        /// <summary>
+        /// The camera's own room's lamps that come first for shadows; after them the nearest lamp of each other room the
+        /// camera sees, then everything else in its rank. A big hall (a garage's workshop: ten lamps) took the whole budget
+        /// on its own, and the paint booth seen through its open door stayed dark (2026-12-04 play).
+        /// </summary>
+        public const int OwnFirst = 3;
+
+        /// <summary>
+        /// Lamps lit without shadows at most, over the budget (each costs its pixels' shading, no shadow maps): the far
+        /// half of a big hall, a seen room's lamp the budget had no room for.
+        /// </summary>
+        public const int MaxBare = 12;
+
+        /// <summary>
+        /// The order the budget hands out shadows in (pure): <paramref name="places"/> and <paramref name="rooms"/> are in
+        /// rank order (<see cref="Rank"/>); <paramref name="order"/> gets their indices — <paramref name="first"/> (the local
+        /// player's flashlight, if on), the first <see cref="OwnFirst"/>
+        /// lamps of the camera's room, then the first lamp of every other seen room that may lead (<paramref name="lead"/>:
+        /// <see cref="CanLead"/>), then the rest as they were. Only room lamps take part: a robot's status spot by the
+        /// booth's door would have taken the booth's place, the player's own flashlight one of the room's.
+        /// </summary>
+        public static void Queue(IReadOnlyList<Place> places, IReadOnlyList<int> rooms, IReadOnlyList<bool> lead, List<int> order, int ownFirst = OwnFirst, int first = -1)
+        {
+            order.Clear();
+            int n = places.Count;
+            s_Taken.Clear();
+            for (int i = 0; i < n; i++) s_Taken.Add(false);
+            // (the local player's own flashlight before all: with the budget's eight lamps it came after the seen rooms' and
+            // went dark — its place is Unseen, not a room lamp, so it is not lit bare either)
+            if (first >= 0 && first < n) { order.Add(first); s_Taken[first] = true; }
+            for (int i = 0, own = 0; i < n && own < ownFirst; i++)
+                if (places[i] == Place.Own) { order.Add(i); s_Taken[i] = true; own++; }
+            s_Led.Clear();
+            for (int i = 0; i < n; i++)
+                if (!s_Taken[i] && places[i] == Place.Seen && lead[i] && rooms[i] >= 0 && s_Led.Add(rooms[i])) { order.Add(i); s_Taken[i] = true; }
+            for (int i = 0; i < n; i++)
+                if (!s_Taken[i]) order.Add(i);
+        }
+
+        static readonly List<bool> s_Taken = new();
+        static readonly HashSet<int> s_Led = new();
+
+        /// <summary>A seen room's lamp moves up the queue once its room has been in view this long (seconds)… At 1 s a
+        /// room seen in passing along a corridor lit up a second after it came into view — the light popping in that broke
+        /// the walk (play of P46, 2026-12-05); a doorway's edge flickering in and out of view is held by <see cref="SeenHold"/>.</summary>
+        public const float LeadAfter = 0.25f;
+        /// <summary>…and a room counts as seen this long after it went out of view (seconds): a room at a doorway's edge,
+        /// in and out of view at every sort, would swap the shadows of the camera's own room's lamps back and forth.</summary>
+        public const float SeenHold = 1f;
+
+        /// <summary>
+        /// Whether a seen room's lamp may move up the queue (pure): its room has been in view for <see cref="LeadAfter"/>
+        /// (<paramref name="seenFor"/> &lt; 0: not in view now), or it has shadows already — it keeps them while the room
+        /// is held as seen.
+        /// </summary>
+        public static bool CanLead(float seenFor, bool wasOn) => wasOn || seenFor >= LeadAfter;
+
+        /// <summary>
+        /// A lamp without shadows lights through walls and slabs: one nearer than this share of its range to a room the
+        /// camera sees, other than its own, would show its light there — it stays dark instead (<see cref="Leaks"/>). At
+        /// 0.75 of the room lamp's 9.5 m the light is ~7 % of what falls on its own floor (URP's falloff: 1/d² and the
+        /// range's smooth edge); at 4 m it was a quarter — a wall seen through a door lit from behind.
+        /// </summary>
+        public const float LeakShare = 0.75f;
+
+        /// <summary>
+        /// Whether a lamp's light without shadows would show through a wall or a slab (pure): a room in view (the camera's
+        /// own among them; <paramref name="inView"/> — its id and its box, floor to the top of its walls, every floor), not
+        /// the lamp's, within <paramref name="reach"/> of it.
+        /// </summary>
+        public static bool Leaks(Vector3 lamp, int room, float reach, IReadOnlyList<(int id, Bounds box)> inView)
+        {
+            for (int i = 0; i < inView.Count; i++)
+            {
+                var (id, box) = inView[i];
+                if (id != room && box.SqrDistance(lamp) < reach * reach) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Whether a room counts as in view for <see cref="Leaks"/> and <see cref="Queue"/> (pure): when the eye's rays reach
+        /// it (<see cref="RoomCulling.ViewShare"/>, through doorways and glass). The culling's "drawn" is no measure: it also
+        /// keeps drawn the rooms round the camera and on the floors above and below — in a garage's hall nearly all, and
+        /// then every hall lamp counted as leaking and stayed dark (2026-12-05, scenario "lamps"). The rays run on the eye's
+        /// floor only: a lamp lit without shadows may show through the slab of a landing seen up the stairs.
+        /// </summary>
+        public static bool InView(float share) => share > 0f;
+
+        /// <summary>A plan room's box for <see cref="Leaks"/>: its floor's x/z, from its floor to the top of its walls.</summary>
+        public static Bounds BoxOf(PlanRoom r)
+        {
+            float bottom = LevelLayout.FloorY(r.Floor), top = LevelLayout.FloorY(r.Floor + Mathf.Max(1, r.Levels) - 1) + LevelMetrics.WallHeight;
+            var b = new Bounds();
+            b.SetMinMax(new Vector3(r.Bounds.xMin, bottom, r.Bounds.yMin), new Vector3(r.Bounds.xMax, top, r.Bounds.yMax));
+            return b;
+        }
+
+        /// <summary>
+        /// Which lamps the budget left without shadows are lit anyway, without them (pure, in queue order): the lamps of the
+        /// camera's room and of the rooms it sees whose light through the walls would not show (<paramref name="clear"/>:
+        /// not <see cref="Leaks"/>), nearest first, at most <paramref name="max"/>. The rest stay dark: a lamp by the wall
+        /// of a room in view, and every unseen room's — their light would show only as a leak. (What a lit lamp leaks into
+        /// a room out of view stays unseen; a room coming into view is checked at the next sort, 0.2 s.)
+        /// </summary>
+        public static void Bare(IReadOnlyList<Place> places, IReadOnlyList<bool> clear, IReadOnlyList<bool> shadowed, bool[] bare, int max = MaxBare)
+        {
+            int given = 0;
+            for (int i = 0; i < places.Count; i++)
+            {
+                bare[i] = !shadowed[i] && given < max && places[i] != Place.Unseen && clear[i];
+                if (bare[i]) given++;
+            }
+        }
+
         /// <summary>A lamp that has shadows keeps them until a rival is this much nearer (squared distance ×, ≈ 16 % nearer).</summary>
         public const float StayOn = 0.7f;
         /// <summary>A lamp that has sharp maps keeps them until a rival is this much nearer (squared distance ×, ≈ 29 % nearer).</summary>
@@ -308,7 +472,12 @@ namespace Stealth.Level
             for (int i = 0; i < m_Lights.Count; i++)
             {
                 var light = m_Lights[i].Light;
-                if (light == null || !light.isActiveAndEnabled) continue; // (a switched-off flashlight takes no share)
+                if (light == null || !light.isActiveAndEnabled)
+                {
+                    // (a switched-off flashlight takes no share; a lamp out of the sort starts its time in view anew: CanLead)
+                    if (m_Lights[i].SeenFrom >= 0f) { var off = m_Lights[i]; off.SeenFrom = -1f; m_Lights[i] = off; }
+                    continue;
+                }
                 var at = light.transform.position;
                 float d = Sticky((at - eye).sqrMagnitude, m_Lights[i].WasOn, m_Lights[i].WasSharp);
                 // (the room on the lamp's own floor; under the ground — basement, sewer — there are no rooms of the plan)
@@ -328,24 +497,91 @@ namespace Stealth.Level
                 m_Order.Add((d, i));
             }
             m_Order.Sort((a, b) => a.distance.CompareTo(b.distance));
-            s_Costs.Clear();
-            s_Sharpable.Clear();
-            foreach (var (_, i) in m_Order) { s_Costs.Add(m_Lights[i].Cost); s_Sharpable.Add(m_Lights[i].Sharpable); }
-            if (m_On.Length < s_Costs.Count) { m_On = new bool[s_Costs.Count * 2]; m_Sharp = new bool[s_Costs.Count * 2]; }
-            Plan(s_Costs, s_Sharpable, Stealth.Game.DevFlags.ShadowBudget > 0f ? Stealth.Game.DevFlags.ShadowBudget : Budget, SharpLamps, m_On, m_Sharp, SmallBudget);
+            // where each lamp's room stands for the camera, in rank order; then the queue: the camera's room's first
+            // lamps, every seen room's nearest, the rest
+            s_Places.Clear();
+            s_Rooms.Clear();
+            s_Lead.Clear();
+            s_InView.Clear();
+            float now = Time.time;
+            bool known = plan != null && eye.y > LevelLayout.Underground;
+            // (the rooms in view now, the camera's own among them: where a lamp's light through a wall would show)
+            if (known)
+                foreach (var r in plan.Rooms)
+                    if (r.Id == eyeRoom || InView(RoomCulling.ViewShare(r.Id))) s_InView.Add((r.Id, BoxOf(r)));
+            var budgetLevel = GameSettings.LightBudget;
+            bool unlimited = LightSettingsRules.SwitchesApply(budgetLevel);
+            float reach = LightSettingsRules.Reach(GameSettings.LightReach);
+            var ownFlash = PlayerController.Local != null ? PlayerController.Local.Flashlight : null;
+            s_Allowed.Clear();
             for (int k = 0; k < m_Order.Count; k++)
             {
-                var e = m_Lights[m_Order[k].index];
-                bool on = m_On[k];
+                int i = m_Order[k].index;
+                var e = m_Lights[i];
+                var place = Place.Unseen;
+                // (room lamps only: status spots, desk lamps and the flashlight keep their rank and their small share)
+                if (known && e.Sharpable && e.Room >= 0 && e.Light.transform.position.y > LevelLayout.Underground)
+                {
+                    bool seenNow = e.Room != eyeRoom && InView(RoomCulling.ViewShare(e.Room));
+                    if (seenNow) { if (e.SeenFrom < 0f) e.SeenFrom = now; e.SeenLast = now; }
+                    else e.SeenFrom = -1f;
+                    m_Lights[i] = e;
+                    if (e.Room == eyeRoom) place = Place.Own;
+                    else if (seenNow || now - e.SeenLast < SeenHold) place = Place.Seen;
+                }
+                else if (e.SeenFrom >= 0f) { e.SeenFrom = -1f; m_Lights[i] = e; } // (under the ground, or not a room lamp: no time in view)
+                s_Places.Add(place);
+                // (too far for the light distance setting — but never the camera's own room's lamps, nor the player's
+                // flashlight; under an unlimited budget that lights seen rooms only, an unseen room's lamp gets nothing)
+                bool allowed = place == Place.Own || e.Light == ownFlash
+                    || (e.Light.transform.position - eye).sqrMagnitude <= reach * reach;
+                if (allowed && unlimited && GameSettings.SeenRoomsOnly && known && e.Sharpable && place == Place.Unseen) allowed = false;
+                s_Allowed.Add(allowed);
+                s_Rooms.Add(e.Room);
+                s_Lead.Add(CanLead(e.SeenFrom < 0f ? -1f : now - e.SeenFrom, e.WasOn));
+            }
+            int flash = -1;
+            if (ownFlash != null)
+                for (int k = 0; k < m_Order.Count && flash < 0; k++)
+                    if (m_Lights[m_Order[k].index].Light == ownFlash) flash = k;
+            Queue(s_Places, s_Rooms, s_Lead, s_Queue, OwnFirst, flash);
+            s_Costs.Clear();
+            s_Faces.Clear();
+            s_Sharpable.Clear();
+            s_QueuePlaces.Clear();
+            s_QueueClear.Clear();
+            s_QueueAllowed.Clear();
+            foreach (int q in s_Queue)
+            {
+                int i = m_Order[q].index;
+                s_Costs.Add(m_Lights[i].Cost);
+                s_Faces.Add(m_Lights[i].Faces);
+                s_Sharpable.Add(m_Lights[i].Sharpable);
+                s_QueuePlaces.Add(s_Places[q]);
+                var lamp = m_Lights[i].Light;
+                s_QueueAllowed.Add(s_Allowed[q]);
+                s_QueueClear.Add(s_Allowed[q] && s_Places[q] != Place.Unseen && !Leaks(lamp.transform.position, m_Lights[i].Room, lamp.range * LeakShare, s_InView));
+            }
+            if (m_On.Length < s_Costs.Count) { m_On = new bool[s_Costs.Count * 2]; m_Sharp = new bool[s_Costs.Count * 2]; m_Bare = new bool[s_Costs.Count * 2]; }
+            float budget = Stealth.Game.DevFlags.ShadowBudget > 0f ? Stealth.Game.DevFlags.ShadowBudget : LightSettingsRules.Budget(budgetLevel);
+            Plan(s_Costs, s_Sharpable, budget, SharpLamps, m_On, m_Sharp, SmallBudget, s_QueueAllowed, s_Faces, LightSettingsRules.MaxFaces, LightSettingsRules.MaxCacheCells);
+            s_Shadowed.Clear();
+            for (int k = 0; k < s_Costs.Count; k++) s_Shadowed.Add(m_On[k]);
+            Bare(s_QueuePlaces, s_QueueClear, s_Shadowed, m_Bare);
+            for (int k = 0; k < s_Queue.Count; k++)
+            {
+                int index = m_Order[s_Queue[k]].index;
+                var e = m_Lights[index];
+                bool on = m_On[k], lit = on || m_Bare[k];
                 e.WasOn = on;
                 e.WasSharp = on && m_Sharp[k];
-                m_Lights[m_Order[k].index] = e;
+                m_Lights[index] = e;
                 var shadows = on && !Stealth.Game.DevFlags.NoLampShadows ? e.Shadows : LightShadows.None;
                 if (e.Light.shadows != shadows) e.Light.shadows = shadows;
-                int mask = on ? e.Mask : 0;
+                int mask = lit ? e.Mask : 0;
                 if (e.Light.cullingMask != mask)
                 {
-                    if (Debug.isDebugBuild) FrameEvents.Add(on ? "lamp in" : "lamp out");
+                    if (Debug.isDebugBuild) FrameEvents.Add(lit ? "lamp in" : "lamp out");
                     e.Light.cullingMask = mask;
                 }
                 if (e.Sharpable && e.Data != null)
@@ -376,14 +612,16 @@ namespace Stealth.Level
             int eyeRoom = plan != null ? plan.RoomAt(new Vector3(eye.x, LevelLayout.FloorY(LevelLayout.FloorOf(eye.y)) + 0.3f, eye.z))?.Id ?? -1 : -1;
             int eyeSpace = plan != null ? plan.SpaceAt(Mathf.Clamp(LevelLayout.FloorOf(eye.y), 0, plan.Floors - 1), new Vector2(eye.x, eye.z)) : -1;
             sb.Append($"eye room {eyeRoom} space {eyeSpace} floor {LevelLayout.FloorOf(eye.y)}");
-            for (int k = 0; k < Mathf.Min(n, m_Order.Count); k++)
+            // (in the order shadows were handed out: Queue)
+            for (int k = 0; k < Mathf.Min(n, s_Queue.Count); k++)
             {
-                var (rank, i) = m_Order[k];
+                if (s_Queue[k] >= m_Order.Count) continue;
+                var (rank, i) = m_Order[s_Queue[k]];
                 if (i >= m_Lights.Count) continue; // (a light gone since the last sort)
                 var e = m_Lights[i];
                 if (e.Light == null) continue;
                 float d = (e.Light.transform.position - eye).magnitude;
-                sb.Append('\n').Append($"  #{k} {e.Light.transform.parent?.name}/{e.Light.name} room {e.Room} shown {RoomCulling.Shows(e.Room)} share {RoomCulling.ViewShare(e.Room):0.000} d {d:0.0} m rank {rank:0} cost {e.Cost:0.##} {(e.WasOn ? "ON" : "off")}{(e.WasSharp ? " sharp" : "")}");
+                sb.Append('\n').Append($"  #{k} {e.Light.transform.parent?.name}/{e.Light.name} room {e.Room} shown {RoomCulling.Shows(e.Room)} share {RoomCulling.ViewShare(e.Room):0.000} d {d:0.0} m rank {rank:0} cost {e.Cost:0.##} {(k < s_QueuePlaces.Count ? s_QueuePlaces[k].ToString() : "")} {(e.WasOn ? "ON" : e.Light.cullingMask != 0 ? "bare" : "off")}{(e.WasSharp ? " sharp" : "")}");
             }
             return sb.ToString();
         }
@@ -406,7 +644,7 @@ namespace Stealth.Level
                 // flashlight and the cameras' spots keep their own tiers)
                 bool sharpable = (l.type == LightType.Point || l.type == LightType.Spot && l.spotAngle >= WideSpot && l.GetComponentInParent<RoomLight>() != null) && l.range >= 4f && data != null && !data.usePipelineSettings
                                  && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
-                m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, Cost = CostOf(l), Data = data, Sharpable = sharpable, Room = NotLooked });
+                m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
             }
         }
     }

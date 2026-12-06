@@ -268,11 +268,18 @@ namespace Stealth.Tests
             Assert.AreEqual(0f, VoiceAcoustics.DistanceGain(S.MaxDistance, S));
             VoiceAcoustics.Blocked(1f, S, out float openVol, out float openCut);
             VoiceAcoustics.Blocked(0.35f, S, out float wallVol, out float wallCut); // one wall (HearingSettings.Wall)
+            VoiceAcoustics.Blocked(0.35f * 0.35f, S, out float twoVol, out float twoCut);
+            VoiceAcoustics.Blocked(0.6f, S, out float doorVol, out float doorCut); // a closed door
             VoiceAcoustics.Blocked(0f, S, out float shutVol, out float shutCut);
             Assert.AreEqual(1f, openVol);
             Assert.Greater(openCut, 20000f);
             Assert.Less(wallVol, openVol);
-            Assert.Less(wallCut, 3000f, "a voice through a wall is muffled");
+            Assert.AreEqual(S.WallCutoff, wallCut, 1f, "one wall: duller, the words still clear");
+            Assert.AreEqual(S.WallVolume, wallVol, 1e-3f);
+            Assert.AreEqual(S.WallCutoff * 0.5f, twoCut, 1f, "each further wall halves it");
+            Assert.Less(twoVol, wallVol);
+            Assert.Greater(doorCut, wallCut, "a door is less than a wall");
+            Assert.Greater(doorVol, wallVol);
             Assert.AreEqual(S.BlockedVolume, shutVol, 1e-4f);
             Assert.AreEqual(S.BlockedCutoff, shutCut, 1f);
         }

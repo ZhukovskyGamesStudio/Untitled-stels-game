@@ -18,7 +18,7 @@ description: "Звук USG: откуда звуки (CC0-записи, recorded.
 ## Звук роботов
 
 **Звук роботов**: у каждого вида свой мотор (`AssetBuilder.MotorFor`) и высота голоса (`AudioRules.VoicePitch`); реплики охраны («Обнаружен нарушитель», «Веду преследование»…) — `AudioRules.Voice(вид, было, стало)`: у торговца (`Salesman`) их нет совсем (`AudioTests.TheSalesmanNeverCallsOutAnIntruder`); шаги шагающих — по
-касанию ступни (`ProceduralLegs.FootDown` → `AudioDirector.OnFootDown`: охранник, ищейка, паук — свои клипы); всё, что звучит через
+касанию ступни (`ProceduralLegs.FootDown` → `AudioDirector.OnFootDown`; без ног, но по полу — по таймеру): у шага свой класс по размеру, весу и угрозе — `AudioRules.StepOf` (охранник; красные — тяжёлый; сейсмик — топот с гулом; зелёные и мелкие — лёгкий; паук — щелчок когтя; остальные — общий `RobotStep`), громкость — `AudioRules.StepVolume` (тяжелее и опаснее — громче), по четыре дубля `SoundBank.GuardSteps/HeavySteps/StompSteps/LightSteps/SpiderSteps` из `recorded.py *_step` (записи OpenGameArt: CC-BY шаги робота Lee Barkovich, CC0 мех-топот, металл, чугун, щелчки — `cc0_sources.py`)); всё, что звучит через
 перекрытия, глохнет (`AudioDirector.Muffle` → `AudioRules.FloorFactor`, `AudioMix.ThroughFloor`; петли `LoopSound` тоже).
 Шагов нет у сидящего в машине и на лестнице. Короткие звуки предзагружаются со сценой (`AssetBuilder.Audio`: иначе плеер не создавал FMOD-звук). Громкость из настроек применяется сразу (вес кроссфейда отдельно от громкости), фон исследования тихий (`AudioMix.ExploreMusic`),
 двери — `AudioMix.Doors`.
@@ -48,6 +48,10 @@ description: "Звук USG: откуда звуки (CC0-записи, recorded.
   голос в мире — `VoicePlayback` (ребёнок `Voice` префаба игрока: плоский клип × голос в `OnAudioFilterRead`, потом Low-pass/Echo/Reverb),
   маршрут — `VoiceHub` (сервер делает шум `NoiseSystem.EmitServer` по сырому уровню и пересылает), сеть — `Net/VoiceNet` (named messages, Unreliable);
   настройки — `Data/Config/Audio` → `Voice`, выбор игрока — `VoicePrefs` (вторая колонка страницы настроек), кнопка — `GameAction.PushToTalk` (CapsLock).
+- Голос за стенами (`VoiceAcoustics.Blocked`): считается в стенах — за одной стеной срез `VoiceSettings.WallCutoff` (3 кГц, слова
+  разборчивы) и громкость `WallVolume` (0,6), каждая следующая стена — срез вдвое и громкость ещё раз, до бормотания (`BlockedCutoff`/`BlockedVolume`);
+  закрытая дверь — около полстены; мебель голос не глушит (`Perception.SoundTransmission(..., furniture: false)`). Раньше одна стена давала ~950 Гц,
+  и напарник в соседней комнате терялся (игра P46, 2026-12-05). Путь звука через проёмы — не сделан (прямая линия).
 - Ретранслятор (`LureRelay`) играет настоящие слова игроков: пока в доме есть ретранслятор (`VoiceHub.RememberServer`), сервер
   держит в памяти последние секунды речи каждого (`VoiceMemory`, кадры как пришли; очищается в начале дома), на зов берёт 0.8–2.5 с
   речи игрока дальше `GameManager.LureNear` (ping — от его имени), шлёт всем одним надёжным сообщением `stealth.voice.lure`

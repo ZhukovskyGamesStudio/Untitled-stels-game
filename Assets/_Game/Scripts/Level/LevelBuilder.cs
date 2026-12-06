@@ -1222,6 +1222,7 @@ namespace Stealth.Level
             var list = new List<Vector3>();
             m_Inner = list;
             m_InnerRooms.Clear();
+            m_InnerSpans.Clear();
             var d = w.Dir;
             var n = new Vector2(-d.y, d.x);
             var mid = w.At(w.Length / 2f);
@@ -1238,9 +1239,61 @@ namespace Stealth.Level
                 {
                     list.Add(new Vector3(side.x, 0f, side.y));
                     m_InnerRooms.Add(k == CellKind.Room ? m_Plan.IdAt(w.Floor, c.x, c.y) : -1); // (over an atrium's void: no room on this storey — its look's band would float)
+                    m_InnerSpans.Add((float.NegativeInfinity, float.PositiveInfinity));
+                }
+                else if (k == CellKind.Pocket && !w.Shaped && OpenPast(w, side, m_Plan.IdAt(w.Floor, c.x, c.y), out float s0, out float s1, out int room))
+                {
+                    // a straight wall running on behind a cut corner or a rotunda into its pocket: its stretch between the bent
+                    // wall's end and the room's cells is in the room's sight — it stood bare, a cream strip in the corner
+                    // between the wallpaper (play of 2026-12-06). Only that stretch (switches and posters stay out of the pocket).
+                    list.Add(new Vector3(side.x, 0f, side.y));
+                    m_InnerRooms.Add(room);
+                    m_InnerSpans.Add((s0, s1));
                 }
             }
+            m_InnerWall = w;
             return list;
+        }
+
+        /// <summary>
+        /// Where a straight wall with the pocket of a cut corner (or a rotunda) on this side is still seen from the room: from
+        /// the point where a bent wall of its floor ends on its line to its end that meets the room's cells (metres from A).
+        /// </summary>
+        bool OpenPast(PlanWall w, Vector2 side, int pocketRoom, out float from, out float to, out int room)
+        {
+            from = to = 0f;
+            room = pocketRoom;
+            if (pocketRoom < 0) return false;
+            float len = w.Length;
+            var d = w.Dir;
+            int end = -1;
+            for (int e = 0; e < 2 && end < 0; e++)
+            {
+                // just past this end, on this side, the pocket's own room's cells (a pocket keeps its room's id): the end the
+                // room sees — not a neighbour across the wall that meets this one at its corner
+                float s = e == 0 ? -HousePlan.Res * 0.5f : len + HousePlan.Res * 0.5f;
+                var c = HousePlan.CellOf(w.At(s) + side * (HousePlan.Res * 0.5f));
+                if (m_Plan.KindAt(w.Floor, c.x, c.y) == CellKind.Room && m_Plan.IdAt(w.Floor, c.x, c.y) == pocketRoom) end = e;
+            }
+            if (end < 0) return false;
+            float meet = float.NaN;
+            foreach (var o in m_Plan.Walls)
+            {
+                if (o == w || !o.Shaped || o.Floor != w.Floor) continue;
+                foreach (var (p, q) in new[] { (o.A, o.B), (o.B, o.A) })
+                {
+                    var v = p - w.A;
+                    float along = Vector2.Dot(v, d);
+                    if (Mathf.Abs(Vector2.Dot(v, side)) > 0.05f || along < 0.02f || along > len - 0.02f) continue;
+                    if (Vector2.Dot(q - w.A, side) <= 0f) continue; // (a bent wall of the room on the far side)
+                    // the bent wall's end nearest to the room's end bounds what the room sees
+                    if (float.IsNaN(meet) || (end == 0 ? along < meet : along > meet)) meet = along;
+                }
+            }
+            if (float.IsNaN(meet)) return false;
+            from = end == 0 ? 0f : meet;
+            to = end == 0 ? meet : len;
+            return to - from > 0.03f;
         }
 
         /// <summary>The vault's doorway (<see cref="LevelLayout.VaultDoorway"/>) — wider, for the round bank door.</summary>
@@ -1269,17 +1322,35 @@ namespace Stealth.Level
             if ((b - a).magnitude < 0.05f) return;
             bool known = ReferenceEquals(sides, m_Inner); // (the sides InnerNormals found: their rooms are known)
             for (int i = 0; i < sides.Count; i++)
+            {
+                Vector3 fa = a, fb = b;
+                bool ca = cornerA, cb = cornerB, sa = cornerA && m_StraightA, sb = cornerB && m_StraightB, ja = jointA, jb = jointB;
+                if (known && i < m_InnerSpans.Count && (!float.IsInfinity(m_InnerSpans[i].from) || !float.IsInfinity(m_InnerSpans[i].to)))
+                {
+                    // a side the room sees only in part (OpenPast): this piece cut to that stretch, a corner where it was cut
+                    var (s0, s1) = m_InnerSpans[i];
+                    var o = new Vector3(m_InnerWall.A.x, a.y, m_InnerWall.A.y);
+                    var dir = new Vector3(m_InnerWall.Dir.x, 0f, m_InnerWall.Dir.y);
+                    float ta = Vector3.Dot(a - o, dir), tb = Vector3.Dot(b - o, dir);
+                    float lo = Mathf.Max(ta, s0), hi = Mathf.Min(tb, s1);
+                    if (hi - lo < 0.03f) continue;
+                    if (lo > ta + 0.001f) { fa = o + dir * lo; ca = true; sa = false; ja = false; }
+                    if (hi < tb - 0.001f) { fb = o + dir * hi; cb = true; sb = false; jb = false; }
+                }
                 Shell.Walls.Add(new WallFace
                 {
-                    A = a, B = b, Y0 = y0, Y1 = y1, Normal = sides[i], Floor = m_Floor, Exterior = outside,
-                    CornerA = cornerA, CornerB = cornerB, JointA = jointA, JointB = jointB,
-                    StraightA = cornerA && m_StraightA, StraightB = cornerB && m_StraightB,
+                    A = fa, B = fb, Y0 = y0, Y1 = y1, Normal = sides[i], Floor = m_Floor, Exterior = outside,
+                    CornerA = ca, CornerB = cb, JointA = ja, JointB = jb,
+                    StraightA = sa, StraightB = sb,
                     RoomTag = known && i < m_InnerRooms.Count ? m_InnerRooms[i] + 1 : 0,
                 });
+            }
         }
 
         List<Vector3> m_Inner;                       // the last InnerNormals list, and the room each of its sides looks into
         readonly List<int> m_InnerRooms = new();
+        readonly List<(float from, float to)> m_InnerSpans = new(); // (where along the wall each side is seen: all of it, or OpenPast's stretch)
+        PlanWall m_InnerWall;
 
         /// <summary>
         /// Where a wall runs along the hole in the slab above it that the stairs leaving its floor climb through: spans
@@ -1450,6 +1521,10 @@ namespace Stealth.Level
 
         /// <summary>The house's services (<see cref="UtilityPlan"/>: ducts, pipes, panels, sockets): one mesh, a submesh per material.</summary>
         /// <summary>A light switch beside every doorway of a room (<see cref="UtilityPlan.SwitchSpots"/>), numbered in the plan's order on every peer.</summary>
+        /// <summary>How far over a code note's spot its surface is looked for, metres (and down to the floor below it).</summary>
+        const float NoteSearch = 0.5f;
+        static readonly RaycastHit[] s_NoteHits = new RaycastHit[16];
+
         /// <summary>
         /// The code safes' notes (<see cref="LevelLayout.CodeSafes"/>): each lies on the top of the furniture under its spot
         /// (found by a ray down: a spot is a little over the surface), turned to read from the front of that furniture.
@@ -1460,9 +1535,18 @@ namespace Stealth.Level
             Physics.SyncTransforms(); // (the props were just placed)
             foreach (var c in m_Layout.CodeSafes)
             {
+                // the upward-facing surface nearest the spot's height, above or below it: the ray used to start 6 cm over the
+                // spot and reach 40 cm — a top higher than the planned one began inside the piece (not hit), a lower one was
+                // out of reach, and the note hung in the air (play of P46, 2026-12-05)
                 var at = c.Note;
-                if (Physics.Raycast(c.Note + Vector3.up * 0.06f, Vector3.down, out var hit, 0.4f, ~0, QueryTriggerInteraction.Ignore) && hit.normal.y > 0.7f)
-                    at = hit.point + Vector3.up * 0.001f;
+                int n = Physics.RaycastNonAlloc(c.Note + Vector3.up * NoteSearch, Vector3.down, s_NoteHits, NoteSearch * 2f + 1.2f, ~0, QueryTriggerInteraction.Ignore);
+                float best = float.PositiveInfinity;
+                for (int i = 0; i < n; i++)
+                {
+                    var h = s_NoteHits[i];
+                    float off = Mathf.Abs(h.point.y - c.Note.y);
+                    if (h.normal.y > 0.7f && off < best) { best = off; at = h.point + Vector3.up * 0.001f; }
+                }
                 var go = Place(m_Art.CodeNote, $"CodeNote_{c.Prop}", at, Quaternion.Euler(0f, c.NoteYaw, 0f));
                 if (go.TryGetComponent<CodeNote>(out var note)) note.Show(Items.CodeLock.Text(c.Alphabet, c.Code));
             }
@@ -1676,11 +1760,12 @@ namespace Stealth.Level
                         stair |= l.NearStair(w.Floor, new Vector3(q.x, 0f, q.y), 0.2f);
                     }
                     if (stair) continue;
-                    // nobody looks into a restroom, a changing room or the vault from the street
+                    // nobody looks into a restroom, a changing room or the vault from the street; a storeroom has none either: its
+                    // racks stand along every wall (a storeroom alone in its block had windows on three walls and no rack — play of 2026-12-06)
                     if (ik == CellKind.Room)
                     {
                         int id = plan.IdAt(w.Floor, inside.x, inside.y);
-                        if (id == l.VaultRoom || (id >= 0 && id < plan.Rooms.Count && plan.Rooms[id].Type is RoomType.Restroom or RoomType.LockerRoom or RoomType.PaintBooth or RoomType.Workshop or RoomType.Utility or RoomType.Operating or RoomType.Imaging or RoomType.Bathroom or RoomType.FlatHall)) continue; // the hall's street wall is its doors; theatres and X-ray rooms are shut in
+                        if (id == l.VaultRoom || (id >= 0 && id < plan.Rooms.Count && plan.Rooms[id].Type is RoomType.Restroom or RoomType.LockerRoom or RoomType.Storage or RoomType.PaintBooth or RoomType.Workshop or RoomType.Utility or RoomType.Operating or RoomType.Imaging or RoomType.Bathroom or RoomType.FlatHall)) continue; // the hall's street wall is its doors; theatres and X-ray rooms are shut in
                     }
                     roomOf.Add(plan.IdAt(w.Floor, inside.x, inside.y));
                     list.Add((new Vector3(p.x, LevelLayout.FloorY(w.Floor) + LevelMetrics.WindowCenterY, p.y), Mathf.Atan2(n.x, n.y) * Mathf.Rad2Deg, i, at));

@@ -37,6 +37,11 @@ Shader "Stealth/GasFog"
                 #endif
                 float3 world = ComputeWorldSpacePosition(uv, raw, UNITY_MATRIX_I_VP);
                 float3 eye = _WorldSpaceCameraPos;
+                // (exact early-out, most of the frame indoors: the density is 0 inside the house's footprint (GasDensity's ramp)
+                // and the footprint is convex — a segment between two points inside it crosses no gas: tau 0, the colour as is)
+                bool eyeIn = all(abs(eye.xz - _GasBox.xy) <= _GasBox.zw);
+                bool hitIn = all(abs(world.xz - _GasBox.xy) <= _GasBox.zw);
+                if (!sky && eyeIn && hitIn) return half4(col, 1);
                 float3 dir = normalize(world - eye);
                 float len = sky ? GasSkyDistance() : distance(world, eye);
                 if (sky) col += GasSky(dir);

@@ -28,7 +28,11 @@ namespace Stealth.Level
             public Vector3[] Position;
             public Quaternion[] Rotation;
             public Mesh[] Mesh;         // (a part re-dressed with another mesh moved too)
+            public MeshFilter[] Filters;
             public bool Holding;
+            public bool Lone;           // one part of a piece of furniture nobody tells about: looked at every frame
+            public int Moves;           // (a lone part that keeps moving — a clock hand — stops being followed)
+            public bool Restless;       // never put in the cache again; still looked at when stirred (a mark taken off)
             public bool Stirred;        // its owner says something of it changed: look at its parts
             public float Still;         // when it last moved
         }
@@ -37,6 +41,10 @@ namespace Stealth.Level
         static readonly Dictionary<Component, Thing> s_Known = new();
         static GameObject s_Root;
         static int s_Seen = -1;
+        static int s_PropsSeen;
+
+        /// <summary>A lone furniture part that moved this often (or once after it settled) casts itself for good.</summary>
+        const int RestlessMoves = 8;
 
         /// <summary>Parts casting from the cache now (the cache's log).</summary>
         public static int Holding { get; private set; }
@@ -62,16 +70,26 @@ namespace Stealth.Level
                 foreach (var d in AutoDoor.All) if (d != null && d.transform.IsChildOf(root.transform)) Track(d, now);
                 foreach (var s in Items.Storage.All) if (s != null && s.transform.IsChildOf(root.transform)) Track(s, now);
             }
+            var props = ActiveLevel.Props;
+            if (on && props.Count != s_PropsSeen)
+            {
+                if (props.Count < s_PropsSeen) s_PropsSeen = 0;
+                for (int i = s_PropsSeen; i < props.Count; i++) TrackParts(props[i], now);
+                s_PropsSeen = props.Count;
+            }
             Step(now, on);
         }
 
         /// <summary>Follow a thing (its renderers that cast one-sided: a two-sided caster keeps casting itself).</summary>
-        public static void Track(Component owner, float now)
+        public static void Track(Component owner, float now) => Track(owner, now, false);
+
+        static void Track(Component owner, float now, bool alone)
         {
             if (owner == null || s_Known.ContainsKey(owner)) return;
             s_Known[owner] = null; // (known, even with nothing to follow)
             var parts = new List<MeshRenderer>();
-            foreach (var r in owner.GetComponentsInChildren<MeshRenderer>(true))
+            var found = alone && owner is MeshRenderer self ? new[] { self } : owner.GetComponentsInChildren<MeshRenderer>(true);
+            foreach (var r in found)
                 if (r.shadowCastingMode is ShadowCastingMode.On or ShadowCastingMode.ShadowsOnly && r.gameObject.layer != ShadowCache.Layer
                     && r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null)
                     parts.Add(r);
@@ -80,7 +98,7 @@ namespace Stealth.Level
             var t = new Thing
             {
                 Owner = owner, Parts = parts.ToArray(), Layers = new int[n], Shown = new bool[n], Held = new bool[n], Was = new Bounds[n],
-                Position = new Vector3[n], Rotation = new Quaternion[n], Mesh = new Mesh[n], Still = now, Stirred = true,
+                Position = new Vector3[n], Rotation = new Quaternion[n], Mesh = new Mesh[n], Filters = new MeshFilter[n], Still = now, Stirred = true,
             };
             for (int k = 0; k < n; k++)
             {
@@ -88,11 +106,30 @@ namespace Stealth.Level
                 // (a part marked by a player right now has the default layer of its own: MarkedThings gives it back later)
                 t.Layers[k] = p.gameObject.layer == MarkedThings.XrayLayer ? 0 : p.gameObject.layer;
                 t.Shown[k] = Shows(p);
-                t.Mesh[k] = MeshOf(p);
+                p.TryGetComponent(out t.Filters[k]);
+                t.Mesh[k] = t.Filters[k] != null ? t.Filters[k].sharedMesh : null;
                 p.transform.GetPositionAndRotation(out t.Position[k], out t.Rotation[k]);
             }
             s_Things.Add(t);
             s_Known[owner] = t;
+        }
+
+        /// <summary>
+        /// The furniture nobody tells about when it changes (C2): each of its casting parts is followed on its own and looked
+        /// at every frame — still, it casts from the cache like a door; a part that keeps moving (a clock's hands) is dropped
+        /// and casts itself. Doors and storage furniture are followed as wholes (<see cref="Track"/>); parts with mesh LODs
+        /// (scans) stay live, as the cache would draw their first LOD and the camera another.
+        /// </summary>
+        static void TrackParts(GameObject prop, float now)
+        {
+            if (prop == null) return;
+            foreach (var r in prop.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (s_Known.ContainsKey(r) || r.GetComponentInParent<AutoDoor>(true) != null || r.GetComponentInParent<Items.Storage>(true) != null) continue;
+                if (r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null && mf.sharedMesh.lodCount > 1) { s_Known[r] = null; continue; }
+                Track(r, now, alone: true); // (the renderer alone: a child mesh is followed on its own)
+                if (s_Known.TryGetValue(r, out var t) && t != null) t.Lone = true;
+            }
         }
 
         /// <summary>
@@ -123,17 +160,24 @@ namespace Stealth.Level
                     s_Things.RemoveAt(i);
                     continue;
                 }
-                if (t.Stirred)
+                if (t.Stirred || (t.Lone && !PropBatches.IsMerged((Renderer)t.Owner))) // (merged: casts through its batch; a merge undone stirs all)
                 {
                     t.Stirred = false;
-                    if (Moved(t))
+                    if (Moved(t, out bool shifted))
                     {
+                        bool held = t.Holding;
                         Wake(t);
                         t.Still = now;
+                        if (t.Lone && shifted && (held || ++t.Moves >= RestlessMoves)) // (merged, unmerged, hidden: not restless)
+                        {
+                            // (casts itself for good; kept in the list so a mark taken off still gets its layer put right)
+                            t.Lone = false;
+                            t.Restless = true;
+                        }
                     }
                 }
                 if (!on) Wake(t);
-                else if (!t.Holding && now - t.Still >= SettleSeconds) Hold(t);
+                else if (!t.Holding && !t.Restless && now - t.Still >= SettleSeconds) Hold(t);
             }
         }
 
@@ -145,17 +189,22 @@ namespace Stealth.Level
             s_Known.Clear();
             s_Root = null;
             s_Seen = -1;
+            s_PropsSeen = 0;
         }
 
         // (merged into a batch — PropBatches — it casts through the batch: not from the cache; a room's culling, which hides it
         // only from the cameras for now, does not count: the cache draws it anyway, as its shadow still falls into sight)
         static bool Shows(MeshRenderer r) => r.enabled && r.gameObject.activeInHierarchy && !PropBatches.IsMerged(r);
 
-        static Mesh MeshOf(MeshRenderer r) => r.TryGetComponent<MeshFilter>(out var f) ? f.sharedMesh : null;
+        // (bit for bit: Unity's == lets a turn under ~0.16° or a move under 10 µm pass as still — a clock's hour hand)
+        static bool Same(Vector3 a, Vector3 b) => a.x.Equals(b.x) && a.y.Equals(b.y) && a.z.Equals(b.z);
+        static bool Same(Quaternion a, Quaternion b) => a.x.Equals(b.x) && a.y.Equals(b.y) && a.z.Equals(b.z) && a.w.Equals(b.w);
 
-        static bool Moved(Thing t)
+        /// <summary><paramref name="shifted"/>: a part moved or changed its mesh (not only shown or hidden — a merge, a switch).</summary>
+        static bool Moved(Thing t, out bool shifted)
         {
             bool moved = false;
+            shifted = false;
             for (int k = 0; k < t.Parts.Length; k++)
             {
                 var p = t.Parts[k];
@@ -167,10 +216,12 @@ namespace Stealth.Level
                 // (a mark taken off a part after it woke puts back the layer it had when marked: the cache's)
                 if (!t.Held[k] && p.gameObject.layer == ShadowCache.Layer) p.gameObject.layer = t.Layers[k];
                 bool shown = Shows(p);
-                var mesh = MeshOf(p);
+                var f = t.Filters[k];
+                var mesh = f != null ? f.sharedMesh : null;
                 p.transform.GetPositionAndRotation(out var pos, out var rot);
                 // (exact: a door poses its leaf every frame, with the same numbers while it stands)
-                if (shown == t.Shown[k] && pos == t.Position[k] && rot == t.Rotation[k] && mesh == t.Mesh[k]) continue;
+                if (shown == t.Shown[k] && Same(pos, t.Position[k]) && Same(rot, t.Rotation[k]) && mesh == t.Mesh[k]) continue;
+                if (!Same(pos, t.Position[k]) || !Same(rot, t.Rotation[k]) || mesh != t.Mesh[k]) shifted = true;
                 t.Shown[k] = shown;
                 t.Mesh[k] = mesh;
                 t.Position[k] = pos;
@@ -183,6 +234,9 @@ namespace Stealth.Level
         static void Hold(Thing t)
         {
             t.Holding = true;
+            // (one change for the whole thing: a touch a part made a door or a cabinet 10–25 of the cache's remembered changes)
+            Bounds all = default;
+            bool any = false;
             for (int k = 0; k < t.Parts.Length; k++)
             {
                 var p = t.Parts[k];
@@ -191,24 +245,30 @@ namespace Stealth.Level
                 p.gameObject.layer = ShadowCache.Layer;
                 t.Held[k] = true;
                 t.Was[k] = p.bounds;
-                ShadowCache.Hold(p);
+                if (any) all.Encapsulate(t.Was[k]); else { all = t.Was[k]; any = true; }
+                ShadowCache.Hold(p, touch: false);
                 Holding++;
             }
+            if (any) ShadowCache.Touch(all);
         }
 
         static void Wake(Thing t)
         {
             if (!t.Holding) return;
             t.Holding = false;
+            Bounds all = default;
+            bool any = false;
             for (int k = 0; k < t.Parts.Length; k++)
             {
                 if (!t.Held[k]) continue;
                 t.Held[k] = false;
                 var p = t.Parts[k];
                 if (p != null && p.gameObject.layer == ShadowCache.Layer) p.gameObject.layer = t.Layers[k];
-                ShadowCache.Release(p, t.Was[k]);
+                if (any) all.Encapsulate(t.Was[k]); else { all = t.Was[k]; any = true; }
+                ShadowCache.Release(p, t.Was[k], touch: false);
                 Holding--;
             }
+            if (any) ShadowCache.Touch(all);
         }
     }
 }

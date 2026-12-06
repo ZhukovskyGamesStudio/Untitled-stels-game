@@ -19,6 +19,15 @@ namespace Stealth.Tests
             TestHouses.Corpus(27).Where(l => l.LevelIndex >= 2).Take(count); // (the first 27 keys hold 18 such)
 
         [Test]
+        public void NoSpiderWebsTheChargingRoom()
+        {
+            foreach (var l in TestHouses.Corpus(27))
+                foreach (var r in l.RobotSpawns)
+                    if (r.Kind == RobotKind.Spider)
+                        Assert.AreNotEqual(l.ChargingRoom, l.Plan.RoomAt(r.Position + Vector3.up * 0.3f)?.Id ?? -1, $"seed {l.Seed}: a spider in the charging room");
+        }
+
+        [Test]
         public void EveryHouseHasAChargingRoomTakenFromTheHumans()
         {
             foreach (var l in Houses())

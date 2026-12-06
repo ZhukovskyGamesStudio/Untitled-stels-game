@@ -23,6 +23,10 @@ namespace Stealth.Game
                 .OrderByDescending(r => Mathf.Max(r.Bounds.width, r.Bounds.height)).Take(4).ToList();
             // and the biggest rooms, corner to corner (many lamps in one room: the far ones are the budget's first cut)
             var big = l.Rooms.Where(r => r.Levels == 1 && !rooms.Contains(r)).OrderByDescending(r => r.Area).Take(4).ToList();
+            // and the biggest room two floors high (a workshop, an atrium): its lamps hang a floor up (2026-12-05: the garage's
+            // hall stood dark under its lamps)
+            var tall = l.Rooms.Where(r => r.Levels > 1).OrderByDescending(r => r.Area).FirstOrDefault();
+            if (tall != null) big.Add(tall);
             foreach (var r in rooms.Concat(big))
             {
                 var b = r.Bounds;
@@ -33,8 +37,9 @@ namespace Stealth.Game
                 var to = corner ? new Vector3(b.xMax, y + 1.2f, b.yMax) : alongX ? new Vector3(b.xMax, y + 1.4f, b.center.y) : new Vector3(b.center.x, y + 1.4f, b.yMax);
                 LookFrom(from, to);
                 yield return new WaitForSeconds(2.5f); // (the budget re-sorts the lamps every 0.2 s; the picture settles)
-                int lit = Object.FindObjectsByType<Light>().Count(x => x.enabled && x.type != LightType.Directional && x.range >= 4f && x.cullingMask != 0 && x.shadows != LightShadows.None);
-                Log($"lamps: room {r.Id} {r.Type} floor {r.Floor}, {r.Area:0} m2, {Mathf.Max(b.width, b.height):0} m long, {lit} shadowed lamps drawn");
+                var drawn = Object.FindObjectsByType<Light>().Where(x => x.enabled && x.type != LightType.Directional && x.range >= 4f && x.cullingMask != 0).ToList();
+                int lit = drawn.Count(x => x.shadows != LightShadows.None);
+                Log($"lamps: room {r.Id} {r.Type} floor {r.Floor}, {r.Area:0} m2, {Mathf.Max(b.width, b.height):0} m long, {lit} shadowed lamps drawn, {drawn.Count - lit} without shadows");
                 var budget = Object.FindFirstObjectByType<LightBudget>();
                 if (budget != null) Log($"lamps: queue {budget.DescribeQueue(14)}");
                 yield return Shot($"room{r.Id}");

@@ -1414,7 +1414,12 @@ namespace Stealth.EditorTools
             }
             Box("HeaderCollider", new Vector3(0f, 2.3f + (H - 2.3f) / 2f, D / 2f + T / 2f), new Vector3(Door, H - 2.3f, T));
             Box("CeilingCollider", new Vector3(0f, H + T / 2f, 0f), new Vector3(W + 2f * T, T, D + 2f * T));
-            Lamp(car, "Lamp", new Vector3(0f, H - 0.08f, 0f), Quaternion.Euler(90f, 0f, 0f), LightType.Spot, new Color(1f, 0.93f, 0.82f), 2.2f, 3.2f);
+            // the cab's ceiling light fills the whole cab: a 30° spot lit a patch of the black floor, and the cab — outside
+            // every room — gets no room fill, so its steel walls stayed black (play of P47, 2026-12-05); no shadows: its range
+            // (2.5 m from the ceiling) ends at the cab's own floor and walls, short of the landing and the rooms by the shaft
+            var cabLight = Lamp(car, "Lamp", new Vector3(0f, H - 0.08f, 0f), Quaternion.Euler(90f, 0f, 0f), LightType.Spot, new Color(1f, 0.93f, 0.82f), 4.5f, 2.5f);
+            cabLight.spotAngle = 160f;
+            cabLight.innerSpotAngle = 110f;
             // the floor buttons' panel on the inside of the right front return, facing into the cab
             var cop = Model("lift_cop");
             cop.name = "Panel";

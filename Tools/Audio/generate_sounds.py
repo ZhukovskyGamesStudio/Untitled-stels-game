@@ -619,11 +619,19 @@ def gate_open():
 
 
 def fuel_gulp():
-    """Something goes into the engine's hopper: a crunch and a happy gurgle."""
-    d = 0.7
-    crunch = bandpass(noise(0.2), 800, 4000) * env(int(0.2 * SR), 0.001, 0.15, curve=3) * 0.6
-    gurgle = at(lowpass(sweep(180, 90, 0.45), 600) * (0.6 + 0.4 * sine(18, 0.45)) * env(int(0.45 * SR), 0.01, 0.4) * 0.5, 0.18, d)
-    return fade(mix(at(crunch, 0, d), gurgle))
+    """The shredder's chips reach the burner under the car: a soft gas "whump" as it catches, a short roar that settles
+    and the engine picking up a little (no gurgle, no till: fuel is burnt, not bought)."""
+    noise(0.2)                                              # (what the old one drew: the sounds after it keep their noise)
+    rnd = np.random.default_rng(0xF0E1)                     # its own stream
+    d = 1.1
+    n = int(d * SR)
+    t = t_axis(d)
+    whump = lowpass(rnd.standard_normal(int(0.35 * SR)), 180) * env(int(0.35 * SR), 0.012, 0.22, curve=3) * 1.4
+    body = lowpass(sweep(55, 95, 0.35), 260) * env(int(0.35 * SR), 0.01, 0.25) * 0.6
+    roar = bandpass(rnd.standard_normal(n), 120, 900) * env(n, 0.04, 0.0, sustain=1.0, release=0.0)
+    roar *= np.exp(-t * 3.2) * (0.8 + 0.2 * np.sin(2 * np.pi * 11 * t)) * 0.35
+    rev = lowpass(sweep(70, 105, 0.7) + 0.4 * sweep(140, 210, 0.7), 500) * env(int(0.7 * SR), 0.15, 0.45) * 0.22
+    return fade(mix(at(whump, 0, d), at(body, 0, d), roar, at(rev, 0.25, d)))
 
 
 def heal():

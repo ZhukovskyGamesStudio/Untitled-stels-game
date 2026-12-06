@@ -29,7 +29,7 @@ action.usehand,Предмет в руке,Use item in hand
 action.horn,Гудок,Horn
 action.botcall,Позвать {=name.raccoon.gen},Call {=name.raccoon}
 action.callhelp,Позвать на помощь (выбыв),Call for help (knocked out)
-action.botexit,Отправить {=name.raccoon.gen} к выходу,Send {=name.raccoon} to the exit
+action.botexit,Отправить {=name.raccoon.gen} к машине,Send {=name.raccoon} back to the car
 # Fixed controls
 controls.look,Осмотреться,Look around
 controls.drag,Тащить предмет в руках,Drag an item
@@ -40,7 +40,6 @@ controls.hint,"Нажми на клавишу, чтобы переназначи
 controls.waiting,нажми клавишу…,press a key…
 controls.rebinding,Клавиша для «{0}» · Esc — отмена,Key for “{0}” · Esc to cancel
 controls.conflict,«{0}» занята дважды: {1} и {2},{0} is bound twice: {1} and {2}
-controls.reset,Сбросить управление,Reset controls
 # Key names
 key.lmb,ЛКМ,LMB
 key.rmb,ПКМ,RMB

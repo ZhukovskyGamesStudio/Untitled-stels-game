@@ -120,7 +120,7 @@ namespace Stealth.Tests
                             var turned = rot * size;
                             float top = pos.y + size.y, front = Mathf.Abs(turned.x) / 2f, side = Mathf.Abs(turned.z) / 2f; // (the piece looks along +X)
                             var inside = storage.OpenInside(part);
-                            float frontTop = inside.max.y - 0.3f;
+                            float frontTop = inside.max.y - Storage.Headroom;
                             Assert.LessOrEqual(top, frontTop + 1e-3f, $"{kind} drawer {part}: item {shape} sticks out over its front");
                             Assert.LessOrEqual(side * 2f, inside.size.z - 0.1f, $"{kind} drawer {part}: item {shape} is wider than it");
                             Assert.LessOrEqual(front * 2f, inside.size.x - 0.1f, $"{kind} drawer {part}: item {shape} is longer than it");
@@ -171,7 +171,7 @@ namespace Stealth.Tests
                 for (int part = 0; part < storage.PartCount; part++)
                 {
                     var b = storage.OpenInside(part); // (the drawer pulled out, with room over it: back to where its front is)
-                    var front = new Vector3(b.center.x, b.center.y - 0.15f, b.center.z - storage.Travel + (b.size.z - 0.1f) / 2f);
+                    var front = new Vector3(b.center.x, b.center.y - Storage.Headroom / 2f, b.center.z - storage.Travel + (b.size.z - 0.1f) / 2f);
                     var eye = front + new Vector3(0.1f, Mathf.Max(0.2f, 1.6f - front.y), 0.9f);
                     Assert.AreEqual(part, storage.PartUnder(eye, front - eye), $"{name}: looked right at drawer {part}");
                 }

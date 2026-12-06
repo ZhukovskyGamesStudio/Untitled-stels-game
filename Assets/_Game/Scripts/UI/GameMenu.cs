@@ -9,15 +9,16 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// Main menu (host / join), the in-game Esc menu with every control (rebindable) and the settings page (prefab UI/Menu).
+    /// Main menu (host / join), the in-game Esc menu and the settings (prefab UI/Menu): a menu of four pages — audio, controls
+    /// (with every key, rebindable), gameplay, graphics — each with Default, Apply and Back (<see cref="SettingsRules"/>).
     /// Buttons, sliders and toggles are pre-built in the prefab; this presenter wires them up and shows the right page.
     /// </summary>
     public class GameMenu : MonoBehaviour
     {
         public static bool IsOpen { get; private set; }
         public static bool SettingsOpen { get; private set; }
-        /// <summary>The controls page opened from the main menu (in a game they are on the pause page).</summary>
-        public static bool ControlsOpen { get; private set; }
+        /// <summary>The settings page open in the settings menu (null: the menu of pages).</summary>
+        public static SettingsTab? Tab => s_Tab;
         /// <summary>The character editor opened from the main menu (<see cref="HumanRoster"/>, <see cref="HumanLook"/>).</summary>
         public static bool LookOpen { get; private set; }
 
@@ -48,7 +49,6 @@ namespace Stealth.UI
         public Button Join;
         public Text NetStatus;
         public Button MainSettings;
-        public Button MainControls;
         public Button Quit;
 
         [Header("Character editor")]
@@ -107,13 +107,18 @@ namespace Stealth.UI
         public Button PauseSettings;
         public Button Leave;
 
-        [Header("Controls")]
-        [Tooltip("Every control, rebindable: next to the pause buttons in a game, its own page from the main menu.")]
-        public ControlsPanel KeysPanel;
-        public GameObject ControlsBackdrop;
-        public Button ControlsDone;
-
         [Header("Settings")]
+        [Tooltip("The menu of the settings pages (a button per page, in SettingsRules.Tabs order, and Back).")]
+        public GameObject SettingsMenu;
+        public Button[] TabButtons = new Button[0];
+        public Button SettingsBack;
+        [Tooltip("One per page, in SettingsRules.Tabs order: the page, its Default, Apply and Back.")]
+        public GameObject[] TabPages = new GameObject[0];
+        public Button[] TabDefault = new Button[0];
+        public Button[] TabApply = new Button[0];
+        public Button[] TabBack = new Button[0];
+        [Tooltip("Every control, rebindable (the controls page).")]
+        public ControlsPanel KeysPanel;
         public Text SensitivityLabel;
         public Slider Sensitivity;
         public Text FovLabel;
@@ -127,21 +132,26 @@ namespace Stealth.UI
         public Slider Music;
         [Tooltip("Cycles the languages of the texts (Loc.All); its label names the current one.")]
         public Button Language;
-        [Tooltip("Cycles the ways edges are smoothed (SmoothingRules); its label names the current one.")]
-        public Button Smoothing;
-        [Tooltip("The style's light and colour, new or as before the rework (GameSettings.NewLighting); its label names the current one.")]
-        public Button Lighting;
-        [Tooltip("The models' baked maps and the 2K scans, new or old (GameSettings.NewTextures); its label names the current one.")]
-        public Button Textures;
-        [Tooltip("How big the textures are read: full, half or a quarter (GameSettings.TextureSize); its label names the current one.")]
-        public Button TextureSize;
+        [Tooltip("The list of the ways edges are smoothed (SmoothingRules.Choices: those this machine can run); its header names the current one.")]
+        public ChoiceList Smoothing;
+        [Tooltip("The header of Smoothing (\"Anti-aliasing: TAA\"): set here, not by the dropdown, which would show the bare name.")]
+        public Text SmoothingLabel;
+        [Tooltip("How big the textures are read: full, half or a quarter (GameSettings.TextureSize); its header names the current one.")]
+        public ChoiceList TextureSize;
+        public Text TextureSizeLabel;
+        [Tooltip("How many room lamps have shadows at once: low, medium, high, unlimited (GameSettings.LightBudget).")]
+        public ChoiceList LightBudget;
+        public Text LightBudgetLabel;
+        [Tooltip("Under an unlimited light budget only (greyed out otherwise): only the lamps of rooms in view are lit (GameSettings.SeenRoomsOnly).")]
+        public Toggle SeenRoomsOnly;
+        [Tooltip("How far from the camera lamps are lit at all (GameSettings.LightReach).")]
+        public ChoiceList LightReach;
+        public Text LightReachLabel;
         public Toggle VSync;
         [Tooltip("The room lamps' shadows of walls and furniture drawn once and kept (GameSettings.ShadowCache; from the next house).")]
         public Toggle ShadowCache;
         [Tooltip("The frame rate and the frame's time on screen (GameHUD.FpsLabel)")]
         public Toggle ShowFps;
-        public Button Defaults;
-        public Button Done;
 
         [Header("Voice chat")]
         [Tooltip("Cycles voice activation / push-to-talk / off.")]
@@ -180,8 +190,6 @@ namespace Stealth.UI
             HostLocal.onClick.AddListener(() => Session.Launcher.HostLocal());
             Join.onClick.AddListener(() => Session.Launcher.JoinLocal(Address.text));
             MainSettings.onClick.AddListener(OpenSettings);
-            MainControls.onClick.AddListener(() => ControlsOpen = true);
-            ControlsDone.onClick.AddListener(() => ControlsOpen = false);
             Quit.onClick.AddListener(Application.Quit);
             WireLook();
 
@@ -207,22 +215,18 @@ namespace Stealth.UI
             CrouchToggle.onValueChanged.AddListener(v => GameSettings.CrouchToggle = v);
             Volume.onValueChanged.AddListener(v => GameSettings.MasterVolume = v);
             Music.onValueChanged.AddListener(v => GameSettings.MusicVolume = v);
-            Defaults.onClick.AddListener(() =>
-            {
-                GameSettings.ResetToDefaults();
-                VoicePrefs.ResetToDefaults();
-                SyncSettingsControls();
-            });
-            Done.onClick.AddListener(CloseSettings);
+            WireSettingsPages();
             WireVoice();
             if (Language != null) Language.onClick.AddListener(NextLanguage);
-            if (Smoothing != null) Smoothing.onClick.AddListener(() => GameSettings.Smoothing = SmoothingRules.Next(GameSettings.Smoothing));
+            if (Smoothing != null) Smoothing.onValueChanged.AddListener(i => { if (m_SmoothingChoices != null && i >= 0 && i < m_SmoothingChoices.Count) GameSettings.Smoothing = m_SmoothingChoices[i]; });
             if (VSync != null) VSync.onValueChanged.AddListener(v => GameSettings.VSync = v);
             if (ShadowCache != null) ShadowCache.onValueChanged.AddListener(v => GameSettings.ShadowCache = v);
             if (ShowFps != null) ShowFps.onValueChanged.AddListener(v => GameSettings.ShowFps = v);
-            if (Lighting != null) Lighting.onClick.AddListener(() => GameSettings.NewLighting = !GameSettings.NewLighting);
-            if (Textures != null) Textures.onClick.AddListener(() => GameSettings.NewTextures = !GameSettings.NewTextures);
-            if (TextureSize != null) TextureSize.onClick.AddListener(() => GameSettings.TextureSize = TextureSizeRules.Next(GameSettings.TextureSize));
+            if (TextureSize != null) TextureSize.onValueChanged.AddListener(i => GameSettings.TextureSize = TextureSizeRules.Clamp(i));
+            if (LightBudget != null) LightBudget.onValueChanged.AddListener(i => GameSettings.LightBudget = LightSettingsRules.ClampBudget(i));
+            if (LightReach != null) LightReach.onValueChanged.AddListener(i => GameSettings.LightReach = LightSettingsRules.ClampReach(i));
+            if (SeenRoomsOnly != null) SeenRoomsOnly.onValueChanged.AddListener(v => GameSettings.SeenRoomsOnly = v);
+
         }
 
         void WireLook()
@@ -400,19 +404,66 @@ namespace Stealth.UI
         static void NextLanguage()
         {
             int i = System.Array.IndexOf(Loc.All, Loc.Language);
-            Loc.Use(Loc.All[(i + 1) % Loc.All.Length]);
+            Loc.Use(Loc.All[(i + 1) % Loc.All.Length], save: false); // (kept by Apply)
         }
 
         static void OpenSettings()
         {
             GameSettings.EnsureLoaded();
             SettingsOpen = true;
+            s_Tab = null;
         }
 
         static void CloseSettings()
         {
-            GameSettings.Save();
+            if (s_Tab != null) LeaveTab();
             SettingsOpen = false;
+        }
+
+        static SettingsTab? s_Tab;
+        /// <summary>The choices as last applied (Back puts them back; Apply is active while the page differs from them).</summary>
+        static SettingsValues s_Applied;
+
+        void WireSettingsPages()
+        {
+            for (int i = 0; i < TabButtons.Length && i < SettingsRules.Tabs.Length; i++)
+            {
+                var tab = SettingsRules.Tabs[i];
+                TabButtons[i].onClick.AddListener(() => OpenTab(tab));
+            }
+            SettingsBack.onClick.AddListener(CloseSettings);
+            for (int i = 0; i < SettingsRules.Tabs.Length; i++)
+            {
+                var tab = SettingsRules.Tabs[i];
+                if (i < TabDefault.Length) TabDefault[i].onClick.AddListener(() =>
+                {
+                    KeysPanel.Cancel();
+                    SettingsStore.Use(SettingsRules.Reset(tab, SettingsStore.Capture(), SettingsStore.Defaults()));
+                    SyncSettingsControls();
+                });
+                if (i < TabApply.Length) TabApply[i].onClick.AddListener(() =>
+                {
+                    KeysPanel.Cancel();
+                    SettingsStore.Save();
+                    s_Applied = SettingsStore.Capture();
+                });
+                if (i < TabBack.Length) TabBack[i].onClick.AddListener(LeaveTab);
+            }
+        }
+
+        void OpenTab(SettingsTab tab)
+        {
+            GameSettings.EnsureLoaded();
+            s_Applied = SettingsStore.Capture();
+            s_Tab = tab;
+            SyncSettingsControls();
+        }
+
+        /// <summary>Back from a page: what was not applied is put back, the menu of pages shows.</summary>
+        static void LeaveTab()
+        {
+            if (s_Tab is { } tab && SettingsRules.Changed(tab, s_Applied, SettingsStore.Capture())) SettingsStore.Use(s_Applied);
+            s_Tab = null;
         }
 
         void Update()
@@ -424,35 +475,40 @@ namespace Stealth.UI
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 if (ControlsPanel.Rebinding) KeysPanel.Cancel();
+                else if (AnyListOpen() || m_ListWasOpen) HideLists(); // (an open list closes first — the UI's own Cancel may have closed it a moment ago this frame)
+                else if (SettingsOpen && s_Tab != null) LeaveTab();
                 else if (SettingsOpen) CloseSettings();
                 else if (LookOpen && !running) CloseLook();
-                else if (ControlsOpen && !running) ControlsOpen = false;
                 // at a terminal, a safe or a vault console Esc leaves that first; the next one opens the menu
                 else if (running && !IsOpen && Stealth.Player.PlayerController.Local != null && Stealth.Player.PlayerController.Local.LeaveModeOnEscape()) { }
                 else if (running) IsOpen = !IsOpen;
             }
-            if (running) ControlsOpen = false;
             if (running && LookOpen) CloseLook();
 
             bool settings = SettingsOpen && (IsOpen || !running);
+            if (AnyListOpen() && !(settings && s_Tab == SettingsTab.Graphics)) HideLists(); // (its page left under it)
+            m_ListWasOpen = AnyListOpen();
             bool look = LookOpen && !settings && !running;
             bool main = !settings && !running && !look;
             bool pause = !settings && running && IsOpen;
-            bool keys = pause || (main && ControlsOpen);
+            if (!settings && s_Tab != null) LeaveTab(); // (the settings went away under a page: a game ended, the pause menu shut)
             if (settings && !SettingsPage.activeSelf) SyncSettingsControls();
-            if (keys && !KeysPanel.gameObject.activeSelf) GameSettings.EnsureLoaded(); // the saved bindings
             Ui.Show(SettingsPage, settings);
+            Ui.Show(SettingsMenu, settings && s_Tab == null);
+            for (int i = 0; i < TabPages.Length && i < SettingsRules.Tabs.Length; i++) Ui.Show(TabPages[i], settings && s_Tab == SettingsRules.Tabs[i]);
             Ui.Show(MainPage, main);
             if (LookPage != null) Ui.Show(LookPage, look);
             Ui.Show(PausePage, pause);
-            Ui.Show(KeysPanel, keys);
-            Ui.Show(ControlsBackdrop, main && ControlsOpen);
-            Ui.Show(ControlsDone, main && ControlsOpen);
 
             if (main) UpdateMain(net);
             if (pause) UpdatePause(net);
             if (settings) UpdateSettingsLabels();
-            VoiceCapture.Testing = settings;
+            if (settings && s_Tab is { } open)
+            {
+                int i = System.Array.IndexOf(SettingsRules.Tabs, open);
+                if (i >= 0 && i < TabApply.Length) TabApply[i].interactable = SettingsRules.Changed(open, s_Applied, SettingsStore.Capture());
+            }
+            VoiceCapture.Testing = settings && s_Tab == SettingsTab.Audio;
         }
 
         void LateUpdate()
@@ -509,6 +565,7 @@ namespace Stealth.UI
             if (VSync != null) VSync.SetIsOnWithoutNotify(GameSettings.VSync);
             if (ShadowCache != null) ShadowCache.SetIsOnWithoutNotify(GameSettings.ShadowCache);
             if (ShowFps != null) ShowFps.SetIsOnWithoutNotify(GameSettings.ShowFps);
+            if (SeenRoomsOnly != null) SeenRoomsOnly.SetIsOnWithoutNotify(GameSettings.SeenRoomsOnly);
             Volume.SetValueWithoutNotify(GameSettings.MasterVolume);
             Music.SetValueWithoutNotify(GameSettings.MusicVolume);
             if (MicSensitivity != null) MicSensitivity.SetValueWithoutNotify(VoicePrefs.Sensitivity);
@@ -556,6 +613,91 @@ namespace Stealth.UI
             if (fill != null) fill.color = open ? UiPalette.MarkGreen : UiPalette.Rule;
         }
 
+        System.Collections.Generic.List<Stealth.Player.Smoothing> m_SmoothingChoices;
+        int m_SmoothingLoc = -1;
+        bool m_ListWasOpen;
+
+        /// <summary>The smoothing list: its choices (named in the current language, filled again when it changes), the current one ticked, the header.</summary>
+        void UpdateSmoothingList()
+        {
+            if (Smoothing == null) return;
+            bool dlss = Upscalers.Has(UpscalerKind.Dlss), fsr2 = Upscalers.Has(UpscalerKind.Fsr2);
+            int key = Loc.Version * 4 + (dlss ? 2 : 0) + (fsr2 ? 1 : 0); // (filled again when the language or the upscalers this machine has change)
+            if (m_SmoothingChoices == null || m_SmoothingLoc != key)
+            {
+                m_SmoothingLoc = key;
+                m_SmoothingChoices = SmoothingRules.Choices(dlss, fsr2);
+                Smoothing.ClearOptions();
+                var names = new System.Collections.Generic.List<string>(m_SmoothingChoices.Count);
+                foreach (var c in m_SmoothingChoices) names.Add(Loc.T(SmoothingRules.Key(c)));
+                Smoothing.AddOptions(names);
+            }
+            var now = SmoothingRules.Effective(GameSettings.Smoothing, dlss, fsr2);
+            int at = m_SmoothingChoices.IndexOf(now);
+            if (at >= 0 && Smoothing.value != at) Smoothing.SetValueWithoutNotify(at);
+            if (SmoothingLabel != null)
+            {
+                string text = Loc.F("menu.smoothing", Loc.T(SmoothingRules.Key(now)));
+                if (SmoothingLabel.text != text) SmoothingLabel.text = text;
+            }
+        }
+
+        /// <summary>The graphics page's drop-down lists.</summary>
+        System.Collections.Generic.IEnumerable<ChoiceList> Lists()
+        {
+            if (Smoothing != null) yield return Smoothing;
+            if (TextureSize != null) yield return TextureSize;
+            if (LightBudget != null) yield return LightBudget;
+            if (LightReach != null) yield return LightReach;
+        }
+
+        bool AnyListOpen()
+        {
+            foreach (var l in Lists()) if (l.Open) return true;
+            return false;
+        }
+
+        void HideLists()
+        {
+            foreach (var l in Lists()) if (l.Open) l.Hide();
+        }
+
+        int m_ListsLoc = -1;
+
+        /// <summary>The texture and lamp lists (named in the current language, filled again when it changes), their headers, and the unlimited budget's switch — live only under it.</summary>
+        void UpdateChoiceLists()
+        {
+            bool refill = m_ListsLoc != Loc.Version;
+            m_ListsLoc = Loc.Version;
+            var size = GameSettings.TextureSize;
+            string sizeHeader = Stealth.Level.ShapeLibrary.AfterRestart
+                ? Loc.F("menu.texture_size_restart", size switch { Stealth.Player.TextureSize.Full => "2K", Stealth.Player.TextureSize.Half => "1K", _ => "512" }) // (the long name did not fit the row)
+                : Loc.F("menu.texture_size", Loc.T(TextureSizeRules.Key(size)));
+            ShowList(TextureSize, TextureSizeLabel, 3, i => TextureSizeRules.Key((Stealth.Player.TextureSize)i), (int)size, sizeHeader, refill);
+            var budget = GameSettings.LightBudget;
+            ShowList(LightBudget, LightBudgetLabel, LightSettingsRules.Count, i => LightSettingsRules.Key((LightBudgetLevel)i), (int)budget,
+                Loc.F("menu.light_budget", Loc.T(LightSettingsRules.Key(budget))), refill);
+            var reach = GameSettings.LightReach;
+            ShowList(LightReach, LightReachLabel, LightSettingsRules.Count, i => LightSettingsRules.Key((Stealth.Player.LightReach)i), (int)reach,
+                Loc.F("menu.light_reach", Loc.T(LightSettingsRules.Key(reach))), refill);
+            bool live = LightSettingsRules.SwitchesApply(budget);
+            if (SeenRoomsOnly != null && SeenRoomsOnly.interactable != live) SeenRoomsOnly.interactable = live;
+        }
+
+        static void ShowList(ChoiceList list, Text label, int count, System.Func<int, string> key, int current, string header, bool refill)
+        {
+            if (list == null) return;
+            if (refill || list.options.Count != count)
+            {
+                list.ClearOptions();
+                var names = new System.Collections.Generic.List<string>(count);
+                for (int i = 0; i < count; i++) names.Add(Loc.T(key(i)));
+                list.AddOptions(names);
+            }
+            if (list.value != current) list.SetValueWithoutNotify(current);
+            if (label != null && label.text != header) label.text = header;
+        }
+
         static void SetLabel(Button button, string text)
         {
             var label = button.GetComponentInChildren<Text>();
@@ -569,12 +711,8 @@ namespace Stealth.UI
             VolumeLabel.text = Loc.F("menu.volume", GameSettings.MasterVolume * 100f);
             MusicLabel.text = Loc.F("menu.music", GameSettings.MusicVolume * 100f);
             UpdateVoiceLabels();
-            if (Smoothing != null) SetLabel(Smoothing, Loc.F("menu.smoothing", Loc.T(SmoothingRules.Key(GameSettings.Smoothing))));
-            if (Lighting != null) SetLabel(Lighting, Loc.T(GameSettings.NewLighting ? "menu.lighting_new" : "menu.lighting_old"));
-            if (Textures != null) SetLabel(Textures, Loc.T(GameSettings.NewTextures ? "menu.textures_new" : "menu.textures_old"));
-            if (TextureSize != null) SetLabel(TextureSize, Stealth.Level.ShapeLibrary.AfterRestart
-                ? Loc.F("menu.texture_size_restart", GameSettings.TextureSize switch { Stealth.Player.TextureSize.Full => "2K", Stealth.Player.TextureSize.Half => "1K", _ => "512" }) // (the long name did not fit the row)
-                : Loc.T(TextureSizeRules.Key(GameSettings.TextureSize)));
+            UpdateSmoothingList();
+            UpdateChoiceLists();
             if (Language != null)
             {
                 var label = Language.GetComponentInChildren<Text>();

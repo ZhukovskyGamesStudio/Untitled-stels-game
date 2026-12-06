@@ -164,6 +164,28 @@ namespace Stealth.Player
         /// against it). Off the ladder with the keys still held, they take it again only once let go (or the body has left
         /// it): a held W used to climb straight back. While on it the motor only turns the view (it is "seated").
         /// </summary>
+        /// <summary>
+        /// Owner, every frame: this body passes through the other players' while either is at a ladder (<see cref="LadderMath.PassThrough"/>),
+        /// and stays solid to them elsewhere. Set again each frame: switching a controller off and on forgets it.
+        /// </summary>
+        void UpdatePassThrough()
+        {
+            if (m_Controller == null || !m_Controller.enabled) return; // (seated, a ghost: no collider to pair; IgnoreCollision would complain)
+            bool me = AtLadder(this);
+            foreach (var other in All)
+            {
+                if (other == null || other == this || other.m_Controller == null || !other.m_Controller.enabled) continue;
+                Physics.IgnoreCollision(m_Controller, other.m_Controller, LadderMath.PassThrough(me, AtLadder(other)));
+            }
+        }
+
+        /// <summary>On a ladder, in its shaft or at its hole (a remote body by its replicated pose and place).</summary>
+        static bool AtLadder(PlayerController p)
+        {
+            var feet = p.transform.position;
+            return p.Climbing || p.Pose == BodyPose.Ladder || ShaftLadder.At(feet) != null || ShaftLadder.AtHole(feet) != null;
+        }
+
         void UpdateLadder(in PlayerInputState input, float dt)
         {
             var feet = transform.position;

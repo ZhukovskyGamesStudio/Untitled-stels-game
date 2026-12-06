@@ -112,7 +112,8 @@ namespace Stealth.Player
         const string Prefix = "stealth.key.";
         static readonly KeyBinding[] s_Bindings = Defaults();
 
-        static KeyBinding[] Defaults()
+        /// <summary>Every action's default binding, in the order of <see cref="All"/> (a new array).</summary>
+        public static KeyBinding[] Defaults()
         {
             var b = new KeyBinding[All.Length];
             for (int i = 0; i < All.Length; i++) b[i] = All[i].Default;
@@ -127,6 +128,17 @@ namespace Stealth.Player
         public static void Set(GameAction a, KeyBinding binding)
         {
             s_Bindings[(int)a] = binding;
+            Version++;
+        }
+
+        /// <summary>A copy of every binding (the settings page compares it and puts it back on Back).</summary>
+        public static KeyBinding[] Copy() => (KeyBinding[])s_Bindings.Clone();
+
+        /// <summary>The bindings of a <see cref="Copy"/>.</summary>
+        public static void Restore(KeyBinding[] bindings)
+        {
+            if (bindings == null || bindings.Length != s_Bindings.Length) return;
+            bindings.CopyTo(s_Bindings, 0);
             Version++;
         }
 

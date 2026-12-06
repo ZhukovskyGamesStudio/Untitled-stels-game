@@ -430,6 +430,59 @@ def robot_hacked():
                      (norm(lp(src("metalwood/metal_slam_01"), 1200)), 1.75, 0.3)), 0.002, 0.3)
 
 
+def robot_step():
+    """A walking robot's foot (guard, hound, seismic): a heavy steel foot set down — a low thud of its weight, the clank
+    of a steel sole slowed down, a short ring of the leg's frame. Recorded metal, not the old synthetic tick (play of
+    P46, 2026-12-05: steps sounded cartoonish)."""
+    thud = lp(pitch(src("metalwood/metal_hit_02"), 0.55), 700, 3)
+    sole = lp(pitch(src("metalsteps/metal_steps_14"), 0.62), 3200)
+    ring = lp(pitch(src("metalwood/metal_hit_04"), 0.8), 2600)
+    x = mix((norm(trim(thud)), 0, 1.0), (norm(trim(sole)), 0.003, 0.7), (norm(trim(ring))[:int(0.3 * SR)], 0.01, 0.18))
+    return level(edges(x[:int(0.42 * SR)], 0.001, 0.12), 0.2)
+
+
+# ------------------------------------------------ the walking robots' steps: each its own size, weight and threat (2026-12-05)
+
+def guard_step(i):
+    """The guard (1.8 m of steel, the house's main threat): a recorded robot step — servo and foot — over the dull ring
+    of heavy cast iron."""
+    foot = norm(trim(src("robotic/robotstep%d" % (i + 1))))
+    iron = norm(lp(pitch(trim(src("castiron/cast iron clangs - Marker #%d" % [3, 8, 14, 21][i])), 0.7), 1500))
+    return level(edges(mix((foot, 0, 1.0), (iron[:int(0.35 * SR)], 0.004, 0.3))[:int(0.6 * SR)], 0.001, 0.1), 0.2)
+
+
+def heavy_step(i):
+    """The red ones on legs (gunner, maniac): the guard's step slowed and lowered, a thud of real weight under it."""
+    foot = norm(pitch(trim(src("robotic/robotstep%d" % (4 - i))), 0.78))
+    thud = norm(lp(pitch(trim(src("metalimpact/%s" % ["thud2", "thud3", "thud2", "thud3"][i])), [0.7, 0.62, 0.66, 0.74][i]), 900))
+    iron = norm(lp(pitch(trim(src("castiron/cast iron clangs - Marker #%d" % [5, 11, 17, 26][i])), 0.6), 1100))
+    return level(edges(mix((thud, 0, 1.0), (foot, 0.002, 0.8), (iron[:int(0.4 * SR)], 0.006, 0.3))[:int(0.75 * SR)], 0.001, 0.15), 0.22)
+
+
+def stomp_step(i):
+    """The thumper (seismic): a slow huge stomp that shakes the floor — the mech stomp pitched far down, a deep boom of a
+    big steel bell under it."""
+    stomp = norm(pitch(trim(src("mechstomp/stomp")), [0.55, 0.5, 0.6, 0.52][i]))
+    boom = norm(lp(pitch(src("metalimpact/bong1"), [0.45, 0.42, 0.5, 0.47][i]), 260, 3))
+    thud = norm(lp(pitch(trim(src("metalimpact/thud2")), 0.5), 500))
+    return level(edges(mix((stomp, 0, 1.0), (thud, 0, 0.7), (boom[:int(0.9 * SR)], 0.01, 0.35))[:int(1.0 * SR)], 0.001, 0.3), 0.24)
+
+
+def light_step(i):
+    """The small ones on legs (repairman, the mimic's crate): a light clunk of a thin steel foot and a squeak of its joint."""
+    clunk = norm(hp(trim(src("mechanical/%s" % ["lightclunk1", "clank1", "lightclunk1", "clank1"][i])), 250))
+    clunk = pitch(clunk, [1.0, 1.25, 1.12, 1.4][i])
+    squeak = norm(hp(trim(src("mechanical/%s" % ["squeakyclick1", "squeakyclick2", "squeakyclick2", "squeakyclick1"][i])), 900))
+    return level(edges(mix((clunk, 0, 1.0), (squeak[:int(0.15 * SR)], 0.02, 0.35))[:int(0.32 * SR)], 0.001, 0.08), 0.15)
+
+
+def spider_step(i):
+    """The spider: a tiny sharp tick of a steel claw on a wall, a click of its joint after it."""
+    tick = norm(hp(trim(src("clicksbuzz/mechanical_clicks-0%d" % [1, 2, 3, 5][i])), 1500))[:int(0.06 * SR)]
+    clink = norm(hp(pitch(trim(src("metalimpact/clink%s" % ["1_0", "2", "3", "2"][i])), 1.6), 2500))[:int(0.08 * SR)]
+    return level(edges(mix((tick, 0, 1.0), (clink, 0.012, 0.4)), 0.0005, 0.03), 0.12)
+
+
 def guard_patrol():
     x = hp(src("loops30/machine_08"), 50)
     n = len(x)
@@ -622,8 +675,11 @@ CLIPS += [
     ("Player/ladder_hand_2", lambda: ladder_hand(2), None), ("Player/ladder_hand_3", lambda: ladder_hand(3), None),
     ("Items/terminal_granted", terminal_granted, 0.7), ("Items/terminal_hack_done", terminal_hack_done, 0.65),
     ("Items/console_solved", console_solved, 0.75), ("Items/vault_unlocked", vault_unlocked, 0.9),
-    ("Robots/robot_hacked", robot_hacked, 0.8), ("Robots/guard_patrol", guard_patrol, 0.55), ("Robots/guard_chase", guard_chase, 0.65),
+    ("Robots/robot_hacked", robot_hacked, 0.8), ("Robots/robot_step", robot_step, 0.75), ("Robots/guard_patrol", guard_patrol, 0.55), ("Robots/guard_chase", guard_chase, 0.65),
 ]
+# the walking robots' steps, each its own
+for _name, _fn in (("guard_step", guard_step), ("heavy_step", heavy_step), ("stomp_step", stomp_step), ("light_step", light_step), ("spider_step", spider_step)):
+    CLIPS += [(f"Robots/{_name}_{i}", lambda i=i, f=_fn: f(i), None) for i in range(4)]
 # Linus the raccoon
 CLIPS += [(f"Mule/mule_step_{i}", lambda i=i: mule_step(i), None) for i in range(4)]
 CLIPS += [(f"Mule/mule_pack_{i}", lambda i=i: mule_pack(i), None) for i in range(3)]

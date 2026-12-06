@@ -36,7 +36,7 @@ namespace Stealth.Game
         readonly List<BotLeg> m_Legs = new();
         int m_RouteAt;
         Vector3 m_ClimbFrom;
-        float m_LegUntil, m_Seen, m_NextLook, m_AlarmCooldown, m_LeapAt = -1f, m_PettedUntil;
+        float m_LegUntil, m_LeapAt = -1f, m_PettedUntil;
         IStorageBotLink m_Link;
         bool m_InDuct, m_InTrunk, m_Called, m_Sitting, m_OnRungs;
         Vector3[] m_LadderWay;
@@ -114,12 +114,19 @@ namespace Stealth.Game
 
         // ------------------------------------------------------------------ commands (server)
 
-        public enum Answer { Coming, NoWay, Busy }
+        public enum Answer { Coming, NoWay, Busy, Riding }
+
+        /// <summary>
+        /// The car is moving: he does not hop off it (or after it) — the hop points stood still in the world while the trunk
+        /// drove away, and he was snapped back each frame: teleports and vanishing (play of P46, 2026-12-05).
+        /// </summary>
+        static bool CarMoving => Car.Active != null && Mathf.Abs(Car.Active.Speed) > StorageBotRules.StillCar;
 
         /// <summary>Server: a player called it: through the ducts to the grate nearest them, down if the room is safe.</summary>
         public Answer CallServer(Vector3 caller, LevelLayout l)
         {
             if (!StorageBotRules.CanCall(Mode) || l == null) return Answer.Busy;
+            if (CarMoving) return Answer.Riding;
             // sat right by the caller already: it stays sat (no standing up for a step)
             var near = caller - transform.position;
             if (m_Sitting && m_Legs.Count == 0 && new Vector2(near.x, near.z).magnitude <= StorageBotRules.Arrive && Mathf.Abs(near.y) < 1f) return Answer.Coming;
@@ -156,25 +163,6 @@ namespace Stealth.Game
             return legs;
         }
 
-        /// <summary>The legs through the ducts to the exit room's grate, down and into the exit hatch; null: no such way.</summary>
-        List<BotLeg> DuctsToExit(LevelLayout l)
-        {
-            if (l.Vents.Count == 0) return null;
-            var net = l.Vents[0];
-            int exitRoom = l.ExitRoom;
-            int i = net.Grates.FindIndex(g => g.Room == exitRoom);
-            if (i < 0 || !GrateOpen(l, 0, i)) return null;
-            var to = net.Grates[i];
-            var legs = new List<BotLeg>();
-            if (!ToDucts(legs, l, 0, out var cell)) return null;
-            var crawl = StorageBotRules.Crawl(net, cell, to.Cell);
-            if (crawl == null) return null;
-            legs.Add(new BotLeg { Kind = BotLegKind.Crawl, Route = crawl });
-            legs.Add(new BotLeg { Kind = BotLegKind.ClimbDown, To = to.Position, Room = to.Room });
-            legs.Add(new BotLeg { Kind = BotLegKind.LeaveByHatch, To = l.ExitHatchPosition });
-            return legs;
-        }
-
         /// <summary>Setting off for the ducts from the basement: it pushes the shaft's lid open on its way up.</summary>
         void StartClimb(LevelLayout l)
         {
@@ -188,37 +176,37 @@ namespace Stealth.Game
             return !g.Closed || World.IsOpened(OpenKeys.Vent(StorageBotRules.GrateIndex(l.Vents, floor, i)));
         }
 
-        /// <summary>Server: sent to the exit — through the ducts to the exit room, down, into the exit hatch.</summary>
-        public Answer SendToExitServer(LevelLayout l)
-        {
-            if (!StorageBotRules.CanCall(Mode) || l == null) return Answer.Busy;
-            // on foot whenever the floor leads there and is not much longer than the ducts
-            var ducts = DuctsToExit(l);
-            switch (StorageBotRules.Way(StorageBotRules.SameRoom(l, Here, l.ExitHatchPosition), FloorWay(l.ExitHatchPosition),
-                        ducts != null ? StorageBotRules.Length(Here, ducts) : -1f))
-            {
-                case StorageBotRules.Route.Walk:
-                    Begin(new List<BotLeg> { new() { Kind = BotLegKind.LeaveByHatch, To = l.ExitHatchPosition } }, BotMode.ToGrate, BotMode.Gone);
-                    return Answer.Coming;
-                case StorageBotRules.Route.Ducts:
-                    StartClimb(l);
-                    Begin(ducts, BotMode.ToGrate, BotMode.Gone);
-                    return Answer.Coming;
-                default:
-                    return Answer.NoWay;
-            }
-        }
-
         /// <summary>
         /// Server, an alarm: back to the car's trunk to curl up in (the basement floor without a car) — on foot when the
         /// floor is the shorter way, else through the ducts and down by the lobby, then the shaft.
         /// </summary>
         public void HideServer(LevelLayout l)
         {
-            if (l == null || m_InTrunk || Mode is BotMode.Gone or BotMode.ToExit or BotMode.ToGrate or BotMode.Hiding) return;
+            if (l == null || m_InTrunk || CarMoving || Mode is BotMode.Gone or BotMode.ToExit or BotMode.ToGrate or BotMode.Hiding) return;
+            Home(l, BotMode.Hiding);
+        }
+
+        /// <summary>
+        /// Server, a player's word (N): back to the car's trunk with what he carries — his backpack stays his, and at the
+        /// trunk the team takes the things out (sent to the exit hatch, he used to vanish into it with the load, which then
+        /// was nowhere to be had, and calls were not heard any more: play of P46, 2026-12-05).
+        /// </summary>
+        public Answer SendHomeServer(LevelLayout l)
+        {
+            if (l == null || !StorageBotRules.CanSendHome(Mode, m_InTrunk)) return Answer.Busy;
+            if (CarMoving) return Answer.Riding;
+            return Home(l, BotMode.ToGrate);
+        }
+
+        /// <summary>
+        /// The way back to the trunk (the basement floor without a car), as <paramref name="mode"/>: Busy — home already;
+        /// NoWay — neither the floor nor the ducts lead there (an alarm sends him off all the same, on foot).
+        /// </summary>
+        Answer Home(LevelLayout l, BotMode mode)
+        {
             var tailgate = Tailgate();
             var home = tailgate ?? Basement.StashSpot(l.Cellar);
-            if (tailgate == null && InBasement(l)) return;
+            if (tailgate == null && InBasement(l)) return Answer.Busy;
             var legs = new List<BotLeg>();
             var net = l.Vents.Count > 0 ? l.Vents[0] : null;
             if (net != null && StorageBotRules.NearestGrate(net, l.HatchPosition, i => GrateOpen(l, 0, i)) is DuctGrate grate && ToDucts(legs, l, 0, out var cell))
@@ -234,14 +222,17 @@ namespace Stealth.Game
             legs.Add(new BotLeg { Kind = BotLegKind.Walk, To = home, Room = -1 });
             // the same rule as a call: on foot unless the floor does not lead there or goes round twice as far
             bool ducts = legs.Exists(x => x.Kind == BotLegKind.Crawl);
-            if (StorageBotRules.Way(false, FloorWay(home), ducts ? StorageBotRules.Length(Here, legs) : -1f) == StorageBotRules.Route.Walk)
+            var route = StorageBotRules.Way(false, FloorWay(home), ducts ? StorageBotRules.Length(Here, legs) : -1f);
+            if (route == StorageBotRules.Route.None && mode != BotMode.Hiding) return Answer.NoWay;
+            if (route == StorageBotRules.Route.Walk)
             {
                 legs.Clear();
                 legs.Add(new BotLeg { Kind = BotLegKind.Walk, To = home, Room = -1 });
             }
             if (tailgate != null && TrunkSpot() is Vector3 trunk) legs.Add(new BotLeg { Kind = BotLegKind.HopIn, To = trunk });
             GameManager.Instance?.OpenShaftServer(); // it pushes the lid open on its way down
-            Begin(legs, BotMode.Hiding, BotMode.Waiting);
+            Begin(legs, mode, BotMode.Waiting);
+            return Answer.Coming;
         }
 
         /// <summary>
@@ -337,12 +328,6 @@ namespace Stealth.Game
 
         void Finish()
         {
-            if (m_After == BotMode.Gone)
-            {
-                Mode = BotMode.Gone;
-                GameManager.Instance?.StorageBotLeftServer(this);
-                return;
-            }
             Mode = m_InDuct ? BotMode.WaitingAbove : m_After;
             m_Sitting = StorageBotRules.SitsDown(m_Called, !m_InDuct && !m_InTrunk, m_Legs.Count > 0); // come to the caller: it sits and waits
             m_Called = false;
@@ -361,7 +346,6 @@ namespace Stealth.Game
         void Update()
         {
             if (!Session.IsServer || m_Agent == null) return;
-            WatchedServer();
             Motion = MotionNow();
             if (m_Legs.Count == 0)
             {
@@ -398,8 +382,7 @@ namespace Stealth.Game
                     if (there || Time.time > m_LegUntil)
                     {
                         m_Agent.isStopped = true;
-                        if (leg.Kind == BotLegKind.LeaveByHatch) { m_Legs.Clear(); m_After = BotMode.Gone; Finish(); }
-                        else NextLeg();
+                        NextLeg();
                     }
                     break;
                 }
@@ -454,6 +437,7 @@ namespace Stealth.Game
                     if (along < 1f || share < 1f) break;
                     m_InTrunk = up;
                     if (!up) OnFloor();
+                    else GameManager.Instance?.StorageBotHomeServer(); // the backpack emptied into the bed
                     NextLeg();
                     break;
                 }
@@ -595,31 +579,6 @@ namespace Stealth.Game
                 if (r != null) watchers.Add(r.Id);
             }
             return StorageBotRules.Safe(room, watchers, GameManager.Instance != null && GameManager.Instance.AlarmActive);
-        }
-
-        /// <summary>Out in a room (not in a duct, not in the basement): a robot with eyes or a camera that sees it raises the alarm.</summary>
-        void WatchedServer()
-        {
-            var l = ActiveLevel.Layout;
-            if (Time.time < m_NextLook || l == null) return;
-            m_NextLook = Time.time + 0.25f;
-            if (m_InDuct || m_InTrunk || Mode == BotMode.Gone || Basement.Contains(l.Cellar, transform.position)) { m_Seen = 0f; return; }
-            var body = transform.position + Vector3.up * 0.35f;
-            bool seen = false;
-            foreach (var d in Detector.All)
-            {
-                if (d == null || d.IsHacked) continue;
-                bool eyes = d is RobotController rc ? rc.Senses.HasEyes : d is SecurityCamera;
-                if (!eyes) continue;
-                var eye = d.Position;
-                bool clear = !Physics.Linecast(eye, body, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-                if (StorageBotRules.Sees(eye, d.transform.forward, body, clear)) { seen = true; break; }
-            }
-            m_Seen = seen ? m_Seen + 0.25f : Mathf.Max(0f, m_Seen - 0.25f);
-            if (m_Seen < StorageBotRules.SeenFor || Time.time < m_AlarmCooldown) return;
-            m_Seen = 0f;
-            m_AlarmCooldown = Time.time + 10f;
-            GameManager.Instance?.RaiseAlarmServer(transform.position, 30f);
         }
     }
 }

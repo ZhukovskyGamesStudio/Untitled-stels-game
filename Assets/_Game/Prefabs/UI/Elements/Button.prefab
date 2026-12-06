@@ -27,6 +27,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1086000921854038864}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -101,7 +102,7 @@ MonoBehaviour:
   m_Colors:
     m_NormalColor: {r: 0.94509804, g: 0.92941177, b: 0.8862745, a: 1}
     m_HighlightedColor: {r: 0.9647059, g: 0.87058824, b: 0.4745098, a: 1}
-    m_PressedColor: {r: 0.96294117, g: 0.7717647, b: 0.39156863, a: 1}
+    m_PressedColor: {r: 0.96294117, g: 0.77176476, b: 0.39156863, a: 1}
     m_SelectedColor: {r: 0.94509804, g: 0.92941177, b: 0.8862745, a: 1}
     m_DisabledColor: {r: 0.94509804, g: 0.92941177, b: 0.8862745, a: 0.45}
     m_ColorMultiplier: 1
@@ -160,6 +161,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7270219775432253452}
+  serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}

@@ -169,9 +169,9 @@ namespace Stealth.Game
             }
             System.Action OldTextures()
             {
-                bool was = GameSettings.NewTextures;
-                GameSettings.NewTextures = false;
-                return () => GameSettings.NewTextures = was;
+                bool was = DevFlags.OldTextures;
+                DevFlags.OldTextures = true;
+                return () => DevFlags.OldTextures = was;
             }
             // the baked maps read finer detail levels than the distance asks (their far levels, where islands mix, unused)
             System.Action ShapesSharp(float bias)

@@ -716,6 +716,32 @@ namespace Stealth.Level
         /// </summary>
         public static readonly HashSet<PropKind> FullSize = new() { PropKind.Workbench };
 
+        /// <summary>
+        /// Whether a piece stands with a side at a wall: just past its footprint on one of its four sides (along its own axes)
+        /// the floor is not its room's. A tall point of interest is built to stand with its back to a wall — put in the place of a
+        /// bench in the middle of a locker room, its bare 2 m back faced the door (play of 2026-12-06).
+        /// </summary>
+        public static bool AtAWall(LevelLayout l, PropPlacement p, Rect foot)
+        {
+            if (l.Plan == null) return true;
+            int floor = LevelLayout.FloorOf(p.Position.y + 0.1f);
+            var room = l.Plan.RoomAt(p.Position);
+            var turn = Quaternion.Euler(0f, p.RotationY, 0f);
+            const float past = 0.35f;
+            var probes = new[]
+            {
+                new Vector3(foot.xMin - past, 0f, foot.center.y), new Vector3(foot.xMax + past, 0f, foot.center.y),
+                new Vector3(foot.center.x, 0f, foot.yMin - past), new Vector3(foot.center.x, 0f, foot.yMax + past),
+            };
+            foreach (var probe in probes)
+            {
+                var w = p.Position + turn * probe;
+                var c = HousePlan.CellOf(new Vector2(w.x, w.z));
+                if (l.Plan.KindAt(floor, c.x, c.y) != CellKind.Room || room == null || l.Plan.IdAt(floor, c.x, c.y) != room.Id) return true;
+            }
+            return false;
+        }
+
         public static void PointOfInterest(LevelLayout l)
         {
             if (PointOfInterestKind(LocationOf(l.Kind)) is not PropKind kind) return;
@@ -742,7 +768,9 @@ namespace Stealth.Level
             // the hospital's medical table belongs where patients are treated (it stood in a staff lounge, in a sofa's
             // place): whole, in the place of a piece at a wall of a treatment or consulting room, where one has the room
             if (kind == PropKind.MedTable && PlaceWhole(l, kind, need, rng, AtWindow, TreatmentOver, r => Treatment(l, r))) return;
+            // big enough first, then a tall one with its back to a wall: big at a wall, big free, small at a wall, small free
             foreach (float least in new[] { MinPointScale, 0f })
+            foreach (bool wall in new[] { true, false })
             foreach (float away in new[] { 6f, 2.5f })
             // pieces that stand alone first: a table gives its place too, but its chairs stay around whatever replaces it
             foreach (var wanted in new[] { PropKind.PingPongTable, PropKind.PoolTable, PropKind.SectionalSofa, PropKind.AirHockey, PropKind.ReceptionDesk,
@@ -755,7 +783,7 @@ namespace Stealth.Level
                 var options = new List<int>();
                 for (int i = 0; i < l.Props.Count; i++)
                     if (l.Props[i].Kind == wanted && !l.IsClimbPiece(l.Props[i].Position) && (l.Props[i].Position - l.HatchPosition).magnitude > away
-                        && (!Furnisher.Tall.Contains(kind) || !AtWindow(l.Props[i].Position))) options.Add(i);
+                        && (!Furnisher.Tall.Contains(kind) || !AtWindow(l.Props[i].Position) && (!wall || AtAWall(l, l.Props[i], Furnisher.FootprintOf(wanted))))) options.Add(i);
                 var room = Furnisher.FootprintOf(wanted);
                 if (options.Count == 0 || Mathf.Min(1f, room.width / need.width, room.height / need.height) < least) continue;
                 int pick = options[rng.Next(options.Count)];

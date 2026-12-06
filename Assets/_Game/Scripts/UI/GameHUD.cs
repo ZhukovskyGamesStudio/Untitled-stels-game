@@ -214,6 +214,7 @@ namespace Stealth.UI
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            Stealth.Game.UploadPace.Set(false); // (never left fast after the HUD is gone)
             if (TabletScreen != null) Destroy(TabletScreen.gameObject); // (detached into the world)
         }
 
@@ -236,7 +237,7 @@ namespace Stealth.UI
             var me = PlayerController.Local;
             bool active = gm != null && me != null;
             if (gm != null) ShowLoadingFade(gm, me); // black from the first frame of a session until the player stands in place
-            else { m_Fade = 1f; m_LoadingSince = -1f; m_LoadedFor = int.MinValue; if (LoadingFade != null) Ui.Show(LoadingFade, false); }
+            else { Stealth.Game.UploadPace.Set(false); m_Fade = 1f; m_LoadingSince = -1f; m_LoadedFor = int.MinValue; if (LoadingFade != null) Ui.Show(LoadingFade, false); }
             Ui.Show(Content, active);
             if (!active) return;
 
@@ -468,7 +469,7 @@ namespace Stealth.UI
         /// </summary>
         void ShowLoadingFade(GameManager gm, PlayerController me)
         {
-            if (LoadingFade == null) return;
+            if (LoadingFade == null) { Stealth.Game.UploadPace.Set(false); return; }
             var sewer = SewerLocation.Active;
             if (sewer != null && sewer.UnderHouse) sewer = null; // (a house's own sewer is part of the house: nothing to load)
             int here = sewer != null ? sewer.GetHashCode() : ActiveLevel.Layout != null ? ActiveLevel.Layout.Seed : 0;
@@ -486,6 +487,7 @@ namespace Stealth.UI
                     Time.unscaledTime - m_LoadingSince);
                 if (!loading) { m_LoadedFor = here; m_LoadingSince = -1f; }
             }
+            Stealth.Game.UploadPace.Set(loading); // (textures go up faster while nothing is seen)
             if (loading) m_Fade = 1f; // no fade in: the jump must never be seen
             m_Fade = Mathf.MoveTowards(m_Fade, loading ? 1f : 0f, Time.unscaledDeltaTime / 0.9f);
             Ui.Show(LoadingFade, m_Fade > 0.001f);
@@ -693,6 +695,7 @@ namespace Stealth.UI
                 Playing = gm.Phase == RunPhase.Playing,
                 NearExit = Hatch.IndexNear(me.transform.position) == 1,
                 NearTrade = gm.CanTradeAt(me.transform.position),
+                AtCar = gm.Phase is RunPhase.Sewer or RunPhase.Playing && gm.AtCar(me.transform.position),
                 InHatch = me.InHatch,
                 LockedDoor = me.DoorTarget != null,
                 LockedByUnit = me.DoorTarget != null && me.DoorTarget.Lock == LockKind.Electronic,
@@ -715,6 +718,7 @@ namespace Stealth.UI
                 UseProgress = me.UseProgress,
                 Driving = me.SeatIndex == 0,
                 Passenger = me.SeatIndex > 0,
+                BedSeat = me.SeatIndex >= 2,
                 HandUse = HandUse(me, inventory),
                 HoverItem = hover != null,
                 BigMap = MapOpen(gm, me),

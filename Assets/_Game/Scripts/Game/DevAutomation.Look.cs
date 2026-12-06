@@ -103,7 +103,7 @@ namespace Stealth.Game
                 }
             }
             foreach (var (name, feet, target) in views) Log($"look: view {name} from {feet:0.00} to {target:0.00}");
-            Log($"look: settings — smoothing {GameSettings.Smoothing}, texture size {GameSettings.TextureSize}, new lighting {GameSettings.NewLighting}, new textures {GameSettings.NewTextures}, fov {GameSettings.Fov:0}");
+            Log($"look: settings — smoothing {GameSettings.Smoothing}, texture size {GameSettings.TextureSize}, old lighting {DevFlags.OldLighting}, old textures {DevFlags.OldTextures}, fov {GameSettings.Fov:0}");
             // the room's reflection is a picture taken a while ago (RoomProbes.RefreshEvery): left to itself it is re-taken
             // once somewhere in the run, under whichever variant is on — so every variant takes its own, and waits for it
             IEnumerator FreshProbes()
@@ -550,9 +550,9 @@ namespace Stealth.Game
             System.Action OldTextures()
             {
                 // (the game sets _ShapesOff every frame from this setting: the models' maps off, 2K scans read a level down)
-                bool was = GameSettings.NewTextures;
-                GameSettings.NewTextures = false;
-                return () => GameSettings.NewTextures = was;
+                bool was = DevFlags.OldTextures;
+                DevFlags.OldTextures = true;
+                return () => DevFlags.OldTextures = was;
             }
             yield return ("3_no_shapes", OldTextures);
             yield return ("4_tex_full", () => TexSize(TextureSize.Full));

@@ -1,4 +1,6 @@
 using Stealth.Configs;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine;
 
 namespace Stealth.Level
@@ -40,6 +42,7 @@ namespace Stealth.Level
         /// <summary>The gas and the sky around this house, for this frame; <paramref name="cameraInside"/>: windows show the outside.</summary>
         public static void Show(LevelLayout l, StyleWorld w, bool cameraInside)
         {
+            SetPass(true);
             Shader.SetGlobalFloat(On, 1f);
             Shader.SetGlobalVector(Box, BoxOf(l));
             Shader.SetGlobalVector(Params, new Vector4(w.GasDensity, w.GasClear, w.GasLayer, w.GasFalloff));
@@ -49,7 +52,43 @@ namespace Stealth.Level
             Shader.SetGlobalVector(SkyParams, new Vector4(w.Sky != null ? w.SkyExposure : 0f, cameraInside ? 1f : 0f, w.SkyDistance, 0f));
         }
 
-        /// <summary>No house (the menu, the sewer): the pass only copies the image.</summary>
-        public static void Hide() => Shader.SetGlobalFloat(On, 0f);
+        /// <summary>No house (the menu, the sewer): no gas and no sky — the pass is switched off (it would only copy the image).</summary>
+        public static void Hide()
+        {
+            Shader.SetGlobalFloat(On, 0f);
+            SetPass(false);
+        }
+
+        static ScriptableRendererFeature s_Pass;
+        static bool s_Looked;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Reset()
+        {
+            s_Pass = null;
+            s_Looked = false;
+        }
+
+        /// <summary>
+        /// The renderer's "GasFog" feature on or off: off, the frame skips its full-screen pass and its copy of the image
+        /// (with _GasOn 0 it drew the image unchanged). Only in the player — in the editor the switch would be saved into
+        /// the renderer asset — and not while a measurement pins the passes.
+        /// </summary>
+        static void SetPass(bool on)
+        {
+            if (Application.isEditor || Stealth.Game.DevFlags.PinnedPasses) return;
+            if (!s_Looked)
+            {
+                s_Looked = true;
+                if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset asset)
+                    foreach (var data in asset.rendererDataList)
+                    {
+                        if (data == null) continue;
+                        foreach (var f in data.rendererFeatures)
+                            if (f != null && f.name == "GasFog") s_Pass = f;
+                    }
+            }
+            if (s_Pass != null && s_Pass.isActive != on) s_Pass.SetActive(on);
+        }
     }
 }

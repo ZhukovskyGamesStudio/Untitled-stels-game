@@ -83,13 +83,22 @@ namespace Stealth.Audio
         public static float Follow(float current, float target, float dt, float seconds) =>
             seconds <= 0f ? target : current + (target - current) * (1f - Mathf.Exp(-dt / seconds));
 
-        /// <summary>Volume share and low-pass cutoff (Hz) of a voice that reaches the listener with this transmission.</summary>
-        public static void Blocked(float transmission, VoiceSettings s, out float volume, out float cutoff)
+        /// <summary>
+        /// Volume share and low-pass cutoff (Hz) of a voice that reaches the listener with this transmission
+        /// (<paramref name="wall"/>: what one wall lets through, <see cref="Stealth.Enemies.HearingSettings.Wall"/>). It counts in
+        /// walls: one wall leaves <see cref="VoiceSettings.WallCutoff"/> and <see cref="VoiceSettings.WallVolume"/>, each further
+        /// one halves the cutoff and takes the volume share again, down to the murmur floor; a closed door is about half a
+        /// wall. It used to fall to ~950 Hz and 60 % behind a single wall and furniture muffled too: teammates in the next
+        /// room were lost (play of P46, 2026-12-05; proximity voice in co-op games keeps one wall clear).
+        /// </summary>
+        public static void Blocked(float transmission, VoiceSettings s, out float volume, out float cutoff, float wall = 0.35f)
         {
             float t = Mathf.Clamp01(transmission);
-            volume = Mathf.Lerp(s.BlockedVolume, 1f, Mathf.Sqrt(t));
-            // a wall takes the highs first: even a door (0.6) makes it noticeably duller
-            cutoff = t >= 0.999f ? 22000f : Mathf.Exp(Mathf.Lerp(Mathf.Log(s.BlockedCutoff), Mathf.Log(9000f), t * t));
+            if (t >= 0.999f) { volume = 1f; cutoff = 22000f; return; }
+            if (t <= 0f) { volume = s.BlockedVolume; cutoff = s.BlockedCutoff; return; }
+            float walls = Mathf.Log(t) / Mathf.Log(Mathf.Clamp(wall, 0.01f, 0.99f));
+            volume = Mathf.Max(s.BlockedVolume, Mathf.Pow(Mathf.Clamp01(s.WallVolume), walls));
+            cutoff = Mathf.Clamp(s.WallCutoff * Mathf.Pow(0.5f, walls - 1f), s.BlockedCutoff, 22000f);
         }
 
         public static VoiceSpace SpaceOf(RoomType type) => type switch

@@ -10,7 +10,7 @@ import math
 import os
 import random
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 W, H, SS = 256, 160, 4
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "Assets", "_Game", "Art", "Textures", "Screens")
@@ -186,43 +186,112 @@ def screen_static():
 
 
 def screen_cracked():
-    """Broken glass: a dead dark screen with an impact a little off its middle — jagged cracks running out to the
-    edges, a few rings of short cracks round the impact, a crazed patch at it (512 x 512: about a metre of screen)."""
+    """Broken glass: a dead dark screen hit once a little off its middle (512 x 512: about a metre of screen).
+
+    Real tempered or laminated glass breaks in a web: spokes that wander and fork as they run out to the edges, and
+    rings of short cracks between them that bow outwards; close to the hit the rings are dense and the glass is crushed
+    to grit. Each shard between two spokes and two rings sits a little tilted, so it catches the room a touch lighter
+    or darker than its neighbours; each crack is a bright chipped edge with a dark line beside it (play of P46: the old
+    one was even straight lines from one point)."""
     rnd = random.Random(5)
     size, s = 512, 2
-    img = Image.new("L", (size * s, size * s), 9)
-    d = ImageDraw.Draw(img)
-    cx, cy = 0.42 * size * s, 0.56 * size * s
-    spokes = []
-    n = 11
-    for k in range(n):
-        a = 2 * math.pi * (k + rnd.uniform(-0.3, 0.3)) / n
-        pts, r = [(cx, cy)], 0.0
-        while r < size * s * 0.75:
-            r += rnd.uniform(18, 46) * s
-            a += rnd.uniform(-0.16, 0.16)
+    N = size * s
+    cx, cy = 0.42 * N, 0.56 * N
+    reach = N * 0.95
+
+    def walk(a, r0, step, wobble, until):
+        pts, r = [], r0
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+        pts.append((x, y))
+        while r < until:
+            r += rnd.uniform(*step) * s
+            a += rnd.uniform(-wobble, wobble)
             pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-        spokes.append(pts)
-        d.line(pts, fill=rnd.randint(150, 215), width=rnd.choice((1, 2, 2)) * s)
-        if rnd.random() < 0.6 and len(pts) > 3:                              # a branch
+        return pts
+
+    def at(pts, r):  # the point of a spoke at distance r from the hit
+        for p in pts:
+            if math.hypot(p[0] - cx, p[1] - cy) >= r:
+                return p
+        return pts[-1]
+
+    # spokes: uneven gaps, some die early, the long ones wander
+    n = 14
+    angles = sorted(2 * math.pi * k / n + rnd.uniform(-0.18, 0.18) for k in range(n))
+    spokes = [walk(a, 0, (10, 34), 0.13, reach * rnd.uniform(0.55, 1.0) if rnd.random() < 0.35 else reach) for a in angles]
+
+    # shards: polygons between two spokes and two rings, each its own shade
+    shade = Image.new("L", (N, N), 0)
+    sd = ImageDraw.Draw(shade)
+    rings = [0]
+    r = 7 * s
+    while r < reach:
+        rings.append(r)
+        r *= rnd.uniform(1.35, 1.7)
+    rings.append(reach * 1.2)
+    for k in range(n):
+        a, b = spokes[k], spokes[(k + 1) % n]
+        for i in range(len(rings) - 1):
+            r0, r1 = rings[i], rings[i + 1]
+            poly = [at(a, r0), at(a, r1), at(b, r1), at(b, r0)]
+            sd.polygon(poly, fill=max(0, min(255, int(128 + rnd.gauss(0, 22)))))
+    shade = shade.filter(ImageFilter.GaussianBlur(1.2 * s))
+
+    cracks = Image.new("L", (N, N), 0)
+    cd = ImageDraw.Draw(cracks)
+    dark = Image.new("L", (N, N), 0)
+    dd = ImageDraw.Draw(dark)
+
+    def crack(pts, bright, width):
+        cd.line(pts, fill=bright, width=max(1, int(width * s)), joint="curve")
+        off = [(x + 1.5 * s, y + 1.5 * s) for x, y in pts]                    # the dark side of the chipped edge
+        dd.line(off, fill=170, width=max(1, int(width * s)))
+
+    for pts in spokes:
+        crack(pts, rnd.randint(170, 225), rnd.choice((1.0, 1.4, 1.8)))
+        for _ in range(rnd.randint(0, 2)):                                     # forks off a spoke
+            if len(pts) < 5:
+                continue
             j = rnd.randint(2, len(pts) - 2)
-            b, br, bp = a + rnd.choice((-1, 1)) * rnd.uniform(0.4, 0.8), 0.0, [pts[j]]
-            while br < 130 * s:
-                br += rnd.uniform(14, 34) * s
-                b += rnd.uniform(-0.2, 0.2)
+            a0 = math.atan2(pts[j][1] - cy, pts[j][0] - cx) + rnd.choice((-1, 1)) * rnd.uniform(0.25, 0.6)
+            bp, br, b, length = [pts[j]], 0.0, a0, rnd.uniform(60, 170) * s
+            while br < length:
+                br += rnd.uniform(10, 28) * s
+                b += rnd.uniform(-0.25, 0.25)
                 bp.append((pts[j][0] + br * math.cos(b), pts[j][1] + br * math.sin(b)))
-            d.line(bp, fill=rnd.randint(110, 170), width=s)
-    for ring in (2, 3, 5):                                                    # short cracks from spoke to spoke
+            crack(bp, rnd.randint(120, 180), 1.0)
+
+    for r in rings[1:-1]:                                     # rings: short bowed cracks spoke to spoke
+        chance = 0.95 if r < 60 * s else 0.7 if r < 200 * s else 0.35
         for k in range(n):
-            a, b = spokes[k], spokes[(k + 1) % n]
-            if ring < len(a) and ring < len(b) and rnd.random() < 0.75:
-                d.line([a[ring], b[ring]], fill=rnd.randint(95, 150), width=s)
-    for _ in range(26):                                                       # the crazed patch at the impact
-        a, r = rnd.uniform(0, 2 * math.pi), rnd.uniform(0, 22 * s)
+            if rnd.random() > chance:
+                continue
+            p, q = at(spokes[k], r * rnd.uniform(0.92, 1.08)), at(spokes[(k + 1) % n], r * rnd.uniform(0.92, 1.08))
+            mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+            bow = rnd.uniform(0.08, 0.2)
+            m = (mx + (mx - cx) * bow, my + (my - cy) * bow)
+            pts = [p]
+            for t in (0.25, 0.5, 0.75):                                        # jagged along the bow
+                u = 1 - t
+                x = u * u * p[0] + 2 * u * t * m[0] + t * t * q[0]
+                y = u * u * p[1] + 2 * u * t * m[1] + t * t * q[1]
+                pts.append((x + rnd.uniform(-3, 3) * s, y + rnd.uniform(-3, 3) * s))
+            pts.append(q)
+            crack(pts, rnd.randint(100, 170), 1.0)
+
+    for _ in range(140):                                                       # crushed grit at the hit
+        a, r = rnd.uniform(0, 2 * math.pi), abs(rnd.gauss(0, 14)) * s
         p = (cx + r * math.cos(a), cy + r * math.sin(a))
-        q = (p[0] + rnd.uniform(-12, 12) * s, p[1] + rnd.uniform(-12, 12) * s)
-        d.line([p, q], fill=rnd.randint(140, 220), width=s)
-    img = img.resize((size, size), Image.LANCZOS)
+        q = (p[0] + rnd.uniform(-7, 7) * s, p[1] + rnd.uniform(-7, 7) * s)
+        cd.line([p, q], fill=rnd.randint(150, 240), width=s)
+    cd.ellipse([cx - 5 * s, cy - 5 * s, cx + 5 * s, cy + 5 * s], fill=235)
+
+    glass = Image.eval(shade, lambda v: max(0, min(255, 9 + (v - 128) // 6)))  # shards: 9 +- a few
+    glass = ImageChops.subtract(glass, Image.eval(dark.filter(ImageFilter.GaussianBlur(0.8 * s)), lambda v: v // 40))
+    glass = ImageChops.lighter(glass, cracks.filter(ImageFilter.GaussianBlur(0.5 * s)))
+    halo = cracks.filter(ImageFilter.GaussianBlur(4 * s))                      # light scattered in the broken glass
+    glass = ImageChops.add(glass, Image.eval(halo, lambda v: v // 7))
+    img = glass.resize((size, size), Image.LANCZOS)
     img.convert("RGB").save(os.path.join(OUT, "screen_cracked.png"))
     print("wrote screen_cracked")
 

@@ -12,6 +12,10 @@ namespace Stealth.Game
         public static int ForcedSeed;
         /// <summary>Every staircase shows this look (StairStyle index), −1 = the one its family and seed pick (autopilot "floors").</summary>
         public static int ForcedStairStyle = -1;
+        /// <summary>The style's light and colour as before their rework (a measurement compares them; once a player's setting).</summary>
+        public static bool OldLighting;
+        /// <summary>Without the models' baked maps, the 2K scans read a level down (a measurement compares them; once a player's setting).</summary>
+        public static bool OldTextures;
         /// <summary>The stash board over the hatch stays hidden (autopilot "gallery": robots are shown right behind it).</summary>
         public static bool HideStashBoard;
         /// <summary>Start the run at this level index. Consumed once.</summary>

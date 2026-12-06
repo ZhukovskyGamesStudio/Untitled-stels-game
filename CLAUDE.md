@@ -4,7 +4,7 @@
 Обзор для людей, управление и таблица роботов — [README.md](README.md). Здесь — только то, что нужно в любой задаче;
 подробности подсистем — в скиллах (таблица ниже), дизайн генератора — [Docs/HouseGenerator.md](Docs/HouseGenerator.md).
 
-- Unity **6000.6.0f1**, URP Forward+, новый Input System (через `Controls`, не `Keyboard.current`).
+- Unity **7000.0.0a22** (альфа Unity 7), URP Forward+, новый Input System (через `Controls`, не `Keyboard.current`).
 - Сеть: Netcode for GameObjects 2.13, транспорт Steam (Steamworks.NET, AppID 480) или UnityTransport UDP 7777.
 - UI: uGUI (legacy `Text`), вид «бумажные бланки и стикеры»: цвета — только `UiPalette`, шрифты — `Art/Fonts` (PT Sans/Narrow/Mono, Caveat). Тексты для игрока — только ключами из `Resources/Strings/*.csv` (`key,ru,en`), см. `stealth-ui`.
 - Навмеш: com.unity.ai.navigation, запекается в рантайме; зона `Stairs` — только роботам с ногами, `Ladder` — только мулу.

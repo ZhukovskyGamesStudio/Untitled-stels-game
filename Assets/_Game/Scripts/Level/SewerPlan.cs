@@ -260,8 +260,10 @@ namespace Stealth.Level
             }
             if (!afterHouse)
             {
-                // the spawn: no dark gaps (set after the rolls, so nothing else of the plan moves)
+                // the spawn: no dark gaps, and warm sodium light — the run's first look is not the sickly green or the cold
+                // strip one (play of P47, 2026-12-05) (set after the rolls, so nothing else of the plan moves)
                 p.StartLights = true;
+                p.LampColor = Palette[0];
                 for (int i = 0; i < p.Segments.Count; i++)
                 {
                     var s = p.Segments[i];

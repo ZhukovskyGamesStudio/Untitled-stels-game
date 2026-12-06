@@ -117,6 +117,16 @@ namespace Stealth.Net
         [Rpc(SendTo.Server)]
         void TakeCargoRpc(ulong cargo, byte x, byte y, byte rot) => m_Inventory.TakeCargoServer(Vehicles.CargoItem.Unpack(cargo), x, y, rot);
 
+        public void RequestCargo(int index, byte x, byte y, byte rot) => CargoRpc(index, x, y, rot);
+
+        [Rpc(SendTo.Server)]
+        void CargoRpc(int index, byte x, byte y, byte rot) => m_Inventory.CargoServer(index, x, y, rot);
+
+        public void RequestCargoMove(ulong cargo, byte x, byte y, byte rot) => CargoMoveRpc(cargo, x, y, rot);
+
+        [Rpc(SendTo.Server)]
+        void CargoMoveRpc(ulong cargo, byte x, byte y, byte rot) => m_Inventory.CargoMoveServer(Vehicles.CargoItem.Unpack(cargo), x, y, rot);
+
         public void RequestTakeRobotCargo(ulong robot, byte x, byte y, byte rot) => TakeRobotCargoRpc(robot, x, y, rot);
 
         [Rpc(SendTo.Server)]

@@ -1,6 +1,7 @@
 """The finishes of rooms: tileable PBR surfaces for walls, floors and ceilings, made to what the real ones are.
 
-Run:  python Tools/Art/generate_finishes.py [names]      (writes Assets/_Game/Art/Textures/Surfaces/<name>/)
+Run:  SURFACE_SIZE=2048 python Tools/Art/generate_finishes.py [names]   (writes Assets/_Game/Art/Textures/Surfaces/<name>/;
+      2048 since 2026-12-05: at 1024 a wall seen from a step away was softer than the screen — the widths are kept, PX)
       python Tools/Art/generate_finishes.py sheet x.png  (a contact sheet, lit from the side)
 
 Each is a folder like the things' surfaces (generate_surfaces.py): albedo.jpg neutral round BASE (the material's colour
@@ -21,7 +22,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generate_surfaces as gs  # noqa: E402  (its helpers: band, blobs, step, save, scratches)
 
 N, BASE, X, Y = gs.N, gs.BASE, gs.X, gs.Y
-band, blobs, step, save = gs.band, gs.blobs, gs.step, gs.save
+band, blobs, step = gs.band, gs.blobs, gs.step
+
+# Every width below (joints, bevels, the T-bar) is in pixels of a 1024 texture, and grid() hands out distances in those
+# pixels: SURFACE_SIZE=2048 draws the same rooms twice as sharp, not with joints half as wide. The normals' strength
+# follows too (a slope over twice the pixels is half as steep a pixel).
+PX = N / 1024.0
+
+
+def save(name, albedo, height, smooth, metal=0.0, ao=None, strength=1.0):
+    gs.save(name, albedo, height, smooth, metal, ao, strength * PX)
 
 
 def grid(cols, rows, offset=False):
@@ -31,8 +41,8 @@ def grid(cols, rows, offset=False):
     if offset:
         u = u + 0.5 * (row % 2)
     fu, fv = u - np.floor(u), v - row
-    du = np.minimum(fu, 1 - fu) * (N / cols)
-    dv = np.minimum(fv, 1 - fv) * (N / rows)
+    du = np.minimum(fu, 1 - fu) * (1024.0 / cols)                     # (in pixels of a 1024 texture: PX)
+    dv = np.minimum(fv, 1 - fv) * (1024.0 / rows)
     tile = (np.floor(u) % cols) + cols * row
     return np.minimum(du, dv), tile.astype(np.int64)
 
@@ -149,7 +159,7 @@ def wallpaper_stripe():
     stripe = np.zeros_like(X)
     for lo, hi, k in [(0, 13, 0.0), (13, 14, -0.1), (14, 26.5, -0.05), (26.5, 27.5, -0.1), (27.5, 40, 0.0), (40, 53, -0.05)]:
         stripe += np.where((x >= lo) & (x < hi), k, 0.0)
-    stripe = ndimage.gaussian_filter(stripe, 0.8, mode="wrap")
+    stripe = ndimage.gaussian_filter(stripe, 0.8 * PX, mode="wrap")
     fibre = paper(501)
     a = BASE + stripe * 0.9 + 0.01 * fibre
     save("wallpaper_stripe", a, fibre + 3 * stripe, 0.22 + 0.4 * stripe, strength=0.15)

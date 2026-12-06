@@ -66,6 +66,21 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void PlayersPassThroughEachOtherAtALadderAndALidNeverShutsOnOne()
+        {
+            Assert.IsTrue(LadderMath.PassThrough(true, false), "one on the ladder: the next one passes him");
+            Assert.IsTrue(LadderMath.PassThrough(false, true));
+            Assert.IsFalse(LadderMath.PassThrough(false, false), "elsewhere players stay solid to each other");
+            // a shaft 8 m deep under a 1.5 m hole at the floor (0, 8, 0), the ladder's column at one side of it
+            var shaft = new Vector3(0f, 8f, 0f);
+            var column = new Vector3(0.6f, 0f, 0f);
+            Assert.IsTrue(LadderMath.InShaft(new Vector3(0.6f, 4f, 0f), column, shaft, 0.75f, 0.2f, 8f), "on the ladder");
+            Assert.IsTrue(LadderMath.InShaft(new Vector3(0.2f, 8f, -0.3f), column, shaft, 0.75f, 0.2f, 8f), "over the hole at the top");
+            Assert.IsFalse(LadderMath.InShaft(new Vector3(-1.05f, 8f, 0f), column, shaft, 0.75f, 0.2f, 8f), "on the rim across from the ladder: the lid may shut");
+            Assert.IsFalse(LadderMath.InShaft(new Vector3(3f, 8f, 0f), column, shaft, 0.75f, 0.2f, 8f), "away in the room");
+        }
+
+        [Test]
         public void TheLadderClimbsFromTheAlcoveUpTheShaftToTheRoom()
         {
             var l = TestHouses.Get(1, 0);

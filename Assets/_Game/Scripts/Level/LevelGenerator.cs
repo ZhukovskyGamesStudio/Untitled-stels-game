@@ -1203,6 +1203,20 @@ namespace Stealth.Level
                 // workers haul loot to the storage room: no storage room, no workers
                 for (int k = 0; k < 6 && kind == RobotKind.Worker && l.StorageRoom < 0; k++) kind = Pick();
                 if (kind == RobotKind.Worker && l.StorageRoom < 0) kind = zone == DangerZone.Green ? RobotKind.Listener : RobotKind.Guard;
+                // the spider webs its room shut: not the guards' charging room (it took it over, docks and all — play of P47,
+                // 2026-12-05); the new roll only in that case, so other houses keep their robots
+                if (kind == RobotKind.Spider && room.Id == l.ChargingRoom)
+                {
+                    var others = rooms.FindAll(c => c.Id != l.ChargingRoom && (i >= l.Floors || c.Floor == i)); // (every floor keeps its robot)
+                    if (others.Count == 0) others = rooms.FindAll(c => c.Id != l.ChargingRoom);
+                    if (others.Count == 0) others = open.FindAll(c => c.Id != l.ChargingRoom);
+                    if (others.Count > 0)
+                    {
+                        room = Weighted(others, rng, l, s.DeepRoomWeight);
+                        pos = SpotIn(l, room, rng, 1.2f);
+                        if (room.Floor == 0 && Vector3.Distance(pos, l.HatchPosition) < MinDeviceDistanceToHatch) pos = room.Center;
+                    }
+                }
                 l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = room.Floor, Position = pos, Rotation = Quaternion.Euler(0, rng.Next(360), 0) });
             }
             StorageWorkers(l, rng, s, open, storageWorkers, freshRobots.Count);

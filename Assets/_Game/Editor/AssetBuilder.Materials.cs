@@ -160,6 +160,9 @@ namespace Stealth.EditorTools
                 EditorUtility.SetDirty(shade);
             }
             Mat(props, "LampBulb", new Color(1f, 0.9f, 0.7f), new Color(0.9f, 0.75f, 0.48f));
+            // a parked car's headlamp and a lift post's switched-off lamp: clear glass over a reflector, not lit (they wore
+            // LampBulb and every car in the shop had its lights on — play of P47, 2026-12-05)
+            Mat(props, "CarLens", new Color(0.78f, 0.78f, 0.74f), smoothness: 0.92f);
 
             Mat(props, "PingPong", new Color(0.08f, 0.35f, 0.25f), smoothness: 0.4f);
             Mat(props, "BeanBag", new Color(0.85f, 0.42f, 0.15f), smoothness: 0.05f);

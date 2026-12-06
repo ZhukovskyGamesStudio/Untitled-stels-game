@@ -8,48 +8,31 @@ using UnityEngine;
 namespace Stealth.Vehicles
 {
     /// <summary>
-    /// A shelf of the trunk upgrade in the car's bed (Tools/Blender/car_upgrades.py car_shelves; one per level, shown with
-    /// it: <see cref="CarUpgradeLook"/>): E at it opens its grid beside the backpack (<see cref="PlayerController.AtShelf"/>,
-    /// <see cref="UI.InventoryUI"/>), and what the team keeps there (<see cref="GameManager.Shelves"/>) lies on its board in
-    /// its own size, as on the grid (<see cref="CarShelves.Place"/>) — on every peer, rebuilt when the shelf changes.
+    /// A shelf of the trunk upgrade in the car's bed (Tools/Blender/car_upgrades.py car_shelves; 1, 2, 4 by the trunk's level,
+    /// shown by <see cref="CarUpgradeLook"/>): a surface like the bed — with the inventory open at the car its grid shows on
+    /// its board (<see cref="Surface"/>), things are dragged onto its cells and off them (UI.InventoryUI; play of P48c,
+    /// 2026-12-06: it was a grid opened with E). What the team keeps there (<see cref="GameManager.Shelves"/>) lies on its
+    /// board in its own size, as on the grid (<see cref="CarShelves.Place"/>) — on every peer, rebuilt when the shelf changes.
     /// </summary>
-    public class CarShelf : Interactable
+    public class CarShelf : MonoBehaviour
     {
-        [Tooltip("Which shelf: 0 the low one (trunk level 1), 1 the one at the wall's top (2), 2 the rack's top (3).")]
+        [Tooltip("Which shelf: 0 the low one on the right wall (trunk level 1), 1 the rack over it (2), 2 and 3 the same pair on the left wall (3).")]
         public int Number;
         [Tooltip("The grid's corner on the board's top: +X along the board, rows along −Z, +Y up (CarShelves.Place).")]
         public Transform Board;
+        [Tooltip("The grid drawn on the board's top (shown with the inventory open at the car).")]
+        public BedBoard Surface;
         [Tooltip("The board's pieces (each a MeshFilter with a MeshRenderer under Board, hidden until a thing lies there): one per cell of the grid at most.")]
         public MeshFilter[] Pieces;
         public ItemVisuals Visuals;
 
-        public override UseKind Kind => UseKind.CarShelf;
-        public override float Reach => 2.2f; // from beside the car over its wall, or standing in the bed
-        public override Vector3 Point => Board != null ? Board.TransformPoint(new Vector3(CarShelves.GridSize.x / 2f, 0.08f, -CarShelves.GridSize.y / 2f)) : transform.position;
-        public override float AimRadius => 0.3f;
-        /// <summary>The crosshair anywhere along the board's length takes it.</summary>
-        protected override (Vector3 from, Vector3 to, float radius) Span
-        {
-            get
-            {
-                if (Board == null) return base.Span;
-                float y = 0.08f, z = -CarShelves.GridSize.y / 2f;
-                return (Board.TransformPoint(new Vector3(0.1f, y, z)), Board.TransformPoint(new Vector3(CarShelves.GridSize.x - 0.1f, y, z)), AimRadius);
-            }
-        }
-        public override Transform ReachRoot => m_Root != null ? m_Root : m_Root = GetComponentInParent<Car>() is Car car ? car.transform : transform; // on the car's own bed
-        Transform m_Root;
+        /// <summary>How far from the board's middle a player reaches it (the server checks the same: <see cref="GameManager.AtShelf"/>).</summary>
+        public const float Reach = 2.2f; // from beside the car over its wall, or standing in the bed
+        /// <summary>The middle of the board's grid, a little over it.</summary>
+        public Vector3 Point => Board != null ? Board.TransformPoint(new Vector3(CarShelves.GridSize.x / 2f, 0.08f, -CarShelves.GridSize.y / 2f)) : transform.position;
 
         readonly GameObject[] m_Models = new GameObject[CarShelves.Columns * CarShelves.Rows];
         int m_Version = -1;
-
-        void Awake() => Index = Number;
-
-        public override string Prompt(PlayerController player, out bool available)
-        {
-            available = true;
-            return Loc.T("use.shelf");
-        }
 
         void Update()
         {
@@ -89,6 +72,7 @@ namespace Stealth.Vehicles
                     // lying on its thinnest side, its length along the grid's (as on Linus's pack)
                     var rest = RaccoonPack.RestOf(e.Shape, model, filter.sharedMesh);
                     m_Models[i].transform.SetLocalPositionAndRotation(rest.Offset, rest.Turn);
+                    CargoPiece.ShowSheet(m_Models[i], e.Shape, e.Color, Visuals); // (a blueprint's face)
                 }
                 piece.enabled = m_Models[i] == null;
                 VisualStyles.Dress(filter.gameObject);

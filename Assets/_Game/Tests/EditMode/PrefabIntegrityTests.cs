@@ -100,10 +100,23 @@ namespace Stealth.Tests
                 {
                     if (p.propertyType != SerializedPropertyType.ObjectReference || p.name == "m_Script") continue;
                     string id = $"{c.GetType().Name}.{p.propertyPath}";
-                    if (Optional.Contains(id) || IsGap(id)) continue;
+                    if (Optional.Contains(id) || IsGap(id) || !OurField(c.GetType(), p.propertyPath)) continue;
                     Assert.IsNotNull(p.objectReferenceValue, $"{path}: {c.name}/{id} is not assigned");
                 }
             }
+        }
+
+        /// <summary>
+        /// Whether the property's field is one of ours, not one a Unity base class declares (a ChoiceList is uGUI's Dropdown:
+        /// its navigation links and the like are optional by design).
+        /// </summary>
+        static bool OurField(System.Type type, string propertyPath)
+        {
+            string name = propertyPath.Split('.')[0];
+            const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+            for (var t = type; t != null; t = t.BaseType)
+                if (t.GetField(name, F) != null) return t.Namespace != null && t.Namespace.StartsWith("Stealth");
+            return true; // (not found by reflection: checked as before)
         }
 
         /// <summary>A slot of a table by robot kind whose number no robot has any more (<see cref="RobotRoster.KindCount"/>).</summary>
@@ -255,7 +268,7 @@ namespace Stealth.Tests
         }
 
         /// <summary>
-        /// The car's three shelves (the trunk upgrade): each a shelf of its own number with its grid's corner on its board's
+        /// The car's four shelves (the trunk upgrade): each a shelf of its own number with its grid's corner on its board's
         /// top — the grid runs along the board and lies within it, clear of its ends — and a piece for every cell.
         /// </summary>
         [Test]
@@ -264,13 +277,14 @@ namespace Stealth.Tests
             var car = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Vehicles/Car.prefab");
             Assert.IsNotNull(car);
             var shelves = car.GetComponentsInChildren<Stealth.Vehicles.CarShelf>(true).OrderBy(s => s.Number).ToArray();
-            Assert.AreEqual(Stealth.Vehicles.CarShelves.Count, shelves.Length, "a shelf per trunk level");
+            Assert.AreEqual(Stealth.Vehicles.CarShelves.Count, shelves.Length, "the trunk's four shelves");
             var grid = Stealth.Vehicles.CarShelves.GridSize;
             for (int i = 0; i < shelves.Length; i++)
             {
                 var shelf = shelves[i];
                 Assert.AreEqual(i, shelf.Number);
                 Assert.IsNotNull(shelf.Board, $"shelf {i}: its board");
+                Assert.IsTrue(shelf.Surface != null && shelf.Surface.Grid != null && shelf.Surface.Highlights != null, $"shelf {i}: its grid on the board");
                 Assert.AreEqual(Stealth.Vehicles.CarShelves.Columns * Stealth.Vehicles.CarShelves.Rows, shelf.Pieces.Length, $"shelf {i}: a piece per cell");
                 var board = shelf.GetComponentsInChildren<MeshFilter>(true).First(f => f.name.Contains($"Shelf{i + 1}_Board"));
                 var b = board.sharedMesh.bounds;

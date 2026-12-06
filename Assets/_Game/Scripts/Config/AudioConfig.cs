@@ -112,9 +112,13 @@ namespace Stealth.Configs
         public float FadeFrom = 0.45f;
         [Tooltip("Seconds a voice takes to follow a change of loudness or muffling (stepping behind a wall, a door closing): it glides, never jumps.")]
         public float Smoothing = 0.12f;
-        [Tooltip("Low-pass cutoff (Hz) of a voice behind everything that blocks sound (a wall, a slab): it comes through dull.")]
+        [Tooltip("Low-pass cutoff (Hz) of a voice behind one wall: duller, but the words still understood (a closed door — a little more open, each further wall — half).")]
+        public float WallCutoff = 3000f;
+        [Tooltip("Share of volume left behind one wall (each further wall takes this share again).")]
+        public float WallVolume = 0.6f;
+        [Tooltip("The dullest a voice gets however many walls (Hz): it comes through as a murmur.")]
         public float BlockedCutoff = 700f;
-        [Tooltip("Share of volume left at the most blocked (transmission 0).")]
+        [Tooltip("The least share of volume left however many walls.")]
         public float BlockedVolume = 0.08f;
         [Tooltip("How strongly rooms ring: 0 dry everywhere, 1 as designed, more = cathedral.")]
         public float Reverb = 1f;

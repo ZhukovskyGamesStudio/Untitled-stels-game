@@ -479,6 +479,9 @@ namespace Stealth.Level
             s_Sewer = null;
             s_SewerBuilt = false;
             CityShown = BelowShown = true;
+            // (the last house's view shares, read by the next house's room ids, would light and darken lamps there — the
+            // lamp budget reads them — until its first look)
+            s_InHouse = false;
             if (s_Rooms == null) return;
             if (show)
             {

@@ -72,5 +72,29 @@ namespace Stealth.Tests
             }
             Assert.That(rooms, Is.GreaterThan(0), "no house with a storage room");
         }
+
+        [Test]
+        public void AStorageRoomHasNoWindowsAndStandsItsRacks()
+        {
+            // a storeroom alone in its block had windows on three walls, and a rack (tall) stands in front of none of them:
+            // crates and drums only (play of 2026-12-06)
+            int rooms = 0, racked = 0;
+            foreach (var l in TestHouses.Corpus(TestHouses.CorpusSize))
+            {
+                if (l.Plan == null) continue;
+                foreach (var (pos, yaw, _, _) in LevelBuilder.WindowCuts(l))
+                {
+                    var room = l.Plan.RoomAt(pos + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * 0.3f); // (the room it lights)
+                    Assert.AreNotEqual(RoomType.Storage, room?.Type, $"seed {l.Seed}: a window in a storage room");
+                }
+                foreach (var room in l.Plan.Rooms.Where(r => r.Type == RoomType.Storage))
+                {
+                    rooms++;
+                    if (l.Props.Any(p => p.Kind == PropKind.StorageRack && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == room.Id)) racked++;
+                }
+            }
+            Assert.That(rooms, Is.GreaterThan(0), "no house with a storage room");
+            Assert.GreaterOrEqual(racked, rooms * 0.9f, $"storage rooms with a rack: {racked} of {rooms}");
+        }
     }
 }

@@ -47,6 +47,7 @@ namespace Stealth.Player
             bool calling = gm != null && gm.Pings.Calling(ClientId);
             if (calling == m_ShownCalling || Visual == null) return;
             m_ShownCalling = calling;
+            Stealth.Level.XrayPasses.Use(this, Stealth.Enemies.Detector.XrayLayer, calling);
             var rs = Visual.GetComponentsInChildren<Renderer>(true);
             if (calling) { m_Layers = new int[rs.Length]; for (int i = 0; i < rs.Length; i++) m_Layers[i] = rs[i].gameObject.layer; }
             for (int i = 0; i < rs.Length; i++)

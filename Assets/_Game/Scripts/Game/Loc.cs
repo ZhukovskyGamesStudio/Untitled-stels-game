@@ -61,8 +61,17 @@ namespace Stealth
         {
             int v = PlayerPrefs.GetInt(PrefKey, -1);
             if (v >= 0 && v < All.Length) return (Language)v;
-            var sys = Application.systemLanguage;
-            return sys is SystemLanguage.Russian or SystemLanguage.Ukrainian or SystemLanguage.Belarusian ? Language.Ru : Language.En;
+            return SystemDefault;
+        }
+
+        /// <summary>The language a player gets before choosing one: the system's.</summary>
+        public static Language SystemDefault
+        {
+            get
+            {
+                var sys = Application.systemLanguage;
+                return sys is SystemLanguage.Russian or SystemLanguage.Ukrainian or SystemLanguage.Belarusian ? Language.Ru : Language.En;
+            }
         }
 
         // ------------------------------------------------------------------ lookup

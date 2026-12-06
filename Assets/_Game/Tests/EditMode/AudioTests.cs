@@ -154,6 +154,26 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void EveryWalkingRobotHasItsOwnStep()
+        {
+            // play of P47: every robot on legs sounded the same — the guard, the red ones, the seismic, the small and the spider differ
+            var legged = new[] { RobotKind.Guard, RobotKind.Gunner, RobotKind.Thumper, RobotKind.Repairman, RobotKind.Spider };
+            Assert.AreEqual(legged.Length, legged.Select(AudioRules.StepOf).Distinct().Count());
+            Assert.AreEqual(AudioRules.StepOf(RobotKind.Gunner), AudioRules.StepOf(RobotKind.Maniac), "the red ones step alike");
+            // the heavier and the more dangerous, the louder
+            var loudness = new[] { RobotStepSound.Stomp, RobotStepSound.Heavy, RobotStepSound.Guard, RobotStepSound.Light, RobotStepSound.Spider }
+                .Select(AudioRules.StepVolume).ToArray();
+            for (int i = 1; i < loudness.Length; i++) Assert.Greater(loudness[i - 1], loudness[i]);
+            var bank = AssetDatabase.LoadAssetAtPath<SoundBank>("Assets/_Game/Data/SoundBank.asset");
+            foreach (RobotStepSound step in System.Enum.GetValues(typeof(RobotStepSound)))
+            {
+                if (step == RobotStepSound.Walker) { Assert.IsNull(bank.RobotSteps(step)); continue; }
+                var takes = bank.RobotSteps(step);
+                Assert.AreEqual(4, takes.Where(c => c != null).Distinct().Count(), $"{step}: four different takes");
+            }
+        }
+
+        [Test]
         public void StepsOnEveryFloorAreAboutAsLoud()
         {
             // the surface is heard, it does not matter to anyone's ears: no floor's steps stand out

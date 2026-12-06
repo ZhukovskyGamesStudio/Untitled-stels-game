@@ -385,7 +385,7 @@ namespace Stealth.Player
             UnityEngine.Profiling.Profiler.EndSample();
             if (AtUpgrades) cracking = true; // at the car upgrade bench: the mouse picks, nobody walks
             CursorMode = !menu && !Downed && !cracking && // in the hatch too: the stash and the sell area are in reach
-                          (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench || AtShelf >= 0);
+                          (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench);
             // the run's start screen: the team stands in a row, the mouse picks a class and an item, nobody walks
             bool pickingNow = GameManager.Instance != null && GameManager.Instance.Picking;
             bool boarding = pickingNow && GameManager.Instance.Boarding; // everyone ready: the figure runs to the car by itself
@@ -403,6 +403,7 @@ namespace Stealth.Player
             EnterHatchIfNeeded();
             Motor.InHatch = InHatch;
             UpdateLadder(input, Time.deltaTime);
+            UpdatePassThrough();
             Motor.Seated = SeatIndex >= 0 || Climbing; // on the ladder: the view turns, the ladder moves the body
             UnityEngine.Profiling.Profiler.BeginSample("PC.GearCrafted");
             HoldLook();
