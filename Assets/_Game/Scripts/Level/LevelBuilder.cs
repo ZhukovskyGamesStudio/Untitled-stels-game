@@ -179,6 +179,35 @@ namespace Stealth.Level
             return mood == null ? (color, intensity) : (mood.Lamp(color), intensity * mood.Brightness);
         }
 
+        /// <summary>The cold white of the robots' work lamps, the workshop's (luminance kept).</summary>
+        public static readonly Color WorkLight = new(0.82f, 0.92f, 1f);
+        /// <summary>The core's tint: the machines' own cold teal glow (luminance kept).</summary>
+        public static readonly Color CoreLight = new(0.62f, 0.95f, 1f);
+        /// <summary>The core's lamps burn this much of their own: darker, its machines glow.</summary>
+        public const float CoreDim = 0.8f;
+
+        /// <summary>
+        /// A room's light by its zone (pure, Docs/HouseZones.md): the living rooms keep the people's lamps; the workshop's
+        /// go cold white; the core's go teal and dimmer; a dead room's are out for good (the switch brings nothing back).
+        /// The colour's luminance is kept — robots see by it (<see cref="LightSource.Brightness"/>).
+        /// </summary>
+        public static (Color color, float intensity) ByZone(DangerZone zone, Color color, float intensity) => zone switch
+        {
+            DangerZone.Yellow => (Keep(color, Color.Lerp(color, WorkLight, 0.6f)), intensity),
+            DangerZone.Red => (Keep(color, Color.Lerp(color, CoreLight, 0.65f)), intensity * CoreDim),
+            DangerZone.Dead => (color, 0f),
+            _ => (color, intensity),
+        };
+
+        /// <summary><paramref name="to"/> scaled to the luminance of <paramref name="from"/>.</summary>
+        static Color Keep(Color from, Color to)
+        {
+            float lf = Luma(from), lt = Luma(to);
+            return lt > 1e-4f ? new Color(to.r * lf / lt, to.g * lf / lt, to.b * lf / lt, from.a) : to;
+        }
+
+        static float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+
         public static (Color color, float intensity) For(RoomType room, bool dark, float dimShare = 0f)
         {
             if (dark && dimShare <= 0f) return (new Color(1f, 0.95f, 0.85f), 0f); // switched off: exit signs, lamps and the moon only
@@ -1432,6 +1461,13 @@ namespace Stealth.Level
             var mood = RoomLighting.MoodOf(m_Layout); // warm and soft, but for the hospital and the abandoned station
             var (color, intensity) = RoomLighting.For(r.Type, r.Dark, m_Layout.DarkRoomsDim ? m_Layout.DimShare : 0f, mood);
             var (litColor, litIntensity) = RoomLighting.For(r.Type, false, 0f, mood); // a light switch turns a dark room on
+            var zone = r.Id == m_Layout.VaultRoom ? DangerZone.Green : m_Layout.ZoneOf(r.Id); // (the vault keeps its own light)
+            if (m_Layout.Zones != null)
+            {
+                (color, intensity) = RoomLighting.ByZone(zone, color, intensity);
+                (litColor, litIntensity) = RoomLighting.ByZone(zone, litColor, litIntensity);
+            }
+            bool dead = zone == DangerZone.Dead;
             float ceiling = LevelLayout.FloorY(r.Floor + r.Levels - 1) + LevelMetrics.WallHeight;
             var (extraRange, boost) = RoomLighting.TallRoom(r.Levels, LampRange); // an atrium: its floor lies storeys below the lamps
             int k = 0;
@@ -1439,7 +1475,7 @@ namespace Stealth.Level
             {
                 var go = Place(m_Art.RoomLight, $"Light_{r.Id}_{k}", new Vector3(p.x, ceiling, p.y), Quaternion.identity);
                 var lamp = go.GetComponent<RoomLight>();
-                lamp.Init(color, intensity * boost, r.Flicker, r.Id * 3.7f + k * 1.9f, r.Id, r.Dark && !m_Layout.DarkRoomsDim, litColor, litIntensity * boost); // a dim room's lamps are on: its switch puts them out
+                lamp.Init(color, intensity * boost, r.Flicker, r.Id * 3.7f + k * 1.9f, r.Id, dead || (r.Dark && !m_Layout.DarkRoomsDim), litColor, litIntensity * boost); // a dim room's lamps are on: its switch puts them out
                 if (boost > 1f) lamp.Tall(extraRange, boost);
                 k++;
             }

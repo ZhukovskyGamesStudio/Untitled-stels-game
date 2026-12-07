@@ -179,12 +179,26 @@ namespace Stealth.Enemies
         }
 
         /// <summary>Server: go and check a spot (alarm, radio).</summary>
-        public void InvestigateServer(Vector3 position, bool alarm) => m_Brain?.Investigate(position, alarm, Time.time);
+        public void InvestigateServer(Vector3 position, bool alarm)
+        {
+            if (alarm) Searching();
+            m_Brain?.Investigate(position, alarm, Time.time);
+        }
+
+        /// <summary>Until then it searches the dead rooms too (an alarm made it hunt: <see cref="DangerZones.Patrols"/>).</summary>
+        float m_SearchUntil = -1f;
+        void Searching() => m_SearchUntil = Time.time + (Tuning.Level.Security?.Danger?.DeadSearchTime ?? 60f);
+        /// <summary>Hunting intruders after an alarm: its rounds take in the dead rooms as well.</summary>
+        bool Hunting => Time.time < m_SearchUntil || (m_Brain != null && m_Brain.Shift == GuardShift.Hunting);
 
         /// <summary>Server: rests on a charging dock here until an alarm (<see cref="RobotBrain.SetDock"/>).</summary>
         public void DockServer(Vector3 dock, Vector3 facing) => m_Brain?.SetDock(dock, facing, Time.time);
         /// <summary>Server: an alarm somewhere in the house (a docked robot wakes and hunts).</summary>
-        public void AlarmServer(Vector3 position) => m_Brain?.Alarm(position, Time.time);
+        public void AlarmServer(Vector3 position)
+        {
+            Searching();
+            m_Brain?.Alarm(position, Time.time);
+        }
         /// <summary>Has a charging dock (a guard of the new enemy mode).</summary>
         public bool Docked => m_Brain != null && m_Brain.Docked;
         /// <summary>Resting on its dock right now.</summary>
@@ -494,9 +508,17 @@ namespace Stealth.Enemies
             var rng = LevelRandom.Shared(RandomChannel.Patrol);
             bool sameFloorOnly = !Traits.CanUseStairs || rng.Value() < 0.75f;
             var options = layout.PatrolPoints.FindAll(p => (!sameFloorOnly || LevelLayout.FloorOf(p.y) == myFloor) && MayVisit(layout, p));
-            // its rounds keep to rooms dangerous enough for it: the staff goes anywhere, a guard not into the green rooms
+            // its rounds keep to rooms dangerous enough for it: the staff goes anywhere, a guard not into the green rooms;
+            // no servant into the dead ones but on a hunt; a renegade keeps to its dead part (its lair) where the house has one
             var own = RobotRoster.ZoneOf(Kind);
-            var zoned = own == DangerZone.Green ? options : options.FindAll(p => DangerZones.Patrols(own, layout.ZoneAt(p)));
+            bool hunting = Hunting;
+            List<Vector3> zoned;
+            if (Faction == Faction.Renegade)
+            {
+                var lair = layout.ZoneAt(m_Home) == DangerZone.Dead;
+                zoned = lair ? options.FindAll(p => layout.ZoneAt(p) == DangerZone.Dead && Vector3.Distance(p, m_Home) < 25f) : options;
+            }
+            else zoned = options.FindAll(p => DangerZones.Patrols(own, layout.ZoneAt(p), hunting));
             if (zoned.Count > 0) options = zoned;
             if (options.Count == 0) options = layout.PatrolPoints;
             // Prefer nearby rooms so that robots keep "their" area.

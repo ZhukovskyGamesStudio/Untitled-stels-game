@@ -35,6 +35,10 @@ namespace Stealth.Level
         public const int ReactorPart = 0x7EAC;
         // the danger zones of a house (per room), which traps stay in green rooms, the kind of a robot by its room's zone
         public const int DangerZones = 0xDA26, GreenTraps = 0xDA27;
+        // the dead parts of a house (ruined or flooded rooms) and the renegades that live there
+        public const int DeadZones = 0xDA28, DeadRenegades = 0xDA29;
+        // which pieces of a room the robots swapped for their own (Furnisher.ZoneSwap)
+        public const int ZoneFurniture = 0xDA2A;
         // which muddle a player wakes with in the nurse's bed
         public const int Muddle = 0x3D1E;
         // which way a wall a driller broke looks (the ruin frame's variant)

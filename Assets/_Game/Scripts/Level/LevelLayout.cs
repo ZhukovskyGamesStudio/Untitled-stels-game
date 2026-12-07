@@ -351,6 +351,10 @@ namespace Stealth.Level
         public DangerZone ZoneOf(int room) => Zones == null ? DangerZone.Yellow : room < 0 || room >= Zones.Length ? DangerZone.Green : Zones[room];
         /// <summary>The zone of the room at a point.</summary>
         public DangerZone ZoneAt(Vector3 p) => ZoneOf(RoomAt(p + Vector3.up * 0.3f)?.Id ?? -1);
+        /// <summary>Per room by id: a dead room under water (else a dead room is ruined); null before the zones.</summary>
+        public bool[] Flooded;
+        /// <summary>The room is dead (<see cref="DangerZone.Dead"/>) and under water.</summary>
+        public bool IsFlooded(int room) => Flooded != null && room >= 0 && room < Flooded.Length && Flooded[room];
         /// <summary>Doors locked with a key block, and where each key lies (<see cref="HouseFeatures.KeyDoors"/>).</summary>
         public readonly List<KeyDoor> KeyDoors = new();
         /// <summary>The safes that open with a code typed on their keypad, and their notes (<see cref="SafeCodes"/>).</summary>

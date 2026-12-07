@@ -43,6 +43,19 @@ MonoBehaviour:
   VaultWallTile: 2
   VaultFloorTile: 1
   Threshold: {fileID: 2100000, guid: af2c7aa02848aec40b3d9505ba155a64, type: 2}
+  RuinFloor:
+  - {fileID: 2100000, guid: 23f7f81d9af8e3942980a144a620ab4c, type: 2}
+  - {fileID: 2100000, guid: 1ce6a1f7141b7374db455280d1b6ccda, type: 2}
+  - {fileID: 2100000, guid: 39fc44c5e22368f4ab04c2d486a6afd2, type: 2}
+  - {fileID: 2100000, guid: 23f7f81d9af8e3942980a144a620ab4c, type: 2}
+  - {fileID: 2100000, guid: 9f930cd5933218144a524b3a9f3add0f, type: 2}
+  RuinWall:
+  - {fileID: 2100000, guid: a9efa74e17c12e14dbef047c60fea7c7, type: 2}
+  - {fileID: 2100000, guid: e6f66e08136038847909119711eaaff7, type: 2}
+  - {fileID: 2100000, guid: 771fbbf0da03b6e40a9c8688ddbdd3c6, type: 2}
+  - {fileID: 2100000, guid: 379753acd2ef19340970e96ffa441ed5, type: 2}
+  - {fileID: 2100000, guid: e6f66e08136038847909119711eaaff7, type: 2}
+  Flood: {fileID: 2100000, guid: 5c5eca292cba8b249ba3891a763d6aaf, type: 2}
   Things:
   - {fileID: 1560651529198678828, guid: 4618de647abacfc47b0fbc56e14f06f0, type: 3}
   - {fileID: 517743878921112205, guid: b446507caa90dc242a4be1590404c3f6, type: 3}

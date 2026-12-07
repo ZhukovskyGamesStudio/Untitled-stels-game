@@ -69,7 +69,9 @@ namespace Stealth.Tests
             foreach (var l in Houses())
             {
                 // (the rooms by the team's way in get no ward: Wards.NearHatch)
-                int candidates = Wards.Ranked(l).Count(r => r.Floor != 0 || Vector3.Distance(r.Center, l.HatchPosition) >= Wards.NearHatch);
+                // (nor the living and the dead rooms: the traps are the workshop's and the core's)
+                int candidates = Wards.Ranked(l).Count(r => (r.Floor != 0 || Vector3.Distance(r.Center, l.HatchPosition) >= Wards.NearHatch)
+                    && (DangerZones.Rank(l.ZoneOf(r.Id)) > 0 || r.Id == l.VaultRoom));
                 Assert.GreaterOrEqual(l.WardedRooms.Count, Mathf.Min(Wards.Count(new WardSettings(), l.LevelIndex), candidates), $"seed {l.Seed}");
                 // (right by the lobby nothing hostile may start — DifficultyTests — so a vault there goes unguarded)
                 bool ByHatch(PlanRoom r) => r.Floor == 0 && Vector3.Distance(r.Center, l.HatchPosition) < 12.5f;

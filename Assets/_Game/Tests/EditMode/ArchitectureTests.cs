@@ -46,10 +46,19 @@ namespace Stealth.Tests
             var shell = Shell(out var layout);
             Material Lit() => new(Shader.Find("Universal Render Pipeline/Lit"));
             var g = new StyleGeometry { Floor = Lit() };
-            Assert.IsFalse(ArchitecturePlanner.Plan(shell, layout, g).Any(p => p.Threshold), "one floor everywhere: no thresholds");
+            // (a doorway between two danger zones gets its strip whatever the floors: Docs/HouseZones.md)
+            bool ZoneEdge(DecorPiece s)
+            {
+                var o = shell.Openings.OrderBy(x => (x.Center - s.Position).sqrMagnitude).First();
+                var n = new Vector3(-o.Along.z, 0f, o.Along.x);
+                var a = layout.Plan.RoomAt(o.Center + n * 0.6f + Vector3.up * 0.5f);
+                var b = layout.Plan.RoomAt(o.Center - n * 0.6f + Vector3.up * 0.5f);
+                return a != null && b != null && ArchitecturePlanner.ZoneEdge(layout, a.Id, b.Id);
+            }
+            Assert.IsFalse(ArchitecturePlanner.Plan(shell, layout, g).Any(p => p.Threshold && !ZoneEdge(p)), "one floor everywhere: no thresholds but between zones");
             var type = layout.Rooms.First(r => r.Type is not (RoomType.Corridor or RoomType.Hall or RoomType.Lobby)).Type;
             g.RoomFloors = new[] { new RoomFloor { Room = type, Material = Lit(), Tile = 1f } };
-            var strips = ArchitecturePlanner.Plan(shell, layout, g).Where(p => p.Threshold).ToList();
+            var strips = ArchitecturePlanner.Plan(shell, layout, g).Where(p => p.Threshold && !ZoneEdge(p)).ToList();
             Assert.IsNotEmpty(strips, $"the {type} rooms' doorways get thresholds");
             foreach (var s in strips)
             {
@@ -272,8 +281,9 @@ namespace Stealth.Tests
                 FloorDecay = new[] { Lit(), Lit() }, WallDecay = new[] { Lit() }, Posters = new[] { Lit(), Lit(), Lit() },
                 DecayDensity = 0.1f, PosterChance = 0.6f,
             };
-            var a = ArchitecturePlanner.Plan(shell, layout, g);
-            var b = ArchitecturePlanner.Plan(shell, layout, g);
+            // (the dead rooms' ruin and water are their own: DeadRoomsGetTheirRuinWhateverTheStyle)
+            var a = ArchitecturePlanner.Plan(shell, layout, g).Where(p => !p.Ruin && !p.Flood).ToList();
+            var b = ArchitecturePlanner.Plan(shell, layout, g).Where(p => !p.Ruin && !p.Flood).ToList();
             Assert.AreEqual(a.Count, b.Count, "the same house gets the same decay");
             for (int i = 0; i < a.Count; i++) Assert.AreEqual(a[i].Position, b[i].Position);
             var floors = a.Where(p => p.Kind == DecorKind.FloorDecal).ToList();
@@ -308,7 +318,25 @@ namespace Stealth.Tests
                     Assert.IsFalse(overlapX && overlapY, $"a {p.Kind} covers the window at {pos}");
                 }
             Assert.IsFalse(ArchitecturePlanner.Plan(shell, layout, new StyleGeometry { FloorDecay = g.FloorDecay })
-                .Any(p => p.Kind == DecorKind.FloorDecal), "no density, no decay");
+                .Any(p => p.Kind == DecorKind.FloorDecal && !p.Ruin), "no density, no decay");
+        }
+
+        [Test]
+        public void DeadRoomsGetTheirRuinWhateverTheStyle()
+        {
+            var shell = Shell(out var layout);
+            var plan = ArchitecturePlanner.Plan(shell, layout, new StyleGeometry());
+            var dead = layout.Plan.Rooms.Where(r => layout.ZoneOf(r.Id) == DangerZone.Dead).ToList();
+            foreach (var p in plan.Where(p => p.Ruin || p.Flood))
+            {
+                var room = layout.Plan.RoomAt(new Vector3(p.Position.x, LevelLayout.FloorY(LevelLayout.FloorOf(p.Position.y)) + 0.3f, p.Position.z) - (p.Kind == DecorKind.WallDecal ? p.Rotation * Vector3.forward * 0.3f : Vector3.zero));
+                Assert.IsNotNull(room, $"{p.Kind} at {p.Position} outside the house");
+                Assert.AreEqual(DangerZone.Dead, layout.ZoneOf(room.Id), $"{p.Kind} at {p.Position} in a {layout.ZoneOf(room.Id)} room");
+                if (p.Flood) Assert.IsTrue(layout.IsFlooded(room.Id), "water only in a flooded room");
+            }
+            foreach (var r in dead)
+                Assert.IsTrue(plan.Any(p => (p.Ruin || p.Flood) && layout.Plan.RoomAt(new Vector3(p.Position.x, LevelLayout.FloorY(r.Floor) + 0.3f, p.Position.z) - (p.Kind == DecorKind.WallDecal ? p.Rotation * Vector3.forward * 0.3f : Vector3.zero)) == r),
+                    $"dead room {r.Id} ({r.Type}) looks like any other");
         }
 
         [Test]
@@ -494,7 +522,7 @@ namespace Stealth.Tests
                     var flat = new Vector2(p.Position.x, p.Position.z);
                     foreach (var s in layout.Stairs)
                         if (s.Floor == f) Assert.IsFalse(PlanGenerator.StairArea(s, 0f).Contains(flat), $"{p.Kind} over a stair hole at {flat} floor {f}");
-                    if (p.Kind is DecorKind.TrayHanger) continue;
+                    if (p.Kind is DecorKind.TrayHanger || p.Ruin || p.Flood) continue; // (and the dead rooms' floor)
                     // the ceiling lamps of the room (1.24 x 1.3 m fixtures)
                     var room = layout.RoomAt(new Vector3(p.Position.x, LevelLayout.FloorY(f), p.Position.z));
                     if (room == null) continue;

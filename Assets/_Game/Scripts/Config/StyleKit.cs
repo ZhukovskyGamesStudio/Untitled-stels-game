@@ -20,6 +20,10 @@ namespace Stealth.Configs
         public float VaultWallTile = 2f, VaultFloorTile = 1f;
         [Tooltip("The metal strip over a doorway where two different floors meet")]
         public Material Threshold;
+        [Tooltip("The dead rooms' ruin, whatever the style: decals on the floor (rubble, scorch…) and on the walls (the first: a leak from the ceiling)")]
+        public Material[] RuinFloor = new Material[0], RuinWall = new Material[0];
+        [Tooltip("Standing water over a flooded dead room's floor")]
+        public Material Flood;
         [Tooltip("What hangs on walls for the look of it, indexed by Level.WallThing (framed prints, signs, a thermostat, a grille)")]
         public GameObject[] Things = new GameObject[0];
     }

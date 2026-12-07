@@ -45,7 +45,7 @@ namespace Stealth.Level
             foreach (var r in l.Plan.Rooms)
             {
                 if (r.Id == l.VaultRoom || r.Id == l.HiddenRoom || r.Id == l.LobbyRoom || RoomTraits.Circulation(r.Type)) continue;
-                float depth = l.DepthShare(r.Id) + (l.ZoneOf(r.Id) == DangerZone.Green ? -2f : 0f);
+                float depth = l.DepthShare(r.Id) + (DangerZones.Rank(l.ZoneOf(r.Id)) == 0 ? -2f : 0f);
                 if (depth > bestDepth) { bestDepth = depth; best = r.Id; }
             }
             return best;
