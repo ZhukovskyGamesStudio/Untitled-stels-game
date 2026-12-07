@@ -530,17 +530,22 @@ namespace Stealth.EditorTools
             Mat("Car", "CarTail", new Color(1f, 0.15f, 0.1f), new Color(3f, 0.3f, 0.2f));
             Mat("Car", "CarSpot", new Color(1f, 0.85f, 0.5f), new Color(2.5f, 2.1f, 1.2f));
             Mat("Car", "CarDome", new Color(1f, 0.9f, 0.7f), new Color(2.2f, 1.9f, 1.35f)); // the cab's dome light: a real lamp
-            // Dark tinted glass that only darkens what is behind it: a pale glass lit by the style's ambient added its own light,
-            // and underground (once: the storybook's ink lines) the glass came back lighter than the dark behind it — the cab looked
-            // clearer through the window than through the open door. No sky reflections either (nothing to reflect down there).
-            var glass = Mat("Car", "CarGlass", new Color(0.04f, 0.05f, 0.06f, 0.4f), smoothness: 0.95f);
+            // Dark tinted glass: it darkens what is behind it and catches the lamps in a soft, broad sheen.
+            // - No sky: the sky mirrors nothing down there (RenderSettings.reflectionIntensity 0); a room's probe (RoomProbes) does.
+            // - Not smoothness 0.95: its lamp highlight was a pin of HDR light the bloom blew into a blob in the middle of the
+            //   view (play of P46), and with the highlights turned off the glass showed nothing at all (play of P48c,
+            //   2026-12-06: "car glass is completely missing"). A broad sheen at 0.7 is many times dimmer at its peak.
+            var glass = Mat("Car", "CarGlass", new Color(0.04f, 0.05f, 0.06f, 0.5f), smoothness: 0.7f);
+            glass.SetColor("_BaseColor", new Color(0.04f, 0.05f, 0.06f, 0.5f)); // (Mat keeps an existing material's values)
+            glass.SetFloat("_Smoothness", 0.7f);
             Translucent(glass);
-            glass.SetFloat("_EnvironmentReflections", 0f);
-            glass.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
-            // nor the lamps' highlights: a tunnel lamp's highlight on the windscreen (smoothness 0.95, a pin of HDR light)
-            // was blown up by the bloom into a bright blob in the middle of the view (play of P46, 2026-12-05)
-            glass.SetFloat("_SpecularHighlights", 0f);
-            glass.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            // (premultiplied, as URP keeps it for a preserve-specular transparent: left at SrcAlpha, URP's own check put it
+            // back to One later in the build, and the material changed on disk every cycle — a full player build each time)
+            if (glass.GetFloat("_BlendModePreserveSpecular") > 0.5f) glass.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            glass.SetFloat("_EnvironmentReflections", 1f);
+            glass.DisableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            glass.SetFloat("_SpecularHighlights", 1f);
+            glass.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");
         }
 
         static void PaintCar(GameObject model)

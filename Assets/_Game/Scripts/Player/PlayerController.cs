@@ -167,6 +167,7 @@ namespace Stealth.Player
         /// <summary>Owner: a cheat from the F4 panel with its argument (<see cref="CheatArgs"/>).</summary>
         public void RequestCheat(Cheat cheat, int arg)
         {
+            if (!BuildVariants.HasCheats) return; // (a release player has no cheats)
             // the owner runs its own gas and footsteps: it keeps the flags too (the server's copy is what robots use)
             if (cheat == Cheat.Invulnerable) Invulnerable = arg != 0;
             if (cheat == Cheat.Invisible) Invisible = arg != 0;
@@ -174,6 +175,12 @@ namespace Stealth.Player
         }
 
         public void CheatServer(Cheat cheat, bool on) => CheatServer(cheat, on ? 1 : 0);
+
+        /// <summary>Server: a player asks for a cheat — carried out only if this (the server's) player is a development build.</summary>
+        public void OnCheatRequest(Cheat cheat, int arg)
+        {
+            if (BuildVariants.HasCheats) CheatServer(cheat, arg);
+        }
 
         public void CheatServer(Cheat cheat, int arg)
         {
@@ -382,7 +389,7 @@ namespace Stealth.Player
             PlaceOnLevelIfNeeded();
             bool menu = GameMenu.IsOpen || CheatPanel.IsOpen;
             if (Keyboard.current == null) return;
-            if (!GameMenu.IsOpen && Controls.Pressed(GameAction.Ghost)) SetGhost(!Ghost);
+            if (!GameMenu.IsOpen && Controls.Offered(GameAction.Ghost) && Controls.Pressed(GameAction.Ghost)) SetGhost(!Ghost);
 
             bool cracking = Cracking != null || UsingTerminal != null || AtConsole != null; // busy at a dial, a lock or a terminal: no walking
             UnityEngine.Profiling.Profiler.BeginSample("PC.BenchUpgrades");

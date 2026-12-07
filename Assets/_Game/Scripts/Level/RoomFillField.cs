@@ -65,7 +65,7 @@ namespace Stealth.Level
                 int room = plan.SpaceAt(Mathf.Clamp(LevelLayout.FloorOf(at.y - 0.5f), 0, plan.Floors - 1), new Vector2(at.x, at.z));
                 if (room >= 0 && room < rooms.Length) rooms[room] += lamp.Output;
             }
-            for (int i = 0; i < rooms.Length; i++) rooms[i] = RoomFill.Level(rooms[i], plan.Rooms[i].Area, 1f);
+            for (int i = 0; i < rooms.Length; i++) rooms[i] = RoomFill.Level(rooms[i], plan.Rooms[i].Area, 1f, plan.Rooms[i].Levels);
         }
 
         /// <summary>The holes in the slabs the stairs go up through (the fill of the room below reaches up them).</summary>

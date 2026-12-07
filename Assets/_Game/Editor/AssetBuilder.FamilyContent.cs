@@ -96,6 +96,19 @@ namespace Stealth.EditorTools
             }
             var replacements = new HashSet<string>(); // (the replacements' own prefabs carry no key)
             var prefabs = AssetDatabase.FindAssets("t:Prefab", new[] { Root }).Select(AssetDatabase.GUIDToAssetPath).ToArray();
+            // each prefab's dependencies and meshes once (2026-12-06: asked anew for every model × prefab pair, this step
+            // took 4 minutes of every asset build)
+            var deps = new Dictionary<string, HashSet<string>>();
+            var meshes = new Dictionary<string, HashSet<Mesh>>();
+            HashSet<string> DepsOf(string path) =>
+                deps.TryGetValue(path, out var d) ? d : deps[path] = new HashSet<string>(AssetDatabase.GetDependencies(path, true));
+            HashSet<Mesh> MeshesOf(string path)
+            {
+                if (meshes.TryGetValue(path, out var m)) return m;
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                return meshes[path] = go == null ? new HashSet<Mesh>()
+                    : new HashSet<Mesh>(go.GetComponentsInChildren<MeshFilter>(true).Select(f => f.sharedMesh).Where(x => x != null));
+            }
             foreach (var family in config.Families ?? new Loadable<FamilyContent>[0])
             {
                 var c = TargetOf(family);
@@ -115,9 +128,8 @@ namespace Stealth.EditorTools
                     bool always = false;
                     foreach (var path in prefabs)
                     {
-                        if (replacements.Contains(path) || !AssetDatabase.GetDependencies(path, true).Contains(model)) continue;
-                        var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                        if (go == null || !go.GetComponentsInChildren<MeshFilter>(true).Any(m => m.sharedMesh == p.Key)) continue;
+                        if (replacements.Contains(path) || !DepsOf(path).Contains(model)) continue;
+                        if (!MeshesOf(path).Contains(p.Key)) continue;
                         if (themed.TryGetValue(path, out var kind)) kinds.Add(kind);
                         else always = true;
                     }

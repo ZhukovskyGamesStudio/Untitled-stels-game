@@ -81,9 +81,10 @@ namespace Stealth.Level
         /// <summary>
         /// A lamp under the top ceiling of a room several storeys high (<see cref="RoomLighting.TallRoom"/>): it reaches
         /// <paramref name="extraRange"/> further down; its intensity is already <paramref name="boost"/> times a low room's, which
-        /// the fill (<see cref="Output"/>) does not count.
+        /// the fill (<see cref="Output"/>) does not count; <paramref name="cone"/> — its full angle; <paramref name="fillShare"/> —
+        /// what of a low room's lamp the fill counts it as (a hall hung with more lamps than one per 70 m²).
         /// </summary>
-        public void Tall(float extraRange, float boost)
+        public void Tall(float extraRange, float boost, float cone = TallCone, float fillShare = 1f)
         {
             if (m_Light != null)
             {
@@ -99,14 +100,14 @@ namespace Stealth.Level
                     m_Light.shadowBias = SpotBias;
                     m_Light.shadowNormalBias = SpotNormalBias;
                 }
-                m_Light.spotAngle = TallCone;
-                m_Light.innerSpotAngle = TallCone * 0.5f;
+                m_Light.spotAngle = cone;
+                m_Light.innerSpotAngle = cone * 0.5f;
                 // the prefab's shadow anchor sits above the lamp, outside a spot's cone: with nothing live in the cone the
                 // pipeline makes no shadow slice and the cache has nothing to paste into — the brightened lamp lit through
                 // the gallery slabs. Such lamps draw the static casters live (a few per atrium house).
                 m_Light.cullingMask |= 1 << ShadowCache.Layer;
             }
-            m_FillScale = 1f / Mathf.Max(1f, boost);
+            m_FillScale = Mathf.Clamp01(fillShare) / Mathf.Max(1f, boost);
             Output *= m_FillScale;
         }
 

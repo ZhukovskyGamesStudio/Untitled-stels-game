@@ -166,6 +166,42 @@ namespace Stealth.Level
             return (extra, tall > 0f ? Mathf.Clamp(low / tall, 1f, MaxTallBoost) : 1f);
         }
 
+        /// <summary>
+        /// The floor a ceiling lamp serves in a room (m²): one per 70 m², but a workshop's hall hangs a row of lamps over its
+        /// bays, each a narrower cone (<see cref="TallCone"/>) — pools on the floor and dark between them, not the whole hall
+        /// washed evenly by two far lamps (play of P48c, 2026-12-06).
+        /// </summary>
+        public static float LampArea(PlanRoom r) => r.Type == RoomType.Workshop && r.Levels > 1 ? ShopLampArea : 70f;
+
+        public const float ShopLampArea = 50f;
+
+        /// <summary>The cone (full angle, degrees) of a tall room's lamps: an atrium's reach all its floor; a workshop's hall's light their bays.</summary>
+        public static float TallCone(PlanRoom r) => r.Type == RoomType.Workshop ? 90f : RoomLight.TallCone;
+
+        /// <summary>
+        /// The room whose light a room burns: a gallery over a workshop's hall is part of the hall and burns its cold tubes
+        /// (play of P48c: its warm office lamp beside the hall's read as another kind of lamp).
+        /// </summary>
+        public static RoomType LitAs(HousePlan plan, PlanRoom r)
+        {
+            if (plan == null || r.Type == RoomType.Workshop) return r.Type;
+            foreach (var w in plan.Walls)
+            {
+                if (!w.Railing || (w.RoomA != r.Id && w.RoomB != r.Id)) continue;
+                // (the void's side of a railing has no room: its cells hold the tall room's id)
+                var mid = w.At(w.Length / 2f);
+                var across = new Vector2(-w.Dir.y, w.Dir.x) * (HousePlan.Res / 2f);
+                foreach (var p in new[] { mid + across, mid - across })
+                {
+                    int x = Mathf.FloorToInt(p.x / HousePlan.Res), z = Mathf.FloorToInt(p.y / HousePlan.Res);
+                    if (plan.KindAt(w.Floor, x, z) != CellKind.Void) continue;
+                    int id = plan.IdAt(w.Floor, x, z);
+                    if (id >= 0 && id < plan.Rooms.Count && plan.Rooms[id].Type == RoomType.Workshop) return RoomType.Workshop;
+                }
+            }
+            return r.Type;
+        }
+
         /// <summary>The most a tall room's lamp is brightened (<see cref="TallRoom"/>).</summary>
         public const float MaxTallBoost = 4f; // (more lit the galleries open to the void too brightly — robots read that light; an atrium's lamps also add up on its floor)
 
@@ -1430,8 +1466,9 @@ namespace Stealth.Level
         void BuildLights(PlanRoom r)
         {
             var mood = RoomLighting.MoodOf(m_Layout); // warm and soft, but for the hospital and the abandoned station
-            var (color, intensity) = RoomLighting.For(r.Type, r.Dark, m_Layout.DarkRoomsDim ? m_Layout.DimShare : 0f, mood);
-            var (litColor, litIntensity) = RoomLighting.For(r.Type, false, 0f, mood); // a light switch turns a dark room on
+            var type = RoomLighting.LitAs(m_Plan, r); // (a gallery over the workshop's hall: the hall's light)
+            var (color, intensity) = RoomLighting.For(type, r.Dark, m_Layout.DarkRoomsDim ? m_Layout.DimShare : 0f, mood);
+            var (litColor, litIntensity) = RoomLighting.For(type, false, 0f, mood); // a light switch turns a dark room on
             float ceiling = LevelLayout.FloorY(r.Floor + r.Levels - 1) + LevelMetrics.WallHeight;
             var (extraRange, boost) = RoomLighting.TallRoom(r.Levels, LampRange); // an atrium: its floor lies storeys below the lamps
             int k = 0;
@@ -1440,7 +1477,8 @@ namespace Stealth.Level
                 var go = Place(m_Art.RoomLight, $"Light_{r.Id}_{k}", new Vector3(p.x, ceiling, p.y), Quaternion.identity);
                 var lamp = go.GetComponent<RoomLight>();
                 lamp.Init(color, intensity * boost, r.Flicker, r.Id * 3.7f + k * 1.9f, r.Id, r.Dark && !m_Layout.DarkRoomsDim, litColor, litIntensity * boost); // a dim room's lamps are on: its switch puts them out
-                if (boost > 1f) lamp.Tall(extraRange, boost);
+                // (more lamps than one per 70 m²: the fill counts them as that many, it stands for the light the floor gets)
+                if (boost > 1f) lamp.Tall(extraRange, boost, RoomLighting.TallCone(r), RoomLighting.LampArea(r) / 70f);
                 k++;
             }
         }
@@ -1449,7 +1487,7 @@ namespace Stealth.Level
         public static List<Vector2> LightSpots(LevelLayout l, PlanRoom r)
         {
             var list = new List<Vector2>();
-            int n = Mathf.Max(1, Mathf.RoundToInt(r.Area / 70f));
+            int n = Mathf.Max(1, Mathf.RoundToInt(r.Area / RoomLighting.LampArea(r)));
             var b = r.Bounds;
             int cols = Mathf.Max(1, Mathf.RoundToInt(Mathf.Sqrt(n * b.width / Mathf.Max(1f, b.height))));
             int rows = Mathf.Max(1, Mathf.CeilToInt(n / (float)cols));

@@ -8,6 +8,8 @@ namespace Stealth.Game
     /// </summary>
     public static class DevFlags
     {
+        /// <summary>The autopilot runs (-autotest): its scenarios use the cheats in a release player too (<see cref="BuildVariants.HasCheats"/>).</summary>
+        public static bool AutotestCheats;
         /// <summary>Seed for the next level (0 = random). Consumed once.</summary>
         public static int ForcedSeed;
         /// <summary>Every staircase shows this look (StairStyle index), −1 = the one its family and seed pick (autopilot "floors").</summary>

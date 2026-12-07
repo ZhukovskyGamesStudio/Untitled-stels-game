@@ -165,12 +165,18 @@ namespace Stealth.Player
             for (int i = 0; i < All.Length; i++)
             {
                 other = (GameAction)i;
-                if (other == a || b.IsNone || !s_Bindings[i].Equals(b) || SharedOnPurpose(a, other)) continue;
+                if (other == a || b.IsNone || !s_Bindings[i].Equals(b) || SharedOnPurpose(a, other) || !Offered(other)) continue;
                 return true;
             }
             other = a;
             return false;
         }
+
+        /// <summary>Only in a development player (the cheats): a release player neither lists nor reads them.</summary>
+        public static bool DevOnly(GameAction a) => a is GameAction.Cheats or GameAction.Ghost;
+
+        /// <summary>This player offers the action: not a development-only one in a release player.</summary>
+        public static bool Offered(GameAction a) => !DevOnly(a) || Stealth.Game.BuildVariants.HasCheats;
 
         static bool SharedOnPurpose(GameAction a, GameAction b) => a != b && OnR(a) && OnR(b);
 

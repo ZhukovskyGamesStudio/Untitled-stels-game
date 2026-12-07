@@ -51,6 +51,7 @@ namespace Stealth.UI
             string group = null;
             foreach (var info in Controls.All)
             {
+                if (!Controls.Offered(info.Action)) continue; // (the cheats' keys: development players only)
                 var column = Columns[info.Group == "move" || info.Group == "actions" ? 0 : Columns.Length - 1];
                 if (info.Group != group)
                 {

@@ -389,9 +389,8 @@ namespace Stealth.EditorTools
                 if (!AssetDatabase.IsValidFolder(dir)) continue;
                 var from = new List<Mesh>();
                 var to = new List<Mesh>();
-                foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { dir }))
+                foreach (var path in AssetDatabase.FindAssets("t:Model", new[] { dir }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p, System.StringComparer.Ordinal))
                 {
-                    var path = AssetDatabase.GUIDToAssetPath(guid);
                     var file = Path.GetFileNameWithoutExtension(path);
                     int cut = file.LastIndexOf("__", System.StringComparison.Ordinal);
                     if (cut < 0) continue;
@@ -400,7 +399,8 @@ namespace Stealth.EditorTools
                     try { original = ModelPath(file.Substring(0, cut)); }
                     catch (FileNotFoundException) { continue; }
                     var originals = AssetDatabase.LoadAllAssetsAtPath(original).OfType<Mesh>().ToDictionary(m => m.name, m => m);
-                    foreach (var variant in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>())
+                    // (by name: Unity hands a file's meshes over in no fixed order, and the list was saved anew, reordered, by every build)
+                    foreach (var variant in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().OrderBy(m => m.name, System.StringComparer.Ordinal))
                         if (originals.TryGetValue(variant.name, out var o))
                         {
                             from.Add(o);

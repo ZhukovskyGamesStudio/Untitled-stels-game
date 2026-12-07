@@ -105,6 +105,7 @@ namespace Stealth.UI
             m_DragShelved = e;
             m_DragShelf = number;
             StartShape(e, cell);
+            if (m_ShelfFor[number] != null) GridToScreen(m_ShelfFor[number].Grid, new Vector2Int(e.X, e.Y)); // (drawn as it is seen lying there)
         }
 
         /// <summary>The dragged thing is still where it was picked up from (the shelf in reach, the thing on it).</summary>
@@ -143,7 +144,7 @@ namespace Stealth.UI
             else m_FullUntil = Time.time + 1.5f;
         }
 
-        void HighlightShelf(Vector2Int target)
+        void HighlightShelf(Vector2Int target, int rot)
         {
             var gm = GameManager.Instance;
             var stash = gm != null ? gm.Shelf(m_OverShelf) : null;
@@ -151,8 +152,8 @@ namespace Stealth.UI
             var board = m_OverShelf >= 0 ? m_ShelfFor[m_OverShelf] : null;
             if (stash == null || pool == null || board == null) return;
             bool own = m_Source == DragSource.Shelf && m_DragShelf == m_OverShelf;
-            bool ok = (m_Source == DragSource.Inventory || own) && stash.CanPlace(m_DragShape, m_DragRot, target.x, target.y, own ? stash.IndexOf(m_DragShelved) : -1);
-            foreach (var cc in ItemCatalog.RotatedCells(m_DragShape, m_DragRot))
+            bool ok = (m_Source == DragSource.Inventory || own) && stash.CanPlace(m_DragShape, rot, target.x, target.y, own ? stash.IndexOf(m_DragShelved) : -1);
+            foreach (var cc in ItemCatalog.RotatedCells(m_DragShape, rot))
             {
                 int cx = target.x + cc.x, cy = target.y + cc.y;
                 if (cx < 0 || cy < 0 || cx >= CarShelves.Columns || cy >= CarShelves.Rows) continue; // (off the board: no cell to light)

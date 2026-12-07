@@ -12,7 +12,22 @@ description: How to verify a change in the USG (untitled stels game) Unity proje
 
 `Tools/dev.sh cycle` — ассеты, тесты и development-билд за один запуск Unity (старт редактора — минута-две, раньше платили трижды);
 если с прошлого такого билда менялся только код, билд «только скрипты» (`Builds/Windows/dev_build_stamp.txt`). Пропуск шагов —
-`NOASSETS=1` / `NOTESTS=1` / `NOPLAYER=1`, полный билд — `FULL=1`. Отдельные команды ниже — когда нужен один шаг.
+`NOASSETS=1` / `NOTESTS=1` / `NOPLAYER=1`, полный билд — `FULL=1`. Скорость (2026-12-06): «менялся только код» — по **содержимому** файлов (`DevCycle.ContentStamp`, хэши — `Library/ContentStampHashes.txt`), не по времени: сборщик пересохраняет ассеты без изменений; при полном билде в логе `[Cycle] content changed since the last full build: …` — какие файлы его вызвали (новая «дрожь» сборщика — чинить порядок, а не терпеть). Билд «только скрипты» контент не собирает (`ContentBuild.IsComplete`). После переименования сериализуемого класса или поля — `FULL=1`: старый контент со старыми именами иначе останется. Отдельные команды ниже — когда нужен один шаг.
+
+**Четыре варианта плеера** (`BuildVariant`, 2026-12-07): `BUILD=dev|release|devship|ship Tools/dev.sh player` (без `BUILD` — Release, `DEV=1` — Development; меню Stealth → Build Player → …).
+
+| Вариант | Читы (F4, призрак F5) и консоль Unity | Сжатие | Папка |
+| --- | --- | --- | --- |
+| Development (`dev`, его же собирает `cycle`) | есть (`BuildOptions.Development`, профайлер) | нет | `Builds/Windows` |
+| Release (`release`) | нет | нет | `Builds/Release` |
+| Development Shipping (`devship`) | есть | LZ4 | `Builds/DevelopmentShipping` |
+| Release Shipping (`ship`) | нет | LZ4 | `Builds/ReleaseShipping` |
+
+- Читы есть только в development-плеере, редакторе и под автопилотом (`BuildVariants.HasCheats` = `Debug.isDebugBuild || DevFlags.AutotestCheats`, его ставит `-autotest`): панель не открывается, клавиши F4/F5 не читаются и не видны в настройках (`Controls.Offered`), сервер-релиз отвергает чит клиента (`PlayerController.OnCheatRequest`). Под `-autotest` читы работают в любом варианте — сценарии в релизе идут так же. Флаги командной строки (`-autotest`, `-peaceful`) релиз не отключает.
+- Сжатие Shipping: данные плеера — `BuildOptions.CompressWithLz4`, контент — `BuildCompression.LZ4Runtime` (быстрый LZ4, не LZ4HC: `BuildCompression.LZ4` у Unity — это LZ4HC, 3,3 ГБ жал ~19 мин); `COMPRESSION=lz4hc|none` — для сравнения. Простые варианты — без сжатия: быстро собирать. Замер 2026-12-07: контент LZ4 — 131 с (кэш шейдеров тёплый), 3,3 → 1,9 ГБ; плеер Release Shipping целиком ~2,1 ГБ против 3,6 ГБ у Release. Метка движка (`Builds/ContentStamp.txt`, чистить ли кэш шейдеров) — одна на обе папки: кэш общий.
+- Контент — по папке на сжатие (`Builds/Content` у dev и release, `Builds/ContentShipping` у shipping) с меткой `<папка>Done.txt` = `DevCycle.ContentStamp` файлов, из которых он собран: если файлы те же, контент не пересобирается (`ContentBuild.Ensure`, в логе `[Content] up to date`) — релиз после dev-цикла стоит пару минут; `FULL=1` или `CLEANCONTENT=1` — пересобрать. Сборка `Builds/Content` удаляет метку dev-цикла (его следующий билд — полный).
+- `Tools/dev.sh run` гоняет development-плеер; `BUILD=release` (и т. п.) — плеер другого варианта (проверка «последний цикл удачен» — только для `Builds/Windows`).
+
 Сценарии автопилота не ловят большинство багов, что находит игрок: не считай прогон сценария проверкой, гоняй его только по просьбе.
 
 ## 1. Тесты
@@ -45,7 +60,7 @@ Tools/dev.sh assets           # только недостающее
 ## 3. Билд и автопилот
 
 ```bash
-Tools/dev.sh player                          # → [Builder] Player build: Succeeded
+BUILD=release Tools/dev.sh player            # → [Builder] Player build: Succeeded, Release … → Builds/Release/USG.exe
 SEED=42 Tools/dev.sh run ui                  # один хост
 Tools/dev.sh run full 1                      # хост + клиент по сети (UDP)
 SEED=8 LEVEL=5 Tools/dev.sh run gallery      # все роботы; HOSTILE=1 — с проверкой реакции; KINDS=Guard,Drone — выборочно
@@ -88,6 +103,6 @@ SEED=8 LEVEL=5 Tools/dev.sh run gallery      # все роботы; HOSTILE=1 �
 - Мебель/окна: после правки раскладки гоняй тесты — `FurnitureDoesNotClip` пишет пары «что x во что» с координатами.
 - Steam не проверить на одном аккаунте: для сетевых проверок — локальный UDP (`run … 1`).
 - **Замеры как у игрока** (`Tools/dev.sh run`, 2026-11-30): автопилот играет с настройками по умолчанию (размер текстур Half) и без Steam — длинные кадры игрока могут не повториться. `MYSETTINGS=1` — со своими сохранёнными настройками (ничего не записывает), `STEAM=1` — со Steam, `FULLSCREEN=1` — во весь экран, `RESW/RESH` — разрешение, `SHADOWBUDGET=20` — бюджет теней ламп, `SHAPESKIP=1` — массивы карт моделей на уровень меньше. Сценарии: `bench` (стоя и поворачиваясь, свет и пробы вкл/выкл), `lamps` (кадры коридоров и больших комнат — что гасит бюджет теней), `texmem` (что лежит в памяти текстур). Development-билд, сыгранный руками, сам пишет в `Player.log` строки `[Perf] spike` и `[Perf] minute` (`-noperflog` — без них). Регулярные кадры по 120–150 мс раз в ~5 с — переполнение видеопамяти, а не рендер: смотри `gfx memory peak` в строке `[Perf] minute`.
-- **Встроенный контент (P27):** билд плеера сначала собирает контент (`ContentBuild` → `Builds/Content`, меню Stealth → Build Content) и кладёт его в StreamingAssets; сценарий `content` проверяет цепочку в плеере (найти каталог, загрузить, отпустить). Если batch-Unity после успешного билда не выходит (лог кончился, процесс жив) — это зависание на выходе: билд готов, процесс можно снять.
+- **Встроенный контент (P27):** билд плеера сначала собирает контент (`ContentBuild` → `Builds/Content` или `Builds/ContentShipping`, меню Stealth → Build Content) и кладёт его в StreamingAssets; сценарий `content` проверяет цепочку в плеере (найти каталог, загрузить, отпустить). Если batch-Unity после успешного билда не выходит (лог кончился, процесс жив) — это зависание на выходе: билд готов, процесс можно снять.
 - **Unity зависает на выходе** (6000.6.0f1, пойман cdb 2026-12-02): после работы один поток крутится в выходном хуке аллокатора (`_mi_auto_process_done` → `_mi_page_free_collect`) — бесконечно, ¾ ядра. `taskkill` не берёт («нет экземпляра»: процесс уже выходит); снимает `Tools/kill_stuck_unity.ps1 <pid>` (завершает его поток). Несколько таких — и тайминги стендов и сборки врут (за ночь их набралось 7: 5 ядер из 8). Защита: каждый batch-метод кончается `BatchExit.Quit(code)` (`TerminateProcess` до хука; не `EditorApplication.Exit`), `Tools/dev.sh` (`unity_watched`) через 2 мин после строки результата снимает застрявший поток сам. Перед замером — `Get-Process Unity`: лишних быть не должно.
 - **Загрузка по дому (P27):** сценарий `houses` — четыре дома подряд через чит (больница, мастерская, жилой, офис): после каждого — сколько видов тематической мебели держится загруженными, слоты карт моделей и память; в логе `[Content] N kinds … let go`. Сцена — только загрузчик (`Boot`): экраны, сессия, игрок и сетевые префабы — из корня контента `Data/Content/Game.asset`.

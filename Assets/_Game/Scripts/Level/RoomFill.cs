@@ -25,12 +25,14 @@ namespace Stealth.Level
 
         /// <summary>
         /// The level of a room: its burning lamps (linear colour × intensity, summed) over everything they have to light —
-        /// floor, ceiling and walls. A big hall under one lamp is dimmer than a closet under the same one.
+        /// floor, ceiling and walls. A big hall under one lamp is dimmer than a closet under the same one, and a hall two
+        /// storeys high dimmer than one (its walls counted one storey high, the workshop's hall filled evenly, P48c).
         /// </summary>
-        public static Color Level(Color lamps, float floorArea, float strength)
+        public static Color Level(Color lamps, float floorArea, float strength, int levels = 1)
         {
             float area = Mathf.Max(floorArea, 1f);
-            float surface = 2f * area + 4.6f * Mathf.Sqrt(area) * LevelMetrics.WallHeight;
+            float height = LevelMetrics.WallHeight + Mathf.Max(0, levels - 1) * LevelMetrics.FloorHeight;
+            float surface = 2f * area + 4.6f * Mathf.Sqrt(area) * height;
             float k = Mathf.Max(0f, strength) * Gain / surface;
             return new Color(Mathf.Min(lamps.r * k, MaxLevel), Mathf.Min(lamps.g * k, MaxLevel), Mathf.Min(lamps.b * k, MaxLevel), 1f);
         }

@@ -403,6 +403,7 @@ namespace Stealth.UI
             m_DragShelved = e;
             m_DragShelf = shelf;
             StartShape(e, cell);
+            if (m_ShelfFor[shelf] != null) GridToScreen(m_ShelfFor[shelf].Grid, new Vector2Int(e.X, e.Y)); // (drawn as it is seen lying there)
         }
 
         void BeginWorldDrag(WorldItem item)
@@ -418,17 +419,20 @@ namespace Stealth.UI
         {
             m_Source = DragSource.Cargo;
             m_DragCargo = piece.Item;
-            m_DragShape = piece.Item.Shape; m_DragColor = piece.Item.Color; m_DragRot = piece.Item.Rot; // (moved in the bed: as it lies)
+            m_DragShape = piece.Item.Shape; m_DragColor = piece.Item.Color; m_DragRot = piece.Item.Rot; // (as it lies in the bed)
             m_GrabCell = Vector2Int.zero;
             m_DragTravel = 0f;
             // held by the cell under the cursor, as in the backpack (so a move keeps it under the hand)
             var board = BedGrid;
-            if (board != null && Me != null && CellIn(board.Grid, Me.Camera, MouseScreen, out var c))
+            if (board == null || Me == null) return;
+            var origin = new Vector2Int(piece.Item.X, piece.Item.Y);
+            if (CellIn(board.Grid, Me.Camera, MouseScreen, out var c))
             {
-                var grab = c - new Vector2Int(piece.Item.X, piece.Item.Y);
+                var grab = c - origin;
                 foreach (var cc in piece.Item.Cells)
                     if (cc == grab) { m_GrabCell = grab; break; }
             }
+            GridToScreen(board.Grid, origin); // (drawn under the cursor as it is seen lying there)
         }
 
         void BeginRobotDrag(Enemies.RobotController robot)
@@ -498,7 +502,13 @@ namespace Stealth.UI
 
         void Drop(PlayerController me, PlayerInventory inv, Target over, Vector2Int target, Ray mouseRay, Vector2Int cell)
         {
-            byte x = (byte)Mathf.Clamp(target.x, 0, 254), y = (byte)Mathf.Clamp(target.y, 0, 254), rot = (byte)m_DragRot;
+            int dropRot = m_DragRot;
+            if (over is Target.Bed or Target.Shelf) // a grid in the world: turned as it is seen from here (GridView)
+            {
+                dropRot = InWorldGrid(me, over, cell, out var gridGrab);
+                target = cell - gridGrab;
+            }
+            byte x = (byte)Mathf.Clamp(target.x, 0, 254), y = (byte)Mathf.Clamp(target.y, 0, 254), rot = (byte)dropRot;
             var bank = Sfx.Bank;
             bool inside = target.x >= 0 && target.y >= 0;
             // a click (a press and release without a drag) on a thing of Linus's pack, the car's bed or a shelf takes it
@@ -824,8 +834,12 @@ namespace Stealth.UI
                     int ignore = m_Source == DragSource.Bench ? BenchStash.IndexOf(m_DragBenched) : -1;
                     HighlightBench(target, BenchStash.CanPlace(m_DragShape, m_DragRot, target.x, target.y, ignore));
                 }
-                else if (over == Target.Shelf) HighlightShelf(target);
-                else if (over == Target.Bed) HighlightBed(target);
+                else if (over is Target.Shelf or Target.Bed)
+                {
+                    int gridRot = InWorldGrid(me, over, cell, out var gridGrab);
+                    if (over == Target.Shelf) HighlightShelf(cell - gridGrab, gridRot);
+                    else HighlightBed(cell - gridGrab, gridRot);
+                }
                 else if (over == Target.Stash && board)
                 {
                     int ignore = m_Source == DragSource.Stash ? Stash.IndexOf(m_DragStashed) : -1;

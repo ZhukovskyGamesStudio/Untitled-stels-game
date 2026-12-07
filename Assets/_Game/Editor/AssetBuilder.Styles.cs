@@ -111,9 +111,8 @@ namespace Stealth.EditorTools
                 if (!AssetDatabase.IsValidFolder(dir)) continue;
                 var from = new List<Mesh>();
                 var to = new List<Mesh>();
-                foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { dir }))
+                foreach (var path in AssetDatabase.FindAssets("t:Model", new[] { dir }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p, System.StringComparer.Ordinal))
                 {
-                    var path = AssetDatabase.GUIDToAssetPath(guid);
                     var file = Path.GetFileNameWithoutExtension(path);
                     int cut = file.LastIndexOf("__", System.StringComparison.Ordinal);
                     if (cut < 0) continue;
@@ -122,7 +121,8 @@ namespace Stealth.EditorTools
                     try { original = ModelPath(file.Substring(0, cut)); }
                     catch (FileNotFoundException) { continue; }
                     var originals = AssetDatabase.LoadAllAssetsAtPath(original).OfType<Mesh>().ToDictionary(m => m.name, m => m);
-                    foreach (var mesh in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>())
+                    // (by name: in no fixed order, the list was saved anew by every build)
+                    foreach (var mesh in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().OrderBy(m => m.name, System.StringComparer.Ordinal))
                         if (originals.TryGetValue(mesh.name, out var o)) { from.Add(o); to.Add(mesh); }
                 }
                 if (from.Count > 0) list.Add(new StyleMeshes { Style = style, From = from.ToArray(), To = to.ToArray() });
@@ -134,7 +134,7 @@ namespace Stealth.EditorTools
                 for (int d = 0; d < departments.Length; d++)
                 {
                     var path = $"{ModelsDir}/Styles/Players/player__{style.name}__{departments[d]}.fbx";
-                    var meshes = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().Where(m => player.ContainsKey(m.name)).ToArray();
+                    var meshes = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().Where(m => player.ContainsKey(m.name)).OrderBy(m => m.name, System.StringComparer.Ordinal).ToArray();
                     if (meshes.Length == 0) continue;
                     list.Add(new StyleMeshes { Style = style, Variant = d, From = meshes.Select(m => player[m.name]).ToArray(), To = meshes });
                 }

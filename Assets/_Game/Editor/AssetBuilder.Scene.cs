@@ -292,14 +292,35 @@ namespace Stealth.EditorTools
 
         // ------------------------------------------------------------------ player build
 
-        public const string PlayerExe = "Builds/Windows/USG.exe";
+        /// <summary>The development player (the dev cycle's, the autopilot's).</summary>
+        public static readonly string PlayerExe = BuildVariants.Exe(BuildVariant.Development);
 
-        [MenuItem("Stealth/Build Windows Player")]
-        public static void BuildPlayerWindows() =>
-            // DEV=1: a development player, so the perf scenario can read the profiler's markers (per script, per system)
-            BuildPlayerWindows(System.Environment.GetEnvironmentVariable("DEV") == "1" ? BuildOptions.Development : BuildOptions.None);
+        [MenuItem("Stealth/Build Player/Development")]
+        public static void BuildDevelopmentMenu() => BuildPlayerWindows(BuildVariant.Development);
+        [MenuItem("Stealth/Build Player/Release")]
+        public static void BuildReleaseMenu() => BuildPlayerWindows(BuildVariant.Release);
+        [MenuItem("Stealth/Build Player/Development Shipping")]
+        public static void BuildDevelopmentShippingMenu() => BuildPlayerWindows(BuildVariant.DevelopmentShipping);
+        [MenuItem("Stealth/Build Player/Release Shipping")]
+        public static void BuildReleaseShippingMenu() => BuildPlayerWindows(BuildVariant.ReleaseShipping);
 
-        /// <summary>The Windows player with these options (DevCycle: development, scripts only when only code changed).</summary>
+        /// <summary>
+        /// The variant a batch build makes: <c>BUILD=dev|release|devship|ship</c> (<see cref="BuildVariants.TryParse"/>);
+        /// without it Release, or Development with the older <c>DEV=1</c>. False (logged) for a name it does not know.
+        /// </summary>
+        public static bool VariantFromEnv(out BuildVariant variant)
+        {
+            var name = System.Environment.GetEnvironmentVariable("BUILD");
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                variant = System.Environment.GetEnvironmentVariable("DEV") == "1" ? BuildVariant.Development : BuildVariant.Release;
+                return true;
+            }
+            if (BuildVariants.TryParse(name, out variant)) return true;
+            Debug.LogError($"[Builder] BUILD={name}: not a build variant (dev, release, devship, ship)");
+            return false;
+        }
+
         /// <summary>The application's icon (for now the HUD's eye on the studio's navy, Tools/Art/generate_icons.py → Art/Sprites/AppIcon.png).</summary>
         public static void SetAppIcon()
         {
@@ -311,10 +332,12 @@ namespace Stealth.EditorTools
             PlayerSettings.SetIcons(target, new[] { icon }, IconKind.Any);
         }
 
-        public static bool BuildPlayerWindows(BuildOptions options)
+        /// <summary>
+        /// A Windows player of this variant into its own folder (<see cref="BuildVariants.Folder"/>). <paramref name="scriptsOnly"/>:
+        /// only the code (DevCycle, when no content changed since the last full build).
+        /// </summary>
+        public static bool BuildPlayerWindows(BuildVariant variant, bool scriptsOnly = false)
         {
-            // a release build replaces the development one: the next dev cycle must not patch only its scripts
-            if ((options & BuildOptions.Development) == 0 && File.Exists("Builds/Windows/dev_build_stamp.txt")) File.Delete("Builds/Windows/dev_build_stamp.txt");
             // no Unity splash: the game opens with the studio's own (StudioSplash, over the menu)
             if (PlayerSettings.SplashScreen.show) { PlayerSettings.SplashScreen.show = false; PlayerSettings.SplashScreen.showUnityLogo = false; }
             // native graphics jobs (DX11): the draw setup leaves the main thread — 2026-12-03 bench, where the CPU is the limit,
@@ -340,7 +363,7 @@ namespace Stealth.EditorTools
                 PlayerSettings.SetScriptingBackend(standalone, ScriptingImplementation.IL2CPP);
                 Debug.Log("[Builder] IL2CPP (a measurement build)");
             }
-            try { return BuildPlayerWithSettings(options); }
+            try { return BuildPlayerWithSettings(variant, scriptsOnly); }
             // (saved now: a batch run ends without Unity's teardown, which used to save the project settings — BatchExit)
             finally
             {
@@ -350,23 +373,45 @@ namespace Stealth.EditorTools
             }
         }
 
-        static bool BuildPlayerWithSettings(BuildOptions options)
+        /// <summary>
+        /// Unity's options for a variant: Development adds Unity's development player (its console of errors, the profiler);
+        /// Shipping compresses the player's own data with LZ4 — the fast one, not LZ4HC (Unity's CompressWithLz4HC packs a
+        /// little tighter and takes many times longer).
+        /// </summary>
+        public static BuildOptions OptionsOf(BuildVariant variant, bool scriptsOnly) =>
+            (BuildVariants.IsDevelopment(variant) ? BuildOptions.Development : BuildOptions.None)
+            | (BuildVariants.IsShipping(variant) ? BuildOptions.CompressWithLz4 : BuildOptions.None)
+            | (scriptsOnly ? BuildOptions.BuildScriptsOnly : BuildOptions.None);
+
+        static bool BuildPlayerWithSettings(BuildVariant variant, bool scriptsOnly)
         {
             SetAppIcon();
             // the content the player loads on demand (P27): built first, carried in by ContentIntoPlayer
-            if (!ContentBuild.Build()) { Debug.LogError("[Builder] the content build failed: no player"); return false; }
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            // (a scripts-only build: no asset changed since the last full one, so the content built then is still the content)
+            bool clean = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("CLEANCONTENT"));
+            if (scriptsOnly && ContentBuild.IsComplete(variant) && !clean)
+                Debug.Log("[Content] scripts only: the content of the last full build kept");
+            else if (!ContentBuild.Ensure(variant)) { Debug.LogError("[Builder] the content build failed: no player"); return false; }
+            string exe = BuildVariants.Exe(variant);
+            ContentIntoPlayer.Variant = variant;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            UnityEditor.Build.Reporting.BuildReport report;
+            try
             {
-                // the build list (RoomsTest first: a new game starts there), or the game scene alone before it is set up
-                scenes = EditorBuildSettings.scenes.Length > 0 ? System.Array.ConvertAll(EditorBuildSettings.scenes, sc => sc.path) : new[] { ScenePath },
-                locationPathName = PlayerExe,
-                target = BuildTarget.StandaloneWindows64,
-                options = options,
-            });
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    // the build list (RoomsTest first: a new game starts there), or the game scene alone before it is set up
+                    scenes = EditorBuildSettings.scenes.Length > 0 ? System.Array.ConvertAll(EditorBuildSettings.scenes, sc => sc.path) : new[] { ScenePath },
+                    locationPathName = exe,
+                    target = BuildTarget.StandaloneWindows64,
+                    options = OptionsOf(variant, scriptsOnly),
+                });
+            }
+            finally { ContentIntoPlayer.Variant = null; }
             bool ok = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
-            Debug.Log($"[Builder] Player build: {report.summary.result}, {report.summary.totalErrors} errors, {report.summary.totalSize / (1024 * 1024)} MB");
+            Debug.Log($"[Builder] Player build: {report.summary.result}, {variant}{(scriptsOnly ? " (scripts only)" : "")}, {report.summary.totalErrors} errors, {report.summary.totalSize / (1024 * 1024)} MB in {watch.Elapsed.TotalSeconds:0} s → {exe}");
             if (ok && File.Exists("steam_appid.txt"))
-                File.Copy("steam_appid.txt", Path.Combine(Path.GetDirectoryName(PlayerExe)!, "steam_appid.txt"), true);
+                File.Copy("steam_appid.txt", Path.Combine(Path.GetDirectoryName(exe)!, "steam_appid.txt"), true);
             return ok;
         }
 
@@ -374,8 +419,9 @@ namespace Stealth.EditorTools
         {
             // (a failed build — the player's exe locked by a running game — leaves the old player: the caller must hear of it)
             bool ok = false;
-            try { ok = BuildPlayerWindows(System.Environment.GetEnvironmentVariable("DEV") == "1" ? BuildOptions.Development : BuildOptions.None); } // (as the menu's)
+            try { ok = VariantFromEnv(out var variant) && BuildPlayerWindows(variant); }
             catch (System.Exception e) { Debug.LogException(e); }
+            if (!ok) Debug.Log("[Builder] Player build: Failed"); // (the line Tools/dev.sh waits for, when the build never started)
             BatchExit.Quit(ok ? 0 : 1);
         }
     }

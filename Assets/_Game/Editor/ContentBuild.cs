@@ -10,20 +10,54 @@ namespace Stealth.EditorTools
 {
     /// <summary>
     /// The game's content directory (Unity 6.6, P27): every catalogue in <c>Data/Content</c> is a root; the build follows
-    /// their direct and loadable references and writes the content to <c>Builds/Content</c> (outside Assets: Unity would
-    /// import every output file). The player build carries it in its streaming assets (<see cref="ContentIntoPlayer"/>),
-    /// where <see cref="GameContent"/> registers it. Runs before every player build; Stealth → Build Content by hand.
+    /// their direct and loadable references and writes the content to <c>Builds/Content</c>, or compressed to
+    /// <c>Builds/ContentShipping</c> for the shipping players (<see cref="BuildVariants.ContentFolder"/>; outside Assets: Unity
+    /// would import every output file). The player build carries it in its streaming assets (<see cref="ContentIntoPlayer"/>),
+    /// where <see cref="GameContent"/> registers it. Runs before every player build unless the content there was built from
+    /// the same files (<see cref="Ensure"/>); Stealth → Build Content by hand.
     /// </summary>
     public static class ContentBuild
     {
-        public const string OutputPath = "Builds/Content";
+        /// <summary>
+        /// Written when a content build has finished well — the stamp of the files it was built from (DevCycle.ContentStamp) —
+        /// and deleted when one starts: a killed or failed one leaves none.
+        /// </summary>
+        static string DonePath(BuildVariant variant) => BuildVariants.ContentFolder(variant) + "Done.txt";
+
+        /// <summary>The content folder of this variant holds a whole, finished build (a scripts-only player may keep it).</summary>
+        public static bool IsComplete(BuildVariant variant) => Directory.Exists(BuildVariants.ContentFolder(variant)) && File.Exists(DonePath(variant));
 
         [MenuItem("Stealth/Build Content")]
-        public static void BuildMenu() => Build();
+        public static void BuildMenu() => Build(BuildVariant.Development);
 
-        /// <summary>Builds the content directory for the Windows player; false (logged) if it failed.</summary>
-        public static bool Build()
+        /// <summary>
+        /// The variant's content, built only if it is not already there from the same files: a release player after a
+        /// development one (or the other way round) takes the content as it is. FULL=1 or CLEANCONTENT build it anyway (after
+        /// a serialized class or field was renamed the files' stamp stays the same, but the content's data does not).
+        /// </summary>
+        public static bool Ensure(BuildVariant variant)
         {
+            bool force = System.Environment.GetEnvironmentVariable("FULL") == "1" || !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("CLEANCONTENT"));
+            if (!force && IsComplete(variant) && File.ReadAllText(DonePath(variant)) == DoneText(variant, DevCycle.ContentStamp()))
+            {
+                Debug.Log($"[Content] up to date: {BuildVariants.ContentFolder(variant)} was built from the same files, kept");
+                return true;
+            }
+            return Build(variant);
+        }
+
+        /// <summary>
+        /// Builds the content directory for a player of this variant; false (logged) if it failed. The plain players' archive
+        /// is uncompressed (2026-12-06: Unity's BuildCompression.LZ4 is LZ4HC, and compressing 3.3 GB took ~19 min of every
+        /// cycle against ~3 min uncompressed); the shipping players' is LZ4 — the fast kind (<see cref="ShippingCompression"/>).
+        /// </summary>
+        public static bool Build(BuildVariant variant)
+        {
+            string output = BuildVariants.ContentFolder(variant), done = DonePath(variant);
+            bool shipping = BuildVariants.IsShipping(variant);
+            if (File.Exists(done)) File.Delete(done);
+            // (the uncompressed content is the development player's too: its next cycle is a full build — its content changed)
+            if (!shipping && File.Exists(DevCycle.StampPath)) File.Delete(DevCycle.StampPath);
             EnsureCatalogues();
             var roots = AssetDatabase.FindAssets("t:ScriptableObject", new[] { GameContent.CatalogueFolder })
                 .Select(AssetDatabase.GUIDToAssetPath).Where(p => p.EndsWith(".asset")).OrderBy(p => p).ToArray();
@@ -32,21 +66,43 @@ namespace Stealth.EditorTools
             // or render-pipeline upgrade it went on shipping a compile from the first days of the upgrade (6.7: the
             // Stealth/Surface DepthNormals pass with every variant stripped — furniture missing from the depth texture,
             // see-through under TAA and the screen-space passes). A new engine or pipeline starts from a clean cache.
-            string stamp = BuildStamp(), stampPath = OutputPath + "Stamp.txt"; // (beside the content, not in it: the player ships the folder)
+            // (one for both content folders: the cache it guards is the project's, not a folder's — a first shipping build
+            // must not throw away the shaders the plain one compiled; beside the content, not in it: the player ships the folder)
+            string stamp = BuildStamp(), stampPath = "Builds/ContentStamp.txt";
             bool clean = !File.Exists(stampPath) || File.ReadAllText(stampPath) != stamp || !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("CLEANCONTENT"));
+            var (compression, compressionName) = shipping ? ShippingCompression() : (BuildCompression.Uncompressed, "uncompressed");
             var report = BuildPipeline.BuildContentDirectory(new BuildContentDirectoryParameters
             {
                 name = "USG",
-                outputPath = OutputPath,
+                outputPath = output,
                 rootAssetPaths = roots,
                 options = BuildContentOptions.UseArchive | (clean ? BuildContentOptions.CleanBuildCache : BuildContentOptions.None),
                 // (M2: the archive was uncompressed, 3.47 GB; LZ4 is block-wise, so single assets still load on their own)
-                compression = BuildCompression.LZ4,
+                compression = compression,
             });
             bool ok = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
-            if (ok) File.WriteAllText(stampPath, stamp);
-            Debug.Log($"[Content] build: {report.summary.result}{(clean ? " (clean cache)" : "")}, {roots.Length} catalogues, {report.summary.totalErrors} errors, {report.summary.totalSize / (1024 * 1024)} MB → {OutputPath}");
+            // (the stamp taken after the build: it may save the content probe, and the files as built are what the next must meet)
+            if (ok) { File.WriteAllText(stampPath, stamp); File.WriteAllText(done, DoneText(variant, DevCycle.ContentStamp())); }
+            Debug.Log($"[Content] build: {report.summary.result}{(clean ? " (clean cache)" : "")} ({compressionName}) in {report.summary.totalTime.TotalSeconds:0} s, {roots.Length} catalogues, {report.summary.totalErrors} errors, {report.summary.totalSize / (1024 * 1024)} MB → {output}");
             return ok;
+        }
+
+        /// <summary>What the Done file says: the files' stamp and the compression (a COMPRESSION= comparison build is not reused as the usual one).</summary>
+        static string DoneText(BuildVariant variant, string filesStamp) =>
+            (BuildVariants.IsShipping(variant) ? ShippingCompression().Item2 : "uncompressed") + "|" + filesStamp;
+
+        /// <summary>
+        /// The shipping content's compression: LZ4 (Unity's LZ4Runtime — the fast LZ4, the same speed to read as LZ4HC, a little
+        /// bigger, many times quicker to write). <c>COMPRESSION=lz4hc</c> or <c>none</c> for a comparison.
+        /// </summary>
+        static (BuildCompression, string) ShippingCompression()
+        {
+            switch (System.Environment.GetEnvironmentVariable("COMPRESSION")?.Trim().ToLowerInvariant())
+            {
+                case "lz4hc": return (BuildCompression.LZ4, "LZ4HC");
+                case "none": return (BuildCompression.Uncompressed, "uncompressed");
+                default: return (BuildCompression.LZ4Runtime, "LZ4");
+            }
         }
 
         /// <summary>What the content's compiled shaders depend on beyond their own text: the engine and the render pipeline.</summary>
@@ -88,10 +144,14 @@ namespace Stealth.EditorTools
     {
         public override int callbackOrder => 0;
 
+        /// <summary>The variant being built (set around <c>BuildPipeline.BuildPlayer</c>); a build Unity starts itself counts as Development.</summary>
+        internal static BuildVariant? Variant;
+
         public override void PrepareForBuild(BuildPlayerContext context)
         {
-            if (!Directory.Exists(ContentBuild.OutputPath)) { Debug.LogWarning($"[Content] no built content in {ContentBuild.OutputPath}: the player has none"); return; }
-            context.AddAdditionalPathToStreamingAssets(Path.GetFullPath(ContentBuild.OutputPath), GameContent.Folder);
+            string folder = BuildVariants.ContentFolder(Variant ?? BuildVariant.Development);
+            if (!Directory.Exists(folder)) { Debug.LogWarning($"[Content] no built content in {folder}: the player has none"); return; }
+            context.AddAdditionalPathToStreamingAssets(Path.GetFullPath(folder), GameContent.Folder);
         }
     }
 }

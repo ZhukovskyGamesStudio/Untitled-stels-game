@@ -9,7 +9,7 @@ Unity 7000.0.0a22 (Unity 7), URP, Netcode for GameObjects 3.2, Steamworks.NET (A
 - Сцена: `Assets/_Game/Scenes/Game.unity`.
 - **Через Steam:** «Создать игру через Steam», затем Esc → «Пригласить друзей». Друг заходит по приглашению или через «Присоединиться к игре» в Steam.
 - **На одном ПК / в локалке:** «Создать локальную игру» в одном окне, «Подключиться по IP» в другом (UDP, порт 7777). В редакторе второго игрока удобно запускать через Window → Multiplayer → Multiplayer Play Mode.
-- Ассеты (материалы, префабы уровня, роботов, интерфейса, сцену) собирает код: меню **Stealth → Build Missing Assets** — только недостающее (ручные правки префабов сохраняются), **Stealth → Rebuild All Assets** — всё заново. Windows-билд: **Stealth → Build Windows Player** (в `Builds/Windows`).
+- Ассеты (материалы, префабы уровня, роботов, интерфейса, сцену) собирает код: меню **Stealth → Build Missing Assets** — только недостающее (ручные правки префабов сохраняются), **Stealth → Rebuild All Assets** — всё заново. Windows-билд: **Stealth → Build Player → Development / Release / Development Shipping / Release Shipping** (читы и консоль — только в двух Development; Shipping — со сжатием; папки `Builds/Windows`, `Builds/Release`, `Builds/DevelopmentShipping`, `Builds/ReleaseShipping`).
 - Модели-заглушки генерируются в Blender: `generate_models.py` (офис, игрок, предметы) и `robots.py` (роботы и датчики):
   `blender.exe -b --factory-startup --python Tools/Blender/robots.py -- Assets/_Game/Art/Models` (раскладываются по подпапкам).
 - Звуки и музыка синтезируются скриптом `python Tools/Audio/generate_sounds.py` (numpy + scipy) в `Assets/_Game/Art/Audio`;
@@ -197,7 +197,7 @@ Unity 7000.0.0a22 (Unity 7), URP, Netcode for GameObjects 3.2, Steamworks.NET (A
 ## Тесты и автопилот
 
 - `Tools/dev.sh tests` — EditMode-тесты (≈340: движение, здоровье и газ, инвентарь, генерация и навмеш этажей, сборка уровня из префабов, «мозг» роботов, датчики, подсказки HUD, целостность префабов, граница с сетевым слоем, мебель не клипает в стены, склад команды, звук).
-- `Tools/dev.sh assets` (`FORCE=1` — перезаписать всё) / `Tools/dev.sh player` — собрать ассеты / Windows-билд в batchmode.
+- `Tools/dev.sh assets` (`FORCE=1` — перезаписать всё) / `BUILD=dev|release|devship|ship Tools/dev.sh player` — собрать ассеты / Windows-билд варианта в batchmode.
 - `Tools/dev.sh run <сценарий> [клиенты]` — запустить билд с автопилотом, он пишет `[AUTOTEST]` в лог и сохраняет скриншоты в `Builds/shots/<сценарий>`.
   Переменные: `SEED`, `LEVEL`, `PEACEFUL=1`, `HOSTILE=1`, `KINDS=Guard,Drone`, `RESW/RESH`.
   Сценарии: `full`, `coop`, `move`, `ui`, `menu`, `floors`, `rooms`, `vent`, `perf`, `gallery` (все роботы, с `HOSTILE=1` — проверка реакции), `lasers`, `radio`, `hack`.

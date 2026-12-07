@@ -171,5 +171,37 @@ namespace Stealth.Tests
             }
             Assert.That(removed, Is.LessThanOrEqualTo(keys.Count / 2), $"groups taken out: {string.Join(", ", notes)}");
         }
+        /// <summary>
+        /// Play of P48c (2026-12-06): the hall looked flat — two far lamps washing all of it and a fill counted one storey
+        /// high — and the gallery's warm office lamp beside it read as another kind of lamp. The hall hangs a row of lamps
+        /// (pools under each), its fill counts its height, its gallery burns its light.
+        /// </summary>
+        [Test]
+        public void TheHallHangsARowOfLampsAndItsGalleryBurnsTheirLight()
+        {
+            int galleries = 0;
+            foreach (var l in Garages())
+            {
+                var hall = l.Plan.Rooms.First(r => r.Type == RoomType.Workshop);
+                if (hall.Levels < 2) continue; // (a shop of one floor: a low hall)
+                Assert.GreaterOrEqual(LevelBuilder.LightSpots(l, hall).Count, Mathf.RoundToInt(hall.Area / RoomLighting.ShopLampArea),
+                    $"seed {l.Seed}: one lamp per {RoomLighting.ShopLampArea} m² of the hall");
+                Assert.Less(RoomLighting.TallCone(hall), RoomLight.TallCone, "its lamps light their bays, not the whole hall");
+                var lamp = new Color(3.6f, 3.4f, 3f);
+                Assert.Less(RoomFill.Level(lamp, hall.Area, 1f, hall.Levels).r, RoomFill.Level(lamp, hall.Area, 1f).r * 0.85f,
+                    $"seed {l.Seed}: a hall two storeys high fills dimmer than a low one");
+                foreach (var r in l.Plan.Rooms)
+                {
+                    bool gallery = l.Plan.Walls.Any(w => w.Railing && (w.RoomA == r.Id || w.RoomB == r.Id));
+                    if (!gallery) continue;
+                    galleries++;
+                    Assert.AreEqual(RoomType.Workshop, RoomLighting.LitAs(l.Plan, r), $"seed {l.Seed}: the gallery {r.Type} burns the hall's light");
+                }
+                foreach (var r in l.Plan.Rooms)
+                    if ((r.Type == RoomType.Office || r.Type == RoomType.Lobby) && !l.Plan.Walls.Any(w => w.Railing && (w.RoomA == r.Id || w.RoomB == r.Id)))
+                        Assert.AreEqual(r.Type, RoomLighting.LitAs(l.Plan, r), $"seed {l.Seed}: {r.Type} keeps its own light");
+            }
+            Assert.Greater(galleries, 0, "no gallery over a hall among the test shops");
+        }
     }
 }

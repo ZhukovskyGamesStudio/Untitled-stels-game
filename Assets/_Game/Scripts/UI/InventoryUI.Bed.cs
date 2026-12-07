@@ -55,14 +55,14 @@ namespace Stealth.UI
             if (board != null) board.Show(SurfacesShown(me)); // with the inventory open, not only in a drag: it reads as a place to put things
         }
 
-        void HighlightBed(Vector2Int target)
+        void HighlightBed(Vector2Int target, int rot)
         {
             var board = BedGrid;
             var gm = GameManager.Instance;
             if (m_BedHighlights == null || board == null || gm == null) return;
             int ignore = m_Source == DragSource.Cargo ? gm.Cargo.IndexOf(m_DragCargo) : -1;
-            bool ok = gm.Cargo.CanPlace((byte)m_DragShape, (byte)m_DragRot, target.x, target.y, ignore);
-            foreach (var cc in ItemCatalog.RotatedCells(m_DragShape, m_DragRot))
+            bool ok = gm.Cargo.CanPlace((byte)m_DragShape, (byte)rot, target.x, target.y, ignore);
+            foreach (var cc in ItemCatalog.RotatedCells(m_DragShape, rot))
             {
                 int cx = target.x + cc.x, cy = target.y + cc.y;
                 if (!Cargo.Open(cx, cy)) continue; // (off the bed or on Linus: no cell to light)
@@ -71,6 +71,41 @@ namespace Stealth.UI
                 h.rectTransform.anchoredPosition = new Vector2(cx * Cell + 1, -(cy * Cell + 1));
                 h.color = ok ? UiPalette.MarkGreen.A(0.55f) : UiPalette.Stamp.A(0.5f);
             }
+        }
+
+        /// <summary>The world grid under the cursor (the bed's, or the shelf <see cref="m_OverShelf"/>'s), null over anything else.</summary>
+        RectTransform WorldGrid(Target over)
+        {
+            if (over == Target.Bed) return BedGrid != null ? BedGrid.Grid : null;
+            if (over == Target.Shelf && m_OverShelf >= 0 && m_ShelfFor[m_OverShelf] != null) return m_ShelfFor[m_OverShelf].Grid;
+            return null;
+        }
+
+        /// <summary>How a step along a world grid's columns and a step down its rows look on screen at a cell (y up).</summary>
+        static void Steps(Camera cam, RectTransform grid, Vector2Int cell, out Vector2 col, out Vector2 row)
+        {
+            Vector2 At(float x, float y) => cam.WorldToScreenPoint(grid.TransformPoint(new Vector3(x * Cell, -y * Cell, 0f)));
+            var o = At(cell.x + 0.5f, cell.y + 0.5f);
+            col = At(cell.x + 1.5f, cell.y + 0.5f) - o;
+            row = At(cell.x + 0.5f, cell.y + 1.5f) - o;
+        }
+
+        /// <summary>The dragged thing over a world grid: its turn there and its cell under the hand, as it is seen from here.</summary>
+        int InWorldGrid(PlayerController me, Target over, Vector2Int cell, out Vector2Int grab)
+        {
+            grab = m_GrabCell;
+            var grid = WorldGrid(over);
+            if (grid == null || me == null) return m_DragRot;
+            Steps(me.Camera, grid, cell, out var col, out var row);
+            return GridView.ToGrid(m_DragShape, m_DragRot, col, row, m_GrabCell, out grab);
+        }
+
+        /// <summary>A thing picked up off a world grid: its turn and its cell under the hand taken into the screen's (as it is seen lying there).</summary>
+        void GridToScreen(RectTransform grid, Vector2Int at)
+        {
+            if (Me == null || grid == null) return;
+            Steps(Me.Camera, grid, at, out var col, out var row);
+            m_DragRot = GridView.ToScreen(m_DragShape, m_DragRot, col, row, m_GrabCell, out m_GrabCell);
         }
 
         void HideBed()
