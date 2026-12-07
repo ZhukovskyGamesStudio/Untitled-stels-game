@@ -1,6 +1,6 @@
 ---
 name: stealth-commit
-description: How to commit and push in the USG (untitled stels game) repo — the branch rule (Claude works in george, never in a colleague's branches), Russian commit message format with a tag and area, what to stage (prefabs and .meta with code, never Builds/Logs/Library), pre-commit checks and when pushing to main is allowed. Use whenever committing, pushing or merging in this project.
+description: How to commit and push in the USG (untitled stels game) repo — the branch rule (Claude works in george, never in a colleague's branches), English commit message format with a tag and area, what to stage (prefabs and .meta with code, never Builds/Logs/Library), pre-commit checks and when pushing to main is allowed. Use whenever committing, pushing or merging in this project.
 ---
 
 # Как коммитить
@@ -21,21 +21,22 @@ description: How to commit and push in the USG (untitled stels game) repo — th
 
 ## Сообщение
 
-Одна строка-заголовок по-русски, потом при необходимости пустая строка и подробности:
+**С 2026-12-07 сообщения коммитов — по-английски** (решение пользователя; старые коммиты по-русски не переписывать).
+Одна строка-заголовок, потом при необходимости пустая строка и подробности:
 
 ```
-<Тег> (<область>): <что сделано, через запятые> — <зачем / результат>
+<Tag> (<area>): <what changed, comma-separated> — <why / result>
 ```
 
-- Тег — короткий номер шага серии работ: `R20`, `A3`, `Итерация 4`; для разовой правки — `Фикс`, `Тесты`, `Доки`.
-- Область: `управление`, `интерфейс`, `уровни`, `роботы`, `архитектура`, `ассеты`, `сеть`, `тесты`, `сборка`, `документация`.
+- Тег — короткий номер шага серии работ: `R20`, `A3`, `Iteration 4`; для разовой правки — `Fix`, `Tests`, `Docs`.
+- Область: `controls`, `ui`, `levels`, `robots`, `architecture`, `assets`, `net`, `tests`, `build`, `docs`.
 - Пиши, что изменилось для игры или разработчика, а не «обновил файлы».
 - В конце — строка соавторства, которую задаёт система (сейчас `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`).
 
 Пример:
 
 ```
-A2 (архитектура): общий базовый класс Detector для роботов и датчиков, RobotBrain отдельно от NavMeshAgent — логика роботов покрыта тестами
+A2 (architecture): one Detector base class for robots and sensors, RobotBrain apart from NavMeshAgent — robot logic covered by tests
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
