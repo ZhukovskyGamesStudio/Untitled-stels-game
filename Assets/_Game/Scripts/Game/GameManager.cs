@@ -686,11 +686,18 @@ namespace Stealth.Game
             m_Run.RaiseAlarm(Session.ServerTime);
             if (m_Run.Alarms > alarms) RaiseDangerServer(DangerEvent.Alarm);
             m_Bot?.HideServer(ActiveLevel.Layout); // the team's storage robot runs home to the basement
+            // who answers: resting guards wherever they are, the others near it; the renegades answer nobody's alarm
+            // (one that will not come — chasing, the one that raised it — takes no place: the spot would stay empty)
+            var called = new List<RobotController>();
             foreach (var robot in RobotController.Robots)
-                if (robot.Faction == Stealth.Level.Faction.Renegade) continue; // the renegades answer nobody's alarm
-                else if (robot.Docked) robot.AlarmServer(position); // resting guards wake wherever they are
-                else if ((robot.transform.position - position).magnitude <= radius)
-                    robot.InvestigateServer(position, true);
+                if (robot.Faction == Stealth.Level.Faction.Renegade) continue;
+                else if (!robot.Answers(true)) { if (robot.Docked) robot.AlarmServer(position); } // (a docked one hunts anyway)
+                else if (robot.Docked || (robot.transform.position - position).magnitude <= radius) called.Add(robot);
+            // each to its own place round the spot (they jammed in it): the nearest to it, the next to its room's doorways
+            var to = RobotController.PlacesRound(position, called, NavMesh.AllAreas);
+            for (int i = 0; i < called.Count; i++)
+                if (called[i].Docked) called[i].AlarmServer(to[i]);
+                else called[i].InvestigateServer(to[i], true);
         }
 
         /// <summary>Players in the session (at least 1).</summary>

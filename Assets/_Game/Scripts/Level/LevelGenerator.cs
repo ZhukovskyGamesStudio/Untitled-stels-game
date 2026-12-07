@@ -371,6 +371,9 @@ namespace Stealth.Level
 
         [Header("Danger zones")]
         public DangerSettings Danger = new();
+
+        [Header("Robots called to a spot")]
+        public Stealth.Enemies.BackupSettings Backup = new();
     }
 
     /// <summary>
@@ -438,8 +441,8 @@ namespace Stealth.Level
             RoomTypes,       // rule enforcement and zoning (not where the location's plan typed the rooms)
             SpecialRooms,    // the main job, the storage room, the control room, the charging room
             Ducts,           // the crawl ducts over the ceilings and the ways up to their grates
+            Zones,           // every room living, workshop, core or dead (the way out never the core): the furniture follows it
             Furnish,         // patrol points kept free, every room furnished, then walkable
-            Zones,           // every room green, yellow or red (the way out never red)
             Guards,          // guards, devices, lasers, terminals (or the quiet house's own doors)
             Extras,          // key doors, crates, the point of interest, the main job's finish, the shelter map, the code safes' notes
             DoorKinds,       // every door's kind, its way and hinges, round the furniture now there
@@ -623,6 +626,7 @@ namespace Stealth.Level
             var watch = h.Watch;
             watch.Restart();
             foreach (var r in l.Rooms) furnisher.FurnishRoom(r);
+            furnisher.ZoneFurniture(); // the robots' machines and stock in the place of some pieces (Docs/HouseZones.md)
             Timing.Furnish += watch.ElapsedMilliseconds;
             watch.Restart();
             furnisher.EnsureWalkable();
@@ -1007,7 +1011,7 @@ namespace Stealth.Level
             for (int i = l.RobotSpawns.Count - 1; onRoster && workers < want && i >= fresh; i--)
             {
                 var r = l.RobotSpawns[i];
-                if (r.Kind == RobotKind.Worker) continue;
+                if (r.Kind == RobotKind.Worker || RobotRoster.FactionOf(r.Kind) == Faction.Renegade) continue; // (a renegade keeps its lair)
                 r.Kind = RobotKind.Worker;
                 l.RobotSpawns[i] = r;
                 workers++;
@@ -1173,6 +1177,10 @@ namespace Stealth.Level
             // robots are not shut in the vault or in the hidden room (they cannot get out of either)
             var open = candidates.FindAll(r => r.Id != l.VaultRoom && r.Id != l.HiddenRoom);
             if (open.Count == 0) open = candidates;
+            // the dead rooms are not worth the servants' while: the renegades live there instead
+            var dead = l.Plan.Rooms.FindAll(r => l.ZoneOf(r.Id) == DangerZone.Dead);
+            var alive = open.FindAll(r => l.ZoneOf(r.Id) != DangerZone.Dead);
+            if (alive.Count > 0) open = alive;
 
             int robots = s.RobotsFor(l.FloorArea, level, l.Players);
             // the guards rest on their docks (at least SleepingGuards of them)
@@ -1184,7 +1192,7 @@ namespace Stealth.Level
             {
                 // the house that introduces a kind shows it, in a room dangerous enough for it
                 bool fresh = i < freshRobots.Count && RobotRoster.HouseScale(freshRobots[i], l.Kind, s.Roster.ByHouse) > 0f;
-                var rooms = fresh ? open.FindAll(c => l.ZoneOf(c.Id) >= RobotRoster.ZoneOf(freshRobots[i])) : open;
+                var rooms = fresh ? open.FindAll(c => DangerZones.Rank(l.ZoneOf(c.Id)) >= DangerZones.Rank(RobotRoster.ZoneOf(freshRobots[i]))) : open;
                 if (rooms.Count == 0) rooms = open;
                 // Every floor gets at least one robot, then they spread (bigger rooms more likely; nobody is shut in the vault).
                 PlanRoom room;
@@ -1217,9 +1225,17 @@ namespace Stealth.Level
                         if (room.Floor == 0 && Vector3.Distance(pos, l.HatchPosition) < MinDeviceDistanceToHatch) pos = room.Center;
                     }
                 }
+                // a renegade makes its lair in a dead room, where no servant comes (own stream: the rest keeps its rolls)
+                if (RobotRoster.FactionOf(kind) == Faction.Renegade && dead.Count > 0)
+                {
+                    var lair = new System.Random(LevelRandom.Mix(l.Seed, Salt.DeadRenegades, i + 1));
+                    room = dead[lair.Next(dead.Count)];
+                    pos = SpotIn(l, room, lair, 1.2f);
+                }
                 l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = room.Floor, Position = pos, Rotation = Quaternion.Euler(0, rng.Next(360), 0) });
             }
             StorageWorkers(l, rng, s, open, storageWorkers, freshRobots.Count);
+            if (robots > 0) DeadRenegades(l, s, dead); // (a house without robots: none there either)
             DockGuards(l, s);
             Prison.Plan(l); // where the guards take whoever they knock out
 
@@ -1234,7 +1250,8 @@ namespace Stealth.Level
                 if (d.Kind == EdgeType.Door && !d.Exterior && i != l.BoothDoorway && !DoorRules.Always(l, d))
                 {
                     doors.Add(new LaserSpot { Position = d.Position, Rotation = d.Rotation, Width = ClearWidth(DoorWidth) });
-                    if (DangerZones.Of(l, d) == DangerZone.Green && greenTraps.NextDouble() >= s.Danger.GreenTraps) calmDoors.Add(d.Position);
+                    var side = DangerZones.Of(l, d);
+                    if (DangerZones.Untouched(side) || (side == DangerZone.Green && greenTraps.NextDouble() >= s.Danger.GreenTraps)) calmDoors.Add(d.Position);
                 }
             }
             // a doorway between green rooms: no laser, no plate (a door it may still have)
@@ -1244,7 +1261,7 @@ namespace Stealth.Level
                 return false;
             }
             // a room for a device or a camera: a green one only now and then
-            bool CalmRoom(PlanRoom r) => l.ZoneOf(r.Id) == DangerZone.Green && greenTraps.NextDouble() >= s.Danger.GreenTraps;
+            bool CalmRoom(PlanRoom r) => DangerZones.Untouched(l.ZoneOf(r.Id)) || (l.ZoneOf(r.Id) == DangerZone.Green && greenTraps.NextDouble() >= s.Danger.GreenTraps);
             // the valuable rooms are guarded by traps first (their doorways get no sliding door)
             if (!b.EveryRoomType) Wards.Place(l, doors, s.Wards, s.MovingLasersFromHouse); // (the rooms test: workers only)
 
@@ -1285,7 +1302,7 @@ namespace Stealth.Level
                             rot = Quaternion.identity;
                             break;
                     }
-                    if ((room.Floor != 0 || Vector3.Distance(pos, hatch) >= MinDeviceDistanceToHatch) && (tries >= 12 || !CalmRoom(room))) break;
+                    if ((room.Floor != 0 || Vector3.Distance(pos, hatch) >= MinDeviceDistanceToHatch) && (tries >= 12 ? !DangerZones.Untouched(l.ZoneOf(room.Id)) || tries >= 19 : !CalmRoom(room))) break;
                 }
                 l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = room.Floor, Position = pos, Rotation = rot });
                 // a relay lures into a room with traps: two plates on its floor, between the ways in and the relay
@@ -1334,6 +1351,44 @@ namespace Stealth.Level
                 bool lobby = (l.AutoDoors[i].position - l.HatchPosition).magnitude < HatchClear;
                 if (locks.NextDouble() < b.LockedDoorChance && !lobby && i != l.BoothDoor) l.LockedDoors.Add(i);
             }
+        }
+
+        /// <summary>
+        /// Every dead part of the house without a renegade gets one by chance (<see cref="DangerSettings.DeadRenegadeChance"/>):
+        /// a kind of the house's table, unlocked, that lives in this kind of house. Own stream: the other robots keep their rolls.
+        /// </summary>
+        static void DeadRenegades(LevelLayout l, SecuritySettings s, List<PlanRoom> dead)
+        {
+            if (dead.Count == 0 || !s.Enemies) return;
+            var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.DeadRenegades, 0));
+            var kinds = new List<RosterEntry>();
+            foreach (var e in s.Roster.Robots)
+                if (e.MinLevel <= l.LevelIndex && e.Weight > 0f && RobotRoster.FactionOf(e.Kind) == Faction.Renegade
+                    && RobotRoster.HouseScale(e.Kind, l.Kind, s.Roster.ByHouse) > 0f) kinds.Add(e);
+            if (kinds.Count == 0) return;
+            var seen = new HashSet<int>();
+            foreach (var room in dead)
+            {
+                if (!seen.Add(room.Id)) continue;
+                // the part this room belongs to: the dead rooms joined to it
+                var part = new List<PlanRoom> { room };
+                for (int k = 0; k < part.Count; k++)
+                    foreach (var o in dead)
+                        if (!seen.Contains(o.Id) && Joined(l, part[k].Id, o.Id)) { seen.Add(o.Id); part.Add(o); }
+                bool lived = false;
+                foreach (var sp in l.RobotSpawns)
+                    if (RobotRoster.FactionOf(sp.Kind) == Faction.Renegade && part.Exists(r => l.RoomAt(sp.Position + Vector3.up * 0.3f) == r)) lived = true;
+                if (lived || rng.NextDouble() >= s.Danger.DeadRenegadeChance) continue;
+                var home = part[rng.Next(part.Count)];
+                var kind = RobotRoster.PickRobot(kinds.ToArray(), l.LevelIndex, rng);
+                l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = home.Floor, Position = SpotIn(l, home, rng, 1.2f), Rotation = Quaternion.Euler(0, rng.Next(360), 0) });
+            }
+        }
+
+        static bool Joined(LevelLayout l, int a, int b)
+        {
+            foreach (var d in l.Doorways) if ((d.RoomA == a && d.RoomB == b) || (d.RoomA == b && d.RoomB == a)) return true;
+            return false;
         }
 
         /// <summary>

@@ -32,6 +32,10 @@ namespace Stealth.Level
         public bool Vault;
         /// <summary>A floor finish that is a door's threshold strip (<see cref="StyleKit.Threshold"/>).</summary>
         public bool Threshold;
+        /// <summary>A decal of a dead room's ruin (<see cref="StyleKit.RuinFloor"/>, <see cref="StyleKit.RuinWall"/>), whatever the style.</summary>
+        public bool Ruin;
+        /// <summary>A floor finish that is standing water over a flooded dead room (<see cref="StyleKit.Flood"/>).</summary>
+        public bool Flood;
         // (Variant of a wall finish: 0 the style's wall, 1 + 2k the k-th room look's wall, 2 + 2k its lower band; of a ceiling
         // finish: 0 the style's, k + 1 the k-th room look's ceiling)
 
@@ -86,6 +90,7 @@ namespace Stealth.Level
                     });
                 }
             if (layout != null) PlanDecay(list, shell, layout, g);
+            if (layout != null) PlanDead(list, shell, layout);
             return list;
         }
 
@@ -166,7 +171,7 @@ namespace Stealth.Level
                 var n = new Vector3(-o.Along.z, 0f, o.Along.x);
                 var a = layout.Plan.RoomAt(o.Center + n * 0.6f + Vector3.up * 0.5f);
                 var b = layout.Plan.RoomAt(o.Center - n * 0.6f + Vector3.up * 0.5f);
-                if (a == null || b == null || a == b || FloorKindOf(a, layout, g) == FloorKindOf(b, layout, g)) continue;
+                if (a == null || b == null || a == b || (FloorKindOf(a, layout, g) == FloorKindOf(b, layout, g) && !ZoneEdge(layout, a.Id, b.Id))) continue;
                 float w = o.Width, d = T + 0.1f;
                 var c = o.Center + Vector3.up * ThresholdLift;
                 list.Add(new DecorPiece
@@ -336,6 +341,102 @@ namespace Stealth.Level
         /// Big decals over the finishes so the tiled surfaces never read as a pattern: chunks on the floors, stains and
         /// leaks on the walls, posters at eye height; all from the house seed (every peer sees the same), never over windows.
         /// </summary>
+        /// <summary>A doorway between two zones: a strip across it marks the threshold (Docs/HouseZones.md: noticed, not shouted).</summary>
+        public static bool ZoneEdge(LevelLayout l, int a, int b) => l.Zones != null && l.ZoneOf(a) != l.ZoneOf(b);
+
+        /// <summary>Ruin decals per m² of a dead room's floor, per m of its walls.</summary>
+        const float RuinFloorDensity = 0.3f, RuinWallDensity = 0.45f;
+
+        /// <summary>
+        /// The dead rooms (<see cref="DangerZone.Dead"/>), whatever the style: a ruined one's floor strewn with rubble and
+        /// scorch, its walls mouldy and peeling; a flooded one under a film of standing water (strips over its cells, no
+        /// overlaps), its walls stained by leaks. From the house seed, on its own stream.
+        /// </summary>
+        static void PlanDead(List<DecorPiece> list, LevelShell shell, LevelLayout layout)
+        {
+            if (layout.Zones == null || layout.Plan == null) return;
+            var rng = new System.Random(LevelRandom.Mix(layout.Seed, Salt.DeadZones, 1));
+            int layer = 0;
+            foreach (var room in layout.Plan.Rooms)
+            {
+                if (layout.ZoneOf(room.Id) != DangerZone.Dead) continue;
+                float y = LevelLayout.FloorY(room.Floor);
+                bool flooded = layout.IsFlooded(room.Id);
+                var cells = new HashSet<Vector2Int>();
+                foreach (var rect in room.Rects)
+                    for (int x = rect.xMin; x < rect.xMax; x++)
+                        for (int z = rect.yMin; z < rect.yMax; z++)
+                        {
+                            var c = HousePlan.CellCenter(x, z);
+                            if (layout.Plan.RoomAt(new Vector3(c.x, y + 0.3f, c.y)) == room) cells.Add(new Vector2Int(x, z));
+                        }
+                if (flooded)
+                {
+                    // the water: one strip per run of cells along x, row by row
+                    var rows = new SortedDictionary<int, List<int>>();
+                    foreach (var c in cells) { if (!rows.TryGetValue(c.y, out var xs)) rows[c.y] = xs = new List<int>(); xs.Add(c.x); }
+                    foreach (var (z, xs) in rows)
+                    {
+                        xs.Sort();
+                        for (int i = 0; i < xs.Count;)
+                        {
+                            int j = i;
+                            while (j + 1 < xs.Count && xs[j + 1] == xs[j] + 1) j++;
+                            float x0 = xs[i] * HousePlan.Res, x1 = (xs[j] + 1) * HousePlan.Res, z0 = z * HousePlan.Res, z1 = z0 + HousePlan.Res;
+                            list.Add(new DecorPiece
+                            {
+                                Kind = DecorKind.FloorFinish, Flood = true,
+                                Position = new Vector3((x0 + x1) / 2f, y + 0.035f, (z0 + z1) / 2f),
+                                Rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward),
+                                Scale = new Vector3(x1 - x0, z1 - z0, 1f),
+                                Surface = new Vector4(x1 - x0, z1 - z0, x0, z0),
+                            });
+                            i = j + 1;
+                        }
+                    }
+                }
+                else
+                {
+                    var cellList = new List<Vector2Int>(cells);
+                    cellList.Sort((a, b) => a.y != b.y ? a.y.CompareTo(b.y) : a.x.CompareTo(b.x));
+                    int n = cellList.Count == 0 ? 0 : Count(rng, room.Area * RuinFloorDensity);
+                    for (int i = 0; i < n; i++)
+                    {
+                        var cell = cellList[rng.Next(cellList.Count)];
+                        var c = HousePlan.CellCenter(cell.x, cell.y) + new Vector2(rng.Range(-0.25f, 0.25f), rng.Range(-0.25f, 0.25f));
+                        if (layout.Plan.RoomAt(new Vector3(c.x, y + 0.3f, c.y)) != room) continue;
+                        float s = rng.Range(1.2f, 3f);
+                        list.Add(new DecorPiece
+                        {
+                            Kind = DecorKind.FloorDecal, Ruin = true, Variant = rng.Next(16),
+                            Position = new Vector3(c.x, y + 0.016f + 0.002f * (layer++ % 5), c.y),
+                            Rotation = Quaternion.AngleAxis(rng.Range(0f, 360f), Vector3.up) * Quaternion.LookRotation(Vector3.down, Vector3.forward),
+                            Scale = new Vector3(s, s, 1f),
+                        });
+                    }
+                }
+                foreach (var f in shell.Walls)
+                {
+                    if (f.Room != room.Id || f.Y0 > 0.001f || f.Length < 1.2f) continue;
+                    var rot = Quaternion.LookRotation(-f.Normal);
+                    int n = Count(rng, f.Length * RuinWallDensity);
+                    for (int i = 0; i < n; i++)
+                    {
+                        float s = Mathf.Min(rng.Range(0.9f, 2.2f), f.Length - 0.3f);
+                        float h = Mathf.Min(s * (flooded ? 1.6f : 1f), LevelMetrics.WallHeight - 0.1f);
+                        float u = rng.Range(s / 2f + 0.1f, f.Length - s / 2f - 0.1f);
+                        // the leaks of a flooded room run down from the ceiling, the rest sit low where the damp climbs
+                        float yc = flooded ? LevelMetrics.WallHeight - 0.05f - h / 2f : rng.Range(h / 2f, Mathf.Max(h / 2f, 1.4f));
+                        list.Add(new DecorPiece
+                        {
+                            Kind = DecorKind.WallDecal, Ruin = true, Variant = flooded ? -1 : rng.Next(16), Rotation = rot,
+                            Position = f.At(u) + f.Normal * (0.016f + 0.002f * (layer++ % 5)) + Vector3.up * yc, Scale = new Vector3(s, h, 1f),
+                        });
+                    }
+                }
+            }
+        }
+
         static void PlanDecay(List<DecorPiece> list, LevelShell shell, LevelLayout layout, StyleGeometry g)
         {
             int nf = g.FloorDecay?.Length ?? 0, nw = g.WallDecay?.Length ?? 0, np = g.Posters?.Length ?? 0;

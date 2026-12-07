@@ -16,6 +16,7 @@ namespace Stealth.Tests
         public bool IsCrouching { get; set; }
         public bool IsDown { get; set; }
         public float GroundSpeed { get; set; }
+        public Vector3 GroundVelocity { get; set; }
         public int CarriedColor = -1;
         public int Hits;
 
@@ -70,7 +71,8 @@ namespace Stealth.Tests
         public Vector3 PlanNextPatrolPoint() { Plans++; return NextPoint; }
         public void Attack(IIntruder target) => Attacks.Add(target);
         public void RaiseAlarm(Vector3 at, float radius) => Alarms.Add((at, radius));
-        public void CallForBackup(Vector3 at) => BackupCalls++;
+        public Vector3 BackupHeading;
+        public void CallForBackup(Vector3 at, Vector3 heading) { BackupCalls++; BackupHeading = heading; }
     }
 
     /// <summary>Stands in for the player's network twin: records what would be sent.</summary>

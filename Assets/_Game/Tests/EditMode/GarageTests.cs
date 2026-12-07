@@ -196,6 +196,11 @@ namespace Stealth.Tests
                     if (!gallery) continue;
                     galleries++;
                     Assert.AreEqual(RoomType.Workshop, RoomLighting.LitAs(l.Plan, r), $"seed {l.Seed}: the gallery {r.Type} burns the hall's light");
+                    int by = RoomLighting.LitBy(l.Plan, r);
+                    Assert.AreEqual(hall.Id, by, $"seed {l.Seed}: the gallery is lit by the hall");
+                    var hz = l.ZoneOf(by);
+                    if (l.Zones != null && hz != DangerZone.Dead && hz != DangerZone.Red && l.ZoneOf(r.Id) != DangerZone.Dead && r.Id != l.VaultRoom)
+                        Assert.AreEqual(hz, l.ZoneOf(r.Id), $"seed {l.Seed}: the gallery {r.Type} takes the hall's zone");
                 }
                 foreach (var r in l.Plan.Rooms)
                     if ((r.Type == RoomType.Office || r.Type == RoomType.Lobby) && !l.Plan.Walls.Any(w => w.Railing && (w.RoomA == r.Id || w.RoomB == r.Id)))

@@ -278,6 +278,14 @@ namespace Stealth.EditorTools
             kit.VaultWallTile = 2f;
             kit.VaultFloorTile = 1f;
             kit.Threshold = K("Threshold");
+            // the dead rooms' ruin and water (Docs/HouseZones.md), in every style
+            kit.RuinFloor = KitDecals("Dc_floor_rubble", "Dc_floor_scorch", "Dc_floor_oil", "Dc_floor_rubble", "Dc_floor_rust");
+            kit.RuinWall = KitDecals("Dc_wall_leak", "Dc_wall_mold", "Dc_wall_peel", "Dc_wall_scorch", "Dc_wall_mold");
+            var flood = Mat("FX", "FloodWater", new Color(0.1f, 0.13f, 0.11f, 0.62f), smoothness: 0.95f);
+            flood.SetColor("_BaseColor", new Color(0.1f, 0.13f, 0.11f, 0.62f));
+            Translucent(flood);
+            EditorUtility.SetDirty(flood);
+            kit.Flood = flood;
             int count = System.Enum.GetValues(typeof(DecorKind)).Length;
             kit.Pieces = new GameObject[count];
             foreach (var (kind, file) in files)

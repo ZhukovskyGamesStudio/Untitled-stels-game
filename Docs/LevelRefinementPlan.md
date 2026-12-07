@@ -138,6 +138,10 @@ same in two seeds. Real buildings have 15–25 % corridors. Still to do in the r
 
 ## 5. Hazard zones
 
+**What the zones mean in the world** (2026-12-07): [HouseZones.md](HouseZones.md) — low = living (untouched by the robots yet),
+medium = workshop, hard = the core, plus a new dead zone (ruined, flooded) where only renegades live; it overrides the
+"How a player knows" part below.
+
 A zone is a connected part of the house, one wing or several; small wings may share one. Every room has a zone, and corridors
 belong to the zone they serve.
 

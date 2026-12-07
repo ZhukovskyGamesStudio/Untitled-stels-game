@@ -26,7 +26,7 @@ needed or many systems.
 | # | Item | Difficulty |
 | --- | --- | --- |
 | L1 | Exit room far from the entry, a long route between them (entry-to-exit walk is short now) | M |
-| L2 | Hazard zones: low (harmless utility robots that raise the alarm), medium (traps, dangerous robots), hard (more enemies, new hazards); riskier zones — rarer loot, more terminals and objectives | L |
+| L2 | Hazard zones: low (harmless utility robots that raise the alarm), medium (traps, dangerous robots), hard (more enemies, new hazards); riskier zones — rarer loot, more terminals and objectives; what they mean in the world and the dead zone — `Docs/HouseZones.md` (2026-12-07) | L |
 | L3 | Team size changes difficulty (number of hazard zones, loot density, zone mix), not the building | M |
 | L4 | Some house types only in later houses; quota fixed per stage and growing, a house guarantees loot for 2× quota *(check)* | M |
 | L5 | Generator road-map step 6: how much of the house stealth routes cover, a guaranteed hidden path | M |

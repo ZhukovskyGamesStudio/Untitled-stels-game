@@ -265,6 +265,7 @@ namespace Stealth.Player
             // A teleport is not running: motion and seismic sensors must not feel it (host side; remote jumps are filtered by speed).
             m_ServerLastPos = position;
             ServerSpeed = 0f;
+            ServerVelocity = Vector3.zero;
         }
     }
 }

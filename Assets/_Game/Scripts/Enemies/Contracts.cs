@@ -17,6 +17,8 @@ namespace Stealth.Enemies
         bool IsDown { get; }
         /// <summary>Horizontal speed measured on the server (vibration / motion sensors).</summary>
         float GroundSpeed { get; }
+        /// <summary>Flat velocity measured on the server (where they are heading: the robots' radio passes it on).</summary>
+        Vector3 GroundVelocity => Vector3.zero;
         /// <summary>Carries loot of this ItemCatalog colour (colour sorters).</summary>
         bool Carries(int color);
         /// <summary>Server: deal one hit coming from <paramref name="source"/>; <paramref name="cause"/>: whose it is (the servants carry theirs to prison).</summary>
@@ -63,7 +65,7 @@ namespace Stealth.Enemies
         void PatrolToNextPoint();
         void Attack(IIntruder target);
         void RaiseAlarm(Vector3 at, float radius);
-        /// <summary>Radio nearby robots to come and check <paramref name="at"/>.</summary>
-        void CallForBackup(Vector3 at);
+        /// <summary>Radio nearby robots to come and check <paramref name="at"/>; the intruder was heading <paramref name="heading"/> (m/s).</summary>
+        void CallForBackup(Vector3 at, Vector3 heading);
     }
 }

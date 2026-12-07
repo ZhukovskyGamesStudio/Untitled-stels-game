@@ -170,7 +170,8 @@ namespace Stealth.Tests
                 Assert.AreEqual(0, l.Rooms.Count(r => r.Type == RoomType.Meeting), $"{name}: meeting rooms");
                 for (int f = 0; f < l.Floors; f++)
                     Assert.LessOrEqual(l.Rooms.Count(r => r.Type == RoomType.Lab && r.Floor == f), 1, $"{name}: labs on floor {f}");
-                foreach (var p in l.Props)
+                // (the core is the robots' repair shop: their arms and tables stand there — Docs/HouseZones.md)
+                foreach (var p in l.Props.Where(p => l.ZoneAt(p.Position) != DangerZone.Red))
                     Assert.IsFalse(p.Kind is PropKind.LabBench or PropKind.RobotTable or PropKind.RobotArm or PropKind.ScopeCart or PropKind.ExecutiveDesk or PropKind.ConferenceTable,
                         $"{name}: {p.Kind} at {p.Position}");
                 foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Lab))
