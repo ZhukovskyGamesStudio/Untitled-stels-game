@@ -497,6 +497,13 @@ namespace Stealth.Enemies
         }
 
         /// <summary>Go and check a spot (radio call, alarm, noise). Ignored once it has detected someone.</summary>
+        /// <summary>
+        /// Goes where it is called (<see cref="Investigate"/>, an alarm: <see cref="Alarm"/>): not chasing or warning, not
+        /// on its way to charge, not ears only; resting — only a docked guard woken by an alarm.
+        /// </summary>
+        public bool Answers(bool alarm) =>
+            State != RobotState.Chase && State != RobotState.Alerted && !Recharging && !EarsOnly && (!Resting || (alarm && Docked));
+
         public void Investigate(Vector3 position, bool alarm, float now)
         {
             if (State == RobotState.Chase || State == RobotState.Alerted || Resting || Recharging || EarsOnly) return; // (ears only: what it hears itself)
@@ -553,7 +560,7 @@ namespace Stealth.Enemies
                 return;
             }
             if (m_Traits.AlarmOnDetect) m_Body.RaiseAlarm(LookPoint, m_Traits.AlarmRadius);
-            m_Body.CallForBackup(LookPoint);
+            m_Body.CallForBackup(LookPoint, p.GroundVelocity);
             Target = p;
             Suspicion = 1f;
             // Runs to where it last noticed them: hiding during the warning pays off.

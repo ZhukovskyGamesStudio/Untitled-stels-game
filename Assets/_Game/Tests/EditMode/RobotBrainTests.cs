@@ -76,6 +76,15 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheRadioTellsWhereTheIntruderWasHeading()
+        {
+            m_Player.GroundVelocity = new Vector3(3f, 0f, 0f);
+            Sense(1f, 1.2f + m_Traits.WarningTime);
+            Assert.AreEqual(1, m_Body.BackupCalls);
+            Assert.AreEqual(new Vector3(3f, 0f, 0f), m_Body.BackupHeading, "the called robots know which way they ran");
+        }
+
+        [Test]
         public void SuspicionBuildsUpToAWarningAndThenAChase()
         {
             Sense(1f, 0.4f);

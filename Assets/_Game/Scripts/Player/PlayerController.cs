@@ -131,6 +131,8 @@ namespace Stealth.Player
 
         /// <summary>Horizontal speed measured on the server from the replicated position (for vibration sensors).</summary>
         public float ServerSpeed { get; private set; }
+        /// <summary>Flat velocity measured on the server, smoothed like <see cref="ServerSpeed"/>.</summary>
+        public Vector3 ServerVelocity { get; private set; }
         float m_PitchSyncTimer;
         Vector3 m_LastModelPos;
         float m_RemoteSpeed;
@@ -220,6 +222,7 @@ namespace Stealth.Player
         public bool CanGetUp => Downed && Hp > 0 && Time.time >= m_DownedSince + m_HealthSettings.GetUpDelay;
         float m_DownedSince;
         public float GroundSpeed => ServerSpeed;
+        public Vector3 GroundVelocity => ServerVelocity;
         public bool Carries(int color) => m_Inventory != null && m_Inventory.Carries(color);
 
         static readonly (GameAction, byte)[] BotKeys = { (GameAction.BotCall, 0), (GameAction.BotExit, 1) };
@@ -369,6 +372,7 @@ namespace Stealth.Player
                 d.y = 0;
                 float s = d.magnitude / Time.deltaTime;
                 ServerSpeed = s > 20f ? 0f : Mathf.Lerp(ServerSpeed, s, 1f - Mathf.Exp(-10f * Time.deltaTime));
+                ServerVelocity = s > 20f ? Vector3.zero : Vector3.Lerp(ServerVelocity, d / Time.deltaTime, 1f - Mathf.Exp(-10f * Time.deltaTime));
                 UpdateFlashlightServer(Time.deltaTime);
                 UpdateAilmentsServer();
             }

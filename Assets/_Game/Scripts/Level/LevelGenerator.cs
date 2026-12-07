@@ -371,6 +371,9 @@ namespace Stealth.Level
 
         [Header("Danger zones")]
         public DangerSettings Danger = new();
+
+        [Header("Robots called to a spot")]
+        public Stealth.Enemies.BackupSettings Backup = new();
     }
 
     /// <summary>
