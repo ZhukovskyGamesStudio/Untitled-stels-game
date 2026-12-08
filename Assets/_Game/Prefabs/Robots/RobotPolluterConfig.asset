@@ -54,6 +54,7 @@ MonoBehaviour:
     SnitchCooldown: 12
     AttackRange: 1.7
     AttackCooldown: 1.7
+    Windup: 0.55
     Role: 4
     RolePeriod: 9
     RoleRadius: 1.4
@@ -71,7 +72,6 @@ MonoBehaviour:
     LootErrandCooldown: 12
     LootHandleTime: 1.8
     HeardOnly: 0
-    StrikeTime: 0
     Tripod:
       Spread: 0.55
       Fold: 0.1

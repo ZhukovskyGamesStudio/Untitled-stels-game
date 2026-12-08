@@ -24,6 +24,8 @@ namespace Stealth.Enemies
         [Header("Shooting")]
         [Tooltip("Seconds of red laser sight before the shot: time to get out of view.")]
         public float LockTime = 1.1f;
+        [Tooltip("The last part of the lock the aim stands still on the spot it will hit, seconds: step off it and the shot misses.")]
+        public float AimHold = 0.3f;
         [Tooltip("Seconds between shots.")]
         public float Cooldown = 2.5f;
     }

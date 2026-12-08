@@ -53,6 +53,7 @@ MonoBehaviour:
     SnitchCooldown: 12
     AttackRange: 11
     AttackCooldown: 2.8
+    Windup: 0.9
     Role: 0
     RolePeriod: 20
     RoleRadius: 4

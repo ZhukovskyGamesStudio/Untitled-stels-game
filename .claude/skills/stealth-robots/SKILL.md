@@ -139,3 +139,26 @@ The builder (`AssetBuilder.DragArm`) hangs the parts on pivots at the shoulder a
 side and would be posed wrong if ever shown). `RobotAnimator.HoldAnkle` / `AnimateDragArm` pose it on every peer. Where the hand goes —
 `RobotTraits.DragGrip` in each robot's config (set by hand in the four `Robot*Config.asset`: the builder never overwrites configs). A new
 carrier: cut its arm into these parts in both of its models, call `DragArm` in the builder, give it a reachable `DragGrip`.
+
+## Ready — act: every attack is shown before it lands (2026-12-08)
+
+No robot harms a player at once: the user's rule is «подготовка — действие», and **the stronger the effect, the longer and more visible the windup**.
+
+- **Rules** — `TelegraphRules` (pure, `TelegraphRulesTests`): phases Ready → Act → Recover, the body's pose by kind of attack (`Pose`), who is missed (`Lands`): a blow (Hit, Sedate) misses a player who stepped past `AttackRange + ReachSlack`; a shot or a net goes to the point the aim stopped on `AimHold` (0.25 s) before it, and misses a player further than `ShotMiss` / `NetMiss` from it; a shriek and gas reach by their own radius at the moment they act.
+- **Number** — `RobotTraits.Windup` in each robot's config (defaults by kind: `RobotTraits.WindupOf`; per robot: `AssetBuilder.WindupFor`): salesman 0.25, drone 0.35, sweeper/mimic 0.45, sorter/listener 0.5, gas 0.5, guard 0.55, banshee 0.6, maniac 0.65, driller 0.7, thumper 0.75, nurse 0.8, gunner 0.9. A new attacking robot gets its windup there; 0 = at once (don't).
+- **Server** — `RobotController.Telegraph.cs`: the brain's `Attack` → `BeginAttackServer` (pulse `PulseReady`) → `UpdateAttackServer` (the robot stands, turns to its target only until the aim stops) → `AttackServer(target, aim)`: what peers see happens always, the harm only if `Lands`. The stopped aim point is replicated in `Detector.Anchor`. The listener's old private strike path is gone: its boom swing is this windup (`Tripod.Strike(windup / StrikeHit)`).
+- **Every peer** — `RobotAnimator.Telegraph`: body lean / crouch / lunge (on legs — about its middle with the feet planted and legs drawn in, `ProceduralLegs.Tuck`; on wheels or tracks — a roll back and a lunge; a flyer tips back and dives), swelling and tremble before a shriek or gas, the drill spins up, robots with a drag arm (guard, maniac, nurse) strike with it. The gunner's tracer is its sight line while it aims (thin, thicker once it stopped), the banshee's ring is drawn in to it over the windup. Sounds reuse existing clips at other pitches.
+- **Devices** — the spider coils (`SpiderProfile.CoilTime`, mode `Coil`, pulse `PulseCoil`: legs tucked, body pressed down) before it leaps to where the player is as it lets go; the turret's aim stops `TurretProfile.AimHold` before the shot (`Anchor`), the shot misses who left the spot.
+- **Look at it** — `Tools/attack_shots.sh` (`ONLY=guard,nurse`) → `Logs/attacks/<robot>.png`: rest, half the windup, drawn back, the blow, the way back; from the side and the front quarter.
+- **Not done**: no arm of their own for robots whose arms are part of the body mesh (thumper, sorter, gunner's gun arm) — they telegraph with the body only; no windup sound of its own.
+
+## No stuck-on sensors: a robot senses with its own body (2026-12-08)
+
+The user's decision: the sensor modules glued onto robots (`attach_eye`, `attach_seismic`, the `SensorRig` component that seated them by `MeshRay`) were a relic and are **removed** — no mounts in prefabs, no `SensorRig`, no sensor animation in `RobotAnimator`. The line about `SensorRig` near the top of this skill is history.
+
+- A robot that sees must have a lens **modelled into its body**: the part named exactly `Eye` (material SensorGlow). The builder wires it as `Status.Renderers` (blue) when the config says `HasEyes`; the model's other glowing parts (`EyeMicRing`, `EyeBatteryFill`…) and every lamp of a blind robot go to `Status.Ears` (yellow if it hears, dark otherwise); `Status.Dark` is empty. `RobotTests.EveryMobileRobotPrefabSensesWithItsOwnBody` fails for a seeing robot without an `Eye` part and for any child named `Sensor…`.
+- The camera the user liked as a stuck-on module is now part of the models: `designs.camera(L, at, pitch)` (bestiary/designs.py — housing, hood, big lens; the old attach_eye shapes) in the guard (`creatures/walkers.py`) and the drone (`creatures/devices.py`, under the front rim, pitched 35°); the worker truck has a lens barrel in its grille (`service_bots.py`, part `Eye`).
+- **Which model a robot shows**: guard, drone and the other `robot_*` are the creature models (`creatures/build.py --only robot_x` → `Art/Models/Robots`), the same in every style (`VisualStyles.Creature`); `bestiary/styles/S16_Derelict.py` is NOT what the game shows for them (a camera added there changed nothing).
+- Look at them: `LOOKS=1 Tools/attack_shots.sh` → `Logs/attacks/looks0..3.png` (every mobile robot from the front quarter and the front; `ONLY=drone,guard`, `LOW=1` from below, `TILE=640`).
+- The `attach_*.fbx` models are no longer used by anything (left in `Art/Models/Robots`; delete with their generators in `robots.py` when convenient).
+

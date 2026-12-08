@@ -5,6 +5,7 @@ from mathutils import Vector
 
 import shapes as s
 from common import Parts, V, lerp, ring_points  # noqa: F401
+from designs import camera
 
 GUARD_HIP_X, GUARD_HIP_Z, GUARD_KNEE = 0.22, 0.9, 0.45
 
@@ -30,6 +31,7 @@ def guard(L):
     cavity = s.ball(1.0, (0, -.24, 1.85), seg=24, scale=(.135, .12, .165))
     P.add("Body", [s.boolean(hood[0], cavity)])
     P.add("Accent", L.loft([(1.7, .1, .06, 2.2, 0, -.12), (1.98, .1, .06, 2.2, 0, -.12)]))          # the face inside
+    P.eye(camera(L, (0, -.17, 1.84)))                                                  # the camera it looks through, in the cowl
     P.add("Eye", L.eyes([(0, -.17, 1.88)], .045, seg=16))
     P.add("Eye", L.eyes([(-.065, -.16, 1.93), (.065, -.16, 1.93), (-.075, -.16, 1.82), (.075, -.16, 1.82),
                          (0, -.17, 1.79)], [.024, .024, .02, .02, .018]))

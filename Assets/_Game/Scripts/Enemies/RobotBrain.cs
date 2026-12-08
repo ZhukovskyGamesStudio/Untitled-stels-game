@@ -106,6 +106,22 @@ namespace Stealth.Enemies
         public float HangLockPeriod;
         [Tooltip("What it does to the player it has caught up with (AttackKind): AttackRange and AttackCooldown are its reach and pace.")]
         public AttackKind Attack;
+        [Tooltip("Seconds it shows the attack before it lands (it draws back, aims, breathes in): the stronger what the attack does, " +
+                 "the longer. A player who steps out of reach — or off the spot a shot or a net was aimed at — in that time is missed. 0: at once.")]
+        public float Windup = 0.55f;
+
+        /// <summary>The windup a robot gets with its kind of attack unless its config says otherwise: by what the attack does to a player.</summary>
+        public static float WindupOf(AttackKind kind) => kind switch
+        {
+            AttackKind.Pester => 0.25f, // only noise
+            AttackKind.Net => 0.35f,    // holds for a moment
+            AttackKind.Gas => 0.5f,
+            AttackKind.Shriek => 0.6f,  // stuns everyone near
+            AttackKind.Sedate => 0.8f,  // out whatever the health
+            AttackKind.Shoot => 0.9f,   // from across the room
+            _ => 0.55f,                 // a blow
+        };
+
         [Tooltip("Attacks it has before it must recharge (0 = no limit): a drone carries one net — thrown, it raises the alarm and flies off to a charging dock.")]
         public int AttacksPerCharge;
         [Tooltip("Seconds it stays at the charging dock to make its attacks again (a new net).")]
@@ -137,9 +153,6 @@ namespace Stealth.Enemies
         [Tooltip("0: off. Above 0, the robot has no rounds — it stands where it is — and it moves and strikes only while it " +
                  "hears: for this many seconds after the last noise it heard. Silence: it freezes as it is. It answers no alarm and no radio.")]
         public float HeardOnly;
-        [Tooltip("Its hit is a swing that takes this long, seconds (0: the hit is at once): it lands part of the way through, " +
-                 "if the player is still in reach.")]
-        public float StrikeTime;
         [Tooltip("How a robot that is a tripod walks (a prefab with a TripodRig).")]
         public TripodSettings Tripod = new();
 

@@ -9,31 +9,26 @@ namespace Stealth.Tests
     public class RobotTests
     {
         [Test]
-        public void SensorMountsFollowTheSenses()
-        {
-            var guard = new RobotSenses { HasEyes = true, HearingMultiplier = 0.8f };
-            Assert.AreEqual((true, true, false), SensorRig.Mounts(guard));
-            var thumper = new RobotSenses { HasEyes = false, HearingMultiplier = 0f, SeismicRange = 10f };
-            Assert.AreEqual((false, false, true), SensorRig.Mounts(thumper));
-        }
-
-        [Test]
-        public void EveryMobileRobotPrefabWearsItsSensors()
+        public void EveryMobileRobotPrefabSensesWithItsOwnBody()
         {
             foreach (var path in UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/_Game/Prefabs/Robots" }))
             {
                 var go = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(UnityEditor.AssetDatabase.GUIDToAssetPath(path));
                 var rc = go.GetComponent<RobotController>();
                 if (rc == null) continue;
-                var rig = go.GetComponent<SensorRig>();
-                Assert.IsNotNull(rig, $"{go.name} has a sensor rig");
-                Assert.AreSame(rc, rig.Robot);
-                var (eyes, ears, ground) = SensorRig.Mounts(rc.Senses);
-                bool lidar = rc.Senses.LidarRange > 0f && rc.Lidar != null && rc.Lidar.Head != null; // the spinning puck shows itself
-                if (rc.Kind is RobotKind.Smoker or RobotKind.Polluter) continue; // the smoke machine and the polluter sense nothing: no sensor to show
-                Assert.IsTrue(eyes || ears || ground || lidar, $"{go.name} shows at least one sensor");
-                foreach (var r in rig.Eyes[0].GetComponentsInChildren<Renderer>())
-                    if (r.name.StartsWith("Eye")) CollectionAssert.Contains(rc.Status.Renderers, r, $"{go.name}: the eye lens glows in the status colour");
+                // nothing is stuck on a robot: no sensor mounts (the old attach_eye / attach_seismic) under its model
+                foreach (var t in go.GetComponentsInChildren<Transform>(true))
+                    Assert.IsFalse(t.name.StartsWith("Sensor"), $"{go.name}: {t.name} is a stuck-on sensor");
+                // a robot that sees has a lens modelled into its body (the part named "Eye"), and that is what glows blue
+                // (a sense changed in the config: rebuild the prefab — REBUILD=<name> Tools/dev.sh assets)
+                if (rc.Senses.HasEyes)
+                {
+                    Assert.IsNotEmpty(rc.Status.Renderers, $"{go.name} sees: its model needs a lens (a part named Eye)");
+                    foreach (var r in rc.Status.Renderers) Assert.AreEqual("Eye", r.name, $"{go.name}: only the lens glows as the eye");
+                }
+                else Assert.IsEmpty(rc.Status.Renderers, $"{go.name} is blind: nothing of it glows blue");
+                Assert.IsEmpty(rc.Status.Dark, $"{go.name}: no dark sensor parts");
+                foreach (var r in rc.Status.Ears) CollectionAssert.DoesNotContain(rc.Status.Renderers, r, $"{go.name}: {r.name} glows as one sense only");
             }
         }
 
@@ -88,19 +83,6 @@ namespace Stealth.Tests
             Assert.IsFalse(Perception.InCone(Vector3.zero, Vector3.forward, new Vector3(0, 0, 11), 10, 60));
             Assert.IsTrue(Perception.InFlatCone(Vector3.zero, Vector3.forward, new Vector3(0, 5, 3), 10, 60), "flat ignores height");
             Assert.IsFalse(Perception.InCone(Vector3.zero, Vector3.forward, new Vector3(0, 5, 3), 10, 60));
-        }
-
-        [Test]
-        public void SensorMountsFindTheSurfaceOfTheBody()
-        {
-            // a unit cube's top face (two triangles at y = 0.5)
-            var v = new[] { new Vector3(-0.5f, 0.5f, -0.5f), new Vector3(0.5f, 0.5f, -0.5f), new Vector3(0.5f, 0.5f, 0.5f), new Vector3(-0.5f, 0.5f, 0.5f) };
-            var t = new[] { 0, 1, 2, 0, 2, 3 };
-            Assert.IsTrue(MeshRay.Cast(new Vector3(0.2f, 3f, 0.1f), Vector3.down, v, t, out float h));
-            Assert.AreEqual(2.5f, h, 1e-4f, "from 3 m above down to the top");
-            Assert.IsFalse(MeshRay.Cast(new Vector3(0.8f, 3f, 0f), Vector3.down, v, t, out _), "beside the body");
-            Assert.IsFalse(MeshRay.Cast(new Vector3(0f, 0f, 0f), Vector3.down, v, t, out _), "below it, looking away");
-            Assert.IsTrue(MeshRay.Cast(new Vector3(0f, 0f, 0f), Vector3.up, v, t, out h) && Mathf.Abs(h - 0.5f) < 1e-4f, "from inside: either side counts");
         }
 
         /// <summary>Half a fan 2.9 m over the floor reaching 3 m, its rays stopped by the floor and by a wall at <paramref name="wall"/> m.</summary>
@@ -285,24 +267,6 @@ namespace Stealth.Tests
             (eye, ear, _, _) = SecurityPalette.Glow(SecurityPalette.Alarm, false, true, true);
             Assert.AreEqual(SecurityPalette.Alarm, eye, "the alarm shows on what it has");
             Assert.AreEqual(SecurityPalette.Alarm, ear);
-        }
-
-        [Test]
-        public void TheMobileRobotsGlowByTheirSenses()
-        {
-            foreach (var name in new[] { "RobotGuard", "RobotListener", "RobotSweeper", "RobotSorter", "RobotWorker" })
-            {
-                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Robots/{name}.prefab");
-                var rc = prefab.GetComponent<RobotController>();
-                Assert.IsNotEmpty(rc.Status.Renderers, $"{name}: the eye mount's lens");
-                foreach (var r in rc.Status.Renderers) Assert.IsTrue(r.transform.parent != null && HasParent(r.transform, "SensorEye"), $"{name}: {r.name} is not the eye");
-                foreach (var r in rc.Status.Dark) Assert.IsFalse(HasParent(r.transform, "SensorEye"), $"{name}: the eye is never dark");
-            }
-            static bool HasParent(Transform t, string prefix)
-            {
-                for (; t != null; t = t.parent) if (t.name.StartsWith(prefix)) return true;
-                return false;
-            }
         }
 
         /// <summary>A corner camera sees nothing behind the walls it hangs by (SecurityCamera.MountWalls).</summary>

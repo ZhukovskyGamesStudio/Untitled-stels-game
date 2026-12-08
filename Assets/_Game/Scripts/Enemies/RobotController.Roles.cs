@@ -22,7 +22,7 @@ namespace Stealth.Enemies
         [Tooltip("Where its shots come from.")]
         public Transform Muzzle;
 
-        protected const byte PulsePatch = 7, PulseShriek = 8, PulseNet = 9, PulseGun = 10, PulseTalk = 11, PulseBreak = 12, PulseWork = 13, PulseRobbed = 14, PulseStrike = 15;
+        protected const byte PulsePatch = 7, PulseShriek = 8, PulseNet = 9, PulseGun = 10, PulseTalk = 11, PulseBreak = 12, PulseWork = 13, PulseRobbed = 14, PulseReady = 15;
 
         float m_RoleAt;
         int m_RoleUses;
@@ -50,18 +50,24 @@ namespace Stealth.Enemies
 
         // ------------------------------------------------------------------ attacks
 
-        /// <summary>Server: what it does to the player it has caught up with (<see cref="RobotTraits.Attack"/>).</summary>
-        void AttackServer(IIntruder target)
+        /// <summary>
+        /// Server: the attack acts (<see cref="RobotTraits.Attack"/>) — after its windup, see <see cref="BeginAttackServer"/>.
+        /// What every peer sees and hears happens whether it lands or not; the harm — only if the player did not use the
+        /// windup (<see cref="TelegraphRules.Lands"/>): <paramref name="aim"/> is the point a shot or a net stopped on.
+        /// </summary>
+        void AttackServer(IIntruder target, Vector3 aim)
         {
             var kind = Traits.Attack;
             var from = Muzzle != null ? Muzzle.position : Feet + Vector3.up * 1.1f;
-            if (RoleRules.NeedsLine(kind) && Perception.WallBetween(from, Perception.AimPoint(target, 0.6f))) return;
+            var at = Perception.AimPoint(target, 0.6f);
+            bool lands = !target.IsDown && TelegraphRules.Lands(kind, transform.position, at, aim, Traits.AttackRange)
+                && !(RoleRules.NeedsLine(kind) && Perception.WallBetween(from, TelegraphRules.Aimed(kind) ? aim : at))
+                && (Traits.HeardOnly <= 0f || m_Brain.Hears(Time.time)); // (the listener strikes only what it still hears)
             var player = target as PlayerController;
             switch (kind)
             {
                 case AttackKind.Net:
-                    if (player == null || player.Netted) return;
-                    player.NetServer();
+                    if (lands && player != null && !player.Netted) player.NetServer();
                     Pulse(PulseNet);
                     m_Brain.Spend(ChargeSpotServer(), Time.time); // (a drone's one net: off to recharge)
                     return;
@@ -78,21 +84,21 @@ namespace Stealth.Enemies
                     Pulse(PulseShriek);
                     return;
                 case AttackKind.Sedate:
+                    if (!lands) break;
                     if (player != null) player.KnockOutServer(Cause);
                     else target.HitServer(transform.position, Cause);
                     break;
                 case AttackKind.Shoot:
-                    target.HitServer(transform.position, Cause);
                     Pulse(PulseGun);
+                    if (lands) target.HitServer(transform.position, Cause);
                     break;
                 default:
-                    if (Traits.StrikeTime > 0f) { BeginStrikeServer(target); return; } // a swing: it lands a moment later
-                    target.HitServer(transform.position, Cause);
+                    if (lands) target.HitServer(transform.position, Cause);
                     break;
             }
             m_Brain.Spend(ChargeSpotServer(), Time.time);
             // down at once: it takes the body away itself
-            if (Traits.CarriesPlayers && player != null && player.CanBeCarried) FetchServer(player);
+            if (lands && Traits.CarriesPlayers && player != null && player.CanBeCarried) FetchServer(player);
         }
 
         /// <summary>
@@ -386,12 +392,7 @@ namespace Stealth.Enemies
                     return true;
                 case PulseGun:
                     Audio.Sfx.At(bank?.GunShot, Position);
-                    if (Tracer != null)
-                    {
-                        Tracer.enabled = true;
-                        CancelInvoke(nameof(HideTracer));
-                        Invoke(nameof(HideTracer), 0.08f);
-                    }
+                    ShowShot();
                     return true;
                 case PulseTalk:
                     Audio.Sfx.At(bank?.SalesPitch, Position, 1f, Audio.Sfx.Group.Robots, 0.9f + (NetId % 5) * 0.05f);
@@ -406,9 +407,5 @@ namespace Stealth.Enemies
             return false;
         }
 
-        void HideTracer()
-        {
-            if (Tracer != null) Tracer.enabled = false;
-        }
     }
 }

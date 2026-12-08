@@ -231,10 +231,12 @@ namespace Stealth.Enemies
 
         void Update()
         {
+            ShowAttack();
             if (!IsServer || m_Brain == null || !m_Agent.isOnNavMesh) return;
             if (DevFlags.FreezeRobots || UpdateHackServer() || !GameManager.IsPlaying)
             {
                 m_Agent.isStopped = true;
+                CancelAttackServer();
                 return;
             }
             float now = Time.time, dt = Time.deltaTime;
@@ -248,7 +250,7 @@ namespace Stealth.Enemies
             else if (UpdateRoleServer(now, dt)) { }
             else if (!Traits.MovesLoot || !UpdateLootErrandServer(now, dt)) m_Brain.Tick(now, dt);
             UpdateDoorways(now, dt);
-            UpdateStrikeServer(now);
+            UpdateAttackServer(now, dt);
             if (m_Walk != null) UpdateTripodServer(dt);
             else HoldOnDock(dt);
             SetMode(ModeOf(m_Brain.State)); // (resting comes and goes without a change of state)
@@ -398,6 +400,12 @@ namespace Stealth.Enemies
 
         public void Face(Vector3 point, float dt)
         {
+            if (Attacking) return; // (its blow goes where it was drawn back to, not round after the player)
+            FaceNow(point, dt);
+        }
+
+        void FaceNow(Vector3 point, float dt)
+        {
             var dir = point - transform.position;
             dir.y = 0;
             if (dir.sqrMagnitude < 0.01f) return;
@@ -408,8 +416,8 @@ namespace Stealth.Enemies
 
         public void Attack(IIntruder target)
         {
-            // not through a shut door (or a wall): what it reaches with is at the chest, what it hits too
-            AttackServer(target); // by its kind of attack: a hit (not through a shut door or a wall), a net, a shot…
+            // by its kind of attack — a hit (not through a shut door or a wall), a net, a shot… — after its windup
+            BeginAttackServer(target);
         }
 
         public void RaiseAlarm(Vector3 at, float radius)
@@ -490,7 +498,7 @@ namespace Stealth.Enemies
 
         protected override void OnPulse(byte effect)
         {
-            if (OnRolePulse(effect)) return;
+            if (OnAttackPulse(effect) || OnRolePulse(effect)) return;
             if (effect == PulseStomp)
             {
                 // The wave on every peer: a ring along the floor, a thump, the body dips.
@@ -503,13 +511,6 @@ namespace Stealth.Enemies
                 Audio.Sfx.At(Audio.Sfx.Bank?.SeismicThump, transform.position, 1f, Audio.Sfx.Group.Robots, LevelRandom.Shared(RandomChannel.Audio).Range(0.92f, 1.05f));
                 var anim = GetComponent<RobotAnimator>();
                 if (anim != null) anim.Stomp();
-                return;
-            }
-            if (effect == PulseStrike)
-            {
-                // the microphone's boom swings (TripodRig); a whoosh
-                if (Tripod != null) Tripod.Strike(Traits.StrikeTime);
-                Audio.Sfx.At(Audio.Sfx.Bank?.NetThrow, Position, 0.9f, Audio.Sfx.Group.Robots);
                 return;
             }
             if (effect == PulseRobbed)

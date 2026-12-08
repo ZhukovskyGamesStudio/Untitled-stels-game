@@ -34,6 +34,22 @@ class Parts(dict):
         return self.add("Accent", acc).add("Eye", glow)
 
 
+def camera(L, at, pitch=0.0):
+    """(accent, glow): the camera eye a robot is built with — a housing with a hood and a big glowing lens, seated
+    at `at`, looking along -y, tipped down by `pitch` degrees. The same shapes as the old stuck-on sensor module
+    (attach_eye), now part of the model itself (the drone, the guard)."""
+    import bmesh
+    from mathutils import Euler, Vector
+    x, y, z = at
+    acc = list(L.cyl(.1, .14, (x, y + .02, z), axis="Y")) + list(L.cyl(.115, .05, (x, y - .06, z), axis="Y"))   # housing, hood
+    glow = list(L.cyl(.07, .03, (x, y - .075, z), axis="Y"))                                                    # the big lens
+    if pitch:
+        m = Euler((math.radians(pitch), 0, 0), "XYZ").to_matrix()
+        for bm in acc + glow:
+            bmesh.ops.rotate(bm, cent=Vector(at), matrix=m, verts=bm.verts)
+    return acc, glow
+
+
 def mx(points):
     """Mirror a list of (x, y, z) across x = 0 and keep both."""
     return list(points) + [(-x, y, z) for x, y, z in points]
