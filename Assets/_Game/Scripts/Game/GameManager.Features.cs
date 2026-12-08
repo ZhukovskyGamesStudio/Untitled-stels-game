@@ -80,6 +80,7 @@ namespace Stealth.Game
                 // worked at with the hands, but not Interactables: their handlers check reach themselves
                 case UseKind.DoorLock: UnlockDoorServer(player, index); return;
                 case UseKind.Safe: OpenSafeServer(player, index); return;
+                case UseKind.Overload: OverloadServer(player, index); return;
                 case UseKind.StoragePart:
                     var (prop, part) = OpenKeys.StoragePartOf(index);
                     ToggleStorageServer(player, prop, part);
@@ -118,6 +119,46 @@ namespace Stealth.Game
                 case UseKind.PetBot: if (thing is StorageBotPet pet && pet.TryGetComponent<StorageBot>(out var bot)) bot.PetServer(); break;
                 default: UseSewerServer(player, kind, index); break;
             }
+        }
+
+        /// <summary>
+        /// Server: a player at a charging room's overload terminal turned its power dial (<paramref name="packed"/>:
+        /// <see cref="ChargePower.Pack"/> — the terminal's prop and the setting). The docks charge at the new rate (the
+        /// robots read it: <see cref="ChargePower.RateAt"/>); turned to the top it overflows, once: every robot resting on
+        /// that room's docks burns out for good (no slot, no drops), the docks and the terminal are dead. No alarm: the
+        /// robots there never knew what hit them.
+        /// </summary>
+        void OverloadServer(PlayerController player, int packed)
+        {
+            var (terminal, level) = ChargePower.Unpack(packed);
+            var layout = ActiveLevel.Layout;
+            var t = SecurityTerminal.Find(terminal);
+            if (Phase != RunPhase.Playing || layout == null || t == null || t.Kind != TerminalKind.Overload || IsOpened(OpenKeys.Overload(terminal))) return;
+            if (!layout.OverloadRooms.TryGetValue(terminal, out int room)) return;
+            if (!ServerReach.WithinFlat(player.transform.position, t.transform.position, SecurityTerminal.Reach)) return;
+            if (!Perception.ReachClear(player.Hands, t.transform.position + Vector3.up * 0.9f, t.transform)) return; // (its panel, not its foot on the floor)
+            int was = ChargePower.LevelOf(IsOpened, terminal);
+            level = Mathf.Clamp(level, 0, ChargePower.Steps);
+            if (level == was) return;
+            m_Opened.Remove(OpenKeys.Power(terminal, was));
+            if (!ChargePower.Overflows(level))
+            {
+                if (level != ChargePower.Default) m_Opened.Add(OpenKeys.Power(terminal, level));
+                OpenedVersion++;
+                return;
+            }
+            foreach (var robot in RobotController.Robots.ToList())
+            {
+                if (robot == null || m_Unscrewed.Contains(robot)) continue;
+                if (!ChargingRooms.Burns(layout, room, robot.Resting, robot.DockSpot)) continue;
+                m_Unscrewed.Add(robot); // off for good, like one taken apart
+                m_Hacked.Remove(robot);
+                robot.HackServer(0f);
+            }
+            SyncHackSlots();
+            m_Opened.Add(OpenKeys.Overload(terminal));
+            OpenedVersion++;
+            NoteHackServer(player);
         }
 
         /// <summary>Server: a player with a screwdriver in hand takes the lid off a shut vent grate (for good, for everyone).</summary>

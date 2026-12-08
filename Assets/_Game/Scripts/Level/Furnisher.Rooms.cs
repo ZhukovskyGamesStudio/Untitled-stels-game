@@ -80,6 +80,10 @@ namespace Stealth.Level
                 _ => 0,
             };
             Anchor(room);
+            // a hospital's desks are doctors' (no PC: BelongsIn); its terminals want a plain desk in their zone, the workshop
+            // (SecuritySettings.*TerminalZones) — a camera terminal has no kiosk to fall back on: the staff lounges there keep one
+            if (room.Type == RoomType.Lounge && m_L.PlanKind == HouseKind.Hospital && m_L.Zones != null && m_L.ZoneOf(room.Id) == DangerZone.Yellow)
+                Anchor(room, Option.StaffDesk, 1, false, 0.8f);
             Station(room);
             if (climbLate) Climb(room);
             Islands(room, islands);
@@ -257,6 +261,10 @@ namespace Stealth.Level
             public const int Seats = 0, Mailboxes = 2;
             /// <summary>A flat's bathroom: the bath, then the toilet with the basin.</summary>
             public const int Bath = 0, ToiletBasin = 1;
+            /// <summary>A hospital's staff lounge in the workshop zone: the plain desk a camera terminal needs (LevelGenerator.PlaceTerminals).</summary>
+            public const int StaffDesk = 0;
+            /// <summary>A morgue: the steel counter with its sink (after the fridges' three options).</summary>
+            public const int MorgueCounter = 3;
             /// <summary>The first of the signature pieces (<see cref="Signature"/>; after every themed room's own runs).</summary>
             public const int Signature = 10;
         }
@@ -295,6 +303,30 @@ namespace Stealth.Level
             if (room.Type is RoomType.Bedroom or RoomType.Living) { if (!Anchor(room, Option.Biggest, 1, false, 0.8f)) Anchor(room, Option.Smaller, 1, false, 0.7f); return; }
             if (room.Type == RoomType.Bathroom) { Anchor(room, Option.Bath, 1, false, 0.6f); Anchor(room, Option.ToiletBasin, 1, false, 0.6f); return; }
             if (room.Type == RoomType.FlatHall) { Anchor(room, Option.Biggest, 2, false, 0.7f); return; }
+            if (room.Type == RoomType.Morgue)
+            {
+                // the bank of body fridges against a wall (the big one, or the small one where doors leave less wall; the
+                // cold room a second bank), the suite's counter with its sink, then the free-standing group in the middle
+                // (MorgueLayoutOf: the suite's row of tables, the cold room's row of trolleys, the mixed morgue's table)
+                m_Morgue = MorgueLayoutOf(m_L.Seed, room.Id);
+                if (!Anchor(room, Option.Biggest, 1, false, 0.8f)) Anchor(room, Option.Smaller, 1, false, 0.7f);
+                else if (m_Morgue == MorgueLayout.Cold) Anchor(room, Option.Smaller, 1, false, 0.8f);
+                if (m_Morgue == MorgueLayout.Suite) Anchor(room, Option.MorgueCounter, 1, false, 0.8f);
+                for (m_MorgueTables = m_Morgue == MorgueLayout.Mixed ? 1 : 3; m_MorgueTables >= 1; m_MorgueTables--)
+                    if (AnchorFree(room))
+                    {
+                        if (m_Morgue == MorgueLayout.Suite) LampsOverTables(room);
+                        m_MorgueTables = 1;
+                        return;
+                    }
+                m_MorgueTables = 1;
+                m_BareIsland = true; // (a small morgue: the table alone, or its head against a wall)
+                bool free = AnchorFree(room);
+                m_BareIsland = false;
+                if (!free) Anchor(room, Option.Smallest, 1, false, 0.8f);
+                if (m_Morgue == MorgueLayout.Suite) LampsOverTables(room);
+                return;
+            }
             if (room.Type == RoomType.NurseStation && StationCounter(room)) return;
             if (room.Type is RoomType.NurseStation or RoomType.Operating or RoomType.Imaging) // in the middle
             {
@@ -323,8 +355,10 @@ namespace Stealth.Level
             Anchor(room, Option.Biggest, Option.Count, true);
         }
 
-        /// <summary>How many guards' docks the charging room tries for (pairs while the walls take them, then singles).</summary>
-        const int ChargingDocksWanted = 4;
+        /// <summary>How many docks a charging room tries for — one per this much of its floor, m² (pairs while the walls take them, then singles).</summary>
+        const float AreaPerDock = 4f;
+        /// <summary>A charging room's docks at least and at most.</summary>
+        const int FewestDocks = 4, MostDocks = 12;
         bool m_GeneratorPlaced;
 
         /// <summary>
@@ -336,11 +370,9 @@ namespace Stealth.Level
         void ChargingStation(PlanRoom room)
         {
             m_GeneratorPlaced = false;
-            int docks = 0;
-            for (int k = 0; k < 2 && docks + 2 <= ChargingDocksWanted; k++)
-                if (Anchor(room, Option.DockPair, 1, false, 0.8f)) docks += 2;
-                else break;
-            while (docks < ChargingDocksWanted && Anchor(room, Option.Dock, 1, false, 0.8f)) docks++;
+            int docks = 0, wanted = Mathf.Clamp(Mathf.FloorToInt(room.Area / AreaPerDock), FewestDocks, MostDocks);
+            while (docks + 2 <= wanted && Anchor(room, Option.DockPair, 1, false, 0.8f)) docks += 2;
+            while (docks < wanted && Anchor(room, Option.Dock, 1, false, 0.8f)) docks++;
             if (!(room.Area >= 24f && AnchorFree(room))) Anchor(room, Option.Generator, 1, false, 0.8f);
             m_GeneratorPlaced = true;
             Anchor(room, Option.Remnant, 1, false, 0.8f);
@@ -429,6 +461,21 @@ namespace Stealth.Level
         /// <summary>The room's own free-standing group in the middle (no option against a wall tried).</summary>
         bool AnchorFree(PlanRoom room) => Anchor(room, 0, 0, true);
 
+        /// <summary>The room's free-standing group without its extras (<see cref="Island"/>): the second try where the whole group does not fit.</summary>
+        bool m_BareIsland;
+
+        /// <summary>Between the middles of the autopsy suite's tables, side by side: a table's 0.8 m and a walk of 1.3 m (the lamps over them, 2.04 m across, clear each other).</summary>
+        const float MorgueTableStep = 2.1f;
+
+        /// <summary>The suite's lamps from the ceiling, one over each of its autopsy tables (nothing to walk into, as in a theatre).</summary>
+        void LampsOverTables(PlanRoom room)
+        {
+            int count = m_L.Props.Count;
+            for (int i = 0; i < count; i++)
+                if (m_L.Props[i].Kind is PropKind.AutopsyTable or PropKind.AutopsyTableCovered && m_P.RoomAt(m_L.Props[i].Position + Vector3.up * 0.3f) == room)
+                    Put(room, PropKind.SurgicalLights, m_L.Props[i].Position, m_L.Props[i].RotationY);
+        }
+
         /// <summary>
         /// The first of <paramref name="count"/> options of <see cref="AnchorGroup"/> from <paramref name="first"/> (an <see cref="Option"/>)
         /// that fits along a wall (or, when <paramref name="free"/>, in the middle).
@@ -506,7 +553,7 @@ namespace Stealth.Level
                 case (RoomType.ChargingStation, Option.Generator): return Single(PropKind.Generator, 1.9f);
                 case (RoomType.ChargingStation, Option.Remnant):
                 {
-                    var k = ChargingRooms.Remnant(m_L.ChargingFrom);
+                    var k = ChargingRooms.Remnant(m_L.ChargingFrom.TryGetValue(room.Id, out var from) ? from : RoomType.Office);
                     var r = FootprintOf(k);
                     b.Add(k, f.P(0f, BackOf(k) + 0.15f), f.Face + (Chance(0.5) ? 14f : -14f));
                     return r.width + 0.5f;
@@ -630,6 +677,10 @@ namespace Stealth.Level
                 case (RoomType.Lobby, Option.Seats): return Row(f, b, PropKind.WaitingSeats, 2, 2.5f);
                 case (RoomType.Lobby, Option.Seats + 1): return Single(PropKind.WaitingSeats, 2.5f);
                 case (RoomType.Lobby, Option.Mailboxes): { b.Add(PropKind.Mailboxes, f.P(0, BackOf(PropKind.Mailboxes)), f.Face, solid: false); return 1.25f; } // on the wall
+                case (RoomType.Morgue, Option.Biggest): return Single(PropKind.MorgueCooler, FootprintOf(PropKind.MorgueCooler).width + 0.05f); // (three by three drawers)
+                case (RoomType.Morgue, Option.Smaller): return Single(PropKind.MorgueCoolerSmall, FootprintOf(PropKind.MorgueCoolerSmall).width + 0.05f);
+                case (RoomType.Morgue, Option.Smallest): return Single(PropKind.AutopsyTable, FootprintOf(PropKind.AutopsyTable).width + 0.6f); // (its head to the wall, the drain end out)
+                case (RoomType.Morgue, Option.MorgueCounter): return Single(PropKind.MorgueCounter, FootprintOf(PropKind.MorgueCounter).width + 0.05f);
                 case (RoomType.Ward, Option.Biggest):
                 case (RoomType.Ward, Option.Smaller):
                 {
@@ -678,6 +729,10 @@ namespace Stealth.Level
                 case (RoomType.Infirmary, Option.Biggest): { float w = Along(PropKind.HospitalBed); b.Item(f.P(0, 0.5f, 0.66f)); return w; }
                 case (RoomType.Infirmary, Option.Smaller): { Single(PropKind.MedicineCabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.MedicineCabinet), 1.65f)); return 0.95f; }
                 case (RoomType.Infirmary, Option.Smallest): return Out(PropKind.PrivacyScreen, 0.3f, 1.65f);
+                case (RoomType.Lounge, Option.StaffDesk):
+                    b.Add(PropKind.Desk, f.P(0, 0.4f + WallGap), f.Face);
+                    b.Add(PropKind.Chair, f.P(0, 1.2f), f.Back);
+                    return 1.65f;
                 // the signature pieces (Signature): compact, against a wall
                 case (RoomType.Office, Option.Signature):
                 case (RoomType.Office, Option.Signature + 1):
@@ -1084,6 +1139,32 @@ namespace Stealth.Level
                     b.Add(PropKind.AnesthesiaMachine, f.P(-2.0f, 0), f.AlongU); // (its drawers open towards the table: room for them before it)
                     b.Add(PropKind.InstrumentTable, f.P(0.3f, 1.5f), f.Back);
                     b.Add(PropKind.VitalsMonitor, f.P(-1.6f, 1.0f), f.Back);
+                    break;
+                case RoomType.Morgue:
+                    if (m_BareIsland) { b.Add(PropKind.AutopsyTable, f.P(0, 0), f.AlongU); break; }
+                    switch (m_Morgue)
+                    {
+                        case MorgueLayout.Suite: // the tables side by side, lengthwise, a walk between them; some under a sheet
+                        {
+                            float half = (m_MorgueTables - 1) / 2f;
+                            for (int i = 0; i < m_MorgueTables; i++)
+                                b.Add(i == 1 || (i == 0 && roll < 0.35) ? PropKind.AutopsyTableCovered : PropKind.AutopsyTable, f.P(0, (i - half) * MorgueTableStep), f.AlongU);
+                            if (m_MorgueTables == 1) b.Add(PropKind.InstrumentTable, f.P(0.3f, 1.0f), f.Back); // (a row: the tables alone, the walks between them)
+                            break;
+                        }
+                        case MorgueLayout.Cold: // a row of trolleys side by side: bagged, sheeted, empty
+                        {
+                            PropKind[] kinds = { PropKind.BodyTrolley, PropKind.BodyTrolleySheet, PropKind.BodyTrolleyEmpty };
+                            int n = m_MorgueTables, first = (int)(roll * 3) % 3;
+                            for (int i = 0; i < n; i++) b.Add(kinds[(first + i) % 3], f.P(0, (i - (n - 1) / 2f) * 0.95f), f.AlongU);
+                            break;
+                        }
+                        default: // the steel table (bare, or a body under a sheet), the instrument table, a sheeted trolley in a big room
+                            b.Add(roll < 0.5 ? PropKind.AutopsyTableCovered : PropKind.AutopsyTable, f.P(0, 0), f.AlongU);
+                            b.Add(PropKind.InstrumentTable, f.P(0.3f, 1.0f), f.Back);
+                            if (room.Area >= 36f && roll > 0.3) b.Add(PropKind.BodyTrolleySheet, f.P(0, -1.2f), f.AlongU);
+                            break;
+                    }
                     break;
                 case RoomType.Imaging: // a CT scanner where it fits, else the X-ray room's table and tube stand
                     if (room.Area >= 30f && roll < 0.6) b.Add(PropKind.CtScanner, f.P(0, 0), f.AlongU);

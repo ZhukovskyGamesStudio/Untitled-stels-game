@@ -315,6 +315,7 @@ namespace Stealth.UI
             Level.UseKind.CarHopper => ReticleIcon.Fuel,
             Level.UseKind.CarCargo => ReticleIcon.Hand,
             Level.UseKind.VaultConsole => ReticleIcon.Terminal,
+            Level.UseKind.Overload => ReticleIcon.Terminal, // (a charging room's overload terminal: used at a terminal like the others)
             Level.UseKind.Cage => ReticleIcon.Key,
             Level.UseKind.HandDryer => ReticleIcon.Hand,
             Level.UseKind.LightSwitch => ReticleIcon.Hand,
@@ -360,6 +361,13 @@ namespace Stealth.UI
             if (c.AtTerminal)
             {
                 // the cameras and the map: only the monitors, like a safe's dial — nothing on the screen (E or Esc stands up)
+                if (c.SittingKind == Level.TerminalKind.Overload)
+                {
+                    // the charging room's power dial: the wheel (or A/D) turns it, 10 % a step
+                    into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.leave")));
+                    into.Add(new Hint(Wheel, Loc.T("hint.power")));
+                    return into;
+                }
                 if (c.SittingKind != Level.TerminalKind.Hacking) return into;
                 into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.leave"))); // (a tap; Esc too)
                 into.Add(new Hint(Lmb, Rmb, Loc.T("hint.terminal.next_target")));

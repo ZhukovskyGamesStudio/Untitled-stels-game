@@ -93,6 +93,7 @@ namespace Stealth.Player
                 TerminalTarget = ReviveTarget == null && HackTarget == null && DoorTarget == null && SafeTarget == null && Cracking == null && StorageTarget == null
                     ? SecurityTerminal.Near(transform.position, Hands, SecurityTerminal.Reach, View) : null;
                 if (TerminalTarget != null && TerminalTarget.Kind == TerminalKind.Doors) TerminalTarget = null; // nothing to sit at: hold E to open the door
+                if (TerminalTarget != null && TerminalTarget.Off) TerminalTarget = null; // (an overload terminal burnt out: dead)
                 if (TerminalTarget == null || CursorMode || !Controls.Pressed(GameAction.Interact)) return;
                 StartTerminal(TerminalTarget);
                 TerminalKeySound();
@@ -109,6 +110,14 @@ namespace Stealth.Player
                 return;
             }
             SendTerminalState(t.Index, false);
+            if (t.Kind == TerminalKind.Overload)
+            {
+                TerminalView = null;
+                m_TerminalTargets.Clear();
+                if (t.Off) { StopTerminal(); return; } // (it died under our hands: a few seconds after its overflow)
+                TurnPowerDial(t);
+                return;
+            }
             if (t.Kind != TerminalKind.Hacking)
             {
                 // the cameras and the map: all on the monitors at once — nothing to flip through, nothing to steer
@@ -138,6 +147,26 @@ namespace Stealth.Player
             m_TerminalWaitRelease = true;
             m_TerminalPress = -1f; // this press was a hack, not a tap
             Link.SendRemoteHack(view, t.Index);
+        }
+
+        /// <summary>
+        /// Owner at a charging room's overload terminal: the wheel (or A/D, the mouse buttons) turns its power dial a step of
+        /// 10 % (<see cref="ChargePower"/>) — the dial moves at once here, the server sets the docks (and at the top, overflows).
+        /// </summary>
+        void TurnPowerDial(SecurityTerminal t)
+        {
+            if (t.Spent) return;
+            var mouse = Mouse.current;
+            float wheel = mouse != null ? mouse.scroll.ReadValue().y : 0f;
+            int step = 0;
+            if (Controls.Pressed(GameAction.Right) || (mouse != null && mouse.leftButton.wasPressedThisFrame) || wheel > 0f) step++;
+            if (Controls.Pressed(GameAction.Left) || (mouse != null && mouse.rightButton.wasPressedThisFrame) || wheel < 0f) step--;
+            if (step == 0) return;
+            int level = Mathf.Clamp(t.ShownLevel + step, 0, ChargePower.Steps);
+            if (level == t.ShownLevel) return;
+            t.PreviewLevel(level);
+            Link.SendUse(UseKind.Overload, ChargePower.Pack(t.Index, level));
+            TerminalKeySound();
         }
 
         /// <summary>Owner: sit down at a terminal (also a test hook: <paramref name="waitRelease"/> false = E already counts).</summary>

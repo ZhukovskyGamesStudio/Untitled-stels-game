@@ -320,7 +320,9 @@ namespace Stealth.Enemies
         {
             if (!Docked) { Investigate(position, true, now); return; }
             if (Recharging) return;
-            m_HuntUntil = now + m_Traits.AlarmHuntTime;
+            // woken on its dock it hunts as long as its battery lasts (one starved by a dialled-down dock barely gets up);
+            // already up, a new alarm tops it up as before
+            m_HuntUntil = now + m_Traits.AlarmHuntTime * (Shift == GuardShift.Resting ? Charge(now) : 1f);
             Shift = GuardShift.Hunting;
             if (State == RobotState.Chase || State == RobotState.Alerted) return;
             BeginInvestigation(position, true, now);
@@ -333,7 +335,28 @@ namespace Stealth.Enemies
         /// and fills on its dock; one without a dock never goes to charge — full.
         /// </summary>
         public float Charge(float now) => !Docked ? 1f
-            : BatteryRules.Charge(Shift, m_HuntUntil - now, m_Traits.AlarmHuntTime, now - m_RestSince, m_Traits.RechargeTime, m_RestFrom);
+            : BatteryRules.Charge(Shift, m_HuntUntil - now, m_Traits.AlarmHuntTime, now - m_RestSince, m_Traits.RechargeTime, m_RestFrom, m_ChargeRate);
+
+        float m_ChargeRate = 1f;
+
+        /// <summary>How fast its dock charges it now (a share of its speed: a charging room's power dial, 0 once the room burnt out).</summary>
+        public float ChargeRate => m_ChargeRate;
+
+        /// <summary>
+        /// Its dock's power changed (<see cref="Level.ChargePower.RateAt"/>): resting, it keeps what it has and fills on at the
+        /// new speed from now.
+        /// </summary>
+        public void SetChargeRate(float rate, float now)
+        {
+            rate = Mathf.Max(0f, rate);
+            if (Mathf.Approximately(rate, m_ChargeRate)) return;
+            if (Resting)
+            {
+                m_RestFrom = Charge(now);
+                m_RestSince = now;
+            }
+            m_ChargeRate = rate;
+        }
 
         void Rest(float now)
         {

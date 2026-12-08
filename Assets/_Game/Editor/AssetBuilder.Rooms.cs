@@ -215,6 +215,16 @@ namespace Stealth.EditorTools
             (PropKind.ClinicBench, "clinic_bench", "Ceiling", "Rack", "Metal", "PropScreen"),
             (PropKind.MedFridge, "med_fridge", "Ceiling", "Rack", "StairGlass", "PropScreen"), // (its Trim is the door's glass)
             (PropKind.MedWorkstation, "med_workstation", "Ceiling", "Rack", "Metal", "PropScreen"), // the hospital's computer: on wheels
+            // the morgue (Tools/Blender/hospital_morgue.py)
+            (PropKind.MorgueCooler, "morgue_cooler", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.MorgueCoolerSmall, "morgue_cooler_small", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.AutopsyTable, "autopsy_table", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.BodyTrolley, "body_trolley", "Metal", "Rubber", "Metal", "PropScreen"),
+            (PropKind.MorgueCounter, "morgue_counter", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.AutopsyTableCovered, "autopsy_table_covered", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.BodyTrolleySheet, "body_trolley_sheet", "Metal", "Rubber", "Metal", "PropScreen"),
+            (PropKind.BodyTrolleyEmpty, "body_trolley_empty", "Metal", "Rubber", "Metal", "PropScreen"),
+            (PropKind.XrayViewer, "xray_viewer", "Metal", "PropAccent", "Metal", "PropScreen"),
             // the apartment block (Tools/Blender/apartments.py)
             (PropKind.DoubleBed, "double_bed", "Wood", "Fabric", "Metal", "PropScreen"),
             (PropKind.Wardrobe, "wardrobe", "Wood", "Metal", "Metal", "PropScreen"),
@@ -236,7 +246,7 @@ namespace Stealth.EditorTools
         /// <summary>Kinds hung on a wall or standing on a counter: no collider (nothing walks into them, nothing stands on them).</summary>
         static readonly HashSet<PropKind> NoCollider = new() { PropKind.Microwave, PropKind.HandDryer, PropKind.AcousticPanel, PropKind.DartBoard, PropKind.AreaRug,
             PropKind.BayLines, PropKind.HoseReel, PropKind.BedHeadwall, PropKind.BedCurtain, PropKind.SurgicalLights, PropKind.HandSanitizer,
-            PropKind.HallHooks, PropKind.Mailboxes };
+            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer };
 
 
         /// <summary>
@@ -283,7 +293,7 @@ namespace Stealth.EditorTools
                     if (kind == PropKind.HandDryer) DressDryer(go);
                     if (Furnisher.Opens.Contains(kind)) Opening(go, kind); // (one list of what opens: the furnisher's — two lists had drifted apart)
                     if (EmptyInside.Contains(kind)) go.GetComponent<Stealth.Items.Storage>().NoLoot = true;
-                    if (kind == PropKind.ChargingDock) go.AddComponent<Stealth.Level.ChargingDock>(); // its glow pulses while a robot charges
+                    if (kind == PropKind.ChargingDock) go.AddComponent<Stealth.Level.ChargingDock>().FirePrefab = BuildElectricFire(); // its glow pulses while a robot charges; it burns after an overflow
                     if (kind == PropKind.TallBookcase) ShelfFiller(BookSpots(Strip(Strip(go, "Accent"), "Trim"))); // grey books on the boards, a real one standing among them now and then
                     if (kind == PropKind.LowShelf) CubeThings(go);
                     if (kind == PropKind.WallClock) ClockHands(go);

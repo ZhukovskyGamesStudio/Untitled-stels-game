@@ -24,7 +24,7 @@ namespace Stealth.Tests
             foreach (var l in TestHouses.Corpus(27))
                 foreach (var r in l.RobotSpawns)
                     if (r.Kind == RobotKind.Spider)
-                        Assert.AreNotEqual(l.ChargingRoom, l.Plan.RoomAt(r.Position + Vector3.up * 0.3f)?.Id ?? -1, $"seed {l.Seed}: a spider in the charging room");
+                        Assert.IsFalse(l.IsChargingRoom(l.Plan.RoomAt(r.Position + Vector3.up * 0.3f)?.Id ?? -1), $"seed {l.Seed}: a spider in a charging room");
         }
 
         [Test]
@@ -32,12 +32,15 @@ namespace Stealth.Tests
         {
             foreach (var l in Houses())
             {
-                Assert.GreaterOrEqual(l.ChargingRoom, 0, $"seed {l.Seed}: no charging room");
-                var room = l.Plan.Rooms[l.ChargingRoom];
-                Assert.AreEqual(RoomType.ChargingStation, room.Type);
-                Assert.Greater(ChargingRooms.Preference(l.ChargingFrom), 0f, $"seed {l.Seed}: taken from a {l.ChargingFrom}");
-                var kinds = l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == room.Id).Select(p => p.Kind).ToList();
-                Assert.Contains(PropKind.ChargingDock, kinds, $"seed {l.Seed}: no dock");
+                Assert.Greater(l.ChargingRooms.Count, 0, $"seed {l.Seed}: no charging room");
+                foreach (int id in l.ChargingRooms)
+                {
+                    var room = l.Plan.Rooms[id];
+                    Assert.AreEqual(RoomType.ChargingStation, room.Type);
+                    Assert.Greater(ChargingRooms.Preference(l.ChargingFrom[id]), 0f, $"seed {l.Seed}: taken from a {l.ChargingFrom[id]}");
+                    var kinds = l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == room.Id).Select(p => p.Kind).ToList();
+                    Assert.Contains(PropKind.ChargingDock, kinds, $"seed {l.Seed}: no dock in room {id}");
+                }
                 int guards = l.RobotSpawns.Count(r => r.Kind == RobotKind.Guard);
                 Assert.GreaterOrEqual(l.ChargingDocks.Count, guards, $"seed {l.Seed}: a resting spot for every guard");
                 // no two guards on one spot
@@ -58,9 +61,98 @@ namespace Stealth.Tests
                 foreach (var g in guards)
                 {
                     Assert.IsTrue(g.Docked, $"seed {l.Seed}: a guard on patrol");
-                    Assert.AreEqual(l.ChargingRoom, l.Plan.RoomAt(g.Position + Vector3.up * 0.3f)?.Id, $"seed {l.Seed}: a guard rests outside the charging room");
+                    Assert.IsTrue(l.IsChargingRoom(l.Plan.RoomAt(g.Position + Vector3.up * 0.3f)?.Id ?? -1), $"seed {l.Seed}: a guard rests outside the charging rooms");
                 }
             }
+        }
+
+        static bool BigCore(LevelLayout l) => l.PlanKind is not (HouseKind.Garage or HouseKind.Apartments);
+
+        [Test]
+        public void ChargingRoomsAreBigOnesInTheWorkshopAndTheCore()
+        {
+            var s = new ChargingSettings();
+            int both = 0, houses = 0;
+            foreach (var l in Houses())
+            {
+                houses++;
+                int yellow = 0, red = 0;
+                foreach (int id in l.ChargingRooms)
+                {
+                    var zone = l.ZoneOf(id);
+                    Assert.That(zone, Is.EqualTo(DangerZone.Yellow).Or.EqualTo(DangerZone.Red), $"seed {l.Seed}: charging room {id} in the {zone} zone");
+                    if (zone == DangerZone.Red) red++; else yellow++;
+                    var r = l.Plan.Rooms[id];
+                    Assert.GreaterOrEqual(r.Area, s.MinArea, $"seed {l.Seed}: charging room {id} is too small for many docks");
+                    Assert.AreNotEqual(l.PrisonRoom, id, $"seed {l.Seed}: the prison has its own room");
+                }
+                Assert.LessOrEqual(yellow, s.YellowRooms, $"seed {l.Seed}");
+                Assert.LessOrEqual(red, s.RedRooms, $"seed {l.Seed}");
+                // (a garage's core is its paint booth, an apartment block's a flat or two: no room there for many docks)
+                if (!BigCore(l)) { houses--; continue; }
+                if (yellow > 0 && red > 0) both++;
+            }
+            Assert.GreaterOrEqual(both, houses * 0.6f, $"a charging room in both zones in {both} of {houses} houses");
+        }
+
+        [Test]
+        public void TheCoresRobotsRestOnlyInTheCoresChargingRoom()
+        {
+            int sleepers = 0;
+            foreach (var l in Houses())
+                foreach (var r in l.RobotSpawns.Where(r => r.Docked))
+                {
+                    int room = l.Plan.RoomAt(r.Position + Vector3.up * 0.3f)?.Id ?? -1;
+                    Assert.IsTrue(l.IsChargingRoom(room), $"seed {l.Seed}: a {r.Kind} rests outside the charging rooms");
+                    Assert.IsTrue(ChargingRooms.MayCharge(RobotRoster.ZoneOf(r.Kind), l.ZoneOf(room)),
+                        $"seed {l.Seed}: a core {r.Kind} rests in a {l.ZoneOf(room)} charging room");
+                    if (r.Kind != RobotKind.Guard) sleepers++;
+                }
+            Assert.Greater(sleepers, 0, "some of the core's robots rest on its docks");
+        }
+
+        [Test]
+        public void EveryChargingRoomHasItsOverloadTerminalInTheCore()
+        {
+            int rooms = 0, wired = 0;
+            foreach (var l in Houses())
+            {
+                foreach (var (prop, kind) in l.Terminals.Where(t => t.kind == TerminalKind.Overload))
+                {
+                    Assert.IsTrue(l.OverloadRooms.TryGetValue(prop, out int room), $"seed {l.Seed}: overload terminal {prop} burns no room");
+                    Assert.IsTrue(l.IsChargingRoom(room), $"seed {l.Seed}");
+                    Assert.AreEqual(DangerZone.Red, l.ZoneAt(l.Props[prop].Position), $"seed {l.Seed}: an overload terminal outside the core");
+                    Assert.AreEqual(PropKind.Terminal, l.Props[prop].Kind);
+                }
+                if (!BigCore(l)) continue; // (a garage's or an apartment block's core may hold no spot for a stand)
+                rooms += l.ChargingRooms.Count;
+                wired += l.ChargingRooms.Count(c => l.OverloadRooms.ContainsValue(c));
+                Assert.AreEqual(l.OverloadRooms.Count, l.OverloadRooms.Values.Distinct().Count(), $"seed {l.Seed}: one terminal per room");
+            }
+            Assert.GreaterOrEqual(wired, rooms * 0.8f, $"{wired} of {rooms} charging rooms have an overload terminal");
+        }
+
+        [Test]
+        public void TheCoresRobotsChargeOnlyInTheCore()
+        {
+            Assert.IsTrue(ChargingRooms.MayCharge(DangerZone.Yellow, DangerZone.Yellow));
+            Assert.IsTrue(ChargingRooms.MayCharge(DangerZone.Yellow, DangerZone.Red));
+            Assert.IsTrue(ChargingRooms.MayCharge(DangerZone.Red, DangerZone.Red));
+            Assert.IsFalse(ChargingRooms.MayCharge(DangerZone.Red, DangerZone.Yellow));
+        }
+
+        [Test]
+        public void TheOverloadBurnsOnlyRobotsRestingOnThatRoomsDocks()
+        {
+            var l = Houses().First(h => h.ChargingRooms.Count > 0 && h.ChargingDocks.Count > 0);
+            var dock = l.ChargingDocks[0].position;
+            int room = l.RoomOfDock(l.ChargingDocks[0]);
+            Assert.IsTrue(l.IsChargingRoom(room));
+            Assert.IsTrue(ChargingRooms.Burns(l, room, true, dock), "resting on its dock");
+            Assert.IsFalse(ChargingRooms.Burns(l, room, false, dock), "awake (walking through, hunting)");
+            int other = l.Plan.Rooms.First(r => r.Id != room).Id;
+            Assert.IsFalse(ChargingRooms.Burns(l, other, true, dock), "another room's overload");
+            Assert.IsFalse(ChargingRooms.Burns(l, -1, true, dock));
         }
 
         [Test]

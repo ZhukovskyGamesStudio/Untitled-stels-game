@@ -186,7 +186,7 @@ namespace Stealth.Tests
                     if (l.ZoneOf(r.Id) != DangerZone.Dead) { Assert.IsFalse(l.IsFlooded(r.Id), $"seed {l.Seed}: only a dead room is flooded"); continue; }
                     any = true;
                     Assert.IsFalse(RoomTraits.Circulation(r.Type), $"seed {l.Seed}: a corridor is never dead");
-                    Assert.IsTrue(r.Id != l.EntryRoom && r.Id != l.ExitRoom && r.Id != l.VaultRoom && r.Id != l.StorageRoom && r.Id != l.ChargingRoom,
+                    Assert.IsTrue(r.Id != l.EntryRoom && r.Id != l.ExitRoom && r.Id != l.VaultRoom && r.Id != l.StorageRoom && !l.IsChargingRoom(r.Id),
                         $"seed {l.Seed}: room {r.Id} ({r.Type}) is needed, it cannot be dead");
                     if (l.IsFlooded(r.Id)) Assert.AreEqual(0, r.Floor, $"seed {l.Seed}: water stands on the ground floor");
                 }

@@ -15,6 +15,7 @@ hint.drawer.close,закрыть ящик,close drawer
 hint.locker.open,открыть дверцу,open the door
 hint.locker.close,закрыть дверцу,close the door
 hint.terminal,терминал,terminal
+hint.power,мощность зарядки,charging power
 hint.take,взять,take
 hint.copy_name,скопировать название,copy the name
 hint.hatch.out,вылезти,climb out

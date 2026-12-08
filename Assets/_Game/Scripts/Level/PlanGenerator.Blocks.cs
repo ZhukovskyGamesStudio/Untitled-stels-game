@@ -2073,6 +2073,17 @@ namespace Stealth.Level
             if (f == 0)
             {
                 if (storage) Take(RoomType.Storage, 1, r => Size(r, 12f, 40f) + (Square(r) ? 0f : float.MinValue) - Facade(c, r) * 2f + (r.Piece == Piece.ClusterRoom ? 4f : 0f) + (float)rng.NextDouble());
+                // the morgue first (before the X-ray rooms take the big rooms): one door off a corridor, away from the stairs
+                // and the public (no windows: LevelBuilder.WindowCuts); a big room, 40–110 m² and the bigger the better up to
+                // ~75 (two banks of fridges, a row of tables with a walk round each, counters: MorgueLayoutOf), 5 m across at
+                // least; where the floor has no such room, the biggest of 28–64 m² (the fridges and one table)
+                bool morgue = false;
+                Take(RoomType.Morgue, 1, r => Size(r, 40f, 110f) + Door(r) + (Thin(r) < 10 ? float.MinValue : 0f) - Facade(c, r) * 2f
+                    + Mathf.Min(AreaOf(r), 75f) * 0.3f + Mathf.Min(Near(core, r), 20f) * 0.3f); // (no roll: the floor's stream stays as it was)
+                foreach (var r in rooms) morgue |= r.Typed && r.Type == RoomType.Morgue;
+                if (!morgue)
+                    Take(RoomType.Morgue, 1, r => Size(r, 28f, 64f) + Door(r) + (Thin(r) < 10 ? float.MinValue : 0f) - Facade(c, r) * 2f
+                        + Mathf.Min(AreaOf(r), 48f) * 0.25f + Mathf.Min(Near(core, r), 20f) * 0.3f);
                 Take(RoomType.Imaging, 2 + rng.Next(2), r => Size(r, 22f, 70f) + Door(r) + (Thin(r) < 9 || !Square(r) ? float.MinValue : Thin(r) < 13 ? -50f : 0f) - Facade(c, r) + AreaOf(r) * 0.2f);
                 Take(RoomType.LockerRoom, 1, r => Size(r, 14f, 45f) - Facade(c, r));
                 Take(RoomType.Lab, 1, r => Size(r, 16f, 60f) + (float)rng.NextDouble());

@@ -530,6 +530,31 @@ namespace Stealth.Level
                     if (roll < 75) { Single(PropKind.Cabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
                     if (roll < 88) return Single(PropKind.LinenCart, 0.75f);
                     return Hung(PropKind.HandSanitizer, 0.3f);
+                case RoomType.Morgue:
+                    // by what the morgue is (MorgueLayoutOf): the suite's counters and sinks, the cold room's parked trolleys,
+                    // the old morgue's light box; the steel cabinet, the cart and the dispenser in any
+                    switch (MorgueLayoutOf(m_L.Seed, room.Id))
+                    {
+                        case MorgueLayout.Suite:
+                            if (roll < 30) return Single(PropKind.MorgueCounter, FootprintOf(PropKind.MorgueCounter).width + 0.05f);
+                            if (roll < 45) return Single(PropKind.ScrubSink, 1.6f);
+                            if (roll < 58) return Along(PropKind.BodyTrolleyEmpty);
+                            break;
+                        case MorgueLayout.Cold:
+                            if (roll < 22) return Along(PropKind.BodyTrolley);
+                            if (roll < 40) return Along(PropKind.BodyTrolleySheet);
+                            if (roll < 55) return Single(PropKind.MorgueCounter, FootprintOf(PropKind.MorgueCounter).width + 0.05f);
+                            break;
+                        default:
+                            if (roll < 20) return Hung(PropKind.XrayViewer, FootprintOf(PropKind.XrayViewer).width + 0.1f);
+                            if (roll < 38) return Single(PropKind.MorgueCounter, FootprintOf(PropKind.MorgueCounter).width + 0.05f);
+                            if (roll < 50) return Along(PropKind.BodyTrolleySheet);
+                            if (roll < 60) return Single(PropKind.ScrubSink, 1.6f);
+                            break;
+                    }
+                    if (roll < 75) { Single(PropKind.Cabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
+                    if (roll < 88) { Single(PropKind.MedicationCart, 1.05f); b.Item(f.P(0, BackOf(PropKind.MedicationCart), 1.06f)); return 1.05f; }
+                    return Hung(PropKind.HandSanitizer, 0.3f);
                 case RoomType.Imaging:
                     // (the operator's computer: one, on wheels — three office desks with PCs stood here)
                     if (roll < 22) return Single(PropKind.MedWorkstation, 0.85f);

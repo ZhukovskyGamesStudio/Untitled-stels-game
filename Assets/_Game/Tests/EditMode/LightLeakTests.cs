@@ -154,7 +154,7 @@ namespace Stealth.Tests
         [Test]
         public void MaterialsEitherTakeLightOrReallyGlow()
         {
-            var unlitAllowed = new HashSet<string> { "Laser", "LaserSheet", "LaserCore", "LaserGlow", "LampGlow", "Radio", "Stomp", "Window", "Tracer" };
+            var unlitAllowed = new HashSet<string> { "Laser", "LaserSheet", "LaserCore", "LaserGlow", "LampGlow", "Radio", "Stomp", "Window", "Tracer", "FireFlame", "FireSpark" }; // (fire: additive, HDR — it blooms)
             foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Game/Art/Materials" }))
             {
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));

@@ -3,7 +3,7 @@ namespace Stealth
     /// <summary>What a key of the house's replicated state (<see cref="IWorldState.IsOpened"/>) is about.</summary>
     public enum OpenKind : byte
     {
-        Door = 1, Safe, Terminal, Storage, Crate, Med, Dryer, Console, Cage, Escape, HackSlot, Lights, Shaft, Vent, Crawl, Gate, Stage, Ajar, Hole, DoorSwung, Wall, Showroom, Zoo, Padlock, Stall,
+        Door = 1, Safe, Terminal, Storage, Crate, Med, Dryer, Console, Cage, Escape, HackSlot, Lights, Shaft, Vent, Crawl, Gate, Stage, Ajar, Hole, DoorSwung, Wall, Showroom, Zoo, Padlock, Stall, Overload, Power,
     }
 
     /// <summary>The stages of a house's main job kept with the opened things (<see cref="OpenKind.Stage"/>).</summary>
@@ -84,5 +84,9 @@ namespace Stealth
         public static int Zoo(int visit) => Of(OpenKind.Zoo, visit);
         /// <summary>The stall in the sewer under house <paramref name="depth"/> made its one deal.</summary>
         public static int Stall(int depth) => Of(OpenKind.Stall, depth);
+        /// <summary>A charging room's overload terminal has burnt its docks (once).</summary>
+        public static int Overload(int terminal) => Of(OpenKind.Overload, terminal);
+        /// <summary>An overload terminal's power dial set to <paramref name="level"/> (<see cref="Level.ChargePower"/>; none: 100 %).</summary>
+        public static int Power(int terminal, int level) => Of(OpenKind.Power, terminal * 32 + level);
     }
 }

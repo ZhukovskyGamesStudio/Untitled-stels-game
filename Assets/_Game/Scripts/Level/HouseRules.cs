@@ -136,7 +136,7 @@ namespace Stealth.Level
 
         public override DoorKind InnerDoor(LevelLayout l, Doorway d, PlanRoom a, PlanRoom b)
         {
-            if (Either(a, b, t => t is RoomType.Operating)) return DoorKind.ClinicSwing;
+            if (Either(a, b, t => t is RoomType.Operating or RoomType.Morgue)) return DoorKind.ClinicSwing; // (swing doors: a trolley goes through)
             if (DoorRules.Circulation(a.Type) && DoorRules.Circulation(b.Type)) return DoorKind.ClinicSwing; // the corridor's dividing doors
             if (Either(a, b, t => t is RoomType.Storage)) return DoorKind.Steel;
             return DoorKind.Clinic;

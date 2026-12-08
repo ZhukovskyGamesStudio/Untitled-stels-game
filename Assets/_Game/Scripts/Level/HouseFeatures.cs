@@ -768,33 +768,42 @@ namespace Stealth.Level
             // the hospital's medical table belongs where patients are treated (it stood in a staff lounge, in a sofa's
             // place): whole, in the place of a piece at a wall of a treatment or consulting room, where one has the room
             if (kind == PropKind.MedTable && PlaceWhole(l, kind, need, rng, AtWindow, TreatmentOver, r => Treatment(l, r))) return;
-            // big enough first, then a tall one with its back to a wall: big at a wall, big free, small at a wall, small free
+            // big enough first, then a tall one with its back to a wall: big at a wall, a tall one whole in the place of any
+            // piece at a wall (the rooms whose consoles it took became charging rooms), big free, small at a wall, small free
+            bool tallOne = Furnisher.Tall.Contains(kind);
+            if (Take(MinPointScale, true) || tallOne && PlaceWhole(l, kind, need, rng, AtWindow)) return;
             foreach (float least in new[] { MinPointScale, 0f })
             foreach (bool wall in new[] { true, false })
-            foreach (float away in new[] { 6f, 2.5f })
-            // pieces that stand alone first: a table gives its place too, but its chairs stay around whatever replaces it
-            foreach (var wanted in new[] { PropKind.PingPongTable, PropKind.PoolTable, PropKind.SectionalSofa, PropKind.AirHockey, PropKind.ReceptionDesk,
-                         PropKind.Sofa, PropKind.StudioCouch, PropKind.Daybed, PropKind.BenchIsland, PropKind.MeetingTable, PropKind.ConferenceTable,
-                         PropKind.Shelf, PropKind.MetalShelving,
-                         PropKind.PokerTable, PropKind.ReadingTable, PropKind.DiningTable, PropKind.ConsoleDesk, PropKind.SupervisorDesk, PropKind.LabBench,
-                         PropKind.RobotTable, PropKind.WorkTable, PropKind.BarCounter, PropKind.MixingDesk, PropKind.Foosball, PropKind.Credenza,
-                         PropKind.AvCredenza, PropKind.HallBench, PropKind.DoctorDesk, PropKind.TireRack, PropKind.PaintRack })
+                if ((least > 0f && wall) == false && Take(least, wall)) return;
+
+            bool Take(float least, bool wall)
             {
-                var options = new List<int>();
-                for (int i = 0; i < l.Props.Count; i++)
-                    if (l.Props[i].Kind == wanted && !l.IsClimbPiece(l.Props[i].Position) && (l.Props[i].Position - l.HatchPosition).magnitude > away
-                        && (!Furnisher.Tall.Contains(kind) || !AtWindow(l.Props[i].Position) && (!wall || AtAWall(l, l.Props[i], Furnisher.FootprintOf(wanted))))) options.Add(i);
-                var room = Furnisher.FootprintOf(wanted);
-                if (options.Count == 0 || Mathf.Min(1f, room.width / need.width, room.height / need.height) < least) continue;
-                int pick = options[rng.Next(options.Count)];
-                var p = l.Props[pick];
-                var have = Furnisher.FootprintOf(wanted);
-                p.Kind = kind;
-                p.Scale = Mathf.Min(1f, have.width / need.width, have.height / need.height);
-                p.Position += Quaternion.Euler(0f, p.RotationY, 0f) * new Vector3(have.center.x - need.center.x * p.Scale, 0f, have.center.y - need.center.y * p.Scale);
-                l.Props[pick] = p;
-                l.PointOfInterest = pick;
-                return;
+                foreach (float away in new[] { 6f, 2.5f })
+                // pieces that stand alone first: a table gives its place too, but its chairs stay around whatever replaces it
+                foreach (var wanted in new[] { PropKind.PingPongTable, PropKind.PoolTable, PropKind.SectionalSofa, PropKind.AirHockey, PropKind.ReceptionDesk,
+                             PropKind.Sofa, PropKind.StudioCouch, PropKind.Daybed, PropKind.BenchIsland, PropKind.MeetingTable, PropKind.ConferenceTable,
+                             PropKind.Shelf, PropKind.MetalShelving,
+                             PropKind.PokerTable, PropKind.ReadingTable, PropKind.DiningTable, PropKind.ConsoleDesk, PropKind.SupervisorDesk, PropKind.LabBench,
+                             PropKind.RobotTable, PropKind.WorkTable, PropKind.BarCounter, PropKind.MixingDesk, PropKind.Foosball, PropKind.Credenza,
+                             PropKind.AvCredenza, PropKind.HallBench, PropKind.DoctorDesk, PropKind.TireRack, PropKind.PaintRack })
+                {
+                    var options = new List<int>();
+                    for (int i = 0; i < l.Props.Count; i++)
+                        if (l.Props[i].Kind == wanted && !l.IsClimbPiece(l.Props[i].Position) && (l.Props[i].Position - l.HatchPosition).magnitude > away
+                            && (!Furnisher.Tall.Contains(kind) || !AtWindow(l.Props[i].Position) && (!wall || AtAWall(l, l.Props[i], Furnisher.FootprintOf(wanted))))) options.Add(i);
+                    var room = Furnisher.FootprintOf(wanted);
+                    if (options.Count == 0 || Mathf.Min(1f, room.width / need.width, room.height / need.height) < least) continue;
+                    int pick = options[rng.Next(options.Count)];
+                    var p = l.Props[pick];
+                    var have = Furnisher.FootprintOf(wanted);
+                    p.Kind = kind;
+                    p.Scale = Mathf.Min(1f, have.width / need.width, have.height / need.height);
+                    p.Position += Quaternion.Euler(0f, p.RotationY, 0f) * new Vector3(have.center.x - need.center.x * p.Scale, 0f, have.center.y - need.center.y * p.Scale);
+                    l.Props[pick] = p;
+                    l.PointOfInterest = pick;
+                    return true;
+                }
+                return false;
             }
         }
 
