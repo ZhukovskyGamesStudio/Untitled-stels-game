@@ -19,11 +19,12 @@ namespace Stealth.Enemies
         /// The charge of a docked robot, 0..1: on its dock it fills from <paramref name="fromShare"/> in
         /// <paramref name="chargeTime"/> seconds a full bar (<paramref name="shiftTime"/>: since it sat down); woken, it runs
         /// down to nothing by the moment it turns home (<paramref name="left"/> of <paramref name="huntTime"/> seconds —
-        /// every new alarm tops it up); walking home it is empty.
+        /// every new alarm tops it up); walking home it is empty. Its dock charges at <paramref name="rate"/> of its speed (a
+        /// charging room's power dial: 0 — it does not fill at all, 2 — twice as fast).
         /// </summary>
-        public static float Charge(GuardShift shift, float left, float huntTime, float shiftTime, float chargeTime, float fromShare = 0f) => shift switch
+        public static float Charge(GuardShift shift, float left, float huntTime, float shiftTime, float chargeTime, float fromShare = 0f, float rate = 1f) => shift switch
         {
-            GuardShift.Resting => Mathf.Clamp01(fromShare + (chargeTime > 0f ? shiftTime / chargeTime : 1f)),
+            GuardShift.Resting => Mathf.Clamp01(fromShare + (rate <= 0f ? 0f : chargeTime > 0f ? shiftTime * rate / chargeTime : 1f)),
             GuardShift.Hunting => huntTime > 0f ? Mathf.Clamp01(left / huntTime) : 0f,
             _ => 0f,
         };

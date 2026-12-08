@@ -205,6 +205,8 @@ namespace Stealth.Enemies
         public bool Docked => m_Brain != null && m_Brain.Docked;
         /// <summary>Resting on its dock right now.</summary>
         public bool Resting => m_Brain != null && m_Brain.Resting;
+        /// <summary>Where its charging dock puts it (meaningful while <see cref="Docked"/>).</summary>
+        public Vector3 DockSpot => m_Brain != null ? m_Brain.DockSpot : transform.position;
 
         // ------------------------------------------------------------------ update
 
@@ -229,10 +231,21 @@ namespace Stealth.Enemies
             }
         }
 
+        float m_NextRateLook;
+
+        /// <summary>Server, twice a second: how fast its dock charges now (its charging room's power dial: <see cref="ChargePower.RateAt"/>).</summary>
+        void UpdateChargeRateServer(float now)
+        {
+            if (now < m_NextRateLook || !m_Brain.Docked) return;
+            m_NextRateLook = now + 0.5f;
+            m_Brain.SetChargeRate(ChargePower.RateAt(ActiveLevel.Layout, m_Brain.DockSpot, World.IsOpened), now);
+        }
+
         void Update()
         {
             ShowAttack();
             if (!IsServer || m_Brain == null || !m_Agent.isOnNavMesh) return;
+            UpdateChargeRateServer(Time.time); // (even hacked or frozen: its battery follows the dial all along)
             if (DevFlags.FreezeRobots || UpdateHackServer() || !GameManager.IsPlaying)
             {
                 m_Agent.isStopped = true;

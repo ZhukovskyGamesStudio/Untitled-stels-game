@@ -32,6 +32,9 @@ namespace Stealth.Tests
             foreach (var l in TestHouses.Sample)
             {
                 if (!l.Rooms.Any(r => r.Type == RoomType.ControlRoom)) continue;
+                // (a control room outside the zones the robot terminals may stand in keeps no console: DangerZones, SecuritySettings)
+                var security = new SecuritySettings();
+                if (!DangerZones.In(security.HackTerminalZones, l.ZoneOf(l.Rooms.First(r => r.Type == RoomType.ControlRoom).Id))) continue;
                 houses++;
                 var robots = l.Terminals.Where(t => t.kind is TerminalKind.Hacking or TerminalKind.Cameras).ToList();
                 if (robots.Count > 0 && robots.All(t => l.Plan.RoomAt(l.Props[t.prop].Position + Vector3.up * 0.3f)?.Type == RoomType.ControlRoom)) inRoom++;
@@ -48,6 +51,29 @@ namespace Stealth.Tests
             }
             Assert.Greater(houses, 0, "houses have a control room");
             Assert.GreaterOrEqual(inRoom, houses * 3 / 4, $"the consoles are in the control room ({inRoom} of {houses}):{why}");
+        }
+
+        [Test]
+        public void TerminalsStandInTheirZones()
+        {
+            // each kind only where SecuritySettings lets it (the workshop by default) — on a desk, else a kiosk there; anywhere
+            // only when no such place is left: never in a hospital (workshop everywhere), now and then in a small garage
+            var security = new SecuritySettings();
+            int all = 0, home = 0;
+            var why = new System.Text.StringBuilder();
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 5, seed => 1 + seed % 4))
+                foreach (var (prop, kind) in l.Terminals)
+                    Assert.IsTrue(DangerZones.In(security.ZonesOf(kind), l.ZoneAt(l.Props[prop].Position)), $"hospital {l.Seed}: the {kind} terminal in {l.ZoneAt(l.Props[prop].Position)}");
+            foreach (var l in TestHouses.Sample)
+                foreach (var (prop, kind) in l.Terminals)
+                {
+                    all++;
+                    var zone = l.ZoneAt(l.Props[prop].Position);
+                    if (DangerZones.In(security.ZonesOf(kind), zone)) home++;
+                    else why.Append($" [seed {l.Seed} {l.Kind}: {kind} in {zone}]");
+                }
+            Assert.Greater(all, 0);
+            Assert.GreaterOrEqual(home, all * 4 / 5, $"terminals in their zones ({home} of {all}):{why}");
         }
 
         [Test]

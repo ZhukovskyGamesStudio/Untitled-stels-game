@@ -4,9 +4,9 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// Where the servants keep the players they knock out (pure): spots on the open floor of the robots' charging room —
-    /// the guards rest right there, deaf and blind until an alarm — or, in a house without one, of the deepest room that
-    /// is not green (never the vault, never the hidden room). A teammate walks in and brings the prisoner round.
+    /// Where the servants keep the players they knock out (pure): spots on the open floor of a room of its own — the
+    /// deepest room that is not green, not a charging room (never the vault, the hidden room, the lobby or a walkway).
+    /// A teammate walks in and brings the prisoner round.
     /// </summary>
     public static class Prison
     {
@@ -36,15 +36,14 @@ namespace Stealth.Level
             if (l.PrisonSpots.Count == 0) l.PrisonSpots.Add(new Vector3(room.Center.x, y, room.Center.z));
         }
 
-        /// <summary>The prison's room: the charging room, else the deepest room that is not green.</summary>
+        /// <summary>The prison's room: the deepest room that is not green, not a charging room (a green one if the house has nothing else).</summary>
         static int Room(LevelLayout l)
         {
-            if (l.ChargingRoom >= 0) return l.ChargingRoom;
             int best = -1;
             float bestDepth = -1f;
             foreach (var r in l.Plan.Rooms)
             {
-                if (r.Id == l.VaultRoom || r.Id == l.HiddenRoom || r.Id == l.LobbyRoom || RoomTraits.Circulation(r.Type)) continue;
+                if (r.Id == l.VaultRoom || r.Id == l.HiddenRoom || r.Id == l.LobbyRoom || RoomTraits.Circulation(r.Type) || l.IsChargingRoom(r.Id)) continue;
                 float depth = l.DepthShare(r.Id) + (DangerZones.Rank(l.ZoneOf(r.Id)) == 0 ? -2f : 0f);
                 if (depth > bestDepth) { bestDepth = depth; best = r.Id; }
             }

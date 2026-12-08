@@ -175,9 +175,43 @@ namespace Stealth.EditorTools
                 Paint(access, "Metal", "PropAccent", "Keypad");
                 foreach (var mf in access.GetComponentsInChildren<MeshFilter>(true)) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
                 access.SetActive(false);
+                // a charging room's overload terminal: the room's charge controller (terminals.py overload_terminal_parts) — a
+                // screen that shows the room, and one big power dial; its parts' materials by name (PartSurfaces "Terminal/…")
+                var overload = Model("terminal_overload");
+                overload.name = "Overload";
+                overload.transform.SetParent(go.transform, false);
+                Paint(overload, "Metal", "PropAccent", "Keypad");
+                foreach (var mf in overload.GetComponentsInChildren<MeshFilter>(true)) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+                overload.SetActive(false);
                 var terminal = go.AddComponent<Stealth.Level.SecurityTerminal>();
                 terminal.Console = console;
                 terminal.Access = access;
+                terminal.Overload = overload;
+                terminal.FirePrefab = BuildElectricFire();
+                {
+                    var parts = overload.GetComponentsInChildren<MeshRenderer>(true);
+                    terminal.OverloadScreens = parts.FirstOrDefault(r => r.name.StartsWith("Eye") && !r.name.StartsWith("EyeScreen"));
+                    terminal.OverloadPictures = parts.FirstOrDefault(r => r.name.StartsWith("EyeScreen"));
+                    var knob = parts.FirstOrDefault(r => r.name.StartsWith("BodyDial"));
+                    if (terminal.OverloadScreens == null || terminal.OverloadPictures == null || knob == null)
+                        Debug.LogWarning("Terminal: terminal_overload.fbx lacks its lamps (Eye), its screen (EyeScreen) or its dial (BodyDial…)");
+                    if (terminal.OverloadPictures != null)
+                    {
+                        var (frame, size) = ScreenFrame(go.transform, (MeshRenderer)terminal.OverloadPictures, terminal.OverloadPictures.transform);
+                        terminal.OverloadFrame = frame;
+                        terminal.OverloadSize = size;
+                    }
+                    if (knob != null)
+                    {
+                        // the dial's frame: on the knob's middle, facing into the panel as a screen's frame does (ViewPose frames it)
+                        var b = BoundsIn(go.transform, knob);
+                        var dial = Child(overload.transform, "DialFrame").transform;
+                        dial.position = go.transform.TransformPoint(new Vector3(b.center.x, b.center.y, b.max.z));
+                        dial.rotation = go.transform.rotation * Quaternion.LookRotation(Vector3.back, Vector3.up);
+                        terminal.DialFrame = dial;
+                        terminal.DialSize = new Vector2(0.3f, 0.3f);
+                    }
+                }
                 terminal.Screens = console.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Eye") && !r.name.StartsWith("EyeScreen"));
                 terminal.AccessScreens = access.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Eye") && !r.name.StartsWith("EyeScreen"));
                 // the monitors show the kind's picture (Tools/Art/generate_screens.py) through a glowing screen material — one by
@@ -185,6 +219,7 @@ namespace Stealth.EditorTools
                 var screenMat = TerminalScreenMaterial();
                 terminal.AccessPictures = access.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("EyeScreen"));
                 if (terminal.AccessPictures != null) terminal.AccessPictures.sharedMaterial = screenMat;
+                if (terminal.OverloadPictures != null) terminal.OverloadPictures.sharedMaterial = screenMat;
                 BuildTerminalMonitors(go, console, access, terminal, screenMat);
                 terminal.CamerasPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_cameras.png");
                 terminal.HackingPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_hack.png");

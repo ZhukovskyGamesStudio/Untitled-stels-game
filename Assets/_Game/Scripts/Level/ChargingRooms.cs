@@ -3,19 +3,125 @@ using UnityEngine;
 
 namespace Stealth.Level
 {
+    /// <summary>Tuning of the robots' charging rooms (LevelConfig → Security → Charging).</summary>
+    [System.Serializable]
+    public class ChargingSettings
+    {
+        [Tooltip("Charging rooms in the workshop (yellow): its guards rest there, the workshop's robots charge there.")]
+        public int YellowRooms = 1;
+        [Tooltip("Charging rooms in the core (red): the core's robots charge only there; guards may too.")]
+        public int RedRooms = 1;
+        [Tooltip("The smallest room the robots take for a charging room, m² (docks all round its walls, a way through).")]
+        public float MinArea = 24f;
+        [Tooltip("The core's robots resting on a red charging room's docks from the start (the rest of them patrol; an alarm wakes those).")]
+        public int RedSleepers = 2;
+        [Tooltip("After the overload terminal's overflow: seconds until the terminal itself goes dark (its screen still shows the burning room till then).")]
+        public float OverflowOffDelay = 5f;
+        [Tooltip("How long the docks and the terminal burn after an overflow (flames and sparks), seconds; smoke a little longer.")]
+        public float OverflowFireTime = 18f;
+        [Tooltip("The overload terminal's screen: a new picture of its charging room this often while someone watches it, seconds.")]
+        public float FeedPeriod = 0.15f;
+    }
+
     /// <summary>
-    /// The robots' charging room (pure, own stream), made in two steps, as the robots made it: <see cref="Convert"/> picks a
-    /// room the humans used for machines — a server room, a lab, a copy room (an office if the house has none of those)
-    /// — and takes it over (<see cref="RoomType.ChargingStation"/>, <see cref="LevelLayout.ChargingFrom"/> remembers what
-    /// it was); the furnisher then fills it with what the robots built — charging docks, battery stacks, a generator,
-    /// cable masses — around one piece the humans left (<see cref="Remnant"/>). After the furniture <see cref="Docks"/>
-    /// reads the docks: where the guards rest (<see cref="LevelLayout.ChargingDocks"/>). Every house has one.
+    /// The power dial of a charging room's overload terminal (pure): 0..<see cref="Steps"/> in steps of 10 % (0 % … 200 %),
+    /// <see cref="Default"/> 100 %. The docks charge at <see cref="Rate"/> of their speed (0 %: not at all); turned to the
+    /// top it overflows — the robots resting on the room's docks burn, the docks and the terminal are dead for good.
+    /// The server keeps the setting as one key of the house's state per terminal (<see cref="OpenKeys.Power"/>), its
+    /// overflow as <see cref="OpenKeys.Overload"/>; a request to turn it travels packed (<see cref="Pack"/>).
+    /// </summary>
+    public static class ChargePower
+    {
+        public const int Steps = 20, Default = 10;
+        /// <summary>The dial's turn from 100 % to either end, degrees (0 % to the lower left, 200 % to the lower right).</summary>
+        public const float HalfSweep = 135f;
+        const int Span = 32;
+
+        public static int Percent(int level) => Mathf.Clamp(level, 0, Steps) * 10;
+        /// <summary>How fast the docks charge at this setting, a share of their speed (0 … 2).</summary>
+        public static float Rate(int level) => Mathf.Clamp(level, 0, Steps) / (float)Default;
+        public static bool Overflows(int level) => level >= Steps;
+        /// <summary>The dial's turn for a setting, degrees clockwise as seen from the front (0 at 100 %).</summary>
+        public static float Angle(float level) => (level - Default) / Default * HalfSweep;
+
+        /// <summary>A request to set terminal <paramref name="terminal"/>'s dial (one int: the use's index).</summary>
+        public static int Pack(int terminal, int level) => terminal * Span + Mathf.Clamp(level, 0, Steps);
+        public static (int terminal, int level) Unpack(int packed) => (packed / Span, packed % Span);
+
+        /// <summary>Its dial's setting in the house's state (<paramref name="opened"/>: <see cref="IWorldState.IsOpened"/>); an overflowed one stays at the top.</summary>
+        public static int LevelOf(System.Func<int, bool> opened, int terminal)
+        {
+            if (opened(OpenKeys.Overload(terminal))) return Steps;
+            for (int l = 0; l < Steps; l++)
+                if (l != Default && opened(OpenKeys.Power(terminal, l))) return l;
+            return Default;
+        }
+
+        /// <summary>The overload terminal of charging room <paramref name="room"/> (its prop index), −1 none.</summary>
+        public static int TerminalOf(LevelLayout l, int room)
+        {
+            if (room < 0) return -1;
+            foreach (var kv in l.OverloadRooms) if (kv.Value == room) return kv.Key;
+            return -1;
+        }
+
+        /// <summary>How fast a robot docked at <paramref name="dock"/> charges: 1 without a dial, 0 once the room overflowed.</summary>
+        public static float RateAt(LevelLayout l, Vector3 dock, System.Func<int, bool> opened)
+        {
+            if (l == null) return 1f;
+            int t = TerminalOf(l, l.RoomOfDock(new Pose(dock, Quaternion.identity)));
+            if (t < 0) return 1f;
+            return opened(OpenKeys.Overload(t)) ? 0f : Rate(LevelOf(opened, t));
+        }
+
+        /// <summary>
+        /// Where the terminal's screen looks into its charging room from: high in the corner that sees most of its docks,
+        /// over the room's middle and a little down. Rooms that are not rectangles: their bounds' corners pulled 0.4 m in.
+        /// </summary>
+        public static Pose View(LevelLayout l, int room)
+        {
+            var r = l.Rooms[room];
+            var b = r.Bounds;
+            float y = LevelLayout.FloorY(r.Floor) + LevelMetrics.WallHeight - 0.35f;
+            var middle = new Vector3(b.center.x, LevelLayout.FloorY(r.Floor) + 0.6f, b.center.y);
+            Pose best = default;
+            int most = -1;
+            float bestFar = 0f;
+            foreach (var (cx, cz) in new[] { (b.xMin, b.yMin), (b.xMax, b.yMin), (b.xMin, b.yMax), (b.xMax, b.yMax) })
+            {
+                var at = new Vector3(cx + Mathf.Sign(b.center.x - cx) * 0.4f, y, cz + Mathf.Sign(b.center.y - cz) * 0.4f);
+                if (l.RoomAt(new Vector3(at.x, LevelLayout.FloorY(r.Floor) + 0.3f, at.z))?.Id != room) continue;
+                var look = (middle - at).normalized;
+                int seen = 0;
+                foreach (var d in l.ChargingDocks)
+                {
+                    if (l.RoomOfDock(d) != room) continue;
+                    var to = d.position - at;
+                    if (Vector3.Angle(new Vector3(to.x, 0f, to.z), new Vector3(look.x, 0f, look.z)) < 40f) seen++;
+                }
+                float far = (middle - at).sqrMagnitude;
+                if (seen < most || (seen == most && far <= bestFar)) continue;
+                most = seen;
+                bestFar = far;
+                best = new Pose(at, Quaternion.LookRotation(look, Vector3.up));
+            }
+            if (most < 0) best = new Pose(new Vector3(b.center.x, y, b.center.y), Quaternion.LookRotation(Vector3.down + Vector3.forward * 0.3f, Vector3.up));
+            return best;
+        }
+    }
+
+    /// <summary>
+    /// The robots' charging rooms (pure, own stream), made in two steps, as the robots made them: <see cref="Convert"/>
+    /// picks rooms the humans used for machines — a server room, a lab, a copy room (an office if the house has none of
+    /// those) — one in the workshop and one in the core (<see cref="ChargingSettings"/>), big ones, and takes them over
+    /// (<see cref="RoomType.ChargingStation"/>, <see cref="LevelLayout.ChargingFrom"/> remembers what each was); the
+    /// furnisher then fills each with what the robots built — charging docks all round, battery stacks, a generator, cable
+    /// masses — around one piece the humans left (<see cref="Remnant"/>). After the furniture <see cref="Docks"/> reads the
+    /// docks: where the robots rest and charge (<see cref="LevelLayout.ChargingDocks"/>). The core's robots charge only in
+    /// a core charging room (<see cref="MayCharge"/>), the rest anywhere.
     /// </summary>
     public static class ChargingRooms
     {
-        /// <summary>The smallest room the robots take, m² (docks along a wall, the generator, a way through).</summary>
-        public const float MinArea = 14f;
-
         /// <summary>How much the robots want a room of this type (0: never): the machine rooms first.</summary>
         public static float Preference(RoomType t) => t switch
         {
@@ -27,7 +133,8 @@ namespace Stealth.Level
             RoomType.Meeting => 0.4f,
             // the houses with plans of their own: the hospital's machine rooms, the shop's offices, a flat's rooms
             RoomType.Imaging => 3f,
-            RoomType.Infirmary => 2f,
+            RoomType.Operating => 2.5f,
+            // (not a treatment room: the medical table, the hospital's point of interest, belongs there — HouseFeatures)
             RoomType.Ward => 0.8f,
             // a flat's room: only on the apartment block's ground floor (Convert), where nothing else is a machine room
             RoomType.Bedroom => 0.4f,
@@ -36,15 +143,34 @@ namespace Stealth.Level
             _ => 0f,
         };
 
+        /// <summary>A robot of zone <paramref name="robot"/> charges at a dock in a room of zone <paramref name="room"/>: the core's only in the core.</summary>
+        public static bool MayCharge(DangerZone robot, DangerZone room) => robot != DangerZone.Red || room == DangerZone.Red;
+
         /// <summary>
-        /// Picks the room and takes it over (after the zoning and the control room, before the patrols and the
-        /// furniture). Not the lobby, the vault, the hidden room, the storage room, the exit's room, the hostage's room,
-        /// nor a room on the stairs. Deep rooms first (the robots keep to the inside of the house). Returns the room or null.
+        /// The overload of charging room <paramref name="room"/> burns a robot: only one resting on a dock (<paramref name="resting"/>)
+        /// whose dock (<paramref name="dock"/>) is in that room — a robot just walking through, or charging elsewhere, is spared.
         /// </summary>
-        public static PlanRoom Convert(LevelLayout l)
+        public static bool Burns(LevelLayout l, int room, bool resting, Vector3 dock)
+            => resting && room >= 0 && l.RoomOfDock(new Pose(dock, Quaternion.identity)) == room;
+
+        /// <summary>
+        /// Picks the rooms and takes them over (after the zones, before the furniture): the workshop's, then the core's —
+        /// each in its zone, the biggest machine room first. Not the lobby, the vault, the hidden room, the storage room,
+        /// the exit's room, the hostage's room, nor a room on the stairs or with a way up to the ducts. Returns how many.
+        /// </summary>
+        public static int Convert(LevelLayout l, ChargingSettings s = null)
+        {
+            s ??= new ChargingSettings();
+            int made = 0;
+            for (int i = 0; i < s.YellowRooms; i++) made += Take(l, s, DangerZone.Yellow, i) != null ? 1 : 0;
+            for (int i = 0; i < s.RedRooms; i++) made += Take(l, s, DangerZone.Red, i) != null ? 1 : 0;
+            return made;
+        }
+
+        static PlanRoom Take(LevelLayout l, ChargingSettings s, DangerZone zone, int n)
         {
             const float AwayFromHatch = 14f; // the guards rest there: nothing hostile starts by the team's way in
-            var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.ChargingRoom, 0));
+            var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.ChargingRoom, (int)zone * 16 + n));
             PlanRoom best = null;
             float bestScore = 0f;
             // a second pass without keeping away from the team's way in (a small house: every room is near it)
@@ -52,25 +178,39 @@ namespace Stealth.Level
             foreach (var r in l.Plan.Rooms)
             {
                 float pref = Preference(r.Type);
-                if (pref <= 0f || r.Area < MinArea || r.Levels != 1) continue;
+                if (pref <= 0f || r.Area < s.MinArea || r.Levels != 1 || l.ZoneOf(r.Id) != zone) continue;
                 // the apartment block's floors above the ground are one typical floor: the robots take a room down below
                 if (!HouseRules.Of(l).ChargingRoomOn(r)) continue;
-                if (r.Id == l.LobbyRoom || r.Id == l.VaultRoom || r.Id == l.HiddenRoom || r.Id == l.StorageRoom) continue;
+                if (r.Id == l.LobbyRoom || r.Id == l.VaultRoom || r.Id == l.HiddenRoom || r.Id == l.StorageRoom || l.IsChargingRoom(r.Id)) continue;
                 if (l.ExitRoom == r.Id) continue;
                 bool onStairs = false;
                 foreach (var st in l.Stairs) onStairs |= st.Room == r.Id || st.RoomAbove == r.Id;
-                if (onStairs || HasCage(l, r)) continue;
+                if (onStairs || HasCage(l, r) || HasClimb(l, r)) continue;
                 if (pass == 0 && r.Floor == 0 && Vector3.Distance(r.Center, l.HatchPosition) < AwayFromHatch) continue;
                 float aspect = Mathf.Max(r.Bounds.width, r.Bounds.height) / Mathf.Max(0.5f, Mathf.Min(r.Bounds.width, r.Bounds.height));
                 if (aspect > 3.2f) continue; // a strip of a room: no place for the docks and a way past them
-                float score = pref * (1f + l.DepthShare(r.Id)) * (1f + 0.2f * (float)rng.NextDouble()) * Mathf.Min(1.3f, Mathf.Sqrt(r.Area / 20f));
+                // (big rooms first: many docks)
+                float score = pref * (1f + l.DepthShare(r.Id)) * (1f + 0.2f * (float)rng.NextDouble()) * Mathf.Sqrt(r.Area / 20f);
+                // the last room of its kind in the house only if nothing else will do (the house keeps a server room, a lab:
+                // the point of interest takes the place of their consoles and benches)
+                int same = 0;
+                foreach (var o in l.Plan.Rooms) if (o.Type == r.Type) same++;
+                if (same <= 1) score *= 0.2f;
                 if (score > bestScore) { bestScore = score; best = r; }
             }
             if (best == null) return null;
-            l.ChargingFrom = best.Type;
+            l.ChargingFrom[best.Id] = best.Type;
             best.Type = RoomType.ChargingStation;
-            l.ChargingRoom = best.Id;
+            l.ChargingRooms.Add(best.Id);
             return best;
+        }
+
+        /// <summary>The room has a way up to the ducts (planned before the rooms are taken: VentPlan keeps the robots' rooms clear of them).</summary>
+        static bool HasClimb(LevelLayout l, PlanRoom r)
+        {
+            foreach (var p in l.Props)
+                if (l.IsClimbPiece(p.Position) && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == r.Id) return true;
+            return false;
         }
 
         static bool HasCage(LevelLayout l, PlanRoom r)
@@ -94,36 +234,42 @@ namespace Stealth.Level
         public const float DockStandOff = 0.7f; // its back against the dock (half its depth 0.32 + the robot's 0.38)
 
         /// <summary>
-        /// After the furniture: the docks in the charging room → where the guards rest, facing out into the room; then, up
-        /// to <paramref name="atLeast"/>, resting spots on the room's open floor (a small room took fewer docks: the rest
-        /// of the guards stand by, still in the room).
+        /// After the furniture: the docks in the charging rooms → where the robots rest, facing out into the room; then, up
+        /// to <paramref name="atLeast"/> in <paramref name="room"/>, resting spots on that room's open floor (a small room
+        /// took fewer docks: the rest of its robots stand by, still in the room).
         /// </summary>
-        public static void Docks(LevelLayout l, int atLeast = 0)
+        public static void Docks(LevelLayout l, int room = -1, int atLeast = 0)
         {
-            l.ChargingDocks.Clear();
-            if (l.ChargingRoom < 0) return;
-            foreach (var p in l.Props)
+            if (room < 0)
             {
-                if (p.Kind != PropKind.ChargingDock || l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id != l.ChargingRoom) continue;
-                var facing = Quaternion.Euler(0f, p.RotationY, 0f) * Vector3.forward;
-                var stand = p.Position + facing * DockStandOff;
-                bool free = true; // docks round a corner: their guards would stand on each other
-                foreach (var d in l.ChargingDocks) free &= (d.position - stand).magnitude > 1.0f;
-                if (free) l.ChargingDocks.Add(new Pose(stand, Quaternion.LookRotation(facing)));
+                l.ChargingDocks.Clear();
+                foreach (var p in l.Props)
+                {
+                    if (p.Kind != PropKind.ChargingDock || !l.IsChargingRoom(l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id ?? -1)) continue;
+                    var facing = Quaternion.Euler(0f, p.RotationY, 0f) * Vector3.forward;
+                    var stand = p.Position + facing * DockStandOff;
+                    bool free = true; // docks round a corner: their robots would stand on each other
+                    foreach (var d in l.ChargingDocks) free &= (d.position - stand).magnitude > 1.0f;
+                    if (free) l.ChargingDocks.Add(new Pose(stand, Quaternion.LookRotation(facing)));
+                }
+                return;
             }
-            var room = l.Plan.Rooms[l.ChargingRoom];
-            float y = LevelLayout.FloorY(room.Floor);
-            var b = room.Bounds;
-            for (float x = b.xMin + 0.9f; x < b.xMax - 0.8f && l.ChargingDocks.Count < atLeast; x += 0.5f)
-                for (float z = b.yMin + 0.9f; z < b.yMax - 0.8f && l.ChargingDocks.Count < atLeast; z += 0.5f)
+            int have = 0;
+            foreach (var d in l.ChargingDocks) if (l.RoomOfDock(d) == room) have++;
+            var r = l.Plan.Rooms[room];
+            float y = LevelLayout.FloorY(r.Floor);
+            var b = r.Bounds;
+            for (float x = b.xMin + 0.9f; x < b.xMax - 0.8f && have < atLeast; x += 0.5f)
+                for (float z = b.yMin + 0.9f; z < b.yMax - 0.8f && have < atLeast; z += 0.5f)
                 {
                     var p = new Vector3(x, y, z);
-                    if (l.Plan.SpaceAt(room.Floor, new Vector2(x, z)) != room.Id || !Items.LootPlanner.ClearOfFurniture(l, p, room.Floor, 0.5f)) continue;
+                    if (l.Plan.SpaceAt(r.Floor, new Vector2(x, z)) != r.Id || !Items.LootPlanner.ClearOfFurniture(l, p, r.Floor, 0.5f)) continue;
                     bool apart = true;
                     foreach (var d in l.ChargingDocks) apart &= (d.position - p).magnitude > 1.1f;
                     if (!apart) continue;
-                    var look = new Vector3(room.Center.x, y, room.Center.z) - p;
+                    var look = new Vector3(r.Center.x, y, r.Center.z) - p;
                     l.ChargingDocks.Add(new Pose(p, Quaternion.LookRotation(look.sqrMagnitude > 0.01f ? look : Vector3.forward)));
+                    have++;
                 }
         }
     }

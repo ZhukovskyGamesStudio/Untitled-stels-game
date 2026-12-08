@@ -102,8 +102,9 @@ namespace Stealth.Enemies
         }
 
         /// <summary>
-        /// Server: where it recharges its attacks — the nearest charging dock of the house (one on its own floor before one
-        /// on another), else where it was put into the house; on the navmesh.
+        /// Server: where it recharges its attacks — the nearest charging dock of the house it may charge at (the core's robots
+        /// only in a core charging room: <see cref="ChargingRooms.MayCharge"/>; one on its own floor before one on another),
+        /// else where it was put into the house; on the navmesh.
         /// </summary>
         Vector3 ChargeSpotServer()
         {
@@ -114,6 +115,8 @@ namespace Stealth.Enemies
             if (layout != null)
                 foreach (var dock in layout.ChargingDocks)
                 {
+                    if (!ChargingRooms.MayCharge(RobotRoster.ZoneOf(Kind), layout.ZoneOf(layout.RoomOfDock(dock)))) continue;
+                    if (ChargePower.RateAt(layout, dock.position, World.IsOpened) <= 0f) continue; // (a room switched off or burnt out)
                     float score = Vector3.Distance(dock.position, at) + (Perception.SameFloor(dock.position, at) ? 0f : 25f);
                     if (score < bestScore) { bestScore = score; best = dock.position; }
                 }

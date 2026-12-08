@@ -52,7 +52,7 @@ namespace Stealth.Level
             var list = new List<(PlanRoom room, float worth)>();
             foreach (var r in l.Plan.Rooms)
             {
-                if (r.Id == l.LobbyRoom || r.Id == l.StorageRoom || r.Id == l.ChargingRoom) continue;
+                if (r.Id == l.LobbyRoom || r.Id == l.StorageRoom || l.IsChargingRoom(r.Id)) continue;
                 if (RoomTraits.Circulation(r.Type)) continue;
                 float w = Worth(l, r, cageRoom);
                 if (w > 0f) list.Add((r, w));

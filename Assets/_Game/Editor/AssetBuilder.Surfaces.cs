@@ -114,6 +114,16 @@ namespace Stealth.EditorTools
         /// <summary>"Prefab/Part" (a part's name begins with it) → surface, colour: where the material's own rule says the wrong thing.</summary>
         static readonly Dictionary<string, (string surface, string color)> PartSurfaces = new()
         {
+            // the overload terminal (terminals.py overload_terminal_parts): a blue-grey powder-coated console, a dark control
+            // panel with a black knob and a white pointer, white ticks over a green-amber-red scale, a yellow bolt badge,
+            // a dark-framed monitor on a steel column
+            ["Terminal/BodyConsole"] = ("powdercoat", "5E6B73"), ["Terminal/AccentPlinth"] = ("plastic_rough", "2A2B2E"),
+            ["Terminal/AccentPanel"] = ("powdercoat", "26282B"), ["Terminal/AccentBezel"] = ("plastic", "1B1C1E"),
+            ["Terminal/BodyDialKnob"] = ("plastic", "1E1F21"), ["Terminal/AccentDialLine"] = ("plastic", "ECEAE2"),
+            ["Terminal/AccentTicks"] = ("plastic", "E4E2DA"), ["Terminal/AccentScaleGreen"] = ("gloss", "3FA046"),
+            ["Terminal/AccentScaleAmber"] = ("gloss", "E0A020"), ["Terminal/AccentScaleRed"] = ("gloss", "C8281E"),
+            ["Terminal/AccentBolt"] = ("gloss", "E6B91E"), ["Terminal/AccentMark"] = ("plastic", "151517"),
+            ["Terminal/AccentCable"] = ("rubber", "1E1E20"), ["Terminal/TrimSteel"] = ("steel", "B6BABC"),
             // desks and tables: laminate tops and carcasses, the accents are their steel and plastic
             ["Desk/Body"] = ("laminate", "8F8A80"), ["Desk/Accent"] = ("powdercoat", null), ["MeetingTable/Body"] = ("wood", "7A5638"), ["MeetingTable/Accent"] = ("powdercoat", null),
             
@@ -275,6 +285,30 @@ namespace Stealth.EditorTools
             // the ward (hospital_ward.py): a gurney on a plastic shroud with a vinyl mattress, a laminate station counter with a
             // teal band, linked vinyl seats on a beam, a steel drip stand with its pump
             ["Gurney/AccentBase"] = ("plastic_rough", "5A5F66"), ["Gurney/AccentBumper"] = ("rubber", "3A3C40"), ["Gurney/AccentCastor"] = ("rubber", "2E2F33"),
+            // the morgue (hospital_morgue.py): stainless steel, rubber seals, chrome latches; the trolley's black vinyl bag
+            ["MorgueCooler/Body"] = ("steel", "B6BABC"), ["MorgueCooler/AccentGasket"] = ("rubber", "2A2A2D"), ["MorgueCooler/AccentLatch"] = ("steel", "D4D7D9"),
+            ["MorgueCooler/TrimPlate"] = ("steel", "C8CBCD"), ["MorgueCooler/TrimHinge"] = ("steel", "D4D7D9"), ["MorgueCooler/TrimTray"] = ("steel", "A9ADB0"),
+            ["MorgueCooler/AccentKick"] = ("plastic_rough", "303236"), ["MorgueCooler/AccentGrille"] = ("powdercoat", "232325"), ["MorgueCooler/AccentDisplay"] = ("plastic", "1E1F22"),
+            ["MorgueCoolerSmall/Body"] = ("steel", "B6BABC"), ["MorgueCoolerSmall/AccentGasket"] = ("rubber", "2A2A2D"), ["MorgueCoolerSmall/AccentLatch"] = ("steel", "D4D7D9"),
+            ["MorgueCoolerSmall/TrimPlate"] = ("steel", "C8CBCD"), ["MorgueCoolerSmall/TrimHinge"] = ("steel", "D4D7D9"), ["MorgueCoolerSmall/TrimTray"] = ("steel", "A9ADB0"),
+            ["MorgueCoolerSmall/AccentKick"] = ("plastic_rough", "303236"), ["MorgueCoolerSmall/AccentGrille"] = ("powdercoat", "232325"), ["MorgueCoolerSmall/AccentDisplay"] = ("plastic", "1E1F22"),
+            ["AutopsyTable/Body"] = ("steel", "B6BABC"), ["AutopsyTable/TrimPanel"] = ("steel", "A9ADB0"), ["AutopsyTable/AccentHeadrest"] = ("rubber", "2A2A2D"),
+            ["AutopsyTable/AccentDrain"] = ("rubber", "1E1F22"), ["AutopsyTable/TrimFaucet"] = ("steel", "D4D7D9"), ["AutopsyTable/AccentHose"] = ("rubber", "2A2A2D"),
+            ["AutopsyTable/AccentGrip"] = ("plastic", "2E2F33"), ["AutopsyTable/TrimPipe"] = ("plastic", "9EA3A8"),
+            ["BodyTrolley/Body"] = ("steel", "B6BABC"), ["BodyTrolley/TrimFrame"] = ("steel", "C8CBCD"), ["BodyTrolley/AccentCastor"] = ("rubber", "3A3C40"),
+            ["BodyTrolley/AccentBag"] = ("leather", "232528"), ["BodyTrolley/AccentZip"] = ("steel", "6E7276"), ["BodyTrolley/AccentHandle"] = ("cloth", "2A2B2E"),
+            // the morgue's variants (hospital_morgue.py): the steel counter, the sheeted table and trolley, the empty trolley, the light box
+            ["MorgueCounter/Body"] = ("steel", "B6BABC"), ["MorgueCounter/TrimShelf"] = ("steel", "A9ADB0"), ["MorgueCounter/TrimLeg"] = ("steel", "C8CBCD"),
+            ["MorgueCounter/AccentFoot"] = ("steel", "D4D7D9"), ["MorgueCounter/TrimFaucet"] = ("steel", "D4D7D9"), ["MorgueCounter/AccentDrain"] = ("rubber", "1E1F22"),
+            ["MorgueCounter/TrimPipe"] = ("plastic", "9EA3A8"),
+            ["AutopsyTableCovered/Body"] = ("steel", "B6BABC"), ["AutopsyTableCovered/TrimPanel"] = ("steel", "A9ADB0"), ["AutopsyTableCovered/AccentHeadrest"] = ("rubber", "2A2A2D"),
+            ["AutopsyTableCovered/AccentDrain"] = ("rubber", "1E1F22"), ["AutopsyTableCovered/TrimFaucet"] = ("steel", "D4D7D9"), ["AutopsyTableCovered/AccentHose"] = ("rubber", "2A2A2D"),
+            ["AutopsyTableCovered/AccentGrip"] = ("plastic", "2E2F33"), ["AutopsyTableCovered/TrimPipe"] = ("plastic", "9EA3A8"), ["AutopsyTableCovered/AccentSheet"] = ("cloth", "D8D6D0"),
+            ["BodyTrolleySheet/Body"] = ("steel", "B6BABC"), ["BodyTrolleySheet/TrimFrame"] = ("steel", "C8CBCD"), ["BodyTrolleySheet/AccentCastor"] = ("rubber", "3A3C40"),
+            ["BodyTrolleySheet/AccentSheet"] = ("cloth", "D8D6D0"),
+            ["BodyTrolleyEmpty/Body"] = ("steel", "B6BABC"), ["BodyTrolleyEmpty/TrimFrame"] = ("steel", "C8CBCD"), ["BodyTrolleyEmpty/AccentCastor"] = ("rubber", "3A3C40"),
+            ["XrayViewer/Body"] = ("powdercoat", "E6E6E2"), ["XrayViewer/AccentFilm"] = ("gloss", "2A3540"), ["XrayViewer/TrimRibs"] = ("plastic", "D6DCE0"),
+            ["XrayViewer/AccentClip"] = ("plastic", "2E2F33"),
             ["Gurney/AccentPedal"] = ("plastic_rough", "6E747B"), ["Gurney/AccentBellows"] = ("rubber", "34363A"), ["Gurney/AccentMattress"] = ("leather", "3F6690"),
             ["Gurney/AccentSheet"] = ("cloth", "C8C8C2"), ["Gurney/AccentGrip"] = ("rubber", "2E2F33"), ["Gurney/TrimRail"] = ("steel", "B6BABC"), ["Gurney/TrimBag"] = ("plastic", "D2DADE"),
             ["NurseStationDesk/Body"] = ("laminate", "B89A74"), ["NurseStationDesk/AccentBand"] = ("laminate", "4E8C92"), ["NurseStationDesk/AccentKick"] = ("plastic_rough", "3A3C40"),

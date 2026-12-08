@@ -533,3 +533,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Level.ChargingDock
   Glow: []
+  FirePrefab: {fileID: 6412862878069039566, guid: 5fe4bd0bc50cc16488240608de1d7fde, type: 3}

@@ -106,7 +106,7 @@ namespace Stealth.Audio
             RoomType.Office or RoomType.OpenSpace or RoomType.Meeting or RoomType.Lounge or RoomType.Library or RoomType.NapRoom
                 or RoomType.Studio or RoomType.GameRoom or RoomType.Ward or RoomType.ControlRoom or RoomType.Bedroom
                 or RoomType.Living => VoiceSpace.Soft,
-            RoomType.Restroom or RoomType.Bathroom or RoomType.LockerRoom or RoomType.Kitchen or RoomType.Operating => VoiceSpace.Tiled,
+            RoomType.Restroom or RoomType.Bathroom or RoomType.LockerRoom or RoomType.Kitchen or RoomType.Operating or RoomType.Morgue => VoiceSpace.Tiled,
             RoomType.Lobby or RoomType.Gym or RoomType.Workshop => VoiceSpace.Hall,
             RoomType.Storage or RoomType.PaintBooth or RoomType.Utility or RoomType.ChargingStation => VoiceSpace.Metal,
             _ => VoiceSpace.Hard, // corridors, halls, server rooms, labs, copy rooms, the clinic's rooms, flat hallways

@@ -19,6 +19,18 @@ namespace Stealth.Level
         Dead,
     }
 
+    /// <summary>A set of danger zones (where a thing may stand): one bit per <see cref="DangerZone"/> value.</summary>
+    [System.Flags]
+    public enum ZoneMask : byte
+    {
+        None = 0,
+        Green = 1 << (int)DangerZone.Green,
+        Yellow = 1 << (int)DangerZone.Yellow,
+        Red = 1 << (int)DangerZone.Red,
+        Dead = 1 << (int)DangerZone.Dead,
+        Any = Green | Yellow | Red | Dead,
+    }
+
     /// <summary>Tuning of the danger zones of a house (LevelConfig → Security → Danger).</summary>
     [System.Serializable]
     public class DangerSettings
@@ -60,8 +72,28 @@ namespace Stealth.Level
         [Tooltip("For so long after an alarm a servant searches the dead rooms too, s.")]
         public float DeadSearchTime = 60f;
 
+        [Tooltip("How the zones lie in most houses: one core, green is what the core and the workshop leave.")]
+        public DangerSpread Spread = new();
+        [Tooltip("How the zones lie in a hospital: several small cores on different floors, a small living part round the entry, the workshop between.")]
+        public DangerSpread HospitalSpread = new() { GreenShare = 0.2f, Hearts = 3, CoreReach = 14f };
+
+        /// <summary>How the zones lie in a house of this kind.</summary>
+        public DangerSpread SpreadOf(HouseKind kind) => kind == HouseKind.Hospital && HospitalSpread != null ? HospitalSpread : Spread ?? new DangerSpread();
+
         public int LootBonusOf(DangerZone z) => z == DangerZone.Dead ? DeadLootBonus
             : LootBonus == null || LootBonus.Length == 0 ? 0 : LootBonus[Mathf.Min((int)z, LootBonus.Length - 1)];
+    }
+
+    /// <summary>How the zones of a house lie: how many cores, how far each reaches, how big the living part is.</summary>
+    [System.Serializable]
+    public class DangerSpread
+    {
+        [Tooltip("Share of the house's floor that is living, green, the rooms nearest the entry (0: green is whatever the core and the workshop leave — then the workshop is YellowShare). Above 0 every other room is the workshop.")]
+        [Range(0f, 1f)] public float GreenShare;
+        [Tooltip("Cores of a house, each grown from its own heart, on different floors where it can; the red share is split between them.")]
+        [Min(1)] public int Hearts = 1;
+        [Tooltip("A core room lies on its heart's floor, at most so far from the heart, m (0: anywhere, through the corridors).")]
+        [Min(0f)] public float CoreReach;
     }
 
     /// <summary>
@@ -74,6 +106,12 @@ namespace Stealth.Level
     /// </summary>
     public static class DangerZones
     {
+        /// <summary>The zone is one of the set.</summary>
+        public static bool In(ZoneMask mask, DangerZone z) => (mask & (ZoneMask)(1 << (int)z)) != 0;
+
+        /// <summary>The room a point on the floor (a prop's position) lies in is in one of the zones (outside every room: <see cref="LevelLayout.ZoneOf"/> of −1).</summary>
+        public static bool In(LevelLayout l, ZoneMask mask, Vector3 at) => In(mask, l.ZoneAt(at));
+
         /// <summary>Order of danger: living and dead 0, workshop 1, core 2.</summary>
         public static int Rank(DangerZone z) => z switch { DangerZone.Yellow => 1, DangerZone.Red => 2, _ => 0 };
 
@@ -109,45 +147,74 @@ namespace Stealth.Level
             }
             float Depth(int i) => steps[i] < 0 ? 1f : steps[i] / (float)deepest;
 
-            // the core: from its heart, the nearest rooms that may be red, by walk (through corridors too)
+            var spread = s.SpreadOf(l.PlanKind);
+            int hearts = Mathf.Max(1, spread.Hearts);
+
+            // the cores: each from its heart, the nearest rooms that may be red, by walk (through corridors too)
             var core = new HashSet<int>();
-            bool CoreMay(int i) => !safe.Contains(i) && !calm.Contains(i) && !RoomTraits.Circulation(l.Plan.Rooms[i].Type) && steps[i] >= 0;
+            bool CoreMay(int i) => !safe.Contains(i) && !calm.Contains(i) && !RoomTraits.Circulation(l.Plan.Rooms[i].Type) && steps[i] >= 0 && !core.Contains(i);
             if (l.LevelIndex >= s.RedFromHouse)
             {
-                int heart = -1;
-                float best = float.MinValue;
-                for (int i = 0; i < n; i++)
+                var floors = new HashSet<int>();
+                for (int h = 0; h < hearts; h++)
                 {
-                    if (!CoreMay(i)) continue;
-                    float score = Depth(i) + jitter[i] + (HeartType(l.PlanKind, l.Plan.Rooms[i].Type) ? 0.6f : 0f) + (i == l.VaultRoom ? 10f : 0f);
-                    if (score > best) { best = score; heart = i; }
-                }
-                if (heart >= 0)
-                {
-                    // grown room by room: a room joins when it opens onto the core or onto a corridor next to it (one
-                    // corridor between at most); the likeliest first — the house's heart type, then the deeper one
-                    float Pull(int i) => (HeartType(l.PlanKind, l.Plan.Rooms[i].Type) ? 1f : 0f) + Depth(i) + jitter[i];
-                    float red = 0f;
-                    core.Add(heart);
-                    zones[heart] = DangerZone.Red;
-                    red += l.Plan.Rooms[heart].Area;
-                    while (red < s.RedShare * total)
+                    int heart = -1;
+                    float best = float.MinValue;
+                    for (int i = 0; i < n; i++)
                     {
-                        int next = -1;
-                        foreach (int c in core)
-                            foreach (int o in graph.Neighbours(c))
-                            {
-                                if (CoreMay(o) && !core.Contains(o)) next = Better(next, o);
-                                else if (RoomTraits.Circulation(l.Plan.Rooms[o].Type))
-                                    foreach (int o2 in graph.Neighbours(o))
-                                        if (CoreMay(o2) && !core.Contains(o2)) next = Better(next, o2);
-                            }
-                        if (next < 0) break;
-                        core.Add(next);
-                        zones[next] = DangerZone.Red;
-                        red += l.Plan.Rooms[next].Area;
+                        if (!CoreMay(i)) continue;
+                        // (the next heart on another floor where there is one, and away from the cores it would join)
+                        float score = Depth(i) + jitter[i] + (HeartType(l.PlanKind, l.Plan.Rooms[i].Type) ? 0.6f : 0f) + (i == l.VaultRoom ? 10f : 0f)
+                            - (floors.Contains(l.Plan.Rooms[i].Floor) ? 2f : 0f) - (Touches(i) ? 3f : 0f);
+                        if (score > best) { best = score; heart = i; }
                     }
-                    int Better(int a, int b) => a < 0 || Pull(b) > Pull(a) || (Pull(b) == Pull(a) && b < a) ? b : a;
+                    if (heart < 0) break;
+                    floors.Add(l.Plan.Rooms[heart].Floor);
+                    Grow(heart, s.RedShare * total / hearts);
+                }
+            }
+
+            // a room next to a core, or one corridor away from it
+            bool Touches(int i)
+            {
+                foreach (int o in graph.Neighbours(i))
+                {
+                    if (core.Contains(o)) return true;
+                    if (RoomTraits.Circulation(l.Plan.Rooms[o].Type))
+                        foreach (int o2 in graph.Neighbours(o)) if (core.Contains(o2)) return true;
+                }
+                return false;
+            }
+
+            // grown room by room: a room joins when it opens onto this core or onto a corridor next to it (one corridor
+            // between at most), within its reach; the likeliest first — the house's heart type, then the deeper one
+            void Grow(int heart, float budget)
+            {
+                var own = new List<int> { heart };
+                var at = l.Plan.Rooms[heart];
+                bool Reach(int i) => spread.CoreReach <= 0f || l.Plan.Rooms[i].Floor == at.Floor
+                    && new Vector2(l.Plan.Rooms[i].Center.x - at.Center.x, l.Plan.Rooms[i].Center.z - at.Center.z).magnitude <= spread.CoreReach;
+                float Pull(int i) => (HeartType(l.PlanKind, l.Plan.Rooms[i].Type) ? 1f : 0f) + Depth(i) + jitter[i];
+                int Better(int a, int b) => a < 0 || Pull(b) > Pull(a) || (Pull(b) == Pull(a) && b < a) ? b : a;
+                core.Add(heart);
+                zones[heart] = DangerZone.Red;
+                float red = at.Area;
+                while (red < budget)
+                {
+                    int next = -1;
+                    foreach (int c in own)
+                        foreach (int o in graph.Neighbours(c))
+                        {
+                            if (CoreMay(o) && Reach(o)) next = Better(next, o);
+                            else if (RoomTraits.Circulation(l.Plan.Rooms[o].Type))
+                                foreach (int o2 in graph.Neighbours(o))
+                                    if (CoreMay(o2) && Reach(o2)) next = Better(next, o2);
+                        }
+                    if (next < 0) break;
+                    own.Add(next);
+                    core.Add(next);
+                    zones[next] = DangerZone.Red;
+                    red += l.Plan.Rooms[next].Area;
                 }
             }
 
@@ -157,13 +224,29 @@ namespace Stealth.Level
             for (int i = 0; i < n; i++) if (!core.Contains(i) && !calm.Contains(i)) rest.Add(i);
             float Near(int i) => (fromCore[i] < 0 ? 99f : fromCore[i]) - Depth(i) * 0.5f + jitter[i];
             rest.Sort((a, b) => Near(a) != Near(b) ? Near(a).CompareTo(Near(b)) : a.CompareTo(b));
-            float yellow = 0f;
-            foreach (int i in rest)
-                if (yellow < s.YellowShare * total || i == l.VaultRoom || i == l.ChargingRoom)
+            if (spread.GreenShare > 0f)
+            {
+                // a living part round the entry, the nearest rooms by walk up to its share; the rest is the workshop
+                float green = 0f;
+                foreach (int i in calm) green += l.Plan.Rooms[i].Area;
+                float FromEntry(int i) => (steps[i] < 0 ? 99f : steps[i]) + jitter[i];
+                rest.Sort((a, b) => FromEntry(a) != FromEntry(b) ? FromEntry(a).CompareTo(FromEntry(b)) : a.CompareTo(b));
+                foreach (int i in rest)
                 {
-                    zones[i] = DangerZone.Yellow;
-                    yellow += l.Plan.Rooms[i].Area;
+                    if (green < spread.GreenShare * total && i != l.VaultRoom && !l.IsChargingRoom(i)) green += l.Plan.Rooms[i].Area;
+                    else zones[i] = DangerZone.Yellow;
                 }
+            }
+            else
+            {
+                float yellow = 0f;
+                foreach (int i in rest)
+                    if (yellow < s.YellowShare * total || i == l.VaultRoom || l.IsChargingRoom(i))
+                    {
+                        zones[i] = DangerZone.Yellow;
+                        yellow += l.Plan.Rooms[i].Area;
+                    }
+            }
 
             DeadParts(l, s, graph, safe, calm, fromCore, total);
             Galleries(l, safe, calm);
@@ -180,7 +263,7 @@ namespace Stealth.Level
             for (int i = 0; i < l.Zones.Length; i++)
             {
                 int hall = RoomLighting.LitBy(l.Plan, l.Plan.Rooms[i]);
-                if (hall == i || i == l.VaultRoom || i == l.EntryRoom || i == l.LobbyRoom || i == l.ChargingRoom || i == l.StorageRoom || calm.Contains(i)) continue;
+                if (hall == i || i == l.VaultRoom || i == l.EntryRoom || i == l.LobbyRoom || l.IsChargingRoom(i) || i == l.StorageRoom || calm.Contains(i)) continue;
                 var z = l.Zones[hall];
                 if (z == DangerZone.Dead || l.Zones[i] == DangerZone.Dead) continue;
                 if (z == DangerZone.Red && (safe.Contains(i) || RoomTraits.Circulation(l.Plan.Rooms[i].Type))) z = DangerZone.Yellow;
@@ -215,7 +298,7 @@ namespace Stealth.Level
                 var r = l.Plan.Rooms[i];
                 return l.Zones[i] != DangerZone.Red && !safe.Contains(i) && !calm.Contains(i) && !RoomTraits.Circulation(r.Type)
                     && r.Type is not (RoomType.Utility or RoomType.ChargingStation or RoomType.ControlRoom)
-                    && i != l.EntryRoom && i != l.ExitRoom && i != l.VaultRoom && i != l.StorageRoom && i != l.ChargingRoom && i != l.HiddenRoom;
+                    && i != l.EntryRoom && i != l.ExitRoom && i != l.VaultRoom && i != l.StorageRoom && !l.IsChargingRoom(i) && i != l.HiddenRoom;
             }
             int farthest = 1;
             foreach (int f in fromCore) farthest = Mathf.Max(farthest, f);

@@ -44,7 +44,8 @@ LEVEL = ("hatch", "window", "ceiling_lamp", "exit_sign")
 # model family's version, which has those parts (the fridge: its one designed model, kitchen.py); the designs here are
 # single closed bodies and are not built.
 OPENING = ("cabinet", "lockers", "fridge", "kitchen_counter", "tv_stand", "wardrobe", "dresser", "executive_desk", "dishwasher",
-           "pantry_cabinet", "double_sink", "shoe_cabinet", "clinic_bench", "med_fridge")
+           "pantry_cabinet", "double_sink", "shoe_cabinet", "clinic_bench", "med_fridge",
+           "morgue_cooler", "morgue_cooler_small")
 # Furniture designed once for every style in a script of its own (skill designed-model): the styles show that one model,
 # their own versions are not built (office_seating.py, upholstery.py, bins.py, office_desks.py)
 DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "server_rack", "bean_bag",
@@ -53,7 +54,7 @@ DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "s
             "whiteboard", "coat_rack", "partition", "printer", "copier", "hospital_bed", "double_bed",
             # batch 4 (hospital_ward.py, hospital_theatre.py, bathrooms.py, garage_shop.py)
             "gurney", "nurse_station", "waiting_seats", "iv_stand", "surgical_table", "surgical_lights", "xray_machine",
-            "crash_cart", "bathtub", "home_toilet", "toilet_stall", "urinal", "wash_basin", "tool_chest", "tire_rack", "engine_stand", "workbench",
+            "crash_cart", "autopsy_table", "body_trolley", "morgue_counter", "autopsy_table_covered", "body_trolley_sheet", "body_trolley_empty", "xray_viewer", "bathtub", "home_toilet", "toilet_stall", "urinal", "wash_basin", "tool_chest", "tire_rack", "engine_stand", "workbench",
             # batch 5 (home_appliances.py, home_kitchen.py, gym.py, game_room.py)
             "washing_machine", "microwave", "coffee_machine", "dining_table", "kitchen_island", "treadmill", "weight_bench",
             "exercise_bike", "dumbbell_rack", "pool_table", "foosball", "arcade_machine", "ct_scanner",
