@@ -36,7 +36,7 @@ namespace Stealth.Level
             PropKind.ReceptionDesk, PropKind.Terminal, PropKind.Crate, PropKind.MeetingTable, PropKind.ConferenceTable, PropKind.DiningTable,
             PropKind.ReadingTable, PropKind.PokerTable, PropKind.PingPongTable, PropKind.PoolTable, PropKind.AirHockey, PropKind.Foosball,
             PropKind.SectionalSofa, PropKind.Sofa, PropKind.StudioCouch, PropKind.Daybed, PropKind.BenchIsland, PropKind.Shelf,
-            PropKind.MetalShelving, PropKind.LabBench, PropKind.RobotTable, PropKind.WorkTable, PropKind.BarCounter, PropKind.MixingDesk,
+            PropKind.MetalShelving, PropKind.LabBench, PropKind.LabIsland, PropKind.BloodAnalyser, PropKind.BiosafetyCabinet, PropKind.RobotTable, PropKind.WorkTable, PropKind.BarCounter, PropKind.MixingDesk,
             PropKind.Credenza, PropKind.AvCredenza, PropKind.HallBench, PropKind.TireRack, PropKind.PaintRack, PropKind.StorageRack,
             PropKind.SurgicalTable, PropKind.SurgicalLights, PropKind.CtScanner, PropKind.XrayMachine, PropKind.Fridge, PropKind.AutopsyTable, PropKind.AutopsyTableCovered,
             PropKind.RoundTable, PropKind.NurseStationDesk, PropKind.HospitalBed, PropKind.BedHeadwall, PropKind.WaitingSeats,

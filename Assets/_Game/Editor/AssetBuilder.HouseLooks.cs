@@ -172,6 +172,15 @@ namespace Stealth.EditorTools
                             looks.Add(Room(t, "Clinic_Wall", 2f, "Fin_TileGreen", 1.5f, "Clinic_Ceiling", 1.2f, 0.6f)); floors.Add(Under(t, "Fin_FloorTileDark", 1.2f));
                             continue;
                         }
+                        if (t == RoomType.Lab)
+                        {
+                            // a lab is one of three by the seed: paint over the guard band and vinyl; white subway tile to 1.4 m
+                            // over grey floor tiles (the wet benches); the clean room's white panels over its seamless floor
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Clinic_Floor", 2f));
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Fin_SubwayWhite", 1.4f, "Clinic_Ceiling", 1.2f, 0.6f)); floors.Add(Under(t, "Fin_FloorTileGrey", 1.2f));
+                            looks.Add(Room(t, "Theatre_Wall", 2f, null, 0f, "Clinic_Ceiling")); floors.Add(Under(t, "Theatre_Floor", 2f));
+                            continue;
+                        }
                         bool theatre = t is RoomType.Operating or RoomType.Imaging;
                         looks.Add(theatre ? Room(t, "Theatre_Wall", 2f, null, 0f, "Clinic_Ceiling")
                             : Room(t, t == RoomType.Ward ? "Clinic_WardWall" : "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));

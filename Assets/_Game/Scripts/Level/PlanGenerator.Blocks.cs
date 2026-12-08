@@ -2086,7 +2086,8 @@ namespace Stealth.Level
                         + Mathf.Min(AreaOf(r), 48f) * 0.25f + Mathf.Min(Near(core, r), 20f) * 0.3f);
                 Take(RoomType.Imaging, 2 + rng.Next(2), r => Size(r, 22f, 70f) + Door(r) + (Thin(r) < 9 || !Square(r) ? float.MinValue : Thin(r) < 13 ? -50f : 0f) - Facade(c, r) + AreaOf(r) * 0.2f);
                 Take(RoomType.LockerRoom, 1, r => Size(r, 14f, 45f) - Facade(c, r));
-                Take(RoomType.Lab, 1, r => Size(r, 16f, 60f) + (float)rng.NextDouble());
+                // the lab: a big one (its wall pieces round an island with walks on both sides), at least 5 m across if it can
+                Take(RoomType.Lab, 1, r => Size(r, 16f, 70f) + Mathf.Min(AreaOf(r), 50f) * 0.12f + (Thin(r) < 10 ? -8f : 0f) + (float)rng.NextDouble());
                 Take(RoomType.Infirmary, 3 + rng.Next(3), r => Size(r, 12f, 32f) + (r.Piece is Piece.ClusterRoom or Piece.Row ? 3f : 0f) + (float)rng.NextDouble());
                 Take(RoomType.Lounge, 1, r => r.Piece == Piece.Open ? 10f : Size(r, 40f, 200f));
             }

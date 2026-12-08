@@ -13,6 +13,10 @@
 #                                BUILD=release|devship|ship: that player instead of the development one)
 #   Tools/dev.sh cycle           ONE Unity launch: missing assets + EditMode tests + development player (scripts only when
 #                                only code changed). FILTER / FORCE / REBUILD as above; NOASSETS / NOTESTS / NOPLAYER / FULL = 1
+#   Tools/dev.sh quick           the model loop: a cycle without the tests (~5-8 min less). NOASSETS=1 too when only an FBX,
+#                                a texture or a material changed and no prefab is to be made anew from code (missing-only
+#                                assets would rebuild none of them); REBUILD=<Prefab> when one is. A slow disk dominates
+#                                every step: keep the checkout (Library, Builds) on an SSD
 set -u
 U7C="/c/Program Files/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe"; U7D="/d/Apps/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe"  # (this machine or the colleague's)
 UNITY="${UNITY:-$([ -e "$U7C" ] && echo "$U7C" || echo "$U7D")}"
@@ -132,6 +136,8 @@ EOF
     fi
     mark "$code"
     exit $code ;;
+  quick)
+    NOTESTS=1 exec bash "$0" cycle ;;
   cycle)
     start=$(date +%s)
     # Builds/last_cycle.txt: whether the player in Builds/Windows is a good build of the code as it is — "running" while a
@@ -247,5 +253,5 @@ EOF
     grep -h -E "AUTOTEST" "${logs[@]}" | grep -v screenshot
     grep -h -i -E "exception|error" "${logs[@]}" | grep -v -i -E "memorysetup|d3d12|licens" | sort | uniq -c | head -20
     ls "$ROOT/Builds/shots/$scenario" ;;
-  *) echo "usage: $0 cycle|tests|assets|player|run <scenario> [clients]"; exit 1 ;;
+  *) echo "usage: $0 cycle|quick|tests|assets|player|run <scenario> [clients]"; exit 1 ;;
 esac

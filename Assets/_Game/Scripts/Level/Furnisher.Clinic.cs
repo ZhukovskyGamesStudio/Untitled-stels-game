@@ -15,6 +15,13 @@ namespace Stealth.Level
     public enum MorgueLayout { Suite, Cold, Mixed }
 
     /// <summary>
+    /// What a hospital's lab is: the analysis lab (floor analysers with their racks of tubes, rows of benches), the
+    /// chemistry lab (a row of fume hoods, walls of reagent bottles and vials, rows of benches under glassware), or the culture
+    /// lab (the biosafety cabinet, sample freezers, microscope benches back to back).
+    /// </summary>
+    public enum LabLayout { Analysis, Chemistry, Culture }
+
+    /// <summary>
     /// The hospital's own rooms under the office's room types. A hospital shares the types (an office, a lab) with the
     /// other houses, but not their furniture: its lab is a clinical one (benches with a microscope and a centrifuge, the
     /// sample fridge, a steel sink), its offices are the doctors' and the staff's (<see cref="Practice"/>). The groups
@@ -35,6 +42,12 @@ namespace Stealth.Level
 
         /// <summary>What a morgue is (pure): by the house's seed and the room, a stream of its own — one in three each.</summary>
         public static MorgueLayout MorgueLayoutOf(int seed, int room) => (MorgueLayout)new System.Random(LevelRandom.Mix(seed, Salt.Morgue, room)).Next(3);
+
+        /// <summary>What the lab being furnished is (a hospital's; <see cref="LabLayoutOf"/>).</summary>
+        LabLayout m_Lab;
+
+        /// <summary>What a hospital's lab is (pure): by the house's seed and the room, a stream of its own — one in three each.</summary>
+        public static LabLayout LabLayoutOf(int seed, int room) => (LabLayout)new System.Random(LevelRandom.Mix(seed, Salt.ClinicLab, room)).Next(3);
 
         /// <summary>What the office being furnished is (a hospital's; <see cref="PracticeOf"/>).</summary>
         Practice m_Practice;

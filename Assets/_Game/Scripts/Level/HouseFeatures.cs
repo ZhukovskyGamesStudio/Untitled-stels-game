@@ -844,6 +844,11 @@ namespace Stealth.Level
                     var p = l.Props[i];
                     if (System.Array.IndexOf(over, p.Kind) < 0 || l.IsClimbPiece(p.Position) || (p.Position - l.HatchPosition).magnitude <= away) continue;
                     if (inRoom != null && (l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) is not PlanRoom its || !inRoom(its))) continue;
+                    // only a piece with its back to a wall (WholeAt lines the backs up: a plant or a drip stand out in the room
+                    // put the 2 m table in the middle of a treatment room)
+                    var foot = Furnisher.FootprintOf(p.Kind);
+                    float s = p.Scale > 0f ? p.Scale : 1f;
+                    if (!AtAWall(l, p, new Rect(foot.x * s, foot.y * s, foot.width * s, foot.height * s))) continue;
                     if (WholeAt(l, i, need) is not Vector3 at || (Furnisher.Tall.Contains(kind) && atWindow(at))) continue;
                     options.Add((i, at));
                 }

@@ -196,6 +196,48 @@ namespace Stealth.Tests
         }
 
         /// <summary>
+        /// A hospital's lab is one of three, by the seed: the analysis lab (its floor analysers), the chemistry lab (the
+        /// fume hood and walls of reagent bottles and vials), the culture lab (the biosafety cabinet, sample freezers) —
+        /// and most labs are big enough for their island.
+        /// </summary>
+        [Test]
+        public void TheLabsComeInThreeKinds()
+        {
+            int labs = 0, ownPieces = 0, islands = 0, big = 0, rows = 0;
+            var layouts = new HashSet<LabLayout>();
+            var seen = new System.Text.StringBuilder();
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4))
+            {
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                IEnumerable<PropKind> In(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind);
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Lab))
+                {
+                    labs++;
+                    var kinds = In(r).ToList();
+                    var layout = Furnisher.LabLayoutOf(l.Seed, r.Id);
+                    layouts.Add(layout);
+                    if (r.Area >= 30f) big++;
+                    if (layout switch
+                        {
+                            LabLayout.Analysis => kinds.Contains(PropKind.BloodAnalyser),
+                            LabLayout.Chemistry => kinds.Contains(PropKind.FumeHood) && kinds.Contains(PropKind.ReagentShelf),
+                            _ => kinds.Contains(PropKind.BiosafetyCabinet),
+                        }) ownPieces++;
+                    if (kinds.Contains(PropKind.LabIsland) || kinds.Count(k => k == PropKind.ClinicBench) >= 2) islands++;
+                    if (kinds.Count(k => k == PropKind.LabIsland) >= 2) rows++;
+                    seen.AppendLine($"{name}: lab {r.Area:0} m² {layout}: {string.Join(", ", kinds.GroupBy(k => k).Select(g => $"{g.Key} x{g.Count()}"))}");
+                }
+            }
+            Assert.Greater(labs, 0, "no lab in the hospitals");
+            Assert.GreaterOrEqual(ownPieces, labs * 0.75f, $"labs with what makes their kind: {ownPieces} of {labs}\n{seen}");
+            Assert.GreaterOrEqual(islands, labs * 0.5f, $"labs with their island or benches: {islands} of {labs}\n{seen}");
+            // what a lab is known by (2026-12-08 references): a row of bench modules under their shelves, or two rows
+            Assert.GreaterOrEqual(rows, labs * 0.5f, $"labs with a row of lab benches (two modules or more): {rows} of {labs}\n{seen}");
+            Assert.GreaterOrEqual(big, labs * 0.5f, $"labs of 30 m² and more: {big} of {labs}\n{seen}");
+            Assert.AreEqual(3, layouts.Count, $"the analysis, chemistry and culture labs all come up\n{seen}");
+        }
+
+        /// <summary>
         /// A hospital shares the office's room types but not its rooms: the lab is a clinical one (no electronics bench, no
         /// robot, no kitchen fridge), one a floor; no meeting rooms; its offices are consulting rooms, the records and
         /// on-call rooms — not one desk room repeated.

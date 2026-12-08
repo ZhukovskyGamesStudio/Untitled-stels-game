@@ -391,7 +391,13 @@ namespace Stealth.EditorTools
             bool clean = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("CLEANCONTENT"));
             if (scriptsOnly && ContentBuild.IsComplete(variant) && !clean)
                 Debug.Log("[Content] scripts only: the content of the last full build kept");
-            else if (!ContentBuild.Ensure(variant)) { Debug.LogError("[Builder] the content build failed: no player"); return false; }
+            else
+            {
+                if (!ContentBuild.Ensure(variant)) { Debug.LogError("[Builder] the content build failed: no player"); return false; }
+                // (content built now must reach the player, and a scripts-only build carries none in: a full one, then)
+                if (scriptsOnly) Debug.Log("[Content] no finished content for a scripts-only build: a full player build instead");
+                scriptsOnly = false;
+            }
             string exe = BuildVariants.Exe(variant);
             ContentIntoPlayer.Variant = variant;
             var watch = System.Diagnostics.Stopwatch.StartNew();
