@@ -84,7 +84,7 @@ namespace Stealth.Enemies
             {
                 string n = t.name;
                 if (n.StartsWith("Lift") || n.StartsWith("AccentLift") || n.StartsWith("BodyLift") || n.StartsWith("AccentWheel")
-                    || n.StartsWith("AccentRotor") || n.StartsWith("AccentLeg")) return true;
+                    || n.StartsWith("AccentRotor") || n.StartsWith("AccentLeg") || n.StartsWith("Drag")) return true;
             }
             return false;
         }

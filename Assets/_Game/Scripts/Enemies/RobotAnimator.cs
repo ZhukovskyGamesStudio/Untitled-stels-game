@@ -93,6 +93,61 @@ namespace Stealth.Enemies
         [Tooltip("Worker: the gripper's two fingers (they close on what it holds), children of the wrist.")]
         public Transform[] ArmFingers = new Transform[0];
 
+        [Header("Dragging a body")]
+        [Tooltip("A carrier: the upper link of the arm it drags a body with, a pivot at the shoulder (a child of the model; the parts *ArmUpper hang on it).")]
+        public Transform DragUpper;
+        [Tooltip("A carrier: the arm's fore link with the hand, a pivot at the elbow (a child of the model; the parts *ArmFore hang on it).")]
+        public Transform DragFore;
+        [Tooltip("A carrier: the arm's shoulder, elbow and the middle of its hand as modelled, in the model's space.")]
+        public Vector3 DragShoulder, DragElbow, DragHand;
+
+        int m_AnkleFrame = -10;
+        Vector3 m_AnkleWant;
+        float m_DragArm;
+        /// <summary>Seconds the arm takes to reach for the ankle and to go back.</summary>
+        const float DragArmTime = 0.4f;
+
+        /// <summary>It has an arm of two links to drag a body with (<see cref="HoldAnkle"/>).</summary>
+        public bool HasDragArm => DragUpper != null && DragFore != null && Model != null;
+
+        /// <summary>
+        /// Every peer, every frame while this robot drags a body (the dragged player calls it): the hand goes to
+        /// <paramref name="offset"/> (the robot's own frame: RobotTraits.DragGrip) as far as the arm reaches. Returns where
+        /// the hand is, in the world — the ankle it holds. Without such an arm: the point itself.
+        /// </summary>
+        public Vector3 HoldAnkle(Vector3 offset)
+        {
+            m_AnkleFrame = Time.frameCount;
+            m_AnkleWant = offset;
+            if (!HasDragArm) return transform.TransformPoint(offset);
+            SolveDragArm(out _, out var hand);
+            return Model.TransformPoint(hand);
+        }
+
+        /// <summary>The dragging arm's elbow and hand now, in the model's space: from its modelled pose to the ankle's place, eased.</summary>
+        void SolveDragArm(out Vector3 elbow, out Vector3 hand)
+        {
+            float w = Mathf.SmoothStep(0f, 1f, m_DragArm);
+            var target = Vector3.Lerp(DragHand, Model.InverseTransformPoint(transform.TransformPoint(m_AnkleWant)), w);
+            // reaching down and back, the elbow goes back and out to the arm's own side (at rest: where it is modelled)
+            var back = DragShoulder + new Vector3(Mathf.Sign(DragShoulder.x) * 0.4f, 0.1f, -0.8f);
+            Player.LimbIK.Solve(DragShoulder, (DragElbow - DragShoulder).magnitude, (DragHand - DragElbow).magnitude, target,
+                Vector3.Lerp(DragElbow, back, w), out elbow, out hand);
+        }
+
+        /// <summary>The dragging arm's part of a frame (the game's Update; a still picture's tool calls it itself).</summary>
+        public void AnimateDragArm(float dt)
+        {
+            if (!HasDragArm) return;
+            bool holding = Time.frameCount - m_AnkleFrame <= 1;
+            if (!holding && m_DragArm <= 0f) return;
+            m_DragArm = Mathf.MoveTowards(m_DragArm, holding ? 1f : 0f, dt / DragArmTime);
+            SolveDragArm(out var elbow, out var hand);
+            DragUpper.localRotation = Quaternion.FromToRotation(DragElbow - DragShoulder, elbow - DragShoulder);
+            DragFore.localPosition = elbow;
+            DragFore.localRotation = Quaternion.FromToRotation(DragHand - DragElbow, hand - elbow);
+        }
+
         // one motion of the worker's arm (CargoMotion), from the network pulse
         float m_SwingT = -1f, m_SwingTime = 1f, m_Bow, m_Dip;
         SwingKind m_Swing;
@@ -253,6 +308,7 @@ namespace Stealth.Enemies
 
             AnimateSensors(dt, hacked, state);
             AnimateArm(dt);
+            AnimateDragArm(dt);
             // Devices (turret, spider, vacuum…) move their bodies themselves; only mobile robots get the body motion.
             if (Model == null || m_Robot == null) return;
 

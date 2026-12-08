@@ -62,6 +62,7 @@ MonoBehaviour:
     CarriesPlayers: 1
     CarrySpeed: 2.2
     LiftTime: 1.5
+    DragGrip: {x: -0.45, y: 0.85, z: -0.35}
     MovesLoot: 0
     LootSeekRadius: 6
     PutDownChance: 0.3

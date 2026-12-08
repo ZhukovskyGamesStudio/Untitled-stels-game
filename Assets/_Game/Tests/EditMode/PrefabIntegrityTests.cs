@@ -42,6 +42,8 @@ namespace Stealth.Tests
             "RobotController.CargoRenderer",
             "RobotController.CargoVisuals",
             "RobotAnimator.ArmUpper",        // only workers have an arm
+            "RobotAnimator.DragUpper",       // only the robots that drag bodies away have that arm
+            "RobotAnimator.DragFore",
             "RobotAnimator.ArmFore",
             "RobotAnimator.ArmHand",
             "RobotController.Tripod",        // only the listener is a tripod

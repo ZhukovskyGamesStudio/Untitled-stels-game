@@ -861,11 +861,15 @@ def nurse(L):
             el, wr = V((-.3, -.05, 1.08)), V((-.3, -.16, 1.3))
         else:                                                                                                    # left: clamp
             el, wr = V((.29, .0, 1.06)), V((.27, -.1, .9))
-        P.add("Body", L.rod(tuple(sh), tuple(el), .036) + L.rod(tuple(el), tuple(wr), .032))
-        P.add("Accent", L.ball(.04, tuple(el)) + L.box((.06, .06, .06), tuple(wr), r=.015))
+        # (the clamp's arm is parts of its own, a link each: it reaches for the ankle of a body it drags — RobotAnimator.DragArm)
+        up, fore = ("ArmUpper", "ArmFore") if sx > 0 else ("", "")
+        P.add("Body" + up, L.rod(tuple(sh), tuple(el), .036))
+        P.add("Body" + fore, L.rod(tuple(el), tuple(wr), .032))
+        P.add("Accent" + up, L.ball(.04, tuple(el)))
+        P.add("Accent" + fore, L.box((.06, .06, .06), tuple(wr), r=.015))
     P.add("Accent", _syringe((-.3, -.14, 1.18), (-.3, -.2, 1.72), r=.036))
     for dx in (-.02, .02):
-        P.add("Accent", L.rod((.27 + dx, -.12, .87), (.27 + dx * 1.6, -.16, .78), .012))                      # clamp jaws
+        P.add("AccentArmFore", L.rod((.27 + dx, -.12, .87), (.27 + dx * 1.6, -.16, .78), .012))               # clamp jaws
     return P
 
 
@@ -1018,11 +1022,13 @@ def gunner(L):
         P.add("Body", L.ball(.17, (sx * .46, 0, 1.64), scale=(1, 1.1, .8)))                                # pauldron
         P.add("Accent", L.cyl(.18, .03, (sx * .47, 0, 1.58), rot=(0, math.radians(18 * sx), 0)))
         el = V((sx * .5, -.06, 1.18)) if sx > 0 else V((-.5, -.18, 1.12))
-        P.add("Body", L.rod(tuple(sh), tuple(el), .07))
-        P.add("Accent", L.ball(.075, tuple(el)))
+        # (the left arm is parts of its own, a link each: it reaches for the ankle of a body it drags — RobotAnimator.DragArm)
+        up = "ArmUpper" if sx > 0 else ""
+        P.add("Body" + up, L.rod(tuple(sh), tuple(el), .07))
+        P.add("Accent" + up, L.ball(.075, tuple(el)))
         if sx > 0:                                                                                           # left: forearm and fist
-            P.add("Body", L.shell([(.86, .07, .075, 2.4, .5, -.12), (1.02, .085, .09, 2.6, .5, -.09), (1.16, .07, .075, 2.4, .5, -.06)], caps=.02))
-            P.add("Accent", L.box((.12, .14, .14), (.5, -.13, .8), r=.03))
+            P.add("BodyArmFore", L.shell([(.86, .07, .075, 2.4, .5, -.12), (1.02, .085, .09, 2.6, .5, -.09), (1.16, .07, .075, 2.4, .5, -.06)], caps=.02))
+            P.add("AccentArmFore", L.box((.12, .14, .14), (.5, -.13, .8), r=.03))
     # the rotary gun on the right forearm
     gx, gz = -.5, 1.1
     P.add("Body", L.shell([(0, .1, .1, 2.2), (.12, .11, .11, 2.2), (.3, .09, .09, 2.2)], axis="-Y", loc=(gx, -.16, gz), caps=.03))
@@ -1215,15 +1221,19 @@ def maniac(L):
     for sx in (-1, 1):
         sh, el, wr = V((sx * .34, -.08, 1.6)), V((sx * .38, -.1, 1.18)), V((sx * .34, -.2, .76))
         P.add("Body", L.ball(.08, tuple(sh)))
-        P.add("Body", L.rod(tuple(sh), tuple(el), .036) + L.rod(tuple(el), tuple(wr), .03))
-        P.add("Accent", L.ball(.045, tuple(el)) + L.box((.07, .07, .08), tuple(wr), r=.018))
+        # (the clamp's arm is parts of its own, a link each: it reaches for the ankle of a body it drags — RobotAnimator.DragArm)
+        up, fore = ("ArmUpper", "ArmFore") if sx < 0 else ("", "")
+        P.add("Body" + up, L.rod(tuple(sh), tuple(el), .036))
+        P.add("Body" + fore, L.rod(tuple(el), tuple(wr), .03))
+        P.add("Accent" + up, L.ball(.045, tuple(el)))
+        P.add("Accent" + fore, L.box((.07, .07, .08), tuple(wr), r=.018))
         if sx > 0:                                                                                           # left: the hook
             P.add("Accent", L.rod(tuple(wr), tuple(wr + V((0, -.02, -.14))), .014))
             P.add("Accent", [_poly_arc(wr + V((0, -.07, -.18)), .055, -10, 200, .014, "YZ", 8)])
         else:                                                                                                # right: the clamp
             for a in (0, 2.1, 4.2):
                 d = V((math.cos(a) * .04, math.sin(a) * .04 - .01, 0))
-                P.add("Accent", [lathe_between([(.012, 0), (.009, .6), (0, 1)], wr + d * .5 + V((0, 0, -.03)), wr + d * 1.6 + V((0, -.02, -.2)), seg=6)])
+                P.add("AccentArmFore", [lathe_between([(.012, 0), (.009, .6), (0, 1)], wr + d * .5 + V((0, 0, -.03)), wr + d * 1.6 + V((0, -.02, -.2)), seg=6)])
     for sx, leg in ((-1, "AccentLeg0"), (1, "AccentLeg1")):
         x = sx * hx
         P.add(leg, L.ball(.07, (x, .02, hz)))

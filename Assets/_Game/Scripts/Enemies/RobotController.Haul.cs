@@ -7,7 +7,7 @@ namespace Stealth.Enemies
     /// <summary>What a robot that carries players is doing with a body (pure, unit tested).</summary>
     public enum HaulStep : byte { None, Fetch, Lift, Carry, Put }
 
-    /// <summary>The steps of carrying a knocked-out player away (pure): walk to the body, lift it, carry it, put it down.</summary>
+    /// <summary>The steps of carrying a knocked-out player away (pure): walk to the body, take it by an ankle, drag it away, let it go.</summary>
     public static class HaulRules
     {
         /// <summary>How close to the body it stops to lift it, metres.</summary>
@@ -16,7 +16,7 @@ namespace Stealth.Enemies
         public const float PutReach = 1.3f;
 
         /// <summary>
-        /// The next step. <paramref name="liftable"/>: the body lies free; <paramref name="held"/>: it is on this robot's back;
+        /// The next step. <paramref name="liftable"/>: the body lies free; <paramref name="held"/>: this robot drags it;
         /// <paramref name="near"/>: at the body (fetching) or at the place (carrying); <paramref name="timeUp"/>: the lift or
         /// the put-down has taken its time. None: it gives up (the body is gone, freed or taken).
         /// </summary>
@@ -52,8 +52,8 @@ namespace Stealth.Enemies
     }
 
     /// <summary>
-    /// Carrying knocked-out players (server): a robot with <see cref="RobotTraits.CarriesPlayers"/> walks to a body, lifts
-    /// it on its back and takes it to its place (<see cref="HaulRules.PlaceOf"/>). Hacked on the way, it drops the body
+    /// Carrying knocked-out players (server): a robot with <see cref="RobotTraits.CarriesPlayers"/> walks to a body, takes
+    /// it by an ankle and drags it to its place (Player.DragRules) (<see cref="HaulRules.PlaceOf"/>). Hacked on the way, it lets the body go
     /// where it stands — the team's chance.
     /// </summary>
     public partial class RobotController

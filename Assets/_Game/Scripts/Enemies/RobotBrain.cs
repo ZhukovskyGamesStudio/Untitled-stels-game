@@ -114,10 +114,12 @@ namespace Stealth.Enemies
         [Header("Carrying players")]
         [Tooltip("A player it knocks out (or one lying near, put down by its side) it lifts and carries away: a servant to the prison, a renegade to its lair.")]
         public bool CarriesPlayers;
-        [Tooltip("How fast it walks with a body on its back.")]
+        [Tooltip("How fast it walks dragging a body.")]
         public float CarrySpeed = 2.2f;
-        [Tooltip("Seconds it takes to lift a body.")]
+        [Tooltip("Seconds it takes to take hold of a body.")]
         public float LiftTime = 1.5f;
+        [Tooltip("Where its hand holds the ankle of the body it drags, in its own frame (x right, y up from its feet, z forward), metres.")]
+        public Vector3 DragGrip = new(0.42f, 0.55f, -0.2f);
 
         [Header("Moving loot (workers)")]
         [Tooltip("On patrol it picks up loot lying on the floor nearby and puts what it carries down somewhere else.")]

@@ -120,7 +120,7 @@ def check_contract(name, objs, report):
     want = contract(name)
     have = {o.name: o for o in objs}
     errors = 0
-    missing, extra = set(want) - set(have), set(have) - set(want)
+    missing, extra = set(want) - set(have) - set(DRAG_ARM), set(have) - set(want) - set(DRAG_ARM)
     if category(name) in ("Props", "Level") and objs:
         lo0 = [min(b[0][k] for b in want.values()) for k in range(3)]
         hi0 = [max(b[1][k] for b in want.values()) for k in range(3)]
@@ -321,6 +321,10 @@ def load_style(style):
     return mod.Style(), getattr(mod, "DESIGNS", {})
 
 
+# The arm a carrier robot drags a body with: two links, each a part in the body's and the accent's colour
+# (RobotAnimator.DragArm). Kept as parts of their own even where the model on disk does not have them yet.
+DRAG_ARM = ("BodyArmUpper", "AccentArmUpper", "BodyArmFore", "AccentArmFore")
+
 MOVING = ("AccentWheel", "AccentRotor", "AccentLidar", "AccentHead", "AccentLeg", "AccentLid", "AccentDrill")
 
 
@@ -329,7 +333,7 @@ def fit_roles(name, P):
     shows only the original's parts."""
     have = set(contract(name))
     for role in list(P):
-        if role in have or role + "Upper" in have:
+        if role in have or role + "Upper" in have or role in DRAG_ARM:
             continue
         to = next((r for r in ("Accent", "Body", "Eye") if r in have and r != role), None)
         if to:

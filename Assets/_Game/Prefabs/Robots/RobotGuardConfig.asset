@@ -51,6 +51,7 @@ MonoBehaviour:
     CarriesPlayers: 1
     CarrySpeed: 2.2
     LiftTime: 1.5
+    DragGrip: {x: 0.38, y: 0.6, z: -0.35}
     SuspiciousAt: 0.25
     SuspicionDecay: 0.35
     PatrolWaitMin: 6.25

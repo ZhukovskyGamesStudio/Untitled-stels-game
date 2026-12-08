@@ -229,13 +229,16 @@ namespace Stealth.EditorTools
                     if (r.gameObject.name.StartsWith("Goo")) r.sharedMaterial = M("Goo");
                 return go;
             });
-            robot(RobotKind.Nurse, RobotPrefabs + "/RobotNurse.prefab", () => MobileRobot("RobotNurse", ModelOr("robot_nurse", "robot_sorter"), "RobotBody", 0.32f, new Vector3(0, 1.53f, 0.25f), ripple, (s, t, anim) =>
+            // (the patient is dragged by the left arm, the one with the clamp: S16_Derelict.nurse — sh, el, the jaws' middle at Blender +x;
+            // her arm is short and her hand high: the body's hips hang off the floor, DragRules.Hips)
+            robot(RobotKind.Nurse, RobotPrefabs + "/RobotNurse.prefab", () => DragArm(MobileRobot("RobotNurse", ModelOr("robot_nurse", "robot_sorter"), "RobotBody", 0.32f, new Vector3(0, 1.53f, 0.25f), ripple, (s, t, anim) =>
             {
                 s.ViewDistance = 11f; s.ViewAngle = 110f; s.DetectionSpeed = 0.6f; s.HearingMultiplier = 0.6f;
                 t.CanUseStairs = false;
                 t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 2.6f; t.ChaseSpeed = 3.6f;
                 t.Attack = AttackKind.Sedate; t.CarriesPlayers = true; // the patient is put to sleep and taken to a bed
-            }));
+                t.DragGrip = new Vector3(-0.3f, 0.9f, -0.3f);
+            }), new Vector3(-0.24f, 1.3f, 0f), new Vector3(-0.29f, 1.06f, 0f), new Vector3(-0.27f, 0.82f, 0.14f)));
             robot(RobotKind.Mimic, RobotPrefabs + "/RobotMimic.prefab", () =>
             {
                 var go = MobileRobot("RobotMimic", ModelOr("robot_mimic", "robot_thumper"), "WorkerBody", 0.42f, new Vector3(0, 0.49f, 0.29f), ripple, (s, t, anim) =>
@@ -280,7 +283,10 @@ namespace Stealth.EditorTools
                     t.PatrolSpeed = 1.8f; t.InvestigateSpeed = 2.8f; t.ChaseSpeed = 3.6f;
                     t.Attack = AttackKind.Shoot; t.AttackRange = 11f; t.AttackCooldown = 2.8f; // break the line of sight between shots
                     t.CarriesPlayers = true;
+                    t.DragGrip = new Vector3(-0.45f, 0.85f, -0.35f);
                 });
+                // the gun is its right forearm: it drags with the left arm, the fist (S16_Derelict.gunner — sh, el, the fist at Blender +x)
+                DragArm(go, new Vector3(-0.44f, 1.58f, 0f), new Vector3(-0.5f, 1.18f, 0.06f), new Vector3(-0.5f, 0.8f, 0.13f));
                 var rc = go.GetComponent<RobotController>();
                 var muzzle = Child(go.transform, "Muzzle", new Vector3(0.5f, 1.1f, 0.99f));
                 rc.Muzzle = muzzle.transform;
@@ -322,13 +328,15 @@ namespace Stealth.EditorTools
                 t.PatrolSpeed = 1.4f; t.InvestigateSpeed = 3f; t.ChaseSpeed = 3.8f;
                 t.Attack = AttackKind.Shriek; t.AttackRange = 6f; t.AttackCooldown = 7f; t.RoleRadius = 8f; t.RoleDuration = 3.5f;
             }));
-            robot(RobotKind.Maniac, RobotPrefabs + "/RobotManiac.prefab", () => MobileRobot("RobotManiac", ModelOr("robot_maniac", "robot_guard"), "ThumperBody", 0.4f, new Vector3(0, 1.735f, 0.37f), ripple, (s, t, anim) =>
+            // (it drags with the right arm, the three-claw clamp: S16_Derelict.maniac — sh, el, the claws' middle at Blender -x)
+            robot(RobotKind.Maniac, RobotPrefabs + "/RobotManiac.prefab", () => DragArm(MobileRobot("RobotManiac", ModelOr("robot_maniac", "robot_guard"), "ThumperBody", 0.4f, new Vector3(0, 1.735f, 0.37f), ripple, (s, t, anim) =>
             {
                 s.ViewDistance = 13f; s.ViewAngle = 110f; s.DetectionSpeed = 0.8f; s.HearingMultiplier = 0.5f;
                 t.PatrolSpeed = 1.7f; t.InvestigateSpeed = 2.8f; t.ChaseSpeed = 4.3f; t.AttackRange = 1.6f;
                 t.Role = RobotRole.Maniac; t.RolePeriod = 25f; t.RoleRadius = 6f; // how well it knows where its prey is
                 t.CarriesPlayers = true;
-            }));
+                t.DragGrip = new Vector3(0.3f, 0.7f, -0.35f);
+            }), new Vector3(0.34f, 1.6f, 0.08f), new Vector3(0.38f, 1.18f, 0.1f), new Vector3(0.34f, 0.64f, 0.21f)));
             robot(RobotKind.Relay, SensorPrefabs + "/SensorRelay.prefab", () => Device<LureRelay>("SensorRelay", ModelOr("robot_relay", "sensor_lidar"), "TurretBody", false, false, (root, r) =>
             {
                 r.Profile = Profile<RelayProfile>("SensorRelay", p => p.ForgetRate = 1f);

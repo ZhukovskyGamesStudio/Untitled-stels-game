@@ -62,7 +62,11 @@ namespace Stealth.EditorTools
                     s.ViewDistance = 13f; s.ViewAngle = 100f; // deaf: the first houses are full of guards
                     t.PatrolSpeed = 1.8f; t.InvestigateSpeed = 2.8f; t.ChaseSpeed = 4f;
                     t.PatrolWaitMin = 6.25f; t.PatrolWaitMax = 12.5f; // stands at a point long enough to be read and slipped past
+                    t.DragGrip = new Vector3(0.38f, 0.6f, -0.35f);
                 });
+                // it drags a body with its right forelimb: the femur blade from its joint on the coxa, the tibia blade and the hook
+                // (creatures/walkers.py guard: el, wr, tip of the limb at Blender -x)
+                DragArm(go, new Vector3(0.3f, 1.24f, 0.33f), new Vector3(0.23f, 1.64f, 0.55f), new Vector3(0.21f, 0.98f, 0.5f));
                 // what a guard may carry (the hostage's cage key) hangs at its belt behind, off to one side — the lower edge of
                 // the torso (it starts at 1.5 m over the legs), where a player sneaking up sees it
                 var rc = go.GetComponent<RobotController>();
@@ -554,6 +558,33 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>Navmesh robot: NetworkObject + server NetworkTransform + NavMeshAgent + RobotController + animator.</summary>
+        /// <summary>
+        /// The arm a carrier drags a body with (RobotAnimator.HoldAnkle): the model's parts *ArmUpper and *ArmFore go onto
+        /// pivots at the shoulder and the elbow. The joints are given in the model's space as the model the game shows has
+        /// them (Unity: x = -Blender x, y = Blender z, z = -Blender y) — the style's version for a robot that has one, whose
+        /// meshes take the base model's place on the same parts. Returns <paramref name="root"/>.
+        /// </summary>
+        static GameObject DragArm(GameObject root, Vector3 shoulder, Vector3 elbow, Vector3 hand)
+        {
+            var anim = root.GetComponent<RobotAnimator>();
+            var model = anim.Model;
+            var upper = Child(model, "DragUpperPivot", shoulder).transform;
+            var fore = Child(model, "DragForePivot", elbow).transform;
+            int moved = 0;
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name is "BodyArmUpper" or "AccentArmUpper") { t.SetParent(upper, true); moved++; }
+                else if (t.name is "BodyArmFore" or "AccentArmFore") { t.SetParent(fore, true); moved++; }
+            }
+            if (moved == 0) Debug.LogError($"[Builder] {root.name}: the model has no *ArmUpper / *ArmFore parts to drag a body with");
+            anim.DragUpper = upper;
+            anim.DragFore = fore;
+            anim.DragShoulder = shoulder;
+            anim.DragElbow = elbow;
+            anim.DragHand = hand;
+            return root;
+        }
+
         static GameObject MobileRobot(string name, string file, string bodyMat, float radius, Vector3 eyePos, RadioRipple ripple,
             Action<RobotSenses, RobotTraits, AnimationSettings> config)
         {

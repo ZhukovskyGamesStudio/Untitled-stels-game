@@ -655,19 +655,20 @@ namespace Stealth.Player
             if (!IsOwner) { HoldRemoteSeat(); return; }
             if (Camera == null) return;
             if (!ReferenceEquals(UsingTerminal, null) && UsingTerminal == null) StopTerminal(); // the house went away
-            bool choosing = Choosing;
+            bool choosing = Choosing, carried = false;
             if (UsingTerminal != null) ShowTerminalView();
             else if (choosing) ShowChoosingView();
             else
             {
                 if (m_ChoosingView) { m_ChoosingView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
                 UpdateWatching();
-                bool carried = Watching == null && Captive == CaptiveKind.Carried && Captor != null;
+                carried = Watching == null && Captive == CaptiveKind.Carried && Captor != null;
                 if (carried) ShowCarriedView();
                 else if (m_CarriedView) { m_CarriedView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
             }
-            // through a teammate's eyes the body lying on the floor is seen like anyone's; on the start screen the figure stands on its spot
-            ShowOwnBody(Watching != null || choosing);
+            // through a teammate's eyes the body lying on the floor is seen like anyone's (dragged away, from behind it, too);
+            // on the start screen the figure stands on its spot
+            ShowOwnBody(Watching != null || choosing || carried);
             if (Watching == null) PublishView(); // (watching, the camera is someone else's: the last own view stays)
         }
 
@@ -675,16 +676,16 @@ namespace Stealth.Player
         static readonly RaycastHit[] s_CarryHits = new RaycastHit[8];
 
         /// <summary>
-        /// Owner, carried away on a robot's back: the view from behind and over the robot and the body it carries (from the
-        /// head it looked out of the body's inside and clipped through it and the robot), kept off the walls.
+        /// Owner, dragged away by a robot: the view from behind and over the body and the robot that drags it (from the
+        /// head it looked out of the body's inside), kept off the walls.
         /// </summary>
         void ShowCarriedView()
         {
             var robot = Captor;
             m_CarriedView = true;
-            var pivot = CarryPoint(robot) + Vector3.up * 0.25f;
+            var pivot = (robot.transform.position + transform.position) * 0.5f + Vector3.up * 0.9f;
             var back = Vector3.ProjectOnPlane(-robot.transform.forward, Vector3.up).normalized;
-            var want = pivot + back * 2.3f + Vector3.up * 1.1f;
+            var want = pivot + back * 2.8f + Vector3.up * 1.4f;
             var dir = want - pivot;
             float dist = dir.magnitude;
             dir /= Mathf.Max(dist, 1e-4f);
