@@ -389,7 +389,7 @@ namespace Stealth.Items
 
         /// <summary>Furniture of sheet steel (the rest is wood): what it sounds like.</summary>
         public static bool Steel(PropKind kind) => kind is PropKind.Cabinet or PropKind.Lockers or PropKind.Safe or PropKind.FilingCabinet or PropKind.FilePedestal or PropKind.PartsCabinet
-            or PropKind.MedicineCabinet or PropKind.Fridge or PropKind.Dishwasher or PropKind.MedFridge or PropKind.MorgueCooler or PropKind.MorgueCoolerSmall;
+            or PropKind.MedicineCabinet or PropKind.Fridge or PropKind.Dishwasher or PropKind.MedFridge or PropKind.MorgueCooler or PropKind.MorgueCoolerSmall or PropKind.LabFreezer;
 
         /// <summary>Seconds to open or close a part.</summary>
         public const float OpenSeconds = 0.35f;

@@ -330,6 +330,13 @@ namespace Stealth.Level
                 m_NextFeed = now + FeedPeriod;
                 m_FeedStep = 0;
                 Targets(TerminalKind.Cameras, transform.position, m_Feeds);
+                // the cameras' rooms drawn for their pictures, before the first is taken (one a frame from the next)
+                if (ActiveLevel.Layout is { } l)
+                    foreach (var watched in m_Feeds)
+                        if (watched != null && l.RoomAt(watched.Position) is { } seen) RoomCulling.Watch(seen.Id, Time.time);
+                // (the first picture next frame: the culling puts the rooms back on their renderers at its tick)
+                if (FeedCamera.enabled) FeedCamera.enabled = false;
+                return;
             }
             int n = Mathf.Min(m_Feeds.Count, Mathf.Min(Feeds.Length, Shown));
             while (m_FeedStep < n && (m_Feeds[m_FeedStep] == null || Feeds[m_FeedStep] == null)) m_FeedStep++;
@@ -450,6 +457,8 @@ namespace Stealth.Level
                 if (FeedCamera.enabled) FeedCamera.enabled = false;
                 return;
             }
+            // its room drawn while watched (the culling hides the furniture of rooms the player does not see into)
+            if (ActiveLevel.Layout is { } l && l.OverloadRooms.TryGetValue(Index, out int shown)) RoomCulling.Watch(shown, Time.time);
             if (FeedCamera.enabled) { FeedCamera.enabled = false; return; } // (on for one frame)
             float now = Time.unscaledTime;
             if (now < m_NextFeed) return;
@@ -460,6 +469,7 @@ namespace Stealth.Level
                 if (layout == null || !layout.OverloadRooms.TryGetValue(Index, out int room)) return;
                 m_View = ChargePower.View(layout, room);
             }
+            if (ActiveLevel.Layout is { } lay && lay.OverloadRooms.TryGetValue(Index, out int its) && !RoomCulling.Shows(its)) { m_NextFeed = 0f; return; } // (its furniture not back yet)
             FeedCamera.transform.SetPositionAndRotation(m_View.Value.position, m_View.Value.rotation);
             FeedCamera.targetTexture = Feeds[0];
             FeedCamera.enabled = true;

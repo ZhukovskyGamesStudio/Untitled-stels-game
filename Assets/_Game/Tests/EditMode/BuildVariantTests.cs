@@ -26,11 +26,21 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ShippingPlayersShareCompressedContentAndPlainOnesUncompressed()
+        public void ShippingPlayersShareCompressedContentAndEachPlainOneHasItsOwn()
         {
-            Assert.That(BuildVariants.ContentFolder(BuildVariant.Development), Is.EqualTo(BuildVariants.ContentFolder(BuildVariant.Release)));
             Assert.That(BuildVariants.ContentFolder(BuildVariant.DevelopmentShipping), Is.EqualTo(BuildVariants.ContentFolder(BuildVariant.ReleaseShipping)));
+            Assert.That(BuildVariants.ContentFolder(BuildVariant.Development), Is.Not.EqualTo(BuildVariants.ContentFolder(BuildVariant.Release)));
             Assert.That(BuildVariants.ContentFolder(BuildVariant.Development), Is.Not.EqualTo(BuildVariants.ContentFolder(BuildVariant.ReleaseShipping)));
+            Assert.That(BuildVariants.ContentFolder(BuildVariant.Release), Is.Not.EqualTo(BuildVariants.ContentFolder(BuildVariant.ReleaseShipping)));
+        }
+
+        [Test]
+        public void OnlyTheDevelopmentPlayerHasLooseContentAndEveryLayoutHasItsOwnFolder()
+        {
+            Assert.That(BuildVariants.All.Where(BuildVariants.LooseContent), Is.EquivalentTo(new[] { BuildVariant.Development }));
+            // (a folder is built in one layout only: loose files and an archive in one folder would both be carried into the player)
+            foreach (var group in BuildVariants.All.GroupBy(BuildVariants.ContentFolder))
+                Assert.That(group.Select(v => (BuildVariants.LooseContent(v), BuildVariants.IsShipping(v))).Distinct().Count(), Is.EqualTo(1), group.Key);
         }
 
         [TestCase("dev", BuildVariant.Development)]

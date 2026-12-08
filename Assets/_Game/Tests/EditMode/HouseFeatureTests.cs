@@ -75,6 +75,7 @@ namespace Stealth.Tests
             for (int seed = 1; seed < 200; seed++) seen.Add(HouseFeatures.LocationOf(HouseKinds.Of(seed, 2)));
             Assert.AreEqual(5, seen.Count, "offices, hospitals, garages, apartment blocks and abandoned stations");
             int tall = 0, backed = 0;
+            var loose = new List<string>();
             foreach (var l in TestHouses.Sample)
             {
                 int seed = l.Seed;
@@ -91,6 +92,7 @@ namespace Stealth.Tests
                     var f = Furnisher.FootprintOf(p.Kind); // (as placed: scaled to the place it took; 0 = 1)
                     float k = p.Scale > 0f ? p.Scale : 1f;
                     if (HouseFeatures.AtAWall(l, p, new Rect(f.x * k, f.y * k, f.width * k, f.height * k))) backed++;
+                    else loose.Add($"{seed}/{l.LevelIndex} {l.Kind} {p.Kind} scale {k:0.00} in {l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Type}");
                 }
                 Assert.Greater(l.Crates.Count, 0);
                 Assert.IsTrue(l.Crates.All(c => l.Props[c].Kind == PropKind.Crate));
@@ -98,7 +100,7 @@ namespace Stealth.Tests
             }
             // the console is built to stand with its back to a wall (it stood in a locker room's middle, its bare back to the door)
             Assert.Greater(tall, 0, "the sample has offices");
-            Assert.GreaterOrEqual(backed, tall * 0.9f, $"a tall point of interest stands at a wall: {backed} of {tall}");
+            Assert.GreaterOrEqual(backed, tall * 0.9f, $"a tall point of interest stands at a wall: {backed} of {tall}; not: {string.Join("; ", loose)}");
         }
 
         [Test]

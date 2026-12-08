@@ -41,6 +41,7 @@ namespace Stealth.Level
             if (room.Area < 4f) return;
             m_Printer = false;
             m_Fridge = false;
+            m_LabRows = false;
             m_Table = false;
             m_InRoom.Clear();
             m_Cap = room.Area > 70f ? 2 : 1;
@@ -265,6 +266,10 @@ namespace Stealth.Level
             public const int StaffDesk = 0;
             /// <summary>A morgue: the steel counter with its sink (after the fridges' three options).</summary>
             public const int MorgueCounter = 3;
+            /// <summary>A hospital's lab (<see cref="LabLayout"/>): its own pair of pieces against a wall, then the one (after the three generic options).</summary>
+            public const int LabPair = 3, LabOne = 4;
+            /// <summary>A hospital's lab: its rows of bench modules out from a wall (<see cref="LabRowShapes"/>, biggest first).</summary>
+            public const int LabRows = 5;
             /// <summary>The first of the signature pieces (<see cref="Signature"/>; after every themed room's own runs).</summary>
             public const int Signature = 10;
         }
@@ -325,6 +330,17 @@ namespace Stealth.Level
                 m_BareIsland = false;
                 if (!free) Anchor(room, Option.Smallest, 1, false, 0.8f);
                 if (m_Morgue == MorgueLayout.Suite) LampsOverTables(room);
+                return;
+            }
+            if (room.Type == RoomType.Lab && Clinic)
+            {
+                // what the lab is (LabLayoutOf) by its wall piece — the analysers, the fume hood with its reagents, the biosafety
+                // cabinet with its freezer — and its island (the islands pass adds more of them where the floor takes them)
+                m_Lab = LabLayoutOf(m_L.Seed, room.Id);
+                if (!Anchor(room, Option.LabPair, 1, false, 0.8f)) Anchor(room, Option.LabOne, 1, false, 0.7f);
+                // then what a lab is known by (2026-12-08 references): rows of the same bench out from a wall, each under its
+                // reagent shelves, stools down both sides and aisles between — the islands pass is the fallback where none fit
+                m_LabRows = Anchor(room, Option.LabRows, LabRowShapes.Length, false, 0.8f);
                 return;
             }
             if (room.Type == RoomType.NurseStation && StationCounter(room)) return;
@@ -466,6 +482,19 @@ namespace Stealth.Level
 
         /// <summary>Between the middles of the autopsy suite's tables, side by side: a table's 0.8 m and a walk of 1.3 m (the lamps over them, 2.04 m across, clear each other).</summary>
         const float MorgueTableStep = 2.1f;
+
+        /// <summary>The lab island (hospital_lab.py): a stool's middle from the island's, its worktop's height and a free strip on it for loot (each long side), metres.</summary>
+        const float LabIslandStool = 0.98f, LabIslandTop = 0.925f, LabIslandLoot = 0.45f;
+        /// <summary>A lab's rows (<see cref="Option.LabRows"/>): how many rows side by side and how many bench modules in each, biggest first (five at most: option 10 is <see cref="Option.Signature"/>). Every lab kind gets them.</summary>
+        static readonly (int rows, int modules)[] LabRowShapes = { (3, 2), (2, 2), (1, 3), (1, 2), (2, 1) }; // (a longer row before two stubs: the stubs left the middle bare; one module alone is the islands pass)
+
+        /// <summary>Between the middles of two rows of lab benches: a bench's 1.5 m, a stool each side, a walk of 0.85 m between the stools.</summary>
+        const float LabRowStep = 3.2f;
+
+        /// <summary>The lab being furnished got its rows of benches (<see cref="Option.LabRows"/>): no islands then.</summary>
+        bool m_LabRows;
+
+        const float LabIslandAisle = 1.0f; // (the walkway round the lab island: a robot is 0.8 m wide — the full aisle kept it out of labs under 7 m)
 
         /// <summary>The suite's lamps from the ceiling, one over each of its autopsy tables (nothing to walk into, as in a theatre).</summary>
         void LampsOverTables(PlanRoom room)
@@ -633,6 +662,43 @@ namespace Stealth.Level
                 case (RoomType.Lab, Option.Smaller) when Clinic: return Single(PropKind.MedFridge, 0.75f);
                 case (RoomType.Lab, Option.Smallest) when Clinic: { Single(PropKind.MedicineCabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.MedicineCabinet), 1.65f)); return 0.95f; }
                 case (RoomType.Lab, Option.Signature + 1) when Clinic: return Single(PropKind.ClinicBench, 1.85f);
+                // a hospital's lab by what it is (LabLayoutOf): two analysers side by side, the fume hood with the reagent shelf beside
+                // it, the biosafety cabinet with a sample freezer beside it — then the first of them alone
+                case (RoomType.Lab, Option.LabPair) when Clinic:
+                case (RoomType.Lab, Option.LabOne) when Clinic:
+                {
+                    var (a, c) = m_Lab switch
+                    {
+                        LabLayout.Analysis => (PropKind.BloodAnalyser, PropKind.BloodAnalyser),
+                        LabLayout.Chemistry => (PropKind.FumeHood, PropKind.ReagentShelf),
+                        _ => (PropKind.BiosafetyCabinet, PropKind.LabFreezer),
+                    };
+                    if (option == Option.LabOne) return Single(a, FootprintOf(a).width + 0.05f);
+                    float wa = FootprintOf(a).width, wc = FootprintOf(c).width, gap = 0.08f, half = (wa + gap + wc) / 2f;
+                    b.Add(a, f.P(-half + wa / 2f, BackOf(a)), f.Face);
+                    b.Add(c, f.P(half - wc / 2f, BackOf(c)), f.Face);
+                    return wa + gap + wc + 0.05f;
+                }
+                // a hospital's lab's rows: bench modules end to end out from the wall (the first one's end at it), a stool at
+                // each module's knee space on both sides, loot on a work strip beside the shelves; the rows side by side along the wall
+                case (RoomType.Lab, >= Option.LabRows) when Clinic && option < Option.LabRows + LabRowShapes.Length:
+                {
+                    var (rows, modules) = LabRowShapes[option - Option.LabRows];
+                    float length = FootprintOf(PropKind.LabIsland).width, half = (rows - 1) / 2f;
+                    for (int r = 0; r < rows; r++)
+                    {
+                        float u = (r - half) * LabRowStep;
+                        for (int m = 0; m < modules; m++)
+                        {
+                            float v = WallGap + length * (m + 0.5f);
+                            b.Add(PropKind.LabIsland, f.P(u, v), f.Face + 90f);
+                            if (Chance(0.8)) b.Add(PropKind.BarStool, f.P(u - LabIslandStool, v + R(-0.15f, 0.15f)), f.Face);
+                            if (Chance(0.8)) b.Add(PropKind.BarStool, f.P(u + LabIslandStool, v + R(-0.15f, 0.15f)), f.Face);
+                        }
+                        if (Chance(0.7)) b.Item(f.P(u + (Chance(0.5) ? LabIslandLoot : -LabIslandLoot), WallGap + length * (m_Rng.Next(modules) + 0.5f) + R(-0.3f, 0.3f), LabIslandTop));
+                    }
+                    return (rows - 1) * LabRowStep + FootprintOf(PropKind.LabIsland).height + 2f * (LabIslandStool + 0.2f - FootprintOf(PropKind.LabIsland).height / 2f) + 0.05f;
+                }
                 // a hospital's offices (Practice): the doctor's desk with a chair for the patient, the on-call room's bed
                 case (RoomType.Office, >= Option.Signature) when Clinic && m_Practice == Practice.Consulting:
                     b.Add(PropKind.DoctorDesk, f.P(0, BackOf(PropKind.DoctorDesk)), f.Face);
@@ -825,6 +891,31 @@ namespace Stealth.Level
         void Islands(PlanRoom room, int count)
         {
             if (count <= 0) return;
+            if (room.Type == RoomType.Lab && Clinic && m_LabRows) return; // (the lab's rows are its middle)
+            if (room.Type == RoomType.Lab && Clinic && !m_BareIsland)
+            {
+                // no row out from a wall fit (doorways, windows, the terminal desk): free-standing rows of bench modules in
+                // the middle — two end to end, else one — then the bench pairs: while the island fit nowhere every try asked
+                // for it again, and the middle stayed bare
+                m_IslandModules = 2;
+                int got = IslandsAt(room, count);
+                m_IslandModules = 1;
+                if (got == 0) got = IslandsAt(room, 1);
+                m_NoLabIsland = true;
+                IslandsAt(room, count - got);
+                m_NoLabIsland = false;
+                return;
+            }
+            IslandsAt(room, count);
+        }
+
+        bool m_NoLabIsland; // (Islands: the lab island was tried; the benches now)
+        int m_IslandModules = 1; // (Islands: bench modules end to end in a lab's free-standing row)
+
+        /// <summary>Up to <paramref name="count"/> island groups, middle first; how many went in.</summary>
+        int IslandsAt(PlanRoom room, int count)
+        {
+            if (count <= 0) return 0;
             var spots = new List<Vector3>();
             var b = room.Bounds;
             for (float x = b.xMin + 1.5f; x < b.xMax - 1.4f; x += 0.5f)
@@ -844,8 +935,10 @@ namespace Stealth.Level
                 var batch = new Batch();
                 Island(room, f, batch);
                 // a small room keeps a narrower way round its table (the walk check at placement has the last word)
-                if (batch.Pieces.Count > 0 && TryCommit(room, batch, 0.05f, room.Area < 24f ? 0.8f : Aisle)) placed++;
+                float aisle = room.Area < 24f ? 0.8f : batch.Pieces.Exists(p => p.Kind == PropKind.LabIsland) ? LabIslandAisle : Aisle;
+                if (batch.Pieces.Count > 0 && TryCommit(room, batch, 0.05f, aisle)) placed++;
             }
+            return placed;
         }
 
         /// <summary>One island group of the room's type around frame origin.</summary>
@@ -1008,7 +1101,23 @@ namespace Stealth.Level
                         b.Item(f.P(R(-0.6f, 0.6f), 0.2f, 1.105f));
                     }
                     break;
+                case RoomType.Lab when Clinic && !m_BareIsland && !m_NoLabIsland:
+                {
+                    // a free-standing row of lab bench modules (hospital_lab.py: open shelves over a double-sided bench), end to
+                    // end along u, a stool at each module's knee space on both sides
+                    float length = FootprintOf(PropKind.LabIsland).width, half = (m_IslandModules - 1) / 2f;
+                    for (int m = 0; m < m_IslandModules; m++)
+                    {
+                        float u = (m - half) * length;
+                        b.Add(PropKind.LabIsland, f.P(u, 0), f.Face);
+                        if (Chance(0.8)) b.Add(PropKind.BarStool, f.P(u + R(-0.15f, 0.15f), LabIslandStool), f.Back);
+                        if (Chance(0.8)) b.Add(PropKind.BarStool, f.P(u + R(-0.15f, 0.15f), -LabIslandStool), f.Face);
+                    }
+                    b.Item(f.P((m_Rng.Next(m_IslandModules) - half) * length + R(-0.3f, 0.3f), Chance(0.5) ? LabIslandLoot : -LabIslandLoot, LabIslandTop)); // (the clear strips beside its duct, between its racks)
+                    break;
+                }
                 case RoomType.Lab when Clinic:
+                    if (m_BareIsland) { b.Add(PropKind.ClinicBench, f.P(0, 0), f.Face); break; }
                     if (roll < 0.65)
                     {   // the lab's island: two benches back to back, a stool at each
                         b.Add(PropKind.ClinicBench, f.P(0, 0.4f), f.Face);

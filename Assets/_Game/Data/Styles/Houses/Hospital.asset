@@ -181,6 +181,24 @@ MonoBehaviour:
     Plain: 1
     Ceiling: {fileID: 2100000, guid: c0225da4f23390b4381aca526636c09e, type: 2}
     CeilingTile: 1.2
+  - Room: 15
+    Wall: {fileID: 2100000, guid: a4df77da65cffab47ab33d2cfa355b7b, type: 2}
+    WallTile: 2
+    Lower: {fileID: 2100000, guid: 2dc6164bb83ecb94f916f37a049b81ea, type: 2}
+    LowerTile: 0.6
+    LowerHeight: 1.4
+    Plain: 1
+    Ceiling: {fileID: 2100000, guid: c0225da4f23390b4381aca526636c09e, type: 2}
+    CeilingTile: 1.2
+  - Room: 15
+    Wall: {fileID: 2100000, guid: fa00ac2d2cc0deb41bf2ee824d337c95, type: 2}
+    WallTile: 2
+    Lower: {fileID: 0}
+    LowerTile: 1
+    LowerHeight: 0
+    Plain: 1
+    Ceiling: {fileID: 2100000, guid: c0225da4f23390b4381aca526636c09e, type: 2}
+    CeilingTile: 1.2
   - Room: 16
     Wall: {fileID: 2100000, guid: a4df77da65cffab47ab33d2cfa355b7b, type: 2}
     WallTile: 2
@@ -436,6 +454,12 @@ MonoBehaviour:
     Tile: 2
   - Room: 15
     Material: {fileID: 2100000, guid: 996489e1a01f88d4e80957a9458dc9e7, type: 2}
+    Tile: 2
+  - Room: 15
+    Material: {fileID: 2100000, guid: 7df3a04bf1343514a8f8c734d391130a, type: 2}
+    Tile: 1.2
+  - Room: 15
+    Material: {fileID: 2100000, guid: b5c726ef572039541ae6e3d8ee8bfb66, type: 2}
     Tile: 2
   - Room: 16
     Material: {fileID: 2100000, guid: 996489e1a01f88d4e80957a9458dc9e7, type: 2}

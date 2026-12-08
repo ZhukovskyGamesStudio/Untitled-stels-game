@@ -269,6 +269,12 @@ namespace Stealth.Level
             [PropKind.BodyTrolleySheet] = Rect.MinMaxRect(-0.332f, -1.017f, 0.332f, 1.017f),
             [PropKind.BodyTrolleyEmpty] = Rect.MinMaxRect(-0.31f, -1.017f, 0.31f, 1.017f),
             [PropKind.XrayViewer] = Rect.MinMaxRect(-0.475f, -0.04f, 0.475f, 0.043f),
+            // the clinical lab (hospital_lab.py)
+            [PropKind.BloodAnalyser] = Rect.MinMaxRect(-0.71f, -0.4f, 0.7f, 0.4f),
+            [PropKind.ReagentShelf] = Rect.MinMaxRect(-0.61f, -0.21f, 0.61f, 0.24f),
+            [PropKind.LabIsland] = Rect.MinMaxRect(-0.9f, -0.75f, 0.9f, 0.75f), // (a bench module: rows of them end to end)
+            [PropKind.BiosafetyCabinet] = Rect.MinMaxRect(-0.65f, -0.4f, 0.65f, 0.43f),
+            [PropKind.LabFreezer] = Rect.MinMaxRect(-0.44f, -0.43f, 0.47f, 0.53f), // (its latch out in front, the hinges and the port at its sides)
             // the apartment block (Tools/Blender/apartments.py)
             [PropKind.DoubleBed] = Rect.MinMaxRect(-0.8f, -1.025f, 0.8f, 1.025f),
             [PropKind.Wardrobe] = Rect.MinMaxRect(-0.6f, -0.3f, 0.6f, 0.31f),
@@ -308,6 +314,7 @@ namespace Stealth.Level
             PropKind.BedCurtain, PropKind.Gurney, PropKind.AnesthesiaMachine, PropKind.XrayMachine, PropKind.CtScanner,
             PropKind.Wardrobe, PropKind.ElevatorDoors, PropKind.HallHooks, PropKind.BathVanity, PropKind.MedFridge,
             PropKind.MorgueCooler, PropKind.MorgueCoolerSmall,
+            PropKind.ReagentShelf, PropKind.BiosafetyCabinet, PropKind.LabFreezer, PropKind.LabIsland,
         };
 
         /// <summary>Pieces that hang on the wall itself: never on a window's glass or its frame.</summary>
@@ -361,7 +368,7 @@ namespace Stealth.Level
                 PropKind.DisplayCase or PropKind.CracUnit or PropKind.TapeLibrary or PropKind.TireChanger or PropKind.WheelBalancer or
                 PropKind.AirCompressor or PropKind.WeldingCart or PropKind.EngineHoist or PropKind.CtScanner or PropKind.XrayMachine or
                 PropKind.SurgicalTable or PropKind.AnesthesiaMachine or PropKind.NurseStationDesk or PropKind.ScrubSink or PropKind.MedFridge or
-                PropKind.DoctorDesk or PropKind.MedWorkstation or PropKind.MorgueCooler or PropKind.MorgueCoolerSmall or PropKind.XrayViewer => 1, // (one desk, one computer a room: a medical room is not an office)
+                PropKind.DoctorDesk or PropKind.MedWorkstation or PropKind.MorgueCooler or PropKind.MorgueCoolerSmall or PropKind.XrayViewer or PropKind.BiosafetyCabinet => 1, // (one desk, one computer a room: a medical room is not an office)
             // (drawers: a wall of them in one room was a chore to open, and most were empty)
             PropKind.Cabinet or PropKind.FilingCabinet or PropKind.FilePedestal or
             PropKind.TrashBin or PropKind.SanitaryBin or PropKind.FireCabinet or PropKind.FloorLamp or PropKind.IvStand or PropKind.PunchingBag or
@@ -370,7 +377,7 @@ namespace Stealth.Level
                 PropKind.PlanterLarge or PropKind.BeanBag or PropKind.StandingDesk or PropKind.PlanterDivider or PropKind.PaintRack or
                 PropKind.HoseReel or PropKind.EngineStand or PropKind.OilDrums or PropKind.HandSanitizer or PropKind.Gurney or PropKind.LinenCart or
                 PropKind.AutopsyTable or PropKind.BodyTrolley or PropKind.MorgueCounter or PropKind.AutopsyTableCovered or
-                PropKind.BodyTrolleySheet or PropKind.BodyTrolleyEmpty => 2,
+                PropKind.BodyTrolleySheet or PropKind.BodyTrolleyEmpty or PropKind.BloodAnalyser or PropKind.LabFreezer => 2, // (the lab island is a bench module: rows of them)
             _ => int.MaxValue,
         };
 

@@ -151,6 +151,18 @@ namespace Stealth.Level
 
         static bool s_Broken;
 
+        /// <summary>
+        /// A room a screen shows (a terminal's feed camera looks into it): drawn as if the eye saw it, for <see cref="Linger"/>
+        /// after the last call — the culling's forceRenderingOff hides a room from every camera, and the charging room on an
+        /// overload terminal's screen came out bare walls, its docks not drawn.
+        /// </summary>
+        public static void Watch(int room, float now)
+        {
+            if (s_Rooms == null || room < 0 || room >= s_Rooms.Length) return;
+            s_Rooms[room].SeenAt = now;
+            if (!s_Rooms[room].Shown) s_NextApply = 0f; // (at the next tick, not a quarter second on)
+        }
+
         static void Look(Vector3 eye, float now)
         {
             var root = ActiveLevel.Root;

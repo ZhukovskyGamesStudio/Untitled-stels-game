@@ -213,8 +213,8 @@ namespace Stealth.EditorTools
             ["ServerRack/AccentCable"] = ("plastic", "2F6DB5"), ["ServerRack/AccentBundle"] = ("plastic_rough", "44464A"), ["ServerRack/AccentKick"] = ("plastic_rough", "2A2B2E"),
             ["HandDryer/AccentBack"] = ("plastic_rough", "5A5C60"), ["HandDryer/AccentNozzle"] = ("steel", "C8CCCF"), ["HandDryer/AccentGlass"] = ("ceramic", "1B1D20"),
             // misc (misc_designed.py): a lab bench with an epoxy top and its instruments; a sit-stand desk; a vinyl bean bag
-            ["ClinicBench/BodyFront"] = ("laminate", "C4CDD1"), ["ClinicBench/BodyDrawer"] = ("laminate", "C4CDD1"), ["ClinicBench/BodyDoor"] = ("laminate", "C4CDD1"), ["ClinicBench/AccentTop"] = ("plastic", "2B2E31"), ["ClinicBench/AccentKick"] = ("plastic_rough", "303236"),
-            ["ClinicBench/AccentFrame"] = ("powdercoat", "3B3F43"), ["ClinicBench/AccentDuct"] = ("powdercoat", "B8BCBE"), ["ClinicBench/Trim"] = ("steel", "B6BABC"),
+            ["ClinicBench/BodyFront"] = ("laminate", "C4CDD1"), ["ClinicBench/BodyDrawer"] = ("laminate", "C4CDD1"), ["ClinicBench/BodyDoor"] = ("laminate", "C4CDD1"), ["ClinicBench/AccentTop"] = ("plastic", "A3A8AB"), ["ClinicBench/AccentKick"] = ("plastic_rough", "303236"),
+            ["ClinicBench/AccentFrame"] = ("powdercoat", "C6CACC"), ["ClinicBench/AccentDuct"] = ("powdercoat", "B8BCBE"), ["ClinicBench/Trim"] = ("steel", "B6BABC"),
             ["ClinicBench/AccentBottle"] = ("ceramic", "7A4A20"), ["ClinicBench/AccentCap"] = ("plastic", "2A5FA8"), ["ClinicBench/AccentDevice"] = ("plastic", "E4E2DA"),
             ["ClinicBench/AccentOptic"] = ("plastic", "25272A"),
             ["StandingDesk/Body"] = ("oak", "B88C5C"), ["StandingDesk/AccentGlide"] = ("rubber", "2A2A2D"), ["StandingDesk/AccentPaddle"] = ("plastic", "1F2022"),
@@ -309,6 +309,40 @@ namespace Stealth.EditorTools
             ["BodyTrolleyEmpty/Body"] = ("steel", "B6BABC"), ["BodyTrolleyEmpty/TrimFrame"] = ("steel", "C8CBCD"), ["BodyTrolleyEmpty/AccentCastor"] = ("rubber", "3A3C40"),
             ["XrayViewer/Body"] = ("powdercoat", "E6E6E2"), ["XrayViewer/AccentFilm"] = ("gloss", "2A3540"), ["XrayViewer/TrimRibs"] = ("plastic", "D6DCE0"),
             ["XrayViewer/AccentClip"] = ("plastic", "2E2F33"),
+            // the clinical lab (hospital_lab.py): white powder coat, steel, an epoxy worktop; glass as gloss (vials, bottles) or tinted
+            // ceramic (a sash, a lid); racks of tubes with coloured caps — what reads from across the room
+            ["BloodAnalyser/Body"] = ("powdercoat", "E4E2DC"), ["BloodAnalyser/AccentKick"] = ("plastic_rough", "2E3034"), ["BloodAnalyser/AccentGrip"] = ("plastic_rough", "3A3D42"),
+            ["BloodAnalyser/AccentShelf"] = ("plastic", "B8BCC0"), ["BloodAnalyser/AccentRack"] = ("plastic", "7E8A96"), ["BloodAnalyser/AccentTube"] = ("gloss", "7A1F24"),
+            ["BloodAnalyser/AccentLid"] = ("ceramic", "3A2F2A"), ["BloodAnalyser/AccentLidHandle"] = ("plastic", "4A4D52"), ["BloodAnalyser/AccentGrille"] = ("plastic_rough", "5A5E64"),
+            ["BloodAnalyser/AccentIndicator"] = ("plastic", "3F8F4A"), ["BloodAnalyser/TrimArm"] = ("steel", "B6BABC"), ["BloodAnalyser/AccentScreen"] = ("plastic", "2A2C30"),
+            ["BloodAnalyser/AccentCapPurple"] = ("plastic", "7B4FA8"), ["BloodAnalyser/AccentCapRed"] = ("plastic", "C0282D"), ["BloodAnalyser/AccentCapBlue"] = ("plastic", "4D9BD6"), ["BloodAnalyser/AccentCapGreen"] = ("plastic", "3E9A4A"), ["BloodAnalyser/AccentCapYellow"] = ("plastic", "E8B82E"),
+            ["ReagentShelf/Body"] = ("powdercoat", "E6E6E2"), ["ReagentShelf/AccentKick"] = ("plastic_rough", "303236"), ["ReagentShelf/AccentHandle"] = ("steel", "B6BABC"),
+            ["ReagentShelf/AccentHazard"] = ("plastic", "F2C200"), ["ReagentShelf/TrimLock"] = ("steel", "B6BABC"), ["ReagentShelf/TrimFrame"] = ("steel", "C4C8CA"),
+            ["ReagentShelf/AccentBack"] = ("powdercoat", "D4D6D8"), ["ReagentShelf/AccentRack"] = ("plastic", "ECECEA"), ["ReagentShelf/AccentVial"] = ("gloss", "DDE6EA"),
+            ["ReagentShelf/AccentAmber"] = ("gloss", "8A4A14"), ["ReagentShelf/AccentGlass"] = ("gloss", "D8E2E6"), ["ReagentShelf/AccentPlastic"] = ("plastic_rough", "F0F0EC"),
+            ["ReagentShelf/AccentBox"] = ("plastic_rough", "E8E4DA"),
+            ["ReagentShelf/AccentCapPurple"] = ("plastic", "7B4FA8"), ["ReagentShelf/AccentCapRed"] = ("plastic", "C0282D"), ["ReagentShelf/AccentCapBlue"] = ("plastic", "4D9BD6"), ["ReagentShelf/AccentCapGreen"] = ("plastic", "3E9A4A"), ["ReagentShelf/AccentCapYellow"] = ("plastic", "E8B82E"),
+            ["LabIsland/Trim"] = ("ceramic", "A3A8AB"), ["LabIsland/AccentFrame"] = ("powdercoat", "C6CACC"), ["LabIsland/AccentFoot"] = ("rubber", "2A2A2D"),
+            ["LabIsland/Body"] = ("laminate", "E6E6E2"), ["LabIsland/TrimPull"] = ("steel", "B6BABC"), ["LabIsland/AccentPanel"] = ("powdercoat", "9AA0A4"),
+            ["LabIsland/AccentDuct"] = ("powdercoat", "C8CACC"), ["LabIsland/AccentDevice"] = ("plastic", "E0E0DC"), ["LabIsland/AccentDark"] = ("plastic", "3A3D42"),
+            ["LabIsland/TrimCock"] = ("steel", "B6BABC"), ["LabIsland/AccentShelf"] = ("powdercoat", "DCDEDD"), ["LabIsland/AccentRack"] = ("plastic", "ECECEA"),
+            ["LabIsland/AccentTube"] = ("gloss", "7A1F24"), ["LabIsland/AccentVial"] = ("gloss", "DDE6EA"), ["LabIsland/AccentAmber"] = ("gloss", "8A4A14"),
+            ["LabIsland/AccentGlass"] = ("gloss", "D8E2E6"), ["LabIsland/AccentPlastic"] = ("plastic_rough", "F0F0EC"), ["LabIsland/AccentLiquid"] = ("gloss", "2F7FC0"),
+            ["LabIsland/AccentBox"] = ("plastic_rough", "E8E4DA"),
+            ["LabIsland/AccentCapPurple"] = ("plastic", "7B4FA8"), ["LabIsland/AccentCapRed"] = ("plastic", "C0282D"), ["LabIsland/AccentCapBlue"] = ("plastic", "4D9BD6"), ["LabIsland/AccentCapGreen"] = ("plastic", "3E9A4A"), ["LabIsland/AccentCapYellow"] = ("plastic", "E8B82E"),
+            ["BiosafetyCabinet/Body"] = ("powdercoat", "E8E8E4"), ["BiosafetyCabinet/AccentStand"] = ("powdercoat", "4A4D52"), ["BiosafetyCabinet/AccentFoot"] = ("rubber", "2A2A2D"),
+            ["BiosafetyCabinet/TrimInterior"] = ("steel", "C4C8CA"), ["BiosafetyCabinet/TrimTray"] = ("steel", "C4C8CA"), ["BiosafetyCabinet/AccentGrille"] = ("steel", "8A8E92"),
+            ["BiosafetyCabinet/AccentArmrest"] = ("rubber", "2E3034"), ["BiosafetyCabinet/AccentGlass"] = ("ceramic", "2A3236"), ["BiosafetyCabinet/TrimSash"] = ("steel", "B6BABC"),
+            ["BiosafetyCabinet/AccentLamp"] = ("plastic", "F4F4EE"), ["BiosafetyCabinet/AccentPanel"] = ("plastic", "2E3034"), ["BiosafetyCabinet/AccentIndicator"] = ("plastic", "3F8F4A"),
+            ["BiosafetyCabinet/TrimCollar"] = ("steel", "B6BABC"), ["BiosafetyCabinet/AccentRack"] = ("plastic", "ECECEA"), ["BiosafetyCabinet/AccentTube"] = ("gloss", "7A1F24"),
+            ["BiosafetyCabinet/AccentPlastic"] = ("plastic_rough", "F0F0EC"),
+            ["BiosafetyCabinet/AccentCapPurple"] = ("plastic", "7B4FA8"), ["BiosafetyCabinet/AccentCapRed"] = ("plastic", "C0282D"), ["BiosafetyCabinet/AccentCapBlue"] = ("plastic", "4D9BD6"), ["BiosafetyCabinet/AccentCapGreen"] = ("plastic", "3E9A4A"), ["BiosafetyCabinet/AccentCapYellow"] = ("plastic", "E8B82E"),
+            ["LabFreezer/Body"] = ("powdercoat", "E8E8E4"), ["LabFreezer/AccentPanel"] = ("plastic", "2E3034"), ["LabFreezer/AccentIndicator"] = ("plastic", "C0282D"),
+            ["LabFreezer/TrimLock"] = ("steel", "B6BABC"), ["LabFreezer/AccentKick"] = ("plastic_rough", "303236"), ["LabFreezer/AccentGrille"] = ("plastic_rough", "3A3D42"),
+            ["LabFreezer/AccentCastor"] = ("rubber", "2A2A2D"), ["LabFreezer/TrimCastor"] = ("steel", "B6BABC"), ["LabFreezer/TrimHinge"] = ("steel", "B6BABC"),
+            ["LabFreezer/TrimPort"] = ("steel", "B6BABC"), ["LabFreezer/TrimShelf"] = ("steel", "C4C8CA"), ["LabFreezer/AccentBox"] = ("plastic_rough", "E8E4DA"),
+            ["LabFreezer/AccentHandle"] = ("plastic", "3A3D42"), ["LabFreezer/AccentGasket"] = ("rubber", "1E1E20"),
+            ["LabFreezer/AccentCapPurple"] = ("plastic", "7B4FA8"), ["LabFreezer/AccentCapRed"] = ("plastic", "C0282D"), ["LabFreezer/AccentCapBlue"] = ("plastic", "4D9BD6"), ["LabFreezer/AccentCapGreen"] = ("plastic", "3E9A4A"), ["LabFreezer/AccentCapYellow"] = ("plastic", "E8B82E"),
             ["Gurney/AccentPedal"] = ("plastic_rough", "6E747B"), ["Gurney/AccentBellows"] = ("rubber", "34363A"), ["Gurney/AccentMattress"] = ("leather", "3F6690"),
             ["Gurney/AccentSheet"] = ("cloth", "C8C8C2"), ["Gurney/AccentGrip"] = ("rubber", "2E2F33"), ["Gurney/TrimRail"] = ("steel", "B6BABC"), ["Gurney/TrimBag"] = ("plastic", "D2DADE"),
             ["NurseStationDesk/Body"] = ("laminate", "B89A74"), ["NurseStationDesk/AccentBand"] = ("laminate", "4E8C92"), ["NurseStationDesk/AccentKick"] = ("plastic_rough", "3A3C40"),
@@ -648,14 +682,24 @@ namespace Stealth.EditorTools
         {
             if (!AssetDatabase.IsValidFolder($"{SurfaceTextures}/{surface}")) return null;
             var m = LitAsset($"{SurfacesDir}/{set}/{from.name}_{surface}{(hex != null ? "_" + hex : "")}.mat");
+            // (as it was: a material made anew the same as it is on disk stays clean — saving ~2000 of them every run cost 40-80 s;
+            // one already changed in this run and not saved yet is not what is on disk: it stays dirty)
+            bool saved = !EditorUtility.IsDirty(m);
+            string before = saved ? EditorJsonUtility.ToJson(m) : null;
             m.CopyPropertiesFromMaterial(from);
             m.shaderKeywords = from.shaderKeywords;
             var color = hex != null ? Hex(hex) : from.GetColor("_BaseColor");
             if (set == "Worn") color = Saturate(color, 0.55f, 0.8f); // faded
             SetSurface(m, surface, color, 1f, set == "Worn" ? 1f : set == "Used" ? 0.5f : 0f, furniture: true);
-            EditorUtility.SetDirty(m);
+            // (the gloss rule too, as OnlyGlossMirrors leaves it at the end: the copy above takes the source's keywords)
+            if (Stealth.Level.MaterialGloss.Lit(m) && !s_OwnMirror.Contains(m.name)) GlossMirror(m, out _);
+            if (saved && EditorJsonUtility.ToJson(m) == before) { EditorUtility.ClearDirty(m); s_SurfacesKept++; }
+            else EditorUtility.SetDirty(m);
             return m;
         }
+
+        /// <summary>How many surface materials were made anew the same as they were (not saved); logged per run.</summary>
+        static int s_SurfacesKept;
 
         /// <summary>The three sets: clean (kept things: a little handled), used (worked with every day: scuffed, grimy at the floor, its colours whole)
         /// and worn (years without care; faded, scuffs and dirt, no rust).</summary>
@@ -663,6 +707,7 @@ namespace Stealth.EditorTools
         {
             var sets = new Dictionary<string, SurfaceSet>();
             if (!AssetDatabase.IsValidFolder(SurfaceTextures)) return sets;
+            s_SurfacesKept = 0;
             foreach (var name in new[] { "Clean", "Used", "Worn" })
             {
                 EnsureFolder($"{SurfacesDir}/{name}");
@@ -703,6 +748,7 @@ namespace Stealth.EditorTools
                 EditorUtility.SetDirty(set);
                 sets[name] = set;
             }
+            Debug.Log($"[Builder] surface sets: {s_SurfacesKept} materials unchanged, not saved");
             AssetDatabase.SaveAssets();
             return sets;
         }

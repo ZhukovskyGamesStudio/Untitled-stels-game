@@ -225,6 +225,12 @@ namespace Stealth.EditorTools
             (PropKind.BodyTrolleySheet, "body_trolley_sheet", "Metal", "Rubber", "Metal", "PropScreen"),
             (PropKind.BodyTrolleyEmpty, "body_trolley_empty", "Metal", "Rubber", "Metal", "PropScreen"),
             (PropKind.XrayViewer, "xray_viewer", "Metal", "PropAccent", "Metal", "PropScreen"),
+            // the clinical lab (Tools/Blender/hospital_lab.py)
+            (PropKind.BloodAnalyser, "blood_analyser", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.ReagentShelf, "reagent_shelf", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.LabIsland, "lab_island", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.BiosafetyCabinet, "biosafety_cabinet", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.LabFreezer, "lab_freezer", "Ceiling", "PropAccent", "Metal", "PropScreen"),
             // the apartment block (Tools/Blender/apartments.py)
             (PropKind.DoubleBed, "double_bed", "Wood", "Fabric", "Metal", "PropScreen"),
             (PropKind.Wardrobe, "wardrobe", "Wood", "Metal", "Metal", "PropScreen"),

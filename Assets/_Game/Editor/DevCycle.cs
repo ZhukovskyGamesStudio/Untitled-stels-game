@@ -144,7 +144,10 @@ namespace Stealth.EditorTools
         {
             string stamp = ContentStamp();
             bool clean = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CLEANCONTENT")); // (as ContentBuild reads it)
-            bool scriptsOnly = !Env("FULL") && !clean && File.Exists(AssetBuilder.PlayerExe) && File.Exists(StampPath) && File.ReadAllText(StampPath) == stamp;
+            bool scriptsOnly = !Env("FULL") && !clean && File.Exists(AssetBuilder.PlayerExe) && File.Exists(StampPath) && File.ReadAllText(StampPath) == stamp
+                               // (no finished content — a new layout, or its folder gone: the builder would build it and the player in full
+                               // anyway; decided here too, so the stamp of that full build is written)
+                               && ContentBuild.IsComplete(Stealth.Game.BuildVariant.Development);
             if (!scriptsOnly && File.Exists(FilesPath) && File.Exists(StampPath))
             {
                 // (what made it a full build: the files whose contents differ from the last full one's, and those gone)

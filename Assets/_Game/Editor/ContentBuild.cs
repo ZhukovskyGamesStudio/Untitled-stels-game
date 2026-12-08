@@ -10,9 +10,10 @@ namespace Stealth.EditorTools
 {
     /// <summary>
     /// The game's content directory (Unity 6.6, P27): every catalogue in <c>Data/Content</c> is a root; the build follows
-    /// their direct and loadable references and writes the content to <c>Builds/Content</c>, or compressed to
-    /// <c>Builds/ContentShipping</c> for the shipping players (<see cref="BuildVariants.ContentFolder"/>; outside Assets: Unity
-    /// would import every output file). The player build carries it in its streaming assets (<see cref="ContentIntoPlayer"/>),
+    /// their direct and loadable references and writes the content to the variant's folder (<see cref="BuildVariants.ContentFolder"/>;
+    /// outside Assets: Unity would import every output file) — loose files for the development player
+    /// (<see cref="BuildVariants.LooseContent"/>: a changed model rewrites only its own files), one archive for the others
+    /// (uncompressed for the release player, LZ4 for the shipping ones). The player build carries it in its streaming assets (<see cref="ContentIntoPlayer"/>),
     /// where <see cref="GameContent"/> registers it. Runs before every player build unless the content there was built from
     /// the same files (<see cref="Ensure"/>); Stealth → Build Content by hand.
     /// </summary>
@@ -56,8 +57,8 @@ namespace Stealth.EditorTools
             string output = BuildVariants.ContentFolder(variant), done = DonePath(variant);
             bool shipping = BuildVariants.IsShipping(variant);
             if (File.Exists(done)) File.Delete(done);
-            // (the uncompressed content is the development player's too: its next cycle is a full build — its content changed)
-            if (!shipping && File.Exists(DevCycle.StampPath)) File.Delete(DevCycle.StampPath);
+            // (the development player's own content: its next cycle is a full build — its content changed)
+            if (variant == BuildVariant.Development && File.Exists(DevCycle.StampPath)) File.Delete(DevCycle.StampPath);
             EnsureCatalogues();
             var roots = AssetDatabase.FindAssets("t:ScriptableObject", new[] { GameContent.CatalogueFolder })
                 .Select(AssetDatabase.GUIDToAssetPath).Where(p => p.EndsWith(".asset")).OrderBy(p => p).ToArray();
@@ -76,20 +77,27 @@ namespace Stealth.EditorTools
                 name = "USG",
                 outputPath = output,
                 rootAssetPaths = roots,
-                options = BuildContentOptions.UseArchive | (clean ? BuildContentOptions.CleanBuildCache : BuildContentOptions.None),
+                // (loose files: the build cache keeps every built file whose sources did not change; an archive is written whole)
+                options = (BuildVariants.LooseContent(variant) ? BuildContentOptions.None : BuildContentOptions.UseArchive)
+                          | (clean ? BuildContentOptions.CleanBuildCache : BuildContentOptions.None),
                 // (M2: the archive was uncompressed, 3.47 GB; LZ4 is block-wise, so single assets still load on their own)
                 compression = compression,
             });
             bool ok = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
             // (the stamp taken after the build: it may save the content probe, and the files as built are what the next must meet)
             if (ok) { File.WriteAllText(stampPath, stamp); File.WriteAllText(done, DoneText(variant, DevCycle.ContentStamp())); }
-            Debug.Log($"[Content] build: {report.summary.result}{(clean ? " (clean cache)" : "")} ({compressionName}) in {report.summary.totalTime.TotalSeconds:0} s, {roots.Length} catalogues, {report.summary.totalErrors} errors, {report.summary.totalSize / (1024 * 1024)} MB → {output}");
+            Debug.Log($"[Content] build: {report.summary.result}{(clean ? " (clean cache)" : "")} ({LayoutOf(variant)}, {compressionName}) in {report.summary.totalTime.TotalSeconds:0} s, {roots.Length} catalogues, {report.summary.totalErrors} errors, {report.summary.totalSize / (1024 * 1024)} MB → {output}");
             return ok;
         }
 
-        /// <summary>What the Done file says: the files' stamp and the compression (a COMPRESSION= comparison build is not reused as the usual one).</summary>
+        /// <summary>
+        /// What the Done file says: the layout, the compression and the files' stamp (a COMPRESSION= comparison build is not
+        /// reused as the usual one, nor content built in another layout).
+        /// </summary>
         static string DoneText(BuildVariant variant, string filesStamp) =>
-            (BuildVariants.IsShipping(variant) ? ShippingCompression().Item2 : "uncompressed") + "|" + filesStamp;
+            LayoutOf(variant) + "|" + (BuildVariants.IsShipping(variant) ? ShippingCompression().Item2 : "uncompressed") + "|" + filesStamp;
+
+        static string LayoutOf(BuildVariant variant) => BuildVariants.LooseContent(variant) ? "loose files" : "archive";
 
         /// <summary>
         /// The shipping content's compression: LZ4 (Unity's LZ4Runtime — the fast LZ4, the same speed to read as LZ4HC, a little
@@ -149,7 +157,17 @@ namespace Stealth.EditorTools
 
         public override void PrepareForBuild(BuildPlayerContext context)
         {
-            string folder = BuildVariants.ContentFolder(Variant ?? BuildVariant.Development);
+            var variant = Variant ?? BuildVariant.Development;
+            string folder = BuildVariants.ContentFolder(variant);
+            // (a full build empties the player's content first: loose files of assets since changed or deleted, or an archive
+            // of the other layout, would stay beside the new content — gigabytes; a scripts-only build keeps it as it is)
+            var options = context.BuildPlayerOptions;
+            if ((options.options & BuildOptions.BuildScriptsOnly) == 0 && !string.IsNullOrEmpty(options.locationPathName))
+            {
+                string exe = options.locationPathName;
+                string old = Path.Combine(Path.GetDirectoryName(exe)!, Path.GetFileNameWithoutExtension(exe) + "_Data", "StreamingAssets", GameContent.Folder);
+                if (Directory.Exists(old)) Directory.Delete(old, true);
+            }
             if (!Directory.Exists(folder)) { Debug.LogWarning($"[Content] no built content in {folder}: the player has none"); return; }
             context.AddAdditionalPathToStreamingAssets(Path.GetFullPath(folder), GameContent.Folder);
         }

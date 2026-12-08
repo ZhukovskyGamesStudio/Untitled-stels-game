@@ -36,8 +36,24 @@ namespace Stealth.Game
 
         public static string Exe(BuildVariant v) => Folder(v) + "/USG.exe";
 
-        /// <summary>Where the content directory of such a player is built (compressed and uncompressed apart: neither rebuilds the other).</summary>
-        public static string ContentFolder(BuildVariant v) => IsShipping(v) ? "Builds/ContentShipping" : "Builds/Content";
+        /// <summary>
+        /// Where the content directory of such a player is built, each layout apart so none rebuilds another: the development
+        /// player's as loose files (<see cref="LooseContent"/>), the release player's as one uncompressed archive, the
+        /// shipping players' as one compressed archive.
+        /// </summary>
+        public static string ContentFolder(BuildVariant v) => v switch
+        {
+            BuildVariant.Development => "Builds/ContentDev",
+            BuildVariant.Release => "Builds/Content",
+            _ => "Builds/ContentShipping",
+        };
+
+        /// <summary>
+        /// The development player's content is loose files, not one archive (2026-12-08): the content build keeps each built
+        /// file it can, so one changed model rewrites a few files (measured: 85 s, 1 MB) where the archive rewrote all of it
+        /// (398 s, 3.5 GB). Players handed to others keep the archive — one file to copy and unpack.
+        /// </summary>
+        public static bool LooseContent(BuildVariant v) => v == BuildVariant.Development;
 
         /// <summary>
         /// A variant by name, as <c>BUILD=</c> gives it (case, dashes, underscores and spaces ignored): dev / development,

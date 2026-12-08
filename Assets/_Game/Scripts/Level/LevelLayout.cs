@@ -112,7 +112,10 @@ namespace Stealth.Level
         MorgueCooler, MorgueCoolerSmall, AutopsyTable, BodyTrolley,
         // the morgue's variants: the steel wall counter with its sink, the table with a sheeted body, the trolley with a sheeted
         // body and the empty one, the X-ray light box on the wall
-        MorgueCounter, AutopsyTableCovered, BodyTrolleySheet, BodyTrolleyEmpty, XrayViewer }
+        MorgueCounter, AutopsyTableCovered, BodyTrolleySheet, BodyTrolleyEmpty, XrayViewer,
+        // the clinical lab's own pieces (Tools/Blender/hospital_lab.py): the floor analyser with its tubes, the reagent shelving with
+        // its bottles and vials, the double-sided island, the biosafety cabinet, the -80 sample freezer (its door opens)
+        BloodAnalyser, ReagentShelf, LabIsland, BiosafetyCabinet, LabFreezer }
 
     /// <summary>The house's main job, optional, known from the sewer already: a vault behind three locks, or a hostage in a cage.</summary>
     public enum ObjectiveKind : byte { None, Vault, Hostage }
