@@ -31,6 +31,7 @@ namespace Stealth.Level
             s.Anchors = new AnchorPlacer(s);
             s.IslandFill = new IslandPlacer(s);
             s.RoomFill = new RoomFurnisher(s);
+            s.Furnishings = new FurnishingBook(s);
             s.Zoner = new FurnitureZoner(s);
             s.Openings.InitOpening(s.Plan.Floors);
             foreach (var d in l.Doorways) s.KeepDoorway(d);

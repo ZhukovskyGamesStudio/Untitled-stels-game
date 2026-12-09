@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// The options of <see cref="AnchorGroup"/> by name: the one contract between the callers of <see cref="Anchor(PlanRoom, int, int, bool, float)"/>
+    /// The options of <see cref="RoomFurnishing.Anchor"/> by name: the one contract between the callers of <see cref="Anchor(PlanRoom, int, int, bool, float)"/>
     /// and its cases. Per room type, a run of options from the biggest to ever smaller ones; a room with several groups
     /// (a restroom's stalls, basins, urinals; a charging room's docks and generator) has a run for each.
     /// </summary>

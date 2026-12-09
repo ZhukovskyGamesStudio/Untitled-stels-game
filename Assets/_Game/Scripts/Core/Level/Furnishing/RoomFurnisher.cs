@@ -183,7 +183,7 @@ namespace Stealth.Level
                         else
                         {
                             batch.Add(PropKind.RoundTable, f.P(0, 0), 0);
-                            if (option == 1) IslandFill.Chairs(f, batch, 4);
+                            if (option == 1) new GroupSpot(f, batch, Rng).Chairs(4);
                             if (option == 2)
                             {
                                 batch.Add(PropKind.Chair, f.P(0, 1.0f), f.Back);

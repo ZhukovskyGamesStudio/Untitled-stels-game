@@ -79,6 +79,7 @@ namespace Stealth.Level
         public AnchorPlacer Anchors;
         public IslandPlacer IslandFill;
         public RoomFurnisher RoomFill;
+        public FurnishingBook Furnishings;
         public FurnitureZoner Zoner;
 
         public FurnishSite(LevelLayout l, System.Random rng)
