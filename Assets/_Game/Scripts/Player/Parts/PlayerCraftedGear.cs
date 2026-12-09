@@ -1,0 +1,129 @@
+using Stealth.Configs;
+using Stealth.Enemies;
+using Stealth.Game;
+using Stealth.Items;
+using Stealth.Level;
+using Stealth.UI;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Stealth.Player
+{
+    /// <summary>
+    /// The player: what the things made at the car's workbench do (<see cref="CraftedRules"/>) — the jump boots and the gas
+    /// mask while carried, the double espresso's ram, the upgraded screwdriver at a device, the hammer's hole in the floor and
+    /// its tired arms, the robot sensor put down on the floor (see <see cref="PlayerController"/>).
+    /// </summary>
+    public sealed class PlayerCraftedGear
+    {
+        readonly PlayerController m_Player;
+
+        internal PlayerCraftedGear(PlayerController owner)
+        {
+            m_Player = owner;
+        }
+
+        /// <summary>The house (its seed) this player used a hammer in — their arms are tired there.</summary>
+        internal int HammeredIn = int.MinValue;
+
+        internal bool TiredReplicated;
+
+        internal static CraftedSettings Crafted => Tuning.Items.Crafted;
+
+        bool m_BenchOpenedNow;
+
+        /// <summary>Owner, every frame: the bench closes when it should.</summary>
+        internal void UpdateBench(bool menu)
+        {
+            if (!m_Player.AtBench) { m_BenchOpenedNow = false; return; }
+            var gm = GameManager.Instance;
+            bool inReach = gm != null && gm.AtBench(m_Player.transform.position);
+            bool shut = menu || m_Player.Downed || !inReach || m_Player.SeatIndex >= 0 || m_Player.UsingTerminal != null;
+            // (the press that opened it is not the press that shuts it)
+            bool pressed = Controls.Pressed(GameAction.Interact);
+            if (m_BenchOpenedNow && (pressed || Controls.Pressed(GameAction.Hands))) shut = true;
+            m_BenchOpenedNow = true;
+            if (!shut) return;
+            m_Player.AtBench = false;
+            m_BenchOpenedNow = false;
+            if (pressed) m_Player.UseActions.UseWaitRelease = true; // (the press that shut it does not open it again)
+        }
+
+        /// <summary>Server, the hand key on a double espresso: the coffee's speed, and robots fall when run into.</summary>
+        internal bool DrinkEspressoServer(PlayerInventory inv)
+        {
+            if (!inv.TakeHeldServer(ItemCatalog.Espresso)) return true;
+            double now = Session.ServerTime;
+            m_Player.CoffeeUntil = System.Math.Max(m_Player.CoffeeUntil, now) + PlayerLoadout.Gear.CoffeeSeconds;
+            m_Player.RamUntil = System.Math.Max(m_Player.RamUntil, now) + PlayerLoadout.Gear.CoffeeSeconds;
+            return true;
+        }
+
+        /// <summary>Owner, every frame: the jump boots and the gas mask work while they are anywhere on the player.</summary>
+        internal void UpdateCrafted()
+        {
+            var inv = m_Player.Inventory;
+            bool boots = inv != null && inv.Backpack.CarriesExactly(ItemCatalog.JumpBoots);
+            m_Player.Motor.JumpHeightOverride = boots ? CraftedRules.JumpHeight(0f, true, Crafted) : 0f;
+            bool mask = inv != null && inv.Backpack.CarriesExactly(ItemCatalog.GasMask);
+            m_Player.Gas.SetLimit(mask ? CraftedRules.GasLimit(m_Player.Gas.Settings.Limit, true, Crafted) : 0f);
+            UpdateRam();
+        }
+
+        float m_RamSentAt = -10f;
+
+        /// <summary>Owner: running under a double espresso into a robot — ask the server to knock it out.</summary>
+        void UpdateRam()
+        {
+            if (!m_Player.Espresso || m_Player.Downed || m_Player.SeatIndex >= 0 || !m_Player.IsSprinting || Time.time < m_RamSentAt + 0.3f) return;
+            var me = m_Player.transform.position;
+            foreach (var d in Detector.All)
+            {
+                if (d is not RobotController || d.IsHacked) continue;
+                var v = d.transform.position - me;
+                if (Mathf.Abs(v.y) > 1.5f) continue;
+                v.y = 0f;
+                if (!CraftedRules.Rams(true, true, v.magnitude, Crafted)) continue;
+                m_RamSentAt = Time.time;
+                m_Player.Link.SendGear(GearAction.Ram, d, d.transform.position);
+                return;
+            }
+        }
+
+        /// <summary>
+        /// Owner, the hand key: the hammer breaks the floor under the aim, the robot sensor is put down before the feet.
+        /// False when the hand holds neither (the key does what it usually does).
+        /// </summary>
+        internal bool UseCraftedInHand(PlayerInventory inv)
+        {
+            if (inv == null) return false;
+            if (inv.Backpack.HoldsExactly(ItemCatalog.Hammer))
+            {
+                if (!m_Player.TiredArms && FloorUnderAim(out var point)) m_Player.Link.SendGear(GearAction.Hammer, null, point);
+                return true;
+            }
+            if (inv.Backpack.HoldsExactly(ItemCatalog.RoboSensor))
+            {
+                var at = m_Player.transform.position + m_Player.transform.forward * 0.6f + Vector3.up * 0.5f;
+                const int mask = ~(1 << LevelMetrics.CeilingLayer);
+                if (Physics.Raycast(at, Vector3.down, out var hit, 2f, mask, QueryTriggerInteraction.Ignore)) at = hit.point + Vector3.up * 0.01f;
+                else at = m_Player.transform.position;
+                inv.RequestDrop(inv.Backpack.HandIndex(), at, m_Player.transform.eulerAngles.y);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Owner: the floor the view points at (in the hammer's reach), false if it points at none.</summary>
+        bool FloorUnderAim(out Vector3 point)
+        {
+            point = default;
+            const int mask = ~(1 << LevelMetrics.CeilingLayer);
+            var ray = new Ray(m_Player.Camera.transform.position, m_Player.Camera.transform.forward);
+            if (!Physics.Raycast(ray, out var hit, Crafted.HoleReach, mask, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.7f) return false;
+            point = hit.point;
+            return true;
+        }
+    }
+}

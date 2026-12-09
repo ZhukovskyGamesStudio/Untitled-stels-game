@@ -14,7 +14,7 @@ namespace Stealth.Tests
         /// <summary>Still partial (to be broken into classes of their own). Do not add to it.</summary>
         static readonly string[] NotYetBrokenUp =
         {
-            "AssetBuilder", "DevAutomation", "GameManager", "PlayerController", 
+            "AssetBuilder", "DevAutomation", "GameManager",  
             
         };
 
