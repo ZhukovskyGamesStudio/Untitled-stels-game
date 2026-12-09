@@ -144,5 +144,14 @@ namespace Stealth.Level
         {
             foreach (var k in new List<Component>(s_Marked.Keys)) Unmark(k);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Marked.Clear();
+            s_Wanted.Clear();
+            s_Drop.Clear();
+        }
     }
 }

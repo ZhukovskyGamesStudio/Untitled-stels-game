@@ -56,5 +56,12 @@ namespace Stealth.Level
             LampsThen = lamps;
             TakenAt = now;
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+        }
     }
 }

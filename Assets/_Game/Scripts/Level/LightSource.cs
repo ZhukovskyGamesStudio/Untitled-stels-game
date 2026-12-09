@@ -86,5 +86,16 @@ namespace Stealth.Level
                 return raw * (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b);
             }
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+            VisualScale = 1f;
+            GlowScale = 1f;
+            CeilingGlow = default;
+            LampPool = default;
+        }
     }
 }

@@ -378,6 +378,7 @@ namespace Stealth.Level
             s_Capacity = 0;
             s_NextSweep = 0f;
             Shader.SetGlobalFloat(BoundId, 0f);
+            s_Detail = true;
         }
     }
 }

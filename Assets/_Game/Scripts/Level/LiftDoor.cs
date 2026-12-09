@@ -73,5 +73,12 @@ namespace Stealth.Level
             if (UpLamp != null) UpLamp.enabled = (lamps & 2) != 0;
             if (DownLamp != null) DownLamp.enabled = (lamps & 4) != 0;
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+        }
     }
 }

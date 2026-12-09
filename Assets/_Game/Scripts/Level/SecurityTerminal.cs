@@ -620,5 +620,14 @@ namespace Stealth.Level
             int k = ((int)a.Kind).CompareTo((int)b.Kind);
             return k != 0 ? k : a.NetId.CompareTo(b.NetId);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+            s_Corners.Clear();
+            s_Feeding = default;
+        }
     }
 }

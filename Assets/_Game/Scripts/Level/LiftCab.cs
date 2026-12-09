@@ -65,5 +65,12 @@ namespace Stealth.Level
         {
             if (Car != null) Car.localPosition = new Vector3(0f, CabHeight, 0f);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Current = default;
+        }
     }
 }

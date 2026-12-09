@@ -329,5 +329,21 @@ namespace Stealth.Level
             };
             return m ?? g.Trim;
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Batches.Clear();
+            s_Meshes.Clear();
+            s_Parts.Clear();
+            s_Look = default;
+            s_LookKit = default;
+            Count = default;
+            s_Run = default;
+            s_Mergeable.Clear();
+            s_Kit = default;
+            s_Block = default;
+        }
     }
 }

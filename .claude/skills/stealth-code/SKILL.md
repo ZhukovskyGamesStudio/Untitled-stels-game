@@ -81,6 +81,13 @@ How the big components are cut (one pattern for all of them):
 - Новое поле, которое должны видеть все: поле в игровом компоненте → `NetworkVariable` + строка в `PushState`/`Pull` двойника. Для `Detector` — поле в `DetectorSnapshot`.
 - Тестовые хуки — только в `DevFlags`. Не добавляй статические «ForTest»-флаги в игровые классы.
 
+## Static state survives Play
+
+- The editor enters Play without reloading the code (Enter Play Mode Options: no domain reload): a static field keeps what the last Play left in it.
+- Every mutable static of the game's code (a field, an auto-property with a setter, a field-like event, a `static readonly` list or dictionary that is filled at run time) is put back by its class's `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method — usually `static void ResetStatics()`, every static back to its initializer (as a fresh start has it). A static that must outlive a Play says why on its line: `// survives Play: …` (an event a static constructor hooks once, a cache of an asset).
+- `StaticStateTests` (Project) checks it by reading the source; `Frozen` lists the classes that had no reset when it came — the list only shrinks: putting one right, drop it from the list.
+- A static constructor runs once per code load, not per Play: hook events there only if the reset leaves them alone.
+
 ## Стиль
 
 - Приватные поля `m_Name`, статические приватные `s_Name`, всё публичное и константы — `PascalCase`.

@@ -64,5 +64,12 @@ namespace Stealth.Level
         (Vector3, Vector3, float) IReachTarget.AimSpan => Span;
         Vector3? IReachTarget.HandsTo => Point;
         Transform IReachTarget.ReachRoot => ReachRoot;
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+        }
     }
 }

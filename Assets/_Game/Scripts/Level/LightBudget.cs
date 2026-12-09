@@ -647,5 +647,23 @@ namespace Stealth.Level
                 m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
             }
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Costs.Clear();
+            s_Faces.Clear();
+            s_Sharpable.Clear();
+            s_Places.Clear();
+            s_Rooms.Clear();
+            s_Lead.Clear();
+            s_InView.Clear();
+            s_Allowed.Clear();
+            s_Ssao = default;
+            s_SsaoLooked = default;
+            s_Taken.Clear();
+            s_Led.Clear();
+        }
     }
 }
