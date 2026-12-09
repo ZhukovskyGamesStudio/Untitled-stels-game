@@ -86,7 +86,7 @@ namespace Stealth.UI
             }
             Ui.Show(v.Planned, planned);
             Ui.Show(v.Done, top);
-            var recipe = planned || top ? null : gm.UpgradeBook.Recipe(u, level + 1);
+            var recipe = planned || top ? null : gm.UpgradeBench.UpgradeBook.Recipe(u, level + 1);
             Ui.Show(v.Recipe, recipe != null);
             bool have = false;
             if (recipe != null)

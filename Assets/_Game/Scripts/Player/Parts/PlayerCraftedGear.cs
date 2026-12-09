@@ -38,7 +38,7 @@ namespace Stealth.Player
         {
             if (!m_Player.AtBench) { m_BenchOpenedNow = false; return; }
             var gm = GameManager.Instance;
-            bool inReach = gm != null && gm.AtBench(m_Player.transform.position);
+            bool inReach = gm != null && gm.Crafting.AtBench(m_Player.transform.position);
             bool shut = menu || m_Player.Downed || !inReach || m_Player.SeatIndex >= 0 || m_Player.UsingTerminal != null;
             // (the press that opened it is not the press that shuts it)
             bool pressed = Controls.Pressed(GameAction.Interact);
@@ -138,19 +138,19 @@ namespace Stealth.Player
                     if (!m_Player.Espresso || target is not RobotController || target.IsHacked) return;
                     if (!ServerReach.WithinFlat(m_Player.transform.position, target.transform.position, Crafted.RamReach)) return;
                     if (Mathf.Abs(target.transform.position.y - m_Player.transform.position.y) > 1.5f) return;
-                    gm.RamServer(m_Player, target, Crafted.RamStun);
+                    gm.Crafting.RamServer(m_Player, target, Crafted.RamStun);
                     break;
                 case GearAction.Unscrew:
                     if (target == null || !CanUnscrew(inv)) return; // a robot or a device
                     if (!target.CanBeHackedFrom(m_Player.transform.position, m_Player.Interaction.HackReach + 0.5f)) return;
                     if (!target.ReachableFrom(m_Player.Hands)) return;
-                    if (!gm.UnscrewServer(m_Player, target)) return;
+                    if (!gm.Crafting.UnscrewServer(m_Player, target)) return;
                     inv.SetHeldColorServer(CraftedRules.UsedIn(gm.Level.Seed));
                     break;
                 case GearAction.Hammer:
                     if (m_Player.TiredArms || !inv.Backpack.HoldsExactly(ItemCatalog.Hammer)) return;
                     if (!ServerReach.Within(m_Player.Head != null ? m_Player.Head.position : m_Player.transform.position + Vector3.up * 1.6f, point, Crafted.HoleReach)) return;
-                    if (!gm.BreakFloorServer(m_Player, point)) return;
+                    if (!gm.Crafting.BreakFloorServer(m_Player, point)) return;
                     HammeredIn = gm.Level.Seed;
                     break;
             }

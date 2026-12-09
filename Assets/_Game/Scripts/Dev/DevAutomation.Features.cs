@@ -38,16 +38,16 @@ namespace Stealth.Game
                 {
                     Me.Placement.TeleportOwner(Front(p, 1.2f), Quaternion.identity);
                     yield return new WaitForSeconds(0.3f);
-                    gm.UseServer(Me, UseKind.MedTable, l.PointOfInterest);
+                    gm.Features.UseServer(Me, UseKind.MedTable, l.PointOfInterest);
                     Log($"med table: hp {Me.Hp}");
                 }
                 if (p.Kind == PropKind.Workbench)
                 {
                     // the car upgrade bench: the engine's first level for its recipe
-                    foreach (byte shape in gm.UpgradeBook.Recipe(Vehicles.CarUpgrade.Engine, 1)) inv.GiveServer(shape, 0);
+                    foreach (byte shape in gm.UpgradeBench.UpgradeBook.Recipe(Vehicles.CarUpgrade.Engine, 1)) inv.GiveServer(shape, 0);
                     Me.Placement.TeleportOwner(Front(p, 1.2f), Quaternion.identity);
                     yield return new WaitForSeconds(0.3f);
-                    gm.CarUpgradeServer(Me, Vehicles.CarUpgrade.Engine);
+                    gm.UpgradeBench.CarUpgradeServer(Me, Vehicles.CarUpgrade.Engine);
                     Log($"upgrade bench: engine level {gm.Upgrades.Level(Vehicles.CarUpgrade.Engine)}, backpack {string.Join(",", inv.Items.Select(e => ItemCatalog.Shapes[e.Shape].Id))}");
                 }
                 if (p.Kind == PropKind.Programmer)
@@ -61,7 +61,7 @@ namespace Stealth.Game
                 Me.Placement.TeleportOwner(Front(p, 1.0f), Quaternion.LookRotation(-(Quaternion.Euler(0f, p.RotationY, 0f) * Vector3.forward)));
                 yield return new WaitForSeconds(0.3f);
                 int before = WorldItem.All.Count;
-                gm.UseServer(Me, UseKind.Crate, c);
+                gm.Features.UseServer(Me, UseKind.Crate, c);
                 yield return new WaitForSeconds(0.8f);
                 LookAtFrom(new Pose(Front(p, 2.0f), Quaternion.identity), p.Position + Vector3.up * 0.4f);
                 yield return new WaitForSeconds(0.3f);
@@ -87,7 +87,7 @@ namespace Stealth.Game
                 inv.GiveServer(ItemCatalog.Key, 4);
                 Me.Placement.TeleportOwner(pose.position + pose.rotation * Vector3.forward * 1.2f + Vector3.up * 0.05f, Quaternion.LookRotation(-(pose.rotation * Vector3.forward)));
                 yield return new WaitForSeconds(0.4f);
-                gm.UseServer(Me, UseKind.KeyDoor, k.Door);
+                gm.Features.UseServer(Me, UseKind.KeyDoor, k.Door);
                 yield return new WaitForSeconds(0.5f);
                 Log($"key door: opened {!door?.Locked}, keys left {inv.Items.Count(e => e.Shape == ItemCatalog.Key)}");
             }
@@ -116,7 +116,7 @@ namespace Stealth.Game
             }
 
             inv.GiveServer(ItemCatalog.Stun, 2);
-            gm.GadgetServer(Me);
+            gm.Features.GadgetServer(Me);
             yield return new WaitForSeconds(0.5f);
             Log($"stun: {Detector.All.Count(d => d.IsHacked)} of {Detector.All.Count} robots and cameras out, stun cubes left {inv.Items.Count(e => e.Shape == ItemCatalog.Stun)}");
 

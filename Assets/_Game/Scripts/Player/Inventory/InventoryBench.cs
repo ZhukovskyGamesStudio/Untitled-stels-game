@@ -32,7 +32,7 @@ namespace Stealth.Player
         bool AtBench(out TeamStash bench)
         {
             var gm = GameManager.Instance;
-            bench = m_Inv.CanAct && gm != null && gm.AtBench(m_Inv.transform.position) ? gm.Bench : null;
+            bench = m_Inv.CanAct && gm != null && gm.Crafting.AtBench(m_Inv.transform.position) ? gm.Bench : null;
             return bench != null;
         }
 
@@ -65,7 +65,7 @@ namespace Stealth.Player
 
         public void CombineServer()
         {
-            if (m_Inv.CanAct) GameManager.Instance?.CombineServer(m_Inv.Player);
+            if (m_Inv.CanAct) GameManager.Instance?.Crafting.CombineServer(m_Inv.Player);
         }
 
         public void RequestShelf(int shelf, int index, byte x, byte y, byte rot) => m_Inv.Link.RequestShelf((byte)shelf, index, x, y, rot);
@@ -78,7 +78,7 @@ namespace Stealth.Player
         bool AtShelf(int number, out TeamStash shelf)
         {
             var gm = GameManager.Instance;
-            shelf = m_Inv.CanAct && gm != null && gm.AtShelf(m_Inv.transform.position, number) ? gm.Shelf(number) : null;
+            shelf = m_Inv.CanAct && gm != null && gm.UpgradeBench.AtShelf(m_Inv.transform.position, number) ? gm.UpgradeBench.Shelf(number) : null;
             return shelf != null;
         }
 

@@ -66,7 +66,7 @@ namespace Stealth.Enemies
             ulong speaker = 0;
             bool voiced = game != null && game.Phase == RunPhase.Playing && m_Far.Count >= 2
                 && VoiceHub.LureServer(NetId, m_Far, roll, Profile.SnippetMin, Profile.SnippetMax, out speaker);
-            if (game != null) game.LureCallServer(transform.position, roll, voiced ? speaker : (ulong?)null);
+            if (game != null) game.Roles.LureCallServer(transform.position, roll, voiced ? speaker : (ulong?)null);
             if (!voiced) Pulse(PulseLure);
         }
 

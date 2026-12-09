@@ -75,7 +75,7 @@ namespace Stealth.Player
         bool AtHatch(out TeamStash stash)
         {
             var gm = GameManager.Instance;
-            stash = m_Inv.CanAct && gm != null ? gm.StashAt(m_Inv.transform.position) : null;
+            stash = m_Inv.CanAct && gm != null ? gm.Sewer.StashAt(m_Inv.transform.position) : null;
             return stash != null;
         }
 
@@ -134,8 +134,8 @@ namespace Stealth.Player
         public void SellStashedServer(InventoryEntry from)
         {
             var game = GameManager.Instance;
-            if (ItemCatalog.Unburnable(from.Shape) || !AtHatch(out var stash) || game == null || !game.CanBurnStashAt(m_Inv.transform.position, stash) || !stash.Take(from)) return;
-            game.BurnServer(m_Inv.GetComponent<PlayerController>(), from.Value);
+            if (ItemCatalog.Unburnable(from.Shape) || !AtHatch(out var stash) || game == null || !game.Sewer.CanBurnStashAt(m_Inv.transform.position, stash) || !stash.Take(from)) return;
+            game.Sewer.BurnServer(m_Inv.GetComponent<PlayerController>(), from.Value);
         }
 
         public void StashWorldServer(WorldItem item, byte x, byte y, byte rot)
@@ -148,12 +148,12 @@ namespace Stealth.Player
         public void SellWorldServer(WorldItem item)
         {
             var game = GameManager.Instance;
-            if (!m_Inv.InReach(item) || game == null || !game.CanBurnAt(m_Inv.transform.position) || ItemCatalog.Unburnable(item.Shape)) return;
+            if (!m_Inv.InReach(item) || game == null || !game.Sewer.CanBurnAt(m_Inv.transform.position) || ItemCatalog.Unburnable(item.Shape)) return;
             int fuel = item.Value;
             byte shape = item.Shape, color = item.Color;
             Session.Despawn(item.gameObject);
-            if (game.AtCar(m_Inv.transform.position)) game.GrindServer(m_Inv.GetComponent<PlayerController>(), shape, color);
-            else game.BurnServer(m_Inv.GetComponent<PlayerController>(), fuel);
+            if (game.Sewer.AtCar(m_Inv.transform.position)) game.Sewer.GrindServer(m_Inv.GetComponent<PlayerController>(), shape, color);
+            else game.Sewer.BurnServer(m_Inv.GetComponent<PlayerController>(), fuel);
         }
     }
 }

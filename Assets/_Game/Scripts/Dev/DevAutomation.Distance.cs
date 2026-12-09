@@ -66,12 +66,11 @@ namespace Stealth.Game
         IEnumerator ShootDistances(List<(string name, Transform t, float height)> targets)
         {
             var l = ActiveLevel.Layout;
-            var switchLights = typeof(GameManager).GetMethod("SwitchLightsServer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             var lit = new HashSet<int>();
             void Light(Vector3 at, float floorY)
             {
                 var r = l.RoomAt(new Vector3(at.x, floorY + 0.3f, at.z));
-                if (r != null && r.Dark && Me.IsServer && lit.Add(r.Id)) switchLights?.Invoke(GameManager.Instance, new object[] { r.Id });
+                if (r != null && r.Dark && Me.IsServer && lit.Add(r.Id)) GameManager.Instance?.Features.SwitchLightsServer(r.Id);
             }
             var views = new List<(string name, Vector3 feet, Vector3 target)>();
             foreach (var (name, t, height) in targets)

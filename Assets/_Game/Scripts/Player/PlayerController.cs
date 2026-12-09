@@ -230,24 +230,24 @@ namespace Stealth.Player
                 case Cheat.SpawnItem:
                 {
                     var (shape, color) = CheatArgs.ItemOf(arg);
-                    gm?.CheatItemServer(this, shape, color);
+                    gm?.Cheats.CheatItemServer(this, shape, color);
                     break;
                 }
                 case Cheat.SetUpgrade:
                 {
                     var (upgrade, level) = CheatArgs.UpgradeOf(arg);
-                    gm?.CheatUpgradeServer(upgrade, level);
+                    gm?.Cheats.CheatUpgradeServer(upgrade, level);
                     break;
                 }
                 case Cheat.SetCamp:
                 {
                     var (building, level) = CheatArgs.CampOf(arg);
-                    gm?.CheatCampServer(building, level);
+                    gm?.CampSite.CheatCampServer(building, level);
                     break;
                 }
-                case Cheat.ResetCamp: gm?.ResetCampServer(); break;
-                case Cheat.Showroom: gm?.ShowroomServer(); break;
-                case Cheat.Zoo: gm?.ZooServer(); break;
+                case Cheat.ResetCamp: gm?.CampSite.ResetCampServer(); break;
+                case Cheat.Showroom: gm?.Showroom.ShowroomServer(); break;
+                case Cheat.Zoo: gm?.Zoo.ZooServer(); break;
                 default:
                     if (cheat >= Cheat.StartHouse) gm?.StartHouseServer((Stealth.Level.HouseKind)(cheat - Cheat.StartHouse));
                     break;
@@ -335,7 +335,7 @@ namespace Stealth.Player
 
         public void Unbind()
         {
-            if (IsServer && !IsOwner) GameManager.Instance?.PlayerLeftServer(this); // keep the backpack and the spot for a reconnect
+            if (IsServer && !IsOwner) GameManager.Instance?.Reconnects.PlayerLeftServer(this); // keep the backpack and the spot for a reconnect
             All.Remove(this);
             IsSpawned = false;
             m_Link = null;
@@ -756,7 +756,7 @@ namespace Stealth.Player
             DownedBy = cause;
             HeldSince = Time.time;
             PublishHealth();
-            if (Downed && !wasDown) GameManager.Instance?.NoteServer(this, StatKind.Downs);
+            if (Downed && !wasDown) GameManager.Instance?.Stats.NoteServer(this, StatKind.Downs);
             var away = transform.position - source;
             away.y = 0;
             away = away.sqrMagnitude > 0.01f ? away.normalized : -transform.forward;
@@ -851,7 +851,7 @@ namespace Stealth.Player
         {
             if (Downed || Invisible) return; // the invisibility cheat: robots ignore this player completely
             NoiseSystem.EmitServer(position, Mathf.Min(radius, 20f), ClientId);
-            if (radius >= 6f) GameManager.Instance?.NoteServer(this, StatKind.Noise); // (a loud one: a run, a landing, not every step)
+            if (radius >= 6f) GameManager.Instance?.Stats.NoteServer(this, StatKind.Noise); // (a loud one: a run, a landing, not every step)
         }
 
         /// <summary>Server: out at once, whatever the health (a sedative).</summary>
@@ -862,7 +862,7 @@ namespace Stealth.Player
             DownedBy = cause;
             HeldSince = Time.time;
             PublishHealth();
-            GameManager.Instance?.NoteServer(this, StatKind.Downs);
+            GameManager.Instance?.Stats.NoteServer(this, StatKind.Downs);
         }
 
         /// <summary>Server: the owner passed out from the gas.</summary>
@@ -881,7 +881,7 @@ namespace Stealth.Player
             if (Downed || other == null || !other.CanBeFreed) return; // (not off a robot's back: stop the robot first)
             if ((other.transform.position - transform.position).magnitude > Interaction.ReviveDistance + 1f) return;
             other.Captivity.FreeServer();
-            GameManager.Instance?.NoteServer(this, StatKind.Revives);
+            GameManager.Instance?.Stats.NoteServer(this, StatKind.Revives);
         }
 
         /// <summary>Server: the owner finished holding E at a robot / device.</summary>
@@ -897,7 +897,7 @@ namespace Stealth.Player
                 if (target is Enemies.RobotController robot && robot.Cargo >= 0) robot.SearchServer();
                 return;
             }
-            if (target is Enemies.Detector d && GameManager.Instance != null) { GameManager.Instance.TeamHackServer(d); GameManager.Instance.NoteHackServer(this); }
+            if (target is Enemies.Detector d && GameManager.Instance != null) { GameManager.Instance.Hacks.TeamHackServer(d); GameManager.Instance.Stats.NoteHackServer(this); }
             else target.HackServer(Interaction.HackDuration);
         }
 

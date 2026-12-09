@@ -33,7 +33,7 @@ namespace Stealth.Player
         {
             if (string.IsNullOrEmpty(identity) || identity == m_Player.Identity) return;
             m_Player.Identity = identity;
-            if (m_Player.IsServer) GameManager.Instance?.PlayerJoinedServer(m_Player);
+            if (m_Player.IsServer) GameManager.Instance?.Reconnects.PlayerJoinedServer(m_Player);
         }
 
         /// <summary>Server: tell the owner where to stand (a reconnect).</summary>

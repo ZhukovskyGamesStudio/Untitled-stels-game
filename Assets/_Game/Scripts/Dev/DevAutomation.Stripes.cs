@@ -55,7 +55,7 @@ namespace Stealth.Game
             var room = l.RoomAt(t.position + Vector3.up * 0.3f);
             Log($"stripes: its room lit: {Lit(t.position)}");
             if (room != null && !Lit(t.position) && Me.IsServer)
-                typeof(GameManager).GetMethod("SwitchLightsServer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.Invoke(GameManager.Instance, new object[] { room.Id });
+                GameManager.Instance?.Features.SwitchLightsServer(room.Id);
             var front = Flat(t.forward).normalized;
             var side = Vector3.Cross(Vector3.up, front);
             var target = t.position + Vector3.up * 1.1f;

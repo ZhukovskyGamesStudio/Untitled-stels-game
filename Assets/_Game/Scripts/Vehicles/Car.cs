@@ -277,7 +277,7 @@ namespace Stealth.Vehicles
             if (dt <= 0f) return;
             // the drive on to the next house: every peer moves the car by the server's clock (Level.DrivePath), nobody steers it
             bool was = m_Scripted;
-            bool scripted = m_Scripted = GameManager.Instance != null && GameManager.Instance.Driving(out m_DrivePose, out m_DriveSpeed, out _);
+            bool scripted = m_Scripted = GameManager.Instance != null && GameManager.Instance.Arrivals.Driving(out m_DrivePose, out m_DriveSpeed, out _);
             if (scripted && !was)
             {
                 m_DriveSince = Time.time;

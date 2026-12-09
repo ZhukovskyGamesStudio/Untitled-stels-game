@@ -112,7 +112,7 @@ namespace Stealth.UI
         static StashBoard Board => StashBoard.Instance;
         /// <summary>The stash of the hatch the local player is at (the entry's or the exit's), null elsewhere.</summary>
         static TeamStash Stash => GameManager.Instance != null && PlayerController.Local != null
-            ? GameManager.Instance.StashAt(PlayerController.Local.transform.position) : null;
+            ? GameManager.Instance.Sewer.StashAt(PlayerController.Local.transform.position) : null;
 
         void Awake()
         {
@@ -225,7 +225,7 @@ namespace Stealth.UI
             if (!on) return;
             Board.Fit(Stash.Columns, Stash.Rows); // (the storage robot's box grows with its backpack)
             // the entry hatch is the tank's filler: its board has a zone that burns what is dropped on it; the exit's has none
-            bool burn = GameManager.Instance.CanBurnStashAt(me.transform.position, Stash); // (the storage robot's crate: no fire)
+            bool burn = GameManager.Instance.Sewer.CanBurnStashAt(me.transform.position, Stash); // (the storage robot's crate: no fire)
             Board.SetSell(burn);
             // Turns towards the viewer while the camera moves freely; stays still under the cursor.
             if (!me.CursorMode || !was)
@@ -653,7 +653,7 @@ namespace Stealth.UI
                 inv.Stash.RequestStashAll();
                 Sfx.At(Sfx.Bank?.Stash, Board.Root.position, 0.9f, Sfx.Group.Items);
             }
-            else if (gm.Phase is RunPhase.Sewer or RunPhase.Playing && gm.AtCar(me.transform.position))
+            else if (gm.Phase is RunPhase.Sewer or RunPhase.Playing && gm.Sewer.AtCar(me.transform.position))
             {
                 inv.Stash.RequestStashAll();
                 var car = Vehicles.Car.Active;

@@ -29,7 +29,7 @@ namespace Stealth.Game
             float x0 = plan.HubX + SewerHall.Wall, x1 = x0 + SewerHall.Cell * SewerHall.CampLength;
 
             // the chief by the HR tent, a fresh camp: his «!» and a call, then talked to — the errand on everyone's notes
-            for (int b = 0; b < MetaProgress.BuildingCount; b++) gm.CheatCampServer((CampBuilding)b, 0);
+            for (int b = 0; b < MetaProgress.BuildingCount; b++) gm.CampSite.CheatCampServer((CampBuilding)b, 0);
             var chief = Object.FindAnyObjectByType<CampChief>();
             if (chief == null) Log("FAIL: no chief in the camp");
             else
@@ -45,7 +45,7 @@ namespace Stealth.Game
                 LookFrom(cp + cf * 1.9f, cp + Vector3.up * 1.6f);
                 yield return new WaitForSeconds(0.4f);
                 Log($"at the chief: target {(Me.UseTarget != null ? Me.UseTarget.name : "none")}, prompt '{Me.UsePrompt}'");
-                gm.UseServer(Me, UseKind.Chief, 0);
+                gm.Features.UseServer(Me, UseKind.Chief, 0);
                 yield return new WaitForSeconds(0.8f);
                 Log($"the chief's errand: {gm.Errand} target {gm.ErrandTarget}");
                 LookFrom(cp + cf * 4.5f + chief.transform.right * 1.2f, cp + Vector3.up * 2.1f);
@@ -55,7 +55,7 @@ namespace Stealth.Game
 
             for (int level = 0; level <= 3; level += level == 0 ? 1 : 2)
             {
-                for (int b = 0; b < MetaProgress.BuildingCount; b++) gm.CheatCampServer((CampBuilding)b, level);
+                for (int b = 0; b < MetaProgress.BuildingCount; b++) gm.CampSite.CheatCampServer((CampBuilding)b, level);
                 yield return new WaitForSeconds(1.2f);
                 Log($"camp at level {level}: stage {MetaRules.CampStage(gm.Camp, GameManager.CampRules)}, residents shown " +
                     $"{Object.FindObjectsByType<Resident>(FindObjectsSortMode.None).Count(r => r.gameObject.activeInHierarchy)}");
@@ -107,7 +107,7 @@ namespace Stealth.Game
             }
 
             // the campfire as a newcomer's start screen sees it: from the fire at our own seat, our name on it
-            if (gm.ChoosingCamera(Me, out var camAt, out var camTurn))
+            if (gm.Choosing.ChoosingCamera(Me, out var camAt, out var camTurn))
             {
                 var seat = camAt + camTurn * Vector3.forward * 3f;
                 LookFrom(new Vector3(camAt.x, t.position.y + 0.1f, camAt.z), seat);
@@ -166,7 +166,7 @@ namespace Stealth.Game
             DevFlags.FreezeRobots = true;
             DevFlags.Peaceful = true;
             var gm = GameManager.Instance;
-            gm.CheatCampServer(CampBuilding.Barracks, 3);
+            gm.CampSite.CheatCampServer(CampBuilding.Barracks, 3);
             // a part from the house before about (the courier waits under this one): the dev hook sets the server's record
             typeof(GameManager).GetProperty(nameof(GameManager.PartHouse)).SetValue(gm, gm.Level.Index - 1);
             var inv = Me.GetComponent<PlayerInventory>();

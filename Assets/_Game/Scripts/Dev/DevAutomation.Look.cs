@@ -38,8 +38,7 @@ namespace Stealth.Game
             var anchor = props.FirstOrDefault(p => p.name.Contains("Stove")) ?? props.FirstOrDefault(p => p.name.Contains("KitchenSink")) ?? props.FirstOrDefault();
             Log($"look: room {room.Id} {room.Type} {room.Area:0} m2 on floor {room.Floor}{(room.Dark ? " (dark: its lights switched on)" : "")}, {props.Count} props, anchor {(anchor != null ? anchor.name : "none")}");
             if (room.Dark && Me.IsServer)
-                typeof(GameManager).GetMethod("SwitchLightsServer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                    ?.Invoke(GameManager.Instance, new object[] { room.Id });
+                GameManager.Instance?.Features.SwitchLightsServer(room.Id);
             Me.RequestCheat(Cheat.KillRobots, true); // (no drone flies into the shot and raises the alarm)
             Me.RequestCheat(Cheat.Invulnerable, true);
             yield return new WaitForSeconds(1f);
@@ -89,7 +88,6 @@ namespace Stealth.Game
             {
                 var f = Flat(desk.transform.forward).normalized;
                 // both its faces (the corridor's and the staff's), the lights on where it stands and where the camera does
-                var switchLights = typeof(GameManager).GetMethod("SwitchLightsServer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 // (the switch is a toggle: each dark room once, and not the kitchen, switched on above)
                 var lit = new HashSet<int> { room.Id };
                 foreach (var (tag, from) in new[] { ("desk", desk.transform.position + f * 2.4f), ("deskback", desk.transform.position - f * 2.4f) })
@@ -97,7 +95,7 @@ namespace Stealth.Game
                     foreach (var at2 in new[] { desk.transform.position, from })
                     {
                         var r2 = l.RoomAt(new Vector3(at2.x, desk.transform.position.y + 0.3f, at2.z));
-                        if (r2 != null && r2.Dark && Me.IsServer && lit.Add(r2.Id)) switchLights?.Invoke(GameManager.Instance, new object[] { r2.Id });
+                        if (r2 != null && r2.Dark && Me.IsServer && lit.Add(r2.Id)) GameManager.Instance?.Features.SwitchLightsServer(r2.Id);
                     }
                     views.Add((tag, from, desk.transform.position + Vector3.up * 0.55f));
                 }

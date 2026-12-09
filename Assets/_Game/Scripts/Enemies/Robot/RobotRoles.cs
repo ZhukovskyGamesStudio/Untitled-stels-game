@@ -236,10 +236,10 @@ namespace Stealth.Enemies
                 if (door == null) return;
                 if (!door.HasLock && !door.State.Open)
                 {
-                    if (gm.HangLockServer(door)) m_HungAt = Time.time;
+                    if (gm.Roles.HangLockServer(door)) m_HungAt = Time.time;
                     return;
                 }
-                if (gm.WardenDoorServer(door)) m_RoleUses++;
+                if (gm.Roles.WardenDoorServer(door)) m_RoleUses++;
             });
             return true;
         }
@@ -277,8 +277,8 @@ namespace Stealth.Enemies
             var target = grille != null ? grille.Point : grate.transform.position;
             StartRoleErrand(s_Spots[i], () =>
             {
-                if (grille != null) gm.ShutGrilleServer(grille.Index);
-                else if (grate != null) gm.ShutGrateServer(grate.Index);
+                if (grille != null) gm.Roles.ShutGrilleServer(grille.Index);
+                else if (grate != null) gm.Roles.ShutGrateServer(grate.Index);
             });
             m_RoleErrandLook = target; // (how high the work is: it climbs to a high one)
             return true;
@@ -296,7 +296,7 @@ namespace Stealth.Enemies
                 if (Mathf.Abs(to.y) > 1.6f) continue;
                 to.y = 0f;
                 if (to.magnitude > m_Robot.Traits.RoleRadius || Vector3.Dot(to.normalized, m_Robot.transform.forward) < 0.3f) continue;
-                if (gm.BreakDoorServer(d)) m_Robot.Pulse(RobotController.PulseBreak);
+                if (gm.Roles.BreakDoorServer(d)) m_Robot.Pulse(RobotController.PulseBreak);
             }
         }
 
@@ -313,7 +313,7 @@ namespace Stealth.Enemies
             var goal = m_Robot.Brain.LastKnown;
             if (!RoleRules.WorthBreaking(Vector3.Distance(m_Robot.Feet, goal), m_Robot.Agent.remainingDistance, m_Robot.Agent.pathStatus != NavMeshPathStatus.PathComplete)) return;
             if (!WallBreaks.Ahead(layout, m_Robot.Feet, goal, m_Robot.Traits.RoleRadius + 0.8f, out int wall, out float at)) return;
-            if (WallBreaks.OpenAt(layout.Plan, wall, at) || !gm.BreakWallServer(wall, at)) return;
+            if (WallBreaks.OpenAt(layout.Plan, wall, at) || !gm.Walls.BreakWallServer(wall, at)) return;
             m_RoleUses++;
             m_Robot.Pulse(RobotController.PulseBreak);
         }

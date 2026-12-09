@@ -88,7 +88,7 @@ namespace Stealth.Game
             // the bed: in with E, out with E (a real key press, as a player does it)
             Me.Placement.TeleportOwner(car.ExitPoint(2), car.transform.rotation);
             yield return new WaitForSeconds(0.3f);
-            gm.UseServer(Me, UseKind.CarSeat, 2);
+            gm.Features.UseServer(Me, UseKind.CarSeat, 2);
             yield return new WaitForSeconds(0.5f);
             int inBed = car.SeatOf(Me.ClientId);
             yield return PressKey(UnityEngine.InputSystem.Key.E);
@@ -120,7 +120,7 @@ namespace Stealth.Game
             var hopper = car.GetComponentInChildren<CarHopper>().transform.position;
             Me.Placement.TeleportOwner(new Vector3(hopper.x, car.transform.position.y + 0.05f, hopper.z) + car.transform.forward * 1.6f, Quaternion.LookRotation(-car.transform.forward));
             yield return new WaitForSeconds(0.3f);
-            gm.UseServer(Me, UseKind.CarHopper, 0);
+            gm.Features.UseServer(Me, UseKind.CarHopper, 0);
             Log($"hopper: fuel {before} -> {gm.Collected}, backpack {inv.Items.Count}");
             // a thing onto the bed (dropped over it) and one taken back
             inv.GiveServer(2, 1);
@@ -150,9 +150,9 @@ namespace Stealth.Game
             yield return PressKey(UnityEngine.InputSystem.Key.E);
             yield return new WaitForSeconds(0.6f);
             if (car.SeatOf(Me.ClientId) != 0) Log($"FAIL: E at the driver's door seats us in {car.SeatOf(Me.ClientId)}");
-            if (car.SeatOf(Me.ClientId) != 0) { gm.UseServer(Me, UseKind.CarSeat, 0); yield return new WaitForSeconds(0.6f); }
+            if (car.SeatOf(Me.ClientId) != 0) { gm.Features.UseServer(Me, UseKind.CarSeat, 0); yield return new WaitForSeconds(0.6f); }
             // a passenger rides along (the drive scene shows the team in the car): a bot in the passenger seat if there is a second player
-            foreach (var other in PlayerController.All) if (other != Me && car.SeatOf(other.ClientId) < 0) { gm.UseServer(other, UseKind.CarSeat, 1); break; }
+            foreach (var other in PlayerController.All) if (other != Me && car.SeatOf(other.ClientId) < 0) { gm.Features.UseServer(other, UseKind.CarSeat, 1); break; }
             Log($"seat: {car.SeatOf(Me.ClientId)}, driver {car.Driver}, engine {car.EngineOn}, me at {Me.transform.position}");
             yield return Shot("04_driver_seat");
             // into the tunnel's wall at full throttle, steering into it: the car must stay inside
@@ -201,7 +201,7 @@ namespace Stealth.Game
             foreach (float at in new[] { 1f, 4f, 8f })
             {
                 while (Time.time - g0 < at) yield return null;
-                bool driving = gm.Driving(out var pose, out float speed, out bool basement);
+                bool driving = gm.Arrivals.Driving(out var pose, out float speed, out bool basement);
                 Log($"drive at {at:0} s: driving {driving}, {speed:0.0} m/s, in the basement {basement}, at {pose.position}");
                 yield return Shot($"06_drive_{Mathf.RoundToInt(at):00}");
             }

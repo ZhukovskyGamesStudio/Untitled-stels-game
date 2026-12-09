@@ -18,9 +18,9 @@ namespace Stealth.Game
         static GameManager Game => GameManager.Instance;
 
         public void SendTerminal(int terminal, Detector steered, float yaw) => m_P.Terminals.TerminalServer(terminal, steered, yaw);
-        public void SendUse(UseKind kind, int index) => Game?.UseServer(m_P, kind, index);
-        public void SendGadget() => Game?.GadgetServer(m_P);
-        public void SendBot(byte command) => Game?.BotCommandServer(m_P, command);
+        public void SendUse(UseKind kind, int index) => Game?.Features.UseServer(m_P, kind, index);
+        public void SendGadget() => Game?.Features.GadgetServer(m_P);
+        public void SendBot(byte command) => Game?.Sewer.BotCommandServer(m_P, command);
         public void SendCheat(Cheat cheat, int arg) => m_P.OnCheatRequest(cheat, arg);
         public void Teleport(Vector3 position, Quaternion rotation) { } // nothing to smooth: the transform is already there
         public void PlaceOwner(Vector3 position, float yaw) => m_P.Placement.PlaceFromServer(position, yaw);
@@ -88,7 +88,7 @@ namespace Stealth.Game
         public void RequestRestart() => m_G.RestartRunServer();
         public void BroadcastBanner(string text) => m_G.ShowBanner(text);
         public void BroadcastPing(ulong owner, PingKind kind, Vector3 position, ulong target) => m_G.ReceivePing(owner, kind, position, target);
-        public void BroadcastHouseStats(string packed) => m_G.ReceiveHouseStats(packed);
-        public void BroadcastSound(Stealth.Audio.GameSound sound, Vector3 at) => m_G.ReceiveSound(sound, at);
+        public void BroadcastHouseStats(string packed) => m_G.Stats.ReceiveHouseStats(packed);
+        public void BroadcastSound(Stealth.Audio.GameSound sound, Vector3 at) => m_G.Features.ReceiveSound(sound, at);
     }
 }

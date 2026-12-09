@@ -32,7 +32,7 @@ namespace Stealth.Player
         {
             if (!m_Player.AtUpgrades) { m_UpgradesOpenedNow = false; return; }
             var gm = GameManager.Instance;
-            bool shut = menu || m_Player.Downed || gm == null || !gm.AtUpgradeBench(m_Player.transform.position) || m_Player.SeatIndex >= 0;
+            bool shut = menu || m_Player.Downed || gm == null || !gm.UpgradeBench.AtUpgradeBench(m_Player.transform.position) || m_Player.SeatIndex >= 0;
             // (the press that opened it is not the press that shuts it)
             bool pressed = Controls.Pressed(GameAction.Interact);
             if (m_UpgradesOpenedNow && (pressed || Controls.Pressed(GameAction.Hands))) shut = true;

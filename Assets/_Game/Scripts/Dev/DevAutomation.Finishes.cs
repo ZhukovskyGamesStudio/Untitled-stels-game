@@ -40,7 +40,6 @@ namespace Stealth.Game
         {
             var l = ActiveLevel.Layout;
             var g = StyleDecor.Laid;
-            var switchLights = typeof(GameManager).GetMethod("SwitchLightsServer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             var shot = new HashSet<(RoomType, int)>();
             int count = 0;
             bool first = true;
@@ -52,7 +51,7 @@ namespace Stealth.Game
                 count++;
                 // its lamps on (the switch toggles: only a room whose lamps are out)
                 bool lit = RoomLight.All.Any(x => x != null && x.Output.maxColorComponent > 0.01f && l.RoomAt(x.transform.position + Vector3.down * 0.8f) == r);
-                if (!lit && Me.IsServer) switchLights?.Invoke(GameManager.Instance, new object[] { r.Id });
+                if (!lit && Me.IsServer) GameManager.Instance?.Features.SwitchLightsServer(r.Id);
                 var (from, to) = ViewAcross(l, r);
                 LookAtFrom(new Pose(from, Quaternion.LookRotation(Flat(to - from))), to + Vector3.up * 0.4f);
                 yield return new WaitForSeconds(first ? 8f : 0.8f); // (the entry banner first)

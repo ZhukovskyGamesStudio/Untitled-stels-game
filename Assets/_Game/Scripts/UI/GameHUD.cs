@@ -703,7 +703,7 @@ namespace Stealth.UI
                 Playing = gm.Phase == RunPhase.Playing,
                 NearExit = Hatch.IndexNear(me.transform.position) == 1,
                 NearTrade = gm.CanTradeAt(me.transform.position),
-                AtCar = gm.Phase is RunPhase.Sewer or RunPhase.Playing && gm.AtCar(me.transform.position),
+                AtCar = gm.Phase is RunPhase.Sewer or RunPhase.Playing && gm.Sewer.AtCar(me.transform.position),
                 InHatch = me.InHatch,
                 LockedDoor = me.DoorTarget != null,
                 LockedByUnit = me.DoorTarget != null && me.DoorTarget.Lock == LockKind.Electronic,
@@ -1119,7 +1119,7 @@ namespace Stealth.UI
             if (house)
                 for (int i = 0; i < 8; i++)
                 {
-                    int k = gm.HackedKind(i);
+                    int k = gm.Hacks.HackedKind(i);
                     if (k < 0) break;
                     m_HackedKinds.Add(k);
                 }

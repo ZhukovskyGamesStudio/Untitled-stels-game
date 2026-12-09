@@ -76,7 +76,7 @@ namespace Stealth.Player
         }
 
         /// <summary>Server: the radio takes a cassette of this backpack (GameManager.InsertCassetteServer checks the radio and the car).</summary>
-        public void CassetteServer(int index) => GameManager.Instance?.InsertCassetteServer(GetComponent<PlayerController>(), index);
+        public void CassetteServer(int index) => GameManager.Instance?.CarExtras.InsertCassetteServer(GetComponent<PlayerController>(), index);
 
         /// <summary>Server: the cassette at <paramref name="index"/> leaves the backpack for the radio (false: not a cassette, or not now).</summary>
         public bool TakeCassetteServer(int index, out int song)
@@ -116,7 +116,7 @@ namespace Stealth.Player
             float yaw = item.transform.eulerAngles.y;
             Session.Despawn(item.gameObject);
             if (evicted is { } held) GameManager.Instance?.SpawnItemServer(held.Shape, held.Color, at, yaw);
-            GameManager.Instance?.NoteServer(GetComponent<PlayerController>(), StatKind.Pickups);
+            GameManager.Instance?.Stats.NoteServer(GetComponent<PlayerController>(), StatKind.Pickups);
         }
 
         public void MoveServer(int index, byte x, byte y, byte rot)
@@ -150,7 +150,7 @@ namespace Stealth.Player
                 position = transform.position + transform.forward * 0.8f;
             var e = Backpack.Entries[index];
             var gm = GameManager.Instance;
-            if (gm != null && gm.OverCarBed(position, out var spot))
+            if (gm != null && gm.Sewer.OverCarBed(position, out var spot))
             {
                 // onto the car's bed, on the free cells nearest to the spot; a full bed takes nothing (it stays in the backpack)
                 if (!gm.Cargo.TryPut(e.Shape, e.Color, spot, out _)) return;
@@ -178,14 +178,14 @@ namespace Stealth.Player
         {
             if (index < 0 || index >= Backpack.Entries.Count || !CanAct || Backpack.Locked(index)) return;
             var game = GameManager.Instance;
-            if (game == null || !game.CanBurnAt(transform.position)) return;
+            if (game == null || !game.Sewer.CanBurnAt(transform.position)) return;
             var e = Backpack.Entries[index];
             if (ItemCatalog.Unburnable(e.Shape)) return;
             Backpack.Entries.RemoveAt(index);
             Backpack.Changed();
             // at the car it goes into the shredder (fuel once chewed); in the entry hatch it burns at once
-            if (game.AtCar(transform.position)) game.GrindServer(GetComponent<PlayerController>(), e.Shape, e.Color);
-            else game.BurnServer(GetComponent<PlayerController>(), e.Value);
+            if (game.Sewer.AtCar(transform.position)) game.Sewer.GrindServer(GetComponent<PlayerController>(), e.Shape, e.Color);
+            else game.Sewer.BurnServer(GetComponent<PlayerController>(), e.Value);
         }
 
         /// <summary>Server: a battery recharges a flashlight below full charge and is used up.</summary>

@@ -251,13 +251,13 @@ namespace Stealth.Net
         public void SendBot(byte command) => BotRpc(command);
 
         [Rpc(SendTo.Server)]
-        void BotRpc(byte command) => GameManager.Instance?.BotCommandServer(m_Player, command);
+        void BotRpc(byte command) => GameManager.Instance?.Sewer.BotCommandServer(m_Player, command);
 
         [Rpc(SendTo.Server)]
-        void UseRpc(byte kind, int index) => GameManager.Instance?.UseServer(m_Player, (Stealth.Level.UseKind)kind, index);
+        void UseRpc(byte kind, int index) => GameManager.Instance?.Features.UseServer(m_Player, (Stealth.Level.UseKind)kind, index);
 
         [Rpc(SendTo.Server)]
-        void GadgetRpc() => GameManager.Instance?.GadgetServer(m_Player);
+        void GadgetRpc() => GameManager.Instance?.Features.GadgetServer(m_Player);
         public void SendTerminal(int terminal, Detector steered, float yaw) =>
             TerminalRpc(terminal, steered != null ? steered.GetComponent<NetworkObject>() : default, steered != null, yaw);
 

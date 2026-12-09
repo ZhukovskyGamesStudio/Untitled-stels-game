@@ -28,9 +28,9 @@ namespace Stealth.Player
         {
             m_Player.AtTerminal = terminal;
             var camera = terminal >= 0 ? steered as SecurityCamera : null;
-            if (m_Steered != null && m_Steered != camera) m_Steered.ReleaseServer(this);
+            if (m_Steered != null && m_Steered != camera) m_Steered.ReleaseServer(m_Player);
             m_Steered = camera;
-            if (camera != null) camera.SteerServer(this, yaw);
+            if (camera != null) camera.SteerServer(m_Player, yaw);
         }
 
         float m_TerminalSent;
