@@ -17,7 +17,7 @@ namespace Stealth.UI
     /// </summary>
     public class CheatPanel : MonoBehaviour
     {
-        public static bool IsOpen { get; private set; }
+        public static bool IsOpen { get => Game.UiFocus.CheatPanel; private set => Game.UiFocus.CheatPanel = value; }
         public static CheatPanel Instance { get; private set; }
 
         /// <summary>The tabs, in order (index into <see cref="Tabs"/> and <see cref="Pages"/>).</summary>

@@ -199,6 +199,7 @@ namespace Stealth.UI
         void Awake()
         {
             Instance = this;
+            Stealth.Player.PlayerController.LocalHit += FlashHit;
             m_Arcs = new UiPool<ArcView>(ArcPrefab, ArcLayer);
             m_Icons = new UiPool<SuspicionMarkerView>(SuspicionPrefab, IconLayer);
             m_Markers = new UiPool<TeamMarkerView>(TeamMarkerPrefab, MarkerLayer);
@@ -219,6 +220,7 @@ namespace Stealth.UI
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            Stealth.Player.PlayerController.LocalHit -= FlashHit;
             Stealth.Game.UploadPace.Set(false); // (never left fast after the HUD is gone)
             if (TabletScreen != null) Destroy(TabletScreen.gameObject); // (detached into the world)
         }

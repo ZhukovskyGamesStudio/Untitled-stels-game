@@ -62,7 +62,7 @@ namespace Stealth.Player
                 input.Jump = false;
                 input.Sprint = false;
             }
-            Tearing = Netted && !Downed && !GameMenu.IsOpen && Controls.Held(GameAction.Interact);
+            Tearing = Netted && !Downed && !UiFocus.PauseMenu && Controls.Held(GameAction.Interact);
             if (Tearing)
             {
                 m_Struggle += Time.deltaTime;

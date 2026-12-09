@@ -183,8 +183,14 @@ compiler enforces the layers.
    `MaterialGloss`, `LookTarget`, `PlayerPaint` (split from the pure `PlayerLooks`), `ChoiceList`,
    `Ui`, `DevWindow`, `VoiceHub`. `CoreBoundaryTests` keep it so: no Unity objects, no package
    references, no scene calls (`Loc` may load its tables from `Resources`).
-3. UI cuts, then `Stealth.UI`.
-4. `Stealth.Dev`.
+3. UI cuts, then `Stealth.UI`. **Done (2026-12-09).** `UiFocus` (`PauseMenu`, `CheatPanel`, `Splash`) in
+   Game, written by the screens; `PlayerController.LocalHit`, an event the HUD subscribes to; the
+   sewer's sign and camp board stay in UI, `SewerLocation` holds them as `MonoBehaviour` fields
+   (it only puts and switches them; `SewerRoute` in UI fills the sign). `CampChief` sets its mark
+   active itself.
+4. `Stealth.Dev`. **Done with step 3**: the autopilot used the HUD and the menus, so it had to
+   leave Game together with UI. `Scripts/Dev`, namespace still `Stealth.Game`. `AssemblyLayerTests`
+   keep Game from naming UI, Net or Dev, UI from Net or Dev, Net from UI or Dev.
 5. Update the boundary tests, the `stealth-code` skill and `CLAUDE.md` (structure, layers).
 
 Risks checked: no `[SerializeReference]` (that stores assembly names), no `Type.GetType` by

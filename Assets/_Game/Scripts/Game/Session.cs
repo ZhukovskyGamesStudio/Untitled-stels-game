@@ -91,7 +91,7 @@ namespace Stealth.Game
 
     /// <summary>Player → network: owner requests to the server and server events for the owner.</summary>
     /// <summary>
-    /// A test cheat of the F4 panel (<see cref="Stealth.UI.CheatPanel"/>), carried out by the server, with its argument
+    /// A test cheat of the F4 panel (UI.CheatPanel), carried out by the server, with its argument
     /// (<see cref="CheatArgs"/>): on/off, an item and its colour (<see cref="SpawnItem"/>), an upgrade and its level
     /// (<see cref="SetUpgrade"/>). <see cref="StartHouse"/> + a <see cref="Stealth.Level.HouseKind"/>: start a house of that kind now.
     /// </summary>

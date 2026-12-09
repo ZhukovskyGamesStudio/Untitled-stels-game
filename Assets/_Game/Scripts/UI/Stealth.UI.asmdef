@@ -1,0 +1,15 @@
+{
+    "name": "Stealth.UI",
+    "rootNamespace": "Stealth",
+    "references": [
+        "Stealth.Core",
+        "Stealth.Game",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

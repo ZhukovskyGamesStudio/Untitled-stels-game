@@ -23,6 +23,10 @@ description: How to write and change code in the USG (untitled stels game) Unity
 2. **Компонент** (`NetworkBehaviour` / `MonoBehaviour`) — читает ввод, физику, сеть; вызывает правило; применяет результат.
    Никаких развесистых `if` с балансом внутри компонента: если логика растёт — выноси в правило.
 3. **Презентер UI** — только показывает элементы префаба (`Ui.Show`, `Ui.Set`, `UiPool<T>`). Что показывать — решает правило (`ReticleRules`, `HintRules`, `BannerQueue`…).
+   Презентеры — в `Scripts/UI` (сборка `Stealth.UI`, над Game). Игра UI не видит: экран сам читает игру; если игре нужно что-то
+   от экрана — флаг в `UiFocus` (меню, чит-панель, сплеш) или статическое событие, на которое экран подписывается
+   (`PlayerController.LocalHit` → `GameHUD.FlashHit`). Префаб экрана в поле игрового компонента — полем `MonoBehaviour`
+   (`SewerLocation.SignPrefab`), методы зовёт UI (`SewerRoute`). Автопилот — `Scripts/Dev` (`Stealth.Dev`, видит всё). Слои стережёт `AssemblyLayerTests`.
 
 Пример: `RobotController` (тело и датчики) → `RobotBrain` (решения) → `IRobotBody` (что сделать телом).
 Тест мозга работает с `FakeBody` и `FakeIntruder` из `Tests/EditMode/Fakes.cs`.

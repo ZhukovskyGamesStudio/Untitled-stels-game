@@ -6,7 +6,7 @@ namespace Stealth.Game
 {
     /// <summary>
     /// The house's statistics: the server counts what each player does in a house (<see cref="HouseStats"/>); when the team
-    /// drives off to the next one it sends everyone the titles, shown on the drive (<see cref="UI.GameHUD"/>).
+    /// drives off to the next one it sends everyone the titles, shown on the drive (UI.GameHUD).
     /// </summary>
     public partial class GameManager
     {

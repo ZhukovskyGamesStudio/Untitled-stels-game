@@ -15,7 +15,7 @@ namespace Stealth.UI
     /// </summary>
     public class GameMenu : MonoBehaviour
     {
-        public static bool IsOpen { get; private set; }
+        public static bool IsOpen { get => Game.UiFocus.PauseMenu; private set => Game.UiFocus.PauseMenu = value; }
         public static bool SettingsOpen { get; private set; }
         /// <summary>The settings page open in the settings menu (null: the menu of pages).</summary>
         public static SettingsTab? Tab => s_Tab;

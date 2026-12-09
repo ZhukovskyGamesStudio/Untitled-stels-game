@@ -391,9 +391,9 @@ namespace Stealth.Player
             if (!IsOwner) return;
 
             PlaceOnLevelIfNeeded();
-            bool menu = GameMenu.IsOpen || CheatPanel.IsOpen;
+            bool menu = UiFocus.PauseMenu || UiFocus.CheatPanel;
             if (Keyboard.current == null) return;
-            if (!GameMenu.IsOpen && Controls.Offered(GameAction.Ghost) && Controls.Pressed(GameAction.Ghost)) SetGhost(!Ghost);
+            if (!UiFocus.PauseMenu && Controls.Offered(GameAction.Ghost) && Controls.Pressed(GameAction.Ghost)) SetGhost(!Ghost);
 
             bool cracking = Cracking != null || UsingTerminal != null || AtConsole != null; // busy at a dial, a lock or a terminal: no walking
             UnityEngine.Profiling.Profiler.BeginSample("PC.BenchUpgrades");
@@ -563,11 +563,11 @@ namespace Stealth.Player
         void UpdateInteractions()
         {
             // Knocked down with HP left: Space gets you up — when the robot that hit you has gone.
-            if (Downed && !GameMenu.IsOpen && CanGetUp && Controls.Pressed(GameAction.Jump))
+            if (Downed && !UiFocus.PauseMenu && CanGetUp && Controls.Pressed(GameAction.Jump))
             {
                 Link.SendGetUp();
             }
-            if (GameMenu.IsOpen) { ReviveProgress = 0; ReviveTarget = null; return; }
+            if (UiFocus.PauseMenu) { ReviveProgress = 0; ReviveTarget = null; return; }
             if (Controls.Pressed(GameAction.Unstuck) && !CursorMode) RequestUnstuck();
             if (Downed) { ReviveProgress = 0; ReviveTarget = null; LeaveAllModes(); return; }
             bool holdE = Controls.Held(GameAction.Interact) || DevFlags.AutoInteract;
@@ -785,13 +785,16 @@ namespace Stealth.Player
 
         // ------------------------------------------------------------------ messages (delivered by the network twin)
 
+        /// <summary>This peer's own player was hit (the direction away from the source): the HUD flashes it.</summary>
+        public static event System.Action<Vector3> LocalHit;
+
         /// <summary>Owner: the server says we were hit.</summary>
         public void OnHitFeedback(Vector3 awayFromSource)
         {
             Audio.Sfx.Ui(Audio.Sfx.Bank?.Hurt, 1f, Audio.Sfx.Group.Robots);
             Motor.AddImpulse(awayFromSource * 6f + Vector3.up * 2.5f);
             Motor.AddTrauma(0.7f);
-            if (GameHUD.Instance != null) GameHUD.Instance.FlashHit(awayFromSource);
+            LocalHit?.Invoke(awayFromSource);
         }
 
         /// <summary>Last noise this player made (owner side, for the HUD meter).</summary>

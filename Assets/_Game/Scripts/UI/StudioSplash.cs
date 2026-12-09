@@ -25,7 +25,7 @@ namespace Stealth.UI
         public AudioSource Sound;
 
         /// <summary>While it plays the menu's music waits (AudioDirector).</summary>
-        public static bool Holding { get; private set; }
+        public static bool Holding { get => Game.UiFocus.Splash; private set => Game.UiFocus.Splash = value; }
         static bool s_Shown;
 
         static readonly Color Navy = new Color32(0x2A, 0x32, 0x4B, 0xFF), Orange = new Color32(0xFF, 0x8A, 0x3D, 0xFF);

@@ -4,6 +4,8 @@
     "references": [
         "Stealth.Core",
         "Stealth.Game",
+        "Stealth.UI",
+        "Stealth.Dev",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",
         "Unity.AI.Navigation",

@@ -51,7 +51,7 @@ namespace Stealth.Game
             foreach (var b in sewer.Branches)
                 if (b.Sign != null)
                     Log($"sign {b.Sign.name}: shown {b.Sign.gameObject.activeInHierarchy}, at {sewer.transform.InverseTransformPoint(b.Sign.transform.position)}, " +
-                        $"faces {sewer.transform.InverseTransformDirection(-b.Sign.transform.forward)}, '{b.Sign.Title.text}' / '{b.Sign.Fuel.text}'");
+                        $"faces {sewer.transform.InverseTransformDirection(-b.Sign.transform.forward)}, '{(b.Sign as UI.RouteSignView)?.Title.text}' / '{(b.Sign as UI.RouteSignView)?.Fuel.text}'");
             LookFrom(sewer.transform.TransformPoint(new Vector3(plan.End - 7f, 0.1f, 0f)), sewer.transform.TransformPoint(new Vector3(plan.End, 4.2f, 0f)));
             yield return new WaitForSeconds(0.6f);
             yield return Shot("02bb_signs");

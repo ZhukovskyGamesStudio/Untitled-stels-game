@@ -41,7 +41,7 @@ namespace Stealth.Tests
         {
             foreach (var path in Directory.GetFiles("Assets/_Game/Scripts", "*.cs", SearchOption.AllDirectories))
             {
-                if (path.Replace('\\', '/').Contains("/Game/DevAutomation")) continue;
+                if (path.Replace('\\', '/').Contains("/Dev/DevAutomation")) continue;
                 var text = File.ReadAllText(path);
                 Assert.IsFalse(text.Contains("Random.Range(") || text.Contains("Random.value") || text.Contains("Random.insideUnit"),
                     $"{path}: use LevelRandom instead of UnityEngine.Random");

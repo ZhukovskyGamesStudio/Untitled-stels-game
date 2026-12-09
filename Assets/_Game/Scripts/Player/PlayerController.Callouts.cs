@@ -23,14 +23,14 @@ namespace Stealth.Player
         void UpdateCallouts()
         {
             // knocked out: call the team to the body (seen through walls by everyone for a while)
-            if (KnockedOut && !GameMenu.IsOpen && Controls.Pressed(GameAction.CallHelp) && GameManager.Instance != null)
+            if (KnockedOut && !UiFocus.PauseMenu && Controls.Pressed(GameAction.CallHelp) && GameManager.Instance != null)
             {
                 Link.SendPing(transform.position + Vector3.up * 0.4f);
                 return;
             }
             // Knocked out: still a teammate — pings and marks from the eyes of the one being watched.
             bool canCall = !Downed || Watching != null;
-            if (GameMenu.IsOpen || !canCall || CursorMode || Camera == null || GameManager.Instance == null) return;
+            if (UiFocus.PauseMenu || !canCall || CursorMode || Camera == null || GameManager.Instance == null) return;
             if (Controls.PingPressed()) Callout(true);
         }
 

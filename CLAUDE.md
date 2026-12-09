@@ -57,12 +57,13 @@ Tools/unity_test.sh Stealth.Tests.SpaceAudit.WriteReport   # аудит прос
 ```
 
 Логи: `Logs/tests.log`, `Logs/build_assets.log`, `Logs/build_player.log`, `Builds/host.log`, `Builds/client*.log`.
-Сценарии автопилота — `Scripts/Game/DevAutomation*.cs`; тестовые хуки — `DevFlags` (в обычной игре не используются).
+Сценарии автопилота — `Scripts/Dev/DevAutomation*.cs` (сборка `Stealth.Dev`); тестовые хуки — `DevFlags` (в обычной игре не используются).
 
 ## Структура `Assets/_Game`
 
 ```
-Scripts/<Audio|Config|Enemies|Game|Items|Level|Player|UI|Vehicles>  компоненты (asmdef Stealth.Game — без Netcode и Steam)
+Scripts/<Audio|Config|Enemies|Game|Items|Level|Player|Vehicles>  компоненты (asmdef Stealth.Game — без Netcode и Steam)
+Scripts/UI/           экраны, HUD, меню (Stealth.UI — над Game: Game про UI не знает)     Scripts/Dev/  автопилот (Stealth.Dev)
 Scripts/Core/<те же папки>  чистые правила и данные (Stealth.Core: не видит Game, без компонентов и сцены — CoreBoundaryTests)
 Scripts/Net/          сетевой слой (Stealth.Net): NGO, Steam, сетевые двойники
 Editor/AssetBuilder*  генератор ассетов (Stealth.Editor)      Tests/EditMode/  тесты (Stealth.Tests.EditMode)
@@ -80,6 +81,8 @@ Resources/Strings/*.csv   все тексты      Scenes/Game.unity — еди�
    не ссылается на Game: правило не может позвать компонент, нужное ему компонент передаёт значением или интерфейсом ([Docs/AssemblyMap.md](Docs/AssemblyMap.md)).
 2. **Компоненты** — тонкие `MonoBehaviour`: связывают правила с вводом, физикой, сценой.
 3. **Презентеры UI и звук** — `GameHUD`, `InventoryUI`, `GameMenu`, `AudioDirector`: только показывают элементы, заранее собранные в префабах.
+   Сборки — слои: Core ← Game ← UI, Net ← Dev; нижний не видит верхний (`AssemblyLayerTests`). Игре нужно что-то от экрана —
+   `UiFocus` (меню открыто) или событие, на которое экран подписывается (`PlayerController.LocalHit`).
 4. **Сеть** — сборка `Stealth.Net`, единственное место с Netcode/Steam (проверяет `NetworkBoundaryTests`). У игрового компонента
    есть сетевой двойник `…Net` (PlayerNet, GameManagerNet, DetectorNet…), запросы идут через link-интерфейсы (`IPlayerLink`, `IGameLink`…),
    без сети — через `Offline*Link`. Движение игрока — owner-authoritative, остальное — сервер. Подробно — `stealth-net`.

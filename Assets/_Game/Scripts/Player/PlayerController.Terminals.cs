@@ -239,7 +239,7 @@ namespace Stealth.Player
                 return;
             }
             var mouse = Mouse.current;
-            if (mouse != null && !GameMenu.IsOpen)
+            if (mouse != null && !UiFocus.PauseMenu)
             {
                 if (mouse.leftButton.wasPressedThisFrame) m_WatchIndex++;
                 if (mouse.rightButton.wasPressedThisFrame) m_WatchIndex--;
