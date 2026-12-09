@@ -5,7 +5,7 @@ namespace Stealth.Player
 
     /// <summary>
     /// The texture size setting's rules (pure): which detail levels of every texture are skipped (the engine's global
-    /// mipmap limit; the models' baked maps are packed from the same level), what the menu cycles to and how it is named.
+    /// mipmap limit; the models' baked maps are packed from the same level), and how the menu names it.
     /// Full is the bake's 2K (the models' maps alone take about 1.8 GB of video memory), half 1K (about 0.5 GB), a quarter 512.
     /// </summary>
     public static class TextureSizeRules
@@ -20,10 +20,7 @@ namespace Stealth.Player
 
         public static TextureSize Clamp(int v) => v < 0 || v > 2 ? Default : (TextureSize)v;
 
-        /// <summary>The next choice of the menu's button: full → half → quarter → full.</summary>
-        public static TextureSize Next(TextureSize s) => (TextureSize)(((int)s + 1) % 3);
-
-        /// <summary>The menu's label key.</summary>
+        /// <summary>The menu list's line key (the header: menu.texture_size).</summary>
         public static string Key(TextureSize s) => s switch
         {
             TextureSize.Full => "menu.texture_size_full",

@@ -78,6 +78,31 @@ MonoBehaviour:
   CameraBeep: {fileID: 8300000, guid: 46d6e7308e3b86344a646fb0c3a30829, type: 3}
   StepLight: {fileID: 8300000, guid: 523b2da1f23c09c439c05e2a093a3e40, type: 3}
   SpiderStep: {fileID: 8300000, guid: fb1bed33b5a2410489f36237abc38a7d, type: 3}
+  GuardSteps:
+  - {fileID: 8300000, guid: d08e63ad739747049b722643bcc69c03, type: 3}
+  - {fileID: 8300000, guid: 35a902fd1c772a6428aef6592e0631d8, type: 3}
+  - {fileID: 8300000, guid: b42ce6e8c2235b1488cb47651b3fdd39, type: 3}
+  - {fileID: 8300000, guid: 0c80e05503e1e5d48be1b789f17d9853, type: 3}
+  HeavySteps:
+  - {fileID: 8300000, guid: 6b6fb3810a1c40b4c93f3802d46b94f4, type: 3}
+  - {fileID: 8300000, guid: 8dbd8235270c8c148a1ea78444cfcacb, type: 3}
+  - {fileID: 8300000, guid: 205b6ca4f7937d043afef0dcef16bbce, type: 3}
+  - {fileID: 8300000, guid: 8d361204c0cc1b34c8e97f7a870d0d70, type: 3}
+  StompSteps:
+  - {fileID: 8300000, guid: ade4a40d9a5578e40b4caef01e18b943, type: 3}
+  - {fileID: 8300000, guid: a07142a7bc55d7c4197ef1af8a13a3e4, type: 3}
+  - {fileID: 8300000, guid: 3328991babd586c45a9dbfdd23cf370e, type: 3}
+  - {fileID: 8300000, guid: e4a4b87b44805ef4a858b13ff6d61463, type: 3}
+  LightSteps:
+  - {fileID: 8300000, guid: acadf9e47e017fa4f8f70ae3b7792dfe, type: 3}
+  - {fileID: 8300000, guid: 9b54edb310d02b643b57b3acadb3a34e, type: 3}
+  - {fileID: 8300000, guid: 34bced9680f818b4696b47af6d6f18a6, type: 3}
+  - {fileID: 8300000, guid: fb7f62ac067ee9a4d8a64cb7bf66fd19, type: 3}
+  SpiderSteps:
+  - {fileID: 8300000, guid: 2ee8b45c528f3f84081b55879e17b0e1, type: 3}
+  - {fileID: 8300000, guid: 6761990302a57f04795c2a7b2e7dac07, type: 3}
+  - {fileID: 8300000, guid: c56396902652bf34e9874f6636b444e6, type: 3}
+  - {fileID: 8300000, guid: db864e10355c6914baf930120c944e67, type: 3}
   MotorServo: {fileID: 8300000, guid: 31468dcf6caf0db4d898ff5c658ee01e, type: 3}
   MotorTracks: {fileID: 8300000, guid: df316aeab6db0d847823e935e771ab70, type: 3}
   MotorBrush: {fileID: 8300000, guid: 207c3e8ab77c64040a6ffec2e8454f91, type: 3}

@@ -8,11 +8,13 @@ must match AssetBuilder.Styles (the tiling of a material = surface size / tile s
 """
 import math
 import os
+import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 N = 512
+BIG = 2048          # (the garage's wall and floor: seen up close, drawn at this size — the rest stays at N)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "_Game", "Art", "Textures", "Finishes")
 
 
@@ -266,39 +268,43 @@ def vaultsteel():
 
 def blockwall():
     """2 m: a painted concrete block wall (an auto repair shop) — 40 x 20 cm blocks in running bond, the mortar joints
-    sunk into the paint, the blocks' pitted face showing through it, a few scuffs."""
-    a = 0.82 + (noise(61, 40, 2) - 0.5) * 0.08 + (noise(62, 4) - 0.5) * 0.06
+    sunk into the paint, the blocks' pitted face showing through it, a few scuffs. Drawn at BIG (seen up close in the
+    workshop's back rooms: at 512 a 2 m tile was 4 mm a pixel)."""
+    px = N / 512
+    a = 0.82 + (noise(61, 40, 2) - 0.5) * 0.08 + (noise(62, 4) - 0.5) * 0.06 + (noise(65, 160, 2) - 0.5) * 0.05
     bw, bh = N // 5, N // 10          # 40 x 20 cm on a 2 m tile
 
     def joints(d):
+        w = max(1, round(3 * px))
         for row in range(11):
             y = row * bh
-            d.line([(0, y), (N, y)], fill=255, width=3)
+            d.line([(0, y), (N, y)], fill=255, width=w)
             off = (bw // 2) if row % 2 else 0
             for k in range(-1, 6):
                 x = off + k * bw
-                d.line([(x, y), (x, y + bh)], fill=255, width=3)
+                d.line([(x, y), (x, y + bh)], fill=255, width=w)
     j = lines_mask(joints)
-    j = np.asarray(Image.fromarray((j * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float64) / 255
-    pits = (noise(63, 90, 1) > 0.86) * 0.08
+    j = np.asarray(Image.fromarray((j * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2 * px)), dtype=np.float64) / 255
+    pits = (noise(63, 90, 1) > 0.86) * 0.08 + (noise(66, 300, 1) > 0.9) * 0.05
     scuffs = np.clip((noise(64, 6) - 0.72) * 2.5, 0, 1) * 0.12
     save("blockwall", a * (1 - 0.32 * j) - pits - scuffs)
 
 
 def epoxy():
     """2 m: an epoxy-coated workshop floor — smooth grey with fine flecks, a saw-cut joint along the tile's edges, faint
-    tyre marks and a couple of oil stains."""
-    a = 0.78 + (noise(71, 3) - 0.5) * 0.06
+    tyre marks and a soft mottle where oil and wear have dulled it. No round stains: the tile repeats every 2 m, and two
+    stains in it were a grid of dark blots across the whole workshop (2026-12-04 play); the world-space wear of the
+    Stealth/Surface shader puts the real dirt where it falls, unrepeated. Drawn at BIG."""
+    px = N / 512
+    a = 0.78 + (noise(71, 3) - 0.5) * 0.05 + (noise(75, 24, 3) - 0.5) * 0.025
     r = rng(72)
-    flecks = (r.random((N, N)) > 0.985) * (r.random((N, N)) - 0.5) * 0.25
-    joint = lines_mask(lambda d: [d.line([(0, 1), (N, 1)], fill=255, width=3), d.line([(1, 0), (1, N)], fill=255, width=3)])
-    tyres = np.clip((noise(73, 2, 2) - 0.6) * 1.5, 0, 1) * 0.06 * (np.sin(np.mgrid[0:N, 0:N][1] / N * math.pi * 6) ** 8)
-    stains = np.zeros((N, N))
-    y, x = np.mgrid[0:N, 0:N]
-    for cx, cy, rad in ((0.3, 0.65, 0.07), (0.72, 0.28, 0.05)):
-        d = np.sqrt((x / N - cx) ** 2 + (y / N - cy) ** 2) / rad
-        stains += np.clip(1 - d + (noise(74, 12, 2) - 0.5) * 0.6, 0, 1) * 0.22
-    save("epoxy", a + flecks - 0.4 * joint * 0.5 - tyres - stains)
+    fleck = (r.random((N, N)) > 0.985) * (r.random((N, N)) - 0.5) * 0.25
+    flecks = np.asarray(Image.fromarray(((fleck + 0.5) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.35 * px)), dtype=np.float64) / 255 - 0.5
+    w = max(1, round(3 * px))
+    joint = lines_mask(lambda d: [d.line([(0, w // 2), (N, w // 2)], fill=255, width=w), d.line([(w // 2, 0), (w // 2, N)], fill=255, width=w)])
+    tyres = np.clip((noise(73, 2, 2) - 0.6) * 1.5, 0, 1) * 0.05 * (np.sin(np.mgrid[0:N, 0:N][1] / N * math.pi * 6) ** 8)
+    mottle = np.clip((noise(74, 5, 3) - 0.55) * 2.0, 0, 1) * 0.05
+    save("epoxy", a + flecks - 0.2 * joint - tyres - mottle)
 
 
 def boothwall():
@@ -392,7 +398,11 @@ def rubber():
 
 
 if __name__ == "__main__":
+    only = set(sys.argv[1:])           # (names: only those)
     for fn in (planks, parquet, checker, bigtiles, marble, diamondplate, carpet, concrete, gridtiles,
                damask, boards, brick, corrugated, plaster, panels, circuit, hatch, smalltiles, rubber, vaultsteel,
                blockwall, epoxy, boothwall, grating, vinyl):
+        if only and fn.__name__ not in only:
+            continue
+        N = BIG if fn in (blockwall, epoxy) else 512
         fn()

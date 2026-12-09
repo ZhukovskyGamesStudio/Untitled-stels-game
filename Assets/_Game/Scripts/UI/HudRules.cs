@@ -34,6 +34,8 @@ namespace Stealth.UI
         public bool NearExit;
         /// <summary>At a stash (a hatch of the house) or at the car.</summary>
         public bool NearTrade;
+        /// <summary>Standing at the car (in the sewer or the basement): G puts the backpack onto its bed.</summary>
+        public bool AtCar;
         public bool InHatch;
         /// <summary>A locked door in reach and how far its hack is (0..1).</summary>
         public bool LockedDoor;
@@ -59,6 +61,8 @@ namespace Stealth.UI
         public float UseProgress;
         /// <summary>Sitting in the car: at the wheel / as a passenger.</summary>
         public bool Driving, Passenger;
+        /// <summary>On a seat of the bed (no door: E anywhere gets out); the front seats get out through their door (CarDoor).</summary>
+        public bool BedSeat;
         /// <summary>What the hand key does now (the item in the hand slot), null if nothing.</summary>
         public string HandUse;
         /// <summary>A world item under the crosshair (it can be taken).</summary>
@@ -275,7 +279,9 @@ namespace Stealth.UI
         public static Reticle Choose(in PromptContext c)
         {
             if (c.MenuOpen || c.CursorMode || c.Downed || c.Cracking || c.AtTerminal || c.InHatch) return Reticle.Hidden;
-            if (c.Driving || c.Passenger) return new Reticle(ReticleIcon.Dot);
+            // in the car: what E does with what the crosshair is on (the door gets out, the glovebox's button) — else the dot
+            if (c.Driving || c.Passenger)
+                return c.HasUse ? new Reticle(IconOf(c.UseKind), c.UseAvailable, c.UseAvailable && c.UseProgress > 0f ? c.UseProgress : -1f) : new Reticle(ReticleIcon.Dot);
             // in a net: E tears out of it whatever is under the crosshair - the ring fills while it is held
             if (c.Netted) return new Reticle(ReticleIcon.Hand, true, c.StruggleProgress);
             if (c.CanRevive) return new Reticle(ReticleIcon.Revive, true, c.ReviveProgress);
@@ -301,7 +307,6 @@ namespace Stealth.UI
             Level.UseKind.Courier => ReticleIcon.Hand,   // (the reactor's courier: hand it the part)
             Level.UseKind.Chief => ReticleIcon.Hand,     // (the camp's chief: talk, take his errand)
             Level.UseKind.CarBench => ReticleIcon.Craft,
-            Level.UseKind.CarShelf => ReticleIcon.Crate, // (a place to keep things, like a crate)
             Level.UseKind.KeyDoor => ReticleIcon.Key,
             Level.UseKind.GateLever => ReticleIcon.Lever,
             Level.UseKind.CarSeat => ReticleIcon.Seat,
@@ -310,6 +315,7 @@ namespace Stealth.UI
             Level.UseKind.CarHopper => ReticleIcon.Fuel,
             Level.UseKind.CarCargo => ReticleIcon.Hand,
             Level.UseKind.VaultConsole => ReticleIcon.Terminal,
+            Level.UseKind.Overload => ReticleIcon.Terminal, // (a charging room's overload terminal: used at a terminal like the others)
             Level.UseKind.Cage => ReticleIcon.Key,
             Level.UseKind.HandDryer => ReticleIcon.Hand,
             Level.UseKind.LightSwitch => ReticleIcon.Hand,
@@ -355,6 +361,13 @@ namespace Stealth.UI
             if (c.AtTerminal)
             {
                 // the cameras and the map: only the monitors, like a safe's dial — nothing on the screen (E or Esc stands up)
+                if (c.SittingKind == Level.TerminalKind.Overload)
+                {
+                    // the charging room's power dial: the wheel (or A/D) turns it, 10 % a step
+                    into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.leave")));
+                    into.Add(new Hint(Wheel, Loc.T("hint.power")));
+                    return into;
+                }
                 if (c.SittingKind != Level.TerminalKind.Hacking) return into;
                 into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.leave"))); // (a tap; Esc too)
                 into.Add(new Hint(Lmb, Rmb, Loc.T("hint.terminal.next_target")));
@@ -364,7 +377,10 @@ namespace Stealth.UI
             if (c.Driving || c.Passenger)
             {
                 if (c.Driving) into.Add(new Hint(K(GameAction.Horn), Loc.T("hint.horn")));
-                into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.car.exit")));
+                // getting out: only on the bed's seats (E anywhere) or looking at one's door — a front seat gets out
+                // through its door, and the hint shown all the time said E got out anywhere (play of P46, 2026-12-05)
+                if (c.HasUse && !string.IsNullOrEmpty(c.UseText)) into.Add(new Hint(K(GameAction.Interact), c.UseText, !c.UseAvailable));
+                else if (c.BedSeat) into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.car.exit")));
                 return into;
             }
             if (c.BigMap) into.Add(new Hint(Wheel, Loc.T("hint.map.floor")));
@@ -387,6 +403,7 @@ namespace Stealth.UI
                 if (!c.CursorMode) into.Add(new Hint(K(GameAction.Hands), Loc.T("hint.stash")));
                 into.Add(new Hint(K(GameAction.StashAll), Loc.T("hint.stash_all")));
             }
+            else if (c.AtCar && c.CarriedItems > 0) into.Add(new Hint(K(GameAction.StashAll), Loc.T("hint.stash_all"))); // onto the bed
             var target = Target(c);
             if (target.Text != null) into.Add(target);
             return into;

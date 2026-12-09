@@ -518,6 +518,14 @@ namespace Stealth.Player
         /// </summary>
         public void AfterAnimation()
         {
+            if (Drag())
+            {
+                // dragged by an ankle: the body is where the drag has it, limp — no feet to plant, no look to follow
+                m_EyeShift = Vector3.zero;
+                UntwistForearms();
+                HalveArmRoots();
+                return;
+            }
             PlantFeet();
             FirstPerson();
             WrapLimbs();
@@ -581,6 +589,215 @@ namespace Stealth.Player
             Hand(false, m_UpperArmR, m_ForearmR, HandR, m_KnuckleR, m_TipR);
             Foot(true, m_ThighL, m_ShinL, FootL, ToeL);
             Foot(false, m_ThighR, m_ShinR, FootR, ToeR);
+        }
+
+        // ------------------------------------------------------------------ dragged by an ankle
+
+        bool m_Dragged, m_DragKnown;
+        Transform m_DragBy;
+        Vector3 m_Grip, m_GripWas, m_DragHips, m_DragChest, m_DragHandL, m_DragHandR, m_DragFoot, m_DragHead, m_DragLocalAt, m_DragOutAt;
+        System.Func<Vector3, Vector3, Vector3> m_Sweep;
+        static readonly RaycastHit[] s_DragWalls = new RaycastHit[12];
+        Quaternion m_DragLocalTurn = Quaternion.identity, m_DragOutTurn = Quaternion.identity;
+        float m_Drag, m_DragSlack, m_DragOut;
+        System.Func<Vector3, float> m_FloorUnder;
+        static readonly RaycastHit[] s_DragFloor = new RaycastHit[12];
+
+        /// <summary>
+        /// A robot drags this knocked-out body by the right ankle this frame (every frame; <see cref="LetGoOfDrag"/>):
+        /// <paramref name="grip"/> — its hand, in the world; <paramref name="robot"/> — the robot (its colliders are not a floor).
+        /// </summary>
+        public void DragBy(Vector3 grip, Transform robot)
+        {
+            m_Grip = grip;
+            m_DragBy = robot;
+            m_Dragged = true;
+        }
+
+        /// <summary>The seconds a frame of the drag takes (a still picture sets it; zero or less: the game's own).</summary>
+        [System.NonSerialized] public float DragStep = -1f;
+
+        /// <summary>Not dragged: the body eases back to where its player is.</summary>
+        public void LetGoOfDrag() => m_Dragged = false;
+
+        /// <summary>The drag has the body (its place is the drag's, not the player's).</summary>
+        public bool Dragged => m_DragKnown;
+        /// <summary>The floor under the dragged body's hips: where its player is kept.</summary>
+        public Vector3 DragFloor => m_DragHips - Vector3.up * (DragRules.HipLift * transform.lossyScale.y);
+
+        /// <summary>
+        /// After the animation (the lying take), dragged: the hips, the chest and the wrists trail the robot's hand over the
+        /// floor (<see cref="DragRules"/>), the whole body is laid where they are — feet first, on its back —, the right
+        /// ankle goes into the hand, the arms after their wrists. Let go, the body eases back to its player's place.
+        /// True while the drag has the body.
+        /// </summary>
+        bool Drag()
+        {
+            FindBones();
+            float dt = DragStep > 0f ? DragStep : Time.deltaTime, size = transform.lossyScale.y;
+            bool bones = Hips != null && Chest != null && FootR != null && m_ThighR != null && m_ShinR != null;
+            if (!m_Dragged || !bones)
+            {
+                if (m_DragKnown)
+                {
+                    // let go: from where the drag left the body to the player's own place (not across the house: put in a cell, it is there at once)
+                    m_DragKnown = false;
+                    m_DragOutAt = transform.position;
+                    m_DragOutTurn = transform.rotation;
+                    transform.SetLocalPositionAndRotation(m_DragLocalAt, m_DragLocalTurn);
+                    m_DragOut = (transform.position - m_DragOutAt).sqrMagnitude < DragRules.Jump * DragRules.Jump ? 1f : 0f;
+                    if (m_DragOut <= 0f) m_Drag = 0f;
+                }
+                if (m_DragOut <= 0f) return false;
+                m_DragOut = Mathf.MoveTowards(m_DragOut, 0f, dt / DragRules.Ease);
+                m_Drag = m_DragOut;
+                var parent = transform.parent;
+                var homeAt = parent != null ? parent.TransformPoint(m_DragLocalAt) : m_DragLocalAt;
+                var homeTurn = parent != null ? parent.rotation * m_DragLocalTurn : m_DragLocalTurn;
+                if (m_DragOut <= 0f) { transform.SetPositionAndRotation(homeAt, homeTurn); return false; }
+                float s = Mathf.SmoothStep(0f, 1f, m_DragOut);
+                transform.SetPositionAndRotation(Vector3.Lerp(homeAt, m_DragOutAt, s), Quaternion.Slerp(homeTurn, m_DragOutTurn, s));
+                if (bones) DragLimbs(size, false);
+                return false; // (the rest of the pose as lying anywhere)
+            }
+
+            m_FloorUnder ??= FloorUnder;
+            m_Sweep ??= Sweep;
+            if (m_Neck == null && Animator != null && Animator.isHuman) m_Neck = Animator.GetBoneTransform(HumanBodyBones.Neck);
+            float leg = (m_ShinR.position - m_ThighR.position).magnitude + (FootR.position - m_ShinR.position).magnitude;
+            float trunk = (Chest.position - Hips.position).magnitude;
+            if (!m_DragKnown)
+            {
+                // picked up as it lies: the drag starts from the pose it has
+                m_DragKnown = true;
+                if (m_DragOut <= 0f) { m_DragLocalAt = transform.localPosition; m_DragLocalTurn = transform.localRotation; }
+                m_DragOut = 0f;
+                m_DragHips = Hips.position;
+                m_DragChest = Chest.position;
+                m_DragHandL = m_HandL != null ? m_HandL.position : m_DragChest;
+                m_DragHandR = HandR != null ? HandR.position : m_DragChest;
+                m_DragFoot = FootL != null ? FootL.position : m_DragHips;
+                m_DragHead = HeadBone != null ? HeadBone.position : m_DragChest;
+                m_DragSlack = DragRules.Slack(m_DragHips, m_Grip, leg);
+            }
+            else if ((m_Grip - m_GripWas).sqrMagnitude > DragRules.Jump * DragRules.Jump)
+            {
+                DragRules.LayOut(m_Grip, m_DragBy != null ? -m_DragBy.forward : m_DragChest - m_DragHips, trunk, out m_DragHips, out m_DragChest);
+                m_DragHandL = m_DragHandR = m_DragHead = m_DragChest;
+                m_DragFoot = m_DragHips;
+                m_DragSlack = 0f;
+            }
+            m_GripWas = m_Grip;
+            m_Drag = Mathf.MoveTowards(m_Drag, 1f, dt / DragRules.Ease);
+
+            float rope = DragRules.Rope(leg, ref m_DragSlack, dt);
+            m_DragHips = DragRules.Hips(m_DragHips, m_Grip, rope, leg, DragRules.HipLift * size, m_FloorUnder, m_Sweep);
+            m_DragChest = DragRules.Pull(m_DragChest, m_DragHips, trunk, DragRules.ChestLift * size, m_FloorUnder, true, m_Sweep);
+            transform.rotation = DragRules.Lie(m_DragHips, m_DragChest, transform.rotation);
+            transform.position += m_DragHips - Hips.position;
+            DragLimbs(size, true);
+            return true;
+        }
+
+        /// <summary>
+        /// The dragged body's limbs: the right ankle in the robot's hand; the free leg after its ankle, which trails the hip
+        /// on the floor within what a hip allows; each arm after its wrist trailing the shoulder; the head rolling after
+        /// its own weight trailing the neck. <paramref name="pull"/>: the trailing points move (let go, they stay).
+        /// </summary>
+        void DragLimbs(float size, bool pull)
+        {
+            LimbIK.Reach(m_ThighR, m_ShinR, FootR, m_Grip, m_ShinR.position + Vector3.up * (0.5f * size), m_Drag);
+            if (m_ThighL != null && m_ShinL != null && FootL != null)
+            {
+                float leg = (m_ShinL.position - m_ThighL.position).magnitude + (FootL.position - m_ShinL.position).magnitude;
+                if (pull)
+                {
+                    m_DragFoot = DragRules.Pull(m_DragFoot, m_ThighL.position, leg * DragRules.LegTaut, DragRules.AnkleLift * size, m_FloorUnder, false, m_Sweep);
+                    m_DragFoot = DragRules.Splay(m_DragFoot, m_ThighL.position, transform.forward, -transform.right, leg * 0.82f); // (limp: nearly straight, not drawn up)
+                }
+                // (on its back, limp: the knee falls out to its own side and lies near the floor — raised, the leg looked stood on)
+                var knee = m_ShinL.position - transform.right * (0.5f * size) + Vector3.up * (0.04f * size);
+                LimbIK.Reach(m_ThighL, m_ShinL, FootL, m_DragFoot, knee, m_Drag);
+            }
+            void Arm(bool left, Transform upper, Transform fore, Transform hand, ref Vector3 at)
+            {
+                if (upper == null || fore == null || hand == null) return;
+                float arm = (fore.position - upper.position).magnitude + (hand.position - fore.position).magnitude;
+                if (pull) at = DragRules.Pull(at, upper.position, arm * DragRules.ArmTaut, DragRules.HandLift * size, m_FloorUnder, false, m_Sweep);
+                // (on its back: the elbow lies out to its own side, just off the floor)
+                var elbow = fore.position + transform.right * ((left ? -0.3f : 0.3f) * size) + Vector3.up * (0.05f * size);
+                LimbIK.Reach(upper, fore, hand, at, elbow, m_Drag);
+            }
+            Arm(true, m_UpperArmL, m_ForearmL, m_HandL, ref m_DragHandL);
+            Arm(false, m_UpperArmR, m_ForearmR, HandR, ref m_DragHandR);
+            if (m_Neck != null && HeadBone != null && Chest != null)
+            {
+                if (pull) m_DragHead = DragRules.Pull(m_DragHead, m_Neck.position, DragRules.HeadRope * size, DragRules.HeadLift * size, m_FloorUnder);
+                var roll = Quaternion.Slerp(Quaternion.identity, DragRules.Loll(m_Neck.position - Chest.position, m_DragHead - m_Neck.position), m_Drag);
+                // (half at the neck, the whole at the head)
+                m_Neck.rotation = Quaternion.Slerp(Quaternion.identity, roll, 0.5f) * m_Neck.rotation;
+                HeadBone.rotation = Quaternion.Slerp(Quaternion.identity, roll, 0.5f) * HeadBone.rotation;
+            }
+        }
+
+        /// <summary>
+        /// What is in a dragged point's way along the floor (walls, door frames, furniture; not a stair's riser or a
+        /// threshold — the sweep runs a step over the floor —, not robots or players): where the point gets to, sliding
+        /// along what it meets.
+        /// </summary>
+        Vector3 Sweep(Vector3 from, Vector3 to)
+        {
+            float size = transform.lossyScale.y, radius = 0.1f * size, over = 0.32f * size;
+            var at = from;
+            var move = new Vector3(to.x - from.x, 0f, to.z - from.z);
+            var owner = transform.parent != null ? transform.parent.root : transform;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float far = move.magnitude;
+                if (far < 1e-4f) break;
+                var dir = move / far;
+                int n = Physics.SphereCastNonAlloc(at + Vector3.up * over, radius, dir, s_DragWalls, far + 0.01f, ~(1 << Level.LevelMetrics.CeilingLayer), QueryTriggerInteraction.Ignore);
+                float best = float.MaxValue;
+                var normal = Vector3.zero;
+                for (int i = 0; i < n; i++)
+                {
+                    var h = s_DragWalls[i];
+                    if (h.distance <= 0f || h.distance >= best || h.normal.y > 0.6f) continue; // (already inside it; a floor)
+                    var t = h.collider.transform;
+                    if (t.IsChildOf(owner) || (m_DragBy != null && t.IsChildOf(m_DragBy))) continue;
+                    if (h.collider.GetComponentInParent<Enemies.Detector>() != null || h.collider.GetComponentInParent<PlayerController>() != null) continue;
+                    best = h.distance;
+                    normal = h.normal;
+                }
+                if (best == float.MaxValue) { at += move; break; }
+                float go = Mathf.Max(0f, best - 0.01f);
+                at += dir * Mathf.Min(go, far);
+                // the rest of the way along what it met
+                normal.y = 0f;
+                if (normal.sqrMagnitude < 1e-6f) break;
+                move = Vector3.ProjectOnPlane(dir * (far - Mathf.Min(go, far)), normal.normalized);
+            }
+            return new Vector3(at.x, to.y, at.z);
+        }
+
+        /// <summary>
+        /// The floor's height under a point of the dragged body (NaN: none): the highest thing to lie on within a step up
+        /// from where the point is — a stair, not the sofa it is dragged past —, not the player's own colliders or the robot's.
+        /// </summary>
+        float FloorUnder(Vector3 point)
+        {
+            const float Over = 0.8f, StepUp = 0.4f;
+            int n = Physics.RaycastNonAlloc(point + Vector3.up * Over, Vector3.down, s_DragFloor, Over + 1.5f, ~(1 << Level.LevelMetrics.CeilingLayer), QueryTriggerInteraction.Ignore);
+            float best = float.NaN;
+            var owner = transform.parent != null ? transform.parent.root : transform;
+            for (int i = 0; i < n; i++)
+            {
+                var h = s_DragFloor[i];
+                if (h.normal.y < 0.5f || h.point.y > point.y + StepUp) continue;
+                if (h.collider.transform.IsChildOf(owner) || (m_DragBy != null && h.collider.transform.IsChildOf(m_DragBy))) continue;
+                if (float.IsNaN(best) || h.point.y > best) best = h.point.y;
+            }
+            return best;
         }
 
         /// <summary>

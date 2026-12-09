@@ -74,6 +74,8 @@ namespace Stealth.Tests
             var seen = new HashSet<Location>();
             for (int seed = 1; seed < 200; seed++) seen.Add(HouseFeatures.LocationOf(HouseKinds.Of(seed, 2)));
             Assert.AreEqual(5, seen.Count, "offices, hospitals, garages, apartment blocks and abandoned stations");
+            int tall = 0, backed = 0;
+            var loose = new List<string>();
             foreach (var l in TestHouses.Sample)
             {
                 int seed = l.Seed;
@@ -83,10 +85,22 @@ namespace Stealth.Tests
                     Assert.GreaterOrEqual(l.PointOfInterest, 0, $"seed {seed} ({l.Kind})");
                     Assert.AreEqual(HouseFeatures.PointOfInterestKind(l.Location), l.Props[l.PointOfInterest].Kind);
                 }
+                if (l.PointOfInterest >= 0 && Furnisher.Tall.Contains(l.Props[l.PointOfInterest].Kind))
+                {
+                    tall++;
+                    var p = l.Props[l.PointOfInterest];
+                    var f = Furnisher.FootprintOf(p.Kind); // (as placed: scaled to the place it took; 0 = 1)
+                    float k = p.Scale > 0f ? p.Scale : 1f;
+                    if (HouseFeatures.AtAWall(l, p, new Rect(f.x * k, f.y * k, f.width * k, f.height * k))) backed++;
+                    else loose.Add($"{seed}/{l.LevelIndex} {l.Kind} {p.Kind} scale {k:0.00} in {l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Type}");
+                }
                 Assert.Greater(l.Crates.Count, 0);
                 Assert.IsTrue(l.Crates.All(c => l.Props[c].Kind == PropKind.Crate));
                 Assert.Greater((l.ExitHatchPosition - l.HatchPosition).magnitude, 8f, $"seed {seed}: the exit is away from the entry");
             }
+            // the console is built to stand with its back to a wall (it stood in a locker room's middle, its bare back to the door)
+            Assert.Greater(tall, 0, "the sample has offices");
+            Assert.GreaterOrEqual(backed, tall * 0.9f, $"a tall point of interest stands at a wall: {backed} of {tall}; not: {string.Join("; ", loose)}");
         }
 
         [Test]
@@ -112,20 +126,64 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheBedHeapsThingsWithoutCells()
+        public void TheBedLaysThingsFlatOnItsGridLessLinussPlaceAndTakesNothingWhenFull()
         {
             var bed = new Cargo();
-            for (int i = 0; i < 40; i++) bed.Add((byte)(i % 8), 1, 0f, 100f, i * 9f);
-            Assert.AreEqual(40, bed.Count, "no limit");
-            var h = bed.Heights();
-            Assert.AreEqual(0f, h[0]);
-            Assert.Greater(h[39], h[1], "a heap grows where things fall on each other");
-            var item = new CargoItem { Shape = 5, Color = 3, X = -40, Z = 150, Yaw = 270 };
+            var left = new System.Collections.Generic.List<(byte, byte)>();
+            var things = Enumerable.Range(0, 40).Select(i => ((byte)(i % 8), (byte)1)).ToList();
+            int put = bed.PutAll(things, left);
+            Assert.AreEqual(put, bed.Count);
+            Assert.AreEqual(40, put + left.Count, "what finds no room is handed back, never lost");
+            Assert.Greater(left.Count, 0, "forty things do not fit one layer");
+            var cells = new System.Collections.Generic.HashSet<(int, int)>();
+            foreach (var e in bed.Items)
+                foreach (var c in e.Cells)
+                {
+                    int x = e.X + c.x, y = e.Y + c.y;
+                    Assert.IsTrue(Cargo.Open(x, y), "inside the bed's grid, not on Linus's place");
+                    Assert.IsTrue(cells.Add((x, y)), "two things never share a cell");
+                }
+            Assert.Greater(cells.Count, Cargo.CellCount * 3 / 4, "the bed is filled before it says full");
+            Assert.AreEqual(Cargo.Columns * Cargo.Rows - 9, Cargo.CellCount, "Linus sleeps on 3 × 3 cells");
+            foreach (var e in bed.Items)
+            {
+                var (p, _, _) = Cargo.Place(e);
+                Assert.LessOrEqual(Mathf.Abs(p.x) * 100f, Cargo.HalfWidth);
+                Assert.IsTrue(p.z * 100f > 0f && p.z * 100f < Cargo.Length, "between the tailgate and the workbench");
+                Assert.AreEqual(0f, p.y, "one layer, on the floor");
+            }
+            // Linus's place is where he sleeps (StorageBot.TrunkSpot: bed x 0.45, z 0.40 m)
+            var linus = new Vector2(45f, 40f);
+            for (int y = 0; y < Cargo.Rows; y++)
+                for (int x = 0; x < Cargo.Columns; x++)
+                    if ((Cargo.CellCentre(x, y) - linus).magnitude < 20f) Assert.IsFalse(Cargo.Open(x, y), $"cell {x},{y} is under Linus");
+
+            var item = new CargoItem { Shape = 5, Color = 3, X = 6, Y = 2, Rot = 3 };
             Assert.AreEqual(item, CargoItem.Unpack(item.Pack()));
-            bed.Add(9, 4, 500f, -50f, 0f);
-            var last = bed.Items[^1];
-            Assert.LessOrEqual(last.X, Cargo.HalfWidth);
-            Assert.GreaterOrEqual(last.Z, 0);
+
+            // dropped by hand: on the free cells nearest to the spot
+            byte one = (byte)Enumerable.Range(0, ItemCatalog.Shapes.Length).First(s => ItemCatalog.Cells(s) == 1);
+            var empty = new Cargo();
+            Assert.IsTrue(empty.TryPut(one, 0, new Vector2(-Cargo.HalfWidth + 5, 5f), out var dropped));
+            Assert.AreEqual(0, dropped.X, "at the left edge");
+            Assert.AreEqual(Cargo.Rows - 1, dropped.Y, "at the tailgate");
+            Assert.IsTrue(empty.TryPut(one, 0, linus, out var byLinus));
+            Assert.IsTrue(Cargo.Open(byLinus.X, byLinus.Y), "dropped on Linus: beside him");
+
+            // exact cells, moves, and a full bed
+            var exact = new Cargo();
+            Assert.IsTrue(exact.Add(one, 2, 1, 1, 0));
+            Assert.IsFalse(exact.Add(one, 2, 1, 1, 0), "the cell is taken");
+            Assert.IsFalse(exact.Add(one, 2, Cargo.LinusColumn, Cargo.LinusRow, 0), "Linus's place is not a cell");
+            Assert.IsTrue(exact.Move(exact.Items[0], 2, 2, 0));
+            Assert.AreEqual((2, 2), ((int)exact.Items[0].X, (int)exact.Items[0].Y));
+            var full = new Cargo();
+            for (int i = 0; i < Cargo.CellCount; i++) Assert.IsTrue(full.TryPut(one, 0, null, out _));
+            int version = full.Version;
+            Assert.IsFalse(full.TryPut(one, 0, null, out _), "full: nothing more");
+            Assert.AreEqual(version, full.Version, "and nothing changed");
+            Assert.IsTrue(full.Remove(full.Items[3]));
+            Assert.IsTrue(full.TryPut(one, 0, null, out _), "a gap takes one again");
         }
 
         [Test]

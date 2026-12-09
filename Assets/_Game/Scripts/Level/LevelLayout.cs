@@ -15,7 +15,9 @@ namespace Stealth.Level
         // the apartment block (HouseKind.Apartments, PlanGenerator.Apartments): a flat's hallway, living room, bedroom and bathroom (its kitchen is a Kitchen)
         FlatHall, Living, Bedroom, Bathroom,
         // the robots' charging room: a human tech room they took over (ChargingRooms), never drawn by the program
-        ChargingStation }
+        ChargingStation,
+        // the hospital's morgue (PlanGenerator.Blocks TypeHospital): the body fridges, the autopsy table, the trolleys
+        Morgue }
     /// <summary>
     /// Vent = a wall with a low crawl hole: crouching players fit, robots (2 m) do not. Squeeze = a narrow slot at full
     /// height: a player squeezes through sideways, robots (navmesh agents 1 m wide) do not fit.
@@ -105,7 +107,15 @@ namespace Stealth.Level
         // a chest-high cube shelf (Tools/Blender/low_shelf.py): the way up to a ceiling grate where filing cabinets or crates do not belong
         LowShelf,
         // the hospital's clinical lab (Tools/Blender/hospital.py): the bench with its microscope and centrifuge, the sample fridge
-        ClinicBench, MedFridge, MedWorkstation }
+        ClinicBench, MedFridge, MedWorkstation,
+        // the hospital's morgue (Tools/Blender/hospital_morgue.py): the body fridges (3 and 2 columns), the autopsy table, the trolley with a body bag
+        MorgueCooler, MorgueCoolerSmall, AutopsyTable, BodyTrolley,
+        // the morgue's variants: the steel wall counter with its sink, the table with a sheeted body, the trolley with a sheeted
+        // body and the empty one, the X-ray light box on the wall
+        MorgueCounter, AutopsyTableCovered, BodyTrolleySheet, BodyTrolleyEmpty, XrayViewer,
+        // the clinical lab's own pieces (Tools/Blender/hospital_lab.py): the floor analyser with its tubes, the reagent shelving with
+        // its bottles and vials, the double-sided island, the biosafety cabinet, the -80 sample freezer (its door opens)
+        BloodAnalyser, ReagentShelf, LabIsland, BiosafetyCabinet, LabFreezer }
 
     /// <summary>The house's main job, optional, known from the sewer already: a vault behind three locks, or a hostage in a cage.</summary>
     public enum ObjectiveKind : byte { None, Vault, Hostage }
@@ -113,8 +123,8 @@ namespace Stealth.Level
     /// <summary>The vault's three locks, one console each (in the order of <see cref="LevelLayout.VaultConsoles"/>).</summary>
     public enum VaultGame : byte { Dial, Switches, Sequence }
 
-    /// <summary>What a security terminal does: show the house's cameras, hack robots and devices from afar, unlock the storage room's door, or show the whole building's map (<see cref="TerminalKind.Map"/>: the only map the players have).</summary>
-    public enum TerminalKind : byte { Cameras, Hacking, Doors, Map }
+    /// <summary>What a security terminal does: show the house's cameras, hack robots and devices from afar, unlock the storage room's door, or show the whole building's map (<see cref="TerminalKind.Map"/>: the only map the players have), or overflow one charging room's docks (<see cref="TerminalKind.Overload"/>: burns the robots resting on them, once).</summary>
+    public enum TerminalKind : byte { Cameras, Hacking, Doors, Map, Overload }
 
     /// <summary>
     /// Where a worker leaves loot in the storage room (<see cref="LevelLayout.StorageDrops"/>): on a shelf's bottom board
@@ -351,6 +361,10 @@ namespace Stealth.Level
         public DangerZone ZoneOf(int room) => Zones == null ? DangerZone.Yellow : room < 0 || room >= Zones.Length ? DangerZone.Green : Zones[room];
         /// <summary>The zone of the room at a point.</summary>
         public DangerZone ZoneAt(Vector3 p) => ZoneOf(RoomAt(p + Vector3.up * 0.3f)?.Id ?? -1);
+        /// <summary>Per room by id: a dead room under water (else a dead room is ruined); null before the zones.</summary>
+        public bool[] Flooded;
+        /// <summary>The room is dead (<see cref="DangerZone.Dead"/>) and under water.</summary>
+        public bool IsFlooded(int room) => Flooded != null && room >= 0 && room < Flooded.Length && Flooded[room];
         /// <summary>Doors locked with a key block, and where each key lies (<see cref="HouseFeatures.KeyDoors"/>).</summary>
         public readonly List<KeyDoor> KeyDoors = new();
         /// <summary>The safes that open with a code typed on their keypad, and their notes (<see cref="SafeCodes"/>).</summary>
@@ -388,11 +402,20 @@ namespace Stealth.Level
         public Vector3 CageKeySpot;
         public Location Location => HouseFeatures.LocationOf(Kind);
         public readonly List<RobotSpawn> RobotSpawns = new();
-        /// <summary>The robots' charging room (a human tech room they took over), or −1; its docks (guards rest there).</summary>
-        public int ChargingRoom = -1;
-        /// <summary>What the charging room was before the robots took it (its remnant shows it).</summary>
-        public RoomType ChargingFrom = RoomType.Office;
+        /// <summary>
+        /// The robots' charging rooms (human rooms they took over, <see cref="Level.ChargingRooms"/>): one in the workshop, one
+        /// in the core where the house has room for them; their docks (the guards and the core's robots rest there).
+        /// </summary>
+        public readonly List<int> ChargingRooms = new();
+        /// <summary>What each charging room was before the robots took it (its remnant shows it).</summary>
+        public readonly Dictionary<int, RoomType> ChargingFrom = new();
         public readonly List<Pose> ChargingDocks = new();
+        /// <summary>The room is one of the charging rooms.</summary>
+        public bool IsChargingRoom(int room) => room >= 0 && ChargingRooms.Contains(room);
+        /// <summary>The charging room a dock (one of <see cref="ChargingDocks"/>) stands in, −1 none.</summary>
+        public int RoomOfDock(Pose dock) => RoomAt(dock.position + Vector3.up * 0.3f)?.Id ?? -1;
+        /// <summary>Each overload terminal (its prop in <see cref="Terminals"/>) → the charging room whose docks it burns.</summary>
+        public readonly Dictionary<int, int> OverloadRooms = new();
         /// <summary>Where the servants keep knocked-out players (<see cref="Prison"/>): its room (−1 none) and the spots on its floor.</summary>
         public int PrisonRoom = -1;
         public readonly List<Vector3> PrisonSpots = new();

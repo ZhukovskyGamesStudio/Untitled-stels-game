@@ -299,12 +299,13 @@ def gunner():
     pack = s.rbox((.52, .3, .54), (0, .38, 1.38), r=.05, seg=3, taper=(.92, .95))                     # ammo box
     s.groove(pack, "Z", 1.5, .014, .008)
     body.append(pack)
-    # left arm (blender +x): the guard's arm and mitten
+    # left arm (blender +x): the guard's arm and mitten — parts of its own, a link each (BodyArmUpper / BodyArmFore,
+    # AccentArmUpper / AccentArmFore): it reaches for the ankle of a body it drags (RobotAnimator.DragArm)
     x = G_ARM_X
-    body.append(s.loft([(1.2, .08, .083, 3.0, x, 0), (1.36, .09, .093, 3.2, x, 0), (1.5, .085, .087, 3.0, x - .01, 0)],
-                       seg=12, round_caps=.02))
-    body.append(s.loft([(.86, .11, .115, 3.4, x + .01, -.01), (1.03, .135, .14, 3.8, x + .01, -.02),
-                        (1.17, .1, .105, 3.4, x, -.01)], seg=16, round_caps=.026))
+    s.part("BodyArmUpper", [s.loft([(1.2, .08, .083, 3.0, x, 0), (1.36, .09, .093, 3.2, x, 0), (1.5, .085, .087, 3.0, x - .01, 0)],
+                                   seg=12, round_caps=.02)])
+    s.part("BodyArmFore", [s.loft([(.86, .11, .115, 3.4, x + .01, -.01), (1.03, .135, .14, 3.8, x + .01, -.02),
+                                   (1.17, .1, .105, 3.4, x, -.01)], seg=16, round_caps=.026)])
     # right arm (blender -x): upper arm down to the elbow, the gun forward from it
     body.append(s.loft([(1.17, .085, .088, 3.0, -x, 0), (1.36, .095, .098, 3.2, -x, 0), (1.5, .088, .09, 3.0, -x + .01, 0)],
                        seg=12, round_caps=.02))
@@ -323,15 +324,16 @@ def gunner():
                           rot=(0, sx * R(24), 0)))
         acc.append(s.rbox((.14 * big, .26 * big, .09), (sx * .55, 0, 1.52), r=.03, seg=2, rot=(0, sx * R(58), 0)))
         acc.append(s.ball(.1, (sx * (G_ARM_X - .05), 0, 1.53), seg=12))                             # shoulder joint
-    acc.append(s.ball(.08, (x, 0, 1.19), seg=12))                                                   # left elbow
-    acc.append(s.ball(.075, (x + .01, -.012, .88), seg=12))                                         # left wrist
+    s.part("AccentArmUpper", [s.ball(.08, (x, 0, 1.19), seg=12)])                                   # left elbow
+    hand = [s.ball(.075, (x + .01, -.012, .88), seg=12)]                                            # left wrist
     acc.append(s.ball(.09, (-x, .0, 1.14), seg=12))                                                 # right elbow
     xh = x + .01                                                                                    # left mitten
-    acc.append(s.rbox((.15, .2, .16), (xh, -.015, .79), r=.035, seg=2))
+    hand.append(s.rbox((.15, .2, .16), (xh, -.015, .79), r=.035, seg=2))
     f = s.rbox((.14, .19, .11), (xh + .005, -.03, .68), r=.04, seg=2, rot=(R(-12), 0, 0))
     s.groove(f, "Y", -.03, .01, .007)
-    acc.append(f)
-    acc.append(s.rbox((.055, .07, .1), (xh - .09, -.09, .76), r=.02, seg=2, rot=(R(18), R(28), 0)))
+    hand.append(f)
+    hand.append(s.rbox((.055, .07, .1), (xh - .09, -.09, .76), r=.02, seg=2, rot=(R(18), R(28), 0)))
+    s.part("AccentArmFore", hand)
     # neck, belt, collar, head (the guard's helmet, a touch lower)
     acc.append(s.lathe([(0, 1.6), (.09, 1.6), (.09, 1.64), (.078, 1.655), (.09, 1.67), (.09, 1.72), (0, 1.72)], seg=16))
     acc.append(s.loft([(.965, .27, .19, 3.6), (1.035, .26, .185, 3.6)], seg=20))

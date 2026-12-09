@@ -91,10 +91,10 @@ namespace Stealth.Level
 
         /// <summary>
         /// After the security and the other terminals: the door (locked; a laser or a hackable lock there goes), the pile's
-        /// spots on the floor (some get loot), the door terminal on a desk far from the door. Without a desk anywhere the
-        /// door stays open.
+        /// spots on the floor (some get loot), the door terminal on a desk far from the door, in one of
+        /// <paramref name="terminalZones"/> where there is such a desk. Without a desk anywhere the door stays open.
         /// </summary>
-        public static void Finish(LevelLayout l, FeatureSettings s)
+        public static void Finish(LevelLayout l, FeatureSettings s, ZoneMask terminalZones = ZoneMask.Any)
         {
             if (l.StorageRoom < 0 || s == null) return;
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.StorageRoom, 1));
@@ -123,6 +123,7 @@ namespace Stealth.Level
                 float dist = (p.Position - d.Position).magnitude + Mathf.Abs(p.Position.y - d.Position.y) * 2f;
                 // far enough: any of them (by chance); none far enough: the farthest
                 float score = dist >= s.StorageTerminalDistance ? 1000f + (float)rng.NextDouble() * 100f : dist;
+                if (DangerZones.In(l, terminalZones, p.Position)) score += 100000f; // (in its zones first, anywhere if none)
                 if (score > bestScore) { bestScore = score; best = i; }
             }
             if (best < 0) return; // no desk: the door stays open (StorageTerminal −1)

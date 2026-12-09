@@ -530,6 +530,31 @@ namespace Stealth.Level
                     if (roll < 75) { Single(PropKind.Cabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
                     if (roll < 88) return Single(PropKind.LinenCart, 0.75f);
                     return Hung(PropKind.HandSanitizer, 0.3f);
+                case RoomType.Morgue:
+                    // by what the morgue is (MorgueLayoutOf): the suite's counters and sinks, the cold room's parked trolleys,
+                    // the old morgue's light box; the steel cabinet, the cart and the dispenser in any
+                    switch (MorgueLayoutOf(m_L.Seed, room.Id))
+                    {
+                        case MorgueLayout.Suite:
+                            if (roll < 30) return Single(PropKind.MorgueCounter, FootprintOf(PropKind.MorgueCounter).width + 0.05f);
+                            if (roll < 45) return Single(PropKind.ScrubSink, 1.6f);
+                            if (roll < 58) return Along(PropKind.BodyTrolleyEmpty);
+                            break;
+                        case MorgueLayout.Cold:
+                            if (roll < 22) return Along(PropKind.BodyTrolley);
+                            if (roll < 40) return Along(PropKind.BodyTrolleySheet);
+                            if (roll < 55) return Single(PropKind.MorgueCounter, FootprintOf(PropKind.MorgueCounter).width + 0.05f);
+                            break;
+                        default:
+                            if (roll < 20) return Hung(PropKind.XrayViewer, FootprintOf(PropKind.XrayViewer).width + 0.1f);
+                            if (roll < 38) return Single(PropKind.MorgueCounter, FootprintOf(PropKind.MorgueCounter).width + 0.05f);
+                            if (roll < 50) return Along(PropKind.BodyTrolleySheet);
+                            if (roll < 60) return Single(PropKind.ScrubSink, 1.6f);
+                            break;
+                    }
+                    if (roll < 75) { Single(PropKind.Cabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
+                    if (roll < 88) { Single(PropKind.MedicationCart, 1.05f); b.Item(f.P(0, BackOf(PropKind.MedicationCart), 1.06f)); return 1.05f; }
+                    return Hung(PropKind.HandSanitizer, 0.3f);
                 case RoomType.Imaging:
                     // (the operator's computer: one, on wheels — three office desks with PCs stood here)
                     if (roll < 22) return Single(PropKind.MedWorkstation, 0.85f);
@@ -697,22 +722,56 @@ namespace Stealth.Level
                     if (roll < 90) return Hung(PropKind.MapBoard, 2.05f);
                     return Hung(PropKind.AlarmPanel, 0.85f);
                 case RoomType.Lab when Clinic:
-                    // a hospital's lab: benches with a microscope and a centrifuge, the sample fridge, a steel sink, the fume
-                    // hood, reagents behind glass, supplies (the research lab's electronics and the kitchen's fridge read wrong here)
-                    if (roll < 34)
+                {
+                    // a hospital's lab by what it is (LabLayoutOf); every one has its microscope bench, a sink and supplies:
+                    // the analysis lab more analysers and freezers, the chemistry lab walls of reagent bottles and vials, the
+                    // culture lab sample freezers and fridges (the research lab's electronics and the kitchen's fridge read wrong here);
+                    // benches most of all, so a wall reads as one long run of them under their shelves (2026-12-08 references)
+                    float Bench()
                     {
                         b.Add(PropKind.ClinicBench, f.P(0, BackOf(PropKind.ClinicBench)), f.Face);
                         b.Add(PropKind.BarStool, f.P(R(-0.3f, 0.3f), 1.05f), f.Back);
                         b.Item(f.P(R(-0.35f, 0.35f), BackOf(PropKind.ClinicBench) + 0.2f, 0.91f));
                         return 1.85f;
                     }
-                    if (roll < 46) return Single(PropKind.MedFridge, 0.75f);
-                    if (roll < 56) return Single(PropKind.ScrubSink, 1.6f);
-                    if (roll < 67) { Single(PropKind.FumeHood, 1.55f); b.Item(f.P(R(-0.4f, 0.4f), BackOf(PropKind.FumeHood) + 0.05f, 0.935f)); return 1.55f; }
-                    if (roll < 78) { Single(PropKind.MedicineCabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.MedicineCabinet), 1.65f)); return 0.95f; }
-                    if (roll < 87) { Single(PropKind.SupplyShelf, 1.05f); b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.SupplyShelf), 0.915f)); return 1.05f; }
-                    if (roll < 93) return Single(PropKind.MedicationCart, 1.05f);
+                    float Hood() { Single(PropKind.FumeHood, 1.55f); b.Item(f.P(R(-0.4f, 0.4f), BackOf(PropKind.FumeHood) + 0.05f, 0.935f)); return 1.55f; }
+                    float Reagents() => Single(PropKind.ReagentShelf, FootprintOf(PropKind.ReagentShelf).width + 0.05f);
+                    float Freezer() => Single(PropKind.LabFreezer, FootprintOf(PropKind.LabFreezer).width + 0.05f);
+                    float Analyser() => Single(PropKind.BloodAnalyser, FootprintOf(PropKind.BloodAnalyser).width + 0.05f);
+                    float Supplies() { Single(PropKind.SupplyShelf, 1.05f); b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.SupplyShelf), 0.915f)); return 1.05f; }
+                    switch (LabLayoutOf(m_L.Seed, room.Id))
+                    {
+                        case LabLayout.Analysis:
+                            if (roll < 40) return Bench();
+                            if (roll < 50) return Analyser();
+                            if (roll < 60) return Reagents();
+                            if (roll < 66) return Single(PropKind.MedFridge, 0.75f);
+                            if (roll < 74) return Freezer();
+                            if (roll < 80) return Supplies();
+                            if (roll < 87) return Single(PropKind.ScrubSink, 1.6f);
+                            if (roll < 92) return Single(PropKind.MedicationCart, 1.05f);
+                            break;
+                        case LabLayout.Chemistry:
+                            if (roll < 28) return Reagents();
+                            if (roll < 52) return Bench();
+                            if (roll < 62) return Hood();
+                            if (roll < 70) return Single(PropKind.ScrubSink, 1.6f);
+                            if (roll < 78) { Single(PropKind.MedicineCabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.MedicineCabinet), 1.65f)); return 0.95f; }
+                            if (roll < 86) return Supplies();
+                            if (roll < 92) return Single(PropKind.MedFridge, 0.75f);
+                            break;
+                        default:
+                            if (roll < 40) return Bench();
+                            if (roll < 54) return Freezer();
+                            if (roll < 62) return Single(PropKind.MedFridge, 0.75f);
+                            if (roll < 70) return Reagents();
+                            if (roll < 77) return Single(PropKind.ScrubSink, 1.6f);
+                            if (roll < 85) return Supplies();
+                            if (roll < 92) return Single(PropKind.MedicationCart, 1.05f);
+                            break;
+                    }
                     return Single(PropKind.TrashBin, 0.45f);
+                }
                 case RoomType.Lab:
                     if (roll < 26)
                     {

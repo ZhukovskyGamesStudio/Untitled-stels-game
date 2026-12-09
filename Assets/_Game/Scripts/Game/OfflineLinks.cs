@@ -21,7 +21,7 @@ namespace Stealth.Game
         public void SendUse(UseKind kind, int index) => Game?.UseServer(m_P, kind, index);
         public void SendGadget() => Game?.GadgetServer(m_P);
         public void SendBot(byte command) => Game?.BotCommandServer(m_P, command);
-        public void SendCheat(Cheat cheat, int arg) => m_P.CheatServer(cheat, arg);
+        public void SendCheat(Cheat cheat, int arg) => m_P.OnCheatRequest(cheat, arg);
         public void Teleport(Vector3 position, Quaternion rotation) { } // nothing to smooth: the transform is already there
         public void PlaceOwner(Vector3 position, float yaw) => m_P.PlaceFromServer(position, yaw);
         public void SendNoise(Vector3 position, float radius) => m_P.OnNoiseRequest(position, radius);
@@ -63,6 +63,8 @@ namespace Stealth.Game
         public void RequestSellWorld(WorldItem item) => m_I.SellWorldServer(item);
         public void RequestStashAll() => m_I.StashAllServer();
         public void RequestTakeCargo(ulong cargo, byte x, byte y, byte rot) => m_I.TakeCargoServer(Vehicles.CargoItem.Unpack(cargo), x, y, rot);
+        public void RequestCargo(int index, byte x, byte y, byte rot) => m_I.CargoServer(index, x, y, rot);
+        public void RequestCargoMove(ulong cargo, byte x, byte y, byte rot) => m_I.CargoMoveServer(Vehicles.CargoItem.Unpack(cargo), x, y, rot);
         public void RequestTakeRobotCargo(ulong robot, byte x, byte y, byte rot) => m_I.TakeRobotCargoServer(robot, x, y, rot);
         public void RequestRecharge(int battery, int flashlight) => m_I.RechargeServer(battery, flashlight);
         public void RequestRechargeWorld(WorldItem battery, int flashlight) => m_I.RechargeWorldServer(battery, flashlight);

@@ -62,7 +62,11 @@ namespace Stealth.EditorTools
                     s.ViewDistance = 13f; s.ViewAngle = 100f; // deaf: the first houses are full of guards
                     t.PatrolSpeed = 1.8f; t.InvestigateSpeed = 2.8f; t.ChaseSpeed = 4f;
                     t.PatrolWaitMin = 6.25f; t.PatrolWaitMax = 12.5f; // stands at a point long enough to be read and slipped past
+                    t.DragGrip = new Vector3(0.38f, 0.6f, -0.35f);
                 });
+                // it drags a body with its right forelimb: the femur blade from its joint on the coxa, the tibia blade and the hook
+                // (creatures/walkers.py guard: el, wr, tip of the limb at Blender -x)
+                DragArm(go, new Vector3(0.3f, 1.24f, 0.33f), new Vector3(0.23f, 1.64f, 0.55f), new Vector3(0.21f, 0.98f, 0.5f));
                 // what a guard may carry (the hostage's cage key) hangs at its belt behind, off to one side — the lower edge of
                 // the torso (it starts at 1.5 m over the legs), where a player sneaking up sees it
                 var rc = go.GetComponent<RobotController>();
@@ -123,7 +127,6 @@ namespace Stealth.EditorTools
                     t.CanUseStairs = false; // a tripod
                     t.PatrolSpeed = 1.5f; t.InvestigateSpeed = 1.4f; t.ChaseSpeed = 2.2f; t.LoseTargetAfter = 3f;
                     t.HeardOnly = 1.2f;  // it stands still; it moves and strikes only while it hears someone
-                    t.StrikeTime = 0.9f; // the microphone's boom swings: the hit lands when it comes down
                 });
                 if (!tripod) return go;
                 var rc = go.GetComponent<RobotController>();
@@ -554,6 +557,49 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>Navmesh robot: NetworkObject + server NetworkTransform + NavMeshAgent + RobotController + animator.</summary>
+        /// <summary>
+        /// The arm a carrier drags a body with (RobotAnimator.HoldAnkle): the model's parts *ArmUpper and *ArmFore go onto
+        /// pivots at the shoulder and the elbow. The joints are given in the model's space as the model the game shows has
+        /// them (Unity: x = -Blender x, y = Blender z, z = -Blender y) — the style's version for a robot that has one, whose
+        /// meshes take the base model's place on the same parts. Returns <paramref name="root"/>.
+        /// </summary>
+        /// <summary>
+        /// How long a robot shows its attack before it lands (RobotTraits.Windup), seconds: by what the attack does
+        /// (RobotTraits.WindupOf), and for a blow — by how heavy the robot is.
+        /// </summary>
+        static float WindupFor(string name, AttackKind attack) => name switch
+        {
+            "RobotThumper" => 0.75f, // the heaviest: rears up on its legs
+            "RobotDriller" => 0.7f,  // the drill screams up first
+            "RobotManiac" => 0.65f,
+            "RobotListener" => 0.5f, // the boom swings back, then comes down
+            "RobotSorter" => 0.5f,
+            "RobotSweeper" => 0.45f, // small and low
+            "RobotMimic" => 0.45f,   // an ambush: it springs
+            _ => RobotTraits.WindupOf(attack),
+        };
+
+        static GameObject DragArm(GameObject root, Vector3 shoulder, Vector3 elbow, Vector3 hand)
+        {
+            var anim = root.GetComponent<RobotAnimator>();
+            var model = anim.Model;
+            var upper = Child(model, "DragUpperPivot", shoulder).transform;
+            var fore = Child(model, "DragForePivot", elbow).transform;
+            int moved = 0;
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name is "BodyArmUpper" or "AccentArmUpper") { t.SetParent(upper, true); moved++; }
+                else if (t.name is "BodyArmFore" or "AccentArmFore") { t.SetParent(fore, true); moved++; }
+            }
+            if (moved == 0) Debug.LogError($"[Builder] {root.name}: the model has no *ArmUpper / *ArmFore parts to drag a body with");
+            anim.DragUpper = upper;
+            anim.DragFore = fore;
+            anim.DragShoulder = shoulder;
+            anim.DragElbow = elbow;
+            anim.DragHand = hand;
+            return root;
+        }
+
         static GameObject MobileRobot(string name, string file, string bodyMat, float radius, Vector3 eyePos, RadioRipple ripple,
             Action<RobotSenses, RobotTraits, AnimationSettings> config)
         {
@@ -591,20 +637,20 @@ namespace Stealth.EditorTools
             rc.RadioRipplePrefab = ripple;
             rc.StompRipplePrefab = s_StompRipple;
             // All the numbers live in a profile next to the prefab (tuned by hand, never overwritten).
-            rc.Profile = Profile<RobotProfile>(name, p => config(p.Senses, p.Traits, p.Animation));
-            BuildSensorRig(root, model, rc, bodyMat, eyePos, radius);
-            AddLoop(root, MotorFor(name, rc.Profile.Traits.HoverHeight > 0f), name == "RobotWorker" ? 1.3f : name == "RobotSorter" ? 1.2f : 1f);
-            // what glows says what it senses: the eye mount's lens (blue: it sees), the body's own lamps (yellow: it hears),
-            // never the nose or the ground probes (StatusLights, SecurityPalette.Glow)
-            bool InMount(Renderer r, string mount)
+            rc.Profile = Profile<RobotProfile>(name, p =>
             {
-                for (var t = r.transform; t != null && t != model.transform; t = t.parent) if (t.name.StartsWith(mount)) return true;
-                return false;
-            }
+                config(p.Senses, p.Traits, p.Animation);
+                p.Traits.Windup = WindupFor(name, p.Traits.Attack);
+            });
+            AddLoop(root, MotorFor(name, rc.Profile.Traits.HoverHeight > 0f), name == "RobotWorker" ? 1.3f : name == "RobotSorter" ? 1.2f : 1f);
+            // what glows says what it senses (StatusLights, SecurityPalette.Glow): the model's own lens, the part named
+            // exactly "Eye", is blue on a robot that sees; its other lamps ("EyeMicRing"…), and every lamp of a blind
+            // robot, go with its hearing (yellow). Nothing is stuck on the body: a robot that sees has a lens modelled in.
             var glowing = Parts(model, "Eye");
-            rc.Status.Renderers = glowing.Where(r => InMount(r, "SensorEye")).ToArray();
-            rc.Status.Ears = glowing.Where(r => !InMount(r, "Sensor")).ToArray();
-            rc.Status.Dark = glowing.Where(r => InMount(r, "Sensor") && !InMount(r, "SensorEye")).ToArray();
+            bool sees = rc.Profile.Senses.HasEyes;
+            rc.Status.Renderers = glowing.Where(r => sees && r.name == "Eye").ToArray();
+            rc.Status.Ears = glowing.Where(r => !(sees && r.name == "Eye")).ToArray();
+            rc.Status.Dark = new Renderer[0];
             return root;
         }
 
@@ -616,40 +662,6 @@ namespace Stealth.EditorTools
             "RobotSweeper" => s_Bank.MotorBrush,
             _ => s_Bank.RobotMotor,
         };
-
-        /// <summary>
-        /// Every kind of sensor mount on the model (camera eye, two microphones, two ground probes);
-        /// <see cref="SensorRig"/> keeps only those the robot's senses use.
-        /// </summary>
-        static void BuildSensorRig(GameObject root, GameObject model, RobotController rc, string bodyMat, Vector3 eye, float radius)
-        {
-            var rig = root.AddComponent<SensorRig>();
-            rig.Robot = rc;
-            rig.Model = model.transform; // in the game the mounts seat themselves on the body of the current style
-            // Mounted where each robot's design expects them (the bestiary contracts) at their modelled size, painted like
-            // the robot itself: its body colour, its accent, its lenses.
-            float side = Mathf.Max(0.2f, radius * 0.75f);
-            GameObject Mount(string file, string name, Vector3 position, Quaternion rotation)
-            {
-                var go = Model(file);
-                go.name = name;
-                go.transform.SetParent(model.transform, false);
-                go.transform.localPosition = position;
-                go.transform.localRotation = rotation;
-                go.transform.localScale = Vector3.one;
-                Paint(go, bodyMat, "RobotAccent", "SensorGlow");
-                return go;
-            }
-            rig.Eyes = new[] { Mount("attach_eye", "SensorEye", eye + new Vector3(0, 0, 0.08f), Quaternion.Euler(rc.Profile.Senses.EyePitch, 0, 0)) };
-            // no microphone stalks: from behind the two of them read as an odd pair of discs on the robot's back (playtest);
-            // what a robot hears is in its description (RobotInfo)
-            rig.Microphones = new GameObject[0];
-            rig.GroundProbes = new[]
-            {
-                Mount("attach_seismic", "SensorGroundL", new Vector3(-side, 0, radius + 0.1f), Quaternion.identity),
-                Mount("attach_seismic", "SensorGroundR", new Vector3(side, 0, radius + 0.1f), Quaternion.identity),
-            };
-        }
 
         /// <summary>Robot / device with its own movement script (<see cref="SecurityDevice"/>).</summary>
         static GameObject Device<T>(string name, string file, string bodyMat, bool moves, bool fullRotation, Action<GameObject, T> config) where T : SecurityDevice

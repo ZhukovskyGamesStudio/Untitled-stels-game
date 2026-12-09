@@ -266,7 +266,7 @@ namespace Stealth.Net
             m_Player.TerminalServer(terminal, hasSteered && steered.TryGet(out var obj) ? obj.GetComponent<Detector>() : null, yaw);
 
         [Rpc(SendTo.Server)]
-        void CheatRpc(byte cheat, int arg) => m_Player.CheatServer((Cheat)cheat, arg);
+        void CheatRpc(byte cheat, int arg) => m_Player.OnCheatRequest((Cheat)cheat, arg);
 
         [Rpc(SendTo.Server)]
         void HatchRpc(bool hide) => m_Player.OnHatchRequest(hide);

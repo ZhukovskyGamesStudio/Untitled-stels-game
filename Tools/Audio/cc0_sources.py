@@ -48,10 +48,20 @@ SETS = [
     ("raccoon", "raccoon-chatter", "Raccoon Chatter", "AntumDeluge (from video by jnargus)", ["raccoon_chatter.zip"]),
     ("creature80", "80-cc0-creature-sfx", "80 CC0 creature SFX", "rubberduck", ["80-CC0-creature-SFX_0.zip"]),
     ("squeakyrat", "squeaky-rat", "Squeaky rat", "qubodup", ["qubodupSqueakyRat.7z"]),
+    # the walking robots' steps (2026-12-05): each robot its own weight
+    ("metalhandle", "metal-interactions", "Metal Interactions", "qubodup", ["metal_interactions.7z"]),
+    ("mechstomp", "mech-stomp-step-sound", "Mech Stomp / Step Sound", "hc", ["stomp.flac"]),
+    ("metalimpact", "metal-impact-sounds", "Metal Impact Sounds", "bmaczero", ["thud2.wav", "thud3.wav", "bong1.wav", "bing1.wav", "clink1_0.wav", "clink2.wav", "clink3.wav"]),
+    ("mechanical", "mechanical-sounds", "Mechanical Sounds", "bmaczero", ["lightclunk1.wav", "lightclunk2.wav", "squeakyclick1.wav", "squeakyclick2.wav", "clank1.wav", "rattle1.wav", "mechanical1.wav", "mechanical2.wav"]),
+    ("clicksbuzz", "7-mechanical-clicks-and-buzzes", "7 mechanical clicks and buzzes", "qubodup", ["mechanical.7z"]),
+    ("equipclicks", "equipment-clicks-ii", "Equipment Clicks II", "lfa", ["equipmentclicks.wav"]),
+    ("castiron", "33-metal-clang-sounds-cast-iron-pans", "33 metal clang sounds (cast iron pans)", "bart", ["cast_iron_clangs.7z"]),
+    ("winch", "chain-winch-sounds", "Chain winch sounds", "bart", ["winch.zip"]),
+    ("robotic", "robotic-mechanic-step-sounds", "Robotic mechanic step sounds", "Lee Barkovich", ["robotic.7z"]),
 ]
 
 # sets that are not CC0: their licence (CREDITS.md names the author, as the licence asks)
-LICENCES = {"raccoon": "CC-BY 3.0"}
+LICENCES = {"raccoon": "CC-BY 3.0", "robotic": "CC-BY 3.0"}
 
 
 def main(only=()):

@@ -48,6 +48,7 @@ MonoBehaviour:
     SnitchCooldown: 12
     AttackRange: 1.9
     AttackCooldown: 1.7
+    Windup: 0.75
     SuspiciousAt: 0.25
     SuspicionDecay: 0.12
     PatrolWaitMin: 1

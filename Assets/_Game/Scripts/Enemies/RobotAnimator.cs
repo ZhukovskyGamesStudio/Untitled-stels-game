@@ -71,12 +71,9 @@ namespace Stealth.Enemies
 
         Detector m_Detector;
         RobotController m_Robot;
-        readonly List<(Transform t, Quaternion rest)> m_Eyes = new();
-        readonly List<(Transform t, Quaternion rest)> m_Mics = new();
-        readonly List<(Transform t, Vector3 rest)> m_Probes = new();
         Quaternion m_ModelRest;
         float m_Seed, m_LastYaw, m_TurnRate;
-        float m_Recoil, m_Stomp, m_Slump, m_EyeYaw;
+        float m_Recoil, m_Stomp, m_Slump;
         RobotState m_LastState;
         CapsuleCollider m_Capsule;
         float m_CapBottom, m_CapTop, m_CapSlump = -1f;
@@ -92,6 +89,134 @@ namespace Stealth.Enemies
         public Transform ArmHand;
         [Tooltip("Worker: the gripper's two fingers (they close on what it holds), children of the wrist.")]
         public Transform[] ArmFingers = new Transform[0];
+
+        [Header("Dragging a body")]
+        [Tooltip("A carrier: the upper link of the arm it drags a body with, a pivot at the shoulder (a child of the model; the parts *ArmUpper hang on it).")]
+        public Transform DragUpper;
+        [Tooltip("A carrier: the arm's fore link with the hand, a pivot at the elbow (a child of the model; the parts *ArmFore hang on it).")]
+        public Transform DragFore;
+        [Tooltip("A carrier: the arm's shoulder, elbow and the middle of its hand as modelled, in the model's space.")]
+        public Vector3 DragShoulder, DragElbow, DragHand;
+
+        int m_AnkleFrame = -10;
+        Vector3 m_AnkleWant;
+        float m_DragArm;
+        bool m_ArmStruck;
+        /// <summary>Seconds the arm takes to reach for the ankle and to go back.</summary>
+        const float DragArmTime = 0.4f;
+
+        /// <summary>It has an arm of two links to drag a body with (<see cref="HoldAnkle"/>).</summary>
+        public bool HasDragArm => DragUpper != null && DragFore != null && Model != null;
+
+        /// <summary>
+        /// Every peer, every frame while this robot drags a body (the dragged player calls it): the hand goes to
+        /// <paramref name="offset"/> (the robot's own frame: RobotTraits.DragGrip) as far as the arm reaches. Returns where
+        /// the hand is, in the world — the ankle it holds. Without such an arm: the point itself.
+        /// </summary>
+        public Vector3 HoldAnkle(Vector3 offset)
+        {
+            m_AnkleFrame = Time.frameCount;
+            m_AnkleWant = offset;
+            if (!HasDragArm) return transform.TransformPoint(offset);
+            SolveDragArm(out _, out var hand);
+            return Model.TransformPoint(hand);
+        }
+
+        /// <summary>The dragging arm's elbow and hand now, in the model's space: from its modelled pose to the ankle's place, eased.</summary>
+        void SolveDragArm(out Vector3 elbow, out Vector3 hand)
+        {
+            float w = Mathf.SmoothStep(0f, 1f, m_DragArm);
+            var target = Vector3.Lerp(DragHand, Model.InverseTransformPoint(transform.TransformPoint(m_AnkleWant)), w);
+            // reaching down and back, the elbow goes back and out to the arm's own side (at rest: where it is modelled)
+            var back = DragShoulder + new Vector3(Mathf.Sign(DragShoulder.x) * 0.4f, 0.1f, -0.8f);
+            Player.LimbIK.Solve(DragShoulder, (DragElbow - DragShoulder).magnitude, (DragHand - DragElbow).magnitude, target,
+                Vector3.Lerp(DragElbow, back, w), out elbow, out hand);
+        }
+
+        /// <summary>The dragging arm's part of a frame (the game's Update; a still picture's tool calls it itself).</summary>
+        public void AnimateDragArm(float dt)
+        {
+            if (!HasDragArm) return;
+            bool holding = Time.frameCount - m_AnkleFrame <= 1;
+            if (!holding && m_DragArm <= 0f)
+            {
+                // free: it strikes with this arm; after the blow the arm is put back exactly as modelled
+                if (AnimateStrikeArm()) m_ArmStruck = true;
+                else if (m_ArmStruck)
+                {
+                    m_ArmStruck = false;
+                    PlaceDragArm(DragElbow, DragHand);
+                }
+                return;
+            }
+            m_DragArm = Mathf.MoveTowards(m_DragArm, holding ? 1f : 0f, dt / DragArmTime);
+            SolveDragArm(out var elbow, out var hand);
+            PlaceDragArm(elbow, hand);
+        }
+
+        // ------------------------------------------------------------------ an attack shown (TelegraphRules)
+
+        float m_AttackT = -1f, m_AttackWindup = 0.5f;
+        AttackKind m_AttackKind;
+        AttackPose m_Attack;
+        Vector3 m_ModelScale = Vector3.one;
+        ProceduralLegs m_WalkLegs;
+
+        /// <summary>How far the body goes with an attack's pose: degrees of lean, metres of lift and of push, share of swelling, metres of tremble.</summary>
+        const float AttackLean = 14f, AttackLift = 0.1f, AttackPush = 0.12f, AttackSwell = 0.14f, AttackShake = 0.012f;
+        /// <summary>A body on wheels or tracks: a small tip, a long roll back and forward.</summary>
+        const float RollLean = 5f, RollPush = 0.28f;
+        /// <summary>A flyer has the room to show more.</summary>
+        const float FlyerLean = 24f, FlyerLift = 0.22f;
+
+        /// <summary>Every peer: an attack starts — the body gets ready for <paramref name="windup"/> seconds, acts, comes back (<see cref="TelegraphRules.Pose"/>).</summary>
+        public void Telegraph(AttackKind kind, float windup)
+        {
+            m_AttackKind = kind;
+            m_AttackWindup = Mathf.Max(windup, 0.05f);
+            m_AttackT = 0f;
+        }
+
+        /// <summary>The attack's pose now, at rest when there is none (a hacked robot drops it).</summary>
+        void AnimateAttack(float dt, bool hacked)
+        {
+            if (m_AttackT >= 0f)
+            {
+                m_AttackT += dt;
+                if (hacked || TelegraphRules.Done(m_AttackT, m_AttackWindup)) m_AttackT = -1f;
+            }
+            m_Attack = m_AttackT >= 0f ? TelegraphRules.Pose(m_AttackKind, m_AttackT, m_AttackWindup) : default;
+            if (m_WalkLegs != null) m_WalkLegs.Tuck = m_Attack.Tuck;
+        }
+
+        /// <summary>
+        /// A robot with an arm strikes with it: drawn up and back over the shoulder through the windup, down and forward
+        /// with the blow, back to where it hangs. In the model's space, like the arm that drags.
+        /// </summary>
+        bool AnimateStrikeArm()
+        {
+            if (m_AttackT < 0f || !TelegraphRules.Melee(m_AttackKind)) return false;
+            float side = Mathf.Sign(DragShoulder.x);
+            float upper = (DragElbow - DragShoulder).magnitude, fore = (DragHand - DragElbow).magnitude, reach = upper + fore;
+            var raised = DragShoulder + new Vector3(side * 0.3f, 0.9f, -0.35f).normalized * (reach * 0.85f);
+            var struck = DragShoulder + new Vector3(-side * 0.2f, -0.3f, 1f).normalized * (reach * 0.98f);
+            float swing = m_Attack.Swing;
+            var target = TelegraphRules.Phase(m_AttackT, m_AttackWindup) == AttackPhase.Act ? Vector3.Lerp(raised, struck, (swing + 1f) * 0.5f)
+                : swing < 0f ? Vector3.Lerp(DragHand, raised, -swing)
+                : Vector3.Lerp(DragHand, struck, swing);
+            // the elbow leads: out to the arm's side and up
+            var hint = Vector3.Lerp(DragElbow, DragShoulder + new Vector3(side * 0.6f, 0.35f, 0.25f), Mathf.Abs(swing));
+            Player.LimbIK.Solve(DragShoulder, upper, fore, target, hint, out var elbow, out var hand);
+            PlaceDragArm(elbow, hand);
+            return true;
+        }
+
+        void PlaceDragArm(Vector3 elbow, Vector3 hand)
+        {
+            DragUpper.localRotation = Quaternion.FromToRotation(DragElbow - DragShoulder, elbow - DragShoulder);
+            DragFore.localPosition = elbow;
+            DragFore.localRotation = Quaternion.FromToRotation(DragHand - DragElbow, hand - elbow);
+        }
 
         // one motion of the worker's arm (CargoMotion), from the network pulse
         float m_SwingT = -1f, m_SwingTime = 1f, m_Bow, m_Dip;
@@ -183,16 +308,16 @@ namespace Stealth.Enemies
             link.localRotation = Quaternion.Euler(Mathf.Atan2(d.z, d.y) * Mathf.Rad2Deg, 0f, 0f);
         }
 
-        void Awake()
+        void Awake() => Setup();
+
+        /// <summary>Finds its parts (the game's Awake; a still picture's tool calls it itself).</summary>
+        public void Setup()
         {
             m_Detector = GetComponent<Detector>();
             m_Robot = m_Detector as RobotController;
             if (m_Detector != null && m_Detector.ProfileBase != null) m_S = m_Detector.ProfileBase.Animation;
             foreach (var t in GetComponentsInChildren<Transform>(true))
             {
-                if (t.name.StartsWith("SensorEye")) m_Eyes.Add((t, t.localRotation));
-                else if (t.name.StartsWith("SensorMic")) m_Mics.Add((t, t.localRotation));
-                else if (t.name.StartsWith("SensorGround")) m_Probes.Add((t, t.localPosition));
                 if (!t.name.EndsWith(PivotSuffix)) continue;
                 if (t.name.StartsWith("AccentDrill")) m_Drills.Add(t);
                 else if (t.name.StartsWith("AccentRotor")) m_Rotors.Add(t);
@@ -212,12 +337,16 @@ namespace Stealth.Enemies
             {
                 m_ModelBase = Model.localPosition;
                 m_ModelRest = Model.localRotation;
+                m_ModelScale = Model.localScale;
             }
+            m_WalkLegs = GetComponent<ProceduralLegs>();
         }
 
-        void Update()
+        void Update() => Tick(Time.deltaTime);
+
+        /// <summary>One frame of the body (the game's Update; a still picture's tool steps it itself).</summary>
+        public void Tick(float dt)
         {
-            float dt = Time.deltaTime;
             if (dt <= 0f) return;
             var d = transform.position - m_LastPos;
             m_LastPos = transform.position;
@@ -244,27 +373,32 @@ namespace Stealth.Enemies
             float power = 1f - m_Slump; // a hacked robot winds down: rotors, wheels and legs stop
             foreach (var r in m_Rotors) r.Rotate(0f, RotorSpeed * dt * power, 0f, Space.Self); // (hacked: to a standstill)
             foreach (var w in m_Wheels) w.Rotate(m_Speed / 0.12f * Mathf.Rad2Deg * dt, 0f, 0f, Space.Self);
-            float drill = state is RobotState.Chase or RobotState.Alerted ? 1f : 0.18f;
+            AnimateAttack(dt, hacked);
+            float drill = Mathf.Max(state is RobotState.Chase or RobotState.Alerted ? 1f : 0.18f, m_Attack.Spin * 2.5f); // (a drill screams up before the blow)
             foreach (var bit in m_Drills) bit.Rotate(0f, 0f, RotorSpeed * 0.6f * drill * dt * power, Space.Self);
             m_Climb = Mathf.MoveTowards(m_Climb, m_Robot != null && m_Robot.ClimbingShown && !hacked ? 1f : 0f, dt * 0.9f);
             float swing = Mathf.Clamp01(m_Speed / 2f) * LegSwing;
             foreach (var (leg, phase) in m_Legs)
                 leg.localRotation = Quaternion.Euler(Mathf.Sin(m_Phase + phase) * swing, 0f, 0f);
 
-            AnimateSensors(dt, hacked, state);
             AnimateArm(dt);
+            AnimateDragArm(dt);
             // Devices (turret, spider, vacuum…) move their bodies themselves; only mobile robots get the body motion.
             if (Model == null || m_Robot == null) return;
 
             var local = transform.InverseTransformDirection(m_Velocity);
             float t = Time.time + m_Seed;
+            // an attack: the body swells with a breath in and trembles, whatever it moves by
+            Model.localScale = m_ModelScale * (1f + m_Attack.Swell * AttackSwell);
+            var shake = m_Attack.Shake > 0f ? new Vector3(Mathf.Sin(t * 71f), 0f, Mathf.Sin(t * 53f + 1.3f)) * (AttackShake * m_Attack.Shake) : Vector3.zero;
             if (Lean > 0f)
             {
                 // Flyers tilt towards the local velocity (forward speed pitches, sideways rolls) and wobble on the air.
                 Model.localRotation = m_ModelRest * Quaternion.Euler(
-                    Mathf.Clamp(local.z * Lean / 5f, -Lean, Lean) - m_Recoil * 18f + m_Slump * 25f, 0f,
+                    Mathf.Clamp(local.z * Lean / 5f, -Lean, Lean) - m_Recoil * 18f + m_Slump * 25f + m_Attack.Lean * FlyerLean, 0f,
                     Mathf.Clamp(-local.x * Lean / 5f - m_TurnRate * 0.05f, -Lean, Lean));
-                Model.localPosition = m_ModelBase + Vector3.up * (Mathf.Sin(t * 2.2f) * 0.05f * power - m_Slump * 0.6f + m_Recoil * 0.15f);
+                Model.localPosition = m_ModelBase + shake + Vector3.forward * (m_Attack.Push * AttackPush)
+                    + Vector3.up * (Mathf.Sin(t * 2.2f) * 0.05f * power - m_Slump * 0.6f + m_Recoil * 0.15f + m_Attack.Lift * FlyerLift);
                 return;
             }
             if (m_Climb > 0f)
@@ -278,12 +412,20 @@ namespace Stealth.Enemies
             // Ground robots: lean into speed and turns, startle back when they spot someone, sag when hacked,
             // breathe a little when standing, dip on a seismic stomp.
             bool chasing = state == RobotState.Chase;
-            float pitch = Mathf.Clamp(local.z, -3f, 6f) * (chasing ? 1.6f : 0.9f) - m_Recoil * 10f + m_Slump * 14f + m_Bow * CargoMotion.BowAngle;
+            // on wheels or tracks it cannot crouch or tip far (it would go through the floor): it rolls back and lunges instead
+            bool legged = m_WalkLegs != null && m_WalkLegs.Legs.Length > 0;
+            float attackLean = m_Attack.Lean * (legged ? AttackLean : RollLean);
+            if (!legged && m_Drills.Count > 0) shake += new Vector3(Mathf.Sin(t * 83f), 0f, 0f) * (AttackShake * 0.6f * m_Attack.Spin);
+            float pitch = Mathf.Clamp(local.z, -3f, 6f) * (chasing ? 1.6f : 0.9f) - m_Recoil * 10f + m_Slump * 14f + m_Bow * CargoMotion.BowAngle + attackLean;
             float roll = Mathf.Clamp(-m_TurnRate * 0.03f, -7f, 7f) * Mathf.Clamp01(m_Speed);
             Model.localRotation = m_ModelRest * Quaternion.Euler(pitch, 0f, roll);
             float bob = Bob > 0f ? Mathf.Abs(Mathf.Sin(m_Phase)) * Bob * Mathf.Clamp01(m_Speed / 2f) : 0f;
             float breathe = Mathf.Sin(t * 1.6f) * 0.012f * (1f - Mathf.Clamp01(m_Speed)) * power;
-            Model.localPosition = m_ModelBase + Vector3.up * (bob + breathe + m_Recoil * 0.06f - m_Stomp * 0.14f - m_Slump * 0.08f - m_Dip);
+            // the attack's lean turns a body on legs about its middle, not about its feet (the hips stay over the legs)
+            float middle = legged ? (m_Capsule != null ? (m_CapTop + m_CapBottom) * 0.5f : 0.8f) : 0f, lean = attackLean * Mathf.Deg2Rad;
+            var hold = new Vector3(0f, middle * (1f - Mathf.Cos(lean)), -middle * Mathf.Sin(lean));
+            Model.localPosition = m_ModelBase + shake + hold + Vector3.forward * (m_Attack.Push * (legged ? AttackPush : RollPush))
+                + Vector3.up * (bob + breathe + m_Recoil * 0.06f - m_Stomp * 0.14f - m_Slump * 0.08f - m_Dip + (legged ? m_Attack.Lift * AttackLift : 0f));
         }
 
         /// <summary>
@@ -324,34 +466,6 @@ namespace Stealth.Enemies
             float height = Mathf.Max(top - bottom, m_Capsule.radius * 2f);
             m_Capsule.height = height;
             m_Capsule.center = new Vector3(m_Capsule.center.x, bottom + height * 0.5f, m_Capsule.center.z);
-        }
-
-        /// <summary>
-        /// The sensor attachments live: the camera eye sweeps while idle and tracks the player it notices, the microphones
-        /// twitch, the floor probes punch on a stomp. Everything droops when hacked.
-        /// </summary>
-        void AnimateSensors(float dt, bool hacked, RobotState state)
-        {
-            float t = Time.time + m_Seed;
-            float target = Mathf.Sin(t * 0.8f) * 35f; // idle sweep
-            if (m_Detector != null && !hacked && m_Detector.Awareness > 0.05f && m_Detector.FocusClient != Detector.Nobody)
-            {
-                var p = Player.PlayerController.Find(m_Detector.FocusClient);
-                if (p != null)
-                {
-                    var to = transform.InverseTransformDirection(p.transform.position - transform.position);
-                    target = Mathf.Clamp(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, -70f, 70f);
-                }
-            }
-            if (hacked) target = 0f;
-            float turn = state is RobotState.Alerted or RobotState.Chase ? 400f : 120f;
-            m_EyeYaw = Mathf.MoveTowardsAngle(m_EyeYaw, target, turn * dt);
-            foreach (var (eye, rest) in m_Eyes)
-                eye.localRotation = Quaternion.Euler(m_Slump * 35f, m_EyeYaw, 0f) * rest;
-            foreach (var (mic, rest) in m_Mics)
-                mic.localRotation = rest * Quaternion.Euler(Mathf.Sin(t * 3.1f) * 6f * (1f - m_Slump) - m_Slump * 30f, 0f, 0f);
-            foreach (var (probe, rest) in m_Probes)
-                probe.localPosition = rest + Vector3.down * (m_Stomp * 0.08f);
         }
     }
 }

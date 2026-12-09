@@ -227,14 +227,21 @@ namespace Stealth.Items
             return others;
         }
 
-        /// <summary>The inside of a pulled-out drawer (world, with room over it): what lies there goes back in with the drawer.</summary>
+        /// <summary>The inside of a pulled-out drawer (world, with <see cref="Headroom"/> over it): what lies there goes back in with the drawer.</summary>
         public Bounds OpenInside(int part)
         {
             var b = m_Parts[Mathf.Clamp(part, 0, m_Parts.Count - 1)].Closed;
-            b.center += Front * Travel + Vector3.up * 0.15f;
-            b.size += new Vector3(0.1f, 0.3f, 0.1f);
+            b.center += Front * Travel + Vector3.up * (Headroom / 2f);
+            b.size += new Vector3(0.1f, Headroom, 0.1f);
             return b;
         }
+
+        /// <summary>
+        /// How far over a pulled-out drawer's top what lies there still counts as in it, metres. At 0.3 m the box reached
+        /// over the desk's top by the drawer: a key lying there went into the drawer as it shut and came out of it at the
+        /// next opening — "it fell through the desk" (play of P46, 2026-12-05).
+        /// </summary>
+        public const float Headroom = 0.06f;
 
         /// <summary>
         /// The part under the crosshair (a ray of the view): the one whose front — where it stands now — the ray meets first,
@@ -382,7 +389,7 @@ namespace Stealth.Items
 
         /// <summary>Furniture of sheet steel (the rest is wood): what it sounds like.</summary>
         public static bool Steel(PropKind kind) => kind is PropKind.Cabinet or PropKind.Lockers or PropKind.Safe or PropKind.FilingCabinet or PropKind.FilePedestal or PropKind.PartsCabinet
-            or PropKind.MedicineCabinet or PropKind.Fridge or PropKind.Dishwasher or PropKind.MedFridge;
+            or PropKind.MedicineCabinet or PropKind.Fridge or PropKind.Dishwasher or PropKind.MedFridge or PropKind.MorgueCooler or PropKind.MorgueCoolerSmall or PropKind.LabFreezer;
 
         /// <summary>Seconds to open or close a part.</summary>
         public const float OpenSeconds = 0.35f;

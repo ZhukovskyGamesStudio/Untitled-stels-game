@@ -256,6 +256,11 @@ namespace Stealth.Level
         /// <summary>The material of a decal: its variant in the style's decay or poster list.</summary>
         static Material DecalOf(DecorPiece p, StyleGeometry g)
         {
+            if (p.Ruin)
+            {
+                var ruin = s_Kit == null ? null : p.Kind == DecorKind.FloorDecal ? s_Kit.RuinFloor : s_Kit.RuinWall;
+                return ruin == null || ruin.Length == 0 ? null : ruin[Mathf.Max(0, p.Variant) % ruin.Length];
+            }
             var list = p.Kind switch { DecorKind.FloorDecal => g.FloorDecay, DecorKind.WallDecal => g.WallDecay, _ => g.Posters };
             return list != null && p.Variant >= 0 && p.Variant < list.Length ? list[p.Variant] : null;
         }
@@ -265,6 +270,7 @@ namespace Stealth.Level
         {
             var (mat, tileSize) = p.Kind switch
             {
+                DecorKind.FloorFinish when p.Flood && s_Kit != null && s_Kit.Flood != null => (s_Kit.Flood, 2f),
                 DecorKind.FloorFinish when p.Threshold => (s_Kit != null && s_Kit.Threshold != null ? s_Kit.Threshold : g.Trim, 1f),
                 DecorKind.FloorFinish when p.Vault && s_Kit != null && s_Kit.VaultFloor != null => (s_Kit.VaultFloor, s_Kit.VaultFloorTile),
                 DecorKind.WallFinish when p.Vault && s_Kit != null && s_Kit.VaultWall != null => (s_Kit.VaultWall, s_Kit.VaultWallTile),

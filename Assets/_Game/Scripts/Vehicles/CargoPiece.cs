@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Stealth.Vehicles
 {
-    /// <summary>A thing lying in the car's bed (prefab Vehicles/CargoPiece, shown by <see cref="Car"/>): E takes it into the backpack.</summary>
+    /// <summary>A thing lying in the car's bed on its cells (prefab Vehicles/CargoPiece, shown by <see cref="Car"/> at <see cref="Cargo.Place"/>): E takes it into the backpack.</summary>
     public class CargoPiece : Interactable
     {
         public MeshFilter MeshFilter;
@@ -37,8 +37,26 @@ namespace Stealth.Vehicles
                 m_Special = Instantiate(model, transform);
                 m_Special.name = model.name;
                 Level.VisualStyles.Dress(m_Special);
+                // in the bed it lies on its thinnest side along its cells, as on the shelves (RaccoonPack.RestOf); in the
+                // shredder's mouth it stays as it stands (the shredder turns it itself)
+                if (index >= 0)
+                {
+                    var rest = Game.RaccoonPack.RestOf(item.Shape, model, MeshFilter.sharedMesh);
+                    m_Special.transform.SetLocalPositionAndRotation(rest.Offset, rest.Turn);
+                }
             }
             Renderer.forceRenderingOff = m_Special != null;
+            // a blueprint's face: what it takes and a «?» for what it makes, as on the floor (WorldItem) — without it the
+            // sheet lay blank, as if face down (play of P46, 2026-12-05)
+            ShowSheet(m_Special, item.Shape, item.Color, visuals);
+        }
+
+        /// <summary>The face of a blueprint's model (<see cref="BlueprintSheet"/>), if the thing is one: its colour byte is its recipe.</summary>
+        public static void ShowSheet(GameObject model, int shape, int color, ItemVisuals visuals)
+        {
+            if (shape != ItemCatalog.Blueprint || model == null || !model.TryGetComponent(out BlueprintSheet sheet)) return;
+            var gm = Game.GameManager.Instance;
+            sheet.Show(color, visuals.Icons, gm != null && BenchRules.IsKnown(gm.KnownRecipes, color));
         }
 
         GameObject m_Special;

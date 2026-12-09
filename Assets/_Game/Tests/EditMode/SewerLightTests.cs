@@ -14,6 +14,8 @@ namespace Stealth.Tests
             {
                 var p = SewerPlan.Make(seed, RunMap.StartDepth);
                 Assert.IsTrue(p.StartLights, $"seed {seed}");
+                Assert.Greater(p.LampColor.r, p.LampColor.g, $"seed {seed}: the run starts under warm light");
+                Assert.Greater(p.LampColor.g, p.LampColor.b, $"seed {seed}: the run starts under warm light");
                 foreach (var s in p.Segments)
                 {
                     Assert.AreNotEqual(0, s.LampSide, $"seed {seed}: no dark segment at the spawn");

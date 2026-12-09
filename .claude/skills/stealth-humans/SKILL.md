@@ -179,8 +179,23 @@ description: "Люди-игроки USG: модели четырёх отдел�
   (`StartSlotView.LookName/LookPrev/LookNext`, `PlayerController.StepOwnCharacter`: шаг по `HumanRoster`, выбор сохраняется, вид уходит по
   проводу сам); без сохранённых — надпись «своя внешность не создана».
 
-- **Несут без сознания**: у владельца камера сзади и сверху над роботом и телом на нём (`PlayerController.ShowCarriedView`, не дальше
-  стен), а не из головы внутри тела.
+- **Dragged by an ankle (2026-12-08; replaces "carried on the robot's back", which showed a stiff plank through the robot)**: a carrier
+  robot drags the knocked-out body by the right ankle. Pure rules `DragRules` (`DragRulesTests`): the hips trail the robot's hand on a rope
+  the leg's length, the chest trails the hips on a rod, the wrists trail the shoulders on ropes — nothing moves until its rope is taut, so
+  the body swings round behind the robot feet first and the arms end up over the head; heights come from the floor under each point
+  (stairs). `HumanRig.DragBy(grip, robot)` every frame (`PlayerController.DragRig`, every peer runs its own chain from the robot's
+  transform — no new network data) → `HumanRig.Drag` after the Down take lays the whole rig by the chain, puts the ankle into the hand and
+  the arms after their wrists by `LimbIK.Reach`; let go, the rig eases back to the player's transform. The owner keeps the player's
+  transform at the chain's hips (`HoldCaptive`, `HumanRig.DragFloor`), sees the own body whole and the camera from behind the body
+  (`ShowCarriedView`). The free leg trails its hip on the floor inside what a hip allows (`DragRules.Splay`), the head rolls after
+  its own weight trailing the neck (`DragRules.Loll`). **Collisions**: every trailing point is swept along the floor
+  (`HumanRig.Sweep`: a sphere cast a step over the floor, so risers and thresholds pass; walls, door frames, furniture hold it and it
+  slides along them; robots and players do not) — held back, its rope stretches to `DragRules.Give` lengths and then the point comes
+  through, so the body never stays behind the robot. **A hand held high** (the nurse's short arm): the hips are not pulled under the
+  hand (`StandOff`) — they hang off the floor by the leg (`DragRules.Hips`). **The robot's arm**: `RobotAnimator.HoldAnkle(Traits.DragGrip)`
+  (called by the dragged player every frame) reaches for the point with a two-link arm (`DragUpper`/`DragFore` pivots, `LimbIK.Solve`)
+  and returns where the hand is — the ankle goes there; details in `stealth-robots`. Not done: the robot does not bend down for the
+  ankle while it "lifts" (the haul step is not replicated), a slack wrist can end up under the torso, the trunk is one rigid piece.
 
 ## Кокон и сеть (03.12.2026)
 

@@ -45,13 +45,13 @@ Tools/dev.sh cycle                  # один запуск Unity: недост�
 NOASSETS=1 NOTESTS=1 Tools/dev.sh cycle   # пропустить шаги (NOPLAYER=1 — без билда, FULL=1 — полный билд)
 Tools/dev.sh tests                  # компиляция + тесты; редактор открыт — идут в нём; FILTER=HousePlanTests — только эти
 Tools/dev.sh assets                 # дособрать недостающие ассеты; FORCE=1 — все; REBUILD_UI=1 — UI; REBUILD=RobotGuard,Safe — эти префабы
-Tools/dev.sh player                 # релизный билд Builds/Windows/USG.exe
+BUILD=release Tools/dev.sh player   # плеер варианта: dev | release | devship | ship (Shipping — сжатый) → Builds/<вариант>, см. stealth-verify
 PLANS="7:3,42:5" Tools/dev.sh plans # картинки планов домов в Logs/plans/
 SEED=8 LEVEL=5 Tools/dev.sh run gallery   # автопилот: лог [AUTOTEST] + скриншоты Builds/shots/<сценарий> (SEEDS=7,42 — по окну на сид)
 # Редактор открыт:
 python Tools/unity_mcp.py refresh_unity '{"mode":"force","scope":"all","compile":"request"}'   # компиляция; ошибки — read_console
 Tools/unity_test.sh Stealth.Tests.HousePlanTests                                               # тесты по классам
-python Tools/unity_mcp.py execute_menu_item '{"menu_path":"Stealth/Build Windows Player"}'     # билд и другие пункты меню Stealth
+python Tools/unity_mcp.py execute_menu_item '{"menu_path":"Stealth/Build Player/Release"}'     # билд и другие пункты меню Stealth
 python Tools/comfy.py "brass key icon" --count 4 --out Logs/comfy/key.png   # картинки локальным ComfyUI (--start, --cutout, --size 256x256)
 Tools/unity_test.sh Stealth.Tests.SpaceAudit.WriteReport   # аудит пространства → Logs/space_audit.txt
 ```
@@ -136,6 +136,7 @@ Resources/Strings/*.csv   все тексты      Scenes/Game.unity — еди�
 - Число для баланса — в группу настроек (с `[Tooltip]`), константы — только геометрия и то, что не тюнится.
 - Сервер решает, клиенты показывают; в игровом коде нет `NetworkVariable`/`Rpc`/`NetworkManager`.
 - `m_Name`, `s_Name`, публичное и константы — `PascalCase`; комментарии и идентификаторы — по-английски, тексты для игрока — ключами (ru + en).
+- **Коммиты и новые документы (`Docs/`, скиллы, планы) — по-английски** (с 2026-12-07); старые русские тексты не переводить без просьбы.
 - Текстов на экране — минимум: клавиши — в стопке подсказок, интерактивность — иконкой прицела.
 - Найденный баг — чинить и, если можно, закрыть тестом.
 

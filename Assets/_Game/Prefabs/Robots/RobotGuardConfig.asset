@@ -48,9 +48,11 @@ MonoBehaviour:
     SnitchCooldown: 12
     AttackRange: 1.7
     AttackCooldown: 1.7
+    Windup: 0.55
     CarriesPlayers: 1
     CarrySpeed: 2.2
     LiftTime: 1.5
+    DragGrip: {x: 0.38, y: 0.6, z: -0.35}
     SuspiciousAt: 0.25
     SuspicionDecay: 0.35
     PatrolWaitMin: 6.25

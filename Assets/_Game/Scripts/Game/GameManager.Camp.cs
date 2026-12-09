@@ -173,14 +173,14 @@ namespace Stealth.Game
         /// <summary>Client: the host's <see cref="PartHouse"/>.</summary>
         public void ApplyPartHouse(int house) => PartHouse = house;
 
-        /// <summary>Server: is a reactor part anywhere — in a backpack, the car's bed, the mule's box, the exit's stash, a house.</summary>
+        /// <summary>Server: is a reactor part anywhere — in a backpack, the car's bed, the mule's box, a house.</summary>
         bool PartAboutServer()
         {
             foreach (var item in WorldItem.All) if (item != null && item.Shape == ItemCatalog.Reactor) return true;
             foreach (var p in PlayerController.All)
                 if (p != null && p.GetComponent<PlayerInventory>() is { } inv && inv.Carries(ItemCatalog.Reactor)) return true;
             foreach (var c in Cargo.Items) if (c.Shape == ItemCatalog.Reactor) return true;
-            foreach (var stash in new[] { Stash, ExitStash, Bench })
+            foreach (var stash in new[] { Stash, Bench })
                 foreach (var e in stash.Items) if (e.Shape == ItemCatalog.Reactor) return true;
             foreach (var shelf in Shelves)
                 foreach (var e in shelf.Items) if (e.Shape == ItemCatalog.Reactor) return true;

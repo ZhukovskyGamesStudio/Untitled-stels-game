@@ -61,7 +61,15 @@ Shader "Stealth/Hair"
         // through these getters, which the including shader defines (see URP's Shaders/LitInput.hlsl)
         TEXTURE2D(_BaseMap);            SAMPLER(sampler_BaseMap);
         UNITY_TEXTURE_STREAMING_DEBUG_VARS_FOR_TEX(_BaseMap);
-        half4 SampleBaseMap(float2 uv)          { return SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv); }
+        // (the shared passes' clip samples the strands as Frag does — no coarser than 16 texels a pixel: the depth prepass
+        // cutting away a card that Frag keeps would bald it again, for the opaque pass tests Equal against the primed depth)
+        half4 SampleBaseMap(float2 uv)
+        {
+            float2 dx = ddx(uv), dy = ddy(uv);
+            float span = max(length(dx * _BaseMap_TexelSize.zw), length(dy * _BaseMap_TexelSize.zw));
+            float fit = min(1.0, 16.0 / max(span, 1e-5));
+            return SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, uv, dx * fit, dy * fit);
+        }
         half4 SampleMetallicGlossMap(float2 uv) { return half4(0, 0, 0, 0); }
         half4 SampleSpecGlossMap(float2 uv)     { return half4(0, 0, 0, 0); }
         half4 GetBaseColor()                    { return _BaseColor; }

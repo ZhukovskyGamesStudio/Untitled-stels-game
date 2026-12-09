@@ -13,8 +13,8 @@ namespace Stealth.Game
     /// The sewer and the car on the server: the team comes down the house's exit, opens the gate for the car, feeds loot
     /// into its engine (fuel), heaps things in its bed and drives into a tunnel to choose the next house. The drive burns
     /// the house's quota of fuel; while the next house is built every peer shows the car driving on (<see cref="DriveUntil"/>).
-    /// What the car brings goes into the storage robot's crate (<see cref="Stash"/>); nothing is put away at a hatch — loot
-    /// is carried down to the car (its bed, its hopper); what the robot carries down the exit goes into the bed (<see cref="ExitStash"/>).
+    /// Linus's backpack (<see cref="Stash"/>) is his own and rides with him from house to house; nothing is put away at a
+    /// hatch — loot is carried down to the car (its bed, its hopper).
     /// </summary>
     public partial class GameManager
     {
@@ -63,8 +63,6 @@ namespace Stealth.Game
             Banner(Loc.Pack("banner.fuel_added", m_ChewBy, m_ChewFuel, Collected, FuelNeeded));
             m_ChewFuel = 0;
         }
-        /// <summary>The stash in the house's exit hatch: it goes down into the car with the team.</summary>
-        public TeamStash ExitStash { get; } = new();
         /// <summary>Server time until which the drive to the next house is shown on every peer, 0 = not driving. Replicated.</summary>
         public double DriveUntil { get; set; }
 
@@ -109,20 +107,24 @@ namespace Stealth.Game
             m_Bot?.BeginServer(trunk != null);
         }
 
-        /// <summary>Server: a player's command to the storage robot — 0: come to me; 1: go to the exit through the ducts.</summary>
+        /// <summary>Server: a player's command to the storage robot — 0: come to me; 1: back to the car's trunk with the load.</summary>
         public void BotCommandServer(PlayerController player, byte command)
         {
             if (player == null || Phase != RunPhase.Playing || m_Bot == null) return;
             var l = ActiveLevel.Layout;
             if (command == 0)
             {
-                var answer = m_Bot.CallServer(player.transform.position, l);
-                if (answer != StorageBot.Answer.Busy) Banner(Loc.Pack(answer == StorageBot.Answer.Coming ? "banner.bot_coming" : "banner.bot_no_way"));
+                BotAnswer(m_Bot.CallServer(player.transform.position, l), "banner.bot_coming", player.Nick); // (to everyone: who called him)
                 return;
             }
-            bool seen = Exploration != null && l != null && Exploration.IsRevealedAt(l.ExitHatchPosition + Vector3.up * 0.5f);
-            if (!StorageBotRules.CanSendToExit(m_Bot.Mode, seen)) { if (!seen) Banner(Loc.Pack("banner.bot_exit_unknown")); return; }
-            Banner(Loc.Pack(m_Bot.SendToExitServer(l) == StorageBot.Answer.Coming ? "banner.bot_exit" : "banner.bot_no_way"));
+            BotAnswer(m_Bot.SendHomeServer(l), "banner.bot_home");
+        }
+
+        void BotAnswer(StorageBot.Answer answer, string coming, string caller = null)
+        {
+            if (answer == StorageBot.Answer.Busy) return;
+            Banner(answer == StorageBot.Answer.Coming && caller != null ? Loc.Pack(coming, caller)
+                : Loc.Pack(answer switch { StorageBot.Answer.Coming => coming, StorageBot.Answer.Riding => "banner.bot_riding", _ => "banner.bot_no_way" }));
         }
 
         /// <summary>Server: the storage robot reached the grate over the caller but a watcher is in the room: it waits up there.</summary>
@@ -134,21 +136,6 @@ namespace Stealth.Game
             if (Phase != RunPhase.Playing || m_Opened.Contains(OpenKeys.Shaft)) return;
             m_Opened.Add(OpenKeys.Shaft);
             OpenedVersion++;
-        }
-
-        /// <summary>
-        /// Server: the storage robot went down the exit hatch: what it carried goes to the exit's stash (it leaves with the
-        /// car); what does not fit stays in it — and is lost with the house.
-        /// </summary>
-        public void StorageBotLeftServer(StorageBot bot)
-        {
-            var entries = new List<InventoryEntry>(Stash.Items);
-            ExitStash.AddAll(entries, out var left);
-            Stash.Clear();
-            Stash.AddAll(left, out _);
-            Banner(Loc.Pack("banner.bot_left"));
-            if (bot != null) { m_Spawned.Remove(bot.gameObject); Session.Despawn(bot.gameObject); }
-            m_Bot = null;
         }
 
         /// <summary>In the basement the team arrives in.</summary>
@@ -165,22 +152,6 @@ namespace Stealth.Game
             if (Phase != RunPhase.Playing || l == null) return null;
             var bot = StorageBot.Active;
             return bot != null ? bot.transform.position : null; // the board hangs over the robot (the hatches have none)
-        }
-
-        /// <summary>Server, a house starts: what lies in the car's bed is brought up into the entry hatch (as much as fits).</summary>
-        void UnloadCarServer()
-        {
-            Stash.Clear();
-            ExitStash.Clear();
-            var entries = Cargo.Items.Select(c => new InventoryEntry { Shape = c.Shape, Color = c.Color }).ToList();
-            Stash.AddAll(entries, out var left);
-            Cargo.Clear();
-            var rng = new System.Random(LevelRandom.Mix(m_RunSeed, Salt.CarUnload, Level.Index));
-            foreach (var e in left)
-            {
-                var spot = Cargo.FreeSpot(rng);
-                Cargo.Add(e.Shape, e.Color, spot.x, spot.y, rng.Next(360));
-            }
         }
 
         /// <summary>Whether a thing dropped here burns into fuel: only at the car (its hopper, in the sewer or the basement) — not at a hatch, not at the storage robot.</summary>
@@ -208,24 +179,22 @@ namespace Stealth.Game
             Banner(Loc.Pack("banner.fuel_added", player != null ? player.Nick : "", fuel, Collected, FuelNeeded));
         }
 
-        /// <summary>Server, the team comes down: the exit hatch's things go into the car; the entry hatch's stay in the house.</summary>
-        int LoadCarServer()
+        /// <summary>
+        /// Server: Linus is back in the trunk — what his backpack holds goes into the bed, where the team can reach it at the
+        /// car (sent back with N he used to curl up with it all still on his back — play of P47, 2026-12-05), the biggest
+        /// first; what finds no room in the bed stays in his backpack.
+        /// </summary>
+        public void StorageBotHomeServer()
         {
-            var rng = new System.Random(LevelRandom.Mix(m_RunSeed, Salt.CarLoad, Level.Index));
-            foreach (var e in ExitStash.Items)
-            {
-                var spot = Cargo.FreeSpot(rng);
-                Cargo.Add(e.Shape, e.Color, spot.x, spot.y, rng.Next(360));
-            }
-            ExitStash.Clear();
-            int lost = Stash.Items.Count;
-            Stash.Clear();
-            return lost;
+            if (Stash.Items.Count == 0) return;
+            var order = Stash.Items.OrderByDescending(e => ItemCatalog.Cells(e.Shape)).ToList();
+            foreach (var e in order)
+                if (Cargo.TryPut(e.Shape, e.Color, null, out _)) Stash.Take(e);
         }
 
         /// <summary>
         /// Server, the car drives off from under the house: the house is left behind — the knocked out with it (each one raises
-        /// the next quota, their things stay there), the exit hatch's stash rides in the bed, the entry's is lost.
+        /// the next quota, their things stay there); the bed and Linus's backpack ride along.
         /// </summary>
         bool LeaveHouseServer()
         {
@@ -233,14 +202,12 @@ namespace Stealth.Game
             float clock = HouseClock;
             if (!m_Run.EnterSewer(down)) return false;
             m_CarriedDanger = Escalation.Carry(clock, m_Run.Settings.Escalation);
-            int lost = LoadCarServer();
             foreach (var p in PlayerController.All)
             {
                 if (p.KnockedOut) p.GetComponent<PlayerInventory>()?.ClearServer();
                 p.LeaveHatchServer();
             }
             if (down > 0) Banner(Loc.Pack("banner.left_behind", down, Mathf.RoundToInt(m_Run.Settings.DeathPenalty * down * 100)));
-            if (lost > 0) Banner(Loc.Pack("banner.hatch_lost", lost));
             return true;
         }
 
@@ -306,14 +273,20 @@ namespace Stealth.Game
             m_Chewed.Clear();
         }
 
-        /// <summary>Server: a thing dropped over the car's bed lies there (no cells, a heap). False if it was not over the bed.</summary>
-        public bool DropOnCarServer(byte shape, byte color, Vector3 at, float yaw)
+        /// <summary>Whether a point is over the car's bed (where a thing dropped would lie in it), and the spot there (bed cm).</summary>
+        public bool OverCarBed(Vector3 at, out Vector2 spot)
         {
+            spot = default;
             var car = Car.Active;
-            if (car == null || Phase is not (RunPhase.Sewer or RunPhase.Playing) || !car.OverBed(at, out var spot)) return false;
-            Cargo.Add(shape, color, spot.x, spot.y, yaw);
-            return true;
+            return car != null && Phase is RunPhase.Sewer or RunPhase.Playing && car.OverBed(at, out spot);
         }
+
+        /// <summary>
+        /// Server: a thing dropped over the car's bed lies there, on the free cells nearest to the spot. False if it was not
+        /// over the bed or the bed has no room for it (the caller keeps it).
+        /// </summary>
+        public bool DropOnCarServer(byte shape, byte color, Vector3 at) =>
+            OverCarBed(at, out var spot) && Cargo.TryPut(shape, color, spot, out _);
 
         // ------------------------------------------------------------------ choosing the way and driving on
 
@@ -423,10 +396,9 @@ namespace Stealth.Game
             foreach (var item in WorldItem.All) if (!ItemCatalog.IsTool(item.Shape)) burnable += item.Value;
             foreach (var hidden in m_Hidden.Values) burnable += ItemCatalog.Value(hidden.shape, hidden.color); // in the house's drawers still
             var house = ActiveLevel.Layout;
-            if (Phase == RunPhase.Playing)
-                foreach (var stash in new[] { Stash, ExitStash }) // the hatches' stashes are still there to fetch from
-                    foreach (var e in stash.Items)
-                        if (!ItemCatalog.IsTool(e.Shape)) burnable += ItemCatalog.Value(e.Shape, e.Color);
+            if (Phase == RunPhase.Playing) // (Linus's backpack: reachable only in a house — in the sewer it does not save the team)
+                foreach (var e in Stash.Items)
+                    if (!ItemCatalog.IsTool(e.Shape)) burnable += ItemCatalog.Value(e.Shape, e.Color);
             if (Phase == RunPhase.Playing && house != null)
                 foreach (int c in house.Crates)
                     if (!IsOpened(OpenKeys.Crate(c)))

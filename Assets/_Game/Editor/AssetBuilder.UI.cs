@@ -30,7 +30,7 @@ namespace Stealth.EditorTools
 
         struct UiElements
         {
-            public GameObject Button, Slider, Toggle, InputField;
+            public GameObject Button, Slider, Toggle, InputField, Dropdown;
             public ArcView Arc;
             public TeamRowView TeamRow;
             public TaskRowView TaskRow;
@@ -231,6 +231,10 @@ namespace Stealth.EditorTools
 
         // ------------------------------------------------------------------ elements
 
+        /// <summary>The smoothing list's lines (every choice fits without scrolling: SmoothingRules.Count) and their height.</summary>
+        const int DropdownRows = Stealth.Player.SmoothingRules.Count;
+        const float DropdownRow = 28f;
+
         static UiElements BuildUiElements()
         {
             var res = new DefaultControls.Resources
@@ -319,6 +323,79 @@ namespace Stealth.EditorTools
                 label.color = UiPalette.Ink;
                 label.fontSize = 15;
                 label.rectTransform.offsetMin = new Vector2(28, label.rectTransform.offsetMin.y);
+                return go;
+            });
+            e.Dropdown = Prefab(ElementsDir + "/Dropdown.prefab", () =>
+            {
+                // a paper button with an inked arrow; its list — a sheet of paper, each line a choice, the current one ticked
+                // in pen, the one under the mouse highlighted
+                var go = DefaultControls.CreateDropdown(res);
+                go.name = "Dropdown";
+                ((RectTransform)go.transform).sizeDelta = new Vector2(320, 30);
+                var img = go.GetComponent<Image>();
+                img.sprite = PaperSprite("button", B(8));
+                img.type = Image.Type.Sliced;
+                img.color = Color.white;
+                // (uGUI's Dropdown swapped for ChoiceList, which knows when its list is open: same fields)
+                var plain = go.GetComponent<Dropdown>();
+                var (plainTemplate, caption, itemText) = (plain.template, plain.captionText, plain.itemText);
+                Object.DestroyImmediate(plain);
+                var dd = go.AddComponent<ChoiceList>();
+                dd.targetGraphic = img;
+                dd.template = plainTemplate;
+                dd.captionText = caption;
+                dd.itemText = itemText;
+                go.AddComponent<UiSound>().Control = dd;
+                dd.colors = PaperButtonColors(UiPalette.Paper);
+                var label = dd.captionText;
+                label.font = FontOf(Face.Bold);
+                label.color = UiPalette.Ink;
+                label.fontSize = 15;
+                label.alignment = TextAnchor.MiddleCenter;
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 10;
+                label.resizeTextMaxSize = 15;
+                label.rectTransform.offsetMin = new Vector2(28, 2);
+                label.rectTransform.offsetMax = new Vector2(-28, 0);
+                dd.captionText = null; // (the menu writes the header itself: "Anti-aliasing: TAA", not the bare name)
+                Child(go, "Arrow").color = UiPalette.Ink;
+                var template = dd.template;
+                template.sizeDelta = new Vector2(0, DropdownRows * DropdownRow + 8);
+                var sheet = template.GetComponent<Image>();
+                sheet.sprite = BoxSprite;
+                sheet.type = Image.Type.Sliced;
+                sheet.color = UiPalette.Paper;
+                var item = template.GetComponentInChildren<Toggle>(true);
+                ((RectTransform)item.transform).sizeDelta = new Vector2(0, DropdownRow);
+                var content = (RectTransform)item.transform.parent;
+                content.sizeDelta = new Vector2(0, DropdownRow + 8);
+                var back = Child(go, "Item Background");
+                back.sprite = HighlightSprite;
+                back.type = Image.Type.Sliced;
+                back.color = Color.white;
+                var colors = PaperButtonColors(new Color(1f, 1f, 1f, 0f)); // (only the line under the mouse is marked)
+                colors.disabledColor = new Color(1f, 1f, 1f, 0f);
+                // a list line under the mouse is *selected* (DropdownItem.OnPointerEnter selects it), and Selected wins over
+                // Highlighted: with a clear selected colour no line was ever marked (play of P46, 2026-12-05)
+                colors.selectedColor = colors.highlightedColor;
+                item.colors = colors;
+                var tick = Child(go, "Item Checkmark");
+                tick.sprite = PaperSprite("tick");
+                tick.color = UiPalette.Pen;
+                tick.preserveAspect = true;
+                tick.rectTransform.sizeDelta = new Vector2(22, 22);
+                var itemLabel = dd.itemText;
+                itemLabel.font = FontOf(Face.Sans);
+                itemLabel.color = UiPalette.Ink;
+                itemLabel.fontSize = 15;
+                itemLabel.alignment = TextAnchor.MiddleLeft;
+                // (no scrollbar: the sheet is tall enough for every choice)
+                var scroll = template.GetComponent<ScrollRect>();
+                if (scroll.verticalScrollbar != null) Object.DestroyImmediate(scroll.verticalScrollbar.gameObject);
+                scroll.verticalScrollbar = null;
+                var viewport = scroll.viewport;
+                viewport.offsetMax = new Vector2(0, 0);
+                viewport.GetComponent<Image>().sprite = null;
                 return go;
             });
             e.InputField = Prefab(ElementsDir + "/InputField.prefab", () =>
@@ -860,21 +937,14 @@ namespace Stealth.EditorTools
             view.FaceFlash = Img(R(face, "Flash", Center, Center, Vector2.zero, new Vector2(256, 256)), UiPalette.Stamp.A(0.35f), S("Disc"));
             Img(R(face, "Pointer", Center, Center, new Vector2(0, 144), new Vector2(26, 26)), Color.white, PaperSprite("pointer"));
 
-            // The recorder: graph paper in a box, the pen's trace a chain of short strokes.
+            // The recorder: graph paper in a box, the pen's trace one soft-edged line.
             var scope = R(root, "Scope", BottomCenter, BottomCenter, new Vector2(0, 44), new Vector2(330, 86));
             FormBox(scope, UiPalette.Paper);
             var grid = Img(Stretch(scope, "Graph", 1.5f), UiPalette.Rule.A(0.8f), PaperSprite("graph"));
             grid.type = Image.Type.Tiled;
             var trace = R(scope, "Trace", Center, Center, Vector2.zero, new Vector2(310, 72));
             view.Trace = trace;
-            const int segments = 56;
-            view.TraceGlow = new Image[segments];
-            view.TraceLine = new Image[segments];
-            for (int i = 0; i < segments; i++)
-            {
-                view.TraceGlow[i] = Img(R(trace, $"G{i}", Center, Center, Vector2.zero, new Vector2(8, 6)), Color.clear, S("SoftGlow"));
-                view.TraceLine[i] = Img(R(trace, $"L{i}", Center, Center, Vector2.zero, new Vector2(8, 2.2f)), UiPalette.Pen);
-            }
+            (view.TraceGlow, view.TraceLine) = InkTrace(trace, new Vector2(310, 72));
 
             view.Hint = Ink(R(root, "Hint", BottomCenter, BottomCenter, new Vector2(0, 12), new Vector2(440, 26)), "", 13, TextAnchor.MiddleCenter, Face.Sans, UiPalette.InkSoft);
             all.gameObject.SetActive(false);
@@ -892,14 +962,23 @@ namespace Stealth.EditorTools
             view.ScopeFlash = Sliced(Img(Stretch(box, "Flash", 1.5f), UiPalette.Stamp.A(0.3f), SheetSprite));
             var line = R(box, "Trace", Center, Center, Vector2.zero, new Vector2(340, 68));
             view.ScopeTrace = line;
-            view.ScopeGlow = new Image[segments];
-            view.ScopeLine = new Image[segments];
-            for (int i = 0; i < segments; i++)
-            {
-                view.ScopeGlow[i] = Img(R(line, $"G{i}", Center, Center, Vector2.zero, new Vector2(8, 6)), Color.clear, S("SoftGlow"));
-                view.ScopeLine[i] = Img(R(line, $"L{i}", Center, Center, Vector2.zero, new Vector2(8, 2.2f)), UiPalette.Pen);
-            }
+            (view.ScopeGlow, view.ScopeLine) = InkTrace(line, new Vector2(340, 68));
             at.gameObject.SetActive(false);
+        }
+
+        /// <summary>The recorder's pen: a wide faint bleed into the paper under a thin line with soft edges (one mesh each).</summary>
+        static (InkLine glow, InkLine line) InkTrace(RectTransform trace, Vector2 size)
+        {
+            InkLine Make(string name, float width, float feather, Color color)
+            {
+                var ink = R(trace, name, Center, Center, Vector2.zero, size).gameObject.AddComponent<InkLine>();
+                ink.Width = width;
+                ink.Feather = feather;
+                ink.color = color;
+                ink.raycastTarget = false;
+                return ink;
+            }
+            return (Make("Glow", 3f, 4f, Color.clear), Make("Line", 1.6f, 1.1f, UiPalette.Pen));
         }
 
         /// <summary>
@@ -1058,7 +1137,6 @@ namespace Stealth.EditorTools
             ui.HandLabel = Ink(R(ui.HandSlot, "Label", BottomCenter, BottomCenter, new Vector2(0, 1), new Vector2(2 * c + 14, 22)), "", 18, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Pen);
 
             BuildBenchPanel(e, root.transform, ui);
-            BuildShelfPanel(root.transform, ui);
 
             ui.Ghost = R(root.transform, "DragGhost", BottomLeft, TopLeft, Vector2.zero, Vector2.zero);
             ui.BlockPrefab = e.InventoryBlock;
@@ -1081,37 +1159,6 @@ namespace Stealth.EditorTools
         /// 4 x 4 grid on graph paper on the left, «combine» right of it a little under the middle with what comes of it
         /// over the button (a picture and a name, or «result unknown»), and an (i) in the corner whose rules show on hover.
         /// </summary>
-        /// <summary>A shelf of the car's bed: just its grid (a title with its number over it), where the bench's panel is.</summary>
-        static void BuildShelfPanel(Transform root, InventoryUI ui)
-        {
-            const float c = InventoryUI.Cell, pad = 14f, title = 30f;
-            int cols = Stealth.Vehicles.CarShelves.Columns, rows = Stealth.Vehicles.CarShelves.Rows;
-            float gw = cols * c, gh = rows * c;
-            float w = pad + gw + pad, h = title + pad + gh + pad;
-            var panel = R(root, "Shelf", BottomCenter, BottomCenter, new Vector2(0, 222), new Vector2(w, h));
-            Card(Stretch(panel, "Background"));
-            ui.ShelfTitle = Ink(R(panel, "Title", TopLeft, TopLeft, new Vector2(pad, -4), new Vector2(gw, 24)), "", 16, TextAnchor.LowerLeft, Face.Caps);
-            RuleLine(panel, TopLeft, TopLeft, new Vector2(pad, -title), w - 2 * pad, UiPalette.Ink, 1.5f);
-            var grid = R(panel, "Grid", TopLeft, TopLeft, new Vector2(pad, -(title + pad)), new Vector2(gw, gh));
-            grid.pivot = TopLeft;
-            grid.anchoredPosition = new Vector2(pad, -(title + pad));
-            FormBox(R(grid, "Lining", Center, Center, Vector2.zero, new Vector2(gw + 6, gh + 6)), UiPalette.PaperShade);
-            var paper = Img(R(grid, "Graph", Center, Center, Vector2.zero, new Vector2(gw, gh)), UiPalette.Rule.A(0.7f), PaperSprite("graph"));
-            paper.type = Image.Type.Tiled;
-            var cells = new List<Image>();
-            for (int y = 0; y < rows; y++)
-                for (int x = 0; x < cols; x++)
-                    cells.Add(Img(R(grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Ink.A(0.04f)));
-            ui.ShelfGrid = grid;
-            ui.ShelfCells = cells.ToArray();
-            ui.ShelfItems = Stretch(grid, "Items");
-            ui.ShelfItems.pivot = TopLeft;
-            ui.ShelfHighlights = Stretch(grid, "Highlights");
-            ui.ShelfHighlights.pivot = TopLeft;
-            ui.ShelfPanel = panel.gameObject;
-            panel.gameObject.SetActive(false);
-        }
-
         static void BuildBenchPanel(UiElements e, Transform root, InventoryUI ui)
         {
             const float c = InventoryUI.Cell, pad = 14f, title = 30f, side = 170f, gap = 14f;
@@ -1270,7 +1317,6 @@ namespace Stealth.EditorTools
             menu.NetStatus = ColumnText(col, "NetStatus", "", 14, 22, Face.Bold, color: UiPalette.Stamp);
             menu.MainLook = ButtonIn(e, col, "Look", L("menu.look"), 30);
             menu.MainSettings = ButtonIn(e, col, "Settings", L("menu.settings"), 30);
-            menu.MainControls = ButtonIn(e, col, "Controls", L("controls.title"), 30);
             menu.Quit = ButtonIn(e, col, "Quit", L("menu.quit"), 30);
 
             // Friends playing right now (Steam): one click to join — a sticky note that grows with the list.
@@ -1309,85 +1355,162 @@ namespace Stealth.EditorTools
             menu.Unstuck = ButtonIn(e, pc, "Unstuck", L("menu.unstuck"), 34);
             menu.PauseSettings = ButtonIn(e, pc, "Settings", L("menu.settings"), 34);
             menu.Leave = ButtonIn(e, pc, "Leave", L("menu.leave"), 34);
-            BuildControlsPanel(e, menu, root.transform);
 
-            // Settings: two sheets side by side, the game's and the voice chat's with the picture's under it (all within 720 high).
-            var settings = Stretch(root.transform, "Settings");
-            menu.SettingsPage = settings.gameObject;
-            Img(settings, UiPalette.Veil.A(0.9f)).raycastTarget = true;
-            Sheet(settings, "SheetGame", TopCenter, TopCenter, new Vector2(-250, -40), new Vector2(500, 570));
-            var sc = Column(settings, "Column", new Vector2(-250, -60), 440);
-            ColumnTitle(sc, L("menu.settings"), 26);
-            Spacer(sc, 8);
-            menu.SensitivityLabel = ColumnText(sc, "SensitivityLabel", "", 15, 22);
-            menu.Sensitivity = SliderIn(e, sc, "Sensitivity", 0.02f, 0.4f, false);
-            Spacer(sc, 6);
-            menu.FovLabel = ColumnText(sc, "FovLabel", "", 15, 22);
-            menu.Fov = SliderIn(e, sc, "Fov", 60f, 100f, true);
-            Spacer(sc, 6);
-            menu.VolumeLabel = ColumnText(sc, "VolumeLabel", "", 15, 22);
-            menu.Volume = SliderIn(e, sc, "Volume", 0f, 1f, false);
-            Spacer(sc, 6);
-            menu.MusicLabel = ColumnText(sc, "MusicLabel", "", 15, 22);
-            menu.Music = SliderIn(e, sc, "Music", 0f, 1f, false);
-            Spacer(sc, 10);
-            menu.InvertY = ToggleIn(e, sc, "InvertY", L("menu.invert_y"));
-            menu.HeadBob = ToggleIn(e, sc, "HeadBob", L("menu.head_bob"));
-            menu.CrouchToggle = ToggleIn(e, sc, "CrouchToggle", L("menu.crouch_toggle"));
-            Spacer(sc, 10);
-            menu.Language = ButtonIn(e, sc, "Language", "", 30); // the label names the language: set by GameMenu
-            Spacer(sc, 14);
-            BuildVoiceSettings(e, menu, settings);
-            var buttons = R(sc, "Buttons", Center, Center, Vector2.zero, Vector2.zero);
-            Fixed(buttons, 32);
-            var bh = buttons.gameObject.AddComponent<HorizontalLayoutGroup>();
-            bh.spacing = 10;
-            bh.childControlWidth = bh.childControlHeight = true;
-            bh.childForceExpandWidth = bh.childForceExpandHeight = true;
-            menu.Defaults = ButtonIn(e, buttons, "Defaults", L("menu.defaults"), 32);
-            menu.CampReset = ButtonIn(e, buttons, "CampReset", L("menu.camp_reset"), 32);
-            menu.Done = ButtonIn(e, buttons, "Done", L("menu.done"), 32);
+            BuildSettings(e, menu, root.transform);
 
             pause.gameObject.SetActive(false);
-            settings.gameObject.SetActive(false);
             BuildLookPage(e, menu, root.transform);
             BuildStudioSplash(root.transform);
             return root;
         }
 
-        /// <summary>The voice chat sheet of the settings page (GameMenu: mode, microphone, sensitivity with a live meter, noise suppression, volume), and the picture under it (smoothing, VSync, lighting, textures).</summary>
-        static void BuildVoiceSettings(UiElements e, GameMenu menu, Transform settings)
+        /// <summary>
+        /// The settings (GameMenu): a menu of four pages — a button per page (Stealth.Player.SettingsRules.Tabs order) and Back — and the pages,
+        /// each a sheet of its own choices with Default, Apply and Back at its foot. The controls page has the key list beside it.
+        /// </summary>
+        static void BuildSettings(UiElements e, GameMenu menu, Transform root)
         {
-            var (sheet, _) = Sheet(settings, "SheetVoice", TopCenter, TopCenter, new Vector2(250, -22), new Vector2(500, 694), UiPalette.CarbonYellow);
-            sheet.localEulerAngles = new Vector3(0, 0, -0.5f);
-            var vc = Column(settings, "Voice", new Vector2(250, -42), 440);
-            ColumnTitle(vc, L("menu.voice_title"), 26);
-            Spacer(vc, 8);
-            menu.VoiceMode = ButtonIn(e, vc, "VoiceMode", "", 30); // the labels are set by GameMenu
-            Spacer(vc, 6);
-            menu.VoiceDevice = ButtonIn(e, vc, "VoiceDevice", "", 30);
-            Spacer(vc, 8);
-            menu.MicSensitivityLabel = ColumnText(vc, "MicSensitivityLabel", "", 15, 22);
-            menu.MicSensitivity = SliderIn(e, vc, "MicSensitivity", 0f, 1f, false);
-            menu.MicLevelLabel = ColumnText(vc, "MicLevelLabel", "", 15, 22);
-            menu.MicLevel = SliderIn(e, vc, "MicLevel", 0f, 1f, false);
+            var settings = Stretch(root, "Settings");
+            menu.SettingsPage = settings.gameObject;
+            Img(settings, UiPalette.Veil.A(0.9f)).raycastTarget = true;
+
+            var list = Stretch(settings, "Menu");
+            menu.SettingsMenu = list.gameObject;
+            var (listSheet, _) = Sheet(list, "Sheet", TopCenter, TopCenter, new Vector2(0, -150), new Vector2(380, 392));
+            Clip(listSheet, new Vector2(0, 0));
+            var lc = Column(list, "Column", new Vector2(0, -174), 320, 10f);
+            ColumnTitle(lc, L("menu.settings"), 26);
+            Spacer(lc, 6);
+            var tabs = Stealth.Player.SettingsRules.Tabs;
+            menu.TabButtons = new Button[tabs.Length];
+            for (int i = 0; i < tabs.Length; i++) menu.TabButtons[i] = ButtonIn(e, lc, tabs[i].ToString(), L(Stealth.Player.SettingsRules.TitleKey(tabs[i])), 40);
+            Spacer(lc, 8);
+            menu.SettingsBack = ButtonIn(e, lc, "Back", L("menu.back"), 34);
+
+            menu.TabPages = new GameObject[tabs.Length];
+            menu.TabDefault = new Button[tabs.Length];
+            menu.TabApply = new Button[tabs.Length];
+            menu.TabBack = new Button[tabs.Length];
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                var tab = tabs[i];
+                var page = Stretch(settings, tab.ToString());
+                menu.TabPages[i] = page.gameObject;
+                var col = tab switch
+                {
+                    Stealth.Player.SettingsTab.Audio => AudioPage(e, menu, page),
+                    Stealth.Player.SettingsTab.Controls => ControlsPage(e, menu, page),
+                    Stealth.Player.SettingsTab.Gameplay => GameplayPage(e, menu, page),
+                    _ => GraphicsPage(e, menu, page),
+                };
+                Spacer(col, 14);
+                var buttons = R(col, "Buttons", Center, Center, Vector2.zero, Vector2.zero);
+                Fixed(buttons, 34);
+                var bh = buttons.gameObject.AddComponent<HorizontalLayoutGroup>();
+                bh.spacing = 8;
+                bh.childControlWidth = bh.childControlHeight = true;
+                bh.childForceExpandWidth = bh.childForceExpandHeight = true;
+                menu.TabDefault[i] = ButtonIn(e, buttons, "Default", L("menu.defaults"), 34);
+                menu.TabApply[i] = ButtonIn(e, buttons, "Apply", L("menu.apply"), 34);
+                menu.TabBack[i] = ButtonIn(e, buttons, "Back", L("menu.back"), 34);
+                page.gameObject.SetActive(false);
+            }
+            settings.gameObject.SetActive(false);
+        }
+
+        /// <summary>A settings page's sheet and the column on it (the sheet is sized for the column it holds).</summary>
+        static RectTransform SettingsSheet(RectTransform page, Stealth.Player.SettingsTab tab, Vector2 pos, Vector2 size, Color? paper = null)
+        {
+            var (sheet, _) = Sheet(page, "Sheet", TopCenter, TopCenter, pos, size, paper);
+            Clip(sheet, new Vector2(0, 0));
+            var col = Column(page, "Column", pos + new Vector2(0, -24), size.x - 60f);
+            ColumnTitle(col, L(Stealth.Player.SettingsRules.TitleKey(tab)), 26);
+            Spacer(col, 8);
+            return col;
+        }
+
+        /// <summary>The audio page: the game's volumes and the voice chat (mode, microphone, sensitivity with a live meter, noise suppression, voices' volume).</summary>
+        static RectTransform AudioPage(UiElements e, GameMenu menu, RectTransform page)
+        {
+            var col = SettingsSheet(page, Stealth.Player.SettingsTab.Audio, new Vector2(0, -16), new Vector2(520, 688), UiPalette.CarbonYellow);
+            menu.VolumeLabel = ColumnText(col, "VolumeLabel", "", 15, 22);
+            menu.Volume = SliderIn(e, col, "Volume", 0f, 1f, false);
+            Spacer(col, 4);
+            menu.MusicLabel = ColumnText(col, "MusicLabel", "", 15, 22);
+            menu.Music = SliderIn(e, col, "Music", 0f, 1f, false);
+            Spacer(col, 10);
+            ColumnTitle(col, L("menu.voice_title"), 20);
+            Spacer(col, 4);
+            menu.VoiceMode = ButtonIn(e, col, "VoiceMode", "", 30); // the labels are set by GameMenu
+            menu.VoiceDevice = ButtonIn(e, col, "VoiceDevice", "", 30);
+            Spacer(col, 4);
+            menu.MicSensitivityLabel = ColumnText(col, "MicSensitivityLabel", "", 15, 22);
+            menu.MicSensitivity = SliderIn(e, col, "MicSensitivity", 0f, 1f, false);
+            menu.MicLevelLabel = ColumnText(col, "MicLevelLabel", "", 15, 22);
+            menu.MicLevel = SliderIn(e, col, "MicLevel", 0f, 1f, false);
             menu.MicLevel.interactable = false;
-            Spacer(vc, 8);
-            menu.NoiseSuppression = ToggleIn(e, vc, "NoiseSuppression", L("menu.voice_suppress"));
-            Spacer(vc, 8);
-            menu.VoiceVolumeLabel = ColumnText(vc, "VoiceVolumeLabel", "", 15, 22);
-            menu.VoiceVolume = SliderIn(e, vc, "VoiceVolume", 0f, 2f, false);
-            // the picture: on this sheet, the game's would not fit the screen
-            Spacer(vc, 8);
-            ColumnTitle(vc, L("menu.picture_title"), 20);
-            Spacer(vc, 4);
-            menu.Smoothing = ButtonIn(e, vc, "Smoothing", "", 30); // the label names the mode: set by GameMenu
-            menu.VSync = ToggleIn(e, vc, "VSync", L("menu.vsync"));
-            menu.ShadowCache = ToggleIn(e, vc, "ShadowCache", L("menu.shadow_cache"));
-            menu.Lighting = ButtonIn(e, vc, "Lighting", "", 30); // the labels name the choice: set by GameMenu
-            menu.Textures = ButtonIn(e, vc, "Textures", "", 30);
-            menu.TextureSize = ButtonIn(e, vc, "TextureSize", "", 30);
-            menu.ShowFps = ToggleIn(e, vc, "ShowFps", L("menu.show_fps"));
+            Spacer(col, 4);
+            menu.NoiseSuppression = ToggleIn(e, col, "NoiseSuppression", L("menu.voice_suppress"));
+            Spacer(col, 4);
+            menu.VoiceVolumeLabel = ColumnText(col, "VoiceVolumeLabel", "", 15, 22);
+            menu.VoiceVolume = SliderIn(e, col, "VoiceVolume", 0f, 2f, false);
+            return col;
+        }
+
+        /// <summary>The controls page: the mouse on its sheet, every key on the list beside it.</summary>
+        static RectTransform ControlsPage(UiElements e, GameMenu menu, RectTransform page)
+        {
+            var col = SettingsSheet(page, Stealth.Player.SettingsTab.Controls, new Vector2(-420, -54), new Vector2(380, 360));
+            menu.SensitivityLabel = ColumnText(col, "SensitivityLabel", "", 15, 22);
+            menu.Sensitivity = SliderIn(e, col, "Sensitivity", 0.02f, 0.4f, false);
+            Spacer(col, 8);
+            menu.InvertY = ToggleIn(e, col, "InvertY", L("menu.invert_y"));
+            menu.CrouchToggle = ToggleIn(e, col, "CrouchToggle", L("menu.crouch_toggle"));
+            BuildControlsPanel(e, menu, page);
+            return col;
+        }
+
+        /// <summary>The gameplay page: field of view, head bob, the language.</summary>
+        static RectTransform GameplayPage(UiElements e, GameMenu menu, RectTransform page)
+        {
+            var col = SettingsSheet(page, Stealth.Player.SettingsTab.Gameplay, new Vector2(0, -150), new Vector2(480, 372));
+            menu.FovLabel = ColumnText(col, "FovLabel", "", 15, 22);
+            menu.Fov = SliderIn(e, col, "Fov", 60f, 100f, true);
+            Spacer(col, 8);
+            menu.HeadBob = ToggleIn(e, col, "HeadBob", L("menu.head_bob"));
+            Spacer(col, 8);
+            menu.Language = ButtonIn(e, col, "Language", "", 30); // the label names the language: set by GameMenu
+            Spacer(col, 8);
+            menu.CampReset = ButtonIn(e, col, "CampReset", L("menu.camp_reset"), 30); // (the host's camp from nothing: GameMenu asks once)
+            return col;
+        }
+
+        /// <summary>The graphics page: every option of the picture (no presets yet).</summary>
+        static RectTransform GraphicsPage(UiElements e, GameMenu menu, RectTransform page)
+        {
+            var col = SettingsSheet(page, Stealth.Player.SettingsTab.Graphics, new Vector2(0, -100), new Vector2(480, 480));
+            menu.Smoothing = ListIn(e, col, "Smoothing", Stealth.Player.SmoothingRules.Count, out menu.SmoothingLabel);
+            menu.TextureSize = ListIn(e, col, "TextureSize", 3, out menu.TextureSizeLabel);
+            Spacer(col, 6);
+            menu.LightBudget = ListIn(e, col, "LightBudget", Stealth.Player.LightSettingsRules.Count, out menu.LightBudgetLabel);
+            // (the unlimited budget's own switch, under its list: greyed out under any other budget)
+            menu.SeenRoomsOnly = ToggleIn(e, col, "SeenRoomsOnly", L("menu.seen_rooms_only"));
+            menu.LightReach = ListIn(e, col, "LightReach", Stealth.Player.LightSettingsRules.Count, out menu.LightReachLabel);
+            Spacer(col, 6);
+            menu.VSync = ToggleIn(e, col, "VSync", L("menu.vsync"));
+            menu.ShadowCache = ToggleIn(e, col, "ShadowCache", L("menu.shadow_cache"));
+            menu.ShowFps = ToggleIn(e, col, "ShowFps", L("menu.show_fps"));
+            return col;
+        }
+
+        /// <summary>A drop-down list of <paramref name="rows"/> choices (its list as tall as they need), and its header (the menu writes it: "Texture size: half").</summary>
+        static ChoiceList ListIn(UiElements e, Transform col, string name, int rows, out Text header)
+        {
+            var list = Instance<ChoiceList>(e.Dropdown, col, name);
+            Fixed(list, 30);
+            list.template.sizeDelta = new Vector2(list.template.sizeDelta.x, rows * DropdownRow + 8);
+            header = list.transform.Find("Label").GetComponent<Text>(); // the header names the choice: set by GameMenu
+            return list;
         }
 
         /// <summary>
@@ -1437,17 +1560,12 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// Every control of the game in two columns of a form (rows are added by <see cref="ControlsPanel"/> from
-        /// Controls.All): right of the pause form in a game, over the desk with "Done" from the main menu.
+        /// Controls.All): on the controls page of the settings, right of its sheet.
         /// </summary>
         static void BuildControlsPanel(UiElements e, GameMenu menu, Transform root)
         {
-            var backdrop = Stretch(root, "ControlsBackdrop");
-            Img(backdrop, UiPalette.Desk.A(0.97f)).raycastTarget = true;
-            menu.ControlsBackdrop = backdrop.gameObject;
-            backdrop.gameObject.SetActive(false);
-
-            const float colW = 330f, gap = 24f, pad = 20f, height = 610f;
-            var rt = R(root, "Controls", TopCenter, TopCenter, new Vector2(170, -54), new Vector2(pad * 2 + colW * 2 + gap, height));
+            const float colW = 330f, gap = 24f, pad = 20f, height = 640f;
+            var rt = R(root, "Controls", TopCenter, TopCenter, new Vector2(170, -40), new Vector2(pad * 2 + colW * 2 + gap, height));
             // (the shadow and the paper are children in that order: the panel's own Image would be drawn under its shadow)
             var shade = Stretch(rt, "Shadow", -16f);
             shade.anchoredPosition = new Vector2(3f, -5f);
@@ -1459,7 +1577,7 @@ namespace Stealth.EditorTools
             Ink(R(rt, "Title", TopLeft, TopLeft, new Vector2(pad, -10), new Vector2(400, 34)), L("controls.title"), 24, TextAnchor.LowerLeft, Face.Caps);
             RuleLine(rt, TopLeft, TopLeft, new Vector2(pad, -46), colW * 2 + gap, UiPalette.Ink, 2f);
             // The two columns scroll (mouse wheel or the bar on the right) inside the sheet: there are more controls than fit.
-            const float viewH = height - 54f - 90f;
+            const float viewH = height - 54f - 50f;
             var view = R(rt, "Scroll", TopLeft, TopLeft, new Vector2(pad, -54), new Vector2(colW * 2 + gap + 6, viewH));
             Img(view, new Color(0, 0, 0, 0.01f)).raycastTarget = true; // the wheel scrolls anywhere over the list
             view.gameObject.AddComponent<RectMask2D>();
@@ -1501,21 +1619,8 @@ namespace Stealth.EditorTools
             scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
             panel.RowPrefab = e.ControlRow;
             panel.GroupPrefab = e.ControlGroup;
-            panel.Hint = Ink(R(rt, "Hint", BottomLeft, BottomLeft, new Vector2(pad, 54), new Vector2(colW * 2 + gap, 24)),
+            panel.Hint = Ink(R(rt, "Hint", BottomLeft, BottomLeft, new Vector2(pad, 14), new Vector2(colW * 2 + gap, 24)),
                 "", 14, TextAnchor.MiddleLeft, Face.Sans, UiPalette.InkSoft);
-            panel.Reset = Instance<Button>(e.Button, rt, "Reset");
-            SetText(panel.Reset.GetComponentInChildren<Text>(), L("controls.reset"));
-            var rrt = (RectTransform)panel.Reset.transform;
-            rrt.anchorMin = rrt.anchorMax = rrt.pivot = BottomLeft;
-            rrt.anchoredPosition = new Vector2(pad, 14);
-            rrt.sizeDelta = new Vector2(240, 32);
-            menu.ControlsDone = Instance<Button>(e.Button, rt, "Done");
-            SetText(menu.ControlsDone.GetComponentInChildren<Text>(), L("menu.done"));
-            var drt = (RectTransform)menu.ControlsDone.transform;
-            drt.anchorMin = drt.anchorMax = drt.pivot = new Vector2(1, 0);
-            drt.anchoredPosition = new Vector2(-pad, 14);
-            drt.sizeDelta = new Vector2(160, 32);
-            rt.gameObject.SetActive(false);
         }
 
         static Slider SliderIn(UiElements e, Transform parent, string name, float min, float max, bool whole)

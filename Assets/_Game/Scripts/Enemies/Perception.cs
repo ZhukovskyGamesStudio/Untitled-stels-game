@@ -134,20 +134,26 @@ namespace Stealth.Enemies
             float sum = (0.2126f * a.r + 0.7152f * a.g + 0.0722f * a.b) * RenderSettings.ambientIntensity * s.AmbientWeight;
             foreach (var src in LightSource.All)
             {
-                float brightness = src.Brightness;
-                if (brightness <= 0f) continue;
+                // (the cheap range test first: most lamps of the house are out of reach, and Brightness is four native calls)
                 var light = src.Light;
-                if (light.type == LightType.Directional)
+                if (light == null) continue;
+                var type = light.type;
+                if (type == LightType.Directional)
                 {
-                    if (!Shaded(point, -light.transform.forward, 100f)) sum += brightness;
+                    float sun = src.Brightness;
+                    if (sun > 0f && !Shaded(point, -light.transform.forward, 100f)) sum += sun;
                     continue;
                 }
                 var from = light.transform.position;
                 var to = point - from;
+                float range = light.range;
+                if (to.sqrMagnitude >= range * range) continue;
+                float brightness = src.Brightness;
+                if (brightness <= 0f) continue;
                 float d = to.magnitude;
-                if (d >= light.range) continue;
-                float k = LightMath.Attenuation(d, light.range);
-                if (light.type == LightType.Spot) k *= LightMath.SpotFactor(Vector3.Angle(light.transform.forward, to), light.innerSpotAngle, light.spotAngle);
+                if (d >= range) continue;
+                float k = LightMath.Attenuation(d, range);
+                if (type == LightType.Spot) k *= LightMath.SpotFactor(Vector3.Angle(light.transform.forward, to), light.innerSpotAngle, light.spotAngle);
                 if (k * brightness < 0.002f) continue;
                 if (d > 0.2f && Shaded(from, to / d, d - 0.1f)) continue;
                 sum += k * brightness;
@@ -192,14 +198,24 @@ namespace Stealth.Enemies
         {
             int n = Physics.RaycastNonAlloc(from, dir, s_ShadowHits, distance, ShadowMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
-            {
-                var c = s_ShadowHits[i].collider;
-                if (c.GetComponentInParent<IIntruder>() != null || c.GetComponentInParent<Detector>() != null ||
-                    c.GetComponentInParent<Items.WorldItem>() != null)
-                    continue;
-                return true;
-            }
+                if (CastsStealthShadow(s_ShadowHits[i].collider)) return true;
             return false;
+        }
+
+        static readonly Dictionary<Collider, bool> s_CastsShadow = new();
+
+        /// <summary>
+        /// Not part of a player, robot or loot (they cast no stealth shadows). Remembered per collider: a collider never moves
+        /// to another owner (players, robots and loot are spawned whole and destroyed whole).
+        /// </summary>
+        static bool CastsStealthShadow(Collider c)
+        {
+            if (s_CastsShadow.TryGetValue(c, out bool casts)) return casts;
+            casts = c.GetComponentInParent<IIntruder>() == null && c.GetComponentInParent<Detector>() == null &&
+                    c.GetComponentInParent<Items.WorldItem>() == null;
+            if (s_CastsShadow.Count > 8192) s_CastsShadow.Clear(); // (destroyed colliders of old houses)
+            s_CastsShadow[c] = casts;
+            return casts;
         }
 
         /// <summary>
@@ -308,8 +324,10 @@ namespace Stealth.Enemies
         /// <summary>
         /// Share of a sound's loudness that gets from <paramref name="from"/> to <paramref name="to"/>: every wall, closed door,
         /// slab and piece of furniture on the straight line muffles it (<see cref="SoundBlocker"/>, <see cref="HearingSettings"/>).
+        /// Without <paramref name="furniture"/> only walls, doors and slabs count (voices: a desk between two players does
+        /// not muffle their talk).
         /// </summary>
-        public static float SoundTransmission(Vector3 from, Vector3 to, HearingSettings settings)
+        public static float SoundTransmission(Vector3 from, Vector3 to, HearingSettings settings, bool furniture = true)
         {
             var dir = to - from;
             float dist = dir.magnitude;
@@ -319,7 +337,7 @@ namespace Stealth.Enemies
             for (int i = 0; i < n; i++)
             {
                 var material = MaterialOf(s_SoundHits[i].collider);
-                if (material.HasValue) t *= settings.Transmission(material.Value);
+                if (material.HasValue && (furniture || material.Value != SoundMaterial.Furniture)) t *= settings.Transmission(material.Value);
             }
             return t;
         }

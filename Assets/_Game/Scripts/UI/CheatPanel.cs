@@ -180,7 +180,7 @@ namespace Stealth.UI
 
         void Update()
         {
-            if (Me == null) { Show(false); return; }
+            if (Me == null || !BuildVariants.HasCheats) { Show(false); return; } // (a release player has no cheats)
             Sync(Me, m_Invulnerable, m_Invisible);
             if (!GameMenu.IsOpen && Controls.Pressed(GameAction.Cheats)) Show(!IsOpen);
             if (GameMenu.IsOpen && IsOpen) Show(false);

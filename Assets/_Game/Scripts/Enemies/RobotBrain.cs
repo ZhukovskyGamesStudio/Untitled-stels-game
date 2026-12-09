@@ -106,6 +106,22 @@ namespace Stealth.Enemies
         public float HangLockPeriod;
         [Tooltip("What it does to the player it has caught up with (AttackKind): AttackRange and AttackCooldown are its reach and pace.")]
         public AttackKind Attack;
+        [Tooltip("Seconds it shows the attack before it lands (it draws back, aims, breathes in): the stronger what the attack does, " +
+                 "the longer. A player who steps out of reach — or off the spot a shot or a net was aimed at — in that time is missed. 0: at once.")]
+        public float Windup = 0.55f;
+
+        /// <summary>The windup a robot gets with its kind of attack unless its config says otherwise: by what the attack does to a player.</summary>
+        public static float WindupOf(AttackKind kind) => kind switch
+        {
+            AttackKind.Pester => 0.25f, // only noise
+            AttackKind.Net => 0.35f,    // holds for a moment
+            AttackKind.Gas => 0.5f,
+            AttackKind.Shriek => 0.6f,  // stuns everyone near
+            AttackKind.Sedate => 0.8f,  // out whatever the health
+            AttackKind.Shoot => 0.9f,   // from across the room
+            _ => 0.55f,                 // a blow
+        };
+
         [Tooltip("Attacks it has before it must recharge (0 = no limit): a drone carries one net — thrown, it raises the alarm and flies off to a charging dock.")]
         public int AttacksPerCharge;
         [Tooltip("Seconds it stays at the charging dock to make its attacks again (a new net).")]
@@ -114,10 +130,12 @@ namespace Stealth.Enemies
         [Header("Carrying players")]
         [Tooltip("A player it knocks out (or one lying near, put down by its side) it lifts and carries away: a servant to the prison, a renegade to its lair.")]
         public bool CarriesPlayers;
-        [Tooltip("How fast it walks with a body on its back.")]
+        [Tooltip("How fast it walks dragging a body.")]
         public float CarrySpeed = 2.2f;
-        [Tooltip("Seconds it takes to lift a body.")]
+        [Tooltip("Seconds it takes to take hold of a body.")]
         public float LiftTime = 1.5f;
+        [Tooltip("Where its hand holds the ankle of the body it drags, in its own frame (x right, y up from its feet, z forward), metres.")]
+        public Vector3 DragGrip = new(0.42f, 0.55f, -0.2f);
 
         [Header("Moving loot (workers)")]
         [Tooltip("On patrol it picks up loot lying on the floor nearby and puts what it carries down somewhere else.")]
@@ -135,9 +153,6 @@ namespace Stealth.Enemies
         [Tooltip("0: off. Above 0, the robot has no rounds — it stands where it is — and it moves and strikes only while it " +
                  "hears: for this many seconds after the last noise it heard. Silence: it freezes as it is. It answers no alarm and no radio.")]
         public float HeardOnly;
-        [Tooltip("Its hit is a swing that takes this long, seconds (0: the hit is at once): it lands part of the way through, " +
-                 "if the player is still in reach.")]
-        public float StrikeTime;
         [Tooltip("How a robot that is a tripod walks (a prefab with a TripodRig).")]
         public TripodSettings Tripod = new();
 
@@ -320,7 +335,9 @@ namespace Stealth.Enemies
         {
             if (!Docked) { Investigate(position, true, now); return; }
             if (Recharging) return;
-            m_HuntUntil = now + m_Traits.AlarmHuntTime;
+            // woken on its dock it hunts as long as its battery lasts (one starved by a dialled-down dock barely gets up);
+            // already up, a new alarm tops it up as before
+            m_HuntUntil = now + m_Traits.AlarmHuntTime * (Shift == GuardShift.Resting ? Charge(now) : 1f);
             Shift = GuardShift.Hunting;
             if (State == RobotState.Chase || State == RobotState.Alerted) return;
             BeginInvestigation(position, true, now);
@@ -333,7 +350,28 @@ namespace Stealth.Enemies
         /// and fills on its dock; one without a dock never goes to charge — full.
         /// </summary>
         public float Charge(float now) => !Docked ? 1f
-            : BatteryRules.Charge(Shift, m_HuntUntil - now, m_Traits.AlarmHuntTime, now - m_RestSince, m_Traits.RechargeTime, m_RestFrom);
+            : BatteryRules.Charge(Shift, m_HuntUntil - now, m_Traits.AlarmHuntTime, now - m_RestSince, m_Traits.RechargeTime, m_RestFrom, m_ChargeRate);
+
+        float m_ChargeRate = 1f;
+
+        /// <summary>How fast its dock charges it now (a share of its speed: a charging room's power dial, 0 once the room burnt out).</summary>
+        public float ChargeRate => m_ChargeRate;
+
+        /// <summary>
+        /// Its dock's power changed (<see cref="Level.ChargePower.RateAt"/>): resting, it keeps what it has and fills on at the
+        /// new speed from now.
+        /// </summary>
+        public void SetChargeRate(float rate, float now)
+        {
+            rate = Mathf.Max(0f, rate);
+            if (Mathf.Approximately(rate, m_ChargeRate)) return;
+            if (Resting)
+            {
+                m_RestFrom = Charge(now);
+                m_RestSince = now;
+            }
+            m_ChargeRate = rate;
+        }
 
         void Rest(float now)
         {
@@ -497,6 +535,13 @@ namespace Stealth.Enemies
         }
 
         /// <summary>Go and check a spot (radio call, alarm, noise). Ignored once it has detected someone.</summary>
+        /// <summary>
+        /// Goes where it is called (<see cref="Investigate"/>, an alarm: <see cref="Alarm"/>): not chasing or warning, not
+        /// on its way to charge, not ears only; resting — only a docked guard woken by an alarm.
+        /// </summary>
+        public bool Answers(bool alarm) =>
+            State != RobotState.Chase && State != RobotState.Alerted && !Recharging && !EarsOnly && (!Resting || (alarm && Docked));
+
         public void Investigate(Vector3 position, bool alarm, float now)
         {
             if (State == RobotState.Chase || State == RobotState.Alerted || Resting || Recharging || EarsOnly) return; // (ears only: what it hears itself)
@@ -553,7 +598,7 @@ namespace Stealth.Enemies
                 return;
             }
             if (m_Traits.AlarmOnDetect) m_Body.RaiseAlarm(LookPoint, m_Traits.AlarmRadius);
-            m_Body.CallForBackup(LookPoint);
+            m_Body.CallForBackup(LookPoint, p.GroundVelocity);
             Target = p;
             Suspicion = 1f;
             // Runs to where it last noticed them: hiding during the warning pays off.

@@ -24,18 +24,27 @@ namespace Stealth.EditorTools
                 if (!path.EndsWith(".mat")) continue; // (a material inside an imported model is the importer's: it is not shown as it is)
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (!MaterialGloss.Lit(m) || s_OwnMirror.Contains(m.name)) continue;
-                var (smoothness, metal) = MaterialGloss.Of(m);
-                bool mirrors = RoomProbes.Mirrors(smoothness, metal);
                 all++;
+                if (!GlossMirror(m, out bool mirrors)) EditorUtility.SetDirty(m);
                 if (!mirrors) matt++;
-                if (m.IsKeywordEnabled(MaterialGloss.NoMirrorKeyword) == !mirrors &&
-                    (!m.HasProperty(MaterialGloss.MirrorProperty) || Mathf.Approximately(m.GetFloat(MaterialGloss.MirrorProperty), mirrors ? 1f : 0f))) continue;
-                if (m.HasProperty(MaterialGloss.MirrorProperty)) m.SetFloat(MaterialGloss.MirrorProperty, mirrors ? 1f : 0f);
-                if (mirrors) m.DisableKeyword(MaterialGloss.NoMirrorKeyword);
-                else m.EnableKeyword(MaterialGloss.NoMirrorKeyword);
-                EditorUtility.SetDirty(m);
             }
             Debug.Log($"[Builder] {all - matt} of {all} lit materials mirror their room");
+        }
+
+        /// <summary>
+        /// The rule on one lit material (not one of <see cref="s_OwnMirror"/>): <paramref name="mirrors"/> — whether it mirrors
+        /// its room; true when it already followed the rule, false when it was changed now (not marked dirty here).
+        /// </summary>
+        static bool GlossMirror(Material m, out bool mirrors)
+        {
+            var (smoothness, metal) = MaterialGloss.Of(m);
+            mirrors = RoomProbes.Mirrors(smoothness, metal);
+            if (m.IsKeywordEnabled(MaterialGloss.NoMirrorKeyword) == !mirrors &&
+                (!m.HasProperty(MaterialGloss.MirrorProperty) || Mathf.Approximately(m.GetFloat(MaterialGloss.MirrorProperty), mirrors ? 1f : 0f))) return true;
+            if (m.HasProperty(MaterialGloss.MirrorProperty)) m.SetFloat(MaterialGloss.MirrorProperty, mirrors ? 1f : 0f);
+            if (mirrors) m.DisableKeyword(MaterialGloss.NoMirrorKeyword);
+            else m.EnableKeyword(MaterialGloss.NoMirrorKeyword);
+            return false;
         }
     }
 }

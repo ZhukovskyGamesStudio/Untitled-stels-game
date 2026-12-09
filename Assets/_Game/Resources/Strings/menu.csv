@@ -38,22 +38,39 @@ menu.smoothing_fxaa,FXAA,FXAA
 menu.smoothing_smaa,SMAA + FXAA,SMAA + FXAA
 menu.smoothing_taa,TAA,TAA
 menu.smoothing_taa_fxaa,TAA + FXAA,TAA + FXAA
+menu.smoothing_dlss_quality,DLSS (качество),DLSS (quality)
+menu.smoothing_dlss_balanced,DLSS (баланс),DLSS (balanced)
+menu.smoothing_dlaa,DLAA,DLAA
+menu.smoothing_fsr2_quality,FSR 2 (качество),FSR 2 (quality)
 menu.vsync,Вертикальная синхронизация,VSync
 menu.shadow_cache,Кэш теней (со следующего дома),Shadow cache (from the next house)
-menu.lighting_new,Свет: новый,Lighting: new
-menu.lighting_old,Свет: старый,Lighting: old
-menu.textures_new,Текстуры: новые,Textures: new
-menu.textures_old,Текстуры: старые,Textures: old
-menu.texture_size_full,Размер текстур: полный (2K),Texture size: full (2K)
-menu.texture_size_half,Размер текстур: половина (1K),Texture size: half (1K)
-menu.texture_size_quarter,Размер текстур: четверть (512),Texture size: quarter (512)
+menu.texture_size,Размер текстур: {0},Texture size: {0}
+menu.texture_size_full,полный (2K),full (2K)
+menu.texture_size_half,половина (1K),half (1K)
+menu.texture_size_quarter,четверть (512),quarter (512)
+menu.light_budget,Тени ламп: {0},Lamp shadows: {0}
+menu.light_budget_low,мало,low
+menu.light_budget_medium,средне,medium
+menu.light_budget_high,много,high
+menu.light_budget_unlimited,без ограничения,unlimited
+menu.seen_rooms_only,— только видимые комнаты,— only rooms in view
+menu.light_reach,Дальность света: {0},Light distance: {0}
+menu.light_reach_near,15 м,15 m
+menu.light_reach_medium,25 м,25 m
+menu.light_reach_far,40 м,40 m
+menu.light_reach_unlimited,без ограничения,unlimited
 menu.texture_size_restart,Текстуры {0} — после перезапуска,Textures {0} — after a restart
 menu.show_fps,Показывать частоту и время кадра,Show FPS and frame time
 menu.defaults,По умолчанию,Defaults
+menu.apply,Применить,Apply
+menu.back,Назад,Back
+menu.tab_audio,Звук,Audio
+menu.tab_controls,Управление,Controls
+menu.tab_gameplay,Игра,Gameplay
+menu.tab_graphics,Графика,Graphics
 menu.done,Готово,Done
 # voice chat (settings page, second column)
 menu.voice_title,Голосовой чат,Voice chat
-menu.picture_title,Изображение,Picture
 menu.voice_activity,Микрофон: по голосу,Microphone: voice activation
 menu.voice_ptt,Микрофон: по кнопке ({0}),Microphone: push to talk ({0})
 menu.voice_off,Микрофон: выключен,Microphone: off

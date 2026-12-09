@@ -15,7 +15,8 @@ namespace Stealth.Tests
     /// </summary>
     public class FillerTests
     {
-        static readonly DressingSettings Always = new() { ToiletPaperChance = 1f, BinChance = 1f, SpotChance = 1f };
+        static readonly DressingSettings Always = new() { ToiletPaperChance = 1f, BinChance = 1f, SpotChance = 1f,
+            SpotsPerPiece = 99, SpotsPerRoom = 999, SameInRoom = 999, SpotsPerHouse = 9999 };
 
         /// <summary>A bookcase's spots as the builder makes them now: a book standing on each of two boards.</summary>
         static PropSpots UprightSpots(PropKind kind)
@@ -28,6 +29,26 @@ namespace Stealth.Tests
             s.Poses = new[] { SpotPose.Upright, SpotPose.Upright };
             s.Tilts = new[] { 0f, 0f };
             return s;
+        }
+
+        /// <summary>The furniture's own spots are capped: one per piece, a few per room, one of a kind per room, a house's worth.</summary>
+        [Test]
+        public void SpotsAreCappedPerPieceRoomKindAndHouse()
+        {
+            var capped = new DressingSettings { SpotChance = 1f, ToiletPaperChance = 0f, BinChance = 0f };
+            Assert.IsTrue(PropDressing.Allowed(0, 0, 0, 0, capped));
+            Assert.IsFalse(PropDressing.Allowed(capped.SpotsPerPiece, 0, 0, 0, capped), "the piece has its own already");
+            Assert.IsFalse(PropDressing.Allowed(0, capped.SpotsPerRoom, 0, 0, capped), "the room has enough");
+            Assert.IsFalse(PropDressing.Allowed(0, 0, capped.SameInRoom, 0, capped), "this kind lies in the room already");
+            Assert.IsFalse(PropDressing.Allowed(0, 0, 0, capped.SpotsPerHouse, capped), "the house has enough");
+            foreach (var l in TestHouses.Offices())
+            {
+                var things = PropDressing.Plan(l, new System.Random(5), capped, UprightSpots);
+                Assert.LessOrEqual(things.Count, capped.SpotsPerHouse);
+                foreach (var g in things.GroupBy(t => t.Prop)) Assert.LessOrEqual(g.Count(), capped.SpotsPerPiece, "one piece");
+                foreach (var g in things.GroupBy(t => l.RoomAt(l.Props[t.Prop].Position + Vector3.up * 0.3f)?.Id ?? -1))
+                    Assert.LessOrEqual(g.Count(), capped.SpotsPerRoom, "one room");
+            }
         }
 
         [Test]

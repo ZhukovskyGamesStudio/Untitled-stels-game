@@ -32,6 +32,15 @@ namespace Stealth.Level
         public GameObject Console, Access;
         [Tooltip("The kiosk's screen and beacon.")]
         public Renderer AccessScreens;
+        [Tooltip("A charging room's overload terminal (TerminalKind.Overload): a console with a screen that looks into its room and a power dial.")]
+        public GameObject Overload;
+        [Tooltip("Its lamps, and its screen (EyeScreen: UVs 0..1 — the room's live picture).")]
+        public Renderer OverloadScreens, OverloadPictures;
+        [Tooltip("Its screen's middle (+Z into it, X to the operator's right) and size, metres; the dial's, for the eyes to take in both.")]
+        public Transform OverloadFrame, DialFrame;
+        public Vector2 OverloadSize, DialSize;
+        [Tooltip("What it becomes when it overflows (FX/ElectricFire), made on it then.")]
+        public ElectricFire FirePrefab;
         [Tooltip("The kiosk's screen (EyeScreen: UVs 0..1): the kind's picture. (The console's monitors have their own: MonitorScreens.)")]
         public Renderer Pictures, AccessPictures;
         [Tooltip("What the screens show (Tools/Art/generate_screens.py): the camera feeds, hacking, the door's access, the floor plan.")]
@@ -61,14 +70,20 @@ namespace Stealth.Level
         public int Index { get; private set; } = -1;
         public TerminalKind Kind { get; private set; }
         public int Charges => Kind == TerminalKind.Hacking ? World.State.TerminalCharges(Index) : 0;
-        /// <summary>Nothing left to do: a hacking terminal out of charges, a door terminal whose door is open.</summary>
-        public bool Spent => Kind == TerminalKind.Hacking ? Charges <= 0 : Kind == TerminalKind.Doors && (AutoDoor.StorageDoor?.TerminalOpen ?? true);
+        /// <summary>Nothing left to do: a hacking terminal out of charges, a door terminal whose door is open, an overload terminal that has burnt its docks.</summary>
+        public bool Spent => Kind switch
+        {
+            TerminalKind.Hacking => Charges <= 0,
+            TerminalKind.Doors => AutoDoor.StorageDoor?.TerminalOpen ?? true,
+            TerminalKind.Overload => World.IsOpened(OpenKeys.Overload(Index)),
+            _ => false,
+        };
 
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int BaseMapId = Shader.PropertyToID("_BaseMap"), EmissionMapId = Shader.PropertyToID("_EmissionMap");
         static readonly Color CamerasColor = new(0.3f, 1f, 0.45f), HackingColor = new(0.3f, 0.65f, 1f),
-            MapColor = new(1f, 0.72f, 0.25f), SpentColor = new(0.25f, 0.27f, 0.3f);
+            MapColor = new(1f, 0.72f, 0.25f), OverloadColor = new(1f, 0.4f, 0.1f), SpentColor = new(0.25f, 0.27f, 0.3f);
         /// <summary>The storeroom locked and open: the same on its station and over its door (<see cref="AutoDoor.Pictures"/>).</summary>
         public static readonly Color DoorsColor = new(1f, 0.25f, 0.15f), DoorsOpenColor = new(0.3f, 1f, 0.45f);
 
@@ -100,12 +115,21 @@ namespace Stealth.Level
             Index = index;
             Kind = kind;
             // the door's terminal is a kiosk, never mistaken for the robots' console (and a map terminal with no desk to stand on)
-            bool access = (kind == TerminalKind.Doors || kiosk) && Access != null;
-            OnKiosk = access;
-            if (Console != null) Console.SetActive(!access);
+            // a charging room's overload terminal is its own console: a screen showing the room and one power dial
+            bool overload = kind == TerminalKind.Overload && Overload != null;
+            bool access = !overload && (kind == TerminalKind.Doors || kiosk) && Access != null;
+            OnKiosk = access || overload;
+            if (Console != null) Console.SetActive(!access && !overload);
             if (Access != null) Access.SetActive(access);
+            if (Overload != null) Overload.SetActive(overload);
             if (access && AccessScreens != null) Screens = AccessScreens;
             if (access && AccessPictures != null) Pictures = AccessPictures;
+            if (overload)
+            {
+                Screens = OverloadScreens;
+                Pictures = OverloadPictures;
+                FindDial();
+            }
             m_Shown = -1;
             m_Count = -1;
             LayOut();
@@ -115,9 +139,10 @@ namespace Stealth.Level
         void Update()
         {
             LayOut();
-            Show();
-            Sound();
+            Sound(); // (first: it times the overflow that Show reads — Off)
             Feed();
+            Show();
+            if (Kind == TerminalKind.Overload) PoseDial();
         }
 
         /// <summary>The monitors its work needs lit, the rest dark (re-counted twice a second: the cameras come with the robots).</summary>
@@ -152,6 +177,13 @@ namespace Stealth.Level
             centre = Vector3.zero;
             size = Vector2.zero;
             if (i < 0 || i >= Shown) return false;
+            if (Kind == TerminalKind.Overload)
+            {
+                if (OverloadFrame == null || i > 0) return false;
+                frame = OverloadFrame;
+                size = OverloadSize;
+                return true;
+            }
             if (OnKiosk)
             {
                 if (KioskFrame == null) return false;
@@ -183,6 +215,9 @@ namespace Stealth.Level
                 for (int k = 0; k < 4; k++)
                     s_Corners.Add(frame.TransformPoint(centre + new Vector3((k & 1) == 0 ? -size.x / 2f : size.x / 2f, k < 2 ? -size.y / 2f : size.y / 2f, 0f)));
             }
+            if (Kind == TerminalKind.Overload && DialFrame != null)
+                for (int k = 0; k < 4; k++) // (the dial under the screen: in view too)
+                    s_Corners.Add(DialFrame.TransformPoint(new Vector3((k & 1) == 0 ? -DialSize.x / 2f : DialSize.x / 2f, k < 2 ? -DialSize.y / 2f : DialSize.y / 2f, 0f)));
             if (s_Corners.Count == 0) return false;
             var middle = Vector3.zero;
             foreach (var c in s_Corners) middle += c;
@@ -244,6 +279,26 @@ namespace Stealth.Level
         }
 
         static SecurityTerminal s_Feeding;
+
+        /// <summary>
+        /// Claims the shared feed pictures for this terminal (<paramref name="live"/>: the local player watches it), or lets
+        /// them go: one terminal feeds at a time, and the one the player sits at takes them from one merely nearby.
+        /// </summary>
+        bool TakeFeed(bool live)
+        {
+            if (!live)
+            {
+                if (s_Feeding == this) s_Feeding = null;
+                return false;
+            }
+            if (s_Feeding != null && s_Feeding != this)
+            {
+                var me = Player.PlayerController.Local;
+                if (me == null || me.UsingTerminal != this) return false;
+            }
+            s_Feeding = this;
+            return true;
+        }
         int m_FeedStep = -1;
         float m_NextFeed;
         readonly List<Detector> m_Feeds = new();
@@ -254,17 +309,16 @@ namespace Stealth.Level
         /// </summary>
         void Feed()
         {
+            if (Kind == TerminalKind.Overload) { FeedRoom(); return; }
             if (FeedCamera == null || Feeds == null || Kind != TerminalKind.Cameras || OnKiosk || Index < 0) return;
             var eye = LocalEye();
             bool live = eye.HasValue && Live(eye.Value);
-            if (!live || (s_Feeding != null && s_Feeding != this))
+            if (!TakeFeed(live))
             {
-                if (s_Feeding == this) s_Feeding = null;
                 if (FeedCamera.enabled) FeedCamera.enabled = false;
                 m_FeedStep = -1;
                 return;
             }
-            s_Feeding = this;
             float now = Time.unscaledTime;
             if (m_FeedStep < 0)
             {
@@ -276,6 +330,13 @@ namespace Stealth.Level
                 m_NextFeed = now + FeedPeriod;
                 m_FeedStep = 0;
                 Targets(TerminalKind.Cameras, transform.position, m_Feeds);
+                // the cameras' rooms drawn for their pictures, before the first is taken (one a frame from the next)
+                if (ActiveLevel.Layout is { } l)
+                    foreach (var watched in m_Feeds)
+                        if (watched != null && l.RoomAt(watched.Position) is { } seen) RoomCulling.Watch(seen.Id, Time.time);
+                // (the first picture next frame: the culling puts the rooms back on their renderers at its tick)
+                if (FeedCamera.enabled) FeedCamera.enabled = false;
+                return;
             }
             int n = Mathf.Min(m_Feeds.Count, Mathf.Min(Feeds.Length, Shown));
             while (m_FeedStep < n && (m_Feeds[m_FeedStep] == null || Feeds[m_FeedStep] == null)) m_FeedStep++;
@@ -308,6 +369,17 @@ namespace Stealth.Level
                 if (m_Charges >= 0 && charges < m_Charges) Audio.Sfx.At(bank == null ? null : bank.TerminalHackDone, at, 0.9f, Audio.Sfx.Group.Items);
                 m_Charges = charges;
             }
+            else if (Kind == TerminalKind.Overload)
+            {
+                int burnt = Spent ? 1 : 0;
+                if (m_Open == 0 && burnt == 1)
+                {
+                    // the overflow, seen happen: the room's picture stays on a few seconds, then it dies — and burns
+                    m_BrokeAt = Time.time;
+                    Audio.Sfx.At(bank == null ? null : bank.StunBlast, at, 1f, Audio.Sfx.Group.Items);
+                }
+                m_Open = burnt;
+            }
             else if (Kind == TerminalKind.Doors)
             {
                 int open = Spent ? 1 : 0;
@@ -322,17 +394,146 @@ namespace Stealth.Level
             }
         }
 
+        // ------------------------------------------------------------------ the overload terminal
+
+        float m_BrokeAt = float.NegativeInfinity;   // when we saw it overflow (−∞: it already had when the house came)
+        bool m_Burning;
+        int m_LocalLevel = -1;
+        float m_LocalUntil;
+        Pose? m_View;
+
+        /// <summary>Its power dial's setting (<see cref="ChargePower"/>: 0 … 20 for 0 … 200 %) as the server has it.</summary>
+        public int Level => Kind == TerminalKind.Overload ? ChargePower.LevelOf(World.IsOpened, Index) : ChargePower.Default;
+
+        /// <summary>The setting it shows: the player at it sees their own turn at once, before the server's comes back.</summary>
+        public int ShownLevel => Time.time < m_LocalUntil && !Spent ? m_LocalLevel : Level;
+
+        /// <summary>The local player turned its dial to <paramref name="level"/> (the request is on its way).</summary>
+        public void PreviewLevel(int level)
+        {
+            m_LocalLevel = Mathf.Clamp(level, 0, ChargePower.Steps);
+            m_LocalUntil = Time.time + 1f;
+        }
+
+        /// <summary>An overload terminal dead after its overflow: dark, nothing to sit at (a few seconds after it, the room's picture still on).</summary>
+        public bool Off => Kind == TerminalKind.Overload && Spent
+            && Time.time - m_BrokeAt >= Configs.Tuning.Level.Security.Charging.OverflowOffDelay;
+
+        /// <summary>Its lamps and screen: the room's live picture while watched, dim at rest, black once dead — and on fire then.</summary>
+        void ShowOverload()
+        {
+            bool off = Off;
+            if (off && !m_Burning)
+            {
+                m_Burning = true;
+                if (FirePrefab != null && m_BrokeAt > float.NegativeInfinity)
+                {
+                    var fire = Instantiate(FirePrefab, transform.position + Vector3.up * 0.9f, transform.rotation, transform);
+                    fire.Ignite(Configs.Tuning.Level.Security.Charging.OverflowFireTime, Index);
+                    Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.StunBlast : null, transform.position + Vector3.up, 0.9f, Audio.Sfx.Group.Items);
+                }
+            }
+            var c = off ? Color.black : Spent ? DoorsColor : OverloadColor;
+            Screens.GetPropertyBlock(m_Block);
+            m_Block.SetColor(BaseColorId, off ? new Color(0.03f, 0.03f, 0.035f) : c);
+            m_Block.SetColor(EmissionId, c * (off ? 0f : 1.6f));
+            Screens.SetPropertyBlock(m_Block);
+            if (off) Paint(Pictures, Texture2D.whiteTexture, new Color(0.02f, 0.02f, 0.025f), true, 1f, 0f);
+            else if (s_Feeding == this && Feeds != null && Feeds.Length > 0 && Feeds[0] != null) Paint(Pictures, Feeds[0], Color.white, false, 0.25f, 1.1f);
+            else Paint(Pictures, Texture2D.whiteTexture, OverloadColor * 0.3f, true, 1f, 0.4f); // (nobody watching: a dim glow, no picture)
+        }
+
+        /// <summary>
+        /// Its screen while the local player watches it (sits at it, or stands near): the charging room's picture, taken
+        /// again every <see cref="ChargingSettings.FeedPeriod"/> from high in its corner (<see cref="ChargePower.View"/>).
+        /// </summary>
+        void FeedRoom()
+        {
+            if (FeedCamera == null || Feeds == null || Feeds.Length == 0 || Feeds[0] == null || Index < 0) return;
+            var eye = LocalEye();
+            bool live = eye.HasValue && Live(eye.Value) && !Off;
+            if (!TakeFeed(live))
+            {
+                if (FeedCamera.enabled) FeedCamera.enabled = false;
+                return;
+            }
+            // its room drawn while watched (the culling hides the furniture of rooms the player does not see into)
+            if (ActiveLevel.Layout is { } l && l.OverloadRooms.TryGetValue(Index, out int shown)) RoomCulling.Watch(shown, Time.time);
+            if (FeedCamera.enabled) { FeedCamera.enabled = false; return; } // (on for one frame)
+            float now = Time.unscaledTime;
+            if (now < m_NextFeed) return;
+            m_NextFeed = now + Configs.Tuning.Level.Security.Charging.FeedPeriod;
+            if (m_View == null)
+            {
+                var layout = ActiveLevel.Layout;
+                if (layout == null || !layout.OverloadRooms.TryGetValue(Index, out int room)) return;
+                m_View = ChargePower.View(layout, room);
+            }
+            if (ActiveLevel.Layout is { } lay && lay.OverloadRooms.TryGetValue(Index, out int its) && !RoomCulling.Shows(its)) { m_NextFeed = 0f; return; } // (its furniture not back yet)
+            FeedCamera.transform.SetPositionAndRotation(m_View.Value.position, m_View.Value.rotation);
+            FeedCamera.targetTexture = Feeds[0];
+            FeedCamera.enabled = true;
+        }
+
+        /// <summary>The dial's parts (the knob, its line: every part named …Dial…), each as it sits at 100 %.</summary>
+        readonly List<(Transform t, Vector3 pos, Quaternion rot)> m_Dial = new();
+        Transform m_DialParent;
+        Vector3 m_Pivot, m_Axis;
+        float m_DialShown = float.NaN;
+
+        void FindDial()
+        {
+            m_Dial.Clear();
+            m_DialParent = null;
+            bool any = false;
+            var b = new Bounds();
+            if (Overload == null) return;
+            foreach (var r in Overload.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!r.name.Contains("Dial")) continue;
+                m_DialParent ??= r.transform.parent;
+                m_Dial.Add((r.transform, r.transform.localPosition, r.transform.localRotation));
+                if (!r.name.StartsWith("Body")) continue; // (the knob, not its line, gives the middle)
+                if (!any) { b = r.bounds; any = true; }
+                else b.Encapsulate(r.bounds);
+            }
+            if (m_DialParent == null || !any) { m_Dial.Clear(); return; }
+            m_Pivot = m_DialParent.InverseTransformPoint(b.center);
+            m_Axis = m_DialParent.InverseTransformDirection(transform.forward);
+            m_DialShown = float.NaN;
+        }
+
+        /// <summary>The dial turns to the setting it shows (quickly, smoothly: a remote player's turns come a step at a time).</summary>
+        void PoseDial()
+        {
+            if (m_Dial.Count == 0) return;
+            float target = ShownLevel;
+            float was = m_DialShown;
+            m_DialShown = float.IsNaN(was) ? target : Mathf.MoveTowards(was, target, Time.deltaTime * 30f);
+            if (was == m_DialShown) return;
+            // clockwise seen from the front: a positive turn about the axis out of the panel (toward the one looking: left-handed)
+            var turn = Quaternion.AngleAxis(ChargePower.Angle(m_DialShown), m_Axis);
+            foreach (var (part, pos, rot) in m_Dial)
+                if (part != null) part.SetLocalPositionAndRotation(m_Pivot + turn * (pos - m_Pivot), turn * rot);
+        }
+
         void Show()
         {
-            int state = ((int)Kind * 2 + (Spent ? 1 : 0)) | (Shown << 4);
+            int state = ((int)Kind * 2 + (Spent ? 1 : 0)) | (Shown << 4)
+                | (Kind == TerminalKind.Overload && Off ? 1 << 8 : 0) | (s_Feeding == this ? 1 << 9 : 0);
             if (state == m_Shown || Screens == null) return;
             m_Shown = state;
             m_Block ??= new MaterialPropertyBlock();
+            if (Kind == TerminalKind.Overload)
+            {
+                ShowOverload();
+                return;
+            }
             // the door's station never goes dark: red while the storeroom is locked, green — its picture the open doorway — once it is not
             bool open = Spent && Kind == TerminalKind.Doors, dim = Spent && !open;
             var c = open ? DoorsOpenColor : dim ? SpentColor : Kind switch
             {
-                TerminalKind.Cameras => CamerasColor, TerminalKind.Doors => DoorsColor, TerminalKind.Map => MapColor, _ => HackingColor,
+                TerminalKind.Cameras => CamerasColor, TerminalKind.Doors => DoorsColor, TerminalKind.Map => MapColor, TerminalKind.Overload => OverloadColor, _ => HackingColor,
             };
             Screens.GetPropertyBlock(m_Block);
             m_Block.SetColor(BaseColorId, c);
@@ -355,7 +556,7 @@ namespace Stealth.Level
             {
                 int slot = m_Slots[k];
                 if (slot >= MonitorScreens.Length) continue;
-                bool feed = Kind == TerminalKind.Cameras && FeedCamera != null && Feeds != null && k < Feeds.Length && Feeds[k] != null;
+                bool feed = Kind == TerminalKind.Cameras && s_Feeding == this && FeedCamera != null && Feeds != null && k < Feeds.Length && Feeds[k] != null;
                 if (feed) Paint(MonitorScreens[slot], Feeds[k], Color.white, false, 0.25f, 1.1f);
                 else if (m_Live[k] != null) Paint(MonitorScreens[slot], m_Live[k], Color.white, false, 0.25f, 1f);
                 else Paint(MonitorScreens[slot], picture, c, dim);

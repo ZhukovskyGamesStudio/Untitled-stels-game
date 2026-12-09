@@ -66,6 +66,25 @@ namespace Stealth.Tests
             Assert.IsTrue(ShadowCache.StaleSince(before, Vector3.zero, 1f), "the changes it would need are forgotten: drawn anew");
         }
 
+        /// <summary>
+        /// A tile in use and checked every frame stays good through any number of far-away changes (found fresh, it is
+        /// stamped anew), and still goes stale at the first change it reaches. Before, 256 changes anywhere in the house
+        /// spoiled every tile in use in one frame (21–80 ms).
+        /// </summary>
+        [Test]
+        public void ATileCheckedEveryFrameOutlivesFarChangesButNotANearOne()
+        {
+            int tile = ShadowCache.Version;
+            for (int frame = 0; frame < 300; frame++)
+            {
+                ShadowCache.Touch(new Bounds(new Vector3(50f, 0f, 0f), Vector3.one));
+                Assert.IsFalse(ShadowCache.CheckStale(ref tile, Vector3.zero, 5f), $"a far change spoiled the tile (frame {frame})");
+            }
+            Assert.AreEqual(ShadowCache.Version, tile, "a tile found fresh carries the current version");
+            ShadowCache.Touch(new Bounds(new Vector3(3f, 0f, 0f), Vector3.one));
+            Assert.IsTrue(ShadowCache.CheckStale(ref tile, Vector3.zero, 5f), "a change it reaches spoils it");
+        }
+
         [Test]
         public void AThingStillLongEnoughCastsFromTheCacheAndItsFirstMoveTakesItBack()
         {

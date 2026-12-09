@@ -126,14 +126,18 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void EachTrunkLevelBringsAShelfOfItsOwn()
+        public void EachTrunkLevelDoublesTheShelves()
         {
+            Assert.AreEqual(new[] { 0, 1, 2, 4 }, Enumerable.Range(0, CarUpgrades.MaxLevelled + 1).Select(CarShelves.CountAt).ToArray(),
+                "no trunk: none, then 1, 2, 4");
             Assert.IsFalse(CarShelves.Fitted(0, 0), "no trunk: no shelves");
             Assert.IsTrue(CarShelves.Fitted(0, 1));
             Assert.IsFalse(CarShelves.Fitted(1, 1), "level 1: the low shelf only");
-            Assert.IsTrue(CarShelves.Fitted(2, 3));
-            Assert.IsFalse(CarShelves.Fitted(3, 3));
-            Assert.AreEqual(CarUpgrades.MaxLevelled, CarShelves.Count);
+            Assert.IsTrue(CarShelves.Fitted(1, 2));
+            Assert.IsFalse(CarShelves.Fitted(2, 2));
+            Assert.IsTrue(CarShelves.Fitted(3, 3));
+            Assert.IsFalse(CarShelves.Fitted(4, 3));
+            Assert.AreEqual(CarShelves.CountAt(CarUpgrades.MaxLevelled), CarShelves.Count);
             // the grid fits the board it lies on (1.36 x 0.27 m, the things in their own size)
             Assert.LessOrEqual(CarShelves.GridSize.x, 1.36f);
             Assert.LessOrEqual(CarShelves.GridSize.y, 0.27f - 0.018f, "clear of the lip");

@@ -292,13 +292,17 @@ def maniac():
     acc.append(s.rbox((.08, .1, .03), (0, -.33, 1.665), r=.01, seg=1, rot=(math.radians(12), 0, 0)))   # jaw plate
     eye.append(s.ball(.025, (0, -.372, 1.735), seg=12))
     # arms: long, hanging forward; a meat hook on the left, a three-claw clamp on the right
+    arm = {"BodyArmUpper": [], "AccentArmUpper": [], "BodyArmFore": [], "AccentArmFore": []}
     for sx in (-1, 1):
         sh, el, wr = V((sx * .26, -.16, 1.56)), V((sx * .32, -.1, 1.14)), V((sx * .29, -.24, .78))
         acc.append(s.ball(.07, tuple(sh), seg=14))
-        body += L.chain([sh, el], [.05, .04], seg=12, overlap=.02)
-        acc.append(s.ball(.05, tuple(el), seg=12))
-        body += L.chain([el, wr], [.045, .035], seg=12, overlap=.02)
-        acc.append(s.rcyl(.045, .07, tuple(wr), seg=12, r=.01))                                  # wrist collar
+        # (the clamp's arm is parts of its own, a link each: it reaches for the ankle of a body the maniac drags —
+        # RobotAnimator.DragArm; the style's maniac has the clamp on the other side, and the prefab's joints are the style's)
+        up_b, up_a, fore_b, fore_a = (body, acc, body, acc) if sx < 0 else (arm["BodyArmUpper"], arm["AccentArmUpper"], arm["BodyArmFore"], arm["AccentArmFore"])
+        up_b += L.chain([sh, el], [.05, .04], seg=12, overlap=.02)
+        up_a.append(s.ball(.05, tuple(el), seg=12))
+        fore_b += L.chain([el, wr], [.045, .035], seg=12, overlap=.02)
+        fore_a.append(s.rcyl(.045, .07, tuple(wr), seg=12, r=.01))                                # wrist collar
         if sx < 0:      # meat hook
             stem_end = wr + V((0, -.02, -.16))
             acc += L.chain([wr, stem_end], [.02, .018], seg=8)
@@ -307,11 +311,11 @@ def maniac():
             acc.append(cord(spline(hook, 4), .024, sides=8, radii=[1, 1, 1, .95, .85, .7, .6, .5, .45, .35, .3, .25, .2, .15, .1, .08, .05][:17]))
         else:           # clamp: a palm block and three curved claws
             palm = wr + V((0, -.03, -.08))
-            acc.append(s.rbox((.08, .1, .1), tuple(palm), r=.025, seg=2))
+            fore_a.append(s.rbox((.08, .1, .1), tuple(palm), r=.025, seg=2))
             for k, a in enumerate((-50, 70, 190)):
                 d = V((math.cos(math.radians(a)) * .5, math.sin(math.radians(a)) * .5 - .2, -1)).normalized()
                 b = palm + V((math.cos(math.radians(a)) * .03, math.sin(math.radians(a)) * .03 - .01, -.04))
-                acc += L.claw(b, b + d * .22, .016, bend=tuple(-V((d.x, d.y, 0)) * .05), seg=8)
+                fore_a += L.claw(b, b + d * .22, .016, bend=tuple(-V((d.x, d.y, 0)) * .05), seg=8)
     # the cradle across the back: U ribs, rails along x, a torn tarpaulin lining, struts down to the shoulders
     cy, cz, cr, half = .15, 1.8, .16, .26
     for x in (-half, -half / 2, 0, half / 2, half):
@@ -350,6 +354,7 @@ def maniac():
     body.append(rag(True, 1))
     body.append(rag(False, 2))
     objs = [s.part("Body", body), s.part("Accent", acc), s.part("Eye", eye)]
+    objs += [s.part(role, bms) for role, bms in arm.items()]
     objs += maniac_leg(-1) + maniac_leg(1)
     return objs
 

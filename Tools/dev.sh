@@ -5,13 +5,32 @@
 #                                bridge answers on port 6400) they run there, no second Unity is started; BATCH=1: batchmode anyway
 #   Tools/dev.sh plans            pictures of floor plans: Logs/plans/plan_<seed>_<house>.png
 #   Tools/dev.sh assets           build missing assets (FORCE=1: regenerate everything from code)
-#   Tools/dev.sh player           build Windows player
-#   Tools/dev.sh run <scenario> [clients]   run the build with -autotest <scenario> (SEEDS=7,42,3: one window per seed, at once)
+#   Tools/dev.sh player           build a Windows player: BUILD=dev | release (the default; DEV=1 = dev) | devship | ship —
+#                                Development (cheats, Unity's dev console) or Release, each also as Shipping (data and content
+#                                compressed, fast LZ4). Folders: Builds/Windows, Builds/Release, Builds/DevelopmentShipping,
+#                                Builds/ReleaseShipping. The content is rebuilt only if its files changed (FULL=1: anyway)
+#   Tools/dev.sh run <scenario> [clients]   run the build with -autotest <scenario> (SEEDS=7,42,3: one window per seed, at once;
+#                                BUILD=release|devship|ship: that player instead of the development one)
 #   Tools/dev.sh cycle           ONE Unity launch: missing assets + EditMode tests + development player (scripts only when
 #                                only code changed). FILTER / FORCE / REBUILD as above; NOASSETS / NOTESTS / NOPLAYER / FULL = 1
+#   Tools/dev.sh quick           the model loop: a cycle without the tests (~5-8 min less). NOASSETS=1 too when only an FBX,
+#                                a texture or a material changed and no prefab is to be made anew from code (missing-only
+#                                assets would rebuild none of them); REBUILD=<Prefab> when one is. A slow disk dominates
+#                                every step: keep the checkout (Library, Builds) on an SSD
 set -u
-UNITY="${UNITY:-/d/Apps/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe}"
+U7C="/c/Program Files/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe"; U7D="/d/Apps/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe"  # (this machine or the colleague's)
+UNITY="${UNITY:-$([ -e "$U7C" ] && echo "$U7C" || echo "$U7D")}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# The folder under Builds of a build variant's player (BuildVariants.Folder), empty for a name it does not know.
+variant_dir() {
+  case "$(echo "$1" | tr 'A-Z' 'a-z' | tr -d '_ -')" in
+    dev|development) echo Windows ;;
+    release) echo Release ;;
+    devship|devshipping|developmentshipping) echo DevelopmentShipping ;;
+    ship|shipping|releaseship|releaseshipping) echo ReleaseShipping ;;
+    *) echo "" ;;
+  esac
+}
 P="$(cygpath -w "$ROOT" 2>/dev/null || echo "$ROOT")"
 LOGS="$ROOT/Logs"
 mkdir -p "$LOGS"
@@ -98,20 +117,27 @@ EOF
     grep -E "error CS|Exception|\[Builder\] (step|Humans)" "$LOGS/build_humans.log" | sort -u | head -30
     exit $code ;;
   player)
-    mkdir -p "$ROOT/Builds"; echo running > "$ROOT/Builds/last_cycle.txt"; rm -f "$LOGS/build_player.log"
-    [ -e "$LOGS/build_player.log" ] && { echo "Logs/build_player.log is held by another Unity (a stuck one? Tools/kill_stuck_unity.ps1)"; echo 1 > "$ROOT/Builds/last_cycle.txt"; exit 1; }
+    variant="${BUILD:-$([ "${DEV:-}" = 1 ] && echo dev || echo release)}"; vdir="$(variant_dir "$variant")"
+    [ -n "$vdir" ] || { echo "player: BUILD=$variant is not a build variant (dev, release, devship, ship)"; exit 1; }
+    export BUILD="$variant"
+    # (Builds/last_cycle.txt speaks of the development player in Builds/Windows: only its build touches it)
+    mark() { [ "$vdir" = Windows ] && echo "$1" > "$ROOT/Builds/last_cycle.txt"; true; }
+    mkdir -p "$ROOT/Builds"; mark running; rm -f "$LOGS/build_player.log"
+    [ -e "$LOGS/build_player.log" ] && { echo "Logs/build_player.log is held by another Unity (a stuck one? Tools/kill_stuck_unity.ps1)"; mark 1; exit 1; }
     unity_watched 'grep -aq "\[Builder\] Player build:" "$LOGS/build_player.log"' -batchmode -nographics -projectPath "$P" \
       -executeMethod Stealth.EditorTools.AssetBuilder.BuildPlayerBatch -logFile "$P/Logs/build_player.log"
     code=$?
     if [ "$code" -eq 99 ]; then grep -aq "\[Builder\] Player build: Succeeded" "$LOGS/build_player.log" && code=0 || code=1; fi
-    grep -E "error CS|\[Builder\] Player" "$LOGS/build_player.log" | sort -u | head -30
+    grep -E "error CS|\[Builder\] Player|\[Content\] (build|up to date|scripts)" "$LOGS/build_player.log" | sort -u | head -30
     if grep -q "Shader error in" "$LOGS/build_player.log" 2>/dev/null; then
       grep "Shader error in" "$LOGS/build_player.log" | sort -u
       echo "player: FAILED - a shader does not compile"
       code=1
     fi
-    echo "$code" > "$ROOT/Builds/last_cycle.txt"
+    mark "$code"
     exit $code ;;
+  quick)
+    NOTESTS=1 exec bash "$0" cycle ;;
   cycle)
     start=$(date +%s)
     # Builds/last_cycle.txt: whether the player in Builds/Windows is a good build of the code as it is — "running" while a
@@ -176,7 +202,10 @@ EOF
     # The player in Builds/Windows is whatever the last successful build left: after a failed cycle it is not what the
     # code is now (STALE=1 runs it anyway). And another running game shares the GPU and the window: its frame times
     # and pictures are not this run's (ALONGSIDE=1 runs next to it anyway).
-    if [ -z "${STALE:-}" ] && [ -f "$ROOT/Builds/last_cycle.txt" ] && [ "$(cat "$ROOT/Builds/last_cycle.txt")" != "0" ]; then
+    vdir="$(variant_dir "${BUILD:-dev}")"
+    [ -n "$vdir" ] || { echo "run: BUILD=$BUILD is not a build variant (dev, release, devship, ship)"; exit 1; }
+    [ -f "$ROOT/Builds/$vdir/USG.exe" ] || { echo "run: no player in Builds/$vdir (Tools/dev.sh player with BUILD=${BUILD:-dev})"; exit 1; }
+    if [ "$vdir" = Windows ] && [ -z "${STALE:-}" ] && [ -f "$ROOT/Builds/last_cycle.txt" ] && [ "$(cat "$ROOT/Builds/last_cycle.txt")" != "0" ]; then
       echo "run: the last cycle failed or is still running - the player is not a good build of the code (STALE=1 to run it anyway)"; exit 1
     fi
     if [ -z "${ALONGSIDE:-}" ] && tasklist 2>/dev/null | grep -qi "USG.exe"; then
@@ -184,7 +213,7 @@ EOF
     fi
     if [ -n "${SEEDS:-}" ] && [ "$clients" -eq 0 ]; then
       # one quiet window per seed, all at once: shots in Builds/shots/<scenario>_<seed>, logs in Builds/host_<seed>.log
-      exe="$ROOT/Builds/Windows/USG.exe"
+      exe="$ROOT/Builds/$vdir/USG.exe"
       pids=()
       port=7790
       for seed in ${SEEDS//,/ }; do
@@ -203,7 +232,7 @@ EOF
     fi
     shots="$P/Builds/shots/$scenario"
     rm -rf "$ROOT/Builds/shots/$scenario"; mkdir -p "$ROOT/Builds/shots/$scenario"
-    exe="$ROOT/Builds/Windows/USG.exe"
+    exe="$ROOT/Builds/$vdir/USG.exe"
     rm -f "$ROOT"/Builds/client*.log
     linger=""; [ "$clients" -gt 0 ] && linger="-autotest-linger"
     cscenario="client"; [ "$scenario" != "full" ] && cscenario="$scenario"
@@ -211,7 +240,7 @@ EOF
     launch=(python "$ROOT/Tools/launch_quiet.py" "$exe")
     [ -n "${FRONT:-}" ] && launch=("$exe")
     extra=(); [ -n "${SOUND:-}" ] && extra+=(-autotest-sound); [ -n "${FRONT:-}" ] && extra+=(-autotest-front)
-    "${launch[@]}" $([ -z "${STEAM:-}" ] && echo -nosteam) -host-local "${extra[@]}" -autotest "$scenario" $linger ${SEED:+-seed $SEED} ${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${HOSTILE:+-hostile} ${KINDS:+-kinds $KINDS} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SHAPESKIP:+-shapeskip $SHAPESKIP} ${NOSTREAM:+-nostream} ${POINTLAMPS:+-pointlamps} ${NOPROXIES:+-noshadowproxies} ${NOSHADOWCACHE:+-noshadowcache} ${MERGEZTEST:+-mergeztest $MERGEZTEST} ${SOFTSHADOWS:+-softshadows $SOFTSHADOWS} ${GFXAPI:+-force-$GFXAPI} ${DEPTHPRIMING:+-depthpriming $DEPTHPRIMING} -shotdir "$shots" -screen-width ${RESW:-1280} -screen-height ${RESH:-720} -screen-fullscreen ${FULLSCREEN:-0} -logFile "$P/Builds/host.log" &
+    "${launch[@]}" $([ -z "${STEAM:-}" ] && echo -nosteam) -host-local "${extra[@]}" -autotest "$scenario" $linger ${SEED:+-seed $SEED} ${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${HOSTILE:+-hostile} ${KINDS:+-kinds $KINDS} ${HOUSEKIND:+-housekind $HOUSEKIND} ${HOUSES:+-houses $HOUSES} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SHAPESKIP:+-shapeskip $SHAPESKIP} ${NOSTREAM:+-nostream} ${POINTLAMPS:+-pointlamps} ${NOPROXIES:+-noshadowproxies} ${NOSHADOWCACHE:+-noshadowcache} ${MERGEZTEST:+-mergeztest $MERGEZTEST} ${SOFTSHADOWS:+-softshadows $SOFTSHADOWS} ${GFXAPI:+-force-$GFXAPI} ${DEPTHPRIMING:+-depthpriming $DEPTHPRIMING} -shotdir "$shots" -screen-width ${RESW:-1280} -screen-height ${RESH:-720} -screen-fullscreen ${FULLSCREEN:-0} -logFile "$P/Builds/host.log" &
     pids=($!)
     for i in $(seq 1 "$clients"); do
       sleep 5
@@ -224,5 +253,5 @@ EOF
     grep -h -E "AUTOTEST" "${logs[@]}" | grep -v screenshot
     grep -h -i -E "exception|error" "${logs[@]}" | grep -v -i -E "memorysetup|d3d12|licens" | sort | uniq -c | head -20
     ls "$ROOT/Builds/shots/$scenario" ;;
-  *) echo "usage: $0 cycle|tests|assets|player|run <scenario> [clients]"; exit 1 ;;
+  *) echo "usage: $0 cycle|quick|tests|assets|player|run <scenario> [clients]"; exit 1 ;;
 esac

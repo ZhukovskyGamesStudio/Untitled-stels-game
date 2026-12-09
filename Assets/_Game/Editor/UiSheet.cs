@@ -81,6 +81,8 @@ namespace Stealth.EditorTools
             Shot("menu_main", null, MenuMain);
             Shot("menu_pause", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuPause);
             Shot("menu_settings", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuSettings);
+            foreach (var tab in Stealth.Player.SettingsRules.Tabs)
+                Shot("menu_settings_" + tab.ToString().ToLowerInvariant(), "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", () => MenuSettingsPage(tab));
             Shot("menu_look", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuLook);
             Shot("cheats", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", Cheats);
             WorldShot();
@@ -608,9 +610,6 @@ namespace Stealth.EditorTools
             On(menu.MainPage, false);
             On(menu.PausePage);
             menu.Role.text = "Хост · 3 игрока";
-            On(menu.KeysPanel);
-            try { Call(menu.KeysPanel, "Build"); } catch (Exception e) { Debug.LogWarning("[UiSheet] controls: " + e.Message); }
-            menu.KeysPanel.Hint.text = "Нажмите на клавишу, чтобы переназначить";
             return new List<GameObject> { go };
         }
 
@@ -634,6 +633,7 @@ namespace Stealth.EditorTools
             return new List<GameObject> { go };
         }
 
+        /// <summary>The settings' menu of pages.</summary>
         static List<GameObject> MenuSettings()
         {
             var go = Make("Menu");
@@ -641,6 +641,20 @@ namespace Stealth.EditorTools
             On(go.GetComponentInChildren<StudioSplash>(true), false);
             On(menu.MainPage, false);
             On(menu.SettingsPage);
+            On(menu.SettingsMenu);
+            return new List<GameObject> { go };
+        }
+
+        /// <summary>One page of the settings, with sample values.</summary>
+        static List<GameObject> MenuSettingsPage(Stealth.Player.SettingsTab tab)
+        {
+            var go = Make("Menu");
+            var menu = go.GetComponent<GameMenu>();
+            On(go.GetComponentInChildren<StudioSplash>(true), false);
+            On(menu.MainPage, false);
+            On(menu.SettingsPage);
+            On(menu.SettingsMenu, false);
+            On(menu.TabPages[System.Array.IndexOf(Stealth.Player.SettingsRules.Tabs, tab)]);
             menu.SensitivityLabel.text = "Чувствительность мыши: 0.12";
             menu.FovLabel.text = "Поле зрения: 80°";
             menu.VolumeLabel.text = "Громкость: 80%";
@@ -659,6 +673,15 @@ namespace Stealth.EditorTools
             menu.MicLevel.value = 0.55f;
             menu.VoiceVolumeLabel.text = "Громкость голосов: 100%";
             menu.VoiceVolume.value = 1f;
+            menu.SmoothingLabel.text = "Сглаживание: TAA";
+            menu.TextureSizeLabel.text = "Размер текстур: половина (1K)";
+            menu.LightBudgetLabel.text = "Тени ламп: много";
+            menu.LightReachLabel.text = "Дальность света: без ограничения";
+            if (tab == Stealth.Player.SettingsTab.Controls)
+            {
+                try { Call(menu.KeysPanel, "Build"); } catch (Exception e) { Debug.LogWarning("[UiSheet] controls: " + e.Message); }
+                menu.KeysPanel.Hint.text = "Нажмите на клавишу, чтобы переназначить";
+            }
             return new List<GameObject> { go };
         }
 

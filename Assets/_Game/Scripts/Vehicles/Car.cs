@@ -52,6 +52,8 @@ namespace Stealth.Vehicles
         public CargoPiece CargoPrefab;
         public ItemVisuals Visuals;
         public Transform CargoRoot;
+        [Tooltip("The bed's grid on its floor, shown while a thing is dragged near the car (BedBoard).")]
+        public BedBoard Board;
         [Tooltip("The solid hull: what stops at walls.")]
         public BoxCollider Hull;
         [Tooltip("The solid chassis: pushed out of walls it ended up in (Physics.ComputePenetration).")]
@@ -256,7 +258,6 @@ namespace Stealth.Vehicles
             if (gm == null || CargoPrefab == null || Bed == null || gm.Cargo.Version == m_CargoShown) return;
             m_CargoShown = gm.Cargo.Version;
             var items = gm.Cargo.Items;
-            var heights = gm.Cargo.Heights();
             while (m_Pieces.Count < items.Count) m_Pieces.Add(Instantiate(CargoPrefab, CargoRoot != null ? CargoRoot : Bed));
             for (int i = 0; i < m_Pieces.Count; i++)
             {
@@ -265,9 +266,10 @@ namespace Stealth.Vehicles
                 if (!on) continue;
                 var e = items[i];
                 var piece = m_Pieces[i];
+                var (position, rotation, scale) = Cargo.Place(e); // (mirrored as on the grid: a thing can be mirrored there)
+                piece.transform.SetPositionAndRotation(Bed.TransformPoint(position), Bed.rotation * rotation);
+                piece.transform.localScale = scale;
                 piece.Show(i, e, Visuals);
-                piece.transform.SetPositionAndRotation(Bed.TransformPoint(new Vector3(e.X / 100f, heights[i] / 100f, e.Z / 100f)),
-                    Bed.rotation * Quaternion.Euler(0f, e.Yaw, 0f));
             }
         }
 

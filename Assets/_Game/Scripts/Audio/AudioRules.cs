@@ -12,6 +12,12 @@ namespace Stealth.Audio
     /// <summary>What a detector's change of alertness sounds like.</summary>
     public enum AlertCue : byte { None, Suspicious, Alert, Lost }
 
+    /// <summary>
+    /// How a robot's step sounds, by its size, weight and threat: the guard its own; the red ones heavy; the seismic a
+    /// floor-shaking stomp; the green and the small ones light; the spider a claw's tick; the rest the common robot step.
+    /// </summary>
+    public enum RobotStepSound : byte { Walker, Guard, Heavy, Stomp, Light, Spider }
+
     /// <summary>Decisions of the sound director (pure, unit tested).</summary>
     public static class AudioRules
     {
@@ -34,6 +40,30 @@ namespace Stealth.Audio
         /// <summary>Menu music outside a game; in a game — exploring, or the chase track while in danger and a bit after.</summary>
         public static MusicTrack ChooseMusic(bool inGame, float secondsSinceDanger, float chaseHold, bool levelMusic = true) =>
             !inGame ? MusicTrack.Menu : !levelMusic ? MusicTrack.None : secondsSinceDanger <= chaseHold ? MusicTrack.Chase : MusicTrack.Explore;
+
+        /// <summary>The step a robot of this kind makes (play of P47: every walking robot sounded the same).</summary>
+        public static RobotStepSound StepOf(Stealth.Level.RobotKind kind) => kind switch
+        {
+            Stealth.Level.RobotKind.Guard => RobotStepSound.Guard,
+            Stealth.Level.RobotKind.Gunner or Stealth.Level.RobotKind.Maniac or Stealth.Level.RobotKind.Driller
+                or Stealth.Level.RobotKind.Exterminator or Stealth.Level.RobotKind.Banshee => RobotStepSound.Heavy,
+            Stealth.Level.RobotKind.Thumper => RobotStepSound.Stomp,
+            Stealth.Level.RobotKind.Spider => RobotStepSound.Spider,
+            Stealth.Level.RobotKind.Repairman or Stealth.Level.RobotKind.Mimic or Stealth.Level.RobotKind.Worker or Stealth.Level.RobotKind.Warden
+                or Stealth.Level.RobotKind.Smoker or Stealth.Level.RobotKind.Polluter => RobotStepSound.Light,
+            _ => RobotStepSound.Walker,
+        };
+
+        /// <summary>How loud a robot's step is played: the heavier and the more dangerous, the louder.</summary>
+        public static float StepVolume(RobotStepSound step) => step switch
+        {
+            RobotStepSound.Stomp => 0.85f,
+            RobotStepSound.Heavy => 0.75f,
+            RobotStepSound.Guard => 0.6f,
+            RobotStepSound.Light => 0.42f,
+            RobotStepSound.Spider => 0.35f,
+            _ => 0.6f,
+        };
 
         /// <summary>Rungs of a ladder are this far apart, metres: robots hear a noise on each (people hear the climber's own feet and hands: ClimbRules.Contacts).</summary>
         public const float RungSpacing = 0.3f;

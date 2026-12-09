@@ -87,7 +87,7 @@ namespace Stealth.Game
 
         /// <summary>
         /// Server: a player put a cassette from their backpack into the radio (the radio fitted, at the car): it plays; the
-        /// one that was in comes out into their backpack (into the car's bed if it is full).
+        /// one that was in comes out into their backpack (into the car's bed if it is full, behind the tailgate if both are).
         /// </summary>
         public void InsertCassetteServer(PlayerController player, int index)
         {
@@ -97,7 +97,12 @@ namespace Stealth.Game
             int was = Cassette;
             Cassette = song;
             if (was >= 0 && !inv.GiveServer(ItemCatalog.Cassette, (byte)was))
-                DropOnCarServer(ItemCatalog.Cassette, (byte)was, Car.Active.Bed != null ? Car.Active.Bed.position + Car.Active.Bed.forward * 0.5f : Car.Active.transform.position, 0f);
+            {
+                var bed = Car.Active.Bed;
+                if (bed == null || !DropOnCarServer(ItemCatalog.Cassette, (byte)was, bed.position + bed.forward * 0.5f))
+                    SpawnItemServer(ItemCatalog.Cassette, (byte)was,
+                        bed != null ? bed.position - bed.forward * 0.6f + Vector3.up * 0.3f : player.transform.position + Vector3.up * 0.3f, 0f);
+            }
             Banner(Loc.Pack("banner.cassette", player.Nick, "@" + ItemCatalog.CassetteKey(song)));
         }
 

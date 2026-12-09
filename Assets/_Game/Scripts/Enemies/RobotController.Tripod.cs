@@ -8,8 +8,8 @@ namespace Stealth.Enemies
     /// A robot that is a tripod (the listener; server). The navmesh agent only finds its way: the body is moved by the
     /// tripod's own walk (<see cref="TripodWalk"/>) — it plants the foot nearest to where it goes, draws its legs together
     /// onto it, turns about it and spreads them again — and its planted foot is replicated (<see cref="Detector.Anchor"/>)
-    /// so that every peer poses the legs (<see cref="TripodRig"/>). Its strike is a swing of the microphone that lands a
-    /// moment after it starts (<see cref="RobotTraits.StrikeTime"/>).
+    /// so that every peer poses the legs (<see cref="TripodRig"/>). Its strike is a swing of the microphone: the windup
+    /// of its attack (<see cref="RobotTraits.Windup"/>, <see cref="TelegraphRules"/>).
     /// </summary>
     public partial class RobotController
     {
@@ -17,8 +17,6 @@ namespace Stealth.Enemies
         public TripodRig Tripod;
 
         TripodWalk m_Walk;
-        IIntruder m_StrikeTarget;
-        float m_StrikeAt = float.PositiveInfinity;
 
         /// <summary>Server, on spawn: the walk starts standing where the robot was put; the agent no longer moves the body.</summary>
         void BeginTripodServer()
@@ -58,32 +56,5 @@ namespace Stealth.Enemies
             m_Agent.nextPosition = transform.position;
             SetAnchor(m_Walk.Pivot);
         }
-
-        /// <summary>Server: the swing starts on every peer; the hit lands when the boom comes down — if the target is still there to be hit.</summary>
-        void BeginStrikeServer(IIntruder target)
-        {
-            m_StrikeTarget = target;
-            m_StrikeAt = Time.time + Traits.StrikeTime * TripodGait.StrikeHit;
-            Pulse(PulseStrike);
-        }
-
-        /// <summary>Server, every frame: a swing in the air lands (or misses: out of reach by then, behind a wall, or the robot no longer hears anyone).</summary>
-        void UpdateStrikeServer(float now)
-        {
-            if (now < m_StrikeAt) return;
-            var target = m_StrikeTarget;
-            m_StrikeTarget = null;
-            m_StrikeAt = float.PositiveInfinity;
-            if (target == null || target.IsDown || IsHacked || !m_Brain.Hears(now)) return;
-            var flat = target.Position - transform.position;
-            flat.y = 0f;
-            if (flat.magnitude > Traits.AttackRange + StrikeSlack) return;
-            if (Perception.WallBetween(Feet + Vector3.up * 1.1f, Perception.AimPoint(target, 0.6f))) return;
-            target.HitServer(transform.position, Cause);
-            if (Traits.CarriesPlayers && target is PlayerController player && player.CanBeCarried) FetchServer(player);
-        }
-
-        /// <summary>A player who stepped back this far past its reach while the boom was in the air is missed, metres.</summary>
-        const float StrikeSlack = 0.35f;
     }
 }

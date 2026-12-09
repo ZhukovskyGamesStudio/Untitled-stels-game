@@ -36,9 +36,11 @@ namespace Stealth.Game
             m_Scenarios["threshold"] = ThresholdScenario;
             m_Scenarios["cacheredraw"] = CacheRedrawScenario;
             m_Scenarios["props"] = PropsScenario;
+            m_Scenarios["gpu"] = GpuScenario;
             m_Scenarios["texmem"] = TexMemScenario;
             m_Scenarios["content"] = ContentScenario;
             m_Scenarios["houses"] = HousesScenario;
+            m_Scenarios["kindrooms"] = KindRoomsScenario;
             m_Scenarios["outside"] = OutsideScenario;
             m_Scenarios["lasers"] = LasersScenario;
             m_Scenarios["radio"] = RadioScenario;

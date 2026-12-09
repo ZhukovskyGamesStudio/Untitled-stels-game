@@ -236,6 +236,10 @@ namespace Stealth.Tests
             CollectionAssert.DoesNotContain(hints.Select(h => h.Key), Controls.Get(GameAction.Hands), "the cursor is out already");
             c.NearTrade = false;
             CollectionAssert.DoesNotContain(Hints(c).Select(h => h.Key), Controls.Get(GameAction.StashAll), "away from Linus");
+            c.AtCar = true; // at the car: G puts it all onto its bed
+            CollectionAssert.Contains(Hints(c).Select(h => h.Key), Controls.Get(GameAction.StashAll), "at the car");
+            c.CarriedItems = 0;
+            CollectionAssert.DoesNotContain(Hints(c).Select(h => h.Key), Controls.Get(GameAction.StashAll), "nothing to put in the bed");
         }
 
         [Test]
@@ -244,11 +248,22 @@ namespace Stealth.Tests
             var c = Idle;
             c.Driving = true;
             var hints = Hints(c);
-            CollectionAssert.AreEquivalent(new[] { Controls.Get(GameAction.Horn), Controls.Get(GameAction.Interact) }, hints.Select(h => h.Key));
+            CollectionAssert.AreEquivalent(new[] { Controls.Get(GameAction.Horn) }, hints.Select(h => h.Key), "a front seat gets out through its door: no E until one looks at it");
             CollectionAssert.DoesNotContain(hints.Select(h => h.Key), Controls.Get(GameAction.Forward), "no WASD — that is obvious");
+            Assert.AreEqual(ReticleIcon.Dot, ReticleRules.Choose(c).Icon);
+            // looking at the door: its icon on the crosshair and E in the stack
+            c.HasUse = true;
+            c.UseKind = Stealth.Level.UseKind.CarSeat;
+            c.UseText = "out";
+            c.UseAvailable = true;
+            CollectionAssert.AreEquivalent(new[] { Controls.Get(GameAction.Horn), Controls.Get(GameAction.Interact) }, Hints(c).Select(h => h.Key));
+            Assert.AreEqual(ReticleIcon.Seat, ReticleRules.Choose(c).Icon, "the door shows what E does");
+            c.HasUse = false;
             c.Driving = false;
             c.Passenger = true;
-            Assert.AreEqual(1, Hints(c).Count, "a passenger only gets out");
+            Assert.AreEqual(0, Hints(c).Count, "a front passenger: nothing until the door");
+            c.BedSeat = true;
+            Assert.AreEqual(1, Hints(c).Count, "on the bed E gets out anywhere");
         }
 
         [Test]

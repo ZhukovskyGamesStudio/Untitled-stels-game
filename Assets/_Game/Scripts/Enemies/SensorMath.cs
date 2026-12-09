@@ -107,5 +107,39 @@ namespace Stealth.Enemies
         public static float MotionRate(float detectionRate, float playerSpeed, float distance, float range, float exposure,
             VibrationSettings s = null, VisionSettings v = null) =>
             detectionRate * SpeedFactor(playerSpeed, s) * Mathf.Lerp(0.5f, 1.5f, 1f - Mathf.Clamp01(distance / range)) * ExposureFactor(exposure, v);
+
+        /// <summary>
+        /// Whether the line from the eye to a point goes through one of these walls (pure): the point lies behind the wall's
+        /// face and the line crosses the face within the wall's own extent — a doorway further along the same line, past the
+        /// wall's end, still lets the eye through.
+        /// </summary>
+        public static bool BehindAny(Vector3 eye, Vector3 point, System.Collections.Generic.IReadOnlyList<MountWall> walls)
+        {
+            if (walls == null) return false;
+            for (int i = 0; i < walls.Count; i++)
+            {
+                var w = walls[i];
+                float d = w.Face.GetDistanceToPoint(point), e = w.Face.GetDistanceToPoint(eye);
+                if (d >= -0.05f || e <= d) continue;
+                var c = eye + (point - eye) * (Mathf.Max(0f, e) / (e - d));
+                const float slack = 0.15f;
+                if (c.x >= w.Extent.min.x - slack && c.x <= w.Extent.max.x + slack && c.z >= w.Extent.min.z - slack && c.z <= w.Extent.max.z + slack)
+                    return true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>A wall a device hangs by: its face (normal into the device's room) and the box it fills (<see cref="SensorMath.BehindAny"/>).</summary>
+    public readonly struct MountWall
+    {
+        public readonly Plane Face;
+        public readonly Bounds Extent;
+
+        public MountWall(Plane face, Bounds extent)
+        {
+            Face = face;
+            Extent = extent;
+        }
     }
 }

@@ -61,7 +61,7 @@ namespace Stealth.Game
         /// own layers, seen only in view.
         /// </summary>
         public static int XrayOf(BotMode mode, bool inDuct) =>
-            mode == BotMode.Coming ? StorageBotAnimator.CalledLayer : inDuct ? StorageBotAnimator.XrayLayer : -1;
+            mode is BotMode.Coming or BotMode.ToGrate or BotMode.Hiding or BotMode.ToExit ? StorageBotAnimator.CalledLayer : inDuct ? StorageBotAnimator.XrayLayer : -1;
 
         /// <summary>
         /// Where it stands and where it is going are one room (or both the basement it arrived in): it walks over. A point
@@ -139,10 +139,8 @@ namespace Stealth.Game
 
         /// <summary>Crawling through the ducts, metres a second; climbing through a grate, the same.</summary>
         public const float DuctSpeed = 1.8f;
-        /// <summary>Seen in a room by a robot or a camera for this long, the alarm goes off, seconds.</summary>
-        public const float SeenFor = 1.2f;
-        /// <summary>A watcher sees it this far (and within half this angle of where it looks), metres / degrees.</summary>
-        public const float SeenAt = 11f, SeenAngle = 110f;
+        /// <summary>The car slower than this (m/s) stands still: he hops out of the trunk or back in only then.</summary>
+        public const float StillCar = 0.3f;
 
         /// <summary>The duct's floor over a storey: where it crawls.</summary>
         public static float DuctFloor(int floor) => LevelLayout.FloorY(floor) + LevelMetrics.WallHeight + LevelMetrics.CeilingBoard + 0.02f;
@@ -321,8 +319,8 @@ namespace Stealth.Game
         /// <summary>A player may call it now (it is in the house, not on its way out).</summary>
         public static bool CanCall(BotMode mode) => mode is not (BotMode.ToExit or BotMode.Gone);
 
-        /// <summary>It may be sent to the exit: the team has seen the exit room, and it is not on its way already.</summary>
-        public static bool CanSendToExit(BotMode mode, bool exitSeen) => exitSeen && CanCall(mode) && mode != BotMode.ToGrate;
+        /// <summary>It may be sent back to the car's trunk (N): out of it, and not on its way there already.</summary>
+        public static bool CanSendHome(BotMode mode, bool inTrunk) => !inTrunk && CanCall(mode) && mode is not (BotMode.ToGrate or BotMode.Hiding);
 
         /// <summary>The grate of a storey's ducts nearest a point (flat distance), or null.</summary>
         public static DuctGrate? NearestGrate(VentNet net, Vector3 p, System.Func<int, bool> open = null)
@@ -375,16 +373,6 @@ namespace Stealth.Game
             if (alarm) return false;
             foreach (int w in watchers) if (w == room) return false;
             return true;
-        }
-
-        /// <summary>A watcher sees it: close enough, within its view's angle, nothing between (pure: the caller casts the ray).</summary>
-        public static bool Sees(Vector3 eye, Vector3 forward, Vector3 bot, bool clear)
-        {
-            var to = bot - eye;
-            if (to.magnitude > SeenAt || !clear) return false;
-            forward.y = 0f;
-            to.y = 0f;
-            return forward.sqrMagnitude < 1e-4f || Vector3.Angle(forward, to) <= SeenAngle / 2f;
         }
 
         /// <summary>One step along a route: where it is now after moving <paramref name="step"/> metres (index: the point it heads to).</summary>

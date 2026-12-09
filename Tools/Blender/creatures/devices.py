@@ -8,6 +8,7 @@ from mathutils import Euler, Vector
 
 import shapes as s
 from common import Parts, V, lerp, ring_points  # noqa: F401
+from designs import camera
 from lang import align  # noqa: F401
 
 
@@ -94,7 +95,7 @@ ROTORS = [(.42, .42), (-.42, .42), (.42, -.42), (-.42, -.42)]
 def drone(L):
     """A jellyfish, 0.95 m across: a tall domed bell with a scalloped rim, glowing crown and rim ocelli, four little
     bells cupping the rotors on arms, a few thick oral arms and tentacles trailing under it, a camera eye under the
-    front. Contract: rotors at (+-.42, +-.42, .065), span .34; bell within z -0.1..0.12; eye near (0, -0.25, -0.1)."""
+    front. Contract: rotors at (+-.42, +-.42, .065), span .34; bell within z -0.1..0.12; camera at (0, -0.36, -0.1)."""
     P = Parts()
     P.add("Body", L.lathe([(0, -.08), (.27, -.08), (.33, -.06), (.345, -.03), (.33, .02), (.28, .07), (.19, .105), (.09, .12),
                            (0, .12)], seg=24))                                                               # bell
@@ -123,8 +124,8 @@ def drone(L):
         c, sn = math.cos(a), math.sin(a)
         P.add("Body", L.tentacle([(c * .29, sn * .29, -.08), (c * .31, sn * .31, -.18), (c * .27, sn * .27, -.28)], .022, .008,
                                  res=1, per=3))
-    P.add("Accent", L.tentacle([(0, -.16, -.07), (0, -.21, -.09)], .035, .03, res=2, per=2))
-    acc, glow = L.eye(.05, (0, -.25, -.1), depth=.06)
+    P.add("Accent", L.tentacle([(0, -.16, -.07), (0, -.3, -.09)], .04, .035, res=2, per=2))                   # camera neck
+    acc, glow = camera(L, (0, -.359, -.1), pitch=35)                    # its camera out past the rim, looking down ahead
     P.add("Accent", acc)
     P.add("Eye", glow)
     return P

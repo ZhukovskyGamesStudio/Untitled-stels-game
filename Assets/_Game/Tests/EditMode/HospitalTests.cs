@@ -154,6 +154,90 @@ namespace Stealth.Tests
         }
 
         /// <summary>
+        /// Most hospitals keep a morgue on the ground floor, away from the entrance: one door, its bank of body fridges
+        /// against a wall and the autopsy table in the middle.
+        /// </summary>
+        [Test]
+        public void TheMorgueIsDownstairsWithItsFridgesAndTable()
+        {
+            int houses = 0, morgues = 0, fridges = 0, tables = 0, big = 0, ownPieces = 0;
+            var layouts = new HashSet<MorgueLayout>();
+            var seen = new System.Text.StringBuilder();
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4))
+            {
+                houses++;
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                IEnumerable<PropKind> In(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind);
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Morgue))
+                {
+                    morgues++;
+                    Assert.AreEqual(0, r.Floor, $"{name}: the morgue is on the ground floor");
+                    Assert.AreNotEqual(l.ExitRoom, r.Id, $"{name}: not the way out");
+                    var kinds = In(r).ToList();
+                    var layout = Furnisher.MorgueLayoutOf(l.Seed, r.Id);
+                    layouts.Add(layout);
+                    if (r.Area >= 40f) big++;
+                    if (kinds.Any(k => k is PropKind.MorgueCooler or PropKind.MorgueCoolerSmall)) fridges++;
+                    if (kinds.Any(k => k is PropKind.AutopsyTable or PropKind.AutopsyTableCovered)) tables++;
+                    // what makes each kind of morgue itself: the suite's tables, the cold room's trolleys, the old morgue's table
+                    if (layout == MorgueLayout.Suite ? kinds.Count(k => k is PropKind.AutopsyTable or PropKind.AutopsyTableCovered) >= 2
+                        : layout == MorgueLayout.Cold ? kinds.Count(k => k is PropKind.BodyTrolley or PropKind.BodyTrolleySheet or PropKind.BodyTrolleyEmpty) >= 2
+                        : kinds.Any(k => k is PropKind.AutopsyTable or PropKind.AutopsyTableCovered)) ownPieces++;
+                    seen.AppendLine($"{name}: morgue {r.Area:0} m² {layout}: {string.Join(", ", kinds.GroupBy(k => k).Select(g => $"{g.Key} x{g.Count()}"))}");
+                }
+                Assert.LessOrEqual(l.Rooms.Count(r => r.Type == RoomType.Morgue), 1, $"{name}: one morgue");
+            }
+            Assert.GreaterOrEqual(morgues, houses * 0.7f, $"hospitals with a morgue: {morgues} of {houses}");
+            Assert.GreaterOrEqual(big, morgues * 0.6f, $"morgues of 40 m² and more: {big} of {morgues}");
+            Assert.GreaterOrEqual(fridges, morgues * 0.8f, $"morgues with their fridges: {fridges} of {morgues}");
+            Assert.GreaterOrEqual(tables, morgues * 0.5f, $"morgues with an autopsy table: {tables} of {morgues}");
+            Assert.GreaterOrEqual(ownPieces, morgues * 0.6f, $"morgues with what makes their kind: {ownPieces} of {morgues}\n{seen}");
+            Assert.AreEqual(3, layouts.Count, $"the suite, the cold room and the old morgue all come up\n{seen}");
+        }
+
+        /// <summary>
+        /// A hospital's lab is one of three, by the seed: the analysis lab (its floor analysers), the chemistry lab (the
+        /// fume hood and walls of reagent bottles and vials), the culture lab (the biosafety cabinet, sample freezers) —
+        /// and most labs are big enough for their island.
+        /// </summary>
+        [Test]
+        public void TheLabsComeInThreeKinds()
+        {
+            int labs = 0, ownPieces = 0, islands = 0, big = 0, rows = 0;
+            var layouts = new HashSet<LabLayout>();
+            var seen = new System.Text.StringBuilder();
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4))
+            {
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                IEnumerable<PropKind> In(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind);
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Lab))
+                {
+                    labs++;
+                    var kinds = In(r).ToList();
+                    var layout = Furnisher.LabLayoutOf(l.Seed, r.Id);
+                    layouts.Add(layout);
+                    if (r.Area >= 30f) big++;
+                    if (layout switch
+                        {
+                            LabLayout.Analysis => kinds.Contains(PropKind.BloodAnalyser),
+                            LabLayout.Chemistry => kinds.Contains(PropKind.FumeHood) && kinds.Contains(PropKind.ReagentShelf),
+                            _ => kinds.Contains(PropKind.BiosafetyCabinet),
+                        }) ownPieces++;
+                    if (kinds.Contains(PropKind.LabIsland) || kinds.Count(k => k == PropKind.ClinicBench) >= 2) islands++;
+                    if (kinds.Count(k => k == PropKind.LabIsland) >= 2) rows++;
+                    seen.AppendLine($"{name}: lab {r.Area:0} m² {layout}: {string.Join(", ", kinds.GroupBy(k => k).Select(g => $"{g.Key} x{g.Count()}"))}");
+                }
+            }
+            Assert.Greater(labs, 0, "no lab in the hospitals");
+            Assert.GreaterOrEqual(ownPieces, labs * 0.75f, $"labs with what makes their kind: {ownPieces} of {labs}\n{seen}");
+            Assert.GreaterOrEqual(islands, labs * 0.5f, $"labs with their island or benches: {islands} of {labs}\n{seen}");
+            // what a lab is known by (2026-12-08 references): a row of bench modules under their shelves, or two rows
+            Assert.GreaterOrEqual(rows, labs * 0.5f, $"labs with a row of lab benches (two modules or more): {rows} of {labs}\n{seen}");
+            Assert.GreaterOrEqual(big, labs * 0.5f, $"labs of 30 m² and more: {big} of {labs}\n{seen}");
+            Assert.AreEqual(3, layouts.Count, $"the analysis, chemistry and culture labs all come up\n{seen}");
+        }
+
+        /// <summary>
         /// A hospital shares the office's room types but not its rooms: the lab is a clinical one (no electronics bench, no
         /// robot, no kitchen fridge), one a floor; no meeting rooms; its offices are consulting rooms, the records and
         /// on-call rooms — not one desk room repeated.
@@ -170,7 +254,8 @@ namespace Stealth.Tests
                 Assert.AreEqual(0, l.Rooms.Count(r => r.Type == RoomType.Meeting), $"{name}: meeting rooms");
                 for (int f = 0; f < l.Floors; f++)
                     Assert.LessOrEqual(l.Rooms.Count(r => r.Type == RoomType.Lab && r.Floor == f), 1, $"{name}: labs on floor {f}");
-                foreach (var p in l.Props)
+                // (the core is the robots' repair shop: their arms and tables stand there — Docs/HouseZones.md)
+                foreach (var p in l.Props.Where(p => l.ZoneAt(p.Position) != DangerZone.Red))
                     Assert.IsFalse(p.Kind is PropKind.LabBench or PropKind.RobotTable or PropKind.RobotArm or PropKind.ScopeCart or PropKind.ExecutiveDesk or PropKind.ConferenceTable,
                         $"{name}: {p.Kind} at {p.Position}");
                 foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Lab))

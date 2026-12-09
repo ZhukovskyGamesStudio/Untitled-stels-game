@@ -23,6 +23,9 @@ namespace Stealth.EditorTools
         /// </summary>
         static void BuildStyles()
         {
+            // (each part timed in the log, "[Builder]   styles: <part> <s>": the step costs minutes even with nothing missing)
+            var part = System.Diagnostics.Stopwatch.StartNew();
+            void Part(string name) { Debug.Log($"[Builder]   styles: {name} {part.Elapsed.TotalSeconds:F1} s"); part.Restart(); }
             EnsureFolder(StylesDir);
             // (the whole-screen style filter — outlines, hatching, pixels, 1-bit — went with the storybook, 2026-11-30:
             // the one style left draws none of it, and its pass was a full-screen copy every frame for nothing)
@@ -35,11 +38,14 @@ namespace Stealth.EditorTools
 #if URP_SCREEN_SPACE_REFLECTION
             AddReflectionFeature();
 #endif
+            Part("renderer features");
 
             BuildKitMaterials();
             BuildExternalKitMaterials();
             BuildFinishes();
+            Part("kit materials and finishes");
             BuildHumanRig(); // the scientist: no style shows him now (the derelict station shows the departments too), the prefab stays for a style that wants him
+            Part("human rig");
             // REBUILD_STYLES=1: every style from its definition below; REBUILD_STYLES=S16_Derelict,S03_Payday: only these
             var rebuildList = (Environment.GetEnvironmentVariable("REBUILD_STYLES") ?? "").Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
             bool rebuildAll = rebuildList.Contains("1");
@@ -61,6 +67,7 @@ namespace Stealth.EditorTools
                 FillGenerated(asset, def);
                 styles.Add(asset);
             }
+            Part("style assets");
 
             var config = AssetDatabase.LoadAssetAtPath<StyleConfig>(StyleConfigPath);
             if (config == null)
@@ -79,17 +86,25 @@ namespace Stealth.EditorTools
             var kits = BuildStyleKits();
             config.Kit = kits[(int)ModelFamily.None];
             PrintCovers();
+            Part("kits and covers");
             BuildSurfaceSets();
+            Part("surface sets");
             // the house kinds' looks and the families are loadable (P27 step 4): a house loads its own
             config.Houses = BuildHouseLooks().Select(LoadableOf).ToArray();
+            Part("house looks");
             config.Batch = BuildBatchHolder();
             config.ShadowCaster = BuildShadowCaster("ShadowCaster", 2f);
             config.ShadowCasterTwoSided = BuildShadowCaster("ShadowCasterTwoSided", 0f);
             AddShadowCacheFeature(config.ShadowCaster);
+            Part("batch and shadow casters");
             config.Families = BuildFamilyContents(kits, config);
+            Part("family contents");
             config.StyleModels = BuildStyleModels(styles);
+            Part("style models");
             config.Wardrobe = BuildWardrobe();
+            Part("wardrobe");
             config.PlayerHumans = BuildDepartmentHumans();
+            Part("department humans");
             if (config.PlayerOutfits == null || config.PlayerOutfits.Length == 0) config.PlayerOutfits = DefaultOutfits();
             EditorUtility.SetDirty(config);
 
@@ -111,9 +126,8 @@ namespace Stealth.EditorTools
                 if (!AssetDatabase.IsValidFolder(dir)) continue;
                 var from = new List<Mesh>();
                 var to = new List<Mesh>();
-                foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { dir }))
+                foreach (var path in AssetDatabase.FindAssets("t:Model", new[] { dir }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p, System.StringComparer.Ordinal))
                 {
-                    var path = AssetDatabase.GUIDToAssetPath(guid);
                     var file = Path.GetFileNameWithoutExtension(path);
                     int cut = file.LastIndexOf("__", System.StringComparison.Ordinal);
                     if (cut < 0) continue;
@@ -122,7 +136,8 @@ namespace Stealth.EditorTools
                     try { original = ModelPath(file.Substring(0, cut)); }
                     catch (FileNotFoundException) { continue; }
                     var originals = AssetDatabase.LoadAllAssetsAtPath(original).OfType<Mesh>().ToDictionary(m => m.name, m => m);
-                    foreach (var mesh in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>())
+                    // (by name: in no fixed order, the list was saved anew by every build)
+                    foreach (var mesh in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().OrderBy(m => m.name, System.StringComparer.Ordinal))
                         if (originals.TryGetValue(mesh.name, out var o)) { from.Add(o); to.Add(mesh); }
                 }
                 if (from.Count > 0) list.Add(new StyleMeshes { Style = style, From = from.ToArray(), To = to.ToArray() });
@@ -134,7 +149,7 @@ namespace Stealth.EditorTools
                 for (int d = 0; d < departments.Length; d++)
                 {
                     var path = $"{ModelsDir}/Styles/Players/player__{style.name}__{departments[d]}.fbx";
-                    var meshes = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().Where(m => player.ContainsKey(m.name)).ToArray();
+                    var meshes = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().Where(m => player.ContainsKey(m.name)).OrderBy(m => m.name, System.StringComparer.Ordinal).ToArray();
                     if (meshes.Length == 0) continue;
                     list.Add(new StyleMeshes { Style = style, Variant = d, From = meshes.Select(m => player[m.name]).ToArray(), To = meshes });
                 }

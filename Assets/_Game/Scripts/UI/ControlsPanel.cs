@@ -7,8 +7,9 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// The list of every control (prefab UI/Menu, on the pause page and from the main menu): click a key, press another
-    /// one — it is saved at once. Esc cancels. Rows are instances of a pre-built row prefab, one per action.
+    /// The list of every control (prefab UI/Menu, the controls page of the settings): click a key, press another one — it is
+    /// used at once and kept by the page's Apply (its Default and Back put the keys back too). Esc cancels.
+    /// Rows are instances of a pre-built row prefab, one per action.
     /// </summary>
     public class ControlsPanel : MonoBehaviour
     {
@@ -19,7 +20,6 @@ namespace Stealth.UI
         public ControlRowView RowPrefab;
         public Text GroupPrefab;
         public Text Hint;
-        public Button Reset;
 
         // the key's paper: plain, highlighter yellow while it waits for a press, the pink copy when two actions share it
         static readonly Color KeyNormal = UiPalette.Paper;
@@ -41,16 +41,7 @@ namespace Stealth.UI
             ("controls.menu", "key.esc"),
         };
 
-        void Awake()
-        {
-            Build();
-            Reset.onClick.AddListener(() =>
-            {
-                Controls.ResetToDefaults();
-                Controls.Save();
-                Cancel();
-            });
-        }
+        void Awake() => Build();
 
         void Build()
         {
@@ -60,6 +51,7 @@ namespace Stealth.UI
             string group = null;
             foreach (var info in Controls.All)
             {
+                if (!Controls.Offered(info.Action)) continue; // (the cheats' keys: development players only)
                 var column = Columns[info.Group == "move" || info.Group == "actions" ? 0 : Columns.Length - 1];
                 if (info.Group != group)
                 {
@@ -109,8 +101,6 @@ namespace Stealth.UI
             if (s_Waiting == this && Controls.CapturePress(out var binding))
             {
                 Controls.Set(m_Target, binding);
-                Controls.Save();
-                PlayerPrefs.Save();
                 s_Waiting = null;
             }
             string conflict = null;

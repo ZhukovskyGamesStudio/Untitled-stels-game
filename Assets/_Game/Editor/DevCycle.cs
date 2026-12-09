@@ -22,7 +22,7 @@ namespace Stealth.EditorTools
     /// </summary>
     public static class DevCycle
     {
-        const string StampPath = "Builds/Windows/dev_build_stamp.txt";
+        internal const string StampPath = "Builds/Windows/dev_build_stamp.txt";
 
         static bool Env(string name) => Environment.GetEnvironmentVariable(name) == "1";
 
@@ -143,23 +143,55 @@ namespace Stealth.EditorTools
         static bool BuildPlayer()
         {
             string stamp = ContentStamp();
-            bool scriptsOnly = !Env("FULL") && File.Exists(AssetBuilder.PlayerExe) && File.Exists(StampPath) && File.ReadAllText(StampPath) == stamp;
-            var options = BuildOptions.Development | (scriptsOnly ? BuildOptions.BuildScriptsOnly : BuildOptions.None);
+            bool clean = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CLEANCONTENT")); // (as ContentBuild reads it)
+            bool scriptsOnly = !Env("FULL") && !clean && File.Exists(AssetBuilder.PlayerExe) && File.Exists(StampPath) && File.ReadAllText(StampPath) == stamp
+                               // (no finished content — a new layout, or its folder gone: the builder would build it and the player in full
+                               // anyway; decided here too, so the stamp of that full build is written)
+                               && ContentBuild.IsComplete(Stealth.Game.BuildVariant.Development);
+            if (!scriptsOnly && File.Exists(FilesPath) && File.Exists(StampPath))
+            {
+                // (what made it a full build: the files whose contents differ from the last full one's, and those gone)
+                var before = new HashSet<string>(File.ReadAllLines(FilesPath));
+                var now = new HashSet<string>(s_Files);
+                static string PathOf(string entry) => entry.Substring(0, entry.IndexOf('|'));
+                var changed = s_Files.Where(f => !before.Contains(f)).Select(PathOf).ToList();
+                var nowPaths = new HashSet<string>(s_Files.Select(PathOf));
+                var gone = before.Where(f => !now.Contains(f)).Select(PathOf).Where(p => !nowPaths.Contains(p)).ToList();
+                Debug.Log($"[Cycle] content changed since the last full build: {changed.Count} files {string.Join(", ", changed.Take(12))}"
+                          + (gone.Count > 0 ? $"; removed {gone.Count}: {string.Join(", ", gone.Take(6))}" : ""));
+            }
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            bool ok = AssetBuilder.BuildPlayerWindows(options);
+            bool ok = AssetBuilder.BuildPlayerWindows(Stealth.Game.BuildVariant.Development, scriptsOnly);
             Debug.Log($"[Cycle] player: {(scriptsOnly ? "scripts only" : "full")} development build, {(ok ? "ok" : "FAILED")} in {watch.Elapsed.TotalSeconds:0} s");
-            if (ok && !scriptsOnly) File.WriteAllText(StampPath, stamp);
+            // (taken again after the build: it saves settings of its own — icon, splash, the content probe — and the stamp of
+            // the files as the player was built from them is the one the next cycle must meet)
+            if (ok && !scriptsOnly) { File.WriteAllText(StampPath, ContentStamp()); File.WriteAllLines(FilesPath, s_Files); }
             if (!ok && File.Exists(StampPath)) File.Delete(StampPath);
             return ok;
         }
 
         /// <summary>
-        /// What the player's data is made of: every file under Assets (but code) and the project settings, by path, size and
-        /// time. The same stamp — only code changed: a scripts-only build is enough.
+        /// What the player's data is made of: every file under Assets (but code) and the project settings, by path and
+        /// contents. The same stamp — only code changed: a scripts-only build is enough. By contents, not time: the asset
+        /// builder saves some assets anew on every run with nothing in them changed, and every cycle was a full build
+        /// (2026-12-06). A file's hash is kept by its size and time (<see cref="HashCachePath"/>): only touched files are read.
         /// </summary>
-        static string ContentStamp()
+        internal static string ContentStamp()
         {
+            var cache = new Dictionary<string, (long size, long ticks, string hash)>();
+            if (File.Exists(HashCachePath))
+                foreach (var line in File.ReadAllLines(HashCachePath))
+                {
+                    var p = line.Split('|');
+                    if (p.Length == 4 && long.TryParse(p[1], out var size) && long.TryParse(p[2], out var ticks)) cache[p[0]] = (size, ticks, p[3]);
+                }
+            var fresh = new List<string>();
+            s_Files.Clear();
+            using var md5 = MD5.Create();
             var sb = new StringBuilder();
+            // (the packages too: a render pipeline upgrade must rebuild the content's shaders)
+            foreach (var f in new[] { "Packages/manifest.json", "Packages/packages-lock.json" })
+                if (File.Exists(f)) sb.Append(f).Append('|').Append(File.ReadAllText(f)).Append('|'); // (the text itself: hashed with the rest)
             foreach (var root in new[] { "Assets", "ProjectSettings" })
             {
                 if (!Directory.Exists(root)) continue;
@@ -169,11 +201,57 @@ namespace Stealth.EditorTools
                 {
                     if (f.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".cs.meta", StringComparison.OrdinalIgnoreCase)) continue;
                     var info = new FileInfo(f);
-                    sb.Append(f).Append('|').Append(info.Length).Append('|').Append(info.LastWriteTimeUtc.Ticks).Append('\n');
+                    long ticks = info.LastWriteTimeUtc.Ticks;
+                    bool known = true;
+                    if (!cache.TryGetValue(f, out var c) || c.size != info.Length || c.ticks != ticks)
+                    {
+                        try
+                        {
+                            // (shared: a tool may be writing the file — Blender exporting a model — and that must not fail the cycle)
+                            using var stream = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 20, FileOptions.SequentialScan);
+                            c = (info.Length, ticks, f.EndsWith("ProjectSettings.asset", StringComparison.Ordinal)
+                                ? BitConverter.ToString(md5.ComputeHash(Encoding.UTF8.GetBytes(WithoutPreloaded(new StreamReader(stream).ReadToEnd()))))
+                                : BitConverter.ToString(md5.ComputeHash(stream)));
+                        }
+                        catch (IOException)
+                        {
+                            c = (info.Length, ticks, Guid.NewGuid().ToString()); // (unread: matches nothing, the build is a full one)
+                            known = false;
+                        }
+                    }
+                    if (known) fresh.Add($"{f}|{c.size}|{c.ticks}|{c.hash}");
+                    sb.Append(f).Append('|').Append(c.hash).Append('\n');
+                    s_Files.Add($"{f}|{c.hash}");
                 }
             }
-            using var md5 = MD5.Create();
+            Directory.CreateDirectory(Path.GetDirectoryName(HashCachePath)!);
+            File.WriteAllLines(HashCachePath, fresh);
             return BitConverter.ToString(md5.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString())));
         }
+
+        /// <summary>
+        /// The player settings without their preloaded assets: Unity swaps one entry of that list by itself when the tests
+        /// run (a GUID that is no asset of the project), and every cycle after the tests was a full build (2026-12-06).
+        /// </summary>
+        static string WithoutPreloaded(string text)
+        {
+            var sb = new StringBuilder();
+            bool inList = false;
+            foreach (var line in text.Split('\n'))
+            {
+                if (line.StartsWith("  preloadedAssets:", StringComparison.Ordinal)) { inList = true; continue; }
+                if (inList && line.StartsWith("  - ", StringComparison.Ordinal)) continue;
+                inList = false;
+                sb.Append(line).Append('\n');
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Each content file's hash by its size and time (Library: this machine's, never committed).</summary>
+        const string HashCachePath = "Library/ContentStampHashes.txt";
+
+        /// <summary>The content files and hashes of the last full build (beside its stamp), and of this one.</summary>
+        const string FilesPath = "Builds/Windows/dev_build_files.txt";
+        static readonly List<string> s_Files = new();
     }
 }

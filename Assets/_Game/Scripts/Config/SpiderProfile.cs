@@ -25,6 +25,8 @@ namespace Stealth.Enemies
         public float LeapRange = 4.5f;
 
         [Header("Leap")]
+        [Tooltip("Before a leap it sits still with its legs drawn in for this long, seconds: the player's moment to step away.")]
+        public float CoilTime = 0.4f;
         public float LeapTime = 0.7f;
         public float ReturnTime = 1.3f;
         [Tooltip("Seconds between leaps.")]

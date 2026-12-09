@@ -131,6 +131,8 @@ namespace Stealth.Player
 
         /// <summary>Horizontal speed measured on the server from the replicated position (for vibration sensors).</summary>
         public float ServerSpeed { get; private set; }
+        /// <summary>Flat velocity measured on the server, smoothed like <see cref="ServerSpeed"/>.</summary>
+        public Vector3 ServerVelocity { get; private set; }
         float m_PitchSyncTimer;
         Vector3 m_LastModelPos;
         float m_RemoteSpeed;
@@ -167,6 +169,7 @@ namespace Stealth.Player
         /// <summary>Owner: a cheat from the F4 panel with its argument (<see cref="CheatArgs"/>).</summary>
         public void RequestCheat(Cheat cheat, int arg)
         {
+            if (!BuildVariants.HasCheats) return; // (a release player has no cheats)
             // the owner runs its own gas and footsteps: it keeps the flags too (the server's copy is what robots use)
             if (cheat == Cheat.Invulnerable) Invulnerable = arg != 0;
             if (cheat == Cheat.Invisible) Invisible = arg != 0;
@@ -174,6 +177,12 @@ namespace Stealth.Player
         }
 
         public void CheatServer(Cheat cheat, bool on) => CheatServer(cheat, on ? 1 : 0);
+
+        /// <summary>Server: a player asks for a cheat — carried out only if this (the server's) player is a development build.</summary>
+        public void OnCheatRequest(Cheat cheat, int arg)
+        {
+            if (BuildVariants.HasCheats) CheatServer(cheat, arg);
+        }
 
         public void CheatServer(Cheat cheat, int arg)
         {
@@ -220,6 +229,7 @@ namespace Stealth.Player
         public bool CanGetUp => Downed && Hp > 0 && Time.time >= m_DownedSince + m_HealthSettings.GetUpDelay;
         float m_DownedSince;
         public float GroundSpeed => ServerSpeed;
+        public Vector3 GroundVelocity => ServerVelocity;
         public bool Carries(int color) => m_Inventory != null && m_Inventory.Carries(color);
 
         static readonly (GameAction, byte)[] BotKeys = { (GameAction.BotCall, 0), (GameAction.BotExit, 1) };
@@ -369,6 +379,7 @@ namespace Stealth.Player
                 d.y = 0;
                 float s = d.magnitude / Time.deltaTime;
                 ServerSpeed = s > 20f ? 0f : Mathf.Lerp(ServerSpeed, s, 1f - Mathf.Exp(-10f * Time.deltaTime));
+                ServerVelocity = s > 20f ? Vector3.zero : Vector3.Lerp(ServerVelocity, d / Time.deltaTime, 1f - Mathf.Exp(-10f * Time.deltaTime));
                 UpdateFlashlightServer(Time.deltaTime);
                 UpdateAilmentsServer();
             }
@@ -382,7 +393,7 @@ namespace Stealth.Player
             PlaceOnLevelIfNeeded();
             bool menu = GameMenu.IsOpen || CheatPanel.IsOpen;
             if (Keyboard.current == null) return;
-            if (!GameMenu.IsOpen && Controls.Pressed(GameAction.Ghost)) SetGhost(!Ghost);
+            if (!GameMenu.IsOpen && Controls.Offered(GameAction.Ghost) && Controls.Pressed(GameAction.Ghost)) SetGhost(!Ghost);
 
             bool cracking = Cracking != null || UsingTerminal != null || AtConsole != null; // busy at a dial, a lock or a terminal: no walking
             UnityEngine.Profiling.Profiler.BeginSample("PC.BenchUpgrades");
@@ -392,7 +403,7 @@ namespace Stealth.Player
             UnityEngine.Profiling.Profiler.EndSample();
             if (AtUpgrades || AtCamp != null) cracking = true; // at the car upgrade bench: the mouse picks, nobody walks
             CursorMode = !menu && !Downed && !cracking && // in the hatch too: the stash and the sell area are in reach
-                          (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench || AtShelf >= 0);
+                          (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench);
             // the start screen (just joined the camp): the figure stands on its spot, the mouse picks the look, it does not walk
             if (Choosing) cracking = true;
             // the run is over: the mouse is free for the sheet's button «to the camp»
@@ -408,6 +419,7 @@ namespace Stealth.Player
             EnterHatchIfNeeded();
             Motor.InHatch = InHatch;
             UpdateLadder(input, Time.deltaTime);
+            UpdatePassThrough();
             Motor.Seated = SeatIndex >= 0 || Climbing || Choosing; // on the ladder: the view turns, the ladder moves the body; picking the look: on the seat by the fire
             UnityEngine.Profiling.Profiler.BeginSample("PC.GearCrafted");
             HoldLook();
@@ -643,19 +655,20 @@ namespace Stealth.Player
             if (!IsOwner) { HoldRemoteSeat(); return; }
             if (Camera == null) return;
             if (!ReferenceEquals(UsingTerminal, null) && UsingTerminal == null) StopTerminal(); // the house went away
-            bool choosing = Choosing;
+            bool choosing = Choosing, carried = false;
             if (UsingTerminal != null) ShowTerminalView();
             else if (choosing) ShowChoosingView();
             else
             {
                 if (m_ChoosingView) { m_ChoosingView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
                 UpdateWatching();
-                bool carried = Watching == null && Captive == CaptiveKind.Carried && Captor != null;
+                carried = Watching == null && Captive == CaptiveKind.Carried && Captor != null;
                 if (carried) ShowCarriedView();
                 else if (m_CarriedView) { m_CarriedView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
             }
-            // through a teammate's eyes the body lying on the floor is seen like anyone's; on the start screen the figure stands on its spot
-            ShowOwnBody(Watching != null || choosing);
+            // through a teammate's eyes the body lying on the floor is seen like anyone's (dragged away, from behind it, too);
+            // on the start screen the figure stands on its spot
+            ShowOwnBody(Watching != null || choosing || carried);
             if (Watching == null) PublishView(); // (watching, the camera is someone else's: the last own view stays)
         }
 
@@ -663,16 +676,16 @@ namespace Stealth.Player
         static readonly RaycastHit[] s_CarryHits = new RaycastHit[8];
 
         /// <summary>
-        /// Owner, carried away on a robot's back: the view from behind and over the robot and the body it carries (from the
-        /// head it looked out of the body's inside and clipped through it and the robot), kept off the walls.
+        /// Owner, dragged away by a robot: the view from behind and over the body and the robot that drags it (from the
+        /// head it looked out of the body's inside), kept off the walls.
         /// </summary>
         void ShowCarriedView()
         {
             var robot = Captor;
             m_CarriedView = true;
-            var pivot = CarryPoint(robot) + Vector3.up * 0.25f;
+            var pivot = (robot.transform.position + transform.position) * 0.5f + Vector3.up * 0.9f;
             var back = Vector3.ProjectOnPlane(-robot.transform.forward, Vector3.up).normalized;
-            var want = pivot + back * 2.3f + Vector3.up * 1.1f;
+            var want = pivot + back * 2.8f + Vector3.up * 1.4f;
             var dir = want - pivot;
             float dist = dir.magnitude;
             dir /= Mathf.Max(dist, 1e-4f);

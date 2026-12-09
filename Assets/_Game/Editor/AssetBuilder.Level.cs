@@ -175,9 +175,43 @@ namespace Stealth.EditorTools
                 Paint(access, "Metal", "PropAccent", "Keypad");
                 foreach (var mf in access.GetComponentsInChildren<MeshFilter>(true)) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
                 access.SetActive(false);
+                // a charging room's overload terminal: the room's charge controller (terminals.py overload_terminal_parts) — a
+                // screen that shows the room, and one big power dial; its parts' materials by name (PartSurfaces "Terminal/…")
+                var overload = Model("terminal_overload");
+                overload.name = "Overload";
+                overload.transform.SetParent(go.transform, false);
+                Paint(overload, "Metal", "PropAccent", "Keypad");
+                foreach (var mf in overload.GetComponentsInChildren<MeshFilter>(true)) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+                overload.SetActive(false);
                 var terminal = go.AddComponent<Stealth.Level.SecurityTerminal>();
                 terminal.Console = console;
                 terminal.Access = access;
+                terminal.Overload = overload;
+                terminal.FirePrefab = BuildElectricFire();
+                {
+                    var parts = overload.GetComponentsInChildren<MeshRenderer>(true);
+                    terminal.OverloadScreens = parts.FirstOrDefault(r => r.name.StartsWith("Eye") && !r.name.StartsWith("EyeScreen"));
+                    terminal.OverloadPictures = parts.FirstOrDefault(r => r.name.StartsWith("EyeScreen"));
+                    var knob = parts.FirstOrDefault(r => r.name.StartsWith("BodyDial"));
+                    if (terminal.OverloadScreens == null || terminal.OverloadPictures == null || knob == null)
+                        Debug.LogWarning("Terminal: terminal_overload.fbx lacks its lamps (Eye), its screen (EyeScreen) or its dial (BodyDial…)");
+                    if (terminal.OverloadPictures != null)
+                    {
+                        var (frame, size) = ScreenFrame(go.transform, (MeshRenderer)terminal.OverloadPictures, terminal.OverloadPictures.transform);
+                        terminal.OverloadFrame = frame;
+                        terminal.OverloadSize = size;
+                    }
+                    if (knob != null)
+                    {
+                        // the dial's frame: on the knob's middle, facing into the panel as a screen's frame does (ViewPose frames it)
+                        var b = BoundsIn(go.transform, knob);
+                        var dial = Child(overload.transform, "DialFrame").transform;
+                        dial.position = go.transform.TransformPoint(new Vector3(b.center.x, b.center.y, b.max.z));
+                        dial.rotation = go.transform.rotation * Quaternion.LookRotation(Vector3.back, Vector3.up);
+                        terminal.DialFrame = dial;
+                        terminal.DialSize = new Vector2(0.3f, 0.3f);
+                    }
+                }
                 terminal.Screens = console.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Eye") && !r.name.StartsWith("EyeScreen"));
                 terminal.AccessScreens = access.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Eye") && !r.name.StartsWith("EyeScreen"));
                 // the monitors show the kind's picture (Tools/Art/generate_screens.py) through a glowing screen material — one by
@@ -185,6 +219,7 @@ namespace Stealth.EditorTools
                 var screenMat = TerminalScreenMaterial();
                 terminal.AccessPictures = access.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("EyeScreen"));
                 if (terminal.AccessPictures != null) terminal.AccessPictures.sharedMaterial = screenMat;
+                if (terminal.OverloadPictures != null) terminal.OverloadPictures.sharedMaterial = screenMat;
                 BuildTerminalMonitors(go, console, access, terminal, screenMat);
                 terminal.CamerasPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_cameras.png");
                 terminal.HackingPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_hack.png");
@@ -1414,7 +1449,12 @@ namespace Stealth.EditorTools
             }
             Box("HeaderCollider", new Vector3(0f, 2.3f + (H - 2.3f) / 2f, D / 2f + T / 2f), new Vector3(Door, H - 2.3f, T));
             Box("CeilingCollider", new Vector3(0f, H + T / 2f, 0f), new Vector3(W + 2f * T, T, D + 2f * T));
-            Lamp(car, "Lamp", new Vector3(0f, H - 0.08f, 0f), Quaternion.Euler(90f, 0f, 0f), LightType.Spot, new Color(1f, 0.93f, 0.82f), 2.2f, 3.2f);
+            // the cab's ceiling light fills the whole cab: a 30° spot lit a patch of the black floor, and the cab — outside
+            // every room — gets no room fill, so its steel walls stayed black (play of P47, 2026-12-05); no shadows: its range
+            // (2.5 m from the ceiling) ends at the cab's own floor and walls, short of the landing and the rooms by the shaft
+            var cabLight = Lamp(car, "Lamp", new Vector3(0f, H - 0.08f, 0f), Quaternion.Euler(90f, 0f, 0f), LightType.Spot, new Color(1f, 0.93f, 0.82f), 4.5f, 2.5f);
+            cabLight.spotAngle = 160f;
+            cabLight.innerSpotAngle = 110f;
             // the floor buttons' panel on the inside of the right front return, facing into the cab
             var cop = Model("lift_cop");
             cop.name = "Panel";

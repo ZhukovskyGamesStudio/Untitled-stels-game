@@ -523,8 +523,6 @@ namespace Stealth.Game
             m_Run.BeginLevel(index, players);
             LevelStartTime = Time.time;
             m_Reinforcements = 0;
-            if (arriving) { Stash.Clear(); ExitStash.Clear(); } // (the bed is unloaded when the car stops: the team watches it on the drive)
-            else UnloadCarServer();
             // Linus rides in the car's trunk: arriving, he is there once the car stops; the first house's car is parked already
             m_MuleInKennel = arriving;
             foreach (var p in PlayerController.All) p.ResetForLevelServer(); // (the team arrives down in the basement)
@@ -688,11 +686,18 @@ namespace Stealth.Game
             m_Run.RaiseAlarm(Session.ServerTime);
             if (m_Run.Alarms > alarms) RaiseDangerServer(DangerEvent.Alarm);
             m_Bot?.HideServer(ActiveLevel.Layout); // the team's storage robot runs home to the basement
+            // who answers: resting guards wherever they are, the others near it; the renegades answer nobody's alarm
+            // (one that will not come — chasing, the one that raised it — takes no place: the spot would stay empty)
+            var called = new List<RobotController>();
             foreach (var robot in RobotController.Robots)
-                if (robot.Faction == Stealth.Level.Faction.Renegade) continue; // the renegades answer nobody's alarm
-                else if (robot.Docked) robot.AlarmServer(position); // resting guards wake wherever they are
-                else if ((robot.transform.position - position).magnitude <= radius)
-                    robot.InvestigateServer(position, true);
+                if (robot.Faction == Stealth.Level.Faction.Renegade) continue;
+                else if (!robot.Answers(true)) { if (robot.Docked) robot.AlarmServer(position); } // (a docked one hunts anyway)
+                else if (robot.Docked || (robot.transform.position - position).magnitude <= radius) called.Add(robot);
+            // each to its own place round the spot (they jammed in it): the nearest to it, the next to its room's doorways
+            var to = RobotController.PlacesRound(position, called, NavMesh.AllAreas);
+            for (int i = 0; i < called.Count; i++)
+                if (called[i].Docked) called[i].AlarmServer(to[i]);
+                else called[i].InvestigateServer(to[i], true);
         }
 
         /// <summary>Players in the session (at least 1).</summary>
@@ -723,7 +728,6 @@ namespace Stealth.Game
             {
                 DriveUntil = 0; // the car stands at the gate: the team gets out
                 NoteArrivalForCampServer();
-                UnloadCarServer();
                 ReleaseMuleServer();
                 Banner(Loc.Pack("banner.house", Level.Index + 1));
             }
@@ -877,7 +881,6 @@ namespace Stealth.Game
             Level = new LevelInfo { Seed = 0, Index = RunMap.StartDepth, Players = TeamSize, Lane = 0, RunSeed = m_RunSeed };
             Cargo.Clear();
             Stash.Clear();
-            ExitStash.Clear();
             ClearCraftingServer();
             ClearUpgradesServer();
             PartHouse = -1; // a part carried when the run ended is gone: it lies in a house again later

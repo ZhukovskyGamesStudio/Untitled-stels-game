@@ -45,11 +45,19 @@ namespace Stealth.Enemies
         /// <summary>The robot or device these legs carry.</summary>
         public Detector Detector { get; private set; }
 
+        /// <summary>0…1: the feet are drawn in under the body (a crouch before a leap or a blow) — by <see cref="TuckIn"/> of the way to it.</summary>
+        [NonSerialized] public float Tuck;
+        /// <summary>Fully tucked, a foot stands this share of its way in towards the point under the body.</summary>
+        public const float TuckIn = 0.45f;
+
         AnimationSettings m_S = new();
         Vector3 m_LastPos, m_Velocity;
         static readonly RaycastHit[] s_Hits = new RaycastHit[8];
 
-        void Awake()
+        void Awake() => Setup();
+
+        /// <summary>Remembers the legs at rest (the game's Awake; a still picture's tool calls it itself).</summary>
+        public void Setup()
         {
             var detector = GetComponent<Detector>();
             Detector = detector;
@@ -63,9 +71,11 @@ namespace Stealth.Enemies
             m_LastPos = transform.position;
         }
 
-        void LateUpdate()
+        void LateUpdate() => Step(Time.deltaTime);
+
+        /// <summary>One frame of the legs (the game's LateUpdate; a still picture's tool steps them itself).</summary>
+        public void Step(float dt)
         {
-            float dt = Time.deltaTime;
             if (dt <= 0f) return;
             var move = transform.position - m_LastPos;
             m_LastPos = transform.position;
@@ -106,6 +116,12 @@ namespace Stealth.Enemies
                     }
                 }
                 else foot = leg.Planted;
+                if (Tuck > 0f)
+                {
+                    // drawn in along the surface it stands on, towards the point under the body
+                    var under = transform.position + Vector3.Project(foot - transform.position, up);
+                    foot = Vector3.Lerp(foot, under, Tuck * TuckIn);
+                }
                 Solve(leg, foot);
             }
         }

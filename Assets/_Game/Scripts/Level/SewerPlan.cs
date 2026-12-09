@@ -302,6 +302,7 @@ namespace Stealth.Level
                 // hall starts at the sewer's origin and the car stands in its bay, facing the tunnels (SewerHall.MakeCamp)
                 p.Segments.Clear();
                 p.StartLights = true;
+                p.LampColor = Palette[0]; // the run starts under warm sodium light, not the sickly green or the cold strip (play of P47)
                 p.HubX = 0f;
                 p.CarX = SewerHall.CellCentre(SewerHall.CampBayFirst).x + CampCarAhead;
             }

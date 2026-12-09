@@ -33,10 +33,28 @@ namespace Stealth.Level
         public override Vector3 Point => transform.position + Vector3.up * 0.05f;
         public override float AimRadius => Basement.ShaftHalf + 0.25f;
 
+        /// <summary>
+        /// Shut: round the lid's middle. Open: along the standing lid, hinge to top edge — the middle point was left at the
+        /// floor, and only the lid's bottom took the crosshair (play of P46, 2026-12-05).
+        /// </summary>
+        protected override (Vector3 from, Vector3 to, float radius) Span
+        {
+            get
+            {
+                if (m_Open.Value < 0.5f || LidCollider is not BoxCollider box) return base.Span;
+                var t = box.transform;
+                var along = t.TransformVector(new Vector3(0f, 0f, box.size.z * 0.5f));
+                float half = t.TransformVector(new Vector3(box.size.x * 0.5f, 0f, 0f)).magnitude;
+                var middle = t.TransformPoint(box.center);
+                return (middle - along, middle + along, half);
+            }
+        }
+
         public override string Prompt(PlayerController player, out bool available)
         {
-            available = true;
-            return Loc.T(World.IsOpened(Key) ? "use.shaft_close" : "use.shaft_open");
+            bool open = World.IsOpened(Key);
+            available = !open || !ShaftLadder.Busy(Key); // (not shut on somebody in the shaft)
+            return Loc.T(open ? "use.shaft_close" : "use.shaft_open");
         }
 
         OpenTween m_Open;

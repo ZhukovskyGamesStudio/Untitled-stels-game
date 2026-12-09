@@ -113,6 +113,114 @@ namespace Stealth.Tests
             Assert.IsFalse(DangerZones.Patrols(DangerZone.Yellow, DangerZone.Green));
             Assert.IsTrue(DangerZones.Patrols(DangerZone.Yellow, DangerZone.Red));
             Assert.IsFalse(DangerZones.Patrols(DangerZone.Red, DangerZone.Yellow));
+            foreach (var own in new[] { DangerZone.Green, DangerZone.Yellow, DangerZone.Red })
+            {
+                Assert.IsFalse(DangerZones.Patrols(own, DangerZone.Dead), $"{own}: no servant goes into a dead room on its rounds");
+                Assert.IsTrue(DangerZones.Patrols(own, DangerZone.Dead, hunting: true), $"{own}: on a hunt it searches there too");
+            }
+        }
+
+        [Test]
+        public void EachZoneHasItsLight()
+        {
+            var warm = new UnityEngine.Color(1f, 0.86f, 0.68f);
+            float Luma(UnityEngine.Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+            Assert.AreEqual((warm, 3f), RoomLighting.ByZone(DangerZone.Green, warm, 3f), "the living rooms keep the people's lamps");
+            foreach (var z in new[] { DangerZone.Yellow, DangerZone.Red })
+            {
+                var (c, _) = RoomLighting.ByZone(z, warm, 3f);
+                Assert.AreEqual(Luma(warm), Luma(c), 1e-3f, $"{z}: the robots see by the same brightness of colour");
+                Assert.Greater(c.b / c.r, warm.b / warm.r, $"{z}: colder than the people's lamps");
+            }
+            Assert.Less(RoomLighting.ByZone(DangerZone.Red, warm, 3f).intensity, 3f, "the core is darker");
+            Assert.AreEqual(0f, RoomLighting.ByZone(DangerZone.Dead, warm, 3f).intensity, "a dead room's lamps are out");
+        }
+
+        [Test]
+        public void TheHospitalsCoreMendsRobots()
+        {
+            var repair = new[] { PropKind.RobotArm, PropKind.RobotTable, PropKind.ComponentShelf, PropKind.PartsCabinet, PropKind.Printer3d, PropKind.ChargingDock, PropKind.ScopeCart };
+            int houses = 0, mending = 0;
+            for (int level = 0; level < 4; level++)
+            {
+                var l = TestHouses.OfKind(HouseKind.Hospital, level);
+                if (!l.Zones.Contains(DangerZone.Red)) continue;
+                houses++;
+                bool any = l.Props.Any(p => repair.Contains(p.Kind) && l.ZoneAt(p.Position) == DangerZone.Red);
+                if (any) mending++;
+                foreach (var p in l.Props.Where(p => p.Kind is PropKind.RobotArm or PropKind.Printer3d))
+                    Assert.AreEqual(DangerZone.Red, l.ZoneAt(p.Position), $"level {level}: the hospital's robot arms stand in its core only");
+            }
+            Assert.Greater(houses, 0);
+            Assert.AreEqual(houses, mending, "every hospital's core is a robot repair shop");
+        }
+
+        [Test]
+        public void TheCoreLiesTogether()
+        {
+            int houses = 0, together = 0;
+            foreach (var l in TestHouses.Corpus(Houses))
+            {
+                var red = Enumerable.Range(0, l.Zones.Length).Where(i => l.Zones[i] == DangerZone.Red).ToList();
+                if (red.Count < 2) continue;
+                houses++;
+                var graph = new RoomGraph(l.Plan, l.Stairs, Passage.Robots);
+                // every red room has another red one at most two rooms away (a corridor between them at most)
+                bool ok = red.All(a => { var st = graph.Steps(a); return red.Any(b => b != a && st[b] >= 0 && st[b] <= 2); });
+                if (ok) together++;
+            }
+            Assert.Greater(houses, 0);
+            Assert.GreaterOrEqual(together, houses * 9 / 10, $"the core is one region in {together} houses of {houses}");
+        }
+
+        [Test]
+        public void DeadRoomsAreOutOfTheWay()
+        {
+            int withDead = 0;
+            var houses = TestHouses.Corpus(Houses);
+            foreach (var l in houses)
+            {
+                bool any = false;
+                foreach (var r in l.Plan.Rooms)
+                {
+                    if (l.ZoneOf(r.Id) != DangerZone.Dead) { Assert.IsFalse(l.IsFlooded(r.Id), $"seed {l.Seed}: only a dead room is flooded"); continue; }
+                    any = true;
+                    Assert.IsFalse(RoomTraits.Circulation(r.Type), $"seed {l.Seed}: a corridor is never dead");
+                    Assert.IsTrue(r.Id != l.EntryRoom && r.Id != l.ExitRoom && r.Id != l.VaultRoom && r.Id != l.StorageRoom && !l.IsChargingRoom(r.Id),
+                        $"seed {l.Seed}: room {r.Id} ({r.Type}) is needed, it cannot be dead");
+                    if (l.IsFlooded(r.Id)) Assert.AreEqual(0, r.Floor, $"seed {l.Seed}: water stands on the ground floor");
+                }
+                if (any) withDead++;
+                Assert.IsTrue(DangerZones.WayOutAvoidsRed(l));
+            }
+            Assert.GreaterOrEqual(withDead, houses.Count / 2, "most houses have dead parts");
+        }
+
+        [Test]
+        public void ServantsLeaveTheDeadRoomsToTheRenegades()
+        {
+            int renegades = 0, inDead = 0;
+            foreach (var l in TestHouses.Corpus(Houses))
+            {
+                bool hasDead = l.Zones.Contains(DangerZone.Dead);
+                foreach (var r in l.RobotSpawns)
+                {
+                    bool dead = l.ZoneAt(r.Position) == DangerZone.Dead;
+                    if (RobotRoster.FactionOf(r.Kind) == Faction.Servant)
+                        Assert.IsFalse(dead, $"seed {l.Seed}: a {r.Kind} starts in a dead room");
+                    else if (hasDead) { renegades++; if (dead) inDead++; }
+                }
+                foreach (var c in l.CameraSpots)
+                    Assert.AreNotEqual(DangerZone.Dead, l.ZoneAt(c.position - UnityEngine.Vector3.up * 2f), $"seed {l.Seed}: a camera watches a dead room");
+                foreach (var laser in l.LaserSpots)
+                {
+                    foreach (var d in l.Doorways)
+                        if ((d.Position - laser.Position).sqrMagnitude < 0.01f)
+                            Assert.AreNotEqual(DangerZone.Dead, DangerZones.Of(l, d), $"seed {l.Seed}: a laser in a dead doorway");
+                }
+            }
+            Assert.Greater(renegades, 0, "the corpus has renegades in houses with dead parts");
+            Assert.AreEqual(renegades, inDead, "a renegade makes its lair in a dead room where the house has one");
         }
 
         [Test]

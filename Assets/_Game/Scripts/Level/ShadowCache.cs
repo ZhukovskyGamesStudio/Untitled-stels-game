@@ -90,42 +90,128 @@ namespace Stealth.Level
             return false;
         }
 
+        /// <summary>
+        /// <see cref="StaleSince"/> for a tile in use: one found fresh is stamped with the current version — no change since
+        /// reaches it, so it is good as of now. Without the stamp a tile checked fresh every frame kept its old version and,
+        /// once <see cref="KeepChanges"/> changes anywhere had been forgotten, every tile in use went stale in one frame.
+        /// </summary>
+        public static bool CheckStale(ref int since, Vector3 at, float reach)
+        {
+            if (StaleSince(since, at, reach)) return true;
+            since = Version;
+            return false;
+        }
+
+        static readonly Vector3[] s_Pyramid = new Vector3[5];
+
+        /// <summary>How far outside the camera's view a face must lie to be skipped: room for the receiver's normal
+        /// offset, the temporal jitter and a pixel's tent of samples (Lossless optimization review, G4).</summary>
+        public const float FaceMargin = 1f;
+
+        /// <summary>
+        /// Whether a pixel of this camera may read the face: the pyramid from the lamp through the face's own frustum
+        /// (its projection, the guard band included), long enough to reach the lamp's range along every direction of
+        /// it, is not wholly outside one of the camera's planes. False only when certain.
+        /// </summary>
+        public static bool FaceSeen(Matrix4x4 view, Matrix4x4 proj, Vector3 light, float range, Plane[] camera)
+        {
+            var inv = (proj * view).inverse;
+            var far = inv.MultiplyPoint(new Vector3(0f, 0f, 1f));
+            float along = Vector3.Distance(far, light);
+            if (!(along > 1e-4f) || float.IsNaN(along)) return true;
+            float stretch = Mathf.Max(1f, range * 1.01f / along);
+            s_Pyramid[0] = light;
+            int k = 1;
+            for (int y = -1; y <= 1; y += 2)
+                for (int x = -1; x <= 1; x += 2)
+                {
+                    var corner = inv.MultiplyPoint(new Vector3(x, y, 1f));
+                    if (float.IsNaN(corner.x) || float.IsInfinity(corner.x)) return true;
+                    s_Pyramid[k++] = light + (corner - light) * stretch;
+                }
+            foreach (var plane in camera)
+            {
+                bool allOut = true;
+                foreach (var p in s_Pyramid)
+                    if (plane.GetDistanceToPoint(p) >= -FaceMargin) { allOut = false; break; }
+                if (allOut) return false;
+            }
+            return true;
+        }
+
         public static IReadOnlyList<MeshRenderer> Casters => s_Casters;
+
+        /// <summary>
+        /// Each caster's bounds as it was put in (by index, with <see cref="Casters"/>): a cached caster does not move — a
+        /// static shadow mesh never, a thing at rest leaves the cache at its first move — so a tile redraw tests these instead
+        /// of asking every renderer for its bounds, once a lamp and not once a face (Lossless optimization review, H2).
+        /// </summary>
+        public static IReadOnlyList<Bounds> CasterBounds => s_Bounds;
+
+        static readonly List<Bounds> s_Bounds = new();
+        static readonly Dictionary<MeshRenderer, int> s_Index = new();
+
+        static void Put(MeshRenderer r)
+        {
+            if (s_Index.ContainsKey(r)) return;
+            s_Index[r] = s_Casters.Count;
+            s_Casters.Add(r);
+            s_Bounds.Add(r.bounds);
+        }
+
+        /// <summary>Takes a caster out by swapping the last into its place (no shifting of thousands): false if it was not in.</summary>
+        static bool Take(MeshRenderer r)
+        {
+            if (!s_Index.TryGetValue(r, out int i)) return false;
+            int last = s_Casters.Count - 1;
+            if (i != last)
+            {
+                s_Casters[i] = s_Casters[last];
+                s_Bounds[i] = s_Bounds[last];
+                s_Index[s_Casters[i]] = i;
+            }
+            s_Casters.RemoveAt(last);
+            s_Bounds.RemoveAt(last);
+            s_Index.Remove(r);
+            return true;
+        }
 
         /// <summary>A static shadow mesh put in the house (<see cref="MeshBatcher.SpawnShadows"/>).</summary>
         public static void Add(MeshRenderer r)
         {
             if (r == null) return;
-            s_Casters.Add(r);
+            Put(r);
             TouchAll();
         }
 
         /// <summary>A thing come to rest casts from the cache (<see cref="ShadowRests"/>): the tiles that reach it are drawn anew with it.</summary>
-        public static void Hold(MeshRenderer r)
+        /// <remarks>With <paramref name="touch"/> false the caller touches once for all the parts of a thing (one change, not one a part).</remarks>
+        public static void Hold(MeshRenderer r, bool touch = true)
         {
             if (r == null) return;
-            s_Casters.Add(r);
-            Touch(r.bounds);
+            Put(r);
+            if (touch) Touch(r.bounds);
         }
 
         /// <summary>A thing at rest moves again: out of the cache, the tiles that reached it where it was (<paramref name="was"/>) drawn anew.</summary>
-        public static void Release(MeshRenderer r, Bounds was)
+        public static void Release(MeshRenderer r, Bounds was, bool touch = true)
         {
-            s_Casters.Remove(r);
-            Touch(was);
+            Take(r);
+            if (touch) Touch(was);
         }
 
         /// <summary>A static shadow mesh taken down (its merge undone).</summary>
         public static void Remove(MeshRenderer r)
         {
-            if (s_Casters.Remove(r)) TouchAll();
+            if (Take(r)) TouchAll();
         }
 
         /// <summary>The static shadow meshes of a merge being undone (or a house taken down): the casters that are gone are dropped.</summary>
         public static void Prune()
         {
             int before = s_Casters.Count;
-            s_Casters.RemoveAll(r => r == null);
+            for (int i = s_Casters.Count - 1; i >= 0; i--)
+                if (s_Casters[i] == null) Take(s_Casters[i]);
             if (s_Casters.Count != before) TouchAll();
         }
 
@@ -133,6 +219,8 @@ namespace Stealth.Level
         public static void Forget()
         {
             s_Casters.Clear();
+            s_Bounds.Clear();
+            s_Index.Clear();
             TouchAll();
         }
 
@@ -176,6 +264,8 @@ namespace Stealth.Level
         static void Reset()
         {
             s_Casters.Clear();
+            s_Bounds.Clear();
+            s_Index.Clear();
             TouchAll();
         }
 

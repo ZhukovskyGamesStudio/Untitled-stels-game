@@ -21,12 +21,13 @@ namespace Stealth.Game
         public CarUpgrades Upgrades { get; } = new();
 
         /// <summary>
-        /// The trunk's shelves in the car's bed, one per level (<see cref="CarShelves"/>): what lies on each — the team's, for
+        /// The trunk's shelves in the car's bed, 1, 2, 4 by level (<see cref="CarShelves"/>): what lies on each — the team's, for
         /// the whole run, like the bench's. A shelf takes things once its level is bought.
         /// </summary>
         public TeamStash[] Shelves { get; } =
         {
             new(CarShelves.Columns, CarShelves.Rows), new(CarShelves.Columns, CarShelves.Rows), new(CarShelves.Columns, CarShelves.Rows),
+            new(CarShelves.Columns, CarShelves.Rows),
         };
 
         /// <summary>The shelf of this number, or null (no such shelf).</summary>
@@ -37,7 +38,7 @@ namespace Stealth.Game
         {
             if (!CarShelves.Fitted(shelf, Upgrades.Level(CarUpgrade.Trunk))) return false;
             var at = Vehicles.Car.Active != null ? Vehicles.Car.Active.Shelf(shelf) : null;
-            return at != null && ServerReach.WithinFlat(position, at.Point, at.Reach + 0.6f) && Mathf.Abs(position.y - at.Point.y) < 2.4f;
+            return at != null && ServerReach.WithinFlat(position, at.Point, Vehicles.CarShelf.Reach + 0.6f) && Mathf.Abs(position.y - at.Point.y) < 2.4f;
         }
 
         static CarUpgradeSettings UpgradeSettings => Tuning.Run.Upgrades;
@@ -57,7 +58,6 @@ namespace Stealth.Game
         {
             var size = CarUpgrades.StashSize(Upgrades.Level(CarUpgrade.Kennel), UpgradeSettings);
             Stash.SetSize(size.x, size.y);
-            ExitStash.SetSize(size.x, size.y); // (what it carried down the exit hatch: the same box)
         }
 
         /// <summary>Whether a player at <paramref name="position"/> can work at the garage's upgrade bench.</summary>

@@ -120,6 +120,7 @@ namespace Stealth.Level
                 r.gameObject.layer = XrayLayer;
             }
             s_Marked[thing] = list;
+            XrayPasses.Use(thing, XrayLayer, true);
             ShadowRests.StirAll(); // (a marked part stays out of the shadow cache's layer)
         }
 
@@ -127,8 +128,14 @@ namespace Stealth.Level
         {
             if (!s_Marked.TryGetValue(thing, out var list)) return;
             foreach (var (r, layer) in list)
-                if (r != null) r.gameObject.layer = layer;
+            {
+                if (r == null) continue;
+                // (a robot marked over the thing mark took the renderer: it gets the original layer back when its mark ends)
+                if (r.gameObject.layer == Detector.XrayLayer && r.GetComponentInParent<Detector>(true) is { } d && d.TakeSavedLayer(r, layer)) continue;
+                r.gameObject.layer = layer;
+            }
             s_Marked.Remove(thing);
+            XrayPasses.Use(thing, XrayLayer, false);
             ShadowRests.StirAll(); // (a part that woke while marked gets its own layer back)
         }
 

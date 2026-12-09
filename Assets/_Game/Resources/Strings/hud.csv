@@ -15,6 +15,7 @@ hint.drawer.close,закрыть ящик,close drawer
 hint.locker.open,открыть дверцу,open the door
 hint.locker.close,закрыть дверцу,close the door
 hint.terminal,терминал,terminal
+hint.power,мощность зарядки,charging power
 hint.take,взять,take
 hint.copy_name,скопировать название,copy the name
 hint.hatch.out,вылезти,climb out
@@ -192,8 +193,6 @@ start.class.3,Картограф,Cartographer
 # the car's workbench (InventoryUI.Bench)
 use.bench,верстак,workbench
 bench.title,Верстак,Workbench
-use.shelf,полка,shelf
-shelf.title,Полка {0},Shelf {0}
 bench.combine,Соединить,Combine
 bench.unknown,Результат неизвестен,Result unknown
 bench.made,Готово: {0},Made: {0}

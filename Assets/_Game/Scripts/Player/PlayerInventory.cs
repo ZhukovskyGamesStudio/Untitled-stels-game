@@ -276,7 +276,37 @@ namespace Stealth.Player
             if ((car.transform.position - transform.position).magnitude > CarReach || !CanTake(item.Shape, rot, x, y)) return;
             if (!game.Cargo.Remove(item)) return; // taken by somebody else meanwhile
             PlaceTaken(item.Shape, item.Color, x, y, rot, out var evicted);
-            if (evicted is { } held) game.Cargo.Add(held.Shape, held.Color, item.X, item.Z, item.Yaw);
+            // what it pushed out of the backpack: into the bed where it lay, else at the feet
+            if (evicted is { } held && !game.Cargo.TryPut(held.Shape, held.Color, Vehicles.Cargo.Centre(item), out _))
+                game.SpawnItemServer(held.Shape, held.Color, transform.position + transform.forward * 0.6f + Vector3.up * 0.3f, 0f);
+        }
+
+        public void RequestCargo(int index, byte x, byte y, byte rot) => Link.RequestCargo(index, x, y, rot);
+        public void RequestCargoMove(Vehicles.CargoItem item, byte x, byte y, byte rot) => Link.RequestCargoMove(item.Pack(), x, y, rot);
+
+        /// <summary>Whether this player can work the car's bed (standing at the car, in the sewer or the basement).</summary>
+        bool AtCarBed(out GameManager game)
+        {
+            game = GameManager.Instance;
+            var car = Vehicles.Car.Active;
+            return game != null && car != null && CanAct && game.Phase is RunPhase.Sewer or RunPhase.Playing &&
+                   (car.transform.position - transform.position).magnitude <= CarReach;
+        }
+
+        /// <summary>Server: a thing of the backpack onto exactly these cells of the car's bed (a full or taken spot: it stays).</summary>
+        public void CargoServer(int index, byte x, byte y, byte rot)
+        {
+            if (index < 0 || index >= m_Items.Count || Locked(index) || !AtCarBed(out var game)) return;
+            var e = m_Items[index];
+            if (!game.Cargo.Add(e.Shape, e.Color, x, y, rot)) return;
+            m_Items.RemoveAt(index);
+            Changed();
+        }
+
+        /// <summary>Server: a thing of the car's bed to other cells of it (or turned there).</summary>
+        public void CargoMoveServer(Vehicles.CargoItem item, byte x, byte y, byte rot)
+        {
+            if (AtCarBed(out var game)) game.Cargo.Move(item, x, y, rot);
         }
 
         /// <summary>A worker's bed's thing (the robot by its net id) into a cell of the backpack.</summary>
@@ -449,11 +479,18 @@ namespace Stealth.Player
             if (!ServerReach.Within(transform.position, position, ReachDistance))
                 position = transform.position + transform.forward * 0.8f;
             var e = m_Items[index];
+            var gm = GameManager.Instance;
+            if (gm != null && gm.OverCarBed(position, out var spot))
+            {
+                // onto the car's bed, on the free cells nearest to the spot; a full bed takes nothing (it stays in the backpack)
+                if (!gm.Cargo.TryPut(e.Shape, e.Color, spot, out _)) return;
+                m_Items.RemoveAt(index);
+                Changed();
+                return;
+            }
             m_Items.RemoveAt(index);
             Changed();
-            var gm = GameManager.Instance;
             if (gm == null) return;
-            if (gm.DropOnCarServer(e.Shape, e.Color, position, yaw)) return; // onto the car's bed: a heap, no cells
             var item = gm.SpawnItemServer(e.Shape, e.Color, position, yaw);
             // a lure speaker dropped on the floor starts playing after a moment (time to walk away)
             if (e.Shape == ItemCatalog.Speaker && item != null)
@@ -583,31 +620,27 @@ namespace Stealth.Player
             Changed();
         }
 
-        /// <summary>Every carried item into the first free spot of the stash, biggest first; what does not fit stays in the backpack.</summary>
+        /// <summary>
+        /// Every carried item into the first free spot, biggest first — of Linus's backpack when he is in reach, else of the
+        /// car's bed when the car is; what does not fit stays in the backpack.
+        /// </summary>
         public void StashAllServer()
         {
             var game = GameManager.Instance;
-            if (game != null && game.Phase is RunPhase.Sewer or RunPhase.Playing && Vehicles.Car.Active != null && CanAct &&
-                (Vehicles.Car.Active.transform.position - transform.position).magnitude < 5f)
+            var carried = m_Items.FindAll(e => !Worn(e)); // (the worn belt bag stays on)
+            if (carried.Count == 0) return;
+            if (!AtHatch(out var stash))
             {
-                // at the car: everything from the backpack onto its bed
-                var rng = new System.Random(m_Items.Count * 7919 + (int)(Time.time * 10f));
-                // (the worn belt bag stays on)
+                if (game == null || game.Phase is not (RunPhase.Sewer or RunPhase.Playing) || Vehicles.Car.Active == null || !CanAct ||
+                    (Vehicles.Car.Active.transform.position - transform.position).magnitude >= 5f) return;
+                // at the car: onto its bed
+                carried.Sort((a, b) => ItemCatalog.Cells(b.Shape).CompareTo(ItemCatalog.Cells(a.Shape)));
                 bool any = false;
-                for (int i = m_Items.Count - 1; i >= 0; i--)
-                {
-                    var e = m_Items[i];
-                    if (Worn(e)) continue;
-                    var spot = game.Cargo.FreeSpot(rng);
-                    game.Cargo.Add(e.Shape, e.Color, spot.x, spot.y, rng.Next(360));
-                    m_Items.RemoveAt(i);
-                    any = true;
-                }
+                foreach (var e in carried)
+                    if (game.Cargo.TryPut(e.Shape, e.Color, null, out _)) { m_Items.Remove(e); any = true; }
                 if (any) Changed();
                 return;
             }
-            var carried = m_Items.FindAll(e => !Worn(e));
-            if (!AtHatch(out var stash) || carried.Count == 0) return;
             if (stash.AddAll(carried, out var left) == 0) return;
             m_Items.RemoveAll(e => !Worn(e));
             m_Items.AddRange(left);

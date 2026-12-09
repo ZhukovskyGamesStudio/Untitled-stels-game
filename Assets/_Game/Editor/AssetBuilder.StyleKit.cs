@@ -278,6 +278,14 @@ namespace Stealth.EditorTools
             kit.VaultWallTile = 2f;
             kit.VaultFloorTile = 1f;
             kit.Threshold = K("Threshold");
+            // the dead rooms' ruin and water (Docs/HouseZones.md), in every style
+            kit.RuinFloor = KitDecals("Dc_floor_rubble", "Dc_floor_scorch", "Dc_floor_oil", "Dc_floor_rubble", "Dc_floor_rust");
+            kit.RuinWall = KitDecals("Dc_wall_leak", "Dc_wall_mold", "Dc_wall_peel", "Dc_wall_scorch", "Dc_wall_mold");
+            var flood = Mat("FX", "FloodWater", new Color(0.1f, 0.13f, 0.11f, 0.62f), smoothness: 0.95f);
+            flood.SetColor("_BaseColor", new Color(0.1f, 0.13f, 0.11f, 0.62f));
+            Translucent(flood);
+            EditorUtility.SetDirty(flood);
+            kit.Flood = flood;
             int count = System.Enum.GetValues(typeof(DecorKind)).Length;
             kit.Pieces = new GameObject[count];
             foreach (var (kind, file) in files)
@@ -389,9 +397,8 @@ namespace Stealth.EditorTools
                 if (!AssetDatabase.IsValidFolder(dir)) continue;
                 var from = new List<Mesh>();
                 var to = new List<Mesh>();
-                foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { dir }))
+                foreach (var path in AssetDatabase.FindAssets("t:Model", new[] { dir }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p, System.StringComparer.Ordinal))
                 {
-                    var path = AssetDatabase.GUIDToAssetPath(guid);
                     var file = Path.GetFileNameWithoutExtension(path);
                     int cut = file.LastIndexOf("__", System.StringComparison.Ordinal);
                     if (cut < 0) continue;
@@ -400,7 +407,8 @@ namespace Stealth.EditorTools
                     try { original = ModelPath(file.Substring(0, cut)); }
                     catch (FileNotFoundException) { continue; }
                     var originals = AssetDatabase.LoadAllAssetsAtPath(original).OfType<Mesh>().ToDictionary(m => m.name, m => m);
-                    foreach (var variant in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>())
+                    // (by name: Unity hands a file's meshes over in no fixed order, and the list was saved anew, reordered, by every build)
+                    foreach (var variant in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().OrderBy(m => m.name, System.StringComparer.Ordinal))
                         if (originals.TryGetValue(variant.name, out var o))
                         {
                             from.Add(o);

@@ -179,16 +179,34 @@ namespace Stealth.Enemies
         }
 
         /// <summary>Server: go and check a spot (alarm, radio).</summary>
-        public void InvestigateServer(Vector3 position, bool alarm) => m_Brain?.Investigate(position, alarm, Time.time);
+        public void InvestigateServer(Vector3 position, bool alarm)
+        {
+            if (alarm) Searching();
+            m_Brain?.Investigate(position, alarm, Time.time);
+        }
+
+        /// <summary>Until then it searches the dead rooms too (an alarm made it hunt: <see cref="DangerZones.Patrols"/>).</summary>
+        float m_SearchUntil = -1f;
+        void Searching() => m_SearchUntil = Time.time + (Tuning.Level.Security?.Danger?.DeadSearchTime ?? 60f);
+        /// <summary>Hunting intruders after an alarm: its rounds take in the dead rooms as well.</summary>
+        bool Hunting => Time.time < m_SearchUntil || (m_Brain != null && m_Brain.Shift == GuardShift.Hunting);
 
         /// <summary>Server: rests on a charging dock here until an alarm (<see cref="RobotBrain.SetDock"/>).</summary>
         public void DockServer(Vector3 dock, Vector3 facing) => m_Brain?.SetDock(dock, facing, Time.time);
         /// <summary>Server: an alarm somewhere in the house (a docked robot wakes and hunts).</summary>
-        public void AlarmServer(Vector3 position) => m_Brain?.Alarm(position, Time.time);
+        public void AlarmServer(Vector3 position)
+        {
+            Searching();
+            m_Brain?.Alarm(position, Time.time);
+        }
+        /// <summary>Server: goes where it is called right now (<see cref="RobotBrain.Answers"/>; hacked — no).</summary>
+        public bool Answers(bool alarm) => !IsHacked && m_Brain != null && m_Brain.Answers(alarm);
         /// <summary>Has a charging dock (a guard of the new enemy mode).</summary>
         public bool Docked => m_Brain != null && m_Brain.Docked;
         /// <summary>Resting on its dock right now.</summary>
         public bool Resting => m_Brain != null && m_Brain.Resting;
+        /// <summary>Where its charging dock puts it (meaningful while <see cref="Docked"/>).</summary>
+        public Vector3 DockSpot => m_Brain != null ? m_Brain.DockSpot : transform.position;
 
         // ------------------------------------------------------------------ update
 
@@ -213,12 +231,25 @@ namespace Stealth.Enemies
             }
         }
 
+        float m_NextRateLook;
+
+        /// <summary>Server, twice a second: how fast its dock charges now (its charging room's power dial: <see cref="ChargePower.RateAt"/>).</summary>
+        void UpdateChargeRateServer(float now)
+        {
+            if (now < m_NextRateLook || !m_Brain.Docked) return;
+            m_NextRateLook = now + 0.5f;
+            m_Brain.SetChargeRate(ChargePower.RateAt(ActiveLevel.Layout, m_Brain.DockSpot, World.IsOpened), now);
+        }
+
         void Update()
         {
+            ShowAttack();
             if (!IsServer || m_Brain == null || !m_Agent.isOnNavMesh) return;
+            UpdateChargeRateServer(Time.time); // (even hacked or frozen: its battery follows the dial all along)
             if (DevFlags.FreezeRobots || UpdateHackServer() || !GameManager.IsPlaying)
             {
                 m_Agent.isStopped = true;
+                CancelAttackServer();
                 return;
             }
             float now = Time.time, dt = Time.deltaTime;
@@ -232,7 +263,7 @@ namespace Stealth.Enemies
             else if (UpdateRoleServer(now, dt)) { }
             else if (!Traits.MovesLoot || !UpdateLootErrandServer(now, dt)) m_Brain.Tick(now, dt);
             UpdateDoorways(now, dt);
-            UpdateStrikeServer(now);
+            UpdateAttackServer(now, dt);
             if (m_Walk != null) UpdateTripodServer(dt);
             else HoldOnDock(dt);
             SetMode(ModeOf(m_Brain.State)); // (resting comes and goes without a change of state)
@@ -382,6 +413,12 @@ namespace Stealth.Enemies
 
         public void Face(Vector3 point, float dt)
         {
+            if (Attacking) return; // (its blow goes where it was drawn back to, not round after the player)
+            FaceNow(point, dt);
+        }
+
+        void FaceNow(Vector3 point, float dt)
+        {
             var dir = point - transform.position;
             dir.y = 0;
             if (dir.sqrMagnitude < 0.01f) return;
@@ -392,8 +429,8 @@ namespace Stealth.Enemies
 
         public void Attack(IIntruder target)
         {
-            // not through a shut door (or a wall): what it reaches with is at the chest, what it hits too
-            AttackServer(target); // by its kind of attack: a hit (not through a shut door or a wall), a net, a shot…
+            // by its kind of attack — a hit (not through a shut door or a wall), a net, a shot… — after its windup
+            BeginAttackServer(target);
         }
 
         public void RaiseAlarm(Vector3 at, float radius)
@@ -402,20 +439,79 @@ namespace Stealth.Enemies
             if (GameManager.Instance != null) GameManager.Instance.RaiseAlarmServer(at, radius);
         }
 
-        /// <summary>Radio: nearby robots on the same floor come to check the spot (they do not chase right away).</summary>
-        public void CallForBackup(Vector3 at)
+        /// <summary>
+        /// Radio: nearby robots on the same floor come to check the spot (they do not chase right away) — a little ahead of
+        /// where the intruder was seen, where they were heading; each to its own place round it (<see cref="BackupPlan"/>).
+        /// </summary>
+        public void CallForBackup(Vector3 at, Vector3 heading)
         {
             if (Faction == Stealth.Level.Faction.Renegade) return;
             var positions = new List<Vector3>(Robots.Count);
             foreach (var r in Robots) positions.Add(r.transform.position);
+            var called = new List<RobotController>();
             foreach (int i in RobotRadio.Recipients(transform.position, positions))
-                if (Robots[i].Faction == Stealth.Level.Faction.Servant) Robots[i].InvestigateServer(at, false);
+                if (Robots[i].Faction == Stealth.Level.Faction.Servant && Robots[i].Answers(false)) called.Add(Robots[i]);
+            var s = Tuning.Level.Security?.Backup ?? new BackupSettings();
+            var spot = Ahead(at, BackupPlan.Lead(at, heading, s.LeadTime, s.MaxLead), m_Agent.areaMask);
+            var to = PlacesRound(spot, called, m_Agent.areaMask);
+            for (int i = 0; i < called.Count; i++) called[i].InvestigateServer(to[i], false);
             Pulse(PulseRadio);
+        }
+
+        /// <summary>The spot ahead on the navmesh in a straight line from where they were seen (not through a wall).</summary>
+        static Vector3 Ahead(Vector3 seen, Vector3 ahead, int mask)
+        {
+            if ((ahead - seen).sqrMagnitude < 0.01f || !NavMesh.SamplePosition(seen, out var from, 1.5f, mask)) return seen;
+            return NavMesh.Raycast(from.position, ahead, out var hit, mask) ? hit.position : ahead;
+        }
+
+        /// <summary>
+        /// Server: where each of <paramref name="robots"/> goes when called to <paramref name="spot"/> — the nearest to it,
+        /// the next ones inside the doorways of its room, the rest round it (<see cref="BackupPlan.Assign"/>), all on the
+        /// navmesh in a straight line from the spot.
+        /// </summary>
+        public static Vector3[] PlacesRound(Vector3 spot, IReadOnlyList<RobotController> robots, int mask)
+        {
+            var s = Tuning.Level.Security?.Backup ?? new BackupSettings();
+            var from = new List<Vector3>(robots.Count);
+            foreach (var r in robots) from.Add(r.transform.position);
+            var to = BackupPlan.Assign(spot, from, DoorwayPosts(spot, s), s.Spread);
+            bool onMesh = NavMesh.SamplePosition(spot, out var at, 1.5f, mask);
+            for (int i = 0; i < to.Length; i++)
+            {
+                if (!onMesh || (to[i] - spot).sqrMagnitude < 0.01f) continue;
+                // (a doorway's post or a place round the spot behind a wall or a piece of furniture: as far as the way is clear)
+                if (NavMesh.Raycast(at.position, to[i], out var hit, mask)) to[i] = (hit.position - at.position).magnitude > 1f ? hit.position : spot;
+            }
+            return to;
+        }
+
+        /// <summary>Just inside each doorway of the spot's room (not a vent, not too far): where the called robots after the first stand.</summary>
+        static List<Vector3> DoorwayPosts(Vector3 spot, BackupSettings s)
+        {
+            var posts = new List<Vector3>();
+            var l = ActiveLevel.Layout;
+            if (l?.Plan == null || l.Plan.RoomAt(spot + Vector3.up * 0.3f) is not PlanRoom room) return posts;
+            foreach (var d in l.Doorways)
+            {
+                if (d.High || d.Floor != room.Floor || (d.RoomA != room.Id && d.RoomB != room.Id)) continue;
+                var across = d.Rotation * Vector3.forward;
+                across.y = 0f;
+                foreach (float side in new[] { 1f, -1f })
+                {
+                    var p = d.Position + across.normalized * (side * s.PostInset);
+                    if (l.Plan.RoomAt(p + Vector3.up * 0.3f) != room) continue;
+                    p.y = spot.y;
+                    if (new Vector2(p.x - spot.x, p.z - spot.z).magnitude <= s.PostReach) posts.Add(p);
+                    break;
+                }
+            }
+            return posts;
         }
 
         protected override void OnPulse(byte effect)
         {
-            if (OnRolePulse(effect)) return;
+            if (OnAttackPulse(effect) || OnRolePulse(effect)) return;
             if (effect == PulseStomp)
             {
                 // The wave on every peer: a ring along the floor, a thump, the body dips.
@@ -428,13 +524,6 @@ namespace Stealth.Enemies
                 Audio.Sfx.At(Audio.Sfx.Bank?.SeismicThump, transform.position, 1f, Audio.Sfx.Group.Robots, LevelRandom.Shared(RandomChannel.Audio).Range(0.92f, 1.05f));
                 var anim = GetComponent<RobotAnimator>();
                 if (anim != null) anim.Stomp();
-                return;
-            }
-            if (effect == PulseStrike)
-            {
-                // the microphone's boom swings (TripodRig); a whoosh
-                if (Tripod != null) Tripod.Strike(Traits.StrikeTime);
-                Audio.Sfx.At(Audio.Sfx.Bank?.NetThrow, Position, 0.9f, Audio.Sfx.Group.Robots);
                 return;
             }
             if (effect == PulseRobbed)
@@ -494,9 +583,17 @@ namespace Stealth.Enemies
             var rng = LevelRandom.Shared(RandomChannel.Patrol);
             bool sameFloorOnly = !Traits.CanUseStairs || rng.Value() < 0.75f;
             var options = layout.PatrolPoints.FindAll(p => (!sameFloorOnly || LevelLayout.FloorOf(p.y) == myFloor) && MayVisit(layout, p));
-            // its rounds keep to rooms dangerous enough for it: the staff goes anywhere, a guard not into the green rooms
+            // its rounds keep to rooms dangerous enough for it: the staff goes anywhere, a guard not into the green rooms;
+            // no servant into the dead ones but on a hunt; a renegade keeps to its dead part (its lair) where the house has one
             var own = RobotRoster.ZoneOf(Kind);
-            var zoned = own == DangerZone.Green ? options : options.FindAll(p => DangerZones.Patrols(own, layout.ZoneAt(p)));
+            bool hunting = Hunting;
+            List<Vector3> zoned;
+            if (Faction == Faction.Renegade)
+            {
+                var lair = layout.ZoneAt(m_Home) == DangerZone.Dead;
+                zoned = lair ? options.FindAll(p => layout.ZoneAt(p) == DangerZone.Dead && Vector3.Distance(p, m_Home) < 25f) : options;
+            }
+            else zoned = options.FindAll(p => DangerZones.Patrols(own, layout.ZoneAt(p), hunting));
             if (zoned.Count > 0) options = zoned;
             if (options.Count == 0) options = layout.PatrolPoints;
             // Prefer nearby rooms so that robots keep "their" area.

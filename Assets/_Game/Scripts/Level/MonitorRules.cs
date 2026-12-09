@@ -25,12 +25,13 @@ namespace Stealth.Level
             new int[0], new[] { 1 }, new[] { 0, 2 }, new[] { 0, 1, 2 }, new[] { 0, 1, 2, 4 }, new[] { 0, 1, 2, 3, 5 }, new[] { 0, 1, 2, 3, 4, 5 },
         };
 
-        /// <summary>How many monitors a terminal of this kind lights: a floor each (map), a camera each (cameras), one (hacking), none (the door's kiosk).</summary>
+        /// <summary>How many monitors a terminal of this kind lights: a floor each (map), a camera each (cameras), one (hacking, overload: its room), none (the door's kiosk).</summary>
         public static int Count(TerminalKind kind, int floors, int cameras) => kind switch
         {
             TerminalKind.Map => Mathf.Clamp(floors, 1, MaxMapFloors),
             TerminalKind.Cameras => Mathf.Clamp(cameras, 1, MaxMonitors),
             TerminalKind.Hacking => 1,
+            TerminalKind.Overload => 1, // (its one screen: the charging room's picture)
             _ => 0,
         };
 

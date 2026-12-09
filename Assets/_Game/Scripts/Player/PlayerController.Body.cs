@@ -206,6 +206,7 @@ namespace Stealth.Player
             HoldTheWheel();
             HoldTheLadder();
             m_Rig.Wrapped = Downed && Captive == CaptiveKind.Cocoon;
+            DragRig();
             m_Rig.Pose(speed, Crouching, Downed, IsOwner ? Motor.Pitch : LookPitch, SeatIndex >= 0 || Choosing, Pose, m_ClimbSpeed, holding || (inside && torch), ShownLookYaw);
         }
 

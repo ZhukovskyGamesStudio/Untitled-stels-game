@@ -7,7 +7,7 @@ namespace Stealth.Player
     /// <summary>
     /// Knocked out and held: a player that lies does not get up alone — a servant carries them to the prison, a renegade
     /// to its own place (a spider's cocoon), a teammate brings them round with E (<see cref="CaptiveRules"/>). The server
-    /// owns the state; the owner keeps the body where it is held (on the robot's back, in the place).
+    /// owns the state; the owner keeps the body where it is held (dragged behind a robot, in the place).
     /// </summary>
     public partial class PlayerController
     {
@@ -85,12 +85,30 @@ namespace Stealth.Player
             }
         }
 
-        /// <summary>Where a robot holds the body it carries: over its back.</summary>
-        public static Vector3 CarryPoint(Detector robot) => robot.transform.position + Vector3.up * 0.9f - robot.transform.forward * 0.25f;
+        /// <summary>The robot dragging this player on this peer, or null.</summary>
+        public RobotController Dragger => Captor as RobotController;
+
+        /// <summary>Where the dragged body's player is kept before its rig knows better: on the floor behind the robot.</summary>
+        public static Vector3 DragPoint(Detector robot) => robot.transform.position - robot.transform.forward * (DragRules.Behind + 0.2f);
+
+        /// <summary>Every peer: the rig is dragged by the robot's hand while a robot has the body (<see cref="DragRules"/>).</summary>
+        void DragRig()
+        {
+            var robot = Dragger;
+            if (robot == null) { m_Rig.LetGoOfDrag(); return; }
+            // the robot's own hand, where it has one to reach with (RobotAnimator.HoldAnkle), else the point by its side
+            if (m_DraggerArmOf != robot) { m_DraggerArmOf = robot; m_DraggerArm = robot.GetComponent<RobotAnimator>(); }
+            var grip = m_DraggerArm != null ? m_DraggerArm.HoldAnkle(robot.Traits.DragGrip)
+                : DragRules.Grip(robot.transform.position, robot.transform.rotation, robot.Traits.DragGrip);
+            m_Rig.DragBy(grip, robot.transform);
+        }
+
+        RobotController m_DraggerArmOf;
+        RobotAnimator m_DraggerArm;
 
         /// <summary>
-        /// Owner: held, the body stays where it is held — on the robot's back while carried, at the spot in a place; the
-        /// motor does not run. True while held.
+        /// Owner: held, the body stays where it is held — where the drag has it while a robot drags it by the ankle (so
+        /// that, dropped, it lies where it was), at the spot in a place; the motor does not run. True while held.
         /// </summary>
         bool HoldCaptive()
         {
@@ -100,7 +118,7 @@ namespace Stealth.Player
             {
                 var robot = Captor;
                 if (robot == null) return true; // (not spawned here yet: stay put)
-                at = CarryPoint(robot);
+                at = m_Rig != null && m_Rig.Dragged ? m_Rig.DragFloor : DragPoint(robot);
             }
             m_Controller.enabled = false; // (no step-up, no pushing out of the robot's capsule)
             transform.position = at;
@@ -110,7 +128,7 @@ namespace Stealth.Player
 
         // ------------------------------------------------------------------ server
 
-        /// <summary>Server: a robot lifts the lying player on its back. False if they are not there to be lifted.</summary>
+        /// <summary>Server: a robot takes the lying player by the ankle to drag away. False if they are not there to be lifted.</summary>
         public bool PickUpServer(Detector captor)
         {
             if (!IsServer || captor == null || !KnockedOut || Captive != CaptiveKind.None) return false;

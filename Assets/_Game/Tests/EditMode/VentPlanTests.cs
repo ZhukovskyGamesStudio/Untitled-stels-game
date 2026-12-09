@@ -160,7 +160,7 @@ namespace Stealth.Tests
                     foreach (var g in net.Grates)
                     {
                         // (a hospital's patient and treatment rooms give their walls to the beds and machines first: Furnisher.Climb)
-                        if (g.Room >= 0 && l.Plan.Rooms[g.Room].Type is RoomType.Ward or RoomType.Operating or RoomType.Imaging or RoomType.NurseStation) continue;
+                        if (g.Room >= 0 && l.Plan.Rooms[g.Room].Type is RoomType.Ward or RoomType.Operating or RoomType.Imaging or RoomType.NurseStation or RoomType.Morgue) continue;
                         grates++;
                         if (g.ClimbDir < 0) continue;
                         climbs++;

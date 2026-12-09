@@ -161,6 +161,26 @@ namespace Stealth.EditorTools
                             floors.Add(Under(t, "Clinic_Floor", 2f));
                             continue;
                         }
+                        if (t == RoomType.Morgue)
+                        {
+                            // a morgue is one of four by the seed: theatre panels; white tiles to the ceiling over grey floor
+                            // tiles (the cold room); cream tiles to head height under paint over beige tiles (the old
+                            // basement morgue); green tiles to 1.5 m under paint over dark tiles
+                            looks.Add(Room(t, "Theatre_Wall", 2f, null, 0f, "Clinic_Ceiling")); floors.Add(Under(t, "Theatre_Floor", 2f));
+                            looks.Add(Room(t, "Fin_TileWhite", 0.6f, null, 0f, "Clinic_Ceiling", 1.2f)); floors.Add(Under(t, "Fin_FloorTileGrey", 1.2f));
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Fin_TileCream", 1.9f, "Clinic_Ceiling", 1.2f, 0.6f)); floors.Add(Under(t, "Fin_FloorTileBeige", 1.2f));
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Fin_TileGreen", 1.5f, "Clinic_Ceiling", 1.2f, 0.6f)); floors.Add(Under(t, "Fin_FloorTileDark", 1.2f));
+                            continue;
+                        }
+                        if (t == RoomType.Lab)
+                        {
+                            // a lab is one of three by the seed: paint over the guard band and vinyl; white subway tile to 1.4 m
+                            // over grey floor tiles (the wet benches); the clean room's white panels over its seamless floor
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Clinic_Floor", 2f));
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Fin_SubwayWhite", 1.4f, "Clinic_Ceiling", 1.2f, 0.6f)); floors.Add(Under(t, "Fin_FloorTileGrey", 1.2f));
+                            looks.Add(Room(t, "Theatre_Wall", 2f, null, 0f, "Clinic_Ceiling")); floors.Add(Under(t, "Theatre_Floor", 2f));
+                            continue;
+                        }
                         bool theatre = t is RoomType.Operating or RoomType.Imaging;
                         looks.Add(theatre ? Room(t, "Theatre_Wall", 2f, null, 0f, "Clinic_Ceiling")
                             : Room(t, t == RoomType.Ward ? "Clinic_WardWall" : "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));

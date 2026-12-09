@@ -30,8 +30,10 @@ namespace Stealth.Audio
         public AudioClip SeismicThump;
         [Tooltip("A camera that is noticing someone beeps, faster and faster.")]
         public AudioClip CameraBeep;
-        [Tooltip("A hound's paw / a spider's foot (the guard's foot is RobotStep).")]
+        [Tooltip("Older single steps of a paw and a spider's foot (no longer played: the walking robots step with the takes below).")]
         public AudioClip StepLight, SpiderStep;
+        [Tooltip("The walking robots' steps by their size, weight and threat (AudioRules.StepOf, Tools/Audio/recorded.py *_step): four takes of each; the rest step with RobotStep.")]
+        public AudioClip[] GuardSteps = new AudioClip[0], HeavySteps = new AudioClip[0], StompSteps = new AudioClip[0], LightSteps = new AudioClip[0], SpiderSteps = new AudioClip[0];
         [Tooltip("Motor loops of the other robots: joints of legged ones, tracks, the sweeper's brush, a turbine.")]
         public AudioClip MotorServo, MotorTracks, MotorBrush, MotorTurbine;
         [Tooltip("A guard's loops (GuardSounds): resting on its dock, walking its rounds, chasing.")]
@@ -120,6 +122,17 @@ namespace Stealth.Audio
             StepSurface.Metal => StepMetal,
             StepSurface.Wet => StepWet,
             _ => StepConcrete,
+        };
+
+        /// <summary>The takes of a robot's step (null: it steps with RobotStep).</summary>
+        public AudioClip[] RobotSteps(RobotStepSound step) => step switch
+        {
+            RobotStepSound.Guard => GuardSteps,
+            RobotStepSound.Heavy => HeavySteps,
+            RobotStepSound.Stomp => StompSteps,
+            RobotStepSound.Light => LightSteps,
+            RobotStepSound.Spider => SpiderSteps,
+            _ => null,
         };
 
         /// <summary>One of several takes of a sound (null: none).</summary>

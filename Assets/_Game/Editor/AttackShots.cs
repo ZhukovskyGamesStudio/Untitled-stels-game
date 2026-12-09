@@ -1,0 +1,243 @@
+using System.IO;
+using System.Linq;
+using Stealth.Configs;
+using Stealth.Enemies;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Stealth.EditorTools
+{
+    /// <summary>
+    /// «Ready — act» of every robot that attacks (Enemies.TelegraphRules, RobotAnimator.Telegraph), without the game:
+    /// each robot runs its attack frame by frame at a post standing where a player would. A picture a robot →
+    /// Logs/attacks/&lt;robot&gt;.png: a column a moment (at rest, half the windup, drawn all the way back, the blow, on
+    /// the way back), rows: from the side, from the front quarter. A gun's sight line and the spider's coil are set by
+    /// the tool the way the game sets them. Menu Stealth → Attack Pictures, or Tools/attack_shots.sh (ONLY=guard,nurse; TILE=384).
+    /// </summary>
+    public static class AttackShots
+    {
+        static readonly string[] Robots =
+        {
+            "Guard", "Gunner", "Maniac", "Nurse", "Thumper", "Sorter", "Sweeper", "Driller", "Mimic", "Drone", "Banshee",
+            "Exterminator", "Salesman", "Spider",
+        };
+        const float Step = 1f / 60f;
+
+        [MenuItem("Stealth/Attack Pictures")]
+        public static void Render()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var styles = GameConfig.Load().Styles;
+            var style = styles.Default;
+            string Env(string n, string or) => string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable(n)) ? or : System.Environment.GetEnvironmentVariable(n);
+            var only = Env("ONLY", "").ToLowerInvariant().Split(',').Where(s => s.Length > 0).ToArray();
+            int tile = int.Parse(Env("TILE", "384"));
+
+            foreach (var l in new[] { (1.2f, new Vector3(50f, 150f, 0f)), (0.6f, new Vector3(20f, -40f, 0f)), (0.5f, new Vector3(30f, 0f, 0f)) })
+            {
+                var light = new GameObject("Light").AddComponent<Light>();
+                light.type = LightType.Directional;
+                light.intensity = l.Item1;
+                light.shadows = LightShadows.None;
+                light.transform.rotation = Quaternion.Euler(l.Item2);
+            }
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.45f, 0.46f, 0.5f);
+            var cam = new GameObject("Camera").AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.24f, 0.26f, 0.3f);
+            cam.fieldOfView = 34f;
+            var rt = new RenderTexture(tile, tile, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8 };
+            cam.targetTexture = rt;
+            var tex = new Texture2D(tile, tile, TextureFormat.RGB24, false);
+
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.localScale = new Vector3(40f, 0.2f, 40f);
+            floor.transform.position = new Vector3(0f, -0.1f, 0f);
+            // the player's place: a post of a person's size, its own colour
+            var post = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            post.transform.localScale = new Vector3(0.5f, 0.88f, 0.5f);
+            var paint = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.95f, 0.55f, 0.15f) };
+            post.GetComponent<Renderer>().sharedMaterial = paint;
+            Physics.SyncTransforms();
+            cam.transform.SetPositionAndRotation(new Vector3(0f, 2f, -5f), Quaternion.identity);
+            cam.Render(); // (the first frame of a new material is drawn wrong)
+
+            string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "attacks");
+            Directory.CreateDirectory(dir);
+            foreach (string name in Robots)
+            {
+                if (only.Length > 0 && !only.Contains(name.ToLowerInvariant())) continue;
+                var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Robots/Robot{name}.prefab"));
+                SurfaceSheet.Dress(go, styles, style, null, true);
+                foreach (var line in go.GetComponentsInChildren<LineRenderer>(true)) line.enabled = false;
+                var robot = go.GetComponent<RobotController>();
+                var spider = go.GetComponent<SpiderBot>();
+                var anim = go.GetComponent<RobotAnimator>();
+                var legs = go.GetComponent<ProceduralLegs>();
+                var model = go.transform.Find("Model");
+                float hover = robot != null ? robot.Traits.HoverHeight : 0f;
+                go.transform.SetPositionAndRotation(Vector3.up * hover, Quaternion.identity);
+                var kind = robot != null ? robot.Traits.Attack : AttackKind.Hit;
+                float windup = robot != null ? robot.Traits.Windup : spider.Profile.CoilTime;
+                float reach = robot != null ? Mathf.Min(robot.Traits.AttackRange * 0.85f, 3.2f) : 2.4f;
+                post.transform.position = new Vector3(0f, 0.88f, reach);
+                Physics.SyncTransforms();
+                if (anim != null) anim.Setup();
+                if (legs != null) legs.Setup();
+                var modelRest = model != null ? model.localPosition : Vector3.zero;
+                // settle on its legs before anything starts
+                for (int i = 0; i < 30; i++)
+                {
+                    if (anim != null) anim.Tick(Step);
+                    if (legs != null) legs.Step(Step);
+                }
+
+                float act = TelegraphRules.ActTime;
+                float[] moments = { -1f, windup * 0.5f, windup - 0.01f, windup + act, windup + act + TelegraphRules.RecoverTime * 0.45f };
+                var strip = new Texture2D(tile * moments.Length, tile * 2, TextureFormat.RGB24, false);
+                float clock = 0f;
+                bool started = false;
+                for (int shot = 0; shot < moments.Length; shot++)
+                {
+                    while (moments[shot] >= 0f && clock < moments[shot])
+                    {
+                        if (!started)
+                        {
+                            started = true;
+                            if (anim != null && robot != null) anim.Telegraph(kind, windup);
+                        }
+                        clock += Step;
+                        if (anim != null) anim.Tick(Step);
+                        if (spider != null)
+                        {
+                            // (SpiderBot.TickLocal: drawn in through the windup, flung out with the leap)
+                            float coil = Mathf.Max(-TelegraphRules.Swing(clock, windup), 0f);
+                            if (legs != null) legs.Tuck = coil;
+                            if (model != null) model.localPosition = modelRest + Vector3.down * (0.07f * coil);
+                        }
+                        if (legs != null) legs.Step(Step);
+                    }
+                    // a gun's sight line while it aims, the tracer with the shot (RobotController.ShowAttack)
+                    if (robot != null && robot.Tracer != null)
+                    {
+                        bool aiming = started && clock < windup, firing = started && clock >= windup && clock < windup + act + 0.02f;
+                        robot.Tracer.enabled = aiming || firing;
+                        var end = post.transform.position + Vector3.up * 0.2f;
+                        robot.Tracer.SetPosition(1, robot.Tracer.transform.InverseTransformPoint(end));
+                        robot.Tracer.widthMultiplier = firing ? 0.03f : TelegraphRules.Follows(clock, windup) ? 0.009f : 0.017f;
+                    }
+
+                    var centre = new Vector3(0f, hover * 0.5f + 0.9f, reach * 0.5f);
+                    float back = Mathf.Max(3.6f, reach * 0.9f + 2.6f) + hover * 0.7f;
+                    for (int view = 0; view < 2; view++)
+                    {
+                        var from = view == 0 ? new Vector3(-back, 0.5f, 0f) : new Vector3(back * 0.62f, 1.3f, back * 0.75f);
+                        cam.transform.position = centre + from;
+                        cam.transform.rotation = Quaternion.LookRotation(centre - cam.transform.position, Vector3.up);
+                        cam.Render();
+                        RenderTexture.active = rt;
+                        tex.ReadPixels(new Rect(0, 0, tile, tile), 0, 0);
+                        tex.Apply();
+                        RenderTexture.active = null;
+                        strip.SetPixels(shot * tile, (1 - view) * tile, tile, tile, tex.GetPixels());
+                    }
+                }
+                Debug.Log($"[Attack] {name}: {kind}, windup {windup:0.00} s, post at {reach:0.0} m");
+                strip.Apply();
+                File.WriteAllBytes(Path.Combine(dir, name.ToLowerInvariant() + ".png"), strip.EncodeToPNG());
+                Object.DestroyImmediate(strip);
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        static readonly string[] Mobile =
+        {
+            "Guard", "Gunner", "Warden", "Maniac", "Nurse", "Drone", "Worker", "Repairman", "Sorter", "Driller", "Mimic",
+            "Exterminator", "Salesman", "Listener", "Banshee", "Thumper", "Sweeper", "Smoker", "Polluter",
+        };
+
+        /// <summary>
+        /// How every mobile robot looks at rest, framed by its own size: from the front quarter and from the front, five
+        /// robots a sheet → Logs/attacks/looks0..3.png (what it senses with is modelled into the body: its lens shows here).
+        /// Menu Stealth → Robot Looks, or LOOKS=1 Tools/attack_shots.sh.
+        /// </summary>
+        [MenuItem("Stealth/Robot Looks")]
+        public static void Looks()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var styles = GameConfig.Load().Styles;
+            string env = System.Environment.GetEnvironmentVariable("TILE");
+            int tile = string.IsNullOrEmpty(env) ? 384 : int.Parse(env);
+            foreach (var l in new[] { (1.2f, new Vector3(50f, 150f, 0f)), (0.6f, new Vector3(20f, -40f, 0f)), (0.5f, new Vector3(30f, 0f, 0f)) })
+            {
+                var light = new GameObject("Light").AddComponent<Light>();
+                light.type = LightType.Directional;
+                light.intensity = l.Item1;
+                light.shadows = LightShadows.None;
+                light.transform.rotation = Quaternion.Euler(l.Item2);
+            }
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.45f, 0.46f, 0.5f);
+            var cam = new GameObject("Camera").AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.24f, 0.26f, 0.3f);
+            cam.fieldOfView = 30f;
+            var rt = new RenderTexture(tile, tile, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8 };
+            cam.targetTexture = rt;
+            var tex = new Texture2D(tile, tile, TextureFormat.RGB24, false);
+            string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "attacks");
+            Directory.CreateDirectory(dir);
+            const int perSheet = 5;
+            Texture2D sheet = null;
+            // ONLY=drone,guard — just these; LOW=1 — from below the middle (a lens under a flyer's belly)
+            string pick = (System.Environment.GetEnvironmentVariable("ONLY") ?? "").ToLowerInvariant();
+            var robots = pick.Length > 0 ? Mobile.Where(m => pick.Split(',').Contains(m.ToLowerInvariant())).ToArray() : Mobile;
+            float low = string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("LOW")) ? 0f : -0.5f;
+            for (int i = 0; i < robots.Length; i++)
+            {
+                if (i % perSheet == 0) sheet = new Texture2D(tile * perSheet, tile * 2, TextureFormat.RGB24, false);
+                var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Robots/Robot{robots[i]}.prefab"));
+                SurfaceSheet.Dress(go, styles, styles.Default, null, true);
+                foreach (var line in go.GetComponentsInChildren<LineRenderer>(true)) line.enabled = false;
+                var bounds = new Bounds();
+                bool any = false;
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (!any) bounds = r.bounds; else bounds.Encapsulate(r.bounds);
+                    any = true;
+                }
+                float back = bounds.extents.magnitude / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.05f;
+                for (int view = 0; view < 2; view++)
+                {
+                    var from = view == 0 ? new Vector3(0.6f, 0.3f + low, 0.75f).normalized : new Vector3(0f, 0.12f + low, 1f).normalized;
+                    cam.transform.position = bounds.center + from * back;
+                    cam.transform.rotation = Quaternion.LookRotation(bounds.center - cam.transform.position, Vector3.up);
+                    cam.Render();
+                    if (i == 0 && view == 0) cam.Render(); // (the first frame of a new material is drawn wrong)
+                    RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, tile, tile), 0, 0);
+                    tex.Apply();
+                    RenderTexture.active = null;
+                    sheet.SetPixels(i % perSheet * tile, (1 - view) * tile, tile, tile, tex.GetPixels());
+                }
+                Object.DestroyImmediate(go);
+                if (i % perSheet == perSheet - 1 || i == robots.Length - 1)
+                {
+                    sheet.Apply();
+                    File.WriteAllBytes(Path.Combine(dir, $"looks{i / perSheet}.png"), sheet.EncodeToPNG());
+                    Object.DestroyImmediate(sheet);
+                }
+            }
+        }
+
+        public static void Batch()
+        {
+            bool looks = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("LOOKS"));
+            try { if (looks) Looks(); else Render(); }
+            catch (System.Exception e) { Debug.LogException(e); EditorApplication.Exit(1); return; }
+            EditorApplication.Exit(0);
+        }
+    }
+}

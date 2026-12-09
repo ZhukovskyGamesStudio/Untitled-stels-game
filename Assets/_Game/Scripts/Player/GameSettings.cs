@@ -23,10 +23,6 @@ namespace Stealth.Player
         public static float MusicVolume { get; set; } = DefaultMusicVolume;
         /// <summary>How edges are smoothed (<see cref="SmoothingRules"/>).</summary>
         public static Smoothing Smoothing { get; set; } = SmoothingRules.Default;
-        /// <summary>The style's light and colour after their rework (off: as they were before it). Picture only.</summary>
-        public static bool NewLighting { get; set; } = true;
-        /// <summary>The models' own baked maps and the 2K surface scans (off: without the maps, the scans as they were at 1K). Picture only.</summary>
-        public static bool NewTextures { get; set; } = true;
         /// <summary>How big the textures are read (<see cref="TextureSizeRules"/>). Picture only.</summary>
         public static TextureSize TextureSize { get; set; } = TextureSizeRules.Default;
         /// <summary>The frame rate and the frame's time in a corner of the screen (<see cref="FrameMeter"/>).</summary>
@@ -38,6 +34,12 @@ namespace Stealth.Player
         /// house, 2026-12-03); off — every lamp draws everything every frame. Picture only; shows from the next house.
         /// </summary>
         public static bool ShadowCache { get; set; } = true;
+        /// <summary>How many room lamps have shadows at once (<see cref="LightSettingsRules"/>). Picture only.</summary>
+        public static LightBudgetLevel LightBudget { get; set; } = LightSettingsRules.DefaultBudget;
+        /// <summary>How far from the camera lamps are lit at all. Picture only.</summary>
+        public static LightReach LightReach { get; set; } = LightSettingsRules.DefaultReach;
+        /// <summary>Under an unlimited budget: only the lamps of rooms the camera sees (and its own) are lit.</summary>
+        public static bool SeenRoomsOnly { get; set; } = true;
 
         static bool s_Loaded;
 
@@ -66,9 +68,10 @@ namespace Stealth.Player
             Smoothing = SmoothingRules.Clamp(Int("smoothing", (int)SmoothingRules.Default));
             VSync = Int("vsync", 1) == 1;
             ShadowCache = Int("shadowCache", 1) == 1;
+            LightBudget = LightSettingsRules.ClampBudget(Int("lightBudget", (int)LightSettingsRules.DefaultBudget));
+            LightReach = LightSettingsRules.ClampReach(Int("lightReach", (int)LightSettingsRules.DefaultReach));
+            SeenRoomsOnly = Int("seenRoomsOnly", 1) == 1;
             ShowFps = Int("showFps", 0) == 1;
-            NewLighting = Int("lighting", 1) == 1;
-            NewTextures = Int("textures", 1) == 1;
             TextureSize = TextureSizeRules.Clamp(Int("textureSize", (int)TextureSizeRules.Default));
         }
 
@@ -85,9 +88,10 @@ namespace Stealth.Player
             PlayerPrefs.SetInt(Prefix + "smoothing", (int)Smoothing);
             PlayerPrefs.SetInt(Prefix + "vsync", VSync ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "shadowCache", ShadowCache ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "lightBudget", (int)LightBudget);
+            PlayerPrefs.SetInt(Prefix + "lightReach", (int)LightReach);
+            PlayerPrefs.SetInt(Prefix + "seenRoomsOnly", SeenRoomsOnly ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "showFps", ShowFps ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "lighting", NewLighting ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "textures", NewTextures ? 1 : 0);
             PlayerPrefs.SetInt(Prefix + "textureSize", (int)TextureSize);
             Controls.Save();
             PlayerPrefs.Save();
@@ -105,9 +109,10 @@ namespace Stealth.Player
             Smoothing = SmoothingRules.Default;
             VSync = true;
             ShadowCache = true;
+            LightBudget = LightSettingsRules.DefaultBudget;
+            LightReach = LightSettingsRules.DefaultReach;
+            SeenRoomsOnly = true;
             ShowFps = false;
-            NewLighting = true;
-            NewTextures = true;
             TextureSize = TextureSizeRules.Default;
         }
     }

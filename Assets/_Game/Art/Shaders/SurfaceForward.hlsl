@@ -273,7 +273,7 @@ void SurfaceFragment(
     half4 color;
     UNITY_BRANCH
     if (_StealthBrdf > 0.5) color = StealthFragmentPBR(inputData, s);  // our own lighting (SurfaceLighting.hlsl)
-    else color = UniversalFragmentPBR(inputData, s);
+    else color = StealthUniversalPBR(inputData, s); // URP's, but a lamp adding nothing here skips its shadow (SurfaceLighting.hlsl)
     color.rgb = MixFog(color.rgb, inputData.fogCoord);
     outColor = half4(color.rgb, 1.0);
 

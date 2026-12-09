@@ -28,4 +28,5 @@ MonoBehaviour:
   SweepAngle: 120
   SweepPeriod: 7
   LockTime: 1.1
+  AimHold: 0.3
   Cooldown: 2.5

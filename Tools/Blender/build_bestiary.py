@@ -44,7 +44,8 @@ LEVEL = ("hatch", "window", "ceiling_lamp", "exit_sign")
 # model family's version, which has those parts (the fridge: its one designed model, kitchen.py); the designs here are
 # single closed bodies and are not built.
 OPENING = ("cabinet", "lockers", "fridge", "kitchen_counter", "tv_stand", "wardrobe", "dresser", "executive_desk", "dishwasher",
-           "pantry_cabinet", "double_sink", "shoe_cabinet", "clinic_bench", "med_fridge")
+           "pantry_cabinet", "double_sink", "shoe_cabinet", "clinic_bench", "med_fridge",
+           "morgue_cooler", "morgue_cooler_small")
 # Furniture designed once for every style in a script of its own (skill designed-model): the styles show that one model,
 # their own versions are not built (office_seating.py, upholstery.py, bins.py, office_desks.py)
 DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "server_rack", "bean_bag",
@@ -53,7 +54,7 @@ DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "s
             "whiteboard", "coat_rack", "partition", "printer", "copier", "hospital_bed", "double_bed",
             # batch 4 (hospital_ward.py, hospital_theatre.py, bathrooms.py, garage_shop.py)
             "gurney", "nurse_station", "waiting_seats", "iv_stand", "surgical_table", "surgical_lights", "xray_machine",
-            "crash_cart", "bathtub", "home_toilet", "toilet_stall", "urinal", "wash_basin", "tool_chest", "tire_rack", "engine_stand", "workbench",
+            "crash_cart", "autopsy_table", "body_trolley", "morgue_counter", "autopsy_table_covered", "body_trolley_sheet", "body_trolley_empty", "xray_viewer", "bathtub", "home_toilet", "toilet_stall", "urinal", "wash_basin", "tool_chest", "tire_rack", "engine_stand", "workbench",
             # batch 5 (home_appliances.py, home_kitchen.py, gym.py, game_room.py)
             "washing_machine", "microwave", "coffee_machine", "dining_table", "kitchen_island", "treadmill", "weight_bench",
             "exercise_bike", "dumbbell_rack", "pool_table", "foosball", "arcade_machine", "ct_scanner",
@@ -63,7 +64,9 @@ DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "s
             "hall_bench", "mailboxes", "hall_hooks", "side_table",
             # batch 7 (studio.py, studio2.py, rest_rooms.py)
             "mixing_desk", "drum_kit", "mic_stand", "amp_cabinet", "guitar_stand", "synth_stand", "vocal_booth", "sleep_pod",
-            "bunk_bed", "daybed", "sofa_pod")
+            "bunk_bed", "daybed", "sofa_pod",
+            # the hospital's clinical lab (hospital_lab.py; the freezer's door opens)
+            "blood_analyser", "reagent_shelf", "lab_island", "biosafety_cabinet", "lab_freezer")
 # Pieces a style leaves to its model family (none now: the bookshelf, left to its family for the printed books, is one
 # designed model for every style - office_shelves.py)
 LEFT = {}
@@ -120,7 +123,7 @@ def check_contract(name, objs, report):
     want = contract(name)
     have = {o.name: o for o in objs}
     errors = 0
-    missing, extra = set(want) - set(have), set(have) - set(want)
+    missing, extra = set(want) - set(have) - set(DRAG_ARM), set(have) - set(want) - set(DRAG_ARM)
     if category(name) in ("Props", "Level") and objs:
         lo0 = [min(b[0][k] for b in want.values()) for k in range(3)]
         hi0 = [max(b[1][k] for b in want.values()) for k in range(3)]
@@ -321,6 +324,10 @@ def load_style(style):
     return mod.Style(), getattr(mod, "DESIGNS", {})
 
 
+# The arm a carrier robot drags a body with: two links, each a part in the body's and the accent's colour
+# (RobotAnimator.DragArm). Kept as parts of their own even where the model on disk does not have them yet.
+DRAG_ARM = ("BodyArmUpper", "AccentArmUpper", "BodyArmFore", "AccentArmFore")
+
 MOVING = ("AccentWheel", "AccentRotor", "AccentLidar", "AccentHead", "AccentLeg", "AccentLid", "AccentDrill")
 
 
@@ -329,7 +336,7 @@ def fit_roles(name, P):
     shows only the original's parts."""
     have = set(contract(name))
     for role in list(P):
-        if role in have or role + "Upper" in have:
+        if role in have or role + "Upper" in have or role in DRAG_ARM:
             continue
         to = next((r for r in ("Accent", "Body", "Eye") if r in have and r != role), None)
         if to:

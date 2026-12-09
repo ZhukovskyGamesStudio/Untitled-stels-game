@@ -177,7 +177,7 @@ namespace Stealth.Tests
             var robot = m_Robot.GetComponent<RobotController>();
             var link = new FakeDetectorLink();
             robot.Spawned(link, 5, isServer: false);
-            robot.CallForBackup(Vector3.forward);
+            robot.CallForBackup(Vector3.forward, Vector3.right);
             Assert.AreEqual(1, link.Pulses.Count, "every peer is told to show the ripple");
         }
 

@@ -5,6 +5,7 @@ from mathutils import Vector
 
 import shapes as s
 from common import Parts, V, lerp, ring_points  # noqa: F401
+from designs import camera
 
 GUARD_HIP_X, GUARD_HIP_Z, GUARD_KNEE = 0.22, 0.9, 0.45
 
@@ -30,6 +31,7 @@ def guard(L):
     cavity = s.ball(1.0, (0, -.24, 1.85), seg=24, scale=(.135, .12, .165))
     P.add("Body", [s.boolean(hood[0], cavity)])
     P.add("Accent", L.loft([(1.7, .1, .06, 2.2, 0, -.12), (1.98, .1, .06, 2.2, 0, -.12)]))          # the face inside
+    P.eye(camera(L, (0, -.17, 1.84)))                                                  # the camera it looks through, in the cowl
     P.add("Eye", L.eyes([(0, -.17, 1.88)], .045, seg=16))
     P.add("Eye", L.eyes([(-.065, -.16, 1.93), (.065, -.16, 1.93), (-.075, -.16, 1.82), (.075, -.16, 1.82),
                          (0, -.17, 1.79)], [.024, .024, .02, .02, .018]))
@@ -48,16 +50,19 @@ def guard(L):
         P.add("Accent", L.ball(.08, sh))
         P.add("Accent", L.chain([sh, el], [.065, .055]))                                                  # coxa
         P.add("Accent", L.ball(.06, el))
-        P.add("Accent", L.seg_between(el, wr, .09, .06, n=2.4, flat=.45))                                 # femur blade
+        # (the right forelimb's blades are parts of their own, a link each: it unfolds and takes the ankle of a body the
+        # guard drags — RobotAnimator.DragArm; Blender -x is the robot's right)
+        up, fore = ("AccentArmUpper", "AccentArmFore") if sx < 0 else ("Accent", "Accent")
+        P.add(up, L.seg_between(el, wr, .09, .06, n=2.4, flat=.45))                                       # femur blade
         for k in range(4):
             b = lerp(el, wr, .2 + k * .18) + V((0, .035, 0))
-            P.add("Accent", L.cone(b, b + V((0, .06, -.05)), .02, seg=6))                                 # femur spines
-        P.add("Accent", L.ball(.045, wr))
-        P.add("Accent", L.seg_between(wr, tip, .055, .035, n=2.4, flat=.4))                               # tibia blade
+            P.add(up, L.cone(b, b + V((0, .06, -.05)), .02, seg=6))                                       # femur spines
+        P.add(up, L.ball(.045, wr))
+        P.add(fore, L.seg_between(wr, tip, .055, .035, n=2.4, flat=.4))                                   # tibia blade
         for k in range(6):
             b = lerp(wr, tip, .12 + k * .14) + V((0, .025, 0))
-            P.add("Accent", L.cone(b, b + V((0, .05, .03)), .016, seg=6))                                 # serrations
-        P.add("Accent", L.claw(tip, V(tip) + V((0, .02, .14)), .03, bend=(0, -.05, .02)))                 # hook
+            P.add(fore, L.cone(b, b + V((0, .05, .03)), .016, seg=6))                                     # serrations
+        P.add(fore, L.claw(tip, V(tip) + V((0, .02, .14)), .03, bend=(0, -.05, .02)))                     # hook
     # ---- legs (Upper above the knee, Lower below)
     for sx, leg in ((-1, "AccentLeg0"), (1, "AccentLeg1")):
         x = sx * GUARD_HIP_X
