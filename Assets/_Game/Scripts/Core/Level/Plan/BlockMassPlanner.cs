@@ -191,12 +191,12 @@ namespace Stealth.Level
             return SchemeShape(c, scheme, new System.Random(seed), area, out kind);
         }
 
-        /// <summary>The masses of the offices' schemes (metres, x and z from 0), sized to <paramref name="area"/> m² a floor.</summary>
+        /// <summary>
+        /// The masses of the offices' schemes (metres, x and z from 0), sized to <paramref name="area"/> m² a floor.
+        /// </summary>
         static List<RectInt> SchemeShape(PlanContext c, BlockScheme scheme, System.Random r, float area, out string kind)
         {
             var l = new List<RectInt>();
-            int Even(float v) => Mathf.Max(2, Mathf.RoundToInt(v / 2f) * 2);
-            RectInt Cells(RectInt m) => new(m.x * M, m.y * M, m.width * M, m.height * M);
             // a house too small for its scheme's masses: one block (its corridors and rooms the scheme's all the same)
             if (area < (scheme == BlockScheme.Racetrack ? 800f : scheme == BlockScheme.Axis ? 1000f : scheme == BlockScheme.Sheds ? 500f : 0f))
             {
@@ -205,154 +205,183 @@ namespace Stealth.Level
                 l.Add(new RectInt(0, 0, Even(area / d), d));
                 return l;
             }
-            switch (scheme)
+            kind = scheme switch
             {
-                case BlockScheme.Court:
-                {
-                    // one deep block (two courts in a long one): the court, the gallery round it, 8 m and more of rooms behind
-                    bool two = area > 2400f && r.NextDouble() < 0.6;
-                    float aspect = two ? r.Range(1.7f, 2f) : r.Range(1f, 1.25f);
-                    int d = Even(Mathf.Sqrt(area / aspect)), w = Even(area / d), n = two ? 2 : 1;
-                    kind = two ? "courts" : "court";
-                    l.Add(new RectInt(0, 0, w, d));
-                    for (int i = 0; i < n; i++)
-                    {
-                        int a = Mathf.Clamp(Even(w / n * 0.3f), 10, 16), b = Mathf.Clamp(Even(d * 0.3f), 10, 16);
-                        if (w / n < a + 20 || d < b + 20) continue; // (too small a house for a court)
-                        int cx = w * (2 * i + 1) / (2 * n) + r.Next(-2, 3), cz = d / 2 + r.Next(-2, 3);
-                        var court = new RectInt(cx - a / 2, cz - b / 2, a, b);
-                        c.Blocks.Courts.Add(court);
-                        c.KeepClear.Add(Cells(new RectInt(court.x - 2, court.y - 2, a + 4, b + 4)));
-                        // the entrance: straight in front of the first court, the lobby as deep as the rooms there
-                        int depth = court.yMin - 2;
-                        if (i == 0 && depth >= 7 && depth <= 12) c.LobbyWant = Cells(new RectInt(cx - 5, 0, 10, depth));
-                    }
-                    break;
-                }
-                case BlockScheme.Grid:
-                {
-                    // a box, or two boxes side by side
-                    if (area > 1500f && r.NextDouble() < 0.5)
-                    {
-                        kind = "boxes";
-                        float share = r.Range(0.55f, 0.65f);
-                        int d1 = Even(Mathf.Sqrt(area * share / r.Range(1.1f, 1.4f))), w1 = Even(area * share / d1);
-                        int d2 = Even(d1 * r.Range(0.6f, 0.8f)), w2 = Even(area * (1f - share) / d2);
-                        l.Add(new RectInt(0, 0, w1, d1));
-                        l.Add(new RectInt(w1 - 2, Even(r.Next(0, d1 - d2 + 1)), w2 + 2, d2));
-                    }
-                    else
-                    {
-                        kind = "box";
-                        int d = Even(Mathf.Sqrt(area / r.Range(1.2f, 1.6f)));
-                        l.Add(new RectInt(0, 0, Even(area / d), d));
-                    }
-                    break;
-                }
-                case BlockScheme.Sheds:
-                {
-                    // one deep shed, or a row of them of different depths
-                    int n = area > 2200f ? r.Next(2, 4) : area > 1300f ? r.Next(1, 3) : 1;
-                    kind = n == 1 ? "shed" : "sheds";
-                    float left = area;
-                    int x = 0;
-                    for (int i = 0; i < n; i++)
-                    {
-                        float a = i == n - 1 ? left : area / n * r.Range(0.8f, 1.2f);
-                        left -= a;
-                        int d = Even(Mathf.Clamp(Mathf.Sqrt(a / r.Range(0.9f, 1.4f)), 28f, 44f)), w = Even(Mathf.Max(16f, a / d));
-                        l.Add(new RectInt(x, 0, w + (i < n - 1 ? 2 : 0), d));
-                        x += w;
-                    }
-                    break;
-                }
-                case BlockScheme.Axis:
-                {
-                    // mirrored about the entrance: a T, a bar with an entrance pavilion, a trident, an H — the lobby in the middle of the front
-                    int k = Even(r.Next(20, 25)), s = Even(r.Next(20, 25)), L, front = 0;
-                    var names = area < 1400f ? new[] { "tee", "pavilion" } : new[] { "tee", "pavilion", "trident", "aitch" };
-                    kind = names[r.Next(names.Length)];
-                    if (kind == "tee")
-                    {
-                        L = Even(Mathf.Max(s + 16, area * r.Range(0.5f, 0.62f) / k));
-                        l.Add(new RectInt(0, 0, L, k));
-                        l.Add(new RectInt(L / 2 - s / 2, k - 2, s, Even(Mathf.Max(12f, (area - L * k) / s)) + 2));
-                    }
-                    else if (kind == "pavilion")
-                    {
-                        // the stem runs through: an entrance pavilion in front of the bar
-                        int f = Even(r.Next(8, 13));
-                        L = Even(Mathf.Max(s + 16, area * 0.5f / k));
-                        l.Add(new RectInt(0, f, L, k));
-                        l.Add(new RectInt(L / 2 - s / 2, 0, s, f + k + Even(Mathf.Max(12f, (area - L * k - s * f) / s))));
-                    }
-                    else if (kind == "trident")
-                    {
-                        int w = Even(r.Next(16, 21));
-                        L = Even(Mathf.Max(3 * w + 20, area * 0.42f / k));
-                        float rest = area - L * k;
-                        int side = Even(Mathf.Max(10f, rest * 0.29f / w));
-                        l.Add(new RectInt(0, 0, L, k));
-                        l.Add(new RectInt(L / 2 - s / 2, k - 2, s, Even(Mathf.Max(14f, rest * 0.42f / s)) + 2));
-                        l.Add(new RectInt(0, k - 2, w, side + 2));
-                        l.Add(new RectInt(L - w, k - 2, w, side + 2));
-                    }
-                    else
-                    {
-                        // two wings and the bar between them: the entrance in its middle, on the forecourt
-                        int gap = Even(Mathf.Max(18f, Mathf.Sqrt(area) * 0.45f));
-                        int D = Even(Mathf.Max(k + 12, (area - gap * k) / (2f * k)));
-                        front = Even((D - k) * r.Range(0.3f, 0.5f));
-                        L = 2 * k + gap;
-                        l.Add(new RectInt(0, 0, k, D));
-                        l.Add(new RectInt(k + gap, 0, k, D));
-                        l.Add(new RectInt(k - 2, front, gap + 4, k));
-                    }
-                    int lw = 10 + 2 * r.Next(2), ld = 8 + r.Next(2), far = 0;
-                    foreach (var q in l) far = Mathf.Max(far, q.yMax);
-                    c.LobbyWant = Cells(new RectInt(L / 2 - lw / 2, front, lw, ld));
-                    // neither the gallery on the axis nor the one behind the lobby under a stair
-                    c.KeepClear.Add(Cells(new RectInt(L / 2 - 5, front + ld, 10, far)));
-                    c.KeepClear.Add(Cells(new RectInt(0, front + ld, L, 3)));
-                    break;
-                }
-                default:
-                {
-                    // wings deep enough for the ring: rooms, the corridor, a core, the corridor, rooms
-                    int k = Even(r.Next(24, 31));
-                    float total = area / k; // the wings' length, about
-                    var names = new List<string>();
-                    if (total <= 76f) names.Add("slab");
-                    if (total >= 60f) { names.Add("ell"); names.Add("zed"); }
-                    if (total >= 90f) names.Add("horseshoe");
-                    kind = names[r.Next(names.Count)];
-                    if (kind == "slab") l.Add(new RectInt(0, 0, Even(Mathf.Max(k + 8, total)), k));
-                    else if (kind == "ell")
-                    {
-                        int sum = Even(total + k), a = Even(sum * r.Range(0.5f, 0.62f)), b = Mathf.Max(k + 8, sum - a);
-                        l.Add(new RectInt(0, 0, a, k));
-                        l.Add(new RectInt(r.Next(2) == 0 ? 0 : a - k, 0, k, b));
-                    }
-                    else if (kind == "zed")
-                    {
-                        int sum = Even(total + 2 * k);
-                        int a = Mathf.Max(k + 6, Even(sum * r.Range(0.27f, 0.35f))), e = Mathf.Max(k + 6, Even(sum * r.Range(0.27f, 0.35f)));
-                        int m = Mathf.Max(2 * k + 4, sum - a - e);
-                        l.Add(new RectInt(0, 0, a, k));
-                        l.Add(new RectInt(a - k, 0, k, m));
-                        l.Add(new RectInt(a - k, m - k, e, k));
-                    }
-                    else
-                    {
-                        int sum = Even(total + 2 * k), a = Even(Mathf.Max(2 * k + 12, sum * r.Range(0.36f, 0.44f))), b = Even(Mathf.Max(k + 8, (sum - a) / 2f));
-                        l.Add(new RectInt(0, 0, a, k));
-                        l.Add(new RectInt(0, 0, k, b));
-                        l.Add(new RectInt(a - k, 0, k, b));
-                    }
-                    break;
-                }
-            }
+                BlockScheme.Court => CourtShape(c, r, area, l),
+                BlockScheme.Grid => GridShape(c, r, area, l),
+                BlockScheme.Sheds => ShedsShape(c, r, area, l),
+                BlockScheme.Axis => AxisShape(c, r, area, l),
+                _ => RingShape(c, r, area, l),
+            };
             return l;
+        }
+
+        /// <summary>A length in metres rounded to an even number, at least 2.</summary>
+        static int Even(float v) => Mathf.Max(2, Mathf.RoundToInt(v / 2f) * 2);
+
+        /// <summary>A rectangle of metres as plan cells.</summary>
+        static RectInt Cells(RectInt m) => new(m.x * M, m.y * M, m.width * M, m.height * M);
+
+        /// <summary>
+        /// Court: one deep block (two courts in a long one): the court, the gallery round it, 8 m and more of rooms behind.
+        /// </summary>
+        static string CourtShape(PlanContext c, System.Random r, float area, List<RectInt> l)
+        {
+            string kind;
+            bool two = area > 2400f && r.NextDouble() < 0.6;
+            float aspect = two ? r.Range(1.7f, 2f) : r.Range(1f, 1.25f);
+            int d = Even(Mathf.Sqrt(area / aspect)), w = Even(area / d), n = two ? 2 : 1;
+            kind = two ? "courts" : "court";
+            l.Add(new RectInt(0, 0, w, d));
+            for (int i = 0; i < n; i++)
+            {
+                int a = Mathf.Clamp(Even(w / n * 0.3f), 10, 16), b = Mathf.Clamp(Even(d * 0.3f), 10, 16);
+                if (w / n < a + 20 || d < b + 20) continue; // (too small a house for a court)
+                int cx = w * (2 * i + 1) / (2 * n) + r.Next(-2, 3), cz = d / 2 + r.Next(-2, 3);
+                var court = new RectInt(cx - a / 2, cz - b / 2, a, b);
+                c.Blocks.Courts.Add(court);
+                c.KeepClear.Add(Cells(new RectInt(court.x - 2, court.y - 2, a + 4, b + 4)));
+                // the entrance: straight in front of the first court, the lobby as deep as the rooms there
+                int depth = court.yMin - 2;
+                if (i == 0 && depth >= 7 && depth <= 12) c.LobbyWant = Cells(new RectInt(cx - 5, 0, 10, depth));
+            }
+            return kind;
+        }
+
+        /// <summary>Grid: a box, or two boxes side by side.</summary>
+        static string GridShape(PlanContext c, System.Random r, float area, List<RectInt> l)
+        {
+            string kind;
+            if (area > 1500f && r.NextDouble() < 0.5)
+            {
+                kind = "boxes";
+                float share = r.Range(0.55f, 0.65f);
+                int d1 = Even(Mathf.Sqrt(area * share / r.Range(1.1f, 1.4f))), w1 = Even(area * share / d1);
+                int d2 = Even(d1 * r.Range(0.6f, 0.8f)), w2 = Even(area * (1f - share) / d2);
+                l.Add(new RectInt(0, 0, w1, d1));
+                l.Add(new RectInt(w1 - 2, Even(r.Next(0, d1 - d2 + 1)), w2 + 2, d2));
+            }
+            else
+            {
+                kind = "box";
+                int d = Even(Mathf.Sqrt(area / r.Range(1.2f, 1.6f)));
+                l.Add(new RectInt(0, 0, Even(area / d), d));
+            }
+            return kind;
+        }
+
+        /// <summary>Sheds: one deep shed, or a row of them of different depths.</summary>
+        static string ShedsShape(PlanContext c, System.Random r, float area, List<RectInt> l)
+        {
+            string kind;
+            int n = area > 2200f ? r.Next(2, 4) : area > 1300f ? r.Next(1, 3) : 1;
+            kind = n == 1 ? "shed" : "sheds";
+            float left = area;
+            int x = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float a = i == n - 1 ? left : area / n * r.Range(0.8f, 1.2f);
+                left -= a;
+                int d = Even(Mathf.Clamp(Mathf.Sqrt(a / r.Range(0.9f, 1.4f)), 28f, 44f)), w = Even(Mathf.Max(16f, a / d));
+                l.Add(new RectInt(x, 0, w + (i < n - 1 ? 2 : 0), d));
+                x += w;
+            }
+            return kind;
+        }
+
+        /// <summary>
+        /// Axis: mirrored about the entrance: a T, a bar with an entrance pavilion, a trident, an H — the lobby in the
+        /// middle of the front.
+        /// </summary>
+        static string AxisShape(PlanContext c, System.Random r, float area, List<RectInt> l)
+        {
+            string kind;
+            int k = Even(r.Next(20, 25)), s = Even(r.Next(20, 25)), L, front = 0;
+            var names = area < 1400f ? new[] { "tee", "pavilion" } : new[] { "tee", "pavilion", "trident", "aitch" };
+            kind = names[r.Next(names.Length)];
+            if (kind == "tee")
+            {
+                L = Even(Mathf.Max(s + 16, area * r.Range(0.5f, 0.62f) / k));
+                l.Add(new RectInt(0, 0, L, k));
+                l.Add(new RectInt(L / 2 - s / 2, k - 2, s, Even(Mathf.Max(12f, (area - L * k) / s)) + 2));
+            }
+            else if (kind == "pavilion")
+            {
+                // the stem runs through: an entrance pavilion in front of the bar
+                int f = Even(r.Next(8, 13));
+                L = Even(Mathf.Max(s + 16, area * 0.5f / k));
+                l.Add(new RectInt(0, f, L, k));
+                l.Add(new RectInt(L / 2 - s / 2, 0, s, f + k + Even(Mathf.Max(12f, (area - L * k - s * f) / s))));
+            }
+            else if (kind == "trident")
+            {
+                int w = Even(r.Next(16, 21));
+                L = Even(Mathf.Max(3 * w + 20, area * 0.42f / k));
+                float rest = area - L * k;
+                int side = Even(Mathf.Max(10f, rest * 0.29f / w));
+                l.Add(new RectInt(0, 0, L, k));
+                l.Add(new RectInt(L / 2 - s / 2, k - 2, s, Even(Mathf.Max(14f, rest * 0.42f / s)) + 2));
+                l.Add(new RectInt(0, k - 2, w, side + 2));
+                l.Add(new RectInt(L - w, k - 2, w, side + 2));
+            }
+            else
+            {
+                // two wings and the bar between them: the entrance in its middle, on the forecourt
+                int gap = Even(Mathf.Max(18f, Mathf.Sqrt(area) * 0.45f));
+                int D = Even(Mathf.Max(k + 12, (area - gap * k) / (2f * k)));
+                front = Even((D - k) * r.Range(0.3f, 0.5f));
+                L = 2 * k + gap;
+                l.Add(new RectInt(0, 0, k, D));
+                l.Add(new RectInt(k + gap, 0, k, D));
+                l.Add(new RectInt(k - 2, front, gap + 4, k));
+            }
+            int lw = 10 + 2 * r.Next(2), ld = 8 + r.Next(2), far = 0;
+            foreach (var q in l) far = Mathf.Max(far, q.yMax);
+            c.LobbyWant = Cells(new RectInt(L / 2 - lw / 2, front, lw, ld));
+            // neither the gallery on the axis nor the one behind the lobby under a stair
+            c.KeepClear.Add(Cells(new RectInt(L / 2 - 5, front + ld, 10, far)));
+            c.KeepClear.Add(Cells(new RectInt(0, front + ld, L, 3)));
+            return kind;
+        }
+
+        /// <summary>
+        /// Racetrack (the ring round a core): wings deep enough for the ring: rooms, the corridor, a core, the corridor,
+        /// rooms.
+        /// </summary>
+        static string RingShape(PlanContext c, System.Random r, float area, List<RectInt> l)
+        {
+            string kind;
+            int k = Even(r.Next(24, 31));
+            float total = area / k; // the wings' length, about
+            var names = new List<string>();
+            if (total <= 76f) names.Add("slab");
+            if (total >= 60f) { names.Add("ell"); names.Add("zed"); }
+            if (total >= 90f) names.Add("horseshoe");
+            kind = names[r.Next(names.Count)];
+            if (kind == "slab") l.Add(new RectInt(0, 0, Even(Mathf.Max(k + 8, total)), k));
+            else if (kind == "ell")
+            {
+                int sum = Even(total + k), a = Even(sum * r.Range(0.5f, 0.62f)), b = Mathf.Max(k + 8, sum - a);
+                l.Add(new RectInt(0, 0, a, k));
+                l.Add(new RectInt(r.Next(2) == 0 ? 0 : a - k, 0, k, b));
+            }
+            else if (kind == "zed")
+            {
+                int sum = Even(total + 2 * k);
+                int a = Mathf.Max(k + 6, Even(sum * r.Range(0.27f, 0.35f))), e = Mathf.Max(k + 6, Even(sum * r.Range(0.27f, 0.35f)));
+                int m = Mathf.Max(2 * k + 4, sum - a - e);
+                l.Add(new RectInt(0, 0, a, k));
+                l.Add(new RectInt(a - k, 0, k, m));
+                l.Add(new RectInt(a - k, m - k, e, k));
+            }
+            else
+            {
+                int sum = Even(total + 2 * k), a = Even(Mathf.Max(2 * k + 12, sum * r.Range(0.36f, 0.44f))), b = Even(Mathf.Max(k + 8, (sum - a) / 2f));
+                l.Add(new RectInt(0, 0, a, k));
+                l.Add(new RectInt(0, 0, k, b));
+                l.Add(new RectInt(a - k, 0, k, b));
+            }
+            return kind;
         }
 
         static readonly string[] StationMasses = { "spokes", "dumbbell" }; // (a middle and arms: its hub and spokes; none of them the hospital's)

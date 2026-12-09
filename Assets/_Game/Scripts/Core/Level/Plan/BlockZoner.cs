@@ -15,7 +15,41 @@ namespace Stealth.Level
             var bp = c.Blocks.On(f);
             int nx = c.Plan.NX, nz = c.Plan.NZ;
             var rng = c.Rng(0xB10D, f);
-            // the corridors (on a floor they reach into what is free: the halls of other floors are rooms here)
+            Corridors(bp, regions, owner, nx, nz);
+            Blocks(c, f, bp, regions, owner, rng);
+            // what is left (crumbs of the blocks, the cells under a corridor's corner)
+            foreach (var r in RegionGrid.Rectangles(owner, nx, nz)) claim(r, new PlanRegion { Type = RoomType.Office, Shape = RoomShape.Rect, Piece = RegionPiece.Single });
+            RegionGrid.Cleanup(regions, owner, nx, nz);
+            for (int settle = 0; settle < 4; settle++)
+            {
+                RegionGrid.Slim(regions, owner, nx, nz, BlockPlanner.LaneCells);
+                RegionGrid.SplitDisconnected(regions, owner, nx, nz);
+                RegionGrid.Cleanup(regions, owner, nx, nz);
+            }
+            JoinScraps(regions, owner, nx, nz);
+            // which rooms share a wall of 2 m with a corridor (a cluster's hall too): the ones a one-door room may be
+            var borders = RegionGrid.Borders(owner, nx, nz);
+            var (onCorridor, nearCorridor) = OnCorridor(regions, borders);
+            if (!bp.Station && !bp.Office && f == c.Floors - 1 && f > 0)
+            {
+                Theatres(regions, owner, nx, nz, nearCorridor);
+                borders = RegionGrid.Borders(owner, nx, nz);
+            }
+            if (bp.Station) BlockRoomTypes.TypeStation(c, f, regions, rng);
+            else if (bp.Office) BlockRoomTypes.TypeOffice(c, f, regions, rng);
+            else BlockRoomTypes.TypeHospital(c, f, regions, rng, onCorridor, nearCorridor);
+            BlockRoomTypes.KeepReachable(regions, borders);
+            FitRects(regions);
+            RoomTyper.AssignTypes(c, f, regions);
+            RoomTyper.Atriums(c, f, regions, owner); // (an office's: the hospital and the station have none)
+            RoomTyper.Commit(c, f, regions, owner);
+        }
+
+        /// <summary>
+        /// The corridors (on a floor they reach into what is free: the halls of other floors are rooms here).
+        /// </summary>
+        static void Corridors(BlockPlan bp, List<PlanRegion> regions, int[,] owner, int nx, int nz)
+        {
             var seen = new bool[nx, nz];
             for (int x = 0; x < nx; x++)
                 for (int z = 0; z < nz; z++)
@@ -42,7 +76,11 @@ namespace Stealth.Level
                     reg.Rects.AddRange(RectsOf(reg.Cells, BlockPlanner.LaneCells, BlockPlanner.LaneCells * BlockPlanner.LaneCells)); // its straight runs (the ducts run along them)
                     regions.Add(reg);
                 }
-            // every block: what it becomes on this floor
+        }
+
+        /// <summary>Every block: what it becomes on this floor (slices, clusters, pinwheels, <see cref="Treat"/>).</summary>
+        static void Blocks(PlanContext c, int f, BlockPlan bp, List<PlanRegion> regions, int[,] owner, System.Random rng)
+        {
             int cluster = 0;
             var blockCells = new Dictionary<int, List<Vector2Int>>();
             for (int x = 0; x < bp.W; x++)
@@ -80,16 +118,13 @@ namespace Stealth.Level
                         ClaimIn(regions, owner, reg, r, mine);
                     }
                 }
-            // what is left (crumbs of the blocks, the cells under a corridor's corner)
-            foreach (var r in RegionGrid.Rectangles(owner, nx, nz)) claim(r, new PlanRegion { Type = RoomType.Office, Shape = RoomShape.Rect, Piece = RegionPiece.Single });
-            RegionGrid.Cleanup(regions, owner, nx, nz);
-            for (int settle = 0; settle < 4; settle++)
-            {
-                RegionGrid.Slim(regions, owner, nx, nz, BlockPlanner.LaneCells);
-                RegionGrid.SplitDisconnected(regions, owner, nx, nz);
-                RegionGrid.Cleanup(regions, owner, nx, nz);
-            }
-                        // scraps too small or too thin for a room's furniture join the room beside them (of their cluster first)
+        }
+
+        /// <summary>
+        /// Scraps too small or too thin for a room's furniture join the room beside them (of their cluster first).
+        /// </summary>
+        static void JoinScraps(List<PlanRegion> regions, int[,] owner, int nx, int nz)
+        {
             for (int pass = 0; pass < 3; pass++)
             {
                 var near = RegionGrid.Borders(owner, nx, nz);
@@ -114,8 +149,14 @@ namespace Stealth.Level
                 }
                 if (!moved) break;
             }
-            // which rooms share a wall of 2 m with a corridor (a cluster's hall too): the ones a one-door room may be
-            var borders = RegionGrid.Borders(owner, nx, nz);
+        }
+
+        /// <summary>
+        /// The rooms with 4 m of wall onto a corridor (a door and its margins, whatever the wall's corners), and those with 3 m
+        /// (a theatre's one door with its margins, where 4 m is not to be had).
+        /// </summary>
+        static (HashSet<PlanRegion> on, HashSet<PlanRegion> near) OnCorridor(List<PlanRegion> regions, Dictionary<(int, int), int> borders)
+        {
             var onCorridor = new HashSet<PlanRegion>();
             var nearCorridor = new HashSet<PlanRegion>(); // (3 m: a theatre's one door with its margins, where 4 m is not to be had)
             foreach (var kv in borders)
@@ -126,38 +167,43 @@ namespace Stealth.Level
                 if (regions[a].Type == RoomType.Corridor && regions[b].Type != RoomType.Corridor) { nearCorridor.Add(regions[b]); into?.Add(regions[b]); }
                 if (regions[b].Type == RoomType.Corridor && regions[a].Type != RoomType.Corridor) { nearCorridor.Add(regions[a]); into?.Add(regions[a]); }
             }
-            // a hospital's top floor: two theatres want two plain rooms 5.5 m across on a corridor — two rooms of a row join
-            // into one where there are not enough
-            if (!bp.Station && !bp.Office && f == c.Floors - 1 && f > 0)
+            return (onCorridor, nearCorridor);
+        }
+
+        /// <summary>
+        /// A hospital's top floor: two theatres want two plain rooms 5.5 m across on a corridor — two rooms of a row join into
+        /// one where there are not enough.
+        /// </summary>
+        static void Theatres(List<PlanRegion> regions, int[,] owner, int nx, int nz, HashSet<PlanRegion> nearCorridor)
+        {
+            bool Theatre(PlanRegion r) => r.Cells.Count > 0 && r.Type != RoomType.Corridor && !r.Fixed && BlockRoomTypes.Square(r) && BlockRoomTypes.Thin(r) >= 11 && BlockRoomTypes.AreaOf(r) >= 26f && BlockRoomTypes.AreaOf(r) <= 80f && nearCorridor.Contains(r);
+            int have = 0;
+            foreach (var r in regions) if (Theatre(r)) have++;
+            var near = RegionGrid.Borders(owner, nx, nz);
+            foreach (var kv in near)
             {
-                bool Theatre(PlanRegion r) => r.Cells.Count > 0 && r.Type != RoomType.Corridor && !r.Fixed && BlockRoomTypes.Square(r) && BlockRoomTypes.Thin(r) >= 11 && BlockRoomTypes.AreaOf(r) >= 26f && BlockRoomTypes.AreaOf(r) <= 80f && nearCorridor.Contains(r);
-                int have = 0;
-                foreach (var r in regions) if (Theatre(r)) have++;
-                var near = RegionGrid.Borders(owner, nx, nz);
-                foreach (var kv in near)
-                {
-                    if (have >= 2) break;
-                    var (i, j) = kv.Key;
-                    var a = regions[i]; var b2 = regions[j];
-                    if (a.Cells.Count == 0 || b2.Cells.Count == 0 || a.Fixed || b2.Fixed || a.Type == RoomType.Corridor || b2.Type == RoomType.Corridor) continue;
-                    if (!nearCorridor.Contains(a) && !nearCorridor.Contains(b2) || Theatre(a) || Theatre(b2)) continue;
-                    var ba = RegionGrid.BoundsOf(a.Cells); var bb = RegionGrid.BoundsOf(b2.Cells);
-                    var u = new RectInt(Mathf.Min(ba.xMin, bb.xMin), Mathf.Min(ba.yMin, bb.yMin), 0, 0);
-                    u.xMax = Mathf.Max(ba.xMax, bb.xMax); u.yMax = Mathf.Max(ba.yMax, bb.yMax);
-                    float sum = BlockRoomTypes.AreaOf(a) + BlockRoomTypes.AreaOf(b2);
-                    // together a plain rectangle, wide enough for the table and its machines
-                    if (u.width * u.height != a.Cells.Count + b2.Cells.Count || Mathf.Min(u.width, u.height) < 11 || sum < 26f || sum > 80f) continue;
-                    if (!nearCorridor.Contains(a)) { (i, j) = (j, i); (a, b2) = (b2, a); }
-                    RegionGrid.Absorb(regions, owner, j, i);
-                    if (Theatre(a)) have++;
-                }
-                borders = RegionGrid.Borders(owner, nx, nz);
+                if (have >= 2) break;
+                var (i, j) = kv.Key;
+                var a = regions[i]; var b2 = regions[j];
+                if (a.Cells.Count == 0 || b2.Cells.Count == 0 || a.Fixed || b2.Fixed || a.Type == RoomType.Corridor || b2.Type == RoomType.Corridor) continue;
+                if (!nearCorridor.Contains(a) && !nearCorridor.Contains(b2) || Theatre(a) || Theatre(b2)) continue;
+                var ba = RegionGrid.BoundsOf(a.Cells); var bb = RegionGrid.BoundsOf(b2.Cells);
+                var u = new RectInt(Mathf.Min(ba.xMin, bb.xMin), Mathf.Min(ba.yMin, bb.yMin), 0, 0);
+                u.xMax = Mathf.Max(ba.xMax, bb.xMax); u.yMax = Mathf.Max(ba.yMax, bb.yMax);
+                float sum = BlockRoomTypes.AreaOf(a) + BlockRoomTypes.AreaOf(b2);
+                // together a plain rectangle, wide enough for the table and its machines
+                if (u.width * u.height != a.Cells.Count + b2.Cells.Count || Mathf.Min(u.width, u.height) < 11 || sum < 26f || sum > 80f) continue;
+                if (!nearCorridor.Contains(a)) { (i, j) = (j, i); (a, b2) = (b2, a); }
+                RegionGrid.Absorb(regions, owner, j, i);
+                if (Theatre(a)) have++;
             }
-            if (bp.Station) BlockRoomTypes.TypeStation(c, f, regions, rng);
-            else if (bp.Office) BlockRoomTypes.TypeOffice(c, f, regions, rng);
-            else BlockRoomTypes.TypeHospital(c, f, regions, rng, onCorridor, nearCorridor);
-            BlockRoomTypes.KeepReachable(regions, borders);
-            // a region's rectangles are its cells' (absorbed scraps brought rectangles bigger than what they gave)
+        }
+
+        /// <summary>
+        /// A region's rectangles are its cells' (absorbed scraps brought rectangles bigger than what they gave).
+        /// </summary>
+        static void FitRects(List<PlanRegion> regions)
+        {
             foreach (var reg in regions)
             {
                 if (reg.Cells.Count == 0 || reg.Fixed) continue;
@@ -166,9 +212,6 @@ namespace Stealth.Level
                 reg.Rects.Clear();
                 reg.Rects.AddRange(rects);
             }
-            RoomTyper.AssignTypes(c, f, regions);
-            RoomTyper.Atriums(c, f, regions, owner); // (an office's: the hospital and the station have none)
-            RoomTyper.Commit(c, f, regions, owner);
         }
 
         /// <summary>The block's own free metres in a rectangle (metres) claimed as a region (plan cells).</summary>
@@ -268,7 +311,9 @@ namespace Stealth.Level
             return on;
         }
 
-        /// <summary>What a piece of a block becomes: rectangles (metres) with what they are and their cluster (−1 none).</summary>
+        /// <summary>
+        /// What a piece of a block becomes: rectangles (metres) with what they are and their cluster (−1 none).
+        /// </summary>
         static List<(RectInt r, RegionPiece piece, int cluster)> Treat(BlockPlan bp, RectInt q, HashSet<Vector2Int> mine, int[] on, System.Random rng, ref int cluster, bool wards)
         {
             var o = new List<(RectInt, RegionPiece, int)>();
@@ -425,7 +470,9 @@ namespace Stealth.Level
             return l;
         }
 
-        /// <summary>A cluster: a private hall from the corridor into the block, rooms on both sides of it, rooms at its end.</summary>
+        /// <summary>
+        /// A cluster: a private hall from the corridor into the block, rooms on both sides of it, rooms at its end.
+        /// </summary>
         internal static void Cluster(BlockPlan bp, List<(RectInt, RegionPiece, int)> o, RectInt q, int side, System.Random rng, int id)
         {
             var (W, D, f) = Orient(q, side);

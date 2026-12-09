@@ -14,9 +14,11 @@ description: "Генератор дома USG: LevelGenerator и его шаги
 `LevelGenerator.Generate(seed, level)` — чистая генерация планировки (`LevelLayout`) явным списком шагов `LevelGenerator.Steps` (план → скрытая комната → тёмные комнаты → люки → типы комнат → особые комнаты → вентиляция → мебель → охрана → особенности → двери → габариты; общее состояние — `House`).
 Where the generator's code lives (2026-12-09; no partial classes): `LevelGenerator` only runs the steps; each subject has
 its own class — `HatchPlacer` (entry and exit hatches, the clear ring round the shaft), `PatrolPlan`, `SecurityPlanner`
-(guards, devices, cameras, lasers, sliding and locked doors), `TerminalPlan`; settings in `BuildingSettings.cs` /
+(guards, devices, cameras, lasers, sliding and locked doors; one house's placement, in the order of its rolls, is
+`SecurityPlacement`), `TerminalPlan`; settings in `BuildingSettings.cs` /
 `SecuritySettings.cs`. The floor plan is `Scripts/Core/Level/Plan/`: `PlanGenerator` runs its steps over one `PlanContext`
-and each step is a static planner — `LobbyPlanner`, `FloorZoner`, `RegionGrid`, `RoomTyper`, `RoomShaper`, `OpeningPlanner`,
+and each step is a static planner — `LobbyPlanner`, `FloorZoner`, `RegionGrid`, `RoomTyper`, `RoomShaper`, `OpeningPlanner` (a floor's doorways
+`FloorDoorways`, the ways out `OuterDoors`; a floor's cells while zoned `FloorCells`),
 `StairHoles`, `ProgramPlanner`, `LinkedPlanner`, `GaragePlanner`, `ApartmentPlanner` + `ApartmentOpenings`, and for block
 houses `BlockPlanner`, `BlockMassPlanner`, `BlockZoner`, `BlockRoomTypes`, `CorridorNetwork` (with `MinHeap`).
 The scene is built in `Scripts/Level/Build/`: `LevelBuilder` runs the steps; `BuildSite` holds the house being built and
