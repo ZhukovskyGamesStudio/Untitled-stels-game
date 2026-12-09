@@ -113,7 +113,10 @@ namespace Stealth.EditorTools
             if (string.IsNullOrEmpty(only) && !string.IsNullOrEmpty(scope))
             {
                 filter.assemblyNames = scope.Split(';');
-                filter.categoryNames = new[] { "!Report" }; // (Unity runs the explicit tests of the assemblies it is given: the reports are run by name)
+                // the reports (Unity runs the explicit tests of the assemblies it is given: they are run by name) and the asset
+                // scans, which only an asset change asks for (Tools/test_scope.py --format exclude)
+                var cats = Environment.GetEnvironmentVariable("TEST_CATEGORIES");
+                filter.categoryNames = (string.IsNullOrEmpty(cats) ? "!Report" : cats).Split(';');
             }
             api.Execute(new ExecutionSettings(filter) { runSynchronously = true });
             api.UnregisterCallbacks(results);

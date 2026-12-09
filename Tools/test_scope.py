@@ -8,11 +8,16 @@ whole code: no partial classes, assembly layers, texts in code) runs always. A c
 model, a string table) or a package or project setting runs everything: the tests read them. Docs, tools and skills run
 nothing beyond the project checks.
 
+Tests that scan the built assets (Category "Assets": every texture, material or model checked against its rule) run only
+with everything, when an asset changed: code cannot change what they read (a change to the asset builder shows in the
+assets it rebuilds). The reports (Category "Report") never run with a scope: they are run by name.
+
 The change is what `git status` shows (uncommitted and untracked files), plus `git diff <SINCE>` when SINCE is given.
 
-usage: python Tools/test_scope.py [--since <ref>] [--format names|regex] [--why]
+usage: python Tools/test_scope.py [--since <ref>] [--format names|regex|exclude] [--why]
   names  (default) the assemblies, ';'-separated: Unity's -assemblyNames / TestRunnerApi Filter.assemblyNames
   regex  a test-name regex for the same tests (the open editor's runner takes test groups, not assemblies)
+  exclude  the categories left out of the scoped run, Unity's -testCategory ("!Report;!Assets"); empty for all
   ALL    printed instead of names when everything is to run
 """
 import argparse
@@ -90,6 +95,11 @@ def scope(files, asms):
     return sorted(tests), summary(why)
 
 
+def excluded(tests):
+    """The categories a scoped run leaves out (Unity's -testCategory): the reports and the asset scans."""
+    return "" if tests is None else "!Report;!Assets"
+
+
 def summary(why):
     """One line per touched assembly: how many files, the first of them."""
     by = {}
@@ -114,15 +124,17 @@ def test_regex(tests, asms):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default=os.environ.get("SINCE"))
-    ap.add_argument("--format", choices=["names", "regex"], default="names")
+    ap.add_argument("--format", choices=["names", "regex", "exclude"], default="names")
     ap.add_argument("--why", action="store_true")
     a = ap.parse_args()
     asms = asmdefs()
     tests, why = scope(changed_files(a.since), asms)
     if a.why:
         for w in why: print("  " + w, file=sys.stderr)
-        print("tests: " + ("all" if tests is None else ", ".join(tests)), file=sys.stderr)
-    if tests is None:
+        print("tests: " + ("all" if tests is None else ", ".join(tests)) + ("" if tests is None else " (without the asset scans)"), file=sys.stderr)
+    if a.format == "exclude":
+        print(excluded(tests))
+    elif tests is None:
         print("ALL")
     elif a.format == "names":
         print(";".join(tests))

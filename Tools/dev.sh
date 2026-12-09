@@ -86,8 +86,9 @@ case "${1:-}" in
     fi
     rm -f "$LOGS/tests.xml"
     scope="$(test_scope)"; [ "$scope" = ALL ] && scope=""
+    cats=""; [ -n "$scope" ] && cats="$(python "$ROOT/Tools/test_scope.py" --format exclude)"   # (the reports and the asset scans)
     unity_watched '[ -s "$LOGS/tests.xml" ]' -batchmode -nographics -projectPath "$P" -runTests -testPlatform EditMode \
-      -testResults "$P/Logs/tests.xml" -logFile "$P/Logs/tests.log" ${FILTER:+-testFilter "$FILTER"} ${scope:+-assemblyNames "$scope"} ${scope:+-testCategory "!Report"}
+      -testResults "$P/Logs/tests.xml" -logFile "$P/Logs/tests.log" ${FILTER:+-testFilter "$FILTER"} ${scope:+-assemblyNames "$scope"} ${cats:+-testCategory "$cats"}
     code=$?
     if [ "$code" -eq 99 ]; then grep -q '<test-run[^>]* failed="0"' "$LOGS/tests.xml" 2>/dev/null && code=0 || code=2; fi   # (the run's own count, not a fixture's)
     grep -E "error CS" "$LOGS/tests.log" | sort -u | head -30
@@ -163,7 +164,7 @@ EOF
     # Unity now and then finishes the cycle (the log says "[Cycle] done" / "FAILED") and then never exits — stuck in its
     # own shutdown, a process Windows cannot even end (2026-11-30, twice after content builds). So it runs in the
     # background and is watched: two minutes after the cycle said its result, that result counts and we go on.
-    if [ -z "${NOTESTS:-}" ]; then TEST_ASSEMBLIES="$(test_scope)"; [ "$TEST_ASSEMBLIES" = ALL ] && TEST_ASSEMBLIES=""; export TEST_ASSEMBLIES; fi
+    if [ -z "${NOTESTS:-}" ]; then TEST_ASSEMBLIES="$(test_scope)"; [ "$TEST_ASSEMBLIES" = ALL ] && TEST_ASSEMBLIES=""; export TEST_ASSEMBLIES; TEST_CATEGORIES=""; [ -n "$TEST_ASSEMBLIES" ] && TEST_CATEGORIES="$(python "$ROOT/Tools/test_scope.py" --format exclude)"; export TEST_CATEGORIES; fi
     "$UNITY" -batchmode -nographics -projectPath "$P" -executeMethod Stealth.EditorTools.DevCycle.RunBatch ${FORCE:+-force} -logFile "$P/Logs/$clog" &
     upid=$!
     trap 'kill "$upid" 2>/dev/null' INT TERM

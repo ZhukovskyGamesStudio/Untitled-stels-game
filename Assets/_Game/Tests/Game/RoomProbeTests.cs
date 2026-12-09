@@ -82,6 +82,11 @@ namespace Stealth.Tests
             Assert.IsFalse(RoomProbes.Mirrors(0.3f, 0f), "matt paint, cloth, carpet: a veil of light and grain, no reflection");
             Assert.IsTrue(RoomProbes.Mirrors(0.8f, 0f), "glaze, glass, gloss paint");
             Assert.IsTrue(RoomProbes.Mirrors(0.3f, 1f), "metal, however rough: it has no colour but what it mirrors");
+        }
+
+        [Test, Category("Assets")] // (scans the built assets: runs when an asset changed)
+        public void EveryMaterialMirrorsItsRoomOnlyIfGlossOrMetal()
+        {
             int mirrors = 0, matt = 0;
             foreach (string guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Game" }))
             {

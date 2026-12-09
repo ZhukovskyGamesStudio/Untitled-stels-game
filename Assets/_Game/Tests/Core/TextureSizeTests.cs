@@ -28,7 +28,7 @@ namespace Stealth.Tests
             Assert.AreEqual(64, TextureSizeRules.Budget(TextureSize.Quarter, 100), "never below 64 MB");
         }
 
-        [Test]
+        [Test, Category("Assets")] // (scans the built assets: runs when an asset changed)
         public void TheWorldsTexturesStreamButNotTheModelsMaps()
         {
             static TextureImporter[] In(string folder) => AssetDatabase.FindAssets("t:Texture2D", new[] { folder })

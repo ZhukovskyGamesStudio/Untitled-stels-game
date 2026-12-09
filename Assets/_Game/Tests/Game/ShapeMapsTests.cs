@@ -18,7 +18,7 @@ namespace Stealth.Tests
 
         static ShapeLibrary Library => AssetDatabase.LoadAssetAtPath<ShapeLibrary>("Assets/_Game/Data/ShapeLibrary.asset");
 
-        [Test]
+        [Test, Category("Assets")] // (scans the built assets: runs when an asset changed)
         public void TheLibraryListsEveryBakedModelAndItsPicturesFitOneArray()
         {
             if (!Directory.Exists(Textures)) Assert.Ignore("no model has baked maps");
