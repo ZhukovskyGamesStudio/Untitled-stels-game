@@ -56,10 +56,10 @@ namespace Stealth.Tests
         {
             var level = AssetDatabase.LoadAssetAtPath<LevelConfig>("Assets/_Game/Data/Config/RoomsTest/Level.asset");
             var counts = new System.Collections.Generic.HashSet<int>();
-            TestHouses.RoomsTests(24); // (made at once)
+            RoomsTestHouses.RoomsTests(24); // (made at once)
             for (int seed = 1; seed <= 24; seed++)
             {
-                var l = TestHouses.RoomsTest(seed - 1);
+                var l = RoomsTestHouses.RoomsTest(seed - 1);
                 int n = LevelGeometry.WindowSpots(l).Count;
                 Assert.That(n, Is.InRange(0, 2), $"seed {seed}");
                 Assert.AreEqual(n, LevelGeometry.WindowSpots(l).Count, "the same windows every time");

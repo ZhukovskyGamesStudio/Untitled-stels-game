@@ -244,10 +244,10 @@ namespace Stealth.Tests
         {
             var level = AssetDatabase.LoadAssetAtPath<Configs.LevelConfig>("Assets/_Game/Data/Config/RoomsTest/Level.asset");
             int withStorage = 0;
-            TestHouses.RoomsTests(24); // (made at once, the same as the other tests of the rooms test's houses)
+            RoomsTestHouses.RoomsTests(24); // (made at once, the same as the other tests of the rooms test's houses)
             for (int seed = 1; seed <= 20; seed++)
             {
-                var l = TestHouses.RoomsTest(seed - 1);
+                var l = RoomsTestHouses.RoomsTest(seed - 1);
                 if (l.Props.Any(p => p.Kind is PropKind.Cabinet or PropKind.Lockers)) withStorage++;
             }
             Assert.Greater(withStorage, 10, "most small houses have drawers or lockers");

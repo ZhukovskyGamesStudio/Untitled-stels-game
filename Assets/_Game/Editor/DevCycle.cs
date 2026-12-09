@@ -18,7 +18,7 @@ namespace Stealth.EditorTools
     /// one it is a scripts-only build (seconds instead of minutes): every content file's size and time go into a stamp next
     /// to the exe, and a different stamp means a full build. Env: FILTER (tests), FORCE / REBUILD / REBUILD_UI (assets),
     /// NOASSETS / NOTESTS / NOPLAYER = 1 to skip a step, FULL = 1 to force a full player build. Every test runs every
-    /// time (the houses they look at are shared and made on several threads: Tests/EditMode/TestHouses.cs).
+    /// time (the houses they look at are shared and made on several threads: Tests/Core/TestHouses.cs).
     /// </summary>
     public static class DevCycle
     {
@@ -108,8 +108,12 @@ namespace Stealth.EditorTools
             var filter = new Filter { testMode = TestMode.EditMode };
             var only = Environment.GetEnvironmentVariable("FILTER");
             if (!string.IsNullOrEmpty(only)) filter.groupNames = new[] { only };
+            // the test assemblies the change asks for (Tools/test_scope.py, set by Tools/dev.sh cycle); unset: all of them
+            var scope = Environment.GetEnvironmentVariable("TEST_ASSEMBLIES");
+            if (string.IsNullOrEmpty(only) && !string.IsNullOrEmpty(scope)) filter.assemblyNames = scope.Split(';');
             api.Execute(new ExecutionSettings(filter) { runSynchronously = true });
             api.UnregisterCallbacks(results);
+            if (filter.assemblyNames != null) Debug.Log("[Cycle] test assemblies: " + string.Join(", ", filter.assemblyNames));
             Debug.Log($"[Cycle] tests: total={results.Total} passed={results.Passed} failed={results.Failed} in {results.Times.Sum(t => t.seconds):0} s");
             WriteTimes(results.Times);
             foreach (var f in results.Failures) Debug.Log("[Cycle] " + f);

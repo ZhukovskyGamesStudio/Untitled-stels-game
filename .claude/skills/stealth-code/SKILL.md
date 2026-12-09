@@ -11,7 +11,7 @@ description: How to write and change code in the USG (untitled stels game) Unity
 
 1. **Чистое правило** (plain C# / static, без `UnityEngine.Object`, сети, физики, `Time.time`).
    Время (`now`, `dt`) и случайность (`System.Random`) — параметрами. Сюда — всё, что решает «что должно произойти».
-   Каждое правило покрыто тестом в `Tests/EditMode`.
+   Каждое правило покрыто тестом в `Tests/Core` (сборка тестов своего слоя).
    **Файл правила — в `Scripts/Core/<Папка>/`** (сборка `Stealth.Core`, неймспейс тот же, что у папки: `Stealth.Level` и т. д.).
    Core не видит `Stealth.Game`: компонент, `ActiveLevel`, `GameManager`, `Tuning`, `Session`, `Sfx` оттуда недоступны — правило получает
    нужное параметром (группа настроек, `SpotSet` вместо `PropSpots`) или через интерфейс. `CoreBoundaryTests` запрещают в Core
@@ -29,7 +29,7 @@ description: How to write and change code in the USG (untitled stels game) Unity
    (`SewerLocation.SignPrefab`), методы зовёт UI (`SewerRoute`). Автопилот — `Scripts/Dev` (`Stealth.Dev`, видит всё). Слои стережёт `AssemblyLayerTests`.
 
 Пример: `RobotController` (тело и датчики) → `RobotBrain` (решения) → `IRobotBody` (что сделать телом).
-Тест мозга работает с `FakeBody` и `FakeIntruder` из `Tests/EditMode/Fakes.cs`.
+Тест мозга работает с `FakeBody` и `FakeIntruder` из `Tests/Game/Fakes.cs`.
 
 
 **No partial classes** (`NoPartialClassTests`, no exceptions since 2026-12-09). A class is small and does one job;

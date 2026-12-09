@@ -208,10 +208,10 @@ namespace Stealth.Tests
             Assert.IsTrue(level.Building.DarkRoomsDim);
             Assert.AreEqual(0.25f, level.Building.FlickerChance, 1e-4f);
             int dim = 0, flicker = 0, rooms = 0;
-            TestHouses.RoomsTests(24); // (made at once)
+            RoomsTestHouses.RoomsTests(24); // (made at once)
             for (int seed = 1; seed <= 16; seed++)
             {
-                var l = TestHouses.RoomsTest(seed - 1);
+                var l = RoomsTestHouses.RoomsTest(seed - 1);
                 Assert.IsTrue(l.DarkRoomsDim);
                 foreach (var r in l.Rooms)
                 {

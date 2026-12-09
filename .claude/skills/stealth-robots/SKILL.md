@@ -21,7 +21,7 @@ Detector (abstract NetworkBehaviour, IHackable)   — вид (RobotKind), точ
 LaserGate — отдельная ловушка (не детектор); луч — тонкая ярко-красная нить (`LaserCore`, ловит bloom) и два скрещённых листа мягкого свечения вдоль неё (`LaserGlow`, спрайт `BeamGlow`; дети луча)
 ```
 
-Интерфейсы (`Scripts/Core/Enemies/Contracts.cs`) отвязывают логику от движка, в тестах их подменяют фейками (`Tests/EditMode/Fakes.cs`):
+Интерфейсы (`Scripts/Core/Enemies/Contracts.cs`) отвязывают логику от движка, в тестах их подменяют фейками (`Tests/Game/Fakes.cs`):
 - `IIntruder` — игрок глазами охраны (реализует `PlayerController`);
 - `IHackable` — что можно взломать (реализует `Detector`);
 - `IRobotBody` — что «мозг» робота делает телом (реализует `RobotController`).

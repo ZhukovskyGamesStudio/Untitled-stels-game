@@ -11,7 +11,7 @@ namespace Stealth.Tests
     /// Generated houses shared by every test of the run. A house takes about half a second to generate, and the slow tests
     /// used to make some 1500 of them, each test its own seeds. Now every (seed, house, players, settings) is generated
     /// once per run (<see cref="Make"/>), the tests that look at "many different houses" share sets of them
-    /// (<see cref="Corpus"/>, <see cref="Offices"/>, <see cref="Kinds"/>, <see cref="RoomsTest"/>), and a set is made all
+    /// (<see cref="Corpus"/>, <see cref="Offices"/>, <see cref="Kinds"/>, <see cref="RoomsTestHouses"/>), and a set is made all
     /// at once on several threads (<see cref="Many"/>: the generator is pure, the houses are the same as one by one).
     /// Tests must not change these layouts: a test that changes one generates its own with <see cref="LevelGenerator.Generate(int,int,BuildingSettings,SecuritySettings,int,FeatureSettings)"/>.
     /// </summary>
@@ -191,22 +191,5 @@ namespace Stealth.Tests
         /// <summary>The first houses of <paramref name="kind"/> (<see cref="FirstKeys"/>), made at once.</summary>
         public static List<LevelLayout> First(HouseKind kind, int count, System.Func<int, int> houseOf, int below = 400) =>
             Many(FirstKeys(kind, count, houseOf, below));
-
-        static Configs.LevelConfig s_RoomsTest;
-
-        static Configs.LevelConfig RoomsTestLevel =>
-            s_RoomsTest ??= UnityEditor.AssetDatabase.LoadAssetAtPath<Configs.LevelConfig>("Assets/_Game/Data/Config/RoomsTest/Level.asset");
-
-        /// <summary>
-        /// The k-th house of the rooms test (<c>Data/Config/RoomsTest/Level.asset</c>: one floor with every room type), house
-        /// <paramref name="house"/> for a team of <paramref name="players"/>: the same houses for every test of that level.
-        /// </summary>
-        public static Spec RoomsTestSpec(int k, int house = 0, int players = 1) =>
-            new(HouseKinds.TestRoomsSeed(7919 * (k + 1) + house), house, RoomsTestLevel.Building, RoomsTestLevel.Security, players, RoomsTestLevel.Features);
-
-        public static LevelLayout RoomsTest(int k, int house = 0, int players = 1) => Many(new[] { RoomsTestSpec(k, house, players) })[0];
-
-        /// <summary>The first <paramref name="count"/> houses of the rooms test (house 0, one player), made at once.</summary>
-        public static List<LevelLayout> RoomsTests(int count) => Many(Enumerable.Range(0, count).Select(k => RoomsTestSpec(k)));
     }
 }

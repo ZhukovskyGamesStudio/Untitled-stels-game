@@ -225,7 +225,7 @@ namespace Stealth.Tests
         public void TheGamePlaysTheTakesAsAuthored([Values("base")] string who)
         {
             var inv = System.Globalization.CultureInfo.InvariantCulture;
-            string file = System.IO.Path.Combine(Application.dataPath, "_Game/Tests/EditMode/HumanTakesReference.csv");
+            string file = System.IO.Path.Combine(Application.dataPath, "_Game/Tests/Game/HumanTakesReference.csv");
             Assert.IsTrue(System.IO.File.Exists(file), "no reference: run Tools/human_audit.sh");
             var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Art/Models/Humans/human_{who}.fbx");
             Assert.IsNotNull(asset);

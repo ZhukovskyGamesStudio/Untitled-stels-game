@@ -12,7 +12,7 @@ namespace Stealth.EditorTools
     /// file imported once more as it is (generic: the bones' own curves — the truth) next to every person playing the
     /// game's clips, bone by bone → Logs/human_audit.txt, and pictures of both side by side (the truth on the left) from
     /// the front and from the side → Logs/poses/_audit; it also writes the authored takes as numbers for the test
-    /// (Tests/EditMode/HumanTakesReference.csv: run it after the takes are exported anew). Menu Stealth → Human Rig Audit, or in batch (with graphics):
+    /// (Tests/Game/HumanTakesReference.csv: run it after the takes are exported anew). Menu Stealth → Human Rig Audit, or in batch (with graphics):
     /// <c>-executeMethod Stealth.EditorTools.HumanRigAudit.Batch</c>.
     /// </summary>
     public static class HumanRigAudit
@@ -22,7 +22,7 @@ namespace Stealth.EditorTools
         const string Truth = TempDir + "/human_truth.fbx";
         static string s_Game;
         /// <summary>The authored takes as numbers (under Assets): the test's reference.</summary>
-        public const string ReferenceFile = "_Game/Tests/EditMode/HumanTakesReference.csv";
+        public const string ReferenceFile = "_Game/Tests/Game/HumanTakesReference.csv";
         static readonly string[] People = { "base" };   // (one model for every department: human.py base)
         static readonly float[] Moments = { 0.05f, 0.3f, 0.55f, 0.8f };
 

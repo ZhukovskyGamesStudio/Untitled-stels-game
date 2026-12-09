@@ -84,12 +84,12 @@ namespace Stealth.Tests
             Assert.AreEqual(0, level.Building.RoomCountMin + level.Building.RoomCountMax, "no room count limits: the house is as big as its rooms");
             Assert.AreEqual(0f, level.Building.RoomAreaMin + level.Building.RoomAreaMax, "no size limits but each type's own");
             TestHouses.Many(from seed in Enumerable.Range(1, 4) from house in Enumerable.Range(0, 3) from players in new[] { 1, 4 }
-                select TestHouses.RoomsTestSpec(seed - 1, house, players)); // (made at once)
+                select RoomsTestHouses.RoomsTestSpec(seed - 1, house, players)); // (made at once)
             for (int seed = 1; seed <= 4; seed++)
                 for (int house = 0; house < 3; house++)
                     for (int players = 1; players <= 4; players += 3)
                     {
-                        var l = TestHouses.RoomsTest(seed - 1, house, players);
+                        var l = RoomsTestHouses.RoomsTest(seed - 1, house, players);
                         string at = $"seed {seed} house {house} players {players}";
                         Assert.AreEqual(HouseKind.TestRooms, l.Kind, at);
                         foreach (var t in RoomRules.Programmed)
@@ -108,7 +108,7 @@ namespace Stealth.Tests
         public void APlanMissingAProgrammedTypeIsRedrawn()
         {
             var every = new BuildingSettings { EveryRoomType = true };
-            Assert.IsTrue(every.TypesOk(TestHouses.RoomsTest(0, 2)), "the test rooms house that once lost its server room");
+            Assert.IsTrue(every.TypesOk(RoomsTestHouses.RoomsTest(0, 2)), "the test rooms house that once lost its server room");
             var office = TestHouses.OfKind(HouseKind.Office, 0);
             Assert.IsFalse(RoomRules.Programmed.All(t => office.Plan.Rooms.Any(r => r.Type == t)), "(a small office has not every type)");
             Assert.IsFalse(every.TypesOk(office), "a plan without every type: redrawn");
@@ -122,7 +122,7 @@ namespace Stealth.Tests
             int withCorridor = 0, houses = 0;
             for (int seed = 1; seed <= 10; seed++)
             {
-                var l = TestHouses.RoomsTest(seed - 1);
+                var l = RoomsTestHouses.RoomsTest(seed - 1);
                 houses++;
                 if (BuildingSettings.CountJoiningCorridors(l) > 0) withCorridor++;
                 foreach (var r in l.Rooms)
