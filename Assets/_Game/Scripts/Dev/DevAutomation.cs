@@ -18,14 +18,97 @@ namespace Stealth.Game
     ///   -autotest-linger                        keep running 45 s after the scenario (host waiting for clients)
     ///   -autotest-sound / -autotest-front       autotests are muted and stay behind other windows unless asked
     /// </summary>
-    public partial class DevAutomation : MonoBehaviour
+    public class DevAutomation : MonoBehaviour
     {
+        BenchScenarios m_BenchPart;
+        CacheRedrawScenarios m_CacheRedrawPart;
+        CampScenarios m_CampPart;
+        ContentScenarios m_ContentPart;
+        DarkBoxScenarios m_DarkBoxPart;
+        DetectScenarios m_DetectPart;
+        DistanceScenarios m_DistancePart;
+        FeaturesScenarios m_FeaturesPart;
+        FinishesScenarios m_FinishesPart;
+        FloorsScenarios m_FloorsPart;
+        FrameShotsScenarios m_FrameShotsPart;
+        GpuScenarios m_GpuPart;
+        HeldShotsScenarios m_HeldShotsPart;
+        HousesScenarios m_HousesPart;
+        IsolateScenarios m_IsolatePart;
+        KindRoomsScenarios m_KindRoomsPart;
+        LampsScenarios m_LampsPart;
+        LeaksScenarios m_LeaksPart;
+        LegsScenarios m_LegsPart;
+        LivePerfRunsScenarios m_LivePerfRunsPart;
+        LookShotsScenarios m_LookShotsPart;
+        MapScenarios m_MapPart;
+        MarksScenarios m_MarksPart;
+        MovementScenarios m_MovementPart;
+        NewBotsScenarios m_NewBotsPart;
+        ObjectiveScenarios m_ObjectivePart;
+        OutsideScenarios m_OutsidePart;
+        PropsScenarios m_PropsPart;
+        RobotChecksScenarios m_RobotChecksPart;
+        RobotsScenarios m_RobotsPart;
+        RunThroughScenarios m_RunThroughPart;
+        HudScenarios m_HudPart;
+        SewerScenarios m_SewerPart;
+        SpikesScenarios m_SpikesPart;
+        StripesScenarios m_StripesPart;
+        SwitchScenarios m_SwitchPart;
+        TerminalsScenarios m_TerminalsPart;
+        TexMemScenarios m_TexMemPart;
+        ThemedScenarios m_ThemedPart;
+        ThresholdScenarios m_ThresholdPart;
+        UiExtraScenarios m_UiExtraPart;
+        public BenchScenarios Bench => m_BenchPart ??= new BenchScenarios(this);
+        public CacheRedrawScenarios CacheRedraw => m_CacheRedrawPart ??= new CacheRedrawScenarios(this);
+        public CampScenarios Camp => m_CampPart ??= new CampScenarios(this);
+        public ContentScenarios Content => m_ContentPart ??= new ContentScenarios(this);
+        public DarkBoxScenarios DarkBox => m_DarkBoxPart ??= new DarkBoxScenarios(this);
+        public DetectScenarios Detect => m_DetectPart ??= new DetectScenarios(this);
+        public DistanceScenarios Distance => m_DistancePart ??= new DistanceScenarios(this);
+        public FeaturesScenarios Features => m_FeaturesPart ??= new FeaturesScenarios(this);
+        public FinishesScenarios Finishes => m_FinishesPart ??= new FinishesScenarios(this);
+        public FloorsScenarios Floors => m_FloorsPart ??= new FloorsScenarios(this);
+        public FrameShotsScenarios FrameShots => m_FrameShotsPart ??= new FrameShotsScenarios(this);
+        public GpuScenarios Gpu => m_GpuPart ??= new GpuScenarios(this);
+        public HeldShotsScenarios HeldShots => m_HeldShotsPart ??= new HeldShotsScenarios(this);
+        public HousesScenarios Houses => m_HousesPart ??= new HousesScenarios(this);
+        public IsolateScenarios Isolate => m_IsolatePart ??= new IsolateScenarios(this);
+        public KindRoomsScenarios KindRooms => m_KindRoomsPart ??= new KindRoomsScenarios(this);
+        public LampsScenarios Lamps => m_LampsPart ??= new LampsScenarios(this);
+        public LeaksScenarios Leaks => m_LeaksPart ??= new LeaksScenarios(this);
+        public LegsScenarios Legs => m_LegsPart ??= new LegsScenarios(this);
+        public LivePerfRunsScenarios LivePerfRuns => m_LivePerfRunsPart ??= new LivePerfRunsScenarios(this);
+        public LookShotsScenarios LookShots => m_LookShotsPart ??= new LookShotsScenarios(this);
+        public MapScenarios Map => m_MapPart ??= new MapScenarios(this);
+        public MarksScenarios Marks => m_MarksPart ??= new MarksScenarios(this);
+        public MovementScenarios Movement => m_MovementPart ??= new MovementScenarios(this);
+        public NewBotsScenarios NewBots => m_NewBotsPart ??= new NewBotsScenarios(this);
+        public ObjectiveScenarios Objective => m_ObjectivePart ??= new ObjectiveScenarios(this);
+        public OutsideScenarios Outside => m_OutsidePart ??= new OutsideScenarios(this);
+        public PropsScenarios Props => m_PropsPart ??= new PropsScenarios(this);
+        public RobotChecksScenarios RobotChecks => m_RobotChecksPart ??= new RobotChecksScenarios(this);
+        public RobotsScenarios Robots => m_RobotsPart ??= new RobotsScenarios(this);
+        public RunThroughScenarios RunThrough => m_RunThroughPart ??= new RunThroughScenarios(this);
+        public HudScenarios Hud => m_HudPart ??= new HudScenarios(this);
+        public SewerScenarios Sewer => m_SewerPart ??= new SewerScenarios(this);
+        public SpikesScenarios Spikes => m_SpikesPart ??= new SpikesScenarios(this);
+        public StripesScenarios Stripes => m_StripesPart ??= new StripesScenarios(this);
+        public SwitchScenarios Switch => m_SwitchPart ??= new SwitchScenarios(this);
+        public TerminalsScenarios Terminals => m_TerminalsPart ??= new TerminalsScenarios(this);
+        public TexMemScenarios TexMem => m_TexMemPart ??= new TexMemScenarios(this);
+        public ThemedScenarios Themed => m_ThemedPart ??= new ThemedScenarios(this);
+        public ThresholdScenarios Threshold => m_ThresholdPart ??= new ThresholdScenarios(this);
+        public UiExtraScenarios UiExtra => m_UiExtraPart ??= new UiExtraScenarios(this);
+
         string m_Name;
         string m_ShotDir;
         int m_ShotIndex;
         readonly Dictionary<string, Func<IEnumerator>> m_Scenarios = new();
 
-        static string Arg(string key)
+        internal static string Arg(string key)
         {
             var args = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(args, key);
@@ -63,10 +146,8 @@ namespace Stealth.Game
                 DevFlags.Mute = true;
                 AudioListener.volume = 0f;
             }
-            StartLivePerf(); // (a development build played by hand: its long frames to the log)
+            LivePerfRuns.StartLivePerf(); // (a development build played by hand: its long frames to the log)
         }
-
-        partial void RegisterExtraScenarios();
 
         IEnumerator Start()
         {
@@ -82,7 +163,7 @@ namespace Stealth.Game
             if ((Arg("-perfoff") ?? "").Contains("shadows")) DevFlags.NoLampShadows = true; // (any scenario: the lamps light without shadow maps — the light's own cost)
             // (-perfoff normals: without the features that ask for the depth-normals prepass — what drawing the house a
             // second time costs, the most a deferred path could save; -perfoff feature:<Name> switches one off)
-            FeaturesOff(Arg("-perfoff") ?? "");
+            FloorsScenarios.FeaturesOff(Arg("-perfoff") ?? "");
             DevFlags.SoftShadows = (Arg("-softshadows") ?? "").ToLowerInvariant() switch { "low" => 1, "medium" => 2, "high" => 3, _ => 0 };
             if (float.TryParse(Arg("-shadowbudget"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float budget)) DevFlags.ShadowBudget = budget; // (perf and look scenarios compare the lamps' shadow budgets)
             m_Name = Arg("-autotest");
@@ -136,9 +217,9 @@ namespace Stealth.Game
             Quit();
         }
 
-        void Log(string msg) => Debug.Log($"[AUTOTEST {m_Name}] {msg}");
+        internal void Log(string msg) => Debug.Log($"[AUTOTEST {m_Name}] {msg}");
 
-        IEnumerator Shot(string label)
+        internal IEnumerator Shot(string label)
         {
             yield return new WaitForEndOfFrame();
             var path = Path.Combine(m_ShotDir, $"{m_Name}_{++m_ShotIndex:00}_{label}.png");
@@ -146,10 +227,10 @@ namespace Stealth.Game
             yield return null;
         }
 
-        static PlayerController Me => PlayerController.Local;
+        internal static PlayerController Me => PlayerController.Local;
 
         /// <summary>Holds keys on the real keyboard device for a while (a player driving with W, steering with A/D).</summary>
-        static IEnumerator HoldKeys(float seconds, params UnityEngine.InputSystem.Key[] keys)
+        internal static IEnumerator HoldKeys(float seconds, params UnityEngine.InputSystem.Key[] keys)
         {
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb == null) yield break;
@@ -169,7 +250,7 @@ namespace Stealth.Game
         }
 
         /// <summary>Presses and releases a key on the real keyboard device (what a player's finger does).</summary>
-        static IEnumerator PressKey(UnityEngine.InputSystem.Key key)
+        internal static IEnumerator PressKey(UnityEngine.InputSystem.Key key)
         {
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb == null) yield break;
@@ -187,15 +268,15 @@ namespace Stealth.Game
             settings.backgroundBehavior = was;
         }
 
-        static void Drive(Vector2 move, bool sprint = false, bool crouch = false, Vector2 look = default) =>
+        internal static void Drive(Vector2 move, bool sprint = false, bool crouch = false, Vector2 look = default) =>
             DevFlags.Autopilot = new PlayerInputState { Move = move, Sprint = sprint, CrouchHeld = crouch, Look = look };
 
-        static void Release() => DevFlags.Autopilot = new PlayerInputState();
+        internal static void Release() => DevFlags.Autopilot = new PlayerInputState();
 
-        static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
+        internal static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
 
         /// <summary>A standing spot near <paramref name="target"/> on the open side (towards the room centre), facing it.</summary>
-        static Pose ViewPoint(Vector3 target, float distance)
+        internal static Pose ViewPoint(Vector3 target, float distance)
         {
             var center = ActiveLevel.Layout.RoomCenterAt(target);
             var dir = Flat(center - target);
@@ -207,11 +288,11 @@ namespace Stealth.Game
         }
 
         /// <summary>Stands at <paramref name="at"/> (feet) facing <paramref name="target"/> and looks right at it.</summary>
-        void LookFrom(Vector3 at, Vector3 target) =>
+        internal void LookFrom(Vector3 at, Vector3 target) =>
             LookAtFrom(new Pose(at, Quaternion.LookRotation(Flat(target - at).sqrMagnitude > 1e-4f ? Flat(target - at) : Vector3.forward)), target);
 
         /// <summary>Teleports in front of a world point and pitches the camera to look right at it.</summary>
-        void LookAtFrom(Pose pose, Vector3 target)
+        internal void LookAtFrom(Pose pose, Vector3 target)
         {
             Me.Placement.TeleportOwner(pose.position, pose.rotation);
             var head = pose.position + Vector3.up * 1.6f;
@@ -266,12 +347,10 @@ namespace Stealth.Game
             yield return MoveScenarioExtra();
         }
 
-        partial void MoveScenarioExtraImpl(List<IEnumerator> steps);
-
         IEnumerator MoveScenarioExtra()
         {
             var steps = new List<IEnumerator>();
-            MoveScenarioExtraImpl(steps);
+            Movement.MoveScenarioExtraImpl(steps);
             foreach (var s in steps) yield return s;
         }
 
@@ -391,7 +470,7 @@ namespace Stealth.Game
         /// <summary>Two players: the host walks and looks around, the client watches and takes pictures.</summary>
         IEnumerator CoopScenario()
         {
-            yield return CoopTeamShots();
+            yield return UiExtra.CoopTeamShots();
             var hatch = ActiveLevel.Layout.HatchPosition;
             float t0 = Time.time;
             while (PlayerController.All.Count < 2 && Time.time - t0 < 20f) yield return null;
@@ -428,6 +507,62 @@ namespace Stealth.Game
 #else
             Application.Quit();
 #endif
+        }
+
+        void RegisterExtraScenarios()
+        {
+            m_Scenarios["ui"] = Hud.UiScenario;
+            m_Scenarios["switch"] = Switch.SwitchScenario;
+            m_Scenarios["watch"] = Switch.WatchScenario;
+            m_Scenarios["menu"] = Movement.MenuScenario;
+            m_Scenarios["floors"] = Floors.FloorsScenario;
+            m_Scenarios["rooms"] = Floors.RoomsScenario;
+            m_Scenarios["themed"] = Themed.ThemedScenario;
+            m_Scenarios["tour"] = Themed.TourScenario;
+            m_Scenarios["doors"] = Floors.DoorsScenario;
+            m_Scenarios["stairs"] = Floors.StairsScenario;
+            m_Scenarios["objective"] = Objective.ObjectiveScenario;
+            m_Scenarios["marks"] = Marks.MarksScenario;
+            m_Scenarios["vent"] = Floors.VentScenario;
+            m_Scenarios["perf"] = Floors.PerfScenario;
+            m_Scenarios["look"] = LookShots.LookScenario;
+            m_Scenarios["distance"] = Distance.DistanceScenario;
+            m_Scenarios["stripes"] = Stripes.StripesScenario;
+            m_Scenarios["finishes"] = Finishes.FinishesScenario;
+            m_Scenarios["spikes"] = Spikes.SpikesScenario;
+            m_Scenarios["gallery"] = Robots.GalleryScenario;
+            m_Scenarios["lamps"] = Lamps.LampsScenario;
+            m_Scenarios["threshold"] = Threshold.ThresholdScenario;
+            m_Scenarios["cacheredraw"] = CacheRedraw.CacheRedrawScenario;
+            m_Scenarios["props"] = Props.PropsScenario;
+            m_Scenarios["gpu"] = Gpu.GpuScenario;
+            m_Scenarios["texmem"] = TexMem.TexMemScenario;
+            m_Scenarios["content"] = Content.ContentScenario;
+            m_Scenarios["houses"] = Houses.HousesScenario;
+            m_Scenarios["kindrooms"] = KindRooms.KindRoomsScenario;
+            m_Scenarios["outside"] = Outside.OutsideScenario;
+            m_Scenarios["lasers"] = RobotChecks.LasersScenario;
+            m_Scenarios["radio"] = RobotChecks.RadioScenario;
+            m_Scenarios["hack"] = RobotChecks.HackScenario;
+            m_Scenarios["detect"] = Detect.DetectScenario;
+            m_Scenarios["darkbox"] = DarkBox.DarkBoxScenario;
+            m_Scenarios["leaks"] = Leaks.LeaksScenario;
+            m_Scenarios["bench"] = Bench.BenchScenario;
+            m_Scenarios["frame"] = FrameShots.FrameScenario;
+            m_Scenarios["isolate"] = Isolate.IsolateScenario;
+            m_Scenarios["runthrough"] = RunThrough.RunThroughScenario;
+            m_Scenarios["newbots"] = NewBots.NewBotsScenario;
+            m_Scenarios["fog"] = DarkBox.FogScenario;
+            m_Scenarios["map"] = Map.MapScenario;
+            m_Scenarios["sewer"] = Sewer.SewerScenario;
+            m_Scenarios["legs"] = Legs.LegsScenario;
+            m_Scenarios["plate"] = Legs.PlateScenario;
+            m_Scenarios["terminals"] = Terminals.TerminalsScenario;
+            m_Scenarios["cheats"] = Hud.CheatsScenario;
+            m_Scenarios["features"] = Features.FeaturesScenario;
+            m_Scenarios["held"] = HeldShots.HeldScenario;
+            m_Scenarios["camp"] = Camp.CampScenario;
+            m_Scenarios["stall"] = Camp.StallScenario;
         }
     }
 }
