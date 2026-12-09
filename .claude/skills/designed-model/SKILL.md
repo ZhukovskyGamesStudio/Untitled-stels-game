@@ -88,7 +88,7 @@ description: The method for creating or improving a model in USG so it reads as 
 - Часть другого материала — своё имя: `AccentHandle`, `AccentKick`, `AccentGasket`, `AccentGrate`, `AccentGlass`, `Trim` (столешница).
   Едет с дверью — `Accent…Door{n}` / `Trim…Door{n}`, с ящиком — `Accent…Drawer{n}`: номер — **в самом конце имени**, `Door`/`Drawer`
   в имени один раз (`StorageMath.Follows` читает число после первого вхождения; `AccentDoor1Handle` не поедет).
-- Материал — правило `AssetBuilder.Surfaces.PartSurfaces` `"Префаб/НачалоИмени" → (поверхность, цвет)`; у новой части без своего
+- Материал — правило `SurfacesBuilder.PartSurfaces` `"Префаб/НачалоИмени" → (поверхность, цвет)`; у новой части без своего
   правила материал — по роли префаба (часто не тот: проверь `materials.md` стенда). Какая роль у столешницы, решает модель (у мойки
   `Trim`, у кухонной стойки `Accent`) — смотри правила префаба. Примеры: эмаль `gloss` `CFD0CE`,
   сталь ручек `steel` `B6BABC`, резина `rubber` `2A2A2D`, цоколь `plastic_rough` `303236`, чугун `powdercoat` `232325`, тёмное стекло
@@ -161,7 +161,7 @@ description: The method for creating or improving a model in USG so it reads as 
 - Цена скана: свои текстуры 2–4K (не в общих массивах, не склеиваются в батчи комнаты), часто десятки тысяч треугольников — нужны LOD
   (A75). Десятки сканов — можно, сотни — нет. Разные источники — разная плотность текстур, цвет и масштаб: в одной комнате следить за
   единством.
-- Подключение: `Tools/Art/fetch_cc0.py` → `Art/External/Models`, строка «скан → наша модель» в `AssetBuilder.Families.RealisticProps`
+- Подключение: `Tools/Art/fetch_cc0.py` → `Art/External/Models`, строка «скан → наша модель» в `FamiliesBuilder.RealisticProps`
   (подменяет нашу в семействе Realistic, вписывая в её габарит; тест считает подмены).
 - Для своей модели скан — **образец**: пропорции, где и как она изнашивается; отсканированные поверхности (`generate_surfaces.py
   scanned`) — источник её материалов.
@@ -172,7 +172,7 @@ description: The method for creating or improving a model in USG so it reads as 
 
 - В стиле по умолчанию (S16, семейство Realistic) мебель подменяется трижды: `Styles/PerStyle/S16_Derelict/<имя>__S16_Derelict.fbx`
   (бестиарий, по имени меша), `Styles/<Семейство>/Props/<имя>__<семейство>.fbx` (style_families) и сканы CC0
-  (`AssetBuilder.Families.RealisticProps`: стол, диван, кресло — сканы). Новая модель видна, только если убраны все три: удалить копии
+  (`FamiliesBuilder.RealisticProps`: стол, диван, кресло — сканы). Новая модель видна, только если убраны все три: удалить копии
   (FBX + meta + их карты в Shapes), убрать `model_<имя>` из generate_models.py и строку из MODELS старого скрипта (оставив комментарий,
   где модель теперь), добавить имя в `build_bestiary.DESIGNED`, строку скана — из `RealisticProps` (тест скан-подмен считает их).
 - Проверка — стенд LookDev: он одевает префаб стилем, как игра; что показал стенд, то и в игре.

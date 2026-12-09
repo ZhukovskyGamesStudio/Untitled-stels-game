@@ -66,7 +66,7 @@ Scripts/<Audio|Config|Enemies|Game|Items|Level|Player|Vehicles>  компоне�
 Scripts/UI/           экраны, HUD, меню (Stealth.UI — над Game: Game про UI не знает)     Scripts/Dev/  автопилот (Stealth.Dev)
 Scripts/Core/<те же папки>  чистые правила и данные (Stealth.Core: не видит Game, без компонентов и сцены — CoreBoundaryTests)
 Scripts/Net/          сетевой слой (Stealth.Net): NGO, Steam, сетевые двойники
-Editor/AssetBuilder*  генератор ассетов (Stealth.Editor)      Tests/EditMode/  тесты (Stealth.Tests.EditMode)
+Editor/AssetBuilder + Builders/  генератор ассетов (Stealth.Editor)      Tests/EditMode/  тесты (Stealth.Tests.EditMode)
 Data/Config/          настройки: Player, Run, Level, Items, Perception, Audio      Data/Config/GameConfig.asset — корень настроек
 Data/Styles/          визуальные стили и StyleKit                                 Data/  LevelArt, ItemVisuals, NetworkPrefabs, SoundBank
 Prefabs/<Level|Props|Robots|Sensors|Items|Player|Vehicles|UI|Network|FX|Audio|StyleKit>   (конфиг робота/датчика — рядом с префабом)
@@ -120,7 +120,7 @@ Resources/Strings/*.csv   все тексты      Scenes/Game.unity — еди�
 
 ## Ассеты из кода
 
-`Editor/AssetBuilder*.cs` создаёт материалы, спрайты, все префабы, `LevelArt`, список сетевых префабов и сцену.
+`Editor/AssetBuilder.cs` и сборщики `Editor/Builders/*Builder.cs` создают материалы, спрайты, все префабы, `LevelArt`, список сетевых префабов и сцену.
 Меню **Stealth → Build Missing Assets** дособирает отсутствующее (ручные правки сохраняются), **Rebuild All Assets** (`FORCE=1`) перезаписывает всё;
 пути не меняются — GUID и сетевые хэши стабильны. Поменял структуру префаба в коде — пересобери и закоммить префабы вместе с кодом.
 Сцена в режиме «только недостающее» не пересобирается: новый объект сцены появится после `FORCE=1`.
@@ -137,7 +137,7 @@ Resources/Strings/*.csv   все тексты      Scenes/Game.unity — еди�
 
 - В рантайме **не собирать объекты кодом** (`new GameObject` + `AddComponent`, `CreatePrimitive`, процедурные текстуры): только `Instantiate` префабов из полей/`LevelArt`.
 - Один `MonoBehaviour` — один файл с тем же именем.
-- **Без partial-классов**: класс — одна задача, большая задача — несколько классов (`NoPartialClassTests`, старые — в его списке, он только сокращается).
+- **Без partial-классов**: класс — одна задача, большая задача — несколько классов (`NoPartialClassTests`); у большого компонента части — свои классы, см. `stealth-code`.
 - Логику, которую можно проверить без движка, — в чистый класс с тестом.
 - Число для баланса — в группу настроек (с `[Tooltip]`), константы — только геометрия и то, что не тюнится.
 - Сервер решает, клиенты показывают; в игровом коде нет `NetworkVariable`/`Rpc`/`NetworkManager`.

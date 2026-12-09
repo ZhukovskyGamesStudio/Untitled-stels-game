@@ -7,7 +7,7 @@ Saved 2026-11-16. Branch `Gameplay_rooms_test`, nothing committed yet. The desig
 
 ### Robots and the storage room
 - **Worker loot errands**: the worker picks loot up and puts it down with a front-loader lift (arms + level tray,
-  `Tools/Blender/worker_lift.py`, `CargoMotion`, `RobotController.Loot.cs`, `RobotAnimator.HandleCargo`). Loaded workers
+  `Tools/Blender/worker_lift.py`, `CargoMotion`, `Scripts/Enemies/Robot/RobotLootErrands.cs`, `RobotAnimator.HandleCargo`). Loaded workers
   haul loot to the storage room's shelves and pile (`LevelLayout.StorageDrops`); without a storage room they put it down
   at a patrol stop.
 - **Carried loot looks like the real item**: the worker's cargo slot shows the item's own model (`ItemVisuals.Models`),

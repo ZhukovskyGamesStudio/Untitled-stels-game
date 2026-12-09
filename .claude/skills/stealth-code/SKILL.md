@@ -32,18 +32,33 @@ description: How to write and change code in the USG (untitled stels game) Unity
 Тест мозга работает с `FakeBody` и `FakeIntruder` из `Tests/EditMode/Fakes.cs`.
 
 
-**No partial classes** (`NoPartialClassTests`; the old ones are on its shrinking list). A class is small and does one job;
+**No partial classes** (`NoPartialClassTests`, no exceptions since 2026-12-09). A class is small and does one job;
 a bigger job is several classes. A part with its own inputs and state is its own class: a static planner in Core, a plain
 class owned by the component. Parts that share one working context get that context as a class of its own
 (`PlanContext` for the plan's planners, `BuildSite` for the scene's builders) and take it as a parameter or in the
 constructor. Moving code is checked with the fingerprints (`LayoutFingerprint`, `stealth-verify`) where it touches the
 generator or the built scene.
+
+How the big components are cut (one pattern for all of them):
+- The component keeps its prefab fields, its state properties, its public face to the network and the base class.
+- Each subject is a `public sealed class` in a folder beside it, built lazily by the component and holding it as a
+  `readonly` back field (`m_Player`, `m_Game`, `m_Robot`, `m_Inv`): `public PlayerHand Hand => m_HandPart ??= new PlayerHand(this);`.
+- Callers reach a subject's methods through its part: `player.Captivity.FreeServer`, `gm.Crafting.CombineServer`,
+  `gm.Sewer.FeedServer`, `inventory.Stash.RequestStash`. A part needs something of the owner — the owner opens it as
+  `internal` (one assembly) or `public` (Net, UI, Dev and the tests are other assemblies).
+- Where they live: `Scripts/Player/Parts/` (PlayerController), `Scripts/Game/Manager/` (GameManager),
+  `Scripts/Enemies/Robot/` (RobotController), `Scripts/Player/Inventory/` (PlayerInventory), `Scripts/UI/Inventory/`
+  (InventoryUI), `Scripts/Dev/Scenarios/` (the autopilot's scenario sets on `DevScenarioSet`), `Editor/Builders/` (the asset builder).
+- The asset builder is static: `AssetBuilder` keeps the menu items, the batch entry points (`-executeMethod`) and the shared
+  helpers (`Prefab`, `Child`, `Paint`, folders); each subject is a static `<Subject>Builder` (`LevelPrefabBuilder`,
+  `ActorsBuilder`, `UIBuilder`, `PaperBuilder`, `MaterialsBuilder`…) that sees the helpers through `using static`.
+
 ## Объекты в рантайме — только из префабов
 
 - Нельзя: `new GameObject(...)` + `AddComponent`, `GameObject.CreatePrimitive`, `new Texture2D` для UI, сборка UI в `OnGUI`.
 - Можно: `Instantiate(prefabField)`, пулы `UiPool<T>` поверх префаба-элемента, включение/выключение заранее собранных детей.
-- Префабы создаёт `Editor/AssetBuilder*.cs` (раздел по смыслу: `.Level`, `.Actors`, `.UI`, `.Scene`, `.Materials`).
-  Новый префаб: метод `Build…()` в нужном partial-файле + вызов `Prefab(path, Build…)` + ссылка в поле, откуда его инстанцируют.
+- Префабы создаёт `Editor/AssetBuilder.cs` и сборщики по смыслу в `Editor/Builders/` (`LevelPrefabBuilder`, `ActorsBuilder`, `UIBuilder`, `SceneBuilder`, `MaterialsBuilder`…).
+  Новый префаб: метод `Build…()` в сборщике своего предмета + вызов `Prefab(path, Build…)` + ссылка в поле, откуда его инстанцируют.
 - Один `MonoBehaviour` = один файл с тем же именем. Иначе в префабе будет «Missing Script» (`PrefabIntegrityTests` это ловит).
 
 ## Контент — не в сцене (P27)
@@ -62,7 +77,7 @@ generator or the built scene.
   - Эффекты для всех: link-метод (`IDetectorLink.BroadcastPulse`, `IGameLink.BroadcastBanner`) → RPC `SendTo.Everyone` → `Receive…/Show…` в игровом компоненте.
 - Спавн/деспавн сетевых префабов — `Session.Spawn(prefab, pos, rot, configure)` / `Session.Despawn(go)`; настройку делай в `configure`, двойник отправит её вместе со спавном.
 - Сервер ли мы — `IsServer` компонента (выставляет двойник) или `Session.IsServer`; общее время — `Session.ServerTime` (детерминированные качания камер, лидаров, лазеров).
-- Новый сетевой объект: игровой компонент + двойник в `Scripts/Net` + `AddComponent` двойника в `AssetBuilder.Actors.cs` + строка в `NetworkBoundaryTests.EveryNetworkedGameComponentHasItsTwin`.
+- Новый сетевой объект: игровой компонент + двойник в `Scripts/Net` + `AddComponent` двойника в `Editor/Builders/ActorsBuilder.cs` + строка в `NetworkBoundaryTests.EveryNetworkedGameComponentHasItsTwin`.
 - Новое поле, которое должны видеть все: поле в игровом компоненте → `NetworkVariable` + строка в `PushState`/`Pull` двойника. Для `Detector` — поле в `DetectorSnapshot`.
 - Тестовые хуки — только в `DevFlags`. Не добавляй статические «ForTest»-флаги в игровые классы.
 
@@ -86,7 +101,7 @@ generator or the built scene.
 
 1. Значение в `RobotKind` (в конец перечисления) → `RobotInfo.Name/Senses` → строка в ростере `RobotRoster.DefaultRobots/DefaultDevices`
    (и в `Data/Config/Level.asset` → Security → Roster, если ассет уже создан), `CanUseStairs`, `IsDevice`.
-2. Подвижный на навмеше: только префаб — `MobileRobot(...)` в `AssetBuilder.Actors.cs`; начальные `RobotSenses`/`RobotTraits`/`AnimationSettings`
+2. Подвижный на навмеше: только префаб — `MobileRobot(...)` в `Editor/Builders/ActorsBuilder.cs`; начальные `RobotSenses`/`RobotTraits`/`AnimationSettings`
    из лямбды попадут в новый `Robot<Kind>Config.asset` рядом с префабом (дальше настраивается он, сборщик его не трогает). Новый канал чувств — в `RobotController.Sense()` + формула в `SensorMath` + тест.
    Своё движение: класс `: SecurityDevice`, датчики в `TickServer()` через `Notice/Forget/Trip`, визуал в `TickLocal()`; префаб — `Device<T>(...)`.
    Его числа — класс `…Profile : DeviceProfile` (свой файл в `Scripts/Config`), поле `public …Profile Profile` + `Device => Profile`,
@@ -98,7 +113,7 @@ generator or the built scene.
 
 ## Чек-лист: кусок уровня или мебель
 
-1. Префаб в `AssetBuilder.Level.cs`, поле в `LevelArt`, постановка в `LevelBuilder`. Мебель: модель в `generate_models.py`, значение в конец `PropKind`,
+1. Префаб в `Editor/Builders/LevelPrefabBuilder.cs`, поле в `LevelArt`, постановка в `LevelBuilder`. Мебель: модель в `generate_models.py`, значение в конец `PropKind`,
    `PropObject(...)` (коллайдер — меш каждой части), место в раскладке комнаты (`LevelGenerator.*Quadrant`, координаты квадранта `Quad.P(u, v)`).
 2. Если это данные планировки — поле в `LevelLayout`, генерация в `LevelGenerator` (детерминированно от `rng`), тест в `LevelGeneratorTests`.
 3. Проходимость — `LevelNavMeshTests`; клиппинг — `LevelBuilderTests.FurnitureDoesNotClip`; внешний вид — сценарии `floors`/`rooms`.
@@ -106,13 +121,13 @@ generator or the built scene.
 ## Чек-лист: звук
 
 1. Клип — из CC0-записи (рецепт в `Tools/Audio/recorded.py`, `import_cc0_sounds.py`) или синтезом — функция в `Tools/Audio/generate_sounds.py` + `write(...)` в `main()`, запусти скрипт (подробно — `stealth-audio`).
-2. Поле в `SoundBank` + строка в `AssetBuilder.Audio.cs` (`BuildSoundBank`), `FORCE=1 Tools/dev.sh assets` (`AudioTests.SoundBankHasEveryClip`).
+2. Поле в `SoundBank` + строка в `Editor/Builders/AudioBuilder.cs` (`BuildSoundBank`), `FORCE=1 Tools/dev.sh assets` (`AudioTests.SoundBankHasEveryClip`).
 3. Разовый звук — `Sfx.At(Sfx.Bank?.Clip, позиция, громкость, группа)` там, где событие видно **на каждом пире** (реплицированное состояние,
    пульс детектора), или `Sfx.Ui(...)` для своего игрока. Слежение за состоянием (смены, переходы) — в `AudioDirector`, решения — в `AudioRules` с тестом.
    Петля на объекте — `AddLoop(root, clip)` в сборщике (`LoopSound` берёт громкость и дальность из `Data/Config/Audio`).
 
 ## Чек-лист: элемент интерфейса
 
-1. Элемент-префаб в `AssetBuilder.UI.cs` (`BuildUiElements`) и/или место на экране (`BuildHud`/`BuildInventoryScreen`/`BuildMenu`).
+1. Элемент-префаб в `Editor/Builders/UIBuilder.cs` (`BuildUiElements`) и/или место на экране (`BuildHud`/`BuildInventoryScreen`/`BuildMenu`).
 2. Поле-ссылка в презентере; логика выбора — в чистом классе (`HudRules.cs`) с тестом.
 3. Разметка под 1280×720, масштабируется по высоте окна (`CanvasScaler`). Проверка — сценарии `ui` / `menu` со скриншотами.

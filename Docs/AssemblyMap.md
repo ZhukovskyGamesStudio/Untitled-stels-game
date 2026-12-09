@@ -95,7 +95,7 @@ that uses them drops out too. Biggest casualties: `PlanGenerator` (5.2k lines), 
 | C6 | `KeyCapView.WheelCode` used by `HudRules` | Move it to `KeyBinding` | HintRules, HudRules |
 | C7 | `StorageBotAnimator.CalledLayer / XrayLayer` used by `StorageBotRules` | Move the consts to the rules | StorageBotRules |
 | C8 | `PropSpots` / `SpotPose` used by `PropDressing` | Split the pure spot data from the component | PropDressing |
-| C9 | Plain types declared inside component files: `UseKind` (Interactable.cs), `SoundMaterial` (SoundBlocker.cs), `InventoryEntry` (PlayerInventory.cs), `GameSound` (SoundBank.cs), `DoorSound` (AutoDoor.cs), `BatteryRules` (BatteryGauge.cs), `LightMath` (RoomLight.cs), `Style*` structs (VisualStyle.cs, StyleKit.cs), `AudioMix` / `VoiceSettings` (AudioConfig.cs), `CityMesh` (LevelArt.cs), `Arrival` (GameManager.Arrival.cs) | One file each | needed for C1–C8 to compile, mechanical |
+| C9 | Plain types declared inside component files: `UseKind` (Interactable.cs), `SoundMaterial` (SoundBlocker.cs), `InventoryEntry` (PlayerInventory.cs), `GameSound` (SoundBank.cs), `DoorSound` (AutoDoor.cs), `BatteryRules` (BatteryGauge.cs), `LightMath` (RoomLight.cs), `Style*` structs (VisualStyle.cs, StyleKit.cs), `AudioMix` / `VoiceSettings` (AudioConfig.cs), `CityMesh` (LevelArt.cs), `Arrival` (Scripts/Game/Manager/GameArrival.cs) | One file each | needed for C1–C8 to compile, mechanical |
 
 The cuts are simulated in `report_types`. C1–C3 move Core from ~14k to ~38k lines. What stays out
 after them belongs in Game anyway: `LevelBuilder`, `VisualStyles`, `ShadowCache`, `Perception`,
