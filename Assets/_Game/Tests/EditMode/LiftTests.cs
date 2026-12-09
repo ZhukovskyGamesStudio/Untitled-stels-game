@@ -81,7 +81,7 @@ namespace Stealth.Tests
             foreach (var t in moving)
                 foreach (var r in t.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    Assert.IsTrue(LevelBuilder.KeepsMoving(r), $"{name}: {r.name} would be static-batched");
+                    Assert.IsTrue(StaticBatching.KeepsMoving(r), $"{name}: {r.name} would be static-batched");
                     Assert.IsFalse(PropBatches.IsShell(r, prefab.transform.parent), $"{name}: {r.name} would be merged into the shell");
                 }
         }

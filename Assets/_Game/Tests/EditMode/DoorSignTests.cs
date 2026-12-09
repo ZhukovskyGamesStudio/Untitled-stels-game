@@ -49,7 +49,7 @@ namespace Stealth.Tests
         [Test]
         public void TheSignsAreUnderTheCeilingAndOverTheDoorsTrim()
         {
-            foreach (var sign in new[] { LevelBuilder.StorageSign, LevelBuilder.VaultSign })
+            foreach (var sign in new[] { DoorPlacer.StorageSign, DoorPlacer.VaultSign })
             {
                 Assert.LessOrEqual(sign.Center.y + sign.HalfHeight, LevelMetrics.WallHeight, "under the ceiling");
                 Assert.GreaterOrEqual(sign.Center.y - sign.HalfHeight, LevelMetrics.DoorHeight + 0.16f, "over the casing");
@@ -62,12 +62,12 @@ namespace Stealth.Tests
             foreach (var r in plate.GetComponentsInChildren<MeshRenderer>(true))
             {
                 var b = Of(r, plate.transform);
-                Assert.LessOrEqual(Mathf.Max(b.max.y, -b.min.y), LevelBuilder.VaultSign.HalfHeight + 0.005f, r.name);
-                Assert.LessOrEqual(Mathf.Max(b.max.x, -b.min.x), LevelBuilder.VaultSign.HalfWidth + 0.005f, r.name);
+                Assert.LessOrEqual(Mathf.Max(b.max.y, -b.min.y), DoorPlacer.VaultSign.HalfHeight + 0.005f, r.name);
+                Assert.LessOrEqual(Mathf.Max(b.max.x, -b.min.x), DoorPlacer.VaultSign.HalfWidth + 0.005f, r.name);
             }
             var vault = Prefab("VaultDoor");
             float ring = vault.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.GetComponent<MeshFilter>() != null && !r.name.StartsWith("Wall")).Max(r => Of(r, vault.transform).max.y);
-            Assert.LessOrEqual(ring, LevelBuilder.VaultSign.Center.y - LevelBuilder.VaultSign.HalfHeight, "the round door's ring under the plate");
+            Assert.LessOrEqual(ring, DoorPlacer.VaultSign.Center.y - DoorPlacer.VaultSign.HalfHeight, "the round door's ring under the plate");
         }
 
         [Test]

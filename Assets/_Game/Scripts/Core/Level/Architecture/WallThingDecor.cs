@@ -87,7 +87,7 @@ namespace Stealth.Level
             // what the house puts on its walls besides (the vault's consoles with their levers and lock display), and the
             // flights of stairs that run along a wall (a poster there was half behind the steps)
             foreach (var c in layout.VaultConsoles) Spot(c.position, 0.6f);
-            foreach (var s in layout.Stairs) list.Add((s.Floor, PlanGenerator.StairArea(s, 0.2f)));
+            foreach (var s in layout.Stairs) list.Add((s.Floor, StairHoles.StairArea(s, 0.2f)));
             return list;
         }
 

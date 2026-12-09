@@ -32,10 +32,12 @@ description: How to write and change code in the USG (untitled stels game) Unity
 Тест мозга работает с `FakeBody` и `FakeIntruder` из `Tests/EditMode/Fakes.cs`.
 
 
-**Big classes.** A class that grows past ~600 lines is split by responsibility: a part with its own inputs and state becomes
-its own class (a static planner in Core, a plain class owned by the component); parts that share one working context
-(`PlanGenerator.Ctx`, `LevelBuilder`'s scene state) become partial files named by their job. Moving code is checked with
-`LayoutFingerprint` (`stealth-verify`) where it touches the generator.
+**No partial classes** (`NoPartialClassTests`; the old ones are on its shrinking list). A class is small and does one job;
+a bigger job is several classes. A part with its own inputs and state is its own class: a static planner in Core, a plain
+class owned by the component. Parts that share one working context get that context as a class of its own
+(`PlanContext` for the plan's planners, `BuildSite` for the scene's builders) and take it as a parameter or in the
+constructor. Moving code is checked with the fingerprints (`LayoutFingerprint`, `stealth-verify`) where it touches the
+generator or the built scene.
 ## Объекты в рантайме — только из префабов
 
 - Нельзя: `new GameObject(...)` + `AddComponent`, `GameObject.CreatePrimitive`, `new Texture2D` для UI, сборка UI в `OnGUI`.

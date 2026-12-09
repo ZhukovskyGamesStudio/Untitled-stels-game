@@ -407,7 +407,7 @@ namespace Stealth.Level
                 {
                     var st = l.Stairs[k];
                     if (st.Floor != w.Floor && st.Floor + 1 != w.Floor) continue;
-                    var area = PlanGenerator.StairArea(st, 0.1f);
+                    var area = StairHoles.StairArea(st, 0.1f);
                     for (float u = -width / 2f; u <= width / 2f + 0.001f && free; u += HousePlan.Res)
                         foreach (float side in new[] { -1f, 1f })
                             if (area.Contains(w.At(at + u) + n * (side * 0.8f))) free = false;
@@ -927,6 +927,5 @@ namespace Stealth.Level
         }
 
         static Rect Shrink(Rect r, float by) => Rect.MinMaxRect(r.xMin + by, r.yMin + by, r.xMax - by, r.yMax - by);
-
     }
 }

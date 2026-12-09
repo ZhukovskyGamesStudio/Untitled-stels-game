@@ -144,7 +144,7 @@ namespace Stealth.Tests
                         Assert.GreaterOrEqual(s.Room, 0);
                         Assert.GreaterOrEqual(s.RoomAbove, 0);
                         // the whole square is the room's floor below and the room's floor above (the hole)
-                        var a = PlanGenerator.StairArea(s, -0.1f);
+                        var a = StairHoles.StairArea(s, -0.1f);
                         for (float x = a.xMin; x <= a.xMax; x += 0.5f)
                             for (float z = a.yMin; z <= a.yMax; z += 0.5f)
                             {
@@ -163,7 +163,7 @@ namespace Stealth.Tests
                 int seed = l.Seed;
                 foreach (var s in l.Stairs)
                 {
-                    var area = PlanGenerator.StairArea(s, 0.2f);
+                    var area = StairHoles.StairArea(s, 0.2f);
                     bool OnStair(Vector3 p)
                     {
                         int f = LevelLayout.FloorOf(p.y);

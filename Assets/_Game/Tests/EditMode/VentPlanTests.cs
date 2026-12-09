@@ -80,7 +80,7 @@ namespace Stealth.Tests
                         Assert.IsTrue(VentPlan.Allowed(l, net.Floor, c), $"seed {l.Seed} floor {net.Floor}: a duct at {c}");
                         foreach (var s in l.Stairs)
                             if (s.Floor == net.Floor)
-                                Assert.IsFalse(PlanGenerator.StairArea(s, 0f).Overlaps(new Rect(c.x * VentPlan.Res, c.y * VentPlan.Res, VentPlan.Res, VentPlan.Res)), $"seed {l.Seed}: a duct through a stair hole");
+                                Assert.IsFalse(StairHoles.StairArea(s, 0f).Overlaps(new Rect(c.x * VentPlan.Res, c.y * VentPlan.Res, VentPlan.Res, VentPlan.Res)), $"seed {l.Seed}: a duct through a stair hole");
                     }
         }
 

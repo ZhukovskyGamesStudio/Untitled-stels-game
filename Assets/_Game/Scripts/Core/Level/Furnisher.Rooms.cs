@@ -417,7 +417,7 @@ namespace Stealth.Level
             var u = new Vector3(wall.Dir.x, 0, wall.Dir.y);
             float y = LevelLayout.FloorY(room.Floor);
             var origin = new Vector3(wall.A.x, y, wall.A.y) + n * (LevelMetrics.WallThickness / 2f);
-            float bay = PlanGenerator.BayWidth;
+            float bay = GaragePlanner.BayWidth;
             int count = Mathf.FloorToInt((wall.Length - 0.6f) / bay);
             float t0 = (wall.Length - count * bay) / 2f;
             var cars = new[] { PropKind.LiftCar, PropKind.CarHoodOpen, PropKind.CarParked, PropKind.CarOnStands, PropKind.LiftEmpty };

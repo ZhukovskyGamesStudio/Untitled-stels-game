@@ -16,7 +16,7 @@ namespace Stealth.Tests
             {
                 var b = Settings();
                 var rng = new System.Random(seed);
-                var m = PlanGenerator.Linked(rng, 3 + seed % 6, 1 + seed % 3, b);
+                var m = LinkedPlanner.Linked(rng, 3 + seed % 6, 1 + seed % 3, b);
                 Assert.IsNotNull(m, $"seed {seed}: no layout");
                 Assert.GreaterOrEqual(m.Corridors.Count, 1, $"seed {seed}: a linked house has a corridor");
                 foreach (var (a, c, corridor) in m.Links)
@@ -31,7 +31,7 @@ namespace Stealth.Tests
                     var k = m.Corridors[corridor];
                     Assert.IsTrue(Touch(k, ra) && Touch(k, rc), $"seed {seed}: corridor {corridor} runs from block {a} to block {c}");
                     int len = Mathf.Max(k.width, k.height);
-                    Assert.AreEqual(PlanGenerator.LinkCorridorWidth, Mathf.Min(k.width, k.height));
+                    Assert.AreEqual(LinkedPlanner.LinkCorridorWidth, Mathf.Min(k.width, k.height));
                     Assert.That(len, Is.InRange(b.LinkCorridorLength.x, b.LinkCorridorLength.y), $"seed {seed}: corridor length");
                 }
                 var all = new System.Collections.Generic.List<RectInt>(m.Blocks);

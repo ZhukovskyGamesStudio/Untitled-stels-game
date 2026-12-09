@@ -268,7 +268,7 @@ namespace Stealth.Tests
             foreach (var s in l.Stairs)
             {
                 if (zones) break;
-                var a = PlanGenerator.StairArea(s, 0f);
+                var a = StairHoles.StairArea(s, 0f);
                 foreach (int f in new[] { s.Floor, s.Floor + 1 })
                 {
                     var c = f == s.Floor ? new Color(0.95f, 0.75f, 0.1f) : new Color(0.85f, 0.55f, 0.1f);
@@ -284,7 +284,7 @@ namespace Stealth.Tests
                 // the stairs: dark, with white treads across their long side, on both floors they join
                 foreach (var s in l.Stairs)
                 {
-                    var a = PlanGenerator.StairArea(s, 0f);
+                    var a = StairHoles.StairArea(s, 0f);
                     bool alongX = a.width >= a.height;
                     foreach (int f in new[] { s.Floor, s.Floor + 1 })
                     {

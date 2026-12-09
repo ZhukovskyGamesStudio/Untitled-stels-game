@@ -8,7 +8,7 @@ namespace Stealth.Level
         Gym, Library, CopyRoom, ControlRoom, Lab, NapRoom, Studio, LockerRoom, Infirmary, GameRoom,
         // the auto repair shop (HouseKind.Garage, PlanGenerator.Garage): the double-height workshop hall with its bays, the paint booth
         Workshop, PaintBooth,
-        // the plant room off the lobby at the outer wall: where the building's drain leaves for the street sewer — the entry hatch (PlanGenerator.UtilityCorner)
+        // the plant room off the lobby at the outer wall: where the building's drain leaves for the street sewer — the entry hatch (FloorZoner.UtilityCorner)
         Utility,
         // the hospital (HouseKind.Hospital, PlanGenerator.Blocks): patient rooms, the nurse station open to the corridor, theatres, X-ray and CT rooms
         Ward, NurseStation, Operating, Imaging,
@@ -181,7 +181,7 @@ namespace Stealth.Level
         public bool Flip;
         /// <summary>
         /// One of a stairwell's flights stacked floor over floor (the apartment block): thin flights over a half landing, the
-        /// slab above cut only over them (<see cref="PlanGenerator.HoleOf"/>), its floor landing where the next one starts.
+        /// slab above cut only over them (<see cref="StairHoles.HoleOf"/>), its floor landing where the next one starts.
         /// </summary>
         public bool Stacked;
         /// <summary>The room it starts in and the room it arrives in (plan ids).</summary>
@@ -592,7 +592,7 @@ namespace Stealth.Level
             foreach (var s in Stairs)
             {
                 if (s.Floor != floor && s.Floor + 1 != floor) continue;
-                if (PlanGenerator.StairArea(s, margin).Contains(new Vector2(p.x, p.z))) return true;
+                if (StairHoles.StairArea(s, margin).Contains(new Vector2(p.x, p.z))) return true;
             }
             return false;
         }

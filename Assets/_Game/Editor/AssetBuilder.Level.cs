@@ -729,7 +729,7 @@ namespace Stealth.EditorTools
                 var lamps = new List<Renderer>();
                 var pictures = new List<Renderer>();
                 float face = LevelMetrics.WallThickness / 2f;
-                var over = LevelBuilder.StorageSign; // between the door's trim and the ceiling
+                var over = DoorPlacer.StorageSign; // between the door's trim and the ceiling
                 foreach (float side in new[] { 1f, -1f })
                 {
                     // the sign: a steel housing on the wall over the door, its whole face lit

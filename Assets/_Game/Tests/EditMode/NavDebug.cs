@@ -76,7 +76,7 @@ namespace Stealth.Tests
                 return path.status == NavMeshPathStatus.PathComplete;
             }
             Physics.SyncTransforms();
-            foreach (var s in l.Stairs) Debug.Log($"[NAV] stair floor {s.Floor} origin {s.Origin} corner {s.Corner} rooms {s.Room}->{s.RoomAbove} area {PlanGenerator.StairArea(s, 0f)}");
+            foreach (var s in l.Stairs) Debug.Log($"[NAV] stair floor {s.Floor} origin {s.Origin} corner {s.Corner} rooms {s.Room}->{s.RoomAbove} area {StairHoles.StairArea(s, 0f)}");
             if (seed == 42)
                 for (float z = 3f; z < 40f; z += 0.5f)
                 {

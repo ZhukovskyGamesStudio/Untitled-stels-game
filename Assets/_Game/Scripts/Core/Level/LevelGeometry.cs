@@ -49,7 +49,7 @@ namespace Stealth.Level
             foreach (var s in stairs)
             {
                 if (s.Floor != w.Floor) continue;
-                var hole = PlanGenerator.StairArea(s, reach);
+                var hole = StairHoles.StairArea(s, reach);
                 float from = -1f, to = -1f;
                 for (float u = 0f; u <= w.Length + step - 0.001f; u += step)
                 {

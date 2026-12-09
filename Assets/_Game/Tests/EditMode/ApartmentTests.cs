@@ -124,8 +124,8 @@ namespace Stealth.Tests
                     Assert.AreEqual(first.Flip, s.Flip, name);
                 }
                 // the slab keeps the floor's own landing: the hole is over the flights only, inside the staircase's square
-                var hole = PlanGenerator.HoleOf(first);
-                var square = PlanGenerator.StairArea(first, 0f);
+                var hole = StairHoles.HoleOf(first);
+                var square = StairHoles.StairArea(first, 0f);
                 Assert.Less(hole.width * hole.height, square.width * square.height - 0.5f, $"{name}: the hole leaves the landing");
                 Assert.IsTrue(square.Contains(hole.center), name);
                 // thin flights: whoever climbs one has the storey's height over their head, less the flight above's thickness

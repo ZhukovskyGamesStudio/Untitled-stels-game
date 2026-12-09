@@ -45,9 +45,10 @@ disk clean — log `[Builder] surface sets: N materials unchanged`). The asset s
 Тесты гоняй по смыслу задачи (`FILTER=` — затронутые классы), а не весь набор перед каждым коммитом.
 
 **Refactoring the generator or the architecture** (moving code, no change meant): `LayoutFingerprint` (explicit, not in the
-normal run) hashes every house's `LevelLayout` and the decor `ArchitecturePlanner` lays on built houses. Run it before and
+normal run) hashes every house's `LevelLayout`, the decor `ArchitecturePlanner` lays on built houses and the built scene
+(every object's path, transform and components). Run it before and
 after and compare: `FILTER=Stealth.Tests.LayoutFingerprint Tools/dev.sh tests`, then diff `Logs/layout_fingerprint.txt`
-and `Logs/decor_fingerprint.txt` with the copies you kept. Same lines — same houses.
+`Logs/decor_fingerprint.txt` and `Logs/scene_fingerprint.txt` with the copies you kept. Same lines — same houses.
 Тест должен идти миллисекунды: генерация дома (`LevelGenerator.Generate`) дорогая — бери общие дома `TestHouses`
 (генерируются один раз на весь прогон), не генерируй десятки своих; статистику по сотням сидов проверяй на чистой функции,
 которая принимает решение, а не на целых домах.

@@ -58,7 +58,7 @@ namespace Stealth.Tests
                 Assert.AreEqual(0, hall.Floor, name);
                 Assert.AreEqual(2, hall.Levels, $"{name}: two storeys high");
                 Assert.Less(hall.Bounds.yMin, 0.6f, $"{name}: the hall is on the street");
-                Assert.GreaterOrEqual(hall.Bounds.width, 3 * PlanGenerator.BayWidth, $"{name}: room for three bays at least");
+                Assert.GreaterOrEqual(hall.Bounds.width, 3 * GaragePlanner.BayWidth, $"{name}: room for three bays at least");
                 Assert.Less(l.Lobby.Bounds.yMin, 0.6f, $"{name}: the reception is on the street too");
                 Assert.AreEqual(1, l.Rooms.Count(r => r.Type == RoomType.PaintBooth), $"{name}: a paint booth");
                 // upstairs the gallery looks down into the hall over a railing

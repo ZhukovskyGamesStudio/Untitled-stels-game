@@ -152,7 +152,7 @@ namespace Stealth.Level
                     }
                     var p = HousePlan.CellCenter(x, z);
                     foreach (var s in l.Stairs)
-                        if ((s.Floor == f || s.Floor + 1 == f) && PlanGenerator.StairArea(s, 0.3f).Contains(p)) return false;
+                        if ((s.Floor == f || s.Floor + 1 == f) && StairHoles.StairArea(s, 0.3f).Contains(p)) return false;
                     int room = plan.SpaceAt(f, p);
                     if (room >= 0 && plan.Rooms[room].Levels != 1) return false; // (over the vault or the storage room it may pass: no grate there)
                 }
@@ -281,7 +281,7 @@ namespace Stealth.Level
                 m_Near = new bool[m_W * m_H];
                 var areas = new List<Rect>();
                 foreach (var st in l.Stairs)
-                    if (st.Floor == floor || st.Floor + 1 == floor) areas.Add(PlanGenerator.StairArea(st, margin));
+                    if (st.Floor == floor || st.Floor + 1 == floor) areas.Add(StairHoles.StairArea(st, margin));
                 if (areas.Count == 0) return;
                 for (int j = 0; j < m_H; j++)
                     for (int i = 0; i < m_W; i++)

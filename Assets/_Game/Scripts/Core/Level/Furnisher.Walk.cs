@@ -57,7 +57,7 @@ namespace Stealth.Level
             foreach (var st in m_L.Stairs)
             {
                 if (st.Floor != room.Floor && st.Floor + 1 != room.Floor) continue;
-                var sa = PlanGenerator.StairArea(st, WalkAgent + 0.05f);
+                var sa = StairHoles.StairArea(st, WalkAgent + 0.05f);
                 int x0 = Mathf.Max(0, Mathf.FloorToInt(sa.xMin / WalkCell) - m_WX), x1 = Mathf.Min(m_WNX - 1, Mathf.FloorToInt(sa.xMax / WalkCell) - m_WX);
                 int z0 = Mathf.Max(0, Mathf.FloorToInt(sa.yMin / WalkCell) - m_WZ), z1 = Mathf.Min(m_WNZ - 1, Mathf.FloorToInt(sa.yMax / WalkCell) - m_WZ);
                 for (int z = z0; z <= z1; z++)
@@ -380,7 +380,7 @@ namespace Stealth.Level
                 // the stairs' squares (their flights are walked through the links below)
                 foreach (var s in l.Stairs)
                 {
-                    var a = PlanGenerator.StairArea(s, Agent + 0.05f); // the flights and rails, with a robot's half width
+                    var a = StairHoles.StairArea(s, Agent + 0.05f); // the flights and rails, with a robot's half width
                     Box(s.Floor, a, -2);
                     if (s.Floor + 1 < m_F) Box(s.Floor + 1, a, -2);
                 }

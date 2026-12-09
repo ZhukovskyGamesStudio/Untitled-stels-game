@@ -8,7 +8,7 @@ namespace Stealth.Game
     /// <summary>
     /// The furniture showroom of the cheat panel (<see cref="FurnitureShowroom"/>): the server keeps a key with the opened
     /// things (the visit's number in it); every peer builds the platform by the standing house when the key arrives
-    /// (<see cref="LevelBuilder.AddShowroom"/>), and every peer's own player goes there when a new visit's key comes. A new
+    /// (<see cref="CheatPlatforms.AddShowroom"/>), and every peer's own player goes there when a new visit's key comes. A new
     /// house takes it away with everything else.
     /// </summary>
     public partial class GameManager
@@ -54,7 +54,7 @@ namespace Stealth.Game
                 // every piece the game has: the themed ones are loaded now (a superset of the house's own: nothing of it is let go)
                 var kinds = FurnitureShowroom.Kinds();
                 foreach (var _ in Art.LoadSteps(kinds, false)) { }
-                LevelBuilder.AddShowroom(Art, layout, m_ShowroomRoot);
+                CheatPlatforms.AddShowroom(Art, layout, m_ShowroomRoot);
                 m_ShowroomRestyle = VisualStyles.ReapplySteps().GetEnumerator(); // the style on the new pieces
             }
             if (visit == m_ShowroomVisit) return;

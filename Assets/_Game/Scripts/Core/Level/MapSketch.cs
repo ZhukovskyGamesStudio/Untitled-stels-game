@@ -165,7 +165,7 @@ namespace Stealth.Level
         public const float MarkApart = 1.2f;
 
         /// <summary>The square of a staircase and its hole in the corner of its room.</summary>
-        public static Rect StairArea(Stair s) => PlanGenerator.StairArea(s, 0f);
+        public static Rect StairArea(Stair s) => StairHoles.StairArea(s, 0f);
 
         static readonly List<(int x0, int x1)> s_ZoneRows = new();
         static readonly List<(int x0, int x1, int y0)> s_ZoneOpen = new();

@@ -109,7 +109,7 @@ namespace Stealth.EditorTools
             foreach (var parts in go.GetComponentsInChildren<StyleParts>(true)) parts.Show(style.name);
             SurfaceSheet.Dress(go, config, style, config.LookOf(house), true);
             foreach (var l in go.GetComponentsInChildren<Light>(true)) l.enabled = false;
-            // its own picture as in a house (LevelBuilder.DressPictures): HOUSE=Garage, SEED=3 for another
+            // its own picture as in a house (PropPlacer.DressPictures): HOUSE=Garage, SEED=3 for another
             if (System.Enum.TryParse<PropKind>(prefab.name, out var mine) && PropPictures.TryPick(mine, house, seed, out var pick))
                 foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
                 {
@@ -118,7 +118,7 @@ namespace Stealth.EditorTools
                     var mf = r.GetComponent<MeshFilter>();
                     mf.sharedMesh = ScreenFaces.Of(mf.sharedMesh, pick.Faces);
                 }
-            // the displays as in a house (LevelBuilder.DressScreens)
+            // the displays as in a house (PropPlacer.DressScreens)
             int picture = System.Enum.TryParse<PropKind>(prefab.name, out var kind) ? ScreenLooks.DisplayOf(kind) : -1;
             if (picture >= 0)
                 foreach (var r in go.GetComponentsInChildren<MeshRenderer>())

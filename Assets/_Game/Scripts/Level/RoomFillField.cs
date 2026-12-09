@@ -71,7 +71,7 @@ namespace Stealth.Level
         /// <summary>The holes in the slabs the stairs go up through (the fill of the room below reaches up them).</summary>
         public static IEnumerable<(int floor, Rect hole)> Holes(LevelLayout layout)
         {
-            foreach (var s in layout.Stairs) yield return (s.Floor, PlanGenerator.HoleOf(s));
+            foreach (var s in layout.Stairs) yield return (s.Floor, StairHoles.HoleOf(s));
         }
 
         void Adopt(LevelLayout layout)

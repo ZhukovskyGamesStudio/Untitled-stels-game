@@ -47,7 +47,7 @@ namespace Stealth.Level
             var mid2 = w.At(at);
             var area = new Rect(mid2.x - width / 2f - 0.8f, mid2.y - width / 2f - 0.8f, width + 1.6f, width + 1.6f);
             foreach (var s in l.Stairs)
-                if ((s.Floor == w.Floor || s.Floor + 1 == w.Floor) && PlanGenerator.StairArea(s, 0.3f).Overlaps(area)) return false;
+                if ((s.Floor == w.Floor || s.Floor + 1 == w.Floor) && StairHoles.StairArea(s, 0.3f).Overlaps(area)) return false;
             if (LevelGeometry.StairBands(w, l.Stairs).Exists(b => at + width / 2f > b.from - 0.2f && at - width / 2f < b.to + 0.2f)) return false;
             if (l.HasLift && l.LiftWell.Overlaps(area)) return false;
             // nothing standing against the wall there on either side, nothing mounted on it

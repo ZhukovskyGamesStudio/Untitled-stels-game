@@ -103,7 +103,7 @@ namespace Stealth.Tests
             try
             {
                 ActiveLevel.Load(layout, art);
-                LevelBuilder.AddZoo(art, layout, ActiveLevel.Root);
+                CheatPlatforms.AddZoo(art, layout, ActiveLevel.Root);
                 int count = RobotZoo.Kinds().Count;
                 Assert.AreEqual(count, layout.Pens.Count);
                 var root = ActiveLevel.Root.transform;
@@ -116,7 +116,7 @@ namespace Stealth.Tests
                 var inPen = new Vector3(mid.x, layout.PensY + 1f, mid.y);
                 Assert.IsTrue(layout.IsInside(inPen), "no gas up there");
                 Assert.AreEqual(layout.Pens[0], layout.RoomRectAt(inPen), "the pen is the room of its robot");
-                LevelBuilder.AddZoo(art, layout, ActiveLevel.Root);
+                CheatPlatforms.AddZoo(art, layout, ActiveLevel.Root);
                 Assert.AreEqual(count, layout.Pens.Count, "twice is once");
             }
             finally { ActiveLevel.Clear(); }

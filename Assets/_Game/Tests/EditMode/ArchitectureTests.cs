@@ -174,7 +174,7 @@ namespace Stealth.Tests
                         {
                             if (l.Plan.IdAt(room.Floor, x, z) != room.Id || l.Plan.KindAt(room.Floor, x, z) is not (CellKind.Room or CellKind.Pocket)) continue;
                             var c = HousePlan.CellCenter(x, z);
-                            if (l.Stairs.Any(s => s.Floor == room.Floor && PlanGenerator.HoleOf(s).Contains(c))) continue;
+                            if (l.Stairs.Any(s => s.Floor == room.Floor && StairHoles.HoleOf(s).Contains(c))) continue;
                             Assert.AreEqual(1, pieces.Count(p => p.Contains(c)), $"seed {l.Seed}: {room.Type} {room.Id} at {c} on floor {room.Floor}");
                         }
                 }
@@ -227,7 +227,7 @@ namespace Stealth.Tests
             var g = new StyleGeometry { Pipes = true };
             int Bends(System.Collections.Generic.List<DecorPiece> p) => p.Count(x => x.Kind == DecorKind.PipeBend);
             Assert.AreEqual(0, Bends(ArchitecturePlanner.Plan(shell, null, g)), "nothing over the door: straight on");
-            var sign = LevelBuilder.StorageSign;
+            var sign = DoorPlacer.StorageSign;
             sign.Center += new Vector3(3f, 0f, 0f);
             sign.Along = Vector3.left;
             shell.Signs.Add(sign);
@@ -521,7 +521,7 @@ namespace Stealth.Tests
                     int f = LevelLayout.FloorOf(p.Position.y - LevelMetrics.WallHeight);
                     var flat = new Vector2(p.Position.x, p.Position.z);
                     foreach (var s in layout.Stairs)
-                        if (s.Floor == f) Assert.IsFalse(PlanGenerator.StairArea(s, 0f).Contains(flat), $"{p.Kind} over a stair hole at {flat} floor {f}");
+                        if (s.Floor == f) Assert.IsFalse(StairHoles.StairArea(s, 0f).Contains(flat), $"{p.Kind} over a stair hole at {flat} floor {f}");
                     if (p.Kind is DecorKind.TrayHanger || p.Ruin || p.Flood) continue; // (and the dead rooms' floor)
                     // (what lies on a floor — a doorway's threshold strip, also between two danger zones — is not under a
                     // ceiling: one upstairs was taken for a piece under the ceiling below and its lamps)

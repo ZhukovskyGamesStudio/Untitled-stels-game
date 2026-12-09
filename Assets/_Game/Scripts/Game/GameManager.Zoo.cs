@@ -10,7 +10,7 @@ namespace Stealth.Game
     /// <summary>
     /// The robot zoo of the cheat panel (<see cref="RobotZoo"/>): the server keeps a key with the opened things (the
     /// visit's number in it); every peer builds the platform and its pens by the standing house when the key arrives
-    /// (<see cref="LevelBuilder.AddZoo"/>) and sends its own player there on each new visit; the server bakes the navmesh
+    /// (<see cref="CheatPlatforms.AddZoo"/>) and sends its own player there on each new visit; the server bakes the navmesh
     /// again (the pens' floors are new) and then puts one robot of every kind into its pen. A new house takes it all away.
     /// </summary>
     public partial class GameManager
@@ -57,7 +57,7 @@ namespace Stealth.Game
             if (visit < 0) return;
             if (layout.Pens.Count == 0)
             {
-                LevelBuilder.AddZoo(Art, layout, m_ZooRoot);
+                CheatPlatforms.AddZoo(Art, layout, m_ZooRoot);
                 m_ZooRestyle = VisualStyles.ReapplySteps().GetEnumerator();
                 // the pens' floors into the navmesh (the server's alone), then the robots
                 if (m_IsServer && m_ZooRoot.TryGetComponent<NavMeshSurface>(out var surface)) m_ZooBake = Rebake(surface);

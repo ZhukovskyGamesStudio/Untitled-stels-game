@@ -493,7 +493,7 @@ namespace Stealth.Level
             foreach (var d in l.Doorways) KeepDoorway(d);
             foreach (var s in l.Stairs)
             {
-                var a = PlanGenerator.StairArea(s, 0f);
+                var a = StairHoles.StairArea(s, 0f);
                 var grown = new Rect(a.x, a.y, a.width, a.height);
                 // the approach to the first step and the landing above (towards +u, the room side of the frame)
                 var bottom = LevelLayout.StairEnds(s).bottom;

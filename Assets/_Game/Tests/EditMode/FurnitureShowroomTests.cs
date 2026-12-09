@@ -77,7 +77,7 @@ namespace Stealth.Tests
             try
             {
                 ActiveLevel.Load(layout, art);
-                LevelBuilder.AddShowroom(art, layout, ActiveLevel.Root);
+                CheatPlatforms.AddShowroom(art, layout, ActiveLevel.Root);
                 int added = layout.Props.Count - own;
                 Assert.Greater(added, 100, "the game's furniture");
                 var kinds = new HashSet<PropKind>();
@@ -96,7 +96,7 @@ namespace Stealth.Tests
                     if (s.Index >= 0) Assert.IsTrue(indexes.Add(s.Index), $"storage index {s.Index} twice");
                 Assert.IsTrue(storages.Any(s => s.Index >= own), "a cupboard of the showroom can be opened");
                 // twice is once
-                LevelBuilder.AddShowroom(art, layout, ActiveLevel.Root);
+                CheatPlatforms.AddShowroom(art, layout, ActiveLevel.Root);
                 Assert.AreEqual(own + added, layout.Props.Count);
             }
             finally { ActiveLevel.Clear(); }

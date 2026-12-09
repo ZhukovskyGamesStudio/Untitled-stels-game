@@ -22,7 +22,7 @@ namespace Stealth.Level
                 float y = LevelLayout.FloorY(room.Floor + room.Levels - 1) + LevelMetrics.WallHeight - 0.014f; // (a hall's: on its top storey)
                 // (round the duct grates' holes: a grate under a ceiling of tiles was a lid hanging from a ceiling with no way up)
                 var holes = shell.HolesOver(room.Floor);
-                foreach (var s in l.Stairs) if (s.Floor == room.Floor) holes.Add(PlanGenerator.HoleOf(s));
+                foreach (var s in l.Stairs) if (s.Floor == room.Floor) holes.Add(StairHoles.HoleOf(s));
                 // (and round the hammer's holes in the floor above it)
                 foreach (var (hole, floor) in shell.FloorHoles) if (floor == room.Floor + room.Levels) holes.Add(hole);
                 foreach (var whole in CeilingAreas(l, room))
@@ -136,7 +136,7 @@ namespace Stealth.Level
                 var p3 = new Vector3(p.x, 0f, p.y);
                 for (int f = room.Floor; f < room.Floor + room.Levels; f++)
                     foreach (var s in l.Stairs)
-                        if (s.Floor == f && PlanGenerator.StairArea(s, 0.3f).Contains(p)) return false;
+                        if (s.Floor == f && StairHoles.StairArea(s, 0.3f).Contains(p)) return false;
                 return true;
             }
             foreach (var r in LevelGeometry.Rectangles(nx, nz, Solid))

@@ -132,7 +132,7 @@ namespace Stealth.Level
                     var line = alongX ? Rect.MinMaxRect(a, side - DuctWidth / 2f, b, side + DuctWidth / 2f) : Rect.MinMaxRect(side - DuctWidth / 2f, a, side + DuctWidth / 2f, b);
                     bool stair = false;
                     foreach (var s in l.Stairs)
-                        if ((s.Floor == room.Floor || s.Floor + 1 == room.Floor) && PlanGenerator.StairArea(s, 0.1f).Overlaps(line)) stair = true;
+                        if ((s.Floor == room.Floor || s.Floor + 1 == room.Floor) && StairHoles.StairArea(s, 0.1f).Overlaps(line)) stair = true;
                     if (stair) continue; // no duct through a stairwell
                     // the high vents in the wall it runs along stay clear (a duct across a vent's top would block its look)
                     var cuts = new List<(float, float)>();

@@ -251,7 +251,7 @@ namespace Stealth.Level
                     if (roll < 60) return Single(PropKind.WashingMachine, 0.65f);
                     return Single(PropKind.SanitaryBin, 0.35f);
                 case RoomType.Corridor when m_L.PlanKind == HouseKind.Apartments:
-                    // the landing: a notice board, the fire hose cabinet (the lift is a real one now: PlanGenerator.LiftDoorways)
+                    // the landing: a notice board, the fire hose cabinet (the lift is a real one now: ApartmentOpenings.LiftDoorways)
                     if (roll < 50) return Hung(PropKind.NoticeBoard, 1.25f);
                     if (roll < 80) return Hung(PropKind.FireCabinet, 0.45f);
                     return Single(PropKind.Plant, 0.75f);
