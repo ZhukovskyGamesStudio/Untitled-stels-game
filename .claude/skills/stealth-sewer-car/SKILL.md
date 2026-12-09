@@ -79,4 +79,4 @@ description: "Цикл между домами USG: два люка и шахт�
 - **Итоги дома на поездке — в мире, общие**: префаб `UI/DriveReport` (`DriveReportView`, world-канвас высотой `Height` 0,68 м) стоит снаружи
   перед лобовым стеклом: нижний край в `Gap` 5 см от стекла, наклон `Tilt` 19° — вдвое меньше, чем у стекла (с наклоном стекла лист казался
   лежащим, просьба пользователя), верх дальше от стекла (`Windscreen`/`Lean` — из `Tools/Blender/car.py` glass(), поза — чистый `DriveReportView.Pose`,
-  в осях `Car.Body`), его ставит и заполняет `GameHUD.ShowHouseStats`; в HUD панели больше нет.
+  в осях `Car.Body`), его ставит и заполняет `HudDriveReport.ShowHouseStats`; в HUD панели больше нет.

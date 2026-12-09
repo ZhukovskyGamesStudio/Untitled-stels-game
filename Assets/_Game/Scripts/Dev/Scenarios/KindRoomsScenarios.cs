@@ -70,7 +70,7 @@ namespace Stealth.Game
                         var to = r.Center + Vector3.up * 0.7f;
                         LookAtFrom(new Pose(from, Quaternion.LookRotation(Flat(to - from))), to);
                         yield return new WaitForSeconds(0.6f);
-                        if (!entered) { entered = true; yield return new WaitForSeconds(4.5f); } // (the entry banner over the first shot: GameHUD.ShowEntryBanner)
+                        if (!entered) { entered = true; yield return new WaitForSeconds(4.5f); } // (the entry banner over the first shot: HudOverlays.ShowEntryBanner)
                         // (stood on a piece of furniture, or out of the room: not this room's picture)
                         if (Me.transform.position.y > LevelLayout.FloorY(r.Floor) + 0.4f || l.RoomAt(Me.transform.position + Vector3.up * 0.3f) != r) continue;
                         yield return Shot($"h{h}_seed{l.Seed}_{r.Type}_{r.Id}_{r.Area:0}m_c{corner}");

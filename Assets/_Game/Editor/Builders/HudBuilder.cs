@@ -632,7 +632,7 @@ namespace Stealth.EditorTools
             hud.Hearts = Enumerable.Range(0, Stealth.Player.HealthState.MaxHp + 1) // + the med table's extra point
                 .Select(i => Img(R(status, $"Heart{i}", BottomLeft, BottomLeft, new Vector2(11 + i * 23, 9), new Vector2(20, 20)), UiPalette.Stamp, hud.HeartFull)).ToArray();
             // The team's hack slots right of the speaker: a blue bolt when free, the grey picture of what is switched off
-            // when taken; the leftmost is the next to go (GameHUD.ShowHackSlots)
+            // when taken; the leftmost is the next to go (HudStatus.ShowHackSlots)
             var hacks = R(content, "HackSlots", BottomLeft, BottomLeft, new Vector2(12 + 114 + 6, 12), new Vector2(GameHUD.HackPad * 2f + 4 * GameHUD.HackStep, 40));
             Card(hacks).color = UiPalette.Paper.A(0.94f);
             hud.HackPanel = hacks;
@@ -650,7 +650,7 @@ namespace Stealth.EditorTools
             // Top left, a column: the house's card (its name, the fuel: a drop, the tank / what the drive burns), the
             // clock's time card under it, the tasks on a sticky note under that (a hidden one leaves no gap).
             var column = R(content, "TopLeft", TopLeft, TopLeft, new Vector2(12, -12), new Vector2(320, 0));
-            hud.TopLeftColumn = column; // out only while TAB is held (GameHUD.ShowTopLeft slides it in from the left)
+            hud.TopLeftColumn = column; // out only while TAB is held (HudHouseCard.ShowTopLeft slides it in from the left)
             var cl = column.gameObject.AddComponent<VerticalLayoutGroup>();
             cl.spacing = 8;
             cl.childAlignment = TextAnchor.UpperLeft;
@@ -665,7 +665,7 @@ namespace Stealth.EditorTools
             hud.QuotaLabel = Ink(R(quota, "Count", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-14, -36), new Vector2(84, 22)), "0 / 100", 16, TextAnchor.MiddleRight, Face.Mono);
             hud.QuotaLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
             hud.QuotaBar = PaperBar(quota, "Bar", TopLeft, TopLeft, new Vector2(34, -41), new Vector2(166, 12), UiPalette.MarkOrange);
-            // a tick at what each way on costs (GameHUD.ShowFuelTicks places copies along the bar, over the fill)
+            // a tick at what each way on costs (HudHouseCard.ShowFuelTicks places copies along the bar, over the fill)
             var tick = R(hud.QuotaBar.Fill.parent, "Tick", new Vector2(0f, 0f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2f, 0f));
             tick.anchorMax = new Vector2(0f, 1f);
             hud.FuelTick = Img(tick, UiPalette.Ink);
@@ -688,7 +688,7 @@ namespace Stealth.EditorTools
             hud.TaskRows = tasks;
             hud.TaskRowPrefab = e.TaskRow;
             tasks.gameObject.SetActive(false);
-            // the camp chief's errand on a blue note of its own under the tasks (GameHUD.ShowErrand)
+            // the camp chief's errand on a blue note of its own under the tasks (HudHouseCard.ShowErrand)
             var errand = R(column, "Errand", TopLeft, TopLeft, new Vector2(0, 0), new Vector2(276, 40));
             NoteBack(errand, UiPalette.NoteBlue);
             errand.localEulerAngles = new Vector3(0, 0, 1.2f);
@@ -754,7 +754,7 @@ namespace Stealth.EditorTools
             BuildStartScreen(e, root.transform);
             BuildUpgradeScreen(e, root.transform);
             BuildCampPickScreen(e, root.transform);
-            // the screen goes black between the drive to the next house and the house itself (GameHUD.ShowLoadingFade):
+            // the screen goes black between the drive to the next house and the house itself (HudLoadingFade.ShowLoadingFade):
             // over everything, outside Content (which fades out on its own while the drive scene plays)
             hud.LoadingFade = Img(Stretch(root.transform, "LoadingFade"), Color.black);
             hud.LoadingFade.raycastTarget = false;
