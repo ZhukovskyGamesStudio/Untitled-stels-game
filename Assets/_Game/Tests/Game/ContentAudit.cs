@@ -17,7 +17,7 @@ namespace Stealth.Tests
     /// their size on the card at full texture size — and what only it reaches. Says which lists are worth loading per house.
     /// Logs/content_audit.txt.
     /// </summary>
-    [Explicit("writes a report: Logs/content_audit.txt")]
+    [Explicit("writes a report: Logs/content_audit.txt"), Category("Report")]
     public class ContentAudit
     {
         static long TextureBytes(Texture t)

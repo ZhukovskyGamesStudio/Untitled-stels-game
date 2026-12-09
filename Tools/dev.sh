@@ -87,7 +87,7 @@ case "${1:-}" in
     rm -f "$LOGS/tests.xml"
     scope="$(test_scope)"; [ "$scope" = ALL ] && scope=""
     unity_watched '[ -s "$LOGS/tests.xml" ]' -batchmode -nographics -projectPath "$P" -runTests -testPlatform EditMode \
-      -testResults "$P/Logs/tests.xml" -logFile "$P/Logs/tests.log" ${FILTER:+-testFilter "$FILTER"} ${scope:+-assemblyNames "$scope"}
+      -testResults "$P/Logs/tests.xml" -logFile "$P/Logs/tests.log" ${FILTER:+-testFilter "$FILTER"} ${scope:+-assemblyNames "$scope"} ${scope:+-testCategory "!Report"}
     code=$?
     if [ "$code" -eq 99 ]; then grep -q '<test-run[^>]* failed="0"' "$LOGS/tests.xml" 2>/dev/null && code=0 || code=2; fi   # (the run's own count, not a fixture's)
     grep -E "error CS" "$LOGS/tests.log" | sort -u | head -30

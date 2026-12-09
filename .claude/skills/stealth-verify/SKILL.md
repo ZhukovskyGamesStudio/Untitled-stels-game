@@ -50,6 +50,9 @@ the assemblies above it — Core touched runs Core, Game, UI and Net; UI touched
 Net); an asset, a package or a project setting runs everything; docs and tools only the project checks. The first lines
 of the output say why (`Stealth.UI: 2 file(s), …` / `tests: …`). `ALL=1` runs every test, `FILTER=` only the named ones.
 A change to `Stealth.Editor` or `Stealth.Dev` runs no test of its own (no test references them): the compile is the check.
+Reports and debug runs are `[Explicit("…"), Category("Report")]` (`ReportTestTests` checks the pair): Unity runs the explicit
+tests of the assemblies it is given, so a run by assembly leaves the category out (`-testCategory "!Report"`, the cycle's
+`Filter.categoryNames`); start a report by name — `FILTER=Stealth.Tests.SpaceAudit Tools/dev.sh tests`.
 
 **Refactoring the generator or the architecture** (moving code, no change meant): `LayoutFingerprint` (explicit, not in the
 normal run) hashes every house's `LevelLayout`, the decor `ArchitecturePlanner` lays on built houses and the built scene

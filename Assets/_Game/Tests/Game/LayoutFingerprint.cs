@@ -18,7 +18,7 @@ namespace Stealth.Tests
     /// reflection with exact numbers, hashed per house into Logs/layout_fingerprint.txt. Run it before and after a
     /// refactor of the generator: the same lines mean the same houses. Not part of the normal run.
     /// </summary>
-    [Explicit("writes Logs/layout_fingerprint.txt")]
+    [Explicit("writes Logs/layout_fingerprint.txt"), Category("Report")]
     public class LayoutFingerprint
     {
         [Test]

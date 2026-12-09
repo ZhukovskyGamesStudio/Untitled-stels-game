@@ -104,6 +104,7 @@ def test_regex(tests, asms):
         folder = os.path.join(ROOT, asms[t][0])
         for path in glob.glob(os.path.join(folder, "**", "*.cs"), recursive=True):
             text = open(path, encoding="utf-8", errors="replace").read()
+            if re.search(r"\[Explicit\b", text): continue  # (a report, run only by name: FILTER=…)
             ns = re.search(r"^\s*namespace\s+([\w.]+)", text, re.M)
             for c in re.findall(r"^\s{4}public\s+(?:sealed\s+|static\s+|abstract\s+)*class\s+(\w+)", text, re.M):
                 names.add(re.escape((ns.group(1) + "." if ns else "") + c))

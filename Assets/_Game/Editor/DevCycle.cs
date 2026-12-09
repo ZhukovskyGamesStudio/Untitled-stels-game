@@ -110,7 +110,11 @@ namespace Stealth.EditorTools
             if (!string.IsNullOrEmpty(only)) filter.groupNames = new[] { only };
             // the test assemblies the change asks for (Tools/test_scope.py, set by Tools/dev.sh cycle); unset: all of them
             var scope = Environment.GetEnvironmentVariable("TEST_ASSEMBLIES");
-            if (string.IsNullOrEmpty(only) && !string.IsNullOrEmpty(scope)) filter.assemblyNames = scope.Split(';');
+            if (string.IsNullOrEmpty(only) && !string.IsNullOrEmpty(scope))
+            {
+                filter.assemblyNames = scope.Split(';');
+                filter.categoryNames = new[] { "!Report" }; // (Unity runs the explicit tests of the assemblies it is given: the reports are run by name)
+            }
             api.Execute(new ExecutionSettings(filter) { runSynchronously = true });
             api.UnregisterCallbacks(results);
             if (filter.assemblyNames != null) Debug.Log("[Cycle] test assemblies: " + string.Join(", ", filter.assemblyNames));

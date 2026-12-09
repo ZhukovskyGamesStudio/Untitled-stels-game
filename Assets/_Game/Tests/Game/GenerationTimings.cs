@@ -11,13 +11,13 @@ namespace Stealth.Tests
     /// Where a big house's generation time goes (L7: the biggest headquarters took 8 s): the largest of a few houses of each
     /// slow kind, generated alone, with <see cref="LevelGenerator.Timing"/>'s counters → Logs/generation_timings.txt.
     /// </summary>
-    [Explicit("writes a report: Logs/generation_timings.txt")]
+    [Explicit("writes a report: Logs/generation_timings.txt"), Category("Report")]
     public class GenerationTimings
     {
         [Test]
         public void WriteReport()
         {
-            var config = Resources.Load<Stealth.Configs.GameConfig>("GameConfig").Level;
+            var config = Stealth.Configs.GameConfig.Load().Level;
             var sb = new StringBuilder();
             foreach (var kind in new[] { HouseKind.Headquarters, HouseKind.Business, HouseKind.Warehouse, HouseKind.Office })
             {

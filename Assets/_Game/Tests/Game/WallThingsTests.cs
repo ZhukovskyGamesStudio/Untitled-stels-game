@@ -11,6 +11,9 @@ namespace Stealth.Tests
     /// <summary>Walls that are not all alike: several looks for one kind of room, and what people hang on them.</summary>
     public class WallThingsTests
     {
+        [TearDown]
+        public void ClearLevel() => ActiveLevel.Clear(); // (a house left built stood in the way of later tests' rays)
+
         static StyleConfig Config => AssetDatabase.LoadAssetAtPath<StyleConfig>("Assets/_Game/Data/Styles/Styles.asset");
 
         [Test]

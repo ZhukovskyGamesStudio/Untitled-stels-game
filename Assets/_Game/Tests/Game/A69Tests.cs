@@ -12,6 +12,9 @@ namespace Stealth.Tests
     /// <summary>What the play of the A68 build turned up: parts lost by the prefabs, screens in the way, the hand on what does not open, glowing beds, dead-looking plates.</summary>
     public class A69Tests
     {
+        [TearDown]
+        public void ClearLevel() => ActiveLevel.Clear(); // (a house left built stood in the way of later tests' rays)
+
         static GameObject Prop(string name) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab");
 
         [Test]

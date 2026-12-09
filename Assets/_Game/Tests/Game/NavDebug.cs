@@ -8,7 +8,7 @@ using UnityEngine.AI;
 
 namespace Stealth.Tests
 {
-    [Explicit("debug")]
+    [Explicit("debug"), Category("Report")]
     public class NavDebug
     {
         [TearDown]

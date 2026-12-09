@@ -18,7 +18,7 @@ namespace Stealth.Tests
     /// how many points a full backpack and belt bag carry — and so how many trips to the car a quota is. Writes
     /// Logs/loot_audit.txt. AUDITKINDS=Hospital,Office picks the kinds, AUDITPLAYERS the team (1).
     /// </summary>
-    [Explicit("writes a report: Logs/loot_audit.txt")]
+    [Explicit("writes a report: Logs/loot_audit.txt"), Category("Report")]
     public class LootAudit
     {
         static readonly HouseKind[] Kinds =

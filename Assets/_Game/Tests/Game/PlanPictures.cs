@@ -14,7 +14,7 @@ namespace Stealth.Tests
     /// with their doorways as gaps, the stairs dark with white treads, the entry and exit hatches labelled IN and OUT, the
     /// terminals labelled by kind (C cameras, H hacking, M map, D the storage room's doors) — no furniture, robots or vents.
     /// </summary>
-    [Explicit("writes pictures: Tools/dev.sh plans")]
+    [Explicit("writes pictures: Tools/dev.sh plans"), Category("Report")]
     public class PlanPictures
     {
         const int Px = 8; // pixels per metre

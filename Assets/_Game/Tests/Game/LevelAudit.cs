@@ -16,7 +16,7 @@ namespace Stealth.Tests
     /// how many ways round, how many rooms the way from the entry to the exit cannot do without, how long the straight
     /// corridors are, how much one type of room repeats and how alike two houses of a kind are. Writes Logs/level_audit.txt.
     /// </summary>
-    [Explicit("writes a report: Logs/level_audit.txt")]
+    [Explicit("writes a report: Logs/level_audit.txt"), Category("Report")]
     public class LevelAudit
     {
         static readonly HouseKind[] Kinds =

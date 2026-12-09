@@ -16,7 +16,7 @@ namespace Stealth.Tests
     /// wall faces and wall panels that overlap, slivers of panels. Writes Logs/space_audit.txt; AUDIT="seed:house,…"
     /// picks the houses, AUDITSTYLE the style asset whose architecture is planned (S16_Derelict).
     /// </summary>
-    [Explicit("writes a report: Logs/space_audit.txt")]
+    [Explicit("writes a report: Logs/space_audit.txt"), Category("Report")]
     public class SpaceAudit
     {
         [Test]
