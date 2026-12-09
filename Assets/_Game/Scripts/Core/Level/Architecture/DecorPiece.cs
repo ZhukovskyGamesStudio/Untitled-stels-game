@@ -1,0 +1,45 @@
+using System.Collections.Generic;
+using Stealth.Configs;
+using UnityEngine;
+
+namespace Stealth.Level
+{
+    /// <summary>Pieces of the style architecture kit (Art/Models/StyleKit, prefabs in <see cref="StyleKit"/>). Append only.</summary>
+    public enum DecorKind
+    {
+        Baseboard, Crown, Rail, Wainscot, Pipes, PipeClamp, Strip, Pilaster, Casing, Arch, Beam, IBeam, Coffer, Tray, TrayHanger,
+        FloorFinish, WallFinish, CeilingFinish,
+        /// <summary>Decals: a quad with one of the style's decay / poster materials (<see cref="DecorPiece.Variant"/>).</summary>
+        FloorDecal, WallDecal, Poster,
+        /// <summary>Where the pipes along a wall turn up into the ceiling (before a lamp or a panel over a door).</summary>
+        PipeBend,
+        /// <summary>Something hung on a wall for the look of it: <see cref="DecorPiece.Variant"/> is its <see cref="WallThing"/> (<see cref="StyleKit.Things"/>).</summary>
+        WallThing,
+    }
+
+    /// <summary>One piece to place: a kit prefab (or a finish quad) and its transform; finishes carry their size in metres.</summary>
+    public struct DecorPiece
+    {
+        public DecorKind Kind;
+        public Vector3 Position;
+        public Quaternion Rotation;
+        public Vector3 Scale;
+        /// <summary>Finish quads: size (x, y) and the world offset of their corner (z, w) in metres, for texture tiling.</summary>
+        public Vector4 Surface;
+        /// <summary>Decals: which material of the style's list.</summary>
+        public int Variant;
+        /// <summary>A finish of the bank vault: its steel cladding and floor plate (<see cref="StyleKit.VaultWall"/>), whatever the style.</summary>
+        public bool Vault;
+        /// <summary>A floor finish that is a door's threshold strip (<see cref="StyleKit.Threshold"/>).</summary>
+        public bool Threshold;
+        /// <summary>A decal of a dead room's ruin (<see cref="StyleKit.RuinFloor"/>, <see cref="StyleKit.RuinWall"/>), whatever the style.</summary>
+        public bool Ruin;
+        /// <summary>A floor finish that is standing water over a flooded dead room (<see cref="StyleKit.Flood"/>).</summary>
+        public bool Flood;
+        // (Variant of a wall finish: 0 the style's wall, 1 + 2k the k-th room look's wall, 2 + 2k its lower band; of a ceiling
+        // finish: 0 the style's, k + 1 the k-th room look's ceiling)
+
+        public bool IsQuad => Kind is DecorKind.FloorFinish or DecorKind.WallFinish or DecorKind.CeilingFinish or
+                              DecorKind.FloorDecal or DecorKind.WallDecal or DecorKind.Poster;
+    }
+}

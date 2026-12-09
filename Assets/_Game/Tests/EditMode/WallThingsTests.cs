@@ -147,8 +147,8 @@ namespace Stealth.Tests
             // a house: both faces of every room's walls agree (the pick is the room's, not the wall's)
             var l = TestHouses.Get(99991, 4);
             foreach (var room in l.Rooms)
-                Assert.AreEqual(ArchitecturePlanner.LookPick(room, l), ArchitecturePlanner.LookPick(room, l));
-            Assert.Greater(l.Rooms.Select(r => ArchitecturePlanner.LookPick(r, l) % 4).Distinct().Count(), 1);
+                Assert.AreEqual(DecorLooks.LookPick(room, l), DecorLooks.LookPick(room, l));
+            Assert.Greater(l.Rooms.Select(r => DecorLooks.LookPick(r, l) % 4).Distinct().Count(), 1);
         }
     }
 }

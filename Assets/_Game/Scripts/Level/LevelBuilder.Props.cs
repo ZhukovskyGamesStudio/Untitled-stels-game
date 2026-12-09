@@ -1,0 +1,111 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Stealth.Level
+{
+    // LevelBuilder: the furniture of the layout placed and dressed — screens, pictures, the filler props.
+    public sealed partial class LevelBuilder
+    {
+        Dictionary<int, HashSet<int>> m_Dressed;   // the spots where the server lays the real thing (PropDressing): their grey stand-ins hide
+
+        float m_FillerChance = new Items.DressingSettings().FillerChance;
+
+        /// <summary>
+        /// Builds the level a piece at a time (each step a few hundredths of a second): the drive to the next house builds it
+        /// over several frames while the drive scene goes on (<see cref="ActiveLevel.LoadSteps"/>).
+        /// </summary>
+        /// <summary>
+        /// A piece's screens with nothing to show (the models' glowing screen material): off, static, no signal, the boot menu
+        /// or cracked, by whose screen it is and the house's seed (<see cref="ScreenLooks"/>) — before the style dresses the
+        /// piece. Little displays keep their glow.
+        /// </summary>
+        void DressScreens(GameObject go, PropKind kind, int seed)
+        {
+            var screens = m_Art.Screens;
+            if (screens == null || screens.Length == 0 || screens[0] == null) return;
+            int picture = ScreenLooks.DisplayOf(kind);
+            bool used = ScreenLooks.InUse(kind);
+            if (used && picture < 0) return; // (its screens are its own business: the terminal's pictures, the console's)
+            if (picture >= 0 && m_Art.Displays != null)
+            {
+                // an appliance's own little display: what such a thing shows, or dark (never dark on what the players use)
+                bool dark = !used && ScreenLooks.DisplayDark(seed);
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (r.sharedMaterial != screens[0]) continue;
+                    r.sharedMaterial = dark ? screens[1 + (int)ScreenLook.Off] : m_Art.Displays;
+                    if (!dark) LiveScreens.AddDisplay(r, picture);
+                }
+                return;
+            }
+            var look = ScreenLooks.Pick(seed, ScreenLooks.KindOf(kind));
+            var to = 1 + (int)look < screens.Length ? screens[1 + (int)look] : null;
+            if (to == null) return;
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (r.sharedMaterial != screens[0]) continue;
+                var size = r.bounds.size;
+                if (Mathf.Max(size.x, Mathf.Max(size.y, size.z)) < ScreenLooks.SmallScreen) continue;
+                r.sharedMaterial = to;
+                LiveScreens.Add(r, look);
+            }
+        }
+
+        /// <summary>The piece's own picture (<see cref="PropPictures"/>): its board's writing, its mirror's state.</summary>
+        void DressPictures(GameObject go, PropKind kind, int seed)
+        {
+            if (m_Art.Pictures == null || !PropPictures.TryPick(kind, m_Layout.Kind, seed, out var pick) || (int)pick.Kind >= m_Art.Pictures.Length) return;
+            var material = m_Art.Pictures[(int)pick.Kind];
+            if (material == null) return;
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (pick.Part != null ? !r.name.StartsWith(pick.Part, System.StringComparison.Ordinal) : r.sharedMaterial != m_Art.Mirror) continue;
+                r.sharedMaterial = material;
+                LiveScreens.AddPicture(r, pick.Faces);
+            }
+        }
+
+        /// <summary>The <paramref name="i"/>-th prop of the layout placed and set up (its index is what its drawers, its uses and its looks go by).</summary>
+        GameObject PlaceProp(int i)
+        {
+            var l = m_Layout;
+            var p = l.Props[i];
+            var prefab = m_Art.Prop(p.Kind);
+            if (prefab == null) return null;
+            var go = Place(prefab, p.Kind.ToString(), p.Position, Quaternion.Euler(0, p.RotationY, 0));
+            if (p.Scale > 0f) go.transform.localScale = Vector3.one * p.Scale;
+            RecordProp(go, p.Kind, LevelLayout.FloorOf(p.Position.y));
+            if (go.TryGetComponent<Items.SafeBox>(out var safe))
+            {
+                safe.Configure(i, l.Seed);
+                if (l.CodeSafeOf(i) is { } code) safe.SetCode(code.Alphabet, code.Code); // a keypad instead of the dial
+            }
+            if (go.TryGetComponent<Interactable>(out var use)) use.Configure(i);
+            if (go.TryGetComponent<Items.Storage>(out var storage)) storage.Configure(i);
+            if (go.TryGetComponent<PropVariants>(out var variants)) variants.Dress(LevelRandom.Mix(l.Seed, Salt.PropVariants, i)); // its coats, its books
+            if (go.TryGetComponent<PropFiller>(out var filler)) filler.Fill(l.Seed, i, m_FillerChance, m_Dressed != null && m_Dressed.TryGetValue(i, out var dressed) ? dressed : null); // its grey filler
+            DressScreens(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Screens, i));
+            DressPictures(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Pictures, i));
+            if (go.TryGetComponent<SecurityTerminal>(out var terminal))
+                foreach (var t in l.Terminals)
+                    if (t.prop == i) terminal.Configure(i, t.kind, l.KioskTerminals.Contains(i));
+            Props.Add(go);
+            return go;
+        }
+
+        /// <summary>The footprint of the placed model on the map (glowing bits such as lamp shades and screens are left out).</summary>
+        void RecordProp(GameObject go, PropKind kind, int floor)
+        {
+            bool any = false;
+            var b = new Bounds();
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (r.name.StartsWith("Eye")) continue;
+                if (!any) { b = r.bounds; any = true; }
+                else b.Encapsulate(r.bounds);
+            }
+            if (!any || kind is PropKind.Hatch or PropKind.ShaftHatch) return;
+            Shell.Props.Add(new MapProp { Floor = floor, Kind = kind, Area = Rect.MinMaxRect(b.min.x, b.min.z, b.max.x, b.max.z) });
+        }
+    }
+}

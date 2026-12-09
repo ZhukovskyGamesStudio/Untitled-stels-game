@@ -141,7 +141,6 @@ namespace Stealth.Level
             if (Either(a, b, t => t is RoomType.Storage)) return DoorKind.Steel;
             return DoorKind.Clinic;
         }
-
     }
 
     sealed class GarageRules : HouseRules
@@ -159,7 +158,7 @@ namespace Stealth.Level
             s.DarkChance = b.DarkChance + 0.08f;
         }
 
-        public override void AfterDoorways(LevelLayout l) => LevelGenerator.WidenBoothDoorway(l);
+        public override void AfterDoorways(LevelLayout l) => TerminalPlan.WidenBoothDoorway(l);
 
         public override PlanRoom ExitRoom(LevelLayout l, HashSet<Vector2Int> ducts)
         {
@@ -171,7 +170,6 @@ namespace Stealth.Level
 
         public override DoorKind InnerDoor(LevelLayout l, Doorway d, PlanRoom a, PlanRoom b) =>
             Either(a, b, t => t is RoomType.Workshop or RoomType.PaintBooth or RoomType.Storage) ? DoorKind.Steel : DoorKind.Wood;
-
     }
 
     sealed class ApartmentRules : HouseRules
@@ -233,6 +231,5 @@ namespace Stealth.Level
             if (Either(a, b, t => t is RoomType.Restroom or RoomType.Bedroom)) return DoorKind.Wood;
             return DoorKind.Steel;
         }
-
     }
 }

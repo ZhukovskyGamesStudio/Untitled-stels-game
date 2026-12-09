@@ -31,6 +31,11 @@ description: How to write and change code in the USG (untitled stels game) Unity
 Пример: `RobotController` (тело и датчики) → `RobotBrain` (решения) → `IRobotBody` (что сделать телом).
 Тест мозга работает с `FakeBody` и `FakeIntruder` из `Tests/EditMode/Fakes.cs`.
 
+
+**Big classes.** A class that grows past ~600 lines is split by responsibility: a part with its own inputs and state becomes
+its own class (a static planner in Core, a plain class owned by the component); parts that share one working context
+(`PlanGenerator.Ctx`, `LevelBuilder`'s scene state) become partial files named by their job. Moving code is checked with
+`LayoutFingerprint` (`stealth-verify`) where it touches the generator.
 ## Объекты в рантайме — только из префабов
 
 - Нельзя: `new GameObject(...)` + `AddComponent`, `GameObject.CreatePrimitive`, `new Texture2D` для UI, сборка UI в `OnGUI`.

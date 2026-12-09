@@ -17,7 +17,7 @@ namespace Stealth.Level
     /// </summary>
     public static partial class PlanGenerator
     {
-        sealed class ApartmentLayout
+        internal sealed class ApartmentLayout
         {
             public int Width;                // cells
             public bool SideLeft;            // the back flat is at low x, the stairwell at the high end (else mirrored)

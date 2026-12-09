@@ -694,7 +694,7 @@ namespace Stealth.Level
                     return Single(PropKind.MailCart, 0.95f);
                 case RoomType.ControlRoom:
                     if (roll < 30)
-                    {   // another robots' control console and its operator (LevelGenerator.PlaceTerminals; spare ones are desks)
+                    {   // another robots' control console and its operator (TerminalPlan.Place; spare ones are desks)
                         b.Add(PropKind.Terminal, f.P(0, BackOf(PropKind.Terminal)), f.Face);
                         b.Add(PropKind.OperatorChair, f.P(0, BackOf(PropKind.Terminal) + 0.85f), f.Back);
                         return 1.7f;

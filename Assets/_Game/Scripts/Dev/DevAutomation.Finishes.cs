@@ -47,7 +47,7 @@ namespace Stealth.Game
             foreach (var r in l.Rooms.OrderBy(r => r.Type).ThenBy(r => r.Id))
             {
                 if (r.Levels > 1 || r.Area < 6f) continue;
-                int look = g != null ? g.RoomLookOf(r.Type, ArchitecturePlanner.LookPick(r, l)) : -1;
+                int look = g != null ? g.RoomLookOf(r.Type, DecorLooks.LookPick(r, l)) : -1;
                 if (!shot.Add((r.Type, look)) || count >= 40) continue;
                 count++;
                 // its lamps on (the switch toggles: only a room whose lamps are out)
@@ -57,7 +57,7 @@ namespace Stealth.Game
                 LookAtFrom(new Pose(from, Quaternion.LookRotation(Flat(to - from))), to + Vector3.up * 0.4f);
                 yield return new WaitForSeconds(first ? 8f : 0.8f); // (the entry banner first)
                 first = false;
-                string floorName = g != null && g.RoomFloors != null && g.RoomFloorOf(r.Type, ArchitecturePlanner.LookPick(r, l)) is int f && f >= 0 ? g.RoomFloors[f].Material?.name : "style";
+                string floorName = g != null && g.RoomFloors != null && g.RoomFloorOf(r.Type, DecorLooks.LookPick(r, l)) is int f && f >= 0 ? g.RoomFloors[f].Material?.name : "style";
                 string wall = look >= 0 && g.RoomLooks[look].Wall != null ? g.RoomLooks[look].Wall.name : "style";
                 string lower = look >= 0 && g.RoomLooks[look].Lower != null ? g.RoomLooks[look].Lower.name : "-";
                 Log($"finishes: {tag} {r.Type} look {look}: wall {wall}, lower {lower}, floor {floorName}");

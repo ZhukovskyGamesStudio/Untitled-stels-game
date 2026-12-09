@@ -13,7 +13,7 @@ namespace Stealth.Level
     public static partial class PlanGenerator
     {
         /// <summary>Where the shop's parts are, in cells.</summary>
-        sealed class GarageLayout
+        internal sealed class GarageLayout
         {
             public RectInt Hall, Back, Block;
             public bool BlockLeft;

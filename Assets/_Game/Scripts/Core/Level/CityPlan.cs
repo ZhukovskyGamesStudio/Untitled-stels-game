@@ -732,7 +732,7 @@ namespace Stealth.Level
                 var max = b.Center + b.Size / 2f;
                 if (max.x <= hole.xMin || min.x >= hole.xMax || max.z <= hole.yMin || min.z >= hole.yMax) continue;
                 c.Boxes.RemoveAt(i);
-                foreach (var (a, z) in ArchitecturePlanner.CutHoles(new Vector2(min.x, min.z), new Vector2(max.x, max.z), new List<Rect> { hole }))
+                foreach (var (a, z) in DecorGeometry.CutHoles(new Vector2(min.x, min.z), new Vector2(max.x, max.z), new List<Rect> { hole }))
                     c.Boxes.Add(new CityBox(new Vector3(a.x, min.y, a.y), new Vector3(z.x, max.y, z.y), b.Sides, b.Top));
             }
         }

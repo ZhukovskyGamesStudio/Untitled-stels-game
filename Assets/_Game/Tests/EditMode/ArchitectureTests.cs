@@ -53,7 +53,7 @@ namespace Stealth.Tests
                 var n = new Vector3(-o.Along.z, 0f, o.Along.x);
                 var a = layout.Plan.RoomAt(o.Center + n * 0.6f + Vector3.up * 0.5f);
                 var b = layout.Plan.RoomAt(o.Center - n * 0.6f + Vector3.up * 0.5f);
-                return a != null && b != null && ArchitecturePlanner.ZoneEdge(layout, a.Id, b.Id);
+                return a != null && b != null && FloorDecor.ZoneEdge(layout, a.Id, b.Id);
             }
             Assert.IsFalse(ArchitecturePlanner.Plan(shell, layout, g).Any(p => p.Threshold && !ZoneEdge(p)), "one floor everywhere: no thresholds but between zones");
             var type = layout.Rooms.First(r => r.Type is not (RoomType.Corridor or RoomType.Hall or RoomType.Lobby)).Type;
@@ -63,7 +63,7 @@ namespace Stealth.Tests
             foreach (var s in strips)
             {
                 var o = shell.Openings.OrderBy(x => (x.Center - s.Position).sqrMagnitude).First();
-                Assert.Less(Vector3.Distance(o.Center + Vector3.up * ArchitecturePlanner.ThresholdLift, s.Position), 0.01f, "in a doorway");
+                Assert.Less(Vector3.Distance(o.Center + Vector3.up * FloorDecor.ThresholdLift, s.Position), 0.01f, "in a doorway");
                 Assert.AreEqual(o.Width, s.Scale.y, 1e-4f, "as wide as the opening");
                 var n = new Vector3(-o.Along.z, 0f, o.Along.x);
                 var a = layout.Plan.RoomAt(o.Center + n * 0.6f + Vector3.up * 0.5f);
@@ -352,7 +352,7 @@ namespace Stealth.Tests
             var g = Everything(CeilingKind.None);
             Assert.IsNotEmpty(ArchitecturePlanner.Plan(ShellWith(false), null, g), "an ordinary doorway is trimmed");
             Assert.IsEmpty(ArchitecturePlanner.Plan(ShellWith(true), null, g), "the vault's is not");
-            Assert.AreEqual(ArchitecturePlanner.FrameReach, ArchitecturePlanner.ReachOf(ShellWith(true).Openings[0], g), "trims along the wall stop short of its ring");
+            Assert.AreEqual(DecorGeometry.FrameReach, DecorGeometry.ReachOf(ShellWith(true).Openings[0], g), "trims along the wall stop short of its ring");
         }
 
         [Test]
@@ -424,7 +424,7 @@ namespace Stealth.Tests
                     if (!sameWall) continue;
                     float along = Mathf.Abs(Vector3.Dot(d, o.Along));
                     float half = Mathf.Abs(Vector3.Dot(p.Rotation * Vector3.right, o.Along)) * p.Scale.x / 2f;
-                    float reach = ArchitecturePlanner.ReachOf(o, g);
+                    float reach = DecorGeometry.ReachOf(o, g);
                     if (along - half > o.Width / 2f + reach + 1f) continue; // far along the wall
                     checkedRuns++;
                     Assert.Greater(along - half + 0.001f, o.Width / 2f + reach,
@@ -438,7 +438,7 @@ namespace Stealth.Tests
                     $"a {trim} on the {(o.Vent ? "vent" : "slot")} at {o.Center}");
             if (trim == DoorTrim.Casing) return;
             foreach (var p in pieces.Where(p => p.Kind == DecorKind.Pilaster))
-                Assert.AreEqual(LevelMetrics.WallHeight - ArchitecturePlanner.CrownDrop, p.Scale.y * 3f, 1e-3f,
+                Assert.AreEqual(LevelMetrics.WallHeight - DecorGeometry.CrownDrop, p.Scale.y * 3f, 1e-3f,
                     "a pilaster stops under the cornice, which runs on over its capital");
         }
 
@@ -463,8 +463,8 @@ namespace Stealth.Tests
                     float along = Mathf.Abs(Vector3.Dot(d, p.Rotation * Vector3.right)) - p.Scale.x / 2f;
                     if (along > 1f) continue;
                     near++;
-                    bool across = Mathf.Abs(d.y) < ArchitecturePlanner.SwitchHalfHeight + ArchitecturePlanner.RailHalf;
-                    if (across) Assert.Greater(along, ArchitecturePlanner.SwitchHalfWidth, $"the rail at {p.Position} runs over the light switch at {s.Position}");
+                    bool across = Mathf.Abs(d.y) < DecorGeometry.SwitchHalfHeight + DecorGeometry.RailHalf;
+                    if (across) Assert.Greater(along, DecorGeometry.SwitchHalfWidth, $"the rail at {p.Position} runs over the light switch at {s.Position}");
                 }
             Assert.Greater(near, 0, "rails beside switches were checked");
         }
@@ -494,7 +494,7 @@ namespace Stealth.Tests
                     var wallRight = asReveal ? normal : right;
                     var wall = new WallProjection
                     {
-                        Right = wallRight, Normal = Vector3.Cross(wallRight, Vector3.up), Across = ArchitecturePlanner.Across(wallRight),
+                        Right = wallRight, Normal = Vector3.Cross(wallRight, Vector3.up), Across = DecorGeometry.Across(wallRight),
                         Tile = g.WallTile, FloorY = corner.y - p.Surface.w,
                     };
                     return MeshBatcher.Project(wall, corner, normal);

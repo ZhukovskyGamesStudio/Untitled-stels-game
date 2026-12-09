@@ -87,11 +87,11 @@ namespace Stealth.Tests
         [Test]
         public void TheCeilingFinishGoesRoundTheGrates()
         {
-            var pieces = ArchitecturePlanner.CutHoles(Vector2.zero, new Vector2(4f, 4f), new List<Rect> { new Rect(1f, 1f, 1f, 1f) });
+            var pieces = DecorGeometry.CutHoles(Vector2.zero, new Vector2(4f, 4f), new List<Rect> { new Rect(1f, 1f, 1f, 1f) });
             float area = pieces.Sum(p => (p.max.x - p.min.x) * (p.max.y - p.min.y));
             Assert.AreEqual(15f, area, 1e-4f);
             foreach (var (a, b) in pieces) Assert.IsFalse(new Rect(a, b - a).Overlaps(new Rect(1.001f, 1.001f, 0.998f, 0.998f)), "a piece over the hole");
-            Assert.AreEqual(1, ArchitecturePlanner.CutHoles(Vector2.zero, Vector2.one, new List<Rect> { new Rect(5f, 5f, 1f, 1f) }).Count, "a hole elsewhere leaves it whole");
+            Assert.AreEqual(1, DecorGeometry.CutHoles(Vector2.zero, Vector2.one, new List<Rect> { new Rect(5f, 5f, 1f, 1f) }).Count, "a hole elsewhere leaves it whole");
         }
 
         [Test]

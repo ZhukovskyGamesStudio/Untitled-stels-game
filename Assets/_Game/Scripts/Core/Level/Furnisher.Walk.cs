@@ -10,7 +10,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// The middle of this room is for its furniture (a meeting room's table, a restroom's stalls): the patrol stands
-        /// by the door instead (<see cref="LevelGenerator.PatrolSpot"/>) and "reached" means any free spot near the middle.
+        /// by the door instead (<see cref="PatrolPlan.PatrolSpot"/>) and "reached" means any free spot near the middle.
         /// </summary>
         public static bool MiddleIsFurniture(PlanRoom r) => RoomTraits.MiddleIsFurniture(r.Type);
 

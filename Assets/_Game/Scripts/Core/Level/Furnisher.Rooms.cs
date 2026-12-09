@@ -262,7 +262,7 @@ namespace Stealth.Level
             public const int Seats = 0, Mailboxes = 2;
             /// <summary>A flat's bathroom: the bath, then the toilet with the basin.</summary>
             public const int Bath = 0, ToiletBasin = 1;
-            /// <summary>A hospital's staff lounge in the workshop zone: the plain desk a camera terminal needs (LevelGenerator.PlaceTerminals).</summary>
+            /// <summary>A hospital's staff lounge in the workshop zone: the plain desk a camera terminal needs (TerminalPlan.Place).</summary>
             public const int StaffDesk = 0;
             /// <summary>A morgue: the steel counter with its sink (after the fridges' three options).</summary>
             public const int MorgueCounter = 3;
@@ -639,7 +639,7 @@ namespace Stealth.Level
                 case (RoomType.CopyRoom, Option.Biggest): { Single(PropKind.Copier, 1.0f); b.Item(f.P(0.2f, BackOf(PropKind.Copier), 1.05f)); return 1.0f; }
                 case (RoomType.CopyRoom, Option.Smaller): return Single(PropKind.PaperStack, 0.85f);
                 case (RoomType.CopyRoom, Option.Smallest): return Single(PropKind.Shredder, 0.5f);
-                // the robots' control consoles (the house's terminals, LevelGenerator.PlaceTerminals), an operator's chair at each
+                // the robots' control consoles (the house's terminals, TerminalPlan.Place), an operator's chair at each
                 case (RoomType.ControlRoom, Option.TwoTerminals):
                     foreach (float u in new[] { -0.85f, 0.85f })
                     {

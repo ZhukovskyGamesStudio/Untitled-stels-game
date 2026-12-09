@@ -151,7 +151,7 @@ namespace Stealth.Level
                         if (Mathf.Abs(off) < 0.3f) cuts.Add((at - s.HalfWidth - 0.3f, at + s.HalfWidth + 0.3f));
                     }
                     // and so do the grates in the ceiling (a duct along under a grate hid the way up)
-                    foreach (var g in ArchitecturePlanner.GratesOf(l, room))
+                    foreach (var g in CeilingDecor.GratesOf(l, room))
                     {
                         var square = new Rect(g.x - VentPlan.Res / 2f - 0.1f, g.y - VentPlan.Res / 2f - 0.1f, VentPlan.Res + 0.2f, VentPlan.Res + 0.2f);
                         float at = alongX ? g.x : g.y;

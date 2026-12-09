@@ -9,7 +9,7 @@ namespace Stealth.Tests
     /// <summary>What tells a player about a door — its lamps, the storage sign, the vault's plate, the exit sign — is in sight: out of the wall, under the ceiling.</summary>
     public class DoorSignTests
     {
-        const float Face = LevelMetrics.WallThickness / 2f + ArchitecturePlanner.FinishLift;
+        const float Face = LevelMetrics.WallThickness / 2f + DecorGeometry.FinishLift;
 
         static GameObject Prefab(string name) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Level/{name}.prefab");
 
