@@ -7,6 +7,7 @@ using static Stealth.EditorTools.AssetBuilder;
 using static Stealth.EditorTools.MaterialsBuilder;
 using static Stealth.EditorTools.PaperBuilder;
 using static Stealth.EditorTools.UIBuilder;
+using static Stealth.EditorTools.MenuBuilder;
 
 namespace Stealth.EditorTools
 {

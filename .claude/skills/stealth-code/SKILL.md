@@ -120,7 +120,7 @@ How the big components are cut (one pattern for all of them):
 
 ## Чек-лист: кусок уровня или мебель
 
-1. Префаб в `Editor/Builders/LevelPrefabBuilder.cs`, поле в `LevelArt`, постановка в `LevelBuilder`. Мебель: модель в `generate_models.py`, значение в конец `PropKind`,
+1. Префаб в `Editor/Builders/LevelPrefabBuilder.cs` (двери — `DoorBuilder`, свет дома — `LevelLightBuilder`, места на мебели — `PropSpotsBuilder`), поле в `LevelArt`, постановка в `LevelBuilder`. Мебель: модель в `generate_models.py`, значение в конец `PropKind`,
    `PropObject(...)` (коллайдер — меш каждой части), место в раскладке комнаты (`LevelGenerator.*Quadrant`, координаты квадранта `Quad.P(u, v)`).
 2. Если это данные планировки — поле в `LevelLayout`, генерация в `LevelGenerator` (детерминированно от `rng`), тест в `LevelGeneratorTests`.
 3. Проходимость — `LevelNavMeshTests`; клиппинг — `LevelBuilderTests.FurnitureDoesNotClip`; внешний вид — сценарии `floors`/`rooms`.
@@ -135,6 +135,6 @@ How the big components are cut (one pattern for all of them):
 
 ## Чек-лист: элемент интерфейса
 
-1. Элемент-префаб в `Editor/Builders/UIBuilder.cs` (`BuildUiElements`) и/или место на экране (`BuildHud`/`BuildInventoryScreen`/`BuildMenu`).
+1. Элемент-префаб в `Editor/Builders/UIBuilder.cs` (`BuildUiElements`) и/или место на экране (`BuildHud`/`InventoryScreenBuilder.BuildInventoryScreen`/`MenuBuilder.BuildMenu`).
 2. Поле-ссылка в презентере; логика выбора — в чистом классе (`HudRules.cs`) с тестом.
 3. Разметка под 1280×720, масштабируется по высоте окна (`CanvasScaler`). Проверка — сценарии `ui` / `menu` со скриншотами.

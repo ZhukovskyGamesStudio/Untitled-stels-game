@@ -477,7 +477,7 @@ namespace Stealth.EditorTools
             grip.SetActive(false);
             holder.SetActive(false);
             // the beam from the flashlight's lens in the view
-            var beam = LevelPrefabBuilder.Lamp(head.transform, "Flashlight", new Vector3(0.15f, -0.19f, 0.48f), Quaternion.identity, LightType.Spot,
+            var beam = LevelLightBuilder.Lamp(head.transform, "Flashlight", new Vector3(0.15f, -0.19f, 0.48f), Quaternion.identity, LightType.Spot,
                 new Color(1f, 0.93f, 0.8f), 8f, 18f, LightShadows.Soft);
             beam.spotAngle = 55f;
             beam.innerSpotAngle = 16f; // (a soft beam: a bright middle, fading out to its edge — no hard-edged disc on a wall)
@@ -547,7 +547,7 @@ namespace Stealth.EditorTools
             light.innerSpotAngle = 60f;
             light.range = range;
             light.intensity = intensity;
-            LevelPrefabBuilder.ShadowedLight(light, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow);
+            LevelLightBuilder.ShadowedLight(light, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow);
             return light;
         }
 
@@ -745,7 +745,7 @@ namespace Stealth.EditorTools
             var spotGo = Child(pivot.transform, "Spot", new Vector3(0, -0.02f, 0.49f));
             var spot = spotGo.AddComponent<Light>();
             spot.type = LightType.Spot;
-            LevelPrefabBuilder.ShadowedLight(spot, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium);
+            LevelLightBuilder.ShadowedLight(spot, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium);
 
             var sc = root.AddComponent<SecurityCamera>();
             root.AddComponent<DetectorNet>();

@@ -305,7 +305,7 @@ namespace Stealth.EditorTools
                     if (PropOpening.Opens.Contains(kind)) LevelPrefabBuilder.Opening(go, kind); // (one list of what opens: the furnisher's — two lists had drifted apart)
                     if (EmptyInside.Contains(kind)) go.GetComponent<Stealth.Items.Storage>().NoLoot = true;
                     if (kind == PropKind.ChargingDock) go.AddComponent<Stealth.Level.ChargingDock>().FirePrefab = FireBuilder.BuildElectricFire(); // its glow pulses while a robot charges; it burns after an overflow
-                    if (kind == PropKind.TallBookcase) FillerBuilder.ShelfFiller(LevelPrefabBuilder.BookSpots(LevelPrefabBuilder.Strip(LevelPrefabBuilder.Strip(go, "Accent"), "Trim"))); // grey books on the boards, a real one standing among them now and then
+                    if (kind == PropKind.TallBookcase) FillerBuilder.ShelfFiller(PropSpotsBuilder.BookSpots(PropSpotsBuilder.Strip(PropSpotsBuilder.Strip(go, "Accent"), "Trim"))); // grey books on the boards, a real one standing among them now and then
                     if (kind == PropKind.LowShelf) VariantsBuilder.CubeThings(go);
                     if (kind == PropKind.WallClock) ClockHands(go);
                     if (kind == PropKind.BookCart) VariantsBuilder.CartBooks(go);
@@ -355,7 +355,7 @@ namespace Stealth.EditorTools
             if (bulbs.Length == 0) { Debug.LogWarning($"[Builder] {go.name}: nothing glows — no lamp"); return; }
             var box = bulbs[0].bounds;
             foreach (var b in bulbs) box.Encapsulate(b.bounds);
-            var lamp = LevelPrefabBuilder.Lamp(go.transform, "Light", GlowLamp.Above(box, look.Lift), Quaternion.Euler(90f, 0f, 0f), LightType.Spot, look.Colour, look.Intensity, look.Range,
+            var lamp = LevelLightBuilder.Lamp(go.transform, "Light", GlowLamp.Above(box, look.Lift), Quaternion.Euler(90f, 0f, 0f), LightType.Spot, look.Colour, look.Intensity, look.Range,
                 look.Shadows ? LightShadows.Soft : LightShadows.None, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow); // small: low maps (LightBudget.Cost)
             lamp.spotAngle = look.Angle;
             lamp.innerSpotAngle = look.Angle * 0.3f;
