@@ -66,7 +66,10 @@ DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "s
             "mixing_desk", "drum_kit", "mic_stand", "amp_cabinet", "guitar_stand", "synth_stand", "vocal_booth", "sleep_pod",
             "bunk_bed", "daybed", "sofa_pod",
             # the hospital's clinical lab (hospital_lab.py; the freezer's door opens)
-            "blood_analyser", "reagent_shelf", "lab_island", "biosafety_cabinet", "lab_freezer")
+            "blood_analyser", "reagent_shelf", "lab_island", "biosafety_cabinet", "lab_freezer",
+            # the hospital's pharmacy (hospital_pharmacy.py; drug_dispenser.py — its cabinet opens with a code)
+            "pharmacy_counter", "pharmacy_counter_bow", "pharmacy_shelf", "pharmacy_shelf_wood", "pharmacy_gondola",
+            "pharmacy_steel_shelf", "pharmacy_table", "drug_dispenser")
 # Pieces a style leaves to its model family (none now: the bookshelf, left to its family for the printed books, is one
 # designed model for every style - office_shelves.py)
 LEFT = {}

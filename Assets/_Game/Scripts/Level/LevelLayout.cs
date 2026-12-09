@@ -17,7 +17,9 @@ namespace Stealth.Level
         // the robots' charging room: a human tech room they took over (ChargingRooms), never drawn by the program
         ChargingStation,
         // the hospital's morgue (PlanGenerator.Blocks TypeHospital): the body fridges, the autopsy table, the trolleys
-        Morgue }
+        Morgue,
+        // the hospital's pharmacy (PlanGenerator.Blocks TypeHospital): shelves of medicine, a counter or a work table, the locked dispenser
+        Pharmacy }
     /// <summary>
     /// Vent = a wall with a low crawl hole: crouching players fit, robots (2 m) do not. Squeeze = a narrow slot at full
     /// height: a player squeezes through sideways, robots (navmesh agents 1 m wide) do not fit.
@@ -115,7 +117,11 @@ namespace Stealth.Level
         MorgueCounter, AutopsyTableCovered, BodyTrolleySheet, BodyTrolleyEmpty, XrayViewer,
         // the clinical lab's own pieces (Tools/Blender/hospital_lab.py): the floor analyser with its tubes, the reagent shelving with
         // its bottles and vials, the double-sided island, the biosafety cabinet, the -80 sample freezer (its door opens)
-        BloodAnalyser, ReagentShelf, LabIsland, BiosafetyCabinet, LabFreezer }
+        BloodAnalyser, ReagentShelf, LabIsland, BiosafetyCabinet, LabFreezer,
+        // the hospital's pharmacy (Tools/Blender/hospital_pharmacy.py, drug_dispenser.py): the dispensing counter (straight, bowed),
+        // the wall shelving (white, over a wooden base), the double-sided island, the steel stock shelf, the work table, and the
+        // dispensing machine whose cabinet opens with a code (Items.SafeBox, LevelLayout.CodeSafes)
+        PharmacyCounter, PharmacyCounterBow, PharmacyShelf, PharmacyShelfWood, PharmacyGondola, PharmacySteelShelf, PharmacyTable, DrugDispenser }
 
     /// <summary>The house's main job, optional, known from the sewer already: a vault behind three locks, or a hostage in a cage.</summary>
     public enum ObjectiveKind : byte { None, Vault, Hostage }

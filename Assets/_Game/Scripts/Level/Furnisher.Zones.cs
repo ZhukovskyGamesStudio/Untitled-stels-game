@@ -41,6 +41,8 @@ namespace Stealth.Level
             PropKind.SurgicalTable, PropKind.SurgicalLights, PropKind.CtScanner, PropKind.XrayMachine, PropKind.Fridge, PropKind.AutopsyTable, PropKind.AutopsyTableCovered,
             PropKind.RoundTable, PropKind.NurseStationDesk, PropKind.HospitalBed, PropKind.BedHeadwall, PropKind.WaitingSeats,
             PropKind.LiftCar, PropKind.LiftEmpty, PropKind.CarParked, PropKind.CarHoodOpen, PropKind.CarOnStands, PropKind.Workbench,
+            PropKind.PharmacyCounter, PropKind.PharmacyCounterBow, PropKind.PharmacyShelf, PropKind.PharmacyShelfWood, PropKind.PharmacyGondola,
+            PropKind.PharmacySteelShelf, PropKind.PharmacyTable, PropKind.DrugDispenser,
         };
 
                 /// <summary>The room takes the furniture of its zone: not a corridor, the robots' own rooms, the vault, the shop's bays and booth (the cars there are the robots' work already), nor the test house of every room type.</summary>

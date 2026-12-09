@@ -555,6 +555,33 @@ namespace Stealth.Level
                     if (roll < 75) { Single(PropKind.Cabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
                     if (roll < 88) { Single(PropKind.MedicationCart, 1.05f); b.Item(f.P(0, BackOf(PropKind.MedicationCart), 1.06f)); return 1.05f; }
                     return Hung(PropKind.HandSanitizer, 0.3f);
+                case RoomType.Pharmacy:
+                    // by what the pharmacy is (PharmacyLayoutOf): the walls lined with its shelving (white, over a wooden base,
+                    // or grey steel), the medicine fridge, carts, the stock room's boxes, the automated pharmacy's computer
+                    switch (PharmacyLayoutOf(m_L.Seed, room.Id))
+                    {
+                        case PharmacyLayout.Stock:
+                            if (roll < 55) return Single(PropKind.PharmacySteelShelf, FootprintOf(PropKind.PharmacySteelShelf).width + 0.02f);
+                            if (roll < 66) return Single(PropKind.Boxes, 0.9f);
+                            break;
+                        case PharmacyLayout.Automated:
+                            if (roll < 55) return Single(PropKind.PharmacyShelf, FootprintOf(PropKind.PharmacyShelf).width + 0.02f);
+                            if (roll < 63) return Single(PropKind.MedWorkstation, 0.85f);
+                            break;
+                        default:
+                        {
+                            var shelf = PharmacyWood(m_L.Seed, room.Id) ? PropKind.PharmacyShelfWood : PropKind.PharmacyShelf;
+                            if (roll < 60)
+                            {
+                                if (shelf == PropKind.PharmacyShelfWood && Chance(0.4)) b.Item(f.P(R(-0.4f, 0.4f), BackOf(shelf) + WoodShelfLedge, WoodShelfTop));
+                                return Single(shelf, FootprintOf(shelf).width + 0.02f);
+                            }
+                            break;
+                        }
+                    }
+                    if (roll < 75) return Single(PropKind.MedFridge, 0.75f);
+                    if (roll < 88) { Single(PropKind.MedicationCart, 1.05f); b.Item(f.P(0, BackOf(PropKind.MedicationCart), 1.06f)); return 1.05f; }
+                    return Hung(PropKind.HandSanitizer, 0.3f);
                 case RoomType.Imaging:
                     // (the operator's computer: one, on wheels — three office desks with PCs stood here)
                     if (roll < 22) return Single(PropKind.MedWorkstation, 0.85f);

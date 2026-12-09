@@ -33,7 +33,7 @@ namespace Stealth.Level
             RoomType.Bathroom => new ClimbSet(PropKind.LowShelf, PropKind.WashingMachine),
             RoomType.FlatHall => new ClimbSet(PropKind.LowShelf, PropKind.ShoeRack),
             RoomType.Gym or RoomType.LockerRoom or RoomType.Restroom => new ClimbSet(PropKind.LowShelf, PropKind.Bench),
-            RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.Imaging or RoomType.NurseStation or RoomType.Morgue => new ClimbSet(PropKind.LowShelf, PropKind.DoctorDesk),
+            RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.Imaging or RoomType.NurseStation or RoomType.Morgue or RoomType.Pharmacy => new ClimbSet(PropKind.LowShelf, PropKind.DoctorDesk),
             RoomType.Lounge or RoomType.Living or RoomType.GameRoom or RoomType.NapRoom => new ClimbSet(PropKind.LowShelf, PropKind.RoundTable),
             _ when house == HouseKind.Hospital => new ClimbSet(PropKind.LowShelf, PropKind.DoctorDesk), // (no office desk with its PC in a hospital)
             _ => new ClimbSet(PropKind.LowShelf, PropKind.Desk),

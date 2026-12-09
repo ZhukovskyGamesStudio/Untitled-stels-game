@@ -270,6 +270,12 @@ namespace Stealth.Level
             public const int LabPair = 3, LabOne = 4;
             /// <summary>A hospital's lab: its rows of bench modules out from a wall (<see cref="LabRowShapes"/>, biggest first).</summary>
             public const int LabRows = 5;
+            /// <summary>
+            /// A pharmacy (<see cref="PharmacyLayout"/>): the locked dispensing machine; the back wall — shelving units side by
+            /// side with the dispensing counter before them (three, two, one unit); the stock room's rows of steel shelving
+            /// out from a wall (<see cref="StockRowShapes"/>, biggest first).
+            /// </summary>
+            public const int Dispenser = 0, PharmacyBack = 1, StockRows = 4;
             /// <summary>The first of the signature pieces (<see cref="Signature"/>; after every themed room's own runs).</summary>
             public const int Signature = 10;
         }
@@ -330,6 +336,45 @@ namespace Stealth.Level
                 m_BareIsland = false;
                 if (!free) Anchor(room, Option.Smallest, 1, false, 0.8f);
                 if (m_Morgue == MorgueLayout.Suite) LampsOverTables(room);
+                return;
+            }
+            if (room.Type == RoomType.Pharmacy)
+            {
+                // what the pharmacy is (PharmacyLayoutOf). The dispensary: its wall of shelving with the counter before it
+                // first (the counter free in the room where no wall takes both), then the locked dispensing machine. The
+                // stock room and the automated pharmacy: the machine first (the room's lock: its wall is never taken), then
+                // what stands free in the middle — the work table; three, two, one shelf islands — and then their wall: rows
+                // of steel shelving out from it, or the shelving with the service counter before it (and a second machine)
+                m_Pharmacy = PharmacyLayoutOf(m_L.Seed, room.Id);
+                m_PharmacyWood = m_Pharmacy == PharmacyLayout.Dispensary && PharmacyWood(m_L.Seed, room.Id);
+                if (m_Pharmacy == PharmacyLayout.Dispensary)
+                {
+                    if (!Anchor(room, Option.PharmacyBack, 3, false, 0.8f))
+                    {
+                        m_BareIsland = true;
+                        AnchorFree(room);
+                        m_BareIsland = false;
+                    }
+                    Anchor(room, Option.Dispenser, 1, false, 0.7f);
+                    return;
+                }
+                bool dispenser = Anchor(room, Option.Dispenser, 1, false, 0.7f);
+                bool middle = false;
+                for (m_PharmacyRows = m_Pharmacy == PharmacyLayout.Automated ? 3 : 1; m_PharmacyRows >= 1 && !middle; m_PharmacyRows--)
+                    middle = AnchorFree(room);
+                m_PharmacyRows = 1;
+                if (!middle)
+                {
+                    m_BareIsland = true;
+                    AnchorFree(room);
+                    m_BareIsland = false;
+                }
+                if (m_Pharmacy == PharmacyLayout.Stock) Anchor(room, Option.StockRows, StockRowShapes.Length, false, 0.8f);
+                else
+                {
+                    Anchor(room, Option.PharmacyBack, 3, false, 0.8f);
+                    if (dispenser) Anchor(room, Option.Dispenser, 1, false, 0.8f);
+                }
                 return;
             }
             if (room.Type == RoomType.Lab && Clinic)
@@ -487,6 +532,23 @@ namespace Stealth.Level
         const float LabIslandStool = 0.98f, LabIslandTop = 0.925f, LabIslandLoot = 0.45f;
         /// <summary>A lab's rows (<see cref="Option.LabRows"/>): how many rows side by side and how many bench modules in each, biggest first (five at most: option 10 is <see cref="Option.Signature"/>). Every lab kind gets them.</summary>
         static readonly (int rows, int modules)[] LabRowShapes = { (3, 2), (2, 2), (1, 3), (1, 2), (2, 1) }; // (a longer row before two stubs: the stubs left the middle bare; one module alone is the islands pass)
+
+        /// <summary>The stock room's rows (<see cref="Option.StockRows"/>): how many rows of steel shelving side by side and how many units long, biggest first (six at most: option 10 is <see cref="Option.Signature"/>).</summary>
+        static readonly (int rows, int units)[] StockRowShapes = { (3, 3), (2, 3), (3, 2), (2, 2), (1, 3), (1, 2) };
+
+        /// <summary>Between the middles of two rows of steel shelving: a row is two units back to back (1 m), an aisle of 1.2 m.</summary>
+        const float StockRowStep = 2.2f;
+
+        /// <summary>The automated pharmacy's shelf islands side by side: an island's 0.9 m and an aisle of 1.3 m.</summary>
+        const float GondolaStep = 2.2f;
+
+        /// <summary>The staff's aisle between the pharmacy's wall shelving and the back of its counter, metres.</summary>
+        const float CounterAisle = 1.0f;
+
+        /// <summary>Heights of the pharmacy pieces' clear tops (hospital_pharmacy.py): where loot lies on them, metres.</summary>
+        const float PharmacyCounterTop = 0.955f, PharmacyTableTop = 0.925f, GondolaTop = 1.505f;
+        // the wood shelving unit's waist-high ledge (hospital_pharmacy.py): its free strip is 0.08..0.24 m before the unit's middle
+        const float WoodShelfTop = 0.925f, WoodShelfLedge = 0.16f;
 
         /// <summary>Between the middles of two rows of lab benches: a bench's 1.5 m, a stool each side, a walk of 0.85 m between the stools.</summary>
         const float LabRowStep = 3.2f;
@@ -743,6 +805,42 @@ namespace Stealth.Level
                 case (RoomType.Lobby, Option.Seats): return Row(f, b, PropKind.WaitingSeats, 2, 2.5f);
                 case (RoomType.Lobby, Option.Seats + 1): return Single(PropKind.WaitingSeats, 2.5f);
                 case (RoomType.Lobby, Option.Mailboxes): { b.Add(PropKind.Mailboxes, f.P(0, BackOf(PropKind.Mailboxes)), f.Face, solid: false); return 1.25f; } // on the wall
+                // the pharmacy: the dispensing machine whose cabinet opens with a code (SafeCodes), against a wall
+                case (RoomType.Pharmacy, Option.Dispenser): return Single(PropKind.DrugDispenser, FootprintOf(PropKind.DrugDispenser).width + 0.05f);
+                // its back wall: shelving units side by side, the counter before them facing the room (its drawers to the
+                // staff's aisle, a stool there), something to take on its top
+                case (RoomType.Pharmacy, >= Option.PharmacyBack) when option < Option.PharmacyBack + 3:
+                {
+                    int units = 3 - (option - Option.PharmacyBack);
+                    var shelf = m_PharmacyWood ? PropKind.PharmacyShelfWood : PropKind.PharmacyShelf;
+                    var counter = m_PharmacyWood ? PropKind.PharmacyCounterBow : PropKind.PharmacyCounter;
+                    float sw = FootprintOf(shelf).width, depth = FootprintOf(shelf).height;
+                    for (int i = 0; i < units; i++) b.Add(shelf, f.P((i - (units - 1) / 2f) * sw, BackOf(shelf)), f.Face);
+                    if (m_PharmacyWood && Chance(0.5)) b.Item(f.P((m_Rng.Next(units) - (units - 1) / 2f) * sw + R(-0.4f, 0.4f), BackOf(shelf) + WoodShelfLedge, WoodShelfTop));
+                    float v = WallGap + depth + CounterAisle - FootprintOf(counter).yMin;
+                    b.Add(counter, f.P(0, v), f.Face);
+                    if (Chance(0.8)) b.Add(PropKind.BarStool, f.P(R(-0.6f, 0.6f), WallGap + depth + CounterAisle / 2f), f.Face);
+                    b.Item(f.P(R(-0.65f, 0.65f), v, PharmacyCounterTop));
+                    return Mathf.Max(units * sw, FootprintOf(counter).width) + 0.05f;
+                }
+                // the stock room's rows: two steel units back to back, each facing its aisle, rows side by side along the wall
+                case (RoomType.Pharmacy, >= Option.StockRows) when option < Option.StockRows + StockRowShapes.Length:
+                {
+                    var (rows, units) = StockRowShapes[option - Option.StockRows];
+                    var k = PropKind.PharmacySteelShelf;
+                    float w = FootprintOf(k).width, d = FootprintOf(k).height, half = (rows - 1) / 2f;
+                    for (int r = 0; r < rows; r++)
+                    {
+                        float u = (r - half) * StockRowStep;
+                        for (int m = 0; m < units; m++)
+                        {
+                            float v = WallGap + w * (m + 0.5f);
+                            b.Add(k, f.P(u - d / 2f, v), f.AgainstU);
+                            b.Add(k, f.P(u + d / 2f, v), f.AlongU);
+                        }
+                    }
+                    return (rows - 1) * StockRowStep + 2f * d + 0.05f;
+                }
                 case (RoomType.Morgue, Option.Biggest): return Single(PropKind.MorgueCooler, FootprintOf(PropKind.MorgueCooler).width + 0.05f); // (three by three drawers)
                 case (RoomType.Morgue, Option.Smaller): return Single(PropKind.MorgueCoolerSmall, FootprintOf(PropKind.MorgueCoolerSmall).width + 0.05f);
                 case (RoomType.Morgue, Option.Smallest): return Single(PropKind.AutopsyTable, FootprintOf(PropKind.AutopsyTable).width + 0.6f); // (its head to the wall, the drain end out)
@@ -1273,6 +1371,32 @@ namespace Stealth.Level
                             b.Add(PropKind.InstrumentTable, f.P(0.3f, 1.0f), f.Back);
                             if (room.Area >= 36f && roll > 0.3) b.Add(PropKind.BodyTrolleySheet, f.P(0, -1.2f), f.AlongU);
                             break;
+                    }
+                    break;
+                case RoomType.Pharmacy:
+                    switch (m_Pharmacy)
+                    {
+                        case PharmacyLayout.Dispensary: // (no wall took the shelving with the counter: the counter alone, a stool behind it)
+                            b.Add(m_PharmacyWood ? PropKind.PharmacyCounterBow : PropKind.PharmacyCounter, f.P(0, 0), f.Face);
+                            if (Chance(0.8)) b.Add(PropKind.BarStool, f.P(R(-0.6f, 0.6f), -0.9f), f.Face); // (this counter only ever stands alone)
+                            b.Item(f.P(R(-0.65f, 0.65f), 0, PharmacyCounterTop));
+                            break;
+                        case PharmacyLayout.Stock: // the work table piled with packs, a stool at it on the drawers' side and one opposite
+                            b.Add(PropKind.PharmacyTable, f.P(0, 0), f.Face);
+                            if (!m_BareIsland)
+                            {
+                                b.Add(PropKind.BarStool, f.P(R(-0.5f, 0.5f), -1.0f), f.Face);
+                                if (Chance(0.6)) b.Add(PropKind.BarStool, f.P(R(-0.6f, 0.6f), 1.0f), f.Back);
+                            }
+                            b.Item(f.P(R(-0.4f, 0.4f), R(-0.2f, 0.2f), PharmacyTableTop));
+                            break;
+                        default: // the shelf islands side by side, lengthwise, an aisle between them
+                        {
+                            int n = m_BareIsland ? 1 : m_PharmacyRows;
+                            for (int i = 0; i < n; i++) b.Add(PropKind.PharmacyGondola, f.P(0, (i - (n - 1) / 2f) * GondolaStep), f.Face);
+                            b.Item(f.P(R(-0.6f, 0.6f), (m_Rng.Next(n) - (n - 1) / 2f) * GondolaStep, GondolaTop));
+                            break;
+                        }
                     }
                     break;
                 case RoomType.Imaging: // a CT scanner where it fits, else the X-ray room's table and tube stand

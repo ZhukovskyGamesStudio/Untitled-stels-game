@@ -196,6 +196,59 @@ namespace Stealth.Tests
         }
 
         /// <summary>
+        /// Every hospital keeps a pharmacy on the ground floor: one door, a room of its own size so its layout fits — the
+        /// dispensary's shelving behind its counter, the stock room's rows of steel shelving and its work table, the automated
+        /// pharmacy's shelf islands — and in each a dispensing machine locked with a code whose note lies elsewhere.
+        /// </summary>
+        [Test]
+        public void ThePharmacyIsDownstairsWithItsShelvesAndLockedMachine()
+        {
+            int houses = 0, pharmacies = 0, big = 0, ownPieces = 0, locked = 0;
+            var layouts = new HashSet<PharmacyLayout>();
+            var seen = new System.Text.StringBuilder();
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4))
+            {
+                houses++;
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                IEnumerable<PropKind> In(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind);
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Pharmacy))
+                {
+                    pharmacies++;
+                    Assert.AreEqual(0, r.Floor, $"{name}: the pharmacy is on the ground floor");
+                    Assert.AreNotEqual(l.ExitRoom, r.Id, $"{name}: not the way out");
+                    var kinds = In(r).ToList();
+                    var layout = Furnisher.PharmacyLayoutOf(l.Seed, r.Id);
+                    layouts.Add(layout);
+                    if (r.Area >= 30f) big++;
+                    bool own = layout switch
+                    {
+                        PharmacyLayout.Dispensary => kinds.Any(k => k is PropKind.PharmacyCounter or PropKind.PharmacyCounterBow)
+                            && kinds.Count(k => k is PropKind.PharmacyShelf or PropKind.PharmacyShelfWood) >= 2,
+                        PharmacyLayout.Stock => kinds.Contains(PropKind.PharmacyTable) && kinds.Count(k => k == PropKind.PharmacySteelShelf) >= 4,
+                        _ => kinds.Contains(PropKind.PharmacyGondola) && kinds.Contains(PropKind.PharmacyShelf),
+                    };
+                    if (own) ownPieces++;
+                    for (int i = 0; i < l.Props.Count; i++)
+                    {
+                        if (l.Props[i].Kind != PropKind.DrugDispenser || l.Plan.RoomAt(l.Props[i].Position + Vector3.up * 0.3f) != r) continue;
+                        var code = l.CodeSafeOf(i);
+                        Assert.IsNotNull(code, $"{name}: a dispensing machine without a code");
+                        Assert.AreNotEqual(r, l.Plan.RoomAt(code.Value.Note + Vector3.up * 0.3f), $"{name}: its note lies in another room");
+                        locked++;
+                        break;
+                    }
+                    seen.AppendLine($"{name}: pharmacy {r.Area:0} m² {layout}: {string.Join(", ", kinds.GroupBy(k => k).Select(g => $"{g.Key} x{g.Count()}"))}");
+                }
+                Assert.LessOrEqual(l.Rooms.Count(r => r.Type == RoomType.Pharmacy), 1, $"{name}: one pharmacy");
+            }
+            Assert.GreaterOrEqual(pharmacies, houses * 0.8f, $"hospitals with a pharmacy: {pharmacies} of {houses}\n{seen}");
+            Assert.GreaterOrEqual(big, pharmacies * 0.7f, $"pharmacies of 30 m² and more: {big} of {pharmacies}\n{seen}");
+            Assert.GreaterOrEqual(ownPieces, pharmacies * 0.8f, $"pharmacies with what makes their kind: {ownPieces} of {pharmacies}\n{seen}");
+            Assert.GreaterOrEqual(locked, pharmacies * 0.9f, $"pharmacies with their locked dispensing machine: {locked} of {pharmacies}\n{seen}");
+            Assert.AreEqual(3, layouts.Count, $"the dispensary, the stock room and the automated pharmacy all come up\n{seen}");
+        }
+
+        /// <summary>
         /// A hospital's lab is one of three, by the seed: the analysis lab (its floor analysers), the chemistry lab (the
         /// fume hood and walls of reagent bottles and vials), the culture lab (the biosafety cabinet, sample freezers) —
         /// and most labs are big enough for their island.

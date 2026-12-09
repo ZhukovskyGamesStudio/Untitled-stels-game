@@ -22,6 +22,15 @@ namespace Stealth.Level
     public enum LabLayout { Analysis, Chemistry, Culture }
 
     /// <summary>
+    /// What a hospital's pharmacy is (the user's references, 2026-12-08): the dispensary (a wall of shelving behind a
+    /// dispensing counter that faces the room — white and glossy, or a bowed wood-faced counter before shelves over a wooden
+    /// base: <see cref="Furnisher.PharmacyWood"/>), the stock room (grey steel shelving on the walls and in rows, a work table
+    /// piled with packs), or the automated pharmacy (dispensing machines in a white shelf wall, double-sided shelf islands
+    /// in the middle, a service counter). Every one has a dispensing machine whose cabinet opens with a code.
+    /// </summary>
+    public enum PharmacyLayout { Dispensary, Stock, Automated }
+
+    /// <summary>
     /// The hospital's own rooms under the office's room types. A hospital shares the types (an office, a lab) with the
     /// other houses, but not their furniture: its lab is a clinical one (benches with a microscope and a centrifuge, the
     /// sample fridge, a steel sink), its offices are the doctors' and the staff's (<see cref="Practice"/>). The groups
@@ -48,6 +57,24 @@ namespace Stealth.Level
 
         /// <summary>What a hospital's lab is (pure): by the house's seed and the room, a stream of its own — one in three each.</summary>
         public static LabLayout LabLayoutOf(int seed, int room) => (LabLayout)new System.Random(LevelRandom.Mix(seed, Salt.ClinicLab, room)).Next(3);
+
+        /// <summary>What the pharmacy being furnished is (<see cref="PharmacyLayoutOf"/>), and whether a dispensary is the wooden one.</summary>
+        PharmacyLayout m_Pharmacy;
+        bool m_PharmacyWood;
+
+        /// <summary>How many shelf islands (the automated pharmacy) or rows of steel shelving (the stock room) are being tried: three, two, one.</summary>
+        int m_PharmacyRows = 1;
+
+        /// <summary>What a pharmacy is (pure): by the house's seed and the room, a stream of its own — one in three each.</summary>
+        public static PharmacyLayout PharmacyLayoutOf(int seed, int room) => (PharmacyLayout)new System.Random(LevelRandom.Mix(seed, Salt.Pharmacy, room)).Next(3);
+
+        /// <summary>A dispensary is the wooden one (bowed counter, shelves over a wooden base: half of them), from the same stream.</summary>
+        public static bool PharmacyWood(int seed, int room)
+        {
+            var rng = new System.Random(LevelRandom.Mix(seed, Salt.Pharmacy, room));
+            rng.Next(3);
+            return rng.Next(2) == 0;
+        }
 
         /// <summary>What the office being furnished is (a hospital's; <see cref="PracticeOf"/>).</summary>
         Practice m_Practice;

@@ -231,6 +231,15 @@ namespace Stealth.EditorTools
             (PropKind.LabIsland, "lab_island", "Metal", "PropAccent", "Metal", "PropScreen"),
             (PropKind.BiosafetyCabinet, "biosafety_cabinet", "Ceiling", "PropAccent", "Metal", "PropScreen"),
             (PropKind.LabFreezer, "lab_freezer", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            // the pharmacy (Tools/Blender/hospital_pharmacy.py; the dispensing machine: drug_dispenser.py, locked like a code safe)
+            (PropKind.PharmacyCounter, "pharmacy_counter", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.PharmacyCounterBow, "pharmacy_counter_bow", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.PharmacyShelf, "pharmacy_shelf", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.PharmacyShelfWood, "pharmacy_shelf_wood", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.PharmacyGondola, "pharmacy_gondola", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.PharmacySteelShelf, "pharmacy_steel_shelf", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.PharmacyTable, "pharmacy_table", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.DrugDispenser, "drug_dispenser", "Metal", "PropAccent", "Metal", "Keypad"),
             // the apartment block (Tools/Blender/apartments.py)
             (PropKind.DoubleBed, "double_bed", "Wood", "Fabric", "Metal", "PropScreen"),
             (PropKind.Wardrobe, "wardrobe", "Wood", "Metal", "Metal", "PropScreen"),
@@ -299,6 +308,7 @@ namespace Stealth.EditorTools
                     if (kind == PropKind.HandDryer) DressDryer(go);
                     if (Furnisher.Opens.Contains(kind)) Opening(go, kind); // (one list of what opens: the furnisher's — two lists had drifted apart)
                     if (EmptyInside.Contains(kind)) go.GetComponent<Stealth.Items.Storage>().NoLoot = true;
+                    if (kind == PropKind.DrugDispenser) LockLikeASafe(go);
                     if (kind == PropKind.ChargingDock) go.AddComponent<Stealth.Level.ChargingDock>().FirePrefab = BuildElectricFire(); // its glow pulses while a robot charges; it burns after an overflow
                     if (kind == PropKind.TallBookcase) ShelfFiller(BookSpots(Strip(Strip(go, "Accent"), "Trim"))); // grey books on the boards, a real one standing among them now and then
                     if (kind == PropKind.LowShelf) CubeThings(go);
@@ -319,6 +329,23 @@ namespace Stealth.EditorTools
             if (art.RoomProps != null && art.RoomProps.Length == list.Count && art.RoomProps.Zip(list, (a, b) => a.Kind == b.Kind && Of(a) == Of(b) && Of(a) != null).All(x => x)) return;
             art.RoomProps = list.ToArray();
             EditorUtility.SetDirty(art);
+        }
+
+        /// <summary>
+        /// The pharmacy's dispensing machine (drug_dispenser.py): its cabinet is locked as a safe is (Items.SafeBox), always
+        /// with a code (Level.SafeCodes): the lamp and the three digit lamps from the model, the keypad in its dial's place;
+        /// it fills itself when opened, as a safe does.
+        /// </summary>
+        static void LockLikeASafe(GameObject go)
+        {
+            go.GetComponent<Stealth.Items.Storage>().NoLoot = true;
+            var box = go.AddComponent<Stealth.Items.SafeBox>();
+            box.Keypad = go.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("EyeLamp"));
+            box.Digits = go.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("EyeDigit")).OrderBy(r => r.name).ToArray();
+            box.CodePad = BuildSafeKeypad(go, box);
+            // the window onto its racks of packs: clear glass (no surface of the sets is see-through)
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+                if (r.name.StartsWith("AccentGlass")) r.sharedMaterial = M("StairGlass");
         }
 
         /// <summary>A lamp that is part of a piece of furniture: its light (GlowLamp).</summary>

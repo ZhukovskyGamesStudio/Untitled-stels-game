@@ -2037,7 +2037,7 @@ namespace Stealth.Level
         static int Thin(Region r) { var b = BoundsOf(r.Cells); return Mathf.Min(b.width, b.height); }
 
         /// <summary>
-        /// The hospital: the ground floor its admissions (examination rooms, imaging, a lab, offices, the staff's rooms), the
+        /// The hospital: the ground floor its admissions (examination rooms, imaging, a lab, the morgue, the pharmacy, offices, the staff's rooms), the
         /// floors above its wards (patient rooms on the facade, a nurse station on a corridor in the middle), the top floor
         /// its theatres; toilets by the stairs on every floor.
         /// </summary>
@@ -2085,6 +2085,17 @@ namespace Stealth.Level
                     Take(RoomType.Morgue, 1, r => Size(r, 28f, 64f) + Door(r) + (Thin(r) < 10 ? float.MinValue : 0f) - Facade(c, r) * 2f
                         + Mathf.Min(AreaOf(r), 48f) * 0.25f + Mathf.Min(Near(core, r), 20f) * 0.3f);
                 Take(RoomType.Imaging, 2 + rng.Next(2), r => Size(r, 22f, 70f) + Door(r) + (Thin(r) < 9 || !Square(r) ? float.MinValue : Thin(r) < 13 ? -50f : 0f) - Facade(c, r) + AreaOf(r) * 0.2f);
+                // the pharmacy after the imaging rooms (their scanners want the square rooms) (a room of its own size, so every piece of its layout fits: Furnisher.PharmacyLayoutOf):
+                // one door off a corridor, no windows (LevelBuilder.WindowCuts), near the core; 30–90 m², the bigger the
+                // better up to ~55 (shelves on the walls, a counter, rows of shelving or islands in the middle with walks
+                // round them), 4.5 m across at least; where the floor has none, the biggest of 20–50 m² (shelves and one piece)
+                bool pharmacy = false;
+                Take(RoomType.Pharmacy, 1, r => Size(r, 30f, 90f) + Door(r) + (Thin(r) < 9 ? float.MinValue : 0f) - Facade(c, r) * 2f
+                    + Mathf.Min(AreaOf(r), 55f) * 0.3f - Mathf.Min(Near(core, r), 20f) * 0.2f);
+                foreach (var r in rooms) pharmacy |= r.Typed && r.Type == RoomType.Pharmacy;
+                if (!pharmacy)
+                    Take(RoomType.Pharmacy, 1, r => Size(r, 20f, 50f) + Door(r) + (Thin(r) < 8 ? float.MinValue : 0f) - Facade(c, r) * 2f
+                        + Mathf.Min(AreaOf(r), 40f) * 0.25f - Mathf.Min(Near(core, r), 20f) * 0.2f);
                 Take(RoomType.LockerRoom, 1, r => Size(r, 14f, 45f) - Facade(c, r));
                 // the lab: a big one (its wall pieces round an island with walks on both sides), at least 5 m across if it can
                 Take(RoomType.Lab, 1, r => Size(r, 16f, 70f) + Mathf.Min(AreaOf(r), 50f) * 0.12f + (Thin(r) < 10 ? -8f : 0f) + (float)rng.NextDouble());

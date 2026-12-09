@@ -59,7 +59,7 @@ namespace Stealth.Level
         {
             // tiled, padded or steel walls, and rooms nobody decorates
             if (room is RoomType.Restroom or RoomType.Bathroom or RoomType.LockerRoom or RoomType.Gym or RoomType.PaintBooth or RoomType.Operating
-                or RoomType.ChargingStation or RoomType.Imaging or RoomType.Morgue) return None;
+                or RoomType.ChargingStation or RoomType.Imaging or RoomType.Morgue or RoomType.Pharmacy) return None;
             if (room is RoomType.Server or RoomType.Storage or RoomType.Utility or RoomType.ControlRoom or RoomType.Lab) return Plant;
             switch (house)
             {
