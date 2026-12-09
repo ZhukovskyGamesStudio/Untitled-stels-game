@@ -15,7 +15,7 @@ namespace Stealth.Tests
         static readonly string[] NotYetBrokenUp =
         {
             "AssetBuilder", "DevAutomation", "GameManager", "PlayerController", "RobotController",
-            "InventoryUI",
+            
         };
 
         static readonly Regex Partial = new(@"\bpartial\s+(class|struct|record|interface)\s+(\w+)");

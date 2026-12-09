@@ -1,8 +1,11 @@
 using Stealth.Audio;
 using Stealth.Game;
 using Stealth.Items;
+using Stealth.Level;
 using Stealth.Player;
+using Stealth.Vehicles;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace Stealth.UI
@@ -13,69 +16,61 @@ namespace Stealth.UI
     /// made these things into it this run (<see cref="BenchRules.KnownResult"/>), «result unknown» if not — and an (i)
     /// that tells the rules on hover. Things go on and off the bench by drag as between the backpack and the stash.
     /// </summary>
-    public partial class InventoryUI
+    public sealed class InventoryBenchView
     {
-        [Header("Workbench (the car's)")]
-        [Tooltip("The bench's panel (shown while the local player has the car's bench open).")]
-        public GameObject BenchPanel;
-        [Tooltip("The bench's 4 x 4 grid (top-left pivot, cells like the backpack's).")]
-        public RectTransform BenchGrid;
-        public Image[] BenchCells;
-        public RectTransform BenchItems, BenchHighlights;
-        [Tooltip("«Combine»: a press makes what lies on the bench into its recipe's result (or one thing may break).")]
-        public RectTransform CombineButton;
-        public Image CombineBackground;
-        public Text CombineLabel;
-        [Tooltip("Over the button: the known result's picture (hidden when unknown) and its name / «result unknown».")]
-        public Image ResultIcon;
-        public Text ResultLabel;
-        [Tooltip("The (i): hovering it shows the rules (InfoTip).")]
-        public RectTransform InfoZone;
-        public GameObject InfoTip;
-        [Tooltip("The «?» a blueprint shows for the thing it makes while the team has not made it yet.")]
-        public Sprite QuestionIcon;
+        readonly InventoryUI m_Ui;
+
+        internal InventoryBenchView(InventoryUI owner)
+        {
+            m_Ui = owner;
+        }
 
         static Sprite s_Question;
 
         UiPool<InventoryBlockView> m_BenchItems;
-        UiPool<Image> m_BenchIcons, m_BenchHighlights;
-        InventoryEntry m_DragBenched;
+
+        internal UiPool<Image> BenchIconPool, BenchHighlightPool;
+
         int m_CombineSeen = -1;
+
         (int version, int mask, int result) m_KnownFor = (-1, 0, -1);
+
         float m_FeedbackUntil;
+
         string m_Feedback;
+
         int m_FeedbackShape = -1;
 
-        static TeamStash BenchStash => GameManager.Instance != null ? GameManager.Instance.Bench : null;
+        internal static TeamStash BenchStash => GameManager.Instance != null ? GameManager.Instance.Bench : null;
 
-        void AwakeBench()
+        internal void AwakeBench()
         {
-            if (QuestionIcon != null) s_Question = QuestionIcon;
-            if (HighlightPrefab != null) s_Sticker = HighlightPrefab.sprite;
-            if (BenchItems == null) return;
-            m_BenchItems = new UiPool<InventoryBlockView>(BlockPrefab, BenchItems);
-            m_BenchIcons = new UiPool<Image>(HighlightPrefab, BenchItems);
-            m_BenchHighlights = new UiPool<Image>(HighlightPrefab, BenchHighlights);
+            if (m_Ui.QuestionIcon != null) s_Question = m_Ui.QuestionIcon;
+            if (m_Ui.HighlightPrefab != null) s_Sticker = m_Ui.HighlightPrefab.sprite;
+            if (m_Ui.BenchItems == null) return;
+            m_BenchItems = new UiPool<InventoryBlockView>(m_Ui.BlockPrefab, m_Ui.BenchItems);
+            BenchIconPool = new UiPool<Image>(m_Ui.HighlightPrefab, m_Ui.BenchItems);
+            BenchHighlightPool = new UiPool<Image>(m_Ui.HighlightPrefab, m_Ui.BenchHighlights);
         }
 
-        bool BenchOpen(PlayerController me) => BenchPanel != null && me != null && me.AtBench && BenchStash != null;
+        bool BenchOpen(PlayerController me) => m_Ui.BenchPanel != null && me != null && me.AtBench && BenchStash != null;
 
         /// <summary>What on the bench's panel the cursor is over: its grid (and the cell), «combine», the (i), or nothing.</summary>
-        Target BenchTarget(PlayerController me, out Vector2Int cell)
+        internal InventoryUI.Target BenchTarget(PlayerController me, out Vector2Int cell)
         {
             cell = default;
-            if (!BenchOpen(me)) return Target.None;
-            if (CellIn(BenchGrid, null, MouseScreen, out cell)) return Target.Bench;
-            if (CombineButton != null && RectTransformUtility.RectangleContainsScreenPoint(CombineButton, MouseScreen, null)) return Target.Combine;
-            if (InfoZone != null && RectTransformUtility.RectangleContainsScreenPoint(InfoZone, MouseScreen, null)) return Target.Info;
-            return Target.None;
+            if (!BenchOpen(me)) return InventoryUI.Target.None;
+            if (InventoryUI.CellIn(m_Ui.BenchGrid, null, m_Ui.MouseScreen, out cell)) return InventoryUI.Target.Bench;
+            if (m_Ui.CombineButton != null && RectTransformUtility.RectangleContainsScreenPoint(m_Ui.CombineButton, m_Ui.MouseScreen, null)) return InventoryUI.Target.Combine;
+            if (m_Ui.InfoZone != null && RectTransformUtility.RectangleContainsScreenPoint(m_Ui.InfoZone, m_Ui.MouseScreen, null)) return InventoryUI.Target.Info;
+            return InventoryUI.Target.None;
         }
 
-        void BeginBenchDrag(Target over, Vector2Int cell, PlayerInventory inv, bool press)
+        internal void BeginBenchDrag(InventoryUI.Target over, Vector2Int cell, PlayerInventory inv, bool press)
         {
             var bench = BenchStash;
             if (bench == null) return;
-            if (over == Target.Combine)
+            if (over == InventoryUI.Target.Combine)
             {
                 if (press && BenchRules.CanCombine(bench.Items.Count))
                 {
@@ -84,68 +79,68 @@ namespace Stealth.UI
                 }
                 return;
             }
-            if (over != Target.Bench) return;
+            if (over != InventoryUI.Target.Bench) return;
             int idx = bench.IndexAt(cell);
             if (idx < 0) return;
             var e = bench.Items[idx];
-            m_Tooltip = ItemCatalog.Describe(e.Shape, e.Color);
+            m_Ui.TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
             if (!press) return;
-            m_Source = DragSource.Bench;
-            m_DragBenched = e;
-            StartShape(e, cell);
+            m_Ui.Source = InventoryUI.DragSource.Bench;
+            m_Ui.DragBenched = e;
+            m_Ui.StartShape(e, cell);
         }
 
         /// <summary>The dragged thing let go over a cell of the bench.</summary>
-        void DropOnBench(PlayerInventory inv, byte x, byte y, byte rot)
+        internal void DropOnBench(PlayerInventory inv, byte x, byte y, byte rot)
         {
             var bench = BenchStash;
             if (bench == null) return;
             bool placed = true;
-            if (m_Source == DragSource.Inventory && bench.CanPlace(m_DragShape, rot, x, y)) inv.Bench.RequestBench(m_DragIndex, x, y, rot);
-            else if (m_Source == DragSource.Bench && bench.CanPlace(m_DragShape, rot, x, y, bench.IndexOf(m_DragBenched))) inv.Bench.RequestBenchMove(m_DragBenched, x, y, rot);
+            if (m_Ui.Source == InventoryUI.DragSource.Inventory && bench.CanPlace(m_Ui.DragShape, rot, x, y)) inv.Bench.RequestBench(m_Ui.DragIndex, x, y, rot);
+            else if (m_Ui.Source == InventoryUI.DragSource.Bench && bench.CanPlace(m_Ui.DragShape, rot, x, y, bench.IndexOf(m_Ui.DragBenched))) inv.Bench.RequestBenchMove(m_Ui.DragBenched, x, y, rot);
             else placed = false;
             if (placed) Sfx.Ui(Sfx.Bank?.Stash, 0.8f, Sfx.Group.Items);
         }
 
         /// <summary>A thing from the bench let go off its grid: into the first free spot of the backpack.</summary>
-        void BenchToBackpack(PlayerInventory inv)
+        internal void BenchToBackpack(PlayerInventory inv)
         {
-            if (inv.Backpack.FindSpot(m_DragShape, out var x, out var y, out var r)) { inv.Bench.RequestUnbench(m_DragBenched, x, y, r); Sfx.Ui(Sfx.Bank?.Pickup, 0.8f, Sfx.Group.Items); }
-            else m_FullUntil = Time.time + 1.5f;
+            if (inv.Backpack.FindSpot(m_Ui.DragShape, out var x, out var y, out var r)) { inv.Bench.RequestUnbench(m_Ui.DragBenched, x, y, r); Sfx.Ui(Sfx.Bank?.Pickup, 0.8f, Sfx.Group.Items); }
+            else m_Ui.FullUntil = Time.time + 1.5f;
         }
 
-        void HighlightBench(Vector2Int target, bool ok)
+        internal void HighlightBench(Vector2Int target, bool ok)
         {
-            if (m_BenchHighlights == null) return;
-            foreach (var cc in ItemCatalog.RotatedCells(m_DragShape, m_DragRot))
+            if (BenchHighlightPool == null) return;
+            foreach (var cc in ItemCatalog.RotatedCells(m_Ui.DragShape, m_Ui.DragRot))
             {
-                var h = m_BenchHighlights.Next();
-                h.rectTransform.anchoredPosition = new Vector2((target.x + cc.x) * Cell + 1, -((target.y + cc.y) * Cell + 1));
+                var h = BenchHighlightPool.Next();
+                h.rectTransform.anchoredPosition = new Vector2((target.x + cc.x) * InventoryUI.Cell + 1, -((target.y + cc.y) * InventoryUI.Cell + 1));
                 h.color = ok ? UiPalette.MarkGreen.A(0.45f) : UiPalette.Stamp.A(0.4f);
             }
         }
 
-        void DrawBench(PlayerController me, PlayerInventory inv)
+        internal void DrawBench(PlayerController me, PlayerInventory inv)
         {
             bool open = BenchOpen(me);
-            if (BenchPanel == null) return;
-            if (BenchPanel.activeSelf != open) BenchPanel.SetActive(open);
+            if (m_Ui.BenchPanel == null) return;
+            if (m_Ui.BenchPanel.activeSelf != open) m_Ui.BenchPanel.SetActive(open);
             var gm = GameManager.Instance;
             if (!open && gm != null) m_CombineSeen = gm.LastCombine; // (what came of a press while it was shut is old news)
             if (!open || m_BenchItems == null) return;
             var bench = gm.Bench;
-            bool dragging = m_Source != DragSource.None;
-            foreach (var c in BenchCells) Ui.Alpha(c, dragging ? 0.16f : 0.08f);
+            bool dragging = m_Ui.Source != InventoryUI.DragSource.None;
+            foreach (var c in m_Ui.BenchCells) Ui.Alpha(c, dragging ? 0.16f : 0.08f);
             m_BenchItems.Begin();
-            m_BenchIcons.Begin();
+            BenchIconPool.Begin();
             for (int i = 0; i < bench.Items.Count; i++)
             {
                 var e = bench.Items[i];
-                if (m_Source == DragSource.Bench && e.Equals(m_DragBenched)) continue;
-                AddShape(m_BenchItems, m_BenchIcons, new Vector2Int(e.X, e.Y), e.Shape, e.Color, e.Rot, 1f);
+                if (m_Ui.Source == InventoryUI.DragSource.Bench && e.Equals(m_Ui.DragBenched)) continue;
+                InventoryUI.AddShape(m_BenchItems, BenchIconPool, new Vector2Int(e.X, e.Y), e.Shape, e.Color, e.Rot, 1f);
             }
             m_BenchItems.End();
-            m_BenchIcons.End();
+            BenchIconPool.End();
 
             // what the last press of «combine» did, for a moment: made / nothing came of it / one thing broke
             if (gm.LastCombine != m_CombineSeen)
@@ -177,37 +172,37 @@ namespace Stealth.UI
             if (Time.time < m_FeedbackUntil)
             {
                 label = m_Feedback;
-                if (m_FeedbackShape >= 0) picture = IconOf(m_FeedbackShape);
+                if (m_FeedbackShape >= 0) picture = InventoryUI.IconOf(m_FeedbackShape);
             }
             else if (known >= 0)
             {
                 byte result = gm.Book.Get(known).Result;
                 label = Loc.T(ItemCatalog.NameKey(result));
-                picture = IconOf(result);
+                picture = InventoryUI.IconOf(result);
             }
             else label = Loc.T("bench.unknown");
-            if (ResultIcon != null)
+            if (m_Ui.ResultIcon != null)
             {
-                Ui.Show(ResultIcon, picture != null);
-                if (picture != null && ResultIcon.sprite != picture) { ResultIcon.sprite = picture; ResultIcon.preserveAspect = true; }
+                Ui.Show(m_Ui.ResultIcon, picture != null);
+                if (picture != null && m_Ui.ResultIcon.sprite != picture) { m_Ui.ResultIcon.sprite = picture; m_Ui.ResultIcon.preserveAspect = true; }
             }
-            SetIfChanged(ResultLabel, label);
+            InventoryUI.SetIfChanged(m_Ui.ResultLabel, label);
             bool can = BenchRules.CanCombine(bench.Items.Count);
-            bool over = !dragging && me.CursorMode && MouseTarget(me, out _) == Target.Combine;
-            if (CombineBackground != null)
-                CombineBackground.color = !can ? UiPalette.PaperShade : over ? UiPalette.MarkOrange : UiPalette.NoteOrange;
-            if (InfoTip != null)
+            bool over = !dragging && me.CursorMode && m_Ui.MouseTarget(me, out _) == InventoryUI.Target.Combine;
+            if (m_Ui.CombineBackground != null)
+                m_Ui.CombineBackground.color = !can ? UiPalette.PaperShade : over ? UiPalette.MarkOrange : UiPalette.NoteOrange;
+            if (m_Ui.InfoTip != null)
             {
-                bool tip = !dragging && me.CursorMode && MouseTarget(me, out _) == Target.Info;
-                if (InfoTip.activeSelf != tip) InfoTip.SetActive(tip);
+                bool tip = !dragging && me.CursorMode && m_Ui.MouseTarget(me, out _) == InventoryUI.Target.Info;
+                if (m_Ui.InfoTip.activeSelf != tip) m_Ui.InfoTip.SetActive(tip);
             }
         }
 
         static string ItemName(int shape) => ItemCatalog.ShortName(shape);
 
-        void HideBench()
+        internal void HideBench()
         {
-            if (BenchPanel != null && BenchPanel.activeSelf) BenchPanel.SetActive(false);
+            if (m_Ui.BenchPanel != null && m_Ui.BenchPanel.activeSelf) m_Ui.BenchPanel.SetActive(false);
         }
 
         /// <summary>
@@ -215,14 +210,14 @@ namespace Stealth.UI
         /// a «?» until the team has made it this run — on a yellow sticker in the bottom right place, so it is not taken for one
         /// of the things; all of them as big as fits the sheet as it lies, turned or not (<see cref="BlueprintLayout"/>).
         /// </summary>
-        static void DrawBlueprint(UiPool<Image> icons, Vector2Int origin, int recipe, Vector2Int turned, float alpha)
+        internal static void DrawBlueprint(UiPool<Image> icons, Vector2Int origin, int recipe, Vector2Int turned, float alpha)
         {
             var gm = GameManager.Instance;
             var book = gm != null ? gm.Book : CraftBook.Current;
             var r = book.Get(recipe);
             if (r == null) return;
             const float gap = 3f, inset = 5f, sticker = 3f;
-            float w = turned.x * Cell - 2f * inset, h = turned.y * Cell - 2f * inset;
+            float w = turned.x * InventoryUI.Cell - 2f * inset, h = turned.y * InventoryUI.Cell - 2f * inset;
             int n = r.Ingredients.Length + 1;
             var (columns, rows, size) = BlueprintLayout.Fit(n, w - 2f * sticker, h - 2f * sticker, gap + sticker, 26f);
             float x0 = (w - columns * size - (columns - 1) * gap) / 2f, y0 = (h - rows * size - (rows - 1) * gap) / 2f;
@@ -230,9 +225,9 @@ namespace Stealth.UI
             {
                 bool result = i == n - 1;
                 bool known = result && gm != null && BenchRules.IsKnown(gm.KnownRecipes, recipe);
-                var sprite = !result ? IconOf(r.Ingredients[i]) : known ? IconOf(r.Result) : s_Question;
+                var sprite = !result ? InventoryUI.IconOf(r.Ingredients[i]) : known ? InventoryUI.IconOf(r.Result) : s_Question;
                 var place = BlueprintLayout.Place(i, n, columns, rows);
-                var at = new Vector2(origin.x * Cell + inset + x0 + place.x * (size + gap), -(origin.y * Cell + inset + y0 + place.y * (size + gap)));
+                var at = new Vector2(origin.x * InventoryUI.Cell + inset + x0 + place.x * (size + gap), -(origin.y * InventoryUI.Cell + inset + y0 + place.y * (size + gap)));
                 if (result) Picture(icons, s_Sticker, at - new Vector2(sticker, -sticker), size + 2f * sticker, ItemCatalog.RarityColor(r.Result).A(alpha), Image.Type.Sliced); // the colour of what it makes
                 if (sprite != null) Picture(icons, sprite, at, size, new Color(1f, 1f, 1f, alpha), Image.Type.Simple);
             }
