@@ -46,12 +46,12 @@ namespace Stealth.Game
             bool sameHouse = Phase == RunPhase.Playing && left.Phase == RunPhase.Playing && ActiveLevel.Layout != null && ActiveLevel.Layout.Seed == left.House;
             if (sameHouse)
             {
-                player.PlaceServer(left.Position + Vector3.up * 0.05f, left.Yaw);
+                player.Placement.PlaceServer(left.Position + Vector3.up * 0.05f, left.Yaw);
                 return;
             }
             var host = PlayerController.Local;
             if (host == null || host == player || host.SeatIndex >= 0 || host.InHatch) return; // the usual spawn is right there
-            player.PlaceServer(BesideHost(host), host.transform.eulerAngles.y);
+            player.Placement.PlaceServer(BesideHost(host), host.transform.eulerAngles.y);
         }
 
         /// <summary>A free spot next to the host (a step to a side that has no wall), or behind them.</summary>

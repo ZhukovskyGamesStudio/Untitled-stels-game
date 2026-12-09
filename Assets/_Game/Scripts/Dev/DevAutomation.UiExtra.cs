@@ -28,7 +28,7 @@ namespace Stealth.Game
             inv.GiveServer(1, 3);
             inv.GiveServer(0, 2);
             var hatch = ActiveLevel.Layout.HatchPosition;
-            Me.TeleportOwner(hatch + new Vector3(0f, 0.05f, -2.6f), Quaternion.LookRotation(Vector3.forward));
+            Me.Placement.TeleportOwner(hatch + new Vector3(0f, 0.05f, -2.6f), Quaternion.LookRotation(Vector3.forward));
             Me.Motor.SetPitch(-8f);
             yield return new WaitForSeconds(0.5f);
             int before = inv.Items.Count;
@@ -64,7 +64,7 @@ namespace Stealth.Game
             spot.y = gp.y + 0.05f;
             // Look 50 degrees to the left of the robot so the arc is clearly off-centre.
             var toRobot = Flat(gp - spot);
-            Me.TeleportOwner(spot, Quaternion.AngleAxis(-50f, Vector3.up) * Quaternion.LookRotation(toRobot));
+            Me.Placement.TeleportOwner(spot, Quaternion.AngleAxis(-50f, Vector3.up) * Quaternion.LookRotation(toRobot));
             Me.Motor.SetPitch(0f);
             var aw = guard.GetComponent<Detector>();
             float t = Time.time;
@@ -83,11 +83,11 @@ namespace Stealth.Game
         IEnumerator NoiseMeterShots()
         {
             var c = ActiveLevel.Layout.HatchPosition + new Vector3(-3f, 0.05f, -3f);
-            Me.TeleportOwner(c, Quaternion.LookRotation(Vector3.forward));
+            Me.Placement.TeleportOwner(c, Quaternion.LookRotation(Vector3.forward));
             Drive(Vector2.up, crouch: true);
             yield return new WaitForSeconds(1.3f);
             yield return Shot("noise_crouch");
-            Me.TeleportOwner(c, Quaternion.LookRotation(Vector3.forward));
+            Me.Placement.TeleportOwner(c, Quaternion.LookRotation(Vector3.forward));
             Drive(Vector2.up, sprint: true);
             yield return new WaitForSeconds(0.8f);
             yield return Shot("noise_sprint");
@@ -103,7 +103,7 @@ namespace Stealth.Game
             yield return Shot("quota_gain");
             // Walk away from the hatch, facing away: the marker must sit on the screen edge.
             var hatch = ActiveLevel.Layout.HatchPosition;
-            Me.TeleportOwner(hatch + new Vector3(3.5f, 0.05f, 3.5f), Quaternion.LookRotation(new Vector3(1, 0, 0.3f)));
+            Me.Placement.TeleportOwner(hatch + new Vector3(3.5f, 0.05f, 3.5f), Quaternion.LookRotation(new Vector3(1, 0, 0.3f)));
             Me.Motor.SetPitch(0);
             yield return new WaitForSeconds(0.4f);
             yield return Shot("hatch_marker_edge");
@@ -117,7 +117,7 @@ namespace Stealth.Game
             var hatch = ActiveLevel.Layout.HatchPosition;
             if (Me.IsServer)
             {
-                Me.TeleportOwner(hatch + new Vector3(-2f, 0.05f, 0f), Quaternion.LookRotation(Vector3.right));
+                Me.Placement.TeleportOwner(hatch + new Vector3(-2f, 0.05f, 0f), Quaternion.LookRotation(Vector3.right));
                 yield return new WaitForSeconds(5f);
                 Me.HitServer(Me.transform.position + Vector3.right);
                 yield return new WaitForSeconds(1.7f); // after the invulnerability window
@@ -127,13 +127,13 @@ namespace Stealth.Game
             }
             else
             {
-                Me.TeleportOwner(hatch + new Vector3(3f, 0.05f, 0f), Quaternion.LookRotation(Vector3.left));
+                Me.Placement.TeleportOwner(hatch + new Vector3(3f, 0.05f, 0f), Quaternion.LookRotation(Vector3.left));
                 Me.Motor.SetPitch(5f);
                 yield return new WaitForSeconds(3f);
                 yield return Shot("teammate_name");
                 // Go to a neighbouring room so a wall is between us.
                 var other = ActiveLevel.Layout.PatrolPoints.OrderBy(p => Vector3.Distance(p, hatch)).Skip(1).First();
-                Me.TeleportOwner(other + new Vector3(0, 0.05f, 0), Quaternion.LookRotation(Flat(hatch - other)));
+                Me.Placement.TeleportOwner(other + new Vector3(0, 0.05f, 0), Quaternion.LookRotation(Flat(hatch - other)));
                 yield return new WaitForSeconds(5f);
                 var host = PlayerController.All.FirstOrDefault(p => p != Me);
                 Log($"teammate: {host?.Nick} downed={host?.Downed}");

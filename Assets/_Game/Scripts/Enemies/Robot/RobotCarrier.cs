@@ -65,7 +65,7 @@ namespace Stealth.Enemies
                         m_HaulUntil = now + m_Robot.Traits.LiftTime;
                         break;
                     case HaulStep.Carry:
-                        if (!body.PickUpServer(m_Robot)) { EndHaul(); return false; }
+                        if (!body.Captivity.PickUpServer(m_Robot)) { EndHaul(); return false; }
                         m_HaulTo = HaulPlace(body);
                         m_Robot.MoveTo(m_HaulTo, m_Robot.Traits.CarrySpeed);
                         break;
@@ -74,7 +74,7 @@ namespace Stealth.Enemies
                         m_HaulUntil = now + m_Robot.Traits.LiftTime * 0.6f;
                         break;
                     case HaulStep.None:
-                        if (HaulState == HaulStep.Put && held) body.ImprisonServer(HaulRules.PlaceOf(m_Robot.Kind), m_HaulTo);
+                        if (HaulState == HaulStep.Put && held) body.Captivity.ImprisonServer(HaulRules.PlaceOf(m_Robot.Kind), m_HaulTo);
                         EndHaul();
                         return false;
                 }
@@ -102,7 +102,7 @@ namespace Stealth.Enemies
         internal void DropHauledServer()
         {
             if (HaulState == HaulStep.None) return;
-            if (Hauled != null && Hauled.Captive == CaptiveKind.Carried && Hauled.CaptorId == m_Robot.NetId) Hauled.DropServer();
+            if (Hauled != null && Hauled.Captive == CaptiveKind.Carried && Hauled.CaptorId == m_Robot.NetId) Hauled.Captivity.DropServer();
             if (Hauled != null && Hauled.Fetcher == m_Robot) Hauled.Fetcher = null;
             Hauled = null;
             HaulState = HaulStep.None;

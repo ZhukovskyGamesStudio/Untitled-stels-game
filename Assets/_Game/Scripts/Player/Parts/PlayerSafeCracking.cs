@@ -31,7 +31,7 @@ namespace Stealth.Player
         readonly Dictionary<Items.SafeBox, Items.SafeLock> m_Dials = new();
 
         /// <summary>The dial of this safe as it was left, or a new one (its code from the safe's seed).</summary>
-        internal Items.SafeLock DialOf(Items.SafeBox safe)
+        Items.SafeLock DialOf(Items.SafeBox safe)
         {
             if (m_Dials.TryGetValue(safe, out var dial)) return dial;
             var stale = new List<Items.SafeBox>();
@@ -42,6 +42,23 @@ namespace Stealth.Player
             dial.SetDial(new System.Random(safe.Seed ^ Time.frameCount).Next(settings.DialSize));
             m_Dials[safe] = dial;
             return dial;
+        }
+
+        /// <summary>Test hook: start cracking this safe as if E was pressed next to it.</summary>
+        public void StartCrackForTest(Items.SafeBox safe)
+        {
+            if (safe == null) { StopCracking(); return; }
+            m_Player.Cracking = DialOf(safe);
+            m_Player.CrackingSafe = safe;
+            CrackStartFrame = Time.frameCount;
+        }
+
+        /// <summary>Other peers: the owner's dial (<see cref="DialPacked"/>).</summary>
+        public void ApplyDial(int packed)
+        {
+            m_Player.DialSafe = (packed >> 16) - 1;
+            m_Player.DialFound = (packed >> 14) & 3;
+            m_Player.DialTurn = (packed & 0x3FFF) / 16383f;
         }
 
         /// <summary>Every peer: the dial this player turns shows where it stands, the right hand on its knob.</summary>
@@ -125,11 +142,43 @@ namespace Stealth.Player
                 m_Player.VaultPanels.PublishConsole(); // (the knob turns on the panel for everyone)
             }
             bool tryNow = Time.frameCount != CrackStartFrame && mouse != null && mouse.leftButton.wasPressedThisFrame;
-            if (tryNow) m_Player.TryDial();
+            if (tryNow) TryDial();
+        }
+
+        /// <summary>Owner: try the number under the pointer (LMB; also a test hook).</summary>
+        public void TryDial()
+        {
+            var safe = m_Player.CrackingSafe;
+            var host = safe != null ? safe.transform : m_Player.CrackingConsole != null ? m_Player.CrackingConsole.transform : null;
+            if (m_Player.Cracking == null || host == null) return;
+            m_Player.LastTry = m_Player.Cracking.Try();
+            m_Player.LastTryTime = Time.time;
+            switch (m_Player.LastTry)
+            {
+                case Items.SafeLock.Result.Wrong:
+                    // A loud clank: robots with ears may come.
+                    Audio.Sfx.At(Audio.Sfx.Bank?.Clank, host.position + Vector3.up, 1f, Audio.Sfx.Group.Items);
+                    m_Player.EmitNoise(Tuning.Items.Safes.WrongNoise);
+                    if (m_Player.CrackingConsole != null) m_Player.VaultPanels.PanelEventNow(VaultConsoleRules.Wrong);
+                    break;
+                case Items.SafeLock.Result.Digit:
+                    Audio.Sfx.At(Audio.Sfx.Bank?.Latch, host.position + Vector3.up, 0.9f, Audio.Sfx.Group.Items);
+                    if (m_Player.CrackingConsole != null) m_Player.VaultPanels.PanelEventNow(VaultConsoleRules.Found);
+                    break;
+                case Items.SafeLock.Result.Opened:
+                    Audio.Sfx.At(Audio.Sfx.Bank?.Unlock, host.position + Vector3.up, 1f, Audio.Sfx.Group.Items);
+                    if (safe != null)
+                    {
+                        m_Player.Link.SendUse(UseKind.Safe, safe.Index);
+                    }
+                    else m_Player.VaultPanels.SolveConsole(m_Player.CrackingConsole);
+                    StopCracking();
+                    break;
+            }
         }
 
         /// <summary>Owner: the dial (a safe's or a lock panel's) leaves the screen.</summary>
-        internal void StopCracking()
+        void StopCracking()
         {
             if (m_Player.CrackingConsole != null) m_Player.VaultPanels.ConsoleWire = 0;
             m_Player.DialSafe = -1;
@@ -143,7 +192,7 @@ namespace Stealth.Player
         {
             StopCracking();
             m_Player.VaultPanels.LeaveConsole();
-            m_Player.StopTerminal();
+            m_Player.Terminals.StopTerminal();
         }
     }
 }

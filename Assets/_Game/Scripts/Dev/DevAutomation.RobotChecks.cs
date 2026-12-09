@@ -33,7 +33,7 @@ namespace Stealth.Game
             // Wall / ceiling crawlers look into the room (their "up"), everybody else looks forward.
             var front = kind == RobotKind.Spider ? obj.transform.up : obj.transform.forward;
             var stand = new Vector3(p.x, LevelLayout.FloorY(LevelLayout.FloorOf(p.y)) + 0.05f, p.z) + Flat(front).normalized * 3.5f;
-            Me.TeleportOwner(stand, Quaternion.LookRotation(Flat(p - stand)));
+            Me.Placement.TeleportOwner(stand, Quaternion.LookRotation(Flat(p - stand)));
             yield return CustomDetectionSetup(kind, obj);
             DevFlags.FreezeRobots = false;
             float t0 = Time.time, aware = 0f, firstAware = -1f;
@@ -70,7 +70,7 @@ namespace Stealth.Game
             var aw = obj.GetComponent<Detector>();
             var p = obj.transform.position;
             var stand = new Vector3(p.x, LevelLayout.FloorY(LevelLayout.FloorOf(p.y)) + 0.05f, p.z) + Flat(obj.transform.right).normalized * 3.5f;
-            Me.TeleportOwner(stand, Quaternion.LookRotation(Flat(obj.transform.forward)));
+            Me.Placement.TeleportOwner(stand, Quaternion.LookRotation(Flat(obj.transform.forward)));
             DevFlags.FreezeRobots = false;
             float t0 = Time.time, max = 0f, maxSpeed = 0f, maxMotor = 0f;
             bool alwaysCrouched = true;
@@ -134,7 +134,7 @@ namespace Stealth.Game
             Release();
             bool jumped = !gm.AlarmActive;
             yield return new WaitForSeconds(0.3f);
-            Me.TeleportOwner(p + new Vector3(0, 0.05f, -1.6f), Quaternion.LookRotation(Vector3.forward));
+            Me.Placement.TeleportOwner(p + new Vector3(0, 0.05f, -1.6f), Quaternion.LookRotation(Vector3.forward));
             Drive(Vector2.up);
             yield return new WaitForSeconds(0.9f);
             Release();
@@ -151,7 +151,7 @@ namespace Stealth.Game
             if (Me.IsServer) inv.ClearServer();
             var p = obj.transform.position;
             var stand = new Vector3(p.x, 0.05f, p.z) + Flat(obj.transform.forward).normalized * 4f;
-            Me.TeleportOwner(stand, Quaternion.LookRotation(Flat(p - stand)));
+            Me.Placement.TeleportOwner(stand, Quaternion.LookRotation(Flat(p - stand)));
             DevFlags.FreezeRobots = false;
             float t0 = Time.time, max = 0f;
             while (Time.time - t0 < 3f) { max = Mathf.Max(max, aw.AwarenessOf(Me.ClientId)); yield return null; }
@@ -226,7 +226,7 @@ namespace Stealth.Game
             yield return Shot("guard_hacked");
             Log($"hack guard: prompt='{prompt}' hacked={guard.IsHacked}");
             // Next to the turret.
-            Me.TeleportOwner(hatch + new Vector3(2.5f, 0.05f, 1.6f), Quaternion.LookRotation(Vector3.forward));
+            Me.Placement.TeleportOwner(hatch + new Vector3(2.5f, 0.05f, 1.6f), Quaternion.LookRotation(Vector3.forward));
             yield return new WaitForSeconds(0.3f);
             DevFlags.AutoInteract = true;
             yield return new WaitForSeconds(2.8f);

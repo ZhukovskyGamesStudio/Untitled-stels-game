@@ -26,7 +26,16 @@ namespace Stealth.Player
 
         internal AilmentSettings AilmentTuning = new();
 
-        internal float Struggle, NettedAt;
+        internal float Struggle, m_NettedAt;
+
+        /// <summary>Client: the server's ailments of this player.</summary>
+        public void ApplyAilments(bool netted, double stunnedUntil, Muddle muddle, double muddledUntil)
+        {
+            m_Player.Netted = netted;
+            m_Player.StunnedUntil = stunnedUntil;
+            m_Player.Muddled = muddle;
+            m_Player.MuddledUntil = muddledUntil;
+        }
 
         /// <summary>
         /// Owner: what the ailments do to this frame's input — a muddled head turns the keys round, a net or a stun holds
@@ -64,10 +73,36 @@ namespace Stealth.Player
         /// <summary>Owner: share of the walking speed the ailments leave.</summary>
         internal float AilmentSpeed => AilmentRules.Speed(m_Player.InGoo, m_Player.Netted, m_Player.Stunned, AilmentTuning);
 
+        /// <summary>Server: a net lands on the player.</summary>
+        public void NetServer()
+        {
+            if (!m_Player.IsServer || m_Player.Downed || m_Player.Invulnerable) return;
+            m_Player.Netted = true;
+            m_NettedAt = Time.time;
+        }
+
+        /// <summary>Server: the owner tore out of the net.</summary>
+        public void OnStruggleRequest() => m_Player.Netted = false;
+
+        /// <summary>Server: stunned for so many seconds (a banshee's shriek).</summary>
+        public void StunServer(float seconds)
+        {
+            if (!m_Player.IsServer || m_Player.Downed || m_Player.Invulnerable) return;
+            m_Player.StunnedUntil = System.Math.Max(m_Player.StunnedUntil, Session.ServerTime + seconds);
+        }
+
+        /// <summary>Server: a muddled head for a while (which one — by the seeded number).</summary>
+        public void MuddleServer(int seed)
+        {
+            if (!m_Player.IsServer) return;
+            m_Player.Muddled = AilmentRules.Pick(seed);
+            m_Player.MuddledUntil = Session.ServerTime + AilmentTuning.MuddleTime;
+        }
+
         /// <summary>Server, every frame: a net falls off by itself in the end, and off a player who went down.</summary>
         internal void UpdateAilmentsServer()
         {
-            if (m_Player.Netted && (m_Player.Downed || Time.time - NettedAt >= AilmentTuning.NetTimeout)) m_Player.Netted = false;
+            if (m_Player.Netted && (m_Player.Downed || Time.time - m_NettedAt >= AilmentTuning.NetTimeout)) m_Player.Netted = false;
         }
 
         internal void ClearAilmentsServer()

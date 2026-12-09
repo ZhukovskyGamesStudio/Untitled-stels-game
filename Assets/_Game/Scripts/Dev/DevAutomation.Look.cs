@@ -50,7 +50,7 @@ namespace Stealth.Game
             foreach (var s in Items.Storage.All.ToList())
             {
                 if (s == null || s.Index < 0 || l.RoomAt(s.transform.position + Vector3.up * 0.3f) != room) continue;
-                Me.TeleportOwner(s.transform.position + s.transform.forward * 0.9f, Quaternion.LookRotation(-s.transform.forward));
+                Me.Placement.TeleportOwner(s.transform.position + s.transform.forward * 0.9f, Quaternion.LookRotation(-s.transform.forward));
                 yield return null;
                 for (int part = 0; part < s.PartCount; part++)
                     if (!s.IsOpen(part)) toggle?.Invoke(GameManager.Instance, new object[] { Me, s.Index, part });

@@ -570,7 +570,7 @@ namespace Stealth.UI
         void ShowTabletScreen(GameManager gm, PlayerController me)
         {
             if (TabletScreen == null || TabletMap == null) return;
-            bool held = me.HeldScreen(out var parent, out var box);
+            bool held = me.Hand.HeldScreen(out var parent, out var box);
             bool on = held && gm.Phase == RunPhase.Playing && gm.Exploration != null && !GameMenu.IsOpen;
             if (!on)
             {

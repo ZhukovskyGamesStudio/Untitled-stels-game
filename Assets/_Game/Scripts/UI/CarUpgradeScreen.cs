@@ -38,7 +38,7 @@ namespace Stealth.UI
                 var u = (CarUpgrade)i;
                 if (Cards[i] != null && Cards[i].Raise != null) Cards[i].Raise.onClick.AddListener(() => Raise(u));
             }
-            if (Close != null) Close.onClick.AddListener(() => PlayerController.Local?.CloseUpgrades());
+            if (Close != null) Close.onClick.AddListener(() => PlayerController.Local?.UpgradeBench.CloseUpgrades());
         }
 
         static void Raise(CarUpgrade u)

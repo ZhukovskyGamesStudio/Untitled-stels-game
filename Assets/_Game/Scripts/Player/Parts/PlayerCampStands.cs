@@ -25,7 +25,7 @@ namespace Stealth.Player
             m_Player = owner;
         }
 
-        internal bool CampOpenedNow;
+        bool m_CampOpenedNow;
 
         /// <summary>Owner: E at a stand — its sheet opens.</summary>
         internal void OpenCamp(CampStand stand) => m_Player.AtCamp = stand;
@@ -33,17 +33,36 @@ namespace Stealth.Player
         /// <summary>Owner, every frame: the sheet closes on E or Tab again, the menu, a fall, a seat, or walking away from the stand.</summary>
         internal void UpdateCamp(bool menu)
         {
-            if (m_Player.AtCamp == null) { CampOpenedNow = false; m_Player.AtCamp = null; return; }
+            if (m_Player.AtCamp == null) { m_CampOpenedNow = false; m_Player.AtCamp = null; return; }
             var gm = GameManager.Instance;
             bool shut = menu || m_Player.Downed || gm == null || !gm.InCamp || m_Player.SeatIndex >= 0
                         || !ServerReach.WithinFlat(m_Player.transform.position, m_Player.AtCamp.Point, m_Player.AtCamp.Reach + 0.6f);
             // (the press that opened it is not the press that shuts it)
             bool pressed = Controls.Pressed(GameAction.Interact);
-            if (CampOpenedNow && (pressed || Controls.Pressed(GameAction.Hands))) shut = true;
-            CampOpenedNow = true;
+            if (m_CampOpenedNow && (pressed || Controls.Pressed(GameAction.Hands))) shut = true;
+            m_CampOpenedNow = true;
             if (!shut) return;
-            m_Player.CloseCamp();
+            CloseCamp();
             if (pressed) m_Player.UseActions.UseWaitRelease = true; // (the press that shut it does not open it again)
+        }
+
+        /// <summary>Owner: the sheet's own close button, or the stand is gone.</summary>
+        public void CloseCamp()
+        {
+            m_Player.AtCamp = null;
+            m_CampOpenedNow = false;
+        }
+
+        /// <summary>The pick of <paramref name="building"/>'s kind this player has (a class at the HR tent, a start item at the storehouse).</summary>
+        public int PickOf(CampBuilding building) => building == CampBuilding.Hr ? m_Player.LoadoutClass : building == CampBuilding.Storehouse ? m_Player.LoadoutItem : MetaRules.NoPick;
+
+        /// <summary>Owner: pick <paramref name="pick"/> at the open stand (<see cref="MetaRules.NoPick"/>, or the one picked again: take nothing).</summary>
+        public void RequestCampPick(CampBuilding building, int pick)
+        {
+            if (pick == PickOf(building)) pick = MetaRules.NoPick;
+            int cls = building == CampBuilding.Hr ? pick : m_Player.LoadoutClass;
+            int item = building == CampBuilding.Storehouse ? pick : m_Player.LoadoutItem;
+            m_Player.Link.SendLoadout((byte)MetaRules.PackPick(cls), (byte)MetaRules.PackPick(item), false);
         }
     }
 }

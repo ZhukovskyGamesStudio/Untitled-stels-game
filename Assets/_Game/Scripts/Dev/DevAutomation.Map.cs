@@ -65,7 +65,7 @@ namespace Stealth.Game
             {
                 var centre = layout.Rooms[c].Center;
                 var dir = Flat(centre - prev);
-                Me.TeleportOwner(centre + Vector3.up * 0.05f, Quaternion.LookRotation(dir.sqrMagnitude > 0.01f ? dir : Vector3.forward));
+                Me.Placement.TeleportOwner(centre + Vector3.up * 0.05f, Quaternion.LookRotation(dir.sqrMagnitude > 0.01f ? dir : Vector3.forward));
                 prev = centre;
                 yield return new WaitForSeconds(0.5f);
             }
@@ -82,7 +82,7 @@ namespace Stealth.Game
                 var view = ViewPoint(robot.transform.position, 5f);
                 LookAtFrom(view, robot.Position);
                 yield return new WaitForSeconds(0.4f);
-                Me.Callout(true);
+                Me.Callouts.Callout(true);
                 yield return new WaitForSeconds(0.5f);
                 Log($"marked: {robot.DisplayName} marked={robot.IsMarked}");
                 if (!robot.IsMarked) Log("FAIL: the robot is not marked");
@@ -107,11 +107,11 @@ namespace Stealth.Game
             var lobby = layout.Lobby.Center;
             LookAtFrom(new Pose(lobby + new Vector3(-3f, 0.05f, -3f), Quaternion.LookRotation(new Vector3(1f, 0f, 1f))), lobby + new Vector3(2f, 0f, 2f));
             yield return new WaitForSeconds(0.6f); // the callout cooldown
-            Me.Callout(false);
+            Me.Callouts.Callout(false);
             yield return new WaitForSeconds(0.4f);
             Log($"pings: {gm.Pings.Active.Count}");
             yield return Shot("5_ping");
-            Me.TeleportOwner(lobby + new Vector3(3f, 0.05f, -3f), Quaternion.LookRotation(Vector3.back)); // the ping behind the back
+            Me.Placement.TeleportOwner(lobby + new Vector3(3f, 0.05f, -3f), Quaternion.LookRotation(Vector3.back)); // the ping behind the back
             yield return new WaitForSeconds(0.3f);
             yield return Shot("6_ping_off_screen");
 

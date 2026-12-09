@@ -25,7 +25,7 @@ namespace Stealth.Game
 
             // 1. A guard hits the player: down with 1 HP, the robot loses interest, the player gets up.
             {
-                Me.TeleportOwner(at + new Vector3(0, 0.05f, 0), Quaternion.LookRotation(Vector3.forward));
+                Me.Placement.TeleportOwner(at + new Vector3(0, 0.05f, 0), Quaternion.LookRotation(Vector3.forward));
                 var guard = gm.SpawnRobotServer(RobotKind.Guard, at + new Vector3(0, 0, 2.5f), Quaternion.LookRotation(Vector3.back)).GetComponent<RobotController>();
                 int voices = AudioDirector.Instance != null ? AudioDirector.Instance.VoiceLines : 0;
                 yield return new WaitForSeconds(4f); // the level-start grace is over
@@ -69,7 +69,7 @@ namespace Stealth.Game
                 yield return new WaitForSeconds(0.3f);
 
                 sweeper = gm.SpawnRobotServer(RobotKind.Sweeper, at + new Vector3(0, 0, 2.5f), Quaternion.identity).GetComponent<RobotController>();
-                Me.TeleportOwner(table.transform.position + new Vector3(0.6f, 0.8f, 0f), Quaternion.LookRotation(Vector3.right));
+                Me.Placement.TeleportOwner(table.transform.position + new Vector3(0.6f, 0.8f, 0f), Quaternion.LookRotation(Vector3.right));
                 yield return new WaitForSeconds(0.8f);
                 DevFlags.FreezeRobots = false;
                 t0 = Time.time;
@@ -89,7 +89,7 @@ namespace Stealth.Game
             {
                 DevFlags.HoldRobots = true;
                 var thumper = gm.SpawnRobotServer(RobotKind.Thumper, at + new Vector3(0, 0, 4.5f), Quaternion.LookRotation(Vector3.back)).GetComponent<RobotController>();
-                Me.TeleportOwner(at + new Vector3(-1f, 0.05f, 0f), Quaternion.LookRotation(Vector3.right));
+                Me.Placement.TeleportOwner(at + new Vector3(-1f, 0.05f, 0f), Quaternion.LookRotation(Vector3.right));
                 yield return new WaitForSeconds(0.5f);
                 thumper.Brain?.Reset(Time.time);
                 DevFlags.FreezeRobots = false;

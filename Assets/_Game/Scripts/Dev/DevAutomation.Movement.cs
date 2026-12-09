@@ -64,7 +64,7 @@ namespace Stealth.Game
                 step.transform.position = basePos + new Vector3(i * 0.5f, h / 2f, 0);
                 step.transform.localScale = new Vector3(0.5f, h, 1.4f);
             }
-            Me.TeleportOwner(basePos + new Vector3(0, 1.05f, 0), Quaternion.LookRotation(Vector3.right));
+            Me.Placement.TeleportOwner(basePos + new Vector3(0, 1.05f, 0), Quaternion.LookRotation(Vector3.right));
             Release();
             yield return new WaitForSeconds(0.5f);
             int snaps0 = Me.Motor.SnapCount, airFrames = 0, frames = 0;
@@ -88,7 +88,7 @@ namespace Stealth.Game
 
         IEnumerator StaminaCheck()
         {
-            Me.TeleportOwner(Level.ActiveLevel.Layout.HatchPosition + new Vector3(0, 0.05f, -2.5f), Quaternion.LookRotation(Vector3.right));
+            Me.Placement.TeleportOwner(Level.ActiveLevel.Layout.HatchPosition + new Vector3(0, 0.05f, -2.5f), Quaternion.LookRotation(Vector3.right));
             Me.Motor.Stamina.Refill();
             yield return new WaitForSeconds(0.3f);
             float t = Time.time;
@@ -123,7 +123,7 @@ namespace Stealth.Game
         IEnumerator KnockbackCheck()
         {
             var c = Level.ActiveLevel.Layout.HatchPosition + new Vector3(0, 0.05f, 2f);
-            Me.TeleportOwner(c, Quaternion.LookRotation(Vector3.forward));
+            Me.Placement.TeleportOwner(c, Quaternion.LookRotation(Vector3.forward));
             Release();
             yield return new WaitForSeconds(0.5f);
             if (!Me.IsServer) yield break;

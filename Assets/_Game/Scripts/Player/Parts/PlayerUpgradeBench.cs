@@ -22,7 +22,7 @@ namespace Stealth.Player
             m_Player = owner;
         }
 
-        internal bool UpgradesOpenedNow;
+        bool m_UpgradesOpenedNow;
 
         /// <summary>Owner: the bench's screen opens (its upgrades are asked of the server).</summary>
         internal void OpenUpgrades() => m_Player.AtUpgrades = true;
@@ -30,16 +30,23 @@ namespace Stealth.Player
         /// <summary>Owner, every frame: the screen closes when it should.</summary>
         internal void UpdateUpgrades(bool menu)
         {
-            if (!m_Player.AtUpgrades) { UpgradesOpenedNow = false; return; }
+            if (!m_Player.AtUpgrades) { m_UpgradesOpenedNow = false; return; }
             var gm = GameManager.Instance;
             bool shut = menu || m_Player.Downed || gm == null || !gm.AtUpgradeBench(m_Player.transform.position) || m_Player.SeatIndex >= 0;
             // (the press that opened it is not the press that shuts it)
             bool pressed = Controls.Pressed(GameAction.Interact);
-            if (UpgradesOpenedNow && (pressed || Controls.Pressed(GameAction.Hands))) shut = true;
-            UpgradesOpenedNow = true;
+            if (m_UpgradesOpenedNow && (pressed || Controls.Pressed(GameAction.Hands))) shut = true;
+            m_UpgradesOpenedNow = true;
             if (!shut) return;
-            m_Player.CloseUpgrades();
+            CloseUpgrades();
             if (pressed) m_Player.UseActions.UseWaitRelease = true; // (the press that shut it does not open it again)
+        }
+
+        /// <summary>Owner: the screen's own close button, or the bench is gone.</summary>
+        public void CloseUpgrades()
+        {
+            m_Player.AtUpgrades = false;
+            m_UpgradesOpenedNow = false;
         }
     }
 }

@@ -33,6 +33,16 @@ namespace Stealth.Player
 
         internal HumanLook CurrentLook;
 
+        /// <summary>Every peer but the owner: the owner's person from the wire.</summary>
+        public void ApplyLook(string saved)
+        {
+            var look = HumanLookRules.Load(saved);
+            if (look.Equals(m_Player.Look)) return;
+            m_Player.Look = look;
+            DressOutfit(); // (another template person: UpdateRig swaps the rig and dresses the new one)
+            if (Rig != null) Rig.ApplyLook(ShownLook);
+        }
+
         /// <summary>The look's hairstyle on the rig (after every outfit dressing: an outfit names its own hair).</summary>
         void DressHair()
         {
@@ -46,7 +56,7 @@ namespace Stealth.Player
         internal Color Clothes => PlayerLooks.ClothesColor(m_Wardrobe != null ? m_Wardrobe.ItemIn("top") : HumanLookRules.WornIn(m_Player.Look, 0, VisualStyles.OutfitFor(m_Player.Person)));
 
         /// <summary>The look's outfit and hairstyle on the rig; boots carried go on again after it.</summary>
-        internal void DressOutfit()
+        void DressOutfit()
         {
             if (m_Wardrobe == null || Rig == null) return;
             m_Wardrobe.Dress(Outfit, VisualStyles.Wardrobe);
@@ -60,7 +70,7 @@ namespace Stealth.Player
         /// stand in the floor, a shorter one float — so the owner's is of the model's own height; everyone else sees the
         /// height the player chose.
         /// </summary>
-        internal HumanLook ShownLook
+        HumanLook ShownLook
         {
             get
             {
@@ -68,6 +78,23 @@ namespace Stealth.Player
                 if (m_Player.IsOwner) look = HumanLookRules.Set(look, HumanLookRules.Height, 0f);
                 return look;
             }
+        }
+
+        /// <summary>
+        /// Owner, the start screen: come as the previous / next of the saved characters (<see cref="HumanRoster"/>; the choice is
+        /// saved — the next game starts with it). The figure changes at once; the wire takes the new look. False: fewer than two.
+        /// </summary>
+        public bool StepOwnCharacter(int by)
+        {
+            if (!m_Player.IsOwner) return false;
+            var roster = HumanLookPrefs.LoadRoster();
+            if (roster.Count < 2) return false;
+            roster.Step(by);
+            HumanLookPrefs.Save(roster);
+            m_Player.Look = roster.CurrentLook;
+            DressOutfit();
+            if (Rig != null) Rig.ApplyLook(ShownLook);
+            return true;
         }
 
         /// <summary>Owner: the person from the profile (on spawning; the editor is in the main menu, before any game).</summary>

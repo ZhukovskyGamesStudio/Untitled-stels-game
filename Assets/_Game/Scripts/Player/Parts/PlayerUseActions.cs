@@ -45,7 +45,7 @@ namespace Stealth.Player
             {
                 m_WasSeated = seated;
                 // getting out beside the car
-                if (!seated && car != null) m_Player.TeleportOwner(car.ExitPoint(m_LastSeat), m_Player.transform.rotation);
+                if (!seated && car != null) m_Player.Placement.TeleportOwner(car.ExitPoint(m_LastSeat), m_Player.transform.rotation);
                 if (seated)
                 {
                     // sitting down: eyes on the road
@@ -155,6 +155,19 @@ namespace Stealth.Player
             if (m_Player.UseTarget.Kind == UseKind.Workbench) { m_Player.UpgradeBench.OpenUpgrades(); return; }   // the car upgrade bench: its screen here, the upgrades asked of the server
             if (m_Player.UseTarget is CampStand stand) { m_Player.CampStands.OpenCamp(stand); return; }        // a camp's stand: its sheet here, the pick asked of the server
             m_Player.Link.SendUse(m_Player.UseTarget.Kind, m_Player.UseTarget.Index);
+        }
+
+        /// <summary>Server: the med table raised this player's health.</summary>
+        public void HealServer(int hp)
+        {
+            m_Player.Health.Heal(hp);
+            m_Player.PublishHealth();
+        }
+
+        /// <summary>Owner: hide in the hatch or climb out (also a test hook).</summary>
+        public void SetHatch(bool hide)
+        {
+            m_Player.Link.SendHatch(hide);
         }
 
         /// <summary>Owner: look right at a drawer or a locker door and press E to open or close it (the server decides).</summary>

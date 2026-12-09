@@ -22,7 +22,7 @@ namespace Stealth.Game
             var l = ActiveLevel.Layout;
             var inv = Me.GetComponent<PlayerInventory>();
             yield return new WaitForSeconds(1f);
-            Me.SetHatch(false);
+            Me.UseActions.SetHatch(false);
             yield return new WaitForSeconds(0.5f);
             Log($"house: {HouseKinds.Title(l.Seed, l.Kind)} ({l.Location}), POI {(l.PointOfInterest >= 0 ? l.Props[l.PointOfInterest].Kind.ToString() : "none")}, crates {l.Crates.Count}, key doors {l.KeyDoors.Count}, hidden room {l.HiddenRoom}");
 
@@ -36,7 +36,7 @@ namespace Stealth.Game
                 yield return Shot("01_point_of_interest");
                 if (p.Kind == PropKind.MedTable)
                 {
-                    Me.TeleportOwner(Front(p, 1.2f), Quaternion.identity);
+                    Me.Placement.TeleportOwner(Front(p, 1.2f), Quaternion.identity);
                     yield return new WaitForSeconds(0.3f);
                     gm.UseServer(Me, UseKind.MedTable, l.PointOfInterest);
                     Log($"med table: hp {Me.Hp}");
@@ -45,7 +45,7 @@ namespace Stealth.Game
                 {
                     // the car upgrade bench: the engine's first level for its recipe
                     foreach (byte shape in gm.UpgradeBook.Recipe(Vehicles.CarUpgrade.Engine, 1)) inv.GiveServer(shape, 0);
-                    Me.TeleportOwner(Front(p, 1.2f), Quaternion.identity);
+                    Me.Placement.TeleportOwner(Front(p, 1.2f), Quaternion.identity);
                     yield return new WaitForSeconds(0.3f);
                     gm.CarUpgradeServer(Me, Vehicles.CarUpgrade.Engine);
                     Log($"upgrade bench: engine level {gm.Upgrades.Level(Vehicles.CarUpgrade.Engine)}, backpack {string.Join(",", inv.Items.Select(e => ItemCatalog.Shapes[e.Shape].Id))}");
@@ -58,7 +58,7 @@ namespace Stealth.Game
             {
                 int c = l.Crates[0];
                 var p = l.Props[c];
-                Me.TeleportOwner(Front(p, 1.0f), Quaternion.LookRotation(-(Quaternion.Euler(0f, p.RotationY, 0f) * Vector3.forward)));
+                Me.Placement.TeleportOwner(Front(p, 1.0f), Quaternion.LookRotation(-(Quaternion.Euler(0f, p.RotationY, 0f) * Vector3.forward)));
                 yield return new WaitForSeconds(0.3f);
                 int before = WorldItem.All.Count;
                 gm.UseServer(Me, UseKind.Crate, c);
@@ -85,7 +85,7 @@ namespace Stealth.Game
                     yield return Shot("04_key");
                 }
                 inv.GiveServer(ItemCatalog.Key, 4);
-                Me.TeleportOwner(pose.position + pose.rotation * Vector3.forward * 1.2f + Vector3.up * 0.05f, Quaternion.LookRotation(-(pose.rotation * Vector3.forward)));
+                Me.Placement.TeleportOwner(pose.position + pose.rotation * Vector3.forward * 1.2f + Vector3.up * 0.05f, Quaternion.LookRotation(-(pose.rotation * Vector3.forward)));
                 yield return new WaitForSeconds(0.4f);
                 gm.UseServer(Me, UseKind.KeyDoor, k.Door);
                 yield return new WaitForSeconds(0.5f);
@@ -106,7 +106,7 @@ namespace Stealth.Game
                 yield return new WaitForSeconds(0.4f);
                 yield return Shot("05_illusion_wall_outside");
                 // walk through it
-                Me.TeleportOwner(new Vector3(mid.x - into.x * 1.0f, y, mid.y - into.y * 1.0f), Quaternion.LookRotation(new Vector3(into.x, 0f, into.y)));
+                Me.Placement.TeleportOwner(new Vector3(mid.x - into.x * 1.0f, y, mid.y - into.y * 1.0f), Quaternion.LookRotation(new Vector3(into.x, 0f, into.y)));
                 DevFlags.Autopilot = new PlayerInputState { Move = Vector2.up };
                 yield return new WaitForSeconds(1.2f);
                 DevFlags.Autopilot = null;
@@ -121,7 +121,7 @@ namespace Stealth.Game
             Log($"stun: {Detector.All.Count(d => d.IsHacked)} of {Detector.All.Count} robots and cameras out, stun cubes left {inv.Items.Count(e => e.Shape == ItemCatalog.Stun)}");
 
             // the legs of a walking player (seen from the side)
-            Me.TeleportOwner(l.HatchPosition + new Vector3(2.5f, 0.05f, 0f), Quaternion.LookRotation(Vector3.forward));
+            Me.Placement.TeleportOwner(l.HatchPosition + new Vector3(2.5f, 0.05f, 0f), Quaternion.LookRotation(Vector3.forward));
             DevFlags.Autopilot = new PlayerInputState { Move = Vector2.up };
             yield return new WaitForSeconds(0.6f);
             DevFlags.Autopilot = null;

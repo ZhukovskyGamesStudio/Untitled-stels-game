@@ -74,7 +74,7 @@ namespace Stealth.Game
                             d = Mathf.Min(len, d + speed * Mathf.Min(dt, 0.05f));
                             var pos = Vector3.Lerp(from, to, d / Mathf.Max(len, 1e-4f));
                             var look = Flat(to - from);
-                            Me.TeleportOwner(pos, Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look : Vector3.forward));
+                            Me.Placement.TeleportOwner(pos, Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look : Vector3.forward));
                             profile.Sample();
                             spent += dt;
                             yield return null;

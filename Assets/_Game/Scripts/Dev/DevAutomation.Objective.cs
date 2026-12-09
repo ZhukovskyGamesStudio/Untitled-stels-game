@@ -82,7 +82,7 @@ namespace Stealth.Game
                         while (Me.Cracking != null)
                         {
                             Me.Cracking.SetDial(Me.Cracking.CodeAt(Me.Cracking.Found));
-                            Me.TryDial();
+                            Me.SafeCracking.TryDial();
                             yield return new WaitForSeconds(0.2f);
                         }
                         break;
@@ -135,7 +135,7 @@ namespace Stealth.Game
             else Log("no robot carries the key: it lies at " + l.CageKeySpot);
             key = WorldItem.All.FirstOrDefault(i => i.Shape == ItemCatalog.CageKey);
             if (key == null) { Log("FAIL: the key is nowhere"); yield break; }
-            Me.TeleportOwner(key.transform.position + Vector3.right * 0.8f, Quaternion.identity);
+            Me.Placement.TeleportOwner(key.transform.position + Vector3.right * 0.8f, Quaternion.identity);
             yield return new WaitForSeconds(0.3f);
             var inv = Me.GetComponent<PlayerInventory>();
             bool placed = false;

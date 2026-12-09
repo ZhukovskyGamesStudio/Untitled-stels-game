@@ -95,7 +95,7 @@ namespace Stealth.Game
             DevFlags.FreezeRobots = true;
             var robotPos = at + Vector3.forward * 5f;
             var robot = gm.SpawnRobotServer(RobotKind.Listener, robotPos, Quaternion.LookRotation(Vector3.forward)).GetComponent<RobotController>();
-            Me.TeleportOwner(at + Vector3.up * 0.05f, Quaternion.LookRotation(Vector3.right));
+            Me.Placement.TeleportOwner(at + Vector3.up * 0.05f, Quaternion.LookRotation(Vector3.right));
             Drive(Vector2.zero, crouch: crouch);
             yield return new WaitForSeconds(0.8f);
             robot.Brain?.Reset(Time.time); // forget the teleport landing

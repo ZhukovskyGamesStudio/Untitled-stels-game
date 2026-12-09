@@ -150,7 +150,7 @@ namespace Stealth.Game
             var profile = new PerfProfile();
             for (int i = 0; i < views.Length; i++)
             {
-                Me.TeleportOwner(views[i].position, views[i].rotation);
+                Me.Placement.TeleportOwner(views[i].position, views[i].rotation);
                 Me.Motor.SetPitch(0);
                 yield return new WaitForSeconds(0.5f);
                 int frames = 0;
@@ -163,7 +163,7 @@ namespace Stealth.Game
                 Log($"perf view {i}: {fps:0} fps; {profile.Summary()}");
             }
             // playing: walking and turning through the house with the robots about
-            Me.TeleportOwner(views[0].position, views[0].rotation);
+            Me.Placement.TeleportOwner(views[0].position, views[0].rotation);
             yield return new WaitForSeconds(0.5f);
             profile.Begin();
             float tw = Time.realtimeSinceStartup;
@@ -195,7 +195,7 @@ namespace Stealth.Game
                 for (int k = 0; k < 8; k++)
                 {
                     var pose = new Pose(room.Center + Vector3.up * 0.05f, Quaternion.Euler(0f, k * 45f, 0f));
-                    Me.TeleportOwner(pose.position, pose.rotation);
+                    Me.Placement.TeleportOwner(pose.position, pose.rotation);
                     Me.Motor.SetPitch(0);
                     yield return new WaitForSeconds(0.3f);
                     int frames = 0;
@@ -211,7 +211,7 @@ namespace Stealth.Game
             sweep.Sort((x, y) => y.ms.CompareTo(x.ms));
             for (int i = 0; i < sweep.Count; i++) if (i < 12 || i >= sweep.Count - 4 || i == sweep.Count / 2) Log($"perf sweep #{i + 1} of {sweep.Count}: {sweep[i].line}");
             // the worst view: what its frame goes to, then one thing off at a time
-            Me.TeleportOwner(worstPose.position, worstPose.rotation);
+            Me.Placement.TeleportOwner(worstPose.position, worstPose.rotation);
             Me.Motor.SetPitch(0);
             yield return new WaitForSeconds(0.5f);
             using (var worstProfile = new PerfProfile())
@@ -343,7 +343,7 @@ namespace Stealth.Game
                 LookAtFrom(new Pose(from - across * 1.2f, Quaternion.LookRotation(across)), d.Position + Vector3.up * 1.4f);
                 yield return new WaitForSeconds(0.6f);
                 yield return Shot("high_vent");
-                Me.TeleportOwner(from, Quaternion.LookRotation(across));
+                Me.Placement.TeleportOwner(from, Quaternion.LookRotation(across));
                 Me.Motor.SetPitch(10f);
                 yield return new WaitForSeconds(0.3f);
                 float t0 = Time.time, top = 0f;
@@ -391,7 +391,7 @@ namespace Stealth.Game
                 yield return new WaitForSeconds(1.6f);
                 Release();
                 bool standingPassed = Vector3.Dot(Me.transform.position - d.Position, across) > 0.3f;
-                Me.TeleportOwner(from, Quaternion.LookRotation(across));
+                Me.Placement.TeleportOwner(from, Quaternion.LookRotation(across));
                 Drive(Vector2.up, crouch: true);
                 yield return new WaitForSeconds(0.5f);
                 yield return Shot("crawling");

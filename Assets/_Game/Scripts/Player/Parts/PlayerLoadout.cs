@@ -27,20 +27,65 @@ namespace Stealth.Player
 
         internal static GadgetSettings Gear => Tuning.Items.Gadgets;
 
+        /// <summary>Owner: the look is picked — into the camp (the start screen closes, the figure walks).</summary>
+        public void FinishChoosing()
+        {
+            if (m_Player.Choosing) m_Player.Link.SendLoadout((byte)MetaRules.PackPick(m_Player.LoadoutClass), (byte)MetaRules.PackPick(m_Player.LoadoutItem), true);
+        }
+
+        /// <summary>
+        /// Server: a loadout request — <paramref name="done"/>: the look is picked, into the camp; a class or a start item
+        /// different from the one held: picked at its stand in the camp, if the server allows it there
+        /// (<see cref="GameManager.CampPickAllowed"/>: in reach, the building's level has it open).
+        /// </summary>
+        public void OnLoadoutRequest(byte cls, byte item, bool done)
+        {
+            var gm = GameManager.Instance;
+            if (done && m_Player.Choosing)
+            {
+                m_Player.Choosing = false;
+                GameManager.StandUpServer(m_Player); // up from the seat by the campfire
+            }
+            if (gm == null) return;
+            int c = MetaRules.UnpackPick(cls), i = MetaRules.UnpackPick(item);
+            if (c != m_Player.LoadoutClass && gm.CampPickAllowed(m_Player, CampBuilding.Hr, c)) m_Player.LoadoutClass = c;
+            if (i != m_Player.LoadoutItem && gm.CampPickAllowed(m_Player, CampBuilding.Storehouse, i)) m_Player.LoadoutItem = i;
+        }
+
+        /// <summary>Server: a player new to the camp picks their look first (<see cref="GameManager"/> places them).</summary>
+        public void BeginChoosingServer() => m_Player.Choosing = true;
+
+        /// <summary>Server: the picked class's tool and start item into the backpack (the tool in the hand when it is free); nothing picked — nothing.</summary>
+        public void GiveLoadoutServer()
+        {
+            var inv = m_Player.Inventory;
+            if (inv == null) return;
+            if (m_Player.LoadoutClass >= 0 && m_Player.LoadoutClass < ItemCatalog.ClassTools.Length)
+            {
+                byte tool = ItemCatalog.ClassTools[m_Player.LoadoutClass];
+                if (!inv.GiveToHandServer(tool, ItemCatalog.FreshColor(tool, 0))) inv.GiveServer(tool, ItemCatalog.FreshColor(tool, 0));
+            }
+            if (m_Player.LoadoutItem >= 0 && m_Player.LoadoutItem < ItemCatalog.StartItems.Length)
+            {
+                byte extra = ItemCatalog.StartItems[m_Player.LoadoutItem];
+                inv.GiveServer(extra, ItemCatalog.FreshColor(extra, 0));
+            }
+        }
+
         /// <summary>Server, the hand key on a medkit (heals to full, used up), a bandage (heals a little) or the instant coffee (drunk: faster for a while).</summary>
         internal bool UseConsumableServer(PlayerInventory inv, InventoryEntry e)
         {
             if (e.Shape == ItemCatalog.Medkit)
             {
                 if (m_Player.Hp >= HealthState.MaxHp || !inv.TakeHeldServer(ItemCatalog.Medkit)) return true;
-                m_Player.HealServer(HealthState.MaxHp - m_Player.Hp);
+                m_Player.UseActions.HealServer(HealthState.MaxHp - m_Player.Hp);
                 GameManager.Instance?.SoundServer(Audio.GameSound.Heal, m_Player.Hands);
                 return true;
             }
             if (e.Shape == ItemCatalog.Bandage)
             {
                 if (m_Player.Hp >= HealthState.MaxHp || !inv.TakeHeldServer(ItemCatalog.Bandage)) return true;
-                m_Player.HealServer(Mathf.Min(Gear.BandageHp, HealthState.MaxHp - m_Player.Hp));
+                m_Player.UseActions.HealServer(Mathf.Min(Gear.BandageHp, HealthState.MaxHp - m_Player.Hp));
                 GameManager.Instance?.SoundServer(Audio.GameSound.Bandage, m_Player.Hands);
                 return true;
             }
@@ -70,6 +115,15 @@ namespace Stealth.Player
             m_LandedAt = Time.time;
             m_Player.Motor.AddTrauma(hurt ? 0.6f : 0.3f);
             if (hurt) m_Player.Link.SendFallHurt();
+        }
+
+        /// <summary>Server: the owner fell from too high (movement is the owner's: its word is taken).</summary>
+        public void OnFallHurtRequest()
+        {
+            var inv = m_Player.Inventory;
+            if (inv != null && inv.Backpack.Carries(ItemCatalog.Boots)) return;
+            GameManager.Instance?.NoteFallServer(m_Player);
+            m_Player.HitServer(m_Player.transform.position + Vector3.down, DownCause.Self);
         }
 
         internal bool ChoosingView;

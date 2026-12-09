@@ -77,7 +77,7 @@ namespace Stealth.Game
             }
             bool fog = RenderSettings.fog;
             RenderSettings.fog = false;
-            Me.TeleportOwner(sewer.transform.TransformPoint(new Vector3(plan.End * 0.6f, 30f, 0f)), Quaternion.LookRotation(Vector3.right));
+            Me.Placement.TeleportOwner(sewer.transform.TransformPoint(new Vector3(plan.End * 0.6f, 30f, 0f)), Quaternion.LookRotation(Vector3.right));
             Me.Motor.SetPitch(89f);
             yield return new WaitForSeconds(0.5f);
             RenderSettings.fog = false;
@@ -86,7 +86,7 @@ namespace Stealth.Game
             Log($"hall: ways {gm.RouteOptions.Count}, bars {string.Join(",", sewer.Branches.Select(b => b.Grate != null && b.Grate.activeSelf ? "x" : "o"))}");
 
             // the bed: in with E, out with E (a real key press, as a player does it)
-            Me.TeleportOwner(car.ExitPoint(2), car.transform.rotation);
+            Me.Placement.TeleportOwner(car.ExitPoint(2), car.transform.rotation);
             yield return new WaitForSeconds(0.3f);
             gm.UseServer(Me, UseKind.CarSeat, 2);
             yield return new WaitForSeconds(0.5f);
@@ -118,14 +118,14 @@ namespace Stealth.Game
             inv.GiveServer(1, 3);
             int before = gm.Collected;
             var hopper = car.GetComponentInChildren<CarHopper>().transform.position;
-            Me.TeleportOwner(new Vector3(hopper.x, car.transform.position.y + 0.05f, hopper.z) + car.transform.forward * 1.6f, Quaternion.LookRotation(-car.transform.forward));
+            Me.Placement.TeleportOwner(new Vector3(hopper.x, car.transform.position.y + 0.05f, hopper.z) + car.transform.forward * 1.6f, Quaternion.LookRotation(-car.transform.forward));
             yield return new WaitForSeconds(0.3f);
             gm.UseServer(Me, UseKind.CarHopper, 0);
             Log($"hopper: fuel {before} -> {gm.Collected}, backpack {inv.Items.Count}");
             // a thing onto the bed (dropped over it) and one taken back
             inv.GiveServer(2, 1);
             inv.GiveServer(5, 4);
-            Me.TeleportOwner(car.Bed.position - car.transform.forward * 1.2f + car.transform.right * 1.6f - Vector3.up * 0.8f, Quaternion.LookRotation(-car.transform.right));
+            Me.Placement.TeleportOwner(car.Bed.position - car.transform.forward * 1.2f + car.transform.right * 1.6f - Vector3.up * 0.8f, Quaternion.LookRotation(-car.transform.right));
             yield return new WaitForSeconds(0.3f);
             var bed = car.Bed.TransformPoint(new Vector3(0.2f, 0.3f, 1.0f));
             inv.DropServer(0, bed, 30f);
@@ -214,16 +214,16 @@ namespace Stealth.Game
             yield return Shot("07_in_entry_hatch");
 
             // the exit hatch: a thing in its stash, everyone down
-            Me.SetHatch(false);
+            Me.UseActions.SetHatch(false);
             yield return new WaitForSeconds(0.5f);
-            Me.TeleportOwner(l.ExitHatchPosition + new Vector3(1.2f, 0.05f, 0f), Quaternion.LookRotation(Vector3.left));
+            Me.Placement.TeleportOwner(l.ExitHatchPosition + new Vector3(1.2f, 0.05f, 0f), Quaternion.LookRotation(Vector3.left));
             yield return new WaitForSeconds(0.5f);
             Log($"exit hatch: {(l.ExitHatchPosition - l.HatchPosition).magnitude:0} m from the entry, near {Hatch.IndexNear(Me.transform.position)}");
             inv.GiveServer(3, 4);
             inv.Stash.StashAllServer();
             Log($"at the exit hatch: backpack {inv.Items.Count} (no stash there)");
             yield return Shot("08_exit_hatch");
-            Me.SetHatch(true);
+            Me.UseActions.SetHatch(true);
             tw = Time.time;
             while (gm.Phase == RunPhase.Playing && Time.time - tw < 15f) yield return null;
             yield return new WaitForSeconds(2f);

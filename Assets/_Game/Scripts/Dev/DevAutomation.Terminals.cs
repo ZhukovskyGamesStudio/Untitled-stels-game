@@ -26,14 +26,14 @@ namespace Stealth.Game
             foreach (var t in terminals)
             {
                 var front = t.Front + t.transform.forward * 0.4f + Vector3.up * 0.05f;
-                Me.TeleportOwner(front, Quaternion.LookRotation(-t.transform.forward));
+                Me.Placement.TeleportOwner(front, Quaternion.LookRotation(-t.transform.forward));
                 Me.Motor.SetPitch(20f);
                 yield return new WaitForSeconds(0.5f);
                 bool near = SecurityTerminal.Near(Me.transform.position, Me.Hands) == t;
                 Log($"{t.Kind}: in reach {near}, prompt '{UI.GameHUD.Instance.CurrentPrompt.Text}'");
                 yield return Shot($"{t.Kind}_desk");
                 DevFlags.AutoInteract = t.Kind == TerminalKind.Hacking;
-                Me.StartTerminal(t, waitRelease: false);
+                Me.Terminals.StartTerminal(t, waitRelease: false);
                 yield return new WaitForSeconds(0.5f);
                 var first = Me.TerminalView;
                 Log($"{t.Kind}: {t.Shown} monitor(s) lit, picked {(first != null ? first.DisplayName : "nothing")} ({Me.TerminalViewNumber}/{Me.TerminalViewCount}), camera at {Me.Camera.transform.position}");
@@ -48,7 +48,7 @@ namespace Stealth.Game
                     yield return Shot($"{t.Kind}_view_hacked");
                 }
                 DevFlags.AutoInteract = false;
-                Me.StopTerminal();
+                Me.Terminals.StopTerminal();
                 yield return new WaitForSeconds(0.3f);
             }
 
@@ -77,10 +77,10 @@ namespace Stealth.Game
                 .OrderByDescending(w => w.Length).First();
             var mid = inner.At(inner.Length * 0.25f);
             var wall = new Vector3(mid.x, LevelLayout.FloorY(0) + 0.05f, mid.y);
-            Me.TeleportOwner(wall, Quaternion.identity);
+            Me.Placement.TeleportOwner(wall, Quaternion.identity);
             yield return new WaitForSeconds(0.3f);
             var stuckAt = Me.transform.position;
-            Me.RequestUnstuck();
+            Me.Placement.RequestUnstuck();
             yield return new WaitForSeconds(0.3f);
             var freed = Me.transform.position;
             bool clear = !Physics.CheckCapsule(freed + Vector3.up * 0.45f, freed + Vector3.up * 1.4f, 0.33f, Physics.DefaultRaycastLayers & ~(1 << 2), QueryTriggerInteraction.Ignore)

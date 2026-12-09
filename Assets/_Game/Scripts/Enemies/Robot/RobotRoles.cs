@@ -63,7 +63,7 @@ namespace Stealth.Enemies
             switch (kind)
             {
                 case AttackKind.Net:
-                    if (lands && player != null && !player.Netted) player.NetServer();
+                    if (lands && player != null && !player.Netted) player.Ailments.NetServer();
                     m_Robot.Pulse(RobotController.PulseNet);
                     m_Robot.Brain.Spend(ChargeSpotServer(), Time.time); // (a drone's one net: off to recharge)
                     return;
@@ -76,7 +76,7 @@ namespace Stealth.Enemies
                     return;
                 case AttackKind.Shriek:
                     foreach (var p in PlayerController.All)
-                        if (RoleRules.Reaches(m_Robot.transform.position, p.transform.position, m_Robot.Traits.RoleRadius)) p.StunServer(m_Robot.Traits.RoleDuration);
+                        if (RoleRules.Reaches(m_Robot.transform.position, p.transform.position, m_Robot.Traits.RoleRadius)) p.Ailments.StunServer(m_Robot.Traits.RoleDuration);
                     m_Robot.Pulse(RobotController.PulseShriek);
                     return;
                 case AttackKind.Sedate:

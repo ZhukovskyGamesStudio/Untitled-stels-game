@@ -40,6 +40,9 @@ namespace Stealth.Player
         /// <summary>How far the pointer goes on a panel's face for a pixel of the mouse, metres.</summary>
         const float PointerRate = 0.0007f;
 
+        /// <summary>Other peers: the owner's panel face (<see cref="ConsolePacked"/>).</summary>
+        public void ApplyConsole(int packed) => ConsoleWire = packed;
+
         int ConsoleSeed(VaultConsole c) => VaultConsole.SeedOf(c.Index);
 
         static void ForgetGone<T>(Dictionary<VaultConsole, T> games)

@@ -54,6 +54,18 @@ namespace Stealth.Player
             }
         }
 
+        /// <summary>Seconds of E it takes to bring <paramref name="other"/> round.</summary>
+        public float FreeTimeOf(PlayerController other) =>
+            CaptiveRules.FreeTime(other != null ? other.Captive : CaptiveKind.None, m_Player.Interaction.ReviveTime, CaptiveTuning);
+
+        /// <summary>Client: where the server holds this player.</summary>
+        public void ApplyCaptivity(CaptiveKind kind, ulong captor, Vector3 spot)
+        {
+            m_Player.Captive = kind;
+            m_Player.CaptorId = captor;
+            m_Player.CaptiveSpot = spot;
+        }
+
         /// <summary>Every peer: the rig is dragged by the robot's hand while a robot has the body (<see cref="DragRules"/>).</summary>
         internal void DragRig()
         {
@@ -88,6 +100,49 @@ namespace Stealth.Player
             m_Player.transform.position = at;
             m_Player.Controller.enabled = true;
             return true;
+        }
+
+        /// <summary>Server: a robot takes the lying player by the ankle to drag away. False if they are not there to be lifted.</summary>
+        public bool PickUpServer(Detector captor)
+        {
+            if (!m_Player.IsServer || captor == null || !m_Player.KnockedOut || m_Player.Captive != CaptiveKind.None) return false;
+            m_Player.Captive = CaptiveKind.Carried;
+            m_Player.CaptorId = captor.NetId;
+            m_Player.Fetcher = null;
+            return true;
+        }
+
+        /// <summary>Server: the robot carrying them was stopped (hacked, stunned) — they lie where it dropped them.</summary>
+        public void DropServer()
+        {
+            if (!m_Player.IsServer || m_Player.Captive != CaptiveKind.Carried) return;
+            m_Player.Captive = CaptiveKind.None;
+            m_Player.CaptorId = 0;
+            m_Player.HeldSince = Time.time;
+            m_Player.DownedBy = DownCause.Self; // put down once: nobody comes for the body again, the team has its chance
+        }
+
+        /// <summary>Server: locked up in a place (the prison, a cocoon, the ward, a lair); the body is moved there.</summary>
+        public void ImprisonServer(CaptiveKind kind, Vector3 at)
+        {
+            if (!m_Player.IsServer || !m_Player.KnockedOut || kind is CaptiveKind.None or CaptiveKind.Carried) return;
+            m_Player.Captive = kind;
+            m_Player.CaptorId = 0;
+            m_Player.CaptiveSpot = at;
+            m_Player.HeldSince = Time.time;
+            m_Player.Fetcher = null;
+            GameManager.Instance?.RaiseDangerServer(DangerEvent.Capture);
+        }
+
+        /// <summary>Server: brought round (a teammate, or a lone player's own way back): free of whatever held them, on their feet.</summary>
+        public void FreeServer()
+        {
+            if (!m_Player.IsServer) return;
+            m_Player.Captive = CaptiveKind.None;
+            m_Player.CaptorId = 0;
+            m_Player.Fetcher = null;
+            m_Player.Health.Revive(Time.time);
+            m_Player.PublishHealth();
         }
 
         internal void ClearCaptivityServer()

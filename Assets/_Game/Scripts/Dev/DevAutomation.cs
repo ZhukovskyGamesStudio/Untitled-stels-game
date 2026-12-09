@@ -123,7 +123,7 @@ namespace Stealth.Game
             // a house starts with the team in its entry hatch: the checks start standing next to it (the car scenario climbs out itself)
             if (PlayerController.Local.InHatch && m_Name != "sewer" && m_Name != "features")
             {
-                PlayerController.Local.SetHatch(false);
+                PlayerController.Local.UseActions.SetHatch(false);
                 yield return new WaitForSeconds(0.4f);
             }
 
@@ -213,7 +213,7 @@ namespace Stealth.Game
         /// <summary>Teleports in front of a world point and pitches the camera to look right at it.</summary>
         void LookAtFrom(Pose pose, Vector3 target)
         {
-            Me.TeleportOwner(pose.position, pose.rotation);
+            Me.Placement.TeleportOwner(pose.position, pose.rotation);
             var head = pose.position + Vector3.up * 1.6f;
             var to = target - head;
             Me.Motor.SetPitch(-Mathf.Atan2(to.y, Flat(to).magnitude) * Mathf.Rad2Deg);
@@ -225,7 +225,7 @@ namespace Stealth.Game
         {
             var layout = ActiveLevel.Layout;
             var start = layout.HatchPosition + new Vector3(-3.5f, 0.05f, 1.6f);
-            Me.TeleportOwner(start, Quaternion.LookRotation(Vector3.right));
+            Me.Placement.TeleportOwner(start, Quaternion.LookRotation(Vector3.right));
             Release();
             yield return new WaitForSeconds(0.5f);
 
@@ -246,7 +246,7 @@ namespace Stealth.Game
             Log($"stop: slid {Vector3.Distance(Flat(p0), Flat(Me.transform.position)):0.000} m");
 
             // Sprint & crouch.
-            Me.TeleportOwner(start, Quaternion.LookRotation(Vector3.right));
+            Me.Placement.TeleportOwner(start, Quaternion.LookRotation(Vector3.right));
             Drive(Vector2.up, sprint: true);
             yield return new WaitForSeconds(0.6f);
             Log($"sprint: speed {Me.Motor.HorizontalSpeed:0.00}");
@@ -300,14 +300,14 @@ namespace Stealth.Game
                 var itemPos = item.transform.position;
                 var stand = itemPos + Flat(Me.transform.position - itemPos).normalized * 1.6f;
                 stand.y = itemPos.y < 0.5f ? itemPos.y + 0.05f : Mathf.Floor(itemPos.y / LevelMetrics.FloorHeight) * LevelMetrics.FloorHeight + 0.05f;
-                Me.TeleportOwner(stand, Quaternion.LookRotation(Flat(itemPos - stand)));
+                Me.Placement.TeleportOwner(stand, Quaternion.LookRotation(Flat(itemPos - stand)));
                 yield return new WaitForSeconds(1f);
                 yield return Shot("item");
                 if (inv.Backpack.FindSpot(item.Shape, out var x, out var y, out var rot)) inv.RequestPickup(item, x, y, rot);
                 yield return new WaitForSeconds(1f);
                 Log($"pickup: inventory={inv.Items.Count} value={inv.Backpack.TotalValue} itemStillInWorld={item != null && item.isActiveAndEnabled}");
 
-                Me.TeleportOwner(layout.HatchPosition + new Vector3(1.2f, 0.05f, 0), Quaternion.LookRotation(Vector3.left));
+                Me.Placement.TeleportOwner(layout.HatchPosition + new Vector3(1.2f, 0.05f, 0), Quaternion.LookRotation(Vector3.left));
                 yield return new WaitForSeconds(1f);
                 // Through the team stash and back (server-authoritative, replicated to everyone).
                 if (inv.Items.Count > 0)
@@ -338,7 +338,7 @@ namespace Stealth.Game
                 var gp = guard.transform.position;
                 var spot = gp + guard.transform.forward * 5f;
                 spot.y = gp.y + 0.05f;
-                Me.TeleportOwner(spot, Quaternion.LookRotation(Flat(gp - spot)));
+                Me.Placement.TeleportOwner(spot, Quaternion.LookRotation(Flat(gp - spot)));
                 DevFlags.HoldRobots = true; // noticing takes seconds now: keep it from walking off meanwhile
                 yield return new WaitForSeconds(0.6f);
                 yield return Shot("robot");
@@ -355,7 +355,7 @@ namespace Stealth.Game
             {
                 var c = cam.transform.position;
                 var spot = new Vector3(c.x, Mathf.Floor(c.y / LevelMetrics.FloorHeight) * LevelMetrics.FloorHeight + 0.05f, c.z) + cam.transform.forward * 5f;
-                Me.TeleportOwner(spot, Quaternion.LookRotation(Flat(c - spot)));
+                Me.Placement.TeleportOwner(spot, Quaternion.LookRotation(Flat(c - spot)));
                 float t0 = Time.time, max = 0f;
                 while (Time.time - t0 < 12f && cam.Alert != 2)
                 {
@@ -371,18 +371,18 @@ namespace Stealth.Game
             {
                 int hpBefore = Me.Hp;
                 var lp = laser.transform.position;
-                Me.TeleportOwner(lp - laser.transform.forward * 2.5f + Vector3.up * 0.05f, Quaternion.LookRotation(laser.transform.forward));
+                Me.Placement.TeleportOwner(lp - laser.transform.forward * 2.5f + Vector3.up * 0.05f, Quaternion.LookRotation(laser.transform.forward));
                 yield return new WaitForSeconds(0.8f);
                 yield return Shot("laser");
                 float until = Time.time + 5f;
                 while (Time.time < until && !laser.BeamsOn) yield return null;
-                Me.TeleportOwner(lp + Vector3.up * 0.05f, Quaternion.LookRotation(laser.transform.forward));
+                Me.Placement.TeleportOwner(lp + Vector3.up * 0.05f, Quaternion.LookRotation(laser.transform.forward));
                 yield return new WaitForSeconds(0.6f);
                 Log($"laser pattern={laser.Pattern}: hp {hpBefore} -> {Me.Hp}, downed={Me.Downed}");
             }
 
             var outside = new Vector3(-6f, 0.05f, layout.HatchPosition.z);
-            Me.TeleportOwner(outside, Quaternion.LookRotation(Vector3.right));
+            Me.Placement.TeleportOwner(outside, Quaternion.LookRotation(Vector3.right));
             yield return new WaitForSeconds(10f);
             Log($"gas: time={Me.Gas.Time:0.0} laughing={Me.Gas.Laughing}");
             yield return Shot("gas");
@@ -397,7 +397,7 @@ namespace Stealth.Game
             while (PlayerController.All.Count < 2 && Time.time - t0 < 20f) yield return null;
             if (Me.IsServer)
             {
-                Me.TeleportOwner(hatch + new Vector3(-1f, 0.05f, -2.5f), Quaternion.LookRotation(Vector3.right));
+                Me.Placement.TeleportOwner(hatch + new Vector3(-1f, 0.05f, -2.5f), Quaternion.LookRotation(Vector3.right));
                 yield return new WaitForSeconds(4f);
                 Drive(new Vector2(0, 0), look: new Vector2(0, -350f)); // look up 35 deg
                 yield return null;
@@ -410,7 +410,7 @@ namespace Stealth.Game
             }
             else
             {
-                Me.TeleportOwner(hatch + new Vector3(3.8f, 0.05f, 0f), Quaternion.LookRotation(Vector3.left));
+                Me.Placement.TeleportOwner(hatch + new Vector3(3.8f, 0.05f, 0f), Quaternion.LookRotation(Vector3.left));
                 Me.Motor.SetPitch(3f);
                 yield return new WaitForSeconds(4.6f);
                 yield return Shot("host_looking_up_walking");

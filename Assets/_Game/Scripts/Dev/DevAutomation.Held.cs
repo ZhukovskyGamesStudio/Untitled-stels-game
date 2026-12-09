@@ -21,7 +21,7 @@ namespace Stealth.Game
             var gm = GameManager.Instance;
             DevFlags.Peaceful = true;
             foreach (var d in Detector.All.ToArray()) Session.Despawn(d.gameObject);
-            Me.SetHatch(false);
+            Me.UseActions.SetHatch(false);
             yield return new WaitForSeconds(4f); // (the entry banner goes)
             var layout = ActiveLevel.Layout;
             var room = layout.Lobby.Center;

@@ -87,21 +87,21 @@ namespace Stealth.Net
             m_LookPitch.OnValueChanged += (_, _) => Pull();
             m_LookYaw.OnValueChanged += (_, _) => Pull();
             m_Pose.OnValueChanged += (_, _) => Pull();
-            m_Dial.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyDial(now); };
-            m_Console.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyConsole(now); };
+            m_Dial.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.SafeCracking.ApplyDial(now); };
+            m_Console.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.VaultPanels.ApplyConsole(now); };
             m_Name.OnValueChanged += (_, _) => Pull();
-            m_Look.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyLook(now.ToString()); };
-            m_Identity.OnValueChanged += (_, now) => m_Player.ApplyIdentity(now.ToString());
+            m_Look.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.BodyView.ApplyLook(now.ToString()); };
+            m_Identity.OnValueChanged += (_, now) => m_Player.Placement.ApplyIdentity(now.ToString());
             m_Gas.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyGas(now); };
             m_ViewOffset.OnValueChanged += (_, _) => PullView();
             m_ViewTurn.OnValueChanged += (_, _) => PullView();
             m_ViewFov.OnValueChanged += (_, _) => PullView();
             PullView();
             PushState();
-            if (!IsOwner) m_Player.ApplyIdentity(m_Identity.Value.ToString());
-            if (!IsOwner) m_Player.ApplyLook(m_Look.Value.ToString());
-            if (!IsOwner) m_Player.ApplyDial(m_Dial.Value);
-            if (!IsOwner) m_Player.ApplyConsole(m_Console.Value);
+            if (!IsOwner) m_Player.Placement.ApplyIdentity(m_Identity.Value.ToString());
+            if (!IsOwner) m_Player.BodyView.ApplyLook(m_Look.Value.ToString());
+            if (!IsOwner) m_Player.SafeCracking.ApplyDial(m_Dial.Value);
+            if (!IsOwner) m_Player.VaultPanels.ApplyConsole(m_Console.Value);
             Pull();
         }
 
@@ -181,8 +181,8 @@ namespace Stealth.Net
             {
                 m_Player.ApplyServerState(m_Hp.Value, m_Downed.Value, m_InHatch.Value, m_Hatch.Value, m_Flashlight.Value);
                 m_Player.ApplyGear(m_Coffee.Value, m_Loadout.Value, m_Ram.Value, m_GearFlags.Value);
-                m_Player.ApplyCaptivity((CaptiveKind)m_Captive.Value, m_Captor.Value, m_CaptiveSpot.Value);
-                m_Player.ApplyAilments(m_Netted.Value, m_StunUntil.Value, (Muddle)m_Muddle.Value, m_MuddleUntil.Value);
+                m_Player.Captivity.ApplyCaptivity((CaptiveKind)m_Captive.Value, m_Captor.Value, m_CaptiveSpot.Value);
+                m_Player.Ailments.ApplyAilments(m_Netted.Value, m_StunUntil.Value, (Muddle)m_Muddle.Value, m_MuddleUntil.Value);
             }
             if (!IsOwner) m_Player.ApplyOwnerState(m_Crouching.Value, m_LookPitch.Value, m_Name.Value.ToString(), (BodyPose)m_Pose.Value, m_LookYaw.Value);
         }
@@ -197,7 +197,7 @@ namespace Stealth.Net
         public void PlaceOwner(Vector3 position, float yaw) => PlaceRpc(position, yaw);
 
         [Rpc(SendTo.Owner)]
-        void PlaceRpc(Vector3 position, float yaw) => m_Player.PlaceFromServer(position, yaw);
+        void PlaceRpc(Vector3 position, float yaw) => m_Player.Placement.PlaceFromServer(position, yaw);
 
         public void SendNoise(Vector3 position, float radius) => NoiseRpc(position, radius);
         public void SendGasKnockout() => GasKnockoutRpc();
@@ -214,7 +214,7 @@ namespace Stealth.Net
         public void SendStruggle() => StruggleRpc();
 
         [Rpc(SendTo.Server)]
-        void StruggleRpc() => m_Player.OnStruggleRequest();
+        void StruggleRpc() => m_Player.Ailments.OnStruggleRequest();
         public void SendHack(Detector target) => HackRpc(target.GetComponent<NetworkObject>());
         public void SendRemoteHack(Detector target, int terminal) => RemoteHackRpc(target.GetComponent<NetworkObject>(), terminal);
 
@@ -231,20 +231,20 @@ namespace Stealth.Net
         public void SendLoadout(byte cls, byte item, bool ready) => LoadoutRpc(cls, item, ready);
 
         [Rpc(SendTo.Server)]
-        void FallHurtRpc() => m_Player.OnFallHurtRequest();
+        void FallHurtRpc() => m_Player.Loadout.OnFallHurtRequest();
 
         public void SendGear(GearAction action, Detector target, Vector3 point) =>
             GearRpc((byte)action, target != null ? target.GetComponent<NetworkObject>() : default, target != null, point);
 
         [Rpc(SendTo.Server)]
         void GearRpc(byte action, NetworkObjectReference target, bool hasTarget, Vector3 point) =>
-            m_Player.OnGearRequest((GearAction)action, hasTarget && target.TryGet(out var obj) ? obj.GetComponent<Detector>() : null, point);
+            m_Player.CraftedGear.OnGearRequest((GearAction)action, hasTarget && target.TryGet(out var obj) ? obj.GetComponent<Detector>() : null, point);
 
         [Rpc(SendTo.Server)]
-        void LoadoutRpc(byte cls, byte item, bool ready) => m_Player.OnLoadoutRequest(cls, item, ready);
+        void LoadoutRpc(byte cls, byte item, bool ready) => m_Player.Loadout.OnLoadoutRequest(cls, item, ready);
 
         [Rpc(SendTo.Server)]
-        void UseHandRpc() => m_Player.UseHandServer();
+        void UseHandRpc() => m_Player.Hand.UseHandServer();
         public void SendCheat(Cheat cheat, int arg) => CheatRpc((byte)cheat, arg);
         public void SendUse(Stealth.Level.UseKind kind, int index) => UseRpc((byte)kind, index);
         public void SendGadget() => GadgetRpc();
@@ -263,27 +263,27 @@ namespace Stealth.Net
 
         [Rpc(SendTo.Server)]
         void TerminalRpc(int terminal, NetworkObjectReference steered, bool hasSteered, float yaw) =>
-            m_Player.TerminalServer(terminal, hasSteered && steered.TryGet(out var obj) ? obj.GetComponent<Detector>() : null, yaw);
+            m_Player.Terminals.TerminalServer(terminal, hasSteered && steered.TryGet(out var obj) ? obj.GetComponent<Detector>() : null, yaw);
 
         [Rpc(SendTo.Server)]
         void CheatRpc(byte cheat, int arg) => m_Player.OnCheatRequest((Cheat)cheat, arg);
 
         [Rpc(SendTo.Server)]
-        void HatchRpc(bool hide) => m_Player.OnHatchRequest(hide);
+        void HatchRpc(bool hide) => m_Player.Callouts.OnHatchRequest(hide);
 
         public void SendMark(Detector target) => MarkRpc(target.GetComponent<NetworkObject>());
         public void SendMarkThing(Vector3 point) => MarkThingRpc(point);
 
         [Rpc(SendTo.Server)]
-        void MarkThingRpc(Vector3 point) => m_Player.OnMarkThingRequest(point);
+        void MarkThingRpc(Vector3 point) => m_Player.Terminals.OnMarkThingRequest(point);
 
         [Rpc(SendTo.Server)]
-        void PingRpc(Vector3 position) => m_Player.OnPingRequest(position);
+        void PingRpc(Vector3 position) => m_Player.Terminals.OnPingRequest(position);
 
         [Rpc(SendTo.Server)]
         void MarkRpc(NetworkObjectReference target)
         {
-            if (target.TryGet(out var obj)) m_Player.OnMarkRequest(obj.GetComponent<Detector>());
+            if (target.TryGet(out var obj)) m_Player.Terminals.OnMarkRequest(obj.GetComponent<Detector>());
         }
 
         [Rpc(SendTo.Server)]

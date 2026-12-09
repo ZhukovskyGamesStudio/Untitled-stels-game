@@ -366,7 +366,7 @@ namespace Stealth.Game
             bool carry = me != null && me.SeatIndex < 0 && me.transform.position.y < LevelLayout.Underground;
             m_Sewer.transform.position += delta;
             Physics.SyncTransforms();
-            if (carry) me.TeleportOwner(me.transform.position + delta, me.transform.rotation);
+            if (carry) me.Placement.TeleportOwner(me.transform.position + delta, me.transform.rotation);
         }
 
         (int seed, int depth) m_SewerFor;
@@ -892,7 +892,7 @@ namespace Stealth.Game
             {
                 // left lying in the house: back with the team, but whatever they carried stayed there
                 if (p.KnockedOut) p.GetComponent<PlayerInventory>()?.ClearServer();
-                p.LeaveHatchServer();
+                p.Callouts.LeaveHatchServer();
                 p.ResetForLevelServer();
             }
             SyncLocation();
@@ -1064,7 +1064,7 @@ namespace Stealth.Game
             GoAt = 0;
             LeaveAt = 0;
             Vehicles.Car.Active?.ClearSeatsServer();
-            foreach (var p in PlayerController.All) p.LeaveHatchServer();
+            foreach (var p in PlayerController.All) p.Callouts.LeaveHatchServer();
             int index = Mathf.Max(0, Level.Index);
             int seed = HouseKinds.SeedOf(kind, index, LevelRandom.Mix(m_RunSeed, Level.Seed, ++m_CheatHouses));
             if (seed == 0) return;

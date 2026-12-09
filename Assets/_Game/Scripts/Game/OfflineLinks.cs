@@ -17,30 +17,30 @@ namespace Stealth.Game
 
         static GameManager Game => GameManager.Instance;
 
-        public void SendTerminal(int terminal, Detector steered, float yaw) => m_P.TerminalServer(terminal, steered, yaw);
+        public void SendTerminal(int terminal, Detector steered, float yaw) => m_P.Terminals.TerminalServer(terminal, steered, yaw);
         public void SendUse(UseKind kind, int index) => Game?.UseServer(m_P, kind, index);
         public void SendGadget() => Game?.GadgetServer(m_P);
         public void SendBot(byte command) => Game?.BotCommandServer(m_P, command);
         public void SendCheat(Cheat cheat, int arg) => m_P.OnCheatRequest(cheat, arg);
         public void Teleport(Vector3 position, Quaternion rotation) { } // nothing to smooth: the transform is already there
-        public void PlaceOwner(Vector3 position, float yaw) => m_P.PlaceFromServer(position, yaw);
+        public void PlaceOwner(Vector3 position, float yaw) => m_P.Placement.PlaceFromServer(position, yaw);
         public void SendNoise(Vector3 position, float radius) => m_P.OnNoiseRequest(position, radius);
         public void SendGasKnockout() => m_P.OnGasKnockoutRequest();
         public void SendRevive(PlayerController target) => m_P.OnReviveRequest(target);
         public void SendGetUp() => m_P.OnGetUpRequest();
         public void SendBuilt(int seed) => m_P.OnBuiltReport(seed);
-        public void SendStruggle() => m_P.OnStruggleRequest();
+        public void SendStruggle() => m_P.Ailments.OnStruggleRequest();
         public void SendHack(Detector target) => m_P.OnHackRequest(target);
         public void SendRemoteHack(Detector target, int terminal) => Game?.RemoteHackServer(m_P, terminal, target);
-        public void SendPing(Vector3 position) => m_P.OnPingRequest(position);
-        public void SendMark(Detector target) => m_P.OnMarkRequest(target);
-        public void SendMarkThing(Vector3 point) => m_P.OnMarkThingRequest(point);
-        public void SendHatch(bool hide) => m_P.OnHatchRequest(hide);
-        public void SendUseHand() => m_P.UseHandServer();
+        public void SendPing(Vector3 position) => m_P.Terminals.OnPingRequest(position);
+        public void SendMark(Detector target) => m_P.Terminals.OnMarkRequest(target);
+        public void SendMarkThing(Vector3 point) => m_P.Terminals.OnMarkThingRequest(point);
+        public void SendHatch(bool hide) => m_P.Callouts.OnHatchRequest(hide);
+        public void SendUseHand() => m_P.Hand.UseHandServer();
         public void SendHitFeedback(Vector3 awayFromSource) => m_P.OnHitFeedback(awayFromSource);
-        public void SendFallHurt() => m_P.OnFallHurtRequest();
-        public void SendGear(GearAction action, Detector target, Vector3 point) => m_P.OnGearRequest(action, target, point);
-        public void SendLoadout(byte cls, byte item, bool ready) => m_P.OnLoadoutRequest(cls, item, ready);
+        public void SendFallHurt() => m_P.Loadout.OnFallHurtRequest();
+        public void SendGear(GearAction action, Detector target, Vector3 point) => m_P.CraftedGear.OnGearRequest(action, target, point);
+        public void SendLoadout(byte cls, byte item, bool ready) => m_P.Loadout.OnLoadoutRequest(cls, item, ready);
     }
 
     /// <summary>The backpack's requests on a peer that is its own server (<see cref="OfflinePlayerLink"/>).</summary>

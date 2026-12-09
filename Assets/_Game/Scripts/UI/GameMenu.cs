@@ -203,7 +203,7 @@ namespace Stealth.UI
                 Unstuck.onClick.AddListener(() =>
                 {
                     IsOpen = false;
-                    PlayerController.Local?.RequestUnstuck();
+                    PlayerController.Local?.Placement.RequestUnstuck();
                 });
             PauseSettings.onClick.AddListener(OpenSettings);
             Leave.onClick.AddListener(() =>
@@ -498,7 +498,7 @@ namespace Stealth.UI
                 else if (SettingsOpen) CloseSettings();
                 else if (LookOpen && !running) CloseLook();
                 // at a terminal, a safe or a vault console Esc leaves that first; the next one opens the menu
-                else if (running && !IsOpen && Stealth.Player.PlayerController.Local != null && Stealth.Player.PlayerController.Local.LeaveModeOnEscape()) { }
+                else if (running && !IsOpen && Stealth.Player.PlayerController.Local != null && Stealth.Player.PlayerController.Local.Terminals.LeaveModeOnEscape()) { }
                 else if (running) IsOpen = !IsOpen;
             }
             if (running && LookOpen) CloseLook();

@@ -85,7 +85,7 @@ namespace Stealth.Game
 
             // outside: the yard round the player opens on the map, not further
             var l = ActiveLevel.Layout;
-            Me.TeleportOwner(new Vector3(-3f, 0.05f, l.SizeZ / 2f), Quaternion.LookRotation(Vector3.right));
+            Me.Placement.TeleportOwner(new Vector3(-3f, 0.05f, l.SizeZ / 2f), Quaternion.LookRotation(Vector3.right));
             yield return new WaitForSeconds(1.5f);
             var map = gm.Exploration;
             var here = ExplorationMap.TileOf(Me.transform.position);
@@ -102,7 +102,7 @@ namespace Stealth.Game
         IEnumerator UiScenario()
         {
             var layout = ActiveLevel.Layout;
-            Me.TeleportOwner(layout.PlayerSpawns[0] + Vector3.up * 0.05f, Quaternion.LookRotation(Flat(layout.HatchPosition - layout.PlayerSpawns[0])));
+            Me.Placement.TeleportOwner(layout.PlayerSpawns[0] + Vector3.up * 0.05f, Quaternion.LookRotation(Flat(layout.HatchPosition - layout.PlayerSpawns[0])));
             Me.Motor.SetPitch(10f);
             yield return new WaitForSeconds(0.5f);
             yield return Shot("spawn");
@@ -121,7 +121,7 @@ namespace Stealth.Game
                 yield return new WaitForSeconds(0.5f);
             }
 
-            Me.TeleportOwner(layout.HatchPosition + new Vector3(1.3f, 0.05f, 0), Quaternion.LookRotation(Vector3.left));
+            Me.Placement.TeleportOwner(layout.HatchPosition + new Vector3(1.3f, 0.05f, 0), Quaternion.LookRotation(Vector3.left));
             Me.Motor.SetPitch(30f);
             yield return new WaitForSeconds(0.6f);
             Log($"at hatch prompt='{UI.GameHUD.Instance.CurrentPrompt.Text}'");

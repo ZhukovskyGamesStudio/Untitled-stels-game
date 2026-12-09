@@ -101,7 +101,7 @@ namespace Stealth.Game
         void GiveCampLoadoutsServer()
         {
             foreach (var p in PlayerController.All)
-                if (p.IsSpawned && !p.KnockedOut) p.GiveLoadoutServer();
+                if (p.IsSpawned && !p.KnockedOut) p.Loadout.GiveLoadoutServer();
         }
 
         /// <summary>Server, a cheat: <paramref name="building"/> straight to <paramref name="level"/> (its counter to that level's threshold).</summary>

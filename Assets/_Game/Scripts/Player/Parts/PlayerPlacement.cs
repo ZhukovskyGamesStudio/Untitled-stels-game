@@ -26,7 +26,28 @@ namespace Stealth.Player
 
         internal Vector3? ServerPlace;
 
-        internal float ServerPlaceYaw;
+        float m_ServerPlaceYaw;
+
+        /// <summary>Peers: the owner's identity arrived; the server gives a player who came back their things.</summary>
+        public void ApplyIdentity(string identity)
+        {
+            if (string.IsNullOrEmpty(identity) || identity == m_Player.Identity) return;
+            m_Player.Identity = identity;
+            if (m_Player.IsServer) GameManager.Instance?.PlayerJoinedServer(m_Player);
+        }
+
+        /// <summary>Server: tell the owner where to stand (a reconnect).</summary>
+        public void PlaceServer(Vector3 position, float yaw)
+        {
+            m_Player.Link.PlaceOwner(position, yaw);
+        }
+
+        /// <summary>Owner: the server's spot wins over the usual spawn, once the house or the sewer is built here.</summary>
+        public void PlaceFromServer(Vector3 position, float yaw)
+        {
+            ServerPlace = position;
+            m_ServerPlaceYaw = yaw;
+        }
 
         internal void PlaceOnLevelIfNeeded()
         {
@@ -37,7 +58,7 @@ namespace Stealth.Player
                 PlacedSewer = sewer;
                 if (ActiveLevel.Layout != null) m_Player.PlacedSeed = ActiveLevel.Layout.Seed;
                 m_Player.PlacedInHatch = m_Player.InHatch;
-                m_Player.TeleportOwner(place, Quaternion.Euler(0f, ServerPlaceYaw, 0f));
+                TeleportOwner(place, Quaternion.Euler(0f, m_ServerPlaceYaw, 0f));
                 m_Player.Motor.SetPitch(0f);
                 return;
             }
@@ -47,7 +68,7 @@ namespace Stealth.Player
                 // anywhere: the team goes down the exit hatch and up again by itself
                 PlacedSewer = sewer;
                 int slot = PlayerLooks.SlotOf(m_Player.ClientId);
-                m_Player.TeleportOwner(sewer.SpawnFor(slot), sewer.SpawnRotation(slot));
+                TeleportOwner(sewer.SpawnFor(slot), sewer.SpawnRotation(slot));
                 m_Player.Motor.SetPitch(0f);
                 m_Player.SafeCracking.LeaveAllModes();
                 return;
@@ -66,14 +87,48 @@ namespace Stealth.Player
             var spawn = layout.PlayerSpawns[(int)(m_Player.ClientId % (ulong)layout.PlayerSpawns.Count)];
             var toHatch = layout.HatchPosition - spawn;
             toHatch.y = 0;
-            m_Player.TeleportOwner(spawn + Vector3.up * 0.1f, Quaternion.LookRotation(toHatch.sqrMagnitude > 0.01f ? -toHatch : Vector3.forward));
+            TeleportOwner(spawn + Vector3.up * 0.1f, Quaternion.LookRotation(toHatch.sqrMagnitude > 0.01f ? -toHatch : Vector3.forward));
             m_Player.PlacedInHatch = false; // the team starts in the entry hatch: sit down into it again
             m_Player.Motor.SetPitch(15f);
             m_Player.Motor.Stamina.Refill();
             m_Player.Gas.Reset();
         }
 
-        internal float UnstuckAt = -100f;
+        float m_UnstuckAt = -100f;
+
+        /// <summary>Owner: "I'm stuck" — move to the nearest spot where you stand free (a cooldown keeps it from being an escape).</summary>
+        public void RequestUnstuck()
+        {
+            if (!m_Player.IsOwner || !m_Player.IsSpawned) return;
+            var gm = GameManager.Instance;
+            if (m_Player.Downed || m_Player.InHatch) return;
+            float wait = m_UnstuckAt + m_Player.Interaction.UnstuckCooldown - Time.time;
+            if (wait > 0f)
+            {
+                gm?.ShowBanner(Loc.F("unstuck.wait", Mathf.CeilToInt(wait)));
+                return;
+            }
+            var fallback = new List<Vector3>();
+            var sewer = SewerLocation.Active;
+            if (sewer != null && (!sewer.UnderHouse || m_Player.transform.position.y < LevelLayout.Underground)) // (up in the house: its own spots)
+                foreach (var s in sewer.Spawns) fallback.Add(s.position);
+            else if (ActiveLevel.Layout is { } layout)
+            {
+                int floor = LevelLayout.FloorOf(m_Player.transform.position.y);
+                foreach (var p in layout.PatrolPoints)
+                    if (LevelLayout.FloorOf(p.y) == floor) fallback.Add(p);
+                fallback.AddRange(layout.PlayerSpawns);
+            }
+            if (!Unstuck.FindSpot(m_Player.transform.position, m_Player.Controller.radius, m_Player.Controller.height, fallback, m_Player.transform, out var spot))
+            {
+                gm?.ShowBanner(Loc.T("unstuck.none"));
+                return;
+            }
+            m_UnstuckAt = Time.time;
+            m_Player.SafeCracking.LeaveAllModes();
+            TeleportOwner(spot, m_Player.transform.rotation);
+            Debug.Log($"[Player] Unstuck: moved to {spot}");
+        }
 
         float m_LastFeetY;
 
@@ -90,7 +145,7 @@ namespace Stealth.Player
             var grate = VentGrate.Under(feet, m_Player.Motor.IsCrouching, rising);
             if (grate == null) return;
             var at = grate.transform.position;
-            m_Player.TeleportOwner(new Vector3(feet.x, at.y + LevelMetrics.CeilingBoard + 0.03f, feet.z), m_Player.transform.rotation);
+            TeleportOwner(new Vector3(feet.x, at.y + LevelMetrics.CeilingBoard + 0.03f, feet.z), m_Player.transform.rotation);
             m_Player.Motor.ForceCrouch();
         }
 
@@ -193,5 +248,19 @@ namespace Stealth.Player
         float m_ClimbOutSince;
 
         internal ShaftLadder Ladder;
+
+        public void TeleportOwner(Vector3 position, Quaternion rotation)
+        {
+            m_Player.Controller.enabled = false;
+            m_Player.transform.SetPositionAndRotation(position, rotation);
+            m_Player.Controller.enabled = true;
+            Stealth.Level.PassableForPlayers.Refresh(m_Player.Controller); // (a body switched off and on has lost what it went through)
+            if (m_Player.Motor != null) m_Player.Motor.ResetMotion();
+            m_Player.Link.Teleport(position, rotation);
+            // A teleport is not running: motion and seismic sensors must not feel it (host side; remote jumps are filtered by speed).
+            m_Player.ServerLastPos = position;
+            m_Player.ServerSpeed = 0f;
+            m_Player.ServerVelocity = Vector3.zero;
+        }
     }
 }

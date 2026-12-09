@@ -86,7 +86,7 @@ namespace Stealth.UI
             ToHatch.onClick.AddListener(() =>
             {
                 var layout = ActiveLevel.Layout;
-                if (Me != null && layout != null) Me.TeleportOwner(layout.HatchPosition + new Vector3(1.5f, 0.05f, 0f), Me.transform.rotation);
+                if (Me != null && layout != null) Me.Placement.TeleportOwner(layout.HatchPosition + new Vector3(1.5f, 0.05f, 0f), Me.transform.rotation);
             });
             RevealMap.onClick.AddListener(() => GameManager.Instance?.Exploration?.RevealAll());
             for (int i = 0; i < Tabs.Length; i++)

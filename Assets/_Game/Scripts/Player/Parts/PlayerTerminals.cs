@@ -22,11 +22,20 @@ namespace Stealth.Player
             m_Player = owner;
         }
 
-        internal SecurityCamera Steered;
+        SecurityCamera m_Steered;
+
+        public void TerminalServer(int terminal, Detector steered, float yaw)
+        {
+            m_Player.AtTerminal = terminal;
+            var camera = terminal >= 0 ? steered as SecurityCamera : null;
+            if (m_Steered != null && m_Steered != camera) m_Steered.ReleaseServer(this);
+            m_Steered = camera;
+            if (camera != null) camera.SteerServer(this, yaw);
+        }
 
         float m_TerminalSent;
 
-        internal void SendTerminalState(int terminal, bool now)
+        void SendTerminalState(int terminal, bool now)
         {
             if (!now && Time.time < m_TerminalSent) return;
             m_TerminalSent = Time.time + 0.1f;
@@ -40,22 +49,30 @@ namespace Stealth.Player
         internal float TerminalHold;
 
         /// <summary>How long E has been down at the terminal (−1: this press does not count — it sat us down, or it hacked).</summary>
-        internal float TerminalPress = -1f;
+        float m_TerminalPress = -1f;
 
         /// <summary>E let go after a short press: the way out of a terminal (pure but for its one field; <see cref="TerminalRules.Tap"/> is the length).</summary>
         bool TappedToLeave(bool held, float dt)
         {
             if (held)
             {
-                if (TerminalPress >= 0f) TerminalPress += dt;
+                if (m_TerminalPress >= 0f) m_TerminalPress += dt;
                 return false;
             }
-            bool tap = TerminalRules.IsTap(TerminalPress);
-            TerminalPress = 0f;
+            bool tap = TerminalRules.IsTap(m_TerminalPress);
+            m_TerminalPress = 0f;
             return tap;
         }
 
-        internal bool TerminalWaitRelease;
+        /// <summary>Owner: Esc pressed while at a terminal, a safe's dial or a vault console — it leaves that (true), the pause menu stays shut.</summary>
+        public bool LeaveModeOnEscape()
+        {
+            if (m_Player.UsingTerminal == null && m_Player.Cracking == null && m_Player.AtConsole == null) return false;
+            m_Player.SafeCracking.LeaveAllModes();
+            return true;
+        }
+
+        bool m_TerminalWaitRelease;
 
         /// <summary>A key of the terminal pressed: sitting down at it, another robot on the hacking list.</summary>
         void TerminalKeySound() => Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.TerminalKey : null, m_Player.Hands, 0.7f, Audio.Sfx.Group.Items);
@@ -75,7 +92,7 @@ namespace Stealth.Player
                 if (m_Player.TerminalTarget != null && m_Player.TerminalTarget.Kind == TerminalKind.Doors) m_Player.TerminalTarget = null; // nothing to sit at: hold E to open the door
                 if (m_Player.TerminalTarget != null && m_Player.TerminalTarget.Off) m_Player.TerminalTarget = null; // (an overload terminal burnt out: dead)
                 if (m_Player.TerminalTarget == null || m_Player.CursorMode || !Controls.Pressed(GameAction.Interact)) return;
-                m_Player.StartTerminal(m_Player.TerminalTarget);
+                StartTerminal(m_Player.TerminalTarget);
                 TerminalKeySound();
                 return;
             }
@@ -86,7 +103,7 @@ namespace Stealth.Player
             // jump and back keys no longer do: a finger on them kicked one out.
             if (t == null || to.magnitude > SecurityTerminal.Reach + 0.6f || TappedToLeave(Controls.Held(GameAction.Interact), Time.unscaledDeltaTime))
             {
-                m_Player.StopTerminal();
+                StopTerminal();
                 return;
             }
             SendTerminalState(t.Index, false);
@@ -94,7 +111,7 @@ namespace Stealth.Player
             {
                 m_Player.TerminalView = null;
                 TerminalList.Clear();
-                if (t.Off) { m_Player.StopTerminal(); return; } // (it died under our hands: a few seconds after its overflow)
+                if (t.Off) { StopTerminal(); return; } // (it died under our hands: a few seconds after its overflow)
                 TurnPowerDial(t);
                 return;
             }
@@ -118,14 +135,14 @@ namespace Stealth.Player
             var view = TerminalList[TerminalAt];
             if (view != m_Player.TerminalView) TerminalHold = 0f;
             m_Player.TerminalView = view;
-            if (!holdE) TerminalWaitRelease = false;
-            bool hacking = t.Charges > 0 && holdE && !TerminalWaitRelease && !view.IsHacked;
+            if (!holdE) m_TerminalWaitRelease = false;
+            bool hacking = t.Charges > 0 && holdE && !m_TerminalWaitRelease && !view.IsHacked;
             if (!hacking) { TerminalHold = 0f; return; }
             TerminalHold += Time.deltaTime;
             if (TerminalHold < m_Player.Interaction.TerminalHackTime) return;
             TerminalHold = 0f;
-            TerminalWaitRelease = true;
-            TerminalPress = -1f; // this press was a hack, not a tap
+            m_TerminalWaitRelease = true;
+            m_TerminalPress = -1f; // this press was a hack, not a tap
             m_Player.Link.SendRemoteHack(view, t.Index);
         }
 
@@ -149,8 +166,37 @@ namespace Stealth.Player
             TerminalKeySound();
         }
 
+        /// <summary>Owner: sit down at a terminal (also a test hook: <paramref name="waitRelease"/> false = E already counts).</summary>
+        public void StartTerminal(SecurityTerminal terminal, bool waitRelease = true)
+        {
+            m_Player.UsingTerminal = terminal;
+            SendTerminalState(terminal.Index, true);
+            m_Player.TerminalView = null;
+            TerminalAt = 0;
+            TerminalHold = 0f;
+            m_TerminalWaitRelease = waitRelease; // the E that sat us down is not a hack
+            m_TerminalPress = waitRelease ? -1f : 0f; // …nor a tap to leave
+            m_TerminalLook = 0f;
+        }
+
+        /// <summary>Test hook: the next robot on the hacking terminal's list (as if D was pressed).</summary>
+        public void NextTerminalViewForTest() => TerminalAt++;
+
+        /// <summary>Owner: stand up from the terminal; the camera is ours again.</summary>
+        public void StopTerminal()
+        {
+            if (ReferenceEquals(m_Player.UsingTerminal, null)) return;
+            m_Player.UsingTerminal = null;
+            m_Player.TerminalView = null;
+            SendTerminalState(-1, true);
+            TerminalHold = 0f;
+            if (m_Player.Camera == null) return;
+            m_Player.Camera.transform.localPosition = Vector3.zero;
+            m_Player.Camera.transform.localRotation = Quaternion.identity;
+        }
+
         /// <summary>How far the eyes have gone from the head to the terminal's monitors (0..1) and how fast, a second.</summary>
-        internal float TerminalLook;
+        float m_TerminalLook;
 
         const float TerminalLookRate = 3.5f;
 
@@ -164,8 +210,8 @@ namespace Stealth.Player
             var t = m_Player.UsingTerminal;
             var head = m_Player.Camera.transform.parent;
             if (t == null || head == null || !t.ViewPose(m_Player.Camera.fieldOfView, m_Player.Camera.aspect, out var at, out var rotation)) return;
-            TerminalLook = Mathf.MoveTowards(TerminalLook, 1f, TerminalLookRate * Time.unscaledDeltaTime);
-            float k = TerminalLook * TerminalLook * (3f - 2f * TerminalLook);
+            m_TerminalLook = Mathf.MoveTowards(m_TerminalLook, 1f, TerminalLookRate * Time.unscaledDeltaTime);
+            float k = m_TerminalLook * m_TerminalLook * (3f - 2f * m_TerminalLook);
             m_Player.Camera.transform.SetPositionAndRotation(Vector3.Lerp(head.position, at, k), Quaternion.Slerp(head.rotation, rotation, k));
         }
 
@@ -210,13 +256,40 @@ namespace Stealth.Player
         /// Server: a callout is in range of this player — or, while knocked out, of a teammate still standing (it is
         /// made through their eyes).
         /// </summary>
-        internal bool WithinCallRange(Vector3 position, float range)
+        bool WithinCallRange(Vector3 position, float range)
         {
             if ((position - m_Player.transform.position).magnitude <= range) return true;
             if (!m_Player.KnockedOut) return false;
             foreach (var p in PlayerController.All)
                 if (p != m_Player && !p.KnockedOut && (position - p.transform.position).magnitude <= range) return true;
             return false;
+        }
+
+        public void OnPingRequest(Vector3 position)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || (m_Player.AtTerminal < 0 && !WithinCallRange(position, m_Player.Callouts.Team.PingRange + 5f))) return;
+            // knocked out, calling at their own body: a call for help (the team sees them through walls)
+            bool help = m_Player.KnockedOut && (position - m_Player.transform.position).magnitude < 1.5f;
+            gm.CalloutServer(m_Player.ClientId, help ? PingKind.Help : PingKind.Here, position, null);
+        }
+
+        /// <summary>Server: the owner marked a thing (every peer finds it at this point and lights it through walls).</summary>
+        public void OnMarkThingRequest(Vector3 point)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || (m_Player.AtTerminal < 0 && !WithinCallRange(point, m_Player.Callouts.Team.MarkRange + 5f))) return;
+            gm.CalloutServer(m_Player.ClientId, PingKind.Thing, point, null);
+        }
+
+        /// <summary>Server: the owner marked a robot / device.</summary>
+        public void OnMarkRequest(Detector target)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || target == null || target.IsHacked) return;
+            // at a terminal the player looks through the house's cameras: the mark comes from there, not from their eyes
+            if (m_Player.AtTerminal < 0 && !WithinCallRange(target.Position, m_Player.Callouts.Team.MarkRange + 5f)) return;
+            gm.CalloutServer(m_Player.ClientId, PingKind.Enemy, target.Position, target);
         }
 
         /// <summary>

@@ -23,33 +23,33 @@ namespace Stealth.Player
     public class PlayerController : MonoBehaviour, IIntruder
     {
         PlayerAilments m_AilmentsPart;
-        PlayerBodyView m_BodyView;
-        PlayerCallouts m_Callouts;
-        PlayerCampStands m_CampStands;
-        PlayerCaptivity m_Captivity;
-        PlayerCraftedGear m_CraftedGear;
-        PlayerLoadout m_Loadout;
-        PlayerHand m_Hand;
-        PlayerPlacement m_Placement;
-        PlayerSafeCracking m_SafeCracking;
-        PlayerTerminals m_Terminals;
-        PlayerUpgradeBench m_UpgradeBench;
-        PlayerUseActions m_UseActions;
-        PlayerVaultPanels m_VaultPanels;
-        internal PlayerAilments Ailments => m_AilmentsPart ??= new PlayerAilments(this);
-        internal PlayerBodyView BodyView => m_BodyView ??= new PlayerBodyView(this);
-        internal PlayerCallouts Callouts => m_Callouts ??= new PlayerCallouts(this);
-        internal PlayerCampStands CampStands => m_CampStands ??= new PlayerCampStands(this);
-        internal PlayerCaptivity Captivity => m_Captivity ??= new PlayerCaptivity(this);
-        internal PlayerCraftedGear CraftedGear => m_CraftedGear ??= new PlayerCraftedGear(this);
-        internal PlayerLoadout Loadout => m_Loadout ??= new PlayerLoadout(this);
-        internal PlayerHand Hand => m_Hand ??= new PlayerHand(this);
-        internal PlayerPlacement Placement => m_Placement ??= new PlayerPlacement(this);
-        internal PlayerSafeCracking SafeCracking => m_SafeCracking ??= new PlayerSafeCracking(this);
-        internal PlayerTerminals Terminals => m_Terminals ??= new PlayerTerminals(this);
-        internal PlayerUpgradeBench UpgradeBench => m_UpgradeBench ??= new PlayerUpgradeBench(this);
-        internal PlayerUseActions UseActions => m_UseActions ??= new PlayerUseActions(this);
-        internal PlayerVaultPanels VaultPanels => m_VaultPanels ??= new PlayerVaultPanels(this);
+        PlayerBodyView m_BodyViewPart;
+        PlayerCallouts m_CalloutsPart;
+        PlayerCampStands m_CampStandsPart;
+        PlayerCaptivity m_CaptivityPart;
+        PlayerCraftedGear m_CraftedGearPart;
+        PlayerLoadout m_LoadoutPart;
+        PlayerHand m_HandPart;
+        PlayerPlacement m_PlacementPart;
+        PlayerSafeCracking m_SafeCrackingPart;
+        PlayerTerminals m_TerminalsPart;
+        PlayerUpgradeBench m_UpgradeBenchPart;
+        PlayerUseActions m_UseActionsPart;
+        PlayerVaultPanels m_VaultPanelsPart;
+        public PlayerAilments Ailments => m_AilmentsPart ??= new PlayerAilments(this);
+        public PlayerBodyView BodyView => m_BodyViewPart ??= new PlayerBodyView(this);
+        public PlayerCallouts Callouts => m_CalloutsPart ??= new PlayerCallouts(this);
+        public PlayerCampStands CampStands => m_CampStandsPart ??= new PlayerCampStands(this);
+        public PlayerCaptivity Captivity => m_CaptivityPart ??= new PlayerCaptivity(this);
+        public PlayerCraftedGear CraftedGear => m_CraftedGearPart ??= new PlayerCraftedGear(this);
+        public PlayerLoadout Loadout => m_LoadoutPart ??= new PlayerLoadout(this);
+        public PlayerHand Hand => m_HandPart ??= new PlayerHand(this);
+        public PlayerPlacement Placement => m_PlacementPart ??= new PlayerPlacement(this);
+        public PlayerSafeCracking SafeCracking => m_SafeCrackingPart ??= new PlayerSafeCracking(this);
+        public PlayerTerminals Terminals => m_TerminalsPart ??= new PlayerTerminals(this);
+        public PlayerUpgradeBench UpgradeBench => m_UpgradeBenchPart ??= new PlayerUpgradeBench(this);
+        public PlayerUseActions UseActions => m_UseActionsPart ??= new PlayerUseActions(this);
+        public PlayerVaultPanels VaultPanels => m_VaultPanelsPart ??= new PlayerVaultPanels(this);
 
         public static PlayerController Local { get; private set; }
         public static readonly List<PlayerController> All = new();
@@ -85,7 +85,7 @@ namespace Stealth.Player
         /// <summary>Server-owned.</summary>
         public bool Downed { get; private set; }
         /// <summary>Server-owned: hiding in the hatch (robots do not see you; when the whole team is in, it leaves the house).</summary>
-        public bool InHatch { get; private set; }
+        public bool InHatch { get; internal set; }
         /// <summary>Owner-owned.</summary>
         public bool Crouching { get; private set; }
         /// <summary>Owner-owned: camera pitch in degrees (updated ~10 times per second) so teammates see where you look.</summary>
@@ -110,7 +110,7 @@ namespace Stealth.Player
         public string DisplayName { get; private set; } = "";
         public string Nick => DisplayName.Length > 0 ? DisplayName : Loc.F("player.nick", ClientId + 1);
         /// <summary>Who the player is across reconnects (<see cref="ISessionLauncher.LocalPlayerId"/>; the owner sets it, everyone sees it).</summary>
-        public string Identity { get; private set; } = "";
+        public string Identity { get; internal set; } = "";
 
         public ulong ClientId { get; private set; }
         /// <summary>This peer controls the player (input, camera).</summary>
@@ -131,7 +131,7 @@ namespace Stealth.Player
         readonly HoldProgress<Detector> m_HackHeld = new();
         readonly HoldProgress<AutoDoor> m_DoorHeld = new();
         /// <summary>0..1 of holding E over a downed teammate.</summary>
-        public float ReviveShare => ReviveProgress / FreeTimeOf(ReviveTarget);
+        public float ReviveShare => ReviveProgress / Captivity.FreeTimeOf(ReviveTarget);
         /// <summary>0..1 of holding E at a robot / device.</summary>
         public float HackShare => HackProgress / HackHoldTime;
         /// <summary>Seconds of E the target in reach takes: a hack, or the upgraded screwdriver taking a device apart.</summary>
@@ -156,13 +156,13 @@ namespace Stealth.Player
         /// <summary>Where the owner's requests go: the network twin, or (no twin: offline, tests) straight to this player's server side.</summary>
         internal IPlayerLink Link => m_Link ?? (m_Offline ??= new OfflinePlayerLink(this));
         internal int PlacedSeed;
-        HealthState m_Health = HealthState.Full(0f);
-        Vector3 m_ServerLastPos;
+        internal HealthState Health = HealthState.Full(0f);
+        internal Vector3 ServerLastPos;
 
         /// <summary>Horizontal speed measured on the server from the replicated position (for vibration sensors).</summary>
-        public float ServerSpeed { get; private set; }
+        public float ServerSpeed { get; internal set; }
         /// <summary>Flat velocity measured on the server, smoothed like <see cref="ServerSpeed"/>.</summary>
-        public Vector3 ServerVelocity { get; private set; }
+        public Vector3 ServerVelocity { get; internal set; }
         internal float PitchSyncTimer;
         internal Vector3 LastModelPos;
         internal float RemoteSpeed;
@@ -357,7 +357,7 @@ namespace Stealth.Player
         }
 
         /// <summary>Which hatch of the house the player sits in: 0 the entry (where the team comes up), 1 the exit (the way down).</summary>
-        public int HatchIndex { get; private set; }
+        public int HatchIndex { get; internal set; }
 
         /// <summary>Other peers: what the owner reports.</summary>
         public void ApplyOwnerState(bool crouching, sbyte lookPitch, string displayName, BodyPose pose = BodyPose.None, sbyte lookYaw = 0)
@@ -404,8 +404,8 @@ namespace Stealth.Player
         {
             if (IsServer && Time.deltaTime > 0f)
             {
-                var d = transform.position - m_ServerLastPos;
-                m_ServerLastPos = transform.position;
+                var d = transform.position - ServerLastPos;
+                ServerLastPos = transform.position;
                 d.y = 0;
                 float s = d.magnitude / Time.deltaTime;
                 ServerSpeed = s > 20f ? 0f : Mathf.Lerp(ServerSpeed, s, 1f - Mathf.Exp(-10f * Time.deltaTime));
@@ -598,7 +598,7 @@ namespace Stealth.Player
                 Link.SendGetUp();
             }
             if (UiFocus.PauseMenu) { ReviveProgress = 0; ReviveTarget = null; return; }
-            if (Controls.Pressed(GameAction.Unstuck) && !CursorMode) RequestUnstuck();
+            if (Controls.Pressed(GameAction.Unstuck) && !CursorMode) Placement.RequestUnstuck();
             if (Downed) { ReviveProgress = 0; ReviveTarget = null; SafeCracking.LeaveAllModes(); return; }
             bool holdE = Controls.Held(GameAction.Interact) || DevFlags.AutoInteract;
             if (UsingTerminal != null) { Terminals.UpdateTerminal(holdE); return; }
@@ -615,7 +615,7 @@ namespace Stealth.Player
             if (ReviveTarget != null && holdE)
             {
                 ReviveProgress += Loadout.WorkDt;
-                if (ReviveProgress >= FreeTimeOf(ReviveTarget))
+                if (ReviveProgress >= Captivity.FreeTimeOf(ReviveTarget))
                 {
                     Link.SendRevive(ReviveTarget);
                     ReviveProgress = 0;
@@ -630,7 +630,7 @@ namespace Stealth.Player
             UnityEngine.Profiling.Profiler.EndSample();
             // the upgraded screwdriver (once per house): a robot or a device is taken apart instead of hacked — off for good,
             // no hack slot, its innards fall out (a hack is the keyboard's: two slots, three with the upgraded one)
-            Unscrewing = HackTarget != null && !TakesCargo && CanUnscrew(m_Inventory);
+            Unscrewing = HackTarget != null && !TakesCargo && CraftedGear.CanUnscrew(m_Inventory);
             // (a hack needs the keyboard in the hand; taking a device apart needs only the screwdriver)
             if (HackTarget != null && !HackNeedsKeyboard && holdE && m_HackHeld.Hold(HackTarget, Loadout.WorkDt, HackHoldTime))
             {
@@ -665,7 +665,7 @@ namespace Stealth.Player
             var gm = GameManager.Instance;
             if (gm == null || !Controls.Pressed(GameAction.Interact) || gm.Phase != RunPhase.Playing) return;
             // (the exit is a shaft with a ladder like the entry's: nothing to sit in; out of a hatch if ever put in one)
-            if (InHatch) SetHatch(false);
+            if (InHatch) UseActions.SetHatch(false);
         }
 
         // ------------------------------------------------------------------ watching a teammate while knocked out
@@ -684,7 +684,7 @@ namespace Stealth.Player
             Callouts.ShowCalling();
             if (!IsOwner) { HoldRemoteSeat(); return; }
             if (Camera == null) return;
-            if (!ReferenceEquals(UsingTerminal, null) && UsingTerminal == null) StopTerminal(); // the house went away
+            if (!ReferenceEquals(UsingTerminal, null) && UsingTerminal == null) Terminals.StopTerminal(); // the house went away
             bool choosing = Choosing, carried = false;
             if (UsingTerminal != null) Terminals.ShowTerminalView();
             else if (choosing) Loadout.ShowChoosingView();
@@ -752,7 +752,7 @@ namespace Stealth.Player
         {
             if (!IsServer || Invulnerable) return;
             bool wasDown = Downed;
-            if (!m_Health.TryHit(Time.time)) return;
+            if (!Health.TryHit(Time.time)) return;
             DownedBy = cause;
             HeldSince = Time.time;
             PublishHealth();
@@ -763,7 +763,7 @@ namespace Stealth.Player
             Link.SendHitFeedback(away);
         }
 
-        public void ReviveServer() => FreeServer();
+        public void ReviveServer() => Captivity.FreeServer();
 
         /// <summary>
         /// Server: the invulnerability cheat brings the player back at once — on their feet with full health (a gold heart
@@ -771,9 +771,9 @@ namespace Stealth.Player
         /// </summary>
         public void RestoreServer()
         {
-            int had = m_Health.Hp;
-            m_Health = HealthState.Full(Time.time, m_HealthSettings);
-            if (had > HealthState.MaxHp) m_Health.Heal(had);
+            int had = Health.Hp;
+            Health = HealthState.Full(Time.time, m_HealthSettings);
+            if (had > HealthState.MaxHp) Health.Heal(had);
             Captivity.ClearCaptivityServer();
             Ailments.ClearAilmentsServer();
             PublishHealth();
@@ -784,18 +784,18 @@ namespace Stealth.Player
 
         public void ResetForLevelServer()
         {
-            m_Health = HealthState.Full(Time.time, m_HealthSettings);
+            Health = HealthState.Full(Time.time, m_HealthSettings);
             Captivity.ClearCaptivityServer();
             Ailments.ClearAilmentsServer();
             InHatch = false;
             PublishHealth();
         }
 
-        void PublishHealth()
+        internal void PublishHealth()
         {
-            if (m_Health.Downed && !Downed) m_DownedSince = Time.time;
-            Hp = m_Health.Hp;
-            Downed = m_Health.Downed;
+            if (Health.Downed && !Downed) m_DownedSince = Time.time;
+            Hp = Health.Hp;
+            Downed = Health.Downed;
         }
 
         /// <summary>Server: the seed of the last house this player's peer has built (the car's arrival waits for every peer).</summary>
@@ -810,7 +810,7 @@ namespace Stealth.Player
         /// <summary>Server: the owner wants to get up (lying with HP left).</summary>
         public void OnGetUpRequest()
         {
-            if (m_Health.GetUp(Time.time)) PublishHealth();
+            if (Health.GetUp(Time.time)) PublishHealth();
         }
 
         // ------------------------------------------------------------------ messages (delivered by the network twin)
@@ -858,7 +858,7 @@ namespace Stealth.Player
         public void KnockOutServer(DownCause cause)
         {
             if (!IsServer || Downed || Invulnerable) return;
-            m_Health.Knockout(Time.time);
+            Health.Knockout(Time.time);
             DownedBy = cause;
             HeldSince = Time.time;
             PublishHealth();
@@ -869,7 +869,7 @@ namespace Stealth.Player
         public void OnGasKnockoutRequest()
         {
             if (Downed || Invulnerable) return;
-            m_Health.Knockout(Time.time);
+            Health.Knockout(Time.time);
             DownedBy = DownCause.Self;
             HeldSince = Time.time;
             PublishHealth();
@@ -880,7 +880,7 @@ namespace Stealth.Player
         {
             if (Downed || other == null || !other.CanBeFreed) return; // (not off a robot's back: stop the robot first)
             if ((other.transform.position - transform.position).magnitude > Interaction.ReviveDistance + 1f) return;
-            other.FreeServer();
+            other.Captivity.FreeServer();
             GameManager.Instance?.NoteServer(this, StatKind.Revives);
         }
 
@@ -901,6 +901,9 @@ namespace Stealth.Player
             else target.HackServer(Interaction.HackDuration);
         }
 
+        /// <summary>Server-owned: caught in a net — no walking until torn out of it.</summary>
+        public bool Netted { get; internal set; }
+
         /// <summary>Server-owned: stunned until this server time.</summary>
         public double StunnedUntil { get; internal set; }
 
@@ -909,16 +912,13 @@ namespace Stealth.Player
 
         public double MuddledUntil { get; internal set; }
 
+        public bool Stunned => Session.ServerTime < StunnedUntil;
+
         /// <summary>The muddle in effect now.</summary>
         public Muddle ActiveMuddle => Session.ServerTime < MuddledUntil ? Muddled : Muddle.None;
 
         /// <summary>Owner: 0..1 of tearing out of the net.</summary>
         public float StruggleShare => Ailments.AilmentTuning.NetHoldTime > 0f ? Mathf.Clamp01(Ailments.Struggle / Ailments.AilmentTuning.NetHoldTime) : 0f;
-
-        /// <summary>Server-owned: caught in a net — no walking until torn out of it.</summary>
-        public bool Netted { get; internal set; }
-
-        public bool Stunned => Session.ServerTime < StunnedUntil;
 
         /// <summary>Owner: standing in the cleaner's goo / in smoke right now.</summary>
         public bool InGoo { get; internal set; }
@@ -927,41 +927,6 @@ namespace Stealth.Player
 
         /// <summary>Owner: holding E in the net this frame - the body struggles (<see cref="BodyPose.Struggle"/>, seen by all).</summary>
         public bool Tearing { get; internal set; }
-
-        /// <summary>Client: the server's ailments of this player.</summary>
-        public void ApplyAilments(bool netted, double stunnedUntil, Muddle muddle, double muddledUntil)
-        {
-            Netted = netted;
-            StunnedUntil = stunnedUntil;
-            Muddled = muddle;
-            MuddledUntil = muddledUntil;
-        }
-
-        /// <summary>Server: a net lands on the player.</summary>
-        public void NetServer()
-        {
-            if (!IsServer || Downed || Invulnerable) return;
-            Netted = true;
-            Ailments.NettedAt = Time.time;
-        }
-
-        /// <summary>Server: the owner tore out of the net.</summary>
-        public void OnStruggleRequest() => Netted = false;
-
-        /// <summary>Server: stunned for so many seconds (a banshee's shriek).</summary>
-        public void StunServer(float seconds)
-        {
-            if (!IsServer || Downed || Invulnerable) return;
-            StunnedUntil = System.Math.Max(StunnedUntil, Session.ServerTime + seconds);
-        }
-
-        /// <summary>Server: a muddled head for a while (which one — by the seeded number).</summary>
-        public void MuddleServer(int seed)
-        {
-            if (!IsServer) return;
-            Muddled = AilmentRules.Pick(seed);
-            MuddledUntil = Session.ServerTime + Ailments.AilmentTuning.MuddleTime;
-        }
 
         /// <summary>How deep the model sits while hiding: only the head looks out of the hatch.</summary>
         public const float HatchDepth = 1.5f;
@@ -985,33 +950,6 @@ namespace Stealth.Player
         /// <summary><see cref="Look"/> in its wire form (<see cref="HumanLookRules.Save"/>).</summary>
         public string LookSaved { get; private set; } = HumanLookRules.Save(default);
 
-        /// <summary>Every peer but the owner: the owner's person from the wire.</summary>
-        public void ApplyLook(string saved)
-        {
-            var look = HumanLookRules.Load(saved);
-            if (look.Equals(Look)) return;
-            Look = look;
-            BodyView.DressOutfit(); // (another template person: UpdateRig swaps the rig and dresses the new one)
-            if (BodyView.Rig != null) BodyView.Rig.ApplyLook(BodyView.ShownLook);
-        }
-
-        /// <summary>
-        /// Owner, the start screen: come as the previous / next of the saved characters (<see cref="HumanRoster"/>; the choice is
-        /// saved — the next game starts with it). The figure changes at once; the wire takes the new look. False: fewer than two.
-        /// </summary>
-        public bool StepOwnCharacter(int by)
-        {
-            if (!IsOwner) return false;
-            var roster = HumanLookPrefs.LoadRoster();
-            if (roster.Count < 2) return false;
-            roster.Step(by);
-            HumanLookPrefs.Save(roster);
-            Look = roster.CurrentLook;
-            BodyView.DressOutfit();
-            if (BodyView.Rig != null) BodyView.Rig.ApplyLook(BodyView.ShownLook);
-            return true;
-        }
-
         /// <summary>What other players see of this one: the style's rigged human if it has one, otherwise the model.</summary>
         public Transform Visual => BodyView.Rig != null ? BodyView.Rig.transform : Model;
 
@@ -1031,39 +969,6 @@ namespace Stealth.Player
 
         /// <summary>The person's size (the rigged body's scale; 1 without one): how far its limbs reach on a ladder.</summary>
         public float BodySize => BodyView.Rig != null ? BodyView.Rig.transform.lossyScale.y : 1f;
-
-        /// <summary>Owner: ping where the crosshair points, or mark the robot in it (falls back to a ping). Also a test hook.</summary>
-        public void Callout(bool mark)
-        {
-            if (Camera == null) return;
-            var eye = Camera.transform.position;
-            var forward = Camera.transform.forward;
-            if (UsingTerminal != null && Camera.transform.parent != null)
-            {
-                // at a terminal the camera is at its monitors: a callout still comes from the player's own eyes
-                eye = Camera.transform.parent.position;
-                forward = Camera.transform.parent.forward;
-            }
-            var view = (position: eye, forward: forward);
-            if (mark)
-            {
-                var target = MarkTarget(view.position, view.forward, Callouts.Team.MarkRange, UsingTerminal != null ? TerminalView : null);
-                if (target != null)
-                {
-                    Link.SendMark(target);
-                    return;
-                }
-                // not a robot: a thing (loot, a crate, a panel…) — marked for the team in yellow-green
-                if (MarkedThings.Target(view.position, view.forward, Callouts.Team.MarkRange, out var point) != null)
-                {
-                    Link.SendMarkThing(point);
-                    return;
-                }
-            }
-            if (!Physics.Raycast(view.position, view.forward, out var hit, Callouts.Team.PingRange, Perception.SightMask, QueryTriggerInteraction.Ignore)) return;
-            var spot = hit.point + hit.normal * 0.05f;
-            Link.SendPing(spot);
-        }
 
         /// <summary>
         /// The robot / device the player aims at: the crosshair ray hits its body, or it is within a few degrees of the
@@ -1093,49 +998,8 @@ namespace Stealth.Player
             return best;
         }
 
-        /// <summary>Server: the owner hides in the hatch or climbs out of it.</summary>
-        public void OnHatchRequest(bool hide)
-        {
-            var gm = GameManager.Instance;
-            if (!hide) { InHatch = false; return; }
-            if (Downed || gm == null || gm.Phase != RunPhase.Playing) return;
-            int hatch = Hatch.IndexNear(transform.position);
-            if (hatch < 0) return;
-            InHatch = true;
-            HatchIndex = hatch;
-        }
-
-        /// <summary>Server: the team left the house (or a new one starts).</summary>
-        public void LeaveHatchServer() => InHatch = false;
-
-        /// <summary>Server: a house starts with the team sitting in its entry hatch.</summary>
-        public void EnterHatchServer(int hatch)
-        {
-            InHatch = true;
-            HatchIndex = hatch;
-        }
-
         /// <summary>Owner: the stand whose sheet is open (null: none). The cursor is free, the player stands.</summary>
         public CampStand AtCamp { get; internal set; }
-
-        /// <summary>Owner: the sheet's own close button, or the stand is gone.</summary>
-        public void CloseCamp()
-        {
-            AtCamp = null;
-            CampStands.CampOpenedNow = false;
-        }
-
-        /// <summary>The pick of <paramref name="building"/>'s kind this player has (a class at the HR tent, a start item at the storehouse).</summary>
-        public int PickOf(CampBuilding building) => building == CampBuilding.Hr ? LoadoutClass : building == CampBuilding.Storehouse ? LoadoutItem : MetaRules.NoPick;
-
-        /// <summary>Owner: pick <paramref name="pick"/> at the open stand (<see cref="MetaRules.NoPick"/>, or the one picked again: take nothing).</summary>
-        public void RequestCampPick(CampBuilding building, int pick)
-        {
-            if (pick == PickOf(building)) pick = MetaRules.NoPick;
-            int cls = building == CampBuilding.Hr ? pick : LoadoutClass;
-            int item = building == CampBuilding.Storehouse ? pick : LoadoutItem;
-            Link.SendLoadout((byte)MetaRules.PackPick(cls), (byte)MetaRules.PackPick(item), false);
-        }
 
         /// <summary>Server-owned: where the knocked-out player is held (none: lying where they fell, or up and about).</summary>
         public CaptiveKind Captive { get; internal set; }
@@ -1144,13 +1008,13 @@ namespace Stealth.Player
         public ulong CaptorId { get; internal set; }
 
         /// <summary>Server-owned: where the body is kept while held in a place.</summary>
-        public Vector3 CaptiveSpot { get; private set; }
+        public Vector3 CaptiveSpot { get; internal set; }
 
         /// <summary>Server: who put them down last (<see cref="CaptiveRules.Carried"/>: the servants carry theirs away).</summary>
         public DownCause DownedBy { get; internal set; }
 
         /// <summary>Server: when they fell or were locked up (Time.time): a lone player's way back counts from it.</summary>
-        public float HeldSince { get; private set; }
+        public float HeldSince { get; internal set; }
 
         /// <summary>Server: a carrier is on its way to this body (one at a time).</summary>
         public RobotController Fetcher { get; set; }
@@ -1164,18 +1028,6 @@ namespace Stealth.Player
 
         /// <summary>A teammate can bring this player round with E right now.</summary>
         public bool CanBeFreed => Downed && CaptiveRules.CanFree(Captive);
-
-        /// <summary>Seconds of E it takes to bring <paramref name="other"/> round.</summary>
-        public float FreeTimeOf(PlayerController other) =>
-            CaptiveRules.FreeTime(other != null ? other.Captive : CaptiveKind.None, Interaction.ReviveTime, Captivity.CaptiveTuning);
-
-        /// <summary>Client: where the server holds this player.</summary>
-        public void ApplyCaptivity(CaptiveKind kind, ulong captor, Vector3 spot)
-        {
-            Captive = kind;
-            CaptorId = captor;
-            CaptiveSpot = spot;
-        }
 
         /// <summary>The robot carrying this player on this peer, or null.</summary>
         public Detector Captor
@@ -1193,49 +1045,6 @@ namespace Stealth.Player
 
         /// <summary>Where the dragged body's player is kept before its rig knows better: on the floor behind the robot.</summary>
         public static Vector3 DragPoint(Detector robot) => robot.transform.position - robot.transform.forward * (DragRules.Behind + 0.2f);
-
-        /// <summary>Server: a robot takes the lying player by the ankle to drag away. False if they are not there to be lifted.</summary>
-        public bool PickUpServer(Detector captor)
-        {
-            if (!IsServer || captor == null || !KnockedOut || Captive != CaptiveKind.None) return false;
-            Captive = CaptiveKind.Carried;
-            CaptorId = captor.NetId;
-            Fetcher = null;
-            return true;
-        }
-
-        /// <summary>Server: the robot carrying them was stopped (hacked, stunned) — they lie where it dropped them.</summary>
-        public void DropServer()
-        {
-            if (!IsServer || Captive != CaptiveKind.Carried) return;
-            Captive = CaptiveKind.None;
-            CaptorId = 0;
-            HeldSince = Time.time;
-            DownedBy = DownCause.Self; // put down once: nobody comes for the body again, the team has its chance
-        }
-
-        /// <summary>Server: locked up in a place (the prison, a cocoon, the ward, a lair); the body is moved there.</summary>
-        public void ImprisonServer(CaptiveKind kind, Vector3 at)
-        {
-            if (!IsServer || !KnockedOut || kind is CaptiveKind.None or CaptiveKind.Carried) return;
-            Captive = kind;
-            CaptorId = 0;
-            CaptiveSpot = at;
-            HeldSince = Time.time;
-            Fetcher = null;
-            GameManager.Instance?.RaiseDangerServer(DangerEvent.Capture);
-        }
-
-        /// <summary>Server: brought round (a teammate, or a lone player's own way back): free of whatever held them, on their feet.</summary>
-        public void FreeServer()
-        {
-            if (!IsServer) return;
-            Captive = CaptiveKind.None;
-            CaptorId = 0;
-            Fetcher = null;
-            m_Health.Revive(Time.time);
-            PublishHealth();
-        }
 
         /// <summary>Server time the double espresso wears off (0: none), replicated: running into a robot knocks it out until then.</summary>
         public double RamUntil { get; internal set; }
@@ -1263,55 +1072,17 @@ namespace Stealth.Player
             CraftedGear.TiredReplicated = (flags & 1) != 0;
         }
 
-        /// <summary>Server: a request of a thing made at the workbench — every condition is checked again here.</summary>
-        public void OnGearRequest(GearAction action, Detector target, Vector3 point)
-        {
-            var gm = GameManager.Instance;
-            var inv = m_Inventory;
-            if (gm == null || inv == null || Downed) return;
-            switch (action)
-            {
-                case GearAction.Ram:
-                    if (!Espresso || target is not RobotController || target.IsHacked) return;
-                    if (!ServerReach.WithinFlat(transform.position, target.transform.position, PlayerCraftedGear.Crafted.RamReach)) return;
-                    if (Mathf.Abs(target.transform.position.y - transform.position.y) > 1.5f) return;
-                    gm.RamServer(this, target, PlayerCraftedGear.Crafted.RamStun);
-                    break;
-                case GearAction.Unscrew:
-                    if (target == null || !CanUnscrew(inv)) return; // a robot or a device
-                    if (!target.CanBeHackedFrom(transform.position, Interaction.HackReach + 0.5f)) return;
-                    if (!target.ReachableFrom(Hands)) return;
-                    if (!gm.UnscrewServer(this, target)) return;
-                    inv.SetHeldColorServer(CraftedRules.UsedIn(gm.Level.Seed));
-                    break;
-                case GearAction.Hammer:
-                    if (TiredArms || !inv.Backpack.HoldsExactly(ItemCatalog.Hammer)) return;
-                    if (!ServerReach.Within(Head != null ? Head.position : transform.position + Vector3.up * 1.6f, point, PlayerCraftedGear.Crafted.HoleReach)) return;
-                    if (!gm.BreakFloorServer(this, point)) return;
-                    CraftedGear.HammeredIn = gm.Level.Seed;
-                    break;
-            }
-        }
-
-        /// <summary>The upgraded screwdriver in the hand, not yet used in this house: it can take a robot or a device apart.</summary>
-        public bool CanUnscrew(PlayerInventory inv)
-        {
-            var gm = GameManager.Instance;
-            if (inv == null || gm == null || !inv.Backpack.HoldsExactly(ItemCatalog.ProScrewdriver)) return false;
-            return !CraftedRules.IsUsedIn(inv.Items[inv.Backpack.HandIndex()].Color, gm.Level.Seed);
-        }
-
         /// <summary>The class picked at the camp's HR tent (index in <see cref="ItemCatalog.ClassTools"/>; <see cref="MetaRules.NoPick"/>: none), server-decided, replicated.</summary>
-        public int LoadoutClass { get; private set; } = MetaRules.NoPick;
+        public int LoadoutClass { get; internal set; } = MetaRules.NoPick;
 
         /// <summary>The start item picked at the camp's food storehouse (index in <see cref="ItemCatalog.StartItems"/>; <see cref="MetaRules.NoPick"/>: none), replicated.</summary>
-        public int LoadoutItem { get; private set; } = MetaRules.NoPick;
+        public int LoadoutItem { get; internal set; } = MetaRules.NoPick;
 
         /// <summary>
         /// Just joined the camp and picking the look on the start screen (server-decided, replicated): the figure stands on its
         /// spot before the car, nobody else waits; the car cannot leave until this player is out and sitting in it.
         /// </summary>
-        public bool Choosing { get; private set; }
+        public bool Choosing { get; internal set; }
 
         /// <summary>The loadout as one number for the wire: class | item &lt;&lt; 4 | choosing &lt;&lt; 8 (no pick: 15, <see cref="MetaRules.PackPick"/>).</summary>
         public ushort LoadoutPacked => (ushort)(MetaRules.PackPick(LoadoutClass) | MetaRules.PackPick(LoadoutItem) << 4 | (Choosing ? 1 << 8 : 0));
@@ -1329,60 +1100,6 @@ namespace Stealth.Player
             LoadoutClass = MetaRules.UnpackPick(loadout);
             LoadoutItem = MetaRules.UnpackPick(loadout >> 4);
             Choosing = (loadout & 1 << 8) != 0;
-        }
-
-        /// <summary>Owner: the look is picked — into the camp (the start screen closes, the figure walks).</summary>
-        public void FinishChoosing()
-        {
-            if (Choosing) Link.SendLoadout((byte)MetaRules.PackPick(LoadoutClass), (byte)MetaRules.PackPick(LoadoutItem), true);
-        }
-
-        /// <summary>
-        /// Server: a loadout request — <paramref name="done"/>: the look is picked, into the camp; a class or a start item
-        /// different from the one held: picked at its stand in the camp, if the server allows it there
-        /// (<see cref="GameManager.CampPickAllowed"/>: in reach, the building's level has it open).
-        /// </summary>
-        public void OnLoadoutRequest(byte cls, byte item, bool done)
-        {
-            var gm = GameManager.Instance;
-            if (done && Choosing)
-            {
-                Choosing = false;
-                GameManager.StandUpServer(this); // up from the seat by the campfire
-            }
-            if (gm == null) return;
-            int c = MetaRules.UnpackPick(cls), i = MetaRules.UnpackPick(item);
-            if (c != LoadoutClass && gm.CampPickAllowed(this, CampBuilding.Hr, c)) LoadoutClass = c;
-            if (i != LoadoutItem && gm.CampPickAllowed(this, CampBuilding.Storehouse, i)) LoadoutItem = i;
-        }
-
-        /// <summary>Server: a player new to the camp picks their look first (<see cref="GameManager"/> places them).</summary>
-        public void BeginChoosingServer() => Choosing = true;
-
-        /// <summary>Server: the picked class's tool and start item into the backpack (the tool in the hand when it is free); nothing picked — nothing.</summary>
-        public void GiveLoadoutServer()
-        {
-            var inv = Inventory;
-            if (inv == null) return;
-            if (LoadoutClass >= 0 && LoadoutClass < ItemCatalog.ClassTools.Length)
-            {
-                byte tool = ItemCatalog.ClassTools[LoadoutClass];
-                if (!inv.GiveToHandServer(tool, ItemCatalog.FreshColor(tool, 0))) inv.GiveServer(tool, ItemCatalog.FreshColor(tool, 0));
-            }
-            if (LoadoutItem >= 0 && LoadoutItem < ItemCatalog.StartItems.Length)
-            {
-                byte extra = ItemCatalog.StartItems[LoadoutItem];
-                inv.GiveServer(extra, ItemCatalog.FreshColor(extra, 0));
-            }
-        }
-
-        /// <summary>Server: the owner fell from too high (movement is the owner's: its word is taken).</summary>
-        public void OnFallHurtRequest()
-        {
-            var inv = Inventory;
-            if (inv != null && inv.Backpack.Carries(ItemCatalog.Boots)) return;
-            GameManager.Instance?.NoteFallServer(this);
-            HitServer(transform.position + Vector3.down, DownCause.Self);
         }
 
         /// <summary>Owner: 0..1, how fast it feels running on coffee now (the HUD's speed lines, the wider view).</summary>
@@ -1433,38 +1150,6 @@ namespace Stealth.Player
         /// <summary>Owner: the tablet is raised to the eyes (the hand key toggles it while the tablet is held).</summary>
         public bool TabletOpen { get; internal set; }
 
-        /// <summary>
-        /// Owner: the tablet in the hand — where its screen face is (<paramref name="parent"/>: the held thing, whose space
-        /// is the model's: X along it, +Y up; <paramref name="box"/>: the screen face's box there). False without one.
-        /// </summary>
-        public bool HeldScreen(out Transform parent, out Bounds box)
-        {
-            parent = HeldThing != null ? HeldThing.transform : null;
-            box = Hand.ScreenBounds;
-            return IsOwner && Hand.HasScreen && parent != null && parent.gameObject.activeInHierarchy;
-        }
-
-        /// <summary>
-        /// Server: the hand key. A flashlight switches on (if it has charge) or off; a battery goes into the first flashlight
-        /// in the backpack that is not full.
-        /// </summary>
-        public void UseHandServer()
-        {
-            var inv = Inventory;
-            int hand = inv.Backpack.HandIndex();
-            if (Downed || hand < 0) return;
-            var e = inv.Items[hand];
-            if (Loadout.UseConsumableServer(inv, e)) return;
-            if (e.Shape == Items.ItemCatalog.Flashlight)
-            {
-                FlashlightOn = !FlashlightOn && e.Color > 0;
-                return;
-            }
-            if (e.Shape == Items.ItemCatalog.Battery)
-                for (int i = 0; i < inv.Items.Count; i++)
-                    if (inv.Backpack.CanRecharge(i)) { inv.RechargeServer(hand, i); return; }
-        }
-
         /// <summary>The bounds a held model is fitted by: its catalogue size (a model lies along X, centred, on the floor).</summary>
         public static Bounds ModelBounds(int shape)
         {
@@ -1501,20 +1186,6 @@ namespace Stealth.Player
             }
         }
 
-        /// <summary>Peers: the owner's identity arrived; the server gives a player who came back their things.</summary>
-        public void ApplyIdentity(string identity)
-        {
-            if (string.IsNullOrEmpty(identity) || identity == Identity) return;
-            Identity = identity;
-            if (IsServer) GameManager.Instance?.PlayerJoinedServer(this);
-        }
-
-        /// <summary>Server: tell the owner where to stand (a reconnect).</summary>
-        public void PlaceServer(Vector3 position, float yaw)
-        {
-            Link.PlaceOwner(position, yaw);
-        }
-
         /// <summary>
         /// Owner: whether this player already stands where the current location put them (the sewer's spawn, the house's
         /// hatch, or the server's spot after a reconnect). Until then the screen stays black (<see cref="UI.LoadingRules"/>).
@@ -1531,63 +1202,8 @@ namespace Stealth.Player
             }
         }
 
-        /// <summary>Owner: the server's spot wins over the usual spawn, once the house or the sewer is built here.</summary>
-        public void PlaceFromServer(Vector3 position, float yaw)
-        {
-            Placement.ServerPlace = position;
-            Placement.ServerPlaceYaw = yaw;
-        }
-
-        /// <summary>Owner: "I'm stuck" — move to the nearest spot where you stand free (a cooldown keeps it from being an escape).</summary>
-        public void RequestUnstuck()
-        {
-            if (!IsOwner || !IsSpawned) return;
-            var gm = GameManager.Instance;
-            if (Downed || InHatch) return;
-            float wait = Placement.UnstuckAt + Interaction.UnstuckCooldown - Time.time;
-            if (wait > 0f)
-            {
-                gm?.ShowBanner(Loc.F("unstuck.wait", Mathf.CeilToInt(wait)));
-                return;
-            }
-            var fallback = new List<Vector3>();
-            var sewer = SewerLocation.Active;
-            if (sewer != null && (!sewer.UnderHouse || transform.position.y < LevelLayout.Underground)) // (up in the house: its own spots)
-                foreach (var s in sewer.Spawns) fallback.Add(s.position);
-            else if (ActiveLevel.Layout is { } layout)
-            {
-                int floor = LevelLayout.FloorOf(transform.position.y);
-                foreach (var p in layout.PatrolPoints)
-                    if (LevelLayout.FloorOf(p.y) == floor) fallback.Add(p);
-                fallback.AddRange(layout.PlayerSpawns);
-            }
-            if (!Unstuck.FindSpot(transform.position, Controller.radius, Controller.height, fallback, transform, out var spot))
-            {
-                gm?.ShowBanner(Loc.T("unstuck.none"));
-                return;
-            }
-            Placement.UnstuckAt = Time.time;
-            SafeCracking.LeaveAllModes();
-            TeleportOwner(spot, transform.rotation);
-            Debug.Log($"[Player] Unstuck: moved to {spot}");
-        }
-
         /// <summary>On the ladder between the basement and the lobby right now (<see cref="ShaftLadder"/>).</summary>
         public bool Climbing { get; internal set; }
-
-        public void TeleportOwner(Vector3 position, Quaternion rotation)
-        {
-            Controller.enabled = false;
-            transform.SetPositionAndRotation(position, rotation);
-            Controller.enabled = true;
-            Stealth.Level.PassableForPlayers.Refresh(Controller); // (a body switched off and on has lost what it went through)
-            if (Motor != null) Motor.ResetMotion();
-            Link.Teleport(position, rotation);
-            // A teleport is not running: motion and seismic sensors must not feel it (host side; remote jumps are filtered by speed).
-            m_ServerLastPos = position;
-            ServerSpeed = 0f;
-            ServerVelocity = Vector3.zero;
-        }
 
         /// <summary>Owner: the dial being turned (null when not cracking a safe).</summary>
         public Items.SafeLock Cracking { get; internal set; }
@@ -1603,16 +1219,7 @@ namespace Stealth.Player
         /// <summary>Owner: the last try on the dial and when (for the minigame's feedback).</summary>
         public Items.SafeLock.Result LastTry { get; internal set; }
 
-        public float LastTryTime { get; private set; } = -10f;
-
-        /// <summary>Test hook: start cracking this safe as if E was pressed next to it.</summary>
-        public void StartCrackForTest(Items.SafeBox safe)
-        {
-            if (safe == null) { SafeCracking.StopCracking(); return; }
-            Cracking = SafeCracking.DialOf(safe);
-            CrackingSafe = safe;
-            SafeCracking.CrackStartFrame = Time.frameCount;
-        }
+        public float LastTryTime { get; internal set; } = -10f;
 
         /// <summary>The safe whose dial this player turns (its index in the house's props, -1: none) — every peer (the owner's, replicated).</summary>
         public int DialSafe { get; internal set; } = -1;
@@ -1627,60 +1234,11 @@ namespace Stealth.Player
         /// 2 bits, the turn in 1/16383 in the low 14.</summary>
         public int DialPacked => DialSafe < 0 ? 0 : ((DialSafe + 1) << 16) | (Mathf.Clamp(DialFound, 0, 3) << 14) | (Mathf.RoundToInt(Mathf.Repeat(DialTurn, 1f) * 16383f) & 0x3FFF);
 
-        /// <summary>Other peers: the owner's dial (<see cref="DialPacked"/>).</summary>
-        public void ApplyDial(int packed)
-        {
-            DialSafe = (packed >> 16) - 1;
-            DialFound = (packed >> 14) & 3;
-            DialTurn = (packed & 0x3FFF) / 16383f;
-        }
-
-        /// <summary>Owner: try the number under the pointer (LMB; also a test hook).</summary>
-        public void TryDial()
-        {
-            var safe = CrackingSafe;
-            var host = safe != null ? safe.transform : CrackingConsole != null ? CrackingConsole.transform : null;
-            if (Cracking == null || host == null) return;
-            LastTry = Cracking.Try();
-            LastTryTime = Time.time;
-            switch (LastTry)
-            {
-                case Items.SafeLock.Result.Wrong:
-                    // A loud clank: robots with ears may come.
-                    Audio.Sfx.At(Audio.Sfx.Bank?.Clank, host.position + Vector3.up, 1f, Audio.Sfx.Group.Items);
-                    EmitNoise(Tuning.Items.Safes.WrongNoise);
-                    if (CrackingConsole != null) VaultPanels.PanelEventNow(VaultConsoleRules.Wrong);
-                    break;
-                case Items.SafeLock.Result.Digit:
-                    Audio.Sfx.At(Audio.Sfx.Bank?.Latch, host.position + Vector3.up, 0.9f, Audio.Sfx.Group.Items);
-                    if (CrackingConsole != null) VaultPanels.PanelEventNow(VaultConsoleRules.Found);
-                    break;
-                case Items.SafeLock.Result.Opened:
-                    Audio.Sfx.At(Audio.Sfx.Bank?.Unlock, host.position + Vector3.up, 1f, Audio.Sfx.Group.Items);
-                    if (safe != null)
-                    {
-                        Link.SendUse(UseKind.Safe, safe.Index);
-                    }
-                    else VaultPanels.SolveConsole(CrackingConsole);
-                    SafeCracking.StopCracking();
-                    break;
-            }
-        }
-
         /// <summary>Owner: the terminal being used (null = none) and, at the hacking terminal, the robot picked on its list.</summary>
-        public SecurityTerminal UsingTerminal { get; private set; }
+        public SecurityTerminal UsingTerminal { get; internal set; }
 
         /// <summary>Server: the terminal this player sits at (-1 none): cameras do not notice them.</summary>
-        public int AtTerminal { get; private set; } = -1;
-
-        public void TerminalServer(int terminal, Detector steered, float yaw)
-        {
-            AtTerminal = terminal;
-            var camera = terminal >= 0 ? steered as SecurityCamera : null;
-            if (Terminals.Steered != null && Terminals.Steered != camera) Terminals.Steered.ReleaseServer(this);
-            Terminals.Steered = camera;
-            if (camera != null) camera.SteerServer(this, yaw);
-        }
+        public int AtTerminal { get; internal set; } = -1;
 
         public Detector TerminalView { get; internal set; }
 
@@ -1699,70 +1257,6 @@ namespace Stealth.Player
         /// <summary>0..1 of holding E at a hacking terminal.</summary>
         public float TerminalHackShare => Terminals.TerminalHold / Mathf.Max(0.05f, Interaction.TerminalHackTime);
 
-        /// <summary>Owner: Esc pressed while at a terminal, a safe's dial or a vault console — it leaves that (true), the pause menu stays shut.</summary>
-        public bool LeaveModeOnEscape()
-        {
-            if (UsingTerminal == null && Cracking == null && AtConsole == null) return false;
-            SafeCracking.LeaveAllModes();
-            return true;
-        }
-
-        /// <summary>Owner: sit down at a terminal (also a test hook: <paramref name="waitRelease"/> false = E already counts).</summary>
-        public void StartTerminal(SecurityTerminal terminal, bool waitRelease = true)
-        {
-            UsingTerminal = terminal;
-            Terminals.SendTerminalState(terminal.Index, true);
-            TerminalView = null;
-            Terminals.TerminalAt = 0;
-            Terminals.TerminalHold = 0f;
-            Terminals.TerminalWaitRelease = waitRelease; // the E that sat us down is not a hack
-            Terminals.TerminalPress = waitRelease ? -1f : 0f; // …nor a tap to leave
-            Terminals.TerminalLook = 0f;
-        }
-
-        /// <summary>Test hook: the next robot on the hacking terminal's list (as if D was pressed).</summary>
-        public void NextTerminalViewForTest() => Terminals.TerminalAt++;
-
-        /// <summary>Owner: stand up from the terminal; the camera is ours again.</summary>
-        public void StopTerminal()
-        {
-            if (ReferenceEquals(UsingTerminal, null)) return;
-            UsingTerminal = null;
-            TerminalView = null;
-            Terminals.SendTerminalState(-1, true);
-            Terminals.TerminalHold = 0f;
-            if (Camera == null) return;
-            Camera.transform.localPosition = Vector3.zero;
-            Camera.transform.localRotation = Quaternion.identity;
-        }
-
-        public void OnPingRequest(Vector3 position)
-        {
-            var gm = GameManager.Instance;
-            if (gm == null || (AtTerminal < 0 && !Terminals.WithinCallRange(position, Callouts.Team.PingRange + 5f))) return;
-            // knocked out, calling at their own body: a call for help (the team sees them through walls)
-            bool help = KnockedOut && (position - transform.position).magnitude < 1.5f;
-            gm.CalloutServer(ClientId, help ? PingKind.Help : PingKind.Here, position, null);
-        }
-
-        /// <summary>Server: the owner marked a thing (every peer finds it at this point and lights it through walls).</summary>
-        public void OnMarkThingRequest(Vector3 point)
-        {
-            var gm = GameManager.Instance;
-            if (gm == null || (AtTerminal < 0 && !Terminals.WithinCallRange(point, Callouts.Team.MarkRange + 5f))) return;
-            gm.CalloutServer(ClientId, PingKind.Thing, point, null);
-        }
-
-        /// <summary>Server: the owner marked a robot / device.</summary>
-        public void OnMarkRequest(Detector target)
-        {
-            var gm = GameManager.Instance;
-            if (gm == null || target == null || target.IsHacked) return;
-            // at a terminal the player looks through the house's cameras: the mark comes from there, not from their eyes
-            if (AtTerminal < 0 && !Terminals.WithinCallRange(target.Position, Callouts.Team.MarkRange + 5f)) return;
-            gm.CalloutServer(ClientId, PingKind.Enemy, target.Position, target);
-        }
-
         /// <summary>
         /// Where the player looks: E works on what is under the crosshair, not on whatever is nearest (null for the
         /// autopilot that holds E, <see cref="DevFlags.AutoInteract"/>: it uses whatever is in reach).
@@ -1778,13 +1272,6 @@ namespace Stealth.Player
         /// Closes on E or Tab again, the menu, a fall, or walking away from the bench.
         /// </summary>
         public bool AtUpgrades { get; internal set; }
-
-        /// <summary>Owner: the screen's own close button, or the bench is gone.</summary>
-        public void CloseUpgrades()
-        {
-            AtUpgrades = false;
-            UpgradeBench.UpgradesOpenedNow = false;
-        }
 
         /// <summary>The seat of the car this player sits on (0 the driver's … 3), −1 = on foot (from the car's replicated seats).</summary>
         public int SeatIndex => Vehicles.Car.Active != null ? Vehicles.Car.Active.SeatOf(ClientId) : -1;
@@ -1803,19 +1290,6 @@ namespace Stealth.Player
         public bool UseAvailable { get; internal set; }
 
         public float UseProgress { get; internal set; }
-
-        /// <summary>Server: the med table raised this player's health.</summary>
-        public void HealServer(int hp)
-        {
-            m_Health.Heal(hp);
-            PublishHealth();
-        }
-
-        /// <summary>Owner: hide in the hatch or climb out (also a test hook).</summary>
-        public void SetHatch(bool hide)
-        {
-            Link.SendHatch(hide);
-        }
 
         /// <summary>The drawer cabinet / lockers looked at and which part (E opens or closes it), or null.</summary>
         public Items.Storage StorageTarget { get; internal set; }
@@ -1852,8 +1326,5 @@ namespace Stealth.Player
 
         /// <summary>The panel this player works (−1: none) — every peer.</summary>
         public int ConsoleIndex => VaultConsoleRules.ConsoleOf(VaultPanels.ConsoleWire);
-
-        /// <summary>Other peers: the owner's panel face (<see cref="ConsolePacked"/>).</summary>
-        public void ApplyConsole(int packed) => VaultPanels.ConsoleWire = packed;
     }
 }

@@ -31,7 +31,7 @@ namespace Stealth.Game
         {
             if (!m_IsServer || Phase != RunPhase.Playing || DriveUntil > 0 || ActiveLevel.Layout == null || !ActiveLevel.Ready) return;
             Vehicles.Car.Active?.ClearSeatsServer();
-            foreach (var p in PlayerController.All) p.LeaveHatchServer();
+            foreach (var p in PlayerController.All) p.Callouts.LeaveHatchServer();
             m_Opened.Add(OpenKeys.Showroom(ShowroomVisit() + 1));
             OpenedVersion++;
         }
@@ -63,7 +63,7 @@ namespace Stealth.Game
             if (me == null) return;
             int count = ShowroomPieces(layout);
             var origin = FurnitureShowroom.Origin(layout.SizeX, layout.Floors);
-            me.TeleportOwner(FurnitureShowroom.Arrival(origin, (int)(me.ClientId % 64), count), Quaternion.identity);
+            me.Placement.TeleportOwner(FurnitureShowroom.Arrival(origin, (int)(me.ClientId % 64), count), Quaternion.identity);
         }
 
         /// <summary>How many pieces stand in the showroom (from its platform's size: the same count every peer placed).</summary>

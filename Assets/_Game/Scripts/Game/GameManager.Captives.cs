@@ -41,7 +41,7 @@ namespace Stealth.Game
                 if (after >= 0f && lying >= after)
                 {
                     m_SoloRescues++;
-                    p.FreeServer();
+                    p.Captivity.FreeServer();
                     Banner(Loc.Pack("banner.came_round", s.SoloRescues - m_SoloRescues));
                     continue;
                 }
@@ -68,8 +68,8 @@ namespace Stealth.Game
         /// <summary>Server: the sleeper in the hospital bed wakes by themself (with a muddled head: <see cref="PlayerController.MuddleServer"/>).</summary>
         void WakeInWardServer(PlayerController p)
         {
-            p.FreeServer();
-            p.MuddleServer(LevelRandom.Mix(ActiveLevel.Layout != null ? ActiveLevel.Layout.Seed : 0, Salt.Muddle, (int)p.ClientId + m_Run.Alarms * 31));
+            p.Captivity.FreeServer();
+            p.Ailments.MuddleServer(LevelRandom.Mix(ActiveLevel.Layout != null ? ActiveLevel.Layout.Seed : 0, Salt.Muddle, (int)p.ClientId + m_Run.Alarms * 31));
         }
     }
 }

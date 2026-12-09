@@ -39,7 +39,7 @@ namespace Stealth.Player
             // Knocked out: still a teammate — pings and marks from the eyes of the one being watched.
             bool canCall = !m_Player.Downed || m_Player.Watching != null;
             if (UiFocus.PauseMenu || !canCall || m_Player.CursorMode || m_Player.Camera == null || GameManager.Instance == null) return;
-            if (Controls.PingPressed()) m_Player.Callout(true);
+            if (Controls.PingPressed()) Callout(true);
         }
 
         int[] m_Layers;
@@ -61,6 +61,61 @@ namespace Stealth.Player
             if (calling) { m_Layers = new int[rs.Length]; for (int i = 0; i < rs.Length; i++) m_Layers[i] = rs[i].gameObject.layer; }
             for (int i = 0; i < rs.Length; i++)
                 rs[i].gameObject.layer = calling ? Stealth.Enemies.Detector.XrayLayer : (m_Layers != null && i < m_Layers.Length ? m_Layers[i] : 0);
+        }
+
+        /// <summary>Owner: ping where the crosshair points, or mark the robot in it (falls back to a ping). Also a test hook.</summary>
+        public void Callout(bool mark)
+        {
+            if (m_Player.Camera == null) return;
+            var eye = m_Player.Camera.transform.position;
+            var forward = m_Player.Camera.transform.forward;
+            if (m_Player.UsingTerminal != null && m_Player.Camera.transform.parent != null)
+            {
+                // at a terminal the camera is at its monitors: a callout still comes from the player's own eyes
+                eye = m_Player.Camera.transform.parent.position;
+                forward = m_Player.Camera.transform.parent.forward;
+            }
+            var view = (position: eye, forward: forward);
+            if (mark)
+            {
+                var target = PlayerController.MarkTarget(view.position, view.forward, Team.MarkRange, m_Player.UsingTerminal != null ? m_Player.TerminalView : null);
+                if (target != null)
+                {
+                    m_Player.Link.SendMark(target);
+                    return;
+                }
+                // not a robot: a thing (loot, a crate, a panel…) — marked for the team in yellow-green
+                if (MarkedThings.Target(view.position, view.forward, Team.MarkRange, out var point) != null)
+                {
+                    m_Player.Link.SendMarkThing(point);
+                    return;
+                }
+            }
+            if (!Physics.Raycast(view.position, view.forward, out var hit, Team.PingRange, Perception.SightMask, QueryTriggerInteraction.Ignore)) return;
+            var spot = hit.point + hit.normal * 0.05f;
+            m_Player.Link.SendPing(spot);
+        }
+
+        /// <summary>Server: the owner hides in the hatch or climbs out of it.</summary>
+        public void OnHatchRequest(bool hide)
+        {
+            var gm = GameManager.Instance;
+            if (!hide) { m_Player.InHatch = false; return; }
+            if (m_Player.Downed || gm == null || gm.Phase != RunPhase.Playing) return;
+            int hatch = Hatch.IndexNear(m_Player.transform.position);
+            if (hatch < 0) return;
+            m_Player.InHatch = true;
+            m_Player.HatchIndex = hatch;
+        }
+
+        /// <summary>Server: the team left the house (or a new one starts).</summary>
+        public void LeaveHatchServer() => m_Player.InHatch = false;
+
+        /// <summary>Server: a house starts with the team sitting in its entry hatch.</summary>
+        public void EnterHatchServer(int hatch)
+        {
+            m_Player.InHatch = true;
+            m_Player.HatchIndex = hatch;
         }
     }
 }

@@ -37,9 +37,9 @@ namespace Stealth.Player
             m_Player.Link.SendUseHand();
         }
 
-        internal bool HasScreen;              // the held model has a screen (the tablet): its box in the held thing's space
+        bool m_HasScreen;              // the held model has a screen (the tablet): its box in the held thing's space
 
-        internal Bounds ScreenBounds;
+        Bounds m_ScreenBox;
 
         float m_Raise;                 // 0 the tablet low in the hand .. 1 up before the eyes
 
@@ -50,6 +50,17 @@ namespace Stealth.Player
         bool m_HolderKnown;
 
         /// <summary>
+        /// Owner: the tablet in the hand — where its screen face is (<paramref name="parent"/>: the held thing, whose space
+        /// is the model's: X along it, +Y up; <paramref name="box"/>: the screen face's box there). False without one.
+        /// </summary>
+        public bool HeldScreen(out Transform parent, out Bounds box)
+        {
+            parent = m_Player.HeldThing != null ? m_Player.HeldThing.transform : null;
+            box = m_ScreenBox;
+            return m_Player.IsOwner && m_HasScreen && parent != null && parent.gameObject.activeInHierarchy;
+        }
+
+        /// <summary>
         /// Owner, every frame: the hand's anchor between its place low on the right and up before the eyes (the tablet
         /// raised: its screen centred in the view, facing it).
         /// </summary>
@@ -58,13 +69,13 @@ namespace Stealth.Player
             // (its place by the rule: before the eyes, or on its way out of the pocket and back)
             AnchorNow(out m_HolderPos, out m_HolderRot);
             m_HolderKnown = true;
-            if (!HasScreen) m_Player.TabletOpen = false;
-            m_Raise = Mathf.MoveTowards(m_Raise, m_Player.TabletOpen && HasScreen ? 1f : 0f, Time.deltaTime * 4f);
+            if (!m_HasScreen) m_Player.TabletOpen = false;
+            m_Raise = Mathf.MoveTowards(m_Raise, m_Player.TabletOpen && m_HasScreen ? 1f : 0f, Time.deltaTime * 4f);
             float k = m_Raise * m_Raise * (3f - 2f * m_Raise);
             var t = anchor.transform;
             if (k <= 0f) { t.SetLocalPositionAndRotation(m_HolderPos, m_HolderRot); return; }
             // the screen's centre in the anchor's own space; raised, it sits RaisedAt before the eyes, facing them
-            var centre = new Vector3(ScreenBounds.center.x, ScreenBounds.max.y, ScreenBounds.center.z);
+            var centre = new Vector3(m_ScreenBox.center.x, m_ScreenBox.max.y, m_ScreenBox.center.z);
             var inAnchor = t.InverseTransformPoint(m_Player.HeldThing.transform.TransformPoint(centre));
             // (however the hand holds it low: raised, its screen — the model's +Y — faces the eyes, its length level)
             var up = Quaternion.LookRotation(Vector3.up, Vector3.back) * Quaternion.Inverse(m_Player.HeldThing.transform.localRotation);
@@ -74,6 +85,27 @@ namespace Stealth.Player
 
         /// <summary>Where the raised tablet's screen is, in the head's space (metres before the eyes, a touch low).</summary>
         static readonly Vector3 RaisedAt = new(0f, -0.012f, 0.17f);
+
+        /// <summary>
+        /// Server: the hand key. A flashlight switches on (if it has charge) or off; a battery goes into the first flashlight
+        /// in the backpack that is not full.
+        /// </summary>
+        public void UseHandServer()
+        {
+            var inv = m_Player.Inventory;
+            int hand = inv.Backpack.HandIndex();
+            if (m_Player.Downed || hand < 0) return;
+            var e = inv.Items[hand];
+            if (m_Player.Loadout.UseConsumableServer(inv, e)) return;
+            if (e.Shape == Items.ItemCatalog.Flashlight)
+            {
+                m_Player.FlashlightOn = !m_Player.FlashlightOn && e.Color > 0;
+                return;
+            }
+            if (e.Shape == Items.ItemCatalog.Battery)
+                for (int i = 0; i < inv.Items.Count; i++)
+                    if (inv.Backpack.CanRecharge(i)) { inv.RechargeServer(hand, i); return; }
+        }
 
         /// <summary>Server: the flashlight drains while it shines; it goes out when empty, put away or when its holder falls.</summary>
         internal void UpdateFlashlightServer(float dt)
@@ -218,7 +250,7 @@ namespace Stealth.Player
             m_HeldColor = color;
             if (HeldModel != null) Object.Destroy(HeldModel);
             HeldModel = null;
-            HasScreen = false;
+            m_HasScreen = false;
             var renderer = m_Player.HeldThing.GetComponent<MeshRenderer>();
             var model = m_Player.Visuals.Models != null && shape < m_Player.Visuals.Models.Length ? m_Player.Visuals.Models[shape] : null;
             Bounds b;
@@ -232,7 +264,7 @@ namespace Stealth.Player
                 var mode = m_Player.IsOwner ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
                 foreach (var r in HeldModel.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = mode;
                 foreach (var c in HeldModel.GetComponentsInChildren<Collider>(true)) c.enabled = false;
-                HasScreen = ScreenBox(HeldModel.transform, out ScreenBounds);
+                m_HasScreen = ScreenBox(HeldModel.transform, out m_ScreenBox);
             }
             else
             {

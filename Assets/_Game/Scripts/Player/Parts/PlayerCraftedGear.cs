@@ -29,7 +29,7 @@ namespace Stealth.Player
 
         internal bool TiredReplicated;
 
-        internal static CraftedSettings Crafted => Tuning.Items.Crafted;
+        static CraftedSettings Crafted => Tuning.Items.Crafted;
 
         bool m_BenchOpenedNow;
 
@@ -124,6 +124,44 @@ namespace Stealth.Player
             if (!Physics.Raycast(ray, out var hit, Crafted.HoleReach, mask, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.7f) return false;
             point = hit.point;
             return true;
+        }
+
+        /// <summary>Server: a request of a thing made at the workbench — every condition is checked again here.</summary>
+        public void OnGearRequest(GearAction action, Detector target, Vector3 point)
+        {
+            var gm = GameManager.Instance;
+            var inv = m_Player.Inventory;
+            if (gm == null || inv == null || m_Player.Downed) return;
+            switch (action)
+            {
+                case GearAction.Ram:
+                    if (!m_Player.Espresso || target is not RobotController || target.IsHacked) return;
+                    if (!ServerReach.WithinFlat(m_Player.transform.position, target.transform.position, Crafted.RamReach)) return;
+                    if (Mathf.Abs(target.transform.position.y - m_Player.transform.position.y) > 1.5f) return;
+                    gm.RamServer(m_Player, target, Crafted.RamStun);
+                    break;
+                case GearAction.Unscrew:
+                    if (target == null || !CanUnscrew(inv)) return; // a robot or a device
+                    if (!target.CanBeHackedFrom(m_Player.transform.position, m_Player.Interaction.HackReach + 0.5f)) return;
+                    if (!target.ReachableFrom(m_Player.Hands)) return;
+                    if (!gm.UnscrewServer(m_Player, target)) return;
+                    inv.SetHeldColorServer(CraftedRules.UsedIn(gm.Level.Seed));
+                    break;
+                case GearAction.Hammer:
+                    if (m_Player.TiredArms || !inv.Backpack.HoldsExactly(ItemCatalog.Hammer)) return;
+                    if (!ServerReach.Within(m_Player.Head != null ? m_Player.Head.position : m_Player.transform.position + Vector3.up * 1.6f, point, Crafted.HoleReach)) return;
+                    if (!gm.BreakFloorServer(m_Player, point)) return;
+                    HammeredIn = gm.Level.Seed;
+                    break;
+            }
+        }
+
+        /// <summary>The upgraded screwdriver in the hand, not yet used in this house: it can take a robot or a device apart.</summary>
+        public bool CanUnscrew(PlayerInventory inv)
+        {
+            var gm = GameManager.Instance;
+            if (inv == null || gm == null || !inv.Backpack.HoldsExactly(ItemCatalog.ProScrewdriver)) return false;
+            return !CraftedRules.IsUsedIn(inv.Items[inv.Backpack.HandIndex()].Color, gm.Level.Seed);
         }
     }
 }

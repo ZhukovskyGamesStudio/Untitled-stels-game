@@ -33,7 +33,7 @@ namespace Stealth.Game
         {
             if (!m_IsServer || Phase != RunPhase.Playing || DriveUntil > 0 || ActiveLevel.Layout == null || !ActiveLevel.Ready) return;
             Vehicles.Car.Active?.ClearSeatsServer();
-            foreach (var p in PlayerController.All) p.LeaveHatchServer();
+            foreach (var p in PlayerController.All) p.Callouts.LeaveHatchServer();
             m_Opened.Add(OpenKeys.Zoo(ZooVisit() + 1));
             OpenedVersion++;
         }
@@ -67,7 +67,7 @@ namespace Stealth.Game
             var me = PlayerController.Local;
             if (me == null) return;
             int count = layout.Pens.Count;
-            me.TeleportOwner(RobotZoo.Arrival(RobotZoo.Origin(layout.Floors, count), (int)(me.ClientId % 64), count), Quaternion.identity);
+            me.Placement.TeleportOwner(RobotZoo.Arrival(RobotZoo.Origin(layout.Floors, count), (int)(me.ClientId % 64), count), Quaternion.identity);
         }
 
         /// <summary>Server: one robot of every kind into its pen (once per house: a second visit finds them as they were left).</summary>

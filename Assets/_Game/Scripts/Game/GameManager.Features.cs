@@ -234,7 +234,7 @@ namespace Stealth.Game
             if (Phase != RunPhase.Playing || IsOpened(OpenKeys.Med(player.ClientId)) || player.Hp >= Gadgets.MedTableHp) return;
             m_Opened.Add(OpenKeys.Med(player.ClientId));
             OpenedVersion++;
-            player.HealServer(Gadgets.MedTableHp);
+            player.UseActions.HealServer(Gadgets.MedTableHp);
             SoundServer(Audio.GameSound.Heal, player.transform.position + Vector3.up);
             Banner(Loc.Pack("banner.healed", player.Nick, Gadgets.MedTableHp));
         }

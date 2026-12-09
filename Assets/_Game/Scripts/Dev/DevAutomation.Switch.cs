@@ -47,7 +47,7 @@ namespace Stealth.Game
         {
             yield return new WaitForSeconds(4f);
             Log($"state: hatch={Me.InHatch} seat={Me.SeatIndex} downed={Me.Downed} terminal={Me.AtTerminal} choosing={Me.Choosing} cursor={Cursor.lockState} cam={(Camera.main != null ? Camera.main.name : "none")}");
-            if (Me.InHatch) { Me.SetHatch(false); yield return new WaitForSeconds(0.5f); }
+            if (Me.InHatch) { Me.UseActions.SetHatch(false); yield return new WaitForSeconds(0.5f); }
             var from = Me.transform.position;
             Log($"walk from {from}");
             Drive(Vector2.up);
@@ -62,7 +62,7 @@ namespace Stealth.Game
                 var itemPos = item.transform.position;
                 var stand = itemPos + Flat(Me.transform.position - itemPos).normalized * 1.4f;
                 stand.y = Mathf.Floor(itemPos.y / LevelMetrics.FloorHeight) * LevelMetrics.FloorHeight + 0.05f;
-                Me.TeleportOwner(stand, Quaternion.LookRotation(Flat(itemPos - stand)));
+                Me.Placement.TeleportOwner(stand, Quaternion.LookRotation(Flat(itemPos - stand)));
                 yield return new WaitForSeconds(1.5f);
                 int before = inv.Items.Count;
                 if (inv.Backpack.FindSpot(item.Shape, out var x, out var y, out var rot)) inv.RequestPickup(item, x, y, rot);

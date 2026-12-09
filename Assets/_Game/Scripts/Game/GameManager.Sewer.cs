@@ -205,7 +205,7 @@ namespace Stealth.Game
             foreach (var p in PlayerController.All)
             {
                 if (p.KnockedOut) p.GetComponent<PlayerInventory>()?.ClearServer();
-                p.LeaveHatchServer();
+                p.Callouts.LeaveHatchServer();
             }
             if (down > 0) Banner(Loc.Pack("banner.left_behind", down, Mathf.RoundToInt(m_Run.Settings.DeathPenalty * down * 100)));
             return true;

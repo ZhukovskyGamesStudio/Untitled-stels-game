@@ -46,7 +46,7 @@ namespace Stealth.Game
                 if (InCamp && camp == null) continue; // (the camp places them: a moment later)
                 m_Greeted.Add(p);
                 if (!InCamp || DevFlags.SkipPicking) continue;
-                p.BeginChoosingServer();
+                p.Loadout.BeginChoosingServer();
                 SitDownServer(p);
             }
         }
@@ -60,7 +60,7 @@ namespace Stealth.Game
             var sewer = CampSewer;
             if (sewer == null) return;
             var (at, yaw) = sewer.Plan.Camp.Seat(CampPlan.SeatOf(p.ClientId));
-            p.PlaceServer(sewer.transform.TransformPoint(at + Vector3.up * CampPlan.SeatTop), yaw + sewer.transform.eulerAngles.y);
+            p.Placement.PlaceServer(sewer.transform.TransformPoint(at + Vector3.up * CampPlan.SeatTop), yaw + sewer.transform.eulerAngles.y);
         }
 
         /// <summary>Server: a player up from their seat (the look picked, or a new run): behind it, facing the fire.</summary>
@@ -69,7 +69,7 @@ namespace Stealth.Game
             var sewer = CampSewer;
             if (sewer == null) return;
             var (at, yaw) = sewer.Plan.Camp.StandBy(CampPlan.SeatOf(p.ClientId));
-            p.PlaceServer(sewer.transform.TransformPoint(at), yaw + sewer.transform.eulerAngles.y);
+            p.Placement.PlaceServer(sewer.transform.TransformPoint(at), yaw + sewer.transform.eulerAngles.y);
         }
 
         /// <summary>Every peer: where the start screen's camera stands for <paramref name="p"/> — at the fire, looking at their seat (false: no camp).</summary>

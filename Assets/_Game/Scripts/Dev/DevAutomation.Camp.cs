@@ -76,7 +76,7 @@ namespace Stealth.Game
                 yield return Shot($"L{level}_03_from_the_bay");
                 // from above (the vaults are one-sided: seen from above they are not drawn)
                 bool fog = RenderSettings.fog;
-                Me.TeleportOwner(t.TransformPoint(new Vector3((x0 + x1) / 2f + 4f, 30f, 0f)), Quaternion.LookRotation(t.right));
+                Me.Placement.TeleportOwner(t.TransformPoint(new Vector3((x0 + x1) / 2f + 4f, 30f, 0f)), Quaternion.LookRotation(t.right));
                 Me.Motor.SetPitch(89f);
                 yield return new WaitForSeconds(0.5f);
                 RenderSettings.fog = false;
@@ -115,12 +115,12 @@ namespace Stealth.Game
                 yield return Shot("07a_campfire_seat");
             }
             // a newcomer's start screen for real: we sit down on our seat (the camera at the fire), then get up
-            Me.BeginChoosingServer();
+            Me.Loadout.BeginChoosingServer();
             GameManager.SitDownServer(Me);
             yield return new WaitForSeconds(1.5f);
             yield return Shot("07b_start_screen_seated");
             Log($"choosing: seated at {Me.transform.position.y - t.position.y:0.00} m, seat {CampPlan.SeatOf(Me.ClientId)}");
-            Me.FinishChoosing();
+            Me.Loadout.FinishChoosing();
             yield return new WaitForSeconds(1.0f);
             Log($"got up: choosing {Me.Choosing}, at {Me.transform.position.y - t.position.y:0.00} m");
             // the board
