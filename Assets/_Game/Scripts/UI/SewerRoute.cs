@@ -30,7 +30,7 @@ namespace Stealth.UI
             for (int tunnel = 0; tunnel < m_Sewer.Branches.Length; tunnel++)
             {
                 int way = SewerBranches.WayOf(tunnel, options.Count);
-                var sign = m_Sewer.Branches[tunnel].Sign;
+                var sign = m_Sewer.Branches[tunnel].Sign as RouteSignView;
                 if (way < 0 || sign == null) continue;
                 int lane = options[way];
                 var node = gm.Route.Node(gm.Level.Index + 1, lane);

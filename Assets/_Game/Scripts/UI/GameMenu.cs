@@ -15,7 +15,7 @@ namespace Stealth.UI
     /// </summary>
     public class GameMenu : MonoBehaviour
     {
-        public static bool IsOpen { get; private set; }
+        public static bool IsOpen { get => Game.UiFocus.PauseMenu; private set => Game.UiFocus.PauseMenu = value; }
         public static bool SettingsOpen { get; private set; }
         /// <summary>The settings page open in the settings menu (null: the menu of pages).</summary>
         public static SettingsTab? Tab => s_Tab;
@@ -203,7 +203,7 @@ namespace Stealth.UI
                 Unstuck.onClick.AddListener(() =>
                 {
                     IsOpen = false;
-                    PlayerController.Local?.RequestUnstuck();
+                    PlayerController.Local?.Placement.RequestUnstuck();
                 });
             PauseSettings.onClick.AddListener(OpenSettings);
             Leave.onClick.AddListener(() =>
@@ -498,7 +498,7 @@ namespace Stealth.UI
                 else if (SettingsOpen) CloseSettings();
                 else if (LookOpen && !running) CloseLook();
                 // at a terminal, a safe or a vault console Esc leaves that first; the next one opens the menu
-                else if (running && !IsOpen && Stealth.Player.PlayerController.Local != null && Stealth.Player.PlayerController.Local.LeaveModeOnEscape()) { }
+                else if (running && !IsOpen && Stealth.Player.PlayerController.Local != null && Stealth.Player.PlayerController.Local.Terminals.LeaveModeOnEscape()) { }
                 else if (running) IsOpen = !IsOpen;
             }
             if (running && LookOpen) CloseLook();
@@ -740,7 +740,7 @@ namespace Stealth.UI
             var gm = GameManager.Instance;
             if (Session.IsRunning)
             {
-                if (Session.IsServer && gm != null) gm.ResetCampServer();
+                if (Session.IsServer && gm != null) gm.CampSite.ResetCampServer();
                 return;
             }
             MetaSave.Save(MetaSave.DefaultPath, new MetaProgress());

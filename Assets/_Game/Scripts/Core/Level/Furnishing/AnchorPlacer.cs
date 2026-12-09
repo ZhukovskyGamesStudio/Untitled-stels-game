@@ -1,0 +1,272 @@
+using System.Collections.Generic;
+using UnityEngine;
+using static Stealth.Level.FurnishGeometry;
+
+namespace Stealth.Level
+{
+    /// <summary>
+    /// A themed room's own piece first, compact enough for a small room (a bed lengthwise along the wall, one pod, the
+    /// video wall without its console…), so the room always reads as what it is: the anchors by <see cref="AnchorOption"/>,
+    /// the charging room's docks and generator, the workshop's bays, the station's counter.
+    /// </summary>
+    internal sealed class AnchorPlacer : FurnishWorker
+    {
+        public AnchorPlacer(FurnishSite site) : base(site) { }
+
+        /// <summary>
+        /// A themed room's own piece first, compact enough for a small room (a bed lengthwise along the wall, one pod, the
+        /// video wall without its console…), so the room always reads as what it is; the rest comes after it. Tried along
+        /// every wall, longest first, with the usual walkway in front, then with a narrower one.
+        /// </summary>
+        internal void Anchor(PlanRoom room)
+        {
+            if (room.Type == RoomType.Lobby && Layout.PlanKind == HouseKind.Hospital) { Anchor(room, AnchorOption.Seats, 2, false); return; } // the waiting area's rows of seats
+            if (room.Type == RoomType.Lobby && Layout.PlanKind == HouseKind.Apartments) { Anchor(room, AnchorOption.Mailboxes, 1, false, 0.6f); return; } // the entrance hall's mailboxes
+            if (room.Type < RoomType.Gym && room.Type is not (RoomType.Kitchen or RoomType.Restroom)) return;
+            if (room.Type == RoomType.Restroom)
+            {
+                // a restroom is its stalls and its basins: both, each as big as the room takes; where no stall fits
+                // (they are 1.5 m deep: a narrow room with doors at both ends has no place for one) urinals on a wall
+                if (!Anchor(room, AnchorOption.Stalls, 3, false)) Anchor(room, AnchorOption.Urinals, 3, false);
+                Anchor(room, AnchorOption.Basins, 3, false);
+                return;
+            }
+            if (room.Type == RoomType.Workshop) { WorkshopBays(room); return; }
+            if (room.Type == RoomType.Ward) { if (!Anchor(room, AnchorOption.Biggest, 1, false)) Anchor(room, AnchorOption.Smaller, 1, false); return; } // two beds, or one
+            // the flats: the bed with its night tables (or the bed alone), the sofa (with its coffee table), the bath, then the
+            // toilet and the basin, the hallway's shoe cabinet under the coat hooks
+            if (room.Type is RoomType.Bedroom or RoomType.Living) { if (!Anchor(room, AnchorOption.Biggest, 1, false, 0.8f)) Anchor(room, AnchorOption.Smaller, 1, false, 0.7f); return; }
+            if (room.Type == RoomType.Bathroom) { Anchor(room, AnchorOption.Bath, 1, false, 0.6f); Anchor(room, AnchorOption.ToiletBasin, 1, false, 0.6f); return; }
+            if (room.Type == RoomType.FlatHall) { Anchor(room, AnchorOption.Biggest, 2, false, 0.7f); return; }
+            if (room.Type == RoomType.Morgue)
+            {
+                // the bank of body fridges against a wall (the big one, or the small one where doors leave less wall; the
+                // cold room a second bank), the suite's counter with its sink, then the free-standing group in the middle
+                // (MorgueLayoutOf: the suite's row of tables, the cold room's row of trolleys, the mixed morgue's table)
+                MorgueKind = ClinicRooms.MorgueLayoutOf(Layout.Seed, room.Id);
+                if (!Anchor(room, AnchorOption.Biggest, 1, false, 0.8f)) Anchor(room, AnchorOption.Smaller, 1, false, 0.7f);
+                else if (MorgueKind == MorgueLayout.Cold) Anchor(room, AnchorOption.Smaller, 1, false, 0.8f);
+                if (MorgueKind == MorgueLayout.Suite) Anchor(room, AnchorOption.MorgueCounter, 1, false, 0.8f);
+                for (MorgueTables = MorgueKind == MorgueLayout.Mixed ? 1 : 3; MorgueTables >= 1; MorgueTables--)
+                    if (AnchorFree(room))
+                    {
+                        if (MorgueKind == MorgueLayout.Suite) LampsOverTables(room);
+                        MorgueTables = 1;
+                        return;
+                    }
+                MorgueTables = 1;
+                BareIsland = true; // (a small morgue: the table alone, or its head against a wall)
+                bool free = AnchorFree(room);
+                BareIsland = false;
+                if (!free) Anchor(room, AnchorOption.Smallest, 1, false, 0.8f);
+                if (MorgueKind == MorgueLayout.Suite) LampsOverTables(room);
+                return;
+            }
+            if (room.Type == RoomType.Lab && Clinic)
+            {
+                // what the lab is (LabLayoutOf) by its wall piece — the analysers, the fume hood with its reagents, the biosafety
+                // cabinet with its freezer — and its island (the islands pass adds more of them where the floor takes them)
+                LabKind = ClinicRooms.LabLayoutOf(Layout.Seed, room.Id);
+                if (!Anchor(room, AnchorOption.LabPair, 1, false, 0.8f)) Anchor(room, AnchorOption.LabOne, 1, false, 0.7f);
+                // then what a lab is known by (2026-12-08 references): rows of the same bench out from a wall, each under its
+                // reagent shelves, stools down both sides and aisles between — the islands pass is the fallback where none fit
+                LabRowsPlaced = Anchor(room, AnchorOption.LabRows, ClinicRooms.LabRowShapes.Length, false, 0.8f);
+                return;
+            }
+            if (room.Type == RoomType.NurseStation && StationCounter(room)) return;
+            if (room.Type is RoomType.NurseStation or RoomType.Operating or RoomType.Imaging) // in the middle
+            {
+                AnchorFree(room);
+                if (room.Type == RoomType.Operating)
+                    for (int i = Layout.Props.Count - 1; i >= 0; i--)
+                        if (Layout.Props[i].Kind == PropKind.SurgicalTable && Plan.RoomAt(Layout.Props[i].Position + Vector3.up * 0.3f) == room)
+                        {
+                            // the lamps hang from the ceiling over the table (nothing to walk into: no check against what stands under them)
+                            Placer.Put(room, PropKind.SurgicalLights, Layout.Props[i].Position, Layout.Props[i].RotationY);
+                            break;
+                        }
+                return;
+            }
+            if (room.Type == RoomType.ChargingStation) { ChargingStation(room); return; }
+            if (room.Type == RoomType.PaintBooth) { AnchorFree(room); return; } // the car in the middle of the booth
+            if (room.Type == RoomType.ControlRoom)
+            {
+                // the house's two robot terminals: side by side, or each against its own wall (the video wall if neither fits)
+                // (a narrower way past them where the walls are short: the second terminal belongs here too)
+                if (Anchor(room, AnchorOption.TwoTerminals, 1, false, 0.7f)) return;
+                if (Anchor(room, AnchorOption.OneTerminal, 1, false, 0.7f)) { Anchor(room, AnchorOption.OneTerminal, 1, false, 0.7f); return; }
+                Anchor(room, AnchorOption.VideoWall, 1, true);
+                return;
+            }
+            Anchor(room, AnchorOption.Biggest, AnchorOption.Count, true);
+        }
+
+        /// <summary>
+        /// The first of <paramref name="count"/> options of <see cref="RoomFurnishing.Anchor"/> from <paramref name="first"/> (an <see cref="AnchorOption"/>)
+        /// that fits along a wall (or, when <paramref name="free"/>, in the middle).
+        /// </summary>
+        internal bool Anchor(PlanRoom room, int first, int count, bool free, float narrowest = 1.0f)
+        {
+            var faces = Inside.FacesOf(room);
+            // stalls are deep (1.5 m): at the end wall of a narrow restroom they leave the whole length to walk, along
+            // its side they would leave a slot
+            if (room.Type == RoomType.Restroom && first == AnchorOption.Stalls) faces.Reverse();
+            float y = LevelLayout.FloorY(room.Floor);
+            // the best option first (the biggest), smaller ones where doors leave too little wall
+            for (int option = first; option < first + count; option++)
+                foreach (float walk in narrowest < 1.0f ? new[] { 1.7f, 1.0f, narrowest } : new[] { 1.7f, 1.0f })
+                    foreach (var (w, n) in faces)
+                    {
+                        var u = new Vector3(w.Dir.x, 0, w.Dir.y);
+                        // (from the faces of the walls at its ends: the wall's line runs into them by half their thickness)
+                        float end0 = LevelMetrics.WallThickness / 2f + 0.05f, end1 = w.Length - LevelMetrics.WallThickness / 2f - 0.05f;
+                        for (float t = end0; t < end1 - 0.1f; t += 0.25f)
+                        {
+                            var face = new Vector3(w.A.x, y, w.A.y) + u * t + n * (LevelMetrics.WallThickness / 2f);
+                            var batch = new PieceBatch();
+                            float width = FurnishingOf(room)?.Anchor(room, new GroupSpot(new WallFrame(face, u, n), batch, Rng), option) ?? 0f;
+                            if (width <= 0f || t + width > end1) break;
+                            var shift = u * (width / 2f);
+                            for (int i = 0; i < batch.Pieces.Count; i++) { var q = batch.Pieces[i]; q.Pos += shift; batch.Pieces[i] = q; }
+                            for (int i = 0; i < batch.Items.Count; i++) batch.Items[i] += shift;
+                            if (WallFill.Deep(room, face + shift, n, batch, walk) && Placer.TryCommit(room, batch, front: n)) return true;
+                        }
+                    }
+            if (!free) return false;
+            // doors everywhere along the walls: the piece stands free in the room, an aisle round it
+            var b = room.Bounds;
+            var spots = new List<Vector3>();
+            for (float x = b.xMin + 1.2f; x < b.xMax - 1.1f; x += 0.5f)
+                for (float z = b.yMin + 1.2f; z < b.yMax - 1.1f; z += 0.5f)
+                    if (Inside.InRoom(room.Floor, room.Id, x, z)) spots.Add(new Vector3(x, y, z));
+            var c = room.Center;
+            spots.Sort((p, q) => (p - c).sqrMagnitude.CompareTo((q - c).sqrMagnitude));
+            bool wide = b.width >= b.height;
+            foreach (var s in spots)
+            {
+                // the room's own free-standing group (a table, a bed, a pool table — never a thing that hangs on a wall)
+                var f = new WallFrame(s, wide ? Vector3.right : Vector3.forward, wide ? Vector3.forward : Vector3.left);
+                var batch = new PieceBatch();
+                IslandFill.Island(room, f, batch);
+                if (batch.Pieces.Count > 0 && batch.Pieces.TrueForAll(p => p.Solid) && Placer.TryCommit(room, batch, 0.05f, 0.9f)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>How many docks a charging room tries for — one per this much of its floor, m² (pairs while the walls take them, then singles).</summary>
+        const float AreaPerDock = 4f;
+
+        /// <summary>A charging room's docks at least and at most.</summary>
+        const int FewestDocks = 4, MostDocks = 12;
+
+        /// <summary>
+        /// The robots' charging room (<see cref="ChargingRooms"/>): their docks along the walls first — where the guards
+        /// rest —, then the generator (free in the middle of a big room, else against a wall), and the one piece the humans
+        /// left, pushed askew against a wall. The walls then fill with battery stacks, scrap shrines, conduit growths and
+        /// cable masses (<see cref="ServiceFurnishing"/>).
+        /// </summary>
+        void ChargingStation(PlanRoom room)
+        {
+            GeneratorPlaced = false;
+            int docks = 0, wanted = Mathf.Clamp(Mathf.FloorToInt(room.Area / AreaPerDock), FewestDocks, MostDocks);
+            while (docks + 2 <= wanted && Anchor(room, AnchorOption.DockPair, 1, false, 0.8f)) docks += 2;
+            while (docks < wanted && Anchor(room, AnchorOption.Dock, 1, false, 0.8f)) docks++;
+            if (!(room.Area >= 24f && AnchorFree(room))) Anchor(room, AnchorOption.Generator, 1, false, 0.8f);
+            GeneratorPlaced = true;
+            Anchor(room, AnchorOption.Remnant, 1, false, 0.8f);
+        }
+
+        /// <summary>
+        /// The workshop hall's service bays along the street wall, one per 4 m: a closed sectional door against the wall, the
+        /// painted lines of the bay and in it a car up on a lift, a car with its hood up, one parked, one on jack stands or
+        /// a lift waiting empty — nose in, as they drive in. Where a doorway keeps the floor clear, the bay is left out.
+        /// </summary>
+        void WorkshopBays(PlanRoom room)
+        {
+            (PlanWall w, Vector3 n) street = default;
+            bool found = false;
+            foreach (var face in Inside.FacesOf(room))
+            {
+                if (face.n.z < 0.9f) continue;                     // the street is at z = 0: its wall's inner side looks +z
+                if (!found || face.w.A.y < street.w.A.y - 0.01f || (Mathf.Abs(face.w.A.y - street.w.A.y) < 0.01f && face.w.Length > street.w.Length))
+                {
+                    street = face;
+                    found = true;
+                }
+            }
+            if (!found) return;
+            var (wall, n) = street;
+            var u = new Vector3(wall.Dir.x, 0, wall.Dir.y);
+            float y = LevelLayout.FloorY(room.Floor);
+            var origin = new Vector3(wall.A.x, y, wall.A.y) + n * (LevelMetrics.WallThickness / 2f);
+            float bay = GaragePlanner.BayWidth;
+            int count = Mathf.FloorToInt((wall.Length - 0.6f) / bay);
+            float t0 = (wall.Length - count * bay) / 2f;
+            var cars = new[] { PropKind.LiftCar, PropKind.CarHoodOpen, PropKind.CarParked, PropKind.CarOnStands, PropKind.LiftEmpty };
+            var odds = new[] { 0.35, 0.2, 0.15, 0.15, 0.15 };
+            for (int k = 0; k < count; k++)
+            {
+                var f = new WallFrame(origin + u * (t0 + k * bay + bay / 2f), u, n);
+                double roll = Rng.NextDouble();
+                int pick = 0;
+                for (double acc = odds[0]; pick < odds.Length - 1 && roll > acc; acc += odds[++pick]) { }
+                var car = cars[pick];
+                // the whole bay first; where a doorway or a patrol keeps some of it free: without the door, without the lines,
+                // a narrower car
+                foreach (var (door, lines, kind) in new[] { (true, true, car), (false, true, car), (false, false, car), (false, false, PropKind.CarParked) })
+                {
+                    var b = new PieceBatch();
+                    if (door) b.Add(PropKind.GarageDoor, f.P(0, 0.01f), f.Face, solid: false);
+                    if (lines) b.Add(PropKind.BayLines, f.P(0, 3.3f, 0.002f), f.Face, solid: false);
+                    b.Add(kind, f.P(0, 3.4f), f.Face);
+                    // a part left on the trunk lid of a car waiting its turn
+                    if (kind is PropKind.CarParked or PropKind.CarHoodOpen && Chance(0.5)) b.Item(f.P(R(-0.3f, 0.3f), 1.7f, 0.9f));
+                    if (Placer.TryCommit(room, b, 0.05f)) break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The nurse station's counter: parallel to its open side, facing the corridor a little way in (the nurses see
+        /// the corridor and whoever comes up to the ledge), their chairs behind it.
+        /// </summary>
+        bool StationCounter(PlanRoom room)
+        {
+            foreach (var d in Layout.Doorways)
+            {
+                if (d.Kind != EdgeType.Open || (d.RoomA != room.Id && d.RoomB != room.Id)) continue;
+                var across = d.Rotation * Vector3.forward;
+                across.y = 0f;
+                if (Vector3.Dot(room.Center - d.Position, across) < 0f) across = -across;
+                across.Normalize();
+                var along = Vector3.Cross(Vector3.up, across);
+                float yaw = Mathf.Atan2(-across.x, -across.z) * Mathf.Rad2Deg; // its front to the corridor
+                foreach (float depth in new[] { 4.6f, 4.0f, 3.2f, 2.6f, 2.1f, 1.7f }) // past the room's middle: the floor before it stays open to the corridor (a shallow station: nearer the open wall)
+                {
+                    var p = d.Position + across * depth;
+                    p.y = LevelLayout.FloorY(room.Floor);
+                    var b = new PieceBatch();
+                    b.Add(PropKind.NurseStationDesk, p, yaw);
+                    b.Add(PropKind.Chair, p + across * 0.95f - along * 0.7f, yaw);
+                    b.Add(PropKind.Chair, p + across * 0.95f + along * 0.7f, yaw);
+                    b.Item(p + across * 0.1f + along * R(-1f, 1f) + Vector3.up * 0.765f); // (the work top: 0.76)
+                    if (Placer.TryCommit(room, b, 0.05f)) return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>The room's own free-standing group in the middle (no option against a wall tried).</summary>
+        bool AnchorFree(PlanRoom room) => Anchor(room, 0, 0, true);
+
+        /// <summary>The suite's lamps from the ceiling, one over each of its autopsy tables (nothing to walk into, as in a theatre).</summary>
+        void LampsOverTables(PlanRoom room)
+        {
+            int count = Layout.Props.Count;
+            for (int i = 0; i < count; i++)
+                if (Layout.Props[i].Kind is PropKind.AutopsyTable or PropKind.AutopsyTableCovered && Plan.RoomAt(Layout.Props[i].Position + Vector3.up * 0.3f) == room)
+                    Placer.Put(room, PropKind.SurgicalLights, Layout.Props[i].Position, Layout.Props[i].RotationY);
+        }
+
+    }
+}

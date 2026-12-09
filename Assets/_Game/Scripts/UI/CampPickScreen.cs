@@ -35,14 +35,14 @@ namespace Stealth.UI
                 int k = i;
                 if (Cards[i] != null && Cards[i].Button != null) Cards[i].Button.onClick.AddListener(() => Pick(k));
             }
-            if (Close != null) Close.onClick.AddListener(() => PlayerController.Local?.CloseCamp());
+            if (Close != null) Close.onClick.AddListener(() => PlayerController.Local?.CampStands.CloseCamp());
         }
 
         static void Pick(int k)
         {
             var me = PlayerController.Local;
             if (me == null || me.AtCamp == null) return;
-            me.RequestCampPick(me.AtCamp.Building, k);
+            me.CampStands.RequestCampPick(me.AtCamp.Building, k);
             Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
         }
 
@@ -56,7 +56,7 @@ namespace Stealth.UI
             Wire();
             var building = me.AtCamp.Building;
             Ui.Set(Title, Loc.T(CampStand.NameKey(building)), UiPalette.Ink);
-            int count = MetaRules.PickCount(building), mine = me.PickOf(building);
+            int count = MetaRules.PickCount(building), mine = me.CampStands.PickOf(building);
             for (int k = 0; k < Cards.Length; k++)
             {
                 var v = Cards[k];

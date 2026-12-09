@@ -10,7 +10,7 @@ namespace Stealth.Level
     /// The gas is a field in the world, drawn by the gas pass (Art/Shaders/GasFog.shader, before post-processing): none at
     /// the outer walls, thickening linearly to full <see cref="StyleWorld.GasClear"/> metres out, a layer over the ground
     /// that thins out with height — so the sky panorama (<see cref="StyleWorld.Sky"/>) shows above it, through doors and
-    /// windows (real holes with glass, LevelBuilder.Wall). The same density in C# is here for the tests.
+    /// windows (real holes with glass, WallBuilder.Wall). The same density in C# is here for the tests.
     /// </summary>
     public static class GasView
     {

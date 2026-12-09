@@ -80,7 +80,7 @@ namespace Stealth.EditorTools
                 {
                     var go = Object.Instantiate(prefab);
                     var rig = go.GetComponent<HumanRig>();
-                    PlayerLooks.Paint(go.transform, (int)dept, dept);
+                    PlayerPaint.Paint(go.transform, (int)dept, dept);
                     rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                     rig.Animator.Rebind();
                     // as PlayerController.UpdateOwnLook and UpdateRig do: no head, the body under the eyes, its own right

@@ -60,10 +60,10 @@ namespace Stealth.Level
 
         /// <summary>The key works only from the hand.</summary>
         public static bool HasKey(PlayerController player) =>
-            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Holds(ItemCatalog.CageKey);
+            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Backpack.Holds(ItemCatalog.CageKey);
 
         static bool Carries(PlayerController player) =>
-            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Has(ItemCatalog.CageKey);
+            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Backpack.Has(ItemCatalog.CageKey);
 
         public override string Prompt(PlayerController player, out bool available)
         {

@@ -49,7 +49,7 @@ namespace Stealth.Level
         public override string Prompt(PlayerController player, out bool available)
         {
             var inv = player != null ? player.GetComponent<PlayerInventory>() : null;
-            available = Waiting && inv != null && inv.Carries(ItemCatalog.Reactor);
+            available = Waiting && inv != null && inv.Backpack.Carries(ItemCatalog.Reactor);
             return Waiting ? Loc.T(available ? "use.courier" : "use.courier.none") : null;
         }
 

@@ -46,13 +46,4 @@ namespace Stealth.Configs
             return (mesh != null && m_Parts.TryGetValue((mesh, material), out surface)) || m_Materials.TryGetValue(material, out surface);
         }
     }
-
-    /// <summary>The surface of one part of one model.</summary>
-    [Serializable]
-    public struct PartSurface
-    {
-        [Tooltip("The part's mesh (in its model's FBX)")] public Mesh Mesh;
-        [Tooltip("The material it carries")] public Material From;
-        public Material To;
-    }
 }

@@ -1,0 +1,222 @@
+using Stealth.Configs;
+using Stealth.Game;
+using Stealth.Items;
+using Stealth.Level;
+using Stealth.Player;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace Stealth.Enemies
+{
+    /// <summary>
+    /// «Ready — act» (<see cref="TelegraphRules"/>): no attack of a robot lands at once. The server starts the windup
+    /// (<see cref="RobotTraits.Windup"/>) and every peer shows it — the body draws back (<see cref="RobotAnimator.Telegraph"/>),
+    /// a gun's sight line follows the player and stops, a shriek's ring is drawn in; the robot stands meanwhile, turned to
+    /// its target until the aim stops. When the windup is over the attack acts (<see cref="RobotRoles.AttackServer"/>) and harms only
+    /// a player who is still where it goes. The point a shot or a net stopped on is replicated (<see cref="Detector.Anchor"/>).
+    /// </summary>
+    public sealed class RobotTelegraph
+    {
+        readonly RobotController m_Robot;
+
+        internal RobotTelegraph(RobotController owner)
+        {
+            m_Robot = owner;
+        }
+
+        internal IIntruder AttackTarget;
+
+        internal float m_AttackStart, AttackStandUntil;
+
+        Vector3 m_AttackAim;
+
+        bool m_AimStopped;
+
+        /// <summary>Server: the brain decided to attack — the windup starts on every peer (without one: the attack acts now).</summary>
+        internal void BeginAttackServer(IIntruder target)
+        {
+            if (AttackTarget != null || target == null) return;
+            var kind = m_Robot.Traits.Attack;
+            var from = m_Robot.Muzzle != null ? m_Robot.Muzzle.position : m_Robot.Feet + Vector3.up * 1.1f;
+            var at = Perception.AimPoint(target, 0.6f);
+            // nothing to start: a wall between them, a player already in a net
+            if (RoleRules.NeedsLine(kind) && Perception.WallBetween(from, at)) return;
+            if (kind == AttackKind.Net && (target is not PlayerController player || player.Netted)) return;
+            if (m_Robot.Traits.Windup <= 0f)
+            {
+                m_Robot.Roles.AttackServer(target, at);
+                return;
+            }
+            AttackTarget = target;
+            m_AttackStart = Time.time;
+            m_AttackAim = at;
+            m_AimStopped = false;
+            if (TelegraphRules.Aimed(kind)) m_Robot.SetAnchor(Detector.NoAnchor);
+            m_Robot.Pulse(RobotController.PulseReady);
+        }
+
+        /// <summary>Server, every frame after the brain: the windup runs — it stands, follows its target until the aim stops, then acts.</summary>
+        internal void UpdateAttackServer(float now, float dt)
+        {
+            if (AttackTarget == null)
+            {
+                if (now < AttackStandUntil) m_Robot.Agent.isStopped = true;
+                return;
+            }
+            var target = AttackTarget;
+            m_Robot.Agent.isStopped = true;
+            float t = now - m_AttackStart;
+            if (TelegraphRules.Follows(t, m_Robot.Traits.Windup))
+            {
+                m_AttackAim = Perception.AimPoint(target, 0.6f);
+                m_Robot.FaceNow(target.Position, dt);
+            }
+            else if (!m_AimStopped)
+            {
+                m_AimStopped = true;
+                if (TelegraphRules.Aimed(m_Robot.Traits.Attack)) m_Robot.SetAnchor(m_AttackAim); // every peer: where the shot will go
+            }
+            if (t < m_Robot.Traits.Windup) return;
+            AttackTarget = null;
+            AttackStandUntil = now + TelegraphRules.StandAfter;
+            m_Robot.Roles.AttackServer(target, m_AttackAim);
+        }
+
+        /// <summary>Server: switched off (or the game stopped) in the middle of a windup — nothing lands.</summary>
+        internal void CancelAttackServer()
+        {
+            AttackTarget = null;
+            AttackStandUntil = 0f;
+        }
+
+        float m_ShownAt = -1f;
+
+        Vector3 m_ShownAim;
+
+        bool m_ShownAct;
+
+        float m_TracerWidth = -1f;
+
+        /// <summary>The sight line of an aiming gun and the flash of its shot are this wide, of the tracer's own width.</summary>
+        const float SightWidth = 0.3f, SightHeldWidth = 0.55f;
+
+        /// <summary>The sight line stops this far short of the player it is on (inside their camera it would fill the screen), metres.</summary>
+        const float SightShort = 0.5f;
+
+        /// <summary>The flash of a shot stays this long, seconds.</summary>
+        const float ShotFlash = 0.08f;
+
+        /// <summary>Every peer: the pulse that starts a windup. True if the effect was that.</summary>
+        internal bool OnAttackPulse(byte effect)
+        {
+            if (effect != RobotController.PulseReady) return false;
+            var kind = m_Robot.Traits.Attack;
+            float windup = Mathf.Max(m_Robot.Traits.Windup, 0.05f);
+            m_ShownAt = Time.time;
+            m_ShownAct = false;
+            m_ShownAim = m_Robot.Muzzle != null ? m_Robot.Muzzle.position + m_Robot.Muzzle.forward * m_Robot.Traits.AttackRange : m_Robot.Position;
+            var anim = m_Robot.GetComponent<RobotAnimator>();
+            if (anim != null) anim.Telegraph(kind, windup);
+            if (m_Robot.Tripod != null) m_Robot.Tripod.Strike(windup / TripodGait.StrikeHit); // (the boom comes down as the windup ends)
+            var bank = Audio.Sfx.Bank;
+            // a rising servo for what is drawn back; the faster the windup, the higher
+            float pitch = Mathf.Clamp(0.75f / windup, 0.9f, 2.2f);
+            switch (kind)
+            {
+                case AttackKind.Shoot:
+                    Audio.Sfx.At(bank?.CameraBeep, m_Robot.Position, 0.9f, Audio.Sfx.Group.Robots, 1.3f);
+                    break;
+                case AttackKind.Gas:
+                    Audio.Sfx.At(bank?.GasHiss, m_Robot.Position, 0.45f, Audio.Sfx.Group.Robots, 1.6f);
+                    break;
+                case AttackKind.Shriek:
+                    Audio.Sfx.At(bank?.MotorTurbine, m_Robot.Position, 0.9f, Audio.Sfx.Group.Robots, 1.8f);
+                    if (m_Robot.RadioRipplePrefab != null)
+                    {
+                        // the ring of its reach, drawn in to it: who stands inside when it closes is stunned
+                        var ring = Object.Instantiate(m_Robot.RadioRipplePrefab, m_Robot.transform.position, Quaternion.identity);
+                        ring.StartRadius = m_Robot.Traits.RoleRadius;
+                        ring.EndRadius = 0.3f;
+                        ring.Duration = windup;
+                    }
+                    break;
+                default:
+                    Audio.Sfx.At(bank?.MotorServo, m_Robot.Position, 0.8f, Audio.Sfx.Group.Robots, pitch);
+                    break;
+            }
+            return true;
+        }
+
+        /// <summary>Every peer, every frame: the windup shown — a gun's sight line on the player, then on the spot it stopped on; the whoosh of a blow.</summary>
+        internal void ShowAttack()
+        {
+            if (m_ShownAt < 0f) return;
+            float windup = Mathf.Max(m_Robot.Traits.Windup, 0.05f);
+            float t = Time.time - m_ShownAt;
+            var kind = m_Robot.Traits.Attack;
+            if (m_Robot.IsHacked) t = float.MaxValue; // switched off: the show is over
+            if (!m_ShownAct && t >= windup && t < windup + 1f)
+            {
+                m_ShownAct = true;
+                if (TelegraphRules.Melee(kind)) Audio.Sfx.At(Audio.Sfx.Bank?.NetThrow, m_Robot.Position, 0.9f, Audio.Sfx.Group.Robots); // a whoosh
+            }
+            if (m_Robot.Tracer != null && kind == AttackKind.Shoot && t < windup)
+            {
+                if (m_TracerWidth < 0f) m_TracerWidth = m_Robot.Tracer.widthMultiplier;
+                bool follows = TelegraphRules.Follows(t, windup);
+                if (follows)
+                {
+                    var seen = m_Robot.FocusClient != Detector.Nobody ? PlayerController.Find(m_Robot.FocusClient) : null;
+                    if (seen != null) m_ShownAim = Perception.AimPoint(seen, 0.6f);
+                }
+                else if (m_Robot.HasAnchor) m_ShownAim = m_Robot.Anchor;
+                AimTracer(m_ShownAim, SightShort);
+                m_Robot.Tracer.widthMultiplier = m_TracerWidth * (follows ? SightWidth : SightHeldWidth);
+                m_Robot.Tracer.enabled = true;
+            }
+            if (t >= windup + ShotFlash)
+            {
+                if (m_Robot.Tracer != null && kind == AttackKind.Shoot)
+                {
+                    m_Robot.Tracer.enabled = false;
+                    if (m_TracerWidth >= 0f) m_Robot.Tracer.widthMultiplier = m_TracerWidth;
+                }
+                m_ShownAt = -1f;
+            }
+        }
+
+        /// <summary>Every peer: the shot — the tracer at its full width from the muzzle to where it was aimed.</summary>
+        internal void ShowShot()
+        {
+            if (m_Robot.Tracer == null) return;
+            if (m_TracerWidth < 0f) m_TracerWidth = m_Robot.Tracer.widthMultiplier;
+            if (m_ShownAt >= 0f)
+            {
+                if (m_Robot.HasAnchor) m_ShownAim = m_Robot.Anchor;
+                AimTracer(m_ShownAim, 0f);
+                m_ShownAt = Time.time - Mathf.Max(m_Robot.Traits.Windup, 0.05f); // (the flash is counted from the shot heard, not from the windup's own clock)
+                m_ShownAct = true;
+            }
+            m_Robot.Tracer.widthMultiplier = m_TracerWidth;
+            m_Robot.Tracer.enabled = true;
+            m_Robot.CancelInvoke(nameof(HideTracer));
+            m_Robot.Invoke(nameof(HideTracer), ShotFlash);
+        }
+
+        void HideTracer()
+        {
+            if (m_Robot.Tracer != null) m_Robot.Tracer.enabled = false;
+        }
+
+        /// <summary>The tracer (a line in the muzzle's frame) from the muzzle towards <paramref name="point"/>, ending <paramref name="shortBy"/> before it.</summary>
+        void AimTracer(Vector3 point, float shortBy)
+        {
+            var from = m_Robot.Tracer.transform.position;
+            var to = point - from;
+            float length = Mathf.Max(to.magnitude - shortBy, 0.1f);
+            m_Robot.Tracer.SetPosition(0, Vector3.zero);
+            m_Robot.Tracer.SetPosition(1, m_Robot.Tracer.transform.InverseTransformPoint(from + to.normalized * length));
+        }
+    }
+}

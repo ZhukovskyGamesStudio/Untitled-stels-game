@@ -62,7 +62,7 @@ namespace Stealth.Net
         {
             m_Buffer.Clear();
             foreach (var e in m_Items) m_Buffer.Add(e.ToEntry());
-            m_Inventory.ApplyReplicated(m_Buffer);
+            m_Inventory.Backpack.ApplyReplicated(m_Buffer);
         }
 
         // ------------------------------------------------------------------ requests (owner → server)
@@ -85,29 +85,29 @@ namespace Stealth.Net
         public void RequestCombine() => CombineRpc();
 
         [Rpc(SendTo.Server)]
-        void ShelfRpc(byte shelf, int index, byte x, byte y, byte rot) => m_Inventory.ShelfServer(shelf, index, x, y, rot);
+        void ShelfRpc(byte shelf, int index, byte x, byte y, byte rot) => m_Inventory.Bench.ShelfServer(shelf, index, x, y, rot);
 
         [Rpc(SendTo.Server)]
-        void UnshelfRpc(byte shelf, NetInventoryEntry from, byte x, byte y, byte rot) => m_Inventory.UnshelfServer(shelf, from.ToEntry(), x, y, rot);
+        void UnshelfRpc(byte shelf, NetInventoryEntry from, byte x, byte y, byte rot) => m_Inventory.Bench.UnshelfServer(shelf, from.ToEntry(), x, y, rot);
 
         [Rpc(SendTo.Server)]
-        void ShelfMoveRpc(byte shelf, NetInventoryEntry from, byte x, byte y, byte rot) => m_Inventory.ShelfMoveServer(shelf, from.ToEntry(), x, y, rot);
+        void ShelfMoveRpc(byte shelf, NetInventoryEntry from, byte x, byte y, byte rot) => m_Inventory.Bench.ShelfMoveServer(shelf, from.ToEntry(), x, y, rot);
         public void RequestCarUpgrade(byte upgrade) => CarUpgradeRpc(upgrade);
 
         [Rpc(SendTo.Server)]
-        void BenchRpc(int index, byte x, byte y, byte rot) => m_Inventory.BenchServer(index, x, y, rot);
+        void BenchRpc(int index, byte x, byte y, byte rot) => m_Inventory.Bench.BenchServer(index, x, y, rot);
 
         [Rpc(SendTo.Server)]
-        void UnbenchRpc(NetInventoryEntry from, byte x, byte y, byte rot) => m_Inventory.UnbenchServer(from.ToEntry(), x, y, rot);
+        void UnbenchRpc(NetInventoryEntry from, byte x, byte y, byte rot) => m_Inventory.Bench.UnbenchServer(from.ToEntry(), x, y, rot);
 
         [Rpc(SendTo.Server)]
-        void BenchMoveRpc(NetInventoryEntry from, byte x, byte y, byte rot) => m_Inventory.BenchMoveServer(from.ToEntry(), x, y, rot);
+        void BenchMoveRpc(NetInventoryEntry from, byte x, byte y, byte rot) => m_Inventory.Bench.BenchMoveServer(from.ToEntry(), x, y, rot);
 
         [Rpc(SendTo.Server)]
-        void CombineRpc() => m_Inventory.CombineServer();
+        void CombineRpc() => m_Inventory.Bench.CombineServer();
 
         [Rpc(SendTo.Server)]
-        void CarUpgradeRpc(byte upgrade) => m_Inventory.CarUpgradeServer(upgrade);
+        void CarUpgradeRpc(byte upgrade) => m_Inventory.Upgrades.CarUpgradeServer(upgrade);
         public void RequestSellStashed(InventoryEntry from) => SellStashedRpc(NetInventoryEntry.From(from));
         public void RequestStashWorld(WorldItem item, byte x, byte y, byte rot) => StashWorldRpc(item.GetComponent<NetworkObject>(), x, y, rot);
         public void RequestSellWorld(WorldItem item) => SellWorldRpc(item.GetComponent<NetworkObject>());
@@ -115,22 +115,22 @@ namespace Stealth.Net
         public void RequestTakeCargo(ulong cargo, byte x, byte y, byte rot) => TakeCargoRpc(cargo, x, y, rot);
 
         [Rpc(SendTo.Server)]
-        void TakeCargoRpc(ulong cargo, byte x, byte y, byte rot) => m_Inventory.TakeCargoServer(Vehicles.CargoItem.Unpack(cargo), x, y, rot);
+        void TakeCargoRpc(ulong cargo, byte x, byte y, byte rot) => m_Inventory.CarBed.TakeCargoServer(Vehicles.CargoItem.Unpack(cargo), x, y, rot);
 
         public void RequestCargo(int index, byte x, byte y, byte rot) => CargoRpc(index, x, y, rot);
 
         [Rpc(SendTo.Server)]
-        void CargoRpc(int index, byte x, byte y, byte rot) => m_Inventory.CargoServer(index, x, y, rot);
+        void CargoRpc(int index, byte x, byte y, byte rot) => m_Inventory.CarBed.CargoServer(index, x, y, rot);
 
         public void RequestCargoMove(ulong cargo, byte x, byte y, byte rot) => CargoMoveRpc(cargo, x, y, rot);
 
         [Rpc(SendTo.Server)]
-        void CargoMoveRpc(ulong cargo, byte x, byte y, byte rot) => m_Inventory.CargoMoveServer(Vehicles.CargoItem.Unpack(cargo), x, y, rot);
+        void CargoMoveRpc(ulong cargo, byte x, byte y, byte rot) => m_Inventory.CarBed.CargoMoveServer(Vehicles.CargoItem.Unpack(cargo), x, y, rot);
 
         public void RequestTakeRobotCargo(ulong robot, byte x, byte y, byte rot) => TakeRobotCargoRpc(robot, x, y, rot);
 
         [Rpc(SendTo.Server)]
-        void TakeRobotCargoRpc(ulong robot, byte x, byte y, byte rot) => m_Inventory.TakeRobotCargoServer(robot, x, y, rot);
+        void TakeRobotCargoRpc(ulong robot, byte x, byte y, byte rot) => m_Inventory.CarBed.TakeRobotCargoServer(robot, x, y, rot);
 
         public void RequestRecharge(int battery, int flashlight) => RechargeRpc(battery, flashlight);
         public void RequestRechargeWorld(WorldItem battery, int flashlight) => RechargeWorldRpc(battery.GetComponent<NetworkObject>(), flashlight);
@@ -146,10 +146,10 @@ namespace Stealth.Net
         }
 
         [Rpc(SendTo.Server)]
-        void DropStashedRpc(NetInventoryEntry from, Vector3 position, float yaw) => m_Inventory.DropStashedServer(from.ToEntry(), position, yaw);
+        void DropStashedRpc(NetInventoryEntry from, Vector3 position, float yaw) => m_Inventory.Stash.DropStashedServer(from.ToEntry(), position, yaw);
 
         [Rpc(SendTo.Server)]
-        void StashAllRpc() => m_Inventory.StashAllServer();
+        void StashAllRpc() => m_Inventory.Stash.StashAllServer();
 
         [Rpc(SendTo.Server)]
         void PickupRpc(NetworkObjectReference itemRef, byte x, byte y, byte rot)
@@ -173,27 +173,27 @@ namespace Stealth.Net
         void CassetteRpc(int index) => m_Inventory.CassetteServer(index);
 
         [Rpc(SendTo.Server)]
-        void StashRpc(int index, byte x, byte y, byte rot) => m_Inventory.StashServer(index, x, y, rot);
+        void StashRpc(int index, byte x, byte y, byte rot) => m_Inventory.Stash.StashServer(index, x, y, rot);
 
         [Rpc(SendTo.Server)]
-        void UnstashRpc(NetInventoryEntry from, byte x, byte y, byte rot) => m_Inventory.UnstashServer(from.ToEntry(), x, y, rot);
+        void UnstashRpc(NetInventoryEntry from, byte x, byte y, byte rot) => m_Inventory.Stash.UnstashServer(from.ToEntry(), x, y, rot);
 
         [Rpc(SendTo.Server)]
-        void StashMoveRpc(NetInventoryEntry from, byte x, byte y, byte rot) => m_Inventory.StashMoveServer(from.ToEntry(), x, y, rot);
+        void StashMoveRpc(NetInventoryEntry from, byte x, byte y, byte rot) => m_Inventory.Stash.StashMoveServer(from.ToEntry(), x, y, rot);
 
         [Rpc(SendTo.Server)]
-        void SellStashedRpc(NetInventoryEntry from) => m_Inventory.SellStashedServer(from.ToEntry());
+        void SellStashedRpc(NetInventoryEntry from) => m_Inventory.Stash.SellStashedServer(from.ToEntry());
 
         [Rpc(SendTo.Server)]
         void StashWorldRpc(NetworkObjectReference itemRef, byte x, byte y, byte rot)
         {
-            if (itemRef.TryGet(out var obj)) m_Inventory.StashWorldServer(obj.GetComponent<WorldItem>(), x, y, rot);
+            if (itemRef.TryGet(out var obj)) m_Inventory.Stash.StashWorldServer(obj.GetComponent<WorldItem>(), x, y, rot);
         }
 
         [Rpc(SendTo.Server)]
         void SellWorldRpc(NetworkObjectReference itemRef)
         {
-            if (itemRef.TryGet(out var obj)) m_Inventory.SellWorldServer(obj.GetComponent<WorldItem>());
+            if (itemRef.TryGet(out var obj)) m_Inventory.Stash.SellWorldServer(obj.GetComponent<WorldItem>());
         }
     }
 }

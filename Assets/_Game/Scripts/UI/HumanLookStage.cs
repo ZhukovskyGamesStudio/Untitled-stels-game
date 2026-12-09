@@ -88,7 +88,7 @@ namespace Stealth.UI
                     wardrobe.Dress(HumanLookRules.Outfit(look, Template), VisualStyles.Wardrobe);
                     wardrobe.WearHair(HumanLookRules.HairItem(worn), VisualStyles.Wardrobe);
                 }
-                PlayerLooks.Paint(m_Rig.transform, 0, PlayerLooks.ClothesColor(wardrobe != null ? wardrobe.ItemIn("top") : HumanLookRules.WornIn(look, 0, Template)));
+                PlayerPaint.Paint(m_Rig.transform, 0, PlayerLooks.ClothesColor(wardrobe != null ? wardrobe.ItemIn("top") : HumanLookRules.WornIn(look, 0, Template)));
                 m_Rig.ApplyLook(worn);
             }
             Aim();

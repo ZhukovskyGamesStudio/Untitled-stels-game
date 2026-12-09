@@ -166,7 +166,7 @@ namespace Stealth.Game
         /// <summary>Setting off for the ducts from the basement: it pushes the shaft's lid open on its way up.</summary>
         void StartClimb(LevelLayout l)
         {
-            if (!m_InDuct && InBasement(l)) GameManager.Instance?.OpenShaftServer();
+            if (!m_InDuct && InBasement(l)) GameManager.Instance?.Sewer.OpenShaftServer();
         }
 
         /// <summary>A grate of a storey it can get through: never shut, or its lid taken off with a screwdriver (for everyone).</summary>
@@ -230,7 +230,7 @@ namespace Stealth.Game
                 legs.Add(new BotLeg { Kind = BotLegKind.Walk, To = home, Room = -1 });
             }
             if (tailgate != null && TrunkSpot() is Vector3 trunk) legs.Add(new BotLeg { Kind = BotLegKind.HopIn, To = trunk });
-            GameManager.Instance?.OpenShaftServer(); // it pushes the lid open on its way down
+            GameManager.Instance?.Sewer.OpenShaftServer(); // it pushes the lid open on its way down
             Begin(legs, mode, BotMode.Waiting);
             return Answer.Coming;
         }
@@ -437,7 +437,7 @@ namespace Stealth.Game
                     if (along < 1f || share < 1f) break;
                     m_InTrunk = up;
                     if (!up) OnFloor();
-                    else GameManager.Instance?.StorageBotHomeServer(); // the backpack emptied into the bed
+                    else GameManager.Instance?.Sewer.StorageBotHomeServer(); // the backpack emptied into the bed
                     NextLeg();
                     break;
                 }
@@ -450,7 +450,7 @@ namespace Stealth.Game
                             // a watcher in the room under it: it stays up in the duct and says so (the stash passed up through the grate)
                             m_Legs.Clear();
                             Mode = BotMode.WaitingAbove;
-                            GameManager.Instance?.StorageBotWaitsServer();
+                            GameManager.Instance?.Sewer.StorageBotWaitsServer();
                             break;
                         }
                         m_RouteAt = 1;

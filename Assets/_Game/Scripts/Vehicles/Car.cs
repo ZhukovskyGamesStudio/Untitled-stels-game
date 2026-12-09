@@ -9,12 +9,6 @@ using UnityEngine;
 
 namespace Stealth.Vehicles
 {
-    /// <summary>The car → network: things everyone must hear.</summary>
-    public interface ICarLink
-    {
-        void SendHorn();
-    }
-
     /// <summary>
     /// The team's pickup in the sewer (prefab Vehicles/Car, networked): four seats — the driver's, the passenger's and two
     /// in the open bed — an engine that eats anything (<see cref="CarHopper"/>: loot becomes fuel), a bed where things
@@ -283,7 +277,7 @@ namespace Stealth.Vehicles
             if (dt <= 0f) return;
             // the drive on to the next house: every peer moves the car by the server's clock (Level.DrivePath), nobody steers it
             bool was = m_Scripted;
-            bool scripted = m_Scripted = GameManager.Instance != null && GameManager.Instance.Driving(out m_DrivePose, out m_DriveSpeed, out _);
+            bool scripted = m_Scripted = GameManager.Instance != null && GameManager.Instance.Arrivals.Driving(out m_DrivePose, out m_DriveSpeed, out _);
             if (scripted && !was)
             {
                 m_DriveSince = Time.time;
@@ -297,7 +291,7 @@ namespace Stealth.Vehicles
                 k = k * k * (3f - 2f * k);
                 m_DrivePose = new Pose(m_DrivePose.position + m_DriveOffset * k, Quaternion.Slerp(Quaternion.identity, m_DriveTurn, k) * m_DrivePose.rotation);
             }
-            bool drive = LocalDriver && !GameMenu.IsOpen && !CheatPanel.IsOpen && !scripted;
+            bool drive = LocalDriver && !UiFocus.PauseMenu && !UiFocus.CheatPanel && !scripted;
             m_Input = drive
                 ? new CarInput
                 {

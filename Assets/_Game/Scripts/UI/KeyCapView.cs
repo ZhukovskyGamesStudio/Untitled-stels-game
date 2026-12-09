@@ -7,8 +7,6 @@ namespace Stealth.UI
     /// <summary>A key drawn as a key cap (its name inside) or a mouse button drawn as a little mouse (element of a hint line).</summary>
     public class KeyCapView : MonoBehaviour
     {
-        /// <summary>A code the hint rules use for "the mouse wheel" (not a bindable button).</summary>
-        public const int WheelCode = -100;
 
         public Image Cap;
         public Text Key;
@@ -24,7 +22,7 @@ namespace Stealth.UI
             if (b.IsNone || (b.Equals(m_Shown) && m_Version == Loc.Version)) return;
             m_Shown = b;
             m_Version = Loc.Version;
-            var mouse = b.Code == WheelCode ? Wheel : b.MouseIndex switch { 0 => Lmb, 1 => Rmb, 2 => Mmb, _ => null };
+            var mouse = b.Code == KeyBinding.WheelCode ? Wheel : b.MouseIndex switch { 0 => Lmb, 1 => Rmb, 2 => Mmb, _ => null };
             Ui.Show(Cap, mouse == null);
             Ui.Show(Mouse, mouse != null);
             if (mouse != null) Mouse.sprite = mouse;

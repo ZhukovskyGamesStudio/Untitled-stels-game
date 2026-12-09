@@ -39,10 +39,10 @@ namespace Stealth.UI
             var me = PlayerController.Local;
             if (me == null || !me.Choosing) return;
             s_CharactersAt = -1f;
-            if (me.StepOwnCharacter(by)) Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
+            if (me.BodyView.StepOwnCharacter(by)) Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
         }
 
-        static void Done() => PlayerController.Local?.FinishChoosing();
+        static void Done() => PlayerController.Local?.Loadout.FinishChoosing();
 
         void Update()
         {

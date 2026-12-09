@@ -5,30 +5,6 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// A furniture prefab of a kind (<see cref="LevelArt.RoomProps"/>), loaded only for a house that places it (P27: a
-    /// loadable reference, not a link — the themed rooms' pieces of every house kind are not all in memory at once).
-    /// </summary>
-    [System.Serializable]
-    public struct PropPrefab
-    {
-        public PropKind Kind;
-        public Loadable<GameObject> Prefab;
-    }
-
-    /// <summary>
-    /// A city model (<see cref="CityPropKind"/>, Tools/Blender/street.py): its parts, the slot each is drawn with and where
-    /// each sits in the model. The level builder merges every placed copy into the city's one mesh (no objects, no renderers).
-    /// </summary>
-    [System.Serializable]
-    public class CityMesh
-    {
-        public CityPropKind Kind;
-        public Mesh[] Meshes = new Mesh[0];
-        public CitySlot[] Slots = new CitySlot[0];
-        public Matrix4x4[] Locals = new Matrix4x4[0];
-    }
-
-    /// <summary>
     /// Every prefab the level builder instantiates. Created by the asset builder (Stealth / Build Prototype Assets),
     /// then freely editable: swap a prefab here to restyle the whole office.
     /// </summary>

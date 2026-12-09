@@ -318,7 +318,7 @@ namespace Stealth.Enemies
             if (prey is not Stealth.Player.PlayerController body || !body.CanBeCarried) return;
             var at = body.transform.position;
             at.y = LevelLayout.FloorY(LevelLayout.FloorOf(at.y)) + Profile.CocoonHeight;
-            body.ImprisonServer(Stealth.Player.CaptiveKind.Cocoon, at);
+            body.Captivity.ImprisonServer(Stealth.Player.CaptiveKind.Cocoon, at);
         }
 
         void StartLeap(IIntruder p)

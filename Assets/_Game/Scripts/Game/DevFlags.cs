@@ -3,7 +3,7 @@ using Stealth.Player;
 namespace Stealth.Game
 {
     /// <summary>
-    /// Every test / debug hook in one place. Set only by <see cref="DevAutomation"/> (command line) and tests;
+    /// Every test / debug hook in one place. Set only by the autopilot (DevAutomation, Stealth.Dev: command line) and tests;
     /// in normal play they all keep their defaults.
     /// </summary>
     public static class DevFlags

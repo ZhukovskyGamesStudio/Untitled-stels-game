@@ -120,7 +120,7 @@ namespace Stealth.EditorTools
                     if (ik != null) ik.enabled = !shot.NoIK;
                     // dressed as in the game: the department's clothes, a team colour, a skin tone
                     var dept = (Department)System.Array.IndexOf(humans, prefab);
-                    PlayerLooks.Paint(go.transform, (int)dept, dept);
+                    PlayerPaint.Paint(go.transform, (int)dept, dept);
                     animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                     animator.Rebind();
                     rig.Cupped = shot.Item >= 0 && Items.ItemCatalog.HeldPoseOf(shot.Item).Compact;

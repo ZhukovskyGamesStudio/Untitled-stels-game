@@ -69,7 +69,7 @@ namespace Stealth.Level
             bool offers = Offers;
             if (Mark != null)
             {
-                Ui.Show(Mark.gameObject, offers);
+                if (Mark.gameObject.activeSelf != offers) Mark.gameObject.SetActive(offers);
                 if (offers) Mark.localPosition = m_MarkRest + Vector3.up * (BobHeight * Mathf.Sin(Time.time * BobSpeed));
             }
             if (gm == null) return;

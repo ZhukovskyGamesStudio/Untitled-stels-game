@@ -192,7 +192,7 @@ namespace Stealth.EditorTools
                             }
                     }
                     rig.ApplyLook(rig.PresetLook);
-                    PlayerLooks.Paint(go.transform, (int)dept, dept);
+                    PlayerPaint.Paint(go.transform, (int)dept, dept);
                     foreach (var skin in go.GetComponentsInChildren<SkinnedMeshRenderer>())
                     {
                         skin.updateWhenOffscreen = true;

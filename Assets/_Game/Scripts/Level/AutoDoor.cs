@@ -5,9 +5,6 @@ using UnityEngine;
 
 namespace Stealth.Level
 {
-    /// <summary>What a door sounds like: a pneumatic slide, a latch and a creak, a heavy steel one.</summary>
-    public enum DoorSound : byte { Slide, Swing, Heavy }
-
     /// <summary>
     /// A door in a doorway: sliding leaves (<see cref="PanelA"/>/<see cref="PanelB"/>) or leaves on hinges (<see cref="Swing"/>,
     /// <see cref="SwingB"/>; <see cref="DoorRules"/> decides the kind, the way it opens and the hinges' jamb). Players open and shut it

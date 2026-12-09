@@ -1,0 +1,495 @@
+using Stealth.Items;
+using Stealth.Level;
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using static Stealth.EditorTools.AssetBuilder;
+
+namespace Stealth.EditorTools
+{
+    /// <summary>
+    /// The asset builder's materials (see <see cref="AssetBuilder"/>): BuildMaterials, BuildSprites.
+    /// </summary>
+    public static class MaterialsBuilder
+    {
+        internal static readonly Dictionary<string, Material> Mats = new();
+
+        /// <summary>Emission of loot: above the bloom threshold, like every glowing material.</summary>
+        const float LootGlow = 1.4f;
+
+        internal static Material M(string name) =>
+            Mats.TryGetValue(name, out var m) ? m : throw new KeyNotFoundException($"Material {name} is not registered in BuildMaterials");
+
+        /// <summary>The spider's web threads (Tools/Blender/web.py): grey dusty silk, a little see-through, lit like anything else.</summary>
+        internal static Material WebMaterial()
+        {
+            // the threads are geometry (Tools/Blender/web.py): grey silk, a touch see-through, no glow of its own (it was a bright
+            // blue neon; a dim glow is not allowed — LightLeakTests: lit, or really glowing), seen by the light of the room or a
+            // flashlight. (An alpha card of hair-thin threads read as a milky sheet: its mipmaps blend threads and air — the
+            // threads stay geometry, only blended a little.)
+            var mat = M("Web");
+            mat.SetTexture("_BaseMap", null);
+            mat.SetTexture("_EmissionMap", null);
+            mat.SetColor("_BaseColor", new Color(0.56f, 0.57f, 0.58f, 0.82f));
+            mat.SetColor("_EmissionColor", Color.black);
+            mat.DisableKeyword("_EMISSION");
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+            Translucent(mat);
+            return mat;
+        }
+
+        internal static Material Mat(string category, string name, Color color, Color? emission = null, bool unlit = false, float smoothness = 0.25f)
+        {
+            var dir = $"{MaterialsDir}/{category}";
+            var path = $"{dir}/{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Mats[name] = mat;
+            if (mat != null && !s_Force) return mat;
+
+            var shader = Shader.Find(unlit ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit");
+            if (mat == null)
+            {
+                EnsureFolder(dir);
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = shader;
+            mat.SetColor("_BaseColor", color);
+            if (!unlit) mat.SetFloat("_Smoothness", smoothness);
+            if (emission.HasValue)
+            {
+                mat.SetColor("_EmissionColor", emission.Value);
+                // Not "None": URP's material validation reads None as "emission is black" and switches _EMISSION off on import —
+                // nothing ever glowed. Baked-emissive keeps the keyword (there is no lightmap baking, so it costs nothing).
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmission | MaterialGlobalIlluminationFlags.RealtimeDirectEmission; // (URP 17.7: _EMISSION follows RealtimeDirectEmission)
+                mat.EnableKeyword("_EMISSION");
+            }
+            else
+            {
+                mat.SetColor("_EmissionColor", Color.black);
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+                mat.DisableKeyword("_EMISSION");
+            }
+            EditorUtility.SetDirty(mat);
+            Mats[name] = mat;
+            return mat;
+        }
+
+        /// <summary>A see-through glow (laser sheets): transparent, additive, both sides, no depth write.</summary>
+        internal static void Additive(Material mat)
+        {
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 2f); // additive
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            mat.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            mat.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.SetFloat("_Cull", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            NoScreenReflections(mat);
+            EditorUtility.SetDirty(mat);
+        }
+
+        /// <summary>Lit glass you see through (balustrades): transparent, alpha-blended, both sides, no depth write.</summary>
+        internal static void Translucent(Material mat)
+        {
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f); // alpha
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            mat.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.SetFloat("_Cull", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            NoScreenReflections(mat);
+            EditorUtility.SetDirty(mat);
+        }
+
+        internal static void BuildMaterials()
+        {
+            const string env = "Environment", props = "Props", robots = "Robots", player = "Player", fx = "FX";
+            Mat(env, "Wall", new Color(0.78f, 0.77f, 0.72f));
+            Mat(env, "Floor", new Color(0.30f, 0.32f, 0.35f), smoothness: 0.45f);
+            Mat(env, "Ceiling", new Color(0.86f, 0.86f, 0.84f));
+            Mat(env, "OutsideGround", new Color(0.24f, 0.29f, 0.22f));
+            Mat(env, "DoorFrame", new Color(0.45f, 0.38f, 0.30f));
+            Mat(env, "Door", new Color(0.55f, 0.68f, 0.75f), smoothness: 0.85f);
+            // The glass shows the gas pressed against it (like the fog itself it is not lit by anything).
+            Mat(env, "Window", LightMath.GasFog * 0.45f, unlit: true);
+            Mat(env, "WindowFrame", new Color(0.88f, 0.88f, 0.86f), smoothness: 0.5f);
+            Mat(env, "Blinds", new Color(0.82f, 0.8f, 0.72f), smoothness: 0.3f);
+            Mat(env, "Hatch", new Color(0.32f, 0.32f, 0.33f), smoothness: 0.6f);
+            Mat(env, "HatchRing", new Color(1f, 0.8f, 0.1f), new Color(2.4f, 1.8f, 0.15f));
+            Mat(env, "PlateSeam", new Color(0.05f, 0.05f, 0.055f), smoothness: 0.1f); // the joints of a pressure plate in the floor
+            Mat(env, "LockLamp", new Color(1f, 0.15f, 0.1f), new Color(2.4f, 0.3f, 0.2f));
+
+            Mat(env, "LampHousing", new Color(0.82f, 0.83f, 0.85f), smoothness: 0.5f);
+            Mat(env, "LampPanel", new Color(1f, 0.97f, 0.9f), new Color(2.2f, 2.1f, 1.9f));
+            Mat(env, "ExitSign", new Color(0.1f, 0.75f, 0.3f), new Color(0.15f, 2.2f, 0.55f));
+            Mat(env, "ExitSignMark", new Color(0.95f, 1f, 0.95f), new Color(1.3f, 1.4f, 1.3f));
+            Mat(props, "LampShade", new Color(0.9f, 0.84f, 0.7f), new Color(0.39f, 0.32f, 0.18f), smoothness: 0.1f); // decor glows dimly (LightLeakTests.DimDecor)
+            // lit from inside: the glow falls off from the bulb (Art/Shaders/Shade.shader, ShadeGlow on the lamps)
+            var shadeShader = Shader.Find("Stealth/Shade");
+            if (shadeShader != null && (Mats["LampShade"].shader != shadeShader || Mats["LampShade"].GetFloat("_InnerPeak") != 3.4f))
+            {
+                var shade = Mats["LampShade"];
+                shade.shader = shadeShader;
+                // the cloth itself is darker than its glow: lit by the room alone it must not look as bright as by its bulb
+                shade.SetColor("_BaseColor", new Color(0.55f, 0.5f, 0.4f));
+                shade.SetFloat("_InnerPeak", 3.4f);
+                shade.SetFloat("_InnerFloor", 0.12f);
+                EditorUtility.SetDirty(shade);
+            }
+            Mat(props, "LampBulb", new Color(1f, 0.9f, 0.7f), new Color(0.9f, 0.75f, 0.48f));
+            // a parked car's headlamp and a lift post's switched-off lamp: clear glass over a reflector, not lit (they wore
+            // LampBulb and every car in the shop had its lights on — play of P47, 2026-12-05)
+            Mat(props, "CarLens", new Color(0.78f, 0.78f, 0.74f), smoothness: 0.92f);
+
+            Mat(props, "PingPong", new Color(0.08f, 0.35f, 0.25f), smoothness: 0.4f);
+            Mat(props, "BeanBag", new Color(0.85f, 0.42f, 0.15f), smoothness: 0.05f);
+            Mat(props, "Arcade", new Color(0.18f, 0.12f, 0.35f), smoothness: 0.5f);
+            Mat(props, "SafeMetal", new Color(0.22f, 0.24f, 0.27f), smoothness: 0.65f);
+            Mat(props, "Keypad", new Color(0.2f, 0.9f, 0.4f), new Color(0.3f, 1.8f, 0.6f));
+
+            Mat(props, "PropBody", new Color(0.62f, 0.60f, 0.56f));
+            Mat(props, "PropAccent", new Color(0.22f, 0.23f, 0.26f));
+            // Monitors are on: a real glow that blooms.
+            Mat(props, "PropScreen", new Color(0.05f, 0.08f, 0.1f), new Color(0.09f, 0.255f, 0.45f), smoothness: 0.8f);
+            Mat(props, "Plant", new Color(0.25f, 0.55f, 0.25f));
+            Mat(props, "PlantPot", new Color(0.55f, 0.35f, 0.25f));
+            Mat(props, "Rack", new Color(0.12f, 0.13f, 0.15f), smoothness: 0.5f);
+            Mat(props, "RackLights", new Color(0.2f, 1f, 0.4f), new Color(0.06f, 0.48f, 0.15f));
+            // a status lamp or a printed sign on a piece of decor (the defibrillator's heart, a hand dryer's or a shredder's LED):
+            // painted, not lit — glowing, they drew the eye in every dark room as if they mattered
+            Mat(props, "IndicatorOff", new Color(0.62f, 0.66f, 0.62f), smoothness: 0.6f);
+            // an appliance's small display (the coffee machine's): a dull green glass, not lit — RackLights made it a green lamp
+            // across the kitchen (and a dim glow is neither: LightLeakTests)
+            Mat(props, "ApplianceDisplay", new Color(0.1f, 0.24f, 0.14f), smoothness: 0.8f);
+            Mat(props, "Cardboard", new Color(0.62f, 0.47f, 0.3f));
+            // a cooler's bottle: pale and see-through (it was a solid bright blue: a toy's)
+            var water = Mat(props, "Water", new Color(0.62f, 0.8f, 0.92f, 0.42f), smoothness: 0.92f);
+            water.SetColor("_BaseColor", new Color(0.62f, 0.8f, 0.92f, 0.42f));
+            Translucent(water);
+            EditorUtility.SetDirty(water);
+            Mat(props, "Fabric", new Color(0.35f, 0.25f, 0.45f), smoothness: 0.05f);
+            Mat(props, "Stall", new Color(0.55f, 0.65f, 0.6f), smoothness: 0.5f);
+            Mat(props, "Wood", new Color(0.58f, 0.42f, 0.28f), smoothness: 0.35f);
+            Mat(props, "Metal", new Color(0.55f, 0.57f, 0.6f), smoothness: 0.75f);
+            Mat(props, "Folders", new Color(0.25f, 0.4f, 0.65f), smoothness: 0.2f);
+            Mat(props, "Lockers", new Color(0.35f, 0.5f, 0.62f), smoothness: 0.55f);
+            // a mirror is silver behind glass: metal, nearly white, so it shows its room's picture and not a grey of its own
+            // (a non-metal 0.98 reflected 4 % and read as polished grey stone)
+            // what is dark on a door (a steel door's louvre back plate, a storage door's chevrons): a leaf's BodyDark parts
+            Mat(props, "DoorShadow", new Color(0.075f, 0.075f, 0.08f), smoothness: 0.35f);
+            var mirror = Mat(props, "Mirror", new Color(0.86f, 0.88f, 0.89f), smoothness: 0.98f);
+            mirror.SetColor("_BaseColor", new Color(0.86f, 0.88f, 0.89f)); // (Mat keeps an existing asset as it is)
+            mirror.SetFloat("_Metallic", 1f);
+            EditorUtility.SetDirty(mirror);
+            Mat(props, "Vending", new Color(0.75f, 0.12f, 0.12f), smoothness: 0.6f);
+            Mat(props, "VendingGlass", new Color(0.6f, 0.85f, 1f), new Color(0.33f, 0.45f, 0.57f), smoothness: 0.9f); // lit display, dim
+            // the medical table's cross and scan band: the green of a pharmacy sign, dim (decor)
+            Mat(props, "MedGlow", new Color(0.25f, 0.8f, 0.45f), new Color(0.2f, 0.62f, 0.33f), smoothness: 0.6f);
+            // the programming console's monitors: one picture three screens wide (generate_screens.py screen_program), really lit — it is used
+            var program = Mat(props, "ProgrammerScreen", new Color(0.3f, 0.3f, 0.3f), Color.white * 1.1f, smoothness: 0.85f);
+            var programPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_program.png");
+            if (program.GetTexture("_BaseMap") != programPicture || program.GetTexture("_EmissionMap") != programPicture)
+            {
+                program.SetTexture("_BaseMap", programPicture);
+                program.SetTexture("_EmissionMap", programPicture);
+                EditorUtility.SetDirty(program);
+            }
+            // the themed rooms' furniture (AssetBuilder.Rooms)
+            Mat(props, "Rubber", new Color(0.1f, 0.1f, 0.11f), smoothness: 0.15f);
+            Mat(props, "Felt", new Color(0.1f, 0.4f, 0.28f), smoothness: 0.05f);
+            Mat(props, "Gold", new Color(1f, 0.76f, 0.22f), smoothness: 0.8f); // the vault's bars, the padlocks
+            // the auto repair shop: customers' cars in glossy paint, tinted glass, the shop's red tools and yellow safety paint
+            Mat(props, "CarRed", new Color(0.55f, 0.06f, 0.05f), smoothness: 0.82f);
+            Mat(props, "CarBlue", new Color(0.1f, 0.22f, 0.48f), smoothness: 0.82f);
+            Mat(props, "CarSilver", new Color(0.62f, 0.64f, 0.67f), smoothness: 0.86f);
+            Mat(props, "CarGlass", new Color(0.05f, 0.07f, 0.09f), smoothness: 0.95f);
+            // a car's windows: tinted, and one sees the seats through them (CarGlass stays solid: the shop doors' panes)
+            var window = Mat(props, "CarWindow", new Color(0.05f, 0.08f, 0.09f, 0.5f), smoothness: 0.95f);
+            window.SetColor("_BaseColor", new Color(0.05f, 0.08f, 0.09f, 0.5f));
+            Translucent(window);
+            EditorUtility.SetDirty(window);
+            Mat(props, "DoorGlass", new Color(0.58f, 0.68f, 0.72f), smoothness: 0.9f);      // satin glass of the sliding doors (opaque)
+            Mat(props, "DoorFrameAlu", new Color(0.7f, 0.72f, 0.74f), smoothness: 0.6f);    // their anodised frames
+            Mat(props, "DoorSeal", new Color(0.08f, 0.08f, 0.09f), smoothness: 0.2f);       // the rubber on the meeting edge
+            Mat(props, "ToolRed", new Color(0.72f, 0.08f, 0.06f), smoothness: 0.6f);
+            Mat(props, "ShopYellow", new Color(0.95f, 0.74f, 0.08f), smoothness: 0.4f);
+            Mat(props, "ShopSteel", new Color(0.46f, 0.5f, 0.54f), smoothness: 0.55f); // the shop's steel doors
+            Mat(props, "ClinicDoor", new Color(0.72f, 0.82f, 0.86f), smoothness: 0.5f); // the hospital's washable laminate doors
+            Mat(props, "FlatDoor", new Color(0.36f, 0.24f, 0.18f), smoothness: 0.35f); // a flat's entry door: brown padding / steel
+            Mat(props, "FlatDoorTrim", new Color(0.72f, 0.6f, 0.34f), smoothness: 0.65f); // its brass number, peephole and handle
+            Mat(props, "WoodDoor", new Color(0.62f, 0.45f, 0.3f), smoothness: 0.45f);     // the thin wooden doors between rooms: lacquered oak
+            Mat(props, "EntranceSteel", new Color(0.2f, 0.27f, 0.24f), smoothness: 0.4f); // the apartment block's street door: hammered green paint
+            Mat(props, "ClinicFrame", new Color(0.86f, 0.88f, 0.88f), smoothness: 0.45f); // the hospital's painted steel door frames
+            Mat(props, "LiftSteel", new Color(0.6f, 0.62f, 0.64f), smoothness: 0.72f);    // the lift: brushed steel doors, portal and cab walls
+            Mat(props, "LiftFloor", new Color(0.16f, 0.15f, 0.15f), smoothness: 0.3f);    // the cab's floor
+            // the variants (PropVariants): book covers and their pages, garments
+            Mat(props, "BookRed", new Color(0.55f, 0.12f, 0.1f), smoothness: 0.3f);
+            Mat(props, "BookBlue", new Color(0.14f, 0.24f, 0.48f), smoothness: 0.3f);
+            Mat(props, "BookGreen", new Color(0.16f, 0.36f, 0.2f), smoothness: 0.3f);
+            Mat(props, "BookOchre", new Color(0.72f, 0.55f, 0.18f), smoothness: 0.3f);
+            Mat(props, "BookBrown", new Color(0.38f, 0.24f, 0.14f), smoothness: 0.3f);
+            Mat(props, "BookBlack", new Color(0.1f, 0.1f, 0.11f), smoothness: 0.35f);
+            Mat(props, "BookCream", new Color(0.86f, 0.82f, 0.7f), smoothness: 0.25f);
+            Mat(props, "BookTeal", new Color(0.12f, 0.42f, 0.44f), smoothness: 0.3f);
+            Mat(props, "BookPages", Color.white, smoothness: 0.1f);
+            // the furniture's filler (PropFiller): dull, flat, one grey and its paler tone, plainly not loot
+            Mat(props, "Filler", new Color(0.34f, 0.34f, 0.35f), smoothness: 0.04f);
+            Mat(props, "FillerPale", new Color(0.52f, 0.52f, 0.53f), smoothness: 0.04f);
+            // machines (Tools/Blender/machines.py, keyboard.py; pictures: Tools/Art/generate_machines.py, set by PrintCovers)
+            Mat(props, "KeyCaps", Color.white, smoothness: 0.4f);
+            Mat(props, "MachinePrint", Color.white, smoothness: 0.5f);
+            Mat(props, "MachineLit", Color.white, new Color(0.3f, 0.31f, 0.32f), smoothness: 0.45f);   // a lit case and what is in it
+            Mat(props, "MachineGlow", new Color(0.25f, 0.25f, 0.25f), new Color(0.72f, 0.72f, 0.72f), smoothness: 0.7f); // screens, marquees, light tubes: dim, decor
+            Mat(props, "Displays", new Color(0.2f, 0.2f, 0.2f), new Color(0.7f, 0.7f, 0.7f), smoothness: 0.75f);         // the small displays of appliances
+            Translucent(Mat(props, "MachinePane", new Color(0.8f, 0.88f, 0.92f, 0.07f), smoothness: 0.95f));
+            Mat(props, "VaseGreen", new Color(0.16f, 0.27f, 0.22f), smoothness: 0.8f);
+            Mat(props, "VaseCream", new Color(0.78f, 0.72f, 0.6f), smoothness: 0.75f);
+            Mat(props, "VaseBlue", new Color(0.14f, 0.2f, 0.36f), smoothness: 0.8f);
+            Mat(props, "Wicker", new Color(0.46f, 0.32f, 0.18f), smoothness: 0.2f);
+            // what differs from piece to piece (Level.PropPictures; pictures: Tools/Art/generate_boards.py, set by PrintCovers)
+            Mat(props, "BoardSheet", Color.white, smoothness: 0.62f);
+            Mat(props, "ThingPrint", Color.white, smoothness: 0.4f); // what hangs on walls: prints, signs (wall_things.png)
+            var glass = Mat(props, "MirrorGlass", Color.white, smoothness: 0.94f);
+            // (a mirror is metal under glass: its state picture — fog, a wiped arch, specks — only tints what it mirrors; at
+            // 0.55 half of it was paint, and the mirror read as mottled grey stone)
+            glass.SetFloat("_Metallic", 1f);
+            EditorUtility.SetDirty(glass);
+            var cloth = Mat(props, "ProjectorCloth", Color.white, smoothness: 0.08f);
+            cloth.SetFloat("_AlphaClip", 1f);
+            cloth.SetFloat("_Cutoff", 0.5f);
+            cloth.EnableKeyword("_ALPHATEST_ON");
+            cloth.SetOverrideTag("RenderType", "TransparentCutout");
+            cloth.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            cloth.SetFloat("_Cull", 0f); // seen from behind through its tears
+            EditorUtility.SetDirty(cloth);
+            Mat(props, "GlobeMap", Color.white, smoothness: 0.5f);
+            Mat(props, "BookCharred", new Color(0.045f, 0.04f, 0.038f), smoothness: 0.12f);
+            Mat(props, "Sheets", Color.white, smoothness: 0.15f); // what is pinned to a notice board (PrintCovers)
+            Mat(props, "Printed", Color.white, smoothness: 0.35f); // magazines, book fronts, open pages (PrintCovers)
+            Mat(props, "ClothNavy", new Color(0.12f, 0.15f, 0.28f), smoothness: 0.08f);
+            Mat(props, "ClothGrey", new Color(0.42f, 0.43f, 0.45f), smoothness: 0.08f);
+            Mat(props, "ClothBeige", new Color(0.7f, 0.62f, 0.48f), smoothness: 0.08f);
+            Mat(props, "ClothBlack", new Color(0.09f, 0.09f, 0.1f), smoothness: 0.1f);
+            Mat(props, "ClothRed", new Color(0.5f, 0.1f, 0.1f), smoothness: 0.08f);
+            Mat(props, "ClothOlive", new Color(0.32f, 0.34f, 0.18f), smoothness: 0.08f);
+            Mat(props, "ClothBrown", new Color(0.36f, 0.22f, 0.13f), smoothness: 0.12f);
+            Mat(props, "ClothDenim", new Color(0.24f, 0.34f, 0.5f), smoothness: 0.08f);
+            Mat(props, "MedicalBlue", new Color(0.22f, 0.45f, 0.66f), smoothness: 0.4f);   // mattresses, carts, seats
+            Mat(props, "SurgicalGreen", new Color(0.2f, 0.46f, 0.4f), smoothness: 0.15f);  // drapes
+            Mat(props, "Curtain", new Color(0.62f, 0.78f, 0.8f), smoothness: 0.05f);       // the beds' privacy curtains
+            // what the robots built themselves (the charging room): a dark glossy shell, a ribbed flesh-like sheath, an acid glow
+            Mat(props, "RobotShell", new Color(0.08f, 0.09f, 0.12f), smoothness: 0.85f);
+            Mat(props, "RobotFlesh", new Color(0.42f, 0.2f, 0.3f), smoothness: 0.55f);
+            Mat(props, "RobotGlow", new Color(0.3f, 1f, 0.6f), new Color(0.6f, 2.6f, 1.3f));
+            // the spider's web wires: grey, thin, a touch see-through (WebMaterial)
+            Mat(props, "Web", new Color(0.56f, 0.57f, 0.58f));
+
+            Mat(robots, "RobotBody", new Color(0.86f, 0.87f, 0.9f), smoothness: 0.6f);
+            Mat(robots, "RobotAccent", new Color(0.18f, 0.19f, 0.22f), smoothness: 0.5f);
+            Mat(robots, "ListenerBody", new Color(0.95f, 0.55f, 0.15f), smoothness: 0.5f);
+            Mat(robots, "DroneBody", new Color(0.25f, 0.27f, 0.32f), smoothness: 0.7f);
+            Mat(robots, "ThumperBody", new Color(0.55f, 0.5f, 0.2f), smoothness: 0.3f);
+            Mat(robots, "SorterBody", new Color(0.9f, 0.9f, 0.85f), smoothness: 0.8f);
+            Mat(robots, "WorkerBody", new Color(0.95f, 0.8f, 0.1f), smoothness: 0.4f);
+            Mat(robots, "TurretBody", new Color(0.3f, 0.35f, 0.3f), smoothness: 0.6f);
+            Mat(robots, "SpiderBody", new Color(0.15f, 0.12f, 0.12f), smoothness: 0.7f);
+            Mat(robots, "VacuumBody", new Color(0.2f, 0.2f, 0.22f), smoothness: 0.8f);
+            Mat(robots, "SweeperBody", new Color(0.3f, 0.62f, 0.78f), smoothness: 0.6f);
+            Mat(robots, "SensorGlow", new Color(0.2f, 0.85f, 1f), new Color(0.4f, 1.7f, 2.4f));
+            Mat(robots, "LaserPost", new Color(0.15f, 0.15f, 0.17f), smoothness: 0.6f);
+
+            Mat(player, "PlayerBody", Color.white);
+            Mat(player, "PlayerAccent", new Color(0.9f, 0.78f, 0.65f));
+            Mat(player, "PlayerGlasses", new Color(0.05f, 0.05f, 0.06f), smoothness: 0.9f);
+
+            Mat(fx, "Laser", new Color(1f, 0.1f, 0.05f), unlit: true);
+            Additive(Mat(fx, "LaserSheet", new Color(1f, 0.12f, 0.06f, 0.28f), unlit: true));
+            Translucent(Mat(props, "StairGlass", new Color(0.72f, 0.86f, 0.95f, 0.22f), smoothness: 0.92f));
+            Mat(fx, "Radio", new Color(1f, 0.6f, 0.2f), unlit: true);
+            Mat(fx, "Stomp", new Color(1f, 0.75f, 0.25f), unlit: true);
+            DangerBuilder.DangerMaterials();
+
+            for (int i = 0; i < ItemCatalog.Colors.Length; i++)
+            {
+                var c = ItemCatalog.Colors[i].Color;
+                var glow = c * (LootGlow / Mathf.Max(0.01f, c.maxColorComponent)); // brightest channel above 1: it blooms
+                var m = Mat("Items", $"Item_{i}", c, glow, smoothness: 0.55f); // loot glows: findable in dark rooms
+                // Colours are tuned in ItemsConfig: keep the materials in sync even without a full rebuild.
+                if (m.GetColor("_BaseColor") != c || m.GetColor("_EmissionColor") != glow)
+                {
+                    m.SetColor("_BaseColor", c);
+                    m.SetColor("_EmissionColor", glow);
+                    EditorUtility.SetDirty(m);
+                }
+            }
+        }
+
+        static readonly Dictionary<string, Sprite> s_Sprites = new();
+
+        internal static Sprite S(string name) =>
+            s_Sprites.TryGetValue(name, out var s) ? s : throw new KeyNotFoundException($"Sprite {name} is not registered in BuildSprites");
+
+        /// <summary>Procedural UI textures saved as PNG sprites (vignette, direction arc, soft disc).</summary>
+        internal static void BuildSprites()
+        {
+            Sprite("Vignette", 128, 128, (u, v) =>
+            {
+                float d = new Vector2(u - 0.5f, v - 0.5f).magnitude * 2f;
+                return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.35f, d));
+            });
+            Sprite("Arc", 128, 32, (u, v) =>
+            {
+                float x = u * 2f - 1f;                  // -1..1 across
+                float curve = 1f - x * x * 0.6f;         // bow towards the centre
+                float band = Mathf.Clamp01(1f - Mathf.Abs(v - curve * 0.6f) * 4f);
+                float fade = Mathf.Clamp01(1f - Mathf.Abs(x) * 1.1f);
+                return band * fade;
+            });
+            Sprite("Disc", 64, 64, (u, v) =>
+            {
+                float d = new Vector2(u - 0.5f, v - 0.5f).magnitude * 2f;
+                return Mathf.Clamp01((1f - d) * 8f);
+            });
+            // A rounded panel for 9-slicing (corner radius 14 of 64 px).
+            Sprite("RoundPanel", 64, 64, (u, v) =>
+            {
+                float x = Mathf.Abs(u - 0.5f) * 64f, y = Mathf.Abs(v - 0.5f) * 64f;
+                float dx = Mathf.Max(0f, x - 18f), dy = Mathf.Max(0f, y - 18f);
+                return Mathf.Clamp01((14f - new Vector2(dx, dy).magnitude) * 1.5f);
+            }, new Vector4(20, 20, 20, 20));
+            // The face of a combination dial: dark at the rim, a soft sheen in the middle.
+            Sprite("DialFace", 256, 256, (u, v) =>
+            {
+                float d = new Vector2(u - 0.5f, v - 0.5f).magnitude * 2f;
+                if (d > 1f) return 0f;
+                return Mathf.Clamp01((1f - d) * 60f) * Mathf.Lerp(0.95f, 0.72f, d * d);
+            });
+            // The metal bezel: a ring lit from the top left (white × alpha, tinted by the image colour).
+            Sprite("DialBezel", 256, 256, (u, v) =>
+            {
+                var p = new Vector2(u - 0.5f, v - 0.5f) * 2f;
+                float d = p.magnitude;
+                float ring = Mathf.Clamp01((d - 0.84f) * 60f) * Mathf.Clamp01((1f - d) * 60f);
+                float light = 0.55f + 0.45f * Vector2.Dot(p.normalized, new Vector2(-0.7f, 0.7f));
+                float knurl = 0.85f + 0.15f * Mathf.Sign(Mathf.Sin(Mathf.Atan2(p.y, p.x) * 72f));
+                return ring * light * knurl;
+            });
+            Sprite("SoftGlow", 64, 64, (u, v) =>
+            {
+                float d = new Vector2(u - 0.5f, v - 0.5f).magnitude * 2f;
+                return Mathf.Clamp01(1f - d) * Mathf.Clamp01(1f - d);
+            });
+            Sprite("Ring", 64, 64, (u, v) =>
+            {
+                float d = new Vector2(u - 0.5f, v - 0.5f).magnitude * 2f;
+                return Mathf.Clamp01((1f - Mathf.Abs(d - 0.85f) / 0.12f) * 2f);
+            });
+            // A map arrow pointing up (+v): a chevron with a notch at the back.
+            Sprite("MapArrow", 64, 64, (u, v) =>
+            {
+                float x = Mathf.Abs(u - 0.5f) * 2f;   // 0 centre .. 1 edge
+                float tip = 0.95f, back = 0.08f;
+                float edge = tip - (tip - back) * x;      // outer edge of the triangle at this x
+                float notch = back + 0.32f * (1f - x);    // the notch cut into the back
+                float inside = Mathf.Min(edge - v, v - notch) * 40f;
+                return Mathf.Clamp01(inside);
+            });
+            // A laser beam's glow, across the beam (v): brightest on its line, gone at the sheet's edges; along it (u) even,
+            // fading out just at the ends.
+            Sprite("BeamGlow", 16, 64, (u, v) =>
+            {
+                float across = Mathf.Clamp01(1f - Mathf.Abs(v - 0.5f) * 2f);
+                float ends = Mathf.Clamp01(Mathf.Min(u, 1f - u) * 12f);
+                return Mathf.Pow(across, 2.6f) * ends;
+            });
+            GlowMaterials();
+        }
+
+        /// <summary>
+        /// Glow drawn over the picture (additive, unlit, textured with a soft sprite): the ceiling lamps' hot middle and the
+        /// pool of light round them on the ceiling (RoomLight sets the colour), a laser beam's core and its halo. They need
+        /// the sprites, so they are made after them.
+        /// </summary>
+        static void GlowMaterials()
+        {
+            Material Soft(Material m, string sprite)
+            {
+                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{SpritesDir}/{sprite}.png"));
+                Additive(m);
+                return m;
+            }
+            Soft(Mat("Environment", "LampGlow", Color.white, unlit: true), "SoftGlow");
+            // a laser: a deep red line bright enough to bloom, and the red haze round it
+            Mat("FX", "LaserCore", new Color(1.9f, 0.05f, 0.02f), unlit: true);
+            Soft(Mat("FX", "LaserGlow", new Color(1.25f, 0.07f, 0.03f, 0.9f), unlit: true), "BeamGlow");
+            // furniture screens with nothing to show (Level.ScreenLooks; pictures: Tools/Art/generate_screens.py): dark glass
+            // switched off, static (dim: decor), cracked glass
+            Mat("Props", "ScreenOff", new Color(0.02f, 0.022f, 0.026f), smoothness: 0.9f);
+            var noise = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_static.png");
+            var snow = Mat("Props", "ScreenStatic", new Color(0.05f, 0.05f, 0.055f), new Color(0.6f, 0.62f, 0.66f), smoothness: 0.8f);
+            snow.SetTexture("_BaseMap", noise);
+            snow.SetTexture("_EmissionMap", noise);
+            snow.SetTextureScale("_BaseMap", Vector2.one * Stealth.Level.LiveScreens.Tiling);
+            EditorUtility.SetDirty(snow);
+            var cracked = Mat("Props", "ScreenCracked", Color.white, smoothness: 0.85f);
+            cracked.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_cracked.png"));
+            cracked.SetTextureScale("_BaseMap", Vector2.one);
+            EditorUtility.SetDirty(cracked);
+            // a computer with nothing to show: the monitor's box and the boot menu, whole on each screen (ScreenFaces)
+            foreach (var (name, picture, glow) in new[] { ("ScreenNoSignal", "screen_nosignal", 0.75f), ("ScreenBoot", "screen_boot", 0.7f) })
+            {
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/Art/Textures/Screens/{picture}.png");
+                if (tex != null && AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex)) is TextureImporter ti && ti.wrapMode != TextureWrapMode.Clamp)
+                {
+                    ti.wrapMode = TextureWrapMode.Clamp; // (the box moves about: its picture's dark edge goes on past it)
+                    ti.SaveAndReimport();
+                }
+                var m = Mat("Props", name, new Color(0.04f, 0.042f, 0.046f), new Color(glow, glow, glow), smoothness: 0.85f);
+                m.SetTexture("_BaseMap", tex);
+                m.SetTexture("_EmissionMap", tex);
+                EditorUtility.SetDirty(m);
+            }
+        }
+
+        internal static void Sprite(string name, int w, int h, System.Func<float, float, float> alpha, Vector4 border = default)
+        {
+            var path = $"{SpritesDir}/{name}.png";
+            if (s_Force || !File.Exists(path))
+            {
+                EnsureFolder(SpritesDir);
+                var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                        tex.SetPixel(x, y, new Color(1, 1, 1, alpha(x / (w - 1f), y / (h - 1f))));
+                tex.Apply();
+                File.WriteAllBytes(path, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(path);
+            }
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (importer.textureType != TextureImporterType.Sprite || importer.mipmapEnabled || importer.wrapMode != TextureWrapMode.Clamp
+                || importer.spriteBorder != border)
+            {
+                importer.spriteBorder = border;
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.mipmapEnabled = false;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.alphaIsTransparency = true;
+                importer.SaveAndReimport();
+            }
+            s_Sprites[name] = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+    }
+}

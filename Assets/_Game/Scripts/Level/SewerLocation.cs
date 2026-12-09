@@ -28,7 +28,7 @@ namespace Stealth.Level
             [Tooltip("Bars that close the tunnel when it leads nowhere.")]
             public GameObject Grate;
             [Tooltip("The panel over the mouth: where it leads.")]
-            public Stealth.UI.RouteSignView Sign;
+            public MonoBehaviour Sign;
             [Tooltip("The sign's stand: a road sign's board on two posts down to the floor (shown with the sign).")]
             public GameObject Stand;
             [Tooltip("Lamps inside and the zone on the floor: shown only when the tunnel is open.")]
@@ -85,7 +85,8 @@ namespace Stealth.Level
         public SewerGate GatePrefab;
         [Tooltip("A tunnel leading on with its bars, the lights and the zone inside, the stop wall (SewerBranch).")]
         public SewerBranch BranchPrefab;
-        public Stealth.UI.RouteSignView SignPrefab;
+        [Tooltip("The route sign over a tunnel's mouth (UI.RouteSignView: it shows itself; here it is only put and switched).")]
+        public MonoBehaviour SignPrefab;
         [Tooltip("The route sign's hanger (Tools/Blender/road_sign.py): origin on the floor under the board, its face to −Z like the panel's, two rods up to the tunnel's vault.")]
         public GameObject SignStandPrefab;
         [Tooltip("A building's place in the camp of survivors (the run's first sewer): CampStand.")]
@@ -102,8 +103,8 @@ namespace Stealth.Level
             public CampBuildingView[] Buildings = Array.Empty<CampBuildingView>();
             [Tooltip("The camp's other pieces, in CampPieceKind's order (small tent, big tent, canopy, fire barrel, garland, table, deck, garden, crates, barrels, cordon, campfire, chair, rack).")]
             public GameObject[] Pieces = Array.Empty<GameObject>();
-            [Tooltip("The progress board (CampPlan.Board).")]
-            public Stealth.UI.CampBoardView Board;
+            [Tooltip("The progress board (CampPlan.Board; UI.CampBoardView fills itself).")]
+            public MonoBehaviour Board;
             [Tooltip("A person living down here: its body's collider (players do not walk through it) and its head's turn (Resident); the person (People.Make) goes under it.")]
             public Resident Person;
             [Tooltip("The camp's chief by the HR tent (CampChief): gives the team the camp's nearest goal.")]
@@ -344,7 +345,7 @@ namespace Stealth.Level
                 b.transform.localRotation = mouth.rotation;
                 foreach (var light in b.GetComponentsInChildren<Light>(true))
                     if (b.MouthLights == null || System.Array.IndexOf(b.MouthLights, light) < 0) light.intensity *= 0.45f; // the way on lies in the dark, its mouth is marked
-                Stealth.UI.RouteSignView sign = null;
+                MonoBehaviour sign = null;
                 GameObject stand = null;
                 if (SignPrefab != null)
                 {

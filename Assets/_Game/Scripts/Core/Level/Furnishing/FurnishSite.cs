@@ -1,0 +1,128 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Stealth.Level
+{
+    /// <summary>
+    /// The house being furnished, shared by the furnisher's parts: the layout and its plan, the random stream, what stands
+    /// on every floor and what must stay clear, the room being furnished right now, the groups the walkability check may
+    /// take out again — and the parts themselves, so each can ask another (<see cref="FurnishWorker"/>).
+    /// </summary>
+    internal sealed class FurnishSite
+    {
+        public readonly LevelLayout Layout;
+        public readonly HousePlan Plan;
+        public readonly System.Random Rng;
+
+        /// <summary>Per floor: placed footprints.</summary>
+        public readonly RectGrid[] Taken;
+        /// <summary>Per floor: must stay clear (doorways, stairs, the hatch).</summary>
+        public readonly RectGrid[] KeepClear;
+        /// <summary>Per floor: the footprints a walker has to go around (no rugs, nothing hung or standing on a top).</summary>
+        public readonly RectGrid[] Solid;
+        /// <summary>Per floor: the strip of floor in front of every window (built with the first room).</summary>
+        public RectGrid[] Windows;
+
+        // ------------------------------------------------------------------ the room being furnished
+
+        /// <summary>Pieces of the room being furnished, by kind (see <see cref="PropBelonging.CapOf"/>).</summary>
+        public readonly Dictionary<PropKind, int> RoomCounts = new();
+        /// <summary><see cref="PropBelonging.CapOf"/> times this in the room being furnished.</summary>
+        public int CapScale = 1;
+        /// <summary>A printer stands in this room already: at most one per room (they looked like a row of kiosks).</summary>
+        public bool HasPrinter;
+        /// <summary>A fridge stands in this room already: every kitchen gets one, first thing along its walls.</summary>
+        public bool HasFridge;
+        /// <summary>A table stands in this room already (a kitchen gets one: a small one if the big one did not fit).</summary>
+        public bool HasTable;
+        /// <summary>What the morgue being furnished is (<see cref="ClinicRooms.MorgueLayoutOf"/>).</summary>
+        public MorgueLayout MorgueKind;
+        /// <summary>How many autopsy tables (the suite) or trolleys (the cold room) the row is being tried with: three, two, one.</summary>
+        public int MorgueTables = 1;
+        /// <summary>What the lab being furnished is (a hospital's; <see cref="ClinicRooms.LabLayoutOf"/>).</summary>
+        public LabLayout LabKind;
+        /// <summary>What the office being furnished is (a hospital's; <see cref="ClinicRooms.PracticeOf"/>).</summary>
+        public Practice CurrentPractice;
+        /// <summary>The charging room being furnished got its generator.</summary>
+        public bool GeneratorPlaced;
+        /// <summary>The room's free-standing group without its extras (<see cref="IslandPlacer"/>): the second try where the whole group does not fit.</summary>
+        public bool BareIsland;
+        /// <summary>The lab being furnished got its rows of benches (<see cref="AnchorOption.LabRows"/>): no islands then.</summary>
+        public bool LabRowsPlaced;
+
+        // ------------------------------------------------------------------ the groups (what the walkability check may take out)
+
+        /// <summary>How many groups were committed.</summary>
+        public int GroupCount;
+        /// <summary>The committer's footprints (one list for every try: read before it returns).</summary>
+        public readonly List<Rect> CommitRects = new();
+        /// <summary>The walk grid of the bare building (see <see cref="WalkGrid"/>), built on the first check.</summary>
+        public bool[] WalkFree;
+        public int[] WalkOwner;
+        /// <summary>Per prop of the layout: the group it came with (−1: not removable).</summary>
+        public readonly List<int> GroupOf = new();
+        /// <summary>Per loot spot: the group it came with.</summary>
+        public readonly List<int> ItemGroup = new();
+
+        /// <summary>The ways up to vent grates (room → under the grate, the step's side; <see cref="DuctGrate.ClimbDir"/>).</summary>
+        public readonly Dictionary<int, (Vector3 under, Vector3 side)> Climbs = new();
+
+        // ------------------------------------------------------------------ the parts
+
+        public RoomInside Inside;
+        public PiecePlacer Placer;
+        public OpeningSpace Openings;
+        public WalkGuard Walker;
+        public WallFurnisher WallFill;
+        public CornerFurnisher CornerFill;
+        public ClimbPlacer Climber;
+        public AnchorPlacer Anchors;
+        public IslandPlacer IslandFill;
+        public RoomFurnisher RoomFill;
+        public FurnishingBook Furnishings;
+        public FurnitureZoner Zoner;
+
+        public FurnishSite(LevelLayout l, System.Random rng)
+        {
+            Layout = l;
+            Plan = l.Plan;
+            Rng = rng;
+            Taken = new RectGrid[Plan.Floors];
+            KeepClear = new RectGrid[Plan.Floors];
+            Solid = new RectGrid[Plan.Floors];
+            for (int f = 0; f < Plan.Floors; f++) { Taken[f] = new RectGrid(); KeepClear[f] = new RectGrid(); Solid[f] = new RectGrid(); }
+        }
+
+        /// <summary>The box between two points stays clear of furniture.</summary>
+        public void Keep(int floor, Vector3 a, Vector3 b) =>
+            KeepClear[floor].Add(Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.z, b.z), Mathf.Max(a.x, b.x), Mathf.Max(a.z, b.z)));
+
+        /// <summary>The doorway and a step either side of it stay free (an open passage: the whole wall).</summary>
+        public void KeepDoorway(Doorway d)
+        {
+            var along = d.Rotation * Vector3.right;
+            var across = d.Rotation * Vector3.forward;
+            float half = d.Width / 2f + 0.35f, depth = d.Kind == EdgeType.Open ? 1.0f : 1.35f;
+            Keep(d.Floor, d.Position - along * half - across * depth, d.Position + along * half + across * depth);
+        }
+
+        /// <summary>The stairs' squares, the approach to the first step and the landing above stay clear.</summary>
+        public void KeepStairs()
+        {
+            foreach (var s in Layout.Stairs)
+            {
+                var a = StairHoles.StairArea(s, 0f);
+                var grown = new Rect(a.x, a.y, a.width, a.height);
+                // the approach to the first step and the landing above (towards +u, the room side of the frame)
+                var bottom = LevelLayout.StairEnds(s).bottom;
+                grown = FurnishGeometry.Union(grown, new Rect(bottom.x - 1.1f, bottom.z - 1.1f, 2.2f, 2.2f));
+                KeepClear[s.Floor].Add(FurnishGeometry.Grow(grown, 0.25f)); // a clock on the far side of the hall's wall is still "at the stair"
+                if (s.Floor + 1 < Plan.Floors)
+                {
+                    var top = LevelLayout.StairEnds(s).top;
+                    KeepClear[s.Floor + 1].Add(FurnishGeometry.Grow(FurnishGeometry.Union(a, new Rect(top.x - 1.1f, top.z - 1.1f, 2.2f, 2.2f)), 0.25f));
+                }
+            }
+        }
+    }
+}

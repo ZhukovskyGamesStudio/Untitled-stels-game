@@ -1,6 +1,6 @@
 ---
 name: stealth-net
-description: "Сетевой слой USG подробно: сетевые двойники …Net и Bind/PushState/ApplyReplicated, link-интерфейсы и Offline*Link, IWorldState, фасад Session, кто authoritative, переподключение (GameManager.Reconnect). Используй перед правкой репликации, RPC, сессии, лобби или переподключения."
+description: "Сетевой слой USG подробно: сетевые двойники …Net и Bind/PushState/ApplyReplicated, link-интерфейсы и Offline*Link, IWorldState, фасад Session, кто authoritative, переподключение (GameReconnects). Используй перед правкой репликации, RPC, сессии, лобби или переподключения."
 ---
 
 # stealth-net
@@ -39,4 +39,4 @@ Session (фасад)                        ⇐  NgoSessionBackend, GameNetwork 
 ## Переподключение
 
 кто вышел (`PlayerController.Identity` — Steam id или id компьютера, `ISessionLauncher.LocalPlayerId`), вернётся с рюкзаком туда, где стоял (тот же дом),
-иначе — к хосту (`IPlayerLink.PlaceOwner` → `PlayerController.PlaceFromServer`). Выбывший видит рюкзак того, за кем смотрит (`InventoryUI`).
+иначе — к хосту (`IPlayerLink.PlaceOwner` → `PlayerController.Placement.PlaceFromServer`). Выбывший видит рюкзак того, за кем смотрит (`InventoryUI`).

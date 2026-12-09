@@ -2,6 +2,7 @@
     "name": "Stealth.Game",
     "rootNamespace": "Stealth",
     "references": [
+        "Stealth.Core",
         "Unity.AI.Navigation",
         "Unity.InputSystem",
         "UnityEngine.UI",
