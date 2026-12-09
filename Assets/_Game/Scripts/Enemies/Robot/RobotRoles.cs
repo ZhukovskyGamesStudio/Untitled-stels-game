@@ -1,7 +1,9 @@
-using System.Collections.Generic;
+using Stealth.Configs;
 using Stealth.Game;
+using Stealth.Items;
 using Stealth.Level;
 using Stealth.Player;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -13,92 +15,86 @@ namespace Stealth.Enemies
     /// maniac's prey — and what each kind does to the player it has caught up with (a hit, a net, a shot, a sedative,
     /// loud talk, gas, a shriek). Effects every peer shows go out as pulses.
     /// </summary>
-    public partial class RobotController
+    public sealed class RobotRoles
     {
-        [Tooltip("The patch this robot leaves (goo, smoke or gas): shown on every peer where it is announced.")]
-        public HazardView PatchPrefab;
-        [Tooltip("The line of a shot (a robot with a gun): flashes from the muzzle to where it hit.")]
-        public LineRenderer Tracer;
-        [Tooltip("Where its shots come from.")]
-        public Transform Muzzle;
+        readonly RobotController m_Robot;
 
-        protected const byte PulsePatch = 7, PulseShriek = 8, PulseNet = 9, PulseGun = 10, PulseTalk = 11, PulseBreak = 12, PulseWork = 13, PulseRobbed = 14, PulseReady = 15;
-
-        float m_RoleAt;
-        int m_RoleUses;
-        Vector3? m_RoleErrand;
-        System.Action m_RoleErrandDone;
-        float m_RoleErrandUntil;
-        Vector3 m_Home;
-        ulong m_Prey = Nobody;
-
-        /// <summary>Server: the maniac's prey (a client id; <see cref="Detector.Nobody"/>: none).</summary>
-        public ulong Prey => m_Prey;
-        /// <summary>Server: where it was put into the house (a maniac's lair).</summary>
-        public Vector3 Home => m_Home;
-
-        /// <summary>Server, on spawn: the role's start (a mimic goes to sleep where it stands, a lair is remembered).</summary>
-        void BeginRoleServer()
+        internal RobotRoles(RobotController owner)
         {
-            m_Home = transform.position;
-            m_RoleAt = Time.time;
-            if (Traits.Role == RobotRole.Mimic) m_Brain.SetDock(transform.position, transform.forward, Time.time);
+            m_Robot = owner;
         }
 
-        /// <summary>The kinds of attack a robot makes standing (it does not run into the player's arms).</summary>
-        public bool AttacksFromAfar => RoleRules.Ranged(Traits.Attack);
+        float m_RoleAt;
 
-        // ------------------------------------------------------------------ attacks
+        int m_RoleUses;
+
+        Vector3? m_RoleErrand;
+
+        System.Action m_RoleErrandDone;
+
+        float m_RoleErrandUntil;
+
+        internal Vector3 HomeSpot;
+
+        internal ulong PreyId = Detector.Nobody;
+
+        /// <summary>Server, on spawn: the role's start (a mimic goes to sleep where it stands, a lair is remembered).</summary>
+        internal void BeginRoleServer()
+        {
+            HomeSpot = m_Robot.transform.position;
+            m_RoleAt = Time.time;
+            if (m_Robot.Traits.Role == RobotRole.Mimic) m_Robot.Brain.SetDock(m_Robot.transform.position, m_Robot.transform.forward, Time.time);
+        }
 
         /// <summary>
         /// Server: the attack acts (<see cref="RobotTraits.Attack"/>) — after its windup, see <see cref="BeginAttackServer"/>.
         /// What every peer sees and hears happens whether it lands or not; the harm — only if the player did not use the
         /// windup (<see cref="TelegraphRules.Lands"/>): <paramref name="aim"/> is the point a shot or a net stopped on.
         /// </summary>
-        void AttackServer(IIntruder target, Vector3 aim)
+        internal void AttackServer(IIntruder target, Vector3 aim)
         {
-            var kind = Traits.Attack;
-            var from = Muzzle != null ? Muzzle.position : Feet + Vector3.up * 1.1f;
+            var kind = m_Robot.Traits.Attack;
+            var from = m_Robot.Muzzle != null ? m_Robot.Muzzle.position : m_Robot.Feet + Vector3.up * 1.1f;
             var at = Perception.AimPoint(target, 0.6f);
-            bool lands = !target.IsDown && TelegraphRules.Lands(kind, transform.position, at, aim, Traits.AttackRange)
+            bool lands = !target.IsDown && TelegraphRules.Lands(kind, m_Robot.transform.position, at, aim, m_Robot.Traits.AttackRange)
                 && !(RoleRules.NeedsLine(kind) && Perception.WallBetween(from, TelegraphRules.Aimed(kind) ? aim : at))
-                && (Traits.HeardOnly <= 0f || m_Brain.Hears(Time.time)); // (the listener strikes only what it still hears)
+                && (m_Robot.Traits.HeardOnly <= 0f || m_Robot.Brain.Hears(Time.time)); // (the listener strikes only what it still hears)
             var player = target as PlayerController;
             switch (kind)
             {
                 case AttackKind.Net:
                     if (lands && player != null && !player.Netted) player.NetServer();
-                    Pulse(PulseNet);
-                    m_Brain.Spend(ChargeSpotServer(), Time.time); // (a drone's one net: off to recharge)
+                    m_Robot.Pulse(RobotController.PulseNet);
+                    m_Robot.Brain.Spend(ChargeSpotServer(), Time.time); // (a drone's one net: off to recharge)
                     return;
                 case AttackKind.Pester:
-                    NoiseSystem.EmitServer(transform.position, Traits.RoleRadius);
-                    Pulse(PulseTalk);
+                    NoiseSystem.EmitServer(m_Robot.transform.position, m_Robot.Traits.RoleRadius);
+                    m_Robot.Pulse(RobotController.PulseTalk);
                     return;
                 case AttackKind.Gas:
-                    Pulse(PulsePatch);
+                    m_Robot.Pulse(RobotController.PulsePatch);
                     return;
                 case AttackKind.Shriek:
                     foreach (var p in PlayerController.All)
-                        if (RoleRules.Reaches(transform.position, p.transform.position, Traits.RoleRadius)) p.StunServer(Traits.RoleDuration);
-                    Pulse(PulseShriek);
+                        if (RoleRules.Reaches(m_Robot.transform.position, p.transform.position, m_Robot.Traits.RoleRadius)) p.StunServer(m_Robot.Traits.RoleDuration);
+                    m_Robot.Pulse(RobotController.PulseShriek);
                     return;
                 case AttackKind.Sedate:
                     if (!lands) break;
-                    if (player != null) player.KnockOutServer(Cause);
-                    else target.HitServer(transform.position, Cause);
+                    if (player != null) player.KnockOutServer(m_Robot.Cause);
+                    else target.HitServer(m_Robot.transform.position, m_Robot.Cause);
                     break;
                 case AttackKind.Shoot:
-                    Pulse(PulseGun);
-                    if (lands) target.HitServer(transform.position, Cause);
+                    m_Robot.Pulse(RobotController.PulseGun);
+                    if (lands) target.HitServer(m_Robot.transform.position, m_Robot.Cause);
                     break;
                 default:
-                    if (lands) target.HitServer(transform.position, Cause);
+                    if (lands) target.HitServer(m_Robot.transform.position, m_Robot.Cause);
                     break;
             }
-            m_Brain.Spend(ChargeSpotServer(), Time.time);
+            m_Robot.Brain.Spend(ChargeSpotServer(), Time.time);
             // down at once: it takes the body away itself
-            if (lands && Traits.CarriesPlayers && player != null && player.CanBeCarried) FetchServer(player);
+            if (lands && m_Robot.Traits.CarriesPlayers && player != null && player.CanBeCarried) m_Robot.FetchServer(player);
         }
 
         /// <summary>
@@ -109,45 +105,43 @@ namespace Stealth.Enemies
         Vector3 ChargeSpotServer()
         {
             var layout = ActiveLevel.Layout;
-            var at = transform.position;
-            var best = m_Home;
+            var at = m_Robot.transform.position;
+            var best = HomeSpot;
             float bestScore = float.PositiveInfinity;
             if (layout != null)
                 foreach (var dock in layout.ChargingDocks)
                 {
-                    if (!ChargingRooms.MayCharge(RobotRoster.ZoneOf(Kind), layout.ZoneOf(layout.RoomOfDock(dock)))) continue;
+                    if (!ChargingRooms.MayCharge(RobotRoster.ZoneOf(m_Robot.Kind), layout.ZoneOf(layout.RoomOfDock(dock)))) continue;
                     if (ChargePower.RateAt(layout, dock.position, World.IsOpened) <= 0f) continue; // (a room switched off or burnt out)
                     float score = Vector3.Distance(dock.position, at) + (Perception.SameFloor(dock.position, at) ? 0f : 25f);
                     if (score < bestScore) { bestScore = score; best = dock.position; }
                 }
-            return NavMesh.SamplePosition(best, out var hit, 2f, m_Agent.areaMask) ? hit.position : best;
+            return NavMesh.SamplePosition(best, out var hit, 2f, m_Robot.Agent.areaMask) ? hit.position : best;
         }
 
-        // ------------------------------------------------------------------ roles
-
         /// <summary>Server: the role's part of a frame; true while it drives the body (an errand to a door or a grille).</summary>
-        bool UpdateRoleServer(float now, float dt)
+        internal bool UpdateRoleServer(float now, float dt)
         {
-            var role = Traits.Role;
+            var role = m_Robot.Traits.Role;
             if (role == RobotRole.None) return false;
             if (m_RoleErrand.HasValue) return RunRoleErrand(now, dt);
-            bool calm = State == RobotState.Patrol && !Resting;
+            bool calm = m_Robot.State == RobotState.Patrol && !m_Robot.Resting;
             switch (role)
             {
                 case RobotRole.Smoker:
-                    if (calm && RoleRules.Due(now, m_RoleAt, Traits.RolePeriod)) { m_RoleAt = now; Pulse(PulsePatch); }
+                    if (calm && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod)) { m_RoleAt = now; m_Robot.Pulse(RobotController.PulsePatch); }
                     break;
                 case RobotRole.Mopper:
-                    if (calm && m_Agent.velocity.sqrMagnitude > 0.3f && RoleRules.Due(now, m_RoleAt, Traits.RolePeriod)) { m_RoleAt = now; Pulse(PulsePatch); }
+                    if (calm && m_Robot.Agent.velocity.sqrMagnitude > 0.3f && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod)) { m_RoleAt = now; m_Robot.Pulse(RobotController.PulsePatch); }
                     break;
                 case RobotRole.Warden:
-                    if (calm && RoleRules.Due(now, m_RoleAt, Traits.RolePeriod)) { m_RoleAt = now; return SeekDoor(); }
+                    if (calm && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod)) { m_RoleAt = now; return SeekDoor(); }
                     break;
                 case RobotRole.Repairman:
-                    if (calm && RoleRules.Due(now, m_RoleAt, Traits.RolePeriod)) { m_RoleAt = now; return SeekGrille(); }
+                    if (calm && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod)) { m_RoleAt = now; return SeekGrille(); }
                     break;
                 case RobotRole.Driller:
-                    if (State is RobotState.Chase or RobotState.Investigate && RoleRules.Due(now, m_RoleAt, 0.4f)) { m_RoleAt = now; BreakDoors(); BreakWall(); }
+                    if (m_Robot.State is RobotState.Chase or RobotState.Investigate && RoleRules.Due(now, m_RoleAt, 0.4f)) { m_RoleAt = now; BreakDoors(); BreakWall(); }
                     break;
                 case RobotRole.Maniac:
                     Stalk(now);
@@ -161,52 +155,57 @@ namespace Stealth.Enemies
         {
             m_RoleErrandLook = at;
             m_RoleWorkUntil = -1f;
-            if (NavMesh.SamplePosition(at, out var hit, 1.5f, m_Agent.areaMask)) at = hit.position;
+            if (NavMesh.SamplePosition(at, out var hit, 1.5f, m_Robot.Agent.areaMask)) at = hit.position;
             m_RoleErrand = at;
             m_RoleErrandDone = done;
             m_RoleErrandUntil = Time.time + 25f;
-            MoveTo(at, Traits.InvestigateSpeed);
+            m_Robot.MoveTo(at, m_Robot.Traits.InvestigateSpeed);
         }
 
         bool RunRoleErrand(float now, float dt)
         {
-            if (State != RobotState.Patrol || now > m_RoleErrandUntil) { EndRoleErrand(); return false; } // noticed someone: that first
-            var flat = m_RoleErrand.Value - transform.position;
+            if (m_Robot.State != RobotState.Patrol || now > m_RoleErrandUntil) { EndRoleErrand(); return false; } // noticed someone: that first
+            var flat = m_RoleErrand.Value - m_Robot.transform.position;
             flat.y = 0f;
-            if (flat.magnitude > 1.3f && !Arrived) { Move(Traits.InvestigateSpeed); return true; }
+            if (flat.magnitude > 1.3f && !m_Robot.Arrived) { m_Robot.Move(m_Robot.Traits.InvestigateSpeed); return true; }
             // there: it works a moment (a repairman at a high grille goes up the wall to it), then the thing is done
-            Stop();
-            Face(m_RoleErrandLook, dt);
+            m_Robot.Stop();
+            m_Robot.Face(m_RoleErrandLook, dt);
             if (m_RoleWorkUntil < 0f)
             {
-                m_Climbing = RoleRules.Climbs(m_RoleErrandLook.y - Feet.y);
-                m_RoleWorkUntil = now + RoleRules.WorkTime(m_Climbing);
+                Climbing = RoleRules.Climbs(m_RoleErrandLook.y - m_Robot.Feet.y);
+                m_RoleWorkUntil = now + RoleRules.WorkTime(Climbing);
                 return true;
             }
             if (now < m_RoleWorkUntil) return true;
             var done = m_RoleErrandDone;
             EndRoleErrand();
             done?.Invoke();
-            Pulse(PulseWork);
-            PatrolToNextPoint();
+            m_Robot.Pulse(RobotController.PulseWork);
+            m_Robot.PatrolToNextPoint();
             return true;
         }
 
-        void EndRoleErrand()
+        internal void EndRoleErrand()
         {
             m_RoleErrand = null;
             m_RoleErrandDone = null;
             m_RoleWorkUntil = -1f;
-            m_Climbing = false;
+            Climbing = false;
         }
 
-        bool m_Climbing;
+        internal bool Climbing;
+
         float m_RoleWorkUntil = -1f;
+
         Vector3 m_RoleErrandLook;
 
         static readonly List<Vector3> s_Spots = new();
+
         static readonly List<AutoDoor> s_Doors = new();
+
         static readonly List<VentGrille> s_Grilles = new();
+
         static readonly List<VentGrate> s_Grates = new();
 
         /// <summary>Server, the warden: the nearest door with something to put right — walk over, shut it, set its lock again.</summary>
@@ -216,8 +215,8 @@ namespace Stealth.Enemies
             if (gm == null) return false;
             s_Spots.Clear();
             s_Doors.Clear();
-            int left = Traits.RoleLimit <= 0 ? int.MaxValue : Traits.RoleLimit - m_RoleUses;
-            bool hang = RoleRules.Due(Time.time, m_HungAt, Traits.HangLockPeriod);
+            int left = m_Robot.Traits.RoleLimit <= 0 ? int.MaxValue : m_Robot.Traits.RoleLimit - m_RoleUses;
+            bool hang = RoleRules.Due(Time.time, m_HungAt, m_Robot.Traits.HangLockPeriod);
             foreach (var d in AutoDoor.All)
             {
                 if (d == null || d.Index < 0) continue;
@@ -226,11 +225,11 @@ namespace Stealth.Enemies
                 s_Doors.Add(d);
                 s_Spots.Add(d.transform.position);
             }
-            int i = RoleRules.Nearest(transform.position, s_Spots, Traits.RoleRadius);
+            int i = RoleRules.Nearest(m_Robot.transform.position, s_Spots, m_Robot.Traits.RoleRadius);
             if (i < 0) return false;
             var door = s_Doors[i];
             // (on its own side of the door: a step back from the leaf)
-            var side = transform.position - door.transform.position;
+            var side = m_Robot.transform.position - door.transform.position;
             float sign = Vector3.Dot(side, door.transform.forward) >= 0f ? 1f : -1f;
             StartRoleErrand(door.transform.position + door.transform.forward * sign * 1.1f, () =>
             {
@@ -261,7 +260,7 @@ namespace Stealth.Enemies
                 {
                     s_Grilles.Add(g);
                     s_Grates.Add(null);
-                    s_Spots.Add(new Vector3(g.transform.position.x, Feet.y, g.transform.position.z));
+                    s_Spots.Add(new Vector3(g.transform.position.x, m_Robot.Feet.y, g.transform.position.z));
                 }
             // the duct grates in the ceiling players unscrewed: it goes up the wall under one and screws it shut again
             foreach (var g in VentGrate.Grates)
@@ -269,9 +268,9 @@ namespace Stealth.Enemies
                 {
                     s_Grilles.Add(null);
                     s_Grates.Add(g);
-                    s_Spots.Add(new Vector3(g.transform.position.x, Feet.y, g.transform.position.z));
+                    s_Spots.Add(new Vector3(g.transform.position.x, m_Robot.Feet.y, g.transform.position.z));
                 }
-            int i = RoleRules.Nearest(transform.position, s_Spots, Traits.RoleRadius);
+            int i = RoleRules.Nearest(m_Robot.transform.position, s_Spots, m_Robot.Traits.RoleRadius);
             if (i < 0) return false;
             var grille = s_Grilles[i];
             var grate = s_Grates[i];
@@ -293,11 +292,11 @@ namespace Stealth.Enemies
             foreach (var d in AutoDoor.All)
             {
                 if (d == null || d.Index < 0 || d.Vault || d.IsOpen && !d.HasLock) continue;
-                var to = d.transform.position - Feet;
+                var to = d.transform.position - m_Robot.Feet;
                 if (Mathf.Abs(to.y) > 1.6f) continue;
                 to.y = 0f;
-                if (to.magnitude > Traits.RoleRadius || Vector3.Dot(to.normalized, transform.forward) < 0.3f) continue;
-                if (gm.BreakDoorServer(d)) Pulse(PulseBreak);
+                if (to.magnitude > m_Robot.Traits.RoleRadius || Vector3.Dot(to.normalized, m_Robot.transform.forward) < 0.3f) continue;
+                if (gm.BreakDoorServer(d)) m_Robot.Pulse(RobotController.PulseBreak);
             }
         }
 
@@ -309,14 +308,14 @@ namespace Stealth.Enemies
         {
             var gm = GameManager.Instance;
             var layout = ActiveLevel.Layout;
-            if (gm == null || layout == null || State != RobotState.Chase || m_Agent.pathPending) return;
-            if (Traits.RoleLimit > 0 && m_RoleUses >= Traits.RoleLimit) return;
-            var goal = m_Brain.LastKnown;
-            if (!RoleRules.WorthBreaking(Vector3.Distance(Feet, goal), m_Agent.remainingDistance, m_Agent.pathStatus != NavMeshPathStatus.PathComplete)) return;
-            if (!WallBreaks.Ahead(layout, Feet, goal, Traits.RoleRadius + 0.8f, out int wall, out float at)) return;
+            if (gm == null || layout == null || m_Robot.State != RobotState.Chase || m_Robot.Agent.pathPending) return;
+            if (m_Robot.Traits.RoleLimit > 0 && m_RoleUses >= m_Robot.Traits.RoleLimit) return;
+            var goal = m_Robot.Brain.LastKnown;
+            if (!RoleRules.WorthBreaking(Vector3.Distance(m_Robot.Feet, goal), m_Robot.Agent.remainingDistance, m_Robot.Agent.pathStatus != NavMeshPathStatus.PathComplete)) return;
+            if (!WallBreaks.Ahead(layout, m_Robot.Feet, goal, m_Robot.Traits.RoleRadius + 0.8f, out int wall, out float at)) return;
             if (WallBreaks.OpenAt(layout.Plan, wall, at) || !gm.BreakWallServer(wall, at)) return;
             m_RoleUses++;
-            Pulse(PulseBreak);
+            m_Robot.Pulse(RobotController.PulseBreak);
         }
 
         /// <summary>
@@ -325,90 +324,69 @@ namespace Stealth.Enemies
         /// </summary>
         void Stalk(float now)
         {
-            var prey = PlayerController.Find(m_Prey);
+            var prey = PlayerController.Find(PreyId);
             if (prey == null || prey.IsDown)
             {
                 var all = PlayerController.All;
-                if (all.Count == 0) { m_Prey = Nobody; return; }
+                if (all.Count == 0) { PreyId = Detector.Nobody; return; }
                 var up = new List<bool>(all.Count);
                 foreach (var p in all) up.Add(!((IIntruder)p).IsDown);
-                int next = RoleRules.NextPrey(up, m_LootRng.Next(all.Count));
-                m_Prey = next >= 0 ? all[next].ClientId : Nobody;
+                int next = RoleRules.NextPrey(up, m_Robot.Errands.LootRng.Next(all.Count));
+                PreyId = next >= 0 ? all[next].ClientId : Detector.Nobody;
                 m_RoleAt = now;
                 return;
             }
-            if (State == RobotState.Patrol && !Hauling && RoleRules.Due(now, m_RoleAt, Traits.RolePeriod))
+            if (m_Robot.State == RobotState.Patrol && !m_Robot.Hauling && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod))
             {
                 m_RoleAt = now;
                 // not the spot itself: somewhere near (it searches, the prey hears it coming)
-                var near = prey.transform.position + new Vector3(m_LootRng.Range(-1f, 1f), 0f, m_LootRng.Range(-1f, 1f)) * Traits.RoleRadius;
-                m_Brain.Investigate(near, false, now);
+                var near = prey.transform.position + new Vector3(m_Robot.Errands.LootRng.Range(-1f, 1f), 0f, m_Robot.Errands.LootRng.Range(-1f, 1f)) * m_Robot.Traits.RoleRadius;
+                m_Robot.Brain.Investigate(near, false, now);
             }
         }
-
-        /// <summary>Server: a player tried to search the "crate": the mimic wakes, goes for them, and will freeze somewhere else.</summary>
-        public void StirServer(PlayerController player)
-        {
-            if (!IsServer || IsHacked || m_Brain == null || !m_Brain.Resting || Traits.Role != RobotRole.Mimic) return;
-            var layout = ActiveLevel.Layout;
-            var next = transform.position;
-            if (layout != null && layout.PatrolPoints.Count > 0)
-            {
-                var rng = LevelRandom.Shared(RandomChannel.Patrol);
-                for (int k = 0; k < 8; k++)
-                {
-                    var p = layout.PatrolPoints[rng.Next(layout.PatrolPoints.Count)];
-                    if (MayVisit(layout, p) && Vector3.Distance(p, transform.position) > 6f) { next = p; break; }
-                }
-            }
-            m_Brain.Wake(player, next, Time.time);
-        }
-
-        // ------------------------------------------------------------------ what every peer shows
 
         /// <summary>Every peer: the pulses of the roles and the attacks. True if the effect was one of them.</summary>
-        bool OnRolePulse(byte effect)
+        internal bool OnRolePulse(byte effect)
         {
             var bank = Audio.Sfx.Bank;
             switch (effect)
             {
-                case PulsePatch:
+                case RobotController.PulsePatch:
                 {
-                    if (PatchPrefab == null) return true;
-                    double until = Session.ServerTime + Traits.RoleDuration;
-                    var at = Feet;
-                    Hazards.Add(PatchPrefab.Kind, at, Traits.RoleRadius, until);
-                    Instantiate(PatchPrefab, at, Quaternion.Euler(0f, NetId % 360, 0f)).Show(Traits.RoleRadius, until);
-                    Audio.Sfx.At(PatchPrefab.Kind == HazardKind.Goo ? bank?.GooSplat : bank?.GasHiss, Position, 0.8f);
+                    if (m_Robot.PatchPrefab == null) return true;
+                    double until = Session.ServerTime + m_Robot.Traits.RoleDuration;
+                    var at = m_Robot.Feet;
+                    Hazards.Add(m_Robot.PatchPrefab.Kind, at, m_Robot.Traits.RoleRadius, until);
+                    Object.Instantiate(m_Robot.PatchPrefab, at, Quaternion.Euler(0f, m_Robot.NetId % 360, 0f)).Show(m_Robot.Traits.RoleRadius, until);
+                    Audio.Sfx.At(m_Robot.PatchPrefab.Kind == HazardKind.Goo ? bank?.GooSplat : bank?.GasHiss, m_Robot.Position, 0.8f);
                     return true;
                 }
-                case PulseShriek:
-                    if (RadioRipplePrefab != null)
+                case RobotController.PulseShriek:
+                    if (m_Robot.RadioRipplePrefab != null)
                     {
-                        var ring = Instantiate(RadioRipplePrefab, transform.position, Quaternion.identity);
-                        ring.EndRadius = Traits.RoleRadius;
+                        var ring = Object.Instantiate(m_Robot.RadioRipplePrefab, m_Robot.transform.position, Quaternion.identity);
+                        ring.EndRadius = m_Robot.Traits.RoleRadius;
                     }
-                    Audio.Sfx.At(bank?.Shriek, Position);
+                    Audio.Sfx.At(bank?.Shriek, m_Robot.Position);
                     return true;
-                case PulseNet:
-                    Audio.Sfx.At(bank?.NetThrow, Position);
+                case RobotController.PulseNet:
+                    Audio.Sfx.At(bank?.NetThrow, m_Robot.Position);
                     return true;
-                case PulseGun:
-                    Audio.Sfx.At(bank?.GunShot, Position);
-                    ShowShot();
+                case RobotController.PulseGun:
+                    Audio.Sfx.At(bank?.GunShot, m_Robot.Position);
+                    m_Robot.Telegraph.ShowShot();
                     return true;
-                case PulseTalk:
-                    Audio.Sfx.At(bank?.SalesPitch, Position, 1f, Audio.Sfx.Group.Robots, 0.9f + (NetId % 5) * 0.05f);
+                case RobotController.PulseTalk:
+                    Audio.Sfx.At(bank?.SalesPitch, m_Robot.Position, 1f, Audio.Sfx.Group.Robots, 0.9f + (m_Robot.NetId % 5) * 0.05f);
                     return true;
-                case PulseBreak:
-                    Audio.Sfx.At(bank?.DoorBreak, Position);
+                case RobotController.PulseBreak:
+                    Audio.Sfx.At(bank?.DoorBreak, m_Robot.Position);
                     return true;
-                case PulseWork:
-                    Audio.Sfx.At(bank?.LockClack, Position, 0.8f);
+                case RobotController.PulseWork:
+                    Audio.Sfx.At(bank?.LockClack, m_Robot.Position, 0.8f);
                     return true;
             }
             return false;
         }
-
     }
 }
