@@ -261,13 +261,13 @@ namespace Stealth.Game
             if (!isServer) return;
             CampSite.LoadCampServer();
             // A run starts in the sewer, at the first fork (tests and -level start right in a house).
-            if (DevFlags.StartInHouse || DevFlags.ForcedLevel > 0)
+            int forcedLevel = DevFlags.TakeLevel();
+            if (DevFlags.StartInHouse || forcedLevel > 0)
             {
                 m_RunSeed = 0; // a run that starts right in a house: a fresh seed
-                StartLevel(DevFlags.ForcedLevel, 0);
+                StartLevel(forcedLevel, 0);
             }
             else StartRunServer();
-            DevFlags.ForcedLevel = 0;
         }
 
         public void Unbind()
@@ -417,8 +417,7 @@ namespace Stealth.Game
                 Session.Despawn(item.gameObject);
                 if (arriving && FrameBudget.Over) yield return null;
             }
-            m_RunSeed = RunMap.SeedFor(m_RunSeed, DevFlags.ForcedSeed, () => new System.Random().Next(1, int.MaxValue));
-            DevFlags.ForcedSeed = 0;
+            m_RunSeed = RunMap.SeedFor(m_RunSeed, DevFlags.TakeSeed(), () => new System.Random().Next(1, int.MaxValue));
             EnsureRoute(m_RunSeed);
             lane = Mathf.Clamp(lane, 0, Route.LanesAt(index) - 1);
             int seed = houseSeed != 0 ? houseSeed : Route.Node(index, lane).Seed;
@@ -694,8 +693,8 @@ namespace Stealth.Game
             foreach (var obj in Spawned) Session.Despawn(obj);
             Spawned.Clear();
             foreach (var item in WorldItem.All.ToArray()) Session.Despawn(item.gameObject);
-            m_RunSeed = DevFlags.ForcedSeed != 0 ? DevFlags.ForcedSeed : new System.Random().Next(1, int.MaxValue);
-            DevFlags.ForcedSeed = 0;
+            int forcedSeed = DevFlags.TakeSeed();
+            m_RunSeed = forcedSeed != 0 ? forcedSeed : new System.Random().Next(1, int.MaxValue);
             EnsureRoute(m_RunSeed);
             m_Run.BeginRun();
             Danger.ResetDangerServer();

@@ -79,7 +79,7 @@ How the big components are cut (one pattern for all of them):
 - Сервер ли мы — `IsServer` компонента (выставляет двойник) или `Session.IsServer`; общее время — `Session.ServerTime` (детерминированные качания камер, лидаров, лазеров).
 - Новый сетевой объект: игровой компонент + двойник в `Scripts/Net` + `AddComponent` двойника в `Editor/Builders/ActorsBuilder.cs` + строка в `NetworkBoundaryTests.EveryNetworkedGameComponentHasItsTwin`.
 - Новое поле, которое должны видеть все: поле в игровом компоненте → `NetworkVariable` + строка в `PushState`/`Pull` двойника. Для `Detector` — поле в `DetectorSnapshot`.
-- Тестовые хуки — только в `DevFlags`. Не добавляй статические «ForTest»-флаги в игровые классы.
+- Тестовые хуки — только в `DevFlags`. Не добавляй статические «ForTest»-флаги в игровые классы. Игра их только читает (флаг на один раз — `DevFlags.TakeSeed/TakeLevel`), ставит автопилот — `DevFlagsTests`.
 
 ## Static state survives Play
 

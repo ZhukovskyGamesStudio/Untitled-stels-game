@@ -27,7 +27,7 @@ namespace Stealth.Tests
             "Enemies/CeilingVacuum.cs", "Enemies/Detector.cs", "Enemies/Perception.cs", "Enemies/ProceduralLegs.cs",
             "Enemies/Robot/RobotDoorways.cs", "Enemies/Robot/RobotLootErrands.cs", "Enemies/Robot/RobotRoles.cs",
             "Enemies/RobotController.cs",
-            "Game/Boot.cs", "Game/DevFlags.cs", "Game/DevWindow.cs", "Game/GameContent.cs", "Game/GameManager.cs",
+            "Game/Boot.cs", "Game/DevWindow.cs", "Game/GameContent.cs", "Game/GameManager.cs",
             "Game/PerfProfile.cs", "Game/RaccoonPack.cs", "Game/Session.cs", "Game/StorageBot.cs", "Game/UiFocus.cs",
             "Game/Upscalers.cs", "Game/VoiceHub.cs", "Game/WorldState.cs",
             "Items/SafeBox.cs", "Items/Storage.cs", "Items/WorldItem.cs",
