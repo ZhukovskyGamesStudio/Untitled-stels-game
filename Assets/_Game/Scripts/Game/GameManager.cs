@@ -349,7 +349,7 @@ namespace Stealth.Game
             if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReleaseAfterTeardown(build));
             if (Debug.isDebugBuild) VisualStyles.AuditMissing(); // (dev builds: what would draw pink, named)
             PlayerController.Local?.ReportBuilt(info.Seed); // (the server holds the car's arrival until every peer says so)
-            if (PlayerController.Local != null) PlayerController.Local.SnapAir(); // under the house in the sewer: its air at once
+            if (PlayerController.Local != null) PlayerController.Local.Air.SnapAir(); // under the house in the sewer: its air at once
             Debug.Log($"[Game] Level {info.Index} built: seed {info.Seed}, {HouseKinds.Name(layout.Kind)} ({layout.Mass}) {layout.SizeX:0}x{layout.SizeZ:0} m, {layout.Rooms.Count} rooms, {layout.Floors} floors for {layout.Players} players");
         }
 
