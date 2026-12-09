@@ -192,8 +192,8 @@ namespace Stealth.Tests
             var link = new FakeInventoryLink();
             inv.Bind(link);
             inv.RequestMove(0, 3, 0, 0);
-            inv.RequestStash(0, 1, 1, 0);
-            inv.RequestSellStashed(new InventoryEntry { X = 2, Y = 3 });
+            inv.Stash.RequestStash(0, 1, 1, 0);
+            inv.Stash.RequestSellStashed(new InventoryEntry { X = 2, Y = 3 });
             CollectionAssert.AreEqual(new[] { "move 0 3,0,0", "stash 0 1,1,0", "sell-stashed 2,3" }, link.Requests);
             Assert.AreEqual(version, inv.Version, "nothing changes until the server says so");
 
@@ -202,9 +202,9 @@ namespace Stealth.Tests
             Assert.AreEqual(3, inv.Items[0].X, "offline the request applies at once");
             Assert.Greater(inv.Version, version);
 
-            inv.ApplyReplicated(new[] { new InventoryEntry { Shape = 1, Color = 2 }, new InventoryEntry { Shape = 0, X = 4 } });
+            inv.Backpack.ApplyReplicated(new[] { new InventoryEntry { Shape = 1, Color = 2 }, new InventoryEntry { Shape = 0, X = 4 } });
             Assert.AreEqual(2, inv.Items.Count);
-            Assert.IsTrue(inv.Carries(2));
+            Assert.IsTrue(inv.Backpack.Carries(2));
         }
     }
 }

@@ -87,33 +87,33 @@ namespace Stealth.Tests
         public void TheHandHoldsOneFlashlightOrBatteryOutsideTheGrid()
         {
             var inv = Inventory();
-            Assert.IsTrue(inv.CanPlace(ItemCatalog.Flashlight, 0, PlayerInventory.HandX, 0), "a flashlight goes in the hand");
-            Assert.IsFalse(inv.CanPlace(ItemCatalog.Shovel, 0, PlayerInventory.HandX, 0), "a shovel does not");
-            inv.ApplyReplicated(new[] { new InventoryEntry { Shape = ItemCatalog.Flashlight, Color = 50, X = PlayerInventory.HandX } });
-            Assert.AreEqual(0, inv.HandIndex());
-            Assert.IsFalse(inv.CanPlace(ItemCatalog.Battery, 0, PlayerInventory.HandX, 0), "one item in the hand");
-            Assert.IsEmpty(inv.Occupied(), "the hand takes no backpack cells");
-            Assert.AreEqual(-1, inv.IndexAt(Vector2Int.zero));
-            Assert.IsTrue(inv.CanPlace(ItemCatalog.Shovel, 0, 1, 0), "the backpack is still free");
+            Assert.IsTrue(inv.Backpack.CanPlace(ItemCatalog.Flashlight, 0, Backpack.HandX, 0), "a flashlight goes in the hand");
+            Assert.IsFalse(inv.Backpack.CanPlace(ItemCatalog.Shovel, 0, Backpack.HandX, 0), "a shovel does not");
+            inv.Backpack.ApplyReplicated(new[] { new InventoryEntry { Shape = ItemCatalog.Flashlight, Color = 50, X = Backpack.HandX } });
+            Assert.AreEqual(0, inv.Backpack.HandIndex());
+            Assert.IsFalse(inv.Backpack.CanPlace(ItemCatalog.Battery, 0, Backpack.HandX, 0), "one item in the hand");
+            Assert.IsEmpty(inv.Backpack.Occupied(), "the hand takes no backpack cells");
+            Assert.AreEqual(-1, inv.Backpack.IndexAt(Vector2Int.zero));
+            Assert.IsTrue(inv.Backpack.CanPlace(ItemCatalog.Shovel, 0, 1, 0), "the backpack is still free");
         }
 
         [Test]
         public void AThingDraggedIntoABusyHandSwapsWithTheHeldOne()
         {
             var inv = Inventory();
-            inv.ApplyReplicated(new[]
+            inv.Backpack.ApplyReplicated(new[]
             {
-                new InventoryEntry { Shape = ItemCatalog.Flashlight, Color = 50, X = PlayerInventory.HandX },
+                new InventoryEntry { Shape = ItemCatalog.Flashlight, Color = 50, X = Backpack.HandX },
                 new InventoryEntry { Shape = ItemCatalog.Screwdriver, Color = 0, X = 2, Y = 1 },
             });
-            Assert.IsTrue(inv.CanSwapHand(1, out var x, out var y, out _));
+            Assert.IsTrue(inv.Backpack.CanSwapHand(1, out var x, out var y, out _));
             Assert.AreEqual((2, 1), ((int)x, (int)y), "the held one takes the place of the one going into the hand");
             inv.Bind(null);
             inv.RequestSwapHand(1);
-            Assert.AreEqual(ItemCatalog.Screwdriver, inv.Items[inv.HandIndex()].Shape);
+            Assert.AreEqual(ItemCatalog.Screwdriver, inv.Items[inv.Backpack.HandIndex()].Shape);
             var back = inv.Items.First(e => e.Shape == ItemCatalog.Flashlight);
             Assert.AreEqual((2, 1), ((int)back.X, (int)back.Y));
-            Assert.IsFalse(inv.CanSwapHand(inv.HandIndex(), out _, out _, out _), "the held one itself: nothing to swap");
+            Assert.IsFalse(inv.Backpack.CanSwapHand(inv.Backpack.HandIndex(), out _, out _, out _), "the held one itself: nothing to swap");
         }
 
         [Test]
@@ -123,22 +123,22 @@ namespace Stealth.Tests
             inv.Bind(null);
             for (int shape = 0; shape < ItemCatalog.Shapes.Length; shape++)
             {
-                Assert.AreEqual(ItemCatalog.Holdable(shape), inv.CanTake(shape, 0, PlayerInventory.HandX, 0), $"shape {shape}: an empty hand");
-                inv.ApplyReplicated(new[] { new InventoryEntry { Shape = ItemCatalog.Flashlight, Color = 50, X = PlayerInventory.HandX } });
-                Assert.AreEqual(ItemCatalog.Holdable(shape), inv.CanTake(shape, 0, PlayerInventory.HandX, 0), $"shape {shape}: a busy hand");
-                inv.ApplyReplicated(new InventoryEntry[0]);
+                Assert.AreEqual(ItemCatalog.Holdable(shape), inv.Backpack.CanTake(shape, 0, Backpack.HandX, 0), $"shape {shape}: an empty hand");
+                inv.Backpack.ApplyReplicated(new[] { new InventoryEntry { Shape = ItemCatalog.Flashlight, Color = 50, X = Backpack.HandX } });
+                Assert.AreEqual(ItemCatalog.Holdable(shape), inv.Backpack.CanTake(shape, 0, Backpack.HandX, 0), $"shape {shape}: a busy hand");
+                inv.Backpack.ApplyReplicated(new InventoryEntry[0]);
             }
             // a thing lying on the floor, the hand busy: the held one goes into the backpack
-            inv.ApplyReplicated(new[] { new InventoryEntry { Shape = ItemCatalog.Flashlight, Color = 50, X = PlayerInventory.HandX } });
+            inv.Backpack.ApplyReplicated(new[] { new InventoryEntry { Shape = ItemCatalog.Flashlight, Color = 50, X = Backpack.HandX } });
             var go = new GameObject("Item");
             go.SetActive(false);
             var item = go.AddComponent<WorldItem>();
             item.SetLook(ItemCatalog.Screwdriver, 0);
             go.transform.position = inv.transform.position;
-            inv.PickupServer(item, PlayerInventory.HandX, 0, 0);
-            Assert.AreEqual(ItemCatalog.Screwdriver, inv.Items[inv.HandIndex()].Shape);
+            inv.PickupServer(item, Backpack.HandX, 0, 0);
+            Assert.AreEqual(ItemCatalog.Screwdriver, inv.Items[inv.Backpack.HandIndex()].Shape);
             Assert.AreEqual(2, inv.Items.Count, "nothing is lost");
-            Assert.IsFalse(PlayerInventory.InHand(inv.Items.First(e => e.Shape == ItemCatalog.Flashlight)));
+            Assert.IsFalse(Backpack.InHand(inv.Items.First(e => e.Shape == ItemCatalog.Flashlight)));
             if (go != null) Object.DestroyImmediate(go);
         }
 
@@ -146,17 +146,17 @@ namespace Stealth.Tests
         public void ABatteryRechargesAFlashlightThatIsNotFull()
         {
             var inv = Inventory();
-            inv.ApplyReplicated(new[]
+            inv.Backpack.ApplyReplicated(new[]
             {
                 new InventoryEntry { Shape = ItemCatalog.Flashlight, Color = 12, X = 0, Y = 0 },
                 new InventoryEntry { Shape = ItemCatalog.Battery, X = 2, Y = 0 },
                 new InventoryEntry { Shape = ItemCatalog.Battery, X = 3, Y = 0 },
             });
-            Assert.IsTrue(inv.CanRecharge(0));
+            Assert.IsTrue(inv.Backpack.CanRecharge(0));
             inv.RechargeServer(1, 0);
             Assert.AreEqual(2, inv.Items.Count, "one battery used up");
             Assert.AreEqual(ItemCatalog.FullCharge, inv.Items[0].Color, "full again");
-            Assert.IsFalse(inv.CanRecharge(0), "a full flashlight takes no battery");
+            Assert.IsFalse(inv.Backpack.CanRecharge(0), "a full flashlight takes no battery");
             inv.RechargeServer(1, 0);
             Assert.AreEqual(2, inv.Items.Count, "the second battery stays");
             inv.SetChargeServer(0, 3);

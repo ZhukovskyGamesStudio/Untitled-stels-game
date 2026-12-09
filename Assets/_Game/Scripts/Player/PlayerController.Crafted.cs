@@ -77,9 +77,9 @@ namespace Stealth.Player
         void UpdateCrafted()
         {
             var inv = m_Inventory;
-            bool boots = inv != null && inv.CarriesExactly(ItemCatalog.JumpBoots);
+            bool boots = inv != null && inv.Backpack.CarriesExactly(ItemCatalog.JumpBoots);
             Motor.JumpHeightOverride = boots ? CraftedRules.JumpHeight(0f, true, Crafted) : 0f;
-            bool mask = inv != null && inv.CarriesExactly(ItemCatalog.GasMask);
+            bool mask = inv != null && inv.Backpack.CarriesExactly(ItemCatalog.GasMask);
             Gas.SetLimit(mask ? CraftedRules.GasLimit(Gas.Settings.Limit, true, Crafted) : 0f);
             UpdateRam();
         }
@@ -111,18 +111,18 @@ namespace Stealth.Player
         bool UseCraftedInHand(PlayerInventory inv)
         {
             if (inv == null) return false;
-            if (inv.HoldsExactly(ItemCatalog.Hammer))
+            if (inv.Backpack.HoldsExactly(ItemCatalog.Hammer))
             {
                 if (!TiredArms && FloorUnderAim(out var point)) Link.SendGear(GearAction.Hammer, null, point);
                 return true;
             }
-            if (inv.HoldsExactly(ItemCatalog.RoboSensor))
+            if (inv.Backpack.HoldsExactly(ItemCatalog.RoboSensor))
             {
                 var at = transform.position + transform.forward * 0.6f + Vector3.up * 0.5f;
                 const int mask = ~(1 << LevelMetrics.CeilingLayer);
                 if (Physics.Raycast(at, Vector3.down, out var hit, 2f, mask, QueryTriggerInteraction.Ignore)) at = hit.point + Vector3.up * 0.01f;
                 else at = transform.position;
-                inv.RequestDrop(inv.HandIndex(), at, transform.eulerAngles.y);
+                inv.RequestDrop(inv.Backpack.HandIndex(), at, transform.eulerAngles.y);
                 return true;
             }
             return false;
@@ -161,7 +161,7 @@ namespace Stealth.Player
                     inv.SetHeldColorServer(CraftedRules.UsedIn(gm.Level.Seed));
                     break;
                 case GearAction.Hammer:
-                    if (TiredArms || !inv.HoldsExactly(ItemCatalog.Hammer)) return;
+                    if (TiredArms || !inv.Backpack.HoldsExactly(ItemCatalog.Hammer)) return;
                     if (!ServerReach.Within(Head != null ? Head.position : transform.position + Vector3.up * 1.6f, point, Crafted.HoleReach)) return;
                     if (!gm.BreakFloorServer(this, point)) return;
                     m_HammeredIn = gm.Level.Seed;
@@ -173,8 +173,8 @@ namespace Stealth.Player
         public bool CanUnscrew(PlayerInventory inv)
         {
             var gm = GameManager.Instance;
-            if (inv == null || gm == null || !inv.HoldsExactly(ItemCatalog.ProScrewdriver)) return false;
-            return !CraftedRules.IsUsedIn(inv.Items[inv.HandIndex()].Color, gm.Level.Seed);
+            if (inv == null || gm == null || !inv.Backpack.HoldsExactly(ItemCatalog.ProScrewdriver)) return false;
+            return !CraftedRules.IsUsedIn(inv.Items[inv.Backpack.HandIndex()].Color, gm.Level.Seed);
         }
     }
 }

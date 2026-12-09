@@ -383,7 +383,7 @@ namespace Stealth.Enemies
             var at = CargoPoint;
             var item = GameManager.Instance.SpawnItemServer(shape, color, at, transform.eulerAngles.y);
             var bag = by != null ? by.GetComponent<Player.PlayerInventory>() : null;
-            if (bag != null && item != null && bag.FindSpot(shape, out byte x, out byte y, out byte rot)) bag.PickupServer(item, x, y, rot);
+            if (bag != null && item != null && bag.Backpack.FindSpot(shape, out byte x, out byte y, out byte rot)) bag.PickupServer(item, x, y, rot);
         }
 
         /// <summary>Where the bed's thing is (world): a player drags it from here.</summary>

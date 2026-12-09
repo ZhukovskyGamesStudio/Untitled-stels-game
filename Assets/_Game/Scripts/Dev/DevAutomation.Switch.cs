@@ -65,7 +65,7 @@ namespace Stealth.Game
                 Me.TeleportOwner(stand, Quaternion.LookRotation(Flat(itemPos - stand)));
                 yield return new WaitForSeconds(1.5f);
                 int before = inv.Items.Count;
-                if (inv.FindSpot(item.Shape, out var x, out var y, out var rot)) inv.RequestPickup(item, x, y, rot);
+                if (inv.Backpack.FindSpot(item.Shape, out var x, out var y, out var rot)) inv.RequestPickup(item, x, y, rot);
                 yield return new WaitForSeconds(1.5f);
                 Log($"pickup: inventory {before} -> {inv.Items.Count} itemStillInWorld={item != null && item.isActiveAndEnabled}");
             }

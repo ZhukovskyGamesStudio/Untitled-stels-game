@@ -588,7 +588,7 @@ namespace Stealth.UI
                 TabletScreen.localScale = Vector3.one * (box.size.x / TabletScreenWidth);
             }
             if (!TabletScreen.gameObject.activeSelf) TabletScreen.gameObject.SetActive(true);
-            TabletMap.Upgraded = me.TryGetComponent<PlayerInventory>(out var tabletInv) && tabletInv.HoldsExactly(ItemCatalog.ProTablet);
+            TabletMap.Upgraded = me.TryGetComponent<PlayerInventory>(out var tabletInv) && tabletInv.Backpack.HoldsExactly(ItemCatalog.ProTablet);
             TabletMap.Refresh(gm, me);
         }
 
@@ -659,12 +659,12 @@ namespace Stealth.UI
         /// <summary>The hint of the hand key (R: whatever the hand holds is used by it): switch the flashlight, put the battery in a flashlight, set off the stunner…</summary>
         static string HandUse(PlayerController me, PlayerInventory inventory)
         {
-            int hand = inventory.HandIndex();
+            int hand = inventory.Backpack.HandIndex();
             if (hand < 0) return null;
             var e = inventory.Items[hand];
             if (e.Shape == ItemCatalog.Flashlight) return e.Color > 0 || me.FlashlightOn ? Loc.T(me.FlashlightOn ? "hint.flashlight.off" : "hint.flashlight.on") : null;
             if (e.Shape == ItemCatalog.Battery)
-                for (int i = 0; i < inventory.Items.Count; i++) if (inventory.CanRecharge(i)) return Loc.T("hint.battery.use");
+                for (int i = 0; i < inventory.Items.Count; i++) if (inventory.Backpack.CanRecharge(i)) return Loc.T("hint.battery.use");
             if (e.Shape == ItemCatalog.Medkit) return me.Hp < HealthState.MaxHp ? Loc.T("hint.medkit") : null;
             if (e.Shape == ItemCatalog.Bandage) return me.Hp < HealthState.MaxHp ? Loc.T("hint.bandage") : null;
             if (e.Shape == ItemCatalog.Coffee) return Loc.T("hint.coffee");

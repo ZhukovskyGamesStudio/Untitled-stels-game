@@ -64,7 +64,7 @@ namespace Stealth.Level
         {
             // screwed shut: a screwdriver in hand takes the lid off (the server does it, for everyone)
             var inv = player.GetComponent<PlayerInventory>();
-            available = inv != null && inv.Holds(Items.ItemCatalog.Screwdriver);
+            available = inv != null && inv.Backpack.Holds(Items.ItemCatalog.Screwdriver);
             return Loc.T(available ? "use.vent_unscrew" : "use.vent_shut");
         }
 

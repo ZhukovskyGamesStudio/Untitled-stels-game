@@ -146,11 +146,11 @@ namespace Stealth.Game
                 }
                 case SewerStall.Collector:
                 {
-                    int hand = inv.HandIndex();
+                    int hand = inv.Backpack.HandIndex();
                     if (hand < 0) return;
                     var held = inv.Items[hand];
                     if (!Stealth.Level.SewerStallRules.CanTrade(held.Shape, held.Color)) return;
-                    if (!inv.TakeServer(new System.Collections.Generic.List<int> { hand })) return;
+                    if (!inv.Upgrades.UseUpServer(new System.Collections.Generic.List<int> { hand })) return;
                     var give = Stealth.Level.SewerStallRules.Trade(held.Color, RunSeed, depth);
                     for (int i = 0; i < give.Count; i++)
                         SpawnItemServer(give[i].shape, give[i].color, stall.GivePoint(i), stall.transform.eulerAngles.y + 90f);
@@ -178,7 +178,7 @@ namespace Stealth.Game
         {
             foreach (var item in WorldItem.All) if (item != null && item.Shape == ItemCatalog.Reactor) return true;
             foreach (var p in PlayerController.All)
-                if (p != null && p.GetComponent<PlayerInventory>() is { } inv && inv.Carries(ItemCatalog.Reactor)) return true;
+                if (p != null && p.GetComponent<PlayerInventory>() is { } inv && inv.Backpack.Carries(ItemCatalog.Reactor)) return true;
             foreach (var c in Cargo.Items) if (c.Shape == ItemCatalog.Reactor) return true;
             foreach (var stash in new[] { Stash, Bench })
                 foreach (var e in stash.Items) if (e.Shape == ItemCatalog.Reactor) return true;

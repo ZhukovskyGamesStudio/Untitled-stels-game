@@ -32,7 +32,7 @@ namespace Stealth.Game
             Me.Motor.SetPitch(-8f);
             yield return new WaitForSeconds(0.5f);
             int before = inv.Items.Count;
-            inv.RequestStash(0, 0, 0, inv.Items[0].Rot);
+            inv.Stash.RequestStash(0, 0, 0, inv.Items[0].Rot);
             yield return new WaitForSeconds(0.3f);
             gm.Stash.Add(3, 4, 2, 2, 0);
             yield return new WaitForSeconds(0.3f);
@@ -42,7 +42,7 @@ namespace Stealth.Game
             yield return new WaitForSeconds(0.4f);
             yield return Shot("stash_board_hands");
             int collected = gm.Collected;
-            inv.RequestSellStashed(gm.Stash.Items[0]);
+            inv.Stash.RequestSellStashed(gm.Stash.Items[0]);
             yield return new WaitForSeconds(0.3f);
             Log($"sold from stash: collected {collected} -> {gm.Collected}, stash {gm.Stash.Items.Count}");
             var audio = Audio.AudioDirector.Instance;

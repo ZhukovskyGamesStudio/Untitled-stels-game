@@ -35,7 +35,7 @@ namespace Stealth.UI
             var gm = GameManager.Instance;
             return Car.Active != null && gm != null && me != null && (me.CursorMode || m_Source != DragSource.None) &&
                    gm.Phase is RunPhase.Sewer or RunPhase.Playing &&
-                   (Car.Active.transform.position - me.transform.position).magnitude <= PlayerInventory.CarReach;
+                   (Car.Active.transform.position - me.transform.position).magnitude <= InventoryCarBed.CarReach;
         }
 
         /// <summary>The cell of a grid board the ray meets on its face (and how far along the ray), if it meets it within the grid.</summary>
@@ -122,25 +122,25 @@ namespace Stealth.UI
             var stash = GameManager.Instance != null ? GameManager.Instance.Shelf(m_OverShelf) : null;
             if (stash == null) return;
             bool placed = true;
-            if (m_Source == DragSource.Inventory && stash.CanPlace(m_DragShape, rot, x, y)) inv.RequestShelf(m_OverShelf, m_DragIndex, x, y, rot);
+            if (m_Source == DragSource.Inventory && stash.CanPlace(m_DragShape, rot, x, y)) inv.Bench.RequestShelf(m_OverShelf, m_DragIndex, x, y, rot);
             else if (m_Source == DragSource.Shelf && m_DragShelf == m_OverShelf && stash.CanPlace(m_DragShape, rot, x, y, stash.IndexOf(m_DragShelved)))
-                inv.RequestShelfMove(m_DragShelf, m_DragShelved, x, y, rot);
+                inv.Bench.RequestShelfMove(m_DragShelf, m_DragShelved, x, y, rot);
             else placed = false;
             var shelf = ShelfOf(m_OverShelf);
             if (placed && shelf != null) Sfx.At(Sfx.Bank?.Drop, shelf.Point, 0.8f, Sfx.Group.Items);
         }
 
-        /// <summary>A thing from the shelf into a cell of the backpack (or the hand: <see cref="PlayerInventory.HandX"/>).</summary>
+        /// <summary>A thing from the shelf into a cell of the backpack (or the hand: <see cref="Backpack.HandX"/>).</summary>
         void UnshelfTo(PlayerInventory inv, byte x, byte y, byte rot)
         {
-            inv.RequestUnshelf(m_DragShelf, m_DragShelved, x, y, rot);
+            inv.Bench.RequestUnshelf(m_DragShelf, m_DragShelved, x, y, rot);
             Sfx.Ui(Sfx.Bank?.Pickup, 0.8f, Sfx.Group.Items);
         }
 
         /// <summary>A thing from the shelf let go off its grid (or clicked): into the first free spot of the backpack.</summary>
         void ShelfToBackpack(PlayerInventory inv)
         {
-            if (inv.FindSpot(m_DragShape, out var x, out var y, out var r)) UnshelfTo(inv, x, y, r);
+            if (inv.Backpack.FindSpot(m_DragShape, out var x, out var y, out var r)) UnshelfTo(inv, x, y, r);
             else m_FullUntil = Time.time + 1.5f;
         }
 

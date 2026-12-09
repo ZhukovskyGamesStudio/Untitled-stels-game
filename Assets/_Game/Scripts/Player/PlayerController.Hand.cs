@@ -40,9 +40,9 @@ namespace Stealth.Player
             if (!Controls.Pressed(GameAction.UseHand) || CursorMode || Downed) return;
             // the tablet opens and closes its map on this peer only
             var inv = Inventory;
-            if (inv != null && inv.Holds(Items.ItemCatalog.Tablet)) { TabletOpen = !TabletOpen; return; }
+            if (inv != null && inv.Backpack.Holds(Items.ItemCatalog.Tablet)) { TabletOpen = !TabletOpen; return; }
             // the stunner: every robot and camera of the house freezes (the server takes it out of the hand)
-            if (inv != null && inv.Holds(Items.ItemCatalog.Stun)) { Link.SendGadget(); return; }
+            if (inv != null && inv.Backpack.Holds(Items.ItemCatalog.Stun)) { Link.SendGadget(); return; }
             if (UseCraftedInHand(inv)) return;
             Link.SendUseHand();
         }
@@ -101,7 +101,7 @@ namespace Stealth.Player
         public void UseHandServer()
         {
             var inv = Inventory;
-            int hand = inv.HandIndex();
+            int hand = inv.Backpack.HandIndex();
             if (Downed || hand < 0) return;
             var e = inv.Items[hand];
             if (UseConsumableServer(inv, e)) return;
@@ -112,7 +112,7 @@ namespace Stealth.Player
             }
             if (e.Shape == Items.ItemCatalog.Battery)
                 for (int i = 0; i < inv.Items.Count; i++)
-                    if (inv.CanRecharge(i)) { inv.RechargeServer(hand, i); return; }
+                    if (inv.Backpack.CanRecharge(i)) { inv.RechargeServer(hand, i); return; }
         }
 
         /// <summary>Server: the flashlight drains while it shines; it goes out when empty, put away or when its holder falls.</summary>
@@ -120,7 +120,7 @@ namespace Stealth.Player
         {
             if (!FlashlightOn) { m_Drain = 0f; return; }
             var inv = Inventory;
-            int hand = inv.HandIndex();
+            int hand = inv.Backpack.HandIndex();
             if (Downed || InHatch || hand < 0 || inv.Items[hand].Shape != Items.ItemCatalog.Flashlight || inv.Items[hand].Color == 0)
             {
                 FlashlightOn = false;
@@ -204,7 +204,7 @@ namespace Stealth.Player
             if (HeldThing == null || Visuals == null) return;
             var anchor = HeldThing.transform.parent != null ? HeldThing.transform.parent.gameObject : HeldThing.gameObject;
             var inv = Inventory;
-            int hand = inv != null ? inv.HandIndex() : -1;
+            int hand = inv != null ? inv.Backpack.HandIndex() : -1;
             int shape = -1, color = 0;
             if (hand >= 0 && !Downed && !InHatch && UsingTerminal == null && SeatIndex < 0 && Pose != BodyPose.Ladder && !Netted)
             {
@@ -354,7 +354,7 @@ namespace Stealth.Player
             if (HeldMap != null)
             {
                 var inv = Inventory;
-                int hand = inv != null ? inv.HandIndex() : -1;
+                int hand = inv != null ? inv.Backpack.HandIndex() : -1;
                 bool show = hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.ShelterMap && !Downed && !InHatch && UsingTerminal == null;
                 if (HeldMap.activeSelf != show) HeldMap.SetActive(show);
                 // a remote player's head does not pitch: the map follows their look up and down
@@ -363,7 +363,7 @@ namespace Stealth.Player
             if (ViewFlashlight != null)
             {
                 var inv = Inventory;
-                int hand = inv != null ? inv.HandIndex() : -1;
+                int hand = inv != null ? inv.Backpack.HandIndex() : -1;
                 bool show = IsOwner && !TorchByGrip && hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.Flashlight && !Downed && !InHatch && UsingTerminal == null
                             && Pose != BodyPose.Ladder && !Netted;
                 if (ViewFlashlight.activeSelf != show) ViewFlashlight.SetActive(show);

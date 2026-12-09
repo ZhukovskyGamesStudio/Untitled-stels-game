@@ -141,7 +141,7 @@ namespace Stealth.Game
             bool placed = false;
             for (int y = 0; y < 8 && !placed; y++)
                 for (int x = 0; x < 8 && !placed; x++)
-                    if (inv.CanPlace(key.Shape, 0, x, y)) { inv.PickupServer(key, (byte)x, (byte)y, 0); placed = true; }
+                    if (inv.Backpack.CanPlace(key.Shape, 0, x, y)) { inv.PickupServer(key, (byte)x, (byte)y, 0); placed = true; }
             yield return new WaitForSeconds(0.3f);
             Log($"key picked up: {Cage.HasKey(Me)}");
             LookFrom(front, cage.transform.position + Vector3.up * 1.1f);

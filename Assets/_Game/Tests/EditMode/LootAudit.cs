@@ -44,7 +44,7 @@ namespace Stealth.Tests
             for (int y = 0; y < InventoryLayout.Height; y++)
                 for (int x = 0; x < InventoryLayout.Width; x++)
                     if (InventoryLayout.IsCell(x, y)) pack++;
-            int belt = PlayerInventory.BeltSize * PlayerInventory.BeltSize;
+            int belt = Backpack.BeltSize * Backpack.BeltSize;
             var sb = new StringBuilder();
             sb.AppendLine($"backpack {pack} cells, belt bag {belt} cells, {ItemCatalog.PointsPerCell} points a grey cell; team of {players}; " +
                           $"quotas {string.Join(", ", Enumerable.Range(0, 5).Select(h => Stealth.Game.RunState.QuotaFor(h, 0, run, players)))}; loot guaranteed × {run.LootPerQuota}");

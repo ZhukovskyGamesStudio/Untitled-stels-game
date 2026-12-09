@@ -13,7 +13,7 @@ namespace Stealth.UI
     /// The garage's car upgrade bench, open (E at it: <see cref="PlayerController.AtUpgrades"/>): a card per upgrade
     /// (<see cref="CarUpgradeCardView"/>) — the three levelled ones on top, the unique ones under them — showing at once what
     /// each gives, how far it is and what its next level takes this run (<see cref="GameManager.UpgradeBook"/>); its button
-    /// asks the server (<see cref="PlayerInventory.RequestCarUpgrade"/>). Everything is pre-built in the prefab: this fills it.
+    /// asks the server (<see cref="InventoryUpgrades.RequestCarUpgrade"/>). Everything is pre-built in the prefab: this fills it.
     /// </summary>
     public class CarUpgradeScreen : MonoBehaviour
     {
@@ -45,7 +45,7 @@ namespace Stealth.UI
         {
             var me = PlayerController.Local;
             if (me == null || !me.TryGetComponent<PlayerInventory>(out var inv)) return;
-            inv.RequestCarUpgrade(u);
+            inv.Upgrades.RequestCarUpgrade(u);
             Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
         }
 
@@ -91,7 +91,7 @@ namespace Stealth.UI
             bool have = false;
             if (recipe != null)
             {
-                if (inv != null) inv.RecipeHave(recipe, m_Have); else m_Have.Clear();
+                if (inv != null) inv.Backpack.RecipeHave(recipe, m_Have); else m_Have.Clear();
                 have = m_Have.Count == recipe.Length && !m_Have.Contains(false);
                 for (int k = 0; k < v.Things.Length; k++)
                 {

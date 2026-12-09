@@ -109,7 +109,7 @@ namespace Stealth.Game
                 case UseKind.Chief: ChiefServer(); break;
                 case UseKind.VentGrille:
                     // the grille is screwed on: a screwdriver in hand
-                    if (Phase == RunPhase.Playing && player.GetComponent<PlayerInventory>() is { } grilleInv && grilleInv.Holds(ItemCatalog.Screwdriver)
+                    if (Phase == RunPhase.Playing && player.GetComponent<PlayerInventory>() is { } grilleInv && grilleInv.Backpack.Holds(ItemCatalog.Screwdriver)
                         && m_Opened.Add(OpenKeys.Crawl(index))) OpenedVersion++;
                     break;
                 case UseKind.ShaftHatch: ToggleShaftServer(thing is ShaftHatch { Exit: true }); break;
@@ -166,7 +166,7 @@ namespace Stealth.Game
         {
             if (Phase != RunPhase.Playing || grate < 0 || IsOpened(OpenKeys.Vent(grate))) return;
             var inv = player.GetComponent<PlayerInventory>();
-            if (inv == null || !inv.Holds(ItemCatalog.Screwdriver)) return;
+            if (inv == null || !inv.Backpack.Holds(ItemCatalog.Screwdriver)) return;
             m_Opened.Add(OpenKeys.Vent(grate));
             OpenedVersion++;
         }

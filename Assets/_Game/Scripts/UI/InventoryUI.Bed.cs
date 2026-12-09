@@ -11,7 +11,7 @@ namespace Stealth.UI
     /// <summary>
     /// The inventory and the car's bed: with the inventory open (or a drag) near the car the bed's grid shows on its floor
     /// (so it reads as a place to put things at first sight — play of P48c), and a thing of the backpack or the bed dragged there (<see cref="BedBoard"/>) and the thing goes onto exactly the cells under the cursor
-    /// (<see cref="PlayerInventory.RequestCargo"/>, <see cref="PlayerInventory.RequestCargoMove"/>) — lit green where it
+    /// (<see cref="InventoryCarBed.RequestCargo"/>, <see cref="InventoryCarBed.RequestCargoMove"/>) — lit green where it
     /// fits, red where not (play of P48b, 2026-12-06).
     /// </summary>
     public partial class InventoryUI
@@ -37,8 +37,8 @@ namespace Stealth.UI
             if (gm == null) return;
             var cargo = gm.Cargo;
             bool placed = true;
-            if (m_Source == DragSource.Inventory && cargo.CanPlace((byte)m_DragShape, rot, x, y)) inv.RequestCargo(m_DragIndex, x, y, rot);
-            else if (m_Source == DragSource.Cargo && cargo.CanPlace((byte)m_DragShape, rot, x, y, cargo.IndexOf(m_DragCargo))) inv.RequestCargoMove(m_DragCargo, x, y, rot);
+            if (m_Source == DragSource.Inventory && cargo.CanPlace((byte)m_DragShape, rot, x, y)) inv.CarBed.RequestCargo(m_DragIndex, x, y, rot);
+            else if (m_Source == DragSource.Cargo && cargo.CanPlace((byte)m_DragShape, rot, x, y, cargo.IndexOf(m_DragCargo))) inv.CarBed.RequestCargoMove(m_DragCargo, x, y, rot);
             else placed = false;
             if (placed && Car.Active != null && Car.Active.Bed != null) Sfx.At(Sfx.Bank?.Drop, Car.Active.Bed.position, 0.8f, Sfx.Group.Items);
         }

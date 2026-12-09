@@ -55,10 +55,10 @@ namespace Stealth.UI
         public RectTransform BeltGrid;
         public Image[] BeltCells;
         /// <summary>The belt's first column in the backpack grid's cell space (left of it, a cell apart).</summary>
-        public const int BeltUi = -(PlayerInventory.BeltSize + 1);
+        public const int BeltUi = -(Backpack.BeltSize + 1);
 
         /// <summary>Where an inventory column is drawn in the grid's cells: the belt's columns left of the backpack.</summary>
-        static int UiColumn(int x) => x >= PlayerInventory.BeltX0 && x < PlayerInventory.BeltX0 + PlayerInventory.BeltSize ? x - PlayerInventory.BeltX0 + BeltUi : x;
+        static int UiColumn(int x) => x >= Backpack.BeltX0 && x < Backpack.BeltX0 + Backpack.BeltSize ? x - Backpack.BeltX0 + BeltUi : x;
 
         [Header("Hand slot")]
         [Tooltip("The hand slot next to the backpack: one item held (the flashlight, batteries), used with the hand key.")]
@@ -150,7 +150,7 @@ namespace Stealth.UI
             if (MouseCell(out cell)) return Target.Backpack;
             if (BeltPanel != null && BeltPanel.activeSelf && CellIn(BeltGrid, null, MouseScreen, out cell))
             {
-                cell = new Vector2Int(cell.x + PlayerInventory.BeltX0, cell.y); // the inventory's columns
+                cell = new Vector2Int(cell.x + Backpack.BeltX0, cell.y); // the inventory's columns
                 return Target.Belt;
             }
             if (HandSlot != null && RectTransformUtility.RectangleContainsScreenPoint(HandSlot, MouseScreen, null)) return Target.Hand;
@@ -314,9 +314,9 @@ namespace Stealth.UI
             bool press = Mouse.current.leftButton.wasPressedThisFrame;
             if (over is Target.Backpack or Target.Belt)
             {
-                int idx = inv.IndexAt(cell);
+                int idx = inv.Backpack.IndexAt(cell);
                 // an empty belt: the bag itself is taken off (into the backpack, the stash, the hopper's fire)
-                if (idx < 0 && over == Target.Belt && inv.BeltCount() == 0) idx = inv.WornIndex();
+                if (idx < 0 && over == Target.Belt && inv.Backpack.BeltCount() == 0) idx = inv.Backpack.WornIndex();
                 if (idx < 0) return;
                 var e = inv.Items[idx];
                 m_Tooltip = ItemCatalog.Describe(e.Shape, e.Color);
@@ -338,7 +338,7 @@ namespace Stealth.UI
             }
             else if (over == Target.Hand)
             {
-                int idx = inv.HandIndex();
+                int idx = inv.Backpack.HandIndex();
                 if (idx < 0) return;
                 var e = inv.Items[idx];
                 m_Tooltip = ItemCatalog.Describe(e.Shape, e.Color);
@@ -382,17 +382,17 @@ namespace Stealth.UI
         void StartShape(InventoryEntry e, Vector2Int cell)
         {
             m_DragShape = e.Shape; m_DragColor = e.Color; m_DragRot = e.Rot;
-            m_GrabCell = PlayerInventory.Worn(e) ? Vector2Int.zero : cell - new Vector2Int(e.X, e.Y);
+            m_GrabCell = Backpack.Worn(e) ? Vector2Int.zero : cell - new Vector2Int(e.X, e.Y);
             m_DragTravel = 0f;
         }
 
         /// <summary>A clicked thing of Linus's pack, the bed or a shelf: into the backpack's first free spot (or "full").</summary>
         void ClickToBackpack(PlayerInventory inv)
         {
-            if (!inv.FindSpot(m_DragShape, out var x, out var y, out var r)) { m_FullUntil = Time.time + 1.5f; return; }
-            if (m_Source == DragSource.Stash) inv.RequestUnstash(m_DragStashed, x, y, r);
-            else if (m_Source == DragSource.Cargo) inv.RequestTakeCargo(m_DragCargo, x, y, r);
-            else if (m_Source == DragSource.Shelf) inv.RequestUnshelf(m_DragShelf, m_DragShelved, x, y, r);
+            if (!inv.Backpack.FindSpot(m_DragShape, out var x, out var y, out var r)) { m_FullUntil = Time.time + 1.5f; return; }
+            if (m_Source == DragSource.Stash) inv.Stash.RequestUnstash(m_DragStashed, x, y, r);
+            else if (m_Source == DragSource.Cargo) inv.CarBed.RequestTakeCargo(m_DragCargo, x, y, r);
+            else if (m_Source == DragSource.Shelf) inv.Bench.RequestUnshelf(m_DragShelf, m_DragShelved, x, y, r);
             Sfx.Ui(Sfx.Bank?.Pickup, 0.8f, Sfx.Group.Items);
         }
 
@@ -475,7 +475,7 @@ namespace Stealth.UI
         static Vehicles.CargoPiece RaycastCargo(PlayerController me, Ray ray)
         {
             var car = Vehicles.Car.Active;
-            if (car == null || (car.transform.position - me.transform.position).magnitude > PlayerInventory.CarReach) return null;
+            if (car == null || (car.transform.position - me.transform.position).magnitude > InventoryCarBed.CarReach) return null;
             Vehicles.CargoPiece best = null;
             float bestMiss = float.MaxValue;
             foreach (var piece in car.Pieces)
@@ -521,10 +521,10 @@ namespace Stealth.UI
             // batteries dropped onto a flashlight (in the backpack or in the hand) recharge it
             if (m_DragShape == ItemCatalog.Battery && (over == Target.Backpack || over == Target.Hand) && m_Source != DragSource.Stash)
             {
-                int flash = over == Target.Hand ? inv.HandIndex() : inv.IndexAt(cell);
+                int flash = over == Target.Hand ? inv.Backpack.HandIndex() : inv.Backpack.IndexAt(cell);
                 if (flash >= 0 && flash != m_DragIndex && inv.Items[flash].Shape == ItemCatalog.Flashlight)
                 {
-                    if (!inv.CanRecharge(flash)) { m_FullChargeUntil = Time.time + 1.5f; return; } // already full: the battery stays
+                    if (!inv.Backpack.CanRecharge(flash)) { m_FullChargeUntil = Time.time + 1.5f; return; } // already full: the battery stays
                     if (m_Source == DragSource.Inventory) inv.RequestRecharge(m_DragIndex, flash);
                     else if (m_Source == DragSource.World) { inv.RequestRechargeWorld(m_DragWorld, flash); m_DragWorld.HideWhileTaking(Time.time); }
                     Sfx.Ui(bank?.Click, 0.7f);
@@ -536,26 +536,26 @@ namespace Stealth.UI
                 case Target.Hand:
                     if (!HandTakes(inv)) return;
                     // from outside (the floor, the car's bed, the stash): the held thing makes way on the server
-                    if (m_Source == DragSource.World) Take(inv, PlayerInventory.HandX, 0, 0);
-                    else if (m_Source == DragSource.Cargo) { inv.RequestTakeCargo(m_DragCargo, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Source == DragSource.Robot) { inv.RequestTakeRobotCargo(m_DragRobot, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Source == DragSource.Stash) { inv.RequestUnstash(m_DragStashed, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Source == DragSource.Bench) { inv.RequestUnbench(m_DragBenched, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Source == DragSource.Shelf) UnshelfTo(inv, PlayerInventory.HandX, 0, 0);
-                    else if (m_Source == DragSource.Inventory && inv.CanPlace(m_DragShape, 0, PlayerInventory.HandX, 0, m_DragIndex)) { inv.RequestMove(m_DragIndex, PlayerInventory.HandX, 0, 0); Sfx.Ui(bank?.Click, 0.5f); }
+                    if (m_Source == DragSource.World) Take(inv, Backpack.HandX, 0, 0);
+                    else if (m_Source == DragSource.Cargo) { inv.CarBed.RequestTakeCargo(m_DragCargo, Backpack.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Robot) { inv.CarBed.RequestTakeRobotCargo(m_DragRobot, Backpack.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Stash) { inv.Stash.RequestUnstash(m_DragStashed, Backpack.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Bench) { inv.Bench.RequestUnbench(m_DragBenched, Backpack.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Shelf) UnshelfTo(inv, Backpack.HandX, 0, 0);
+                    else if (m_Source == DragSource.Inventory && inv.Backpack.CanPlace(m_DragShape, 0, Backpack.HandX, 0, m_DragIndex)) { inv.RequestMove(m_DragIndex, Backpack.HandX, 0, 0); Sfx.Ui(bank?.Click, 0.5f); }
                     // the hand is busy: the two swap (the held one where this one was, if there is room)
-                    else if (m_Source == DragSource.Inventory && inv.CanSwapHand(m_DragIndex, out _, out _, out _)) { inv.RequestSwapHand(m_DragIndex); Sfx.Ui(bank?.Click, 0.5f); }
+                    else if (m_Source == DragSource.Inventory && inv.Backpack.CanSwapHand(m_DragIndex, out _, out _, out _)) { inv.RequestSwapHand(m_DragIndex); Sfx.Ui(bank?.Click, 0.5f); }
                     return;
                 case Target.Backpack:
                 case Target.Belt:
                     if (!inside) return;
-                    if (m_Source == DragSource.World && inv.CanPlace(m_DragShape, rot, x, y)) Take(inv, x, y, rot);
-                    else if (m_Source == DragSource.Inventory && inv.CanPlace(m_DragShape, rot, x, y, m_DragIndex)) { inv.RequestMove(m_DragIndex, x, y, rot); Sfx.Ui(bank?.Click, 0.5f); }
-                    else if (m_Source == DragSource.Stash && inv.CanPlace(m_DragShape, rot, x, y)) { inv.RequestUnstash(m_DragStashed, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Source == DragSource.Cargo && inv.CanPlace(m_DragShape, rot, x, y)) { inv.RequestTakeCargo(m_DragCargo, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Source == DragSource.Robot && inv.CanPlace(m_DragShape, rot, x, y)) { inv.RequestTakeRobotCargo(m_DragRobot, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Source == DragSource.Bench && inv.CanPlace(m_DragShape, rot, x, y)) { inv.RequestUnbench(m_DragBenched, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Source == DragSource.Shelf && inv.CanPlace(m_DragShape, rot, x, y)) UnshelfTo(inv, x, y, rot);
+                    if (m_Source == DragSource.World && inv.Backpack.CanPlace(m_DragShape, rot, x, y)) Take(inv, x, y, rot);
+                    else if (m_Source == DragSource.Inventory && inv.Backpack.CanPlace(m_DragShape, rot, x, y, m_DragIndex)) { inv.RequestMove(m_DragIndex, x, y, rot); Sfx.Ui(bank?.Click, 0.5f); }
+                    else if (m_Source == DragSource.Stash && inv.Backpack.CanPlace(m_DragShape, rot, x, y)) { inv.Stash.RequestUnstash(m_DragStashed, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Cargo && inv.Backpack.CanPlace(m_DragShape, rot, x, y)) { inv.CarBed.RequestTakeCargo(m_DragCargo, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Robot && inv.Backpack.CanPlace(m_DragShape, rot, x, y)) { inv.CarBed.RequestTakeRobotCargo(m_DragRobot, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Bench && inv.Backpack.CanPlace(m_DragShape, rot, x, y)) { inv.Bench.RequestUnbench(m_DragBenched, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Source == DragSource.Shelf && inv.Backpack.CanPlace(m_DragShape, rot, x, y)) UnshelfTo(inv, x, y, rot);
                     return;
                 case Target.Shelf:
                     if (inside) DropOnShelf(inv, x, y, rot);
@@ -573,16 +573,16 @@ namespace Stealth.UI
                 case Target.Stash:
                     if (!inside || Stash == null) return;
                     bool placed = true;
-                    if (m_Source == DragSource.Inventory && Stash.CanPlace(m_DragShape, rot, x, y)) inv.RequestStash(m_DragIndex, x, y, rot);
-                    else if (m_Source == DragSource.World && Stash.CanPlace(m_DragShape, rot, x, y)) { inv.RequestStashWorld(m_DragWorld, x, y, rot); m_DragWorld.HideWhileTaking(Time.time); }
-                    else if (m_Source == DragSource.Stash && Stash.CanPlace(m_DragShape, rot, x, y, Stash.IndexOf(m_DragStashed))) inv.RequestStashMove(m_DragStashed, x, y, rot);
+                    if (m_Source == DragSource.Inventory && Stash.CanPlace(m_DragShape, rot, x, y)) inv.Stash.RequestStash(m_DragIndex, x, y, rot);
+                    else if (m_Source == DragSource.World && Stash.CanPlace(m_DragShape, rot, x, y)) { inv.Stash.RequestStashWorld(m_DragWorld, x, y, rot); m_DragWorld.HideWhileTaking(Time.time); }
+                    else if (m_Source == DragSource.Stash && Stash.CanPlace(m_DragShape, rot, x, y, Stash.IndexOf(m_DragStashed))) inv.Stash.RequestStashMove(m_DragStashed, x, y, rot);
                     else placed = false;
                     if (placed) Sfx.At(bank?.Stash, Board.Root.position, 0.9f, Sfx.Group.Items);
                     return;
                 case Target.Sell:
                     if (m_Source == DragSource.Inventory) inv.RequestDeposit(m_DragIndex);
-                    else if (m_Source == DragSource.World) { inv.RequestSellWorld(m_DragWorld); m_DragWorld.HideWhileTaking(Time.time); }
-                    else if (m_Source == DragSource.Stash) inv.RequestSellStashed(m_DragStashed);
+                    else if (m_Source == DragSource.World) { inv.Stash.RequestSellWorld(m_DragWorld); m_DragWorld.HideWhileTaking(Time.time); }
+                    else if (m_Source == DragSource.Stash) inv.Stash.RequestSellStashed(m_DragStashed);
                     return;
             }
             if (m_Source == DragSource.Inventory && m_DragShape == ItemCatalog.Cassette && AtRadio(mouseRay))
@@ -601,13 +601,13 @@ namespace Stealth.UI
             // a thing from the bed let go anywhere but a cell: into the first free spot
             else if (m_Source == DragSource.Cargo)
             {
-                if (inv.FindSpot(m_DragShape, out var cx, out var cy, out var cr)) { inv.RequestTakeCargo(m_DragCargo, cx, cy, cr); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                if (inv.Backpack.FindSpot(m_DragShape, out var cx, out var cy, out var cr)) { inv.CarBed.RequestTakeCargo(m_DragCargo, cx, cy, cr); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                 else m_FullUntil = Time.time + 1.5f;
             }
             // a worker's bed's thing let go anywhere but a cell: into the first free spot, like a thing off a shelf
             else if (m_Source == DragSource.Robot)
             {
-                if (inv.FindSpot(m_DragShape, out var rx, out var ry, out var rr)) { inv.RequestTakeRobotCargo(m_DragRobot, rx, ry, rr); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                if (inv.Backpack.FindSpot(m_DragShape, out var rx, out var ry, out var rr)) { inv.CarBed.RequestTakeRobotCargo(m_DragRobot, rx, ry, rr); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                 else m_FullUntil = Time.time + 1.5f;
             }
             // from the team stash straight onto the floor, the same way as from the backpack
@@ -619,7 +619,7 @@ namespace Stealth.UI
             // A world item released anywhere but a grid (a click, or a drag that missed): into the first free spot.
             else if (m_Source == DragSource.World)
             {
-                if (inv.FindSpot(m_DragShape, out var fx, out var fy, out var fr)) Take(inv, fx, fy, fr);
+                if (inv.Backpack.FindSpot(m_DragShape, out var fx, out var fy, out var fr)) Take(inv, fx, fy, fr);
                 else m_FullUntil = Time.time + 1.5f;
             }
         }
@@ -628,8 +628,8 @@ namespace Stealth.UI
         bool HandTakes(PlayerInventory inv)
         {
             if (m_Source == DragSource.Inventory)
-                return inv.CanPlace(m_DragShape, 0, PlayerInventory.HandX, 0, m_DragIndex) || inv.CanSwapHand(m_DragIndex, out _, out _, out _);
-            return inv.CanTake(m_DragShape, 0, PlayerInventory.HandX, 0);
+                return inv.Backpack.CanPlace(m_DragShape, 0, Backpack.HandX, 0, m_DragIndex) || inv.Backpack.CanSwapHand(m_DragIndex, out _, out _, out _);
+            return inv.Backpack.CanTake(m_DragShape, 0, Backpack.HandX, 0);
         }
 
         /// <summary>The whole backpack onto Linus's backpack, or at the car onto its bed (the server puts in what fits).</summary>
@@ -639,12 +639,12 @@ namespace Stealth.UI
             if (inv.Items.Count == 0 || gm == null) return;
             if (StashActive(me))
             {
-                inv.RequestStashAll();
+                inv.Stash.RequestStashAll();
                 Sfx.At(Sfx.Bank?.Stash, Board.Root.position, 0.9f, Sfx.Group.Items);
             }
             else if (gm.Phase is RunPhase.Sewer or RunPhase.Playing && gm.AtCar(me.transform.position))
             {
-                inv.RequestStashAll();
+                inv.Stash.RequestStashAll();
                 var car = Vehicles.Car.Active;
                 Sfx.At(Sfx.Bank?.Stash, car.Bed != null ? car.Bed.position : car.transform.position, 0.9f, Sfx.Group.Items);
             }
@@ -672,7 +672,7 @@ namespace Stealth.UI
                 at += Vector3.up * 0.01f;
                 Sfx.At(Sfx.Bank?.Drop, at, 0.8f, Sfx.Group.Items);
             }
-            if (stashed) inv.RequestDropStashed(m_DragStashed, at, yaw);
+            if (stashed) inv.Stash.RequestDropStashed(m_DragStashed, at, yaw);
             else inv.RequestDrop(m_DragIndex, at, yaw);
         }
 
@@ -755,7 +755,7 @@ namespace Stealth.UI
             Ui.Alpha(HeaderBackground, alpha);
             bool header = m_Expand > 0.5f || inv.Items.Count > 0;
             Ui.Show(Header, header);
-            if (header) SetIfChanged(ValueLabel, Loc.F("common.points", inv.TotalValue));
+            if (header) SetIfChanged(ValueLabel, Loc.F("common.points", inv.Backpack.TotalValue));
             // the grid shows only while something is dragged: otherwise it is just the backpack with its things in it
             float cellAlpha = m_Source != DragSource.None ? 0.16f : 0f;
             foreach (var c in Cells) Ui.Alpha(c, cellAlpha);
@@ -768,8 +768,8 @@ namespace Stealth.UI
             {
                 if (m_Source == DragSource.Inventory && i == m_DragIndex) continue;
                 var e = inv.Items[i];
-                if (PlayerInventory.Worn(e)) continue; // the bag itself: its belt's grid shows it
-                if (PlayerInventory.InHand(e))
+                if (Backpack.Worn(e)) continue; // the bag itself: its belt's grid shows it
+                if (Backpack.InHand(e))
                 {
                     // the hand: the item upright in the slot, centred
                     if (m_HandBlocks == null) continue;
@@ -783,7 +783,7 @@ namespace Stealth.UI
             m_Items.End();
             if (BeltPanel != null)
             {
-                bool belt = inv.HasBelt;
+                bool belt = inv.Backpack.HasBelt;
                 if (BeltPanel.activeSelf != belt) BeltPanel.SetActive(belt);
                 if (belt) foreach (var c in BeltCells) Ui.Alpha(c, m_Source != DragSource.None ? 0.16f : 0.06f);
             }
@@ -825,8 +825,8 @@ namespace Stealth.UI
                 if (over is Target.Backpack or Target.Belt)
                 {
                     bool ok = m_Source == DragSource.Inventory
-                        ? inv.CanPlace(m_DragShape, m_DragRot, target.x, target.y, m_DragIndex)
-                        : inv.CanPlace(m_DragShape, m_DragRot, target.x, target.y);
+                        ? inv.Backpack.CanPlace(m_DragShape, m_DragRot, target.x, target.y, m_DragIndex)
+                        : inv.Backpack.CanPlace(m_DragShape, m_DragRot, target.x, target.y);
                     Highlight(m_Highlights, target, ok);
                 }
                 else if (over == Target.Bench && BenchStash != null)

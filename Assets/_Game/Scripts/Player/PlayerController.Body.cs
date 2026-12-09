@@ -253,7 +253,7 @@ namespace Stealth.Player
         void UpdateBootsWorn()
         {
             if (m_Wardrobe == null) return;
-            int want = m_Inventory != null && m_Inventory.Carries(Items.ItemCatalog.Boots) ? 1 : 0;
+            int want = m_Inventory != null && m_Inventory.Backpack.Carries(Items.ItemCatalog.Boots) ? 1 : 0;
             if (want == m_BootsWorn) return;
             m_BootsWorn = want;
             const string slot = "feet", boots = "boots";

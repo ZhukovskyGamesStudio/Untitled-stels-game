@@ -81,8 +81,8 @@ namespace Stealth.Game
             int next = Upgrades.Level(upgrade) + 1;
             var recipe = UpgradeBook.Recipe(upgrade, next);
             if (inv == null || recipe == null) return;
-            inv.CarriedForRecipe(m_Carried);
-            if (!CarUpgrades.Gather(m_Carried, recipe, m_Take) || !inv.TakeServer(m_Take)) return;
+            inv.Backpack.CarriedForRecipe(m_Carried);
+            if (!CarUpgrades.Gather(m_Carried, recipe, m_Take) || !inv.Upgrades.UseUpServer(m_Take)) return;
             Upgrades.Raise(upgrade);
             FitStash();
             if (upgrade == CarUpgrade.Teleport) FillTeleport(); // (it comes charged)

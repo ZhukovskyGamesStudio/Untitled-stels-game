@@ -230,7 +230,7 @@ namespace Stealth.Player
         float m_DownedSince;
         public float GroundSpeed => ServerSpeed;
         public Vector3 GroundVelocity => ServerVelocity;
-        public bool Carries(int color) => m_Inventory != null && m_Inventory.Carries(color);
+        public bool Carries(int color) => m_Inventory != null && m_Inventory.Backpack.Carries(color);
 
         static readonly (GameAction, byte)[] BotKeys = { (GameAction.BotCall, 0), (GameAction.BotExit, 1) };
         PlayerInventory m_Inventory;

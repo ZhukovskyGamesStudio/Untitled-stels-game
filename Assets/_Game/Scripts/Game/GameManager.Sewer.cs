@@ -32,7 +32,7 @@ namespace Stealth.Game
         string m_ChewBy = "";
 
         /// <summary>Within reach of the car's hopper (a thing let go there goes into the shredder).</summary>
-        public bool AtCar(Vector3 position) => Car.Active != null && (Car.Active.transform.position - position).magnitude <= PlayerInventory.CarReach;
+        public bool AtCar(Vector3 position) => Car.Active != null && (Car.Active.transform.position - position).magnitude <= InventoryCarBed.CarReach;
 
         /// <summary>Server: a thing thrown into the car's hopper: onto the shredder's pile — its fuel comes once it is chewed.</summary>
         public void GrindServer(PlayerController player, byte shape, byte color)
@@ -157,7 +157,7 @@ namespace Stealth.Game
         /// <summary>Whether a thing dropped here burns into fuel: only at the car (its hopper, in the sewer or the basement) — not at a hatch, not at the storage robot.</summary>
         public bool CanBurnAt(Vector3 position)
         {
-            bool atCar = Car.Active != null && (Car.Active.transform.position - position).magnitude <= PlayerInventory.CarReach;
+            bool atCar = Car.Active != null && (Car.Active.transform.position - position).magnitude <= InventoryCarBed.CarReach;
             return atCar && Phase is RunPhase.Sewer or RunPhase.Playing;
         }
 

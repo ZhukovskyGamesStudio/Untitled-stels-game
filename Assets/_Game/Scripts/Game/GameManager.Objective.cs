@@ -177,7 +177,7 @@ namespace Stealth.Game
             if (inventory == null) return;
             if (!inventory.TakeHeldServer(ItemCatalog.CageKey))
             {
-                if (inventory.Has(ItemCatalog.CageKey)) return; // in the backpack: take it in hand first
+                if (inventory.Backpack.Has(ItemCatalog.CageKey)) return; // in the backpack: take it in hand first
                 SetStage(OpenKeys.Stage(JobStage.CageFound), true);
                 PointOutKeyServer(player);
                 return;

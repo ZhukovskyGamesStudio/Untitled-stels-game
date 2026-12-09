@@ -50,7 +50,7 @@ namespace Stealth.Tests
         static PlayerInventory Inventory(params InventoryEntry[] items)
         {
             var inv = new GameObject("inv").AddComponent<PlayerInventory>();
-            inv.ApplyReplicated(items);
+            inv.Backpack.ApplyReplicated(items);
             return inv;
         }
 
@@ -58,24 +58,24 @@ namespace Stealth.Tests
         public void ABeltBagIsPutOnAndBringsAFourByFourBelt()
         {
             var inv = Inventory();
-            Assert.IsFalse(inv.CanPlace(ItemCatalog.Shapes.Length > 0 ? 0 : 0, 0, PlayerInventory.BeltX0, 0), "no belt without the bag");
-            Assert.IsTrue(inv.FindSpot(ItemCatalog.BeltBag, out var bx, out _, out _));
-            Assert.AreEqual(PlayerInventory.WornX, bx, "the bag is worn, not packed");
+            Assert.IsFalse(inv.Backpack.CanPlace(ItemCatalog.Shapes.Length > 0 ? 0 : 0, 0, Backpack.BeltX0, 0), "no belt without the bag");
+            Assert.IsTrue(inv.Backpack.FindSpot(ItemCatalog.BeltBag, out var bx, out _, out _));
+            Assert.AreEqual(Backpack.WornX, bx, "the bag is worn, not packed");
             Object.DestroyImmediate(inv.gameObject);
 
-            inv = Inventory(new InventoryEntry { Shape = ItemCatalog.BeltBag, X = PlayerInventory.WornX });
-            Assert.IsTrue(inv.HasBelt);
-            Assert.IsTrue(inv.CanPlace(ItemCatalog.Cans, 0, PlayerInventory.BeltX0 + 2, 2), "a 2 x 2 in the belt's corner");
-            Assert.IsFalse(inv.CanPlace(ItemCatalog.Cans, 0, PlayerInventory.BeltX0 + 3, 0), "over the belt's edge");
-            Assert.IsFalse(inv.CanPlace(ItemCatalog.Screwdriver, 0, PlayerInventory.BeltX0, 2), "too tall for what is left");
-            Assert.IsFalse(inv.CanPlace(ItemCatalog.BeltBag, 0, PlayerInventory.WornX, 0), "one bag worn at a time");
+            inv = Inventory(new InventoryEntry { Shape = ItemCatalog.BeltBag, X = Backpack.WornX });
+            Assert.IsTrue(inv.Backpack.HasBelt);
+            Assert.IsTrue(inv.Backpack.CanPlace(ItemCatalog.Cans, 0, Backpack.BeltX0 + 2, 2), "a 2 x 2 in the belt's corner");
+            Assert.IsFalse(inv.Backpack.CanPlace(ItemCatalog.Cans, 0, Backpack.BeltX0 + 3, 0), "over the belt's edge");
+            Assert.IsFalse(inv.Backpack.CanPlace(ItemCatalog.Screwdriver, 0, Backpack.BeltX0, 2), "too tall for what is left");
+            Assert.IsFalse(inv.Backpack.CanPlace(ItemCatalog.BeltBag, 0, Backpack.WornX, 0), "one bag worn at a time");
             Object.DestroyImmediate(inv.gameObject);
 
             // with things in the belt the bag stays on
-            inv = Inventory(new InventoryEntry { Shape = ItemCatalog.BeltBag, X = PlayerInventory.WornX },
-                            new InventoryEntry { Shape = ItemCatalog.Cans, X = PlayerInventory.BeltX0, Y = 0 });
-            Assert.IsFalse(inv.CanPlace(ItemCatalog.BeltBag, 0, 0, 0, inv.WornIndex()), "the bag comes off only empty");
-            Assert.IsFalse(inv.CanPlace(ItemCatalog.Cans, 0, PlayerInventory.BeltX0 + 1, 1), "the cans are there");
+            inv = Inventory(new InventoryEntry { Shape = ItemCatalog.BeltBag, X = Backpack.WornX },
+                            new InventoryEntry { Shape = ItemCatalog.Cans, X = Backpack.BeltX0, Y = 0 });
+            Assert.IsFalse(inv.Backpack.CanPlace(ItemCatalog.BeltBag, 0, 0, 0, inv.Backpack.WornIndex()), "the bag comes off only empty");
+            Assert.IsFalse(inv.Backpack.CanPlace(ItemCatalog.Cans, 0, Backpack.BeltX0 + 1, 1), "the cans are there");
             Object.DestroyImmediate(inv.gameObject);
         }
 
@@ -85,12 +85,12 @@ namespace Stealth.Tests
             var full = Enumerable.Range(0, InventoryLayout.Width).SelectMany(x => Enumerable.Range(0, InventoryLayout.Height).Select(y => (x, y)))
                 .Where(c => InventoryLayout.IsCell(c.x, c.y)).Select(c => new InventoryEntry { Shape = 0, X = (byte)c.x, Y = (byte)c.y }).ToList();
             var inv = Inventory(full.ToArray());
-            Assert.IsFalse(inv.FindSpot(ItemCatalog.Cans, out _, out _, out _), "no room without a belt");
+            Assert.IsFalse(inv.Backpack.FindSpot(ItemCatalog.Cans, out _, out _, out _), "no room without a belt");
             Object.DestroyImmediate(inv.gameObject);
-            full.Add(new InventoryEntry { Shape = ItemCatalog.BeltBag, X = PlayerInventory.WornX });
+            full.Add(new InventoryEntry { Shape = ItemCatalog.BeltBag, X = Backpack.WornX });
             inv = Inventory(full.ToArray());
-            Assert.IsTrue(inv.FindSpot(ItemCatalog.Cans, out var x, out _, out _));
-            Assert.GreaterOrEqual(x, PlayerInventory.BeltX0, "into the belt");
+            Assert.IsTrue(inv.Backpack.FindSpot(ItemCatalog.Cans, out var x, out _, out _));
+            Assert.GreaterOrEqual(x, Backpack.BeltX0, "into the belt");
             Object.DestroyImmediate(inv.gameObject);
         }
 

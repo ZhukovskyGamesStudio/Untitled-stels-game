@@ -1105,7 +1105,7 @@ namespace Stealth.EditorTools
             ui.HighlightLayer.pivot = TopLeft;
 
             // the belt bag's 4 x 4 grid left of the backpack (shown while one is worn): in the grid's cell space, columns BeltUi..
-            int bs = Stealth.Player.PlayerInventory.BeltSize;
+            int bs = Stealth.Player.Backpack.BeltSize;
             var belt = R(ui.Grid, "Belt", TopLeft, TopLeft, new Vector2(InventoryUI.BeltUi * c, 0f), new Vector2(bs * c, bs * c));
             belt.pivot = TopLeft;
             belt.anchoredPosition = new Vector2(InventoryUI.BeltUi * c, 0f);

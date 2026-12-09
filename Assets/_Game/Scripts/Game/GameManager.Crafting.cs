@@ -94,7 +94,7 @@ namespace Stealth.Game
         {
             bool upgraded = false;
             foreach (var p in PlayerController.All)
-                if (p.TryGetComponent<PlayerInventory>(out var inv) && inv.CarriesExactly(ItemCatalog.ProKeyboard)) { upgraded = true; break; }
+                if (p.TryGetComponent<PlayerInventory>(out var inv) && inv.Backpack.CarriesExactly(ItemCatalog.ProKeyboard)) { upgraded = true; break; }
             return CraftedRules.HackSlots(Tuning.Player.Interaction.MaxHacked, upgraded, Tuning.Items.Crafted);
         }
 

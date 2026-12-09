@@ -303,22 +303,22 @@ namespace Stealth.Game
                 Me.TeleportOwner(stand, Quaternion.LookRotation(Flat(itemPos - stand)));
                 yield return new WaitForSeconds(1f);
                 yield return Shot("item");
-                if (inv.FindSpot(item.Shape, out var x, out var y, out var rot)) inv.RequestPickup(item, x, y, rot);
+                if (inv.Backpack.FindSpot(item.Shape, out var x, out var y, out var rot)) inv.RequestPickup(item, x, y, rot);
                 yield return new WaitForSeconds(1f);
-                Log($"pickup: inventory={inv.Items.Count} value={inv.TotalValue} itemStillInWorld={item != null && item.isActiveAndEnabled}");
+                Log($"pickup: inventory={inv.Items.Count} value={inv.Backpack.TotalValue} itemStillInWorld={item != null && item.isActiveAndEnabled}");
 
                 Me.TeleportOwner(layout.HatchPosition + new Vector3(1.2f, 0.05f, 0), Quaternion.LookRotation(Vector3.left));
                 yield return new WaitForSeconds(1f);
                 // Through the team stash and back (server-authoritative, replicated to everyone).
                 if (inv.Items.Count > 0)
                 {
-                    inv.RequestStash(0, 0, 0, inv.Items[0].Rot);
+                    inv.Stash.RequestStash(0, 0, 0, inv.Items[0].Rot);
                     yield return new WaitForSeconds(1f);
                     int stashed = gm.Stash.Items.Count, carried = inv.Items.Count;
                     if (stashed > 0)
                     {
                         var e = gm.Stash.Items[0];
-                        if (inv.FindSpot(e.Shape, out var ux, out var uy, out var ur)) inv.RequestUnstash(e, ux, uy, ur);
+                        if (inv.Backpack.FindSpot(e.Shape, out var ux, out var uy, out var ur)) inv.Stash.RequestUnstash(e, ux, uy, ur);
                         yield return new WaitForSeconds(1f);
                     }
                     Log($"stash: in -> stash {stashed}, backpack {carried}; back -> stash {gm.Stash.Items.Count}, backpack {inv.Items.Count}");

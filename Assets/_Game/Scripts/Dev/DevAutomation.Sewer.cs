@@ -220,7 +220,7 @@ namespace Stealth.Game
             yield return new WaitForSeconds(0.5f);
             Log($"exit hatch: {(l.ExitHatchPosition - l.HatchPosition).magnitude:0} m from the entry, near {Hatch.IndexNear(Me.transform.position)}");
             inv.GiveServer(3, 4);
-            inv.StashAllServer();
+            inv.Stash.StashAllServer();
             Log($"at the exit hatch: backpack {inv.Items.Count} (no stash there)");
             yield return Shot("08_exit_hatch");
             Me.SetHatch(true);

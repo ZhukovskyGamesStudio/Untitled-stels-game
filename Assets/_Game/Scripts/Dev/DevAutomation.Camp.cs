@@ -134,7 +134,7 @@ namespace Stealth.Game
             bool given = inv.GiveServer(ItemCatalog.Reactor, 1);
             yield return new WaitForSeconds(0.3f);
             int idx = ReactorIndex(inv);
-            Log($"reactor part: in the backpack {given} (at {idx}), carried {inv.Carries(ItemCatalog.Reactor)}");
+            Log($"reactor part: in the backpack {given} (at {idx}), carried {inv.Backpack.Carries(ItemCatalog.Reactor)}");
             if (idx >= 0)
             {
                 var standAt = t.TransformPoint(new Vector3(x0 + 6f, 0.1f, 0f));

@@ -79,7 +79,7 @@ namespace Stealth.UI
             {
                 if (press && BenchRules.CanCombine(bench.Items.Count))
                 {
-                    inv.RequestCombine();
+                    inv.Bench.RequestCombine();
                     Sfx.Ui(Sfx.Bank?.Click, 0.8f);
                 }
                 return;
@@ -101,8 +101,8 @@ namespace Stealth.UI
             var bench = BenchStash;
             if (bench == null) return;
             bool placed = true;
-            if (m_Source == DragSource.Inventory && bench.CanPlace(m_DragShape, rot, x, y)) inv.RequestBench(m_DragIndex, x, y, rot);
-            else if (m_Source == DragSource.Bench && bench.CanPlace(m_DragShape, rot, x, y, bench.IndexOf(m_DragBenched))) inv.RequestBenchMove(m_DragBenched, x, y, rot);
+            if (m_Source == DragSource.Inventory && bench.CanPlace(m_DragShape, rot, x, y)) inv.Bench.RequestBench(m_DragIndex, x, y, rot);
+            else if (m_Source == DragSource.Bench && bench.CanPlace(m_DragShape, rot, x, y, bench.IndexOf(m_DragBenched))) inv.Bench.RequestBenchMove(m_DragBenched, x, y, rot);
             else placed = false;
             if (placed) Sfx.Ui(Sfx.Bank?.Stash, 0.8f, Sfx.Group.Items);
         }
@@ -110,7 +110,7 @@ namespace Stealth.UI
         /// <summary>A thing from the bench let go off its grid: into the first free spot of the backpack.</summary>
         void BenchToBackpack(PlayerInventory inv)
         {
-            if (inv.FindSpot(m_DragShape, out var x, out var y, out var r)) { inv.RequestUnbench(m_DragBenched, x, y, r); Sfx.Ui(Sfx.Bank?.Pickup, 0.8f, Sfx.Group.Items); }
+            if (inv.Backpack.FindSpot(m_DragShape, out var x, out var y, out var r)) { inv.Bench.RequestUnbench(m_DragBenched, x, y, r); Sfx.Ui(Sfx.Bank?.Pickup, 0.8f, Sfx.Group.Items); }
             else m_FullUntil = Time.time + 1.5f;
         }
 
