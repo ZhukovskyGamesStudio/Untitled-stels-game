@@ -87,7 +87,7 @@ description: The method for creating or improving a model in USG so it reads as 
 
 - Часть другого материала — своё имя: `AccentHandle`, `AccentKick`, `AccentGasket`, `AccentGrate`, `AccentGlass`, `Trim` (столешница).
   Едет с дверью — `Accent…Door{n}` / `Trim…Door{n}`, с ящиком — `Accent…Drawer{n}`: номер — **в самом конце имени**, `Door`/`Drawer`
-  в имени один раз (`Storage.Follows` читает число после первого вхождения; `AccentDoor1Handle` не поедет).
+  в имени один раз (`StorageMath.Follows` читает число после первого вхождения; `AccentDoor1Handle` не поедет).
 - Материал — правило `AssetBuilder.Surfaces.PartSurfaces` `"Префаб/НачалоИмени" → (поверхность, цвет)`; у новой части без своего
   правила материал — по роли префаба (часто не тот: проверь `materials.md` стенда). Какая роль у столешницы, решает модель (у мойки
   `Trim`, у кухонной стойки `Accent`) — смотри правила префаба. Примеры: эмаль `gloss` `CFD0CE`,
@@ -104,7 +104,7 @@ description: The method for creating or improving a model in USG so it reads as 
   панели и рёбра (`plate`), волна листа. Печь с моделью: `SHAPEBAKE=fridge,stove` — имена FBX через запятую (без него скрипт печёт
   только `shapebake.PILOT`); ≈ 1–1,5 мин на модель при 2048.
 - Части, которые игра прячет и подменяет (книги шкафа), — в `shapebake.SWAPPED`, иначе их тени запекутся на пустую полку.
-- Каждая дверь и ящик (и что едет на них: имя кончается на `Door{n}`/`Drawer{n}`, как у `Storage.Follows`) печётся отдельно от корпуса
+- Каждая дверь и ящик (и что едет на них: имя кончается на `Door{n}`/`Drawer{n}`, как у `StorageMath.Follows`) печётся отдельно от корпуса
   (`shapebake._group`): иначе закрытая дверь запекала тень и чужие нормали на кромку корпуса — у открытой двери рваный бледный край
   и тёмные пятна (B1, 23 модели перепечены 2026-11-29). Цена — у закрытой двери нет запечённой тёмной щели по зазору.
   Перепечь выборочно — `ONLY=fridge,lockers Tools/Blender/shapebake_all.sh` (список — только эти, без пилотных).
@@ -139,7 +139,7 @@ description: The method for creating or improving a model in USG so it reads as 
 
 - **Критик по картинкам** — субагент получает только листы стенда и описание (шаблон в `blender-modeling`), плюс: «compare with the
   scanned pieces in the same light; what still reads as a generated box». Применить 2–4 главные правки, повторить; обычно 2–3 круга.
-- **Ревью кода** субагентом после каждой правки (правило пользователя): особенно подвижные части, `Storage.Follows`, `PartSurfaces`,
+- **Ревью кода** субагентом после каждой правки (правило пользователя): особенно подвижные части, `StorageMath.Follows`, `PartSurfaces`,
   габариты.
 - Тесты (весь EditMode), билд; модели не открыты в игре — так и сказать. Пользователь играет сам: дай список, что посмотреть
   (открыть двери и ящики, вблизи и с 4 м, под лампой и фонариком).

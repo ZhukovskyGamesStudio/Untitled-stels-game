@@ -18,13 +18,13 @@ namespace Stealth.Tests
         {
             var stairs = new List<Stair> { new() { Floor = 0, Origin = Vector2.zero, Corner = new Vector2Int(-1, -1) } }; // hole [0, 4] x [0, 4]
             var along = new PlanWall { Floor = 0, A = new Vector2(-2f, 0f), B = new Vector2(10f, 0f), Exterior = true };
-            var bands = LevelBuilder.StairBands(along, stairs);
+            var bands = LevelGeometry.StairBands(along, stairs);
             Assert.AreEqual(1, bands.Count, "the outer wall by the stairs gets one band");
             Assert.LessOrEqual(bands[0].from, 2f, "from the hole's start");
             Assert.GreaterOrEqual(bands[0].to, 6f, "to its end");
             Assert.Less(bands[0].to, 7f, "not much further");
-            Assert.AreEqual(0, LevelBuilder.StairBands(new PlanWall { Floor = 1, A = along.A, B = along.B }, stairs).Count, "the floor above has its slab");
-            Assert.AreEqual(0, LevelBuilder.StairBands(new PlanWall { Floor = 0, A = new Vector2(-2f, 6f), B = new Vector2(10f, 6f) }, stairs).Count, "a wall away from the hole");
+            Assert.AreEqual(0, LevelGeometry.StairBands(new PlanWall { Floor = 1, A = along.A, B = along.B }, stairs).Count, "the floor above has its slab");
+            Assert.AreEqual(0, LevelGeometry.StairBands(new PlanWall { Floor = 0, A = new Vector2(-2f, 6f), B = new Vector2(10f, 6f) }, stairs).Count, "a wall away from the hole");
         }
 
         /// <summary>One shared house, built once for the fixture's scene tests (they only look at it).</summary>
@@ -144,7 +144,7 @@ namespace Stealth.Tests
             Assert.AreEqual(layout.Stairs.Count, CountNamed(root, "Stairs_"), "one staircase prefab per stair");
             int exits = layout.Doorways.Count(d => d.Exterior && d.Kind == EdgeType.Door);
             Assert.AreEqual(layout.AutoDoors.Count + exits, root.GetComponentsInChildren<AutoDoor>().Length, "inner sliding doors + a door in every exit");
-            int lamps = layout.Rooms.Sum(r => LevelBuilder.LightSpots(layout, r).Count);
+            int lamps = layout.Rooms.Sum(r => LevelGeometry.LightSpots(layout, r).Count);
             Assert.GreaterOrEqual(lamps, layout.Rooms.Count, "ceiling lights in every room");
             Assert.AreEqual(lamps, root.GetComponentsInChildren<RoomLight>().Length);
             Assert.Greater(root.GetComponentsInChildren<LightSource>().Length, lamps, "plus exit signs and lamps");
@@ -230,7 +230,7 @@ namespace Stealth.Tests
             foreach (var layout in TestHouses.Sample)
             {
                 int seed = layout.Seed;
-                var spots = LevelBuilder.WindowSpots(layout);
+                var spots = LevelGeometry.WindowSpots(layout);
                 Assert.Greater(spots.Count, 10, "windows along the facades");
                 foreach (var (pos, yaw) in spots)
                 {

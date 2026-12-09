@@ -164,9 +164,17 @@ compiler enforces the layers.
 ## Order of work
 
 1. Core cuts C9 and then C1–C8. These are code moves inside one assembly, safe at every step:
-   tests must stay green after each.
+   tests must stay green after each. **Done (2026-12-09).** Where things went: `LevelGeometry`
+   (the static geometry; `KeepsMoving` stayed in the builder, it reads renderers), `CartGrid`,
+   `StorageMath.Follows`, `RoomLighting.AtriumCone`, `KeyBinding.WheelCode`,
+   `StorageBotRules.XrayLayer / CalledLayer`, `SpotSet` (the spots as data; `PropDressing.Plan`
+   takes it, `PropSpots.Set` makes it). C9 split ~50 plain types out of component files, as
+   `Tools/asmdef_map.py --mixed` lists them. Measured after: type-level Core 495 types,
+   ~38.6k lines. The mixed files left with a component are the Net twins' message structs and
+   `UiElements.cs` (`Ui` goes to Game, not Core).
 2. Create `Stealth.Core` and move the clean files. Use `Tools/asmdef_map.py --layers` to list
-   what is clean and what still blocks.
+   what is clean and what still blocks, and `--mixed` for files that hold Core and non-Core
+   types side by side (pure rules next to a non-Core rule, such as `HintRules` in `HudRules.cs`).
 3. UI cuts, then `Stealth.UI`.
 4. `Stealth.Dev`.
 5. Update the boundary tests, the `stealth-code` skill and `CLAUDE.md` (structure, layers).

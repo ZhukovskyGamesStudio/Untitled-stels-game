@@ -10,9 +10,10 @@ Also classifies each file:
   scene  — no such type, but touches the scene (GetComponent, Instantiate, Physics, Time, FindObject...)
   pure   — neither: candidate for an engine-free rules assembly (Vector3/Mathf/Color are fine)
 
-Usage: python Tools/asmdef_map.py [--json Logs/asmdef_map.json] [--edges 12] [--module Level] [--layers] [--types]
+Usage: python Tools/asmdef_map.py [--json Logs/asmdef_map.json] [--edges 12] [--module Level] [--layers] [--types] [--mixed]
   --layers  file-level: which pure files could form a Core assembly today and what blocks them
   --types   type-level: the same as if every non-Unity type had its own file (see Docs/AssemblyMap.md)
+  --mixed   files where a type-level Core type shares the file with a non-Core one ([u]: a Unity object)
 """
 import argparse
 import collections
@@ -242,6 +243,7 @@ def main():
     ap.add_argument("--module", help="only print edges from this module")
     ap.add_argument("--types", action="store_true", help="Core by type: as if every non-Unity type had its own file")
     ap.add_argument("--layers", action="store_true", help="what keeps pure files from an engine-free Core assembly")
+    ap.add_argument("--mixed", action="store_true", help="files where a type-level Core type shares the file with a non-Core one")
     args = ap.parse_args()
 
     files, decl, decl_files, file_types, unity, nested, bodies = scan()
@@ -309,8 +311,10 @@ def main():
             print(f"  {t}: {', '.join(ms)}")
     print(f"\n# Pure files that name Unity-object types: {len(pure_violations)}")
 
-    if args.types:
-        report_types(decl, bodies, unity, nested)
+    if args.types or args.mixed:
+        cores = report_types(decl, bodies, unity, nested, quiet=not args.types)
+        if args.mixed:
+            report_mixed(file_types, decl_files, cores, unity)
     if args.layers:
         report_layers(files, kind, uses, type_kind, decl_files)
 
@@ -328,10 +332,10 @@ def main():
         print(f"wrote {args.json}")
 
 
-def report_types(decl, bodies, unity, nested):
+def report_types(decl, bodies, unity, nested, quiet=False):
     """Type-level Core: every type that is not a Unity object, minus those that (transitively) name one.
     Shows the blockers: Unity types named directly by would-be Core types, and what stays out because of them."""
-    uses, scene, size, where = {}, set(), {}, {}
+    uses, scene, size, where, cores = {}, set(), {}, {}, {}
     for t, parts in bodies.items():
         u = set()
         for rel, code in parts:
@@ -349,6 +353,9 @@ def report_types(decl, bodies, unity, nested):
             if not bad:
                 break
             core -= bad
+        cores[variant] = core
+        if quiet:
+            continue
         lines = sum(size[t] for t in core)
         total = sum(size.values())
         print(f"\n# Type-level Core ({variant}): {len(core)} of {len(bodies)} types, ~{lines} of {total} lines")
@@ -367,6 +374,18 @@ def report_types(decl, bodies, unity, nested):
             print("  Core by module: " + ", ".join(f"{m} {n}" for m, n in sorted(by.items())))
             print("  Fallen-out by module: " + ", ".join(f"{m} {n}" for m, n in
                   sorted(collections.Counter(module_of(where[t][0]) for t in out).items())))
+    return cores
+
+
+def report_mixed(file_types, decl_files, cores, unity):
+    """Files that must be split before Core can be an assembly: Core types next to non-Core ones."""
+    for variant, core in cores.items():
+        print(f"\n# Mixed files ({variant}): Core types | the rest")
+        for rel in sorted(file_types):
+            top = [t for t in dict.fromkeys(file_types[rel]) if rel in decl_files.get(t, ())]
+            inn, out = [t for t in top if t in core], [t for t in top if t not in core]
+            if inn and out:
+                print(f"  {rel}: {' '.join(inn)} | {' '.join(t + '[u]' if t in unity else t for t in out)}")
 
 
 def report_layers(files, kind, uses, type_kind, decl_files):

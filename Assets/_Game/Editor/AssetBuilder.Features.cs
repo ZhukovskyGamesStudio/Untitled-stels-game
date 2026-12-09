@@ -808,7 +808,7 @@ namespace Stealth.EditorTools
             if (fresh) piece = new Mesh();
             // a flat folded packet over its 3 × 3 cells: its top a grid of 6 × 6 quads, a little bowed along the folds
             const int n = 6;
-            float side = 3f * StashCart.Cell * 0.96f, h = 0.035f;
+            float side = 3f * CartGrid.Cell * 0.96f, h = 0.035f;
             var verts = new List<Vector3>();
             var tris = new List<int>();
             for (int z = 0; z <= n; z++)

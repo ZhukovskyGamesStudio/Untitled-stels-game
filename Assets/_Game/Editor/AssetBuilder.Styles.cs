@@ -176,10 +176,10 @@ namespace Stealth.EditorTools
                 Stealth.Level.MarkedThings.XrayLayer, new Color(0.75f, 1f, 0.2f, 0.36f), new Color(0.85f, 1f, 0.35f, 1f));
             // Linus crawling in a duct: the team sees where he is, in pale blue
             AddXray(MaterialsDir + "/FX/MuleXray.mat", "MuleXray", new[] { "MuleXrayVisible", "MuleXray", "MuleXrayOutline", "MuleXrayFill" },
-                Stealth.Game.StorageBotAnimator.XrayLayer, new Color(0.35f, 0.75f, 1f, 0.34f), new Color(0.55f, 0.88f, 1f, 1f));
+                Stealth.Game.StorageBotRules.XrayLayer, new Color(0.35f, 0.75f, 1f, 0.34f), new Color(0.55f, 0.88f, 1f, 1f));
             // Linus on his way to a call (floor or duct): green, so the team sees him coming
             AddXray(MaterialsDir + "/FX/MuleCalledXray.mat", "MuleCalledXray", new[] { "MuleCalledVisible", "MuleCalled", "MuleCalledOutline", "MuleCalledFill" },
-                Stealth.Game.StorageBotAnimator.CalledLayer, new Color(0.3f, 1f, 0.45f, 0.34f), new Color(0.5f, 1f, 0.6f, 1f));
+                Stealth.Game.StorageBotRules.CalledLayer, new Color(0.3f, 1f, 0.45f, 0.34f), new Color(0.5f, 1f, 0.6f, 1f));
         }
 
         /// <summary>

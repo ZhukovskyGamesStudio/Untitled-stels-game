@@ -182,7 +182,7 @@ namespace Stealth.Tests
             for (int k = 0; k < 3; k++)
                 foreach (var role in new[] { "BodyDrawer", "AccentDrawer", "PrintDrawer" })
                     Assert.AreEqual(1, Parts(go, role + k).Length, role + k);
-            Assert.IsTrue(Storage.Follows("PrintDrawer2", "Drawer", out int drawer));
+            Assert.IsTrue(StorageMath.Follows("PrintDrawer2", "Drawer", out int drawer));
             Assert.AreEqual(2, drawer);
         }
 

@@ -230,12 +230,4 @@ namespace Stealth.Configs
         /// <summary>How many looks, families and replacements are held loaded now (the scenario "texmem").</summary>
         public int HeldCount => m_Held.Count;
     }
-
-    /// <summary>What a rigged human wears: item names of the wardrobe (HumanWardrobe), a slot each.</summary>
-    [System.Serializable]
-    public class HumanOutfit
-    {
-        [Tooltip("hoodie / shirt / vest / jumper, jeans / slacks / cargo / wide, sneakers / flats / boots / red_sneakers, messy / bob / buzz / bun, beard, headphones / torch / beret, glasses")]
-        public string[] Items = new string[0];
-    }
 }

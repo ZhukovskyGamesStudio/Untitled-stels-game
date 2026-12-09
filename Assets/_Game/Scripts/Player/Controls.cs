@@ -31,6 +31,9 @@ namespace Stealth.Player
     [Serializable]
     public struct KeyBinding : IEquatable<KeyBinding>
     {
+        /// <summary>A code the hint rules use for "the mouse wheel" (not a bindable button).</summary>
+        public const int WheelCode = -100;
+
         public int Code;
 
         public KeyBinding(int code) => Code = code;

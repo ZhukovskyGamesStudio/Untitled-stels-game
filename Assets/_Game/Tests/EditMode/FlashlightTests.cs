@@ -216,7 +216,7 @@ namespace Stealth.Tests
                 foreach (var r in l.Rooms)
                 {
                     rooms++;
-                    Assert.Greater(LevelBuilder.LightSpots(l, r).Count, 0, $"seed {seed}: {r.Type} has a lamp");
+                    Assert.Greater(LevelGeometry.LightSpots(l, r).Count, 0, $"seed {seed}: {r.Type} has a lamp");
                     var (_, intensity) = RoomLighting.For(r.Type, r.Dark, l.DimShare);
                     Assert.Greater(intensity, 0f, $"seed {seed}: {r.Type} is lit");
                     if (r.Dark) dim++;

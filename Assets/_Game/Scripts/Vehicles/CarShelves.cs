@@ -28,17 +28,17 @@ namespace Stealth.Vehicles
         /// <summary>
         /// Where a thing of a shelf's grid lies on its board (in the board's space: the corner of the grid on the board's
         /// top, +X along the board's length, rows along −Z, +Y up): over the middle of the cells it covers, turned and
-        /// mirrored as in the grid (<see cref="StashCart.Place"/>'s turn: the same flat models as the cart and the pack).
+        /// mirrored as in the grid (<see cref="CartGrid.Place"/>'s turn: the same flat models as the cart and the pack).
         /// </summary>
         public static (Vector3 position, Quaternion rotation, Vector3 scale) Place(InventoryEntry e)
         {
             var size = ItemCatalog.Size(ItemCatalog.RotatedCells(e.Shape, e.Rot));
-            var centre = new Vector3((e.X + size.x / 2f) * StashCart.Cell, 0f, -(e.Y + size.y / 2f) * StashCart.Cell);
-            var (_, turn, scale) = StashCart.Place(e);
+            var centre = new Vector3((e.X + size.x / 2f) * CartGrid.Cell, 0f, -(e.Y + size.y / 2f) * CartGrid.Cell);
+            var (_, turn, scale) = CartGrid.Place(e);
             return (centre, turn, scale);
         }
 
         /// <summary>The board's length and depth the grid takes, metres.</summary>
-        public static Vector2 GridSize => new(Columns * StashCart.Cell, Rows * StashCart.Cell);
+        public static Vector2 GridSize => new(Columns * CartGrid.Cell, Rows * CartGrid.Cell);
     }
 }

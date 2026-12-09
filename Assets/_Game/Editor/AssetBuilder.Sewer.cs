@@ -669,7 +669,7 @@ namespace Stealth.EditorTools
             shelf.Visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>(DataDir + "/ItemVisuals.asset");
             // its grid on the board's top, 4 mm over it: rows down along −Z, as CarShelves.Place
             shelf.Surface = BuildGridBoard(bed, "ShelfGrid", Stealth.Vehicles.CarShelves.Columns, Stealth.Vehicles.CarShelves.Rows,
-                StashCart.Cell, new Vector3(0f, 0.004f, 0f), (_, _) => true);
+                CartGrid.Cell, new Vector3(0f, 0.004f, 0f), (_, _) => true);
         }
 
         /// <summary>

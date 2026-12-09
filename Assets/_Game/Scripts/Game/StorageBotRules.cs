@@ -42,6 +42,13 @@ namespace Stealth.Game
     /// </summary>
     public static class StorageBotRules
     {
+        /// <summary>Layer of Linus's renderers while he crawls in a duct: the renderer draws them through walls (feature "MuleXray").</summary>
+        public const int XrayLayer = 12;
+        /// <summary>Layer of Linus's renderers while he comes to a call or runs back to the car (sent, or at an alarm): drawn
+        /// through walls in green (feature "MuleCalled") for every player, so the team sees him on his way, on the floor or in
+        /// a duct.</summary>
+        public const int CalledLayer = 14;
+
         /// <summary>The stash board shows and the fuel burns within this of the robot, metres.</summary>
         public const float StashReach = 2.4f;
         /// <summary>Called, it stops this close to the player who called it.</summary>
@@ -56,12 +63,12 @@ namespace Stealth.Game
         public enum Route { Walk, Ducts, None }
 
         /// <summary>
-        /// Which see-through layer the raccoon's body is on: green (<see cref="StorageBotAnimator.CalledLayer"/>) all the way
-        /// to a call, floor or duct; blue (<see cref="StorageBotAnimator.XrayLayer"/>) crawling in a duct otherwise; -1 — its
+        /// Which see-through layer the raccoon's body is on: green (<see cref="CalledLayer"/>) all the way
+        /// to a call, floor or duct; blue (<see cref="XrayLayer"/>) crawling in a duct otherwise; -1 — its
         /// own layers, seen only in view.
         /// </summary>
         public static int XrayOf(BotMode mode, bool inDuct) =>
-            mode is BotMode.Coming or BotMode.ToGrate or BotMode.Hiding or BotMode.ToExit ? StorageBotAnimator.CalledLayer : inDuct ? StorageBotAnimator.XrayLayer : -1;
+            mode is BotMode.Coming or BotMode.ToGrate or BotMode.Hiding or BotMode.ToExit ? CalledLayer : inDuct ? XrayLayer : -1;
 
         /// <summary>
         /// Where it stands and where it is going are one room (or both the basement it arrived in): it walks over. A point

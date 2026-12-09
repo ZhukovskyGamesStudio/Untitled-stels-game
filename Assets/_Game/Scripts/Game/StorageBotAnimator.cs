@@ -12,7 +12,7 @@ namespace Stealth.Game
     /// where it was called (turning its head to the nearest player within the neck's reach, <see cref="StorageBotRules.HeadTurn"/>);
     /// on the floor its paws are set on the real floor under it (the navmesh lies a little above it, <see cref="StorageBotRules.Ground"/>);
     /// crawling in a duct it is pressed flat and the team sees it through the ceilings, outlined (its renderers on
-    /// <see cref="XrayLayer"/>, drawn by the x-ray passes like a marked robot, in its own colour).
+    /// <see cref="StorageBotRules.XrayLayer"/>, drawn by the x-ray passes like a marked robot, in its own colour).
     /// </summary>
     public class StorageBotAnimator : MonoBehaviour
     {
@@ -22,13 +22,6 @@ namespace Stealth.Game
         public Animator Animator;
         [Tooltip("The bones \"neck\" and \"head\": turned to the nearest player on top of the Sit take.")]
         public Transform Neck, Head;
-
-        /// <summary>Layer of Linus's renderers while he crawls in a duct: the renderer draws them through walls (feature "MuleXray").</summary>
-        public const int XrayLayer = 12;
-        /// <summary>Layer of Linus's renderers while he comes to a call or runs back to the car (sent, or at an alarm): drawn
-        /// through walls in green (feature "MuleCalled") for every player, so the team sees him on his way, on the floor or in
-        /// a duct.</summary>
-        public const int CalledLayer = 14;
 
         static readonly int SpeedId = Animator.StringToHash("Speed"), StrideId = Animator.StringToHash("Stride"), ClimbId = Animator.StringToHash("ClimbSpeed");
 

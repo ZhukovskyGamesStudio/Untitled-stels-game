@@ -581,7 +581,7 @@ namespace Stealth.Game
                 if (FrameBudget.Over) yield return true;
             }
             // what belongs to the furniture: books on a bookcase, a roll in a cubicle, junk in a bin (now and then)
-            PropSpots SpotsOf(PropKind kind) => Art != null && Art.Prop(kind) is { } prefab ? prefab.GetComponent<PropSpots>() : null;
+            SpotSet SpotsOf(PropKind kind) => Art != null && Art.Prop(kind) is { } prefab ? prefab.GetComponent<PropSpots>()?.Set : null;
             // (in the spot's pose: a book upright among the grey ones, a magazine leaning in its slot; every peer hid the grey stand-in there — LevelBuilder)
             foreach (var thing in PropDressing.Plan(layout, PropDressing.Stream(layout), lootSettings.Dressing, SpotsOf))
                 total += SpawnItemServer(thing.Shape, ItemCatalog.FreshColor(thing.Shape, 0), thing.Position, thing.Rotation).Value;

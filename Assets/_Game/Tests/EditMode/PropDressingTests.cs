@@ -12,16 +12,8 @@ namespace Stealth.Tests
         static readonly DressingSettings Always = new() { ToiletPaperChance = 1f, BinChance = 1f, SpotChance = 1f };
 
         /// <summary>A bookcase's spots as its prefab has them (one a board), for the pure planner.</summary>
-        static PropSpots Spots(PropKind kind)
-        {
-            if (kind != PropKind.Bookshelf) return null;
-            var go = new GameObject("spots");
-            var s = go.AddComponent<PropSpots>();
-            s.Items = new[] { "book", "book" };
-            s.Points = new[] { new Vector3(0f, 0.52f, 0f), new Vector3(0f, 1.02f, 0f) };
-            s.Yaws = new[] { 0f, 0f };
-            return s;
-        }
+        static SpotSet Spots(PropKind kind) => kind != PropKind.Bookshelf ? null
+            : new SpotSet(new[] { "book", "book" }, new[] { new Vector3(0f, 0.52f, 0f), new Vector3(0f, 1.02f, 0f) }, new[] { 0f, 0f });
 
         [Test]
         public void EveryPieceGetsItsThingOnItselfWhenTheChanceIsCertain()

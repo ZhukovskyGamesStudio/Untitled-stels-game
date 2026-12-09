@@ -432,7 +432,7 @@ namespace Stealth.Level
         }
         public readonly List<PropPlacement> Props = new();
         public Bounds BuildingBounds;
-        /// <summary>Most windows on the facade (<see cref="LevelBuilder.WindowSpots"/>), −1 = wherever one fits.</summary>
+        /// <summary>Most windows on the facade (<see cref="LevelGeometry.WindowSpots"/>), −1 = wherever one fits.</summary>
         public int WindowLimit = -1;
         /// <summary>Dark rooms have dim lamps (<see cref="DimShare"/> of the usual brightness) instead of none.</summary>
         public bool DarkRoomsDim;

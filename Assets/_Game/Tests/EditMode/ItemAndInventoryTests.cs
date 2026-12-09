@@ -32,21 +32,21 @@ namespace Stealth.Tests
 
         /// <summary>
         /// Every item in the sewer cart covers exactly the cells it takes in the stash grid: the real item mesh, placed by
-        /// <see cref="StashCart.Place"/>, has all its vertices over those cells and some over each of them.
+        /// <see cref="CartGrid.Place"/>, has all its vertices over those cells and some over each of them.
         /// </summary>
         [Test]
         public void CartShowsEveryItemOnItsStashCells()
         {
             var visuals = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
             Assert.IsNotNull(visuals, "ItemVisuals asset");
-            const float c = StashCart.Cell;
+            const float c = CartGrid.Cell;
             for (int shape = 0; shape < ItemCatalog.Shapes.Length; shape++)
             {
                 var verts = visuals.Meshes[shape].vertices;
                 for (int rot = 0; rot < 8; rot++)
                 {
                     var e = new InventoryEntry { Shape = (byte)shape, X = 2, Y = 1, Rot = (byte)rot };
-                    var (pos, q, scale) = StashCart.Place(e);
+                    var (pos, q, scale) = CartGrid.Place(e);
                     var m = Matrix4x4.TRS(pos, q, scale);
                     var cells = ItemCatalog.RotatedCells(shape, rot).Select(v => new Vector2Int(e.X + v.x, e.Y + v.y)).ToList();
                     var hit = new HashSet<Vector2Int>();

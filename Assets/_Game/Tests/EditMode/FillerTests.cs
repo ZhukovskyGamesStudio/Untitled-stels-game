@@ -19,17 +19,9 @@ namespace Stealth.Tests
             SpotsPerPiece = 99, SpotsPerRoom = 999, SameInRoom = 999, SpotsPerHouse = 9999 };
 
         /// <summary>A bookcase's spots as the builder makes them now: a book standing on each of two boards.</summary>
-        static PropSpots UprightSpots(PropKind kind)
-        {
-            if (kind != PropKind.Bookshelf) return null;
-            var s = new GameObject("spots").AddComponent<PropSpots>();
-            s.Items = new[] { "book", "book" };
-            s.Points = new[] { new Vector3(-0.2f, 0.52f, 0f), new Vector3(0.15f, 1.02f, 0f) };
-            s.Yaws = new[] { 0f, 0f };
-            s.Poses = new[] { SpotPose.Upright, SpotPose.Upright };
-            s.Tilts = new[] { 0f, 0f };
-            return s;
-        }
+        static SpotSet UprightSpots(PropKind kind) => kind != PropKind.Bookshelf ? null
+            : new SpotSet(new[] { "book", "book" }, new[] { new Vector3(-0.2f, 0.52f, 0f), new Vector3(0.15f, 1.02f, 0f) }, new[] { 0f, 0f },
+                          new[] { SpotPose.Upright, SpotPose.Upright }, new[] { 0f, 0f });
 
         /// <summary>The furniture's own spots are capped: one per piece, a few per room, one of a kind per room, a house's worth.</summary>
         [Test]

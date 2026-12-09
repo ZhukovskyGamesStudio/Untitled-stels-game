@@ -47,8 +47,8 @@ namespace Stealth.Vehicles
         /// corner from this column and this row on is his, not a cell of the bed.
         /// </summary>
         public const int LinusColumn = 4, LinusRow = 3;
-        /// <summary>A cell, cm (the item models are built on it: <see cref="StashCart.Cell"/>).</summary>
-        public const float Cell = StashCart.Cell * 100f;
+        /// <summary>A cell, cm (the item models are built on it: <see cref="CartGrid.Cell"/>).</summary>
+        public const float Cell = CartGrid.Cell * 100f;
         /// <summary>The grid's row 0 edge along the bed (cm from the tailgate): just before the workbench.</summary>
         public const float TopEdge = Length - 1f;
 
@@ -186,12 +186,12 @@ namespace Stealth.Vehicles
 
         /// <summary>
         /// Where a thing lies in the bed's space (metres; +X across, +Z towards the cab, +Y up): over the middle of its cells,
-        /// on the bed's floor, turned and mirrored as in the grid (<see cref="StashCart.Place"/>'s turn: rows run along −Z there too).
+        /// on the bed's floor, turned and mirrored as in the grid (<see cref="CartGrid.Place"/>'s turn: rows run along −Z there too).
         /// </summary>
         public static (Vector3 position, Quaternion rotation, Vector3 scale) Place(CargoItem e)
         {
             var c = Centre(e);
-            var (_, turn, scale) = StashCart.Place(new Stealth.Player.InventoryEntry { Shape = e.Shape, Rot = e.Rot });
+            var (_, turn, scale) = CartGrid.Place(new Stealth.Player.InventoryEntry { Shape = e.Shape, Rot = e.Rot });
             return (new Vector3(c.x / 100f, 0f, c.y / 100f), turn, scale);
         }
 

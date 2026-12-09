@@ -7,15 +7,6 @@ using UnityEngine;
 
 namespace Stealth.Player
 {
-    public struct InventoryEntry : IEquatable<InventoryEntry>
-    {
-        public byte Shape, Color, X, Y, Rot;
-
-        public bool Equals(InventoryEntry o) => Shape == o.Shape && Color == o.Color && X == o.X && Y == o.Y && Rot == o.Rot;
-        public int Value => ItemCatalog.Value(Shape, Color);
-        public Vector2Int[] Cells => ItemCatalog.RotatedCells(Shape, Rot);
-    }
-
     /// <summary>
     /// Tarkov-like grid inventory. Server-authoritative: the owner calls <c>Request…</c>, the server validates in
     /// <c>…Server</c> handlers. The network twin (InventoryNet) replicates <see cref="Items"/> and carries the requests.

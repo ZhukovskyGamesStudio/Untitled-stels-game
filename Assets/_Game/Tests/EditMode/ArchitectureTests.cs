@@ -361,7 +361,7 @@ namespace Stealth.Tests
             var shell = Shell(out var layout);
             Assert.IsNotEmpty(shell.Walls);
             Assert.IsNotEmpty(shell.Openings);
-            Assert.AreEqual(LevelBuilder.WindowSpots(layout).Count, shell.Windows.Count);
+            Assert.AreEqual(LevelGeometry.WindowSpots(layout).Count, shell.Windows.Count);
             foreach (var w in shell.Walls.Where(w => w.Exterior))
             {
                 // an outer wall's face looks into the building, never out into the gas
@@ -530,7 +530,7 @@ namespace Stealth.Tests
                     var room = layout.RoomAt(new Vector3(p.Position.x, LevelLayout.FloorY(f), p.Position.z));
                     if (room == null) continue;
                     var dir = p.Rotation * Vector3.right;
-                    foreach (var spot in LevelBuilder.LightSpots(layout, room))
+                    foreach (var spot in LevelGeometry.LightSpots(layout, room))
                     {
                         var lamp = new Vector3(spot.x, p.Position.y, spot.y);
                         if (Mathf.Abs(Vector3.Dot(lamp - p.Position, dir)) > p.Scale.x / 2f + 0.7f) continue; // beyond its ends

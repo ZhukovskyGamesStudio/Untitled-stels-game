@@ -59,9 +59,9 @@ namespace Stealth.Items
 
         /// <summary>
         /// What lies with the furniture of this house (in the order of its props; the same for the same seed).
-        /// <paramref name="spotsOf"/>: a kind's own spots (its prefab's <see cref="PropSpots"/>), or none.
+        /// <paramref name="spotsOf"/>: a kind's own spots (its prefab's <see cref="PropSpots.Set"/>), or none.
         /// </summary>
-        public static List<Thing> Plan(LevelLayout l, System.Random rng, DressingSettings s = null, System.Func<PropKind, PropSpots> spotsOf = null)
+        public static List<Thing> Plan(LevelLayout l, System.Random rng, DressingSettings s = null, System.Func<PropKind, SpotSet> spotsOf = null)
         {
             s ??= new DressingSettings();
             var junk = new List<byte>();

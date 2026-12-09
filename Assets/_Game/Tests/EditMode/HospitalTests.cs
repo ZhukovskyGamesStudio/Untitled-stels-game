@@ -345,7 +345,7 @@ namespace Stealth.Tests
                     machines++;
                     var room = l.Plan.RoomAt(p.Position + Vector3.up * 0.3f);
                     var column = Furnisher.RectAt(part, p.Position, p.RotationY);
-                    foreach (var lamp in LevelBuilder.LightSpots(l, room))
+                    foreach (var lamp in LevelGeometry.LightSpots(l, room))
                         Assert.IsFalse(column.Overlaps(Rect.MinMaxRect(lamp.x - VentPlan.LampHalf, lamp.y - VentPlan.LampHalf, lamp.x + VentPlan.LampHalf, lamp.y + VentPlan.LampHalf)),
                             $"seed {l.Seed}: the X-ray's column in room {room.Id} runs up into a lamp");
                 }

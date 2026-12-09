@@ -751,7 +751,7 @@ namespace Stealth.Level
             // place — the place shrinks to its footprint
             var need = Furnisher.FootprintOf(kind);
             // the place is tall (Furnisher.Tall): never where it would stand in front of a window (a low piece may have)
-            var windows = LevelBuilder.WindowSpots(l);
+            var windows = LevelGeometry.WindowSpots(l);
             bool AtWindow(Vector3 p)
             {
                 foreach (var (w, _) in windows)

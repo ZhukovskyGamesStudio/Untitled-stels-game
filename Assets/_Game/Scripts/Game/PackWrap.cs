@@ -110,7 +110,7 @@ namespace Stealth.Game
 
         /// <summary>
         /// Every thing of the stash on the pack, in the stash's order: on the face its middle falls on, turned as on the grid
-        /// (StashCart.Place's turn and mirror), lifted out of the face by <paramref name="lift"/> and by whatever it overlaps
+        /// (CartGrid.Place's turn and mirror), lifted out of the face by <paramref name="lift"/> and by whatever it overlaps
         /// that lies there already (<paramref name="thickness"/>: how thick a shape lies, metres).
         /// </summary>
         public static List<Placed> Lay(IReadOnlyList<InventoryEntry> items, int columns, int rows, Box b, System.Func<int, float> thickness, float lift = 0.004f)
@@ -123,8 +123,8 @@ namespace Stealth.Game
                 var spot = Where(e, size, columns, rows, b);
                 // its footprint on the face in the face's own fixed 2D axes (the back face's corners agree whichever way in)
                 var (ax, ay) = FaceAxes(spot.Face);
-                var spanAcross = spot.Across * (size.x * StashCart.Cell);
-                var spanDown = spot.Down * (size.y * StashCart.Cell);
+                var spanAcross = spot.Across * (size.x * CartGrid.Cell);
+                var spanDown = spot.Down * (size.y * CartGrid.Cell);
                 var c = new Vector2(Vector3.Dot(spot.Point, ax), Vector3.Dot(spot.Point, ay));
                 var half = new Vector2(Mathf.Abs(Vector3.Dot(spanAcross, ax)) + Mathf.Abs(Vector3.Dot(spanDown, ax)),
                                        Mathf.Abs(Vector3.Dot(spanAcross, ay)) + Mathf.Abs(Vector3.Dot(spanDown, ay))) * 0.5f * Snug;
@@ -135,7 +135,7 @@ namespace Stealth.Game
                 float thick = Mathf.Max(0.01f, thickness != null ? thickness(e.Shape) : 0.08f);
                 float floor = under - thick * Sink;               // (a third of it pressed into what is under it)
                 piles.Add((spot.Face, area, floor + thick));
-                var (_, turn, scale) = StashCart.Place(e);
+                var (_, turn, scale) = CartGrid.Place(e);
                 placed.Add(new Placed
                 {
                     Position = spot.Point + spot.Normal * (lift + floor),

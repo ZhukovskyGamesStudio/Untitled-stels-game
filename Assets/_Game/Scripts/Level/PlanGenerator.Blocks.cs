@@ -2074,7 +2074,7 @@ namespace Stealth.Level
             {
                 if (storage) Take(RoomType.Storage, 1, r => Size(r, 12f, 40f) + (Square(r) ? 0f : float.MinValue) - Facade(c, r) * 2f + (r.Piece == Piece.ClusterRoom ? 4f : 0f) + (float)rng.NextDouble());
                 // the morgue first (before the X-ray rooms take the big rooms): one door off a corridor, away from the stairs
-                // and the public (no windows: LevelBuilder.WindowCuts); a big room, 40–110 m² and the bigger the better up to
+                // and the public (no windows: LevelGeometry.WindowCuts); a big room, 40–110 m² and the bigger the better up to
                 // ~75 (two banks of fridges, a row of tables with a walk round each, counters: MorgueLayoutOf), 5 m across at
                 // least; where the floor has no such room, the biggest of 28–64 m² (the fridges and one table)
                 bool morgue = false;

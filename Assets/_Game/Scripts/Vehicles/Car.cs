@@ -9,12 +9,6 @@ using UnityEngine;
 
 namespace Stealth.Vehicles
 {
-    /// <summary>The car → network: things everyone must hear.</summary>
-    public interface ICarLink
-    {
-        void SendHorn();
-    }
-
     /// <summary>
     /// The team's pickup in the sewer (prefab Vehicles/Car, networked): four seats — the driver's, the passenger's and two
     /// in the open bed — an engine that eats anything (<see cref="CarHopper"/>: loot becomes fuel), a bed where things

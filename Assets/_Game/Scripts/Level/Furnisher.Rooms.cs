@@ -11,12 +11,12 @@ namespace Stealth.Level
         /// <summary>How far in front of a window (from the wall's axis) a tall piece still covers it.</summary>
         const float WindowDepth = 1.0f;
 
-        /// <summary>The strip of floor in front of every window of the house, per floor (<see cref="LevelBuilder.WindowCuts"/>).</summary>
+        /// <summary>The strip of floor in front of every window of the house, per floor (<see cref="LevelGeometry.WindowCuts"/>).</summary>
         RectGrid[] WindowStrips()
         {
             var grids = new RectGrid[m_P.Floors];
             for (int f = 0; f < grids.Length; f++) grids[f] = new RectGrid();
-            foreach (var (pos, yaw, _, _) in LevelBuilder.WindowCuts(m_L))
+            foreach (var (pos, yaw, _, _) in LevelGeometry.WindowCuts(m_L))
             {
                 var q = Quaternion.Euler(0f, yaw, 0f);
                 Vector3 inward = q * Vector3.forward, along = q * Vector3.right * (LevelMetrics.WindowWidth / 2f + 0.1f);

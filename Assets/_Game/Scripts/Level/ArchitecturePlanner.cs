@@ -130,7 +130,7 @@ namespace Stealth.Level
                 foreach (int k in used)
                 {
                     if (k == 0 && g.Floor == null) continue; // the style keeps the bare slab
-                    foreach (var cells in LevelBuilder.Rectangles(plan.NX, plan.NZ, (x, z) => kind[x, z] == k))
+                    foreach (var cells in LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => kind[x, z] == k))
                     {
                         float x0 = cells.xMin * HousePlan.Res, x1 = cells.xMax * HousePlan.Res, z0 = cells.yMin * HousePlan.Res, z1 = cells.yMax * HousePlan.Res;
                         list.Add(new DecorPiece
@@ -261,7 +261,7 @@ namespace Stealth.Level
             int nx = Mathf.RoundToInt(room.Bounds.width / HousePlan.Res) + 2 * margin, nz = Mathf.RoundToInt(room.Bounds.height / HousePlan.Res) + 2 * margin;
             bool Ours(int x, int z) => plan.KindAt(room.Floor, x0 + x, z0 + z) is CellKind.Room or CellKind.Pocket && plan.IdAt(room.Floor, x0 + x, z0 + z) == room.Id;
             var list = new List<Rect>();
-            foreach (var r in LevelBuilder.Rectangles(nx, nz, Ours))
+            foreach (var r in LevelGeometry.Rectangles(nx, nz, Ours))
                 list.Add(new Rect((x0 + r.x) * HousePlan.Res, (z0 + r.y) * HousePlan.Res, r.width * HousePlan.Res, r.height * HousePlan.Res));
             return list;
         }
@@ -1005,7 +1005,7 @@ namespace Stealth.Level
             foreach (var room in l.Rooms)
             {
                 if (CeilingLookOf(room, g, l) >= 0) continue; // a ceiling of its own: nothing hangs under it
-                var lamps = LevelBuilder.LightSpots(l, room);
+                var lamps = LevelGeometry.LightSpots(l, room);
                 lamps.AddRange(GratesOf(l, room)); // and of the duct grates (a tray over a grate shut the way up)
                 // a beam along z at x (or along x at z) keeps clear of the lamps it passes; shifted aside or left out
                 float? Dodge(float at, bool alongZ, Rect r)
@@ -1078,7 +1078,7 @@ namespace Stealth.Level
                         if (s.Floor == f && PlanGenerator.StairArea(s, 0.3f).Contains(p)) return false;
                 return true;
             }
-            foreach (var r in LevelBuilder.Rectangles(nx, nz, Solid))
+            foreach (var r in LevelGeometry.Rectangles(nx, nz, Solid))
             {
                 var rect = new Rect((x0 + r.x) * HousePlan.Res, (z0 + r.y) * HousePlan.Res, r.width * HousePlan.Res, r.height * HousePlan.Res);
                 if (rect.width >= 3f && rect.height >= 3f) list.Add(rect);
@@ -1114,7 +1114,7 @@ namespace Stealth.Level
             // under the roof: the top floor's rooms, pockets and atrium tops
             var plan = l.Plan;
             int top = l.Floors - 1;
-            foreach (var r in LevelBuilder.Rectangles(plan.NX, plan.NZ, (x, z) => plan.KindAt(top, x, z) != CellKind.Outside))
+            foreach (var r in LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => plan.KindAt(top, x, z) != CellKind.Outside))
                 Holed(new Vector2(r.xMin, r.yMin) * HousePlan.Res, new Vector2(r.xMax, r.yMax) * HousePlan.Res, LevelLayout.FloorY(top) + LevelMetrics.WallHeight, top);
         }
 

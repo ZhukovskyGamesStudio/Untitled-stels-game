@@ -343,7 +343,7 @@ namespace Stealth.UI
     public static class HintRules
     {
         static KeyBinding K(GameAction a) => Controls.Get(a);
-        static readonly KeyBinding Lmb = KeyBinding.MouseButton(0), Rmb = KeyBinding.MouseButton(1), Wheel = new(KeyCapView.WheelCode);
+        static readonly KeyBinding Lmb = KeyBinding.MouseButton(0), Rmb = KeyBinding.MouseButton(1), Wheel = new(KeyBinding.WheelCode);
 
         public static List<Hint> Collect(in PromptContext c, List<Hint> into)
         {

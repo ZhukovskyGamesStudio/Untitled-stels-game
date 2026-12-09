@@ -101,7 +101,7 @@ namespace Stealth.Level
         /// <summary>
         /// The part of a piece that reaches the ceiling, in its own frame (x right, y forward; our models are mirrored in X
         /// at import): the X-ray's tube column with its ceiling rail, beside the table. The room's lamps hang clear of it
-        /// (<see cref="LevelBuilder.LightSpots"/>: the column ran up into one).
+        /// (<see cref="LevelGeometry.LightSpots"/>: the column ran up into one).
         /// </summary>
         public static readonly Dictionary<PropKind, Rect> ToCeiling = new()
         {

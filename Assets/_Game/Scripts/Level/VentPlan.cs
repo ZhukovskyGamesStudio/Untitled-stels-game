@@ -313,10 +313,10 @@ namespace Stealth.Level
                 for (int z = 0; z < nz; z++)
                     allowed[x, z] = Allowed(l, f, new Vector2Int(x, z));
 
-            // the ceiling lamps of this storey: a grate never cuts into one (lamps hang where LevelBuilder.LightSpots says)
+            // the ceiling lamps of this storey: a grate never cuts into one (lamps hang where LevelGeometry.LightSpots says)
             var lamps = new List<Vector2>();
             foreach (var r in plan.Rooms)
-                if (r.Floor + r.Levels - 1 == f) lamps.AddRange(LevelBuilder.LightSpots(l, r));
+                if (r.Floor + r.Levels - 1 == f) lamps.AddRange(LevelGeometry.LightSpots(l, r));
             bool Lit(Vector2Int c) => ClashesLamp(c, lamps);
 
             // what a step into each duct cell costs (cheaper over corridors), once for the floor (Distances)
@@ -379,7 +379,7 @@ namespace Stealth.Level
                             if (pass == 0 ? !Inside(plan, f, r.Id, c) : !Own(plan, f, r.Id, c)) continue;
                             var m = new Vector2((x + 0.5f) * Res, (z + 0.5f) * Res);
                             float d = (m - centre).sqrMagnitude + (float)rng.NextDouble() * 0.5f;
-                            if (Lit(c)) // clear of the lamps (a narrow room may have no such cell: then the lamp moves aside, LevelBuilder.LightSpots)
+                            if (Lit(c)) // clear of the lamps (a narrow room may have no such cell: then the lamp moves aside, LevelGeometry.LightSpots)
                             {
                                 if (pass == 0) continue;
                                 d += 1000f - 100f * LampDistance(c, lamps); // as far from the lamp as it gets: room for the lamp to move aside

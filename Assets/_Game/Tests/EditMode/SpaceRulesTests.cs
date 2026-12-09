@@ -25,7 +25,7 @@ namespace Stealth.Tests
         {
             foreach (var l in TestHouses.Sample)
             {
-                var windows = LevelBuilder.WindowCuts(l);
+                var windows = LevelGeometry.WindowCuts(l);
                 Assert.IsNotEmpty(windows);
                 foreach (var (pos, yaw, _, _) in windows)
                 {
@@ -55,7 +55,7 @@ namespace Stealth.Tests
         public void NoStaircaseStandsBeforeAWindow()
         {
             foreach (var l in TestHouses.Sample)
-                foreach (var (pos, yaw, _, _) in LevelBuilder.WindowCuts(l))
+                foreach (var (pos, yaw, _, _) in LevelGeometry.WindowCuts(l))
                 {
                     var q = Quaternion.Euler(0f, yaw, 0f);
                     int floor = LevelLayout.FloorOf(pos.y - LevelMetrics.WindowCenterY + 0.3f);
@@ -68,7 +68,7 @@ namespace Stealth.Tests
         public void RestroomsVaultsAndChangingRoomsHaveNoWindows()
         {
             foreach (var l in TestHouses.Sample)
-                foreach (var (pos, yaw, _, _) in LevelBuilder.WindowCuts(l))
+                foreach (var (pos, yaw, _, _) in LevelGeometry.WindowCuts(l))
                 {
                     var inside = pos + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * 0.4f;
                     inside.y = LevelLayout.FloorY(LevelLayout.FloorOf(pos.y - LevelMetrics.WindowCenterY + 0.3f)) + 0.3f;

@@ -112,177 +112,6 @@ namespace Stealth.Level
     }
 
     /// <summary>
-    /// The soft warm light of a house (Data/Config/Level → Building → Mood): its lamps' colours pulled to a warm tint and
-    /// dimmed a little, the style's ambient (the picture's fill light) warmed and lifted so shadows are less harsh.
-    /// </summary>
-    [System.Serializable]
-    public class LightMood
-    {
-        [Tooltip("The warm tint the lamps' colours are multiplied towards (an incandescent bulb).")]
-        public Color Tint = new(1f, 0.82f, 0.62f);
-        [Tooltip("How far the lamps go to the tint: 0 keeps their own colours, 1 multiplies by the tint in full.")]
-        [Range(0f, 1f)] public float Warmth = 0.6f;
-        [Tooltip("The lamps' brightness, share of their own: under 1 is softer. Robots see by it too.")]
-        [Range(0.4f, 1.2f)] public float Brightness = 0.88f;
-        [Tooltip("The tint of the ambient light (the picture only: robots do not see by it).")]
-        public Color AmbientTint = new(1f, 0.86f, 0.7f);
-        [Tooltip("How far the ambient goes to its tint.")]
-        [Range(0f, 1f)] public float AmbientWarmth = 0.7f;
-        [Tooltip("The ambient's strength, share of the style's own: over 1 fills the shadows (softer contrast).")]
-        [Range(0.5f, 2f)] public float AmbientFill = 1.25f;
-
-        /// <summary>A lamp's colour in this mood (pure): its own, multiplied towards the tint.</summary>
-        public Color Lamp(Color own) => Mul(own, Color.Lerp(Color.white, Tint, Warmth));
-
-        /// <summary>The ambient in this mood (pure): the style's own, warmed and lifted.</summary>
-        public Color Ambient(Color own) => Mul(own, Color.Lerp(Color.white, AmbientTint, AmbientWarmth)) * AmbientFill;
-
-        static Color Mul(Color a, Color b) => new(a.r * b.r, a.g * b.g, a.b * b.b, a.a);
-    }
-
-    /// <summary>Light of a room by its type (pure, unit tested).</summary>
-    public static class RoomLighting
-    {
-        /// <summary>Ceiling panels sit this far either side of the room centre (along x).</summary>
-        public const float LampOffset = 2.5f;
-
-        /// <summary>
-        /// The lamps of a room <paramref name="levels"/> storeys high (an atrium: the floors above are its void, its only floor
-        /// is the bottom one) hang under its top ceiling: they reach that much further, and burn that much brighter, to give
-        /// its floor what a one-storey room's lamps
-        /// give theirs, by the falloff the lamps are drawn with (pure) — 2 to 6 m aside; under a high lamp the floor is evener, and
-        /// every lamp of an atrium reaches all of it. One storey: (0, 1). <paramref name="range"/>: the lamp's own.
-        /// </summary>
-        public static (float extraRange, float boost) TallRoom(int levels, float range)
-        {
-            if (levels <= 1) return (0f, 1f);
-            float extra = (levels - 1) * LevelMetrics.FloorHeight;
-            float h0 = LevelMetrics.WallHeight, h = h0 + extra, low = 0f, tall = 0f;
-            for (float side = 2f; side <= 6f; side += 2f) // (not the hot spot right under a low lamp: the floor around it)
-            {
-                low += LightMath.Attenuation(Mathf.Sqrt(h0 * h0 + side * side), range);
-                tall += LightMath.Attenuation(Mathf.Sqrt(h * h + side * side), range + extra);
-            }
-            return (extra, tall > 0f ? Mathf.Clamp(low / tall, 1f, MaxTallBoost) : 1f);
-        }
-
-        /// <summary>
-        /// The floor a ceiling lamp serves in a room (m²): one per 70 m², but a workshop's hall hangs a row of lamps over its
-        /// bays, each a narrower cone (<see cref="TallCone"/>) — pools on the floor and dark between them, not the whole hall
-        /// washed evenly by two far lamps (play of P48c, 2026-12-06).
-        /// </summary>
-        public static float LampArea(PlanRoom r) => r.Type == RoomType.Workshop && r.Levels > 1 ? ShopLampArea : 70f;
-
-        public const float ShopLampArea = 50f;
-
-        /// <summary>The cone (full angle, degrees) of a tall room's lamps: an atrium's reach all its floor; a workshop's hall's light their bays.</summary>
-        public static float TallCone(PlanRoom r) => r.Type == RoomType.Workshop ? 90f : RoomLight.TallCone;
-
-        /// <summary>
-        /// The room whose light a room burns: a gallery over a workshop's hall is part of the hall and burns its cold tubes
-        /// (play of P48c: its warm office lamp beside the hall's read as another kind of lamp).
-        /// </summary>
-        public static RoomType LitAs(HousePlan plan, PlanRoom r)
-        {
-            int by = LitBy(plan, r);
-            return by != r.Id ? plan.Rooms[by].Type : r.Type; // (another room only with a plan)
-        }
-
-        /// <summary>
-        /// The id of the room whose light <paramref name="r"/> burns (<see cref="LitAs"/>): the workshop's hall behind a gallery's
-        /// railing, else the room itself. The gallery takes the hall's danger zone too (<see cref="DangerZones"/>): lit like the hall
-        /// but zoned apart, its lamps read as another kind of lamp.
-        /// </summary>
-        public static int LitBy(HousePlan plan, PlanRoom r)
-        {
-            if (plan == null || r.Type == RoomType.Workshop) return r.Id;
-            foreach (var w in plan.Walls)
-            {
-                if (!w.Railing || (w.RoomA != r.Id && w.RoomB != r.Id)) continue;
-                // (the void's side of a railing has no room: its cells hold the tall room's id)
-                var mid = w.At(w.Length / 2f);
-                var across = new Vector2(-w.Dir.y, w.Dir.x) * (HousePlan.Res / 2f);
-                foreach (var p in new[] { mid + across, mid - across })
-                {
-                    int x = Mathf.FloorToInt(p.x / HousePlan.Res), z = Mathf.FloorToInt(p.y / HousePlan.Res);
-                    if (plan.KindAt(w.Floor, x, z) != CellKind.Void) continue;
-                    int id = plan.IdAt(w.Floor, x, z);
-                    if (id >= 0 && id < plan.Rooms.Count && plan.Rooms[id].Type == RoomType.Workshop) return id;
-                }
-            }
-            return r.Id;
-        }
-
-        /// <summary>The most a tall room's lamp is brightened (<see cref="TallRoom"/>).</summary>
-        public const float MaxTallBoost = 4f; // (more lit the galleries open to the void too brightly — robots read that light; an atrium's lamps also add up on its floor)
-
-        /// <summary>The soft warm light of this house, or null: the hospital and the abandoned station keep theirs (<see cref="HouseRules.WarmLight"/>).</summary>
-        public static LightMood MoodOf(LevelLayout l) => l != null && l.Mood != null && HouseRules.Of(l).WarmLight ? l.Mood : null;
-
-        /// <summary>A room's light in a house's mood (pure): <see cref="For(RoomType, bool, float)"/>, then warmer and softer.</summary>
-        public static (Color color, float intensity) For(RoomType room, bool dark, float dimShare, LightMood mood)
-        {
-            var (color, intensity) = For(room, dark, dimShare);
-            return mood == null ? (color, intensity) : (mood.Lamp(color), intensity * mood.Brightness);
-        }
-
-        /// <summary>The cold white of the robots' work lamps, the workshop's (luminance kept).</summary>
-        public static readonly Color WorkLight = new(0.82f, 0.92f, 1f);
-        /// <summary>The core's tint: the machines' own cold teal glow (luminance kept).</summary>
-        public static readonly Color CoreLight = new(0.62f, 0.95f, 1f);
-        /// <summary>The core's lamps burn this much of their own: darker, its machines glow.</summary>
-        public const float CoreDim = 0.8f;
-
-        /// <summary>
-        /// A room's light by its zone (pure, Docs/HouseZones.md): the living rooms keep the people's lamps; the workshop's
-        /// go cold white; the core's go teal and dimmer; a dead room's are out for good (the switch brings nothing back).
-        /// The colour's luminance is kept — robots see by it (<see cref="LightSource.Brightness"/>).
-        /// </summary>
-        public static (Color color, float intensity) ByZone(DangerZone zone, Color color, float intensity) => zone switch
-        {
-            DangerZone.Yellow => (Keep(color, Color.Lerp(color, WorkLight, 0.6f)), intensity),
-            DangerZone.Red => (Keep(color, Color.Lerp(color, CoreLight, 0.65f)), intensity * CoreDim),
-            DangerZone.Dead => (color, 0f),
-            _ => (color, intensity),
-        };
-
-        /// <summary><paramref name="to"/> scaled to the luminance of <paramref name="from"/>.</summary>
-        static Color Keep(Color from, Color to)
-        {
-            float lf = Luma(from), lt = Luma(to);
-            return lt > 1e-4f ? new Color(to.r * lf / lt, to.g * lf / lt, to.b * lf / lt, from.a) : to;
-        }
-
-        static float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
-
-        public static (Color color, float intensity) For(RoomType room, bool dark, float dimShare = 0f)
-        {
-            if (dark && dimShare <= 0f) return (new Color(1f, 0.95f, 0.85f), 0f); // switched off: exit signs, lamps and the moon only
-            if (dark) return (new Color(1f, 0.88f, 0.72f), LightMath.RoomIntensity * dimShare); // a dim lamp: a weak warm glow
-            return room switch
-            {
-                RoomType.Server => (new Color(0.55f, 0.75f, 1f), LightMath.RoomIntensity * 0.6f),
-                RoomType.Storage => (new Color(1f, 0.92f, 0.8f), LightMath.RoomIntensity * 0.75f),
-                RoomType.Lobby => (new Color(0.92f, 1f, 0.95f), LightMath.RoomIntensity * 1.15f),
-                // the shop: the hall under cold daylight tubes, the paint booth flooded white (colours must be judged true)
-                RoomType.Workshop => (new Color(0.9f, 0.96f, 1f), LightMath.RoomIntensity * 1.1f),
-                RoomType.PaintBooth => (new Color(0.95f, 0.98f, 1f), LightMath.RoomIntensity * 1.3f),
-                RoomType.Utility => (new Color(1f, 0.9f, 0.75f), LightMath.RoomIntensity * 0.7f), // a bare bulb over the pipes
-                // the hospital: theatres flooded cold white, imaging dimmed for the screens, wards warm
-                RoomType.Operating => (new Color(0.92f, 0.97f, 1f), LightMath.RoomIntensity * 1.35f),
-                RoomType.Imaging => (new Color(0.85f, 0.9f, 1f), LightMath.RoomIntensity * 0.7f),
-                RoomType.Morgue => (new Color(0.8f, 0.9f, 1f), LightMath.RoomIntensity * 0.8f), // cold tubes over steel
-                RoomType.Ward => (new Color(1f, 0.93f, 0.84f), LightMath.RoomIntensity * 0.9f),
-                // the flats: warm ceiling lamps, a cooler bathroom, a dim hallway
-                RoomType.Living or RoomType.Bedroom => (new Color(1f, 0.86f, 0.68f), LightMath.RoomIntensity * 0.85f),
-                RoomType.FlatHall => (new Color(1f, 0.88f, 0.72f), LightMath.RoomIntensity * 0.7f),
-                RoomType.Bathroom => (new Color(0.95f, 0.97f, 1f), LightMath.RoomIntensity * 0.9f),
-                _ => (new Color(1f, 0.95f, 0.86f), LightMath.RoomIntensity),
-            };
-        }
-    }
-
-    /// <summary>
     /// Turns a <see cref="LevelLayout"/> into scene objects. Everything is instantiated from the prefabs of
     /// <see cref="LevelArt"/>: structure blocks are unit cubes scaled (and turned) to size, pieces (stairs, doors, vents,
     /// lights, lamps) and furniture are placed as they are. Walls follow the plan (<see cref="HousePlan.Walls"/>):
@@ -409,7 +238,7 @@ namespace Stealth.Level
 
             FrameBudget.Step = "house: window cuts";
             m_WindowCuts.Clear();
-            foreach (var cut in WindowCuts(l))
+            foreach (var cut in LevelGeometry.WindowCuts(l))
             {
                 if (!m_WindowCuts.TryGetValue(cut.wall, out var at)) m_WindowCuts[cut.wall] = at = new List<float>();
                 at.Add(cut.at);
@@ -530,7 +359,7 @@ namespace Stealth.Level
             var dressing = Stealth.Configs.Tuning.LevelOf(l.Kind).Loot.Dressing ?? new Items.DressingSettings();
             m_FillerChance = dressing.FillerChance;
             m_Dressed = Items.PropDressing.Dressed(Items.PropDressing.Plan(l, Items.PropDressing.Stream(l), dressing,
-                kind => m_Art.Prop(kind) is { } prefab ? prefab.GetComponent<Items.PropSpots>() : null));
+                kind => m_Art.Prop(kind) is { } prefab ? prefab.GetComponent<Items.PropSpots>()?.Set : null));
 
             for (int i = 0; i < l.Props.Count; i++)
             {
@@ -737,7 +566,7 @@ namespace Stealth.Level
             // the ducts of the void under this floor run through it: a deck on top, a ceiling board under (a grate's hole in it)
             var net = f >= 1 && f - 1 < m_Layout.Vents.Count ? m_Layout.Vents[f - 1] : null;
             bool Duct(int x, int z) => net != null && net.Cells.Contains(new Vector2Int(x / 2, z / 2));
-            foreach (var r in Rectangles(plan.NX, plan.NZ, (x, z) => Solid(x, z) && !Duct(x, z)))
+            foreach (var r in LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => Solid(x, z) && !Duct(x, z)))
                 SlabPiece(f == 0 ? "Floor" : "Slab", m_Art.FloorSlab, r, y, thick, f, true);
             if (net != null) DuctPieces(m_Art.FloorSlab, net, (x, z) => Solid(x, z) && Duct(x, z), f, LevelLayout.FloorY(f));
         }
@@ -756,11 +585,11 @@ namespace Stealth.Level
         void DuctPieces(GameObject prefab, VentNet net, System.Func<int, int, bool> cell, int floor, float top)
         {
             var plan = m_Plan;
-            foreach (var r in Rectangles(plan.NX, plan.NZ, cell))
+            foreach (var r in LevelGeometry.Rectangles(plan.NX, plan.NZ, cell))
                 SlabPiece("Deck", prefab, r, top - LevelMetrics.DeckThickness / 2f, LevelMetrics.DeckThickness, floor, floor < m_Layout.Floors);
             float ceiling = top - LevelMetrics.SlabThickness;
             bool Board(int x, int z) => cell(x, z) && !net.IsGrate(new Vector2Int(x / 2, z / 2));
-            foreach (var r in Rectangles(plan.NX, plan.NZ, Board))
+            foreach (var r in LevelGeometry.Rectangles(plan.NX, plan.NZ, Board))
                 SlabPiece("CeilingBoard", m_Art.FloorSlab, r, ceiling + LevelMetrics.CeilingBoard / 2f, LevelMetrics.CeilingBoard, floor, false);
             foreach (var g in net.Grates)
                 Shell.CeilingHoles.Add(new CeilingHole { Floor = floor - 1, Area = new Rect(g.Cell.x * VentPlan.Res, g.Cell.y * VentPlan.Res, VentPlan.Res, VentPlan.Res) });
@@ -885,7 +714,7 @@ namespace Stealth.Level
             var net = top < m_Layout.Vents.Count ? m_Layout.Vents[top] : null;
             bool In(int x, int z) => x >= 0 && z >= 0 && x < m_Plan.NX && z < m_Plan.NZ && m_Plan.KindAt(top, x, z) != CellKind.Outside;
             bool Duct(int x, int z) => net != null && net.Cells.Contains(new Vector2Int(x / 2, z / 2));
-            foreach (var r in Rectangles(m_Plan.NX, m_Plan.NZ, (x, z) => In(x, z) && !Duct(x, z)))
+            foreach (var r in LevelGeometry.Rectangles(m_Plan.NX, m_Plan.NZ, (x, z) => In(x, z) && !Duct(x, z)))
             {
                 // the eaves: 0.2 m over the facade, only on the sides where the building ends
                 bool Edge(int x0c, int x1c, int z0c, int z1c)
@@ -901,37 +730,11 @@ namespace Stealth.Level
             if (net != null) DuctPieces(m_Art.Roof, net, (x, z) => In(x, z) && Duct(x, z), m_Layout.Floors, LevelLayout.FloorY(top + 1));
         }
 
-        /// <summary>Cells where <paramref name="solid"/> holds, merged into rectangles (widest run, then as tall as it stays).</summary>
-        public static List<RectInt> Rectangles(int nx, int nz, System.Func<int, int, bool> solid)
-        {
-            var used = new bool[nx, nz];
-            var list = new List<RectInt>();
-            for (int z = 0; z < nz; z++)
-                for (int x = 0; x < nx; x++)
-                {
-                    if (used[x, z] || !solid(x, z)) continue;
-                    int w = 0;
-                    while (x + w < nx && !used[x + w, z] && solid(x + w, z)) w++;
-                    int h = 1;
-                    while (z + h < nz)
-                    {
-                        bool row = true;
-                        for (int i = 0; i < w && row; i++) row = !used[x + i, z + h] && solid(x + i, z + h);
-                        if (!row) break;
-                        h++;
-                    }
-                    for (int i = 0; i < w; i++)
-                        for (int j = 0; j < h; j++) used[x + i, z + j] = true;
-                    list.Add(new RectInt(x, z, w, h));
-                }
-            return list;
-        }
-
         // ------------------------------------------------------------------ walls
 
         /// <summary>Posts of the floor being built: by their place rounded to a centimetre (shared ends meet there), the exact place and the height.</summary>
         readonly Dictionary<Vector3, (Vector3 at, float height)> m_Posts = new();
-        /// <summary>Where windows cut the outer walls: wall index → positions along it (<see cref="WindowCuts"/>).</summary>
+        /// <summary>Where windows cut the outer walls: wall index → positions along it (<see cref="LevelGeometry.WindowCuts"/>).</summary>
         readonly Dictionary<int, List<float>> m_WindowCuts = new();
         /// <summary>Walls of the floor by their end points (cm keys): to find bent walls whose pieces meet at a shallow angle.</summary>
         readonly Dictionary<Vector3, List<int>> m_Ends = new();
@@ -1083,7 +886,7 @@ namespace Stealth.Level
             const float t = LevelMetrics.WallThickness;
             float len = w.Length;
             if (height < LevelMetrics.FloorHeight)
-                foreach (var (u0, u1) in StairBands(w, m_Layout.Stairs))
+                foreach (var (u0, u1) in LevelGeometry.StairBands(w, m_Layout.Stairs))
                 {
                     // over the stairwell no slab fills the band up to the next floor: the wall does
                     WallPiece(m_Art.WallBlock, a3 + d3 * u0, a3 + d3 * u1, LevelMetrics.WallHeight, LevelMetrics.FloorHeight);
@@ -1429,33 +1232,6 @@ namespace Stealth.Level
         readonly List<(float from, float to)> m_InnerSpans = new(); // (where along the wall each side is seen: all of it, or OpenPast's stretch)
         PlanWall m_InnerWall;
 
-        /// <summary>
-        /// Where a wall runs along the hole in the slab above it that the stairs leaving its floor climb through: spans
-        /// along the wall (metres from A). Elsewhere the slab fills the band between the wall's top and the next floor; over
-        /// the hole nothing did, and by an outer wall a strip of sky showed between the floors.
-        /// </summary>
-        public static List<(float from, float to)> StairBands(PlanWall w, IReadOnlyList<Stair> stairs)
-        {
-            var spans = new List<(float, float)>();
-            const float step = 0.1f, reach = LevelMetrics.WallThickness / 2f + 0.15f;
-            if (w.Railing) return spans;
-            foreach (var s in stairs)
-            {
-                if (s.Floor != w.Floor) continue;
-                var hole = PlanGenerator.StairArea(s, reach);
-                float from = -1f, to = -1f;
-                for (float u = 0f; u <= w.Length + step - 0.001f; u += step)
-                {
-                    float at = Mathf.Min(u, w.Length);
-                    if (!hole.Contains(w.At(at))) continue;
-                    if (from < 0f) from = at;
-                    to = at;
-                }
-                if (from >= 0f && to - from > 0.05f) spans.Add((Mathf.Max(0f, from - step), Mathf.Min(w.Length, to + step)));
-            }
-            return spans;
-        }
-
         /// <summary>A wall block exactly from <paramref name="a"/> to <paramref name="b"/> (no overlap with neighbours), any direction.</summary>
         void WallPiece(GameObject prefab, Vector3 a, Vector3 b, float y0, float y1)
         {
@@ -1521,7 +1297,7 @@ namespace Stealth.Level
             float ceiling = LevelLayout.FloorY(r.Floor + r.Levels - 1) + LevelMetrics.WallHeight;
             var (extraRange, boost) = RoomLighting.TallRoom(r.Levels, LampRange); // an atrium: its floor lies storeys below the lamps
             int k = 0;
-            foreach (var p in LightSpots(m_Layout, r))
+            foreach (var p in LevelGeometry.LightSpots(m_Layout, r))
             {
                 var go = Place(m_Art.RoomLight, $"Light_{r.Id}_{k}", new Vector3(p.x, ceiling, p.y), Quaternion.identity);
                 var lamp = go.GetComponent<RoomLight>();
@@ -1530,69 +1306,6 @@ namespace Stealth.Level
                 if (boost > 1f) lamp.Tall(extraRange, boost, RoomLighting.TallCone(r), RoomLighting.LampArea(r) / 70f);
                 k++;
             }
-        }
-
-        /// <summary>Where the ceiling lights of a room hang (pure): a grid of spots on its floor, at least one.</summary>
-        public static List<Vector2> LightSpots(LevelLayout l, PlanRoom r)
-        {
-            var list = new List<Vector2>();
-            int n = Mathf.Max(1, Mathf.RoundToInt(r.Area / RoomLighting.LampArea(r)));
-            var b = r.Bounds;
-            int cols = Mathf.Max(1, Mathf.RoundToInt(Mathf.Sqrt(n * b.width / Mathf.Max(1f, b.height))));
-            int rows = Mathf.Max(1, Mathf.CeilToInt(n / (float)cols));
-            for (int i = 0; i < cols; i++)
-                for (int j = 0; j < rows; j++)
-                {
-                    var p = new Vector2(b.xMin + b.width * (i + 0.5f) / cols, b.yMin + b.height * (j + 0.5f) / rows);
-                    var p3 = new Vector3(p.x, LevelLayout.FloorY(r.Floor), p.y);
-                    if (l.Plan.RoomAt(p3) != r) continue;
-                    bool hole = false;
-                    for (int f = r.Floor; f < r.Floor + r.Levels; f++) hole |= l.NearStair(f, p3, 0.8f);
-                    if (!hole) list.Add(p);
-                }
-            if (list.Count == 0) list.Add(new Vector2(r.Center.x, r.Center.z));
-            // a duct grate that found no cell clear of the lamps (a narrow room): the lamp moves aside along the room
-            var grates = new List<Vector2Int>();
-            foreach (var net in l.Vents)
-                if (net.Floor == r.Floor + r.Levels - 1)
-                    foreach (var g in net.Grates)
-                        if (g.Room == r.Id) grates.Add(g.Cell);
-            // and what stands up to the ceiling in the room (the X-ray's column, Furnisher.ToCeiling): the lamp hangs beside it
-            var columns = new List<Rect>();
-            foreach (var prop in l.Props)
-                if (Furnisher.ToCeiling.TryGetValue(prop.Kind, out var part) && LevelLayout.FloorOf(prop.Position.y + 0.1f) == r.Floor + r.Levels - 1
-                    && l.Plan.RoomAt(prop.Position + Vector3.up * 0.3f) == r)
-                    columns.Add(Furnisher.RectAt(part, prop.Position, prop.RotationY));
-            for (int i = 0; i < list.Count && (grates.Count > 0 || columns.Count > 0); i++)
-            {
-                bool Clear(Vector2 p)
-                {
-                    foreach (var c in grates) if (VentPlan.ClashesLamp(c, new List<Vector2> { p })) return false;
-                    const float half = VentPlan.LampHalf + 0.08f;
-                    foreach (var c in columns) if (c.Overlaps(Rect.MinMaxRect(p.x - half, p.y - half, p.x + half, p.y + half))) return false;
-                    return true;
-                }
-                if (Clear(list[i])) continue;
-                for (int s = 1; s <= 12; s++)
-                {
-                    float step = (s + 1) / 2 * 0.25f * (s % 2 == 0 ? -1f : 1f);
-                    bool moved = false;
-                    foreach (var dir in new[] { Vector2.right, Vector2.up, new Vector2(1f, 1f), new Vector2(1f, -1f) })
-                    {
-                        var p = list[i] + dir * step;
-                        var p3 = new Vector3(p.x, LevelLayout.FloorY(r.Floor), p.y);
-                        bool inside = l.Plan.RoomAt(p3) == r;
-                        foreach (var (cx, cz) in new[] { (1f, 1f), (1f, -1f), (-1f, 1f), (-1f, -1f) })
-                            inside &= l.Plan.RoomAt(p3 + new Vector3(cx * VentPlan.LampHalf, 0f, cz * VentPlan.LampHalf)) == r;
-                        if (!Clear(p) || !inside) continue;
-                        list[i] = p;
-                        moved = true;
-                        break;
-                    }
-                    if (moved) break;
-                }
-            }
-            return list;
         }
 
         void BuildStair(Stair s)
@@ -1700,7 +1413,7 @@ namespace Stealth.Level
             int front = CityPlan.SideNearest(house, new Vector2(lobby.x, lobby.z));
             var city = CityPlan.Make(house, front, m_Layout.Floors, m_Layout.Seed);
             // the house's own corners (an L, a courtyard): pavement too
-            foreach (var r in Rectangles(m_Plan.NX, m_Plan.NZ, (x, z) => m_Plan.KindAt(0, x, z) == CellKind.Outside))
+            foreach (var r in LevelGeometry.Rectangles(m_Plan.NX, m_Plan.NZ, (x, z) => m_Plan.KindAt(0, x, z) == CellKind.Outside))
             {
                 var box = new CityBox(new Vector3(r.xMin * HousePlan.Res, -0.3f, r.yMin * HousePlan.Res), new Vector3(r.xMax * HousePlan.Res, CityPlan.WalkTop, r.yMax * HousePlan.Res),
                     CitySlot.Sidewalk, CitySlot.Sidewalk);
@@ -1791,97 +1504,11 @@ namespace Stealth.Level
         /// </summary>
         void BuildFacade()
         {
-            foreach (var (p, yaw) in WindowSpots(m_Layout))
+            foreach (var (p, yaw) in LevelGeometry.WindowSpots(m_Layout))
             {
                 Place(m_Art.Window, "Window", p, Quaternion.Euler(0f, yaw, 0f));
                 Shell.Windows.Add((p, yaw));
             }
-        }
-
-        /// <summary>
-        /// Windows along the straight outer walls (pure): every ~5 m where a window fits clear of the wall's ends and its
-        /// openings; the yaw turns the window's interior side (local +Z) into the building.
-        /// </summary>
-        public static List<(Vector3 pos, float yaw)> WindowSpots(LevelLayout l)
-        {
-            var list = new List<(Vector3, float)>();
-            foreach (var c in WindowCuts(l)) list.Add((c.pos, c.yaw));
-            return list;
-        }
-
-        /// <summary>The windows as cuts in the walls (pure): where (centre, yaw) and in which wall, how far along it.</summary>
-        public static List<(Vector3 pos, float yaw, int wall, float at)> WindowCuts(LevelLayout l)
-        {
-            var list = new List<(Vector3, float, int, float)>();
-            var roomOf = new List<int>(); // the room each window lights (a kitchen keeps one when windows are few)
-            var plan = l.Plan;
-            const float spacing = 5f, clear = LevelMetrics.WindowWidth / 2f + 0.9f;
-            for (int i = 0; i < plan.Walls.Count; i++)
-            {
-                var w = plan.Walls[i];
-                if (!w.Exterior || w.Shaped || w.Railing || w.Length < LevelMetrics.WindowWidth + 1.8f) continue;
-                var d = w.Dir;
-                var n = new Vector2(-d.y, d.x);
-                var mid = w.At(w.Length / 2f);
-                var c = HousePlan.CellOf(mid + n * (HousePlan.Res * 0.5f));
-                var k = plan.KindAt(w.Floor, c.x, c.y);
-                if (k != CellKind.Room && k != CellKind.Void) n = -n;
-                int count = Mathf.Max(1, Mathf.FloorToInt((w.Length - 1.8f) / spacing));
-                var openings = plan.OpeningsOf(i);
-                for (int j = 0; j < count; j++)
-                {
-                    float at = w.Length * (j + 0.5f) / count;
-                    bool free = at > clear && at < w.Length - clear;
-                    foreach (var o in openings) if (Mathf.Abs(o.At - at) < o.Width / 2f + clear) free = false;
-                    if (!free) continue;
-                    var p = w.At(at);
-                    // a window opens into a room (or an atrium), never into a pocket behind a slanted or round wall
-                    var inside = HousePlan.CellOf(p + n * (HousePlan.Res * 0.5f));
-                    var ik = plan.KindAt(w.Floor, inside.x, inside.y);
-                    if (ik != CellKind.Room && ik != CellKind.Void) continue;
-                    // never behind a staircase (its flights and balusters stood across the glass)
-                    bool stair = false;
-                    foreach (float u in new[] { -LevelMetrics.WindowWidth / 2f, 0f, LevelMetrics.WindowWidth / 2f })
-                    {
-                        var q = p + d * u + n * 0.3f;
-                        stair |= l.NearStair(w.Floor, new Vector3(q.x, 0f, q.y), 0.2f);
-                    }
-                    if (stair) continue;
-                    // nobody looks into a restroom, a changing room or the vault from the street; a storeroom has none either: its
-                    // racks stand along every wall (a storeroom alone in its block had windows on three walls and no rack — play of 2026-12-06)
-                    if (ik == CellKind.Room)
-                    {
-                        int id = plan.IdAt(w.Floor, inside.x, inside.y);
-                        if (id == l.VaultRoom || (id >= 0 && id < plan.Rooms.Count && plan.Rooms[id].Type is RoomType.Restroom or RoomType.LockerRoom or RoomType.Storage or RoomType.PaintBooth or RoomType.Workshop or RoomType.Utility or RoomType.Operating or RoomType.Imaging or RoomType.Morgue or RoomType.Bathroom or RoomType.FlatHall)) continue; // the hall's street wall is its doors; theatres, X-ray rooms and the morgue are shut in
-                    }
-                    roomOf.Add(plan.IdAt(w.Floor, inside.x, inside.y));
-                    list.Add((new Vector3(p.x, LevelLayout.FloorY(w.Floor) + LevelMetrics.WindowCenterY, p.y), Mathf.Atan2(n.x, n.y) * Mathf.Rad2Deg, i, at));
-                }
-            }
-            if (l.WindowLimit >= 0 && list.Count > l.WindowLimit)
-            {
-                // a few windows only: which ones from the house's own stream, kept in facade order
-                var rng = new System.Random(LevelRandom.Mix(l.Seed, (int)RandomChannel.Windows, 1));
-                var keep = new List<int>();
-                for (int i = 0; i < list.Count; i++) keep.Add(i);
-                for (int i = keep.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (keep[i], keep[j]) = (keep[j], keep[i]); }
-                // every kitchen keeps a window: the first of each in the shuffled order goes to the front
-                var lit = new HashSet<int>();
-                var first = new List<int>();
-                foreach (int i in keep)
-                {
-                    int r = roomOf[i];
-                    if (r >= 0 && r < plan.Rooms.Count && plan.Rooms[r].Type == RoomType.Kitchen && lit.Add(r)) first.Add(i);
-                }
-                keep.RemoveAll(first.Contains);
-                keep.InsertRange(0, first);
-                keep.RemoveRange(l.WindowLimit, keep.Count - l.WindowLimit);
-                keep.Sort();
-                var picked = new List<(Vector3, float, int, float)>();
-                foreach (int i in keep) picked.Add(list[i]);
-                return picked;
-            }
-            return list;
         }
 
         /// <summary>Static batching of everything that never moves (walls, slabs, stairs, windows). Doors stay dynamic.</summary>

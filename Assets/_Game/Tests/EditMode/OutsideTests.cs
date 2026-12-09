@@ -60,9 +60,9 @@ namespace Stealth.Tests
             for (int seed = 1; seed <= 24; seed++)
             {
                 var l = TestHouses.RoomsTest(seed - 1);
-                int n = LevelBuilder.WindowSpots(l).Count;
+                int n = LevelGeometry.WindowSpots(l).Count;
                 Assert.That(n, Is.InRange(0, 2), $"seed {seed}");
-                Assert.AreEqual(n, LevelBuilder.WindowSpots(l).Count, "the same windows every time");
+                Assert.AreEqual(n, LevelGeometry.WindowSpots(l).Count, "the same windows every time");
                 counts.Add(n);
             }
             Assert.IsTrue(counts.Contains(0) && counts.Contains(2), "sometimes none, sometimes two");

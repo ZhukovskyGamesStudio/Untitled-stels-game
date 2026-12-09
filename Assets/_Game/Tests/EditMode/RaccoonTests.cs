@@ -102,14 +102,14 @@ namespace Stealth.Tests
             // upright in the grid, on the middle column: it lies along the top (flat, its length along the body)
             var along = PackWrap.Lay(new[] { new InventoryEntry { Shape = shovel, X = 1, Y = 0, Rot = 0 } }, 3, 5, box, _ => 0.05f)[0];
             Assert.AreEqual(PackWrap.Face.Top, along.Face);
-            var lengthwise = along.Rotation * Quaternion.Inverse(StashCart.Place(new InventoryEntry { Shape = shovel, Rot = 0 }).rotation) * Vector3.forward;
+            var lengthwise = along.Rotation * Quaternion.Inverse(CartGrid.Place(new InventoryEntry { Shape = shovel, Rot = 0 }).rotation) * Vector3.forward;
             Assert.AreEqual(1f, Mathf.Abs(lengthwise.z), 1e-4f, "along the body");
             // the same thing lying across a wide grid from its left edge: it hangs on the left side, upright
             var across = PackWrap.Lay(new[] { new InventoryEntry { Shape = shovel, X = 0, Y = 1, Rot = 1 } }, 6, 7, box, _ => 0.05f)[0];
             Assert.AreEqual(PackWrap.Face.Left, across.Face);
             var length = ItemCatalog.Size(ItemCatalog.RotatedCells(shovel, 1));
             // the thing's own grid-x (its length when turned) runs up the side
-            var gridX = across.Rotation * Quaternion.Inverse(StashCart.Place(new InventoryEntry { Shape = shovel, Rot = 1 }).rotation) * Vector3.right;
+            var gridX = across.Rotation * Quaternion.Inverse(CartGrid.Place(new InventoryEntry { Shape = shovel, Rot = 1 }).rotation) * Vector3.right;
             Assert.Greater(length.x, length.y);
             Assert.AreEqual(1f, Mathf.Abs(gridX.y), 1e-4f, "upright on the side");
         }

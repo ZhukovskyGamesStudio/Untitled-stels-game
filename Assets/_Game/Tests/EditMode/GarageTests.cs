@@ -184,9 +184,9 @@ namespace Stealth.Tests
             {
                 var hall = l.Plan.Rooms.First(r => r.Type == RoomType.Workshop);
                 if (hall.Levels < 2) continue; // (a shop of one floor: a low hall)
-                Assert.GreaterOrEqual(LevelBuilder.LightSpots(l, hall).Count, Mathf.RoundToInt(hall.Area / RoomLighting.ShopLampArea),
+                Assert.GreaterOrEqual(LevelGeometry.LightSpots(l, hall).Count, Mathf.RoundToInt(hall.Area / RoomLighting.ShopLampArea),
                     $"seed {l.Seed}: one lamp per {RoomLighting.ShopLampArea} m² of the hall");
-                Assert.Less(RoomLighting.TallCone(hall), RoomLight.TallCone, "its lamps light their bays, not the whole hall");
+                Assert.Less(RoomLighting.TallCone(hall), RoomLighting.AtriumCone, "its lamps light their bays, not the whole hall");
                 var lamp = new Color(3.6f, 3.4f, 3f);
                 Assert.Less(RoomFill.Level(lamp, hall.Area, 1f, hall.Levels).r, RoomFill.Level(lamp, hall.Area, 1f).r * 0.85f,
                     $"seed {l.Seed}: a hall two storeys high fills dimmer than a low one");

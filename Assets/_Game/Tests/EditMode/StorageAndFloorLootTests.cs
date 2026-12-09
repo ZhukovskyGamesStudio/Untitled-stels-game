@@ -82,7 +82,7 @@ namespace Stealth.Tests
             foreach (var l in TestHouses.Corpus(TestHouses.CorpusSize))
             {
                 if (l.Plan == null) continue;
-                foreach (var (pos, yaw, _, _) in LevelBuilder.WindowCuts(l))
+                foreach (var (pos, yaw, _, _) in LevelGeometry.WindowCuts(l))
                 {
                     var room = l.Plan.RoomAt(pos + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * 0.3f); // (the room it lights)
                     Assert.AreNotEqual(RoomType.Storage, room?.Type, $"seed {l.Seed}: a window in a storage room");
