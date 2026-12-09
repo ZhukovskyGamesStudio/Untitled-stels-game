@@ -4,9 +4,6 @@ using UnityEngine;
 
 namespace Stealth.Audio
 {
-    /// <summary>What a foot comes down on, by its sound.</summary>
-    public enum StepSurface { Concrete, Tile, Wood, Soft, Carpet, Metal, Wet }
-
     /// <summary>
     /// The surface under a player's feet: what they stand on (a ray down) and, on a house's floor, the finish the house's
     /// look lays in that room (<see cref="StyleDecor.FloorMaterial"/>). Sound only: robots hear a step by its loudness

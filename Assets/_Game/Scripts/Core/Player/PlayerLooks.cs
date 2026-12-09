@@ -2,9 +2,6 @@ using UnityEngine;
 
 namespace Stealth.Player
 {
-    /// <summary>The players are IT people; the departments' four people are the character editor's templates (looks only).</summary>
-    public enum Department { Backend, Qa, Sysadmin, Designer }
-
     /// <summary>
     /// How a player looks (pure): the person of a slot before the player makes their own and the colour of every part of
     /// the player model. The team colour is kept to small things — the backpack, an armband, the lanyard or the scarf (part
@@ -66,25 +63,6 @@ namespace Stealth.Player
             if (part.StartsWith("Body")) { color = clothes; return true; }
             color = default;
             return false;
-        }
-
-        /// <summary>Colours every part of a player model for the slot (a material property block per renderer).</summary>
-        public static void Paint(Transform model, int slot) => Paint(model, slot, DepartmentOf(slot));
-
-        /// <summary>Colours every part of a player model for the slot, dressed as a department.</summary>
-        public static void Paint(Transform model, int slot, Department department) => Paint(model, slot, DepartmentColors[(int)department]);
-
-        /// <summary>Colours every part of a player model for the slot, with clothes of <paramref name="clothes"/>.</summary>
-        public static void Paint(Transform model, int slot, Color clothes)
-        {
-            var block = new MaterialPropertyBlock();
-            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
-            {
-                if (!PartColor(r.gameObject.name, slot, clothes, out var c)) continue;
-                r.GetPropertyBlock(block);                                  // (its own colour only: the skin's paint stays — HumanRig.ApplyLook)
-                block.SetColor("_BaseColor", c);
-                r.SetPropertyBlock(block);
-            }
         }
     }
 }

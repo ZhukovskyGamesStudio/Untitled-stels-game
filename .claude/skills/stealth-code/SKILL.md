@@ -12,6 +12,14 @@ description: How to write and change code in the USG (untitled stels game) Unity
 1. **Чистое правило** (plain C# / static, без `UnityEngine.Object`, сети, физики, `Time.time`).
    Время (`now`, `dt`) и случайность (`System.Random`) — параметрами. Сюда — всё, что решает «что должно произойти».
    Каждое правило покрыто тестом в `Tests/EditMode`.
+   **Файл правила — в `Scripts/Core/<Папка>/`** (сборка `Stealth.Core`, неймспейс тот же, что у папки: `Stealth.Level` и т. д.).
+   Core не видит `Stealth.Game`: компонент, `ActiveLevel`, `GameManager`, `Tuning`, `Session`, `Sfx` оттуда недоступны — правило получает
+   нужное параметром (группа настроек, `SpotSet` вместо `PropSpots`) или через интерфейс. `CoreBoundaryTests` запрещают в Core
+   `MonoBehaviour`/`ScriptableObject`, ссылки на пакеты (ввод, UI, рендер, навмеш, сеть) и вызовы сцены, кадра и приложения
+   (`GetComponent`, `Instantiate`, `Destroy`, `Physics`, `NavMesh*`, `Resources`, `Time.`, `Application.`, `Input.`); исключение — `Loc` (строки из `Resources`).
+   Держать `GameObject`/`Transform` полем данных (префаб в группе настроек) можно. Тип, которому нужно и то, и другое, — дели:
+   чистая часть в Core, работа со сценой в Game (`PlayerLooks` / `PlayerPaint`, `PropDressing` / `PropSpots`).
+   Что ещё не в Core и почему — `python Tools/asmdef_map.py --core-files Logs/core_files.txt --mixed`.
 2. **Компонент** (`NetworkBehaviour` / `MonoBehaviour`) — читает ввод, физику, сеть; вызывает правило; применяет результат.
    Никаких развесистых `if` с балансом внутри компонента: если логика растёт — выноси в правило.
 3. **Презентер UI** — только показывает элементы префаба (`Ui.Show`, `Ui.Set`, `UiPool<T>`). Что показывать — решает правило (`ReticleRules`, `HintRules`, `BannerQueue`…).

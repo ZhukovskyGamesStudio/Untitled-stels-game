@@ -34,6 +34,13 @@ SCENE_API = re.compile(
     r"Physics\w*\.|Time\.|GameObject|Transform\b|Rigidbody\w*|Collider\b|NavMesh\w*|Resources\.|"
     r"Camera\.main|Application\.|Input\w*\.|Coroutine|StartCoroutine|AudioSource|Renderer\b|Animator\b)"
 )
+# What Core code must not call (CoreBoundaryTests holds the same list): it acts on the scene, the frame or the app.
+# Holding a GameObject or a Transform as data (a prefab field of a settings group) is fine.
+CORE_BAN = re.compile(
+    r"\b(GetComponent\w*|AddComponent|Instantiate|Destroy\w*|FindObject\w*|FindAnyObject\w*|FindFirstObject\w*|"
+    r"Physics\w*\.|NavMesh\w*|Resources\.|Camera\.main|Input\.|StartCoroutine|Time\.|Application\.)"
+)
+CORE_ALLOW = {"Game/Loc.cs"}   # the string tables load from Resources
 DECL = re.compile(
     r"\b(?:class|struct|interface|enum|record(?:\s+struct|\s+class)?)\s+([A-Za-z_]\w*)(\s*<[^>{]*>)?([^{;]*)"
 )
@@ -92,7 +99,10 @@ def strip_code(src):
 
 
 def module_of(rel):
+    """The domain folder: Level for Level/X.cs and for Core/Level/X.cs (Core is a layer, not a domain)."""
     parts = rel.replace("\\", "/").split("/")
+    if parts[0] == "Core" and len(parts) > 2:
+        parts = parts[1:]
     return parts[0] if len(parts) > 1 else "(root)"
 
 
@@ -244,6 +254,7 @@ def main():
     ap.add_argument("--types", action="store_true", help="Core by type: as if every non-Unity type had its own file")
     ap.add_argument("--layers", action="store_true", help="what keeps pure files from an engine-free Core assembly")
     ap.add_argument("--mixed", action="store_true", help="files where a type-level Core type shares the file with a non-Core one")
+    ap.add_argument("--core-files", metavar="OUT", help="write the files a Core assembly can take today (file-level fixpoint)")
     args = ap.parse_args()
 
     files, decl, decl_files, file_types, unity, nested, bodies = scan()
@@ -311,10 +322,12 @@ def main():
             print(f"  {t}: {', '.join(ms)}")
     print(f"\n# Pure files that name Unity-object types: {len(pure_violations)}")
 
-    if args.types or args.mixed:
+    if args.types or args.mixed or args.core_files:
         cores = report_types(decl, bodies, unity, nested, quiet=not args.types)
         if args.mixed:
             report_mixed(file_types, decl_files, cores, unity)
+        if args.core_files:
+            write_core_files(args.core_files, files, file_types, decl_files, uses, cores["scene APIs allowed"])
     if args.layers:
         report_layers(files, kind, uses, type_kind, decl_files)
 
@@ -375,6 +388,23 @@ def report_types(decl, bodies, unity, nested, quiet=False):
             print("  Fallen-out by module: " + ", ".join(f"{m} {n}" for m, n in
                   sorted(collections.Counter(module_of(where[t][0]) for t in out).items())))
     return cores
+
+
+def write_core_files(out, files, file_types, decl_files, uses, core):
+    """Files whose every type is a Core type, minus those naming a type that lives (also) outside them (fixpoint)."""
+    def tops(rel):
+        return [t for t in dict.fromkeys(file_types[rel]) if rel in decl_files.get(t, ())]
+    keep = {r for r in files if tops(r) and all(t in core for t in tops(r)) and not r.startswith("Net/")
+            and (r.removeprefix("Core/") in CORE_ALLOW or not CORE_BAN.search(files[r]))}
+    while True:
+        bad = {r for r in keep if any(not decl_files[t] <= keep for t in uses[r])}
+        if not bad:
+            break
+        keep -= bad
+    lines = sum(files[r].count("\n") + 1 for r in keep)
+    with open(out, "w", encoding="utf-8") as f:
+        f.write("\n".join(sorted(keep)) + "\n")
+    print(f"\n# Core files: {len(keep)} of {len(files)}, ~{lines} lines (code without comments) -> {out}")
 
 
 def report_mixed(file_types, decl_files, cores, unity):

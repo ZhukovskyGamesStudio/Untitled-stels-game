@@ -24,7 +24,7 @@ namespace Stealth.Level
                 wardrobe.Dress(HumanLookRules.Outfit(look, VisualStyles.OutfitFor(person)), VisualStyles.Wardrobe);
                 wardrobe.WearHair(HumanLookRules.HairItem(look), VisualStyles.Wardrobe);
             }
-            PlayerLooks.Paint(go.transform, slot, PlayerLooks.ClothesColor(wardrobe != null ? wardrobe.ItemIn("top") : HumanLookRules.WornIn(look, 0, null)));
+            PlayerPaint.Paint(go.transform, slot, PlayerLooks.ClothesColor(wardrobe != null ? wardrobe.ItemIn("top") : HumanLookRules.WornIn(look, 0, null)));
             if (rig != null) rig.ApplyLook(look);
             return rig;
         }

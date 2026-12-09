@@ -366,7 +366,7 @@ namespace Stealth.Player
             if (Model != null)
             {
                 VisualStyles.SetVariant(Model.gameObject, (int)m_LookDepartment); // the template person's model in the current style
-                PlayerLooks.Paint(Model, slot, Clothes);
+                PlayerPaint.Paint(Model, slot, Clothes);
             }
         }
 

@@ -300,7 +300,7 @@ namespace Stealth.Player
             if (m_Rig == null) return;
             WidenBounds();
             m_Rig.ApplyLook(ShownLook);                                        // (the new renderers take the person's shapes too)
-            PlayerLooks.Paint(m_Rig.transform, PlayerLooks.SlotOf(ClientId), Clothes);
+            PlayerPaint.Paint(m_Rig.transform, PlayerLooks.SlotOf(ClientId), Clothes);
             if (!IsOwner)
             {
                 if (m_OwnLook != -1) m_OwnLook = -2; // looked out of here once: the new renderers are drawn anew

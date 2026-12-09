@@ -13,7 +13,7 @@ description: "Интерфейс USG: вид «бланки и стикеры» 
 скотч, зажим, красный штамп, маркеры-выделители. Выбран пользователем из сотни направлений (№53 «Бюрократическая форма» +
 №54 «Офисный кулер и стикеры», `Logs/comfy/ui100`).
 
-- **Цвета — только `UiPalette`** (`Scripts/UI/UiPalette.cs`): бумага (`Paper`, `PaperShade`, `PaperDim` для мира, копии `CarbonPink/Yellow`,
+- **Цвета — только `UiPalette`** (`Scripts/Core/UI/UiPalette.cs`): бумага (`Paper`, `PaperShade`, `PaperDim` для мира, копии `CarbonPink/Yellow`,
   стол меню `Desk`), чернила (`Ink`, `InkSoft`, `InkFaint`, линейки `Rule`), штамп `Stamp`, ручка `Pen`, `Good`/`Warn`, стикеры `Note*`,
   маркеры `Mark*`; поверх 3D — `OnWorld` с чернильной обводкой (`Rim`), `Danger`/`Caution`/`Exit`. Имя игрока на бумаге — `InkOf(команда)`
   (цвета команды яркие, на бумаге не читаются), часы дома — `HeatPaper(жар)`. `UiLookTests` держит контраст (WCAG) текста на каждой бумаге.
@@ -41,7 +41,7 @@ description: "Интерфейс USG: вид «бланки и стикеры» 
 
 ### Тексты, языки и HUD
 
-**Тексты — только по ключу.** `Loc` (`Scripts/Game/Loc.cs`, namespace `Stealth`) читает все `Resources/Strings/*.csv` (UTF-8, `key,ru,en`, кавычки по RFC 4180,
+**Тексты — только по ключу.** `Loc` (`Scripts/Core/Game/Loc.cs`, namespace `Stealth`) читает все `Resources/Strings/*.csv` (UTF-8, `key,ru,en`, кавычки по RFC 4180,
 `\n` — перенос, строки с `#` — заголовки разделов; ключ живёт ровно в одном файле). `Loc.T(key)`, `Loc.F(key, args)`, `Loc.Plural(key, n)` (`key.one/few/many`); в строку можно вставить текст другого ключа — `{=key}` (имя енота: `{=name.raccoon}`, `{=name.raccoon.gen}`, `{=name.raccoon.dat}` — имя меняется в одном месте, `RaccoonTests` проверяет, что вставленные ключи есть);
 нет перевода — русский, нет ключа — сам ключ. Язык — настройка игрока (пауза → Настройки, PlayerPrefs `stealth.lang`), по умолчанию — язык системы;
 `Loc.Version`/`Loc.Changed` — для кэшей. Подписи в префабах — `L("key")` в сборщике → компонент `LocText`. Текст, который летит по сети (баннеры),

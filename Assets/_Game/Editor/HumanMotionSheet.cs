@@ -92,7 +92,7 @@ namespace Stealth.EditorTools
                     var rig = go.GetComponent<HumanRig>();
                     if (go.TryGetComponent<HumanWardrobe>(out var wardrobe)) wardrobe.Dress(styles.OutfitFor((int)dept), styles.Wardrobe);
                     rig.ApplyLook(rig.PresetLook);
-                    PlayerLooks.Paint(go.transform, (int)dept, dept);
+                    PlayerPaint.Paint(go.transform, (int)dept, dept);
                     foreach (var skin in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     {
                         skin.updateWhenOffscreen = true;

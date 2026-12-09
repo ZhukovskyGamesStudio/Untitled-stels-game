@@ -175,6 +175,14 @@ compiler enforces the layers.
 2. Create `Stealth.Core` and move the clean files. Use `Tools/asmdef_map.py --layers` to list
    what is clean and what still blocks, and `--mixed` for files that hold Core and non-Core
    types side by side (pure rules next to a non-Core rule, such as `HintRules` in `HudRules.cs`).
+   **Done (2026-12-09).** `Scripts/Core/<domain>/` holds 215 files (~41k lines of code), the same
+   namespaces as before; `Stealth.Core` references nothing but the engine, and Game, Net, Editor
+   and Tests reference it. It compiled on the first try: the regex map had found every edge.
+   Kept in Game on purpose (they act on the scene, the frame or the app): `Session`, `World`,
+   `NavBake`, `FrameBudget`, `FrameEvents`, `PerfProfile`, `GameContent`, `MetaSave`,
+   `MaterialGloss`, `LookTarget`, `PlayerPaint` (split from the pure `PlayerLooks`), `ChoiceList`,
+   `Ui`, `DevWindow`, `VoiceHub`. `CoreBoundaryTests` keep it so: no Unity objects, no package
+   references, no scene calls (`Loc` may load its tables from `Resources`).
 3. UI cuts, then `Stealth.UI`.
 4. `Stealth.Dev`.
 5. Update the boundary tests, the `stealth-code` skill and `CLAUDE.md` (structure, layers).

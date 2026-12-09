@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using Stealth.Items;
 using Stealth.Player;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Stealth.UI
 {

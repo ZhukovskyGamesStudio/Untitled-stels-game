@@ -2,6 +2,7 @@
     "name": "Stealth.Editor",
     "rootNamespace": "Stealth.EditorTools",
     "references": [
+        "Stealth.Core",
         "Stealth.Game",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",

@@ -62,7 +62,8 @@ Tools/unity_test.sh Stealth.Tests.SpaceAudit.WriteReport   # аудит прос
 ## Структура `Assets/_Game`
 
 ```
-Scripts/<Audio|Config|Enemies|Game|Items|Level|Player|UI|Vehicles>  игра (asmdef Stealth.Game — без Netcode и Steam)
+Scripts/<Audio|Config|Enemies|Game|Items|Level|Player|UI|Vehicles>  компоненты (asmdef Stealth.Game — без Netcode и Steam)
+Scripts/Core/<те же папки>  чистые правила и данные (Stealth.Core: не видит Game, без компонентов и сцены — CoreBoundaryTests)
 Scripts/Net/          сетевой слой (Stealth.Net): NGO, Steam, сетевые двойники
 Editor/AssetBuilder*  генератор ассетов (Stealth.Editor)      Tests/EditMode/  тесты (Stealth.Tests.EditMode)
 Data/Config/          настройки: Player, Run, Level, Items, Perception, Audio      Data/Config/GameConfig.asset — корень настроек
@@ -75,7 +76,8 @@ Resources/Strings/*.csv   все тексты      Scenes/Game.unity — еди�
 ## Архитектура
 
 1. **Чистые правила** — обычные C#-классы без `MonoBehaviour`, сети и физики (`RobotBrain`, `LevelGenerator`, `RunState`, `HousePlan`, `Furnisher`, `*Rules`, `*Math`…).
-   Здесь живут решения и тесты; время и случайность — параметрами.
+   Здесь живут решения и тесты; время и случайность — параметрами. Лежат в `Scripts/Core` — отдельной сборке `Stealth.Core`, которая
+   не ссылается на Game: правило не может позвать компонент, нужное ему компонент передаёт значением или интерфейсом ([Docs/AssemblyMap.md](Docs/AssemblyMap.md)).
 2. **Компоненты** — тонкие `MonoBehaviour`: связывают правила с вводом, физикой, сценой.
 3. **Презентеры UI и звук** — `GameHUD`, `InventoryUI`, `GameMenu`, `AudioDirector`: только показывают элементы, заранее собранные в префабах.
 4. **Сеть** — сборка `Stealth.Net`, единственное место с Netcode/Steam (проверяет `NetworkBoundaryTests`). У игрового компонента

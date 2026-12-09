@@ -2,6 +2,7 @@
     "name": "Stealth.Tests.EditMode",
     "rootNamespace": "Stealth.Tests",
     "references": [
+        "Stealth.Core",
         "Stealth.Game",
         "Unity.AI.Navigation",
         "Unity.Netcode.Runtime",

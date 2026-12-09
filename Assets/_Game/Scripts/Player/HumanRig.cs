@@ -12,7 +12,7 @@ namespace Stealth.Player
     /// held thing in the palm — or, in its owner's own view, the hand round the thing where the view holds it: the body
     /// seen from the first person is this very model, nothing is made for the view apart — and turns the head where the
     /// player looks. Its parts are named like the player model's (Body…, Accent…, Eye…) so
-    /// <see cref="PlayerLooks.Paint"/> colours them per player.
+    /// <see cref="PlayerPaint.Paint"/> colours them per player.
     /// </summary>
     public class HumanRig : MonoBehaviour
     {
