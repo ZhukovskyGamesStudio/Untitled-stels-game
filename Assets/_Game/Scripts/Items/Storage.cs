@@ -216,7 +216,7 @@ namespace Stealth.Items
 
         /// <summary>
         /// The other drawers of <paramref name="part"/>'s column (over and under it): one of a column is open at a time —
-        /// an open drawer covers those under it (the server shuts the others: GameManager.ToggleStorageServer).
+        /// an open drawer covers those under it (the server shuts the others: GameLocks.ToggleStorageServer).
         /// </summary>
         public List<int> Stacked(int part)
         {

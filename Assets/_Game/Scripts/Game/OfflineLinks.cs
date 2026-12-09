@@ -31,7 +31,7 @@ namespace Stealth.Game
         public void SendBuilt(int seed) => m_P.OnBuiltReport(seed);
         public void SendStruggle() => m_P.Ailments.OnStruggleRequest();
         public void SendHack(Detector target) => m_P.OnHackRequest(target);
-        public void SendRemoteHack(Detector target, int terminal) => Game?.RemoteHackServer(m_P, terminal, target);
+        public void SendRemoteHack(Detector target, int terminal) => Game?.Hacks.RemoteHackServer(m_P, terminal, target);
         public void SendPing(Vector3 position) => m_P.Terminals.OnPingRequest(position);
         public void SendMark(Detector target) => m_P.Terminals.OnMarkRequest(target);
         public void SendMarkThing(Vector3 point) => m_P.Terminals.OnMarkThingRequest(point);

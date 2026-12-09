@@ -67,12 +67,12 @@ namespace Stealth.Game
             switch (kind)
             {
                 // worked at with the hands, but not Interactables: their handlers check reach themselves
-                case UseKind.DoorLock: m_Game.UnlockDoorServer(player, index); return;
-                case UseKind.Safe: m_Game.OpenSafeServer(player, index); return;
+                case UseKind.DoorLock: m_Game.Locks.UnlockDoorServer(player, index); return;
+                case UseKind.Safe: m_Game.Locks.OpenSafeServer(player, index); return;
                 case UseKind.Overload: OverloadServer(player, index); return;
                 case UseKind.StoragePart:
                     var (prop, part) = OpenKeys.StoragePartOf(index);
-                    m_Game.ToggleStorageServer(player, prop, part);
+                    m_Game.Locks.ToggleStorageServer(player, prop, part);
                     return;
             }
             var thing = Interactable.All.FirstOrDefault(i => i.Kind == kind && i.Index == index);
@@ -89,7 +89,7 @@ namespace Stealth.Game
                 case UseKind.Cage: m_Game.Objective.FreeHostageServer(player, index); break;
                 case UseKind.HandDryer: RunDryerServer(player, index, thing.Point); break;
                 case UseKind.LightSwitch: if (thing is LightSwitch s) SwitchLightsServer(s.Room); break;
-                case UseKind.ExitButton: if (thing is ExitButton b) m_Game.EscapeStorageServer(player, b.Door); break;
+                case UseKind.ExitButton: if (thing is ExitButton b) m_Game.Locks.EscapeStorageServer(player, b.Door); break;
                 case UseKind.LiftCall: m_Game.Lifts.LiftServer(player, index, false); break;
                 case UseKind.LiftFloor: m_Game.Lifts.LiftServer(player, index, true); break;
                 case UseKind.SafeKey: m_Game.CodeSafes.SafeKeyServer(player, index); break;

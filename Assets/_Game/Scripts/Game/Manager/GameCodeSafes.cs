@@ -18,7 +18,7 @@ namespace Stealth.Game
     /// <summary>
     /// Code safes on the server: a key pressed on a safe's keypad (<see cref="Level.UseKind.SafeKey"/>, reach checked by
     /// <see cref="UseServer"/>) goes into its entry (<see cref="CodeLock.Press"/>); the right code and enter open it as a
-    /// cracked dial does (<see cref="UnlockSafeServer"/>), a wrong one wipes the entry. The entries are replicated as they
+    /// cracked dial does (<see cref="GameLocks.UnlockSafeServer"/>), a wrong one wipes the entry. The entries are replicated as they
     /// are (<see cref="SafeEntryWire"/>); every peer's keypad shows them (<see cref="SafeKeypad"/>). A new house starts them blank.
     /// </summary>
     public sealed class GameCodeSafes
@@ -64,7 +64,7 @@ namespace Stealth.Game
             if (result == CodeLock.Result.Ignored) return;
             SafeEntries[safe] = entry;
             m_Game.SafeEntriesVersion++;
-            if (result == CodeLock.Result.Opened) m_Game.UnlockSafeServer(player, box); // (the key's reach was checked: the dial's reach is from the safe's middle)
+            if (result == CodeLock.Result.Opened) m_Game.Locks.UnlockSafeServer(player, box); // (the key's reach was checked: the dial's reach is from the safe's middle)
         }
     }
 }

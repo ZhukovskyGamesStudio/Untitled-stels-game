@@ -221,7 +221,7 @@ namespace Stealth.Net
         [Rpc(SendTo.Server)]
         void RemoteHackRpc(NetworkObjectReference target, int terminal)
         {
-            if (target.TryGet(out var obj)) GameManager.Instance?.RemoteHackServer(m_Player, terminal, obj.GetComponent<Detector>());
+            if (target.TryGet(out var obj)) GameManager.Instance?.Hacks.RemoteHackServer(m_Player, terminal, obj.GetComponent<Detector>());
         }
         public void SendHitFeedback(Vector3 awayFromSource) => HitFeedbackRpc(awayFromSource);
         public void SendPing(Vector3 position) => PingRpc(position);
