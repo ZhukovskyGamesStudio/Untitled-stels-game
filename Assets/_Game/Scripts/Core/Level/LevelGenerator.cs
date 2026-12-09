@@ -404,7 +404,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// The ways up into the ducts (<see cref="DuctGrate.ClimbDir"/>): handed to the furnisher, which sets them first in
-        /// their room — a chest-high piece right under the grate and a step along its side (Furnisher.ClimbOf) — checked like any
+        /// their room — a chest-high piece right under the grate and a step along its side (ClimbRules.ClimbOf) — checked like any
         /// group (no overlap, the room still walkable). <see cref="DropFailedClimbs"/> after the furniture.
         /// </summary>
         static void PlaceClimbs(LevelLayout l, Furnisher furnisher)
@@ -425,7 +425,7 @@ namespace Stealth.Level
                     var g = net.Grates[i];
                     if (g.ClimbDir < 0) continue;
                     var under = new Vector3(g.Position.x, LevelLayout.FloorY(net.Floor), g.Position.z);
-                    if (g.Room >= 0 && Furnisher.HasClimb(l, l.Plan.Rooms[g.Room].Type, under, VentPlan.ClimbSide(g.ClimbDir))) continue;
+                    if (g.Room >= 0 && ClimbRules.HasClimb(l, l.Plan.Rooms[g.Room].Type, under, VentPlan.ClimbSide(g.ClimbDir))) continue;
                     g.ClimbDir = -1;
                     net.Grates[i] = g;
                 }

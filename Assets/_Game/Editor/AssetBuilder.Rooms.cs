@@ -297,7 +297,7 @@ namespace Stealth.EditorTools
                     var go = PropObject(kind.ToString(), file, body, accent, eye, collider: !NoCollider.Contains(kind));
                     PaintTrim(go, trim);
                     if (kind == PropKind.HandDryer) DressDryer(go);
-                    if (Furnisher.Opens.Contains(kind)) Opening(go, kind); // (one list of what opens: the furnisher's — two lists had drifted apart)
+                    if (PropOpening.Opens.Contains(kind)) Opening(go, kind); // (one list of what opens: the furnisher's — two lists had drifted apart)
                     if (EmptyInside.Contains(kind)) go.GetComponent<Stealth.Items.Storage>().NoLoot = true;
                     if (kind == PropKind.ChargingDock) go.AddComponent<Stealth.Level.ChargingDock>().FirePrefab = BuildElectricFire(); // its glow pulses while a robot charges; it burns after an overflow
                     if (kind == PropKind.TallBookcase) ShelfFiller(BookSpots(Strip(Strip(go, "Accent"), "Trim"))); // grey books on the boards, a real one standing among them now and then
@@ -306,7 +306,7 @@ namespace Stealth.EditorTools
                     if (kind == PropKind.BookCart) CartBooks(go);
                     if (kind == PropKind.MagazineRack) SpotStandIns(go, "magazine"); // a grey magazine in every slot the real one is not in
                     if (kind == PropKind.ShoeRack) ShoeRackFiller(go);             // grey shoes on the tiers, the real boots on top
-                    if (Furnisher.Opens.Contains(kind)) Filler(go, kind);          // grey filler in its compartments (half of them, by the house)
+                    if (PropOpening.Opens.Contains(kind)) Filler(go, kind);          // grey filler in its compartments (half of them, by the house)
                     // (no garments on the hall's hooks: they looked like things to take)
                     if (FurnitureLamps.TryGetValue(kind, out var lamp)) FurnitureLamp(go, lamp);
                     return go;

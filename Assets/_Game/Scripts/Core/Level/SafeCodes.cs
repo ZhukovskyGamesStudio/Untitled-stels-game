@@ -132,9 +132,9 @@ namespace Stealth.Level
                 if (p.Position.y > spot.y || spot.y - p.Position.y > 2.5f) continue;
                 var local = Quaternion.Inverse(Quaternion.Euler(0f, p.RotationY, 0f)) * (spot - p.Position);
                 float scale = p.Scale > 0f ? p.Scale : 1f;
-                var foot = Furnisher.FootprintOf(p.Kind);
+                var foot = PropFootprints.FootprintOf(p.Kind);
                 if (!foot.Contains(new Vector2(local.x, local.z) / scale)) continue;
-                int rank = HouseFeatures.OpenTops.Contains(p.Kind) || Furnisher.Tall.Contains(p.Kind) ? 1 : 0;
+                int rank = HouseFeatures.OpenTops.Contains(p.Kind) || PropFootprints.Tall.Contains(p.Kind) ? 1 : 0;
                 float area = foot.width * foot.height * scale * scale;
                 if (rank > best.rank || (rank == best.rank && area < best.area)) { best = (rank, area); found = i; }
             }

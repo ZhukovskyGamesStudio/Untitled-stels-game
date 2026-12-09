@@ -159,7 +159,7 @@ namespace Stealth.Tests
                 foreach (var net in l.Vents)
                     foreach (var g in net.Grates)
                     {
-                        // (a hospital's patient and treatment rooms give their walls to the beds and machines first: Furnisher.Climb)
+                        // (a hospital's patient and treatment rooms give their walls to the beds and machines first: ClimbPlacer.Climb)
                         if (g.Room >= 0 && l.Plan.Rooms[g.Room].Type is RoomType.Ward or RoomType.Operating or RoomType.Imaging or RoomType.NurseStation or RoomType.Morgue) continue;
                         grates++;
                         if (g.ClimbDir < 0) continue;
@@ -168,8 +168,8 @@ namespace Stealth.Tests
                         // the room's own furniture: the top right under the grate, the step beside it
                         var under = new Vector3(g.Position.x, LevelLayout.FloorY(net.Floor), g.Position.z);
                         var type = l.Plan.Rooms[g.Room].Type;
-                        Assert.IsTrue(Furnisher.HasClimb(l, type, under, VentPlan.ClimbSide(g.ClimbDir)), $"seed {l.Seed}: half a way up in a {type}");
-                        kinds.Add(Furnisher.ClimbOf(type).Top);
+                        Assert.IsTrue(ClimbRules.HasClimb(l, type, under, VentPlan.ClimbSide(g.ClimbDir)), $"seed {l.Seed}: half a way up in a {type}");
+                        kinds.Add(ClimbRules.ClimbOf(type).Top);
                     }
             }
             // (corridors, halls, the lobby, the exit and the robots' rooms never have one; a busy room may have no place for it)
@@ -196,7 +196,7 @@ namespace Stealth.Tests
             const float jump = 1.05f;
             foreach (RoomType type in System.Enum.GetValues(typeof(RoomType)))
             {
-                var set = Furnisher.ClimbOf(type);
+                var set = ClimbRules.ClimbOf(type);
                 float Height(PropKind kind, float at)
                 {
                     var prefab = art.Prop(kind);
@@ -225,12 +225,12 @@ namespace Stealth.Tests
                 // the pieces stand side by side: touching, not in one another, the top under the grate
                 foreach (bool flip in new[] { false, true })
                 {
-                    var pieces = Furnisher.ClimbPieces(type, Vector3.zero, Vector3.right, flip);
+                    var pieces = ClimbRules.ClimbPieces(type, Vector3.zero, Vector3.right, flip);
                     for (int i = 0; i < pieces.Count; i++)
                         for (int j = 0; j < i; j++)
                         {
-                            var a = Furnisher.FootAt(pieces[i].kind, pieces[i].pos, pieces[i].yaw);
-                            var b = Furnisher.FootAt(pieces[j].kind, pieces[j].pos, pieces[j].yaw);
+                            var a = PropFootprints.FootAt(pieces[i].kind, pieces[i].pos, pieces[i].yaw);
+                            var b = PropFootprints.FootAt(pieces[j].kind, pieces[j].pos, pieces[j].yaw);
                             a = new Rect(a.x + 0.005f, a.y + 0.005f, a.width - 0.01f, a.height - 0.01f);
                             Assert.IsFalse(a.Overlaps(b), $"{type}: {pieces[i].kind} in {pieces[j].kind}");
                         }

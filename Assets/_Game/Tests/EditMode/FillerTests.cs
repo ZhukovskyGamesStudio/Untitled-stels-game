@@ -62,7 +62,7 @@ namespace Stealth.Tests
                     b.center += t.Position;
                     float board = p.Position.y + (t.Spot == 0 ? 0.52f : 1.02f);
                     Assert.AreEqual(board, b.min.y, 0.01f, "it stands on its board, not in it or over it");
-                    var foot = Furnisher.FootAt(p.Kind, p.Position, p.RotationY);
+                    var foot = PropFootprints.FootAt(p.Kind, p.Position, p.RotationY);
                     foreach (var c in new[] { new Vector2(b.min.x, b.min.z), new Vector2(b.max.x, b.max.z), new Vector2(b.min.x, b.max.z), new Vector2(b.max.x, b.min.z) })
                         Assert.IsTrue(Rect.MinMaxRect(foot.xMin - 0.01f, foot.yMin - 0.01f, foot.xMax + 0.01f, foot.yMax + 0.01f).Contains(c), $"a book's corner {c} out of its bookcase {foot}");
                     books++;

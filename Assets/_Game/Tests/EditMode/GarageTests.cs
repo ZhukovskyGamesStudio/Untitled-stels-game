@@ -27,7 +27,7 @@ namespace Stealth.Tests
         [Test]
         public void TheCarUpgradeStationStandsWholeAndClearOfTheFurniture()
         {
-            var need = Furnisher.FootprintOf(PropKind.Workbench);
+            var need = PropFootprints.FootprintOf(PropKind.Workbench);
             Assert.Greater(need.width, 4f, "a big construction: wider than four metres");
             int whole = 0;
             foreach (var l in Garages())
@@ -104,7 +104,7 @@ namespace Stealth.Tests
                 Assert.That(l.BoothDoorway, Is.GreaterThanOrEqualTo(0), $"{name}: the booth's doorway is the vehicle door");
                 var d = l.Doorways[l.BoothDoorway];
                 Assert.AreEqual(LevelMetrics.VehicleDoorWidth, d.Width, 1e-4f, $"{name}: wide enough for a car");
-                Assert.Greater(LevelMetrics.ClearWidth(d.Width), Furnisher.FootprintOf(PropKind.CarParked).width + 0.8f, $"{name}: with room to spare");
+                Assert.Greater(LevelMetrics.ClearWidth(d.Width), PropFootprints.FootprintOf(PropKind.CarParked).width + 0.8f, $"{name}: with room to spare");
                 var other = l.Plan.Rooms[d.RoomA == booth.Id ? d.RoomB : d.RoomA];
                 Assert.AreEqual(RoomType.Workshop, other.Type, $"{name}: it opens onto the workshop");
                 Assert.That(l.BoothDoor, Is.GreaterThanOrEqualTo(0), $"{name}: a big sliding door in it");

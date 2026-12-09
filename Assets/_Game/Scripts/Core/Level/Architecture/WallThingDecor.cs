@@ -80,7 +80,7 @@ namespace Stealth.Level
         {
             var list = new List<(int, Rect)>();
             foreach (var p in shell.Props)
-                if (Furnisher.OnWall.Contains(p.Kind) || Furnisher.Tall.Contains(p.Kind)) list.Add((p.Floor, p.Area));
+                if (PropFootprints.OnWall.Contains(p.Kind) || PropFootprints.Tall.Contains(p.Kind)) list.Add((p.Floor, p.Area));
             void Spot(Vector3 at, float half) => list.Add((LevelLayout.FloorOf(at.y), new Rect(at.x - half, at.z - half, 2f * half, 2f * half)));
             foreach (var s in UtilityPlan.SwitchSpots(layout, shell)) Spot(s.Position, 0.08f);
             foreach (var (at, _) in UtilityPlan.PanelSpots(layout, shell)) Spot(at, 0.36f);

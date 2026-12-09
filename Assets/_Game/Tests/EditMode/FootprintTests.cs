@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Stealth.Tests
 {
     /// <summary>
-    /// Every piece of furniture stays inside the footprint the furnisher plans it by (<see cref="Furnisher.FootAt"/>): a
+    /// Every piece of furniture stays inside the footprint the furnisher plans it by (<see cref="PropFootprints.FootAt"/>): a
     /// model reaching past it stands in a walkway or in the next piece.
     /// </summary>
     public class FootprintTests
@@ -36,7 +36,7 @@ namespace Stealth.Tests
                     foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
                         if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
                     if (!any) continue;
-                    var foot = Furnisher.FootAt(kind, Vector3.zero, 0f);
+                    var foot = PropFootprints.FootAt(kind, Vector3.zero, 0f);
                     float reach = Mathf.Max(Mathf.Max(foot.xMin - b.min.x, b.max.x - foot.xMax), Mathf.Max(foot.yMin - b.min.z, b.max.z - foot.yMax));
                     if (reach > Tolerance)
                         over.Add($"{kind}: {reach * 100f:0} cm past (model x {b.min.x:0.00}..{b.max.x:0.00} z {b.min.z:0.00}..{b.max.z:0.00})");

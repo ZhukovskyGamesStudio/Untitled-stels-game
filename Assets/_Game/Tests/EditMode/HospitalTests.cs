@@ -25,7 +25,7 @@ namespace Stealth.Tests
 
         /// <summary>
         /// 2026-12-04 play: the doctor's chair stood before the desk's drawer pedestal — the drawers opened through it, and it
-        /// hid their loot. Groups along walls seen from their other side came mirrored (Furnisher.FaceInto); the chair belongs
+        /// hid their loot. Groups along walls seen from their other side came mirrored (FurnishGeometry.FaceInto); the chair belongs
         /// in the knee space, the model's −X in Unity (its pedestal is at Blender −X, mirrored on import).
         /// </summary>
         [Test]
@@ -51,16 +51,16 @@ namespace Stealth.Tests
         public void AWallSeenFromItsOtherSideComesReversed()
         {
             var w = new PlanWall { A = new Vector2(0f, 0f), B = new Vector2(4f, 0f), RoomA = 1, RoomB = 2 };
-            var (same, up) = Furnisher.FaceInto(w, (x, z) => z > 0f);
+            var (same, up) = FurnishGeometry.FaceInto(w, (x, z) => z > 0f);
             Assert.AreSame(w, same);
             Assert.AreEqual(Vector3.forward, up);
-            var (back, down) = Furnisher.FaceInto(w, (x, z) => z < 0f);
+            var (back, down) = FurnishGeometry.FaceInto(w, (x, z) => z < 0f);
             Assert.AreEqual(Vector3.back, down);
             Assert.AreEqual(new Vector2(4f, 0f), back.A);
             Assert.AreEqual((2, 1), (back.RoomA, back.RoomB));
             var left = new Vector3(-back.Dir.y, 0f, back.Dir.x);
             Assert.AreEqual(down, left, "the normal into the room is to the left of the wall's direction on either side");
-            Assert.IsNull(Furnisher.FaceInto(w, (x, z) => false).wall);
+            Assert.IsNull(FurnishGeometry.FaceInto(w, (x, z) => false).wall);
         }
 
         [Test]
@@ -174,7 +174,7 @@ namespace Stealth.Tests
                     Assert.AreEqual(0, r.Floor, $"{name}: the morgue is on the ground floor");
                     Assert.AreNotEqual(l.ExitRoom, r.Id, $"{name}: not the way out");
                     var kinds = In(r).ToList();
-                    var layout = Furnisher.MorgueLayoutOf(l.Seed, r.Id);
+                    var layout = ClinicRooms.MorgueLayoutOf(l.Seed, r.Id);
                     layouts.Add(layout);
                     if (r.Area >= 40f) big++;
                     if (kinds.Any(k => k is PropKind.MorgueCooler or PropKind.MorgueCoolerSmall)) fridges++;
@@ -214,7 +214,7 @@ namespace Stealth.Tests
                 {
                     labs++;
                     var kinds = In(r).ToList();
-                    var layout = Furnisher.LabLayoutOf(l.Seed, r.Id);
+                    var layout = ClinicRooms.LabLayoutOf(l.Seed, r.Id);
                     layouts.Add(layout);
                     if (r.Area >= 30f) big++;
                     if (layout switch
@@ -267,7 +267,7 @@ namespace Stealth.Tests
                 }
                 foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Office && r.Area >= 10f && r.Id != l.VaultRoom))
                 {
-                    var practice = Furnisher.PracticeOf(l.Seed, r.Id);
+                    var practice = ClinicRooms.PracticeOf(l.Seed, r.Id);
                     practices.Add(practice);
                     if (practice != Practice.Consulting) continue;
                     consulting++;
@@ -321,7 +321,7 @@ namespace Stealth.Tests
         {
             // the model: the part declared as reaching the ceiling is where the prefab's tall parts are
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Props/XrayMachine.prefab");
-            var part = Furnisher.ToCeiling[PropKind.XrayMachine];
+            var part = PropFootprints.ToCeiling[PropKind.XrayMachine];
             int tall = 0;
             foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>(true))
             {
@@ -344,7 +344,7 @@ namespace Stealth.Tests
                     if (p.Kind != PropKind.XrayMachine) continue;
                     machines++;
                     var room = l.Plan.RoomAt(p.Position + Vector3.up * 0.3f);
-                    var column = Furnisher.RectAt(part, p.Position, p.RotationY);
+                    var column = PropFootprints.RectAt(part, p.Position, p.RotationY);
                     foreach (var lamp in LevelGeometry.LightSpots(l, room))
                         Assert.IsFalse(column.Overlaps(Rect.MinMaxRect(lamp.x - VentPlan.LampHalf, lamp.y - VentPlan.LampHalf, lamp.x + VentPlan.LampHalf, lamp.y + VentPlan.LampHalf)),
                             $"seed {l.Seed}: the X-ray's column in room {room.Id} runs up into a lamp");

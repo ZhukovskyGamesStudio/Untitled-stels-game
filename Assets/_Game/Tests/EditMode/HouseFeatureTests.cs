@@ -85,11 +85,11 @@ namespace Stealth.Tests
                     Assert.GreaterOrEqual(l.PointOfInterest, 0, $"seed {seed} ({l.Kind})");
                     Assert.AreEqual(HouseFeatures.PointOfInterestKind(l.Location), l.Props[l.PointOfInterest].Kind);
                 }
-                if (l.PointOfInterest >= 0 && Furnisher.Tall.Contains(l.Props[l.PointOfInterest].Kind))
+                if (l.PointOfInterest >= 0 && PropFootprints.Tall.Contains(l.Props[l.PointOfInterest].Kind))
                 {
                     tall++;
                     var p = l.Props[l.PointOfInterest];
-                    var f = Furnisher.FootprintOf(p.Kind); // (as placed: scaled to the place it took; 0 = 1)
+                    var f = PropFootprints.FootprintOf(p.Kind); // (as placed: scaled to the place it took; 0 = 1)
                     float k = p.Scale > 0f ? p.Scale : 1f;
                     if (HouseFeatures.AtAWall(l, p, new Rect(f.x * k, f.y * k, f.width * k, f.height * k))) backed++;
                     else loose.Add($"{seed}/{l.LevelIndex} {l.Kind} {p.Kind} scale {k:0.00} in {l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Type}");

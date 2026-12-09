@@ -35,9 +35,9 @@ namespace Stealth.Tests
                     foreach (var p in l.Props)
                     {
                         if (LevelLayout.FloorOf(p.Position.y + 0.3f) != floor) continue;
-                        if (!Furnisher.Tall.Contains(p.Kind) && !Furnisher.OnWall.Contains(p.Kind)) continue;
+                        if (!PropFootprints.Tall.Contains(p.Kind) && !PropFootprints.OnWall.Contains(p.Kind)) continue;
                         if (p.Kind is PropKind.Programmer or PropKind.Cage) continue; // the house's special places take a piece's spot later
-                        var foot = Furnisher.FootprintOf(p.Kind);
+                        var foot = PropFootprints.FootprintOf(p.Kind);
                         bool turned = Mathf.Abs(Mathf.Sin(p.RotationY * Mathf.Deg2Rad)) > 0.5f;
                         var size = turned ? new Vector2(foot.height, foot.width) : new Vector2(foot.width, foot.height);
                         float halfAlong = Mathf.Abs(along.x) > 0.5f ? size.x / 2f : size.y / 2f;
@@ -129,7 +129,7 @@ namespace Stealth.Tests
             foreach (var l in TestHouses.Sample)
                 foreach (var g in PropsOf(l).Where(x => x.room != null).GroupBy(x => (x.room, x.p.Kind)))
                 {
-                    int cap = Furnisher.CapOf(g.Key.Kind);
+                    int cap = PropBelonging.CapOf(g.Key.Kind);
                     if (cap == int.MaxValue) continue;
                     // (the special places and the stands under vents are put apart from the room's own furniture)
                     Assert.LessOrEqual(g.Count(), cap * (g.Key.room.Area > 70f ? 2 : 1) + 1,
@@ -154,14 +154,14 @@ namespace Stealth.Tests
                     var b = rs[0].bounds;
                     foreach (var r in rs) b.Encapsulate(r.bounds);
                     float top = b.max.y, bottom = b.min.y, slim = Mathf.Min(b.size.x, b.size.z);
-                    bool tall = Furnisher.Tall.Contains(kind), hangs = Furnisher.OnWall.Contains(kind);
+                    bool tall = PropFootprints.Tall.Contains(kind), hangs = PropFootprints.OnWall.Contains(kind);
                     if (tall && top < 1.3f) wrong.Add($"{kind} is listed tall but is {top:0.00} m high");
                     if (hangs && bottom < 0.3f) wrong.Add($"{kind} is listed as hung on a wall but starts at {bottom:0.00} m");
                     // big and over the sill line by more than a monitor: it would hide a window
                     bool pole = kind is PropKind.CoatRack or PropKind.IvStand; // a stand with hooks: nothing to hide a window behind
-                    if (!tall && !hangs && !pole && top > 1.75f && slim > 0.34f && bottom < 0.3f) wrong.Add($"{kind} ({top:0.00} m high, {slim:0.00} m deep) is missing from Furnisher.Tall");
+                    if (!tall && !hangs && !pole && top > 1.75f && slim > 0.34f && bottom < 0.3f) wrong.Add($"{kind} ({top:0.00} m high, {slim:0.00} m deep) is missing from PropFootprints.Tall");
                     if (!tall && !hangs && bottom > 0.6f && top > 1.2f && kind is not (PropKind.DeskLamp or PropKind.CoffeeMachine or PropKind.Microwave))
-                        wrong.Add($"{kind} (from {bottom:0.00} m up) is missing from Furnisher.OnWall");
+                        wrong.Add($"{kind} (from {bottom:0.00} m up) is missing from PropFootprints.OnWall");
                 }
                 finally { Object.DestroyImmediate(go); }
             }

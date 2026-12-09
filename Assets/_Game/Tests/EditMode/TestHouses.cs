@@ -64,13 +64,13 @@ namespace Stealth.Tests
             if (missing.Count == 1)
             {
                 var l = list[missing[0]].Generate();
-                made[0] = (l, Furnisher.LastRemoved);
+                made[0] = (l, WalkReport.LastRemoved);
             }
             else if (missing.Count > 1)
                 Parallel.For(0, missing.Count, new ParallelOptions { MaxDegreeOfParallelism = Threads }, i =>
                 {
                     var l = list[missing[i]].Generate();
-                    made[i] = (l, Furnisher.LastRemoved); // (the furnisher's statistics are the thread's own)
+                    made[i] = (l, WalkReport.LastRemoved); // (the furnisher's statistics are the thread's own)
                 });
             for (int i = 0; i < missing.Count; i++)
             {
@@ -101,7 +101,7 @@ namespace Stealth.Tests
         /// <summary>A house with the default settings, generated on first use.</summary>
         public static LevelLayout Get(int seed, int level, int players = 1) => Make(seed, level, players: players);
 
-        /// <summary>Furniture groups the final walkability check took out of a house made here (<see cref="Furnisher.LastRemoved"/> when it was generated).</summary>
+        /// <summary>Furniture groups the final walkability check took out of a house made here (<see cref="WalkReport.LastRemoved"/> when it was generated).</summary>
         public static int Removed(LevelLayout l) => s_Removed.TryGetValue(l, out var b) ? b.Removed : 0;
 
         public static int Removed(int seed, int level, int players = 1) => Removed(Get(seed, level, players));

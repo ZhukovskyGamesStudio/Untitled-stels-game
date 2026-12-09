@@ -21,7 +21,7 @@ namespace Stealth.Tests
                 if (p.Kind != PropKind.CashShelf) continue;
                 var rot = Quaternion.Euler(0f, p.RotationY, 0f);
                 float scale = p.Scale > 0f ? p.Scale : 1f;
-                foreach (var local in Furnisher.CashShelfSpots)
+                foreach (var local in FurnishGeometry.CashShelfSpots)
                     if ((p.Position + rot * (local * scale) - at).sqrMagnitude < 0.0025f) return true;
             }
             return false;

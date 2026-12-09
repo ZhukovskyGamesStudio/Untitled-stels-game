@@ -177,7 +177,7 @@ namespace Stealth.Level
             var boxes = new List<Rect>();
             var feet = new List<(int floor, Rect box)>();
             foreach (var p in l.Props)
-                if (p.Kind != PropKind.Hatch) feet.Add((LevelLayout.FloorOf(p.Position.y), Furnisher.FootAt(p.Kind, p.Position, p.RotationY)));
+                if (p.Kind != PropKind.Hatch) feet.Add((LevelLayout.FloorOf(p.Position.y), PropFootprints.FootAt(p.Kind, p.Position, p.RotationY)));
             for (int i = 0; i < l.AutoDoors.Count; i++)
             {
                 var pose = l.AutoDoors[i];
@@ -289,7 +289,7 @@ namespace Stealth.Level
             var swept = new List<(int floor, Rect box)>();
             var feet = new List<(int floor, Rect box)>();
             foreach (var p in l.Props)
-                if (p.Kind != PropKind.Hatch) feet.Add((LevelLayout.FloorOf(p.Position.y), Furnisher.FootAt(p.Kind, p.Position, p.RotationY)));
+                if (p.Kind != PropKind.Hatch) feet.Add((LevelLayout.FloorOf(p.Position.y), PropFootprints.FootAt(p.Kind, p.Position, p.RotationY)));
             var boxes = new List<Rect>();
             int total = 0;
             for (int i = 0; i < l.AutoDoors.Count && i < l.DoorLooks.Count; i++)

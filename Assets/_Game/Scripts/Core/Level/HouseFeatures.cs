@@ -300,7 +300,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// The spot lies on the open top of a table, a desk, a counter (pure): some furniture of <see cref="OpenTops"/> under it
-        /// and nothing tall (a cupboard, a rack: <see cref="Furnisher.Tall"/>) over it.
+        /// and nothing tall (a cupboard, a rack: <see cref="PropFootprints.Tall"/>) over it.
         /// </summary>
         public static bool OnOpenTop(LevelLayout l, Vector3 spot)
         {
@@ -310,8 +310,8 @@ namespace Stealth.Level
                 if (Mathf.Abs(p.Position.y - spot.y) > 2f) continue;
                 var local = Quaternion.Inverse(Quaternion.Euler(0f, p.RotationY, 0f)) * (spot - p.Position);
                 float scale = p.Scale > 0f ? p.Scale : 1f;
-                if (!Furnisher.FootprintOf(p.Kind).Contains(new Vector2(local.x, local.z) / scale)) continue;
-                if (Furnisher.Tall.Contains(p.Kind)) return false;
+                if (!PropFootprints.FootprintOf(p.Kind).Contains(new Vector2(local.x, local.z) / scale)) continue;
+                if (PropFootprints.Tall.Contains(p.Kind)) return false;
                 open |= OpenTops.Contains(p.Kind) && spot.y > p.Position.y + 0.3f;
             }
             return open;
@@ -500,7 +500,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// The vault's treasure off the floor: once the vault is furnished, onto the tops of the stacks of cash on its cash
-        /// shelves (<see cref="Furnisher.CashShelfSpots"/>; not where a loot spot already is), in a shuffled order (its own
+        /// shelves (<see cref="FurnishGeometry.CashShelfSpots"/>; not where a loot spot already is), in a shuffled order (its own
         /// stream) so the first few — the ones the server lays — are spread over the shelves, each with its long side along
         /// its shelf. With fewer than three such places (a vault of deposit boxes only) the ring on the floor stays.
         /// </summary>
@@ -513,7 +513,7 @@ namespace Stealth.Level
                 if (p.Kind != PropKind.CashShelf || l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id != l.VaultRoom) continue;
                 var rot = Quaternion.Euler(0f, p.RotationY, 0f);
                 float scale = p.Scale > 0f ? p.Scale : 1f;
-                foreach (var local in Furnisher.CashShelfSpots)
+                foreach (var local in FurnishGeometry.CashShelfSpots)
                 {
                     var at = p.Position + rot * (local * scale);
                     bool taken = false;
@@ -749,8 +749,8 @@ namespace Stealth.Level
             // a big piece of furniture with nothing standing on it stands in for the 2 m console / table / bench (not a desk
             // or a counter: lamps and appliances stand on those, and desks climb up to high vents); smaller than the
             // place — the place shrinks to its footprint
-            var need = Furnisher.FootprintOf(kind);
-            // the place is tall (Furnisher.Tall): never where it would stand in front of a window (a low piece may have)
+            var need = PropFootprints.FootprintOf(kind);
+            // the place is tall (PropFootprints.Tall): never where it would stand in front of a window (a low piece may have)
             var windows = LevelGeometry.WindowSpots(l);
             bool AtWindow(Vector3 p)
             {
@@ -761,7 +761,7 @@ namespace Stealth.Level
             // big enough first (a sofa's or a shelf's footprint shrank the medical table to a toy): at most a little smaller
             // than the place, then away from the hatch where the house allows it (a small first house has no "far")
             bool full = FullSize.Contains(kind);
-            // the furnisher stood it whole against a wall already (Furnisher.Station)
+            // the furnisher stood it whole against a wall already (WallFurnisher.Station)
             int placed = full ? l.Props.FindIndex(p => p.Kind == kind) : -1;
             if (placed >= 0) { l.PointOfInterest = placed; return; }
             if (full && PlaceWhole(l, kind, need, rng, AtWindow)) return;
@@ -770,7 +770,7 @@ namespace Stealth.Level
             if (kind == PropKind.MedTable && PlaceWhole(l, kind, need, rng, AtWindow, TreatmentOver, r => Treatment(l, r))) return;
             // big enough first, then a tall one with its back to a wall: big at a wall, a tall one whole in the place of any
             // piece at a wall (the rooms whose consoles it took became charging rooms), big free, small at a wall, small free
-            bool tallOne = Furnisher.Tall.Contains(kind);
+            bool tallOne = PropFootprints.Tall.Contains(kind);
             if (Take(MinPointScale, true) || tallOne && PlaceWhole(l, kind, need, rng, AtWindow)) return;
             foreach (float least in new[] { MinPointScale, 0f })
             foreach (bool wall in new[] { true, false })
@@ -790,12 +790,12 @@ namespace Stealth.Level
                     var options = new List<int>();
                     for (int i = 0; i < l.Props.Count; i++)
                         if (l.Props[i].Kind == wanted && !l.IsClimbPiece(l.Props[i].Position) && (l.Props[i].Position - l.HatchPosition).magnitude > away
-                            && (!Furnisher.Tall.Contains(kind) || !AtWindow(l.Props[i].Position) && (!wall || AtAWall(l, l.Props[i], Furnisher.FootprintOf(wanted))))) options.Add(i);
-                    var room = Furnisher.FootprintOf(wanted);
+                            && (!PropFootprints.Tall.Contains(kind) || !AtWindow(l.Props[i].Position) && (!wall || AtAWall(l, l.Props[i], PropFootprints.FootprintOf(wanted))))) options.Add(i);
+                    var room = PropFootprints.FootprintOf(wanted);
                     if (options.Count == 0 || Mathf.Min(1f, room.width / need.width, room.height / need.height) < least) continue;
                     int pick = options[rng.Next(options.Count)];
                     var p = l.Props[pick];
-                    var have = Furnisher.FootprintOf(wanted);
+                    var have = PropFootprints.FootprintOf(wanted);
                     p.Kind = kind;
                     p.Scale = Mathf.Min(1f, have.width / need.width, have.height / need.height);
                     p.Position += Quaternion.Euler(0f, p.RotationY, 0f) * new Vector3(have.center.x - need.center.x * p.Scale, 0f, have.center.y - need.center.y * p.Scale);
@@ -826,7 +826,7 @@ namespace Stealth.Level
         /// <summary>A room where patients are treated (pure): a treatment room, or a hospital's consulting room.</summary>
         public static bool Treatment(LevelLayout l, PlanRoom r) =>
             r.Type == RoomType.Infirmary
-            || (r.Type == RoomType.Office && l.PlanKind == HouseKind.Hospital && Furnisher.PracticeOf(l.Seed, r.Id) == Practice.Consulting);
+            || (r.Type == RoomType.Office && l.PlanKind == HouseKind.Hospital && ClinicRooms.PracticeOf(l.Seed, r.Id) == Practice.Consulting);
 
         /// <summary>
         /// A <see cref="FullSize"/> point of interest at full size in the place of a piece (see <see cref="WholeAt"/>), away
@@ -846,10 +846,10 @@ namespace Stealth.Level
                     if (inRoom != null && (l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) is not PlanRoom its || !inRoom(its))) continue;
                     // only a piece with its back to a wall (WholeAt lines the backs up: a plant or a drip stand out in the room
                     // put the 2 m table in the middle of a treatment room)
-                    var foot = Furnisher.FootprintOf(p.Kind);
+                    var foot = PropFootprints.FootprintOf(p.Kind);
                     float s = p.Scale > 0f ? p.Scale : 1f;
                     if (!AtAWall(l, p, new Rect(foot.x * s, foot.y * s, foot.width * s, foot.height * s))) continue;
-                    if (WholeAt(l, i, need) is not Vector3 at || (Furnisher.Tall.Contains(kind) && atWindow(at))) continue;
+                    if (WholeAt(l, i, need) is not Vector3 at || (PropFootprints.Tall.Contains(kind) && atWindow(at))) continue;
                     options.Add((i, at));
                 }
                 if (options.Count == 0) continue;
@@ -864,7 +864,7 @@ namespace Stealth.Level
                     piece.Position = spot;
                     l.Props[pick] = piece;
                     // among a room's own furniture (a treatment room's): never in front of what opens beside it
-                    if (inRoom != null && Furnisher.OpeningClashes(l).Exists(c => c.prop == pick || c.other == pick)) { l.Props[pick] = was; continue; }
+                    if (inRoom != null && PropOpening.OpeningClashes(l).Exists(c => c.prop == pick || c.other == pick)) { l.Props[pick] = was; continue; }
                     l.PointOfInterest = pick;
                     return true;
                 }
@@ -881,7 +881,7 @@ namespace Stealth.Level
         public static Vector3? WholeAt(LevelLayout l, int index, Rect need)
         {
             var p = l.Props[index];
-            var have = Furnisher.FootprintOf(p.Kind);
+            var have = PropFootprints.FootprintOf(p.Kind);
             float s = p.Scale > 0f ? p.Scale : 1f;
             var turn = Quaternion.Euler(0f, p.RotationY, 0f);
             var at = p.Position + turn * new Vector3(have.center.x * s - need.center.x, 0f, have.yMin * s - need.yMin);
@@ -902,7 +902,7 @@ namespace Stealth.Level
                 if (j == index) continue;
                 var o = l.Props[j];
                 if (Mathf.Abs(o.Position.y - p.Position.y) > 1.5f) continue;
-                var ob = Box(o.Position, Quaternion.Euler(0f, o.RotationY, 0f), Furnisher.FootprintOf(o.Kind), o.Scale > 0f ? o.Scale : 1f);
+                var ob = Box(o.Position, Quaternion.Euler(0f, o.RotationY, 0f), PropFootprints.FootprintOf(o.Kind), o.Scale > 0f ? o.Scale : 1f);
                 if (ob.Overlaps(Shrink(box, 0.03f))) return null;
             }
             var front = Shrink(box, -0.9f);                                // a step round it: doors open, hatches are reached

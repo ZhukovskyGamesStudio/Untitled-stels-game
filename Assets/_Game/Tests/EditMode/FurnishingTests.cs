@@ -22,7 +22,7 @@ namespace Stealth.Tests
             foreach (var l in Houses())
                 foreach (var r in l.Plan.Rooms)
                 {
-                    var kinds = Furnisher.SignaturesOf(l, r); // (a hospital's office by its practice)
+                    var kinds = RoomSignatures.SignaturesOf(l, r); // (a hospital's office by its practice)
                     if (kinds == null || r.Id == l.VaultRoom) continue;
                     rooms[r.Type] = (rooms.TryGetValue(r.Type, out var n) ? n : 0) + 1;
                     bool has = l.Props.Any(p => kinds.Contains(p.Kind) && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r);

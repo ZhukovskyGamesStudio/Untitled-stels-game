@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Stealth.Tests
 {
     /// <summary>
-    /// The furniture's contract with the player: what looks like it opens, opens (every piece of <see cref="Furnisher.Opens"/>
+    /// The furniture's contract with the player: what looks like it opens, opens (every piece of <see cref="PropOpening.Opens"/>
     /// has moving parts, named so <see cref="Storage"/> moves them), and nothing baked into a model looks like a thing to take
     /// (a loose keyboard, a book, shoes, clothes) — such things are spots where the real item lies now and then
     /// (<see cref="PropSpots"/>). Both came apart before: each model decided for itself, and nothing checked.
@@ -32,7 +32,7 @@ namespace Stealth.Tests
             var bad = new List<string>();
             foreach (var (kind, prefab) in Props())
             {
-                if (!Furnisher.Opens.Contains(kind)) continue;
+                if (!PropOpening.Opens.Contains(kind)) continue;
                 int parts = prefab.GetComponentsInChildren<Transform>(true).Count(t => StorageMath.ParsePart(t.name, out _, out _, out _));
                 if (parts == 0) bad.Add(kind.ToString());
             }
@@ -62,7 +62,7 @@ namespace Stealth.Tests
             var bad = new List<string>();
             foreach (var (kind, prefab) in Props())
             {
-                if (Furnisher.Opens.Contains(kind) || FixedFronts.Contains(kind)) continue;
+                if (PropOpening.Opens.Contains(kind) || FixedFronts.Contains(kind)) continue;
                 var shut = prefab.GetComponentsInChildren<Renderer>(true).Select(r => r.name)
                     .Where(n => !StorageMath.ParsePart(n, out _, out _, out _) && (n.Contains("Door") || n.Contains("Drawer") || n.Contains("Front")))
                     .Distinct().ToList();

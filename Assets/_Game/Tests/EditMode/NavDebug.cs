@@ -43,7 +43,7 @@ namespace Stealth.Tests
         {
             LevelGenerator.Timing.Reset();
             int removed = 0, dropped = 0;
-            for (int i = 0; i < 10; i++) { LevelGenerator.Generate(1000 + i * 7919, 3 + i % 3); removed += Furnisher.LastRemoved; dropped += Furnisher.LastDroppedItems; }
+            for (int i = 0; i < 10; i++) { LevelGenerator.Generate(1000 + i * 7919, 3 + i % 3); removed += WalkReport.LastRemoved; dropped += WalkReport.LastDroppedItems; }
             Debug.Log($"[TIME] plan {LevelGenerator.Timing.Plan} check {LevelGenerator.Timing.Check} furnish {LevelGenerator.Timing.Furnish} walk {LevelGenerator.Timing.Walk} (grid {LevelGenerator.Timing.Grid} flood {LevelGenerator.Timing.Flood} reach {LevelGenerator.Timing.Reach} barrier {LevelGenerator.Timing.Barrier}, {LevelGenerator.Timing.Rounds} rounds, removed {removed}, dropped {dropped}) ms for 10 houses");
         }
 
@@ -54,7 +54,7 @@ namespace Stealth.Tests
             {
                 var l = LevelGenerator.Generate(seed, 4);
                 var perFloor = string.Join(",", Enumerable.Range(0, l.Floors).Select(f => l.ItemSpots.Count(p => LevelLayout.FloorOf(p.y) == f)));
-                Debug.Log($"[WALK] seed {seed}: removed {Furnisher.LastRemoved} groups, dropped {Furnisher.LastDroppedItems} items, items per floor {perFloor}, props {l.Props.Count}; " + string.Join(" / ", Furnisher.LastNotes.Distinct()));
+                Debug.Log($"[WALK] seed {seed}: removed {WalkReport.LastRemoved} groups, dropped {WalkReport.LastDroppedItems} items, items per floor {perFloor}, props {l.Props.Count}; " + string.Join(" / ", WalkReport.LastNotes.Distinct()));
             }
         }
 

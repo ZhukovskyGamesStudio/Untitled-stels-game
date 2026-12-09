@@ -1241,11 +1241,11 @@ namespace Stealth.EditorTools
         /// the drawer, with a collider — loot lies and falls on it): on the model's own bottom, a third of a metre under
         /// the front's top at chest height, the front hid the loot from a standing player.
         /// </summary>
-        /// <summary>As <see cref="Opening(GameObject)"/>, the parts facing the back for a kind that opens there (<see cref="Furnisher.OpensAtBack"/>).</summary>
+        /// <summary>As <see cref="Opening(GameObject)"/>, the parts facing the back for a kind that opens there (<see cref="PropOpening.OpensAtBack"/>).</summary>
         static GameObject Opening(GameObject go, PropKind kind)
         {
             Opening(go);
-            go.GetComponent<Stealth.Items.Storage>().OpensBack = Furnisher.OpensAtBack.Contains(kind);
+            go.GetComponent<Stealth.Items.Storage>().OpensBack = PropOpening.OpensAtBack.Contains(kind);
             return go;
         }
 

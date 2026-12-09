@@ -25,7 +25,7 @@ namespace Stealth.Tests
                 foreach (var t in things)
                 {
                     // the piece under it: its footprint holds the thing
-                    var owner = l.Props.FirstOrDefault(p => Mathf.Abs(p.Position.y - t.Position.y) < 2f && Furnisher.FootAt(p.Kind, p.Position, p.RotationY).Contains(new Vector2(t.Position.x, t.Position.z))
+                    var owner = l.Props.FirstOrDefault(p => Mathf.Abs(p.Position.y - t.Position.y) < 2f && PropFootprints.FootAt(p.Kind, p.Position, p.RotationY).Contains(new Vector2(t.Position.x, t.Position.z))
                                                            && p.Kind is PropKind.Bookshelf or PropKind.ToiletStall or PropKind.TrashBin);
                     Assert.IsTrue(owner.Kind is PropKind.Bookshelf or PropKind.ToiletStall or PropKind.TrashBin, $"{ItemCatalog.Shapes[t.Shape].Id} at {t.Position} lies on no piece of its own");
                     float over = t.Position.y - owner.Position.y;

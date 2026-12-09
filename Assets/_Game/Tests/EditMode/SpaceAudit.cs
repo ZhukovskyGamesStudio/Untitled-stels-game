@@ -42,11 +42,11 @@ namespace Stealth.Tests
                 foreach (var (seed, house) in houses)
                 {
                     var l = LevelGenerator.Generate(seed, house);
-                    var cut = Furnisher.LastCut.ToList();
+                    var cut = WalkReport.LastCut.ToList();
                     ActiveLevel.Load(l, art);
                     var root = ActiveLevel.Root;
                     var shell = ActiveLevel.Shell;
-                    sb.AppendLine($"=== house seed {seed} level {house}: {l.Rooms.Count} rooms, {l.Props.Count} props, {shell.Windows.Count} windows, {l.Floors} floors, walk check removed {Furnisher.LastRemoved} groups, vault room {l.VaultRoom}, hidden {l.HiddenRoom}");
+                    sb.AppendLine($"=== house seed {seed} level {house}: {l.Rooms.Count} rooms, {l.Props.Count} props, {shell.Windows.Count} windows, {l.Floors} floors, walk check removed {WalkReport.LastRemoved} groups, vault room {l.VaultRoom}, hidden {l.HiddenRoom}");
 
                     // --- the placed props with their real bounds
                     var props = new List<(PropKind kind, Bounds b, PlanRoom room, Vector3 pos)>();
@@ -84,7 +84,7 @@ namespace Stealth.Tests
                             if (overlap < 0.05f) continue;
                             float over = Mathf.Min(p.b.max.y, top) - Mathf.Max(p.b.min.y, sill);
                             if (over < 0.08f) continue;                                                // stays under the sill
-                            if (!Furnisher.Tall.Contains(p.kind) && !Furnisher.OnWall.Contains(p.kind)) { lowCount++; continue; } // a desk, a sofa: fine
+                            if (!PropFootprints.Tall.Contains(p.kind) && !PropFootprints.OnWall.Contains(p.kind)) { lowCount++; continue; } // a desk, a sofa: fine
                             sb.AppendLine($"  WINDOW {p.kind} in {p.room?.Type} covers the window at {pos:0.0}: {overlap:0.00} m wide, {over:0.00} m high (top {p.b.max.y - (pos.y - LevelMetrics.WindowCenterY):0.00})");
                             Count($"window covered by {p.kind}");
                             Count("window covered (all)");

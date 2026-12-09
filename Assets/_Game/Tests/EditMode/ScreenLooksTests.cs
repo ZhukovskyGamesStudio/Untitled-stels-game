@@ -203,13 +203,13 @@ namespace Stealth.Tests
         [Test]
         public void WhatIsLookedAtFromItsFrontKeepsItClear()
         {
-            Assert.IsTrue(Furnisher.NeedsFront(PropKind.LogoTotem), "a totem's screen is not put against the side of a cupboard");
-            Assert.IsTrue(Furnisher.NeedsFront(PropKind.Cabinet), "nor a chest's drawers");
-            Assert.IsFalse(Furnisher.NeedsFront(PropKind.Plant));
-            foreach (var k in Furnisher.Faced)
+            Assert.IsTrue(PropOpening.NeedsFront(PropKind.LogoTotem), "a totem's screen is not put against the side of a cupboard");
+            Assert.IsTrue(PropOpening.NeedsFront(PropKind.Cabinet), "nor a chest's drawers");
+            Assert.IsFalse(PropOpening.NeedsFront(PropKind.Plant));
+            foreach (var k in PropOpening.Faced)
             {
-                Assert.IsFalse(Furnisher.Opens.Contains(k), $"{k}: either it opens or it is looked at");
-                Assert.Greater(Furnisher.OpenReach(k), Furnisher.OpenReach(PropKind.Cabinet), $"{k}: seen from a step back");
+                Assert.IsFalse(PropOpening.Opens.Contains(k), $"{k}: either it opens or it is looked at");
+                Assert.Greater(PropOpening.OpenReach(k), PropOpening.OpenReach(PropKind.Cabinet), $"{k}: seen from a step back");
             }
         }
 

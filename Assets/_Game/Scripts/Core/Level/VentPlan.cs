@@ -15,7 +15,7 @@ namespace Stealth.Level
         public bool Closed;
         /// <summary>
         /// The way up to it (−1: none, only down): a chest-high piece right under it and a step beside it on this side
-        /// (0 +x, 1 −x, 2 +z, 3 −z) — floor → step → top → a crouched jump into the duct (<see cref="Furnisher.ClimbOf"/>).
+        /// (0 +x, 1 −x, 2 +z, 3 −z) — floor → step → top → a crouched jump into the duct (<see cref="ClimbRules.ClimbOf"/>).
         /// </summary>
         public int ClimbDir;
     }
