@@ -90,7 +90,10 @@ namespace Stealth.Game
     /// What the scene and the screens may take from the game: each subject by its name — <c>Run.Stats</c>, <c>Run.Sewer</c>,
     /// <c>Run.Items</c> — so a class's dependencies on the run read from its code, never "the whole GameManager"
     /// (DependencyTests.GameManagerIsReachedOnlyThroughRun). Everything is null while there is no game (menus, tests,
-    /// a prefab in the editor): <see cref="Active"/> says whether there is one.
+    /// a prefab in the editor): <see cref="Active"/> says whether there is one. A class lists what it takes at its head,
+    /// one line each (<c>static GameSewer Sewer =&gt; Run.Sewer;</c>), and uses those names inside — never <c>Run.</c> in a
+    /// method (DependencyTests.RunIsTakenOnlyInDependencyDeclarations). Read on every use, not kept: the manager comes and
+    /// goes with the session, on a client after the players, and the screens outlive it.
     /// </summary>
     public static class Run
     {

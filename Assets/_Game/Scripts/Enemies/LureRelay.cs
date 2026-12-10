@@ -17,6 +17,11 @@ namespace Stealth.Enemies
     /// </summary>
     public class LureRelay : SecurityDevice
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameRoles Roles => Run.Roles;
+        static IRunView View => Run.View;
+
         [SerializeField] internal RelayProfile Profile;
         [Tooltip("Plays a teammate's recorded words from the loudspeaker, in 3D, muffled by the walls like any voice.")]
         public VoicePlayback Voice;
@@ -63,9 +68,9 @@ namespace Stealth.Enemies
             foreach (var p in PlayerController.All)
                 if (!p.Downed && Vector3.Distance(p.transform.position, transform.position) > GameManager.LureNear) m_Far.Add(p.ClientId);
             ulong speaker = 0;
-            bool voiced = Run.Active && Run.View.Phase == RunPhase.Playing && m_Far.Count >= 2
+            bool voiced = InRun && View.Phase == RunPhase.Playing && m_Far.Count >= 2
                 && VoiceHub.LureServer(NetId, m_Far, roll, Profile.SnippetMin, Profile.SnippetMax, out speaker);
-            if (Run.Active) Run.Roles.LureCallServer(transform.position, roll, voiced ? speaker : (ulong?)null);
+            if (InRun) Roles.LureCallServer(transform.position, roll, voiced ? speaker : (ulong?)null);
             if (!voiced) Pulse(PulseLure);
         }
 

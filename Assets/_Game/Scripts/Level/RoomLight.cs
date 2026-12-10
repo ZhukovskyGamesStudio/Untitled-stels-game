@@ -13,6 +13,10 @@ namespace Stealth.Level
     /// </summary>
     public class RoomLight : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
         [Tooltip("The light of the room (a child under the ceiling).")]
         [SerializeField] internal Light Lamp;
         [SerializeField] internal bool Flicker;
@@ -146,7 +150,7 @@ namespace Stealth.Level
         {
             if (m_Light == null) return;
             float k = Flicker ? LightMath.Flicker(Time.time + Seed) : 1f;
-            bool alarm = Run.Active && Run.View.AlarmActive;
+            bool alarm = InRun && View.AlarmActive;
             bool switched = m_Room >= 0 && World.IsOpened(OpenKeys.Lights(m_Room));
             // A steady lamp (no flicker, no alarm) whose switch and style look are as last frame has nothing to change
             // (2026-12-02: ~300 lamps rewrote their light every frame). Once in a while it applies anyway, in case the style

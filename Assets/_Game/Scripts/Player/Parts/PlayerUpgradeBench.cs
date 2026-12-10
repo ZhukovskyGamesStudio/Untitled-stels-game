@@ -15,6 +15,10 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerUpgradeBench
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameUpgradeBench UpgradeBench => Run.UpgradeBench;
+
         readonly PlayerController m_Player;
 
         internal PlayerUpgradeBench(PlayerController owner)
@@ -31,7 +35,7 @@ namespace Stealth.Player
         internal void UpdateUpgrades(bool menu)
         {
             if (!m_Player.AtUpgrades) { m_UpgradesOpenedNow = false; return; }
-            bool shut = menu || m_Player.Downed || !Run.Active || !Run.UpgradeBench.AtUpgradeBench(m_Player.transform.position) || m_Player.SeatIndex >= 0;
+            bool shut = menu || m_Player.Downed || !InRun || !UpgradeBench.AtUpgradeBench(m_Player.transform.position) || m_Player.SeatIndex >= 0;
             // (the press that opened it is not the press that shuts it)
             bool pressed = Controls.Pressed(GameAction.Interact);
             if (m_UpgradesOpenedNow && (pressed || Controls.Pressed(GameAction.Hands))) shut = true;

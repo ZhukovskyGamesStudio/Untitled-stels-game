@@ -22,6 +22,11 @@ namespace Stealth.Player
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour, IIntruder
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameReconnects Reconnects => Run.Reconnects;
+        static IRunView RunView => Run.View;
+
         PlayerAilments m_AilmentsPart;
         PlayerAir m_AirPart;
         PlayerBodyView m_BodyViewPart;
@@ -286,7 +291,7 @@ namespace Stealth.Player
 
         public void Unbind()
         {
-            if (IsServer && !IsOwner) Run.Reconnects?.PlayerLeftServer(this); // keep the backpack and the spot for a reconnect
+            if (IsServer && !IsOwner) Reconnects?.PlayerLeftServer(this); // keep the backpack and the spot for a reconnect
             s_All.Remove(this);
             IsSpawned = false;
             m_Link = null;
@@ -370,7 +375,7 @@ namespace Stealth.Player
         /// </summary>
         bool FreeCursor(bool menu)
         {
-            bool runOver = Run.Active && Run.View.Phase == RunPhase.Failed;
+            bool runOver = InRun && RunView.Phase == RunPhase.Failed;
             bool free = menu || CursorMode || Choosing || AtUpgrades || AtCamp != null || runOver;
             Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = free;
@@ -525,7 +530,7 @@ namespace Stealth.Player
                         Link.SendBot(command);
                     }
 
-            if (!Run.Active || !Controls.Pressed(GameAction.Interact) || Run.View.Phase != RunPhase.Playing) return;
+            if (!InRun || !Controls.Pressed(GameAction.Interact) || RunView.Phase != RunPhase.Playing) return;
             // (the exit is a shaft with a ladder like the entry's: nothing to sit in; out of a hatch if ever put in one)
             if (InHatch) UseActions.SetHatch(false);
         }
@@ -719,7 +724,7 @@ namespace Stealth.Player
         public bool Espresso => RamUntil > Session.ServerTime;
 
         /// <summary>This player has used a hammer in this house: they cannot again (a teammate can), every peer.</summary>
-        public bool TiredArms => IsServer ? Run.Active && Run.View.Phase == RunPhase.Playing && CraftedGear.HammeredIn == Run.View.Level.Seed : CraftedGear.TiredReplicated;
+        public bool TiredArms => IsServer ? InRun && RunView.Phase == RunPhase.Playing && CraftedGear.HammeredIn == RunView.Level.Seed : CraftedGear.TiredReplicated;
 
         /// <summary>The gear's flags for the wire: 1 tired arms.</summary>
         public byte GearFlags => (byte)(TiredArms ? 1 : 0);

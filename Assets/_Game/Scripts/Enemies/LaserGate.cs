@@ -17,6 +17,10 @@ namespace Stealth.Enemies
     /// </summary>
     public class LaserGate : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static IAlarm Alarm => Run.Alarm;
+        static bool InRun => Run.Active;
+
         [SerializeField] internal Transform EmitterA;
         [SerializeField] internal Transform EmitterB;
         [Tooltip("Pre-built beam objects (unit length along X). Low / Moving use the first, Blinking uses three.")]
@@ -133,7 +137,7 @@ namespace Stealth.Enemies
                 if (m_HitCooldown.TryGetValue(p.ClientId, out var until) && Time.time < until) continue;
                 m_HitCooldown[p.ClientId] = Time.time + Profile.HitCooldown;
                 p.HitServer(transform.position);
-                if (Run.Active) Run.Alarm.RaiseAlarmServer(transform.position, Profile.AlarmRadius);
+                if (InRun) Alarm.RaiseAlarmServer(transform.position, Profile.AlarmRadius);
             }
         }
     }

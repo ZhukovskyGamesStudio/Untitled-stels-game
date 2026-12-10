@@ -78,6 +78,27 @@ namespace Stealth.Tests
                 + "Run.View…), or add the narrow member to the interface it belongs to in Game/Run.cs:\n" + string.Join("\n", found));
         }
 
+        static readonly Regex RunUse = new(@"(?<![\w.])(?:Stealth\.)?(?:Game\.)?Run\.[A-Z]\w*");
+        static readonly Regex RunDeclaration = new(@"^\s*static\s+[\w.<>?]+\s+\w+\s*=>\s*(?:Stealth\.)?(?:Game\.)?Run\.\w+;\s*$");
+
+        /// <summary>
+        /// What a class takes from the run is listed at its head, one line each — <c>static GameSewer Sewer =&gt; Run.Sewer;</c>,
+        /// <c>static bool InRun =&gt; Run.Active;</c> — and its methods use those names, never <c>Run.</c> itself: the class's
+        /// dependencies on the run read from one block, like a constructor's parameters. (Read on every use, not kept in a
+        /// field: the manager is a network object that comes and goes with the session, the screens outlive it.)
+        /// </summary>
+        [Test]
+        public void RunIsTakenOnlyInDependencyDeclarations()
+        {
+            string[] holders = { "Game/GameManager.cs", "Game/Manager/", "Game/Run.cs", "Game/OfflineLinks.cs", "Game/Boot.cs", "Net/" };
+            var found = Code().Where(f => !holders.Any(h => f.Key.StartsWith(h)))
+                .SelectMany(f => f.Value.Split('\n').Select((line, i) => (line, i))
+                    .Where(x => RunUse.IsMatch(x.line) && !RunDeclaration.IsMatch(x.line.TrimEnd('\r')))
+                    .Select(x => $"{f.Key}:{x.i + 1}: {x.line.Trim()}")).ToList();
+            CollectionAssert.IsEmpty(found, "Run used inside a method — declare it at the head of the class "
+                + "(static GameSewer Sewer => Run.Sewer;) and use the name:\n" + string.Join("\n", found));
+        }
+
         static readonly Regex OpenCollection = new(
             @"public\s+static\s+(?:readonly\s+)?(?:List|HashSet|Dictionary|Queue|Stack|SortedList|SortedDictionary)<[^;=(]*>\s+(?<name>\w+)\s*(?:=(?!>)(?<init>[^;]*);|;)");
 

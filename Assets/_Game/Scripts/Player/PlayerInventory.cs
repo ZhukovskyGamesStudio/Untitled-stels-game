@@ -13,6 +13,14 @@ namespace Stealth.Player
     /// </summary>
     public class PlayerInventory : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static GameCarExtras CarExtras => Run.CarExtras;
+        static Stealth.Vehicles.Cargo Cargo => Run.Cargo;
+        static bool InRun => Run.Active;
+        static IItemSpawner RunItems => Run.Items;
+        static GameSewer Sewer => Run.Sewer;
+        static GameStats Stats => Run.Stats;
+
         /// <summary>What is carried (replicated).</summary>
         public readonly Backpack Backpack = new();
         /// <summary>Bumped on every change (the network twin replicates on change).</summary>
@@ -76,7 +84,7 @@ namespace Stealth.Player
         }
 
         /// <summary>Server: the radio takes a cassette of this backpack (GameManager.InsertCassetteServer checks the radio and the car).</summary>
-        public void CassetteServer(int index) => Run.CarExtras?.InsertCassetteServer(GetComponent<PlayerController>(), index);
+        public void CassetteServer(int index) => CarExtras?.InsertCassetteServer(GetComponent<PlayerController>(), index);
 
         /// <summary>Server: the cassette at <paramref name="index"/> leaves the backpack for the radio (false: not a cassette, or not now).</summary>
         public bool TakeCassetteServer(int index, out int song)
@@ -115,8 +123,8 @@ namespace Stealth.Player
             var at = item.transform.position;
             float yaw = item.transform.eulerAngles.y;
             Session.Despawn(item.gameObject);
-            if (evicted is { } held) Run.Items?.SpawnItemServer(held.Shape, held.Color, at, yaw);
-            Run.Stats?.NoteServer(GetComponent<PlayerController>(), StatKind.Pickups);
+            if (evicted is { } held) RunItems?.SpawnItemServer(held.Shape, held.Color, at, yaw);
+            Stats?.NoteServer(GetComponent<PlayerController>(), StatKind.Pickups);
         }
 
         public void MoveServer(int index, byte x, byte y, byte rot)
@@ -149,18 +157,18 @@ namespace Stealth.Player
             if (!ServerReach.Within(transform.position, position, ReachDistance))
                 position = transform.position + transform.forward * 0.8f;
             var e = Backpack.Entries[index];
-            if (Run.Active && Run.Sewer.OverCarBed(position, out var spot))
+            if (InRun && Sewer.OverCarBed(position, out var spot))
             {
                 // onto the car's bed, on the free cells nearest to the spot; a full bed takes nothing (it stays in the backpack)
-                if (!Run.Cargo.TryPut(e.Shape, e.Color, spot, out _)) return;
+                if (!Cargo.TryPut(e.Shape, e.Color, spot, out _)) return;
                 Backpack.Entries.RemoveAt(index);
                 Backpack.Changed();
                 return;
             }
             Backpack.Entries.RemoveAt(index);
             Backpack.Changed();
-            if (!Run.Active) return;
-            var item = Run.Items.SpawnItemServer(e.Shape, e.Color, position, yaw);
+            if (!InRun) return;
+            var item = RunItems.SpawnItemServer(e.Shape, e.Color, position, yaw);
             // a lure speaker dropped on the floor starts playing after a moment (time to walk away)
             if (e.Shape == ItemCatalog.Speaker && item != null)
             {
@@ -176,14 +184,14 @@ namespace Stealth.Player
         public void DepositServer(int index)
         {
             if (index < 0 || index >= Backpack.Entries.Count || !CanAct || Backpack.Locked(index)) return;
-            if (!Run.Active || !Run.Sewer.CanBurnAt(transform.position)) return;
+            if (!InRun || !Sewer.CanBurnAt(transform.position)) return;
             var e = Backpack.Entries[index];
             if (ItemCatalog.Unburnable(e.Shape)) return;
             Backpack.Entries.RemoveAt(index);
             Backpack.Changed();
             // at the car it goes into the shredder (fuel once chewed); in the entry hatch it burns at once
-            if (Run.Sewer.AtCar(transform.position)) Run.Sewer.GrindServer(GetComponent<PlayerController>(), e.Shape, e.Color);
-            else Run.Sewer.BurnServer(GetComponent<PlayerController>(), e.Value);
+            if (Sewer.AtCar(transform.position)) Sewer.GrindServer(GetComponent<PlayerController>(), e.Shape, e.Color);
+            else Sewer.BurnServer(GetComponent<PlayerController>(), e.Value);
         }
 
         /// <summary>Server: a battery recharges a flashlight below full charge and is used up.</summary>
@@ -289,7 +297,7 @@ namespace Stealth.Player
             foreach (var e in items)
             {
                 if (Backpack.CanPlace(e.Shape, e.Rot, e.X, e.Y)) Backpack.Entries.Add(e);
-                else if (!GiveServer(e.Shape, e.Color)) Run.Items?.SpawnItemServer(e.Shape, e.Color, transform.position + Vector3.up * 0.3f, 0f);
+                else if (!GiveServer(e.Shape, e.Color)) RunItems?.SpawnItemServer(e.Shape, e.Color, transform.position + Vector3.up * 0.3f, 0f);
             }
             Backpack.Changed();
         }

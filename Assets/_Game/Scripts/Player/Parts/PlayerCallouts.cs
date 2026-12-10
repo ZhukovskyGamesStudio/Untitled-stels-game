@@ -15,6 +15,11 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerCallouts
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static PingBoard Pings => Run.Pings;
+        static IRunView View => Run.View;
+
         readonly PlayerController m_Player;
 
         internal PlayerCallouts(PlayerController owner)
@@ -31,14 +36,14 @@ namespace Stealth.Player
         internal void UpdateCallouts()
         {
             // knocked out: call the team to the body (seen through walls by everyone for a while)
-            if (m_Player.KnockedOut && !UiFocus.PauseMenu && Controls.Pressed(GameAction.CallHelp) && Run.Active)
+            if (m_Player.KnockedOut && !UiFocus.PauseMenu && Controls.Pressed(GameAction.CallHelp) && InRun)
             {
                 m_Player.Link.SendPing(m_Player.transform.position + Vector3.up * 0.4f);
                 return;
             }
             // Knocked out: still a teammate — pings and marks from the eyes of the one being watched.
             bool canCall = !m_Player.Downed || m_Player.Watching != null;
-            if (UiFocus.PauseMenu || !canCall || m_Player.CursorMode || m_Player.Camera == null || !Run.Active) return;
+            if (UiFocus.PauseMenu || !canCall || m_Player.CursorMode || m_Player.Camera == null || !InRun) return;
             if (Controls.PingPressed()) Callout(true);
         }
 
@@ -52,7 +57,7 @@ namespace Stealth.Player
         /// </summary>
         internal void ShowCalling()
         {
-            bool calling = Run.Active && Run.Pings.Calling(m_Player.ClientId);
+            bool calling = InRun && Pings.Calling(m_Player.ClientId);
             if (calling == ShownCalling || m_Player.Visual == null) return;
             ShownCalling = calling;
             Stealth.Level.XrayPasses.Use(m_Player, Stealth.Enemies.Detector.XrayLayer, calling);
@@ -99,7 +104,7 @@ namespace Stealth.Player
         public void OnHatchRequest(bool hide)
         {
             if (!hide) { m_Player.InHatch = false; return; }
-            if (m_Player.Downed || !Run.Active || Run.View.Phase != RunPhase.Playing) return;
+            if (m_Player.Downed || !InRun || View.Phase != RunPhase.Playing) return;
             int hatch = Hatch.IndexNear(m_Player.transform.position);
             if (hatch < 0) return;
             m_Player.InHatch = true;

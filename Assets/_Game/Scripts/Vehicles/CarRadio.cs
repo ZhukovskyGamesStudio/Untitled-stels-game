@@ -16,6 +16,11 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarRadio : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static CarUpgrades Upgrades => Run.Upgrades;
+        static IRunView View => Run.View;
+
         [SerializeField] internal AudioSource Source;
         [Tooltip("The radio's front (a collider): a cassette let go on it goes in.")]
         public Collider Slot;
@@ -42,8 +47,8 @@ namespace Stealth.Vehicles
         void Update()
         {
             var bank = Sfx.Bank;
-            if (Source == null || !Run.Active || bank == null) return;
-            int song = Run.Upgrades.Level(CarUpgrade.Radio) > 0 ? Run.View.Cassette : -1;
+            if (Source == null || !InRun || bank == null) return;
+            int song = Upgrades.Level(CarUpgrade.Radio) > 0 ? View.Cassette : -1;
             var clips = bank.Cassettes;
             if (song != m_Song)
             {

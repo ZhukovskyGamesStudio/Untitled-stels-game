@@ -55,6 +55,9 @@ namespace Stealth.Enemies
     /// </summary>
     public abstract class Detector : MonoBehaviour, IHackable
     {
+        // what it takes from the run (null with no game)
+        static GameStats Stats => Run.Stats;
+
         public const ulong Nobody = ulong.MaxValue;
         /// <summary>Layer of a marked detector's models: the renderer draws them through walls (feature "MarkedXray").</summary>
         public const int XrayLayer = 8;
@@ -325,7 +328,7 @@ namespace Stealth.Enemies
             m_NextAwarenessSend = Time.time + 0.08f;
             // spotted for sure (the scale just filled up on this player): counted for the house's titles
             if (b == 255 && (old != 255 || f != m_State.Focus) && f != Nobody)
-                Run.Stats?.NoteServer(Player.PlayerController.Find(f), Game.StatKind.Spotted);
+                Stats?.NoteServer(Player.PlayerController.Find(f), Game.StatKind.Spotted);
             m_State.Awareness = b;
             m_State.Focus = f;
         }

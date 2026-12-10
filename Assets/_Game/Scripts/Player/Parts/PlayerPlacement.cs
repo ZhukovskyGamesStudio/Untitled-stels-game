@@ -15,6 +15,10 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerPlacement
     {
+        // what it takes from the run (null with no game)
+        static IRunCommands Commands => Run.Commands;
+        static GameReconnects Reconnects => Run.Reconnects;
+
         readonly PlayerController m_Player;
 
         internal PlayerPlacement(PlayerController owner)
@@ -33,7 +37,7 @@ namespace Stealth.Player
         {
             if (string.IsNullOrEmpty(identity) || identity == m_Player.Identity) return;
             m_Player.Identity = identity;
-            if (m_Player.IsServer) Run.Reconnects?.PlayerJoinedServer(m_Player);
+            if (m_Player.IsServer) Reconnects?.PlayerJoinedServer(m_Player);
         }
 
         /// <summary>Server: tell the owner where to stand (a reconnect).</summary>
@@ -104,7 +108,7 @@ namespace Stealth.Player
             float wait = m_UnstuckAt + m_Player.Interaction.UnstuckCooldown - Time.time;
             if (wait > 0f)
             {
-                Run.Commands?.ShowBanner(Loc.F("unstuck.wait", Mathf.CeilToInt(wait)));
+                Commands?.ShowBanner(Loc.F("unstuck.wait", Mathf.CeilToInt(wait)));
                 return;
             }
             var fallback = new List<Vector3>();
@@ -120,7 +124,7 @@ namespace Stealth.Player
             }
             if (!Unstuck.FindSpot(m_Player.transform.position, m_Player.Controller.radius, m_Player.Controller.height, fallback, m_Player.transform, out var spot))
             {
-                Run.Commands?.ShowBanner(Loc.T("unstuck.none"));
+                Commands?.ShowBanner(Loc.T("unstuck.none"));
                 return;
             }
             m_UnstuckAt = Time.time;

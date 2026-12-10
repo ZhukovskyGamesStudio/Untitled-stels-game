@@ -16,6 +16,9 @@ namespace Stealth.UI
     /// </summary>
     public sealed class HudMaps
     {
+        // what it takes from the run (null with no game)
+        static ExplorationMap Exploration => Run.Exploration;
+
         readonly GameHUD m_Hud;
 
         /// <summary>Test hook: the whole-house map as if sitting at a map terminal (<see cref="GameHUD.SetBigMap"/>).</summary>
@@ -29,7 +32,7 @@ namespace Stealth.UI
         /// <summary>The test hook's whole-house map on the screen (a map terminal shows its floors on its own monitors: <see cref="TerminalScreens"/>).</summary>
         public bool MapOpen(IRunView gm, PlayerController me)
         {
-            if (GameMenu.IsOpen || Run.Exploration == null) return false;
+            if (GameMenu.IsOpen || Exploration == null) return false;
             return Forced;
         }
 
@@ -53,7 +56,7 @@ namespace Stealth.UI
         {
             if (m_Hud.TabletScreen == null || m_Hud.TabletMap == null) return;
             bool held = me.Hand.HeldScreen(out var parent, out var box);
-            bool on = held && gm.Phase == RunPhase.Playing && Run.Exploration != null && !GameMenu.IsOpen;
+            bool on = held && gm.Phase == RunPhase.Playing && Exploration != null && !GameMenu.IsOpen;
             if (!on)
             {
                 if (m_Hud.TabletScreen.gameObject.activeSelf) m_Hud.TabletScreen.gameObject.SetActive(false);

@@ -17,6 +17,10 @@ namespace Stealth.UI
     /// </summary>
     public class MapView : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static ExplorationMap Exploration => Run.Exploration;
+        static PingBoard Pings => Run.Pings;
+
         [Tooltip("Turns with the view and keeps the player in the centre (minimap); otherwise north-up, the whole floor.")]
         [SerializeField] internal bool FollowPlayer = true;
         [Tooltip("Pixels per metre (minimap); the big map fits the floor.")]
@@ -97,7 +101,7 @@ namespace Stealth.UI
 
         public void Refresh(IRunView gm, PlayerController me)
         {
-            var map = Run.Exploration;
+            var map = Exploration;
             if (map == null) return;
             if (WholeHouse) map = FullMap(map.Layout);
             int myFloor = Mathf.Clamp(LevelLayout.FloorOf(me.transform.position.y), 0, map.Floors - 1);
@@ -137,7 +141,7 @@ namespace Stealth.UI
             float radius = Mathf.Min(size.x, size.y) / 2f - 9f;
             float now = Time.time;
             // Pings and marked robots under the players.
-            foreach (var p in Run.Pings.Active)
+            foreach (var p in Pings.Active)
             {
                 if (p.Kind == PingKind.Thing)
                 {

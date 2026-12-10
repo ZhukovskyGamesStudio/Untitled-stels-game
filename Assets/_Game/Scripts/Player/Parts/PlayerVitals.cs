@@ -12,6 +12,9 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerVitals
     {
+        // what it takes from the run (null with no game)
+        static GameStats Stats => Run.Stats;
+
         readonly PlayerController m_Player;
 
         internal PlayerVitals(PlayerController owner)
@@ -27,7 +30,7 @@ namespace Stealth.Player
             m_Player.DownedBy = cause;
             m_Player.HeldSince = Time.time;
             PublishHealth();
-            if (m_Player.Downed && !wasDown) Run.Stats?.NoteServer(m_Player, StatKind.Downs);
+            if (m_Player.Downed && !wasDown) Stats?.NoteServer(m_Player, StatKind.Downs);
             var away = m_Player.transform.position - source;
             away.y = 0;
             away = away.sqrMagnitude > 0.01f ? away.normalized : -m_Player.transform.forward;
@@ -74,7 +77,7 @@ namespace Stealth.Player
             m_Player.DownedBy = cause;
             m_Player.HeldSince = Time.time;
             PublishHealth();
-            Run.Stats?.NoteServer(m_Player, StatKind.Downs);
+            Stats?.NoteServer(m_Player, StatKind.Downs);
         }
 
         /// <summary>Server: the owner passed out from the gas.</summary>

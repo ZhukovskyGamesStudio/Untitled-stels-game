@@ -17,6 +17,11 @@ namespace Stealth.Audio
     /// </summary>
     public class AudioDirector : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static MetaProgress Camp => Run.Camp;
+        static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
         public static AudioDirector Instance { get; private set; }
 
         [SerializeField] internal SoundBank Bank;
@@ -155,15 +160,15 @@ namespace Stealth.Audio
         {
             AudioListener.volume = DevFlags.Mute ? 0f : GameSettings.MasterVolume;
             var me = PlayerController.Local;
-            var gm = Run.View;
-            bool inGame = me != null && Run.Active && ActiveLevel.Layout != null;
-            m_InHouse = inGame && Run.View.Phase == RunPhase.Playing;
+            var gm = View;
+            bool inGame = me != null && InRun && ActiveLevel.Layout != null;
+            m_InHouse = inGame && View.Phase == RunPhase.Playing;
             m_Listener = ListenerPosition(me);
 
-            UpdateMusic(me, gm, me != null && Run.Active); // the sewer is part of the game too (not the menu track)
+            UpdateMusic(me, gm, me != null && InRun); // the sewer is part of the game too (not the menu track)
             UpdateAmbience(me, gm, inGame);
             // people are heard wherever they are: in the sewer too, where no house stands yet (or any more)
-            if (me != null && Run.Active) UpdatePlayers(me);
+            if (me != null && InRun) UpdatePlayers(me);
             else m_Players.Clear();
             UpdateCamp(me != null ? gm : null);
             if (!inGame)
@@ -249,7 +254,7 @@ namespace Stealth.Audio
         void UpdateCamp(IRunView gm)
         {
             bool inCamp = gm != null && gm.InCamp;
-            int fresh = inCamp ? MetaRules.NewCount(Run.Camp, GameManager.CampRules) : 0;
+            int fresh = inCamp ? MetaRules.NewCount(Camp, GameManager.CampRules) : 0;
             if (AudioRules.CampChime(m_WasInCamp, inCamp, m_LastCampNew, fresh)) Sfx.Ui(Bank.CampLevel, 0.9f);
             m_WasInCamp = inCamp;
             m_LastCampNew = fresh;
@@ -355,7 +360,7 @@ namespace Stealth.Audio
                 bool sight = dist <= PeopleSounds.HostageReach && Stealth.Enemies.Perception.ReachClear(eye, head, cage.transform);
                 if (!PeopleSounds.HostageSpeaks(dist, sight, Time.time, m_NextHostage)) continue;
                 var rng = Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio);
-                bool keyHeld = Run.Active && Run.View.ObjectiveStage.KeyHeld;
+                bool keyHeld = InRun && View.ObjectiveStage.KeyHeld;
                 int line = Mathf.Clamp(PeopleSounds.HostageLine(m_HostageSaid, m_HostageLast, keyHeld, rng.Next(1000)), 0, Bank.HostageVoice.Length - 1);
                 var clip = Bank.HostageVoice[line];
                 if (clip == null) continue;

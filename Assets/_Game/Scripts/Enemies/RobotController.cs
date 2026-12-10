@@ -17,6 +17,11 @@ namespace Stealth.Enemies
     [RequireComponent(typeof(NavMeshAgent))]
     public class RobotController : Detector, IRobotBody
     {
+        // what it takes from the run (null with no game)
+        static IAlarm Alarm => Run.Alarm;
+        static bool InRun => Run.Active;
+        static IItemSpawner Items => Run.Items;
+
         RobotDoorways m_Doorways;
         RobotCarrier m_Carrier;
         RobotLootErrands m_Errands;
@@ -159,12 +164,12 @@ namespace Stealth.Enemies
         /// <summary>Server: a hacked worker drops what it carried in front of itself — take it.</summary>
         void DropCargoServer()
         {
-            if (Cargo < 0 || !Run.Active) return;
+            if (Cargo < 0 || !InRun) return;
             var (shape, color) = DecodeCargo(Cargo);
             SetCargo(-1);
             var at = transform.position + transform.forward * 0.8f;
             if (NavMesh.SamplePosition(at, out var hit, 1.5f, NavMesh.AllAreas)) at = hit.position;
-            Run.Items.SpawnItemServer(shape, color, at + Vector3.up * 0.02f, transform.eulerAngles.y);
+            Items.SpawnItemServer(shape, color, at + Vector3.up * 0.02f, transform.eulerAngles.y);
         }
 
         protected override void OnStatusChanged() => ShowCargo();
@@ -456,7 +461,7 @@ namespace Stealth.Enemies
         public void RaiseAlarm(Vector3 at, float radius)
         {
             if (Faction == Stealth.Level.Faction.Renegade) return; // on its own: it calls nobody
-            if (Run.Active) Run.Alarm.RaiseAlarmServer(at, radius);
+            if (InRun) Alarm.RaiseAlarmServer(at, radius);
         }
 
         /// <summary>
@@ -669,9 +674,9 @@ namespace Stealth.Enemies
         /// </summary>
         public void TakeCargoServer(Player.PlayerController by)
         {
-            if (!Run.Active || !HandOverCargoServer(out byte shape, out byte color)) return;
+            if (!InRun || !HandOverCargoServer(out byte shape, out byte color)) return;
             var at = CargoPoint;
-            var item = Run.Items.SpawnItemServer(shape, color, at, transform.eulerAngles.y);
+            var item = Items.SpawnItemServer(shape, color, at, transform.eulerAngles.y);
             var bag = by != null ? by.GetComponent<Player.PlayerInventory>() : null;
             if (bag != null && item != null && bag.Backpack.FindSpot(shape, out byte x, out byte y, out byte rot)) bag.PickupServer(item, x, y, rot);
         }

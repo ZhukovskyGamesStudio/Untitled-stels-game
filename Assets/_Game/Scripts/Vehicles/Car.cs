@@ -20,6 +20,11 @@ namespace Stealth.Vehicles
     [DefaultExecutionOrder(-20)] // the car moves before the players seated in it are put on their seats
     public class Car : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static GameArrival Arrivals => Run.Arrivals;
+        static bool InRun => Run.Active;
+        static Cargo RunCargo => Run.Cargo;
+
         public static Car Active { get; private set; }
         public const int SeatCount = 4;
         public const ulong Nobody = ulong.MaxValue;
@@ -248,9 +253,9 @@ namespace Stealth.Vehicles
 
         void ShowCargo()
         {
-            if (!Run.Active || CargoPrefab == null || Bed == null || Run.Cargo.Version == m_CargoShown) return;
-            m_CargoShown = Run.Cargo.Version;
-            var items = Run.Cargo.Items;
+            if (!InRun || CargoPrefab == null || Bed == null || RunCargo.Version == m_CargoShown) return;
+            m_CargoShown = RunCargo.Version;
+            var items = RunCargo.Items;
             while (m_Pieces.Count < items.Count) m_Pieces.Add(Instantiate(CargoPrefab, CargoRoot != null ? CargoRoot : Bed));
             for (int i = 0; i < m_Pieces.Count; i++)
             {
@@ -276,7 +281,7 @@ namespace Stealth.Vehicles
             if (dt <= 0f) return;
             // the drive on to the next house: every peer moves the car by the server's clock (Level.DrivePath), nobody steers it
             bool was = m_Scripted;
-            bool scripted = m_Scripted = Run.Active && Run.Arrivals.Driving(out m_DrivePose, out m_DriveSpeed, out _);
+            bool scripted = m_Scripted = InRun && Arrivals.Driving(out m_DrivePose, out m_DriveSpeed, out _);
             if (scripted && !was)
             {
                 m_DriveSince = Time.time;

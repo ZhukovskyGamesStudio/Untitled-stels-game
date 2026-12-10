@@ -15,6 +15,11 @@ namespace Stealth.Level
     /// </summary>
     public class SewerStallView : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static MetaProgress Camp => Run.Camp;
+        static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
         /// <summary>Every stall standing now.</summary>
         static readonly List<SewerStallView> s_All = new();
         public static readonly Registry<SewerStallView> All = new(s_All);
@@ -43,7 +48,7 @@ namespace Stealth.Level
         public int Depth => m_Depth;
 
         /// <summary>The kind of stall standing now (-1: none), from the host's camp.</summary>
-        public int Kind => Run.Active ? MetaRules.StallHere(m_Roll, m_Pick, Run.Camp, GameManager.CampRules) : -1;
+        public int Kind => InRun ? MetaRules.StallHere(m_Roll, m_Pick, Camp, GameManager.CampRules) : -1;
 
         /// <summary>Sets the stall up in the sewer under house <paramref name="depth"/> of run <paramref name="runSeed"/>, with the plan's rolls.</summary>
         public void Setup(int runSeed, int depth, float roll, float pick)
@@ -122,7 +127,7 @@ namespace Stealth.Level
                 go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
                 foreach (var c in go.GetComponentsInChildren<Collider>()) c.enabled = false;
                 if (go.TryGetComponent(out BlueprintSheet sheet))
-                    sheet.Show(recipe, Visuals.Icons, Run.Active && BenchRules.IsKnown(Run.View.KnownRecipes, recipe));
+                    sheet.Show(recipe, Visuals.Icons, InRun && BenchRules.IsKnown(View.KnownRecipes, recipe));
                 VisualStyles.Dress(go);
                 m_Sheets[i] = go;
             }

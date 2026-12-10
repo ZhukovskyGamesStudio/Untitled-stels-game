@@ -16,6 +16,10 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarShelf : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameUpgradeBench UpgradeBench => Run.UpgradeBench;
+
         [Tooltip("Which shelf: 0 the low one on the right wall (trunk level 1), 1 the rack over it (2), 2 and 3 the same pair on the left wall (3).")]
         [SerializeField] internal int Number;
         [Tooltip("The grid's corner on the board's top: +X along the board, rows along −Z, +Y up (CarShelves.Place).")]
@@ -36,7 +40,7 @@ namespace Stealth.Vehicles
 
         void Update()
         {
-            var shelf = Run.Active ? Run.UpgradeBench.Shelf(Number) : null;
+            var shelf = InRun ? UpgradeBench.Shelf(Number) : null;
             if (shelf == null || Board == null || Pieces == null || Visuals == null || shelf.Version == m_Version) return;
             m_Version = shelf.Version;
             Show(shelf.Items);

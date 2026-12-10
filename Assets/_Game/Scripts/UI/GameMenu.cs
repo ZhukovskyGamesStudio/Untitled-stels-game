@@ -15,6 +15,10 @@ namespace Stealth.UI
     /// </summary>
     public class GameMenu : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static GameCamp CampSite => Run.CampSite;
+        static bool InRun => Run.Active;
+
         public static bool IsOpen { get => Game.UiFocus.PauseMenu; private set => Game.UiFocus.PauseMenu = value; }
         public static bool SettingsOpen { get; private set; }
         /// <summary>The settings page open in the settings menu (null: the menu of pages).</summary>
@@ -739,7 +743,7 @@ namespace Stealth.UI
         {
             if (Session.IsRunning)
             {
-                if (Session.IsServer && Run.Active) Run.CampSite.ResetCampServer();
+                if (Session.IsServer && InRun) CampSite.ResetCampServer();
                 return;
             }
             MetaSave.Save(MetaSave.DefaultPath, new MetaProgress());

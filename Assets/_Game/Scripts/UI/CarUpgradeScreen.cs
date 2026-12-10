@@ -17,6 +17,12 @@ namespace Stealth.UI
     /// </summary>
     public class CarUpgradeScreen : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameUpgradeBench UpgradeBench => Run.UpgradeBench;
+        static CarUpgrades Upgrades => Run.Upgrades;
+        static IRunView View => Run.View;
+
         [SerializeField] internal GameObject Root;
         [Tooltip("The cards in CarUpgrade order.")]
         [SerializeField] internal CarUpgradeCardView[] Cards;
@@ -51,9 +57,9 @@ namespace Stealth.UI
 
         void Update()
         {
-            var gm = Run.View;
+            var gm = View;
             var me = PlayerController.Local;
-            bool on = Run.Active && me != null && me.AtUpgrades && !GameMenu.IsOpen;
+            bool on = InRun && me != null && me.AtUpgrades && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;
             Wire();
@@ -64,7 +70,7 @@ namespace Stealth.UI
 
         void Fill(CarUpgradeCardView v, CarUpgrade u, IRunView gm, PlayerInventory inv)
         {
-            int level = Run.Upgrades.Level(u), max = CarUpgrades.MaxLevel(u);
+            int level = Upgrades.Level(u), max = CarUpgrades.MaxLevel(u);
             bool planned = CarUpgrades.IsPlanned(u), top = !planned && level >= max;
             string key = GameManager.UpgradeKey(u);
             Ui.Set(v.Name, Loc.T(key), UiPalette.Ink);
@@ -86,7 +92,7 @@ namespace Stealth.UI
             }
             Ui.Show(v.Planned, planned);
             Ui.Show(v.Done, top);
-            var recipe = planned || top ? null : Run.UpgradeBench.UpgradeBook.Recipe(u, level + 1);
+            var recipe = planned || top ? null : UpgradeBench.UpgradeBook.Recipe(u, level + 1);
             Ui.Show(v.Recipe, recipe != null);
             bool have = false;
             if (recipe != null)
@@ -121,8 +127,8 @@ namespace Stealth.UI
             CarUpgrade.Engine => Mathf.RoundToInt((1f - CarUpgrades.FuelFactor(level, s)) * 100f) + "%",
             CarUpgrade.Trunk => level.ToString(),
             CarUpgrade.Kennel => CarUpgrades.StashSize(level, s).x + " × " + CarUpgrades.StashSize(level, s).y,
-            CarUpgrade.Radio => level == 0 ? "" : Run.Active && Run.View.Cassette >= 0
-                ? Loc.T(Items.ItemCatalog.CassetteKey(Run.View.Cassette)) : "—",
+            CarUpgrade.Radio => level == 0 ? "" : InRun && View.Cassette >= 0
+                ? Loc.T(Items.ItemCatalog.CassetteKey(View.Cassette)) : "—",
             _ => "",
         };
     }

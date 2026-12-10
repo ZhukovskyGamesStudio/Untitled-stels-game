@@ -17,6 +17,9 @@ namespace Stealth.UI
     /// </summary>
     public sealed class HudStatus
     {
+        // what it takes from the run (null with no game)
+        static GameHacks Hacks => Run.Hacks;
+
         readonly GameHUD m_Hud;
 
         internal HudStatus(GameHUD hud)
@@ -106,7 +109,7 @@ namespace Stealth.UI
             if (house)
                 for (int i = 0; i < 8; i++)
                 {
-                    int k = Run.Hacks.HackedKind(i);
+                    int k = Hacks.HackedKind(i);
                     if (k < 0) break;
                     m_HackedKinds.Add(k);
                 }

@@ -15,6 +15,11 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerTerminals
     {
+        // what it takes from the run (null with no game)
+        static IRunCommands Commands => Run.Commands;
+        static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
         readonly PlayerController m_Player;
 
         internal PlayerTerminals(PlayerController owner)
@@ -224,7 +229,7 @@ namespace Stealth.Player
         internal void UpdateWatching()
         {
             PlayerController.Mates.Clear();
-            if (m_Player.KnockedOut && Run.Active && Run.View.Phase == RunPhase.Playing)
+            if (m_Player.KnockedOut && InRun && View.Phase == RunPhase.Playing)
                 foreach (var p in PlayerController.All)
                     if (p != m_Player && p.IsSpawned && !p.KnockedOut) PlayerController.Mates.Add(p);
             if (PlayerController.Mates.Count == 0)
@@ -266,26 +271,26 @@ namespace Stealth.Player
 
         public void OnPingRequest(Vector3 position)
         {
-            if (!Run.Active || (m_Player.AtTerminal < 0 && !WithinCallRange(position, m_Player.Callouts.Team.PingRange + 5f))) return;
+            if (!InRun || (m_Player.AtTerminal < 0 && !WithinCallRange(position, m_Player.Callouts.Team.PingRange + 5f))) return;
             // knocked out, calling at their own body: a call for help (the team sees them through walls)
             bool help = m_Player.KnockedOut && (position - m_Player.transform.position).magnitude < 1.5f;
-            Run.Commands.CalloutServer(m_Player.ClientId, help ? PingKind.Help : PingKind.Here, position, null);
+            Commands.CalloutServer(m_Player.ClientId, help ? PingKind.Help : PingKind.Here, position, null);
         }
 
         /// <summary>Server: the owner marked a thing (every peer finds it at this point and lights it through walls).</summary>
         public void OnMarkThingRequest(Vector3 point)
         {
-            if (!Run.Active || (m_Player.AtTerminal < 0 && !WithinCallRange(point, m_Player.Callouts.Team.MarkRange + 5f))) return;
-            Run.Commands.CalloutServer(m_Player.ClientId, PingKind.Thing, point, null);
+            if (!InRun || (m_Player.AtTerminal < 0 && !WithinCallRange(point, m_Player.Callouts.Team.MarkRange + 5f))) return;
+            Commands.CalloutServer(m_Player.ClientId, PingKind.Thing, point, null);
         }
 
         /// <summary>Server: the owner marked a robot / device.</summary>
         public void OnMarkRequest(Detector target)
         {
-            if (!Run.Active || target == null || target.IsHacked) return;
+            if (!InRun || target == null || target.IsHacked) return;
             // at a terminal the player looks through the house's cameras: the mark comes from there, not from their eyes
             if (m_Player.AtTerminal < 0 && !WithinCallRange(target.Position, m_Player.Callouts.Team.MarkRange + 5f)) return;
-            Run.Commands.CalloutServer(m_Player.ClientId, PingKind.Enemy, target.Position, target);
+            Commands.CalloutServer(m_Player.ClientId, PingKind.Enemy, target.Position, target);
         }
 
         /// <summary>

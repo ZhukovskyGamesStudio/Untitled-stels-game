@@ -18,6 +18,10 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarShredder : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static Shredder RunShredder => Run.Shredder;
+
         [Tooltip("The hopper's mouth: the heap sits on it, the shafts are under it.")]
         [SerializeField] internal Transform Mouth;
         [Tooltip("A thing's look (the bed's piece prefab: mesh, colour or a tool's own model).")]
@@ -54,8 +58,8 @@ namespace Stealth.Vehicles
 
         void Update()
         {
-            if (!Run.Active || Mouth == null || PiecePrefab == null) return;
-            var shredder = Run.Shredder;
+            if (!InRun || Mouth == null || PiecePrefab == null) return;
+            var shredder = RunShredder;
             if (shredder.Version != m_LastVersion) Sync(shredder);
             double now = Session.ServerTime;
             if (Car != null) Car.Grinding = shredder.Busy;

@@ -17,6 +17,9 @@ namespace Stealth.UI
     /// </summary>
     public sealed class HudCallouts
     {
+        // what it takes from the run (null with no game)
+        static PingBoard Pings => Run.Pings;
+
         readonly GameHUD m_Hud;
 
         UiPool<CalloutMarkerView> m_Callouts;
@@ -48,7 +51,7 @@ namespace Stealth.UI
             }
             // marked things: lit through walls (their layer) and a yellow-green marker over each
             s_ThingMarks.Clear();
-            foreach (var p in Run.Pings.Active)
+            foreach (var p in Pings.Active)
             {
                 if (p.Kind != PingKind.Thing) continue;
                 s_ThingMarks.Add(p.Position);
@@ -59,7 +62,7 @@ namespace Stealth.UI
             }
             MarkedThings.Show(s_ThingMarks);
             if (cam != null)
-                foreach (var p in Run.Pings.Active)
+                foreach (var p in Pings.Active)
                 {
                     if (p.Kind is not (PingKind.Here or PingKind.Help)) continue;
                     var color = PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.Owner));

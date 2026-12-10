@@ -12,6 +12,9 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerNoise
     {
+        // what it takes from the run (null with no game)
+        static GameStats Stats => Run.Stats;
+
         readonly PlayerController m_Player;
 
         internal PlayerNoise(PlayerController owner)
@@ -50,7 +53,7 @@ namespace Stealth.Player
         {
             if (m_Player.Downed || m_Player.Invisible) return; // the invisibility cheat: robots ignore m_Player player completely
             NoiseSystem.EmitServer(position, Mathf.Min(radius, 20f), m_Player.ClientId);
-            if (radius >= 6f) Run.Stats?.NoteServer(m_Player, StatKind.Noise); // (a loud one: a run, a landing, not every step)
+            if (radius >= 6f) Stats?.NoteServer(m_Player, StatKind.Noise); // (a loud one: a run, a landing, not every step)
         }
     }
 }

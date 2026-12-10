@@ -11,6 +11,10 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarUpgradeLook : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static CarUpgrades Upgrades => Run.Upgrades;
+
         [Tooltip("The trunk's four shelves (1 shown at level 1, 2 at level 2, all at level 3: CarShelves.Fitted).")]
         [SerializeField] internal GameObject[] Shelves;
         [Tooltip("What the engine adds to the shredder, level 1, 2 and 3 (each shown from its level up).")]
@@ -24,7 +28,7 @@ namespace Stealth.Vehicles
 
         void Update()
         {
-            var up = Run.Active ? Run.Upgrades : null;
+            var up = InRun ? Upgrades : null;
             int trunk = up != null ? up.Level(CarUpgrade.Trunk) : 0;
             int engine = up != null ? up.Level(CarUpgrade.Engine) : 0;
             for (int i = 0; Shelves != null && i < Shelves.Length; i++) Show(Shelves[i], CarShelves.Fitted(i, trunk));

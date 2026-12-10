@@ -10,6 +10,10 @@ namespace Stealth.Items
     /// </summary>
     public class WorldItem : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Game.Run.Active;
+        static Stealth.Game.IRunView View => Game.Run.View;
+
         static readonly List<WorldItem> s_All = new();
         public static readonly Registry<WorldItem> All = new(s_All);
 
@@ -243,7 +247,7 @@ namespace Stealth.Items
             }
             Renderer.forceRenderingOff = m_Special != null;
             if (Shape == ItemCatalog.Blueprint && m_Special != null && m_Special.TryGetComponent(out BlueprintSheet sheet))
-                sheet.Show(Color, Visuals.Icons, Game.Run.Active && BenchRules.IsKnown(Game.Run.View.KnownRecipes, Color)); // a blueprint shows what it takes and a «?» for what it makes, as in the backpack (its colour byte is its recipe)
+                sheet.Show(Color, Visuals.Icons, InRun && BenchRules.IsKnown(View.KnownRecipes, Color)); // a blueprint shows what it takes and a «?» for what it makes, as in the backpack (its colour byte is its recipe)
             ApplyPhysics(hidden: Taking);
             Level.VisualStyles.Dress(gameObject); // the item's model in the current visual style
             NoShadows();

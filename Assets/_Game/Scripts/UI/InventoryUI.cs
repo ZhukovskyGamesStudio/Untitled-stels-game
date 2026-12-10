@@ -22,6 +22,13 @@ namespace Stealth.UI
     /// </summary>
     public class InventoryUI : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static IItemSpawner Items => Run.Items;
+        static Cargo RunCargo => Run.Cargo;
+        static GameSewer Sewer => Run.Sewer;
+        static IRunView View => Run.View;
+
         InventoryBedView m_BedView;
         InventoryBenchView m_BenchView;
         InventoryShelfView m_ShelfView;
@@ -117,8 +124,8 @@ namespace Stealth.UI
         internal static PlayerController Me => PlayerController.Local;
         internal static StashBoard Board => StashBoard.Instance;
         /// <summary>The stash of the hatch the local player is at (the entry's or the exit's), null elsewhere.</summary>
-        internal static TeamStash Stash => Run.Active && PlayerController.Local != null
-            ? Run.Sewer.StashAt(PlayerController.Local.transform.position) : null;
+        internal static TeamStash Stash => InRun && PlayerController.Local != null
+            ? Sewer.StashAt(PlayerController.Local.transform.position) : null;
 
         void Awake()
         {
@@ -157,7 +164,7 @@ namespace Stealth.UI
 
         internal bool StashActive(PlayerController me)
         {
-            return Board != null && Run.Active && !DevFlags.HideStashBoard && Run.View.CanTradeAt(me.transform.position);
+            return Board != null && InRun && !DevFlags.HideStashBoard && View.CanTradeAt(me.transform.position);
         }
 
         /// <summary>What the cursor is over: the backpack grid, the stash grid, the sell area or nothing.</summary>
@@ -230,13 +237,13 @@ namespace Stealth.UI
             if (!on) return;
             Board.Fit(Stash.Columns, Stash.Rows); // (the storage robot's box grows with its backpack)
             // the entry hatch is the tank's filler: its board has a zone that burns what is dropped on it; the exit's has none
-            bool burn = Run.Sewer.CanBurnStashAt(me.transform.position, Stash); // (the storage robot's crate: no fire)
+            bool burn = Sewer.CanBurnStashAt(me.transform.position, Stash); // (the storage robot's crate: no fire)
             Board.SetSell(burn);
             // Turns towards the viewer while the camera moves freely; stays still under the cursor.
             if (!me.CursorMode || !was)
             {
                 if (me.InHatch) Board.PlaceInFront(me.Camera.transform);
-                else if (Run.View.TradePosition is Vector3 at) Board.Place(at, me.Camera.transform.position);
+                else if (View.TradePosition is Vector3 at) Board.Place(at, me.Camera.transform.position);
             }
             if (m_StashItems == null)
             {
@@ -481,8 +488,8 @@ namespace Stealth.UI
 
         static bool InBed(Vehicles.CargoItem item)
         {
-            if (!Run.Active) return false;
-            foreach (var c in Run.Cargo.Items) if (c.Equals(item)) return true;
+            if (!InRun) return false;
+            foreach (var c in RunCargo.Items) if (c.Equals(item)) return true;
             return false;
         }
 
@@ -571,8 +578,8 @@ namespace Stealth.UI
         /// <summary>The backpack picture of a shape (the item prefab's visuals), null if it has none.</summary>
         internal static Sprite IconOf(int shape)
         {
-            if (s_Visuals == null && Run.Active && Run.Items.ItemPrefab != null)
-                s_Visuals = Run.Items.ItemPrefab.GetComponent<WorldItem>().Visuals;
+            if (s_Visuals == null && InRun && Items.ItemPrefab != null)
+                s_Visuals = Items.ItemPrefab.GetComponent<WorldItem>().Visuals;
             var icons = s_Visuals != null ? s_Visuals.Icons : null;
             return icons != null && shape < icons.Length ? icons[shape] : null;
         }

@@ -8,6 +8,10 @@ namespace Stealth.Vehicles
     /// <summary>A thing lying in the car's bed on its cells (prefab Vehicles/CargoPiece, shown by <see cref="Car"/> at <see cref="Cargo.Place"/>): E takes it into the backpack.</summary>
     public class CargoPiece : Interactable
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Game.Run.Active;
+        static Stealth.Game.IRunView View => Game.Run.View;
+
         [SerializeField] internal MeshFilter MeshFilter;
         [SerializeField] internal MeshRenderer Renderer;
 
@@ -55,7 +59,7 @@ namespace Stealth.Vehicles
         public static void ShowSheet(GameObject model, int shape, int color, ItemVisuals visuals)
         {
             if (shape != ItemCatalog.Blueprint || model == null || !model.TryGetComponent(out BlueprintSheet sheet)) return;
-            sheet.Show(color, visuals.Icons, Game.Run.Active && BenchRules.IsKnown(Game.Run.View.KnownRecipes, color));
+            sheet.Show(color, visuals.Icons, InRun && BenchRules.IsKnown(View.KnownRecipes, color));
         }
 
         GameObject m_Special;

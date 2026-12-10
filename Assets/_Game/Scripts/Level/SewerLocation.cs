@@ -18,6 +18,10 @@ namespace Stealth.Level
     /// </summary>
     public class SewerLocation : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static MetaProgress RunCamp => Run.Camp;
+
         public static SewerLocation Active { get; private set; }
 
         [Serializable]
@@ -560,7 +564,7 @@ namespace Stealth.Level
         void UpdateCamp()
         {
             if (m_CampBuildings.Count == 0 && m_CampPieces.Count == 0 && m_CampPeople.Count == 0) return;
-            var camp = Run.Active ? Run.Camp : null;
+            var camp = InRun ? RunCamp : null;
             var rules = GameManager.CampRules;
             int key = MetaRules.CampStage(camp, rules);
             for (int i = 0; i < MetaProgress.BuildingCount; i++) key = key * 16 + Mathf.Min(MetaRules.Level((CampBuilding)i, camp, rules), 15);

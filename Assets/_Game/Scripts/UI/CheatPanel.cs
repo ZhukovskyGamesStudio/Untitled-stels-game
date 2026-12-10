@@ -17,6 +17,12 @@ namespace Stealth.UI
     /// </summary>
     public class CheatPanel : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static ExplorationMap Exploration => Run.Exploration;
+        static bool InRun => Run.Active;
+        static MetaProgress RunCamp => Run.Camp;
+        static CarUpgrades Upgrades => Run.Upgrades;
+
         public static bool IsOpen { get => Game.UiFocus.CheatPanel; private set => Game.UiFocus.CheatPanel = value; }
         public static CheatPanel Instance { get; private set; }
 
@@ -88,7 +94,7 @@ namespace Stealth.UI
                 var layout = ActiveLevel.Layout;
                 if (Me != null && layout != null) Me.Placement.TeleportOwner(layout.HatchPosition + new Vector3(1.5f, 0.05f, 0f), Me.transform.rotation);
             });
-            RevealMap.onClick.AddListener(() => Run.Exploration?.RevealAll());
+            RevealMap.onClick.AddListener(() => Exploration?.RevealAll());
             for (int i = 0; i < Tabs.Length; i++)
             {
                 var tab = (Tab)i;
@@ -226,26 +232,26 @@ namespace Stealth.UI
         /// <summary>Each upgrade's current level highlighted.</summary>
         void RefreshUpgrades()
         {
-            if (!Run.Active || Run.Upgrades.Version == m_UpgradesVersion) return;
-            m_UpgradesVersion = Run.Upgrades.Version;
+            if (!InRun || Upgrades.Version == m_UpgradesVersion) return;
+            m_UpgradesVersion = Upgrades.Version;
             for (int u = 0; u < UpgradeRows.Length; u++)
                 for (int level = 0; level < LevelsPerRow; level++)
                 {
                     var b = LevelButton(u, level);
-                    if (b != null && b.image != null) b.image.color = Run.Upgrades.Level((CarUpgrade)u) == level ? CurrentColor : Color.white;
+                    if (b != null && b.image != null) b.image.color = Upgrades.Level((CarUpgrade)u) == level ? CurrentColor : Color.white;
                 }
         }
 
         /// <summary>Each building's current level highlighted.</summary>
         void RefreshCamp()
         {
-            if (!Run.Active || Run.Camp.Version == m_CampVersion) return;
-            m_CampVersion = Run.Camp.Version;
+            if (!InRun || RunCamp.Version == m_CampVersion) return;
+            m_CampVersion = RunCamp.Version;
             for (int i = 0; i < CampButtons.Length; i++)
             {
                 var b = CampButtons[i];
                 if (b != null && b.image != null)
-                    b.image.color = MetaRules.Level((CampBuilding)(i / CampLevels), Run.Camp, GameManager.CampRules) == i % CampLevels ? CurrentColor : Color.white;
+                    b.image.color = MetaRules.Level((CampBuilding)(i / CampLevels), RunCamp, GameManager.CampRules) == i % CampLevels ? CurrentColor : Color.white;
             }
         }
 

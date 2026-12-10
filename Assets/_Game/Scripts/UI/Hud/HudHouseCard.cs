@@ -17,6 +17,11 @@ namespace Stealth.UI
     /// </summary>
     public sealed class HudHouseCard
     {
+        // what it takes from the run (null with no game)
+        static MetaProgress Camp => Run.Camp;
+        static ExplorationMap Exploration => Run.Exploration;
+        static Stealth.Vehicles.CarUpgrades Upgrades => Run.Upgrades;
+
         readonly GameHUD m_Hud;
 
         readonly GainTracker m_Gain = new();
@@ -87,7 +92,7 @@ namespace Stealth.UI
             if (countKey != m_CountKey) { m_CountKey = countKey; m_CountText = $"{collected} / {quota}"; }
             Ui.Set(m_Hud.QuotaLabel, m_CountText, met ? UiPalette.Good : UiPalette.Ink);
             // (the ways' prices change only with the house, the lane and the engine: not worked out every frame)
-            int costKey = System.HashCode.Combine(gm.Level.Index, gm.Level.Lane, gm.Level.RunSeed, quota, gm.Quota, Run.Upgrades.Level(Vehicles.CarUpgrade.Engine));
+            int costKey = System.HashCode.Combine(gm.Level.Index, gm.Level.Lane, gm.Level.RunSeed, quota, gm.Quota, Upgrades.Level(Vehicles.CarUpgrade.Engine));
             if (costKey != m_CostKey) { m_CostKey = costKey; gm.RouteCosts(m_Costs); }
             float fill = FuelBarRules.Marks(collected, m_Costs, quota, m_FuelTicks);
             m_Hud.QuotaBar.Set(fill, met ? UiPalette.MarkGreen : UiPalette.MarkOrange);
@@ -141,7 +146,7 @@ namespace Stealth.UI
             var l = ActiveLevel.Layout;
             bool sewer = InTheSewer(gm);
             if (!sewer && (gm.Phase != RunPhase.Playing || l == null)) { Ui.Show(m_Hud.ObjectiveNote, false); return; }
-            bool exitSeen = !sewer && Run.Exploration != null && MapSketch.AnyRevealed(Run.Exploration, 0,
+            bool exitSeen = !sewer && Exploration != null && MapSketch.AnyRevealed(Exploration, 0,
                 new Rect(l.ExitHatchPosition.x - 0.8f, l.ExitHatchPosition.z - 0.8f, 1.6f, 1.6f));
             var tasks = ObjectiveRules.Tasks(sewer, exitSeen, sewer ? default : gm.ObjectiveStage, gm.GateOpen, gm.QuotaMet, sewer && gm.Level.Index < 0);
             Ui.Show(m_Hud.ObjectiveNote, tasks.Count > 0);
@@ -171,7 +176,7 @@ namespace Stealth.UI
             bool flash = gm.Errand < 0 && m_ErrandDone >= 0 && Time.unscaledTime < m_NewsUntil;
             int building = gm.Errand >= 0 ? gm.Errand : flash ? m_ErrandDone : -1;
             string line = building < 0 ? null
-                : ObjectiveRules.Errand(building, Run.Camp.Count((CampBuilding)building), gm.Errand >= 0 ? gm.ErrandTarget : m_ErrandShownTarget);
+                : ObjectiveRules.Errand(building, Camp.Count((CampBuilding)building), gm.Errand >= 0 ? gm.ErrandTarget : m_ErrandShownTarget);
             Ui.Show(m_Hud.ErrandNote, line != null);
             if (line == null) return;
             Ui.Show(m_Hud.ErrandRow.Tick, flash);

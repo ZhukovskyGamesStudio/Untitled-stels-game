@@ -17,6 +17,11 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerCraftedGear
     {
+        // what it takes from the run (null with no game)
+        static GameCrafting Crafting => Run.Crafting;
+        static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
         readonly PlayerController m_Player;
 
         internal PlayerCraftedGear(PlayerController owner)
@@ -37,7 +42,7 @@ namespace Stealth.Player
         internal void UpdateBench(bool menu)
         {
             if (!m_Player.AtBench) { m_BenchOpenedNow = false; return; }
-            bool inReach = Run.Active && Run.Crafting.AtBench(m_Player.transform.position);
+            bool inReach = InRun && Crafting.AtBench(m_Player.transform.position);
             bool shut = menu || m_Player.Downed || !inReach || m_Player.SeatIndex >= 0 || m_Player.UsingTerminal != null;
             // (the press that opened it is not the press that shuts it)
             bool pressed = Controls.Pressed(GameAction.Interact);
@@ -129,27 +134,27 @@ namespace Stealth.Player
         public void OnGearRequest(GearAction action, Detector target, Vector3 point)
         {
             var inv = m_Player.Inventory;
-            if (!Run.Active || inv == null || m_Player.Downed) return;
+            if (!InRun || inv == null || m_Player.Downed) return;
             switch (action)
             {
                 case GearAction.Ram:
                     if (!m_Player.Espresso || target is not RobotController || target.IsHacked) return;
                     if (!ServerReach.WithinFlat(m_Player.transform.position, target.transform.position, Crafted.RamReach)) return;
                     if (Mathf.Abs(target.transform.position.y - m_Player.transform.position.y) > 1.5f) return;
-                    Run.Crafting.RamServer(m_Player, target, Crafted.RamStun);
+                    Crafting.RamServer(m_Player, target, Crafted.RamStun);
                     break;
                 case GearAction.Unscrew:
                     if (target == null || !CanUnscrew(inv)) return; // a robot or a device
                     if (!target.CanBeHackedFrom(m_Player.transform.position, m_Player.Interaction.HackReach + 0.5f)) return;
                     if (!target.ReachableFrom(m_Player.Hands)) return;
-                    if (!Run.Crafting.UnscrewServer(m_Player, target)) return;
-                    inv.SetHeldColorServer(CraftedRules.UsedIn(Run.View.Level.Seed));
+                    if (!Crafting.UnscrewServer(m_Player, target)) return;
+                    inv.SetHeldColorServer(CraftedRules.UsedIn(View.Level.Seed));
                     break;
                 case GearAction.Hammer:
                     if (m_Player.TiredArms || !inv.Backpack.HoldsExactly(ItemCatalog.Hammer)) return;
                     if (!ServerReach.Within(m_Player.Head != null ? m_Player.Head.position : m_Player.transform.position + Vector3.up * 1.6f, point, Crafted.HoleReach)) return;
-                    if (!Run.Crafting.BreakFloorServer(m_Player, point)) return;
-                    HammeredIn = Run.View.Level.Seed;
+                    if (!Crafting.BreakFloorServer(m_Player, point)) return;
+                    HammeredIn = View.Level.Seed;
                     break;
             }
         }
@@ -157,8 +162,8 @@ namespace Stealth.Player
         /// <summary>The upgraded screwdriver in the hand, not yet used in this house: it can take a robot or a device apart.</summary>
         public bool CanUnscrew(PlayerInventory inv)
         {
-            if (inv == null || !Run.Active || !inv.Backpack.HoldsExactly(ItemCatalog.ProScrewdriver)) return false;
-            return !CraftedRules.IsUsedIn(inv.Items[inv.Backpack.HandIndex()].Color, Run.View.Level.Seed);
+            if (inv == null || !InRun || !inv.Backpack.HoldsExactly(ItemCatalog.ProScrewdriver)) return false;
+            return !CraftedRules.IsUsedIn(inv.Items[inv.Backpack.HandIndex()].Color, View.Level.Seed);
         }
     }
 }

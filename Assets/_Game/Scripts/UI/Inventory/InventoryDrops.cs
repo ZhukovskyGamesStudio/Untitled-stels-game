@@ -15,6 +15,11 @@ namespace Stealth.UI
     /// </summary>
     public sealed class InventoryDrops
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameSewer Sewer => Run.Sewer;
+        static IRunView View => Run.View;
+
         readonly InventoryUI m_Ui;
 
         internal InventoryDrops(InventoryUI owner)
@@ -157,13 +162,13 @@ namespace Stealth.UI
         /// <summary>The whole backpack onto Linus's backpack, or at the car onto its bed (the server puts in what fits).</summary>
         internal void StashAll(PlayerController me, PlayerInventory inv)
         {
-            if (inv.Items.Count == 0 || !Run.Active) return;
+            if (inv.Items.Count == 0 || !InRun) return;
             if (m_Ui.StashActive(me))
             {
                 inv.Stash.RequestStashAll();
                 Sfx.At(Sfx.Bank?.Stash, InventoryUI.Board.Root.position, 0.9f, Sfx.Group.Items);
             }
-            else if (Run.View.Phase is RunPhase.Sewer or RunPhase.Playing && Run.Sewer.AtCar(me.transform.position))
+            else if (View.Phase is RunPhase.Sewer or RunPhase.Playing && Sewer.AtCar(me.transform.position))
             {
                 inv.Stash.RequestStashAll();
                 var car = Vehicles.Car.Active;

@@ -16,6 +16,12 @@ namespace Stealth.Game
     /// </summary>
     public class RaccoonPack : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static TeamStash Stash => Run.Stash;
+        static CarUpgrades Upgrades => Run.Upgrades;
+        static IRunView View => Run.View;
+
         [Tooltip("The pack of each level 0..3 (one shown).")]
         [SerializeField] internal GameObject[] Levels;
         [Tooltip("Each level's load: the middle of its pack's top, +X to the right seen from behind, +Y up, +Z towards the head.")]
@@ -65,13 +71,13 @@ namespace Stealth.Game
         }
 
         /// <summary>The pack's level now (the backpack upgrade).</summary>
-        static int LevelNow(IRunView gm) => Mathf.Clamp(Run.Upgrades.Level(CarUpgrade.Kennel), 0, CarUpgrades.MaxLevelled);
+        static int LevelNow(IRunView gm) => Mathf.Clamp(Upgrades.Level(CarUpgrade.Kennel), 0, CarUpgrades.MaxLevelled);
 
         void Update()
         {
-            var gm = Run.View;
-            if (!Run.Active) return;
-            var stash = Run.Stash;
+            var gm = View;
+            if (!InRun) return;
+            var stash = Stash;
             int level = LevelNow(gm);
             if (level == m_Level && stash.Version == m_Version) return;
             m_Version = stash.Version;

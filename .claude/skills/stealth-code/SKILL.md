@@ -111,7 +111,7 @@ How the big components are cut (one pattern for all of them):
 - Reflection over "public fields" misses all of this: take `IsAssembly` fields and `k__BackingField`s too (`LayoutFingerprint`,
   `TuningTests.PrefabsHoldNoTuningNumbers` count `[SerializeField]` fields).
 
-## Dependencies you can read from the code (A28–A32, 2026-12-10)
+## Dependencies you can read from the code (A28–A33, 2026-12-10)
 
 `Tests/Project/DependencyTests.cs` keeps these; each test's message says how to fix a violation.
 
@@ -121,6 +121,17 @@ How the big components are cut (one pattern for all of them):
   A method that needs the run takes the narrowest of them as a parameter (`IRunView gm`), not `GameManager`. Only the holders
   (GameManager and `Game/Manager/*`, `Run.cs`, `OfflineLinks`, `Boot`, Net, Dev) name `GameManager` (`GameManagerIsReachedOnlyThroughRun`).
   Something new the UI must read → a member of `IRunView`; a new part → a property of `Run`.
+- **What a class takes from the run is declared at its head** (A33), one line each, then used by that name:
+  ```csharp
+  // what it takes from the run (null with no game)
+  static bool InRun => Run.Active;
+  static IRunView View => Run.View;
+  static GameSewer Sewer => Run.Sewer;
+  ```
+  `Run.` inside a method fails `RunIsTakenOnlyInDependencyDeclarations` — the block is the class's dependency list, like a
+  constructor's parameters. Not a field filled in `Awake`: the manager is a session network object (on a client it can
+  arrive after the players), the screens and the sound outlive it — so the declaration reads `Run` on every use. If the
+  name clashes with a member of the class or its bases, prefix it (`RunItems`, `RunCargo`). Nested types use the outer's.
 - **The scene is searched only by `SceneQuery`** (`Level/SceneQuery.cs`: every renderer, every light, the global volume, the view
   camera). Everyone else holds references (fields, registries, `ActiveLevel`). `FindObjectsByType`, `GameObject.Find`, `Camera.main`
   elsewhere fail `SceneIsSearchedOnlyBySceneQuery` (the autopilot aside).

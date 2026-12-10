@@ -18,6 +18,10 @@ namespace Stealth.UI
     /// </summary>
     public sealed class InventoryBedView
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static Cargo RunCargo => Run.Cargo;
+
         readonly InventoryUI m_Ui;
 
         internal InventoryBedView(InventoryUI owner)
@@ -41,8 +45,8 @@ namespace Stealth.UI
 
         internal void DropOnBed(PlayerInventory inv, byte x, byte y, byte rot)
         {
-            if (!Run.Active) return;
-            var cargo = Run.Cargo;
+            if (!InRun) return;
+            var cargo = RunCargo;
             bool placed = true;
             if (m_Ui.Source == InventoryUI.DragSource.Inventory && cargo.CanPlace((byte)m_Ui.DragShape, rot, x, y)) inv.CarBed.RequestCargo(m_Ui.DragIndex, x, y, rot);
             else if (m_Ui.Source == InventoryUI.DragSource.Cargo && cargo.CanPlace((byte)m_Ui.DragShape, rot, x, y, cargo.IndexOf(m_Ui.DragCargo))) inv.CarBed.RequestCargoMove(m_Ui.DragCargo, x, y, rot);
@@ -65,9 +69,9 @@ namespace Stealth.UI
         internal void HighlightBed(Vector2Int target, int rot)
         {
             var board = BedGrid;
-            if (m_Ui.BedHighlightPool == null || board == null || !Run.Active) return;
-            int ignore = m_Ui.Source == InventoryUI.DragSource.Cargo ? Run.Cargo.IndexOf(m_Ui.DragCargo) : -1;
-            bool ok = Run.Cargo.CanPlace((byte)m_Ui.DragShape, (byte)rot, target.x, target.y, ignore);
+            if (m_Ui.BedHighlightPool == null || board == null || !InRun) return;
+            int ignore = m_Ui.Source == InventoryUI.DragSource.Cargo ? RunCargo.IndexOf(m_Ui.DragCargo) : -1;
+            bool ok = RunCargo.CanPlace((byte)m_Ui.DragShape, (byte)rot, target.x, target.y, ignore);
             foreach (var cc in ItemCatalog.RotatedCells(m_Ui.DragShape, rot))
             {
                 int cx = target.x + cc.x, cy = target.y + cc.y;

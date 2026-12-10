@@ -12,6 +12,10 @@ namespace Stealth.UI
     /// </summary>
     public class CampBoardView : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static MetaProgress Camp => Run.Camp;
+        static bool InRun => Run.Active;
+
         [Tooltip("A line per building, in CampBuilding's order.")]
         [SerializeField] internal CampBoardRowView[] Rows = System.Array.Empty<CampBoardRowView>();
 
@@ -19,7 +23,7 @@ namespace Stealth.UI
 
         void Update()
         {
-            var camp = Run.Active ? Run.Camp : null;
+            var camp = InRun ? Camp : null;
             int key = (camp?.Version ?? -1) * 31 + Loc.Version;
             if (key == m_Shown) return;
             m_Shown = key;

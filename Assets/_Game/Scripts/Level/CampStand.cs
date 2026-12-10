@@ -15,6 +15,10 @@ namespace Stealth.Level
     /// </summary>
     public class CampStand : Interactable
     {
+        // what it takes from the run (null with no game)
+        static MetaProgress Camp => Run.Camp;
+        static bool InRun => Run.Active;
+
         /// <summary>Every stand standing now (the server checks a pick against its stand's reach).</summary>
         static readonly List<CampStand> s_Stands = new();
         public static readonly Registry<CampStand> Stands = new(s_Stands);
@@ -69,7 +73,7 @@ namespace Stealth.Level
         }
 
         /// <summary>The building's level now (the host's camp; 0 with no game).</summary>
-        int LevelNow => Run.Active ? MetaRules.Level(Building, Run.Camp, GameManager.CampRules) : 0;
+        int LevelNow => InRun ? MetaRules.Level(Building, Camp, GameManager.CampRules) : 0;
 
         /// <summary>The table key of a building's name (<c>camp.hr</c>, <c>camp.storehouse</c>…).</summary>
         public static string NameKey(CampBuilding building) => MetaRules.NameKey(building);

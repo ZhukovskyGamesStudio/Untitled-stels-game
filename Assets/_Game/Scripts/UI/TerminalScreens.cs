@@ -17,6 +17,11 @@ namespace Stealth.UI
     /// </summary>
     public class TerminalScreens : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static ExplorationMap Exploration => Run.Exploration;
+        static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
         [Tooltip("A world-space canvas per floor a map terminal shows (MonitorRules.MaxMapFloors), each with its map: drawn far below the house and photographed into MapFeeds.")]
         [SerializeField] internal RectTransform[] MapScreens;
         [SerializeField] internal MapView[] Maps;
@@ -77,8 +82,8 @@ namespace Stealth.UI
         void LateUpdate()
         {
             var me = PlayerController.Local;
-            var gm = Run.View;
-            bool on = me != null && Run.Active && Run.View.Phase == RunPhase.Playing;
+            var gm = View;
+            bool on = me != null && InRun && View.Phase == RunPhase.Playing;
             ShowMaps(on ? gm : null, me);
             ShowHackList(on ? me : null);
         }
@@ -138,7 +143,7 @@ namespace Stealth.UI
         void ShowMaps(IRunView gm, PlayerController me)
         {
             if (MapScreens == null || Maps == null) return;
-            var t = gm != null && Run.Exploration != null ? MapTerminal(me) : null;
+            var t = gm != null && Exploration != null ? MapTerminal(me) : null;
             if (t != m_MapOn)
             {
                 if (m_MapOn != null) m_MapOn.ClearLive();

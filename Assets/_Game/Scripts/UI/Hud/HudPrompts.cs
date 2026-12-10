@@ -17,6 +17,9 @@ namespace Stealth.UI
     /// </summary>
     public sealed class HudPrompts
     {
+        // what it takes from the run (null with no game)
+        static GameSewer Sewer => Run.Sewer;
+
         readonly GameHUD m_Hud;
 
         readonly List<Hint> m_Hints = new();
@@ -115,7 +118,7 @@ namespace Stealth.UI
                 Playing = gm.Phase == RunPhase.Playing,
                 NearExit = Hatch.IndexNear(me.transform.position) == 1,
                 NearTrade = gm.CanTradeAt(me.transform.position),
-                AtCar = gm.Phase is RunPhase.Sewer or RunPhase.Playing && Run.Sewer.AtCar(me.transform.position),
+                AtCar = gm.Phase is RunPhase.Sewer or RunPhase.Playing && Sewer.AtCar(me.transform.position),
                 InHatch = me.InHatch,
                 LockedDoor = me.DoorTarget != null,
                 LockedByUnit = me.DoorTarget != null && me.DoorTarget.Lock == LockKind.Electronic,
