@@ -127,7 +127,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 68c0fc480c93e51409103ec1a9f4c658, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Stealth.Game::Stealth.UI.InventoryBlockView
+  m_EditorClassIdentifier: Stealth.UI::Stealth.UI.InventoryBlockView
   Rect: {fileID: 4263199358288539462}
   Border: {fileID: 5736485110229298154}
   Core: {fileID: 2336881393179179696}

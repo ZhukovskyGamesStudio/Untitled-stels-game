@@ -270,6 +270,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
   GlobalObjectIdHash: 0
   InScenePlacedSourceGlobalObjectIdHash: 0
+  GhostObject: {fileID: 0}
+  HasGhost: 0
+  HadBridge: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -283,6 +286,7 @@ MonoBehaviour:
   AutoObjectParentSync: 1
   SyncOwnerTransformWhenParented: 1
   AllowOwnerToParent: 0
+  NetworkObjectBridge: {fileID: 0}
 --- !u!114 &8996331439387994947
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -363,8 +367,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Enemies.RobotAnimator
   Model: {fileID: 7859642962251534854}
-  LiftArm: {fileID: 0}
-  LiftTray: {fileID: 0}
+  ArmUpper: {fileID: 0}
+  ArmFore: {fileID: 0}
+  ArmHand: {fileID: 0}
+  ArmFingers: []
+  DragUpper: {fileID: 0}
+  DragFore: {fileID: 0}
+  DragShoulder: {x: 0, y: 0, z: 0}
+  DragElbow: {x: 0, y: 0, z: 0}
+  DragHand: {x: 0, y: 0, z: 0}
 --- !u!114 &2376463188125432327
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -382,6 +393,8 @@ MonoBehaviour:
   Status:
     Renderers:
     - {fileID: 9176236596661668694}
+    Ears: []
+    Dark: []
     Light: {fileID: 7352628094676561741}
     Emission: 2.5
   Profile: {fileID: 11400000, guid: 3466cd6b03fb1f745a934023112d376d, type: 2}
@@ -518,6 +531,18 @@ MonoBehaviour:
   m_LightCookieSize: {x: 1, y: 1}
   m_LightCookieOffset: {x: 0, y: 0}
   m_SoftShadowQuality: 0
+  m_SoftShadowAngularDiameter: 0.5
+  m_SoftShadowScale: 1
+  m_SoftShadowPCSSSampleQuality: 1
+  m_SoftShadowBlockerSampleCount: 24
+  m_SoftShadowFilterSampleCount: 16
+  m_SoftShadowMaxPenumbraSize: 0.56
+  m_SoftShadowMaxSamplingDistance: 0.5
+  m_SoftShadowMinFilterSizeTexels: 1.5
+  m_SoftShadowMinFilterMaxAngularDiameter: 10
+  m_SoftShadowBlockerSearchAngularDiameter: 12
+  m_SoftShadowBlockerSamplingClumpExponent: 2
+  m_SoftShadowMinFilterSize: 0.1
   m_RenderingLayersMask:
     serializedVersion: 0
     m_Bits: 1

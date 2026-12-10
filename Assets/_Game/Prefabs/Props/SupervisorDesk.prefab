@@ -325,6 +325,10 @@ MonoBehaviour:
   Yaws:
   - 0
   - 90
+  Poses: 0000y
+  Tilts:
+  - 0
+  - 0
 --- !u!114 &7836645390521696844
 MonoBehaviour:
   m_ObjectHideFlags: 0

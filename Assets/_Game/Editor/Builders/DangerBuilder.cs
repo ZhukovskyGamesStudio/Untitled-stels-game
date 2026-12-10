@@ -48,6 +48,10 @@ namespace Stealth.EditorTools
             mat.SetFloat("_Smoothness", 0f);
             mat.SetFloat("_Metallic", 0f);
             Translucent(mat);
+            // URP's particles take alpha blending premultiplied (what its own check gives a fresh material): a rebuild
+            // of an old one keeps the keyword, so the colour must not be multiplied by alpha a second time
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            mat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
             return mat;
         }
 

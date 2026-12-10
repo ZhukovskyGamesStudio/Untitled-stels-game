@@ -221,7 +221,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5b95b879df1c5334ca288f0282d2c778, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Stealth.Game::Stealth.UI.MapIconView
+  m_EditorClassIdentifier: Stealth.UI::Stealth.UI.MapIconView
   Rect: {fileID: 1574516526448233147}
   Arrow: {fileID: 4246996868718439747}
   Dot: {fileID: 705666657691970397}

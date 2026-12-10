@@ -332,7 +332,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ca303a14ec4f664428e7142d86a54150, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Stealth.Game::Stealth.UI.TaskRowView
+  m_EditorClassIdentifier: Stealth.UI::Stealth.UI.TaskRowView
   Box: {fileID: 4648174462124368153}
   Tick: {fileID: 2009236062863871802}
   Label: {fileID: 7340887840729292604}

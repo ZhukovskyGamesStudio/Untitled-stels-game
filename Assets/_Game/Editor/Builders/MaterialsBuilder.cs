@@ -294,6 +294,7 @@ namespace Stealth.EditorTools
             Mat(props, "RobotGlow", new Color(0.3f, 1f, 0.6f), new Color(0.6f, 2.6f, 1.3f));
             // the spider's web wires: grey, thin, a touch see-through (WebMaterial)
             Mat(props, "Web", new Color(0.56f, 0.57f, 0.58f));
+            WebMaterial(); // (now: the styles' families copy it before the spider is built)
 
             Mat(robots, "RobotBody", new Color(0.86f, 0.87f, 0.9f), smoothness: 0.6f);
             Mat(robots, "RobotAccent", new Color(0.18f, 0.19f, 0.22f), smoothness: 0.5f);

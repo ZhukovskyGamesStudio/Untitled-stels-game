@@ -268,5 +268,68 @@ namespace Stealth.Tests
             Assert.AreEqual(RobotVoice.None, AudioRules.Voice(Stealth.Level.RobotKind.Salesman, RobotState.Alerted, RobotState.Chase));
             Assert.AreEqual(RobotVoice.Spotted, AudioRules.Voice(Stealth.Level.RobotKind.Guard, RobotState.Patrol, RobotState.Alerted), "the guards still do");
         }
+
+        [Test]
+        public void FeetAndHandsOnALadderSoundAsTheClimbersOwnGetThere()
+        {
+            // two rungs of climb are a step of every limb: each foot lands once, each hand once
+            var R = Stealth.Player.ClimbRules.RungSpacing;
+            Assert.AreEqual((2, 2), Stealth.Player.ClimbRules.Contacts(0.01f, 0.01f + 2f * R));
+            Assert.AreEqual((2, 2), Stealth.Player.ClimbRules.Contacts(0.01f + 2f * R, 0.01f), "the way down: as many");
+            Assert.AreEqual((0, 0), Stealth.Player.ClimbRules.Contacts(0.3f, 0.3f), "hanging still is silent");
+            Assert.AreEqual((0, 0), Stealth.Player.ClimbRules.Contacts(0f, 9f), "another ladder: no drum roll");
+            // frame by frame nothing is lost and nothing doubles: 3 m of ladder is ten rungs
+            float at = 0.013f;
+            int feet = 0, hands = 0;
+            for (int frame = 0; frame < 300; frame++)
+            {
+                float next = at + 0.01f;
+                var (f, h) = Stealth.Player.ClimbRules.Contacts(at, next);
+                Assert.LessOrEqual(f + h, 2, "a hand lands with the opposite foot at most");
+                feet += f;
+                hands += h;
+                at = next;
+            }
+            Assert.AreEqual(10, feet, "a foot on a rung every 0.3 m");
+            Assert.AreEqual(10, hands);
+            // a landing is the moment the rule puts the limb on its rung: just before it the limb is in the air
+            for (float y = 0f; y < 1.2f; y += 0.004f)
+            {
+                var (f, _) = Stealth.Player.ClimbRules.Contacts(y, y + 0.004f);
+                if (f == 0) continue;
+                bool landed = false;
+                foreach (int parity in new[] { 0, 1 })
+                {
+                    Stealth.Player.ClimbRules.Limb(y - 0.02f, Stealth.Player.ClimbRules.FeetOver, parity, out _, out float before);
+                    Stealth.Player.ClimbRules.Limb(y + 0.004f, Stealth.Player.ClimbRules.FeetOver, parity, out _, out float after);
+                    landed |= before > 0f && after == 0f;
+                }
+                Assert.IsTrue(landed, $"a foot's sound at {y:0.000} m with no foot coming down");
+            }
+            Assert.Less(new Stealth.Configs.AudioMix().LadderHands, new Stealth.Configs.AudioMix().LadderFeet, "a hand is softer than a boot");
+        }
+
+        [Test]
+        public void EveryRungOfALadderSoundsAndRobotsHearIt()
+        {
+            float carried = 0f;
+            int rungs = 0;
+            for (int frame = 0; frame < 100; frame++) rungs += Stealth.Audio.AudioRules.Rungs(ref carried, 0.03f); // 3 m up
+            Assert.That(rungs, Is.InRange(9, 10), "a rung every 0.3 m");
+            carried = 0f;
+            rungs = 0;
+            for (int frame = 0; frame < 100; frame++) rungs += Stealth.Audio.AudioRules.Rungs(ref carried, -0.03f);
+            Assert.That(rungs, Is.InRange(9, 10), "and on the way down");
+            carried = 0f;
+            for (int frame = 0; frame < 100; frame++) Assert.AreEqual(0, Stealth.Audio.AudioRules.Rungs(ref carried, 0f), "hanging still is silent");
+            carried = 0f;
+            Assert.LessOrEqual(Stealth.Audio.AudioRules.Rungs(ref carried, 40f), 3, "a teleport is no drum roll");
+            Assert.Greater(new Stealth.Player.NoiseSettings().LadderRadius, 0f, "robots hear a climb");
+            var bank = AssetDatabase.LoadAssetAtPath<Stealth.Audio.SoundBank>("Assets/_Game/Data/SoundBank.asset");
+            Assert.AreEqual(4, bank.LadderFoot.Length);
+            Assert.AreEqual(4, bank.LadderHand.Length);
+            Assert.IsTrue(bank.LadderFoot.Concat(bank.LadderHand).All(c => c != null));
+            foreach (var clip in new[] { bank.TerminalGranted, bank.TerminalHackDone, bank.ConsoleSolved, bank.VaultUnlocked }) Assert.IsNotNull(clip, "a terminal's work ends with a sound");
+        }
     }
 }
