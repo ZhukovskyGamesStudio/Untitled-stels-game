@@ -404,5 +404,14 @@ namespace Stealth.Enemies
             var anim = m_Robot.GetComponent<RobotAnimator>();
             if (anim != null) anim.HandleCargo(kind, CargoMotion.TimeOf(kind, m_Robot.Traits.LootHandleTime), surface);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Candidates.Clear();
+            s_CandidateSpots.Clear();
+            s_Drops.Clear();
+        }
     }
 }

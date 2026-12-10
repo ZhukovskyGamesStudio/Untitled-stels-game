@@ -611,5 +611,15 @@ namespace Stealth.Level
                 }
             }
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+            s_Agents.Clear();
+            s_Players = default;
+            s_GatheredFrame = -1;
+        }
     }
 }

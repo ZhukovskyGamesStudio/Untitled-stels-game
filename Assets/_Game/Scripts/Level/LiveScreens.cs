@@ -130,5 +130,18 @@ namespace Stealth.Level
             s_Block.SetVector(StId, new Vector4(tiling, tiling, at.x, at.y));
             r.SetPropertyBlock(s_Block);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Screens.Clear();
+            s_Block = default;
+            s_Next = default;
+            s_NextDrift = default;
+            s_Step = default;
+            s_DriftStep = default;
+            s_Displays.Clear();
+        }
     }
 }

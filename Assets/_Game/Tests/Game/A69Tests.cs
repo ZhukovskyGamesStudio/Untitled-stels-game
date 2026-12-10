@@ -17,7 +17,7 @@ namespace Stealth.Tests
 
         static GameObject Prop(string name) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab");
 
-        [Test]
+        [Test, Category("Assets")] // (scans the built assets: runs when an asset changed)
         public void NoModelHasTwoPartsOfOneName()
         {
             // a second merge("Body") in a model script exports "Body.001": the prefab keeps one of them and the other is gone

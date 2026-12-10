@@ -542,7 +542,7 @@ namespace Stealth.Tests
             }
         }
 
-        [Test]
+        [Test, Category("Assets")] // (scans the built assets: runs when an asset changed)
         public void EveryKitPieceHasAPrefabAndEveryFamilyHasVariants()
         {
             var config = GameConfig.Load().Styles;

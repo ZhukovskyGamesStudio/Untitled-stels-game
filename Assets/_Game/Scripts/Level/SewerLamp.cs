@@ -91,5 +91,12 @@ namespace Stealth.Level
                 if (range > 0f) light.range = range;
             }
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Glow = default;
+        }
     }
 }

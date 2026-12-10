@@ -52,6 +52,7 @@ namespace Stealth.Level
             s_Looked = false;
             RenderPipelineManager.beginContextRendering -= Apply;
             RenderPipelineManager.beginContextRendering += Apply;
+            s_Gone.Clear();
         }
 
         static void Apply(ScriptableRenderContext context, List<Camera> cameras)

@@ -216,7 +216,7 @@ namespace Stealth.Items
 
         /// <summary>
         /// The other drawers of <paramref name="part"/>'s column (over and under it): one of a column is open at a time —
-        /// an open drawer covers those under it (the server shuts the others: GameManager.ToggleStorageServer).
+        /// an open drawer covers those under it (the server shuts the others: GameLocks.ToggleStorageServer).
         /// </summary>
         public List<int> Stacked(int part)
         {
@@ -320,6 +320,13 @@ namespace Stealth.Items
             }
             if (!any && panelOnly) return WorldBounds(t); // (no panel of its own: what rides on it is the door)
             return b;
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
         }
     }
 }

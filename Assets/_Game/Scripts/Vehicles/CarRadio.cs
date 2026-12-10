@@ -70,5 +70,12 @@ namespace Stealth.Vehicles
             }
             Source.volume = Mathf.Clamp01(Tuning.Audio.Mix.Music * GameSettings.MusicVolume * Loudness * m_Muffle);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Active = default;
+        }
     }
 }

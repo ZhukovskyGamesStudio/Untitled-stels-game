@@ -229,5 +229,12 @@ namespace Stealth.Configs
 
         /// <summary>How many looks, families and replacements are held loaded now (the scenario "texmem").</summary>
         public int HeldCount => m_Held.Count;
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Drop.Clear();
+        }
     }
 }

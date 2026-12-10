@@ -263,5 +263,12 @@ namespace Stealth.UI
             var t = b.GetComponentInChildren<Text>();
             if (t != null && t.text != text) t.text = text;
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
+        }
     }
 }

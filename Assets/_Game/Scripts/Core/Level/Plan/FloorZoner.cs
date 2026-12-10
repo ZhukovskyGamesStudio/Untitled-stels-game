@@ -12,89 +12,69 @@ namespace Stealth.Level
     {
         internal static void ZoneFloor(PlanContext c, int f)
         {
-            var plan = c.Plan;
-            var rng = c.Rng(0x20E, f);
-            int nx = plan.NX, nz = plan.NZ;
-            var owner = new int[nx, nz];
-            for (int x = 0; x < nx; x++)
-                for (int z = 0; z < nz; z++)
-                    owner[x, z] = c.Footprint[x, z] && plan.KindAt(f, x, z) == CellKind.Outside ? -1 : -2; // −1 free, −2 taken
-            var regions = new List<PlanRegion>();
-
-            int Claim(RectInt r, PlanRegion reg)
+            var g = new FloorCells(c, f);
+            Reserved(c, f, g);
+            if (c.Linked != null)
             {
-                int n = 0;
-                for (int x = r.xMin; x < r.xMax; x++)
-                    for (int z = r.yMin; z < r.yMax; z++)
-                    {
-                        if (x < 0 || z < 0 || x >= nx || z >= nz || owner[x, z] != -1) continue;
-                        owner[x, z] = regions.Count;
-                        reg.Cells.Add(new Vector2Int(x, z));
-                        n++;
-                    }
-                if (n > 0) { reg.Rects.Add(r); regions.Add(reg); }
-                return n;
+                ZoneLinked(c, f, g.Regions, g.Owner, g.Claim);
+                return;
             }
+            if (c.Garage != null)
+            {
+                GaragePlanner.ZoneGarage(c, f, g.Regions, g.Owner, g.Claim);
+                return;
+            }
+            if (c.Blocks != null)
+            {
+                BlockZoner.ZoneBlocks(c, f, g.Regions, g.Owner, g.Claim);
+                return;
+            }
+            if (c.Apartments != null)
+            {
+                ApartmentPlanner.ZoneApartments(c, f, g.Regions, g.Owner, g.Claim);
+                return;
+            }
+            var spine = new bool[g.NX, g.NZ];
+            Spines(c, f, spine);
+            CrossCorridors(c, f, spine);
+            // Which sides of a rectangle face circulation (rooms are then cut to keep their door onto it, Treemap)
+            c.Front = r => FrontOf(r, g.Owner, g.Regions, g.NX, g.NZ);
+            Corridors(g, spine);
+            Rooms(c, f, g);
+        }
 
-            // Reserved rooms first: the plant room in the lobby's outer corner, the lobby, the stair halls (arriving from below, going up).
+        /// <summary>
+        /// Reserved rooms first: the plant room in the lobby's outer corner, the lobby, the stair halls (arriving from
+        /// below, going up).
+        /// </summary>
+        static void Reserved(PlanContext c, int f, FloorCells g)
+        {
             if (f == 0)
             {
                 if (UtilityCorner(c, c.Lobby) is RectInt plant)
                 {
-                    Claim(plant, new PlanRegion { Type = RoomType.Utility, Shape = RoomShape.Rect, Fixed = true, Typed = true });
+                    g.Claim(plant, new PlanRegion { Type = RoomType.Utility, Shape = RoomShape.Rect, Fixed = true, Typed = true });
                     // the lobby is the rest: an L of two rectangles
-                    var lobby = new PlanRegion { Type = RoomType.Lobby, Shape = RoomShape.Rect, Fixed = true };
-                    int id = regions.Count;
                     var lb = c.Lobby;
                     var parts = new List<RectInt>();
                     bool left = plant.xMin == lb.xMin, low = plant.yMin == lb.yMin;
                     parts.Add(left ? new RectInt(plant.xMax, lb.yMin, lb.xMax - plant.xMax, lb.height) : new RectInt(lb.xMin, lb.yMin, plant.xMin - lb.xMin, lb.height));
                     parts.Add(low ? new RectInt(plant.xMin, plant.yMax, plant.width, lb.yMax - plant.yMax) : new RectInt(plant.xMin, lb.yMin, plant.width, plant.yMin - lb.yMin));
-                    foreach (var r in parts)
-                    {
-                        for (int x = r.xMin; x < r.xMax; x++)
-                            for (int z = r.yMin; z < r.yMax; z++)
-                            {
-                                if (x < 0 || z < 0 || x >= nx || z >= nz || owner[x, z] != -1) continue;
-                                owner[x, z] = id;
-                                lobby.Cells.Add(new Vector2Int(x, z));
-                            }
-                        lobby.Rects.Add(r);
-                    }
-                    regions.Add(lobby);
+                    g.ClaimAll(parts, new PlanRegion { Type = RoomType.Lobby, Shape = RoomShape.Rect, Fixed = true });
                 }
-                else Claim(c.Lobby, new PlanRegion { Type = RoomType.Lobby, Shape = RoomShape.Rect, Fixed = true });
+                else g.Claim(c.Lobby, new PlanRegion { Type = RoomType.Lobby, Shape = RoomShape.Rect, Fixed = true });
             }
             for (int i = 0; i < c.Halls.Count; i++)
             {
                 var h = c.Halls[i];
-                if (h.floor == f || h.floor + 1 == f) Claim(h.hall, new PlanRegion { Type = RoomType.Hall, Shape = RoomShape.Hall, Fixed = true, Hall = i });
+                if (h.floor == f || h.floor + 1 == f) g.Claim(h.hall, new PlanRegion { Type = RoomType.Hall, Shape = RoomShape.Hall, Fixed = true, Hall = i });
             }
+        }
 
-            if (c.Linked != null)
-            {
-                ZoneLinked(c, f, regions, owner, Claim);
-                return;
-            }
-            if (c.Garage != null)
-            {
-                GaragePlanner.ZoneGarage(c, f, regions, owner, Claim);
-                return;
-            }
-            if (c.Blocks != null)
-            {
-                BlockZoner.ZoneBlocks(c, f, regions, owner, Claim);
-                return;
-            }
-            if (c.Apartments != null)
-            {
-                ApartmentPlanner.ZoneApartments(c, f, regions, owner, Claim);
-                return;
-            }
-
-            // Corridor spines along the wings (some floors / wings are open plan).
+        /// <summary>Corridor spines along the wings (some floors / wings are open plan).</summary>
+        static void Spines(PlanContext c, int f, bool[,] spine)
+        {
             var corridorRng = c.Rng(0xC0D, f);
-            var spine = new bool[nx, nz];
             foreach (var wing in c.Wings)
             {
                 int across = Mathf.Min(wing.width, wing.height), along = Mathf.Max(wing.width, wing.height);
@@ -122,8 +102,14 @@ namespace Stealth.Level
                     MarkSpine(spine, wing, alongX, off, cw);
                 }
             }
-            // Cross corridors: a passage across a wing, between the rooms on its two sides (the rooms test: a corridor
-            // joins two rooms instead of a spine lined with many).
+        }
+
+        /// <summary>
+        /// Cross corridors: a passage across a wing, between the rooms on its two sides (the rooms test: a corridor joins two
+        /// rooms instead of a spine lined with many).
+        /// </summary>
+        static void CrossCorridors(PlanContext c, int f, bool[,] spine)
+        {
             var crossRng = c.Rng(0xC105, f);
             foreach (var wing in c.Wings)
             {
@@ -144,10 +130,16 @@ namespace Stealth.Level
                 if (spots.Count == 0) continue;
                 MarkSpine(spine, wing, !alongX, spots[crossRng.Next(spots.Count)], cw);
             }
-            // Which sides of a rectangle face circulation (rooms are then cut to keep their door onto it, Treemap)
-            c.Front = r => FrontOf(r, owner, regions, nx, nz);
+        }
 
-            // Corridor cells → corridor regions (connected pieces).
+        /// <summary>
+        /// Corridor cells → corridor regions (connected pieces); a scrap too small for a corridor is given back.
+        /// </summary>
+        static void Corridors(FloorCells g, bool[,] spine)
+        {
+            int nx = g.NX, nz = g.NZ;
+            var owner = g.Owner;
+            var regions = g.Regions;
             var seen = new bool[nx, nz];
             for (int x = 0; x < nx; x++)
                 for (int z = 0; z < nz; z++)
@@ -176,8 +168,17 @@ namespace Stealth.Level
                     regions.Add(reg);
                 }
 
-            // What is left: rectangles, cut into the program's rooms of this floor.
-            ProgramPlanner.Fill(c, f, RegionGrid.Rectangles(owner, nx, nz), Claim, c.Rng(0x5D1, f));
+        }
+
+        /// <summary>
+        /// What is left: rectangles, cut into the program's rooms of this floor, cleaned up, merged and typed.
+        /// </summary>
+        static void Rooms(PlanContext c, int f, FloorCells g)
+        {
+            int nx = g.NX, nz = g.NZ;
+            var owner = g.Owner;
+            var regions = g.Regions;
+            ProgramPlanner.Fill(c, f, RegionGrid.Rectangles(owner, nx, nz), g.Claim, c.Rng(0x5D1, f));
 
             RegionGrid.Cleanup(regions, owner, nx, nz);
             RegionGrid.Merge(regions, owner, nx, nz, c.Rng(0x3E6, f));
@@ -197,7 +198,10 @@ namespace Stealth.Level
 
         internal static readonly Vector2Int[] Dirs4 = { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
 
-        /// <summary>The plant room's size, cells (4 × 3.5 m: its door needs 3.6 m of wall): a drain stack, the cleanout, the hatch down to the street sewer.</summary>
+        /// <summary>
+        /// The plant room's size, cells (4 × 3.5 m: its door needs 3.6 m of wall): a drain stack, the cleanout, the hatch
+        /// down to the street sewer.
+        /// </summary>
         const int PlantW = 8, PlantD = 7;
 
         /// <summary>
@@ -338,13 +342,17 @@ namespace Stealth.Level
         /// <summary>Rooms between a corridor and the facade or the next corridor at least this deep (metres).</summary>
         const int MinRoomDepth = 4;
 
-        /// <summary>A wing at least this wide (metres) gets a corridor with rooms on both sides; narrower, one row of rooms.</summary>
+        /// <summary>
+        /// A wing at least this wide (metres) gets a corridor with rooms on both sides; narrower, one row of rooms.
+        /// </summary>
         const int DoubleLoaded = 11;
 
         /// <summary>A wing narrower than this (metres) has no corridor: its rooms open onto each other.</summary>
         const int SingleLoaded = 8;
 
-        /// <summary>Sides (W, E, S, N) of a rectangle along which at least 2 m touch a corridor, a stair hall or the lobby.</summary>
+        /// <summary>
+        /// Sides (W, E, S, N) of a rectangle along which at least 2 m touch a corridor, a stair hall or the lobby.
+        /// </summary>
         static bool[] FrontOf(RectInt r, int[,] owner, List<PlanRegion> regions, int nx, int nz)
         {
             bool Circ(int x, int z)

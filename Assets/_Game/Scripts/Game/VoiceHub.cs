@@ -174,5 +174,19 @@ namespace Stealth.Game
                 }
             s_LureIn.Clear();
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Transport = default;
+            s_NextNoise.Clear();
+            s_Loudest.Clear();
+            s_Heard.Clear();
+            s_Snippet.Clear();
+            s_LureIn.Clear();
+            s_KeepFrames = default;
+            s_ForgetAfter = 60f;
+        }
     }
 }

@@ -151,5 +151,12 @@ namespace Stealth.UI
             var pos = eyes.position + flat * HatchDistance + Vector3.up * 0.75f; // above the backpack at the bottom of the screen
             Root.SetPositionAndRotation(pos, Quaternion.LookRotation(pos - eyes.position));
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
+        }
     }
 }

@@ -267,6 +267,11 @@ namespace Stealth.Level
             s_Bounds.Clear();
             s_Index.Clear();
             TouchAll();
+            Enabled = default;
+            s_Unsupported = default;
+            Version = default;
+            s_Changes.Clear();
+            s_Forgotten = default;
         }
 
         /// <summary>

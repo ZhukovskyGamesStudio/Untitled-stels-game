@@ -107,5 +107,12 @@ namespace Stealth.Level
         }
 
         float m_LidShown = -1f;
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Grates.Clear();
+        }
     }
 }

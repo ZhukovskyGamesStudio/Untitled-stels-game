@@ -134,7 +134,7 @@ namespace Stealth.Tests
         /// depth-normals prepass it stood in for the surface behind it, and SSR/SSAO/bounce lit that surface as if it were
         /// glass; taking SSR it painted the reflection of what lies behind it (blotches through windows, 2026-12-04).
         /// </summary>
-        [Test]
+        [Test, Category("Assets")] // (scans the built assets: runs when an asset changed)
         public void SeeThroughMaterialsStayOutOfTheScreenEffects()
         {
             int checkedCount = 0;
@@ -151,7 +151,7 @@ namespace Stealth.Tests
             Assert.Greater(checkedCount, 5, "no see-through Lit materials found: did the shader name change?");
         }
 
-        [Test]
+        [Test, Category("Assets")] // (scans the built assets: runs when an asset changed)
         public void MaterialsEitherTakeLightOrReallyGlow()
         {
             var unlitAllowed = new HashSet<string> { "Laser", "LaserSheet", "LaserCore", "LaserGlow", "LampGlow", "Radio", "Stomp", "Window", "Tracer", "FireFlame", "FireSpark" }; // (fire: additive, HDR — it blooms)

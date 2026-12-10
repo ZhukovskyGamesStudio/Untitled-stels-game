@@ -83,7 +83,7 @@ namespace Stealth.EditorTools
             var alcove = Prefab($"{SewerKit}/Alcove.prefab", () =>
             {
                 var a = KitPiece("sewer_seg_alcove", true, KitYaw);
-                var light = LevelPrefabBuilder.Lamp(a.transform, "ShaftLight", new Vector3(2.45f, 3.72f, 4.1f), Quaternion.LookRotation(new Vector3(0.3f, -1f, 0.3f)), LightType.Spot,
+                var light = LevelLightBuilder.Lamp(a.transform, "ShaftLight", new Vector3(2.45f, 3.72f, 4.1f), Quaternion.LookRotation(new Vector3(0.3f, -1f, 0.3f)), LightType.Spot,
                     new Color(1f, 0.8f, 0.55f), 3.5f, 6f, LightShadows.Soft, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow);
                 light.spotAngle = 130f;
                 light.innerSpotAngle = 70f;
@@ -110,7 +110,7 @@ namespace Stealth.EditorTools
                 e.AddComponent<ShaftLadder>();
                 foreach (var (y, dir) in new[] { (2.0f, new Vector3(0.4f, -1f, 0.6f)), (5.6f, new Vector3(0.4f, -0.6f, 0.6f)) }) // (sewer.py PASSAGE_LAMPS)
                 {
-                    var light = LevelPrefabBuilder.Lamp(e.transform, "ShaftLight", new Vector3(0.45f, y, -0.62f), Quaternion.LookRotation(dir), LightType.Spot,
+                    var light = LevelLightBuilder.Lamp(e.transform, "ShaftLight", new Vector3(0.45f, y, -0.62f), Quaternion.LookRotation(dir), LightType.Spot,
                         new Color(1f, 0.8f, 0.55f), 3f, 6f, LightShadows.Soft, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow);
                     light.spotAngle = 130f;
                     light.innerSpotAngle = 70f;
@@ -380,12 +380,12 @@ namespace Stealth.EditorTools
             SewerModel("sewer_lamp", parent, pos, wallYaw, false);
             var away = Quaternion.Euler(0f, wallYaw, 0f) * Vector3.right;
             var tint = color ?? new Color(1f, 0.78f, 0.5f);
-            var light = LevelPrefabBuilder.Lamp(parent, "Light", pos + away * 0.25f, Quaternion.LookRotation(away + Vector3.down * 0.7f), LightType.Spot,
+            var light = LevelLightBuilder.Lamp(parent, "Light", pos + away * 0.25f, Quaternion.LookRotation(away + Vector3.down * 0.7f), LightType.Spot,
                 tint, intensity, range, shadows ? LightShadows.Soft : LightShadows.None);
             light.spotAngle = 150f;
             light.innerSpotAngle = 80f;
             var (haloIntensity, haloRange) = Stealth.Level.SewerLamp.HaloFor(intensity, range);
-            LevelPrefabBuilder.Lamp(parent, "Halo", pos + away * 0.6f, Quaternion.identity, LightType.Point, tint, haloIntensity, haloRange);
+            LevelLightBuilder.Lamp(parent, "Halo", pos + away * 0.6f, Quaternion.identity, LightType.Point, tint, haloIntensity, haloRange);
             return light;
         }
 
@@ -401,7 +401,7 @@ namespace Stealth.EditorTools
         /// </summary>
         static Light LidLight(Transform parent, Vector3 pos, Vector3 up)
         {
-            var light = LevelPrefabBuilder.Lamp(parent, "LidLight", pos, Quaternion.LookRotation(up), LightType.Spot, new Color(1f, 0.8f, 0.55f), 5f, 3.6f,
+            var light = LevelLightBuilder.Lamp(parent, "LidLight", pos, Quaternion.LookRotation(up), LightType.Spot, new Color(1f, 0.8f, 0.55f), 5f, 3.6f,
                 LightShadows.Soft, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow);
             light.spotAngle = 150f;
             light.innerSpotAngle = 90f;
@@ -418,7 +418,7 @@ namespace Stealth.EditorTools
             foreach (float way in new[] { 1f, -1f })
             {
                 if (way > 0f ? !up : !down) continue;
-                var light = LevelPrefabBuilder.Lamp(parent, way > 0f ? "ShaftFillUp" : "ShaftFillDown", pos + lean.normalized * 0.12f,
+                var light = LevelLightBuilder.Lamp(parent, way > 0f ? "ShaftFillUp" : "ShaftFillDown", pos + lean.normalized * 0.12f,
                     Quaternion.LookRotation(lean * 0.35f + Vector3.up * way), LightType.Spot, new Color(1f, 0.8f, 0.55f), 3f, range);
                 light.spotAngle = 150f;
                 light.innerSpotAngle = 90f;
@@ -444,12 +444,12 @@ namespace Stealth.EditorTools
             lever.AddComponent<GateLever>();
             gate.Handle = Find(lever, "AccentHandle");
             // a small spot over the lever (placed with it, SewerLocation.PlaceLever): red while the way is shut, so it is found in the dark
-            gate.LeverLight = LevelPrefabBuilder.Lamp(root.transform, "LeverLight", new Vector3(1.2f, 2.1f, 3.2f), Quaternion.Euler(70f, 0f, 0f), LightType.Spot, new Color(1f, 0.25f, 0.15f), 4f, 3.2f);
+            gate.LeverLight = LevelLightBuilder.Lamp(root.transform, "LeverLight", new Vector3(1.2f, 2.1f, 3.2f), Quaternion.Euler(70f, 0f, 0f), LightType.Spot, new Color(1f, 0.25f, 0.15f), 4f, 3.2f);
             gate.LeverLight.spotAngle = 70f;
             gate.HazardLights = new[]
             {
-                LevelPrefabBuilder.Lamp(root.transform, "HazardA", new Vector3(-0.7f, 3.6f, 2.6f), Quaternion.Euler(60f, 0f, 0f), LightType.Spot, new Color(1f, 0.55f, 0.1f), 0f, 8f),
-                LevelPrefabBuilder.Lamp(root.transform, "HazardB", new Vector3(-0.7f, 3.6f, -2.6f), Quaternion.Euler(60f, 0f, 0f), LightType.Spot, new Color(1f, 0.55f, 0.1f), 0f, 8f),
+                LevelLightBuilder.Lamp(root.transform, "HazardA", new Vector3(-0.7f, 3.6f, 2.6f), Quaternion.Euler(60f, 0f, 0f), LightType.Spot, new Color(1f, 0.55f, 0.1f), 0f, 8f),
+                LevelLightBuilder.Lamp(root.transform, "HazardB", new Vector3(-0.7f, 3.6f, -2.6f), Quaternion.Euler(60f, 0f, 0f), LightType.Spot, new Color(1f, 0.55f, 0.1f), 0f, 8f),
             };
             return root;
         }
@@ -507,7 +507,7 @@ namespace Stealth.EditorTools
             }
             foreach (var (x, power) in new[] { (5f, 3.5f), (17f, 2.8f), (30f, 2.4f), (44f, 2.2f), (58f, 2f), (72f, 1.8f), (86f, 1.6f) })
             {
-                var l = LevelPrefabBuilder.Lamp(open.transform, "TunnelLight", new Vector3(x, 3.3f, 0f), Quaternion.Euler(90f, 0f, 0f), LightType.Spot, new Color(0.65f, 0.85f, 1f), power, 9f);
+                var l = LevelLightBuilder.Lamp(open.transform, "TunnelLight", new Vector3(x, 3.3f, 0f), Quaternion.Euler(90f, 0f, 0f), LightType.Spot, new Color(0.65f, 0.85f, 1f), power, 9f);
                 l.spotAngle = 150f;
             }
             // a dim cold lamp on the hall's wall either side of the mouth (its brick: x -0.6..0, the mouth 4.6 m wide): the
@@ -939,13 +939,13 @@ namespace Stealth.EditorTools
             {
                 // at the model's head lamps (car.py head_lights: x ±0.70, 0.92 up, nose at z 2.35), just ahead of the bumper
                 // high beams, always on: a wide bright throw down the tunnel — walls and vault lit well ahead
-                LevelPrefabBuilder.Lamp(root.transform, "HeadlightL", new Vector3(-0.7f, 0.92f, 2.55f), Quaternion.Euler(2f, -4f, 0f), LightType.Spot, new Color(1f, 0.95f, 0.85f), 45f, 65f),
-                LevelPrefabBuilder.Lamp(root.transform, "HeadlightR", new Vector3(0.7f, 0.92f, 2.55f), Quaternion.Euler(2f, 4f, 0f), LightType.Spot, new Color(1f, 0.95f, 0.85f), 45f, 65f),
+                LevelLightBuilder.Lamp(root.transform, "HeadlightL", new Vector3(-0.7f, 0.92f, 2.55f), Quaternion.Euler(2f, -4f, 0f), LightType.Spot, new Color(1f, 0.95f, 0.85f), 45f, 65f),
+                LevelLightBuilder.Lamp(root.transform, "HeadlightR", new Vector3(0.7f, 0.92f, 2.55f), Quaternion.Euler(2f, 4f, 0f), LightType.Spot, new Color(1f, 0.95f, 0.85f), 45f, 65f),
             };
             foreach (var l in car.Headlights) { l.spotAngle = 72f; l.innerSpotAngle = 10f; } // (a soft beam: bright in its middle, fading all the way out — a wide inner cone drew a hard-edged disc on a wall)
             // the dome light in the cab (car.py dome_light: under the roof over the seats' middle, Unity z = −Blender y): a warm
             // glow over the seats and the dashboard, always on like the beams; no shadows, too weak to matter outside the cab
-            car.DomeLight = LevelPrefabBuilder.Lamp(car.Body, "DomeLight", new Vector3(0f, 1.69f, 0.14f) - car.Body.localPosition, Quaternion.identity, LightType.Point, new Color(1f, 0.86f, 0.62f), 1.4f, 2.4f);
+            car.DomeLight = LevelLightBuilder.Lamp(car.Body, "DomeLight", new Vector3(0f, 1.69f, 0.14f) - car.Body.localPosition, Quaternion.identity, LightType.Point, new Color(1f, 0.86f, 0.62f), 1.4f, 2.4f);
             var engine = root.AddComponent<AudioSource>();
             engine.clip = AudioBuilder.Bank != null ? AudioBuilder.Bank.CarEngine : null;
             engine.loop = true;

@@ -151,5 +151,12 @@ namespace Stealth.Game
             m_TextureMemory.Dispose();
             m_Markers.Clear();
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Frame.Clear();
+        }
     }
 }

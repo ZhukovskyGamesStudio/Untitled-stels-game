@@ -270,5 +270,17 @@ namespace Stealth.Level
             }
             if (any) ShadowCache.Touch(all);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Things.Clear();
+            s_Known.Clear();
+            s_Root = default;
+            s_Seen = -1;
+            s_PropsSeen = default;
+            Holding = default;
+        }
     }
 }

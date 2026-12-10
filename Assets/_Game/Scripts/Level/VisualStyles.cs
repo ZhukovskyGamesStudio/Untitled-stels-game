@@ -349,7 +349,7 @@ namespace Stealth.Level
         }
 
         /// <summary>The models of the world were swapped for a style (before the furniture is merged again).</summary>
-        public static event System.Action GeometryChanged;
+        public static event System.Action GeometryChanged; // survives Play: LiveScreens hooks it once, in its static constructor; components unhook themselves
 
         /// <summary>A mesh of the current style's own models (its bestiary), not the base model or a family's version of it.</summary>
         public static bool IsOwnStyleMesh(Mesh m)
@@ -926,6 +926,45 @@ namespace Stealth.Level
         {
             mat.SetColor(BaseColorId, c);
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", c);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Application.quitting -= Restore; // (Apply hooks it again)
+            foreach (ModelFamily f in System.Enum.GetValues(typeof(ModelFamily))) Forget(f); // the families' swap tables
+            s_Config = default;
+            s_Current = default;
+            s_BaseProfile = default;
+            s_Profile = default;
+            s_Volume = default;
+            s_Active = default;
+            s_BaseAmbient = default;
+            s_Originals.Clear();
+            s_HouseWorld = default;
+            s_HouseWorldOf = default;
+            s_OldLook = default;
+            s_OldWorld = default;
+            s_OldGrade = default;
+            s_OldOf = default;
+            s_Family = default;
+            s_HouseFamily = default;
+            s_HouseLook = default;
+            s_Loaded = default;
+            s_MeshOriginal.Clear();
+            s_MatOriginal.Clear();
+            s_Wear.Clear();
+            s_StyleMeshes.Clear();
+            s_StyleMeshesOf = default;
+            s_StyleMeshesLoaded = default;
+            s_Variants.Clear();
+            s_Dead.Clear();
+            s_Replaced.Clear();
+            s_Building = default;
+            s_Gone.Clear();
+            s_Underground = default;
+            s_GradeShare = default;
         }
     }
 }

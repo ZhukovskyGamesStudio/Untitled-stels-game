@@ -89,5 +89,12 @@ namespace Stealth.Level
             Title.text = level > 0 ? Loc.T(NameKey(Building)) : "?";
             if (Goal != null) Goal.text = level > 0 ? "" : GoalLine(Building);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Stands.Clear();
+        }
     }
 }

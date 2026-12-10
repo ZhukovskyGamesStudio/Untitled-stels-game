@@ -85,5 +85,20 @@ namespace Stealth.Game
                 }
             if (changed) m_Game.OpenedVersion++;
         }
+
+        /// <summary>Server: a player at a hacking terminal hacks a robot / device anywhere in the house (a charge is spent).</summary>
+        public void RemoteHackServer(PlayerController player, int terminal, Detector target)
+        {
+            if (m_Game.Phase != RunPhase.Playing || player == null || player.Downed || target == null || target.IsHacked) return;
+            if (target.Kind == RobotKind.Camera) return; // the cameras are not on the hacking terminal's list
+            var t = SecurityTerminal.Find(terminal);
+            if (t == null || t.Kind != TerminalKind.Hacking) return;
+            if (!ServerReach.WithinFlat(player.transform.position, t.transform.position, SecurityTerminal.Reach)) return;
+            int uses = m_Game.TerminalUses(terminal);
+            if (uses >= Tuning.Player.Interaction.TerminalHacks) return;
+            m_Game.OpenedKeys.Add(OpenKeys.Terminal(terminal, uses));
+            m_Game.OpenedVersion++;
+            TeamHackServer(target);
+        }
     }
 }

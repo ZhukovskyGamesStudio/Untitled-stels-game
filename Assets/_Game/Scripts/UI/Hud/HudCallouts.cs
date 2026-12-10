@@ -108,5 +108,12 @@ namespace Stealth.UI
             m_Hud.HatchDiamond.color = c;
             Ui.Set(m_Hud.HatchLabel, Loc.F("hud.metres", Vector3.Distance(me.transform.position, exit)), c);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_ThingMarks.Clear();
+        }
     }
 }

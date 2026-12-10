@@ -220,5 +220,12 @@ namespace Stealth.Items
             var local = new Vector3((i % 2 == 0 ? -1f : 1f) * 0.14f, Floors[i / 2 % Floors.Length] + 0.03f, -0.03f);
             return transform.TransformPoint(local);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+        }
     }
 }

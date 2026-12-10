@@ -63,15 +63,15 @@ namespace Stealth.Game
             yield return new WaitForSeconds(1f);
 
             // open every cupboard and drawer of the room (as a searching player leaves them)
-            var toggle = typeof(GameManager).GetMethod("ToggleStorageServer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            if (toggle == null) Log("look: FAIL — GameManager.ToggleStorageServer is gone: the cupboards stay shut");
+            var toggle = typeof(GameLocks).GetMethod("ToggleStorageServer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            if (toggle == null) Log("look: FAIL — GameLocks.ToggleStorageServer is gone: the cupboards stay shut");
             foreach (var s in Items.Storage.All.ToList())
             {
                 if (s == null || s.Index < 0 || l.RoomAt(s.transform.position + Vector3.up * 0.3f) != room) continue;
                 Me.Placement.TeleportOwner(s.transform.position + s.transform.forward * 0.9f, Quaternion.LookRotation(-s.transform.forward));
                 yield return null;
                 for (int part = 0; part < s.PartCount; part++)
-                    if (!s.IsOpen(part)) toggle?.Invoke(GameManager.Instance, new object[] { Me, s.Index, part });
+                    if (!s.IsOpen(part)) toggle?.Invoke(GameManager.Instance.Locks, new object[] { Me, s.Index, part });
                 yield return null;
             }
             yield return new WaitForSeconds(7f); // (the house's entry banner, shown when the player first stands in the house, goes first)

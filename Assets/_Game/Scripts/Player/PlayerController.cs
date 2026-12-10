@@ -23,6 +23,7 @@ namespace Stealth.Player
     public class PlayerController : MonoBehaviour, IIntruder
     {
         PlayerAilments m_AilmentsPart;
+        PlayerAir m_AirPart;
         PlayerBodyView m_BodyViewPart;
         PlayerCallouts m_CalloutsPart;
         PlayerCampStands m_CampStandsPart;
@@ -37,6 +38,7 @@ namespace Stealth.Player
         PlayerUseActions m_UseActionsPart;
         PlayerVaultPanels m_VaultPanelsPart;
         public PlayerAilments Ailments => m_AilmentsPart ??= new PlayerAilments(this);
+        public PlayerAir Air => m_AirPart ??= new PlayerAir(this);
         public PlayerBodyView BodyView => m_BodyViewPart ??= new PlayerBodyView(this);
         public PlayerCallouts Callouts => m_CalloutsPart ??= new PlayerCallouts(this);
         public PlayerCampStands CampStands => m_CampStandsPart ??= new PlayerCampStands(this);
@@ -184,7 +186,6 @@ namespace Stealth.Player
         public bool Invulnerable { get; private set; }
         public bool Invisible { get; private set; }
 
-        /// <summary>Owner: a cheat from the F4 panel (the server carries it out).</summary>
         /// <summary>Ghost mode (a cheat, this player's own): flying through walls (<see cref="PlayerMotor.SetGhost"/>); the gas outside does nothing to a ghost.</summary>
         public bool Ghost => Motor != null && Motor.Ghost;
 
@@ -400,19 +401,35 @@ namespace Stealth.Player
             }
         }
 
+        /// <summary>Server: how fast the player moves (as robots and the noise rules see it), the flashlight's charge, the ailments.</summary>
+        void UpdateServer()
+        {
+            var d = transform.position - ServerLastPos;
+            ServerLastPos = transform.position;
+            d.y = 0;
+            float s = d.magnitude / Time.deltaTime;
+            ServerSpeed = s > 20f ? 0f : Mathf.Lerp(ServerSpeed, s, 1f - Mathf.Exp(-10f * Time.deltaTime));
+            ServerVelocity = s > 20f ? Vector3.zero : Vector3.Lerp(ServerVelocity, d / Time.deltaTime, 1f - Mathf.Exp(-10f * Time.deltaTime));
+            Hand.UpdateFlashlightServer(Time.deltaTime);
+            Ailments.UpdateAilmentsServer();
+        }
+
+        /// <summary>
+        /// Owner: the mouse is free (a menu, the hands mode, the start screen, a bench, the camp's stands, the run over — the
+        /// sheet's button «to the camp») or locked to the view; true: free.
+        /// </summary>
+        bool FreeCursor(bool menu)
+        {
+            bool runOver = GameManager.Instance != null && GameManager.Instance.Phase == RunPhase.Failed;
+            bool free = menu || CursorMode || Choosing || AtUpgrades || AtCamp != null || runOver;
+            Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = free;
+            return free;
+        }
+
         void Update()
         {
-            if (IsServer && Time.deltaTime > 0f)
-            {
-                var d = transform.position - ServerLastPos;
-                ServerLastPos = transform.position;
-                d.y = 0;
-                float s = d.magnitude / Time.deltaTime;
-                ServerSpeed = s > 20f ? 0f : Mathf.Lerp(ServerSpeed, s, 1f - Mathf.Exp(-10f * Time.deltaTime));
-                ServerVelocity = s > 20f ? Vector3.zero : Vector3.Lerp(ServerVelocity, d / Time.deltaTime, 1f - Mathf.Exp(-10f * Time.deltaTime));
-                Hand.UpdateFlashlightServer(Time.deltaTime);
-                Ailments.UpdateAilmentsServer();
-            }
+            if (IsServer && Time.deltaTime > 0f) UpdateServer();
             UnityEngine.Profiling.Profiler.BeginSample("PC.ViewPoseHeld");
             Hand.UpdateFlashlightView();
             BodyView.UpdateModelPose();
@@ -436,11 +453,7 @@ namespace Stealth.Player
                           (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench);
             // the start screen (just joined the camp): the figure stands on its spot, the mouse picks the look, it does not walk
             if (Choosing) cracking = true;
-            // the run is over: the mouse is free for the sheet's button «to the camp»
-            bool runOver = GameManager.Instance != null && GameManager.Instance.Phase == RunPhase.Failed;
-            bool freeCursor = menu || CursorMode || Choosing || AtUpgrades || AtCamp != null || runOver;
-            Cursor.lockState = freeCursor ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = freeCursor;
+            bool freeCursor = FreeCursor(menu);
 
             // Turning a safe's dial: the player stays put (the mouse turns the dial). In the hatch: look around, no walking.
             var input = DevFlags.Autopilot ?? PlayerInputState.FromDevices(!freeCursor && !cracking);
@@ -485,60 +498,8 @@ namespace Stealth.Player
             UnityEngine.Profiling.Profiler.BeginSample("PC.SoundsCalloutsFog");
             UseActions.WorkSounds();
             Callouts.UpdateCallouts();
-            UpdateFog();
+            Air.UpdateFog();
             UnityEngine.Profiling.Profiler.EndSample();
-        }
-
-        /// <summary>Dark haze indoors (it only takes the distance away, it does not light anything), the gas fog outside.</summary>
-        /// <summary>Underground: the haze's least density, and how much of the style's ambient light is left.</summary>
-        const float UndergroundFog = 0.085f, UndergroundAmbient = 0.15f;
-        bool m_AmbientDimmed;
-        static readonly Color SmokeColor = new(0.32f, 0.33f, 0.35f);
-
-        /// <summary>
-        /// The air of where the camera is, at once (not eased in): after a house is built under a camera in the sewer the
-        /// game's atmosphere and the style were put back on — easing back from the street's haze and the style's full
-        /// ambient read as the style changing for a second.
-        /// </summary>
-        public void SnapAir() => UpdateFog(true);
-
-        void UpdateFog(bool snap = false)
-        {
-            float Toward(float from, float to, float rate) => snap ? to : Mathf.MoveTowards(from, to, Time.deltaTime * rate);
-            Color Blend(Color from, Color to, float rate) => snap ? to : Color.Lerp(from, to, Time.deltaTime * rate);
-            var layout = ActiveLevel.Layout;
-            if (layout == null || Camera.transform.position.y < LevelLayout.Underground)
-            {
-                // The sewer (and the basement's tunnels): a damp indoor haze, the background is the haze too (never the default
-                // sky colour) — the same on the drive in the sewer and in the basement's approach (Level.DrivePath).
-                GasView.Hide();
-                if (layout == null && SewerLocation.Active == null) return;
-                var a = VisualStyles.World;
-                // a thick black haze: the far tunnel sinks into black whatever the style's indoor haze looks like; the style's
-                // own ambient (the picture's, not gameplay's) all but gone
-                RenderSettings.fogDensity = Toward(RenderSettings.fogDensity, Mathf.Max(UndergroundFog, a.IndoorFogDensity * 3f), 3f);
-                RenderSettings.fogColor = Blend(RenderSettings.fogColor, a.IndoorFog * 0.1f, 4f);
-                RenderSettings.ambientLight = Blend(RenderSettings.ambientLight, VisualStyles.StyleAmbient * UndergroundAmbient, 4f);
-                VisualStyles.Underground = Toward(VisualStyles.Underground, 1f, 1.2f); // the tunnels' lamps as the style shows them there
-                m_AmbientDimmed = true;
-                Camera.backgroundColor = RenderSettings.fogColor;
-                return;
-            }
-            if (m_AmbientDimmed)
-            {
-                m_AmbientDimmed = false;
-                RenderSettings.ambientLight = VisualStyles.StyleAmbient;
-            }
-            // The engine's fog is only the dark haze, inside and out. The gas is drawn in the world by the gas pass
-            // (GasView): none at the walls, full 15 m out (lose sight of the house and you are lost), the sky above it.
-            // Visual only — the gas still hurts where it did (UpdateGas).
-            var air = VisualStyles.World;
-            VisualStyles.Underground = Toward(VisualStyles.Underground, 0f, 1.2f);
-            // in a smoke machine's cloud the air is thick and grey: a few steps of sight
-            RenderSettings.fogDensity = Toward(RenderSettings.fogDensity, InSmoke ? Mathf.Max(air.IndoorFogDensity, Ailments.AilmentTuning.SmokeDensity) : air.IndoorFogDensity, InSmoke ? 1.2f : 3f);
-            RenderSettings.fogColor = Blend(RenderSettings.fogColor, InSmoke ? SmokeColor : air.IndoorFog, 2f);
-            Camera.backgroundColor = Color.black; // the gas pass adds the sky where nothing was drawn
-            GasView.Show(layout, air, layout.IsInside(Camera.transform.position));
         }
 
         internal bool PlacedInHatch;
@@ -590,20 +551,9 @@ namespace Stealth.Player
             }
         }
 
-        void UpdateInteractions()
+        /// <summary>Revive: hold E next to a downed teammate (looking at them).</summary>
+        void UpdateRevive(bool holdE)
         {
-            // Knocked down with HP left: Space gets you up — when the robot that hit you has gone.
-            if (Downed && !UiFocus.PauseMenu && CanGetUp && Controls.Pressed(GameAction.Jump))
-            {
-                Link.SendGetUp();
-            }
-            if (UiFocus.PauseMenu) { ReviveProgress = 0; ReviveTarget = null; return; }
-            if (Controls.Pressed(GameAction.Unstuck) && !CursorMode) Placement.RequestUnstuck();
-            if (Downed) { ReviveProgress = 0; ReviveTarget = null; SafeCracking.LeaveAllModes(); return; }
-            bool holdE = Controls.Held(GameAction.Interact) || DevFlags.AutoInteract;
-            if (UsingTerminal != null) { Terminals.UpdateTerminal(holdE); return; }
-
-            // Revive: hold E next to a downed teammate.
             ReviveTarget = null;
             foreach (var p in All)
             {
@@ -622,9 +572,14 @@ namespace Stealth.Player
                 }
             }
             else ReviveProgress = 0;
+        }
 
-            // Hack: hold E next to a device, or behind a robot that is not chasing you.
-            // Walking away keeps the progress on that machine: coming back goes on from there.
+        /// <summary>
+        /// Hack: hold E next to a device, or behind a robot that is not chasing you. Walking away keeps the progress on that
+        /// machine: coming back goes on from there.
+        /// </summary>
+        void UpdateHack(bool holdE)
+        {
             UnityEngine.Profiling.Profiler.BeginSample("PC.I.HackTarget");
             HackTarget = ReviveTarget == null ? Terminals.FindHackTarget() : null;
             UnityEngine.Profiling.Profiler.EndSample();
@@ -638,8 +593,11 @@ namespace Stealth.Player
                 else Link.SendHack(HackTarget);
             }
             HackProgress = m_HackHeld.Of(HackTarget);
+        }
 
-            // A locked door: hold E next to it to hack the lock (when nothing more urgent is in reach).
+        /// <summary>A locked door: hold E next to it to hack the lock (when nothing more urgent is in reach).</summary>
+        void UpdateDoorHack(bool holdE)
+        {
             UnityEngine.Profiling.Profiler.BeginSample("PC.I.DoorTarget");
             DoorTarget = ReviveTarget == null && HackTarget == null ? AutoDoor.LockedNear(transform.position, AutoDoor.HackReach, View) ?? UseActions.StorageDoorAtTerminal() : null;
             UnityEngine.Profiling.Profiler.EndSample();
@@ -648,6 +606,24 @@ namespace Stealth.Player
                 Link.SendUse(UseKind.DoorLock, DoorTarget.Index);
             }
             DoorProgress = m_DoorHeld.Of(DoorTarget);
+        }
+
+        void UpdateInteractions()
+        {
+            // Knocked down with HP left: Space gets you up — when the robot that hit you has gone.
+            if (Downed && !UiFocus.PauseMenu && CanGetUp && Controls.Pressed(GameAction.Jump))
+            {
+                Link.SendGetUp();
+            }
+            if (UiFocus.PauseMenu) { ReviveProgress = 0; ReviveTarget = null; return; }
+            if (Controls.Pressed(GameAction.Unstuck) && !CursorMode) Placement.RequestUnstuck();
+            if (Downed) { ReviveProgress = 0; ReviveTarget = null; SafeCracking.LeaveAllModes(); return; }
+            bool holdE = Controls.Held(GameAction.Interact) || DevFlags.AutoInteract;
+            if (UsingTerminal != null) { Terminals.UpdateTerminal(holdE); return; }
+
+            UpdateRevive(holdE);
+            UpdateHack(holdE);
+            UpdateDoorHack(holdE);
 
             UnityEngine.Profiling.Profiler.BeginSample("PC.I.Safe"); SafeCracking.UpdateSafe(); UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("PC.I.Console"); VaultPanels.UpdateConsole(); UnityEngine.Profiling.Profiler.EndSample();
@@ -1326,5 +1302,17 @@ namespace Stealth.Player
 
         /// <summary>The panel this player works (−1: none) — every peer.</summary>
         public int ConsoleIndex => VaultConsoleRules.ConsoleOf(VaultPanels.ConsoleWire);
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Local = default;
+            All.Clear();
+            LocalChanged = null;
+            HoldCursor = default;
+            Mates.Clear();
+            LocalHit = null;
+        }
     }
 }

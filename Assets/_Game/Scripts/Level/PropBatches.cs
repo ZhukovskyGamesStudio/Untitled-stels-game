@@ -203,5 +203,19 @@ namespace Stealth.Level
             Complete = true;
             ShadowRests.StirAll(); // (the merged originals no longer cast from the cache: their batches do)
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Hidden.Clear();
+            s_Batches.Clear();
+            s_Meshes.Clear();
+            s_RoomBatches.Clear();
+            Complete = default;
+            Version = default;
+            s_HiddenSet.Clear();
+            s_Run = default;
+        }
     }
 }

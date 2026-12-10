@@ -242,7 +242,7 @@ namespace Stealth.Game
                 m_Approach = null;
                 return;
             }
-            m_Game.ShiftSewerForDrive();
+            m_Game.SewerScene.ShiftSewerForDrive();
             if (!Driving(out var pose, out _, out bool basement)) return;
             var l = ActiveLevel.Layout;
             if (m_Approach == null && l != null && ActiveLevel.Ready && ActiveLevel.Root != null)
@@ -250,7 +250,7 @@ namespace Stealth.Game
             if (basement)
             {
                 m_Approach?.Follow(l.Cellar.ToLocal(pose.position).x);
-                if (m_Game.SewerSite != null && Session.ServerTime > m_Game.DriveUntil + 1.0) m_Game.LeaveSewerLocal(); // out of sight behind the car
+                if (m_Game.SewerSite != null && Session.ServerTime > m_Game.DriveUntil + 1.0) m_Game.SewerScene.LeaveSewerLocal(); // out of sight behind the car
                 return;
             }
             var frame = m_Game.SewerSite.BranchFrame(m_Game.DriveBranch);

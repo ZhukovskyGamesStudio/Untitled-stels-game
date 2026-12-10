@@ -53,6 +53,10 @@ A change to `Stealth.Editor` or `Stealth.Dev` runs no test of its own (no test r
 Reports and debug runs are `[Explicit("…"), Category("Report")]` (`ReportTestTests` checks the pair): Unity runs the explicit
 tests of the assemblies it is given, so a run by assembly leaves the category out (`-testCategory "!Report"`, the cycle's
 `Filter.categoryNames`); start a report by name — `FILTER=Stealth.Tests.SpaceAudit Tools/dev.sh tests`.
+Tests that scan the built assets (every texture, material or model against its rule) are `[Test, Category("Assets")]`:
+a run by assembly leaves them out too (`-testCategory "!Report;!Assets"`, `Tools/test_scope.py --format exclude`), since
+code cannot change what they read; a changed asset runs everything, them included. A new test that loads all assets of a
+kind belongs in the category; one that checks code against a single asset does not.
 
 **Refactoring the generator or the architecture** (moving code, no change meant): `LayoutFingerprint` (explicit, not in the
 normal run) hashes every house's `LevelLayout`, the decor `ArchitecturePlanner` lays on built houses and the built scene

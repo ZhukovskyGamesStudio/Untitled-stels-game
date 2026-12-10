@@ -100,5 +100,14 @@ namespace Stealth.Level
 
         /// <summary>Whether a part is one of those (tests, tools).</summary>
         public bool Has(Collider c) => Parts != null && System.Array.IndexOf(Parts, c) >= 0;
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_All.Clear();
+            s_Bodies.Clear();
+            s_Parts.Clear();
+        }
     }
 }

@@ -355,7 +355,7 @@ namespace Stealth.EditorTools
         }
 
         static void CampLight(Transform parent, Vector3 pos, Color color, float intensity, float range) =>
-            LevelPrefabBuilder.Lamp(parent, "Light", pos, Quaternion.identity, LightType.Point, color, intensity, range);
+            LevelLightBuilder.Lamp(parent, "Light", pos, Quaternion.identity, LightType.Point, color, intensity, range);
 
         static readonly Color CampWarm = new(1f, 0.74f, 0.45f);
 

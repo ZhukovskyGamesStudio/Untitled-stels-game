@@ -186,5 +186,12 @@ namespace Stealth.Net
         public void Leave() { LobbyId = 0; }
         public void RefreshFriends() { }
 #endif
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
+        }
     }
 }

@@ -126,7 +126,7 @@ namespace Stealth.EditorTools
                 // a street lamp's light, straight down from its head (the pole and the head are in the city's mesh); it stays
                 // out on the street, over 8 m from the house, so it needs no shadows
                 var go = new GameObject("CityLamp");
-                var l = LevelPrefabBuilder.Lamp(go.transform, "Light", Vector3.zero, Quaternion.Euler(90f, 0f, 0f), LightType.Spot, new Color(1f, 0.8f, 0.55f), 15f, 11f, LightShadows.None);
+                var l = LevelLightBuilder.Lamp(go.transform, "Light", Vector3.zero, Quaternion.Euler(90f, 0f, 0f), LightType.Spot, new Color(1f, 0.8f, 0.55f), 15f, 11f, LightShadows.None);
                 l.spotAngle = 70f; // its pool (r 4 m) never reaches a wall: the light has no shadows and must not shine into the house
                 l.innerSpotAngle = 40f;
                 Object.DestroyImmediate(l.GetComponent<LightSource>()); // scenery: robots and the stealth meter never see it
@@ -164,7 +164,7 @@ namespace Stealth.EditorTools
             Link(art, ref art.ShowroomLamp, Prefab($"{LevelPrefabBuilder.LevelPrefabs}/ShowroomLamp.prefab", () =>
             {
                 var go = new GameObject("ShowroomLamp");
-                var l = LevelPrefabBuilder.Lamp(go.transform, "Light", Vector3.zero, Quaternion.Euler(90f, 0f, 0f), LightType.Spot, Color.white, 60f, 16f, LightShadows.None);
+                var l = LevelLightBuilder.Lamp(go.transform, "Light", Vector3.zero, Quaternion.Euler(90f, 0f, 0f), LightType.Spot, Color.white, 60f, 16f, LightShadows.None);
                 l.spotAngle = 120f;
                 l.innerSpotAngle = 80f;
                 Object.DestroyImmediate(l.GetComponent<LightSource>());
@@ -199,7 +199,7 @@ namespace Stealth.EditorTools
             Link(art, ref art.ZooLamp, Prefab($"{LevelPrefabBuilder.LevelPrefabs}/ZooLamp.prefab", () =>
             {
                 var go = new GameObject("ZooLamp");
-                var l = LevelPrefabBuilder.Lamp(go.transform, "Light", Vector3.zero, Quaternion.Euler(90f, 0f, 0f), LightType.Spot, Color.white, 50f, 12f, LightShadows.None);
+                var l = LevelLightBuilder.Lamp(go.transform, "Light", Vector3.zero, Quaternion.Euler(90f, 0f, 0f), LightType.Spot, Color.white, 50f, 12f, LightShadows.None);
                 l.spotAngle = 120f;
                 l.innerSpotAngle = 80f;
                 return go;

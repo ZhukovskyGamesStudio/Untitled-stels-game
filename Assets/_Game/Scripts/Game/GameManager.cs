@@ -36,11 +36,14 @@ namespace Stealth.Game
         GameFeatures m_FeaturesPart;
         GameHacks m_HacksPart;
         GameLift m_LiftsPart;
+        GameLocks m_LocksPart;
         GameObjective m_ObjectivePart;
         GameReconnects m_ReconnectsPart;
         GameRoles m_RolesPart;
         GameSewer m_SewerPart;
+        GameSewerScene m_SewerScenePart;
         GameShowroom m_ShowroomPart;
+        GameStocking m_StockingPart;
         GameStats m_StatsPart;
         GameUpgradeBench m_UpgradeBenchPart;
         GameWalls m_WallsPart;
@@ -58,11 +61,14 @@ namespace Stealth.Game
         public GameFeatures Features => m_FeaturesPart ??= new GameFeatures(this);
         public GameHacks Hacks => m_HacksPart ??= new GameHacks(this);
         public GameLift Lifts => m_LiftsPart ??= new GameLift(this);
+        public GameLocks Locks => m_LocksPart ??= new GameLocks(this);
         public GameObjective Objective => m_ObjectivePart ??= new GameObjective(this);
         public GameReconnects Reconnects => m_ReconnectsPart ??= new GameReconnects(this);
         public GameRoles Roles => m_RolesPart ??= new GameRoles(this);
         public GameSewer Sewer => m_SewerPart ??= new GameSewer(this);
+        public GameSewerScene SewerScene => m_SewerScenePart ??= new GameSewerScene(this);
         public GameShowroom Showroom => m_ShowroomPart ??= new GameShowroom(this);
+        public GameStocking Stocking => m_StockingPart ??= new GameStocking(this);
         public GameStats Stats => m_StatsPart ??= new GameStats(this);
         public GameUpgradeBench UpgradeBench => m_UpgradeBenchPart ??= new GameUpgradeBench(this);
         public GameWalls Walls => m_WallsPart ??= new GameWalls(this);
@@ -139,7 +145,7 @@ namespace Stealth.Game
 
         public LevelInfo Level { get; private set; }
         /// <summary>What the team has seen of this house (every peer; the server reveals, the twin replicates).</summary>
-        public ExplorationMap Exploration { get; private set; }
+        public ExplorationMap Exploration { get; internal set; }
         /// <summary>Teammates' pings and marks on this peer.</summary>
         public PingBoard Pings { get; } = new();
         /// <summary>The route of this run through the sewers (every peer draws it from <see cref="LevelInfo.RunSeed"/>).</summary>
@@ -255,20 +261,20 @@ namespace Stealth.Game
             if (!isServer) return;
             CampSite.LoadCampServer();
             // A run starts in the sewer, at the first fork (tests and -level start right in a house).
-            if (DevFlags.StartInHouse || DevFlags.ForcedLevel > 0)
+            int forcedLevel = DevFlags.TakeLevel();
+            if (DevFlags.StartInHouse || forcedLevel > 0)
             {
                 m_RunSeed = 0; // a run that starts right in a house: a fresh seed
-                StartLevel(DevFlags.ForcedLevel, 0);
+                StartLevel(forcedLevel, 0);
             }
             else StartRunServer();
-            DevFlags.ForcedLevel = 0;
         }
 
         public void Unbind()
         {
             CampSite.SaveCampServer();
             ActiveLevel.Clear();
-            LeaveSewerLocal();
+            SewerScene.LeaveSewerLocal();
             m_Link = null;
             World.Clear(this);
             if (Instance == this) Instance = null;
@@ -288,7 +294,7 @@ namespace Stealth.Game
                 EnsureRoute(level.RunSeed);
                 Arrivals.BuildLocal();
             }
-            SyncLocation();
+            SewerScene.SyncLocation();
         }
 
         /// <summary>Client: the server's hacked doors and cracked safes.</summary>
@@ -306,116 +312,6 @@ namespace Stealth.Game
 
         // ------------------------------------------------------------------ the sewer between houses
 
-        /// <summary>Every peer: build the sewer when the run is there, take it away when a house starts, flood it when the run ends there.</summary>
-        internal void SyncLocation()
-        {
-            // on the drive the sewer stays as it is (the next house goes up meanwhile; UpdateDrive takes it away behind the car)
-            if (DriveUntil > 0 && SewerSite != null && Phase is RunPhase.Sewer or RunPhase.Playing) { if (Phase == RunPhase.Playing && ActiveLevel.Layout == null) Arrivals.BuildLocal(); return; }
-            // a new run after the water rose (or another run's sewer): built afresh, dry
-            if (Phase == RunPhase.Sewer && SewerSite != null && (SewerSite.Flooded || m_SewerFor != (Level.RunSeed, Level.Index))) LeaveSewerLocal();
-            if (Phase == RunPhase.Sewer && SewerSite == null) EnterSewerLocal();
-            else if (Phase == RunPhase.Playing)
-            {
-                // The new house and the phase arrive as separate updates: the house may have been built (and taken
-                // away by the sewer) before the phase said "playing" — then it is built again now.
-                if (SewerSite != null && !IsHouseSewer(SewerSite)) LeaveSewerLocal(); // (this house's own stays: EnsureHouseSewer)
-                if (ActiveLevel.Layout == null) Arrivals.BuildLocal();
-            }
-            else if (Phase == RunPhase.Failed && SewerSite != null) SewerSite.Flood();
-        }
-
-        void EnterSewerLocal()
-        {
-            ActiveLevel.Clear();
-            BuiltSeed = 0;
-            Exploration = null;
-            Pings.Clear();
-            if (Art.Sewer == null) { Debug.LogError("[Game] LevelArt has no sewer"); return; }
-            SewerSite = Instantiate(Art.Sewer, SewerLocation.Origin, Quaternion.identity).GetComponent<SewerLocation>();
-            SewerSite.Build(SewerPlan.Make(Level.RunSeed, Level.Index));
-            m_SewerFor = (Level.RunSeed, Level.Index);
-            ApplyAtmosphere();
-            VisualStyles.Dress(SewerSite.gameObject);
-            Debug.Log("[Game] In the sewer");
-        }
-
-        internal void LeaveSewerLocal()
-        {
-            if (m_SewerBuild != null) StopCoroutine(m_SewerBuild);
-            m_SewerBuild = null;
-            if (SewerSite != null) Destroy(SewerSite.gameObject);
-            SewerSite = null;
-            m_SewerShifted = false;
-        }
-
-        Coroutine m_SewerBuild;
-        /// <summary>The house's sewer went down out of the way on the drive (<see cref="ShiftSewerForDrive"/>).</summary>
-        bool m_SewerShifted;
-
-        /// <summary>This house's own sewer (under it, of its depth), not the one between houses or another house's.</summary>
-        bool IsHouseSewer(SewerLocation sewer) => sewer != null && sewer.UnderHouse && m_SewerFor == (Level.RunSeed, Level.Index);
-
-        /// <summary>
-        /// Every peer, a house standing (not on the drive): its sewer goes on from the basement's gate under it — the descent
-        /// from the exit hatch, the hall, the tunnels on — built a piece of a frame at a time; the basement's own gate and
-        /// the stretch past it give way to it. Another house's sewer (left from the drive) goes first.
-        /// </summary>
-        void EnsureHouseSewer()
-        {
-            if (Phase != RunPhase.Playing || DriveUntil > 0 || Art == null || Art.Sewer == null) return;
-            var l = ActiveLevel.Layout;
-            if (l == null || !ActiveLevel.Ready || l.Seed != Level.Seed) return;
-            if (SewerSite != null)
-            {
-                if (IsHouseSewer(SewerSite)) return;
-                LeaveSewerLocal();
-            }
-            var frame = l.Cellar;
-            var exit = frame.ToLocal(l.ExitHatchPosition); // (the passage to its shaft: SewerPlan.Passage)
-            var plan = SewerPlan.Make(Level.RunSeed, Level.Index, new Vector2(exit.x, exit.z));
-            var at = frame.ToWorld(new Vector3(Basement.GateX - plan.GateX, 0f, 0f)); // its gate where the basement's stands
-            SewerSite = Instantiate(Art.Sewer, at, frame.Rotation).GetComponent<SewerLocation>();
-            SewerSite.MarkUnderHouse(); // (before any frame passes: nobody takes it for the sewer between houses)
-            m_SewerFor = (Level.RunSeed, Level.Index);
-            m_SewerShifted = false;
-            m_SewerBuild = StartCoroutine(BuildHouseSewer(SewerSite, plan));
-        }
-
-        IEnumerator BuildHouseSewer(SewerLocation sewer, SewerPlan plan)
-        {
-            foreach (var _ in sewer.BuildSteps(plan)) yield return null;
-            if (sewer == null) yield break;
-            VisualStyles.Dress(sewer.gameObject);
-            // the basement's stand-in gate and the stretch past it (built with the house) give way to the sewer's own
-            var root = ActiveLevel.Root;
-            if (root != null)
-                foreach (Transform piece in root.transform)
-                    if (piece.name == "BasementGate" || piece.name == "BasementFarCap" || piece.name.StartsWith("BasementBeyond", System.StringComparison.Ordinal))
-                        piece.gameObject.SetActive(false);
-            m_SewerBuild = null;
-        }
-
-        /// <summary>
-        /// Every peer, the moment the car drives off: the house's sewer (the car in its tunnel, the team in the car) goes down
-        /// deep under the house in one frame, as the sewer between houses always stood (<see cref="SewerLocation.Origin"/>):
-        /// the next house goes up where this one stands, its basement and sewer with it. Everything in it moves together —
-        /// the car's drive is worked out in its tunnel's frame — so nothing changes on screen; a body on foot down here
-        /// (lying, left behind) moves with it.
-        /// </summary>
-        internal void ShiftSewerForDrive()
-        {
-            if (m_SewerShifted || SewerSite == null || !SewerSite.UnderHouse || DriveUntil <= 0) return;
-            m_SewerShifted = true;
-            var delta = new Vector3(0f, SewerLocation.Origin.y - SewerSite.transform.position.y, 0f);
-            var me = PlayerController.Local;
-            bool carry = me != null && me.SeatIndex < 0 && me.transform.position.y < LevelLayout.Underground;
-            SewerSite.transform.position += delta;
-            Physics.SyncTransforms();
-            if (carry) me.Placement.TeleportOwner(me.transform.position + delta, me.transform.rotation);
-        }
-
-        (int seed, int depth) m_SewerFor;
-
         // ------------------------------------------------------------------ level lifecycle
 
         /// <summary>
@@ -426,7 +322,7 @@ namespace Stealth.Game
         {
             if (info.Seed == 0 || info.Seed == BuiltSeed) yield break;
             BuiltSeed = info.Seed;
-            if (DriveUntil <= 0) LeaveSewerLocal(); // (on the drive the car is still in it: UpdateDrive takes it away)
+            if (DriveUntil <= 0) SewerScene.LeaveSewerLocal(); // (on the drive the car is still in it: UpdateDrive takes it away)
             // Every peer: the streams of this house restart from its seed (cosmetic rolls match across peers too).
             LevelRandom.Begin(info.Seed);
             UnityEngine.Random.InitState(LevelRandom.Mix(info.Seed, (int)RandomChannel.Engine, 0));
@@ -453,7 +349,7 @@ namespace Stealth.Game
             if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReleaseAfterTeardown(build));
             if (Debug.isDebugBuild) VisualStyles.AuditMissing(); // (dev builds: what would draw pink, named)
             PlayerController.Local?.ReportBuilt(info.Seed); // (the server holds the car's arrival until every peer says so)
-            if (PlayerController.Local != null) PlayerController.Local.SnapAir(); // under the house in the sewer: its air at once
+            if (PlayerController.Local != null) PlayerController.Local.Air.SnapAir(); // under the house in the sewer: its air at once
             Debug.Log($"[Game] Level {info.Index} built: seed {info.Seed}, {HouseKinds.Name(layout.Kind)} ({layout.Mass}) {layout.SizeX:0}x{layout.SizeZ:0} m, {layout.Rooms.Count} rooms, {layout.Floors} floors for {layout.Players} players");
         }
 
@@ -475,7 +371,7 @@ namespace Stealth.Game
         /// <summary>The level settings of the house now standing (<see cref="Tuning.LevelOf"/>: the test rooms have their own).</summary>
         internal static LevelConfig HouseLevel => Tuning.LevelOf(ActiveLevel.Layout != null ? ActiveLevel.Layout.Kind : HouseKind.Office);
 
-        static void ApplyAtmosphere()
+        internal static void ApplyAtmosphere()
         {
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
@@ -521,8 +417,7 @@ namespace Stealth.Game
                 Session.Despawn(item.gameObject);
                 if (arriving && FrameBudget.Over) yield return null;
             }
-            m_RunSeed = RunMap.SeedFor(m_RunSeed, DevFlags.ForcedSeed, () => new System.Random().Next(1, int.MaxValue));
-            DevFlags.ForcedSeed = 0;
+            m_RunSeed = RunMap.SeedFor(m_RunSeed, DevFlags.TakeSeed(), () => new System.Random().Next(1, int.MaxValue));
             EnsureRoute(m_RunSeed);
             lane = Mathf.Clamp(lane, 0, Route.LanesAt(index) - 1);
             int seed = houseSeed != 0 ? houseSeed : Route.Node(index, lane).Seed;
@@ -563,7 +458,7 @@ namespace Stealth.Game
             Level = info;
             var counted = new int[1];
             FrameBudget.Step = "the house's content spawned (robots, loot)";
-            foreach (var _ in SpawnContentSteps(layout, seed, counted)) if (arriving) yield return null; // (a piece of a frame at a time)
+            foreach (var _ in Stocking.SpawnContentSteps(layout, seed, counted)) if (arriving) yield return null; // (a piece of a frame at a time)
             int totalValue = counted[0];
             m_Run.BeginLevel(index, players);
             LevelStartTime = Time.time;
@@ -575,117 +470,8 @@ namespace Stealth.Game
             if (arriving) { Arrivals.AwaitingPeers = true; Arrivals.ArrivalLayout = layout; Arrivals.ArrivalBuiltAt = Session.ServerTime; }
             else Arrivals.SpawnBasementCarServer(layout);
             if (!UpgradeBench.MuleInKennel) Sewer.SpawnStorageBotServer(layout);
-            SyncLocation();
+            SewerScene.SyncLocation();
             Debug.Log($"[Game] Level {index} (lane {lane}) started (run seed {m_RunSeed}, house seed {seed}): items worth {totalValue}, quota {Quota}, robots {layout.RobotSpawns.Count}, cameras {layout.CameraSpots.Count}, lasers {layout.LaserSpots.Count}");
-        }
-
-        int SpawnContent(LevelLayout layout, int seed)
-        {
-            var counted = new int[1];
-            foreach (var _ in SpawnContentSteps(layout, seed, counted)) { }
-            return counted[0];
-        }
-
-        /// <summary>
-        /// Server: the house's loot, features, main job, robots, cameras and lasers, a piece of a frame at a time
-        /// (<see cref="FrameBudget"/>: on the drive); the loot's value into <paramref name="counted"/>[0].
-        /// </summary>
-        IEnumerable<bool> SpawnContentSteps(LevelLayout layout, int seed, int[] counted)
-        {
-            var rng = LevelRandom.Stream(RandomChannel.Loot);
-            var hideRng = LevelRandom.Stream(RandomChannel.Storage);
-            var free = new List<int>();
-            var parts = new Dictionary<int, (Items.Storage storage, int part)>();
-            foreach (var s in Items.Storage.All)
-                if (s.Index >= 0 && !s.NoLoot)
-                    for (int part = 0; part < s.PartCount; part++)
-                    {
-                        free.Add(OpenKeys.Storage(s.Index, part));
-                        parts[OpenKeys.Storage(s.Index, part)] = (s, part);
-                    }
-            free.Sort(); // the same order on every run of the same house
-            Hidden.Clear();
-            HideShelterMap(layout, free, parts, hideRng);
-            int total = 0;
-            var lootSettings = HouseLevel.Loot;
-            float inStorage = lootSettings.InStorageChance;
-            var planned = LootPlanner.Plan(layout, rng, lootSettings, m_Run.LootFor(layout.LevelIndex, TeamSize), HouseLevel.Security.Danger);
-            foreach (var loot in planned)
-            {
-                float yaw = rng.Next(4) * 90f + (float)rng.NextDouble() * 20f;
-                // a part it fits in: a shovel only stands in a tall compartment, small things go in drawers and cupboards too
-                int key = Items.StorageMath.Hide(free, hideRng, inStorage, k => parts[k].storage.Fits(parts[k].part, loot.Shape));
-                if (key >= 0)
-                {
-                    // hidden in a drawer or a locker: it appears when that part is first opened (it still counts)
-                    Hidden[key] = ((byte)loot.Shape, (byte)loot.Color);
-                    total += ItemCatalog.Value(loot.Shape, loot.Color);
-                    continue;
-                }
-                total += SpawnItemServer((byte)loot.Shape, (byte)loot.Color, loot.Position, yaw).Value;
-                if (FrameBudget.Over) yield return true;
-            }
-            // what belongs to the furniture: books on a bookcase, a roll in a cubicle, junk in a bin (now and then)
-            SpotSet SpotsOf(PropKind kind) => Art != null && Art.Prop(kind) is { } prefab ? prefab.GetComponent<PropSpots>()?.Set : null;
-            // (in the spot's pose: a book upright among the grey ones, a magazine leaning in its slot; every peer hid the grey stand-in there — LevelBuilder)
-            foreach (var thing in PropDressing.Plan(layout, PropDressing.Stream(layout), lootSettings.Dressing, SpotsOf))
-                total += SpawnItemServer(thing.Shape, ItemCatalog.FreshColor(thing.Shape, 0), thing.Position, thing.Rotation).Value;
-            total += Features.SpawnFeatures(layout);
-            total += Crafting.SpawnCraftingLoot(layout, seed, planned);
-            CampSite.SpawnReactorPartServer(layout, seed, planned); // not in the total: not fuel worth carrying
-            yield return true;
-            Objective.SpawnObjective(layout); // not in the total: the main job is optional
-            counted[0] = total;
-            yield return true;
-
-            for (int si = 0; si < layout.RobotSpawns.Count; si++)
-            {
-                var spawn = layout.RobotSpawns[si];
-                var pos = spawn.Position;
-                bool onFloor = !RobotRoster.IsDevice(spawn.Kind) || spawn.Kind is RobotKind.Lidar or RobotKind.Relay;
-                if (onFloor && NavMesh.SamplePosition(spawn.Position, out var hit, 2f, NavMesh.AllAreas)) pos = hit.position;
-                var robot = SpawnRobotServer(spawn.Kind, pos, spawn.Rotation);
-                // (its exact spot at the dock, not the navmesh's nearest: the dock's own carving would push it aside)
-                if (spawn.Docked && robot != null && robot.TryGetComponent<RobotController>(out var docked)) docked.DockServer(spawn.Position, spawn.Rotation * Vector3.forward);
-                Objective.GiveCageKey(layout, si, robot);
-                if (FrameBudget.Over) yield return true;
-            }
-
-            foreach (var pose in layout.CameraSpots)
-            {
-                SpawnRobotServer(RobotKind.Camera, pose.position, pose.rotation);
-                if (FrameBudget.Over) yield return true;
-            }
-
-            foreach (var spot in layout.LaserSpots)
-                Spawned.Add(Session.Spawn(LaserPrefab, spot.Position, spot.Rotation, go => go.GetComponent<LaserGate>().Configure(spot.Kind, spot.Width)));
-        }
-
-        /// <summary>
-        /// Server, an apartment block: the shelter map into a cupboard of its flat (a wardrobe, a chest of drawers, the hall's
-        /// shoe cabinet…; the planned room's first) — it appears when that part is opened — or onto the room's floor.
-        /// </summary>
-        void HideShelterMap(LevelLayout layout, List<int> free, Dictionary<int, (Items.Storage storage, int part)> parts, System.Random rng)
-        {
-            if (layout.MapFlat < 0) return;
-            int best = -1, bestRank = -1;
-            foreach (int key in free)
-            {
-                var (storage, part) = parts[key];
-                if (storage.Index < 0 || storage.Index >= layout.Props.Count || !storage.Fits(part, ItemCatalog.ShelterMap)) continue;
-                var at = layout.Props[storage.Index].Position;
-                if (HouseFeatures.FlatAt(layout, at) != layout.MapFlat) continue;
-                var room = layout.Plan.RoomAt(at + Vector3.up * 0.3f);
-                int rank = (room != null && room.Id == layout.MapRoom ? 100 : 0) + rng.Next(50);
-                if (rank > bestRank) { bestRank = rank; best = key; }
-            }
-            if (best >= 0)
-            {
-                Hidden[best] = (ItemCatalog.ShelterMap, 0);
-                free.Remove(best);
-                return;
-            }
-            SpawnItemServer(ItemCatalog.ShelterMap, 0, layout.MapSpot + Vector3.up * 0.1f, rng.Next(360));
         }
 
         // ------------------------------------------------------------------ server API
@@ -764,7 +550,7 @@ namespace Stealth.Game
             UnityEngine.Profiling.Profiler.BeginSample("GM.DriveSewer");
             Arrivals.PrepareNextHouse();
             Arrivals.UpdateDrive();
-            EnsureHouseSewer();
+            SewerScene.EnsureHouseSewer();
             UnityEngine.Profiling.Profiler.EndSample();
             if (!IsServerSide) return;
             CampSite.UpdateCampServer();
@@ -792,7 +578,7 @@ namespace Stealth.Game
             UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("GM.DoorsLift");
             Features.UpdateDryers();
-            UpdateStorageDoor();
+            Locks.UpdateStorageDoor();
             Doors.UpdateDoorsServer();
             Lifts.UpdateLift();
             UnityEngine.Profiling.Profiler.EndSample();
@@ -907,8 +693,8 @@ namespace Stealth.Game
             foreach (var obj in Spawned) Session.Despawn(obj);
             Spawned.Clear();
             foreach (var item in WorldItem.All.ToArray()) Session.Despawn(item.gameObject);
-            m_RunSeed = DevFlags.ForcedSeed != 0 ? DevFlags.ForcedSeed : new System.Random().Next(1, int.MaxValue);
-            DevFlags.ForcedSeed = 0;
+            int forcedSeed = DevFlags.TakeSeed();
+            m_RunSeed = forcedSeed != 0 ? forcedSeed : new System.Random().Next(1, int.MaxValue);
             EnsureRoute(m_RunSeed);
             m_Run.BeginRun();
             Danger.ResetDangerServer();
@@ -938,159 +724,13 @@ namespace Stealth.Game
                 p.Callouts.LeaveHatchServer();
                 p.ResetForLevelServer();
             }
-            SyncLocation();
+            SewerScene.SyncLocation();
             Sewer.SpawnCarServer();
             Choosing.PlaceTeamInCampServer();
             Debug.Log($"[Game] Run started in the sewer (run seed {m_RunSeed}): {RouteOptions.Count} ways");
         }
 
         // ------------------------------------------------------------------ locked doors and safes
-
-        /// <summary>Server: a player finished hacking a locked door.</summary>
-        internal void UnlockDoorServer(PlayerController player, int door)
-        {
-            if (Phase != RunPhase.Playing || player == null || player.Downed) return;
-            var d = AutoDoor.All.FirstOrDefault(a => a.Index == door && a.HasLock && !a.NeedsKey); // a key door needs its key
-            if (d == null) return;
-            var at = player.transform.position;
-            bool byHand = ServerReach.Within(at, d.transform.position, AutoDoor.HackReach);
-            if (d.Storage)
-            {
-                // the storage room's door: from its terminal, or by hand from inside
-                bool terminal = SecurityTerminal.All.Any(t => t.Kind == TerminalKind.Doors
-                    && ServerReach.WithinFlat(at, t.transform.position, SecurityTerminal.Reach) && Mathf.Abs(t.transform.position.y - at.y) < 2f);
-                if (!terminal) return; // (from inside: the exit button, EscapeStorageServer)
-            }
-            else if (!byHand) return;
-            if (OpenedKeys.Add(OpenKeys.Door(door))) { OpenedVersion++; Stats.NoteServer(player, StatKind.Locks); }
-        }
-
-        /// <summary>Server: the exit button inside the storage room — the door opens for now, so who is in gets out; it locks again behind them (<see cref="UpdateStorageDoor"/>).</summary>
-        public void EscapeStorageServer(PlayerController player, int door)
-        {
-            if (Phase != RunPhase.Playing || player == null || player.Downed) return;
-            var d = AutoDoor.All.FirstOrDefault(a => a.Index == door && a.Storage);
-            if (d == null || !AutoDoor.IsInside(d.transform.position, d.Inward, player.transform.position)) return;
-            m_EscapeSeen = Time.time;
-            if (OpenedKeys.Add(OpenKeys.Escape(door))) OpenedVersion++;
-        }
-
-        static Vector3 Flat(Vector3 p) => new(p.x, 0f, p.z);
-
-        /// <summary>Server: last time a player was in the storage room or at its door while it was held open from inside.</summary>
-        float m_EscapeSeen;
-        /// <summary>Server: how long the storage door stays open from inside with nobody left in the room or at the door, s.</summary>
-        const float EscapeLinger = 1f;
-
-        /// <summary>Server: the storage door opened from inside locks again once no player is in the room or at the door.</summary>
-        void UpdateStorageDoor()
-        {
-            var d = AutoDoor.StorageDoor;
-            if (d == null || !IsOpened(OpenKeys.Escape(d.Index))) return;
-            var at = d.transform.position;
-            foreach (var p in PlayerController.All)
-                if (AutoDoor.AtDoor(at, p.transform.position) || AutoDoor.InRoom(at, d.Inward, d.Room, p.transform.position))
-                {
-                    m_EscapeSeen = Time.time;
-                    return;
-                }
-            if (Time.time - m_EscapeSeen < EscapeLinger) return;
-            OpenedKeys.Remove(OpenKeys.Escape(d.Index));
-            OpenedVersion++;
-        }
-
-        /// <summary>Server: a player at a hacking terminal hacks a robot / device anywhere in the house (a charge is spent).</summary>
-        public void RemoteHackServer(PlayerController player, int terminal, Detector target)
-        {
-            if (Phase != RunPhase.Playing || player == null || player.Downed || target == null || target.IsHacked) return;
-            if (target.Kind == RobotKind.Camera) return; // the cameras are not on the hacking terminal's list
-            var t = SecurityTerminal.Find(terminal);
-            if (t == null || t.Kind != TerminalKind.Hacking) return;
-            if (!ServerReach.WithinFlat(player.transform.position, t.transform.position, SecurityTerminal.Reach)) return;
-            int uses = TerminalUses(terminal);
-            if (uses >= Tuning.Player.Interaction.TerminalHacks) return;
-            OpenedKeys.Add(OpenKeys.Terminal(terminal, uses));
-            OpenedVersion++;
-            Hacks.TeamHackServer(target);
-        }
-
-        /// <summary>
-        /// Server: a player opens or closes a drawer / locker door (looking right at it). A part with hidden loot opens:
-        /// the item appears inside. One drawer of a column is open at a time (an open one covers those under it): opening
-        /// one pushes the others back; and what lies in a drawer that shuts goes in with it (<see cref="StowServer"/>). A
-        /// drawer pushed back empty stays ajar (<see cref="OpenKeys.Ajar"/>): the team sees it has been searched; one with
-        /// something still in it shuts, like one never opened. A drawer a player shuts himself is left the same way.
-        /// </summary>
-        internal void ToggleStorageServer(PlayerController player, int prop, int part)
-        {
-            if (Phase != RunPhase.Playing || player == null || player.Downed) return;
-            var storage = Items.Storage.All.FirstOrDefault(s => s.Index == prop);
-            if (storage == null || part < 0 || part >= storage.PartCount || storage.Locked) return;
-            if (Vector3.Distance(storage.transform.position, player.transform.position) > StorageReach) return;
-            int key = OpenKeys.Storage(prop, part);
-            bool open = !OpenedKeys.Remove(key);
-            if (open)
-            {
-                OpenedKeys.Add(key);
-                OpenedKeys.Remove(OpenKeys.Ajar(prop, part));
-                foreach (int other in storage.Stacked(part))
-                    if (OpenedKeys.Remove(OpenKeys.Storage(prop, other)) && !StowServer(storage, other)) OpenedKeys.Add(OpenKeys.Ajar(prop, other));
-            }
-            else if (storage.IsDrawer(part) && !StowServer(storage, part)) OpenedKeys.Add(OpenKeys.Ajar(prop, part));
-            OpenedVersion++;
-            if (!open || !Hidden.Remove(key, out var loot)) return;
-            var (pos, rot) = storage.LootPose(part, loot.shape);
-            var item = Session.Spawn(ItemPrefab, pos, rot, go => go.GetComponent<WorldItem>().SetLook(loot.shape, loot.color));
-            if (item != null) item.GetComponent<WorldItem>().RideServer(storage, part);
-        }
-
-        /// <summary>
-        /// Server: a drawer shuts — the item lying in it goes back in with it, hidden again until the drawer is opened
-        /// (left where the drawer had been, it hung in the air before the cabinet). One item a drawer, as hidden loot is.
-        /// True: something is in the drawer now.
-        /// </summary>
-        bool StowServer(Items.Storage storage, int part)
-        {
-            int key = OpenKeys.Storage(storage.Index, part);
-            if (Hidden.ContainsKey(key)) return true;
-            var inside = storage.OpenInside(part);
-            foreach (var item in WorldItem.All)
-            {
-                if (item == null || item.Taking || !inside.Contains(item.transform.position)) continue;
-                Hidden[key] = (item.Shape, item.Color);
-                Session.Despawn(item.gameObject);
-                return true;
-            }
-            return false;
-        }
-
-        /// <summary>How far from a drawer cabinet / lockers a player can be to use them (the client asks by looking at a part).</summary>
-        const float StorageReach = 3.2f;
-
-        /// <summary>Server: a player cracked a safe — its door unlocks, the valuables lie inside (behind the shut door: whoever opens it finds them).</summary>
-        internal void OpenSafeServer(PlayerController player, int safe)
-        {
-            if (Phase != RunPhase.Playing || player == null || player.Downed || IsOpened(OpenKeys.Safe(safe))) return;
-            var box = Items.SafeBox.All.FirstOrDefault(s => s.Index == safe);
-            if (box == null || box.HasCode || !ServerReach.Within(player.transform.position, box.transform.position, Items.SafeBox.Reach)) return; // (a code safe: only its code)
-            if (!Perception.ReachClear(player.Hands, box.transform.position + Vector3.up * 0.5f, box.transform)) return; // not through a wall
-            UnlockSafeServer(player, box);
-        }
-
-        /// <summary>Server: a safe cracked at its dial or opened with its code (checked by the caller) — its door unlocks, the valuables lie inside.</summary>
-        internal void UnlockSafeServer(PlayerController player, Items.SafeBox box)
-        {
-            int safe = box.Index;
-            if (!OpenedKeys.Add(OpenKeys.Safe(safe))) return;
-            OpenedVersion++;
-            // the valuable end of the loot table, worth several loose things (Items.SafeLoot); its own stream of the house's seed.
-            // No banner: what is inside is the reward, found by whoever opens the door.
-            var rng = new System.Random(LevelRandom.Mix(Level.Seed, Salt.SafeLoot, safe));
-            var things = Items.SafeLoot.Plan(rng, Tuning.Items.Safes, shape => Items.SafeBox.FitsInside(ItemCatalog.ModelSize(shape)));
-            for (int i = 0; i < things.Count; i++)
-                SpawnItemServer(things[i].shape, things[i].color, box.LootSpot(i), box.transform.eulerAngles.y + rng.Next(-8, 9));
-            Stats.NoteServer(player, StatKind.Locks);
-        }
 
         /// <summary>Server: a player pressed R after a failed run.</summary>
         int m_CheatHouses;
@@ -1378,5 +1018,14 @@ namespace Stealth.Game
 
         /// <summary>The table key of an upgrade's name (<c>upgrade.&lt;name&gt;</c>; its effect: the same key + <c>.what</c>).</summary>
         public static string UpgradeKey(CarUpgrade u) => "upgrade." + u.ToString().ToLowerInvariant();
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
+            LevelStartTime = default;
+            BannerShown = null;
+        }
     }
 }

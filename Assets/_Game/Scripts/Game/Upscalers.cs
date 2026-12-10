@@ -96,5 +96,17 @@ namespace Stealth.Game
             }
             catch (Exception e) { Debug.LogWarning($"[Picture] the upscaler's mode could not be set: {e.Message}"); }
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Asked = default;
+            s_Set = default;
+            s_Dlss = default;
+            s_Fsr2 = default;
+            s_Id = default;
+            s_Mode = default;
+        }
     }
 }

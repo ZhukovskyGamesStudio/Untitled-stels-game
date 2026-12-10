@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace Stealth.Game
 {
     /// <summary>
@@ -13,5 +15,14 @@ namespace Stealth.Game
         public static bool CheatPanel { get; set; }
         /// <summary>The studio's splash is playing: the menu's music waits.</summary>
         public static bool Splash { get; set; }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            PauseMenu = default;
+            CheatPanel = default;
+            Splash = default;
+        }
     }
 }

@@ -517,5 +517,44 @@ namespace Stealth.Level
             Hidden = 0;
             AreasHidden = 0;
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Enabled = true;
+            s_Paused = default;
+            s_Shared.Clear();
+            s_Areas.Clear();
+            s_Doors.Clear();
+            s_City.Clear();
+            s_Shafts = default;
+            s_ShaftRooms = default;
+            s_Sewer = default;
+            s_SewerBuilt = default;
+            s_DoorStates = default;
+            s_Rooms = default;
+            s_Sight = default;
+            s_Root = default;
+            s_Version = -1;
+            s_Seen = default;
+            s_Next = default;
+            s_Yard = default;
+            s_YardNext = default;
+            s_Share = default;
+            s_ShareNext = default;
+            s_YardAt = default;
+            s_All = true;
+            s_SawOut = true;
+            s_InHouse = default;
+            s_AskedAt = default;
+            s_Asked = default;
+            s_NextApply = default;
+            Hidden = default;
+            AreasHidden = default;
+            CityShown = true;
+            BelowShown = true;
+            s_Broken = default;
+        }
     }
 }

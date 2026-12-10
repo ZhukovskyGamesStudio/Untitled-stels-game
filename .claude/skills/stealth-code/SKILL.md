@@ -79,8 +79,15 @@ How the big components are cut (one pattern for all of them):
 - Сервер ли мы — `IsServer` компонента (выставляет двойник) или `Session.IsServer`; общее время — `Session.ServerTime` (детерминированные качания камер, лидаров, лазеров).
 - Новый сетевой объект: игровой компонент + двойник в `Scripts/Net` + `AddComponent` двойника в `Editor/Builders/ActorsBuilder.cs` + строка в `NetworkBoundaryTests.EveryNetworkedGameComponentHasItsTwin`.
 - Новое поле, которое должны видеть все: поле в игровом компоненте → `NetworkVariable` + строка в `PushState`/`Pull` двойника. Для `Detector` — поле в `DetectorSnapshot`.
-- Тестовые хуки — только в `DevFlags`. Не добавляй статические «ForTest»-флаги в игровые классы.
+- Тестовые хуки — только в `DevFlags`. Не добавляй статические «ForTest»-флаги в игровые классы. Игра их только читает (флаг на один раз — `DevFlags.TakeSeed/TakeLevel`), ставит автопилот — `DevFlagsTests`.
 
+## Static state survives Play
+
+- The editor enters Play without reloading the code (Enter Play Mode Options: no domain reload): a static field keeps what the last Play left in it.
+- Every mutable static of the game's code (a field, an auto-property with a setter, a field-like event, a `static readonly` list or dictionary that is filled at run time) is put back by its class's `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method — usually `static void ResetStatics()`, every static back to its initializer (as a fresh start has it). A static that must outlive a Play says why on its line: `// survives Play: …` (an event a static constructor hooks once, a cache of an asset).
+- `StaticStateTests` (Project) checks it by reading the source, for every file outside `Core/` and `Dev/` — no exceptions list. A singleton (`Instance`, `Active`, `Local`) goes back to null, a registry of live components (`All`) is cleared, a hook another layer sets (`Session.Backend`, `VoiceHub.Transport`) goes back to null — its setter's `Awake` runs after the reset; settings reload from the prefs (`GameSettings.EnsureLoaded`).
+- A static constructor runs once per code load, not per Play: hook events there only if the reset leaves them alone.
+
 ## Стиль
 
 - Приватные поля `m_Name`, статические приватные `s_Name`, всё публичное и константы — `PascalCase`.
@@ -113,7 +120,7 @@ How the big components are cut (one pattern for all of them):
 
 ## Чек-лист: кусок уровня или мебель
 
-1. Префаб в `Editor/Builders/LevelPrefabBuilder.cs`, поле в `LevelArt`, постановка в `LevelBuilder`. Мебель: модель в `generate_models.py`, значение в конец `PropKind`,
+1. Префаб в `Editor/Builders/LevelPrefabBuilder.cs` (двери — `DoorBuilder`, свет дома — `LevelLightBuilder`, места на мебели — `PropSpotsBuilder`), поле в `LevelArt`, постановка в `LevelBuilder`. Мебель: модель в `generate_models.py`, значение в конец `PropKind`,
    `PropObject(...)` (коллайдер — меш каждой части), место в раскладке комнаты (`LevelGenerator.*Quadrant`, координаты квадранта `Quad.P(u, v)`).
 2. Если это данные планировки — поле в `LevelLayout`, генерация в `LevelGenerator` (детерминированно от `rng`), тест в `LevelGeneratorTests`.
 3. Проходимость — `LevelNavMeshTests`; клиппинг — `LevelBuilderTests.FurnitureDoesNotClip`; внешний вид — сценарии `floors`/`rooms`.
@@ -128,6 +135,6 @@ How the big components are cut (one pattern for all of them):
 
 ## Чек-лист: элемент интерфейса
 
-1. Элемент-префаб в `Editor/Builders/UIBuilder.cs` (`BuildUiElements`) и/или место на экране (`BuildHud`/`BuildInventoryScreen`/`BuildMenu`).
+1. Элемент-префаб в `Editor/Builders/UIBuilder.cs` (`BuildUiElements`) и/или место на экране (`BuildHud`/`InventoryScreenBuilder.BuildInventoryScreen`/`MenuBuilder.BuildMenu`).
 2. Поле-ссылка в презентере; логика выбора — в чистом классе (`HudRules.cs`) с тестом.
 3. Разметка под 1280×720, масштабируется по высоте окна (`CanvasScaler`). Проверка — сценарии `ui` / `menu` со скриншотами.

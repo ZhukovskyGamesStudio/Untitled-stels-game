@@ -80,5 +80,13 @@ namespace Stealth.Level
             into[k * Stride + 3] = new Vector4(hx.x, hx.y, hx.z, facing.z);
             into[k * Stride + 4] = new Vector4(hy.x, hy.y, hy.z, 0f);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Ltc = default;
+            s_Bound = default;
+        }
     }
 }

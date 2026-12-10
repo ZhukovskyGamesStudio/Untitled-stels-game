@@ -145,6 +145,12 @@ namespace Stealth.Level
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() => s_Slices.Clear();
+        static void Reset()
+        {
+            s_Slices.Clear();
+            s_Materials.Clear();
+            s_Shown.Clear();
+            s_Gone.Clear();
+        }
     }
 }

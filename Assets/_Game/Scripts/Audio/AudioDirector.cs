@@ -493,5 +493,12 @@ namespace Stealth.Audio
             foreach (var k in map.Keys) if (k == null || !alive.Contains(k)) m_Gone.Add(k);
             foreach (var k in m_Gone) map.Remove((TKey)k);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
+        }
     }
 }

@@ -363,5 +363,12 @@ namespace Stealth.Enemies
 
         /// <summary>Extra visuals after the status colour changed (spot lights, beams).</summary>
         protected virtual void OnStatusChanged() { }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+        }
     }
 }

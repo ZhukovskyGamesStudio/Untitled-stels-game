@@ -293,6 +293,22 @@ namespace Stealth.Level
             static float s_Reach = -1f;
             static int s_Pass, s_ReachVersion = -1;
 
+            /// <summary>Entering Play, which does not reload the code: the log timers and the reach cache as a fresh start has them.</summary>
+            [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+            static void ResetStatics()
+            {
+                s_NextLog = 0f;
+                s_Reported = false;
+                s_NextWhy = 0f;
+                s_Materials.Clear();
+                s_Draws = 0;
+                s_InReach.Clear();
+                s_ReachAt = default;
+                s_Reach = -1f;
+                s_Pass = 0;
+                s_ReachVersion = -1;
+            }
+
             static void Execute(PassData d, UnsafeGraphContext ctx)
             {
                 s_Draws = 0;

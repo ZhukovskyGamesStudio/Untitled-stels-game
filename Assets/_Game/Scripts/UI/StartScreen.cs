@@ -118,5 +118,14 @@ namespace Stealth.UI
             if (k.rightArrowKey.wasPressedThisFrame) ChangeLook(1);
             if (k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame) Done();
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Characters = default;
+            s_CharactersAt = -1f;
+            s_CharacterName = "";
+        }
     }
 }
