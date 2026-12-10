@@ -19,7 +19,7 @@ namespace Stealth.Level
     }
 
     /// <summary>
-    /// Code safes (pure, from the house's seed): some of the safes the furniture brought (<see cref="FeatureSettings.CodeSafeShare"/>)
+    /// Code safes (pure, from the house's seed): every dispensing machine of a pharmacy (<see cref="PropKind.DrugDispenser"/>) and some of the safes the furniture brought (<see cref="FeatureSettings.CodeSafeShare"/>)
     /// get a keypad instead of the dial — digits or letters — and a code of three symbols; for every one of them a note
     /// with that code lies somewhere in the house, on a desk, a table or a shelf (one of <see cref="LevelLayout.ItemSpots"/>,
     /// taken from the loot), never on the floor, preferably in another room than its safe and away from the other notes.
@@ -48,11 +48,11 @@ namespace Stealth.Level
         public static List<CodeSafe> Choose(LevelLayout l, FeatureSettings s, List<Vector3> spots)
         {
             var result = new List<CodeSafe>();
-            if (s == null || s.CodeSafeShare <= 0f) return result;
+            if (s == null) return result;
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.CodeSafes, 0));
             var notes = new System.Random(LevelRandom.Mix(l.Seed, Salt.CodeNotes, 0));
             var used = new HashSet<(CodeAlphabet, int)>();
-            for (int i = 0; i < l.Props.Count; i++)
+            for (int i = 0; i < l.Props.Count && s.CodeSafeShare > 0f; i++)
             {
                 if (l.Props[i].Kind != PropKind.Safe) continue;
                 // the same three draws for every safe, coded or not: one safe's choice never shifts another's
@@ -64,6 +64,19 @@ namespace Stealth.Level
                 used.Add((alphabet, code));
                 var spot = NoteSpot(l, i, spots, result, notes);
                 result.Add(new CodeSafe { Prop = i, Alphabet = alphabet, Code = code, Note = spot, NoteYaw = NoteYaw(l, spot, notes) });
+            }
+            // the pharmacy's dispensing machines: always a keypad (they have no dial), from a stream of their own — the
+            // safes' codes and notes stay what they were in a house without a pharmacy
+            var drugs = new System.Random(LevelRandom.Mix(l.Seed, Salt.DrugCodes, 0));
+            for (int i = 0; i < l.Props.Count; i++)
+            {
+                if (l.Props[i].Kind != PropKind.DrugDispenser) continue;
+                var alphabet = drugs.NextDouble() < s.LetterCodeShare ? CodeAlphabet.Letters : CodeAlphabet.Digits;
+                int code = CodeLock.RandomCode(drugs);
+                for (int k = 0; k < 64 && used.Contains((alphabet, code)); k++) code = CodeLock.RandomCode(drugs);
+                used.Add((alphabet, code));
+                var spot = NoteSpot(l, i, spots, result, drugs);
+                result.Add(new CodeSafe { Prop = i, Alphabet = alphabet, Code = code, Note = spot, NoteYaw = NoteYaw(l, spot, drugs) });
             }
             return result;
         }

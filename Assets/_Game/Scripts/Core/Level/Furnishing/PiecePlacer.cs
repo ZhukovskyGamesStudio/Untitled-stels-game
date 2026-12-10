@@ -35,6 +35,8 @@ namespace Stealth.Level
                     var p = b.Pieces[i];
                     bool tall = PropFootprints.Tall.Contains(p.Kind), hangs = PropFootprints.OnWall.Contains(p.Kind);
                     if ((!tall && !hangs) || !Windows[f].Overlaps(PropFootprints.FootAt(p.Kind, p.Pos, p.Yaw))) continue;
+                    // (an intensive care bed's curtain runs on a ceiling track: over a window it is left out, not the bed with it)
+                    if (tall && p.Kind == PropKind.BedCurtain && room.Type == RoomType.IntensiveCare && i > 0) { b.Pieces.RemoveAt(i); continue; }
                     if (tall || i == 0) return false;
                     b.Pieces.RemoveAt(i);
                 }
@@ -46,6 +48,7 @@ namespace Stealth.Level
             {
                 int cap = PropBelonging.CapOf(p.Kind);
                 if (cap == int.MaxValue) continue;
+                if (p.Kind == PropKind.AdvancedPc && room.Type == RoomType.IntensiveCare) cap = 2; // (the bays' nurse station: two workstations back to back)
                 int n = RoomCounts.TryGetValue(p.Kind, out int have) ? have : 0;
                 foreach (var q in b.Pieces) if (q.Kind == p.Kind) n++;
                 if (n > cap * CapScale) return false;

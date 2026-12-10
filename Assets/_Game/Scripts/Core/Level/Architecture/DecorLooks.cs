@@ -34,8 +34,17 @@ namespace Stealth.Level
             return room != null ? g.RoomLookOf(room.Type, LookPick(room, layout)) : -1;
         }
 
-        /// <summary>Which of a room type's several looks this very room wears (<see cref="StyleGeometry.RoomLookOf"/>): from the house seed.</summary>
-        public static int LookPick(PlanRoom room, LevelLayout layout) => layout != null && room != null ? LevelRandom.Mix(layout.Seed, Salt.RoomLooks, room.Id) & 0x7FFFFFFF : 0;
+        /// <summary>
+        /// Which of a room type's several looks this very room wears (<see cref="StyleGeometry.RoomLookOf"/>): from the house seed —
+        /// a hospital's pharmacy and intensive care by what they are (<see cref="ClinicRooms.PharmacyLayoutOf"/>, <see cref="ClinicRooms.IcuLayoutOf"/>: their looks are listed in that order).
+        /// </summary>
+        public static int LookPick(PlanRoom room, LevelLayout layout)
+        {
+            if (layout == null || room == null) return 0;
+            if (room.Type == RoomType.Pharmacy) return (int)ClinicRooms.PharmacyLayoutOf(layout.Seed, room.Id);
+            if (room.Type == RoomType.IntensiveCare) return (int)ClinicRooms.IcuLayoutOf(layout.Seed, room);
+            return LevelRandom.Mix(layout.Seed, Salt.RoomLooks, room.Id) & 0x7FFFFFFF;
+        }
 
         /// <summary>The look of a room type with a ceiling of its own, or −1.</summary>
         internal static int CeilingLookOf(PlanRoom room, StyleGeometry g, LevelLayout layout)

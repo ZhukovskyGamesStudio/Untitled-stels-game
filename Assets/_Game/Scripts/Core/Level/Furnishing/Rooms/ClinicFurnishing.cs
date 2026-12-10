@@ -197,7 +197,7 @@ namespace Stealth.Level
 
         float NurseStationWall(GroupSpot s, int roll)
         {
-            if (roll < 12) return s.Single(PropKind.MedWorkstation, 0.85f);
+            if (roll < 12) return roll < 8 ? ClinicRooms.AdvancedDesk(s, Rng) : s.Single(PropKind.MedWorkstation, 0.85f);
             if (roll < 30) { s.Single(PropKind.MedicationCart, 1.05f); s.Item(s.P(0, PropFootprints.BackOf(PropKind.MedicationCart), 1.06f)); return 1.05f; }
             if (roll < 50) return s.Single(PropKind.LinenCart, 0.75f);
             if (roll < 70) { s.Single(PropKind.Cabinet, 0.95f); s.Item(s.P(0, PropFootprints.BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
@@ -306,8 +306,8 @@ namespace Stealth.Level
 
         float ImagingWall(GroupSpot s, int roll)
         {
-            // (the operator's computer: one, on wheels — three office desks with PCs stood here)
-            if (roll < 22) return s.Single(PropKind.MedWorkstation, 0.85f);
+            // (the operator's computer: one, on wheels or the workstation with its screens on a pole — three office desks with PCs stood here)
+            if (roll < 22) return roll < 12 ? ClinicRooms.AdvancedDesk(s, Rng) : s.Single(PropKind.MedWorkstation, 0.85f);
             if (roll < 35) return s.Single(PropKind.GuestChair, 0.7f);
             if (roll < 60) { s.Single(PropKind.Cabinet, 0.95f); s.Item(s.P(0, PropFootprints.BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
             if (roll < 80) return s.Single(PropKind.Wheelchair, 0.75f);

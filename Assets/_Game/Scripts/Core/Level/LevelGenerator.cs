@@ -341,7 +341,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// A desk can stand under a high vent on both sides, with room in front of it to climb on: inside one room that is
-        /// not a corridor (they stay bare), clear of stairs and of every other opening's doorway space.
+        /// not a corridor (they stay bare) nor the intensive care (only its own pieces there), clear of stairs and of every other opening's doorway space.
         /// </summary>
         public static bool DesksFit(LevelLayout l, PlanOpening o)
         {
@@ -360,7 +360,7 @@ namespace Stealth.Level
                         var p = mid + n * (side * (face + depth)) + w.Dir * along;
                         var p3 = new Vector3(p.x, LevelLayout.FloorY(w.Floor) + 0.1f, p.y);
                         var here = plan.RoomAt(p3);
-                        if (here == null || here.Type == RoomType.Corridor || (room != null && here != room) || l.NearStair(w.Floor, p3, 0.3f)) return false;
+                        if (here == null || here.Type is RoomType.Corridor or RoomType.IntensiveCare || (room != null && here != room) || l.NearStair(w.Floor, p3, 0.3f)) return false;
                         room = here;
                         // the space a doorway keeps free (Furnisher): a desk there would block the door
                         foreach (var other in plan.Openings)

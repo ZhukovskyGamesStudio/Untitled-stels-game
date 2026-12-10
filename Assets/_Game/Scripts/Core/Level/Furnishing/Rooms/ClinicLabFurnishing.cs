@@ -56,6 +56,7 @@ namespace Stealth.Level
             float Freezer() => s.Single(PropKind.LabFreezer, PropFootprints.FootprintOf(PropKind.LabFreezer).width + 0.05f);
             float Analyser() => s.Single(PropKind.BloodAnalyser, PropFootprints.FootprintOf(PropKind.BloodAnalyser).width + 0.05f);
             float Supplies() { s.Single(PropKind.SupplyShelf, 1.05f); s.Item(s.P(R(-0.3f, 0.3f), PropFootprints.BackOf(PropKind.SupplyShelf), 0.915f)); return 1.05f; }
+            if (roll >= 92 && roll < 97) return ClinicRooms.AdvancedDesk(s, Rng); // (the results read at the workstation)
             switch (ClinicRooms.LabLayoutOf(Layout.Seed, room.Id))
             {
                 case LabLayout.Analysis:

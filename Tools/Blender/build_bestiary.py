@@ -45,7 +45,7 @@ LEVEL = ("hatch", "window", "ceiling_lamp", "exit_sign")
 # single closed bodies and are not built.
 OPENING = ("cabinet", "lockers", "fridge", "kitchen_counter", "tv_stand", "wardrobe", "dresser", "executive_desk", "dishwasher",
            "pantry_cabinet", "double_sink", "shoe_cabinet", "clinic_bench", "med_fridge",
-           "morgue_cooler", "morgue_cooler_small")
+           "morgue_cooler", "morgue_cooler_small", "icu_crash_cart")
 # Furniture designed once for every style in a script of its own (skill designed-model): the styles show that one model,
 # their own versions are not built (office_seating.py, upholstery.py, bins.py, office_desks.py)
 DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "server_rack", "bean_bag",
@@ -66,7 +66,15 @@ DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "s
             "mixing_desk", "drum_kit", "mic_stand", "amp_cabinet", "guitar_stand", "synth_stand", "vocal_booth", "sleep_pod",
             "bunk_bed", "daybed", "sofa_pod",
             # the hospital's clinical lab (hospital_lab.py; the freezer's door opens)
-            "blood_analyser", "reagent_shelf", "lab_island", "biosafety_cabinet", "lab_freezer")
+            "blood_analyser", "reagent_shelf", "lab_island", "biosafety_cabinet", "lab_freezer",
+            # the hospital's pharmacy (hospital_pharmacy.py; drug_dispenser.py — its cabinet opens with a code)
+            "pharmacy_counter", "pharmacy_counter_bow", "pharmacy_shelf", "pharmacy_shelf_wood", "pharmacy_gondola",
+            "pharmacy_steel_shelf", "pharmacy_table", "drug_dispenser",
+            # the intensive care (hospital_icu.py, hospital_icu_fit.py)
+            "icu_bed", "icu_boom", "ventilator", "infusion_pole", "patient_recliner",
+            "icu_wall_counter", "glass_partition", "louvred_cupboard", "advanced_pc", "tall_stool",
+            # (hospital_icu_bedside.py, hospital_icu_carts.py)
+            "overbed_table", "crrt_machine", "charting_cart", "icu_crash_cart", "supply_cart")
 # Pieces a style leaves to its model family (none now: the bookshelf, left to its family for the printed books, is one
 # designed model for every style - office_shelves.py)
 LEFT = {}

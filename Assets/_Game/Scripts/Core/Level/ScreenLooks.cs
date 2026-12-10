@@ -29,7 +29,7 @@ namespace Stealth.Level
         static readonly HashSet<PropKind> Computers = new()
         {
             PropKind.Desk, PropKind.ReceptionDesk, PropKind.StandingDesk, PropKind.SupervisorDesk, PropKind.ExecutiveDesk, PropKind.DoctorDesk,
-            PropKind.NurseStationDesk, PropKind.ConsoleDesk, PropKind.MixingDesk, PropKind.LabBench, PropKind.MonitorWall,
+            PropKind.NurseStationDesk, PropKind.ConsoleDesk, PropKind.MixingDesk, PropKind.LabBench, PropKind.MonitorWall, PropKind.AdvancedPc,
         };
 
         /// <summary>Pictures of small displays on their texture, columns and rows (Tools/Blender/machine_atlas.py DISPLAYS, in this order).</summary>
@@ -49,6 +49,7 @@ namespace Stealth.Level
             [PropKind.XrayMachine] = "scan", [PropKind.WeldingCart] = "welder", [PropKind.WheelBalancer] = "balance",
             [PropKind.InfoKiosk] = "kiosk", [PropKind.RowingMachine] = "rower", [PropKind.PaintRack] = "paint", [PropKind.Plotter] = "plot",
             [PropKind.Printer3d] = "print3d", [PropKind.SurgicalTable] = "ok", [PropKind.RobotTable] = "bars", [PropKind.MedTable] = "vitals",
+            [PropKind.IcuBoom] = "vitals", [PropKind.IcuBed] = "vitals", [PropKind.Ventilator] = "wave", [PropKind.InfusionPole] = "program",
         };
 
         /// <summary>The plain glow on the displays' texture: lamps, strips of light, rings — what is no display.</summary>

@@ -39,6 +39,15 @@ namespace Stealth.Level
         internal MorgueLayout MorgueKind;
         /// <summary>How many autopsy tables (the suite) or trolleys (the cold room) the row is being tried with: three, two, one.</summary>
         internal int MorgueTables = 1;
+        /// <summary>What the pharmacy being furnished is (<see cref="ClinicRooms.PharmacyLayoutOf"/>), and whether a dispensary is the wooden one.</summary>
+        internal PharmacyLayout PharmacyKind;
+        internal bool PharmacyWood;
+        /// <summary>How many shelf islands (the automated pharmacy) or rows of steel shelving (the stock room) are being tried: three, two, one.</summary>
+        internal int PharmacyRows = 1;
+        /// <summary>What the intensive care being furnished is (<see cref="ClinicRooms.IcuLayoutOf"/>).</summary>
+        internal IcuLayout IcuKind;
+        /// <summary>The intensive care being furnished has its bays: its island is the nurse station (not a free bed).</summary>
+        internal bool IcuStation;
         /// <summary>What the lab being furnished is (a hospital's; <see cref="ClinicRooms.LabLayoutOf"/>).</summary>
         internal LabLayout LabKind;
         /// <summary>What the office being furnished is (a hospital's; <see cref="ClinicRooms.PracticeOf"/>).</summary>

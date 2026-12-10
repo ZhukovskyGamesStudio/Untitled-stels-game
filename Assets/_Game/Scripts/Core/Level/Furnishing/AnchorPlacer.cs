@@ -62,6 +62,8 @@ namespace Stealth.Level
                 if (MorgueKind == MorgueLayout.Suite) LampsOverTables(room);
                 return;
             }
+            if (room.Type == RoomType.Pharmacy) { Pharmacy(room); return; }
+            if (room.Type == RoomType.IntensiveCare) { IntensiveCare(room); return; }
             if (room.Type == RoomType.Lab && Clinic)
             {
                 // what the lab is (LabLayoutOf) by its wall piece — the analysers, the fume hood with its reagents, the biosafety
@@ -111,6 +113,9 @@ namespace Stealth.Level
             // stalls are deep (1.5 m): at the end wall of a narrow restroom they leave the whole length to walk, along
             // its side they would leave a slot
             if (room.Type == RoomType.Restroom && first == AnchorOption.Stalls) faces.Reverse();
+            // an intensive care's beds go a bay at a time: the walls furthest from its doors first, so they line up there (the
+            // first bed pushed mid-wall by a door's clear space left its walkway across the next wall's bays)
+            if (room.Type == RoomType.IntensiveCare) faces.Sort((a, c) => FromDoors(room, c.w).CompareTo(FromDoors(room, a.w)));
             float y = LevelLayout.FloorY(room.Floor);
             // the best option first (the biggest), smaller ones where doors leave too little wall
             for (int option = first; option < first + count; option++)
@@ -120,12 +125,23 @@ namespace Stealth.Level
                         var u = new Vector3(w.Dir.x, 0, w.Dir.y);
                         // (from the faces of the walls at its ends: the wall's line runs into them by half their thickness)
                         float end0 = LevelMetrics.WallThickness / 2f + 0.05f, end1 = w.Length - LevelMetrics.WallThickness / 2f - 0.05f;
-                        for (float t = end0; t < end1 - 0.1f; t += 0.25f)
+                        var ts = new List<float>();
+                        for (float t = end0; t < end1 - 0.1f; t += 0.25f) ts.Add(t);
+                        // the intensive care's one bed: from the wall's middle out (pushed into a corner from the wall's
+                        // start it read as a bed parked aside; the bay's beds line up from the corner, a bay at a time)
+                        bool middle = room.Type == RoomType.IntensiveCare && option == AnchorOption.IcuBay;
+                        if (middle)
+                        {
+                            float mid = (end0 + end1) / 2f - ClinicRooms.IcuBayWidth / 2f;
+                            ts.Sort((a, c) => Mathf.Abs(a - mid).CompareTo(Mathf.Abs(c - mid)));
+                        }
+                        foreach (float t in ts)
                         {
                             var face = new Vector3(w.A.x, y, w.A.y) + u * t + n * (LevelMetrics.WallThickness / 2f);
                             var batch = new PieceBatch();
                             float width = FurnishingOf(room)?.Anchor(room, new GroupSpot(new WallFrame(face, u, n), batch, Rng), option) ?? 0f;
-                            if (width <= 0f || t + width > end1) break;
+                            if (width <= 0f) break;
+                            if (t + width > end1) { if (middle) continue; break; }
                             var shift = u * (width / 2f);
                             for (int i = 0; i < batch.Pieces.Count; i++) { var q = batch.Pieces[i]; q.Pos += shift; batch.Pieces[i] = q; }
                             for (int i = 0; i < batch.Items.Count; i++) batch.Items[i] += shift;
@@ -254,6 +270,92 @@ namespace Stealth.Level
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// What the pharmacy is (<see cref="ClinicRooms.PharmacyLayoutOf"/>). The dispensary: its wall of shelving with the
+        /// counter before it first (the counter free in the room where no wall takes both), then the locked dispensing machine.
+        /// The stock room and the automated pharmacy: the machine first (the room's lock: its wall is never taken), then what
+        /// stands free in the middle — the work table; three, two, one shelf islands — and then their wall: rows of steel
+        /// shelving out from it, or the shelving with the service counter before it (and a second machine).
+        /// </summary>
+        void Pharmacy(PlanRoom room)
+        {
+            PharmacyKind = ClinicRooms.PharmacyLayoutOf(Layout.Seed, room.Id);
+            PharmacyWood = PharmacyKind == PharmacyLayout.Dispensary && ClinicRooms.PharmacyWood(Layout.Seed, room.Id);
+            if (PharmacyKind == PharmacyLayout.Dispensary)
+            {
+                if (!Anchor(room, AnchorOption.PharmacyBack, 3, false, 0.8f)) BareFree(room);
+                Anchor(room, AnchorOption.Dispenser, 1, false, 0.7f);
+                return;
+            }
+            bool dispenser = Anchor(room, AnchorOption.Dispenser, 1, false, 0.7f);
+            bool middle = false;
+            for (PharmacyRows = PharmacyKind == PharmacyLayout.Automated ? 3 : 1; PharmacyRows >= 1 && !middle; PharmacyRows--)
+                middle = AnchorFree(room);
+            PharmacyRows = 1;
+            if (!middle) BareFree(room);
+            if (PharmacyKind == PharmacyLayout.Stock) Anchor(room, AnchorOption.StockRows, ClinicRooms.StockRowShapes.Length, false, 0.8f);
+            else
+            {
+                Anchor(room, AnchorOption.PharmacyBack, 3, false, 0.8f);
+                if (dispenser) Anchor(room, AnchorOption.Dispenser, 1, false, 0.8f);
+            }
+        }
+
+        /// <summary>
+        /// What the intensive care is (<see cref="ClinicRooms.IcuLayoutOf"/>). The single room: its bed with its kit (against a
+        /// wall, or free in the room), then the counter with its sink and the nurse's computer on wheels. The bays: a bed for
+        /// every 12 m² (2–4), each a bay of its own along the walls (a glass cubicle, or a curtained bed), the nurse station in
+        /// the middle, the linen cupboards.
+        /// </summary>
+        void IntensiveCare(PlanRoom room)
+        {
+            IcuKind = ClinicRooms.IcuLayoutOf(Layout.Seed, room);
+            IcuStation = false;
+            if (IcuKind == IcuLayout.Single)
+            {
+                if (!Anchor(room, AnchorOption.IcuBay, 1, true, 0.8f)) return;
+                Anchor(room, AnchorOption.IcuCounter, 1, false, 0.7f);
+                Anchor(room, AnchorOption.IcuDesk, 1, false, 0.7f);
+                return;
+            }
+            int want = Mathf.Clamp(Mathf.FloorToInt(room.Area / ClinicRooms.IcuAreaPerBed), 2, 4), beds = 0;
+            for (int i = 0; i < want; i++)
+            {
+                int bay = IcuKind == IcuLayout.Cubicles ? AnchorOption.IcuCubicle : i % 2 == 0 ? AnchorOption.IcuBayVent : AnchorOption.IcuBayPlain;
+                if (Anchor(room, bay, 1, false, 0.8f) || (bay != AnchorOption.IcuBayPlain && Anchor(room, AnchorOption.IcuBayPlain, 1, false, 0.8f))) beds++;
+            }
+            if (beds == 0 && !Anchor(room, AnchorOption.IcuBay, 1, true, 0.8f)) return;
+            // the nurse station in the middle, among the beds; none fits there — her computer on wheels against a wall
+            IcuStation = true;
+            int station = IslandFill.IslandsAt(room, 1);
+            IcuStation = false;
+            if (station == 0) Anchor(room, AnchorOption.IcuDesk, 1, false, 0.8f);
+            for (int i = 0; i < 2; i++) Anchor(room, AnchorOption.IcuCupboards, 1, false, 0.8f);
+        }
+
+        /// <summary>The room's free-standing group without its extras (where the whole group fits nowhere).</summary>
+        void BareFree(PlanRoom room)
+        {
+            BareIsland = true;
+            AnchorFree(room);
+            BareIsland = false;
+        }
+
+        /// <summary>How far a wall's middle is from the nearest doorway of its room (metres).</summary>
+        float FromDoors(PlanRoom room, PlanWall w)
+        {
+            var mid = new Vector3((w.A.x + w.B.x) / 2f, 0f, (w.A.y + w.B.y) / 2f);
+            float best = float.MaxValue;
+            foreach (var d in Layout.Doorways)
+            {
+                if (d.Floor != room.Floor) continue;
+                var across = d.Rotation * Vector3.forward * 0.6f + Vector3.up * 0.3f;
+                if (Plan.RoomAt(d.Position + across) != room && Plan.RoomAt(d.Position - across) != room) continue;
+                best = Mathf.Min(best, Vector2.Distance(new Vector2(mid.x, mid.z), new Vector2(d.Position.x, d.Position.z)));
+            }
+            return best;
         }
 
         /// <summary>The room's own free-standing group in the middle (no option against a wall tried).</summary>

@@ -43,7 +43,7 @@ namespace Stealth.Level
         internal int IslandModules => m_IslandModules;
 
         /// <summary>Up to <paramref name="count"/> island groups, middle first; how many went in.</summary>
-        int IslandsAt(PlanRoom room, int count)
+        internal int IslandsAt(PlanRoom room, int count)
         {
             if (count <= 0) return 0;
             var spots = new List<Vector3>();
@@ -65,7 +65,8 @@ namespace Stealth.Level
                 var batch = new PieceBatch();
                 Island(room, f, batch);
                 // a small room keeps a narrower way round its table (the walk check at placement has the last word)
-                float aisle = room.Area < 24f ? 0.8f : batch.Pieces.Exists(p => p.Kind == PropKind.LabIsland) ? ClinicRooms.LabIslandAisle : Aisle;
+                float aisle = room.Area < 24f ? 0.8f : batch.Pieces.Exists(p => p.Kind == PropKind.LabIsland) ? ClinicRooms.LabIslandAisle
+                    : IcuStation ? ClinicRooms.LabIslandAisle : Aisle; // (the station's stools stand out into its walk)
                 if (batch.Pieces.Count > 0 && Placer.TryCommit(room, batch, 0.05f, aisle)) placed++;
             }
             return placed;

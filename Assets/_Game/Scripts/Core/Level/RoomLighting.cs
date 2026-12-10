@@ -138,6 +138,8 @@ namespace Stealth.Level
                 RoomType.Operating => (new Color(0.92f, 0.97f, 1f), LightMath.RoomIntensity * 1.35f),
                 RoomType.Imaging => (new Color(0.85f, 0.9f, 1f), LightMath.RoomIntensity * 0.7f),
                 RoomType.Morgue => (new Color(0.8f, 0.9f, 1f), LightMath.RoomIntensity * 0.8f), // cold tubes over steel
+                RoomType.IntensiveCare => (new Color(0.93f, 0.97f, 1f), LightMath.RoomIntensity * 1.1f), // cool white over the beds
+                RoomType.Pharmacy => (new Color(0.95f, 0.98f, 1f), LightMath.RoomIntensity * 1.15f), // bright white panels over the shelves (labels must be read)
                 RoomType.Ward => (new Color(1f, 0.93f, 0.84f), LightMath.RoomIntensity * 0.9f),
                 // the flats: warm ceiling lamps, a cooler bathroom, a dim hallway
                 RoomType.Living or RoomType.Bedroom => (new Color(1f, 0.86f, 0.68f), LightMath.RoomIntensity * 0.85f),

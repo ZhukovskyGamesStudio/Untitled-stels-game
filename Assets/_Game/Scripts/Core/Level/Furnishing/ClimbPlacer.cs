@@ -17,6 +17,9 @@ namespace Stealth.Level
         internal void Climb(PlanRoom room)
         {
             if (!Climbs.TryGetValue(room.Id, out var c)) return;
+            // (none in the intensive care: nothing of its own is chest-high to stand on, and a shelf and a doctor's wooden desk
+            // read as a generic room; its grate stays without a way up — LevelGenerator drops the climb)
+            if (room.Type == RoomType.IntensiveCare) return;
             foreach (bool flip in new[] { false, true })
             {
                 var pieces = ClimbRules.ClimbPieces(room.Type, c.under, c.side, flip, Layout.PlanKind);

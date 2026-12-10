@@ -3,7 +3,7 @@ namespace Stealth.Level
     /// <summary>Which set of furnishings a room takes, by its type (a hospital's offices and labs have their own).</summary>
     internal sealed class FurnishingBook
     {
-        readonly RoomFurnishing m_Home, m_Passage, m_Office, m_Tech, m_Clinic, m_ClinicLab, m_Staff, m_Leisure, m_Service;
+        readonly RoomFurnishing m_Home, m_Passage, m_Office, m_Tech, m_Clinic, m_ClinicLab, m_Pharmacy, m_IntensiveCare, m_Staff, m_Leisure, m_Service;
 
         public FurnishingBook(FurnishSite site)
         {
@@ -13,6 +13,8 @@ namespace Stealth.Level
             m_Tech = new TechFurnishing(site);
             m_Clinic = new ClinicFurnishing(site);
             m_ClinicLab = new ClinicLabFurnishing(site);
+            m_Pharmacy = new PharmacyFurnishing(site);
+            m_IntensiveCare = new IntensiveCareFurnishing(site);
             m_Staff = new StaffFurnishing(site);
             m_Leisure = new LeisureFurnishing(site);
             m_Service = new ServiceFurnishing(site);
@@ -23,6 +25,8 @@ namespace Stealth.Level
         {
             RoomType.Office when clinic => m_Clinic,
             RoomType.Lab when clinic => m_ClinicLab,
+            RoomType.Pharmacy => m_Pharmacy,
+            RoomType.IntensiveCare => m_IntensiveCare,
             RoomType.Bedroom or RoomType.Living or RoomType.FlatHall or RoomType.Bathroom => m_Home,
             RoomType.Corridor or RoomType.Hall or RoomType.Lobby => m_Passage,
             RoomType.Office or RoomType.OpenSpace or RoomType.Meeting or RoomType.CopyRoom => m_Office,

@@ -89,7 +89,8 @@ namespace Stealth.Level
                 if (best >= 0 && !m_WTargets.Contains(best)) m_WTargets.Add(best);
             }
             if (!MiddleIsFurniture(room)) Target(room.Center, 6); // as Walk.Reached: the free cell nearest the middle within 1.5 m
-            else if (room.Type is RoomType.Imaging or RoomType.Morgue)
+            else if (room.Type is RoomType.Imaging or RoomType.Morgue or RoomType.Pharmacy)
+            // (not the intensive care: its beds stand head to the middle of a wall, on these spots — a single room took no bed)
             {
                 // a machine stands free in the middle and there is often one door: the floor all round it must stay one piece
                 // (the doors alone gave a single target — nothing was checked, and a row of cabinets at each end of the

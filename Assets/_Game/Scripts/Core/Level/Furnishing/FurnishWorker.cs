@@ -28,6 +28,11 @@ namespace Stealth.Level
         protected bool HasTable { get => Site.HasTable; set => Site.HasTable = value; }
         protected MorgueLayout MorgueKind { get => Site.MorgueKind; set => Site.MorgueKind = value; }
         protected int MorgueTables { get => Site.MorgueTables; set => Site.MorgueTables = value; }
+        protected PharmacyLayout PharmacyKind { get => Site.PharmacyKind; set => Site.PharmacyKind = value; }
+        protected bool PharmacyWood { get => Site.PharmacyWood; set => Site.PharmacyWood = value; }
+        protected int PharmacyRows { get => Site.PharmacyRows; set => Site.PharmacyRows = value; }
+        protected IcuLayout IcuKind { get => Site.IcuKind; set => Site.IcuKind = value; }
+        protected bool IcuStation { get => Site.IcuStation; set => Site.IcuStation = value; }
         protected LabLayout LabKind { get => Site.LabKind; set => Site.LabKind = value; }
         protected Practice CurrentPractice { get => Site.CurrentPractice; set => Site.CurrentPractice = value; }
         protected bool GeneratorPlaced { get => Site.GeneratorPlaced; set => Site.GeneratorPlaced = value; }
