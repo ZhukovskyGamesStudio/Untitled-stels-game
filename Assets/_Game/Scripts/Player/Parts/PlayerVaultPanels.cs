@@ -165,7 +165,7 @@ namespace Stealth.Player
                     {
                         case Items.SequenceLock.Result.Wrong:
                             Audio.Sfx.At(Audio.Sfx.Bank?.Clank, at, 1f, Audio.Sfx.Group.Items);
-                            m_Player.EmitNoise(Tuning.Items.Objectives.WrongNoise);
+                            m_Player.Noise.EmitNoise(Tuning.Items.Objectives.WrongNoise);
                             m_Player.ConsoleWrongTime = Time.time;
                             PanelEventNow(VaultConsoleRules.Wrong);
                             break;

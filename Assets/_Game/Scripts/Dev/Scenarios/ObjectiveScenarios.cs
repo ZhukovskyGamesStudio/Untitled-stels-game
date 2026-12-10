@@ -41,7 +41,7 @@ namespace Stealth.Game
         {
             DevFlags.FreezeRobots = true;
             DevFlags.Peaceful = true;
-            Me.CheatServer(Cheat.Invulnerable, true);
+            Me.Cheats.CheatServer(Cheat.Invulnerable, true);
             var gm = GameManager.Instance;
             var l = ActiveLevel.Layout;
             Log($"objective: {l.Objective} (house seed {l.Seed}, house {l.LevelIndex})");

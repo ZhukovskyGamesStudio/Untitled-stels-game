@@ -44,8 +44,8 @@ namespace Stealth.Game
             QualitySettings.vSyncCount = 0;
             DevFlags.SkipGracePeriod = true;
             DevFlags.Peaceful = true;
-            Me.RequestCheat(Cheat.Invulnerable, true);
-            Me.RequestCheat(Cheat.Invisible, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.Invisible, true);
             if (System.Enum.TryParse<TextureSize>(Arg("-texsize") ?? "", true, out var texSize)) GameSettings.TextureSize = texSize; // (as the player has it)
             Log($"runthrough: {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName}, shadow budget {(DevFlags.ShadowBudget > 0f ? DevFlags.ShadowBudget : LightBudget.Budget)}, {SystemInfo.graphicsDeviceType}, texture size {GameSettings.TextureSize}");
             yield return new WaitForSeconds(10f);

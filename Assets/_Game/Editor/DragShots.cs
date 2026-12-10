@@ -10,7 +10,7 @@ using UnityEngine;
 namespace Stealth.EditorTools
 {
     /// <summary>
-    /// A knocked-out person dragged by an ankle (Player.DragRules, HumanRig.DragBy, RobotAnimator.HoldAnkle), without the
+    /// A knocked-out person dragged by an ankle (Player.DragRules, HumanRig.Captive.DragBy, RobotAnimator.HoldAnkle), without the
     /// game: each carrier robot walks off from a lying body, round a corner and past a wall's end, and the drag is run
     /// frame by frame as the game runs it. A picture a robot → Logs/drag/&lt;robot&gt;.png: a column a moment (taken hold
     /// of, on the straight, in the turn, after it), rows: from the side, from behind, from above. Menu Stealth → Drag
@@ -89,7 +89,7 @@ namespace Stealth.EditorTools
                 }
                 rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 rig.Animator.Rebind();
-                rig.DragStep = Step;
+                rig.Captive.DragStep = Step;
                 // lying where it fell, its head towards the way the robot will go
                 go.transform.SetPositionAndRotation(new Vector3(0.2f, 0f, 0.2f), Quaternion.Euler(0f, 160f, 0f));
                 for (float t = 0f; t < 1.2f; t += Step)
@@ -118,7 +118,7 @@ namespace Stealth.EditorTools
                     Physics.SyncTransforms();
                     var grip = arm.HoldAnkle(robot.Traits.DragGrip);
                     arm.AnimateDragArm(Step);
-                    rig.DragBy(grip, robotGo.transform);
+                    rig.Captive.DragBy(grip, robotGo.transform);
                     rig.Pose(0f, false, true, 0f);
                     rig.Animator.Update(Step);
                     rig.AfterAnimation();

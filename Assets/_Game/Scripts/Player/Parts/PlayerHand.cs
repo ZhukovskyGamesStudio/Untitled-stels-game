@@ -260,7 +260,7 @@ namespace Stealth.Player
                 HeldModel.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
                 m_Player.HeldThing.sharedMesh = null;
                 if (renderer != null) renderer.enabled = false;
-                b = PlayerController.ModelBounds(shape);
+                b = PlayerHand.ModelBounds(shape);
                 var mode = m_Player.IsOwner ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
                 foreach (var r in HeldModel.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = mode;
                 foreach (var c in HeldModel.GetComponentsInChildren<Collider>(true)) c.enabled = false;
@@ -278,7 +278,7 @@ namespace Stealth.Player
                 }
                 b = mesh != null ? mesh.bounds : new Bounds(Vector3.zero, Vector3.one * HeldSize);
             }
-            PlayerController.HeldLocal(shape, b, out var position, out var rotation, out float scale);
+            PlayerHand.HeldLocal(shape, b, out var position, out var rotation, out float scale);
             // the hand's own grip of it: the thing where a hand at ease has it (the hand is then brought to it: UpdateRig)
             var grip = m_Player.Grips != null && model != null ? m_Player.Grips.Of(shape) : null;
             if (grip != null) { position = grip.Thing; rotation = grip.ThingTurn; }
@@ -375,5 +375,41 @@ namespace Stealth.Player
         float m_FlashBase = -1f;               // its intensity as built
 
         static readonly RaycastHit[] s_FlashHits = new RaycastHit[8];
+
+        /// <summary>The bounds a held model is fitted by: its catalogue size (a model lies along X, centred, on the floor).</summary>
+        public static Bounds ModelBounds(int shape)
+        {
+            var size = Items.ItemCatalog.ModelSize(shape);
+            return new Bounds(new Vector3(0f, size.y / 2f, 0f), size);
+        }
+
+        /// <summary>
+        /// How a thing of <paramref name="shape"/> (its mesh or model within <paramref name="b"/>) sits in the fist, in the
+        /// hand's anchor (+Z ahead, the grip at the origin): a long thing points ahead along +Z with its held end in the fist
+        /// (turned about that way), a compact one rests on the closed fingers (<see cref="Items.ItemCatalog.HeldPoseOf"/>).
+        /// The first-person hand and another player's rigged hand (HumanRig.PlaceHeld) hold it the same way.
+        /// </summary>
+        public static void HeldLocal(int shape, Bounds b, out Vector3 position, out Quaternion rotation, out float scale)
+        {
+            var pose = Items.ItemCatalog.HeldPoseOf(shape);
+            float longest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            scale = longest > 1e-3f ? pose.Length / longest : 1f;
+            if (pose.Compact)
+            {
+                // on the fingers: rolled (stood up), turned, then tilted (−: its far edge up, towards the eyes)
+                rotation = Quaternion.Euler(pose.Pitch, 0f, 0f) * Quaternion.Euler(0f, pose.Yaw, 0f) * Quaternion.Euler(0f, 0f, pose.Roll);
+                var e = b.extents * scale; // its half height as it now stands, resting on the fist
+                float halfUp = Mathf.Abs((rotation * Vector3.right).y) * e.x + Mathf.Abs((rotation * Vector3.up).y) * e.y + Mathf.Abs((rotation * Vector3.forward).y) * e.z;
+                position = new Vector3(0f, PlayerHand.FistTop + halfUp, 0f) - rotation * (b.center * scale);
+            }
+            else
+            {
+                // model X (its length) onto +Z: yaw −90 when +X is ahead, +90 when −X is; rolled about it, tipped up by the pitch
+                rotation = Quaternion.Euler(-pose.Pitch, 0f, 0f) * Quaternion.Euler(0f, 0f, pose.Roll)
+                           * Quaternion.Euler(0f, pose.Forward > 0f ? -90f : 90f, 0f);
+                var grip = new Vector3(b.center.x - pose.Forward * b.size.x * (0.5f - pose.Grip), b.center.y, b.center.z); // model space
+                position = -(rotation * (grip * scale));
+            }
+        }
     }
 }

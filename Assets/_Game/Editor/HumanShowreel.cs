@@ -393,7 +393,7 @@ namespace Stealth.EditorTools
             if (model != null)
             {
                 Object.Instantiate(model, thing.transform);
-                b = PlayerController.ModelBounds(shape);
+                b = PlayerHand.ModelBounds(shape);
             }
             else
             {
@@ -402,7 +402,7 @@ namespace Stealth.EditorTools
                 thing.AddComponent<MeshRenderer>().sharedMaterial = visuals.ColorMaterials[0];
                 b = mesh != null ? mesh.bounds : new Bounds(Vector3.zero, Vector3.one * 0.12f);
             }
-            PlayerController.HeldLocal(shape, b, out var position, out var rotation, out float scale);
+            PlayerHand.HeldLocal(shape, b, out var position, out var rotation, out float scale);
             thing.transform.localScale = Vector3.one * scale;
             thing.transform.SetLocalPositionAndRotation(position, rotation);
             return anchor;

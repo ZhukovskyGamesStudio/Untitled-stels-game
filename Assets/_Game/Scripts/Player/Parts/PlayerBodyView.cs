@@ -171,7 +171,7 @@ namespace Stealth.Player
             // grille worked with the keyboard in hand is not typed at)
             Rig.Types = grip != null && m_Player.Pose == BodyPose.Work && m_Player.Hand.HeldShape is Items.ItemCatalog.Keyboard or Items.ItemCatalog.ProKeyboard && WorksOnDevice();
             Rig.TypeOn = m_Player.HeldThing != null ? m_Player.HeldThing.transform : null;
-            Rig.TypeBox = m_Player.Hand.HeldShape >= 0 ? PlayerController.ModelBounds(m_Player.Hand.HeldShape) : default;
+            Rig.TypeBox = m_Player.Hand.HeldShape >= 0 ? PlayerHand.ModelBounds(m_Player.Hand.HeldShape) : default;
             Rig.TypeHand = m_Player.Grips != null ? m_Player.Grips.Typing : null;
             // the shelter map: open in both of the body's own hands (its sheet is the frame both grips are in)
             var map = m_Player.HeldMap != null && m_Player.HeldMap.activeSelf && m_Player.Grips != null && m_Player.Grips.Map(false) != null ? m_Player.HeldMap.transform : null;
@@ -208,7 +208,7 @@ namespace Stealth.Player
             var car = Vehicles.Car.Active;
             if (m_Player.SeatIndex != 0 || m_Player.Downed || car == null || car.Steering == null)
             {
-                Rig.LetGoOfWheel();
+                Rig.Controls.LetGoOfWheel();
                 return;
             }
             float turn = Vehicles.CarLook.HandTurn(car.WheelTurn), at = Vehicles.CarLook.HandsAt;
@@ -218,7 +218,7 @@ namespace Stealth.Player
             var b0 = car.WheelGrip(at, 0f, out _, out _);
             // (which point is the left hand's by where it is: the mirrored car has the wheel's own right on the driver's left)
             if (Vector3.Dot(a0 - hub, Rig.transform.right) > 0f) { (a, b) = (b, a); (a0, b0) = (b0, a0); }
-            Rig.HoldWheel(a, b, a0, b0, hub, column);
+            Rig.Controls.HoldWheel(a, b, a0, b0, hub, column);
         }
 
         /// <summary>
@@ -386,13 +386,13 @@ namespace Stealth.Player
             if (!m_Player.IsOwner) return;
             // a rung of a ladder is heard by the robots (people hear each foot and hand on it: AudioDirector)
             if (m_Player.Pose != BodyPose.Ladder) m_RungCarry = 0f;
-            else if (Audio.AudioRules.Rungs(ref m_RungCarry, climb * dt) > 0 && m_Player.IsSpawned && Tuning.Player.Noise.LadderRadius > 0f) m_Player.EmitNoise(Tuning.Player.Noise.LadderRadius);
+            else if (Audio.AudioRules.Rungs(ref m_RungCarry, climb * dt) > 0 && m_Player.IsSpawned && Tuning.Player.Noise.LadderRadius > 0f) m_Player.Noise.EmitNoise(Tuning.Player.Noise.LadderRadius);
             var hold = new Vector4(m_Player.HackTarget != null ? m_Player.HackProgress : 0f, m_Player.DoorTarget != null ? m_Player.DoorProgress : 0f,
                 m_Player.UseTarget != null ? m_Player.UseProgress : 0f, m_Player.ReviveTarget != null ? m_Player.ReviveProgress : 0f);
             if (HumanMath.Growing(hold.x, m_HoldWas.x) || HumanMath.Growing(hold.y, m_HoldWas.y) || HumanMath.Growing(hold.z, m_HoldWas.z)
                 || HumanMath.Growing(hold.w, m_HoldWas.w)) m_WorkingUntil = Time.time + 0.2f;
             m_HoldWas = hold;
-            // (at a safe's dial the body crouches before it, the right hand on the knob: HumanRig.HoldDial — no take of its own)
+            // (at a safe's dial the body crouches before it, the right hand on the knob: HumanRig.Controls.HoldDial — no take of its own)
             bool atTerminal = m_Player.UsingTerminal != null || (m_Player.Cracking != null && m_Player.CrackingSafe == null) || m_Player.AtConsole != null;
             m_Player.Pose = m_Player.Downed ? BodyPose.None : HumanMath.PoseOf(m_Player.Climbing, atTerminal, Time.time < m_WorkingUntil, m_Player.Tearing && m_Player.Netted);
         }

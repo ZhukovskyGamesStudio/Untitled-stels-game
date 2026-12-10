@@ -64,12 +64,12 @@ namespace Stealth.Game
                     $"can get up={Me.CanGetUp}; voice lines {(AudioDirector.Instance != null ? AudioDirector.Instance.VoiceLines : 0) - voices}");
                 yield return new WaitForSeconds(3f);
                 Log($"knockdown: 5 s later the guard is {guard.State}, {Vector3.Distance(guard.transform.position, Me.transform.position):0.0} m away; player still down={Me.Downed}");
-                if (Me.IsServer) Me.OnGetUpRequest();
+                if (Me.IsServer) Me.Vitals.OnGetUpRequest();
                 yield return new WaitForSeconds(0.3f);
                 Log($"knockdown: after Space downed={Me.Downed} hp={Me.Hp}");
                 DevFlags.FreezeRobots = true;
                 Session.Despawn(guard.gameObject);
-                if (Me.IsServer) Me.ResetForLevelServer();
+                if (Me.IsServer) Me.Vitals.ResetForLevelServer();
                 yield return new WaitForSeconds(0.5f);
             }
 
@@ -103,7 +103,7 @@ namespace Stealth.Game
                 DevFlags.HoldRobots = false;
                 Session.Despawn(sweeper.gameObject);
                 Object.Destroy(table);
-                if (Me.IsServer) Me.ResetForLevelServer();
+                if (Me.IsServer) Me.Vitals.ResetForLevelServer();
                 yield return new WaitForSeconds(0.5f);
             }
 
@@ -132,7 +132,7 @@ namespace Stealth.Game
                 DevFlags.FreezeRobots = true;
                 DevFlags.HoldRobots = false;
                 Session.Despawn(thumper.gameObject);
-                if (Me.IsServer) Me.ResetForLevelServer();
+                if (Me.IsServer) Me.Vitals.ResetForLevelServer();
                 yield return new WaitForSeconds(0.5f);
             }
 

@@ -12,7 +12,7 @@ namespace Stealth.UI
     /// Cheats for testing (prefab UI/HUD, F4 — <see cref="GameAction.Cheats"/>), on four tabs: the cheats (switch off every
     /// robot, be invulnerable or invisible to the robots, fill the quota, jump to the hatch, see the whole map), start a house
     /// of any kind right now (the test rooms too), spawn any item in front of you, set any car upgrade to any level, set the camp's buildings to any level or start it from nothing (the
-    /// visual style tab went with the storybook, 2026-11-30: the game has one). The server carries them out (<see cref="PlayerController.RequestCheat(Cheat,int)"/>);
+    /// visual style tab went with the storybook, 2026-11-30: the game has one). The server carries them out (<see cref="PlayerCheats.RequestCheat(Cheat,int)"/>);
     /// the panel frees the cursor while it is open.
     /// </summary>
     public class CheatPanel : MonoBehaviour
@@ -78,10 +78,10 @@ namespace Stealth.UI
         void Awake()
         {
             Instance = this;
-            KillRobots.onClick.AddListener(() => Me?.RequestCheat(Cheat.KillRobots, true));
-            Invulnerable.onClick.AddListener(() => { m_Invulnerable = !m_Invulnerable; Me?.RequestCheat(Cheat.Invulnerable, m_Invulnerable); });
-            Invisible.onClick.AddListener(() => { m_Invisible = !m_Invisible; Me?.RequestCheat(Cheat.Invisible, m_Invisible); });
-            Quota.onClick.AddListener(() => Me?.RequestCheat(Cheat.FillQuota, true));
+            KillRobots.onClick.AddListener(() => Me?.Cheats.RequestCheat(Cheat.KillRobots, true));
+            Invulnerable.onClick.AddListener(() => { m_Invulnerable = !m_Invulnerable; Me?.Cheats.RequestCheat(Cheat.Invulnerable, m_Invulnerable); });
+            Invisible.onClick.AddListener(() => { m_Invisible = !m_Invisible; Me?.Cheats.RequestCheat(Cheat.Invisible, m_Invisible); });
+            Quota.onClick.AddListener(() => Me?.Cheats.RequestCheat(Cheat.FillQuota, true));
             if (Ghost != null) Ghost.onClick.AddListener(() => Me?.SetGhost(!Me.Ghost));
             ToHatch.onClick.AddListener(() =>
             {
@@ -97,31 +97,31 @@ namespace Stealth.UI
             for (int i = 0; i < Houses.Length; i++)
             {
                 var kind = (HouseKind)i;
-                if (Houses[i] != null) Houses[i].onClick.AddListener(() => Me?.RequestCheat(Cheat.StartHouse + (byte)kind, true));
+                if (Houses[i] != null) Houses[i].onClick.AddListener(() => Me?.Cheats.RequestCheat(Cheat.StartHouse + (byte)kind, true));
             }
-            if (Showroom != null) Showroom.onClick.AddListener(() => Me?.RequestCheat(Cheat.Showroom, true));
-            if (Zoo != null) Zoo.onClick.AddListener(() => Me?.RequestCheat(Cheat.Zoo, true));
+            if (Showroom != null) Showroom.onClick.AddListener(() => Me?.Cheats.RequestCheat(Cheat.Showroom, true));
+            if (Zoo != null) Zoo.onClick.AddListener(() => Me?.Cheats.RequestCheat(Cheat.Zoo, true));
             for (int i = 0; i < Items.Length; i++)
             {
                 int shape = i;
-                if (Items[i] != null) Items[i].onClick.AddListener(() => Me?.RequestCheat(Cheat.SpawnItem, CheatArgs.Item(shape, 0))); // (its colour: its own rarity)
+                if (Items[i] != null) Items[i].onClick.AddListener(() => Me?.Cheats.RequestCheat(Cheat.SpawnItem, CheatArgs.Item(shape, 0))); // (its colour: its own rarity)
             }
             if (OnlyInteractive != null) OnlyInteractive.onClick.AddListener(() => { m_OnlyInteractive = !m_OnlyInteractive; m_LocVersion = -1; });
             for (int i = 0; i < UpgradeLevels.Length; i++)
             {
                 var upgrade = (CarUpgrade)(i / LevelsPerRow);
                 int level = i % LevelsPerRow;
-                if (UpgradeLevels[i] != null) UpgradeLevels[i].onClick.AddListener(() => Me?.RequestCheat(Cheat.SetUpgrade, CheatArgs.Upgrade(upgrade, level)));
+                if (UpgradeLevels[i] != null) UpgradeLevels[i].onClick.AddListener(() => Me?.Cheats.RequestCheat(Cheat.SetUpgrade, CheatArgs.Upgrade(upgrade, level)));
             }
             for (int i = 0; i < CampButtons.Length; i++)
             {
                 var building = (CampBuilding)(i / CampLevels);
                 int level = i % CampLevels;
                 if (CampButtons[i] == null) continue;
-                CampButtons[i].onClick.AddListener(() => Me?.RequestCheat(Cheat.SetCamp, CheatArgs.Camp(building, level)));
+                CampButtons[i].onClick.AddListener(() => Me?.Cheats.RequestCheat(Cheat.SetCamp, CheatArgs.Camp(building, level)));
                 CampButtons[i].gameObject.SetActive(level <= MetaRules.MaxLevel(building, GameManager.CampRules));
             }
-            if (CampReset != null) CampReset.onClick.AddListener(() => Me?.RequestCheat(Cheat.ResetCamp, true));
+            if (CampReset != null) CampReset.onClick.AddListener(() => Me?.Cheats.RequestCheat(Cheat.ResetCamp, true));
             for (int u = 0; u < UpgradeRows.Length; u++)
             {
                 int top = CarUpgrades.MaxLevel((CarUpgrade)u);
@@ -174,8 +174,8 @@ namespace Stealth.UI
         public static void Sync(PlayerController me, bool invulnerable, bool invisible)
         {
             if (me == null) return;
-            if (me.Invulnerable != invulnerable) me.RequestCheat(Cheat.Invulnerable, invulnerable);
-            if (me.Invisible != invisible) me.RequestCheat(Cheat.Invisible, invisible);
+            if (me.Invulnerable != invulnerable) me.Cheats.RequestCheat(Cheat.Invulnerable, invulnerable);
+            if (me.Invisible != invisible) me.Cheats.RequestCheat(Cheat.Invisible, invisible);
         }
 
         void Update()

@@ -40,8 +40,8 @@ namespace Stealth.Game
             if (panel != null) panel.SetOpen(true);
             yield return new WaitForSeconds(0.5f);
             yield return Shot("panel");
-            Me.RequestCheat(Cheat.KillRobots, true);
-            Me.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.KillRobots, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
             yield return new WaitForSeconds(0.4f);
             int hp = Me.Hp;
             if (Me.IsServer) Me.HitServer(Me.transform.position + Me.transform.right);

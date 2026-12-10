@@ -103,8 +103,8 @@ namespace Stealth.Game
             QualitySettings.vSyncCount = 0;
             DevFlags.SkipGracePeriod = true;
             DevFlags.Peaceful = true;
-            Me.RequestCheat(Cheat.Invulnerable, true);
-            Me.RequestCheat(Cheat.Invisible, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.Invisible, true);
             Log($"bench: {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, {SystemInfo.renderingThreadingMode}, shadow budget {(DevFlags.ShadowBudget > 0f ? DevFlags.ShadowBudget : LightBudget.Budget)}, texture size {GameSettings.TextureSize}");
             yield return new WaitForSeconds(10f); // (the entry banner, the house's pictures taken at load)
             var l = ActiveLevel.Layout;

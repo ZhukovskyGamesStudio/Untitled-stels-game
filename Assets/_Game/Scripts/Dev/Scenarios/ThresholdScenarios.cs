@@ -38,8 +38,8 @@ namespace Stealth.Game
         internal IEnumerator ThresholdScenario()
         {
             GameSettings.ShowFps = true;
-            Me.RequestCheat(Cheat.KillRobots, true);
-            Me.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.KillRobots, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
             var door = Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude)
                 .Where(t => t.name.StartsWith("ExteriorDoor") && t.position.y < 1f)
                 .OrderBy(t => t.position.sqrMagnitude).FirstOrDefault();

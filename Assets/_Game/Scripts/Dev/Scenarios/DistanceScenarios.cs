@@ -55,8 +55,8 @@ namespace Stealth.Game
                     for (float until = Time.time + 90f; Time.time < until && (ActiveLevel.Layout == before || !ActiveLevel.Ready);) yield return null;
                     yield return new WaitForSeconds(4f);
                 }
-                Me.RequestCheat(Cheat.KillRobots, true);
-                Me.RequestCheat(Cheat.Invulnerable, true);
+                Me.Cheats.RequestCheat(Cheat.KillRobots, true);
+                Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
                 yield return new WaitForSeconds(1f);
 
                 var targets = new List<(string name, Transform t, float height)>();

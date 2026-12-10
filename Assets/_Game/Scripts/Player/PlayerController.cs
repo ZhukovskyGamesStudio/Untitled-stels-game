@@ -37,6 +37,11 @@ namespace Stealth.Player
         PlayerUpgradeBench m_UpgradeBenchPart;
         PlayerUseActions m_UseActionsPart;
         PlayerVaultPanels m_VaultPanelsPart;
+        PlayerCheats m_CheatsPart;
+        PlayerVitals m_VitalsPart;
+        PlayerHolds m_HoldsPart;
+        PlayerNoise m_NoisePart;
+        PlayerCarriedView m_CarriedViewPart;
         public PlayerAilments Ailments => m_AilmentsPart ??= new PlayerAilments(this);
         public PlayerAir Air => m_AirPart ??= new PlayerAir(this);
         public PlayerBodyView BodyView => m_BodyViewPart ??= new PlayerBodyView(this);
@@ -52,6 +57,11 @@ namespace Stealth.Player
         public PlayerUpgradeBench UpgradeBench => m_UpgradeBenchPart ??= new PlayerUpgradeBench(this);
         public PlayerUseActions UseActions => m_UseActionsPart ??= new PlayerUseActions(this);
         public PlayerVaultPanels VaultPanels => m_VaultPanelsPart ??= new PlayerVaultPanels(this);
+        public PlayerCheats Cheats => m_CheatsPart ??= new PlayerCheats(this);
+        public PlayerVitals Vitals => m_VitalsPart ??= new PlayerVitals(this);
+        public PlayerHolds Holds => m_HoldsPart ??= new PlayerHolds(this);
+        public PlayerNoise Noise => m_NoisePart ??= new PlayerNoise(this);
+        public PlayerCarriedView CarriedView => m_CarriedViewPart ??= new PlayerCarriedView(this);
 
         public static PlayerController Local { get; private set; }
         public static readonly List<PlayerController> All = new();
@@ -76,16 +86,16 @@ namespace Stealth.Player
         public PlayerMotor Motor;
 
         /// <summary>Tuning from PlayerConfig (applied in Awake; defaults until then).</summary>
-        FootstepNoise m_Footsteps = new();
+        internal FootstepNoise m_Footsteps = new();
         internal InteractionSettings Interaction = new();
-        HealthSettings m_HealthSettings;
+        internal HealthSettings m_HealthSettings;
 
         // ------------------------------------------------------------------ replicated state
 
         /// <summary>Server-owned.</summary>
-        public int Hp { get; private set; } = HealthState.MaxHp;
+        public int Hp { get; internal set; } = HealthState.MaxHp;
         /// <summary>Server-owned.</summary>
-        public bool Downed { get; private set; }
+        public bool Downed { get; internal set; }
         /// <summary>Server-owned: hiding in the hatch (robots do not see you; when the whole team is in, it leaves the house).</summary>
         public bool InHatch { get; internal set; }
         /// <summary>Owner-owned.</summary>
@@ -125,23 +135,21 @@ namespace Stealth.Player
         /// <summary>Set by the inventory while an item is dragged out of the world: the camera stays put, the cursor is free.</summary>
         public static bool HoldCursor { get; set; }
         public GasExposure Gas { get; private set; } = new();
-        public float ReviveProgress { get; private set; }
-        public PlayerController ReviveTarget { get; private set; }
+        public float ReviveProgress { get; internal set; }
+        public PlayerController ReviveTarget { get; internal set; }
         /// <summary>Robot or device that can be hacked right now (hold E).</summary>
-        public Detector HackTarget { get; private set; }
-        public float HackProgress { get; private set; }
-        readonly HoldProgress<Detector> m_HackHeld = new();
-        readonly HoldProgress<AutoDoor> m_DoorHeld = new();
+        public Detector HackTarget { get; internal set; }
+        public float HackProgress { get; internal set; }
         /// <summary>0..1 of holding E over a downed teammate.</summary>
         public float ReviveShare => ReviveProgress / Captivity.FreeTimeOf(ReviveTarget);
         /// <summary>0..1 of holding E at a robot / device.</summary>
         public float HackShare => HackProgress / HackHoldTime;
         /// <summary>Seconds of E the target in reach takes: a hack, or the upgraded screwdriver taking a device apart.</summary>
-        float HackHoldTime => TakesCargo ? Interaction.TakeCargoTime : Unscrewing ? Configs.Tuning.Items.Crafted.UnscrewTime : Interaction.HackHoldTime;
+        internal float HackHoldTime => TakesCargo ? Interaction.TakeCargoTime : Unscrewing ? Configs.Tuning.Items.Crafted.UnscrewTime : Interaction.HackHoldTime;
         /// <summary>The robot under the crosshair is a worker with something in its bed: E takes it (no hack).</summary>
         public bool TakesCargo => HackTarget is Enemies.RobotController { GivesCargo: true };
         /// <summary>Owner: E at <see cref="HackTarget"/> (a robot or a device) takes it apart with the upgraded screwdriver (not a hack).</summary>
-        public bool Unscrewing { get; private set; }
+        public bool Unscrewing { get; internal set; }
         public float HackReach => Interaction.HackReach;
         public float Height => Crouching ? CrouchHeight : StandHeight;
         public bool IsSprinting => Motor != null && Motor.IsSprinting;
@@ -183,8 +191,8 @@ namespace Stealth.Player
         public void ApplyGas(byte share) => GasShare = share / 255f;
 
         /// <summary>Server: cheats of the F4 panel — nothing hurts this player / robots do not perceive them.</summary>
-        public bool Invulnerable { get; private set; }
-        public bool Invisible { get; private set; }
+        public bool Invulnerable { get; internal set; }
+        public bool Invisible { get; internal set; }
 
         /// <summary>Ghost mode (a cheat, this player's own): flying through walls (<see cref="PlayerMotor.SetGhost"/>); the gas outside does nothing to a ghost.</summary>
         public bool Ghost => Motor != null && Motor.Ghost;
@@ -195,70 +203,11 @@ namespace Stealth.Player
             if (Motor != null && IsOwner) Motor.SetGhost(on);
         }
 
-        public void RequestCheat(Cheat cheat, bool on) => RequestCheat(cheat, on ? 1 : 0);
-
-        /// <summary>Owner: a cheat from the F4 panel with its argument (<see cref="CheatArgs"/>).</summary>
-        public void RequestCheat(Cheat cheat, int arg)
-        {
-            if (!BuildVariants.HasCheats) return; // (a release player has no cheats)
-            // the owner runs its own gas and footsteps: it keeps the flags too (the server's copy is what robots use)
-            if (cheat == Cheat.Invulnerable) Invulnerable = arg != 0;
-            if (cheat == Cheat.Invisible) Invisible = arg != 0;
-            Link.SendCheat(cheat, arg);
-        }
-
-        public void CheatServer(Cheat cheat, bool on) => CheatServer(cheat, on ? 1 : 0);
-
-        /// <summary>Server: a player asks for a cheat — carried out only if this (the server's) player is a development build.</summary>
-        public void OnCheatRequest(Cheat cheat, int arg)
-        {
-            if (BuildVariants.HasCheats) CheatServer(cheat, arg);
-        }
-
-        public void CheatServer(Cheat cheat, int arg)
-        {
-            var gm = GameManager.Instance;
-            bool on = arg != 0;
-            switch (cheat)
-            {
-                case Cheat.Invulnerable:
-                    Invulnerable = on;
-                    if (on) RestoreServer();
-                    break;
-                case Cheat.Invisible: Invisible = on; break;
-                case Cheat.KillRobots: gm?.KillAllRobotsServer(); break;
-                case Cheat.FillQuota: gm?.FillQuotaServer(); break;
-                case Cheat.SpawnItem:
-                {
-                    var (shape, color) = CheatArgs.ItemOf(arg);
-                    gm?.Cheats.CheatItemServer(this, shape, color);
-                    break;
-                }
-                case Cheat.SetUpgrade:
-                {
-                    var (upgrade, level) = CheatArgs.UpgradeOf(arg);
-                    gm?.Cheats.CheatUpgradeServer(upgrade, level);
-                    break;
-                }
-                case Cheat.SetCamp:
-                {
-                    var (building, level) = CheatArgs.CampOf(arg);
-                    gm?.CampSite.CheatCampServer(building, level);
-                    break;
-                }
-                case Cheat.ResetCamp: gm?.CampSite.ResetCampServer(); break;
-                case Cheat.Showroom: gm?.Showroom.ShowroomServer(); break;
-                case Cheat.Zoo: gm?.Zoo.ZooServer(); break;
-                default:
-                    if (cheat >= Cheat.StartHouse) gm?.StartHouseServer((Stealth.Level.HouseKind)(cheat - Cheat.StartHouse));
-                    break;
-            }
-        }
         /// <summary>Lying with no HP: only a teammate can lift you (lying with HP left you get up yourself).</summary>
         public bool KnockedOut => Downed && Hp == 0;
         /// <summary>Owner: lying with HP left long enough to get up (Space).</summary>
         public bool CanGetUp => Downed && Hp > 0 && Time.time >= m_DownedSince + m_HealthSettings.GetUpDelay;
-        float m_DownedSince;
+        internal float m_DownedSince;
         public float GroundSpeed => ServerSpeed;
         public Vector3 GroundVelocity => ServerVelocity;
         public bool Carries(int color) => m_Inventory != null && m_Inventory.Backpack.Carries(color);
@@ -293,7 +242,7 @@ namespace Stealth.Player
         void OnLanded(float impactSpeed)
         {
             float radius = FootstepNoise.LandingRadius(impactSpeed);
-            if (IsOwner && IsSpawned && radius > 0f) EmitNoise(radius);
+            if (IsOwner && IsSpawned && radius > 0f) Noise.EmitNoise(radius);
             Loadout.HardLanding(impactSpeed);
         }
 
@@ -486,7 +435,7 @@ namespace Stealth.Player
             BodyView.SyncLookPitch();
 
             UnityEngine.Profiling.Profiler.BeginSample("PC.NoiseGas");
-            UpdateNoise();
+            Noise.UpdateNoise();
             UpdateGas();
             UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("PC.Hand");
@@ -528,12 +477,6 @@ namespace Stealth.Player
         /// <summary>How fast a body slides into a hatch's middle, metres a second.</summary>
         const float HatchGlideSpeed = 2.5f;
 
-        void UpdateNoise()
-        {
-            float radius = m_Footsteps.Tick(Motor.HorizontalSpeed, Motor.Grounded && !Downed, Crouching, IsSprinting, Time.deltaTime);
-            if (radius > 0f) EmitNoise(radius);
-        }
-
         void UpdateGas()
         {
             var layout = ActiveLevel.Layout;
@@ -544,68 +487,11 @@ namespace Stealth.Player
             outside |= Hazards.At(HazardKind.Gas, transform.position, Session.ServerTime);
             var effect = Gas.Tick(outside, Time.deltaTime);
             GasShare = Gas.Share;
-            if (effect == GasExposure.Effect.Laugh) EmitNoise(Gas.Settings.LaughNoise);
+            if (effect == GasExposure.Effect.Laugh) Noise.EmitNoise(Gas.Settings.LaughNoise);
             else if (effect == GasExposure.Effect.Knockout)
             {
                 Link.SendGasKnockout();
             }
-        }
-
-        /// <summary>Revive: hold E next to a downed teammate (looking at them).</summary>
-        void UpdateRevive(bool holdE)
-        {
-            ReviveTarget = null;
-            foreach (var p in All)
-            {
-                if (p == this || !p.CanBeFreed) continue;
-                var at = p.transform.position;
-                if (View is { } view && !view.At(at, at + Vector3.up * 0.5f, 0.7f)) continue; // looking at them
-                if ((at - transform.position).magnitude <= Interaction.ReviveDistance) { ReviveTarget = p; break; }
-            }
-            if (ReviveTarget != null && holdE)
-            {
-                ReviveProgress += Loadout.WorkDt;
-                if (ReviveProgress >= Captivity.FreeTimeOf(ReviveTarget))
-                {
-                    Link.SendRevive(ReviveTarget);
-                    ReviveProgress = 0;
-                }
-            }
-            else ReviveProgress = 0;
-        }
-
-        /// <summary>
-        /// Hack: hold E next to a device, or behind a robot that is not chasing you. Walking away keeps the progress on that
-        /// machine: coming back goes on from there.
-        /// </summary>
-        void UpdateHack(bool holdE)
-        {
-            UnityEngine.Profiling.Profiler.BeginSample("PC.I.HackTarget");
-            HackTarget = ReviveTarget == null ? Terminals.FindHackTarget() : null;
-            UnityEngine.Profiling.Profiler.EndSample();
-            // the upgraded screwdriver (once per house): a robot or a device is taken apart instead of hacked — off for good,
-            // no hack slot, its innards fall out (a hack is the keyboard's: two slots, three with the upgraded one)
-            Unscrewing = HackTarget != null && !TakesCargo && CraftedGear.CanUnscrew(m_Inventory);
-            // (a hack needs the keyboard in the hand; taking a device apart needs only the screwdriver)
-            if (HackTarget != null && !HackNeedsKeyboard && holdE && m_HackHeld.Hold(HackTarget, Loadout.WorkDt, HackHoldTime))
-            {
-                if (Unscrewing) Link.SendGear(GearAction.Unscrew, HackTarget, HackTarget.Position);
-                else Link.SendHack(HackTarget);
-            }
-            HackProgress = m_HackHeld.Of(HackTarget);
-        }
-
-        /// <summary>A locked door: hold E next to it to hack the lock (when nothing more urgent is in reach).</summary>
-        void UpdateDoorHack(bool holdE)
-        {
-            UnityEngine.Profiling.Profiler.BeginSample("PC.I.DoorTarget");
-            DoorTarget = ReviveTarget == null && HackTarget == null ? AutoDoor.LockedNear(transform.position, AutoDoor.HackReach, View) ?? UseActions.StorageDoorAtTerminal() : null;
-            UnityEngine.Profiling.Profiler.EndSample();
-            if (DoorTarget != null && holdE && m_DoorHeld.Hold(DoorTarget, Loadout.WorkDt, Interaction.DoorHackTime))
-            {
-                Link.SendUse(UseKind.DoorLock, DoorTarget.Index);
-            }
-            DoorProgress = m_DoorHeld.Of(DoorTarget);
         }
 
         void UpdateInteractions()
@@ -621,9 +507,9 @@ namespace Stealth.Player
             bool holdE = Controls.Held(GameAction.Interact) || DevFlags.AutoInteract;
             if (UsingTerminal != null) { Terminals.UpdateTerminal(holdE); return; }
 
-            UpdateRevive(holdE);
-            UpdateHack(holdE);
-            UpdateDoorHack(holdE);
+            Holds.UpdateRevive(holdE);
+            Holds.UpdateHack(holdE);
+            Holds.UpdateDoorHack(holdE);
 
             UnityEngine.Profiling.Profiler.BeginSample("PC.I.Safe"); SafeCracking.UpdateSafe(); UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("PC.I.Console"); VaultPanels.UpdateConsole(); UnityEngine.Profiling.Profiler.EndSample();
@@ -658,7 +544,7 @@ namespace Stealth.Player
         void LateUpdate()
         {
             Callouts.ShowCalling();
-            if (!IsOwner) { HoldRemoteSeat(); return; }
+            if (!IsOwner) { CarriedView.HoldRemoteSeat(); return; }
             if (Camera == null) return;
             if (!ReferenceEquals(UsingTerminal, null) && UsingTerminal == null) Terminals.StopTerminal(); // the house went away
             bool choosing = Choosing, carried = false;
@@ -669,8 +555,8 @@ namespace Stealth.Player
                 if (Loadout.ChoosingView) { Loadout.ChoosingView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
                 Terminals.UpdateWatching();
                 carried = Watching == null && Captive == CaptiveKind.Carried && Captor != null;
-                if (carried) ShowCarriedView();
-                else if (m_CarriedView) { m_CarriedView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
+                if (carried) CarriedView.ShowCarriedView();
+                else CarriedView.LeaveCarriedView();
             }
             // through a teammate's eyes the body lying on the floor is seen like anyone's (dragged away, from behind it, too);
             // on the start screen the figure stands on its spot
@@ -678,101 +564,13 @@ namespace Stealth.Player
             if (Watching == null) PublishView(); // (watching, the camera is someone else's: the last own view stays)
         }
 
-        bool m_CarriedView;
-        static readonly RaycastHit[] s_CarryHits = new RaycastHit[8];
-
-        /// <summary>
-        /// Owner, dragged away by a robot: the view from behind and over the body and the robot that drags it (from the
-        /// head it looked out of the body's inside), kept off the walls.
-        /// </summary>
-        void ShowCarriedView()
-        {
-            var robot = Captor;
-            m_CarriedView = true;
-            var pivot = (robot.transform.position + transform.position) * 0.5f + Vector3.up * 0.9f;
-            var back = Vector3.ProjectOnPlane(-robot.transform.forward, Vector3.up).normalized;
-            var want = pivot + back * 2.8f + Vector3.up * 1.4f;
-            var dir = want - pivot;
-            float dist = dir.magnitude;
-            dir /= Mathf.Max(dist, 1e-4f);
-            int n = Physics.RaycastNonAlloc(pivot, dir, s_CarryHits, dist, Enemies.Perception.SightMask, QueryTriggerInteraction.Ignore);
-            float free = dist;
-            for (int i = 0; i < n; i++)
-            {
-                var h = s_CarryHits[i];
-                if (h.collider.transform.IsChildOf(transform) || h.collider.transform.IsChildOf(robot.transform)) continue;
-                free = Mathf.Min(free, Mathf.Max(0.3f, h.distance - 0.2f));
-            }
-            var at = pivot + dir * free;
-            Camera.transform.SetPositionAndRotation(at, Quaternion.LookRotation(pivot - at, Vector3.up));
-        }
-
-        /// <summary>
-        /// Someone else in a seat of the car on its drive (moved by the clock here, Level.DrivePath): on their seat here, facing
-        /// the road — their own peer's position comes late over the network and would trail behind the car.
-        /// </summary>
-        void HoldRemoteSeat()
-        {
-            var car = Vehicles.Car.Active;
-            if (SeatIndex < 0 || car == null || !car.Scripted || SeatIndex >= car.Seats.Length || car.Seats[SeatIndex] == null) return;
-            transform.SetPositionAndRotation(car.Seats[SeatIndex].position - Vector3.up * SeatDrop, car.transform.rotation);
-            // …and the body on its seat again now that the player is: it was put there in Update, off where the network's
-            // transform had the player (behind the car) or the frame before — a frame's drive off the seat; while the next
-            // house is built under the drive the frames are long, and the teammate shook about the car by metres
-            BodyView.FollowRig();
-        }
-
         // ------------------------------------------------------------------ server
 
-        public void HitServer(Vector3 source, DownCause cause = DownCause.Servant)
-        {
-            if (!IsServer || Invulnerable) return;
-            bool wasDown = Downed;
-            if (!Health.TryHit(Time.time)) return;
-            DownedBy = cause;
-            HeldSince = Time.time;
-            PublishHealth();
-            if (Downed && !wasDown) GameManager.Instance?.Stats.NoteServer(this, StatKind.Downs);
-            var away = transform.position - source;
-            away.y = 0;
-            away = away.sqrMagnitude > 0.01f ? away.normalized : -transform.forward;
-            Link.SendHitFeedback(away);
-        }
-
-        public void ReviveServer() => Captivity.FreeServer();
-
-        /// <summary>
-        /// Server: the invulnerability cheat brings the player back at once — on their feet with full health (a gold heart
-        /// kept), out of a robot's arms, a place, a net or a stun; a robot carrying them lets go (it sees them free).
-        /// </summary>
-        public void RestoreServer()
-        {
-            int had = Health.Hp;
-            Health = HealthState.Full(Time.time, m_HealthSettings);
-            if (had > HealthState.MaxHp) Health.Heal(had);
-            Captivity.ClearCaptivityServer();
-            Ailments.ClearAilmentsServer();
-            PublishHealth();
-        }
+        /// <summary>Server: one hit coming from <paramref name="source"/> (<see cref="IIntruder"/>; <see cref="PlayerVitals.HitServer"/>).</summary>
+        public void HitServer(Vector3 source, DownCause cause = DownCause.Servant) => Vitals.HitServer(source, cause);
 
         /// <summary>Lying with nobody holding them (a carrier may lift them).</summary>
         public bool CanBeCarried => IsSpawned && KnockedOut && Captive == CaptiveKind.None && !InHatch;
-
-        public void ResetForLevelServer()
-        {
-            Health = HealthState.Full(Time.time, m_HealthSettings);
-            Captivity.ClearCaptivityServer();
-            Ailments.ClearAilmentsServer();
-            InHatch = false;
-            PublishHealth();
-        }
-
-        internal void PublishHealth()
-        {
-            if (Health.Downed && !Downed) m_DownedSince = Time.time;
-            Hp = Health.Hp;
-            Downed = Health.Downed;
-        }
 
         /// <summary>Server: the seed of the last house this player's peer has built (the car's arrival waits for every peer).</summary>
         public int BuiltSeed { get; private set; }
@@ -782,12 +580,6 @@ namespace Stealth.Player
 
         /// <summary>Server: a peer has built a house.</summary>
         public void OnBuiltReport(int seed) => BuiltSeed = seed;
-
-        /// <summary>Server: the owner wants to get up (lying with HP left).</summary>
-        public void OnGetUpRequest()
-        {
-            if (Health.GetUp(Time.time)) PublishHealth();
-        }
 
         // ------------------------------------------------------------------ messages (delivered by the network twin)
 
@@ -801,80 +593,6 @@ namespace Stealth.Player
             Motor.AddImpulse(awayFromSource * 6f + Vector3.up * 2.5f);
             Motor.AddTrauma(0.7f);
             LocalHit?.Invoke(awayFromSource);
-        }
-
-        /// <summary>Last noise this player made (owner side, for the HUD meter).</summary>
-        /// <summary>This player's own voice was sent with this noise radius: the HUD's speaker shows it like a step (the server makes the robots' noise, VoiceHub).</summary>
-        public void HearOwnVoice(float radius)
-        {
-            if (radius <= 0f) return;
-            if (Time.time - LastNoiseTime > 0.3f || radius >= LastNoiseRadius) LastNoiseRadius = radius;
-            LastNoiseTime = Time.time;
-        }
-
-        public float LastNoiseRadius { get; private set; }
-        public float LastNoiseTime { get; private set; } = -10f;
-
-        internal void EmitNoise(float radius)
-        {
-            LastNoiseRadius = radius;
-            LastNoiseTime = Time.time;
-            Link.SendNoise(transform.position, radius);
-        }
-
-        /// <summary>Server: the owner made a noise.</summary>
-        public void OnNoiseRequest(Vector3 position, float radius)
-        {
-            if (Downed || Invisible) return; // the invisibility cheat: robots ignore this player completely
-            NoiseSystem.EmitServer(position, Mathf.Min(radius, 20f), ClientId);
-            if (radius >= 6f) GameManager.Instance?.Stats.NoteServer(this, StatKind.Noise); // (a loud one: a run, a landing, not every step)
-        }
-
-        /// <summary>Server: out at once, whatever the health (a sedative).</summary>
-        public void KnockOutServer(DownCause cause)
-        {
-            if (!IsServer || Downed || Invulnerable) return;
-            Health.Knockout(Time.time);
-            DownedBy = cause;
-            HeldSince = Time.time;
-            PublishHealth();
-            GameManager.Instance?.Stats.NoteServer(this, StatKind.Downs);
-        }
-
-        /// <summary>Server: the owner passed out from the gas.</summary>
-        public void OnGasKnockoutRequest()
-        {
-            if (Downed || Invulnerable) return;
-            Health.Knockout(Time.time);
-            DownedBy = DownCause.Self;
-            HeldSince = Time.time;
-            PublishHealth();
-        }
-
-        /// <summary>Server: the owner finished holding E over a downed teammate.</summary>
-        public void OnReviveRequest(PlayerController other)
-        {
-            if (Downed || other == null || !other.CanBeFreed) return; // (not off a robot's back: stop the robot first)
-            if ((other.transform.position - transform.position).magnitude > Interaction.ReviveDistance + 1f) return;
-            other.Captivity.FreeServer();
-            GameManager.Instance?.Stats.NoteServer(this, StatKind.Revives);
-        }
-
-        /// <summary>Server: the owner finished holding E at a robot / device.</summary>
-        public void OnHackRequest(IHackable target)
-        {
-            if (Downed || target == null || !target.CanBeHackedFrom(transform.position, HackReach + 0.5f) || !target.ReachableFrom(Hands)) return;
-            // a worker with something in its bed: the thing is simply taken (no hack, no keyboard); it drives on
-            if (target is Enemies.RobotController { GivesCargo: true } worker) { worker.TakeCargoServer(this); return; }
-            // every robot and sensor needs the keyboard in the hand (terminals hack for anyone); without it, a robot that
-            // carries something is only searched: it drops it
-            if (target is Enemies.Detector && !CanHackByHand)
-            {
-                if (target is Enemies.RobotController robot && robot.Cargo >= 0) robot.SearchServer();
-                return;
-            }
-            if (target is Enemies.Detector d && GameManager.Instance != null) { GameManager.Instance.Hacks.TeamHackServer(d); GameManager.Instance.Stats.NoteHackServer(this); }
-            else target.HackServer(Interaction.HackDuration);
         }
 
         /// <summary>Server-owned: caught in a net — no walking until torn out of it.</summary>
@@ -945,34 +663,6 @@ namespace Stealth.Player
 
         /// <summary>The person's size (the rigged body's scale; 1 without one): how far its limbs reach on a ladder.</summary>
         public float BodySize => BodyView.Rig != null ? BodyView.Rig.transform.lossyScale.y : 1f;
-
-        /// <summary>
-        /// The robot / device the player aims at: the crosshair ray hits its body, or it is within a few degrees of the
-        /// view and in plain sight (small devices are hard to hit exactly).
-        /// </summary>
-        public static Detector MarkTarget(Vector3 eye, Vector3 forward, float range, Detector except = null)
-        {
-            if (Physics.Raycast(eye, forward, out var direct, range, Perception.SightMask, QueryTriggerInteraction.Ignore))
-            {
-                var hit = direct.collider.GetComponentInParent<Detector>();
-                if (hit != null && !hit.IsHacked && hit != except) return hit;
-            }
-            Detector best = null;
-            float bestAngle = 5f;
-            foreach (var d in Detector.All)
-            {
-                var to = d.Position - eye;
-                float dist = to.magnitude;
-                if (dist > range || dist < 0.01f || d.IsHacked || d == except) continue;
-                float angle = Vector3.Angle(forward, to);
-                if (angle >= bestAngle) continue;
-                if (Physics.Raycast(eye, to / dist, out var block, dist - 0.6f, Perception.SightMask, QueryTriggerInteraction.Ignore)
-                    && block.collider.GetComponentInParent<Detector>() != d) continue;
-                best = d;
-                bestAngle = angle;
-            }
-            return best;
-        }
 
         /// <summary>Owner: the stand whose sheet is open (null: none). The cursor is free, the player stands.</summary>
         public CampStand AtCamp { get; internal set; }
@@ -1126,42 +816,6 @@ namespace Stealth.Player
         /// <summary>Owner: the tablet is raised to the eyes (the hand key toggles it while the tablet is held).</summary>
         public bool TabletOpen { get; internal set; }
 
-        /// <summary>The bounds a held model is fitted by: its catalogue size (a model lies along X, centred, on the floor).</summary>
-        public static Bounds ModelBounds(int shape)
-        {
-            var size = Items.ItemCatalog.ModelSize(shape);
-            return new Bounds(new Vector3(0f, size.y / 2f, 0f), size);
-        }
-
-        /// <summary>
-        /// How a thing of <paramref name="shape"/> (its mesh or model within <paramref name="b"/>) sits in the fist, in the
-        /// hand's anchor (+Z ahead, the grip at the origin): a long thing points ahead along +Z with its held end in the fist
-        /// (turned about that way), a compact one rests on the closed fingers (<see cref="Items.ItemCatalog.HeldPoseOf"/>).
-        /// The first-person hand and another player's rigged hand (HumanRig.PlaceHeld) hold it the same way.
-        /// </summary>
-        public static void HeldLocal(int shape, Bounds b, out Vector3 position, out Quaternion rotation, out float scale)
-        {
-            var pose = Items.ItemCatalog.HeldPoseOf(shape);
-            float longest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-            scale = longest > 1e-3f ? pose.Length / longest : 1f;
-            if (pose.Compact)
-            {
-                // on the fingers: rolled (stood up), turned, then tilted (−: its far edge up, towards the eyes)
-                rotation = Quaternion.Euler(pose.Pitch, 0f, 0f) * Quaternion.Euler(0f, pose.Yaw, 0f) * Quaternion.Euler(0f, 0f, pose.Roll);
-                var e = b.extents * scale; // its half height as it now stands, resting on the fist
-                float halfUp = Mathf.Abs((rotation * Vector3.right).y) * e.x + Mathf.Abs((rotation * Vector3.up).y) * e.y + Mathf.Abs((rotation * Vector3.forward).y) * e.z;
-                position = new Vector3(0f, PlayerHand.FistTop + halfUp, 0f) - rotation * (b.center * scale);
-            }
-            else
-            {
-                // model X (its length) onto +Z: yaw −90 when +X is ahead, +90 when −X is; rolled about it, tipped up by the pitch
-                rotation = Quaternion.Euler(-pose.Pitch, 0f, 0f) * Quaternion.Euler(0f, 0f, pose.Roll)
-                           * Quaternion.Euler(0f, pose.Forward > 0f ? -90f : 90f, 0f);
-                var grip = new Vector3(b.center.x - pose.Forward * b.size.x * (0.5f - pose.Grip), b.center.y, b.center.z); // model space
-                position = -(rotation * (grip * scale));
-            }
-        }
-
         /// <summary>
         /// Owner: whether this player already stands where the current location put them (the sewer's spawn, the house's
         /// hatch, or the server's spot after a reconnect). Until then the screen stays black (<see cref="UI.LoadingRules"/>).
@@ -1273,9 +927,9 @@ namespace Stealth.Player
         public int StoragePart { get; internal set; } = -1;
 
         /// <summary>Locked door in reach (hold E to hack), or null.</summary>
-        public AutoDoor DoorTarget { get; private set; }
+        public AutoDoor DoorTarget { get; internal set; }
 
-        public float DoorProgress { get; private set; }
+        public float DoorProgress { get; internal set; }
 
         public float DoorShare => DoorProgress / Interaction.DoorHackTime;
 

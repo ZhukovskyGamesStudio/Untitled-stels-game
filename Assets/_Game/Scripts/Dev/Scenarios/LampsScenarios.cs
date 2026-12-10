@@ -39,8 +39,8 @@ namespace Stealth.Game
         /// </summary>
         internal IEnumerator LampsScenario()
         {
-            Me.RequestCheat(Cheat.KillRobots, true);
-            Me.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.KillRobots, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
             Log($"lamps: shadow budget {(DevFlags.ShadowBudget > 0f ? DevFlags.ShadowBudget : LightBudget.Budget)}");
             yield return new WaitForSeconds(9f); // (the entry banner, the pictures taken at load)
             var l = ActiveLevel.Layout;

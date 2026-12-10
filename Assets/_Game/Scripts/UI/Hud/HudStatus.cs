@@ -69,9 +69,9 @@ namespace Stealth.UI
             bool visible = !me.Downed;
             Ui.Show(m_Hud.Speaker, visible);
             if (!visible) return;
-            float age = now - me.LastNoiseTime;
+            float age = now - me.Noise.LastNoiseTime;
             bool fresh = age <= 0.9f;
-            int level = fresh ? UiMath.NoiseBars(me.LastNoiseRadius) : 0;
+            int level = fresh ? UiMath.NoiseBars(me.Noise.LastNoiseRadius) : 0;
             if (m_Hud.Speaker.sprite != m_Hud.SpeakerSprites[level]) m_Hud.Speaker.sprite = m_Hud.SpeakerSprites[level];
             var color = NoiseColors[level];
             if (level > 0) color = Color.Lerp(UiPalette.PaperShade, color, Mathf.Lerp(0.5f, 1f, Mathf.Clamp01(1f - age / 0.9f))); // fading on paper: towards the pale fill, not see-through

@@ -46,8 +46,8 @@ namespace Stealth.Game
             QualitySettings.vSyncCount = 0;
             DevFlags.SkipGracePeriod = true;
             DevFlags.Peaceful = true;
-            Me.RequestCheat(Cheat.Invulnerable, true);
-            Me.RequestCheat(Cheat.Invisible, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.Invisible, true);
             Log($"props: {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, {SystemInfo.renderingThreadingMode}, development {Debug.isDebugBuild}");
             yield return new WaitForSeconds(10f);
             var l = ActiveLevel.Layout;

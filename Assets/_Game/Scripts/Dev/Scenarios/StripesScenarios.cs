@@ -67,8 +67,8 @@ namespace Stealth.Game
                 Log("stripes: no lockers in this house");
             }
             if (lockers == null) { Log("stripes: FAIL — no lockers"); yield break; }
-            Me.RequestCheat(Cheat.KillRobots, true);
-            Me.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.KillRobots, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
             var l = ActiveLevel.Layout;
             var t = lockers.transform;
             var room = l.RoomAt(t.position + Vector3.up * 0.3f);

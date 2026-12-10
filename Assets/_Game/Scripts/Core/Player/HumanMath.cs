@@ -205,7 +205,7 @@ namespace Stealth.Player
 
         /// <summary>
         /// The fist grips by the knuckles, at the height of the hand. A cupped palm carries its thing over its middle: the
-        /// place of the thing is counted from the top of a fist (PlayerController.HeldLocal), and the skin of an open palm
+        /// place of the thing is counted from the top of a fist (PlayerHand.HeldLocal), and the skin of an open palm
         /// lies that much lower.
         /// </summary>
         public const float GripAlong = 0.9f, GripOverPalm = 0f, CupAlong = 0.62f, CupOverPalm = -0.022f;

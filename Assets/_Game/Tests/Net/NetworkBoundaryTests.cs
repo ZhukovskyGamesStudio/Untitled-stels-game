@@ -105,10 +105,10 @@ namespace Stealth.Tests
             mate.Bind(new FakePlayerLink(), 2, isOwner: false, isServer: true);
             Assert.AreSame(mate, PlayerController.Find(2));
 
-            mate.OnGasKnockoutRequest();
+            mate.Vitals.OnGasKnockoutRequest();
             Assert.IsTrue(mate.Downed);
             Assert.IsTrue(((IIntruder)mate).IsDown);
-            me.OnReviveRequest(mate);
+            me.Holds.OnReviveRequest(mate);
             Assert.IsFalse(mate.Downed);
             Assert.AreEqual(1, mate.Hp);
         }
@@ -142,10 +142,10 @@ namespace Stealth.Tests
             var plate = m_Plate.GetComponent<Detector>();
             me.Bind(new FakePlayerLink(), 1, false, true);
             plate.Spawned(new FakeDetectorLink(), 9, isServer: true);
-            me.OnHackRequest(plate);
+            me.Holds.OnHackRequest(plate);
             Assert.IsFalse(plate.IsHacked, "a sensor is hacked by hand only with the keyboard in it");
             Assert.IsTrue(m_Player.GetComponent<PlayerInventory>().GiveToHandServer(ItemCatalog.Keyboard, 0));
-            me.OnHackRequest(plate);
+            me.Holds.OnHackRequest(plate);
             Assert.IsTrue(plate.IsHacked);
             Assert.AreEqual(SecurityPalette.Off, plate.Status.Current, "a plate senses with neither eyes nor ears: nothing glows on it");
         }

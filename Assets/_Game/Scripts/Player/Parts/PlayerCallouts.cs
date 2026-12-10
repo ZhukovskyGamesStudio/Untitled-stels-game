@@ -78,7 +78,7 @@ namespace Stealth.Player
             var view = (position: eye, forward: forward);
             if (mark)
             {
-                var target = PlayerController.MarkTarget(view.position, view.forward, Team.MarkRange, m_Player.UsingTerminal != null ? m_Player.TerminalView : null);
+                var target = PlayerCallouts.MarkTarget(view.position, view.forward, Team.MarkRange, m_Player.UsingTerminal != null ? m_Player.TerminalView : null);
                 if (target != null)
                 {
                     m_Player.Link.SendMark(target);
@@ -116,6 +116,34 @@ namespace Stealth.Player
         {
             m_Player.InHatch = true;
             m_Player.HatchIndex = hatch;
+        }
+
+        /// <summary>
+        /// The robot / device the player aims at: the crosshair ray hits its body, or it is within a few degrees of the
+        /// view and in plain sight (small devices are hard to hit exactly).
+        /// </summary>
+        public static Detector MarkTarget(Vector3 eye, Vector3 forward, float range, Detector except = null)
+        {
+            if (Physics.Raycast(eye, forward, out var direct, range, Perception.SightMask, QueryTriggerInteraction.Ignore))
+            {
+                var hit = direct.collider.GetComponentInParent<Detector>();
+                if (hit != null && !hit.IsHacked && hit != except) return hit;
+            }
+            Detector best = null;
+            float bestAngle = 5f;
+            foreach (var d in Detector.All)
+            {
+                var to = d.Position - eye;
+                float dist = to.magnitude;
+                if (dist > range || dist < 0.01f || d.IsHacked || d == except) continue;
+                float angle = Vector3.Angle(forward, to);
+                if (angle >= bestAngle) continue;
+                if (Physics.Raycast(eye, to / dist, out var block, dist - 0.6f, Perception.SightMask, QueryTriggerInteraction.Ignore)
+                    && block.collider.GetComponentInParent<Detector>() != d) continue;
+                best = d;
+                bestAngle = angle;
+            }
+            return best;
         }
     }
 }

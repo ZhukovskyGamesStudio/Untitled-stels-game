@@ -42,8 +42,8 @@ namespace Stealth.Game
         {
             DevFlags.SkipGracePeriod = true;
             DevFlags.Peaceful = true;
-            Me.RequestCheat(Cheat.Invulnerable, true);
-            Me.RequestCheat(Cheat.Invisible, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.Invisible, true);
             yield return new WaitForSeconds(10f); // (the entry banner gone, the house's pictures taken)
             var l = ActiveLevel.Layout;
             int count = int.TryParse(Arg("-rooms"), out int n) ? n : 10;

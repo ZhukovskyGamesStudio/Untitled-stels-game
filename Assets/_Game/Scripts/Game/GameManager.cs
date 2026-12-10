@@ -465,7 +465,7 @@ namespace Stealth.Game
             m_Reinforcements = 0;
             // Linus rides in the car's trunk: arriving, he is there once the car stops; the first house's car is parked already
             UpgradeBench.MuleInKennel = arriving;
-            foreach (var p in PlayerController.All) p.ResetForLevelServer(); // (the team arrives down in the basement)
+            foreach (var p in PlayerController.All) p.Vitals.ResetForLevelServer(); // (the team arrives down in the basement)
             // arriving: the car drives on until every peer has built the house too (UpdateArrivalServer)
             if (arriving) { Arrivals.AwaitingPeers = true; Arrivals.ArrivalLayout = layout; Arrivals.ArrivalBuiltAt = Session.ServerTime; }
             else Arrivals.SpawnBasementCarServer(layout);
@@ -722,7 +722,7 @@ namespace Stealth.Game
                 // left lying in the house: back with the team, but whatever they carried stayed there
                 if (p.KnockedOut) p.GetComponent<PlayerInventory>()?.ClearServer();
                 p.Callouts.LeaveHatchServer();
-                p.ResetForLevelServer();
+                p.Vitals.ResetForLevelServer();
             }
             SewerScene.SyncLocation();
             Sewer.SpawnCarServer();
