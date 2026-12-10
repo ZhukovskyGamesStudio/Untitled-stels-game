@@ -276,6 +276,10 @@ namespace Stealth.Level
             /// out from a wall (<see cref="StockRowShapes"/>, biggest first).
             /// </summary>
             public const int Dispenser = 0, PharmacyBack = 1, StockRows = 4;
+            // the intensive care (IcuLayoutOf), a bed at a time: the single room's bed with its kit; an open bay's bed in its
+            // curtain with a ventilator, or with a night table; a glass cubicle; the counter with its sink, the nurse's
+            // workstation, a linen cupboard
+            public const int IcuBay = 0, IcuBayVent = 1, IcuBayPlain = 2, IcuCubicle = 3, IcuCounter = 7, IcuDesk = 8, IcuCupboards = 9;
             /// <summary>The first of the signature pieces (<see cref="Signature"/>; after every themed room's own runs).</summary>
             public const int Signature = 10;
         }
@@ -375,6 +379,35 @@ namespace Stealth.Level
                     Anchor(room, Option.PharmacyBack, 3, false, 0.8f);
                     if (dispenser) Anchor(room, Option.Dispenser, 1, false, 0.8f);
                 }
+                return;
+            }
+            if (room.Type == RoomType.IntensiveCare)
+            {
+                // what the intensive care is (IcuLayoutOf). The single room: its bed with its kit (against a wall, or free in
+                // the room), then the counter with its sink. The bays: a bed for every 12 m² (2–4), each a bay of its own
+                // along the walls (a glass cubicle, or a curtained bed), the linen cupboards; the nurse station in the middle
+                m_Icu = IcuLayoutOf(m_L.Seed, room);
+                m_IcuStation = false;
+                if (m_Icu == IcuLayout.Single)
+                {
+                    if (!Anchor(room, Option.IcuBay, 1, true, 0.8f)) return;
+                    Anchor(room, Option.IcuCounter, 1, false, 0.7f);
+                    Anchor(room, Option.IcuDesk, 1, false, 0.7f);
+                    return;
+                }
+                int want = Mathf.Clamp(Mathf.FloorToInt(room.Area / IcuAreaPerBed), 2, 4), beds = 0;
+                for (int i = 0; i < want; i++)
+                {
+                    int bay = m_Icu == IcuLayout.Cubicles ? Option.IcuCubicle : i % 2 == 0 ? Option.IcuBayVent : Option.IcuBayPlain;
+                    if (Anchor(room, bay, 1, false, 0.8f) || (bay != Option.IcuBayPlain && Anchor(room, Option.IcuBayPlain, 1, false, 0.8f))) beds++;
+                }
+                if (beds == 0 && !Anchor(room, Option.IcuBay, 1, true, 0.8f)) return;
+                // the nurse station in the middle, among the beds; none fits there — her workstation against a wall
+                m_IcuStation = true;
+                int station = IslandsAt(room, 1);
+                m_IcuStation = false;
+                if (station == 0) Anchor(room, Option.IcuDesk, 1, false, 0.8f);
+                for (int i = 0; i < 2; i++) Anchor(room, Option.IcuCupboards, 1, false, 0.8f);
                 return;
             }
             if (room.Type == RoomType.Lab && Clinic)
@@ -550,6 +583,43 @@ namespace Stealth.Level
         // the wood shelving unit's waist-high ledge (hospital_pharmacy.py): its free strip is 0.08..0.24 m before the unit's middle
         const float WoodShelfTop = 0.925f, WoodShelfLedge = 0.16f;
 
+        /// <summary>
+        /// The intensive care's bed (hospital_icu.py): pulled this far from the wall (the nurses reach its head); a bay with
+        /// its kit this wide; the open bay's beds this far apart (a bed's metre, the ventilator and the next bed's pump pole
+        /// between them); a glass cubicle this wide.
+        /// </summary>
+        const float IcuBedOut = 0.3f, IcuBayWidth = 2.4f, IcuBayGap = 0.2f, IcuCubicleWidth = 3.2f, IcuAreaPerBed = 12f;
+
+        /// <summary>The nurse's workstation (hospital_icu_fit.py): its desktop's height and a clear spot on it for loot (u, from its middle toward the front).</summary>
+        const float AdvancedPcTop = 0.905f;
+        static readonly Vector2 AdvancedPcLoot = new(0.57f, 0.19f);
+        const float IcuCounterTop = 0.925f;
+        /// <summary>The charting cart's worksurface, for loot (hospital_icu_bedside.py).</summary>
+        const float ChartingCartTop = 1.0f;
+        /// <summary>The supply cart's middle shelf, kept clear for loot (hospital_icu_carts.py).</summary>
+        const float SupplyCartShelf = 0.96f;
+
+        /// <summary>
+        /// An intensive care bed at (u, n) of a group, head to the wall, with its kit: the headwall over it, the ceiling boom
+        /// with its monitors at its head, the pump pole on one side and the ventilator (or the dialysis machine) on the other, the over-bed table by its foot half.
+        /// </summary>
+        void IcuBedKit(Frame f, Batch b, float u, float n, bool ventilator)
+        {
+            b.Add(PropKind.IcuBed, f.P(u, n), f.Face);
+            b.Add(PropKind.BedHeadwall, f.P(u, BackOf(PropKind.BedHeadwall)), f.Face, solid: false);
+            b.Add(PropKind.IcuBoom, f.P(u + IcuBoomSide, BackOf(PropKind.IcuBoom)), f.Face, solid: false); // (its mount on the wall, the arm out over the bed's head)
+            float side = FootprintOf(PropKind.IcuBed).xMax + 0.08f;
+            b.Add(PropKind.InfusionPole, f.P(u - side - FootprintOf(PropKind.InfusionPole).xMax, n - 0.35f), f.Face + R(-20f, 20f));
+            if (ventilator) b.Add(PropKind.Ventilator, f.P(u + side + FootprintOf(PropKind.Ventilator).xMax, n - 0.45f), f.AgainstU + R(-15f, 15f)); // (its screen to the bed)
+            else b.Add(PropKind.CrrtMachine, f.P(u + side + FootprintOf(PropKind.CrrtMachine).yMax, n - 0.45f), f.AgainstU + R(-15f, 15f)); // (the dialysis machine, its pumps to the bed: a night table read as a bedroom)
+            // the over-bed table parked by the foot half on the machine's side, its long side along the bed
+            if (Chance(0.7)) b.Add(PropKind.OverbedTable, f.P(u + side + FootprintOf(PropKind.OverbedTable).yMax + 0.02f, n + 0.6f), f.AgainstU + R(-8f, 8f));
+            if (Chance(0.4)) b.Item(f.P(u + R(-0.25f, 0.25f), n + 0.25f, IcuMattressTop)); // (on the sheet, below the raised backrest)
+        }
+
+        /// <summary>Where the boom's mount is from the bed's middle, across (hospital_icu.py), and the bed's mattress top for loot.</summary>
+        const float IcuBoomSide = 0.75f, IcuMattressTop = 0.635f;
+
         /// <summary>Between the middles of two rows of lab benches: a bench's 1.5 m, a stool each side, a walk of 0.85 m between the stools.</summary>
         const float LabRowStep = 3.2f;
 
@@ -577,6 +647,9 @@ namespace Stealth.Level
             // stalls are deep (1.5 m): at the end wall of a narrow restroom they leave the whole length to walk, along
             // its side they would leave a slot
             if (room.Type == RoomType.Restroom && first == Option.Stalls) faces.Reverse();
+            // an intensive care's beds go a bay at a time: the walls furthest from its doors first, so they line up there (the
+            // first bed pushed mid-wall by a door's clear space left its walkway across the next wall's bays)
+            if (room.Type == RoomType.IntensiveCare) faces.Sort((a, c) => FromDoors(room, c.w).CompareTo(FromDoors(room, a.w)));
             float y = LevelLayout.FloorY(room.Floor);
             // the best option first (the biggest), smaller ones where doors leave too little wall
             for (int option = first; option < first + count; option++)
@@ -586,12 +659,19 @@ namespace Stealth.Level
                         var u = new Vector3(w.Dir.x, 0, w.Dir.y);
                         // (from the faces of the walls at its ends: the wall's line runs into them by half their thickness)
                         float end0 = LevelMetrics.WallThickness / 2f + 0.05f, end1 = w.Length - LevelMetrics.WallThickness / 2f - 0.05f;
-                        for (float t = end0; t < end1 - 0.1f; t += 0.25f)
+                        var ts = new List<float>();
+                        for (float t = end0; t < end1 - 0.1f; t += 0.25f) ts.Add(t);
+                        // the intensive care's one bed: from the wall's middle out (pushed into a corner from the wall's
+                        // start it read as a bed parked aside; the bay's beds line up from the corner, a bay at a time)
+                        bool middle = room.Type == RoomType.IntensiveCare && option == Option.IcuBay;
+                        if (middle) ts.Sort((a, c) => Mathf.Abs(a + IcuBayWidth / 2f - (end0 + end1) / 2f).CompareTo(Mathf.Abs(c + IcuBayWidth / 2f - (end0 + end1) / 2f)));
+                        foreach (float t in ts)
                         {
                             var face = new Vector3(w.A.x, y, w.A.y) + u * t + n * (LevelMetrics.WallThickness / 2f);
                             var batch = new Batch();
                             float width = AnchorGroup(room, batch, new Frame(face, u, n), option);
-                            if (width <= 0f || t + width > end1) break;
+                            if (width <= 0f) break;
+                            if (t + width > end1) { if (middle) continue; break; }
                             var shift = u * (width / 2f);
                             for (int i = 0; i < batch.Pieces.Count; i++) { var q = batch.Pieces[i]; q.Pos += shift; batch.Pieces[i] = q; }
                             for (int i = 0; i < batch.Items.Count; i++) batch.Items[i] += shift;
@@ -805,6 +885,39 @@ namespace Stealth.Level
                 case (RoomType.Lobby, Option.Seats): return Row(f, b, PropKind.WaitingSeats, 2, 2.5f);
                 case (RoomType.Lobby, Option.Seats + 1): return Single(PropKind.WaitingSeats, 2.5f);
                 case (RoomType.Lobby, Option.Mailboxes): { b.Add(PropKind.Mailboxes, f.P(0, BackOf(PropKind.Mailboxes)), f.Face, solid: false); return 1.25f; } // on the wall
+                // the intensive care's beds one bay at a time (as many as the walls take: a row of them needed one long clear wall,
+                // and the door and the windows broke most): the single room's bed with its kit; an open bay's bed in its curtain,
+                // with a ventilator or a dialysis machine; a glass cubicle — the bed between two partitions out from the wall
+                case (RoomType.IntensiveCare, Option.IcuBay): IcuBedKit(f, b, 0f, BackOf(PropKind.IcuBed) + IcuBedOut, true); return IcuBayWidth;
+                case (RoomType.IntensiveCare, Option.IcuBayVent or Option.IcuBayPlain):
+                {
+                    float n = BackOf(PropKind.IcuBed) + IcuBedOut;
+                    IcuBedKit(f, b, 0f, n, option == Option.IcuBayVent);
+                    b.Add(PropKind.BedCurtain, f.P(-0.05f, n + 0.05f), f.Face, solid: false);
+                    return IcuBayWidth + IcuBayGap;
+                }
+                case (RoomType.IntensiveCare, Option.IcuCubicle):
+                {
+                    float half = FootprintOf(PropKind.GlassPartition).width / 2f;
+                    foreach (float side in new[] { -1f, 1f })
+                        b.Add(PropKind.GlassPartition, f.P(side * IcuCubicleWidth / 2f, WallGap + half), f.Face + 90f);
+                    IcuBedKit(f, b, 0f, BackOf(PropKind.IcuBed) + IcuBedOut, true);
+                    return IcuCubicleWidth + FootprintOf(PropKind.GlassPartition).height + 0.05f;
+                }
+                case (RoomType.IntensiveCare, Option.IcuCounter):
+                    // (loot on the top beside the sink: hospital_icu_fit.py, its left half seen from the room)
+                    Single(PropKind.IcuWallCounter, 0f);
+                    b.Item(f.P(R(0.15f, 1.0f), BackOf(PropKind.IcuWallCounter) + 0.05f, IcuCounterTop));
+                    return FootprintOf(PropKind.IcuWallCounter).width + 0.05f;
+                // the nurse's computer on wheels parked at the wall, something on its worksurface (an office-like desk read as a
+                // generic room — user, 2026-12-10; the bays' nurse station keeps the advanced PCs)
+                case (RoomType.IntensiveCare, Option.IcuDesk):
+                {
+                    b.Add(PropKind.ChartingCart, f.P(0, BackOf(PropKind.ChartingCart)), f.Face);
+                    if (Chance(0.7)) b.Item(f.P(R(-0.15f, 0.15f), BackOf(PropKind.ChartingCart) + 0.02f, ChartingCartTop));
+                    return FootprintOf(PropKind.ChartingCart).width + 0.1f;
+                }
+                case (RoomType.IntensiveCare, Option.IcuCupboards): return Single(PropKind.LouvredCupboard, FootprintOf(PropKind.LouvredCupboard).width + 0.05f);
                 // the pharmacy: the dispensing machine whose cabinet opens with a code (SafeCodes), against a wall
                 case (RoomType.Pharmacy, Option.Dispenser): return Single(PropKind.DrugDispenser, FootprintOf(PropKind.DrugDispenser).width + 0.05f);
                 // its back wall: shelving units side by side, the counter before them facing the room (its drawers to the
@@ -947,6 +1060,21 @@ namespace Stealth.Level
             return 0f;
         }
 
+        /// <summary>How far a wall's middle is from the nearest doorway of its room (metres).</summary>
+        float FromDoors(PlanRoom room, PlanWall w)
+        {
+            var mid = new Vector3((w.A.x + w.B.x) / 2f, 0f, (w.A.y + w.B.y) / 2f);
+            float best = float.MaxValue;
+            foreach (var d in m_L.Doorways)
+            {
+                if (d.Floor != room.Floor) continue;
+                var across = d.Rotation * Vector3.forward * 0.6f + Vector3.up * 0.3f;
+                if (m_L.Plan.RoomAt(d.Position + across) != room && m_L.Plan.RoomAt(d.Position - across) != room) continue;
+                best = Mathf.Min(best, Vector2.Distance(new Vector2(mid.x, mid.z), new Vector2(d.Position.x, d.Position.z)));
+            }
+            return best;
+        }
+
         /// <summary>
         /// The walls of a room with the normal into it, longest first (rails, curves and stubs left out). Each runs so that
         /// its normal is to the left of its direction — a wall seen from its other side comes reversed (B to A) — so a group
@@ -1033,7 +1161,8 @@ namespace Stealth.Level
                 var batch = new Batch();
                 Island(room, f, batch);
                 // a small room keeps a narrower way round its table (the walk check at placement has the last word)
-                float aisle = room.Area < 24f ? 0.8f : batch.Pieces.Exists(p => p.Kind == PropKind.LabIsland) ? LabIslandAisle : Aisle;
+                float aisle = room.Area < 24f ? 0.8f : batch.Pieces.Exists(p => p.Kind == PropKind.LabIsland) ? LabIslandAisle
+                    : m_IcuStation ? LabIslandAisle : Aisle; // (the station's stools stand out into its walk)
                 if (batch.Pieces.Count > 0 && TryCommit(room, batch, 0.05f, aisle)) placed++;
             }
             return placed;
@@ -1373,6 +1502,29 @@ namespace Stealth.Level
                             break;
                     }
                     break;
+                case RoomType.IntensiveCare when m_IcuStation:
+                {
+                    // the nurse station among the beds: two workstations back to back, a tall stool before each, the
+                    // crash cart at one end (their screens look over the bays)
+                    float d = FootprintOf(PropKind.AdvancedPc).height / 2f + 0.01f, seat = d + FootprintOf(PropKind.AdvancedPc).height / 2f + 0.8f;
+                    b.Add(PropKind.AdvancedPc, f.P(0, -d), f.Back);
+                    b.Add(PropKind.AdvancedPc, f.P(0, d), f.Face);
+                    b.Add(PropKind.TallStool, f.P(R(-0.2f, 0.2f), -seat), f.Face + R(-30f, 30f));
+                    b.Add(PropKind.TallStool, f.P(R(-0.2f, 0.2f), seat), f.Back + R(-30f, 30f));
+                    if (!m_BareIsland && Chance(0.6)) // (the unit's red resuscitation cart parked at the station's end)
+                        b.Add(PropKind.IcuCrashCart, f.P(FootprintOf(PropKind.AdvancedPc).xMax + FootprintOf(PropKind.IcuCrashCart).height / 2f + 0.15f, 0), f.AlongU);
+                    if (Chance(0.6)) b.Item(f.P(AdvancedPcLoot.x, d + AdvancedPcLoot.y, AdvancedPcTop));
+                    break;
+                }
+                case RoomType.IntensiveCare:
+                {
+                    // (no wall took the bed: it stands free, its pole and ventilator beside it — the headwall and the boom need a wall)
+                    b.Add(PropKind.IcuBed, f.P(0, 0), f.Face);
+                    float side = FootprintOf(PropKind.IcuBed).xMax + 0.08f;
+                    b.Add(PropKind.InfusionPole, f.P(-side - FootprintOf(PropKind.InfusionPole).xMax, -0.35f), f.Face);
+                    if (!m_BareIsland) b.Add(PropKind.Ventilator, f.P(side + FootprintOf(PropKind.Ventilator).xMax, -0.45f), f.AgainstU);
+                    break;
+                }
                 case RoomType.Pharmacy:
                     switch (m_Pharmacy)
                     {

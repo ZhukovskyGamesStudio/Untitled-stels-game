@@ -214,6 +214,14 @@ namespace Stealth.Level
                 b.Add(k, f.P(0, BackOf(k)), f.Face, solid: false);
                 return w;
             }
+            // the hospital's advanced PC: the nurse's workstation (screens on a pole), its tall stool before it, something on the desk
+            float AdvancedDesk()
+            {
+                b.Add(PropKind.AdvancedPc, f.P(0, BackOf(PropKind.AdvancedPc)), f.Face);
+                b.Add(PropKind.TallStool, f.P(R(-0.2f, 0.2f), BackOf(PropKind.AdvancedPc) + FootprintOf(PropKind.AdvancedPc).height / 2f + 0.8f) /* (pushed back: clear of the drawers' pull) */, f.Back + R(-30f, 30f));
+                if (Chance(0.6)) b.Item(f.P(AdvancedPcLoot.x, BackOf(PropKind.AdvancedPc) + AdvancedPcLoot.y, AdvancedPcTop));
+                return FootprintOf(PropKind.AdvancedPc).width + 0.1f;
+            }
             // lying along the wall (its side to it): beds, a rowing machine
             float Along(PropKind k, float du = 0f)
             {
@@ -518,7 +526,7 @@ namespace Stealth.Level
                     if (roll < 86) return Single(PropKind.Wheelchair, 0.75f);
                     return Single(PropKind.IvStand, 0.5f);
                 case RoomType.NurseStation:
-                    if (roll < 12) return Single(PropKind.MedWorkstation, 0.85f);
+                    if (roll < 12) return roll < 8 ? AdvancedDesk() : Single(PropKind.MedWorkstation, 0.85f);
                     if (roll < 30) { Single(PropKind.MedicationCart, 1.05f); b.Item(f.P(0, BackOf(PropKind.MedicationCart), 1.06f)); return 1.05f; }
                     if (roll < 50) return Single(PropKind.LinenCart, 0.75f);
                     if (roll < 70) { Single(PropKind.Cabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
@@ -582,9 +590,20 @@ namespace Stealth.Level
                     if (roll < 75) return Single(PropKind.MedFridge, 0.75f);
                     if (roll < 88) { Single(PropKind.MedicationCart, 1.05f); b.Item(f.P(0, BackOf(PropKind.MedicationCart), 1.06f)); return 1.05f; }
                     return Hung(PropKind.HandSanitizer, 0.3f);
+                case RoomType.IntensiveCare:
+                    // round the beds, only the unit's own (user, 2026-12-10: a server-room cart, a tool-chest-like drawer cart and
+                    // a red-cross cabinet read as a generic room): the red resuscitation cart, the wire supply cart, linen
+                    // cupboards, the medicine fridge, the computer on wheels, a spare pump pole; the hand gel by the door
+                    if (roll < 22) return Single(PropKind.IcuCrashCart, FootprintOf(PropKind.IcuCrashCart).width + 0.1f);
+                    if (roll < 42) { Single(PropKind.SupplyCart, FootprintOf(PropKind.SupplyCart).width + 0.05f); b.Item(f.P(R(-0.12f, 0.12f), BackOf(PropKind.SupplyCart), SupplyCartShelf)); return FootprintOf(PropKind.SupplyCart).width + 0.05f; }
+                    if (roll < 56) return Single(PropKind.LouvredCupboard, FootprintOf(PropKind.LouvredCupboard).width + 0.02f);
+                    if (roll < 68) return Single(PropKind.MedFridge, 0.75f);
+                    if (roll < 80) { Single(PropKind.ChartingCart, FootprintOf(PropKind.ChartingCart).width + 0.1f); b.Item(f.P(R(-0.15f, 0.15f), BackOf(PropKind.ChartingCart) + 0.02f, ChartingCartTop)); return FootprintOf(PropKind.ChartingCart).width + 0.1f; }
+                    if (roll < 90) return Single(PropKind.InfusionPole, 0.7f);
+                    return Hung(PropKind.HandSanitizer, 0.3f);
                 case RoomType.Imaging:
-                    // (the operator's computer: one, on wheels — three office desks with PCs stood here)
-                    if (roll < 22) return Single(PropKind.MedWorkstation, 0.85f);
+                    // (the operator's computer: one, on wheels or the workstation with its screens on a pole — three office desks with PCs stood here)
+                    if (roll < 22) return roll < 12 ? AdvancedDesk() : Single(PropKind.MedWorkstation, 0.85f);
                     if (roll < 35) return Single(PropKind.GuestChair, 0.7f);
                     if (roll < 60) { Single(PropKind.Cabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
                     if (roll < 80) return Single(PropKind.Wheelchair, 0.75f);
@@ -766,6 +785,7 @@ namespace Stealth.Level
                     float Freezer() => Single(PropKind.LabFreezer, FootprintOf(PropKind.LabFreezer).width + 0.05f);
                     float Analyser() => Single(PropKind.BloodAnalyser, FootprintOf(PropKind.BloodAnalyser).width + 0.05f);
                     float Supplies() { Single(PropKind.SupplyShelf, 1.05f); b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.SupplyShelf), 0.915f)); return 1.05f; }
+                    if (roll >= 92 && roll < 97) return AdvancedDesk(); // (the results read at the workstation)
                     switch (LabLayoutOf(m_L.Seed, room.Id))
                     {
                         case LabLayout.Analysis:

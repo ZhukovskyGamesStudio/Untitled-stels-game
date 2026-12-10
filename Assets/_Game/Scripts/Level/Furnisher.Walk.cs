@@ -18,7 +18,7 @@ namespace Stealth.Level
         static bool InTheWay(PropKind k) =>
             k is not (PropKind.Partition or PropKind.DeskLamp or PropKind.CoffeeMachine or PropKind.Hatch or PropKind.ShaftHatch or PropKind.Microwave
                 or PropKind.WallCabinet or PropKind.HandDryer or PropKind.AcousticPanel or PropKind.DartBoard or PropKind.AreaRug
-                or PropKind.BayLines or PropKind.BedCurtain or PropKind.SurgicalLights) && !Hung.Contains(k);
+                or PropKind.BayLines or PropKind.BedCurtain or PropKind.SurgicalLights or PropKind.IcuBoom) && !Hung.Contains(k);
 
         // The room being furnished, as the walkability check will see it (same grid, same margins): its free cells
         // without furniture, and the spots a walker must still get between: its middle, the inner side of each of its
@@ -84,6 +84,7 @@ namespace Stealth.Level
             }
             if (!MiddleIsFurniture(room)) Target(room.Center, 6); // as Walk.Reached: the free cell nearest the middle within 1.5 m
             else if (room.Type is RoomType.Imaging or RoomType.Morgue or RoomType.Pharmacy)
+            // (not the intensive care: its beds stand head to the middle of a wall, on these spots — a single room took no bed)
             {
                 // a machine stands free in the middle and there is often one door: the floor all round it must stay one piece
                 // (the doors alone gave a single target — nothing was checked, and a row of cabinets at each end of the

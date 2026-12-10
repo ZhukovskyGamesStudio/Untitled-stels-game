@@ -41,7 +41,7 @@ namespace Stealth.EditorTools
             PropKind.Wardrobe or PropKind.Dresser or PropKind.NightTable or PropKind.Lockers => FillTheme.Clothes,
             PropKind.ShoeCabinet => FillTheme.Shoes,
             PropKind.TvStand or PropKind.AvCredenza or PropKind.GamingCorner => FillTheme.Media,
-            PropKind.MedicationCart or PropKind.AnesthesiaMachine => FillTheme.Clinic,
+            PropKind.MedicationCart or PropKind.AnesthesiaMachine or PropKind.IcuCrashCart => FillTheme.Clinic,
             _ => FillTheme.Office,
         };
 

@@ -732,7 +732,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// A desk can stand under a high vent on both sides, with room in front of it to climb on: inside one room that is
-        /// not a corridor (they stay bare), clear of stairs and of every other opening's doorway space.
+        /// not a corridor (they stay bare) nor the intensive care (only its own pieces there), clear of stairs and of every other opening's doorway space.
         /// </summary>
         public static bool DesksFit(LevelLayout l, PlanOpening o)
         {
@@ -751,7 +751,7 @@ namespace Stealth.Level
                         var p = mid + n * (side * (face + depth)) + w.Dir * along;
                         var p3 = new Vector3(p.x, LevelLayout.FloorY(w.Floor) + 0.1f, p.y);
                         var here = plan.RoomAt(p3);
-                        if (here == null || here.Type == RoomType.Corridor || (room != null && here != room) || l.NearStair(w.Floor, p3, 0.3f)) return false;
+                        if (here == null || here.Type is RoomType.Corridor or RoomType.IntensiveCare || (room != null && here != room) || l.NearStair(w.Floor, p3, 0.3f)) return false;
                         room = here;
                         // the space a doorway keeps free (Furnisher): a desk there would block the door
                         foreach (var other in plan.Openings)
@@ -1107,7 +1107,11 @@ namespace Stealth.Level
                 if (l.Props[i].Kind == PropKind.Terminal && !l.Terminals.Exists(t => t.prop == i) && !consoles.Contains(i)) leftover.Add(i);
             var desks = new List<int>();
             for (int i = 0; i < l.Props.Count; i++)
-                if (l.Props[i].Kind == PropKind.Desk && (l.Props[i].Position - l.HatchPosition).magnitude > HatchClear && !LampOn(l, i) && !l.IsClimbPiece(l.Props[i].Position)) desks.Add(i);
+                // (a hospital's plain desks are few: its nurses' workstations with their screens on a pole serve too — the
+                // nurse station's, the lab's, the imaging room's: Furnisher, PropKind.AdvancedPc — not the ICU's: the console is an
+                // office desk with a laptop, and the care unit keeps only its own pieces)
+                if (l.Props[i].Kind is PropKind.Desk or PropKind.AdvancedPc && (l.Props[i].Position - l.HatchPosition).magnitude > HatchClear && !LampOn(l, i) && !l.IsClimbPiece(l.Props[i].Position)
+                    && !(l.Props[i].Kind == PropKind.AdvancedPc && l.Plan.RoomAt(l.Props[i].Position + Vector3.up * 0.3f)?.Type == RoomType.IntensiveCare)) desks.Add(i);
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.Terminals, 0));
             var want = new List<TerminalKind>();
             // the hacking terminal first: with a single console in the control room, it is the one there
@@ -1170,6 +1174,12 @@ namespace Stealth.Level
                 }
                 (kiosk ? spares : desks).Remove(pick);
                 var p = l.Props[pick];
+                // (an advanced workstation's loot lay on its own top: the console's is higher and has its box there)
+                if (p.Kind == PropKind.AdvancedPc)
+                {
+                    var top = Furnisher.FootAt(PropKind.AdvancedPc, p.Position, p.RotationY);
+                    l.ItemSpots.RemoveAll(q => q.y > p.Position.y + 0.5f && q.y < p.Position.y + 1.5f && top.Contains(new Vector2(q.x, q.z)));
+                }
                 p.Kind = PropKind.Terminal;
                 l.Props[pick] = p;
                 l.Terminals.Add((pick, kind));

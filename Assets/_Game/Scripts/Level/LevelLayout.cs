@@ -19,7 +19,10 @@ namespace Stealth.Level
         // the hospital's morgue (PlanGenerator.Blocks TypeHospital): the body fridges, the autopsy table, the trolleys
         Morgue,
         // the hospital's pharmacy (PlanGenerator.Blocks TypeHospital): shelves of medicine, a counter or a work table, the locked dispenser
-        Pharmacy }
+        Pharmacy,
+        // the hospital's intensive care (PlanGenerator.Blocks TypeHospital, an upper floor): a single room round one bed, an
+        // open bay of beds behind curtains, or beds in glass cubicles off an aisle (Furnisher.IcuLayoutOf)
+        IntensiveCare }
     /// <summary>
     /// Vent = a wall with a low crawl hole: crouching players fit, robots (2 m) do not. Squeeze = a narrow slot at full
     /// height: a player squeezes through sideways, robots (navmesh agents 1 m wide) do not fit.
@@ -121,7 +124,16 @@ namespace Stealth.Level
         // the hospital's pharmacy (Tools/Blender/hospital_pharmacy.py, drug_dispenser.py): the dispensing counter (straight, bowed),
         // the wall shelving (white, over a wooden base), the double-sided island, the steel stock shelf, the work table, and the
         // dispensing machine whose cabinet opens with a code (Items.SafeBox, LevelLayout.CodeSafes)
-        PharmacyCounter, PharmacyCounterBow, PharmacyShelf, PharmacyShelfWood, PharmacyGondola, PharmacySteelShelf, PharmacyTable, DrugDispenser }
+        PharmacyCounter, PharmacyCounterBow, PharmacyShelf, PharmacyShelfWood, PharmacyGondola, PharmacySteelShelf, PharmacyTable, DrugDispenser,
+        // the intensive care: the powered bed, the ceiling boom with its monitors, the ventilator, the pole of infusion pumps,
+        // the patient recliner, the wall cabinets over a counter and sink, the glass partition between bays (robots see through
+        // its glass), the louvred linen cupboard; and the nurse's workstation with its screens on a pole (the hospital's
+        // advanced PC — in the ICU, nurse stations, labs, imaging, and the hospital's terminals) with its tall stool
+        IcuBed, IcuBoom, Ventilator, InfusionPole, PatientRecliner, IcuWallCounter, GlassPartition, LouvredCupboard, AdvancedPc, TallStool,
+        // the intensive care's own kit (the user, 2026-12-10: general pieces made it a generic room): the over-bed table, the
+        // dialysis machine by a bed, the nurse's computer on wheels (hospital_icu_bedside.py); the red resuscitation cart and
+        // the wire supply cart (hospital_icu_carts.py)
+        OverbedTable, CrrtMachine, ChartingCart, IcuCrashCart, SupplyCart }
 
     /// <summary>The house's main job, optional, known from the sewer already: a vault behind three locks, or a hostage in a cage.</summary>
     public enum ObjectiveKind : byte { None, Vault, Hostage }

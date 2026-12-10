@@ -33,7 +33,7 @@ namespace Stealth.Level
             RoomType.Bathroom => new ClimbSet(PropKind.LowShelf, PropKind.WashingMachine),
             RoomType.FlatHall => new ClimbSet(PropKind.LowShelf, PropKind.ShoeRack),
             RoomType.Gym or RoomType.LockerRoom or RoomType.Restroom => new ClimbSet(PropKind.LowShelf, PropKind.Bench),
-            RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.Imaging or RoomType.NurseStation or RoomType.Morgue or RoomType.Pharmacy => new ClimbSet(PropKind.LowShelf, PropKind.DoctorDesk),
+            RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.Imaging or RoomType.NurseStation or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare => new ClimbSet(PropKind.LowShelf, PropKind.DoctorDesk),
             RoomType.Lounge or RoomType.Living or RoomType.GameRoom or RoomType.NapRoom => new ClimbSet(PropKind.LowShelf, PropKind.RoundTable),
             _ when house == HouseKind.Hospital => new ClimbSet(PropKind.LowShelf, PropKind.DoctorDesk), // (no office desk with its PC in a hospital)
             _ => new ClimbSet(PropKind.LowShelf, PropKind.Desk),
@@ -103,6 +103,9 @@ namespace Stealth.Level
         void Climb(PlanRoom room)
         {
             if (!Climbs.TryGetValue(room.Id, out var c)) return;
+            // (none in the intensive care: nothing of its own is chest-high to stand on, and a shelf and a doctor's wooden desk
+            // read as a generic room; its grate stays without a way up — LevelGenerator drops the climb)
+            if (room.Type == RoomType.IntensiveCare) return;
             foreach (bool flip in new[] { false, true })
             {
                 var pieces = ClimbPieces(room.Type, c.under, c.side, flip, m_L.PlanKind);

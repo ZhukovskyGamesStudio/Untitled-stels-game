@@ -283,6 +283,24 @@ namespace Stealth.Level
             [PropKind.PharmacyGondola] = Rect.MinMaxRect(-0.9f, -0.45f, 0.9f, 0.45f),
             [PropKind.PharmacySteelShelf] = Rect.MinMaxRect(-0.5f, -0.25f, 0.5f, 0.25f),
             [PropKind.PharmacyTable] = Rect.MinMaxRect(-1.2f, -0.6f, 1.2f, 0.6f),
+            // the intensive care (hospital_icu.py, hospital_icu_fit.py)
+            [PropKind.IcuBed] = Rect.MinMaxRect(-0.498f, -1.099f, 0.498f, 1.119f),
+            [PropKind.IcuBoom] = Rect.MinMaxRect(-0.416f, -0.22f, 0.416f, 1.216f),
+            [PropKind.Ventilator] = Rect.MinMaxRect(-0.266f, -0.269f, 0.258f, 0.265f),
+            [PropKind.InfusionPole] = Rect.MinMaxRect(-0.272f, -0.28f, 0.272f, 0.238f),
+            [PropKind.PatientRecliner] = Rect.MinMaxRect(-0.406f, -0.46f, 0.406f, 0.46f),
+            [PropKind.IcuWallCounter] = Rect.MinMaxRect(-1.2f, -0.31f, 1.2f, 0.31f),
+            [PropKind.GlassPartition] = Rect.MinMaxRect(-1.5f, -0.03f, 1.5f, 0.03f),
+            [PropKind.LouvredCupboard] = Rect.MinMaxRect(-0.6f, -0.303f, 0.6f, 0.303f),
+            [PropKind.AdvancedPc] = Rect.MinMaxRect(-0.75f, -0.35f, 0.75f, 0.35f),
+            [PropKind.TallStool] = Rect.MinMaxRect(-0.283f, -0.291f, 0.283f, 0.291f),
+            // (hospital_icu_bedside.py: the table's column at -x, its open side under the tray to +x)
+            [PropKind.OverbedTable] = Rect.MinMaxRect(-0.406f, -0.219f, 0.406f, 0.219f),
+            [PropKind.CrrtMachine] = Rect.MinMaxRect(-0.268f, -0.266f, 0.268f, 0.268f),
+            [PropKind.ChartingCart] = Rect.MinMaxRect(-0.365f, -0.355f, 0.358f, 0.35f),
+            // (hospital_icu_carts.py: the crash cart's drawers to +y, its oxygen bottle at -x, push handle and pole at +x)
+            [PropKind.IcuCrashCart] = Rect.MinMaxRect(-0.406f, -0.281f, 0.406f, 0.278f),
+            [PropKind.SupplyCart] = Rect.MinMaxRect(-0.463f, -0.262f, 0.463f, 0.262f),
             [PropKind.DrugDispenser] = Rect.MinMaxRect(-0.5f, -0.38f, 0.5f, 0.41f), // (the keypad on its door out in front)
             // the apartment block (Tools/Blender/apartments.py)
             [PropKind.DoubleBed] = Rect.MinMaxRect(-0.8f, -1.025f, 0.8f, 1.025f),
@@ -301,7 +319,7 @@ namespace Stealth.Level
         /// <summary>Round-2 pieces hung on a wall (a clock, a board, a cabinet): no footprint on the floor to walk into.</summary>
         static readonly HashSet<PropKind> Hung = new() { PropKind.WallClock, PropKind.ProjectorScreen, PropKind.ChangingTable, PropKind.TowelDispenser, PropKind.FireCabinet, PropKind.NoticeBoard, PropKind.MapBoard, PropKind.AlarmPanel, PropKind.DefibCabinet,
             PropKind.HoseReel, PropKind.BedHeadwall, PropKind.BedCurtain, PropKind.SurgicalLights, PropKind.HandSanitizer,
-            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer };
+            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer, PropKind.IcuBoom };
 
         /// <summary>
         /// Big pieces that stand higher than a window's sill by more than a monitor does (shelving, lockers, fridges,
@@ -325,6 +343,7 @@ namespace Stealth.Level
             PropKind.MorgueCooler, PropKind.MorgueCoolerSmall,
             PropKind.ReagentShelf, PropKind.BiosafetyCabinet, PropKind.LabFreezer, PropKind.LabIsland,
             PropKind.PharmacyShelf, PropKind.PharmacyShelfWood, PropKind.PharmacySteelShelf, PropKind.DrugDispenser,
+            PropKind.IcuWallCounter, PropKind.LouvredCupboard, PropKind.AdvancedPc, // (not the ICU's glass partition: it hides no window)
         };
 
         /// <summary>Pieces that hang on the wall itself: never on a window's glass or its frame.</summary>
@@ -333,7 +352,7 @@ namespace Stealth.Level
             PropKind.WallCabinet, PropKind.WallClock, PropKind.HandDryer, PropKind.TowelDispenser, PropKind.ChangingTable, PropKind.FireCabinet,
             PropKind.NoticeBoard, PropKind.MapBoard, PropKind.AlarmPanel, PropKind.DefibCabinet, PropKind.ProjectorScreen, PropKind.AcousticPanel,
             PropKind.DartBoard, PropKind.HoseReel, PropKind.BedHeadwall, PropKind.SurgicalLights, PropKind.HandSanitizer,
-            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer,
+            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer, PropKind.IcuBoom,
             PropKind.DartBoard, PropKind.HoseReel, PropKind.ConduitGrowth,
         };
 
@@ -359,7 +378,7 @@ namespace Stealth.Level
         public static bool BelongsIn(HouseKind house, RoomType room, PropKind k) =>
             house != HouseKind.Hospital
             || k is not (PropKind.Desk or PropKind.StandingDesk or PropKind.ExecutiveDesk or PropKind.SupervisorDesk)
-            || room is not (RoomType.Imaging or RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.NurseStation or RoomType.Lab or RoomType.Office or RoomType.Morgue or RoomType.Pharmacy);
+            || room is not (RoomType.Imaging or RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.NurseStation or RoomType.Lab or RoomType.Office or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare);
 
         public static int CapOf(PropKind k) => k switch
         {
@@ -379,6 +398,7 @@ namespace Stealth.Level
                 PropKind.AirCompressor or PropKind.WeldingCart or PropKind.EngineHoist or PropKind.CtScanner or PropKind.XrayMachine or
                 PropKind.SurgicalTable or PropKind.AnesthesiaMachine or PropKind.NurseStationDesk or PropKind.ScrubSink or PropKind.MedFridge or
                 PropKind.DoctorDesk or PropKind.MedWorkstation or PropKind.MorgueCooler or PropKind.MorgueCoolerSmall or PropKind.XrayViewer or PropKind.BiosafetyCabinet or
+                PropKind.AdvancedPc or PropKind.IcuWallCounter or PropKind.IcuCrashCart or PropKind.ChartingCart or PropKind.SupplyCart => 1,
                 PropKind.PharmacyCounter or PropKind.PharmacyCounterBow or PropKind.PharmacyTable => 1, // (one desk, one computer a room: a medical room is not an office)
             // (drawers: a wall of them in one room was a chore to open, and most were empty)
             PropKind.Cabinet or PropKind.FilingCabinet or PropKind.FilePedestal or

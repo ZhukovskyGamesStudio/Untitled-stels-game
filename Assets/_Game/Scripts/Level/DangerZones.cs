@@ -274,7 +274,7 @@ namespace Stealth.Level
         /// <summary>A room of the kind the machines took this house for: where its core grows from.</summary>
         public static bool HeartType(HouseKind kind, RoomType t) => kind switch
         {
-            HouseKind.Hospital => t is RoomType.Operating or RoomType.Imaging or RoomType.Lab or RoomType.Pharmacy,
+            HouseKind.Hospital => t is RoomType.Operating or RoomType.Imaging or RoomType.Lab or RoomType.Pharmacy or RoomType.IntensiveCare,
             HouseKind.Garage => t is RoomType.Workshop or RoomType.PaintBooth,
             HouseKind.Warehouse => t is RoomType.Storage or RoomType.Server,
             HouseKind.Abandoned => t is RoomType.Server or RoomType.Lab or RoomType.ControlRoom,

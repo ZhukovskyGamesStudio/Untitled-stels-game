@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace Stealth.Level
 {
     /// <summary>
@@ -29,6 +31,16 @@ namespace Stealth.Level
     /// in the middle, a service counter). Every one has a dispensing machine whose cabinet opens with a code.
     /// </summary>
     public enum PharmacyLayout { Dispensary, Stock, Automated }
+
+    /// <summary>
+    /// What a hospital's intensive care is (the user's references, 2026-12-09): a single room round one powered bed (the
+    /// ceiling boom with its monitors over the bed's head, the ventilator and the pump pole beside it, cabinets over a
+    /// counter and sink, the patient's recliner), an open bay (powered beds in a row along a wall, each in its curtain with
+    /// its pump pole, a ventilator by every other one, the nurse's workstation facing them), or glass cubicles (bays along a
+    /// wall between floor-to-ceiling glass partitions, an aisle before them, the nurse's workstation and linen cupboards on
+    /// its far side). Which by the room's size and the seed: <see cref="Furnisher.IcuLayoutOf"/>.
+    /// </summary>
+    public enum IcuLayout { Single, OpenBay, Cubicles }
 
     /// <summary>
     /// The hospital's own rooms under the office's room types. A hospital shares the types (an office, a lab) with the
@@ -74,6 +86,28 @@ namespace Stealth.Level
             var rng = new System.Random(LevelRandom.Mix(seed, Salt.Pharmacy, room));
             rng.Next(3);
             return rng.Next(2) == 0;
+        }
+
+        /// <summary>What the intensive care being furnished is (<see cref="IcuLayoutOf"/>).</summary>
+        IcuLayout m_Icu;
+
+        /// <summary>The intensive care being furnished has its bays: its island is the nurse station (not a free bed).</summary>
+        bool m_IcuStation;
+
+        /// <summary>
+        /// What an intensive care is (pure): a room under 36 m² or under 4.4 m across holds one bed (the single room); a
+        /// bigger one is an open bay or, 5 m across and 7 m long at least (3 m bays and the aisle before them), the glass
+        /// cubicles — half and half by the house's seed and the room, a stream of its own. Which of them a hospital has is the
+        /// planner's choice of room (PlanGenerator.Blocks: one in three a small room for the single).
+        /// </summary>
+        public static IcuLayout IcuLayoutOf(int seed, PlanRoom room)
+        {
+            var b = room.Bounds;
+            float across = Mathf.Min(b.width, b.height), along = Mathf.Max(b.width, b.height);
+            if (room.Area < 36f || across < 4.4f) return IcuLayout.Single;
+            bool cubicles = across >= 5f && along >= 7f;
+            int roll = new System.Random(LevelRandom.Mix(seed, Salt.Icu, room.Id)).Next(2);
+            return cubicles && roll == 0 ? IcuLayout.Cubicles : IcuLayout.OpenBay;
         }
 
         /// <summary>What the office being furnished is (a hospital's; <see cref="PracticeOf"/>).</summary>

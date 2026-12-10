@@ -240,6 +240,22 @@ namespace Stealth.EditorTools
             (PropKind.PharmacySteelShelf, "pharmacy_steel_shelf", "Metal", "PropAccent", "Metal", "PropScreen"),
             (PropKind.PharmacyTable, "pharmacy_table", "Ceiling", "PropAccent", "Metal", "PropScreen"),
             (PropKind.DrugDispenser, "drug_dispenser", "Metal", "PropAccent", "Metal", "Keypad"),
+            // the intensive care (hospital_icu.py, hospital_icu_fit.py): its screens glow as the ward's monitors do
+            (PropKind.IcuBed, "icu_bed", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.IcuBoom, "icu_boom", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.Ventilator, "ventilator", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.InfusionPole, "infusion_pole", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.PatientRecliner, "patient_recliner", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.IcuWallCounter, "icu_wall_counter", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.GlassPartition, "glass_partition", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.LouvredCupboard, "louvred_cupboard", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.AdvancedPc, "advanced_pc", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.TallStool, "tall_stool", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.OverbedTable, "overbed_table", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.CrrtMachine, "crrt_machine", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.ChartingCart, "charting_cart", "Ceiling", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.IcuCrashCart, "icu_crash_cart", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.SupplyCart, "supply_cart", "Metal", "PropAccent", "Metal", "PropScreen"),
             // the apartment block (Tools/Blender/apartments.py)
             (PropKind.DoubleBed, "double_bed", "Wood", "Fabric", "Metal", "PropScreen"),
             (PropKind.Wardrobe, "wardrobe", "Wood", "Metal", "Metal", "PropScreen"),
@@ -261,7 +277,7 @@ namespace Stealth.EditorTools
         /// <summary>Kinds hung on a wall or standing on a counter: no collider (nothing walks into them, nothing stands on them).</summary>
         static readonly HashSet<PropKind> NoCollider = new() { PropKind.Microwave, PropKind.HandDryer, PropKind.AcousticPanel, PropKind.DartBoard, PropKind.AreaRug,
             PropKind.BayLines, PropKind.HoseReel, PropKind.BedHeadwall, PropKind.BedCurtain, PropKind.SurgicalLights, PropKind.HandSanitizer,
-            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer };
+            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer, PropKind.IcuBoom };
 
 
         /// <summary>
@@ -309,6 +325,7 @@ namespace Stealth.EditorTools
                     if (Furnisher.Opens.Contains(kind)) Opening(go, kind); // (one list of what opens: the furnisher's — two lists had drifted apart)
                     if (EmptyInside.Contains(kind)) go.GetComponent<Stealth.Items.Storage>().NoLoot = true;
                     if (kind == PropKind.DrugDispenser) LockLikeASafe(go);
+                    if (kind == PropKind.GlassPartition) SeeThroughGlass(go);
                     if (kind == PropKind.ChargingDock) go.AddComponent<Stealth.Level.ChargingDock>().FirePrefab = BuildElectricFire(); // its glow pulses while a robot charges; it burns after an overflow
                     if (kind == PropKind.TallBookcase) ShelfFiller(BookSpots(Strip(Strip(go, "Accent"), "Trim"))); // grey books on the boards, a real one standing among them now and then
                     if (kind == PropKind.LowShelf) CubeThings(go);
@@ -346,6 +363,27 @@ namespace Stealth.EditorTools
             // the window onto its racks of packs: clear glass (no surface of the sets is see-through)
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
                 if (r.name.StartsWith("AccentGlass")) r.sharedMaterial = M("StairGlass");
+        }
+
+        /// <summary>
+        /// The intensive care's glass partition (hospital_icu_fit.py): its pane clear glass that casts no shadow, on the layer
+        /// sight and light pass through (<see cref="LevelMetrics.CeilingLayer"/>: robots see through it, as through a window)
+        /// but bodies do not; that layer is left out of the navmesh, so a volume over the whole panel keeps robots off it.
+        /// </summary>
+        static void SeeThroughGlass(GameObject go)
+        {
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!r.name.StartsWith("AccentGlass")) continue;
+                r.sharedMaterial = M("StairGlass");
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.gameObject.layer = LevelMetrics.CeilingLayer;
+            }
+            var foot = Furnisher.FootprintOf(PropKind.GlassPartition);
+            var block = go.AddComponent<Unity.AI.Navigation.NavMeshModifierVolume>();
+            block.center = new Vector3(0f, 1.2f, 0f);
+            block.size = new Vector3(foot.width + 0.6f, 2.4f, foot.height + 1.0f); // (the glass is out of the bake: the agent's radius each side)
+            block.area = 1; // Not Walkable
         }
 
         /// <summary>A lamp that is part of a piece of furniture: its light (GlowLamp).</summary>

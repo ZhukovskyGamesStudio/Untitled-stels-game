@@ -182,6 +182,16 @@ namespace Stealth.EditorTools
                             looks.Add(Room(t, "Theatre_Wall", 2f, null, 0f, "Clinic_Ceiling")); floors.Add(Under(t, "Theatre_Floor", 2f));
                             continue;
                         }
+                        if (t == RoomType.IntensiveCare)
+                        {
+                            // by what the intensive care is (Furnisher.IcuLayoutOf, in its order: ArchitecturePlanner.LookPick):
+                            // the single room's white paint over the guard band and grey vinyl; the open bay's sage green over the
+                            // guard band and the clinic floor; the glass cubicles' white paint over terrazzo
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Fin_Vinyl", 1.5f));
+                            looks.Add(Room(t, "Paint_Sage", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Clinic_Floor", 2f));
+                            looks.Add(Room(t, "Paint_White", 2.5f, null, 0f, "Clinic_Ceiling", 1.2f)); floors.Add(Under(t, "Fin_Terrazzo", 2f));
+                            continue;
+                        }
                         if (t == RoomType.Lab)
                         {
                             // a lab is one of three by the seed: paint over the guard band and vinyl; white subway tile to 1.4 m

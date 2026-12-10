@@ -43,11 +43,13 @@ namespace Stealth.Level
             PropKind.LiftCar, PropKind.LiftEmpty, PropKind.CarParked, PropKind.CarHoodOpen, PropKind.CarOnStands, PropKind.Workbench,
             PropKind.PharmacyCounter, PropKind.PharmacyCounterBow, PropKind.PharmacyShelf, PropKind.PharmacyShelfWood, PropKind.PharmacyGondola,
             PropKind.PharmacySteelShelf, PropKind.PharmacyTable, PropKind.DrugDispenser,
+            PropKind.IcuBed, PropKind.IcuBoom, PropKind.Ventilator, PropKind.InfusionPole, PropKind.PatientRecliner, PropKind.IcuWallCounter,
+            PropKind.GlassPartition, PropKind.LouvredCupboard, PropKind.AdvancedPc, PropKind.TallStool,
         };
 
-                /// <summary>The room takes the furniture of its zone: not a corridor, the robots' own rooms, the vault, the shop's bays and booth (the cars there are the robots' work already), nor the test house of every room type.</summary>
+                /// <summary>The room takes the furniture of its zone: not a corridor, the robots' own rooms, the intensive care (only its own pieces), the vault, the shop's bays and booth (the cars there are the robots' work already), nor the test house of every room type.</summary>
         bool Zoned(PlanRoom room) => m_L.Zones != null && m_L.Kind != HouseKind.TestRooms && !RoomTraits.Circulation(room.Type)
-            && room.Id != m_L.VaultRoom && room.Type is not (RoomType.ChargingStation or RoomType.Storage)
+            && room.Id != m_L.VaultRoom && room.Type is not (RoomType.ChargingStation or RoomType.Storage or RoomType.IntensiveCare)
             && !(m_L.PlanKind == HouseKind.Garage && room.Type is RoomType.Workshop or RoomType.PaintBooth);
 
         /// <summary>
