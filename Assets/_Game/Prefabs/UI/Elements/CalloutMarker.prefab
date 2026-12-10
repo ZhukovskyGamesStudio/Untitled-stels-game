@@ -240,7 +240,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f0394c2a991b6c74bb7be94b6ba370b9, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Stealth.Game::Stealth.UI.CalloutMarkerView
+  m_EditorClassIdentifier: Stealth.UI::Stealth.UI.CalloutMarkerView
   Rect: {fileID: 9209770869432437290}
   Diamond: {fileID: 5603262016563576118}
   Ring: {fileID: 900020773738572888}

@@ -276,7 +276,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2953ad39a78c9304795666dc6a609f5c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Stealth.Game::Stealth.UI.TeamMarkerView
+  m_EditorClassIdentifier: Stealth.UI::Stealth.UI.TeamMarkerView
   Rect: {fileID: 7260531382175246702}
   Cross: {fileID: 3635918805549045018}
   CrossBars:

@@ -769,3 +769,7 @@ MonoBehaviour:
   Yaws:
   - 0
   - 90
+  Poses: 0000y
+  Tilts:
+  - 0
+  - 0

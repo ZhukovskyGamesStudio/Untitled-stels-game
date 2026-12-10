@@ -844,7 +844,8 @@ namespace Stealth.EditorTools
             {
                 Mats.TryGetValue(material, out var m); // (the items' own come after the styles)
                 var tex = FamiliesBuilder.Tex($"{CoverTextures}/{texture}.png");
-                if (m == null || tex == null || (m.GetTexture("_BaseMap") == tex && m.GetTextureScale("_BaseMap").x == tiling)) return;
+                if (m == null || tex == null) return;
+                // (a forced rebuild keeps the material's texture but gives it back its colour: the white goes on again too)
                 m.SetTexture("_BaseMap", tex);
                 m.SetTextureScale("_BaseMap", Vector2.one * tiling);
                 if (!tinted) m.SetColor("_BaseColor", Color.white);

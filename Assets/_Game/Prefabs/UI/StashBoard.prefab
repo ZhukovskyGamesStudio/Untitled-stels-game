@@ -1972,7 +1972,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b9b6e0b2696453a4c9cb30d4d8a71f72, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Stealth.Game::Stealth.UI.StashBoard
+  m_EditorClassIdentifier: Stealth.UI::Stealth.UI.StashBoard
   Canvas: {fileID: 7104366790859584273}
   Root: {fileID: 2917586444965429149}
   Grid: {fileID: 9037653093011235472}
@@ -2943,7 +2943,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b8230e30e5ef7d74392a0d857d40d21c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Stealth.Game::Stealth.UI.LocText
+  m_EditorClassIdentifier: Stealth.UI::Stealth.UI.LocText
   Key: stash.sell
 --- !u!1 &6924464145265087608
 GameObject:

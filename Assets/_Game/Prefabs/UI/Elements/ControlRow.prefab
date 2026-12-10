@@ -253,7 +253,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e548a4a5cbfeb5344ac937e28c4d4d35, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Stealth.Game::Stealth.UI.ControlRowView
+  m_EditorClassIdentifier: Stealth.UI::Stealth.UI.ControlRowView
   Title: {fileID: 406351488178295006}
   Key: {fileID: 3555232072215469934}
   KeyLabel: {fileID: 8360217493585025592}

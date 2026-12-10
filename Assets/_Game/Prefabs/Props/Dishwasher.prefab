@@ -540,6 +540,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.Storage
   Individual: 0
+  OpensBack: 0
+  NoLoot: 0
 --- !u!1 &2729472856041134551
 GameObject:
   m_ObjectHideFlags: 0

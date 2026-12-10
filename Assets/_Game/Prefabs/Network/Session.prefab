@@ -46,8 +46,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1433996951
+  GlobalObjectIdHash: 0
   InScenePlacedSourceGlobalObjectIdHash: 0
+  GhostObject: {fileID: 0}
+  HasGhost: 0
+  HadBridge: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -61,6 +64,7 @@ MonoBehaviour:
   AutoObjectParentSync: 1
   SyncOwnerTransformWhenParented: 1
   AllowOwnerToParent: 0
+  NetworkObjectBridge: {fileID: 0}
 --- !u!114 &4613027644801751702
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -73,8 +77,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 095f48efd63a89c46b33162697df2df6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Game.GameManager
-  CarPrefab: {fileID: 6785394911517057896, guid: 38afc79bff6c1e04ea51d36f27239bc5, type: 3}
-  StorageBotPrefab: {fileID: 6027279276806560364, guid: 39dd1648c9c8251409b0af6d14aedab9, type: 3}
   Art: {fileID: 11400000, guid: 032e56169cd631a49bf1f2127e361ef1, type: 2}
   ItemPrefab: {fileID: 3176259696040781262, guid: 0d3114576345dd743a128ec9fe22d999, type: 3}
   RobotPrefabs:
@@ -109,6 +111,8 @@ MonoBehaviour:
   - {fileID: 9161004900256162564, guid: 25e8a2b5745525e43bb2b3c94f4a1af0, type: 3}
   - {fileID: 5524028967321864333, guid: 52f60c1fcaaedd647861d86e9965159b, type: 3}
   LaserPrefab: {fileID: 7204987408700866655, guid: 279d4dce660342840a28b7a080598665, type: 3}
+  CarPrefab: {fileID: 6785394911517057896, guid: 38afc79bff6c1e04ea51d36f27239bc5, type: 3}
+  StorageBotPrefab: {fileID: 6027279276806560364, guid: 39dd1648c9c8251409b0af6d14aedab9, type: 3}
 --- !u!114 &144948048266832315
 MonoBehaviour:
   m_ObjectHideFlags: 0

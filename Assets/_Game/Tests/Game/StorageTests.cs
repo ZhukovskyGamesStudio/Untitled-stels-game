@@ -252,5 +252,33 @@ namespace Stealth.Tests
             }
             Assert.Greater(withStorage, 10, "most small houses have drawers or lockers");
         }
+
+        static GameObject PropPrefab(string name) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab");
+
+        [Test]
+        public void TheHandShowsOnlyOnWhatOpens()
+        {
+            var go = Object.Instantiate(PropPrefab("MedicineCabinet"));
+            try
+            {
+                var storage = go.GetComponent<Storage>();
+                Assert.IsNotNull(storage);
+                storage.Configure(0);
+                var all = go.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; });
+                var doors = go.GetComponentsInChildren<Renderer>().Where(r => r.name.StartsWith("BodyDoor")).ToArray();
+                Assert.IsNotEmpty(doors);
+                var front = go.transform.forward;
+                foreach (var d in doors)
+                {
+                    var from = d.bounds.center + front * 1.2f;
+                    Assert.GreaterOrEqual(storage.PartUnder(from, -front), 0, $"{d.name}: looked at, it answers");
+                }
+                // its side, square to the doors: nothing opens there
+                var side = go.transform.right;
+                var flank = all.center + side * (all.extents.x + 1.2f);
+                Assert.AreEqual(-1, storage.PartUnder(flank, -side), "the cabinet's side offers nothing");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
     }
 }

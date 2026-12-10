@@ -139,7 +139,7 @@ Material:
     - _QueueOffset: 0
     - _ReceiveShadows: 1
     - _Relief: 0.35
-    - _ReliefTile: 0.43414167
+    - _ReliefTile: 0.43414015
     - _RoomHeight: 2.75
     - _Scratches: 0.5
     - _ScreenSpaceReflections: 1
@@ -162,7 +162,7 @@ Material:
     - _WallBand: 0
     - _WearMetal: 0
     - _WearSmooth: 0.2
-    - _WearTile: 0.31203932
+    - _WearTile: 0.31203824
     - _WorkflowMode: 1
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1

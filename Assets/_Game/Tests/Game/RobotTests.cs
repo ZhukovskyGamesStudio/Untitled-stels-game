@@ -1,3 +1,5 @@
+using Stealth.Items;
+using UnityEditor;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Stealth.Enemies;
@@ -445,6 +447,22 @@ namespace Stealth.Tests
                 }
             Assert.Greater(walls, 10);
             Assert.Greater(ceilings, 10);
+        }
+
+        [Test]
+        public void APressurePlateShowsThatItIsArmed()
+        {
+            var plate = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Sensors/SensorPlate.prefab").GetComponent<PressurePlate>();
+            Assert.IsFalse(plate.GlowEyes, "it does not see");
+            Assert.That(plate.StateLine, Is.InRange(1f, 2f), "its line really glows: armed and dead must not look alike");
+            Assert.IsNotEmpty(plate.Status.Renderers, "nothing to show its state on");
+            foreach (var path in new[] { "Sensors/SensorLidar", "Robots/RobotVacuum", "Robots/RobotSpider" }) // the others with no eye and no ear
+            {
+                var d = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/{path}.prefab").GetComponent<Detector>();
+                Assert.IsFalse(d.GlowEyes || d.GlowEars, path);
+                Assert.That(d.StateLine, Is.InRange(0.8f, 2f), $"{path}: armed and hacked must not look alike");
+                Assert.IsNotEmpty(d.Status.Renderers, $"{path}: nothing to show its state on");
+            }
         }
     }
 }

@@ -63,8 +63,9 @@ namespace Stealth.Tests
         {
             var config = GameConfig.Load().Styles;
             var station = Stations()[0];
-            var others = new[] { HouseKind.Office, HouseKind.Hospital, HouseKind.Garage, HouseKind.Apartments }
-                .Select(k => { int seed = Enumerable.Range(1, 400).First(s => HouseKinds.Of(s, 2) == k); return TestHouses.Get(seed, 2); }).ToArray();
+            var others = TestHouses.Kinds(3) // (the houses other tests make too)
+                .Where(k => k.kind is HouseKind.Office or HouseKind.Hospital or HouseKind.Garage or HouseKind.Apartments).Select(k => k.layout).ToArray();
+            Assert.AreEqual(4, others.Length);
             foreach (var style in config.Styles.Where(s => s != null))
             {
                 var dressed = VisualStyles.LookOf(station).Dress(style.Geometry);

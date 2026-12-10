@@ -282,7 +282,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6c0c37cdfc5f0e14b8a41b27ee5eb7f4, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Stealth.Game::Stealth.UI.TeamRowView
+  m_EditorClassIdentifier: Stealth.UI::Stealth.UI.TeamRowView
   Name: {fileID: 4246573861909522923}
   State: {fileID: 2653206018683028554}
   Hearts:

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -155,6 +156,40 @@ namespace Stealth.Tests
             Assert.AreEqual(ClockMath.Angles(15 * 3600).hour, ClockMath.Angles(3 * 3600).hour, 0.01f, "a twelve-hour dial");
             float start = ClockMath.StartOf(42);
             Assert.That(start, Is.InRange(8f * 3600f, 18f * 3600f));
+        }
+
+        static GameObject PropPrefab(string name) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab");
+
+        [Test, Category("Assets")] // (scans the built assets: runs when an asset changed)
+        public void NoModelHasTwoPartsOfOneName()
+        {
+            // a second merge("Body") in a model script exports "Body.001": the prefab keeps one of them and the other is gone
+            // (the kitchen counter's microwave stood without its casing)
+            var twice = new Regex(@"(\.\d{3}| \d+)$");
+            var wrong = AssetDatabase.FindAssets("t:Model", new[] { "Assets/_Game/Art/Models/Props", "Assets/_Game/Art/Models/Level" })
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .SelectMany(path => AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentsInChildren<MeshFilter>(true)
+                    .Where(mf => twice.IsMatch(mf.name)).Select(mf => $"{System.IO.Path.GetFileName(path)}: {mf.name}"))
+                .ToList();
+            Assert.IsEmpty(wrong, string.Join("\n", wrong));
+        }
+
+        [Test]
+        public void NothingHangsOverTheKitchenCountersWorktop()
+        {
+            // its built-in microwave lost its casing (the glass and the display hung in the air): the worktop is bare now,
+            // what stands on it are pieces of their own
+            foreach (var r in PropPrefab("KitchenCounter").GetComponentsInChildren<MeshRenderer>(true))
+                Assert.Less(r.bounds.max.y, 0.96f, $"{r.name} stands over the worktop");
+        }
+
+        [Test]
+        public void ThePrintersBedDoesNotGlow()
+        {
+            var eyes = PropPrefab("Printer3d").GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("Eye")).ToArray();
+            Assert.IsNotEmpty(eyes, "its display");
+            foreach (var e in eyes)
+                Assert.Less(Mathf.Max(e.bounds.size.x, e.bounds.size.z), 0.2f, "a sheet of light: the bed is no screen");
         }
     }
 }
