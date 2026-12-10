@@ -50,6 +50,9 @@ namespace Stealth.Enemies
     public enum DoorJob : byte { None, Shut, Relock, HangLock }
 
     /// <summary>The rules of the roles and the attacks (pure, unit tested).</summary>
+    /// <summary>What a role does this moment (<see cref="RoleRules.Act"/>); Patch, the doors and the grilles restart its period.</summary>
+    public enum RoleAct : byte { None, Patch, SeekDoor, SeekGrille, Break, Stalk }
+
     public static class RoleRules
     {
         /// <summary>Attacks that work from a distance and need a clear line; the robot stands to make them.</summary>
@@ -57,6 +60,29 @@ namespace Stealth.Enemies
 
         /// <summary>A wall between them stops it (a shriek, gas and talk go round corners).</summary>
         public static bool NeedsLine(AttackKind kind) => kind is AttackKind.Hit or AttackKind.Net or AttackKind.Shoot or AttackKind.Sedate;
+
+        /// <summary>How often a driller on a chase looks for doors and walls to break, seconds.</summary>
+        public const float DrillEvery = 0.4f;
+
+        /// <summary>
+        /// What a robot's role does now, between its errands: the smoker puffs and the mopper (while it rolls) leaves a
+        /// patch every period of its rounds; the warden goes looking for a door and the repairman for a grille; the driller
+        /// breaks what is in its way while it hunts; the maniac stalks all the time. Calm is on its rounds and not resting.
+        /// </summary>
+        public static RoleAct Act(RobotRole role, RobotState state, bool resting, bool rolling, float now, float last, float period)
+        {
+            bool calm = state == RobotState.Patrol && !resting;
+            return role switch
+            {
+                RobotRole.Smoker when calm && Due(now, last, period) => RoleAct.Patch,
+                RobotRole.Mopper when calm && rolling && Due(now, last, period) => RoleAct.Patch,
+                RobotRole.Warden when calm && Due(now, last, period) => RoleAct.SeekDoor,
+                RobotRole.Repairman when calm && Due(now, last, period) => RoleAct.SeekGrille,
+                RobotRole.Driller when state is RobotState.Chase or RobotState.Investigate && Due(now, last, DrillEvery) => RoleAct.Break,
+                RobotRole.Maniac => RoleAct.Stalk,
+                _ => RoleAct.None,
+            };
+        }
 
         /// <summary>The periodic thing is due (the first one a period after the start).</summary>
         public static bool Due(float now, float last, float period) => period > 0f && now - last >= period;

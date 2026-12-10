@@ -125,27 +125,14 @@ namespace Stealth.Enemies
             var role = m_Robot.Traits.Role;
             if (role == RobotRole.None) return false;
             if (m_RoleErrand.HasValue) return RunRoleErrand(now, dt);
-            bool calm = m_Robot.State == RobotState.Patrol && !m_Robot.Resting;
-            switch (role)
+            bool rolling = role == RobotRole.Mopper && m_Robot.Agent.velocity.sqrMagnitude > 0.3f;
+            switch (RoleRules.Act(role, m_Robot.State, m_Robot.Resting, rolling, now, m_RoleAt, m_Robot.Traits.RolePeriod))
             {
-                case RobotRole.Smoker:
-                    if (calm && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod)) { m_RoleAt = now; m_Robot.Pulse(RobotController.PulsePatch); }
-                    break;
-                case RobotRole.Mopper:
-                    if (calm && m_Robot.Agent.velocity.sqrMagnitude > 0.3f && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod)) { m_RoleAt = now; m_Robot.Pulse(RobotController.PulsePatch); }
-                    break;
-                case RobotRole.Warden:
-                    if (calm && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod)) { m_RoleAt = now; return SeekDoor(); }
-                    break;
-                case RobotRole.Repairman:
-                    if (calm && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod)) { m_RoleAt = now; return SeekGrille(); }
-                    break;
-                case RobotRole.Driller:
-                    if (m_Robot.State is RobotState.Chase or RobotState.Investigate && RoleRules.Due(now, m_RoleAt, 0.4f)) { m_RoleAt = now; BreakDoors(); BreakWall(); }
-                    break;
-                case RobotRole.Maniac:
-                    Stalk(now);
-                    break;
+                case RoleAct.Patch: m_RoleAt = now; m_Robot.Pulse(RobotController.PulsePatch); break;
+                case RoleAct.SeekDoor: m_RoleAt = now; return SeekDoor();
+                case RoleAct.SeekGrille: m_RoleAt = now; return SeekGrille();
+                case RoleAct.Break: m_RoleAt = now; BreakDoors(); BreakWall(); break;
+                case RoleAct.Stalk: Stalk(now); break;
             }
             return false;
         }
