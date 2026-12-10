@@ -16,7 +16,8 @@ namespace Stealth.Level
     public class SewerStallView : MonoBehaviour
     {
         /// <summary>Every stall standing now.</summary>
-        public static readonly List<SewerStallView> All = new();
+        static readonly List<SewerStallView> s_All = new();
+        public static readonly Registry<SewerStallView> All = new(s_All);
 
         [Tooltip("Everything that shows when a stall stands here (the counter, the tarp, the light); hidden with none.")]
         public GameObject Body;
@@ -57,8 +58,8 @@ namespace Stealth.Level
             Refresh();
         }
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         /// <summary>The stall in the sewer under house <paramref name="depth"/>, or null.</summary>
         public static SewerStallView Of(int depth)
@@ -131,7 +132,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
         }
     }
 }

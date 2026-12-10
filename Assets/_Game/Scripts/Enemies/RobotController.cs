@@ -36,7 +36,8 @@ namespace Stealth.Enemies
         /// <summary>A tripod's own walk.</summary>
         internal RobotTripodGait Gait => m_Gait ??= new RobotTripodGait(this);
 
-        public static readonly List<RobotController> Robots = new();
+        static readonly List<RobotController> s_Robots = new();
+        public static readonly Registry<RobotController> Robots = new(s_Robots);
 
         [Tooltip("How this kind senses, moves and is animated (Robot<Kind>Config next to the prefab).")]
         [SerializeField] internal RobotProfile Profile;
@@ -90,7 +91,7 @@ namespace Stealth.Enemies
 
         protected override void OnSpawned()
         {
-            Robots.Add(this);
+            s_Robots.Add(this);
             Agent = GetComponent<NavMeshAgent>();
             if (!IsServer) return;
 
@@ -123,7 +124,7 @@ namespace Stealth.Enemies
 
         protected override void OnDespawned()
         {
-            Robots.Remove(this);
+            s_Robots.Remove(this);
             if (IsServer) NoiseSystem.OnNoise -= OnNoise;
         }
 
@@ -743,7 +744,7 @@ namespace Stealth.Enemies
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            Robots.Clear();
+            s_Robots.Clear();
         }
     }
 }

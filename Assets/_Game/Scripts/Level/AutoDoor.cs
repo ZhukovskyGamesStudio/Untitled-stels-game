@@ -34,7 +34,17 @@ namespace Stealth.Level
         /// <summary>Seconds the vault door's wheel spins (drawing the bolts) before the door moves, and how many turns.</summary>
         public const float VaultSpinTime = 1.8f, VaultWheelTurns = 1.5f;
 
-        public static readonly List<AutoDoor> All = new();
+        static readonly List<AutoDoor> s_All = new();
+        public static readonly Registry<AutoDoor> All = new(s_All);
+
+        /// <summary>The door with this index in the house, or null (none, or a negative index).</summary>
+        public static AutoDoor ByIndex(int index)
+        {
+            if (index < 0) return null;
+            foreach (var x in s_All)
+                if (x != null && x.Index == index) return x;
+            return null;
+        }
 
         MeshFilter[] m_LeafMeshes;
 
@@ -428,8 +438,8 @@ namespace Stealth.Level
         /// <summary>Which way a both-ways door swings (pure): away from the agent that opens it (+1: to +Z).</summary>
         public static float AwayFrom(Vector3 door, Vector3 forward, Vector3 agent) => Vector3.Dot(agent - door, forward) > 0f ? -1f : 1f;
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         /// <summary>Pure rule: open if any agent stands within the radius on the same floor.</summary>
         public static bool ShouldOpen(Vector3 door, IEnumerable<Vector3> agents, float radius = OpenRadius)
@@ -616,7 +626,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
             s_Agents.Clear();
             s_Players = default;
             s_GatheredFrame = -1;

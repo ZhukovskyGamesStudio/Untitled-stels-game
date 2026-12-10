@@ -10,7 +10,16 @@ namespace Stealth.Items
     /// </summary>
     public class WorldItem : MonoBehaviour
     {
-        public static readonly List<WorldItem> All = new();
+        static readonly List<WorldItem> s_All = new();
+        public static readonly Registry<WorldItem> All = new(s_All);
+
+        /// <summary>A thing of this shape lying in the world (the first found), or null.</summary>
+        public static WorldItem FirstOf(byte shape)
+        {
+            foreach (var x in s_All)
+                if (x != null && x.Shape == shape) return x;
+            return null;
+        }
 
         public ItemVisuals Visuals;
         [SerializeField] internal MeshFilter MeshFilter;
@@ -63,8 +72,8 @@ namespace Stealth.Items
         /// <summary>Hidden locally while a pickup request is on its way (see <see cref="HideWhileTaking"/>).</summary>
         public bool Taking => m_HiddenUntil >= 0f;
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         public void SetLook(byte shape, byte color)
         {
@@ -259,7 +268,7 @@ namespace Stealth.Items
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
             s_Parts.Clear();
         }
     }

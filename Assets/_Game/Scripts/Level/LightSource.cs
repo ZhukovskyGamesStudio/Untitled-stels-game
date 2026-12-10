@@ -12,7 +12,8 @@ namespace Stealth.Level
     [RequireComponent(typeof(Light)), ExecuteAlways]
     public class LightSource : MonoBehaviour
     {
-        public static readonly List<LightSource> All = new();
+        static readonly List<LightSource> s_All = new();
+        public static readonly Registry<LightSource> All = new(s_All);
 
         /// <summary>
         /// How bright the lights LOOK in the current visual style (<see cref="Configs.StyleWorld.LightScale"/>). Purely visual:
@@ -41,10 +42,10 @@ namespace Stealth.Level
 
         public Light Light => m_Light != null ? m_Light : m_Light = GetComponent<Light>();
 
-        void OnEnable() => All.Add(this);
+        void OnEnable() => s_All.Add(this);
         void OnDisable()
         {
-            All.Remove(this);
+            s_All.Remove(this);
             if (m_Raw >= 0f && Light != null) Light.intensity = m_Raw; // leave the light as the game set it
             m_Raw = m_Shown = m_Scale = -1f;
         }
@@ -91,7 +92,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
             VisualScale = 1f;
             GlowScale = 1f;
             CeilingGlow = default;

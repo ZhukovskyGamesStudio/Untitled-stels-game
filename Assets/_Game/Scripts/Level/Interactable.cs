@@ -13,7 +13,16 @@ namespace Stealth.Level
     /// </summary>
     public abstract class Interactable : MonoBehaviour, IReachTarget
     {
-        public static readonly List<Interactable> All = new();
+        static readonly List<Interactable> s_All = new();
+        public static readonly Registry<Interactable> All = new(s_All);
+
+        /// <summary>The usable thing of this kind with this index in the house, or null.</summary>
+        public static Interactable Find(UseKind kind, int index)
+        {
+            foreach (var x in s_All)
+                if (x != null && x.Kind == kind && x.Index == index) return x;
+            return null;
+        }
 
         public abstract UseKind Kind { get; }
         /// <summary>Which one of its kind (prop index in the layout, door index, seat number…); -1 = not set up yet.</summary>
@@ -48,8 +57,8 @@ namespace Stealth.Level
 
         protected virtual void OnConfigured() { }
 
-        protected virtual void OnEnable() => All.Add(this);
-        protected virtual void OnDisable() => All.Remove(this);
+        protected virtual void OnEnable() => s_All.Add(this);
+        protected virtual void OnDisable() => s_All.Remove(this);
 
         /// <summary>
         /// The one in reach of a player (same floor, nothing between the hands and it) and, with <paramref name="aim"/>,
@@ -69,7 +78,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
         }
     }
 }

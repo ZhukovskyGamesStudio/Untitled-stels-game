@@ -486,7 +486,7 @@ namespace Stealth.Audio
             m_WasCursor = cursor;
         }
 
-        void Prune<TKey, TValue>(Dictionary<TKey, TValue> map, ICollection<TKey> alive) where TKey : Object
+        void Prune<TKey, TValue>(Dictionary<TKey, TValue> map, Registry<TKey> alive) where TKey : Object
         {
             if (map.Count == alive.Count) return;
             m_Gone.Clear();

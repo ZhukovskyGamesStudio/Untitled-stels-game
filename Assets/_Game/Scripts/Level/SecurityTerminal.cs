@@ -15,7 +15,8 @@ namespace Stealth.Level
     /// </summary>
     public class SecurityTerminal : MonoBehaviour, IReachTarget
     {
-        public static readonly List<SecurityTerminal> All = new();
+        static readonly List<SecurityTerminal> s_All = new();
+        public static readonly Registry<SecurityTerminal> All = new(s_All);
 
         /// <summary>Stand this close (metres, horizontally) to use it.</summary>
         public const float Reach = 1.7f;
@@ -102,11 +103,11 @@ namespace Stealth.Level
         /// <summary>A map terminal: the floor on each of its pictures, lowest first (<see cref="MonitorRules.MapFloors"/>).</summary>
         public IReadOnlyList<int> MapFloors => m_Floors;
 
-        void OnEnable() => All.Add(this);
+        void OnEnable() => s_All.Add(this);
 
         void OnDisable()
         {
-            All.Remove(this);
+            s_All.Remove(this);
             if (s_Feeding == this) s_Feeding = null;
         }
 
@@ -625,7 +626,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
             s_Corners.Clear();
             s_Feeding = default;
         }

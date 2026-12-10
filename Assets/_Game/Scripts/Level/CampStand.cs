@@ -16,7 +16,8 @@ namespace Stealth.Level
     public class CampStand : Interactable
     {
         /// <summary>Every stand standing now (the server checks a pick against its stand's reach).</summary>
-        public static readonly List<CampStand> Stands = new();
+        static readonly List<CampStand> s_Stands = new();
+        public static readonly Registry<CampStand> Stands = new(s_Stands);
 
         [Tooltip("The notice's text: «?» until the building is built, its name after.")]
         [SerializeField] internal Text Title;
@@ -44,13 +45,13 @@ namespace Stealth.Level
         protected override void OnEnable()
         {
             base.OnEnable();
-            Stands.Add(this);
+            s_Stands.Add(this);
         }
 
         protected override void OnDisable()
         {
             base.OnDisable();
-            Stands.Remove(this);
+            s_Stands.Remove(this);
         }
 
         /// <summary>The stand of <paramref name="building"/>, or null.</summary>
@@ -94,7 +95,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            Stands.Clear();
+            s_Stands.Clear();
         }
     }
 }

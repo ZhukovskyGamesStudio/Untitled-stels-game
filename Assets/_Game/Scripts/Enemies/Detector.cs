@@ -58,7 +58,16 @@ namespace Stealth.Enemies
         public const ulong Nobody = ulong.MaxValue;
         /// <summary>Layer of a marked detector's models: the renderer draws them through walls (feature "MarkedXray").</summary>
         public const int XrayLayer = 8;
-        public static readonly List<Detector> All = new();
+        static readonly List<Detector> s_All = new();
+        public static readonly Registry<Detector> All = new(s_All);
+
+        /// <summary>A robot carrying a thing of this shape (the first found), or null.</summary>
+        public static Detector Carrying(byte shape)
+        {
+            foreach (var x in s_All)
+                if (x != null && x.Cargo >= 0 && DecodeCargo(x.Cargo).shape == shape) return x;
+            return null;
+        }
 
         /// <summary>One-shot effects shown on every peer (see <see cref="Pulse"/>).</summary>
         protected internal const byte PulseRadio = 1, PulseShot = 2, PulseStomp = 3, PulseLift = 4, PulseLower = 5, PulseShelve = 6;
@@ -118,7 +127,7 @@ namespace Stealth.Enemies
             NetId = netId;
             IsServer = isServer;
             IsSpawned = true;
-            All.Add(this);
+            s_All.Add(this);
             OnSpawned();
             RefreshStatus();
             VisualStyles.Dress(gameObject);
@@ -126,7 +135,7 @@ namespace Stealth.Enemies
 
         public void Despawned()
         {
-            All.Remove(this);
+            s_All.Remove(this);
             IsSpawned = false;
             m_Link = null;
             OnDespawned();
@@ -368,7 +377,7 @@ namespace Stealth.Enemies
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
         }
     }
 }

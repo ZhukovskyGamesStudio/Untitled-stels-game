@@ -11,7 +11,8 @@ namespace Stealth.Level
     /// </summary>
     public class LiftDoor : MonoBehaviour
     {
-        public static readonly List<LiftDoor> All = new();
+        static readonly List<LiftDoor> s_All = new();
+        public static readonly Registry<LiftDoor> All = new(s_All);
 
         [SerializeField] internal Transform PanelA, PanelB;
         [SerializeField] internal BoxCollider Blocker;
@@ -45,8 +46,8 @@ namespace Stealth.Level
             return Mathf.Abs(local.y) < 1.2f && Mathf.Abs(local.x) < Width / 2f + 0.15f && local.z > -0.7f && local.z < 0.45f;
         }
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         void Update()
         {
@@ -78,7 +79,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
         }
     }
 }

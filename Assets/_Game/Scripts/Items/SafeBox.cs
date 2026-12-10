@@ -14,7 +14,17 @@ namespace Stealth.Items
     /// </summary>
     public class SafeBox : MonoBehaviour, IReachTarget
     {
-        public static readonly List<SafeBox> All = new();
+        static readonly List<SafeBox> s_All = new();
+        public static readonly Registry<SafeBox> All = new(s_All);
+
+        /// <summary>The safe with this index in the house, or null (none, or a negative index).</summary>
+        public static SafeBox ByIndex(int index)
+        {
+            if (index < 0) return null;
+            foreach (var x in s_All)
+                if (x != null && x.Index == index) return x;
+            return null;
+        }
 
         /// <summary>Stand this close to start cracking.</summary>
         public const float Reach = 1.8f;
@@ -46,8 +56,8 @@ namespace Stealth.Items
         MaterialPropertyBlock m_Block;
         int m_Shown = -1;
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         public void Configure(int index, int houseSeed)
         {
@@ -225,7 +235,7 @@ namespace Stealth.Items
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
         }
     }
 }

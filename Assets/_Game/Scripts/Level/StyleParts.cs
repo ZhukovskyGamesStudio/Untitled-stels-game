@@ -17,15 +17,16 @@ namespace Stealth.Level
         [SerializeField] internal GameObject[] Own = new GameObject[0];
         [SerializeField] internal GameObject[] Default = new GameObject[0];
 
-        public static readonly List<StyleParts> All = new();
+        static readonly List<StyleParts> s_All = new();
+        public static readonly Registry<StyleParts> All = new(s_All);
 
         void OnEnable()
         {
-            All.Add(this);
+            s_All.Add(this);
             Show(VisualStyles.Current != null ? VisualStyles.Current.name : null);
         }
 
-        void OnDisable() => All.Remove(this);
+        void OnDisable() => s_All.Remove(this);
 
         /// <summary>Shows the parts for the style named <paramref name="style"/> (null = the base look).</summary>
         public void Show(string style)
@@ -47,7 +48,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
         }
     }
 }

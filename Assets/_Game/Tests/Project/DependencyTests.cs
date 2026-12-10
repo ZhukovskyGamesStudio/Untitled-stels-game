@@ -78,6 +78,26 @@ namespace Stealth.Tests
                 + "Run.View…), or add the narrow member to the interface it belongs to in Game/Run.cs:\n" + string.Join("\n", found));
         }
 
+        static readonly Regex OpenCollection = new(
+            @"public\s+static\s+(?:readonly\s+)?(?:List|HashSet|Dictionary|Queue|Stack|SortedList|SortedDictionary)<[^;=(]*>\s+(?<name>\w+)\s*(?:=(?!>)(?<init>[^;]*);|;)");
+
+        /// <summary>
+        /// A live set others read (the players, the robots, the things lying about) is a <c>Registry&lt;T&gt;</c>: read only
+        /// outside the class that keeps it, which alone adds and removes — so who changes the set reads from one file. Find
+        /// one thing by its index with the keeper's named lookup (<c>AutoDoor.ByIndex</c>, <c>Interactable.Find</c>,
+        /// <c>WorldItem.FirstOf</c>), not a <c>FirstOrDefault</c> of your own. A table filled where it is declared
+        /// (<c>= new() { … }</c>) is a constant and allowed.
+        /// </summary>
+        [Test]
+        public void SharedCollectionsAreChangedOnlyByTheirKeeper()
+        {
+            var open = Code().SelectMany(f => OpenCollection.Matches(f.Value).Cast<Match>()
+                    .Where(m => !m.Groups["init"].Value.Contains("{"))
+                    .Select(m => $"{f.Key}: {m.Groups["name"].Value}")).ToList();
+            CollectionAssert.IsEmpty(open, "a public static collection anyone can change — keep the list private (s_All) and show it as "
+                + "public static readonly Registry<T> All = new(s_All):\n" + string.Join("\n", open));
+        }
+
         [Test]
         public void SceneIsSearchedOnlyBySceneQuery()
         {

@@ -16,7 +16,8 @@ namespace Stealth.Level
         [Tooltip("The grille: swings down on its hinge while the grate is open.")]
         [SerializeField] internal Transform Lid;
 
-        public static readonly List<VentGrate> Grates = new();
+        static readonly List<VentGrate> s_Grates = new();
+        public static readonly Registry<VentGrate> Grates = new(s_Grates);
 
         public override UseKind Kind => UseKind.VentGrate;
         /// <summary>Under the ceiling: reached from the floor below (the screwdriver) and from the duct above.</summary>
@@ -44,13 +45,13 @@ namespace Stealth.Level
         protected override void OnEnable()
         {
             base.OnEnable();
-            Grates.Add(this);
+            s_Grates.Add(this);
         }
 
         protected override void OnDisable()
         {
             base.OnDisable();
-            Grates.Remove(this);
+            s_Grates.Remove(this);
         }
 
         public void Setup(int index, int room, bool closed = false)
@@ -112,7 +113,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            Grates.Clear();
+            s_Grates.Clear();
         }
     }
 }

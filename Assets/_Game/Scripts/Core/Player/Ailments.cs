@@ -62,17 +62,18 @@ namespace Stealth.Player
             public double Until { get; init; }
         }
 
-        public static readonly List<Patch> All = new();
+        static readonly List<Patch> s_All = new();
+        public static readonly Registry<Patch> All = new(s_All);
 
         /// <summary>How far above or below a patch still counts as in it (one storey apart is out), metres.</summary>
         public const float Height = 2f;
 
         public static void Add(HazardKind kind, Vector3 position, float radius, double until) =>
-            All.Add(new Patch { Kind = kind, Position = position, Radius = radius, Until = until });
+            s_All.Add(new Patch { Kind = kind, Position = position, Radius = radius, Until = until });
 
-        public static void Expire(double now) => All.RemoveAll(p => p.Until <= now);
+        public static void Expire(double now) => s_All.RemoveAll(p => p.Until <= now);
 
-        public static void Clear() => All.Clear();
+        public static void Clear() => s_All.Clear();
 
         /// <summary>A point is in a patch of this kind now.</summary>
         public static bool At(HazardKind kind, Vector3 point, double now)

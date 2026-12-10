@@ -75,7 +75,7 @@ namespace Stealth.Game
                     m_Game.Locks.ToggleStorageServer(player, prop, part);
                     return;
             }
-            var thing = Interactable.All.FirstOrDefault(i => i.Kind == kind && i.Index == index);
+            var thing = Interactable.Find(kind, index);
             if (thing == null) return;
             if (!ServerReach.WithinFlat(player.transform.position, thing.Point, thing.Reach)) return;
             if (!Perception.ReachClear(player.Hands, thing.Point, thing.ReachRoot)) return; // not through a wall

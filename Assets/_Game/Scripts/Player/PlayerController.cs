@@ -64,7 +64,8 @@ namespace Stealth.Player
         public PlayerCarriedView CarriedView => m_CarriedViewPart ??= new PlayerCarriedView(this);
 
         public static PlayerController Local { get; private set; }
-        public static readonly List<PlayerController> All = new();
+        static readonly List<PlayerController> s_All = new();
+        public static readonly Registry<PlayerController> All = new(s_All);
         /// <summary>The local player appeared (true) or left (false): the menu camera reacts.</summary>
         public static event System.Action<bool> LocalChanged;
 
@@ -255,7 +256,7 @@ namespace Stealth.Player
             IsOwner = isOwner;
             IsServer = isServer;
             IsSpawned = true;
-            All.Add(this);
+            s_All.Add(this);
             ApplyColor();
             name = $"Player_{clientId}";
             VisualStyles.Dress(gameObject);
@@ -286,7 +287,7 @@ namespace Stealth.Player
         public void Unbind()
         {
             if (IsServer && !IsOwner) Run.Reconnects?.PlayerLeftServer(this); // keep the backpack and the spot for a reconnect
-            All.Remove(this);
+            s_All.Remove(this);
             IsSpawned = false;
             m_Link = null;
             if (Local != this) return;
@@ -961,7 +962,7 @@ namespace Stealth.Player
         static void ResetStatics()
         {
             Local = default;
-            All.Clear();
+            s_All.Clear();
             LocalChanged = null;
             HoldCursor = default;
             Mates.Clear();

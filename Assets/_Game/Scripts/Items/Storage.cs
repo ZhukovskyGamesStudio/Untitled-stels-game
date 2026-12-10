@@ -19,7 +19,17 @@ namespace Stealth.Items
     /// </summary>
     public class Storage : MonoBehaviour
     {
-        public static readonly List<Storage> All = new();
+        static readonly List<Storage> s_All = new();
+        public static readonly Registry<Storage> All = new(s_All);
+
+        /// <summary>The storage furniture with this index in the house, or null (none, or a negative index).</summary>
+        public static Storage ByIndex(int index)
+        {
+            if (index < 0) return null;
+            foreach (var x in s_All)
+                if (x != null && x.Index == index) return x;
+            return null;
+        }
 
         [Tooltip("Every door is a compartment of its own (staff lockers): all hinged on the right, handle on the left, no pairs opening from the middle — but a bank of just two opens from the middle like a cupboard (each door stands at its own outer side, neither before the other's compartment)")]
         [SerializeField] internal bool Individual;
@@ -84,8 +94,8 @@ namespace Stealth.Items
             public Collider[] Colliders { get; init; }
         }
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         void Awake() => BindParts();
 
@@ -326,7 +336,7 @@ namespace Stealth.Items
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
         }
     }
 }
