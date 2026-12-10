@@ -19,6 +19,9 @@ namespace Stealth.Game
     /// </summary>
     public sealed class GameStarts
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+
         readonly GameManager m_Game;
 
         internal GameStarts(GameManager owner)
@@ -176,7 +179,7 @@ namespace Stealth.Game
             m_Game.DriveUntil = 0;
             m_Game.GoAt = 0;
             m_Game.LeaveAt = 0;
-            Vehicles.Car.Active?.ClearSeatsServer();
+            TheCar?.ClearSeatsServer();
             foreach (var p in PlayerController.All) p.Callouts.LeaveHatchServer();
             int index = Mathf.Max(0, m_Game.Level.Index);
             int seed = HouseKinds.SeedOf(kind, index, LevelRandom.Mix(m_Game.m_RunSeed, m_Game.Level.Seed, ++m_CheatHouses));

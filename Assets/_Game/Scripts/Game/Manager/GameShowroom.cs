@@ -23,6 +23,10 @@ namespace Stealth.Game
     /// </summary>
     public sealed class GameShowroom
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+        static Car TheCar => Car.Active;
+
         readonly GameManager m_Game;
 
         internal GameShowroom(GameManager owner)
@@ -52,7 +56,7 @@ namespace Stealth.Game
         public void ShowroomServer()
         {
             if (!m_Game.IsServerSide || m_Game.Phase != RunPhase.Playing || m_Game.DriveUntil > 0 || ActiveLevel.Layout == null || !ActiveLevel.Ready) return;
-            Vehicles.Car.Active?.ClearSeatsServer();
+            TheCar?.ClearSeatsServer();
             foreach (var p in PlayerController.All) p.Callouts.LeaveHatchServer();
             m_Game.OpenedKeys.Add(OpenKeys.Showroom(ShowroomVisit() + 1));
             m_Game.OpenedVersion++;
@@ -81,7 +85,7 @@ namespace Stealth.Game
             }
             if (visit == h.Visit) return;
             h.Visit = visit;
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             if (me == null) return;
             int count = ShowroomPieces(layout);
             var origin = FurnitureShowroom.Origin(layout.SizeX, layout.Floors);

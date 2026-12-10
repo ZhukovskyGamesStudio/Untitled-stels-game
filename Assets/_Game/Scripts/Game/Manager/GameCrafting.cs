@@ -23,6 +23,9 @@ namespace Stealth.Game
     /// </summary>
     public sealed class GameCrafting
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+
         readonly GameManager m_Game;
 
         internal GameCrafting(GameManager owner)
@@ -39,7 +42,7 @@ namespace Stealth.Game
         /// <summary>Whether a player at <paramref name="position"/> can work at the car's bench.</summary>
         public bool AtBench(Vector3 position)
         {
-            var bench = Vehicles.Car.Active != null ? Vehicles.Car.Active.Bench : null;
+            var bench = TheCar != null ? TheCar.Bench : null;
             return bench != null && ServerReach.WithinFlat(position, bench.Point, bench.Reach + 0.6f)
                    && Mathf.Abs(position.y - bench.Point.y) < 2.2f;
         }

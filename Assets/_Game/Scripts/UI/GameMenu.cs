@@ -19,6 +19,10 @@ namespace Stealth.UI
         static GameCamp CampSite => Run.CampSite;
         static bool InRun => Run.Active;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+        static VoiceCapture TheVoiceCapture => VoiceCapture.Instance;
+
         public static bool IsOpen { get => Game.UiFocus.PauseMenu; private set => Game.UiFocus.PauseMenu = value; }
         public static bool SettingsOpen { get; private set; }
         /// <summary>The settings page open in the settings menu (null: the menu of pages).</summary>
@@ -207,7 +211,7 @@ namespace Stealth.UI
                 Unstuck.onClick.AddListener(() =>
                 {
                     IsOpen = false;
-                    PlayerController.Local?.Placement.RequestUnstuck();
+                    LocalPlayer?.Placement.RequestUnstuck();
                 });
             PauseSettings.onClick.AddListener(OpenSettings);
             Leave.onClick.AddListener(() =>
@@ -502,7 +506,7 @@ namespace Stealth.UI
                 else if (SettingsOpen) CloseSettings();
                 else if (LookOpen && !running) CloseLook();
                 // at a terminal, a safe or a vault console Esc leaves that first; the next one opens the menu
-                else if (running && !IsOpen && Stealth.Player.PlayerController.Local != null && Stealth.Player.PlayerController.Local.Terminals.LeaveModeOnEscape()) { }
+                else if (running && !IsOpen && LocalPlayer != null && LocalPlayer.Terminals.LeaveModeOnEscape()) { }
                 else if (running) IsOpen = !IsOpen;
             }
             if (running && LookOpen) CloseLook();
@@ -630,7 +634,7 @@ namespace Stealth.UI
             SetLabel(VoiceDevice, Loc.F("menu.voice_device", device));
             MicSensitivityLabel.text = Loc.F("menu.voice_sensitivity", VoicePrefs.Sensitivity * 100f);
             VoiceVolumeLabel.text = Loc.F("menu.voice_volume", VoicePrefs.Volume * 100f);
-            var cap = VoiceCapture.Instance;
+            var cap = TheVoiceCapture;
             bool live = cap != null && cap.Running;
             MicLevelLabel.text = !VoiceNative.Available ? Loc.T("menu.voice_unavailable")
                 : live ? Loc.T("menu.voice_level") : Loc.T("menu.voice_no_mic");

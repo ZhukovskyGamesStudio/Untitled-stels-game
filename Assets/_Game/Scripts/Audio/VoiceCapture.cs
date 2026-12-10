@@ -18,6 +18,9 @@ namespace Stealth.Audio
     /// </summary>
     public class VoiceCapture : MonoBehaviour
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         public static VoiceCapture Instance { get; private set; }
 
         /// <summary>The settings page is open: run the microphone for its level meter even in the menu.</summary>
@@ -95,7 +98,7 @@ namespace Stealth.Audio
         void Update()
         {
             bool want = !m_Failed && VoiceNative.Available && VoicePrefs.Mode != VoiceMode.Off
-                && (Testing || PlayerController.Local != null) && PollMicrophone();
+                && (Testing || LocalPlayer != null) && PollMicrophone();
             if (!want)
             {
                 StopMic();
@@ -209,7 +212,7 @@ namespace Stealth.Audio
         /// <summary>Main thread: what the worker has encoded goes out, and the robots hear this player talk.</summary>
         void Send()
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             Transmitting = m_Open && me != null;
             while (m_Packets.TryDequeue(out var p))
             {

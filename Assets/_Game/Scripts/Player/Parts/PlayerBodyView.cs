@@ -15,6 +15,10 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerBodyView
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+        static Stealth.Vehicles.Car TheCar => Stealth.Vehicles.Car.Active;
+
         readonly PlayerController m_Player;
 
         internal PlayerBodyView(PlayerController owner)
@@ -156,7 +160,7 @@ namespace Stealth.Player
             // through these eyes sees the body under them the same way (not in a seat: there the rig moves the eyes, and
             // the watcher's camera follows the owner's own)
             bool inside = m_Player.IsOwner && !BodyShown;
-            var watcher = m_Player.WatchedHere && m_Player.SeatIndex < 0 ? PlayerController.Local.Camera : null;
+            var watcher = m_Player.WatchedHere && m_Player.SeatIndex < 0 ? LocalPlayer.Camera : null;
             Rig.Eyes = inside && m_Player.Camera != null ? m_Player.Camera.transform : watcher != null ? watcher.transform : null;
             bool torch = m_Player.ViewFlashlight != null && m_Player.ViewFlashlight.activeSelf;
             // One way for every eye: the thing hangs before the holder's eyes and his right hand takes it there by its
@@ -205,7 +209,7 @@ namespace Stealth.Player
         /// </summary>
         void HoldTheWheel()
         {
-            var car = Vehicles.Car.Active;
+            var car = TheCar;
             if (m_Player.SeatIndex != 0 || m_Player.Downed || car == null || car.Steering == null)
             {
                 Rig.Controls.LetGoOfWheel();
@@ -488,7 +492,7 @@ namespace Stealth.Player
         internal void FollowRig()
         {
             // in the car every peer puts the model right on its seat (the synced position lags behind the moving car)
-            var car = Vehicles.Car.Active;
+            var car = TheCar;
             int seat = m_Player.SeatIndex;
             if (seat >= 0 && car.Seats[seat] != null && m_Player.Model != null)
             {

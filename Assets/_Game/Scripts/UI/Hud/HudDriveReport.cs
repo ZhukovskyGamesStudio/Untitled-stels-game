@@ -17,6 +17,9 @@ namespace Stealth.UI
     /// </summary>
     public sealed class HudDriveReport
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Stealth.Vehicles.Car TheCar => Stealth.Vehicles.Car.Active;
+
         readonly GameHUD m_Hud;
 
         DriveReportView m_Report;
@@ -33,7 +36,7 @@ namespace Stealth.UI
         public void ShowHouseStats(IRunView gm)
         {
             if (m_Hud.DriveReportPrefab == null) return;
-            var car = Vehicles.Car.Active;
+            var car = TheCar;
             bool on = car != null && gm.DriveUntil > 0 && gm.LastTitles.Count > 0 && gm.LastTitlesAt >= 0f && Time.time - gm.LastTitlesAt < 240f;
             if (!on && m_Report == null) return;
             if (m_Report == null) m_Report = Object.Instantiate(m_Hud.DriveReportPrefab);

@@ -22,6 +22,10 @@ namespace Stealth.UI
         static ExplorationMap Exploration => Run.Exploration;
         static Stealth.Vehicles.CarUpgrades Upgrades => Run.Upgrades;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+        static SewerLocation TheSewer => SewerLocation.Active;
+
         readonly GameHUD m_Hud;
 
         readonly GainTracker m_Gain = new();
@@ -190,9 +194,9 @@ namespace Stealth.UI
         static bool InTheSewer(IRunView gm)
         {
             if (gm.Phase == RunPhase.Sewer) return true;
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             var l = ActiveLevel.Layout;
-            if (me == null || l == null || SewerLocation.Active == null) return false;
+            if (me == null || l == null || TheSewer == null) return false;
             var at = me.transform.position;
             return at.y < LevelLayout.Underground && !Basement.Contains(l.Cellar, at + Vector3.up * 0.5f);
         }

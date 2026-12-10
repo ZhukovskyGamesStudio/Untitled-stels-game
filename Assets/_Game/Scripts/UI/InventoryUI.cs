@@ -29,6 +29,11 @@ namespace Stealth.UI
         static GameSewer Sewer => Run.Sewer;
         static IRunView View => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+        static Car TheCar => Car.Active;
+        static StashBoard TheStashBoard => StashBoard.Instance;
+
         InventoryBedView m_BedView;
         InventoryBenchView m_BenchView;
         InventoryShelfView m_ShelfView;
@@ -121,11 +126,11 @@ namespace Stealth.UI
         /// <summary>World item under the crosshair / cursor (in reach), null if none.</summary>
         public WorldItem Hover => m_Hover;
 
-        internal static PlayerController Me => PlayerController.Local;
-        internal static StashBoard Board => StashBoard.Instance;
+        internal static PlayerController Me => LocalPlayer;
+        internal static StashBoard Board => TheStashBoard;
         /// <summary>The stash of the hatch the local player is at (the entry's or the exit's), null elsewhere.</summary>
-        internal static TeamStash Stash => InRun && PlayerController.Local != null
-            ? Sewer.StashAt(PlayerController.Local.transform.position) : null;
+        internal static TeamStash Stash => InRun && LocalPlayer != null
+            ? Sewer.StashAt(LocalPlayer.transform.position) : null;
 
         void Awake()
         {
@@ -496,7 +501,7 @@ namespace Stealth.UI
         /// <summary>The thing in the car's bed nearest to the ray (within its aim radius and the hands' reach), or null.</summary>
         static Vehicles.CargoPiece RaycastCargo(PlayerController me, Ray ray)
         {
-            var car = Vehicles.Car.Active;
+            var car = TheCar;
             if (car == null || (car.transform.position - me.transform.position).magnitude > InventoryCarBed.CarReach) return null;
             Vehicles.CargoPiece best = null;
             float bestMiss = float.MaxValue;

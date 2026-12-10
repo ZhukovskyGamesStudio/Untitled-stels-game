@@ -20,11 +20,11 @@ namespace Stealth.Level
 
         void OnEnable()
         {
-            VisualStyles.GeometryChanged += Apply;
+            VisualStyles.GeometryChanged.Listen(Apply);
             Apply();
         }
 
-        void OnDisable() => VisualStyles.GeometryChanged -= Apply;
+        void OnDisable() => VisualStyles.GeometryChanged.Unlisten(Apply);
 
         void Start() => Apply(); // (the level builder may have moved the lamp after it was made)
 

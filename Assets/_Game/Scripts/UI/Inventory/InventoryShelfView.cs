@@ -23,6 +23,9 @@ namespace Stealth.UI
         static GameUpgradeBench UpgradeBench => Run.UpgradeBench;
         static IRunView View => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+
         readonly InventoryUI m_Ui;
 
         internal InventoryShelfView(InventoryUI owner)
@@ -32,14 +35,14 @@ namespace Stealth.UI
 
         readonly UiPool<Image>[] m_ShelfHighlights = new UiPool<Image>[CarShelves.Count];
 
-        static CarShelf ShelfOf(int number) => Car.Active != null ? Car.Active.Shelf(number) : null;
+        static CarShelf ShelfOf(int number) => TheCar != null ? TheCar.Shelf(number) : null;
 
         /// <summary>The car's surfaces (the bed, the shelves) show their grids: the inventory open or a drag, at the car.</summary>
         internal bool SurfacesShown(PlayerController me)
         {
-            return Car.Active != null && InRun && me != null && (me.CursorMode || m_Ui.Source != InventoryUI.DragSource.None) &&
+            return TheCar != null && InRun && me != null && (me.CursorMode || m_Ui.Source != InventoryUI.DragSource.None) &&
                    View.Phase is RunPhase.Sewer or RunPhase.Playing &&
-                   (Car.Active.transform.position - me.transform.position).magnitude <= InventoryCarBed.CarReach;
+                   (TheCar.transform.position - me.transform.position).magnitude <= InventoryCarBed.CarReach;
         }
 
         /// <summary>The cell of a grid board the ray meets on its face (and how far along the ray), if it meets it within the grid.</summary>

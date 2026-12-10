@@ -17,6 +17,9 @@ namespace Stealth.UI
         // what it takes from the run (null with no game)
         static bool InRun => Run.Active;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         [SerializeField] internal GameObject Root;
         [SerializeField] internal RectTransform Canvas;
         [SerializeField] internal StartSlotView[] Slots;
@@ -39,17 +42,17 @@ namespace Stealth.UI
         /// <summary>The previous / next saved character (the figure changes at once, for everyone).</summary>
         static void ChangeLook(int by)
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             if (me == null || !me.Choosing) return;
             s_CharactersAt = -1f;
             if (me.BodyView.StepOwnCharacter(by)) Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
         }
 
-        static void Done() => PlayerController.Local?.Loadout.FinishChoosing();
+        static void Done() => LocalPlayer?.Loadout.FinishChoosing();
 
         void Update()
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             bool on = InRun && me != null && me.Choosing && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;

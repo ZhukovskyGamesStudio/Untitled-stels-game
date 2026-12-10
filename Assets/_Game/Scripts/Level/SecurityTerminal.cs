@@ -15,6 +15,9 @@ namespace Stealth.Level
     /// </summary>
     public class SecurityTerminal : MonoBehaviour, IReachTarget
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Stealth.Player.PlayerController LocalPlayer => Stealth.Player.PlayerController.Local;
+
         static readonly List<SecurityTerminal> s_All = new();
         public static readonly Registry<SecurityTerminal> All = new(s_All);
 
@@ -265,7 +268,7 @@ namespace Stealth.Level
         /// <summary>Eyes here see its monitors live (near it, on its floor) — or the local player sits at it.</summary>
         public bool Live(Vector3 eye)
         {
-            var me = Player.PlayerController.Local;
+            var me = LocalPlayer;
             if (me != null && me.UsingTerminal == this) return true;
             var to = eye - transform.position;
             return Mathf.Abs(to.y) < 2.6f && to.sqrMagnitude < LiveRange * LiveRange;
@@ -274,7 +277,7 @@ namespace Stealth.Level
         /// <summary>The eyes of the local player (null: none yet).</summary>
         public static Vector3? LocalEye()
         {
-            var me = Player.PlayerController.Local;
+            var me = LocalPlayer;
             if (me == null) return null;
             return me.Camera != null ? me.Camera.transform.position : me.transform.position + Vector3.up * 1.6f;
         }
@@ -294,7 +297,7 @@ namespace Stealth.Level
             }
             if (s_Feeding != null && s_Feeding != this)
             {
-                var me = Player.PlayerController.Local;
+                var me = LocalPlayer;
                 if (me == null || me.UsingTerminal != this) return false;
             }
             s_Feeding = this;

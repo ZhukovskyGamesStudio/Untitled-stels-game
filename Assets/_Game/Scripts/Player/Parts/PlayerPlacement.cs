@@ -19,6 +19,9 @@ namespace Stealth.Player
         static IRunCommands Commands => Run.Commands;
         static GameReconnects Reconnects => Run.Reconnects;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static SewerLocation TheSewer => SewerLocation.Active;
+
         readonly PlayerController m_Player;
 
         internal PlayerPlacement(PlayerController owner)
@@ -55,7 +58,7 @@ namespace Stealth.Player
 
         internal void PlaceOnLevelIfNeeded()
         {
-            var sewer = SewerLocation.Active;
+            var sewer = TheSewer;
             if (ServerPlace is Vector3 place && (sewer != null || ActiveLevel.Layout != null))
             {
                 ServerPlace = null;
@@ -112,7 +115,7 @@ namespace Stealth.Player
                 return;
             }
             var fallback = new List<Vector3>();
-            var sewer = SewerLocation.Active;
+            var sewer = TheSewer;
             if (sewer != null && (!sewer.UnderHouse || m_Player.transform.position.y < LevelLayout.Underground)) // (up in the house: its own spots)
                 foreach (var s in sewer.Spawns) fallback.Add(s.position);
             else if (ActiveLevel.Layout is { } layout)

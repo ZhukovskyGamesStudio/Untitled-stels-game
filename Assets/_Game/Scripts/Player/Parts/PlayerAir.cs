@@ -10,6 +10,9 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerAir
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static SewerLocation TheSewer => SewerLocation.Active;
+
         readonly PlayerController m_Player;
 
         internal PlayerAir(PlayerController owner)
@@ -39,7 +42,7 @@ namespace Stealth.Player
                 // The sewer (and the basement's tunnels): a damp indoor haze, the background is the haze too (never the default
                 // sky colour) — the same on the drive in the sewer and in the basement's approach (Level.DrivePath).
                 GasView.Hide();
-                if (layout == null && SewerLocation.Active == null) return;
+                if (layout == null && TheSewer == null) return;
                 var a = VisualStyles.World;
                 // a thick black haze: the far tunnel sinks into black whatever the style's indoor haze looks like; the style's
                 // own ambient (the picture's, not gameplay's) all but gone

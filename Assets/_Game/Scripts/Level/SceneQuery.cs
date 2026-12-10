@@ -12,6 +12,9 @@ namespace Stealth.Level
     /// </summary>
     public static class SceneQuery
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         /// <summary>
         /// Every renderer in the scene — the house, the car, the players: a style dresses them all
         /// (<see cref="VisualStyles"/>), the development audit looks for pink ones.
@@ -32,7 +35,7 @@ namespace Stealth.Level
         /// <summary>The camera the picture is seen through: the local player's, else Unity's main camera (menus, the camp).</summary>
         public static Camera ViewCamera()
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             return me != null && me.Camera != null ? me.Camera : Camera.main;
         }
     }

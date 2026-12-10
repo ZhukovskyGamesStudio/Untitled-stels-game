@@ -13,6 +13,9 @@ namespace Stealth.Audio
     /// </summary>
     public class GuardSounds : MonoBehaviour
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static AudioDirector TheAudioDirector => AudioDirector.Instance;
+
         [SerializeField] internal AudioSource Source;
         [SerializeField] internal AudioClip Charging, Patrolling, Chasing;
         [Tooltip("Loudness of each, over the loops' volume.")]
@@ -64,7 +67,7 @@ namespace Stealth.Audio
             if (Time.time >= m_NextMuffle)
             {
                 m_NextMuffle = Time.time + 0.2f;
-                m_Muffle = AudioDirector.Instance != null ? AudioDirector.Instance.Muffle(transform.position) : 1f;
+                m_Muffle = TheAudioDirector != null ? TheAudioDirector.Muffle(transform.position) : 1f;
             }
             Source.volume = m_Fade * Tuning.Audio.Mix.Loops * m_Muffle;
         }

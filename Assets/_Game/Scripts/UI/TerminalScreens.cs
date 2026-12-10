@@ -22,6 +22,9 @@ namespace Stealth.UI
         static bool InRun => Run.Active;
         static IRunView View => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         [Tooltip("A world-space canvas per floor a map terminal shows (MonitorRules.MaxMapFloors), each with its map: drawn far below the house and photographed into MapFeeds.")]
         [SerializeField] internal RectTransform[] MapScreens;
         [SerializeField] internal MapView[] Maps;
@@ -81,7 +84,7 @@ namespace Stealth.UI
 
         void LateUpdate()
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             var gm = View;
             bool on = me != null && InRun && View.Phase == RunPhase.Playing;
             ShowMaps(on ? gm : null, me);

@@ -20,6 +20,10 @@ namespace Stealth.UI
         static GameSewer Sewer => Run.Sewer;
         static IRunView View => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+        static CarRadio TheRadio => CarRadio.Active;
+
         readonly InventoryUI m_Ui;
 
         internal InventoryDrops(InventoryUI owner)
@@ -116,13 +120,13 @@ namespace Stealth.UI
             {
                 // onto the car's radio: it goes in and plays (the one in it comes out into the backpack)
                 inv.RequestCassette(m_Ui.DragIndex);
-                Sfx.At(bank?.Pickup, Vehicles.CarRadio.Active.transform.position, 0.8f, Sfx.Group.Items);
+                Sfx.At(bank?.Pickup, TheRadio.transform.position, 0.8f, Sfx.Group.Items);
             }
             else if (m_Ui.Source == InventoryUI.DragSource.Inventory && AtHopper(me, mouseRay))
             {
                 // into the shredder: this one thing burns into fuel
                 inv.RequestDeposit(m_Ui.DragIndex);
-                Sfx.At(bank?.Stash, Vehicles.Car.Active.Hopper.Point, 0.9f, Sfx.Group.Items);
+                Sfx.At(bank?.Stash, TheCar.Hopper.Point, 0.9f, Sfx.Group.Items);
             }
             else if (m_Ui.Source == InventoryUI.DragSource.Inventory) DropIntoWorld(me, inv, mouseRay);
             // a thing from the bed let go anywhere but a cell: into the first free spot
@@ -171,7 +175,7 @@ namespace Stealth.UI
             else if (View.Phase is RunPhase.Sewer or RunPhase.Playing && Sewer.AtCar(me.transform.position))
             {
                 inv.Stash.RequestStashAll();
-                var car = Vehicles.Car.Active;
+                var car = TheCar;
                 Sfx.At(Sfx.Bank?.Stash, car.Bed != null ? car.Bed.position : car.transform.position, 0.9f, Sfx.Group.Items);
             }
         }
@@ -205,7 +209,7 @@ namespace Stealth.UI
         /// <summary>The mouse is over the car's radio (fitted, within reach): a cassette let go there goes in.</summary>
         internal static bool AtRadio(Ray ray)
         {
-            var radio = Vehicles.CarRadio.Active;
+            var radio = TheRadio;
             return radio != null && radio.Slot != null && radio.isActiveAndEnabled
                    && radio.Slot.Raycast(ray, out _, PlayerInventory.ReachDistance + 0.5f);
         }
@@ -213,7 +217,7 @@ namespace Stealth.UI
         /// <summary>Whether the ray points at the car's hopper (a thing let go there burns into fuel).</summary>
         internal static bool AtHopper(PlayerController me, Ray ray)
         {
-            var hopper = Vehicles.Car.Active != null ? Vehicles.Car.Active.Hopper : null;
+            var hopper = TheCar != null ? TheCar.Hopper : null;
             if (hopper == null || (hopper.Point - me.transform.position).magnitude > hopper.Reach + 0.8f) return false;
             var v = hopper.Point - ray.origin;
             float along = Vector3.Dot(v, ray.direction);

@@ -23,6 +23,11 @@ namespace Stealth.Game
     /// </summary>
     public class GameManager : MonoBehaviour, IWorldState, IRunView, IItemSpawner, IAlarm, IRunCommands
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+        static Car TheCar => Car.Active;
+        static SewerLocation TheSewer => SewerLocation.Active;
+
         GameArrival m_ArrivalsPart;
         GameCamp m_CampSitePart;
         GameCaptives m_CaptivesPart;
@@ -186,7 +191,7 @@ namespace Stealth.Game
 
         /// <summary>Where the team trades now: the hatch in a house, the stash board in the sewer.</summary>
         /// <summary>Where the stash board hangs for the local player (the hatch of the house they are at), null outside a house.</summary>
-        public Vector3? TradePosition => PlayerController.Local != null ? Sewer.TradePositionFor(PlayerController.Local.transform.position) : Sewer.TradePositionFor(Vector3.zero);
+        public Vector3? TradePosition => LocalPlayer != null ? Sewer.TradePositionFor(LocalPlayer.transform.position) : Sewer.TradePositionFor(Vector3.zero);
 
         /// <summary>A player standing here can use the stash of a hatch (the entry or the exit of the house).</summary>
         public bool CanTradeAt(Vector3 position) => Sewer.StashAt(position) != null;
@@ -232,8 +237,8 @@ namespace Stealth.Game
             get
             {
                 if (ChosenLane >= 0) return CostOf(ChosenLane);
-                var sewer = SewerLocation.Active;
-                var car = Vehicles.Car.Active;
+                var sewer = TheSewer;
+                var car = TheCar;
                 var options = RouteOptions;
                 if (sewer != null && car != null && options.Count > 0)
                 {
@@ -250,7 +255,7 @@ namespace Stealth.Game
 
         public event Action<string> OnBanner;
         /// <summary>Any banner on this peer (the sound director listens).</summary>
-        public static event Action<string> BannerShown;
+        public static readonly Signal<string> BannerShown = new();
 
         // ------------------------------------------------------------------ binding (called by the network twin)
 
@@ -354,8 +359,8 @@ namespace Stealth.Game
             // wears the look of the house before — let go earlier, those materials were destroyed under it (pink, for everyone)
             if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReleaseAfterTeardown(build));
             if (Debug.isDebugBuild) VisualStyles.AuditMissing(); // (dev builds: what would draw pink, named)
-            PlayerController.Local?.ReportBuilt(info.Seed); // (the server holds the car's arrival until every peer says so)
-            if (PlayerController.Local != null) PlayerController.Local.Air.SnapAir(); // under the house in the sewer: its air at once
+            LocalPlayer?.ReportBuilt(info.Seed); // (the server holds the car's arrival until every peer says so)
+            if (LocalPlayer != null) LocalPlayer.Air.SnapAir(); // under the house in the sewer: its air at once
             Debug.Log($"[Game] Level {info.Index} built: seed {info.Seed}, {HouseKinds.Name(layout.Kind)} ({layout.Mass}) {layout.SizeX:0}x{layout.SizeZ:0} m, {layout.Rooms.Count} rooms, {layout.Floors} floors for {layout.Players} players");
         }
 
@@ -523,7 +528,7 @@ namespace Stealth.Game
             float radius = Tuning.Player.Team.RevealRadius;
             foreach (var p in PlayerController.All)
             {
-                if (!IsServerSide && p != PlayerController.Local) continue;
+                if (!IsServerSide && p != LocalPlayer) continue;
                 var eye = p.Camera != null && p.IsOwner ? p.Camera.transform.position : p.transform.position + Vector3.up * p.Height * 0.9f;
                 if (eye.y < LevelLayout.Underground) continue; // down in the basement or the sewer: the house's floor is not seen through
                 map.RevealAround(eye, radius, Tuning.Player.Team.OutsideRevealRadius);
@@ -628,7 +633,7 @@ namespace Stealth.Game
             text = Loc.Unpack(text);
             Debug.Log("[Game] " + text);
             OnBanner?.Invoke(text);
-            BannerShown?.Invoke(text);
+            BannerShown.Raise(text);
         }
 
         /// <summary>Server time the car stops beside the alcove in the new house's basement, replicated.</summary>
@@ -877,7 +882,6 @@ namespace Stealth.Game
         {
             Instance = default;
             LevelStartTime = default;
-            BannerShown = null;
         }
     }
 }

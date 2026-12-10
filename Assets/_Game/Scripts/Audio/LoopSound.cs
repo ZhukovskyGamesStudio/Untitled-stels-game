@@ -11,6 +11,9 @@ namespace Stealth.Audio
     [RequireComponent(typeof(AudioSource))]
     public class LoopSound : MonoBehaviour
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static AudioDirector TheAudioDirector => AudioDirector.Instance;
+
         [SerializeField] internal AudioSource Source;
 
         bool m_On = true;
@@ -47,7 +50,7 @@ namespace Stealth.Audio
         {
             if (Time.time < m_NextMuffle) return;
             m_NextMuffle = Time.time + 0.2f;
-            float muffle = AudioDirector.Instance != null ? AudioDirector.Instance.Muffle(transform.position) : 1f;
+            float muffle = TheAudioDirector != null ? TheAudioDirector.Muffle(transform.position) : 1f;
             float target = m_On ? Tuning.Audio.Mix.Loops * muffle : 0f;
             if (!Mathf.Approximately(Source.volume, target)) Source.volume = target;
         }

@@ -25,6 +25,9 @@ namespace Stealth.Vehicles
         static bool InRun => Run.Active;
         static Cargo RunCargo => Run.Cargo;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static AudioDirector TheAudioDirector => AudioDirector.Instance;
+
         public static Car Active { get; private set; }
         public const int SeatCount = 4;
         public const ulong Nobody = ulong.MaxValue;
@@ -541,7 +544,7 @@ namespace Stealth.Vehicles
             if (Engine.clip == null && Sfx.Bank != null) { Engine.clip = Sfx.Bank.CarEngine; if (Engine.clip != null) Engine.Play(); }
             float revs = Mathf.Clamp01(Mathf.Abs(Speed) / Mathf.Max(1f, m_Physics.Settings.MaxSpeed));
             float target = EngineOn || m_Scripted ? 0.55f + 0.35f * revs : 0f;
-            float muffle = AudioDirector.Instance != null ? AudioDirector.Instance.Muffle(transform.position) : 1f;
+            float muffle = TheAudioDirector != null ? TheAudioDirector.Muffle(transform.position) : 1f;
             Engine.volume = Mathf.MoveTowards(Engine.volume, target * muffle, Time.deltaTime * 1.5f);
             Engine.pitch = Mathf.Lerp(Engine.pitch, 0.8f + revs * 1.1f + Mathf.Abs(m_Input.Throttle) * 0.15f, 1f - Mathf.Exp(-5f * Time.deltaTime));
         }

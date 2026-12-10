@@ -16,6 +16,9 @@ namespace Stealth.Level
     /// </summary>
     public class VaultConsole : Interactable
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         [Tooltip("The panel's screen: red while locked, green once solved.")]
         [SerializeField] internal Renderer Screen;
         [Tooltip("Pictures on the status strip: a shut padlock (red) until solved, an open one (green) after.")]
@@ -167,7 +170,7 @@ namespace Stealth.Level
             if (at != null)
             {
                 var face = VaultConsoleRules.Unpack(at.ConsolePacked, dial);
-                if (m_EventSeen && face.Serial != m_LastSerial) Happened(face.Event, at == PlayerController.Local, now);
+                if (m_EventSeen && face.Serial != m_LastSerial) Happened(face.Event, at == LocalPlayer, now);
                 m_LastSerial = face.Serial;
                 m_EventSeen = true;
                 m_Face = face;

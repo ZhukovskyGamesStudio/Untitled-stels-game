@@ -22,6 +22,9 @@ namespace Stealth.Game
     /// </summary>
     public sealed class GameReconnects
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         readonly GameManager m_Game;
 
         internal GameReconnects(GameManager owner)
@@ -66,7 +69,7 @@ namespace Stealth.Game
                 player.Placement.PlaceServer(left.Position + Vector3.up * 0.05f, left.Yaw);
                 return;
             }
-            var host = PlayerController.Local;
+            var host = LocalPlayer;
             if (host == null || host == player || host.SeatIndex >= 0 || host.InHatch) return; // the usual spawn is right there
             player.Placement.PlaceServer(BesideHost(host), host.transform.eulerAngles.y);
         }

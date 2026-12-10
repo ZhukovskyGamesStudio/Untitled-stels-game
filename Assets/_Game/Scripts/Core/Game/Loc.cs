@@ -30,7 +30,7 @@ namespace Stealth
 
         /// <summary>Bumped on every language change: presenters that cache texts compare it (like <c>Controls.Version</c>).</summary>
         public static int Version { get; private set; }
-        public static event Action Changed;
+        public static readonly Signal Changed = new();
 
         public static Language Language
         {
@@ -54,7 +54,7 @@ namespace Stealth
             if (save) { Prefs.SetInt(PrefKey, (int)l); Prefs.Save(); }
             if (!changed) return;
             Version++;
-            Changed?.Invoke();
+            Changed.Raise();
         }
 
         static Language Saved()
@@ -194,7 +194,7 @@ namespace Stealth
                     s_Table[key] = values;
                 }
             Version++;
-            Changed?.Invoke();
+            Changed.Raise();
         }
 
         /// <summary>A cell may hold "\n" for a line break.</summary>

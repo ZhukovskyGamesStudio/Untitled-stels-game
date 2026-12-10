@@ -17,6 +17,9 @@ namespace Stealth.UI
     /// </summary>
     public sealed class HudClock
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         readonly GameHUD m_Hud;
 
         readonly List<float> m_Ticks = new();
@@ -76,7 +79,7 @@ namespace Stealth.UI
             }
             if (m_Hud.ZoneTab != null)
             {
-                var me = PlayerController.Local;
+                var me = LocalPlayer;
                 var layout = Stealth.Level.ActiveLevel.Layout;
                 bool inHouse = me != null && layout != null && layout.Zones != null && layout.RoomAt(me.transform.position + Vector3.up * 0.3f) != null;
                 Ui.Show(m_Hud.ZoneTab, inHouse);

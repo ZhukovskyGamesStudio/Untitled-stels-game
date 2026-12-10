@@ -15,6 +15,9 @@ namespace Stealth.Vehicles
         static bool InRun => Run.Active;
         static CarUpgrades Upgrades => Run.Upgrades;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static StorageBot TheStorageBot => StorageBot.Active;
+
         [Tooltip("The trunk's four shelves (1 shown at level 1, 2 at level 2, all at level 3: CarShelves.Fitted).")]
         [SerializeField] internal GameObject[] Shelves;
         [Tooltip("What the engine adds to the shredder, level 1, 2 and 3 (each shown from its level up).")]
@@ -35,7 +38,7 @@ namespace Stealth.Vehicles
             for (int i = 0; Shredder != null && i < Shredder.Length; i++) Show(Shredder[i], i < engine);
             Show(PanicButton, up != null && up.Level(CarUpgrade.Teleport) > 0);
             Show(Radio, up != null && up.Level(CarUpgrade.Radio) > 0);
-            Show(KennelMule, StorageBot.Active == null);
+            Show(KennelMule, TheStorageBot == null);
         }
 
         static void Show(GameObject go, bool on)

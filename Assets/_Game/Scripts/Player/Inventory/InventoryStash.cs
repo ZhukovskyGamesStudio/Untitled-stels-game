@@ -21,6 +21,9 @@ namespace Stealth.Player
         static GameSewer Sewer => Run.Sewer;
         static IRunView View => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+
         readonly PlayerInventory m_Inv;
 
         internal InventoryStash(PlayerInventory owner)
@@ -104,8 +107,8 @@ namespace Stealth.Player
             if (carried.Count == 0) return;
             if (!AtHatch(out var stash))
             {
-                if (!InRun || View.Phase is not (RunPhase.Sewer or RunPhase.Playing) || Vehicles.Car.Active == null || !m_Inv.CanAct ||
-                    (Vehicles.Car.Active.transform.position - m_Inv.transform.position).magnitude >= 5f) return;
+                if (!InRun || View.Phase is not (RunPhase.Sewer or RunPhase.Playing) || TheCar == null || !m_Inv.CanAct ||
+                    (TheCar.transform.position - m_Inv.transform.position).magnitude >= 5f) return;
                 // at the car: onto its bed
                 carried.Sort((a, b) => ItemCatalog.Cells(b.Shape).CompareTo(ItemCatalog.Cells(a.Shape)));
                 bool any = false;

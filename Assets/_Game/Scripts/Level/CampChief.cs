@@ -20,6 +20,9 @@ namespace Stealth.Level
         static bool InRun => Run.Active;
         static IRunView View => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         [Tooltip("The chief himself (a person living down here).")]
         public Resident Body;
         [Tooltip("The exclamation mark over his head (an icon: shown while he has an errand to give; it turns to the camera and bobs).")]
@@ -87,7 +90,7 @@ namespace Stealth.Level
             if (Time.time < m_QuietUntil) return;
 
             // calling the team over while he has an errand and someone is near enough to hear
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             bool near = me != null && (me.transform.position - transform.position).sqrMagnitude < CampChiefRules.CallReach * CampChiefRules.CallReach;
             m_Clock = offers && near ? m_Clock + Time.deltaTime : 0f;
             int call = offers && near ? CampChiefRules.CallAt(m_Clock) : -1;

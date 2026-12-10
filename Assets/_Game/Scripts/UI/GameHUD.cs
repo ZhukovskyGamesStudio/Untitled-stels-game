@@ -24,6 +24,9 @@ namespace Stealth.UI
         static bool InRun => Run.Active;
         static IRunView View => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         public static GameHUD Instance { get; private set; }
 
         public const float IconRange = 25f;
@@ -213,7 +216,7 @@ namespace Stealth.UI
         void Awake()
         {
             Instance = this;
-            Stealth.Player.PlayerController.LocalHit += FlashHit;
+            Stealth.Player.PlayerController.LocalHit.Listen(FlashHit);
             if (RunOverToCamp != null) RunOverToCamp.onClick.AddListener(() => Commands?.RequestRestart());
             // the tablet's screen lives in the world (on the tablet in the hand), not under the HUD's overlay canvas
             if (TabletScreen != null)
@@ -227,7 +230,7 @@ namespace Stealth.UI
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
-            Stealth.Player.PlayerController.LocalHit -= FlashHit;
+            Stealth.Player.PlayerController.LocalHit.Unlisten(FlashHit);
             Stealth.Game.UploadPace.Set(false); // (never left fast after the HUD is gone)
             if (TabletScreen != null) Destroy(TabletScreen.gameObject); // (detached into the world)
         }
@@ -251,7 +254,7 @@ namespace Stealth.UI
                 m_Subscribed = gm;
             }
             Clock.ShowFps();
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             bool active = InRun && me != null;
             if (InRun) Loading.ShowLoadingFade(gm, me); // black from the first frame of a session until the player stands in place
             else Loading.Reset();

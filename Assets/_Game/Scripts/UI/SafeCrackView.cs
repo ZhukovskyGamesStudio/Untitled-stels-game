@@ -19,6 +19,9 @@ namespace Stealth.UI
     /// </summary>
     public class SafeCrackView : MonoBehaviour
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         [SerializeField] internal GameObject Root;
         [Tooltip("What shakes on a wrong try and pops in on opening (the panel with its shadow).")]
         [SerializeField] internal RectTransform Panel;
@@ -69,7 +72,7 @@ namespace Stealth.UI
 
         void Update()
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             var dial = me != null ? me.Cracking : null;
             // at a safe and at a vault panel's dial alike the dial turns on the thing itself: only the recorder here
             bool atSafe = dial != null && (me.CrackingSafe != null || me.CrackingConsole != null) && ScopeRoot != null;

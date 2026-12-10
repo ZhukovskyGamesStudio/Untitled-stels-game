@@ -12,6 +12,9 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerCarriedView
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Stealth.Vehicles.Car TheCar => Stealth.Vehicles.Car.Active;
+
         readonly PlayerController m_Player;
 
         internal PlayerCarriedView(PlayerController owner)
@@ -55,7 +58,7 @@ namespace Stealth.Player
         /// </summary>
         internal void HoldRemoteSeat()
         {
-            var car = Vehicles.Car.Active;
+            var car = TheCar;
             if (m_Player.SeatIndex < 0 || car == null || !car.Scripted || m_Player.SeatIndex >= car.Seats.Length || car.Seats[m_Player.SeatIndex] == null) return;
             m_Player.transform.SetPositionAndRotation(car.Seats[m_Player.SeatIndex].position - Vector3.up * PlayerController.SeatDrop, car.transform.rotation);
             // …and the body on its seat again now that the player is: it was put there in Update, off where the network's

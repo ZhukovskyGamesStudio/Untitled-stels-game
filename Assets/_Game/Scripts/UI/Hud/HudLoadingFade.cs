@@ -17,6 +17,10 @@ namespace Stealth.UI
     /// </summary>
     public sealed class HudLoadingFade
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Stealth.Vehicles.Car TheCar => Stealth.Vehicles.Car.Active;
+        static SewerLocation TheSewer => SewerLocation.Active;
+
         readonly GameHUD m_Hud;
 
         internal HudLoadingFade(GameHUD hud)
@@ -44,7 +48,7 @@ namespace Stealth.UI
         public void ShowLoadingFade(IRunView gm, PlayerController me)
         {
             if (m_Hud.LoadingFade == null) { Stealth.Game.UploadPace.Set(false); return; }
-            var sewer = SewerLocation.Active;
+            var sewer = TheSewer;
             if (sewer != null && sewer.UnderHouse) sewer = null; // (a house's own sewer is part of the house: nothing to load)
             int here = sewer != null ? sewer.GetHashCode() : ActiveLevel.Layout != null ? ActiveLevel.Layout.Seed : 0;
             bool loading = false;
@@ -57,7 +61,7 @@ namespace Stealth.UI
             else if (here != m_LoadedFor)
             {
                 if (m_LoadingSince < 0f) m_LoadingSince = Time.unscaledTime;
-                loading = LoadingRules.StillLoading(me != null, me != null && me.PlacedHere, sewer != null, Vehicles.Car.Active != null,
+                loading = LoadingRules.StillLoading(me != null, me != null && me.PlacedHere, sewer != null, TheCar != null,
                     Time.unscaledTime - m_LoadingSince);
                 if (!loading) { m_LoadedFor = here; m_LoadingSince = -1f; }
             }
