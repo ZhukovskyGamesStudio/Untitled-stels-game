@@ -16,11 +16,11 @@ namespace Stealth.UI
 
         void OnEnable()
         {
-            Loc.Changed += Apply;
+            Loc.Changed.Listen(Apply);
             Apply();
         }
 
-        void OnDisable() => Loc.Changed -= Apply;
+        void OnDisable() => Loc.Changed.Unlisten(Apply);
 
         public void Apply()
         {

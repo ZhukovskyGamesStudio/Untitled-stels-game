@@ -22,6 +22,9 @@ namespace Stealth.Audio
         static bool InRun => Run.Active;
         static IRunView View => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         public static AudioDirector Instance { get; private set; }
 
         [SerializeField] internal SoundBank Bank;
@@ -93,14 +96,14 @@ namespace Stealth.Audio
             Loop(AmbienceInside, Bank.OfficeHum);
             Loop(AmbienceOutside, Bank.GasWind);
             Loop(AlarmSource, Bank.Alarm);
-            GameManager.BannerShown += OnBanner;
-            ProceduralLegs.FootDown += OnFootDown;
+            GameManager.BannerShown.Listen(OnBanner);
+            ProceduralLegs.FootDown.Listen(OnFootDown);
         }
 
         void OnDestroy()
         {
-            GameManager.BannerShown -= OnBanner;
-            ProceduralLegs.FootDown -= OnFootDown;
+            GameManager.BannerShown.Unlisten(OnBanner);
+            ProceduralLegs.FootDown.Unlisten(OnFootDown);
             if (Instance == this) Instance = null;
         }
 
@@ -159,7 +162,7 @@ namespace Stealth.Audio
         void Update()
         {
             AudioListener.volume = DevFlags.Mute ? 0f : GameSettings.MasterVolume;
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             var gm = View;
             bool inGame = me != null && InRun && ActiveLevel.Layout != null;
             m_InHouse = inGame && View.Phase == RunPhase.Playing;
@@ -209,7 +212,7 @@ namespace Stealth.Audio
         }
 
         /// <summary>Where this peer's ears are now (voice chat measures walls and distance from here).</summary>
-        public static Vector3 Ears => Instance != null ? Instance.m_Listener : ListenerPosition(PlayerController.Local);
+        public static Vector3 Ears => Instance != null ? Instance.m_Listener : ListenerPosition(LocalPlayer);
 
         /// <summary>Where the ears are: the local player's head (or the teammate they watch), else the menu camera.</summary>
         static Vector3 ListenerPosition(PlayerController me)

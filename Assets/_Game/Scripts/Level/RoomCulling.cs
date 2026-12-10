@@ -26,6 +26,9 @@ namespace Stealth.Level
     /// </summary>
     public static class RoomCulling
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static SewerLocation TheSewer => SewerLocation.Active;
+
         /// <summary>Off: everything is drawn (the profiling scenario compares).</summary>
         public static bool Enabled = true;
 
@@ -179,7 +182,7 @@ namespace Stealth.Level
                 Register(root, layout);
             }
             if (s_Rooms == null) return;
-            var sewer = SewerLocation.Active;
+            var sewer = TheSewer;
             if (sewer != s_Sewer || (sewer != null && sewer.Built != s_SewerBuilt)) RegisterBelow(root, sewer);
             bool under = eye.y < LevelLayout.Underground;
             if (s_Task != null && s_Task.IsCompleted)
@@ -440,7 +443,7 @@ namespace Stealth.Level
                 go.GetComponentsInChildren(found);
                 foreach (var r in found) AddArea(r);
             }
-            RegisterBelow(root, SewerLocation.Active);
+            RegisterBelow(root, TheSewer);
         }
 
         /// <summary>The basement's pieces and the sewer under the house (once it stands whole).</summary>

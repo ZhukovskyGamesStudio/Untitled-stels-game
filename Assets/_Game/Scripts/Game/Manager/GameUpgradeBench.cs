@@ -24,6 +24,10 @@ namespace Stealth.Game
     /// </summary>
     public sealed class GameUpgradeBench
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+        static Workbench TheWorkbench => Workbench.Active;
+
         readonly GameManager m_Game;
 
         internal GameUpgradeBench(GameManager owner)
@@ -38,7 +42,7 @@ namespace Stealth.Game
         public bool AtShelf(Vector3 position, int shelf)
         {
             if (!CarShelves.Fitted(shelf, m_Game.Upgrades.Level(CarUpgrade.Trunk))) return false;
-            var at = Vehicles.Car.Active != null ? Vehicles.Car.Active.Shelf(shelf) : null;
+            var at = TheCar != null ? TheCar.Shelf(shelf) : null;
             return at != null && ServerReach.WithinFlat(position, at.Point, Vehicles.CarShelf.Reach + 0.6f) && Mathf.Abs(position.y - at.Point.y) < 2.4f;
         }
 
@@ -64,7 +68,7 @@ namespace Stealth.Game
         /// <summary>Whether a player at <paramref name="position"/> can work at the garage's upgrade bench.</summary>
         public bool AtUpgradeBench(Vector3 position)
         {
-            var bench = Workbench.Active;
+            var bench = TheWorkbench;
             return bench != null && m_Game.Phase == RunPhase.Playing && ServerReach.WithinFlat(position, bench.Point, bench.Reach + 0.6f)
                    && Mathf.Abs(position.y - bench.Point.y) < 2.2f;
         }

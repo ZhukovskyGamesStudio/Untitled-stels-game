@@ -99,17 +99,64 @@ namespace Stealth.Tests
                 + "(static GameSewer Sewer => Run.Sewer;) and use the name:\n" + string.Join("\n", found));
         }
 
+        static readonly Regex SingletonDeclared = new(@"public\s+static\s+(?<type>\w+)\s+(?<prop>Instance|Active|Current|Local)\s*\{\s*get;\s*private\s+set;");
+        static readonly Regex HeadDeclaration = new(@"^\s*static\s+[\w.<>?]+\s+\w+\s*=>\s*[\w.]+;\s*$");
+
+        /// <summary>
+        /// The scene's one-of-a-kind objects (a class's own <c>public static X Instance/Active/Current/Local { get; private set; }</c>:
+        /// the local player, the car, the sewer, the HUD…) are dependencies like the run: a class that uses one lists it at
+        /// its head (<c>static Car TheCar =&gt; Car.Active;</c>) and uses the name, so everything a class takes from outside
+        /// reads from one block. The singleton's own file, the network layer and GameManager's own instance (Run) aside.
+        /// </summary>
+        [Test]
+        public void SingletonsAreTakenOnlyInDependencyDeclarations()
+        {
+            var code = Code();
+            var singletons = code.SelectMany(f => SingletonDeclared.Matches(f.Value).Cast<Match>()
+                    .Where(m => m.Groups["type"].Value != "GameManager" && f.Value.Contains("class " + m.Groups["type"].Value))
+                    .Select(m => (file: f.Key, use: new Regex(@"(?<![\w])" + m.Groups["type"].Value + @"\." + m.Groups["prop"].Value + @"\b"))))
+                .ToList();
+            Assert.That(singletons.Count, Is.GreaterThan(10), "the scan finds the singletons");
+            var found = code.Where(f => !f.Key.StartsWith("Net/"))
+                .SelectMany(f => f.Value.Split('\n').Select((line, i) => (line, i))
+                    .Where(x => singletons.Any(s => s.file != f.Key && s.use.IsMatch(x.line)) && !HeadDeclaration.IsMatch(x.line.TrimEnd('\r')))
+                    .Select(x => $"{f.Key}:{x.i + 1}: {x.line.Trim()}")).ToList();
+            CollectionAssert.IsEmpty(found, "a singleton used inside a method — declare it at the head of the class "
+                + "(static Car TheCar => Car.Active;) and use the name:\n" + string.Join("\n", found));
+        }
+
+        static readonly Regex StaticEvent = new(@"\bstatic\s+event\b");
+        static readonly Regex OneArgumentListen = new(@"(?<signal>[\w.]+)\.Listen\(\s*(?<handler>[^,()]+?)\s*\)\s*;");
+
+        /// <summary>
+        /// A static notice is a <see cref="Signal"/>, never a static event: its listeners go when a new Play begins (the code
+        /// is not reloaded — a static event kept the last Play's handlers) and each one either lets go itself
+        /// (<c>Listen(h)</c> with <c>Unlisten(h)</c> in the same file, a component's OnEnable / OnDisable) or names the scope it
+        /// lives in (<c>Listen(h, Scope.House)</c>). So how long a listener stays reads from where it listens.
+        /// </summary>
+        [Test]
+        public void EverySignalListenerLetsGoOrNamesItsScope()
+        {
+            var code = Code();
+            var events = code.Where(f => StaticEvent.IsMatch(f.Value)).Select(f => f.Key + ": a static event — make it a Signal");
+            var held = code.SelectMany(f => OneArgumentListen.Matches(f.Value).Cast<Match>()
+                .Where(m => !f.Value.Contains(m.Groups["signal"].Value + ".Unlisten(" + m.Groups["handler"].Value + ")"))
+                .Select(m => $"{f.Key}: {m.Value} — never Unlisten-ed: let it go, or Listen(handler, Scope.…)"));
+            var found = events.Concat(held).ToList();
+            CollectionAssert.IsEmpty(found, string.Join("\n", found));
+        }
+
         static readonly Regex ScopeBegin = new(@"\bScopes\.Begin\s*\(");
 
         /// <summary>
         /// Each scope begins in one known place (Core/Game/Scopes.cs says which): App in Boot, Session in GameManager.Bind/Unbind,
-        /// Run in GameManager.StartRunServer and a client's ApplyReplicated, House in ActiveLevel. Anyone else beginning one
+        /// Run in GameStarts.StartRunServer and a client's ApplyReplicated, House in ActiveLevel. Anyone else beginning one
         /// would wipe state that is not theirs.
         /// </summary>
         [Test]
         public void ScopesBeginOnlyAtTheirBoundaries()
         {
-            string[] boundaries = { "Game/Boot.cs", "Game/GameManager.cs", "Level/ActiveLevel.cs" };
+            string[] boundaries = { "Game/Boot.cs", "Game/GameManager.cs", "Game/Manager/GameStarts.cs", "Level/ActiveLevel.cs" };
             var found = Code().Where(f => !boundaries.Contains(f.Key) && ScopeBegin.IsMatch(f.Value)).Select(f => f.Key).ToList();
             CollectionAssert.IsEmpty(found, "a scope begun outside its boundary — let the state be a Scoped<T> of the scope it lives in:\n"
                 + string.Join("\n", found));

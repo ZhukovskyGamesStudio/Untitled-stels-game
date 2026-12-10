@@ -27,6 +27,10 @@ namespace Stealth.Player
         static GameReconnects Reconnects => Run.Reconnects;
         static IRunView RunView => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Stealth.Vehicles.Car TheCar => Stealth.Vehicles.Car.Active;
+        static SewerLocation TheSewer => SewerLocation.Active;
+
         PlayerAilments m_AilmentsPart;
         PlayerAir m_AirPart;
         PlayerBodyView m_BodyViewPart;
@@ -72,7 +76,7 @@ namespace Stealth.Player
         static readonly List<PlayerController> s_All = new();
         public static readonly Registry<PlayerController> All = new(s_All);
         /// <summary>The local player appeared (true) or left (false): the menu camera reacts.</summary>
-        public static event System.Action<bool> LocalChanged;
+        public static readonly Signal<bool> LocalChanged = new();
 
         public const float StandHeight = 1.8f;
         /// <summary>The body's capsule radius, metres: as slim as the person drawn — one stands right up against furniture and walls.</summary>
@@ -279,7 +283,7 @@ namespace Stealth.Player
                 Camera.clearFlags = CameraClearFlags.SolidColor; // the sky is drawn by the gas pass (GasView), never the engine's skybox
                 Listener.enabled = true;
                 foreach (var r in BodyRenderers) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-                LocalChanged?.Invoke(true);
+                LocalChanged.Raise(true);
             }
             else
             {
@@ -298,7 +302,7 @@ namespace Stealth.Player
             if (Local != this) return;
             Local = null;
             GasView.Hide();
-            LocalChanged?.Invoke(false);
+            LocalChanged.Raise(false);
         }
 
         /// <summary>Client: health as decided by the server.</summary>
@@ -589,7 +593,7 @@ namespace Stealth.Player
         // ------------------------------------------------------------------ messages (delivered by the network twin)
 
         /// <summary>This peer's own player was hit (the direction away from the source): the HUD flashes it.</summary>
-        public static event System.Action<Vector3> LocalHit;
+        public static readonly Signal<Vector3> LocalHit = new();
 
         /// <summary>Owner: the server says we were hit.</summary>
         public void OnHitFeedback(Vector3 awayFromSource)
@@ -597,7 +601,7 @@ namespace Stealth.Player
             Audio.Sfx.Ui(Audio.Sfx.Bank?.Hurt, 1f, Audio.Sfx.Group.Robots);
             Motor.AddImpulse(awayFromSource * 6f + Vector3.up * 2.5f);
             Motor.AddTrauma(0.7f);
-            LocalHit?.Invoke(awayFromSource);
+            LocalHit.Raise(awayFromSource);
         }
 
         /// <summary>Server-owned: caught in a net — no walking until torn out of it.</summary>
@@ -830,7 +834,7 @@ namespace Stealth.Player
             get
             {
                 if (Placement.ServerPlace != null) return false;
-                var sewer = SewerLocation.Active;
+                var sewer = TheSewer;
                 if (sewer != null && !sewer.UnderHouse) return Placement.PlacedSewer == sewer; // (a house's own sewer: the house is where we are put)
                 var layout = ActiveLevel.Layout;
                 return layout != null && (PlacedSeed == layout.Seed || layout.PlayerSpawns.Count == 0);
@@ -909,7 +913,7 @@ namespace Stealth.Player
         public bool AtUpgrades { get; internal set; }
 
         /// <summary>The seat of the car this player sits on (0 the driver's … 3), −1 = on foot (from the car's replicated seats).</summary>
-        public int SeatIndex => Vehicles.Car.Active != null ? Vehicles.Car.Active.SeatOf(ClientId) : -1;
+        public int SeatIndex => TheCar != null ? TheCar.SeatOf(ClientId) : -1;
 
         public bool Driving => SeatIndex == 0;
 
@@ -968,10 +972,8 @@ namespace Stealth.Player
         {
             Local = default;
             s_All.Clear();
-            LocalChanged = null;
             HoldCursor = default;
             Mates.Clear();
-            LocalHit = null;
         }
     }
 }

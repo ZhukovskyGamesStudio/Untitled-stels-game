@@ -8,20 +8,23 @@ namespace Stealth.Audio
     /// </summary>
     public static class Sfx
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static AudioDirector TheAudioDirector => AudioDirector.Instance;
+
         public enum Group { Robots, Items, Footsteps, Ui }
 
-        public static SoundBank Bank => AudioDirector.Instance != null ? AudioDirector.Instance.Bank : null;
+        public static SoundBank Bank => TheAudioDirector != null ? TheAudioDirector.Bank : null;
 
         /// <summary>A one-shot in the world (3D).</summary>
         public static void At(AudioClip clip, Vector3 position, float volume = 1f, Group group = Group.Robots, float pitch = 1f)
         {
-            if (clip != null && AudioDirector.Instance != null) AudioDirector.Instance.PlayAt(clip, position, volume, group, pitch);
+            if (clip != null && TheAudioDirector != null) TheAudioDirector.PlayAt(clip, position, volume, group, pitch);
         }
 
         /// <summary>A one-shot without a position (interface, things that happen to you).</summary>
         public static void Ui(AudioClip clip, float volume = 1f, Group group = Group.Ui)
         {
-            if (clip != null && AudioDirector.Instance != null) AudioDirector.Instance.PlayFlat(clip, volume, group);
+            if (clip != null && TheAudioDirector != null) TheAudioDirector.PlayFlat(clip, volume, group);
         }
     }
 }

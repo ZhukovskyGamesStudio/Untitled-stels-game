@@ -123,14 +123,14 @@ namespace Stealth.Enemies
             Errands.LootRng = new System.Random(rng.Next());
             Roles.BeginRoleServer();
             Gait.BeginTripodServer();
-            NoiseSystem.OnNoise += OnNoise;
+            NoiseSystem.OnNoise.Listen(OnNoise);
             if (Traits.HeardOnly <= 0f) PatrolToNextPoint(); // (ears only: it stands where it was put)
         }
 
         protected override void OnDespawned()
         {
             s_Robots.Remove(this);
-            if (IsServer) NoiseSystem.OnNoise -= OnNoise;
+            if (IsServer) NoiseSystem.OnNoise.Unlisten(OnNoise);
         }
 
         public override bool CanBeHackedFrom(Vector3 player, float reach) =>

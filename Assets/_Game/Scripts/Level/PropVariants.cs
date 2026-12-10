@@ -26,8 +26,8 @@ namespace Stealth.Level
         [Tooltip("The model's own contents (its baked-in books), shown only where a style's own model replaces the frame.")]
         [SerializeField] internal Renderer[] Own = new Renderer[0];
 
-        void OnEnable() { VisualStyles.GeometryChanged += Refresh; Refresh(); }
-        void OnDisable() => VisualStyles.GeometryChanged -= Refresh;
+        void OnEnable() { VisualStyles.GeometryChanged.Listen(Refresh); Refresh(); }
+        void OnDisable() => VisualStyles.GeometryChanged.Unlisten(Refresh);
 
         /// <summary>
         /// A style with a model of its own for the frame (its own shelf heights, its own books): its contents show, the slots

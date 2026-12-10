@@ -23,6 +23,9 @@ namespace Stealth.UI
         static CarUpgrades Upgrades => Run.Upgrades;
         static IRunView View => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         [SerializeField] internal GameObject Root;
         [Tooltip("The cards in CarUpgrade order.")]
         [SerializeField] internal CarUpgradeCardView[] Cards;
@@ -44,12 +47,12 @@ namespace Stealth.UI
                 var u = (CarUpgrade)i;
                 if (Cards[i] != null && Cards[i].Raise != null) Cards[i].Raise.onClick.AddListener(() => Raise(u));
             }
-            if (Close != null) Close.onClick.AddListener(() => PlayerController.Local?.UpgradeBench.CloseUpgrades());
+            if (Close != null) Close.onClick.AddListener(() => LocalPlayer?.UpgradeBench.CloseUpgrades());
         }
 
         static void Raise(CarUpgrade u)
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             if (me == null || !me.TryGetComponent<PlayerInventory>(out var inv)) return;
             inv.Upgrades.RequestCarUpgrade(u);
             Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
@@ -58,7 +61,7 @@ namespace Stealth.UI
         void Update()
         {
             var gm = View;
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             bool on = InRun && me != null && me.AtUpgrades && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;

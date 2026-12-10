@@ -28,6 +28,10 @@ namespace Stealth.Game
     /// </summary>
     public sealed class GameArrival
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+        static SewerLocation TheSewer => SewerLocation.Active;
+
         readonly GameManager m_Game;
 
         internal GameArrival(GameManager owner)
@@ -126,7 +130,7 @@ namespace Stealth.Game
         IEnumerator ArriveRoutine()
         {
             int next = m_Game.Level.Index + 1, lane = m_Game.ChosenLane;
-            var steps = Timed(m_Game.StartLevelSteps(next, lane, 0, true), "the next house (server)");
+            var steps = Timed(m_Game.Starts.StartLevelSteps(next, lane, 0, true), "the next house (server)");
             while (steps.MoveNext()) yield return null;
             Arriving = false;
             m_ArriveRoutine = null;
@@ -135,7 +139,7 @@ namespace Stealth.Game
         /// <summary>Server: the car drives off down the tunnel it stands in, from where it stands.</summary>
         internal void DepartCarServer(Car car)
         {
-            var sewer = SewerLocation.Active;
+            var sewer = TheSewer;
             int branch = sewer != null && car != null ? sewer.BranchAt(car.transform.position) : -1;
             var frame = sewer != null ? sewer.BranchFrame(branch) : null;
             m_Game.DepartAt = Session.ServerTime;
@@ -178,7 +182,7 @@ namespace Stealth.Game
 
         void ArriveCarServer(LevelLayout layout)
         {
-            if (m_Game.DriveBranch < 0 || Car.Active == null)
+            if (m_Game.DriveBranch < 0 || TheCar == null)
             {
                 // nothing drove (the car was missing): it stands in the basement
                 SpawnBasementCarServer(layout);

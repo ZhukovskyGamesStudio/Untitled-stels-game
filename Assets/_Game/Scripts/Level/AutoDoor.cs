@@ -27,6 +27,9 @@ namespace Stealth.Level
     /// </summary>
     public class AutoDoor : MonoBehaviour, IReachTarget
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Stealth.Game.StorageBot TheStorageBot => Stealth.Game.StorageBot.Active;
+
         public const float OpenRadius = 2.3f;
         public const float SlideTime = 0.35f;
         /// <summary>Seconds the vault's door takes to swing open.</summary>
@@ -316,7 +319,7 @@ namespace Stealth.Level
         {
             var here = transform.position;
             bool waits = Time.time < m_RobotUntil;
-            var bot = Stealth.Game.StorageBot.Active; // the team's storage robot: the door opens for it at once, it does not stop
+            var bot = TheStorageBot; // the team's storage robot: the door opens for it at once, it does not stop
             bool helper = bot != null && !bot.InDuct && Near(here, bot.transform.position);
             // a shut door nobody works at stays shut (DoorState.Step would say so): most doors, every frame — no robots or
             // doorway looked at (2026-12-03 profile: 62 doors were ~0.2 ms a frame)
@@ -345,7 +348,7 @@ namespace Stealth.Level
         {
             foreach (var p in PlayerController.All) if (p != null && InDoorway(p.transform.position)) return true;
             foreach (var r in RobotController.Robots) if (r != null && InDoorway(r.Feet)) return true;
-            var bot = Stealth.Game.StorageBot.Active;
+            var bot = TheStorageBot;
             return bot != null && !bot.InDuct && InDoorway(bot.transform.position);
         }
 
@@ -474,7 +477,7 @@ namespace Stealth.Level
             foreach (var p in PlayerController.All) s_Agents.Add(p.transform.position);
             s_Players = s_Agents.Count;
             foreach (var r in RobotController.Robots) if (r != null) s_Agents.Add(r.Feet); // (a drone hovers over the door's reach)
-            var bot = Stealth.Game.StorageBot.Active; // the team's storage robot walks through doors like a robot (a locked one too)
+            var bot = TheStorageBot; // the team's storage robot walks through doors like a robot (a locked one too)
             if (bot != null && !bot.InDuct) s_Agents.Add(bot.transform.position);
         }
 

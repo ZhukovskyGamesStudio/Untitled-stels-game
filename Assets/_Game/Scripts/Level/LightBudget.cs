@@ -14,6 +14,9 @@ namespace Stealth.Level
     /// </summary>
     public class LightBudget : MonoBehaviour
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         /// <summary>
         /// Shadows drawn at once, in units of one 1024² map: the two sharp lamps (6 each) and six more at 512² — eight
         /// shadowed room lamps, those of the rooms the camera sees first. Every shadowed lamp renders its six faces every
@@ -512,7 +515,7 @@ namespace Stealth.Level
             var budgetLevel = GameSettings.LightBudget;
             bool unlimited = LightSettingsRules.SwitchesApply(budgetLevel);
             float reach = LightSettingsRules.Reach(GameSettings.LightReach);
-            var ownFlash = PlayerController.Local != null ? PlayerController.Local.Flashlight : null;
+            var ownFlash = LocalPlayer != null ? LocalPlayer.Flashlight : null;
             s_Allowed.Clear();
             for (int k = 0; k < m_Order.Count; k++)
             {

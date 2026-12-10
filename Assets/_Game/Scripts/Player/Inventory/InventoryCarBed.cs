@@ -19,6 +19,9 @@ namespace Stealth.Player
         static IItemSpawner Items => Run.Items;
         static IRunView View => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+
         readonly PlayerInventory m_Inv;
 
         internal InventoryCarBed(PlayerInventory owner)
@@ -34,7 +37,7 @@ namespace Stealth.Player
         /// <summary>Server: a thing from the car's bed into this cell (standing at the car in the sewer).</summary>
         public void TakeCargoServer(Vehicles.CargoItem item, byte x, byte y, byte rot)
         {
-            var car = Vehicles.Car.Active;
+            var car = TheCar;
             if (!InRun || car == null || !m_Inv.CanAct || View.Phase is not (RunPhase.Sewer or RunPhase.Playing)) return;
             if ((car.transform.position - m_Inv.transform.position).magnitude > CarReach || !m_Inv.Backpack.CanTake(item.Shape, rot, x, y)) return;
             if (!Cargo.Remove(item)) return; // taken by somebody else meanwhile
@@ -51,7 +54,7 @@ namespace Stealth.Player
         /// <summary>Whether this player can work the car's bed (standing at the car, in the sewer or the basement).</summary>
         bool AtCarBed()
         {
-            var car = Vehicles.Car.Active;
+            var car = TheCar;
             return InRun && car != null && m_Inv.CanAct && View.Phase is RunPhase.Sewer or RunPhase.Playing &&
                    (car.transform.position - m_Inv.transform.position).magnitude <= CarReach;
         }

@@ -24,6 +24,11 @@ namespace Stealth.Game
     /// </summary>
     public sealed class GameSewer
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+        static SewerLocation TheSewer => SewerLocation.Active;
+        static StorageBot TheStorageBot => StorageBot.Active;
+
         readonly GameManager m_Game;
 
         internal GameSewer(GameManager owner)
@@ -38,7 +43,7 @@ namespace Stealth.Game
         string m_ChewBy = "";
 
         /// <summary>Within reach of the car's hopper (a thing let go there goes into the shredder).</summary>
-        public bool AtCar(Vector3 position) => Car.Active != null && (Car.Active.transform.position - position).magnitude <= InventoryCarBed.CarReach;
+        public bool AtCar(Vector3 position) => TheCar != null && (TheCar.transform.position - position).magnitude <= InventoryCarBed.CarReach;
 
         /// <summary>Server: a thing thrown into the car's hopper: onto the shredder's pile — its fuel comes once it is chewed.</summary>
         public void GrindServer(PlayerController player, byte shape, byte color)
@@ -86,7 +91,7 @@ namespace Stealth.Game
         /// <summary>Next to the storage robot (its stash in reach).</summary>
         static bool AtBot(Vector3 position)
         {
-            var bot = StorageBot.Active;
+            var bot = TheStorageBot;
             return bot != null && StorageBotRules.InReach(bot.Mode, bot.transform.position, position);
         }
 
@@ -98,7 +103,7 @@ namespace Stealth.Game
             if (m_Game.StorageBotPrefab == null) return;
             var trunk = StorageBot.TrunkSpot();
             var at = trunk ?? Basement.StashSpot(l.Cellar);
-            var facing = Car.Active != null && Car.Active.Bed != null ? -Car.Active.Bed.forward : Vector3.left;
+            var facing = TheCar != null && TheCar.Bed != null ? -TheCar.Bed.forward : Vector3.left;
             facing.y = 0f;
             var go = Session.Spawn(m_Game.StorageBotPrefab, at, Quaternion.LookRotation(facing.sqrMagnitude > 1e-4f ? facing : Vector3.left));
             m_Game.Spawned.Add(go);
@@ -142,14 +147,14 @@ namespace Stealth.Game
         {
             var l = ActiveLevel.Layout;
             if (m_Game.Phase != RunPhase.Playing || l == null) return null;
-            var bot = StorageBot.Active;
+            var bot = TheStorageBot;
             return bot != null ? bot.transform.position : null; // the board hangs over the robot (the hatches have none)
         }
 
         /// <summary>Whether a thing dropped here burns into fuel: only at the car (its hopper, in the sewer or the basement) — not at a hatch, not at the storage robot.</summary>
         public bool CanBurnAt(Vector3 position)
         {
-            bool atCar = Car.Active != null && (Car.Active.transform.position - position).magnitude <= InventoryCarBed.CarReach;
+            bool atCar = TheCar != null && (TheCar.transform.position - position).magnitude <= InventoryCarBed.CarReach;
             return atCar && m_Game.Phase is RunPhase.Sewer or RunPhase.Playing;
         }
 
@@ -206,7 +211,7 @@ namespace Stealth.Game
         internal void SpawnCarServer()
         {
             DespawnCarServer();
-            var sewer = SewerLocation.Active;
+            var sewer = TheSewer;
             if (m_Game.CarPrefab == null || sewer == null) return;
             TeamCar = Session.Spawn(m_Game.CarPrefab, sewer.CarSpot.position, sewer.CarSpot.rotation);
         }
@@ -220,7 +225,7 @@ namespace Stealth.Game
         /// <summary>Server: E at a seat, the hopper, a thing in the bed or the gate's lever.</summary>
         internal void UseSewerServer(PlayerController player, UseKind kind, int index)
         {
-            var car = Car.Active;
+            var car = TheCar;
             switch (kind)
             {
                 case UseKind.GateLever:
@@ -267,7 +272,7 @@ namespace Stealth.Game
         public bool OverCarBed(Vector3 at, out Vector2 spot)
         {
             spot = default;
-            var car = Car.Active;
+            var car = TheCar;
             return car != null && m_Game.Phase is RunPhase.Sewer or RunPhase.Playing && car.OverBed(at, out spot);
         }
 
@@ -300,8 +305,8 @@ namespace Stealth.Game
         /// </summary>
         internal void UpdateRouteServer()
         {
-            var sewer = SewerLocation.Active;
-            var car = Car.Active;
+            var sewer = TheSewer;
+            var car = TheCar;
             var options = m_Game.RouteOptions;
             if (car != null) car.ClearSeatsServer(c => PlayerController.Find(c) != null && !PlayerController.Find(c).Downed);
             if (sewer == null || car == null || options.Count == 0) return;
@@ -413,7 +418,7 @@ namespace Stealth.Game
             }
             // the team stays in its seats: the car drives on down the tunnel to the next house's basement while the house is
             // built (GameManager.Arrival)
-            m_Game.Arrivals.DepartCarServer(Car.Active);
+            m_Game.Arrivals.DepartCarServer(TheCar);
             m_Game.DriveUntil = m_Game.DepartAt + m_Game.Run.Settings.DriveTime; // (provisional: the change into the basement is set once the house stands)
             m_Game.ArriveAt = 0;
         }

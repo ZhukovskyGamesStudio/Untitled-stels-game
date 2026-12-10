@@ -23,6 +23,11 @@ namespace Stealth.Game
     /// </summary>
     public class GameManager : MonoBehaviour, IWorldState, IRunView, IItemSpawner, IAlarm, IRunCommands
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+        static Car TheCar => Car.Active;
+        static SewerLocation TheSewer => SewerLocation.Active;
+
         GameArrival m_ArrivalsPart;
         GameCamp m_CampSitePart;
         GameCaptives m_CaptivesPart;
@@ -46,6 +51,7 @@ namespace Stealth.Game
         GameStocking m_StockingPart;
         GameStats m_StatsPart;
         GameUpgradeBench m_UpgradeBenchPart;
+        GameStarts m_StartsPart;
         GameWalls m_WallsPart;
         GameZoo m_ZooPart;
         public GameArrival Arrivals => m_ArrivalsPart ??= new GameArrival(this);
@@ -71,6 +77,7 @@ namespace Stealth.Game
         public GameStocking Stocking => m_StockingPart ??= new GameStocking(this);
         public GameStats Stats => m_StatsPart ??= new GameStats(this);
         public GameUpgradeBench UpgradeBench => m_UpgradeBenchPart ??= new GameUpgradeBench(this);
+        public GameStarts Starts => m_StartsPart ??= new GameStarts(this);
         public GameWalls Walls => m_WallsPart ??= new GameWalls(this);
         public GameZoo Zoo => m_ZooPart ??= new GameZoo(this);
 
@@ -84,14 +91,14 @@ namespace Stealth.Game
         [SerializeField] internal GameObject[] RobotPrefabs = new GameObject[RobotRoster.KindCount];
         [SerializeField] internal GameObject LaserPrefab;
 
-        public static float LevelStartTime { get; private set; }
+        public static float LevelStartTime { get; internal set; }
 
         /// <summary>
         /// Server: someone climbed up into the house (out of the basement or up the exit's ladder): its clock runs from then
         /// on without a break, wherever the team goes (the sewer under it included) — the
         /// reinforcements count on it (<see cref="HouseTime"/>).
         /// </summary>
-        bool m_HouseEntered;
+        internal bool m_HouseEntered;
 
         /// <summary>Server: seconds since the first player climbed up into this house (0 until then).</summary>
         float HouseTime => m_HouseEntered ? Time.time - LevelStartTime : 0f;
@@ -139,12 +146,12 @@ namespace Stealth.Game
         internal IGameLink Link => m_Link ?? (m_Offline ??= new OfflineGameLink(this));
         internal bool IsServerSide;
         internal int BuiltSeed;
-        int m_RunSeed;
+        internal int m_RunSeed;
 
         /// <summary>Server: the seed of the whole run — every house, loot, robot and patrol follows from it (<see cref="LevelRandom"/>).</summary>
         public int RunSeed => m_RunSeed;
 
-        public LevelInfo Level { get; private set; }
+        public LevelInfo Level { get; internal set; }
         /// <summary>What the team has seen of this house (every peer; the server reveals, the twin replicates).</summary>
         public ExplorationMap Exploration { get; internal set; }
         /// <summary>Teammates' pings and marks on this peer.</summary>
@@ -154,7 +161,7 @@ namespace Stealth.Game
         /// <summary>The team's votes for the next house (in the sewer).</summary>
         public RouteVotes Votes { get; } = new();
         /// <summary>Server time the team leaves the house (everyone is hiding in the hatch), 0 = not leaving.</summary>
-        public double LeaveAt { get; private set; }
+        public double LeaveAt { get; internal set; }
         /// <summary>Server time the team goes on to the house it voted for, 0 = still voting.</summary>
         public double GoAt { get; internal set; }
         /// <summary>The row of the next column the team voted for (-1 = not decided).</summary>
@@ -184,7 +191,7 @@ namespace Stealth.Game
 
         /// <summary>Where the team trades now: the hatch in a house, the stash board in the sewer.</summary>
         /// <summary>Where the stash board hangs for the local player (the hatch of the house they are at), null outside a house.</summary>
-        public Vector3? TradePosition => PlayerController.Local != null ? Sewer.TradePositionFor(PlayerController.Local.transform.position) : Sewer.TradePositionFor(Vector3.zero);
+        public Vector3? TradePosition => LocalPlayer != null ? Sewer.TradePositionFor(LocalPlayer.transform.position) : Sewer.TradePositionFor(Vector3.zero);
 
         /// <summary>A player standing here can use the stash of a hatch (the entry or the exit of the house).</summary>
         public bool CanTradeAt(Vector3 position) => Sewer.StashAt(position) != null;
@@ -230,8 +237,8 @@ namespace Stealth.Game
             get
             {
                 if (ChosenLane >= 0) return CostOf(ChosenLane);
-                var sewer = SewerLocation.Active;
-                var car = Vehicles.Car.Active;
+                var sewer = TheSewer;
+                var car = TheCar;
                 var options = RouteOptions;
                 if (sewer != null && car != null && options.Count > 0)
                 {
@@ -248,7 +255,7 @@ namespace Stealth.Game
 
         public event Action<string> OnBanner;
         /// <summary>Any banner on this peer (the sound director listens).</summary>
-        public static event Action<string> BannerShown;
+        public static readonly Signal<string> BannerShown = new();
 
         // ------------------------------------------------------------------ binding (called by the network twin)
 
@@ -267,9 +274,9 @@ namespace Stealth.Game
             if (DevFlags.StartInHouse || forcedLevel > 0)
             {
                 m_RunSeed = 0; // a run that starts right in a house: a fresh seed
-                StartLevel(forcedLevel, 0);
+                Starts.StartLevel(forcedLevel, 0);
             }
-            else StartRunServer();
+            else Starts.StartRunServer();
         }
 
         public void Unbind()
@@ -309,7 +316,7 @@ namespace Stealth.Game
             OpenedVersion++;
         }
 
-        void EnsureRoute(int runSeed)
+        internal void EnsureRoute(int runSeed)
         {
             if (Route == null || Route.RunSeed != runSeed) Route = new RunMap(runSeed, Tuning.Run.Rules.LateHouses);
         }
@@ -352,8 +359,8 @@ namespace Stealth.Game
             // wears the look of the house before — let go earlier, those materials were destroyed under it (pink, for everyone)
             if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReleaseAfterTeardown(build));
             if (Debug.isDebugBuild) VisualStyles.AuditMissing(); // (dev builds: what would draw pink, named)
-            PlayerController.Local?.ReportBuilt(info.Seed); // (the server holds the car's arrival until every peer says so)
-            if (PlayerController.Local != null) PlayerController.Local.Air.SnapAir(); // under the house in the sewer: its air at once
+            LocalPlayer?.ReportBuilt(info.Seed); // (the server holds the car's arrival until every peer says so)
+            if (LocalPlayer != null) LocalPlayer.Air.SnapAir(); // under the house in the sewer: its air at once
             Debug.Log($"[Game] Level {info.Index} built: seed {info.Seed}, {HouseKinds.Name(layout.Kind)} ({layout.Mass}) {layout.SizeX:0}x{layout.SizeZ:0} m, {layout.Rooms.Count} rooms, {layout.Floors} floors for {layout.Players} players");
         }
 
@@ -388,95 +395,7 @@ namespace Stealth.Game
             QualitySettings.realtimeReflectionProbes = true; // the rooms' reflections (RoomProbes)
         }
 
-        void StartLevel(int index, int lane, int houseSeed = 0)
-        {
-            var all = StartLevelSteps(index, lane, houseSeed, false);
-            while (all.MoveNext()) { }
-        }
 
-        /// <summary>
-        /// Server: a house starts — built (a piece per step when <paramref name="arriving"/>: the drive scene is on), its
-        /// content spawned, the team's car in its basement. Arriving, the team rides in in the seats it left in
-        /// (<see cref="ArriveCarServer"/>); else everyone stands up in the basement and the car stands at the gate. The house's
-        /// info and the phase go out together in the last step (a client builds it when it hears of it).
-        /// </summary>
-        internal IEnumerator StartLevelSteps(int index, int lane, int houseSeed, bool arriving)
-        {
-            m_HouseEntered = false;
-            HouseClockAt = 0;
-            Danger.BeginHouseDangerServer();
-            Captives.BeginHouseCaptivesServer();
-            Roles.BeginHouseRolesServer();
-            Hazards.Clear();
-            FrameBudget.Step = "the old house's things despawned";
-            Stats.BeginHouseStatsServer();
-            foreach (var obj in Spawned.ToArray())
-            {
-                Session.Despawn(obj);
-                if (arriving && FrameBudget.Over) yield return null;
-            }
-            Spawned.Clear();
-            foreach (var item in WorldItem.All.ToArray())
-            {
-                Session.Despawn(item.gameObject);
-                if (arriving && FrameBudget.Over) yield return null;
-            }
-            m_RunSeed = RunMap.SeedFor(m_RunSeed, DevFlags.TakeSeed(), () => new System.Random().Next(1, int.MaxValue));
-            EnsureRoute(m_RunSeed);
-            lane = Mathf.Clamp(lane, 0, Route.LanesAt(index) - 1);
-            int seed = houseSeed != 0 ? houseSeed : Route.Node(index, lane).Seed;
-            // The house is sized for the team that is here now (friends who join later raise only the quota).
-            int players = TeamSize;
-            var info = new LevelInfo { Seed = seed, Index = index, Players = players, Lane = lane, RunSeed = m_RunSeed };
-            if (!arriving) Arrivals.Prepared = null; // (a house started some other way: nothing generated for it)
-            var build = BuildLocalSteps(info, arriving);
-            while (build.MoveNext()) if (arriving) yield return null;
-            var layout = ActiveLevel.Layout;
-
-            // The level root prefab carries a configured NavMeshSurface (children, physics colliders, no ceiling layer).
-            // On the drive it is baked on worker threads (the whole house in one frame was the drive's longest stall).
-            var surface = ActiveLevel.Root.GetComponent<NavMeshSurface>();
-            if (arriving)
-            {
-                FrameBudget.Step = "navmesh: sources gathered a piece at a time";
-                AsyncOperation bake = null;
-                foreach (var _ in NavBake.Steps(surface, op => bake = op)) yield return null;
-                FrameBudget.Step = "navmesh: baking on worker threads";
-                while (bake != null && !bake.isDone) yield return null;
-                yield return null;
-            }
-            else surface.BuildNavMesh();
-
-            foreach (var obj in Spawned) Session.Despawn(obj);
-            Spawned.Clear();
-            foreach (var item in WorldItem.All.ToArray()) Session.Despawn(item.gameObject);
-            OpenedKeys.Clear();
-            Hacks.Hacked.Clear();
-            CodeSafes.ClearSafeEntries();
-            OpenedVersion++;
-            Lift = LiftState.ParkedAt(0); // a new house: the lift stands open on the ground floor
-            LeaveAt = 0;
-            GoAt = 0;
-            ChosenLane = -1;
-            Votes.Clear();
-            Level = info;
-            var counted = new int[1];
-            FrameBudget.Step = "the house's content spawned (robots, loot)";
-            foreach (var _ in Stocking.SpawnContentSteps(layout, seed, counted)) if (arriving) yield return null; // (a piece of a frame at a time)
-            int totalValue = counted[0];
-            m_Run.BeginLevel(index, players);
-            LevelStartTime = Time.time;
-            m_Reinforcements = 0;
-            // Linus rides in the car's trunk: arriving, he is there once the car stops; the first house's car is parked already
-            UpgradeBench.MuleInKennel = arriving;
-            foreach (var p in PlayerController.All) p.Vitals.ResetForLevelServer(); // (the team arrives down in the basement)
-            // arriving: the car drives on until every peer has built the house too (UpdateArrivalServer)
-            if (arriving) { Arrivals.AwaitingPeers = true; Arrivals.ArrivalLayout = layout; Arrivals.ArrivalBuiltAt = Session.ServerTime; }
-            else Arrivals.SpawnBasementCarServer(layout);
-            if (!UpgradeBench.MuleInKennel) Sewer.SpawnStorageBotServer(layout);
-            SewerScene.SyncLocation();
-            Debug.Log($"[Game] Level {index} (lane {lane}) started (run seed {m_RunSeed}, house seed {seed}): items worth {totalValue}, quota {Quota}, robots {layout.RobotSpawns.Count}, cameras {layout.CameraSpots.Count}, lasers {layout.LaserSpots.Count}");
-        }
 
         // ------------------------------------------------------------------ server API
 
@@ -609,7 +528,7 @@ namespace Stealth.Game
             float radius = Tuning.Player.Team.RevealRadius;
             foreach (var p in PlayerController.All)
             {
-                if (!IsServerSide && p != PlayerController.Local) continue;
+                if (!IsServerSide && p != LocalPlayer) continue;
                 var eye = p.Camera != null && p.IsOwner ? p.Camera.transform.position : p.transform.position + Vector3.up * p.Height * 0.9f;
                 if (eye.y < LevelLayout.Underground) continue; // down in the basement or the sewer: the house's floor is not seen through
                 map.RevealAround(eye, radius, Tuning.Player.Team.OutsideRevealRadius);
@@ -638,7 +557,7 @@ namespace Stealth.Game
             Audio.Sfx.Ui(kind is PingKind.Enemy or PingKind.Thing ? bank?.Mark : bank?.Ping, 0.8f);
         }
 
-        int m_Reinforcements;
+        internal int m_Reinforcements;
 
         /// <summary>
         /// Server: the house sends more robots the longer the team stays, slower in a bigger house and not without end
@@ -689,84 +608,16 @@ namespace Stealth.Game
         /// <summary>Enough fuel for the way the team is after (<see cref="FuelNeeded"/>).</summary>
         public bool QuotaMet => Collected >= FuelNeeded;
 
-        /// <summary>
-        /// Server: a new run — fresh seed, empty stash and backpacks, the team in the sewer before the first fork.
-        /// </summary>
-        void StartRunServer()
-        {
-            Scopes.Begin(Scope.Run); // (and a new house: the old one is left behind)
-            foreach (var obj in Spawned) Session.Despawn(obj);
-            Spawned.Clear();
-            foreach (var item in WorldItem.All.ToArray()) Session.Despawn(item.gameObject);
-            int forcedSeed = DevFlags.TakeSeed();
-            m_RunSeed = forcedSeed != 0 ? forcedSeed : new System.Random().Next(1, int.MaxValue);
-            EnsureRoute(m_RunSeed);
-            m_Run.BeginRun();
-            Danger.ResetDangerServer();
-            OpenedKeys.Clear();
-            Hacks.Hacked.Clear();
-            CodeSafes.ClearSafeEntries();
-            Reconnects.ForgetLeavers();
-            OpenedVersion++;
-            LeaveAt = 0;
-            GoAt = 0;
-            ChosenLane = -1;
-            Votes.Clear();
-            Level = new LevelInfo { Seed = 0, Index = RunMap.StartDepth, Players = TeamSize, Lane = 0, RunSeed = m_RunSeed };
-            Cargo.Clear();
-            Stash.Clear();
-            Crafting.ClearCraftingServer();
-            UpgradeBench.ClearUpgradesServer();
-            PartHouse = -1; // a part carried when the run ended is gone: it lies in a house again later
-            Arrivals.CancelArrival();
-            DriveUntil = 0;
-            OpenedKeys.Add(OpenKeys.Gate); // the start of the run: no gate to open
-            OpenedVersion++;
-            foreach (var p in PlayerController.All)
-            {
-                // left lying in the house: back with the team, but whatever they carried stayed there
-                if (p.KnockedOut) p.GetComponent<PlayerInventory>()?.ClearServer();
-                p.Callouts.LeaveHatchServer();
-                p.Vitals.ResetForLevelServer();
-            }
-            SewerScene.SyncLocation();
-            Sewer.SpawnCarServer();
-            Choosing.PlaceTeamInCampServer();
-            Debug.Log($"[Game] Run started in the sewer (run seed {m_RunSeed}): {RouteOptions.Count} ways");
-        }
 
         // ------------------------------------------------------------------ locked doors and safes
 
-        /// <summary>Server: a player pressed R after a failed run.</summary>
-        int m_CheatHouses;
 
-        /// <summary>
-        /// Server, cheat (F4 panel): a house of <paramref name="kind"/> starts now, whatever is going on — in a house, in the
-        /// sewer, on the drive, after the run failed: the drive and the countdowns stop, the car's seats and the hatches empty,
-        /// everyone stands up and comes up in the new house's entry hatch (its number stays: the same depth of the run).
-        /// </summary>
-        public void StartHouseServer(HouseKind kind)
-        {
-            Arrivals.CancelArrival();
-            DriveUntil = 0;
-            GoAt = 0;
-            LeaveAt = 0;
-            Vehicles.Car.Active?.ClearSeatsServer();
-            foreach (var p in PlayerController.All) p.Callouts.LeaveHatchServer();
-            int index = Mathf.Max(0, Level.Index);
-            int seed = HouseKinds.SeedOf(kind, index, LevelRandom.Mix(m_RunSeed, Level.Seed, ++m_CheatHouses));
-            if (seed == 0) return;
-            StartLevel(index, Mathf.Max(0, Level.Lane), seed);
-            Banner(Loc.Pack("banner.house", index + 1));
-        }
 
-        public void RestartRunServer()
-        {
-            if (!m_Run.Restart()) return;
-            foreach (var p in PlayerController.All) p.GetComponent<PlayerInventory>().ClearServer();
-            Stash.Clear();
-            StartRunServer();
-        }
+        /// <summary>Server, cheat: a house of this kind now (<see cref="GameStarts.StartHouseServer"/>).</summary>
+        public void StartHouseServer(HouseKind kind) => Starts.StartHouseServer(kind);
+
+        /// <summary>Server: a player pressed R after a failed run (<see cref="GameStarts.RestartRunServer"/>).</summary>
+        public void RestartRunServer() => Starts.RestartRunServer();
 
         // ------------------------------------------------------------------ banners
 
@@ -782,7 +633,7 @@ namespace Stealth.Game
             text = Loc.Unpack(text);
             Debug.Log("[Game] " + text);
             OnBanner?.Invoke(text);
-            BannerShown?.Invoke(text);
+            BannerShown.Raise(text);
         }
 
         /// <summary>Server time the car stops beside the alcove in the new house's basement, replicated.</summary>
@@ -1031,7 +882,6 @@ namespace Stealth.Game
         {
             Instance = default;
             LevelStartTime = default;
-            BannerShown = null;
         }
     }
 }

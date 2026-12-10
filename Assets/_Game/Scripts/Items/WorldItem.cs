@@ -14,6 +14,9 @@ namespace Stealth.Items
         static bool InRun => Game.Run.Active;
         static Stealth.Game.IRunView View => Game.Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Stealth.Audio.AudioDirector TheAudioDirector => Stealth.Audio.AudioDirector.Instance;
+
         static readonly List<WorldItem> s_All = new();
         public static readonly Registry<WorldItem> All = new(s_All);
 
@@ -173,8 +176,8 @@ namespace Stealth.Items
                     else Music.Stop();
                 }
             }
-            if (Music != null && playing && Audio.AudioDirector.Instance != null)
-                Music.volume = 0.9f * Audio.AudioDirector.Instance.Muffle(transform.position);
+            if (Music != null && playing && TheAudioDirector != null)
+                Music.volume = 0.9f * TheAudioDirector.Muffle(transform.position);
             if (m_Glow == null) return;
             m_Block ??= new MaterialPropertyBlock();
             float pulse = playing ? 1.5f + Mathf.Sin(Time.time * 12f) * 1.2f : 0.15f;

@@ -20,6 +20,9 @@ namespace Stealth.UI
         static MetaProgress Camp => Run.Camp;
         static bool InRun => Run.Active;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         [SerializeField] internal GameObject Root;
         [SerializeField] internal Text Title;
         [Tooltip("As many cards as the most things a stand picks from (the start items).")]
@@ -39,12 +42,12 @@ namespace Stealth.UI
                 int k = i;
                 if (Cards[i] != null && Cards[i].Button != null) Cards[i].Button.onClick.AddListener(() => Pick(k));
             }
-            if (Close != null) Close.onClick.AddListener(() => PlayerController.Local?.CampStands.CloseCamp());
+            if (Close != null) Close.onClick.AddListener(() => LocalPlayer?.CampStands.CloseCamp());
         }
 
         static void Pick(int k)
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             if (me == null || me.AtCamp == null) return;
             me.CampStands.RequestCampPick(me.AtCamp.Building, k);
             Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
@@ -52,7 +55,7 @@ namespace Stealth.UI
 
         void Update()
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             bool on = InRun && me != null && me.AtCamp != null && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;

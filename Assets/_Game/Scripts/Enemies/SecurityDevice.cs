@@ -34,11 +34,11 @@ namespace Stealth.Enemies
         protected override void OnSpawned()
         {
             Meter.AlarmCooldown = Device.AlarmCooldown;
-            if (IsServer && Device.Hearing > 0f) NoiseSystem.OnVoice += OnVoice;
+            if (IsServer && Device.Hearing > 0f) NoiseSystem.OnVoice.Listen(OnVoice);
             OnDeviceSpawned();
         }
 
-        protected override void OnDespawned() => NoiseSystem.OnVoice -= OnVoice;
+        protected override void OnDespawned() => NoiseSystem.OnVoice.Unlisten(OnVoice);
 
         protected virtual void OnDeviceSpawned() { }
 

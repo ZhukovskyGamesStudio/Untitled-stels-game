@@ -146,11 +146,11 @@ namespace Stealth.Level
         /// before that loaded the whole content root before the boot screen was ever drawn (P27).
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void ApplyDefault() => Stealth.Game.Boot.Ready += _ =>
+        static void ApplyDefault() => Stealth.Game.Boot.WhenReady(_ =>
         {
             var style = Config != null ? Config.Default : null;
             if (style != null) Apply(style);
-        };
+        });
 
         /// <summary>Finds a style by asset name or title (case-insensitive); null if there is none.</summary>
         public static VisualStyle Find(string name)
@@ -349,7 +349,7 @@ namespace Stealth.Level
         }
 
         /// <summary>The models of the world were swapped for a style (before the furniture is merged again).</summary>
-        public static event System.Action GeometryChanged; // survives Play: LiveScreens hooks it once, in its static constructor; components unhook themselves
+        public static readonly Signal GeometryChanged = new();
 
         /// <summary>A mesh of the current style's own models (its bestiary), not the base model or a family's version of it.</summary>
         public static bool IsOwnStyleMesh(Mesh m)
@@ -391,7 +391,7 @@ namespace Stealth.Level
                 if (r != null) DressRenderer(r);
                 if (FrameBudget.Over) yield return true;
             }
-            GeometryChanged?.Invoke(); // (furniture dressed in variants picks its own parts or the style's)
+            GeometryChanged.Raise(); // (furniture dressed in variants picks its own parts or the style's)
             if (!Application.isPlaying) yield break;
             var holder = Config != null ? Config.Batch : null;
             foreach (var step in StyleDecor.RebuildSteps(g, Config != null ? Config.KitFor(house != ModelFamily.None ? house : family) : null, holder)) yield return step;

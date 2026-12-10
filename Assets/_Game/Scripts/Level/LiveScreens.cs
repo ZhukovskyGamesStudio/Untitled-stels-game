@@ -22,7 +22,15 @@ namespace Stealth.Level
         static float s_Next, s_NextDrift;
         static int s_Step, s_DriftStep;
 
-        static LiveScreens() => VisualStyles.GeometryChanged += Fit;
+        static LiveScreens() => Hook();
+
+        /// <summary>The screens fit their pictures again whenever the style's geometry changes — for the process (a new Play hooks it again).</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Hook()
+        {
+            VisualStyles.GeometryChanged.Unlisten(Fit);
+            VisualStyles.GeometryChanged.Listen(Fit, Scope.App);
+        }
 
         /// <summary>Screens that move: static and "no signal".</summary>
         public static int Count

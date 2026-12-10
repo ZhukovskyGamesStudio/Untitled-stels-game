@@ -28,6 +28,9 @@ namespace Stealth.Game
         static GameSewer Sewer => Run.Sewer;
         static IRunView View => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+
         /// <summary>The house's storage robot, or null.</summary>
         public static StorageBot Active { get; private set; }
 
@@ -101,14 +104,14 @@ namespace Stealth.Game
         /// <summary>Where it sleeps in the car's trunk (by the tailgate, on the bed's floor), or null without a car.</summary>
         public static Vector3? TrunkSpot()
         {
-            var car = Car.Active;
+            var car = TheCar;
             return car != null && car.Bed != null ? car.Bed.TransformPoint(new Vector3(0.45f, 0.02f, 0.4f)) : null;
         }
 
         /// <summary>The floor behind the tailgate it hops down to (and up from), on the navmesh, or null.</summary>
         static Vector3? Tailgate()
         {
-            var car = Car.Active;
+            var car = TheCar;
             if (car == null || car.Bed == null) return null;
             var p = car.Bed.position - car.Bed.forward * StorageBotRules.TailgateStep;
             return NavMesh.SamplePosition(p, out var hit, 1.5f, NavMesh.AllAreas) ? hit.position : null;
@@ -125,7 +128,7 @@ namespace Stealth.Game
         /// The car is moving: he does not hop off it (or after it) — the hop points stood still in the world while the trunk
         /// drove away, and he was snapped back each frame: teleports and vanishing (play of P46, 2026-12-05).
         /// </summary>
-        static bool CarMoving => Car.Active != null && Mathf.Abs(Car.Active.Speed) > StorageBotRules.StillCar;
+        static bool CarMoving => TheCar != null && Mathf.Abs(TheCar.Speed) > StorageBotRules.StillCar;
 
         /// <summary>Server: a player called it: through the ducts to the grate nearest them, down if the room is safe.</summary>
         public Answer CallServer(Vector3 caller, LevelLayout l)
@@ -355,8 +358,8 @@ namespace Stealth.Game
             if (m_Legs.Count == 0)
             {
                 // asleep in the trunk: it rides along wherever the car goes
-                if (m_InTrunk && TrunkSpot() is Vector3 trunk && Car.Active != null && Car.Active.Bed != null)
-                    transform.SetPositionAndRotation(trunk, Quaternion.LookRotation(Vector3.ProjectOnPlane(-Car.Active.Bed.forward, Vector3.up).normalized + Vector3.forward * 1e-4f));
+                if (m_InTrunk && TrunkSpot() is Vector3 trunk && TheCar != null && TheCar.Bed != null)
+                    transform.SetPositionAndRotation(trunk, Quaternion.LookRotation(Vector3.ProjectOnPlane(-TheCar.Bed.forward, Vector3.up).normalized + Vector3.forward * 1e-4f));
                 return;
             }
             var leg = m_Legs[0];

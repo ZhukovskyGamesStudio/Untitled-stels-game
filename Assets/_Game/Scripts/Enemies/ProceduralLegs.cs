@@ -43,7 +43,7 @@ namespace Stealth.Enemies
         [SerializeField] internal Leg[] Legs = Array.Empty<Leg>();
 
         /// <summary>A foot has landed (the end of its step): the sound director plays the step there.</summary>
-        public static event Action<ProceduralLegs, Vector3> FootDown;
+        public static readonly Signal<ProceduralLegs, Vector3> FootDown = new();
 
         /// <summary>The robot or device these legs carry.</summary>
         public Detector Detector { get; private set; }
@@ -115,7 +115,7 @@ namespace Stealth.Enemies
                     {
                         leg.Stepping = false;
                         leg.Planted = leg.To;
-                        FootDown?.Invoke(this, leg.To);
+                        FootDown.Raise(this, leg.To);
                     }
                 }
                 else foot = leg.Planted;
@@ -286,7 +286,6 @@ namespace Stealth.Enemies
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            FootDown = null;
         }
     }
 }

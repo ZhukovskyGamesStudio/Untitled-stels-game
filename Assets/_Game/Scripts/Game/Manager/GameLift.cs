@@ -23,6 +23,9 @@ namespace Stealth.Game
     /// </summary>
     public sealed class GameLift
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static LiftCab TheLiftCab => LiftCab.Current;
+
         readonly GameManager m_Game;
 
         internal GameLift(GameManager owner)
@@ -38,7 +41,7 @@ namespace Stealth.Game
             if (m_Game.Phase != RunPhase.Playing || ActiveLevel.Layout == null || !ActiveLevel.Layout.HasLift) return;
             if (floor < 0 || floor >= ActiveLevel.Layout.Floors) return;
             // a floor button only from inside the cab (the server checks where the player is)
-            if (cab && (LiftCab.Current == null || !LiftCab.Current.Holds(player.transform.position))) return;
+            if (cab && (TheLiftCab == null || !TheLiftCab.Holds(player.transform.position))) return;
             m_Game.Lift = LiftRules.Request(m_Game.Lift, floor, Session.ServerTime, LiftTimes.LiftFloorTime, LiftTimes.LiftDoorTime);
         }
 

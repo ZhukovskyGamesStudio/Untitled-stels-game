@@ -45,7 +45,7 @@ namespace Stealth.Tests
                 var text = File.ReadAllText(path);
                 Assert.IsFalse(text.Contains("Random.Range(") || text.Contains("Random.value") || text.Contains("Random.insideUnit"),
                     $"{path}: use LevelRandom instead of UnityEngine.Random");
-                Assert.IsFalse(text.Contains("new System.Random()") && !path.EndsWith("GameManager.cs"),
+                Assert.IsFalse(text.Contains("new System.Random()") && !path.EndsWith("GameStarts.cs"),
                     $"{path}: an unseeded System.Random (only the run seed itself may be fresh)");
                 Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(text, @"Mix\([^;]*?,\s*0x[0-9A-Fa-f]+\s*,"),
                     $"{path}: a bare salt in LevelRandom.Mix — name it in Salt (two streams must never share one)");

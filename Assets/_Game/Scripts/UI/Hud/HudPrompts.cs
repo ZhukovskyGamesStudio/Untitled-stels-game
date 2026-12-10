@@ -20,6 +20,9 @@ namespace Stealth.UI
         // what it takes from the run (null with no game)
         static GameSewer Sewer => Run.Sewer;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static InventoryUI TheInventoryUI => InventoryUI.Instance;
+
         readonly GameHUD m_Hud;
 
         readonly List<Hint> m_Hints = new();
@@ -93,7 +96,7 @@ namespace Stealth.UI
 
         PromptContext BuildContext(IRunView gm, PlayerController me)
         {
-            var hover = InventoryUI.Instance != null ? InventoryUI.Instance.Hover : null;
+            var hover = TheInventoryUI != null ? TheInventoryUI.Hover : null;
             var inventory = me.Inventory;
             var terminal = me.UsingTerminal;
             var view = me.TerminalView;

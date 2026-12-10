@@ -15,6 +15,9 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerUseActions
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Stealth.Vehicles.Car TheCar => Stealth.Vehicles.Car.Active;
+
         readonly PlayerController m_Player;
 
         internal PlayerUseActions(PlayerController owner)
@@ -38,7 +41,7 @@ namespace Stealth.Player
         /// </summary>
         internal void UpdateSeat(bool menu)
         {
-            var car = Vehicles.Car.Active;
+            var car = TheCar;
             int seat = m_Player.SeatIndex;
             bool seated = seat >= 0 && car.Seats[seat] != null;
             if (seated != m_WasSeated)
@@ -81,7 +84,7 @@ namespace Stealth.Player
         internal void HoldLook()
         {
             var s = Tuning.Player.Look;
-            var car = Vehicles.Car.Active;
+            var car = TheCar;
             if (m_Player.Climbing && !m_Player.Placement.ClimbingOut && m_Player.Placement.Ladder != null)
             {
                 m_Player.Motor.LookHeld = true;

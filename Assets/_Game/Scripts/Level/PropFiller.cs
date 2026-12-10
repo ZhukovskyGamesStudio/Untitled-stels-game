@@ -41,8 +41,8 @@ namespace Stealth.Level
 
         bool m_Filled;
 
-        void OnEnable() { VisualStyles.GeometryChanged += Refresh; Refresh(); }
-        void OnDisable() => VisualStyles.GeometryChanged -= Refresh;
+        void OnEnable() { VisualStyles.GeometryChanged.Listen(Refresh); Refresh(); }
+        void OnDisable() => VisualStyles.GeometryChanged.Unlisten(Refresh);
 
         /// <summary>
         /// Shows this house's filler: <paramref name="seed"/> the house's, <paramref name="prop"/> the piece's index,

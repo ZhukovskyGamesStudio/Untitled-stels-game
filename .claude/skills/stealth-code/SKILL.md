@@ -111,7 +111,7 @@ How the big components are cut (one pattern for all of them):
 - Reflection over "public fields" misses all of this: take `IsAssembly` fields and `k__BackingField`s too (`LayoutFingerprint`,
   `TuningTests.PrefabsHoldNoTuningNumbers` count `[SerializeField]` fields).
 
-## Dependencies you can read from the code (A28–A33, 2026-12-10)
+## Dependencies you can read from the code (A28–A36, 2026-12-10)
 
 `Tests/Project/DependencyTests.cs` keeps these; each test's message says how to fix a violation.
 
@@ -132,6 +132,20 @@ How the big components are cut (one pattern for all of them):
   constructor's parameters. Not a field filled in `Awake`: the manager is a session network object (on a client it can
   arrive after the players), the screens and the sound outlive it — so the declaration reads `Run` on every use. If the
   name clashes with a member of the class or its bases, prefix it (`RunItems`, `RunCargo`). Nested types use the outer's.
+- **The scene's one-of-a-kind objects too** (A36): a class's own `public static X Instance/Active/Current/Local { get; private set; }`
+  (the local player, the car, the sewer, the HUD, the sound director…) is taken the same way, in a second block at the head:
+  ```csharp
+  // the scene's one-of-a-kind objects it uses (null when there is none)
+  static Car TheCar => Car.Active;
+  static PlayerController LocalPlayer => PlayerController.Local;
+  ```
+  Names: `The<Class>`, `LocalPlayer`. A use inside a method fails `SingletonsAreTakenOnlyInDependencyDeclarations` (the test
+  finds the singletons itself; the singleton's own file and Net aside). So a class's head lists everything it takes from outside.
+- **Static notices are `Signal`s, never static events** (A36, Core/Game/Signal.cs): `Signal`, `Signal<T>`, `<T1,T2>`, `<T1,T2,T3>`
+  with `Listen` / `Unlisten` / `Raise`. A listener either lets go itself — `Listen(h)` with `Unlisten(h)` in the same file (a
+  component's OnEnable / OnDisable) — or names the scope it lives in, `Listen(h, Scope.House)`; every listener goes when a new Play
+  begins `Scope.App`, so a static event's stale handler cannot survive a Play. `EverySignalListenerLetsGoOrNamesItsScope`.
+  A signal needs no SubsystemRegistration reset. Instance events (a brain's `StateChanged`, NGO's `OnValueChanged`) stay events.
 - **The scene is searched only by `SceneQuery`** (`Level/SceneQuery.cs`: every renderer, every light, the global volume, the view
   camera). Everyone else holds references (fields, registries, `ActiveLevel`). `FindObjectsByType`, `GameObject.Find`, `Camera.main`
   elsewhere fail `SceneIsSearchedOnlyBySceneQuery` (the autopilot aside).
@@ -157,7 +171,7 @@ How the big components are cut (one pattern for all of them):
 | Saved | past quitting | — | `Prefs` (this computer's choices: settings, keys, language, voice, looks, network id) or `MetaSave` (the camp); nothing else touches PlayerPrefs or writes the disk (`SavedStateGoesThroughTheSavedLayer`) |
 | App | the process (entering Play restarts it) | `Boot` (SubsystemRegistration) | a static put back in its class's SubsystemRegistration reset (`StaticStateTests`): caches, render features, settings read from `Prefs` |
 | Session | hosting/joining → back in the menu | `GameManager.Bind` / `Unbind` | a field of `GameManager` or its parts (the manager is the session's object), or `Scoped<T>(Scope.Session, …)` |
-| Run | the camp → back in the camp | `GameManager.StartRunServer`; a client — `ApplyReplicated` on a new run seed | `Scoped<T>(Scope.Run, …)` |
+| Run | the camp → back in the camp | `GameStarts.StartRunServer`; a client — `ApplyReplicated` on a new run seed | `Scoped<T>(Scope.Run, …)` |
 | House | the house built on this peer | `ActiveLevel` (the old one cleared, the next one started) | `Scoped<T>(Scope.House, …)` |
 
 - `Scoped<T>` (Core/Game/Scopes.cs) is made afresh on the first read in a new instance of its scope: nobody clears it, nobody
@@ -165,7 +179,7 @@ How the big components are cut (one pattern for all of them):
   one private nested class held by one `Scoped` (`GameWalls.HouseWalls`, `GameZoo.HouseZoo`, `RobotDoorways` claims).
 - Never notice a new house by hand (`if (ActiveLevel.Root != m_Root) { clear… }`) — `HouseStateIsScopedNotWatchedByHand`.
 - **Replicated state is the exception.** What the server sends to clients (`OpenedKeys`, hacks, votes, cargo, stash, the run's
-  numbers) is reset by the server where its scope begins (`StartRunServer`, `StartLevelSteps`) and reaches clients by
+  numbers) is reset by the server where its scope begins (`GameStarts`: `StartRunServer`, `StartLevelSteps`) and reaches clients by
   replication; it is not a `Scoped` — a client beginning a scope could wipe values that arrived a moment before.
 
 ## Стиль

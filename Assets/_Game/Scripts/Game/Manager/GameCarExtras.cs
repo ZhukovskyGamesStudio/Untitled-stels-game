@@ -23,6 +23,9 @@ namespace Stealth.Game
     /// </summary>
     public sealed class GameCarExtras
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+
         readonly GameManager m_Game;
 
         internal GameCarExtras(GameManager owner)
@@ -54,7 +57,7 @@ namespace Stealth.Game
         /// </summary>
         public void TeleportServer(PlayerController presser)
         {
-            var car = Car.Active;
+            var car = TheCar;
             if (car == null || presser == null || !m_Game.TeleportReady || m_Game.DriveUntil > 0) return;
             int seat = car.SeatOf(presser.ClientId);
             if (seat is not (0 or 1)) return;
@@ -93,7 +96,7 @@ namespace Stealth.Game
             m_Game.Cassette = song;
             if (was >= 0 && !inv.GiveServer(ItemCatalog.Cassette, (byte)was))
             {
-                var bed = Car.Active.Bed;
+                var bed = TheCar.Bed;
                 if (bed == null || !m_Game.Sewer.DropOnCarServer(ItemCatalog.Cassette, (byte)was, bed.position + bed.forward * 0.5f))
                     m_Game.SpawnItemServer(ItemCatalog.Cassette, (byte)was,
                         bed != null ? bed.position - bed.forward * 0.6f + Vector3.up * 0.3f : player.transform.position + Vector3.up * 0.3f, 0f);

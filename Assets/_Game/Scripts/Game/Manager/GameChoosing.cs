@@ -25,6 +25,9 @@ namespace Stealth.Game
     /// </summary>
     public sealed class GameChoosing
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static SewerLocation TheSewer => SewerLocation.Active;
+
         readonly GameManager m_Game;
 
         internal GameChoosing(GameManager owner)
@@ -39,7 +42,7 @@ namespace Stealth.Game
         bool m_PlaceTeam;
 
         /// <summary>The camp's sewer, built (null anywhere else).</summary>
-        internal static SewerLocation CampSewer => SewerLocation.Active is { } s && s.Plan?.Camp != null && s.Built ? s : null;
+        internal static SewerLocation CampSewer => TheSewer is { } s && s.Plan?.Camp != null && s.Built ? s : null;
 
         /// <summary>
         /// Server, every frame: a new run's team to the campfire; a player new to the session — in the camp, they sit down

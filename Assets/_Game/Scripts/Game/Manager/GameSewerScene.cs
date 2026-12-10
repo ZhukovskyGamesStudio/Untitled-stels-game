@@ -15,6 +15,9 @@ namespace Stealth.Game
     /// </summary>
     public sealed class GameSewerScene
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         readonly GameManager m_Game;
 
         internal GameSewerScene(GameManager owner)
@@ -124,7 +127,7 @@ namespace Stealth.Game
             if (m_SewerShifted || m_Game.SewerSite == null || !m_Game.SewerSite.UnderHouse || m_Game.DriveUntil <= 0) return;
             m_SewerShifted = true;
             var delta = new Vector3(0f, SewerLocation.Origin.y - m_Game.SewerSite.transform.position.y, 0f);
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             bool carry = me != null && me.SeatIndex < 0 && me.transform.position.y < LevelLayout.Underground;
             m_Game.SewerSite.transform.position += delta;
             Physics.SyncTransforms();

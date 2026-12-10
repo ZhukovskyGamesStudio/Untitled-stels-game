@@ -22,6 +22,9 @@ namespace Stealth.UI
         static bool InRun => Run.Active;
         static Cargo RunCargo => Run.Cargo;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+
         readonly InventoryUI m_Ui;
 
         internal InventoryBedView(InventoryUI owner)
@@ -31,7 +34,7 @@ namespace Stealth.UI
 
         BedBoard m_BedFor;
 
-        internal static BedBoard BedGrid => Car.Active != null ? Car.Active.Board : null;
+        internal static BedBoard BedGrid => TheCar != null ? TheCar.Board : null;
 
         /// <summary>The bed's grid is a place to drop on: shown (<see cref="SurfacesShown"/>), a thing of the backpack or the bed dragged.</summary>
         bool BedOpen(PlayerController me) => BedGrid != null && m_Ui.Source is InventoryUI.DragSource.Inventory or InventoryUI.DragSource.Cargo && m_Ui.ShelfView.SurfacesShown(me);
@@ -51,7 +54,7 @@ namespace Stealth.UI
             if (m_Ui.Source == InventoryUI.DragSource.Inventory && cargo.CanPlace((byte)m_Ui.DragShape, rot, x, y)) inv.CarBed.RequestCargo(m_Ui.DragIndex, x, y, rot);
             else if (m_Ui.Source == InventoryUI.DragSource.Cargo && cargo.CanPlace((byte)m_Ui.DragShape, rot, x, y, cargo.IndexOf(m_Ui.DragCargo))) inv.CarBed.RequestCargoMove(m_Ui.DragCargo, x, y, rot);
             else placed = false;
-            if (placed && Car.Active != null && Car.Active.Bed != null) Sfx.At(Sfx.Bank?.Drop, Car.Active.Bed.position, 0.8f, Sfx.Group.Items);
+            if (placed && TheCar != null && TheCar.Bed != null) Sfx.At(Sfx.Bank?.Drop, TheCar.Bed.position, 0.8f, Sfx.Group.Items);
         }
 
         /// <summary>The bed's grid shown while it is a place to drop on (its cells brighter than the floor).</summary>

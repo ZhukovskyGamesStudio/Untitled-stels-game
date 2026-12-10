@@ -21,6 +21,9 @@ namespace Stealth.Vehicles
         static CarUpgrades Upgrades => Run.Upgrades;
         static IRunView View => Run.View;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static AudioDirector TheAudioDirector => AudioDirector.Instance;
+
         [SerializeField] internal AudioSource Source;
         [Tooltip("The radio's front (a collider): a cassette let go on it goes in.")]
         public Collider Slot;
@@ -67,10 +70,10 @@ namespace Stealth.Vehicles
                 }
             }
             if (!Source.isPlaying) return;
-            if (Time.time >= m_NextMuffle && AudioDirector.Instance != null)
+            if (Time.time >= m_NextMuffle && TheAudioDirector != null)
             {
                 m_NextMuffle = Time.time + 0.5f;
-                m_Muffle = AudioDirector.Instance.Muffle(transform.position);
+                m_Muffle = TheAudioDirector.Muffle(transform.position);
             }
             Source.volume = Mathf.Clamp01(Tuning.Audio.Mix.Music * GameSettings.MusicVolume * Loudness * m_Muffle);
         }

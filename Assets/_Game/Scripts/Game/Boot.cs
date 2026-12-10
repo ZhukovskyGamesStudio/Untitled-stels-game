@@ -9,7 +9,7 @@ namespace Stealth.Game
     /// The scene's first act (P27): shows the boot screen for a frame (the scene's own, the only picture the player holds),
     /// then loads the game's content root (<see cref="GameRoot"/>) — on a cold disk after a restart that is a minute and
     /// more, and the window stood black — applies the tuning, makes the screens and the audio director and tells the
-    /// network layer (<see cref="Ready"/>: GameNetwork takes the session, the player and the networked prefabs). Runs
+    /// network layer (<see cref="WhenReady"/>: GameNetwork takes the session, the player and the networked prefabs). Runs
     /// before every other script of the scene.
     /// </summary>
     [DefaultExecutionOrder(-10000)]
@@ -22,11 +22,14 @@ namespace Stealth.Game
         public static GameRoot Root { get; private set; }
 
         /// <summary>The root is in and the screens are made (handlers added after that are called at once).</summary>
-        public static event Action<GameRoot> Ready
+        public static void WhenReady(Action<GameRoot> handler)
         {
-            add { if (Root != null) value(Root); else s_Ready += value; }
-            remove => s_Ready -= value;
+            if (Root != null) handler(Root);
+            else s_Ready += handler;
         }
+
+        /// <summary>A <see cref="WhenReady"/> handler no longer wanted (the root has not come yet).</summary>
+        public static void Forget(Action<GameRoot> handler) => s_Ready -= handler;
 
         static Action<GameRoot> s_Ready;
 

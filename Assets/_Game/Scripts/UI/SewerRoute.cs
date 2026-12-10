@@ -18,6 +18,9 @@ namespace Stealth.UI
         static IRunView View => Run.View;
         static RouteVotes Votes => Run.Votes;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         [Tooltip("Panels come up fully when the view is within this angle of them.")]
         [SerializeField] internal float LookAngle = 28f;
 
@@ -31,7 +34,7 @@ namespace Stealth.UI
             if (!InRun || Route == null || m_Sewer == null) return;
             var options = View.RouteOptions;
             m_Sewer.ShowWays(options.Count);
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             var cam = me != null && me.Camera != null ? me.Camera.transform : null;
             for (int tunnel = 0; tunnel < m_Sewer.Branches.Length; tunnel++)
             {
