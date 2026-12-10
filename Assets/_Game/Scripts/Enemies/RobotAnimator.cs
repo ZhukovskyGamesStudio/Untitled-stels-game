@@ -242,7 +242,7 @@ namespace Stealth.Enemies
         }
 
         /// <summary>Every peer: the worker reached into its bed and it is empty — the gripper pats the bed twice, the body starts.</summary>
-        public void FindBedEmpty()
+        public void ShowBedEmpty()
         {
             m_SwingT = -1f;
             m_Pat = 0f;

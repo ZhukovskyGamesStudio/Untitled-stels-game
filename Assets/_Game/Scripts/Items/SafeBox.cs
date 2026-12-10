@@ -54,7 +54,7 @@ namespace Stealth.Items
             Index = index;
             Seed = LevelRandom.Mix(houseSeed, Salt.SafeCode, index);
             Show(false); // a property block now also keeps the keypad out of the merged furniture: it changes colour
-            FindDial();
+            BindDial();
         }
 
         /// <summary>
@@ -137,7 +137,7 @@ namespace Stealth.Items
         /// <summary>The knob's radius, metres.</summary>
         public float DialRadius => m_DialRadius;
 
-        void FindDial()
+        void BindDial()
         {
             m_Dial.Clear();
             bool any = false;

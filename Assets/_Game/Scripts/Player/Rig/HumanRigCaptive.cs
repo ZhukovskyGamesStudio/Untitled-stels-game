@@ -63,7 +63,7 @@ namespace Stealth.Player
         /// </summary>
         internal bool Drag()
         {
-            m_Rig.FindBones();
+            m_Rig.BindBones();
             float dt = DragStep > 0f ? DragStep : Time.deltaTime, size = m_Rig.transform.lossyScale.y;
             bool bones = m_Rig.Hips != null && m_Rig.Chest != null && m_Rig.FootR != null && m_Rig.m_ThighR != null && m_Rig.m_ShinR != null;
             if (!m_Dragged || !bones)
@@ -238,7 +238,7 @@ namespace Stealth.Player
         internal void WrapLimbs()
         {
             if (!m_Rig.Wrapped || m_Rig.Chest == null) return;
-            m_Rig.FindBones();
+            m_Rig.BindBones();
             float size = m_Rig.transform.lossyScale.y;
             var fwd = m_Rig.transform.forward;
             void Hand(bool left, Transform upper, Transform fore, Transform hand)
@@ -270,7 +270,7 @@ namespace Stealth.Player
         internal void StruggleLimbs()
         {
             if (m_Rig.m_Struggle <= 0f || m_Rig.Chest == null || m_Rig.HeadBone == null) return;
-            m_Rig.FindBones();
+            m_Rig.BindBones();
             float size = m_Rig.transform.lossyScale.y, w = m_Rig.m_Struggle;
             float clock = m_Rig.StruggleClock >= 0f ? m_Rig.StruggleClock : Time.time;
             float pull = HumanMath.StrugglePull(clock), twist = HumanMath.StruggleTwist(clock);

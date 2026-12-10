@@ -95,7 +95,7 @@ namespace Stealth.Audio
         void Update()
         {
             bool want = !m_Failed && VoiceNative.Available && VoicePrefs.Mode != VoiceMode.Off
-                && (Testing || PlayerController.Local != null) && HasMicrophone();
+                && (Testing || PlayerController.Local != null) && PollMicrophone();
             if (!want)
             {
                 StopMic();
@@ -111,8 +111,8 @@ namespace Stealth.Audio
         static bool s_HasMic;
         static float s_NextMicCheck;
 
-        /// <summary>Is any microphone plugged in (asked once a second: the list allocates).</summary>
-        static bool HasMicrophone()
+        /// <summary>Whether any microphone is plugged in, asked of the system once a second (the list allocates) and kept.</summary>
+        static bool PollMicrophone()
         {
             if (Time.unscaledTime >= s_NextMicCheck)
             {

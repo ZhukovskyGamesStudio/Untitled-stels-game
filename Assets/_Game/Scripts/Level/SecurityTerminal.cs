@@ -128,7 +128,7 @@ namespace Stealth.Level
             {
                 Screens = OverloadScreens;
                 Pictures = OverloadPictures;
-                FindDial();
+                BindDial();
             }
             m_Shown = -1;
             m_Count = -1;
@@ -481,7 +481,7 @@ namespace Stealth.Level
         Vector3 m_Pivot, m_Axis;
         float m_DialShown = float.NaN;
 
-        void FindDial()
+        void BindDial()
         {
             m_Dial.Clear();
             m_DialParent = null;

@@ -24,6 +24,42 @@ namespace Stealth.Tests
         static readonly Regex SceneSearch = new(
             @"\b(?:FindObjects?(?:Of|By)Type|FindAnyObjectByType|FindFirstObjectByType|GameObject\.Find\w*|Camera\.main)\b");
 
+        static readonly Regex Strings = new("@?\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)'");
+        static readonly Regex QueryHead = new(
+            @"^[ \t]*(?:(?:public|internal|private|protected|static|override|virtual|sealed|new)[ \t]+)*[\w<>\[\],.?]+[ \t]+(?<name>(?:Is|Has|Can|Get|Find|Count|Should|Was|Will|Contains)[A-Z]\w*)[ \t]*(?:<[^>\n]*>)?\([^)\n]*\)[ \t]*\r?\n?[ \t]*\{",
+            RegexOptions.Multiline);
+        static readonly Regex FieldWrite = new(
+            @"(?<![\w.])(?:this\.)?(?<f>[ms]_[A-Za-z]\w*)\s*(?:\[[^\]]*\])?\s*(?:=(?!=)|\+=|-=|\*=|/=|\|=|&=|\+\+|--)|(?<![\w.])(?:this\.)?(?<f>[ms]_[A-Za-z]\w*)\.(?:Add|Clear|Remove|RemoveAt|Insert|Enqueue|Dequeue|Push|Pop)\(|\+\+\s*(?:this\.)?(?<f>[ms]_\w+)");
+
+        /// <summary>
+        /// A method named as a question (Is…, Has…, Can…, Get…, Find…, Count…) changes nothing: its name is a promise a
+        /// reader (and an agent) builds on. One that sets fields says what it does — Bind…, Show…, Poll…, Try… (an attempt
+        /// may change state). A lazy cache (<c>m_X ??= …</c>) is allowed.
+        /// </summary>
+        [Test]
+        public void QueryNamedMethodsChangeNoFields()
+        {
+            var bad = new List<string>();
+            foreach (var (rel, raw) in Code())
+            {
+                string text = Strings.Replace(raw, m => new string(' ', m.Length));
+                foreach (Match head in QueryHead.Matches(text))
+                {
+                    int depth = 0, end = head.Index + head.Length - 1;
+                    for (; end < text.Length; end++)
+                        if (text[end] == '{') depth++;
+                        else if (text[end] == '}' && --depth == 0) break;
+                    string body = text.Substring(head.Index + head.Length, System.Math.Max(0, end - head.Index - head.Length));
+                    var fields = FieldWrite.Matches(body).Cast<Match>()
+                        .Where(w => !body.Substring(w.Index, System.Math.Min(w.Length + 3, body.Length - w.Index)).Contains("??="))
+                        .Select(w => w.Groups["f"].Value).Distinct().ToList();
+                    if (fields.Count > 0) bad.Add($"{rel}: {head.Groups["name"].Value} sets {string.Join(", ", fields)}");
+                }
+            }
+            CollectionAssert.IsEmpty(bad, "a method named as a question sets fields — rename it for what it does (Bind…, Show…, Poll…, Try…) "
+                + "or split the change out:\n" + string.Join("\n", bad));
+        }
+
         [Test]
         public void SceneIsSearchedOnlyBySceneQuery()
         {

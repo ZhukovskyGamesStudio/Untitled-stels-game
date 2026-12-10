@@ -549,7 +549,7 @@ namespace Stealth.Enemies
             {
                 // the bed is empty: the arm pats it, the body jolts (RobotAnimator), a dismayed beep
                 var arm = GetComponent<RobotAnimator>();
-                if (arm != null) arm.FindBedEmpty();
+                if (arm != null) arm.ShowBedEmpty();
                 Audio.Sfx.At(Audio.Sfx.Bank?.Radio, Position, 0.7f, Audio.Sfx.Group.Robots);
                 return;
             }

@@ -233,7 +233,7 @@ namespace Stealth.Player
         internal Transform m_KnuckleL, m_TipL, m_KnuckleR, m_TipR;
         bool m_BonesKnown;
 
-        internal void FindBones()
+        internal void BindBones()
         {
             if (m_BonesKnown || Animator == null || !Animator.isHuman) return;
             m_BonesKnown = true;
@@ -448,7 +448,7 @@ namespace Stealth.Player
         void OnTheRungs()
         {
             if (m_OnLadder <= 0f || !m_Ladder.On) return;
-            FindBones();
+            BindBones();
             float size = transform.lossyScale.y, feet = transform.position.y - m_Ladder.Zero;
             var across = Vector3.Cross(Vector3.up, m_Ladder.Facing);       // the climber's right
             Vector3 Spot(float height, float side, float off) =>
@@ -496,7 +496,7 @@ namespace Stealth.Player
         void HoldInView()
         {
             if (Grip == null || m_Hold <= 0f || HandR == null || FingersR == null) return;
-            FindBones();
+            BindBones();
             HandTo(false, Hold);
             if (HoldLeft != null) HandTo(true, HoldLeft);
             else TypeOnHeld();

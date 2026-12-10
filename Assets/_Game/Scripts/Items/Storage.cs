@@ -87,9 +87,9 @@ namespace Stealth.Items
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
 
-        void Awake() => FindParts();
+        void Awake() => BindParts();
 
-        void FindParts()
+        void BindParts()
         {
             if (m_Parts.Count > 0) return;
             var found = new SortedDictionary<int, (Transform t, PartMotion motion, int side)>();
@@ -110,7 +110,7 @@ namespace Stealth.Items
         public void Configure(int index)
         {
             Index = index;
-            FindParts();
+            BindParts();
             var body = WorldBounds(transform);
             var fwd = transform.forward;
             m_Depth = Mathf.Max(0.1f, Mathf.Abs(body.size.x * fwd.x) + Mathf.Abs(body.size.z * fwd.z) - 0.06f);
