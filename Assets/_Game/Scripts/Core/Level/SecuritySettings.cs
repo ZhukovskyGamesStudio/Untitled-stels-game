@@ -13,17 +13,17 @@ namespace Stealth.Level
 
         [Header("Counts: a base and so many per 1000 m² of floor, more with every house and with the team")]
         public int Robots = 0;
-        public float RobotsPer1000 = 0.8f, RobotsPer1000PerHouse = 0.15f;
+        [SerializeField] internal float RobotsPer1000 = 0.8f, RobotsPer1000PerHouse = 0.15f;
         [Tooltip("Robots keep to the rooms deep inside: the deepest room is (1 + this) times as likely as one by the lobby (RoomDepth).")]
-        public float DeepRoomWeight = 2f;
+        [SerializeField] internal float DeepRoomWeight = 2f;
         public int Devices = 0;
-        public float DevicesPer1000 = 0f, DevicesPer1000PerHouse = 0.17f;
+        [SerializeField] internal float DevicesPer1000 = 0f, DevicesPer1000PerHouse = 0.17f;
         public int Cameras = 1;
-        public float CamerasPer1000 = 0f, CamerasPer1000PerHouse = 0.17f;
-        public int Lasers = 0;
-        public float LasersPer1000 = 0f, LasersPer1000PerHouse = 0.17f;
+        [SerializeField] internal float CamerasPer1000 = 0f, CamerasPer1000PerHouse = 0.17f;
+        [SerializeField] internal int Lasers = 0;
+        [SerializeField] internal float LasersPer1000 = 0f, LasersPer1000PerHouse = 0.17f;
         [Tooltip("The counts above by team size (1, 2, 3, 4… players; the last repeats).")]
-        public float[] ByPlayers = { 1f, 1.15f, 1.3f, 1.45f };
+        [SerializeField] internal float[] ByPlayers = { 1f, 1.15f, 1.3f, 1.45f };
 
         /// <summary>A count for a house (pure): the base and its share of the floor area, by the house's number and the team.</summary>
         public int CountFor(int count, float per1000, float perHouse, float area, int house, int players) =>
@@ -35,32 +35,32 @@ namespace Stealth.Level
         public int LasersFor(float area, int house, int players) => CountFor(Lasers, LasersPer1000, LasersPer1000PerHouse, area, house, players);
 
         [Tooltip("House (0-based) from which lasers can move up and down.")]
-        public int MovingLasersFromHouse = 2;
+        [SerializeField] internal int MovingLasersFromHouse = 2;
 
         [Header("Docked guards and traps")]
         [Tooltip("Guards resting in the charging room, at least (more come from the roster).")]
-        public int SleepingGuards = 2;
+        [SerializeField] internal int SleepingGuards = 2;
         [Tooltip("Traps on the valuable rooms (Wards).")]
-        public WardSettings Wards = new();
+        [SerializeField] internal WardSettings Wards = new();
 
         [Header("Terminals")]
         [Tooltip("Desks turned into a terminal that shows the house's cameras (only in houses with cameras).")]
-        public int CameraTerminals = 1;
+        [SerializeField] internal int CameraTerminals = 1;
         [Tooltip("Desks turned into a terminal that hacks robots and devices from afar.")]
-        public int HackTerminals = 1;
+        [SerializeField] internal int HackTerminals = 1;
         [Tooltip("Desks turned into a map terminal: sitting at it shows the whole building — floors, players, robots, traps, the ways in and out, " +
                  "the storage room and the other terminals (the HUD has no map of its own). Spread out: each the furthest desk from the terminals before it.")]
-        public int MapTerminals = 2;
+        [SerializeField] internal int MapTerminals = 2;
         [Tooltip("Zones a camera terminal may stand in (no desk left there: anywhere).")]
-        public ZoneMask CameraTerminalZones = ZoneMask.Yellow;
+        [SerializeField] internal ZoneMask CameraTerminalZones = ZoneMask.Yellow;
         [Tooltip("Zones a hacking terminal may stand in (no desk left there: anywhere).")]
-        public ZoneMask HackTerminalZones = ZoneMask.Yellow;
+        [SerializeField] internal ZoneMask HackTerminalZones = ZoneMask.Yellow;
         [Tooltip("Zones a map terminal may stand in (no desk left there: anywhere).")]
-        public ZoneMask MapTerminalZones = ZoneMask.Yellow;
+        [SerializeField] internal ZoneMask MapTerminalZones = ZoneMask.Yellow;
         [Tooltip("Zones the storage room's door terminal may stand in (no desk left there: anywhere).")]
-        public ZoneMask DoorTerminalZones = ZoneMask.Yellow;
+        [SerializeField] internal ZoneMask DoorTerminalZones = ZoneMask.Yellow;
         [Tooltip("Zones a charging room's overload terminal may stand in (one per charging room; none there: that room has none).")]
-        public ZoneMask OverloadTerminalZones = ZoneMask.Red;
+        [SerializeField] internal ZoneMask OverloadTerminalZones = ZoneMask.Red;
         [Tooltip("The robots' charging rooms: how many in which zone, how big.")]
         public ChargingSettings Charging = new();
 

@@ -55,10 +55,22 @@ namespace Stealth.Enemies
     /// </summary>
     public abstract class Detector : MonoBehaviour, IHackable
     {
+        // what it takes from the run (null with no game)
+        static GameStats Stats => Run.Stats;
+
         public const ulong Nobody = ulong.MaxValue;
         /// <summary>Layer of a marked detector's models: the renderer draws them through walls (feature "MarkedXray").</summary>
         public const int XrayLayer = 8;
-        public static readonly List<Detector> All = new();
+        static readonly List<Detector> s_All = new();
+        public static readonly Registry<Detector> All = new(s_All);
+
+        /// <summary>A robot carrying a thing of this shape (the first found), or null.</summary>
+        public static Detector Carrying(byte shape)
+        {
+            foreach (var x in s_All)
+                if (x != null && x.Cargo >= 0 && DecodeCargo(x.Cargo).shape == shape) return x;
+            return null;
+        }
 
         /// <summary>One-shot effects shown on every peer (see <see cref="Pulse"/>).</summary>
         protected internal const byte PulseRadio = 1, PulseShot = 2, PulseStomp = 3, PulseLift = 4, PulseLower = 5, PulseShelve = 6;
@@ -66,8 +78,8 @@ namespace Stealth.Enemies
         [Header("Detector")]
         public RobotKind Kind;
         [Tooltip("World point the HUD indicators point to (eye / lens). Defaults to 1 m above the pivot.")]
-        public Transform Point;
-        public StatusLights Status = new();
+        [SerializeField] internal Transform Point;
+        [SerializeField] internal StatusLights Status = new();
 
         DetectorSnapshot m_State = DetectorSnapshot.Initial;
         IDetectorLink m_Link;
@@ -118,7 +130,7 @@ namespace Stealth.Enemies
             NetId = netId;
             IsServer = isServer;
             IsSpawned = true;
-            All.Add(this);
+            s_All.Add(this);
             OnSpawned();
             RefreshStatus();
             VisualStyles.Dress(gameObject);
@@ -126,7 +138,7 @@ namespace Stealth.Enemies
 
         public void Despawned()
         {
-            All.Remove(this);
+            s_All.Remove(this);
             IsSpawned = false;
             m_Link = null;
             OnDespawned();
@@ -316,7 +328,7 @@ namespace Stealth.Enemies
             m_NextAwarenessSend = Time.time + 0.08f;
             // spotted for sure (the scale just filled up on this player): counted for the house's titles
             if (b == 255 && (old != 255 || f != m_State.Focus) && f != Nobody)
-                Game.GameManager.Instance?.Stats.NoteServer(Player.PlayerController.Find(f), Game.StatKind.Spotted);
+                Stats?.NoteServer(Player.PlayerController.Find(f), Game.StatKind.Spotted);
             m_State.Awareness = b;
             m_State.Focus = f;
         }
@@ -368,7 +380,7 @@ namespace Stealth.Enemies
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
         }
     }
 }

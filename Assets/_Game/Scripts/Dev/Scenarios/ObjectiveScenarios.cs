@@ -52,7 +52,7 @@ namespace Stealth.Game
 
         IEnumerator VaultRun(GameManager gm, LevelLayout l)
         {
-            var door = AutoDoor.All.FirstOrDefault(d => d.Index == l.VaultDoor);
+            var door = AutoDoor.ByIndex(l.VaultDoor);
             if (door == null) { Log("FAIL: no vault door"); yield break; }
             var across = door.transform.forward;
             var outside = l.Plan.RoomAt(door.transform.position + across * 1.2f + Vector3.up * 0.3f)?.Id == l.VaultRoom ? -across : across;
@@ -154,7 +154,7 @@ namespace Stealth.Game
                 yield return new WaitForSeconds(0.5f);
             }
             else Log("no robot carries the key: it lies at " + l.CageKeySpot);
-            key = WorldItem.All.FirstOrDefault(i => i.Shape == ItemCatalog.CageKey);
+            key = WorldItem.FirstOf(ItemCatalog.CageKey);
             if (key == null) { Log("FAIL: the key is nowhere"); yield break; }
             Me.Placement.TeleportOwner(key.transform.position + Vector3.right * 0.8f, Quaternion.identity);
             yield return new WaitForSeconds(0.3f);

@@ -8,8 +8,8 @@ namespace Stealth.UI
     /// <summary>A row of the main menu's "friends in game" list: who, how many players, and a join button.</summary>
     public class FriendLobbyRowView : MonoBehaviour
     {
-        public Text Label;
-        public Button Join;
+        [SerializeField] internal Text Label;
+        [SerializeField] internal Button Join;
 
         ulong m_Lobby;
         Action<ulong> m_OnJoin;

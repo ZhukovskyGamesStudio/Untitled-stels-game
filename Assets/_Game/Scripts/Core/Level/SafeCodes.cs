@@ -8,14 +8,14 @@ namespace Stealth.Level
     public struct CodeSafe
     {
         /// <summary>The safe: its index in <see cref="LevelLayout.Props"/>.</summary>
-        public int Prop;
-        public CodeAlphabet Alphabet;
+        public int Prop { get; init; }
+        public CodeAlphabet Alphabet { get; init; }
         /// <summary>Its code (<see cref="CodeLock.RandomCode"/>).</summary>
-        public int Code;
+        public int Code { get; init; }
         /// <summary>Where its note lies: a spot on a piece of furniture (a desk, a table, a shelf), never on the floor.</summary>
-        public Vector3 Note;
+        public Vector3 Note { get; init; }
         /// <summary>The note's turn: its text reads from the front of the furniture it lies on.</summary>
-        public float NoteYaw;
+        public float NoteYaw { get; init; }
     }
 
     /// <summary>

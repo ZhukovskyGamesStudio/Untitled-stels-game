@@ -28,37 +28,37 @@ namespace Stealth.Level
         /// <summary>Pieces of the room being furnished, by kind (see <see cref="PropBelonging.CapOf"/>).</summary>
         public readonly Dictionary<PropKind, int> RoomCounts = new();
         /// <summary><see cref="PropBelonging.CapOf"/> times this in the room being furnished.</summary>
-        public int CapScale = 1;
+        internal int CapScale = 1;
         /// <summary>A printer stands in this room already: at most one per room (they looked like a row of kiosks).</summary>
-        public bool HasPrinter;
+        internal bool HasPrinter;
         /// <summary>A fridge stands in this room already: every kitchen gets one, first thing along its walls.</summary>
-        public bool HasFridge;
+        internal bool HasFridge;
         /// <summary>A table stands in this room already (a kitchen gets one: a small one if the big one did not fit).</summary>
-        public bool HasTable;
+        internal bool HasTable;
         /// <summary>What the morgue being furnished is (<see cref="ClinicRooms.MorgueLayoutOf"/>).</summary>
-        public MorgueLayout MorgueKind;
+        internal MorgueLayout MorgueKind;
         /// <summary>How many autopsy tables (the suite) or trolleys (the cold room) the row is being tried with: three, two, one.</summary>
-        public int MorgueTables = 1;
+        internal int MorgueTables = 1;
         /// <summary>What the lab being furnished is (a hospital's; <see cref="ClinicRooms.LabLayoutOf"/>).</summary>
-        public LabLayout LabKind;
+        internal LabLayout LabKind;
         /// <summary>What the office being furnished is (a hospital's; <see cref="ClinicRooms.PracticeOf"/>).</summary>
-        public Practice CurrentPractice;
+        internal Practice CurrentPractice;
         /// <summary>The charging room being furnished got its generator.</summary>
-        public bool GeneratorPlaced;
+        internal bool GeneratorPlaced;
         /// <summary>The room's free-standing group without its extras (<see cref="IslandPlacer"/>): the second try where the whole group does not fit.</summary>
-        public bool BareIsland;
+        internal bool BareIsland;
         /// <summary>The lab being furnished got its rows of benches (<see cref="AnchorOption.LabRows"/>): no islands then.</summary>
-        public bool LabRowsPlaced;
+        internal bool LabRowsPlaced;
 
         // ------------------------------------------------------------------ the groups (what the walkability check may take out)
 
         /// <summary>How many groups were committed.</summary>
-        public int GroupCount;
+        internal int GroupCount;
         /// <summary>The committer's footprints (one list for every try: read before it returns).</summary>
         public readonly List<Rect> CommitRects = new();
         /// <summary>The walk grid of the bare building (see <see cref="WalkGrid"/>), built on the first check.</summary>
-        public bool[] WalkFree;
-        public int[] WalkOwner;
+        internal bool[] WalkFree;
+        internal int[] WalkOwner;
         /// <summary>Per prop of the layout: the group it came with (−1: not removable).</summary>
         public readonly List<int> GroupOf = new();
         /// <summary>Per loot spot: the group it came with.</summary>
@@ -69,18 +69,18 @@ namespace Stealth.Level
 
         // ------------------------------------------------------------------ the parts
 
-        public RoomInside Inside;
-        public PiecePlacer Placer;
+        internal RoomInside Inside;
+        internal PiecePlacer Placer;
         public OpeningSpace Openings;
         public WalkGuard Walker;
-        public WallFurnisher WallFill;
-        public CornerFurnisher CornerFill;
-        public ClimbPlacer Climber;
-        public AnchorPlacer Anchors;
-        public IslandPlacer IslandFill;
+        internal WallFurnisher WallFill;
+        internal CornerFurnisher CornerFill;
+        internal ClimbPlacer Climber;
+        internal AnchorPlacer Anchors;
+        internal IslandPlacer IslandFill;
         public RoomFurnisher RoomFill;
-        public FurnishingBook Furnishings;
-        public FurnitureZoner Zoner;
+        internal FurnishingBook Furnishings;
+        internal FurnitureZoner Zoner;
 
         public FurnishSite(LevelLayout l, System.Random rng)
         {

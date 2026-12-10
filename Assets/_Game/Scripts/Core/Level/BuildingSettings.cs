@@ -10,10 +10,10 @@ namespace Stealth.Level
     {
         [Header("Size (by the kind of building and its seed only: not by the house's number, not by the team)")]
         [Tooltip("Floor area of all floors together, m², and floors, each drawn between its two ends. A kind not listed is as the first one.")]
-        public HouseSize[] Sizes = HouseSize.Defaults();
+        [SerializeField] internal HouseSize[] Sizes = HouseSize.Defaults();
 
         [Header("Rooms")]
-        public RoomWeight[] RoomWeights =
+        [SerializeField] internal RoomWeight[] RoomWeights =
         {
             new(RoomType.OpenSpace, 28), new(RoomType.Office, 16), new(RoomType.Meeting, 12), new(RoomType.Kitchen, 10),
             new(RoomType.Server, 12), new(RoomType.Storage, 10), new(RoomType.Restroom, 6), new(RoomType.Lounge, 6),
@@ -23,90 +23,90 @@ namespace Stealth.Level
         };
         [Tooltip("What a room type allows: size, proportions, an outside wall (windows), loot. The storage room is never drawn " +
                  "by weight: a house has one only by FeatureSettings.StorageChance (StorageRoom).")]
-        public RoomRule[] RoomTypeRules = Stealth.Level.RoomRules.Defaults();
+        [SerializeField] internal RoomRule[] RoomTypeRules = Stealth.Level.RoomRules.Defaults();
         [Tooltip("Which room types belong next door to which, which should be kept apart (Zoning swaps the types of rooms on a floor by it).")]
-        public RoomAdjacency[] RoomAdjacency = Stealth.Level.RoomRules.AdjacencyDefaults();
+        [SerializeField] internal RoomAdjacency[] RoomAdjacency = Stealth.Level.RoomRules.AdjacencyDefaults();
 
         [Header("Light")]
         [Tooltip("Chance of a dark room in the first house.")]
-        public float DarkChance = 0.15f;
+        [SerializeField] internal float DarkChance = 0.15f;
         [Tooltip("Added per house, up to MaxDarkHouses houses.")]
-        public float DarkChancePerHouse = 0.03f;
-        public int MaxDarkHouses = 5;
+        [SerializeField] internal float DarkChancePerHouse = 0.03f;
+        [SerializeField] internal int MaxDarkHouses = 5;
         [Tooltip("Chance of a flickering lamp in a lit room.")]
-        public float FlickerChance = 0.12f;
+        [SerializeField] internal float FlickerChance = 0.12f;
         [Tooltip("Dark rooms get dim lamps instead of none: every room has a light (the kinds are normal, dim, flickering).")]
         public bool DarkRoomsDim;
         [Tooltip("How bright a dim lamp is, share of a normal one.")]
         public float DimShare = 0.3f;
         [Tooltip("The soft warm light of the houses people work and live in (not the hospital, not the abandoned station).")]
-        public LightMood Mood = new();
+        [SerializeField] internal LightMood Mood = new();
 
         [Header("Passages")]
         [Tooltip("Share of the main passages that are open arches instead of doors.")]
-        public float OpenPassageChance = 0.3f;
+        [SerializeField] internal float OpenPassageChance = 0.3f;
         [Tooltip("Loops: extra ways round a floor gets, per room on it (0.16 = about one per 6 rooms). Every room first gets " +
                  "its way in — off a corridor, a hall or the lobby when it touches one — so the rest are dead ends; these are " +
                  "placed where they make the longest way round, and made of doors or ruins by the weights below.")]
-        public float LoopsPerRoom = 0.16f;
+        [SerializeField] internal float LoopsPerRoom = 0.16f;
         [Tooltip("What the loops are made of (weights): a door…")]
-        public float LoopDoorWeight = 2f;
+        [SerializeField] internal float LoopDoorWeight = 2f;
         [Tooltip("…a breach: a stretch of wall knocked out (everyone walks through)…")]
-        public float LoopBreachWeight = 3f;
+        [SerializeField] internal float LoopBreachWeight = 3f;
         [Tooltip("…a hole at the floor (players crawl through, robots do not)…")]
-        public float LoopHoleWeight = 2f;
+        [SerializeField] internal float LoopHoleWeight = 2f;
         [Tooltip("…a window between the rooms without glass (players climb through, robots only see and hear through).")]
-        public float LoopWindowWeight = 3f;
+        [SerializeField] internal float LoopWindowWeight = 3f;
         [Tooltip("Crawl vents a floor gets, per room on it: the hidden ways round, placed where they cut the longest walk short.")]
-        public float VentsPerRoom = 0.25f;
+        [SerializeField] internal float VentsPerRoom = 0.25f;
         [Tooltip("Share of the vents that sit up under the ceiling, climbed to by crates stacked under them on both sides.")]
-        public float HighVentChance = 0.4f;
+        [SerializeField] internal float HighVentChance = 0.4f;
         [Tooltip("Narrow slots (players squeeze through, robots do not) a floor gets, per room on it.")]
-        public float SqueezesPerRoom = 0.1f;
+        [SerializeField] internal float SqueezesPerRoom = 0.1f;
         [Tooltip("Share of a storey's rooms (big enough for a grate) the crawl ducts in its ceiling void reach (VentPlan); the exit room always.")]
-        [Range(0f, 1f)] public float VentCoverage = 0.75f;
+        [Range(0f, 1f)] [SerializeField] internal float VentCoverage = 0.75f;
         [Tooltip("Chance of a grate's lid being screwed shut (a screwdriver in hand takes it off); the arrival room's grate is always open.")]
-        [Range(0f, 1f)] public float ClosedGrateChance = 0.55f;
+        [Range(0f, 1f)] [SerializeField] internal float ClosedGrateChance = 0.55f;
         [Tooltip("Chance of a room's grate having a way up to it: a crate stack under it and a desk beside (never in the team's first room).")]
-        [Range(0f, 1f)] public float ClimbChance = 0.65f;
+        [Range(0f, 1f)] [SerializeField] internal float ClimbChance = 0.65f;
         [Tooltip("A crawl way (vent, slot, hole, window without glass) prefers a room with one way in so far: added to its score per such room (the score is the walk it saves, metres-ish). A loot room with a second way in is a room to sneak into.")]
-        public float DeadEndSneakBonus = 4f;
+        [SerializeField] internal float DeadEndSneakBonus = 4f;
         [Header("Shapes")]
         [Tooltip("Chance per big room (lobby, open space, lounge, storage, meeting) to rise through two or three storeys: an atrium with galleries above.")]
-        public float AtriumChance = 0.35f;
+        [SerializeField] internal float AtriumChance = 0.35f;
         [Tooltip("Chance of a near-square room becoming a rotunda or an octagon (doubled for meeting rooms, lobbies, lounges, halls).")]
-        public float RotundaChance = 0.07f;
+        [SerializeField] internal float RotundaChance = 0.07f;
         [Tooltip("Chance of a room getting some of its corners cut or rounded.")]
-        public float CornerCutChance = 0.3f;
+        [SerializeField] internal float CornerCutChance = 0.3f;
         [Tooltip("Chance of a wing getting a corridor spine (otherwise its rooms open into each other).")]
-        public float CorridorChance = 0.82f;
+        [SerializeField] internal float CorridorChance = 0.82f;
         [Tooltip("Chance of a wing getting a corridor across it, between the rooms on its two sides (a short passage joining two rooms).")]
-        public float CrossCorridorChance;
+        [SerializeField] internal float CrossCorridorChance;
         [Tooltip("Chance of a house of separate blocks joined by corridors (decided first: which blocks link and how long each corridor is, then the blocks are placed to fit, then the corridors laid). Otherwise one mass cut into rooms.")]
-        public float LinkedChance;
+        [SerializeField] internal float LinkedChance;
         [Tooltip("In a linked house: share of the links that are corridors (the rest join wall to wall).")]
-        public float LinkedCorridorShare = 0.6f;
+        [SerializeField] internal float LinkedCorridorShare = 0.6f;
         [Tooltip("In a linked house: corridor length, metres (min, max).")]
-        public Vector2Int LinkCorridorLength = new(3, 9);
+        [SerializeField] internal Vector2Int LinkCorridorLength = new(3, 9);
         [Tooltip("Share of the office houses laid out blocks first (PlanGenerator.Blocks): corridors that turn and cross between blocks of rooms, open plans with closed pods, departments off a private hall, rows of offices. The rest keep the wings with a spine down each (and a linked house is always its own kind).")]
-        [Range(0f, 1f)] public float BlocksChance = 1f;
+        [Range(0f, 1f)] [SerializeField] internal float BlocksChance = 1f;
         [Tooltip("How an office of blocks is laid out. The kind of house sets it (HouseKinds.Apply): every kind has a plan of its own, not one plan with other numbers. Racetrack — a ring corridor a room's depth from the facade, a core inside it (the office). Court — an atrium in the middle, a gallery round it, suites behind (the business centre). Grid — halls as islands in a grid of aisles (the data centre). Sheds — a strip of rooms along the front, one corridor behind it, big halls that open into each other (the warehouse). Axis — a straight gallery on the lobby's axis, the plan mirrored either side of it (the headquarters).")]
         public OfficeLayout Layout;
         [Tooltip("Every room type at least once in every house (the rooms test).")]
-        public bool EveryRoomType;
+        [SerializeField] internal bool EveryRoomType;
         [Tooltip("Floor area the corridors take on top of the rooms (0.2 = a fifth more): corridors are never rooms, " +
                  "they do not count towards the room program or the room limits.")]
-        public float CorridorShare = 0.2f;
+        [SerializeField] internal float CorridorShare = 0.2f;
         [Tooltip("Room sizes: 1 = the usual mix of closets, offices and halls; more = bigger rooms.")]
-        public float RoomSizeScale = 1f;
+        [SerializeField] internal float RoomSizeScale = 1f;
         [Tooltip("Weights of the building shapes: bar, L, T, U, courtyard, H (6 numbers; empty = by floor area, the usual mix).")]
-        public int[] MassWeights = new int[0];
+        [SerializeField] internal int[] MassWeights = new int[0];
         [Tooltip("Chance of an annex: a smaller block sticking out of a wing.")]
-        public float AnnexChance = 0.45f;
+        [SerializeField] internal float AnnexChance = 0.45f;
         [Tooltip("Fewest rooms in a house, all floors (corridors and stair halls not counted; 0 = any): a plan with fewer is redrawn.")]
-        public int RoomCountMin;
+        [SerializeField] internal int RoomCountMin;
         [Tooltip("Most rooms in a house, all floors (corridors and stair halls not counted; 0 = any): a plan with more is redrawn.")]
-        public int RoomCountMax;
+        [SerializeField] internal int RoomCountMax;
 
         /// <summary>The rooms the count limits look at: everything but corridors and stair halls (the lobby counts).</summary>
         public static int CountRooms(LevelLayout l)
@@ -120,9 +120,9 @@ namespace Stealth.Level
         public bool RoomCountOk(int rooms) => (RoomCountMin <= 0 || rooms >= RoomCountMin) && (RoomCountMax <= 0 || rooms <= RoomCountMax);
 
         [Tooltip("Smallest room, m² (corridors and stair halls not counted; 0 = any): the splitter aims above it, a plan with a smaller room is redrawn.")]
-        public float RoomAreaMin;
+        [SerializeField] internal float RoomAreaMin;
         [Tooltip("Biggest room, m² (corridors and stair halls not counted; 0 = any): the splitter aims below it, a plan with a bigger room is redrawn.")]
-        public float RoomAreaMax;
+        [SerializeField] internal float RoomAreaMax;
 
         /// <summary>
         /// With <see cref="EveryRoomType"/> (the test rooms): every type of the room program is in the plan (pure). The plan
@@ -150,7 +150,7 @@ namespace Stealth.Level
         }
 
         [Tooltip("Fewest corridors in a house (0 = any): a plan with fewer is redrawn.")]
-        public int MinCorridors;
+        [SerializeField] internal int MinCorridors;
 
         /// <summary>The house has enough corridors that join rooms: doors from at least two rooms into each (pure).</summary>
         public bool CorridorsOk(LevelLayout l)
@@ -177,9 +177,9 @@ namespace Stealth.Level
         public bool HasRoomLimits => RoomCountMin > 0 || RoomCountMax > 0 || RoomAreaMin > 0f || RoomAreaMax > 0f || MinCorridors > 0;
 
         [Tooltip("Fewest windows on the facade of a house (with WindowsMax ≥ 0).")]
-        public int WindowsMin;
+        [SerializeField] internal int WindowsMin;
         [Tooltip("Most windows on the facade of a house (−1 = a window wherever one fits, every ~5 m of outer wall).")]
-        public int WindowsMax = -1;
+        [SerializeField] internal int WindowsMax = -1;
 
         /// <summary>How many windows a house may have (−1 = no limit), from its own stream (pure).</summary>
         public int WindowLimit(int seed)
@@ -190,11 +190,11 @@ namespace Stealth.Level
         }
 
         [Tooltip("Chance of a door in a doorway without a laser (DoorRules.Chance: more in flats and the hospital; some doorways always have one).")]
-        public float AutoDoorChance = 0.45f;
+        [SerializeField] internal float AutoDoorChance = 0.45f;
         [Tooltip("Chance that a sliding door is locked: players must hack it (robots have the key).")]
-        public float LockedDoorChance = 0.35f;
+        [SerializeField] internal float LockedDoorChance = 0.35f;
         [Tooltip("House (0-based) from which doors can be locked.")]
-        public int LockedDoorsFromHouse = 1;
+        [SerializeField] internal int LockedDoorsFromHouse = 1;
 
         public object Clone() => MemberwiseClone();
 
@@ -220,12 +220,12 @@ namespace Stealth.Level
         /// never saved): a building of blocks like the hospital's, labs, servers and control below, quarters above
         /// (PlanGenerator.Blocks.cs).
         /// </summary>
-        [System.NonSerialized] public bool Station;
+        [System.NonSerialized] internal bool Station;
 
         [Tooltip("The apartment block: chance of a lift when it has fewer storeys than LiftAlwaysFrom.")]
-        public float LiftChance = 0.5f;
+        [SerializeField] internal float LiftChance = 0.5f;
         [Tooltip("The apartment block: from this many storeys it always has a lift.")]
-        public int LiftAlwaysFrom = 6;
+        [SerializeField] internal int LiftAlwaysFrom = 6;
         [Tooltip("The lift: seconds the cab takes per floor.")]
         public float LiftFloorTime = 1.8f;
         [Tooltip("The lift: seconds its doors take to close or to open.")]
@@ -260,7 +260,7 @@ namespace Stealth.Level
     public struct RoomWeight
     {
         public RoomType Room;
-        public int Weight;
+        [SerializeField] internal int Weight;
         public RoomWeight(RoomType room, int weight) { Room = room; Weight = weight; }
     }
 
@@ -270,8 +270,8 @@ namespace Stealth.Level
     {
         public HouseKind Kind;
         [Tooltip("Floor area of all floors together, m².")]
-        public float MinArea, MaxArea;
-        public int MinFloors, MaxFloors;
+        [SerializeField] internal float MinArea, MaxArea;
+        [SerializeField] internal int MinFloors, MaxFloors;
 
         public HouseSize(HouseKind kind, float minArea, float maxArea, int minFloors, int maxFloors)
         {

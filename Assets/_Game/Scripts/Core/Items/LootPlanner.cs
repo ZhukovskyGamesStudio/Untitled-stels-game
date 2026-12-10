@@ -9,42 +9,42 @@ namespace Stealth.Items
     public class LootSettings
     {
         [Tooltip("Items in the first house.")]
-        public int BaseItems = 6;
+        [SerializeField] internal int BaseItems = 6;
         [Tooltip("More items per house.")]
-        public int ItemsPerHouse = 2;
+        [SerializeField] internal int ItemsPerHouse = 2;
         [Tooltip("One more item per this many hundreds of m² of rooms (corridors and halls not counted). At 3 a hospital of 5800 m² had a thing per 137 m² of floor, half as dense as the garage: the first quota was 27 rooms of searching.")]
-        public float RoomsPerExtraItem = 1.5f;
+        [SerializeField] internal float RoomsPerExtraItem = 1.5f;
         [Tooltip("How dense the loot lies by team size (1, 2, 3, 4… players; the last repeats).")]
-        public float[] ByPlayers = { 1f, 1.15f, 1.3f, 1.45f };
+        [SerializeField] internal float[] ByPlayers = { 1f, 1.15f, 1.3f, 1.45f };
         [Tooltip("Items never lie closer than this, meters.")]
         public float MinSpacing = 1.5f;
         [Tooltip("Chance of an item to be hidden in a drawer or a locker instead (it appears when that part is opened).")]
         [Range(0, 1)] public float InStorageChance = 0.3f;
         [Tooltip("Share of the loot lying on the floor (open floor of a room, clear of the furniture) instead of on desks and shelves: dropped, forgotten — and what the workers pick up first.")]
-        [Range(0, 1)] public float FloorShare = 0.25f;
+        [Range(0, 1)] [SerializeField] internal float FloorShare = 0.25f;
         [Tooltip("What the loot is (shape id and weight): shovel, flashlight, battery. Empty = shovels only.")]
         public ItemCatalog.LootWeight[] Table = { new() { Item = "shovel", Weight = 1 } };
 
         [Header("Value bonus (shifts colours towards valuable ones)")]
         public int BonusPerHouse = 2;
-        public int BonusPerFloor = 4;
+        [SerializeField] internal int BonusPerFloor = 4;
         [Tooltip("Dark rooms are riskier and richer.")]
-        public int DarkRoomBonus = 6;
+        [SerializeField] internal int DarkRoomBonus = 6;
 
         [Header("Locations")]
         [Tooltip("An office has more things lying around (× this) and rarer ones (+ this colour bonus).")]
-        public float OfficeItems = 1.5f;
-        public int OfficeBonus = 6;
+        [SerializeField] internal float OfficeItems = 1.5f;
+        [SerializeField] internal int OfficeBonus = 6;
         [Tooltip("The hidden room: this many items in it first, and richer ones.")]
-        public int HiddenRoomItems = 3;
-        public int HiddenRoomBonus = 14;
+        [SerializeField] internal int HiddenRoomItems = 3;
+        [SerializeField] internal int HiddenRoomBonus = 14;
         [Tooltip("Value bonus in the deepest room of the house (steps from the lobby), less on the way there: the best things lie deep inside.")]
-        public int DepthBonus = 8;
+        [SerializeField] internal int DepthBonus = 8;
         [Tooltip("Behind a key door (the key is a detour): this many items there first, and richer and bigger ones.")]
-        public int KeyRoomItems = 3;
-        public int KeyRoomBonus = 12;
+        [SerializeField] internal int KeyRoomItems = 3;
+        [SerializeField] internal int KeyRoomBonus = 12;
         [Tooltip("A spot this rich (the sum of the bonuses above: deep, dark, high up, an office…) gets the more valuable of two draws of the loot table — things have a fixed rarity, a rich spot finds the rarer ones more often.")]
-        public int RichBonus = 14;
+        [SerializeField] internal int RichBonus = 14;
 
         [Header("Furniture's own things")]
         [Tooltip("Books on bookcases, paper in toilet cubicles, junk in bins (PropDressing): on top of the loot above.")]
@@ -56,7 +56,7 @@ namespace Stealth.Items
     {
         public struct Loot
         {
-            public Vector3 Position;
+            public Vector3 Position { get; init; }
             public int Shape;
             public int Color;
         }

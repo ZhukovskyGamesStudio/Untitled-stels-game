@@ -10,25 +10,25 @@ namespace Stealth.UI
     /// </summary>
     public class RouteSignView : MonoBehaviour
     {
-        public CanvasGroup Group;
-        public Text Title;
+        [SerializeField] internal CanvasGroup Group;
+        [SerializeField] internal Text Title;
         [Tooltip("The fuel the way costs (hidden with its drop while the way is free).")]
-        public Text Fuel;
-        public Image FuelIcon;
-        public Text Votes;
-        public Image Frame;
+        [SerializeField] internal Text Fuel;
+        [SerializeField] internal Image FuelIcon;
+        [SerializeField] internal Text Votes;
+        [SerializeField] internal Image Frame;
         [Tooltip("A dark sheet over the whole sign: as dark as the tunnel is where it hangs (world UI takes no light of its own)")]
-        public Image Shade;
+        [SerializeField] internal Image Shade;
         [Tooltip("How dark the sign gets in full darkness (the shade's opacity)")]
-        public float DarkShade = 0.82f;
+        [SerializeField] internal float DarkShade = 0.82f;
         [Tooltip("What the house is (office, hospital, garage…).")]
-        public Image KindIcon;
+        [SerializeField] internal Image KindIcon;
         [Tooltip("One per HouseKind, in its order.")]
-        public Sprite[] KindIcons;
+        [SerializeField] internal Sprite[] KindIcons;
         [Tooltip("The name's vertical place alone on the panel and with a status under it (anchored Y).")]
-        public float TitleAlone, TitleOverStatus;
+        [SerializeField] internal float TitleAlone, TitleOverStatus;
         [Tooltip("The name's biggest size; a long name («Заброшенный комплекс») gets smaller to stay on one line.")]
-        public int TitleSize = 30;
+        [SerializeField] internal int TitleSize = 30;
 
         /// <summary>The smallest the name gets.</summary>
         const int TitleMin = 14;

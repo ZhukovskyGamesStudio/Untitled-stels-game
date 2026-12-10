@@ -13,6 +13,10 @@ namespace Stealth.Enemies
     /// </summary>
     public abstract class SecurityDevice : Detector
     {
+        // what it takes from the run (null with no game)
+        static IAlarm Alarm => Run.Alarm;
+        static bool InRun => Run.Active;
+
         /// <summary>The device's tuning (alarm, forgetting) — the typed Profile field of the subclass.</summary>
         protected abstract DeviceProfile Device { get; }
         public override DetectorProfile ProfileBase => Device;
@@ -108,7 +112,7 @@ namespace Stealth.Enemies
         protected void RaiseAlarm(Vector3 at)
         {
             if (Faction == Stealth.Level.Faction.Renegade) return; // on its own: it calls nobody
-            if (GameManager.Instance != null) GameManager.Instance.RaiseAlarmServer(at, Device.AlarmRadius);
+            if (InRun) Alarm.RaiseAlarmServer(at, Device.AlarmRadius);
         }
     }
 }

@@ -17,52 +17,58 @@ namespace Stealth.UI
     /// </summary>
     public class CheatPanel : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static ExplorationMap Exploration => Run.Exploration;
+        static bool InRun => Run.Active;
+        static MetaProgress RunCamp => Run.Camp;
+        static CarUpgrades Upgrades => Run.Upgrades;
+
         public static bool IsOpen { get => Game.UiFocus.CheatPanel; private set => Game.UiFocus.CheatPanel = value; }
         public static CheatPanel Instance { get; private set; }
 
         /// <summary>The tabs, in order (index into <see cref="Tabs"/> and <see cref="Pages"/>).</summary>
         public enum Tab { Cheats, Houses, Items, Car, Camp }
 
-        public GameObject Root;
+        [SerializeField] internal GameObject Root;
         [Header("Tabs")]
         [Tooltip("The tab buttons along the top (index = Tab)")]
-        public Button[] Tabs = new Button[0];
+        [SerializeField] internal Button[] Tabs = new Button[0];
         [Tooltip("The pages the tabs show (index = Tab)")]
-        public GameObject[] Pages = new GameObject[0];
+        [SerializeField] internal GameObject[] Pages = new GameObject[0];
         [Tooltip("Tint of the open tab's button, the chosen colour and the current upgrade levels")]
-        public Color CurrentColor = UiPalette.NoteYellow;
+        [SerializeField] internal Color CurrentColor = UiPalette.NoteYellow;
 
         [Header("Cheats")]
-        public Button KillRobots;
-        public Button Invulnerable, Invisible, Quota, ToHatch, RevealMap;
+        [SerializeField] internal Button KillRobots;
+        [SerializeField] internal Button Invulnerable, Invisible, Quota, ToHatch, RevealMap;
         [Tooltip("Ghost mode on / off: flying through walls (also its own key, GameAction.Ghost).")]
-        public Button Ghost;
+        [SerializeField] internal Button Ghost;
 
         [Header("Locations")]
         [Tooltip("Start a house of a kind now (index = HouseKind): for testing a kind without waiting for it.")]
-        public Button[] Houses = new Button[0];
+        [SerializeField] internal Button[] Houses = new Button[0];
         [Tooltip("Send everyone to the furniture showroom: a flat platform by the house with one of every piece of furniture (FurnitureShowroom).")]
-        public Button Showroom;
+        [SerializeField] internal Button Showroom;
         [Tooltip("Send everyone to the robot zoo: a platform by the house with one robot of every kind, each in a pen of its own it cannot leave (RobotZoo).")]
-        public Button Zoo;
+        [SerializeField] internal Button Zoo;
 
         [Header("Items")]
         [Tooltip("Spawn this item in front of you (index = ItemCatalog shape; none for the old tetris pieces): its icon and, small, its name.")]
-        public Button[] Items = new Button[0];
+        [SerializeField] internal Button[] Items = new Button[0];
         [Tooltip("The check box 'only the interactive': hides the things that are only fuel (ItemCatalog.Interactive).")]
-        public Button OnlyInteractive;
+        [SerializeField] internal Button OnlyInteractive;
 
         [Header("Car")]
         [Tooltip("A row per upgrade (index = CarUpgrade); hidden for the ones not designed yet.")]
-        public GameObject[] UpgradeRows = new GameObject[0];
+        [SerializeField] internal GameObject[] UpgradeRows = new GameObject[0];
         [Tooltip("The level buttons, row by row: upgrade × (CarUpgrades.MaxLevelled + 1) + level; those above an upgrade's top are hidden.")]
-        public Button[] UpgradeLevels = new Button[0];
+        [SerializeField] internal Button[] UpgradeLevels = new Button[0];
 
         [Header("Camp")]
         [Tooltip("The level buttons of the camp's buildings, row by row: building × CampLevels + level; those above a building's top are hidden.")]
-        public Button[] CampButtons = new Button[0];
+        [SerializeField] internal Button[] CampButtons = new Button[0];
         [Tooltip("The camp from nothing again (the host's save too).")]
-        public Button CampReset;
+        [SerializeField] internal Button CampReset;
 
         /// <summary>Level buttons per building on the camp tab (0..4: the HR tent and the food storehouse have four levels).</summary>
         public const int CampLevels = 5;
@@ -88,7 +94,7 @@ namespace Stealth.UI
                 var layout = ActiveLevel.Layout;
                 if (Me != null && layout != null) Me.Placement.TeleportOwner(layout.HatchPosition + new Vector3(1.5f, 0.05f, 0f), Me.transform.rotation);
             });
-            RevealMap.onClick.AddListener(() => GameManager.Instance?.Exploration?.RevealAll());
+            RevealMap.onClick.AddListener(() => Exploration?.RevealAll());
             for (int i = 0; i < Tabs.Length; i++)
             {
                 var tab = (Tab)i;
@@ -226,28 +232,26 @@ namespace Stealth.UI
         /// <summary>Each upgrade's current level highlighted.</summary>
         void RefreshUpgrades()
         {
-            var gm = GameManager.Instance;
-            if (gm == null || gm.Upgrades.Version == m_UpgradesVersion) return;
-            m_UpgradesVersion = gm.Upgrades.Version;
+            if (!InRun || Upgrades.Version == m_UpgradesVersion) return;
+            m_UpgradesVersion = Upgrades.Version;
             for (int u = 0; u < UpgradeRows.Length; u++)
                 for (int level = 0; level < LevelsPerRow; level++)
                 {
                     var b = LevelButton(u, level);
-                    if (b != null && b.image != null) b.image.color = gm.Upgrades.Level((CarUpgrade)u) == level ? CurrentColor : Color.white;
+                    if (b != null && b.image != null) b.image.color = Upgrades.Level((CarUpgrade)u) == level ? CurrentColor : Color.white;
                 }
         }
 
         /// <summary>Each building's current level highlighted.</summary>
         void RefreshCamp()
         {
-            var gm = GameManager.Instance;
-            if (gm == null || gm.Camp.Version == m_CampVersion) return;
-            m_CampVersion = gm.Camp.Version;
+            if (!InRun || RunCamp.Version == m_CampVersion) return;
+            m_CampVersion = RunCamp.Version;
             for (int i = 0; i < CampButtons.Length; i++)
             {
                 var b = CampButtons[i];
                 if (b != null && b.image != null)
-                    b.image.color = MetaRules.Level((CampBuilding)(i / CampLevels), gm.Camp, GameManager.CampRules) == i % CampLevels ? CurrentColor : Color.white;
+                    b.image.color = MetaRules.Level((CampBuilding)(i / CampLevels), RunCamp, GameManager.CampRules) == i % CampLevels ? CurrentColor : Color.white;
             }
         }
 

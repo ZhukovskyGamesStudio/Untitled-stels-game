@@ -31,7 +31,7 @@ namespace Stealth.UI
             m_Hud = hud;
         }
 
-        public void ShowOverlays(GameManager gm, PlayerController me, float now)
+        public void ShowOverlays(IRunView gm, PlayerController me, float now)
         {
             bool down = me.Downed;
             // Last hit point left: a light red edge, slow pulse.
@@ -105,7 +105,7 @@ namespace Stealth.UI
         /// In a hatch the view goes dark and a short line says who is still missing (everyone must be in a hatch, either
         /// one), that somebody must sit in the exit's, or counts down to the sewer.
         /// </summary>
-        public void ShowHatch(GameManager gm, PlayerController me)
+        public void ShowHatch(IRunView gm, PlayerController me)
         {
             bool inside = gm.Phase == RunPhase.Playing && me.InHatch;
             Ui.Show(m_Hud.HatchTint, inside);
@@ -124,7 +124,7 @@ namespace Stealth.UI
         }
 
         /// <summary>The way is chosen: a big countdown in the middle of the screen until the team goes.</summary>
-        public void ShowRouteCountdown(GameManager gm)
+        public void ShowRouteCountdown(IRunView gm)
         {
             if (m_Hud.RouteCountdown == null) return;
             bool on = gm.GoAt > 0; // (in the sewer between houses or under the house)
@@ -142,7 +142,7 @@ namespace Stealth.UI
         float m_EntryAt = -100f;
 
         /// <summary>The moment the team first comes up into the house and its clock starts: a big notice across the screen for everyone.</summary>
-        public void ShowEntryBanner(GameManager gm)
+        public void ShowEntryBanner(IRunView gm)
         {
             if (m_Hud.EntryBanner == null) return;
             if (gm.HouseClockAt != m_ClockSeen)

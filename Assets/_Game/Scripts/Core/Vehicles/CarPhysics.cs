@@ -10,21 +10,21 @@ namespace Stealth.Vehicles
         [Tooltip("Top speed forward, m/s.")]
         public float MaxSpeed = 10f;
         [Tooltip("Top speed in reverse, m/s.")]
-        public float MaxReverse = 4f;
+        [SerializeField] internal float MaxReverse = 4f;
         [Tooltip("Acceleration with the pedal down, m/s².")]
-        public float Acceleration = 5.5f;
+        [SerializeField] internal float Acceleration = 5.5f;
         [Tooltip("Braking (pedal the other way or Space), m/s².")]
-        public float Braking = 14f;
+        [SerializeField] internal float Braking = 14f;
         [Tooltip("Slowing down by itself with no pedal, m/s².")]
-        public float Coasting = 2.2f;
+        [SerializeField] internal float Coasting = 2.2f;
 
         [Header("Steering")]
         [Tooltip("Front wheels turn at most this far at low speed, degrees.")]
         public float MaxSteer = 34f;
         [Tooltip("…and this far at top speed (steadier when fast).")]
-        public float MaxSteerAtSpeed = 14f;
+        [SerializeField] internal float MaxSteerAtSpeed = 14f;
         [Tooltip("How fast the wheels turn to the wanted angle, degrees per second.")]
-        public float SteerSpeed = 140f;
+        [SerializeField] internal float SteerSpeed = 140f;
         [Tooltip("Distance between the axles, m (with the steering angle it gives the turning circle).")]
         public float Wheelbase = 3.0f;
         [Tooltip("The steering wheel turns this many times further than the front wheels (34° of the wheels × 4 = 136° of the steering wheel).")]
@@ -40,7 +40,7 @@ namespace Stealth.Vehicles
 
         [Header("Layout")]
         [Tooltip("Steering wheel on the left (driver's seat on the left, passenger on the right). Off — a right-hand car.")]
-        public bool LeftHandDrive = true;
+        [SerializeField] internal bool LeftHandDrive = true;
 
         [Header("Lights")]
         [Tooltip("The most light the headlights put on what they shine straight at, in the light's own units (intensity over the distance squared; at full strength, 45, a wall 15 m ahead gets 0.2): the beams dim as a wall comes close. 0 — never dimmed.")]
@@ -55,10 +55,10 @@ namespace Stealth.Vehicles
     public struct CarInput
     {
         /// <summary>-1 back … 1 forward.</summary>
-        public float Throttle;
+        public float Throttle { get; init; }
         /// <summary>-1 left … 1 right.</summary>
-        public float Steer;
-        public bool Brake;
+        public float Steer { get; init; }
+        public bool Brake { get; init; }
     }
 
     /// <summary>

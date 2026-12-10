@@ -9,11 +9,12 @@ namespace Stealth.Level
     /// <summary>One piece of the services: a box, or a round pipe (an octagonal prism) along an axis.</summary>
     public struct UtilityPart
     {
-        public Vector3 Center, Size;
-        public UtilitySlot Slot;
+        public Vector3 Center { get; init; }
+        public Vector3 Size { get; init; }
+        public UtilitySlot Slot { get; init; }
         /// <summary>A pipe along <see cref="Axis"/> (0 x, 1 y, 2 z): its diameter is the size across.</summary>
-        public bool Round;
-        public int Axis;
+        public bool Round { get; private set; }
+        public int Axis { get; private set; }
 
         public static UtilityPart Box(Vector3 min, Vector3 max, UtilitySlot slot) =>
             new() { Center = (min + max) / 2f, Size = max - min, Slot = slot };
@@ -31,8 +32,9 @@ namespace Stealth.Level
     /// <summary>A light switch beside a doorway (<see cref="UtilityPlan.SwitchSpots"/>): its plate's middle on the wall, facing into its room.</summary>
     public struct SwitchSpot
     {
-        public Vector3 Position, Facing;
-        public int Room;
+        public Vector3 Position { get; init; }
+        public Vector3 Facing { get; init; }
+        public int Room { get; init; }
     }
 
     /// <summary>

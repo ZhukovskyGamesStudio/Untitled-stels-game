@@ -17,6 +17,11 @@ namespace Stealth.Enemies
     [RequireComponent(typeof(NavMeshAgent))]
     public class RobotController : Detector, IRobotBody
     {
+        // what it takes from the run (null with no game)
+        static IAlarm Alarm => Run.Alarm;
+        static bool InRun => Run.Active;
+        static IItemSpawner Items => Run.Items;
+
         RobotDoorways m_Doorways;
         RobotCarrier m_Carrier;
         RobotLootErrands m_Errands;
@@ -36,27 +41,28 @@ namespace Stealth.Enemies
         /// <summary>A tripod's own walk.</summary>
         internal RobotTripodGait Gait => m_Gait ??= new RobotTripodGait(this);
 
-        public static readonly List<RobotController> Robots = new();
+        static readonly List<RobotController> s_Robots = new();
+        public static readonly Registry<RobotController> Robots = new(s_Robots);
 
         [Tooltip("How this kind senses, moves and is animated (Robot<Kind>Config next to the prefab).")]
-        public RobotProfile Profile;
+        [SerializeField] internal RobotProfile Profile;
 
         public override DetectorProfile ProfileBase => Profile;
         public RobotSenses Senses => Profile.Senses;
         public RobotTraits Traits => Profile.Traits;
 
         [Header("Parts")]
-        public Transform Eye;
+        [SerializeField] internal Transform Eye;
         [Tooltip("Expanding ring shown on every peer when the robot radios for backup.")]
-        public RadioRipple RadioRipplePrefab;
+        [SerializeField] internal RadioRipple RadioRipplePrefab;
         [Tooltip("Ring running along the floor when a seismic robot stomps.")]
-        public RadioRipple StompRipplePrefab;
+        [SerializeField] internal RadioRipple StompRipplePrefab;
         [Tooltip("Spinning floor lidar (robots with Senses.LidarRange > 0).")]
-        public RobotLidar Lidar;
+        [SerializeField] internal RobotLidar Lidar;
         [Tooltip("Where carried loot shows (workers): a mesh slot on the robot; looks from ItemVisuals.")]
-        public MeshFilter CargoMesh;
-        public MeshRenderer CargoRenderer;
-        public ItemVisuals CargoVisuals;
+        [SerializeField] internal MeshFilter CargoMesh;
+        [SerializeField] internal MeshRenderer CargoRenderer;
+        [SerializeField] internal ItemVisuals CargoVisuals;
 
         /// <summary>What it is doing (the replicated mode's low bits; the top bit: resting on its dock).</summary>
         public RobotState State => (RobotState)(Mode & 0x3F);
@@ -90,7 +96,7 @@ namespace Stealth.Enemies
 
         protected override void OnSpawned()
         {
-            Robots.Add(this);
+            s_Robots.Add(this);
             Agent = GetComponent<NavMeshAgent>();
             if (!IsServer) return;
 
@@ -123,7 +129,7 @@ namespace Stealth.Enemies
 
         protected override void OnDespawned()
         {
-            Robots.Remove(this);
+            s_Robots.Remove(this);
             if (IsServer) NoiseSystem.OnNoise -= OnNoise;
         }
 
@@ -158,12 +164,12 @@ namespace Stealth.Enemies
         /// <summary>Server: a hacked worker drops what it carried in front of itself — take it.</summary>
         void DropCargoServer()
         {
-            if (Cargo < 0 || GameManager.Instance == null) return;
+            if (Cargo < 0 || !InRun) return;
             var (shape, color) = DecodeCargo(Cargo);
             SetCargo(-1);
             var at = transform.position + transform.forward * 0.8f;
             if (NavMesh.SamplePosition(at, out var hit, 1.5f, NavMesh.AllAreas)) at = hit.position;
-            GameManager.Instance.SpawnItemServer(shape, color, at + Vector3.up * 0.02f, transform.eulerAngles.y);
+            Items.SpawnItemServer(shape, color, at + Vector3.up * 0.02f, transform.eulerAngles.y);
         }
 
         protected override void OnStatusChanged() => ShowCargo();
@@ -455,7 +461,7 @@ namespace Stealth.Enemies
         public void RaiseAlarm(Vector3 at, float radius)
         {
             if (Faction == Stealth.Level.Faction.Renegade) return; // on its own: it calls nobody
-            if (GameManager.Instance != null) GameManager.Instance.RaiseAlarmServer(at, radius);
+            if (InRun) Alarm.RaiseAlarmServer(at, radius);
         }
 
         /// <summary>
@@ -549,7 +555,7 @@ namespace Stealth.Enemies
             {
                 // the bed is empty: the arm pats it, the body jolts (RobotAnimator), a dismayed beep
                 var arm = GetComponent<RobotAnimator>();
-                if (arm != null) arm.FindBedEmpty();
+                if (arm != null) arm.ShowBedEmpty();
                 Audio.Sfx.At(Audio.Sfx.Bank?.Radio, Position, 0.7f, Audio.Sfx.Group.Robots);
                 return;
             }
@@ -668,9 +674,9 @@ namespace Stealth.Enemies
         /// </summary>
         public void TakeCargoServer(Player.PlayerController by)
         {
-            if (GameManager.Instance == null || !HandOverCargoServer(out byte shape, out byte color)) return;
+            if (!InRun || !HandOverCargoServer(out byte shape, out byte color)) return;
             var at = CargoPoint;
-            var item = GameManager.Instance.SpawnItemServer(shape, color, at, transform.eulerAngles.y);
+            var item = Items.SpawnItemServer(shape, color, at, transform.eulerAngles.y);
             var bag = by != null ? by.GetComponent<Player.PlayerInventory>() : null;
             if (bag != null && item != null && bag.Backpack.FindSpot(shape, out byte x, out byte y, out byte rot)) bag.PickupServer(item, x, y, rot);
         }
@@ -696,13 +702,13 @@ namespace Stealth.Enemies
         public bool Robbed => Errands.WasRobbed;
 
         [Tooltip("The patch this robot leaves (goo, smoke or gas): shown on every peer where it is announced.")]
-        public HazardView PatchPrefab;
+        [SerializeField] internal HazardView PatchPrefab;
 
         [Tooltip("The line of a shot (a robot with a gun): flashes from the muzzle to where it hit.")]
-        public LineRenderer Tracer;
+        [SerializeField] internal LineRenderer Tracer;
 
         [Tooltip("Where its shots come from.")]
-        public Transform Muzzle;
+        [SerializeField] internal Transform Muzzle;
 
         internal const byte PulsePatch = 7, PulseShriek = 8, PulseNet = 9, PulseGun = 10, PulseTalk = 11, PulseBreak = 12, PulseWork = 13, PulseRobbed = 14, PulseReady = 15;
 
@@ -737,13 +743,13 @@ namespace Stealth.Enemies
         public bool Attacking => Telegraph.AttackTarget != null || Time.time < Telegraph.AttackStandUntil;
 
         [Tooltip("A tripod's body (the listener): the robot walks by planting a foot and folding onto it (TripodWalk).")]
-        public TripodRig Tripod;
+        [SerializeField] internal TripodRig Tripod;
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            Robots.Clear();
+            s_Robots.Clear();
         }
     }
 }

@@ -14,17 +14,17 @@ namespace Stealth.Player
         [Tooltip("The wardrobe slot (HumanWardrobe.Slots): top, bottom, feet, hair, beard, head, eyes")]
         public string Slot;
         [Tooltip("The item's name in the wardrobe (human.py ITEMS)")]
-        public string Item;
+        [SerializeField] internal string Item;
         [Tooltip("The person whose build it is made for (backend, qa, sysadmin, designer)")]
-        public string Who;
-        public Part[] Parts = new Part[0];
+        [SerializeField] internal string Who;
+        [SerializeField] internal Part[] Parts = new Part[0];
 
         /// <summary>A skinned mesh of the item and the bones it follows, by name.</summary>
         [System.Serializable]
         public class Part
         {
-            public SkinnedMeshRenderer Renderer;
-            public string[] Bones = new string[0];
+            [SerializeField] internal SkinnedMeshRenderer Renderer;
+            [SerializeField] internal string[] Bones = new string[0];
             public string Root;
         }
 

@@ -13,6 +13,9 @@ namespace Stealth.Player
     /// </summary>
     public sealed class InventoryUpgrades
     {
+        // what it takes from the run (null with no game)
+        static GameUpgradeBench UpgradeBench => Run.UpgradeBench;
+
         readonly PlayerInventory m_Inv;
 
         internal InventoryUpgrades(PlayerInventory owner)
@@ -39,7 +42,7 @@ namespace Stealth.Player
         /// <summary>Server: the owner's request to raise a car upgrade.</summary>
         public void CarUpgradeServer(byte upgrade)
         {
-            if (m_Inv.CanAct && upgrade < CarUpgrades.Count) GameManager.Instance?.UpgradeBench.CarUpgradeServer(m_Inv.Player, (CarUpgrade)upgrade);
+            if (m_Inv.CanAct && upgrade < CarUpgrades.Count) UpgradeBench?.CarUpgradeServer(m_Inv.Player, (CarUpgrade)upgrade);
         }
     }
 }

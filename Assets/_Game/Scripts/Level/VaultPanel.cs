@@ -8,7 +8,7 @@ namespace Stealth.Level
     /// </summary>
     public class VaultPanel : MonoBehaviour
     {
-        public Renderer[] Lamps;
+        [SerializeField] internal Renderer[] Lamps;
 
 
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor"), BaseColorId = Shader.PropertyToID("_BaseColor");

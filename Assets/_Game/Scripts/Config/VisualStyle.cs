@@ -12,17 +12,17 @@ namespace Stealth.Configs
     public class VisualStyle : ScriptableObject
     {
         [Tooltip("Name shown to the player and in the comparison")]
-        public string Title = "Как сейчас"; // loc-ok: authoring default (the player sees style.<name>)
+        [SerializeField] internal string Title = "Как сейчас"; // loc-ok: authoring default (the player sees style.<name>)
         [Tooltip("Games and works that inspired the style")]
-        public string References = "";
+        [SerializeField] internal string References = "";
         [TextArea(2, 5), Tooltip("The idea in two sentences")]
-        public string Pitch = "";
+        [SerializeField] internal string Pitch = "";
 
         [Tooltip("The look the style had before its light was reworked (Settings → Look sets the two side by side).")]
-        public StyleOldLook Old = new();
-        public StyleGrade Grade = new();
-        public StyleWorld World = new();
-        public StylePalette Palette = new();
-        public StyleGeometry Geometry = new();
+        [SerializeField] internal StyleOldLook Old = new();
+        [SerializeField] internal StyleGrade Grade = new();
+        [SerializeField] internal StyleWorld World = new();
+        [SerializeField] internal StylePalette Palette = new();
+        [SerializeField] internal StyleGeometry Geometry = new();
     }
 }

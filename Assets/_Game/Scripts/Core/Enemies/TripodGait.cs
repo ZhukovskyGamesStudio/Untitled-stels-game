@@ -136,13 +136,13 @@ namespace Stealth.Enemies
         [Tooltip("Standing, its feet are this far from its centre, metres.")]
         public float Spread = 0.55f;
         [Tooltip("Legs drawn together, the centre is this near the planted foot, metres.")]
-        public float Fold = 0.1f;
+        [SerializeField] internal float Fold = 0.1f;
         [Tooltip("How fast it turns about the planted foot at the reference speed, degrees a second.")]
         public float TurnRate = 220f;
         [Tooltip("The speed the turn rate is for, m/s: faster on the move, it turns faster too.")]
-        public float ReferenceSpeed = 1.5f;
+        [SerializeField] internal float ReferenceSpeed = 1.5f;
         [Tooltip("Folding and spreading, its centre moves this many times its travel speed (the turns in between take time too).")]
-        public float Pace = 1.6f;
+        [SerializeField] internal float Pace = 1.6f;
         [Tooltip("It starts a new step only when what is left of its way is longer than this, metres.")]
         public float WorthAStep = 0.5f;
     }

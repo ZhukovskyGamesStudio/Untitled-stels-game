@@ -17,24 +17,24 @@ namespace Stealth.Level
         [Tooltip("Floor area, m²: smallest (a room of this type is never smaller) and biggest the room program draws (0 = 2.5 × the smallest).")]
         public Vector2 Area;
         [Tooltip("Longest side over the shortest at most (0 = any).")]
-        public float MaxAspect;
+        [SerializeField] internal float MaxAspect;
         [Tooltip("Metres of outside wall it needs (its windows); 0 = may lie inside the building.")]
-        public float OutsideWall;
+        [SerializeField] internal float OutsideWall;
         [Tooltip("Only a plain rectangle (no L or U: its furniture needs whole walls and a free middle).")]
-        public bool RectOnly;
+        [SerializeField] internal bool RectOnly;
         [Tooltip("Biggest loot piece that lies in it, cells (0 = any): a kitchen holds small things.")]
-        public int MaxLootCells;
+        [SerializeField] internal int MaxLootCells;
         [Tooltip("Richer loot here: added to the colour roll's value bonus.")]
-        public int LootBonus;
+        [SerializeField] internal int LootBonus;
         [Tooltip("Where it belongs: on the facade (work rooms, by the windows), inside (service rooms), or anywhere (Zoning).")]
-        public RoomZone Zone;
+        [SerializeField] internal RoomZone Zone;
         [Tooltip("How private: +1 deep inside the house (servers, control room, labs), −1 near the lobby (meeting rooms, " +
                  "kitchen, lounge), 0 anywhere (RoomDepth, Zoning).")]
-        public int Privacy;
+        [SerializeField] internal int Privacy;
         [Tooltip("At most this many on a floor (0 = no limit): one kitchen a floor.")]
-        public int PerFloor;
+        [SerializeField] internal int PerFloor;
         [Tooltip("At most this many in a house (0 = no limit): one gym a house. A house kind that favours the type lifts both limits.")]
-        public int PerHouse;
+        [SerializeField] internal int PerHouse;
 
         public RoomRule(RoomType room, Vector2 area, float maxAspect = 0f, float outsideWall = 0f, int maxLootCells = 0, int lootBonus = 0,
             bool rectOnly = false, RoomZone zone = RoomZone.Any, int perFloor = 0, int perHouse = 0, int privacy = 0)
@@ -63,7 +63,7 @@ namespace Stealth.Level
     {
         public RoomType A, B;
         [Tooltip("Positive: next door is good; negative: keep apart.")]
-        public float Score;
+        [SerializeField] internal float Score;
 
         public RoomAdjacency(RoomType a, RoomType b, float score) { A = a; B = b; Score = score; }
     }

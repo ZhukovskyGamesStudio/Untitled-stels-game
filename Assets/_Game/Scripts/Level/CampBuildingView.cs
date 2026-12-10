@@ -11,9 +11,9 @@ namespace Stealth.Level
     public class CampBuildingView : MonoBehaviour
     {
         [Tooltip("Which building this is.")]
-        public CampBuilding Building;
+        [SerializeField] internal CampBuilding Building;
         [Tooltip("What stands on the plot at each level, level 0 (not built: the marked plot) first.")]
-        public GameObject[] Stages = System.Array.Empty<GameObject>();
+        [SerializeField] internal GameObject[] Stages = System.Array.Empty<GameObject>();
 
         /// <summary>The level shown now (−1: none yet).</summary>
         public int Shown { get; private set; } = -1;

@@ -10,10 +10,10 @@ namespace Stealth.Enemies
     /// </summary>
     public class RobotLidar : MonoBehaviour
     {
-        public RobotController Robot;
-        public LineRenderer Line;
+        [SerializeField] internal RobotController Robot;
+        [SerializeField] internal LineRenderer Line;
         [Tooltip("Part of the model that turns with the line (its origin on the robot's vertical axis).")]
-        public Transform Head;
+        [SerializeField] internal Transform Head;
 
         int m_Frame = -1;
         Vector3 m_Start, m_Dir;

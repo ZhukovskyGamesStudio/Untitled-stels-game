@@ -25,8 +25,8 @@ namespace Stealth.Game
         sealed class Data
         {
             public int Version;
-            public int Houses, Burned, Rescued, Parts;
-            public int SeenHr, SeenStorehouse, SeenBarracks, SeenReactor;
+            [SerializeField] internal int Houses, Burned, Rescued, Parts;
+            [SerializeField] internal int SeenHr, SeenStorehouse, SeenBarracks, SeenReactor;
         }
 
         /// <summary>The progress as the file's text.</summary>

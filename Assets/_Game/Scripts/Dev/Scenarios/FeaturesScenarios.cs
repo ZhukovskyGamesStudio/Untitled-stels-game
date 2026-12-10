@@ -94,12 +94,12 @@ namespace Stealth.Game
             foreach (var k in l.KeyDoors.Take(1))
             {
                 var pose = l.AutoDoors[k.Door];
-                var door = AutoDoor.All.FirstOrDefault(d => d.Index == k.Door);
+                var door = AutoDoor.ByIndex(k.Door);
                 LookAtFrom(new Pose(pose.position + pose.rotation * Vector3.forward * 2.2f + Vector3.up * 0.05f, Quaternion.identity), pose.position + Vector3.up * 1.2f);
                 yield return new WaitForSeconds(0.5f);
                 Log($"key door: locked {door?.Locked}, needs key {door?.NeedsKey}, prompt «{Me.UsePrompt}»");
                 yield return Shot("03_key_door");
-                var key = WorldItem.All.FirstOrDefault(w => w.Shape == ItemCatalog.Key);
+                var key = WorldItem.FirstOf(ItemCatalog.Key);
                 if (key != null)
                 {
                     LookAtFrom(new Pose(key.transform.position + new Vector3(1.2f, 0.1f, 1.2f) - Vector3.up * key.transform.position.y + Vector3.up * LevelLayout.FloorY(LevelLayout.FloorOf(key.transform.position.y)), Quaternion.identity), key.transform.position);

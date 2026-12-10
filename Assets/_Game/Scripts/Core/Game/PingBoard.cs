@@ -12,13 +12,14 @@ namespace Stealth.Game
 
     public struct TeamPing
     {
-        public ulong Owner;
-        public PingKind Kind;
-        public Vector3 Position;
+        public ulong Owner { get; init; }
+        public PingKind Kind { get; init; }
+        public Vector3 Position { get; init; }
         /// <summary>The marked detector's NetId (Enemy), otherwise 0.</summary>
-        public ulong Target;
+        public ulong Target { get; init; }
         /// <summary>Local time it appeared and disappears.</summary>
-        public float Born, Until;
+        public float Born { get; init; }
+        public float Until { get; init; }
 
         public float Age(float now) => now - Born;
     }

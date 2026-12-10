@@ -47,7 +47,7 @@ namespace Stealth.Level
         struct Change
         {
             public int Version;
-            public Bounds Where;
+            public Bounds Where { get; init; }
         }
 
         /// <summary>The recent changes made somewhere (oldest first); one made everywhere empties the list.</summary>

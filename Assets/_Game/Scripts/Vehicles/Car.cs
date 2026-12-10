@@ -20,6 +20,11 @@ namespace Stealth.Vehicles
     [DefaultExecutionOrder(-20)] // the car moves before the players seated in it are put on their seats
     public class Car : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static GameArrival Arrivals => Run.Arrivals;
+        static bool InRun => Run.Active;
+        static Cargo RunCargo => Run.Cargo;
+
         public static Car Active { get; private set; }
         public const int SeatCount = 4;
         public const ulong Nobody = ulong.MaxValue;
@@ -28,31 +33,31 @@ namespace Stealth.Vehicles
         [Tooltip("Everything that bounces, pitches and rolls on the suspension.")]
         public Transform Body;
         [Tooltip("The painted model under Body (mirrored for a left-hand car, CarLook).")]
-        public Transform Model;
+        [SerializeField] internal Transform Model;
         [Tooltip("Front left, front right, rear left, rear right (each pivoted at its centre).")]
-        public Transform[] Wheels = new Transform[4];
-        public Transform Steering;
-        public Transform Grinder;
-        public Light[] Headlights;
+        [SerializeField] internal Transform[] Wheels = new Transform[4];
+        [SerializeField] internal Transform Steering;
+        [SerializeField] internal Transform Grinder;
+        [SerializeField] internal Light[] Headlights;
         [Tooltip("The cab's dome light (a warm point light under the roof), on like the beams.")]
-        public Light DomeLight;
-        public Renderer[] LightGlow;
+        [SerializeField] internal Light DomeLight;
+        [SerializeField] internal Renderer[] LightGlow;
 
         [Header("Use")]
         [Tooltip("Driver, passenger, bed left, bed right: where a sitting player's feet go (facing forward).")]
-        public Transform[] Seats = new Transform[SeatCount];
+        [SerializeField] internal Transform[] Seats = new Transform[SeatCount];
         [Tooltip("The bed's floor at the tailgate, in the middle: +Z towards the cab, +X across.")]
         public Transform Bed;
-        public CargoPiece CargoPrefab;
+        [SerializeField] internal CargoPiece CargoPrefab;
         public ItemVisuals Visuals;
-        public Transform CargoRoot;
+        [SerializeField] internal Transform CargoRoot;
         [Tooltip("The bed's grid on its floor, shown while a thing is dragged near the car (BedBoard).")]
         public BedBoard Board;
         [Tooltip("The solid hull: what stops at walls.")]
-        public BoxCollider Hull;
+        [SerializeField] internal BoxCollider Hull;
         [Tooltip("The solid chassis: pushed out of walls it ended up in (Physics.ComputePenetration).")]
-        public BoxCollider Chassis;
-        public AudioSource Engine;
+        [SerializeField] internal BoxCollider Chassis;
+        [SerializeField] internal AudioSource Engine;
 
         /// <summary>This peer moves the car (the network twin: it owns it). Without a session — always.</summary>
         public bool HasAuthority { get; set; } = true;
@@ -248,10 +253,9 @@ namespace Stealth.Vehicles
 
         void ShowCargo()
         {
-            var gm = GameManager.Instance;
-            if (gm == null || CargoPrefab == null || Bed == null || gm.Cargo.Version == m_CargoShown) return;
-            m_CargoShown = gm.Cargo.Version;
-            var items = gm.Cargo.Items;
+            if (!InRun || CargoPrefab == null || Bed == null || RunCargo.Version == m_CargoShown) return;
+            m_CargoShown = RunCargo.Version;
+            var items = RunCargo.Items;
             while (m_Pieces.Count < items.Count) m_Pieces.Add(Instantiate(CargoPrefab, CargoRoot != null ? CargoRoot : Bed));
             for (int i = 0; i < m_Pieces.Count; i++)
             {
@@ -277,7 +281,7 @@ namespace Stealth.Vehicles
             if (dt <= 0f) return;
             // the drive on to the next house: every peer moves the car by the server's clock (Level.DrivePath), nobody steers it
             bool was = m_Scripted;
-            bool scripted = m_Scripted = GameManager.Instance != null && GameManager.Instance.Arrivals.Driving(out m_DrivePose, out m_DriveSpeed, out _);
+            bool scripted = m_Scripted = InRun && Arrivals.Driving(out m_DrivePose, out m_DriveSpeed, out _);
             if (scripted && !was)
             {
                 m_DriveSince = Time.time;

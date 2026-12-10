@@ -18,6 +18,10 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerCampStands
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
         readonly PlayerController m_Player;
 
         internal PlayerCampStands(PlayerController owner)
@@ -34,8 +38,7 @@ namespace Stealth.Player
         internal void UpdateCamp(bool menu)
         {
             if (m_Player.AtCamp == null) { m_CampOpenedNow = false; m_Player.AtCamp = null; return; }
-            var gm = GameManager.Instance;
-            bool shut = menu || m_Player.Downed || gm == null || !gm.InCamp || m_Player.SeatIndex >= 0
+            bool shut = menu || m_Player.Downed || !InRun || !View.InCamp || m_Player.SeatIndex >= 0
                         || !ServerReach.WithinFlat(m_Player.transform.position, m_Player.AtCamp.Point, m_Player.AtCamp.Reach + 0.6f);
             // (the press that opened it is not the press that shuts it)
             bool pressed = Controls.Pressed(GameAction.Interact);

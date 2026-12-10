@@ -17,14 +17,20 @@ namespace Stealth.UI
     /// </summary>
     public class CarUpgradeScreen : MonoBehaviour
     {
-        public GameObject Root;
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameUpgradeBench UpgradeBench => Run.UpgradeBench;
+        static CarUpgrades Upgrades => Run.Upgrades;
+        static IRunView View => Run.View;
+
+        [SerializeField] internal GameObject Root;
         [Tooltip("The cards in CarUpgrade order.")]
-        public CarUpgradeCardView[] Cards;
-        public Button Close;
+        [SerializeField] internal CarUpgradeCardView[] Cards;
+        [SerializeField] internal Button Close;
         [Tooltip("The things' pictures (Data/ItemVisuals Icons).")]
         public ItemVisuals Visuals;
         [Tooltip("The tick and the cross over a recipe's thing (have it / not).")]
-        public Sprite Tick, Cross;
+        [SerializeField] internal Sprite Tick, Cross;
 
         bool m_Wired;
         readonly List<bool> m_Have = new();
@@ -51,9 +57,9 @@ namespace Stealth.UI
 
         void Update()
         {
-            var gm = GameManager.Instance;
+            var gm = View;
             var me = PlayerController.Local;
-            bool on = gm != null && me != null && me.AtUpgrades && !GameMenu.IsOpen;
+            bool on = InRun && me != null && me.AtUpgrades && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;
             Wire();
@@ -62,9 +68,9 @@ namespace Stealth.UI
                 if (Cards[i] != null) Fill(Cards[i], (CarUpgrade)i, gm, inv);
         }
 
-        void Fill(CarUpgradeCardView v, CarUpgrade u, GameManager gm, PlayerInventory inv)
+        void Fill(CarUpgradeCardView v, CarUpgrade u, IRunView gm, PlayerInventory inv)
         {
-            int level = gm.Upgrades.Level(u), max = CarUpgrades.MaxLevel(u);
+            int level = Upgrades.Level(u), max = CarUpgrades.MaxLevel(u);
             bool planned = CarUpgrades.IsPlanned(u), top = !planned && level >= max;
             string key = GameManager.UpgradeKey(u);
             Ui.Set(v.Name, Loc.T(key), UiPalette.Ink);
@@ -86,7 +92,7 @@ namespace Stealth.UI
             }
             Ui.Show(v.Planned, planned);
             Ui.Show(v.Done, top);
-            var recipe = planned || top ? null : gm.UpgradeBench.UpgradeBook.Recipe(u, level + 1);
+            var recipe = planned || top ? null : UpgradeBench.UpgradeBook.Recipe(u, level + 1);
             Ui.Show(v.Recipe, recipe != null);
             bool have = false;
             if (recipe != null)
@@ -121,8 +127,8 @@ namespace Stealth.UI
             CarUpgrade.Engine => Mathf.RoundToInt((1f - CarUpgrades.FuelFactor(level, s)) * 100f) + "%",
             CarUpgrade.Trunk => level.ToString(),
             CarUpgrade.Kennel => CarUpgrades.StashSize(level, s).x + " × " + CarUpgrades.StashSize(level, s).y,
-            CarUpgrade.Radio => level == 0 ? "" : GameManager.Instance != null && GameManager.Instance.Cassette >= 0
-                ? Loc.T(Items.ItemCatalog.CassetteKey(GameManager.Instance.Cassette)) : "—",
+            CarUpgrade.Radio => level == 0 ? "" : InRun && View.Cassette >= 0
+                ? Loc.T(Items.ItemCatalog.CassetteKey(View.Cassette)) : "—",
             _ => "",
         };
     }

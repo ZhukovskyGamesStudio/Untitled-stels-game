@@ -13,11 +13,11 @@ namespace Stealth.Level
     public class LiftCab : MonoBehaviour
     {
         [Tooltip("What rides: the cab's floor, walls, ceiling, lamp and buttons.")]
-        public Transform Car;
+        [SerializeField] internal Transform Car;
         [Tooltip("The floor buttons on the cab's panel, bottom up; those over the house's floors are hidden.")]
-        public LiftButton[] Buttons = new LiftButton[0];
+        [SerializeField] internal LiftButton[] Buttons = new LiftButton[0];
         [Tooltip("The cab's inside, half extents in its own frame (x across, z from the back to the doors).")]
-        public Vector2 HalfSize = new(1.3f, 1.05f);
+        [SerializeField] internal Vector2 HalfSize = new(1.3f, 1.05f);
 
         /// <summary>The cab of this house, or null (no lift).</summary>
         public static LiftCab Current { get; private set; }

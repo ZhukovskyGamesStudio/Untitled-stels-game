@@ -11,9 +11,9 @@ namespace Stealth.Level
         /// <summary>Height range above the floor: 0..WallHeight for a wall, DoorHeight..WallHeight for a lintel.</summary>
         public float Y0, Y1;
         /// <summary>Horizontal unit vector out of the face into the room.</summary>
-        public Vector3 Normal;
+        public Vector3 Normal { get; init; }
         public int Floor;
-        public bool Exterior;
+        public bool Exterior { get; init; }
         /// <summary>The end meets a corner post (decoration reaches into the room's corner), not an opening.</summary>
         public bool CornerA, CornerB;
         /// <summary>
@@ -31,7 +31,7 @@ namespace Stealth.Level
         /// front of it). Known from the cells the builder looked at for the wall's sides: probing again later missed the room
         /// of a short bent piece by a pocket, and it was dressed in the style's plain wall.
         /// </summary>
-        public int RoomTag;
+        public int RoomTag { get; init; }
         /// <summary>The room the face looks into (<see cref="RoomTag"/>), or −1.</summary>
         public int Room => RoomTag - 1;
 
@@ -44,8 +44,9 @@ namespace Stealth.Level
     /// <summary>The walkable top of a floor slab (stair holes left out).</summary>
     public struct FloorRect
     {
-        public Vector2 Min, Max; // x, z
-        public float Y;
+        public Vector2 Min { get; init; }
+        public Vector2 Max { get; init; } // x, z
+        public float Y { get; init; }
         public int Floor;
     }
 
@@ -53,15 +54,17 @@ namespace Stealth.Level
     public struct WallOpening
     {
         /// <summary>Bottom centre of the opening on the wall's centre line.</summary>
-        public Vector3 Center;
+        public Vector3 Center { get; init; }
         /// <summary>Unit vector along the wall.</summary>
-        public Vector3 Along;
-        public float Width, Height;
-        public bool Vent, Exterior;
+        public Vector3 Along { get; init; }
+        public float Width { get; init; }
+        public float Height { get; init; }
+        public bool Vent { get; init; }
+        public bool Exterior { get; init; }
         /// <summary>A narrow slot with its own frame on both faces (Level/SqueezeFrame): no door trim of the style.</summary>
-        public bool Squeeze;
+        public bool Squeeze { get; init; }
         /// <summary>The vault's round door or the lift's doorway: their own steel ring / portal, no trim, no reveals of the style.</summary>
-        public bool Vault;
+        public bool Vault { get; init; }
         public int Floor;
     }
 
@@ -112,7 +115,8 @@ namespace Stealth.Level
     public struct WallSign
     {
         public Vector3 Center, Along;
-        public float HalfWidth, HalfHeight;
+        public float HalfWidth { get; init; }
+        public float HalfHeight { get; init; }
         public int Floor;
     }
 
@@ -120,7 +124,7 @@ namespace Stealth.Level
     public struct MapProp
     {
         public int Floor;
-        public PropKind Kind;
+        public PropKind Kind { get; init; }
         /// <summary>x = world x, y = world z.</summary>
         public Rect Area;
     }

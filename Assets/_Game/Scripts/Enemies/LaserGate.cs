@@ -17,13 +17,17 @@ namespace Stealth.Enemies
     /// </summary>
     public class LaserGate : MonoBehaviour
     {
-        public Transform EmitterA;
-        public Transform EmitterB;
+        // what it takes from the run (null with no game)
+        static IAlarm Alarm => Run.Alarm;
+        static bool InRun => Run.Active;
+
+        [SerializeField] internal Transform EmitterA;
+        [SerializeField] internal Transform EmitterB;
         [Tooltip("Pre-built beam objects (unit length along X). Low / Moving use the first, Blinking uses three.")]
-        public Transform[] Beams = new Transform[0];
+        [SerializeField] internal Transform[] Beams = new Transform[0];
 
         [Tooltip("Tuning (LaserGateProfile) — a separate asset next to the prefab.")]
-        public LaserGateProfile Profile;
+        [SerializeField] internal LaserGateProfile Profile;
 
         public const float DefaultMovePeriod = 3.2f;
         public const float BeamThickness = 0.025f;
@@ -133,7 +137,7 @@ namespace Stealth.Enemies
                 if (m_HitCooldown.TryGetValue(p.ClientId, out var until) && Time.time < until) continue;
                 m_HitCooldown[p.ClientId] = Time.time + Profile.HitCooldown;
                 p.HitServer(transform.position);
-                if (GameManager.Instance != null) GameManager.Instance.RaiseAlarmServer(transform.position, Profile.AlarmRadius);
+                if (InRun) Alarm.RaiseAlarmServer(transform.position, Profile.AlarmRadius);
             }
         }
     }

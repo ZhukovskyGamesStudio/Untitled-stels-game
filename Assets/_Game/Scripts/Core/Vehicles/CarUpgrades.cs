@@ -27,17 +27,17 @@ namespace Stealth.Vehicles
     public class CarUpgradeSettings
     {
         [Tooltip("Each level of the engine cuts the fuel the drive to the next house costs by this share (0.1 = 10 % a level).")]
-        [Range(0f, 0.3f)] public float EngineCutPerLevel = 0.1f;
+        [Range(0f, 0.3f)] [SerializeField] internal float EngineCutPerLevel = 0.1f;
         [Tooltip("How many things a levelled upgrade's recipe asks for, for level 1, 2 and 3 (random loot of the run, CraftingSettings.Pool).")]
-        public int[] RecipeSize = { 2, 3, 4 };
+        [SerializeField] internal int[] RecipeSize = { 2, 3, 4 };
         [Tooltip("The teleport recharges on this much fuel put into the shredder over what the drive needs.")]
         public int TeleportRecharge = 150;
         [Tooltip("Cassettes lying in each house (each a random song), before the radio is built too.")]
         public int CassettesPerHouse = 1;
         [Tooltip("How many things a unique upgrade's recipe asks for.")]
-        public int UniqueRecipeSize = 4;
+        [SerializeField] internal int UniqueRecipeSize = 4;
         [Tooltip("The storage robot's box (Linus's backpack), columns x rows — wide, not tall — by the upgrade's level 0..3 (at most Game.TeamStash.MaxWidth x MaxHeight).")]
-        public Vector2Int[] KennelStash = { new(5, 3), new(5, 4), new(7, 4), new(7, 6) };
+        [SerializeField] internal Vector2Int[] KennelStash = { new(5, 3), new(5, 4), new(7, 4), new(7, 6) };
     }
 
     /// <summary>

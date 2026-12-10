@@ -17,23 +17,27 @@ namespace Stealth.UI
     /// </summary>
     public class MapView : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static ExplorationMap Exploration => Run.Exploration;
+        static PingBoard Pings => Run.Pings;
+
         [Tooltip("Turns with the view and keeps the player in the centre (minimap); otherwise north-up, the whole floor.")]
-        public bool FollowPlayer = true;
+        [SerializeField] internal bool FollowPlayer = true;
         [Tooltip("Pixels per metre (minimap); the big map fits the floor.")]
-        public float Scale = 4.5f;
-        public RectTransform Viewport;
+        [SerializeField] internal float Scale = 4.5f;
+        [SerializeField] internal RectTransform Viewport;
         [Tooltip("Rotates with the view (minimap); its child Content holds the map in metres.")]
-        public RectTransform Pivot;
-        public RectTransform Content;
-        public RectTransform RectLayer;
-        public RectTransform IconLayer;
-        public Image RectPrefab;
-        public MapIconView IconPrefab;
-        public Text Caption;
+        [SerializeField] internal RectTransform Pivot;
+        [SerializeField] internal RectTransform Content;
+        [SerializeField] internal RectTransform RectLayer;
+        [SerializeField] internal RectTransform IconLayer;
+        [SerializeField] internal Image RectPrefab;
+        [SerializeField] internal MapIconView IconPrefab;
+        [SerializeField] internal Text Caption;
         [Tooltip("The picture of each robot / device kind (indexed by RobotKind): the map terminal tells them apart.")]
-        public Sprite[] KindIcons;
+        [SerializeField] internal Sprite[] KindIcons;
         [Tooltip("The marks on the stairs: a flight going up from the shown floor, one arriving from the floor below.")]
-        public Sprite StairsUp, StairsDown;
+        [SerializeField] internal Sprite StairsUp, StairsDown;
 
         // A plan drawn on the sheet: rooms shaded, walls in ink, doors in pen blue, stairs in highlighter, furniture faint.
         static readonly Color[] PartColors =
@@ -95,9 +99,9 @@ namespace Stealth.UI
             m_Icons = new UiPool<MapIconView>(IconPrefab, IconLayer);
         }
 
-        public void Refresh(GameManager gm, PlayerController me)
+        public void Refresh(IRunView gm, PlayerController me)
         {
-            var map = gm.Exploration;
+            var map = Exploration;
             if (map == null) return;
             if (WholeHouse) map = FullMap(map.Layout);
             int myFloor = Mathf.Clamp(LevelLayout.FloorOf(me.transform.position.y), 0, map.Floors - 1);
@@ -137,7 +141,7 @@ namespace Stealth.UI
             float radius = Mathf.Min(size.x, size.y) / 2f - 9f;
             float now = Time.time;
             // Pings and marked robots under the players.
-            foreach (var p in gm.Pings.Active)
+            foreach (var p in Pings.Active)
             {
                 if (p.Kind == PingKind.Thing)
                 {
@@ -224,7 +228,7 @@ namespace Stealth.UI
         /// The upgraded minimap's icons near the player on their floor: every device by its picture (grey once off), the
         /// locked doors (red), the crates (grey once searched, gold before).
         /// </summary>
-        void UpgradedIcons(GameManager gm, LevelLayout l, int floor, Vector2 me, float scale, float radius, float turn)
+        void UpgradedIcons(IRunView gm, LevelLayout l, int floor, Vector2 me, float scale, float radius, float turn)
         {
             if (l == null) return;
             bool Near(Vector2 at) => (at - me).magnitude * scale <= radius;
@@ -250,7 +254,7 @@ namespace Stealth.UI
                 if (LevelLayout.FloorOf(p.y) != floor) continue;
                 var at = Flat(p);
                 if (!Near(at)) continue;
-                bool searched = gm.IsOpened(OpenKeys.Crate(prop));
+                bool searched = World.IsOpened(OpenKeys.Crate(prop));
                 Icon(at, floor, floor, me, scale, radius, turn, searched ? HackedColor : StorageColor, null, IconShape.Dot, searched ? 0.6f : 0.8f, 0f);
             }
         }

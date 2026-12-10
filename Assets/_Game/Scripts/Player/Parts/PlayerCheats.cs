@@ -12,6 +12,13 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerCheats
     {
+        // what it takes from the run (null with no game)
+        static GameCamp CampSite => Run.CampSite;
+        static GameCheats Cheats => Run.Cheats;
+        static IRunCommands Commands => Run.Commands;
+        static GameShowroom Showroom => Run.Showroom;
+        static GameZoo Zoo => Run.Zoo;
+
         readonly PlayerController m_Player;
 
         internal PlayerCheats(PlayerController owner)
@@ -35,7 +42,6 @@ namespace Stealth.Player
 
         public void CheatServer(Cheat cheat, int arg)
         {
-            var gm = GameManager.Instance;
             bool on = arg != 0;
             switch (cheat)
             {
@@ -44,31 +50,31 @@ namespace Stealth.Player
                     if (on) m_Player.Vitals.RestoreServer();
                     break;
                 case Cheat.Invisible: m_Player.Invisible = on; break;
-                case Cheat.KillRobots: gm?.KillAllRobotsServer(); break;
-                case Cheat.FillQuota: gm?.FillQuotaServer(); break;
+                case Cheat.KillRobots: Commands?.KillAllRobotsServer(); break;
+                case Cheat.FillQuota: Commands?.FillQuotaServer(); break;
                 case Cheat.SpawnItem:
                 {
                     var (shape, color) = CheatArgs.ItemOf(arg);
-                    gm?.Cheats.CheatItemServer(m_Player, shape, color);
+                    Cheats?.CheatItemServer(m_Player, shape, color);
                     break;
                 }
                 case Cheat.SetUpgrade:
                 {
                     var (upgrade, level) = CheatArgs.UpgradeOf(arg);
-                    gm?.Cheats.CheatUpgradeServer(upgrade, level);
+                    Cheats?.CheatUpgradeServer(upgrade, level);
                     break;
                 }
                 case Cheat.SetCamp:
                 {
                     var (building, level) = CheatArgs.CampOf(arg);
-                    gm?.CampSite.CheatCampServer(building, level);
+                    CampSite?.CheatCampServer(building, level);
                     break;
                 }
-                case Cheat.ResetCamp: gm?.CampSite.ResetCampServer(); break;
-                case Cheat.Showroom: gm?.Showroom.ShowroomServer(); break;
-                case Cheat.Zoo: gm?.Zoo.ZooServer(); break;
+                case Cheat.ResetCamp: CampSite?.ResetCampServer(); break;
+                case Cheat.Showroom: Showroom?.ShowroomServer(); break;
+                case Cheat.Zoo: Zoo?.ZooServer(); break;
                 default:
-                    if (cheat >= Cheat.StartHouse) gm?.StartHouseServer((Stealth.Level.HouseKind)(cheat - Cheat.StartHouse));
+                    if (cheat >= Cheat.StartHouse) Commands?.StartHouseServer((Stealth.Level.HouseKind)(cheat - Cheat.StartHouse));
                     break;
             }
         }

@@ -19,13 +19,13 @@ namespace Stealth.Level
         public struct View
         {
             /// <summary>The eye is under the ground: in the basement, the sewer, the drive's tunnel or deep in a shaft.</summary>
-            public bool Underground;
+            public bool Underground { get; init; }
             /// <summary>The city round the yard draws.</summary>
-            public bool City;
+            public bool City { get; init; }
             /// <summary>The basement and the sewer draw.</summary>
-            public bool Below;
+            public bool Below { get; init; }
             /// <summary>From underground: the shaft (index in the layout's shaft holes) the eye looks up, −1: none — nothing of the house shows.</summary>
-            public int Shaft;
+            public int Shaft { get; init; }
         }
 
         /// <param name="eye">Where the camera is (world).</param>

@@ -7,27 +7,28 @@ namespace Stealth.Level
 {
     internal sealed class PlanContext
     {
-        public int Seed, Floors;
-        public BuildingSettings B;
+        public int Seed { get; init; }
+        public int Floors { get; init; }
+        public BuildingSettings B { get; init; }
         public HousePlan Plan;
-        public bool[,] Footprint;                // [x, z] cells inside the building
+        internal bool[,] Footprint;                // [x, z] cells inside the building
         public readonly List<RectInt> Wings = new(); // cells
         public RectInt Lobby;                    // cells, ground floor
         public readonly List<(int floor, RectInt hall, Vector2Int corner)> Halls = new(); // stair from floor to floor + 1
         public readonly Dictionary<(int, int, int), bool> Galleries = new();
         public readonly List<int> StairRooms = new();  // per hall: room on the lower floor, then on the upper
-        public LinkedMass Linked;                       // a house of blocks joined by corridors (null: one mass)
+        internal LinkedMass Linked;                       // a house of blocks joined by corridors (null: one mass)
         public GarageLayout Garage;                     // the auto repair shop's parts (null: any other house)
-        public BlockPlan Blocks;                        // a building of blocks and corridors between them (the hospital, the station, the offices)
+        internal BlockPlan Blocks;                        // a building of blocks and corridors between them (the hospital, the station, the offices)
         public ApartmentLayout Apartments;              // the apartment block's landing and bands (null: any other house)
-        public RoomProgram Program;                     // the rooms the house is to have (decided first)
-        public RectInt? LobbyWant;                      // cells: where the plan wants its lobby (a court's entrance, an axis)
+        public RoomProgram Program { get; init; } // the rooms the house is to have (decided first)
+        internal RectInt? LobbyWant;                      // cells: where the plan wants its lobby (a court's entrance, an axis)
         public readonly List<RectInt> KeepClear = new();     // cells: no lobby or stair hall here (a court and its gallery, an axis)
         public readonly HashSet<int> CourtRooms = new();     // plan rooms: the courts (their galleries are always open)
         public readonly List<RectInt> LinkBlocks = new();    // cells
         public readonly List<RectInt> LinkCorridors = new(); // cells
         public System.Random Rng(int channel, int k = 0) => new(LevelRandom.Mix(Seed, channel, k));
         /// <summary>The floor being zoned: which sides of a rectangle (W, E, S, N) lie on a corridor, hall or lobby.</summary>
-        public System.Func<RectInt, bool[]> Front;
+        internal System.Func<RectInt, bool[]> Front;
     }
 }

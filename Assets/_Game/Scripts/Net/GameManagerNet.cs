@@ -10,18 +10,18 @@ namespace Stealth.Net
     /// <summary>Wire format of <see cref="LevelInfo"/>.</summary>
     public struct NetLevelInfo : INetworkSerializeByMemcpy, IEquatable<NetLevelInfo>
     {
-        public int Seed;
-        public int Index;
-        public byte Players;
+        public int Seed { get; init; }
+        public int Index { get; init; }
+        public byte Players { get; init; }
         public byte Lane;
-        public int RunSeed;
+        public int RunSeed { get; init; }
         public bool Equals(NetLevelInfo o) => Seed == o.Seed && Index == o.Index && Players == o.Players && Lane == o.Lane && RunSeed == o.RunSeed;
     }
 
     /// <summary>Wire format of a vote for the next house.</summary>
     public struct NetVote : INetworkSerializeByMemcpy, IEquatable<NetVote>
     {
-        public ulong Client;
+        public ulong Client { get; init; }
         public byte Lane;
         public bool Equals(NetVote o) => Client == o.Client && Lane == o.Lane;
     }
@@ -29,8 +29,9 @@ namespace Stealth.Net
     /// <summary>The lift's state in one variable (its parts never arrive one without the others).</summary>
     public struct NetLift : INetworkSerializeByMemcpy, IEquatable<NetLift>
     {
-        public sbyte From, To;
-        public double Start;
+        public sbyte From { get; init; }
+        public sbyte To { get; init; }
+        public double Start { get; private set; }
         public bool Equals(NetLift o) => From == o.From && To == o.To && Start.Equals(o.Start);
         public static NetLift Of(Stealth.Level.LiftState s) => new() { From = (sbyte)s.From, To = (sbyte)s.To, Start = s.Start };
         public Stealth.Level.LiftState State => new() { From = From, To = To, Start = Start };

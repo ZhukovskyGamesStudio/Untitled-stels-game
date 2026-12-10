@@ -38,44 +38,44 @@ namespace Stealth.Level
         [Tooltip("Zones at all: off = the whole house is yellow (the rules before the zones).")]
         public bool Enabled = true;
         [Tooltip("Share of the house's floor that is the core, red (never the way from the entry to the exit, never a corridor or a stair hall).")]
-        [Range(0f, 1f)] public float RedShare = 0.2f;
+        [Range(0f, 1f)] [SerializeField] internal float RedShare = 0.2f;
         [Tooltip("Share of the house's floor that is the workshop, yellow: the rooms round the core.")]
-        [Range(0f, 1f)] public float YellowShare = 0.4f;
+        [Range(0f, 1f)] [SerializeField] internal float YellowShare = 0.4f;
         [Tooltip("First house (0-based) with red rooms.")]
-        public int RedFromHouse = 0;
+        [SerializeField] internal int RedFromHouse = 0;
         [Tooltip("How much chance moves a room up or down the order (0: the core grows from the deepest room).")]
-        public float Jitter = 0.3f;
+        [SerializeField] internal float Jitter = 0.3f;
         [Tooltip("Chance that a trap, a device or a camera picked for a green room stays there (the rest move deeper).")]
-        [Range(0f, 1f)] public float GreenTraps = 0.15f;
+        [Range(0f, 1f)] [SerializeField] internal float GreenTraps = 0.15f;
         [Tooltip("Loot value bonus in a green, a yellow and a red room.")]
-        public int[] LootBonus = { 0, 6, 14 };
+        [SerializeField] internal int[] LootBonus = { 0, 6, 14 };
         [Tooltip("How much likelier a robot is to stand in a room of its own zone than in a more dangerous one.")]
-        public float OwnZoneWeight = 2.5f;
+        [SerializeField] internal float OwnZoneWeight = 2.5f;
 
         [Header("Dead zone")]
         [Tooltip("Chance that a house has dead parts (ruined or flooded rooms the machines leave alone).")]
-        [Range(0f, 1f)] public float DeadChance = 0.8f;
+        [Range(0f, 1f)] [SerializeField] internal float DeadChance = 0.8f;
         [Tooltip("First house (0-based) with dead parts.")]
-        public int DeadFromHouse = 0;
+        [SerializeField] internal int DeadFromHouse = 0;
         [Tooltip("Share of the house's floor that may be dead, at most.")]
-        [Range(0f, 1f)] public float DeadShare = 0.1f;
+        [Range(0f, 1f)] [SerializeField] internal float DeadShare = 0.1f;
         [Tooltip("Dead parts of a house, at most (each a few rooms that hang together).")]
-        public int DeadParts = 2;
+        [SerializeField] internal int DeadParts = 2;
         [Tooltip("Rooms of one dead part, at most.")]
-        public int DeadPartRooms = 3;
+        [SerializeField] internal int DeadPartRooms = 3;
         [Tooltip("Chance that a dead part on the ground floor is flooded rather than ruined.")]
-        [Range(0f, 1f)] public float FloodChance = 0.6f;
+        [Range(0f, 1f)] [SerializeField] internal float FloodChance = 0.6f;
         [Tooltip("Loot value bonus in a dead room (between the living and the workshop: the robots never cleared it).")]
-        public int DeadLootBonus = 4;
+        [SerializeField] internal int DeadLootBonus = 4;
         [Tooltip("Chance that a dead part without a renegade gets one (the renegades live where the servants do not go).")]
-        [Range(0f, 1f)] public float DeadRenegadeChance = 0.75f;
+        [Range(0f, 1f)] [SerializeField] internal float DeadRenegadeChance = 0.75f;
         [Tooltip("For so long after an alarm a servant searches the dead rooms too, s.")]
         public float DeadSearchTime = 60f;
 
         [Tooltip("How the zones lie in most houses: one core, green is what the core and the workshop leave.")]
         public DangerSpread Spread = new();
         [Tooltip("How the zones lie in a hospital: several small cores on different floors, a small living part round the entry, the workshop between.")]
-        public DangerSpread HospitalSpread = new() { GreenShare = 0.2f, Hearts = 3, CoreReach = 14f };
+        [SerializeField] internal DangerSpread HospitalSpread = new() { GreenShare = 0.2f, Hearts = 3, CoreReach = 14f };
 
         /// <summary>How the zones lie in a house of this kind.</summary>
         public DangerSpread SpreadOf(HouseKind kind) => kind == HouseKind.Hospital && HospitalSpread != null ? HospitalSpread : Spread ?? new DangerSpread();
@@ -89,11 +89,11 @@ namespace Stealth.Level
     public class DangerSpread
     {
         [Tooltip("Share of the house's floor that is living, green, the rooms nearest the entry (0: green is whatever the core and the workshop leave — then the workshop is YellowShare). Above 0 every other room is the workshop.")]
-        [Range(0f, 1f)] public float GreenShare;
+        [Range(0f, 1f)] [SerializeField] internal float GreenShare;
         [Tooltip("Cores of a house, each grown from its own heart, on different floors where it can; the red share is split between them.")]
         [Min(1)] public int Hearts = 1;
         [Tooltip("A core room lies on its heart's floor, at most so far from the heart, m (0: anywhere, through the corridors).")]
-        [Min(0f)] public float CoreReach;
+        [Min(0f)] [SerializeField] internal float CoreReach;
     }
 
     /// <summary>

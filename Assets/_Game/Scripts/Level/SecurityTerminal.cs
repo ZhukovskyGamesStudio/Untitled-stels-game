@@ -15,7 +15,8 @@ namespace Stealth.Level
     /// </summary>
     public class SecurityTerminal : MonoBehaviour, IReachTarget
     {
-        public static readonly List<SecurityTerminal> All = new();
+        static readonly List<SecurityTerminal> s_All = new();
+        public static readonly Registry<SecurityTerminal> All = new(s_All);
 
         /// <summary>Stand this close (metres, horizontally) to use it.</summary>
         public const float Reach = 1.7f;
@@ -27,45 +28,45 @@ namespace Stealth.Level
         const float NearestView = 0.45f;
 
         [Tooltip("The glowing screens (kept out of the merged furniture by their property block).")]
-        public Renderer Screens;
+        [SerializeField] internal Renderer Screens;
         [Tooltip("The robots' control console (hacking, cameras) and the storage door's access kiosk: the one for its kind shows.")]
-        public GameObject Console, Access;
+        [SerializeField] internal GameObject Console, Access;
         [Tooltip("The kiosk's screen and beacon.")]
-        public Renderer AccessScreens;
+        [SerializeField] internal Renderer AccessScreens;
         [Tooltip("A charging room's overload terminal (TerminalKind.Overload): a console with a screen that looks into its room and a power dial.")]
-        public GameObject Overload;
+        [SerializeField] internal GameObject Overload;
         [Tooltip("Its lamps, and its screen (EyeScreen: UVs 0..1 — the room's live picture).")]
-        public Renderer OverloadScreens, OverloadPictures;
+        [SerializeField] internal Renderer OverloadScreens, OverloadPictures;
         [Tooltip("Its screen's middle (+Z into it, X to the operator's right) and size, metres; the dial's, for the eyes to take in both.")]
-        public Transform OverloadFrame, DialFrame;
-        public Vector2 OverloadSize, DialSize;
+        [SerializeField] internal Transform OverloadFrame, DialFrame;
+        [SerializeField] internal Vector2 OverloadSize, DialSize;
         [Tooltip("What it becomes when it overflows (FX/ElectricFire), made on it then.")]
-        public ElectricFire FirePrefab;
+        [SerializeField] internal ElectricFire FirePrefab;
         [Tooltip("The kiosk's screen (EyeScreen: UVs 0..1): the kind's picture. (The console's monitors have their own: MonitorScreens.)")]
-        public Renderer Pictures, AccessPictures;
+        [SerializeField] internal Renderer Pictures, AccessPictures;
         [Tooltip("What the screens show (Tools/Art/generate_screens.py): the camera feeds, hacking, the door's access, the floor plan.")]
-        public Texture2D CamerasPicture, HackingPicture, DoorsPicture, MapPicture;
+        [SerializeField] internal Texture2D CamerasPicture, HackingPicture, DoorsPicture, MapPicture;
         [Tooltip("The door's station once the storeroom is unlocked: the doorway open, the padlock off.")]
-        public Texture2D DoorsOpenPicture;
+        [SerializeField] internal Texture2D DoorsOpenPicture;
 
         [Header("Monitors (MonitorRules: 0..2 on the desk left to right as the operator sees them, 3..5 over them)")]
         [Tooltip("Each monitor (case, stand, screen): only those the terminal uses show.")]
-        public GameObject[] Monitors;
+        [SerializeField] internal GameObject[] Monitors;
         [Tooltip("Each monitor's screen (UVs 0..1): the kind's picture, or a camera's feed.")]
-        public Renderer[] MonitorScreens;
+        [SerializeField] internal Renderer[] MonitorScreens;
         [Tooltip("Each screen's middle: +Z into the screen, X to the operator's right (a world-space canvas lies on it).")]
-        public Transform[] ScreenFrames;
+        [SerializeField] internal Transform[] ScreenFrames;
         [Tooltip("Each screen's size, metres.")]
-        public Vector2[] ScreenSizes;
+        [SerializeField] internal Vector2[] ScreenSizes;
         [Tooltip("The kiosk's screen, the same way (a map terminal standing as a kiosk shows its floors side by side on it).")]
-        public Transform KioskFrame;
+        [SerializeField] internal Transform KioskFrame;
         public Vector2 KioskSize;
         [Tooltip("Where the seated operator's eyes are: every monitor of the console is turned to face them, the view goes there.")]
-        public Transform SeatEye;
+        [SerializeField] internal Transform SeatEye;
         [Tooltip("Takes the camera terminal's pictures: put where a camera's lens is and on for a frame, into its feed.")]
-        public Camera FeedCamera;
+        [SerializeField] internal Camera FeedCamera;
         [Tooltip("The camera terminal's pictures, one per monitor (shared by every camera terminal: the one watched draws them).")]
-        public RenderTexture[] Feeds;
+        [SerializeField] internal RenderTexture[] Feeds;
 
         public int Index { get; private set; } = -1;
         public TerminalKind Kind { get; private set; }
@@ -102,11 +103,11 @@ namespace Stealth.Level
         /// <summary>A map terminal: the floor on each of its pictures, lowest first (<see cref="MonitorRules.MapFloors"/>).</summary>
         public IReadOnlyList<int> MapFloors => m_Floors;
 
-        void OnEnable() => All.Add(this);
+        void OnEnable() => s_All.Add(this);
 
         void OnDisable()
         {
-            All.Remove(this);
+            s_All.Remove(this);
             if (s_Feeding == this) s_Feeding = null;
         }
 
@@ -128,7 +129,7 @@ namespace Stealth.Level
             {
                 Screens = OverloadScreens;
                 Pictures = OverloadPictures;
-                FindDial();
+                BindDial();
             }
             m_Shown = -1;
             m_Count = -1;
@@ -481,7 +482,7 @@ namespace Stealth.Level
         Vector3 m_Pivot, m_Axis;
         float m_DialShown = float.NaN;
 
-        void FindDial()
+        void BindDial()
         {
             m_Dial.Clear();
             m_DialParent = null;
@@ -625,7 +626,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
             s_Corners.Clear();
             s_Feeding = default;
         }

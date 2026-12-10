@@ -10,27 +10,27 @@ namespace Stealth.Game
     {
         [Header("Thresholds (all-time counters)")]
         [Tooltip("Houses the team must get through (drive on to the next one), in total over all runs, for each level of the HR tent. Every level opens one more class, in the order of ItemCatalog.ClassTools (screwdriver, keyboard, radio, tablet).")]
-        public int[] HrSteps = { 1, 3, 7, 15 };
+        [SerializeField] internal int[] HrSteps = { 1, 3, 7, 15 };
         [Tooltip("Items burned in the car's engine, in total over all runs, for each level of the food storehouse.")]
-        public int[] StorehouseSteps = { 50, 150, 350, 750 };
+        [SerializeField] internal int[] StorehouseSteps = { 50, 150, 350, 750 };
         [Tooltip("People rescued (hostages freed), in total over all runs, for each level of the barracks. Every level opens one more kind of stall in the sewers (the draftsman, the collector, the third one).")]
-        public int[] BarracksSteps = { 1, 3, 7 };
+        [SerializeField] internal int[] BarracksSteps = { 1, 3, 7 };
 
         [Header("What the levels open")]
         [Tooltip("How many start items (ItemCatalog.StartItems, in their order: flashlight, medkit, coffee, finder, boots) each level of the food storehouse opens, level 1 first.")]
-        public int[] StartItemsByLevel = { 2, 3, 4, 5 };
+        [SerializeField] internal int[] StartItemsByLevel = { 2, 3, 4, 5 };
 
         [Header("Sewer stalls (the barracks)")]
         [Tooltip("The chance a stall stands in the sewer under a house, for each level of the barracks (level 1 first); its kind is one of those the level has opened, all as likely.")]
-        public float[] StallChance = { 0.4f, 0.5f, 0.6f };
+        [SerializeField] internal float[] StallChance = { 0.4f, 0.5f, 0.6f };
 
         [Header("How lived-in the camp looks")]
         [Tooltip("The sum of every building's level the camp needs for each stage past the first (CampPlan: 0 — a few tents and a fire, then more tents and garlands, a common table and a second fire, decks and a garden).")]
-        public int[] CampStages = { 2, 5, 9 };
+        [SerializeField] internal int[] CampStages = { 2, 5, 9 };
 
         [Header("Reactor")]
         [Tooltip("Fuel the team must have spent on drives in one run before reactor part N lies in every house (until the courier takes it). One entry per part: their number is the reactor's levels. With the default trip prices (RunSettings.Quotas: 240, 320, 420… +160 a house) a team of one finds part 1 in house 4, part 2 in house 6, part 3 in house 8 (more players: sooner).")]
-        public int[] PartDistances = { 900, 2200, 4000 };
+        [SerializeField] internal int[] PartDistances = { 900, 2200, 4000 };
         [Tooltip("How fast a player walks with a reactor part in the backpack (a share of the usual speed).")]
         [Range(0.3f, 1f)] public float PartCarrySpeed = 0.75f;
     }
@@ -49,17 +49,17 @@ namespace Stealth.Game
     /// <summary>One line of the camp's progress board (<see cref="MetaRules.Board"/>).</summary>
     public struct BoardRow
     {
-        public CampBuilding Building;
+        public CampBuilding Building { get; init; }
         /// <summary>The building's level now (0: not built, shown as a question mark).</summary>
-        public int Level;
+        public int Level { get; init; }
         /// <summary>The building's top level.</summary>
-        public int MaxLevel;
+        public int MaxLevel { get; init; }
         /// <summary>The counter now.</summary>
-        public int Have;
+        public int Have { get; init; }
         /// <summary>What the counter must reach for the next level (0 at the top).</summary>
-        public int Target;
+        public int Target { get; init; }
         /// <summary>A level the board has not shown yet (the "new" sticker).</summary>
-        public bool New;
+        public bool New { get; init; }
 
         public bool Built => Level > 0;
         public bool Done => Level >= MaxLevel;

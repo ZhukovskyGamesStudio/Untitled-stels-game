@@ -41,7 +41,7 @@ namespace Stealth.UI
         /// the house is built during the drive scene and its camera glides back into the player's eyes in the car
         /// (GameManager.Arrival) — the house counts as open once the player is in place there.
         /// </summary>
-        public void ShowLoadingFade(GameManager gm, PlayerController me)
+        public void ShowLoadingFade(IRunView gm, PlayerController me)
         {
             if (m_Hud.LoadingFade == null) { Stealth.Game.UploadPace.Set(false); return; }
             var sewer = SewerLocation.Active;

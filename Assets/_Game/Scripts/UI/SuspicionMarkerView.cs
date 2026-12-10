@@ -9,9 +9,9 @@ namespace Stealth.UI
     /// </summary>
     public class SuspicionMarkerView : MonoBehaviour
     {
-        public RectTransform Root;
-        public BarView Bar;
-        public Text Icon;
+        [SerializeField] internal RectTransform Root;
+        [SerializeField] internal BarView Bar;
+        [SerializeField] internal Text Icon;
 
         public void Show(Vector2 position, float scale, bool bar, float fill, Color barColor, string icon, Color iconColor)
         {

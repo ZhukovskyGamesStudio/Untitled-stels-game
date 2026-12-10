@@ -11,10 +11,13 @@ namespace Stealth.Level
     /// </summary>
     public struct PictureSheet
     {
-        public int Cols, Rows, Cell, Rest;
+        public int Cols { get; init; }
+        public int Rows { get; init; }
+        public int Cell { get; init; }
+        public int Rest { get; init; }
         /// <summary>A face smaller than this either way gets no picture, metres.</summary>
-        public float MinSide;
+        public float MinSide { get; init; }
         /// <summary>Faces lying flat count too (a panel's display).</summary>
-        public bool Lying;
+        public bool Lying { get; init; }
     }
 }

@@ -52,22 +52,22 @@ namespace Stealth.Level
 
         struct Entry
         {
-            public Light Light;
-            public LightShadows Shadows;
-            public int Mask;
-            public float Cost;
+            public Light Light { get; init; }
+            public LightShadows Shadows { get; init; }
+            public int Mask { get; init; }
+            public float Cost { get; init; }
             /// <summary>Its shadow faces (<see cref="FacesOf"/>).</summary>
-            public int Faces;
-            public UniversalAdditionalLightData Data;
+            public int Faces { get; init; }
+            public UniversalAdditionalLightData Data { get; init; }
             /// <summary>A room lamp on medium maps of its own: it may be given sharp ones while it is among the nearest.</summary>
-            public bool Sharpable;
+            public bool Sharpable { get; init; }
             /// <summary>The plan room the light was last found in, and where it stood then (a lamp does not move: found once).</summary>
             public int Room;
             public Vector3 RoomAt;
             /// <summary>Whether the last pass gave it shadows, and sharp maps (<see cref="Sticky"/>).</summary>
-            public bool WasOn, WasSharp;
+            internal bool WasOn, WasSharp;
             /// <summary>When its room came into view (−1: not in view now) and was last in view (<see cref="CanLead"/>).</summary>
-            public float SeenFrom, SeenLast;
+            internal float SeenFrom, SeenLast;
         }
 
         readonly List<Entry> m_Lights = new();
@@ -445,7 +445,7 @@ namespace Stealth.Level
             UnityEngine.Profiling.Profiler.BeginSample("LB.Scan");
             if (Time.time >= m_NextScan) Scan();
             UnityEngine.Profiling.Profiler.EndSample();
-            var cam = PlayerController.Local != null && PlayerController.Local.Camera != null ? PlayerController.Local.Camera : Camera.main;
+            var cam = SceneQuery.ViewCamera();
             if (cam == null) return;
             var eye = cam.transform.position;
             UnityEngine.Profiling.Profiler.BeginSample("LB.RoomCulling");
@@ -606,7 +606,7 @@ namespace Stealth.Level
         public string DescribeQueue(int n)
         {
             var sb = new System.Text.StringBuilder();
-            var cam = PlayerController.Local != null && PlayerController.Local.Camera != null ? PlayerController.Local.Camera : Camera.main;
+            var cam = SceneQuery.ViewCamera();
             var eye = cam != null ? cam.transform.position : Vector3.zero;
             var plan = ActiveLevel.Layout?.Plan;
             int eyeRoom = plan != null ? plan.RoomAt(new Vector3(eye.x, LevelLayout.FloorY(LevelLayout.FloorOf(eye.y)) + 0.3f, eye.z))?.Id ?? -1 : -1;
@@ -635,7 +635,7 @@ namespace Stealth.Level
             for (int i = m_Lights.Count - 1; i >= 0; i--)
                 if (m_Lights[i].Light == null) m_Lights.RemoveAt(i);
                 else known.Add(m_Lights[i].Light);
-            foreach (var l in FindObjectsByType<Light>())
+            foreach (var l in SceneQuery.AllLights())
             {
                 if (l.type == LightType.Directional || l.shadows == LightShadows.None || known.Contains(l)) continue;
                 l.TryGetComponent<UniversalAdditionalLightData>(out var data);

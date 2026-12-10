@@ -13,9 +13,9 @@ namespace Stealth.UI
     public class InkLine : MaskableGraphic
     {
         [Tooltip("The solid core's width, canvas units.")]
-        public float Width = 2.2f;
+        [SerializeField] internal float Width = 2.2f;
         [Tooltip("The fade outside the core on each side, canvas units.")]
-        public float Feather = 1f;
+        [SerializeField] internal float Feather = 1f;
 
         readonly List<Vector2> m_Points = new();
 

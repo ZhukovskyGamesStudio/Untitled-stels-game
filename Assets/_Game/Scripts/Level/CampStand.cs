@@ -15,13 +15,18 @@ namespace Stealth.Level
     /// </summary>
     public class CampStand : Interactable
     {
+        // what it takes from the run (null with no game)
+        static MetaProgress Camp => Run.Camp;
+        static bool InRun => Run.Active;
+
         /// <summary>Every stand standing now (the server checks a pick against its stand's reach).</summary>
-        public static readonly List<CampStand> Stands = new();
+        static readonly List<CampStand> s_Stands = new();
+        public static readonly Registry<CampStand> Stands = new(s_Stands);
 
         [Tooltip("The notice's text: «?» until the building is built, its name after.")]
-        public Text Title;
+        [SerializeField] internal Text Title;
         [Tooltip("Under the «?» of a building not built yet: what builds it (the board's goal, «Исследуйте 1 дом»); empty once built.")]
-        public Text Goal;
+        [SerializeField] internal Text Goal;
 
         /// <summary>Which building this is.</summary>
         public CampBuilding Building { get; private set; }
@@ -44,13 +49,13 @@ namespace Stealth.Level
         protected override void OnEnable()
         {
             base.OnEnable();
-            Stands.Add(this);
+            s_Stands.Add(this);
         }
 
         protected override void OnDisable()
         {
             base.OnDisable();
-            Stands.Remove(this);
+            s_Stands.Remove(this);
         }
 
         /// <summary>The stand of <paramref name="building"/>, or null.</summary>
@@ -68,7 +73,7 @@ namespace Stealth.Level
         }
 
         /// <summary>The building's level now (the host's camp; 0 with no game).</summary>
-        int LevelNow => GameManager.Instance != null ? MetaRules.Level(Building, GameManager.Instance.Camp, GameManager.CampRules) : 0;
+        int LevelNow => InRun ? MetaRules.Level(Building, Camp, GameManager.CampRules) : 0;
 
         /// <summary>The table key of a building's name (<c>camp.hr</c>, <c>camp.storehouse</c>…).</summary>
         public static string NameKey(CampBuilding building) => MetaRules.NameKey(building);
@@ -94,7 +99,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            Stands.Clear();
+            s_Stands.Clear();
         }
     }
 }

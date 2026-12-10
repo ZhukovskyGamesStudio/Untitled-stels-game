@@ -8,35 +8,36 @@ namespace Stealth.Level
     internal sealed class BlockPlan
     {
         public int W, D;
-        public bool Station;
+        public bool Station { get; init; }
         /// <summary>An office of any kind: open plans with pods, departments, rows of offices; its rooms' types by the kind's weights.</summary>
-        public bool Office;
+        public bool Office { get; init; }
         /// <summary>How it is laid out: its kind of house's own scheme.</summary>
-        public BlockScheme Scheme;
+        public BlockScheme Scheme { get; init; }
         /// <summary>Court: the atriums, metres (the building's: every floor keeps them whole, a gallery round each).</summary>
-        public List<RectInt> Courts = new();
+        public List<RectInt> Courts { get; init; } = new();
         public bool[,] Ring;        // [x, z] metre cell: the ring corridor runs round these (a racetrack's core, a court) a metre out
-        public bool[,] Front;       // [x, z] metre cell of the front of house (Sheds: the strip by the lobby; Grid: by the lobby and the stairs)
-        public bool HasLine, HasAxis;
+        internal bool[,] Front;       // [x, z] metre cell of the front of house (Sheds: the strip by the lobby; Grid: by the lobby and the stairs)
+        internal bool HasLine, HasAxis;
         /// <summary>Grid points, stretch by stretch: the corridor behind the lobby (Sheds, Axis) and the gallery straight on from it (Axis).</summary>
         public readonly List<(Vector2Int a, Vector2Int b)> FrontLines = new(), AxisLines = new();
-        public int AxisMid;
-        public bool MirrorInX;      // the axis runs along z: the plan is mirrored in x
+        internal int AxisMid;
+        internal bool MirrorInX;      // the axis runs along z: the plan is mirrored in x
         /// <summary>The biggest block that stays one room, m² (a lab hall at the station, a store at the warehouse; a hospital's rooms are small).</summary>
-        public int Hall = 75;
+        public int Hall { get; init; } = 75;
         /// <summary>What a block becomes, as weights (one room, back to back, a cluster, a pinwheel, open plan); null: the hospital's or the station's.</summary>
-        public float[] Weights;
+        public float[] Weights { get; init; }
         /// <summary>The width of a room in a row, metres: one through the building, its rhythm (a double room is two).</summary>
-        public int Module = 5;
+        internal int Module = 5;
         /// <summary>How often a row has a double room (the top floor of a hospital more: its theatres).</summary>
-        public double Doubles = 0.12;
-        public bool[,] In;          // [x, z] metre cell inside the building
+        internal double Doubles = 0.12;
+        internal bool[,] In;          // [x, z] metre cell inside the building
         public int[,] Block;        // [x, z] metre cell -> block (−1 outside)
         public readonly List<bool> Reserved = new(); // the lobby's and the stair halls' blocks: never cut, never crossed
-        public int LobbyBlock = -1;
+        internal int LobbyBlock = -1;
         public bool[,] Corridor;    // [x, z] plan cell
-        public bool[,] Main;        // [x, z] plan cell of the main way (3 m)
-        public int Loops, Halls, Unreached;
+        internal bool[,] Main;        // [x, z] plan cell of the main way (3 m)
+        public int Loops;
+        internal int Halls, Unreached;
         /// <summary>Each upper floor's own blocks and corridors (index = floor; [0] is this one): only the stair halls stack.</summary>
         public BlockPlan[] Floors;
         /// <summary>What an upper floor is mostly made of (<see cref="BlockCharacter"/>): rows, clusters, or as it comes.</summary>

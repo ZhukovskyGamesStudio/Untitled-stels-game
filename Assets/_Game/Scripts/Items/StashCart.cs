@@ -12,6 +12,10 @@ namespace Stealth.Items
     /// </summary>
     public class StashCart : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static TeamStash Stash => Run.Stash;
+
 
         [Tooltip("The inner corner of the bed: +X along the grid's columns, +Z along its rows, +Y up.")]
         public Transform Bed;
@@ -24,13 +28,12 @@ namespace Stealth.Items
 
         void Update()
         {
-            var gm = GameManager.Instance;
-            if (gm == null || Bed == null || ItemPrefab == null || Visuals == null) return;
-            if (gm.Stash.Version == m_Version) return;
-            m_Version = gm.Stash.Version;
+            if (!InRun || Bed == null || ItemPrefab == null || Visuals == null) return;
+            if (Stash.Version == m_Version) return;
+            m_Version = Stash.Version;
             foreach (var go in m_Shown) Destroy(go);
             m_Shown.Clear();
-            foreach (var e in gm.Stash.Items)
+            foreach (var e in Stash.Items)
             {
                 var (position, rotation, scale) = CartGrid.Place(e);
                 var item = Instantiate(ItemPrefab, Bed, false);

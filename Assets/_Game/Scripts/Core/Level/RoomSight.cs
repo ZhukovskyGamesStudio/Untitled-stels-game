@@ -42,9 +42,10 @@ namespace Stealth.Level
         struct Gap
         {
             /// <summary>The middle along the wall and half the clear width (a whole open wall: an endless half).</summary>
-            public float At, Half;
-            public int Opening;
-            public Vector2 Middle;
+            public float At { get; init; }
+            public float Half { get; init; }
+            public int Opening { get; init; }
+            public Vector2 Middle { get; init; }
         }
 
         readonly LevelLayout m_L;

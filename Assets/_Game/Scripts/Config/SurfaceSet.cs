@@ -13,8 +13,8 @@ namespace Stealth.Configs
     [CreateAssetMenu(menuName = "Stealth/Surface Set")]
     public class SurfaceSet : ScriptableObject
     {
-        [Tooltip("Every part painted with a material")] public MaterialSwap[] Materials = new MaterialSwap[0];
-        [Tooltip("A part of one model (its mesh), before the rule of its material")] public PartSurface[] Parts = new PartSurface[0];
+        [Tooltip("Every part painted with a material")] [SerializeField] internal MaterialSwap[] Materials = new MaterialSwap[0];
+        [Tooltip("A part of one model (its mesh), before the rule of its material")] [SerializeField] internal PartSurface[] Parts = new PartSurface[0];
 
         Dictionary<Material, Material> m_Materials;
         Dictionary<(Mesh, Material), Material> m_Parts;

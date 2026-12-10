@@ -10,12 +10,12 @@ namespace Stealth.Enemies
         public CameraProfile() => Hearing = 0.8f;
 
         [Tooltip("Downward tilt, degrees.")]
-        public float Tilt = 28f;
-        public float SweepAngle = 80f;
-        public float SweepPeriod = 8f;
-        public float ViewDistance = 14f;
-        public float ViewAngle = 50f;
+        [SerializeField] internal float Tilt = 28f;
+        [SerializeField] internal float SweepAngle = 80f;
+        [SerializeField] internal float SweepPeriod = 8f;
+        [SerializeField] internal float ViewDistance = 14f;
+        [SerializeField] internal float ViewAngle = 50f;
         [Tooltip("Seconds to detect a standing player at mid range in a lit room.")]
-        public float DetectTime = 2.75f;
+        [SerializeField] internal float DetectTime = 2.75f;
     }
 }

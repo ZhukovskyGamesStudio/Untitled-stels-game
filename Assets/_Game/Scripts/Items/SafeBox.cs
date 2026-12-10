@@ -14,17 +14,27 @@ namespace Stealth.Items
     /// </summary>
     public class SafeBox : MonoBehaviour, IReachTarget
     {
-        public static readonly List<SafeBox> All = new();
+        static readonly List<SafeBox> s_All = new();
+        public static readonly Registry<SafeBox> All = new(s_All);
+
+        /// <summary>The safe with this index in the house, or null (none, or a negative index).</summary>
+        public static SafeBox ByIndex(int index)
+        {
+            if (index < 0) return null;
+            foreach (var x in s_All)
+                if (x != null && x.Index == index) return x;
+            return null;
+        }
 
         /// <summary>Stand this close to start cracking.</summary>
         public const float Reach = 1.8f;
 
         [Tooltip("The glowing keypad: red locked, green open.")]
-        public Renderer Keypad;
+        [SerializeField] internal Renderer Keypad;
         [Tooltip("A small lamp per number of the code, left to right: lit for each number the player at the dial has found, all green once open.")]
-        public Renderer[] Digits;
+        [SerializeField] internal Renderer[] Digits;
         [Tooltip("The keypad that takes the dial's place on a code safe (hidden on a safe with a dial).")]
-        public SafeKeypad CodePad;
+        [SerializeField] internal SafeKeypad CodePad;
 
 
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -46,15 +56,15 @@ namespace Stealth.Items
         MaterialPropertyBlock m_Block;
         int m_Shown = -1;
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         public void Configure(int index, int houseSeed)
         {
             Index = index;
             Seed = LevelRandom.Mix(houseSeed, Salt.SafeCode, index);
             Show(false); // a property block now also keeps the keypad out of the merged furniture: it changes colour
-            FindDial();
+            BindDial();
         }
 
         /// <summary>
@@ -137,7 +147,7 @@ namespace Stealth.Items
         /// <summary>The knob's radius, metres.</summary>
         public float DialRadius => m_DialRadius;
 
-        void FindDial()
+        void BindDial()
         {
             m_Dial.Clear();
             bool any = false;
@@ -225,7 +235,7 @@ namespace Stealth.Items
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
         }
     }
 }

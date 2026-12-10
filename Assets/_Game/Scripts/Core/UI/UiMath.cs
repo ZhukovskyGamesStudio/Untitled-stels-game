@@ -6,10 +6,10 @@ namespace Stealth.UI
     /// <summary>One contextual hint shown under the crosshair.</summary>
     public struct Prompt
     {
-        public int Priority;
-        public string Key;      // e.g. "E", "Tab", "" for none
-        public string Text;
-        public float Progress;  // 0..1 for hold actions, negative = no bar
+        public int Priority { get; private set; }
+        public string Key { get; private set; } // e.g. "E", "Tab", "" for none
+        public string Text { get; private set; }
+        public float Progress { get; private set; } // 0..1 for hold actions, negative = no bar
 
         public Prompt(int priority, string key, string text, float progress = -1f)
         {

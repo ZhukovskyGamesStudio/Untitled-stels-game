@@ -18,14 +18,18 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarShredder : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static Shredder RunShredder => Run.Shredder;
+
         [Tooltip("The hopper's mouth: the heap sits on it, the shafts are under it.")]
-        public Transform Mouth;
+        [SerializeField] internal Transform Mouth;
         [Tooltip("A thing's look (the bed's piece prefab: mesh, colour or a tool's own model).")]
-        public CargoPiece PiecePrefab;
+        [SerializeField] internal CargoPiece PiecePrefab;
         public ItemVisuals Visuals;
         [Tooltip("Chips and fragments flying out of the mouth (emitted by hand, each in the colour of what is torn).")]
-        public ParticleSystem Chips;
-        public Car Car;
+        [SerializeField] internal ParticleSystem Chips;
+        [SerializeField] internal Car Car;
 
         /// <summary>How deep the shafts pull a thing below the mouth before it is gone, metres (out of sight in the funnel).</summary>
         const float PullDepth = 0.6f;
@@ -34,15 +38,17 @@ namespace Stealth.Vehicles
 
         class Shown
         {
-            public CargoPiece Piece;
-            public byte Shape, Color;
-            public double Start;
+            public CargoPiece Piece { get; init; }
+            public byte Shape { get; init; }
+            public byte Color { get; init; }
+            public double Start { get; init; }
             public Vector3 Pos;          // mouth-local, eased towards its place (of its box's centre)
-            public Quaternion Spin;      // how it goes in: smallest face down (Shredder.FeedTurn)
-            public Vector3 Centre;       // its box's centre in its own axes (the model's origin is not always there)
-            public float Half, Height;   // half its height as it goes in, and its whole height
+            public Quaternion Spin { get; init; } // how it goes in: smallest face down (Shredder.FeedTurn)
+            public Vector3 Centre { get; init; } // its box's centre in its own axes (the model's origin is not always there)
+            public float Half { get; init; }
+            public float Height { get; init; } // half its height as it goes in, and its whole height
             public bool Taken;           // the shafts have it (crunch played)
-            public Color Tint;
+            public Color Tint { get; init; }
         }
 
         readonly List<Shown> m_Shown = new();
@@ -52,9 +58,8 @@ namespace Stealth.Vehicles
 
         void Update()
         {
-            var gm = GameManager.Instance;
-            if (gm == null || Mouth == null || PiecePrefab == null) return;
-            var shredder = gm.Shredder;
+            if (!InRun || Mouth == null || PiecePrefab == null) return;
+            var shredder = RunShredder;
             if (shredder.Version != m_LastVersion) Sync(shredder);
             double now = Session.ServerTime;
             if (Car != null) Car.Grinding = shredder.Busy;

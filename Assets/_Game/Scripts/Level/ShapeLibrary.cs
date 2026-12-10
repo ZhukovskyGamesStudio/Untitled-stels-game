@@ -26,19 +26,19 @@ namespace Stealth.Level
     public class ShapeLibrary : ScriptableObject
     {
         [Tooltip("The model files the slices belong to, in order (Tools/Blender/shapebake.py's names).")]
-        public string[] Models = System.Array.Empty<string>();
+        [SerializeField] internal string[] Models = System.Array.Empty<string>();
         [Tooltip("Every mesh of those models…")]
-        public Mesh[] Meshes = System.Array.Empty<Mesh>();
+        [SerializeField] internal Mesh[] Meshes = System.Array.Empty<Mesh>();
         [Tooltip("…and the slice of each (the same order).")]
-        public int[] Slices = System.Array.Empty<int>();
+        [SerializeField] internal int[] Slices = System.Array.Empty<int>();
         [Tooltip("…and which of the mesh's UV sets the maps were baked over (1: the second, 2: the third — a part that came with a spare set of its own has the baked one after it).")]
-        public int[] Channels = System.Array.Empty<int>();
+        [SerializeField] internal int[] Channels = System.Array.Empty<int>();
         [Tooltip("The surface textures that came at twice their old size (2K scans): shown a detail level down when the player asks for the old models.")]
-        public Texture2D[] HighRes = System.Array.Empty<Texture2D>();
+        [SerializeField] internal Texture2D[] HighRes = System.Array.Empty<Texture2D>();
         [Tooltip("A flat normal map of the arrays' size and format: a slot shows it until its model's own arrive.")]
-        public Texture2D NeutralNormal;
+        [SerializeField] internal Texture2D NeutralNormal;
         [Tooltip("An open mask (no occlusion, edge or cavity) of the masks' size and format, the same.")]
-        public Texture2D NeutralMask;
+        [SerializeField] internal Texture2D NeutralMask;
 
         static readonly int NormalsId = Shader.PropertyToID("_ShapeNormals"), MasksId = Shader.PropertyToID("_ShapeMasks"), BoundId = Shader.PropertyToID("_ShapesBound");
         static ShapeLibrary s_Bound;
@@ -150,7 +150,7 @@ namespace Stealth.Level
         /// <summary>A slot of the arrays: whose maps it holds, whether they are in, whether they are on the way.</summary>
         sealed class Slot
         {
-            public int Slice = -1;
+            internal int Slice = -1;
             public bool Ready, Loading, Free;
         }
 

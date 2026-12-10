@@ -12,7 +12,7 @@ namespace Stealth.Level
     public class Resident : MonoBehaviour
     {
         [Tooltip("A rucksack (Level/Sewer/Camp/Backpack: its back at its origin's z 0, its bottom at y 0), hung on the chest of one who carries it.")]
-        public GameObject Pack;
+        [SerializeField] internal GameObject Pack;
 
         /// <summary>A seated person's body under its seat's top (as in the car: PlayerController.ModelUnderSeat).</summary>
         const float UnderSeat = 0.85f;

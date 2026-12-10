@@ -14,17 +14,17 @@ namespace Stealth.Level
     /// <summary>One side of the hall: a wall, the way in from the sewer's tunnel, or a mouth of a tunnel leading on.</summary>
     public struct HallEdge
     {
-        public Vector2Int Cell;
+        public Vector2Int Cell { get; init; }
         /// <summary>Out of the hall: (1, 0) +X, (0, 1) +Z, (0, −1) −Z, (−1, 0) −X.</summary>
-        public Vector2Int Out;
-        public HallSide Kind;
+        public Vector2Int Out { get; init; }
+        public HallSide Kind { get; init; }
         /// <summary>The mouth's index in <see cref="SewerHall.Mouths"/> (<see cref="HallSide.Mouth"/>), else −1.</summary>
-        public int Mouth;
+        public int Mouth { get; init; }
         /// <summary>
         /// Hall-local: the middle of the wall's outer face at road level, +X out of the hall — the frame of a branch
         /// tunnel, of a plug and of every wall piece of the kit (sewer_hall_wall / _mouth / _entry).
         /// </summary>
-        public Pose Frame;
+        public Pose Frame { get; init; }
     }
 
     /// <summary>
@@ -73,7 +73,7 @@ namespace Stealth.Level
         public readonly List<Vector2Int> Ordered = new();
         public readonly List<HallEdge> Edges = new();
         /// <summary>The mouths (hall-local frames, +X into the tunnel): the first <see cref="TunnelCount"/> listed in <see cref="Tunnels"/>.</summary>
-        public Pose[] Mouths = Array.Empty<Pose>();
+        public Pose[] Mouths { get; private set; } = Array.Empty<Pose>();
         /// <summary>Which mouth each of the three tunnels (left, middle, right as the car comes in) leaves by.</summary>
         public readonly int[] Tunnels = { 0, 1, 2 };
         /// <summary>The corners of the cells a column stands at (free-standing inside, half in the wall on the boundary).</summary>
@@ -82,10 +82,12 @@ namespace Stealth.Level
         public readonly List<Pose> Arches = new();
         /// <summary>Lamps on the walls and on a few columns (hall-local; the lamp's +X looks into the hall).</summary>
         public readonly List<Pose> Lamps = new();
-        public int Height;
-        public HallForm Form;
+        public int Height { get; private set; }
+        public HallForm Form { get; private set; }
         /// <summary>The hall's extent with its walls (hall-local; it starts at x = 0, the entry wall's outer face).</summary>
-        public float MaxX, MinZ, MaxZ;
+        public float MaxX { get; private set; }
+        public float MinZ { get; private set; }
+        public float MaxZ { get; private set; }
 
         readonly List<(Vector2Int cell, Vector2Int side)> m_Mouths = new();
 

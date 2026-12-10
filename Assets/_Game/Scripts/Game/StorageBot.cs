@@ -23,6 +23,11 @@ namespace Stealth.Game
     /// </summary>
     public class StorageBot : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameSewer Sewer => Run.Sewer;
+        static IRunView View => Run.View;
+
         /// <summary>The house's storage robot, or null.</summary>
         public static StorageBot Active { get; private set; }
 
@@ -166,7 +171,7 @@ namespace Stealth.Game
         /// <summary>Setting off for the ducts from the basement: it pushes the shaft's lid open on its way up.</summary>
         void StartClimb(LevelLayout l)
         {
-            if (!m_InDuct && InBasement(l)) GameManager.Instance?.Sewer.OpenShaftServer();
+            if (!m_InDuct && InBasement(l)) Sewer?.OpenShaftServer();
         }
 
         /// <summary>A grate of a storey it can get through: never shut, or its lid taken off with a screwdriver (for everyone).</summary>
@@ -230,7 +235,7 @@ namespace Stealth.Game
                 legs.Add(new BotLeg { Kind = BotLegKind.Walk, To = home, Room = -1 });
             }
             if (tailgate != null && TrunkSpot() is Vector3 trunk) legs.Add(new BotLeg { Kind = BotLegKind.HopIn, To = trunk });
-            GameManager.Instance?.Sewer.OpenShaftServer(); // it pushes the lid open on its way down
+            Sewer?.OpenShaftServer(); // it pushes the lid open on its way down
             Begin(legs, mode, BotMode.Waiting);
             return Answer.Coming;
         }
@@ -437,7 +442,7 @@ namespace Stealth.Game
                     if (along < 1f || share < 1f) break;
                     m_InTrunk = up;
                     if (!up) OnFloor();
-                    else GameManager.Instance?.Sewer.StorageBotHomeServer(); // the backpack emptied into the bed
+                    else Sewer?.StorageBotHomeServer(); // the backpack emptied into the bed
                     NextLeg();
                     break;
                 }
@@ -450,7 +455,7 @@ namespace Stealth.Game
                             // a watcher in the room under it: it stays up in the duct and says so (the stash passed up through the grate)
                             m_Legs.Clear();
                             Mode = BotMode.WaitingAbove;
-                            GameManager.Instance?.Sewer.StorageBotWaitsServer();
+                            Sewer?.StorageBotWaitsServer();
                             break;
                         }
                         m_RouteAt = 1;
@@ -578,7 +583,7 @@ namespace Stealth.Game
                 var r = l.Plan.RoomAt(new Vector3(p.x, LevelLayout.FloorY(LevelLayout.FloorOf(p.y + 0.1f)) + 0.3f, p.z));
                 if (r != null) watchers.Add(r.Id);
             }
-            return StorageBotRules.Safe(room, watchers, GameManager.Instance != null && GameManager.Instance.AlarmActive);
+            return StorageBotRules.Safe(room, watchers, InRun && View.AlarmActive);
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

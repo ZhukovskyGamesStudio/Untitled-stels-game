@@ -14,11 +14,11 @@ namespace Stealth.Level
     public class VentGrille : Interactable
     {
         [Tooltip("The grille in the hole (with its collider: nobody crawls through it).")]
-        public GameObject Mounted;
+        [SerializeField] internal GameObject Mounted;
         [Tooltip("The same grille taken off, leaning against the wall beside the hole.")]
-        public GameObject Removed;
+        [SerializeField] internal GameObject Removed;
         [Tooltip("The middle of the hole (where the hands go).")]
-        public Transform Hole;
+        [SerializeField] internal Transform Hole;
 
 
         public override UseKind Kind => UseKind.VentGrille;

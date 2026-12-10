@@ -6,12 +6,12 @@ namespace Stealth.UI
     /// <summary>An icon on the map: a teammate's arrow, a ping, a marked robot (with an optional label).</summary>
     public class MapIconView : MonoBehaviour
     {
-        public RectTransform Rect;
-        public Image Arrow;
-        public Image Dot;
-        public Image Diamond;
+        [SerializeField] internal RectTransform Rect;
+        [SerializeField] internal Image Arrow;
+        [SerializeField] internal Image Dot;
+        [SerializeField] internal Image Diamond;
         [Tooltip("A robot or a device: the picture of its kind.")]
-        public Image Glyph;
-        public Text Label;
+        [SerializeField] internal Image Glyph;
+        [SerializeField] internal Text Label;
     }
 }

@@ -8,6 +8,6 @@ namespace Stealth.Level
     /// </summary>
     public class SoundBlocker : MonoBehaviour
     {
-        public SoundMaterial Material = SoundMaterial.Wall;
+        [SerializeField] internal SoundMaterial Material = SoundMaterial.Wall;
     }
 }

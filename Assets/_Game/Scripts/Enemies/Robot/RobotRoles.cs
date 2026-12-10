@@ -17,6 +17,11 @@ namespace Stealth.Enemies
     /// </summary>
     public sealed class RobotRoles
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameRoles Roles => Run.Roles;
+        static GameWalls Walls => Run.Walls;
+
         readonly RobotController m_Robot;
 
         internal RobotRoles(RobotController owner)
@@ -125,27 +130,14 @@ namespace Stealth.Enemies
             var role = m_Robot.Traits.Role;
             if (role == RobotRole.None) return false;
             if (m_RoleErrand.HasValue) return RunRoleErrand(now, dt);
-            bool calm = m_Robot.State == RobotState.Patrol && !m_Robot.Resting;
-            switch (role)
+            bool rolling = role == RobotRole.Mopper && m_Robot.Agent.velocity.sqrMagnitude > 0.3f;
+            switch (RoleRules.Act(role, m_Robot.State, m_Robot.Resting, rolling, now, m_RoleAt, m_Robot.Traits.RolePeriod))
             {
-                case RobotRole.Smoker:
-                    if (calm && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod)) { m_RoleAt = now; m_Robot.Pulse(RobotController.PulsePatch); }
-                    break;
-                case RobotRole.Mopper:
-                    if (calm && m_Robot.Agent.velocity.sqrMagnitude > 0.3f && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod)) { m_RoleAt = now; m_Robot.Pulse(RobotController.PulsePatch); }
-                    break;
-                case RobotRole.Warden:
-                    if (calm && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod)) { m_RoleAt = now; return SeekDoor(); }
-                    break;
-                case RobotRole.Repairman:
-                    if (calm && RoleRules.Due(now, m_RoleAt, m_Robot.Traits.RolePeriod)) { m_RoleAt = now; return SeekGrille(); }
-                    break;
-                case RobotRole.Driller:
-                    if (m_Robot.State is RobotState.Chase or RobotState.Investigate && RoleRules.Due(now, m_RoleAt, 0.4f)) { m_RoleAt = now; BreakDoors(); BreakWall(); }
-                    break;
-                case RobotRole.Maniac:
-                    Stalk(now);
-                    break;
+                case RoleAct.Patch: m_RoleAt = now; m_Robot.Pulse(RobotController.PulsePatch); break;
+                case RoleAct.SeekDoor: m_RoleAt = now; return SeekDoor();
+                case RoleAct.SeekGrille: m_RoleAt = now; return SeekGrille();
+                case RoleAct.Break: m_RoleAt = now; BreakDoors(); BreakWall(); break;
+                case RoleAct.Stalk: Stalk(now); break;
             }
             return false;
         }
@@ -211,8 +203,7 @@ namespace Stealth.Enemies
         /// <summary>Server, the warden: the nearest door with something to put right — walk over, shut it, set its lock again.</summary>
         bool SeekDoor()
         {
-            var gm = GameManager.Instance;
-            if (gm == null) return false;
+            if (!InRun) return false;
             s_Spots.Clear();
             s_Doors.Clear();
             int left = m_Robot.Traits.RoleLimit <= 0 ? int.MaxValue : m_Robot.Traits.RoleLimit - m_RoleUses;
@@ -236,10 +227,10 @@ namespace Stealth.Enemies
                 if (door == null) return;
                 if (!door.HasLock && !door.State.Open)
                 {
-                    if (gm.Roles.HangLockServer(door)) m_HungAt = Time.time;
+                    if (Roles.HangLockServer(door)) m_HungAt = Time.time;
                     return;
                 }
-                if (gm.Roles.WardenDoorServer(door)) m_RoleUses++;
+                if (Roles.WardenDoorServer(door)) m_RoleUses++;
             });
             return true;
         }
@@ -250,8 +241,7 @@ namespace Stealth.Enemies
         /// <summary>Server, the repairman: the nearest grille taken off its crawl way — walk over and screw it back on.</summary>
         bool SeekGrille()
         {
-            var gm = GameManager.Instance;
-            if (gm == null) return false;
+            if (!InRun) return false;
             s_Spots.Clear();
             s_Grilles.Clear();
             s_Grates.Clear();
@@ -277,8 +267,8 @@ namespace Stealth.Enemies
             var target = grille != null ? grille.Point : grate.transform.position;
             StartRoleErrand(s_Spots[i], () =>
             {
-                if (grille != null) gm.Roles.ShutGrilleServer(grille.Index);
-                else if (grate != null) gm.Roles.ShutGrateServer(grate.Index);
+                if (grille != null) Roles.ShutGrilleServer(grille.Index);
+                else if (grate != null) Roles.ShutGrateServer(grate.Index);
             });
             m_RoleErrandLook = target; // (how high the work is: it climbs to a high one)
             return true;
@@ -287,8 +277,7 @@ namespace Stealth.Enemies
         /// <summary>Server, the driller: a shut door right in front of it is broken open for good.</summary>
         void BreakDoors()
         {
-            var gm = GameManager.Instance;
-            if (gm == null) return;
+            if (!InRun) return;
             foreach (var d in AutoDoor.All)
             {
                 if (d == null || d.Index < 0 || d.Vault || d.IsOpen && !d.HasLock) continue;
@@ -296,7 +285,7 @@ namespace Stealth.Enemies
                 if (Mathf.Abs(to.y) > 1.6f) continue;
                 to.y = 0f;
                 if (to.magnitude > m_Robot.Traits.RoleRadius || Vector3.Dot(to.normalized, m_Robot.transform.forward) < 0.3f) continue;
-                if (gm.Roles.BreakDoorServer(d)) m_Robot.Pulse(RobotController.PulseBreak);
+                if (Roles.BreakDoorServer(d)) m_Robot.Pulse(RobotController.PulseBreak);
             }
         }
 
@@ -306,14 +295,13 @@ namespace Stealth.Enemies
         /// </summary>
         void BreakWall()
         {
-            var gm = GameManager.Instance;
             var layout = ActiveLevel.Layout;
-            if (gm == null || layout == null || m_Robot.State != RobotState.Chase || m_Robot.Agent.pathPending) return;
+            if (!InRun || layout == null || m_Robot.State != RobotState.Chase || m_Robot.Agent.pathPending) return;
             if (m_Robot.Traits.RoleLimit > 0 && m_RoleUses >= m_Robot.Traits.RoleLimit) return;
             var goal = m_Robot.Brain.LastKnown;
             if (!RoleRules.WorthBreaking(Vector3.Distance(m_Robot.Feet, goal), m_Robot.Agent.remainingDistance, m_Robot.Agent.pathStatus != NavMeshPathStatus.PathComplete)) return;
             if (!WallBreaks.Ahead(layout, m_Robot.Feet, goal, m_Robot.Traits.RoleRadius + 0.8f, out int wall, out float at)) return;
-            if (WallBreaks.OpenAt(layout.Plan, wall, at) || !gm.Walls.BreakWallServer(wall, at)) return;
+            if (WallBreaks.OpenAt(layout.Plan, wall, at) || !Walls.BreakWallServer(wall, at)) return;
             m_RoleUses++;
             m_Robot.Pulse(RobotController.PulseBreak);
         }

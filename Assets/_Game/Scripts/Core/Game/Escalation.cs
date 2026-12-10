@@ -16,31 +16,31 @@ namespace Stealth.Game
     {
         [Header("What moves the house's clock forward, seconds")]
         [Tooltip("An alarm (alarms a few seconds apart count once).")]
-        public float AlarmSeconds = 40f;
+        [SerializeField] internal float AlarmSeconds = 40f;
         [Tooltip("A robot or a device hacked.")]
-        public float HackSeconds = 10f;
+        [SerializeField] internal float HackSeconds = 10f;
         [Tooltip("A player knocked down.")]
-        public float DownSeconds = 20f;
+        [SerializeField] internal float DownSeconds = 20f;
         [Tooltip("A step of the main job done (the vault opened, the hostage freed).")]
-        public float ObjectiveSeconds = 60f;
+        [SerializeField] internal float ObjectiveSeconds = 60f;
         [Tooltip("A player carried off to the prison or to a lair.")]
-        public float CaptureSeconds = 30f;
+        [SerializeField] internal float CaptureSeconds = 30f;
 
         [Header("From house to house")]
         [Tooltip("Share of a house's clock the next house starts with: the run grows more dangerous as it goes.")]
-        [Range(0f, 1f)] public float CarryOver = 0.2f;
+        [Range(0f, 1f)] [SerializeField] internal float CarryOver = 0.2f;
         [Tooltip("The next house never starts with more than this on its clock, seconds.")]
-        public float CarryMax = 150f;
+        [SerializeField] internal float CarryMax = 150f;
 
         [Header("Who comes as a reinforcement")]
         [Tooltip("From this second of the clock the reinforcements include the robots of the red zone.")]
-        public float RedAfter = 300f;
+        [SerializeField] internal float RedAfter = 300f;
         [Tooltip("From this second armed guards come: the end of the house is near.")]
-        public float ArmedAfter = 480f;
+        [SerializeField] internal float ArmedAfter = 480f;
         [Tooltip("Seconds between armed guards after the first.")]
-        public float ArmedEvery = 75f;
+        [SerializeField] internal float ArmedEvery = 75f;
         [Tooltip("No more armed guards than this in one house.")]
-        public int ArmedMax = 4;
+        [SerializeField] internal int ArmedMax = 4;
     }
 
     /// <summary>The rules of the run's danger (pure, unit tested).</summary>

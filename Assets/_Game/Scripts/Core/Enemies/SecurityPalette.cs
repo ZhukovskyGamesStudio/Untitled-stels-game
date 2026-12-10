@@ -63,7 +63,7 @@ namespace Stealth.Enemies
         public Renderer[] Dark = Array.Empty<Renderer>();
         public Light Light;
         [Tooltip("Emission multiplier of the status colour.")]
-        public float Emission = 2.5f;
+        [SerializeField] internal float Emission = 2.5f;
 
         MaterialPropertyBlock m_Block;
 

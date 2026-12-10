@@ -14,6 +14,13 @@ namespace Stealth.Player
     /// </summary>
     public sealed class InventoryStash
     {
+        // what it takes from the run (null with no game)
+        static Cargo Cargo => Run.Cargo;
+        static bool InRun => Run.Active;
+        static IItemSpawner Items => Run.Items;
+        static GameSewer Sewer => Run.Sewer;
+        static IRunView View => Run.View;
+
         readonly PlayerInventory m_Inv;
 
         internal InventoryStash(PlayerInventory owner)
@@ -69,13 +76,12 @@ namespace Stealth.Player
             if (!ServerReach.Within(m_Inv.transform.position, position, PlayerInventory.ReachDistance))
                 position = m_Inv.transform.position + m_Inv.transform.forward * 0.8f;
             stash.Take(from);
-            GameManager.Instance?.SpawnItemServer(from.Shape, from.Color, position, yaw);
+            Items?.SpawnItemServer(from.Shape, from.Color, position, yaw);
         }
 
         bool AtHatch(out TeamStash stash)
         {
-            var gm = GameManager.Instance;
-            stash = m_Inv.CanAct && gm != null ? gm.Sewer.StashAt(m_Inv.transform.position) : null;
+            stash = m_Inv.CanAct && InRun ? Sewer.StashAt(m_Inv.transform.position) : null;
             return stash != null;
         }
 
@@ -94,18 +100,17 @@ namespace Stealth.Player
         /// </summary>
         public void StashAllServer()
         {
-            var game = GameManager.Instance;
             var carried = m_Inv.Backpack.Entries.FindAll(e => !Backpack.Worn(e)); // (the worn belt bag stays on)
             if (carried.Count == 0) return;
             if (!AtHatch(out var stash))
             {
-                if (game == null || game.Phase is not (RunPhase.Sewer or RunPhase.Playing) || Vehicles.Car.Active == null || !m_Inv.CanAct ||
+                if (!InRun || View.Phase is not (RunPhase.Sewer or RunPhase.Playing) || Vehicles.Car.Active == null || !m_Inv.CanAct ||
                     (Vehicles.Car.Active.transform.position - m_Inv.transform.position).magnitude >= 5f) return;
                 // at the car: onto its bed
                 carried.Sort((a, b) => ItemCatalog.Cells(b.Shape).CompareTo(ItemCatalog.Cells(a.Shape)));
                 bool any = false;
                 foreach (var e in carried)
-                    if (game.Cargo.TryPut(e.Shape, e.Color, null, out _)) { m_Inv.Backpack.Entries.Remove(e); any = true; }
+                    if (Cargo.TryPut(e.Shape, e.Color, null, out _)) { m_Inv.Backpack.Entries.Remove(e); any = true; }
                 if (any) m_Inv.Backpack.Changed();
                 return;
             }
@@ -122,7 +127,7 @@ namespace Stealth.Player
             m_Inv.Backpack.PlaceTaken(from.Shape, from.Color, x, y, rot, out var evicted);
             if (evicted is not { } held) return;
             if (stash.AddAll(new[] { held }, out _) == 0) // (no room for its shape there either: at the feet)
-                GameManager.Instance?.SpawnItemServer(held.Shape, held.Color, m_Inv.transform.position + m_Inv.transform.forward * 0.6f + Vector3.up * 0.3f, 0f);
+                Items?.SpawnItemServer(held.Shape, held.Color, m_Inv.transform.position + m_Inv.transform.forward * 0.6f + Vector3.up * 0.3f, 0f);
         }
 
         public void StashMoveServer(InventoryEntry from, byte x, byte y, byte rot)
@@ -133,9 +138,8 @@ namespace Stealth.Player
         /// <summary>Server: a thing from the entry hatch's stash dropped on its burn zone becomes fuel (tools too).</summary>
         public void SellStashedServer(InventoryEntry from)
         {
-            var game = GameManager.Instance;
-            if (ItemCatalog.Unburnable(from.Shape) || !AtHatch(out var stash) || game == null || !game.Sewer.CanBurnStashAt(m_Inv.transform.position, stash) || !stash.Take(from)) return;
-            game.Sewer.BurnServer(m_Inv.GetComponent<PlayerController>(), from.Value);
+            if (ItemCatalog.Unburnable(from.Shape) || !AtHatch(out var stash) || !InRun || !Sewer.CanBurnStashAt(m_Inv.transform.position, stash) || !stash.Take(from)) return;
+            Sewer.BurnServer(m_Inv.GetComponent<PlayerController>(), from.Value);
         }
 
         public void StashWorldServer(WorldItem item, byte x, byte y, byte rot)
@@ -147,13 +151,12 @@ namespace Stealth.Player
         /// <summary>Server: a thing on the floor dragged onto the entry hatch's burn zone becomes fuel.</summary>
         public void SellWorldServer(WorldItem item)
         {
-            var game = GameManager.Instance;
-            if (!m_Inv.InReach(item) || game == null || !game.Sewer.CanBurnAt(m_Inv.transform.position) || ItemCatalog.Unburnable(item.Shape)) return;
+            if (!m_Inv.InReach(item) || !InRun || !Sewer.CanBurnAt(m_Inv.transform.position) || ItemCatalog.Unburnable(item.Shape)) return;
             int fuel = item.Value;
             byte shape = item.Shape, color = item.Color;
             Session.Despawn(item.gameObject);
-            if (game.Sewer.AtCar(m_Inv.transform.position)) game.Sewer.GrindServer(m_Inv.GetComponent<PlayerController>(), shape, color);
-            else game.Sewer.BurnServer(m_Inv.GetComponent<PlayerController>(), fuel);
+            if (Sewer.AtCar(m_Inv.transform.position)) Sewer.GrindServer(m_Inv.GetComponent<PlayerController>(), shape, color);
+            else Sewer.BurnServer(m_Inv.GetComponent<PlayerController>(), fuel);
         }
     }
 }

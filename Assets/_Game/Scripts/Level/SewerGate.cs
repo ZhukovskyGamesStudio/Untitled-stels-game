@@ -11,13 +11,13 @@ namespace Stealth.Level
     public class SewerGate : MonoBehaviour
     {
         [Tooltip("The shutter: it slides up by its height.")]
-        public Transform Door;
-        public Collider DoorCollider;
+        [SerializeField] internal Transform Door;
+        [SerializeField] internal Collider DoorCollider;
         [Tooltip("The lever's handle: it flips when the gate opens.")]
-        public Transform Handle;
-        public Light[] HazardLights;
+        [SerializeField] internal Transform Handle;
+        [SerializeField] internal Light[] HazardLights;
         [Tooltip("The spot over the lever: red while the gate is shut, green once it opens.")]
-        public Light LeverLight;
+        [SerializeField] internal Light LeverLight;
 
 
         public const float Lift = 3.4f;

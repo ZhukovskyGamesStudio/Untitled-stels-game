@@ -21,17 +21,17 @@ namespace Stealth.Configs
         [Tooltip("Voice activation: the gate opens when the denoiser's voice probability is at least this.")]
         public float VoiceProbability = 0.55f;
         [Tooltip("Voice activation: and the frame is at least this loud (dBFS) at sensitivity 0.5 (the player's slider moves it ±20 dB).")]
-        public float GateDb = -48f;
+        [SerializeField] internal float GateDb = -48f;
         [Tooltip("Seconds the gate stays open after the last voiced frame (so word endings are not cut).")]
-        public float Hangover = 0.4f;
+        [SerializeField] internal float Hangover = 0.4f;
         [Tooltip("Automatic gain: the level speech is brought to (dBFS).")]
-        public float TargetDb = -20f;
+        [SerializeField] internal float TargetDb = -20f;
         [Tooltip("Automatic gain never boosts more than this (dB): a quiet voice stays a bit quieter than a loud one.")]
-        public float MaxGainDb = 15f;
+        [SerializeField] internal float MaxGainDb = 15f;
         [Tooltip("Automatic gain never cuts more than this (dB).")]
-        public float MaxCutDb = 12f;
+        [SerializeField] internal float MaxCutDb = 12f;
         [Tooltip("Seconds for the gain to rise / to fall by most of the way.")]
-        public float GainRise = 1.2f, GainFall = 0.15f;
+        [SerializeField] internal float GainRise = 1.2f, GainFall = 0.15f;
 
         [Header("Network")]
         [Tooltip("Frames (20 ms each) the listener collects before a voice starts playing: the cushion against network jitter (it grows by itself on a jittery connection).")]
@@ -50,19 +50,19 @@ namespace Stealth.Configs
         [Tooltip("Silent further than this (m).")]
         public float MaxDistance = 120f;
         [Tooltip("How fast a voice gets quieter with distance: far away gain ≈ (MinDistance / distance) ^ this (1 = inverse distance, real life; lower = carries further).")]
-        public float Rolloff = 0.55f;
+        [SerializeField] internal float Rolloff = 0.55f;
         [Tooltip("Share of MaxDistance from which the voice eases out to silence (a smooth S, no edge).")]
-        public float FadeFrom = 0.45f;
+        [SerializeField] internal float FadeFrom = 0.45f;
         [Tooltip("Seconds a voice takes to follow a change of loudness or muffling (stepping behind a wall, a door closing): it glides, never jumps.")]
         public float Smoothing = 0.12f;
         [Tooltip("Low-pass cutoff (Hz) of a voice behind one wall: duller, but the words still understood (a closed door — a little more open, each further wall — half).")]
-        public float WallCutoff = 3000f;
+        [SerializeField] internal float WallCutoff = 3000f;
         [Tooltip("Share of volume left behind one wall (each further wall takes this share again).")]
-        public float WallVolume = 0.6f;
+        [SerializeField] internal float WallVolume = 0.6f;
         [Tooltip("The dullest a voice gets however many walls (Hz): it comes through as a murmur.")]
-        public float BlockedCutoff = 700f;
+        [SerializeField] internal float BlockedCutoff = 700f;
         [Tooltip("The least share of volume left however many walls.")]
-        public float BlockedVolume = 0.08f;
+        [SerializeField] internal float BlockedVolume = 0.08f;
         [Tooltip("How strongly rooms ring: 0 dry everywhere, 1 as designed, more = cathedral.")]
         public float Reverb = 1f;
         [Tooltip("Seconds between the acoustic checks of a voice (walls, rooms).")]
@@ -70,13 +70,14 @@ namespace Stealth.Configs
 
         [Header("Robots hear it")]
         [Tooltip("Noise radius (m) of a whisper (raw microphone level at WhisperDb, before gain).")]
-        public float WhisperRadius = 2f;
+        [SerializeField] internal float WhisperRadius = 2f;
         [Tooltip("Noise radius (m) of normal speech at SpeechDb.")]
-        public float SpeechRadius = 8f;
+        [SerializeField] internal float SpeechRadius = 8f;
         [Tooltip("Noise radius (m) of a shout at ShoutDb and above.")]
-        public float ShoutRadius = 20f;
+        [SerializeField] internal float ShoutRadius = 20f;
         [Tooltip("Raw microphone levels (dBFS) of a whisper, speech, a shout (after noise suppression, before gain).")]
-        public float WhisperDb = -42f, SpeechDb = -26f, ShoutDb = -10f;
+        public float WhisperDb = -42f;
+        [SerializeField] internal float SpeechDb = -26f, ShoutDb = -10f;
         [Tooltip("Seconds between the noises a talking player makes for the robots.")]
         public float NoiseEvery = 0.25f;
     }

@@ -10,18 +10,31 @@ namespace Stealth.Items
     /// </summary>
     public class WorldItem : MonoBehaviour
     {
-        public static readonly List<WorldItem> All = new();
+        // what it takes from the run (null with no game)
+        static bool InRun => Game.Run.Active;
+        static Stealth.Game.IRunView View => Game.Run.View;
+
+        static readonly List<WorldItem> s_All = new();
+        public static readonly Registry<WorldItem> All = new(s_All);
+
+        /// <summary>A thing of this shape lying in the world (the first found), or null.</summary>
+        public static WorldItem FirstOf(byte shape)
+        {
+            foreach (var x in s_All)
+                if (x != null && x.Shape == shape) return x;
+            return null;
+        }
 
         public ItemVisuals Visuals;
-        public MeshFilter MeshFilter;
-        public MeshRenderer Renderer;
+        [SerializeField] internal MeshFilter MeshFilter;
+        [SerializeField] internal MeshRenderer Renderer;
         public BoxCollider Collider;
         [Tooltip("Physics of real items (ItemCatalog.HasPhysics): dynamic on the server, kinematic elsewhere (NetworkTransform moves it).")]
         public Rigidbody Body;
         [Tooltip("The solid box a real item lies and tumbles on (the grab box above is a larger trigger).")]
-        public BoxCollider Solid;
+        [SerializeField] internal BoxCollider Solid;
         [Tooltip("The lure speaker's music (plays while it is on).")]
-        public AudioSource Music;
+        [SerializeField] internal AudioSource Music;
 
         /// <summary>A lure speaker plays from / until these server times (set by the server, replicated).</summary>
         public double PlayFrom { get; private set; }
@@ -63,8 +76,8 @@ namespace Stealth.Items
         /// <summary>Hidden locally while a pickup request is on its way (see <see cref="HideWhileTaking"/>).</summary>
         public bool Taking => m_HiddenUntil >= 0f;
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         public void SetLook(byte shape, byte color)
         {
@@ -234,7 +247,7 @@ namespace Stealth.Items
             }
             Renderer.forceRenderingOff = m_Special != null;
             if (Shape == ItemCatalog.Blueprint && m_Special != null && m_Special.TryGetComponent(out BlueprintSheet sheet))
-                sheet.Show(Color, Visuals.Icons, Game.GameManager.Instance != null && BenchRules.IsKnown(Game.GameManager.Instance.KnownRecipes, Color)); // a blueprint shows what it takes and a «?» for what it makes, as in the backpack (its colour byte is its recipe)
+                sheet.Show(Color, Visuals.Icons, InRun && BenchRules.IsKnown(View.KnownRecipes, Color)); // a blueprint shows what it takes and a «?» for what it makes, as in the backpack (its colour byte is its recipe)
             ApplyPhysics(hidden: Taking);
             Level.VisualStyles.Dress(gameObject); // the item's model in the current visual style
             NoShadows();
@@ -259,7 +272,7 @@ namespace Stealth.Items
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
             s_Parts.Clear();
         }
     }

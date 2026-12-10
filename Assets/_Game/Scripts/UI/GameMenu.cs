@@ -15,6 +15,10 @@ namespace Stealth.UI
     /// </summary>
     public class GameMenu : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static GameCamp CampSite => Run.CampSite;
+        static bool InRun => Run.Active;
+
         public static bool IsOpen { get => Game.UiFocus.PauseMenu; private set => Game.UiFocus.PauseMenu = value; }
         public static bool SettingsOpen { get; private set; }
         /// <summary>The settings page open in the settings menu (null: the menu of pages).</summary>
@@ -36,138 +40,138 @@ namespace Stealth.UI
         }
 
         [Header("Pages")]
-        public GameObject MainPage;
-        public GameObject PausePage;
-        public GameObject SettingsPage;
+        [SerializeField] internal GameObject MainPage;
+        [SerializeField] internal GameObject PausePage;
+        [SerializeField] internal GameObject SettingsPage;
 
         [Header("Main")]
-        public Text SteamStatus;
-        public Button HostSteam;
-        public Text LocalCaption;
-        public Button HostLocal;
-        public InputField Address;
-        public Button Join;
-        public Text NetStatus;
-        public Button MainSettings;
-        public Button Quit;
+        [SerializeField] internal Text SteamStatus;
+        [SerializeField] internal Button HostSteam;
+        [SerializeField] internal Text LocalCaption;
+        [SerializeField] internal Button HostLocal;
+        [SerializeField] internal InputField Address;
+        [SerializeField] internal Button Join;
+        [SerializeField] internal Text NetStatus;
+        [SerializeField] internal Button MainSettings;
+        [SerializeField] internal Button Quit;
 
         [Header("Character editor")]
         [Tooltip("Opens the character editor from the main menu")]
-        public Button MainLook;
-        public GameObject LookPage;
+        [SerializeField] internal Button MainLook;
+        [SerializeField] internal GameObject LookPage;
         [Tooltip("The stage's picture (its camera's render texture); dragging over it turns the person")]
-        public RawImage LookView;
-        public UiDrag LookDrag;
+        [SerializeField] internal RawImage LookView;
+        [SerializeField] internal UiDrag LookDrag;
         [Tooltip("One per HumanLookRules.EditorSliders, in its order")]
-        public Slider[] LookSliders = new Slider[0];
+        [SerializeField] internal Slider[] LookSliders = new Slider[0];
         [Tooltip("The previous / the next of the player's characters (HumanRoster)")]
-        public Button LookPrev;
-        public Button LookNext;
+        [SerializeField] internal Button LookPrev;
+        [SerializeField] internal Button LookNext;
         [Tooltip("Which of the characters is open: 2 / 3")]
-        public Text LookNumber;
+        [SerializeField] internal Text LookNumber;
         [Tooltip("The open character's name (empty: shown by its number)")]
-        public InputField LookName;
+        [SerializeField] internal InputField LookName;
         [Tooltip("A new character (a random person, like the dice); the open one stays saved")]
-        public Button LookNew;
+        [SerializeField] internal Button LookNew;
         [Tooltip("Deletes the open character (the last one stays)")]
-        public Button LookDelete;
+        [SerializeField] internal Button LookDelete;
         [Tooltip("One per HumanLookRules.WearSlots, in its order: cycles that slot's items (any with any: the class has no say)")]
-        public Button[] LookWear = new Button[0];
+        [SerializeField] internal Button[] LookWear = new Button[0];
         [Tooltip("Cycles the hairstyles (HumanLookRules.HairStyles)")]
-        public Button LookHair;
+        [SerializeField] internal Button LookHair;
         [Tooltip("Cycles the eye colours (HumanLookRules.EyeColours)")]
-        public Button LookEyes;
+        [SerializeField] internal Button LookEyes;
         [Tooltip("Cycles the brows (HumanLookRules.BrowStyles)")]
-        public Button LookBrow;
+        [SerializeField] internal Button LookBrow;
         [Tooltip("Cycles the hair colours (HumanLookRules.HairColours)")]
-        public Button LookTone;
+        [SerializeField] internal Button LookTone;
         [Tooltip("The camera on the face / on the whole person")]
-        public Button LookZoom;
-        public Button LookRandom;
-        public Button LookReset;
-        public Button LookDone;
+        [SerializeField] internal Button LookZoom;
+        [SerializeField] internal Button LookRandom;
+        [SerializeField] internal Button LookReset;
+        [SerializeField] internal Button LookDone;
         [Tooltip("The stage (prefab UI/LookStage): made while the editor is open, far from everything")]
-        public HumanLookStage LookStagePrefab;
-        public Vector3 LookStageAt = new(0f, -500f, 0f);
+        [SerializeField] internal HumanLookStage LookStagePrefab;
+        [SerializeField] internal Vector3 LookStageAt = new(0f, -500f, 0f);
 
         [Header("Friends in game (Steam)")]
-        public Text FriendsStatus;
-        public RectTransform FriendList;
-        public FriendLobbyRowView FriendRowPrefab;
-        public Button RefreshFriends;
+        [SerializeField] internal Text FriendsStatus;
+        [SerializeField] internal RectTransform FriendList;
+        [SerializeField] internal FriendLobbyRowView FriendRowPrefab;
+        [SerializeField] internal Button RefreshFriends;
         [Tooltip("Seconds between automatic refreshes while the main menu is open.")]
-        public float FriendsRefreshInterval = 5f;
+        [SerializeField] internal float FriendsRefreshInterval = 5f;
 
         [Header("Pause")]
-        public Text Role;
-        public Button Invite;
-        public Button Resume;
+        [SerializeField] internal Text Role;
+        [SerializeField] internal Button Invite;
+        [SerializeField] internal Button Resume;
         [Tooltip("\"I'm stuck\": moves the local player to the nearest free spot.")]
-        public Button Unstuck;
-        public Button PauseSettings;
-        public Button Leave;
+        [SerializeField] internal Button Unstuck;
+        [SerializeField] internal Button PauseSettings;
+        [SerializeField] internal Button Leave;
 
         [Header("Settings")]
         [Tooltip("The menu of the settings pages (a button per page, in SettingsRules.Tabs order, and Back).")]
-        public GameObject SettingsMenu;
-        public Button[] TabButtons = new Button[0];
-        public Button SettingsBack;
+        [SerializeField] internal GameObject SettingsMenu;
+        [SerializeField] internal Button[] TabButtons = new Button[0];
+        [SerializeField] internal Button SettingsBack;
         [Tooltip("One per page, in SettingsRules.Tabs order: the page, its Default, Apply and Back.")]
-        public GameObject[] TabPages = new GameObject[0];
-        public Button[] TabDefault = new Button[0];
-        public Button[] TabApply = new Button[0];
-        public Button[] TabBack = new Button[0];
+        [SerializeField] internal GameObject[] TabPages = new GameObject[0];
+        [SerializeField] internal Button[] TabDefault = new Button[0];
+        [SerializeField] internal Button[] TabApply = new Button[0];
+        [SerializeField] internal Button[] TabBack = new Button[0];
         [Tooltip("Every control, rebindable (the controls page).")]
-        public ControlsPanel KeysPanel;
-        public Text SensitivityLabel;
-        public Slider Sensitivity;
-        public Text FovLabel;
-        public Slider Fov;
-        public Toggle InvertY;
-        public Toggle HeadBob;
-        public Toggle CrouchToggle;
-        public Text VolumeLabel;
-        public Slider Volume;
-        public Text MusicLabel;
-        public Slider Music;
+        [SerializeField] internal ControlsPanel KeysPanel;
+        [SerializeField] internal Text SensitivityLabel;
+        [SerializeField] internal Slider Sensitivity;
+        [SerializeField] internal Text FovLabel;
+        [SerializeField] internal Slider Fov;
+        [SerializeField] internal Toggle InvertY;
+        [SerializeField] internal Toggle HeadBob;
+        [SerializeField] internal Toggle CrouchToggle;
+        [SerializeField] internal Text VolumeLabel;
+        [SerializeField] internal Slider Volume;
+        [SerializeField] internal Text MusicLabel;
+        [SerializeField] internal Slider Music;
         [Tooltip("Cycles the languages of the texts (Loc.All); its label names the current one.")]
-        public Button Language;
+        [SerializeField] internal Button Language;
         [Tooltip("The list of the ways edges are smoothed (SmoothingRules.Choices: those this machine can run); its header names the current one.")]
-        public ChoiceList Smoothing;
+        [SerializeField] internal ChoiceList Smoothing;
         [Tooltip("The header of Smoothing (\"Anti-aliasing: TAA\"): set here, not by the dropdown, which would show the bare name.")]
-        public Text SmoothingLabel;
+        [SerializeField] internal Text SmoothingLabel;
         [Tooltip("How big the textures are read: full, half or a quarter (GameSettings.TextureSize); its header names the current one.")]
-        public ChoiceList TextureSize;
-        public Text TextureSizeLabel;
+        [SerializeField] internal ChoiceList TextureSize;
+        [SerializeField] internal Text TextureSizeLabel;
         [Tooltip("How many room lamps have shadows at once: low, medium, high, unlimited (GameSettings.LightBudget).")]
-        public ChoiceList LightBudget;
-        public Text LightBudgetLabel;
+        [SerializeField] internal ChoiceList LightBudget;
+        [SerializeField] internal Text LightBudgetLabel;
         [Tooltip("Under an unlimited light budget only (greyed out otherwise): only the lamps of rooms in view are lit (GameSettings.SeenRoomsOnly).")]
-        public Toggle SeenRoomsOnly;
+        [SerializeField] internal Toggle SeenRoomsOnly;
         [Tooltip("How far from the camera lamps are lit at all (GameSettings.LightReach).")]
-        public ChoiceList LightReach;
-        public Text LightReachLabel;
-        public Toggle VSync;
+        [SerializeField] internal ChoiceList LightReach;
+        [SerializeField] internal Text LightReachLabel;
+        [SerializeField] internal Toggle VSync;
         [Tooltip("The room lamps' shadows of walls and furniture drawn once and kept (GameSettings.ShadowCache; from the next house).")]
-        public Toggle ShadowCache;
+        [SerializeField] internal Toggle ShadowCache;
         [Tooltip("The frame rate and the frame's time on screen (GameHUD.FpsLabel)")]
-        public Toggle ShowFps;
+        [SerializeField] internal Toggle ShowFps;
         [Tooltip("Start the camp of survivors from nothing (the host's progress: shown only to the host and in the main menu); asks once before (on the gameplay page).")]
-        public Button CampReset;
+        [SerializeField] internal Button CampReset;
 
         [Header("Voice chat")]
         [Tooltip("Cycles voice activation / push-to-talk / off.")]
-        public Button VoiceMode;
+        [SerializeField] internal Button VoiceMode;
         [Tooltip("Cycles the microphones (Microphone.devices); its label names the current one.")]
-        public Button VoiceDevice;
-        public Text MicSensitivityLabel;
-        public Slider MicSensitivity;
-        public Text MicLevelLabel;
+        [SerializeField] internal Button VoiceDevice;
+        [SerializeField] internal Text MicSensitivityLabel;
+        [SerializeField] internal Slider MicSensitivity;
+        [SerializeField] internal Text MicLevelLabel;
         [Tooltip("Live level of the microphone (not interactive); its fill turns green above the voice activation threshold.")]
-        public Slider MicLevel;
-        public Toggle NoiseSuppression;
-        public Text VoiceVolumeLabel;
-        public Slider VoiceVolume;
+        [SerializeField] internal Slider MicLevel;
+        [SerializeField] internal Toggle NoiseSuppression;
+        [SerializeField] internal Text VoiceVolumeLabel;
+        [SerializeField] internal Slider VoiceVolume;
 
         UiPool<FriendLobbyRowView> m_FriendRows;
         HumanLookStage m_Stage;
@@ -737,10 +741,9 @@ namespace Stealth.UI
         /// </summary>
         static void ResetCamp()
         {
-            var gm = GameManager.Instance;
             if (Session.IsRunning)
             {
-                if (Session.IsServer && gm != null) gm.CampSite.ResetCampServer();
+                if (Session.IsServer && InRun) CampSite.ResetCampServer();
                 return;
             }
             MetaSave.Save(MetaSave.DefaultPath, new MetaProgress());

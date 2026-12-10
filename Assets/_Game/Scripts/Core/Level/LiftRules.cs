@@ -8,8 +8,9 @@ namespace Stealth.Level
     /// </summary>
     public struct LiftState
     {
-        public int From, To;
-        public double Start;
+        public int From { get; init; }
+        public int To { get; init; }
+        public double Start { get; init; }
 
         public static LiftState ParkedAt(int floor) => new() { From = floor, To = floor, Start = double.NegativeInfinity };
     }

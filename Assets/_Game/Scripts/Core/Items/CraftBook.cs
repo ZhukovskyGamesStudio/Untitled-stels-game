@@ -10,15 +10,15 @@ namespace Stealth.Items
     public class CraftingSettings
     {
         [Tooltip("The things a recipe draws its random ingredients from (shape ids of ItemCatalog): common loot of the houses.")]
-        public string[] Pool =
+        [SerializeField] internal string[] Pool =
         {
             "book", "cans", "battery", "tomatoes", "magazine", "pills", "toothpaste", "tape", "matches", "toiletpaper",
             "applecore", "soap", "gloves", "plush", "socks", "ssd", "gamepad", "gamekeyboard", "bandage",
         };
         [Tooltip("A recipe with a base thing (the screwdriver for the upgraded one…): how many random ingredients join it (min, max).")]
-        public Vector2Int ExtraWithBase = new(1, 3);
+        [SerializeField] internal Vector2Int ExtraWithBase = new(1, 3);
         [Tooltip("A recipe without a base thing (gas mask, hammer, robot sensor): how many random ingredients (min, max).")]
-        public Vector2Int IngredientsAlone = new(2, 4);
+        [SerializeField] internal Vector2Int IngredientsAlone = new(2, 4);
         [Tooltip("Chance that a failed combine breaks one of the things on the bench (it is gone).")]
         [Range(0f, 1f)] public float BreakChance = 0.5f;
         [Tooltip("Blueprints lying in every house.")]
@@ -40,8 +40,8 @@ namespace Stealth.Items
         /// <summary>One recipe: what it makes and what goes in (sorted shapes, a thing can appear once).</summary>
         public sealed class Recipe
         {
-            public byte Result;
-            public byte[] Ingredients;
+            public byte Result { get; init; }
+            public byte[] Ingredients { get; init; }
         }
 
         /// <summary>What the workbench makes (its recipes in this order: a blueprint's colour byte is the index).</summary>

@@ -12,7 +12,10 @@ namespace Stealth.Level
     /// </summary>
     public struct WallProjection
     {
-        public Vector3 Right, Normal, Across;
-        public float Tile, FloorY;
+        public Vector3 Right { get; init; }
+        public Vector3 Normal { get; init; }
+        public Vector3 Across { get; init; }
+        public float Tile { get; init; }
+        public float FloorY { get; init; }
     }
 }

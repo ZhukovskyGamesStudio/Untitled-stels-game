@@ -12,11 +12,11 @@ namespace Stealth.Configs
     [CreateAssetMenu(menuName = "Stealth/Config/Level", fileName = "Level")]
     public class LevelConfig : ScriptableObject
     {
-        public BuildingSettings Building = new();
-        public SecuritySettings Security = new();
-        public LootSettings Loot = new();
-        public FeatureSettings Features = new();
-        public DoorSettings Doors = new();
-        public YardSettings Yard = new();
+        [SerializeField] internal BuildingSettings Building = new();
+        [SerializeField] internal SecuritySettings Security = new();
+        [SerializeField] internal LootSettings Loot = new();
+        [SerializeField] internal FeatureSettings Features = new();
+        [SerializeField] internal DoorSettings Doors = new();
+        [SerializeField] internal YardSettings Yard = new();
     }
 }

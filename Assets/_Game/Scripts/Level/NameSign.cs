@@ -13,7 +13,7 @@ namespace Stealth.Level
     public class NameSign : Interactable
     {
         [Tooltip("The name written on the sign.")]
-        public Text Label;
+        [SerializeField] internal Text Label;
 
         /// <summary>The name it shows and copies.</summary>
         public string Name { get; private set; } = "";

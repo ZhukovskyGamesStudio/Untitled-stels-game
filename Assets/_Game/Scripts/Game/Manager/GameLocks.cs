@@ -25,8 +25,8 @@ namespace Stealth.Game
         internal void UnlockDoorServer(PlayerController player, int door)
         {
             if (m_Game.Phase != RunPhase.Playing || player == null || player.Downed) return;
-            var d = AutoDoor.All.FirstOrDefault(a => a.Index == door && a.HasLock && !a.NeedsKey); // a key door needs its key
-            if (d == null) return;
+            var d = AutoDoor.ByIndex(door);
+            if (d == null || !d.HasLock || d.NeedsKey) return; // a key door needs its key
             var at = player.transform.position;
             bool byHand = ServerReach.Within(at, d.transform.position, AutoDoor.HackReach);
             if (d.Storage)
@@ -44,8 +44,8 @@ namespace Stealth.Game
         public void EscapeStorageServer(PlayerController player, int door)
         {
             if (m_Game.Phase != RunPhase.Playing || player == null || player.Downed) return;
-            var d = AutoDoor.All.FirstOrDefault(a => a.Index == door && a.Storage);
-            if (d == null || !AutoDoor.IsInside(d.transform.position, d.Inward, player.transform.position)) return;
+            var d = AutoDoor.ByIndex(door);
+            if (d == null || !d.Storage || !AutoDoor.IsInside(d.transform.position, d.Inward, player.transform.position)) return;
             m_EscapeSeen = Time.time;
             if (m_Game.OpenedKeys.Add(OpenKeys.Escape(door))) m_Game.OpenedVersion++;
         }
@@ -83,7 +83,7 @@ namespace Stealth.Game
         internal void ToggleStorageServer(PlayerController player, int prop, int part)
         {
             if (m_Game.Phase != RunPhase.Playing || player == null || player.Downed) return;
-            var storage = Items.Storage.All.FirstOrDefault(s => s.Index == prop);
+            var storage = Items.Storage.ByIndex(prop);
             if (storage == null || part < 0 || part >= storage.PartCount || storage.Locked) return;
             if (Vector3.Distance(storage.transform.position, player.transform.position) > StorageReach) return;
             int key = OpenKeys.Storage(prop, part);
@@ -130,7 +130,7 @@ namespace Stealth.Game
         internal void OpenSafeServer(PlayerController player, int safe)
         {
             if (m_Game.Phase != RunPhase.Playing || player == null || player.Downed || m_Game.IsOpened(OpenKeys.Safe(safe))) return;
-            var box = Items.SafeBox.All.FirstOrDefault(s => s.Index == safe);
+            var box = Items.SafeBox.ByIndex(safe);
             if (box == null || box.HasCode || !ServerReach.Within(player.transform.position, box.transform.position, Items.SafeBox.Reach)) return; // (a code safe: only its code)
             if (!Perception.ReachClear(player.Hands, box.transform.position + Vector3.up * 0.5f, box.transform)) return; // not through a wall
             UnlockSafeServer(player, box);

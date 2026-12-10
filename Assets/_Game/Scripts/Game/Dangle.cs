@@ -12,7 +12,7 @@ namespace Stealth.Game
         [Tooltip("From the clip point to the charm's centre, metres (the builder measures it).")]
         public float Length = 0.1f;
         [Tooltip("Straight down in the parent's space in the model's rest pose (the builder sets it).")]
-        public Vector3 RestDown = Vector3.down;
+        [SerializeField] internal Vector3 RestDown = Vector3.down;
 
         Quaternion m_RestLocal;
         Vector3 m_RestDownLocal, m_Tip, m_Previous;

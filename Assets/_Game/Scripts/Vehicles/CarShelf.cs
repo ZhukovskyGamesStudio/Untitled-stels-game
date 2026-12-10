@@ -16,14 +16,18 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarShelf : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameUpgradeBench UpgradeBench => Run.UpgradeBench;
+
         [Tooltip("Which shelf: 0 the low one on the right wall (trunk level 1), 1 the rack over it (2), 2 and 3 the same pair on the left wall (3).")]
-        public int Number;
+        [SerializeField] internal int Number;
         [Tooltip("The grid's corner on the board's top: +X along the board, rows along −Z, +Y up (CarShelves.Place).")]
         public Transform Board;
         [Tooltip("The grid drawn on the board's top (shown with the inventory open at the car).")]
         public BedBoard Surface;
         [Tooltip("The board's pieces (each a MeshFilter with a MeshRenderer under Board, hidden until a thing lies there): one per cell of the grid at most.")]
-        public MeshFilter[] Pieces;
+        [SerializeField] internal MeshFilter[] Pieces;
         public ItemVisuals Visuals;
 
         /// <summary>How far from the board's middle a player reaches it (the server checks the same: <see cref="GameManager.AtShelf"/>).</summary>
@@ -36,8 +40,7 @@ namespace Stealth.Vehicles
 
         void Update()
         {
-            var gm = GameManager.Instance;
-            var shelf = gm != null ? gm.UpgradeBench.Shelf(Number) : null;
+            var shelf = InRun ? UpgradeBench.Shelf(Number) : null;
             if (shelf == null || Board == null || Pieces == null || Visuals == null || shelf.Version == m_Version) return;
             m_Version = shelf.Version;
             Show(shelf.Items);

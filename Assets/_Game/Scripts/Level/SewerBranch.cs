@@ -9,11 +9,11 @@ namespace Stealth.Level
     /// </summary>
     public class SewerBranch : MonoBehaviour
     {
-        public GameObject Bars;
-        public GameObject WhenOpen;
+        [SerializeField] internal GameObject Bars;
+        [SerializeField] internal GameObject WhenOpen;
         [Tooltip("Bricks in the mouth, shown with the bars when the tunnel leads nowhere this time.")]
-        public GameObject Plug;
+        [SerializeField] internal GameObject Plug;
         [Tooltip("The lamps by the mouth on the hall's side (under WhenOpen): they keep their light, the ones inside are dimmed.")]
-        public Light[] MouthLights;
+        [SerializeField] internal Light[] MouthLights;
     }
 }

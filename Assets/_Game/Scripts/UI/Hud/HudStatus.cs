@@ -17,6 +17,9 @@ namespace Stealth.UI
     /// </summary>
     public sealed class HudStatus
     {
+        // what it takes from the run (null with no game)
+        static GameHacks Hacks => Run.Hacks;
+
         readonly GameHUD m_Hud;
 
         internal HudStatus(GameHUD hud)
@@ -25,7 +28,7 @@ namespace Stealth.UI
         }
 
         /// <summary>Tired arms: this player swung a hammer in this house.</summary>
-        public void ShowTiredArms(GameManager gm, PlayerController me)
+        public void ShowTiredArms(IRunView gm, PlayerController me)
         {
             if (m_Hud.TiredArms != null) Ui.Show(m_Hud.TiredArms, me.TiredArms && !me.Downed && gm.Phase == RunPhase.Playing);
         }
@@ -97,7 +100,7 @@ namespace Stealth.UI
         readonly List<int> m_HackedKinds = new();
 
         /// <summary>The team's hack slots: free ones (blue bolts) on the left, then what is switched off, oldest first, grey (HackSlotRules).</summary>
-        public void ShowHackSlots(GameManager gm, PlayerController me)
+        public void ShowHackSlots(IRunView gm, PlayerController me)
         {
             if (m_Hud.HackSlots == null) return;
             bool house = HackSlotRules.Shown(gm != null && gm.Phase == RunPhase.Playing, me != null && me.HoldsKeyboard); // only with the keyboard in the hand
@@ -106,7 +109,7 @@ namespace Stealth.UI
             if (house)
                 for (int i = 0; i < 8; i++)
                 {
-                    int k = gm.Hacks.HackedKind(i);
+                    int k = Hacks.HackedKind(i);
                     if (k < 0) break;
                     m_HackedKinds.Add(k);
                 }

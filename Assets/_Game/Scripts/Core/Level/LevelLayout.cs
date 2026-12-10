@@ -133,15 +133,15 @@ namespace Stealth.Level
     public struct StorageDrop
     {
         public Vector3 Spot;
-        public Vector3 Facing;
-        public bool Shelf;
+        public Vector3 Facing { get; init; }
+        public bool Shelf { get; init; }
     }
 
     public struct PropPlacement
     {
         public PropKind Kind;
         public Vector3 Position;
-        public float RotationY;
+        public float RotationY { get; init; }
         /// <summary>Uniform scale of the model (0 = 1): a point of interest shrinks to the table it stands in for.</summary>
         public float Scale;
     }
@@ -175,58 +175,64 @@ namespace Stealth.Level
     public struct Stair
     {
         public int Floor;
-        public Vector2 Origin;
-        public Vector2Int Corner;
+        public Vector2 Origin { get; init; }
+        public Vector2Int Corner { get; init; }
         /// <summary>The flights run along the other wall of the corner (the mirror image of the usual staircase).</summary>
-        public bool Flip;
+        public bool Flip { get; init; }
         /// <summary>
         /// One of a stairwell's flights stacked floor over floor (the apartment block): thin flights over a half landing, the
         /// slab above cut only over them (<see cref="StairHoles.HoleOf"/>), its floor landing where the next one starts.
         /// </summary>
-        public bool Stacked;
+        public bool Stacked { get; init; }
         /// <summary>The room it starts in and the room it arrives in (plan ids).</summary>
-        public int Room, RoomAbove;
+        public int Room { get; init; }
+        public int RoomAbove { get; init; }
     }
 
     /// <summary>An opening in a wall: a doorway, a vent, a slot, an open passage.</summary>
     public struct Doorway
     {
-        public EdgeType Kind;
+        public EdgeType Kind { get; init; }
         /// <summary>Bottom centre on the wall's centre line; the rotation's local X runs along the wall, Z across it.</summary>
         public Vector3 Position;
         public Quaternion Rotation;
         public float Width;
-        public int Floor, RoomA, RoomB, Wall;
-        public bool Exterior;
+        public int Floor { get; init; }
+        public int RoomA { get; init; }
+        public int RoomB { get; init; }
+        public int Wall { get; init; }
+        public bool Exterior { get; init; }
         /// <summary>A vent under the ceiling, climbed to by the crates under it (<see cref="PlanOpening.High"/>).</summary>
-        public bool High;
+        public bool High { get; init; }
     }
 
     /// <summary>Pure data describing a generated building. Identical on every peer for the same seed.</summary>
     public class LevelLayout
     {
-        public int Seed, LevelIndex, Floors;
+        public int Seed { get; init; }
+        public int LevelIndex { get; init; }
+        public int Floors { get; init; }
         /// <summary>Team size the house was generated for (a bigger team gets a bigger house).</summary>
-        public int Players = 1;
+        public int Players { get; init; } = 1;
         /// <summary>The floor plan: rooms of any size and shape, walls, openings, atriums.</summary>
-        public HousePlan Plan;
+        public HousePlan Plan { get; init; }
         /// <summary>What the mass of the building is (bar, L, T, U, courtyard, H): for logs and the route panel.</summary>
         public string Mass = "";
         /// <summary>How the house is laid out, by name (PlanGenerator.Output.Scheme): each kind of house has its own.</summary>
-        public string Scheme = "";
+        public string Scheme { get; init; } = "";
         /// <summary>Which variant of the plan was taken (0 = the first; more when earlier ones failed the walk check).</summary>
-        public int PlanAttempt;
+        public int PlanAttempt { get; init; }
         /// <summary>What kind of building this is (an office of some character, the hospital, the repair shop, the flats): its name, its feature.</summary>
-        public HouseKind Kind;
+        public HouseKind Kind { get; init; }
         /// <summary>The location's own plan laid the house out (<see cref="HouseKinds.OwnPlan"/>; not under the rooms test's every-type plan).</summary>
-        public bool OwnPlan;
+        public bool OwnPlan { get; init; }
         /// <summary>
         /// The kind the house is built and dressed as: its <see cref="Kind"/>, or an office where a location's own plan was
         /// not used (the rooms test) — the one source the plan-shaped rules ask (looks, doors, furniture by kind).
         /// </summary>
         public HouseKind PlanKind => OwnPlan || !HouseKinds.OwnPlan(Kind) ? Kind : HouseKind.Office;
         /// <summary>The lobby (plan room id): the hatch is in it.</summary>
-        public int LobbyRoom;
+        public int LobbyRoom { get; init; }
         public readonly List<Stair> Stairs = new();
         /// <summary>Every opening of the plan as a pose (doors between rooms, exterior doors, vents, slots, open passages).</summary>
         public readonly List<Doorway> Doorways = new();
@@ -237,9 +243,10 @@ namespace Stealth.Level
         /// stash is kept down there (<see cref="EntryHatch"/>; no hatch: the whole basement is the way back for the leave
         /// rule). <see cref="HatchPosition"/> is the shaft's mouth in the lobby (the generator keeps things away from it).
         /// </summary>
-        public Vector3 BasementOrigin, EntryHatch;
+        public Vector3 EntryHatch;
+        internal Vector3 BasementOrigin;
         /// <summary>The basement's turn (a multiple of 90°: its tunnel runs under the house) and the side of the shaft a climber steps off to (flat, unit).</summary>
-        public float BasementYaw;
+        internal float BasementYaw;
         public Vector3 ShaftExit = Vector3.forward;
         /// <summary>The basement's frame (<see cref="Basement"/>).</summary>
         public BasementFrame Cellar => new(BasementOrigin, BasementYaw);
@@ -304,13 +311,15 @@ namespace Stealth.Level
         /// its door (in <see cref="AutoDoors"/>; locked for players, robots pass), the door terminal (in <see cref="Props"/>,
         /// -1: the door is open from the start).
         /// </summary>
-        public int StorageRoom = -1, StorageDoorway = -1, StorageDoor = -1, StorageTerminal = -1;
+        public int StorageRoom = -1, StorageDoor = -1;
+        internal int StorageDoorway = -1, StorageTerminal = -1;
         /// <summary>The auto repair shop's paint booth doorway (index in <see cref="Doorways"/>, widened for a car) and its big sliding door (in <see cref="AutoDoors"/>).</summary>
-        public int BoothDoorway = -1, BoothDoor = -1;
+        public int BoothDoorway = -1;
+        internal int BoothDoor = -1;
         /// <summary>Where the workers leave loot in the storage room: shelves and the pile.</summary>
         public readonly List<StorageDrop> StorageDrops = new();
         /// <summary>What each room type allows (<see cref="BuildingSettings.RoomTypeRules"/>): loot sizes and bonuses read it.</summary>
-        public RoomRule[] RoomRules;
+        internal RoomRule[] RoomRules;
         /// <summary>The hidden room (plan id; its entrances are <see cref="EdgeType.Illusion"/>), -1 if none.</summary>
         public int HiddenRoom = -1;
         /// <summary>
@@ -345,7 +354,7 @@ namespace Stealth.Level
             return false;
         }
         /// <summary>Steps from the lobby per room id over the building's own ways (<see cref="RoomDepth"/>; −1 not reached).</summary>
-        public int[] RoomSteps;
+        internal int[] RoomSteps;
         int m_DeepestSteps = -1;
 
         /// <summary>How deep a room lies: 0 the lobby … 1 the deepest room (<see cref="RoomDepth.Share"/>).</summary>
@@ -417,7 +426,7 @@ namespace Stealth.Level
         /// <summary>Each overload terminal (its prop in <see cref="Terminals"/>) → the charging room whose docks it burns.</summary>
         public readonly Dictionary<int, int> OverloadRooms = new();
         /// <summary>Where the servants keep knocked-out players (<see cref="Prison"/>): its room (−1 none) and the spots on its floor.</summary>
-        public int PrisonRoom = -1;
+        internal int PrisonRoom = -1;
         public readonly List<Vector3> PrisonSpots = new();
         /// <summary>Rooms guarded by traps (<see cref="Wards"/>), new enemy mode.</summary>
         public readonly List<int> WardedRooms = new();
@@ -433,12 +442,12 @@ namespace Stealth.Level
         public readonly List<PropPlacement> Props = new();
         public Bounds BuildingBounds;
         /// <summary>Most windows on the facade (<see cref="LevelGeometry.WindowSpots"/>), −1 = wherever one fits.</summary>
-        public int WindowLimit = -1;
+        internal int WindowLimit = -1;
         /// <summary>Dark rooms have dim lamps (<see cref="DimShare"/> of the usual brightness) instead of none.</summary>
         public bool DarkRoomsDim;
         public float DimShare = 0.3f;
         /// <summary>The settings of the soft warm light; whether this house has it — <see cref="RoomLighting.MoodOf"/>.</summary>
-        public LightMood Mood = new();
+        internal LightMood Mood = new();
 
         /// <summary>Size of the building's bounding box, metres (x, z).</summary>
         public float SizeX => Plan != null ? Plan.SizeX : 0f;

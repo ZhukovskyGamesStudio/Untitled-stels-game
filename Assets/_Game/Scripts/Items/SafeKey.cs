@@ -12,11 +12,11 @@ namespace Stealth.Items
     public class SafeKey : Interactable
     {
         [Tooltip("The key's id: 0 … 9 a symbol (CodeLock.Glyph), 10 enter.")]
-        public int Key;
+        [SerializeField] internal int Key;
         [Tooltip("The lamp ring round the key: it flashes when the key is pressed.")]
-        public Renderer Lamp;
+        [SerializeField] internal Renderer Lamp;
         [Tooltip("The safe it is on: its own body does not stand between the hands and the key.")]
-        public SafeBox Safe;
+        [SerializeField] internal SafeBox Safe;
 
         public override UseKind Kind => UseKind.SafeKey;
         public override Vector3 Point => transform.position + transform.forward * 0.014f;

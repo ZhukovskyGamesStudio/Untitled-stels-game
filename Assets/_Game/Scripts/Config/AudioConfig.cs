@@ -7,7 +7,7 @@ namespace Stealth.Configs
     [CreateAssetMenu(menuName = "Stealth/Config/Audio", fileName = "Audio")]
     public class AudioConfig : ScriptableObject
     {
-        public AudioMix Mix = new();
+        [SerializeField] internal AudioMix Mix = new();
         public VoiceSettings Voice = new();
     }
 }

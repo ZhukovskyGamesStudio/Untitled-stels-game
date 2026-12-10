@@ -13,10 +13,10 @@ namespace Stealth.Audio
     /// </summary>
     public class GuardSounds : MonoBehaviour
     {
-        public AudioSource Source;
-        public AudioClip Charging, Patrolling, Chasing;
+        [SerializeField] internal AudioSource Source;
+        [SerializeField] internal AudioClip Charging, Patrolling, Chasing;
         [Tooltip("Loudness of each, over the loops' volume.")]
-        public float ChargingGain = 0.7f, PatrollingGain = 0.9f, ChasingGain = 1.4f;
+        [SerializeField] internal float ChargingGain = 0.7f, PatrollingGain = 0.9f, ChasingGain = 1.4f;
 
         RobotController m_Robot;
         AudioClip m_Want;

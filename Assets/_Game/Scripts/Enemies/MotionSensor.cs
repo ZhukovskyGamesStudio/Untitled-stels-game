@@ -12,7 +12,7 @@ namespace Stealth.Enemies
     public class MotionSensor : SecurityDevice
     {
         [Tooltip("Tuning (MotionSensorProfile) — a separate asset next to the prefab.")]
-        public MotionSensorProfile Profile;
+        [SerializeField] internal MotionSensorProfile Profile;
         protected override DeviceProfile Device => Profile;
 
         protected override Color IdleColor => SecurityPalette.Motion; // purple: not a camera (they look alike on the wall)

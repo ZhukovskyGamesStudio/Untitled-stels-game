@@ -19,8 +19,10 @@ namespace Stealth.Game
         /// <summary>How a strap hugs a thing: its middle (in the thing's piece space), half its span, its top, its sides' low end.</summary>
         public struct Strap
         {
-            public Vector3 Middle;
-            public float HalfWidth, Top, Low;
+            public Vector3 Middle { get; init; }
+            public float HalfWidth { get; init; }
+            public float Top { get; init; }
+            public float Low { get; init; }
         }
 
         /// <summary>

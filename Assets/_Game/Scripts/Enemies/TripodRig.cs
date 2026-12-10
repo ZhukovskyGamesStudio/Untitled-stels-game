@@ -11,15 +11,15 @@ namespace Stealth.Enemies
     /// </summary>
     public class TripodRig : MonoBehaviour
     {
-        public RobotController Robot;
+        [SerializeField] internal RobotController Robot;
         [Tooltip("The head: the hub the legs hinge on with everything that stands on it (a pivot at TripodGait.Crown).")]
-        public Transform Head;
+        [SerializeField] internal Transform Head;
         [Tooltip("The three legs: a pivot at each hinge, the leg hanging along its −Y, its +Z out from the head.")]
-        public Transform[] Legs = new Transform[3];
+        [SerializeField] internal Transform[] Legs = new Transform[3];
         [Tooltip("The microphone's holder: turns about the stand's axis (a pivot at TripodGait.BoomJoint, under the head).")]
-        public Transform Holder;
+        [SerializeField] internal Transform Holder;
         [Tooltip("The boom with the microphone and the pop filter: pitches at the holder (a pivot under it).")]
-        public Transform Boom;
+        [SerializeField] internal Transform Boom;
 
         readonly Vector3[] m_Feet = new Vector3[3];   // where each leg stands (world)
         readonly Vector3[] m_Want = new Vector3[3];

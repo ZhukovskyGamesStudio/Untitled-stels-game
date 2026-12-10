@@ -15,58 +15,58 @@ namespace Stealth.Configs
     {
         public HouseKind Kind;
         [Tooltip("The shell, the rooms and the decay only in styles with these models (empty: in every style): a look made of scanned surfaces has no place in a drawn style")]
-        public ModelFamily[] ShellIn = new ModelFamily[0];
+        [SerializeField] internal ModelFamily[] ShellIn = new ModelFamily[0];
 
         [Header("Trims and services")]
         [Tooltip("The house has its own trims and services (below); off: the style's")]
-        public bool OwnTrim;
-        public DoorTrim Doors = DoorTrim.Casing;
-        public bool Baseboard = true, Crown;
-        [Tooltip("Height of the wall panels, metres (0 = none)")] public float WainscotHeight;
-        [Tooltip("Height of a chair rail, metres (0 = none)")] public float RailHeight;
-        [Tooltip("Pipes along the walls under the ceiling")] public bool Pipes;
-        public CeilingKind Ceiling;
-        [Tooltip("Glowing slits in the walls every this many metres (0 = none)")] public float StripSpacing;
-        [Tooltip("The staircases (Auto: the style's)")] public StairChoice Stairs;
+        [SerializeField] internal bool OwnTrim;
+        [SerializeField] internal DoorTrim Doors = DoorTrim.Casing;
+        [SerializeField] internal bool Baseboard = true, Crown;
+        [Tooltip("Height of the wall panels, metres (0 = none)")] [SerializeField] internal float WainscotHeight;
+        [Tooltip("Height of a chair rail, metres (0 = none)")] [SerializeField] internal float RailHeight;
+        [Tooltip("Pipes along the walls under the ceiling")] [SerializeField] internal bool Pipes;
+        [SerializeField] internal CeilingKind Ceiling;
+        [Tooltip("Glowing slits in the walls every this many metres (0 = none)")] [SerializeField] internal float StripSpacing;
+        [Tooltip("The staircases (Auto: the style's)")] [SerializeField] internal StairChoice Stairs;
 
         [Header("Finishes (empty = the style's)")]
-        public Material Floor;
-        [Tooltip("Metres covered by one repeat of the texture")] public float FloorTile = 2f;
-        public Material Wall;
-        public float WallTile = 2f;
-        [Tooltip("Under the ceilings")] public Material CeilingFinish;
-        public float CeilingTile = 1.2f;
-        [Tooltip("Skirting, cornices, rails, door casings")] public Material Trim;
-        public Material Panel, Column, Beam, Pipe;
+        [SerializeField] internal Material Floor;
+        [Tooltip("Metres covered by one repeat of the texture")] [SerializeField] internal float FloorTile = 2f;
+        [SerializeField] internal Material Wall;
+        [SerializeField] internal float WallTile = 2f;
+        [Tooltip("Under the ceilings")] [SerializeField] internal Material CeilingFinish;
+        [SerializeField] internal float CeilingTile = 1.2f;
+        [Tooltip("Skirting, cornices, rails, door casings")] [SerializeField] internal Material Trim;
+        [SerializeField] internal Material Panel, Column, Beam, Pipe;
 
         [Header("Rooms of their own")]
         [Tooltip("Rooms not listed below keep what the style gives them; off: they take the finishes above")]
-        public bool KeepStyleRooms = true;
-        public RoomLook[] RoomLooks = new RoomLook[0];
-        public RoomFloor[] RoomFloors = new RoomFloor[0];
+        [SerializeField] internal bool KeepStyleRooms = true;
+        [SerializeField] internal RoomLook[] RoomLooks = new RoomLook[0];
+        [SerializeField] internal RoomFloor[] RoomFloors = new RoomFloor[0];
 
         [Header("Decay (decals scattered over the house from its seed)")]
-        public Material[] FloorDecay = new Material[0];
-        public Material[] WallDecay = new Material[0];
-        [Tooltip("Floor decals per square metre (walls: per metre of wall × 0.6); 0 = none")] public float DecayDensity;
-        public Material[] Posters = new Material[0];
-        [Range(0, 1), Tooltip("Chance of a poster on 4 m of wall")] public float PosterChance;
+        [SerializeField] internal Material[] FloorDecay = new Material[0];
+        [SerializeField] internal Material[] WallDecay = new Material[0];
+        [Tooltip("Floor decals per square metre (walls: per metre of wall × 0.6); 0 = none")] [SerializeField] internal float DecayDensity;
+        [SerializeField] internal Material[] Posters = new Material[0];
+        [Range(0, 1), Tooltip("Chance of a poster on 4 m of wall")] [SerializeField] internal float PosterChance;
 
         [Header("Furniture")]
         [Tooltip("The models and materials the house is furnished with (None: the style's)")]
-        public ModelFamily Furniture = ModelFamily.None;
+        [SerializeField] internal ModelFamily Furniture = ModelFamily.None;
         [Tooltip("…in styles with these models")]
-        public ModelFamily[] FurnitureIn = { ModelFamily.Realistic };
+        [SerializeField] internal ModelFamily[] FurnitureIn = { ModelFamily.Realistic };
         [Tooltip("What its furniture and fittings are made of (Data/Styles/Surfaces; none: the models' own materials)")]
-        public SurfaceSet Surfaces;
+        [SerializeField] internal SurfaceSet Surfaces;
         [Tooltip("…in styles with these models")]
-        public ModelFamily[] SurfacesIn = { ModelFamily.Realistic };
+        [SerializeField] internal ModelFamily[] SurfacesIn = { ModelFamily.Realistic };
         [Tooltip("Materials of the house's furniture and fittings changed one for another (after the models' own materials)")]
-        public MaterialSwap[] Materials = new MaterialSwap[0];
+        [SerializeField] internal MaterialSwap[] Materials = new MaterialSwap[0];
 
         [Header("Light and colour (over the style's)")]
-        public HouseGrade Grade = new();
-        public HouseAir Air = new();
+        [SerializeField] internal HouseGrade Grade = new();
+        [SerializeField] internal HouseAir Air = new();
 
         /// <summary>The shell is dressed in a style with these models.</summary>
         public bool ShellAppliesIn(ModelFamily family) => ShellIn == null || ShellIn.Length == 0 || Array.IndexOf(ShellIn, family) >= 0;

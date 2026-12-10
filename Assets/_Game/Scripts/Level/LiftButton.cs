@@ -11,11 +11,11 @@ namespace Stealth.Level
     public class LiftButton : Interactable
     {
         [Tooltip("On the cab's panel (a floor button) rather than on a landing (a call button).")]
-        public bool InCab;
+        [SerializeField] internal bool InCab;
         [Tooltip("The button's lamp.")]
-        public Renderer Lamp;
+        [SerializeField] internal Renderer Lamp;
         [Tooltip("The cab (a floor button): its own walls do not stand between the hands and the button.")]
-        public Transform Cab;
+        [SerializeField] internal Transform Cab;
 
         public override UseKind Kind => InCab ? UseKind.LiftFloor : UseKind.LiftCall;
         public override Vector3 Point => transform.position + transform.forward * 0.015f;

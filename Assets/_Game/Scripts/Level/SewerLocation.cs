@@ -18,6 +18,10 @@ namespace Stealth.Level
     /// </summary>
     public class SewerLocation : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static MetaProgress RunCamp => Run.Camp;
+
         public static SewerLocation Active { get; private set; }
 
         [Serializable]
@@ -26,25 +30,25 @@ namespace Stealth.Level
             [Tooltip("The mouth of the tunnel: +X leads into it.")]
             public Transform Mouth;
             [Tooltip("Bars that close the tunnel when it leads nowhere.")]
-            public GameObject Grate;
+            [SerializeField] internal GameObject Grate;
             [Tooltip("The panel over the mouth: where it leads.")]
             public MonoBehaviour Sign;
             [Tooltip("The sign's stand: a road sign's board on two posts down to the floor (shown with the sign).")]
-            public GameObject Stand;
+            [SerializeField] internal GameObject Stand;
             [Tooltip("Lamps inside and the zone on the floor: shown only when the tunnel is open.")]
             public GameObject Lamp;
             [Tooltip("Bricks in the mouth when it leads nowhere (the bars stay behind them as the stop).")]
-            public GameObject Plug;
+            [SerializeField] internal GameObject Plug;
         }
 
         [Header("Kit (Tools/Blender/sewer.py)")]
         [Tooltip("Straight 6 m segments, one per variant.")]
-        public GameObject[] Segments;
-        public GameObject Cap, Lamp, Barrel, Crate, Ladder, Manhole, Flooding;
+        [SerializeField] internal GameObject[] Segments;
+        [SerializeField] internal GameObject Cap, Lamp, Barrel, Crate, Ladder, Manhole, Flooding;
         [Tooltip("The segment with the alcove beside the car: a ladder up a shaft to the lid of the house's floor (shut from below here).")]
-        public GameObject Alcove;
+        [SerializeField] internal GameObject Alcove;
         [Tooltip("The way to the house's exit hatch (SewerPlan.Passage): a segment with a doorway in its left wall, 1 m of the passage, its turn, the shaft's foot (its ladder: ShaftLadder).")]
-        public GameObject DoorSegment, PassageStraight, PassageCorner, PassageEnd;
+        [SerializeField] internal GameObject DoorSegment, PassageStraight, PassageCorner, PassageEnd;
         [Serializable]
         public class HallKit
         {
@@ -57,24 +61,24 @@ namespace Stealth.Level
             [Tooltip("The wall the sewer's tunnel comes in through, with its walkways and road running through it.")]
             public GameObject Entry;
             [Tooltip("A column at a corner of the cells (half in the wall on the hall's boundary).")]
-            public GameObject Column;
+            [SerializeField] internal GameObject Column;
             [Tooltip("A stone arch between two cells, column to column (spans its local Z).")]
             public GameObject Arch;
         }
 
         [Header("The hall (SewerHall; Tools/Blender/sewer.py kit_hall)")]
         [Tooltip("A cell's floor: the grate road over the water, its beams and the bed.")]
-        public GameObject HallFloor;
+        [SerializeField] internal GameObject HallFloor;
         [Tooltip("The hall's pieces of each height (SewerHall.Springing): low, high.")]
-        public HallKit[] HallKits = Array.Empty<HallKit>();
+        [SerializeField] internal HallKit[] HallKits = Array.Empty<HallKit>();
         [Tooltip("Bricks that fill a mouth of the hall leading nowhere this time.")]
-        public GameObject Plug;
+        [SerializeField] internal GameObject Plug;
         [Tooltip("An invisible wall across the tunnel behind the car: the way back (where the car came from) is seen, not walked.")]
-        public GameObject BackWall;
+        [SerializeField] internal GameObject BackWall;
         [Tooltip("Where a branch opens into the kit's wide tunnel again: the drive on to the next house (DrivePath.ReducerX).")]
-        public GameObject Reducer;
+        [SerializeField] internal GameObject Reducer;
         [Tooltip("The endless tunnel of the drive (DriveTunnel), here after the reducer, in the basement its approach.")]
-        public DriveTunnel Tunnel;
+        [SerializeField] internal DriveTunnel Tunnel;
 
         /// <summary>The sewer stands this deep under the house: the next house goes up during the drive while the sewer is still there.</summary>
         public static readonly Vector3 Origin = new(0f, -60f, 0f);
@@ -82,19 +86,19 @@ namespace Stealth.Level
         /// <summary>How many segments of the way back are seen behind the car (past the invisible wall), then the cap.</summary>
         public const int BackSegments = 7;
         [Tooltip("The gate across the tunnel: frame, shutter, lever (SewerGate).")]
-        public SewerGate GatePrefab;
+        [SerializeField] internal SewerGate GatePrefab;
         [Tooltip("A tunnel leading on with its bars, the lights and the zone inside, the stop wall (SewerBranch).")]
-        public SewerBranch BranchPrefab;
+        [SerializeField] internal SewerBranch BranchPrefab;
         [Tooltip("The route sign over a tunnel's mouth (UI.RouteSignView: it shows itself; here it is only put and switched).")]
-        public MonoBehaviour SignPrefab;
+        [SerializeField] internal MonoBehaviour SignPrefab;
         [Tooltip("The route sign's hanger (Tools/Blender/road_sign.py): origin on the floor under the board, its face to −Z like the panel's, two rods up to the tunnel's vault.")]
-        public GameObject SignStandPrefab;
+        [SerializeField] internal GameObject SignStandPrefab;
         [Tooltip("A building's place in the camp of survivors (the run's first sewer): CampStand.")]
-        public CampStand CampStandPrefab;
+        [SerializeField] internal CampStand CampStandPrefab;
         [Tooltip("A stall of the camp's barracks in a sewer under a house (M10): SewerStallView.")]
-        public SewerStallView StallPrefab;
+        [SerializeField] internal SewerStallView StallPrefab;
         [Tooltip("The camp's courier who takes a reactor part in a sewer under a house (M11): ReactorCourier.")]
-        public ReactorCourier CourierPrefab;
+        [SerializeField] internal ReactorCourier CourierPrefab;
 
         [Serializable]
         public class CampKit
@@ -114,7 +118,7 @@ namespace Stealth.Level
         }
 
         [Header("The camp of survivors (the run's first sewer: CampPlan)")]
-        public CampKit Camp = new();
+        [SerializeField] internal CampKit Camp = new();
         /// <summary>
         /// Where a tunnel's panel hangs, in its mouth's frame (+X into the tunnel): a little inside the tunnel, over the
         /// middle of the road, its face to the hall — high enough that the car's roof, roll bar and spot lamps pass under its
@@ -125,12 +129,12 @@ namespace Stealth.Level
         public const float BranchHalf = 2.3f, BranchWall = 2.6f, BranchRise = 1.2f;
 
         // built at run time by Build (not in the prefab)
-        [NonSerialized] public Transform Water;
-        [NonSerialized] public Branch[] Branches = Array.Empty<Branch>();
-        [NonSerialized] public SewerGate Gate;
+        public Transform Water { get; private set; }
+        public Branch[] Branches { get; private set; } = Array.Empty<Branch>();
+        public SewerGate Gate { get; private set; }
         /// <summary>Where the team stands when it comes down, and where the car waits (world).</summary>
-        public Pose[] Spawns = Array.Empty<Pose>();
-        public Pose CarSpot;
+        [SerializeField] internal Pose[] Spawns = Array.Empty<Pose>();
+        [SerializeField] internal Pose CarSpot;
 
         /// <summary>The car inside a tunnel this far past its mouth (and up to this deep) chooses it.</summary>
         public const float VoteFrom = 3.0f, VoteTo = 90f, VoteHalfWidth = 2.2f;
@@ -477,8 +481,8 @@ namespace Stealth.Level
         /// <summary>A person of the camp put in the sewer, and its place and when it is there.</summary>
         sealed class CampPerson
         {
-            public Resident Body;
-            public CampResident At;
+            public Resident Body { get; init; }
+            public CampResident At { get; init; }
         }
 
         /// <summary>
@@ -560,8 +564,7 @@ namespace Stealth.Level
         void UpdateCamp()
         {
             if (m_CampBuildings.Count == 0 && m_CampPieces.Count == 0 && m_CampPeople.Count == 0) return;
-            var gm = GameManager.Instance;
-            var camp = gm != null ? gm.Camp : null;
+            var camp = InRun ? RunCamp : null;
             var rules = GameManager.CampRules;
             int key = MetaRules.CampStage(camp, rules);
             for (int i = 0; i < MetaProgress.BuildingCount; i++) key = key * 16 + Mathf.Min(MetaRules.Level((CampBuilding)i, camp, rules), 15);

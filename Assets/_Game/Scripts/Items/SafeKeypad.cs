@@ -12,11 +12,11 @@ namespace Stealth.Items
     public class SafeKeypad : MonoBehaviour
     {
         [Tooltip("The keys by id: 0 … 9 the symbols, 10 enter.")]
-        public SafeKey[] Keys;
+        [SerializeField] internal SafeKey[] Keys;
         [Tooltip("The symbol printed on each symbol key, by key id.")]
-        public Text[] Glyphs;
+        [SerializeField] internal Text[] Glyphs;
         [Tooltip("The little screen over the keys: what has been typed.")]
-        public Text Screen;
+        [SerializeField] internal Text Screen;
 
         /// <summary>How long a pressed key's ring and a wrong try's red stay lit, seconds.</summary>
         const float FlashTime = 0.25f, WrongTime = 0.8f;

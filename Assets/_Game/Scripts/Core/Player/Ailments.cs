@@ -17,7 +17,7 @@ namespace Stealth.Player
         [Tooltip("The net falls off by itself after this long, seconds.")]
         public float NetTimeout = 25f;
         [Tooltip("Share of the walking speed left in the cleaner's sticky goo.")]
-        [Range(0.1f, 1f)] public float GooSpeed = 0.45f;
+        [Range(0.1f, 1f)] [SerializeField] internal float GooSpeed = 0.45f;
         [Tooltip("How thick the smoke of a smoke machine is to the eye (fog density inside the cloud).")]
         public float SmokeDensity = 0.55f;
     }
@@ -55,24 +55,25 @@ namespace Stealth.Player
     {
         public struct Patch
         {
-            public HazardKind Kind;
-            public Vector3 Position;
-            public float Radius;
+            public HazardKind Kind { get; init; }
+            public Vector3 Position { get; init; }
+            public float Radius { get; init; }
             /// <summary>Server time it is gone at.</summary>
-            public double Until;
+            public double Until { get; init; }
         }
 
-        public static readonly List<Patch> All = new();
+        static readonly List<Patch> s_All = new();
+        public static readonly Registry<Patch> All = new(s_All);
 
         /// <summary>How far above or below a patch still counts as in it (one storey apart is out), metres.</summary>
         public const float Height = 2f;
 
         public static void Add(HazardKind kind, Vector3 position, float radius, double until) =>
-            All.Add(new Patch { Kind = kind, Position = position, Radius = radius, Until = until });
+            s_All.Add(new Patch { Kind = kind, Position = position, Radius = radius, Until = until });
 
-        public static void Expire(double now) => All.RemoveAll(p => p.Until <= now);
+        public static void Expire(double now) => s_All.RemoveAll(p => p.Until <= now);
 
-        public static void Clear() => All.Clear();
+        public static void Clear() => s_All.Clear();
 
         /// <summary>A point is in a patch of this kind now.</summary>
         public static bool At(HazardKind kind, Vector3 point, double now)

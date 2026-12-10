@@ -12,9 +12,9 @@ namespace Stealth.Level
                  "close them with E, robots open them by hand. Every peer needs the same value.")]
         public bool Automatic;
         [Tooltip("Seconds a robot standing at a shut door takes before it starts to open (a shut door delays a robot, it never stops it).")]
-        public float RobotOpenTime = 1.1f;
+        [SerializeField] internal float RobotOpenTime = 1.1f;
         [Tooltip("Seconds after the last robot has gone before a door a robot opened shuts again. A door a player opened stays open.")]
-        public float RobotShutDelay = 0.8f;
+        [SerializeField] internal float RobotShutDelay = 0.8f;
 
         [Header("Robots in doorways")]
         [Tooltip("A doorway is claimed by the robot coming through this far before it, metres: one coming the other way waits.")]
@@ -22,7 +22,7 @@ namespace Stealth.Level
         [Tooltip("A robot that has to wait stands at least this far from the doorway, and off to the side, metres.")]
         public float WaitGap = 2.1f;
         [Tooltip("A claim lasts no longer than this, seconds (its robot has stopped in the doorway: the others try their luck).")]
-        public float ClaimTime = 6f;
+        [SerializeField] internal float ClaimTime = 6f;
         [Tooltip("A robot that wants to walk but has not got anywhere for this long is stuck, seconds.")]
         public float StuckTime = 2.2f;
         [Tooltip("Stuck this close to where it was going: it has arrived, metres. Farther: for a moment it does not make way for others.")]
@@ -35,15 +35,15 @@ namespace Stealth.Level
     public struct DoorInput
     {
         /// <summary>A robot stands at it, wanting through.</summary>
-        public bool RobotWaits;
+        public bool RobotWaits { get; init; }
         /// <summary>The team's storage robot is at it (it does not stop: the door opens at once).</summary>
-        public bool HelperComes;
+        public bool HelperComes { get; init; }
         /// <summary>A robot (or the storage robot) is still near: a door opened for it stays open.</summary>
-        public bool RobotNear;
+        public bool RobotNear { get; init; }
         /// <summary>Someone stands in the doorway: it does not shut on them.</summary>
-        public bool Occupied;
+        public bool Occupied { get; init; }
         /// <summary>Locked for players now (the storage room's door locks again by itself): it shuts once nobody needs it.</summary>
-        public bool Locked;
+        public bool Locked { get; init; }
     }
 
     /// <summary>
@@ -156,7 +156,8 @@ namespace Stealth.Level
     {
         struct Claim
         {
-            public int Robot, Way;
+            public int Robot { get; init; }
+            public int Way { get; init; }
             public float Since, Until;
         }
 

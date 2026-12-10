@@ -14,15 +14,15 @@ namespace Stealth.UI
     {
         public Camera Camera;
         [Tooltip("Where the person stands (the turn of the drag is this spot's)")]
-        public Transform Spot;
+        [SerializeField] internal Transform Spot;
         [Tooltip("Degrees the person turns per pixel dragged")]
-        public float TurnPerPixel = 0.4f;
+        [SerializeField] internal float TurnPerPixel = 0.4f;
         [Tooltip("The camera for the whole person: where it stands (the stage's space) and its field of view")]
-        public Vector3 WholeAt = new(0f, 1.0f, 5.8f);
-        public float WholeFov = 23f;
+        [SerializeField] internal Vector3 WholeAt = new(0f, 1.0f, 5.8f);
+        [SerializeField] internal float WholeFov = 23f;
         [Tooltip("The camera for the face: where it stands and its field of view (it looks at the head, wherever the height put it)")]
-        public Vector3 FaceAt = new(0f, 1.62f, 2.6f);
-        public float FaceFov = 9f;
+        [SerializeField] internal Vector3 FaceAt = new(0f, 1.62f, 2.6f);
+        [SerializeField] internal float FaceFov = 9f;
 
         /// <summary>The camera on the face (true) or on the whole person.</summary>
         public bool Close { get; private set; }

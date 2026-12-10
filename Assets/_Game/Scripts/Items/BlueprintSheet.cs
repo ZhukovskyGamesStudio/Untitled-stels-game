@@ -12,15 +12,15 @@ namespace Stealth.Items
     public class BlueprintSheet : MonoBehaviour
     {
         [Tooltip("The world-space canvas lying on the sheet's flat middle (its size is the room for the pictures).")]
-        public RectTransform Face;
+        [SerializeField] internal RectTransform Face;
         [Tooltip("Picture slots, as many as a recipe can take; the unused ones are hidden.")]
-        public Image[] Pictures;
+        [SerializeField] internal Image[] Pictures;
         [Tooltip("The picture of what the recipe makes (the «?» while it is not known).")]
-        public Image Result;
+        [SerializeField] internal Image Result;
         [Tooltip("The sticker under the result, in the colour of the thing it makes.")]
-        public Image ResultSticker;
+        [SerializeField] internal Image ResultSticker;
         [Tooltip("The «?» (the backpack's InventoryUI.QuestionIcon).")]
-        public Sprite Question;
+        [SerializeField] internal Sprite Question;
 
         /// <summary>Gap between the pictures, the sticker's margin round the result and the largest a picture gets, in canvas units.</summary>
         const float Gap = 8f, Sticker = 5f, Most = 70f;

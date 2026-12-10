@@ -129,7 +129,7 @@ namespace Stealth.Player
         internal void GripTheRim()
         {
             if (m_Wheel <= 0f || !m_Driving) return;
-            m_Rig.FindBones();
+            m_Rig.BindBones();
             float size = m_Rig.transform.lossyScale.y;
             void Hand(bool left, Transform upper, Transform fore, Transform hand, Transform knuckle, Transform tip, Vector3 rim)
             {

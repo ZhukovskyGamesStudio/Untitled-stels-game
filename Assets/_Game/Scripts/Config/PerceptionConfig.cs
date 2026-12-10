@@ -11,9 +11,9 @@ namespace Stealth.Configs
     [CreateAssetMenu(menuName = "Stealth/Config/Perception", fileName = "Perception")]
     public class PerceptionConfig : ScriptableObject
     {
-        public VisionSettings Vision = new();
+        [SerializeField] internal VisionSettings Vision = new();
         public IlluminationSettings Illumination = new();
-        public HearingSettings Hearing = new();
-        public VibrationSettings Vibration = new();
+        [SerializeField] internal HearingSettings Hearing = new();
+        [SerializeField] internal VibrationSettings Vibration = new();
     }
 }

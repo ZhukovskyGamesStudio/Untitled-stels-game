@@ -14,7 +14,7 @@ namespace Stealth.Game
     public class StorageBotSounds : MonoBehaviour
     {
         [Tooltip("Only asleep (the model curled up in the car's trunk while the real one is not in a house): just snores.")]
-        public bool Asleep;
+        [SerializeField] internal bool Asleep;
 
         StorageBot m_Bot;
         Vector3 m_Last;

@@ -93,13 +93,13 @@ namespace Stealth.Level
         public struct State
         {
             /// <summary>Metres from the camera to the probe's box (0 inside it).</summary>
-            public float Distance;
+            public float Distance { get; init; }
             /// <summary>Whether it has a picture at all.</summary>
-            public bool Taken;
+            public bool Taken { get; init; }
             /// <summary>Its lamps changed since.</summary>
-            public bool Stale;
+            public bool Stale { get; init; }
             /// <summary>Seconds since its picture was taken.</summary>
-            public float Age;
+            public float Age { get; init; }
             /// <summary>The room's lamps are out: nothing of its own to mirror.</summary>
             public bool Dark;
         }

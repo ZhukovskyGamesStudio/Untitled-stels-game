@@ -12,19 +12,19 @@ namespace Stealth.Level
     public class ShaftHatch : Interactable
     {
         [Tooltip("The lid: turns about its local X on the hinge edge (−Z).")]
-        public Transform Lid;
+        [SerializeField] internal Transform Lid;
         [Tooltip("Solid while the lid is (almost) shut.")]
-        public Collider LidCollider;
+        [SerializeField] internal Collider LidCollider;
         [Tooltip("The exit hatch's lid (its shaft goes down to the passage in the sewer), else the entry's.")]
-        public bool Exit;
+        [SerializeField] internal bool Exit;
         [Tooltip("Lamps in the frame's corners, lit in the hatch's colour (the map's).")]
-        public Renderer[] Glow;
+        [SerializeField] internal Renderer[] Glow;
 
         /// <summary>The key it opens by (<see cref="OpenKeys"/>).</summary>
         public int Key => Exit ? OpenKeys.ExitShaft : OpenKeys.Shaft;
 
         /// <summary>The navmesh link up the shaft (set by the builder): open only while the lid is.</summary>
-        [System.NonSerialized] public Unity.AI.Navigation.NavMeshLink Link;
+        [System.NonSerialized] internal Unity.AI.Navigation.NavMeshLink Link;
         public const float OpenAngle = -105f, SwingTime = 0.6f;
 
 

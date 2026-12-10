@@ -5,13 +5,13 @@ namespace Stealth.Game
     /// <summary>A friend hosting (or playing in) a session of this game that we can join.</summary>
     public struct FriendLobby
     {
-        public ulong LobbyId;
-        public ulong FriendId;
-        public string FriendName;
+        public ulong LobbyId { get; init; }
+        public ulong FriendId { get; init; }
+        public string FriendName { get; init; }
         public int Players;
-        public int MaxPlayers;
+        public int MaxPlayers { get; init; }
         /// <summary>Same build as ours: different builds cannot play together.</summary>
-        public bool Compatible;
+        public bool Compatible { get; init; }
         public bool IsFull => MaxPlayers > 0 && Players >= MaxPlayers;
         public bool CanJoin => Compatible && !IsFull;
     }

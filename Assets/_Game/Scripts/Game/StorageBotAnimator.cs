@@ -17,11 +17,11 @@ namespace Stealth.Game
     public class StorageBotAnimator : MonoBehaviour
     {
         [Tooltip("The model (pressed flat in a duct, set down onto the floor).")]
-        public Transform Model;
+        [SerializeField] internal Transform Model;
         [Tooltip("The raccoon's animator (Data/Raccoon/Raccoon.controller: states Move, Climb, VentUp, VentDown, Pet, Curl, Sit).")]
         public Animator Animator;
         [Tooltip("The bones \"neck\" and \"head\": turned to the nearest player on top of the Sit take.")]
-        public Transform Neck, Head;
+        [SerializeField] internal Transform Neck, Head;
 
         static readonly int SpeedId = Animator.StringToHash("Speed"), StrideId = Animator.StringToHash("Stride"), ClimbId = Animator.StringToHash("ClimbSpeed");
 

@@ -12,6 +12,10 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarHopper : Interactable
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static Cargo RunCargo => Run.Cargo;
+
         public override UseKind Kind => UseKind.CarHopper;
         public override float HoldTime => 0.5f;
         public override float Reach => 2.3f;
@@ -38,9 +42,8 @@ namespace Stealth.Vehicles
 
         public override string Prompt(PlayerController player, out bool available)
         {
-            var gm = GameManager.Instance;
             int pack = BackpackFuel(player.GetComponent<PlayerInventory>());
-            int bed = gm != null ? BedFuel(gm.Cargo) : 0;
+            int bed = InRun ? BedFuel(RunCargo) : 0;
             available = pack > 0 || bed > 0;
             if (pack > 0) return Loc.F("use.hopper", pack);
             if (bed > 0) return Loc.F("use.hopper.bed", bed);

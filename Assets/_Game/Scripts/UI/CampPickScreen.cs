@@ -16,11 +16,15 @@ namespace Stealth.UI
     /// </summary>
     public class CampPickScreen : MonoBehaviour
     {
-        public GameObject Root;
-        public Text Title;
+        // what it takes from the run (null with no game)
+        static MetaProgress Camp => Run.Camp;
+        static bool InRun => Run.Active;
+
+        [SerializeField] internal GameObject Root;
+        [SerializeField] internal Text Title;
         [Tooltip("As many cards as the most things a stand picks from (the start items).")]
-        public CampPickCardView[] Cards;
-        public Button Close;
+        [SerializeField] internal CampPickCardView[] Cards;
+        [SerializeField] internal Button Close;
         [Tooltip("The things' pictures (Data/ItemVisuals Icons).")]
         public ItemVisuals Visuals;
 
@@ -48,9 +52,8 @@ namespace Stealth.UI
 
         void Update()
         {
-            var gm = GameManager.Instance;
             var me = PlayerController.Local;
-            bool on = gm != null && me != null && me.AtCamp != null && !GameMenu.IsOpen;
+            bool on = InRun && me != null && me.AtCamp != null && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;
             Wire();
@@ -63,7 +66,7 @@ namespace Stealth.UI
                 if (v == null) continue;
                 Ui.Show(v, k < count);
                 if (k >= count) continue;
-                bool open = MetaRules.PickOpen(building, k, gm.Camp, GameManager.CampRules);
+                bool open = MetaRules.PickOpen(building, k, Camp, GameManager.CampRules);
                 byte shape = building == CampBuilding.Hr ? ItemCatalog.ClassTools[k] : ItemCatalog.StartItems[k];
                 var sprite = open && Visuals != null && Visuals.Icons != null && shape < Visuals.Icons.Length ? Visuals.Icons[shape] : null;
                 Ui.Show(v.Icon, sprite != null);

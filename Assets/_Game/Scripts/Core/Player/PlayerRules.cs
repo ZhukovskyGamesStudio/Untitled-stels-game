@@ -7,17 +7,17 @@ namespace Stealth.Player
     public class HealthSettings
     {
         [Tooltip("Invulnerability after a hit: a moment to run.")]
-        public float HitGrace = 1.5f;
+        [SerializeField] internal float HitGrace = 1.5f;
         [Tooltip("Invulnerability after being revived.")]
-        public float ReviveGrace = 2f;
+        [SerializeField] internal float ReviveGrace = 2f;
         [Tooltip("Invulnerability when a house starts.")]
-        public float LevelStartGrace = 3f;
+        [SerializeField] internal float LevelStartGrace = 3f;
         [Tooltip("Knocked down with HP left: seconds on the floor before you can get up yourself.")]
         public float GetUpDelay = 1.2f;
         [Tooltip("Invulnerability after getting up.")]
-        public float GetUpGrace = 1f;
+        [SerializeField] internal float GetUpGrace = 1f;
         [Tooltip("One hit and you lie until a teammate brings you round. Off: two hit points — the first knock-down you get up from yourself.")]
-        public bool OneHitDown = true;
+        [SerializeField] internal bool OneHitDown = true;
     }
 
     /// <summary>
@@ -30,11 +30,11 @@ namespace Stealth.Player
     {
         public const int MaxHp = 2;
 
-        public int Hp;
+        public int Hp { get; private set; }
         /// <summary>Lying on the floor (after any hit).</summary>
-        public bool Downed;
-        public float InvulnerableUntil;
-        public float DownedAt;
+        public bool Downed { get; private set; }
+        public float InvulnerableUntil { get; private set; }
+        public float DownedAt { get; private set; }
         HealthSettings m_S;
 
         HealthSettings S => m_S ??= new HealthSettings();
@@ -101,9 +101,9 @@ namespace Stealth.Player
         public float Limit = 15f;
         [Tooltip("Seconds outside until you start laughing (noise).")]
         public float LaughAfter = 8f;
-        public float LaughInterval = 1.2f;
+        [SerializeField] internal float LaughInterval = 1.2f;
         [Tooltip("How much faster the gas wears off inside than it builds up outside.")]
-        public float RecoveryRate = 3f;
+        [SerializeField] internal float RecoveryRate = 3f;
         [Tooltip("Noise radius of a laugh, meters.")]
         public float LaughNoise = 9f;
     }
@@ -159,9 +159,9 @@ namespace Stealth.Player
     [System.Serializable]
     public class NoiseSettings
     {
-        public float WalkRadius = 6f;
-        public float SprintRadius = 13f;
-        public float CrouchRadius = 2f;
+        [SerializeField] internal float WalkRadius = 6f;
+        [SerializeField] internal float SprintRadius = 13f;
+        [SerializeField] internal float CrouchRadius = 2f;
         [UnityEngine.Tooltip("How far robots hear a rung of a ladder being climbed, metres (0 = a climb is silent to them)")]
         public float LadderRadius = 5f;
     }

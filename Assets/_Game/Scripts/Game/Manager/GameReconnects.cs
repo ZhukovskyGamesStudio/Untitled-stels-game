@@ -31,11 +31,11 @@ namespace Stealth.Game
 
         struct Leaver
         {
-            public List<InventoryEntry> Items;
-            public Vector3 Position;
-            public float Yaw;
-            public int House;
-            public RunPhase Phase;
+            public List<InventoryEntry> Items { get; init; }
+            public Vector3 Position { get; init; }
+            public float Yaw { get; init; }
+            public int House { get; init; }
+            public RunPhase Phase { get; init; }
         }
 
         readonly Dictionary<string, Leaver> m_Leavers = new();

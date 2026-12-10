@@ -41,9 +41,9 @@ namespace Stealth.Level
     {
         public RobotKind Kind;
         [Tooltip("First house (0-based) where it can appear.")]
-        public int MinLevel;
+        [SerializeField] internal int MinLevel;
         [Tooltip("Relative chance among the unlocked kinds.")]
-        public float Weight;
+        [SerializeField] internal float Weight;
         public RosterEntry(RobotKind k, int min, float w) { Kind = k; MinLevel = min; Weight = w; }
     }
 
@@ -62,7 +62,7 @@ namespace Stealth.Level
         [Tooltip("Its weight in this type of house is multiplied by this.")]
         public float Scale;
         [Tooltip("It appears in this type of house only (a nurse outside a hospital).")]
-        public bool Only;
+        [SerializeField] internal bool Only;
         public HouseRoster(RobotKind k, HouseKind h, float scale, bool only = false) { Kind = k; House = h; Scale = scale; Only = only; }
     }
 

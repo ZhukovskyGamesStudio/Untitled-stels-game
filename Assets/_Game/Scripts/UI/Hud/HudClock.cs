@@ -45,7 +45,7 @@ namespace Stealth.UI
         /// card gets redder with every robot that has come (<see cref="HouseClockRules.Heat"/>, <see
         /// cref="UiPalette.HeatPaper"/>).
         /// </summary>
-        public void ShowHouseClock(GameManager gm)
+        public void ShowHouseClock(IRunView gm)
         {
             if (m_Hud.ClockPanel == null) return;
             bool on = gm.Phase == RunPhase.Playing && gm.HouseClockAt > 0;

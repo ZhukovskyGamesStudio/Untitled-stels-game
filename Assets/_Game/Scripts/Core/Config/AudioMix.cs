@@ -45,11 +45,11 @@ namespace Stealth.Configs
         [Tooltip("Metres per step: the faster you go, the quicker the steps.")]
         public float StepLength = 1.25f;
         [Tooltip("Relative loudness of a crouched / walking / running step.")]
-        public float CrouchStep = 0.3f, WalkStep = 0.65f, RunStep = 1f;
+        [SerializeField] internal float CrouchStep = 0.3f, WalkStep = 0.65f, RunStep = 1f;
         [Tooltip("Steps in water and on the wet sewer floor (the squelch, StepSurface.Wet): this share of any other step's loudness.")]
-        public float WetStep = 0.5f;
+        [SerializeField] internal float WetStep = 0.5f;
         [Tooltip("Speed (m/s) above which steps count as running.")]
-        public float RunSpeed = 5f;
+        [SerializeField] internal float RunSpeed = 5f;
 
         [Header("Music")]
         [Tooltip("Seconds to crossfade between tracks.")]

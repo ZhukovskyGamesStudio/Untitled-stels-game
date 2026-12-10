@@ -11,7 +11,11 @@ namespace Stealth.Net
     /// <summary>Wire format of an <see cref="InventoryEntry"/> (5 bytes).</summary>
     public struct NetInventoryEntry : INetworkSerializeByMemcpy, IEquatable<NetInventoryEntry>
     {
-        public byte Shape, Color, X, Y, Rot;
+        public byte Shape { get; private set; }
+        public byte Color { get; private set; }
+        public byte X { get; private set; }
+        public byte Y { get; private set; }
+        public byte Rot { get; private set; }
 
         public static NetInventoryEntry From(InventoryEntry e) => new() { Shape = e.Shape, Color = e.Color, X = e.X, Y = e.Y, Rot = e.Rot };
         public InventoryEntry ToEntry() => new() { Shape = Shape, Color = Color, X = X, Y = Y, Rot = Rot };

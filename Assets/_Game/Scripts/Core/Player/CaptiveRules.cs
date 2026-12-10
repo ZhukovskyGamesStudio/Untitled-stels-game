@@ -21,9 +21,9 @@ namespace Stealth.Player
         [Tooltip("A lone player comes round by themself (nobody else could help) — so many times a house; then lying is the end of the run.")]
         public int SoloRescues = 2;
         [Tooltip("Alone and lying on the floor: seconds until they come round.")]
-        public float SoloGetUpDelay = 10f;
+        [SerializeField] internal float SoloGetUpDelay = 10f;
         [Tooltip("Alone and held (the prison, a cocoon, a lair): seconds until they break out.")]
-        public float SoloEscapeDelay = 25f;
+        [SerializeField] internal float SoloEscapeDelay = 25f;
         [Tooltip("Seconds asleep in the hospital bed a nurse puts a player in; then they wake by themselves with a muddled head.")]
         public float WardSleep = 12f;
         [Tooltip("How far a servant that carries players is called to a body lying on the floor, metres.")]

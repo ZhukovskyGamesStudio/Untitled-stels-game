@@ -6,8 +6,8 @@ namespace Stealth.UI
     /// <summary>A bar: background + fill stretched by a 0..1 value (fill's pivot on the left).</summary>
     public class BarView : MonoBehaviour
     {
-        public RectTransform Fill;
-        public Image FillImage;
+        [SerializeField] internal RectTransform Fill;
+        [SerializeField] internal Image FillImage;
 
         public void Set(float value, Color color)
         {

@@ -150,7 +150,7 @@ namespace Stealth.Game
             m_Game.OpenedKeys.Add(OpenKeys.CageOpen(prop));
             m_Game.OpenedVersion++;
             m_Game.Camp.PersonRescued();
-            var cage = Interactable.All.FirstOrDefault(i => i.Kind == UseKind.Cage && i.Index == prop);
+            var cage = Interactable.Find(UseKind.Cage, prop);
             var at = cage != null ? cage.transform.position + cage.transform.forward * (HouseFeatures.CageSize / 2f + 0.5f) : l.Props[prop].Position;
             byte color = (byte)Mathf.Clamp(Objectives.HostageRewardColor, 0, ItemCatalog.Colors.Length - 1);
             m_Game.SpawnItemServer(ItemCatalog.Diamond, color, at + Vector3.up * 0.05f, 0f);
@@ -160,7 +160,7 @@ namespace Stealth.Game
         /// <summary>Server: the guard with the cage's key marked for everyone (a long mark), or the key's spot pinged if it lies about.</summary>
         void PointOutKeyServer(PlayerController player)
         {
-            var carrier = Detector.All.FirstOrDefault(d => d.Cargo >= 0 && Detector.DecodeCargo(d.Cargo).shape == ItemCatalog.CageKey);
+            var carrier = Detector.Carrying(ItemCatalog.CageKey);
             if (carrier != null)
             {
                 carrier.MarkServer(Session.ServerTimeF + KeyCarrierMark);
@@ -168,7 +168,7 @@ namespace Stealth.Game
                 m_Game.Banner(Loc.Pack("banner.hostage_points"));
                 return;
             }
-            var key = WorldItem.All.FirstOrDefault(i => i.Shape == ItemCatalog.CageKey);
+            var key = WorldItem.FirstOf(ItemCatalog.CageKey);
             if (key == null) return;
             m_Game.Link.BroadcastPing(player.ClientId, PingKind.Thing, key.transform.position, 0);
             m_Game.Banner(Loc.Pack("banner.hostage_points"));

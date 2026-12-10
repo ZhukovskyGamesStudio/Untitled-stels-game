@@ -8,8 +8,8 @@ namespace Stealth.Player
     {
         public Vector2 Move;
         public Vector2 Look;
-        public bool Sprint;
-        public bool CrouchHeld;
+        internal bool Sprint;
+        internal bool CrouchHeld;
         public bool Jump; // pressed this frame
         public bool CrouchToggle; // pressed this frame
 

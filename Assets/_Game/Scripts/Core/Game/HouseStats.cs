@@ -16,11 +16,14 @@ namespace Stealth.Game
     /// <summary>One player's title for the house: the thing they did more of than the others, and how much.</summary>
     public struct HouseTitle
     {
-        public ulong Player;
-        public StatKind Kind;
-        public float Value;
+        public ulong Player { get; init; }
+        public StatKind Kind { get; init; }
+        public float Value { get; init; }
         /// <summary>What they did, for the row under the title: fuel, falls, teammates raised, metres walked.</summary>
-        public int Fuel, Downs, Revives, Metres;
+        public int Fuel { get; init; }
+        public int Downs { get; init; }
+        public int Revives { get; init; }
+        public int Metres { get; init; }
     }
 
     /// <summary>

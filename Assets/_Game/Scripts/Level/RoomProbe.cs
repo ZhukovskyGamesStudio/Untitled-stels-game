@@ -10,9 +10,10 @@ namespace Stealth.Level
     public class RoomProbe : MonoBehaviour
     {
         /// <summary>Every room probe standing in the world.</summary>
-        public static readonly List<RoomProbe> All = new();
+        static readonly List<RoomProbe> s_All = new();
+        public static readonly Registry<RoomProbe> All = new(s_All);
 
-        public ReflectionProbe Probe;
+        [SerializeField] internal ReflectionProbe Probe;
 
         /// <summary>Its room's id in the plan.</summary>
         public int Room { get; private set; } = -1;
@@ -25,8 +26,8 @@ namespace Stealth.Level
 
         int m_Render = -1;
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         /// <summary>Stands it in its room (<see cref="RoomProbes.Box"/>).</summary>
         public void Setup(int room, Vector3 eye, Vector3 centre, Vector3 size)
@@ -61,7 +62,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            All.Clear();
+            s_All.Clear();
         }
     }
 }

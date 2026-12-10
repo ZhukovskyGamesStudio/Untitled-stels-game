@@ -20,24 +20,27 @@ namespace Stealth.Enemies
         [Serializable]
         public class Leg
         {
-            public Transform Hip, Knee;
+            [SerializeField] internal Transform Hip, Knee;
             [Tooltip("Where the foot rests, in the robot's space.")]
-            public Vector3 RestFoot;
+            [SerializeField] internal Vector3 RestFoot;
             [Tooltip("The foot point in the knee pivot's space.")]
-            public Vector3 FootInKnee;
+            [SerializeField] internal Vector3 FootInKnee;
             [Tooltip("Which way the knee bends, in the robot's space.")]
-            public Vector3 KneeHint;
-            public float Upper, Lower;
+            [SerializeField] internal Vector3 KneeHint;
+            public float Lower;
+            [SerializeField] internal float Upper;
             [Tooltip("Legs of one group step together, the other group stays planted.")]
             public int Group;
 
-            [NonSerialized] public Quaternion HipRest, KneeRest;
-            [NonSerialized] public Vector3 Planted, From, To;
-            [NonSerialized] public float StepT;
-            [NonSerialized] public bool Stepping, Ready;
+            [NonSerialized] internal Quaternion HipRest, KneeRest;
+            [NonSerialized] public Vector3 From, To;
+            [NonSerialized] internal Vector3 Planted;
+            [NonSerialized] internal float StepT;
+            [NonSerialized] public bool Ready;
+            [NonSerialized] internal bool Stepping;
         }
 
-        public Leg[] Legs = Array.Empty<Leg>();
+        [SerializeField] internal Leg[] Legs = Array.Empty<Leg>();
 
         /// <summary>A foot has landed (the end of its step): the sound director plays the step there.</summary>
         public static event Action<ProceduralLegs, Vector3> FootDown;
@@ -46,7 +49,7 @@ namespace Stealth.Enemies
         public Detector Detector { get; private set; }
 
         /// <summary>0…1: the feet are drawn in under the body (a crouch before a leap or a blow) — by <see cref="TuckIn"/> of the way to it.</summary>
-        [NonSerialized] public float Tuck;
+        [NonSerialized] internal float Tuck;
         /// <summary>Fully tucked, a foot stands this share of its way in towards the point under the body.</summary>
         public const float TuckIn = 0.45f;
 

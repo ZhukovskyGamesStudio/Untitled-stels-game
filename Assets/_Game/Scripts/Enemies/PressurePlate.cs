@@ -12,7 +12,7 @@ namespace Stealth.Enemies
         public override float StateLine => 1.4f; // (it really glows: at 0.3 an armed plate and a dead one looked alike)
 
         [Tooltip("Tuning (PressurePlateProfile) — a separate asset next to the prefab.")]
-        public PressurePlateProfile Profile;
+        [SerializeField] internal PressurePlateProfile Profile;
         protected override DeviceProfile Device => Profile;
 
         protected override Color IdleColor => new(0.62f, 0.3f, 1f); // violet: no other state wears it (the old grey-blue read as white steel)

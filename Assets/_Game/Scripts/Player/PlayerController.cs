@@ -22,6 +22,11 @@ namespace Stealth.Player
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour, IIntruder
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameReconnects Reconnects => Run.Reconnects;
+        static IRunView RunView => Run.View;
+
         PlayerAilments m_AilmentsPart;
         PlayerAir m_AirPart;
         PlayerBodyView m_BodyViewPart;
@@ -64,7 +69,8 @@ namespace Stealth.Player
         public PlayerCarriedView CarriedView => m_CarriedViewPart ??= new PlayerCarriedView(this);
 
         public static PlayerController Local { get; private set; }
-        public static readonly List<PlayerController> All = new();
+        static readonly List<PlayerController> s_All = new();
+        public static readonly Registry<PlayerController> All = new(s_All);
         /// <summary>The local player appeared (true) or left (false): the menu camera reacts.</summary>
         public static event System.Action<bool> LocalChanged;
 
@@ -74,14 +80,14 @@ namespace Stealth.Player
         public const float CrouchHeight = 1.1f;
 
         [Header("Refs")]
-        public Transform Head;
+        [SerializeField] internal Transform Head;
         public Camera Camera;
-        public AudioListener Listener;
+        [SerializeField] internal AudioListener Listener;
         [Tooltip("Plays this player's voice chat from the mouth (others hear it; the owner does not).")]
         public Stealth.Audio.VoicePlayback Voice;
-        public Transform Model;
-        public Transform HeadPivot;
-        public Renderer[] BodyRenderers;
+        [SerializeField] internal Transform Model;
+        [SerializeField] internal Transform HeadPivot;
+        [SerializeField] internal Renderer[] BodyRenderers;
 
         public PlayerMotor Motor;
 
@@ -255,7 +261,7 @@ namespace Stealth.Player
             IsOwner = isOwner;
             IsServer = isServer;
             IsSpawned = true;
-            All.Add(this);
+            s_All.Add(this);
             ApplyColor();
             name = $"Player_{clientId}";
             VisualStyles.Dress(gameObject);
@@ -285,8 +291,8 @@ namespace Stealth.Player
 
         public void Unbind()
         {
-            if (IsServer && !IsOwner) GameManager.Instance?.Reconnects.PlayerLeftServer(this); // keep the backpack and the spot for a reconnect
-            All.Remove(this);
+            if (IsServer && !IsOwner) Reconnects?.PlayerLeftServer(this); // keep the backpack and the spot for a reconnect
+            s_All.Remove(this);
             IsSpawned = false;
             m_Link = null;
             if (Local != this) return;
@@ -369,7 +375,7 @@ namespace Stealth.Player
         /// </summary>
         bool FreeCursor(bool menu)
         {
-            bool runOver = GameManager.Instance != null && GameManager.Instance.Phase == RunPhase.Failed;
+            bool runOver = InRun && RunView.Phase == RunPhase.Failed;
             bool free = menu || CursorMode || Choosing || AtUpgrades || AtCamp != null || runOver;
             Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = free;
@@ -524,8 +530,7 @@ namespace Stealth.Player
                         Link.SendBot(command);
                     }
 
-            var gm = GameManager.Instance;
-            if (gm == null || !Controls.Pressed(GameAction.Interact) || gm.Phase != RunPhase.Playing) return;
+            if (!InRun || !Controls.Pressed(GameAction.Interact) || RunView.Phase != RunPhase.Playing) return;
             // (the exit is a shaft with a ladder like the entry's: nothing to sit in; out of a hatch if ever put in one)
             if (InHatch) UseActions.SetHatch(false);
         }
@@ -687,10 +692,10 @@ namespace Stealth.Player
 
         [Header("Held")]
         [Tooltip("The spider's cocoon round the player (shown while held in one).")]
-        public GameObject CocoonView;
+        [SerializeField] internal GameObject CocoonView;
 
         [Tooltip("The drone's net over the player (shown while netted).")]
-        public GameObject NetView;
+        [SerializeField] internal GameObject NetView;
 
         /// <summary>A teammate can bring this player round with E right now.</summary>
         public bool CanBeFreed => Downed && CaptiveRules.CanFree(Captive);
@@ -719,7 +724,7 @@ namespace Stealth.Player
         public bool Espresso => RamUntil > Session.ServerTime;
 
         /// <summary>This player has used a hammer in this house: they cannot again (a teammate can), every peer.</summary>
-        public bool TiredArms => IsServer ? GameManager.Instance != null && GameManager.Instance.Phase == RunPhase.Playing && CraftedGear.HammeredIn == GameManager.Instance.Level.Seed : CraftedGear.TiredReplicated;
+        public bool TiredArms => IsServer ? InRun && RunView.Phase == RunPhase.Playing && CraftedGear.HammeredIn == RunView.Level.Seed : CraftedGear.TiredReplicated;
 
         /// <summary>The gear's flags for the wire: 1 tired arms.</summary>
         public byte GearFlags => (byte)(TiredArms ? 1 : 0);
@@ -787,25 +792,25 @@ namespace Stealth.Player
         public bool HackNeedsKeyboard => HackTarget != null && !CanHackByHand && !Unscrewing && !(HackTarget is Enemies.RobotController && HackTarget.Cargo >= 0);
 
         [Tooltip("The flashlight's beam (off unless a charged flashlight in the hand is switched on).")]
-        public Light Flashlight;
+        [SerializeField] internal Light Flashlight;
 
         [Tooltip("A faint light round the eyes, only its owner's (the style sets its strength: StyleWorld.EyeGlow).")]
-        public Light EyeGlow;
+        [SerializeField] internal Light EyeGlow;
 
         [Tooltip("The hand holding the flashlight, seen in the first-person view while a flashlight is in the hand slot (owner only).")]
-        public GameObject ViewFlashlight;
+        [SerializeField] internal GameObject ViewFlashlight;
 
         [Tooltip("The shelter map held open in front of the face while it is in the hand slot (every peer sees it: a thing in the world, not UI).")]
-        public GameObject HeldMap;
+        [SerializeField] internal GameObject HeldMap;
 
         [Tooltip("Anything else in the hand slot (not the flashlight, not the map: they have their own), shown low in front of the view; every peer sees it. Its parent is the anchor that is shown and hidden.")]
-        public MeshFilter HeldThing;
+        [SerializeField] internal MeshFilter HeldThing;
 
         [Tooltip("The right hand closed round what it holds, in the first-person view (owner only; a child of the held thing's anchor, its fist at the anchor).")]
-        public GameObject HeldHand;
+        [SerializeField] internal GameObject HeldHand;
 
         [Tooltip("How the hand holds each thing (Data/HeldGrips, baked by Stealth → Bake Held Grips); none or no grip of a thing: the old fist at the anchor.")]
-        public HeldGrips Grips;
+        [SerializeField] internal HeldGrips Grips;
 
         [Tooltip("The items' meshes, colours and models (Data/ItemVisuals).")]
         public Items.ItemVisuals Visuals;
@@ -962,7 +967,7 @@ namespace Stealth.Player
         static void ResetStatics()
         {
             Local = default;
-            All.Clear();
+            s_All.Clear();
             LocalChanged = null;
             HoldCursor = default;
             Mates.Clear();

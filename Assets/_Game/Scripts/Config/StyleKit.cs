@@ -10,29 +10,29 @@ namespace Stealth.Configs
     /// </summary>
     public class StyleKit : ScriptableObject
     {
-        [Tooltip("The models of which family the pieces are shaped like")] public ModelFamily Family;
+        [Tooltip("The models of which family the pieces are shaped like")] [SerializeField] internal ModelFamily Family;
         [Tooltip("Indexed by DecorKind; the finish kinds use the Finish quad")]
-        public GameObject[] Pieces = new GameObject[0];
-        public GameObject Finish;
+        [SerializeField] internal GameObject[] Pieces = new GameObject[0];
+        [SerializeField] internal GameObject Finish;
         [Tooltip("The bank vault's steel wall cladding and floor plate (every style: a vault looks like a vault)")]
-        public Material VaultWall, VaultFloor;
+        [SerializeField] internal Material VaultWall, VaultFloor;
         [Tooltip("Metres one texture repeat covers on the vault's walls / floor")]
-        public float VaultWallTile = 2f, VaultFloorTile = 1f;
+        [SerializeField] internal float VaultWallTile = 2f, VaultFloorTile = 1f;
         [Tooltip("The metal strip over a doorway where two different floors meet")]
-        public Material Threshold;
+        [SerializeField] internal Material Threshold;
         [Tooltip("The dead rooms' ruin, whatever the style: decals on the floor (rubble, scorch…) and on the walls (the first: a leak from the ceiling)")]
-        public Material[] RuinFloor = new Material[0], RuinWall = new Material[0];
+        [SerializeField] internal Material[] RuinFloor = new Material[0], RuinWall = new Material[0];
         [Tooltip("Standing water over a flooded dead room's floor")]
-        public Material Flood;
+        [SerializeField] internal Material Flood;
         [Tooltip("What hangs on walls for the look of it, indexed by Level.WallThing (framed prints, signs, a thermostat, a grille)")]
-        public GameObject[] Things = new GameObject[0];
+        [SerializeField] internal GameObject[] Things = new GameObject[0];
     }
 
     /// <summary>Models made for one style only (its own guard robot): they win over the family's version.</summary>
     [Serializable]
     public class StyleMeshes
     {
-        public VisualStyle Style;
+        [SerializeField] internal VisualStyle Style;
         [Tooltip("-1 = every object; otherwise only objects registered with this variant (a player's department slot)")]
         public int Variant = -1;
         public Mesh[] From = new Mesh[0];

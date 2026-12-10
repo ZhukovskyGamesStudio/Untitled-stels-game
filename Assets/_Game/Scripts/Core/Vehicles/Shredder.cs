@@ -20,9 +20,10 @@ namespace Stealth.Vehicles
 
         public struct Piece
         {
-            public byte Shape, Color;
+            public byte Shape { get; init; }
+            public byte Color { get; init; }
             /// <summary>Server time the shafts take it.</summary>
-            public double Start;
+            public double Start { get; init; }
         }
 
         readonly List<Piece> m_Pile = new();

@@ -10,7 +10,7 @@ namespace Stealth.UI
     [RequireComponent(typeof(Text))]
     public class LocText : MonoBehaviour
     {
-        public string Key;
+        [SerializeField] internal string Key;
 
         Text m_Text;
 

@@ -17,6 +17,9 @@ namespace Stealth.UI
     /// </summary>
     public sealed class HudCallouts
     {
+        // what it takes from the run (null with no game)
+        static PingBoard Pings => Run.Pings;
+
         readonly GameHUD m_Hud;
 
         UiPool<CalloutMarkerView> m_Callouts;
@@ -31,7 +34,7 @@ namespace Stealth.UI
         /// Teammates' pings and marked robots: a diamond with the distance, seen through walls, kept on the screen edge
         /// when out of view. Marked robots are also drawn through walls by the renderer.
         /// </summary>
-        public void ShowCallouts(GameManager gm, PlayerController me, float now)
+        public void ShowCallouts(IRunView gm, PlayerController me, float now)
         {
             m_Callouts.Begin();
             var cam = me.Camera;
@@ -48,7 +51,7 @@ namespace Stealth.UI
             }
             // marked things: lit through walls (their layer) and a yellow-green marker over each
             s_ThingMarks.Clear();
-            foreach (var p in gm.Pings.Active)
+            foreach (var p in Pings.Active)
             {
                 if (p.Kind != PingKind.Thing) continue;
                 s_ThingMarks.Add(p.Position);
@@ -59,7 +62,7 @@ namespace Stealth.UI
             }
             MarkedThings.Show(s_ThingMarks);
             if (cam != null)
-                foreach (var p in gm.Pings.Active)
+                foreach (var p in Pings.Active)
                 {
                     if (p.Kind is not (PingKind.Here or PingKind.Help)) continue;
                     var color = PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.Owner));
@@ -92,7 +95,7 @@ namespace Stealth.UI
         }
 
         /// <summary>Once the fuel is enough: a small diamond over the exit hatch (clamped to the screen edge) with the distance.</summary>
-        public void ShowHatchMarker(GameManager gm, PlayerController me)
+        public void ShowHatchMarker(IRunView gm, PlayerController me)
         {
             var layout = ActiveLevel.Layout;
             bool visible = layout != null && me.Camera != null && gm.Phase == RunPhase.Playing &&

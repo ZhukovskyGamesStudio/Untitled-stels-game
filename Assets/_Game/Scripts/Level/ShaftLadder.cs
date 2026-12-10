@@ -13,7 +13,7 @@ namespace Stealth.Level
     public class ShaftLadder : MonoBehaviour
     {
         [Tooltip("The lobby's end of the ladder (else its foot in the basement): only the foot carries the ladder's data.")]
-        public bool Top;
+        [SerializeField] internal bool Top;
 
         /// <summary>The ladders set up now (their feet): the entry's shaft to the basement, the exit's to the passage in the sewer.</summary>
         public static readonly System.Collections.Generic.List<ShaftLadder> All = new();

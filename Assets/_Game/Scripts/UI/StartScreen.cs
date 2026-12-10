@@ -14,10 +14,13 @@ namespace Stealth.UI
     /// </summary>
     public class StartScreen : MonoBehaviour
     {
-        public GameObject Root;
-        public RectTransform Canvas;
-        public StartSlotView[] Slots;
-        public Button DoneButton;
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+
+        [SerializeField] internal GameObject Root;
+        [SerializeField] internal RectTransform Canvas;
+        [SerializeField] internal StartSlotView[] Slots;
+        [SerializeField] internal Button DoneButton;
 
         bool m_Wired;
 
@@ -47,7 +50,7 @@ namespace Stealth.UI
         void Update()
         {
             var me = PlayerController.Local;
-            bool on = GameManager.Instance != null && me != null && me.Choosing && !GameMenu.IsOpen;
+            bool on = InRun && me != null && me.Choosing && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;
             Wire();

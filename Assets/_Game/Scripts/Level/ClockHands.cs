@@ -11,9 +11,9 @@ namespace Stealth.Level
     public class ClockHands : MonoBehaviour
     {
         [Tooltip("The hour, minute and second hands (any may be missing).")]
-        public Transform Hour, Minute, Second;
+        [SerializeField] internal Transform Hour, Minute, Second;
         [Tooltip("The dial's middle in this object's space: the hands turn about it.")]
-        public Vector3 Pivot;
+        [SerializeField] internal Vector3 Pivot;
 
         (Vector3 pos, Quaternion rot) m_Hour, m_Minute, m_Second;
         bool m_Rest;

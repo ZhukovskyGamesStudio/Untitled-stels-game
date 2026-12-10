@@ -21,7 +21,7 @@ namespace Stealth.Game
     /// <see cref="RunState"/>; the network twin (GameManagerNet) replicates <see cref="Level"/> and the run state and
     /// carries requests and banners (<see cref="IGameLink"/>).
     /// </summary>
-    public class GameManager : MonoBehaviour, IWorldState
+    public class GameManager : MonoBehaviour, IWorldState, IRunView, IItemSpawner, IAlarm, IRunCommands
     {
         GameArrival m_ArrivalsPart;
         GameCamp m_CampSitePart;
@@ -77,11 +77,12 @@ namespace Stealth.Game
         public static GameManager Instance { get; private set; }
 
         [Header("Content")]
-        public LevelArt Art;
+        [SerializeField] internal LevelArt Art;
         public GameObject ItemPrefab;
+        GameObject IItemSpawner.ItemPrefab => ItemPrefab;
         [Tooltip("Indexed by RobotKind (robots, devices and the wall camera). Empty entries are skipped.")]
-        public GameObject[] RobotPrefabs = new GameObject[RobotRoster.KindCount];
-        public GameObject LaserPrefab;
+        [SerializeField] internal GameObject[] RobotPrefabs = new GameObject[RobotRoster.KindCount];
+        [SerializeField] internal GameObject LaserPrefab;
 
         public static float LevelStartTime { get; private set; }
 
@@ -971,10 +972,10 @@ namespace Stealth.Game
         public const float LureNear = 6f;
 
         [Tooltip("The team's pickup (networked, spawned in the sewer).")]
-        public GameObject CarPrefab;
+        [SerializeField] internal GameObject CarPrefab;
 
         [Tooltip("The team's storage robot (StorageBot): the stash rides in it.")]
-        public GameObject StorageBotPrefab;
+        [SerializeField] internal GameObject StorageBotPrefab;
 
         /// <summary>What lies in the car's bed (the whole run, replicated).</summary>
         public Cargo Cargo { get; } = new();
@@ -996,6 +997,7 @@ namespace Stealth.Game
 
         /// <summary>The last house's titles on this peer (empty until a house is left).</summary>
         public readonly List<HouseTitle> LastTitles = new();
+        IReadOnlyList<HouseTitle> IRunView.LastTitles => LastTitles;
 
         /// <summary>Which house (1-based) <see cref="LastTitles"/> are of.</summary>
         public int LastTitlesHouse { get; internal set; }

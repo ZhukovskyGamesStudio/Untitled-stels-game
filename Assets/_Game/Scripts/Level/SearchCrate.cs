@@ -11,7 +11,7 @@ namespace Stealth.Level
     public class SearchCrate : Interactable
     {
         [Tooltip("The lid: swings open around its local X (the hinge at the back).")]
-        public Transform Lid;
+        [SerializeField] internal Transform Lid;
 
         /// <summary>The longest thing that lies inside (the box is 0.72 x 0.52 m inside, Tools/Blender/poi.py model_crate).</summary>
         public const float InsideLength = 0.68f;

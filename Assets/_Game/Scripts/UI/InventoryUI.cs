@@ -22,6 +22,13 @@ namespace Stealth.UI
     /// </summary>
     public class InventoryUI : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static IItemSpawner Items => Run.Items;
+        static Cargo RunCargo => Run.Cargo;
+        static GameSewer Sewer => Run.Sewer;
+        static IRunView View => Run.View;
+
         InventoryBedView m_BedView;
         InventoryBenchView m_BenchView;
         InventoryShelfView m_ShelfView;
@@ -48,29 +55,29 @@ namespace Stealth.UI
         const float AimAssist = 0.12f;
 
         [Header("Layout")]
-        public RectTransform Canvas;
-        public RectTransform Panel;
-        public Image GridBackground;
-        public GameObject Header;
-        public Image HeaderBackground;
-        public Text ValueLabel;
+        [SerializeField] internal RectTransform Canvas;
+        [SerializeField] internal RectTransform Panel;
+        [SerializeField] internal Image GridBackground;
+        [SerializeField] internal GameObject Header;
+        [SerializeField] internal Image HeaderBackground;
+        [SerializeField] internal Text ValueLabel;
         public RectTransform Grid;
         [Tooltip("Pre-built cell backgrounds, one per InventoryLayout cell.")]
-        public Image[] Cells;
+        [SerializeField] internal Image[] Cells;
 
         [Header("Dynamic elements")]
-        public RectTransform ItemLayer;
-        public RectTransform HighlightLayer;
-        public RectTransform Ghost;
-        public InventoryBlockView BlockPrefab;
-        public Image HighlightPrefab;
-        public Text Tooltip;
+        [SerializeField] internal RectTransform ItemLayer;
+        [SerializeField] internal RectTransform HighlightLayer;
+        [SerializeField] internal RectTransform Ghost;
+        [SerializeField] internal InventoryBlockView BlockPrefab;
+        [SerializeField] internal Image HighlightPrefab;
+        [SerializeField] internal Text Tooltip;
 
         [Header("Belt bag")]
         [Tooltip("The belt bag's 4 x 4 grid left of the backpack (shown while one is worn): its cells' columns start at BeltUi in the grid's cells.")]
-        public GameObject BeltPanel;
-        public RectTransform BeltGrid;
-        public Image[] BeltCells;
+        [SerializeField] internal GameObject BeltPanel;
+        [SerializeField] internal RectTransform BeltGrid;
+        [SerializeField] internal Image[] BeltCells;
         /// <summary>The belt's first column in the backpack grid's cell space (left of it, a cell apart).</summary>
         public const int BeltUi = -(Backpack.BeltSize + 1);
 
@@ -79,11 +86,11 @@ namespace Stealth.UI
 
         [Header("Hand slot")]
         [Tooltip("The hand slot next to the backpack: one item held (the flashlight, batteries), used with the hand key.")]
-        public RectTransform HandSlot;
-        public Image HandBackground;
+        [SerializeField] internal RectTransform HandSlot;
+        [SerializeField] internal Image HandBackground;
         [Tooltip("Where the held item is drawn (top-left pivot, cells like the grid).")]
-        public RectTransform HandItems;
-        public Text HandLabel;
+        [SerializeField] internal RectTransform HandItems;
+        [SerializeField] internal Text HandLabel;
 
         internal enum DragSource { None, Inventory, World, Stash, Cargo, Bench, Shelf, Robot }
         internal enum Target { None, Backpack, Stash, Sell, Hand, Belt, Bench, Combine, Info, Shelf, Bed }
@@ -117,8 +124,8 @@ namespace Stealth.UI
         internal static PlayerController Me => PlayerController.Local;
         internal static StashBoard Board => StashBoard.Instance;
         /// <summary>The stash of the hatch the local player is at (the entry's or the exit's), null elsewhere.</summary>
-        internal static TeamStash Stash => GameManager.Instance != null && PlayerController.Local != null
-            ? GameManager.Instance.Sewer.StashAt(PlayerController.Local.transform.position) : null;
+        internal static TeamStash Stash => InRun && PlayerController.Local != null
+            ? Sewer.StashAt(PlayerController.Local.transform.position) : null;
 
         void Awake()
         {
@@ -157,8 +164,7 @@ namespace Stealth.UI
 
         internal bool StashActive(PlayerController me)
         {
-            var gm = GameManager.Instance;
-            return Board != null && gm != null && !DevFlags.HideStashBoard && gm.CanTradeAt(me.transform.position);
+            return Board != null && InRun && !DevFlags.HideStashBoard && View.CanTradeAt(me.transform.position);
         }
 
         /// <summary>What the cursor is over: the backpack grid, the stash grid, the sell area or nothing.</summary>
@@ -231,13 +237,13 @@ namespace Stealth.UI
             if (!on) return;
             Board.Fit(Stash.Columns, Stash.Rows); // (the storage robot's box grows with its backpack)
             // the entry hatch is the tank's filler: its board has a zone that burns what is dropped on it; the exit's has none
-            bool burn = GameManager.Instance.Sewer.CanBurnStashAt(me.transform.position, Stash); // (the storage robot's crate: no fire)
+            bool burn = Sewer.CanBurnStashAt(me.transform.position, Stash); // (the storage robot's crate: no fire)
             Board.SetSell(burn);
             // Turns towards the viewer while the camera moves freely; stays still under the cursor.
             if (!me.CursorMode || !was)
             {
                 if (me.InHatch) Board.PlaceInFront(me.Camera.transform);
-                else if (GameManager.Instance.TradePosition is Vector3 at) Board.Place(at, me.Camera.transform.position);
+                else if (View.TradePosition is Vector3 at) Board.Place(at, me.Camera.transform.position);
             }
             if (m_StashItems == null)
             {
@@ -482,9 +488,8 @@ namespace Stealth.UI
 
         static bool InBed(Vehicles.CargoItem item)
         {
-            var gm = GameManager.Instance;
-            if (gm == null) return false;
-            foreach (var c in gm.Cargo.Items) if (c.Equals(item)) return true;
+            if (!InRun) return false;
+            foreach (var c in RunCargo.Items) if (c.Equals(item)) return true;
             return false;
         }
 
@@ -573,8 +578,8 @@ namespace Stealth.UI
         /// <summary>The backpack picture of a shape (the item prefab's visuals), null if it has none.</summary>
         internal static Sprite IconOf(int shape)
         {
-            if (s_Visuals == null && GameManager.Instance != null && GameManager.Instance.ItemPrefab != null)
-                s_Visuals = GameManager.Instance.ItemPrefab.GetComponent<WorldItem>().Visuals;
+            if (s_Visuals == null && InRun && Items.ItemPrefab != null)
+                s_Visuals = Items.ItemPrefab.GetComponent<WorldItem>().Visuals;
             var icons = s_Visuals != null ? s_Visuals.Icons : null;
             return icons != null && shape < icons.Length ? icons[shape] : null;
         }
@@ -583,34 +588,34 @@ namespace Stealth.UI
 
         [Header("Workbench (the car's)")]
         [Tooltip("The bench's panel (shown while the local player has the car's bench open).")]
-        public GameObject BenchPanel;
+        [SerializeField] internal GameObject BenchPanel;
 
         [Tooltip("The bench's 4 x 4 grid (top-left pivot, cells like the backpack's).")]
-        public RectTransform BenchGrid;
+        [SerializeField] internal RectTransform BenchGrid;
 
-        public Image[] BenchCells;
+        [SerializeField] internal Image[] BenchCells;
 
-        public RectTransform BenchItems, BenchHighlights;
+        [SerializeField] internal RectTransform BenchItems, BenchHighlights;
 
         [Tooltip("«Combine»: a press makes what lies on the bench into its recipe's result (or one thing may break).")]
-        public RectTransform CombineButton;
+        [SerializeField] internal RectTransform CombineButton;
 
-        public Image CombineBackground;
+        [SerializeField] internal Image CombineBackground;
 
-        public Text CombineLabel;
+        [SerializeField] internal Text CombineLabel;
 
         [Tooltip("Over the button: the known result's picture (hidden when unknown) and its name / «result unknown».")]
-        public Image ResultIcon;
+        [SerializeField] internal Image ResultIcon;
 
-        public Text ResultLabel;
+        [SerializeField] internal Text ResultLabel;
 
         [Tooltip("The (i): hovering it shows the rules (InfoTip).")]
-        public RectTransform InfoZone;
+        [SerializeField] internal RectTransform InfoZone;
 
-        public GameObject InfoTip;
+        [SerializeField] internal GameObject InfoTip;
 
         [Tooltip("The «?» a blueprint shows for the thing it makes while the team has not made it yet.")]
-        public Sprite QuestionIcon;
+        [SerializeField] internal Sprite QuestionIcon;
 
         internal InventoryEntry DragBenched;
 
