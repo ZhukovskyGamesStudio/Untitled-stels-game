@@ -47,11 +47,15 @@ namespace Stealth.Level
             PropKind.SurgicalTable, PropKind.SurgicalLights, PropKind.CtScanner, PropKind.XrayMachine, PropKind.Fridge, PropKind.AutopsyTable, PropKind.AutopsyTableCovered,
             PropKind.RoundTable, PropKind.NurseStationDesk, PropKind.HospitalBed, PropKind.BedHeadwall, PropKind.WaitingSeats,
             PropKind.LiftCar, PropKind.LiftEmpty, PropKind.CarParked, PropKind.CarHoodOpen, PropKind.CarOnStands, PropKind.Workbench,
+            PropKind.PharmacyCounter, PropKind.PharmacyCounterBow, PropKind.PharmacyShelf, PropKind.PharmacyShelfWood, PropKind.PharmacyGondola,
+            PropKind.PharmacySteelShelf, PropKind.PharmacyTable, PropKind.DrugDispenser,
+            PropKind.IcuBed, PropKind.IcuBoom, PropKind.Ventilator, PropKind.InfusionPole, PropKind.PatientRecliner, PropKind.IcuWallCounter,
+            PropKind.GlassPartition, PropKind.LouvredCupboard, PropKind.AdvancedPc, PropKind.TallStool,
         };
 
-                /// <summary>The room takes the furniture of its zone: not a corridor, the robots' own rooms, the vault, the shop's bays and booth (the cars there are the robots' work already), nor the test house of every room type.</summary>
+        /// <summary>The room takes the furniture of its zone: not a corridor, the robots' own rooms, the intensive care (only its own pieces), the vault, the shop's bays and booth (the cars there are the robots' work already), nor the test house of every room type.</summary>
         bool Zoned(PlanRoom room) => Layout.Zones != null && Layout.Kind != HouseKind.TestRooms && !RoomTraits.Circulation(room.Type)
-            && room.Id != Layout.VaultRoom && room.Type is not (RoomType.ChargingStation or RoomType.Storage)
+            && room.Id != Layout.VaultRoom && room.Type is not (RoomType.ChargingStation or RoomType.Storage or RoomType.IntensiveCare)
             && !(Layout.PlanKind == HouseKind.Garage && room.Type is RoomType.Workshop or RoomType.PaintBooth);
 
         /// <summary>

@@ -50,6 +50,8 @@ namespace Stealth.Tests
             PropKind.ArcadeMachine,  // (the coin door: locked, nobody searches it)
             PropKind.DrumKit,        // (the bass drum's front head)
             PropKind.InfoKiosk,      // (its screen's housing)
+            PropKind.Ventilator,     // (its front: the machine's panel with the screen, not a door)
+            PropKind.ChartingCart,   // (its locked medication bin's front: it does not open)
         };
 
         /// <summary>

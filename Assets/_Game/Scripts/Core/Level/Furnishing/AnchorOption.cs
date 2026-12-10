@@ -30,6 +30,18 @@ namespace Stealth.Level
         public const int LabPair = 3, LabOne = 4;
         /// <summary>A hospital's lab: its rows of bench modules out from a wall (<see cref="LabRowShapes"/>, biggest first).</summary>
         public const int LabRows = 5;
+        /// <summary>
+        /// A pharmacy (<see cref="PharmacyLayout"/>): the locked dispensing machine; the back wall — shelving units side by
+        /// side with the dispensing counter before them (three, two, one unit); the stock room's rows of steel shelving
+        /// out from a wall (<see cref="ClinicRooms.StockRowShapes"/>, biggest first).
+        /// </summary>
+        public const int Dispenser = 0, PharmacyBack = 1, StockRows = 4;
+        /// <summary>
+        /// The intensive care (<see cref="IcuLayout"/>), a bed at a time: the single room's bed with its kit; an open bay's bed
+        /// in its curtain with a ventilator, or with a dialysis machine; a glass cubicle; the counter with its sink, the nurse's
+        /// computer on wheels, a linen cupboard.
+        /// </summary>
+        public const int IcuBay = 0, IcuBayVent = 1, IcuBayPlain = 2, IcuCubicle = 3, IcuCounter = 7, IcuDesk = 8, IcuCupboards = 9;
         /// <summary>The first of the signature pieces (<see cref="Signature"/>; after every themed room's own runs).</summary>
         public const int Signature = 10;
     }

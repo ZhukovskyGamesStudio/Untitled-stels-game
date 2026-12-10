@@ -15,6 +15,9 @@ namespace Stealth.Level
 
         internal static float AreaOf(PlanRegion r) => r.Cells.Count / (float)(M * M);
 
+        /// <summary>How much an intensive care prefers a plain rectangle (score points: more than its size and place together).</summary>
+        const float IcuRectangle = 25f;
+
         /// <summary>A plain rectangle (its cells fill its bounds).</summary>
         internal static bool Square(PlanRegion r) { var b = RegionGrid.BoundsOf(r.Cells); return b.width * b.height == r.Cells.Count; }
 
@@ -22,8 +25,8 @@ namespace Stealth.Level
         internal static int Thin(PlanRegion r) { var b = RegionGrid.BoundsOf(r.Cells); return Mathf.Min(b.width, b.height); }
 
         /// <summary>
-        /// The hospital: the ground floor its admissions (examination rooms, imaging, a lab, offices, the staff's rooms), the
-        /// floors above its wards (patient rooms on the facade, a nurse station on a corridor in the middle), the top floor
+        /// The hospital: the ground floor its admissions (examination rooms, imaging, a lab, the morgue, the pharmacy, offices, the staff's rooms), the
+        /// floors above its wards (patient rooms on the facade, a nurse station on a corridor in the middle; the first of them the intensive care), the top floor
         /// its theatres; toilets by the stairs on every floor.
         /// </summary>
         internal static void TypeHospital(PlanContext c, int f, List<PlanRegion> regions, System.Random rng, HashSet<PlanRegion> onCorridor, HashSet<PlanRegion> nearCorridor)
@@ -70,6 +73,18 @@ namespace Stealth.Level
                     Take(RoomType.Morgue, 1, r => Size(r, 28f, 64f) + Door(r) + (Thin(r) < 10 ? float.MinValue : 0f) - Facade(c, r) * 2f
                         + Mathf.Min(AreaOf(r), 48f) * 0.25f + Mathf.Min(Near(core, r), 20f) * 0.3f);
                 Take(RoomType.Imaging, 2 + rng.Next(2), r => Size(r, 22f, 70f) + Door(r) + (Thin(r) < 9 || !Square(r) ? float.MinValue : Thin(r) < 13 ? -50f : 0f) - Facade(c, r) + AreaOf(r) * 0.2f);
+                // the pharmacy after the imaging rooms (their scanners want the square rooms), a room of its own size so every
+                // piece of its layout fits (ClinicRooms.PharmacyLayoutOf): one door off a corridor, no windows
+                // (LevelGeometry.WindowCuts), near the core; 30–90 m², the bigger the better up to ~55 (shelves on the walls, a
+                // counter, rows of shelving or islands in the middle with walks round them), 4.5 m across at least; where the
+                // floor has none, the biggest of 20–50 m² (shelves and one piece)
+                bool pharmacy = false;
+                Take(RoomType.Pharmacy, 1, r => Size(r, 30f, 90f) + Door(r) + (Thin(r) < 9 ? float.MinValue : 0f) - Facade(c, r) * 2f
+                    + Mathf.Min(AreaOf(r), 55f) * 0.3f - Mathf.Min(Near(core, r), 20f) * 0.2f);
+                foreach (var r in rooms) pharmacy |= r.Typed && r.Type == RoomType.Pharmacy;
+                if (!pharmacy)
+                    Take(RoomType.Pharmacy, 1, r => Size(r, 20f, 50f) + Door(r) + (Thin(r) < 8 ? float.MinValue : 0f) - Facade(c, r) * 2f
+                        + Mathf.Min(AreaOf(r), 40f) * 0.25f - Mathf.Min(Near(core, r), 20f) * 0.2f);
                 Take(RoomType.LockerRoom, 1, r => Size(r, 14f, 45f) - Facade(c, r));
                 // the lab: a big one (its wall pieces round an island with walks on both sides), at least 5 m across if it can
                 Take(RoomType.Lab, 1, r => Size(r, 16f, 70f) + Mathf.Min(AreaOf(r), 50f) * 0.12f + (Thin(r) < 10 ? -8f : 0f) + (float)rng.NextDouble());
@@ -80,6 +95,29 @@ namespace Stealth.Level
             {
                 if (top) Take(RoomType.Operating, 2, r => Size(r, 26f, 80f) + (nearCorridor.Contains(r) ? 0f : float.MinValue) + (Thin(r) < 11 || !Square(r) ? float.MinValue : 0f) - Facade(c, r) * 0.5f + (r.Cluster >= 0 ? 6f : 0f) + AreaOf(r) * 0.1f);
                 if (top) Take(RoomType.Imaging, 1, r => Size(r, 22f, 70f) + Door(r) + (Thin(r) < 9 || !Square(r) ? float.MinValue : Thin(r) < 13 ? -50f : 0f) - Facade(c, r));
+                // the intensive care, on the first floor above the admissions (one a hospital): one door off a corridor, a
+                // room of its own size so every piece of its layout fits (ClinicRooms.IcuLayoutOf: a single room round one
+                // bed under 36 m², a bay of beds or glass cubicles above)
+                if (f == 1)
+                {
+                    bool icu = false;
+                    // one in three is a single room (its own stream): a small room round its one bed, so it is full of the
+                    // bed's kit — in a 55 m² room the bed and its machines stood lost in an empty floor
+                    // (5 m across, ~30 m²: the door's clear space and the patrol spot inside it take ~1.8 m of the room, the
+                    // bed with its 0.3 m off the wall 2.5 m — 4–4.5 m rooms of 20–25 m² took no bed at all)
+                    if (c.Rng(Salt.IcuRoom).Next(3) == 0)
+                        Take(RoomType.IntensiveCare, 1, r => Size(r, 25f, 35.5f) + Door(r) + (Thin(r) < 10 ? float.MinValue : 0f) + (Square(r) ? IcuRectangle : 0f)
+                            - Mathf.Abs(AreaOf(r) - 30f) * 0.5f - Mathf.Min(Near(core, r), 20f) * 0.1f);
+                    foreach (var r in rooms) icu |= r.Typed && r.Type == RoomType.IntensiveCare;
+                    // (a plain rectangle above all: its beds go a bay at a time along long straight walls — an L round the
+                    // courtyard's corner held one)
+                    if (!icu) Take(RoomType.IntensiveCare, 1, r => Size(r, 36f, 80f) + Door(r) + (Thin(r) < 9 ? float.MinValue : 0f) + (Square(r) ? IcuRectangle : 0f)
+                        + Mathf.Min(AreaOf(r), 55f) * 0.3f - Mathf.Min(Near(core, r), 20f) * 0.1f);
+                    foreach (var r in rooms) icu |= r.Typed && r.Type == RoomType.IntensiveCare;
+                    if (!icu)
+                        Take(RoomType.IntensiveCare, 1, r => Size(r, 16f, 40f) + Door(r) + (Thin(r) < 7 ? float.MinValue : 0f) + (Square(r) ? IcuRectangle : 0f)
+                            + Mathf.Min(AreaOf(r), 30f) * 0.25f);
+                }
                 // the nurse station: on a corridor, in the middle of the floor
                 var mid = Middle(rooms);
                 Take(RoomType.NurseStation, 1, r => Size(r, 10f, 34f) + Door(r) + (Thin(r) >= 10 ? 0f : -15f) /* (5 m: the counter and the chairs behind it) */ + (r.Cluster >= 0 ? -20f : 0f) + (r.Piece is RegionPiece.Row or RegionPiece.Single ? 0f : -20f) - (new Vector2(Mean(r).x, Mean(r).y) - mid).magnitude * 0.05f);

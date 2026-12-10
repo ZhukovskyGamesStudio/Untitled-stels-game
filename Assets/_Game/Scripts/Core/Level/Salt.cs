@@ -9,7 +9,7 @@ namespace Stealth.Level
     {
         // the house and its plan
         public const int HouseKind = 0x4B1D, HouseKindSeed = 0x5EED, HouseTitle = 0x4E41, HouseSize = 0x512E, Program = 0x9206, PlanAttempt = 0xBAD;
-        public const int Furniture = 0xF0E, Practice = 0xD0C7, Morgue = 0x3069, ClinicLab = 0x1AB5, StorageRoom = 0x5702, RaisedVents = 0x4856, Terminals = 0x7E41, Locks = 0x10C4;
+        public const int Furniture = 0xF0E, Practice = 0xD0C7, Morgue = 0x3069, ClinicLab = 0x1AB5, Pharmacy = 0x9A4C, Icu = 0x1C0B, IcuRoom = 0x1C0D, StorageRoom = 0x5702, RaisedVents = 0x4856, Terminals = 0x7E41, Locks = 0x10C4;
         public const int ChargingRoom = 0xC4A6, Wards = 0x3A2D, Vents = 0x7E47, VentLids = 0x6A7E, VentClimbs = 0xC1B;
         public const int Utilities = 0x51E7, City = 0xC17E, CityDetail = 0xC1D7, Decor = 0x0DECA7, StreetDoors = 0xD00E;
         // the house's own grounds: paths, car parks, lawns, trees, fences (YardPlan; one stream per step: index = the step)
@@ -23,7 +23,7 @@ namespace Stealth.Level
         public const int Objective = 0x0B7E, ObjectiveFinish = 0x0B81, VaultTreasure = 0x0B82;
         public const int SafeCode = 0x5AFE, VaultConsoleCode = 0x0C05;
         // code safes: which safes take a keypad and their codes; where their notes lie
-        public const int CodeSafes = 0xC0DE, CodeNotes = 0xC0D7, SafeLoot = 0x5AF1;
+        public const int CodeSafes = 0xC0DE, CodeNotes = 0xC0D7, SafeLoot = 0x5AF1, DrugCodes = 0xD2C0;
         // the sewer
         public const int Sewer = 0x5E3E, SewerHall = 0x5E4A, Camp = 0xCA3B, CampPeople = 0xCA3C, Stalls = 0x5A11, StallDeals = 0x5A12, StallTrade = 0x5A13, StallPeople = 0x5A14, CarUnload = 0xCA60, CarLoad = 0xCA61, RouteFuel = 0xF0E1, RouteLate = 0x1A7E, RouteApart = 0x1A7F;
         // crafting: the run's recipes, what breaks at a failed combine, the blueprints and chess pieces of a house, what an unscrewed device drops

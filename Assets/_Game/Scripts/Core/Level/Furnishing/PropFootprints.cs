@@ -271,6 +271,33 @@ namespace Stealth.Level
             [PropKind.LabIsland] = Rect.MinMaxRect(-0.9f, -0.75f, 0.9f, 0.75f), // (a bench module: rows of them end to end)
             [PropKind.BiosafetyCabinet] = Rect.MinMaxRect(-0.65f, -0.4f, 0.65f, 0.43f),
             [PropKind.LabFreezer] = Rect.MinMaxRect(-0.44f, -0.43f, 0.47f, 0.53f), // (its latch out in front, the hinges and the port at its sides)
+            // the pharmacy (hospital_pharmacy.py, drug_dispenser.py)
+            [PropKind.PharmacyCounter] = Rect.MinMaxRect(-1.2f, -0.375f, 1.2f, 0.375f),
+            [PropKind.PharmacyCounterBow] = Rect.MinMaxRect(-1.2f, -0.5f, 1.2f, 0.5f), // (its bowed front reaches 0.5 m, the back too)
+            [PropKind.PharmacyShelf] = Rect.MinMaxRect(-0.6f, -0.21f, 0.6f, 0.21f),
+            [PropKind.PharmacyShelfWood] = Rect.MinMaxRect(-0.6f, -0.25f, 0.6f, 0.25f),
+            [PropKind.PharmacyGondola] = Rect.MinMaxRect(-0.9f, -0.45f, 0.9f, 0.45f),
+            [PropKind.PharmacySteelShelf] = Rect.MinMaxRect(-0.5f, -0.25f, 0.5f, 0.25f),
+            [PropKind.PharmacyTable] = Rect.MinMaxRect(-1.2f, -0.6f, 1.2f, 0.6f),
+            // the intensive care (hospital_icu.py, hospital_icu_fit.py)
+            [PropKind.IcuBed] = Rect.MinMaxRect(-0.498f, -1.099f, 0.498f, 1.119f),
+            [PropKind.IcuBoom] = Rect.MinMaxRect(-0.416f, -0.22f, 0.416f, 1.216f),
+            [PropKind.Ventilator] = Rect.MinMaxRect(-0.266f, -0.269f, 0.258f, 0.265f),
+            [PropKind.InfusionPole] = Rect.MinMaxRect(-0.272f, -0.28f, 0.272f, 0.238f),
+            [PropKind.PatientRecliner] = Rect.MinMaxRect(-0.406f, -0.46f, 0.406f, 0.46f),
+            [PropKind.IcuWallCounter] = Rect.MinMaxRect(-1.2f, -0.31f, 1.2f, 0.31f),
+            [PropKind.GlassPartition] = Rect.MinMaxRect(-1.5f, -0.03f, 1.5f, 0.03f),
+            [PropKind.LouvredCupboard] = Rect.MinMaxRect(-0.6f, -0.303f, 0.6f, 0.303f),
+            [PropKind.AdvancedPc] = Rect.MinMaxRect(-0.75f, -0.35f, 0.75f, 0.35f),
+            [PropKind.TallStool] = Rect.MinMaxRect(-0.283f, -0.291f, 0.283f, 0.291f),
+            // (hospital_icu_bedside.py: the table's column at -x, its open side under the tray to +x)
+            [PropKind.OverbedTable] = Rect.MinMaxRect(-0.406f, -0.219f, 0.406f, 0.219f),
+            [PropKind.CrrtMachine] = Rect.MinMaxRect(-0.268f, -0.266f, 0.268f, 0.268f),
+            [PropKind.ChartingCart] = Rect.MinMaxRect(-0.365f, -0.355f, 0.358f, 0.35f),
+            // (hospital_icu_carts.py: the crash cart's drawers to +y, its oxygen bottle at -x, push handle and pole at +x)
+            [PropKind.IcuCrashCart] = Rect.MinMaxRect(-0.406f, -0.281f, 0.406f, 0.278f),
+            [PropKind.SupplyCart] = Rect.MinMaxRect(-0.463f, -0.262f, 0.463f, 0.262f),
+            [PropKind.DrugDispenser] = Rect.MinMaxRect(-0.5f, -0.38f, 0.5f, 0.41f), // (the keypad on its door out in front)
             // the apartment block (Tools/Blender/apartments.py)
             [PropKind.DoubleBed] = Rect.MinMaxRect(-0.8f, -1.025f, 0.8f, 1.025f),
             [PropKind.Wardrobe] = Rect.MinMaxRect(-0.6f, -0.3f, 0.6f, 0.31f),
@@ -288,7 +315,7 @@ namespace Stealth.Level
         /// <summary>Round-2 pieces hung on a wall (a clock, a board, a cabinet): no footprint on the floor to walk into.</summary>
         internal static readonly HashSet<PropKind> Hung = new() { PropKind.WallClock, PropKind.ProjectorScreen, PropKind.ChangingTable, PropKind.TowelDispenser, PropKind.FireCabinet, PropKind.NoticeBoard, PropKind.MapBoard, PropKind.AlarmPanel, PropKind.DefibCabinet,
             PropKind.HoseReel, PropKind.BedHeadwall, PropKind.BedCurtain, PropKind.SurgicalLights, PropKind.HandSanitizer,
-            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer };
+            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer, PropKind.IcuBoom };
 
         /// <summary>
         /// Big pieces that stand higher than a window's sill by more than a monitor does (shelving, lockers, fridges,
@@ -311,6 +338,8 @@ namespace Stealth.Level
             PropKind.Wardrobe, PropKind.ElevatorDoors, PropKind.HallHooks, PropKind.BathVanity, PropKind.MedFridge,
             PropKind.MorgueCooler, PropKind.MorgueCoolerSmall,
             PropKind.ReagentShelf, PropKind.BiosafetyCabinet, PropKind.LabFreezer, PropKind.LabIsland,
+            PropKind.PharmacyShelf, PropKind.PharmacyShelfWood, PropKind.PharmacySteelShelf, PropKind.DrugDispenser,
+            PropKind.IcuWallCounter, PropKind.LouvredCupboard, PropKind.AdvancedPc, // (not the ICU's glass partition: it hides no window)
         };
 
         /// <summary>Pieces that hang on the wall itself: never on a window's glass or its frame.</summary>
@@ -319,7 +348,7 @@ namespace Stealth.Level
             PropKind.WallCabinet, PropKind.WallClock, PropKind.HandDryer, PropKind.TowelDispenser, PropKind.ChangingTable, PropKind.FireCabinet,
             PropKind.NoticeBoard, PropKind.MapBoard, PropKind.AlarmPanel, PropKind.DefibCabinet, PropKind.ProjectorScreen, PropKind.AcousticPanel,
             PropKind.DartBoard, PropKind.HoseReel, PropKind.BedHeadwall, PropKind.SurgicalLights, PropKind.HandSanitizer,
-            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer,
+            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer, PropKind.IcuBoom,
             PropKind.DartBoard, PropKind.HoseReel, PropKind.ConduitGrowth,
         };
 
@@ -378,7 +407,7 @@ namespace Stealth.Level
         internal static bool InTheWay(PropKind k) =>
             k is not (PropKind.Partition or PropKind.DeskLamp or PropKind.CoffeeMachine or PropKind.Hatch or PropKind.ShaftHatch or PropKind.Microwave
                 or PropKind.WallCabinet or PropKind.HandDryer or PropKind.AcousticPanel or PropKind.DartBoard or PropKind.AreaRug
-                or PropKind.BayLines or PropKind.BedCurtain or PropKind.SurgicalLights) && !Hung.Contains(k);
+                or PropKind.BayLines or PropKind.BedCurtain or PropKind.SurgicalLights or PropKind.IcuBoom) && !Hung.Contains(k);
 
         /// <summary>
         /// How far from the wall's face a piece's origin goes so its back touches the wall: standing furniture keeps

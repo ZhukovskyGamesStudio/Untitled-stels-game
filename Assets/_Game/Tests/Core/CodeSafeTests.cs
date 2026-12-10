@@ -121,8 +121,8 @@ namespace Stealth.Tests
                 // (the shared house is not changed: its spots copied, the notes chosen again with every safe coded)
                 var spots = new List<Vector3>(l.ItemSpots);
                 var coded = SafeCodes.Choose(l, AllCoded, spots);
-                int houseSafes = l.Props.Count(p => p.Kind == PropKind.Safe);
-                Assert.AreEqual(houseSafes, coded.Count, $"seed {l.Seed}: every safe takes a code at share 1");
+                int houseSafes = l.Props.Count(p => p.Kind is PropKind.Safe or PropKind.DrugDispenser);
+                Assert.AreEqual(houseSafes, coded.Count, $"seed {l.Seed}: every safe (and every dispensing machine) takes a code at share 1");
                 Assert.AreEqual(coded.Count, coded.Select(c => c.Prop).Distinct().Count(), "one entry (one note) a safe");
                 Assert.AreEqual(coded.Count, coded.Select(c => c.Note).Distinct().Count(), "no two notes on one spot");
                 Assert.AreEqual(coded.Count, coded.Select(c => (c.Alphabet, c.Code)).Distinct().Count(), "each safe takes only its own code");
@@ -131,7 +131,7 @@ namespace Stealth.Tests
                     safes++;
                     if (c.Alphabet == CodeAlphabet.Letters) letters++;
                     else digits++;
-                    Assert.AreEqual(PropKind.Safe, l.Props[c.Prop].Kind);
+                    Assert.That(l.Props[c.Prop].Kind is PropKind.Safe or PropKind.DrugDispenser);
                     Assert.IsTrue(SafeCodes.OffTheFloor(c.Note), $"seed {l.Seed}: a note lies on furniture, not on the floor ({c.Note})");
                     Assert.IsFalse(spots.Contains(c.Note), "the note's spot is taken from the loot");
                     var room = l.RoomAt(c.Note + Vector3.up * 0.3f);
@@ -159,16 +159,20 @@ namespace Stealth.Tests
                 foreach (var c in l.CodeSafes)
                 {
                     coded++;
-                    Assert.AreEqual(PropKind.Safe, l.Props[c.Prop].Kind);
+                    Assert.That(l.Props[c.Prop].Kind is PropKind.Safe or PropKind.DrugDispenser);
                     Assert.IsFalse(l.ItemSpots.Contains(c.Note), $"seed {l.Seed}: no loot on a note");
                     Assert.AreEqual(c.Prop, l.CodeSafeOf(c.Prop)?.Prop);
                 }
                 for (int i = 0; i < l.Props.Count; i++)
+                {
                     if (l.Props[i].Kind == PropKind.Safe && l.CodeSafeOf(i) == null) dial++;
+                    if (l.Props[i].Kind == PropKind.DrugDispenser) Assert.IsNotNull(l.CodeSafeOf(i), $"seed {l.Seed}: a dispensing machine always takes a code");
+                }
             }
             Assert.Greater(coded, 0, "some safes take a code");
             Assert.Greater(dial, 0, "some keep the dial");
-            Assert.IsEmpty(SafeCodes.Choose(TestHouses.Corpus(1)[0], new FeatureSettings { CodeSafeShare = 0f }, new List<Vector3>()), "share 0: none");
+            var none = TestHouses.Corpus(1)[0];
+            Assert.AreEqual(none.Props.Count(p => p.Kind == PropKind.DrugDispenser), SafeCodes.Choose(none, new FeatureSettings { CodeSafeShare = 0f }, new List<Vector3>()).Count, "share 0: no safe (a dispensing machine still)");
         }
 
         [Test]

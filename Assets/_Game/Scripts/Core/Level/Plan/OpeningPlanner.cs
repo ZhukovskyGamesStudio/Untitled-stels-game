@@ -110,7 +110,7 @@ namespace Stealth.Level
         internal static bool OwnDoor(HousePlan plan, (int, int) key) =>
             (Touches(plan, key, RoomType.PaintBooth) && Touches(plan, key, RoomType.Workshop)) || (Touches(plan, key, RoomType.Utility) && Touches(plan, key, RoomType.Lobby))
             || (Touches(plan, key, RoomType.Corridor) && (Touches(plan, key, RoomType.Ward) || Touches(plan, key, RoomType.NurseStation)
-                || Touches(plan, key, RoomType.Operating) || Touches(plan, key, RoomType.Imaging) || Touches(plan, key, RoomType.Morgue)));
+                || Touches(plan, key, RoomType.Operating) || Touches(plan, key, RoomType.Imaging) || Touches(plan, key, RoomType.Morgue) || Touches(plan, key, RoomType.Pharmacy) || Touches(plan, key, RoomType.IntensiveCare)));
 
         internal static bool Touches(HousePlan plan, (int, int) key, RoomType t) => plan.Rooms[key.Item1].Type == t || plan.Rooms[key.Item2].Type == t;
 

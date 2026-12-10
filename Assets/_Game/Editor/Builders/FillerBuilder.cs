@@ -32,7 +32,7 @@ namespace Stealth.EditorTools
         static readonly HashSet<PropKind> NoFiller = new()
         {
             PropKind.Stove, PropKind.Microwave, PropKind.WashingMachine, PropKind.Dishwasher, PropKind.FumeHood, PropKind.Safe,
-            PropKind.ToiletStall, PropKind.MedWorkstation,
+            PropKind.ToiletStall, PropKind.MedWorkstation, PropKind.DrugDispenser,
         };
 
         enum FillTheme { Office, Kitchen, Bath, Clothes, Shoes, Media, Clinic }
@@ -44,7 +44,7 @@ namespace Stealth.EditorTools
             PropKind.Wardrobe or PropKind.Dresser or PropKind.NightTable or PropKind.Lockers => FillTheme.Clothes,
             PropKind.ShoeCabinet => FillTheme.Shoes,
             PropKind.TvStand or PropKind.AvCredenza or PropKind.GamingCorner => FillTheme.Media,
-            PropKind.MedicationCart or PropKind.AnesthesiaMachine => FillTheme.Clinic,
+            PropKind.MedicationCart or PropKind.AnesthesiaMachine or PropKind.IcuCrashCart => FillTheme.Clinic,
             _ => FillTheme.Office,
         };
 

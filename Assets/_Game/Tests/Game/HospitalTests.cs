@@ -196,6 +196,119 @@ namespace Stealth.Tests
         }
 
         /// <summary>
+        /// Every hospital keeps a pharmacy on the ground floor: one door, a room of its own size so its layout fits — the
+        /// dispensary's shelving behind its counter, the stock room's rows of steel shelving and its work table, the automated
+        /// pharmacy's shelf islands — and in each a dispensing machine locked with a code whose note lies elsewhere.
+        /// </summary>
+        [Test]
+        public void ThePharmacyIsDownstairsWithItsShelvesAndLockedMachine()
+        {
+            int houses = 0, pharmacies = 0, big = 0, ownPieces = 0, locked = 0;
+            var layouts = new HashSet<PharmacyLayout>();
+            var seen = new System.Text.StringBuilder();
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4))
+            {
+                houses++;
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                IEnumerable<PropKind> In(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind);
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Pharmacy))
+                {
+                    pharmacies++;
+                    Assert.AreEqual(0, r.Floor, $"{name}: the pharmacy is on the ground floor");
+                    Assert.AreNotEqual(l.ExitRoom, r.Id, $"{name}: not the way out");
+                    var kinds = In(r).ToList();
+                    var layout = ClinicRooms.PharmacyLayoutOf(l.Seed, r.Id);
+                    layouts.Add(layout);
+                    if (r.Area >= 30f) big++;
+                    bool own = layout switch
+                    {
+                        PharmacyLayout.Dispensary => kinds.Any(k => k is PropKind.PharmacyCounter or PropKind.PharmacyCounterBow)
+                            && kinds.Count(k => k is PropKind.PharmacyShelf or PropKind.PharmacyShelfWood) >= 2,
+                        PharmacyLayout.Stock => kinds.Contains(PropKind.PharmacyTable) && kinds.Count(k => k == PropKind.PharmacySteelShelf) >= 4,
+                        _ => kinds.Contains(PropKind.PharmacyGondola) && kinds.Contains(PropKind.PharmacyShelf),
+                    };
+                    if (own) ownPieces++;
+                    for (int i = 0; i < l.Props.Count; i++)
+                    {
+                        if (l.Props[i].Kind != PropKind.DrugDispenser || l.Plan.RoomAt(l.Props[i].Position + Vector3.up * 0.3f) != r) continue;
+                        var code = l.CodeSafeOf(i);
+                        Assert.IsNotNull(code, $"{name}: a dispensing machine without a code");
+                        Assert.AreNotEqual(r, l.Plan.RoomAt(code.Value.Note + Vector3.up * 0.3f), $"{name}: its note lies in another room");
+                        locked++;
+                        break;
+                    }
+                    seen.AppendLine($"{name}: pharmacy {r.Area:0} m² {layout}: {string.Join(", ", kinds.GroupBy(k => k).Select(g => $"{g.Key} x{g.Count()}"))}");
+                }
+                Assert.LessOrEqual(l.Rooms.Count(r => r.Type == RoomType.Pharmacy), 1, $"{name}: one pharmacy");
+            }
+            Assert.GreaterOrEqual(pharmacies, houses * 0.8f, $"hospitals with a pharmacy: {pharmacies} of {houses}\n{seen}");
+            Assert.GreaterOrEqual(big, pharmacies * 0.7f, $"pharmacies of 30 m² and more: {big} of {pharmacies}\n{seen}");
+            Assert.GreaterOrEqual(ownPieces, pharmacies * 0.8f, $"pharmacies with what makes their kind: {ownPieces} of {pharmacies}\n{seen}");
+            Assert.GreaterOrEqual(locked, pharmacies * 0.9f, $"pharmacies with their locked dispensing machine: {locked} of {pharmacies}\n{seen}");
+            Assert.AreEqual(3, layouts.Count, $"the dispensary, the stock room and the automated pharmacy all come up\n{seen}");
+        }
+
+        /// <summary>What the intensive care is furnished with: its beds and their kit, its station and its wall pieces.</summary>
+        static readonly HashSet<PropKind> IcuOwn = new()
+        {
+            PropKind.IcuBed, PropKind.BedHeadwall, PropKind.IcuBoom, PropKind.InfusionPole, PropKind.Ventilator, PropKind.BedCurtain,
+            PropKind.GlassPartition, PropKind.IcuWallCounter, PropKind.AdvancedPc, PropKind.TallStool, PropKind.LouvredCupboard,
+            PropKind.MedFridge, PropKind.HandSanitizer,
+            PropKind.OverbedTable, PropKind.CrrtMachine, PropKind.ChartingCart, PropKind.IcuCrashCart, PropKind.SupplyCart,
+        };
+
+        /// <summary>
+        /// Every hospital keeps an intensive care on its first upper floor: one door, a room of its own size so its layout
+        /// fits — the single room's bed with its pump pole, the open bay's row of beds in their curtains, the glass cubicles'
+        /// beds between partitions — with only its own furniture, and in the bays the nurse's workstation facing them.
+        /// </summary>
+        [Test]
+        public void TheIntensiveCareIsUpstairsWithItsBeds()
+        {
+            int houses = 0, units = 0, ownPieces = 0, bays = 0, desks = 0;
+            var layouts = new HashSet<IcuLayout>();
+            var seen = new System.Text.StringBuilder();
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4))
+            {
+                houses++;
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                IEnumerable<PropKind> In(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind);
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.IntensiveCare))
+                {
+                    units++;
+                    Assert.AreEqual(1, r.Floor, $"{name}: the intensive care is on the first floor up");
+                    Assert.AreNotEqual(l.ExitRoom, r.Id, $"{name}: not the way out");
+                    var kinds = In(r).ToList();
+                    // only its own pieces (a doctor's wooden desk, armchairs, a night table, plants and bins, an office
+                    // console with a laptop made it a generic room)
+                    var foreign = kinds.Where(k => !IcuOwn.Contains(k)).Distinct().ToList();
+                    Assert.IsEmpty(foreign, $"{name}: not intensive care furniture: {string.Join(", ", foreign)}");
+                    var layout = ClinicRooms.IcuLayoutOf(l.Seed, r);
+                    layouts.Add(layout);
+                    int beds = kinds.Count(k => k == PropKind.IcuBed);
+                    bool own = layout switch
+                    {
+                        IcuLayout.Single => beds == 1 && kinds.Contains(PropKind.InfusionPole),
+                        IcuLayout.OpenBay => beds >= 2 && kinds.Contains(PropKind.BedCurtain),
+                        _ => beds >= 2 && kinds.Count(k => k == PropKind.GlassPartition) >= 2,
+                    };
+                    if (own) ownPieces++;
+                    if (layout != IcuLayout.Single)
+                    {
+                        bays++;
+                        if (kinds.Contains(PropKind.AdvancedPc) || kinds.Contains(PropKind.ChartingCart)) desks++; // (the station, or her computer on wheels at a wall)
+                    }
+                    seen.AppendLine($"{name}: intensive care {r.Area:0} m² {layout}: {string.Join(", ", kinds.GroupBy(k => k).Select(g => $"{g.Key} x{g.Count()}"))}");
+                }
+                Assert.LessOrEqual(l.Rooms.Count(r => r.Type == RoomType.IntensiveCare), 1, $"{name}: one intensive care");
+            }
+            Assert.GreaterOrEqual(units, houses * 0.8f, $"hospitals with an intensive care: {units} of {houses}\n{seen}");
+            Assert.GreaterOrEqual(ownPieces, units * 0.8f, $"intensive cares with what makes their kind: {ownPieces} of {units}\n{seen}");
+            Assert.GreaterOrEqual(desks, bays * 0.7f, $"bays with the nurse's workstation: {desks} of {bays}\n{seen}");
+            Assert.AreEqual(3, layouts.Count, $"the single room, the open bay and the glass cubicles all come up\n{seen}");
+        }
+
+        /// <summary>
         /// A hospital's lab is one of three, by the seed: the analysis lab (its floor analysers), the chemistry lab (the
         /// fume hood and walls of reagent bottles and vials), the culture lab (the biosafety cabinet, sample freezers) —
         /// and most labs are big enough for their island.
