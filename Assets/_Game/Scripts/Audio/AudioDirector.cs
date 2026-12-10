@@ -210,7 +210,7 @@ namespace Stealth.Audio
         static Vector3 ListenerPosition(PlayerController me)
         {
             if (me != null && me.Listener != null && me.Listener.isActiveAndEnabled) return me.Listener.transform.position;
-            var cam = Camera.main;
+            var cam = SceneQuery.ViewCamera();
             return cam != null ? cam.transform.position : Vector3.zero;
         }
 

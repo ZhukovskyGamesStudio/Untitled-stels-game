@@ -445,7 +445,7 @@ namespace Stealth.Level
             UnityEngine.Profiling.Profiler.BeginSample("LB.Scan");
             if (Time.time >= m_NextScan) Scan();
             UnityEngine.Profiling.Profiler.EndSample();
-            var cam = PlayerController.Local != null && PlayerController.Local.Camera != null ? PlayerController.Local.Camera : Camera.main;
+            var cam = SceneQuery.ViewCamera();
             if (cam == null) return;
             var eye = cam.transform.position;
             UnityEngine.Profiling.Profiler.BeginSample("LB.RoomCulling");
@@ -606,7 +606,7 @@ namespace Stealth.Level
         public string DescribeQueue(int n)
         {
             var sb = new System.Text.StringBuilder();
-            var cam = PlayerController.Local != null && PlayerController.Local.Camera != null ? PlayerController.Local.Camera : Camera.main;
+            var cam = SceneQuery.ViewCamera();
             var eye = cam != null ? cam.transform.position : Vector3.zero;
             var plan = ActiveLevel.Layout?.Plan;
             int eyeRoom = plan != null ? plan.RoomAt(new Vector3(eye.x, LevelLayout.FloorY(LevelLayout.FloorOf(eye.y)) + 0.3f, eye.z))?.Id ?? -1 : -1;
@@ -635,7 +635,7 @@ namespace Stealth.Level
             for (int i = m_Lights.Count - 1; i >= 0; i--)
                 if (m_Lights[i].Light == null) m_Lights.RemoveAt(i);
                 else known.Add(m_Lights[i].Light);
-            foreach (var l in FindObjectsByType<Light>())
+            foreach (var l in SceneQuery.AllLights())
             {
                 if (l.type == LightType.Directional || l.shadows == LightShadows.None || known.Contains(l)) continue;
                 l.TryGetComponent<UniversalAdditionalLightData>(out var data);

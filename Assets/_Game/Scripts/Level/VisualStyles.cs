@@ -196,7 +196,7 @@ namespace Stealth.Level
         public static void AuditMissing()
         {
             int bad = 0;
-            foreach (var r in Object.FindObjectsByType<Renderer>())
+            foreach (var r in SceneQuery.AllRenderers())
             {
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
@@ -253,7 +253,7 @@ namespace Stealth.Level
             UndoReplacements();
             s_Family = s_HouseFamily = ModelFamily.None;
             s_HouseLook = null;
-            foreach (var r in Object.FindObjectsByType<Renderer>()) DressRenderer(r);
+            foreach (var r in SceneQuery.AllRenderers()) DressRenderer(r);
             StyleDecor.Clear();
             foreach (var (mat, orig) in s_Originals)
             {
@@ -386,7 +386,7 @@ namespace Stealth.Level
             s_HouseFamily = house;
             s_HouseLook = look;
             StyleParts.ShowAll(s_Current != null && g != null ? s_Current.name : null); // things with a model of their own in a style
-            foreach (var r in Object.FindObjectsByType<Renderer>())
+            foreach (var r in SceneQuery.AllRenderers())
             {
                 if (r != null) DressRenderer(r);
                 if (FrameBudget.Over) yield return true;
@@ -714,8 +714,7 @@ namespace Stealth.Level
         {
             if (s_Volume == null)
             {
-                foreach (var v in Object.FindObjectsByType<Volume>())
-                    if (v.isGlobal) { s_Volume = v; break; }
+                s_Volume = SceneQuery.GlobalVolume();
                 if (s_Volume == null) return;
                 s_BaseProfile = s_Volume.sharedProfile;
             }

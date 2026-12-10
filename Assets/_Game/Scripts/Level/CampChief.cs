@@ -113,7 +113,7 @@ namespace Stealth.Level
         {
             // the mark turns about the vertical to whoever looks at it
             if (Mark == null || !Mark.gameObject.activeSelf) return;
-            var cam = PlayerController.Local != null ? PlayerController.Local.Camera : Camera.main;
+            var cam = SceneQuery.ViewCamera();
             if (cam == null) return;
             var to = Mark.position - cam.transform.position;
             to.y = 0f;
