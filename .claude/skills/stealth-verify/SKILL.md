@@ -88,6 +88,13 @@ Tools/dev.sh assets           # только недостающее
 ```
 Успех — строка `[Builder] Assets built`. После — снова `Tools/dev.sh tests`.
 
+A forced rebuild gives every object inside an asset a new random file id, so git lists hundreds of files. What really
+changed: `python Tools/asset_drift.py` (assets that differ in content, with their lines); `--revert-ids` checks out the
+id-only ones. The committed assets equal a forced rebuild (A25): after `FORCE=1` the tool should list only what your
+builder change meant to change — anything else is a builder that gives a different result when its asset already exists
+(Print kept a tint, the web copied before it was set, the clouds' blend), fix the builder. "Build missing" never touches
+an existing asset: a builder change to one needs `FORCE=1` (or `REBUILD=<prefab>`) and its assets committed with it.
+
 ## 3. Билд и автопилот
 
 ```bash
