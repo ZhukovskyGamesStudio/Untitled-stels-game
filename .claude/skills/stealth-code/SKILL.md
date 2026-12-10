@@ -83,13 +83,20 @@ How the big components are cut (one pattern for all of them):
 - Новое поле, которое должны видеть все: поле в игровом компоненте → `NetworkVariable` + строка в `PushState`/`Pull` двойника. Для `Detector` — поле в `DetectorSnapshot`.
 - Тестовые хуки — только в `DevFlags`. Не добавляй статические «ForTest»-флаги в игровые классы. Игра их только читает (флаг на один раз — `DevFlags.TakeSeed/TakeLevel`), ставит автопилот — `DevFlagsTests`.
 
-## Static state survives Play
-
-- The editor enters Play without reloading the code (Enter Play Mode Options: no domain reload): a static field keeps what the last Play left in it.
-- Every mutable static of the game's code (a field, an auto-property with a setter, a field-like event, a `static readonly` list or dictionary that is filled at run time) is put back by its class's `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method — usually `static void ResetStatics()`, every static back to its initializer (as a fresh start has it). A static that must outlive a Play says why on its line: `// survives Play: …` (an event a static constructor hooks once, a cache of an asset).
-- `StaticStateTests` (Project) checks it by reading the source, for every file outside `Core/` and `Dev/` — no exceptions list. A singleton (`Instance`, `Active`, `Local`) goes back to null, a registry of live components (`All`) is cleared, a hook another layer sets (`Session.Backend`, `VoiceHub.Transport`) goes back to null — its setter's `Awake` runs after the reset; settings reload from the prefs (`GameSettings.EnsureLoaded`).
-- A static constructor runs once per code load, not per Play: hook events there only if the reset leaves them alone.
-
+## Static state survives Play
+
+
+
+- The editor enters Play without reloading the code (Enter Play Mode Options: no domain reload): a static field keeps what the last Play left in it.
+
+- Every mutable static of the game's code (a field, an auto-property with a setter, a field-like event, a `static readonly` list or dictionary that is filled at run time) is put back by its class's `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method — usually `static void ResetStatics()`, every static back to its initializer (as a fresh start has it). A static that must outlive a Play says why on its line: `// survives Play: …` (an event a static constructor hooks once, a cache of an asset).
+
+- `StaticStateTests` (Project) checks it by reading the source, for every file outside `Core/` and `Dev/` — no exceptions list. A singleton (`Instance`, `Active`, `Local`) goes back to null, a registry of live components (`All`) is cleared, a hook another layer sets (`Session.Backend`, `VoiceHub.Transport`) goes back to null — its setter's `Awake` runs after the reset; settings reload from the prefs (`GameSettings.EnsureLoaded`).
+
+- A static constructor runs once per code load, not per Play: hook events there only if the reset leaves them alone.
+
+
+
 ## Fields: public only for another layer (A27, 2026-12-10)
 
 - A field is `public` only when another layer (Core, Game, UI, Net) names it; otherwise `internal` — `[SerializeField] internal`
@@ -103,6 +110,34 @@ How the big components are cut (one pattern for all of them):
   (object initializer only — nobody changes it later). A plain public field is left only where others really write it after construction.
 - Reflection over "public fields" misses all of this: take `IsAssembly` fields and `k__BackingField`s too (`LayoutFingerprint`,
   `TuningTests.PrefabsHoldNoTuningNumbers` count `[SerializeField]` fields).
+
+## Dependencies you can read from the code (A28–A32, 2026-12-10)
+
+`Tests/Project/DependencyTests.cs` keeps these; each test's message says how to fix a violation.
+
+- **The run — through `Run`, never `GameManager.Instance`.** `Run.Stats`, `Run.Sewer`, `Run.Camp`, `Run.Cargo`… are the manager's
+  parts; `Run.View` (`IRunView`, read only: phase, house, alarm, quota, route, clocks), `Run.Items` (`IItemSpawner`), `Run.Alarm`
+  (`IAlarm`), `Run.Commands` (`IRunCommands`) are narrow views of the manager itself. All are null with no game: write `Run.X?.M()`.
+  A method that needs the run takes the narrowest of them as a parameter (`IRunView gm`), not `GameManager`. Only the holders
+  (GameManager and `Game/Manager/*`, `Run.cs`, `OfflineLinks`, `Boot`, Net, Dev) name `GameManager` (`GameManagerIsReachedOnlyThroughRun`).
+  Something new the UI must read → a member of `IRunView`; a new part → a property of `Run`.
+- **The scene is searched only by `SceneQuery`** (`Level/SceneQuery.cs`: every renderer, every light, the global volume, the view
+  camera). Everyone else holds references (fields, registries, `ActiveLevel`). `FindObjectsByType`, `GameObject.Find`, `Camera.main`
+  elsewhere fail `SceneIsSearchedOnlyBySceneQuery` (the autopilot aside).
+- **Live sets are `Registry<T>`** (Core): the keeper holds `static readonly List<T> s_All` and shows
+  `public static readonly Registry<T> All = new(s_All)` — read only for everyone else, `foreach` allocates nothing; only the keeper
+  adds, removes and clears (in `OnEnable/OnDisable` and the SubsystemRegistration reset). Find one thing with the keeper's named lookup
+  (`AutoDoor/Storage/SafeBox.ByIndex`, `Interactable.Find(kind, index)`, `WorldItem.FirstOf(shape)`, `Detector.Carrying(shape)`) —
+  add one there rather than a `FirstOrDefault` of your own. A public static collection anyone can change fails
+  `SharedCollectionsAreChangedOnlyByTheirKeeper`; a table filled where declared (`= new() { … }`) is a constant and allowed.
+- **A method named as a question changes nothing.** `Is/Has/Can/Get/Find/Count/Should/Was/Will/Contains…` must not write `m_`/`s_`
+  fields or call `Add/Remove/Clear…` on them (`QueryNamedMethodsChangeNoFields`; a lazy `??=` cache is fine, `Try…` is an attempt and
+  may change state). A method that finds parts and keeps them is `Bind…`, one that shows something is `Show…`, one that asks the
+  system now and then is `Poll…`. Methods guarded by `IsServer` end in `Server` (or are `On…Request` handlers); link methods are
+  `Send/Request/Broadcast…`.
+- **A decision is a Core rule, the component applies it.** A component's `switch` over states with timers inside is a rule waiting to
+  be extracted: return an enum of what to do (`RoleRules.Act` → `RoleAct`), keep the side effects in the component, test the rule in
+  `Tests/Core`. Dispatchers (`UseKind` → handler) and engine glue stay in the component.
 
 ## Стиль
 
