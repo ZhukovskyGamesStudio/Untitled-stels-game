@@ -209,7 +209,7 @@ namespace Stealth.Net
         void BuiltRpc(int seed) => m_Player.OnBuiltReport(seed);
 
         [Rpc(SendTo.Server)]
-        void GetUpRpc() => m_Player.OnGetUpRequest();
+        void GetUpRpc() => m_Player.Vitals.OnGetUpRequest();
 
         public void SendStruggle() => StruggleRpc();
 
@@ -266,7 +266,7 @@ namespace Stealth.Net
             m_Player.Terminals.TerminalServer(terminal, hasSteered && steered.TryGet(out var obj) ? obj.GetComponent<Detector>() : null, yaw);
 
         [Rpc(SendTo.Server)]
-        void CheatRpc(byte cheat, int arg) => m_Player.OnCheatRequest((Cheat)cheat, arg);
+        void CheatRpc(byte cheat, int arg) => m_Player.Cheats.OnCheatRequest((Cheat)cheat, arg);
 
         [Rpc(SendTo.Server)]
         void HatchRpc(bool hide) => m_Player.Callouts.OnHatchRequest(hide);
@@ -287,21 +287,21 @@ namespace Stealth.Net
         }
 
         [Rpc(SendTo.Server)]
-        void NoiseRpc(Vector3 position, float radius) => m_Player.OnNoiseRequest(position, radius);
+        void NoiseRpc(Vector3 position, float radius) => m_Player.Noise.OnNoiseRequest(position, radius);
 
         [Rpc(SendTo.Server)]
-        void GasKnockoutRpc() => m_Player.OnGasKnockoutRequest();
+        void GasKnockoutRpc() => m_Player.Vitals.OnGasKnockoutRequest();
 
         [Rpc(SendTo.Server)]
         void ReviveRpc(NetworkObjectReference target)
         {
-            if (target.TryGet(out var obj)) m_Player.OnReviveRequest(obj.GetComponent<PlayerController>());
+            if (target.TryGet(out var obj)) m_Player.Holds.OnReviveRequest(obj.GetComponent<PlayerController>());
         }
 
         [Rpc(SendTo.Server)]
         void HackRpc(NetworkObjectReference target)
         {
-            if (target.TryGet(out var obj)) m_Player.OnHackRequest(obj.GetComponent<IHackable>());
+            if (target.TryGet(out var obj)) m_Player.Holds.OnHackRequest(obj.GetComponent<IHackable>());
         }
 
         [Rpc(SendTo.Owner)]

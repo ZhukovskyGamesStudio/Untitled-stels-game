@@ -129,7 +129,7 @@ namespace Stealth.EditorTools
                             if (model != null)
                             {
                                 var thing = Object.Instantiate(model, anchor, false);
-                                PlayerController.HeldLocal(shot.Item, PlayerController.ModelBounds(shot.Item), out var p, out var q, out float s);
+                                PlayerHand.HeldLocal(shot.Item, PlayerHand.ModelBounds(shot.Item), out var p, out var q, out float s);
                                 thing.transform.localScale = Vector3.one * s;
                                 thing.transform.SetLocalPositionAndRotation(p, q);
                             }

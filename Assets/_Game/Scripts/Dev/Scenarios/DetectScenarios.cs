@@ -106,7 +106,7 @@ namespace Stealth.Game
             DevFlags.FreezeRobots = true;
             Release();
             Session.Despawn(robot.gameObject);
-            if (Me.IsServer) Me.ResetForLevelServer();
+            if (Me.IsServer) Me.Vitals.ResetForLevelServer();
             yield return new WaitForSeconds(0.5f);
         }
 
@@ -144,7 +144,7 @@ namespace Stealth.Game
             Log($"{label}: max suspicion {max:0.00}, states {states}" + (investigateAt >= 0f ? $", went to check after {investigateAt:0.0} s" : ""));
             DevFlags.FreezeRobots = true;
             Session.Despawn(robot.gameObject);
-            if (Me.IsServer) Me.ResetForLevelServer();
+            if (Me.IsServer) Me.Vitals.ResetForLevelServer();
             yield return new WaitForSeconds(0.5f);
         }
     }

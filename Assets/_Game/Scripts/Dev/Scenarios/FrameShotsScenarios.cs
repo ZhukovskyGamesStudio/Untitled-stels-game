@@ -43,8 +43,8 @@ namespace Stealth.Game
             QualitySettings.vSyncCount = 0;
             DevFlags.SkipGracePeriod = true;
             DevFlags.Peaceful = true;
-            Me.RequestCheat(Cheat.Invulnerable, true);
-            Me.RequestCheat(Cheat.Invisible, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.Invisible, true);
             yield return new WaitForSeconds(10f); // (the entry banner, the house's pictures taken at load)
             var l = ActiveLevel.Layout;
             var room = l.Rooms.Where(r => r.Floor == 0 && r.Levels == 1 && r.Area >= 12f).OrderByDescending(r => r.Area).FirstOrDefault();

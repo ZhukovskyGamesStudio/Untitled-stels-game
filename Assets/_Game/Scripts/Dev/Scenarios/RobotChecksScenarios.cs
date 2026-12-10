@@ -75,7 +75,7 @@ namespace Stealth.Game
             yield return Shot($"kind_{kind}_reacting");
             Log($"detect {kind}: noticed after {firstAware:0.0}s, max awareness {aware:0.00}, alarm={gm.AlarmActive}, hp {hp0}->{Me.Hp}");
             DevFlags.FreezeRobots = true;
-            if (Me.Hp < hp0 && Me.IsServer) Me.ResetForLevelServer();
+            if (Me.Hp < hp0 && Me.IsServer) Me.Vitals.ResetForLevelServer();
             yield return new WaitForSeconds(0.3f);
         }
 

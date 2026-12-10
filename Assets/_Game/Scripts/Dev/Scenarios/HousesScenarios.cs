@@ -38,8 +38,8 @@ namespace Stealth.Game
         /// </summary>
         internal IEnumerator HousesScenario()
         {
-            Me.RequestCheat(Cheat.KillRobots, true);
-            Me.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.KillRobots, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
             yield return new WaitForSeconds(6f);
             Report("start");
             foreach (var kind in new[] { HouseKind.Hospital, HouseKind.Garage, HouseKind.Apartments, HouseKind.Office })

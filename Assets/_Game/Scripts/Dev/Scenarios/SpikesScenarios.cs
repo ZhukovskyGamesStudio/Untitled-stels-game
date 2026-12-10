@@ -50,8 +50,8 @@ namespace Stealth.Game
             DevFlags.NoLampShadows = off.Contains("shadows");
             if (off.Length > 0) Log($"spikes: off — {off}");
             Log($"spikes: texture size {GameSettings.TextureSize}, {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsMemorySize} MB");
-            Me.RequestCheat(Cheat.Invulnerable, true);
-            Me.RequestCheat(Cheat.Invisible, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.Invisible, true);
             var l = ActiveLevel.Layout;
             yield return new WaitForSeconds(8f); // (the entry banner, the first frames of the house)
             using var profile = new PerfProfile { SpikeMs = 18f }; // (70 → 50 fps is felt: 33 ms missed it)

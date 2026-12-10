@@ -161,7 +161,7 @@ namespace Stealth.Player
         public void HealServer(int hp)
         {
             m_Player.Health.Heal(hp);
-            m_Player.PublishHealth();
+            m_Player.Vitals.PublishHealth();
         }
 
         /// <summary>Owner: hide in the hatch or climb out (also a test hook).</summary>

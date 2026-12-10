@@ -43,10 +43,12 @@ How the big components are cut (one pattern for all of them):
 - The component keeps its prefab fields, its state properties, its public face to the network and the base class.
 - Each subject is a `public sealed class` in a folder beside it, built lazily by the component and holding it as a
   `readonly` back field (`m_Player`, `m_Game`, `m_Robot`, `m_Inv`): `public PlayerHand Hand => m_HandPart ??= new PlayerHand(this);`.
+- A member an interface asks of the owner stays on it as a one-line forward (`PlayerController.HitServer` for `IIntruder` → `Vitals.HitServer`);
+  a static helper goes to the part it serves (`PlayerHand.HeldLocal`, `PlayerCallouts.MarkTarget`, `InventoryGridView.AddShape`).
 - Callers reach a subject's methods through its part: `player.Captivity.FreeServer`, `gm.Crafting.CombineServer`,
   `gm.Sewer.FeedServer`, `inventory.Stash.RequestStash`. A part needs something of the owner — the owner opens it as
   `internal` (one assembly) or `public` (Net, UI, Dev and the tests are other assemblies).
-- Where they live: `Scripts/Player/Parts/` (PlayerController), `Scripts/Game/Manager/` (GameManager),
+- Where they live: `Scripts/Player/Parts/` (PlayerController), `Scripts/Player/Rig/` (HumanRig), `Scripts/Game/Manager/` (GameManager),
   `Scripts/Enemies/Robot/` (RobotController), `Scripts/Player/Inventory/` (PlayerInventory), `Scripts/UI/Inventory/`
   (InventoryUI), `Scripts/Dev/Scenarios/` (the autopilot's scenario sets on `DevScenarioSet`), `Editor/Builders/` (the asset builder).
 - The asset builder is static: `AssetBuilder` keeps the menu items, the batch entry points (`-executeMethod`) and the shared

@@ -49,8 +49,8 @@ namespace Stealth.Game
                     for (float until = Time.time + 90f; Time.time < until && (ActiveLevel.Layout == before || !ActiveLevel.Ready);) yield return null;
                     yield return new WaitForSeconds(3f);
                 }
-                Me.RequestCheat(Cheat.KillRobots, true);
-                Me.RequestCheat(Cheat.Invulnerable, true);
+                Me.Cheats.RequestCheat(Cheat.KillRobots, true);
+                Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
                 yield return FinishShots(house == 0 ? "house" : house == 1 ? "office" : house == 2 ? "flats" : "hospital");
             }
             Log("finishes: done");

@@ -131,7 +131,7 @@ namespace Stealth.EditorTools
                     }
                     else
                     {
-                        PlayerController.HeldLocal(shape, PlayerController.ModelBounds(shape), out var p, out var q, out float s);
+                        PlayerHand.HeldLocal(shape, PlayerHand.ModelBounds(shape), out var p, out var q, out float s);
                         thing.transform.localScale = Vector3.one * s;
                         thing.transform.SetLocalPositionAndRotation(p, q);
                     }
@@ -163,7 +163,7 @@ namespace Stealth.EditorTools
                         {
                             rig.Types = true;
                             rig.TypeOn = thing.transform;
-                            rig.TypeBox = PlayerController.ModelBounds(shape);
+                            rig.TypeBox = PlayerHand.ModelBounds(shape);
                             rig.TypeHand = baked.Typing;
                             rig.UseClock = use;
                             rig.Pose(0f, false, false, pitch, holding: true);

@@ -21,16 +21,16 @@ namespace Stealth.Game
         public void SendUse(UseKind kind, int index) => Game?.Features.UseServer(m_P, kind, index);
         public void SendGadget() => Game?.Features.GadgetServer(m_P);
         public void SendBot(byte command) => Game?.Sewer.BotCommandServer(m_P, command);
-        public void SendCheat(Cheat cheat, int arg) => m_P.OnCheatRequest(cheat, arg);
+        public void SendCheat(Cheat cheat, int arg) => m_P.Cheats.OnCheatRequest(cheat, arg);
         public void Teleport(Vector3 position, Quaternion rotation) { } // nothing to smooth: the transform is already there
         public void PlaceOwner(Vector3 position, float yaw) => m_P.Placement.PlaceFromServer(position, yaw);
-        public void SendNoise(Vector3 position, float radius) => m_P.OnNoiseRequest(position, radius);
-        public void SendGasKnockout() => m_P.OnGasKnockoutRequest();
-        public void SendRevive(PlayerController target) => m_P.OnReviveRequest(target);
-        public void SendGetUp() => m_P.OnGetUpRequest();
+        public void SendNoise(Vector3 position, float radius) => m_P.Noise.OnNoiseRequest(position, radius);
+        public void SendGasKnockout() => m_P.Vitals.OnGasKnockoutRequest();
+        public void SendRevive(PlayerController target) => m_P.Holds.OnReviveRequest(target);
+        public void SendGetUp() => m_P.Vitals.OnGetUpRequest();
         public void SendBuilt(int seed) => m_P.OnBuiltReport(seed);
         public void SendStruggle() => m_P.Ailments.OnStruggleRequest();
-        public void SendHack(Detector target) => m_P.OnHackRequest(target);
+        public void SendHack(Detector target) => m_P.Holds.OnHackRequest(target);
         public void SendRemoteHack(Detector target, int terminal) => Game?.Hacks.RemoteHackServer(m_P, terminal, target);
         public void SendPing(Vector3 position) => m_P.Terminals.OnPingRequest(position);
         public void SendMark(Detector target) => m_P.Terminals.OnMarkRequest(target);

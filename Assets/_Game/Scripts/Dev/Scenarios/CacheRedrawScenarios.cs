@@ -39,8 +39,8 @@ namespace Stealth.Game
         {
             Application.targetFrameRate = -1;
             QualitySettings.vSyncCount = 0;
-            Me.RequestCheat(Cheat.Invulnerable, true);
-            Me.RequestCheat(Cheat.Invisible, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.Invisible, true);
             var l = ActiveLevel.Layout;
             Log($"cacheredraw: {Application.unityVersion}, cache {(ShadowCache.Enabled ? "on" : "off")}, {Screen.width}x{Screen.height}");
             yield return new WaitForSeconds(8f);

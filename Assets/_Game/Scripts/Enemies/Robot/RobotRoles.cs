@@ -81,7 +81,7 @@ namespace Stealth.Enemies
                     return;
                 case AttackKind.Sedate:
                     if (!lands) break;
-                    if (player != null) player.KnockOutServer(m_Robot.Cause);
+                    if (player != null) player.Vitals.KnockOutServer(m_Robot.Cause);
                     else target.HitServer(m_Robot.transform.position, m_Robot.Cause);
                     break;
                 case AttackKind.Shoot:

@@ -71,8 +71,8 @@ namespace Stealth.Player
                 safe.ShowFound(m_Player.DialFound);
             }
             if (m_Player.BodyView.Rig == null) return;
-            if (safe == null) m_Player.BodyView.Rig.LetGoOfDial();
-            else m_Player.BodyView.Rig.HoldDial(safe.KnobPoint, safe.Outward, safe.DialRadius, m_Player.DialTurn);
+            if (safe == null) m_Player.BodyView.Rig.Controls.LetGoOfDial();
+            else m_Player.BodyView.Rig.Controls.HoldDial(safe.KnobPoint, safe.Outward, safe.DialRadius, m_Player.DialTurn);
         }
 
         /// <summary>Owner, cracking a safe or at a vault panel: the eyes go to its dial or face (the mouse works it, not the view).</summary>
@@ -158,7 +158,7 @@ namespace Stealth.Player
                 case Items.SafeLock.Result.Wrong:
                     // A loud clank: robots with ears may come.
                     Audio.Sfx.At(Audio.Sfx.Bank?.Clank, host.position + Vector3.up, 1f, Audio.Sfx.Group.Items);
-                    m_Player.EmitNoise(Tuning.Items.Safes.WrongNoise);
+                    m_Player.Noise.EmitNoise(Tuning.Items.Safes.WrongNoise);
                     if (m_Player.CrackingConsole != null) m_Player.VaultPanels.PanelEventNow(VaultConsoleRules.Wrong);
                     break;
                 case Items.SafeLock.Result.Digit:

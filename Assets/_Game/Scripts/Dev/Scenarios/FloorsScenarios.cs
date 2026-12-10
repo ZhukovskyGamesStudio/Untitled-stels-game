@@ -518,7 +518,7 @@ namespace Stealth.Game
         internal IEnumerator StairsScenario()
         {
             DevFlags.FreezeRobots = true;
-            Me.CheatServer(Cheat.Invulnerable, true); // the gas outside
+            Me.Cheats.CheatServer(Cheat.Invulnerable, true); // the gas outside
             var l = ActiveLevel.Layout;
             var at = new Vector3(-14f, 0f, l.SizeZ / 2f);
             var stairs = Object.Instantiate(GameManager.Instance.Art.Stairs, at, Quaternion.identity);

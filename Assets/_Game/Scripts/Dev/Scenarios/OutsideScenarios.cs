@@ -39,8 +39,8 @@ namespace Stealth.Game
         /// </summary>
         internal IEnumerator OutsideScenario()
         {
-            Me.RequestCheat(Cheat.KillRobots, true);
-            Me.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.KillRobots, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
             yield return new WaitForSeconds(8f);
             var plan = ActiveLevel.Layout.Plan;
             var mid = new Vector3(plan.SizeX * 0.5f, 0f, plan.SizeZ * 0.5f);

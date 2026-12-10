@@ -16,6 +16,13 @@ namespace Stealth.Player
     /// </summary>
     public class HumanRig : MonoBehaviour
     {
+        HumanRigCaptive m_CaptivePart;
+        HumanRigControls m_ControlsPart;
+        /// <summary>Dragged by an ankle, in a cocoon, tearing out of a net (<see cref="HumanRigCaptive"/>).</summary>
+        public HumanRigCaptive Captive => m_CaptivePart ??= new HumanRigCaptive(this);
+        /// <summary>The hands on the steering wheel and a safe's dial (<see cref="HumanRigControls"/>).</summary>
+        public HumanRigControls Controls => m_ControlsPart ??= new HumanRigControls(this);
+
         public Animator Animator;
         [Tooltip("The head bone: tilted by the look pitch after the animation")]
         public Transform HeadBone;
@@ -222,11 +229,11 @@ namespace Stealth.Player
                     a.Half.localRotation = LimbIK.PartWay(a.Rest, a.Bone.localRotation, a.HalfRest, HumanSkeleton.ArmHalfShare);
         }
 
-        Transform m_UpperArmL, m_ForearmL, m_HandL, m_UpperArmR, m_ForearmR, m_ThighL, m_ShinL, m_ThighR, m_ShinR;
-        Transform m_KnuckleL, m_TipL, m_KnuckleR, m_TipR;
+        internal Transform m_UpperArmL, m_ForearmL, m_HandL, m_UpperArmR, m_ForearmR, m_ThighL, m_ShinL, m_ThighR, m_ShinR;
+        internal Transform m_KnuckleL, m_TipL, m_KnuckleR, m_TipR;
         bool m_BonesKnown;
 
-        void FindBones()
+        internal void FindBones()
         {
             if (m_BonesKnown || Animator == null || !Animator.isHuman) return;
             m_BonesKnown = true;
@@ -245,17 +252,8 @@ namespace Stealth.Player
             m_TipR = Animator.GetBoneTransform(HumanBodyBones.RightMiddleDistal);
         }
 
-        /// <summary>
-        /// The car's steering wheel this body drives with, in the world (<see cref="HoldWheel"/>, every frame; <see cref="LetGoOfWheel"/>):
-        /// where each hand holds its rim now and where it would with the wheel straight, the hub and the steering column
-        /// (from the wheel's face to the driver). Both hands go there by IK and turn with the wheel.
-        /// </summary>
-        struct WheelHands { public Vector3 Left, Right, Left0, Right0, Hub, Column; }
-        WheelHands m_WheelAt;
-        bool m_Driving;
-        float m_Wheel;
         /// <summary>How far the body was moved under the eyes last frame (<see cref="FirstPerson"/>): the hands' targets allow for it.</summary>
-        Vector3 m_EyeShift, m_SeatEye;
+        internal Vector3 m_EyeShift, m_SeatEye;
         bool m_Seated, m_SeatEyeSet;
 
         static readonly int SpeedId = Animator.StringToHash("Speed");
@@ -277,7 +275,7 @@ namespace Stealth.Player
         [System.NonSerialized] public bool Wrapped;
         bool m_Frozen;
         /// <summary>How far into the struggle with a net the limbs are (0..1, eased in and out).</summary>
-        float m_Struggle;
+        internal float m_Struggle;
         /// <summary>The time the struggle is played by (a still picture sets it; below zero: the game's own).</summary>
         [System.NonSerialized] public float StruggleClock = -1f;
 
@@ -289,33 +287,8 @@ namespace Stealth.Player
         public float ClimbFeet => m_Ladder.On ? transform.position.y - m_Ladder.Zero : m_ClimbFeet;
 
         float m_Pitch, m_Yaw, m_Ground, m_Hold, m_Look, m_Type;
-        Transform m_Neck;
+        internal Transform m_Neck;
 
-        /// <summary>The driver's hands on the wheel this frame (world points; see <see cref="HumanMath.WheelWrist"/>).</summary>
-        public void HoldWheel(Vector3 left, Vector3 right, Vector3 left0, Vector3 right0, Vector3 hub, Vector3 column)
-        {
-            m_WheelAt = new WheelHands { Left = left, Right = right, Left0 = left0, Right0 = right0, Hub = hub, Column = column.normalized };
-            m_Driving = true;
-        }
-
-        /// <summary>Not driving: the hands go back to what the take does with them.</summary>
-        public void LetGoOfWheel() => m_Driving = false;
-
-        /// <summary>A safe's dial this body turns (<see cref="HoldDial"/>, every frame; <see cref="LetGoOfDial"/>): the knob's face, its axis out of the door, its radius, the turn.</summary>
-        struct DialHand { public Vector3 Knob, Out; public float Radius, Turn; }
-        DialHand m_DialAt;
-        bool m_Dialing;
-        float m_Dial;
-
-        /// <summary>The right hand on a safe's dial this frame (world): the fist on the knob, the wrist twisting with the dial (<see cref="HumanMath.DialRoll"/>).</summary>
-        public void HoldDial(Vector3 knob, Vector3 outward, float radius, float turn)
-        {
-            m_DialAt = new DialHand { Knob = knob, Out = outward.normalized, Radius = radius, Turn = turn };
-            m_Dialing = true;
-        }
-
-        /// <summary>Off the dial: the hand goes back to what the take does with it.</summary>
-        public void LetGoOfDial() => m_Dialing = false;
         bool m_Planted, m_Holding;
         static readonly RaycastHit[] s_Floor = new RaycastHit[6];
 
@@ -334,8 +307,8 @@ namespace Stealth.Player
             m_Holding = HumanMath.Carries(holding, downed, seated, pose);
             m_Hold = Mathf.MoveTowards(m_Hold, m_Holding ? 1f : 0f, Time.deltaTime * 4f);
             m_Type = Mathf.MoveTowards(m_Type, Types && m_Holding ? 1f : 0f, Time.deltaTime * 5f);
-            m_Wheel = Mathf.MoveTowards(m_Wheel, m_Driving && seated && !downed ? 1f : 0f, Time.deltaTime * HumanMath.WheelReachRate);
-            m_Dial = Mathf.MoveTowards(m_Dial, m_Dialing && !seated && !downed ? 1f : 0f, Time.deltaTime * HumanMath.WheelReachRate);
+            Controls.m_Wheel = Mathf.MoveTowards(Controls.m_Wheel, Controls.m_Driving && seated && !downed ? 1f : 0f, Time.deltaTime * HumanMath.WheelReachRate);
+            Controls.m_Dial = Mathf.MoveTowards(Controls.m_Dial, Controls.m_Dialing && !seated && !downed ? 1f : 0f, Time.deltaTime * HumanMath.WheelReachRate);
             m_Pitch = HumanMath.HeadPitch(pitch, HumanMath.HeadShare(HeadFollow, pose), still);
             m_Look = pitch;
             m_ClimbFeet = pose == BodyPose.Ladder ? m_ClimbFeet + climb * Time.deltaTime : 0f;
@@ -358,8 +331,8 @@ namespace Stealth.Player
             if (frozen != m_Frozen) Animator.speed = frozen ? 0f : 1f;
             m_Frozen = frozen;
             // the right fingers close round the wheel's rim as they do round a handle (the fist, not the cupped palm)
-            if (Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, Mathf.Max(m_Wheel, m_Dial)));
-            Animator.SetFloat(CupId, Cupped && m_Wheel <= 0f && m_Dial <= 0f ? 1f : 0f, 0.08f, Time.deltaTime);
+            if (Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, Mathf.Max(Controls.m_Wheel, Controls.m_Dial)));
+            Animator.SetFloat(CupId, Cupped && Controls.m_Wheel <= 0f && Controls.m_Dial <= 0f ? 1f : 0f, 0.08f, Time.deltaTime);
         }
 
         /// <summary>Skips the blend of the hold (a still picture: Stealth → Human Pose Pictures).</summary>
@@ -368,9 +341,9 @@ namespace Stealth.Player
             m_OnLadder = Animator != null && Animator.GetInteger(PoseId) == (int)BodyPose.Ladder ? 1f : 0f;
             m_Hold = m_Holding ? 1f : 0f;
             m_Type = Types && m_Holding ? 1f : 0f;
-            m_Wheel = m_Driving ? 1f : 0f;
-            if (Animator != null && Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, m_Wheel));
-            if (Animator != null) Animator.SetFloat(CupId, Cupped && m_Wheel <= 0f ? 1f : 0f);
+            Controls.m_Wheel = Controls.m_Driving ? 1f : 0f;
+            if (Animator != null && Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, Controls.m_Wheel));
+            if (Animator != null) Animator.SetFloat(CupId, Cupped && Controls.m_Wheel <= 0f ? 1f : 0f);
         }
 
         /// <summary>
@@ -385,14 +358,14 @@ namespace Stealth.Player
             // before the chest where the take has it now (the bones still hold the last frame's pose here: near enough)
             var chest = Chest != null && size > 1e-4f ? body.InverseTransformPoint(Chest.position) / size : ChestStanding;
             Vector3 At(Vector3 standing) => body.position + body.rotation * (HumanSkeleton.CarryAt(standing, chest, ChestStanding) * size);
-            if (layer == HumanLayers.UpperBody && m_Wheel > 0f)
+            if (layer == HumanLayers.UpperBody && Controls.m_Wheel > 0f)
             {
-                OnTheWheel(size);
+                Controls.OnTheWheel(size);
                 return;
             }
-            if (layer == HumanLayers.UpperBody && m_Dial > 0f)
+            if (layer == HumanLayers.UpperBody && Controls.m_Dial > 0f)
             {
-                OnTheDial(size);
+                Controls.OnTheDial(size);
                 return;
             }
             if (layer == HumanLayers.UpperBody)
@@ -429,71 +402,6 @@ namespace Stealth.Player
             // animation instead, LateUpdate)
         }
 
-        /// <summary>
-        /// Both hands on the wheel's rim (the IK pass of the upper body): the wrists where the fingers close round the rim
-        /// (<see cref="HumanMath.WheelWrist"/>), turned with the wheel from the way the Sit take holds them, the elbows low and
-        /// out. The owner's body is moved under the eyes after the animation: the targets allow for last frame's shift.
-        /// </summary>
-        void OnTheWheel(float size)
-        {
-            var w = m_WheelAt;
-            var shift = Eyes != null ? m_EyeShift : Vector3.zero;
-            var body = transform;
-            var chest = Chest != null ? Chest.position : body.position + body.up * (ChestStanding.y * 0.75f * size);
-            Hand(AvatarIKGoal.LeftHand, AvatarIKHint.LeftElbow, w.Left, w.Left0, -1f, HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal, HumanBodyBones.LeftMiddleDistal);
-            Hand(AvatarIKGoal.RightHand, AvatarIKHint.RightElbow, w.Right, w.Right0, 1f, HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightMiddleDistal);
-
-            void Hand(AvatarIKGoal goal, AvatarIKHint hint, Vector3 at, Vector3 at0, float side, HumanBodyBones wristBone, HumanBodyBones knuckleBone, HumanBodyBones tipBone)
-            {
-                // the wrist where the fist's hollow goes round the rim: the hollow from the hand's own bones (last frame's
-                // pose: the hand turns slowly), or the rule of thumb before the bones are there
-                var wrist = HumanMath.WheelWrist(at, w.Hub, w.Column, size);
-                var hand = Animator.GetBoneTransform(wristBone);
-                var knuckle = Animator.GetBoneTransform(knuckleBone);
-                var tip = Animator.GetBoneTransform(tipBone);
-                if (hand != null && knuckle != null && tip != null)
-                    wrist = at - (HumanMath.FistHollow(hand.position, knuckle.position, tip.position) - hand.position);
-                // (the take's hand as it holds a wheel, turned as far as the rim turned under it)
-                var turn = Quaternion.FromToRotation(at0 - w.Hub, at - w.Hub);
-                var rotation = turn * Animator.GetIKRotation(goal);
-                var elbow = HumanSkeleton.WheelElbow;
-                Animator.SetIKPositionWeight(goal, m_Wheel);
-                Animator.SetIKRotationWeight(goal, m_Wheel);
-                Animator.SetIKHintPositionWeight(hint, m_Wheel);
-                Animator.SetIKPosition(goal, wrist - shift);
-                Animator.SetIKRotation(goal, rotation);
-                Animator.SetIKHintPosition(hint, chest - shift + (body.right * (side * elbow.x) + body.up * elbow.y + body.forward * elbow.z) * size);
-            }
-        }
-
-        /// <summary>
-        /// The right fist on a safe's dial (the IK pass of the upper body): the carrying fist (<see cref="HumanSkeleton.CarryHand"/>)
-        /// turned to face the door, its middle on the knob, the wrist twisting with the dial — a few dozen degrees either way,
-        /// then it takes a new hold (<see cref="HumanMath.DialRoll"/>); the elbow low and out to the side. The left hand keeps
-        /// the take's. The owner's body is moved under the eyes after the animation: the target allows for last frame's shift.
-        /// </summary>
-        void OnTheDial(float size)
-        {
-            var d = m_DialAt;
-            var shift = Eyes != null ? m_EyeShift : Vector3.zero;
-            var up = Vector3.ProjectOnPlane(Vector3.up, d.Out);
-            up = up.sqrMagnitude > 1e-4f ? up.normalized : Vector3.up;
-            var facing = Quaternion.LookRotation(-d.Out, up);               // a body square to the door
-            var twist = Quaternion.AngleAxis(HumanMath.DialRoll(d.Turn), d.Out);
-            var wrist = d.Knob + d.Out * (HumanMath.DialWristOut * size) - up * (HumanMath.DialWristDrop * size);
-            var chest = Chest != null ? Chest.position : transform.position + transform.up * (ChestStanding.y * 0.6f * size);
-            var elbow = HumanSkeleton.WheelElbow;
-            Animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0f);
-            Animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
-            Animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
-            Animator.SetIKPositionWeight(AvatarIKGoal.RightHand, m_Dial);
-            Animator.SetIKRotationWeight(AvatarIKGoal.RightHand, m_Dial);
-            Animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, m_Dial);
-            Animator.SetIKPosition(AvatarIKGoal.RightHand, wrist - shift);
-            Animator.SetIKRotation(AvatarIKGoal.RightHand, twist * facing * HumanSkeleton.CarryHand);
-            Animator.SetIKHintPosition(AvatarIKHint.RightElbow, chest - shift + facing * new Vector3(elbow.x, elbow.y, elbow.z) * size);
-        }
-
         void LateUpdate() => AfterAnimation();
 
         /// <summary>
@@ -503,7 +411,7 @@ namespace Stealth.Player
         /// </summary>
         public void AfterAnimation()
         {
-            if (Drag())
+            if (Captive.Drag())
             {
                 // dragged by an ankle: the body is where the drag has it, limp — no feet to plant, no look to follow
                 m_EyeShift = Vector3.zero;
@@ -513,10 +421,10 @@ namespace Stealth.Player
             }
             PlantFeet();
             FirstPerson();
-            WrapLimbs();
-            StruggleLimbs();
+            Captive.WrapLimbs();
+            Captive.StruggleLimbs();
             OnTheRungs();
-            GripTheRim();
+            Controls.GripTheRim();
             PlaceHeld();
             HoldInView();
             UntwistForearms();
@@ -577,297 +485,6 @@ namespace Stealth.Player
         }
 
         // ------------------------------------------------------------------ dragged by an ankle
-
-        bool m_Dragged, m_DragKnown;
-        Transform m_DragBy;
-        Vector3 m_Grip, m_GripWas, m_DragHips, m_DragChest, m_DragHandL, m_DragHandR, m_DragFoot, m_DragHead, m_DragLocalAt, m_DragOutAt;
-        System.Func<Vector3, Vector3, Vector3> m_Sweep;
-        static readonly RaycastHit[] s_DragWalls = new RaycastHit[12];
-        Quaternion m_DragLocalTurn = Quaternion.identity, m_DragOutTurn = Quaternion.identity;
-        float m_Drag, m_DragSlack, m_DragOut;
-        System.Func<Vector3, float> m_FloorUnder;
-        static readonly RaycastHit[] s_DragFloor = new RaycastHit[12];
-
-        /// <summary>
-        /// A robot drags this knocked-out body by the right ankle this frame (every frame; <see cref="LetGoOfDrag"/>):
-        /// <paramref name="grip"/> — its hand, in the world; <paramref name="robot"/> — the robot (its colliders are not a floor).
-        /// </summary>
-        public void DragBy(Vector3 grip, Transform robot)
-        {
-            m_Grip = grip;
-            m_DragBy = robot;
-            m_Dragged = true;
-        }
-
-        /// <summary>The seconds a frame of the drag takes (a still picture sets it; zero or less: the game's own).</summary>
-        [System.NonSerialized] public float DragStep = -1f;
-
-        /// <summary>Not dragged: the body eases back to where its player is.</summary>
-        public void LetGoOfDrag() => m_Dragged = false;
-
-        /// <summary>The drag has the body (its place is the drag's, not the player's).</summary>
-        public bool Dragged => m_DragKnown;
-        /// <summary>The floor under the dragged body's hips: where its player is kept.</summary>
-        public Vector3 DragFloor => m_DragHips - Vector3.up * (DragRules.HipLift * transform.lossyScale.y);
-
-        /// <summary>
-        /// After the animation (the lying take), dragged: the hips, the chest and the wrists trail the robot's hand over the
-        /// floor (<see cref="DragRules"/>), the whole body is laid where they are — feet first, on its back —, the right
-        /// ankle goes into the hand, the arms after their wrists. Let go, the body eases back to its player's place.
-        /// True while the drag has the body.
-        /// </summary>
-        bool Drag()
-        {
-            FindBones();
-            float dt = DragStep > 0f ? DragStep : Time.deltaTime, size = transform.lossyScale.y;
-            bool bones = Hips != null && Chest != null && FootR != null && m_ThighR != null && m_ShinR != null;
-            if (!m_Dragged || !bones)
-            {
-                if (m_DragKnown)
-                {
-                    // let go: from where the drag left the body to the player's own place (not across the house: put in a cell, it is there at once)
-                    m_DragKnown = false;
-                    m_DragOutAt = transform.position;
-                    m_DragOutTurn = transform.rotation;
-                    transform.SetLocalPositionAndRotation(m_DragLocalAt, m_DragLocalTurn);
-                    m_DragOut = (transform.position - m_DragOutAt).sqrMagnitude < DragRules.Jump * DragRules.Jump ? 1f : 0f;
-                    if (m_DragOut <= 0f) m_Drag = 0f;
-                }
-                if (m_DragOut <= 0f) return false;
-                m_DragOut = Mathf.MoveTowards(m_DragOut, 0f, dt / DragRules.Ease);
-                m_Drag = m_DragOut;
-                var parent = transform.parent;
-                var homeAt = parent != null ? parent.TransformPoint(m_DragLocalAt) : m_DragLocalAt;
-                var homeTurn = parent != null ? parent.rotation * m_DragLocalTurn : m_DragLocalTurn;
-                if (m_DragOut <= 0f) { transform.SetPositionAndRotation(homeAt, homeTurn); return false; }
-                float s = Mathf.SmoothStep(0f, 1f, m_DragOut);
-                transform.SetPositionAndRotation(Vector3.Lerp(homeAt, m_DragOutAt, s), Quaternion.Slerp(homeTurn, m_DragOutTurn, s));
-                if (bones) DragLimbs(size, false);
-                return false; // (the rest of the pose as lying anywhere)
-            }
-
-            m_FloorUnder ??= FloorUnder;
-            m_Sweep ??= Sweep;
-            if (m_Neck == null && Animator != null && Animator.isHuman) m_Neck = Animator.GetBoneTransform(HumanBodyBones.Neck);
-            float leg = (m_ShinR.position - m_ThighR.position).magnitude + (FootR.position - m_ShinR.position).magnitude;
-            float trunk = (Chest.position - Hips.position).magnitude;
-            if (!m_DragKnown)
-            {
-                // picked up as it lies: the drag starts from the pose it has
-                m_DragKnown = true;
-                if (m_DragOut <= 0f) { m_DragLocalAt = transform.localPosition; m_DragLocalTurn = transform.localRotation; }
-                m_DragOut = 0f;
-                m_DragHips = Hips.position;
-                m_DragChest = Chest.position;
-                m_DragHandL = m_HandL != null ? m_HandL.position : m_DragChest;
-                m_DragHandR = HandR != null ? HandR.position : m_DragChest;
-                m_DragFoot = FootL != null ? FootL.position : m_DragHips;
-                m_DragHead = HeadBone != null ? HeadBone.position : m_DragChest;
-                m_DragSlack = DragRules.Slack(m_DragHips, m_Grip, leg);
-            }
-            else if ((m_Grip - m_GripWas).sqrMagnitude > DragRules.Jump * DragRules.Jump)
-            {
-                DragRules.LayOut(m_Grip, m_DragBy != null ? -m_DragBy.forward : m_DragChest - m_DragHips, trunk, out m_DragHips, out m_DragChest);
-                m_DragHandL = m_DragHandR = m_DragHead = m_DragChest;
-                m_DragFoot = m_DragHips;
-                m_DragSlack = 0f;
-            }
-            m_GripWas = m_Grip;
-            m_Drag = Mathf.MoveTowards(m_Drag, 1f, dt / DragRules.Ease);
-
-            float rope = DragRules.Rope(leg, ref m_DragSlack, dt);
-            m_DragHips = DragRules.Hips(m_DragHips, m_Grip, rope, leg, DragRules.HipLift * size, m_FloorUnder, m_Sweep);
-            m_DragChest = DragRules.Pull(m_DragChest, m_DragHips, trunk, DragRules.ChestLift * size, m_FloorUnder, true, m_Sweep);
-            transform.rotation = DragRules.Lie(m_DragHips, m_DragChest, transform.rotation);
-            transform.position += m_DragHips - Hips.position;
-            DragLimbs(size, true);
-            return true;
-        }
-
-        /// <summary>
-        /// The dragged body's limbs: the right ankle in the robot's hand; the free leg after its ankle, which trails the hip
-        /// on the floor within what a hip allows; each arm after its wrist trailing the shoulder; the head rolling after
-        /// its own weight trailing the neck. <paramref name="pull"/>: the trailing points move (let go, they stay).
-        /// </summary>
-        void DragLimbs(float size, bool pull)
-        {
-            LimbIK.Reach(m_ThighR, m_ShinR, FootR, m_Grip, m_ShinR.position + Vector3.up * (0.5f * size), m_Drag);
-            if (m_ThighL != null && m_ShinL != null && FootL != null)
-            {
-                float leg = (m_ShinL.position - m_ThighL.position).magnitude + (FootL.position - m_ShinL.position).magnitude;
-                if (pull)
-                {
-                    m_DragFoot = DragRules.Pull(m_DragFoot, m_ThighL.position, leg * DragRules.LegTaut, DragRules.AnkleLift * size, m_FloorUnder, false, m_Sweep);
-                    m_DragFoot = DragRules.Splay(m_DragFoot, m_ThighL.position, transform.forward, -transform.right, leg * 0.82f); // (limp: nearly straight, not drawn up)
-                }
-                // (on its back, limp: the knee falls out to its own side and lies near the floor — raised, the leg looked stood on)
-                var knee = m_ShinL.position - transform.right * (0.5f * size) + Vector3.up * (0.04f * size);
-                LimbIK.Reach(m_ThighL, m_ShinL, FootL, m_DragFoot, knee, m_Drag);
-            }
-            void Arm(bool left, Transform upper, Transform fore, Transform hand, ref Vector3 at)
-            {
-                if (upper == null || fore == null || hand == null) return;
-                float arm = (fore.position - upper.position).magnitude + (hand.position - fore.position).magnitude;
-                if (pull) at = DragRules.Pull(at, upper.position, arm * DragRules.ArmTaut, DragRules.HandLift * size, m_FloorUnder, false, m_Sweep);
-                // (on its back: the elbow lies out to its own side, just off the floor)
-                var elbow = fore.position + transform.right * ((left ? -0.3f : 0.3f) * size) + Vector3.up * (0.05f * size);
-                LimbIK.Reach(upper, fore, hand, at, elbow, m_Drag);
-            }
-            Arm(true, m_UpperArmL, m_ForearmL, m_HandL, ref m_DragHandL);
-            Arm(false, m_UpperArmR, m_ForearmR, HandR, ref m_DragHandR);
-            if (m_Neck != null && HeadBone != null && Chest != null)
-            {
-                if (pull) m_DragHead = DragRules.Pull(m_DragHead, m_Neck.position, DragRules.HeadRope * size, DragRules.HeadLift * size, m_FloorUnder);
-                var roll = Quaternion.Slerp(Quaternion.identity, DragRules.Loll(m_Neck.position - Chest.position, m_DragHead - m_Neck.position), m_Drag);
-                // (half at the neck, the whole at the head)
-                m_Neck.rotation = Quaternion.Slerp(Quaternion.identity, roll, 0.5f) * m_Neck.rotation;
-                HeadBone.rotation = Quaternion.Slerp(Quaternion.identity, roll, 0.5f) * HeadBone.rotation;
-            }
-        }
-
-        /// <summary>
-        /// What is in a dragged point's way along the floor (walls, door frames, furniture; not a stair's riser or a
-        /// threshold — the sweep runs a step over the floor —, not robots or players): where the point gets to, sliding
-        /// along what it meets.
-        /// </summary>
-        Vector3 Sweep(Vector3 from, Vector3 to)
-        {
-            float size = transform.lossyScale.y, radius = 0.1f * size, over = 0.32f * size;
-            var at = from;
-            var move = new Vector3(to.x - from.x, 0f, to.z - from.z);
-            var owner = transform.parent != null ? transform.parent.root : transform;
-            for (int pass = 0; pass < 2; pass++)
-            {
-                float far = move.magnitude;
-                if (far < 1e-4f) break;
-                var dir = move / far;
-                int n = Physics.SphereCastNonAlloc(at + Vector3.up * over, radius, dir, s_DragWalls, far + 0.01f, ~(1 << Level.LevelMetrics.CeilingLayer), QueryTriggerInteraction.Ignore);
-                float best = float.MaxValue;
-                var normal = Vector3.zero;
-                for (int i = 0; i < n; i++)
-                {
-                    var h = s_DragWalls[i];
-                    if (h.distance <= 0f || h.distance >= best || h.normal.y > 0.6f) continue; // (already inside it; a floor)
-                    var t = h.collider.transform;
-                    if (t.IsChildOf(owner) || (m_DragBy != null && t.IsChildOf(m_DragBy))) continue;
-                    if (h.collider.GetComponentInParent<Enemies.Detector>() != null || h.collider.GetComponentInParent<PlayerController>() != null) continue;
-                    best = h.distance;
-                    normal = h.normal;
-                }
-                if (best == float.MaxValue) { at += move; break; }
-                float go = Mathf.Max(0f, best - 0.01f);
-                at += dir * Mathf.Min(go, far);
-                // the rest of the way along what it met
-                normal.y = 0f;
-                if (normal.sqrMagnitude < 1e-6f) break;
-                move = Vector3.ProjectOnPlane(dir * (far - Mathf.Min(go, far)), normal.normalized);
-            }
-            return new Vector3(at.x, to.y, at.z);
-        }
-
-        /// <summary>
-        /// The floor's height under a point of the dragged body (NaN: none): the highest thing to lie on within a step up
-        /// from where the point is — a stair, not the sofa it is dragged past —, not the player's own colliders or the robot's.
-        /// </summary>
-        float FloorUnder(Vector3 point)
-        {
-            const float Over = 0.8f, StepUp = 0.4f;
-            int n = Physics.RaycastNonAlloc(point + Vector3.up * Over, Vector3.down, s_DragFloor, Over + 1.5f, ~(1 << Level.LevelMetrics.CeilingLayer), QueryTriggerInteraction.Ignore);
-            float best = float.NaN;
-            var owner = transform.parent != null ? transform.parent.root : transform;
-            for (int i = 0; i < n; i++)
-            {
-                var h = s_DragFloor[i];
-                if (h.normal.y < 0.5f || h.point.y > point.y + StepUp) continue;
-                if (h.collider.transform.IsChildOf(owner) || (m_DragBy != null && h.collider.transform.IsChildOf(m_DragBy))) continue;
-                if (float.IsNaN(best) || h.point.y > best) best = h.point.y;
-            }
-            return best;
-        }
-
-        /// <summary>
-        /// After the animation, in a cocoon: the ankles together under the hips, side by side; the arms crossed on the chest,
-        /// each wrist on the other side, the left forearm over the right (<see cref="HumanMath.WrappedWrist"/>,
-        /// <see cref="HumanMath.WrappedAnkle"/>) — the cocoon's lumps of a wrapped body are made for that pose.
-        /// </summary>
-        void WrapLimbs()
-        {
-            if (!Wrapped || Chest == null) return;
-            FindBones();
-            float size = transform.lossyScale.y;
-            var fwd = transform.forward;
-            void Hand(bool left, Transform upper, Transform fore, Transform hand)
-            {
-                if (upper == null || fore == null || hand == null) return;
-                var wrist = transform.TransformPoint(HumanMath.WrappedWrist(transform.InverseTransformPoint(Chest.position), left));
-                var elbow = transform.TransformPoint(HumanMath.WrappedElbow(transform.InverseTransformPoint(Chest.position), left));
-                LimbIK.Reach(upper, fore, hand, wrist, elbow);
-            }
-            void Foot(bool left, Transform thigh, Transform shin, Transform foot)
-            {
-                if (thigh == null || shin == null || foot == null) return;
-                var keep = foot.rotation;
-                var at = transform.TransformPoint(HumanMath.WrappedAnkle(transform.InverseTransformPoint(foot.position), left));
-                LimbIK.Reach(thigh, shin, foot, at, shin.position + fwd * (0.5f * size));
-                foot.rotation = Quaternion.AngleAxis(HumanMath.WrappedToesDown, transform.right) * keep; // hanging: the toes droop
-            }
-            Foot(true, m_ThighL, m_ShinL, FootL);
-            Foot(false, m_ThighR, m_ShinR, FootR);
-            Hand(true, m_UpperArmL, m_ForearmL, m_HandL);
-            Hand(false, m_UpperArmR, m_ForearmR, HandR);
-        }
-
-        /// <summary>
-        /// After the animation, tearing out of a net: the chest twists and heaves with the pull, both hands hold the net
-        /// before the face and drag it apart and back (<see cref="HumanMath.StrugglePull"/>, <see cref="HumanMath.StruggleWrist"/>) -
-        /// before the owner's own eyes, so he sees his hands at it, and before the head of the body the others see.
-        /// </summary>
-        void StruggleLimbs()
-        {
-            if (m_Struggle <= 0f || Chest == null || HeadBone == null) return;
-            FindBones();
-            float size = transform.lossyScale.y, w = m_Struggle;
-            float clock = StruggleClock >= 0f ? StruggleClock : Time.time;
-            float pull = HumanMath.StrugglePull(clock), twist = HumanMath.StruggleTwist(clock);
-            var up = transform.up;
-            // the chest first (the shoulders go with it): turned to and fro, bent over the pull
-            Chest.rotation = Quaternion.AngleAxis(twist * HumanMath.StruggleTwistAngle * w, up)
-                             * Quaternion.AngleAxis((HumanMath.StruggleLean + pull * HumanMath.StruggleHeave) * w, transform.right) * Chest.rotation;
-            var face = Quaternion.LookRotation(transform.forward, up);
-            var from = Eyes != null ? Eyes.position : HeadBone.position;
-            void Hand(bool left, Transform upper, Transform fore, Transform hand)
-            {
-                if (upper == null || fore == null || hand == null) return;
-                var wrist = from + face * (HumanMath.StruggleWrist(left, pull, Eyes != null) * size);
-                var elbow = fore.position + face * new Vector3((left ? -0.3f : 0.3f) * size, -0.2f * size, 0f);
-                LimbIK.Reach(upper, fore, hand, wrist, elbow, w);
-            }
-            Hand(true, m_UpperArmL, m_ForearmL, m_HandL);
-            Hand(false, m_UpperArmR, m_ForearmR, HandR);
-        }
-
-        /// <summary>
-        /// After the animation, driving: each fist's hollow exactly on its point of the rim. The IK pass only aims the hands
-        /// (the humanoid's limits and the owner's body moved under the eyes leave them short of the rim once the wheel is
-        /// turned — the fists hung in the air beside it); this solves the arm onto the point, the hand keeping its turn.
-        /// </summary>
-        void GripTheRim()
-        {
-            if (m_Wheel <= 0f || !m_Driving) return;
-            FindBones();
-            float size = transform.lossyScale.y;
-            void Hand(bool left, Transform upper, Transform fore, Transform hand, Transform knuckle, Transform tip, Vector3 rim)
-            {
-                if (upper == null || fore == null || hand == null || knuckle == null || tip == null) return;
-                var hollow = HumanMath.FistHollow(hand.position, knuckle.position, tip.position);
-                var keep = hand.rotation;
-                var elbow = fore.position - transform.up * (0.2f * size) + transform.right * ((left ? -1f : 1f) * 0.12f * size);
-                LimbIK.Reach(upper, fore, hand, hand.position + (rim - hollow), elbow, m_Wheel);
-                hand.rotation = keep;
-            }
-            Hand(true, m_UpperArmL, m_ForearmL, m_HandL, m_KnuckleL, m_TipL, m_WheelAt.Left);
-            Hand(false, m_UpperArmR, m_ForearmR, HandR, m_KnuckleR, m_TipR, m_WheelAt.Right);
-        }
 
         /// <summary>
         /// After the animation, the owner's own view: the right hand's grip exactly where the view holds its thing

@@ -130,7 +130,7 @@ namespace Stealth.EditorTools
                     animator.SetFloat("ClimbPhase", shot.Climb);
                     // the take runs a while (blends settle), a frame at a time so the IK passes run too
                     for (float t = 0f; t < shot.Time; t += 1f / 30f) animator.Update(1f / 30f);
-                    // the thing in the palm, held the way the game holds it (PlayerController.HeldLocal under the anchor that
+                    // the thing in the palm, held the way the game holds it (PlayerHand.HeldLocal under the anchor that
                     // HumanRig.PlaceHeld puts in the palm)
                     GameObject thing = null;
                     var palm = rig.HeldSpot();
@@ -186,7 +186,7 @@ namespace Stealth.EditorTools
             var a0 = car.WheelGrip(-at, 0f, out _, out _);
             var b0 = car.WheelGrip(at, 0f, out _, out _);
             if (Vector3.Dot(a0 - hub, body.transform.right) > 0f) { (a, b) = (b, a); (a0, b0) = (b0, a0); }
-            rig.HoldWheel(a, b, a0, b0, hub, column);
+            rig.Controls.HoldWheel(a, b, a0, b0, hub, column);
             return car;
         }
 
@@ -202,7 +202,7 @@ namespace Stealth.EditorTools
             if (model != null)
             {
                 Object.Instantiate(model, thing.transform);
-                b = PlayerController.ModelBounds(shape);
+                b = PlayerHand.ModelBounds(shape);
             }
             else
             {
@@ -211,7 +211,7 @@ namespace Stealth.EditorTools
                 thing.AddComponent<MeshRenderer>().sharedMaterial = visuals.ColorMaterials[Mathf.Clamp(color, 0, visuals.ColorMaterials.Length - 1)];
                 b = mesh != null ? mesh.bounds : new Bounds(Vector3.zero, Vector3.one * 0.12f);
             }
-            PlayerController.HeldLocal(shape, b, out var position, out var rotation, out float scale);
+            PlayerHand.HeldLocal(shape, b, out var position, out var rotation, out float scale);
             thing.transform.localScale = Vector3.one * scale;
             thing.transform.SetLocalPositionAndRotation(position, rotation);
             return anchor;

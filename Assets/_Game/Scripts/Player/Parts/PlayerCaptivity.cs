@@ -70,12 +70,12 @@ namespace Stealth.Player
         internal void DragRig()
         {
             var robot = m_Player.Dragger;
-            if (robot == null) { m_Player.BodyView.Rig.LetGoOfDrag(); return; }
+            if (robot == null) { m_Player.BodyView.Rig.Captive.LetGoOfDrag(); return; }
             // the robot's own hand, where it has one to reach with (RobotAnimator.HoldAnkle), else the point by its side
             if (m_DraggerArmOf != robot) { m_DraggerArmOf = robot; m_DraggerArm = robot.GetComponent<RobotAnimator>(); }
             var grip = m_DraggerArm != null ? m_DraggerArm.HoldAnkle(robot.Traits.DragGrip)
                 : DragRules.Grip(robot.transform.position, robot.transform.rotation, robot.Traits.DragGrip);
-            m_Player.BodyView.Rig.DragBy(grip, robot.transform);
+            m_Player.BodyView.Rig.Captive.DragBy(grip, robot.transform);
         }
 
         RobotController m_DraggerArmOf;
@@ -94,7 +94,7 @@ namespace Stealth.Player
             {
                 var robot = m_Player.Captor;
                 if (robot == null) return true; // (not spawned here yet: stay put)
-                at = m_Player.BodyView.Rig != null && m_Player.BodyView.Rig.Dragged ? m_Player.BodyView.Rig.DragFloor : PlayerController.DragPoint(robot);
+                at = m_Player.BodyView.Rig != null && m_Player.BodyView.Rig.Captive.Dragged ? m_Player.BodyView.Rig.Captive.DragFloor : PlayerController.DragPoint(robot);
             }
             m_Player.Controller.enabled = false; // (no step-up, no pushing out of the robot's capsule)
             m_Player.transform.position = at;
@@ -142,7 +142,7 @@ namespace Stealth.Player
             m_Player.CaptorId = 0;
             m_Player.Fetcher = null;
             m_Player.Health.Revive(Time.time);
-            m_Player.PublishHealth();
+            m_Player.Vitals.PublishHealth();
         }
 
         internal void ClearCaptivityServer()

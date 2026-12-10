@@ -40,8 +40,8 @@ namespace Stealth.Game
         internal IEnumerator KindRoomsScenario()
         {
             DevFlags.FreezeRobots = true;
-            Me.RequestCheat(Cheat.Invulnerable, true);
-            Me.RequestCheat(Cheat.Invisible, true);
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.Invisible, true);
             var only = Arg("-kinds");
             var wanted = string.IsNullOrEmpty(only) ? null : new HashSet<string>(only.Split(','));
             var kind = Enum.TryParse<HouseKind>(Arg("-housekind"), out var k) ? k : HouseKind.Hospital;

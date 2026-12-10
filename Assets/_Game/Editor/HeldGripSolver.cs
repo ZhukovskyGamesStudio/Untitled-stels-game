@@ -50,14 +50,14 @@ namespace Stealth.EditorTools
             return thin < 0.045f && wide > 0.16f ? GripKind.Plate : GripKind.Palm;
         }
 
-        /// <param name="thing">The thing, placed in the anchor the way it should show (PlayerController.HeldLocal): moved to where the hand holds it.</param>
+        /// <param name="thing">The thing, placed in the anchor the way it should show (PlayerHand.HeldLocal): moved to where the hand holds it.</param>
         /// <param name="rest">The fifteen finger bones' local turns in the model's rest pose (the loose hand).</param>
         /// <param name="force">The way to take it, whatever its shape says (a thing that is not an item: the open map).</param>
         /// <param name="sizeOf">Its size in its own frame, when it is not the shape's model.</param>
         public static HeldGrip Solve(HumanRig rig, Transform anchor, Transform eyes, Transform thing, int shape, Quaternion[] rest, System.Text.StringBuilder log = null,
                                      GripKind? force = null, Vector3? sizeOf = null)
         {
-            var modelSize = sizeOf ?? PlayerController.ModelBounds(shape).size;
+            var modelSize = sizeOf ?? PlayerHand.ModelBounds(shape).size;
             var animator = rig.Animator;
             var hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
             var shoulder = animator.GetBoneTransform(HumanBodyBones.RightUpperArm).position;

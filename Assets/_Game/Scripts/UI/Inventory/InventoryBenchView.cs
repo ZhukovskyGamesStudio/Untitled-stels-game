@@ -137,7 +137,7 @@ namespace Stealth.UI
             {
                 var e = bench.Items[i];
                 if (m_Ui.Source == InventoryUI.DragSource.Bench && e.Equals(m_Ui.DragBenched)) continue;
-                InventoryUI.AddShape(m_BenchItems, BenchIconPool, new Vector2Int(e.X, e.Y), e.Shape, e.Color, e.Rot, 1f);
+                InventoryGridView.AddShape(m_BenchItems, BenchIconPool, new Vector2Int(e.X, e.Y), e.Shape, e.Color, e.Rot, 1f);
             }
             m_BenchItems.End();
             BenchIconPool.End();
@@ -186,7 +186,7 @@ namespace Stealth.UI
                 Ui.Show(m_Ui.ResultIcon, picture != null);
                 if (picture != null && m_Ui.ResultIcon.sprite != picture) { m_Ui.ResultIcon.sprite = picture; m_Ui.ResultIcon.preserveAspect = true; }
             }
-            InventoryUI.SetIfChanged(m_Ui.ResultLabel, label);
+            InventoryGridView.SetIfChanged(m_Ui.ResultLabel, label);
             bool can = BenchRules.CanCombine(bench.Items.Count);
             bool over = !dragging && me.CursorMode && m_Ui.MouseTarget(me, out _) == InventoryUI.Target.Combine;
             if (m_Ui.CombineBackground != null)

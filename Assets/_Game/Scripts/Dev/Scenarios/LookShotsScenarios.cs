@@ -58,8 +58,8 @@ namespace Stealth.Game
             Log($"look: room {room.Id} {room.Type} {room.Area:0} m2 on floor {room.Floor}{(room.Dark ? " (dark: its lights switched on)" : "")}, {props.Count} props, anchor {(anchor != null ? anchor.name : "none")}");
             if (room.Dark && Me.IsServer)
                 GameManager.Instance?.Features.SwitchLightsServer(room.Id);
-            Me.RequestCheat(Cheat.KillRobots, true); // (no drone flies into the shot and raises the alarm)
-            Me.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.KillRobots, true); // (no drone flies into the shot and raises the alarm)
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
             yield return new WaitForSeconds(1f);
 
             // open every cupboard and drawer of the room (as a searching player leaves them)
