@@ -192,5 +192,13 @@ namespace Stealth.Enemies
             if (l.VaultRoom < 0 || World.IsOpened(OpenKeys.Stage(JobStage.VaultOpen))) return true;
             return !l.IsVault(p);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_ClaimsOf = default;
+            s_NextClaimId = default;
+        }
     }
 }

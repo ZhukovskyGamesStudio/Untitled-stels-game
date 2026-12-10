@@ -300,5 +300,12 @@ namespace Stealth.UI
             Ui.Show(RunOver, gm.Phase == RunPhase.Failed);
             if (gm.Phase == RunPhase.Failed) RunOverTotal.text = Loc.F("hud.run_total", gm.RunTotal);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
+        }
     }
 }

@@ -16,30 +16,6 @@ namespace Stealth.Tests
     /// </summary>
     public class StaticStateTests
     {
-        /// <summary>
-        /// Classes that held statics with no reset when this test came (2026-12-09). The list only shrinks: a class put right
-        /// leaves it (the test says so), a new one never joins it.
-        /// </summary>
-        static readonly HashSet<string> Frozen = new()
-        {
-            "Audio/AudioDirector.cs", "Audio/VoiceCapture.cs",
-            "Config/GameConfig.cs", "Config/StyleConfig.cs",
-            "Enemies/CeilingVacuum.cs", "Enemies/Detector.cs", "Enemies/Perception.cs", "Enemies/ProceduralLegs.cs",
-            "Enemies/Robot/RobotDoorways.cs", "Enemies/Robot/RobotLootErrands.cs", "Enemies/Robot/RobotRoles.cs",
-            "Enemies/RobotController.cs",
-            "Game/Boot.cs", "Game/DevWindow.cs", "Game/GameContent.cs", "Game/GameManager.cs",
-            "Game/PerfProfile.cs", "Game/RaccoonPack.cs", "Game/Session.cs", "Game/StorageBot.cs", "Game/UiFocus.cs",
-            "Game/Upscalers.cs", "Game/VoiceHub.cs", "Game/WorldState.cs",
-            "Items/SafeBox.cs", "Items/Storage.cs", "Items/WorldItem.cs",
-            "Level/Build/CityBuilder.cs", "Level/ShadowCacheFeature.cs",
-            "Net/GameNetwork.cs", "Net/SteamLobby.cs", "Net/SteamManager.cs",
-            "Player/Controls.cs", "Player/GameSettings.cs", "Player/LookTarget.cs", "Player/PlayerController.cs",
-            "UI/CheatPanel.cs", "UI/ControlsPanel.cs", "UI/GameHUD.cs", "UI/GameMenu.cs", "UI/Hud/HudCallouts.cs",
-            "UI/Inventory/InventoryBenchView.cs", "UI/InventoryUI.cs", "UI/SafeCrackView.cs", "UI/StartScreen.cs",
-            "UI/StashBoard.cs", "UI/StudioSplash.cs",
-            "Vehicles/Car.cs", "Vehicles/CarRadio.cs",
-        };
-
         const string Root = "Assets/_Game/Scripts/";
         const string Survives = "// survives Play:";
 
@@ -56,19 +32,16 @@ namespace Stealth.Tests
         public void EveryMutableStaticIsPutBackOnEnteringPlay()
         {
             var unreset = new List<string>();
-            var cleaned = new List<string>();
             foreach (var path in Directory.GetFiles(Root, "*.cs", SearchOption.AllDirectories))
             {
                 string rel = path.Replace('\\', '/').Substring(Root.Length);
                 if (rel.StartsWith("Core/") || rel.StartsWith("Dev/")) continue; // (pure rules hold no scene state; the autopilot runs in builds)
                 var missing = Unreset(File.ReadAllText(path));
-                if (missing.Count > 0 && !Frozen.Contains(rel)) unreset.Add($"{rel}: {string.Join(", ", missing)}");
-                if (missing.Count == 0 && Frozen.Contains(rel)) cleaned.Add(rel);
+                if (missing.Count > 0) unreset.Add($"{rel}: {string.Join(", ", missing)}");
             }
             Assert.IsEmpty(unreset, "statics a Play leaves behind (Play does not reload the code): put them back in a " +
                                     "[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] method, or say why not: " + Survives +
                                     "\n" + string.Join("\n", unreset));
-            Assert.IsEmpty(cleaned, "these reset every static now: drop them from StaticStateTests.Frozen\n" + string.Join("\n", cleaned));
         }
 
         [Test]

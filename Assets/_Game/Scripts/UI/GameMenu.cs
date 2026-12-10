@@ -763,5 +763,15 @@ namespace Stealth.UI
                 if (label != null && label.text != text) label.text = text;
             }
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            SettingsOpen = default;
+            LookOpen = default;
+            s_Tab = default;
+            s_Applied = default;
+        }
     }
 }

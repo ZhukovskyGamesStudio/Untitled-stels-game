@@ -1056,5 +1056,13 @@ namespace Stealth.UI
         InventoryEntry m_HoverShelved;
 
         Vector2Int m_HoverShelfCell;
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
+            s_Visuals = default;
+        }
     }
 }

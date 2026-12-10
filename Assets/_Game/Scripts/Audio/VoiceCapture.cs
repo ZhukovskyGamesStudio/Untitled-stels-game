@@ -293,5 +293,15 @@ namespace Stealth.Audio
             int length = VoicePacket.Write(packet, m_Seq++, raw, m_Opus, n);
             m_Packets.Enqueue(new Packet { Data = packet, Length = length, Raw = raw });
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
+            Testing = default;
+            s_HasMic = default;
+            s_NextMicCheck = default;
+        }
     }
 }

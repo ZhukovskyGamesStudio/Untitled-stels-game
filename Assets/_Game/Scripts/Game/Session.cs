@@ -83,6 +83,14 @@ namespace Stealth.Game
             else if (Application.isPlaying) Object.Destroy(instance);
             else Object.DestroyImmediate(instance);
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Backend = default;
+            Launcher = default;
+        }
     }
 
     // ---------------------------------------------------------------------- links to the network twins

@@ -115,5 +115,27 @@ namespace Stealth.Player
             ShowFps = false;
             TextureSize = TextureSizeRules.Default;
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Sensitivity = DefaultSensitivity;
+            Fov = DefaultFov;
+            InvertY = default;
+            HeadBob = true;
+            CrouchToggle = default;
+            MasterVolume = DefaultVolume;
+            MusicVolume = DefaultMusicVolume;
+            Smoothing = SmoothingRules.Default;
+            TextureSize = TextureSizeRules.Default;
+            ShowFps = default;
+            VSync = true;
+            ShadowCache = true;
+            LightBudget = LightSettingsRules.DefaultBudget;
+            LightReach = LightSettingsRules.DefaultReach;
+            SeenRoomsOnly = true;
+            s_Loaded = default;
+        }
     }
 }

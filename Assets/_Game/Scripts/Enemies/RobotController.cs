@@ -738,5 +738,12 @@ namespace Stealth.Enemies
 
         [Tooltip("A tripod's body (the listener): the robot walks by planting a foot and folding onto it (TripodWalk).")]
         public TripodRig Tripod;
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Robots.Clear();
+        }
     }
 }

@@ -109,5 +109,21 @@ namespace Stealth.Configs
             s_Loaded = root != null;
             Apply();
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Root = default;
+            s_Loaded = default;
+            s_Player = default;
+            s_Run = default;
+            s_Level = default;
+            s_Items = default;
+            s_Audio = default;
+            s_Perception = default;
+            s_Styles = default;
+            s_Meta = default;
+        }
     }
 }

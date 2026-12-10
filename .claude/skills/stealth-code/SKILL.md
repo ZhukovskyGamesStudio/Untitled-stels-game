@@ -85,7 +85,7 @@ How the big components are cut (one pattern for all of them):
 
 - The editor enters Play without reloading the code (Enter Play Mode Options: no domain reload): a static field keeps what the last Play left in it.
 - Every mutable static of the game's code (a field, an auto-property with a setter, a field-like event, a `static readonly` list or dictionary that is filled at run time) is put back by its class's `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method — usually `static void ResetStatics()`, every static back to its initializer (as a fresh start has it). A static that must outlive a Play says why on its line: `// survives Play: …` (an event a static constructor hooks once, a cache of an asset).
-- `StaticStateTests` (Project) checks it by reading the source; `Frozen` lists the classes that had no reset when it came — the list only shrinks: putting one right, drop it from the list.
+- `StaticStateTests` (Project) checks it by reading the source, for every file outside `Core/` and `Dev/` — no exceptions list. A singleton (`Instance`, `Active`, `Local`) goes back to null, a registry of live components (`All`) is cleared, a hook another layer sets (`Session.Backend`, `VoiceHub.Transport`) goes back to null — its setter's `Awake` runs after the reset; settings reload from the prefs (`GameSettings.EnsureLoaded`).
 - A static constructor runs once per code load, not per Play: hook events there only if the reset leaves them alone.
 
 ## Стиль

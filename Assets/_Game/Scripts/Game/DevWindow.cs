@@ -36,7 +36,7 @@ namespace Stealth.Game
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
         [DllImport("user32.dll")] static extern bool AttachThreadInput(uint attach, uint to, bool on);
 
-        static IntPtr s_Own;
+        static IntPtr s_Own; // survives Play: the player's own window (player only, never the editor)
 
         /// <summary>The player's main (top-level, unowned) window.</summary>
         static IntPtr Find()

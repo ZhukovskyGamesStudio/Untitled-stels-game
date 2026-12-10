@@ -1018,5 +1018,14 @@ namespace Stealth.Game
 
         /// <summary>The table key of an upgrade's name (<c>upgrade.&lt;name&gt;</c>; its effect: the same key + <c>.what</c>).</summary>
         public static string UpgradeKey(CarUpgrade u) => "upgrade." + u.ToString().ToLowerInvariant();
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
+            LevelStartTime = default;
+            BannerShown = null;
+        }
     }
 }

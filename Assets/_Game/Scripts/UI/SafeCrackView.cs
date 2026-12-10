@@ -251,5 +251,12 @@ namespace Stealth.UI
                 m_Marks.Add(t.gameObject);
             }
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Points.Clear();
+        }
     }
 }
