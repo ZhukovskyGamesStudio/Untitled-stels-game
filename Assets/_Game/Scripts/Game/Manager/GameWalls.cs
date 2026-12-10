@@ -29,15 +29,17 @@ namespace Stealth.Game
             m_Game = owner;
         }
 
-        readonly HashSet<int> m_WallsCut = new();
-
-        GameObject m_WallsRoot;
-
-        int m_WallsSeen = -1;
-
         IEnumerator<bool> m_WallRestyle;
 
-        IEnumerator<bool> m_NavRebake;
+        /// <summary>The walls this peer has broken in the house it stands in: gone with the house.</summary>
+        sealed class HouseWalls
+        {
+            public readonly HashSet<int> Cut = new();
+            public int Seen = -1;
+            public IEnumerator<bool> NavRebake;
+        }
+
+        readonly Scoped<HouseWalls> m_House = new(Scope.House, () => new HouseWalls());
 
         /// <summary>The breaches made in this house: the wall and where on it.</summary>
         IEnumerable<(int wall, float at)> WallBreaksMade()
@@ -65,25 +67,26 @@ namespace Stealth.Game
         internal void UpdateWallBreaks()
         {
             if (m_WallRestyle != null && !m_WallRestyle.MoveNext()) m_WallRestyle = null;
-            if (m_NavRebake != null && !m_NavRebake.MoveNext()) m_NavRebake = null;
-            if (ActiveLevel.Root != m_WallsRoot) { m_WallsRoot = ActiveLevel.Root; m_WallsCut.Clear(); m_WallsSeen = -1; m_NavRebake = null; }
+            var h = m_House.Value;
+            if (h.NavRebake != null && !h.NavRebake.MoveNext()) h.NavRebake = null;
+            var root = ActiveLevel.Root;
             var layout = ActiveLevel.Layout;
-            if (!ActiveLevel.Ready || m_WallsRoot == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedVersion == m_WallsSeen) return;
-            m_WallsSeen = m_Game.OpenedVersion;
+            if (!ActiveLevel.Ready || root == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedVersion == h.Seen) return;
+            h.Seen = m_Game.OpenedVersion;
             var fresh = new List<int>();
             foreach (int key in m_Game.OpenedKeys)
-                if (OpenKeys.KindOf(key) == OpenKind.Wall && !m_WallsCut.Contains(key)) fresh.Add(key);
+                if (OpenKeys.KindOf(key) == OpenKind.Wall && !h.Cut.Contains(key)) fresh.Add(key);
             if (fresh.Count == 0) return;
             fresh.Sort();
             foreach (int key in fresh)
             {
-                m_WallsCut.Add(key);
+                h.Cut.Add(key);
                 var (wall, at) = OpenKeys.WallBreakOf(key);
                 if (wall < 0 || wall >= layout.Plan.Walls.Count || WallBreaks.OpenAt(layout.Plan, wall, at)) continue;
                 WallBreaks.Cut(layout, wall, at, LevelRandom.Mix(layout.Seed, Salt.WallBreaks, key));
             }
             m_WallRestyle = VisualStyles.ReapplySteps().GetEnumerator();
-            if (m_Game.IsServerSide && m_WallsRoot.TryGetComponent<NavMeshSurface>(out var surface)) m_NavRebake = Rebake(surface);
+            if (m_Game.IsServerSide && root.TryGetComponent<NavMeshSurface>(out var surface)) h.NavRebake = Rebake(surface);
         }
 
         /// <summary>Server: the navmesh baked again after a wall changed (a frame for the destroyed blocks to go, then on worker threads).</summary>

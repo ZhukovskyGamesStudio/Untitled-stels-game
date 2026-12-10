@@ -150,6 +150,24 @@ How the big components are cut (one pattern for all of them):
   be extracted: return an enum of what to do (`RoleRules.Act` → `RoleAct`), keep the side effects in the component, test the rule in
   `Tests/Core`. Dispatchers (`UseKind` → handler) and engine glue stay in the component.
 
+## How long state lives: five layers (A34, 2026-12-10)
+
+| Layer | Lives | Begins (only here — `ScopesBeginOnlyAtTheirBoundaries`) | Declare it as |
+| --- | --- | --- | --- |
+| Saved | past quitting | — | `Prefs` (this computer's choices: settings, keys, language, voice, looks, network id) or `MetaSave` (the camp); nothing else touches PlayerPrefs or writes the disk (`SavedStateGoesThroughTheSavedLayer`) |
+| App | the process (entering Play restarts it) | `Boot` (SubsystemRegistration) | a static put back in its class's SubsystemRegistration reset (`StaticStateTests`): caches, render features, settings read from `Prefs` |
+| Session | hosting/joining → back in the menu | `GameManager.Bind` / `Unbind` | a field of `GameManager` or its parts (the manager is the session's object), or `Scoped<T>(Scope.Session, …)` |
+| Run | the camp → back in the camp | `GameManager.StartRunServer`; a client — `ApplyReplicated` on a new run seed | `Scoped<T>(Scope.Run, …)` |
+| House | the house built on this peer | `ActiveLevel` (the old one cleared, the next one started) | `Scoped<T>(Scope.House, …)` |
+
+- `Scoped<T>` (Core/Game/Scopes.cs) is made afresh on the first read in a new instance of its scope: nobody clears it, nobody
+  forgets to. A scope that begins renews every scope inside it (a new run is a new house too). Several values of one house →
+  one private nested class held by one `Scoped` (`GameWalls.HouseWalls`, `GameZoo.HouseZoo`, `RobotDoorways` claims).
+- Never notice a new house by hand (`if (ActiveLevel.Root != m_Root) { clear… }`) — `HouseStateIsScopedNotWatchedByHand`.
+- **Replicated state is the exception.** What the server sends to clients (`OpenedKeys`, hacks, votes, cargo, stash, the run's
+  numbers) is reset by the server where its scope begins (`StartRunServer`, `StartLevelSteps`) and reaches clients by
+  replication; it is not a `Scoped` — a client beginning a scope could wipe values that arrived a moment before.
+
 ## Стиль
 
 - Приватные поля `m_Name`, статические приватные `s_Name`, всё публичное и константы — `PascalCase`.

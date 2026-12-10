@@ -30,11 +30,14 @@ namespace Stealth.Game
             m_Game = owner;
         }
 
-        GameObject m_ShowroomRoot;
+        /// <summary>What this peer did about the showroom of the house it stands in: gone with the house.</summary>
+        sealed class HouseShowroom
+        {
+            public int Seen = -1, Visit = -1;
+            public IEnumerator<bool> Restyle;
+        }
 
-        int m_ShowroomSeen = -1, m_ShowroomVisit = -1;
-
-        IEnumerator<bool> m_ShowroomRestyle;
+        readonly Scoped<HouseShowroom> m_House = new(Scope.House, () => new HouseShowroom());
 
         /// <summary>The latest visit to the showroom the keys speak of (−1: none).</summary>
         int ShowroomVisit()
@@ -58,26 +61,26 @@ namespace Stealth.Game
         /// <summary>Every peer, every frame: the showroom built once its key is here; the local player sent there on each new visit.</summary>
         internal void UpdateShowroom()
         {
-            if (m_ShowroomRestyle != null && !m_ShowroomRestyle.MoveNext()) m_ShowroomRestyle = null;
-            bool fresh = ActiveLevel.Root != m_ShowroomRoot;
-            if (fresh) { m_ShowroomRoot = ActiveLevel.Root; m_ShowroomSeen = -1; m_ShowroomRestyle = null; }
+            var h = m_House.Value;
+            if (h.Restyle != null && !h.Restyle.MoveNext()) h.Restyle = null;
+            var root = ActiveLevel.Root;
             var layout = ActiveLevel.Layout;
-            if (!ActiveLevel.Ready || m_ShowroomRoot == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedVersion == m_ShowroomSeen) return;
-            bool first = m_ShowroomSeen < 0; // the keys as this peer first sees them with this house (a reconnect: no trip)
-            m_ShowroomSeen = m_Game.OpenedVersion;
+            if (!ActiveLevel.Ready || root == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedVersion == h.Seen) return;
+            bool first = h.Seen < 0; // the keys as this peer first sees them with this house (a reconnect: no trip)
+            h.Seen = m_Game.OpenedVersion;
             int visit = ShowroomVisit();
-            if (first) m_ShowroomVisit = visit;
+            if (first) h.Visit = visit;
             if (visit < 0) return;
             if (layout.Showroom.width <= 0f)
             {
                 // every piece the game has: the themed ones are loaded now (a superset of the house's own: nothing of it is let go)
                 var kinds = FurnitureShowroom.Kinds();
                 foreach (var _ in m_Game.Art.LoadSteps(kinds, false)) { }
-                CheatPlatforms.AddShowroom(m_Game.Art, layout, m_ShowroomRoot);
-                m_ShowroomRestyle = VisualStyles.ReapplySteps().GetEnumerator(); // the style on the new pieces
+                CheatPlatforms.AddShowroom(m_Game.Art, layout, root);
+                h.Restyle = VisualStyles.ReapplySteps().GetEnumerator(); // the style on the new pieces
             }
-            if (visit == m_ShowroomVisit) return;
-            m_ShowroomVisit = visit;
+            if (visit == h.Visit) return;
+            h.Visit = visit;
             var me = PlayerController.Local;
             if (me == null) return;
             int count = ShowroomPieces(layout);

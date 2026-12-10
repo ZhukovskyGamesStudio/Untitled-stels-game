@@ -51,7 +51,7 @@ namespace Stealth
         {
             bool changed = s_Language != l;
             s_Language = l;
-            if (save) { PlayerPrefs.SetInt(PrefKey, (int)l); PlayerPrefs.Save(); }
+            if (save) { Prefs.SetInt(PrefKey, (int)l); Prefs.Save(); }
             if (!changed) return;
             Version++;
             Changed?.Invoke();
@@ -59,7 +59,7 @@ namespace Stealth
 
         static Language Saved()
         {
-            int v = PlayerPrefs.GetInt(PrefKey, -1);
+            int v = Prefs.GetInt(PrefKey, -1);
             if (v >= 0 && v < All.Length) return (Language)v;
             return SystemDefault;
         }

@@ -254,6 +254,7 @@ namespace Stealth.Game
 
         public void Bind(IGameLink link, bool isServer)
         {
+            Scopes.Begin(Scope.Session);
             Instance = this;
             m_Link = link;
             IsServerSide = isServer;
@@ -279,6 +280,7 @@ namespace Stealth.Game
             m_Link = null;
             World.Clear(this);
             if (Instance == this) Instance = null;
+            Scopes.Begin(Scope.Session); // back in the menu: nothing of the session stays
         }
 
         /// <summary>Client: the server's view of the run.</summary>
@@ -291,6 +293,7 @@ namespace Stealth.Game
             ChosenLane = chosenLane;
             if (!level.Equals(Level))
             {
+                if (level.RunSeed != Level.RunSeed) Scopes.Begin(Scope.Run); // the server began a run (the camp again)
                 Level = level;
                 EnsureRoute(level.RunSeed);
                 Arrivals.BuildLocal();
@@ -691,6 +694,7 @@ namespace Stealth.Game
         /// </summary>
         void StartRunServer()
         {
+            Scopes.Begin(Scope.Run); // (and a new house: the old one is left behind)
             foreach (var obj in Spawned) Session.Despawn(obj);
             Spawned.Clear();
             foreach (var item in WorldItem.All.ToArray()) Session.Despawn(item.gameObject);

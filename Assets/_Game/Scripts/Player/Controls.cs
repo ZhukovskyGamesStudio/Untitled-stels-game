@@ -168,7 +168,7 @@ namespace Stealth.Player
         public static void Load()
         {
             for (int i = 0; i < All.Length; i++)
-                s_Bindings[i] = new KeyBinding(PlayerPrefs.GetInt(Prefix + All[i].Action, All[i].Default.Code));
+                s_Bindings[i] = new KeyBinding(Prefs.GetInt(Prefix + All[i].Action, All[i].Default.Code));
             Version++;
         }
 
@@ -176,8 +176,8 @@ namespace Stealth.Player
         {
             for (int i = 0; i < All.Length; i++)
             {
-                if (s_Bindings[i].Equals(All[i].Default)) PlayerPrefs.DeleteKey(Prefix + All[i].Action);
-                else PlayerPrefs.SetInt(Prefix + All[i].Action, s_Bindings[i].Code);
+                if (s_Bindings[i].Equals(All[i].Default)) Prefs.DeleteKey(Prefix + All[i].Action);
+                else Prefs.SetInt(Prefix + All[i].Action, s_Bindings[i].Code);
             }
         }
 

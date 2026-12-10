@@ -154,11 +154,14 @@ namespace Stealth.Game
             }
         }
 
-        readonly HashSet<int> m_HolesCut = new();
+        /// <summary>The floor holes this peer has cut in the house it stands in: gone with the house.</summary>
+        sealed class HouseHoles
+        {
+            public readonly HashSet<int> Cut = new();
+            public int Seen = -1;
+        }
 
-        GameObject m_HolesRoot;
-
-        int m_HolesSeen = -1;
+        readonly Scoped<HouseHoles> m_House = new(Scope.House, () => new HouseHoles());
 
         IEnumerator<bool> m_Restyle;
 
@@ -166,15 +169,15 @@ namespace Stealth.Game
         internal void UpdateHoles()
         {
             if (m_Restyle != null && !m_Restyle.MoveNext()) m_Restyle = null;
-            if (ActiveLevel.Root != m_HolesRoot) { m_HolesRoot = ActiveLevel.Root; m_HolesCut.Clear(); m_HolesSeen = -1; }
+            var h = m_House.Value;
             var layout = ActiveLevel.Layout;
             // (the keys are this house's only once it is the house being played: on the drive the old house's are still there)
-            if (!ActiveLevel.Ready || m_HolesRoot == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedVersion == m_HolesSeen) return;
-            m_HolesSeen = m_Game.OpenedVersion;
+            if (!ActiveLevel.Ready || ActiveLevel.Root == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedVersion == h.Seen) return;
+            h.Seen = m_Game.OpenedVersion;
             bool cut = false;
             foreach (var (f, cells) in HolesMade())
             {
-                if (!m_HolesCut.Add(OpenKeys.Hole(f, cells.x, cells.y)) || !FloorHoles.CanBreak(layout, f, cells)) continue;
+                if (!h.Cut.Add(OpenKeys.Hole(f, cells.x, cells.y)) || !FloorHoles.CanBreak(layout, f, cells)) continue;
                 FloorHoles.Cut(f, cells);
                 cut = true;
             }
