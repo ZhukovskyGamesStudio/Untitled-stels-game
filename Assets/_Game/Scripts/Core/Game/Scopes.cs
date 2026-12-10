@@ -14,7 +14,7 @@ namespace Stealth
         App,
         /// <summary>From hosting or joining until back in the menu (GameManager.Bind … Unbind).</summary>
         Session,
-        /// <summary>From the camp until back in the camp (the server's StartRunServer; a client: a new run seed).</summary>
+        /// <summary>From the camp until back in the camp (GameStarts.StartRunServer; a client: a new run seed).</summary>
         Run,
         /// <summary>The house built on this peer (ActiveLevel: from the old one coming down until the next one does).</summary>
         House,
@@ -22,7 +22,7 @@ namespace Stealth
 
     /// <summary>
     /// Where each scope begins — the only places that call <see cref="Begin"/> (DependencyTests.ScopesBeginOnlyAtTheirBoundaries):
-    /// App in Boot (entering Play), Session in GameManager.Bind/Unbind, Run in GameManager.StartRunServer and, on a client,
+    /// App in Boot (entering Play), Session in GameManager.Bind/Unbind, Run in GameStarts.StartRunServer and, on a client,
     /// ApplyReplicated (a new run seed), House in ActiveLevel (a house cleared or started). A scope that begins begins every
     /// scope inside it too. State says how long it lives by being a <see cref="Scoped{T}"/>: nobody has to remember to clear it.
     /// </summary>

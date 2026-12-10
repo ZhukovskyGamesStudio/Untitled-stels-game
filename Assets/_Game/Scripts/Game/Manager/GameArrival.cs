@@ -126,7 +126,7 @@ namespace Stealth.Game
         IEnumerator ArriveRoutine()
         {
             int next = m_Game.Level.Index + 1, lane = m_Game.ChosenLane;
-            var steps = Timed(m_Game.StartLevelSteps(next, lane, 0, true), "the next house (server)");
+            var steps = Timed(m_Game.Starts.StartLevelSteps(next, lane, 0, true), "the next house (server)");
             while (steps.MoveNext()) yield return null;
             Arriving = false;
             m_ArriveRoutine = null;

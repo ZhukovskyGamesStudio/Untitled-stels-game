@@ -103,13 +103,13 @@ namespace Stealth.Tests
 
         /// <summary>
         /// Each scope begins in one known place (Core/Game/Scopes.cs says which): App in Boot, Session in GameManager.Bind/Unbind,
-        /// Run in GameManager.StartRunServer and a client's ApplyReplicated, House in ActiveLevel. Anyone else beginning one
+        /// Run in GameStarts.StartRunServer and a client's ApplyReplicated, House in ActiveLevel. Anyone else beginning one
         /// would wipe state that is not theirs.
         /// </summary>
         [Test]
         public void ScopesBeginOnlyAtTheirBoundaries()
         {
-            string[] boundaries = { "Game/Boot.cs", "Game/GameManager.cs", "Level/ActiveLevel.cs" };
+            string[] boundaries = { "Game/Boot.cs", "Game/GameManager.cs", "Game/Manager/GameStarts.cs", "Level/ActiveLevel.cs" };
             var found = Code().Where(f => !boundaries.Contains(f.Key) && ScopeBegin.IsMatch(f.Value)).Select(f => f.Key).ToList();
             CollectionAssert.IsEmpty(found, "a scope begun outside its boundary — let the state be a Scoped<T> of the scope it lives in:\n"
                 + string.Join("\n", found));
