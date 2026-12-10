@@ -165,7 +165,7 @@ namespace Stealth.UI
         [SerializeField] internal CalloutMarkerView CalloutPrefab;
 
         readonly HitFeedback m_Hit = new();
-        GameManager m_Subscribed;
+        IRunView m_Subscribed;
 
         HudPrompts m_PromptsPart;
         HudOverlays m_OverlaysPart;
@@ -209,7 +209,7 @@ namespace Stealth.UI
         {
             Instance = this;
             Stealth.Player.PlayerController.LocalHit += FlashHit;
-            if (RunOverToCamp != null) RunOverToCamp.onClick.AddListener(() => GameManager.Instance?.RequestRestart());
+            if (RunOverToCamp != null) RunOverToCamp.onClick.AddListener(() => Run.Commands?.RequestRestart());
             // the tablet's screen lives in the world (on the tablet in the hand), not under the HUD's overlay canvas
             if (TabletScreen != null)
             {
@@ -238,17 +238,17 @@ namespace Stealth.UI
 
         void Update()
         {
-            var gm = GameManager.Instance;
+            var gm = Run.View;
             if (gm != m_Subscribed)
             {
                 if (m_Subscribed != null) m_Subscribed.OnBanner -= ShowBanner;
-                if (gm != null) gm.OnBanner += ShowBanner;
+                if (Run.Active) Run.View.OnBanner += ShowBanner;
                 m_Subscribed = gm;
             }
             Clock.ShowFps();
             var me = PlayerController.Local;
-            bool active = gm != null && me != null;
-            if (gm != null) Loading.ShowLoadingFade(gm, me); // black from the first frame of a session until the player stands in place
+            bool active = Run.Active && me != null;
+            if (Run.Active) Loading.ShowLoadingFade(gm, me); // black from the first frame of a session until the player stands in place
             else Loading.Reset();
             Ui.Show(Content, active);
             if (!active) return;
@@ -256,8 +256,8 @@ namespace Stealth.UI
             float now = Time.time;
             m_Hit.Update(Time.deltaTime);
             Overlays.Banners.Update(now);
-            HouseCard.ObserveFuel(gm.Collected, now);
-            bool driveScene = gm.DriveUntil > 0; // the drive on to the next house speaks for itself
+            HouseCard.ObserveFuel(Run.View.Collected, now);
+            bool driveScene = Run.View.DriveUntil > 0; // the drive on to the next house speaks for itself
             bool hideHud = driveScene || me != null && me.Choosing; // (the start screen has its own)
             if (ContentGroup != null) ContentGroup.alpha = Mathf.MoveTowards(ContentGroup.alpha, hideHud ? 0f : 1f, Time.deltaTime * 2.5f);
             UnityEngine.Profiling.Profiler.BeginSample("HUD.ContextHints");
@@ -297,8 +297,8 @@ namespace Stealth.UI
             Maps.ShowMaps(gm, me);
             Overlays.ShowBannerLine(now);
             UnityEngine.Profiling.Profiler.EndSample();
-            Ui.Show(RunOver, gm.Phase == RunPhase.Failed);
-            if (gm.Phase == RunPhase.Failed) RunOverTotal.text = Loc.F("hud.run_total", gm.RunTotal);
+            Ui.Show(RunOver, Run.View.Phase == RunPhase.Failed);
+            if (Run.View.Phase == RunPhase.Failed) RunOverTotal.text = Loc.F("hud.run_total", Run.View.RunTotal);
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

@@ -27,7 +27,7 @@ namespace Stealth.Player
             m_Player.DownedBy = cause;
             m_Player.HeldSince = Time.time;
             PublishHealth();
-            if (m_Player.Downed && !wasDown) GameManager.Instance?.Stats.NoteServer(m_Player, StatKind.Downs);
+            if (m_Player.Downed && !wasDown) Run.Stats?.NoteServer(m_Player, StatKind.Downs);
             var away = m_Player.transform.position - source;
             away.y = 0;
             away = away.sqrMagnitude > 0.01f ? away.normalized : -m_Player.transform.forward;
@@ -74,7 +74,7 @@ namespace Stealth.Player
             m_Player.DownedBy = cause;
             m_Player.HeldSince = Time.time;
             PublishHealth();
-            GameManager.Instance?.Stats.NoteServer(m_Player, StatKind.Downs);
+            Run.Stats?.NoteServer(m_Player, StatKind.Downs);
         }
 
         /// <summary>Server: the owner passed out from the gas.</summary>

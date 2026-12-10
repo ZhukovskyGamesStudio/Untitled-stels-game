@@ -86,7 +86,7 @@ namespace Stealth.Player
             if (m_Player.Downed || other == null || !other.CanBeFreed) return; // (not off a robot's back: stop the robot first)
             if ((other.transform.position - m_Player.transform.position).magnitude > m_Player.Interaction.ReviveDistance + 1f) return;
             other.Captivity.FreeServer();
-            GameManager.Instance?.Stats.NoteServer(m_Player, StatKind.Revives);
+            Run.Stats?.NoteServer(m_Player, StatKind.Revives);
         }
 
         /// <summary>Server: the owner finished holding E at a robot / device.</summary>
@@ -102,7 +102,7 @@ namespace Stealth.Player
                 if (target is Enemies.RobotController robot && robot.Cargo >= 0) robot.SearchServer();
                 return;
             }
-            if (target is Enemies.Detector d && GameManager.Instance != null) { GameManager.Instance.Hacks.TeamHackServer(d); GameManager.Instance.Stats.NoteHackServer(m_Player); }
+            if (target is Enemies.Detector d && Run.Active) { Run.Hacks.TeamHackServer(d); Run.Stats.NoteHackServer(m_Player); }
             else target.HackServer(m_Player.Interaction.HackDuration);
         }
     }

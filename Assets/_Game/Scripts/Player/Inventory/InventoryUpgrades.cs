@@ -39,7 +39,7 @@ namespace Stealth.Player
         /// <summary>Server: the owner's request to raise a car upgrade.</summary>
         public void CarUpgradeServer(byte upgrade)
         {
-            if (m_Inv.CanAct && upgrade < CarUpgrades.Count) GameManager.Instance?.UpgradeBench.CarUpgradeServer(m_Inv.Player, (CarUpgrade)upgrade);
+            if (m_Inv.CanAct && upgrade < CarUpgrades.Count) Run.UpgradeBench?.CarUpgradeServer(m_Inv.Player, (CarUpgrade)upgrade);
         }
     }
 }

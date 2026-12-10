@@ -30,7 +30,7 @@ namespace Stealth.UI
         /// The drive to the next house: who did what in the last one, and everyone's title — on a sheet lying on the car's
         /// windscreen from outside (the same for the whole team, in the world), not on each player's screen.
         /// </summary>
-        public void ShowHouseStats(GameManager gm)
+        public void ShowHouseStats(IRunView gm)
         {
             if (m_Hud.DriveReportPrefab == null) return;
             var car = Vehicles.Car.Active;

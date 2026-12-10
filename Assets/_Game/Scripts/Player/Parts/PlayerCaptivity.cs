@@ -131,7 +131,7 @@ namespace Stealth.Player
             m_Player.CaptiveSpot = at;
             m_Player.HeldSince = Time.time;
             m_Player.Fetcher = null;
-            GameManager.Instance?.Danger.RaiseDangerServer(DangerEvent.Capture);
+            Run.Danger?.RaiseDangerServer(DangerEvent.Capture);
         }
 
         /// <summary>Server: brought round (a teammate, or a lone player's own way back): free of whatever held them, on their feet.</summary>

@@ -38,7 +38,7 @@ namespace Stealth.UI
         /// The top-left column slides in from the left while TAB is held or the crosshair is on the car's shredder, and back
         /// out after (<see cref="TabPanelRules"/>); hidden, it is off the screen's edge and switched off.
         /// </summary>
-        public void ShowTopLeft(GameManager gm, PlayerController me)
+        public void ShowTopLeft(IRunView gm, PlayerController me)
         {
             if (m_Hud.TopLeftColumn == null) return;
             if (float.IsNaN(m_TopLeftX)) m_TopLeftX = m_Hud.TopLeftColumn.anchoredPosition.x; // (where the builder put it: out)
@@ -53,7 +53,7 @@ namespace Stealth.UI
             Ui.Show(m_Hud.TopLeftColumn, m_TopLeftShown > 0f);
         }
 
-        public void ShowQuota(GameManager gm, float now)
+        public void ShowQuota(IRunView gm, float now)
         {
             int collected = gm.Collected, quota = gm.FuelNeeded; // (the way the car stands in, else the cheapest)
             bool met = collected >= quota;
@@ -87,7 +87,7 @@ namespace Stealth.UI
             if (countKey != m_CountKey) { m_CountKey = countKey; m_CountText = $"{collected} / {quota}"; }
             Ui.Set(m_Hud.QuotaLabel, m_CountText, met ? UiPalette.Good : UiPalette.Ink);
             // (the ways' prices change only with the house, the lane and the engine: not worked out every frame)
-            int costKey = System.HashCode.Combine(gm.Level.Index, gm.Level.Lane, gm.Level.RunSeed, quota, gm.Quota, gm.Upgrades.Level(Vehicles.CarUpgrade.Engine));
+            int costKey = System.HashCode.Combine(gm.Level.Index, gm.Level.Lane, gm.Level.RunSeed, quota, gm.Quota, Run.Upgrades.Level(Vehicles.CarUpgrade.Engine));
             if (costKey != m_CostKey) { m_CostKey = costKey; gm.RouteCosts(m_Costs); }
             float fill = FuelBarRules.Marks(collected, m_Costs, quota, m_FuelTicks);
             m_Hud.QuotaBar.Set(fill, met ? UiPalette.MarkGreen : UiPalette.MarkOrange);
@@ -134,14 +134,14 @@ namespace Stealth.UI
         /// The task list on a sticky note under the house's card: in a house find the exit, then the main job; in the sewer
         /// open the way, fuel the car, choose a tunnel. Done tasks stay, ticked and faded (<see cref="ObjectiveRules.Tasks"/>).
         /// </summary>
-        void ShowObjective(GameManager gm)
+        void ShowObjective(IRunView gm)
         {
             ShowErrand(gm);
             if (m_Hud.ObjectiveNote == null) return;
             var l = ActiveLevel.Layout;
             bool sewer = InTheSewer(gm);
             if (!sewer && (gm.Phase != RunPhase.Playing || l == null)) { Ui.Show(m_Hud.ObjectiveNote, false); return; }
-            bool exitSeen = !sewer && gm.Exploration != null && MapSketch.AnyRevealed(gm.Exploration, 0,
+            bool exitSeen = !sewer && Run.Exploration != null && MapSketch.AnyRevealed(Run.Exploration, 0,
                 new Rect(l.ExitHatchPosition.x - 0.8f, l.ExitHatchPosition.z - 0.8f, 1.6f, 1.6f));
             var tasks = ObjectiveRules.Tasks(sewer, exitSeen, sewer ? default : gm.ObjectiveStage, gm.GateOpen, gm.QuotaMet, sewer && gm.Level.Index < 0);
             Ui.Show(m_Hud.ObjectiveNote, tasks.Count > 0);
@@ -159,7 +159,7 @@ namespace Stealth.UI
         /// The camp chief's errand on its note under the tasks, wherever the team is, until it is done; given or done, the
         /// cards come out by themselves for a moment (done: the line ticked, then gone).
         /// </summary>
-        void ShowErrand(GameManager gm)
+        void ShowErrand(IRunView gm)
         {
             if (m_Hud.ErrandNote == null || m_Hud.ErrandRow == null) return;
             if (gm.Errand != m_ErrandShown)
@@ -171,7 +171,7 @@ namespace Stealth.UI
             bool flash = gm.Errand < 0 && m_ErrandDone >= 0 && Time.unscaledTime < m_NewsUntil;
             int building = gm.Errand >= 0 ? gm.Errand : flash ? m_ErrandDone : -1;
             string line = building < 0 ? null
-                : ObjectiveRules.Errand(building, gm.Camp.Count((CampBuilding)building), gm.Errand >= 0 ? gm.ErrandTarget : m_ErrandShownTarget);
+                : ObjectiveRules.Errand(building, Run.Camp.Count((CampBuilding)building), gm.Errand >= 0 ? gm.ErrandTarget : m_ErrandShownTarget);
             Ui.Show(m_Hud.ErrandNote, line != null);
             if (line == null) return;
             Ui.Show(m_Hud.ErrandRow.Tick, flash);
@@ -182,7 +182,7 @@ namespace Stealth.UI
         /// The local player is in the sewer: between houses, or under the house past the basement's gate (the basement the
         /// team arrives in still counts as the house: its tasks, its name).
         /// </summary>
-        static bool InTheSewer(GameManager gm)
+        static bool InTheSewer(IRunView gm)
         {
             if (gm.Phase == RunPhase.Sewer) return true;
             var me = PlayerController.Local;

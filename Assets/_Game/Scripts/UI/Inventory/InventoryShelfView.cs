@@ -32,9 +32,8 @@ namespace Stealth.UI
         /// <summary>The car's surfaces (the bed, the shelves) show their grids: the inventory open or a drag, at the car.</summary>
         internal bool SurfacesShown(PlayerController me)
         {
-            var gm = GameManager.Instance;
-            return Car.Active != null && gm != null && me != null && (me.CursorMode || m_Ui.Source != InventoryUI.DragSource.None) &&
-                   gm.Phase is RunPhase.Sewer or RunPhase.Playing &&
+            return Car.Active != null && Run.Active && me != null && (me.CursorMode || m_Ui.Source != InventoryUI.DragSource.None) &&
+                   Run.View.Phase is RunPhase.Sewer or RunPhase.Playing &&
                    (Car.Active.transform.position - me.transform.position).magnitude <= InventoryCarBed.CarReach;
         }
 
@@ -53,14 +52,13 @@ namespace Stealth.UI
         static int ShelfUnder(PlayerController me, Ray ray, out Vector2Int cell)
         {
             cell = default;
-            var gm = GameManager.Instance;
-            if (gm == null || me == null) return -1;
+            if (!Run.Active || me == null) return -1;
             int best = -1;
             float bestDistance = float.MaxValue;
             for (int n = 0; n < CarShelves.Count; n++)
             {
                 var shelf = ShelfOf(n);
-                if (shelf == null || shelf.Surface == null || shelf.Surface.Grid == null || !gm.UpgradeBench.AtShelf(me.transform.position, n)) continue;
+                if (shelf == null || shelf.Surface == null || shelf.Surface.Grid == null || !Run.UpgradeBench.AtShelf(me.transform.position, n)) continue;
                 if (!CellOnRay(shelf.Surface.Grid, ray, out var c, out float d) || d >= bestDistance) continue;
                 best = n;
                 bestDistance = d;
@@ -74,7 +72,7 @@ namespace Stealth.UI
         {
             thing = default;
             int n = ShelfUnder(me, ray, out cell);
-            var stash = n >= 0 ? GameManager.Instance.UpgradeBench.Shelf(n) : null;
+            var stash = n >= 0 ? Run.UpgradeBench.Shelf(n) : null;
             int idx = stash != null ? stash.IndexAt(cell) : -1;
             if (idx < 0) return -1;
             thing = stash.Items[idx];
@@ -95,7 +93,7 @@ namespace Stealth.UI
 
         internal void BeginShelfDrag(int number, Vector2Int cell, bool press)
         {
-            var stash = GameManager.Instance != null ? GameManager.Instance.UpgradeBench.Shelf(number) : null;
+            var stash = Run.Active ? Run.UpgradeBench.Shelf(number) : null;
             int idx = stash != null ? stash.IndexAt(cell) : -1;
             if (idx < 0) return;
             var e = stash.Items[idx];
@@ -111,15 +109,14 @@ namespace Stealth.UI
         /// <summary>The dragged thing is still where it was picked up from (the shelf in reach, the thing on it).</summary>
         internal bool ShelvedStillThere(PlayerController me)
         {
-            var gm = GameManager.Instance;
-            var stash = gm != null ? gm.UpgradeBench.Shelf(m_Ui.DragShelf) : null;
-            return stash != null && gm.UpgradeBench.AtShelf(me.transform.position, m_Ui.DragShelf) && stash.IndexOf(m_Ui.DragShelved) >= 0;
+            var stash = Run.Active ? Run.UpgradeBench.Shelf(m_Ui.DragShelf) : null;
+            return stash != null && Run.UpgradeBench.AtShelf(me.transform.position, m_Ui.DragShelf) && stash.IndexOf(m_Ui.DragShelved) >= 0;
         }
 
         /// <summary>The dragged thing let go over a cell of the shelf under the cursor.</summary>
         internal void DropOnShelf(PlayerInventory inv, byte x, byte y, byte rot)
         {
-            var stash = GameManager.Instance != null ? GameManager.Instance.UpgradeBench.Shelf(m_Ui.OverShelf) : null;
+            var stash = Run.Active ? Run.UpgradeBench.Shelf(m_Ui.OverShelf) : null;
             if (stash == null) return;
             bool placed = true;
             if (m_Ui.Source == InventoryUI.DragSource.Inventory && stash.CanPlace(m_Ui.DragShape, rot, x, y)) inv.Bench.RequestShelf(m_Ui.OverShelf, m_Ui.DragIndex, x, y, rot);
@@ -146,8 +143,7 @@ namespace Stealth.UI
 
         internal void HighlightShelf(Vector2Int target, int rot)
         {
-            var gm = GameManager.Instance;
-            var stash = gm != null ? gm.UpgradeBench.Shelf(m_Ui.OverShelf) : null;
+            var stash = Run.Active ? Run.UpgradeBench.Shelf(m_Ui.OverShelf) : null;
             var pool = m_Ui.OverShelf >= 0 ? m_ShelfHighlights[m_Ui.OverShelf] : null;
             var board = m_Ui.OverShelf >= 0 ? m_Ui.ShelfFor[m_Ui.OverShelf] : null;
             if (stash == null || pool == null || board == null) return;
@@ -167,7 +163,6 @@ namespace Stealth.UI
         /// <summary>Each shelf's grid shown while the car's surfaces are (the fitted shelves in reach).</summary>
         internal void DrawShelf(PlayerController me)
         {
-            var gm = GameManager.Instance;
             bool shown = SurfacesShown(me);
             for (int n = 0; n < CarShelves.Count; n++)
             {
@@ -178,7 +173,7 @@ namespace Stealth.UI
                     m_Ui.ShelfFor[n] = board;
                     m_ShelfHighlights[n] = board != null ? new UiPool<Image>(m_Ui.HighlightPrefab, board.Highlights) : null;
                 }
-                if (board != null) board.Show(shown && gm.UpgradeBench.AtShelf(me.transform.position, n));
+                if (board != null) board.Show(shown && Run.UpgradeBench.AtShelf(me.transform.position, n));
             }
         }
 

@@ -48,9 +48,8 @@ namespace Stealth.UI
 
         void Update()
         {
-            var gm = GameManager.Instance;
             var me = PlayerController.Local;
-            bool on = gm != null && me != null && me.AtCamp != null && !GameMenu.IsOpen;
+            bool on = Run.Active && me != null && me.AtCamp != null && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;
             Wire();
@@ -63,7 +62,7 @@ namespace Stealth.UI
                 if (v == null) continue;
                 Ui.Show(v, k < count);
                 if (k >= count) continue;
-                bool open = MetaRules.PickOpen(building, k, gm.Camp, GameManager.CampRules);
+                bool open = MetaRules.PickOpen(building, k, Run.Camp, GameManager.CampRules);
                 byte shape = building == CampBuilding.Hr ? ItemCatalog.ClassTools[k] : ItemCatalog.StartItems[k];
                 var sprite = open && Visuals != null && Visuals.Icons != null && shape < Visuals.Icons.Length ? Visuals.Icons[shape] : null;
                 Ui.Show(v.Icon, sprite != null);

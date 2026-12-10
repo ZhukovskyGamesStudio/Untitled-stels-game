@@ -31,8 +31,7 @@ namespace Stealth.Player
 
         bool AtBench(out TeamStash bench)
         {
-            var gm = GameManager.Instance;
-            bench = m_Inv.CanAct && gm != null && gm.Crafting.AtBench(m_Inv.transform.position) ? gm.Bench : null;
+            bench = m_Inv.CanAct && Run.Active && Run.Crafting.AtBench(m_Inv.transform.position) ? Run.Bench : null;
             return bench != null;
         }
 
@@ -55,7 +54,7 @@ namespace Stealth.Player
             m_Inv.Backpack.PlaceTaken(from.Shape, from.Color, x, y, rot, out var evicted);
             if (evicted is not { } held) return;
             if (bench.AddAll(new[] { held }, out _) == 0)
-                GameManager.Instance?.SpawnItemServer(held.Shape, held.Color, m_Inv.transform.position + m_Inv.transform.forward * 0.6f + UnityEngine.Vector3.up * 0.3f, 0f);
+                Run.Items?.SpawnItemServer(held.Shape, held.Color, m_Inv.transform.position + m_Inv.transform.forward * 0.6f + UnityEngine.Vector3.up * 0.3f, 0f);
         }
 
         public void BenchMoveServer(InventoryEntry from, byte x, byte y, byte rot)
@@ -65,7 +64,7 @@ namespace Stealth.Player
 
         public void CombineServer()
         {
-            if (m_Inv.CanAct) GameManager.Instance?.Crafting.CombineServer(m_Inv.Player);
+            if (m_Inv.CanAct) Run.Crafting?.CombineServer(m_Inv.Player);
         }
 
         public void RequestShelf(int shelf, int index, byte x, byte y, byte rot) => m_Inv.Link.RequestShelf((byte)shelf, index, x, y, rot);
@@ -77,8 +76,7 @@ namespace Stealth.Player
         /// <summary>The shelf of this number is fitted and in reach (and the player can act).</summary>
         bool AtShelf(int number, out TeamStash shelf)
         {
-            var gm = GameManager.Instance;
-            shelf = m_Inv.CanAct && gm != null && gm.UpgradeBench.AtShelf(m_Inv.transform.position, number) ? gm.UpgradeBench.Shelf(number) : null;
+            shelf = m_Inv.CanAct && Run.Active && Run.UpgradeBench.AtShelf(m_Inv.transform.position, number) ? Run.UpgradeBench.Shelf(number) : null;
             return shelf != null;
         }
 
@@ -101,7 +99,7 @@ namespace Stealth.Player
             m_Inv.Backpack.PlaceTaken(from.Shape, from.Color, x, y, rot, out var evicted);
             if (evicted is not { } held) return;
             if (shelf.AddAll(new[] { held }, out _) == 0)
-                GameManager.Instance?.SpawnItemServer(held.Shape, held.Color, m_Inv.transform.position + m_Inv.transform.forward * 0.6f + UnityEngine.Vector3.up * 0.3f, 0f);
+                Run.Items?.SpawnItemServer(held.Shape, held.Color, m_Inv.transform.position + m_Inv.transform.forward * 0.6f + UnityEngine.Vector3.up * 0.3f, 0f);
         }
 
         public void ShelfMoveServer(int number, InventoryEntry from, byte x, byte y, byte rot)

@@ -33,7 +33,7 @@ namespace Stealth.Player
         {
             if (string.IsNullOrEmpty(identity) || identity == m_Player.Identity) return;
             m_Player.Identity = identity;
-            if (m_Player.IsServer) GameManager.Instance?.Reconnects.PlayerJoinedServer(m_Player);
+            if (m_Player.IsServer) Run.Reconnects?.PlayerJoinedServer(m_Player);
         }
 
         /// <summary>Server: tell the owner where to stand (a reconnect).</summary>
@@ -100,12 +100,11 @@ namespace Stealth.Player
         public void RequestUnstuck()
         {
             if (!m_Player.IsOwner || !m_Player.IsSpawned) return;
-            var gm = GameManager.Instance;
             if (m_Player.Downed || m_Player.InHatch) return;
             float wait = m_UnstuckAt + m_Player.Interaction.UnstuckCooldown - Time.time;
             if (wait > 0f)
             {
-                gm?.ShowBanner(Loc.F("unstuck.wait", Mathf.CeilToInt(wait)));
+                Run.Commands?.ShowBanner(Loc.F("unstuck.wait", Mathf.CeilToInt(wait)));
                 return;
             }
             var fallback = new List<Vector3>();
@@ -121,7 +120,7 @@ namespace Stealth.Player
             }
             if (!Unstuck.FindSpot(m_Player.transform.position, m_Player.Controller.radius, m_Player.Controller.height, fallback, m_Player.transform, out var spot))
             {
-                gm?.ShowBanner(Loc.T("unstuck.none"));
+                Run.Commands?.ShowBanner(Loc.T("unstuck.none"));
                 return;
             }
             m_UnstuckAt = Time.time;

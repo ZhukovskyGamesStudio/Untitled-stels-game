@@ -157,14 +157,13 @@ namespace Stealth.UI
         /// <summary>The whole backpack onto Linus's backpack, or at the car onto its bed (the server puts in what fits).</summary>
         internal void StashAll(PlayerController me, PlayerInventory inv)
         {
-            var gm = GameManager.Instance;
-            if (inv.Items.Count == 0 || gm == null) return;
+            if (inv.Items.Count == 0 || !Run.Active) return;
             if (m_Ui.StashActive(me))
             {
                 inv.Stash.RequestStashAll();
                 Sfx.At(Sfx.Bank?.Stash, InventoryUI.Board.Root.position, 0.9f, Sfx.Group.Items);
             }
-            else if (gm.Phase is RunPhase.Sewer or RunPhase.Playing && gm.Sewer.AtCar(me.transform.position))
+            else if (Run.View.Phase is RunPhase.Sewer or RunPhase.Playing && Run.Sewer.AtCar(me.transform.position))
             {
                 inv.Stash.RequestStashAll();
                 var car = Vehicles.Car.Active;

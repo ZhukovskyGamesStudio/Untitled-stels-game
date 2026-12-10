@@ -55,8 +55,7 @@ namespace Stealth.Vehicles
         public static void ShowSheet(GameObject model, int shape, int color, ItemVisuals visuals)
         {
             if (shape != ItemCatalog.Blueprint || model == null || !model.TryGetComponent(out BlueprintSheet sheet)) return;
-            var gm = Game.GameManager.Instance;
-            sheet.Show(color, visuals.Icons, gm != null && BenchRules.IsKnown(gm.KnownRecipes, color));
+            sheet.Show(color, visuals.Icons, Game.Run.Active && BenchRules.IsKnown(Game.Run.View.KnownRecipes, color));
         }
 
         GameObject m_Special;

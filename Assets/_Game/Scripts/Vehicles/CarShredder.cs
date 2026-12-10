@@ -54,9 +54,8 @@ namespace Stealth.Vehicles
 
         void Update()
         {
-            var gm = GameManager.Instance;
-            if (gm == null || Mouth == null || PiecePrefab == null) return;
-            var shredder = gm.Shredder;
+            if (!Run.Active || Mouth == null || PiecePrefab == null) return;
+            var shredder = Run.Shredder;
             if (shredder.Version != m_LastVersion) Sync(shredder);
             double now = Session.ServerTime;
             if (Car != null) Car.Grinding = shredder.Busy;

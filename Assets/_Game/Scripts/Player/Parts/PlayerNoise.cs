@@ -50,7 +50,7 @@ namespace Stealth.Player
         {
             if (m_Player.Downed || m_Player.Invisible) return; // the invisibility cheat: robots ignore m_Player player completely
             NoiseSystem.EmitServer(position, Mathf.Min(radius, 20f), m_Player.ClientId);
-            if (radius >= 6f) GameManager.Instance?.Stats.NoteServer(m_Player, StatKind.Noise); // (a loud one: a run, a landing, not every step)
+            if (radius >= 6f) Run.Stats?.NoteServer(m_Player, StatKind.Noise); // (a loud one: a run, a landing, not every step)
         }
     }
 }

@@ -31,14 +31,14 @@ namespace Stealth.Player
         internal void UpdateCallouts()
         {
             // knocked out: call the team to the body (seen through walls by everyone for a while)
-            if (m_Player.KnockedOut && !UiFocus.PauseMenu && Controls.Pressed(GameAction.CallHelp) && GameManager.Instance != null)
+            if (m_Player.KnockedOut && !UiFocus.PauseMenu && Controls.Pressed(GameAction.CallHelp) && Run.Active)
             {
                 m_Player.Link.SendPing(m_Player.transform.position + Vector3.up * 0.4f);
                 return;
             }
             // Knocked out: still a teammate — pings and marks from the eyes of the one being watched.
             bool canCall = !m_Player.Downed || m_Player.Watching != null;
-            if (UiFocus.PauseMenu || !canCall || m_Player.CursorMode || m_Player.Camera == null || GameManager.Instance == null) return;
+            if (UiFocus.PauseMenu || !canCall || m_Player.CursorMode || m_Player.Camera == null || !Run.Active) return;
             if (Controls.PingPressed()) Callout(true);
         }
 
@@ -52,8 +52,7 @@ namespace Stealth.Player
         /// </summary>
         internal void ShowCalling()
         {
-            var gm = GameManager.Instance;
-            bool calling = gm != null && gm.Pings.Calling(m_Player.ClientId);
+            bool calling = Run.Active && Run.Pings.Calling(m_Player.ClientId);
             if (calling == ShownCalling || m_Player.Visual == null) return;
             ShownCalling = calling;
             Stealth.Level.XrayPasses.Use(m_Player, Stealth.Enemies.Detector.XrayLayer, calling);
@@ -99,9 +98,8 @@ namespace Stealth.Player
         /// <summary>Server: the owner hides in the hatch or climbs out of it.</summary>
         public void OnHatchRequest(bool hide)
         {
-            var gm = GameManager.Instance;
             if (!hide) { m_Player.InHatch = false; return; }
-            if (m_Player.Downed || gm == null || gm.Phase != RunPhase.Playing) return;
+            if (m_Player.Downed || !Run.Active || Run.View.Phase != RunPhase.Playing) return;
             int hatch = Hatch.IndexNear(m_Player.transform.position);
             if (hatch < 0) return;
             m_Player.InHatch = true;

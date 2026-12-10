@@ -36,8 +36,7 @@ namespace Stealth.Vehicles
 
         void Update()
         {
-            var gm = GameManager.Instance;
-            var shelf = gm != null ? gm.UpgradeBench.Shelf(Number) : null;
+            var shelf = Run.Active ? Run.UpgradeBench.Shelf(Number) : null;
             if (shelf == null || Board == null || Pieces == null || Visuals == null || shelf.Version == m_Version) return;
             m_Version = shelf.Version;
             Show(shelf.Items);

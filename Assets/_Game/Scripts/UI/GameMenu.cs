@@ -737,10 +737,9 @@ namespace Stealth.UI
         /// </summary>
         static void ResetCamp()
         {
-            var gm = GameManager.Instance;
             if (Session.IsRunning)
             {
-                if (Session.IsServer && gm != null) gm.CampSite.ResetCampServer();
+                if (Session.IsServer && Run.Active) Run.CampSite.ResetCampServer();
                 return;
             }
             MetaSave.Save(MetaSave.DefaultPath, new MetaProgress());

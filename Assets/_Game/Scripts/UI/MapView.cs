@@ -95,9 +95,9 @@ namespace Stealth.UI
             m_Icons = new UiPool<MapIconView>(IconPrefab, IconLayer);
         }
 
-        public void Refresh(GameManager gm, PlayerController me)
+        public void Refresh(IRunView gm, PlayerController me)
         {
-            var map = gm.Exploration;
+            var map = Run.Exploration;
             if (map == null) return;
             if (WholeHouse) map = FullMap(map.Layout);
             int myFloor = Mathf.Clamp(LevelLayout.FloorOf(me.transform.position.y), 0, map.Floors - 1);
@@ -137,7 +137,7 @@ namespace Stealth.UI
             float radius = Mathf.Min(size.x, size.y) / 2f - 9f;
             float now = Time.time;
             // Pings and marked robots under the players.
-            foreach (var p in gm.Pings.Active)
+            foreach (var p in Run.Pings.Active)
             {
                 if (p.Kind == PingKind.Thing)
                 {
@@ -224,7 +224,7 @@ namespace Stealth.UI
         /// The upgraded minimap's icons near the player on their floor: every device by its picture (grey once off), the
         /// locked doors (red), the crates (grey once searched, gold before).
         /// </summary>
-        void UpgradedIcons(GameManager gm, LevelLayout l, int floor, Vector2 me, float scale, float radius, float turn)
+        void UpgradedIcons(IRunView gm, LevelLayout l, int floor, Vector2 me, float scale, float radius, float turn)
         {
             if (l == null) return;
             bool Near(Vector2 at) => (at - me).magnitude * scale <= radius;
@@ -250,7 +250,7 @@ namespace Stealth.UI
                 if (LevelLayout.FloorOf(p.y) != floor) continue;
                 var at = Flat(p);
                 if (!Near(at)) continue;
-                bool searched = gm.IsOpened(OpenKeys.Crate(prop));
+                bool searched = World.IsOpened(OpenKeys.Crate(prop));
                 Icon(at, floor, floor, me, scale, radius, turn, searched ? HackedColor : StorageColor, null, IconShape.Dot, searched ? 0.6f : 0.8f, 0f);
             }
         }

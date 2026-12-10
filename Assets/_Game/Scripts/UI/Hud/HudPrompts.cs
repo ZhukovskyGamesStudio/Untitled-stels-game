@@ -34,7 +34,7 @@ namespace Stealth.UI
         }
 
         /// <summary>The frame's context → the reticle and the hints (none during the drive scene).</summary>
-        public void Collect(GameManager gm, PlayerController me, bool driveScene)
+        public void Collect(IRunView gm, PlayerController me, bool driveScene)
         {
             var context = BuildContext(gm, me);
             CurrentReticle = driveScene ? Reticle.Hidden : ReticleRules.Choose(context);
@@ -88,7 +88,7 @@ namespace Stealth.UI
             return null;
         }
 
-        PromptContext BuildContext(GameManager gm, PlayerController me)
+        PromptContext BuildContext(IRunView gm, PlayerController me)
         {
             var hover = InventoryUI.Instance != null ? InventoryUI.Instance.Hover : null;
             var inventory = me.Inventory;
@@ -115,7 +115,7 @@ namespace Stealth.UI
                 Playing = gm.Phase == RunPhase.Playing,
                 NearExit = Hatch.IndexNear(me.transform.position) == 1,
                 NearTrade = gm.CanTradeAt(me.transform.position),
-                AtCar = gm.Phase is RunPhase.Sewer or RunPhase.Playing && gm.Sewer.AtCar(me.transform.position),
+                AtCar = gm.Phase is RunPhase.Sewer or RunPhase.Playing && Run.Sewer.AtCar(me.transform.position),
                 InHatch = me.InHatch,
                 LockedDoor = me.DoorTarget != null,
                 LockedByUnit = me.DoorTarget != null && me.DoorTarget.Lock == LockKind.Electronic,

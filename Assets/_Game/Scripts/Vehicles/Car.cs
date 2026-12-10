@@ -248,10 +248,9 @@ namespace Stealth.Vehicles
 
         void ShowCargo()
         {
-            var gm = GameManager.Instance;
-            if (gm == null || CargoPrefab == null || Bed == null || gm.Cargo.Version == m_CargoShown) return;
-            m_CargoShown = gm.Cargo.Version;
-            var items = gm.Cargo.Items;
+            if (!Run.Active || CargoPrefab == null || Bed == null || Run.Cargo.Version == m_CargoShown) return;
+            m_CargoShown = Run.Cargo.Version;
+            var items = Run.Cargo.Items;
             while (m_Pieces.Count < items.Count) m_Pieces.Add(Instantiate(CargoPrefab, CargoRoot != null ? CargoRoot : Bed));
             for (int i = 0; i < m_Pieces.Count; i++)
             {
@@ -277,7 +276,7 @@ namespace Stealth.Vehicles
             if (dt <= 0f) return;
             // the drive on to the next house: every peer moves the car by the server's clock (Level.DrivePath), nobody steers it
             bool was = m_Scripted;
-            bool scripted = m_Scripted = GameManager.Instance != null && GameManager.Instance.Arrivals.Driving(out m_DrivePose, out m_DriveSpeed, out _);
+            bool scripted = m_Scripted = Run.Active && Run.Arrivals.Driving(out m_DrivePose, out m_DriveSpeed, out _);
             if (scripted && !was)
             {
                 m_DriveSince = Time.time;

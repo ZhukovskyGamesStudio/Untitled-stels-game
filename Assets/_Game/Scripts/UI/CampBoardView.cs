@@ -19,8 +19,7 @@ namespace Stealth.UI
 
         void Update()
         {
-            var gm = GameManager.Instance;
-            var camp = gm != null ? gm.Camp : null;
+            var camp = Run.Active ? Run.Camp : null;
             int key = (camp?.Version ?? -1) * 31 + Loc.Version;
             if (key == m_Shown) return;
             m_Shown = key;

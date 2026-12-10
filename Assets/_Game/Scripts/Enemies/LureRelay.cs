@@ -58,15 +58,14 @@ namespace Stealth.Enemies
                 if (!((IIntruder)p).IsDown) nearest = Mathf.Min(nearest, Vector3.Distance(p.transform.position, transform.position));
             if (!Calls(nearest, Profile.Earshot, Profile.TooClose)) return;
             int roll = m_Rng.Next();
-            var game = GameManager.Instance;
             // the voice of a player far from it, as the ping's name (the one player left would know it was not them)
             m_Far.Clear();
             foreach (var p in PlayerController.All)
                 if (!p.Downed && Vector3.Distance(p.transform.position, transform.position) > GameManager.LureNear) m_Far.Add(p.ClientId);
             ulong speaker = 0;
-            bool voiced = game != null && game.Phase == RunPhase.Playing && m_Far.Count >= 2
+            bool voiced = Run.Active && Run.View.Phase == RunPhase.Playing && m_Far.Count >= 2
                 && VoiceHub.LureServer(NetId, m_Far, roll, Profile.SnippetMin, Profile.SnippetMax, out speaker);
-            if (game != null) game.Roles.LureCallServer(transform.position, roll, voiced ? speaker : (ulong?)null);
+            if (Run.Active) Run.Roles.LureCallServer(transform.position, roll, voiced ? speaker : (ulong?)null);
             if (!voiced) Pulse(PulseLure);
         }
 

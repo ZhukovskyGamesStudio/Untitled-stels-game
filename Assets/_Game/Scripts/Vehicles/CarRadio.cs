@@ -41,10 +41,9 @@ namespace Stealth.Vehicles
 
         void Update()
         {
-            var gm = GameManager.Instance;
             var bank = Sfx.Bank;
-            if (Source == null || gm == null || bank == null) return;
-            int song = gm.Upgrades.Level(CarUpgrade.Radio) > 0 ? gm.Cassette : -1;
+            if (Source == null || !Run.Active || bank == null) return;
+            int song = Run.Upgrades.Level(CarUpgrade.Radio) > 0 ? Run.View.Cassette : -1;
             var clips = bank.Cassettes;
             if (song != m_Song)
             {

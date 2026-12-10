@@ -41,7 +41,7 @@ namespace Stealth.UI
 
         int m_FeedbackShape = -1;
 
-        internal static TeamStash BenchStash => GameManager.Instance != null ? GameManager.Instance.Bench : null;
+        internal static TeamStash BenchStash => Run.Active ? Run.Bench : null;
 
         internal void AwakeBench()
         {
@@ -125,10 +125,10 @@ namespace Stealth.UI
             bool open = BenchOpen(me);
             if (m_Ui.BenchPanel == null) return;
             if (m_Ui.BenchPanel.activeSelf != open) m_Ui.BenchPanel.SetActive(open);
-            var gm = GameManager.Instance;
-            if (!open && gm != null) m_CombineSeen = gm.LastCombine; // (what came of a press while it was shut is old news)
+            var gm = Run.View;
+            if (!open && Run.Active) m_CombineSeen = gm.LastCombine; // (what came of a press while it was shut is old news)
             if (!open || m_BenchItems == null) return;
-            var bench = gm.Bench;
+            var bench = Run.Bench;
             bool dragging = m_Ui.Source != InventoryUI.DragSource.None;
             foreach (var c in m_Ui.BenchCells) Ui.Alpha(c, dragging ? 0.16f : 0.08f);
             m_BenchItems.Begin();
@@ -164,8 +164,8 @@ namespace Stealth.UI
                 }
             }
 
-            if (bench.Version != m_KnownFor.version || gm.KnownRecipes != m_KnownFor.mask)
-                m_KnownFor = (bench.Version, gm.KnownRecipes, BenchRules.KnownResult(bench.Items, gm.Book, gm.KnownRecipes));
+            if (bench.Version != m_KnownFor.version || Run.View.KnownRecipes != m_KnownFor.mask)
+                m_KnownFor = (bench.Version, Run.View.KnownRecipes, BenchRules.KnownResult(bench.Items, gm.Book, Run.View.KnownRecipes));
             int known = m_KnownFor.result;
             string label;
             Sprite picture = null;
@@ -212,8 +212,8 @@ namespace Stealth.UI
         /// </summary>
         internal static void DrawBlueprint(UiPool<Image> icons, Vector2Int origin, int recipe, Vector2Int turned, float alpha)
         {
-            var gm = GameManager.Instance;
-            var book = gm != null ? gm.Book : CraftBook.Current;
+            var gm = Run.View;
+            var book = Run.Active ? gm.Book : CraftBook.Current;
             var r = book.Get(recipe);
             if (r == null) return;
             const float gap = 3f, inset = 5f, sticker = 3f;
@@ -224,7 +224,7 @@ namespace Stealth.UI
             for (int i = 0; i < n; i++)
             {
                 bool result = i == n - 1;
-                bool known = result && gm != null && BenchRules.IsKnown(gm.KnownRecipes, recipe);
+                bool known = result && Run.Active && BenchRules.IsKnown(Run.View.KnownRecipes, recipe);
                 var sprite = !result ? InventoryUI.IconOf(r.Ingredients[i]) : known ? InventoryUI.IconOf(r.Result) : s_Question;
                 var place = BlueprintLayout.Place(i, n, columns, rows);
                 var at = new Vector2(origin.x * InventoryUI.Cell + inset + x0 + place.x * (size + gap), -(origin.y * InventoryUI.Cell + inset + y0 + place.y * (size + gap)));

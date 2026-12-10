@@ -24,8 +24,7 @@ namespace Stealth.Vehicles
 
         void Update()
         {
-            var gm = GameManager.Instance;
-            var up = gm != null ? gm.Upgrades : null;
+            var up = Run.Active ? Run.Upgrades : null;
             int trunk = up != null ? up.Level(CarUpgrade.Trunk) : 0;
             int engine = up != null ? up.Level(CarUpgrade.Engine) : 0;
             for (int i = 0; Shelves != null && i < Shelves.Length; i++) Show(Shelves[i], CarShelves.Fitted(i, trunk));

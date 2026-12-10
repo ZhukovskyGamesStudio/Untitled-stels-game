@@ -155,15 +155,15 @@ namespace Stealth.Audio
         {
             AudioListener.volume = DevFlags.Mute ? 0f : GameSettings.MasterVolume;
             var me = PlayerController.Local;
-            var gm = GameManager.Instance;
-            bool inGame = me != null && gm != null && ActiveLevel.Layout != null;
-            m_InHouse = inGame && gm.Phase == RunPhase.Playing;
+            var gm = Run.View;
+            bool inGame = me != null && Run.Active && ActiveLevel.Layout != null;
+            m_InHouse = inGame && Run.View.Phase == RunPhase.Playing;
             m_Listener = ListenerPosition(me);
 
-            UpdateMusic(me, gm, me != null && gm != null); // the sewer is part of the game too (not the menu track)
+            UpdateMusic(me, gm, me != null && Run.Active); // the sewer is part of the game too (not the menu track)
             UpdateAmbience(me, gm, inGame);
             // people are heard wherever they are: in the sewer too, where no house stands yet (or any more)
-            if (me != null && gm != null) UpdatePlayers(me);
+            if (me != null && Run.Active) UpdatePlayers(me);
             else m_Players.Clear();
             UpdateCamp(me != null ? gm : null);
             if (!inGame)
@@ -178,7 +178,7 @@ namespace Stealth.Audio
             UpdateBackpack(me);
         }
 
-        void UpdateMusic(PlayerController me, GameManager gm, bool inGame)
+        void UpdateMusic(PlayerController me, IRunView gm, bool inGame)
         {
             if (inGame && (gm.AlarmActive || InDanger(me))) m_LastDanger = Time.time;
             var track = AudioRules.ChooseMusic(inGame, Time.time - m_LastDanger, m_Mix.ChaseHold,
@@ -221,7 +221,7 @@ namespace Stealth.Audio
             return false;
         }
 
-        void UpdateAmbience(PlayerController me, GameManager gm, bool inGame)
+        void UpdateAmbience(PlayerController me, IRunView gm, bool inGame)
         {
             bool house = inGame && gm.Phase == RunPhase.Playing;
             bool inside = house && ActiveLevel.Layout.IsInside(me.transform.position);
@@ -234,7 +234,7 @@ namespace Stealth.Audio
             AlarmSource.volume = m_Siren * m_Mix.Alarm;
         }
 
-        void UpdateRun(GameManager gm)
+        void UpdateRun(IRunView gm)
         {
             // (fuel taken: CarShredder's 3D gulp at its mouth, piece by piece — no till rung in every ear across the house,
             // play of P46, 2026-12-05)
@@ -246,10 +246,10 @@ namespace Stealth.Audio
         }
 
         /// <summary>The camp's chime when the team comes into the camp with something new on its board (<see cref="AudioRules.CampChime"/>).</summary>
-        void UpdateCamp(GameManager gm)
+        void UpdateCamp(IRunView gm)
         {
             bool inCamp = gm != null && gm.InCamp;
-            int fresh = inCamp ? MetaRules.NewCount(gm.Camp, GameManager.CampRules) : 0;
+            int fresh = inCamp ? MetaRules.NewCount(Run.Camp, GameManager.CampRules) : 0;
             if (AudioRules.CampChime(m_WasInCamp, inCamp, m_LastCampNew, fresh)) Sfx.Ui(Bank.CampLevel, 0.9f);
             m_WasInCamp = inCamp;
             m_LastCampNew = fresh;
@@ -355,7 +355,7 @@ namespace Stealth.Audio
                 bool sight = dist <= PeopleSounds.HostageReach && Stealth.Enemies.Perception.ReachClear(eye, head, cage.transform);
                 if (!PeopleSounds.HostageSpeaks(dist, sight, Time.time, m_NextHostage)) continue;
                 var rng = Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio);
-                bool keyHeld = GameManager.Instance != null && GameManager.Instance.ObjectiveStage.KeyHeld;
+                bool keyHeld = Run.Active && Run.View.ObjectiveStage.KeyHeld;
                 int line = Mathf.Clamp(PeopleSounds.HostageLine(m_HostageSaid, m_HostageLast, keyHeld, rng.Next(1000)), 0, Bank.HostageVoice.Length - 1);
                 var clip = Bank.HostageVoice[line];
                 if (clip == null) continue;

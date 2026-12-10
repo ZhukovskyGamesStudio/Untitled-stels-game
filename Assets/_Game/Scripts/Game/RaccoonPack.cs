@@ -65,13 +65,13 @@ namespace Stealth.Game
         }
 
         /// <summary>The pack's level now (the backpack upgrade).</summary>
-        static int LevelNow(GameManager gm) => Mathf.Clamp(gm.Upgrades.Level(CarUpgrade.Kennel), 0, CarUpgrades.MaxLevelled);
+        static int LevelNow(IRunView gm) => Mathf.Clamp(Run.Upgrades.Level(CarUpgrade.Kennel), 0, CarUpgrades.MaxLevelled);
 
         void Update()
         {
-            var gm = GameManager.Instance;
-            if (gm == null) return;
-            var stash = gm.Stash;
+            var gm = Run.View;
+            if (!Run.Active) return;
+            var stash = Run.Stash;
             int level = LevelNow(gm);
             if (level == m_Level && stash.Version == m_Version) return;
             m_Version = stash.Version;

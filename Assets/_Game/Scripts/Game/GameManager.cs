@@ -21,7 +21,7 @@ namespace Stealth.Game
     /// <see cref="RunState"/>; the network twin (GameManagerNet) replicates <see cref="Level"/> and the run state and
     /// carries requests and banners (<see cref="IGameLink"/>).
     /// </summary>
-    public class GameManager : MonoBehaviour, IWorldState
+    public class GameManager : MonoBehaviour, IWorldState, IRunView, IItemSpawner, IAlarm, IRunCommands
     {
         GameArrival m_ArrivalsPart;
         GameCamp m_CampSitePart;
@@ -79,6 +79,7 @@ namespace Stealth.Game
         [Header("Content")]
         [SerializeField] internal LevelArt Art;
         public GameObject ItemPrefab;
+        GameObject IItemSpawner.ItemPrefab => ItemPrefab;
         [Tooltip("Indexed by RobotKind (robots, devices and the wall camera). Empty entries are skipped.")]
         [SerializeField] internal GameObject[] RobotPrefabs = new GameObject[RobotRoster.KindCount];
         [SerializeField] internal GameObject LaserPrefab;
@@ -996,6 +997,7 @@ namespace Stealth.Game
 
         /// <summary>The last house's titles on this peer (empty until a house is left).</summary>
         public readonly List<HouseTitle> LastTitles = new();
+        IReadOnlyList<HouseTitle> IRunView.LastTitles => LastTitles;
 
         /// <summary>Which house (1-based) <see cref="LastTitles"/> are of.</summary>
         public int LastTitlesHouse { get; internal set; }

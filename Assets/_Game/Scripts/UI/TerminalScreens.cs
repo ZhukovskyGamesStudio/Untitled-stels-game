@@ -77,8 +77,8 @@ namespace Stealth.UI
         void LateUpdate()
         {
             var me = PlayerController.Local;
-            var gm = GameManager.Instance;
-            bool on = me != null && gm != null && gm.Phase == RunPhase.Playing;
+            var gm = Run.View;
+            bool on = me != null && Run.Active && Run.View.Phase == RunPhase.Playing;
             ShowMaps(on ? gm : null, me);
             ShowHackList(on ? me : null);
         }
@@ -135,10 +135,10 @@ namespace Stealth.UI
         /// and the map camera photographs it into the floor's render texture, a floor a frame — on a console a picture per
         /// monitor, on a kiosk the floors side by side in one. Only for the terminal the local player is at or near.
         /// </summary>
-        void ShowMaps(GameManager gm, PlayerController me)
+        void ShowMaps(IRunView gm, PlayerController me)
         {
             if (MapScreens == null || Maps == null) return;
-            var t = gm != null && gm.Exploration != null ? MapTerminal(me) : null;
+            var t = gm != null && Run.Exploration != null ? MapTerminal(me) : null;
             if (t != m_MapOn)
             {
                 if (m_MapOn != null) m_MapOn.ClearLive();

@@ -27,13 +27,13 @@ namespace Stealth.UI
         }
 
         /// <summary>The test hook's whole-house map on the screen (a map terminal shows its floors on its own monitors: <see cref="TerminalScreens"/>).</summary>
-        public bool MapOpen(GameManager gm, PlayerController me)
+        public bool MapOpen(IRunView gm, PlayerController me)
         {
-            if (GameMenu.IsOpen || gm.Exploration == null) return false;
+            if (GameMenu.IsOpen || Run.Exploration == null) return false;
             return Forced;
         }
 
-        public void ShowMaps(GameManager gm, PlayerController me)
+        public void ShowMaps(IRunView gm, PlayerController me)
         {
             ShowTabletScreen(gm, me);
             bool open = MapOpen(gm, me);
@@ -49,11 +49,11 @@ namespace Stealth.UI
         /// The tablet in the hand: its minimap (what the team has seen) on the screen of the model itself, wherever the hand
         /// holds it (<see cref="PlayerController.HeldScreen"/>; the hand key raises it to the eyes).
         /// </summary>
-        void ShowTabletScreen(GameManager gm, PlayerController me)
+        void ShowTabletScreen(IRunView gm, PlayerController me)
         {
             if (m_Hud.TabletScreen == null || m_Hud.TabletMap == null) return;
             bool held = me.Hand.HeldScreen(out var parent, out var box);
-            bool on = held && gm.Phase == RunPhase.Playing && gm.Exploration != null && !GameMenu.IsOpen;
+            bool on = held && gm.Phase == RunPhase.Playing && Run.Exploration != null && !GameMenu.IsOpen;
             if (!on)
             {
                 if (m_Hud.TabletScreen.gameObject.activeSelf) m_Hud.TabletScreen.gameObject.SetActive(false);

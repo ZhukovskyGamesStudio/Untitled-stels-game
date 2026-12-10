@@ -158,12 +158,12 @@ namespace Stealth.Enemies
         /// <summary>Server: a hacked worker drops what it carried in front of itself — take it.</summary>
         void DropCargoServer()
         {
-            if (Cargo < 0 || GameManager.Instance == null) return;
+            if (Cargo < 0 || !Run.Active) return;
             var (shape, color) = DecodeCargo(Cargo);
             SetCargo(-1);
             var at = transform.position + transform.forward * 0.8f;
             if (NavMesh.SamplePosition(at, out var hit, 1.5f, NavMesh.AllAreas)) at = hit.position;
-            GameManager.Instance.SpawnItemServer(shape, color, at + Vector3.up * 0.02f, transform.eulerAngles.y);
+            Run.Items.SpawnItemServer(shape, color, at + Vector3.up * 0.02f, transform.eulerAngles.y);
         }
 
         protected override void OnStatusChanged() => ShowCargo();
@@ -455,7 +455,7 @@ namespace Stealth.Enemies
         public void RaiseAlarm(Vector3 at, float radius)
         {
             if (Faction == Stealth.Level.Faction.Renegade) return; // on its own: it calls nobody
-            if (GameManager.Instance != null) GameManager.Instance.RaiseAlarmServer(at, radius);
+            if (Run.Active) Run.Alarm.RaiseAlarmServer(at, radius);
         }
 
         /// <summary>
@@ -668,9 +668,9 @@ namespace Stealth.Enemies
         /// </summary>
         public void TakeCargoServer(Player.PlayerController by)
         {
-            if (GameManager.Instance == null || !HandOverCargoServer(out byte shape, out byte color)) return;
+            if (!Run.Active || !HandOverCargoServer(out byte shape, out byte color)) return;
             var at = CargoPoint;
-            var item = GameManager.Instance.SpawnItemServer(shape, color, at, transform.eulerAngles.y);
+            var item = Run.Items.SpawnItemServer(shape, color, at, transform.eulerAngles.y);
             var bag = by != null ? by.GetComponent<Player.PlayerInventory>() : null;
             if (bag != null && item != null && bag.Backpack.FindSpot(shape, out byte x, out byte y, out byte rot)) bag.PickupServer(item, x, y, rot);
         }

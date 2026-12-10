@@ -41,8 +41,7 @@ namespace Stealth.Level
             Configure(0);
             if (Body != null) Body.Dress(CampChiefRules.Look(), 3);
             if (Mark != null) m_MarkRest = Mark.localPosition;
-            var gm = GameManager.Instance;
-            m_LastErrand = gm != null ? gm.Errand : -1;
+            m_LastErrand = Run.Active ? Run.View.Errand : -1;
         }
 
         /// <summary>He has an errand to give now: the team in the camp, none taken, something left to build.</summary>
@@ -50,8 +49,7 @@ namespace Stealth.Level
         {
             get
             {
-                var gm = GameManager.Instance;
-                return gm != null && gm.InCamp && gm.Errand < 0 && MetaRules.ChiefErrand(gm.Camp, GameManager.CampRules).building >= 0;
+                return Run.Active && Run.View.InCamp && Run.View.Errand < 0 && MetaRules.ChiefErrand(Run.Camp, GameManager.CampRules).building >= 0;
             }
         }
 
@@ -65,23 +63,22 @@ namespace Stealth.Level
 
         void Update()
         {
-            var gm = GameManager.Instance;
             bool offers = Offers;
             if (Mark != null)
             {
                 if (Mark.gameObject.activeSelf != offers) Mark.gameObject.SetActive(offers);
                 if (offers) Mark.localPosition = m_MarkRest + Vector3.up * (BobHeight * Mathf.Sin(Time.time * BobSpeed));
             }
-            if (gm == null) return;
+            if (!Run.Active) return;
 
             int players = Mathf.Max(1, PlayerController.All.Count);
             // the errand given: what to do
-            if (gm.Errand >= 0 && m_LastErrand < 0 && gm.InCamp)
+            if (Run.View.Errand >= 0 && m_LastErrand < 0 && Run.View.InCamp)
             {
                 m_QuietUntil = Time.time + CampChiefRules.GiveFor;
-                Say(CampChiefRules.Line(CampChiefRules.GiveKey((CampBuilding)gm.Errand), players));
+                Say(CampChiefRules.Line(CampChiefRules.GiveKey((CampBuilding)Run.View.Errand), players));
             }
-            m_LastErrand = gm.Errand;
+            m_LastErrand = Run.View.Errand;
             if (Time.time < m_QuietUntil) return;
 
             // calling the team over while he has an errand and someone is near enough to hear
@@ -92,7 +89,7 @@ namespace Stealth.Level
             if (call < 0) { m_Call = -1; return; }
             if (call == m_Call) return;
             m_Call = call;
-            Say(CampChiefRules.Line(CampChiefRules.CallKey(call, gm.Camp.Count(CampBuilding.Hr) == 0), players));
+            Say(CampChiefRules.Line(CampChiefRules.CallKey(call, Run.Camp.Count(CampBuilding.Hr) == 0), players));
         }
 
         /// <summary>Says a line aloud from where he stands (the clip of the game's language).</summary>

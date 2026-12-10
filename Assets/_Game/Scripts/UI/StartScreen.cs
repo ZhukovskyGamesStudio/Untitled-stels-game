@@ -47,7 +47,7 @@ namespace Stealth.UI
         void Update()
         {
             var me = PlayerController.Local;
-            bool on = GameManager.Instance != null && me != null && me.Choosing && !GameMenu.IsOpen;
+            bool on = Run.Active && me != null && me.Choosing && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;
             Wire();

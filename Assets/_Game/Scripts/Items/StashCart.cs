@@ -24,13 +24,12 @@ namespace Stealth.Items
 
         void Update()
         {
-            var gm = GameManager.Instance;
-            if (gm == null || Bed == null || ItemPrefab == null || Visuals == null) return;
-            if (gm.Stash.Version == m_Version) return;
-            m_Version = gm.Stash.Version;
+            if (!Run.Active || Bed == null || ItemPrefab == null || Visuals == null) return;
+            if (Run.Stash.Version == m_Version) return;
+            m_Version = Run.Stash.Version;
             foreach (var go in m_Shown) Destroy(go);
             m_Shown.Clear();
-            foreach (var e in gm.Stash.Items)
+            foreach (var e in Run.Stash.Items)
             {
                 var (position, rotation, scale) = CartGrid.Place(e);
                 var item = Instantiate(ItemPrefab, Bed, false);

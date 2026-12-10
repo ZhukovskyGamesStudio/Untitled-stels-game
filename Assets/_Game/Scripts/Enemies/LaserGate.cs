@@ -133,7 +133,7 @@ namespace Stealth.Enemies
                 if (m_HitCooldown.TryGetValue(p.ClientId, out var until) && Time.time < until) continue;
                 m_HitCooldown[p.ClientId] = Time.time + Profile.HitCooldown;
                 p.HitServer(transform.position);
-                if (GameManager.Instance != null) GameManager.Instance.RaiseAlarmServer(transform.position, Profile.AlarmRadius);
+                if (Run.Active) Run.Alarm.RaiseAlarmServer(transform.position, Profile.AlarmRadius);
             }
         }
     }

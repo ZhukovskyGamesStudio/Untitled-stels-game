@@ -42,7 +42,7 @@ namespace Stealth.Level
         public int Depth => m_Depth;
 
         /// <summary>The kind of stall standing now (-1: none), from the host's camp.</summary>
-        public int Kind => GameManager.Instance != null ? MetaRules.StallHere(m_Roll, m_Pick, GameManager.Instance.Camp, GameManager.CampRules) : -1;
+        public int Kind => Run.Active ? MetaRules.StallHere(m_Roll, m_Pick, Run.Camp, GameManager.CampRules) : -1;
 
         /// <summary>Sets the stall up in the sewer under house <paramref name="depth"/> of run <paramref name="runSeed"/>, with the plan's rolls.</summary>
         public void Setup(int runSeed, int depth, float roll, float pick)
@@ -121,7 +121,7 @@ namespace Stealth.Level
                 go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
                 foreach (var c in go.GetComponentsInChildren<Collider>()) c.enabled = false;
                 if (go.TryGetComponent(out BlueprintSheet sheet))
-                    sheet.Show(recipe, Visuals.Icons, GameManager.Instance != null && BenchRules.IsKnown(GameManager.Instance.KnownRecipes, recipe));
+                    sheet.Show(recipe, Visuals.Icons, Run.Active && BenchRules.IsKnown(Run.View.KnownRecipes, recipe));
                 VisualStyles.Dress(go);
                 m_Sheets[i] = go;
             }

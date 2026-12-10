@@ -33,10 +33,9 @@ namespace Stealth.Vehicles
 
         public override string Prompt(PlayerController player, out bool available)
         {
-            var gm = GameManager.Instance;
-            available = Usable(player) && gm != null && gm.TeleportReady;
+            available = Usable(player) && Run.Active && Run.View.TeleportReady;
             if (!Usable(player)) return null;
-            return available ? Loc.T("use.teleport") : Loc.F("use.teleport.charging", gm != null ? gm.TeleportChargePercent : 0);
+            return available ? Loc.T("use.teleport") : Loc.F("use.teleport.charging", Run.Active ? Run.View.TeleportChargePercent : 0);
         }
     }
 }

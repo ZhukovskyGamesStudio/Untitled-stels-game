@@ -172,7 +172,6 @@ namespace Stealth.Enemies
         /// <summary>The nearest loot on the floor it can drive straight up to (not in the storage room); starts fetching it.</summary>
         bool Seek(float now)
         {
-            var gm = GameManager.Instance;
             var layout = ActiveLevel.Layout;
             s_Candidates.Clear();
             s_CandidateSpots.Clear();
@@ -180,7 +179,7 @@ namespace Stealth.Enemies
             {
                 if (w == null || w.Taking || !LootErrands.CanTake(w.Shape)) continue;
                 var at = w.transform.position;
-                if (gm != null && gm.CanTradeAt(at)) continue; // the team's stash at the hatches is not the house's loot
+                if (Run.Active && Run.View.CanTradeAt(at)) continue; // the team's stash at the hatches is not the house's loot
                 if (layout != null && layout.StorageRoom >= 0 && layout.Plan.RoomAt(at + Vector3.up * 0.3f)?.Id == layout.StorageRoom) continue; // stored already
                 s_Candidates.Add(w);
                 s_CandidateSpots.Add(at);
@@ -326,8 +325,7 @@ namespace Stealth.Enemies
             if (!NavMesh.SamplePosition(spot, out var hit, 0.3f, NavMesh.AllAreas)) return false;
             if (NavMesh.Raycast(m_Robot.transform.position, hit.position, out _, NavMesh.AllAreas)) return false;
             if (Physics.CheckSphere(spot + Vector3.up * 0.25f, 0.18f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
-            var gm = GameManager.Instance;
-            return gm == null || !gm.CanTradeAt(spot);
+            return !Run.Active || !Run.View.CanTradeAt(spot);
         }
 
         void BeginLowerServer(float now)
@@ -341,7 +339,7 @@ namespace Stealth.Enemies
         void FinishLowerServer()
         {
             if (LootErrands.NoticesTheft(m_Robot.Cargo, WasRobbed)) { NoticeTheftServer(Time.time); return; } // (taken out of the gripper's way mid-swing)
-            if (m_Robot.Cargo < 0 || GameManager.Instance == null) return;
+            if (m_Robot.Cargo < 0 || !Run.Active) return;
             var (shape, color) = Detector.DecodeCargo(m_Robot.Cargo);
             m_Robot.SetCargo(-1);
             Vector3 at;
@@ -351,7 +349,7 @@ namespace Stealth.Enemies
                 at = m_Robot.transform.TransformPoint(CargoMotion.FloorSpot);
                 if (NavMesh.SamplePosition(at, out var hit, 0.3f, NavMesh.AllAreas)) at.y = hit.position.y + CargoMotion.FloorHeight;
             }
-            GameManager.Instance.SpawnItemServer(shape, color, at, m_Robot.transform.eulerAngles.y);
+            Run.Items.SpawnItemServer(shape, color, at, m_Robot.transform.eulerAngles.y);
         }
 
         void BeginSwing(SwingKind kind, byte pulse, float now, float surface = 0f)

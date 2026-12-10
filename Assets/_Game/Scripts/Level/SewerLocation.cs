@@ -560,8 +560,7 @@ namespace Stealth.Level
         void UpdateCamp()
         {
             if (m_CampBuildings.Count == 0 && m_CampPieces.Count == 0 && m_CampPeople.Count == 0) return;
-            var gm = GameManager.Instance;
-            var camp = gm != null ? gm.Camp : null;
+            var camp = Run.Active ? Run.Camp : null;
             var rules = GameManager.CampRules;
             int key = MetaRules.CampStage(camp, rules);
             for (int i = 0; i < MetaProgress.BuildingCount; i++) key = key * 16 + Mathf.Min(MetaRules.Level((CampBuilding)i, camp, rules), 15);

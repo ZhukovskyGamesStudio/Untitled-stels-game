@@ -68,7 +68,7 @@ namespace Stealth.Level
         }
 
         /// <summary>The building's level now (the host's camp; 0 with no game).</summary>
-        int LevelNow => GameManager.Instance != null ? MetaRules.Level(Building, GameManager.Instance.Camp, GameManager.CampRules) : 0;
+        int LevelNow => Run.Active ? MetaRules.Level(Building, Run.Camp, GameManager.CampRules) : 0;
 
         /// <summary>The table key of a building's name (<c>camp.hr</c>, <c>camp.storehouse</c>…).</summary>
         public static string NameKey(CampBuilding building) => MetaRules.NameKey(building);

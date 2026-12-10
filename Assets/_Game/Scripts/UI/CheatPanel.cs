@@ -88,7 +88,7 @@ namespace Stealth.UI
                 var layout = ActiveLevel.Layout;
                 if (Me != null && layout != null) Me.Placement.TeleportOwner(layout.HatchPosition + new Vector3(1.5f, 0.05f, 0f), Me.transform.rotation);
             });
-            RevealMap.onClick.AddListener(() => GameManager.Instance?.Exploration?.RevealAll());
+            RevealMap.onClick.AddListener(() => Run.Exploration?.RevealAll());
             for (int i = 0; i < Tabs.Length; i++)
             {
                 var tab = (Tab)i;
@@ -226,28 +226,26 @@ namespace Stealth.UI
         /// <summary>Each upgrade's current level highlighted.</summary>
         void RefreshUpgrades()
         {
-            var gm = GameManager.Instance;
-            if (gm == null || gm.Upgrades.Version == m_UpgradesVersion) return;
-            m_UpgradesVersion = gm.Upgrades.Version;
+            if (!Run.Active || Run.Upgrades.Version == m_UpgradesVersion) return;
+            m_UpgradesVersion = Run.Upgrades.Version;
             for (int u = 0; u < UpgradeRows.Length; u++)
                 for (int level = 0; level < LevelsPerRow; level++)
                 {
                     var b = LevelButton(u, level);
-                    if (b != null && b.image != null) b.image.color = gm.Upgrades.Level((CarUpgrade)u) == level ? CurrentColor : Color.white;
+                    if (b != null && b.image != null) b.image.color = Run.Upgrades.Level((CarUpgrade)u) == level ? CurrentColor : Color.white;
                 }
         }
 
         /// <summary>Each building's current level highlighted.</summary>
         void RefreshCamp()
         {
-            var gm = GameManager.Instance;
-            if (gm == null || gm.Camp.Version == m_CampVersion) return;
-            m_CampVersion = gm.Camp.Version;
+            if (!Run.Active || Run.Camp.Version == m_CampVersion) return;
+            m_CampVersion = Run.Camp.Version;
             for (int i = 0; i < CampButtons.Length; i++)
             {
                 var b = CampButtons[i];
                 if (b != null && b.image != null)
-                    b.image.color = MetaRules.Level((CampBuilding)(i / CampLevels), gm.Camp, GameManager.CampRules) == i % CampLevels ? CurrentColor : Color.white;
+                    b.image.color = MetaRules.Level((CampBuilding)(i / CampLevels), Run.Camp, GameManager.CampRules) == i % CampLevels ? CurrentColor : Color.white;
             }
         }
 

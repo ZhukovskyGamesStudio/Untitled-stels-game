@@ -285,7 +285,7 @@ namespace Stealth.Player
 
         public void Unbind()
         {
-            if (IsServer && !IsOwner) GameManager.Instance?.Reconnects.PlayerLeftServer(this); // keep the backpack and the spot for a reconnect
+            if (IsServer && !IsOwner) Run.Reconnects?.PlayerLeftServer(this); // keep the backpack and the spot for a reconnect
             All.Remove(this);
             IsSpawned = false;
             m_Link = null;
@@ -369,7 +369,7 @@ namespace Stealth.Player
         /// </summary>
         bool FreeCursor(bool menu)
         {
-            bool runOver = GameManager.Instance != null && GameManager.Instance.Phase == RunPhase.Failed;
+            bool runOver = Run.Active && Run.View.Phase == RunPhase.Failed;
             bool free = menu || CursorMode || Choosing || AtUpgrades || AtCamp != null || runOver;
             Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = free;
@@ -524,8 +524,7 @@ namespace Stealth.Player
                         Link.SendBot(command);
                     }
 
-            var gm = GameManager.Instance;
-            if (gm == null || !Controls.Pressed(GameAction.Interact) || gm.Phase != RunPhase.Playing) return;
+            if (!Run.Active || !Controls.Pressed(GameAction.Interact) || Run.View.Phase != RunPhase.Playing) return;
             // (the exit is a shaft with a ladder like the entry's: nothing to sit in; out of a hatch if ever put in one)
             if (InHatch) UseActions.SetHatch(false);
         }
@@ -719,7 +718,7 @@ namespace Stealth.Player
         public bool Espresso => RamUntil > Session.ServerTime;
 
         /// <summary>This player has used a hammer in this house: they cannot again (a teammate can), every peer.</summary>
-        public bool TiredArms => IsServer ? GameManager.Instance != null && GameManager.Instance.Phase == RunPhase.Playing && CraftedGear.HammeredIn == GameManager.Instance.Level.Seed : CraftedGear.TiredReplicated;
+        public bool TiredArms => IsServer ? Run.Active && Run.View.Phase == RunPhase.Playing && CraftedGear.HammeredIn == Run.View.Level.Seed : CraftedGear.TiredReplicated;
 
         /// <summary>The gear's flags for the wire: 1 tired arms.</summary>
         public byte GearFlags => (byte)(TiredArms ? 1 : 0);

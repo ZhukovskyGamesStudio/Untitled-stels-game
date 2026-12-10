@@ -42,7 +42,7 @@ namespace Stealth.Level
         }
 
         /// <summary>Whether the courier waits here now.</summary>
-        bool Waiting => m_Depth >= 0 && GameManager.Instance != null && MetaRules.CourierHere(GameManager.Instance.PartHouse, m_Depth);
+        bool Waiting => m_Depth >= 0 && Run.Active && MetaRules.CourierHere(Run.View.PartHouse, m_Depth);
 
         public override bool Usable(PlayerController player) => Waiting;
 

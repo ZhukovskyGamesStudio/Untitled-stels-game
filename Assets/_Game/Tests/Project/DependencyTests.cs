@@ -60,6 +60,24 @@ namespace Stealth.Tests
                 + "or split the change out:\n" + string.Join("\n", bad));
         }
 
+        static readonly Regex WholeManager = new(@"\bGameManager\.Instance\b|\bGameManager\s+\w+\s*[,)=;]|\bout\s+GameManager\b|<GameManager>");
+
+        /// <summary>
+        /// The scene and the screens take from the run only what they name: <c>Run.Stats</c>, <c>Run.Sewer</c>,
+        /// <c>Run.View.Phase</c>… (Game/Run.cs) — never the whole GameManager, by its instance or as a parameter. The manager
+        /// itself and its parts (Game/Manager), its network twin and offline links, the loader and the autopilot are the
+        /// places that hold it. Its static rules (<c>GameManager.CampRules</c>) are fine anywhere.
+        /// </summary>
+        [Test]
+        public void GameManagerIsReachedOnlyThroughRun()
+        {
+            string[] holders = { "Game/GameManager.cs", "Game/Manager/", "Game/Run.cs", "Game/OfflineLinks.cs", "Game/Boot.cs", "Net/" };
+            var found = Code().Where(f => !holders.Any(h => f.Key.StartsWith(h)))
+                .SelectMany(f => WholeManager.Matches(f.Value).Cast<Match>().Select(m => $"{f.Key}: {m.Value.Trim()}")).ToList();
+            CollectionAssert.IsEmpty(found, "the whole GameManager outside its holders — take the subject from Run (Run.Stats, Run.Items, "
+                + "Run.View…), or add the narrow member to the interface it belongs to in Game/Run.cs:\n" + string.Join("\n", found));
+        }
+
         [Test]
         public void SceneIsSearchedOnlyBySceneQuery()
         {

@@ -38,9 +38,8 @@ namespace Stealth.Vehicles
 
         public override string Prompt(PlayerController player, out bool available)
         {
-            var gm = GameManager.Instance;
             int pack = BackpackFuel(player.GetComponent<PlayerInventory>());
-            int bed = gm != null ? BedFuel(gm.Cargo) : 0;
+            int bed = Run.Active ? BedFuel(Run.Cargo) : 0;
             available = pack > 0 || bed > 0;
             if (pack > 0) return Loc.F("use.hopper", pack);
             if (bed > 0) return Loc.F("use.hopper.bed", bed);

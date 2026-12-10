@@ -146,8 +146,7 @@ namespace Stealth.Level
         {
             if (m_Light == null) return;
             float k = Flicker ? LightMath.Flicker(Time.time + Seed) : 1f;
-            var gm = GameManager.Instance;
-            bool alarm = gm != null && gm.AlarmActive;
+            bool alarm = Run.Active && Run.View.AlarmActive;
             bool switched = m_Room >= 0 && World.IsOpened(OpenKeys.Lights(m_Room));
             // A steady lamp (no flicker, no alarm) whose switch and style look are as last frame has nothing to change
             // (2026-12-02: ~300 lamps rewrote their light every frame). Once in a while it applies anyway, in case the style

@@ -40,16 +40,15 @@ namespace Stealth.Player
         /// </summary>
         public void OnLoadoutRequest(byte cls, byte item, bool done)
         {
-            var gm = GameManager.Instance;
             if (done && m_Player.Choosing)
             {
                 m_Player.Choosing = false;
                 GameManager.StandUpServer(m_Player); // up from the seat by the campfire
             }
-            if (gm == null) return;
+            if (!Run.Active) return;
             int c = MetaRules.UnpackPick(cls), i = MetaRules.UnpackPick(item);
-            if (c != m_Player.LoadoutClass && gm.CampSite.CampPickAllowed(m_Player, CampBuilding.Hr, c)) m_Player.LoadoutClass = c;
-            if (i != m_Player.LoadoutItem && gm.CampSite.CampPickAllowed(m_Player, CampBuilding.Storehouse, i)) m_Player.LoadoutItem = i;
+            if (c != m_Player.LoadoutClass && Run.CampSite.CampPickAllowed(m_Player, CampBuilding.Hr, c)) m_Player.LoadoutClass = c;
+            if (i != m_Player.LoadoutItem && Run.CampSite.CampPickAllowed(m_Player, CampBuilding.Storehouse, i)) m_Player.LoadoutItem = i;
         }
 
         /// <summary>Server: a player new to the camp picks their look first (<see cref="GameManager"/> places them).</summary>
@@ -79,14 +78,14 @@ namespace Stealth.Player
             {
                 if (m_Player.Hp >= HealthState.MaxHp || !inv.TakeHeldServer(ItemCatalog.Medkit)) return true;
                 m_Player.UseActions.HealServer(HealthState.MaxHp - m_Player.Hp);
-                GameManager.Instance?.Features.SoundServer(Audio.GameSound.Heal, m_Player.Hands);
+                Run.Features?.SoundServer(Audio.GameSound.Heal, m_Player.Hands);
                 return true;
             }
             if (e.Shape == ItemCatalog.Bandage)
             {
                 if (m_Player.Hp >= HealthState.MaxHp || !inv.TakeHeldServer(ItemCatalog.Bandage)) return true;
                 m_Player.UseActions.HealServer(Mathf.Min(Gear.BandageHp, HealthState.MaxHp - m_Player.Hp));
-                GameManager.Instance?.Features.SoundServer(Audio.GameSound.Bandage, m_Player.Hands);
+                Run.Features?.SoundServer(Audio.GameSound.Bandage, m_Player.Hands);
                 return true;
             }
             if (e.Shape == ItemCatalog.Espresso) return m_Player.CraftedGear.DrinkEspressoServer(inv);
@@ -94,7 +93,7 @@ namespace Stealth.Player
             {
                 if (!inv.TakeHeldServer(ItemCatalog.Coffee)) return true;
                 m_Player.CoffeeUntil = System.Math.Max(m_Player.CoffeeUntil, Session.ServerTime) + Gear.CoffeeSeconds;
-                GameManager.Instance?.Features.SoundServer(Audio.GameSound.Drink, m_Player.Hands + Vector3.up * 0.3f);
+                Run.Features?.SoundServer(Audio.GameSound.Drink, m_Player.Hands + Vector3.up * 0.3f);
                 return true;
             }
             return false;
@@ -122,7 +121,7 @@ namespace Stealth.Player
         {
             var inv = m_Player.Inventory;
             if (inv != null && inv.Backpack.Carries(ItemCatalog.Boots)) return;
-            GameManager.Instance?.Stats.NoteFallServer(m_Player);
+            Run.Stats?.NoteFallServer(m_Player);
             m_Player.HitServer(m_Player.transform.position + Vector3.down, DownCause.Self);
         }
 
@@ -131,8 +130,7 @@ namespace Stealth.Player
         /// <summary>Owner, on the start screen: the camera stands at the campfire and looks at the figure on its seat.</summary>
         internal void ShowChoosingView()
         {
-            var gm = GameManager.Instance;
-            if (gm == null || !gm.Choosing.ChoosingCamera(m_Player, out var at, out var rotation)) return;
+            if (!Run.Active || !Run.Choosing.ChoosingCamera(m_Player, out var at, out var rotation)) return;
             ChoosingView = true;
             m_Player.Camera.transform.SetPositionAndRotation(at, rotation);
             m_Player.Camera.fieldOfView = PickingRules.Fov; // (the motor sets the player's own again once the screen is over)
