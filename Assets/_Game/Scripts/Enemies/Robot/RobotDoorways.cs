@@ -23,9 +23,8 @@ namespace Stealth.Enemies
             m_Robot = owner;
         }
 
-        static readonly DoorwayClaims s_Claims = new();
-
-        static LevelLayout s_ClaimsOf;
+        /// <summary>Who holds which doorway in the house this peer stands in (gone with the house).</summary>
+        static readonly Scoped<DoorwayClaims> s_Claims = new(Scope.House, () => new DoorwayClaims());
 
         static int s_NextClaimId;
 
@@ -107,7 +106,6 @@ namespace Stealth.Enemies
         bool MayPass(int count, float now, DoorSettings settings)
         {
             var layout = ActiveLevel.Layout;
-            if (s_ClaimsOf != layout) { s_ClaimsOf = layout; s_Claims.Clear(); }
             var feet = m_Robot.Feet;
             int found = -1, foundWay = 0;
             float nearest = settings.ClaimDistance;
@@ -123,7 +121,7 @@ namespace Stealth.Enemies
             }
             if (found < 0) return true;
             m_AtDoorway = layout.Doorways[found];
-            return s_Claims.Ask(found, m_ClaimId, foundWay, now, settings);
+            return s_Claims.Value.Ask(found, m_ClaimId, foundWay, now, settings);
         }
 
         /// <summary>Steps out of the way of whoever comes through, and looks at the doorway.</summary>
@@ -197,7 +195,6 @@ namespace Stealth.Enemies
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            s_ClaimsOf = default;
             s_NextClaimId = default;
         }
     }

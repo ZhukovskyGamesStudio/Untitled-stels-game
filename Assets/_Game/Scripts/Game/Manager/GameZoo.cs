@@ -30,13 +30,15 @@ namespace Stealth.Game
             m_Game = owner;
         }
 
-        GameObject m_ZooRoot;
+        /// <summary>What this peer did about the zoo of the house it stands in: gone with the house.</summary>
+        sealed class HouseZoo
+        {
+            public int Seen = -1, Visit = -1;
+            public IEnumerator<bool> Restyle, Bake;
+            public bool Populated;
+        }
 
-        int m_ZooSeen = -1, m_ZooVisit = -1;
-
-        IEnumerator<bool> m_ZooRestyle, m_ZooBake;
-
-        bool m_ZooPopulated;
+        readonly Scoped<HouseZoo> m_House = new(Scope.House, () => new HouseZoo());
 
         int ZooVisit()
         {
@@ -59,29 +61,30 @@ namespace Stealth.Game
         /// <summary>Every peer, every frame: the zoo built once its key is here; the local player sent there on each new visit; the server fills the pens.</summary>
         internal void UpdateZoo()
         {
-            if (m_ZooRestyle != null && !m_ZooRestyle.MoveNext()) m_ZooRestyle = null;
-            if (m_ZooBake != null && !m_ZooBake.MoveNext())
+            var h = m_House.Value;
+            if (h.Restyle != null && !h.Restyle.MoveNext()) h.Restyle = null;
+            if (h.Bake != null && !h.Bake.MoveNext())
             {
-                m_ZooBake = null;
+                h.Bake = null;
                 PopulateZooServer();
             }
-            if (ActiveLevel.Root != m_ZooRoot) { m_ZooRoot = ActiveLevel.Root; m_ZooSeen = -1; m_ZooRestyle = null; m_ZooBake = null; m_ZooPopulated = false; }
+            var root = ActiveLevel.Root;
             var layout = ActiveLevel.Layout;
-            if (!ActiveLevel.Ready || m_ZooRoot == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedVersion == m_ZooSeen) return;
-            bool first = m_ZooSeen < 0; // the keys as this peer first sees them with this house (a reconnect: no trip)
-            m_ZooSeen = m_Game.OpenedVersion;
+            if (!ActiveLevel.Ready || root == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedVersion == h.Seen) return;
+            bool first = h.Seen < 0; // the keys as this peer first sees them with this house (a reconnect: no trip)
+            h.Seen = m_Game.OpenedVersion;
             int visit = ZooVisit();
-            if (first) m_ZooVisit = visit;
+            if (first) h.Visit = visit;
             if (visit < 0) return;
             if (layout.Pens.Count == 0)
             {
-                CheatPlatforms.AddZoo(m_Game.Art, layout, m_ZooRoot);
-                m_ZooRestyle = VisualStyles.ReapplySteps().GetEnumerator();
+                CheatPlatforms.AddZoo(m_Game.Art, layout, root);
+                h.Restyle = VisualStyles.ReapplySteps().GetEnumerator();
                 // the pens' floors into the navmesh (the server's alone), then the robots
-                if (m_Game.IsServerSide && m_ZooRoot.TryGetComponent<NavMeshSurface>(out var surface)) m_ZooBake = GameWalls.Rebake(surface);
+                if (m_Game.IsServerSide && root.TryGetComponent<NavMeshSurface>(out var surface)) h.Bake = GameWalls.Rebake(surface);
             }
-            if (visit == m_ZooVisit) return;
-            m_ZooVisit = visit;
+            if (visit == h.Visit) return;
+            h.Visit = visit;
             var me = PlayerController.Local;
             if (me == null) return;
             int count = layout.Pens.Count;
@@ -92,8 +95,8 @@ namespace Stealth.Game
         void PopulateZooServer()
         {
             var layout = ActiveLevel.Layout;
-            if (!m_Game.IsServerSide || m_ZooPopulated || layout == null || layout.Pens.Count == 0) return;
-            m_ZooPopulated = true;
+            if (!m_Game.IsServerSide || m_House.Value.Populated || layout == null || layout.Pens.Count == 0) return;
+            m_House.Value.Populated = true;
             var kinds = RobotZoo.Kinds();
             for (int i = 0; i < kinds.Count && i < layout.Pens.Count; i++)
             {

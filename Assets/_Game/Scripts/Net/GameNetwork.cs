@@ -165,8 +165,8 @@ namespace Stealth.Net
             {
                 if (SteamManager.Initialized) return "steam:" + Steamworks.SteamUser.GetSteamID().m_SteamID;
                 const string key = "stealth.player_id";
-                if (!PlayerPrefs.HasKey(key)) PlayerPrefs.SetString(key, System.Guid.NewGuid().ToString("N"));
-                return "local:" + PlayerPrefs.GetString(key) + ":" + LocalPort; // two windows on one computer are two players
+                if (!Prefs.HasKey(key)) Prefs.SetString(key, System.Guid.NewGuid().ToString("N"));
+                return "local:" + Prefs.GetString(key) + ":" + LocalPort; // two windows on one computer are two players
             }
         }
         bool ISessionLauncher.CanInviteFriends => UsingSteam && SteamLobby.Instance != null && SteamLobby.Instance.InLobby;

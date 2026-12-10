@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Stealth.Audio
 {
     /// <summary>
-    /// The player's voice chat choices (Settings → Audio), kept in PlayerPrefs. A change is used at once and written only
+    /// The player's voice chat choices (Settings → Audio), kept in Prefs. A change is used at once and written only
     /// by <see cref="Save"/> (the settings page's Apply).
     /// </summary>
     public static class VoicePrefs
@@ -36,22 +36,22 @@ namespace Stealth.Audio
         {
             if (s_Loaded) return;
             s_Loaded = true;
-            s_Mode = (VoiceMode)Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "mode", (int)DefaultMode), 0, (int)VoiceMode.Off);
-            s_Sensitivity = PlayerPrefs.GetFloat(Prefix + "sensitivity", DefaultSensitivity);
-            s_Volume = PlayerPrefs.GetFloat(Prefix + "volume", DefaultVolume);
-            s_Suppress = PlayerPrefs.GetInt(Prefix + "suppress", DefaultSuppression ? 1 : 0) != 0;
-            s_Device = PlayerPrefs.GetString(Prefix + "device", "");
+            s_Mode = (VoiceMode)Mathf.Clamp(Prefs.GetInt(Prefix + "mode", (int)DefaultMode), 0, (int)VoiceMode.Off);
+            s_Sensitivity = Prefs.GetFloat(Prefix + "sensitivity", DefaultSensitivity);
+            s_Volume = Prefs.GetFloat(Prefix + "volume", DefaultVolume);
+            s_Suppress = Prefs.GetInt(Prefix + "suppress", DefaultSuppression ? 1 : 0) != 0;
+            s_Device = Prefs.GetString(Prefix + "device", "");
         }
 
-        /// <summary>Writes the choices to PlayerPrefs (to disk with the next PlayerPrefs.Save).</summary>
+        /// <summary>Writes the choices to PlayerPrefs (to disk with the next Prefs.Save).</summary>
         public static void Save()
         {
             Load();
-            PlayerPrefs.SetInt(Prefix + "mode", (int)s_Mode);
-            PlayerPrefs.SetFloat(Prefix + "sensitivity", s_Sensitivity);
-            PlayerPrefs.SetFloat(Prefix + "volume", s_Volume);
-            PlayerPrefs.SetInt(Prefix + "suppress", s_Suppress ? 1 : 0);
-            PlayerPrefs.SetString(Prefix + "device", s_Device);
+            Prefs.SetInt(Prefix + "mode", (int)s_Mode);
+            Prefs.SetFloat(Prefix + "sensitivity", s_Sensitivity);
+            Prefs.SetFloat(Prefix + "volume", s_Volume);
+            Prefs.SetInt(Prefix + "suppress", s_Suppress ? 1 : 0);
+            Prefs.SetString(Prefix + "device", s_Device);
         }
 
         /// <summary>The mode after this one (the settings button cycles them).</summary>

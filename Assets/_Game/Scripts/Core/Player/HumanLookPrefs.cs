@@ -17,17 +17,17 @@ namespace Stealth.Player
 
         public static HumanRoster LoadRoster()
         {
-            if (PlayerPrefs.HasKey(Key)) return HumanRoster.Load(PlayerPrefs.GetString(Key, ""));
+            if (Prefs.HasKey(Key)) return HumanRoster.Load(Prefs.GetString(Key, ""));
             var roster = new HumanRoster();
-            string old = PlayerPrefs.GetString(OldKey, "");
+            string old = Prefs.GetString(OldKey, "");
             if (!string.IsNullOrEmpty(old)) roster.Add(HumanLookRules.Load(old));
             return roster;
         }
 
         public static void Save(HumanRoster roster)
         {
-            PlayerPrefs.SetString(Key, roster.Save());
-            PlayerPrefs.Save();
+            Prefs.SetString(Key, roster.Save());
+            Prefs.Save();
         }
     }
 }

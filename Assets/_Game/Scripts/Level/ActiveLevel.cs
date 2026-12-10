@@ -38,6 +38,7 @@ namespace Stealth.Level
         {
             FrameBudget.Step = "the house before taken down";
             foreach (var step in ClearSteps()) yield return step; // the house before comes down a piece at a time (on the drive)
+            Scopes.Begin(Scope.House); // this house's own values from here (none of the gap between the two)
             ShadowCache.Begin(); // (whether this house's lamps use the shadow cache: the player's setting as it is now)
             Layout = layout;
             Art = art;
@@ -108,6 +109,7 @@ namespace Stealth.Level
                     else Object.DestroyImmediate(m);
                 }
             s_Meshes.Clear();
+            Scopes.Begin(Scope.House); // the house is gone: its scoped values with it
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

@@ -99,6 +99,55 @@ namespace Stealth.Tests
                 + "(static GameSewer Sewer => Run.Sewer;) and use the name:\n" + string.Join("\n", found));
         }
 
+        static readonly Regex ScopeBegin = new(@"\bScopes\.Begin\s*\(");
+
+        /// <summary>
+        /// Each scope begins in one known place (Core/Game/Scopes.cs says which): App in Boot, Session in GameManager.Bind/Unbind,
+        /// Run in GameManager.StartRunServer and a client's ApplyReplicated, House in ActiveLevel. Anyone else beginning one
+        /// would wipe state that is not theirs.
+        /// </summary>
+        [Test]
+        public void ScopesBeginOnlyAtTheirBoundaries()
+        {
+            string[] boundaries = { "Game/Boot.cs", "Game/GameManager.cs", "Level/ActiveLevel.cs" };
+            var found = Code().Where(f => !boundaries.Contains(f.Key) && ScopeBegin.IsMatch(f.Value)).Select(f => f.Key).ToList();
+            CollectionAssert.IsEmpty(found, "a scope begun outside its boundary — let the state be a Scoped<T> of the scope it lives in:\n"
+                + string.Join("\n", found));
+        }
+
+        static readonly Regex HouseWatch = new(@"ActiveLevel\.(?:Root|Layout)\s*[!=]=\s*[ms]_\w+|\b[ms]_\w+\s*[!=]=\s*ActiveLevel\.(?:Root|Layout)\b");
+
+        /// <summary>
+        /// State that belongs to one house is a <c>Scoped&lt;T&gt;(Scope.House, …)</c>, not a field that remembers which house it
+        /// was made for and clears itself when <c>ActiveLevel.Root</c> differs — the scope says how long it lives and nobody
+        /// has to remember the check.
+        /// </summary>
+        [Test]
+        public void HouseStateIsScopedNotWatchedByHand()
+        {
+            var found = Code().SelectMany(f => HouseWatch.Matches(f.Value).Cast<Match>().Select(m => $"{f.Key}: {m.Value}")).ToList();
+            CollectionAssert.IsEmpty(found, "a field compared with the house to notice a new one — make the state a Scoped<T>(Scope.House, …):\n"
+                + string.Join("\n", found));
+        }
+
+        static readonly Regex PlayerPrefsUse = new(@"\bPlayerPrefs\s*\.");
+        static readonly Regex DiskWrite = new(@"\bpersistentDataPath\b|\bFile\s*\.\s*(?:Write\w*|Append\w*|Move|Copy|Delete|Create\w*|Replace)\s*\(");
+
+        /// <summary>
+        /// What outlives the game goes through the saved layer: this computer's choices through <c>Prefs</c> (the only door to
+        /// PlayerPrefs), the camp through <c>MetaSave</c> (the only one that writes the disk). So everything saved reads from
+        /// the callers of those two.
+        /// </summary>
+        [Test]
+        public void SavedStateGoesThroughTheSavedLayer()
+        {
+            var prefs = Code().Where(f => f.Key != "Core/Game/Prefs.cs" && PlayerPrefsUse.IsMatch(f.Value)).Select(f => f.Key + ": PlayerPrefs");
+            var disk = Code().Where(f => f.Key != "Game/MetaSave.cs" && DiskWrite.IsMatch(f.Value)).Select(f => f.Key + ": " + DiskWrite.Match(f.Value).Value);
+            var found = prefs.Concat(disk).ToList();
+            CollectionAssert.IsEmpty(found, "saved outside the saved layer — use Prefs (this computer's choices) or MetaSave (the camp):\n"
+                + string.Join("\n", found));
+        }
+
         static readonly Regex OpenCollection = new(
             @"public\s+static\s+(?:readonly\s+)?(?:List|HashSet|Dictionary|Queue|Stack|SortedList|SortedDictionary)<[^;=(]*>\s+(?<name>\w+)\s*(?:=(?!>)(?<init>[^;]*);|;)");
 

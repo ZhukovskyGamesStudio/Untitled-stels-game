@@ -70,6 +70,7 @@ namespace Stealth.Game
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
+            Scopes.Begin(Scope.App); // entering Play: the process starts again as far as every scoped value goes
             Root = default;
             s_Ready = default;
         }
