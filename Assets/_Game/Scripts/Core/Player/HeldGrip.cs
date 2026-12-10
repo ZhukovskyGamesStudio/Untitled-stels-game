@@ -21,7 +21,7 @@ namespace Stealth.Player
         public Quaternion[] Fingers;
         /// <summary>The way the hand took it, and how wrung the wrist was when the grip was made (<see cref="WristStrain.Worst"/>: over 1 — an unnatural hold).</summary>
         public GripKind Kind;
-        public float Strain;
+        [SerializeField] internal float Strain;
 
         public const int FingerBones = 15;
         public static HumanBodyBones Bone(int i, bool left = false) =>

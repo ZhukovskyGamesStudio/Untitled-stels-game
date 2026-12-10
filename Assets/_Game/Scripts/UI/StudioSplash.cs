@@ -13,16 +13,17 @@ namespace Stealth.UI
     /// </summary>
     public class StudioSplash : MonoBehaviour
     {
-        public Image Veil;
-        public CanvasGroup Group;
+        [SerializeField] internal Image Veil;
+        [SerializeField] internal CanvasGroup Group;
         [Tooltip("The 1920 x 1080 design frame, scaled to fit the screen.")]
-        public RectTransform Content;
+        [SerializeField] internal RectTransform Content;
         [Tooltip("The name's clip (it is written left to right behind its moving edge).")]
-        public RectTransform Clip;
-        public CanvasGroup WordGroup;
-        public RectTransform Wing;
-        public Blob Body, Pupil, Glint;
-        public AudioSource Sound;
+        [SerializeField] internal RectTransform Clip;
+        [SerializeField] internal CanvasGroup WordGroup;
+        [SerializeField] internal RectTransform Wing;
+        public Blob Body;
+        [SerializeField] internal Blob Pupil, Glint;
+        [SerializeField] internal AudioSource Sound;
 
         /// <summary>While it plays the menu's music waits (AudioDirector).</summary>
         public static bool Holding { get => Game.UiFocus.Splash; private set => Game.UiFocus.Splash = value; }

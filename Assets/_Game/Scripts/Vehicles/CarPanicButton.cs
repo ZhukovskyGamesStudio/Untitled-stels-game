@@ -12,7 +12,7 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarPanicButton : Interactable
     {
-        public Car Car;
+        [SerializeField] internal Car Car;
 
         public override UseKind Kind => UseKind.CarPanic;
         public override bool FromSeat => true;

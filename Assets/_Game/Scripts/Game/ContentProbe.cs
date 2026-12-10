@@ -11,6 +11,6 @@ namespace Stealth.Game
     public class ContentProbe : ScriptableObject
     {
         [Tooltip("A picture loaded only when asked for (one model's baked normals)")]
-        public Loadable<Texture2D> Picture;
+        [SerializeField] internal Loadable<Texture2D> Picture;
     }
 }

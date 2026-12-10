@@ -17,13 +17,13 @@ namespace Stealth.Enemies
     /// </summary>
     public class LaserGate : MonoBehaviour
     {
-        public Transform EmitterA;
-        public Transform EmitterB;
+        [SerializeField] internal Transform EmitterA;
+        [SerializeField] internal Transform EmitterB;
         [Tooltip("Pre-built beam objects (unit length along X). Low / Moving use the first, Blinking uses three.")]
-        public Transform[] Beams = new Transform[0];
+        [SerializeField] internal Transform[] Beams = new Transform[0];
 
         [Tooltip("Tuning (LaserGateProfile) — a separate asset next to the prefab.")]
-        public LaserGateProfile Profile;
+        [SerializeField] internal LaserGateProfile Profile;
 
         public const float DefaultMovePeriod = 3.2f;
         public const float BeamThickness = 0.025f;

@@ -17,23 +17,23 @@ namespace Stealth.Level
     public class VaultConsole : Interactable
     {
         [Tooltip("The panel's screen: red while locked, green once solved.")]
-        public Renderer Screen;
+        [SerializeField] internal Renderer Screen;
         [Tooltip("Pictures on the status strip: a shut padlock (red) until solved, an open one (green) after.")]
-        public Texture2D LockedPicture, OpenPicture;
+        [SerializeField] internal Texture2D LockedPicture, OpenPicture;
         [Tooltip("The panel's face per minigame (Dial, Switches, Sequence): only its own shows.")]
-        public GameObject[] Faces;
+        [SerializeField] internal GameObject[] Faces;
 
         [Header("On the face (AssetBuilder.BuildVaultConsole: parts of the models)")]
         [Tooltip("The dial lock's knob: turns about its +Z (out of the wall).")]
-        public Transform Knob;
+        [SerializeField] internal Transform Knob;
         [Tooltip("A row of LEDs under the face: the dial's numbers found, the sequence's steps repeated.")]
-        public Renderer[] Leds;
+        [SerializeField] internal Renderer[] Leds;
         [Tooltip("The switch lock's levers, left to right as the player sees them: each pivots about its X at its base.")]
-        public Transform[] Toggles;
+        [SerializeField] internal Transform[] Toggles;
         [Tooltip("The lamp over each toggle, the same order.")]
-        public Renderer[] ToggleLamps;
+        [SerializeField] internal Renderer[] ToggleLamps;
         [Tooltip("The sequence lock's keypad: 9 keys by rows from the top left as the player sees it (VaultConsoleRules.SequenceKeys).")]
-        public Renderer[] Keys;
+        [SerializeField] internal Renderer[] Keys;
 
         public override UseKind Kind => UseKind.VaultConsole;
         public override float Reach => 2.0f;

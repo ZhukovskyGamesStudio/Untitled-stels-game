@@ -28,31 +28,31 @@ namespace Stealth.Vehicles
         [Tooltip("Everything that bounces, pitches and rolls on the suspension.")]
         public Transform Body;
         [Tooltip("The painted model under Body (mirrored for a left-hand car, CarLook).")]
-        public Transform Model;
+        [SerializeField] internal Transform Model;
         [Tooltip("Front left, front right, rear left, rear right (each pivoted at its centre).")]
-        public Transform[] Wheels = new Transform[4];
-        public Transform Steering;
-        public Transform Grinder;
-        public Light[] Headlights;
+        [SerializeField] internal Transform[] Wheels = new Transform[4];
+        [SerializeField] internal Transform Steering;
+        [SerializeField] internal Transform Grinder;
+        [SerializeField] internal Light[] Headlights;
         [Tooltip("The cab's dome light (a warm point light under the roof), on like the beams.")]
-        public Light DomeLight;
-        public Renderer[] LightGlow;
+        [SerializeField] internal Light DomeLight;
+        [SerializeField] internal Renderer[] LightGlow;
 
         [Header("Use")]
         [Tooltip("Driver, passenger, bed left, bed right: where a sitting player's feet go (facing forward).")]
-        public Transform[] Seats = new Transform[SeatCount];
+        [SerializeField] internal Transform[] Seats = new Transform[SeatCount];
         [Tooltip("The bed's floor at the tailgate, in the middle: +Z towards the cab, +X across.")]
         public Transform Bed;
-        public CargoPiece CargoPrefab;
+        [SerializeField] internal CargoPiece CargoPrefab;
         public ItemVisuals Visuals;
-        public Transform CargoRoot;
+        [SerializeField] internal Transform CargoRoot;
         [Tooltip("The bed's grid on its floor, shown while a thing is dragged near the car (BedBoard).")]
         public BedBoard Board;
         [Tooltip("The solid hull: what stops at walls.")]
-        public BoxCollider Hull;
+        [SerializeField] internal BoxCollider Hull;
         [Tooltip("The solid chassis: pushed out of walls it ended up in (Physics.ComputePenetration).")]
-        public BoxCollider Chassis;
-        public AudioSource Engine;
+        [SerializeField] internal BoxCollider Chassis;
+        [SerializeField] internal AudioSource Engine;
 
         /// <summary>This peer moves the car (the network twin: it owns it). Without a session — always.</summary>
         public bool HasAuthority { get; set; } = true;

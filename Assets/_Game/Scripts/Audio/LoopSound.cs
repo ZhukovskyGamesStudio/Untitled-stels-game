@@ -11,7 +11,7 @@ namespace Stealth.Audio
     [RequireComponent(typeof(AudioSource))]
     public class LoopSound : MonoBehaviour
     {
-        public AudioSource Source;
+        [SerializeField] internal AudioSource Source;
 
         bool m_On = true;
         float m_NextMuffle;

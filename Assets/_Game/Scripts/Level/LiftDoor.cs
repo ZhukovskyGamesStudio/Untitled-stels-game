@@ -13,16 +13,16 @@ namespace Stealth.Level
     {
         public static readonly List<LiftDoor> All = new();
 
-        public Transform PanelA, PanelB;
-        public BoxCollider Blocker;
+        [SerializeField] internal Transform PanelA, PanelB;
+        [SerializeField] internal BoxCollider Blocker;
         [Tooltip("The call button on the landing beside the doors.")]
-        public LiftButton Call;
+        [SerializeField] internal LiftButton Call;
         [Tooltip("Lit while the cab stands at this floor.")]
-        public Renderer HereLamp;
+        [SerializeField] internal Renderer HereLamp;
         [Tooltip("The arrows over the doors: lit while the cab rides up / down.")]
-        public Renderer UpLamp, DownLamp;
+        [SerializeField] internal Renderer UpLamp, DownLamp;
         [Tooltip("The clear opening, metres (the panels part to its sides).")]
-        public float Width = LevelMetrics.ClearWidth(LevelMetrics.LiftDoorWidth);
+        [SerializeField] internal float Width = LevelMetrics.ClearWidth(LevelMetrics.LiftDoorWidth);
 
         public int Floor { get; private set; } = -1;
 

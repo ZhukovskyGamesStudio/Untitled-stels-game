@@ -12,13 +12,13 @@ namespace Stealth.Items
         [Tooltip("How many numbers its combination has.")]
         public int DialDigits = 2;
         [Tooltip("How close (in numbers) to the right one its ticks get louder.")]
-        public int DialHearRange = 5;
+        [SerializeField] internal int DialHearRange = 5;
 
         [Header("Vault: the switch lock")]
         [Tooltip("Lamps in the ring of switches: a switch flips its lamp and the next one; all lit opens the lock.")]
         public int Switches = 4;
         [Tooltip("Random presses the lock is scrambled with (from its seed): it never takes more presses than this.")]
-        public int Scramble = 2;
+        [SerializeField] internal int Scramble = 2;
 
         [Header("Vault: the sequence lock")]
         [Tooltip("Lamps the sequence plays on.")]
@@ -26,9 +26,9 @@ namespace Stealth.Items
         [Tooltip("How long the sequence is.")]
         public int SequenceLength = 3;
         [Tooltip("A lamp stays lit this long while the sequence plays, seconds.")]
-        public float FlashTime = 0.6f;
+        [SerializeField] internal float FlashTime = 0.6f;
         [Tooltip("The dark between two flashes, seconds.")]
-        public float GapTime = 0.25f;
+        [SerializeField] internal float GapTime = 0.25f;
 
         [Tooltip("How far a wrong press on a lock clanks: robots with ears hear it, metres.")]
         public float WrongNoise = 6f;

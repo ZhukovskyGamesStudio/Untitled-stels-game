@@ -12,8 +12,8 @@ namespace Stealth.Level
     public class ShapeMapsContent : ScriptableObject
     {
         [Tooltip("Normals of the models' detailed versions (BC5, one size), by slice")]
-        public Loadable<Texture2D>[] Normals = System.Array.Empty<Loadable<Texture2D>>();
+        [SerializeField] internal Loadable<Texture2D>[] Normals = System.Array.Empty<Loadable<Texture2D>>();
         [Tooltip("R occlusion, G outer edges, B cavities (BC7, half the normals' side), by slice")]
-        public Loadable<Texture2D>[] Masks = System.Array.Empty<Loadable<Texture2D>>();
+        [SerializeField] internal Loadable<Texture2D>[] Masks = System.Array.Empty<Loadable<Texture2D>>();
     }
 }

@@ -29,15 +29,15 @@ namespace Stealth.Level
             [Tooltip("Where each look's filler stands, in the prefab's space with the parts closed (a compartment's).")]
             public Bounds[] Zones = new Bounds[0];
             [Tooltip("The look of each zone (index of the child of Root).")]
-            public int[] ZoneLook = new int[0];
+            [SerializeField] internal int[] ZoneLook = new int[0];
             /// <summary>The look shown in this house (−1: none).</summary>
             [System.NonSerialized] public int Shown = -1;
         }
 
-        public Set[] Sets = new Set[0];
+        [SerializeField] internal Set[] Sets = new Set[0];
 
         [Tooltip("The bookcase's frame: while a style shows a model of its own for it (other boards), the boards' filler hides.")]
-        public MeshFilter Frame;
+        [SerializeField] internal MeshFilter Frame;
 
         bool m_Filled;
 

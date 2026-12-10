@@ -15,7 +15,7 @@ namespace Stealth.Items
 
         [Header("Upgraded keyboard")]
         [Tooltip("Hack slots the team gets on top of the usual while anyone carries one.")]
-        public int ExtraHackSlots = 1;
+        [SerializeField] internal int ExtraHackSlots = 1;
 
         [Header("Double espresso: running into a robot knocks it out")]
         [Tooltip("Seconds a rammed robot stays out.")]
@@ -41,17 +41,17 @@ namespace Stealth.Items
 
         [Header("Robot motion sensor (placed on the floor): a motion sensor that marks robots")]
         [Tooltip("How far it sees a robot, metres.")]
-        public float SensorRange = 9f;
+        [SerializeField] internal float SensorRange = 9f;
         [Tooltip("Its view, degrees (around the way it faces when put down).")]
-        public float SensorAngle = 100f;
+        [SerializeField] internal float SensorAngle = 100f;
         [Tooltip("A robot slower than this (m/s) is not seen.")]
-        public float SensorSpeed = 0.3f;
+        [SerializeField] internal float SensorSpeed = 0.3f;
 
         [Header("Upgraded fuel finder: its ring of lamps shows which way the nearest loot lies")]
         [Tooltip("How far it feels loot, metres: further, the ring is dark (the lamp in the middle still blinks slowly).")]
-        public float FinderRange = 30f;
+        [SerializeField] internal float FinderRange = 30f;
         [Tooltip("How wide the lit part of the ring is, degrees each side, with the loot close and at the edge of the range: far away it shows only the general way.")]
-        public float FinderSpreadNear = 20f, FinderSpreadFar = 60f;
+        [SerializeField] internal float FinderSpreadNear = 20f, FinderSpreadFar = 60f;
         [Tooltip("How bright the ring stays between the blinks (the blink itself is full).")]
         [Range(0f, 1f)] public float FinderSteady = 0.45f;
     }

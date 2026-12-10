@@ -68,13 +68,13 @@ namespace Stealth.Enemies
             /// <summary>The elbow (the two links meet here, bent upwards).</summary>
             public Vector3 Elbow;
             /// <summary>The gripper: 0 open … 1 closed on the thing.</summary>
-            public float Grip;
+            public float Grip { get; init; }
             /// <summary>The thing is in the gripper (else: in the bed, or not the robot's).</summary>
-            public bool Holding;
+            public bool Holding { get; init; }
             /// <summary>How far the body leans, 0..1 (× <see cref="BowAngle"/>).</summary>
-            public float Bow;
+            public float Bow { get; init; }
             /// <summary>The body sinks a little, metres.</summary>
-            public float Dip;
+            public float Dip { get; init; }
         }
 
         /// <summary>The surface the thing lies on or goes onto: the floor, or the shelf's bottom board (a lift: its own).</summary>

@@ -163,13 +163,19 @@ namespace Stealth.Tests
                 return;
             }
             sb.Append(t.Name).Append('{');
-            foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public).OrderBy(f => f.Name, StringComparer.Ordinal))
+            // public and internal fields and auto-properties (an init-only or privately set property is data too: its backing field)
+            foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                         .Where(f => f.IsPublic || f.IsAssembly || f.Name.EndsWith(">k__BackingField", StringComparison.Ordinal))
+                         .OrderBy(Shown, StringComparer.Ordinal))
             {
-                sb.Append(f.Name).Append(':');
+                sb.Append(Shown(f)).Append(':');
                 Walk(f.GetValue(o), sb, seen, depth + 1);
             }
             sb.Append('}');
         }
+
+        /// <summary>A field's name as the code spells it (an auto-property's, not its backing field's).</summary>
+        static string Shown(FieldInfo f) => f.Name.StartsWith("<", StringComparison.Ordinal) ? f.Name.Substring(1, f.Name.IndexOf('>') - 1) : f.Name;
 
         sealed class ReferenceEqualityComparer : IEqualityComparer<object>
         {

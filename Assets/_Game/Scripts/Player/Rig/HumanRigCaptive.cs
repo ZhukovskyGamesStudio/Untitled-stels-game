@@ -44,7 +44,7 @@ namespace Stealth.Player
         }
 
         /// <summary>The seconds a frame of the drag takes (a still picture sets it; zero or less: the game's own).</summary>
-        [System.NonSerialized] public float DragStep = -1f;
+        [System.NonSerialized] internal float DragStep = -1f;
 
         /// <summary>Not dragged: the body eases back to where its player is.</summary>
         public void LetGoOfDrag() => m_Dragged = false;

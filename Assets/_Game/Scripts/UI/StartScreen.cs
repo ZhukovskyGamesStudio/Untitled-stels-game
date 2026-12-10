@@ -14,10 +14,10 @@ namespace Stealth.UI
     /// </summary>
     public class StartScreen : MonoBehaviour
     {
-        public GameObject Root;
-        public RectTransform Canvas;
-        public StartSlotView[] Slots;
-        public Button DoneButton;
+        [SerializeField] internal GameObject Root;
+        [SerializeField] internal RectTransform Canvas;
+        [SerializeField] internal StartSlotView[] Slots;
+        [SerializeField] internal Button DoneButton;
 
         bool m_Wired;
 

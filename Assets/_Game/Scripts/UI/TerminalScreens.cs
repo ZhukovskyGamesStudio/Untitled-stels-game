@@ -18,22 +18,22 @@ namespace Stealth.UI
     public class TerminalScreens : MonoBehaviour
     {
         [Tooltip("A world-space canvas per floor a map terminal shows (MonitorRules.MaxMapFloors), each with its map: drawn far below the house and photographed into MapFeeds.")]
-        public RectTransform[] MapScreens;
-        public MapView[] Maps;
+        [SerializeField] internal RectTransform[] MapScreens;
+        [SerializeField] internal MapView[] Maps;
         [Tooltip("Photographs the map canvases (WorldText layer only, orthographic) into the map terminal's screens, a floor a frame.")]
-        public Camera MapCamera;
+        [SerializeField] internal Camera MapCamera;
         [Tooltip("The live map terminal's pictures: one per floor monitor (on a kiosk the first holds all its floors).")]
-        public RenderTexture[] MapFeeds;
+        [SerializeField] internal RenderTexture[] MapFeeds;
         [Tooltip("The hacking terminal's list: a world-space canvas laid on its monitor.")]
-        public RectTransform HackScreen;
-        public Text HackTitle;
-        public RectTransform HackRows;
+        [SerializeField] internal RectTransform HackScreen;
+        [SerializeField] internal Text HackTitle;
+        [SerializeField] internal RectTransform HackRows;
         [Tooltip("A hidden row copied for each line of the list.")]
-        public HackRowView HackRowTemplate;
+        [SerializeField] internal HackRowView HackRowTemplate;
         [Tooltip("The kinds' pictures (robot_*), one per RobotKind.")]
-        public Sprite[] HackKindPictures;
+        [SerializeField] internal Sprite[] HackKindPictures;
         [Tooltip("Rows the list shows at once (it scrolls with the pick).")]
-        public int HackRowsShown = 8;
+        [SerializeField] internal int HackRowsShown = 8;
 
         /// <summary>A screen canvas's width in its units (its height follows the screen's shape).</summary>
         public const float ScreenWidth = 540f;

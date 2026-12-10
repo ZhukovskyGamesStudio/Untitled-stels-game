@@ -58,27 +58,27 @@ namespace Stealth.Items
         [Tooltip("Instant coffee: every held-E work (hacking, unscrewing, picking locks, searching) goes this many times faster.")]
         public float CoffeeWorkScale = 2f;
         [Tooltip("Fuel finder: blinks fastest this close to loot (and closer), metres.")]
-        public float FinderNear = 2f;
+        [SerializeField] internal float FinderNear = 2f;
         [Tooltip("Fuel finder: blinks slowest this far from loot (and further), metres; beyond it, only rarely.")]
-        public float FinderFar = 30f;
+        [SerializeField] internal float FinderFar = 30f;
         [Tooltip("Fuel finder: seconds between blinks, near and far.")]
-        public float FinderFastPeriod = 0.18f, FinderSlowPeriod = 1.8f;
+        [SerializeField] internal float FinderFastPeriod = 0.18f, FinderSlowPeriod = 1.8f;
         [Tooltip("Fuel finder: how bright the lamp's glass is at the top of a flash (1 = a lit screen; much over it blooms into a halo: it is right before the eyes).")]
         public float FinderGlow = 1.15f;
         [Tooltip("Fuel finder: the share of the flash's light shown to the eye. Robots see the holder by all of it.")]
         [Range(0f, 1f)] public float FinderLampShown = 0.015f;
         [Tooltip("Fuel finder: loot right behind the holder reads as this many times further than the same loot straight ahead (it points where you look).")]
-        public float FinderBehind = 4f;
+        [SerializeField] internal float FinderBehind = 4f;
         [Tooltip("Radio: a teammate speaking makes the radio in someone's hand sound — robots hear it within this radius, metres.")]
         public float RadioNoise = 7f;
         [Tooltip("A fall from this high (and higher) slows a player down, metres (not with the boots).")]
-        public float FallSlowFrom = 3f;
+        [SerializeField] internal float FallSlowFrom = 3f;
         [Tooltip("A fall from higher than this also hurts, metres (not with the boots).")]
-        public float FallHurtFrom = 6f;
+        [SerializeField] internal float FallHurtFrom = 6f;
         [Tooltip("Seconds a hard landing slows a player down.")]
         public float FallSlowSeconds = 5f;
         [Tooltip("The speed left right after a landing from FallSlowFrom, and from FallHurtFrom and higher (× walking speed).")]
-        public float FallSlowLight = 0.7f, FallSlowHeavy = 0.35f;
+        [SerializeField] internal float FallSlowLight = 0.7f, FallSlowHeavy = 0.35f;
     }
 
     /// <summary>

@@ -12,9 +12,9 @@ namespace Stealth.Level
     public class SewerLamp : MonoBehaviour
     {
         [Tooltip("The wide spot off the wall and down: the pool of light on the floor.")]
-        public Light Beam;
+        [SerializeField] internal Light Beam;
         [Tooltip("The short point light by the lamp: the wall round it, the vault, the floor under it.")]
-        public Light Halo;
+        [SerializeField] internal Light Halo;
 
         /// <summary>The halo's brightness, share of the beam's.</summary>
         public const float HaloShare = 0.5f;

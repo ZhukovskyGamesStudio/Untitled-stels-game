@@ -6,25 +6,25 @@ namespace Stealth.Level
     /// <summary>A grate in a room's ceiling, the way into (and out of) a storey's duct network.</summary>
     public struct DuctGrate
     {
-        public int Room;
+        public int Room { get; init; }
         /// <summary>The duct cell over the room (<see cref="VentPlan.Res"/>-metre grid).</summary>
-        public Vector2Int Cell;
+        public Vector2Int Cell { get; init; }
         /// <summary>The middle of the grate, on the room's ceiling.</summary>
-        public Vector3 Position;
+        public Vector3 Position { get; init; }
         /// <summary>Its lid is screwed shut: only a screwdriver in hand takes it off (<see cref="VentGrate"/>).</summary>
         public bool Closed;
         /// <summary>
         /// The way up to it (−1: none, only down): a chest-high piece right under it and a step beside it on this side
         /// (0 +x, 1 −x, 2 +z, 3 −z) — floor → step → top → a crouched jump into the duct (<see cref="ClimbRules.ClimbOf"/>).
         /// </summary>
-        public int ClimbDir;
+        internal int ClimbDir;
     }
 
     /// <summary>The crawl ducts in one storey's ceiling void (between its ceiling and the floor above).</summary>
     public class VentNet
     {
         /// <summary>The storey under the void.</summary>
-        public int Floor;
+        public int Floor { get; init; }
         public readonly HashSet<Vector2Int> Cells = new();
         public readonly List<DuctGrate> Grates = new();
 

@@ -12,8 +12,8 @@ namespace Stealth.Items
     {
         public struct Shape
         {
-            public string Id;
-            public Vector2Int[] Cells;
+            public string Id { get; init; }
+            public Vector2Int[] Cells { get; init; }
         }
 
         [System.Serializable]
@@ -23,9 +23,9 @@ namespace Stealth.Items
             public string Name;
             public Color Color;
             [Tooltip("Value per cell = PointsPerCell × Multiplier.")]
-            public int Multiplier;
+            [SerializeField] internal int Multiplier;
             [Tooltip("Relative chance to spawn (deeper houses shift towards valuable colours).")]
-            public int SpawnWeight;
+            [SerializeField] internal int SpawnWeight;
         }
 
         /// <summary>Colour table and points per cell; replaced by the tuning in ItemsConfig at startup.</summary>
@@ -282,22 +282,23 @@ namespace Stealth.Items
         public struct LootWeight
         {
             [Tooltip("Shape id: shovel, flashlight, battery, book, cans, screwdriver, beltbag …")] public string Item;
-            [Tooltip("Relative chance")] public int Weight;
+            [Tooltip("Relative chance")] [SerializeField] internal int Weight;
             [Tooltip("Only in rooms of these types (empty: anywhere). Canned food: kitchens; the screwdriver: tech rooms.")]
-            public Stealth.Level.RoomType[] Only;
+            [SerializeField] internal Stealth.Level.RoomType[] Only;
             [Tooltip("More likely in rooms of these types (× FavouredBoost): books in a library.")]
-            public Stealth.Level.RoomType[] Favoured;
+            [SerializeField] internal Stealth.Level.RoomType[] Favoured;
             [Tooltip("How much more likely in a favoured room.")]
-            public float FavouredBoost;
+            [SerializeField] internal float FavouredBoost;
         }
 
         /// <summary>One row of the loot table: the shape, its weight, where only and where most of all.</summary>
         public struct LootRow
         {
-            public byte Shape;
-            public int Weight;
-            public Stealth.Level.RoomType[] Only, Favoured;
-            public float Boost;
+            public byte Shape { get; init; }
+            public int Weight { get; init; }
+            public Stealth.Level.RoomType[] Only { get; init; }
+            public Stealth.Level.RoomType[] Favoured { get; init; }
+            public float Boost { get; init; }
             /// <summary>Its weight in a room of this type (null: no room — a crate, a safe, a robot's cargo: the anywhere rows only).</summary>
             public float WeightIn(Stealth.Level.RoomType? room)
             {

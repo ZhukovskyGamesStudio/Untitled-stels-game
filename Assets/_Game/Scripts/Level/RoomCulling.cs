@@ -66,29 +66,30 @@ namespace Stealth.Level
         {
             public readonly List<Renderer> Batches = new(), Things = new();
             public bool Shown = true;
-            public float SeenAt = float.NegativeInfinity;
+            internal float SeenAt = float.NegativeInfinity;
         }
 
         /// <summary>A piece that stands in several rooms (a door between two): drawn while any of them is.</summary>
         struct Shared
         {
             public Renderer Renderer;
-            public int[] Rooms;
+            public int[] Rooms { get; init; }
         }
 
         /// <summary>A merged piece of the shell or the decor: drawn while a room it stands in or a square of the yard it touches is.</summary>
         struct Area
         {
             public Renderer Renderer;
-            public int[] Rooms, Yard;
+            public int[] Rooms { get; init; }
+            public int[] Yard { get; init; }
         }
 
         /// <summary>A door of the house: the plan's opening it stands in and what it is to the eye when shut (<see cref="RoomSight.ShutState"/>).</summary>
         struct Door
         {
-            public AutoDoor It;
-            public int Opening;
-            public byte Shut;
+            public AutoDoor It { get; init; }
+            public int Opening { get; init; }
+            public byte Shut { get; init; }
         }
 
         static readonly List<Shared> s_Shared = new();

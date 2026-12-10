@@ -15,7 +15,7 @@ namespace Stealth.Level
         [Tooltip("The keg (and its collider): shown while the seat's player is here.")]
         public GameObject Body;
         [Tooltip("The name painted on its side, toward the fire.")]
-        public Text Name;
+        [SerializeField] internal Text Name;
 
         int m_Seat;
         string m_Shown;

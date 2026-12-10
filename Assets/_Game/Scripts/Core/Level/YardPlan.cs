@@ -11,34 +11,35 @@ namespace Stealth.Level
     public class YardSettings
     {
         [Tooltip("A tree on the lawns for every so many square metres of lawn (times the house kind's own: more round the flats, fewer at the garage).")]
-        public float LawnPerTree = 45f;
+        [SerializeField] internal float LawnPerTree = 45f;
         [Tooltip("Trees stand at least this far apart, metres.")]
-        public float TreeSpacing = 5f;
+        [SerializeField] internal float TreeSpacing = 5f;
         [Tooltip("Trees keep this far from the house's walls and the neighbours' (their crowns off the windows and balconies), metres.")]
-        public float TreeClearance = 3f;
+        [SerializeField] internal float TreeClearance = 3f;
         [Tooltip("A shrub on the lawns for every so many square metres of lawn (times the house kind's own: the abandoned yard is overgrown).")]
-        public float LawnPerBush = 16f;
+        [SerializeField] internal float LawnPerBush = 16f;
         [Tooltip("A lamp beside the footpaths every so many metres of path.")]
-        public float LampSpacing = 11f;
+        [SerializeField] internal float LampSpacing = 11f;
         [Tooltip("At most this many of the yard's lamps cast real light (the rest only glow): lights cost in Forward+.")]
-        public int MaxLitLamps = 6;
+        [SerializeField] internal int MaxLitLamps = 6;
         [Tooltip("A bench beside the footpaths every so many metres of path (where a lawn or the paving leaves room).")]
-        public float BenchSpacing = 14f;
+        [SerializeField] internal float BenchSpacing = 14f;
         [Tooltip("Share of a car park's bays with a car in them (times the house kind's own: the garage's is full, the abandoned one nearly empty).")]
-        [Range(0f, 1f)] public float ParkingFill = 0.6f;
+        [Range(0f, 1f)] [SerializeField] internal float ParkingFill = 0.6f;
         [Tooltip("A car park has at most this many bays.")]
-        public int MaxBays = 12;
+        [SerializeField] internal int MaxBays = 12;
         [Tooltip("At most this many car parks on a plot.")]
-        public int MaxCarParks = 2;
+        [SerializeField] internal int MaxCarParks = 2;
         [Tooltip("Chance that a piece of the plot that is neither path nor car park becomes a lawn (times the house kind's own); else it stays paved.")]
-        [Range(0f, 1f)] public float LawnChance = 0.85f;
+        [Range(0f, 1f)] [SerializeField] internal float LawnChance = 0.85f;
     }
 
     /// <summary>An exterior door of the ground floor as the yard sees it: its middle on the wall, the way out (along x or z), its width.</summary>
     public struct YardDoor
     {
-        public Vector2 At, Out;
-        public float Width;
+        public Vector2 At { get; init; }
+        public Vector2 Out { get; init; }
+        public float Width { get; init; }
     }
 
     /// <summary>
@@ -49,13 +50,13 @@ namespace Stealth.Level
     public sealed class YardSite
     {
         public Rect House, Lot;
-        public int Front;
+        public int Front { get; init; }
         /// <summary>[x, z] cells of <see cref="HousePlan.Res"/> from the house's corner: true where any floor is built.</summary>
-        public bool[,] Built;
+        public bool[,] Built { get; init; }
         public readonly List<YardDoor> Doors = new();
         public readonly List<Rect> Keep = new();
-        public HouseKind Kind;
-        public int Seed;
+        public HouseKind Kind { get; init; }
+        public int Seed { get; init; }
 
         /// <summary>The site of a generated house on its plot.</summary>
         public static YardSite Of(LevelLayout l, int front, Rect lot)
@@ -92,9 +93,10 @@ namespace Stealth.Level
     /// <summary>A car park of the yard: its cells, the plot's edge it opens onto, how many bays and whether an aisle runs in front of them.</summary>
     public struct YardCarPark
     {
-        public Rect Area;
-        public bool Alley, Aisle;
-        public int Bays;
+        public Rect Area { get; init; }
+        public bool Alley { get; init; }
+        public bool Aisle { get; init; }
+        public int Bays { get; init; }
     }
 
     /// <summary>

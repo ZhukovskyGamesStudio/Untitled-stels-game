@@ -17,7 +17,7 @@ namespace Stealth.Player
         [Tooltip("The net falls off by itself after this long, seconds.")]
         public float NetTimeout = 25f;
         [Tooltip("Share of the walking speed left in the cleaner's sticky goo.")]
-        [Range(0.1f, 1f)] public float GooSpeed = 0.45f;
+        [Range(0.1f, 1f)] [SerializeField] internal float GooSpeed = 0.45f;
         [Tooltip("How thick the smoke of a smoke machine is to the eye (fog density inside the cloud).")]
         public float SmokeDensity = 0.55f;
     }
@@ -55,11 +55,11 @@ namespace Stealth.Player
     {
         public struct Patch
         {
-            public HazardKind Kind;
-            public Vector3 Position;
-            public float Radius;
+            public HazardKind Kind { get; init; }
+            public Vector3 Position { get; init; }
+            public float Radius { get; init; }
             /// <summary>Server time it is gone at.</summary>
-            public double Until;
+            public double Until { get; init; }
         }
 
         public static readonly List<Patch> All = new();

@@ -19,13 +19,13 @@ namespace Stealth.Level
     public class ShadowCacheFeature : ScriptableRendererFeature
     {
         [Tooltip("Hidden/Stealth/ShadowCacheMerge: lays a cache tile over a face of the shadow map, and clears a tile")]
-        public Material Merge;
+        [SerializeField] internal Material Merge;
         [Tooltip("What the static shadow meshes are drawn with (its ShadowCaster pass): the merged houses' shadow material")]
-        public Material Caster;
+        [SerializeField] internal Material Caster;
         [Tooltip("The cache atlas: pixels a side (8192: 256 faces of 512, 64 of 1024)")]
-        public int AtlasSize = 8192;
+        [SerializeField] internal int AtlasSize = 8192;
         [Tooltip("Its smallest tile (a face of a medium lamp)")]
-        public int Cell = 512;
+        [SerializeField] internal int Cell = 512;
 
         CachePass m_Pass;
         bool m_Told;
@@ -96,21 +96,23 @@ namespace Stealth.Level
 
             struct Work
             {
-                public bool Draw;
-                public Vector2Int Slice, Tile;
-                public int Size;
+                public bool Draw { get; init; }
+                public Vector2Int Slice { get; init; }
+                public Vector2Int Tile { get; init; }
+                public int Size { get; init; }
                 public Matrix4x4 View, Proj;
-                public Vector4 Bias, Light;
+                public Vector4 Bias { get; init; }
+                public Vector4 Light { get; init; }
             }
 
             class PassData
             {
-                public TextureHandle Atlas, Cache;
+                internal TextureHandle Atlas, Cache;
                 public Work[] Work;
                 public int Count, AtlasHeight, CacheHeight;
                 public Material Merge, Caster;
-                public int CasterPass;
-                public Matrix4x4 CameraView, CameraProj;
+                internal int CasterPass;
+                internal Matrix4x4 CameraView, CameraProj;
             }
 
             readonly ShadowCacheFeature m_Owner;

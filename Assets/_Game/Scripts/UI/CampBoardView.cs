@@ -13,7 +13,7 @@ namespace Stealth.UI
     public class CampBoardView : MonoBehaviour
     {
         [Tooltip("A line per building, in CampBuilding's order.")]
-        public CampBoardRowView[] Rows = System.Array.Empty<CampBoardRowView>();
+        [SerializeField] internal CampBoardRowView[] Rows = System.Array.Empty<CampBoardRowView>();
 
         int m_Shown = int.MinValue;
 

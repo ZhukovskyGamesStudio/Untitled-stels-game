@@ -17,20 +17,20 @@ namespace Stealth.Game
     public class RaccoonPack : MonoBehaviour
     {
         [Tooltip("The pack of each level 0..3 (one shown).")]
-        public GameObject[] Levels;
+        [SerializeField] internal GameObject[] Levels;
         [Tooltip("Each level's load: the middle of its pack's top, +X to the right seen from behind, +Y up, +Z towards the head.")]
-        public Transform[] Loads;
+        [SerializeField] internal Transform[] Loads;
         [Tooltip("Each level's box the stash wraps round, in its load's space: width (x), height (y), length (z), metres.")]
-        public Vector3[] Boxes;
+        [SerializeField] internal Vector3[] Boxes;
         [Tooltip("The load's pieces (each a MeshFilter with a MeshRenderer, hidden until a thing lies there): one per stash cell at most.")]
-        public MeshFilter[] Pieces;
+        [SerializeField] internal MeshFilter[] Pieces;
         [Tooltip("Each piece's strap (raccoon_strap: Strap_Top, Strap_SideL, Strap_SideR, Metal_Buckle), round the middle of its thing.")]
-        public Transform[] Straps;
+        [SerializeField] internal Transform[] Straps;
         [Tooltip("How far the things swing on their straps as Linus moves, degrees (at a run; a little at a walk, none at rest).")]
-        [Range(0f, 10f)] public float Sway = 3.5f;
+        [Range(0f, 10f)] [SerializeField] internal float Sway = 3.5f;
         [Tooltip("Each shape's strap where it goes round the thing's middle (the builder reads the model's vertices: a build " +
                  "cannot): the middle and half the width across, the top there, in the laid thing's space; zero: none (its box).")]
-        public Vector4[] StrapFits = new Vector4[0];
+        [SerializeField] internal Vector4[] StrapFits = new Vector4[0];
         public ItemVisuals Visuals;
 
         readonly GameObject[] m_Models = new GameObject[TeamStash.MaxWidth * TeamStash.MaxHeight];
@@ -110,7 +110,7 @@ namespace Stealth.Game
         {
             public Quaternion Turn;
             public Vector3 Offset;
-            public float Thick;
+            internal float Thick;
         }
 
         static readonly Dictionary<int, Rest> s_Rests = new();

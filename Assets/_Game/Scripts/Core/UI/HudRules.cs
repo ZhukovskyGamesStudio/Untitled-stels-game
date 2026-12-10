@@ -21,17 +21,17 @@ namespace Stealth.UI
         /// <summary>A robot / device in reach to hack.</summary>
         public bool CanHack;
         /// <summary>The hack target is a robot and no keyboard is in the hand: E only searches it (what it carries falls off).</summary>
-        public bool SearchOnly;
+        public bool SearchOnly { get; init; }
         /// <summary>The robot under the crosshair is a worker with something in its bed: E takes it.</summary>
-        public bool TakeCargo;
+        public bool TakeCargo { get; init; }
         /// <summary>The upgraded screwdriver: E at the device in reach takes it apart (not a hack).</summary>
-        public bool Unscrew;
+        public bool Unscrew { get; init; }
         /// <summary>The robot or sensor looked at is hacked only with the keyboard in the hand, and it is not there.</summary>
-        public bool NeedsKeyboard;
-        public float HackProgress;
-        public bool Playing;
+        public bool NeedsKeyboard { get; init; }
+        public float HackProgress { get; init; }
+        public bool Playing { get; init; }
         /// <summary>The hatch in reach is the exit (the way down), not the entry.</summary>
-        public bool NearExit;
+        public bool NearExit { get; init; }
         /// <summary>At a stash (a hatch of the house) or at the car.</summary>
         public bool NearTrade;
         /// <summary>Standing at the car (in the sewer or the basement): G puts the backpack onto its bed.</summary>
@@ -40,25 +40,26 @@ namespace Stealth.UI
         /// <summary>A locked door in reach and how far its hack is (0..1).</summary>
         public bool LockedDoor;
         /// <summary>Its lock is the robots' electronic unit (hacked, not picked).</summary>
-        public bool LockedByUnit;
+        public bool LockedByUnit { get; init; }
         public float DoorProgress;
         /// <summary>A closed safe in reach.</summary>
         public bool SafeNear;
         /// <summary>A drawer / locker door looked at: what pressing E does with it (null if none).</summary>
-        public string Storage;
+        public string Storage { get; init; }
         /// <summary>A terminal in reach (and whether it can do anything).</summary>
-        public bool NearTerminal, TerminalUsable;
+        public bool NearTerminal { get; init; }
+        public bool TerminalUsable { get; init; }
         /// <summary>Sitting at a terminal: which kind, and whether E hacks the robot on its screen now.</summary>
-        public bool AtTerminal;
-        public Level.TerminalKind SittingKind;
-        public bool SittingCanHack;
+        public bool AtTerminal { get; init; }
+        public Level.TerminalKind SittingKind { get; init; }
+        public bool SittingCanHack { get; init; }
         public int CarriedItems;
         /// <summary>Something to use with E (crate, med table, workbench, key lock, lever, car): its kind and short label.</summary>
         public bool HasUse;
         public Level.UseKind UseKind;
         public string UseText;
         public bool UseAvailable;
-        public float UseProgress;
+        public float UseProgress { get; init; }
         /// <summary>Sitting in the car: at the wheel / as a passenger.</summary>
         public bool Driving, Passenger;
         /// <summary>On a seat of the bed (no door: E anywhere gets out); the front seats get out through their door (CarDoor).</summary>
@@ -67,7 +68,7 @@ namespace Stealth.UI
         public string HandUse;
         /// <summary>A world item under the crosshair (it can be taken).</summary>
         public bool HoverItem;
-        public bool BigMap;
+        public bool BigMap { get; init; }
     }
 
     /// <summary>The glyph in the middle of the screen: a dot, or what the thing in front of you is for.</summary>
@@ -134,7 +135,7 @@ namespace Stealth.UI
     /// <summary>Where the house's main job stands (<see cref="Game.GameManager.ObjectiveStage"/>).</summary>
     public struct ObjectiveState
     {
-        public Level.ObjectiveKind Kind;
+        public Level.ObjectiveKind Kind { get; init; }
         /// <summary>The vault seen / the hostage spoken to.</summary>
         public bool Found;
         public int Solved, Locks;

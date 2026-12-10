@@ -19,35 +19,35 @@ namespace Stealth.UI
     /// </summary>
     public class SafeCrackView : MonoBehaviour
     {
-        public GameObject Root;
+        [SerializeField] internal GameObject Root;
         [Tooltip("What shakes on a wrong try and pops in on opening (the panel with its shadow).")]
-        public RectTransform Panel;
+        [SerializeField] internal RectTransform Panel;
         [Tooltip("Rotates with the dial: ticks, numbers and the knob are its children.")]
-        public RectTransform Dial;
-        public Image TickPrefab;
-        public Text NumberPrefab;
-        public float TickRadius = 126f;
-        public float NumberRadius = 82f;
+        [SerializeField] internal RectTransform Dial;
+        [SerializeField] internal Image TickPrefab;
+        [SerializeField] internal Text NumberPrefab;
+        [SerializeField] internal float TickRadius = 126f;
+        [SerializeField] internal float NumberRadius = 82f;
         [Tooltip("A red flash over the panel / over the dial's face on a wrong try.")]
-        public Image Flash, FaceFlash;
+        [SerializeField] internal Image Flash, FaceFlash;
         [Tooltip("A ring around the dial that pulses green when a number is found.")]
-        public Image Ring;
-        public Image[] Slots, SlotGlows, SlotLeds;
-        public Text[] SlotTexts;
-        public Text Readout;
-        public Image ReadoutGlow;
+        [SerializeField] internal Image Ring;
+        [SerializeField] internal Image[] Slots, SlotGlows, SlotLeds;
+        [SerializeField] internal Text[] SlotTexts;
+        [SerializeField] internal Text Readout;
+        [SerializeField] internal Image ReadoutGlow;
         [Tooltip("The oscilloscope's drawing area and its trace: the pen's line and its bleed into the paper under it.")]
-        public RectTransform Trace;
-        public InkLine TraceLine, TraceGlow;
-        public Text Hint;
+        [SerializeField] internal RectTransform Trace;
+        [SerializeField] internal InkLine TraceLine, TraceGlow;
+        [SerializeField] internal Text Hint;
 
         [Header("At a safe: the recorder alone")]
-        public GameObject ScopeRoot;
+        [SerializeField] internal GameObject ScopeRoot;
         [Tooltip("What shakes on a wrong try (the strip with its shadow).")]
-        public RectTransform ScopePanel;
-        public RectTransform ScopeTrace;
-        public InkLine ScopeLine, ScopeGlow;
-        public Image ScopeFlash;
+        [SerializeField] internal RectTransform ScopePanel;
+        [SerializeField] internal RectTransform ScopeTrace;
+        [SerializeField] internal InkLine ScopeLine, ScopeGlow;
+        [SerializeField] internal Image ScopeFlash;
 
         // on paper: numbers written in pen, a highlighter over the box being listened for, green ink once found, the
         // recorder's pen blue far off and red close by

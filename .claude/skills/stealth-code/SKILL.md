@@ -90,6 +90,20 @@ How the big components are cut (one pattern for all of them):
 - `StaticStateTests` (Project) checks it by reading the source, for every file outside `Core/` and `Dev/` — no exceptions list. A singleton (`Instance`, `Active`, `Local`) goes back to null, a registry of live components (`All`) is cleared, a hook another layer sets (`Session.Backend`, `VoiceHub.Transport`) goes back to null — its setter's `Awake` runs after the reset; settings reload from the prefs (`GameSettings.EnsureLoaded`).
 - A static constructor runs once per code load, not per Play: hook events there only if the reset leaves them alone.
 
+## Fields: public only for another layer (A27, 2026-12-10)
+
+- A field is `public` only when another layer (Core, Game, UI, Net) names it; otherwise `internal` — `[SerializeField] internal`
+  where Unity saves it (a component's prefab reference, a config's or a `[Serializable]` group's number). `EncapsulationTests`
+  checks it by name over `Scripts/` (fields of private nested types are private already and not checked).
+- Each assembly's `AssemblyInfo.cs` opens its internals to `Stealth.Editor`, `Stealth.Dev` and the test assemblies: the asset
+  builder wires `[SerializeField] internal` fields as before, tests and the autopilot read them. UI and Net do not see Game's internals.
+- The serialized name never changes (no `m_` rename): a field that goes internal keeps its saved value. Never turn a saved field into
+  a property (Unity drops properties) and never drop `[SerializeField]` from an internal saved field — the asset silently loses the value.
+- Runtime state others only read: `public T X { get; private set; }`. Data another class fills once: `public T X { get; init; }`
+  (object initializer only — nobody changes it later). A plain public field is left only where others really write it after construction.
+- Reflection over "public fields" misses all of this: take `IsAssembly` fields and `k__BackingField`s too (`LayoutFingerprint`,
+  `TuningTests.PrefabsHoldNoTuningNumbers` count `[SerializeField]` fields).
+
 ## Стиль
 
 - Приватные поля `m_Name`, статические приватные `s_Name`, всё публичное и константы — `PascalCase`.

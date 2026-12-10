@@ -7,10 +7,10 @@ namespace Stealth.Enemies
     public class VacuumProfile : DeviceProfile
     {
         [Tooltip("Speed along the ceiling, m/s.")]
-        public float Speed = 1.1f;
+        [SerializeField] internal float Speed = 1.1f;
         [Tooltip("Rotation of the scan line, degrees per second.")]
-        public float ScanSpeed = 45f;
+        [SerializeField] internal float ScanSpeed = 45f;
         [Tooltip("Half the length of the scan line on the floor, meters.")]
-        public float HalfLength = 3f;
+        [SerializeField] internal float HalfLength = 3f;
     }
 }

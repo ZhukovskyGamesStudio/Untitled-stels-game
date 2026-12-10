@@ -9,6 +9,6 @@ namespace Stealth.Enemies
     /// </summary>
     public abstract class DetectorProfile : ScriptableObject
     {
-        public AnimationSettings Animation = new();
+        [SerializeField] internal AnimationSettings Animation = new();
     }
 }

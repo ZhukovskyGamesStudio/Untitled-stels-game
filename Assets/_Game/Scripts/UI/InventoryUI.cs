@@ -48,29 +48,29 @@ namespace Stealth.UI
         const float AimAssist = 0.12f;
 
         [Header("Layout")]
-        public RectTransform Canvas;
-        public RectTransform Panel;
-        public Image GridBackground;
-        public GameObject Header;
-        public Image HeaderBackground;
-        public Text ValueLabel;
+        [SerializeField] internal RectTransform Canvas;
+        [SerializeField] internal RectTransform Panel;
+        [SerializeField] internal Image GridBackground;
+        [SerializeField] internal GameObject Header;
+        [SerializeField] internal Image HeaderBackground;
+        [SerializeField] internal Text ValueLabel;
         public RectTransform Grid;
         [Tooltip("Pre-built cell backgrounds, one per InventoryLayout cell.")]
-        public Image[] Cells;
+        [SerializeField] internal Image[] Cells;
 
         [Header("Dynamic elements")]
-        public RectTransform ItemLayer;
-        public RectTransform HighlightLayer;
-        public RectTransform Ghost;
-        public InventoryBlockView BlockPrefab;
-        public Image HighlightPrefab;
-        public Text Tooltip;
+        [SerializeField] internal RectTransform ItemLayer;
+        [SerializeField] internal RectTransform HighlightLayer;
+        [SerializeField] internal RectTransform Ghost;
+        [SerializeField] internal InventoryBlockView BlockPrefab;
+        [SerializeField] internal Image HighlightPrefab;
+        [SerializeField] internal Text Tooltip;
 
         [Header("Belt bag")]
         [Tooltip("The belt bag's 4 x 4 grid left of the backpack (shown while one is worn): its cells' columns start at BeltUi in the grid's cells.")]
-        public GameObject BeltPanel;
-        public RectTransform BeltGrid;
-        public Image[] BeltCells;
+        [SerializeField] internal GameObject BeltPanel;
+        [SerializeField] internal RectTransform BeltGrid;
+        [SerializeField] internal Image[] BeltCells;
         /// <summary>The belt's first column in the backpack grid's cell space (left of it, a cell apart).</summary>
         public const int BeltUi = -(Backpack.BeltSize + 1);
 
@@ -79,11 +79,11 @@ namespace Stealth.UI
 
         [Header("Hand slot")]
         [Tooltip("The hand slot next to the backpack: one item held (the flashlight, batteries), used with the hand key.")]
-        public RectTransform HandSlot;
-        public Image HandBackground;
+        [SerializeField] internal RectTransform HandSlot;
+        [SerializeField] internal Image HandBackground;
         [Tooltip("Where the held item is drawn (top-left pivot, cells like the grid).")]
-        public RectTransform HandItems;
-        public Text HandLabel;
+        [SerializeField] internal RectTransform HandItems;
+        [SerializeField] internal Text HandLabel;
 
         internal enum DragSource { None, Inventory, World, Stash, Cargo, Bench, Shelf, Robot }
         internal enum Target { None, Backpack, Stash, Sell, Hand, Belt, Bench, Combine, Info, Shelf, Bed }
@@ -583,34 +583,34 @@ namespace Stealth.UI
 
         [Header("Workbench (the car's)")]
         [Tooltip("The bench's panel (shown while the local player has the car's bench open).")]
-        public GameObject BenchPanel;
+        [SerializeField] internal GameObject BenchPanel;
 
         [Tooltip("The bench's 4 x 4 grid (top-left pivot, cells like the backpack's).")]
-        public RectTransform BenchGrid;
+        [SerializeField] internal RectTransform BenchGrid;
 
-        public Image[] BenchCells;
+        [SerializeField] internal Image[] BenchCells;
 
-        public RectTransform BenchItems, BenchHighlights;
+        [SerializeField] internal RectTransform BenchItems, BenchHighlights;
 
         [Tooltip("«Combine»: a press makes what lies on the bench into its recipe's result (or one thing may break).")]
-        public RectTransform CombineButton;
+        [SerializeField] internal RectTransform CombineButton;
 
-        public Image CombineBackground;
+        [SerializeField] internal Image CombineBackground;
 
-        public Text CombineLabel;
+        [SerializeField] internal Text CombineLabel;
 
         [Tooltip("Over the button: the known result's picture (hidden when unknown) and its name / «result unknown».")]
-        public Image ResultIcon;
+        [SerializeField] internal Image ResultIcon;
 
-        public Text ResultLabel;
+        [SerializeField] internal Text ResultLabel;
 
         [Tooltip("The (i): hovering it shows the rules (InfoTip).")]
-        public RectTransform InfoZone;
+        [SerializeField] internal RectTransform InfoZone;
 
-        public GameObject InfoTip;
+        [SerializeField] internal GameObject InfoTip;
 
         [Tooltip("The «?» a blueprint shows for the thing it makes while the team has not made it yet.")]
-        public Sprite QuestionIcon;
+        [SerializeField] internal Sprite QuestionIcon;
 
         internal InventoryEntry DragBenched;
 

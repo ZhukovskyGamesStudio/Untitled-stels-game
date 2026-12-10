@@ -77,11 +77,11 @@ namespace Stealth.Game
         public static GameManager Instance { get; private set; }
 
         [Header("Content")]
-        public LevelArt Art;
+        [SerializeField] internal LevelArt Art;
         public GameObject ItemPrefab;
         [Tooltip("Indexed by RobotKind (robots, devices and the wall camera). Empty entries are skipped.")]
-        public GameObject[] RobotPrefabs = new GameObject[RobotRoster.KindCount];
-        public GameObject LaserPrefab;
+        [SerializeField] internal GameObject[] RobotPrefabs = new GameObject[RobotRoster.KindCount];
+        [SerializeField] internal GameObject LaserPrefab;
 
         public static float LevelStartTime { get; private set; }
 
@@ -971,10 +971,10 @@ namespace Stealth.Game
         public const float LureNear = 6f;
 
         [Tooltip("The team's pickup (networked, spawned in the sewer).")]
-        public GameObject CarPrefab;
+        [SerializeField] internal GameObject CarPrefab;
 
         [Tooltip("The team's storage robot (StorageBot): the stash rides in it.")]
-        public GameObject StorageBotPrefab;
+        [SerializeField] internal GameObject StorageBotPrefab;
 
         /// <summary>What lies in the car's bed (the whole run, replicated).</summary>
         public Cargo Cargo { get; } = new();

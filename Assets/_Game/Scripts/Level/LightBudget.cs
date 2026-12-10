@@ -52,22 +52,22 @@ namespace Stealth.Level
 
         struct Entry
         {
-            public Light Light;
-            public LightShadows Shadows;
-            public int Mask;
-            public float Cost;
+            public Light Light { get; init; }
+            public LightShadows Shadows { get; init; }
+            public int Mask { get; init; }
+            public float Cost { get; init; }
             /// <summary>Its shadow faces (<see cref="FacesOf"/>).</summary>
-            public int Faces;
-            public UniversalAdditionalLightData Data;
+            public int Faces { get; init; }
+            public UniversalAdditionalLightData Data { get; init; }
             /// <summary>A room lamp on medium maps of its own: it may be given sharp ones while it is among the nearest.</summary>
-            public bool Sharpable;
+            public bool Sharpable { get; init; }
             /// <summary>The plan room the light was last found in, and where it stood then (a lamp does not move: found once).</summary>
             public int Room;
             public Vector3 RoomAt;
             /// <summary>Whether the last pass gave it shadows, and sharp maps (<see cref="Sticky"/>).</summary>
-            public bool WasOn, WasSharp;
+            internal bool WasOn, WasSharp;
             /// <summary>When its room came into view (−1: not in view now) and was last in view (<see cref="CanLead"/>).</summary>
-            public float SeenFrom, SeenLast;
+            internal float SeenFrom, SeenLast;
         }
 
         readonly List<Entry> m_Lights = new();

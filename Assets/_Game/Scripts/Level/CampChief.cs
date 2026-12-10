@@ -18,7 +18,7 @@ namespace Stealth.Level
         [Tooltip("The chief himself (a person living down here).")]
         public Resident Body;
         [Tooltip("The exclamation mark over his head (an icon: shown while he has an errand to give; it turns to the camera and bobs).")]
-        public Transform Mark;
+        [SerializeField] internal Transform Mark;
 
         /// <summary>How far the mark bobs up and down, and how fast.</summary>
         const float BobHeight = 0.06f, BobSpeed = 2.2f;

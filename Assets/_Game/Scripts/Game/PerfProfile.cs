@@ -101,10 +101,10 @@ namespace Stealth.Game
         }
 
         /// <summary>A frame longer than this is a spike: its biggest markers are written down (<see cref="Spikes"/>).</summary>
-        public float SpikeMs = 33f;
+        public float SpikeMs { get; init; } = 33f;
 
         /// <summary>What the caller is doing now (written beside each spike).</summary>
-        public string Tag = "";
+        internal string Tag = "";
 
         /// <summary>Every spike so far: its length and the markers that took more than a millisecond in it, biggest first.</summary>
         public readonly List<string> Spikes = new();

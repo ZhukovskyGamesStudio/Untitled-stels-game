@@ -74,14 +74,14 @@ namespace Stealth.Player
         public const float CrouchHeight = 1.1f;
 
         [Header("Refs")]
-        public Transform Head;
+        [SerializeField] internal Transform Head;
         public Camera Camera;
-        public AudioListener Listener;
+        [SerializeField] internal AudioListener Listener;
         [Tooltip("Plays this player's voice chat from the mouth (others hear it; the owner does not).")]
         public Stealth.Audio.VoicePlayback Voice;
-        public Transform Model;
-        public Transform HeadPivot;
-        public Renderer[] BodyRenderers;
+        [SerializeField] internal Transform Model;
+        [SerializeField] internal Transform HeadPivot;
+        [SerializeField] internal Renderer[] BodyRenderers;
 
         public PlayerMotor Motor;
 
@@ -687,10 +687,10 @@ namespace Stealth.Player
 
         [Header("Held")]
         [Tooltip("The spider's cocoon round the player (shown while held in one).")]
-        public GameObject CocoonView;
+        [SerializeField] internal GameObject CocoonView;
 
         [Tooltip("The drone's net over the player (shown while netted).")]
-        public GameObject NetView;
+        [SerializeField] internal GameObject NetView;
 
         /// <summary>A teammate can bring this player round with E right now.</summary>
         public bool CanBeFreed => Downed && CaptiveRules.CanFree(Captive);
@@ -787,25 +787,25 @@ namespace Stealth.Player
         public bool HackNeedsKeyboard => HackTarget != null && !CanHackByHand && !Unscrewing && !(HackTarget is Enemies.RobotController && HackTarget.Cargo >= 0);
 
         [Tooltip("The flashlight's beam (off unless a charged flashlight in the hand is switched on).")]
-        public Light Flashlight;
+        [SerializeField] internal Light Flashlight;
 
         [Tooltip("A faint light round the eyes, only its owner's (the style sets its strength: StyleWorld.EyeGlow).")]
-        public Light EyeGlow;
+        [SerializeField] internal Light EyeGlow;
 
         [Tooltip("The hand holding the flashlight, seen in the first-person view while a flashlight is in the hand slot (owner only).")]
-        public GameObject ViewFlashlight;
+        [SerializeField] internal GameObject ViewFlashlight;
 
         [Tooltip("The shelter map held open in front of the face while it is in the hand slot (every peer sees it: a thing in the world, not UI).")]
-        public GameObject HeldMap;
+        [SerializeField] internal GameObject HeldMap;
 
         [Tooltip("Anything else in the hand slot (not the flashlight, not the map: they have their own), shown low in front of the view; every peer sees it. Its parent is the anchor that is shown and hidden.")]
-        public MeshFilter HeldThing;
+        [SerializeField] internal MeshFilter HeldThing;
 
         [Tooltip("The right hand closed round what it holds, in the first-person view (owner only; a child of the held thing's anchor, its fist at the anchor).")]
-        public GameObject HeldHand;
+        [SerializeField] internal GameObject HeldHand;
 
         [Tooltip("How the hand holds each thing (Data/HeldGrips, baked by Stealth → Bake Held Grips); none or no grip of a thing: the old fist at the anchor.")]
-        public HeldGrips Grips;
+        [SerializeField] internal HeldGrips Grips;
 
         [Tooltip("The items' meshes, colours and models (Data/ItemVisuals).")]
         public Items.ItemVisuals Visuals;

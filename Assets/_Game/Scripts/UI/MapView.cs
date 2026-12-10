@@ -18,22 +18,22 @@ namespace Stealth.UI
     public class MapView : MonoBehaviour
     {
         [Tooltip("Turns with the view and keeps the player in the centre (minimap); otherwise north-up, the whole floor.")]
-        public bool FollowPlayer = true;
+        [SerializeField] internal bool FollowPlayer = true;
         [Tooltip("Pixels per metre (minimap); the big map fits the floor.")]
-        public float Scale = 4.5f;
-        public RectTransform Viewport;
+        [SerializeField] internal float Scale = 4.5f;
+        [SerializeField] internal RectTransform Viewport;
         [Tooltip("Rotates with the view (minimap); its child Content holds the map in metres.")]
-        public RectTransform Pivot;
-        public RectTransform Content;
-        public RectTransform RectLayer;
-        public RectTransform IconLayer;
-        public Image RectPrefab;
-        public MapIconView IconPrefab;
-        public Text Caption;
+        [SerializeField] internal RectTransform Pivot;
+        [SerializeField] internal RectTransform Content;
+        [SerializeField] internal RectTransform RectLayer;
+        [SerializeField] internal RectTransform IconLayer;
+        [SerializeField] internal Image RectPrefab;
+        [SerializeField] internal MapIconView IconPrefab;
+        [SerializeField] internal Text Caption;
         [Tooltip("The picture of each robot / device kind (indexed by RobotKind): the map terminal tells them apart.")]
-        public Sprite[] KindIcons;
+        [SerializeField] internal Sprite[] KindIcons;
         [Tooltip("The marks on the stairs: a flight going up from the shown floor, one arriving from the floor below.")]
-        public Sprite StairsUp, StairsDown;
+        [SerializeField] internal Sprite StairsUp, StairsDown;
 
         // A plan drawn on the sheet: rooms shaded, walls in ink, doors in pen blue, stairs in highlighter, furniture faint.
         static readonly Color[] PartColors =

@@ -15,7 +15,7 @@ namespace Stealth.Level
         /// <summary>The level's root while it is being built (and after).</summary>
         public Transform Root;
         /// <summary>The floor whose walls are being built.</summary>
-        public int CurrentFloor;
+        internal int CurrentFloor;
 
         /// <summary>Surfaces recorded while building.</summary>
         public LevelShell Shell { get; } = new();

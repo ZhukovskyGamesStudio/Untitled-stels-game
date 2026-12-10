@@ -30,8 +30,10 @@ namespace Stealth.Level
     /// <summary>One box of the city: its sides in one material, its top in another (a bottom only when it floats).</summary>
     public struct CityBox
     {
-        public Vector3 Center, Size;
-        public CitySlot Sides, Top;
+        public Vector3 Center { get; private set; }
+        public Vector3 Size { get; private set; }
+        public CitySlot Sides { get; private set; }
+        public CitySlot Top { get; private set; }
 
         public CityBox(Vector3 min, Vector3 max, CitySlot sides, CitySlot top)
         {
@@ -51,11 +53,12 @@ namespace Stealth.Level
     /// </summary>
     public struct CityProp
     {
-        public CityPropKind Kind;
-        public Vector3 Position;
-        public float Yaw;
-        public Vector3 Scale;
-        public CitySlot Paint, Pane;
+        public CityPropKind Kind { get; private set; }
+        public Vector3 Position { get; private set; }
+        public float Yaw { get; private set; }
+        public Vector3 Scale { get; private set; }
+        public CitySlot Paint { get; private set; }
+        public CitySlot Pane { get; private set; }
 
         public CityProp(CityPropKind kind, Vector3 position, float yaw, Vector3 scale, CitySlot paint = CitySlot.Stone, CitySlot pane = CitySlot.WindowDark)
         {
@@ -356,9 +359,9 @@ namespace Stealth.Level
         /// <summary>What every building of a city shares: where it goes, the house to keep the detail near, the seed of the detail streams.</summary>
         sealed class Site
         {
-            public City C;
-            public Edge E;
-            public Rect House;
+            public City C { get; init; }
+            public Edge E { get; init; }
+            public Rect House { get; init; }
             public int Seed, Count;
         }
 

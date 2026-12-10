@@ -33,10 +33,10 @@ namespace Stealth.Enemies
         public float HearingMultiplier;
         [Tooltip("How fast what it hears makes it suspicious: each heard noise adds this share of its suspicion " +
                  "(1 = as loud as it is; 0.25 = four times as many noises before it is sure).")]
-        public float HearingSpeed = 1f;
+        [SerializeField] internal float HearingSpeed = 1f;
         [Tooltip("A noise is not a click: for this many seconds after it the robot still hears its source — it follows where " +
                  "the source is now and that noise's suspicion goes on adding up, spread over this time (0: only the instant of the noise).")]
-        public float HearingLinger;
+        [SerializeField] internal float HearingLinger;
 
         [Header("Other")]
         [Tooltip("Seismic: stomps the floor and a wave runs out to this range along its floor, through walls (0 = no seismic sensor). " +
@@ -71,25 +71,25 @@ namespace Stealth.Enemies
         public float HoverHeight;
         public float PatrolSpeed = 2f;
         public float InvestigateSpeed = 3f;
-        public float ChaseSpeed = 4.6f;
+        [SerializeField] internal float ChaseSpeed = 4.6f;
         [Tooltip("Without any sensor contact for this long the chase turns into an investigation.")]
-        public float LoseTargetAfter = 4f;
+        [SerializeField] internal float LoseTargetAfter = 4f;
         [Tooltip("Seconds between «Обнаружен нарушитель» and the chase: the player's moment to react.")]
-        public float WarningTime = 1.5f;
+        [SerializeField] internal float WarningTime = 1.5f;
 
         [Header("Reaction")]
         [Tooltip("Can this robot hit players? If not, it snitches: raises an alarm and goes back to work.")]
-        public bool CanAttack = true;
+        [SerializeField] internal bool CanAttack = true;
         [Tooltip("Chance to carry a piece of loot (hack it to make it drop the cargo).")]
         [Range(0f, 1f)] public float CargoChance;
         [Tooltip("Raise a building-wide alarm when it starts chasing.")]
-        public bool AlarmOnDetect;
+        [SerializeField] internal bool AlarmOnDetect;
         [Tooltip("Radius of its alarms (alarm robots, snitches).")]
         public float AlarmRadius = 30f;
         [Tooltip("A snitch reports again only after this many seconds.")]
-        public float SnitchCooldown = 12f;
+        [SerializeField] internal float SnitchCooldown = 12f;
         public float AttackRange = 1.7f;
-        public float AttackCooldown = 1.7f;
+        [SerializeField] internal float AttackCooldown = 1.7f;
 
         [Header("Role and attack")]
         [Tooltip("What it does besides its rounds (RobotRole): the numbers below are the role's.")]
@@ -123,9 +123,9 @@ namespace Stealth.Enemies
         };
 
         [Tooltip("Attacks it has before it must recharge (0 = no limit): a drone carries one net — thrown, it raises the alarm and flies off to a charging dock.")]
-        public int AttacksPerCharge;
+        [SerializeField] internal int AttacksPerCharge;
         [Tooltip("Seconds it stays at the charging dock to make its attacks again (a new net).")]
-        public float RechargeTime = 10f;
+        [SerializeField] internal float RechargeTime = 10f;
 
         [Header("Carrying players")]
         [Tooltip("A player it knocks out (or one lying near, put down by its side) it lifts and carries away: a servant to the prison, a renegade to its lair.")]
@@ -158,24 +158,24 @@ namespace Stealth.Enemies
 
         [Header("Attention")]
         [Tooltip("Above this suspicion a patrolling robot stops and stares.")]
-        public float SuspiciousAt = 0.25f;
+        [SerializeField] internal float SuspiciousAt = 0.25f;
         [Tooltip("Suspicion lost per second while it senses nobody.")]
-        public float SuspicionDecay = 0.35f;
+        [SerializeField] internal float SuspicionDecay = 0.35f;
         [Tooltip("Pause at a patrol point, seconds (random between min and max).")]
-        public float PatrolWaitMin = 2.5f;
-        public float PatrolWaitMax = 5f;
+        [SerializeField] internal float PatrolWaitMin = 2.5f;
+        [SerializeField] internal float PatrolWaitMax = 5f;
         [Tooltip("Pausing it looks around: turns this far to each side of where it came from, degrees.")]
-        public float PauseScanAngle = 55f;
+        [SerializeField] internal float PauseScanAngle = 55f;
         [Tooltip("The end of a pause: it turns to where it goes next this many seconds before it walks (a player sees it is about to move).")]
-        public float PauseReadyTime = 1.1f;
+        [SerializeField] internal float PauseReadyTime = 1.1f;
         [Tooltip("Seconds it looks around after reaching a spot it went to check.")]
-        public float InvestigateLookTime = 3f;
+        [SerializeField] internal float InvestigateLookTime = 3f;
         [Tooltip("Seconds of staring before it walks over to check.")]
-        public float StareTime = 4f;
+        [SerializeField] internal float StareTime = 4f;
 
         [Header("Docked (guards)")]
         [Tooltip("Woken by an alarm, a docked guard hunts through the house for this long after the last alarm, then goes back to its charging dock and sleeps.")]
-        public float AlarmHuntTime = 60f;
+        [SerializeField] internal float AlarmHuntTime = 60f;
     }
 
     /// <summary>
@@ -196,9 +196,9 @@ namespace Stealth.Enemies
     {
         public IIntruder Target;
         /// <summary>Suspicion per second.</summary>
-        public float Rate;
+        public float Rate { get; init; }
         /// <summary>Where to run while chasing (the target).</summary>
-        public Vector3 ChasePoint;
+        public Vector3 ChasePoint { get; init; }
 
         public static Sighting None => default;
     }

@@ -6,9 +6,9 @@ namespace Stealth.UI
     /// <summary>A soft arc around the crosshair pointing to a direction (0 = up, clockwise).</summary>
     public class ArcView : MonoBehaviour
     {
-        public RectTransform Rotator;
-        public RectTransform Arc;
-        public Image Image;
+        [SerializeField] internal RectTransform Rotator;
+        [SerializeField] internal RectTransform Arc;
+        [SerializeField] internal Image Image;
 
         public void Set(float angle, float radius, Color color)
         {

@@ -16,11 +16,11 @@ namespace Stealth.UI
     /// </summary>
     public class CampPickScreen : MonoBehaviour
     {
-        public GameObject Root;
-        public Text Title;
+        [SerializeField] internal GameObject Root;
+        [SerializeField] internal Text Title;
         [Tooltip("As many cards as the most things a stand picks from (the start items).")]
-        public CampPickCardView[] Cards;
-        public Button Close;
+        [SerializeField] internal CampPickCardView[] Cards;
+        [SerializeField] internal Button Close;
         [Tooltip("The things' pictures (Data/ItemVisuals Icons).")]
         public ItemVisuals Visuals;
 

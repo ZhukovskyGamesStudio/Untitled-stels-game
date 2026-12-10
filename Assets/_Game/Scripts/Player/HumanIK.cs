@@ -9,7 +9,7 @@ namespace Stealth.Player
     [ExecuteAlways] // (an Animator updated by hand in the editor — the pose pictures — runs its IK passes too)
     public class HumanIK : MonoBehaviour
     {
-        public HumanRig Rig;
+        [SerializeField] internal HumanRig Rig;
 
         void OnAnimatorIK(int layer)
         {

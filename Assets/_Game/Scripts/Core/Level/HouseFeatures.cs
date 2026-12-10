@@ -10,10 +10,10 @@ namespace Stealth.Level
     public struct KeyDoor
     {
         /// <summary>Index in <see cref="LevelLayout.AutoDoors"/>.</summary>
-        public int Door;
-        public Vector3 Key;
+        public int Door { get; init; }
+        public Vector3 Key { get; init; }
         /// <summary>The rooms behind it (plan ids).</summary>
-        public List<int> Rooms;
+        public List<int> Rooms { get; init; }
     }
 
     /// <summary>Tuning of the special places of a house (LevelConfig): hidden rooms, key doors, crates, the main job, the storage room.</summary>
@@ -22,56 +22,56 @@ namespace Stealth.Level
     {
         [Header("Hidden room (entrances covered by an illusion of a wall)")]
         [Tooltip("Chance that a house has a hidden room.")]
-        public float HiddenRoomChance = 0.5f;
+        [SerializeField] internal float HiddenRoomChance = 0.5f;
         [Tooltip("From which house (0 = the first).")]
-        public int HiddenRoomsFromHouse = 1;
-        public float HiddenRoomMinArea = 10f, HiddenRoomMaxArea = 45f;
+        [SerializeField] internal int HiddenRoomsFromHouse = 1;
+        [SerializeField] internal float HiddenRoomMinArea = 10f, HiddenRoomMaxArea = 45f;
 
         [Header("Key doors (lock off a part of the house; the key block lies elsewhere)")]
         public int KeyDoors = 1;
         [Tooltip("Lure speakers and stun cubes lie in the house (off: none of these tools spawn).")]
         public bool Gadgets = true;
         [Tooltip("One more key door every this many houses.")]
-        public int HousesPerExtraKeyDoor = 3;
-        public int MaxKeyDoors = 2;
-        public int KeyDoorsFromHouse = 0;
+        [SerializeField] internal int HousesPerExtraKeyDoor = 3;
+        [SerializeField] internal int MaxKeyDoors = 2;
+        [SerializeField] internal int KeyDoorsFromHouse = 0;
         [Tooltip("At most this many rooms behind a key door (an isolated part, not half the house).")]
-        public int KeyRegionRooms = 3;
+        [SerializeField] internal int KeyRegionRooms = 3;
         [Tooltip("The key lies at least this far from its door, metres.")]
-        public float KeyMinDistance = 10f;
+        [SerializeField] internal float KeyMinDistance = 10f;
 
         [Header("Crates (search them: loot inside)")]
         public int Crates = 3;
-        public float CratesPerHouse = 1f;
-        public int MaxCrates = 8;
+        [SerializeField] internal float CratesPerHouse = 1f;
+        [SerializeField] internal int MaxCrates = 8;
 
         [Header("Code safes (a keypad instead of the dial; the code is on a note somewhere in the house)")]
         [Tooltip("Share of the house's safes that open with a code of three symbols typed on a keypad on the door (the rest keep the dial). Each one gets a note with its code on a desk, a table or a shelf.")]
-        [Range(0f, 1f)] public float CodeSafeShare = 0.5f;
+        [Range(0f, 1f)] [SerializeField] internal float CodeSafeShare = 0.5f;
         [Tooltip("Share of the code safes whose keys are letters A to J (the rest: digits 1 to 0).")]
-        [Range(0f, 1f)] public float LetterCodeShare = 0.5f;
+        [Range(0f, 1f)] [SerializeField] internal float LetterCodeShare = 0.5f;
 
         [Header("Main job (optional; shown on the tunnel's panel in the sewer)")]
         [Tooltip("From which house every house has one (0 = the first).")]
-        public int ObjectivesFromHouse = 0;
+        [SerializeField] internal int ObjectivesFromHouse = 0;
         [Tooltip("Chance the job is the vault (otherwise the hostage); if one does not fit the house, the other.")]
-        public float VaultShare = 0.5f;
+        [SerializeField] internal float VaultShare = 0.5f;
         [Tooltip("The vault room's floor area, m² (min, max).")]
-        public Vector2 VaultArea = new(8f, 45f);
+        [SerializeField] internal Vector2 VaultArea = new(8f, 45f);
         [Tooltip("The hostage's room: at least this many m² (the cage stands in its middle).")]
-        public float HostageMinArea = 14f;
+        [SerializeField] internal float HostageMinArea = 14f;
 
         [Header("Storage room (locked; opens from its terminal or from inside; workers haul loot to it)")]
         [Tooltip("Chance that a house has a storage room. Only then do workers come (they haul loot there).")]
-        [Range(0f, 1f)] public float StorageChance = 0.6f;
+        [Range(0f, 1f)] [SerializeField] internal float StorageChance = 0.6f;
         [Tooltip("From which house (0 = the first).")]
-        public int StorageFromHouse = 0;
+        [SerializeField] internal int StorageFromHouse = 0;
         [Tooltip("The door terminal stands at least this far from the storage room's door, metres (closer if no desk is that far).")]
-        public float StorageTerminalDistance = 10f;
+        [SerializeField] internal float StorageTerminalDistance = 10f;
         [Tooltip("Spots on the floor of the pile where workers leave loot (and where the pile's first loot lies).")]
-        public int StoragePileSpots = 6;
+        [SerializeField] internal int StoragePileSpots = 6;
         [Tooltip("At least this many of the house's robots are workers when it has a storage room (if workers are on the roster yet).")]
-        public int StorageWorkers = 1;
+        [SerializeField] internal int StorageWorkers = 1;
     }
 
     /// <summary>

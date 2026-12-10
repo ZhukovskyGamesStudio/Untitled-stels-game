@@ -13,15 +13,15 @@ namespace Stealth.Items
         public static readonly List<WorldItem> All = new();
 
         public ItemVisuals Visuals;
-        public MeshFilter MeshFilter;
-        public MeshRenderer Renderer;
+        [SerializeField] internal MeshFilter MeshFilter;
+        [SerializeField] internal MeshRenderer Renderer;
         public BoxCollider Collider;
         [Tooltip("Physics of real items (ItemCatalog.HasPhysics): dynamic on the server, kinematic elsewhere (NetworkTransform moves it).")]
         public Rigidbody Body;
         [Tooltip("The solid box a real item lies and tumbles on (the grab box above is a larger trigger).")]
-        public BoxCollider Solid;
+        [SerializeField] internal BoxCollider Solid;
         [Tooltip("The lure speaker's music (plays while it is on).")]
-        public AudioSource Music;
+        [SerializeField] internal AudioSource Music;
 
         /// <summary>A lure speaker plays from / until these server times (set by the server, replicated).</summary>
         public double PlayFrom { get; private set; }

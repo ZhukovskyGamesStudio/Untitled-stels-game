@@ -8,9 +8,9 @@ namespace Stealth.Level
     {
         public RoomType Type;
         /// <summary>Floor area, m².</summary>
-        public float Area;
+        public float Area { get; init; }
         /// <summary>The house must have it (the storage room; every type in the rooms test): never left out for lack of room.</summary>
-        public bool Required;
+        internal bool Required;
         /// <summary>A linked house: the block sized for this room (−1: the plan finds it a place).</summary>
         public int Block;
     }

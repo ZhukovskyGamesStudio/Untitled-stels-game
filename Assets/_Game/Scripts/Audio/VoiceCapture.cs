@@ -40,18 +40,19 @@ namespace Stealth.Audio
         /// <summary>A 10 ms block of the microphone with the settings and the key as they were when it was read.</summary>
         struct Block
         {
-            public float[] Data;
-            public VoiceMode Mode;
-            public bool Key, Suppress;
-            public float Sensitivity;
+            public float[] Data { get; init; }
+            public VoiceMode Mode { get; init; }
+            public bool Key { get; init; }
+            public bool Suppress { get; init; }
+            public float Sensitivity { get; init; }
         }
 
         /// <summary>An encoded packet, ready to send, and the level it was spoken at.</summary>
         struct Packet
         {
-            public byte[] Data;
-            public int Length;
-            public float Raw;
+            public byte[] Data { get; init; }
+            public int Length { get; init; }
+            public float Raw { get; init; }
         }
 
         readonly ConcurrentQueue<Block> m_Blocks = new();

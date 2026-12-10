@@ -66,8 +66,8 @@ namespace Stealth.Enemies
         [Header("Detector")]
         public RobotKind Kind;
         [Tooltip("World point the HUD indicators point to (eye / lens). Defaults to 1 m above the pivot.")]
-        public Transform Point;
-        public StatusLights Status = new();
+        [SerializeField] internal Transform Point;
+        [SerializeField] internal StatusLights Status = new();
 
         DetectorSnapshot m_State = DetectorSnapshot.Initial;
         IDetectorLink m_Link;

@@ -20,22 +20,22 @@ namespace Stealth.Level
     /// <summary>One piece to place: a kit prefab (or a finish quad) and its transform; finishes carry their size in metres.</summary>
     public struct DecorPiece
     {
-        public DecorKind Kind;
-        public Vector3 Position;
-        public Quaternion Rotation;
+        public DecorKind Kind { get; init; }
+        public Vector3 Position { get; init; }
+        public Quaternion Rotation { get; init; }
         public Vector3 Scale;
         /// <summary>Finish quads: size (x, y) and the world offset of their corner (z, w) in metres, for texture tiling.</summary>
-        public Vector4 Surface;
+        public Vector4 Surface { get; init; }
         /// <summary>Decals: which material of the style's list.</summary>
-        public int Variant;
+        public int Variant { get; init; }
         /// <summary>A finish of the bank vault: its steel cladding and floor plate (<see cref="StyleKit.VaultWall"/>), whatever the style.</summary>
-        public bool Vault;
+        public bool Vault { get; init; }
         /// <summary>A floor finish that is a door's threshold strip (<see cref="StyleKit.Threshold"/>).</summary>
-        public bool Threshold;
+        public bool Threshold { get; init; }
         /// <summary>A decal of a dead room's ruin (<see cref="StyleKit.RuinFloor"/>, <see cref="StyleKit.RuinWall"/>), whatever the style.</summary>
-        public bool Ruin;
+        public bool Ruin { get; init; }
         /// <summary>A floor finish that is standing water over a flooded dead room (<see cref="StyleKit.Flood"/>).</summary>
-        public bool Flood;
+        public bool Flood { get; init; }
         // (Variant of a wall finish: 0 the style's wall, 1 + 2k the k-th room look's wall, 2 + 2k its lower band; of a ceiling
         // finish: 0 the style's, k + 1 the k-th room look's ceiling)
 

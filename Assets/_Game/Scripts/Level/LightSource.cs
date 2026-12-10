@@ -32,7 +32,7 @@ namespace Stealth.Level
         /// How much of this light is shown to the eye (1: all of it), on top of the style's scale: a lamp a hand's breadth from
         /// the camera (the fuel finder's) would burn the picture out. Visual only: robots read the whole light.
         /// </summary>
-        [System.NonSerialized] public float VisualShare = 1f;
+        [System.NonSerialized] internal float VisualShare = 1f;
 
         Light m_Light;
         float m_Raw = -1f;      // the intensity the game set (lamp logic, flicker, alarm)

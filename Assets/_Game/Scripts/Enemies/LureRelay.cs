@@ -17,7 +17,7 @@ namespace Stealth.Enemies
     /// </summary>
     public class LureRelay : SecurityDevice
     {
-        public RelayProfile Profile;
+        [SerializeField] internal RelayProfile Profile;
         [Tooltip("Plays a teammate's recorded words from the loudspeaker, in 3D, muffled by the walls like any voice.")]
         public VoicePlayback Voice;
 

@@ -9,7 +9,7 @@ namespace Stealth.Level
     /// </summary>
     public class DoorHandle : Interactable
     {
-        public AutoDoor Door;
+        [SerializeField] internal AutoDoor Door;
 
         public override UseKind Kind => UseKind.Door;
         public override float Reach => 2f;

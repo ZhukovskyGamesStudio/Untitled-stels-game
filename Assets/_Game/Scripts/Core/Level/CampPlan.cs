@@ -44,13 +44,14 @@ namespace Stealth.Level
     /// </summary>
     public struct CampPiece
     {
-        public CampPieceKind Kind;
-        public Vector3 At;
-        public float Yaw;
-        public int From, Until;
+        public CampPieceKind Kind { get; init; }
+        public Vector3 At { get; init; }
+        public float Yaw { get; init; }
+        public int From { get; init; }
+        public int Until { get; init; }
         /// <summary>Shown by <see cref="Building"/>'s level, not by the camp's stage.</summary>
-        public bool OfBuilding;
-        public CampBuilding Building;
+        public bool OfBuilding { get; init; }
+        public CampBuilding Building { get; init; }
         public bool Shown(int stage, System.Func<CampBuilding, int> level) =>
             OfBuilding ? level(Building) >= From : stage >= From && stage < Until;
         /// <summary>The ground the piece takes (a circle round <see cref="At"/>); 0: it stands under or over others (a deck, a garland's wire) or is checked apart (the cordon).</summary>
@@ -77,15 +78,15 @@ namespace Stealth.Level
     /// </summary>
     public struct CampResident
     {
-        public Pose Pose;
+        public Pose Pose { get; init; }
         /// <summary>The camp stage it comes at (not a keeper's).</summary>
-        public int From;
+        public int From { get; init; }
         /// <summary>Squatting (warming its hands at a fire) instead of standing.</summary>
-        public bool Crouch;
+        public bool Crouch { get; init; }
         /// <summary>Sitting on a bench (its <see cref="Pose"/> on the bench's top, facing the table) instead of standing.</summary>
-        public bool Seated;
+        public bool Seated { get; init; }
         /// <summary>The building it keeps (shown once that is built), −1: a resident of the camp.</summary>
-        public int Keeper;
+        public int Keeper { get; init; }
 
         /// <summary>Whether it is in the camp now: its stage reached, or its building built.</summary>
         public bool Shown(int stage, System.Func<CampBuilding, int> level) =>
@@ -113,11 +114,11 @@ namespace Stealth.Level
         /// <summary>The stand in front of each plot (its notice into the room).</summary>
         public readonly List<(CampBuilding building, Vector3 at, float yaw)> Stands = new();
         /// <summary>Where the progress board stands (M6), against the room's far wall by the bay, its face (+Z) into the room.</summary>
-        public Pose Board;
+        public Pose Board { get; private set; }
         /// <summary>Where the camp's chief stands (<see cref="CampChief"/>): by the HR tent, facing the room and the campfire.</summary>
-        public Pose Chief;
+        public Pose Chief { get; private set; }
         /// <summary>The campfire (sewer-local): newcomers sit round it on their seats (<see cref="Seat"/>).</summary>
-        public Vector3 Fire;
+        public Vector3 Fire { get; private set; }
         public readonly List<CampPiece> Pieces = new();
         /// <summary>Where the camp's people stand (M9): residents from a stage on, and a keeper by each building's stand.</summary>
         public readonly List<CampResident> Residents = new();

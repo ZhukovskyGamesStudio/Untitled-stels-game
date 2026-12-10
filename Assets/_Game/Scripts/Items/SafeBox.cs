@@ -20,11 +20,11 @@ namespace Stealth.Items
         public const float Reach = 1.8f;
 
         [Tooltip("The glowing keypad: red locked, green open.")]
-        public Renderer Keypad;
+        [SerializeField] internal Renderer Keypad;
         [Tooltip("A small lamp per number of the code, left to right: lit for each number the player at the dial has found, all green once open.")]
-        public Renderer[] Digits;
+        [SerializeField] internal Renderer[] Digits;
         [Tooltip("The keypad that takes the dial's place on a code safe (hidden on a safe with a dial).")]
-        public SafeKeypad CodePad;
+        [SerializeField] internal SafeKeypad CodePad;
 
 
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");

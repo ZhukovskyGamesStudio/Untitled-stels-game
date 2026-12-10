@@ -19,9 +19,9 @@ namespace Stealth.Audio
         {
             public readonly byte[] Data = new byte[VoicePacket.MaxSize];
             public int Length;
-            public ushort Seq;
+            internal ushort Seq;
             public float Time;
-            public bool Loud;
+            internal bool Loud;
         }
 
         readonly Dictionary<ulong, List<Frame>> m_Frames = new();

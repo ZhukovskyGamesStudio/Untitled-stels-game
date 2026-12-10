@@ -25,9 +25,10 @@ namespace Stealth.Level
     /// <summary>A room of the plan: a region of raster cells on one floor, possibly several storeys high.</summary>
     public sealed class PlanRoom
     {
-        public int Id, Floor;
+        public int Id { get; init; }
+        public int Floor { get; init; }
         /// <summary>Storeys of height: 2 or 3 = an atrium (the floors above have a void over it).</summary>
-        public int Levels = 1;
+        public int Levels { get; init; } = 1;
         public RoomType Type;
         public RoomShape Shape;
         /// <summary>The rectangles the room was made of (raster cells, before corners were shaped).</summary>
@@ -44,13 +45,13 @@ namespace Stealth.Level
         /// <summary>How many doorways from the lobby (privacy: loot and guards go deeper).</summary>
         public int Depth;
         /// <summary>The apartment block: the flat the room belongs to (−1: the landing, the stairs, any room of another house).</summary>
-        public int Flat = -1;
+        public int Flat { get; init; } = -1;
         /// <summary>A building of blocks: the cluster the room belongs to on its floor (its rooms open off its hall), −1 none.</summary>
-        public int Cluster = -1;
+        public int Cluster { get; init; } = -1;
         /// <summary>The cluster's way in: its private hall or its anteroom (it opens onto the corridor).</summary>
-        public bool ClusterDoor;
+        public bool ClusterDoor { get; init; }
         /// <summary>Its type is decided for a reason of its own (the exit hatch's wet room): rule enforcement and zoning leave it.</summary>
-        public bool Kept;
+        internal bool Kept;
     }
 
     /// <summary>
@@ -60,14 +61,16 @@ namespace Stealth.Level
     public sealed class PlanWall
     {
         public int Floor;
-        public Vector2 A, B;
+        public Vector2 A { get; init; }
+        public Vector2 B { get; init; }
         /// <summary>Rooms on either side (−1 = none: outside, a pocket, a void).</summary>
-        public int RoomA = -1, RoomB = -1;
-        public bool Exterior;
+        public int RoomA { get; init; } = -1;
+        public int RoomB { get; init; } = -1;
+        public bool Exterior { get; init; }
         /// <summary>Follows a cut or rounded corner (not on the raster grid).</summary>
-        public bool Shaped;
+        public bool Shaped { get; init; }
         /// <summary>Railing instead of a wall: the edge of a gallery over an atrium (see-through, waist high).</summary>
-        public bool Railing;
+        public bool Railing { get; init; }
         /// <summary>Goes up to the slab above even where there is no slab (a room under a void continues up).</summary>
         public bool FullHeight;
         public float Length => (B - A).magnitude;
@@ -84,10 +87,11 @@ namespace Stealth.Level
     {
         public int Floor;
         /// <summary>Where its door is, on the wall's centre line (world x, z).</summary>
-        public Vector2 Center;
+        public Vector2 Center { get; init; }
         /// <summary>Out of the house (unit, x/z).</summary>
-        public Vector2 Out;
-        public float Length, Depth;
+        public Vector2 Out { get; init; }
+        public float Length { get; init; }
+        public float Depth { get; init; }
 
         /// <summary>The balcony's floor in the world (x, z): from the wall's outer face out.</summary>
         public Rect Area
@@ -105,8 +109,8 @@ namespace Stealth.Level
     /// <summary>A doorway, an open passage, a vent or a slot cut into a wall.</summary>
     public struct PlanOpening
     {
-        public int Wall;
-        public EdgeType Kind;
+        public int Wall { get; init; }
+        public EdgeType Kind { get; init; }
         /// <summary>Distance from the wall's A to the middle of the opening, metres.</summary>
         public float At;
         /// <summary>Nominal width (the clear width is a wall thickness less); an open passage spans the whole wall.</summary>

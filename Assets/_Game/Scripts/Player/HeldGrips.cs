@@ -10,13 +10,13 @@ namespace Stealth.Player
     public class HeldGrips : ScriptableObject
     {
         [Tooltip("A grip a shape (ItemCatalog.Shapes); a shape without a model has an empty one")]
-        public HeldGrip[] ByShape = new HeldGrip[0];
+        [SerializeField] internal HeldGrip[] ByShape = new HeldGrip[0];
 
         [Tooltip("The shelter map held open in both hands: each hand's grip in the map's own frame (HeldMap), the left the right one mirrored")]
-        public HeldGrip MapRight = new(), MapLeft = new();
+        [SerializeField] internal HeldGrip MapRight = new(), MapLeft = new();
 
         [Tooltip("The left hand typing on a keyboard held in the right")]
-        public TypingHand Typing = new();
+        [SerializeField] internal TypingHand Typing = new();
 
         /// <summary>A hand's grip of the open map; null when none was made (the map's own plain hands hold it).</summary>
         public HeldGrip Map(bool left)

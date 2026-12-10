@@ -10,14 +10,14 @@ namespace Stealth.Game
     /// <summary>Which house the team is in: every peer generates the same building from it.</summary>
     public struct LevelInfo : IEquatable<LevelInfo>
     {
-        public int Seed;
-        public int Index;
+        public int Seed { get; init; }
+        public int Index { get; init; }
         /// <summary>Team size the house was generated for: every peer must build the same house.</summary>
         public int Players;
         /// <summary>Row of the house in its column of the route (<see cref="RunMap"/>).</summary>
-        public int Lane;
+        public int Lane { get; init; }
         /// <summary>The seed of the whole run: every peer draws the same route from it.</summary>
-        public int RunSeed;
+        public int RunSeed { get; init; }
         public bool Equals(LevelInfo other) =>
             Seed == other.Seed && Index == other.Index && Players == other.Players && Lane == other.Lane && RunSeed == other.RunSeed;
     }
@@ -27,7 +27,7 @@ namespace Stealth.Game
     public struct LateHouse
     {
         public Stealth.Level.HouseKind Kind;
-        public int FromHouse;
+        [SerializeField] internal int FromHouse;
         public LateHouse(Stealth.Level.HouseKind kind, int fromHouse) { Kind = kind; FromHouse = fromHouse; }
 
         /// <summary>The kind may come as house <paramref name="house"/> (0-based).</summary>
@@ -44,13 +44,13 @@ namespace Stealth.Game
     {
         [Header("Quota")]
         [Tooltip("The fuel the drive on from each house asks for (the first house first): fixed numbers, whatever lies in the house.")]
-        public int[] Quotas = { 240, 320, 420, 540, 680 };
+        [SerializeField] internal int[] Quotas = { 240, 320, 420, 540, 680 };
         [Tooltip("Every house after the last of those asks for this much more than the one before it.")]
-        public int QuotaGrowth = 160;
+        [SerializeField] internal int QuotaGrowth = 160;
         [Tooltip("Every player after the first adds this share of the quota (0.5: two players × 1.5, four × 2.5).")]
-        public float QuotaPerExtraPlayer = 0.5f;
+        [SerializeField] internal float QuotaPerExtraPlayer = 0.5f;
         [Tooltip("A house always holds loot worth at least this many times its quota.")]
-        public float LootPerQuota = 2f;
+        [SerializeField] internal float LootPerQuota = 2f;
         [Tooltip("Quota increase per teammate left down at the end of the previous house.")]
         public float DeathPenalty = 0.15f;
         [Tooltip("What the drive costs by the way the team takes, as a share of the house's quota: every tunnel out of the sewer gets one of these (shuffled by the run's seed), so the ways on differ in fuel.")]
@@ -60,12 +60,12 @@ namespace Stealth.Game
         [Tooltip("Seconds the car must stand in a tunnel with the whole team in it before it goes (the countdown on the HUD).")]
         public float VoteDelay = 3f;
         [Tooltip("Reinforcements: seconds from the house's start to the first extra robot coming in, then to the second, then between every one after.")]
-        public float ReinforceFirst = 180f, ReinforceSecond = 120f, ReinforceEvery = 60f;
+        [SerializeField] internal float ReinforceFirst = 180f, ReinforceSecond = 120f, ReinforceEvery = 60f;
         [Tooltip("Those times are for a house of this floor area, m²: a bigger one is slower by as much (up to ReinforceSlowest times), never faster.")]
-        public float ReinforceArea = 2500f;
-        public float ReinforceSlowest = 3f;
+        [SerializeField] internal float ReinforceArea = 2500f;
+        [SerializeField] internal float ReinforceSlowest = 3f;
         [Tooltip("No more extra robots than this in one house.")]
-        public int ReinforceMax = 8;
+        [SerializeField] internal int ReinforceMax = 8;
 
         [Header("Houses that come only later in a run")]
         [Tooltip("From which house on (0 = the first) the route offers these kinds; the rest from the start.")]
@@ -88,9 +88,9 @@ namespace Stealth.Game
 
         [Header("Alarms")]
         [Tooltip("Seconds an alarm lasts (red lights, robots come running).")]
-        public float AlarmDuration = 6f;
+        [SerializeField] internal float AlarmDuration = 6f;
         [Tooltip("Alarms closer together than this count once.")]
-        public float AlarmCountSpacing = 4f;
+        [SerializeField] internal float AlarmCountSpacing = 4f;
         [Tooltip("Sensors are off for this long after a house starts.")]
         public float GracePeriod = 8f;
     }

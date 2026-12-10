@@ -19,9 +19,9 @@ namespace Stealth.Level
         public static readonly List<CampStand> Stands = new();
 
         [Tooltip("The notice's text: «?» until the building is built, its name after.")]
-        public Text Title;
+        [SerializeField] internal Text Title;
         [Tooltip("Under the «?» of a building not built yet: what builds it (the board's goal, «Исследуйте 1 дом»); empty once built.")]
-        public Text Goal;
+        [SerializeField] internal Text Goal;
 
         /// <summary>Which building this is.</summary>
         public CampBuilding Building { get; private set; }

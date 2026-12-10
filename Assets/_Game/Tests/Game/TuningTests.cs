@@ -54,7 +54,8 @@ namespace Stealth.Tests
             foreach (var type in new[] { typeof(SentryTurret), typeof(SpiderBot), typeof(CeilingVacuum), typeof(LidarScanner),
                          typeof(MotionSensor), typeof(PressurePlate), typeof(SecurityCamera), typeof(LaserGate), typeof(RobotController), typeof(RobotAnimator) })
             {
-                var numbers = type.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+                var numbers = type.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .Where(f => f.IsPublic || f.IsDefined(typeof(SerializeField), false)) // what the prefab saves
                     .Where(f => f.FieldType == typeof(float) || f.FieldType == typeof(int)).Select(f => f.Name).ToArray();
                 CollectionAssert.IsEmpty(numbers, $"{type.Name} has tuning fields on the prefab: {string.Join(", ", numbers)}");
             }

@@ -7,7 +7,7 @@ namespace Stealth.Audio
     /// <summary>Clicks and hover ticks of menu controls (on the button / toggle / slider element prefabs).</summary>
     public class UiSound : MonoBehaviour, IPointerEnterHandler, IPointerDownHandler
     {
-        public Selectable Control;
+        [SerializeField] internal Selectable Control;
 
         public void OnPointerEnter(PointerEventData e)
         {

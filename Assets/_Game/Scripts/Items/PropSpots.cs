@@ -13,15 +13,15 @@ namespace Stealth.Items
     public class PropSpots : MonoBehaviour
     {
         [Tooltip("The item of each spot (ItemCatalog shape ids).")]
-        public string[] Items = new string[0];
+        [SerializeField] internal string[] Items = new string[0];
         [Tooltip("Where it lies: the middle of its bottom, in the prefab's space.")]
-        public Vector3[] Points = new Vector3[0];
+        [SerializeField] internal Vector3[] Points = new Vector3[0];
         [Tooltip("Which way its long side lies, degrees about up in the prefab's space.")]
-        public float[] Yaws = new float[0];
+        [SerializeField] internal float[] Yaws = new float[0];
         [Tooltip("How the item lies there (flat when missing).")]
-        public SpotPose[] Poses = new SpotPose[0];
+        [SerializeField] internal SpotPose[] Poses = new SpotPose[0];
         [Tooltip("Leaning: degrees its top is tipped back from upright.")]
-        public float[] Tilts = new float[0];
+        [SerializeField] internal float[] Tilts = new float[0];
 
         /// <summary>The pose of spot <paramref name="k"/> (flat for a prefab built before poses).</summary>
         public SpotPose PoseOf(int k) => SpotSet.PoseIn(Poses, k);

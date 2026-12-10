@@ -40,20 +40,22 @@ namespace Stealth.Level
         /// <summary>What the steps of one house's generation share (<see cref="Steps"/>).</summary>
         sealed class House
         {
-            public int Seed, LevelIndex, Players;
-            public HouseKind Kind;
-            public BuildingSettings Building;
-            public SecuritySettings Security;
-            public FeatureSettings Features;
+            public int Seed { get; init; }
+            public int LevelIndex { get; init; }
+            public int Players { get; init; }
+            public HouseKind Kind { get; init; }
+            public BuildingSettings Building { get; init; }
+            public SecuritySettings Security { get; init; }
+            public FeatureSettings Features { get; init; }
             /// <summary>The house's own stream: the light of the rooms, then the guards (in this order).</summary>
-            public System.Random Rng;
+            public System.Random Rng { get; init; }
             /// <summary>Has a storage room (decided before the plan: the program holds it).</summary>
             public bool Storage;
-            public LevelLayout L;
+            internal LevelLayout L;
             /// <summary>The walk check of the accepted plan (its grid is reused by the furnisher), or null.</summary>
-            public Furnisher Checker;
-            public Furnisher Furnisher;
-            public PlanRoom EntryRoom;
+            internal Furnisher Checker;
+            internal Furnisher Furnisher;
+            internal PlanRoom EntryRoom;
             public readonly System.Diagnostics.Stopwatch Watch = new();
         }
 

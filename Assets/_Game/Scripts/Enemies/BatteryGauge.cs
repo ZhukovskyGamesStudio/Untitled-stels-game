@@ -9,11 +9,11 @@ namespace Stealth.Enemies
     /// </summary>
     public class BatteryGauge : MonoBehaviour
     {
-        public Detector Robot;
+        [SerializeField] internal Detector Robot;
         [Tooltip("The bar's pivot at the bottom of the window: its height is scaled by the charge.")]
-        public Transform Fill;
+        [SerializeField] internal Transform Fill;
         [Tooltip("The bar itself: tinted by the charge (green, amber, red), glowing a little.")]
-        public Renderer Bar;
+        [SerializeField] internal Renderer Bar;
 
         float m_Shown = -1f;
         Color m_Colour;

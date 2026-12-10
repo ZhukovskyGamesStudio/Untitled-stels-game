@@ -14,7 +14,7 @@ namespace Stealth.Level
     public class VentGrate : Interactable
     {
         [Tooltip("The grille: swings down on its hinge while the grate is open.")]
-        public Transform Lid;
+        [SerializeField] internal Transform Lid;
 
         public static readonly List<VentGrate> Grates = new();
 

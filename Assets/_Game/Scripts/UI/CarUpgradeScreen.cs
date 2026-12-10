@@ -17,14 +17,14 @@ namespace Stealth.UI
     /// </summary>
     public class CarUpgradeScreen : MonoBehaviour
     {
-        public GameObject Root;
+        [SerializeField] internal GameObject Root;
         [Tooltip("The cards in CarUpgrade order.")]
-        public CarUpgradeCardView[] Cards;
-        public Button Close;
+        [SerializeField] internal CarUpgradeCardView[] Cards;
+        [SerializeField] internal Button Close;
         [Tooltip("The things' pictures (Data/ItemVisuals Icons).")]
         public ItemVisuals Visuals;
         [Tooltip("The tick and the cross over a recipe's thing (have it / not).")]
-        public Sprite Tick, Cross;
+        [SerializeField] internal Sprite Tick, Cross;
 
         bool m_Wired;
         readonly List<bool> m_Have = new();

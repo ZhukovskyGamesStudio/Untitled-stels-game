@@ -14,7 +14,7 @@ namespace Stealth.Enemies
     {
         public const string PivotSuffix = "_Pivot";
 
-        public Transform Model;
+        [SerializeField] internal Transform Model;
 
         /// <summary>From the robot's profile (DetectorProfile.Animation); defaults without one.</summary>
         AnimationSettings m_S = new();
@@ -82,21 +82,21 @@ namespace Stealth.Enemies
         public void Stomp() => m_Stomp = 1f;
 
         [Tooltip("Worker: the arm's upper link, a pivot at its shoulder (CargoMotion.Shoulder); the link runs along the pivot's +Y.")]
-        public Transform ArmUpper;
+        [SerializeField] internal Transform ArmUpper;
         [Tooltip("Worker: the arm's fore link, a pivot at the elbow; the link runs along the pivot's +Y.")]
-        public Transform ArmFore;
+        [SerializeField] internal Transform ArmFore;
         [Tooltip("Worker: the gripper, a pivot at the wrist; it stays level, its fingers down.")]
-        public Transform ArmHand;
+        [SerializeField] internal Transform ArmHand;
         [Tooltip("Worker: the gripper's two fingers (they close on what it holds), children of the wrist.")]
-        public Transform[] ArmFingers = new Transform[0];
+        [SerializeField] internal Transform[] ArmFingers = new Transform[0];
 
         [Header("Dragging a body")]
         [Tooltip("A carrier: the upper link of the arm it drags a body with, a pivot at the shoulder (a child of the model; the parts *ArmUpper hang on it).")]
-        public Transform DragUpper;
+        [SerializeField] internal Transform DragUpper;
         [Tooltip("A carrier: the arm's fore link with the hand, a pivot at the elbow (a child of the model; the parts *ArmFore hang on it).")]
-        public Transform DragFore;
+        [SerializeField] internal Transform DragFore;
         [Tooltip("A carrier: the arm's shoulder, elbow and the middle of its hand as modelled, in the model's space.")]
-        public Vector3 DragShoulder, DragElbow, DragHand;
+        [SerializeField] internal Vector3 DragShoulder, DragElbow, DragHand;
 
         int m_AnkleFrame = -10;
         Vector3 m_AnkleWant;

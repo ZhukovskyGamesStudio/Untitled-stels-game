@@ -11,9 +11,9 @@ namespace Stealth.Level
     public class ExitButton : Interactable
     {
         [Tooltip("The button's cap: pressed in while the door is held open from inside.")]
-        public Transform Cap;
+        [SerializeField] internal Transform Cap;
         [Tooltip("The cap's own glow: green while it can be pressed.")]
-        public Renderer Lamp;
+        [SerializeField] internal Renderer Lamp;
 
         /// <summary>The door it opens (<see cref="AutoDoor.Index"/>).</summary>
         public int Door { get; private set; } = -1;

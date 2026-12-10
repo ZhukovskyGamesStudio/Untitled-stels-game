@@ -21,13 +21,13 @@ namespace Stealth.Level
         [Tooltip("Everything that shows when a stall stands here (the counter, the tarp, the light); hidden with none.")]
         public GameObject Body;
         [Tooltip("What each kind of stall shows besides (SewerStall's order: draftsman, collector, stranger).")]
-        public GameObject[] Kinds = System.Array.Empty<GameObject>();
+        [SerializeField] internal GameObject[] Kinds = System.Array.Empty<GameObject>();
         [Tooltip("The offers on the counter, in SewerStallRules' slots: the draftsman's two blueprints, the collector's trade, the stranger.")]
-        public SewerStallOffer[] Offers = System.Array.Empty<SewerStallOffer>();
+        [SerializeField] internal SewerStallOffer[] Offers = System.Array.Empty<SewerStallOffer>();
         [Tooltip("Where the keeper stands, behind the counter (its face +Z).")]
-        public Transform KeeperSpot;
+        [SerializeField] internal Transform KeeperSpot;
         [Tooltip("A person living down here (Level/Sewer/Camp/CampPerson).")]
-        public Resident Person;
+        [SerializeField] internal Resident Person;
         [Tooltip("The items' models and pictures (Data/ItemVisuals): the draftsman's blueprints lie on the counter as they do in a house.")]
         public ItemVisuals Visuals;
 

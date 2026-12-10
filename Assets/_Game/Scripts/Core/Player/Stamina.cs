@@ -9,15 +9,15 @@ namespace Stealth.Player
         [Tooltip("Off: run as long as you like (no bar). On: sprinting drains the bar below.")]
         public bool Enabled;
         [Tooltip("Seconds of sprinting from full to empty.")]
-        public float SprintDuration = 6f;
+        [SerializeField] internal float SprintDuration = 6f;
         [Tooltip("Seconds to refill from empty.")]
-        public float RegenDuration = 4f;
+        [SerializeField] internal float RegenDuration = 4f;
         [Tooltip("Pause after sprinting before it starts to refill.")]
-        public float RegenDelay = 1.2f;
+        [SerializeField] internal float RegenDelay = 1.2f;
         [Tooltip("When drained to zero you cannot sprint until it refills to this share.")]
-        public float RecoverThreshold = 0.3f;
+        [SerializeField] internal float RecoverThreshold = 0.3f;
         [Tooltip("Share of the bar a jump costs.")]
-        public float JumpCost = 0.08f;
+        [SerializeField] internal float JumpCost = 0.08f;
     }
 
     /// <summary>Sprint stamina. Draining to zero exhausts the player until it recovers to <see cref="StaminaSettings.RecoverThreshold"/>.</summary>

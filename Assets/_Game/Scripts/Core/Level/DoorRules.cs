@@ -23,8 +23,9 @@ namespace Stealth.Level
     /// </summary>
     public struct DoorSpec
     {
-        public DoorKind Kind;
-        public bool Back, HingeRight;
+        public DoorKind Kind { get; init; }
+        public bool Back { get; init; }
+        public bool HingeRight { get; init; }
     }
 
     /// <summary>
@@ -136,8 +137,8 @@ namespace Stealth.Level
         /// <summary>A leaf's sweep in the world: the box its quarter circle stays in (x/z), on the floor of the door.</summary>
         public struct Sweep
         {
-            public Rect Box;
-            public int Floor;
+            public Rect Box { get; private set; }
+            public int Floor { get; private set; }
         }
 
         /// <summary>

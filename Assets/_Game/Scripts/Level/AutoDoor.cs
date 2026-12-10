@@ -103,46 +103,46 @@ namespace Stealth.Level
             return true;
         }
 
-        public Transform PanelA, PanelB;
+        [SerializeField] internal Transform PanelA, PanelB;
         [Tooltip("A door on a hinge instead of sliding panels (the vault's round door, the street doors): turns by SwingAngle when open.")]
-        public Transform Swing;
+        [SerializeField] internal Transform Swing;
         [Tooltip("The second leaf of a double swing door: turns the other way (by −SwingAngle).")]
-        public Transform SwingB;
+        [SerializeField] internal Transform SwingB;
         [Tooltip("A door-and-a-half: the narrow second leaf opens only for robots (players pass the main leaf; robots need the whole width).")]
-        public bool SecondForRobots;
+        [SerializeField] internal bool SecondForRobots;
         [Tooltip("The leaves swing either way, away from whoever comes (the hospital's corridor doors); hinged in the wall's middle.")]
-        public bool BothWays;
+        [SerializeField] internal bool BothWays;
         [Tooltip("The second leaf's own blocker (a door-and-a-half: it opens apart from the main leaf), or empty.")]
-        public BoxCollider BlockerB;
+        [SerializeField] internal BoxCollider BlockerB;
         [Tooltip("What the door sounds like when it opens and shuts.")]
-        public DoorSound Sound = DoorSound.Slide;
+        [SerializeField] internal DoorSound Sound = DoorSound.Slide;
         [Tooltip("A flat's entry door: its number on the plate on the landing's face (set by the level builder), or empty.")]
-        public UnityEngine.UI.Text Number;
-        public float SwingAngle = 90f;
+        [SerializeField] internal UnityEngine.UI.Text Number;
+        [SerializeField] internal float SwingAngle = 90f;
         [Tooltip("Seconds a swing door takes to open (the vault's: VaultSwingTime).")]
-        public float SwingTime = VaultSwingTime;
+        [SerializeField] internal float SwingTime = VaultSwingTime;
         [Tooltip("The vault door's wheel (pivot on the disc's axis, local Z): spins before the door swings.")]
-        public Transform Wheel;
+        [SerializeField] internal Transform Wheel;
         [Tooltip("Padlocks on both faces, hung on the panels' seam: shown while a hackable lock holds the door.")]
-        public Transform[] Padlocks;
+        [SerializeField] internal Transform[] Padlocks;
         [Tooltip("The robots' electronic lock on both faces of the main leaf: shown on doors with such a lock, also once it is hacked.")]
-        public GameObject[] LockUnits;
+        [SerializeField] internal GameObject[] LockUnits;
         [Tooltip("The units' status windows: red while locked, green once hacked.")]
-        public Renderer[] UnitLamps;
+        [SerializeField] internal Renderer[] UnitLamps;
         [Tooltip("The storage room's door: the picture on its sign, both sides — the same its terminal shows, locked and open — or empty.")]
-        public Renderer[] Pictures;
-        public Texture2D LockedPicture, OpenPicture;
+        [SerializeField] internal Renderer[] Pictures;
+        [SerializeField] internal Texture2D LockedPicture, OpenPicture;
         [Tooltip("The lamps' and the sign pictures' materials by the lock's state (shared, built by the asset builder): swapped, " +
                  "not tinted by a property block — a block takes a renderer out of the SRP Batcher. Empty: the old tint by block.")]
-        public Material LampLocked, LampOpen, LampKey, PictureLocked, PictureOpen;
+        [SerializeField] internal Material LampLocked, LampOpen, LampKey, PictureLocked, PictureOpen;
         [Tooltip("Parts that are the wall itself (the corners round the vault's round door): dressed in the style's wall finish by StyleDecor.")]
-        public MeshRenderer[] WallParts;
-        public BoxCollider Blocker;
+        [SerializeField] internal MeshRenderer[] WallParts;
+        [SerializeField] internal BoxCollider Blocker;
         [Tooltip("The vault's door: carves its doorway out of the navmesh until a player has opened it (robots do not walk through it), or empty.")]
-        public UnityEngine.AI.NavMeshObstacle Barrier;
-        public float Width = LevelMetrics.DoorWidth;
+        [SerializeField] internal UnityEngine.AI.NavMeshObstacle Barrier;
+        [SerializeField] internal float Width = LevelMetrics.DoorWidth;
         [Tooltip("Lock lamps on both sides above the door (shown only on locked doors).")]
-        public Renderer[] LockLamps;
+        [SerializeField] internal Renderer[] LockLamps;
 
         /// <summary>Hold E this close to the door to hack its lock.</summary>
         public const float HackReach = 1.9f;

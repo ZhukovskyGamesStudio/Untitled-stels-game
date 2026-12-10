@@ -17,12 +17,12 @@ namespace Stealth.Net
     {
         public static GameNetwork Instance { get; private set; }
 
-        public NetworkManager Manager;
-        public UnityTransport LocalTransport;
-        public SteamNetworkingTransport SteamTransport;
-        public GameObject SessionPrefab;
-        public Camera MenuCamera;
-        public ushort LocalPort = 7777;
+        [SerializeField] internal NetworkManager Manager;
+        [SerializeField] internal UnityTransport LocalTransport;
+        [SerializeField] internal SteamNetworkingTransport SteamTransport;
+        [SerializeField] internal GameObject SessionPrefab;
+        [SerializeField] internal Camera MenuCamera;
+        [SerializeField] internal ushort LocalPort = 7777;
 
         public string Status { get; private set; } = "";
         public bool IsRunning => Manager != null && (Manager.IsServer || Manager.IsClient);

@@ -16,13 +16,13 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarRadio : MonoBehaviour
     {
-        public AudioSource Source;
+        [SerializeField] internal AudioSource Source;
         [Tooltip("The radio's front (a collider): a cassette let go on it goes in.")]
         public Collider Slot;
         [Tooltip("The songs heard this far from the radio, metres (dying away linearly).")]
-        public float Range = 16f;
+        [SerializeField] internal float Range = 16f;
         [Tooltip("Its loudness against the music setting.")]
-        [Range(0f, 1.5f)] public float Loudness = 0.9f;
+        [Range(0f, 1.5f)] [SerializeField] internal float Loudness = 0.9f;
 
         int m_Song = -2;
         float m_NextMuffle, m_Muffle = 1f;

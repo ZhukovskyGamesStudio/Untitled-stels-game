@@ -46,7 +46,7 @@ namespace Stealth.Configs
         [Tooltip("Posters on the walls")] public Material[] Posters = new Material[0];
         [Range(0, 1), Tooltip("Chance of a poster on 4 m of wall")] public float PosterChance;
         [Range(0, 2), Tooltip("Things hung on the walls per 4 m of free wall: framed prints, certificates, signs, thermostats (Level.WallThings picks by room); 0 = bare walls")]
-        public float ThingChance;
+        [SerializeField] internal float ThingChance;
 
         [Header("Players")]
         [Tooltip("A rigged human (Player/HumanRig) shown instead of the player model; null = the style's player models")]

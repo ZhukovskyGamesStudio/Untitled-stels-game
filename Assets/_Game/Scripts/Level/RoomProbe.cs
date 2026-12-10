@@ -12,7 +12,7 @@ namespace Stealth.Level
         /// <summary>Every room probe standing in the world.</summary>
         public static readonly List<RoomProbe> All = new();
 
-        public ReflectionProbe Probe;
+        [SerializeField] internal ReflectionProbe Probe;
 
         /// <summary>Its room's id in the plan.</summary>
         public int Room { get; private set; } = -1;

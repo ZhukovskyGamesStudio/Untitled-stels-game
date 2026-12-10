@@ -6,9 +6,9 @@ namespace Stealth.UI
     /// <summary>One line of the hint stack in the bottom right corner: key caps and a short word, quiet and half transparent.</summary>
     public class HintView : MonoBehaviour
     {
-        public CanvasGroup Group;
-        public KeyCapView First, Second;
-        public Text Label;
+        [SerializeField] internal CanvasGroup Group;
+        [SerializeField] internal KeyCapView First, Second;
+        [SerializeField] internal Text Label;
 
         public void Set(in Hint h, float alpha)
         {

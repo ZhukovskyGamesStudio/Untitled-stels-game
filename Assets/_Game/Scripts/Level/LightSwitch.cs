@@ -13,9 +13,9 @@ namespace Stealth.Level
     public class LightSwitch : Interactable
     {
         [Tooltip("The rocker: tilted up while the room is lit, down while it is dark.")]
-        public Transform Rocker;
+        [SerializeField] internal Transform Rocker;
         [Tooltip("The orientation lamp in the rocker: glows while the room is dark.")]
-        public Renderer Led;
+        [SerializeField] internal Renderer Led;
 
 
         /// <summary>The room whose lights it switches.</summary>

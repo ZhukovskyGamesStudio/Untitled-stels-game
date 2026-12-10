@@ -15,10 +15,10 @@ namespace Stealth.Level
         static readonly Vector3 HostageAt = new(0f, 0.06f, -0.42f);
 
         [Tooltip("The bars of the door (hidden once open) and their collider.")]
-        public GameObject Door;
-        public Collider DoorCollider;
+        [SerializeField] internal GameObject Door;
+        [SerializeField] internal Collider DoorCollider;
         [Tooltip("The person inside (gone once freed): a player's rigged human with a random look and outfit is put here.")]
-        public GameObject Hostage;
+        [SerializeField] internal GameObject Hostage;
 
         /// <summary>The person in the cage: made like a player's character — by the house's seed, the same on every peer.</summary>
         public HumanLook Look { get; private set; }

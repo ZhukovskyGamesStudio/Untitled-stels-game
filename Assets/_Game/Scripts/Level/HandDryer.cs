@@ -12,9 +12,9 @@ namespace Stealth.Level
     public class HandDryer : Interactable
     {
         [Tooltip("The roar (one shot, played while it runs).")]
-        public AudioSource Sound;
+        [SerializeField] internal AudioSource Sound;
         [Tooltip("The LED: lit while it runs.")]
-        public Renderer Led;
+        [SerializeField] internal Renderer Led;
 
 
         public override UseKind Kind => UseKind.HandDryer;

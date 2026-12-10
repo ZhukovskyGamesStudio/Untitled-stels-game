@@ -10,9 +10,9 @@ namespace Stealth.Level
     /// </summary>
     public class KeyLock : Interactable
     {
-        public AutoDoor Door;
+        [SerializeField] internal AutoDoor Door;
         [Tooltip("The lock panels beside the frame: shown only on key doors.")]
-        public GameObject[] Panels;
+        [SerializeField] internal GameObject[] Panels;
 
         public override UseKind Kind => UseKind.KeyDoor;
         public override float Reach => 2.0f;

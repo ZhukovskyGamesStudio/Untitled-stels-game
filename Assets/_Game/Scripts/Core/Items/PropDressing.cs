@@ -9,21 +9,21 @@ namespace Stealth.Items
     public class DressingSettings
     {
         [Tooltip("Chance of a toilet cubicle to have a spare roll of paper on the duct over the cistern.")]
-        [Range(0, 1)] public float ToiletPaperChance = 0.4f;
+        [Range(0, 1)] [SerializeField] internal float ToiletPaperChance = 0.4f;
         [Tooltip("Chance of a waste bin to have a piece of junk in it.")]
-        [Range(0, 1)] public float BinChance = 0.3f;
+        [Range(0, 1)] [SerializeField] internal float BinChance = 0.3f;
         [Tooltip("What lies in a waste bin (shape ids, one cell or a long one: it must fit in).")]
-        public string[] BinJunk = { "applecore", "tape", "matches", "pills", "socks", "gloves", "tomatoes" };
+        [SerializeField] internal string[] BinJunk = { "applecore", "tape", "matches", "pills", "socks", "gloves", "tomatoes" };
         [Tooltip("Chance of each of a piece's own spots (PropSpots: where its model had a keyboard, a magazine, shoes…) to have the real thing on it.")]
-        [Range(0, 1)] public float SpotChance = 0.15f;
+        [Range(0, 1)] [SerializeField] internal float SpotChance = 0.15f;
         [Tooltip("At most this many of one piece's spots hold a real thing (three magazines on one shelf read as a pile of loot).")]
-        [Min(0)] public int SpotsPerPiece = 1;
+        [Min(0)] [SerializeField] internal int SpotsPerPiece = 1;
         [Tooltip("At most this many spots of one room hold a real thing.")]
-        [Min(0)] public int SpotsPerRoom = 2;
+        [Min(0)] [SerializeField] internal int SpotsPerRoom = 2;
         [Tooltip("At most this many of one kind of thing on the spots of one room (five computer mice in a computer room).")]
-        [Min(0)] public int SameInRoom = 1;
+        [Min(0)] [SerializeField] internal int SameInRoom = 1;
         [Tooltip("At most this many spots of the whole house hold a real thing: they come on top of the house's loot.")]
-        [Min(0)] public int SpotsPerHouse = 10;
+        [Min(0)] [SerializeField] internal int SpotsPerHouse = 10;
         [Tooltip("Chance of each compartment of furniture that opens (a cupboard's door, a drawer) to hold dull grey filler (PropFiller: never loot, never in loot's way).")]
         [Range(0, 1)] public float FillerChance = 0.5f;
     }
@@ -39,14 +39,15 @@ namespace Stealth.Items
     {
         public struct Thing
         {
-            public Vector3 Position;
+            public Vector3 Position { get; init; }
             /// <summary>Degrees about up of its long side (the whole pose: <see cref="Rotation"/>).</summary>
-            public float Yaw;
+            public float Yaw { get; init; }
             /// <summary>Its pose in the world (upright on a bookcase's board, leaning in a magazine rack, flat elsewhere).</summary>
-            public Quaternion Rotation;
-            public byte Shape;
+            public Quaternion Rotation { get; init; }
+            public byte Shape { get; init; }
             /// <summary>The piece it lies with (index in <see cref="LevelLayout.Props"/>) and its spot there (−1: not a spot).</summary>
-            public int Prop, Spot;
+            public int Prop { get; init; }
+            public int Spot { get; init; }
         }
 
         /// <summary>The top of a toilet cubicle's duct over the cistern, and its middle front to back (the model's +Z is the door: the duct is at the back).</summary>

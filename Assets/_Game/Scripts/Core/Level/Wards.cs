@@ -10,12 +10,12 @@ namespace Stealth.Level
         [Tooltip("Valuable rooms guarded by traps in the first house (the vault and the hostage's room always are).")]
         public int Rooms = 2;
         [Tooltip("More guarded rooms per house.")]
-        public float RoomsPerHouse = 0.5f;
-        public int MaxRooms = 6;
+        [SerializeField] internal float RoomsPerHouse = 0.5f;
+        [SerializeField] internal int MaxRooms = 6;
         [Tooltip("Chance of a laser across a guarded room's door (else a pressure plate just inside it).")]
-        [Range(0f, 1f)] public float LaserChance = 0.5f;
+        [Range(0f, 1f)] [SerializeField] internal float LaserChance = 0.5f;
         [Tooltip("Chance of a camera watching the loot (else a motion sensor in a corner).")]
-        [Range(0f, 1f)] public float CameraChance = 0.4f;
+        [Range(0f, 1f)] [SerializeField] internal float CameraChance = 0.4f;
     }
 
     /// <summary>

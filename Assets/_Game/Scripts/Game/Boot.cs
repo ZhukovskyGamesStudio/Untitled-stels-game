@@ -16,7 +16,7 @@ namespace Stealth.Game
     public class Boot : MonoBehaviour
     {
         [Tooltip("The boot screen (the scene's own canvas): shown until the game's content is in")]
-        public GameObject Screen;
+        [SerializeField] internal GameObject Screen;
 
         /// <summary>The game's content root, once loaded (null before, or if the content is missing).</summary>
         public static GameRoot Root { get; private set; }

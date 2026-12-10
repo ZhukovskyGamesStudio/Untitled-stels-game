@@ -24,8 +24,8 @@ namespace Stealth.Configs
         [Tooltip("Metres covered by one repeat of its texture")] public float WallTile;
         [Tooltip("From the floor up to LowerHeight: tiles, padding (null = none)")] public Material Lower;
         public float LowerTile;
-        public float LowerHeight;
-        [Tooltip("No panels and chair rail of the style (and no skirting under tiles): plain walls")] public bool Plain;
+        [SerializeField] internal float LowerHeight;
+        [Tooltip("No panels and chair rail of the style (and no skirting under tiles): plain walls")] [SerializeField] internal bool Plain;
         [Tooltip("A ceiling of its own (null = the style's); the style's beams or coffers are left out there")] public Material Ceiling;
         public float CeilingTile;
     }

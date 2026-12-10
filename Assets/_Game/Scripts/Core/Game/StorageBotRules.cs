@@ -20,15 +20,15 @@ namespace Stealth.Game
 
     public struct BotLeg
     {
-        public BotLegKind Kind;
+        public BotLegKind Kind { get; init; }
         /// <summary>Walk: where to; ClimbUp/ClimbDown: the grate's middle on the ceiling; HopOut: the floor beside the car; HopIn: the trunk.</summary>
-        public Vector3 To;
+        public Vector3 To { get; init; }
         /// <summary>Crawl: the duct's floor, cell by cell.</summary>
-        public List<Vector3> Route;
+        public List<Vector3> Route { get; init; }
         /// <summary>ClimbDown: only if the room under the grate is safe (else it waits up there).</summary>
-        public bool CheckSafe;
+        public bool CheckSafe { get; init; }
         /// <summary>The grate's room (ClimbDown), the floor of a walk.</summary>
-        public int Room;
+        public int Room { get; init; }
     }
 
     /// <summary>
@@ -405,13 +405,13 @@ namespace Stealth.Game
     public class MuleSettings
     {
         [Tooltip("Sat waiting, he turns his head to the nearest player within this, metres.")]
-        public float LookRange = 8f;
+        [SerializeField] internal float LookRange = 8f;
         [Tooltip("The furthest his neck and head turn to the side, degrees (a player further round is followed only this far).")]
-        public float NeckYaw = 60f;
+        [SerializeField] internal float NeckYaw = 60f;
         [Tooltip("A player further round than this (behind him), degrees: he does not turn his head at all — the neck never twists to the back.")]
-        public float NeckGiveUp = 115f;
+        [SerializeField] internal float NeckGiveUp = 115f;
         [Tooltip("The furthest he looks up or down at a player, degrees.")]
-        public float NeckPitch = 25f;
+        [SerializeField] internal float NeckPitch = 25f;
         [Tooltip("How fast the head turns to its aim, degrees a second.")]
         public float NeckSpeed = 150f;
     }

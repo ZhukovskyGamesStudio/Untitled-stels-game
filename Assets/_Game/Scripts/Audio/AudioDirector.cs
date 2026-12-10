@@ -19,13 +19,13 @@ namespace Stealth.Audio
     {
         public static AudioDirector Instance { get; private set; }
 
-        public SoundBank Bank;
-        public AudioSource MusicA, MusicB;
-        public AudioSource AmbienceInside, AmbienceOutside;
-        public AudioSource AlarmSource;
-        public AudioSource Flat;
+        [SerializeField] internal SoundBank Bank;
+        [SerializeField] internal AudioSource MusicA, MusicB;
+        [SerializeField] internal AudioSource AmbienceInside, AmbienceOutside;
+        [SerializeField] internal AudioSource AlarmSource;
+        [SerializeField] internal AudioSource Flat;
         [Tooltip("Pooled 3D voices for one-shots in the world.")]
-        public AudioSource[] Voices;
+        [SerializeField] internal AudioSource[] Voices;
 
         /// <summary>One-shots played so far (autopilot checks).</summary>
         public int Played { get; private set; }

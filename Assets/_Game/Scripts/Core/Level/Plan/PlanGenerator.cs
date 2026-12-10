@@ -40,9 +40,9 @@ namespace Stealth.Level
             /// How the house is laid out, by name: a scheme of blocks ("streets", "hub", "racetrack", "court", "grid", "sheds",
             /// "axis"), "linked" pavilions, "garage", "apartments", or "wings" with a spine each (the rooms test).
             /// </summary>
-            public string Scheme;
+            internal string Scheme;
             /// <summary>Rooms no doorway, open passage or staircase leads to (0 for a good plan).</summary>
-            public int Unreached;
+            internal int Unreached;
         }
 
         /// <summary>A house of about <paramref name="area"/> m² of rooms per floor (its program drawn here: no storage room).</summary>

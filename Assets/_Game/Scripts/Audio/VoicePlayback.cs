@@ -17,14 +17,14 @@ namespace Stealth.Audio
     public class VoicePlayback : MonoBehaviour
     {
         [Tooltip("Plays the flat clip the voice is multiplied into (3D, flat rolloff: the gain is ours).")]
-        public AudioSource Source;
+        [SerializeField] internal AudioSource Source;
         [Tooltip("Dulls the voice behind walls.")]
-        public AudioLowPassFilter LowPass;
+        [SerializeField] internal AudioLowPassFilter LowPass;
         [Tooltip("Slap-back echo in tunnels.")]
-        public AudioEchoFilter Echo;
+        [SerializeField] internal AudioEchoFilter Echo;
         [Tooltip("The ring of the speaker's room.")]
-        public AudioReverbFilter Reverb;
-        public PlayerController Owner;
+        [SerializeField] internal AudioReverbFilter Reverb;
+        [SerializeField] internal PlayerController Owner;
 
         VoiceJitter m_Jitter;
         readonly VoiceCushion m_Cushion = new();

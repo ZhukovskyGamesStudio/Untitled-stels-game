@@ -11,106 +11,107 @@ namespace Stealth.Audio
     {
         [Header("Player")]
         [Tooltip("A player's steps by what they land on (StepSurfaces): four of each.")]
-        public AudioClip[] StepConcrete, StepTile, StepWood, StepSoft, StepCarpet, StepMetal, StepWet;
-        public AudioClip Jump, Land, Hurt, Downed, Revive;
+        [SerializeField] internal AudioClip[] StepConcrete, StepTile, StepWood, StepSoft, StepCarpet, StepMetal, StepWet;
+        [SerializeField] internal AudioClip Jump, Land, Hurt, Downed, Revive;
 
         [Header("Items")]
         public AudioClip Pickup, Drop, Sell, Stash;
 
         [Header("Interface")]
-        public AudioClip Click, Hover, BackpackOpen, Banner, RunFailed, LevelDone;
+        public AudioClip Click, Hover, Banner;
+        [SerializeField] internal AudioClip BackpackOpen, RunFailed, LevelDone;
         [Tooltip("A building of the camp grew: heard on coming back to the camp with something new on the board.")]
-        public AudioClip CampLevel;
+        [SerializeField] internal AudioClip CampLevel;
         [Tooltip("A teammate's ping / a robot marked for the team.")]
         public AudioClip Ping, Mark;
 
         [Header("Robots")]
-        public AudioClip Suspicious, Alert, Lost, Hacked, Radio, TurretShot, RobotStep, RobotMotor, DroneRotor;
+        [SerializeField] internal AudioClip Suspicious, Alert, Lost, Hacked, Radio, TurretShot, RobotStep, RobotMotor, DroneRotor;
         [Tooltip("Seismic robot stomping the floor (its wave runs out).")]
-        public AudioClip SeismicThump;
+        [SerializeField] internal AudioClip SeismicThump;
         [Tooltip("A camera that is noticing someone beeps, faster and faster.")]
-        public AudioClip CameraBeep;
+        [SerializeField] internal AudioClip CameraBeep;
         [Tooltip("Older single steps of a paw and a spider's foot (no longer played: the walking robots step with the takes below).")]
-        public AudioClip StepLight, SpiderStep;
+        [SerializeField] internal AudioClip StepLight, SpiderStep;
         [Tooltip("The walking robots' steps by their size, weight and threat (AudioRules.StepOf, Tools/Audio/recorded.py *_step): four takes of each; the rest step with RobotStep.")]
-        public AudioClip[] GuardSteps = new AudioClip[0], HeavySteps = new AudioClip[0], StompSteps = new AudioClip[0], LightSteps = new AudioClip[0], SpiderSteps = new AudioClip[0];
+        [SerializeField] internal AudioClip[] GuardSteps = new AudioClip[0], HeavySteps = new AudioClip[0], StompSteps = new AudioClip[0], LightSteps = new AudioClip[0], SpiderSteps = new AudioClip[0];
         [Tooltip("Motor loops of the other robots: joints of legged ones, tracks, the sweeper's brush, a turbine.")]
-        public AudioClip MotorServo, MotorTracks, MotorBrush, MotorTurbine;
+        [SerializeField] internal AudioClip MotorServo, MotorTracks, MotorBrush, MotorTurbine;
         [Tooltip("A guard's loops (GuardSounds): resting on its dock, walking its rounds, chasing.")]
-        public AudioClip GuardCharge, GuardPatrol, GuardChase;
+        [SerializeField] internal AudioClip GuardCharge, GuardPatrol, GuardChase;
         [Tooltip("The new robots' one-shots: goo squirted on the floor, smoke/gas let out, the banshee's shriek, a net launched, the salesman's pitch, a door drilled open, a lock set / a grille screwed back, an armed guard's shot, the relay speaker's lure call.")]
-        public AudioClip GooSplat, GasHiss, Shriek, NetThrow, SalesPitch, DoorBreak, LockClack, GunShot, LureCall;
+        [SerializeField] internal AudioClip GooSplat, GasHiss, Shriek, NetThrow, SalesPitch, DoorBreak, LockClack, GunShot, LureCall;
 
         [Header("Items and places")]
         [Tooltip("The lure speaker's music (loop).")]
-        public AudioClip SpeakerMusic;
-        public AudioClip FuelGulp, Heal, Craft, StunBlast, CrateSearch, Unlock, GateOpen;
+        [SerializeField] internal AudioClip SpeakerMusic;
+        [SerializeField] internal AudioClip FuelGulp, Heal, Craft, StunBlast, CrateSearch, Unlock, GateOpen;
 
         [Header("Car")]
         [Tooltip("Engine loop at idle: pitched up with the revs.")]
-        public AudioClip CarEngine;
-        public AudioClip CarStart, CarStop, CarHorn, CarBump;
+        [SerializeField] internal AudioClip CarEngine;
+        [SerializeField] internal AudioClip CarStart, CarStop, CarHorn, CarBump;
 
         [Header("Robot voice (Tools/Audio/generate_voices.py)")]
         [Tooltip("«Обнаружен нарушитель» — a robot has noticed someone; the chase starts after its warning time.")]
-        public AudioClip VoiceSpotted;
+        [SerializeField] internal AudioClip VoiceSpotted;
         [Tooltip("«Веду преследование» — the chase begins.")]
-        public AudioClip VoiceChase;
+        [SerializeField] internal AudioClip VoiceChase;
         [Tooltip("«Нарушитель потерян» — lost the target, goes to check the last known spot.")]
-        public AudioClip VoiceLost;
+        [SerializeField] internal AudioClip VoiceLost;
         [Tooltip("«Нарушитель устранён» — it knocked its target down and goes back to work.")]
-        public AudioClip VoiceEliminated;
+        [SerializeField] internal AudioClip VoiceEliminated;
 
         [Header("People")]
         [Tooltip("A player breathing hard in the laughing gas (before the laughing starts).")]
-        public AudioClip GasBreath;
+        [SerializeField] internal AudioClip GasBreath;
         [Tooltip("A player coughing in the gas, ever harder: a couple of coughs, three hard ones, a fit.")]
-        public AudioClip[] GasCough = new AudioClip[0];
+        [SerializeField] internal AudioClip[] GasCough = new AudioClip[0];
         [Tooltip("The hostage calling to a player who sees it (Tools/Audio/generate_voices.py).")]
-        public AudioClip[] HostageVoice = new AudioClip[0];
+        [SerializeField] internal AudioClip[] HostageVoice = new AudioClip[0];
         [Tooltip("The camp chief's lines, a clip per line and language, named chief_<line>_<ru|en> (CampChiefRules.ClipName; Tools/Audio/generate_voices.py).")]
-        public AudioClip[] ChiefVoice = new AudioClip[0];
+        [SerializeField] internal AudioClip[] ChiefVoice = new AudioClip[0];
 
         [Header("Environment")]
-        public AudioClip LaserHum, DoorSlide, Alarm, OfficeHum, GasWind;
+        [SerializeField] internal AudioClip LaserHum, DoorSlide, Alarm, OfficeHum, GasWind;
         [Tooltip("A hinged door: the handle's click and a short creak as it opens; the latch's thud as it shuts.")]
-        public AudioClip DoorOpen, DoorShut;
+        [SerializeField] internal AudioClip DoorOpen, DoorShut;
         [Tooltip("A steel door: the bolt and the sheet; the heavy thud.")]
-        public AudioClip DoorHeavyOpen, DoorHeavyShut;
+        [SerializeField] internal AudioClip DoorHeavyOpen, DoorHeavyShut;
         [Tooltip("Furniture that opens: a wooden drawer and cupboard, a steel one.")]
-        public AudioClip DrawerOpen, DrawerClose, SteelDrawerOpen, SteelDrawerClose, CupboardOpen, CupboardClose, SteelCupboardOpen, SteelCupboardClose;
+        [SerializeField] internal AudioClip DrawerOpen, DrawerClose, SteelDrawerOpen, SteelDrawerClose, CupboardOpen, CupboardClose, SteelCupboardOpen, SteelCupboardClose;
         [Tooltip("A light switch; the shaft's iron lid; a vent's grille coming off.")]
-        public AudioClip SwitchOn, SwitchOff, HatchOpen, GrilleOff;
+        [SerializeField] internal AudioClip SwitchOn, SwitchOff, HatchOpen, GrilleOff;
         [Tooltip("Ticks while a player works at something with E held: hacking (a robot, a terminal), picking a lock, unscrewing a grille.")]
-        public AudioClip[] WorkHack = new AudioClip[0], WorkPick = new AudioClip[0], WorkScrew = new AudioClip[0];
+        [SerializeField] internal AudioClip[] WorkHack = new AudioClip[0], WorkPick = new AudioClip[0], WorkScrew = new AudioClip[0];
         [Tooltip("The robots' electronic lock: working at it (a relay, a probe on its board) and its bolt drawn once it is hacked.")]
-        public AudioClip[] WorkUnit = new AudioClip[0];
-        public AudioClip UnlockUnit;
+        [SerializeField] internal AudioClip[] WorkUnit = new AudioClip[0];
+        [SerializeField] internal AudioClip UnlockUnit;
         [Tooltip("On a ladder: a boot set on a steel rung; a hand closing on one (each as the climber's own foot or hand gets there)")]
-        public AudioClip[] LadderFoot = new AudioClip[0], LadderHand = new AudioClip[0];
+        [SerializeField] internal AudioClip[] LadderFoot = new AudioClip[0], LadderHand = new AudioClip[0];
         [Tooltip("The storage door's terminal lets go; a robot taken over from the hacking terminal; one vault console solved; the vault's bolts drawn after the last one")]
-        public AudioClip TerminalGranted, TerminalHackDone, ConsoleSolved, VaultUnlocked;
+        [SerializeField] internal AudioClip TerminalGranted, TerminalHackDone, ConsoleSolved, VaultUnlocked;
         [Tooltip("A safe's dial going over a mark; a wrong try's clank; a number found; a key of a terminal or a lock panel.")]
-        public AudioClip SafeTick, Clank, Latch, TerminalKey;
+        [SerializeField] internal AudioClip SafeTick, Clank, Latch, TerminalKey;
         [Tooltip("A bandage wound on; coffee drunk.")]
-        public AudioClip Bandage, Drink;
+        [SerializeField] internal AudioClip Bandage, Drink;
         [Tooltip("The car's shredder biting into a thing (one per thing, CarShredder).")]
-        public AudioClip Grind;
+        [SerializeField] internal AudioClip Grind;
         [Tooltip("A restroom's hand dryer running (4 s, loud: robots come to check).")]
-        public AudioClip HandDryer;
+        [SerializeField] internal AudioClip HandDryer;
 
         [Header("Linus")]
         [Tooltip("Linus's paws on the floor; the backpack's canvas and charms as he runs; a duct's steel under him (Tools/Audio/recorded.py mule_*).")]
-        public AudioClip[] MuleStep = new AudioClip[0], MulePack = new AudioClip[0], MuleDuct = new AudioClip[0];
+        [SerializeField] internal AudioClip[] MuleStep = new AudioClip[0], MulePack = new AudioClip[0], MuleDuct = new AudioClip[0];
         [Tooltip("His chatter answering a call (the raccoon's own: CC-BY, see CREDITS.md).")]
-        public AudioClip[] MuleChatter = new AudioClip[0];
+        [SerializeField] internal AudioClip[] MuleChatter = new AudioClip[0];
         [Tooltip("Petted; asleep in the trunk; a sniff sat waiting; a squeak at an alarm; the leap into a grate, the drop out of one; the hop into or out of the car's bed.")]
-        public AudioClip MuleHappy, MuleSnore, MuleSniff, MuleSqueak, MuleLeap, MuleDrop, MuleHop;
+        [SerializeField] internal AudioClip MuleHappy, MuleSnore, MuleSniff, MuleSqueak, MuleLeap, MuleDrop, MuleHop;
 
         [Header("Music")]
-        public AudioClip MenuMusic, ExploreMusic, ChaseMusic;
+        [SerializeField] internal AudioClip MenuMusic, ExploreMusic, ChaseMusic;
         [Tooltip("The car radio's cassettes, one song each (Tools/Audio/generate_cassettes.py; index = the cassette's colour byte).")]
-        public AudioClip[] Cassettes = new AudioClip[0];
+        [SerializeField] internal AudioClip[] Cassettes = new AudioClip[0];
 
         /// <summary>The steps on a surface.</summary>
         public AudioClip[] Steps(StepSurface surface) => surface switch

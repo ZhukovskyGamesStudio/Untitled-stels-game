@@ -22,13 +22,13 @@ namespace Stealth.Items
         public static readonly List<Storage> All = new();
 
         [Tooltip("Every door is a compartment of its own (staff lockers): all hinged on the right, handle on the left, no pairs opening from the middle — but a bank of just two opens from the middle like a cupboard (each door stands at its own outer side, neither before the other's compartment)")]
-        public bool Individual;
+        [SerializeField] internal bool Individual;
 
         [Tooltip("The parts open at the back of the piece (the model's −Z): the reception desk's drawers face the receptionist, not the visitor")]
-        public bool OpensBack;
+        [SerializeField] internal bool OpensBack;
 
         [Tooltip("No loot is hidden behind its parts by the house (a toilet cubicle's door, a safe's door: the safe fills itself when cracked)")]
-        public bool NoLoot;
+        [SerializeField] internal bool NoLoot;
 
         /// <summary>Where the parts open to (world, flat): the piece's front, or its back (<see cref="OpensBack"/>).</summary>
         public Vector3 Front => OpensBack ? -transform.forward : transform.forward;
@@ -70,18 +70,18 @@ namespace Stealth.Items
 
         sealed class Part
         {
-            public Transform T;
-            public Vector3 ClosedPos;
-            public Quaternion ClosedRot;
-            public PartMotion Motion;
-            public int Side = -1;       // doors: the hinge named in the model (0 left, 1 right seen from the front), -1: by the rule of pairs
-            public Vector3 Hinge;       // doors: the vertical axis at the front edge; flaps: a point of the bottom front edge (world)
-            public bool RightHinge;     // doors: the right leaf of a pair, hinged on its right edge, swings the other way
-            public OpenTween Tween;     // 0 closed .. 1 open (shown)
+            public Transform T { get; init; }
+            internal Vector3 ClosedPos;
+            internal Quaternion ClosedRot;
+            public PartMotion Motion { get; init; }
+            public int Side { get; init; } = -1; // doors: the hinge named in the model (0 left, 1 right seen from the front), -1: by the rule of pairs
+            internal Vector3 Hinge;       // doors: the vertical axis at the front edge; flaps: a point of the bottom front edge (world)
+            internal bool RightHinge;     // doors: the right leaf of a pair, hinged on its right edge, swings the other way
+            internal OpenTween Tween;     // 0 closed .. 1 open (shown)
             public OpenTween Ajar;      // drawers: 0 shut .. 1 left ajar (searched, empty: OpenKeys.Ajar)
-            public bool Posed;          // shown at least once (the first step snaps)
+            internal bool Posed;          // shown at least once (the first step snaps)
             public Bounds Closed;       // world bounds when closed
-            public Collider[] Colliders;
+            public Collider[] Colliders { get; init; }
         }
 
         void OnEnable() => All.Add(this);

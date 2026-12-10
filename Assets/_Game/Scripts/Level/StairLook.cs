@@ -16,11 +16,11 @@ namespace Stealth.Level
     public class StairLook : MonoBehaviour
     {
         [Tooltip("Renderers of the collider boxes: hidden while a built look is shown.")]
-        public Renderer[] Blocks;
+        [SerializeField] internal Renderer[] Blocks;
         [Tooltip("One per StairStyle, in its order (inactive in the prefab).")]
-        public GameObject[] Variants;
+        [SerializeField] internal GameObject[] Variants;
         [Tooltip("A bay of a gallery railing (its own material slots), not a staircase.")]
-        public bool Railing;
+        [SerializeField] internal bool Railing;
 
         static readonly int BaseMapSt = Shader.PropertyToID("_BaseMap_ST");
         static MaterialPropertyBlock s_Block;

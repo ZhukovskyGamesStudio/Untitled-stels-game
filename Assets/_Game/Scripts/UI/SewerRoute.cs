@@ -13,7 +13,7 @@ namespace Stealth.UI
     public class SewerRoute : MonoBehaviour
     {
         [Tooltip("Panels come up fully when the view is within this angle of them.")]
-        public float LookAngle = 28f;
+        [SerializeField] internal float LookAngle = 28f;
 
         SewerLocation m_Sewer;
 

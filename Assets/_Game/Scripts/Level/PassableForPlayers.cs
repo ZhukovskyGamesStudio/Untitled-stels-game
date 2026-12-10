@@ -13,7 +13,7 @@ namespace Stealth.Level
     /// </summary>
     public class PassableForPlayers : MonoBehaviour
     {
-        public Collider[] Parts;
+        [SerializeField] internal Collider[] Parts;
 
         static readonly List<PassableForPlayers> s_All = new();
         static readonly List<Collider> s_Bodies = new();

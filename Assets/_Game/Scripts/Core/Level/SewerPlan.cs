@@ -6,14 +6,14 @@ namespace Stealth.Level
     /// <summary>One straight piece of the sewer tunnel (a 6 m segment of one of the kit's variants) and what stands in it.</summary>
     public struct SewerSegment
     {
-        public int Variant;
+        public int Variant { get; init; }
         /// <summary>Where it starts along the tunnel (+X), metres.</summary>
-        public float X;
+        public float X { get; init; }
         /// <summary>A lamp on the wall (+1 the left wall, −1 the right, 0 none) and whether it is broken (flickers).</summary>
         public int LampSide;
         public bool LampBroken;
         /// <summary>Lit on both walls (the run's start: <see cref="SewerPlan.StartLights"/>).</summary>
-        public bool LampBoth;
+        public bool LampBoth { get; private set; }
         /// <summary>The kit's segment with the alcove (its shaft up to the house the team came in through, the lid shut) instead of a variant.</summary>
         public bool Alcove;
         /// <summary>Junk on the walkways: barrels and crates (x along, side ±1).</summary>
@@ -25,13 +25,13 @@ namespace Stealth.Level
     /// <summary>A piece of the way from the sewer to the shaft under the house's exit hatch (sewer-local, on the walkway's level).</summary>
     public struct PassagePiece
     {
-        public PassageKind Kind;
+        public PassageKind Kind { get; init; }
         /// <summary>Straight and End: where the piece starts (its open end); Corner: its middle.</summary>
-        public Vector3 Position;
+        public Vector3 Position { get; init; }
         /// <summary>The turn about the vertical (degrees) that takes the piece's own +X (and, for a corner, its +Z opening) where it goes.</summary>
-        public float Yaw;
+        public float Yaw { get; init; }
         /// <summary>Straight: its length (the game lays it with the kit's 1 m pieces, the last stretched to fit).</summary>
-        public float Length;
+        public float Length { get; init; }
     }
 
     /// <summary>The way's pieces: a stretch of passage, a turn, the shaft's foot under the hatch.</summary>
@@ -52,7 +52,7 @@ namespace Stealth.Level
         /// The hall where the ways on leave (<see cref="SewerHall"/>: its shape, the mouths, the tunnels' mouths),
         /// hall-local from <see cref="HubX"/>; a branch tunnel (or a brick plug) at a mouth runs along the pose's +X.
         /// </summary>
-        public SewerHall Hall;
+        public SewerHall Hall { get; private set; }
         /// <summary>The hall's mouths, hall-local (+X leads into the tunnel or the plug).</summary>
         public Pose[] Mouths => Hall.Mouths;
         /// <summary>Which mouth each of the three tunnels (SewerBranches: left, middle, right) leaves the hall by; the others are bricked up.</summary>
@@ -83,25 +83,26 @@ namespace Stealth.Level
         /// <summary>The way from a doorway in the exit's stretch to the shaft under the house's exit hatch (empty: no house above, or no way).</summary>
         public readonly List<PassagePiece> Passage = new();
         /// <summary>The exit hatch over the passage's end (sewer-local x, z; the house's floor is <see cref="Basement.Depth"/> over the road).</summary>
-        public Vector2 ExitHatch;
+        public Vector2 ExitHatch { get; private set; }
 
         /// <summary>The house's exit hatch at <paramref name="hatch"/> (the basement's frame: x along the tunnel, z across) can be reached by a passage.</summary>
         public static bool PassageFits(Vector2 hatch) => Mathf.Abs(hatch.y) >= HatchMinZ;
         /// <summary>The gate between the car and the exit's stretch (x), or −1: no gate (the run's first sewer).</summary>
-        public float GateX = -1f;
+        public float GateX { get; private set; } = -1f;
         /// <summary>Where the car waits (x, on the road, facing +X) and the middle of the alcove beside it (the shaft up to the house the team came in through).</summary>
-        public float CarX, EntryLadderX = -1f;
+        public float CarX { get; private set; }
+        public float EntryLadderX { get; private set; } = -1f;
         /// <summary>The ladder from the house's exit (x; on the left walkway), −1 = none: the team starts at the car.</summary>
-        public float ExitLadderX = -1f;
-        public float HubX;
+        public float ExitLadderX { get; private set; } = -1f;
+        public float HubX { get; private set; }
         /// <summary>The lamps' colour this time.</summary>
-        public Color LampColor;
-        public float LampIntensity;
+        public Color LampColor { get; private set; }
+        public float LampIntensity { get; private set; }
         /// <summary>
         /// The run's first sewer, where the team spawns: well lit — lamps on both walls of every segment, none broken,
         /// <see cref="StartLampBoost"/> brighter, and the tunnel behind the car lit near it (SewerLocation).
         /// </summary>
-        public bool StartLights;
+        public bool StartLights { get; private set; }
         public const float StartLampBoost = 1.6f;
         /// <summary>
         /// The camp's hall is lived in: its lamps <see cref="CampLampBoost"/> brighter than a sewer's and reaching
@@ -114,24 +115,26 @@ namespace Stealth.Level
         /// The run's first sewer is the camp of survivors (Docs/Metaprogression.md): its hall is the camp's
         /// (<see cref="SewerHall.MakeCamp"/>) and this says what stands in it. Null under and between houses.
         /// </summary>
-        public CampPlan Camp;
+        public CampPlan Camp { get; private set; }
 
         /// <summary>The run's seed and this sewer's depth (its house's index; −1: the camp's) — what a stall's offers come from.</summary>
-        public int RunSeed, Depth;
+        public int RunSeed { get; private set; }
+        public int Depth { get; private set; }
         /// <summary>
         /// Whether a stall of the camp's barracks may stand here (sewers under houses, a free wall for it) and where
         /// (sewer-local: its back to the hall's wall, +Z into the hall; <see cref="SewerStallView"/>); whether it does and
         /// of which kind follows the camp (<see cref="Stealth.Game.MetaRules.StallHere"/> with <see cref="StallRoll"/> and <see cref="StallPick"/>).
         /// </summary>
-        public bool HasStall;
-        public Pose Stall;
-        public float StallRoll, StallPick;
+        public bool HasStall { get; private set; }
+        public Pose Stall { get; private set; }
+        public float StallRoll { get; private set; }
+        public float StallPick { get; private set; }
         /// <summary>
         /// Where the reactor's courier waits (sewers under houses; sewer-local, its face +Z into the hall), when it does
         /// (<see cref="Stealth.Game.MetaRules.CourierHere"/>): by another plain wall of the hall than the stall's.
         /// </summary>
-        public bool HasCourier;
-        public Pose Courier;
+        public bool HasCourier { get; private set; }
+        public Pose Courier { get; private set; }
         /// <summary>How far from its wall the courier stands.</summary>
         public const float CourierOff = 0.9f;
 

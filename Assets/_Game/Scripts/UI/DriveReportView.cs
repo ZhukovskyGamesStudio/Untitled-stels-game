@@ -12,19 +12,19 @@ namespace Stealth.UI
     /// </summary>
     public class DriveReportView : MonoBehaviour
     {
-        public GameObject Panel;
-        public Text Header;
-        public StatsRowView[] Rows = new StatsRowView[0];
+        [SerializeField] internal GameObject Panel;
+        [SerializeField] internal Text Header;
+        [SerializeField] internal StatsRowView[] Rows = new StatsRowView[0];
         [Tooltip("The windscreen's middle in the car body's space, metres (Tools/Blender/car.py, glass(): Unity z = −Blender y)")]
-        public Vector3 Windscreen = new(0f, 1.515f, 0.52f);
+        [SerializeField] internal Vector3 Windscreen = new(0f, 1.515f, 0.52f);
         [Tooltip("How far the windscreen leans back from upright, degrees (car.py: atan(0.44 / 0.55) from the horizontal)")]
-        public float Lean = 38.66f;
+        [SerializeField] internal float Lean = 38.66f;
         [Tooltip("How far the sheet leans back from upright, degrees: half the glass's lean (the glass's own read as lying flat)")]
-        public float Tilt = 19.33f;
+        [SerializeField] internal float Tilt = 19.33f;
         [Tooltip("How far out from the glass the sheet's lower edge is, metres (the sheet leans less: its top stands further off)")]
-        public float Gap = 0.05f;
+        [SerializeField] internal float Gap = 0.05f;
         [Tooltip("The sheet's height, metres (the windscreen is 0.74 m tall along its slope)")]
-        public float Height = 0.68f;
+        [SerializeField] internal float Height = 0.68f;
 
         /// <summary>Half the glass's thickness (car.py: 0.014 m): the gap is counted from its outer face.</summary>
         const float GlassHalf = 0.007f;

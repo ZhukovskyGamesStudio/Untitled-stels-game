@@ -39,24 +39,24 @@ namespace Stealth.Enemies
         public static readonly List<RobotController> Robots = new();
 
         [Tooltip("How this kind senses, moves and is animated (Robot<Kind>Config next to the prefab).")]
-        public RobotProfile Profile;
+        [SerializeField] internal RobotProfile Profile;
 
         public override DetectorProfile ProfileBase => Profile;
         public RobotSenses Senses => Profile.Senses;
         public RobotTraits Traits => Profile.Traits;
 
         [Header("Parts")]
-        public Transform Eye;
+        [SerializeField] internal Transform Eye;
         [Tooltip("Expanding ring shown on every peer when the robot radios for backup.")]
-        public RadioRipple RadioRipplePrefab;
+        [SerializeField] internal RadioRipple RadioRipplePrefab;
         [Tooltip("Ring running along the floor when a seismic robot stomps.")]
-        public RadioRipple StompRipplePrefab;
+        [SerializeField] internal RadioRipple StompRipplePrefab;
         [Tooltip("Spinning floor lidar (robots with Senses.LidarRange > 0).")]
-        public RobotLidar Lidar;
+        [SerializeField] internal RobotLidar Lidar;
         [Tooltip("Where carried loot shows (workers): a mesh slot on the robot; looks from ItemVisuals.")]
-        public MeshFilter CargoMesh;
-        public MeshRenderer CargoRenderer;
-        public ItemVisuals CargoVisuals;
+        [SerializeField] internal MeshFilter CargoMesh;
+        [SerializeField] internal MeshRenderer CargoRenderer;
+        [SerializeField] internal ItemVisuals CargoVisuals;
 
         /// <summary>What it is doing (the replicated mode's low bits; the top bit: resting on its dock).</summary>
         public RobotState State => (RobotState)(Mode & 0x3F);
@@ -696,13 +696,13 @@ namespace Stealth.Enemies
         public bool Robbed => Errands.WasRobbed;
 
         [Tooltip("The patch this robot leaves (goo, smoke or gas): shown on every peer where it is announced.")]
-        public HazardView PatchPrefab;
+        [SerializeField] internal HazardView PatchPrefab;
 
         [Tooltip("The line of a shot (a robot with a gun): flashes from the muzzle to where it hit.")]
-        public LineRenderer Tracer;
+        [SerializeField] internal LineRenderer Tracer;
 
         [Tooltip("Where its shots come from.")]
-        public Transform Muzzle;
+        [SerializeField] internal Transform Muzzle;
 
         internal const byte PulsePatch = 7, PulseShriek = 8, PulseNet = 9, PulseGun = 10, PulseTalk = 11, PulseBreak = 12, PulseWork = 13, PulseRobbed = 14, PulseReady = 15;
 
@@ -737,7 +737,7 @@ namespace Stealth.Enemies
         public bool Attacking => Telegraph.AttackTarget != null || Time.time < Telegraph.AttackStandUntil;
 
         [Tooltip("A tripod's body (the listener): the robot walks by planting a foot and folding onto it (TripodWalk).")]
-        public TripodRig Tripod;
+        [SerializeField] internal TripodRig Tripod;
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

@@ -11,11 +11,11 @@ namespace Stealth.Level
     public class StyleParts : MonoBehaviour
     {
         [Tooltip("The style (asset name, e.g. S16_Derelict) that has its own model")]
-        public string Style;
+        [SerializeField] internal string Style;
         [Tooltip("In a house furnished with models of its own (the abandoned facility) the Default parts show: its furniture takes their place")]
-        public bool NotWhereFurnished;
-        public GameObject[] Own = new GameObject[0];
-        public GameObject[] Default = new GameObject[0];
+        [SerializeField] internal bool NotWhereFurnished;
+        [SerializeField] internal GameObject[] Own = new GameObject[0];
+        [SerializeField] internal GameObject[] Default = new GameObject[0];
 
         public static readonly List<StyleParts> All = new();
 

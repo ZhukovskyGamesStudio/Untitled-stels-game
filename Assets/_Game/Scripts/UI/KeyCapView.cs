@@ -8,10 +8,10 @@ namespace Stealth.UI
     public class KeyCapView : MonoBehaviour
     {
 
-        public Image Cap;
-        public Text Key;
-        public Image Mouse;
-        public Sprite Lmb, Rmb, Mmb, Wheel;
+        [SerializeField] internal Image Cap;
+        [SerializeField] internal Text Key;
+        [SerializeField] internal Image Mouse;
+        [SerializeField] internal Sprite Lmb, Rmb, Mmb, Wheel;
 
         KeyBinding m_Shown = new(int.MinValue);
         int m_Version = -1;

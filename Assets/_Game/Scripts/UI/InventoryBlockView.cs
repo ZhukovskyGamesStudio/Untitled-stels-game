@@ -6,9 +6,9 @@ namespace Stealth.UI
     /// <summary>One inventory cell of an item: dark border + coloured core.</summary>
     public class InventoryBlockView : MonoBehaviour
     {
-        public RectTransform Rect;
-        public Image Border;
-        public Image Core;
+        [SerializeField] internal RectTransform Rect;
+        [SerializeField] internal Image Border;
+        [SerializeField] internal Image Core;
 
         public void Set(Vector2 topLeft, float cell, Color color, float alpha)
         {

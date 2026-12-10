@@ -8,11 +8,11 @@ namespace Stealth.Configs
     [Serializable]
     public class HouseAir
     {
-        [Tooltip("The fill in the shadows: its colour and strength")] public Color AmbientTint = Color.white;
+        [Tooltip("The fill in the shadows: its colour and strength")] [SerializeField] internal Color AmbientTint = Color.white;
         public float Ambient = 1f;
-        [Tooltip("The haze indoors: its colour, how much of it (0 = the style's own), how thick")] public Color Fog = Color.black;
-        [Range(0, 1)] public float FogColor;
-        public float FogDensity = 1f;
+        [Tooltip("The haze indoors: its colour, how much of it (0 = the style's own), how thick")] [SerializeField] internal Color Fog = Color.black;
+        [Range(0, 1)] [SerializeField] internal float FogColor;
+        [SerializeField] internal float FogDensity = 1f;
         [Tooltip("How bright the lamps look (the picture only)")] public float LightScale = 1f;
         [Tooltip("How bright the lamps' diffusers look")] public float LampGlow = 1f;
 

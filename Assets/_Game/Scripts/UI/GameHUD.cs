@@ -28,141 +28,141 @@ namespace Stealth.UI
         public const float HintAlpha = 0.88f;
 
         [Header("Root")]
-        public RectTransform Canvas;
-        public GameObject Content;
+        [SerializeField] internal RectTransform Canvas;
+        [SerializeField] internal GameObject Content;
         [Tooltip("Fades the whole HUD out while the drive scene plays (the drive speaks for itself).")]
-        public CanvasGroup ContentGroup;
+        [SerializeField] internal CanvasGroup ContentGroup;
 
         [Header("Overlays")]
-        public Image LowHpVignette;
-        public Image HitFlash;
-        public Image GasVignette;
+        [SerializeField] internal Image LowHpVignette;
+        [SerializeField] internal Image HitFlash;
+        [SerializeField] internal Image GasVignette;
         [Tooltip("The coffee's speed lines round the edges (Tools/Art/generate_speed_lines.py): shown while running caffeinated.")]
-        public Image SpeedLines;
-        public Image GasTint;
-        public Text LaughText;
+        [SerializeField] internal Image SpeedLines;
+        [SerializeField] internal Image GasTint;
+        [SerializeField] internal Text LaughText;
         [Tooltip("Seconds of laughing gas left before passing out.")]
-        public Text GasText;
-        public Image DownedTint;
+        [SerializeField] internal Text GasText;
+        [SerializeField] internal Image DownedTint;
         [Tooltip("Knocked out: whose eyes you look through (or that you are out).")]
-        public Text DownedText;
+        [SerializeField] internal Text DownedText;
         [Tooltip("Hiding in the hatch: the view goes dark.")]
-        public Image HatchTint;
+        [SerializeField] internal Image HatchTint;
         [Tooltip("In the exit hatch: who is still missing, or the countdown.")]
-        public Text HatchText;
+        [SerializeField] internal Text HatchText;
         [Tooltip("In the sewer, once the car is in a tunnel: the countdown to the next house.")]
-        public Text RouteCountdown;
+        [SerializeField] internal Text RouteCountdown;
         [Tooltip("Black over everything between the drive scene and the next house.")]
-        public Image LoadingFade;
-        public GameObject AlarmFrame;
-        public Image[] AlarmEdges;
-        public Text AlarmLabel;
+        [SerializeField] internal Image LoadingFade;
+        [SerializeField] internal GameObject AlarmFrame;
+        [SerializeField] internal Image[] AlarmEdges;
+        [SerializeField] internal Text AlarmLabel;
 
         [Header("Reticle")]
-        public RectTransform ArcLayer;
-        public ArcView ArcPrefab;
-        public ArcView HitArc;
-        public Image ReticleGlyph;
+        [SerializeField] internal RectTransform ArcLayer;
+        [SerializeField] internal ArcView ArcPrefab;
+        [SerializeField] internal ArcView HitArc;
+        [SerializeField] internal Image ReticleGlyph;
         [Tooltip("The hold progress around the reticle (a radial fill).")]
-        public Image ReticleRing;
+        [SerializeField] internal Image ReticleRing;
         [Tooltip("One sprite per ReticleIcon, in its order (Dot first).")]
-        public Sprite[] ReticleSprites;
+        [SerializeField] internal Sprite[] ReticleSprites;
         public BarView Stamina;
 
         [Header("Hints (bottom right)")]
-        public RectTransform HintStack;
-        public HintView HintPrefab;
+        [SerializeField] internal RectTransform HintStack;
+        [SerializeField] internal HintView HintPrefab;
 
         [Header("World markers")]
-        public RectTransform IconLayer;
+        [SerializeField] internal RectTransform IconLayer;
         [Tooltip("Suspicion bar + \"?\" / \"!\" over robots and devices.")]
-        public SuspicionMarkerView SuspicionPrefab;
-        public RectTransform MarkerLayer;
-        public TeamMarkerView TeamMarkerPrefab;
-        public RectTransform HatchMarker;
-        public Image HatchDiamond;
-        public Text HatchLabel;
+        [SerializeField] internal SuspicionMarkerView SuspicionPrefab;
+        [SerializeField] internal RectTransform MarkerLayer;
+        [SerializeField] internal TeamMarkerView TeamMarkerPrefab;
+        [SerializeField] internal RectTransform HatchMarker;
+        [SerializeField] internal Image HatchDiamond;
+        [SerializeField] internal Text HatchLabel;
 
         [Header("Status (bottom left)")]
         [Tooltip("How lit you are = how well eyes see you: a closed eye in the dark, wide open in full light.")]
-        public Image Eye;
-        public Sprite[] EyeSprites;
+        [SerializeField] internal Image Eye;
+        [SerializeField] internal Sprite[] EyeSprites;
         [Tooltip("How loud you are: a speaker with 0–3 waves.")]
-        public Image Speaker;
-        public Sprite[] SpeakerSprites;
-        public Image[] Hearts;
-        public Sprite HeartFull, HeartEmpty;
+        [SerializeField] internal Image Speaker;
+        [SerializeField] internal Sprite[] SpeakerSprites;
+        [SerializeField] internal Image[] Hearts;
+        [SerializeField] internal Sprite HeartFull, HeartEmpty;
         [Tooltip("The team's hack slots, bottom left: lit = a robot / device is switched off.")]
-        public Image[] HackSlots;
+        [SerializeField] internal Image[] HackSlots;
         [Tooltip("The card the hack slots lie on, beside the status card: shown only while there are slots to show (the keyboard in the hand), as wide as they are.")]
-        public RectTransform HackPanel;
+        [SerializeField] internal RectTransform HackPanel;
         /// <summary>The hack card's layout: from one slot to the next, and its padding left and right.</summary>
         public const float HackStep = 28f, HackPad = 8f;
         [Tooltip("Tired arms: this player has swung a hammer in this house (it cannot again; a teammate can).")]
-        public Image TiredArms;
+        [SerializeField] internal Image TiredArms;
         [Header("The house's clock")]
         [Tooltip("Its time card: from plain paper through the pink copy to a reddish sheet as extra robots come.")]
-        public Image ClockPanel;
+        [SerializeField] internal Image ClockPanel;
         [Tooltip("A small tab on the clock's card in the colour of the danger zone the player stands in (green, yellow, red).")]
-        public Image ZoneTab;
-        public Text ClockTime, ClockNext, ClockCount;
+        [SerializeField] internal Image ZoneTab;
+        [SerializeField] internal Text ClockTime, ClockNext, ClockCount;
         [Tooltip("The frame rate and the frame's time (Settings: show FPS), top middle")]
-        public Text FpsLabel;
+        [SerializeField] internal Text FpsLabel;
         [Tooltip("From the last extra robot to the next.")]
-        public BarView ClockBar;
+        [SerializeField] internal BarView ClockBar;
         [Tooltip("The clock bar's scale: ticks laid over it (HouseClockRules.Ticks), the unused ones hidden.")]
-        public RectTransform[] ClockTicks;
+        [SerializeField] internal RectTransform[] ClockTicks;
         [Header("The team comes up into the house")]
-        public CanvasGroup EntryBanner;
-        public Text EntryTitle, EntrySub;
+        [SerializeField] internal CanvasGroup EntryBanner;
+        [SerializeField] internal Text EntryTitle, EntrySub;
         [Header("The drive: the last house's titles")]
         [Tooltip("The last house's report on the drive: a world-space sheet outside the car, before its windscreen (prefab UI/DriveReport)")]
-        public DriveReportView DriveReportPrefab;
+        [SerializeField] internal DriveReportView DriveReportPrefab;
         [Tooltip("A free hack slot: the bolt.")]
-        public Sprite HackFree;
+        [SerializeField] internal Sprite HackFree;
         [Tooltip("A taken hack slot: the picture of what is switched off (indexed by RobotKind).")]
-        public Sprite[] HackKindIcons;
+        [SerializeField] internal Sprite[] HackKindIcons;
 
         [Header("Panels")]
         [Tooltip("The top-left column (the house's card, the clock, the tasks): slides in from the left while TAB is held (TabPanelRules).")]
-        public RectTransform TopLeftColumn;
-        public Text HouseLabel;
-        public Text QuotaLabel;
-        public BarView QuotaBar;
+        [SerializeField] internal RectTransform TopLeftColumn;
+        [SerializeField] internal Text HouseLabel;
+        [SerializeField] internal Text QuotaLabel;
+        [SerializeField] internal BarView QuotaBar;
         [Tooltip("A tick on the fuel bar (a template, off): one at what each way on costs.")]
-        public Image FuelTick;
-        public RectTransform GainRect;
-        public Text GainLabel;
+        [SerializeField] internal Image FuelTick;
+        [SerializeField] internal RectTransform GainRect;
+        [SerializeField] internal Text GainLabel;
         [Tooltip("The house's tasks on a sticky note under the house's card (hidden when there are none).")]
-        public GameObject ObjectiveNote;
+        [SerializeField] internal GameObject ObjectiveNote;
         [Tooltip("Where the task lines go (the note itself: it grows with them).")]
-        public RectTransform TaskRows;
-        public TaskRowView TaskRowPrefab;
+        [SerializeField] internal RectTransform TaskRows;
+        [SerializeField] internal TaskRowView TaskRowPrefab;
         [Tooltip("The camp chief's errand on a note of its own under the tasks (hidden when there is none).")]
-        public GameObject ErrandNote;
-        public TaskRowView ErrandRow;
+        [SerializeField] internal GameObject ErrandNote;
+        [SerializeField] internal TaskRowView ErrandRow;
         [Tooltip("The roster card top right (hidden while playing alone).")]
-        public RectTransform TeamList;
-        public TeamRowView TeamRowPrefab;
-        public CanvasGroup Banner;
-        public RectTransform BannerRect;
-        public Text BannerLabel;
-        public GameObject RunOver;
-        public Text RunOverTotal;
+        [SerializeField] internal RectTransform TeamList;
+        [SerializeField] internal TeamRowView TeamRowPrefab;
+        [SerializeField] internal CanvasGroup Banner;
+        [SerializeField] internal RectTransform BannerRect;
+        [SerializeField] internal Text BannerLabel;
+        [SerializeField] internal GameObject RunOver;
+        [SerializeField] internal Text RunOverTotal;
         [Tooltip("The button 'back to camp' on the run-over sheet (any player takes the team back to the camp for a new run; the cursor is free while the run is over).")]
-        public Button RunOverToCamp;
+        [SerializeField] internal Button RunOverToCamp;
 
         [Header("Map and callouts")]
         [Tooltip("The whole building's map on the screen, north-up — only for the test hook (a map terminal shows its floors on its monitors: TerminalScreens).")]
-        public MapView BigMap;
+        [SerializeField] internal MapView BigMap;
         [Tooltip("The tablet's screen (world-space canvas, laid on the screen of the tablet in the hand): its minimap of what the team has seen.")]
-        public RectTransform TabletScreen;
-        public MapView TabletMap;
+        [SerializeField] internal RectTransform TabletScreen;
+        [SerializeField] internal MapView TabletMap;
         /// <summary>The tablet screen canvas's width in its units (its height follows the screen's shape).</summary>
         public const float TabletScreenWidth = 380f;
         [Tooltip("Pings and marked robots on screen, through walls.")]
-        public RectTransform CalloutLayer;
-        public CalloutMarkerView CalloutPrefab;
+        [SerializeField] internal RectTransform CalloutLayer;
+        [SerializeField] internal CalloutMarkerView CalloutPrefab;
 
         readonly HitFeedback m_Hit = new();
         GameManager m_Subscribed;

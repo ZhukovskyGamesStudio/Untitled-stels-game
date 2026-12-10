@@ -9,12 +9,12 @@ namespace Stealth.UI
     /// </summary>
     public class CampPickCardView : MonoBehaviour
     {
-        public Button Button;
-        public Image Icon;
+        [SerializeField] internal Button Button;
+        [SerializeField] internal Image Icon;
         [Tooltip("The big «?» of a thing the building has not opened yet.")]
-        public Text Unknown;
-        public Text Name;
+        [SerializeField] internal Text Unknown;
+        [SerializeField] internal Text Name;
         [Tooltip("The tick on this player's pick.")]
-        public Image Picked;
+        [SerializeField] internal Image Picked;
     }
 }

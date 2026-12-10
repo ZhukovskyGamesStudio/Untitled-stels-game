@@ -10,24 +10,24 @@ namespace Stealth.UI
     /// </summary>
     public class CarUpgradeCardView : MonoBehaviour
     {
-        public Image Icon;
-        public Text Name;
+        [SerializeField] internal Image Icon;
+        [SerializeField] internal Text Name;
         [Tooltip("The level boxes (3; a unique upgrade uses the first) and the ticks in them.")]
-        public Image[] Boxes;
-        public Image[] Ticks;
-        public Text What;
+        [SerializeField] internal Image[] Boxes;
+        [SerializeField] internal Image[] Ticks;
+        [SerializeField] internal Text What;
         [Tooltip("What it gives now, as short as it goes, top right of the card: a caption and a value (fuel saved 10%, shelves 1…).")]
-        public Text StatusLabel;
-        public Text Status;
+        [SerializeField] internal Text StatusLabel;
+        [SerializeField] internal Text Status;
         [Tooltip("The next level's recipe: a caption, the things' pictures, and a tick or a cross on each.")]
-        public GameObject Recipe;
-        public Image[] Things;
-        public Image[] Marks;
-        public Button Raise;
-        public Text RaiseLabel;
+        [SerializeField] internal GameObject Recipe;
+        [SerializeField] internal Image[] Things;
+        [SerializeField] internal Image[] Marks;
+        [SerializeField] internal Button Raise;
+        [SerializeField] internal Text RaiseLabel;
         [Tooltip("Stamped over the card at its top level.")]
-        public GameObject Done;
+        [SerializeField] internal GameObject Done;
         [Tooltip("Shown on an upgrade not made yet (instead of the recipe and the button).")]
-        public GameObject Planned;
+        [SerializeField] internal GameObject Planned;
     }
 }

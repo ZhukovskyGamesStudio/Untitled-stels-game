@@ -12,9 +12,9 @@ namespace Stealth.Level
     /// </summary>
     public struct MapRect
     {
-        public MapPart Part;
-        public Rect Area;
-        public float Angle;
+        public MapPart Part { get; private set; }
+        public Rect Area { get; private set; }
+        public float Angle { get; private set; }
 
         public MapRect(MapPart part, Rect area, float angle = 0f)
         {

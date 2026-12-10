@@ -27,38 +27,38 @@ namespace Stealth.Player
         [Tooltip("The head bone: tilted by the look pitch after the animation")]
         public Transform HeadBone;
         [Tooltip("How much of the look pitch the head follows")]
-        [Range(0, 1)] public float HeadFollow = 0.7f;
+        [Range(0, 1)] [SerializeField] internal float HeadFollow = 0.7f;
         [Tooltip("The hips (the skeleton's root bone): moved up or down after the animation so the lower foot stands on the floor")]
-        public Transform Hips;
-        public Transform FootL, FootR;
+        [SerializeField] internal Transform Hips;
+        [SerializeField] internal Transform FootL, FootR;
         [Tooltip("The toes' bones (their origin is the ball of the foot): a foot standing on its ball is planted by it, not by its raised ankle")]
-        public Transform ToeL, ToeR;
+        [SerializeField] internal Transform ToeL, ToeR;
         [Tooltip("How high the ankle (the foot bone's origin) is over the sole when standing, metres in the rig's space (the builder measures it in the Idle take)")]
-        public float AnkleHeight = 0.08f;
+        [SerializeField] internal float AnkleHeight = 0.08f;
         [Tooltip("How high the ball of the foot (the toe bone's origin) is over the sole when standing, metres in the rig's space (the builder measures it in the Idle take)")]
-        public float BallHeight = 0.02f;
+        [SerializeField] internal float BallHeight = 0.02f;
         [Tooltip("The right hand and its finger bone: the held thing lies in the palm between them")]
-        public Transform HandR, FingersR;
+        [SerializeField] internal Transform HandR, FingersR;
         [Tooltip("The chest's bone: the hand carries a thing before it, wherever the take puts it (standing, crouched, bowed)")]
-        public Transform Chest;
+        [SerializeField] internal Transform Chest;
         [Tooltip("Where the chest's bone is when standing, in the body's space (metres for the model's own size; the builder measures it in the Idle take)")]
-        public Vector3 ChestStanding = new(0f, 1.25f, 0f);
+        [SerializeField] internal Vector3 ChestStanding = new(0f, 1.25f, 0f);
 
         [Tooltip("The skin with the head on it: its owner, looking out of the head, sees a shadow of it only")]
-        public SkinnedMeshRenderer Skin;
+        [SerializeField] internal SkinnedMeshRenderer Skin;
         [Tooltip("The head's skin is a part of its own (the arms are another) — nothing stands in for it in the own view")]
-        public bool HeadAlone;
+        [SerializeField] internal bool HeadAlone;
         [Tooltip("An older person's skin (head and hands in one part) without the head and the neck, on the same bones (off but for the owner's own view); none with HeadAlone")]
-        public SkinnedMeshRenderer OwnSkin;
+        [SerializeField] internal SkinnedMeshRenderer OwnSkin;
 
         [Tooltip("The department's person as the character editor's sliders over the one model (HumanLookRules.Save; human.py's sidecar presets)")]
-        public string Preset = "";
+        [SerializeField] internal string Preset = "";
         [Tooltip("The preset's hair colour (the model's hair is baked light and neutral: the look tints it)")]
         public Color PresetHairColour = new(0.2f, 0.14f, 0.1f);
         [Tooltip("The preset's eye colour (the iris is painted neutral: the look tints it)")]
         public Color PresetIrisColour = new(0.3f, 0.2f, 0.1f);
         [Tooltip("The model's own scale; the editor's height slider scales the rig's root over it")]
-        public float ModelScale = 1f;
+        [SerializeField] internal float ModelScale = 1f;
 
         static readonly int SkinAmountsId = Shader.PropertyToID("_SkinAmounts"), SkinBrowsId = Shader.PropertyToID("_SkinBrows"), BrowColorId = Shader.PropertyToID("_BrowColor"),
             IrisColorId = Shader.PropertyToID("_IrisColor"), ScalpColorId = Shader.PropertyToID("_ScalpColor"), ScalpAmountId = Shader.PropertyToID("_ScalpAmount");
@@ -125,40 +125,40 @@ namespace Stealth.Player
         }
 
         /// <summary>The held thing's anchor this rig carries in its right hand (another player's; null: nothing to place).</summary>
-        [System.NonSerialized] public Transform Held;
+        [System.NonSerialized] internal Transform Held;
         /// <summary>
         /// The owner's own view: the eyes this body hangs from. Every frame, after the animation, the body is moved so that
         /// its head is at them (a take leans and bobs the head away from the fixed camera: looking down, the player sees
         /// his own chest, arms and legs under him, never the back of his own head). Null: where the animation has it.
         /// </summary>
-        [System.NonSerialized] public Transform Eyes;
+        [System.NonSerialized] internal Transform Eyes;
         /// <summary>
         /// The owner's own view: where the view holds the hand's thing (its anchor before the eyes: +Z ahead, the grip at its
         /// origin). The right hand goes to it and closes round it — the arm seen from the first person is the body's own.
         /// Null: nothing in the view's hand.
         /// </summary>
-        [System.NonSerialized] public Transform Grip;
+        [System.NonSerialized] internal Transform Grip;
 
         /// <summary>
         /// How the right hand holds the thing in <see cref="Grip"/> (null: the old way — a fist or a cupped palm at the
         /// anchor): the wrist goes where the grip has it and the fingers take its turns (<see cref="HeldGrip"/>).
         /// </summary>
-        [System.NonSerialized] public HeldGrip Hold;
+        [System.NonSerialized] internal HeldGrip Hold;
         /// <summary>The left hand's grip of the same thing (the map, held in both hands), in the same frame; null: the left hand is free.</summary>
-        [System.NonSerialized] public HeldGrip HoldLeft;
+        [System.NonSerialized] internal HeldGrip HoldLeft;
         /// <summary>Where <see cref="Held"/> hangs from this body's eyes (another player's: <see cref="PlaceHeld"/>) — what its owner's view has it at.</summary>
         /// <summary>
         /// The left hand types on the keyboard the right one holds (<see cref="TypeOn"/>: the keyboard, <see cref="TypeBox"/>:
         /// its box in its own frame, the keys on its top; <see cref="TypeHand"/>: the baked typing hand).
         /// </summary>
-        [System.NonSerialized] public bool Types;
-        [System.NonSerialized] public Transform TypeOn;
-        [System.NonSerialized] public Bounds TypeBox;
-        [System.NonSerialized] public TypingHand TypeHand;
+        [System.NonSerialized] internal bool Types;
+        [System.NonSerialized] internal Transform TypeOn;
+        [System.NonSerialized] internal Bounds TypeBox;
+        [System.NonSerialized] internal TypingHand TypeHand;
         /// <summary>The time the hands' work is played by (a still picture sets it; below zero: the game's own).</summary>
-        [System.NonSerialized] public float UseClock = -1f;
-        [System.NonSerialized] public Vector3 HeldAt = HeldGripRules.AnchorFromEyes;
-        [System.NonSerialized] public Quaternion HeldTurn = HeldGripRules.AnchorTurn;
+        [System.NonSerialized] internal float UseClock = -1f;
+        [System.NonSerialized] internal Vector3 HeldAt = HeldGripRules.AnchorFromEyes;
+        [System.NonSerialized] internal Quaternion HeldTurn = HeldGripRules.AnchorTurn;
 
         struct Ladder { public Vector3 Rungs, Facing; public float Zero; public bool On; }
         Ladder m_Ladder;
@@ -178,19 +178,19 @@ namespace Stealth.Player
         [System.Serializable]
         public struct Forearm
         {
-            public Transform Bone;
+            [SerializeField] internal Transform Bone;
             [Tooltip("The bone's turn in the rest pose (the builder reads it from the pose the meshes are bound in): its twist is counted from there")]
             public Quaternion Rest;
             [Tooltip("Along the forearm, in the bone's own axes")]
             public Vector3 Axis;
-            public Transform[] Twists;
-            public Quaternion[] TwistsRest;
+            [SerializeField] internal Transform[] Twists;
+            [SerializeField] internal Quaternion[] TwistsRest;
             [Tooltip("The hand's turn on this forearm in the rest pose (the builder reads it from the pose the meshes are bound in)")]
-            public Quaternion HandRest;
+            [SerializeField] internal Quaternion HandRest;
         }
 
         [Tooltip("The forearms with their twist bones (filled by the builder; none: a model without them)")]
-        public Forearm[] Forearms = new Forearm[0];
+        [SerializeField] internal Forearm[] Forearms = new Forearm[0];
 
         /// <summary>
         /// After the animation and the IK: every forearm's twist bones turned back by their shares of the forearm's own
@@ -211,15 +211,15 @@ namespace Stealth.Player
         [System.Serializable]
         public struct ArmRoot
         {
-            public Transform Bone;
+            [SerializeField] internal Transform Bone;
             [Tooltip("The upper arm's turn in the rest pose (the builder reads it from the pose the meshes are bound in)")]
             public Quaternion Rest;
             public Transform Half;
-            public Quaternion HalfRest;
+            [SerializeField] internal Quaternion HalfRest;
         }
 
         [Tooltip("The upper arms with their helper bones (filled by the builder; none: a model without them)")]
-        public ArmRoot[] ArmRoots = new ArmRoot[0];
+        [SerializeField] internal ArmRoot[] ArmRoots = new ArmRoot[0];
 
         /// <summary>After the animation and the IK: each arm's helper bone turned its share of the upper arm's turn.</summary>
         void HalveArmRoots()
@@ -266,18 +266,18 @@ namespace Stealth.Player
         static readonly int StrideId = Animator.StringToHash("Stride");
 
         /// <summary>The held thing is a compact one: it lies in the open palm (a long one goes through the fist).</summary>
-        [System.NonSerialized] public bool Cupped;
+        [System.NonSerialized] internal bool Cupped;
 
         /// <summary>
         /// Spun into a spider's cocoon (it hangs upright round the body): standing, the legs together, the arms crossed on
         /// the chest, still — the standing take frozen once it is reached (lying in the Down take the body lay across the cocoon).
         /// </summary>
-        [System.NonSerialized] public bool Wrapped;
+        [System.NonSerialized] internal bool Wrapped;
         bool m_Frozen;
         /// <summary>How far into the struggle with a net the limbs are (0..1, eased in and out).</summary>
         internal float m_Struggle;
         /// <summary>The time the struggle is played by (a still picture sets it; below zero: the game's own).</summary>
-        [System.NonSerialized] public float StruggleClock = -1f;
+        public float StruggleClock { get; private set; } = -1f;
 
         /// <summary>
         /// How high the body's feet are over the ladder's rung zero, metres (on no ladder known to the rig: the climb summed

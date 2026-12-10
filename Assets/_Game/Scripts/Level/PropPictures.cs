@@ -12,10 +12,10 @@ namespace Stealth.Level
     {
         public struct Pick
         {
-            public PictureKind Kind;
+            public PictureKind Kind { get; init; }
             /// <summary>The part that carries it (how its name begins); null: whatever is mirror glass.</summary>
-            public string Part;
-            public PictureSheet Faces;
+            public string Part { get; init; }
+            public PictureSheet Faces { get; init; }
         }
 
         // boards.png, 4 x 4

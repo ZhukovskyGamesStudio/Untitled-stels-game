@@ -19,7 +19,7 @@ namespace Stealth.UI
         readonly GameHUD m_Hud;
 
         /// <summary>Test hook: the whole-house map as if sitting at a map terminal (<see cref="GameHUD.SetBigMap"/>).</summary>
-        public bool Forced;
+        internal bool Forced;
 
         internal HudMaps(GameHUD hud)
         {

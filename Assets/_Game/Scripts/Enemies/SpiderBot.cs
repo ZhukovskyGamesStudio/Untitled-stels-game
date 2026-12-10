@@ -20,9 +20,9 @@ namespace Stealth.Enemies
         public override float StateLine => 1f;
 
         [Tooltip("Tuning (SpiderProfile) — a separate asset next to the prefab.")]
-        public SpiderProfile Profile;
+        [SerializeField] internal SpiderProfile Profile;
         [Tooltip("One wire of its web: a unit length along local Z (scaled to the wire), its pivot at one end.")]
-        public GameObject Strand;
+        [SerializeField] internal GameObject Strand;
         protected override DeviceProfile Device => Profile;
 
         enum Mode { Crawl, Leap, Return, Cross, Rush, Coil }

@@ -11,13 +11,13 @@ namespace Stealth.UI
     [ExecuteAlways]
     public class UiBacking : MonoBehaviour
     {
-        public RectTransform Backing;
+        [SerializeField] internal RectTransform Backing;
         [Tooltip("Wrap the Text on this object (its preferred width, the rect's height), following it when it moves.")]
-        public bool Fit;
+        [SerializeField] internal bool Fit;
         [Tooltip("The margin round the words when fitting, in canvas units.")]
-        public Vector2 Pad = new(8f, 3f);
+        [SerializeField] internal Vector2 Pad = new(8f, 3f);
         [Tooltip("When fitting: never narrower than this.")]
-        public float MinWidth;
+        [SerializeField] internal float MinWidth;
 
         Text m_Text;
 

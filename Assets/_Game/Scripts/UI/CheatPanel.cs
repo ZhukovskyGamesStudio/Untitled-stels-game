@@ -23,46 +23,46 @@ namespace Stealth.UI
         /// <summary>The tabs, in order (index into <see cref="Tabs"/> and <see cref="Pages"/>).</summary>
         public enum Tab { Cheats, Houses, Items, Car, Camp }
 
-        public GameObject Root;
+        [SerializeField] internal GameObject Root;
         [Header("Tabs")]
         [Tooltip("The tab buttons along the top (index = Tab)")]
-        public Button[] Tabs = new Button[0];
+        [SerializeField] internal Button[] Tabs = new Button[0];
         [Tooltip("The pages the tabs show (index = Tab)")]
-        public GameObject[] Pages = new GameObject[0];
+        [SerializeField] internal GameObject[] Pages = new GameObject[0];
         [Tooltip("Tint of the open tab's button, the chosen colour and the current upgrade levels")]
-        public Color CurrentColor = UiPalette.NoteYellow;
+        [SerializeField] internal Color CurrentColor = UiPalette.NoteYellow;
 
         [Header("Cheats")]
-        public Button KillRobots;
-        public Button Invulnerable, Invisible, Quota, ToHatch, RevealMap;
+        [SerializeField] internal Button KillRobots;
+        [SerializeField] internal Button Invulnerable, Invisible, Quota, ToHatch, RevealMap;
         [Tooltip("Ghost mode on / off: flying through walls (also its own key, GameAction.Ghost).")]
-        public Button Ghost;
+        [SerializeField] internal Button Ghost;
 
         [Header("Locations")]
         [Tooltip("Start a house of a kind now (index = HouseKind): for testing a kind without waiting for it.")]
-        public Button[] Houses = new Button[0];
+        [SerializeField] internal Button[] Houses = new Button[0];
         [Tooltip("Send everyone to the furniture showroom: a flat platform by the house with one of every piece of furniture (FurnitureShowroom).")]
-        public Button Showroom;
+        [SerializeField] internal Button Showroom;
         [Tooltip("Send everyone to the robot zoo: a platform by the house with one robot of every kind, each in a pen of its own it cannot leave (RobotZoo).")]
-        public Button Zoo;
+        [SerializeField] internal Button Zoo;
 
         [Header("Items")]
         [Tooltip("Spawn this item in front of you (index = ItemCatalog shape; none for the old tetris pieces): its icon and, small, its name.")]
-        public Button[] Items = new Button[0];
+        [SerializeField] internal Button[] Items = new Button[0];
         [Tooltip("The check box 'only the interactive': hides the things that are only fuel (ItemCatalog.Interactive).")]
-        public Button OnlyInteractive;
+        [SerializeField] internal Button OnlyInteractive;
 
         [Header("Car")]
         [Tooltip("A row per upgrade (index = CarUpgrade); hidden for the ones not designed yet.")]
-        public GameObject[] UpgradeRows = new GameObject[0];
+        [SerializeField] internal GameObject[] UpgradeRows = new GameObject[0];
         [Tooltip("The level buttons, row by row: upgrade × (CarUpgrades.MaxLevelled + 1) + level; those above an upgrade's top are hidden.")]
-        public Button[] UpgradeLevels = new Button[0];
+        [SerializeField] internal Button[] UpgradeLevels = new Button[0];
 
         [Header("Camp")]
         [Tooltip("The level buttons of the camp's buildings, row by row: building × CampLevels + level; those above a building's top are hidden.")]
-        public Button[] CampButtons = new Button[0];
+        [SerializeField] internal Button[] CampButtons = new Button[0];
         [Tooltip("The camp from nothing again (the host's save too).")]
-        public Button CampReset;
+        [SerializeField] internal Button CampReset;
 
         /// <summary>Level buttons per building on the camp tab (0..4: the HR tent and the food storehouse have four levels).</summary>
         public const int CampLevels = 5;

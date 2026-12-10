@@ -21,7 +21,7 @@ namespace Stealth.Game
         /// </summary>
         public struct Box
         {
-            public Vector3 Size;
+            public Vector3 Size { get; private set; }
             public Box(float width, float length, float height) => Size = new Vector3(width, height, length);
             public float W => Size.x;
             public float H => Size.y;
@@ -45,9 +45,11 @@ namespace Stealth.Game
         public struct Spot
         {
             public Face Face;
-            public Vector3 Point, Normal;
+            public Vector3 Point { get; init; }
+            public Vector3 Normal { get; init; }
             /// <summary>Where the grid's columns run (+x of the grid) and its rows (+y of the grid, down the stash board).</summary>
-            public Vector3 Across, Down;
+            public Vector3 Across { get; init; }
+            public Vector3 Down { get; init; }
         }
 
         /// <summary>
@@ -102,9 +104,9 @@ namespace Stealth.Game
         /// <summary>A thing placed on the pack (in the load's space, its own size).</summary>
         public struct Placed
         {
-            public Vector3 Position;
-            public Quaternion Rotation;
-            public Vector3 Scale;
+            public Vector3 Position { get; init; }
+            public Quaternion Rotation { get; init; }
+            public Vector3 Scale { get; init; }
             public Face Face;
         }
 

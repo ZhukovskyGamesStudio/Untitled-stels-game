@@ -10,9 +10,9 @@ namespace Stealth.UI
     public class UiHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
     {
         [Tooltip("Scale while the pointer is over the control.")]
-        public float HoverScale = 1.15f;
+        [SerializeField] internal float HoverScale = 1.15f;
         [Tooltip("Scale while it is pressed.")]
-        public float PressScale = 0.92f;
+        [SerializeField] internal float PressScale = 0.92f;
 
         bool m_Over, m_Down;
 

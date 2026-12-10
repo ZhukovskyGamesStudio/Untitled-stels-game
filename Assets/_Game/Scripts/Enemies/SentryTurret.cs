@@ -11,10 +11,10 @@ namespace Stealth.Enemies
     public class SentryTurret : SecurityDevice
     {
         [Tooltip("Tuning (TurretProfile) — a separate asset next to the prefab.")]
-        public TurretProfile Profile;
+        [SerializeField] internal TurretProfile Profile;
         protected override DeviceProfile Device => Profile;
-        public Transform Head;
-        public LineRenderer Sight;
+        [SerializeField] internal Transform Head;
+        [SerializeField] internal LineRenderer Sight;
 
         /// <summary>Client id being aimed at (for the laser sight on every peer), Nobody = sweeping.</summary>
         public ulong AimTarget => TargetClient;

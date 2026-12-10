@@ -18,16 +18,17 @@ namespace Stealth.Enemies
         public struct Strand
         {
             /// <summary>The sheet's foot line (A to B: along the floor, or high on a wall) and the height of its top.</summary>
-            public Vector3 A, B;
-            public float Top;
+            public Vector3 A { get; init; }
+            public Vector3 B { get; init; }
+            public float Top { get; init; }
             /// <summary>
             /// Degrees the sheet leans off the upright, turning about its foot line (positive: its top towards the left of
             /// A→B); a ceiling sheet — how far it droops from the level.
             /// </summary>
-            public float Lean;
-            public Place Kind;
+            public float Lean { get; init; }
+            public Place Kind { get; init; }
             /// <summary>A ceiling sheet: how far it reaches from its edge (A–B, in the ceiling) into the room, to the left of A→B.</summary>
-            public float Width;
+            public float Width { get; init; }
             public float Height => Top - A.y;
         }
 

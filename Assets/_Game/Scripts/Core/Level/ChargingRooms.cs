@@ -8,13 +8,13 @@ namespace Stealth.Level
     public class ChargingSettings
     {
         [Tooltip("Charging rooms in the workshop (yellow): its guards rest there, the workshop's robots charge there.")]
-        public int YellowRooms = 1;
+        [SerializeField] internal int YellowRooms = 1;
         [Tooltip("Charging rooms in the core (red): the core's robots charge only there; guards may too.")]
-        public int RedRooms = 1;
+        [SerializeField] internal int RedRooms = 1;
         [Tooltip("The smallest room the robots take for a charging room, m² (docks all round its walls, a way through).")]
-        public float MinArea = 24f;
+        [SerializeField] internal float MinArea = 24f;
         [Tooltip("The core's robots resting on a red charging room's docks from the start (the rest of them patrol; an alarm wakes those).")]
-        public int RedSleepers = 2;
+        [SerializeField] internal int RedSleepers = 2;
         [Tooltip("After the overload terminal's overflow: seconds until the terminal itself goes dark (its screen still shows the burning room till then).")]
         public float OverflowOffDelay = 5f;
         [Tooltip("How long the docks and the terminal burn after an overflow (flames and sparks), seconds; smoke a little longer.")]

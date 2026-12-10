@@ -12,15 +12,15 @@ namespace Stealth.Vehicles
     public class CarUpgradeLook : MonoBehaviour
     {
         [Tooltip("The trunk's four shelves (1 shown at level 1, 2 at level 2, all at level 3: CarShelves.Fitted).")]
-        public GameObject[] Shelves;
+        [SerializeField] internal GameObject[] Shelves;
         [Tooltip("What the engine adds to the shredder, level 1, 2 and 3 (each shown from its level up).")]
-        public GameObject[] Shredder;
+        [SerializeField] internal GameObject[] Shredder;
         [Tooltip("The teleport's red button on the glovebox.")]
-        public GameObject PanicButton;
+        [SerializeField] internal GameObject PanicButton;
         [Tooltip("The car radio in the dash (its songs: CarRadio).")]
-        public GameObject Radio;
+        [SerializeField] internal GameObject Radio;
         [Tooltip("Linus's model curled up asleep in the trunk where the real one sleeps (shown while the real one is not out in a house).")]
-        public GameObject KennelMule;
+        [SerializeField] internal GameObject KennelMule;
 
         void Update()
         {

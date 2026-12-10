@@ -14,19 +14,19 @@ namespace Stealth.Level
     public class RoomLight : MonoBehaviour
     {
         [Tooltip("The light of the room (a child under the ceiling).")]
-        public Light Lamp;
-        public bool Flicker;
-        public float Seed;
+        [SerializeField] internal Light Lamp;
+        [SerializeField] internal bool Flicker;
+        [SerializeField] internal float Seed;
         [Tooltip("The glowing diffusers of the panels: their emission follows the light.")]
-        public Renderer[] Panels;
+        [SerializeField] internal Renderer[] Panels;
         [Tooltip("The hot middle of each diffuser (additive, soft): shown where the style has soft ceiling lamps.")]
-        public Renderer[] Cores;
+        [SerializeField] internal Renderer[] Cores;
         [Tooltip("The pool of light on the ceiling round the fixture (additive, soft).")]
-        public Renderer Halo;
+        [SerializeField] internal Renderer Halo;
         [Tooltip("The lamp's cookies: none of its light goes up (a recessed panel), and — where the style has soft lamps — a share of it does: the lamp lights its own ceiling and the tops of its walls, with shadows, so nothing of it reaches the next room.")]
-        public Texture Cookie, SoftCookie;
+        [SerializeField] internal Texture Cookie, SoftCookie;
         [Tooltip("The soft cookie with the light gathered under the lamp (the style's LampPool): less of it goes sideways.")]
-        public Texture PoolCookie;
+        [SerializeField] internal Texture PoolCookie;
 
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor"), BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly Color AlarmColor = new(1f, 0.15f, 0.1f);

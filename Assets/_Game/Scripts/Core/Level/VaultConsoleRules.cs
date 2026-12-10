@@ -44,7 +44,7 @@ namespace Stealth.Level
         public struct Face
         {
             /// <summary>The panel's index (−1: the player is at none).</summary>
-            public int Console;
+            [SerializeField] internal int Console;
             /// <summary>Lit lamps, a bit each (switch lock: per toggle; sequence lock: per key).</summary>
             public int Lit;
             /// <summary>Steps of the sequence repeated / numbers of the dial found (its LEDs).</summary>
