@@ -192,6 +192,16 @@ namespace Stealth.EditorTools
                             looks.Add(Room(t, "Paint_White", 2.5f, null, 0f, "Clinic_Ceiling", 1.2f)); floors.Add(Under(t, "Fin_Terrazzo", 2f));
                             continue;
                         }
+                        if (t == RoomType.Archive)
+                        {
+                            // by what the archive is (Furnisher.ArchiveLayoutOf, in its order: ArchitecturePlanner.LookPick): the
+                            // chart room's clinic paint over the guard band and blue vinyl; the compact store's slate paint over
+                            // grey floor tiles; the box store's painted block under a bare concrete ceiling over grey epoxy
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Fin_VinylBlue", 1.5f));
+                            looks.Add(Room(t, "Paint_Slate", 2.5f, null, 0f, "Clinic_Ceiling", 1.2f)); floors.Add(Under(t, "Fin_FloorTileGrey", 1.2f));
+                            looks.Add(Room(t, "Fin_BlockPainted", 1.2f, "Fin_BlockGrey", 1.2f, "Ceiling_Concrete", 3f, 1.2f)); floors.Add(Under(t, "Shop_Floor", 2f));
+                            continue;
+                        }
                         if (t == RoomType.Lab)
                         {
                             // a lab is one of three by the seed: paint over the guard band and vinyl; white subway tile to 1.4 m

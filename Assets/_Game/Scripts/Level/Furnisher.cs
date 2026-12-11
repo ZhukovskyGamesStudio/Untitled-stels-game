@@ -301,6 +301,16 @@ namespace Stealth.Level
             // (hospital_icu_carts.py: the crash cart's drawers to +y, its oxygen bottle at -x, push handle and pole at +x)
             [PropKind.IcuCrashCart] = Rect.MinMaxRect(-0.406f, -0.281f, 0.406f, 0.278f),
             [PropKind.SupplyCart] = Rect.MinMaxRect(-0.463f, -0.262f, 0.463f, 0.262f),
+            // the records archive (hospital_archive_*.py)
+            [PropKind.ChartShelf] = Rect.MinMaxRect(-0.504f, -0.204f, 0.504f, 0.204f),
+            [PropKind.ChartShelfDouble] = Rect.MinMaxRect(-0.504f, -0.379f, 0.504f, 0.379f),
+            [PropKind.FileTrolley] = Rect.MinMaxRect(-0.45f, -0.235f, 0.45f, 0.235f),
+            [PropKind.CompactShelving] = Rect.MinMaxRect(-1.049f, -0.34f, 1.049f, 0.34f), // (with its handwheel; the rails run its full depth: carriages side by side touch rail to rail)
+            [PropKind.ArchiveShelf] = Rect.MinMaxRect(-0.602f, -0.227f, 0.602f, 0.227f),
+            [PropKind.KickStool] = Rect.MinMaxRect(-0.213f, -0.213f, 0.213f, 0.213f),
+            [PropKind.FilmRack] = Rect.MinMaxRect(-0.605f, -0.23f, 0.605f, 0.23f),
+            [PropKind.MicroficheDesk] = Rect.MinMaxRect(-0.6f, -0.35f, 0.6f, 0.35f),
+            [PropKind.SortingTable] = Rect.MinMaxRect(-0.9f, -0.45f, 0.9f, 0.45f),
             [PropKind.DrugDispenser] = Rect.MinMaxRect(-0.5f, -0.38f, 0.5f, 0.41f), // (the keypad on its door out in front)
             // the apartment block (Tools/Blender/apartments.py)
             [PropKind.DoubleBed] = Rect.MinMaxRect(-0.8f, -1.025f, 0.8f, 1.025f),
@@ -344,6 +354,7 @@ namespace Stealth.Level
             PropKind.ReagentShelf, PropKind.BiosafetyCabinet, PropKind.LabFreezer, PropKind.LabIsland,
             PropKind.PharmacyShelf, PropKind.PharmacyShelfWood, PropKind.PharmacySteelShelf, PropKind.DrugDispenser,
             PropKind.IcuWallCounter, PropKind.LouvredCupboard, PropKind.AdvancedPc, // (not the ICU's glass partition: it hides no window)
+            PropKind.ChartShelf, PropKind.ChartShelfDouble, PropKind.CompactShelving, PropKind.ArchiveShelf, PropKind.FilmRack,
         };
 
         /// <summary>Pieces that hang on the wall itself: never on a window's glass or its frame.</summary>
@@ -378,7 +389,7 @@ namespace Stealth.Level
         public static bool BelongsIn(HouseKind house, RoomType room, PropKind k) =>
             house != HouseKind.Hospital
             || k is not (PropKind.Desk or PropKind.StandingDesk or PropKind.ExecutiveDesk or PropKind.SupervisorDesk)
-            || room is not (RoomType.Imaging or RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.NurseStation or RoomType.Lab or RoomType.Office or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare);
+            || room is not (RoomType.Imaging or RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.NurseStation or RoomType.Lab or RoomType.Office or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare or RoomType.Archive);
 
         public static int CapOf(PropKind k) => k switch
         {
@@ -398,7 +409,8 @@ namespace Stealth.Level
                 PropKind.AirCompressor or PropKind.WeldingCart or PropKind.EngineHoist or PropKind.CtScanner or PropKind.XrayMachine or
                 PropKind.SurgicalTable or PropKind.AnesthesiaMachine or PropKind.NurseStationDesk or PropKind.ScrubSink or PropKind.MedFridge or
                 PropKind.DoctorDesk or PropKind.MedWorkstation or PropKind.MorgueCooler or PropKind.MorgueCoolerSmall or PropKind.XrayViewer or PropKind.BiosafetyCabinet or
-                PropKind.AdvancedPc or PropKind.IcuWallCounter or PropKind.IcuCrashCart or PropKind.ChartingCart or PropKind.SupplyCart => 1,
+                PropKind.AdvancedPc or PropKind.IcuWallCounter or PropKind.IcuCrashCart or PropKind.ChartingCart or PropKind.SupplyCart or
+                PropKind.FileTrolley or PropKind.MicroficheDesk or PropKind.SortingTable or PropKind.KickStool => 1,
                 PropKind.PharmacyCounter or PropKind.PharmacyCounterBow or PropKind.PharmacyTable => 1, // (one desk, one computer a room: a medical room is not an office)
             // (drawers: a wall of them in one room was a chore to open, and most were empty)
             PropKind.Cabinet or PropKind.FilingCabinet or PropKind.FilePedestal or

@@ -43,6 +43,15 @@ namespace Stealth.Level
     public enum IcuLayout { Single, OpenBay, Cubicles }
 
     /// <summary>
+    /// What a hospital's records archive is: the chart room (open steel shelving of colour-coded patient charts on the walls
+    /// and in double-sided ranges out from a wall, a chart trolley, the sorting table), the compact store (a bank of mobile
+    /// shelving carriages on floor rails, their handwheels to the room, box shelving on the other walls, the microfiche
+    /// reader), or the box store (the old basement archive: steel shelving packed with archive boxes on the walls and in
+    /// rows, X-ray film racks, kick stools). By the seed: <see cref="Furnisher.ArchiveLayoutOf"/>.
+    /// </summary>
+    public enum ArchiveLayout { Charts, Compact, Boxes }
+
+    /// <summary>
     /// The hospital's own rooms under the office's room types. A hospital shares the types (an office, a lab) with the
     /// other houses, but not their furniture: its lab is a clinical one (benches with a microscope and a centrifuge, the
     /// sample fridge, a steel sink), its offices are the doctors' and the staff's (<see cref="Practice"/>). The groups
@@ -109,6 +118,12 @@ namespace Stealth.Level
             int roll = new System.Random(LevelRandom.Mix(seed, Salt.Icu, room.Id)).Next(2);
             return cubicles && roll == 0 ? IcuLayout.Cubicles : IcuLayout.OpenBay;
         }
+
+        /// <summary>What the archive being furnished is (<see cref="ArchiveLayoutOf"/>).</summary>
+        ArchiveLayout m_Archive;
+
+        /// <summary>What a records archive is (pure): by the house's seed and the room, a stream of its own — one in three each.</summary>
+        public static ArchiveLayout ArchiveLayoutOf(int seed, int room) => (ArchiveLayout)new System.Random(LevelRandom.Mix(seed, Salt.Archive, room)).Next(3);
 
         /// <summary>What the office being furnished is (a hospital's; <see cref="PracticeOf"/>).</summary>
         Practice m_Practice;

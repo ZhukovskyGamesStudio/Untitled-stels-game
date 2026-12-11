@@ -210,13 +210,14 @@ namespace Stealth.Level
 
         /// <summary>
         /// Which of a room type's several looks this very room wears (<see cref="StyleGeometry.RoomLookOf"/>): from the house seed —
-        /// a hospital's pharmacy and intensive care by what they are (<see cref="Furnisher.PharmacyLayoutOf"/>, <see cref="Furnisher.IcuLayoutOf"/>: their looks are listed in that order).
+        /// a hospital's pharmacy, intensive care and archive by what they are (<see cref="Furnisher.PharmacyLayoutOf"/>, <see cref="Furnisher.IcuLayoutOf"/>, <see cref="Furnisher.ArchiveLayoutOf"/>: their looks are listed in that order).
         /// </summary>
         public static int LookPick(PlanRoom room, LevelLayout layout)
         {
             if (layout == null || room == null) return 0;
             if (room.Type == RoomType.Pharmacy) return (int)Furnisher.PharmacyLayoutOf(layout.Seed, room.Id);
             if (room.Type == RoomType.IntensiveCare) return (int)Furnisher.IcuLayoutOf(layout.Seed, room);
+            if (room.Type == RoomType.Archive) return (int)Furnisher.ArchiveLayoutOf(layout.Seed, room.Id);
             return LevelRandom.Mix(layout.Seed, Salt.RoomLooks, room.Id) & 0x7FFFFFFF;
         }
 

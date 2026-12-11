@@ -74,7 +74,10 @@ DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "s
             "icu_bed", "icu_boom", "ventilator", "infusion_pole", "patient_recliner",
             "icu_wall_counter", "glass_partition", "louvred_cupboard", "advanced_pc", "tall_stool",
             # (hospital_icu_bedside.py, hospital_icu_carts.py)
-            "overbed_table", "crrt_machine", "charting_cart", "icu_crash_cart", "supply_cart")
+            "overbed_table", "crrt_machine", "charting_cart", "icu_crash_cart", "supply_cart",
+            # the records archive (hospital_archive_charts.py, hospital_archive_store.py, hospital_archive_desks.py)
+            "chart_shelf", "chart_shelf_double", "file_trolley", "compact_shelving", "archive_shelf", "kick_stool",
+            "film_rack", "microfiche_desk", "sorting_table")
 # Pieces a style leaves to its model family (none now: the bookshelf, left to its family for the printed books, is one
 # designed model for every style - office_shelves.py)
 LEFT = {}

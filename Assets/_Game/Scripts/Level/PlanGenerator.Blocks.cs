@@ -2099,6 +2099,17 @@ namespace Stealth.Level
                 if (!pharmacy)
                     Take(RoomType.Pharmacy, 1, r => Size(r, 20f, 50f) + Door(r) + (Thin(r) < 8 ? float.MinValue : 0f) - Facade(c, r) * 2f
                         + Mathf.Min(AreaOf(r), 40f) * 0.25f - Mathf.Min(Near(core, r), 20f) * 0.2f);
+                // the medical records archive after the pharmacy (Furnisher.ArchiveLayoutOf): one door off a corridor, no windows
+                // (LevelBuilder.WindowCuts), deep in the building, away from the stairs and the public; 20–70 m², the bigger the
+                // better up to ~40 (shelving on the walls, rows of it or a bank of compact shelving with walks before them), 4 m
+                // across at least; where the floor has none, the biggest of 14–40 m² (shelving on the walls, the sorting table)
+                bool archive = false;
+                Take(RoomType.Archive, 1, r => Size(r, 20f, 70f) + Door(r) + (Thin(r) < 8 ? float.MinValue : 0f) - Facade(c, r) * 2f
+                    + Mathf.Min(AreaOf(r), 40f) * 0.3f + Mathf.Min(Near(core, r), 20f) * 0.2f);
+                foreach (var r in rooms) archive |= r.Typed && r.Type == RoomType.Archive;
+                if (!archive)
+                    Take(RoomType.Archive, 1, r => Size(r, 14f, 40f) + Door(r) + (Thin(r) < 7 ? float.MinValue : 0f) - Facade(c, r) * 2f
+                        + Mathf.Min(AreaOf(r), 30f) * 0.25f);
                 Take(RoomType.LockerRoom, 1, r => Size(r, 14f, 45f) - Facade(c, r));
                 // the lab: a big one (its wall pieces round an island with walks on both sides), at least 5 m across if it can
                 Take(RoomType.Lab, 1, r => Size(r, 16f, 70f) + Mathf.Min(AreaOf(r), 50f) * 0.12f + (Thin(r) < 10 ? -8f : 0f) + (float)rng.NextDouble());

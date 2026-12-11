@@ -30,6 +30,13 @@ namespace Stealth.Level
         readonly List<int> m_WStack = new();
         readonly List<Rect> m_WRects = new();
         const float WalkCell = 0.25f, WalkAgent = 0.4f, WalkClutter = 0.55f; // those of Walk
+        /// <summary>
+        /// An archive's walk spots while its walls are lined (<see cref="LineArchive"/>), in from them: past a lining shelf
+        /// (0.6 m from the wall's line) and the clutter round it. Taken again then, round the pieces already in: on 0.9 m a shelf
+        /// at a wall's middle stood on the spot; on 1.4 m from the start, the sorting table and the compact bank lost theirs.
+        /// </summary>
+        const float ArchiveTargetInset = 1.4f;
+        bool m_Lining;
 
         void BeginRoomWalk(PlanRoom room)
         {
@@ -83,14 +90,25 @@ namespace Stealth.Level
                 if (best >= 0 && !m_WTargets.Contains(best)) m_WTargets.Add(best);
             }
             if (!MiddleIsFurniture(room)) Target(room.Center, 6); // as Walk.Reached: the free cell nearest the middle within 1.5 m
-            else if (room.Type is RoomType.Imaging or RoomType.Morgue or RoomType.Pharmacy)
+            else if (room.Type == RoomType.Archive && ArchiveLayoutOf(m_L.Seed, room.Id) == ArchiveLayout.Compact)
+            {
+                // the compact store: its bank of carriages runs out from a long wall's middle (2.2 m deep, no smaller shape),
+                // so only the two ends of the room along its length — with the door alone nothing was checked, and the
+                // final pass took out the bank and the shelving that had closed the way (a 4 x 8 m store left with one shelf)
+                var rb = room.Bounds;
+                float inset = m_Lining ? ArchiveTargetInset : 0.9f;
+                if (rb.width >= rb.height) { float h = rb.width / 2f - inset; if (h > 0.4f) { Target(room.Center + new Vector3(h, 0f, 0f)); Target(room.Center - new Vector3(h, 0f, 0f)); } }
+                else { float h = rb.height / 2f - inset; if (h > 0.4f) { Target(room.Center + new Vector3(0f, 0f, h)); Target(room.Center - new Vector3(0f, 0f, h)); } }
+            }
+            else if (room.Type is RoomType.Imaging or RoomType.Morgue or RoomType.Pharmacy or RoomType.Archive)
             // (not the intensive care: its beds stand head to the middle of a wall, on these spots — a single room took no bed)
             {
                 // a machine stands free in the middle and there is often one door: the floor all round it must stay one piece
                 // (the doors alone gave a single target — nothing was checked, and a row of cabinets at each end of the
                 // scanner cut the room in two: the final check then took the scanner out)
                 var rb = room.Bounds;
-                float hx = rb.width / 2f - 0.9f, hz = rb.height / 2f - 0.9f;
+                float inset = m_Lining ? ArchiveTargetInset : 0.9f;
+                float hx = rb.width / 2f - inset, hz = rb.height / 2f - inset;
                 if (hx > 0.4f) { Target(room.Center + new Vector3(hx, 0f, 0f)); Target(room.Center - new Vector3(hx, 0f, 0f)); }
                 if (hz > 0.4f) { Target(room.Center + new Vector3(0f, 0f, hz)); Target(room.Center - new Vector3(0f, 0f, hz)); }
             }

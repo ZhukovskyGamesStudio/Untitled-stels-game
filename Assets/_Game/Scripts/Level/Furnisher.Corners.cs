@@ -37,7 +37,7 @@ namespace Stealth.Level
         void Corners(PlanRoom room)
         {
             if (room.Type == RoomType.Kitchen && !m_Fridge) AgainstAnyWall(room, PropKind.Fridge);
-            if (room.Type is RoomType.Corridor or RoomType.Server or RoomType.IntensiveCare) return; // (no plant or bin among the beds: only its own pieces)
+            if (room.Type is RoomType.Corridor or RoomType.Server or RoomType.IntensiveCare or RoomType.Archive) return; // (no plant or bin among the beds or the shelving: only their own pieces)
             var b = room.Bounds;
             float y = LevelLayout.FloorY(room.Floor);
             int placed = 0, max = Mathf.Clamp(Mathf.RoundToInt(room.Area / 16f), 1, 7);

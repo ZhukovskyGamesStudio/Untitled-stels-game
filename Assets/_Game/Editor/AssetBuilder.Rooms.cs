@@ -256,6 +256,16 @@ namespace Stealth.EditorTools
             (PropKind.ChartingCart, "charting_cart", "Ceiling", "PropAccent", "Metal", "PropScreen"),
             (PropKind.IcuCrashCart, "icu_crash_cart", "Metal", "PropAccent", "Metal", "PropScreen"),
             (PropKind.SupplyCart, "supply_cart", "Metal", "PropAccent", "Metal", "PropScreen"),
+            // the records archive (hospital_archive_charts/store/desks.py)
+            (PropKind.ChartShelf, "chart_shelf", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.ChartShelfDouble, "chart_shelf_double", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.FileTrolley, "file_trolley", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.CompactShelving, "compact_shelving", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.ArchiveShelf, "archive_shelf", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.KickStool, "kick_stool", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.FilmRack, "film_rack", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.MicroficheDesk, "microfiche_desk", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.SortingTable, "sorting_table", "Metal", "PropAccent", "Metal", "PropScreen"),
             // the apartment block (Tools/Blender/apartments.py)
             (PropKind.DoubleBed, "double_bed", "Wood", "Fabric", "Metal", "PropScreen"),
             (PropKind.Wardrobe, "wardrobe", "Wood", "Metal", "Metal", "PropScreen"),

@@ -109,7 +109,7 @@ namespace Stealth.Level
         };
 
         /// <summary>Commits a batch if every solid piece stands on the room's floor and clear of everything else.</summary>
-        bool TryCommit(PlanRoom room, Batch b, float gap = 0.04f, float aisle = 0f, Vector3? front = null)
+        bool TryCommit(PlanRoom room, Batch b, float gap = 0.04f, float aisle = 0f, Vector3? front = null, float ahead = Aisle)
         {
             int f = room.Floor;
             if (m_Fridge && b.Pieces.Exists(p => p.Kind == PropKind.Fridge)) return false; // one fridge a kitchen
@@ -137,6 +137,7 @@ namespace Stealth.Level
                 int cap = CapOf(p.Kind);
                 if (cap == int.MaxValue) continue;
                 if (p.Kind == PropKind.AdvancedPc && room.Type == RoomType.IntensiveCare) cap = 2; // (the bays' nurse station: two workstations back to back)
+                if (p.Kind == PropKind.SortingTable && room.Type == RoomType.Archive) cap = 2; // (the vent climb's step besides the one in the middle)
                 int n = m_InRoom.TryGetValue(p.Kind, out int have) ? have : 0;
                 foreach (var q in b.Pieces) if (q.Kind == p.Kind) n++;
                 if (n > cap * m_Cap) return false;
@@ -156,9 +157,9 @@ namespace Stealth.Level
                 if (front is Vector3 n)
                 {
                     // a walkway in front of a group along a wall: nothing placed there already, and still the room's floor
-                    var ahead = Rect.MinMaxRect(Mathf.Min(r.xMin, r.xMin + n.x * Aisle), Mathf.Min(r.yMin, r.yMin + n.z * Aisle),
-                                                Mathf.Max(r.xMax, r.xMax + n.x * Aisle), Mathf.Max(r.yMax, r.yMax + n.z * Aisle));
-                    if (m_Taken[f].Overlaps(ahead)) return false;
+                    var way = Rect.MinMaxRect(Mathf.Min(r.xMin, r.xMin + n.x * ahead), Mathf.Min(r.yMin, r.yMin + n.z * ahead),
+                                              Mathf.Max(r.xMax, r.xMax + n.x * ahead), Mathf.Max(r.yMax, r.yMax + n.z * ahead));
+                    if (m_Taken[f].Overlaps(way)) return false;
                 }
                 rects.Add(r);
             }

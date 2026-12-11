@@ -53,13 +53,37 @@ namespace Stealth.Level
                     }
                     for (int i = 0; i < batch.Items.Count; i++) batch.Items[i] += shift;
                     for (int i = 0; i < batch.Drops.Count; i++) { var d = batch.Drops[i]; d.Spot += shift; batch.Drops[i] = d; }
-                    if (Deep(room, face + shift, n, batch, walk) && TryCommit(room, batch, front: n)) placed = width;
+                    if (Deep(room, face + shift, n, batch, walk) && TryCommit(room, batch, front: n, ahead: Mathf.Min(Aisle, walk))) placed = width;
                 }
                 if (placed <= 0f) { t = PastBlock(room.Floor, start, u, n, t); continue; }
                 if (enough != null && enough()) return true;
-                t += placed + (corridor ? R(4f, 10f) : Chance(BreakChance) ? R(0.4f, 1.0f) : R(0f, 0.04f));
+                t += placed + (corridor ? R(4f, 10f) : Chance(BreakChance) && m_Only == null ? R(0.4f, 1.0f) : R(0f, 0.04f)); // (a lining of one piece: no breaks)
             }
             return false;
+        }
+
+        /// <summary>The walkway kept in front of an archive's lining: an archive's aisle, narrower than a room's (the walk check still keeps the room one piece).</summary>
+        const float ArchiveAisle = 0.9f;
+
+        /// <summary>
+        /// An archive's walls lined with its shelving end to end (user, 2026-12-10: the archives with their walls full of
+        /// shelving read best, the ones with bare walls between a few pieces read as empty): after the mixed pass, every run
+        /// takes the layout's own shelf (chart shelving, or steel shelving of boxes) wherever one still fits, side by side.
+        /// </summary>
+        void LineArchive(PlanRoom room)
+        {
+            if (room.Type != RoomType.Archive) return;
+            // (the walk spots taken again, into the aisle before the walls: the rest of the room's passes keep them)
+            m_Lining = true;
+            try { BeginRoomWalk(room); }
+            finally { m_Lining = false; }
+            m_Only = ArchiveLayoutOf(m_L.Seed, room.Id) == ArchiveLayout.Charts ? PropKind.ChartShelf : PropKind.ArchiveShelf;
+            try
+            {
+                foreach (var (w, n) in RunsOf(room))
+                    AlongWall(room, w, n, ArchiveAisle - Facing, 1, false); // (Deep looks on past the walk by Facing, in 0.25 m steps; the walk check keeps the room one piece)
+            }
+            finally { m_Only = null; }
         }
 
         readonly List<Rect> m_Probe = new();
@@ -590,6 +614,33 @@ namespace Stealth.Level
                     if (roll < 75) return Single(PropKind.MedFridge, 0.75f);
                     if (roll < 88) { Single(PropKind.MedicationCart, 1.05f); b.Item(f.P(0, BackOf(PropKind.MedicationCart), 1.06f)); return 1.05f; }
                     return Hung(PropKind.HandSanitizer, 0.3f);
+                case RoomType.Archive:
+                    // by what the archive is (ArchiveLayoutOf), only its own: the walls lined with its shelving (charts, or
+                    // steel shelving of boxes), the chart trolley, the film racks, the microfiche reader's desk, kick stools
+                    // (the sorting table against a wall where the ranges took the middle: one a room)
+                    if (roll < 12 && !m_InRoom.ContainsKey(PropKind.SortingTable))
+                    {
+                        b.Item(f.P(R(SortingLoot.x, SortingLoot.y), BackOf(PropKind.SortingTable), SortingTableTop));
+                        return Single(PropKind.SortingTable, FootprintOf(PropKind.SortingTable).width + 0.1f);
+                    }
+                    switch (ArchiveLayoutOf(m_L.Seed, room.Id))
+                    {
+                        case ArchiveLayout.Charts:
+                            if (roll < 62) { if (Chance(0.3)) b.Item(f.P(R(-0.3f, 0.3f), BackOf(PropKind.ChartShelf), ChartShelfTop)); return Single(PropKind.ChartShelf, FootprintOf(PropKind.ChartShelf).width + 0.02f); }
+                            if (roll < 78) { Single(PropKind.FileTrolley, FootprintOf(PropKind.FileTrolley).width + 0.1f); b.Item(f.P(R(FileTrolleyLoot.x, FileTrolleyLoot.y), BackOf(PropKind.FileTrolley), FileTrolleyShelf)); return FootprintOf(PropKind.FileTrolley).width + 0.1f; }
+                            if (roll < 88) return Single(PropKind.FilmRack, FootprintOf(PropKind.FilmRack).width + 0.05f);
+                            return Single(PropKind.KickStool, 0.5f);
+                        case ArchiveLayout.Compact:
+                            if (roll < 60) { if (Chance(0.3)) b.Item(f.P(R(ArchiveShelfLoot.x, ArchiveShelfLoot.y), BackOf(PropKind.ArchiveShelf), ArchiveShelfTop)); return Single(PropKind.ArchiveShelf, FootprintOf(PropKind.ArchiveShelf).width + 0.02f); }
+                            if (roll < 76) { Single(PropKind.MicroficheDesk, FootprintOf(PropKind.MicroficheDesk).width + 0.1f); b.Item(f.P(R(MicroficheLoot.x, MicroficheLoot.y), BackOf(PropKind.MicroficheDesk), MicroficheDeskTop)); return FootprintOf(PropKind.MicroficheDesk).width + 0.1f; }
+                            if (roll < 88) { Single(PropKind.FileTrolley, FootprintOf(PropKind.FileTrolley).width + 0.1f); b.Item(f.P(R(FileTrolleyLoot.x, FileTrolleyLoot.y), BackOf(PropKind.FileTrolley), FileTrolleyShelf)); return FootprintOf(PropKind.FileTrolley).width + 0.1f; }
+                            return Single(PropKind.KickStool, 0.5f);
+                        default:
+                            if (roll < 55) { if (Chance(0.3)) b.Item(f.P(R(ArchiveShelfLoot.x, ArchiveShelfLoot.y), BackOf(PropKind.ArchiveShelf), ArchiveShelfTop)); return Single(PropKind.ArchiveShelf, FootprintOf(PropKind.ArchiveShelf).width + 0.02f); }
+                            if (roll < 78) { if (Chance(0.4)) b.Item(f.P(R(-0.4f, 0.4f), BackOf(PropKind.FilmRack), FilmRackTop)); return Single(PropKind.FilmRack, FootprintOf(PropKind.FilmRack).width + 0.02f); }
+                            if (roll < 90) { Single(PropKind.MicroficheDesk, FootprintOf(PropKind.MicroficheDesk).width + 0.1f); b.Item(f.P(R(MicroficheLoot.x, MicroficheLoot.y), BackOf(PropKind.MicroficheDesk), MicroficheDeskTop)); return FootprintOf(PropKind.MicroficheDesk).width + 0.1f; }
+                            return Single(PropKind.KickStool, 0.5f);
+                    }
                 case RoomType.IntensiveCare:
                     // round the beds, only the unit's own (user, 2026-12-10: a server-room cart, a tool-chest-like drawer cart and
                     // a red-cross cabinet read as a generic room): the red resuscitation cart, the wire supply cart, linen

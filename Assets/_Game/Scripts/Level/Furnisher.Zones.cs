@@ -47,9 +47,9 @@ namespace Stealth.Level
             PropKind.GlassPartition, PropKind.LouvredCupboard, PropKind.AdvancedPc, PropKind.TallStool,
         };
 
-                /// <summary>The room takes the furniture of its zone: not a corridor, the robots' own rooms, the intensive care (only its own pieces), the vault, the shop's bays and booth (the cars there are the robots' work already), nor the test house of every room type.</summary>
+                /// <summary>The room takes the furniture of its zone: not a corridor, the robots' own rooms, the intensive care and the archive (only their own pieces), the vault, the shop's bays and booth (the cars there are the robots' work already), nor the test house of every room type.</summary>
         bool Zoned(PlanRoom room) => m_L.Zones != null && m_L.Kind != HouseKind.TestRooms && !RoomTraits.Circulation(room.Type)
-            && room.Id != m_L.VaultRoom && room.Type is not (RoomType.ChargingStation or RoomType.Storage or RoomType.IntensiveCare)
+            && room.Id != m_L.VaultRoom && room.Type is not (RoomType.ChargingStation or RoomType.Storage or RoomType.IntensiveCare or RoomType.Archive)
             && !(m_L.PlanKind == HouseKind.Garage && room.Type is RoomType.Workshop or RoomType.PaintBooth);
 
         /// <summary>

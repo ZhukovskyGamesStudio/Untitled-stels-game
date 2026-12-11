@@ -248,6 +248,57 @@ namespace Stealth.Tests
             Assert.AreEqual(3, layouts.Count, $"the dispensary, the stock room and the automated pharmacy all come up\n{seen}");
         }
 
+        /// <summary>What a records archive is furnished with: its shelving, trolleys, racks and desks (and the climb's low shelf).</summary>
+        static readonly HashSet<PropKind> ArchiveOwn = new()
+        {
+            PropKind.ChartShelf, PropKind.ChartShelfDouble, PropKind.FileTrolley, PropKind.CompactShelving, PropKind.ArchiveShelf,
+            PropKind.KickStool, PropKind.FilmRack, PropKind.MicroficheDesk, PropKind.SortingTable, PropKind.LowShelf,
+        };
+
+        /// <summary>
+        /// Every hospital keeps a medical records archive on its ground floor: one door, not the way out, with only its own
+        /// furniture — the chart room's ranges of chart shelving, the compact store's bank of carriages, the box store's
+        /// rows of box shelving — and the sorting table; all three kinds come up.
+        /// </summary>
+        [Test]
+        public void TheRecordsArchiveIsDownstairsWithItsShelving()
+        {
+            int houses = 0, archives = 0, ownPieces = 0, tables = 0;
+            var layouts = new HashSet<ArchiveLayout>();
+            var seen = new System.Text.StringBuilder();
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4))
+            {
+                houses++;
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Archive))
+                {
+                    archives++;
+                    Assert.AreEqual(0, r.Floor, $"{name}: the archive is on the ground floor");
+                    Assert.AreNotEqual(l.ExitRoom, r.Id, $"{name}: not the way out");
+                    var kinds = l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind).ToList();
+                    var layout = Furnisher.ArchiveLayoutOf(l.Seed, r.Id);
+                    layouts.Add(layout);
+                    var foreign = kinds.Where(k => !ArchiveOwn.Contains(k)).Distinct().ToList();
+                    Assert.IsEmpty(foreign, $"{name}: only the archive's own furniture in it");
+                    bool own = layout switch
+                    {
+                        ArchiveLayout.Charts => kinds.Count(k => k is PropKind.ChartShelf or PropKind.ChartShelfDouble) >= 3,
+                        ArchiveLayout.Compact => kinds.Count(k => k == PropKind.CompactShelving) >= 4,
+                        _ => kinds.Count(k => k == PropKind.ArchiveShelf) >= 4,
+                    };
+                    if (own) ownPieces++;
+                    if (kinds.Contains(PropKind.SortingTable)) tables++;
+                    seen.AppendLine($"{name}: archive {r.Area:0} m² {layout}: {string.Join(", ", kinds.GroupBy(k => k).Select(g => $"{g.Key} x{g.Count()}"))}");
+                }
+                Assert.LessOrEqual(l.Rooms.Count(r => r.Type == RoomType.Archive), 1, $"{name}: one archive");
+            }
+            TestContext.WriteLine(seen.ToString());
+            Assert.GreaterOrEqual(archives, houses * 0.8f, $"hospitals with an archive: {archives} of {houses}\n{seen}");
+            Assert.GreaterOrEqual(ownPieces, archives * 0.8f, $"archives with what makes their kind: {ownPieces} of {archives}\n{seen}");
+            Assert.GreaterOrEqual(tables, archives * 0.6f, $"archives with their sorting table: {tables} of {archives}\n{seen}");
+            Assert.AreEqual(3, layouts.Count, $"the chart room, the compact store and the box store all come up\n{seen}");
+        }
+
         /// <summary>What the intensive care is furnished with: its beds and their kit, its station and its wall pieces.</summary>
         static readonly HashSet<PropKind> IcuOwn = new()
         {

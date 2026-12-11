@@ -22,7 +22,10 @@ namespace Stealth.Level
         Pharmacy,
         // the hospital's intensive care (PlanGenerator.Blocks TypeHospital, an upper floor): a single room round one bed, an
         // open bay of beds behind curtains, or beds in glass cubicles off an aisle (Furnisher.IcuLayoutOf)
-        IntensiveCare }
+        IntensiveCare,
+        // the hospital's medical records archive (PlanGenerator.Blocks TypeHospital, the ground floor): rows of chart shelving,
+        // a bank of compact mobile shelving or steel shelving packed with archive boxes (Furnisher.ArchiveLayoutOf)
+        Archive }
     /// <summary>
     /// Vent = a wall with a low crawl hole: crouching players fit, robots (2 m) do not. Squeeze = a narrow slot at full
     /// height: a player squeezes through sideways, robots (navmesh agents 1 m wide) do not fit.
@@ -133,7 +136,11 @@ namespace Stealth.Level
         // the intensive care's own kit (the user, 2026-12-10: general pieces made it a generic room): the over-bed table, the
         // dialysis machine by a bed, the nurse's computer on wheels (hospital_icu_bedside.py); the red resuscitation cart and
         // the wire supply cart (hospital_icu_carts.py)
-        OverbedTable, CrrtMachine, ChartingCart, IcuCrashCart, SupplyCart }
+        OverbedTable, CrrtMachine, ChartingCart, IcuCrashCart, SupplyCart,
+        // the hospital's records archive (Tools/Blender/hospital_archive_*.py): open shelving of colour-coded charts (wall,
+        // double-sided range), the chart trolley; a carriage of compact mobile shelving, steel shelving of archive boxes, the
+        // kick stool; the X-ray film rack, the microfiche reader's desk, the sorting table
+        ChartShelf, ChartShelfDouble, FileTrolley, CompactShelving, ArchiveShelf, KickStool, FilmRack, MicroficheDesk, SortingTable }
 
     /// <summary>The house's main job, optional, known from the sewer already: a vault behind three locks, or a hostage in a cage.</summary>
     public enum ObjectiveKind : byte { None, Vault, Hostage }

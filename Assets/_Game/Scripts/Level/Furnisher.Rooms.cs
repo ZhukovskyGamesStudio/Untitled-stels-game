@@ -92,6 +92,7 @@ namespace Stealth.Level
             if (room.Type == RoomType.Kitchen && !m_Table) SmallTable(room);
             Signature(room);
             Walls(room);
+            LineArchive(room);
             if (room.Type != RoomType.Corridor) Walls(room); // a second pass fills the gaps the first left
             Corners(room);
             Sparse(room);
@@ -280,6 +281,12 @@ namespace Stealth.Level
             // curtain with a ventilator, or with a night table; a glass cubicle; the counter with its sink, the nurse's
             // workstation, a linen cupboard
             public const int IcuBay = 0, IcuBayVent = 1, IcuBayPlain = 2, IcuCubicle = 3, IcuCounter = 7, IcuDesk = 8, IcuCupboards = 9;
+            /// <summary>
+            /// A records archive (<see cref="ArchiveLayout"/>): ranges of shelving out from a wall (<see cref="ArchiveRowShapes"/>,
+            /// biggest first: double-sided chart shelving, or steel box shelving back to back), then the bank of compact mobile
+            /// shelving along a wall (six, five, four, three carriages with one aisle open; nine at most: 10 is <see cref="Signature"/>).
+            /// </summary>
+            public const int ArchiveRows = 0, CompactBank = 6;
             /// <summary>The first of the signature pieces (<see cref="Signature"/>; after every themed room's own runs).</summary>
             public const int Signature = 10;
         }
@@ -378,6 +385,23 @@ namespace Stealth.Level
                 {
                     Anchor(room, Option.PharmacyBack, 3, false, 0.8f);
                     if (dispenser) Anchor(room, Option.Dispenser, 1, false, 0.8f);
+                }
+                return;
+            }
+            if (room.Type == RoomType.Archive)
+            {
+                // what the archive is (ArchiveLayoutOf). The chart room and the box store: ranges of shelving out from a
+                // wall (charts double-sided, boxes in steel units back to back), the compact store: its bank of carriages
+                // against a wall; then the sorting table free in the middle (alone where the room is small). The walls
+                // take their shelving after (Furnisher.Walls).
+                m_Archive = ArchiveLayoutOf(m_L.Seed, room.Id);
+                if (m_Archive == ArchiveLayout.Compact) Anchor(room, Option.CompactBank, 4, false, 0.8f);
+                else Anchor(room, Option.ArchiveRows, ArchiveRowShapes.Length, false, 0.8f);
+                if (!AnchorFree(room))
+                {
+                    m_BareIsland = true;
+                    AnchorFree(room);
+                    m_BareIsland = false;
                 }
                 return;
             }
@@ -598,6 +622,22 @@ namespace Stealth.Level
         const float ChartingCartTop = 1.0f;
         /// <summary>The supply cart's middle shelf, kept clear for loot (hospital_icu_carts.py).</summary>
         const float SupplyCartShelf = 0.96f;
+
+        /// <summary>An archive's ranges (<see cref="Option.ArchiveRows"/>): how many side by side and how many units long, biggest first (six at most: then <see cref="Option.CompactBank"/>).</summary>
+        static readonly (int rows, int units)[] ArchiveRowShapes = { (3, 3), (2, 3), (3, 2), (2, 2), (1, 3), (1, 2) };
+        /// <summary>Between the middles of two ranges: a double-sided chart range (0.75 m) or two box units back to back (0.9 m), an aisle of 1.1 m.</summary>
+        const float ChartRowStep = 1.85f, BoxRowStep = 2.0f;
+        /// <summary>The compact store's open aisle between two carriages, metres (the bank's carriages otherwise touch).</summary>
+        const float CompactAisle = 0.9f;
+        /// <summary>Heights of the archive pieces' clear tops and shelves (hospital_archive_*.py): where loot lies, metres.</summary>
+        const float ChartShelfTop = 2.1f, FilmRackTop = 1.5f, MicroficheDeskTop = 0.74f, SortingTableTop = 0.9f;
+        const float FileTrolleyShelf = 0.218f;
+        // where loot lies clear on the archive pieces (hospital_archive_*.py), along the model's x in Unity (a wall piece's
+        // x is the wall's u; a range unit's x points out of its back side): the box shelving's top deck (a flat box at its
+        // −x end), the chart trolley's bottom shelf (a stack of charts at its +x end), the microfiche desk (the reader at
+        // its −x half), the sorting table (piles at its +x end)
+        const float ArchiveShelfTop = 2.098f;
+        static readonly Vector2 ArchiveShelfLoot = new(-0.12f, 0.5f), FileTrolleyLoot = new(-0.3f, -0.02f), MicroficheLoot = new(0.06f, 0.27f), SortingLoot = new(-0.38f, 0.12f);
 
         /// <summary>
         /// An intensive care bed at (u, n) of a group, head to the wall, with its kit: the headwall over it, the ceiling boom
@@ -953,6 +993,58 @@ namespace Stealth.Level
                         }
                     }
                     return (rows - 1) * StockRowStep + 2f * d + 0.05f;
+                }
+                // an archive's ranges out from a wall: a double-sided chart range of units in a row, or steel box shelving two
+                // units back to back, each facing its aisle (ArchiveLayoutOf)
+                case (RoomType.Archive, >= Option.ArchiveRows) when option < Option.ArchiveRows + ArchiveRowShapes.Length:
+                {
+                    var (rows, units) = ArchiveRowShapes[option - Option.ArchiveRows];
+                    bool charts = m_Archive == ArchiveLayout.Charts;
+                    var k = charts ? PropKind.ChartShelfDouble : PropKind.ArchiveShelf;
+                    float w = FootprintOf(k).width, d = FootprintOf(k).height, half = (rows - 1) / 2f, step = charts ? ChartRowStep : BoxRowStep;
+                    for (int r = 0; r < rows; r++)
+                    {
+                        float u = (r - half) * step;
+                        for (int m = 0; m < units; m++)
+                        {
+                            float v = WallGap + w * (m + 0.5f);
+                            if (charts) b.Add(k, f.P(u, v), f.AgainstU); // (its closed end panel, the model's +x, to the room: +n)
+                            else
+                            {
+                                b.Add(k, f.P(u - d / 2f, v), f.AgainstU);
+                                b.Add(k, f.P(u + d / 2f, v), f.AlongU);
+                            }
+                        }
+                    }
+                    if (Chance(0.7))
+                    {
+                        float u = (m_Rng.Next(rows) - half) * step, v = WallGap + w * (m_Rng.Next(units) + 0.5f);
+                        if (charts) b.Item(f.P(u, v + R(-0.25f, 0.25f), ChartShelfTop));
+                        else if (Chance(0.5)) b.Item(f.P(u + d / 2f, v - R(ArchiveShelfLoot.x, ArchiveShelfLoot.y), ArchiveShelfTop)); // (facing along u: its x is −n)
+                        else b.Item(f.P(u - d / 2f, v + R(ArchiveShelfLoot.x, ArchiveShelfLoot.y), ArchiveShelfTop));
+                    }
+                    return (rows - 1) * step + (charts ? d : 2f * d) + 0.05f;
+                }
+                // the compact store's bank: carriages side by side along the wall, each running out from it on its rails with
+                // its handwheel end to the room, one aisle open between two of them
+                case (RoomType.Archive, >= Option.CompactBank) when option < Option.CompactBank + 4:
+                {
+                    int n = 6 - (option - Option.CompactBank), gap = 1 + m_Rng.Next(n - 1);
+                    var k = PropKind.CompactShelving;
+                    var fp = FootprintOf(k);
+                    float depth = fp.height, total = n * depth + CompactAisle, v = WallGap + fp.width / 2f;
+                    // (the model's long axis is its x, the handwheel at its −x in Unity: turned so that end points into the room)
+                    float yaw = Vector3.Dot(Quaternion.Euler(0, f.AlongU, 0) * Vector3.left, f.N) > 0f ? f.AlongU : f.AgainstU;
+                    float u = -total / 2f;
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (i == gap) u += CompactAisle;
+                        b.Add(k, f.P(u + depth / 2f, v), yaw);
+                        u += depth;
+                    }
+                    // something left on the floor of the open aisle
+                    if (Chance(0.8)) b.Item(f.P(-total / 2f + gap * depth + CompactAisle / 2f + R(-0.15f, 0.15f), v + R(-0.5f, 0.5f)));
+                    return total + 0.05f;
                 }
                 case (RoomType.Morgue, Option.Biggest): return Single(PropKind.MorgueCooler, FootprintOf(PropKind.MorgueCooler).width + 0.05f); // (three by three drawers)
                 case (RoomType.Morgue, Option.Smaller): return Single(PropKind.MorgueCoolerSmall, FootprintOf(PropKind.MorgueCoolerSmall).width + 0.05f);
@@ -1525,6 +1617,11 @@ namespace Stealth.Level
                     if (!m_BareIsland) b.Add(PropKind.Ventilator, f.P(side + FootprintOf(PropKind.Ventilator).xMax, -0.45f), f.AgainstU);
                     break;
                 }
+                case RoomType.Archive: // the sorting table with a kick stool by it (alone where the room is small)
+                    b.Add(PropKind.SortingTable, f.P(0, 0), f.Face);
+                    if (!m_BareIsland && Chance(0.6)) b.Add(PropKind.KickStool, f.P(R(-0.6f, 0.6f), -0.85f), f.Face);
+                    b.Item(f.P(R(SortingLoot.x, SortingLoot.y), R(-0.15f, 0.15f), SortingTableTop));
+                    break;
                 case RoomType.Pharmacy:
                     switch (m_Pharmacy)
                     {
