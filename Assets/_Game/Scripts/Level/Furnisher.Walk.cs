@@ -12,7 +12,8 @@ namespace Stealth.Level
         /// The middle of this room is for its furniture (a meeting room's table, a restroom's stalls): the patrol stands
         /// by the door instead (<see cref="LevelGenerator.PatrolSpot"/>) and "reached" means any free spot near the middle.
         /// </summary>
-        public static bool MiddleIsFurniture(PlanRoom r) => RoomTraits.MiddleIsFurniture(r.Type);
+        public static bool MiddleIsFurniture(LevelLayout l, PlanRoom r) => RoomTraits.MiddleIsFurniture(r.Type)
+            || (r.Type == RoomType.Infirmary && l.PlanKind == HouseKind.Hospital && SpecialtyOf(l.Seed) == HospitalSpecialty.Dental); // (a dental surgery's chair)
 
         /// <summary>A walker has to go around this piece (it is not on a top, up on a wall or flat on the floor).</summary>
         static bool InTheWay(PropKind k) =>
@@ -89,7 +90,7 @@ namespace Stealth.Level
                     }
                 if (best >= 0 && !m_WTargets.Contains(best)) m_WTargets.Add(best);
             }
-            if (!MiddleIsFurniture(room)) Target(room.Center, 6); // as Walk.Reached: the free cell nearest the middle within 1.5 m
+            if (!MiddleIsFurniture(m_L, room)) Target(room.Center, 6); // as Walk.Reached: the free cell nearest the middle within 1.5 m
             else if (room.Type == RoomType.Archive && ArchiveLayoutOf(m_L.Seed, room.Id) == ArchiveLayout.Compact)
             {
                 // the compact store: its bank of carriages runs out from a long wall's middle (2.2 m deep, no smaller shape),
@@ -544,7 +545,7 @@ namespace Stealth.Level
             /// </summary>
             public bool Reached(bool[] seen, PlanRoom r)
             {
-                if (!MiddleIsFurniture(r))
+                if (!MiddleIsFurniture(m_L, r))
                 {
                     int i = Nearest(r.Floor, new Vector2(r.Center.x, r.Center.z), r.Id);
                     if (i >= 0) return seen[i];

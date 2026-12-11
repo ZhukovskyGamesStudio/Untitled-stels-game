@@ -52,6 +52,14 @@ namespace Stealth.Level
     public enum ArchiveLayout { Charts, Compact, Boxes }
 
     /// <summary>
+    /// What a hospital is as a whole (user, 2026-12-11: one specialty a house, so its rooms agree): a general hospital, a
+    /// dental clinic (its treatment rooms are dental surgeries, its reception a practice's front desk with a fish tank and a
+    /// children's corner), or an eye clinic (not built yet: furnished as a general hospital). By the seed:
+    /// <see cref="Furnisher.SpecialtyOf"/>.
+    /// </summary>
+    public enum HospitalSpecialty { General, Dental, Eye }
+
+    /// <summary>
     /// The hospital's own rooms under the office's room types. A hospital shares the types (an office, a lab) with the
     /// other houses, but not their furniture: its lab is a clinical one (benches with a microscope and a centrifuge, the
     /// sample fridge, a steel sink), its offices are the doctors' and the staff's (<see cref="Practice"/>). The groups
@@ -63,6 +71,22 @@ namespace Stealth.Level
     {
         /// <summary>The house is a hospital: its labs and offices take the clinic's furniture.</summary>
         bool Clinic => m_L.PlanKind == HouseKind.Hospital;
+
+        /// <summary>The house is a dental clinic (<see cref="SpecialtyOf"/>): its treatment rooms are dental surgeries, its reception a practice's.</summary>
+        bool Dental => Clinic && SpecialtyOf(m_L.Seed) == HospitalSpecialty.Dental;
+
+        /// <summary>Out of <see cref="SpecialtyRolls"/>: the general hospitals, then the dental clinics; the rest are eye clinics.</summary>
+        const int SpecialtyRolls = 4, GeneralRolls = 2, DentalRolls = 1;
+
+        /// <summary>
+        /// What a hospital is (pure): by the house's seed, a stream of its own — half of them general hospitals, a quarter
+        /// dental clinics, a quarter eye clinics. Only a hospital's rooms read it (<see cref="Dental"/>).
+        /// </summary>
+        public static HospitalSpecialty SpecialtyOf(int seed)
+        {
+            int roll = new System.Random(LevelRandom.Mix(seed, Salt.Specialty, 0)).Next(SpecialtyRolls);
+            return roll < GeneralRolls ? HospitalSpecialty.General : roll < GeneralRolls + DentalRolls ? HospitalSpecialty.Dental : HospitalSpecialty.Eye;
+        }
 
         /// <summary>What the morgue being furnished is (<see cref="MorgueLayoutOf"/>).</summary>
         MorgueLayout m_Morgue;
@@ -125,12 +149,50 @@ namespace Stealth.Level
         /// <summary>What a records archive is (pure): by the house's seed and the room, a stream of its own — one in three each.</summary>
         public static ArchiveLayout ArchiveLayoutOf(int seed, int room) => (ArchiveLayout)new System.Random(LevelRandom.Mix(seed, Salt.Archive, room)).Next(3);
 
+        /// <summary>A treatment room this big and up holds two dental chairs (either side of their partition), m².</summary>
+        const float DentalPairArea = 22f;
+        /// <summary>Between a dental chair's headrest and the wall: the dentist's place, at the patient's head, metres.</summary>
+        const float DentalHeadroom = 0.85f;
+        /// <summary>Between the middles of the two chairs of a pair, metres (each chair's assistant works between them).</summary>
+        const float DentalPairStep = 2.5f;
+        /// <summary>Heights of the dental pieces' clear tops (hospital_dental_*.py): where loot lies, metres.</summary>
+        const float DentalCounterTop = 0.9f, DentalCartTop = 0.79f, DentalReceptionLedge = 1.1f, AquariumTop = 1.4f;
+
+        /// <summary>
+        /// A dental clinic's treatment room (<see cref="Dental"/>): its chair first, head to a wall with the dentist's stool
+        /// behind and the X-ray arm on the wall beside it — two of them either side of a half-glazed partition in a big room —,
+        /// else free in the room, else lying along a wall; then the cabinet run with its sink and sterilizer (the mobile
+        /// cabinet by it). The walls take the rest (<see cref="WallGroup"/>).
+        /// </summary>
+        void DentalSurgery(PlanRoom room)
+        {
+            bool chair = room.Area >= DentalPairArea && Anchor(room, Option.DentalPair, 1, false, 0.8f);
+            chair = chair || Anchor(room, Option.DentalChair, 1, false, 0.8f) || AnchorFree(room) || Anchor(room, Option.DentalAlong, 1, false, 0.7f);
+            if (!chair) Anchor(room, Option.DentalBare, 1, false, 0.6f); // (a short wall between doors: the chair without its X-ray arm)
+            Anchor(room, Option.DentalCounter, 1, false, 0.8f);
+        }
+
+        /// <summary>
+        /// One dental chair at <paramref name="u"/> along the wall, head to it (the model's back): the dentist's stool in the
+        /// headroom behind, the X-ray arm on the wall to the <paramref name="side"/> (±1; 0: none). Its width along the wall.
+        /// </summary>
+        float DentalBay(Batch b, Frame f, float u, float side)
+        {
+            var c = FootprintOf(PropKind.DentalChair);
+            b.Add(PropKind.DentalChair, f.P(u, WallGap + DentalHeadroom - c.yMin), f.Face);
+            b.Add(PropKind.OperatorStool, f.P(u + R(-0.15f, 0.15f), WallGap + DentalHeadroom * 0.5f), f.Face + R(-40f, 40f));
+            if (side == 0f) return c.width;
+            var x = FootprintOf(PropKind.XrayArm);
+            b.Add(PropKind.XrayArm, f.P(u + side * (c.width / 2f + x.width / 2f), BackOf(PropKind.XrayArm)), f.Face, solid: false);
+            return c.width + x.width;
+        }
+
         /// <summary>What the office being furnished is (a hospital's; <see cref="PracticeOf"/>).</summary>
         Practice m_Practice;
 
         /// <summary>The pieces a consulting room and an on-call room are known by (instead of the office's desks).</summary>
         static readonly PropKind[] ConsultingSignatures = { PropKind.DoctorDesk }, OnCallSignatures = { PropKind.Daybed },
-            RecordsSignatures = { PropKind.MedWorkstation, PropKind.FilingCabinet };
+            RecordsSignatures = { PropKind.MedWorkstation, PropKind.FilingCabinet }, DentalSignatures = { PropKind.DentalChair };
 
         /// <summary>
         /// The pieces that make this room what it is (pure; null: its type has none): <see cref="Signatures"/> by its type,
@@ -139,6 +201,7 @@ namespace Stealth.Level
         public static PropKind[] SignaturesOf(LevelLayout l, PlanRoom room)
         {
             if (!Signatures.TryGetValue(room.Type, out var kinds)) return null;
+            if (l.PlanKind == HouseKind.Hospital && room.Type == RoomType.Infirmary && SpecialtyOf(l.Seed) == HospitalSpecialty.Dental) return DentalSignatures;
             if (l.PlanKind != HouseKind.Hospital || room.Type != RoomType.Office) return kinds;
             return PracticeOf(l.Seed, room.Id) switch { Practice.Consulting => ConsultingSignatures, Practice.OnCall => OnCallSignatures, _ => RecordsSignatures };
         }

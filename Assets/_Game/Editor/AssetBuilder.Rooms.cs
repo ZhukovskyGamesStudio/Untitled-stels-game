@@ -266,6 +266,17 @@ namespace Stealth.EditorTools
             (PropKind.FilmRack, "film_rack", "Metal", "PropAccent", "Metal", "PropScreen"),
             (PropKind.MicroficheDesk, "microfiche_desk", "Metal", "PropAccent", "Metal", "PropScreen"),
             (PropKind.SortingTable, "sorting_table", "Metal", "PropAccent", "Metal", "PropScreen"),
+            // the dental clinic (hospital_dental_chair/cabinets/reception.py)
+            (PropKind.DentalChair, "dental_chair", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.OperatorStool, "operator_stool", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.XrayArm, "xray_arm", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.DentalCounter, "dental_counter", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.DentalCart, "dental_cart", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.DentalPartition, "dental_partition", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.DentalReception, "dental_reception", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.KidsCorner, "kids_corner", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.OralCareDisplay, "oral_care_display", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.Aquarium, "aquarium", "Metal", "PropAccent", "Metal", "PropScreen"),
             // the apartment block (Tools/Blender/apartments.py)
             (PropKind.DoubleBed, "double_bed", "Wood", "Fabric", "Metal", "PropScreen"),
             (PropKind.Wardrobe, "wardrobe", "Wood", "Metal", "Metal", "PropScreen"),
@@ -336,6 +347,7 @@ namespace Stealth.EditorTools
                     if (EmptyInside.Contains(kind)) go.GetComponent<Stealth.Items.Storage>().NoLoot = true;
                     if (kind == PropKind.DrugDispenser) LockLikeASafe(go);
                     if (kind == PropKind.GlassPartition) SeeThroughGlass(go);
+                    if (kind == PropKind.Aquarium) TankGlass(go);
                     if (kind == PropKind.ChargingDock) go.AddComponent<Stealth.Level.ChargingDock>().FirePrefab = BuildElectricFire(); // its glow pulses while a robot charges; it burns after an overflow
                     if (kind == PropKind.TallBookcase) ShelfFiller(BookSpots(Strip(Strip(go, "Accent"), "Trim"))); // grey books on the boards, a real one standing among them now and then
                     if (kind == PropKind.LowShelf) CubeThings(go);
@@ -394,6 +406,18 @@ namespace Stealth.EditorTools
             block.center = new Vector3(0f, 1.2f, 0f);
             block.size = new Vector3(foot.width + 0.6f, 2.4f, foot.height + 1.0f); // (the glass is out of the bake: the agent's radius each side)
             block.area = 1; // Not Walkable
+        }
+
+        /// <summary>A fish tank: its glass and water see-through (the fish, plants and rocks inside show), casting no shadow.</summary>
+        static void TankGlass(GameObject go)
+        {
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                bool glass = r.name.StartsWith("AccentGlass"), water = r.name.StartsWith("AccentWater");
+                if (!glass && !water) continue;
+                r.sharedMaterial = M(glass ? "StairGlass" : "AquariumWater");
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
         }
 
         /// <summary>A lamp that is part of a piece of furniture: its light (GlowLamp).</summary>

@@ -220,6 +220,19 @@ namespace Stealth.EditorTools
                             looks.Add(Room(t, "Paint_Sage", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
                             floors.Add(Under(t, "Fin_VinylBeige", 1.5f));
                         }
+                        // a dental clinic's (Furnisher.SpecialtyOf, second: ArchitecturePlanner.LookPick): the surgeries in white
+                        // paint over mint subway tile to 1.2 m and grey vinyl; the practice's reception oak-panelled under white
+                        // paint over a wood-look floor
+                        if (t == RoomType.Infirmary)
+                        {
+                            looks.Add(Room(t, "Paint_White", 2.5f, "Fin_SubwayGreen", 1.2f, "Clinic_Ceiling", 1.2f, 0.6f));
+                            floors.Add(Under(t, "Fin_Vinyl", 1.5f));
+                        }
+                        if (t == RoomType.Lobby)
+                        {
+                            looks.Add(Room(t, "Paint_White", 2.5f, "Real_PaneledWood", 1.2f, "Clinic_Ceiling", 1.2f, 1.4f));
+                            floors.Add(Under(t, "Real_Laminate", 2f));
+                        }
                     }
                     h.Grade.Temperature = -5f;
                     h.Grade.Saturation = -3f;

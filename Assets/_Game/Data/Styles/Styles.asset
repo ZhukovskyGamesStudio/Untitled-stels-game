@@ -58,6 +58,7 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 7e9ee546644eff64fa0626edc252f4f6, type: 2}
   Furniture:
   - {fileID: 2100000, guid: 90bffb4304c29894a9a2de48fb24195c, type: 2}
+  - {fileID: 2100000, guid: bbbd8d8544813dc4aabb6c3a1558f0df, type: 2}
   - {fileID: 2100000, guid: 573f7eadffbe17f4b90b2ccbc593eca1, type: 2}
   - {fileID: 2100000, guid: 763a87da0149b9f4da5c00bd1d781b86, type: 2}
   - {fileID: 2100000, guid: fccc489f278e19048902f5dbca55abc7, type: 2}

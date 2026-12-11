@@ -10,7 +10,7 @@ namespace Stealth.Game
     {
         /// <summary>
         /// The scenario "kindrooms": one room type seen in several houses — a new house of a kind (`-housekind`, the hospital
-        /// by default) one after another (`-houses`, 4), and in each every room of the wanted types (`-kinds`, KINDS) shot
+        /// by default; `-specialty` for one kind of hospital) one after another (`-houses`, 4), and in each every room of the wanted types (`-kinds`, KINDS) shot
         /// from up to three of its corners, robots frozen. For a new room: does it read, and does it differ house to house.
         /// </summary>
         IEnumerator KindRoomsScenario()
@@ -22,6 +22,9 @@ namespace Stealth.Game
             var wanted = string.IsNullOrEmpty(only) ? null : new HashSet<string>(only.Split(','));
             var kind = Enum.TryParse<HouseKind>(Arg("-housekind"), out var k) ? k : HouseKind.Hospital;
             int houses = int.TryParse(Arg("-houses"), out int n) ? n : 4;
+            // (`-specialty Dental`: only hospitals of that specialty — the others are left unshot, up to 40 tries)
+            bool special = Enum.TryParse<HospitalSpecialty>(Arg("-specialty"), out var spec);
+            int tries = 0;
             yield return new WaitForSeconds(6f);
             int shots = 0;
             for (int h = 0; h < houses; h++)
@@ -33,6 +36,7 @@ namespace Stealth.Game
                 yield return new WaitForSeconds(8f); // (built, its maps loaded, the lamps settled)
                 var l = ActiveLevel.Layout;
                 if (l == null || l == before) { Log($"kindrooms: house {h} did not load"); continue; }
+                if (special && Furnisher.SpecialtyOf(l.Seed) != spec && ++tries < 40) { h--; continue; }
                 int found = 0;
                 bool entered = false;
                 foreach (var r in l.Rooms)

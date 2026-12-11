@@ -299,6 +299,73 @@ namespace Stealth.Tests
             Assert.AreEqual(3, layouts.Count, $"the chart room, the compact store and the box store all come up\n{seen}");
         }
 
+        /// <summary>A dental clinic's own pieces: none of them in any other hospital.</summary>
+        static readonly HashSet<PropKind> DentalOwn = new()
+        {
+            PropKind.DentalChair, PropKind.OperatorStool, PropKind.XrayArm, PropKind.DentalCounter, PropKind.DentalCart, PropKind.DentalPartition,
+            PropKind.DentalReception, PropKind.KidsCorner, PropKind.OralCareDisplay, PropKind.Aquarium,
+        };
+
+        /// <summary>Half the hospitals are general ones, a quarter dental clinics, a quarter eye clinics — by the seed alone.</summary>
+        [Test]
+        public void HospitalSpecialtiesComeByTheSeed()
+        {
+            var count = new int[3];
+            for (int seed = 0; seed < 2000; seed++) count[(int)Furnisher.SpecialtyOf(seed)]++;
+            Assert.That(count[0], Is.InRange(900, 1100), "general hospitals");
+            Assert.That(count[1], Is.InRange(420, 580), "dental clinics");
+            Assert.That(count[2], Is.InRange(420, 580), "eye clinics");
+            Assert.AreEqual(Furnisher.SpecialtyOf(42), Furnisher.SpecialtyOf(42), "the same seed, the same hospital");
+        }
+
+        /// <summary>
+        /// A dental clinic's treatment rooms are dental surgeries — a dental chair in each, no bed or couch — and its reception
+        /// is the practice's front desk; no other hospital holds a dental piece.
+        /// </summary>
+        [Test]
+        public void DentalClinicsHaveSurgeriesAndTheirReception()
+        {
+            int clinics = 0, surgeries = 0, chairs = 0, desks = 0, others = 0;
+            var seen = new System.Text.StringBuilder();
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 30, seed => 1 + seed % 4))
+            {
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                // the walls of a room with a doorway in them (by the side of the room each doorway lies on)
+                int Walls(PlanRoom r) => l.Doorways.Where(d => d.Floor == r.Floor && (d.RoomA == r.Id || d.RoomB == r.Id))
+                    .Select(d => Mathf.Abs(d.Position.x - r.Center.x) / r.Bounds.width > Mathf.Abs(d.Position.z - r.Center.z) / r.Bounds.height
+                        ? (d.Position.x > r.Center.x ? 0 : 1) : (d.Position.z > r.Center.z ? 2 : 3)).Distinct().Count();
+                List<PropKind> KindsIn(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind).ToList();
+                if (Furnisher.SpecialtyOf(l.Seed) != HospitalSpecialty.Dental)
+                {
+                    others++;
+                    Assert.IsFalse(l.Props.Any(p => DentalOwn.Contains(p.Kind)), $"{name}: no dental piece outside a dental clinic");
+                    continue;
+                }
+                clinics++;
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Infirmary && r.Id != l.VaultRoom))
+                {
+                    var kinds = KindsIn(r);
+                    // (a room passed through, a doorway in the middle of three or four walls, has no wall for a 2.8 m bay: a counter and a cart)
+                    if (Walls(r) >= 3) { Assert.IsFalse(kinds.Any(k => k is PropKind.HospitalBed or PropKind.ExamTable), $"{name}: no bed or couch in a dental surgery"); continue; }
+                    surgeries++;
+                    Assert.IsFalse(kinds.Any(k => k is PropKind.HospitalBed or PropKind.ExamTable), $"{name}: no bed or couch in a dental surgery");
+                    if (kinds.Contains(PropKind.DentalChair)) chairs++;
+                    seen.AppendLine($"{name}: surgery {r.Area:0} m²: {string.Join(", ", kinds.GroupBy(k => k).Select(g => $"{g.Key} x{g.Count()}"))}");
+                }
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Lobby))
+                {
+                    var kinds = KindsIn(r);
+                    if (kinds.Contains(PropKind.DentalReception)) desks++;
+                    seen.AppendLine($"{name}: reception {r.Area:0} m²: {string.Join(", ", kinds.GroupBy(k => k).Select(g => $"{g.Key} x{g.Count()}"))}");
+                }
+            }
+            TestContext.WriteLine(seen.ToString());
+            Assert.GreaterOrEqual(clinics, 3, "dental clinics among the test hospitals");
+            Assert.Greater(others, 0, "other hospitals among them");
+            Assert.GreaterOrEqual(chairs, surgeries * 0.9f, $"surgeries with their dental chair: {chairs} of {surgeries}\n{seen}");
+            Assert.GreaterOrEqual(desks, clinics * 0.8f, $"dental clinics with the practice's front desk: {desks} of {clinics}\n{seen}");
+        }
+
         /// <summary>What the intensive care is furnished with: its beds and their kit, its station and its wall pieces.</summary>
         static readonly HashSet<PropKind> IcuOwn = new()
         {

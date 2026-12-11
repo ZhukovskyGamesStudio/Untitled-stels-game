@@ -45,6 +45,7 @@ namespace Stealth.Level
             PropKind.PharmacySteelShelf, PropKind.PharmacyTable, PropKind.DrugDispenser,
             PropKind.IcuBed, PropKind.IcuBoom, PropKind.Ventilator, PropKind.InfusionPole, PropKind.PatientRecliner, PropKind.IcuWallCounter,
             PropKind.GlassPartition, PropKind.LouvredCupboard, PropKind.AdvancedPc, PropKind.TallStool,
+            PropKind.DentalChair, PropKind.DentalCounter, PropKind.DentalPartition, PropKind.DentalReception, PropKind.Aquarium, // (a dental clinic's own: the chair is the surgery)
         };
 
                 /// <summary>The room takes the furniture of its zone: not a corridor, the robots' own rooms, the intensive care and the archive (only their own pieces), the vault, the shop's bays and booth (the cars there are the robots' work already), nor the test house of every room type.</summary>

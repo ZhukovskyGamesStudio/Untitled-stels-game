@@ -328,6 +328,7 @@ namespace Stealth.EditorTools
             Mat(fx, "Laser", new Color(1f, 0.1f, 0.05f), unlit: true);
             Additive(Mat(fx, "LaserSheet", new Color(1f, 0.12f, 0.06f, 0.28f), unlit: true));
             Translucent(Mat(props, "StairGlass", new Color(0.72f, 0.86f, 0.95f, 0.22f), smoothness: 0.92f));
+            Translucent(Mat(props, "AquariumWater", new Color(0.45f, 0.72f, 0.80f, 0.3f), smoothness: 0.95f)); // a fish tank's water: the fish and plants show through
             Mat(fx, "Radio", new Color(1f, 0.6f, 0.2f), unlit: true);
             Mat(fx, "Stomp", new Color(1f, 0.75f, 0.25f), unlit: true);
             DangerMaterials();

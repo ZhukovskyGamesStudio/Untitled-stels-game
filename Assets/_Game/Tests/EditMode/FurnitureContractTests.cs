@@ -51,6 +51,7 @@ namespace Stealth.Tests
             PropKind.InfoKiosk,      // (its screen's housing)
             PropKind.Ventilator,     // (its front: the machine's panel with the screen, not a door)
             PropKind.ChartingCart,   // (its locked medication bin's front: it does not open)
+            PropKind.DentalCart,     // (its four drawer fronts: one moulded piece by the chair, not storage to search)
         };
 
         /// <summary>

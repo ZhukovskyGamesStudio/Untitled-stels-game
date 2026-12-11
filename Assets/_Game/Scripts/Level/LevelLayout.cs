@@ -140,7 +140,12 @@ namespace Stealth.Level
         // the hospital's records archive (Tools/Blender/hospital_archive_*.py): open shelving of colour-coded charts (wall,
         // double-sided range), the chart trolley; a carriage of compact mobile shelving, steel shelving of archive boxes, the
         // kick stool; the X-ray film rack, the microfiche reader's desk, the sorting table
-        ChartShelf, ChartShelfDouble, FileTrolley, CompactShelving, ArchiveShelf, KickStool, FilmRack, MicroficheDesk, SortingTable }
+        ChartShelf, ChartShelfDouble, FileTrolley, CompactShelving, ArchiveShelf, KickStool, FilmRack, MicroficheDesk, SortingTable,
+        // a dental clinic's pieces (Furnisher.SpecialtyOf; Tools/Blender/hospital_dental_*.py): the dental chair with its light and
+        // delivery unit, the dentist's stool, the intra-oral X-ray on the wall; the surgery's cabinet run with its sink and
+        // sterilizer, the mobile cabinet, the half-glazed partition between two chairs; the practice's front desk, the children's
+        // corner, the oral-care display stand, the waiting room's fish tank
+        DentalChair, OperatorStool, XrayArm, DentalCounter, DentalCart, DentalPartition, DentalReception, KidsCorner, OralCareDisplay, Aquarium }
 
     /// <summary>The house's main job, optional, known from the sewer already: a vault behind three locks, or a hostage in a cage.</summary>
     public enum ObjectiveKind : byte { None, Vault, Hostage }

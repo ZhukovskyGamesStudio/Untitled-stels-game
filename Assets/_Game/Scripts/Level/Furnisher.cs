@@ -311,6 +311,17 @@ namespace Stealth.Level
             [PropKind.FilmRack] = Rect.MinMaxRect(-0.605f, -0.23f, 0.605f, 0.23f),
             [PropKind.MicroficheDesk] = Rect.MinMaxRect(-0.6f, -0.35f, 0.6f, 0.35f),
             [PropKind.SortingTable] = Rect.MinMaxRect(-0.9f, -0.45f, 0.9f, 0.45f),
+            // a dental clinic (hospital_dental_*.py)
+            [PropKind.DentalChair] = Rect.MinMaxRect(-0.528f, -0.929f, 0.528f, 0.929f), // (the headrest at its back, −z; the cuspidor at −x)
+            [PropKind.OperatorStool] = Rect.MinMaxRect(-0.278f, -0.294f, 0.278f, 0.243f),
+            [PropKind.XrayArm] = Rect.MinMaxRect(-0.282f, -0.287f, 0.282f, 0.287f), // (hung 1.11–1.87 m)
+            [PropKind.DentalCounter] = Rect.MinMaxRect(-0.903f, -0.303f, 0.901f, 0.303f), // (wall cupboards 1.5–2.1 m)
+            [PropKind.DentalCart] = Rect.MinMaxRect(-0.248f, -0.26f, 0.248f, 0.26f),
+            [PropKind.DentalPartition] = Rect.MinMaxRect(-0.9f, -0.052f, 0.901f, 0.052f),
+            [PropKind.DentalReception] = Rect.MinMaxRect(-1.0f, -0.405f, 1.0f, 0.406f),
+            [PropKind.KidsCorner] = Rect.MinMaxRect(-0.605f, -0.614f, 0.605f, 0.614f),
+            [PropKind.OralCareDisplay] = Rect.MinMaxRect(-0.303f, -0.184f, 0.303f, 0.184f),
+            [PropKind.Aquarium] = Rect.MinMaxRect(-0.602f, -0.227f, 0.602f, 0.227f),
             [PropKind.DrugDispenser] = Rect.MinMaxRect(-0.5f, -0.38f, 0.5f, 0.41f), // (the keypad on its door out in front)
             // the apartment block (Tools/Blender/apartments.py)
             [PropKind.DoubleBed] = Rect.MinMaxRect(-0.8f, -1.025f, 0.8f, 1.025f),
@@ -329,7 +340,7 @@ namespace Stealth.Level
         /// <summary>Round-2 pieces hung on a wall (a clock, a board, a cabinet): no footprint on the floor to walk into.</summary>
         static readonly HashSet<PropKind> Hung = new() { PropKind.WallClock, PropKind.ProjectorScreen, PropKind.ChangingTable, PropKind.TowelDispenser, PropKind.FireCabinet, PropKind.NoticeBoard, PropKind.MapBoard, PropKind.AlarmPanel, PropKind.DefibCabinet,
             PropKind.HoseReel, PropKind.BedHeadwall, PropKind.BedCurtain, PropKind.SurgicalLights, PropKind.HandSanitizer,
-            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer, PropKind.IcuBoom };
+            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer, PropKind.IcuBoom, PropKind.XrayArm };
 
         /// <summary>
         /// Big pieces that stand higher than a window's sill by more than a monitor does (shelving, lockers, fridges,
@@ -355,6 +366,7 @@ namespace Stealth.Level
             PropKind.PharmacyShelf, PropKind.PharmacyShelfWood, PropKind.PharmacySteelShelf, PropKind.DrugDispenser,
             PropKind.IcuWallCounter, PropKind.LouvredCupboard, PropKind.AdvancedPc, // (not the ICU's glass partition: it hides no window)
             PropKind.ChartShelf, PropKind.ChartShelfDouble, PropKind.CompactShelving, PropKind.ArchiveShelf, PropKind.FilmRack,
+            PropKind.DentalCounter, PropKind.DentalPartition, PropKind.OralCareDisplay, // (the counter's wall cupboards, the partition's glass, the stand's header: not the dental chair — only its slim lamp arm is high, and a chair faces a window)
         };
 
         /// <summary>Pieces that hang on the wall itself: never on a window's glass or its frame.</summary>
@@ -363,7 +375,7 @@ namespace Stealth.Level
             PropKind.WallCabinet, PropKind.WallClock, PropKind.HandDryer, PropKind.TowelDispenser, PropKind.ChangingTable, PropKind.FireCabinet,
             PropKind.NoticeBoard, PropKind.MapBoard, PropKind.AlarmPanel, PropKind.DefibCabinet, PropKind.ProjectorScreen, PropKind.AcousticPanel,
             PropKind.DartBoard, PropKind.HoseReel, PropKind.BedHeadwall, PropKind.SurgicalLights, PropKind.HandSanitizer,
-            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer, PropKind.IcuBoom,
+            PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer, PropKind.IcuBoom, PropKind.XrayArm,
             PropKind.DartBoard, PropKind.HoseReel, PropKind.ConduitGrowth,
         };
 
@@ -410,7 +422,8 @@ namespace Stealth.Level
                 PropKind.SurgicalTable or PropKind.AnesthesiaMachine or PropKind.NurseStationDesk or PropKind.ScrubSink or PropKind.MedFridge or
                 PropKind.DoctorDesk or PropKind.MedWorkstation or PropKind.MorgueCooler or PropKind.MorgueCoolerSmall or PropKind.XrayViewer or PropKind.BiosafetyCabinet or
                 PropKind.AdvancedPc or PropKind.IcuWallCounter or PropKind.IcuCrashCart or PropKind.ChartingCart or PropKind.SupplyCart or
-                PropKind.FileTrolley or PropKind.MicroficheDesk or PropKind.SortingTable or PropKind.KickStool => 1,
+                PropKind.FileTrolley or PropKind.MicroficheDesk or PropKind.SortingTable or PropKind.KickStool or
+                PropKind.DentalReception or PropKind.KidsCorner or PropKind.OralCareDisplay or PropKind.Aquarium => 1,
                 PropKind.PharmacyCounter or PropKind.PharmacyCounterBow or PropKind.PharmacyTable => 1, // (one desk, one computer a room: a medical room is not an office)
             // (drawers: a wall of them in one room was a chore to open, and most were empty)
             PropKind.Cabinet or PropKind.FilingCabinet or PropKind.FilePedestal or
@@ -420,7 +433,8 @@ namespace Stealth.Level
                 PropKind.PlanterLarge or PropKind.BeanBag or PropKind.StandingDesk or PropKind.PlanterDivider or PropKind.PaintRack or
                 PropKind.HoseReel or PropKind.EngineStand or PropKind.OilDrums or PropKind.HandSanitizer or PropKind.Gurney or PropKind.LinenCart or
                 PropKind.AutopsyTable or PropKind.BodyTrolley or PropKind.MorgueCounter or PropKind.AutopsyTableCovered or
-                PropKind.BodyTrolleySheet or PropKind.BodyTrolleyEmpty or PropKind.BloodAnalyser or PropKind.LabFreezer or PropKind.DrugDispenser => 2, // (the lab island is a bench module: rows of them)
+                PropKind.BodyTrolleySheet or PropKind.BodyTrolleyEmpty or PropKind.BloodAnalyser or PropKind.LabFreezer or PropKind.DrugDispenser or
+                PropKind.DentalChair or PropKind.OperatorStool or PropKind.XrayArm or PropKind.DentalCounter or PropKind.DentalCart => 2, // (the lab island is a bench module: rows of them)
             _ => int.MaxValue,
         };
 

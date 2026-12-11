@@ -71,6 +71,7 @@ namespace Stealth.Level
                         RoomType.Lab => Pick(PropKind.RobotArm, PropKind.TrashBin, PropKind.ScopeCart),
                         RoomType.NapRoom => Pick(PropKind.BeanBag, PropKind.FloorLamp, PropKind.NightTable),
                         RoomType.Studio => Pick(PropKind.MicStand, PropKind.FloorLamp, PropKind.GuitarStand, PropKind.AmpCabinet),
+                        RoomType.Infirmary when Dental => Pick(PropKind.Plant, PropKind.DentalCart, PropKind.TrashBin),
                         RoomType.Infirmary => Pick(PropKind.PrivacyScreen, PropKind.Plant, PropKind.IvStand, PropKind.Wheelchair),
                         RoomType.GameRoom => Pick(PropKind.BarStool, PropKind.BeanBag),
                         RoomType.LockerRoom => Pick(PropKind.TrashBin, PropKind.LaundryCart, PropKind.WeighingScale),

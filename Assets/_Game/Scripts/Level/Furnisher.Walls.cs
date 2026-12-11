@@ -326,6 +326,16 @@ namespace Stealth.Level
                     if (roll < 82) return Single(PropKind.DirectoryBoard, 0.85f);
                     if (roll < 92) return Single(PropKind.PlanterLarge, 1.05f);
                     { b.Add(PropKind.Sculpture, f.P(0, 0.45f), f.Face); return 0.7f; }
+                case RoomType.Lobby when Dental:
+                    // a dental practice's waiting room: seats along the walls, the fish tank, the oral-care stand, plants, magazines, water
+                    if (roll < 36) return Single(PropKind.WaitingSeats, 2.5f);
+                    if (roll < 46) return Single(PropKind.Aquarium, FootprintOf(PropKind.Aquarium).width + 0.1f);
+                    if (roll < 54) return Single(PropKind.OralCareDisplay, FootprintOf(PropKind.OralCareDisplay).width + 0.1f);
+                    if (roll < 68) return Single(PropKind.Plant, 0.75f);
+                    if (roll < 78) return Single(PropKind.MagazineRack, 0.6f);
+                    if (roll < 86) return Single(PropKind.WaterCooler, 0.5f);
+                    if (roll < 94) return Hung(PropKind.HandSanitizer, 0.3f);
+                    return Single(PropKind.CoatRack, 0.6f);
                 case RoomType.Lobby when m_L.PlanKind == HouseKind.Hospital:
                     // the admissions' waiting area: rows of seats, water, a wheelchair or two by the door
                     if (roll < 40) return Single(PropKind.WaitingSeats, 2.5f);
@@ -947,6 +957,14 @@ namespace Stealth.Level
                     if (roll < 80) { Single(PropKind.ShoeRack, 1.05f); b.Item(f.P(R(-0.3f, 0.3f) * 0.1f, BackOf(PropKind.ShoeRack), 0.605f)); return 1.05f; }
                     if (roll < 88) return Single(PropKind.WeighingScale, 0.45f);
                     return Single(PropKind.LaundryCart, 0.85f);
+                case RoomType.Infirmary when Dental:
+                    // a dental surgery's walls: the cabinet run, the mobile cabinet, a cupboard, the sanitizer, a plant, a bin
+                    if (roll < 28) { Single(PropKind.DentalCounter, FootprintOf(PropKind.DentalCounter).width + 0.05f); b.Item(f.P(R(-0.07f, 0.07f), BackOf(PropKind.DentalCounter), DentalCounterTop)); return FootprintOf(PropKind.DentalCounter).width + 0.05f; }
+                    if (roll < 44) { Single(PropKind.DentalCart, FootprintOf(PropKind.DentalCart).width + 0.1f); b.Item(f.P(0, BackOf(PropKind.DentalCart) + 0.11f, DentalCartTop)); return FootprintOf(PropKind.DentalCart).width + 0.1f; } // (loot on the front half: trays at the back)
+                    if (roll < 66) return Single(PropKind.Cabinet, 0.95f); // (no X-ray arm or stool here: away from a chair they mean nothing)
+                    if (roll < 80) return Hung(PropKind.HandSanitizer, 0.3f);
+                    if (roll < 88) return Single(PropKind.Plant, 0.75f);
+                    return Single(PropKind.TrashBin, 0.45f);
                 case RoomType.Infirmary:
                     if (roll < 22) { Row(f, b, PropKind.HospitalBed, 2, 1.15f); b.Item(f.P(R(-0.5f, 0.5f), 1.2f, 0.66f)); return 2.3f; }
                     if (roll < 34) { Single(PropKind.MedicineCabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.MedicineCabinet), 1.65f)); return 0.95f; }

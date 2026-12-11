@@ -50,7 +50,7 @@ namespace Stealth.Level
             BeginRoomWalk(room);
             if (room.Id == m_L.VaultRoom) { VaultRoom(room); return; }
             // the way up to the grate first — but after the hospital rooms' own pieces (a ward's beds, a theatre's table): they need those walls
-            bool climbLate = RoomTraits.Equipped(room.Type);
+            bool climbLate = RoomTraits.Equipped(room.Type) || (room.Type == RoomType.Infirmary && Dental); // (a dental surgery's chair first)
             if (!climbLate) Climb(room);
             // islands in the middle: about one and a half times what an office planner would call "enough" — a house to search
             int islands = room.Type switch
@@ -74,6 +74,7 @@ namespace Stealth.Level
                 RoomType.NapRoom => room.Area > 16f ? 1 : 0,
                 RoomType.Studio => room.Area > 14f ? 1 : 0,
                 RoomType.LockerRoom => Mathf.Max(1, Mathf.RoundToInt(room.Area / 18f)),
+                RoomType.Infirmary when Dental => 0, // (the chair is the room's middle: DentalSurgery)
                 RoomType.Infirmary => room.Area > 16f ? 1 : 0,
                 RoomType.GameRoom => Mathf.Max(1, Mathf.RoundToInt(room.Area / 15f)),
                 RoomType.Workshop => Mathf.RoundToInt(room.Area / 70f), // tyres, an engine, the drain cart: the walkway behind the bays stays open
@@ -261,6 +262,14 @@ namespace Stealth.Level
             public const int TwoTerminals = 0, OneTerminal = 1, VideoWall = 2;
             /// <summary>A lobby: the waiting seats (two rows, one), the mailboxes on the wall.</summary>
             public const int Seats = 0, Mailboxes = 2;
+            /// <summary>A dental practice's reception (<see cref="Dental"/>): the front desk with the staff's chair behind it, the fish tank.</summary>
+            public const int DentalDesk = 3, FishTank = 4;
+            /// <summary>
+            /// A dental surgery (<see cref="DentalSurgery"/>): two chairs either side of a half-glazed partition, one chair (each
+            /// head to the wall, the dentist's stool behind it, the X-ray arm on the wall beside it), the chair lying along a
+            /// wall; the cabinet run with its sink and sterilizer; last, the chair and stool alone (no arm: a short wall between doors).
+            /// </summary>
+            public const int DentalPair = 0, DentalChair = 1, DentalAlong = 2, DentalCounter = 3, DentalBare = 4;
             /// <summary>A flat's bathroom: the bath, then the toilet with the basin.</summary>
             public const int Bath = 0, ToiletBasin = 1;
             /// <summary>A hospital's staff lounge in the workshop zone: the plain desk a camera terminal needs (LevelGenerator.PlaceTerminals).</summary>
@@ -307,7 +316,15 @@ namespace Stealth.Level
         /// </summary>
         void Anchor(PlanRoom room)
         {
-            if (room.Type == RoomType.Lobby && m_L.PlanKind == HouseKind.Hospital) { Anchor(room, Option.Seats, 2, false); return; } // the waiting area's rows of seats
+            if (room.Type == RoomType.Lobby && m_L.PlanKind == HouseKind.Hospital)
+            {
+                // a dental practice's front desk with the staff's chair behind it, its fish tank against a wall; every
+                // hospital's waiting area its rows of seats
+                if (Dental) { Anchor(room, Option.DentalDesk, 1, false, 0.8f); Anchor(room, Option.FishTank, 1, false, 0.8f); }
+                Anchor(room, Option.Seats, 2, false);
+                return;
+            }
+            if (room.Type == RoomType.Infirmary && Dental) { DentalSurgery(room); return; }
             if (room.Type == RoomType.Lobby && m_L.PlanKind == HouseKind.Apartments) { Anchor(room, Option.Mailboxes, 1, false, 0.6f); return; } // the entrance hall's mailboxes
             if (room.Type < RoomType.Gym && room.Type is not (RoomType.Kitchen or RoomType.Restroom)) return;
             if (room.Type == RoomType.Restroom)
@@ -923,6 +940,22 @@ namespace Stealth.Level
                 case (RoomType.LockerRoom, Option.Smaller): return Single(PropKind.Lockers, 1.05f);
                 case (RoomType.LockerRoom, Option.Smallest): return Out(PropKind.Bench, 0.3f, 1.65f);
                 case (RoomType.Lobby, Option.Seats): return Row(f, b, PropKind.WaitingSeats, 2, 2.5f);
+                // a dental practice's front desk out from a wall, the staff's chair between it and the wall; its fish tank
+                case (RoomType.Lobby, Option.DentalDesk):
+                {
+                    var d = FootprintOf(PropKind.DentalReception);
+                    b.Add(PropKind.DentalReception, f.P(0, WallGap + 1.0f - d.yMin), f.Face);
+                    b.Add(PropKind.Chair, f.P(R(-0.3f, 0.3f), WallGap + 0.45f), f.Face);
+                    b.Item(f.P(R(-0.5f, 0.5f), WallGap + 1.0f - d.yMin + d.yMax - 0.12f, DentalReceptionLedge));
+                    return d.width + 0.1f;
+                }
+                case (RoomType.Lobby, Option.FishTank):
+                {
+                    var a = FootprintOf(PropKind.Aquarium);
+                    b.Add(PropKind.Aquarium, f.P(0, BackOf(PropKind.Aquarium)), f.Face);
+                    if (m_Rng.NextDouble() < 0.5) b.Item(f.P(R(-0.4f, 0.4f), BackOf(PropKind.Aquarium), AquariumTop)); // (on its flat hood)
+                    return a.width + 0.1f;
+                }
                 case (RoomType.Lobby, Option.Seats + 1): return Single(PropKind.WaitingSeats, 2.5f);
                 case (RoomType.Lobby, Option.Mailboxes): { b.Add(PropKind.Mailboxes, f.P(0, BackOf(PropKind.Mailboxes)), f.Face, solid: false); return 1.25f; } // on the wall
                 // the intensive care's beds one bay at a time (as many as the walls take: a row of them needed one long clear wall,
@@ -1095,6 +1128,46 @@ namespace Stealth.Level
                     b.Add(PropKind.HallHooks, f.P(0.55f, BackOf(PropKind.HallHooks)), f.Face, solid: false);
                     return 2.1f;
                 case (RoomType.FlatHall, Option.Smaller): return Single(PropKind.ShoeCabinet, 0.95f); // a hallway of doors: the shoe cabinet alone
+                // a dental clinic's surgery (DentalSurgery): two chairs either side of their partition (running out from the
+                // wall between them), one chair, the chair lying along the wall with the stool at its head; the cabinet run
+                // with the mobile cabinet beside it
+                case (RoomType.Infirmary, Option.DentalPair) when Dental:
+                {
+                    float h = DentalPairStep / 2f;
+                    DentalBay(b, f, -h, -1f);
+                    DentalBay(b, f, h, 1f);
+                    var p = FootprintOf(PropKind.DentalPartition);
+                    b.Add(PropKind.DentalPartition, f.P(0, p.width / 2f + WallGap), f.Face + 90f);
+                    return DentalPairStep + FootprintOf(PropKind.DentalChair).width + 2f * FootprintOf(PropKind.XrayArm).width;
+                }
+                case (RoomType.Infirmary, Option.DentalChair) when Dental:
+                {
+                    float side = Chance(0.5) ? 1f : -1f, w = DentalBay(b, f, 0f, side);
+                    for (int i = 0; i < b.Pieces.Count; i++) { var q = b.Pieces[i]; q.Pos -= f.U * (side * FootprintOf(PropKind.XrayArm).width / 2f); b.Pieces[i] = q; }
+                    return w + 0.05f;
+                }
+                case (RoomType.Infirmary, Option.DentalBare) when Dental: return DentalBay(b, f, 0f, 0f) + 0.05f;
+                case (RoomType.Infirmary, Option.DentalAlong) when Dental:
+                {
+                    float w = Along(PropKind.DentalChair);
+                    b.Pieces[^1] = new Piece { Kind = PropKind.DentalChair, Pos = b.Pieces[^1].Pos + f.U * 0.3f, Yaw = b.Pieces[^1].Yaw, Solid = true };
+                    b.Add(PropKind.OperatorStool, f.P(-w / 2f, 0.5f), f.Face);
+                    return w + 0.6f;
+                }
+                case (RoomType.Infirmary, Option.DentalCounter) when Dental:
+                {
+                    var k = FootprintOf(PropKind.DentalCounter);
+                    bool cart = Chance(0.6);
+                    var c = FootprintOf(PropKind.DentalCart);
+                    float wide = k.width + (cart ? c.width + 0.1f : 0f), at = -wide / 2f + k.width / 2f;
+                    b.Add(PropKind.DentalCounter, f.P(at, BackOf(PropKind.DentalCounter)), f.Face);
+                    b.Item(f.P(at + R(-0.07f, 0.07f), BackOf(PropKind.DentalCounter), DentalCounterTop)); // (between the sink and the sterilizer)
+                    if (cart) b.Add(PropKind.DentalCart, f.P(wide / 2f - c.width / 2f, BackOf(PropKind.DentalCart)), f.Face);
+                    return wide + 0.05f;
+                }
+                case (RoomType.Infirmary, >= Option.Signature) when Dental:
+                    if (option != Option.Signature) return 0f;
+                    return Along(PropKind.DentalChair);
                 case (RoomType.Infirmary, Option.Biggest): { float w = Along(PropKind.HospitalBed); b.Item(f.P(0, 0.5f, 0.66f)); return w; }
                 case (RoomType.Infirmary, Option.Smaller): { Single(PropKind.MedicineCabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.MedicineCabinet), 1.65f)); return 0.95f; }
                 case (RoomType.Infirmary, Option.Smallest): return Out(PropKind.PrivacyScreen, 0.3f, 1.65f);
@@ -1509,6 +1582,11 @@ namespace Stealth.Level
                     if (roll < 0.5) { b.Add(PropKind.Bench, f.P(0, 0), f.Face); if (Chance(0.5)) b.Item(f.P(R(-0.5f, 0.5f), 0, 0.46f)); }
                     else { b.Add(PropKind.BenchIsland, f.P(0, 0), f.Face); b.Item(f.P(R(-0.6f, 0.6f), Chance(0.5) ? 0.25f : -0.25f, 0.455f)); }
                     break;
+                case RoomType.Infirmary when Dental:
+                    // a dental chair free in the room (no wall took it), the dentist's stool at its head
+                    b.Add(PropKind.DentalChair, f.P(0, 0), f.Face);
+                    b.Add(PropKind.OperatorStool, f.P(R(-0.15f, 0.15f), FootprintOf(PropKind.DentalChair).yMin - 0.35f), f.Face);
+                    break;
                 case RoomType.Infirmary:
                     if (roll < 0.5)
                     {
@@ -1676,6 +1754,16 @@ namespace Stealth.Level
                         b.Add(PropKind.AreaRug, f.P(0, 0.6f), f.Face, solid: false);
                         b.Add(PropKind.CoffeeTable, f.P(0, 0.85f), f.Face);
                         b.Item(f.P(0, 0.85f, 0.42f));
+                    }
+                    break;
+                case RoomType.Lobby when Dental:
+                    // a dental practice's waiting room: the children's corner, the oral-care stand, rows of seats back to back
+                    if (roll < 0.3) b.Add(PropKind.KidsCorner, f.P(0, 0), f.Face);
+                    else if (roll < 0.45) { b.Add(PropKind.OralCareDisplay, f.P(0, 0), f.Face); b.Add(PropKind.Plant, f.P(0.75f, 0), f.Face); }
+                    else
+                    {
+                        b.Add(PropKind.WaitingSeats, f.P(0, 0.35f), f.Face);
+                        b.Add(PropKind.WaitingSeats, f.P(0, -0.35f), f.Back);
                     }
                     break;
                 case RoomType.Lobby when m_L.PlanKind == HouseKind.Hospital:
