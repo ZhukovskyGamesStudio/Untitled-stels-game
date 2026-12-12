@@ -78,8 +78,9 @@ namespace Stealth.UI
         static string HandUse(PlayerController me, PlayerInventory inventory)
         {
             int hand = inventory.Backpack.HandIndex();
-            if (hand < 0) return null;
+            if (hand < 0 || me.Driving) return null; // (the driver's hands are on the wheel)
             var e = inventory.Items[hand];
+            if (e.Shape == ItemCatalog.ShelterMap) return Loc.T("hint.tablet");
             if (e.Shape == ItemCatalog.Flashlight) return e.Color > 0 || me.FlashlightOn ? Loc.T(me.FlashlightOn ? "hint.flashlight.off" : "hint.flashlight.on") : null;
             if (e.Shape == ItemCatalog.Battery)
                 for (int i = 0; i < inventory.Items.Count; i++) if (inventory.Backpack.CanRecharge(i)) return Loc.T("hint.battery.use");

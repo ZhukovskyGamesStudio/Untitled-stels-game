@@ -399,7 +399,7 @@ namespace Stealth.Audio
                 if (cue != AlertCue.None) w.Level = level;
                 if (robot != null && cue == AlertCue.Alert) cue = AlertCue.None; // robots say it instead
                 if (robot != null) UpdateVoice(robot, w);
-                if (d is SecurityCamera) UpdateCameraBeep(d, w);
+                if (d is SecurityCamera or MotionSensor) UpdateCameraBeep(d, w, d is MotionSensor ? AudioRules.MotionBeepPitch : 1f);
                 if (cue != AlertCue.None && Time.time >= w.Cooldown)
                 {
                     Sfx.At(cue == AlertCue.Alert ? Bank.Alert : cue == AlertCue.Suspicious ? Bank.Suspicious : Bank.Lost, d.Position, AudioRules.StingerVolume);
@@ -444,15 +444,15 @@ namespace Stealth.Audio
             Sfx.At(clip, at, AudioRules.StepVolume(step), Sfx.Group.Robots, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(pitchLow, pitchHigh));
         }
 
-        /// <summary>A camera that is noticing someone beeps faster and faster until it raises the alarm.</summary>
-        void UpdateCameraBeep(Detector camera, Watched w)
+        /// <summary>A camera or a motion sensor that is noticing someone beeps faster and faster until it raises the alarm (the sensor lower).</summary>
+        void UpdateCameraBeep(Detector camera, Watched w, float pitch)
         {
             float a = camera.IsHacked ? 0f : camera.Awareness;
             float interval = AudioRules.CameraBeepInterval(a);
             if (float.IsInfinity(interval)) { w.NextBeep = 0f; return; }
             if (Time.time < w.NextBeep) return;
             if (w.NextBeep > 0f || a > 0.05f)
-                Sfx.At(Bank.CameraBeep, camera.Position, AudioRules.CameraBeepVolume, Sfx.Group.Robots, AudioRules.CameraBeepPitch(a));
+                Sfx.At(Bank.CameraBeep, camera.Position, AudioRules.CameraBeepVolume, Sfx.Group.Robots, pitch * AudioRules.CameraBeepPitch(a));
             w.NextBeep = Time.time + interval;
         }
 

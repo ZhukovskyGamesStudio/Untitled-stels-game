@@ -428,6 +428,9 @@ namespace Stealth.EditorTools
         /// <summary>How far a shaft's fill light reaches, metres (under 3: LightLeakTests; the highest ends below the lid).</summary>
         const float ShaftFillRange = 2.4f;
 
+        /// <summary>Where the lever's mounting plate sits on the portal's jamb (gate space: the exit's face, beside the opening).</summary>
+        static readonly Vector3 LeverOnJamb = new(0.362f, 1.25f, 3.17f);
+
         /// <summary>The gate: the frame, the shutter (a collider while it is down) and the lever on the exit's side.</summary>
         static GameObject BuildSewerGate()
         {
@@ -440,11 +443,14 @@ namespace Stealth.EditorTools
             box.size = new Vector3(0.3f, 3.3f, 5.8f);
             gate.Door = door.transform;
             gate.DoorCollider = box;
-            var lever = SewerModel("sewer_lever", root.transform, new Vector3(1.2f, 1.25f, 3.72f), 180f, false, "Lever");
+            // the lever on the portal's jamb beside the opening, on the exit's face (facing +X), not on the tunnel's wall
+            var lever = SewerModel("sewer_lever", root.transform, LeverOnJamb, 90f, false, "Lever");
             lever.AddComponent<GateLever>();
             gate.Handle = Find(lever, "AccentHandle");
-            // a small spot over the lever (placed with it, SewerLocation.PlaceLever): red while the way is shut, so it is found in the dark
-            gate.LeverLight = LevelLightBuilder.Lamp(root.transform, "LeverLight", new Vector3(1.2f, 2.1f, 3.2f), Quaternion.Euler(70f, 0f, 0f), LightType.Spot, new Color(1f, 0.25f, 0.15f), 4f, 3.2f);
+            var bulb = Find(lever, "GlowBulb");
+            gate.LeverBulb = bulb != null ? bulb.GetComponent<Renderer>() : null;
+            // its light comes from its caged bulb over the box: red while the way is shut, so it is found in the dark
+            gate.LeverLight = LevelLightBuilder.Lamp(lever.transform, "LeverLight", new Vector3(0f, 0.4f, 0.12f), Quaternion.Euler(55f, 0f, 0f), LightType.Spot, new Color(1f, 0.25f, 0.15f), 4f, 3.2f);
             gate.LeverLight.spotAngle = 70f;
             gate.HazardLights = new[]
             {

@@ -34,6 +34,9 @@ namespace Stealth.Vehicles
         /// <summary>How deep the shafts pull a thing below the mouth before it is gone, metres (out of sight in the funnel).</summary>
         const float PullDepth = 0.6f;
         /// <summary>Where on the mouth the shafts take things: the bottom of the heap (mouth-local, metres).</summary>
+        /// <summary>Where a waiting thing rests over the mouth (its lowest layer), and how much higher each layer is, metres.</summary>
+        const float WaitFloor = 0.02f, WaitLayer = 0.06f;
+
         static readonly Vector3[] LaneSpots = { new(-0.1f, 0.02f, 0.04f), new(0.1f, 0.02f, -0.02f), new(0f, 0.02f, -0.1f) };
 
         class Shown
@@ -48,6 +51,9 @@ namespace Stealth.Vehicles
             public float Half { get; init; }
             public float Height { get; init; } // half its height as it goes in, and its whole height
             public bool Taken;           // the shafts have it (crunch played)
+            public Quaternion? Turn;     // as it is now shown, eased towards its pose (a waiting thing lies, a taken one stands)
+            public Quaternion Lying { get; init; } // how it waits: its longest side level, low in the mouth
+            public float LyingHalf { get; init; } // half its height lying
             public Color Tint { get; init; }
         }
 
@@ -97,14 +103,15 @@ namespace Stealth.Vehicles
                     int k = waiting++;
                     float a = k * 2.399f;                       // golden angle: spread round the mouth
                     float r = k == 0 ? 0.05f : 0.16f;
-                    // standing on its lower end (its box's centre half its height over where it rests)
-                    place = new Vector3(Mathf.Cos(a) * r, 0.1f + 0.11f * (k / 3 + (k % 3) * 0.3f) + s.Half, Mathf.Sin(a) * r);
-                    turn = s.Spin;
+                    // lying on the shafts, low in the mouth (standing on its end it towered over the hopper)
+                    place = new Vector3(Mathf.Cos(a) * r, WaitFloor + WaitLayer * (k / 3 + (k % 3) * 0.3f) + s.LyingHalf, Mathf.Sin(a) * r);
+                    turn = s.Lying;
                     // landing: from above the mouth, it falls onto the heap
                     s.Pos = Vector3.Lerp(s.Pos, place, 1f - Mathf.Exp(-9f * dt));
                     s.Piece.gameObject.SetActive(true);
                 }
-                t.rotation = Mouth.rotation * turn;
+                s.Turn = s.Turn.HasValue ? Quaternion.Slerp(s.Turn.Value, turn, 1f - Mathf.Exp(-10f * dt)) : turn;
+                t.rotation = Mouth.rotation * s.Turn.Value;
                 t.position = Mouth.TransformPoint(s.Pos) - t.rotation * s.Centre;
             }
 
@@ -168,11 +175,13 @@ namespace Stealth.Vehicles
                 var box = LocalBox(piece);
                 var spin = Shredder.FeedTurn(box.size, seed);
                 float half = Shredder.HalfHeight(spin, box.size);
+                var lying = Quaternion.AngleAxis(90f, Vector3.right) * spin; // its long axis (upright in spin) laid level
                 next.Add(new Shown
                 {
                     Piece = piece, Shape = p.Shape, Color = p.Color, Start = p.Start,
                     Pos = new Vector3(0f, 0.9f + 0.15f * dropped++ + half, 0f),
                     Spin = spin, Centre = box.center, Half = half, Height = 2f * half,
+                    Lying = lying, LyingHalf = Shredder.HalfHeight(lying, box.size),
                     Tint = TintOf(p.Shape, p.Color),
                 });
             }
