@@ -54,7 +54,7 @@ namespace Stealth.Level
             for (int i = 0; i < plan.Walls.Count; i++)
             {
                 var w = plan.Walls[i];
-                if (w.Exterior || (w.RoomA >= 0) == (w.RoomB >= 0)) continue;
+                if (w.Exterior || w.Floor < c.Ground || (w.RoomA >= 0) == (w.RoomB >= 0)) continue; // (not in the basement)
                 int room = Mathf.Max(w.RoomA, w.RoomB);
                 if (plan.Rooms[room].Type != RoomType.Corridor) continue;
                 var mid = (w.A + w.B) / 2f;

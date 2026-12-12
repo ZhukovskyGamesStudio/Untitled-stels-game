@@ -72,7 +72,7 @@ namespace Stealth.Level
             var landing = inner.Count > 0 ? inner[0] : Quaternion.Euler(0f, -90f, 0f) * along;
             if (Art.LiftDoor != null)
                 Place(Art.LiftDoor, $"LiftDoor{CurrentFloor}", mid, Quaternion.LookRotation(landing)).GetComponent<LiftDoor>()?.Configure(CurrentFloor);
-            if (CurrentFloor != 0 || Art.LiftCab == null) return;
+            if (CurrentFloor != Layout.Ground || Art.LiftCab == null) return; // (it stands on the street's floor: never in the basement)
             var cab = Art.LiftCab.GetComponent<LiftCab>();
             float half = cab != null ? cab.HalfSize.y : 1.05f;
             // the cab's front a few centimetres off the shaft's wall, its middle in the well across
@@ -80,7 +80,7 @@ namespace Stealth.Level
             var at = new Vector3(well.center.x, 0f, well.center.y);
             var front = mid - landing * (LevelMetrics.WallThickness / 2f + 0.03f + half);
             at += Vector3.Project(front - at, landing);
-            Place(Art.LiftCab, "LiftCab", at, Quaternion.LookRotation(landing)).GetComponent<LiftCab>()?.Configure(Layout.Floors);
+            Place(Art.LiftCab, "LiftCab", at, Quaternion.LookRotation(landing)).GetComponent<LiftCab>()?.Configure(Layout.Floors, Layout.Ground);
         }
 
         /// <summary>The vault's doorway (<see cref="LevelLayout.VaultDoorway"/>) — wider, for the round bank door.</summary>

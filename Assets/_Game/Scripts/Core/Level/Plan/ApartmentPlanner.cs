@@ -61,7 +61,9 @@ namespace Stealth.Level
             // the back flat from 9 m to 12 m (two rooms: 54–72 m²), the front ones 8 to 9.5 m (48–57 m²)
             int side = 9 + rng.Next(4);
             // a lift beside the stairs: always in a tall block, sometimes in a lower one (its own stream)
-            bool lift = c.Floors >= c.B.LiftAlwaysFrom || c.Rng(0x11F7).NextDouble() < c.B.LiftChance;
+            // (its storeys over the basement: the lift never goes down there, HousePlan.Ground)
+            int storeys = c.Floors >= 2 ? c.Floors - 1 : c.Floors;
+            bool lift = storeys >= c.B.LiftAlwaysFrom || c.Rng(0x11F7).NextDouble() < c.B.LiftChance;
             int liftW = lift ? LiftWidth : 0;
             int width = side + liftW + StairwellWidth;
             int front = Mathf.RoundToInt(FlatDepth * M);

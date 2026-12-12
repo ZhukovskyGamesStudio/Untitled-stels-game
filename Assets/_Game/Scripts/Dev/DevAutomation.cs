@@ -34,6 +34,7 @@ namespace Stealth.Game
         GpuScenarios m_GpuPart;
         HeldShotsScenarios m_HeldShotsPart;
         HousesScenarios m_HousesPart;
+        BasementScenarios m_BasementPart;
         IsolateScenarios m_IsolatePart;
         KindRoomsScenarios m_KindRoomsPart;
         LampsScenarios m_LampsPart;
@@ -75,6 +76,7 @@ namespace Stealth.Game
         public GpuScenarios Gpu => m_GpuPart ??= new GpuScenarios(this);
         public HeldShotsScenarios HeldShots => m_HeldShotsPart ??= new HeldShotsScenarios(this);
         public HousesScenarios Houses => m_HousesPart ??= new HousesScenarios(this);
+        public BasementScenarios Basement => m_BasementPart ??= new BasementScenarios(this);
         public IsolateScenarios Isolate => m_IsolatePart ??= new IsolateScenarios(this);
         public KindRoomsScenarios KindRooms => m_KindRoomsPart ??= new KindRoomsScenarios(this);
         public LampsScenarios Lamps => m_LampsPart ??= new LampsScenarios(this);
@@ -539,6 +541,7 @@ namespace Stealth.Game
             m_Scenarios["texmem"] = TexMem.TexMemScenario;
             m_Scenarios["content"] = Content.ContentScenario;
             m_Scenarios["houses"] = Houses.HousesScenario;
+            m_Scenarios["basement"] = Basement.BasementScenario;
             m_Scenarios["kindrooms"] = KindRooms.KindRoomsScenario;
             m_Scenarios["outside"] = Outside.OutsideScenario;
             m_Scenarios["lasers"] = RobotChecks.LasersScenario;

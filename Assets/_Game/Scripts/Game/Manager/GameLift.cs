@@ -39,7 +39,7 @@ namespace Stealth.Game
         internal void LiftServer(PlayerController player, int floor, bool cab)
         {
             if (m_Game.Phase != RunPhase.Playing || ActiveLevel.Layout == null || !ActiveLevel.Layout.HasLift) return;
-            if (floor < 0 || floor >= ActiveLevel.Layout.Floors) return;
+            if (floor < ActiveLevel.Layout.Ground || floor >= ActiveLevel.Layout.Floors) return; // (not down into the basement)
             // a floor button only from inside the cab (the server checks where the player is)
             if (cab && (TheLiftCab == null || !TheLiftCab.Holds(player.transform.position))) return;
             m_Game.Lift = LiftRules.Request(m_Game.Lift, floor, Session.ServerTime, LiftTimes.LiftFloorTime, LiftTimes.LiftDoorTime);

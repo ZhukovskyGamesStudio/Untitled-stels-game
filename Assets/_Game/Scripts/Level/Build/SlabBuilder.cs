@@ -19,7 +19,9 @@ namespace Stealth.Level
             var plan = Plan;
             var holes = new List<Rect>();
             foreach (var s in Layout.Stairs) if (s.Floor + 1 == f) holes.Add(StairHoles.HoleOf(s));
-            if (Layout.HasLift) holes.Add(Layout.LiftWell); // the lift's cab rides through every floor (a pit under the ground floor: its floor is the cab's)
+            // the lift's cab rides through every floor from the street's (a pit under it: its floor is the cab's; the basement's
+            // shaft under the pit is sealed and floored)
+            if (Layout.HasLift && f >= Layout.Ground) holes.Add(Layout.LiftWell);
             if (f == 0) // the shaft down to the basement, the exit hatch's well (3 x 3 cells each)
                 holes.AddRange(Layout.ShaftHoles);
             if (Layout.SealedRoom >= 0 && Layout.Plan.Rooms[Layout.SealedRoom].Floor + 1 == f) holes.Add(Layout.SealedHole); // the hatch down into the conspiracy room

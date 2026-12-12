@@ -69,7 +69,7 @@ namespace Stealth.EditorTools
                 // the lock post: beside the hatch on the side one steps off the ladder, its keypads facing away from the hole
                 var post = new GameObject("LockPost").transform;
                 post.SetParent(go.transform, false);
-                post.localPosition = new Vector3(0.62f, 0f, half + 0.22f);
+                post.localPosition = new Vector3(Stealth.Level.ConspiracyRoom.PostAside, 0f, half + 0.22f);
                 ChamferBox(post, "Post", new Vector3(0f, 0.6f, 0f), new Vector3(0.28f, 1.2f, 0.16f), M("PropAccent"), 0.01f);
                 ChamferBox(post, "Foot", new Vector3(0f, 0.015f, 0f), new Vector3(0.38f, 0.03f, 0.26f), M("Metal"), 0.006f);
                 var postCollider = post.gameObject.AddComponent<BoxCollider>();

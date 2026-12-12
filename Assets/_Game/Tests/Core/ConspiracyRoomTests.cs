@@ -82,6 +82,38 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheLockPostFacesTheRoomUpstairsWithRoomToStandAtIt()
+        {
+            foreach (var l in Houses().Where(h => h.Objective == ObjectiveKind.Conspiracy))
+            {
+                var turn = Quaternion.Euler(0f, l.SealedHatchYaw, 0f);
+                var above = l.Plan.RoomAt(l.SealedHatch + Vector3.up * 0.3f + turn * Vector3.forward * (Basement.ShaftHalf + 0.55f));
+                Assert.IsNotNull(above, $"seed {l.Seed}: a room upstairs");
+                var post = l.SealedHatch + turn * new Vector3(ConspiracyRoom.PostAside, 0f, Basement.ShaftHalf + 0.22f);
+                var stand = post + turn * Vector3.forward * 1.0f;
+                Assert.AreEqual(above.Id, l.Plan.RoomAt(stand + Vector3.up * 0.3f)?.Id, $"seed {l.Seed}: one stands in front of the keypads in the room (not the facade)");
+                foreach (var p in l.Props)
+                    if (LevelLayout.FloorOf(p.Position.y + 0.1f) == above.Floor)
+                        Assert.Greater(new Vector2(p.Position.x - stand.x, p.Position.z - stand.z).magnitude, 0.4f, $"seed {l.Seed}: a {p.Kind} stands where one types the codes");
+            }
+        }
+
+        [Test]
+        public void NoFurnitureStandsInFrontOfTheClothes()
+        {
+            foreach (var l in Houses().Where(h => h.Objective == ObjectiveKind.Conspiracy))
+            {
+                var c = l.SealedClothes;
+                var room = l.Plan.Rooms[l.SealedRoom];
+                var front = (Vector3)c + Quaternion.Euler(0f, c.w, 0f) * Vector3.forward * 0.35f;
+                Assert.AreEqual(l.SealedRoom, l.Plan.RoomAt(front + Vector3.up * 0.3f)?.Id, $"seed {l.Seed}: the hanger faces into the room");
+                foreach (var p in l.Props)
+                    if (LevelLayout.FloorOf(p.Position.y + 0.1f) == room.Floor)
+                        Assert.Greater(new Vector2(p.Position.x - front.x, p.Position.z - front.z).magnitude, 0.45f, $"seed {l.Seed}: a {p.Kind} stands in front of the clothes (a TV stand hid them)");
+            }
+        }
+
+        [Test]
         public void FoundClothesListsReadBackAsTheyWereWritten()
         {
             var set = Player.ClothesUnlocks.Parse("trench, nonsense,parka");

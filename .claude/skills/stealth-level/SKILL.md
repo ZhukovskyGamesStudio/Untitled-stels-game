@@ -113,7 +113,7 @@ a third pass of `ChargingRooms.Take` that turns it yellow). Floors under `Ground
 no street doors or balconies (`OuterDoors`, `ApartmentOpenings`; the typical floor's stream is `Ground + 1`); the yard, the
 city and the fence are lifted by `GroundY` (`SlabBuilder.BuildYard`, `CityBuilder`: the house's footprint is cut out of the
 street so its asphalt does not close the stairs down); the map counts floors as residents do (`LevelLayout.FloorNumber`:
-−1, 1, 2…). Checked by `ApartmentTests`.
+−1, 1, 2…). Checked by `ApartmentTests`. The lift never goes down there (2026-12-12): its cab parks on `Ground` (`GameStarts`), the cab is built on the ground floor with buttons from `Ground` up (`LiftCab.Configure(floors, lowest)`), `GameLift.LiftServer` refuses floors below `Ground`, and the basement has neither lift doorways nor a well hole in its ceiling (`LiftTests`). In game: autopilot scenario `basement` (street, yard, lobby, basement, both hatches, the conspiracy room).
 
 ## Щели и «Я застрял»
 

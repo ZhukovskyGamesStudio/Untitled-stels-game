@@ -74,6 +74,8 @@ namespace Stealth.UI
         public const int CampLevels = 5;
 
         bool m_Invulnerable, m_Invisible;
+        /// <summary>The player the panel's flags were last given to: a new one (a respawn) gets them again.</summary>
+        PlayerController m_SyncedTo;
         int m_CampVersion = -1;
         Tab m_Tab;
         int m_LocVersion = -1, m_UpgradesVersion = -1;
@@ -187,7 +189,8 @@ namespace Stealth.UI
         void Update()
         {
             if (Me == null || !BuildVariants.HasCheats) { Show(false); return; } // (a release player has no cheats)
-            Sync(Me, m_Invulnerable, m_Invisible);
+            // (only to a new player: every frame it undid what anything else set — the autopilot's invulnerability)
+            if (Me != m_SyncedTo) { Sync(Me, m_Invulnerable, m_Invisible); m_SyncedTo = Me; }
             if (!GameMenu.IsOpen && Controls.Pressed(GameAction.Cheats)) Show(!IsOpen);
             if (GameMenu.IsOpen && IsOpen) Show(false);
             if (!IsOpen) return;

@@ -625,6 +625,9 @@ namespace Stealth.Game
         /// <summary>Server, cheat: a house of this kind now (<see cref="GameStarts.StartHouseServer"/>).</summary>
         public void StartHouseServer(HouseKind kind) => Starts.StartHouseServer(kind);
 
+        /// <summary>The autopilot: a house of <paramref name="kind"/> where the conspiracy theorist lives (<see cref="GameStarts.StartConspiracyHouseServer"/>).</summary>
+        public void StartConspiracyHouseServer(HouseKind kind) => Starts.StartConspiracyHouseServer(kind);
+
         /// <summary>Server: a player pressed R after a failed run (<see cref="GameStarts.RestartRunServer"/>).</summary>
         public void RestartRunServer() => Starts.RestartRunServer();
 

@@ -98,7 +98,8 @@ namespace Stealth.Game
             m_Game.Hacks.Hacked.Clear();
             m_Game.CodeSafes.ClearSafeEntries();
             m_Game.OpenedVersion++;
-            m_Game.Lift = LiftState.ParkedAt(0); // a new house: the lift stands open on the ground floor
+            // a new house: the lift stands open on the street's floor (it never goes down into the apartment block's basement)
+            m_Game.Lift = LiftState.ParkedAt(ActiveLevel.Layout != null ? ActiveLevel.Layout.Ground : 0);
             m_Game.LeaveAt = 0;
             m_Game.GoAt = 0;
             m_Game.ChosenLane = -1;
@@ -175,17 +176,37 @@ namespace Stealth.Game
         /// </summary>
         public void StartHouseServer(HouseKind kind)
         {
+            LeaveForCheat();
+            int index = Mathf.Max(0, m_Game.Level.Index);
+            int seed = HouseKinds.SeedOf(kind, index, LevelRandom.Mix(m_Game.m_RunSeed, m_Game.Level.Seed, ++m_CheatHouses));
+            if (seed == 0) return;
+            StartLevel(index, Mathf.Max(0, m_Game.Level.Lane), seed);
+            m_Game.Banner(Loc.Pack("banner.house", index + 1));
+        }
+
+        /// <summary>
+        /// The autopilot's way into the conspiracy theorist's house (scenario "basement"): a house of <paramref name="kind"/>
+        /// at the first depth the route map gives him (<see cref="RunMap.ConspiracyFrom"/>, or this house's), on his lane.
+        /// </summary>
+        public void StartConspiracyHouseServer(HouseKind kind)
+        {
+            var map = new RunMap(m_Game.m_RunSeed);
+            int index = Mathf.Max(RunMap.ConspiracyFrom, m_Game.Level.Index), lane = map.ConspiracyLane(index);
+            int seed = HouseKinds.SeedOf(kind, index, LevelRandom.Mix(m_Game.m_RunSeed, m_Game.Level.Seed, ++m_CheatHouses));
+            if (seed == 0 || lane < 0) return;
+            LeaveForCheat();
+            StartLevel(index, lane, seed);
+        }
+
+        /// <summary>A cheat's new house: the drive, the car's seats and the hatches let go.</summary>
+        void LeaveForCheat()
+        {
             m_Game.Arrivals.CancelArrival();
             m_Game.DriveUntil = 0;
             m_Game.GoAt = 0;
             m_Game.LeaveAt = 0;
             TheCar?.ClearSeatsServer();
             foreach (var p in PlayerController.All) p.Callouts.LeaveHatchServer();
-            int index = Mathf.Max(0, m_Game.Level.Index);
-            int seed = HouseKinds.SeedOf(kind, index, LevelRandom.Mix(m_Game.m_RunSeed, m_Game.Level.Seed, ++m_CheatHouses));
-            if (seed == 0) return;
-            StartLevel(index, Mathf.Max(0, m_Game.Level.Lane), seed);
-            m_Game.Banner(Loc.Pack("banner.house", index + 1));
         }
 
         public void RestartRunServer()

@@ -62,8 +62,12 @@ namespace Stealth.Level
                 l.SealedHatchYaw = yaw;
                 l.SealedClimb = Climb(hatch, yaw, room.Floor);
                 // the hatch and the step off it upstairs, the ladder's foot down here: no furniture
-                furnisher?.Reserve(room.Floor + 1, hatch + Turn(yaw) * new Vector3(0f, 0f, 0.4f), Basement.ShaftHalf + 0.6f);
+                furnisher?.Reserve(room.Floor + 1, hatch + Turn(yaw) * new Vector3(0f, 0f, 0.6f), Basement.ShaftHalf + 0.75f); // (and the keypads' front)
                 furnisher?.Reserve(room.Floor, new Vector3(hatch.x, LevelLayout.FloorY(room.Floor), hatch.z), Basement.ShaftHalf + 0.4f);
+                // the clothes on their hanger: a wall of their own before the furniture comes (a TV stand hid them)
+                l.SealedClothes = Hanger(l, room);
+                var hanger = (Vector3)l.SealedClothes;
+                furnisher?.Reserve(room.Floor, hanger + Turn(l.SealedClothes.w) * new Vector3(0f, 0f, 0.35f), 0.55f);
                 l.SealedCodes[0] = CodeLock.RandomCode(rng);
                 l.SealedCodes[1] = CodeLock.RandomCode(rng);
                 return true;
@@ -111,13 +115,20 @@ namespace Stealth.Level
                     var centre = new Vector2((x + n / 2f) * HousePlan.Res, (z + n / 2f) * HousePlan.Res);
                     if ((centre - new Vector2(room.Center.x, room.Center.z)).magnitude < 1.2f) continue; // the room's ceiling lamp
                     if (Blocked(l, f, centre) || Blocked(l, f + 1, centre)) continue;
-                    // the side the climber steps off to upstairs: two cells beyond the hole, the same room
+                    // the side the climber steps off to upstairs, the same room: the step beyond the hole, the lock post beside
+                    // it and a player standing in front of its keypads (a post against the facade had its pads to the wall)
+                    bool Up(Vector2 p)
+                    {
+                        var cell = HousePlan.CellOf(p);
+                        return plan.KindAt(f + 1, cell.x, cell.y) == CellKind.Room && plan.IdAt(f + 1, cell.x, cell.y) == above;
+                    }
                     for (int side = 0; side < 4; side++)
                     {
                         var d = Side(side);
-                        var step = centre + d * (Basement.ShaftHalf + 0.55f);
-                        var cell = HousePlan.CellOf(step);
-                        if (plan.KindAt(f + 1, cell.x, cell.y) == CellKind.Room && plan.IdAt(f + 1, cell.x, cell.y) == above)
+                        var across = new Vector2(d.y, -d.x); // the post's side (its local +x)
+                        float edge = Basement.ShaftHalf;
+                        if (Up(centre + d * (edge + 0.55f)) && Up(centre + d * (edge + PadsClear)) && Up(centre + d * (edge + PadsClear) + across * PostAside)
+                            && Up(centre + d * (edge + 0.3f) + across * (PostAside + 0.25f)))
                             spots.Add((new Vector2Int(x, z), side));
                     }
                 }
@@ -128,6 +139,12 @@ namespace Stealth.Level
             yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
             return true;
         }
+
+        /// <summary>The lock post beside the hole, metres along its edge (<c>FittingsBuilder</c>: the post at x 0.62).</summary>
+        public const float PostAside = 0.62f;
+
+        /// <summary>How far beyond the hole's edge the floor must be the room's: the post and a player in front of its keypads.</summary>
+        internal const float PadsClear = 1.35f;
 
         static Vector2 Side(int side) => side switch { 0 => Vector2.right, 1 => Vector2.left, 2 => Vector2.up, _ => Vector2.down };
 
@@ -190,7 +207,6 @@ namespace Stealth.Level
                 if (l.Plan.RoomAt(spots[k] + Vector3.up * 0.3f)?.Id == room.Id) { inside.Add(spots[k]); spots.RemoveAt(k); }
             if (inside.Count < 2) inside.AddRange(Items.LootPlanner.FloorSpots(l, new HashSet<int> { room.Id }, 2 - inside.Count, 0.6f));
             for (int k = 0; k < 2; k++) l.SealedLoot.Add(k < inside.Count ? inside[k] : new Vector3(room.Center.x, LevelLayout.FloorY(room.Floor) + 0.02f, room.Center.z));
-            l.SealedClothes = Hanger(l, room);
         }
 
         /// <summary>The clothes' hanger: on the middle of the room's longest free wall stretch, facing in (x, y, z, its yaw).</summary>
