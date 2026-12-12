@@ -360,6 +360,22 @@ namespace Stealth.Level
 
         static int ExitRoomId(LevelLayout l) => l.ExitRoom;
 
+        /// <summary>
+        /// The room has cut corners (pocket cells, a stepped diagonal wall): no straight stretch of wall for the vault's cash
+        /// shelves, and the treasure lies on them only — such a room is no vault.
+        /// </summary>
+        static bool HasPockets(HousePlan plan, PlanRoom r)
+        {
+            var b = r.Bounds;
+            for (float x = b.xMin + HousePlan.Res * 0.5f; x < b.xMax; x += HousePlan.Res)
+                for (float z = b.yMin + HousePlan.Res * 0.5f; z < b.yMax; z += HousePlan.Res)
+                {
+                    var c = HousePlan.CellOf(new Vector2(x, z));
+                    if (plan.KindAt(r.Floor, c.x, c.y) == CellKind.Pocket) return true;
+                }
+            return false;
+        }
+
         static bool Plain(LevelLayout l, PlanRoom r) =>
             r.Id != l.LobbyRoom && r.Id != l.HiddenRoom && r.Id != ExitRoomId(l) && r.Levels == 1 &&
             !RoomTraits.Circulation(r.Type) && !RoomTraits.FloorTaken(r.Type) && !HasStair(l, r.Id);
@@ -462,7 +478,7 @@ namespace Stealth.Level
                 int v = 0;
                 foreach (int id in behind) v = id;
                 var room = plan.Rooms[v];
-                if (!Plain(l, room) || room.Area < s.VaultArea.x || room.Area > s.VaultArea.y || !OnlyWayIn(plan, v, i)) continue;
+                if (!Plain(l, room) || room.Area < s.VaultArea.x || room.Area > s.VaultArea.y || HasPockets(plan, room) || !OnlyWayIn(plan, v, i)) continue;
                 var w = plan.Walls[plan.Openings[i].Wall];
                 int outside = w.RoomA == v ? w.RoomB : w.RoomA;
                 var (oldOpening, oldDoorway) = (plan.Openings[i], l.Doorways[i]);
@@ -502,7 +518,7 @@ namespace Stealth.Level
         /// The vault's treasure off the floor: once the vault is furnished, onto the tops of the stacks of cash on its cash
         /// shelves (<see cref="FurnishGeometry.CashShelfSpots"/>; not where a loot spot already is), in a shuffled order (its own
         /// stream) so the first few — the ones the server lays — are spread over the shelves, each with its long side along
-        /// its shelf. With fewer than three such places (a vault of deposit boxes only) the ring on the floor stays.
+        /// its shelf. The ring on the floor is only a placeholder until then: nothing of the treasure is left on the floor.
         /// </summary>
         public static void ShelveTreasure(LevelLayout l)
         {
@@ -521,7 +537,7 @@ namespace Stealth.Level
                     if (!taken) spots.Add((at, p.RotationY));
                 }
             }
-            if (spots.Count < 3) return;
+            // (never on the floor: a vault whose shelves found no place keeps no treasure rather than a ring on the floor)
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.VaultShelves, 0));
             for (int i = spots.Count - 1; i > 0; i--)
             {

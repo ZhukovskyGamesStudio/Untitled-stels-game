@@ -39,10 +39,9 @@ namespace Stealth.Tests
                 // the loot spots in the vault: on a shelf's stack of money (the gold's pyramid has none: things slid off it)
                 foreach (var s in l.ItemSpots.Where(s => l.Plan.RoomAt(s + Vector3.up * 0.3f)?.Id == l.VaultRoom))
                     Assert.IsTrue(OnACashShelf(l, s), $"{at}: a loot spot in the vault at {s} is on no cash shelf's stack");
-                if (l.VaultTreasureYaw.Count == 0) continue; // (no cash shelf at all: the ring on the floor stays)
                 shelved++;
                 Assert.AreEqual(l.VaultTreasure.Count, l.VaultTreasureYaw.Count, at);
-                Assert.Greater(l.VaultTreasure.Count, 2, $"{at}: room for the treasure");
+                Assert.GreaterOrEqual(l.VaultTreasure.Count, new Stealth.Items.ObjectiveSettings().VaultTreasure, $"{at}: room on the shelves for the whole treasure");
                 foreach (var t in l.VaultTreasure)
                 {
                     Assert.IsTrue(OnACashShelf(l, t), $"{at}: treasure at {t} is not on a shelf");
@@ -52,7 +51,7 @@ namespace Stealth.Tests
                 Assert.AreEqual(l.VaultTreasure.Count, l.VaultTreasure.Distinct().Count(), $"{at}: one thing a place");
             }
             Assert.Greater(vaults, 0, "the sample has vaults");
-            Assert.GreaterOrEqual(shelved, vaults - 1, "nearly every vault's treasure is on its shelves");
+            Assert.AreEqual(vaults, shelved, "every vault's treasure is on its shelves");
         }
 
         [Test]

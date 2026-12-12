@@ -564,11 +564,8 @@ namespace Stealth.Level
             if (Zoo.width > 0f && p.y > PensY - 1f && Zoo.Contains(new Vector2(p.x, p.z))) return true;               // and its robot zoo
             if (Basement.Contains(Cellar, p)) return true;
             if (Plan == null) return false;
-            if (Plan.IsInside(new Vector2(p.x, p.z))) return true;
-            // a balcony is the house's too: no gas up there
-            foreach (var b in Plan.Balconies)
-                if (b.Area.Contains(new Vector2(p.x, p.z)) && Mathf.Abs(p.y - FloorY(b.Floor) - 1f) < 1.6f) return true;
-            return false;
+            // (a balcony is outside: the gas is out there too, its clock runs as on the street)
+            return Plan.IsInside(new Vector2(p.x, p.z));
         }
 
         /// <summary>

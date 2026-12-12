@@ -172,6 +172,12 @@ namespace Stealth.Game
         /// <summary>The building where a player picks something (the HR tent: a class, the food storehouse: a start item), or false.</summary>
         public static bool PicksAt(CampBuilding building) => building is CampBuilding.Hr or CampBuilding.Storehouse;
 
+        /// <summary>A building whose stand opens a sheet: those that pick, and the barracks (the stalls they have opened, to see).</summary>
+        public static bool HasSheet(CampBuilding building) => PicksAt(building) || building == CampBuilding.Barracks;
+
+        /// <summary>How many kinds of stall the barracks can open (<see cref="SewerStall"/>).</summary>
+        public const int StallKinds = 3;
+
         /// <summary>How many things <paramref name="building"/> picks from, open or not (the classes, the start items; 0 elsewhere).</summary>
         public static int PickCount(CampBuilding building) => building switch
         {

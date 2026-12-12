@@ -39,7 +39,7 @@ namespace Stealth.Player
         {
             if (m_Player.AtCamp == null) { m_CampOpenedNow = false; m_Player.AtCamp = null; return; }
             bool shut = menu || m_Player.Downed || !InRun || !View.InCamp || m_Player.SeatIndex >= 0
-                        || !ServerReach.WithinFlat(m_Player.transform.position, m_Player.AtCamp.Point, m_Player.AtCamp.Reach + 0.6f);
+                        || !ServerReach.WithinFlat(m_Player.transform.position, m_Player.AtCamp.Point, m_Player.AtCamp.Reach + CampStand.PickSlack);
             // (the press that opened it is not the press that shuts it)
             bool pressed = Controls.Pressed(GameAction.Interact);
             if (m_CampOpenedNow && (pressed || Controls.Pressed(GameAction.Hands))) shut = true;

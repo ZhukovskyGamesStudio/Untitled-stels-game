@@ -61,7 +61,7 @@ namespace Stealth.Enemies
             var kind = m_Robot.Traits.Attack;
             var from = m_Robot.Muzzle != null ? m_Robot.Muzzle.position : m_Robot.Feet + Vector3.up * 1.1f;
             var at = Perception.AimPoint(target, 0.6f);
-            bool lands = !target.IsDown && TelegraphRules.Lands(kind, m_Robot.transform.position, at, aim, m_Robot.Traits.AttackRange)
+            bool lands = !target.IsDown && TelegraphRules.Lands(kind, m_Robot.transform.position, at, aim, m_Robot.Traits.AttackRange, m_Robot.Traits.HoverHeight)
                 && !(RoleRules.NeedsLine(kind) && Perception.WallBetween(from, TelegraphRules.Aimed(kind) ? aim : at))
                 && (m_Robot.Traits.HeardOnly <= 0f || m_Robot.Brain.Hears(Time.time)); // (the listener strikes only what it still hears)
             var player = target as PlayerController;

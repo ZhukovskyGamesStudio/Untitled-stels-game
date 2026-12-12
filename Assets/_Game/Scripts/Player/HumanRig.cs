@@ -233,10 +233,29 @@ namespace Stealth.Player
         internal Transform m_KnuckleL, m_TipL, m_KnuckleR, m_TipR;
         bool m_BonesKnown;
 
+        /// <summary>The owner lies knocked out (not carried off): the view is in the lying head's eyes (<see cref="FirstPerson"/>).</summary>
+        [System.NonSerialized] internal bool LyingEyes;
+
+        bool m_LyingView, m_FaceKnown;
+
+        /// <summary>How fast the view follows the falling head to its lying eyes (1/s).</summary>
+        const float LyingEyeEase = 8f;
+
+        Vector3 m_FaceLocal, m_FaceUpLocal;    // where the face looks and its up, in the head bone's frame (from the bind pose)
+
         internal void BindBones()
         {
             if (m_BonesKnown || Animator == null || !Animator.isHuman) return;
             m_BonesKnown = true;
+            var head = Animator.GetBoneTransform(HumanBodyBones.Head);
+            if (head != null)
+            {
+                // bound standing, facing the body's way: the face's axes as the head bone carries them
+                var inv = Quaternion.Inverse(head.rotation);
+                m_FaceLocal = inv * Animator.transform.forward;
+                m_FaceUpLocal = inv * Animator.transform.up;
+                m_FaceKnown = true;
+            }
             m_UpperArmL = Animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             m_ForearmL = Animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
             m_HandL = Animator.GetBoneTransform(HumanBodyBones.LeftHand);
@@ -638,6 +657,27 @@ namespace Stealth.Player
         void FirstPerson()
         {
             if (Eyes == null || HeadBone == null || Hips == null || Wrapped) { m_EyeShift = Vector3.zero; return; }
+            if (LyingEyes && m_FaceKnown)
+            {
+                // knocked out: the body lies where it fell (pulled under the standing eyes, the view was inside its chest):
+                // the view goes to the lying head's eyes and looks where its face looks — up at the ceiling, as a body lies
+                m_EyeShift = Vector3.zero;
+                float size = transform.lossyScale.y;
+                var face = HeadBone.rotation * m_FaceLocal;
+                var up = HeadBone.rotation * m_FaceUpLocal;
+                var eyes = HeadBone.position + up * (HumanMath.EyesUp * size) + face * (HumanMath.EyesAhead * size);
+                var look = Quaternion.LookRotation(face, up);
+                float k = m_LyingView ? 1f - Mathf.Exp(-LyingEyeEase * Time.deltaTime) : 0.15f;
+                m_LyingView = true;
+                Eyes.SetPositionAndRotation(Vector3.Lerp(Eyes.position, eyes, k), Quaternion.Slerp(Eyes.rotation, look, k));
+                return;
+            }
+            if (m_LyingView)
+            {
+                // up again: the view back in the head
+                m_LyingView = false;
+                Eyes.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            }
             if (m_Seated)
             {
                 // in a seat the body stays on it (pulled under the standing eyes it went back through the backrest and up off

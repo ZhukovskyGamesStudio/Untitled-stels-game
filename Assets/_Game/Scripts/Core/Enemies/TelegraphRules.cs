@@ -40,6 +40,15 @@ namespace Stealth.Enemies
         public const float AimHoldShare = 0.4f;
         /// <summary>A player who stepped back this far past its reach while the blow was in the air is missed, metres.</summary>
         public const float ReachSlack = 0.35f;
+
+        /// <summary>A blow from the floor reaches a player whose feet are at most this much above or below the robot's, metres (a step, a few stairs; not the next flight).</summary>
+        public const float MeleeHeight = 1.1f;
+
+        /// <summary>How high on a player a blow is aimed over their feet (Perception.AimPoint at 0.6 of their height), metres.</summary>
+        public const float AimRise = 1.0f;
+
+        /// <summary>Is a player whose feet are <paramref name="feetAbove"/> over the robot's within a blow's height?</summary>
+        public static bool ReachesHeight(float feetAbove) => Mathf.Abs(feetAbove) <= MeleeHeight;
         /// <summary>A shot misses a player this far from where it was aimed, metres (their middle).</summary>
         public const float ShotMiss = 0.7f;
         /// <summary>A net is wider than a bullet.</summary>
@@ -77,7 +86,7 @@ namespace Stealth.Enemies
         /// (flat); a shot or a net — near enough to <paramref name="aim"/>, the point it stopped on; the rest reach by
         /// their own radius.
         /// </summary>
-        public static bool Lands(AttackKind kind, Vector3 robot, Vector3 target, Vector3 aim, float range)
+        public static bool Lands(AttackKind kind, Vector3 robot, Vector3 target, Vector3 aim, float range, float hover = 0f)
         {
             switch (kind)
             {
@@ -85,7 +94,8 @@ namespace Stealth.Enemies
                 case AttackKind.Sedate:
                     var flat = target - robot;
                     flat.y = 0f;
-                    return flat.magnitude <= range + ReachSlack;
+                    // (a walker's arm does not reach a flight of stairs up or down: only a hovering robot dives at any height)
+                    return flat.magnitude <= range + ReachSlack && (hover > 0f || ReachesHeight(target.y - AimRise - robot.y));
                 case AttackKind.Shoot: return (target - aim).magnitude <= ShotMiss;
                 case AttackKind.Net: return (target - aim).magnitude <= NetMiss;
                 default: return true;

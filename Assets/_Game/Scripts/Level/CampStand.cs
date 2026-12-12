@@ -59,6 +59,20 @@ namespace Stealth.Level
         }
 
         /// <summary>The stand of <paramref name="building"/>, or null.</summary>
+        /// <summary>
+        /// A stand of <paramref name="building"/> within reach of <paramref name="position"/> (flat, its reach and a little more),
+        /// or null. (By the place, not the first of its kind: another camp's stand, still standing, failed every pick here.)
+        /// </summary>
+        public static CampStand Near(CampBuilding building, Vector3 position)
+        {
+            foreach (var s in Stands)
+                if (s != null && s.isActiveAndEnabled && s.Building == building && ServerReach.WithinFlat(position, s.Point, s.Reach + PickSlack)) return s;
+            return null;
+        }
+
+        /// <summary>How much farther than its reach a player may stand and still pick at a stand (the sheet stays open that far), metres.</summary>
+        public const float PickSlack = 0.6f;
+
         public static CampStand Of(CampBuilding building)
         {
             foreach (var s in Stands) if (s != null && s.Building == building) return s;
@@ -78,11 +92,11 @@ namespace Stealth.Level
         /// <summary>The table key of a building's name (<c>camp.hr</c>, <c>camp.storehouse</c>…).</summary>
         public static string NameKey(CampBuilding building) => MetaRules.NameKey(building);
 
-        public override bool Usable(PlayerController player) => MetaRules.PicksAt(Building) && LevelNow > 0;
+        public override bool Usable(PlayerController player) => MetaRules.HasSheet(Building) && LevelNow > 0;
 
         public override string Prompt(PlayerController player, out bool available)
         {
-            available = MetaRules.PicksAt(Building) && LevelNow > 0;
+            available = MetaRules.HasSheet(Building) && LevelNow > 0;
             return available ? Loc.T(NameKey(Building)) : null;
         }
 
