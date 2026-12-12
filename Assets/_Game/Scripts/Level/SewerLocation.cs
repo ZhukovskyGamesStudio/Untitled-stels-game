@@ -335,7 +335,8 @@ namespace Stealth.Level
             for (int m = 0; m < plan.Mouths.Length; m++)
                 if (Array.IndexOf(plan.TunnelMouths, m) < 0 && Plug != null)
                     PutAt(Plug, $"Plug{m}", hub + plan.Mouths[m].position, plan.Mouths[m].rotation);
-            Branches = new Branch[SewerBranches.Count];
+            // built over several frames: published only whole (a half-filled array had nulls the fuel and the signs read)
+            var branches = new Branch[SewerBranches.Count];
             for (int i = 0; i < SewerBranches.Count; i++)
             {
                 if (FrameBudget.Over) yield return true;
@@ -365,8 +366,10 @@ namespace Stealth.Level
                         stand.transform.SetLocalPositionAndRotation(at + mouth.rotation * new Vector3(SignSpot.x, 0f, SignSpot.z), sign.transform.localRotation);
                     }
                 }
-                Branches[i] = new Branch { Mouth = b.transform, Grate = b.Bars, Sign = sign, Stand = stand, Lamp = b.WhenOpen, Plug = b.Plug };
+                branches[i] = new Branch { Mouth = b.transform, Grate = b.Bars, Sign = sign, Stand = stand, Lamp = b.WhenOpen, Plug = b.Plug };
             }
+            for (int i = 0; i < branches.Length; i++) branches[i] ??= new Branch(); // (no branch prefab: an empty one, never null)
+            Branches = branches;
             // the water that rises if the run ends here: under the whole sewer and the hall
             float z0 = Mathf.Min(-10f, plan.Hall.MinZ - 2f), z1 = Mathf.Max(10f, plan.Hall.MaxZ + 2f);
             var water = Put(Flooding, "FloodWater", new Vector3(plan.End / 2f, -0.6f, (z0 + z1) / 2f));
