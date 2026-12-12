@@ -11,7 +11,7 @@ namespace Stealth.Vehicles
     /// </summary>
     public class BedBoard : MonoBehaviour
     {
-        public Canvas Canvas;
+        [SerializeField] internal Canvas Canvas;
         [Tooltip("The grid: its corner (pivot top-left) at the bed's row 0, column 0; rows run down, toward the tailgate.")]
         public RectTransform Grid;
         [Tooltip("Where the cells under a dragged thing are lit.")]

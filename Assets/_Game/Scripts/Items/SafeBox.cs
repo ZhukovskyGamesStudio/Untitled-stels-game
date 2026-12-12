@@ -12,19 +12,29 @@ namespace Stealth.Items
     /// A code safe (<see cref="SetCode"/>, <see cref="LevelLayout.CodeSafes"/>) has a keypad on its door instead of the dial
     /// (<see cref="SafeKeypad"/>): its code is typed there, key by key, nobody listens to a dial.
     /// </summary>
-    public class SafeBox : MonoBehaviour, IReachTarget
+    public class SafeBox : MonoBehaviour, IReachTarget, ICodePad
     {
-        public static readonly List<SafeBox> All = new();
+        static readonly List<SafeBox> s_All = new();
+        public static readonly Registry<SafeBox> All = new(s_All);
+
+        /// <summary>The safe with this index in the house, or null (none, or a negative index).</summary>
+        public static SafeBox ByIndex(int index)
+        {
+            if (index < 0) return null;
+            foreach (var x in s_All)
+                if (x != null && x.Index == index) return x;
+            return null;
+        }
 
         /// <summary>Stand this close to start cracking.</summary>
         public const float Reach = 1.8f;
 
         [Tooltip("The glowing keypad: red locked, green open.")]
-        public Renderer Keypad;
+        [SerializeField] internal Renderer Keypad;
         [Tooltip("A small lamp per number of the code, left to right: lit for each number the player at the dial has found, all green once open.")]
-        public Renderer[] Digits;
+        [SerializeField] internal Renderer[] Digits;
         [Tooltip("The keypad that takes the dial's place on a code safe (hidden on a safe with a dial).")]
-        public SafeKeypad CodePad;
+        [SerializeField] internal SafeKeypad CodePad;
 
 
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -46,15 +56,15 @@ namespace Stealth.Items
         MaterialPropertyBlock m_Block;
         int m_Shown = -1;
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         public void Configure(int index, int houseSeed)
         {
             Index = index;
             Seed = LevelRandom.Mix(houseSeed, Salt.SafeCode, index);
             Show(false); // a property block now also keeps the keypad out of the merged furniture: it changes colour
-            FindDial();
+            BindDial();
         }
 
         /// <summary>
@@ -95,6 +105,8 @@ namespace Stealth.Items
 
         /// <summary>A code safe's keypad: this many symbols typed (the lamps light amber), or a wrong try (all red) — every frame.</summary>
         public void ShowEntry(int typed, bool wrong) => ShowFound(wrong ? -2 : typed);
+
+        Transform ICodePad.Root => transform;
 
         /// <summary>The digit lamps: <paramref name="found"/> lit amber, the rest dark; −1 — all green (open), −2 — all red (a wrong code).</summary>
         void ShowDigits(int found)
@@ -137,7 +149,7 @@ namespace Stealth.Items
         /// <summary>The knob's radius, metres.</summary>
         public float DialRadius => m_DialRadius;
 
-        void FindDial()
+        void BindDial()
         {
             m_Dial.Clear();
             bool any = false;
@@ -219,6 +231,13 @@ namespace Stealth.Items
             // two a level, side by side (the model's +Z is the door: a little behind the middle)
             var local = new Vector3((i % 2 == 0 ? -1f : 1f) * 0.14f, Floors[i / 2 % Floors.Length] + 0.03f, -0.03f);
             return transform.TransformPoint(local);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_All.Clear();
         }
     }
 }

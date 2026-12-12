@@ -14,10 +14,16 @@ namespace Stealth.UI
     /// </summary>
     public class StartScreen : MonoBehaviour
     {
-        public GameObject Root;
-        public RectTransform Canvas;
-        public StartSlotView[] Slots;
-        public Button DoneButton;
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
+        [SerializeField] internal GameObject Root;
+        [SerializeField] internal RectTransform Canvas;
+        [SerializeField] internal StartSlotView[] Slots;
+        [SerializeField] internal Button DoneButton;
 
         bool m_Wired;
 
@@ -36,18 +42,18 @@ namespace Stealth.UI
         /// <summary>The previous / next saved character (the figure changes at once, for everyone).</summary>
         static void ChangeLook(int by)
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             if (me == null || !me.Choosing) return;
             s_CharactersAt = -1f;
-            if (me.StepOwnCharacter(by)) Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
+            if (me.BodyView.StepOwnCharacter(by)) Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
         }
 
-        static void Done() => PlayerController.Local?.FinishChoosing();
+        static void Done() => LocalPlayer?.Loadout.FinishChoosing();
 
         void Update()
         {
-            var me = PlayerController.Local;
-            bool on = GameManager.Instance != null && me != null && me.Choosing && !GameMenu.IsOpen;
+            var me = LocalPlayer;
+            bool on = InRun && me != null && me.Choosing && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;
             Wire();
@@ -117,6 +123,15 @@ namespace Stealth.UI
             if (k.leftArrowKey.wasPressedThisFrame) ChangeLook(-1);
             if (k.rightArrowKey.wasPressedThisFrame) ChangeLook(1);
             if (k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame) Done();
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Characters = default;
+            s_CharactersAt = -1f;
+            s_CharacterName = "";
         }
     }
 }

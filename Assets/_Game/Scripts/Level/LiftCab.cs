@@ -13,11 +13,11 @@ namespace Stealth.Level
     public class LiftCab : MonoBehaviour
     {
         [Tooltip("What rides: the cab's floor, walls, ceiling, lamp and buttons.")]
-        public Transform Car;
+        [SerializeField] internal Transform Car;
         [Tooltip("The floor buttons on the cab's panel, bottom up; those over the house's floors are hidden.")]
-        public LiftButton[] Buttons = new LiftButton[0];
+        [SerializeField] internal LiftButton[] Buttons = new LiftButton[0];
         [Tooltip("The cab's inside, half extents in its own frame (x across, z from the back to the doors).")]
-        public Vector2 HalfSize = new(1.3f, 1.05f);
+        [SerializeField] internal Vector2 HalfSize = new(1.3f, 1.05f);
 
         /// <summary>The cab of this house, or null (no lift).</summary>
         public static LiftCab Current { get; private set; }
@@ -27,15 +27,19 @@ namespace Stealth.Level
 
         public int Floors { get; private set; } = 1;
 
-        /// <summary>Sets it up for a house of <paramref name="floors"/> storeys: a button for each, bottom up.</summary>
-        public void Configure(int floors)
+        /// <summary>
+        /// Sets it up for a house of <paramref name="floors"/> storeys: a button for each from <paramref name="lowest"/> (the
+        /// street's floor: the lift does not go down into the apartment block's basement), bottom up.
+        /// </summary>
+        public void Configure(int floors, int lowest = 0)
         {
             Floors = Mathf.Max(1, floors);
             for (int i = 0; i < Buttons.Length; i++)
             {
                 if (Buttons[i] == null) continue;
-                Buttons[i].gameObject.SetActive(i < Floors);
-                if (i < Floors) Buttons[i].Configure(i);
+                int floor = lowest + i;
+                Buttons[i].gameObject.SetActive(floor < Floors);
+                if (floor < Floors) Buttons[i].Configure(floor);
             }
         }
 
@@ -64,6 +68,13 @@ namespace Stealth.Level
         void Update()
         {
             if (Car != null) Car.localPosition = new Vector3(0f, CabHeight, 0f);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Current = default;
         }
     }
 }

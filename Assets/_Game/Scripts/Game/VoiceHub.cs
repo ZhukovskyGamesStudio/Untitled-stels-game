@@ -26,6 +26,9 @@ namespace Stealth.Game
     /// </summary>
     public static class VoiceHub
     {
+        // what it takes from the run (null with no game)
+        static GameStats Stats => Run.Stats;
+
         public static IVoiceTransport Transport { get; set; }
 
         static readonly byte[] s_Relay = new byte[VoicePacket.MaxSize];
@@ -110,7 +113,7 @@ namespace Stealth.Game
             s_Loudest[id] = 0f;
             if (loudest <= 0f || player.Downed || player.Invisible) return;
             NoiseSystem.EmitVoiceServer(player.transform.position, loudest, id);
-            GameManager.Instance?.NoteServer(player, StatKind.Talk, s.NoiseEvery);
+            Stats?.NoteServer(player, StatKind.Talk, s.NoiseEvery);
             // every radio in a teammate's hand sounds with the voice: the robots near it hear it, wherever the speaker is
             float radio = Tuning.Items.Gadgets.RadioNoise;
             if (radio <= 0f) return;
@@ -173,6 +176,20 @@ namespace Stealth.Game
                     break;
                 }
             s_LureIn.Clear();
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Transport = default;
+            s_NextNoise.Clear();
+            s_Loudest.Clear();
+            s_Heard.Clear();
+            s_Snippet.Clear();
+            s_LureIn.Clear();
+            s_KeepFrames = default;
+            s_ForgetAfter = 60f;
         }
     }
 }

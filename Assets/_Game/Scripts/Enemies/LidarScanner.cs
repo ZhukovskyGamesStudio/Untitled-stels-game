@@ -13,10 +13,10 @@ namespace Stealth.Enemies
         public override float StateLine => 1.2f;
 
         [Tooltip("Tuning (LidarProfile) — a separate asset next to the prefab.")]
-        public LidarProfile Profile;
+        [SerializeField] internal LidarProfile Profile;
         protected override DeviceProfile Device => Profile;
-        public LineRenderer Line;
-        public Transform Head;
+        [SerializeField] internal LineRenderer Line;
+        [SerializeField] internal Transform Head;
 
         Vector3 Dir => ScanLine.Direction(Stealth.Game.Session.ServerTimeF, Profile.Speed, NetId * 53f);
 

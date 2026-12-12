@@ -16,13 +16,21 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarRadio : MonoBehaviour
     {
-        public AudioSource Source;
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static CarUpgrades Upgrades => Run.Upgrades;
+        static IRunView View => Run.View;
+
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static AudioDirector TheAudioDirector => AudioDirector.Instance;
+
+        [SerializeField] internal AudioSource Source;
         [Tooltip("The radio's front (a collider): a cassette let go on it goes in.")]
         public Collider Slot;
         [Tooltip("The songs heard this far from the radio, metres (dying away linearly).")]
-        public float Range = 16f;
+        [SerializeField] internal float Range = 16f;
         [Tooltip("Its loudness against the music setting.")]
-        [Range(0f, 1.5f)] public float Loudness = 0.9f;
+        [Range(0f, 1.5f)] [SerializeField] internal float Loudness = 0.9f;
 
         int m_Song = -2;
         float m_NextMuffle, m_Muffle = 1f;
@@ -41,10 +49,9 @@ namespace Stealth.Vehicles
 
         void Update()
         {
-            var gm = GameManager.Instance;
             var bank = Sfx.Bank;
-            if (Source == null || gm == null || bank == null) return;
-            int song = gm.Upgrades.Level(CarUpgrade.Radio) > 0 ? gm.Cassette : -1;
+            if (Source == null || !InRun || bank == null) return;
+            int song = Upgrades.Level(CarUpgrade.Radio) > 0 ? View.Cassette : -1;
             var clips = bank.Cassettes;
             if (song != m_Song)
             {
@@ -63,12 +70,19 @@ namespace Stealth.Vehicles
                 }
             }
             if (!Source.isPlaying) return;
-            if (Time.time >= m_NextMuffle && AudioDirector.Instance != null)
+            if (Time.time >= m_NextMuffle && TheAudioDirector != null)
             {
                 m_NextMuffle = Time.time + 0.5f;
-                m_Muffle = AudioDirector.Instance.Muffle(transform.position);
+                m_Muffle = TheAudioDirector.Muffle(transform.position);
             }
             Source.volume = Mathf.Clamp01(Tuning.Audio.Mix.Music * GameSettings.MusicVolume * Loudness * m_Muffle);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Active = default;
         }
     }
 }

@@ -16,7 +16,7 @@ namespace Stealth.Enemies
         [Tooltip("Scaled to the patch's radius (the model is one metre in radius).")]
         public Transform Body;
         [Tooltip("The cloud's particles (stopped a moment before the end so it thins out).")]
-        public ParticleSystem Cloud;
+        [SerializeField] internal ParticleSystem Cloud;
 
         /// <summary>Seconds a patch takes to grow in and to shrink away.</summary>
         public const float Grow = 0.8f;

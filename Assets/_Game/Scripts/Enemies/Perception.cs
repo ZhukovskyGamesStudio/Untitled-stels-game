@@ -352,5 +352,13 @@ namespace Stealth.Enemies
                 return null;
             return SoundMaterial.Furniture;
         }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_LightCache.Clear();
+            s_CastsShadow.Clear();
+        }
     }
 }

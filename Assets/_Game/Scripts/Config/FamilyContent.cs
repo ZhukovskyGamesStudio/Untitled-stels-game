@@ -10,19 +10,19 @@ namespace Stealth.Configs
     /// </summary>
     public class FamilyContent : ScriptableObject
     {
-        public ModelFamily Family;
-        [Tooltip("The architecture pieces shaped like this family (null: the plain kit)")] public StyleKit Kit;
-        public MeshVariants Meshes = new();
-        public MaterialVariants Materials = new();
+        [SerializeField] internal ModelFamily Family;
+        [Tooltip("The architecture pieces shaped like this family (null: the plain kit)")] [SerializeField] internal StyleKit Kit;
+        [SerializeField] internal MeshVariants Meshes = new();
+        [SerializeField] internal MaterialVariants Materials = new();
         [Tooltip("Wear levels of a material (derelict painted metal): each object takes one")]
-        public WearVariants[] Wear = new WearVariants[0];
+        [SerializeField] internal WearVariants[] Wear = new WearVariants[0];
         [Tooltip("Models replaced as a whole (scans, the derelict furniture); each replacement loads with a house that places it")]
-        public PropReplacement[] Props = new PropReplacement[0];
+        [SerializeField] internal PropReplacement[] Props = new PropReplacement[0];
 
         [Header("The palette's share (this family's versions of the style config's materials, and their wear levels)")]
-        public Material[] Building = new Material[0];
-        public Material[] Furniture = new Material[0];
-        public Material[] Robots = new Material[0];
-        public Material[] Players = new Material[0];
+        [SerializeField] internal Material[] Building = new Material[0];
+        [SerializeField] internal Material[] Furniture = new Material[0];
+        [SerializeField] internal Material[] Robots = new Material[0];
+        [SerializeField] internal Material[] Players = new Material[0];
     }
 }

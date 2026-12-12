@@ -27,17 +27,17 @@ namespace Stealth.Configs
         public const string AssetPath = "Assets/_Game/Data/Config/GameConfig.asset";
 
         public PlayerConfig Player;
-        public RunConfig Run;
-        public LevelConfig Level;
-        public ItemsConfig Items;
-        public AudioConfig Audio;
-        public PerceptionConfig Perception;
-        public StyleConfig Styles;
+        [SerializeField] internal RunConfig Run;
+        [SerializeField] internal LevelConfig Level;
+        [SerializeField] internal ItemsConfig Items;
+        [SerializeField] internal AudioConfig Audio;
+        [SerializeField] internal PerceptionConfig Perception;
+        [SerializeField] internal StyleConfig Styles;
         [Tooltip("The camp of survivors (metaprogression): the buildings' thresholds and what their levels open.")]
-        public MetaConfig Meta;
+        [SerializeField] internal MetaConfig Meta;
         [Tooltip("The level settings of the test rooms houses (HouseKind.TestRooms, started from the cheat panel F4): a quiet house of " +
                  "one floor with every room type, workers only (Data/Config/RoomsTest/Level.asset). The rest of the tuning is this root's.")]
-        public LevelConfig TestRoomsLevel;
+        [SerializeField] internal LevelConfig TestRoomsLevel;
     }
 
     /// <summary>
@@ -108,6 +108,22 @@ namespace Stealth.Configs
             s_Root = root;
             s_Loaded = root != null;
             Apply();
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Root = default;
+            s_Loaded = default;
+            s_Player = default;
+            s_Run = default;
+            s_Level = default;
+            s_Items = default;
+            s_Audio = default;
+            s_Perception = default;
+            s_Styles = default;
+            s_Meta = default;
         }
     }
 }

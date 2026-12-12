@@ -41,9 +41,9 @@ Claude работает в `george`, своих веток не создаёт; 
 Unity в batchmode не запустится, если проект открыт в редакторе — тогда всё через его MCP-мост (порт 6400).
 
 ```bash
-Tools/dev.sh cycle                  # один запуск Unity: недостающие ассеты + все EditMode-тесты (~1 мин) + development-билд
+Tools/dev.sh cycle                  # один запуск Unity: недостающие ассеты + тесты затронутого (как tests) + development-билд
 NOASSETS=1 NOTESTS=1 Tools/dev.sh cycle   # пропустить шаги (NOPLAYER=1 — без билда, FULL=1 — полный билд)
-Tools/dev.sh tests                  # компиляция + тесты; редактор открыт — идут в нём; FILTER=HousePlanTests — только эти
+Tools/dev.sh tests                  # компиляция + тесты затронутых сборок и тех, что над ними; ALL=1 — все; FILTER=HousePlanTests — только эти
 Tools/dev.sh assets                 # дособрать недостающие ассеты; FORCE=1 — все; REBUILD_UI=1 — UI; REBUILD=RobotGuard,Safe — эти префабы
 BUILD=release Tools/dev.sh player   # плеер варианта: dev | release | devship | ship (Shipping — сжатый) → Builds/<вариант>, см. stealth-verify
 PLANS="7:3,42:5" Tools/dev.sh plans # картинки планов домов в Logs/plans/
@@ -57,14 +57,16 @@ Tools/unity_test.sh Stealth.Tests.SpaceAudit.WriteReport   # аудит прос
 ```
 
 Логи: `Logs/tests.log`, `Logs/build_assets.log`, `Logs/build_player.log`, `Builds/host.log`, `Builds/client*.log`.
-Сценарии автопилота — `Scripts/Game/DevAutomation*.cs`; тестовые хуки — `DevFlags` (в обычной игре не используются).
+Сценарии автопилота — `Scripts/Dev/DevAutomation*.cs` (сборка `Stealth.Dev`); тестовые хуки — `DevFlags` (в обычной игре не используются).
 
 ## Структура `Assets/_Game`
 
 ```
-Scripts/<Audio|Config|Enemies|Game|Items|Level|Player|UI|Vehicles>  игра (asmdef Stealth.Game — без Netcode и Steam)
+Scripts/<Audio|Config|Enemies|Game|Items|Level|Player|Vehicles>  компоненты (asmdef Stealth.Game — без Netcode и Steam)
+Scripts/UI/           экраны, HUD, меню (Stealth.UI — над Game: Game про UI не знает)     Scripts/Dev/  автопилот (Stealth.Dev)
+Scripts/Core/<те же папки>  чистые правила и данные (Stealth.Core: не видит Game, без компонентов и сцены — CoreBoundaryTests)
 Scripts/Net/          сетевой слой (Stealth.Net): NGO, Steam, сетевые двойники
-Editor/AssetBuilder*  генератор ассетов (Stealth.Editor)      Tests/EditMode/  тесты (Stealth.Tests.EditMode)
+Editor/AssetBuilder + Builders/  генератор ассетов (Stealth.Editor)      Tests/<Core|Game|UI|Net|Project>/  тесты по слоям (Stealth.Tests.*)
 Data/Config/          настройки: Player, Run, Level, Items, Perception, Audio      Data/Config/GameConfig.asset — корень настроек
 Data/Styles/          визуальные стили и StyleKit                                 Data/  LevelArt, ItemVisuals, NetworkPrefabs, SoundBank
 Prefabs/<Level|Props|Robots|Sensors|Items|Player|Vehicles|UI|Network|FX|Audio|StyleKit>   (конфиг робота/датчика — рядом с префабом)
@@ -75,15 +77,18 @@ Resources/Strings/*.csv   все тексты      Scenes/Game.unity — еди�
 ## Архитектура
 
 1. **Чистые правила** — обычные C#-классы без `MonoBehaviour`, сети и физики (`RobotBrain`, `LevelGenerator`, `RunState`, `HousePlan`, `Furnisher`, `*Rules`, `*Math`…).
-   Здесь живут решения и тесты; время и случайность — параметрами.
+   Здесь живут решения и тесты; время и случайность — параметрами. Лежат в `Scripts/Core` — отдельной сборке `Stealth.Core`, которая
+   не ссылается на Game: правило не может позвать компонент, нужное ему компонент передаёт значением или интерфейсом ([Docs/AssemblyMap.md](Docs/AssemblyMap.md)).
 2. **Компоненты** — тонкие `MonoBehaviour`: связывают правила с вводом, физикой, сценой.
 3. **Презентеры UI и звук** — `GameHUD`, `InventoryUI`, `GameMenu`, `AudioDirector`: только показывают элементы, заранее собранные в префабах.
+   Сборки — слои: Core ← Game ← UI, Net ← Dev; нижний не видит верхний (`AssemblyLayerTests`). Игре нужно что-то от экрана —
+   `UiFocus` (меню открыто) или событие, на которое экран подписывается (`PlayerController.LocalHit`).
 4. **Сеть** — сборка `Stealth.Net`, единственное место с Netcode/Steam (проверяет `NetworkBoundaryTests`). У игрового компонента
    есть сетевой двойник `…Net` (PlayerNet, GameManagerNet, DetectorNet…), запросы идут через link-интерфейсы (`IPlayerLink`, `IGameLink`…),
    без сети — через `Offline*Link`. Движение игрока — owner-authoritative, остальное — сервер. Подробно — `stealth-net`.
 
 Роботы и датчики — наследники `Detector` (`RobotController` на навмеше, `SecurityDevice` для устройств); логику от движка отвязывают
-`IIntruder`, `IHackable`, `IRobotBody` (фейки в `Tests/EditMode/Fakes.cs`). Подробно — `stealth-robots`.
+`IIntruder`, `IHackable`, `IRobotBody` (фейки в `Tests/Game/Fakes.cs`). Подробно — `stealth-robots`.
 
 Цикл забега: дом (`RunPhase.Playing`) → канализация и машина (`Sewer`) → следующий дом или `Failed`. Добыча — топливо машины, склад — ящик мула.
 **Контент грузится по дому** (P27, `Docs/Backlog.md`): игра — встроенный контент Unity 6.6 (`Data/Content`, собирает `ContentBuild` перед билдом плеера); сцена — только загрузчик `Boot`, корень `Data/Content/Game.asset` держит настройки, сессию, игрока, сетевые префабы, экраны. То, что нужно не каждому дому, — ссылкой `Loadable<T>` в каталоге, а не прямой (тематическая мебель `LevelArt.RoomProps`, карты моделей `ShapeMapsContent`); список дома — `HouseManifest`. Сцена и префабы плеера на каталоги не ссылаются.
@@ -115,7 +120,7 @@ Resources/Strings/*.csv   все тексты      Scenes/Game.unity — еди�
 
 ## Ассеты из кода
 
-`Editor/AssetBuilder*.cs` создаёт материалы, спрайты, все префабы, `LevelArt`, список сетевых префабов и сцену.
+`Editor/AssetBuilder.cs` и сборщики `Editor/Builders/*Builder.cs` создают материалы, спрайты, все префабы, `LevelArt`, список сетевых префабов и сцену.
 Меню **Stealth → Build Missing Assets** дособирает отсутствующее (ручные правки сохраняются), **Rebuild All Assets** (`FORCE=1`) перезаписывает всё;
 пути не меняются — GUID и сетевые хэши стабильны. Поменял структуру префаба в коде — пересобери и закоммить префабы вместе с кодом.
 Сцена в режиме «только недостающее» не пересобирается: новый объект сцены появится после `FORCE=1`.
@@ -125,13 +130,18 @@ Resources/Strings/*.csv   все тексты      Scenes/Game.unity — еди�
 
 ## Тесты
 
-Весь набор EditMode — около минуты. Дома для тестов общие (`Tests/EditMode/TestHouses.cs`): каждый генерируется раз за прогон, наборы
-`Corpus`, `Offices`, `Kinds`, `RoomsTest`, `First(вид, n)`; свой цикл по сидам — только если общих мало, дом, который тест меняет, — свой `LevelGenerator.Generate`.
+Тесты разложены по сборкам слоёв: `Stealth.Tests.Core`, `.Game`, `.UI`, `.Net` (тест — в самом низком слое, где он компилируется)
+и `Stealth.Tests.Project` (проверки всего кода: без partial, слои сборок, тексты в коде — идут всегда). `Tools/dev.sh tests` и `cycle`
+гоняют только тесты затронутого: изменённый файл → его сборка → тестовые сборки, которые на неё ссылаются (прямо или через другие;
+`Tools/test_scope.py`, по `git status`, `SINCE=<ref>` — ещё и `git diff <ref>`). Правка Core гоняет почти всё, правка UI — тесты UI и Net;
+изменённый ассет или настройка проекта — всё; сканы всех ассетов (`Category("Assets")`) и отчёты (`Category("Report")`) — только при изменённом ассете или по имени. Весь набор (`ALL=1`) — 1–2 мин. Дома для тестов общие (`Tests/Core/TestHouses.cs`,
+уровень комнат — `Tests/Game/RoomsTestHouses.cs`): каждый генерируется раз за прогон, наборы `Corpus`, `Offices`, `Kinds`, `First(вид, n)`; свой цикл по сидам — только если общих мало, дом, который тест меняет, — свой `LevelGenerator.Generate`.
 
 ## Правила кода (подробно — `stealth-code`)
 
 - В рантайме **не собирать объекты кодом** (`new GameObject` + `AddComponent`, `CreatePrimitive`, процедурные текстуры): только `Instantiate` префабов из полей/`LevelArt`.
 - Один `MonoBehaviour` — один файл с тем же именем.
+- **Без partial-классов**: класс — одна задача, большая задача — несколько классов (`NoPartialClassTests`); у большого компонента части — свои классы, см. `stealth-code`.
 - Логику, которую можно проверить без движка, — в чистый класс с тестом.
 - Число для баланса — в группу настроек (с `[Tooltip]`), константы — только геометрия и то, что не тюнится.
 - Сервер решает, клиенты показывают; в игровом коде нет `NetworkVariable`/`Rpc`/`NetworkManager`.

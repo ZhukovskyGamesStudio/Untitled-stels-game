@@ -10,17 +10,17 @@ namespace Stealth.UI
     [RequireComponent(typeof(Text))]
     public class LocText : MonoBehaviour
     {
-        public string Key;
+        [SerializeField] internal string Key;
 
         Text m_Text;
 
         void OnEnable()
         {
-            Loc.Changed += Apply;
+            Loc.Changed.Listen(Apply);
             Apply();
         }
 
-        void OnDisable() => Loc.Changed -= Apply;
+        void OnDisable() => Loc.Changed.Unlisten(Apply);
 
         public void Apply()
         {

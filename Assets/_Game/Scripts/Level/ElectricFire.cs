@@ -11,13 +11,13 @@ namespace Stealth.Level
     public class ElectricFire : MonoBehaviour
     {
         [Tooltip("The first burst and the later spits of sparks.")]
-        public ParticleSystem Sparks;
+        [SerializeField] internal ParticleSystem Sparks;
         [Tooltip("The flames (looping while it burns).")]
-        public ParticleSystem Flames;
+        [SerializeField] internal ParticleSystem Flames;
         [Tooltip("The smoke (on a little after the flames).")]
-        public ParticleSystem Smoke;
+        [SerializeField] internal ParticleSystem Smoke;
         [Tooltip("The fire's flickering light (no shadows, small).")]
-        public Light Glow;
+        [SerializeField] internal Light Glow;
 
         float m_Start = -1f, m_Burn, m_NextSpit, m_Base;
         int m_Seed;

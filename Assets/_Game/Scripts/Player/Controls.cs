@@ -4,26 +4,6 @@ using UnityEngine.InputSystem;
 
 namespace Stealth.Player
 {
-    /// <summary>Everything the player can press. Mouse look, dragging items with the left button and Esc are fixed.</summary>
-    public enum GameAction
-    {
-        Forward, Back, Left, Right, Sprint, Jump, CrouchHold, CrouchToggle,
-        // E uses whatever is looked at (a drawer, a hatch, a lever…), R whatever is in the hand (a flashlight, the stunner…)
-        Interact, Hands, Rotate, Mirror, StashAll,
-        // one callout on two keys: Q, and the middle mouse button (a mark on a robot or a thing, else a ping on the spot)
-        Ping, PingAlt,
-        Unstuck, Cheats, Horn,
-        UseHand,
-        // the team's storage robot: come to me; go to the exit through the ducts
-        BotCall, BotExit,
-        // knocked out: call the team (seen through walls)
-        CallHelp,
-        // voice chat: hold to talk (when the microphone is set to push-to-talk)
-        PushToTalk,
-        // testing: fly through walls (the cheat panel's ghost mode)
-        Ghost,
-    }
-
     /// <summary>
     /// A key or a mouse button: keyboard keys are <see cref="Key"/> values (positive), mouse buttons are negative
     /// (-1 left, -2 right, -3 middle, -4 forward, -5 back). 0 = unbound.
@@ -31,6 +11,9 @@ namespace Stealth.Player
     [Serializable]
     public struct KeyBinding : IEquatable<KeyBinding>
     {
+        /// <summary>A code the hint rules use for "the mouse wheel" (not a bindable button).</summary>
+        public const int WheelCode = -100;
+
         public int Code;
 
         public KeyBinding(int code) => Code = code;
@@ -185,7 +168,7 @@ namespace Stealth.Player
         public static void Load()
         {
             for (int i = 0; i < All.Length; i++)
-                s_Bindings[i] = new KeyBinding(PlayerPrefs.GetInt(Prefix + All[i].Action, All[i].Default.Code));
+                s_Bindings[i] = new KeyBinding(Prefs.GetInt(Prefix + All[i].Action, All[i].Default.Code));
             Version++;
         }
 
@@ -193,8 +176,8 @@ namespace Stealth.Player
         {
             for (int i = 0; i < All.Length; i++)
             {
-                if (s_Bindings[i].Equals(All[i].Default)) PlayerPrefs.DeleteKey(Prefix + All[i].Action);
-                else PlayerPrefs.SetInt(Prefix + All[i].Action, s_Bindings[i].Code);
+                if (s_Bindings[i].Equals(All[i].Default)) Prefs.DeleteKey(Prefix + All[i].Action);
+                else Prefs.SetInt(Prefix + All[i].Action, s_Bindings[i].Code);
             }
         }
 
@@ -335,6 +318,13 @@ namespace Stealth.Player
             if (s.StartsWith("Digit")) return s.Substring(5);
             if (s.StartsWith("Numpad")) return "Num " + s.Substring(6);
             return s;
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Version = default;
         }
     }
 }

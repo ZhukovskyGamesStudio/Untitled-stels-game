@@ -259,7 +259,7 @@ LootPerQuota / LateHouses / Reinforce…`, `ReinforcementClock`. 360 houses, two
 Every one of the 360 houses holds its quota twice. The apartment block and the garage stay below their ranges until they get new
 layouts (step 5); the hospital and the station are longer slabs meanwhile (corridors of 84–100 m: step 2 and 5).
 
-**Step 5, first part (2026-11-26): the hospital and the station on blocks** (`PlanGenerator.Blocks.cs`; the slab code is gone).
+**Step 5, first part (2026-11-26): the hospital and the station on blocks** (`BlockPlanner.cs`; the slab code is gone).
 Masses: hospital figure of eight, comb, deep, pinwheel, campus, cross, stagger; station pinwheel, campus, Z, stagger, cross, deep.
 Corridors 2 m, the main way 3 m, on whole metres; halls at some crossings. Clusters open only through their hall (`PlanRoom.Cluster`,
 `ClusterDoor`, `ClusterAllows` in the doors' pass). Types by the kind (`TypeHospital`, `TypeStation`): one-door rooms (patient rooms,
@@ -283,7 +283,7 @@ their beds and headwalls (the slab's 4 m rooms always did); the station's rooms 
 **After the hospital play (2026-11-26):** "a bit chaotic, but not so repetitive". Calmer: one room width per building
 (`BlockPlan.Module`, 4–5 m; a double room now and then, more on the hospital's top floor for its theatres), back-to-back
 rows split down the middle, fewer pinwheel and cluster blocks in the hospital, whole-wall open passages only between rooms
-that are open by nature. The hospital's furniture: no arcade machines, egg chairs, robot arms or 3D printers (`Furnisher.Belongs`);
+that are open by nature. The hospital's furniture: no arcade machines, egg chairs, robot arms or 3D printers (`PropBelonging.Belongs`);
 its lab gets a fridge, a medicine cabinet and a sink. A theatre may be left out where its one door would shut a room in
 (two in at least 70 % of hospitals). Hospital, 40 houses: alike 8 % → 9 %, robot loops 0.26 → 0.28 per 10 rooms, median room 43 m².
 
@@ -326,7 +326,7 @@ the biggest headquarters takes 8 s to generate against 1.7 (not looked into).
 The rule (the user's): **the layouts of different kinds of house are different layouts, not versions of one**. After step 5
 the hospital, the station and the five offices all came out of one generator — the same staggered blocks, the same corridors
 grown between them — with other weights; on a plan they read as one building in different dress. Now a house of blocks has a
-*scheme* (`PlanGenerator.Blocks.cs`, `Scheme`; an office's from `BuildingSettings.Layout`, which `HouseKinds.Apply` sets), and
+*scheme* (`BlockPlanner.cs`, `Scheme`; an office's from `BuildingSettings.Layout`, which `HouseKinds.Apply` sets), and
 a scheme has its own masses, its own way of cutting the floor and its own corridors:
 
 | Kind | Scheme | Masses | Corridors | Rooms |
@@ -334,13 +334,13 @@ a scheme has its own masses, its own way of cutting the floor and its own corrid
 | Hospital | streets | figure of eight, comb, deep, pinwheel, campus, cross, stagger | wander between staggered blocks, cross, loop (4 shortcuts) | rows of wards, departments off a private hall |
 | Abandoned station | hub | spokes (a hub, an arm out of each side), dumbbell (two hubs and a bridge) | a hall in the middle, a straight spoke down every arm, one shortcut at most | lab halls, pinwheels, quarters |
 | Office | racetrack | slab, ell, zed, horseshoe — wings 24–30 m deep | a ring 6 m in from the facade, all the way round a core | cellular rooms outside the ring, service rooms and open floors in the core |
-| Office (three in ten) | linked | pavilions joined by corridors (`PlanGenerator.Linked`) | one corridor between two pavilions | a pavilion is a handful of rooms |
+| Office (three in ten) | linked | pavilions joined by corridors (`LinkedPlanner.Linked`) | one corridor between two pavilions | a pavilion is a handful of rooms |
 | Business centre | court | court, courts — one deep block | a gallery round an atrium that rises three storeys; the lobby straight in front of it | suites: a reception and its rooms, open floors |
 | Data centre | grid | box, boxes | an aisle between every two halls | halls as islands, whole or in two; small rooms by the lobby and the stairs |
 | Warehouse | sheds | shed, sheds | one corridor behind the front of house, nothing else | a strip of rooms along the front, behind it halls up to 280 m² that open into each other |
 | Headquarters | axis | tee, pavilion, trident, aitch — mirrored about the entrance | a gallery straight on from the lobby, another across it behind the lobby; the rest keeps straight | the block plan mirrored about the axis: rows of offices, departments |
-| Repair shop | garage | hall, back strip, side block (`PlanGenerator.Garage`) | a gallery over the hall | the workshop hall with its bays, the booth |
-| Apartment block | apartments | a slab with one stair (`PlanGenerator.Apartments`) | a landing | flats |
+| Repair shop | garage | hall, back strip, side block (`GaragePlanner`) | a gallery over the hall | the workshop hall with its bays, the booth |
+| Apartment block | apartments | a slab with one stair (`ApartmentPlanner`) | a landing | flats |
 
 The garage and the apartment block are **not** moved onto blocks (that was the plan of step 5): they would have become two
 more versions of the same thing. Their own plans get refined instead. The linked pavilions are the plain office's second plan

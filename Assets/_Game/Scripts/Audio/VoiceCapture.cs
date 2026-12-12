@@ -18,6 +18,9 @@ namespace Stealth.Audio
     /// </summary>
     public class VoiceCapture : MonoBehaviour
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         public static VoiceCapture Instance { get; private set; }
 
         /// <summary>The settings page is open: run the microphone for its level meter even in the menu.</summary>
@@ -40,18 +43,19 @@ namespace Stealth.Audio
         /// <summary>A 10 ms block of the microphone with the settings and the key as they were when it was read.</summary>
         struct Block
         {
-            public float[] Data;
-            public VoiceMode Mode;
-            public bool Key, Suppress;
-            public float Sensitivity;
+            public float[] Data { get; init; }
+            public VoiceMode Mode { get; init; }
+            public bool Key { get; init; }
+            public bool Suppress { get; init; }
+            public float Sensitivity { get; init; }
         }
 
         /// <summary>An encoded packet, ready to send, and the level it was spoken at.</summary>
         struct Packet
         {
-            public byte[] Data;
-            public int Length;
-            public float Raw;
+            public byte[] Data { get; init; }
+            public int Length { get; init; }
+            public float Raw { get; init; }
         }
 
         readonly ConcurrentQueue<Block> m_Blocks = new();
@@ -94,7 +98,7 @@ namespace Stealth.Audio
         void Update()
         {
             bool want = !m_Failed && VoiceNative.Available && VoicePrefs.Mode != VoiceMode.Off
-                && (Testing || PlayerController.Local != null) && HasMicrophone();
+                && (Testing || LocalPlayer != null) && PollMicrophone();
             if (!want)
             {
                 StopMic();
@@ -110,8 +114,8 @@ namespace Stealth.Audio
         static bool s_HasMic;
         static float s_NextMicCheck;
 
-        /// <summary>Is any microphone plugged in (asked once a second: the list allocates).</summary>
-        static bool HasMicrophone()
+        /// <summary>Whether any microphone is plugged in, asked of the system once a second (the list allocates) and kept.</summary>
+        static bool PollMicrophone()
         {
             if (Time.unscaledTime >= s_NextMicCheck)
             {
@@ -208,14 +212,14 @@ namespace Stealth.Audio
         /// <summary>Main thread: what the worker has encoded goes out, and the robots hear this player talk.</summary>
         void Send()
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             Transmitting = m_Open && me != null;
             while (m_Packets.TryDequeue(out var p))
             {
                 if (me != null)
                 {
                     VoiceHub.SendLocal(p.Data, p.Length);
-                    me.HearOwnVoice(VoiceNoise.Radius(p.Raw, m_Settings));
+                    me.Noise.HearOwnVoice(VoiceNoise.Radius(p.Raw, m_Settings));
                 }
                 m_FreePackets.Add(p.Data);
             }
@@ -292,6 +296,16 @@ namespace Stealth.Audio
             if (!m_FreePackets.TryTake(out var packet)) packet = new byte[VoicePacket.MaxSize];
             int length = VoicePacket.Write(packet, m_Seq++, raw, m_Opus, n);
             m_Packets.Enqueue(new Packet { Data = packet, Length = length, Raw = raw });
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
+            Testing = default;
+            s_HasMic = default;
+            s_NextMicCheck = default;
         }
     }
 }

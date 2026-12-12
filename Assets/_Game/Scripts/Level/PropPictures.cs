@@ -2,22 +2,6 @@ using UnityEngine;
 
 namespace Stealth.Level
 {
-    /// <summary>What a piece's own picture is drawn on. In the order of <see cref="LevelArt.Pictures"/>: append only.</summary>
-    public enum PictureKind { Boards, Mirror, Projector }
-
-    /// <summary>
-    /// One picture of a sheet of them (a texture cut into <see cref="Cols"/> × <see cref="Rows"/> cells, cell 0 top left) for
-    /// the flat faces of a mesh (<see cref="ScreenFaces"/>); what is no such face lies on the middle of <see cref="Rest"/>.
-    /// </summary>
-    public struct PictureSheet
-    {
-        public int Cols, Rows, Cell, Rest;
-        /// <summary>A face smaller than this either way gets no picture, metres.</summary>
-        public float MinSide;
-        /// <summary>Faces lying flat count too (a panel's display).</summary>
-        public bool Lying;
-    }
-
     /// <summary>
     /// What is written, hung or left on a piece that differs from one to the next (pure; from the house's kind and the
     /// piece's own stream of its seed — every peer sees the same): a whiteboard's writing by whose house it is (formulas in
@@ -28,10 +12,10 @@ namespace Stealth.Level
     {
         public struct Pick
         {
-            public PictureKind Kind;
+            public PictureKind Kind { get; init; }
             /// <summary>The part that carries it (how its name begins); null: whatever is mirror glass.</summary>
-            public string Part;
-            public PictureSheet Faces;
+            public string Part { get; init; }
+            public PictureSheet Faces { get; init; }
         }
 
         // boards.png, 4 x 4

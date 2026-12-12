@@ -11,7 +11,7 @@ namespace Stealth.Level
     public class CodeNote : MonoBehaviour
     {
         [Tooltip("The code written on the note (world-space text on its face).")]
-        public Text Label;
+        [SerializeField] internal Text Label;
 
         /// <summary>The code it shows («471», «CHB»).</summary>
         public string Code { get; private set; } = "";

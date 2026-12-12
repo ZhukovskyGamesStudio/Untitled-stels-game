@@ -42,14 +42,34 @@ disk clean — log `[Builder] surface sets: N materials unchanged`). The asset s
 
 ## 1. Тесты
 
-Тесты гоняй по смыслу задачи (`FILTER=` — затронутые классы), а не весь набор перед каждым коммитом.
+**Which tests run** (since 2026-12-09): the tests sit in one assembly per layer — `Stealth.Tests.Core`, `.Game`, `.UI`, `.Net`
+(a test goes to the lowest layer it compiles in) and `Stealth.Tests.Project` (scans of the whole code: no partial classes,
+assembly layers, texts in code; it always runs). `Tools/dev.sh tests` and `cycle` run only what the change asks for
+(`Tools/test_scope.py`, from `git status`; `SINCE=<ref>` adds `git diff <ref>`): every touched assembly's tests and those of
+the assemblies above it — Core touched runs Core, Game, UI and Net; UI touched runs UI and Net (PrefabIntegrity lives in
+Net); an asset, a package or a project setting runs everything; docs and tools only the project checks. The first lines
+of the output say why (`Stealth.UI: 2 file(s), …` / `tests: …`). `ALL=1` runs every test, `FILTER=` only the named ones.
+A change to `Stealth.Editor` or `Stealth.Dev` runs no test of its own (no test references them): the compile is the check.
+Reports and debug runs are `[Explicit("…"), Category("Report")]` (`ReportTestTests` checks the pair): Unity runs the explicit
+tests of the assemblies it is given, so a run by assembly leaves the category out (`-testCategory "!Report"`, the cycle's
+`Filter.categoryNames`); start a report by name — `FILTER=Stealth.Tests.SpaceAudit Tools/dev.sh tests`.
+Tests that scan the built assets (every texture, material or model against its rule) are `[Test, Category("Assets")]`:
+a run by assembly leaves them out too (`-testCategory "!Report;!Assets"`, `Tools/test_scope.py --format exclude`), since
+code cannot change what they read; a changed asset runs everything, them included. A new test that loads all assets of a
+kind belongs in the category; one that checks code against a single asset does not.
+
+**Refactoring the generator or the architecture** (moving code, no change meant): `LayoutFingerprint` (explicit, not in the
+normal run) hashes every house's `LevelLayout`, the decor `ArchitecturePlanner` lays on built houses and the built scene
+(every object's path, transform and components). Run it before and
+after and compare: `FILTER=Stealth.Tests.LayoutFingerprint Tools/dev.sh tests`, then diff `Logs/layout_fingerprint.txt`
+`Logs/decor_fingerprint.txt` and `Logs/scene_fingerprint.txt` with the copies you kept. Same lines — same houses.
 Тест должен идти миллисекунды: генерация дома (`LevelGenerator.Generate`) дорогая — бери общие дома `TestHouses`
 (генерируются один раз на весь прогон), не генерируй десятки своих; статистику по сотням сидов проверяй на чистой функции,
 которая принимает решение, а не на целых домах.
 
-**Весь набор — около минуты** (замер по классам и самые долгие тесты — `Logs/test_times.txt`, его пишет каждый `cycle`); деления
+**Весь набор (`ALL=1`) — 1–2 минуты** (замер по классам и самые долгие тесты — `Logs/test_times.txt`, его пишет каждый `cycle`); деления
 на медленные нет. Дома для тестов — только из `TestHouses`: `Make` (тот же дом второй раз не генерируется), общие наборы `Corpus`,
-`Offices` (статистика офисного генератора), `Kinds` (дом каждого типа), `RoomsTest`, `First(вид, n)` — набор генерируется разом на
+`Offices` (статистика офисного генератора), `Kinds` (дом каждого типа), `First(вид, n)` (уровень комнат — `RoomsTestHouses`) — набор генерируется разом на
 8 потоках. Тест, которому нужны свои десятки домов, — сначала подумай, не подойдёт ли общий набор; новый тест дольше 2–3 с — повод
 переделать его. Редактор открыт — `Tools/dev.sh tests` идёт через него (MCP), `BATCH=1` — всё равно batchmode.
 
@@ -57,7 +77,8 @@ disk clean — log `[Builder] surface sets: N materials unchanged`). The asset s
 Tools/dev.sh tests
 ```
 Внизу вывода — `tests: total=… passed=… failed=…` и упавшие с сообщениями; выше — ошибки компиляции `error CS…`.
-Новое правило → новый тест в `Assets/_Game/Tests/EditMode` (фейки — `Fakes.cs`). `PrefabIntegrityTests` проверяют, что в префабах нет пустых ссылок и Missing Script.
+Новое правило → новый тест в сборке его слоя: `Assets/_Game/Tests/Core` для чистого правила, `Tests/Game` для компонента
+(фейки — `Tests/Game/Fakes.cs`), `Tests/UI`, `Tests/Net`; проверка всего кода по файлам — `Tests/Project`. `PrefabIntegrityTests` проверяют, что в префабах нет пустых ссылок и Missing Script.
 
 ## 2. Ассеты (если менялись префабы, материалы, UI, сцена или их сборка)
 
@@ -66,6 +87,13 @@ FORCE=1 Tools/dev.sh assets   # всё из кода заново
 Tools/dev.sh assets           # только недостающее
 ```
 Успех — строка `[Builder] Assets built`. После — снова `Tools/dev.sh tests`.
+
+A forced rebuild gives every object inside an asset a new random file id, so git lists hundreds of files. What really
+changed: `python Tools/asset_drift.py` (assets that differ in content, with their lines); `--revert-ids` checks out the
+id-only ones. The committed assets equal a forced rebuild (A25): after `FORCE=1` the tool should list only what your
+builder change meant to change — anything else is a builder that gives a different result when its asset already exists
+(Print kept a tint, the web copied before it was set, the clouds' blend), fix the builder. "Build missing" never touches
+an existing asset: a builder change to one needs `FORCE=1` (or `REBUILD=<prefab>`) and its assets committed with it.
 
 ## 3. Билд и автопилот
 

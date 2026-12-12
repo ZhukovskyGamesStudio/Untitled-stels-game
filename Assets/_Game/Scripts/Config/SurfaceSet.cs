@@ -13,8 +13,8 @@ namespace Stealth.Configs
     [CreateAssetMenu(menuName = "Stealth/Surface Set")]
     public class SurfaceSet : ScriptableObject
     {
-        [Tooltip("Every part painted with a material")] public MaterialSwap[] Materials = new MaterialSwap[0];
-        [Tooltip("A part of one model (its mesh), before the rule of its material")] public PartSurface[] Parts = new PartSurface[0];
+        [Tooltip("Every part painted with a material")] [SerializeField] internal MaterialSwap[] Materials = new MaterialSwap[0];
+        [Tooltip("A part of one model (its mesh), before the rule of its material")] [SerializeField] internal PartSurface[] Parts = new PartSurface[0];
 
         Dictionary<Material, Material> m_Materials;
         Dictionary<(Mesh, Material), Material> m_Parts;
@@ -45,14 +45,5 @@ namespace Stealth.Configs
             if (material == null) return false;
             return (mesh != null && m_Parts.TryGetValue((mesh, material), out surface)) || m_Materials.TryGetValue(material, out surface);
         }
-    }
-
-    /// <summary>The surface of one part of one model.</summary>
-    [Serializable]
-    public struct PartSurface
-    {
-        [Tooltip("The part's mesh (in its model's FBX)")] public Mesh Mesh;
-        [Tooltip("The material it carries")] public Material From;
-        public Material To;
     }
 }

@@ -55,19 +55,31 @@ namespace Stealth.Enemies
     /// </summary>
     public abstract class Detector : MonoBehaviour, IHackable
     {
+        // what it takes from the run (null with no game)
+        static GameStats Stats => Run.Stats;
+
         public const ulong Nobody = ulong.MaxValue;
         /// <summary>Layer of a marked detector's models: the renderer draws them through walls (feature "MarkedXray").</summary>
         public const int XrayLayer = 8;
-        public static readonly List<Detector> All = new();
+        static readonly List<Detector> s_All = new();
+        public static readonly Registry<Detector> All = new(s_All);
+
+        /// <summary>A robot carrying a thing of this shape (the first found), or null.</summary>
+        public static Detector Carrying(byte shape)
+        {
+            foreach (var x in s_All)
+                if (x != null && x.Cargo >= 0 && DecodeCargo(x.Cargo).shape == shape) return x;
+            return null;
+        }
 
         /// <summary>One-shot effects shown on every peer (see <see cref="Pulse"/>).</summary>
-        protected const byte PulseRadio = 1, PulseShot = 2, PulseStomp = 3, PulseLift = 4, PulseLower = 5, PulseShelve = 6;
+        protected internal const byte PulseRadio = 1, PulseShot = 2, PulseStomp = 3, PulseLift = 4, PulseLower = 5, PulseShelve = 6;
 
         [Header("Detector")]
         public RobotKind Kind;
         [Tooltip("World point the HUD indicators point to (eye / lens). Defaults to 1 m above the pivot.")]
-        public Transform Point;
-        public StatusLights Status = new();
+        [SerializeField] internal Transform Point;
+        [SerializeField] internal StatusLights Status = new();
 
         DetectorSnapshot m_State = DetectorSnapshot.Initial;
         IDetectorLink m_Link;
@@ -84,9 +96,9 @@ namespace Stealth.Enemies
         public float Awareness => m_State.Awareness / 255f;
         public ulong FocusClient => m_State.Focus;
         public bool IsHacked => m_State.Hacked;
-        protected byte Mode => m_State.Mode;
-        protected sbyte Variant => m_State.Variant;
-        protected ulong TargetClient => m_State.Target;
+        protected internal byte Mode => m_State.Mode;
+        protected internal sbyte Variant => m_State.Variant;
+        protected internal ulong TargetClient => m_State.Target;
 
         public Vector3 Position => Point != null ? Point.position : transform.position + Vector3.up;
         /// <summary>A servant of the machine (alarms, radio) or a renegade on its own (<see cref="RobotRoster.FactionOf"/>).</summary>
@@ -108,7 +120,7 @@ namespace Stealth.Enemies
         public virtual bool IsChasing => false;
 
         /// <summary>Sensors may run this frame: server, the session allows sensing, not hacked.</summary>
-        protected bool SensorsActive => IsServer && GameManager.SensorsAllowed && !IsHacked;
+        protected internal bool SensorsActive => IsServer && GameManager.SensorsAllowed && !IsHacked;
 
         // ------------------------------------------------------------------ lifecycle (called by the network twin)
 
@@ -118,7 +130,7 @@ namespace Stealth.Enemies
             NetId = netId;
             IsServer = isServer;
             IsSpawned = true;
-            All.Add(this);
+            s_All.Add(this);
             OnSpawned();
             RefreshStatus();
             VisualStyles.Dress(gameObject);
@@ -126,7 +138,7 @@ namespace Stealth.Enemies
 
         public void Despawned()
         {
-            All.Remove(this);
+            s_All.Remove(this);
             IsSpawned = false;
             m_Link = null;
             OnDespawned();
@@ -148,7 +160,7 @@ namespace Stealth.Enemies
         protected virtual void OnPulse(byte effect) { }
 
         /// <summary>Server: show an effect on every peer.</summary>
-        protected void Pulse(byte effect)
+        protected internal void Pulse(byte effect)
         {
             if (m_Link != null) m_Link.BroadcastPulse(effect);
             else OnPulse(effect);
@@ -156,21 +168,21 @@ namespace Stealth.Enemies
 
         // ------------------------------------------------------------------ server-side state
 
-        protected void SetMode(byte mode)
+        protected internal void SetMode(byte mode)
         {
             if (m_State.Mode == mode) return;
             m_State.Mode = mode;
             RefreshStatus();
         }
 
-        protected void SetVariant(sbyte variant)
+        protected internal void SetVariant(sbyte variant)
         {
             if (m_State.Variant == variant) return;
             m_State.Variant = variant;
             RefreshStatus();
         }
 
-        protected void SetTarget(ulong target) => m_State.Target = target;
+        protected internal void SetTarget(ulong target) => m_State.Target = target;
 
         // ------------------------------------------------------------------ marked for the team
 
@@ -225,7 +237,7 @@ namespace Stealth.Enemies
         public bool IsSteered => m_State.Aim != NotSteered;
         public float AimDegrees => m_State.Aim / 10f;
 
-        protected void SetAim(short aim)
+        protected internal void SetAim(short aim)
         {
             if (m_State.Aim != aim) m_State.Aim = aim;
         }
@@ -237,7 +249,7 @@ namespace Stealth.Enemies
         public bool HasAnchor => m_State.Anchor.y > -9000f;
 
         /// <summary>Server: the kind's point (a tripod's planted foot).</summary>
-        protected void SetAnchor(Vector3 anchor)
+        protected internal void SetAnchor(Vector3 anchor)
         {
             if (m_State.Anchor != anchor) m_State.Anchor = anchor;
         }
@@ -246,7 +258,7 @@ namespace Stealth.Enemies
         public float Charge => BatteryRules.Unpack(m_State.Charge);
 
         /// <summary>Server: the battery's charge now (sent in coarse steps).</summary>
-        protected void SetCharge(float share)
+        protected internal void SetCharge(float share)
         {
             byte packed = BatteryRules.Pack(share);
             if (m_State.Charge != packed) m_State.Charge = packed;
@@ -255,7 +267,7 @@ namespace Stealth.Enemies
         public static short EncodeCargo(byte shape, byte color) => (short)(shape * 16 + color);
         public static (byte shape, byte color) DecodeCargo(short cargo) => ((byte)(cargo / 16), (byte)(cargo % 16));
 
-        protected void SetCargo(short cargo)
+        protected internal void SetCargo(short cargo)
         {
             if (m_State.Cargo == cargo) return;
             m_State.Cargo = cargo;
@@ -292,7 +304,7 @@ namespace Stealth.Enemies
         protected virtual void OnHackedServer() { }
 
         /// <summary>Server, every frame: ends an expired hack. Returns true while still hacked.</summary>
-        protected bool UpdateHackServer()
+        protected internal bool UpdateHackServer()
         {
             if (m_State.Hacked && Time.time >= m_HackedUntil)
             {
@@ -316,7 +328,7 @@ namespace Stealth.Enemies
             m_NextAwarenessSend = Time.time + 0.08f;
             // spotted for sure (the scale just filled up on this player): counted for the house's titles
             if (b == 255 && (old != 255 || f != m_State.Focus) && f != Nobody)
-                Game.GameManager.Instance?.NoteServer(Player.PlayerController.Find(f), Game.StatKind.Spotted);
+                Stats?.NoteServer(Player.PlayerController.Find(f), Game.StatKind.Spotted);
             m_State.Awareness = b;
             m_State.Focus = f;
         }
@@ -339,7 +351,7 @@ namespace Stealth.Enemies
         /// </summary>
         public virtual float StateLine => 0f;
 
-        protected void RefreshStatus()
+        protected internal void RefreshStatus()
         {
             var colour = IsHacked ? SecurityPalette.Hacked : StatusColor;
             Status.Apply(colour, !IsHacked && AtEase, GlowEyes, GlowEars);
@@ -363,5 +375,12 @@ namespace Stealth.Enemies
 
         /// <summary>Extra visuals after the status colour changed (spot lights, beams).</summary>
         protected virtual void OnStatusChanged() { }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_All.Clear();
+        }
     }
 }

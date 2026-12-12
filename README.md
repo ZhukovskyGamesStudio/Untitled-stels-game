@@ -192,7 +192,7 @@ Unity 7000.0.0a22 (Unity 7), URP, Netcode for GameObjects 3.2, Steamworks.NET (A
 - **Войс-чат:** сделан (`Docs/VoiceChat.md`): голос из рта игрока, глуше за стенами, с эхом комнаты; сервер делает из него шум `NoiseSystem.EmitServer` — роботы слышат. Настройки — пауза → Настройки, вторая колонка; говорить по кнопке — `CapsLock`.
 - **Предметы:** сейчас `ItemCatalog` (форма + цвет), расстановка — `LootPlanner`. Для настоящих предметов — заменить каталог и `WorldItem`; инвентарь работает с формой в клетках.
 - **Мета-прогрессия:** итог забега — `GameManager.RunTotal`, конец забега — `GameManager.Phase == Failed`.
-- **Новый робот:** чек-лист в `.claude/skills/stealth-code/SKILL.md` (значение в `RobotKind`, строка в `RobotRoster`, префаб в `AssetBuilder.Actors.cs`, описание в `RobotInfo`).
+- **Новый робот:** чек-лист в `.claude/skills/stealth-code/SKILL.md` (значение в `RobotKind`, строка в `RobotRoster`, префаб в `Editor/Builders/ActorsBuilder.cs`, описание в `RobotInfo`).
 
 ## Тесты и автопилот
 

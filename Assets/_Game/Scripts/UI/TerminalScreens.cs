@@ -17,23 +17,31 @@ namespace Stealth.UI
     /// </summary>
     public class TerminalScreens : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static ExplorationMap Exploration => Run.Exploration;
+        static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         [Tooltip("A world-space canvas per floor a map terminal shows (MonitorRules.MaxMapFloors), each with its map: drawn far below the house and photographed into MapFeeds.")]
-        public RectTransform[] MapScreens;
-        public MapView[] Maps;
+        [SerializeField] internal RectTransform[] MapScreens;
+        [SerializeField] internal MapView[] Maps;
         [Tooltip("Photographs the map canvases (WorldText layer only, orthographic) into the map terminal's screens, a floor a frame.")]
-        public Camera MapCamera;
+        [SerializeField] internal Camera MapCamera;
         [Tooltip("The live map terminal's pictures: one per floor monitor (on a kiosk the first holds all its floors).")]
-        public RenderTexture[] MapFeeds;
+        [SerializeField] internal RenderTexture[] MapFeeds;
         [Tooltip("The hacking terminal's list: a world-space canvas laid on its monitor.")]
-        public RectTransform HackScreen;
-        public Text HackTitle;
-        public RectTransform HackRows;
+        [SerializeField] internal RectTransform HackScreen;
+        [SerializeField] internal Text HackTitle;
+        [SerializeField] internal RectTransform HackRows;
         [Tooltip("A hidden row copied for each line of the list.")]
-        public HackRowView HackRowTemplate;
+        [SerializeField] internal HackRowView HackRowTemplate;
         [Tooltip("The kinds' pictures (robot_*), one per RobotKind.")]
-        public Sprite[] HackKindPictures;
+        [SerializeField] internal Sprite[] HackKindPictures;
         [Tooltip("Rows the list shows at once (it scrolls with the pick).")]
-        public int HackRowsShown = 8;
+        [SerializeField] internal int HackRowsShown = 8;
 
         /// <summary>A screen canvas's width in its units (its height follows the screen's shape).</summary>
         public const float ScreenWidth = 540f;
@@ -76,9 +84,9 @@ namespace Stealth.UI
 
         void LateUpdate()
         {
-            var me = PlayerController.Local;
-            var gm = GameManager.Instance;
-            bool on = me != null && gm != null && gm.Phase == RunPhase.Playing;
+            var me = LocalPlayer;
+            var gm = View;
+            bool on = me != null && InRun && View.Phase == RunPhase.Playing;
             ShowMaps(on ? gm : null, me);
             ShowHackList(on ? me : null);
         }
@@ -135,10 +143,10 @@ namespace Stealth.UI
         /// and the map camera photographs it into the floor's render texture, a floor a frame — on a console a picture per
         /// monitor, on a kiosk the floors side by side in one. Only for the terminal the local player is at or near.
         /// </summary>
-        void ShowMaps(GameManager gm, PlayerController me)
+        void ShowMaps(IRunView gm, PlayerController me)
         {
             if (MapScreens == null || Maps == null) return;
-            var t = gm != null && gm.Exploration != null ? MapTerminal(me) : null;
+            var t = gm != null && Exploration != null ? MapTerminal(me) : null;
             if (t != m_MapOn)
             {
                 if (m_MapOn != null) m_MapOn.ClearLive();

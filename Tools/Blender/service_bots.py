@@ -96,7 +96,10 @@ def truck():
     # a beacon stub on the cab roof's front corner (no glow: nothing here senses by it)
     accent.append(s.lathe([(.03, CAB_TOP - .01), (.03, CAB_TOP + .03), (.022, CAB_TOP + .05), (0, CAB_TOP + .055)], seg=14,
                           loc=(.15, -.33, 0)))
-    objs = [_part("Body", body), _part("Accent", accent)]
+    # what it sees with: a camera in the middle of its face, between the headlamps — a barrel with a lip, a lit lens
+    accent.append(s.lathe([(.062, 0), (.068, .008), (.068, .034), (.056, .046), (0, .046)], seg=20, axis="-Y", loc=(0, -.535, .45)))
+    eye = [s.lathe([(.048, 0), (.048, .004), (.04, .014), (.024, .021), (0, .024)], seg=20, axis="-Y", loc=(0, -.577, .45))]
+    objs = [_part("Body", body), _part("Accent", accent), _part("Eye", eye)]
     k = 0
     for y in (-.33, .38):
         for sx in (-1, 1):

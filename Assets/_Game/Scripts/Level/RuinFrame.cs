@@ -11,9 +11,9 @@ namespace Stealth.Level
     public class RuinFrame : MonoBehaviour
     {
         /// <summary>One child per way it broke.</summary>
-        public GameObject[] Variants;
+        [SerializeField] internal GameObject[] Variants;
         /// <summary>The plaster round the hole, two per variant: the face at the frame's −Z, then the one at +Z.</summary>
-        public MeshRenderer[] Skins;
+        [SerializeField] internal MeshRenderer[] Skins;
 
         /// <summary>Which of <paramref name="count"/> variants a seed shows.</summary>
         public static int VariantOf(int seed, int count) => count <= 0 ? 0 : (int)((uint)seed % (uint)count);

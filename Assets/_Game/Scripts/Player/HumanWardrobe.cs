@@ -13,18 +13,18 @@ namespace Stealth.Player
     public class HumanWardrobe : MonoBehaviour
     {
         [Tooltip("The person whose build this is (backend, qa, sysadmin, designer): items made for them fit")]
-        public string Who;
+        [SerializeField] internal string Who;
         [Tooltip("The model: its skeleton and the renderers of the person's own outfit")]
-        public Transform Model;
+        [SerializeField] internal Transform Model;
         [Tooltip("The person's own items, slot by slot, and their renderers in the model")]
-        public Worn[] Own = new Worn[0];
+        [SerializeField] internal Worn[] Own = new Worn[0];
 
         /// <summary>An item of the person's own outfit: its slot, its name, its renderers.</summary>
         [System.Serializable]
         public class Worn
         {
             public string Slot, Item;
-            public Renderer[] Renderers = new Renderer[0];
+            [SerializeField] internal Renderer[] Renderers = new Renderer[0];
         }
 
         /// <summary>The wardrobe changed: new renderers to colour, shadow and dress.</summary>

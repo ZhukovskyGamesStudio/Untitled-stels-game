@@ -11,10 +11,10 @@ namespace Stealth.Enemies
     public class SentryTurret : SecurityDevice
     {
         [Tooltip("Tuning (TurretProfile) — a separate asset next to the prefab.")]
-        public TurretProfile Profile;
+        [SerializeField] internal TurretProfile Profile;
         protected override DeviceProfile Device => Profile;
-        public Transform Head;
-        public LineRenderer Sight;
+        [SerializeField] internal Transform Head;
+        [SerializeField] internal LineRenderer Sight;
 
         /// <summary>Client id being aimed at (for the laser sight on every peer), Nobody = sweeping.</summary>
         public ulong AimTarget => TargetClient;
@@ -43,7 +43,14 @@ namespace Stealth.Enemies
             // Head: aim at the target if locked, otherwise sweep (shared server time keeps peers in sync).
             var target = AimTarget != Nobody ? PlayerController.Find(AimTarget) : null;
             float yaw;
-            if (target != null)
+            // «ready — act»: a moment before the shot the aim stops on a spot (replicated) — the shot goes there
+            bool held = target != null && HasAnchor;
+            if (held)
+            {
+                var to = Anchor - transform.position;
+                yaw = Vector3.SignedAngle(transform.forward, new Vector3(to.x, 0, to.z), Vector3.up);
+            }
+            else if (target != null)
             {
                 var to = target.Position - transform.position;
                 yaw = Vector3.SignedAngle(transform.forward, new Vector3(to.x, 0, to.z), Vector3.up);
@@ -58,8 +65,9 @@ namespace Stealth.Enemies
                 if (target != null)
                 {
                     // Stop short of the target: a beam ending inside the victim's camera would fill the screen.
-                    var end = target.Position + Vector3.up * target.Height * 0.7f;
+                    var end = held ? Anchor : target.Position + Vector3.up * target.Height * 0.7f;
                     var dir = end - EyePos;
+                    if (!m_Flash) Sight.widthMultiplier = m_BaseWidth * (held ? HeldWidth : 1f);
                     Sight.SetPosition(0, EyePos);
                     Sight.SetPosition(1, EyePos + dir * Mathf.Max(0f, 1f - 0.6f / Mathf.Max(dir.magnitude, 0.01f)));
                 }
@@ -87,19 +95,27 @@ namespace Stealth.Enemies
             if (seen == null)
             {
                 Forget();
+                SetAnchor(NoAnchor);
                 if (Meter.Value < 0.2f) { SetTarget(Nobody); m_LockStart = -1f; }
+                else if (m_LockStart >= 0f) m_LockStart = Time.time; // out of its view: the lock starts over
                 return;
             }
             Notice(seen, best);
             if (Meter.Value < 1f) return;
 
             // Locked on: aim, warn with the laser, then fire.
-            if (AimTarget != seen.ClientId) { SetTarget(seen.ClientId); m_LockStart = Time.time; }
-            if (m_LockStart >= 0f && Time.time - m_LockStart >= Profile.LockTime && Time.time >= m_NextShot)
+            if (AimTarget != seen.ClientId) { SetTarget(seen.ClientId); m_LockStart = Time.time; SetAnchor(NoAnchor); }
+            if (m_LockStart < 0f || Time.time < m_NextShot) return;
+            float aimed = Time.time - m_LockStart;
+            var at = seen.Position + Vector3.up * seen.Height * 0.7f;
+            // the aim stops a moment before the shot; who leaves that spot in time is missed
+            if (!HasAnchor && aimed >= Profile.LockTime - Profile.AimHold) SetAnchor(at);
+            if (aimed >= Profile.LockTime)
             {
                 m_NextShot = Time.time + Profile.Cooldown;
                 m_LockStart = Time.time; // next shot needs another lock
-                seen.HitServer(transform.position, Cause);
+                if (!HasAnchor || TelegraphRules.Lands(AttackKind.Shoot, transform.position, at, Anchor, Profile.Range)) seen.HitServer(transform.position, Cause);
+                SetAnchor(NoAnchor);
                 Pulse(PulseShot);
             }
         }
@@ -112,11 +128,17 @@ namespace Stealth.Enemies
             Audio.Sfx.At(Audio.Sfx.Bank?.TurretShot, Position);
             if (Sight == null) return;
             Sight.widthMultiplier = m_BaseWidth * 3f; // muzzle flash
+            m_Flash = true;
             Invoke(nameof(ResetSight), 0.08f);
         }
 
+        /// <summary>The sight line is this much wider while the aim is held on a spot (the shot is coming).</summary>
+        const float HeldWidth = 1.8f;
+        bool m_Flash;
+
         void ResetSight()
         {
+            m_Flash = false;
             if (Sight != null) Sight.widthMultiplier = m_BaseWidth;
         }
     }

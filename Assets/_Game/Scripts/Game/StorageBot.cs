@@ -23,6 +23,14 @@ namespace Stealth.Game
     /// </summary>
     public class StorageBot : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameSewer Sewer => Run.Sewer;
+        static IRunView View => Run.View;
+
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Car TheCar => Car.Active;
+
         /// <summary>The house's storage robot, or null.</summary>
         public static StorageBot Active { get; private set; }
 
@@ -96,14 +104,14 @@ namespace Stealth.Game
         /// <summary>Where it sleeps in the car's trunk (by the tailgate, on the bed's floor), or null without a car.</summary>
         public static Vector3? TrunkSpot()
         {
-            var car = Car.Active;
+            var car = TheCar;
             return car != null && car.Bed != null ? car.Bed.TransformPoint(new Vector3(0.45f, 0.02f, 0.4f)) : null;
         }
 
         /// <summary>The floor behind the tailgate it hops down to (and up from), on the navmesh, or null.</summary>
         static Vector3? Tailgate()
         {
-            var car = Car.Active;
+            var car = TheCar;
             if (car == null || car.Bed == null) return null;
             var p = car.Bed.position - car.Bed.forward * StorageBotRules.TailgateStep;
             return NavMesh.SamplePosition(p, out var hit, 1.5f, NavMesh.AllAreas) ? hit.position : null;
@@ -120,7 +128,7 @@ namespace Stealth.Game
         /// The car is moving: he does not hop off it (or after it) — the hop points stood still in the world while the trunk
         /// drove away, and he was snapped back each frame: teleports and vanishing (play of P46, 2026-12-05).
         /// </summary>
-        static bool CarMoving => Car.Active != null && Mathf.Abs(Car.Active.Speed) > StorageBotRules.StillCar;
+        static bool CarMoving => TheCar != null && Mathf.Abs(TheCar.Speed) > StorageBotRules.StillCar;
 
         /// <summary>Server: a player called it: through the ducts to the grate nearest them, down if the room is safe.</summary>
         public Answer CallServer(Vector3 caller, LevelLayout l)
@@ -166,7 +174,7 @@ namespace Stealth.Game
         /// <summary>Setting off for the ducts from the basement: it pushes the shaft's lid open on its way up.</summary>
         void StartClimb(LevelLayout l)
         {
-            if (!m_InDuct && InBasement(l)) GameManager.Instance?.OpenShaftServer();
+            if (!m_InDuct && InBasement(l)) Sewer?.OpenShaftServer();
         }
 
         /// <summary>A grate of a storey it can get through: never shut, or its lid taken off with a screwdriver (for everyone).</summary>
@@ -230,7 +238,7 @@ namespace Stealth.Game
                 legs.Add(new BotLeg { Kind = BotLegKind.Walk, To = home, Room = -1 });
             }
             if (tailgate != null && TrunkSpot() is Vector3 trunk) legs.Add(new BotLeg { Kind = BotLegKind.HopIn, To = trunk });
-            GameManager.Instance?.OpenShaftServer(); // it pushes the lid open on its way down
+            Sewer?.OpenShaftServer(); // it pushes the lid open on its way down
             Begin(legs, mode, BotMode.Waiting);
             return Answer.Coming;
         }
@@ -350,8 +358,8 @@ namespace Stealth.Game
             if (m_Legs.Count == 0)
             {
                 // asleep in the trunk: it rides along wherever the car goes
-                if (m_InTrunk && TrunkSpot() is Vector3 trunk && Car.Active != null && Car.Active.Bed != null)
-                    transform.SetPositionAndRotation(trunk, Quaternion.LookRotation(Vector3.ProjectOnPlane(-Car.Active.Bed.forward, Vector3.up).normalized + Vector3.forward * 1e-4f));
+                if (m_InTrunk && TrunkSpot() is Vector3 trunk && TheCar != null && TheCar.Bed != null)
+                    transform.SetPositionAndRotation(trunk, Quaternion.LookRotation(Vector3.ProjectOnPlane(-TheCar.Bed.forward, Vector3.up).normalized + Vector3.forward * 1e-4f));
                 return;
             }
             var leg = m_Legs[0];
@@ -437,7 +445,7 @@ namespace Stealth.Game
                     if (along < 1f || share < 1f) break;
                     m_InTrunk = up;
                     if (!up) OnFloor();
-                    else GameManager.Instance?.StorageBotHomeServer(); // the backpack emptied into the bed
+                    else Sewer?.StorageBotHomeServer(); // the backpack emptied into the bed
                     NextLeg();
                     break;
                 }
@@ -450,7 +458,7 @@ namespace Stealth.Game
                             // a watcher in the room under it: it stays up in the duct and says so (the stash passed up through the grate)
                             m_Legs.Clear();
                             Mode = BotMode.WaitingAbove;
-                            GameManager.Instance?.StorageBotWaitsServer();
+                            Sewer?.StorageBotWaitsServer();
                             break;
                         }
                         m_RouteAt = 1;
@@ -578,7 +586,15 @@ namespace Stealth.Game
                 var r = l.Plan.RoomAt(new Vector3(p.x, LevelLayout.FloorY(LevelLayout.FloorOf(p.y + 0.1f)) + 0.3f, p.z));
                 if (r != null) watchers.Add(r.Id);
             }
-            return StorageBotRules.Safe(room, watchers, GameManager.Instance != null && GameManager.Instance.AlarmActive);
+            return StorageBotRules.Safe(room, watchers, InRun && View.AlarmActive);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Active = default;
+            s_Path = default;
         }
     }
 }

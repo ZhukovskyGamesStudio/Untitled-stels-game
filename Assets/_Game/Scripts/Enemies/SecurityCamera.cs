@@ -16,11 +16,11 @@ namespace Stealth.Enemies
     public class SecurityCamera : SecurityDevice
     {
         [Tooltip("Tuning (CameraProfile) — a separate asset next to the prefab.")]
-        public CameraProfile Profile;
+        [SerializeField] internal CameraProfile Profile;
         protected override DeviceProfile Device => Profile;
         [Header("Camera")]
-        public Transform Pivot;
-        public Light Spot;
+        [SerializeField] internal Transform Pivot;
+        [SerializeField] internal Light Spot;
 
         static readonly Color s_Idle = new(0.75f, 0.9f, 1f);
 

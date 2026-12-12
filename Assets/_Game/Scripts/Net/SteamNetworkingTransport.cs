@@ -16,7 +16,7 @@ namespace Stealth.Net
     public class SteamNetworkingTransport : NetworkTransport
     {
         [Tooltip("SteamID of the host to connect to (set by SteamLobby before StartClient).")]
-        public ulong ConnectToSteamId;
+        [SerializeField] internal ulong ConnectToSteamId;
 
         public override ulong ServerClientId => 0;
         public override bool IsSupported => Application.platform != RuntimePlatform.WebGLPlayer;

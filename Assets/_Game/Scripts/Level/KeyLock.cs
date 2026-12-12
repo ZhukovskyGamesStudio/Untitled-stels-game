@@ -10,9 +10,9 @@ namespace Stealth.Level
     /// </summary>
     public class KeyLock : Interactable
     {
-        public AutoDoor Door;
+        [SerializeField] internal AutoDoor Door;
         [Tooltip("The lock panels beside the frame: shown only on key doors.")]
-        public GameObject[] Panels;
+        [SerializeField] internal GameObject[] Panels;
 
         public override UseKind Kind => UseKind.KeyDoor;
         public override float Reach => 2.0f;
@@ -20,10 +20,10 @@ namespace Stealth.Level
 
         /// <summary>The key works only from the hand.</summary>
         public static bool HasKey(PlayerController player) =>
-            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Holds(ItemCatalog.Key);
+            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Backpack.Holds(ItemCatalog.Key);
 
         static bool Carries(PlayerController player) =>
-            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Has(ItemCatalog.Key);
+            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Backpack.Has(ItemCatalog.Key);
 
         public override string Prompt(PlayerController player, out bool available)
         {

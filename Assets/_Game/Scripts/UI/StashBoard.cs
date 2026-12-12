@@ -17,26 +17,26 @@ namespace Stealth.UI
         /// <summary>The board's lower edge over Linus, metres: just above his backpack.</summary>
         public const float Lift = 0.85f;
 
-        public Canvas Canvas;
-        public RectTransform Root;
+        [SerializeField] internal Canvas Canvas;
+        [SerializeField] internal RectTransform Root;
         [Tooltip("Cells of the stash grid (pivot top-left, InventoryUI.Cell units per cell).")]
         public RectTransform Grid;
-        public Image[] Cells;
-        public RectTransform ItemLayer;
-        public RectTransform HighlightLayer;
-        public RectTransform SellZone;
-        public Image SellBackground;
-        public Text ValueLabel;
+        [SerializeField] internal Image[] Cells;
+        [SerializeField] internal RectTransform ItemLayer;
+        [SerializeField] internal RectTransform HighlightLayer;
+        [SerializeField] internal RectTransform SellZone;
+        [SerializeField] internal Image SellBackground;
+        [SerializeField] internal Text ValueLabel;
         [Tooltip("The grid's graph paper and its frame: sized to the columns and rows the stash has now (Fit).")]
-        public RectTransform GraphPaper, GridBox;
+        [SerializeField] internal RectTransform GraphPaper, GridBox;
         [Tooltip("Columns and rows the board is built for (the biggest box: the backpack's top level); Cells row by row.")]
-        public int BuiltColumns = Game.TeamStash.MaxWidth, BuiltRows = Game.TeamStash.MaxHeight;
+        [SerializeField] internal int BuiltColumns = Game.TeamStash.MaxWidth, BuiltRows = Game.TeamStash.MaxHeight;
         [Tooltip("The rule under the title (as wide as the board's content).")]
-        public RectTransform TitleRule;
+        [SerializeField] internal RectTransform TitleRule;
         [Tooltip("How much wider the board is with the burn note (its gap and width), canvas units.")]
-        public float SellSpan;
+        [SerializeField] internal float SellSpan;
         [Tooltip("The paper's margin right of and under its content, canvas units.")]
-        public float Pad = 10f;
+        [SerializeField] internal float Pad = 10f;
 
         int m_Rows = -1, m_Columns = -1;
         bool m_Sell = true;
@@ -150,6 +150,13 @@ namespace Stealth.UI
             flat.Normalize();
             var pos = eyes.position + flat * HatchDistance + Vector3.up * 0.75f; // above the backpack at the bottom of the screen
             Root.SetPositionAndRotation(pos, Quaternion.LookRotation(pos - eyes.position));
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
         }
     }
 }

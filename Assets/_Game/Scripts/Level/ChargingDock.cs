@@ -14,9 +14,9 @@ namespace Stealth.Level
     public class ChargingDock : MonoBehaviour
     {
         [Tooltip("The glowing parts (Eye*), found on start when empty.")]
-        public Renderer[] Glow;
+        [SerializeField] internal Renderer[] Glow;
         [Tooltip("What it becomes when its room's overload terminal overflows (FX/ElectricFire), made on it then.")]
-        public ElectricFire FirePrefab;
+        [SerializeField] internal ElectricFire FirePrefab;
 
         // its room's overload terminal (−2: not looked up yet), what its dial says, and whether it burnt out while we watched
         int m_Terminal = -2, m_Level = ChargePower.Default;

@@ -14,7 +14,7 @@ namespace Stealth.Game
     public class GameRoot : ScriptableObject
     {
         [Tooltip("The tuning root (Data/Config/GameConfig.asset)")]
-        public GameConfig Config;
+        [SerializeField] internal GameConfig Config;
         [Tooltip("The session prefab: GameManager and its networked twin")]
         public GameObject Session;
         [Tooltip("The player prefab (Netcode's player prefab)")]
@@ -22,8 +22,8 @@ namespace Stealth.Game
         [Tooltip("Netcode's list of networked prefabs (a NetworkPrefabsList; the network layer registers it)")]
         public ScriptableObject NetworkPrefabs;
         [Tooltip("The screens made at the start: HUD, menu, inventory, stash board")]
-        public GameObject[] Screens = System.Array.Empty<GameObject>();
+        [SerializeField] internal GameObject[] Screens = System.Array.Empty<GameObject>();
         [Tooltip("The audio director, made at the start")]
-        public GameObject AudioDirector;
+        [SerializeField] internal GameObject AudioDirector;
     }
 }

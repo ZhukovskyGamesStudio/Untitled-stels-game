@@ -53,8 +53,8 @@ namespace Stealth.Player
 
         // (the autopilot runs with the defaults, whatever the developer has set in his own game — DevFlags.DefaultSettings:
         // its pictures and timings are of the game as it ships, and the same from one day to the next)
-        static float Float(string key, float fallback) => Stealth.Game.DevFlags.DefaultSettings ? fallback : PlayerPrefs.GetFloat(Prefix + key, fallback);
-        static int Int(string key, int fallback) => Stealth.Game.DevFlags.DefaultSettings ? fallback : PlayerPrefs.GetInt(Prefix + key, fallback);
+        static float Float(string key, float fallback) => Stealth.Game.DevFlags.DefaultSettings ? fallback : Prefs.GetFloat(Prefix + key, fallback);
+        static int Int(string key, int fallback) => Stealth.Game.DevFlags.DefaultSettings ? fallback : Prefs.GetInt(Prefix + key, fallback);
 
         public static void Load()
         {
@@ -78,23 +78,23 @@ namespace Stealth.Player
         public static void Save()
         {
             if (Stealth.Game.DevFlags.DefaultSettings) return; // (an autopilot run never writes over the developer's own settings)
-            PlayerPrefs.SetFloat(Prefix + "sens", Sensitivity);
-            PlayerPrefs.SetFloat(Prefix + "fov", Fov);
-            PlayerPrefs.SetInt(Prefix + "invertY", InvertY ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "headBob", HeadBob ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "crouchToggle", CrouchToggle ? 1 : 0);
-            PlayerPrefs.SetFloat(Prefix + "volume", MasterVolume);
-            PlayerPrefs.SetFloat(Prefix + "music", MusicVolume);
-            PlayerPrefs.SetInt(Prefix + "smoothing", (int)Smoothing);
-            PlayerPrefs.SetInt(Prefix + "vsync", VSync ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "shadowCache", ShadowCache ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "lightBudget", (int)LightBudget);
-            PlayerPrefs.SetInt(Prefix + "lightReach", (int)LightReach);
-            PlayerPrefs.SetInt(Prefix + "seenRoomsOnly", SeenRoomsOnly ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "showFps", ShowFps ? 1 : 0);
-            PlayerPrefs.SetInt(Prefix + "textureSize", (int)TextureSize);
+            Prefs.SetFloat(Prefix + "sens", Sensitivity);
+            Prefs.SetFloat(Prefix + "fov", Fov);
+            Prefs.SetInt(Prefix + "invertY", InvertY ? 1 : 0);
+            Prefs.SetInt(Prefix + "headBob", HeadBob ? 1 : 0);
+            Prefs.SetInt(Prefix + "crouchToggle", CrouchToggle ? 1 : 0);
+            Prefs.SetFloat(Prefix + "volume", MasterVolume);
+            Prefs.SetFloat(Prefix + "music", MusicVolume);
+            Prefs.SetInt(Prefix + "smoothing", (int)Smoothing);
+            Prefs.SetInt(Prefix + "vsync", VSync ? 1 : 0);
+            Prefs.SetInt(Prefix + "shadowCache", ShadowCache ? 1 : 0);
+            Prefs.SetInt(Prefix + "lightBudget", (int)LightBudget);
+            Prefs.SetInt(Prefix + "lightReach", (int)LightReach);
+            Prefs.SetInt(Prefix + "seenRoomsOnly", SeenRoomsOnly ? 1 : 0);
+            Prefs.SetInt(Prefix + "showFps", ShowFps ? 1 : 0);
+            Prefs.SetInt(Prefix + "textureSize", (int)TextureSize);
             Controls.Save();
-            PlayerPrefs.Save();
+            Prefs.Save();
         }
 
         public static void ResetToDefaults()
@@ -114,6 +114,28 @@ namespace Stealth.Player
             SeenRoomsOnly = true;
             ShowFps = false;
             TextureSize = TextureSizeRules.Default;
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Sensitivity = DefaultSensitivity;
+            Fov = DefaultFov;
+            InvertY = default;
+            HeadBob = true;
+            CrouchToggle = default;
+            MasterVolume = DefaultVolume;
+            MusicVolume = DefaultMusicVolume;
+            Smoothing = SmoothingRules.Default;
+            TextureSize = TextureSizeRules.Default;
+            ShowFps = default;
+            VSync = true;
+            ShadowCache = true;
+            LightBudget = LightSettingsRules.DefaultBudget;
+            LightReach = LightSettingsRules.DefaultReach;
+            SeenRoomsOnly = true;
+            s_Loaded = default;
         }
     }
 }

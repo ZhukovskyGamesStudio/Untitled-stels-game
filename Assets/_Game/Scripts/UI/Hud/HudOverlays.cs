@@ -1,0 +1,178 @@
+using System.Collections.Generic;
+using System.Linq;
+using Stealth.Configs;
+using Stealth.Enemies;
+using Stealth.Game;
+using Stealth.Items;
+using Stealth.Level;
+using Stealth.Player;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Stealth.UI
+{
+    /// <summary>
+    /// What lies over the view while something is happening: the low-health edge, a hit's flash and arc, the coffee's speed
+    /// lines, laughing gas, knocked out, the alarm frame; the hatch's dark and its line, the countdown to the next house, the
+    /// entry notice and the banner line.
+    /// </summary>
+    public sealed class HudOverlays
+    {
+        readonly GameHUD m_Hud;
+
+        readonly BannerQueue m_Banners = new();
+        float m_Rush;
+
+        /// <summary>The banner line's queue (<see cref="GameHUD.ShowBanner"/>).</summary>
+        public BannerQueue Banners => m_Banners;
+
+        internal HudOverlays(GameHUD hud)
+        {
+            m_Hud = hud;
+        }
+
+        public void ShowOverlays(IRunView gm, PlayerController me, float now)
+        {
+            bool down = me.Downed;
+            // Last hit point left: a light red edge, slow pulse.
+            Ui.Show(m_Hud.LowHpVignette, me.Hp == 1 && !down);
+            if (me.Hp == 1 && !down) m_Hud.LowHpVignette.color = new Color(0.8f, 0f, 0f, 0.32f + 0.1f * Mathf.Sin(now * 2.5f));
+            // A fresh hit: short flash + an arc towards the attacker.
+            Ui.Show(m_Hud.HitFlash, m_Hud.Hit.Flash > 0.6f);
+            if (m_Hud.Hit.Flash > 0.6f) m_Hud.HitFlash.color = new Color(1f, 0f, 0f, 0.5f * (m_Hud.Hit.Flash - 0.6f));
+            float arcAlpha = m_Hud.Hit.ArcAlpha(now);
+            Ui.Show(m_Hud.HitArc, arcAlpha > 0f && me.Camera != null);
+            if (arcAlpha > 0f && me.Camera != null)
+            {
+                var cam = me.Camera.transform;
+                m_Hud.HitArc.Set(UiMath.ScreenAngle(cam.position, cam.forward, cam.position + m_Hud.Hit.Direction), 120f, UiPalette.Danger.A(arcAlpha));
+            }
+
+            // The coffee: running, streaks rush past the edges of the view (the motor widens the view too)
+            if (m_Hud.SpeedLines != null)
+            {
+                float rush = me.Downed || me.SeatIndex >= 0 || me.Watching != null ? 0f : me.Rush;
+                m_Rush = Mathf.MoveTowards(m_Rush, rush, Time.deltaTime * 3f);
+                Ui.Show(m_Hud.SpeedLines, m_Rush > 0.01f);
+                if (m_Rush > 0.01f)
+                {
+                    // a flicker and a slight pulse of the streaks: they rush, not stand
+                    float flicker = 0.75f + 0.25f * Mathf.PerlinNoise(now * 9f, 0.3f);
+                    m_Hud.SpeedLines.color = new Color(1f, 0.95f, 0.85f, 0.55f * m_Rush * flicker);
+                    m_Hud.SpeedLines.rectTransform.localScale = Vector3.one * (1.02f + 0.03f * Mathf.Sin(now * 23f));
+                }
+            }
+
+            // Laughing gas outside: the green edge says what it is; only the seconds left are written.
+            var gas = me.Gas;
+            bool gassed = gas.Time > 0f && !me.Downed && me.Watching == null;
+            Ui.Show(m_Hud.GasVignette, gassed);
+            Ui.Show(m_Hud.GasTint, gassed);
+            Ui.Show(m_Hud.GasText, gassed);
+            Ui.Show(m_Hud.LaughText, gassed && gas.Laughing);
+            if (gassed)
+            {
+                float g = gas.Share;
+                m_Hud.GasVignette.color = new Color(0.4f, 0.95f, 0.3f, Mathf.Clamp01(g * 1.4f));
+                m_Hud.GasTint.color = new Color(0.5f, 0.9f, 0.3f, g * 0.35f);
+                string seconds = Mathf.CeilToInt(gas.SecondsLeft).ToString();
+                if (m_Hud.GasText.text != seconds) m_Hud.GasText.text = seconds;
+                if (gas.Laughing)
+                {
+                    if (m_Hud.LaughText.text != Loc.T("hud.laugh")) m_Hud.LaughText.text = Loc.T("hud.laugh");
+                    m_Hud.LaughText.rectTransform.anchoredPosition = new Vector2(0f, -216f) + new Vector2(Mathf.Sin(now * 37f), -Mathf.Cos(now * 29f)) * 6f * g;
+                }
+            }
+
+            Ui.Show(m_Hud.DownedTint, down);
+            // Lying with health left needs no words (the hint names the key to get up); out cold — whose eyes these are.
+            string downed = !down || gm.Phase != RunPhase.Playing || me.Hp > 0 ? null
+                : me.Watching != null ? me.Watching.Nick : Loc.T(DownedRules.Key(me.Captive, PlayerController.All.Count <= 1));
+            Ui.Show(m_Hud.DownedText, downed != null);
+            if (downed != null && m_Hud.DownedText.text != downed) m_Hud.DownedText.text = downed;
+
+            // Alarm: thin pulsing frame + a small label with the time left: clear, but does not cover the view.
+            bool alarm = gm.AlarmActive;
+            Ui.Show(m_Hud.AlarmFrame, alarm);
+            if (!alarm) return;
+            float left = (float)(gm.AlarmUntil - Session.ServerTime);
+            var red = UiPalette.Danger.A(0.35f + 0.25f * Mathf.Sin(now * 7f));
+            foreach (var e in m_Hud.AlarmEdges) e.color = red;
+            m_Hud.AlarmLabel.text = Loc.F("hud.alarm", Mathf.Max(0, Mathf.CeilToInt(left)));
+        }
+
+        /// <summary>
+        /// In a hatch the view goes dark and a short line says who is still missing (everyone must be in a hatch, either
+        /// one), that somebody must sit in the exit's, or counts down to the sewer.
+        /// </summary>
+        public void ShowHatch(IRunView gm, PlayerController me)
+        {
+            bool inside = gm.Phase == RunPhase.Playing && me.InHatch;
+            Ui.Show(m_Hud.HatchTint, inside);
+            Ui.Show(m_Hud.HatchText, inside);
+            if (!inside) return;
+            float left = gm.LeaveAt > 0 ? Mathf.Max(0f, (float)(gm.LeaveAt - Session.ServerTime)) : -1f;
+            string text;
+            if (left >= 0f) text = Mathf.CeilToInt(left).ToString();
+            else
+            {
+                string missing = string.Join(", ", PlayerController.All.Where(p => !p.InHatch && !p.KnockedOut).Select(p => p.Nick));
+                text = missing.Length > 0 ? Loc.F("hud.hatch.waiting", missing)
+                    : !PlayerController.All.Any(p => p.InHatch && p.HatchIndex == 1) ? Loc.T("hud.hatch.need_exit") : "";
+            }
+            if (m_Hud.HatchText.text != text) m_Hud.HatchText.text = text;
+        }
+
+        /// <summary>The way is chosen: a big countdown in the middle of the screen until the team goes.</summary>
+        public void ShowRouteCountdown(IRunView gm)
+        {
+            if (m_Hud.RouteCountdown == null) return;
+            bool on = gm.GoAt > 0; // (in the sewer between houses or under the house)
+            Ui.Show(m_Hud.RouteCountdown, on);
+            if (!on) return;
+            float left = Mathf.Max(0f, (float)(gm.GoAt - Session.ServerTime));
+            string text = Mathf.Max(1, Mathf.CeilToInt(left)).ToString();
+            if (m_Hud.RouteCountdown.text != text) m_Hud.RouteCountdown.text = text;
+            // each second starts big and settles
+            float f = left - Mathf.Floor(left);
+            m_Hud.RouteCountdown.rectTransform.localScale = Vector3.one * (1f + 0.15f * f);
+        }
+
+        double m_ClockSeen = -1;
+        float m_EntryAt = -100f;
+
+        /// <summary>The moment the team first comes up into the house and its clock starts: a big notice across the screen for everyone.</summary>
+        public void ShowEntryBanner(IRunView gm)
+        {
+            if (m_Hud.EntryBanner == null) return;
+            if (gm.HouseClockAt != m_ClockSeen)
+            {
+                // (a player who joins a house already going sees no notice: the clock has run a while)
+                if (m_ClockSeen >= 0 && gm.HouseClockAt > 0 && gm.HouseClock < 5f)
+                {
+                    m_EntryAt = Time.unscaledTime;
+                    Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Ping : null, 1f);
+                }
+                m_ClockSeen = gm.HouseClockAt;
+            }
+            float age = Time.unscaledTime - m_EntryAt;
+            const float hold = 3.2f, fade = 0.6f;
+            float a = age < 0.25f ? age / 0.25f : age < hold ? 1f : 1f - (age - hold) / fade;
+            a = Mathf.Clamp01(a);
+            Ui.Show(m_Hud.EntryBanner, a > 0.001f);
+            if (a <= 0.001f) return;
+            m_Hud.EntryBanner.alpha = a;
+            m_Hud.EntryTitle.rectTransform.localScale = Vector3.one * (1f + 0.08f * Mathf.Exp(-age * 4f));
+        }
+
+        public void ShowBannerLine(float now)
+        {
+            float a = m_Banners.Alpha(now);
+            Ui.Show(m_Hud.Banner, a > 0f);
+            if (a <= 0f) return;
+            m_Hud.Banner.alpha = a;
+            m_Hud.BannerRect.anchoredPosition = new Vector2(0f, -GameHUD.BannerTop + (1f - a) * 10f);
+            if (m_Hud.BannerLabel.text != m_Banners.Current) m_Hud.BannerLabel.text = m_Banners.Current;
+        }
+    }
+}

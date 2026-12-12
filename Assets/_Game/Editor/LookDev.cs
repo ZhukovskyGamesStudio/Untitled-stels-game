@@ -548,7 +548,7 @@ namespace Stealth.EditorTools
                 foreach (var part in doors.Concat(drawers))
                 {
                     string what = part.name.StartsWith("BodyDoor") ? "Door" : "Drawer";
-                    if (t != part && !t.IsChildOf(part) && Items.Storage.Follows(t.name, what, out int k) && part.name == "Body" + what + k)
+                    if (t != part && !t.IsChildOf(part) && Items.StorageMath.Follows(t.name, what, out int k) && part.name == "Body" + what + k)
                         t.SetParent(part, true);
                 }
             Bounds Of(Transform t)

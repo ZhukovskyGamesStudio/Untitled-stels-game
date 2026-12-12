@@ -12,9 +12,9 @@ namespace Stealth.Level
     public class SewerLamp : MonoBehaviour
     {
         [Tooltip("The wide spot off the wall and down: the pool of light on the floor.")]
-        public Light Beam;
+        [SerializeField] internal Light Beam;
         [Tooltip("The short point light by the lamp: the wall round it, the vault, the floor under it.")]
-        public Light Halo;
+        [SerializeField] internal Light Halo;
 
         /// <summary>The halo's brightness, share of the beam's.</summary>
         public const float HaloShare = 0.5f;
@@ -90,6 +90,13 @@ namespace Stealth.Level
                 light.intensity *= share;
                 if (range > 0f) light.range = range;
             }
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Glow = default;
         }
     }
 }

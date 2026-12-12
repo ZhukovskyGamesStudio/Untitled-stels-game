@@ -7,9 +7,9 @@ namespace Stealth.Enemies
     public class LidarProfile : DeviceProfile
     {
         [Tooltip("Height of the beam above the floor: jump over it.")]
-        public float BeamHeight = 0.38f;
-        public float Range = 6f;
+        [SerializeField] internal float BeamHeight = 0.38f;
+        [SerializeField] internal float Range = 6f;
         [Tooltip("Rotation, degrees per second.")]
-        public float Speed = 110f;
+        [SerializeField] internal float Speed = 110f;
     }
 }

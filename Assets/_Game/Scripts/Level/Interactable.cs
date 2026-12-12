@@ -5,15 +5,6 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// What a player uses with E (the server's handler is picked by it: <see cref="Game.GameManager.UseServer"/>).
-    /// <see cref="DoorLock"/>, <see cref="Safe"/> and <see cref="StoragePart"/> are not <see cref="Interactable"/>s: a locked
-    /// door's lock (index: the door), a safe's dial (the prop), a storage part (<see cref="OpenKeys.StoragePart"/>: the prop
-    /// and its part). <see cref="CarBench"/> — the car's workbench — opens
-    /// its grid on this peer, the server is not asked. <see cref="SafeKey"/> — a key of a code safe's keypad (index: <see cref="Items.CodeLock.KeyIndex"/>).
-    /// </summary>
-    public enum UseKind : byte { Crate, MedTable, Workbench, KeyDoor, GateLever, CarSeat, CarHopper, CarCargo, VaultConsole, Cage, HandDryer, VaultDoor, LightSwitch, VentGrate, ShaftHatch, LiftCall, LiftFloor, VentGrille, DoorLock, Safe, StoragePart, CarBench, Door, ExitButton, PetBot, CarPanic, Mimic, NameSign, SafeKey, CampStand, Stall, Courier, Chief, Overload }
-
-    /// <summary>
     /// Something in the world a player uses with E — press, or hold for <see cref="HoldTime"/>: a crate to search, the
     /// med table, the workbench, a key lock, the sewer gate's lever, a seat of the car, its engine hopper. Built on every
     /// peer (with the level, the sewer or the car); <see cref="Index"/> tells the server which one. The player finds the
@@ -22,7 +13,16 @@ namespace Stealth.Level
     /// </summary>
     public abstract class Interactable : MonoBehaviour, IReachTarget
     {
-        public static readonly List<Interactable> All = new();
+        static readonly List<Interactable> s_All = new();
+        public static readonly Registry<Interactable> All = new(s_All);
+
+        /// <summary>The usable thing of this kind with this index in the house, or null.</summary>
+        public static Interactable Find(UseKind kind, int index)
+        {
+            foreach (var x in s_All)
+                if (x != null && x.Kind == kind && x.Index == index) return x;
+            return null;
+        }
 
         public abstract UseKind Kind { get; }
         /// <summary>Which one of its kind (prop index in the layout, door index, seat number…); -1 = not set up yet.</summary>
@@ -57,8 +57,8 @@ namespace Stealth.Level
 
         protected virtual void OnConfigured() { }
 
-        protected virtual void OnEnable() => All.Add(this);
-        protected virtual void OnDisable() => All.Remove(this);
+        protected virtual void OnEnable() => s_All.Add(this);
+        protected virtual void OnDisable() => s_All.Remove(this);
 
         /// <summary>
         /// The one in reach of a player (same floor, nothing between the hands and it) and, with <paramref name="aim"/>,
@@ -73,5 +73,12 @@ namespace Stealth.Level
         (Vector3, Vector3, float) IReachTarget.AimSpan => Span;
         Vector3? IReachTarget.HandsTo => Point;
         Transform IReachTarget.ReachRoot => ReachRoot;
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_All.Clear();
+        }
     }
 }

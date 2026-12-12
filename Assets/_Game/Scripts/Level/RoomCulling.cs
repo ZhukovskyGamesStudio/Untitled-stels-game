@@ -26,6 +26,9 @@ namespace Stealth.Level
     /// </summary>
     public static class RoomCulling
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static SewerLocation TheSewer => SewerLocation.Active;
+
         /// <summary>Off: everything is drawn (the profiling scenario compares).</summary>
         public static bool Enabled = true;
 
@@ -66,29 +69,30 @@ namespace Stealth.Level
         {
             public readonly List<Renderer> Batches = new(), Things = new();
             public bool Shown = true;
-            public float SeenAt = float.NegativeInfinity;
+            internal float SeenAt = float.NegativeInfinity;
         }
 
         /// <summary>A piece that stands in several rooms (a door between two): drawn while any of them is.</summary>
         struct Shared
         {
             public Renderer Renderer;
-            public int[] Rooms;
+            public int[] Rooms { get; init; }
         }
 
         /// <summary>A merged piece of the shell or the decor: drawn while a room it stands in or a square of the yard it touches is.</summary>
         struct Area
         {
             public Renderer Renderer;
-            public int[] Rooms, Yard;
+            public int[] Rooms { get; init; }
+            public int[] Yard { get; init; }
         }
 
         /// <summary>A door of the house: the plan's opening it stands in and what it is to the eye when shut (<see cref="RoomSight.ShutState"/>).</summary>
         struct Door
         {
-            public AutoDoor It;
-            public int Opening;
-            public byte Shut;
+            public AutoDoor It { get; init; }
+            public int Opening { get; init; }
+            public byte Shut { get; init; }
         }
 
         static readonly List<Shared> s_Shared = new();
@@ -178,7 +182,7 @@ namespace Stealth.Level
                 Register(root, layout);
             }
             if (s_Rooms == null) return;
-            var sewer = SewerLocation.Active;
+            var sewer = TheSewer;
             if (sewer != s_Sewer || (sewer != null && sewer.Built != s_SewerBuilt)) RegisterBelow(root, sewer);
             bool under = eye.y < LevelLayout.Underground;
             if (s_Task != null && s_Task.IsCompleted)
@@ -439,7 +443,7 @@ namespace Stealth.Level
                 go.GetComponentsInChildren(found);
                 foreach (var r in found) AddArea(r);
             }
-            RegisterBelow(root, SewerLocation.Active);
+            RegisterBelow(root, TheSewer);
         }
 
         /// <summary>The basement's pieces and the sewer under the house (once it stands whole).</summary>
@@ -516,6 +520,45 @@ namespace Stealth.Level
             s_Version = -1;
             Hidden = 0;
             AreasHidden = 0;
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Enabled = true;
+            s_Paused = default;
+            s_Shared.Clear();
+            s_Areas.Clear();
+            s_Doors.Clear();
+            s_City.Clear();
+            s_Shafts = default;
+            s_ShaftRooms = default;
+            s_Sewer = default;
+            s_SewerBuilt = default;
+            s_DoorStates = default;
+            s_Rooms = default;
+            s_Sight = default;
+            s_Root = default;
+            s_Version = -1;
+            s_Seen = default;
+            s_Next = default;
+            s_Yard = default;
+            s_YardNext = default;
+            s_Share = default;
+            s_ShareNext = default;
+            s_YardAt = default;
+            s_All = true;
+            s_SawOut = true;
+            s_InHouse = default;
+            s_AskedAt = default;
+            s_Asked = default;
+            s_NextApply = default;
+            Hidden = default;
+            AreasHidden = default;
+            CityShown = true;
+            BelowShown = true;
+            s_Broken = default;
         }
     }
 }

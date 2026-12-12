@@ -19,21 +19,21 @@ namespace Stealth.Level
 
         sealed class Thing
         {
-            public Component Owner;
-            public MeshRenderer[] Parts;
-            public int[] Layers;        // each part's own layer (what it goes back to)
-            public bool[] Shown;        // enabled and active, last frame
-            public bool[] Held;         // in the cache now
-            public Bounds[] Was;        // where a held part was when it was put in
-            public Vector3[] Position;
-            public Quaternion[] Rotation;
-            public Mesh[] Mesh;         // (a part re-dressed with another mesh moved too)
-            public MeshFilter[] Filters;
+            public Component Owner { get; init; }
+            public MeshRenderer[] Parts { get; init; }
+            public int[] Layers { get; init; } // each part's own layer (what it goes back to)
+            public bool[] Shown { get; init; } // enabled and active, last frame
+            public bool[] Held { get; init; } // in the cache now
+            public Bounds[] Was { get; init; } // where a held part was when it was put in
+            public Vector3[] Position { get; init; }
+            public Quaternion[] Rotation { get; init; }
+            public Mesh[] Mesh { get; init; } // (a part re-dressed with another mesh moved too)
+            public MeshFilter[] Filters { get; init; }
             public bool Holding;
-            public bool Lone;           // one part of a piece of furniture nobody tells about: looked at every frame
-            public int Moves;           // (a lone part that keeps moving — a clock hand — stops being followed)
-            public bool Restless;       // never put in the cache again; still looked at when stirred (a mark taken off)
-            public bool Stirred;        // its owner says something of it changed: look at its parts
+            internal bool Lone;           // one part of a piece of furniture nobody tells about: looked at every frame
+            internal int Moves;           // (a lone part that keeps moving — a clock hand — stops being followed)
+            internal bool Restless;       // never put in the cache again; still looked at when stirred (a mark taken off)
+            internal bool Stirred;        // its owner says something of it changed: look at its parts
             public float Still;         // when it last moved
         }
 
@@ -269,6 +269,18 @@ namespace Stealth.Level
                 Holding--;
             }
             if (any) ShadowCache.Touch(all);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Things.Clear();
+            s_Known.Clear();
+            s_Root = default;
+            s_Seen = -1;
+            s_PropsSeen = default;
+            Holding = default;
         }
     }
 }

@@ -115,7 +115,7 @@ namespace Stealth.Level
             foreach (var r in RenderersOf(thing))
             {
                 if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || r.gameObject.layer == LevelMetrics.CeilingLayer || r.gameObject.layer == Detector.XrayLayer
-                    || r.gameObject.layer == Stealth.Game.StorageBotAnimator.XrayLayer || r.gameObject.layer == Stealth.Game.StorageBotAnimator.CalledLayer) continue; // (Linus keeps his own see-through layers)
+                    || r.gameObject.layer == Stealth.Game.StorageBotRules.XrayLayer || r.gameObject.layer == Stealth.Game.StorageBotRules.CalledLayer) continue; // (Linus keeps his own see-through layers)
                 list.Add((r, r.gameObject.layer));
                 r.gameObject.layer = XrayLayer;
             }
@@ -143,6 +143,15 @@ namespace Stealth.Level
         public static void Clear()
         {
             foreach (var k in new List<Component>(s_Marked.Keys)) Unmark(k);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Marked.Clear();
+            s_Wanted.Clear();
+            s_Drop.Clear();
         }
     }
 }

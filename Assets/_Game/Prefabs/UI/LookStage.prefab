@@ -370,7 +370,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 80c0ad567e6652a4cb43ab0507799d72, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Stealth.Game::Stealth.UI.HumanLookStage
+  m_EditorClassIdentifier: Stealth.UI::Stealth.UI.HumanLookStage
   Camera: {fileID: 4591131786105594133}
   Spot: {fileID: 2047762024676748991}
   TurnPerPixel: 0.4

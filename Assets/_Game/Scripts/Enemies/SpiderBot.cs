@@ -20,12 +20,12 @@ namespace Stealth.Enemies
         public override float StateLine => 1f;
 
         [Tooltip("Tuning (SpiderProfile) — a separate asset next to the prefab.")]
-        public SpiderProfile Profile;
+        [SerializeField] internal SpiderProfile Profile;
         [Tooltip("One wire of its web: a unit length along local Z (scaled to the wire), its pivot at one end.")]
-        public GameObject Strand;
+        [SerializeField] internal GameObject Strand;
         protected override DeviceProfile Device => Profile;
 
-        enum Mode { Crawl, Leap, Return, Cross, Rush }
+        enum Mode { Crawl, Leap, Return, Cross, Rush, Coil }
 
         readonly List<SpiderWebs.Strand> m_Web = new();
         readonly List<GameObject> m_WebViews = new();
@@ -206,6 +206,16 @@ namespace Stealth.Enemies
                     break;
                 }
 
+                case Mode.Coil:
+                    // gathered for the leap: it sits still, legs drawn in — the moment to get out of its way
+                    if (m_Prey == null || m_Prey.IsDown) { m_Mode = Mode.Return; m_ModeStart = Time.time; m_From = transform.position; break; }
+                    if (Time.time - m_ModeStart < Profile.CoilTime) break;
+                    m_Mode = Mode.Leap;
+                    m_ModeStart = Time.time;
+                    m_From = transform.position;
+                    m_To = m_Prey.Position + Vector3.up * 0.2f; // where they are as it lets go
+                    break;
+
                 case Mode.Leap:
                 {
                     float k = Mathf.Clamp01((Time.time - m_ModeStart) / Profile.LeapTime);
@@ -295,7 +305,7 @@ namespace Stealth.Enemies
 
         protected override void OnDetected(IIntruder p)
         {
-            if (Time.time < m_NextLeap || m_Mode is Mode.Leap or Mode.Rush) return;
+            if (Time.time < m_NextLeap || m_Mode is Mode.Leap or Mode.Rush or Mode.Coil) return;
             m_Prey = p;
             // from the ceiling it drops straight on them; on a wall it runs to them first
             if (m_Mode == Mode.Cross) StartLeap(p);
@@ -308,17 +318,60 @@ namespace Stealth.Enemies
             if (prey is not Stealth.Player.PlayerController body || !body.CanBeCarried) return;
             var at = body.transform.position;
             at.y = LevelLayout.FloorY(LevelLayout.FloorOf(at.y)) + Profile.CocoonHeight;
-            body.ImprisonServer(Stealth.Player.CaptiveKind.Cocoon, at);
+            body.Captivity.ImprisonServer(Stealth.Player.CaptiveKind.Cocoon, at);
         }
 
         void StartLeap(IIntruder p)
         {
-            m_NextLeap = Time.time + Profile.Cooldown + Profile.LeapTime + Profile.ReturnTime;
+            m_NextLeap = Time.time + Profile.Cooldown + Profile.CoilTime + Profile.LeapTime + Profile.ReturnTime;
             m_Prey = p;
-            m_Mode = Mode.Leap;
             m_ModeStart = Time.time;
             m_From = transform.position;
             m_To = p.Position + Vector3.up * 0.2f;
+            if (Profile.CoilTime <= 0f)
+            {
+                m_Mode = Mode.Leap;
+                return;
+            }
+            // «ready — act»: it gathers its legs under it before it leaps (every peer sees it)
+            m_Mode = Mode.Coil;
+            Pulse(PulseCoil);
+        }
+
+        // ------------------------------------------------------------------ the coil shown (every peer)
+
+        const byte PulseCoil = 20;
+        /// <summary>Coiled, the body sinks this far onto what it stands on, metres.</summary>
+        const float CoilPress = 0.07f;
+
+        float m_CoilAt = -1f;
+        ProceduralLegs m_Legs;
+        Transform m_Model;
+        Vector3 m_ModelRest;
+
+        protected override void OnPulse(byte effect)
+        {
+            if (effect != PulseCoil) return;
+            m_CoilAt = Time.time;
+            Audio.Sfx.At(Audio.Sfx.Bank?.SpiderStep, Position, 1f, Audio.Sfx.Group.Robots, 1.7f); // a dry click of the legs
+        }
+
+        protected override void TickLocal()
+        {
+            if (m_CoilAt < 0f) return;
+            if (m_Legs == null)
+            {
+                m_Legs = GetComponent<ProceduralLegs>();
+                m_Model = transform.Find("Model");
+                if (m_Model != null) m_ModelRest = m_Model.localPosition;
+            }
+            float t = Time.time - m_CoilAt;
+            bool over = IsHacked || TelegraphRules.Done(t, Profile.CoilTime);
+            // drawn in through the windup, flung out with the leap
+            float coil = over ? 0f : Mathf.Max(-TelegraphRules.Swing(t, Profile.CoilTime), 0f);
+            if (m_Legs != null) m_Legs.Tuck = coil;
+            if (m_Model != null) m_Model.localPosition = m_ModelRest + Vector3.down * (CoilPress * coil);
+            if (over) m_CoilAt = -1f;
         }
     }
 }

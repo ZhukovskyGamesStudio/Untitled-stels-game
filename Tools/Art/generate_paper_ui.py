@@ -336,8 +336,34 @@ def pointer():
     save(im, "pointer", w, h)
 
 
+def ring():
+    """A circle drawn round something by hand in one stroke, its ends overlapping a little (the route map's mark): white, tinted."""
+    w = h = 64
+    m = Image.new("L", (w * SS, h * SS), 0)
+    d = ImageDraw.Draw(m)
+    pts = []
+    for k in range(0, 101):
+        a = -0.4 + k / 100 * (2 * math.pi + 0.55)
+        r = 26 - 1.6 * math.sin(a * 2 + 0.7) + 1.2 * (k / 100)
+        pts.append(((32 + r * math.cos(a) * 1.04) * SS, (32 + r * math.sin(a) * 0.94) * SS))
+    d.line(pts, fill=255, width=int(3.2 * SS), joint="curve")
+    save(solid(m, (255, 255, 255)), "ring", w, h)
+
+
+def house():
+    """A small house drawn with a pen (the route map's houses): an outline with a roof and a door, white, tinted."""
+    w = h = 48
+    m = Image.new("L", (w * SS, h * SS), 0)
+    d = ImageDraw.Draw(m)
+    lw = int(3 * SS)
+    d.line([(10 * SS, 22 * SS), (24 * SS, 9 * SS), (38 * SS, 22 * SS)], fill=255, width=lw, joint="curve")
+    d.line([(13 * SS, 20 * SS), (13 * SS, 40 * SS), (35 * SS, 40 * SS), (35 * SS, 20 * SS)], fill=255, width=lw, joint="curve")
+    d.rectangle(((21 * SS, 29 * SS), (27 * SS, 40 * SS)), fill=255)
+    save(solid(m, (255, 255, 255)), "house", w, h)
+
+
 if __name__ == "__main__":
     for f in (paper, card, shadow, sticky, tape, clip, stamp_frame, stamp_ink, box, outline, button, checkbox, tick, cross,
-              highlight, keycap, pin, sticker, graph, lines, dial_face, dial_knob, pointer):
+              highlight, keycap, pin, sticker, graph, lines, dial_face, dial_knob, pointer, ring, house):
         f()
     print("ok", OUT)

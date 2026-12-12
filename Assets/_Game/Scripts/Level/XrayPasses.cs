@@ -17,7 +17,7 @@ namespace Stealth.Level
     public static class XrayPasses
     {
         /// <summary>The layers whose passes are switched (marked, marked things, Linus in a duct, Linus called).</summary>
-        static readonly int[] Layers = { Stealth.Enemies.Detector.XrayLayer, MarkedThings.XrayLayer, StorageBotAnimator.XrayLayer, StorageBotAnimator.CalledLayer };
+        static readonly int[] Layers = { Stealth.Enemies.Detector.XrayLayer, MarkedThings.XrayLayer, StorageBotRules.XrayLayer, StorageBotRules.CalledLayer };
 
         /// <summary>Who has renderers on each layer now.</summary>
         static readonly Dictionary<int, HashSet<Object>> s_Users = new();
@@ -52,6 +52,7 @@ namespace Stealth.Level
             s_Looked = false;
             RenderPipelineManager.beginContextRendering -= Apply;
             RenderPipelineManager.beginContextRendering += Apply;
+            s_Gone.Clear();
         }
 
         static void Apply(ScriptableRenderContext context, List<Camera> cameras)

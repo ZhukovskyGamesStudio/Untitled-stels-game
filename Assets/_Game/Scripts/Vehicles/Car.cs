@@ -9,12 +9,6 @@ using UnityEngine;
 
 namespace Stealth.Vehicles
 {
-    /// <summary>The car → network: things everyone must hear.</summary>
-    public interface ICarLink
-    {
-        void SendHorn();
-    }
-
     /// <summary>
     /// The team's pickup in the sewer (prefab Vehicles/Car, networked): four seats — the driver's, the passenger's and two
     /// in the open bed — an engine that eats anything (<see cref="CarHopper"/>: loot becomes fuel), a bed where things
@@ -26,6 +20,14 @@ namespace Stealth.Vehicles
     [DefaultExecutionOrder(-20)] // the car moves before the players seated in it are put on their seats
     public class Car : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static GameArrival Arrivals => Run.Arrivals;
+        static bool InRun => Run.Active;
+        static Cargo RunCargo => Run.Cargo;
+
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static AudioDirector TheAudioDirector => AudioDirector.Instance;
+
         public static Car Active { get; private set; }
         public const int SeatCount = 4;
         public const ulong Nobody = ulong.MaxValue;
@@ -34,31 +36,31 @@ namespace Stealth.Vehicles
         [Tooltip("Everything that bounces, pitches and rolls on the suspension.")]
         public Transform Body;
         [Tooltip("The painted model under Body (mirrored for a left-hand car, CarLook).")]
-        public Transform Model;
+        [SerializeField] internal Transform Model;
         [Tooltip("Front left, front right, rear left, rear right (each pivoted at its centre).")]
-        public Transform[] Wheels = new Transform[4];
-        public Transform Steering;
-        public Transform Grinder;
-        public Light[] Headlights;
+        [SerializeField] internal Transform[] Wheels = new Transform[4];
+        [SerializeField] internal Transform Steering;
+        [SerializeField] internal Transform Grinder;
+        [SerializeField] internal Light[] Headlights;
         [Tooltip("The cab's dome light (a warm point light under the roof), on like the beams.")]
-        public Light DomeLight;
-        public Renderer[] LightGlow;
+        [SerializeField] internal Light DomeLight;
+        [SerializeField] internal Renderer[] LightGlow;
 
         [Header("Use")]
         [Tooltip("Driver, passenger, bed left, bed right: where a sitting player's feet go (facing forward).")]
-        public Transform[] Seats = new Transform[SeatCount];
+        [SerializeField] internal Transform[] Seats = new Transform[SeatCount];
         [Tooltip("The bed's floor at the tailgate, in the middle: +Z towards the cab, +X across.")]
         public Transform Bed;
-        public CargoPiece CargoPrefab;
+        [SerializeField] internal CargoPiece CargoPrefab;
         public ItemVisuals Visuals;
-        public Transform CargoRoot;
+        [SerializeField] internal Transform CargoRoot;
         [Tooltip("The bed's grid on its floor, shown while a thing is dragged near the car (BedBoard).")]
         public BedBoard Board;
         [Tooltip("The solid hull: what stops at walls.")]
-        public BoxCollider Hull;
+        [SerializeField] internal BoxCollider Hull;
         [Tooltip("The solid chassis: pushed out of walls it ended up in (Physics.ComputePenetration).")]
-        public BoxCollider Chassis;
-        public AudioSource Engine;
+        [SerializeField] internal BoxCollider Chassis;
+        [SerializeField] internal AudioSource Engine;
 
         /// <summary>This peer moves the car (the network twin: it owns it). Without a session — always.</summary>
         public bool HasAuthority { get; set; } = true;
@@ -254,10 +256,9 @@ namespace Stealth.Vehicles
 
         void ShowCargo()
         {
-            var gm = GameManager.Instance;
-            if (gm == null || CargoPrefab == null || Bed == null || gm.Cargo.Version == m_CargoShown) return;
-            m_CargoShown = gm.Cargo.Version;
-            var items = gm.Cargo.Items;
+            if (!InRun || CargoPrefab == null || Bed == null || RunCargo.Version == m_CargoShown) return;
+            m_CargoShown = RunCargo.Version;
+            var items = RunCargo.Items;
             while (m_Pieces.Count < items.Count) m_Pieces.Add(Instantiate(CargoPrefab, CargoRoot != null ? CargoRoot : Bed));
             for (int i = 0; i < m_Pieces.Count; i++)
             {
@@ -283,7 +284,7 @@ namespace Stealth.Vehicles
             if (dt <= 0f) return;
             // the drive on to the next house: every peer moves the car by the server's clock (Level.DrivePath), nobody steers it
             bool was = m_Scripted;
-            bool scripted = m_Scripted = GameManager.Instance != null && GameManager.Instance.Driving(out m_DrivePose, out m_DriveSpeed, out _);
+            bool scripted = m_Scripted = InRun && Arrivals.Driving(out m_DrivePose, out m_DriveSpeed, out _);
             if (scripted && !was)
             {
                 m_DriveSince = Time.time;
@@ -297,7 +298,7 @@ namespace Stealth.Vehicles
                 k = k * k * (3f - 2f * k);
                 m_DrivePose = new Pose(m_DrivePose.position + m_DriveOffset * k, Quaternion.Slerp(Quaternion.identity, m_DriveTurn, k) * m_DrivePose.rotation);
             }
-            bool drive = LocalDriver && !GameMenu.IsOpen && !CheatPanel.IsOpen && !scripted;
+            bool drive = LocalDriver && !UiFocus.PauseMenu && !UiFocus.CheatPanel && !scripted;
             m_Input = drive
                 ? new CarInput
                 {
@@ -543,7 +544,7 @@ namespace Stealth.Vehicles
             if (Engine.clip == null && Sfx.Bank != null) { Engine.clip = Sfx.Bank.CarEngine; if (Engine.clip != null) Engine.Play(); }
             float revs = Mathf.Clamp01(Mathf.Abs(Speed) / Mathf.Max(1f, m_Physics.Settings.MaxSpeed));
             float target = EngineOn || m_Scripted ? 0.55f + 0.35f * revs : 0f;
-            float muffle = AudioDirector.Instance != null ? AudioDirector.Instance.Muffle(transform.position) : 1f;
+            float muffle = TheAudioDirector != null ? TheAudioDirector.Muffle(transform.position) : 1f;
             Engine.volume = Mathf.MoveTowards(Engine.volume, target * muffle, Time.deltaTime * 1.5f);
             Engine.pitch = Mathf.Lerp(Engine.pitch, 0.8f + revs * 1.1f + Mathf.Abs(m_Input.Throttle) * 0.15f, 1f - Mathf.Exp(-5f * Time.deltaTime));
         }
@@ -562,6 +563,13 @@ namespace Stealth.Vehicles
         {
             transform.SetPositionAndRotation(position, rotation);
             m_Physics.Speed = 0f;
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Active = default;
         }
     }
 }

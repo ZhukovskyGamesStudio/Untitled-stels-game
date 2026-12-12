@@ -41,7 +41,7 @@ namespace Stealth.Level
         {
             var inv = player != null ? player.GetComponent<PlayerInventory>() : null;
             if (inv == null) return false;
-            int hand = inv.HandIndex();
+            int hand = inv.Backpack.HandIndex();
             return hand >= 0 && SewerStallRules.CanTrade(inv.Items[hand].Shape, inv.Items[hand].Color);
         }
     }

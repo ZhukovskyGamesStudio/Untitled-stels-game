@@ -69,7 +69,7 @@ namespace Stealth.EditorTools
             var rig = Stand(prefab, HeldGripRules.AnchorFromEyes, HeldGripRules.AnchorTurn, ItemCatalog.HeldPoseOf(shape).Compact, out var head, out var anchor, out var rest);
             person = rig.gameObject;
             var thing = Object.Instantiate(model, anchor, false);
-            PlayerController.HeldLocal(shape, PlayerController.ModelBounds(shape), out var p, out var q, out float s);
+            PlayerHand.HeldLocal(shape, PlayerHand.ModelBounds(shape), out var p, out var q, out float s);
             thing.transform.localScale = Vector3.one * s;
             thing.transform.SetLocalPositionAndRotation(p, q);
             var grip = HeldGripSolver.Solve(rig, anchor, head, thing.transform, shape, rest, log);

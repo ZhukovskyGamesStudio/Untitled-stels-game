@@ -1,0 +1,62 @@
+using System;
+using UnityEngine;
+
+namespace Stealth.Configs
+{
+    /// <summary>Mix of the game's sound: volumes per group, hearing distances, footsteps, music changes.</summary>
+    [Serializable]
+    public class AudioMix
+    {
+        [Header("Volumes (0..1)")]
+        public float Music = 0.35f;
+        [Tooltip("Music in the houses and the sewer (off = only the menu plays music).")]
+        public bool LevelMusic = true;
+        [Tooltip("Office hum inside, gas wind outside.")]
+        public float Ambience = 0.3f;
+        public float Alarm = 0.3f;
+        public float Ui = 0.5f;
+        public float Footsteps = 0.6f;
+        [Tooltip("Robot beeps, turret shots, radio.")]
+        public float Robots = 0.8f;
+        [Tooltip("Pickup, drop, sell.")]
+        public float Items = 0.6f;
+        [Tooltip("Looping sounds of robots and lasers.")]
+        public float Loops = 0.3f;
+
+        [Header("Distances (m)")]
+        [Tooltip("Full volume closer than this.")]
+        public float MinDistance = 1.5f;
+        [Tooltip("Silent further than this (one-shots).")]
+        public float MaxDistance = 24f;
+        [Tooltip("Silent further than this (robot motors, laser hum).")]
+        public float LoopMaxDistance = 11f;
+        [Tooltip("Share of a sound that gets through one floor slab (robots upstairs / downstairs are muffled, not loud).")]
+        public float ThroughFloor = 0.12f;
+        [Tooltip("Doors opening and shutting (robots work them all the time: not too loud).")]
+        public float Doors = 0.35f;
+        [Tooltip("On a ladder: a boot on a rung, of a footstep's volume.")]
+        public float LadderFeet = 0.9f;
+        [Tooltip("On a ladder: a hand closing on a rung, of a footstep's volume (soft: skin on steel).")]
+        public float LadderHands = 0.5f;
+        [Tooltip("On the way down a ladder the feet and hands are this much quieter (the body lowers itself onto them).")]
+        public float LadderDown = 0.75f;
+
+        [Header("Footsteps")]
+        [Tooltip("Metres per step: the faster you go, the quicker the steps.")]
+        public float StepLength = 1.25f;
+        [Tooltip("Relative loudness of a crouched / walking / running step.")]
+        [SerializeField] internal float CrouchStep = 0.3f, WalkStep = 0.65f, RunStep = 1f;
+        [Tooltip("Steps in water and on the wet sewer floor (the squelch, StepSurface.Wet): this share of any other step's loudness.")]
+        [SerializeField] internal float WetStep = 0.5f;
+        [Tooltip("Speed (m/s) above which steps count as running.")]
+        [SerializeField] internal float RunSpeed = 5f;
+
+        [Header("Music")]
+        [Tooltip("Seconds to crossfade between tracks.")]
+        public float Crossfade = 1.5f;
+        [Tooltip("The exploring track is a quiet bed under the footsteps: its share of the music volume.")]
+        public float ExploreMusic = 0.45f;
+        [Tooltip("The chase music keeps playing this long after the last chase / alarm.")]
+        public float ChaseHold = 5f;
+    }
+}

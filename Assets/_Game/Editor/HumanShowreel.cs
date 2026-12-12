@@ -105,7 +105,7 @@ namespace Stealth.EditorTools
                 var go = Object.Instantiate(prefab);
                 var stage = new Stage { Go = go, Rig = go.GetComponent<HumanRig>(), Cam = cam };
                 stage.Animator = stage.Rig.Animator;
-                PlayerLooks.Paint(go.transform, (int)dept, dept);
+                PlayerPaint.Paint(go.transform, (int)dept, dept);
                 stage.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 stage.Animator.Rebind();
                 cam.fieldOfView = clip.Own ? 75f : 30f;
@@ -346,7 +346,7 @@ namespace Stealth.EditorTools
                     {
                         int k = f / 75 - 1;
                         if (k >= 0) wardrobe.Dress(outfits[k % outfits.Length], styles.Wardrobe);
-                        PlayerLooks.Paint(s.Go.transform, (int)dept, dept);
+                        PlayerPaint.Paint(s.Go.transform, (int)dept, dept);
                     }
                     Orbit(s, new Vector3(0f, 0.95f, 0f), 3.9f, 0.4f, 20f + t * 36f);
                 },
@@ -393,7 +393,7 @@ namespace Stealth.EditorTools
             if (model != null)
             {
                 Object.Instantiate(model, thing.transform);
-                b = PlayerController.ModelBounds(shape);
+                b = PlayerHand.ModelBounds(shape);
             }
             else
             {
@@ -402,7 +402,7 @@ namespace Stealth.EditorTools
                 thing.AddComponent<MeshRenderer>().sharedMaterial = visuals.ColorMaterials[0];
                 b = mesh != null ? mesh.bounds : new Bounds(Vector3.zero, Vector3.one * 0.12f);
             }
-            PlayerController.HeldLocal(shape, b, out var position, out var rotation, out float scale);
+            PlayerHand.HeldLocal(shape, b, out var position, out var rotation, out float scale);
             thing.transform.localScale = Vector3.one * scale;
             thing.transform.SetLocalPositionAndRotation(position, rotation);
             return anchor;

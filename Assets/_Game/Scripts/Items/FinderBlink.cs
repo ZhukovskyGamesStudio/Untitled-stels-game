@@ -16,11 +16,11 @@ namespace Stealth.Items
     public class FinderBlink : MonoBehaviour
     {
         [Tooltip("The flash (point light with a LightSource).")]
-        public Light Lamp;
+        [SerializeField] internal Light Lamp;
         [Tooltip("The lamp's glass: lit with the flash (the upgraded finder: the lamp in the middle of the ring).")]
-        public Renderer Glass;
+        [SerializeField] internal Renderer Glass;
         [Tooltip("The upgraded finder's ring of lamps round the Glass (empty: the plain finder).")]
-        public Renderer[] Segments;
+        [SerializeField] internal Renderer[] Segments;
 
         float m_Phase, m_Period = 1f, m_NextLook;
         PlayerController m_Holder;

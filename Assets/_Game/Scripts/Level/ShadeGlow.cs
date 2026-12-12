@@ -12,19 +12,19 @@ namespace Stealth.Level
         static readonly int AtId = Shader.PropertyToID("_InnerAt"), SpanId = Shader.PropertyToID("_InnerSpan");
 
         [Tooltip("The shade: the parts that glow by the bulb.")]
-        public Renderer[] Shades = new Renderer[0];
+        [SerializeField] internal Renderer[] Shades = new Renderer[0];
         [Tooltip("The bulb or the diffuser: where the light comes from.")]
-        public Renderer[] Bulbs = new Renderer[0];
+        [SerializeField] internal Renderer[] Bulbs = new Renderer[0];
 
         MaterialPropertyBlock m_Block;
 
         void OnEnable()
         {
-            VisualStyles.GeometryChanged += Apply;
+            VisualStyles.GeometryChanged.Listen(Apply);
             Apply();
         }
 
-        void OnDisable() => VisualStyles.GeometryChanged -= Apply;
+        void OnDisable() => VisualStyles.GeometryChanged.Unlisten(Apply);
 
         void Start() => Apply(); // (the level builder may have moved the lamp after it was made)
 

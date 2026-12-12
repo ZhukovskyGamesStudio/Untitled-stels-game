@@ -48,6 +48,7 @@ MonoBehaviour:
     SnitchCooldown: 12
     AttackRange: 5
     AttackCooldown: 6
+    Windup: 0.35
     Attack: 1
     AttacksPerCharge: 1
     RechargeTime: 10

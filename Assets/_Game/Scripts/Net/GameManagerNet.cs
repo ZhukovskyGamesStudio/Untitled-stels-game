@@ -10,18 +10,18 @@ namespace Stealth.Net
     /// <summary>Wire format of <see cref="LevelInfo"/>.</summary>
     public struct NetLevelInfo : INetworkSerializeByMemcpy, IEquatable<NetLevelInfo>
     {
-        public int Seed;
-        public int Index;
-        public byte Players;
+        public int Seed { get; init; }
+        public int Index { get; init; }
+        public byte Players { get; init; }
         public byte Lane;
-        public int RunSeed;
+        public int RunSeed { get; init; }
         public bool Equals(NetLevelInfo o) => Seed == o.Seed && Index == o.Index && Players == o.Players && Lane == o.Lane && RunSeed == o.RunSeed;
     }
 
     /// <summary>Wire format of a vote for the next house.</summary>
     public struct NetVote : INetworkSerializeByMemcpy, IEquatable<NetVote>
     {
-        public ulong Client;
+        public ulong Client { get; init; }
         public byte Lane;
         public bool Equals(NetVote o) => Client == o.Client && Lane == o.Lane;
     }
@@ -29,8 +29,9 @@ namespace Stealth.Net
     /// <summary>The lift's state in one variable (its parts never arrive one without the others).</summary>
     public struct NetLift : INetworkSerializeByMemcpy, IEquatable<NetLift>
     {
-        public sbyte From, To;
-        public double Start;
+        public sbyte From { get; init; }
+        public sbyte To { get; init; }
+        public double Start { get; private set; }
         public bool Equals(NetLift o) => From == o.From && To == o.To && Start.Equals(o.Start);
         public static NetLift Of(Stealth.Level.LiftState s) => new() { From = (sbyte)s.From, To = (sbyte)s.To, Start = s.Start };
         public Stealth.Level.LiftState State => new() { From = From, To = To, Start = Start };
@@ -139,11 +140,11 @@ namespace Stealth.Net
             m_Stash.OnListChanged += _ => PullStash();
             m_Bench.OnListChanged += _ => PullStash();
             foreach (var shelf in m_Shelves) shelf.OnListChanged += _ => PullStash();
-            m_Known.OnValueChanged += (_, _) => m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
-            m_LastCombine.OnValueChanged += (_, _) => m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
-            m_Game.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
-            m_PartHouse.OnValueChanged += (_, v) => m_Game.ApplyPartHouse(v);
-            m_Game.ApplyPartHouse(m_PartHouse.Value);
+            m_Known.OnValueChanged += (_, _) => m_Game.Crafting.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
+            m_LastCombine.OnValueChanged += (_, _) => m_Game.Crafting.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
+            m_Game.Crafting.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
+            m_PartHouse.OnValueChanged += (_, v) => m_Game.CampSite.ApplyPartHouse(v);
+            m_Game.CampSite.ApplyPartHouse(m_PartHouse.Value);
             m_Errand.OnValueChanged += (_, v) => PullErrand(v);
             PullErrand(m_Errand.Value);
             m_Cargo.OnListChanged += _ => PullCargo();
@@ -164,15 +165,15 @@ namespace Stealth.Net
             m_Game.ArriveAt = m_ArriveAt.Value;
             m_Lift.OnValueChanged += (_, v) => m_Game.Lift = v.State;
             m_Game.Lift = m_Lift.Value.State;
-            m_StunnedUntil.OnValueChanged += (_, v) => m_Game.ApplyStun(v);
+            m_StunnedUntil.OnValueChanged += (_, v) => m_Game.Features.ApplyStun(v);
             m_HouseClock.OnValueChanged += (_, v) => m_Game.ApplyHouseClock(v);
             m_Game.ApplyHouseClock(m_HouseClock.Value);
-            m_Upgrades.OnValueChanged += (_, v) => m_Game.ApplyUpgrades(v);
-            m_Game.ApplyUpgrades(m_Upgrades.Value);
-            m_TeleportCharge.OnValueChanged += (_, v) => m_Game.ApplyTeleportCharge(v);
-            m_Game.ApplyTeleportCharge(m_TeleportCharge.Value);
-            m_Cassette.OnValueChanged += (_, v) => m_Game.ApplyCassette(v);
-            m_Game.ApplyCassette(m_Cassette.Value);
+            m_Upgrades.OnValueChanged += (_, v) => m_Game.UpgradeBench.ApplyUpgrades(v);
+            m_Game.UpgradeBench.ApplyUpgrades(m_Upgrades.Value);
+            m_TeleportCharge.OnValueChanged += (_, v) => m_Game.CarExtras.ApplyTeleportCharge(v);
+            m_Game.CarExtras.ApplyTeleportCharge(m_TeleportCharge.Value);
+            m_Cassette.OnValueChanged += (_, v) => m_Game.CarExtras.ApplyCassette(v);
+            m_Game.CarExtras.ApplyCassette(m_Cassette.Value);
             m_Explored.OnListChanged += _ => PullExplored();
         }
 
@@ -265,14 +266,14 @@ namespace Stealth.Net
         {
             var packed = new int[m_Camp.Count];
             for (int i = 0; i < packed.Length; i++) packed[i] = m_Camp[i];
-            m_Game.ApplyCamp(packed);
+            m_Game.CampSite.ApplyCamp(packed);
         }
 
         void PullSafeEntries()
         {
             var wire = new List<int>();
             foreach (var w in m_SafeEntries) wire.Add(w);
-            m_Game.ApplySafeEntries(wire);
+            m_Game.CodeSafes.ApplySafeEntries(wire);
         }
 
         void PullVotes()
@@ -333,10 +334,10 @@ namespace Stealth.Net
         public void BroadcastSound(Stealth.Audio.GameSound sound, Vector3 at) => SoundRpc((byte)sound, at);
 
         [Rpc(SendTo.Everyone)]
-        void SoundRpc(byte sound, Vector3 at) => m_Game.ReceiveSound((Stealth.Audio.GameSound)sound, at);
+        void SoundRpc(byte sound, Vector3 at) => m_Game.Features.ReceiveSound((Stealth.Audio.GameSound)sound, at);
 
         [Rpc(SendTo.Everyone)]
-        void HouseStatsRpc(string packed) => m_Game.ReceiveHouseStats(packed);
+        void HouseStatsRpc(string packed) => m_Game.Stats.ReceiveHouseStats(packed);
         public void BroadcastPing(ulong owner, PingKind kind, Vector3 position, ulong target) => PingRpc(owner, kind, position, target);
 
         [Rpc(SendTo.Everyone)]
@@ -352,8 +353,8 @@ namespace Stealth.Net
 
         void PullErrand(int v)
         {
-            if (v < 0) m_Game.ApplyErrand(-1, 0);
-            else m_Game.ApplyErrand(v % 8, v / 8);
+            if (v < 0) m_Game.CampSite.ApplyErrand(-1, 0);
+            else m_Game.CampSite.ApplyErrand(v % 8, v / 8);
         }
     }
 }

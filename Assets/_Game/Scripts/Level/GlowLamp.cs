@@ -11,19 +11,19 @@ namespace Stealth.Level
     public class GlowLamp : MonoBehaviour
     {
         [Tooltip("The light: a spot shining down.")]
-        public Light Lamp;
+        [SerializeField] internal Light Lamp;
         [Tooltip("The parts that glow: the shade, the strip.")]
-        public Renderer[] Bulbs = new Renderer[0];
+        [SerializeField] internal Renderer[] Bulbs = new Renderer[0];
         [Tooltip("How far over the top of the glowing part the light hangs, metres (right at it the light burns a white disc into the furniture).")]
-        public float Lift = 0.5f;
+        [SerializeField] internal float Lift = 0.5f;
 
         void OnEnable()
         {
-            VisualStyles.GeometryChanged += Apply;
+            VisualStyles.GeometryChanged.Listen(Apply);
             Apply();
         }
 
-        void OnDisable() => VisualStyles.GeometryChanged -= Apply;
+        void OnDisable() => VisualStyles.GeometryChanged.Unlisten(Apply);
 
         void Start() => Apply(); // (the level builder may have moved the furniture after it was made)
 

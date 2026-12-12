@@ -19,35 +19,38 @@ namespace Stealth.UI
     /// </summary>
     public class SafeCrackView : MonoBehaviour
     {
-        public GameObject Root;
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
+        [SerializeField] internal GameObject Root;
         [Tooltip("What shakes on a wrong try and pops in on opening (the panel with its shadow).")]
-        public RectTransform Panel;
+        [SerializeField] internal RectTransform Panel;
         [Tooltip("Rotates with the dial: ticks, numbers and the knob are its children.")]
-        public RectTransform Dial;
-        public Image TickPrefab;
-        public Text NumberPrefab;
-        public float TickRadius = 126f;
-        public float NumberRadius = 82f;
+        [SerializeField] internal RectTransform Dial;
+        [SerializeField] internal Image TickPrefab;
+        [SerializeField] internal Text NumberPrefab;
+        [SerializeField] internal float TickRadius = 126f;
+        [SerializeField] internal float NumberRadius = 82f;
         [Tooltip("A red flash over the panel / over the dial's face on a wrong try.")]
-        public Image Flash, FaceFlash;
+        [SerializeField] internal Image Flash, FaceFlash;
         [Tooltip("A ring around the dial that pulses green when a number is found.")]
-        public Image Ring;
-        public Image[] Slots, SlotGlows, SlotLeds;
-        public Text[] SlotTexts;
-        public Text Readout;
-        public Image ReadoutGlow;
+        [SerializeField] internal Image Ring;
+        [SerializeField] internal Image[] Slots, SlotGlows, SlotLeds;
+        [SerializeField] internal Text[] SlotTexts;
+        [SerializeField] internal Text Readout;
+        [SerializeField] internal Image ReadoutGlow;
         [Tooltip("The oscilloscope's drawing area and its trace: the pen's line and its bleed into the paper under it.")]
-        public RectTransform Trace;
-        public InkLine TraceLine, TraceGlow;
-        public Text Hint;
+        [SerializeField] internal RectTransform Trace;
+        [SerializeField] internal InkLine TraceLine, TraceGlow;
+        [SerializeField] internal Text Hint;
 
         [Header("At a safe: the recorder alone")]
-        public GameObject ScopeRoot;
+        [SerializeField] internal GameObject ScopeRoot;
         [Tooltip("What shakes on a wrong try (the strip with its shadow).")]
-        public RectTransform ScopePanel;
-        public RectTransform ScopeTrace;
-        public InkLine ScopeLine, ScopeGlow;
-        public Image ScopeFlash;
+        [SerializeField] internal RectTransform ScopePanel;
+        [SerializeField] internal RectTransform ScopeTrace;
+        [SerializeField] internal InkLine ScopeLine, ScopeGlow;
+        [SerializeField] internal Image ScopeFlash;
 
         // on paper: numbers written in pen, a highlighter over the box being listened for, green ink once found, the
         // recorder's pen blue far off and red close by
@@ -69,7 +72,7 @@ namespace Stealth.UI
 
         void Update()
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             var dial = me != null ? me.Cracking : null;
             // at a safe and at a vault panel's dial alike the dial turns on the thing itself: only the recorder here
             bool atSafe = dial != null && (me.CrackingSafe != null || me.CrackingConsole != null) && ScopeRoot != null;
@@ -251,22 +254,12 @@ namespace Stealth.UI
                 m_Marks.Add(t.gameObject);
             }
         }
-    }
 
-    /// <summary>
-    /// The safe's oscilloscope (pure, unit tested): how tall a click's pulse is and its shape. A far number barely ripples
-    /// the trace, a close one fills the scope to its edge: loud and quiet clicks are told apart at a glance.
-    /// </summary>
-    public static class SafeScope
-    {
-        /// <summary>The pulse's peak, a share of the scope's half height, for how close the dial is (0..1).</summary>
-        public static float PulseHeight(float closeness)
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
         {
-            float c = Mathf.Clamp01(closeness);
-            return Mathf.Lerp(0.06f, 1f, c * c * c);
+            s_Points.Clear();
         }
-
-        /// <summary>A damped ripple behind the pulse's front (<paramref name="u"/>: how far behind, in scope widths), its first peak 1.</summary>
-        public static float Ripple(float u) => Mathf.Sin(u * 95f) * Mathf.Exp(-u * 26f) / 0.675f;
     }
 }

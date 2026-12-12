@@ -146,11 +146,11 @@ namespace Stealth.Level
         /// before that loaded the whole content root before the boot screen was ever drawn (P27).
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void ApplyDefault() => Stealth.Game.Boot.Ready += _ =>
+        static void ApplyDefault() => Stealth.Game.Boot.WhenReady(_ =>
         {
             var style = Config != null ? Config.Default : null;
             if (style != null) Apply(style);
-        };
+        });
 
         /// <summary>Finds a style by asset name or title (case-insensitive); null if there is none.</summary>
         public static VisualStyle Find(string name)
@@ -196,7 +196,7 @@ namespace Stealth.Level
         public static void AuditMissing()
         {
             int bad = 0;
-            foreach (var r in Object.FindObjectsByType<Renderer>())
+            foreach (var r in SceneQuery.AllRenderers())
             {
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
@@ -253,7 +253,7 @@ namespace Stealth.Level
             UndoReplacements();
             s_Family = s_HouseFamily = ModelFamily.None;
             s_HouseLook = null;
-            foreach (var r in Object.FindObjectsByType<Renderer>()) DressRenderer(r);
+            foreach (var r in SceneQuery.AllRenderers()) DressRenderer(r);
             StyleDecor.Clear();
             foreach (var (mat, orig) in s_Originals)
             {
@@ -349,7 +349,7 @@ namespace Stealth.Level
         }
 
         /// <summary>The models of the world were swapped for a style (before the furniture is merged again).</summary>
-        public static event System.Action GeometryChanged;
+        public static readonly Signal GeometryChanged = new();
 
         /// <summary>A mesh of the current style's own models (its bestiary), not the base model or a family's version of it.</summary>
         public static bool IsOwnStyleMesh(Mesh m)
@@ -386,12 +386,12 @@ namespace Stealth.Level
             s_HouseFamily = house;
             s_HouseLook = look;
             StyleParts.ShowAll(s_Current != null && g != null ? s_Current.name : null); // things with a model of their own in a style
-            foreach (var r in Object.FindObjectsByType<Renderer>())
+            foreach (var r in SceneQuery.AllRenderers())
             {
                 if (r != null) DressRenderer(r);
                 if (FrameBudget.Over) yield return true;
             }
-            GeometryChanged?.Invoke(); // (furniture dressed in variants picks its own parts or the style's)
+            GeometryChanged.Raise(); // (furniture dressed in variants picks its own parts or the style's)
             if (!Application.isPlaying) yield break;
             var holder = Config != null ? Config.Batch : null;
             foreach (var step in StyleDecor.RebuildSteps(g, Config != null ? Config.KitFor(house != ModelFamily.None ? house : family) : null, holder)) yield return step;
@@ -714,8 +714,7 @@ namespace Stealth.Level
         {
             if (s_Volume == null)
             {
-                foreach (var v in Object.FindObjectsByType<Volume>())
-                    if (v.isGlobal) { s_Volume = v; break; }
+                s_Volume = SceneQuery.GlobalVolume();
                 if (s_Volume == null) return;
                 s_BaseProfile = s_Volume.sharedProfile;
             }
@@ -926,6 +925,45 @@ namespace Stealth.Level
         {
             mat.SetColor(BaseColorId, c);
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", c);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Application.quitting -= Restore; // (Apply hooks it again)
+            foreach (ModelFamily f in System.Enum.GetValues(typeof(ModelFamily))) Forget(f); // the families' swap tables
+            s_Config = default;
+            s_Current = default;
+            s_BaseProfile = default;
+            s_Profile = default;
+            s_Volume = default;
+            s_Active = default;
+            s_BaseAmbient = default;
+            s_Originals.Clear();
+            s_HouseWorld = default;
+            s_HouseWorldOf = default;
+            s_OldLook = default;
+            s_OldWorld = default;
+            s_OldGrade = default;
+            s_OldOf = default;
+            s_Family = default;
+            s_HouseFamily = default;
+            s_HouseLook = default;
+            s_Loaded = default;
+            s_MeshOriginal.Clear();
+            s_MatOriginal.Clear();
+            s_Wear.Clear();
+            s_StyleMeshes.Clear();
+            s_StyleMeshesOf = default;
+            s_StyleMeshesLoaded = default;
+            s_Variants.Clear();
+            s_Dead.Clear();
+            s_Replaced.Clear();
+            s_Building = default;
+            s_Gone.Clear();
+            s_Underground = default;
+            s_GradeShare = default;
         }
     }
 }

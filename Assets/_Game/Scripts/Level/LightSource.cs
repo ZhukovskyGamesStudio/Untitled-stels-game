@@ -12,7 +12,8 @@ namespace Stealth.Level
     [RequireComponent(typeof(Light)), ExecuteAlways]
     public class LightSource : MonoBehaviour
     {
-        public static readonly List<LightSource> All = new();
+        static readonly List<LightSource> s_All = new();
+        public static readonly Registry<LightSource> All = new(s_All);
 
         /// <summary>
         /// How bright the lights LOOK in the current visual style (<see cref="Configs.StyleWorld.LightScale"/>). Purely visual:
@@ -32,7 +33,7 @@ namespace Stealth.Level
         /// How much of this light is shown to the eye (1: all of it), on top of the style's scale: a lamp a hand's breadth from
         /// the camera (the fuel finder's) would burn the picture out. Visual only: robots read the whole light.
         /// </summary>
-        [System.NonSerialized] public float VisualShare = 1f;
+        [System.NonSerialized] internal float VisualShare = 1f;
 
         Light m_Light;
         float m_Raw = -1f;      // the intensity the game set (lamp logic, flicker, alarm)
@@ -41,10 +42,10 @@ namespace Stealth.Level
 
         public Light Light => m_Light != null ? m_Light : m_Light = GetComponent<Light>();
 
-        void OnEnable() => All.Add(this);
+        void OnEnable() => s_All.Add(this);
         void OnDisable()
         {
-            All.Remove(this);
+            s_All.Remove(this);
             if (m_Raw >= 0f && Light != null) Light.intensity = m_Raw; // leave the light as the game set it
             m_Raw = m_Shown = m_Scale = -1f;
         }
@@ -85,6 +86,17 @@ namespace Stealth.Level
                 var c = l.color;
                 return raw * (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b);
             }
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_All.Clear();
+            VisualScale = 1f;
+            GlowScale = 1f;
+            CeilingGlow = default;
+            LampPool = default;
         }
     }
 }

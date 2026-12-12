@@ -1,0 +1,61 @@
+using System.Collections.Generic;
+using Stealth.Configs;
+using UnityEngine;
+
+namespace Stealth.Level
+{
+    /// <summary>
+    /// Which room a piece of the architecture is in and which of the style's room looks dresses it (its walls, its ceiling).
+    /// </summary>
+    public static class DecorLooks
+    {
+        /// <summary>
+        /// The room a face looks into, or null: probed in front of its middle, then of its quarters, ever deeper (behind a
+        /// slanted wall the cells next to it are the sealed pocket, not the room).
+        /// </summary>
+        internal static PlanRoom RoomOf(WallFace f, LevelLayout layout)
+        {
+            if (layout == null || layout.Plan == null) return null;
+            if (f.Room >= 0 && f.Room < layout.Plan.Rooms.Count) return layout.Plan.Rooms[f.Room]; // (the builder knew it)
+            foreach (float depth in new[] { 0.3f, 0.7f, 1.2f })
+                foreach (float t in new[] { 0.5f, 0.25f, 0.75f })
+                {
+                    var room = layout.Plan.RoomAt(f.At(f.Length * t) + f.Normal * depth + Vector3.up * 0.5f);
+                    if (room != null) return room;
+                }
+            return null;
+        }
+
+        /// <summary>The style's own look (<see cref="StyleGeometry.RoomLooks"/>) for the room a face looks into, or −1.</summary>
+        internal static int LookOf(WallFace f, LevelLayout layout, StyleGeometry g)
+        {
+            if (g.RoomLooks == null || g.RoomLooks.Length == 0) return -1;
+            var room = RoomOf(f, layout);
+            return room != null ? g.RoomLookOf(room.Type, LookPick(room, layout)) : -1;
+        }
+
+        /// <summary>
+        /// Which of a room type's several looks this very room wears (<see cref="StyleGeometry.RoomLookOf"/>): from the house seed —
+        /// a hospital's pharmacy, intensive care and archive by what they are (<see cref="ClinicRooms.PharmacyLayoutOf"/>, <see cref="ClinicRooms.IcuLayoutOf"/>, <see cref="ClinicRooms.ArchiveLayoutOf"/>: their looks are listed in that order),
+        /// its treatment rooms and reception by what the hospital is (<see cref="ClinicRooms.SpecialtyOf"/>: the general look, the dental clinic's, the eye clinic's).
+        /// </summary>
+        public static int LookPick(PlanRoom room, LevelLayout layout)
+        {
+            if (layout == null || room == null) return 0;
+            if (room.Type == RoomType.Pharmacy) return (int)ClinicRooms.PharmacyLayoutOf(layout.Seed, room.Id);
+            if (room.Type == RoomType.IntensiveCare) return (int)ClinicRooms.IcuLayoutOf(layout.Seed, room);
+            if (room.Type == RoomType.Archive) return (int)ClinicRooms.ArchiveLayoutOf(layout.Seed, room.Id);
+            // (a hospital's treatment rooms and reception: the general look, the dental clinic's, the eye clinic's — in that order)
+            if (room.Type is RoomType.Infirmary or RoomType.Lobby && layout.PlanKind == HouseKind.Hospital)
+                return (int)ClinicRooms.SpecialtyOf(layout.Seed);
+            return LevelRandom.Mix(layout.Seed, Salt.RoomLooks, room.Id) & 0x7FFFFFFF;
+        }
+
+        /// <summary>The look of a room type with a ceiling of its own, or −1.</summary>
+        internal static int CeilingLookOf(PlanRoom room, StyleGeometry g, LevelLayout layout)
+        {
+            int k = g != null ? g.RoomLookOf(room.Type, LookPick(room, layout)) : -1;
+            return k >= 0 && g.RoomLooks[k].Ceiling != null && room.Levels == 1 ? k : -1;
+        }
+    }
+}

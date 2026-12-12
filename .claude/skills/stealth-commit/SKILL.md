@@ -14,7 +14,7 @@ description: How to commit and push in the USG (untitled stels game) repo — th
 
 ## Перед коммитом
 
-1. `Tools/dev.sh tests` (или `Tools/dev.sh cycle`) — всё зелёное (весь набор, ~1 мин). Если менялись ассеты или геймплей — ещё сборка и сценарий (скилл `stealth-verify`).
+1. `Tools/dev.sh tests` (или `Tools/dev.sh cycle`) — всё зелёное (тесты затронутых сборок и тех, что над ними; `ALL=1` — весь набор, 1–2 мин). Если менялись ассеты или геймплей — ещё сборка и сценарий (скилл `stealth-verify`).
 2. Код, который меняет структуру префабов, коммитится **вместе** с пересобранными префабами (`FORCE=1 Tools/dev.sh assets`).
 3. Каждому новому файлу и папке в `Assets/` — свой `.meta`. Перемещать ассеты только `git mv` вместе с `.meta` (сохраняет GUID и ссылки).
 4. Не коммитить: `Builds/`, `Logs/`, `Library/`, `Temp/`, `UserSettings/`, `*.csproj`, `*.slnx`, скриншоты автотестов.

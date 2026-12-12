@@ -495,15 +495,18 @@ def nurse():
     acc.append(align(s.rcyl(0.038, 0.05, seg=14, r=0.006, radius2=0.018), s0 + sd * 0.505, s0 + sd * 0.555))  # hub
     acc.append(rod(s0 + sd * 0.545, s0 + sd * 0.71, 0.012, seg=6))                             # needle
     # left: forearm forward-down, a chunky clamp of two curved jaws on a hinge
+    # (parts of its own, a link each: this arm reaches for the ankle of a body the nurse drags — RobotAnimator.DragArm;
+    # the style's nurse has the clamp on the other side, and the prefab's joints are the style's)
     sh, el, wr = V((-0.25, -0.02, 1.29)), V((-0.29, -0.04, 1.06)), V((-0.27, -0.22, 0.98))
-    body += limb([sh, el], [0.048, 0.042])
-    acc += joint(0.046, el)
-    body += limb([el, wr], [0.04, 0.036])
-    acc.append(s.rcyl(0.048, 0.06, wr, axis="X", seg=16, r=0.012))
+    P["BodyArmUpper"] = limb([sh, el], [0.048, 0.042])
+    P["AccentArmUpper"] = joint(0.046, el)
+    P["BodyArmFore"] = limb([el, wr], [0.04, 0.036])
+    hand = [s.rcyl(0.048, 0.06, wr, axis="X", seg=16, r=0.012)]
     d = (wr - el).normalized()
     for sz in (-1, 1):
-        acc += L.chain([wr + V((0, 0, sz * 0.02)), wr + d * 0.1 + V((0, 0, sz * 0.065)), wr + d * 0.2 + V((0, 0, sz * 0.014))],
-                       [0.032, 0.026, 0.016], n=2.6, flat=0.6, seg=10)
+        hand += L.chain([wr + V((0, 0, sz * 0.02)), wr + d * 0.1 + V((0, 0, sz * 0.065)), wr + d * 0.2 + V((0, 0, sz * 0.014))],
+                        [0.032, 0.026, 0.016], n=2.6, flat=0.6, seg=10)
+    P["AccentArmFore"] = hand
     P["Body"], P["Accent"] = body, acc
     P.update(wheels([(0.0, -0.17, 0.05), (-0.15, 0.085, 0.05), (0.15, 0.085, 0.05)], 0.05, 0.04))
     return P, {}

@@ -5,30 +5,6 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// A furniture prefab of a kind (<see cref="LevelArt.RoomProps"/>), loaded only for a house that places it (P27: a
-    /// loadable reference, not a link — the themed rooms' pieces of every house kind are not all in memory at once).
-    /// </summary>
-    [System.Serializable]
-    public struct PropPrefab
-    {
-        public PropKind Kind;
-        public Loadable<GameObject> Prefab;
-    }
-
-    /// <summary>
-    /// A city model (<see cref="CityPropKind"/>, Tools/Blender/street.py): its parts, the slot each is drawn with and where
-    /// each sits in the model. The level builder merges every placed copy into the city's one mesh (no objects, no renderers).
-    /// </summary>
-    [System.Serializable]
-    public class CityMesh
-    {
-        public CityPropKind Kind;
-        public Mesh[] Meshes = new Mesh[0];
-        public CitySlot[] Slots = new CitySlot[0];
-        public Matrix4x4[] Locals = new Matrix4x4[0];
-    }
-
-    /// <summary>
     /// Every prefab the level builder instantiates. Created by the asset builder (Stealth / Build Prototype Assets),
     /// then freely editable: swap a prefab here to restyle the whole office.
     /// </summary>
@@ -36,148 +12,156 @@ namespace Stealth.Level
     public class LevelArt : ScriptableObject
     {
         [Header("Root (NavMeshSurface)")]
-        public GameObject LevelRoot;
+        [SerializeField] internal GameObject LevelRoot;
 
         [Header("Structure: unit cubes scaled by the builder")]
-        public GameObject WallBlock;
-        public GameObject TrimBlock;
-        public GameObject FloorSlab;
+        [SerializeField] internal GameObject WallBlock;
+        [SerializeField] internal GameObject TrimBlock;
+        [SerializeField] internal GameObject FloorSlab;
         [Tooltip("A hole the heavy hammer knocked in a floor (a unit square scaled to it): the broken edge, rubble below, a navmesh obstacle.")]
-        public GameObject FloorHole;
-        public GameObject Roof;
-        public GameObject OutsideGround;
+        [SerializeField] internal GameObject FloorHole;
+        [SerializeField] internal GameObject Roof;
+        [SerializeField] internal GameObject OutsideGround;
         [Tooltip("The land round the house to the horizon (looks only): flat in the middle, mounds, rubble, far ridges")]
-        public GameObject OutsideTerrain;
-        public GameObject Fence;
+        [SerializeField] internal GameObject OutsideTerrain;
+        [SerializeField] internal GameObject Fence;
         [Tooltip("The city round the yard (CityPlan): the object its merged mesh is drawn with, the materials by CitySlot, a street lamp's light.")]
-        public GameObject CityPiece;
-        public Material[] CityMaterials = new Material[0];
+        [SerializeField] internal GameObject CityPiece;
+        [SerializeField] internal Material[] CityMaterials = new Material[0];
         [Tooltip("The city's models (CityPropKind, Tools/Blender/street.py): street furniture, cars, trees, the facades' kit; merged into the city's mesh.")]
-        public CityMesh[] CityMeshes = new CityMesh[0];
+        [SerializeField] internal CityMesh[] CityMeshes = new CityMesh[0];
         [Tooltip("The house's services (UtilityPlan): materials by UtilitySlot (drawn with CityPiece).")]
-        public Material[] UtilityMaterials = new Material[0];
-        [Tooltip("The electrical panel on a corridor wall of every floor (UtilityPlan.PanelSpots; +Z out of the wall, its bottom's middle at the origin)")] public GameObject ElectricPanel;
-        [Tooltip("What differs from piece to piece (PropPictures), by PictureKind: whiteboards' writing, mirror glass, a projector's screen")] public Material[] Pictures = new Material[0];
+        [SerializeField] internal Material[] UtilityMaterials = new Material[0];
+        [Tooltip("The electrical panel on a corridor wall of every floor (UtilityPlan.PanelSpots; +Z out of the wall, its bottom's middle at the origin)")] [SerializeField] internal GameObject ElectricPanel;
+        [Tooltip("What differs from piece to piece (PropPictures), by PictureKind: whiteboards' writing, mirror glass, a projector's screen")] [SerializeField] internal Material[] Pictures = new Material[0];
         [Tooltip("The mirrors' plain glass on the models: swapped for Pictures[Mirror] in a house")] public Material Mirror;
-        [Tooltip("The small displays of appliances and instruments: every picture on one texture (ScreenLooks.DisplayOf)")] public Material Displays;
+        [Tooltip("The small displays of appliances and instruments: every picture on one texture (ScreenLooks.DisplayOf)")] [SerializeField] internal Material Displays;
         [Tooltip("The furniture's screens: the glowing material the models carry, then what it becomes in a house — off, static, cracked, no signal, the boot menu (ScreenLook's order; ScreenLooks).")]
-        public Material[] Screens = new Material[0];
-        [Tooltip("A plain steel door-and-a-half on hinges (the shop, the plant room, storerooms): a louvre at the bottom, a wired-glass slot")] public GameObject ShopDoor;
-        [Tooltip("The paint booth's sliding door, wide enough for a car (LevelMetrics.VehicleDoorWidth)")] public GameObject VehicleDoor;
-        [Tooltip("The hospital's door-and-a-half on hinges: pale laminate, a vision slot, a steel kick plate")] public GameObject ClinicDoor;
-        [Tooltip("The hospital's double doors with round windows that swing both ways (corridors, theatres)")] public GameObject ClinicSwingDoor;
-        [Tooltip("A flat's entry door off the apartment block's landing: a padded steel door-and-a-half with a peephole and a number, opening out")] public GameObject FlatDoor;
-        [Tooltip("A narrow wooden door-and-a-half (a flat's bathroom, LevelMetrics.NarrowDoorWidth)")] public GameObject NarrowDoor;
-        [Tooltip("The thin wooden door-and-a-half between rooms: panelled leaves on hinges")] public GameObject WoodDoor;
-        [Tooltip("Double wooden doors with glazed panels (big rooms, a flat's living room)")] public GameObject WoodDoubleDoor;
-        [Tooltip("The apartment block's street door: thick steel, an intercom, a closer, opening out")] public GameObject EntranceDoor;
-        [Tooltip("The storage room's door: steel leaves with a hazard band and a big lit sign (red: locked, green: open)")] public GameObject StorageDoor;
+        [SerializeField] internal Material[] Screens = new Material[0];
+        [Tooltip("A plain steel door-and-a-half on hinges (the shop, the plant room, storerooms): a louvre at the bottom, a wired-glass slot")] [SerializeField] internal GameObject ShopDoor;
+        [Tooltip("The paint booth's sliding door, wide enough for a car (LevelMetrics.VehicleDoorWidth)")] [SerializeField] internal GameObject VehicleDoor;
+        [Tooltip("The hospital's door-and-a-half on hinges: pale laminate, a vision slot, a steel kick plate")] [SerializeField] internal GameObject ClinicDoor;
+        [Tooltip("The hospital's double doors with round windows that swing both ways (corridors, theatres)")] [SerializeField] internal GameObject ClinicSwingDoor;
+        [Tooltip("A flat's entry door off the apartment block's landing: a padded steel door-and-a-half with a peephole and a number, opening out")] [SerializeField] internal GameObject FlatDoor;
+        [Tooltip("A narrow wooden door-and-a-half (a flat's bathroom, LevelMetrics.NarrowDoorWidth)")] [SerializeField] internal GameObject NarrowDoor;
+        [Tooltip("The thin wooden door-and-a-half between rooms: panelled leaves on hinges")] [SerializeField] internal GameObject WoodDoor;
+        [Tooltip("Double wooden doors with glazed panels (big rooms, a flat's living room)")] [SerializeField] internal GameObject WoodDoubleDoor;
+        [Tooltip("The apartment block's street door: thick steel, an intercom, a closer, opening out")] [SerializeField] internal GameObject EntranceDoor;
+        [Tooltip("The storage room's door: steel leaves with a hazard band and a big lit sign (red: locked, green: open)")] [SerializeField] internal GameObject StorageDoor;
         [Tooltip("A light switch beside a doorway (UtilityPlan.SwitchSpots): switches its room's lamps.")]
-        public GameObject LightSwitch;
-        [Tooltip("The push button inside the storage room that lets one out (ExitButton)")] public GameObject ExitButton;
+        [SerializeField] internal GameObject LightSwitch;
+        [Tooltip("The push button inside the storage room that lets one out (ExitButton)")] [SerializeField] internal GameObject ExitButton;
         [Tooltip("A sticky note with a code safe's code written on it, lying on a desk, a table or a shelf (CodeNote, SafeCodes).")]
-        public GameObject CodeNote;
+        [SerializeField] internal GameObject CodeNote;
         [Tooltip("A grate in a room's ceiling: the way into the crawl ducts (VentPlan).")]
-        public GameObject VentGrate;
+        [SerializeField] internal GameObject VentGrate;
         [Tooltip("The lid over the shaft in the lobby (ShaftHatch), with the ladder's top under it (ShaftLadder).")]
-        public GameObject ShaftHatch;
+        [SerializeField] internal GameObject ShaftHatch;
         [Tooltip("The ladder's foot in the basement (ShaftLadder).")]
-        public GameObject ShaftLadder;
+        [SerializeField] internal GameObject ShaftLadder;
+        [Tooltip("The conspiracy theorist's hatch (ShaftHatch, Sealed) with its two code locks (HatchLock) on a post beside it.")]
+        [SerializeField] internal GameObject SealedHatch;
+        [Tooltip("The steel ladder under it, a floor high (its origin at its foot, the rungs across its X).")]
+        [SerializeField] internal GameObject SealedLadder;
+        [Tooltip("The planks nailed across a boarded-up door, one side (with a navmesh obstacle).")]
+        [SerializeField] internal GameObject Boards;
+        [Tooltip("The clothes on a hanger in the conspiracy theorist's room (ClothesHanger).")]
+        [SerializeField] internal GameObject ClothesHanger;
         [Tooltip("A navmesh link up the shaft (the storage robot climbs the ladder while the lid is open).")]
-        public GameObject ShaftLink;
-        public GameObject CityLamp;
+        [SerializeField] internal GameObject ShaftLink;
+        [SerializeField] internal GameObject CityLamp;
         [Tooltip("The furniture showroom of the cheat panel (FurnitureShowroom): its flat grey floor (a unit cube scaled to it) and a lamp over it.")]
-        public GameObject ShowroomFloor;
-        public GameObject ShowroomLamp;
+        [SerializeField] internal GameObject ShowroomFloor;
+        [SerializeField] internal GameObject ShowroomLamp;
         [Tooltip("A lamp over a pen of the robot zoo (RobotZoo): it lights the players for the robots to see by (a LightSource), unlike the showroom lamp.")]
-        public GameObject ZooLamp;
+        [SerializeField] internal GameObject ZooLamp;
         [Tooltip("A little sign with a name on it by a piece of furniture of the showroom or a pen of the zoo: E copies the name (NameSign).")]
-        public GameObject NameSign;
+        [SerializeField] internal GameObject NameSign;
 
         [Header("Pieces")]
-        public GameObject Stairs;
-        public GameObject StairsMirrored;
+        [SerializeField] internal GameObject Stairs;
+        [SerializeField] internal GameObject StairsMirrored;
         [Tooltip("A stairwell's flight stacked floor over floor (the apartment block, Stair.Stacked): thin flights, the floor's landing open.")]
-        public GameObject StairsStacked, StairsStackedMirrored;
-        public GameObject VentFrame;
+        [SerializeField] internal GameObject StairsStacked, StairsStackedMirrored;
+        [SerializeField] internal GameObject VentFrame;
         [Tooltip("A vent under the ceiling with the crate stacks under it on both sides.")]
-        public GameObject HighVentFrame;
+        [SerializeField] internal GameObject HighVentFrame;
         [Tooltip("Frame of a narrow slot in a wall, with the navmesh volume that keeps robots out.")]
-        public GameObject SqueezeFrame;
+        [SerializeField] internal GameObject SqueezeFrame;
         [Tooltip("The broken edges and rubble of a breach (a stretch of wall knocked out; no colliders).")]
-        public GameObject BreachFrame;
+        [SerializeField] internal GameObject BreachFrame;
         [Tooltip("The broken edges and rubble of a hole at the floor, with the navmesh volume that keeps robots out.")]
-        public GameObject HoleFrame;
+        [SerializeField] internal GameObject HoleFrame;
         [Tooltip("The frame of a window between rooms, its glass gone (no colliders: the wall pieces are the sill and the head).")]
-        public GameObject InnerWindowFrame;
+        [SerializeField] internal GameObject InnerWindowFrame;
         [Tooltip("One bay of a gallery railing in every staircase look (StairLook picks one).")]
-        public GameObject RailingBay;
+        [SerializeField] internal GameObject RailingBay;
         [Tooltip("An invisible box collider, stretched along a railing.")]
-        public GameObject RailingBlock;
+        [SerializeField] internal GameObject RailingBlock;
         [Tooltip("A balcony of the apartment block: the slab and the parapet outside the facade (+Z out of the house).")]
-        public GameObject Balcony;
+        [SerializeField] internal GameObject Balcony;
         [Tooltip("The apartment block's lift: its doors on a landing (with the call button) and its cab.")]
-        public GameObject LiftDoor, LiftCab;
+        [SerializeField] internal GameObject LiftDoor, LiftCab;
         [Tooltip("The office's glass sliding door (server rooms, labs, control rooms: DoorKind.Slide).")]
-        public GameObject AutoDoor;
-        public GameObject RoomLight;
+        [SerializeField] internal GameObject AutoDoor;
+        [SerializeField] internal GameObject RoomLight;
         [Tooltip("A room's reflection probe (RoomProbe): one per room.")]
-        public GameObject RoomProbe;
+        [SerializeField] internal GameObject RoomProbe;
         [Tooltip("Facade window: frame, glass, blinds on the interior side (local +Z).")]
-        public GameObject Window;
+        [SerializeField] internal GameObject Window;
         [Tooltip("Green exit sign over every door, with a small light: the only light in a dark room besides the lamps.")]
-        public GameObject ExitSign;
+        [SerializeField] internal GameObject ExitSign;
         [Tooltip("The sewer between houses: the team sells, pays the quota and votes for the next house there.")]
-        public GameObject Sewer;
+        [SerializeField] internal GameObject Sewer;
 
         [Header("Props")]
-        public GameObject Desk;
-        public GameObject Chair;
-        public GameObject ServerRack;
-        public GameObject Cabinet;
-        public GameObject MeetingTable;
-        public GameObject Plant;
-        public GameObject KitchenCounter;
-        public GameObject Hatch;
-        public GameObject Shelf;
-        public GameObject Boxes;
-        public GameObject WaterCooler;
-        public GameObject Whiteboard;
-        public GameObject Sofa;
-        public GameObject ToiletStall;
-        public GameObject Partition;
-        public GameObject Bookshelf;
-        public GameObject Printer;
-        public GameObject Fridge;
-        public GameObject CoffeeMachine;
-        public GameObject RoundTable;
-        public GameObject Armchair;
-        public GameObject CoffeeTable;
-        public GameObject TvStand;
-        public GameObject ReceptionDesk;
-        public GameObject TrashBin;
-        public GameObject CoatRack;
-        public GameObject Lockers;
-        public GameObject Pallet;
-        public GameObject WashBasin;
-        public GameObject VendingMachine;
-        public GameObject DeskLamp;
-        public GameObject PingPongTable;
-        public GameObject BeanBag;
-        public GameObject ArcadeMachine;
-        public GameObject Safe;
-        public GameObject Terminal;
-        public GameObject FloorLamp;
+        [SerializeField] internal GameObject Desk;
+        [SerializeField] internal GameObject Chair;
+        [SerializeField] internal GameObject ServerRack;
+        [SerializeField] internal GameObject Cabinet;
+        [SerializeField] internal GameObject MeetingTable;
+        [SerializeField] internal GameObject Plant;
+        [SerializeField] internal GameObject KitchenCounter;
+        [SerializeField] internal GameObject Hatch;
+        [SerializeField] internal GameObject Shelf;
+        [SerializeField] internal GameObject Boxes;
+        [SerializeField] internal GameObject WaterCooler;
+        [SerializeField] internal GameObject Whiteboard;
+        [SerializeField] internal GameObject Sofa;
+        [SerializeField] internal GameObject ToiletStall;
+        [SerializeField] internal GameObject Partition;
+        [SerializeField] internal GameObject Bookshelf;
+        [SerializeField] internal GameObject Printer;
+        [SerializeField] internal GameObject Fridge;
+        [SerializeField] internal GameObject CoffeeMachine;
+        [SerializeField] internal GameObject RoundTable;
+        [SerializeField] internal GameObject Armchair;
+        [SerializeField] internal GameObject CoffeeTable;
+        [SerializeField] internal GameObject TvStand;
+        [SerializeField] internal GameObject ReceptionDesk;
+        [SerializeField] internal GameObject TrashBin;
+        [SerializeField] internal GameObject CoatRack;
+        [SerializeField] internal GameObject Lockers;
+        [SerializeField] internal GameObject Pallet;
+        [SerializeField] internal GameObject WashBasin;
+        [SerializeField] internal GameObject VendingMachine;
+        [SerializeField] internal GameObject DeskLamp;
+        [SerializeField] internal GameObject PingPongTable;
+        [SerializeField] internal GameObject BeanBag;
+        [SerializeField] internal GameObject ArcadeMachine;
+        [SerializeField] internal GameObject Safe;
+        [SerializeField] internal GameObject Terminal;
+        [SerializeField] internal GameObject FloorLamp;
         [Tooltip("A crate to search (SearchCrate).")]
-        public GameObject Crate;
+        [SerializeField] internal GameObject Crate;
         [Tooltip("Points of interest: the med table (hospital), the workbench (garage), the robot programming console (office).")]
-        public GameObject MedTable, Workbench, Programmer;
+        [SerializeField] internal GameObject MedTable, Workbench, Programmer;
         [Tooltip("The entrance of a hidden room: looks like a wall block, players walk through it, robots are kept out.")]
-        public GameObject IllusionBlock;
+        [SerializeField] internal GameObject IllusionBlock;
         [Tooltip("The house's main job: a lock panel of the vault on a wall (VaultConsole), the hostage's cage (Cage), the vault door's lamps (VaultPanel).")]
-        public GameObject VaultConsole, Cage, VaultPanel;
+        [SerializeField] internal GameObject VaultConsole, Cage, VaultPanel;
         [Tooltip("The vault's round bank door (an AutoDoor that swings), and the heavy doors in the facade.")]
-        public GameObject VaultDoor, ExteriorDoor;
+        [SerializeField] internal GameObject VaultDoor, ExteriorDoor;
 
         /// <summary>The prefab of a door kind (<see cref="DoorRules"/>); a narrow doorway's wooden door is the narrow one. Missing: the sliding door.</summary>
         public GameObject Door(DoorKind kind, bool narrow)
@@ -199,7 +183,7 @@ namespace Stealth.Level
             return go != null ? go : AutoDoor;
         }
         [Tooltip("The furniture of the themed rooms (gym, library, kitchen run, restrooms…), by kind.")]
-        public PropPrefab[] RoomProps = new PropPrefab[0];
+        [SerializeField] internal PropPrefab[] RoomProps = new PropPrefab[0];
 
         public GameObject Prop(PropKind kind) => kind switch
         {
@@ -333,5 +317,12 @@ namespace Stealth.Level
 
         /// <summary>How many themed pieces are held loaded now (the scenario "texmem").</summary>
         public int HeldCount => m_Held.Count;
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Drop.Clear();
+        }
     }
 }

@@ -12,7 +12,11 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarPanicButton : Interactable
     {
-        public Car Car;
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
+        [SerializeField] internal Car Car;
 
         public override UseKind Kind => UseKind.CarPanic;
         public override bool FromSeat => true;
@@ -33,10 +37,9 @@ namespace Stealth.Vehicles
 
         public override string Prompt(PlayerController player, out bool available)
         {
-            var gm = GameManager.Instance;
-            available = Usable(player) && gm != null && gm.TeleportReady;
+            available = Usable(player) && InRun && View.TeleportReady;
             if (!Usable(player)) return null;
-            return available ? Loc.T("use.teleport") : Loc.F("use.teleport.charging", gm != null ? gm.TeleportChargePercent : 0);
+            return available ? Loc.T("use.teleport") : Loc.F("use.teleport.charging", InRun ? View.TeleportChargePercent : 0);
         }
     }
 }

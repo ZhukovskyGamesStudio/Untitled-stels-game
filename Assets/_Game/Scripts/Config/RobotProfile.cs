@@ -9,7 +9,7 @@ namespace Stealth.Enemies
     [CreateAssetMenu(menuName = "Stealth/Config/Robot Profile", fileName = "RobotConfig")]
     public class RobotProfile : DetectorProfile
     {
-        public RobotSenses Senses = new();
-        public RobotTraits Traits = new();
+        [SerializeField] internal RobotSenses Senses = new();
+        [SerializeField] internal RobotTraits Traits = new();
     }
 }

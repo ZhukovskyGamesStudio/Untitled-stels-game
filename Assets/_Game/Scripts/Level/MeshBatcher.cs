@@ -7,10 +7,10 @@ namespace Stealth.Level
     /// <summary>How a merged renderer draws: parts are merged only with parts that draw the same way.</summary>
     public struct BatchLook : System.IEquatable<BatchLook>
     {
-        public int Layer;
-        public ShadowCastingMode Shadows;
-        public bool ReceiveShadows;
-        public uint RenderingLayers;
+        public int Layer { get; private set; }
+        internal ShadowCastingMode Shadows;
+        public bool ReceiveShadows { get; init; }
+        public uint RenderingLayers { get; private set; }
 
         public static BatchLook Of(Renderer r) => new()
         {
@@ -23,28 +23,15 @@ namespace Stealth.Level
         public override int GetHashCode() => (Layer * 397 ^ (int)Shadows * 31 ^ (ReceiveShadows ? 17 : 0)) ^ (int)RenderingLayers;
     }
 
-    /// <summary>
-    /// UVs projected from the world like the wall finish quads (<see cref="ArchitecturePlanner"/>): along the wall by
-    /// <see cref="Right"/>, up by the height over the floor, one repeat every <see cref="Tile"/> metres. A part dressed in
-    /// the wall's finish this way continues its texture without a seam (the spandrels of an arch). Faces turned away from
-    /// the wall (an arch's soffit) project along the axes they face, across the wall by <see cref="Across"/> (the same from
-    /// both faces, as the doorway's reveals: <see cref="ArchitecturePlanner.Across"/>).
-    /// </summary>
-    public struct WallProjection
-    {
-        public Vector3 Right, Normal, Across;
-        public float Tile, FloorY;
-    }
-
     /// <summary>One merged mesh: a submesh per material, drawn the way <see cref="Look"/> says.</summary>
     public struct BakedBatch
     {
         /// <summary>Its vertices name the models' own baked maps (<see cref="ShapeMaps"/>): the renderer must say so to the shader.</summary>
-        public bool Shaped;
-        public Mesh Mesh;
-        public Material[] Materials;
-        public BatchLook Look;
-        public Vector3Int Chunk;
+        public bool Shaped { get; init; }
+        internal Mesh Mesh;
+        public Material[] Materials { get; init; }
+        public BatchLook Look { get; init; }
+        public Vector3Int Chunk { get; init; }
     }
 
     /// <summary>
@@ -59,26 +46,27 @@ namespace Stealth.Level
     {
         struct Part
         {
-            public Mesh Mesh;
-            public int SubMesh;
-            public Matrix4x4 Matrix;
-            public bool Tiled;
-            public Vector4 Tiling;
-            public bool Projected;
-            public WallProjection Projection;
-            public Matrix4x4 World;
+            public Mesh Mesh { get; init; }
+            public int SubMesh { get; init; }
+            public Matrix4x4 Matrix { get; init; }
+            public bool Tiled { get; init; }
+            public Vector4 Tiling { get; init; }
+            public bool Projected { get; init; }
+            public WallProjection Projection { get; init; }
+            public Matrix4x4 World { get; init; }
             /// <summary>The slice of the model's own baked maps (<see cref="ShapeMaps"/>), −1: none; and the UV set of the mesh they lie over.</summary>
-            public int Slice, ShapeChannel;
+            public int Slice { get; init; }
+            public int ShapeChannel { get; init; }
         }
 
         sealed class Source
         {
-            public Vector3[] Vertices, Normals;
-            public Vector4[] Tangents;
-            public Vector2[] Uv, Uv2, Uv3;
-            public int[][] Indices;
+            internal Vector3[] Vertices, Normals;
+            internal Vector4[] Tangents;
+            internal Vector2[] Uv, Uv2, Uv3;
+            public int[][] Indices { get; init; }
             /// <summary>Per submesh: the vertices its triangles use (first, count).</summary>
-            public (int first, int count)[] Ranges;
+            public (int first, int count)[] Ranges { get; init; }
         }
 
         readonly Matrix4x4 m_ToRoot;

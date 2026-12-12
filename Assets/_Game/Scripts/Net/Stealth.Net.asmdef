@@ -2,6 +2,7 @@
     "name": "Stealth.Net",
     "rootNamespace": "Stealth.Net",
     "references": [
+        "Stealth.Core",
         "Stealth.Game",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",

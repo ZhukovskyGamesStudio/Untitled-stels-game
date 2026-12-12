@@ -10,18 +10,18 @@ namespace Stealth.UI
     /// </summary>
     public class CampBoardRowView : MonoBehaviour
     {
-        public Text Name;
+        [SerializeField] internal Text Name;
         [Tooltip("The level: «lvl 2/4».")]
-        public Text Level;
+        [SerializeField] internal Text Level;
         [Tooltip("What the building has opened so far.")]
-        public Text Open;
+        [SerializeField] internal Text Open;
         [Tooltip("The next goal: «Get through 3 houses».")]
-        public Text Goal;
+        [SerializeField] internal Text Goal;
         [Tooltip("The count towards it: «1/3».")]
-        public Text Count;
+        [SerializeField] internal Text Count;
         [Tooltip("The next level's reward: always «?».")]
-        public Text Reward;
+        [SerializeField] internal Text Reward;
         [Tooltip("The «new» sticker.")]
-        public GameObject New;
+        [SerializeField] internal GameObject New;
     }
 }

@@ -11,11 +11,11 @@ namespace Stealth.Level
     public class LiftButton : Interactable
     {
         [Tooltip("On the cab's panel (a floor button) rather than on a landing (a call button).")]
-        public bool InCab;
+        [SerializeField] internal bool InCab;
         [Tooltip("The button's lamp.")]
-        public Renderer Lamp;
+        [SerializeField] internal Renderer Lamp;
         [Tooltip("The cab (a floor button): its own walls do not stand between the hands and the button.")]
-        public Transform Cab;
+        [SerializeField] internal Transform Cab;
 
         public override UseKind Kind => InCab ? UseKind.LiftFloor : UseKind.LiftCall;
         public override Vector3 Point => transform.position + transform.forward * 0.015f;
@@ -32,7 +32,8 @@ namespace Stealth.Level
         {
             var s = World.State.Lift;
             available = LiftRules.Phase(s, World.State.Now, FloorTime, DoorTime) == LiftPhase.Open && s.To != Index;
-            return InCab ? Loc.F("use.lift_floor", Index + 1) : Loc.T("use.lift_call");
+            // (the floor as a resident says it: the street's is 1)
+            return InCab ? Loc.F("use.lift_floor", LevelLayout.FloorNumber(Index, ActiveLevel.Layout != null ? ActiveLevel.Layout.Ground : 0)) : Loc.T("use.lift_call");
         }
 
         void Update()

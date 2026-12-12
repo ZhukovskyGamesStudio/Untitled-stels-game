@@ -15,29 +15,54 @@ namespace Stealth.Enemies
     /// (<see cref="Senses"/>, <see cref="Traits"/>): guard, listener, drone, thumper, sorter, worker, sweeper.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
-    public partial class RobotController : Detector, IRobotBody
+    public class RobotController : Detector, IRobotBody
     {
-        public static readonly List<RobotController> Robots = new();
+        // what it takes from the run (null with no game)
+        static IAlarm Alarm => Run.Alarm;
+        static bool InRun => Run.Active;
+        static IItemSpawner Items => Run.Items;
+
+        RobotDoorways m_Doorways;
+        RobotCarrier m_Carrier;
+        RobotLootErrands m_Errands;
+        RobotRoles m_Roles;
+        RobotTelegraph m_Telegraph;
+        RobotTripodGait m_Gait;
+        /// <summary>At doorways: waiting at shut doors, letting others through, getting unstuck.</summary>
+        internal RobotDoorways Doorways => m_Doorways ??= new RobotDoorways(this);
+        /// <summary>Dragging knocked-out players to their place.</summary>
+        internal RobotCarrier Carrier => m_Carrier ??= new RobotCarrier(this);
+        /// <summary>A worker's errands with loot.</summary>
+        internal RobotLootErrands Errands => m_Errands ??= new RobotLootErrands(this);
+        /// <summary>The kind's role and attack.</summary>
+        internal RobotRoles Roles => m_Roles ??= new RobotRoles(this);
+        /// <summary>The windup before an attack and how every peer shows it.</summary>
+        internal RobotTelegraph Telegraph => m_Telegraph ??= new RobotTelegraph(this);
+        /// <summary>A tripod's own walk.</summary>
+        internal RobotTripodGait Gait => m_Gait ??= new RobotTripodGait(this);
+
+        static readonly List<RobotController> s_Robots = new();
+        public static readonly Registry<RobotController> Robots = new(s_Robots);
 
         [Tooltip("How this kind senses, moves and is animated (Robot<Kind>Config next to the prefab).")]
-        public RobotProfile Profile;
+        [SerializeField] internal RobotProfile Profile;
 
         public override DetectorProfile ProfileBase => Profile;
         public RobotSenses Senses => Profile.Senses;
         public RobotTraits Traits => Profile.Traits;
 
         [Header("Parts")]
-        public Transform Eye;
+        [SerializeField] internal Transform Eye;
         [Tooltip("Expanding ring shown on every peer when the robot radios for backup.")]
-        public RadioRipple RadioRipplePrefab;
+        [SerializeField] internal RadioRipple RadioRipplePrefab;
         [Tooltip("Ring running along the floor when a seismic robot stomps.")]
-        public RadioRipple StompRipplePrefab;
+        [SerializeField] internal RadioRipple StompRipplePrefab;
         [Tooltip("Spinning floor lidar (robots with Senses.LidarRange > 0).")]
-        public RobotLidar Lidar;
+        [SerializeField] internal RobotLidar Lidar;
         [Tooltip("Where carried loot shows (workers): a mesh slot on the robot; looks from ItemVisuals.")]
-        public MeshFilter CargoMesh;
-        public MeshRenderer CargoRenderer;
-        public ItemVisuals CargoVisuals;
+        [SerializeField] internal MeshFilter CargoMesh;
+        [SerializeField] internal MeshRenderer CargoRenderer;
+        [SerializeField] internal ItemVisuals CargoVisuals;
 
         /// <summary>What it is doing (the replicated mode's low bits; the top bit: resting on its dock).</summary>
         public RobotState State => (RobotState)(Mode & 0x3F);
@@ -45,12 +70,12 @@ namespace Stealth.Enemies
         public bool RestingShown => (Mode & 0x80) != 0;
         /// <summary>Up a wall at its work (the repairman at a high grille; every peer: a bit of the replicated mode).</summary>
         public bool ClimbingShown => (Mode & 0x40) != 0;
-        byte ModeOf(RobotState s) => (byte)((byte)s | (m_Brain != null && m_Brain.Resting ? 0x80 : 0) | (m_Climbing ? 0x40 : 0));
+        byte ModeOf(RobotState s) => (byte)((byte)s | (m_Brain != null && m_Brain.Resting ? 0x80 : 0) | (Roles.Climbing ? 0x40 : 0));
         /// <summary>-1 = sees everyone; otherwise the ItemCatalog colour it reacts to.</summary>
         public sbyte ColorFilter => Variant;
 
-        NavMeshAgent m_Agent;
-        RobotBrain m_Brain;
+        internal NavMeshAgent Agent;
+        internal RobotBrain m_Brain;
 
         public RobotBrain Brain => m_Brain;
         public float Suspicion => m_Brain?.Suspicion ?? 0f;
@@ -71,18 +96,18 @@ namespace Stealth.Enemies
 
         protected override void OnSpawned()
         {
-            Robots.Add(this);
-            m_Agent = GetComponent<NavMeshAgent>();
+            s_Robots.Add(this);
+            Agent = GetComponent<NavMeshAgent>();
             if (!IsServer) return;
 
-            m_Agent.enabled = true;
+            Agent.enabled = true;
             // robots do not climb ladders (the shaft's link is the storage robot's alone); stairs only on legs
             int mask = NavMesh.AllAreas & ~(1 << LevelMetrics.LadderArea);
-            m_Agent.areaMask = Traits.CanUseStairs ? mask : mask & ~(1 << LevelMetrics.StairsArea);
-            m_Agent.baseOffset = Traits.HoverHeight;
-            m_Agent.Warp(transform.position);
-            m_Agent.speed = Traits.PatrolSpeed;
-            SetUpAvoidance();
+            Agent.areaMask = Traits.CanUseStairs ? mask : mask & ~(1 << LevelMetrics.StairsArea);
+            Agent.baseOffset = Traits.HoverHeight;
+            Agent.Warp(transform.position);
+            Agent.speed = Traits.PatrolSpeed;
+            Doorways.SetUpAvoidance();
             // Everything random about this robot comes from its own stream of the house seed (the n-th robot spawned).
             var rng = LevelRandom.Next(RandomChannel.Robots);
             if (Senses.ColorSorter) SetVariant((sbyte)rng.Next(ItemCatalog.Colors.Length));
@@ -95,17 +120,17 @@ namespace Stealth.Enemies
 
             m_Brain = new RobotBrain(Senses, Traits, this, new System.Random(rng.Next()));
             m_Brain.StateChanged += s => SetMode(ModeOf(s));
-            m_LootRng = new System.Random(rng.Next());
-            BeginRoleServer();
-            BeginTripodServer();
-            NoiseSystem.OnNoise += OnNoise;
+            Errands.LootRng = new System.Random(rng.Next());
+            Roles.BeginRoleServer();
+            Gait.BeginTripodServer();
+            NoiseSystem.OnNoise.Listen(OnNoise);
             if (Traits.HeardOnly <= 0f) PatrolToNextPoint(); // (ears only: it stands where it was put)
         }
 
         protected override void OnDespawned()
         {
-            Robots.Remove(this);
-            if (IsServer) NoiseSystem.OnNoise -= OnNoise;
+            s_Robots.Remove(this);
+            if (IsServer) NoiseSystem.OnNoise.Unlisten(OnNoise);
         }
 
         public override bool CanBeHackedFrom(Vector3 player, float reach) =>
@@ -121,15 +146,15 @@ namespace Stealth.Enemies
         protected override void OnHackedServer()
         {
             m_Brain?.Reset(Time.time);
-            if (m_Agent != null && m_Agent.isOnNavMesh)
+            if (Agent != null && Agent.isOnNavMesh)
             {
-                m_Agent.isStopped = true;
-                m_Agent.velocity = Vector3.zero; // dead where it stands: no rolling on (the agent would brake slowly)
+                Agent.isStopped = true;
+                Agent.velocity = Vector3.zero; // dead where it stands: no rolling on (the agent would brake slowly)
             }
-            DropHauledServer(); // the body on its back falls where it stands
-            EndRoleErrand();
-            EndLootErrand(); // whatever it was lifting or lowering falls in front of it
-            m_Robbed = false;
+            Carrier.DropHauledServer(); // the body on its back falls where it stands
+            Roles.EndRoleErrand();
+            Errands.EndLootErrand(); // whatever it was lifting or lowering falls in front of it
+            Errands.WasRobbed = false;
             DropCargoServer();
         }
 
@@ -139,12 +164,12 @@ namespace Stealth.Enemies
         /// <summary>Server: a hacked worker drops what it carried in front of itself — take it.</summary>
         void DropCargoServer()
         {
-            if (Cargo < 0 || GameManager.Instance == null) return;
+            if (Cargo < 0 || !InRun) return;
             var (shape, color) = DecodeCargo(Cargo);
             SetCargo(-1);
             var at = transform.position + transform.forward * 0.8f;
             if (NavMesh.SamplePosition(at, out var hit, 1.5f, NavMesh.AllAreas)) at = hit.position;
-            GameManager.Instance.SpawnItemServer(shape, color, at + Vector3.up * 0.02f, transform.eulerAngles.y);
+            Items.SpawnItemServer(shape, color, at + Vector3.up * 0.02f, transform.eulerAngles.y);
         }
 
         protected override void OnStatusChanged() => ShowCargo();
@@ -219,15 +244,15 @@ namespace Stealth.Enemies
             bool rest = m_Brain.Resting;
             if (rest)
             {
-                if (m_Agent.updatePosition) m_Agent.updatePosition = false;
+                if (Agent.updatePosition) Agent.updatePosition = false;
                 var spot = m_Brain.DockSpot;
                 spot.y = transform.position.y;
                 transform.position = Vector3.MoveTowards(transform.position, spot, dt * 1.2f);
             }
-            else if (!m_Agent.updatePosition)
+            else if (!Agent.updatePosition)
             {
-                m_Agent.updatePosition = true;
-                m_Agent.nextPosition = transform.position; // off the dock from where it stands
+                Agent.updatePosition = true;
+                Agent.nextPosition = transform.position; // off the dock from where it stands
             }
         }
 
@@ -243,30 +268,32 @@ namespace Stealth.Enemies
 
         void Update()
         {
-            if (!IsServer || m_Brain == null || !m_Agent.isOnNavMesh) return;
+            Telegraph.ShowAttack();
+            if (!IsServer || m_Brain == null || !Agent.isOnNavMesh) return;
             UpdateChargeRateServer(Time.time); // (even hacked or frozen: its battery follows the dial all along)
             if (DevFlags.FreezeRobots || UpdateHackServer() || !GameManager.IsPlaying)
             {
-                m_Agent.isStopped = true;
+                Agent.isStopped = true;
+                Telegraph.CancelAttackServer();
                 return;
             }
             float now = Time.time, dt = Time.deltaTime;
-            ReadPath();
+            Doorways.ReadPath();
             if (GameManager.SensorsAllowed)
             {
                 m_Brain.OnSensed(Sense(), now, dt);
                 if (Senses.SeismicRange > 0f) Stomp(now, dt);
             }
-            if (UpdateHaulServer(now, dt)) { }
-            else if (UpdateRoleServer(now, dt)) { }
-            else if (!Traits.MovesLoot || !UpdateLootErrandServer(now, dt)) m_Brain.Tick(now, dt);
-            UpdateDoorways(now, dt);
-            UpdateStrikeServer(now);
-            if (m_Walk != null) UpdateTripodServer(dt);
+            if (Carrier.UpdateHaulServer(now, dt)) { }
+            else if (Roles.UpdateRoleServer(now, dt)) { }
+            else if (!Traits.MovesLoot || !Errands.UpdateLootErrandServer(now, dt)) m_Brain.Tick(now, dt);
+            Doorways.UpdateDoorways(now, dt);
+            Telegraph.UpdateAttackServer(now, dt);
+            if (Gait.Walk != null) Gait.UpdateTripodServer(dt);
             else HoldOnDock(dt);
             SetMode(ModeOf(m_Brain.State)); // (resting comes and goes without a change of state)
             SetCharge(m_Brain.Charge(now));
-            if (DevFlags.HoldRobots) m_Agent.isStopped = true;
+            if (DevFlags.HoldRobots) Agent.isStopped = true;
             ReportAwarenessServer(m_Brain.Awareness, m_Brain.AwarenessFocus);
         }
 
@@ -281,7 +308,7 @@ namespace Stealth.Enemies
             {
                 IIntruder target = p;
                 if (target.IsDown) continue;
-                if (Traits.Role == RobotRole.Maniac && m_Prey != Nobody && target.ClientId != m_Prey) continue; // it has eyes for its prey only
+                if (Traits.Role == RobotRole.Maniac && Roles.PreyId != Nobody && target.ClientId != Roles.PreyId) continue; // it has eyes for its prey only
                 // (no "contact": a robot touched from behind does not notice it — it notices only with its sensors)
 
                 float rate = 0f;
@@ -392,24 +419,30 @@ namespace Stealth.Enemies
 
         Vector3 IRobotBody.Position => transform.position;
 
-        public bool Arrived => !m_Agent.pathPending && (m_Agent.remainingDistance <= m_Agent.stoppingDistance + 0.4f || GaveUp);
+        public bool Arrived => !Agent.pathPending && (Agent.remainingDistance <= Agent.stoppingDistance + 0.4f || Doorways.GaveUp);
 
         public void MoveTo(Vector3 destination, float speed)
         {
-            m_Agent.isStopped = false;
-            m_Agent.speed = speed;
-            m_Agent.SetDestination(destination);
+            Agent.isStopped = false;
+            Agent.speed = speed;
+            Agent.SetDestination(destination);
         }
 
         public void Move(float speed)
         {
-            m_Agent.isStopped = false;
-            m_Agent.speed = speed;
+            Agent.isStopped = false;
+            Agent.speed = speed;
         }
 
-        public void Stop() => m_Agent.isStopped = true;
+        public void Stop() => Agent.isStopped = true;
 
         public void Face(Vector3 point, float dt)
+        {
+            if (Attacking) return; // (its blow goes where it was drawn back to, not round after the player)
+            FaceNow(point, dt);
+        }
+
+        internal void FaceNow(Vector3 point, float dt)
         {
             var dir = point - transform.position;
             dir.y = 0;
@@ -421,14 +454,14 @@ namespace Stealth.Enemies
 
         public void Attack(IIntruder target)
         {
-            // not through a shut door (or a wall): what it reaches with is at the chest, what it hits too
-            AttackServer(target); // by its kind of attack: a hit (not through a shut door or a wall), a net, a shot…
+            // by its kind of attack — a hit (not through a shut door or a wall), a net, a shot… — after its windup
+            Telegraph.BeginAttackServer(target);
         }
 
         public void RaiseAlarm(Vector3 at, float radius)
         {
             if (Faction == Stealth.Level.Faction.Renegade) return; // on its own: it calls nobody
-            if (GameManager.Instance != null) GameManager.Instance.RaiseAlarmServer(at, radius);
+            if (InRun) Alarm.RaiseAlarmServer(at, radius);
         }
 
         /// <summary>
@@ -444,8 +477,8 @@ namespace Stealth.Enemies
             foreach (int i in RobotRadio.Recipients(transform.position, positions))
                 if (Robots[i].Faction == Stealth.Level.Faction.Servant && Robots[i].Answers(false)) called.Add(Robots[i]);
             var s = Tuning.Level.Security?.Backup ?? new BackupSettings();
-            var spot = Ahead(at, BackupPlan.Lead(at, heading, s.LeadTime, s.MaxLead), m_Agent.areaMask);
-            var to = PlacesRound(spot, called, m_Agent.areaMask);
+            var spot = Ahead(at, BackupPlan.Lead(at, heading, s.LeadTime, s.MaxLead), Agent.areaMask);
+            var to = PlacesRound(spot, called, Agent.areaMask);
             for (int i = 0; i < called.Count; i++) called[i].InvestigateServer(to[i], false);
             Pulse(PulseRadio);
         }
@@ -503,7 +536,7 @@ namespace Stealth.Enemies
 
         protected override void OnPulse(byte effect)
         {
-            if (OnRolePulse(effect)) return;
+            if (Telegraph.OnAttackPulse(effect) || Roles.OnRolePulse(effect)) return;
             if (effect == PulseStomp)
             {
                 // The wave on every peer: a ring along the floor, a thump, the body dips.
@@ -518,36 +551,28 @@ namespace Stealth.Enemies
                 if (anim != null) anim.Stomp();
                 return;
             }
-            if (effect == PulseStrike)
-            {
-                // the microphone's boom swings (TripodRig); a whoosh
-                if (Tripod != null) Tripod.Strike(Traits.StrikeTime);
-                Audio.Sfx.At(Audio.Sfx.Bank?.NetThrow, Position, 0.9f, Audio.Sfx.Group.Robots);
-                return;
-            }
             if (effect == PulseRobbed)
             {
                 // the bed is empty: the arm pats it, the body jolts (RobotAnimator), a dismayed beep
                 var arm = GetComponent<RobotAnimator>();
-                if (arm != null) arm.FindBedEmpty();
+                if (arm != null) arm.ShowBedEmpty();
                 Audio.Sfx.At(Audio.Sfx.Bank?.Radio, Position, 0.7f, Audio.Sfx.Group.Robots);
                 return;
             }
-            if (effect >= PulseLiftFrom)
+            if (effect >= RobotLootErrands.PulseLiftFrom)
             {
-                PlayCargoMotion(SwingKind.Lift, LiftSurface(effect)); // a lift off a table: the surface's height rides in the pulse
+                Errands.PlayCargoMotion(SwingKind.Lift, RobotLootErrands.LiftSurface(effect)); // a lift off a table: the surface's height rides in the pulse
                 return;
             }
             if (effect is PulseLift or PulseLower or PulseShelve)
             {
-                PlayCargoMotion(effect == PulseLift ? SwingKind.Pickup : effect == PulseLower ? SwingKind.PutDown : SwingKind.Shelve);
+                Errands.PlayCargoMotion(effect == PulseLift ? SwingKind.Pickup : effect == PulseLower ? SwingKind.PutDown : SwingKind.Shelve);
                 return;
             }
             if (effect != PulseRadio) return;
             if (RadioRipplePrefab != null) Instantiate(RadioRipplePrefab, transform.position, Quaternion.identity);
             Audio.Sfx.At(Audio.Sfx.Bank?.Radio, Position);
         }
-
 
         public Vector3 Forward => new Vector3(transform.forward.x, 0f, transform.forward.z).normalized;
 
@@ -563,7 +588,7 @@ namespace Stealth.Enemies
         {
             var goal = m_PlannedPoint ?? ChoosePatrolPoint();
             m_PlannedPoint = null;
-            if (m_Agent != null && m_Agent.isOnNavMesh) m_Agent.SetDestination(goal);
+            if (Agent != null && Agent.isOnNavMesh) Agent.SetDestination(goal);
         }
 
         /// <summary>The next spot of its round: a patrol point near "its" area.</summary>
@@ -574,14 +599,14 @@ namespace Stealth.Enemies
             if (layout != null && layout.Pens.Count > 0 && transform.position.y > layout.PensY - 1f && RobotZoo.PenAt(layout.Pens, transform.position) is int pen && pen >= 0)
             {
                 var stop = RobotZoo.PatrolSpot(layout.Pens[pen], layout.PensY, LevelRandom.Shared(RandomChannel.Patrol));
-                return NavMesh.SamplePosition(stop, out var inPen, 2f, m_Agent.areaMask) ? inPen.position : transform.position;
+                return NavMesh.SamplePosition(stop, out var inPen, 2f, Agent.areaMask) ? inPen.position : transform.position;
             }
             if (layout == null || layout.PatrolPoints.Count == 0) return transform.position;
             int myFloor = LevelLayout.FloorOf(transform.position.y);
             // Robots without legs patrol only their floor; walkers mostly stay but sometimes change floors.
             var rng = LevelRandom.Shared(RandomChannel.Patrol);
             bool sameFloorOnly = !Traits.CanUseStairs || rng.Value() < 0.75f;
-            var options = layout.PatrolPoints.FindAll(p => (!sameFloorOnly || LevelLayout.FloorOf(p.y) == myFloor) && MayVisit(layout, p));
+            var options = layout.PatrolPoints.FindAll(p => (!sameFloorOnly || LevelLayout.FloorOf(p.y) == myFloor) && RobotDoorways.MayVisit(layout, p));
             // its rounds keep to rooms dangerous enough for it: the staff goes anywhere, a guard not into the green rooms;
             // no servant into the dead ones but on a hunt; a renegade keeps to its dead part (its lair) where the house has one
             var own = RobotRoster.ZoneOf(Kind);
@@ -589,8 +614,8 @@ namespace Stealth.Enemies
             List<Vector3> zoned;
             if (Faction == Faction.Renegade)
             {
-                var lair = layout.ZoneAt(m_Home) == DangerZone.Dead;
-                zoned = lair ? options.FindAll(p => layout.ZoneAt(p) == DangerZone.Dead && Vector3.Distance(p, m_Home) < 25f) : options;
+                var lair = layout.ZoneAt(Roles.HomeSpot) == DangerZone.Dead;
+                zoned = lair ? options.FindAll(p => layout.ZoneAt(p) == DangerZone.Dead && Vector3.Distance(p, Roles.HomeSpot) < 25f) : options;
             }
             else zoned = options.FindAll(p => DangerZones.Patrols(own, layout.ZoneAt(p), hunting));
             if (zoned.Count > 0) options = zoned;
@@ -611,7 +636,120 @@ namespace Stealth.Enemies
                 best = aside;
                 break;
             }
-            return NavMesh.SamplePosition(best, out var hit, 3f, m_Agent.areaMask) ? hit.position : transform.position;
+            return NavMesh.SamplePosition(best, out var hit, 3f, Agent.areaMask) ? hit.position : transform.position;
+        }
+
+        /// <summary>Where it stands on the floor (a flying robot hovers above it).</summary>
+        public Vector3 Feet => Profile != null && Traits.HoverHeight > 0f ? transform.position - Vector3.up * Traits.HoverHeight : transform.position;
+
+        /// <summary>Nobody stops in a doorway on purpose (pure): the point is at least this far from every one of them on its floor.</summary>
+        public static bool ClearOfDoorways(IReadOnlyList<Doorway> doorways, Vector3 p, float clear = 1.4f)
+        {
+            foreach (var d in doorways)
+                if (Mathf.Abs(d.Position.y - p.y) < 1.6f && new Vector2(d.Position.x - p.x, d.Position.z - p.z).sqrMagnitude < clear * clear) return false;
+            return true;
+        }
+
+        /// <summary>Busy with a body: walking to it, lifting, carrying, putting down.</summary>
+        public bool Hauling => Carrier.HaulState != HaulStep.None;
+
+        public HaulStep HaulStep => Carrier.HaulState;
+
+        /// <summary>Server: go and take this body away. False if it cannot (hacked, busy, not a carrier, the body is not free).</summary>
+        public bool FetchServer(PlayerController body)
+        {
+            if (!IsServer || IsHacked || Hauling || !Traits.CarriesPlayers || body == null || !body.CanBeCarried) return false;
+            if (body.Fetcher != null && body.Fetcher != this && body.Fetcher.Hauling) return false;
+            Carrier.Hauled = body;
+            body.Fetcher = this;
+            Carrier.HaulState = HaulStep.Fetch;
+            MoveTo(body.transform.position, Traits.InvestigateSpeed);
+            return true;
+        }
+
+        /// <summary>
+        /// Server: a player takes what the robot carries — out of a worker's bed, off a guard's belt — with no hack: it goes
+        /// into their backpack if it fits, else it falls by the robot. A worker does not feel it: it drives on to where it
+        /// was taking the thing and finds out there (<see cref="NoticeTheftServer"/>).
+        /// </summary>
+        public void TakeCargoServer(Player.PlayerController by)
+        {
+            if (!InRun || !HandOverCargoServer(out byte shape, out byte color)) return;
+            var at = CargoPoint;
+            var item = Items.SpawnItemServer(shape, color, at, transform.eulerAngles.y);
+            var bag = by != null ? by.GetComponent<Player.PlayerInventory>() : null;
+            if (bag != null && item != null && bag.Backpack.FindSpot(shape, out byte x, out byte y, out byte rot)) bag.PickupServer(item, x, y, rot);
+        }
+
+        /// <summary>Where the bed's thing is (world): a player drags it from here.</summary>
+        public Vector3 CargoPoint => CargoMesh != null ? CargoMesh.transform.position : transform.position + Vector3.up * 0.5f;
+
+        /// <summary>
+        /// Server: the thing in the bed leaves it for a player's hands (dragged into a backpack, or taken by E); a worker
+        /// drives on as if loaded and finds out at the storage. False: nothing to give.
+        /// </summary>
+        public bool HandOverCargoServer(out byte shape, out byte color)
+        {
+            shape = color = 0;
+            if (!GivesCargo) return false;
+            (shape, color) = DecodeCargo(Cargo);
+            SetCargo(-1);
+            if (Traits.MovesLoot && !IsHacked) Errands.WasRobbed = true;
+            return true;
+        }
+
+        /// <summary>Server: it thinks it is loaded though its bed is empty (a test's and the HUD's question).</summary>
+        public bool Robbed => Errands.WasRobbed;
+
+        [Tooltip("The patch this robot leaves (goo, smoke or gas): shown on every peer where it is announced.")]
+        [SerializeField] internal HazardView PatchPrefab;
+
+        [Tooltip("The line of a shot (a robot with a gun): flashes from the muzzle to where it hit.")]
+        [SerializeField] internal LineRenderer Tracer;
+
+        [Tooltip("Where its shots come from.")]
+        [SerializeField] internal Transform Muzzle;
+
+        internal const byte PulsePatch = 7, PulseShriek = 8, PulseNet = 9, PulseGun = 10, PulseTalk = 11, PulseBreak = 12, PulseWork = 13, PulseRobbed = 14, PulseReady = 15;
+
+        /// <summary>Server: the maniac's prey (a client id; <see cref="Detector.Nobody"/>: none).</summary>
+        public ulong Prey => Roles.PreyId;
+
+        /// <summary>Server: where it was put into the house (a maniac's lair).</summary>
+        public Vector3 Home => Roles.HomeSpot;
+
+        /// <summary>The kinds of attack a robot makes standing (it does not run into the player's arms).</summary>
+        public bool AttacksFromAfar => RoleRules.Ranged(Traits.Attack);
+
+        /// <summary>Server: a player tried to search the "crate": the mimic wakes, goes for them, and will freeze somewhere else.</summary>
+        public void StirServer(PlayerController player)
+        {
+            if (!IsServer || IsHacked || m_Brain == null || !m_Brain.Resting || Traits.Role != RobotRole.Mimic) return;
+            var layout = ActiveLevel.Layout;
+            var next = transform.position;
+            if (layout != null && layout.PatrolPoints.Count > 0)
+            {
+                var rng = LevelRandom.Shared(RandomChannel.Patrol);
+                for (int k = 0; k < 8; k++)
+                {
+                    var p = layout.PatrolPoints[rng.Next(layout.PatrolPoints.Count)];
+                    if (RobotDoorways.MayVisit(layout, p) && Vector3.Distance(p, transform.position) > 6f) { next = p; break; }
+                }
+            }
+            m_Brain.Wake(player, next, Time.time);
+        }
+
+        /// <summary>Server: in the middle of an attack (or just after it): it stands and does not turn after its target.</summary>
+        public bool Attacking => Telegraph.AttackTarget != null || Time.time < Telegraph.AttackStandUntil;
+
+        [Tooltip("A tripod's body (the listener): the robot walks by planting a foot and folding onto it (TripodWalk).")]
+        [SerializeField] internal TripodRig Tripod;
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Robots.Clear();
         }
     }
 }

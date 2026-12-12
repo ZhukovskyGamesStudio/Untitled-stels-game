@@ -13,18 +13,27 @@ namespace Stealth.UI
     /// The garage's car upgrade bench, open (E at it: <see cref="PlayerController.AtUpgrades"/>): a card per upgrade
     /// (<see cref="CarUpgradeCardView"/>) — the three levelled ones on top, the unique ones under them — showing at once what
     /// each gives, how far it is and what its next level takes this run (<see cref="GameManager.UpgradeBook"/>); its button
-    /// asks the server (<see cref="PlayerInventory.RequestCarUpgrade"/>). Everything is pre-built in the prefab: this fills it.
+    /// asks the server (<see cref="InventoryUpgrades.RequestCarUpgrade"/>). Everything is pre-built in the prefab: this fills it.
     /// </summary>
     public class CarUpgradeScreen : MonoBehaviour
     {
-        public GameObject Root;
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static GameUpgradeBench UpgradeBench => Run.UpgradeBench;
+        static CarUpgrades Upgrades => Run.Upgrades;
+        static IRunView View => Run.View;
+
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
+        [SerializeField] internal GameObject Root;
         [Tooltip("The cards in CarUpgrade order.")]
-        public CarUpgradeCardView[] Cards;
-        public Button Close;
+        [SerializeField] internal CarUpgradeCardView[] Cards;
+        [SerializeField] internal Button Close;
         [Tooltip("The things' pictures (Data/ItemVisuals Icons).")]
         public ItemVisuals Visuals;
         [Tooltip("The tick and the cross over a recipe's thing (have it / not).")]
-        public Sprite Tick, Cross;
+        [SerializeField] internal Sprite Tick, Cross;
 
         bool m_Wired;
         readonly List<bool> m_Have = new();
@@ -38,22 +47,22 @@ namespace Stealth.UI
                 var u = (CarUpgrade)i;
                 if (Cards[i] != null && Cards[i].Raise != null) Cards[i].Raise.onClick.AddListener(() => Raise(u));
             }
-            if (Close != null) Close.onClick.AddListener(() => PlayerController.Local?.CloseUpgrades());
+            if (Close != null) Close.onClick.AddListener(() => LocalPlayer?.UpgradeBench.CloseUpgrades());
         }
 
         static void Raise(CarUpgrade u)
         {
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             if (me == null || !me.TryGetComponent<PlayerInventory>(out var inv)) return;
-            inv.RequestCarUpgrade(u);
+            inv.Upgrades.RequestCarUpgrade(u);
             Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
         }
 
         void Update()
         {
-            var gm = GameManager.Instance;
-            var me = PlayerController.Local;
-            bool on = gm != null && me != null && me.AtUpgrades && !GameMenu.IsOpen;
+            var gm = View;
+            var me = LocalPlayer;
+            bool on = InRun && me != null && me.AtUpgrades && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;
             Wire();
@@ -62,9 +71,9 @@ namespace Stealth.UI
                 if (Cards[i] != null) Fill(Cards[i], (CarUpgrade)i, gm, inv);
         }
 
-        void Fill(CarUpgradeCardView v, CarUpgrade u, GameManager gm, PlayerInventory inv)
+        void Fill(CarUpgradeCardView v, CarUpgrade u, IRunView gm, PlayerInventory inv)
         {
-            int level = gm.Upgrades.Level(u), max = CarUpgrades.MaxLevel(u);
+            int level = Upgrades.Level(u), max = CarUpgrades.MaxLevel(u);
             bool planned = CarUpgrades.IsPlanned(u), top = !planned && level >= max;
             string key = GameManager.UpgradeKey(u);
             Ui.Set(v.Name, Loc.T(key), UiPalette.Ink);
@@ -86,12 +95,12 @@ namespace Stealth.UI
             }
             Ui.Show(v.Planned, planned);
             Ui.Show(v.Done, top);
-            var recipe = planned || top ? null : gm.UpgradeBook.Recipe(u, level + 1);
+            var recipe = planned || top ? null : UpgradeBench.UpgradeBook.Recipe(u, level + 1);
             Ui.Show(v.Recipe, recipe != null);
             bool have = false;
             if (recipe != null)
             {
-                if (inv != null) inv.RecipeHave(recipe, m_Have); else m_Have.Clear();
+                if (inv != null) inv.Backpack.RecipeHave(recipe, m_Have); else m_Have.Clear();
                 have = m_Have.Count == recipe.Length && !m_Have.Contains(false);
                 for (int k = 0; k < v.Things.Length; k++)
                 {
@@ -121,8 +130,8 @@ namespace Stealth.UI
             CarUpgrade.Engine => Mathf.RoundToInt((1f - CarUpgrades.FuelFactor(level, s)) * 100f) + "%",
             CarUpgrade.Trunk => level.ToString(),
             CarUpgrade.Kennel => CarUpgrades.StashSize(level, s).x + " × " + CarUpgrades.StashSize(level, s).y,
-            CarUpgrade.Radio => level == 0 ? "" : GameManager.Instance != null && GameManager.Instance.Cassette >= 0
-                ? Loc.T(Items.ItemCatalog.CassetteKey(GameManager.Instance.Cassette)) : "—",
+            CarUpgrade.Radio => level == 0 ? "" : InRun && View.Cassette >= 0
+                ? Loc.T(Items.ItemCatalog.CassetteKey(View.Cassette)) : "—",
             _ => "",
         };
     }

@@ -11,18 +11,19 @@ namespace Stealth.Level
     /// </summary>
     public class LiftDoor : MonoBehaviour
     {
-        public static readonly List<LiftDoor> All = new();
+        static readonly List<LiftDoor> s_All = new();
+        public static readonly Registry<LiftDoor> All = new(s_All);
 
-        public Transform PanelA, PanelB;
-        public BoxCollider Blocker;
+        [SerializeField] internal Transform PanelA, PanelB;
+        [SerializeField] internal BoxCollider Blocker;
         [Tooltip("The call button on the landing beside the doors.")]
-        public LiftButton Call;
+        [SerializeField] internal LiftButton Call;
         [Tooltip("Lit while the cab stands at this floor.")]
-        public Renderer HereLamp;
+        [SerializeField] internal Renderer HereLamp;
         [Tooltip("The arrows over the doors: lit while the cab rides up / down.")]
-        public Renderer UpLamp, DownLamp;
+        [SerializeField] internal Renderer UpLamp, DownLamp;
         [Tooltip("The clear opening, metres (the panels part to its sides).")]
-        public float Width = LevelMetrics.ClearWidth(LevelMetrics.LiftDoorWidth);
+        [SerializeField] internal float Width = LevelMetrics.ClearWidth(LevelMetrics.LiftDoorWidth);
 
         public int Floor { get; private set; } = -1;
 
@@ -45,8 +46,8 @@ namespace Stealth.Level
             return Mathf.Abs(local.y) < 1.2f && Mathf.Abs(local.x) < Width / 2f + 0.15f && local.z > -0.7f && local.z < 0.45f;
         }
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         void Update()
         {
@@ -72,6 +73,13 @@ namespace Stealth.Level
             if (HereLamp != null) HereLamp.enabled = (lamps & 1) != 0;
             if (UpLamp != null) UpLamp.enabled = (lamps & 2) != 0;
             if (DownLamp != null) DownLamp.enabled = (lamps & 4) != 0;
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_All.Clear();
         }
     }
 }

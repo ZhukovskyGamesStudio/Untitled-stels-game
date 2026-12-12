@@ -7,9 +7,9 @@ namespace Stealth.Vehicles
     /// <summary>A seat of the car (child of the Car prefab, <see cref="Interactable.Index"/> = the seat): E gets in; E again gets out.</summary>
     public class CarSeat : Interactable
     {
-        public Car Car;
+        [SerializeField] internal Car Car;
         [Tooltip("Which seat: 0 the driver's, 1 the passenger's, 2–3 the bed.")]
-        public int Seat;
+        [SerializeField] internal int Seat;
 
         public override UseKind Kind => UseKind.CarSeat;
         public override float Reach => 2.1f;

@@ -11,21 +11,22 @@ namespace Stealth.Level
     public class StyleParts : MonoBehaviour
     {
         [Tooltip("The style (asset name, e.g. S16_Derelict) that has its own model")]
-        public string Style;
+        [SerializeField] internal string Style;
         [Tooltip("In a house furnished with models of its own (the abandoned facility) the Default parts show: its furniture takes their place")]
-        public bool NotWhereFurnished;
-        public GameObject[] Own = new GameObject[0];
-        public GameObject[] Default = new GameObject[0];
+        [SerializeField] internal bool NotWhereFurnished;
+        [SerializeField] internal GameObject[] Own = new GameObject[0];
+        [SerializeField] internal GameObject[] Default = new GameObject[0];
 
-        public static readonly List<StyleParts> All = new();
+        static readonly List<StyleParts> s_All = new();
+        public static readonly Registry<StyleParts> All = new(s_All);
 
         void OnEnable()
         {
-            All.Add(this);
+            s_All.Add(this);
             Show(VisualStyles.Current != null ? VisualStyles.Current.name : null);
         }
 
-        void OnDisable() => All.Remove(this);
+        void OnDisable() => s_All.Remove(this);
 
         /// <summary>Shows the parts for the style named <paramref name="style"/> (null = the base look).</summary>
         public void Show(string style)
@@ -41,6 +42,13 @@ namespace Stealth.Level
         public static void ShowAll(string style)
         {
             foreach (var p in All) p.Show(style);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_All.Clear();
         }
     }
 }

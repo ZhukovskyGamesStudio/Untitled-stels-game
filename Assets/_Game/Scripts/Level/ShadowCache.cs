@@ -47,7 +47,7 @@ namespace Stealth.Level
         struct Change
         {
             public int Version;
-            public Bounds Where;
+            public Bounds Where { get; init; }
         }
 
         /// <summary>The recent changes made somewhere (oldest first); one made everywhere empties the list.</summary>
@@ -267,6 +267,11 @@ namespace Stealth.Level
             s_Bounds.Clear();
             s_Index.Clear();
             TouchAll();
+            Enabled = default;
+            s_Unsupported = default;
+            Version = default;
+            s_Changes.Clear();
+            s_Forgotten = default;
         }
 
         /// <summary>

@@ -1282,6 +1282,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
   GlobalObjectIdHash: 0
   InScenePlacedSourceGlobalObjectIdHash: 0
+  GhostObject: {fileID: 0}
+  HasGhost: 0
+  HadBridge: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -1295,6 +1298,7 @@ MonoBehaviour:
   AutoObjectParentSync: 1
   SyncOwnerTransformWhenParented: 1
   AllowOwnerToParent: 0
+  NetworkObjectBridge: {fileID: 0}
 --- !u!114 &7791746168254675283
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1368,7 +1372,7 @@ MonoBehaviour:
     FootInKnee: {x: 0.17132953, y: -0.35138237, z: -0.17405891}
     KneeHint: {x: 0.5125152, y: 0.79533553, z: -0.3236814}
     Upper: 0.33505845
-    Lower: 0.42792508
+    Lower: 0.4279251
     Group: 1
   - Hip: {fileID: 5576238230510891549}
     Knee: {fileID: 1115023628022012669}
@@ -1384,7 +1388,7 @@ MonoBehaviour:
     FootInKnee: {x: 0.23682472, y: -0.35044354, z: -0.0682129}
     KneeHint: {x: 0.6449264, y: 0.7570407, z: -0.10468652}
     Upper: 0.33293706
-    Lower: 0.42842692
+    Lower: 0.4284269
     Group: 0
   - Hip: {fileID: 4647106607260409807}
     Knee: {fileID: 3139970705059632866}
@@ -1392,14 +1396,14 @@ MonoBehaviour:
     FootInKnee: {x: 0.24038708, y: -0.34556738, z: 0.07660408}
     KneeHint: {x: 0.63573855, y: 0.76044875, z: 0.13249196}
     Upper: 0.3250703
-    Lower: 0.42786792
+    Lower: 0.4278679
     Group: 1
   - Hip: {fileID: 3115931108823294737}
     Knee: {fileID: 7368189377236499969}
     RestFoot: {x: -0.58852094, y: 0.00052520767, z: 0.21145236}
     FootInKnee: {x: -0.23139435, y: -0.35132065, z: 0.07841}
     KneeHint: {x: -0.64035815, y: 0.75580865, z: 0.1367288}
-    Upper: 0.33497298
+    Upper: 0.33497295
     Lower: 0.42792252
     Group: 0
   - Hip: {fileID: 7708709091293110219}
@@ -1414,7 +1418,7 @@ MonoBehaviour:
     Knee: {fileID: 3576266722462140218}
     RestFoot: {x: -0.3814979, y: 0.000052512612, z: 0.50773084}
     FootInKnee: {x: -0.14511359, y: -0.35070342, z: 0.19876859}
-    KneeHint: {x: -0.27077997, y: 0.7858164, z: 0.5560314}
+    KneeHint: {x: -0.27077994, y: 0.7858163, z: 0.55603135}
     Upper: 0.33334208
     Lower: 0.42843878
     Group: 1
@@ -1452,8 +1456,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Enemies.RobotAnimator
   Model: {fileID: 6850897239840199283}
-  LiftArm: {fileID: 0}
-  LiftTray: {fileID: 0}
+  ArmUpper: {fileID: 0}
+  ArmFore: {fileID: 0}
+  ArmHand: {fileID: 0}
+  ArmFingers: []
+  DragUpper: {fileID: 0}
+  DragFore: {fileID: 0}
+  DragShoulder: {x: 0, y: 0, z: 0}
+  DragElbow: {x: 0, y: 0, z: 0}
+  DragHand: {x: 0, y: 0, z: 0}
 --- !u!114 &3611417214334656427
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1471,6 +1482,8 @@ MonoBehaviour:
   Status:
     Renderers:
     - {fileID: 7957389076977362902}
+    Ears: []
+    Dark: []
     Light: {fileID: 2971289821457534872}
     Emission: 2.5
   Profile: {fileID: 11400000, guid: f4ac0ec5edae5c344aaff3dad0bcabbd, type: 2}
@@ -2468,6 +2481,18 @@ MonoBehaviour:
   m_LightCookieSize: {x: 1, y: 1}
   m_LightCookieOffset: {x: 0, y: 0}
   m_SoftShadowQuality: 0
+  m_SoftShadowAngularDiameter: 0.5
+  m_SoftShadowScale: 1
+  m_SoftShadowPCSSSampleQuality: 1
+  m_SoftShadowBlockerSampleCount: 24
+  m_SoftShadowFilterSampleCount: 16
+  m_SoftShadowMaxPenumbraSize: 0.56
+  m_SoftShadowMaxSamplingDistance: 0.5
+  m_SoftShadowMinFilterSizeTexels: 1.5
+  m_SoftShadowMinFilterMaxAngularDiameter: 10
+  m_SoftShadowBlockerSearchAngularDiameter: 12
+  m_SoftShadowBlockerSamplingClumpExponent: 2
+  m_SoftShadowMinFilterSize: 0.1
   m_RenderingLayersMask:
     serializedVersion: 0
     m_Bits: 1

@@ -3,9 +3,6 @@ using Stealth.Audio;
 
 namespace Stealth.Player
 {
-    /// <summary>The pages of the settings menu: each holds its own choices and its own Default, Apply and Back.</summary>
-    public enum SettingsTab { Audio, Controls, Gameplay, Graphics }
-
     /// <summary>
     /// Every choice of the settings menu at one moment: the game's (<see cref="GameSettings"/>), the voice chat's
     /// (<see cref="VoicePrefs"/>), the language and the keys. The menu keeps the last applied one and compares it with what

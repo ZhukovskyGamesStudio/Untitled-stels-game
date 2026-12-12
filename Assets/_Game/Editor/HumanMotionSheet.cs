@@ -92,7 +92,7 @@ namespace Stealth.EditorTools
                     var rig = go.GetComponent<HumanRig>();
                     if (go.TryGetComponent<HumanWardrobe>(out var wardrobe)) wardrobe.Dress(styles.OutfitFor((int)dept), styles.Wardrobe);
                     rig.ApplyLook(rig.PresetLook);
-                    PlayerLooks.Paint(go.transform, (int)dept, dept);
+                    PlayerPaint.Paint(go.transform, (int)dept, dept);
                     foreach (var skin in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     {
                         skin.updateWhenOffscreen = true;
@@ -137,7 +137,7 @@ namespace Stealth.EditorTools
                     {
                         held = grips.Of(shape);
                         thing = Object.Instantiate(visuals.Models[shape], anchor, false);
-                        PlayerController.HeldLocal(shape, PlayerController.ModelBounds(shape), out var p, out var q, out float s);
+                        PlayerHand.HeldLocal(shape, PlayerHand.ModelBounds(shape), out var p, out var q, out float s);
                         thing.transform.localScale = Vector3.one * s;
                         thing.transform.SetLocalPositionAndRotation(held != null ? held.Thing : p, held != null ? held.ThingTurn : q);
                         rig.Hold = held;
@@ -153,7 +153,7 @@ namespace Stealth.EditorTools
                         {
                             rig.Types = true;
                             rig.TypeOn = thing.transform;
-                            rig.TypeBox = PlayerController.ModelBounds(shape);
+                            rig.TypeBox = PlayerHand.ModelBounds(shape);
                             rig.TypeHand = grips.Typing;
                         }
                     }

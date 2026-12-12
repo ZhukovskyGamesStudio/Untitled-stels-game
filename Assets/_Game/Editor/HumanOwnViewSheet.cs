@@ -80,7 +80,7 @@ namespace Stealth.EditorTools
                 {
                     var go = Object.Instantiate(prefab);
                     var rig = go.GetComponent<HumanRig>();
-                    PlayerLooks.Paint(go.transform, (int)dept, dept);
+                    PlayerPaint.Paint(go.transform, (int)dept, dept);
                     rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                     rig.Animator.Rebind();
                     // as PlayerController.UpdateOwnLook and UpdateRig do: no head, the body under the eyes, its own right
@@ -129,7 +129,7 @@ namespace Stealth.EditorTools
                             if (model != null)
                             {
                                 var thing = Object.Instantiate(model, anchor, false);
-                                PlayerController.HeldLocal(shot.Item, PlayerController.ModelBounds(shot.Item), out var p, out var q, out float s);
+                                PlayerHand.HeldLocal(shot.Item, PlayerHand.ModelBounds(shot.Item), out var p, out var q, out float s);
                                 thing.transform.localScale = Vector3.one * s;
                                 thing.transform.SetLocalPositionAndRotation(p, q);
                             }

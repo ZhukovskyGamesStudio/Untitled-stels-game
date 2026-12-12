@@ -13,6 +13,10 @@ namespace Stealth.Level
     /// </summary>
     public class ReactorCourier : Interactable
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
         [Tooltip("The courier (a person living down here): shown only while it waits.")]
         public Resident Body;
 
@@ -42,14 +46,14 @@ namespace Stealth.Level
         }
 
         /// <summary>Whether the courier waits here now.</summary>
-        bool Waiting => m_Depth >= 0 && GameManager.Instance != null && MetaRules.CourierHere(GameManager.Instance.PartHouse, m_Depth);
+        bool Waiting => m_Depth >= 0 && InRun && MetaRules.CourierHere(View.PartHouse, m_Depth);
 
         public override bool Usable(PlayerController player) => Waiting;
 
         public override string Prompt(PlayerController player, out bool available)
         {
             var inv = player != null ? player.GetComponent<PlayerInventory>() : null;
-            available = Waiting && inv != null && inv.Carries(ItemCatalog.Reactor);
+            available = Waiting && inv != null && inv.Backpack.Carries(ItemCatalog.Reactor);
             return Waiting ? Loc.T(available ? "use.courier" : "use.courier.none") : null;
         }
 

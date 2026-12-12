@@ -20,36 +20,47 @@ namespace Stealth.Enemies
         [Serializable]
         public class Leg
         {
-            public Transform Hip, Knee;
+            [SerializeField] internal Transform Hip, Knee;
             [Tooltip("Where the foot rests, in the robot's space.")]
-            public Vector3 RestFoot;
+            [SerializeField] internal Vector3 RestFoot;
             [Tooltip("The foot point in the knee pivot's space.")]
-            public Vector3 FootInKnee;
+            [SerializeField] internal Vector3 FootInKnee;
             [Tooltip("Which way the knee bends, in the robot's space.")]
-            public Vector3 KneeHint;
-            public float Upper, Lower;
+            [SerializeField] internal Vector3 KneeHint;
+            public float Lower;
+            [SerializeField] internal float Upper;
             [Tooltip("Legs of one group step together, the other group stays planted.")]
             public int Group;
 
-            [NonSerialized] public Quaternion HipRest, KneeRest;
-            [NonSerialized] public Vector3 Planted, From, To;
-            [NonSerialized] public float StepT;
-            [NonSerialized] public bool Stepping, Ready;
+            [NonSerialized] internal Quaternion HipRest, KneeRest;
+            [NonSerialized] public Vector3 From, To;
+            [NonSerialized] internal Vector3 Planted;
+            [NonSerialized] internal float StepT;
+            [NonSerialized] public bool Ready;
+            [NonSerialized] internal bool Stepping;
         }
 
-        public Leg[] Legs = Array.Empty<Leg>();
+        [SerializeField] internal Leg[] Legs = Array.Empty<Leg>();
 
         /// <summary>A foot has landed (the end of its step): the sound director plays the step there.</summary>
-        public static event Action<ProceduralLegs, Vector3> FootDown;
+        public static readonly Signal<ProceduralLegs, Vector3> FootDown = new();
 
         /// <summary>The robot or device these legs carry.</summary>
         public Detector Detector { get; private set; }
+
+        /// <summary>0…1: the feet are drawn in under the body (a crouch before a leap or a blow) — by <see cref="TuckIn"/> of the way to it.</summary>
+        [NonSerialized] internal float Tuck;
+        /// <summary>Fully tucked, a foot stands this share of its way in towards the point under the body.</summary>
+        public const float TuckIn = 0.45f;
 
         AnimationSettings m_S = new();
         Vector3 m_LastPos, m_Velocity;
         static readonly RaycastHit[] s_Hits = new RaycastHit[8];
 
-        void Awake()
+        void Awake() => Setup();
+
+        /// <summary>Remembers the legs at rest (the game's Awake; a still picture's tool calls it itself).</summary>
+        public void Setup()
         {
             var detector = GetComponent<Detector>();
             Detector = detector;
@@ -63,9 +74,11 @@ namespace Stealth.Enemies
             m_LastPos = transform.position;
         }
 
-        void LateUpdate()
+        void LateUpdate() => Step(Time.deltaTime);
+
+        /// <summary>One frame of the legs (the game's LateUpdate; a still picture's tool steps them itself).</summary>
+        public void Step(float dt)
         {
-            float dt = Time.deltaTime;
             if (dt <= 0f) return;
             var move = transform.position - m_LastPos;
             m_LastPos = transform.position;
@@ -102,10 +115,16 @@ namespace Stealth.Enemies
                     {
                         leg.Stepping = false;
                         leg.Planted = leg.To;
-                        FootDown?.Invoke(this, leg.To);
+                        FootDown.Raise(this, leg.To);
                     }
                 }
                 else foot = leg.Planted;
+                if (Tuck > 0f)
+                {
+                    // drawn in along the surface it stands on, towards the point under the body
+                    var under = transform.position + Vector3.Project(foot - transform.position, up);
+                    foot = Vector3.Lerp(foot, under, Tuck * TuckIn);
+                }
                 Solve(leg, foot);
             }
         }
@@ -261,6 +280,12 @@ namespace Stealth.Enemies
             var a = b.center + axis;
             var c = b.center - axis;
             return (a - from).sqrMagnitude > (c - from).sqrMagnitude ? a : c;
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
         }
     }
 }

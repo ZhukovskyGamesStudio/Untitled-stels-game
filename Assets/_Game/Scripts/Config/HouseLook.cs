@@ -15,58 +15,58 @@ namespace Stealth.Configs
     {
         public HouseKind Kind;
         [Tooltip("The shell, the rooms and the decay only in styles with these models (empty: in every style): a look made of scanned surfaces has no place in a drawn style")]
-        public ModelFamily[] ShellIn = new ModelFamily[0];
+        [SerializeField] internal ModelFamily[] ShellIn = new ModelFamily[0];
 
         [Header("Trims and services")]
         [Tooltip("The house has its own trims and services (below); off: the style's")]
-        public bool OwnTrim;
-        public DoorTrim Doors = DoorTrim.Casing;
-        public bool Baseboard = true, Crown;
-        [Tooltip("Height of the wall panels, metres (0 = none)")] public float WainscotHeight;
-        [Tooltip("Height of a chair rail, metres (0 = none)")] public float RailHeight;
-        [Tooltip("Pipes along the walls under the ceiling")] public bool Pipes;
-        public CeilingKind Ceiling;
-        [Tooltip("Glowing slits in the walls every this many metres (0 = none)")] public float StripSpacing;
-        [Tooltip("The staircases (Auto: the style's)")] public StairChoice Stairs;
+        [SerializeField] internal bool OwnTrim;
+        [SerializeField] internal DoorTrim Doors = DoorTrim.Casing;
+        [SerializeField] internal bool Baseboard = true, Crown;
+        [Tooltip("Height of the wall panels, metres (0 = none)")] [SerializeField] internal float WainscotHeight;
+        [Tooltip("Height of a chair rail, metres (0 = none)")] [SerializeField] internal float RailHeight;
+        [Tooltip("Pipes along the walls under the ceiling")] [SerializeField] internal bool Pipes;
+        [SerializeField] internal CeilingKind Ceiling;
+        [Tooltip("Glowing slits in the walls every this many metres (0 = none)")] [SerializeField] internal float StripSpacing;
+        [Tooltip("The staircases (Auto: the style's)")] [SerializeField] internal StairChoice Stairs;
 
         [Header("Finishes (empty = the style's)")]
-        public Material Floor;
-        [Tooltip("Metres covered by one repeat of the texture")] public float FloorTile = 2f;
-        public Material Wall;
-        public float WallTile = 2f;
-        [Tooltip("Under the ceilings")] public Material CeilingFinish;
-        public float CeilingTile = 1.2f;
-        [Tooltip("Skirting, cornices, rails, door casings")] public Material Trim;
-        public Material Panel, Column, Beam, Pipe;
+        [SerializeField] internal Material Floor;
+        [Tooltip("Metres covered by one repeat of the texture")] [SerializeField] internal float FloorTile = 2f;
+        [SerializeField] internal Material Wall;
+        [SerializeField] internal float WallTile = 2f;
+        [Tooltip("Under the ceilings")] [SerializeField] internal Material CeilingFinish;
+        [SerializeField] internal float CeilingTile = 1.2f;
+        [Tooltip("Skirting, cornices, rails, door casings")] [SerializeField] internal Material Trim;
+        [SerializeField] internal Material Panel, Column, Beam, Pipe;
 
         [Header("Rooms of their own")]
         [Tooltip("Rooms not listed below keep what the style gives them; off: they take the finishes above")]
-        public bool KeepStyleRooms = true;
-        public RoomLook[] RoomLooks = new RoomLook[0];
-        public RoomFloor[] RoomFloors = new RoomFloor[0];
+        [SerializeField] internal bool KeepStyleRooms = true;
+        [SerializeField] internal RoomLook[] RoomLooks = new RoomLook[0];
+        [SerializeField] internal RoomFloor[] RoomFloors = new RoomFloor[0];
 
         [Header("Decay (decals scattered over the house from its seed)")]
-        public Material[] FloorDecay = new Material[0];
-        public Material[] WallDecay = new Material[0];
-        [Tooltip("Floor decals per square metre (walls: per metre of wall × 0.6); 0 = none")] public float DecayDensity;
-        public Material[] Posters = new Material[0];
-        [Range(0, 1), Tooltip("Chance of a poster on 4 m of wall")] public float PosterChance;
+        [SerializeField] internal Material[] FloorDecay = new Material[0];
+        [SerializeField] internal Material[] WallDecay = new Material[0];
+        [Tooltip("Floor decals per square metre (walls: per metre of wall × 0.6); 0 = none")] [SerializeField] internal float DecayDensity;
+        [SerializeField] internal Material[] Posters = new Material[0];
+        [Range(0, 1), Tooltip("Chance of a poster on 4 m of wall")] [SerializeField] internal float PosterChance;
 
         [Header("Furniture")]
         [Tooltip("The models and materials the house is furnished with (None: the style's)")]
-        public ModelFamily Furniture = ModelFamily.None;
+        [SerializeField] internal ModelFamily Furniture = ModelFamily.None;
         [Tooltip("…in styles with these models")]
-        public ModelFamily[] FurnitureIn = { ModelFamily.Realistic };
+        [SerializeField] internal ModelFamily[] FurnitureIn = { ModelFamily.Realistic };
         [Tooltip("What its furniture and fittings are made of (Data/Styles/Surfaces; none: the models' own materials)")]
-        public SurfaceSet Surfaces;
+        [SerializeField] internal SurfaceSet Surfaces;
         [Tooltip("…in styles with these models")]
-        public ModelFamily[] SurfacesIn = { ModelFamily.Realistic };
+        [SerializeField] internal ModelFamily[] SurfacesIn = { ModelFamily.Realistic };
         [Tooltip("Materials of the house's furniture and fittings changed one for another (after the models' own materials)")]
-        public MaterialSwap[] Materials = new MaterialSwap[0];
+        [SerializeField] internal MaterialSwap[] Materials = new MaterialSwap[0];
 
         [Header("Light and colour (over the style's)")]
-        public HouseGrade Grade = new();
-        public HouseAir Air = new();
+        [SerializeField] internal HouseGrade Grade = new();
+        [SerializeField] internal HouseAir Air = new();
 
         /// <summary>The shell is dressed in a style with these models.</summary>
         public bool ShellAppliesIn(ModelFamily family) => ShellIn == null || ShellIn.Length == 0 || Array.IndexOf(ShellIn, family) >= 0;
@@ -128,73 +128,6 @@ namespace Stealth.Configs
             own.CopyTo(all, 0);
             kept.CopyTo(all, own.Length);
             return all;
-        }
-    }
-
-    /// <summary>One material for another.</summary>
-    [Serializable]
-    public struct MaterialSwap
-    {
-        [Tooltip("The material the models carry (Art/Materials)")] public Material From;
-        public Material To;
-    }
-
-    /// <summary>How a house's colours differ from the style's: added to its grade (nothing: zero, white).</summary>
-    [Serializable]
-    public class HouseGrade
-    {
-        [Tooltip("Stops brighter or darker")] public float Exposure;
-        public float Contrast;
-        public float Saturation;
-        [Tooltip("Warmer (+) or colder (−)")] public float Temperature;
-        [Tooltip("Towards magenta (+) or green (−)")] public float Tint;
-        [Tooltip("Multiplies the style's filter")] public Color ColorFilter = Color.white;
-        [Tooltip("The shadows' colour, and how much of it (0 = the style's own)")] public Color SplitShadows = Color.grey;
-        [Tooltip("The highlights' colour")] public Color SplitHighlights = Color.grey;
-        [Range(0, 1)] public float Split;
-        public float FilmGrain;
-        public float Vignette;
-
-        /// <summary>The style's grade in this house (pure): <paramref name="share"/> of the difference (0 underground … 1 in the house).</summary>
-        public StyleGrade Over(StyleGrade style, float share)
-        {
-            var g = style.Clone();
-            g.Exposure += Exposure * share;
-            g.Contrast = Mathf.Clamp(g.Contrast + Contrast * share, -100f, 100f);
-            g.Saturation = Mathf.Clamp(g.Saturation + Saturation * share, -100f, 100f);
-            g.Temperature = Mathf.Clamp(g.Temperature + Temperature * share, -100f, 100f);
-            g.Tint = Mathf.Clamp(g.Tint + Tint * share, -100f, 100f);
-            g.ColorFilter *= Color.Lerp(Color.white, ColorFilter, share);
-            g.SplitShadows = Color.Lerp(g.SplitShadows, SplitShadows, Split * share);
-            g.SplitHighlights = Color.Lerp(g.SplitHighlights, SplitHighlights, Split * share);
-            g.FilmGrain = Mathf.Clamp01(g.FilmGrain + FilmGrain * share);
-            g.Vignette = Mathf.Clamp01(g.Vignette + Vignette * share);
-            return g;
-        }
-    }
-
-    /// <summary>How a house's air and light differ from the style's: multiplied onto them (nothing: one, white).</summary>
-    [Serializable]
-    public class HouseAir
-    {
-        [Tooltip("The fill in the shadows: its colour and strength")] public Color AmbientTint = Color.white;
-        public float Ambient = 1f;
-        [Tooltip("The haze indoors: its colour, how much of it (0 = the style's own), how thick")] public Color Fog = Color.black;
-        [Range(0, 1)] public float FogColor;
-        public float FogDensity = 1f;
-        [Tooltip("How bright the lamps look (the picture only)")] public float LightScale = 1f;
-        [Tooltip("How bright the lamps' diffusers look")] public float LampGlow = 1f;
-
-        /// <summary>The style's air in this house (pure).</summary>
-        public StyleWorld Over(StyleWorld style)
-        {
-            var w = style.Clone();
-            w.Ambient = new Color(w.Ambient.r * AmbientTint.r * Ambient, w.Ambient.g * AmbientTint.g * Ambient, w.Ambient.b * AmbientTint.b * Ambient, w.Ambient.a);
-            w.IndoorFog = Color.Lerp(w.IndoorFog, Fog, FogColor);
-            w.IndoorFogDensity *= FogDensity;
-            w.LightScale *= LightScale;
-            w.LampGlow *= LampGlow;
-            return w;
         }
     }
 }

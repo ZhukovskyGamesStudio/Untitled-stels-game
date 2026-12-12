@@ -28,7 +28,7 @@ namespace Stealth.Level
         {
             if (s_Look == null || l == null || room == null) return null;
             if (room.Id == l.VaultRoom) return s_LookKit != null && s_LookKit.VaultFloor != null ? s_LookKit.VaultFloor : s_Look.Floor;
-            int k = s_Look.RoomFloorOf(room.Type, ArchitecturePlanner.LookPick(room, l));
+            int k = s_Look.RoomFloorOf(room.Type, DecorLooks.LookPick(room, l));
             return k >= 0 ? s_Look.RoomFloors[k].Material : s_Look.Floor;
         }
 
@@ -123,16 +123,16 @@ namespace Stealth.Level
                         var (paper, tile) = WallOf(p.Variant, g); // the finish of the room on the arch's side
                         var wall = new WallProjection
                         {
-                            Right = right, Normal = n, Across = ArchitecturePlanner.Across(right), Tile = tile, FloorY = p.Position.y,
+                            Right = right, Normal = n, Across = DecorGeometry.Across(right), Tile = tile, FloorY = p.Position.y,
                         };
                         // in the plane of the finish quads around the opening (6 mm off the wall), or the outline filters draw the step
-                        batcher.Add(chunk, part.look, paper ?? g.Wall, part.mesh, 0, Matrix4x4.Translate(n * ArchitecturePlanner.FinishLift) * at * part.local, null, wall);
+                        batcher.Add(chunk, part.look, paper ?? g.Wall, part.mesh, 0, Matrix4x4.Translate(n * DecorGeometry.FinishLift) * at * part.local, null, wall);
                         continue;
                     }
                     var style = thing ? null : MaterialFor(p.Kind, part.name, g);
                     // no wall finish to continue: the spandrels with their lap stand just proud of the wall (no z-fighting with it)
                     var place = p.Kind == DecorKind.Arch && part.name.StartsWith("Body")
-                        ? Matrix4x4.Translate(p.Rotation * Vector3.forward * ArchitecturePlanner.FinishLift) * at * part.local
+                        ? Matrix4x4.Translate(p.Rotation * Vector3.forward * DecorGeometry.FinishLift) * at * part.local
                         : at * part.local;
                     for (int i = 0; i < (style != null ? 1 : part.materials.Length); i++)
                         batcher.Add(chunk, part.look, style != null ? style : part.materials[i], part.mesh, i, place);
@@ -170,7 +170,7 @@ namespace Stealth.Level
                 var t = r.transform;
                 var n = t.forward; // the face looks out of the wall along the part's +Z
                 // the finish of the room it faces: its wall, and the lower band up to its height
-                var (upper, lower, split) = ArchitecturePlanner.FinishInto(t.position - n * (LevelMetrics.WallThickness / 2f), n * (1f + LevelMetrics.WallThickness), g, ActiveLevel.Layout);
+                var (upper, lower, split) = WallFaceDecor.FinishInto(t.position - n * (LevelMetrics.WallThickness / 2f), n * (1f + LevelMetrics.WallThickness), g, ActiveLevel.Layout);
                 var (mat, tile) = inside ? (kit.VaultWall, kit.VaultWallTile) : upper >= 0 ? WallOf(upper, g) : (null, 1f);
                 var (band, bandTile) = !inside && lower >= 0 ? WallOf(lower, g) : (null, 1f);
                 if (mat == null && band == null) continue;
@@ -179,11 +179,11 @@ namespace Stealth.Level
                     if (mesh == null || m == null) return;
                     var wall = new WallProjection
                     {
-                        Right = Vector3.Cross(Vector3.up, -n), Normal = n, Across = ArchitecturePlanner.Across(Vector3.Cross(Vector3.up, -n)),
+                        Right = Vector3.Cross(Vector3.up, -n), Normal = n, Across = DecorGeometry.Across(Vector3.Cross(Vector3.up, -n)),
                         Tile = size, FloorY = t.position.y,
                     };
                     batcher.Add(MeshBatcher.ChunkOf(t.position), BatchLook.Of(r), m, mesh, 0,
-                        Matrix4x4.Translate(n * ArchitecturePlanner.FinishLift) * t.localToWorldMatrix, null, wall);
+                        Matrix4x4.Translate(n * DecorGeometry.FinishLift) * t.localToWorldMatrix, null, wall);
                 }
                 if (band == null) Put(mf.sharedMesh, mat, tile);
                 else
@@ -328,6 +328,22 @@ namespace Stealth.Level
                 _ => g.Trim,
             };
             return m ?? g.Trim;
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Batches.Clear();
+            s_Meshes.Clear();
+            s_Parts.Clear();
+            s_Look = default;
+            s_LookKit = default;
+            Count = default;
+            s_Run = default;
+            s_Mergeable.Clear();
+            s_Kit = default;
+            s_Block = default;
         }
     }
 }

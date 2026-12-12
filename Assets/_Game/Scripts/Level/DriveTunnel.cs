@@ -13,9 +13,9 @@ namespace Stealth.Level
     public class DriveTunnel : MonoBehaviour
     {
         [Tooltip("The pattern's two segments (whole kit segments).")]
-        public GameObject[] Segments;
+        [SerializeField] internal GameObject[] Segments;
         [Tooltip("A wall lamp (the sewer's).")]
-        public GameObject Lamp;
+        [SerializeField] internal GameObject Lamp;
 
         /// <summary>Metres of tunnel kept ahead of and behind the car (past the haze).</summary>
         public const float Ahead = 66f, Behind = 60f;
@@ -25,9 +25,9 @@ namespace Stealth.Level
         public const float LampIntensity = 2.4f;
 
         /// <summary>The segments it may have: k from <see cref="From"/> to <see cref="To"/>.</summary>
-        public int From = int.MinValue / 2, To = int.MaxValue / 2;
+        [SerializeField] internal int From = int.MinValue / 2, To = int.MaxValue / 2;
         /// <summary>Shown only while the tunnel is empty (the basement's cap at the end of its short back stretch).</summary>
-        [System.NonSerialized] public GameObject HideWhileFollowing;
+        [System.NonSerialized] internal GameObject HideWhileFollowing;
 
         readonly Dictionary<int, GameObject> m_Cells = new();
 

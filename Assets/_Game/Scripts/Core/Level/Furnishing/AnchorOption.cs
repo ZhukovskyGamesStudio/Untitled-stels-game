@@ -1,0 +1,69 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Stealth.Level
+{
+    /// <summary>
+    /// The options of <see cref="RoomFurnishing.Anchor"/> by name: the one contract between the callers of <see cref="Anchor(PlanRoom, int, int, bool, float)"/>
+    /// and its cases. Per room type, a run of options from the biggest to ever smaller ones; a room with several groups
+    /// (a restroom's stalls, basins, urinals; a charging room's docks and generator) has a run for each.
+    /// </summary>
+    internal static class AnchorOption
+    {
+        /// <summary>Any themed room's own piece: the biggest, then smaller ones (<see cref="Count"/> of them).</summary>
+        public const int Biggest = 0, Smaller = 1, Smallest = 2, Count = 3;
+        /// <summary>A restroom: three runs of three — the stalls, the basins under their mirrors, the urinals.</summary>
+        public const int Stalls = 0, Basins = 3, Urinals = 6;
+        /// <summary>The robots' charging room: a pair of docks, one dock, the generator, the remnant the humans left.</summary>
+        public const int DockPair = 0, Dock = 1, Generator = 2, Remnant = 3;
+        /// <summary>The control room: two terminals side by side, one, the video wall.</summary>
+        public const int TwoTerminals = 0, OneTerminal = 1, VideoWall = 2;
+        /// <summary>A lobby: the waiting seats (two rows, one), the mailboxes on the wall.</summary>
+        public const int Seats = 0, Mailboxes = 2;
+        /// <summary>A dental practice's reception (<see cref="DentalFurnishing"/>): the front desk with the staff's chair behind it, the fish tank.</summary>
+        public const int DentalDesk = 3, FishTank = 4;
+        /// <summary>
+        /// A dental surgery (<see cref="AnchorPlacer"/>, DentalSurgery): two chairs either side of a half-glazed partition, one chair (each
+        /// head to the wall, the dentist's stool behind it, the X-ray arm on the wall beside it), the chair lying along a
+        /// wall; the cabinet run with its sink and sterilizer; last, the chair and stool alone (no arm: a short wall between doors).
+        /// </summary>
+        public const int DentalPair = 0, DentalChair = 1, DentalAlong = 2, DentalCounter = 3, DentalBare = 4;
+        /// <summary>
+        /// An eye examination room (<see cref="AnchorPlacer"/>, EyeRoom): the refraction unit back to a wall with a lane before it, the
+        /// unit back to any wall; the acuity chart on a wall of its own; the instrument table, the trial lens cabinet.
+        /// </summary>
+        public const int EyeLane = 0, EyeUnit = 1, EyeChart = 2, EyeTable = 3, TrialLens = 4;
+        /// <summary>An optician's (<see cref="EyeFurnishing"/>): the front desk with the staff's chair behind it, the wall of frames (two units, one).</summary>
+        public const int OpticalDesk = 5, FrameWall = 6;
+        /// <summary>A flat's bathroom: the bath, then the toilet with the basin.</summary>
+        public const int Bath = 0, ToiletBasin = 1;
+        /// <summary>A hospital's staff lounge in the workshop zone: the plain desk a camera terminal needs (TerminalPlan.Place).</summary>
+        public const int StaffDesk = 0;
+        /// <summary>A morgue: the steel counter with its sink (after the fridges' three options).</summary>
+        public const int MorgueCounter = 3;
+        /// <summary>A hospital's lab (<see cref="LabLayout"/>): its own pair of pieces against a wall, then the one (after the three generic options).</summary>
+        public const int LabPair = 3, LabOne = 4;
+        /// <summary>A hospital's lab: its rows of bench modules out from a wall (<see cref="LabRowShapes"/>, biggest first).</summary>
+        public const int LabRows = 5;
+        /// <summary>
+        /// A pharmacy (<see cref="PharmacyLayout"/>): the locked dispensing machine; the back wall — shelving units side by
+        /// side with the dispensing counter before them (three, two, one unit); the stock room's rows of steel shelving
+        /// out from a wall (<see cref="ClinicRooms.StockRowShapes"/>, biggest first).
+        /// </summary>
+        public const int Dispenser = 0, PharmacyBack = 1, StockRows = 4;
+        /// <summary>
+        /// The intensive care (<see cref="IcuLayout"/>), a bed at a time: the single room's bed with its kit; an open bay's bed
+        /// in its curtain with a ventilator, or with a dialysis machine; a glass cubicle; the counter with its sink, the nurse's
+        /// computer on wheels, a linen cupboard.
+        /// </summary>
+        public const int IcuBay = 0, IcuBayVent = 1, IcuBayPlain = 2, IcuCubicle = 3, IcuCounter = 7, IcuDesk = 8, IcuCupboards = 9;
+        /// <summary>
+        /// A records archive (<see cref="ArchiveLayout"/>): ranges of shelving out from a wall (<see cref="ClinicRooms.ArchiveRowShapes"/>,
+        /// biggest first: double-sided chart shelving, or steel box shelving back to back), then the bank of compact mobile
+        /// shelving along a wall (six, five, four, three carriages with one aisle open; nine at most: 10 is <see cref="Signature"/>).
+        /// </summary>
+        public const int ArchiveRows = 0, CompactBank = 6;
+        /// <summary>The first of the signature pieces (<see cref="Signature"/>; after every themed room's own runs).</summary>
+        public const int Signature = 10;
+    }
+}

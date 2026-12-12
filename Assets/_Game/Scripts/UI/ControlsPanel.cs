@@ -16,10 +16,10 @@ namespace Stealth.UI
         /// <summary>Waiting for a key: Esc cancels instead of closing the menu, gameplay keys do nothing.</summary>
         public static bool Rebinding => s_Waiting != null;
 
-        public RectTransform[] Columns;
-        public ControlRowView RowPrefab;
-        public Text GroupPrefab;
-        public Text Hint;
+        [SerializeField] internal RectTransform[] Columns;
+        [SerializeField] internal ControlRowView RowPrefab;
+        [SerializeField] internal Text GroupPrefab;
+        [SerializeField] internal Text Hint;
 
         // the key's paper: plain, highlighter yellow while it waits for a press, the pink copy when two actions share it
         static readonly Color KeyNormal = UiPalette.Paper;
@@ -119,6 +119,13 @@ namespace Stealth.UI
                 : conflict ?? Loc.T("controls.hint");
             if (Hint.text != hint) Hint.text = hint;
             Hint.color = s_Waiting != this && conflict != null ? UiPalette.Stamp : UiPalette.InkSoft;
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Waiting = default;
         }
     }
 }

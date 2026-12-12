@@ -9,11 +9,11 @@ namespace Stealth.Enemies
     [RequireComponent(typeof(LineRenderer))]
     public class RadioRipple : MonoBehaviour
     {
-        public float Duration = 0.6f;
-        public float StartRadius = 0.3f;
-        public float EndRadius = 4f;
-        public float Height = 0.3f;
-        public float Width = 0.06f;
+        [SerializeField] internal float Duration = 0.6f;
+        [SerializeField] internal float StartRadius = 0.3f;
+        [SerializeField] internal float EndRadius = 4f;
+        [SerializeField] internal float Height = 0.3f;
+        [SerializeField] internal float Width = 0.06f;
 
         LineRenderer m_Line;
         float m_T;

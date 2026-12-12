@@ -17,12 +17,12 @@ namespace Stealth.Net
     {
         public static GameNetwork Instance { get; private set; }
 
-        public NetworkManager Manager;
-        public UnityTransport LocalTransport;
-        public SteamNetworkingTransport SteamTransport;
-        public GameObject SessionPrefab;
-        public Camera MenuCamera;
-        public ushort LocalPort = 7777;
+        [SerializeField] internal NetworkManager Manager;
+        [SerializeField] internal UnityTransport LocalTransport;
+        [SerializeField] internal SteamNetworkingTransport SteamTransport;
+        [SerializeField] internal GameObject SessionPrefab;
+        [SerializeField] internal Camera MenuCamera;
+        [SerializeField] internal ushort LocalPort = 7777;
 
         public string Status { get; private set; } = "";
         public bool IsRunning => Manager != null && (Manager.IsServer || Manager.IsClient);
@@ -42,14 +42,14 @@ namespace Stealth.Net
             Instance = this;
             // the session, the player and every networked prefab come from the game's content root (P27: the scene
             // links to none of them), once Boot has it in — before that nothing can start a session (the menu is in it too)
-            Stealth.Game.Boot.Ready += BindContent;
+            Stealth.Game.Boot.WhenReady(BindContent);
             // -port N: another local UDP port (several test windows hosting at once must not share one)
             var args = System.Environment.GetCommandLineArgs();
             int i = System.Array.IndexOf(args, "-port");
             if (i >= 0 && i + 1 < args.Length && ushort.TryParse(args[i + 1], out var port)) LocalPort = port;
             Session.Backend = new NgoSessionBackend(Manager);
             Session.Launcher = this;
-            PlayerController.LocalChanged += OnLocalPlayerChanged;
+            PlayerController.LocalChanged.Listen(OnLocalPlayerChanged);
             Application.runInBackground = true;
             if (QualitySettings.vSyncCount == 0) Application.targetFrameRate = 144;
             Manager.OnClientDisconnectCallback += OnClientDisconnect;
@@ -62,8 +62,8 @@ namespace Stealth.Net
 
         void OnDestroy()
         {
-            Stealth.Game.Boot.Ready -= BindContent;
-            PlayerController.LocalChanged -= OnLocalPlayerChanged;
+            Stealth.Game.Boot.Forget(BindContent);
+            PlayerController.LocalChanged.Unlisten(OnLocalPlayerChanged);
             if (Session.Launcher == (ISessionLauncher)this) Session.Launcher = null;
             if (Instance == this) Session.Backend = null;
         }
@@ -165,8 +165,8 @@ namespace Stealth.Net
             {
                 if (SteamManager.Initialized) return "steam:" + Steamworks.SteamUser.GetSteamID().m_SteamID;
                 const string key = "stealth.player_id";
-                if (!PlayerPrefs.HasKey(key)) PlayerPrefs.SetString(key, System.Guid.NewGuid().ToString("N"));
-                return "local:" + PlayerPrefs.GetString(key) + ":" + LocalPort; // two windows on one computer are two players
+                if (!Prefs.HasKey(key)) Prefs.SetString(key, System.Guid.NewGuid().ToString("N"));
+                return "local:" + Prefs.GetString(key) + ":" + LocalPort; // two windows on one computer are two players
             }
         }
         bool ISessionLauncher.CanInviteFriends => UsingSteam && SteamLobby.Instance != null && SteamLobby.Instance.InLobby;
@@ -185,5 +185,12 @@ namespace Stealth.Net
         void ISessionLauncher.HostLocal() => StartHostLocal();
         void ISessionLauncher.JoinLocal(string address) => StartClientLocal(address);
         void ISessionLauncher.InviteFriends() => SteamLobby.Instance.OpenInviteDialog();
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
+        }
     }
 }

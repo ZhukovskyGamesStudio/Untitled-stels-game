@@ -13,19 +13,20 @@ namespace Stealth.UI
     /// </summary>
     public class StudioSplash : MonoBehaviour
     {
-        public Image Veil;
-        public CanvasGroup Group;
+        [SerializeField] internal Image Veil;
+        [SerializeField] internal CanvasGroup Group;
         [Tooltip("The 1920 x 1080 design frame, scaled to fit the screen.")]
-        public RectTransform Content;
+        [SerializeField] internal RectTransform Content;
         [Tooltip("The name's clip (it is written left to right behind its moving edge).")]
-        public RectTransform Clip;
-        public CanvasGroup WordGroup;
-        public RectTransform Wing;
-        public Blob Body, Pupil, Glint;
-        public AudioSource Sound;
+        [SerializeField] internal RectTransform Clip;
+        [SerializeField] internal CanvasGroup WordGroup;
+        [SerializeField] internal RectTransform Wing;
+        public Blob Body;
+        [SerializeField] internal Blob Pupil, Glint;
+        [SerializeField] internal AudioSource Sound;
 
         /// <summary>While it plays the menu's music waits (AudioDirector).</summary>
-        public static bool Holding { get; private set; }
+        public static bool Holding { get => Game.UiFocus.Splash; private set => Game.UiFocus.Splash = value; }
         static bool s_Shown;
 
         static readonly Color Navy = new Color32(0x2A, 0x32, 0x4B, 0xFF), Orange = new Color32(0xFF, 0x8A, 0x3D, 0xFF);
@@ -220,6 +221,13 @@ namespace Stealth.UI
             float d3 = (p.x - a.x) * (c.y - a.y) - (c.x - a.x) * (p.y - a.y);
             bool neg = d1 < 0f || d2 < 0f || d3 < 0f, pos = d1 > 0f || d2 > 0f || d3 > 0f;
             return !(neg && pos);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Shown = default;
         }
     }
 }

@@ -7,7 +7,7 @@ Saved 2026-11-16. Branch `Gameplay_rooms_test`, nothing committed yet. The desig
 
 ### Robots and the storage room
 - **Worker loot errands**: the worker picks loot up and puts it down with a front-loader lift (arms + level tray,
-  `Tools/Blender/worker_lift.py`, `CargoMotion`, `RobotController.Loot.cs`, `RobotAnimator.HandleCargo`). Loaded workers
+  `Tools/Blender/worker_lift.py`, `CargoMotion`, `Scripts/Enemies/Robot/RobotLootErrands.cs`, `RobotAnimator.HandleCargo`). Loaded workers
   haul loot to the storage room's shelves and pile (`LevelLayout.StorageDrops`); without a storage room they put it down
   at a patrol stop.
 - **Carried loot looks like the real item**: the worker's cargo slot shows the item's own model (`ItemVisuals.Models`),
@@ -208,7 +208,7 @@ pieces per 10 m² in every room type, bare rooms (< 2 pieces) under 5 %. What wa
   table and chairs), linked stair ends only within 1 m, and the barrier took every group within 1.5 m of the lost side
   *through walls* (a lost wing took toilet stalls, beds, lab benches with it). Fixed: 129 → 9–12 groups in 40–72
   houses (`FurnishingTests.TheFinalWalkabilityCheckHasLittleToTakeOut`).
-- **Rooms without the piece that makes them** (`Furnisher.Signatures`, `Signature`: after the room's groups and islands,
+- **Rooms without the piece that makes them** (`RoomSignatures.Signatures`, `Signature`: after the room's groups and islands,
   a compact one against a wall, walkway down to 0.7 m):
 
 | Without its piece (72 houses) | Before | After |

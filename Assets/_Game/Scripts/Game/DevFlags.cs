@@ -1,10 +1,12 @@
 using Stealth.Player;
+using UnityEngine;
 
 namespace Stealth.Game
 {
     /// <summary>
-    /// Every test / debug hook in one place. Set only by <see cref="DevAutomation"/> (command line) and tests;
-    /// in normal play they all keep their defaults.
+    /// Every test / debug hook in one place. Set only by the autopilot (DevAutomation, Stealth.Dev: command line) and tests;
+    /// in normal play they all keep their defaults. The game only reads them (a flag used once is taken: TakeSeed, TakeLevel —
+    /// DevFlagsTests); entering Play puts every one back (the editor does not reload the code).
     /// </summary>
     public static class DevFlags
     {
@@ -86,37 +88,61 @@ namespace Stealth.Game
         /// <summary>The camp's save file (<see cref="MetaSave"/>): null — the host's own (<see cref="MetaSave.DefaultPath"/>), empty — none, the camp lives in memory only (the autopilot's runs: the player's camp untouched).</summary>
         public static string CampFile;
 
-        public static void Reset()
+        /// <summary>The seed the next level is forced to (0: none), consumed: the flag is cleared.</summary>
+        public static int TakeSeed()
         {
-            SkipPicking = false;
-            DefaultSettings = false;
-            CampFile = null;
+            int seed = ForcedSeed;
             ForcedSeed = 0;
+            return seed;
+        }
+
+        /// <summary>The level index the run is forced to start at (0: none), consumed: the flag is cleared.</summary>
+        public static int TakeLevel()
+        {
+            int level = ForcedLevel;
             ForcedLevel = 0;
-            Peaceful = false;
-            FreezeRobots = false;
-            HoldRobots = false;
-            NoRoomProbes = false;
-            NoLampShadows = false;
-            ForceFlashlight = false;
-            ShadowBudget = 0f;
+            return level;
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            AutotestCheats = default;
+            ForcedSeed = default;
+            ForcedStairStyle = -1;
+            OldLighting = default;
+            OldTextures = default;
+            HideStashBoard = default;
+            ForcedLevel = default;
+            StartInHouse = default;
+            Peaceful = default;
+            FreezeRobots = default;
+            HoldRobots = default;
+            Mute = default;
+            Autopilot = default;
+            AutoInteract = default;
+            ForceHandsMode = default;
+            BlindRobots = default;
+            NoRoomProbes = default;
+            NoLampShadows = default;
+            ForceFlashlight = default;
+            ShadowBudget = default;
             ShapeSkip = -1;
-            NoStreaming = false;
-            PointLamps = false;
-            NoShadowProxies = false;
-            SoftShadows = 0;
-            NoShadowCache = false;
-            PinnedPicture = false;
-            PinnedPasses = false;
-            MergeZTest = 0;
-            Mute = false;
-            Autopilot = null;
-            AutoInteract = false;
-            ForceHandsMode = false;
-            SkipGracePeriod = false;
-            BlindRobots = false;
-            FriendLobbiesOverride = null;
-            CarInput = null;
+            NoStreaming = default;
+            PointLamps = default;
+            NoShadowProxies = default;
+            SoftShadows = default;
+            NoShadowCache = default;
+            PinnedPicture = default;
+            PinnedPasses = default;
+            MergeZTest = default;
+            SkipGracePeriod = default;
+            FriendLobbiesOverride = default;
+            CarInput = default;
+            SkipPicking = default;
+            DefaultSettings = default;
+            CampFile = default;
         }
     }
 }

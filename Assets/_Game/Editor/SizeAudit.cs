@@ -32,7 +32,7 @@ namespace Stealth.EditorTools
                 foreach (var v in go.GetComponentsInChildren<PropVariants>(true)) v.Dress(7);
                 SurfaceSheet.Dress(go, config, config.Default, config.LookOf(HouseKind.Office), false);
                 var b = Bounds(go);
-                var foot = Furnisher.FootprintOf(kind);
+                var foot = PropFootprints.FootprintOf(kind);
                 bool opens = go.GetComponentInChildren<Items.Storage>(true) != null;
                 var names = go.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.enabled).Select(r => r.name).Distinct().ToArray();
                 int moving = names.Count(n => n.StartsWith("BodyDoor") || n.StartsWith("BodyDrawer"));

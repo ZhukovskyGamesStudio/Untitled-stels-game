@@ -14,6 +14,9 @@ namespace Stealth.Level
     /// </summary>
     public class LightBudget : MonoBehaviour
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         /// <summary>
         /// Shadows drawn at once, in units of one 1024² map: the two sharp lamps (6 each) and six more at 512² — eight
         /// shadowed room lamps, those of the rooms the camera sees first. Every shadowed lamp renders its six faces every
@@ -52,22 +55,22 @@ namespace Stealth.Level
 
         struct Entry
         {
-            public Light Light;
-            public LightShadows Shadows;
-            public int Mask;
-            public float Cost;
+            public Light Light { get; init; }
+            public LightShadows Shadows { get; init; }
+            public int Mask { get; init; }
+            public float Cost { get; init; }
             /// <summary>Its shadow faces (<see cref="FacesOf"/>).</summary>
-            public int Faces;
-            public UniversalAdditionalLightData Data;
+            public int Faces { get; init; }
+            public UniversalAdditionalLightData Data { get; init; }
             /// <summary>A room lamp on medium maps of its own: it may be given sharp ones while it is among the nearest.</summary>
-            public bool Sharpable;
+            public bool Sharpable { get; init; }
             /// <summary>The plan room the light was last found in, and where it stood then (a lamp does not move: found once).</summary>
             public int Room;
             public Vector3 RoomAt;
             /// <summary>Whether the last pass gave it shadows, and sharp maps (<see cref="Sticky"/>).</summary>
-            public bool WasOn, WasSharp;
+            internal bool WasOn, WasSharp;
             /// <summary>When its room came into view (−1: not in view now) and was last in view (<see cref="CanLead"/>).</summary>
-            public float SeenFrom, SeenLast;
+            internal float SeenFrom, SeenLast;
         }
 
         readonly List<Entry> m_Lights = new();
@@ -445,7 +448,7 @@ namespace Stealth.Level
             UnityEngine.Profiling.Profiler.BeginSample("LB.Scan");
             if (Time.time >= m_NextScan) Scan();
             UnityEngine.Profiling.Profiler.EndSample();
-            var cam = PlayerController.Local != null && PlayerController.Local.Camera != null ? PlayerController.Local.Camera : Camera.main;
+            var cam = SceneQuery.ViewCamera();
             if (cam == null) return;
             var eye = cam.transform.position;
             UnityEngine.Profiling.Profiler.BeginSample("LB.RoomCulling");
@@ -512,7 +515,7 @@ namespace Stealth.Level
             var budgetLevel = GameSettings.LightBudget;
             bool unlimited = LightSettingsRules.SwitchesApply(budgetLevel);
             float reach = LightSettingsRules.Reach(GameSettings.LightReach);
-            var ownFlash = PlayerController.Local != null ? PlayerController.Local.Flashlight : null;
+            var ownFlash = LocalPlayer != null ? LocalPlayer.Flashlight : null;
             s_Allowed.Clear();
             for (int k = 0; k < m_Order.Count; k++)
             {
@@ -606,7 +609,7 @@ namespace Stealth.Level
         public string DescribeQueue(int n)
         {
             var sb = new System.Text.StringBuilder();
-            var cam = PlayerController.Local != null && PlayerController.Local.Camera != null ? PlayerController.Local.Camera : Camera.main;
+            var cam = SceneQuery.ViewCamera();
             var eye = cam != null ? cam.transform.position : Vector3.zero;
             var plan = ActiveLevel.Layout?.Plan;
             int eyeRoom = plan != null ? plan.RoomAt(new Vector3(eye.x, LevelLayout.FloorY(LevelLayout.FloorOf(eye.y)) + 0.3f, eye.z))?.Id ?? -1 : -1;
@@ -635,7 +638,7 @@ namespace Stealth.Level
             for (int i = m_Lights.Count - 1; i >= 0; i--)
                 if (m_Lights[i].Light == null) m_Lights.RemoveAt(i);
                 else known.Add(m_Lights[i].Light);
-            foreach (var l in FindObjectsByType<Light>())
+            foreach (var l in SceneQuery.AllLights())
             {
                 if (l.type == LightType.Directional || l.shadows == LightShadows.None || known.Contains(l)) continue;
                 l.TryGetComponent<UniversalAdditionalLightData>(out var data);
@@ -646,6 +649,24 @@ namespace Stealth.Level
                                  && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
                 m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
             }
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Costs.Clear();
+            s_Faces.Clear();
+            s_Sharpable.Clear();
+            s_Places.Clear();
+            s_Rooms.Clear();
+            s_Lead.Clear();
+            s_InView.Clear();
+            s_Allowed.Clear();
+            s_Ssao = default;
+            s_SsaoLooked = default;
+            s_Taken.Clear();
+            s_Led.Clear();
         }
     }
 }

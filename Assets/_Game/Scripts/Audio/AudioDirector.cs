@@ -17,15 +17,23 @@ namespace Stealth.Audio
     /// </summary>
     public class AudioDirector : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static MetaProgress Camp => Run.Camp;
+        static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         public static AudioDirector Instance { get; private set; }
 
-        public SoundBank Bank;
-        public AudioSource MusicA, MusicB;
-        public AudioSource AmbienceInside, AmbienceOutside;
-        public AudioSource AlarmSource;
-        public AudioSource Flat;
+        [SerializeField] internal SoundBank Bank;
+        [SerializeField] internal AudioSource MusicA, MusicB;
+        [SerializeField] internal AudioSource AmbienceInside, AmbienceOutside;
+        [SerializeField] internal AudioSource AlarmSource;
+        [SerializeField] internal AudioSource Flat;
         [Tooltip("Pooled 3D voices for one-shots in the world.")]
-        public AudioSource[] Voices;
+        [SerializeField] internal AudioSource[] Voices;
 
         /// <summary>One-shots played so far (autopilot checks).</summary>
         public int Played { get; private set; }
@@ -88,14 +96,14 @@ namespace Stealth.Audio
             Loop(AmbienceInside, Bank.OfficeHum);
             Loop(AmbienceOutside, Bank.GasWind);
             Loop(AlarmSource, Bank.Alarm);
-            GameManager.BannerShown += OnBanner;
-            ProceduralLegs.FootDown += OnFootDown;
+            GameManager.BannerShown.Listen(OnBanner);
+            ProceduralLegs.FootDown.Listen(OnFootDown);
         }
 
         void OnDestroy()
         {
-            GameManager.BannerShown -= OnBanner;
-            ProceduralLegs.FootDown -= OnFootDown;
+            GameManager.BannerShown.Unlisten(OnBanner);
+            ProceduralLegs.FootDown.Unlisten(OnFootDown);
             if (Instance == this) Instance = null;
         }
 
@@ -154,16 +162,16 @@ namespace Stealth.Audio
         void Update()
         {
             AudioListener.volume = DevFlags.Mute ? 0f : GameSettings.MasterVolume;
-            var me = PlayerController.Local;
-            var gm = GameManager.Instance;
-            bool inGame = me != null && gm != null && ActiveLevel.Layout != null;
-            m_InHouse = inGame && gm.Phase == RunPhase.Playing;
+            var me = LocalPlayer;
+            var gm = View;
+            bool inGame = me != null && InRun && ActiveLevel.Layout != null;
+            m_InHouse = inGame && View.Phase == RunPhase.Playing;
             m_Listener = ListenerPosition(me);
 
-            UpdateMusic(me, gm, me != null && gm != null); // the sewer is part of the game too (not the menu track)
+            UpdateMusic(me, gm, me != null && InRun); // the sewer is part of the game too (not the menu track)
             UpdateAmbience(me, gm, inGame);
             // people are heard wherever they are: in the sewer too, where no house stands yet (or any more)
-            if (me != null && gm != null) UpdatePlayers(me);
+            if (me != null && InRun) UpdatePlayers(me);
             else m_Players.Clear();
             UpdateCamp(me != null ? gm : null);
             if (!inGame)
@@ -178,7 +186,7 @@ namespace Stealth.Audio
             UpdateBackpack(me);
         }
 
-        void UpdateMusic(PlayerController me, GameManager gm, bool inGame)
+        void UpdateMusic(PlayerController me, IRunView gm, bool inGame)
         {
             if (inGame && (gm.AlarmActive || InDanger(me))) m_LastDanger = Time.time;
             var track = AudioRules.ChooseMusic(inGame, Time.time - m_LastDanger, m_Mix.ChaseHold,
@@ -193,7 +201,7 @@ namespace Stealth.Audio
             }
             // Only the change of track fades; the volume from the settings applies immediately.
             float target = m_Mix.Music * GameSettings.MusicVolume * (track == MusicTrack.Explore ? m_Mix.ExploreMusic : 1f);
-            if (UI.StudioSplash.Holding) target = 0f; // the studio's splash has its own sound
+            if (Game.UiFocus.Splash) target = 0f; // the studio's splash has its own sound
             float step = Time.unscaledDeltaTime / Mathf.Max(0.05f, m_Mix.Crossfade);
             m_WeightA = Mathf.MoveTowards(m_WeightA, m_Music == MusicA ? 1f : 0f, step);
             m_WeightB = Mathf.MoveTowards(m_WeightB, m_Music == MusicB ? 1f : 0f, step);
@@ -204,13 +212,13 @@ namespace Stealth.Audio
         }
 
         /// <summary>Where this peer's ears are now (voice chat measures walls and distance from here).</summary>
-        public static Vector3 Ears => Instance != null ? Instance.m_Listener : ListenerPosition(PlayerController.Local);
+        public static Vector3 Ears => Instance != null ? Instance.m_Listener : ListenerPosition(LocalPlayer);
 
         /// <summary>Where the ears are: the local player's head (or the teammate they watch), else the menu camera.</summary>
         static Vector3 ListenerPosition(PlayerController me)
         {
             if (me != null && me.Listener != null && me.Listener.isActiveAndEnabled) return me.Listener.transform.position;
-            var cam = Camera.main;
+            var cam = SceneQuery.ViewCamera();
             return cam != null ? cam.transform.position : Vector3.zero;
         }
 
@@ -221,7 +229,7 @@ namespace Stealth.Audio
             return false;
         }
 
-        void UpdateAmbience(PlayerController me, GameManager gm, bool inGame)
+        void UpdateAmbience(PlayerController me, IRunView gm, bool inGame)
         {
             bool house = inGame && gm.Phase == RunPhase.Playing;
             bool inside = house && ActiveLevel.Layout.IsInside(me.transform.position);
@@ -234,7 +242,7 @@ namespace Stealth.Audio
             AlarmSource.volume = m_Siren * m_Mix.Alarm;
         }
 
-        void UpdateRun(GameManager gm)
+        void UpdateRun(IRunView gm)
         {
             // (fuel taken: CarShredder's 3D gulp at its mouth, piece by piece — no till rung in every ear across the house,
             // play of P46, 2026-12-05)
@@ -246,10 +254,10 @@ namespace Stealth.Audio
         }
 
         /// <summary>The camp's chime when the team comes into the camp with something new on its board (<see cref="AudioRules.CampChime"/>).</summary>
-        void UpdateCamp(GameManager gm)
+        void UpdateCamp(IRunView gm)
         {
             bool inCamp = gm != null && gm.InCamp;
-            int fresh = inCamp ? MetaRules.NewCount(gm.Camp, GameManager.CampRules) : 0;
+            int fresh = inCamp ? MetaRules.NewCount(Camp, GameManager.CampRules) : 0;
             if (AudioRules.CampChime(m_WasInCamp, inCamp, m_LastCampNew, fresh)) Sfx.Ui(Bank.CampLevel, 0.9f);
             m_WasInCamp = inCamp;
             m_LastCampNew = fresh;
@@ -355,7 +363,7 @@ namespace Stealth.Audio
                 bool sight = dist <= PeopleSounds.HostageReach && Stealth.Enemies.Perception.ReachClear(eye, head, cage.transform);
                 if (!PeopleSounds.HostageSpeaks(dist, sight, Time.time, m_NextHostage)) continue;
                 var rng = Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio);
-                bool keyHeld = GameManager.Instance != null && GameManager.Instance.ObjectiveStage.KeyHeld;
+                bool keyHeld = InRun && View.ObjectiveStage.KeyHeld;
                 int line = Mathf.Clamp(PeopleSounds.HostageLine(m_HostageSaid, m_HostageLast, keyHeld, rng.Next(1000)), 0, Bank.HostageVoice.Length - 1);
                 var clip = Bank.HostageVoice[line];
                 if (clip == null) continue;
@@ -391,7 +399,7 @@ namespace Stealth.Audio
                 if (cue != AlertCue.None) w.Level = level;
                 if (robot != null && cue == AlertCue.Alert) cue = AlertCue.None; // robots say it instead
                 if (robot != null) UpdateVoice(robot, w);
-                if (d is SecurityCamera) UpdateCameraBeep(d, w);
+                if (d is SecurityCamera or MotionSensor) UpdateCameraBeep(d, w, d is MotionSensor ? AudioRules.MotionBeepPitch : 1f);
                 if (cue != AlertCue.None && Time.time >= w.Cooldown)
                 {
                     Sfx.At(cue == AlertCue.Alert ? Bank.Alert : cue == AlertCue.Suspicious ? Bank.Suspicious : Bank.Lost, d.Position, AudioRules.StingerVolume);
@@ -436,15 +444,15 @@ namespace Stealth.Audio
             Sfx.At(clip, at, AudioRules.StepVolume(step), Sfx.Group.Robots, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(pitchLow, pitchHigh));
         }
 
-        /// <summary>A camera that is noticing someone beeps faster and faster until it raises the alarm.</summary>
-        void UpdateCameraBeep(Detector camera, Watched w)
+        /// <summary>A camera or a motion sensor that is noticing someone beeps faster and faster until it raises the alarm (the sensor lower).</summary>
+        void UpdateCameraBeep(Detector camera, Watched w, float pitch)
         {
             float a = camera.IsHacked ? 0f : camera.Awareness;
             float interval = AudioRules.CameraBeepInterval(a);
             if (float.IsInfinity(interval)) { w.NextBeep = 0f; return; }
             if (Time.time < w.NextBeep) return;
             if (w.NextBeep > 0f || a > 0.05f)
-                Sfx.At(Bank.CameraBeep, camera.Position, AudioRules.CameraBeepVolume, Sfx.Group.Robots, AudioRules.CameraBeepPitch(a));
+                Sfx.At(Bank.CameraBeep, camera.Position, AudioRules.CameraBeepVolume, Sfx.Group.Robots, pitch * AudioRules.CameraBeepPitch(a));
             w.NextBeep = Time.time + interval;
         }
 
@@ -486,12 +494,19 @@ namespace Stealth.Audio
             m_WasCursor = cursor;
         }
 
-        void Prune<TKey, TValue>(Dictionary<TKey, TValue> map, ICollection<TKey> alive) where TKey : Object
+        void Prune<TKey, TValue>(Dictionary<TKey, TValue> map, Registry<TKey> alive) where TKey : Object
         {
             if (map.Count == alive.Count) return;
             m_Gone.Clear();
             foreach (var k in map.Keys) if (k == null || !alive.Contains(k)) m_Gone.Add(k);
             foreach (var k in m_Gone) map.Remove((TKey)k);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = default;
         }
     }
 }

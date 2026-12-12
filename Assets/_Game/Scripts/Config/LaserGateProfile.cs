@@ -7,16 +7,16 @@ namespace Stealth.Enemies
     public class LaserGateProfile : ScriptableObject
     {
         [Header("Blinking pattern")]
-        public float OnTime = 2.4f;
-        public float OffTime = 1.6f;
+        [SerializeField] internal float OnTime = 2.4f;
+        [SerializeField] internal float OffTime = 1.6f;
 
         [Header("Moving pattern")]
         [Tooltip("Seconds for one full up-and-down cycle.")]
-        public float MovePeriod = LaserGate.DefaultMovePeriod;
+        [SerializeField] internal float MovePeriod = LaserGate.DefaultMovePeriod;
 
         [Header("Touching a beam")]
-        public float AlarmRadius = 30f;
+        [SerializeField] internal float AlarmRadius = 30f;
         [Tooltip("The same player can be hit again only after this many seconds.")]
-        public float HitCooldown = 1.5f;
+        [SerializeField] internal float HitCooldown = 1.5f;
     }
 }

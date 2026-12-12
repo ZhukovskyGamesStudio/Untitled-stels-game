@@ -11,7 +11,7 @@ namespace Stealth.Enemies
     public class MimicBait : Interactable
     {
         [Tooltip("The mimic this bait is on.")]
-        public RobotController Robot;
+        [SerializeField] internal RobotController Robot;
 
         public override UseKind Kind => UseKind.Mimic;
         public override float Reach => 1.8f;

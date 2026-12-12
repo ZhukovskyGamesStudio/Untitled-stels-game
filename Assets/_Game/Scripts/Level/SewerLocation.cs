@@ -18,6 +18,10 @@ namespace Stealth.Level
     /// </summary>
     public class SewerLocation : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static bool InRun => Run.Active;
+        static MetaProgress RunCamp => Run.Camp;
+
         public static SewerLocation Active { get; private set; }
 
         [Serializable]
@@ -26,25 +30,25 @@ namespace Stealth.Level
             [Tooltip("The mouth of the tunnel: +X leads into it.")]
             public Transform Mouth;
             [Tooltip("Bars that close the tunnel when it leads nowhere.")]
-            public GameObject Grate;
+            [SerializeField] internal GameObject Grate;
             [Tooltip("The panel over the mouth: where it leads.")]
-            public Stealth.UI.RouteSignView Sign;
+            public MonoBehaviour Sign;
             [Tooltip("The sign's stand: a road sign's board on two posts down to the floor (shown with the sign).")]
-            public GameObject Stand;
+            [SerializeField] internal GameObject Stand;
             [Tooltip("Lamps inside and the zone on the floor: shown only when the tunnel is open.")]
             public GameObject Lamp;
             [Tooltip("Bricks in the mouth when it leads nowhere (the bars stay behind them as the stop).")]
-            public GameObject Plug;
+            [SerializeField] internal GameObject Plug;
         }
 
         [Header("Kit (Tools/Blender/sewer.py)")]
         [Tooltip("Straight 6 m segments, one per variant.")]
-        public GameObject[] Segments;
-        public GameObject Cap, Lamp, Barrel, Crate, Ladder, Manhole, Flooding;
+        [SerializeField] internal GameObject[] Segments;
+        [SerializeField] internal GameObject Cap, Lamp, Barrel, Crate, Ladder, Manhole, Flooding;
         [Tooltip("The segment with the alcove beside the car: a ladder up a shaft to the lid of the house's floor (shut from below here).")]
-        public GameObject Alcove;
+        [SerializeField] internal GameObject Alcove;
         [Tooltip("The way to the house's exit hatch (SewerPlan.Passage): a segment with a doorway in its left wall, 1 m of the passage, its turn, the shaft's foot (its ladder: ShaftLadder).")]
-        public GameObject DoorSegment, PassageStraight, PassageCorner, PassageEnd;
+        [SerializeField] internal GameObject DoorSegment, PassageStraight, PassageCorner, PassageEnd;
         [Serializable]
         public class HallKit
         {
@@ -57,24 +61,24 @@ namespace Stealth.Level
             [Tooltip("The wall the sewer's tunnel comes in through, with its walkways and road running through it.")]
             public GameObject Entry;
             [Tooltip("A column at a corner of the cells (half in the wall on the hall's boundary).")]
-            public GameObject Column;
+            [SerializeField] internal GameObject Column;
             [Tooltip("A stone arch between two cells, column to column (spans its local Z).")]
             public GameObject Arch;
         }
 
         [Header("The hall (SewerHall; Tools/Blender/sewer.py kit_hall)")]
         [Tooltip("A cell's floor: the grate road over the water, its beams and the bed.")]
-        public GameObject HallFloor;
+        [SerializeField] internal GameObject HallFloor;
         [Tooltip("The hall's pieces of each height (SewerHall.Springing): low, high.")]
-        public HallKit[] HallKits = Array.Empty<HallKit>();
+        [SerializeField] internal HallKit[] HallKits = Array.Empty<HallKit>();
         [Tooltip("Bricks that fill a mouth of the hall leading nowhere this time.")]
-        public GameObject Plug;
+        [SerializeField] internal GameObject Plug;
         [Tooltip("An invisible wall across the tunnel behind the car: the way back (where the car came from) is seen, not walked.")]
-        public GameObject BackWall;
+        [SerializeField] internal GameObject BackWall;
         [Tooltip("Where a branch opens into the kit's wide tunnel again: the drive on to the next house (DrivePath.ReducerX).")]
-        public GameObject Reducer;
+        [SerializeField] internal GameObject Reducer;
         [Tooltip("The endless tunnel of the drive (DriveTunnel), here after the reducer, in the basement its approach.")]
-        public DriveTunnel Tunnel;
+        [SerializeField] internal DriveTunnel Tunnel;
 
         /// <summary>The sewer stands this deep under the house: the next house goes up during the drive while the sewer is still there.</summary>
         public static readonly Vector3 Origin = new(0f, -60f, 0f);
@@ -82,18 +86,19 @@ namespace Stealth.Level
         /// <summary>How many segments of the way back are seen behind the car (past the invisible wall), then the cap.</summary>
         public const int BackSegments = 7;
         [Tooltip("The gate across the tunnel: frame, shutter, lever (SewerGate).")]
-        public SewerGate GatePrefab;
+        [SerializeField] internal SewerGate GatePrefab;
         [Tooltip("A tunnel leading on with its bars, the lights and the zone inside, the stop wall (SewerBranch).")]
-        public SewerBranch BranchPrefab;
-        public Stealth.UI.RouteSignView SignPrefab;
+        [SerializeField] internal SewerBranch BranchPrefab;
+        [Tooltip("The route sign over a tunnel's mouth (UI.RouteSignView: it shows itself; here it is only put and switched).")]
+        [SerializeField] internal MonoBehaviour SignPrefab;
         [Tooltip("The route sign's hanger (Tools/Blender/road_sign.py): origin on the floor under the board, its face to −Z like the panel's, two rods up to the tunnel's vault.")]
-        public GameObject SignStandPrefab;
+        [SerializeField] internal GameObject SignStandPrefab;
         [Tooltip("A building's place in the camp of survivors (the run's first sewer): CampStand.")]
-        public CampStand CampStandPrefab;
+        [SerializeField] internal CampStand CampStandPrefab;
         [Tooltip("A stall of the camp's barracks in a sewer under a house (M10): SewerStallView.")]
-        public SewerStallView StallPrefab;
+        [SerializeField] internal SewerStallView StallPrefab;
         [Tooltip("The camp's courier who takes a reactor part in a sewer under a house (M11): ReactorCourier.")]
-        public ReactorCourier CourierPrefab;
+        [SerializeField] internal ReactorCourier CourierPrefab;
 
         [Serializable]
         public class CampKit
@@ -102,8 +107,8 @@ namespace Stealth.Level
             public CampBuildingView[] Buildings = Array.Empty<CampBuildingView>();
             [Tooltip("The camp's other pieces, in CampPieceKind's order (small tent, big tent, canopy, fire barrel, garland, table, deck, garden, crates, barrels, cordon, campfire, chair, rack).")]
             public GameObject[] Pieces = Array.Empty<GameObject>();
-            [Tooltip("The progress board (CampPlan.Board).")]
-            public Stealth.UI.CampBoardView Board;
+            [Tooltip("The progress board (CampPlan.Board; UI.CampBoardView fills itself).")]
+            public MonoBehaviour Board;
             [Tooltip("A person living down here: its body's collider (players do not walk through it) and its head's turn (Resident); the person (People.Make) goes under it.")]
             public Resident Person;
             [Tooltip("The camp's chief by the HR tent (CampChief): gives the team the camp's nearest goal.")]
@@ -113,7 +118,7 @@ namespace Stealth.Level
         }
 
         [Header("The camp of survivors (the run's first sewer: CampPlan)")]
-        public CampKit Camp = new();
+        [SerializeField] internal CampKit Camp = new();
         /// <summary>
         /// Where a tunnel's panel hangs, in its mouth's frame (+X into the tunnel): a little inside the tunnel, over the
         /// middle of the road, its face to the hall — high enough that the car's roof, roll bar and spot lamps pass under its
@@ -124,12 +129,12 @@ namespace Stealth.Level
         public const float BranchHalf = 2.3f, BranchWall = 2.6f, BranchRise = 1.2f;
 
         // built at run time by Build (not in the prefab)
-        [NonSerialized] public Transform Water;
-        [NonSerialized] public Branch[] Branches = Array.Empty<Branch>();
-        [NonSerialized] public SewerGate Gate;
+        public Transform Water { get; private set; }
+        public Branch[] Branches { get; private set; } = Array.Empty<Branch>();
+        public SewerGate Gate { get; private set; }
         /// <summary>Where the team stands when it comes down, and where the car waits (world).</summary>
-        public Pose[] Spawns = Array.Empty<Pose>();
-        public Pose CarSpot;
+        [SerializeField] internal Pose[] Spawns = Array.Empty<Pose>();
+        [SerializeField] internal Pose CarSpot;
 
         /// <summary>The car inside a tunnel this far past its mouth (and up to this deep) chooses it.</summary>
         public const float VoteFrom = 3.0f, VoteTo = 90f, VoteHalfWidth = 2.2f;
@@ -270,7 +275,6 @@ namespace Stealth.Level
                 Gate.name = "Gate";
                 Gate.transform.localPosition = new Vector3(plan.GateX, 0f, 0f);
                 foreach (var use in Gate.GetComponentsInChildren<Interactable>()) use.Configure(0);
-                PlaceLever(Gate);
             }
 
             // where the team stands when it comes down: at the exit's ladder (after a house), at the campfire (the camp: by
@@ -344,7 +348,7 @@ namespace Stealth.Level
                 b.transform.localRotation = mouth.rotation;
                 foreach (var light in b.GetComponentsInChildren<Light>(true))
                     if (b.MouthLights == null || System.Array.IndexOf(b.MouthLights, light) < 0) light.intensity *= 0.45f; // the way on lies in the dark, its mouth is marked
-                Stealth.UI.RouteSignView sign = null;
+                MonoBehaviour sign = null;
                 GameObject stand = null;
                 if (SignPrefab != null)
                 {
@@ -476,8 +480,8 @@ namespace Stealth.Level
         /// <summary>A person of the camp put in the sewer, and its place and when it is there.</summary>
         sealed class CampPerson
         {
-            public Resident Body;
-            public CampResident At;
+            public Resident Body { get; init; }
+            public CampResident At { get; init; }
         }
 
         /// <summary>
@@ -559,8 +563,7 @@ namespace Stealth.Level
         void UpdateCamp()
         {
             if (m_CampBuildings.Count == 0 && m_CampPieces.Count == 0 && m_CampPeople.Count == 0) return;
-            var gm = GameManager.Instance;
-            var camp = gm != null ? gm.Camp : null;
+            var camp = InRun ? RunCamp : null;
             var rules = GameManager.CampRules;
             int key = MetaRules.CampStage(camp, rules);
             for (int i = 0; i < MetaProgress.BuildingCount; i++) key = key * 16 + Mathf.Min(MetaRules.Level((CampBuilding)i, camp, rules), 15);
@@ -571,61 +574,6 @@ namespace Stealth.Level
             foreach (var (go, piece) in m_CampPieces) go.SetActive(piece.Shown(stage, b => MetaRules.Level(b, camp, rules)));
             foreach (var p in m_CampPeople)
                 if (p.Body != null) p.Body.gameObject.SetActive(p.At.Shown(stage, b => MetaRules.Level(b, camp, rules)));
-        }
-
-        /// <summary>The lever's height on the wall and the stretch past the gate (exit side, +X) it may hang along.</summary>
-        static readonly float[] LeverAlong = { 1.2f, 1.6f, 2.0f, 2.4f, 2.8f, 3.2f, 0.9f };
-        const float LeverHeight = 1.25f;
-
-        /// <summary>
-        /// Hangs the gate's lever on the real face of the tunnel's wall on the exit's side: the segments differ (ribs at
-        /// their joints, niches, pipes), so a fixed spot sank into the brick in some of them and E never reached it. A ray
-        /// from the tunnel's axis finds the wall at a few heights; the first stretch where it is flat takes the lever, its
-        /// back (the model's origin) on the brick.
-        /// </summary>
-        /// <summary>How far from the gate's axis the wall the lever hangs on may be, metres.</summary>
-        const float LeverMinWall = 3.0f, LeverMaxWall = 6.5f;
-
-        void PlaceLever(SewerGate gate)
-        {
-            var lever = gate.GetComponentInChildren<GateLever>();
-            if (lever == null) return;
-            Physics.SyncTransforms();
-            var g = gate.transform;
-            float side = Mathf.Sign(g.InverseTransformPoint(lever.transform.position).z);
-            if (side == 0f) side = 1f;
-            float Wall(float x, float y)
-            {
-                var from = g.TransformPoint(new Vector3(x, y, 0f));
-                var dir = g.forward * side;
-                var hits = Physics.RaycastAll(from, dir, 8f, ~0, QueryTriggerInteraction.Ignore);
-                float best = float.MaxValue;
-                foreach (var h in hits)
-                {
-                    // the tunnel's own drawn wall only: invisible stops (the car's bounds, a tunnel's bars) are flat too
-                    if (h.collider.transform.IsChildOf(g) || h.collider is not MeshCollider || !h.collider.TryGetComponent<MeshRenderer>(out var r) || !r.enabled) continue;
-                    if (h.distance < best) best = h.distance;
-                }
-                // a wall is beyond the walkway (z ±3.1 from the tunnel's axis): anything nearer stands in the tunnel
-                return best >= LeverMinWall && best < LeverMaxWall ? best : -1f;
-            }
-            foreach (float x in LeverAlong)
-            {
-                float a = Wall(x, LeverHeight - 0.25f), b = Wall(x, LeverHeight), c = Wall(x, LeverHeight + 0.25f);
-                float l = Wall(x - 0.2f, LeverHeight), r = Wall(x + 0.2f, LeverHeight);
-                if (a < 0f || b < 0f || c < 0f || l < 0f || r < 0f) continue;
-                float flat = Mathf.Max(Mathf.Abs(a - b), Mathf.Abs(c - b), Mathf.Abs(l - b), Mathf.Abs(r - b));
-                if (flat > 0.03f) continue; // a rib, a niche, a pipe: further along
-                lever.transform.localPosition = new Vector3(x, LeverHeight, side * (b - 0.005f));
-                if (gate.LeverLight != null)
-                {
-                    // 0.6 m out of the wall and 0.9 m up, looking down at the handle
-                    var at = g.TransformPoint(new Vector3(x, LeverHeight + 0.9f, side * (b - 0.6f)));
-                    gate.LeverLight.transform.SetPositionAndRotation(at, Quaternion.LookRotation(lever.transform.position - at));
-                }
-                return;
-            }
-            Debug.LogWarning("[Sewer] no flat wall for the gate's lever: left where the prefab has it");
         }
 
         // ------------------------------------------------------------------ queries
@@ -682,6 +630,13 @@ namespace Stealth.Level
             float t = Mathf.Clamp01((Time.time - m_FloodStart) / 6f);
             var p = Water.localPosition;
             Water.localPosition = new Vector3(p.x, m_WaterBase + Mathf.SmoothStep(0f, 2.6f, t), p.z);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Active = default;
         }
     }
 }

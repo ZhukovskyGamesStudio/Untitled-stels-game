@@ -20,11 +20,11 @@ namespace Stealth.Enemies
         public override float StateLine => 1.2f;
 
         [Tooltip("Tuning (VacuumProfile) — a separate asset next to the prefab.")]
-        public VacuumProfile Profile;
+        [SerializeField] internal VacuumProfile Profile;
         protected override DeviceProfile Device => Profile;
         [Tooltip("The two halves of the laser fan (their meshes are rebuilt every frame from the rays: apex at the origin, local +X along the scan, +Y up).")]
-        public Transform FanA, FanB;
-        public Renderer FanARenderer, FanBRenderer;
+        [SerializeField] internal Transform FanA, FanB;
+        [SerializeField] internal Renderer FanARenderer, FanBRenderer;
 
         /// <summary>The fan starts this far under the robot's centre (its lens).</summary>
         const float LensDrop = 0.12f;
@@ -174,6 +174,15 @@ namespace Stealth.Enemies
                 if (ScanLine.FanTouches(m_RayApex, m_RayDir, m_HalfA, m_HalfB, pl.Position, pl.Height)) { Trip(pl); return; }
             }
             Forget();
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Verts.Clear();
+            s_Uvs.Clear();
+            s_Tris.Clear();
         }
     }
 }

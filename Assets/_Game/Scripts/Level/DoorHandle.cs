@@ -9,7 +9,10 @@ namespace Stealth.Level
     /// </summary>
     public class DoorHandle : Interactable
     {
-        public AutoDoor Door;
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
+        [SerializeField] internal AutoDoor Door;
 
         public override UseKind Kind => UseKind.Door;
         public override float Reach => 2f;
@@ -22,7 +25,7 @@ namespace Stealth.Level
             get
             {
                 if (Door == null || Door.OpenAmount < 0.5f) return (transform.position + Vector3.up * 0.3f, transform.position + Vector3.up * 2f, AimRadius);
-                var leaf = Door.LeafMiddle(PlayerController.Local != null ? PlayerController.Local.View : null);
+                var leaf = Door.LeafMiddle(LocalPlayer != null ? LocalPlayer.View : null);
                 return (new Vector3(leaf.x, transform.position.y + 0.4f, leaf.z), new Vector3(leaf.x, transform.position.y + 1.9f, leaf.z), 0.4f);
             }
         }

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Dev loop helpers (Git Bash on Windows). Usage:
 #   Tools/dev.sh humans           only the people's prefabs and the wardrobe (after human.py), not the whole builder
-#   Tools/dev.sh tests            compile + every EditMode test (FILTER=<name>: only those). With the editor open (its MCP
-#                                bridge answers on port 6400) they run there, no second Unity is started; BATCH=1: batchmode anyway
+#   Tools/dev.sh tests            compile + the tests the change asks for (Tools/test_scope.py: the test assemblies of every
+#                                touched assembly and of those above it, by `git status`; SINCE=<ref> adds `git diff <ref>`);
+#                                ALL=1: every test, FILTER=<name>: only those. With the editor open (its MCP bridge answers
+#                                on port 6400) they run there, no second Unity is started; BATCH=1: batchmode anyway
 #   Tools/dev.sh plans            pictures of floor plans: Logs/plans/plan_<seed>_<house>.png
 #   Tools/dev.sh assets           build missing assets (FORCE=1: regenerate everything from code)
 #   Tools/dev.sh player           build a Windows player: BUILD=dev | release (the default; DEV=1 = dev) | devship | ship —
@@ -12,7 +14,8 @@
 #   Tools/dev.sh run <scenario> [clients]   run the build with -autotest <scenario> (SEEDS=7,42,3: one window per seed, at once;
 #                                BUILD=release|devship|ship: that player instead of the development one)
 #   Tools/dev.sh cycle           ONE Unity launch: missing assets + EditMode tests + development player (scripts only when
-#                                only code changed). FILTER / FORCE / REBUILD as above; NOASSETS / NOTESTS / NOPLAYER / FULL = 1
+#                                only code changed). The tests as in `tests` (ALL=1: every one). FILTER / FORCE / REBUILD as
+#                                above; NOASSETS / NOTESTS / NOPLAYER / FULL = 1
 #   Tools/dev.sh quick           the model loop: a cycle without the tests (~5-8 min less). NOASSETS=1 too when only an FBX,
 #                                a texture or a material changed and no prefab is to be made anew from code (missing-only
 #                                assets would rebuild none of them); REBUILD=<Prefab> when one is. A slow disk dominates
@@ -21,6 +24,11 @@ set -u
 U7C="/c/Program Files/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe"; U7D="/d/Apps/Unity/Hub/Editor/7000.0.0a22/Editor/Unity.exe"  # (this machine or the colleague's)
 UNITY="${UNITY:-$([ -e "$U7C" ] && echo "$U7C" || echo "$U7D")}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# The test assemblies to run (';'-separated), or ALL: every test when ALL=1 or FILTER names some, else what the change asks
+# for (Tools/test_scope.py prints why on stderr).
+test_scope() {
+  if [ -n "${ALL:-}" ] || [ -n "${FILTER:-}" ]; then echo ALL; else python "$ROOT/Tools/test_scope.py" --why; fi
+}
 # The folder under Builds of a build variant's player (BuildVariants.Folder), empty for a name it does not know.
 variant_dir() {
   case "$(echo "$1" | tr 'A-Z' 'a-z' | tr -d '_ -')" in
@@ -70,12 +78,17 @@ case "${1:-}" in
       sleep 3
       for i in $(seq 1 120); do python "$ROOT/Tools/unity_mcp.py" ping >/dev/null 2>&1 && break; sleep 1; done   # (the bridge is down while it reloads)
       python "$ROOT/Tools/unity_mcp.py" read_console '{"action":"get","types":["error"],"count":50}' 2>/dev/null | grep -o 'error CS[^"\\]*' | sort -u | head -30
-      GROUP=1 "$ROOT/Tools/unity_test.sh" "${FILTER:-Stealth.Tests}"
+      scope="$(test_scope)"
+      if [ "$scope" = ALL ]; then group="${FILTER:-Stealth.Tests}"
+      else group="$(python "$ROOT/Tools/test_scope.py" --format regex)"; fi
+      GROUP=1 "$ROOT/Tools/unity_test.sh" "$group"
       exit $? ;
     fi
     rm -f "$LOGS/tests.xml"
+    scope="$(test_scope)"; [ "$scope" = ALL ] && scope=""
+    cats=""; [ -n "$scope" ] && cats="$(python "$ROOT/Tools/test_scope.py" --format exclude)"   # (the reports and the asset scans)
     unity_watched '[ -s "$LOGS/tests.xml" ]' -batchmode -nographics -projectPath "$P" -runTests -testPlatform EditMode \
-      -testResults "$P/Logs/tests.xml" -logFile "$P/Logs/tests.log" ${FILTER:+-testFilter "$FILTER"}
+      -testResults "$P/Logs/tests.xml" -logFile "$P/Logs/tests.log" ${FILTER:+-testFilter "$FILTER"} ${scope:+-assemblyNames "$scope"} ${cats:+-testCategory "$cats"}
     code=$?
     if [ "$code" -eq 99 ]; then grep -q '<test-run[^>]* failed="0"' "$LOGS/tests.xml" 2>/dev/null && code=0 || code=2; fi   # (the run's own count, not a fixture's)
     grep -E "error CS" "$LOGS/tests.log" | sort -u | head -30
@@ -151,6 +164,7 @@ EOF
     # Unity now and then finishes the cycle (the log says "[Cycle] done" / "FAILED") and then never exits — stuck in its
     # own shutdown, a process Windows cannot even end (2026-11-30, twice after content builds). So it runs in the
     # background and is watched: two minutes after the cycle said its result, that result counts and we go on.
+    if [ -z "${NOTESTS:-}" ]; then TEST_ASSEMBLIES="$(test_scope)"; [ "$TEST_ASSEMBLIES" = ALL ] && TEST_ASSEMBLIES=""; export TEST_ASSEMBLIES; TEST_CATEGORIES=""; [ -n "$TEST_ASSEMBLIES" ] && TEST_CATEGORIES="$(python "$ROOT/Tools/test_scope.py" --format exclude)"; export TEST_CATEGORIES; fi
     "$UNITY" -batchmode -nographics -projectPath "$P" -executeMethod Stealth.EditorTools.DevCycle.RunBatch ${FORCE:+-force} -logFile "$P/Logs/$clog" &
     upid=$!
     trap 'kill "$upid" 2>/dev/null' INT TERM

@@ -15,19 +15,25 @@ namespace Stealth.Level
     /// </summary>
     public class SewerStallView : MonoBehaviour
     {
+        // what it takes from the run (null with no game)
+        static MetaProgress Camp => Run.Camp;
+        static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
         /// <summary>Every stall standing now.</summary>
-        public static readonly List<SewerStallView> All = new();
+        static readonly List<SewerStallView> s_All = new();
+        public static readonly Registry<SewerStallView> All = new(s_All);
 
         [Tooltip("Everything that shows when a stall stands here (the counter, the tarp, the light); hidden with none.")]
         public GameObject Body;
         [Tooltip("What each kind of stall shows besides (SewerStall's order: draftsman, collector, stranger).")]
-        public GameObject[] Kinds = System.Array.Empty<GameObject>();
+        [SerializeField] internal GameObject[] Kinds = System.Array.Empty<GameObject>();
         [Tooltip("The offers on the counter, in SewerStallRules' slots: the draftsman's two blueprints, the collector's trade, the stranger.")]
-        public SewerStallOffer[] Offers = System.Array.Empty<SewerStallOffer>();
+        [SerializeField] internal SewerStallOffer[] Offers = System.Array.Empty<SewerStallOffer>();
         [Tooltip("Where the keeper stands, behind the counter (its face +Z).")]
-        public Transform KeeperSpot;
+        [SerializeField] internal Transform KeeperSpot;
         [Tooltip("A person living down here (Level/Sewer/Camp/CampPerson).")]
-        public Resident Person;
+        [SerializeField] internal Resident Person;
         [Tooltip("The items' models and pictures (Data/ItemVisuals): the draftsman's blueprints lie on the counter as they do in a house.")]
         public ItemVisuals Visuals;
 
@@ -42,7 +48,7 @@ namespace Stealth.Level
         public int Depth => m_Depth;
 
         /// <summary>The kind of stall standing now (-1: none), from the host's camp.</summary>
-        public int Kind => GameManager.Instance != null ? MetaRules.StallHere(m_Roll, m_Pick, GameManager.Instance.Camp, GameManager.CampRules) : -1;
+        public int Kind => InRun ? MetaRules.StallHere(m_Roll, m_Pick, Camp, GameManager.CampRules) : -1;
 
         /// <summary>Sets the stall up in the sewer under house <paramref name="depth"/> of run <paramref name="runSeed"/>, with the plan's rolls.</summary>
         public void Setup(int runSeed, int depth, float roll, float pick)
@@ -57,8 +63,8 @@ namespace Stealth.Level
             Refresh();
         }
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         /// <summary>The stall in the sewer under house <paramref name="depth"/>, or null.</summary>
         public static SewerStallView Of(int depth)
@@ -121,10 +127,17 @@ namespace Stealth.Level
                 go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
                 foreach (var c in go.GetComponentsInChildren<Collider>()) c.enabled = false;
                 if (go.TryGetComponent(out BlueprintSheet sheet))
-                    sheet.Show(recipe, Visuals.Icons, GameManager.Instance != null && BenchRules.IsKnown(GameManager.Instance.KnownRecipes, recipe));
+                    sheet.Show(recipe, Visuals.Icons, InRun && BenchRules.IsKnown(View.KnownRecipes, recipe));
                 VisualStyles.Dress(go);
                 m_Sheets[i] = go;
             }
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_All.Clear();
         }
     }
 }

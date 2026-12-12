@@ -12,22 +12,22 @@ namespace Stealth.Level
     public class PropVariants : MonoBehaviour
     {
         [Tooltip("The slots: each child of a slot is one variant of what may hang or stand there.")]
-        public Transform[] Slots = new Transform[0];
+        [SerializeField] internal Transform[] Slots = new Transform[0];
         [Tooltip("Chance that a slot stays empty.")]
-        [Range(0f, 1f)] public float Empty = 0.25f;
+        [Range(0f, 1f)] [SerializeField] internal float Empty = 0.25f;
         [Tooltip("Colours the variants' Body parts are painted in (one per variant, picked at random).")]
-        public Material[] Palette = new Material[0];
+        [SerializeField] internal Material[] Palette = new Material[0];
         [Tooltip("Colours of the variants' Accent parts (a book's pages; empty: as modelled).")]
-        public Material[] AccentPalette = new Material[0];
+        [SerializeField] internal Material[] AccentPalette = new Material[0];
         [Tooltip("Every part painted on its own (a row of books in many colours) instead of the whole variant in one.")]
-        public bool PerPart;
+        [SerializeField] internal bool PerPart;
         [Tooltip("The piece's frame (shelves): while a style shows a model of its own for it, the slots hide and Own shows.")]
-        public MeshFilter Frame;
+        [SerializeField] internal MeshFilter Frame;
         [Tooltip("The model's own contents (its baked-in books), shown only where a style's own model replaces the frame.")]
-        public Renderer[] Own = new Renderer[0];
+        [SerializeField] internal Renderer[] Own = new Renderer[0];
 
-        void OnEnable() { VisualStyles.GeometryChanged += Refresh; Refresh(); }
-        void OnDisable() => VisualStyles.GeometryChanged -= Refresh;
+        void OnEnable() { VisualStyles.GeometryChanged.Listen(Refresh); Refresh(); }
+        void OnDisable() => VisualStyles.GeometryChanged.Unlisten(Refresh);
 
         /// <summary>
         /// A style with a model of its own for the frame (its own shelf heights, its own books): its contents show, the slots

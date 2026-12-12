@@ -9,12 +9,12 @@ namespace Stealth.UI
     /// </summary>
     public class StartSlotView : MonoBehaviour
     {
-        public RectTransform Rect;
-        public Text Name;
+        [SerializeField] internal RectTransform Rect;
+        [SerializeField] internal Text Name;
         [Tooltip("The local player's own card only: which of their saved characters they come as (HumanRoster), with arrows")]
-        public Text LookName;
-        public Button LookPrev, LookNext;
+        [SerializeField] internal Text LookName;
+        [SerializeField] internal Button LookPrev, LookNext;
         [Tooltip("A teammate's card: «choosing…».")]
-        public Text Status;
+        [SerializeField] internal Text Status;
     }
 }

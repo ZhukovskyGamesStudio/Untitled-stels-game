@@ -1,6 +1,6 @@
 ---
 name: stealth-net
-description: "Сетевой слой USG подробно: сетевые двойники …Net и Bind/PushState/ApplyReplicated, link-интерфейсы и Offline*Link, IWorldState, фасад Session, кто authoritative, переподключение (GameManager.Reconnect). Используй перед правкой репликации, RPC, сессии, лобби или переподключения."
+description: "Сетевой слой USG подробно: сетевые двойники …Net и Bind/PushState/ApplyReplicated, link-интерфейсы и Offline*Link, IWorldState, фасад Session, кто authoritative, переподключение (GameReconnects). Используй перед правкой репликации, RPC, сессии, лобби или переподключения."
 ---
 
 # stealth-net
@@ -30,6 +30,7 @@ Session (фасад)                        ⇐  NgoSessionBackend, GameNetwork 
 - Сообщения идут через интерфейсы из `Scripts/Game/Session.cs`: `IPlayerLink`, `IInventoryLink`, `IGameLink`, `IDetectorLink`. Двойник реализует их RPC-шками
   и вызывает серверные обработчики игрового компонента (`OnReviveRequest`, `PickupServer`…). Без двойника (тесты, офлайн) запросы идут через `Offline*Link` (`Scripts/Game/OfflineLinks.cs`) прямо в серверные обработчики:
   код, который шлёт, не различает эти случаи (`Link` вместо `m_Link`). Дальность на сервере — одно правило `ServerReach` (запас на отставание позиции).
+- The run for game code and UI — the `Run` facade (`Run.View`, `Run.Items`, `Run.Commands`, `Run.Sewer`…), see `stealth-code`; `GameManager` by name only in its holders: GameManagerNet and the rest of Net, `OfflineLinks`, `Boot`.
 - Состояние дома для сцены — `IWorldState` (`World.State`, ставит `GameManager.Bind`): открытое по ключам `OpenKeys`, лифт, часы; статических хуков у компонентов нет.
 - `Session` — фасад сессии: `IsServer`, `ServerTime`, `Spawn`/`Despawn` (сетевые префабы), `Launcher` (меню: хост, подключение, Steam). Статусы в меню — только наши слова из `net.csv` («Стим недоступен», «Не удалось создать лобби»): технические причины (`SteamManager.Error`, код лобби, причина разрыва) — только в лог.
   Без запущенной сессии этот пир — сам себе сервер, время — локальное, спавн — обычный `Instantiate`.
@@ -39,4 +40,4 @@ Session (фасад)                        ⇐  NgoSessionBackend, GameNetwork 
 ## Переподключение
 
 кто вышел (`PlayerController.Identity` — Steam id или id компьютера, `ISessionLauncher.LocalPlayerId`), вернётся с рюкзаком туда, где стоял (тот же дом),
-иначе — к хосту (`IPlayerLink.PlaceOwner` → `PlayerController.PlaceFromServer`). Выбывший видит рюкзак того, за кем смотрит (`InventoryUI`).
+иначе — к хосту (`IPlayerLink.PlaceOwner` → `PlayerController.Placement.PlaceFromServer`). Выбывший видит рюкзак того, за кем смотрит (`InventoryUI`).

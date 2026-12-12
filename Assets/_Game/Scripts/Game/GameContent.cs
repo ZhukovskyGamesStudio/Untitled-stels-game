@@ -21,11 +21,11 @@ namespace Stealth.Game
         /// <summary>Where the catalogues (the content's root assets) live in the project.</summary>
         public const string CatalogueFolder = "Assets/_Game/Data/Content";
 
-        static ContentDirectoryHandle s_Directory;
-        static bool s_Tried;
+        static ContentDirectoryHandle s_Directory; // survives Play: a player registers its content once per launch (the editor reads the project)
+        static bool s_Tried; // survives Play: as s_Directory
 
         /// <summary>Why there is no built content (empty when there is): written once, at the first ask.</summary>
-        public static string Problem { get; private set; } = "";
+        public static string Problem { get; private set; } = ""; // survives Play: as s_Directory
 
         /// <summary>The catalogue of this type (the first, if several): null if the game has none.</summary>
         public static T Root<T>() where T : ScriptableObject

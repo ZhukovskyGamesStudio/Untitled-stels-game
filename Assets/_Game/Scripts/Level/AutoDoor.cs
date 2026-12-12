@@ -5,9 +5,6 @@ using UnityEngine;
 
 namespace Stealth.Level
 {
-    /// <summary>What a door sounds like: a pneumatic slide, a latch and a creak, a heavy steel one.</summary>
-    public enum DoorSound : byte { Slide, Swing, Heavy }
-
     /// <summary>
     /// A door in a doorway: sliding leaves (<see cref="PanelA"/>/<see cref="PanelB"/>) or leaves on hinges (<see cref="Swing"/>,
     /// <see cref="SwingB"/>; <see cref="DoorRules"/> decides the kind, the way it opens and the hinges' jamb). Players open and shut it
@@ -30,6 +27,9 @@ namespace Stealth.Level
     /// </summary>
     public class AutoDoor : MonoBehaviour, IReachTarget
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static Stealth.Game.StorageBot TheStorageBot => Stealth.Game.StorageBot.Active;
+
         public const float OpenRadius = 2.3f;
         public const float SlideTime = 0.35f;
         /// <summary>Seconds the vault's door takes to swing open.</summary>
@@ -37,7 +37,17 @@ namespace Stealth.Level
         /// <summary>Seconds the vault door's wheel spins (drawing the bolts) before the door moves, and how many turns.</summary>
         public const float VaultSpinTime = 1.8f, VaultWheelTurns = 1.5f;
 
-        public static readonly List<AutoDoor> All = new();
+        static readonly List<AutoDoor> s_All = new();
+        public static readonly Registry<AutoDoor> All = new(s_All);
+
+        /// <summary>The door with this index in the house, or null (none, or a negative index).</summary>
+        public static AutoDoor ByIndex(int index)
+        {
+            if (index < 0) return null;
+            foreach (var x in s_All)
+                if (x != null && x.Index == index) return x;
+            return null;
+        }
 
         MeshFilter[] m_LeafMeshes;
 
@@ -106,46 +116,46 @@ namespace Stealth.Level
             return true;
         }
 
-        public Transform PanelA, PanelB;
+        [SerializeField] internal Transform PanelA, PanelB;
         [Tooltip("A door on a hinge instead of sliding panels (the vault's round door, the street doors): turns by SwingAngle when open.")]
-        public Transform Swing;
+        [SerializeField] internal Transform Swing;
         [Tooltip("The second leaf of a double swing door: turns the other way (by −SwingAngle).")]
-        public Transform SwingB;
+        [SerializeField] internal Transform SwingB;
         [Tooltip("A door-and-a-half: the narrow second leaf opens only for robots (players pass the main leaf; robots need the whole width).")]
-        public bool SecondForRobots;
+        [SerializeField] internal bool SecondForRobots;
         [Tooltip("The leaves swing either way, away from whoever comes (the hospital's corridor doors); hinged in the wall's middle.")]
-        public bool BothWays;
+        [SerializeField] internal bool BothWays;
         [Tooltip("The second leaf's own blocker (a door-and-a-half: it opens apart from the main leaf), or empty.")]
-        public BoxCollider BlockerB;
+        [SerializeField] internal BoxCollider BlockerB;
         [Tooltip("What the door sounds like when it opens and shuts.")]
-        public DoorSound Sound = DoorSound.Slide;
+        [SerializeField] internal DoorSound Sound = DoorSound.Slide;
         [Tooltip("A flat's entry door: its number on the plate on the landing's face (set by the level builder), or empty.")]
-        public UnityEngine.UI.Text Number;
-        public float SwingAngle = 90f;
+        [SerializeField] internal UnityEngine.UI.Text Number;
+        [SerializeField] internal float SwingAngle = 90f;
         [Tooltip("Seconds a swing door takes to open (the vault's: VaultSwingTime).")]
-        public float SwingTime = VaultSwingTime;
+        [SerializeField] internal float SwingTime = VaultSwingTime;
         [Tooltip("The vault door's wheel (pivot on the disc's axis, local Z): spins before the door swings.")]
-        public Transform Wheel;
+        [SerializeField] internal Transform Wheel;
         [Tooltip("Padlocks on both faces, hung on the panels' seam: shown while a hackable lock holds the door.")]
-        public Transform[] Padlocks;
+        [SerializeField] internal Transform[] Padlocks;
         [Tooltip("The robots' electronic lock on both faces of the main leaf: shown on doors with such a lock, also once it is hacked.")]
-        public GameObject[] LockUnits;
+        [SerializeField] internal GameObject[] LockUnits;
         [Tooltip("The units' status windows: red while locked, green once hacked.")]
-        public Renderer[] UnitLamps;
+        [SerializeField] internal Renderer[] UnitLamps;
         [Tooltip("The storage room's door: the picture on its sign, both sides — the same its terminal shows, locked and open — or empty.")]
-        public Renderer[] Pictures;
-        public Texture2D LockedPicture, OpenPicture;
+        [SerializeField] internal Renderer[] Pictures;
+        [SerializeField] internal Texture2D LockedPicture, OpenPicture;
         [Tooltip("The lamps' and the sign pictures' materials by the lock's state (shared, built by the asset builder): swapped, " +
                  "not tinted by a property block — a block takes a renderer out of the SRP Batcher. Empty: the old tint by block.")]
-        public Material LampLocked, LampOpen, LampKey, PictureLocked, PictureOpen;
+        [SerializeField] internal Material LampLocked, LampOpen, LampKey, PictureLocked, PictureOpen;
         [Tooltip("Parts that are the wall itself (the corners round the vault's round door): dressed in the style's wall finish by StyleDecor.")]
-        public MeshRenderer[] WallParts;
-        public BoxCollider Blocker;
+        [SerializeField] internal MeshRenderer[] WallParts;
+        [SerializeField] internal BoxCollider Blocker;
         [Tooltip("The vault's door: carves its doorway out of the navmesh until a player has opened it (robots do not walk through it), or empty.")]
-        public UnityEngine.AI.NavMeshObstacle Barrier;
-        public float Width = LevelMetrics.DoorWidth;
+        [SerializeField] internal UnityEngine.AI.NavMeshObstacle Barrier;
+        [SerializeField] internal float Width = LevelMetrics.DoorWidth;
         [Tooltip("Lock lamps on both sides above the door (shown only on locked doors).")]
-        public Renderer[] LockLamps;
+        [SerializeField] internal Renderer[] LockLamps;
 
         /// <summary>Hold E this close to the door to hack its lock.</summary>
         public const float HackReach = 1.9f;
@@ -195,6 +205,8 @@ namespace Stealth.Level
         public bool NeedsKey { get; private set; }
         /// <summary>The vault's door: opened by its three lock panels (not hacked, no key).</summary>
         public bool Vault { get; private set; }
+        /// <summary>Boarded up for good (the conspiracy theorist's room, <see cref="LevelLayout.BoardedDoors"/>): shut for players and robots alike, nothing on it to use.</summary>
+        public bool Boarded { get; private set; }
         /// <summary>The storage room's door: opened from the door terminal, or from inside.</summary>
         public bool Storage { get; private set; }
         /// <summary>The storage room's door: the way into the room (flat, unit).</summary>
@@ -261,14 +273,15 @@ namespace Stealth.Level
         int m_ShownLock = -1;
 
         public void Configure(int index, bool locked, bool keyed = false, bool vault = false, bool storage = false, Vector3 inward = default, Rect room = default,
-            LockKind kind = LockKind.Electronic)
+            LockKind kind = LockKind.Electronic, bool boarded = false)
         {
             m_Lock = kind;
+            Boarded = boarded;
             m_Posed = false;
             Room = room;
             Index = index;
-            m_BuiltLock = locked || keyed || vault || storage;
-            NeedsKey = keyed || vault; // neither can be hacked
+            m_BuiltLock = locked || keyed || vault || storage || boarded;
+            NeedsKey = keyed || vault || boarded; // none of them can be hacked
             Vault = vault;
             Storage = storage;
             Inward = inward;
@@ -307,9 +320,10 @@ namespace Stealth.Level
         /// <summary>Server: one frame of the door's word; true when it changed.</summary>
         public bool StepServer(float dt)
         {
+            if (Boarded) return false; // (shut for good: not even for a robot)
             var here = transform.position;
             bool waits = Time.time < m_RobotUntil;
-            var bot = Stealth.Game.StorageBot.Active; // the team's storage robot: the door opens for it at once, it does not stop
+            var bot = TheStorageBot; // the team's storage robot: the door opens for it at once, it does not stop
             bool helper = bot != null && !bot.InDuct && Near(here, bot.transform.position);
             // a shut door nobody works at stays shut (DoorState.Step would say so): most doors, every frame — no robots or
             // doorway looked at (2026-12-03 profile: 62 doors were ~0.2 ms a frame)
@@ -338,7 +352,7 @@ namespace Stealth.Level
         {
             foreach (var p in PlayerController.All) if (p != null && InDoorway(p.transform.position)) return true;
             foreach (var r in RobotController.Robots) if (r != null && InDoorway(r.Feet)) return true;
-            var bot = Stealth.Game.StorageBot.Active;
+            var bot = TheStorageBot;
             return bot != null && !bot.InDuct && InDoorway(bot.transform.position);
         }
 
@@ -431,8 +445,8 @@ namespace Stealth.Level
         /// <summary>Which way a both-ways door swings (pure): away from the agent that opens it (+1: to +Z).</summary>
         public static float AwayFrom(Vector3 door, Vector3 forward, Vector3 agent) => Vector3.Dot(agent - door, forward) > 0f ? -1f : 1f;
 
-        void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         /// <summary>Pure rule: open if any agent stands within the radius on the same floor.</summary>
         public static bool ShouldOpen(Vector3 door, IEnumerable<Vector3> agents, float radius = OpenRadius)
@@ -467,7 +481,7 @@ namespace Stealth.Level
             foreach (var p in PlayerController.All) s_Agents.Add(p.transform.position);
             s_Players = s_Agents.Count;
             foreach (var r in RobotController.Robots) if (r != null) s_Agents.Add(r.Feet); // (a drone hovers over the door's reach)
-            var bot = Stealth.Game.StorageBot.Active; // the team's storage robot walks through doors like a robot (a locked one too)
+            var bot = TheStorageBot; // the team's storage robot walks through doors like a robot (a locked one too)
             if (bot != null && !bot.InDuct) s_Agents.Add(bot.transform.position);
         }
 
@@ -576,7 +590,7 @@ namespace Stealth.Level
             if (lampsSame) return;
             m_Block ??= new MaterialPropertyBlock();
             var c = locked ? (NeedsKey ? KeyColor : LockedColor) : OpenColor;
-            Show(LockLamps, HasLock && (unit || NeedsKey || Storage)); // a padlock has no lamps
+            Show(LockLamps, !Boarded && HasLock && (unit || NeedsKey || Storage)); // a padlock has no lamps
             Show(UnitLamps, unit);
             if (Pictures == null) return;
             foreach (var r in Pictures)
@@ -613,6 +627,16 @@ namespace Stealth.Level
                     r.SetPropertyBlock(m_Block);
                 }
             }
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_All.Clear();
+            s_Agents.Clear();
+            s_Players = default;
+            s_GatheredFrame = -1;
         }
     }
 }

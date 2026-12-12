@@ -14,9 +14,10 @@ namespace Stealth.Level
     public class VentGrate : Interactable
     {
         [Tooltip("The grille: swings down on its hinge while the grate is open.")]
-        public Transform Lid;
+        [SerializeField] internal Transform Lid;
 
-        public static readonly List<VentGrate> Grates = new();
+        static readonly List<VentGrate> s_Grates = new();
+        public static readonly Registry<VentGrate> Grates = new(s_Grates);
 
         public override UseKind Kind => UseKind.VentGrate;
         /// <summary>Under the ceiling: reached from the floor below (the screwdriver) and from the duct above.</summary>
@@ -44,13 +45,13 @@ namespace Stealth.Level
         protected override void OnEnable()
         {
             base.OnEnable();
-            Grates.Add(this);
+            s_Grates.Add(this);
         }
 
         protected override void OnDisable()
         {
             base.OnDisable();
-            Grates.Remove(this);
+            s_Grates.Remove(this);
         }
 
         public void Setup(int index, int room, bool closed = false)
@@ -64,7 +65,7 @@ namespace Stealth.Level
         {
             // screwed shut: a screwdriver in hand takes the lid off (the server does it, for everyone)
             var inv = player.GetComponent<PlayerInventory>();
-            available = inv != null && inv.Holds(Items.ItemCatalog.Screwdriver);
+            available = inv != null && inv.Backpack.Holds(Items.ItemCatalog.Screwdriver);
             return Loc.T(available ? "use.vent_unscrew" : "use.vent_shut");
         }
 
@@ -107,5 +108,12 @@ namespace Stealth.Level
         }
 
         float m_LidShown = -1f;
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Grates.Clear();
+        }
     }
 }

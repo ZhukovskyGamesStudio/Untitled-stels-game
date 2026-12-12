@@ -15,15 +15,15 @@ namespace Stealth.Configs
     public class StyleConfig : ScriptableObject
     {
         [Tooltip("The styles, in the order the F8 picker lists them")]
-        public VisualStyle[] Styles = new VisualStyle[0];
+        [SerializeField] internal VisualStyle[] Styles = new VisualStyle[0];
         [Tooltip("The look of the game: applied when the game starts (none = the plain look). the F8 picker and -style still switch it")]
-        public VisualStyle Default;
+        [SerializeField] internal VisualStyle Default;
 
         [Tooltip("How each kind of house differs from the style (Data/Styles/Houses; index = HouseKind): loaded with a house of that kind")]
-        public Loadable<HouseLook>[] Houses = new Loadable<HouseLook>[0];
+        [SerializeField] internal Loadable<HouseLook>[] Houses = new Loadable<HouseLook>[0];
 
         [Tooltip("What each family of models brings (Data/Styles/Families/<family>.asset; index = ModelFamily, None empty): loaded while a house or the style shows it")]
-        public Loadable<FamilyContent>[] Families = new Loadable<FamilyContent>[0];
+        [SerializeField] internal Loadable<FamilyContent>[] Families = new Loadable<FamilyContent>[0];
 
         /// <summary>The look of a kind of house, or null (loaded on demand when the house's list missed it).</summary>
         public HouseLook LookOf(Stealth.Level.HouseKind kind) => Resolve(At(Houses, (int)kind), "the look of " + kind);
@@ -52,31 +52,31 @@ namespace Stealth.Configs
         }
 
         [Header("Materials by kind (filled by the asset builder)")]
-        public Material[] Building = new Material[0];
-        public Material[] Furniture = new Material[0];
-        public Material[] Robots = new Material[0];
-        public Material[] Players = new Material[0];
-        public Material[] Loot = new Material[0];
+        [SerializeField] internal Material[] Building = new Material[0];
+        [SerializeField] internal Material[] Furniture = new Material[0];
+        [SerializeField] internal Material[] Robots = new Material[0];
+        [SerializeField] internal Material[] Players = new Material[0];
+        [SerializeField] internal Material[] Loot = new Material[0];
 
         [Header("Geometry (filled by the asset builder)")]
         [Tooltip("The plain architecture kit (a family's own is in its FamilyContent)")]
-        public StyleKit Kit;
+        [SerializeField] internal StyleKit Kit;
         [Tooltip("Models designed for one style (Art/Models/Styles/PerStyle/<style>, Styles/Players)")]
-        public StyleMeshes[] StyleModels = new StyleMeshes[0];
+        [SerializeField] internal StyleMeshes[] StyleModels = new StyleMeshes[0];
         [Tooltip("The models' own baked maps (rounded edges, detail, occlusion): whatever mesh a part shows is told its slice of them.")]
-        public Stealth.Level.ShapeLibrary Shapes;
+        [SerializeField] internal Stealth.Level.ShapeLibrary Shapes;
         [Tooltip("Draws a merged mesh of the house (style architecture, furniture): MeshFilter + MeshRenderer, nothing else")]
-        public GameObject Batch;
+        [SerializeField] internal GameObject Batch;
         [Tooltip("Draws the merged houses' shadow meshes (MeshBatcher.BakeShadows): a plain solid material, both faces; null = every merged mesh casts its own shadows, a draw per material")]
-        public Material ShadowCaster;
+        [SerializeField] internal Material ShadowCaster;
         [Tooltip("The same casting by both faces (what casts TwoSided: walls of a single quad)")]
-        public Material ShadowCasterTwoSided;
+        [SerializeField] internal Material ShadowCasterTwoSided;
         [Tooltip("The players as rigged humans, one per department (PlayerLooks.Department; Tools/Blender/human.py): shown in every style that has no rigged human of its own (StyleGeometry.PlayerRig)")]
-        public GameObject[] PlayerHumans = new GameObject[0];
+        [SerializeField] internal GameObject[] PlayerHumans = new GameObject[0];
         [Tooltip("Items the rigged humans can wear (Prefabs/Player/Wear/<who>/<item>, Tools/Blender/human.py item=…): every item made for every person's build")]
-        public Stealth.Player.WearPiece[] Wardrobe = new Stealth.Player.WearPiece[0];
+        [SerializeField] internal Stealth.Player.WearPiece[] Wardrobe = new Stealth.Player.WearPiece[0];
         [Tooltip("What each department's person wears (PlayerLooks.Department order): the character editor's template outfits — a character's untouched slot wears its template's item (HumanLookRules.Outfit); item names, a slot each")]
-        public HumanOutfit[] PlayerOutfits = new HumanOutfit[0];
+        [SerializeField] internal HumanOutfit[] PlayerOutfits = new HumanOutfit[0];
 
         /// <summary>The outfit of a department (empty: the person's own).</summary>
         public string[] OutfitFor(int department) =>
@@ -95,8 +95,8 @@ namespace Stealth.Configs
         /// <summary>A loadable held by this config while playing, and how to tell it is still loading.</summary>
         sealed class Held
         {
-            public Action Release;
-            public Func<bool> Loading;
+            public Action Release { get; init; }
+            public Func<bool> Loading { get; init; }
         }
 
         [NonSerialized] readonly Dictionary<object, Held> m_Held = new();
@@ -229,13 +229,12 @@ namespace Stealth.Configs
 
         /// <summary>How many looks, families and replacements are held loaded now (the scenario "texmem").</summary>
         public int HeldCount => m_Held.Count;
-    }
 
-    /// <summary>What a rigged human wears: item names of the wardrobe (HumanWardrobe), a slot each.</summary>
-    [System.Serializable]
-    public class HumanOutfit
-    {
-        [Tooltip("hoodie / shirt / vest / jumper, jeans / slacks / cargo / wide, sneakers / flats / boots / red_sneakers, messy / bob / buzz / bun, beard, headphones / torch / beret, glasses")]
-        public string[] Items = new string[0];
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_Drop.Clear();
+        }
     }
 }

@@ -1352,24 +1352,61 @@ def kit_gate_door():
 
 
 def kit_lever():
-    """A wall lever box facing -Y, origin at the back of the box at its centre; the handle AccentHandle has its origin
-    at its pivot (axis X) and points up: the game swings it about its local X."""
+    """A lever box for the gate's jamb, facing -Y, origin at the back of its mounting plate at the box's centre: a plate
+    with four bolts, the box with a rain hood and side ribs, a yellow label, a conduit down to the floor with clamps, the
+    pivot boss with its nut, and over the hood a caged signal bulb (GlowBulb: the game tints it red / green with its light).
+    The handle AccentHandle has its origin at its pivot (axis X) and points up: the game swings it about its local X."""
     from mathutils import Matrix
 
     def body(bm):
-        box(bm, -0.15, 0.15, -0.14, 0.0, -0.22, 0.22)
-        box(bm, -0.17, 0.17, -0.155, -0.004, 0.215, 0.25)                # rain hood
-        for z in (-0.18, 0.18):
-            box(bm, -0.19, 0.19, -0.025, -0.002, z - 0.02, z + 0.02)      # mounting lugs
-        box(bm, -0.05, 0.05, -0.175, -0.13, -0.045, 0.045)                # pivot boss
+        box(bm, -0.2, 0.2, -0.02, 0.0, -0.3, 0.3)                        # mounting plate
+        box(bm, -0.15, 0.15, -0.16, -0.02, -0.22, 0.22)                  # the box
+        box(bm, -0.17, 0.17, -0.185, -0.02, 0.215, 0.245)                # rain hood
+        box(bm, -0.17, 0.17, -0.185, -0.17, 0.2, 0.215)                  # its drip lip
+        for x in (-0.155, 0.145):                                        # side ribs
+            for z in (-0.12, 0.0, 0.12):
+                box(bm, x, x + 0.01, -0.15, -0.03, z - 0.012, z + 0.012)
+        box(bm, -0.055, 0.055, -0.19, -0.155, -0.055, 0.055)             # pivot boss
+        box(bm, -0.035, 0.035, -0.05, -0.02, -0.33, -0.22)               # conduit gland
+        cyl(bm, 0.038, 0.06, (0.0, -0.06, 0.32), axis="Z", seg=16)       # bulb socket on the hood
     part("Metal", body).name = "MetalLever"
-    part("Dark", lambda bm: box(bm, -0.03, 0.03, -0.146, -0.135, -0.17, 0.17)).name = "DarkSlot"
-    pivot = Vector((0.0, -0.19, 0.0))
+
+    def bolts(bm):
+        for x in (-0.17, 0.17):
+            for z in (-0.27, 0.27):
+                cyl(bm, 0.016, 0.014, (x, -0.027, z), axis="Y", seg=6)   # hex heads
+        cyl(bm, 0.03, 0.02, (0.06, -0.2, 0.0), axis="X", seg=6)          # the pivot's nut
+        cyl(bm, 0.03, 0.02, (-0.06, -0.2, 0.0), axis="X", seg=6)
+    part("Dark", bolts).name = "DarkBolts"
+    part("Dark", lambda bm: box(bm, -0.03, 0.03, -0.166, -0.155, -0.19, 0.17)).name = "DarkSlot"
+
+    def conduit(bm):
+        cyl(bm, 0.024, 0.66, (0.0, -0.035, -0.65), axis="Z", seg=12)      # the cable down into the kick plate
+        for z in (-0.5, -0.85):
+            box(bm, -0.04, 0.04, -0.065, -0.002, z - 0.012, z + 0.012)   # clamps
+    part("Rust", conduit).name = "RustConduit"
+    part("Stripe", lambda bm: box(bm, -0.11, 0.11, -0.168, -0.16, -0.205, -0.13)).name = "StripeLabel"
+
+    def cage(bm):
+        for z in (0.36, 0.42):
+            torus(bm, 0.042, 0.005, (0.0, -0.06, z), axis="Z", seg=14, seg2=4)
+        for k in range(4):
+            a = math.pi * k / 2 + math.pi / 4
+            cx, cy = 0.042 * math.cos(a), -0.06 + 0.042 * math.sin(a)
+            box(bm, cx - 0.005, cx + 0.005, cy - 0.005, cy + 0.005, 0.35, 0.45)
+        box(bm, -0.044, 0.044, -0.065, -0.055, 0.445, 0.455)
+        box(bm, -0.005, 0.005, -0.104, -0.016, 0.445, 0.455)
+    part("Rust", cage).name = "RustCage"
+    part("Glow", lambda bm: cyl(bm, 0.032, 0.09, (0.0, -0.06, 0.395), axis="Z", seg=16, r2=0.022)).name = "GlowBulb"
+    pivot = Vector((0.0, -0.21, 0.0))
 
     def handle(bm):
-        cyl(bm, 0.035, 0.1, tuple(pivot), axis="X", seg=12)
-        box(bm, -0.014, 0.014, pivot.y - 0.015, pivot.y + 0.015, 0.0, 0.3)
-        cyl(bm, 0.026, 0.17, (0.0, pivot.y, 0.31), axis="X", seg=12)
+        cyl(bm, 0.04, 0.1, tuple(pivot), axis="X", seg=12)
+        box(bm, -0.016, 0.016, pivot.y - 0.017, pivot.y + 0.017, 0.0, 0.28)
+        box(bm, -0.022, 0.022, pivot.y - 0.022, pivot.y + 0.022, 0.0, 0.07)   # its collar at the pivot
+        cyl(bm, 0.028, 0.2, (0.0, pivot.y, 0.31), axis="X", seg=12)            # the grip
+        for x in (-0.11, 0.11):
+            cyl(bm, 0.034, 0.02, (x, pivot.y, 0.31), axis="X", seg=12)         # its end caps
     h = part("AccentHandle", handle)
     h.data.transform(Matrix.Translation(-pivot))
     h.location = pivot

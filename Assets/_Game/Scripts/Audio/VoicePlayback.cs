@@ -16,15 +16,18 @@ namespace Stealth.Audio
     [RequireComponent(typeof(AudioSource))]
     public class VoicePlayback : MonoBehaviour
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
+
         [Tooltip("Plays the flat clip the voice is multiplied into (3D, flat rolloff: the gain is ours).")]
-        public AudioSource Source;
+        [SerializeField] internal AudioSource Source;
         [Tooltip("Dulls the voice behind walls.")]
-        public AudioLowPassFilter LowPass;
+        [SerializeField] internal AudioLowPassFilter LowPass;
         [Tooltip("Slap-back echo in tunnels.")]
-        public AudioEchoFilter Echo;
+        [SerializeField] internal AudioEchoFilter Echo;
         [Tooltip("The ring of the speaker's room.")]
-        public AudioReverbFilter Reverb;
-        public PlayerController Owner;
+        [SerializeField] internal AudioReverbFilter Reverb;
+        [SerializeField] internal PlayerController Owner;
 
         VoiceJitter m_Jitter;
         readonly VoiceCushion m_Cushion = new();
@@ -136,7 +139,7 @@ namespace Stealth.Audio
             float gain = VoiceAcoustics.DistanceGain(distance, s) * blocked;
             // the radio in the listener's hand: the voice comes over it from anywhere, as loud and clear as a teammate
             // standing right by — at the ear, no walls, no room ringing round it
-            var me = PlayerController.Local;
+            var me = LocalPlayer;
             bool radio = me != null && Owner != null && me != Owner && me.HoldsRadio && !me.Downed;
             if (radio) (gain, cutoff) = VoiceAcoustics.OverRadio(gain, s);
             if (Source != null) Source.spatialBlend = radio ? 0f : 1f;

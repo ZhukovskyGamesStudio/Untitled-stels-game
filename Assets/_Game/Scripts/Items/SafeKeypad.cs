@@ -12,16 +12,16 @@ namespace Stealth.Items
     public class SafeKeypad : MonoBehaviour
     {
         [Tooltip("The keys by id: 0 … 9 the symbols, 10 enter.")]
-        public SafeKey[] Keys;
+        [SerializeField] internal SafeKey[] Keys;
         [Tooltip("The symbol printed on each symbol key, by key id.")]
-        public Text[] Glyphs;
+        [SerializeField] internal Text[] Glyphs;
         [Tooltip("The little screen over the keys: what has been typed.")]
-        public Text Screen;
+        [SerializeField] internal Text Screen;
 
         /// <summary>How long a pressed key's ring and a wrong try's red stay lit, seconds.</summary>
         const float FlashTime = 0.25f, WrongTime = 0.8f;
 
-        SafeBox m_Safe;
+        ICodePad m_Safe;
         CodeEntry m_Seen;
         bool m_Started, m_WasOpen;
         float m_WrongUntil = -1f;
@@ -29,7 +29,7 @@ namespace Stealth.Items
         string m_Shown;
 
         /// <summary>The safe has a code: its keys take their indices and their symbols (<see cref="SafeBox.SetCode"/>).</summary>
-        public void Setup(SafeBox safe)
+        public void Setup(ICodePad safe)
         {
             m_Safe = safe;
             m_Started = false;
@@ -37,7 +37,7 @@ namespace Stealth.Items
                 foreach (var k in Keys)
                 {
                     if (k == null) continue;
-                    k.Safe = safe;
+                    k.Pad = safe;
                     k.Configure(CodeLock.KeyIndex(safe.Index, k.Key));
                     if (k.Lamp != null) k.Lamp.enabled = false;
                 }

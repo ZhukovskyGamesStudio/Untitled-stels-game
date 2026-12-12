@@ -11,9 +11,9 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarDoor : Interactable
     {
-        public Car Car;
+        [SerializeField] internal Car Car;
         [Tooltip("Whose door: 0 the driver's, 1 the passenger's.")]
-        public int Seat;
+        [SerializeField] internal int Seat;
 
         public override UseKind Kind => UseKind.CarSeat;   // (the server's seat toggle: pressed on one's own seat, one gets out)
         public override bool FromSeat => true;
