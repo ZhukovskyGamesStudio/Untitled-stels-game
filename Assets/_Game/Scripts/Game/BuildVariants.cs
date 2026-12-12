@@ -35,9 +35,9 @@ namespace Stealth.Game
         /// </summary>
         public static string ContentFolder(BuildVariant v) => v switch
         {
-            BuildVariant.Development => "Builds/ContentDev",
-            BuildVariant.Release => "Builds/Content",
-            _ => "Builds/ContentShipping",
+            BuildVariant.Development => "Builds/DevContent",
+            BuildVariant.Release => "Builds/ReleaseContent",
+            _ => "Builds/ShippingContent",
         };
 
         /// <summary>
