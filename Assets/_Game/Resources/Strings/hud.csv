@@ -238,6 +238,7 @@ start.look_none,своя внешность не создана,no character mad
 camp.hr,Отдел кадров,HR tent
 camp.storehouse,Продовольственный склад,Food store
 camp.barracks,Бараки,Barracks
+camp.picked,Выбрано,Picked
 camp.reactor,Реактор,Reactor
 camp.board,Лагерь,The camp
 camp.level,ур. {0}/{1},lvl {0}/{1}

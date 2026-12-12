@@ -493,6 +493,8 @@ namespace Stealth.EditorTools
                 var card = R(sheet, $"Card{i}", UIBuilder.Center, UIBuilder.Center, new Vector2(x, -28), new Vector2(cw, 220));
                 var v = card.gameObject.AddComponent<CampPickCardView>();
                 var paper = Card(card);
+                paper.raycastTarget = true; // (the button's graphic: Img leaves it deaf, and the card took no click)
+                v.Paper = paper;
                 Tape(card, UIBuilder.TopCenter, new Vector2(0, -2), 56, (i % 2 == 0 ? -1 : 1) * 3f);
                 v.Button = card.gameObject.AddComponent<Button>();
                 v.Button.targetGraphic = paper;
@@ -511,6 +513,10 @@ namespace Stealth.EditorTools
                 v.Name.raycastTarget = false;
                 v.Picked = Img(R(card, "Picked", UIBuilder.TopRight, UIBuilder.Center, new Vector2(-18, -18), new Vector2(34, 34)), UiPalette.Good, PaperSprite("tick"));
                 v.Picked.raycastTarget = false;
+                var stamp = Stamp(card, "PickedStamp", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 8), new Vector2(150, 44), L("camp.picked"), 24, -12f);
+                v.PickedStamp = stamp.transform.parent.gameObject;
+                foreach (var g in v.PickedStamp.GetComponentsInChildren<Graphic>(true)) g.raycastTarget = false;
+                v.PickedStamp.SetActive(false);
                 view.Cards[i] = v;
             }
             screen.gameObject.SetActive(false);

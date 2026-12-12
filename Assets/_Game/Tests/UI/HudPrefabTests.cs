@@ -25,5 +25,28 @@ namespace Stealth.Tests
                 if (g.ignoreParentGroups) break;
             }
         }
+    
+
+        /// <summary>
+        /// A button nothing can hit is dead: its target graphic (or something under it) must take raycasts — the camp stands'
+        /// cards had paper built by <c>Img</c> (raycasts off) and no click reached them (2026-12-12).
+        /// </summary>
+        [Test]
+        public void EveryButtonOfTheUiPrefabsHasSomethingToClick()
+        {
+            foreach (var name in new[] { "HUD", "Inventory", "Menu", "StashBoard", "DriveReport" })
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/UI/{name}.prefab");
+                if (prefab == null) continue;
+                foreach (var b in prefab.GetComponentsInChildren<Button>(true))
+                {
+                    bool hit = false;
+                    foreach (var g in b.GetComponentsInChildren<Graphic>(true)) hit |= g.raycastTarget;
+                    Assert.IsTrue(hit, $"{name}: {Path(b.transform)} — no graphic of the button takes raycasts");
+                }
+            }
+        }
+
+        static string Path(Transform t) => t.parent == null ? t.name : Path(t.parent) + "/" + t.name;
     }
 }
