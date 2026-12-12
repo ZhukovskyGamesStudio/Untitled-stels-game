@@ -39,6 +39,8 @@ namespace Stealth.Level
         public bool DarkRoomsDim;
         [Tooltip("How bright a dim lamp is, share of a normal one.")]
         public float DimShare = 0.3f;
+        [Tooltip("How bright the apartment block's basement lamps are, share of a room's usual lamps (bare bulbs under concrete).")]
+        public float BasementLight = 0.45f;
         [Tooltip("The soft warm light of the houses people work and live in (not the hospital, not the abandoned station).")]
         [SerializeField] internal LightMood Mood = new();
 

@@ -177,10 +177,31 @@ namespace Stealth.Tests
                 Assert.GreaterOrEqual(l.MapFlat, 0, $"{name}: the block has the map");
                 var room = l.Plan.Rooms[l.MapRoom];
                 Assert.AreEqual(l.MapFlat, room.Flat, $"{name}: in its flat");
-                Assert.Greater(room.Floor, 0, $"{name}: above the ground floor");
+                Assert.Greater(room.Floor, l.Ground, $"{name}: above the ground floor");
+                Assert.IsTrue(TheoristFlat.Dressed(l, room), $"{name}: the map lies in the conspiracy theorist's flat");
                 Assert.AreEqual(room, l.Plan.RoomAt(l.MapSpot + Vector3.up * 0.3f), $"{name}: its spot is in that room");
             }
             Assert.AreEqual(-1, TestHouses.Get(42, 2).MapFlat, "an office has no map");
+        }
+
+        [Test]
+        public void TheTheoristsFlatHasPilesOfFoldersAndTheBasementWearsThePlantRoomsLook()
+        {
+            foreach (var l in Blocks())
+            {
+                var piles = TheoristFlat.Folders(l);
+                Assert.GreaterOrEqual(piles.Count, 3, $"{l.Seed}: folders about his flat");
+                foreach (var (at, _, count) in piles)
+                {
+                    Assert.IsTrue(TheoristFlat.Dressed(l, l.Plan.RoomAt(new Vector3(at.x, LevelLayout.FloorY(LevelLayout.FloorOf(at.y)) + 0.3f, at.z))), $"{l.Seed}: a pile at {at} is in his flat");
+                    Assert.That(count, Is.InRange(1, 5));
+                }
+                foreach (var r in l.Rooms)
+                {
+                    if (r.Floor < l.Ground) Assert.AreEqual(RoomType.Utility, DecorLooks.LookType(r, l), $"{l.Seed}: basement room {r.Id} ({r.Type}) dressed as a plant room");
+                    else Assert.AreEqual(r.Type, DecorLooks.LookType(r, l));
+                }
+            }
         }
 
         [Test]

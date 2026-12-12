@@ -39,9 +39,49 @@ namespace Stealth.Game
                 yield return new WaitForSeconds(1f);
                 l = ActiveLevel.Layout;
                 Log($"basement: {kind}: objective {l.Objective}, ground {l.Ground}, floors {l.Floors}, lift {l.HasLift}, sealed room {l.SealedRoom}, entry {l.EntryRoom} f{l.Plan.Rooms[l.EntryRoom].Floor}, exit {l.ExitRoom} f{l.Plan.Rooms[l.ExitRoom].Floor}");
-                if (kind == HouseKind.Apartments) yield return Apartments(l);
+                if (kind == HouseKind.Apartments) { yield return Apartments(l); yield return Theorist(l); }
                 if (l.Objective == ObjectiveKind.Conspiracy) { yield return Sealed(l); break; }
             }
+        }
+
+        /// <summary>The conspiracy theorist's flat (TheoristFlat): its door from the landing, his rooms' walls, a pile of folders; the map in the hand.</summary>
+        IEnumerator Theorist(LevelLayout l)
+        {
+            var papers = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(t => t.name.StartsWith("TheoristPaper_")).ToList();
+            var folders = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(t => t.name.StartsWith("SecretFolder_")).ToList();
+            int threads = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Count(t => t.name.StartsWith("TheoristThread_"));
+            Log($"basement: theorist's flat {l.MapFlat}, map room {l.MapRoom}: {papers.Count} papers, {threads} threads, {folders.Count} folders");
+            if (l.MapFlat < 0) yield break;
+            var mine = l.Rooms.Where(r => r.Flat == l.MapFlat).Select(r => r.Id).ToHashSet();
+            var door = l.Doorways.FirstOrDefault(d => mine.Contains(d.RoomA) != mine.Contains(d.RoomB));
+            var outside = l.Plan.Rooms[mine.Contains(door.RoomA) ? door.RoomB : door.RoomA];
+            LookFrom(Toward(At(outside), door.Position, 1.6f), door.Position + Vector3.up * 1.3f);
+            yield return Settle();
+            yield return Shot("theorist_door");
+            int k = 0;
+            foreach (var id in mine)
+            {
+                var room = l.Plan.Rooms[id];
+                var wall = papers.Where(p => l.Plan.RoomAt(p.position)?.Id == id).OrderBy(p => p.name).FirstOrDefault();
+                if (wall == null || k >= 3) continue;
+                var into = wall.forward; // (a paper's face is its −Z: this looks into the wall)
+                LookFrom(Flat(wall.position) - into * 2.2f + Vector3.up * LevelLayout.FloorY(room.Floor), wall.position);
+                yield return Settle();
+                yield return Shot($"theorist_{room.Type}_{k++}");
+            }
+            var pile = folders.FirstOrDefault();
+            if (pile != null)
+            {
+                LookFrom(Flat(pile.position) + new Vector3(0.9f, LevelLayout.FloorY(LevelLayout.FloorOf(pile.position.y + 0.1f)), 0.6f), pile.position);
+                yield return Settle();
+                yield return Shot("theorist_folders");
+            }
+            // a map found here in the hand (it keeps this house: RouteSheet.Stamp)
+            var level = GameManager.Instance.Level;
+            Me.Inventory.GiveToHandServer(Items.ItemCatalog.ShelterMap, RouteSheet.Stamp(level.Index, level.Lane));
+            LookFrom(At(l.Plan.Rooms[l.MapRoom]), At(l.Plan.Rooms[l.MapRoom]) + Vector3.forward * 3f + Vector3.down * 1.2f);
+            yield return Settle();
+            yield return Shot("held_map");
         }
 
         IEnumerator Apartments(LevelLayout l)

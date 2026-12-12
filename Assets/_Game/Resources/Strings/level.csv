@@ -17,3 +17,5 @@ house.horns,Рога и Копыта,Horns & Hooves
 house.forms,ООО;ОАО;АО;ЗАО;ПАО;ГК,LLC;Inc.;Corp.;Ltd.;PLC;Group
 house.name_starts,Рога;Вектор;Гипер;Мега;Техно;Кибер;Альфа;Нео;Инфо;Сигма;Байт;Пиксель;Квант;Облако;Север;Протон;Стек;Бит;Терра;Спектр,Horns;Vector;Hyper;Mega;Techno;Cyber;Alpha;Neo;Info;Sigma;Byte;Pixel;Quantum;Cloud;North;Proton;Stack;Bit;Terra;Spectrum
 house.name_ends,Софт;Системс;Лаб;Групп;Плюс;Интеграция;Консалтинг;Логистик;Девелопмент;Холдинг;Решения;Сервис;Технологии;Трейд;Капитал;Инвест;Дата;Сеть;Нова,Soft;Systems;Lab;Group;Plus;Integration;Consulting;Logistics;Development;Holding;Solutions;Service;Tech;Trade;Capital;Invest;Data;Net;Nova
+# The conspiracy theorist's flat (TheoristFlat): the stamp on his folders
+prop.secret,СЕКРЕТНО,TOP SECRET

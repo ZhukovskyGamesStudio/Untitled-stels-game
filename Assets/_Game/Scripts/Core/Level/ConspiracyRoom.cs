@@ -9,7 +9,7 @@ namespace Stealth.Level
     /// (<see cref="Game.RunMap.ConspiracyLane"/>), in place of the vault or the hostage. A dead-end room off the ground of
     /// the plan's graph, with a room over it: its doors are boarded up for good (players and robots alike), the way in is a
     /// hatch cut in the floor upstairs with a ladder under it. The hatch has two code locks, letters and digits; their codes
-    /// are written on four notes about the house — one true and one decoy for each lock, nothing says which. Inside: an
+    /// are written on four notes about the house — each lock.s code twice, every note true. Inside: an
     /// upgraded start item, a blueprint, and a piece of clothing on a hanger (an unlock for the account).
     /// </summary>
     public static class ConspiracyRoom
@@ -146,6 +146,9 @@ namespace Stealth.Level
         /// <summary>How far beyond the hole's edge the floor must be the room's: the post and a player in front of its keypads.</summary>
         internal const float PadsClear = 1.35f;
 
+        /// <summary>How many notes give each lock's code (all of them true).</summary>
+        public const int NoteCopies = 2;
+
         static Vector2 Side(int side) => side switch { 0 => Vector2.right, 1 => Vector2.left, 2 => Vector2.up, _ => Vector2.down };
 
         /// <summary>A stair's well or the lift's near the hole on this floor.</summary>
@@ -175,7 +178,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// After the furniture: the room's doors boarded up (a door is put in every doorway of it), its notes about the house
-        /// (true and decoy, each lock's in a random order: four of <paramref name="spots"/>, outside the room), and what lies
+        /// (each lock's code twice, all true: four of <paramref name="spots"/>, outside the room), and what lies
         /// inside: two spots for the item and the blueprint, a wall for the hanger.
         /// </summary>
         public static void Finish(LevelLayout l, List<Vector3> spots)
@@ -189,15 +192,14 @@ namespace Stealth.Level
                 if (d.Kind == EdgeType.Door && (d.RoomA == room.Id || d.RoomB == room.Id)) l.BoardedDoors.Add(l.EnsureDoor(d));
             }
             l.SealedNotes.Clear();
+            // each lock's code written out twice, about the house apart (no decoys: a found note is always right)
             for (int part = 0; part < 2; part++)
             {
                 var alphabet = Alphabets[part];
-                int decoy = CodeLock.RandomCode(rng);
-                for (int k = 0; k < 64 && decoy == l.SealedCodes[part]; k++) decoy = CodeLock.RandomCode(rng);
-                foreach (bool truth in rng.Next(2) == 0 ? new[] { true, false } : new[] { false, true })
+                for (int copy = 0; copy < NoteCopies; copy++)
                 {
                     var spot = SafeCodes.NoteSpot(l, l.SealedHatch, spots, l.SealedNotes, rng);
-                    l.SealedNotes.Add(new CodeSafe { Prop = truth ? part : -1, Alphabet = alphabet, Code = truth ? l.SealedCodes[part] : decoy, Note = spot, NoteYaw = SafeCodes.NoteYaw(l, spot, rng) });
+                    l.SealedNotes.Add(new CodeSafe { Prop = part, Alphabet = alphabet, Code = l.SealedCodes[part], Note = spot, NoteYaw = SafeCodes.NoteYaw(l, spot, rng) });
                 }
             }
             // inside: on its furniture if it has any (the loot's spots in the room), else on its floor; the hanger on a wall

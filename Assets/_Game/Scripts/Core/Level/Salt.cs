@@ -16,7 +16,7 @@ namespace Stealth.Level
         public const int Yard = 0x7A2D;
         public const int Railings = 0x57A1, StairLooks = 0x57A3, PropVariants = 0x7A21, SpiderWebs = 0x5E8, SpiderWebLook = 0x5E9, Screens = 0x5C4E, Pictures = 0x91C7, Ruins = 0x2B1C, RoomLooks = 0x100C, WallThings = 0x7B19;
         // the special places and the main job
-        public const int ShelterMap = 0x3A9E, HideRoom = 0x41DE, KeyDoors = 0x6E7D, Crates = 0xC7A7, CrateContents = 0xC7A8;
+        public const int ShelterMap = 0x3A9E, HideRoom = 0x41DE, KeyDoors = 0x6E7D, Crates = 0xC7A7, CrateContents = 0xC7A8, TheoristFlat = 0x7E0F;
         public const int PointOfInterest = 0x9017, Reinforcements = 0x4E1F;
         // the hostage: a person made like a player's (looks, outfit) and its voice's pitch
         public const int HostageLook = 0x405E;

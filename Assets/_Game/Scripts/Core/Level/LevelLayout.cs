@@ -421,7 +421,7 @@ namespace Stealth.Level
         public Vector3[] SealedClimb;
         /// <summary>The hatch's two code locks: the code of each (<see cref="ConspiracyRoom.Alphabets"/>: letters, then digits).</summary>
         public readonly int[] SealedCodes = new int[2];
-        /// <summary>The notes of the hatch's codes: <see cref="CodeSafe.Prop"/> is the lock (0, 1) a true note opens, −1 a decoy's.</summary>
+        /// <summary>The notes of the hatch's codes: <see cref="CodeSafe.Prop"/> is the lock (0, 1) the note opens.</summary>
         public readonly List<CodeSafe> SealedNotes = new();
         /// <summary>The sealed room's boarded doors (indices in <see cref="AutoDoors"/>): shut for good, for players and robots alike.</summary>
         public readonly HashSet<int> BoardedDoors = new();
@@ -483,6 +483,8 @@ namespace Stealth.Level
         /// <summary>Dark rooms have dim lamps (<see cref="DimShare"/> of the usual brightness) instead of none.</summary>
         public bool DarkRoomsDim;
         public float DimShare = 0.3f;
+        /// <summary>The basement's lamps (below <see cref="Ground"/>), share of the usual brightness.</summary>
+        public float BasementLight = 0.45f;
         /// <summary>The settings of the soft warm light; whether this house has it — <see cref="RoomLighting.MoodOf"/>.</summary>
         internal LightMood Mood = new();
 

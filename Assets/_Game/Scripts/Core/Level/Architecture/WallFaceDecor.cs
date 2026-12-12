@@ -24,7 +24,7 @@ namespace Stealth.Level
                 var room = DecorLooks.RoomOf(post, layout);
                 if (room == null) continue;
                 bool vault = room.Id == layout.VaultRoom;
-                int k = vault ? -1 : g.RoomLooks != null && g.RoomLooks.Length > 0 ? g.RoomLookOf(room.Type, DecorLooks.LookPick(room, layout)) : -1;
+                int k = vault ? -1 : g.RoomLooks != null && g.RoomLooks.Length > 0 ? g.RoomLookOf(DecorLooks.LookType(room, layout), DecorLooks.LookPick(room, layout)) : -1;
                 foreach (var (a, b) in Around(0f, post.Length, Covered(post, shell)))
                 {
                     if (vault) { PlanWallFinish(list, post, a, b, none, true); continue; }
@@ -225,7 +225,7 @@ namespace Stealth.Level
             if (layout != null && layout.Plan != null && g.RoomLooks != null && g.RoomLooks.Length > 0)
             {
                 var room = layout.Plan.RoomAt(at + into * 0.5f + Vector3.up * 0.5f);
-                if (room != null) k = g.RoomLookOf(room.Type, DecorLooks.LookPick(room, layout));
+                if (room != null) k = g.RoomLookOf(DecorLooks.LookType(room, layout), DecorLooks.LookPick(room, layout));
             }
             if (k < 0) return (g.Wall != null ? 0 : -1, -1, 0f);
             var look = g.RoomLooks[k];

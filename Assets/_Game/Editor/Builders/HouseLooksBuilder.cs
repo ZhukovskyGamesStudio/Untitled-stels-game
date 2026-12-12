@@ -237,9 +237,14 @@ namespace Stealth.EditorTools
                     h.KeepStyleRooms = false;
                     foreach (var t in types)
                     {
-                        if (t == RoomType.Utility) continue; // the plant room: the style's plain wall and floor (KeepStyleRooms is off — none of its room looks)
                         switch (t)
                         {
+                            // the technical basement (every room under the street floor wears this: DecorLooks.LookType) and
+                            // the plant rooms: bare concrete overhead and underfoot, grey block walls over a grimy concrete band
+                            case RoomType.Utility:
+                                looks.Add(Room(t, "Fin_BlockGrey", 1.2f, "Real_ConcreteWall", 1.1f, "Ceiling_Concrete", 3f, 3f));
+                                floors.Add(Under(t, "Real_ConcreteClean", 2f));
+                                break;
                             // every flat is decorated its own way (each room one of these, by the seed): papers of three
                             // patterns over parquet, laminate or carpet; kitchens with a splash band of their own tiles; bathrooms
                             // tiled to the ceiling or to head height, over their own floor tiles or mosaic

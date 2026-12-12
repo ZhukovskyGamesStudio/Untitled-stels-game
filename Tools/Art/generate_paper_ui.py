@@ -362,8 +362,98 @@ def house():
     save(solid(m, (255, 255, 255)), "house", w, h)
 
 
+def house_kinds():
+    """The route map's houses, one pen icon per house kind (HouseKind, lower case: house_office…): white, tinted."""
+    w = h = 48
+    lw = int(3 * SS)
+
+    def P(*xy):
+        return [(x * SS, y * SS) for x, y in xy]
+
+    def icon(name, draw):
+        m = Image.new("L", (w * SS, h * SS), 0)
+        d = ImageDraw.Draw(m)
+        draw(d)
+        save(solid(m, (255, 255, 255)), "house_" + name, w, h)
+
+    def box(d, x0, y0, x1, y1):
+        d.line(P((x0, y1), (x0, y0), (x1, y0), (x1, y1), (x0 - 3, y1), (x1 + 3, y1)), fill=255, width=lw, joint="curve")
+
+    def dots(d, xs, ys, r=1.6):
+        for x in xs:
+            for y in ys:
+                d.ellipse(((x - r) * SS, (y - r) * SS, (x + r) * SS, (y + r) * SS), fill=255)
+
+    def office(d):          # a tower with rows of windows
+        box(d, 14, 8, 34, 41)
+        dots(d, (20, 28), (15, 22, 29))
+        d.rectangle(P((22, 34), (26, 41)), fill=255)
+
+    def business(d):        # a shop front: an awning over a wide window
+        box(d, 10, 18, 38, 41)
+        d.line(P((8, 18), (12, 10), (36, 10), (40, 18), (8, 18)), fill=255, width=lw, joint="curve")
+        d.line(P((16, 10), (14, 18)), fill=255, width=int(2 * SS))
+        d.line(P((24, 10), (24, 18)), fill=255, width=int(2 * SS))
+        d.line(P((32, 10), (34, 18)), fill=255, width=int(2 * SS))
+        d.rectangle(P((14, 25), (24, 33)), outline=255, width=int(2 * SS))
+        d.rectangle(P((29, 27), (34, 41)), fill=255)
+
+    def datacenter(d):      # stacked racks with their lights
+        for y in (9, 20, 31):
+            d.rectangle(P((11, y), (37, y + 9)), outline=255, width=lw)
+            dots(d, (16, 21), (y + 4.5,), 1.8)
+            d.line(P((26, y + 4.5), (33, y + 4.5)), fill=255, width=int(2 * SS))
+
+    def warehouse(d):       # a wide shed with a round roof and a roll-up door
+        d.arc(P((6, 6), (42, 40)), 180, 360, fill=255, width=lw)
+        d.line(P((6, 23), (6, 41), (42, 41), (42, 23)), fill=255, width=lw, joint="curve")
+        d.rectangle(P((15, 26), (33, 41)), outline=255, width=int(2 * SS))
+        for y in (30, 34, 38):
+            d.line(P((15, y), (33, y)), fill=255, width=int(1.5 * SS))
+
+    def headquarters(d):    # a tall tower with a flag on top
+        box(d, 15, 14, 33, 41)
+        d.line(P((24, 14), (24, 4)), fill=255, width=int(2.5 * SS))
+        d.polygon(P((24, 4), (33, 7), (24, 10)), fill=255)
+        dots(d, (20, 28), (20, 27))
+        d.rectangle(P((21, 33), (27, 41)), fill=255)
+
+    def hospital(d):        # a house with a cross
+        box(d, 10, 12, 38, 41)
+        d.rectangle(P((21, 17), (27, 35)), fill=255)
+        d.rectangle(P((15, 23), (33, 29)), fill=255)
+
+    def garage(d):          # a low garage, a ribbed door
+        d.line(P((7, 20), (24, 11), (41, 20)), fill=255, width=lw, joint="curve")
+        d.line(P((10, 18), (10, 41), (38, 41), (38, 18)), fill=255, width=lw, joint="curve")
+        d.rectangle(P((15, 24), (33, 41)), outline=255, width=int(2 * SS))
+        for y in (28, 32, 36):
+            d.line(P((15, y), (33, y)), fill=255, width=int(1.5 * SS))
+
+    def apartments(d):      # a block of flats: many small windows, a door in the middle
+        box(d, 9, 7, 39, 41)
+        dots(d, (15, 21, 27, 33), (13, 19, 25, 31), 1.5)
+        d.rectangle(P((21, 35), (27, 41)), fill=255)
+
+    def abandoned(d):       # a house with a broken roof and a boarded window
+        d.line(P((9, 22), (18, 13), (21, 17), (25, 10), (39, 22)), fill=255, width=lw, joint="curve")
+        d.line(P((12, 20), (12, 41), (36, 41), (36, 24)), fill=255, width=lw, joint="curve")
+        d.line(P((17, 26), (29, 34)), fill=255, width=int(2.5 * SS))
+        d.line(P((17, 34), (29, 26)), fill=255, width=int(2.5 * SS))
+
+    def testrooms(d):       # a flask
+        d.line(P((19, 8), (19, 20), (10, 39), (38, 39), (29, 20), (29, 8)), fill=255, width=lw, joint="curve")
+        d.line(P((16, 8), (32, 8)), fill=255, width=lw)
+        d.polygon(P((14, 31), (34, 31), (37, 38), (11, 38)), fill=255)
+
+    for name, f in (("office", office), ("business", business), ("datacenter", datacenter), ("warehouse", warehouse),
+                    ("headquarters", headquarters), ("hospital", hospital), ("garage", garage), ("apartments", apartments),
+                    ("abandoned", abandoned), ("testrooms", testrooms)):
+        icon(name, f)
+
+
 if __name__ == "__main__":
     for f in (paper, card, shadow, sticky, tape, clip, stamp_frame, stamp_ink, box, outline, button, checkbox, tick, cross,
-              highlight, keycap, pin, sticker, graph, lines, dial_face, dial_knob, pointer, ring, house):
+              highlight, keycap, pin, sticker, graph, lines, dial_face, dial_knob, pointer, ring, house, house_kinds):
         f()
     print("ok", OUT)

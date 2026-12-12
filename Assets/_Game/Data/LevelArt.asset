@@ -2158,6 +2158,17 @@ MonoBehaviour:
   SealedHatch: {fileID: 2866804547620681201, guid: e37cdc0372bf7b4419b8c06d87d7329a, type: 3}
   SealedLadder: {fileID: 3008254635332713235, guid: e970cdf1584d4634b9a7f885f8387884, type: 3}
   Boards: {fileID: 5021526963894331724, guid: f8ddd63955c51b342a6fc8356b07cf0f, type: 3}
+  TheoristPapers:
+  - {fileID: 1106886867807208619, guid: b6a2ebf5d24fdc34d9e4d296756f031b, type: 3}
+  - {fileID: 7002412128021272263, guid: 958d368ef897dbf4c8045110890745bf, type: 3}
+  - {fileID: 3557340303839795153, guid: ce86c25482aed9641ae6dc834a245e2d, type: 3}
+  - {fileID: 2725332465428863268, guid: b48078ec0bd22e44f97e438352aef130, type: 3}
+  - {fileID: 3813516437105402622, guid: fe305dabf3a0fc54880be2fe4a7d8f55, type: 3}
+  - {fileID: 8257916490156867017, guid: 80c1dc0e4e1912a42a9361e63e0e79ce, type: 3}
+  - {fileID: 7271756737234223591, guid: 3f6c6476463b7594dbb6ce254849ce8c, type: 3}
+  - {fileID: 8676746155423468276, guid: 2dc91b5ef85c0034ab11925bac6f3949, type: 3}
+  TheoristThread: {fileID: 1233187644045126280, guid: 0378266945233244fae225d5bc12aa7f, type: 3}
+  SecretFolder: {fileID: 2096539095629123314, guid: e109297b5cfdf4a458186733916dc686, type: 3}
   ClothesHanger: {fileID: 5409882038589941479, guid: 2a5c574aa819a694e822d34cdaed9adc, type: 3}
   ShaftLink: {fileID: 725104108348211422, guid: 573baefb7f72119428d44f9e4050a109, type: 3}
   CityLamp: {fileID: 4567454582595928682, guid: 6337ae86f8becf545b2ff8cd18850e06, type: 3}

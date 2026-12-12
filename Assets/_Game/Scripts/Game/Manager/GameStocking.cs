@@ -104,6 +104,8 @@ namespace Stealth.Game
         void HideShelterMap(LevelLayout layout, List<int> free, Dictionary<int, (Items.Storage storage, int part)> parts, System.Random rng)
         {
             if (layout.MapFlat < 0) return;
+            // the map is drawn for good from this house (its colour byte: where it was found, RouteSheet.Stamp)
+            byte found = RouteSheet.Stamp(m_Game.Level.Index, m_Game.Level.Lane);
             int best = -1, bestRank = -1;
             foreach (int key in free)
             {
@@ -117,11 +119,11 @@ namespace Stealth.Game
             }
             if (best >= 0)
             {
-                m_Game.Hidden[best] = (ItemCatalog.ShelterMap, 0);
+                m_Game.Hidden[best] = (ItemCatalog.ShelterMap, found);
                 free.Remove(best);
                 return;
             }
-            m_Game.SpawnItemServer(ItemCatalog.ShelterMap, 0, layout.MapSpot + Vector3.up * 0.1f, rng.Next(360));
+            m_Game.SpawnItemServer(ItemCatalog.ShelterMap, found, layout.MapSpot + Vector3.up * 0.1f, rng.Next(360));
         }
     }
 }

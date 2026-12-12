@@ -31,13 +31,20 @@ namespace Stealth.Level
         {
             if (g.RoomLooks == null || g.RoomLooks.Length == 0) return -1;
             var room = RoomOf(f, layout);
-            return room != null ? g.RoomLookOf(room.Type, LookPick(room, layout)) : -1;
+            return room != null ? g.RoomLookOf(LookType(room, layout), LookPick(room, layout)) : -1;
         }
 
         /// <summary>
         /// Which of a room type's several looks this very room wears (<see cref="StyleGeometry.RoomLookOf"/>): from the house seed —
         /// a hospital's pharmacy and intensive care by what they are (<see cref="ClinicRooms.PharmacyLayoutOf"/>, <see cref="ClinicRooms.IcuLayoutOf"/>: their looks are listed in that order).
         /// </summary>
+        /// <summary>
+        /// The room type whose look a room wears: its own, but every room under the street floor (the apartment block's
+        /// technical basement: its corridor and stair hall too) is dressed as a plant room — no stairwell paint down there.
+        /// </summary>
+        public static RoomType LookType(PlanRoom room, LevelLayout layout) =>
+            layout != null && room != null && room.Floor < layout.Ground ? RoomType.Utility : room != null ? room.Type : default;
+
         public static int LookPick(PlanRoom room, LevelLayout layout)
         {
             if (layout == null || room == null) return 0;
@@ -49,7 +56,7 @@ namespace Stealth.Level
         /// <summary>The look of a room type with a ceiling of its own, or −1.</summary>
         internal static int CeilingLookOf(PlanRoom room, StyleGeometry g, LevelLayout layout)
         {
-            int k = g != null ? g.RoomLookOf(room.Type, LookPick(room, layout)) : -1;
+            int k = g != null ? g.RoomLookOf(LookType(room, layout), LookPick(room, layout)) : -1;
             return k >= 0 && g.RoomLooks[k].Ceiling != null && room.Levels == 1 ? k : -1;
         }
     }
