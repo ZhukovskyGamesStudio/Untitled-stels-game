@@ -47,6 +47,8 @@ namespace Stealth.Game
         double GoAt { get; }
         /// <summary>The fuel the way to a lane costs.</summary>
         int CostOf(int lane);
+        /// <summary>The fuel the drive into the house at <paramref name="depth"/>, <paramref name="lane"/> costs, from any house of the column before (the route map).</summary>
+        int CostInto(int depth, int lane);
         /// <summary>The bench's last combination (outcome in the low byte, the shape above).</summary>
         int LastCombine { get; }
         /// <summary>This run's recipes.</summary>

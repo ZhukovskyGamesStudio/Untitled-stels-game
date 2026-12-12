@@ -11,6 +11,8 @@ using Unity.Netcode.Components;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.UI;
+using Stealth.UI;
 using static Stealth.EditorTools.AssetBuilder;
 using static Stealth.EditorTools.MaterialsBuilder;
 
@@ -21,6 +23,42 @@ namespace Stealth.EditorTools
     /// </summary>
     public static class ActorsBuilder
     {
+        /// <summary>
+        /// The route map drawn on the held shelter map (<see cref="Stealth.UI.RouteSheetView"/>): a world-space canvas on the
+        /// sheet's face (held_map: 0.62 x 0.46 m, tilted back 20 degrees, its face toward the eyes, a little before its curves),
+        /// with hidden templates the view copies: a house, a drive's line, its price in pen, the red circle.
+        /// </summary>
+        static void BuildRouteSheet(Transform map)
+        {
+            var go = new GameObject("RouteSheet", typeof(RectTransform), typeof(Canvas));
+            go.layer = map.gameObject.layer;
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(map, false);
+            var tilt = Quaternion.Euler(20f, 0f, 0f);
+            rt.localPosition = tilt * new Vector3(0f, 0f, -0.024f);
+            rt.localRotation = tilt;
+            rt.localScale = Vector3.one * 0.001f;   // canvas units are millimetres
+            rt.sizeDelta = new Vector2(520f, 380f);
+            go.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            var view = go.AddComponent<Stealth.UI.RouteSheetView>();
+            var area = UIBuilder.R(rt, "Area", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(440f, 300f));
+            view.Area = area;
+            Image Template(string name, Vector2 size, Color color, Sprite sprite)
+            {
+                var img = UIBuilder.Img(UIBuilder.R(area, name, UIBuilder.Center, UIBuilder.Center, Vector2.zero, size), color, sprite);
+                img.raycastTarget = false;
+                img.gameObject.SetActive(false);
+                return img;
+            }
+            view.LinePrefab = Template("Line", new Vector2(10f, 3.5f), UiPalette.Ink.A(0.85f), null);
+            view.HousePrefab = Template("House", new Vector2(36f, 36f), UiPalette.Ink, PaperBuilder.PaperSprite("house"));
+            view.RingPrefab = Template("Ring", new Vector2(80f, 80f), UiPalette.Stamp, PaperBuilder.PaperSprite("ring"));
+            var cost = PaperBuilder.Ink(UIBuilder.R(area, "Cost", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(70f, 30f)), "0", 26, TextAnchor.MiddleCenter, PaperBuilder.Face.Hand, UiPalette.Pen);
+            cost.raycastTarget = false;
+            cost.gameObject.SetActive(false);
+            view.CostPrefab = cost;
+        }
+
         internal const string RobotPrefabs = PrefabsDir + "/Robots";
 
         internal const string SensorPrefabs = PrefabsDir + "/Sensors";
@@ -453,6 +491,7 @@ namespace Stealth.EditorTools
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 r.receiveShadows = false;
             }
+            BuildRouteSheet(held.transform);
             held.SetActive(false);
             // anything else held in the hand (PlayerController.HeldThing): its mesh or model, sized to the hand, low right in the view
             // where the flashlight's hand is: the fist's grip on the anchor, pointing ahead (+Z)

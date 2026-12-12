@@ -95,6 +95,23 @@ namespace Stealth.Game
         /// <summary>Rows of the next column this house leads to (1–3, sorted).</summary>
         public IReadOnlyList<int> Next(int depth, int lane) => EdgesFrom(depth)[Mathf.Clamp(lane, 0, LanesAt(depth) - 1)];
 
+        /// <summary>The first column that may have a conspiracy theorist's house (one per column from here on).</summary>
+        public const int ConspiracyFrom = 2;
+
+        /// <summary>
+        /// The row of the house in column <paramref name="depth"/> where a conspiracy theorist lives (its main task is his
+        /// boarded room, <c>ObjectiveKind.Conspiracy</c>), or -1: one per column from <see cref="ConspiracyFrom"/>, its own
+        /// stream. The route map circles it in red while it is one or two houses ahead.
+        /// </summary>
+        public int ConspiracyLane(int depth)
+        {
+            if (depth < ConspiracyFrom) return -1;
+            return new System.Random(LevelRandom.Mix(m_RunSeed, Salt.Conspiracy, depth)).Next(LanesAt(depth));
+        }
+
+        /// <summary>Is the house at this column and row the conspiracy theorist's (<see cref="ConspiracyLane"/>)?</summary>
+        public bool IsConspiracy(int depth, int lane) => lane >= 0 && lane == ConspiracyLane(depth);
+
         /// <summary>Position across the column, 0..1 (for drawing and for linking nearby houses).</summary>
         public float Across(int depth, int lane) => (lane + 0.5f) / LanesAt(depth);
 

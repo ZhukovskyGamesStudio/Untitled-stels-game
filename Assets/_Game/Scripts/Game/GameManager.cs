@@ -207,6 +207,15 @@ namespace Stealth.Game
         public int CostOf(int lane) => Vehicles.CarUpgrades.EngineCost(RunState.RouteCost(Quota, RunState.RouteShare(Level.RunSeed, Level.Index + 1, lane, m_Run.Settings.RouteFuel)),
             Upgrades.Level(Vehicles.CarUpgrade.Engine), GameUpgradeBench.UpgradeSettings); // (the upgraded engine burns less)
 
+        public int CostInto(int depth, int lane)
+        {
+            // the quota of the house the drive leaves: this one's as it is now, a later one's at today's penalties; none from the camp
+            int from = depth - 1;
+            int quota = from == Level.Index ? Quota : from < 0 ? 0 : RunState.QuotaFor(from, m_Run.Penalties, m_Run.Settings, m_Run.Players);
+            return Vehicles.CarUpgrades.EngineCost(RunState.RouteCost(quota, RunState.RouteShare(Level.RunSeed, depth, lane, m_Run.Settings.RouteFuel)),
+                Upgrades.Level(Vehicles.CarUpgrade.Engine), GameUpgradeBench.UpgradeSettings);
+        }
+
         /// <summary>What each way on from here costs, in the order of <see cref="RouteOptions"/> (the HUD's fuel ticks).</summary>
         public void RouteCosts(List<int> output)
         {
