@@ -8,7 +8,7 @@ RD="${RENDERDOC:-/c/Program Files/RenderDoc/qrenderdoc.exe}"
 OUT="$ROOT/Logs/renderdoc"
 mkdir -p "$OUT"
 W() { cygpath -w "$1" 2>/dev/null || echo "$1"; }
-export RD_EXE="$(W "$ROOT/Builds/Windows/USG.exe")"
+export RD_EXE="$(W "$ROOT/Builds/Dev/USG.exe")"
 export RD_LOG="$(W "$OUT/player.log")"
 export RD_CAP="$(W "$OUT/frame")"
 export RD_OUT="$(W "$OUT/frame.txt")"

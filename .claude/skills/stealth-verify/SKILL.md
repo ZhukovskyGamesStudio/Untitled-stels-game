@@ -11,7 +11,7 @@ description: How to verify a change in the USG (untitled stels game) Unity proje
 ## 0. Быстрый цикл
 
 `Tools/dev.sh cycle` — ассеты, тесты и development-билд за один запуск Unity (старт редактора — минута-две, раньше платили трижды);
-если с прошлого такого билда менялся только код, билд «только скрипты» (`Builds/Windows/dev_build_stamp.txt`). Пропуск шагов —
+если с прошлого такого билда менялся только код, билд «только скрипты» (`Builds/Dev/dev_build_stamp.txt`). Пропуск шагов —
 `NOASSETS=1` / `NOTESTS=1` / `NOPLAYER=1`, полный билд — `FULL=1`. Скорость (2026-12-06): «менялся только код» — по **содержимому** файлов (`DevCycle.ContentStamp`, хэши — `Library/ContentStampHashes.txt`), не по времени: сборщик пересохраняет ассеты без изменений; при полном билде в логе `[Cycle] content changed since the last full build: …` — какие файлы его вызвали (новая «дрожь» сборщика — чинить порядок, а не терпеть). Билд «только скрипты» контент не собирает (`ContentBuild.IsComplete`). После переименования сериализуемого класса или поля — `FULL=1`: старый контент со старыми именами иначе останется. Отдельные команды ниже — когда нужен один шаг.
 
 **Model loop (2026-12-08).** One model or material changed: `Tools/dev.sh quick` (a cycle without the tests; ~6 min with
@@ -28,7 +28,7 @@ disk clean — log `[Builder] surface sets: N materials unchanged`). The asset s
 
 | Вариант | Читы (F4, призрак F5) и консоль Unity | Сжатие | Папка |
 | --- | --- | --- | --- |
-| Development (`dev`, его же собирает `cycle`) | есть (`BuildOptions.Development`, профайлер) | нет | `Builds/Windows` |
+| Development (`dev`, его же собирает `cycle`) | есть (`BuildOptions.Development`, профайлер) | нет | `Builds/Dev` |
 | Release (`release`) | нет | нет | `Builds/Release` |
 | Development Shipping (`devship`) | есть | LZ4 | `Builds/DevelopmentShipping` |
 | Release Shipping (`ship`) | нет | LZ4 | `Builds/ReleaseShipping` |
@@ -36,7 +36,7 @@ disk clean — log `[Builder] surface sets: N materials unchanged`). The asset s
 - Читы есть только в development-плеере, редакторе и под автопилотом (`BuildVariants.HasCheats` = `Debug.isDebugBuild || DevFlags.AutotestCheats`, его ставит `-autotest`): панель не открывается, клавиши F4/F5 не читаются и не видны в настройках (`Controls.Offered`), сервер-релиз отвергает чит клиента (`PlayerController.OnCheatRequest`). Под `-autotest` читы работают в любом варианте — сценарии в релизе идут так же. Флаги командной строки (`-autotest`, `-peaceful`) релиз не отключает.
 - Сжатие Shipping: данные плеера — `BuildOptions.CompressWithLz4`, контент — `BuildCompression.LZ4Runtime` (быстрый LZ4, не LZ4HC: `BuildCompression.LZ4` у Unity — это LZ4HC, 3,3 ГБ жал ~19 мин); `COMPRESSION=lz4hc|none` — для сравнения. Простые варианты — без сжатия: быстро собирать. Замер 2026-12-07: контент LZ4 — 131 с (кэш шейдеров тёплый), 3,3 → 1,9 ГБ; плеер Release Shipping целиком ~2,1 ГБ против 3,6 ГБ у Release. Метка движка (`Builds/ContentStamp.txt`, чистить ли кэш шейдеров) — одна на обе папки: кэш общий.
 - Content — one folder per layout (2026-12-08): `Builds/ContentDev` for dev as **loose files** (`BuildVariants.LooseContent`: a changed model rewrites only its own files — 85 s and 1 MB instead of 398 s and the whole 3.5 GB archive), `Builds/Content` for release as one uncompressed archive, `Builds/ContentShipping` for both shipping players as one LZ4 archive; give other players a release or shipping build (one file, not ~11,500). Each folder has a stamp `<folder>Done.txt` (layout, compression and `DevCycle.ContentStamp` of the files it was built from): with the same files the content is not rebuilt (`ContentBuild.Ensure`, log `[Content] up to date`); dev and release no longer share content, so a release after a dev cycle builds its own archive once; `FULL=1` or `CLEANCONTENT=1` rebuild it. Building `Builds/ContentDev` deletes the dev cycle's stamp (its next build is a full one).
-- `Tools/dev.sh run` гоняет development-плеер; `BUILD=release` (и т. п.) — плеер другого варианта (проверка «последний цикл удачен» — только для `Builds/Windows`).
+- `Tools/dev.sh run` гоняет development-плеер; `BUILD=release` (и т. п.) — плеер другого варианта (проверка «последний цикл удачен» — только для `Builds/Dev`).
 
 Сценарии автопилота не ловят большинство багов, что находит игрок: не считай прогон сценария проверкой, гоняй его только по просьбе.
 
