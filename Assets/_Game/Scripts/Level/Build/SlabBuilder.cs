@@ -19,9 +19,12 @@ namespace Stealth.Level
             var plan = Plan;
             var holes = new List<Rect>();
             foreach (var s in Layout.Stairs) if (s.Floor + 1 == f) holes.Add(StairHoles.HoleOf(s));
-            if (Layout.HasLift) holes.Add(Layout.LiftWell); // the lift's cab rides through every floor (a pit under the ground floor: its floor is the cab's)
+            // the lift's cab rides through every floor from the street's (a pit under it: its floor is the cab's; the basement's
+            // shaft under the pit is sealed and floored)
+            if (Layout.HasLift && f >= Layout.Ground) holes.Add(Layout.LiftWell);
             if (f == 0) // the shaft down to the basement, the exit hatch's well (3 x 3 cells each)
                 holes.AddRange(Layout.ShaftHoles);
+            if (Layout.SealedRoom >= 0 && Layout.Plan.Rooms[Layout.SealedRoom].Floor + 1 == f) holes.Add(Layout.SealedHole); // the hatch down into the conspiracy room
             bool Solid(int x, int z)
             {
                 var k = plan.KindAt(f, x, z);
@@ -110,15 +113,18 @@ namespace Stealth.Level
             float yard = CityPlan.Yard, far = 2f * CityPlan.Reach;
             // the ground outside is the street's level (a kerb under the house's floor); the pavements stand on it (BuildCity)
             // (with holes where the shafts go down — to the basement and from the exit hatch: pieces round them)
-            float gy = CityPlan.RoadTop - 0.06f;
+            // (over the apartment block's basement the street is a floor up, and the house's own footprint is cut out of it)
+            float lift = l.GroundY, gy = CityPlan.RoadTop - 0.06f + lift;
             var ground = Rect.MinMaxRect(W / 2 - (W + far) / 2, H / 2 - (H + far) / 2, W / 2 + (W + far) / 2, H / 2 + (H + far) / 2);
-            foreach (var (a, b) in DecorGeometry.CutHoles(ground.min, ground.max, l.ShaftHoles))
+            var holes = l.ShaftHoles;
+            if (l.Ground > 0) holes.Add(new Rect(0f, 0f, W, H));
+            foreach (var (a, b) in DecorGeometry.CutHoles(ground.min, ground.max, holes))
                 Block(Art.OutsideGround, "OutsideGround", new Vector3((a.x + b.x) / 2f, gy, (a.y + b.y) / 2f), new Vector3(b.x - a.x, 0.1f, b.y - a.y));
             // the invisible wall round the yard; the street and the city beyond it are scenery (BuildCity)
-            Block(Art.Fence, "Fence", new Vector3(W / 2, 4f, -yard - 0.5f), new Vector3(W + 2f * yard + 2f, 8f, 1f));
-            Block(Art.Fence, "Fence", new Vector3(W / 2, 4f, H + yard + 0.5f), new Vector3(W + 2f * yard + 2f, 8f, 1f));
-            Block(Art.Fence, "Fence", new Vector3(-yard - 0.5f, 4f, H / 2), new Vector3(1f, 8f, H + 2f * yard + 2f));
-            Block(Art.Fence, "Fence", new Vector3(W + yard + 0.5f, 4f, H / 2), new Vector3(1f, 8f, H + 2f * yard + 2f));
+            Block(Art.Fence, "Fence", new Vector3(W / 2, 4f + lift, -yard - 0.5f), new Vector3(W + 2f * yard + 2f, 8f, 1f));
+            Block(Art.Fence, "Fence", new Vector3(W / 2, 4f + lift, H + yard + 0.5f), new Vector3(W + 2f * yard + 2f, 8f, 1f));
+            Block(Art.Fence, "Fence", new Vector3(-yard - 0.5f, 4f + lift, H / 2), new Vector3(1f, 8f, H + 2f * yard + 2f));
+            Block(Art.Fence, "Fence", new Vector3(W + yard + 0.5f, 4f + lift, H / 2), new Vector3(1f, 8f, H + 2f * yard + 2f));
         }
     }
 }

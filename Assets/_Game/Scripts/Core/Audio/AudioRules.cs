@@ -30,6 +30,9 @@ namespace Stealth.Audio
         /// <summary>Volume of a camera's beeping while it notices someone.</summary>
         public const float CameraBeepVolume = 0.5f;
 
+        /// <summary>A motion sensor beeps like a camera, lower, so the two are told apart by ear.</summary>
+        public const float MotionBeepPitch = 0.75f;
+
         /// <summary>
         /// The camp's chime (a building grew): in the camp, when the board has more «new» stickers than a moment ago — on
         /// coming (back) into the camp with something new, or when a level rises while there (on a client the host's camp

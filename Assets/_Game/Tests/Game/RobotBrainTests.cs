@@ -195,9 +195,18 @@ namespace Stealth.Tests
         public void FlyingRobotsAttackFromAbove()
         {
             m_Body.Position = new Vector3(0, 2.1f, 0); // hovering drone
+            m_Traits.HoverHeight = 2f;
             m_Player.Position = new Vector3(0, 0, 1f);
             Spot();
             Assert.AreEqual(1, m_Body.Attacks.Count, "height does not count for the attack range");
+        }
+
+        [Test]
+        public void WalkersDoNotStrikeAFlightOfStairsUp()
+        {
+            m_Player.Position = new Vector3(0, 2f, 1f); // on the next flight, over the landing
+            Spot();
+            Assert.AreEqual(0, m_Body.Attacks.Count, "a walker's blow does not reach 2 m up");
         }
 
         [Test]

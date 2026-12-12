@@ -49,7 +49,7 @@ namespace Stealth.Level
         /// </summary>
         static void Reserved(PlanContext c, int f, FloorCells g)
         {
-            if (f == 0)
+            if (f == c.Ground)
             {
                 if (UtilityCorner(c, c.Lobby) is RectInt plant)
                 {

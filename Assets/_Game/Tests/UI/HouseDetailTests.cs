@@ -8,7 +8,7 @@ namespace Stealth.Tests
 {
     /// <summary>
     /// Details of a built house: crawl ways start shut by their grilles, exit signs only on the way out, the flats' doors
-    /// numbered, the apartment block's balconies one above the other and safe from the gas.
+    /// numbered, the apartment block's balconies one above the other and out in the gas.
     /// </summary>
     public class HouseDetailTests
     {
@@ -74,14 +74,15 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void BalconiesStandOneAboveTheOtherAndAreTheHouses()
+        public void BalconiesStandOneAboveTheOtherOutInTheGas()
         {
             var l = Block();
             foreach (var b in l.Plan.Balconies)
             {
                 Assert.GreaterOrEqual(b.Floor, 1, "none on the ground floor");
                 var at = new Vector3(b.Area.center.x, LevelLayout.FloorY(b.Floor) + 0.1f, b.Area.center.y);
-                Assert.IsTrue(l.IsInside(at), "no gas on a balcony");
+                Assert.IsFalse(l.IsInside(at), "a balcony is outside: the gas is there too");
+                Assert.IsTrue(l.IsInside(at - new Vector3(b.Out.x, 0f, b.Out.y) * 1.5f), "the room behind it is inside");
                 Assert.IsFalse(l.IsInside(at + new Vector3(b.Out.x, 0f, b.Out.y) * 2f), "the street beyond it is outside");
                 if (b.Floor + 1 < l.Floors)
                     Assert.IsTrue(l.Plan.Balconies.Any(o => o.Floor == b.Floor + 1 && (o.Center - b.Center).magnitude < 0.05f), "the one above stands right over it");

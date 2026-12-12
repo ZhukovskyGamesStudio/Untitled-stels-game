@@ -18,19 +18,22 @@ namespace Stealth.Items
         [Tooltip("The safe it is on: its own body does not stand between the hands and the key.")]
         [SerializeField] internal SafeBox Safe;
 
+        /// <summary>What it types into (its keypad's <see cref="SafeKeypad.Setup"/>): the safe, or a lock of the conspiracy hatch.</summary>
+        internal ICodePad Pad;
+
         public override UseKind Kind => UseKind.SafeKey;
         public override Vector3 Point => transform.position + transform.forward * 0.014f;
         public override float AimRadius => 0.026f;
         public override float Reach => 1.5f;
-        public override Transform ReachRoot => Safe != null ? Safe.transform : transform;
+        public override Transform ReachRoot => Pad != null ? Pad.Root : transform;
 
-        public override bool Usable(PlayerController player) => Safe != null && Safe.HasCode && !Safe.Opened;
+        public override bool Usable(PlayerController player) => Pad != null && Pad.HasCode && !Pad.Opened;
 
         public override string Prompt(PlayerController player, out bool available)
         {
             available = Usable(player);
-            if (Key == CodeLock.Enter || Safe == null) return Loc.T("use.safe_enter");
-            return Loc.F("use.safe_key", CodeLock.Glyph(Safe.Alphabet, Key).ToString());
+            if (Key == CodeLock.Enter || Pad == null) return Loc.T("use.safe_enter");
+            return Loc.F("use.safe_key", CodeLock.Glyph(Pad.Alphabet, Key).ToString());
         }
     }
 }

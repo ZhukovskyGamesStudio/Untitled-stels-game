@@ -174,3 +174,8 @@ look.i_beard,борода,beard
 menu.camp_reset,Сбросить лагерь,Reset the camp
 menu.camp_reset_sure,"Точно? Всё построенное пропадёт","Sure? Everything built will be gone"
 menu.camp_reset_done,Лагерь сброшен,Camp reset
+look.i_parka,анорак,anorak
+look.i_tracksuit,олимпийка,tracksuit top
+look.i_trench,рабочая куртка,work jacket
+look.i_joggers,джоггеры,joggers
+look.i_flares,клёш,flares

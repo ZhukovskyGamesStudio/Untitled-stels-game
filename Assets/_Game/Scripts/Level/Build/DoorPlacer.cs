@@ -72,7 +72,7 @@ namespace Stealth.Level
             var landing = inner.Count > 0 ? inner[0] : Quaternion.Euler(0f, -90f, 0f) * along;
             if (Art.LiftDoor != null)
                 Place(Art.LiftDoor, $"LiftDoor{CurrentFloor}", mid, Quaternion.LookRotation(landing)).GetComponent<LiftDoor>()?.Configure(CurrentFloor);
-            if (CurrentFloor != 0 || Art.LiftCab == null) return;
+            if (CurrentFloor != Layout.Ground || Art.LiftCab == null) return; // (it stands on the street's floor: never in the basement)
             var cab = Art.LiftCab.GetComponent<LiftCab>();
             float half = cab != null ? cab.HalfSize.y : 1.05f;
             // the cab's front a few centimetres off the shaft's wall, its middle in the well across
@@ -80,7 +80,7 @@ namespace Stealth.Level
             var at = new Vector3(well.center.x, 0f, well.center.y);
             var front = mid - landing * (LevelMetrics.WallThickness / 2f + 0.03f + half);
             at += Vector3.Project(front - at, landing);
-            Place(Art.LiftCab, "LiftCab", at, Quaternion.LookRotation(landing)).GetComponent<LiftCab>()?.Configure(Layout.Floors);
+            Place(Art.LiftCab, "LiftCab", at, Quaternion.LookRotation(landing)).GetComponent<LiftCab>()?.Configure(Layout.Floors, Layout.Ground);
         }
 
         /// <summary>The vault's doorway (<see cref="LevelLayout.VaultDoorway"/>) — wider, for the round bank door.</summary>
@@ -142,7 +142,12 @@ namespace Stealth.Level
                         inward.Normalize();
                         room = l.Plan.Rooms[l.StorageRoom].Bounds;
                     }
-                    door.Configure(i, l.LockedDoors.Contains(i), keyed, i == l.VaultDoor, storage, inward, room, DoorRules.LockOf(l.PlanKind, spec.Kind));
+                    bool boarded = l.BoardedDoors.Contains(i);
+                    door.Configure(i, l.LockedDoors.Contains(i) && !boarded, keyed, i == l.VaultDoor, storage, inward, room, DoorRules.LockOf(l.PlanKind, spec.Kind), boarded);
+                    // the planks nailed across it, on both sides (their navmesh obstacle keeps the robots' paths off it)
+                    if (boarded && Art.Boards != null)
+                        foreach (float side in new[] { 0f, 180f })
+                            Place(Art.Boards, "Boards", d.position, d.rotation * Quaternion.Euler(0f, side, 0f));
                     if (storage && Art.ExitButton != null)
                     {
                         // the way out for whoever is locked in: a push button on the room's side of the wall, on the side of

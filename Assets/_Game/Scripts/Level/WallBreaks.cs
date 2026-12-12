@@ -37,7 +37,7 @@ namespace Stealth.Level
             // not a way round a lock: the vault, the hidden room, the storage room, a room behind a key door
             foreach (int room in new[] { w.RoomA, w.RoomB })
             {
-                if (room == l.VaultRoom || room == l.HiddenRoom || room == l.StorageRoom) return false;
+                if (room == l.VaultRoom || room == l.HiddenRoom || room == l.StorageRoom || room == l.SealedRoom) return false;
                 foreach (var k in l.KeyDoors) if (k.Rooms != null && k.Rooms.Contains(room)) return false;
             }
             float width = Width;

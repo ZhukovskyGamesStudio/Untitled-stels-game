@@ -66,12 +66,12 @@ namespace Stealth.Level
             var seen = new HashSet<int>();
             foreach (var room in dead)
             {
-                if (!seen.Add(room.Id)) continue;
+                if (!seen.Add(room.Id) || room.Id == l.SealedRoom) continue; // (boarded up: none gets out)
                 // the part this room belongs to: the dead rooms joined to it
                 var part = new List<PlanRoom> { room };
                 for (int k = 0; k < part.Count; k++)
                     foreach (var o in dead)
-                        if (!seen.Contains(o.Id) && Joined(l, part[k].Id, o.Id)) { seen.Add(o.Id); part.Add(o); }
+                        if (o.Id != l.SealedRoom && !seen.Contains(o.Id) && Joined(l, part[k].Id, o.Id)) { seen.Add(o.Id); part.Add(o); }
                 bool lived = false;
                 foreach (var sp in l.RobotSpawns)
                     if (RobotRoster.FactionOf(sp.Kind) == Faction.Renegade && part.Exists(r => l.RoomAt(sp.Position + Vector3.up * 0.3f) == r)) lived = true;

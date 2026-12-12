@@ -238,6 +238,7 @@ start.look_none,своя внешность не создана,no character mad
 camp.hr,Отдел кадров,HR tent
 camp.storehouse,Продовольственный склад,Food store
 camp.barracks,Бараки,Barracks
+camp.picked,Выбрано,Picked
 camp.reactor,Реактор,Reactor
 camp.board,Лагерь,The camp
 camp.level,ур. {0}/{1},lvl {0}/{1}
@@ -288,3 +289,9 @@ chief.give.barracks.one,Там наверху ещё есть люди. Выта
 chief.give.barracks.many,Там наверху ещё есть люди. Вытащите их,There are still people up there. Get them out
 chief.give.reactor.one,Реактору нужны детали. Найди и передай курьеру,"The reactor needs parts. Find one, hand it to the courier"
 chief.give.reactor.many,Реактору нужны детали. Найдите и передайте курьеру,"The reactor needs parts. Find one, hand it to the courier"
+use.sealed_locked,люк заперт на два кода,the hatch is locked with two codes
+use.clothes_take,забрать одежду,take the clothes
+hud.job.sealed_find,Найдите люк конспиролога,Find the conspiracy theorist's hatch
+hud.job.sealed_codes,Наберите коды на люке {0}/{1},Enter the hatch's codes {0}/{1}
+hud.job.sealed_open,Спуститесь в люк,Go down the hatch
+hud.job.sealed_done,Комната конспиролога вскрыта,The conspiracy theorist's room is open

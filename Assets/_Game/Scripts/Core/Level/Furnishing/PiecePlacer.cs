@@ -41,8 +41,10 @@ namespace Stealth.Level
                     b.Pieces.RemoveAt(i);
                 }
             // what the house would not have (a hospital's arcade machine, its robot arm)
-            foreach (var p in b.Pieces)
-                if (!PropBelonging.Belongs(Layout.PlanKind, p.Kind) || !PropBelonging.BelongsIn(Layout.PlanKind, room.Type, p.Kind)) return false;
+            // (the vault is the vault whatever the room was: its cash shelves, boxes and gold stand in a hospital's lab too)
+            if (room.Id != Layout.VaultRoom)
+                foreach (var p in b.Pieces)
+                    if (!PropBelonging.Belongs(Layout.PlanKind, p.Kind) || !PropBelonging.BelongsIn(Layout.PlanKind, room.Type, p.Kind)) return false;
             // one water cooler, one clock… per room
             foreach (var p in b.Pieces)
             {

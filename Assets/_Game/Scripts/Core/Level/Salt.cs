@@ -16,7 +16,7 @@ namespace Stealth.Level
         public const int Yard = 0x7A2D;
         public const int Railings = 0x57A1, StairLooks = 0x57A3, PropVariants = 0x7A21, SpiderWebs = 0x5E8, SpiderWebLook = 0x5E9, Screens = 0x5C4E, Pictures = 0x91C7, Ruins = 0x2B1C, RoomLooks = 0x100C, WallThings = 0x7B19;
         // the special places and the main job
-        public const int ShelterMap = 0x3A9E, HideRoom = 0x41DE, KeyDoors = 0x6E7D, Crates = 0xC7A7, CrateContents = 0xC7A8;
+        public const int ShelterMap = 0x3A9E, HideRoom = 0x41DE, KeyDoors = 0x6E7D, Crates = 0xC7A7, CrateContents = 0xC7A8, TheoristFlat = 0x7E0F;
         public const int PointOfInterest = 0x9017, Reinforcements = 0x4E1F;
         // the hostage: a person made like a player's (looks, outfit) and its voice's pitch
         public const int HostageLook = 0x405E;
@@ -25,7 +25,7 @@ namespace Stealth.Level
         // code safes: which safes take a keypad and their codes; where their notes lie
         public const int CodeSafes = 0xC0DE, CodeNotes = 0xC0D7, SafeLoot = 0x5AF1, DrugCodes = 0xD2C0;
         // the sewer
-        public const int Sewer = 0x5E3E, SewerHall = 0x5E4A, Camp = 0xCA3B, CampPeople = 0xCA3C, Stalls = 0x5A11, StallDeals = 0x5A12, StallTrade = 0x5A13, StallPeople = 0x5A14, CarUnload = 0xCA60, CarLoad = 0xCA61, RouteFuel = 0xF0E1, RouteLate = 0x1A7E, RouteApart = 0x1A7F;
+        public const int Sewer = 0x5E3E, SewerHall = 0x5E4A, Camp = 0xCA3B, CampPeople = 0xCA3C, Stalls = 0x5A11, StallDeals = 0x5A12, StallTrade = 0x5A13, StallPeople = 0x5A14, CarUnload = 0xCA60, CarLoad = 0xCA61, RouteFuel = 0xF0E1, RouteLate = 0x1A7E, RouteApart = 0x1A7F, Conspiracy = 0xC0A5, ConspiracyNotes = 0xC0A6;
         // crafting: the run's recipes, what breaks at a failed combine, the blueprints and chess pieces of a house, what an unscrewed device drops
         public const int Recipes = 0xC4AF, CraftBreak = 0xC4B0, Blueprints = 0xB1E9, ChessPieces = 0xC4E5, Unscrewed = 0x5C3E;
         // the car upgrade bench: the run's recipe of every upgrade and level

@@ -207,6 +207,15 @@ namespace Stealth.Game
         public int CostOf(int lane) => Vehicles.CarUpgrades.EngineCost(RunState.RouteCost(Quota, RunState.RouteShare(Level.RunSeed, Level.Index + 1, lane, m_Run.Settings.RouteFuel)),
             Upgrades.Level(Vehicles.CarUpgrade.Engine), GameUpgradeBench.UpgradeSettings); // (the upgraded engine burns less)
 
+        public int CostInto(int depth, int lane)
+        {
+            // the quota of the house the drive leaves: this one's as it is now, a later one's at today's penalties; none from the camp
+            int from = depth - 1;
+            int quota = from == Level.Index ? Quota : from < 0 ? 0 : RunState.QuotaFor(from, m_Run.Penalties, m_Run.Settings, m_Run.Players);
+            return Vehicles.CarUpgrades.EngineCost(RunState.RouteCost(quota, RunState.RouteShare(Level.RunSeed, depth, lane, m_Run.Settings.RouteFuel)),
+                Upgrades.Level(Vehicles.CarUpgrade.Engine), GameUpgradeBench.UpgradeSettings);
+        }
+
         /// <summary>What each way on from here costs, in the order of <see cref="RouteOptions"/> (the HUD's fuel ticks).</summary>
         public void RouteCosts(List<int> output)
         {
@@ -340,7 +349,7 @@ namespace Stealth.Game
             var level = Tuning.LevelOf(HouseKinds.Of(info.Seed, info.Index)); // (the test rooms: their own settings)
             ItemCatalog.ConfigureLoot(level.Loot.Table); // what this house's loot is (every peer: the same table)
             FrameBudget.Step = "the plan (generated in the background, else here)";
-            var layout = Arrivals.TakePrepared(info) ?? LevelGenerator.Generate(info.Seed, info.Index, level.Building, level.Security, Mathf.Max(1, info.Players), level.Features);
+            var layout = Arrivals.TakePrepared(info) ?? LevelGenerator.Generate(info.Seed, info.Index, level.Building, level.Security, Mathf.Max(1, info.Players), level.Features, info.Conspiracy);
             // what this house places and the game does not hold always (P27): loaded before it is built — on the drive
             // asynchronously, a house built at once in this frame
             FrameBudget.Step = "the house's own furniture: loading";
@@ -616,6 +625,9 @@ namespace Stealth.Game
         /// <summary>Server, cheat: a house of this kind now (<see cref="GameStarts.StartHouseServer"/>).</summary>
         public void StartHouseServer(HouseKind kind) => Starts.StartHouseServer(kind);
 
+        /// <summary>The autopilot: a house of <paramref name="kind"/> where the conspiracy theorist lives (<see cref="GameStarts.StartConspiracyHouseServer"/>).</summary>
+        public void StartConspiracyHouseServer(HouseKind kind) => Starts.StartConspiracyHouseServer(kind);
+
         /// <summary>Server: a player pressed R after a failed run (<see cref="GameStarts.RestartRunServer"/>).</summary>
         public void RestartRunServer() => Starts.RestartRunServer();
 
@@ -785,12 +797,28 @@ namespace Stealth.Game
                 return new UI.ObjectiveState
                 {
                     Kind = l.Objective,
-                    Found = l.Objective == ObjectiveKind.Vault ? IsOpened(OpenKeys.Stage(JobStage.VaultFound)) || VaultSolved > 0 : IsOpened(OpenKeys.Stage(JobStage.CageFound)),
-                    Solved = VaultSolved,
-                    Locks = l.VaultConsoles.Count,
+                    Found = l.Objective switch
+                    {
+                        ObjectiveKind.Vault => IsOpened(OpenKeys.Stage(JobStage.VaultFound)) || VaultSolved > 0,
+                        ObjectiveKind.Conspiracy => IsOpened(OpenKeys.Stage(JobStage.ConspiracyFound)) || SealedSolved > 0,
+                        _ => IsOpened(OpenKeys.Stage(JobStage.CageFound)),
+                    },
+                    Solved = l.Objective == ObjectiveKind.Conspiracy ? SealedSolved : VaultSolved,
+                    Locks = l.Objective == ObjectiveKind.Conspiracy ? ConspiracyRoom.Alphabets.Length : l.VaultConsoles.Count,
                     KeyHeld = IsOpened(OpenKeys.Stage(JobStage.CageKeyHeld)),
                     Done = ObjectiveDone,
                 };
+            }
+        }
+
+        /// <summary>How many of the conspiracy hatch's code locks the team has opened.</summary>
+        int SealedSolved
+        {
+            get
+            {
+                int n = 0;
+                for (int part = 0; part < ConspiracyRoom.Alphabets.Length; part++) if (IsOpened(OpenKeys.Safe(ConspiracyRoom.LockIndex(part)))) n++;
+                return n;
             }
         }
 
@@ -818,6 +846,7 @@ namespace Stealth.Game
                 {
                     ObjectiveKind.Vault => IsOpened(OpenKeys.Stage(JobStage.VaultEntered)),
                     ObjectiveKind.Hostage => l.Cage >= 0 && IsOpened(OpenKeys.CageOpen(l.Cage)),
+                    ObjectiveKind.Conspiracy => IsOpened(OpenKeys.Stage(JobStage.ConspiracyEntered)),
                     _ => false,
                 };
             }

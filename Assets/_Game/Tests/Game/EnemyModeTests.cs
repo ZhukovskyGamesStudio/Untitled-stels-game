@@ -37,7 +37,9 @@ namespace Stealth.Tests
                 {
                     var room = l.Plan.Rooms[id];
                     Assert.AreEqual(RoomType.ChargingStation, room.Type);
-                    Assert.Greater(ChargingRooms.Preference(l.ChargingFrom[id]), 0f, $"seed {l.Seed}: taken from a {l.ChargingFrom[id]}");
+                    // (or one of the apartment block's basement plant rooms: ApartmentRules.ChargingPreference)
+                    bool basement = room.Floor < l.Ground && l.ChargingFrom[id] == RoomType.Utility;
+                    Assert.IsTrue(basement || ChargingRooms.Preference(l.ChargingFrom[id]) > 0f, $"seed {l.Seed}: taken from a {l.ChargingFrom[id]}");
                     var kinds = l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == room.Id).Select(p => p.Kind).ToList();
                     Assert.Contains(PropKind.ChargingDock, kinds, $"seed {l.Seed}: no dock in room {id}");
                 }

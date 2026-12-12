@@ -205,6 +205,8 @@ namespace Stealth.Level
         public bool NeedsKey { get; private set; }
         /// <summary>The vault's door: opened by its three lock panels (not hacked, no key).</summary>
         public bool Vault { get; private set; }
+        /// <summary>Boarded up for good (the conspiracy theorist's room, <see cref="LevelLayout.BoardedDoors"/>): shut for players and robots alike, nothing on it to use.</summary>
+        public bool Boarded { get; private set; }
         /// <summary>The storage room's door: opened from the door terminal, or from inside.</summary>
         public bool Storage { get; private set; }
         /// <summary>The storage room's door: the way into the room (flat, unit).</summary>
@@ -271,14 +273,15 @@ namespace Stealth.Level
         int m_ShownLock = -1;
 
         public void Configure(int index, bool locked, bool keyed = false, bool vault = false, bool storage = false, Vector3 inward = default, Rect room = default,
-            LockKind kind = LockKind.Electronic)
+            LockKind kind = LockKind.Electronic, bool boarded = false)
         {
             m_Lock = kind;
+            Boarded = boarded;
             m_Posed = false;
             Room = room;
             Index = index;
-            m_BuiltLock = locked || keyed || vault || storage;
-            NeedsKey = keyed || vault; // neither can be hacked
+            m_BuiltLock = locked || keyed || vault || storage || boarded;
+            NeedsKey = keyed || vault || boarded; // none of them can be hacked
             Vault = vault;
             Storage = storage;
             Inward = inward;
@@ -317,6 +320,7 @@ namespace Stealth.Level
         /// <summary>Server: one frame of the door's word; true when it changed.</summary>
         public bool StepServer(float dt)
         {
+            if (Boarded) return false; // (shut for good: not even for a robot)
             var here = transform.position;
             bool waits = Time.time < m_RobotUntil;
             var bot = TheStorageBot; // the team's storage robot: the door opens for it at once, it does not stop
@@ -586,7 +590,7 @@ namespace Stealth.Level
             if (lampsSame) return;
             m_Block ??= new MaterialPropertyBlock();
             var c = locked ? (NeedsKey ? KeyColor : LockedColor) : OpenColor;
-            Show(LockLamps, HasLock && (unit || NeedsKey || Storage)); // a padlock has no lamps
+            Show(LockLamps, !Boarded && HasLock && (unit || NeedsKey || Storage)); // a padlock has no lamps
             Show(UnitLamps, unit);
             if (Pictures == null) return;
             foreach (var r in Pictures)

@@ -61,6 +61,17 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ABlowFromTheFloorDoesNotReachTheNextFlightOfStairs()
+        {
+            var robot = Vector3.zero;
+            float aim = TelegraphRules.AimRise;
+            Assert.IsTrue(TelegraphRules.Lands(AttackKind.Hit, robot, new Vector3(0f, aim + 0.5f, 1f), Vector3.zero, 1.7f), "a few stairs up");
+            Assert.IsFalse(TelegraphRules.Lands(AttackKind.Hit, robot, new Vector3(0f, aim + 2f, 1f), Vector3.zero, 1.7f), "the flight above, 2 m up");
+            Assert.IsFalse(TelegraphRules.Lands(AttackKind.Hit, robot, new Vector3(0f, aim - 2f, 1f), Vector3.zero, 1.7f), "the flight below");
+            Assert.IsTrue(TelegraphRules.Lands(AttackKind.Hit, robot, new Vector3(0f, aim - 2f, 1f), Vector3.zero, 1.7f, hover: 2f), "a hovering robot dives at any height");
+        }
+
+        [Test]
         public void AShotGoesWhereItWasAimedNotWhereThePlayerIsNow()
         {
             var aim = new Vector3(5f, 1f, 0f);

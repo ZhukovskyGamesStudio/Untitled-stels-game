@@ -31,6 +31,7 @@ namespace Stealth.Level
                 (litColor, litIntensity) = RoomLighting.ByZone(zone, litColor, litIntensity);
             }
             bool dead = zone == DangerZone.Dead;
+            if (r.Floor < Layout.Ground) { intensity *= Layout.BasementLight; litIntensity *= Layout.BasementLight; } // the basement: dim bulbs
             float ceiling = LevelLayout.FloorY(r.Floor + r.Levels - 1) + LevelMetrics.WallHeight;
             var (extraRange, boost) = RoomLighting.TallRoom(r.Levels, LampRange); // an atrium: its floor lies storeys below the lamps
             int k = 0;
@@ -69,9 +70,15 @@ namespace Stealth.Level
         /// </summary>
         internal void BuildCodeNotes()
         {
-            if (Art.CodeNote == null || Layout.CodeSafes.Count == 0) return;
+            if (Art.CodeNote == null || Layout.CodeSafes.Count + Layout.SealedNotes.Count == 0) return;
             Physics.SyncTransforms(); // (the props were just placed)
-            foreach (var c in Layout.CodeSafes)
+            foreach (var c in Layout.CodeSafes) PlaceNote(c, $"CodeNote_{c.Prop}", false);
+            for (int i = 0; i < Layout.SealedNotes.Count; i++) PlaceNote(Layout.SealedNotes[i], $"SealedNote_{i}", true);
+        }
+
+        /// <summary>A code's note on the furniture under its spot; the conspiracy hatch's in red ink.</summary>
+        void PlaceNote(CodeSafe c, string name, bool sealedRoom)
+        {
             {
                 // the upward-facing surface nearest the spot's height, above or below it: the ray used to start 6 cm over the
                 // spot and reach 40 cm — a top higher than the planned one began inside the piece (not hit), a lower one was
@@ -85,8 +92,95 @@ namespace Stealth.Level
                     float off = Mathf.Abs(h.point.y - c.Note.y);
                     if (h.normal.y > 0.7f && off < best) { best = off; at = h.point + Vector3.up * 0.001f; }
                 }
-                var go = Place(Art.CodeNote, $"CodeNote_{c.Prop}", at, Quaternion.Euler(0f, c.NoteYaw, 0f));
-                if (go.TryGetComponent<CodeNote>(out var note)) note.Show(Items.CodeLock.Text(c.Alphabet, c.Code));
+                var go = Place(Art.CodeNote, name, at, Quaternion.Euler(0f, c.NoteYaw, 0f));
+                if (go.TryGetComponent<CodeNote>(out var note))
+                {
+                    note.Show(Items.CodeLock.Text(c.Alphabet, c.Code));
+                    if (sealedRoom && note.Label != null) note.Label.color = UI.UiPalette.Stamp;
+                }
+            }
+        }
+
+        readonly List<TheoristPaper> m_Papers = new();
+        readonly List<(Vector3 a, Vector3 b)> m_Threads = new();
+
+        /// <summary>
+        /// The apartment block's conspiracy theorist's flat (<see cref="TheoristFlat"/>): papers pinned over his walls, red
+        /// threads between their pins, piles of secret folders on his tables and floors (laid on what is under them). Decor:
+        /// no colliders.
+        /// </summary>
+        internal void BuildTheoristFlat()
+        {
+            var l = Layout;
+            if (l.MapFlat < 0 || Art.TheoristPapers == null || Art.TheoristPapers.Length == 0) return;
+            TheoristFlat.Papers(Shell, l, m_Papers, m_Threads);
+            for (int i = 0; i < m_Papers.Count; i++)
+            {
+                var p = m_Papers[i];
+                var prefab = Art.TheoristPapers[p.Variant % Art.TheoristPapers.Length];
+                // its face (−Z) towards the room: the yaw looks into the room, so turn half round; then tilt it on the wall
+                var turn = Quaternion.Euler(0f, p.Yaw + 180f, 0f) * Quaternion.Euler(0f, 0f, -p.Roll);
+                if (prefab != null) Place(prefab, $"TheoristPaper_{i}", p.Position, turn);
+            }
+            if (Art.TheoristThread != null)
+                for (int i = 0; i < m_Threads.Count; i++)
+                {
+                    var (a, b) = m_Threads[i];
+                    var d = b - a;
+                    if (d.sqrMagnitude < 0.0004f) continue;
+                    var go = Place(Art.TheoristThread, $"TheoristThread_{i}", a, Quaternion.LookRotation(d));
+                    var s = go.transform.localScale;
+                    go.transform.localScale = new Vector3(s.x, s.y, d.magnitude);
+                }
+            if (Art.SecretFolder == null) return;
+            Physics.SyncTransforms(); // (the props were just placed)
+            int n = 0;
+            foreach (var (at, yaw, count) in TheoristFlat.Folders(l))
+            {
+                // on the upward-facing surface under the point: a table's top, else the floor
+                float top = LevelLayout.FloorY(LevelLayout.FloorOf(at.y)), best = float.NegativeInfinity;
+                int hits = Physics.RaycastNonAlloc(at + Vector3.up * 0.1f, Vector3.down, s_NoteHits, 2.5f, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < hits; i++)
+                    if (s_NoteHits[i].normal.y > 0.7f && s_NoteHits[i].point.y > best && s_NoteHits[i].point.y < at.y) best = s_NoteHits[i].point.y;
+                if (best > float.NegativeInfinity) top = best;
+                var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.TheoristFlat, 2 + n));
+                for (int k = 0; k < count; k++)
+                {
+                    var off = new Vector3((float)rng.NextDouble() * 0.06f - 0.03f, 0f, (float)rng.NextDouble() * 0.06f - 0.03f);
+                    Place(Art.SecretFolder, $"SecretFolder_{n++}", new Vector3(at.x, top + 0.001f + k * 0.012f, at.z) + off,
+                        Quaternion.Euler(0f, yaw + (float)rng.NextDouble() * 24f - 12f, 0f));
+                }
+            }
+        }
+
+        /// <summary>
+        /// The conspiracy theorist's room (<see cref="ConspiracyRoom"/>): the hatch in the floor upstairs with its two code
+        /// locks, the ladder under it (its rungs under the lid's hinge) and the ladder's data, the clothes on their hanger.
+        /// </summary>
+        internal void BuildSealedRoom()
+        {
+            var l = Layout;
+            if (l.Objective != ObjectiveKind.Conspiracy || l.SealedRoom < 0) return;
+            var turn = Quaternion.Euler(0f, l.SealedHatchYaw, 0f);
+            if (Art.SealedHatch != null)
+            {
+                var hatch = Place(Art.SealedHatch, "SealedHatch", l.SealedHatch, turn);
+                foreach (var lk in hatch.GetComponentsInChildren<Items.HatchLock>(true)) lk.Setup(l.SealedCodes[Mathf.Clamp(lk.Part, 0, 1)]);
+            }
+            int floor = l.Plan.Rooms[l.SealedRoom].Floor;
+            if (Art.SealedLadder != null)
+                Place(Art.SealedLadder, "SealedLadder", new Vector3(l.SealedHatch.x, LevelLayout.FloorY(floor), l.SealedHatch.z) + turn * new Vector3(0f, 0f, -Basement.ShaftHalf + 0.05f), turn);
+            if (Art.ShaftLadder != null && l.SealedClimb != null)
+            {
+                var foot = Place(Art.ShaftLadder, "SealedLadderFoot", l.SealedClimb[0], Quaternion.identity);
+                if (foot.TryGetComponent<ShaftLadder>(out var ladder)) ladder.Setup(l.SealedClimb, l.SealedHatch, OpenKeys.ConspiracyShaft);
+            }
+            var item = Player.ClothesUnlocks.ItemOf(l);
+            if (Art.ClothesHanger != null && item != null)
+            {
+                var c = l.SealedClothes;
+                var go = Place(Art.ClothesHanger, "ClothesHanger", new Vector3(c.x, c.y, c.z), Quaternion.Euler(0f, c.w, 0f));
+                if (go.TryGetComponent<ClothesHanger>(out var hanger)) hanger.Setup(item);
             }
         }
 

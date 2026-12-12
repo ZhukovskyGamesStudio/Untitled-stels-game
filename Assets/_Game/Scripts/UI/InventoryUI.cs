@@ -348,7 +348,7 @@ namespace Stealth.UI
                 if (idx < 0) return;
                 var e = inv.Items[idx];
                 TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
-                if (!press) return;
+                if (!press || PlayerInventory.Frozen) return; // (in the camp the picks stay where the stands put them)
                 Source = DragSource.Inventory;
                 DragIndex = idx;
                 StartShape(e, cell);
@@ -370,7 +370,7 @@ namespace Stealth.UI
                 if (idx < 0) return;
                 var e = inv.Items[idx];
                 TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
-                if (!press) return;
+                if (!press || PlayerInventory.Frozen) return;
                 Source = DragSource.Inventory;
                 DragIndex = idx;
                 DragShape = e.Shape; DragColor = e.Color; DragRot = 0;

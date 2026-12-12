@@ -21,9 +21,9 @@ namespace Stealth.Level
             for (int i = 0; i < plan.Walls.Count; i++)
             {
                 var w = plan.Walls[i];
-                if (w.Floor != 0 || !w.Exterior || w.Shaped || Mathf.Max(w.RoomA, w.RoomB) != o.Lobby || w.Length < DoorWidth + 2f * DoorMargin) continue;
+                if (w.Floor != c.Ground || !w.Exterior || w.Shaped || Mathf.Max(w.RoomA, w.RoomB) != o.Lobby || w.Length < DoorWidth + 2f * DoorMargin) continue;
                 float at = Mathf.Round(w.Length) / 2f;
-                if (!plan.FreeOn(i, at, DoorWidth, DoorMargin) || StairHoles.NearStair(stairZones, 0, w, at - 1.2f, at + 1.2f)) continue;
+                if (!plan.FreeOn(i, at, DoorWidth, DoorMargin) || StairHoles.NearStair(stairZones, c.Ground, w, at - 1.2f, at + 1.2f)) continue;
                 plan.Openings.Add(new PlanOpening { Wall = i, Kind = EdgeType.Door, At = at, Width = DoorWidth });
                 break;
             }

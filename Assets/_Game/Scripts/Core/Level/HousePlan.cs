@@ -136,6 +136,12 @@ namespace Stealth.Level
         public readonly List<PlanWall> Walls = new();
         public readonly List<PlanOpening> Openings = new();
 
+        /// <summary>
+        /// The street's floor: 0, or 1 over the apartment block's basement (a real block's technical underground, where its
+        /// hatches come up). The floors below it are under the ground: no windows, no doors out, the street a floor up.
+        /// </summary>
+        public int Ground;
+
         public HousePlan(int floors, int nx, int nz)
         {
             Floors = floors;
@@ -202,7 +208,7 @@ namespace Stealth.Level
         public bool IsInside(Vector2 p)
         {
             var c = CellOf(p);
-            var k = KindAt(0, c.x, c.y);
+            var k = KindAt(Ground, c.x, c.y);
             return k == CellKind.Room || k == CellKind.Pocket;
         }
 

@@ -56,7 +56,9 @@ namespace Stealth.Net
             VoiceNet.Attach(Manager);
             Manager.OnClientConnectedCallback += id =>
             {
-                if (id == Manager.LocalClientId) SetStatus("");
+                if (id != Manager.LocalClientId) return;
+                SetStatus("");
+                m_Rejoins = 0; // (in again: a later drop may rejoin as many times anew)
             };
         }
 
@@ -125,6 +127,8 @@ namespace Stealth.Net
 
         public void Leave()
         {
+            if (m_Rejoin != null) StopCoroutine(m_Rejoin);
+            m_Rejoin = null;
             Manager.Shutdown();
             if (SteamLobby.Instance != null) SteamLobby.Instance.Leave();
             ActiveLevel.Clear();
@@ -138,8 +142,36 @@ namespace Stealth.Net
             if (Manager.IsServer || clientId != Manager.LocalClientId) return;
             // We were disconnected from the host.
             if (!string.IsNullOrEmpty(Manager.DisconnectReason)) Debug.Log($"[Net] Disconnected: {Manager.DisconnectReason}");
-            SetStatus(Loc.T("net.lost")); // (the transport's own reason is for the log)
+            ulong lobby = SteamLobby.Instance != null ? SteamLobby.Instance.LobbyId : 0;
+            bool rejoin = UsingSteam && SteamTransport.LostStream && lobby != 0 && m_Rejoins < MaxRejoins;
+            SetStatus(Loc.T(rejoin ? "net.rejoining" : "net.lost")); // (the transport's own reason is for the log)
             Leave();
+            if (!rejoin) return;
+            m_Rejoins++;
+            m_Rejoin = StartCoroutine(Rejoin(lobby));
+        }
+
+        /// <summary>Joins dropped in a row without getting in again: then the player is left in the menu.</summary>
+        const int MaxRejoins = 3;
+
+        /// <summary>A moment for the host to let the dropped connection go (it keeps the backpack: GameReconnects).</summary>
+        const float RejoinDelay = 2f;
+
+        int m_Rejoins;
+        Coroutine m_Rejoin;
+
+        /// <summary>
+        /// The connection to the host was lost, not closed by it (a timeout, a broken reliable stream): the same lobby is
+        /// joined again, and the host gives the backpack and the spot back — before, the client stayed out of step until
+        /// the player left and joined by hand.
+        /// </summary>
+        System.Collections.IEnumerator Rejoin(ulong lobby)
+        {
+            yield return new WaitForSecondsRealtime(RejoinDelay);
+            m_Rejoin = null;
+            if (IsRunning || SteamLobby.Instance == null) yield break;
+            Debug.Log($"[Net] the connection was lost: joining lobby {lobby} again ({m_Rejoins}/{MaxRejoins})");
+            SteamLobby.Instance.JoinLobby(lobby);
         }
 
         public void ShowMenuCamera(bool show)

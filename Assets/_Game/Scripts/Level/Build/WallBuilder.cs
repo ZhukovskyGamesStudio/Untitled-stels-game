@@ -270,7 +270,7 @@ namespace Stealth.Level
                     // the street door's +Z out of the house: its leaves swing outwards (the apartment block's: thick steel with an
                     // intercom, the shop's: steel, else glass leaves); a door-and-a-half's hinges on either jamb, by the house's seed
                     var outward = inner.Count > 0 ? -inner[0] : along * Vector3.forward;
-                    if (CurrentFloor > 0)
+                    if (CurrentFloor > Layout.Ground)
                     {
                         // a balcony's door (glazed leaves opening into the room) and the balcony outside
                         if (Art.WoodDoubleDoor != null) m_Doors.OuterDoor(Place(Art.WoodDoubleDoor, "BalconyDoor", mid, Quaternion.LookRotation(-outward)));

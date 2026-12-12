@@ -712,8 +712,11 @@ namespace Stealth.Enemies
                         break;
                     }
                     var to = Target.Position - m_Body.Position;
+                    float above = to.y;
                     to.y = 0; // flying robots dive at the player
-                    bool inReach = m_Traits.CanAttack && to.magnitude <= m_Traits.AttackRange;
+                    // a blow from the floor: not at someone a flight of stairs up or down (it struck through the landing)
+                    bool inReach = m_Traits.CanAttack && to.magnitude <= m_Traits.AttackRange
+                                   && (RoleRules.Ranged(m_Traits.Attack) || m_Traits.HoverHeight > 0f || TelegraphRules.ReachesHeight(above));
                     // an attack made from afar (a shot, a net, a shriek): it stands while it has them in reach and in its senses
                     if (inReach && RoleRules.Ranged(m_Traits.Attack) && now - m_LastSense < 1f) m_Body.Stop();
                     else m_Body.MoveTo(LastKnown, m_Traits.ChaseSpeed);

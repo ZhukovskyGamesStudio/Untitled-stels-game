@@ -40,7 +40,7 @@ namespace Stealth.Tests
                 // the lobby, or (an atrium lobby has no ceiling of its own) the room with a grate nearest it
                 var lobby = l.Lobby;
                 var from = net.Grates.Where(g => g.Room == l.LobbyRoom).ToList();
-                if (from.Count == 0 && lobby.Levels > 1)
+                if (from.Count == 0 && (lobby.Levels > 1 || lobby.Floor != 0)) // (or over a basement: the arrival is down there)
                     from = net.Grates.OrderBy(g => (l.Plan.Rooms[g.Room].Center - lobby.Center).sqrMagnitude).Take(1).ToList();
                 var to = net.Grates.Where(g => g.Room == exit).ToList();
                 Assert.AreEqual(1, from.Count, $"seed {l.Seed}: no grate in the lobby");
@@ -170,6 +170,8 @@ namespace Stealth.Tests
                         var type = l.Plan.Rooms[g.Room].Type;
                         Assert.IsTrue(ClimbRules.HasClimb(l, type, under, VentPlan.ClimbSide(g.ClimbDir)), $"seed {l.Seed}: half a way up in a {type}");
                         kinds.Add(ClimbRules.ClimbOf(type).Top);
+                        // (crates only where crates are kept: a plant room — the apartment block's basement has several)
+                        if (ClimbRules.ClimbOf(type).Top == PropKind.CrateStack) Assert.AreEqual(RoomType.Utility, type, "crates only where crates are kept");
                     }
             }
             // (corridors, halls, the lobby, the exit and the robots' rooms never have one; a busy room may have no place for it)
@@ -177,7 +179,6 @@ namespace Stealth.Tests
             // the smaller hospitals leave fewer rooms with a place for one: a thirtieth at least)
             Assert.That(climbs, Is.InRange(grates / 30, grates * 3 / 4), $"{climbs} of {grates} grates have a way up");
             Assert.GreaterOrEqual(kinds.Count, 3, "not the same pile everywhere: " + string.Join(", ", kinds));
-            Assert.IsFalse(kinds.Contains(PropKind.CrateStack), "crates only where crates are kept");
         }
 
         /// <summary>The highest solid top of a piece at a point of its own floor plan (0: nothing there).</summary>

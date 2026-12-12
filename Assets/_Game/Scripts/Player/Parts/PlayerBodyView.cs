@@ -199,6 +199,7 @@ namespace Stealth.Player
             HoldTheWheel();
             HoldTheLadder();
             Rig.Wrapped = m_Player.Downed && m_Player.Captive == CaptiveKind.Cocoon;
+            Rig.LyingEyes = m_Player.Downed && m_Player.Captive != CaptiveKind.Carried; // (carried off: the view from behind, PlayerCarriedView)
             m_Player.Captivity.DragRig();
             Rig.Pose(speed, m_Player.Crouching, m_Player.Downed, m_Player.IsOwner ? m_Player.Motor.Pitch : m_Player.LookPitch, m_Player.SeatIndex >= 0 || m_Player.Choosing, m_Player.Pose, m_ClimbSpeed, holding || (inside && torch), m_Player.ShownLookYaw);
         }

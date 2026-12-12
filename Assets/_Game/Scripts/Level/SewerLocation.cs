@@ -275,7 +275,6 @@ namespace Stealth.Level
                 Gate.name = "Gate";
                 Gate.transform.localPosition = new Vector3(plan.GateX, 0f, 0f);
                 foreach (var use in Gate.GetComponentsInChildren<Interactable>()) use.Configure(0);
-                PlaceLever(Gate);
             }
 
             // where the team stands when it comes down: at the exit's ladder (after a house), at the campfire (the camp: by
@@ -336,7 +335,8 @@ namespace Stealth.Level
             for (int m = 0; m < plan.Mouths.Length; m++)
                 if (Array.IndexOf(plan.TunnelMouths, m) < 0 && Plug != null)
                     PutAt(Plug, $"Plug{m}", hub + plan.Mouths[m].position, plan.Mouths[m].rotation);
-            Branches = new Branch[SewerBranches.Count];
+            // built over several frames: published only whole (a half-filled array had nulls the fuel and the signs read)
+            var branches = new Branch[SewerBranches.Count];
             for (int i = 0; i < SewerBranches.Count; i++)
             {
                 if (FrameBudget.Over) yield return true;
@@ -366,8 +366,10 @@ namespace Stealth.Level
                         stand.transform.SetLocalPositionAndRotation(at + mouth.rotation * new Vector3(SignSpot.x, 0f, SignSpot.z), sign.transform.localRotation);
                     }
                 }
-                Branches[i] = new Branch { Mouth = b.transform, Grate = b.Bars, Sign = sign, Stand = stand, Lamp = b.WhenOpen, Plug = b.Plug };
+                branches[i] = new Branch { Mouth = b.transform, Grate = b.Bars, Sign = sign, Stand = stand, Lamp = b.WhenOpen, Plug = b.Plug };
             }
+            for (int i = 0; i < branches.Length; i++) branches[i] ??= new Branch(); // (no branch prefab: an empty one, never null)
+            Branches = branches;
             // the water that rises if the run ends here: under the whole sewer and the hall
             float z0 = Mathf.Min(-10f, plan.Hall.MinZ - 2f), z1 = Mathf.Max(10f, plan.Hall.MaxZ + 2f);
             var water = Put(Flooding, "FloodWater", new Vector3(plan.End / 2f, -0.6f, (z0 + z1) / 2f));
@@ -575,61 +577,6 @@ namespace Stealth.Level
             foreach (var (go, piece) in m_CampPieces) go.SetActive(piece.Shown(stage, b => MetaRules.Level(b, camp, rules)));
             foreach (var p in m_CampPeople)
                 if (p.Body != null) p.Body.gameObject.SetActive(p.At.Shown(stage, b => MetaRules.Level(b, camp, rules)));
-        }
-
-        /// <summary>The lever's height on the wall and the stretch past the gate (exit side, +X) it may hang along.</summary>
-        static readonly float[] LeverAlong = { 1.2f, 1.6f, 2.0f, 2.4f, 2.8f, 3.2f, 0.9f };
-        const float LeverHeight = 1.25f;
-
-        /// <summary>
-        /// Hangs the gate's lever on the real face of the tunnel's wall on the exit's side: the segments differ (ribs at
-        /// their joints, niches, pipes), so a fixed spot sank into the brick in some of them and E never reached it. A ray
-        /// from the tunnel's axis finds the wall at a few heights; the first stretch where it is flat takes the lever, its
-        /// back (the model's origin) on the brick.
-        /// </summary>
-        /// <summary>How far from the gate's axis the wall the lever hangs on may be, metres.</summary>
-        const float LeverMinWall = 3.0f, LeverMaxWall = 6.5f;
-
-        void PlaceLever(SewerGate gate)
-        {
-            var lever = gate.GetComponentInChildren<GateLever>();
-            if (lever == null) return;
-            Physics.SyncTransforms();
-            var g = gate.transform;
-            float side = Mathf.Sign(g.InverseTransformPoint(lever.transform.position).z);
-            if (side == 0f) side = 1f;
-            float Wall(float x, float y)
-            {
-                var from = g.TransformPoint(new Vector3(x, y, 0f));
-                var dir = g.forward * side;
-                var hits = Physics.RaycastAll(from, dir, 8f, ~0, QueryTriggerInteraction.Ignore);
-                float best = float.MaxValue;
-                foreach (var h in hits)
-                {
-                    // the tunnel's own drawn wall only: invisible stops (the car's bounds, a tunnel's bars) are flat too
-                    if (h.collider.transform.IsChildOf(g) || h.collider is not MeshCollider || !h.collider.TryGetComponent<MeshRenderer>(out var r) || !r.enabled) continue;
-                    if (h.distance < best) best = h.distance;
-                }
-                // a wall is beyond the walkway (z ±3.1 from the tunnel's axis): anything nearer stands in the tunnel
-                return best >= LeverMinWall && best < LeverMaxWall ? best : -1f;
-            }
-            foreach (float x in LeverAlong)
-            {
-                float a = Wall(x, LeverHeight - 0.25f), b = Wall(x, LeverHeight), c = Wall(x, LeverHeight + 0.25f);
-                float l = Wall(x - 0.2f, LeverHeight), r = Wall(x + 0.2f, LeverHeight);
-                if (a < 0f || b < 0f || c < 0f || l < 0f || r < 0f) continue;
-                float flat = Mathf.Max(Mathf.Abs(a - b), Mathf.Abs(c - b), Mathf.Abs(l - b), Mathf.Abs(r - b));
-                if (flat > 0.03f) continue; // a rib, a niche, a pipe: further along
-                lever.transform.localPosition = new Vector3(x, LeverHeight, side * (b - 0.005f));
-                if (gate.LeverLight != null)
-                {
-                    // 0.6 m out of the wall and 0.9 m up, looking down at the handle
-                    var at = g.TransformPoint(new Vector3(x, LeverHeight + 0.9f, side * (b - 0.6f)));
-                    gate.LeverLight.transform.SetPositionAndRotation(at, Quaternion.LookRotation(lever.transform.position - at));
-                }
-                return;
-            }
-            Debug.LogWarning("[Sewer] no flat wall for the gate's lever: left where the prefab has it");
         }
 
         // ------------------------------------------------------------------ queries

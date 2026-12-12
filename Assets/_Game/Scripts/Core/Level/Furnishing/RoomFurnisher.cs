@@ -94,6 +94,9 @@ namespace Stealth.Level
         /// money around the treasure in the middle (kept free by <see cref="HouseFeatures.PlanObjective"/>); the quarter
         /// circle the round door swings through stays clear.
         /// </summary>
+        /// <summary>The vault's treasure lies on cash shelves (HouseFeatures.ShelveTreasure): this many stand in every vault.</summary>
+        internal const int MinCashShelves = 2;
+
         void VaultRoom(PlanRoom room)
         {
             if (Layout.VaultDoorway >= 0 && Layout.VaultDoorway < Layout.Doorways.Count)
@@ -115,7 +118,7 @@ namespace Stealth.Level
                     var face = new Vector3(w.A.x, y, w.A.y) + u * t + n * (LevelMetrics.WallThickness / 2f);
                     var f = new WallFrame(face, u, n);
                     var batch = new PieceBatch();
-                    bool boxes = Chance(cash < 2 ? 0.3 : 0.7);
+                    bool boxes = Chance(0.7) && cash >= MinCashShelves; // (the first ones always cash: the treasure lies on them, never on the floor)
                     var kind = boxes ? PropKind.DepositWall : PropKind.CashShelf;
                     float width = boxes ? 2.05f : 1.65f;
                     var at = f.P(width / 2f, PropFootprints.BackOf(kind));
@@ -136,10 +139,17 @@ namespace Stealth.Level
             int placed = 0, max = Mathf.Clamp(Mathf.RoundToInt(room.Area / 6f), 2, 8);
             foreach (var s in spots)
             {
-                if (placed >= max) break;
+                if (placed >= max && cash >= MinCashShelves) break;
                 var batch = new PieceBatch();
-                var kind = Chance(0.6) ? PropKind.GoldPallet : PropKind.MoneyCart;
-                batch.Add(kind, s, Rng.Next(4) * 90f);
+                // too few cash shelves on the walls (a small vault, doors everywhere): the rest stand free in the room
+                var kind = cash < MinCashShelves ? PropKind.CashShelf : Chance(0.6) ? PropKind.GoldPallet : PropKind.MoneyCart;
+                float yaw = Rng.Next(4) * 90f;
+                batch.Add(kind, s, yaw);
+                if (kind == PropKind.CashShelf)
+                {
+                    if (Placer.TryCommit(room, batch, 0.05f, 0.75f)) cash++;
+                    continue;
+                }
                 if (kind == PropKind.GoldPallet) Chance(0.5); // (no loot on the gold's pyramid: it slid off onto the floor; the roll stays)
                 if (Placer.TryCommit(room, batch, 0.05f, 0.75f)) placed++;
             }

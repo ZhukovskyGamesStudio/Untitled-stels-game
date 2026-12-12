@@ -27,15 +27,19 @@ namespace Stealth.Level
 
         public int Floors { get; private set; } = 1;
 
-        /// <summary>Sets it up for a house of <paramref name="floors"/> storeys: a button for each, bottom up.</summary>
-        public void Configure(int floors)
+        /// <summary>
+        /// Sets it up for a house of <paramref name="floors"/> storeys: a button for each from <paramref name="lowest"/> (the
+        /// street's floor: the lift does not go down into the apartment block's basement), bottom up.
+        /// </summary>
+        public void Configure(int floors, int lowest = 0)
         {
             Floors = Mathf.Max(1, floors);
             for (int i = 0; i < Buttons.Length; i++)
             {
                 if (Buttons[i] == null) continue;
-                Buttons[i].gameObject.SetActive(i < Floors);
-                if (i < Floors) Buttons[i].Configure(i);
+                int floor = lowest + i;
+                Buttons[i].gameObject.SetActive(floor < Floors);
+                if (floor < Floors) Buttons[i].Configure(floor);
             }
         }
 

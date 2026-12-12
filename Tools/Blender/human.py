@@ -84,6 +84,11 @@ OUTFITS = {
                      trouser_style="slacks", shoe="boot", shoe_colour=(0.16, 0.10, 0.06), sole=(0.04, 0.035, 0.03)),
     "designer": dict(trousers=(0.045, 0.045, 0.05), taper=-0.046, trouser_stack=0.0, trouser_hem=0.125, trouser_style="slacks", shoe="sneaker",
                      shoe_colour=(0.60, 0.16, 0.14), sole=(0.88, 0.87, 0.84)),
+    # the found trousers: grey joggers narrowing to the ankle, faded blue flares wide from the knee
+    "joggers": dict(trousers=(0.30, 0.30, 0.31), taper=0.028, trouser_ease=0.013, trouser_stack=0.0, trouser_hem=0.11, trouser_style="plain", shoe="sneaker",
+                    shoe_colour=(0.78, 0.78, 0.76), sole=(0.85, 0.85, 0.83)),
+    "flares": dict(trousers=(0.22, 0.30, 0.45), taper=-0.040, trouser_stack=0.0, trouser_hem=0.06, trouser_style="jeans", shoe="sneaker",
+                   shoe_colour=(0.78, 0.78, 0.76), sole=(0.85, 0.85, 0.83)),
 }
 
 TORSO = ["hips", "spine", "chest"]
@@ -253,6 +258,9 @@ ITEMS = {
     "headphones": ("head", None), "torch": ("head", None), "beret": ("head", None),
     "beanie": ("head", None), "cap": ("head", None),             # (the camp's people wear them most: CampResidentRules)
     "glasses": ("eyes", None),
+    # found in the run (the game's ClothesUnlocks): their own cut, made like the others
+    "parka": ("top", "parka"), "tracksuit": ("top", "tracksuit"), "trench": ("top", "trench"),
+    "joggers": ("bottom", "joggers"), "flares": ("bottom", "flares"),
 }
 # what each person wears out of the box (the game's HumanOutfits config says the same; the game can swap any of it)
 DEFAULTS = {
@@ -593,7 +601,7 @@ def item_feet(origin):
 
 
 CLOTH_PARTS = {"hoodie": ["top", "hood", "strings"], "jumper": ["top"], "shirt": ["top", "collar", "lanyard", "badge"],
-               "shirt_rolled": ["top", "collar"], "vest": ["top"]}
+               "shirt_rolled": ["top", "collar"], "vest": ["top"], "parka": ["top", "hood"], "tracksuit": ["top"], "trench": ["top", "collar"]}
 
 
 def hung(c, kind, over=None, tint=(1.0, 1.0, 1.0)):
@@ -609,9 +617,13 @@ def item_top(origin):
     """A top of an outfit made for this body: every one is cut of cloth and hung (humanlib/cloth.py); a collar, a
     hood, drawstrings, a lanyard and a badge come laid on it."""
     def make(c, worn):
-        o = OUTFITS[origin]
         arms = both("shoulder", "upper_arm", "forearm")
         on_chest = ["chest", "neck", "spine"]
+        if origin in ("parka", "tracksuit", "trench"):                   # the found tops: one garment and what lies on it
+            m = hung(c, origin)
+            laid = [Piece(n, "BodyClothes", "outfit", m[n], 520 if n == "hood" else 800, on_chest) for n in CLOTH_PARTS[origin] if n != "top"]
+            return [Piece("top", "BodyClothes", "outfit", m["top"], 3400, TORSO + ["neck"] + arms + (both("thigh") if origin != "tracksuit" else []))] + laid
+        o = OUTFITS[origin]
         if origin == "backend":
             m = hung(c, "hoodie")
             return [Piece("top", "BodyClothes", "outfit", m["top"], 3400, TORSO + ["neck"] + arms),

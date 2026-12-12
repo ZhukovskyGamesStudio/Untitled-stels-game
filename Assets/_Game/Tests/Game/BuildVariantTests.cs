@@ -22,7 +22,7 @@ namespace Stealth.Tests
         public void EachVariantHasItsOwnFolderAndTheDevelopmentOneStaysWhereTheCycleLooks()
         {
             Assert.That(BuildVariants.All.Select(BuildVariants.Folder).Distinct().Count(), Is.EqualTo(4));
-            Assert.That(BuildVariants.Exe(BuildVariant.Development), Is.EqualTo("Builds/Windows/USG.exe"));
+            Assert.That(BuildVariants.Exe(BuildVariant.Development), Is.EqualTo("Builds/Dev/USG.exe"));
         }
 
         [Test]

@@ -21,7 +21,10 @@ namespace Stealth.Level
         [SerializeField] internal Renderer[] Glow;
 
         /// <summary>The key it opens by (<see cref="OpenKeys"/>).</summary>
-        public int Key => Exit ? OpenKeys.ExitShaft : OpenKeys.Shaft;
+        public int Key => Sealed ? OpenKeys.ConspiracyShaft : Exit ? OpenKeys.ExitShaft : OpenKeys.Shaft;
+
+        [Tooltip("The hatch down into the conspiracy theorist's room: its two code locks (HatchLock) open first.")]
+        [SerializeField] internal bool Sealed;
 
         /// <summary>The navmesh link up the shaft (set by the builder): open only while the lid is.</summary>
         [System.NonSerialized] internal Unity.AI.Navigation.NavMeshLink Link;
@@ -54,6 +57,11 @@ namespace Stealth.Level
         {
             bool open = World.IsOpened(Key);
             available = !open || !ShaftLadder.Busy(Key); // (not shut on somebody in the shaft)
+            if (Sealed && !open && !Items.HatchLock.BothOpen())
+            {
+                available = false;
+                return Loc.T("use.sealed_locked");
+            }
             return Loc.T(open ? "use.shaft_close" : "use.shaft_open");
         }
 
@@ -68,7 +76,7 @@ namespace Stealth.Level
         {
             if (Glow == null) return;
             var block = new MaterialPropertyBlock();
-            var c = Exit ? Hatch.ExitColor : Hatch.EntryColor;
+            var c = Sealed ? UI.UiPalette.Danger : Exit ? Hatch.ExitColor : Hatch.EntryColor;
             foreach (var r in Glow)
             {
                 if (r == null) continue;

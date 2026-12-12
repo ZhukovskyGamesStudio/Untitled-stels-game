@@ -9,7 +9,7 @@ namespace Stealth
     /// <summary>The stages of a house's main job kept with the opened things (<see cref="OpenKind.Stage"/>).</summary>
     public enum JobStage
     {
-        VaultFound = 1, VaultEntered, CageFound, CageKeyHeld, VaultOpen,
+        VaultFound = 1, VaultEntered, CageFound, CageKeyHeld, VaultOpen, ConspiracyFound, ConspiracyEntered, ClothesTaken,
     }
 
     /// <summary>
@@ -75,6 +75,8 @@ namespace Stealth
         public static readonly int Shaft = Of(OpenKind.Shaft, 0);
         /// <summary>The lid over the exit hatch's shaft (down to the passage in the sewer).</summary>
         public static readonly int ExitShaft = Of(OpenKind.Shaft, 1);
+        /// <summary>The lid over the hole down into the conspiracy theorist's room (<see cref="Level.ConspiracyRoom"/>).</summary>
+        public static readonly int ConspiracyShaft = Of(OpenKind.Shaft, 2);
         /// <summary>The sewer's gate is open.</summary>
         public static readonly int Gate = Of(OpenKind.Gate, 0);
         public static int Stage(JobStage stage) => Of(OpenKind.Stage, (int)stage);

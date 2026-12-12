@@ -24,8 +24,10 @@ namespace Stealth.Level
             var lobby = Layout.Lobby.Center;
             int front = CityPlan.SideNearest(house, new Vector2(lobby.x, lobby.z));
             var city = CityPlan.Make(house, front, Layout.Floors, Layout.Seed);
+            // the street's height: a floor up over the apartment block's basement (the city's pieces are made at 0 and lifted)
+            var lift = Vector3.up * Layout.GroundY;
             // the house's own corners (an L, a courtyard): pavement too
-            foreach (var r in LevelGeometry.Rectangles(Plan.NX, Plan.NZ, (x, z) => Plan.KindAt(0, x, z) == CellKind.Outside))
+            foreach (var r in LevelGeometry.Rectangles(Plan.NX, Plan.NZ, (x, z) => Plan.KindAt(Layout.Ground, x, z) == CellKind.Outside))
             {
                 var box = new CityBox(new Vector3(r.xMin * HousePlan.Res, -0.3f, r.yMin * HousePlan.Res), new Vector3(r.xMax * HousePlan.Res, CityPlan.WalkTop, r.yMax * HousePlan.Res),
                     CitySlot.Sidewalk, CitySlot.Sidewalk);
@@ -36,13 +38,15 @@ namespace Stealth.Level
             YardPlan.Make(YardSite.Of(Layout, front, city.Lot), city, Stealth.Configs.Tuning.LevelOf(Layout.Kind).Yard);
             // the shafts (down to the basement, down from the exit hatch) go through the asphalt under the block
             foreach (var hole in Layout.ShaftHoles) CityPlan.CutHole(city, hole);
+            // over a basement: nothing of the street under the house (its asphalt would close the stairs down)
+            if (Layout.Ground > 0) CityPlan.CutHole(city, house);
             // what players reach (inside the invisible wall and a bit): the pavements to stand on, the buildings, cars, posts to bump into
             var reach = new Bounds(new Vector3(w / 2f, 0f, h / 2f), new Vector3(w + 2f * CityPlan.Yard + 2f, 100f, h + 2f * CityPlan.Yard + 2f));
             if (FrameBudget.Over) yield return true;
             foreach (var b in city.Ground)
-                if (b.Intersects(reach)) Block(Art.Fence, "Fence", b.center, b.size);
+                if (b.Intersects(reach)) Block(Art.Fence, "Fence", b.center + lift, b.size);
             foreach (var b in city.Solids)
-                if (b.Intersects(reach)) Block(Art.Fence, "Fence", b.center, b.size);
+                if (b.Intersects(reach)) Block(Art.Fence, "Fence", b.center + lift, b.size);
             if (FrameBudget.Over) yield return true;
             int slots = System.Enum.GetValues(typeof(CitySlot)).Length;
             var verts = new List<Vector3>();
@@ -70,11 +74,11 @@ namespace Stealth.Level
             // system memory was ~60 of the 122 MB this mesh of ~1.5 M vertices takes, P27. The tests read it: they keep it)
             mesh.RecalculateUVDistributionMetrics(); // (mipmap streaming picks a texture's level by it: a mesh made here has none)
             if (Application.isPlaying) mesh.UploadMeshData(true);
-            var go = Place(Art.CityPiece, "City", Vector3.zero, Quaternion.identity);
+            var go = Place(Art.CityPiece, "City", lift, Quaternion.identity);
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             go.GetComponent<MeshRenderer>().sharedMaterials = used.ToArray();
             if (Art.CityLamp != null)
-                foreach (var p in city.Lamps) Place(Art.CityLamp, "CityLamp", p, Quaternion.identity);
+                foreach (var p in city.Lamps) Place(Art.CityLamp, "CityLamp", p + lift, Quaternion.identity);
         }
 
         /// <summary>

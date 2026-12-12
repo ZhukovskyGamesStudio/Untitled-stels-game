@@ -18,9 +18,15 @@ namespace Stealth.Level
         [SerializeField] internal Light[] HazardLights;
         [Tooltip("The spot over the lever: red while the gate is shut, green once it opens.")]
         [SerializeField] internal Light LeverLight;
+        [Tooltip("The lever's caged bulb: lit in its light's colour.")]
+        [SerializeField] internal Renderer LeverBulb;
+
+        MaterialPropertyBlock m_BulbTint;
 
 
         public const float Lift = 3.4f;
+
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), EmissionId = Shader.PropertyToID("_EmissionColor");
 
         OpenTween m_Open;
         Vector3 m_Closed;
@@ -45,6 +51,14 @@ namespace Stealth.Level
                 // a slow pulse while shut draws the eye; steady green once open
                 LeverLight.color = open ? new Color(0.35f, 1f, 0.45f) : new Color(1f, 0.25f, 0.15f);
                 LeverLight.intensity = open ? 1.5f : 3f + 1.5f * Mathf.Sin(Time.time * 3f);
+                if (LeverBulb != null)
+                {
+                    m_BulbTint ??= new MaterialPropertyBlock();
+                    var c = LeverLight.color;
+                    m_BulbTint.SetColor(BaseColorId, c);
+                    m_BulbTint.SetColor(EmissionId, c * (0.6f + 0.25f * LeverLight.intensity));
+                    LeverBulb.SetPropertyBlock(m_BulbTint);
+                }
             }
             if (HazardLights != null)
                 foreach (var l in HazardLights)

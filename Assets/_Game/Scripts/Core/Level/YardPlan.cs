@@ -73,7 +73,7 @@ namespace Stealth.Level
                         site.Built[x, z] = plan.KindAt(f, x, z) != CellKind.Outside;
             foreach (var d in l.Doorways)
             {
-                if (!d.Exterior || d.Floor != 0 || d.High || d.Kind is not (EdgeType.Door or EdgeType.Open or EdgeType.Breach or EdgeType.Hole)) continue;
+                if (!d.Exterior || d.Floor != l.Ground || d.High || d.Kind is not (EdgeType.Door or EdgeType.Open or EdgeType.Breach or EdgeType.Hole)) continue;
                 var fwd = d.Rotation * Vector3.forward;
                 var n = Mathf.Abs(fwd.x) > Mathf.Abs(fwd.z) ? new Vector2(Mathf.Sign(fwd.x), 0f) : new Vector2(0f, Mathf.Sign(fwd.z));
                 var at = new Vector2(d.Position.x, d.Position.z);

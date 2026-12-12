@@ -18,6 +18,8 @@ namespace Stealth.Game
         public int Lane { get; init; }
         /// <summary>The seed of the whole run: every peer draws the same route from it.</summary>
         public int RunSeed { get; init; }
+        /// <summary>The route map's conspiracy theorist lives in this house (<see cref="RunMap.ConspiracyLane"/>): his room is its main job.</summary>
+        public bool Conspiracy => Index >= RunMap.ConspiracyFrom && new RunMap(RunSeed).IsConspiracy(Index, Lane);
         public bool Equals(LevelInfo other) =>
             Seed == other.Seed && Index == other.Index && Players == other.Players && Lane == other.Lane && RunSeed == other.RunSeed;
     }

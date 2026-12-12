@@ -22,7 +22,7 @@ namespace Stealth.EditorTools
     /// </summary>
     public static class DevCycle
     {
-        internal const string StampPath = "Builds/Windows/dev_build_stamp.txt";
+        internal const string StampPath = "Builds/Dev/dev_build_stamp.txt";
 
         static bool Env(string name) => Environment.GetEnvironmentVariable(name) == "1";
 
@@ -262,7 +262,7 @@ namespace Stealth.EditorTools
         const string HashCachePath = "Library/ContentStampHashes.txt";
 
         /// <summary>The content files and hashes of the last full build (beside its stamp), and of this one.</summary>
-        const string FilesPath = "Builds/Windows/dev_build_files.txt";
+        const string FilesPath = "Builds/Dev/dev_build_files.txt";
         static readonly List<string> s_Files = new();
     }
 }

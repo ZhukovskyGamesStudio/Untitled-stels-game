@@ -27,9 +27,11 @@ namespace Stealth.Player
         /// <summary>Owner: the hand key (R) — use what the hand holds, whatever it is (no other key uses a held thing).</summary>
         internal void UpdateHand()
         {
-            if (!Controls.Pressed(GameAction.UseHand) || m_Player.CursorMode || m_Player.Downed) return;
+            if (!Controls.Pressed(GameAction.UseHand) || m_Player.CursorMode || m_Player.Downed || m_Player.Driving) return; // (the driver's hands are on the wheel)
             // the tablet opens and closes its map on this peer only
             var inv = m_Player.Inventory;
+            // the shelter map: brought up to the face to read it, and lowered again (this peer only)
+            if (inv != null && inv.Backpack.Holds(Items.ItemCatalog.ShelterMap)) { m_MapUp = !m_MapUp; return; }
             if (inv != null && inv.Backpack.Holds(Items.ItemCatalog.Tablet)) { m_Player.TabletOpen = !m_Player.TabletOpen; return; }
             // the stunner: every robot and camera of the house freezes (the server takes it out of the hand)
             if (inv != null && inv.Backpack.Holds(Items.ItemCatalog.Stun)) { m_Player.Link.SendGadget(); return; }
@@ -94,7 +96,7 @@ namespace Stealth.Player
         {
             var inv = m_Player.Inventory;
             int hand = inv.Backpack.HandIndex();
-            if (m_Player.Downed || hand < 0) return;
+            if (m_Player.Downed || hand < 0 || m_Player.Driving) return;
             var e = inv.Items[hand];
             if (m_Player.Loadout.UseConsumableServer(inv, e)) return;
             if (e.Shape == Items.ItemCatalog.Flashlight)
@@ -317,8 +319,10 @@ namespace Stealth.Player
             {
                 var inv = m_Player.Inventory;
                 int hand = inv != null ? inv.Backpack.HandIndex() : -1;
-                bool show = hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.ShelterMap && !m_Player.Downed && !m_Player.InHatch && m_Player.UsingTerminal == null;
+                bool show = hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.ShelterMap && !m_Player.Downed && !m_Player.InHatch && m_Player.UsingTerminal == null && !m_Player.Driving;
                 if (m_Player.HeldMap.activeSelf != show) m_Player.HeldMap.SetActive(show);
+                if (!show) m_MapUp = false;
+                if (m_Player.IsOwner) RaiseMap(show);
                 // a remote player's head does not pitch: the map follows their look up and down
                 if (show && !m_Player.IsOwner) m_Player.HeldMap.transform.localRotation = (m_HeldMapRot ??= m_Player.HeldMap.transform.localRotation) * Quaternion.Euler(m_Player.LookPitch * 0.6f, 0f, 0f);
             }
@@ -340,7 +344,7 @@ namespace Stealth.Player
                 if (glow) { m_Player.EyeGlow.intensity = air.EyeGlow; m_Player.EyeGlow.range = air.EyeGlowRange; }
             }
             if (m_Player.Flashlight == null) return;
-            bool on = (m_Player.FlashlightOn || (m_Player.IsOwner && Stealth.Game.DevFlags.ForceFlashlight)) && !m_Player.Downed && !m_Player.InHatch;
+            bool on = (m_Player.FlashlightOn || (m_Player.IsOwner && Stealth.Game.DevFlags.ForceFlashlight)) && !m_Player.Downed && !m_Player.InHatch && !m_Player.Driving;
             if (m_Player.Flashlight.enabled != on) m_Player.Flashlight.enabled = on;
             if (on && !m_Player.IsOwner) m_Player.Flashlight.transform.localRotation = Quaternion.Euler(m_Player.LookPitch, m_Player.ShownLookYaw, 0f); // the head of a remote player does not pitch or turn
             if (!on) return;
@@ -367,6 +371,25 @@ namespace Stealth.Player
         }
 
         Quaternion? m_HeldMapRot;              // the held map's pose as built (a remote holder's pitch is added to it)
+
+        bool m_MapUp;                          // owner: the map is brought up to the face (R)
+
+        float m_MapRaise;                      // 0 held low in both hands .. 1 right before the eyes
+
+        /// <summary>Where the raised map sits before the eyes (head space, metres) and how much more it is turned to face them.</summary>
+        static readonly Vector3 MapRaisedAt = new(0f, -0.04f, 0.3f);
+
+        const float MapRaisedTilt = -22f;
+
+        /// <summary>Owner: the held map between its place low in the hands and up before the face.</summary>
+        void RaiseMap(bool shown)
+        {
+            var t = m_Player.HeldMap.transform;
+            m_HeldMapRot ??= t.localRotation;
+            m_MapRaise = shown ? Mathf.MoveTowards(m_MapRaise, m_MapUp ? 1f : 0f, Time.deltaTime * 4f) : 0f;
+            float k = m_MapRaise * m_MapRaise * (3f - 2f * m_MapRaise);
+            t.SetLocalPositionAndRotation(Vector3.Lerp(HeldGripRules.MapFromEyes, MapRaisedAt, k), m_HeldMapRot.Value * Quaternion.Euler(MapRaisedTilt * k, 0f, 0f));
+        }
 
         const float FlashNear = 1.6f;          // closer than this the flashlight dims (metres)
 

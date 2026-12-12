@@ -28,11 +28,11 @@ namespace Stealth.Level
             {
                 if (f.Y0 > 0.001f || f.Y1 < LevelMetrics.WallHeight - 0.05f || f.Length < 1.4f || WallFaceDecor.InVault(f, layout)) continue;
                 var room = DecorLooks.RoomOf(f, layout);
-                if (room == null) continue;
+                if (room == null || TheoristFlat.Dressed(layout, room)) continue; // (his walls are pinned over: TheoristFlat)
                 var choice = WallThings.For(layout.PlanKind, room.Type);
                 int n = choice.Length == 0 ? 0 : Count(rng, g.ThingChance * f.Length / 4f);
                 if (n == 0) continue;
-                int k = g.RoomLooks != null && g.RoomLooks.Length > 0 ? g.RoomLookOf(room.Type, DecorLooks.LookPick(room, layout)) : -1;
+                int k = g.RoomLooks != null && g.RoomLooks.Length > 0 ? g.RoomLookOf(DecorLooks.LookType(room, layout), DecorLooks.LookPick(room, layout)) : -1;
                 float band = k >= 0 && g.RoomLooks[k].Lower != null ? g.RoomLooks[k].LowerHeight : 0f;
                 var holes = WindowHoles(f, shell);
                 var taken = new List<(float a, float b)>();

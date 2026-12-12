@@ -114,10 +114,11 @@ namespace Stealth.Tests
                         for (int z = well.yMin; z < well.yMax; z++)
                             Assert.AreEqual(CellKind.Pocket, plan.KindAt(f, x, z), $"{name}: floor {f}: the shaft is sealed, the same cells on every floor");
                     var doors = l.Doorways.Where(d => d.Kind == EdgeType.Lift && d.Floor == f).ToList();
+                    if (f < l.Ground) { Assert.AreEqual(0, doors.Count, $"{name}: floor {f}: the lift does not go down into the basement"); continue; }
                     Assert.AreEqual(1, doors.Count, $"{name}: floor {f}: one lift doorway");
                     var landing = plan.Rooms[Mathf.Max(doors[0].RoomA, doors[0].RoomB)];
                     Assert.AreEqual(RoomType.Corridor, landing.Type, $"{name}: floor {f}: onto the landing");
-                    if (f > 0)
+                    if (f > l.Ground)
                     {
                         var below = l.Doorways.First(d => d.Kind == EdgeType.Lift && d.Floor == f - 1);
                         Assert.Less(new Vector2(doors[0].Position.x - below.Position.x, doors[0].Position.z - below.Position.z).magnitude, 0.01f,
@@ -137,7 +138,7 @@ namespace Stealth.Tests
             int tall = 0, without = 0;
             foreach (var l in Blocks(0f))
             {
-                if (l.Floors >= new BuildingSettings().LiftAlwaysFrom) { tall++; Assert.IsTrue(l.HasLift, $"{l.Seed}/{l.LevelIndex}: {l.Floors} storeys"); }
+                if (l.Floors - l.Ground >= new BuildingSettings().LiftAlwaysFrom) { tall++; Assert.IsTrue(l.HasLift, $"{l.Seed}/{l.LevelIndex}: {l.Floors - l.Ground} storeys over the basement"); }
                 else
                 {
                     without++;
