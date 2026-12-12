@@ -336,6 +336,15 @@ namespace Stealth.Level
                     if (roll < 86) return Single(PropKind.WaterCooler, 0.5f);
                     if (roll < 94) return Hung(PropKind.HandSanitizer, 0.3f);
                     return Single(PropKind.CoatRack, 0.6f);
+                case RoomType.Lobby when Eye:
+                    // an optician's: the wall of frames, seats along the walls, a frame tower, plants, a mirror's worth of wall, water
+                    if (roll < 26) { Single(PropKind.FrameDisplayWall, FootprintOf(PropKind.FrameDisplayWall).width + 0.05f); if (Chance(0.4)) b.Item(f.P(R(-0.4f, 0.4f), BackOf(PropKind.FrameDisplayWall) + FrameWallLoot, FrameWallTop)); return FootprintOf(PropKind.FrameDisplayWall).width + 0.05f; }
+                    if (roll < 54) return Single(PropKind.WaitingSeats, 2.5f);
+                    if (roll < 62) return Single(PropKind.FrameDisplayTower, FootprintOf(PropKind.FrameDisplayTower).width + 0.2f);
+                    if (roll < 76) return Single(PropKind.Plant, 0.75f);
+                    if (roll < 84) return Single(PropKind.MagazineRack, 0.6f);
+                    if (roll < 92) return Single(PropKind.WaterCooler, 0.5f);
+                    return Hung(PropKind.HandSanitizer, 0.3f);
                 case RoomType.Lobby when m_L.PlanKind == HouseKind.Hospital:
                     // the admissions' waiting area: rows of seats, water, a wheelchair or two by the door
                     if (roll < 40) return Single(PropKind.WaitingSeats, 2.5f);
@@ -964,6 +973,16 @@ namespace Stealth.Level
                     if (roll < 66) return Single(PropKind.Cabinet, 0.95f); // (no X-ray arm or stool here: away from a chair they mean nothing)
                     if (roll < 80) return Hung(PropKind.HandSanitizer, 0.3f);
                     if (roll < 88) return Single(PropKind.Plant, 0.75f);
+                    return Single(PropKind.TrashBin, 0.45f);
+                case RoomType.Infirmary when Eye:
+                    // an eye room's walls: the instrument table, the trial lens cabinet, a cupboard, the basin, the sanitizer, a bin
+                    if (roll < 24) { Single(PropKind.EyeInstrumentTable, FootprintOf(PropKind.EyeInstrumentTable).width + 0.1f); if (Chance(0.5)) b.Item(f.P(EyeTableLoot.x, BackOf(PropKind.EyeInstrumentTable) + EyeTableLoot.y, EyeTableTop)); return FootprintOf(PropKind.EyeInstrumentTable).width + 0.1f; }
+                    if (roll < 44) { Single(PropKind.TrialLensCabinet, FootprintOf(PropKind.TrialLensCabinet).width + 0.1f); b.Item(f.P(TrialLensLoot.x, BackOf(PropKind.TrialLensCabinet) + TrialLensLoot.y, TrialLensTop)); return FootprintOf(PropKind.TrialLensCabinet).width + 0.1f; }
+                    if (roll < 60) return Single(PropKind.Cabinet, 0.95f); // (no chart or stool here: away from the unit they mean nothing)
+                    if (roll < 70 && !Has(room, PropKind.MirrorSink)) return Single(PropKind.MirrorSink, 0.75f); // (one basin a room)
+                    if (roll < 70) return Single(PropKind.Cabinet, 0.95f);
+                    if (roll < 82) return Hung(PropKind.HandSanitizer, 0.3f);
+                    if (roll < 90) return Single(PropKind.Plant, 0.75f);
                     return Single(PropKind.TrashBin, 0.45f);
                 case RoomType.Infirmary:
                     if (roll < 22) { Row(f, b, PropKind.HospitalBed, 2, 1.15f); b.Item(f.P(R(-0.5f, 0.5f), 1.2f, 0.66f)); return 2.3f; }

@@ -302,9 +302,68 @@ namespace Stealth.Tests
         /// <summary>A dental clinic's own pieces: none of them in any other hospital.</summary>
         static readonly HashSet<PropKind> DentalOwn = new()
         {
-            PropKind.DentalChair, PropKind.OperatorStool, PropKind.XrayArm, PropKind.DentalCounter, PropKind.DentalCart, PropKind.DentalPartition,
+            PropKind.DentalChair, PropKind.XrayArm, PropKind.DentalCounter, PropKind.DentalCart, PropKind.DentalPartition, // (the operator's stool: the eye clinic's doctor sits on it too)
             PropKind.DentalReception, PropKind.KidsCorner, PropKind.OralCareDisplay, PropKind.Aquarium,
         };
+
+        /// <summary>An eye clinic's own pieces: none of them in any other hospital.</summary>
+        static readonly HashSet<PropKind> EyeOwn = new()
+        {
+            PropKind.EyeExamUnit, PropKind.VisionChart, PropKind.EyeInstrumentTable, PropKind.TrialLensCabinet,
+            PropKind.OpticalReception, PropKind.FittingTable, PropKind.FrameDisplayWall, PropKind.FrameDisplayTower,
+        };
+
+        /// <summary>
+        /// An eye clinic's treatment rooms are examination rooms — the refraction unit in each, most with the acuity chart
+        /// straight before it, no bed or couch — and its reception is the optician's front desk; no other hospital holds an eye
+        /// clinic's piece.
+        /// </summary>
+        [Test]
+        public void EyeClinicsHaveExamLanesAndAnOptician()
+        {
+            int clinics = 0, rooms = 0, units = 0, lanes = 0, desks = 0, others = 0;
+            var seen = new System.Text.StringBuilder();
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 30, seed => 1 + seed % 4))
+            {
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                List<PropPlacement> In(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).ToList();
+                if (Furnisher.SpecialtyOf(l.Seed) != HospitalSpecialty.Eye)
+                {
+                    others++;
+                    Assert.IsFalse(l.Props.Any(p => EyeOwn.Contains(p.Kind)), $"{name}: no eye clinic piece outside an eye clinic");
+                    continue;
+                }
+                clinics++;
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Infirmary && r.Id != l.VaultRoom))
+                {
+                    var props = In(r);
+                    rooms++;
+                    Assert.IsFalse(props.Any(p => p.Kind is PropKind.HospitalBed or PropKind.ExamTable), $"{name}: no bed or couch in an eye room");
+                    var unit = props.FirstOrDefault(p => p.Kind == PropKind.EyeExamUnit);
+                    if (unit.Kind == PropKind.EyeExamUnit)
+                    {
+                        units++;
+                        // the chart straight before the patient: in front of the unit, within a few degrees of its facing, turned back to it
+                        var fwd = Quaternion.Euler(0, unit.RotationY, 0) * Vector3.forward;
+                        if (props.Any(p => p.Kind == PropKind.VisionChart && Vector3.Dot((p.Position - unit.Position).normalized, fwd) > 0.97f
+                            && Mathf.Abs(Mathf.DeltaAngle(p.RotationY, unit.RotationY + 180f)) < 5f)) lanes++;
+                    }
+                    seen.AppendLine($"{name}: eye room {r.Area:0} m²: {string.Join(", ", props.GroupBy(p => p.Kind).Select(g => $"{g.Key} x{g.Count()}"))}");
+                }
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Lobby))
+                {
+                    var props = In(r);
+                    if (props.Any(p => p.Kind == PropKind.OpticalReception)) desks++;
+                    seen.AppendLine($"{name}: optician {r.Area:0} m²: {string.Join(", ", props.GroupBy(p => p.Kind).Select(g => $"{g.Key} x{g.Count()}"))}");
+                }
+            }
+            TestContext.WriteLine(seen.ToString());
+            Assert.GreaterOrEqual(clinics, 3, "eye clinics among the test hospitals");
+            Assert.Greater(others, 0, "other hospitals among them");
+            Assert.GreaterOrEqual(units, rooms * 0.85f, $"eye rooms with their refraction unit: {units} of {rooms}\n{seen}");
+            Assert.GreaterOrEqual(lanes, units * 0.5f, $"units with the chart straight before them: {lanes} of {units}\n{seen}");
+            Assert.GreaterOrEqual(desks, clinics * 0.8f, $"eye clinics with the optician's front desk: {desks} of {clinics}\n{seen}");
+        }
 
         /// <summary>Half the hospitals are general ones, a quarter dental clinics, a quarter eye clinics — by the seed alone.</summary>
         [Test]

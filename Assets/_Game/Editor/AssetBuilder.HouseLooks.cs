@@ -233,6 +233,18 @@ namespace Stealth.EditorTools
                             looks.Add(Room(t, "Paint_White", 2.5f, "Real_PaneledWood", 1.2f, "Clinic_Ceiling", 1.2f, 1.4f));
                             floors.Add(Under(t, "Real_Laminate", 2f));
                         }
+                        // an eye clinic's (third): the examination rooms in slate paint (a dim room for the charts and the
+                        // slit lamp) over the clinic's guard band and blue vinyl; the optician's shop in white over herringbone
+                        if (t == RoomType.Infirmary)
+                        {
+                            looks.Add(Room(t, "Paint_Slate", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
+                            floors.Add(Under(t, "Fin_VinylBlue", 1.5f));
+                        }
+                        if (t == RoomType.Lobby)
+                        {
+                            looks.Add(Room(t, "Paint_White", 2.5f, null, 0f, "Clinic_Ceiling", 1.2f));
+                            floors.Add(Under(t, "Real_Herringbone", 2f));
+                        }
                     }
                     h.Grade.Temperature = -5f;
                     h.Grade.Saturation = -3f;

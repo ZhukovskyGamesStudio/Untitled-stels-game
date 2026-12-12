@@ -50,7 +50,7 @@ namespace Stealth.Level
             BeginRoomWalk(room);
             if (room.Id == m_L.VaultRoom) { VaultRoom(room); return; }
             // the way up to the grate first — but after the hospital rooms' own pieces (a ward's beds, a theatre's table): they need those walls
-            bool climbLate = RoomTraits.Equipped(room.Type) || (room.Type == RoomType.Infirmary && Dental); // (a dental surgery's chair first)
+            bool climbLate = RoomTraits.Equipped(room.Type) || (room.Type == RoomType.Infirmary && (Dental || Eye)); // (a dental surgery's chair, an eye room's unit first)
             if (!climbLate) Climb(room);
             // islands in the middle: about one and a half times what an office planner would call "enough" — a house to search
             int islands = room.Type switch
@@ -75,6 +75,7 @@ namespace Stealth.Level
                 RoomType.Studio => room.Area > 14f ? 1 : 0,
                 RoomType.LockerRoom => Mathf.Max(1, Mathf.RoundToInt(room.Area / 18f)),
                 RoomType.Infirmary when Dental => 0, // (the chair is the room's middle: DentalSurgery)
+                RoomType.Infirmary when Eye => 0, // (the lane from the unit to its chart stays open: EyeRoom)
                 RoomType.Infirmary => room.Area > 16f ? 1 : 0,
                 RoomType.GameRoom => Mathf.Max(1, Mathf.RoundToInt(room.Area / 15f)),
                 RoomType.Workshop => Mathf.RoundToInt(room.Area / 70f), // tyres, an engine, the drain cart: the walkway behind the bays stays open
@@ -270,6 +271,13 @@ namespace Stealth.Level
             /// wall; the cabinet run with its sink and sterilizer; last, the chair and stool alone (no arm: a short wall between doors).
             /// </summary>
             public const int DentalPair = 0, DentalChair = 1, DentalAlong = 2, DentalCounter = 3, DentalBare = 4;
+            /// <summary>
+            /// An eye examination room (<see cref="EyeRoom"/>): the refraction unit back to a wall with a lane before it, the
+            /// unit back to any wall; the acuity chart on a wall of its own; the instrument table, the trial lens cabinet.
+            /// </summary>
+            public const int EyeLane = 0, EyeUnit = 1, EyeChart = 2, EyeTable = 3, TrialLens = 4;
+            /// <summary>An optician's (<see cref="Eye"/>): the front desk with the staff's chair behind it, the wall of frames (two units, one).</summary>
+            public const int OpticalDesk = 5, FrameWall = 6;
             /// <summary>A flat's bathroom: the bath, then the toilet with the basin.</summary>
             public const int Bath = 0, ToiletBasin = 1;
             /// <summary>A hospital's staff lounge in the workshop zone: the plain desk a camera terminal needs (LevelGenerator.PlaceTerminals).</summary>
@@ -321,10 +329,12 @@ namespace Stealth.Level
                 // a dental practice's front desk with the staff's chair behind it, its fish tank against a wall; every
                 // hospital's waiting area its rows of seats
                 if (Dental) { Anchor(room, Option.DentalDesk, 1, false, 0.8f); Anchor(room, Option.FishTank, 1, false, 0.8f); }
+                if (Eye) { Anchor(room, Option.OpticalDesk, 1, false, 0.8f); Anchor(room, Option.FrameWall, 2, false, 0.8f); }
                 Anchor(room, Option.Seats, 2, false);
                 return;
             }
             if (room.Type == RoomType.Infirmary && Dental) { DentalSurgery(room); return; }
+            if (room.Type == RoomType.Infirmary && Eye) { EyeRoom(room); return; }
             if (room.Type == RoomType.Lobby && m_L.PlanKind == HouseKind.Apartments) { Anchor(room, Option.Mailboxes, 1, false, 0.6f); return; } // the entrance hall's mailboxes
             if (room.Type < RoomType.Gym && room.Type is not (RoomType.Kitchen or RoomType.Restroom)) return;
             if (room.Type == RoomType.Restroom)
@@ -727,7 +737,8 @@ namespace Stealth.Level
                             var face = new Vector3(w.A.x, y, w.A.y) + u * t + n * (LevelMetrics.WallThickness / 2f);
                             var batch = new Batch();
                             float width = AnchorGroup(room, batch, new Frame(face, u, n), option);
-                            if (width <= 0f) break;
+                            if (width < 0f) continue; // (no such group at this spot: the next one)
+                            if (width == 0f) break;
                             if (t + width > end1) { if (middle) continue; break; }
                             var shift = u * (width / 2f);
                             for (int i = 0; i < batch.Pieces.Count; i++) { var q = batch.Pieces[i]; q.Pos += shift; batch.Pieces[i] = q; }
@@ -758,7 +769,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// A themed room's group against a wall (centred on the frame, u along the wall) for an <see cref="Option"/>;
-        /// its width, 0 = no such option.
+        /// its width, 0 = no such option, below 0 = not at this spot.
         /// </summary>
         float AnchorGroup(PlanRoom room, Batch b, Frame f, int option)
         {
@@ -955,6 +966,29 @@ namespace Stealth.Level
                     b.Add(PropKind.Aquarium, f.P(0, BackOf(PropKind.Aquarium)), f.Face);
                     if (m_Rng.NextDouble() < 0.5) b.Item(f.P(R(-0.4f, 0.4f), BackOf(PropKind.Aquarium), AquariumTop)); // (on its flat hood)
                     return a.width + 0.1f;
+                }
+                // an optician's front desk out from a wall, the staff's chair between it and the wall; the wall of frames
+                case (RoomType.Lobby, Option.OpticalDesk):
+                {
+                    var d = FootprintOf(PropKind.OpticalReception);
+                    float n = WallGap + 1.0f - d.yMin;
+                    b.Add(PropKind.OpticalReception, f.P(0, n), f.Face);
+                    b.Add(PropKind.Chair, f.P(R(-0.3f, 0.3f), WallGap + 0.45f), f.Face);
+                    b.Item(f.P(OpticalDeskLoot.x, n + OpticalDeskLoot.y, OpticalDeskTop));
+                    return d.width + 0.1f;
+                }
+                case (RoomType.Lobby, Option.FrameWall):
+                case (RoomType.Lobby, Option.FrameWall + 1):
+                {
+                    var w = FootprintOf(PropKind.FrameDisplayWall);
+                    int units = option == Option.FrameWall ? 2 : 1;
+                    for (int i = 0; i < units; i++)
+                    {
+                        float u = (i - (units - 1) / 2f) * w.width;
+                        b.Add(PropKind.FrameDisplayWall, f.P(u, BackOf(PropKind.FrameDisplayWall)), f.Face);
+                    }
+                    if (Chance(0.5)) b.Item(f.P(R(-0.4f, 0.4f), BackOf(PropKind.FrameDisplayWall) + FrameWallLoot, FrameWallTop)); // (on its base cabinet)
+                    return units * w.width + 0.1f;
                 }
                 case (RoomType.Lobby, Option.Seats + 1): return Single(PropKind.WaitingSeats, 2.5f);
                 case (RoomType.Lobby, Option.Mailboxes): { b.Add(PropKind.Mailboxes, f.P(0, BackOf(PropKind.Mailboxes)), f.Face, solid: false); return 1.25f; } // on the wall
@@ -1168,6 +1202,48 @@ namespace Stealth.Level
                 case (RoomType.Infirmary, >= Option.Signature) when Dental:
                     if (option != Option.Signature) return 0f;
                     return Along(PropKind.DentalChair);
+                // an eye clinic's examination room (EyeRoom): the refraction unit back to the wall — first where the room runs
+                // a lane's length before it —, the acuity chart alone, the instrument table, the trial lens cabinet
+                case (RoomType.Infirmary, Option.EyeLane) when Eye:
+                case (RoomType.Infirmary, Option.EyeUnit) when Eye:
+                {
+                    var c = FootprintOf(PropKind.EyeExamUnit);
+                    float n = WallGap + EyeUnitBack - c.yMin;
+                    float width = c.width + 0.6f;
+                    if (option == Option.EyeLane)
+                    {
+                        // (from where the patient's eyes end up: Anchor shifts the group by half its width after this)
+                        var eyes = f.P(width / 2f - EyeStoolSide * 0.3f + EyeChairX, n + EyeFromMiddle);
+                        float lane = RunTo(room, eyes, f.N);
+                        if (lane < EyeLaneMin || lane > 7f) return -1f; // (not here: the next spot along the wall)
+                        // (nor where the far wall there is a window: the chart hangs on the wall, never over the glass)
+                        var chart = eyes + f.N * (lane - BackOf(PropKind.VisionChart));
+                        if (m_Windows != null && m_Windows[room.Floor].Overlaps(FootAt(PropKind.VisionChart, chart, f.Back))) return -1f;
+                    }
+                    EyeUnitAt(b, f, -EyeStoolSide * 0.3f, n); // (the group's middle between the unit and its stool)
+                    return width;
+                }
+                case (RoomType.Infirmary, Option.EyeChart) when Eye:
+                {
+                    b.Add(PropKind.VisionChart, f.P(0, BackOf(PropKind.VisionChart)), f.Face, solid: false);
+                    return FootprintOf(PropKind.VisionChart).width + 0.1f;
+                }
+                case (RoomType.Infirmary, Option.EyeTable) when Eye:
+                {
+                    var t = FootprintOf(PropKind.EyeInstrumentTable);
+                    b.Add(PropKind.EyeInstrumentTable, f.P(0, BackOf(PropKind.EyeInstrumentTable)), f.Face);
+                    if (Chance(0.5)) b.Item(f.P(EyeTableLoot.x, BackOf(PropKind.EyeInstrumentTable) + EyeTableLoot.y, EyeTableTop));
+                    return t.width + 0.1f;
+                }
+                case (RoomType.Infirmary, Option.TrialLens) when Eye:
+                {
+                    b.Add(PropKind.TrialLensCabinet, f.P(0, BackOf(PropKind.TrialLensCabinet)), f.Face);
+                    b.Item(f.P(TrialLensLoot.x, BackOf(PropKind.TrialLensCabinet) + TrialLensLoot.y, TrialLensTop));
+                    return FootprintOf(PropKind.TrialLensCabinet).width + 0.1f;
+                }
+                case (RoomType.Infirmary, >= Option.Signature) when Eye:
+                    if (option != Option.Signature) return 0f;
+                    return Single(PropKind.EyeExamUnit, FootprintOf(PropKind.EyeExamUnit).width + 0.1f);
                 case (RoomType.Infirmary, Option.Biggest): { float w = Along(PropKind.HospitalBed); b.Item(f.P(0, 0.5f, 0.66f)); return w; }
                 case (RoomType.Infirmary, Option.Smaller): { Single(PropKind.MedicineCabinet, 0.95f); b.Item(f.P(0, BackOf(PropKind.MedicineCabinet), 1.65f)); return 0.95f; }
                 case (RoomType.Infirmary, Option.Smallest): return Out(PropKind.PrivacyScreen, 0.3f, 1.65f);
@@ -1587,6 +1663,10 @@ namespace Stealth.Level
                     b.Add(PropKind.DentalChair, f.P(0, 0), f.Face);
                     b.Add(PropKind.OperatorStool, f.P(R(-0.15f, 0.15f), FootprintOf(PropKind.DentalChair).yMin - 0.35f), f.Face);
                     break;
+                case RoomType.Infirmary when Eye:
+                    // the refraction unit free in the room (no wall took it), the doctor's stool at its side
+                    EyeUnitAt(b, f, 0f, 0f);
+                    break;
                 case RoomType.Infirmary:
                     if (roll < 0.5)
                     {
@@ -1760,6 +1840,16 @@ namespace Stealth.Level
                     // a dental practice's waiting room: the children's corner, the oral-care stand, rows of seats back to back
                     if (roll < 0.3) b.Add(PropKind.KidsCorner, f.P(0, 0), f.Face);
                     else if (roll < 0.45) { b.Add(PropKind.OralCareDisplay, f.P(0, 0), f.Face); b.Add(PropKind.Plant, f.P(0.75f, 0), f.Face); }
+                    else
+                    {
+                        b.Add(PropKind.WaitingSeats, f.P(0, 0.35f), f.Face);
+                        b.Add(PropKind.WaitingSeats, f.P(0, -0.35f), f.Back);
+                    }
+                    break;
+                case RoomType.Lobby when Eye:
+                    // an optician's shop floor: the fitting table with its two chairs, a frame tower, rows of seats back to back
+                    if (roll < 0.35) { b.Add(PropKind.FittingTable, f.P(0, 0), f.Face); if (Chance(0.4)) b.Item(f.P(FittingLoot.x, FittingLoot.y, FittingTableTop)); }
+                    else if (roll < 0.6) { b.Add(PropKind.FrameDisplayTower, f.P(0, 0), f.Face + R(-30f, 30f)); b.Add(PropKind.Plant, f.P(0.8f, 0), f.Face); }
                     else
                     {
                         b.Add(PropKind.WaitingSeats, f.P(0, 0.35f), f.Face);

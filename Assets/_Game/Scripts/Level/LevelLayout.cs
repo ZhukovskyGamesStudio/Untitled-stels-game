@@ -145,7 +145,11 @@ namespace Stealth.Level
         // delivery unit, the dentist's stool, the intra-oral X-ray on the wall; the surgery's cabinet run with its sink and
         // sterilizer, the mobile cabinet, the half-glazed partition between two chairs; the practice's front desk, the children's
         // corner, the oral-care display stand, the waiting room's fish tank
-        DentalChair, OperatorStool, XrayArm, DentalCounter, DentalCart, DentalPartition, DentalReception, KidsCorner, OralCareDisplay, Aquarium }
+        DentalChair, OperatorStool, XrayArm, DentalCounter, DentalCart, DentalPartition, DentalReception, KidsCorner, OralCareDisplay, Aquarium,
+        // an eye clinic's pieces (Furnisher.SpecialtyOf; Tools/Blender/hospital_eye_*.py): the refraction unit (the exam chair with
+        // its stand, the phoropter and the slit lamp), the acuity chart on the wall, the instrument table with the auto-refractor,
+        // the trial lens cabinet; the optician's front desk, the fitting table, the wall of glasses frames, the frame tower
+        EyeExamUnit, VisionChart, EyeInstrumentTable, TrialLensCabinet, OpticalReception, FittingTable, FrameDisplayWall, FrameDisplayTower }
 
     /// <summary>The house's main job, optional, known from the sewer already: a vault behind three locks, or a hostage in a cage.</summary>
     public enum ObjectiveKind : byte { None, Vault, Hostage }

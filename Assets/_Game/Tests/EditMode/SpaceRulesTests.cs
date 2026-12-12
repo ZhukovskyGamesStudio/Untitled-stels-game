@@ -159,7 +159,7 @@ namespace Stealth.Tests
                     if (hangs && bottom < 0.3f) wrong.Add($"{kind} is listed as hung on a wall but starts at {bottom:0.00} m");
                     // big and over the sill line by more than a monitor: it would hide a window
                     bool pole = kind is PropKind.CoatRack or PropKind.IvStand or PropKind.InfusionPole // a stand with hooks or pumps: nothing to hide a window behind
-                        or PropKind.DentalChair; // (only its lamp's slim arm is high: a chair faces the window)
+                        or PropKind.DentalChair or PropKind.EyeExamUnit; // (only a lamp's slim arm is high: a chair faces the window)
                     if (!tall && !hangs && !pole && top > 1.75f && slim > 0.34f && bottom < 0.3f) wrong.Add($"{kind} ({top:0.00} m high, {slim:0.00} m deep) is missing from Furnisher.Tall");
                     if (!tall && !hangs && bottom > 0.6f && top > 1.2f && kind is not (PropKind.DeskLamp or PropKind.CoffeeMachine or PropKind.Microwave))
                         wrong.Add($"{kind} (from {bottom:0.00} m up) is missing from Furnisher.OnWall");

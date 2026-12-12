@@ -54,7 +54,8 @@ namespace Stealth.Level
     /// <summary>
     /// What a hospital is as a whole (user, 2026-12-11: one specialty a house, so its rooms agree): a general hospital, a
     /// dental clinic (its treatment rooms are dental surgeries, its reception a practice's front desk with a fish tank and a
-    /// children's corner), or an eye clinic (not built yet: furnished as a general hospital). By the seed:
+    /// children's corner), or an eye clinic (its treatment rooms are refraction lanes with the acuity chart on the wall, its
+    /// reception an optician's with a wall of frames and the fitting table). By the seed:
     /// <see cref="Furnisher.SpecialtyOf"/>.
     /// </summary>
     public enum HospitalSpecialty { General, Dental, Eye }
@@ -187,12 +188,103 @@ namespace Stealth.Level
             return c.width + x.width;
         }
 
+        /// <summary>The house is an eye clinic (<see cref="SpecialtyOf"/>): its treatment rooms are examination lanes, its reception an optician's.</summary>
+        bool Eye => Clinic && SpecialtyOf(m_L.Seed) == HospitalSpecialty.Eye;
+
+        /// <summary>
+        /// The refraction lane: the exam unit's back this far from its wall (the doctor passes behind the chair to the stand);
+        /// the patient's eyes this far in front of the unit's middle; the shortest lane to the chart a room needs (a real
+        /// lane is 3 m and more, with the chart calibrated for it), metres.
+        /// </summary>
+        const float EyeUnitBack = 0.35f, EyeFromMiddle = 0.1f, EyeLaneMin = 2.8f;
+        /// <summary>The exam chair's middle line across the unit (hospital_eye_exam.py: the chair at +x, the stand at −x), metres.</summary>
+        const float EyeChairX = 0.35f;
+        /// <summary>
+        /// Heights of the eye clinic pieces' clear tops (hospital_eye_*.py) and where loot lies clear on them, from the piece's
+        /// middle (x along its width in Unity, y toward its front), metres.
+        /// </summary>
+        const float EyeTableTop = 0.75f, SlitLampTableTop = 0.8f, TrialLensTop = 0.85f, OpticalDeskTop = 1.05f, FittingTableTop = 0.74f, FrameWallTop = 0.8f;
+        static readonly Vector2 EyeTableLoot = new(-0.3f, -0.1f), ExamUnitLoot = new(-0.6f, 0.32f), TrialLensLoot = new(-0.245f, 0.08f), OpticalDeskLoot = new(-0.22f, 0.22f), FittingLoot = new(0.06f, 0f);
+        const float FrameWallLoot = 0f;
+        /// <summary>Which side of the unit the doctor's stool stands (the side away from the instrument stand, in the frame's u).</summary>
+        const float EyeStoolSide = 1f;
+
+        /// <summary>
+        /// An eye clinic's treatment room (<see cref="Eye"/>): the refraction unit back to a wall with a lane before it to the
+        /// far wall, else back to any wall, else free in the room; the acuity chart on the far wall straight before the patient
+        /// (else on any wall); the instrument table with the auto-refractor and the trial lens cabinet against the walls. The
+        /// lane before the unit stays open (no islands). The walls take the rest (<see cref="WallGroup"/>).
+        /// </summary>
+        void EyeRoom(PlanRoom room)
+        {
+            if (Anchor(room, Option.EyeLane, 2, false, 0.8f) || AnchorFree(room)) ChartBeforeUnit(room);
+            if (!Has(room, PropKind.VisionChart)) Anchor(room, Option.EyeChart, 1, false, 0.6f);
+            Anchor(room, Option.EyeTable, 2, false, 0.8f);
+        }
+
+        /// <summary>The newest piece of this kind in the room, or −1.</summary>
+        int Newest(PlanRoom room, PropKind kind)
+        {
+            for (int i = m_L.Props.Count - 1; i >= 0; i--)
+                if (m_L.Props[i].Kind == kind && m_P.RoomAt(m_L.Props[i].Position + Vector3.up * 0.3f) == room) return i;
+            return -1;
+        }
+
+        /// <summary>A piece of this kind already stands in the room.</summary>
+        bool Has(PlanRoom room, PropKind kind) => Newest(room, kind) >= 0;
+
+        /// <summary>
+        /// How far the room runs from <paramref name="from"/> along <paramref name="dir"/> to the face of the wall there,
+        /// metres (0: not in the room).
+        /// </summary>
+        float RunTo(PlanRoom room, Vector3 from, Vector3 dir)
+        {
+            float v = 0f;
+            foreach (float step in new[] { 0.05f, 0.005f }) // (coarse, then to the cell's edge: a chart hangs flush)
+                while (v < 40f)
+                {
+                    var p = from + dir * (v + step);
+                    if (!InRoom(room.Floor, room.Id, p.x, p.z)) break;
+                    v += step;
+                }
+            return Mathf.Max(0f, v - LevelMetrics.WallThickness / 2f);
+        }
+
+        /// <summary>The refraction unit at (u, from the wall) of a frame, its back to the wall, the doctor's stool on its free side.</summary>
+        void EyeUnitAt(Batch b, Frame f, float u, float n)
+        {
+            var c = FootprintOf(PropKind.EyeExamUnit);
+            b.Add(PropKind.EyeExamUnit, f.P(u, n), f.Face);
+            b.Add(PropKind.OperatorStool, f.P(u + EyeStoolSide * (c.width / 2f + 0.3f), n + R(-0.1f, 0.2f)), f.Face + R(-60f, 60f));
+            if (Chance(0.3)) b.Item(f.P(u + ExamUnitLoot.x, n + ExamUnitLoot.y, SlitLampTableTop)); // (on the slit lamp's table, past its chin rest)
+        }
+
+        /// <summary>
+        /// The acuity chart on the wall the room's refraction unit faces, straight before the patient's eyes, when the lane
+        /// there is a real one (<see cref="EyeLaneMin"/> to 7 m).
+        /// </summary>
+        void ChartBeforeUnit(PlanRoom room)
+        {
+            int i = Newest(room, PropKind.EyeExamUnit);
+            if (i < 0) return;
+            var unit = m_L.Props[i];
+            var fwd = Quaternion.Euler(0, unit.RotationY, 0) * Vector3.forward;
+            var eyes = unit.Position + Quaternion.Euler(0, unit.RotationY, 0) * Vector3.right * EyeChairX + fwd * EyeFromMiddle;
+            float lane = RunTo(room, eyes, fwd);
+            if (lane < EyeLaneMin || lane > 7f) return;
+            var batch = new Batch();
+            var wall = eyes + fwd * lane;
+            batch.Add(PropKind.VisionChart, wall - fwd * BackOf(PropKind.VisionChart), unit.RotationY + 180f, solid: false);
+            TryCommit(room, batch);
+        }
+
         /// <summary>What the office being furnished is (a hospital's; <see cref="PracticeOf"/>).</summary>
         Practice m_Practice;
 
         /// <summary>The pieces a consulting room and an on-call room are known by (instead of the office's desks).</summary>
         static readonly PropKind[] ConsultingSignatures = { PropKind.DoctorDesk }, OnCallSignatures = { PropKind.Daybed },
-            RecordsSignatures = { PropKind.MedWorkstation, PropKind.FilingCabinet }, DentalSignatures = { PropKind.DentalChair };
+            RecordsSignatures = { PropKind.MedWorkstation, PropKind.FilingCabinet }, DentalSignatures = { PropKind.DentalChair },
+            EyeSignatures = { PropKind.EyeExamUnit };
 
         /// <summary>
         /// The pieces that make this room what it is (pure; null: its type has none): <see cref="Signatures"/> by its type,
@@ -201,7 +293,8 @@ namespace Stealth.Level
         public static PropKind[] SignaturesOf(LevelLayout l, PlanRoom room)
         {
             if (!Signatures.TryGetValue(room.Type, out var kinds)) return null;
-            if (l.PlanKind == HouseKind.Hospital && room.Type == RoomType.Infirmary && SpecialtyOf(l.Seed) == HospitalSpecialty.Dental) return DentalSignatures;
+            if (l.PlanKind == HouseKind.Hospital && room.Type == RoomType.Infirmary && SpecialtyOf(l.Seed) != HospitalSpecialty.General)
+                return SpecialtyOf(l.Seed) == HospitalSpecialty.Dental ? DentalSignatures : EyeSignatures;
             if (l.PlanKind != HouseKind.Hospital || room.Type != RoomType.Office) return kinds;
             return PracticeOf(l.Seed, room.Id) switch { Practice.Consulting => ConsultingSignatures, Practice.OnCall => OnCallSignatures, _ => RecordsSignatures };
         }

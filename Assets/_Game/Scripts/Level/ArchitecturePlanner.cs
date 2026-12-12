@@ -211,7 +211,7 @@ namespace Stealth.Level
         /// <summary>
         /// Which of a room type's several looks this very room wears (<see cref="StyleGeometry.RoomLookOf"/>): from the house seed —
         /// a hospital's pharmacy, intensive care and archive by what they are (<see cref="Furnisher.PharmacyLayoutOf"/>, <see cref="Furnisher.IcuLayoutOf"/>, <see cref="Furnisher.ArchiveLayoutOf"/>: their looks are listed in that order),
-        /// its treatment rooms and reception by what the hospital is (<see cref="Furnisher.SpecialtyOf"/>: the general look, then the dental clinic's).
+        /// its treatment rooms and reception by what the hospital is (<see cref="Furnisher.SpecialtyOf"/>: the general look, the dental clinic's, the eye clinic's).
         /// </summary>
         public static int LookPick(PlanRoom room, LevelLayout layout)
         {
@@ -219,9 +219,9 @@ namespace Stealth.Level
             if (room.Type == RoomType.Pharmacy) return (int)Furnisher.PharmacyLayoutOf(layout.Seed, room.Id);
             if (room.Type == RoomType.IntensiveCare) return (int)Furnisher.IcuLayoutOf(layout.Seed, room);
             if (room.Type == RoomType.Archive) return (int)Furnisher.ArchiveLayoutOf(layout.Seed, room.Id);
-            // (a hospital's treatment rooms and reception: the general look, or the dental clinic's — the eye clinic has none yet)
+            // (a hospital's treatment rooms and reception: the general look, the dental clinic's, the eye clinic's — in that order)
             if (room.Type is RoomType.Infirmary or RoomType.Lobby && layout.PlanKind == HouseKind.Hospital)
-                return Furnisher.SpecialtyOf(layout.Seed) == HospitalSpecialty.Dental ? 1 : 0;
+                return (int)Furnisher.SpecialtyOf(layout.Seed);
             return LevelRandom.Mix(layout.Seed, Salt.RoomLooks, room.Id) & 0x7FFFFFFF;
         }
 
