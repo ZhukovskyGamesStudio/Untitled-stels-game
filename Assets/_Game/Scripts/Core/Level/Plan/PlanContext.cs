@@ -11,6 +11,9 @@ namespace Stealth.Level
         public int Floors { get; init; }
         public BuildingSettings B { get; init; }
         public HousePlan Plan;
+
+        /// <summary>The street's floor (<see cref="HousePlan.Ground"/>): the apartment block stands over its basement.</summary>
+        public int Ground => Apartments != null && Floors >= 2 ? 1 : 0;
         internal bool[,] Footprint;                // [x, z] cells inside the building
         public readonly List<RectInt> Wings = new(); // cells
         public RectInt Lobby;                    // cells, ground floor

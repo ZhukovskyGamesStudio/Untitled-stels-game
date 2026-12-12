@@ -25,7 +25,7 @@ namespace Stealth.Level
             for (int i = 0; i < plan.Walls.Count; i++)
             {
                 var w = plan.Walls[i];
-                if (w.Floor == 0 || !w.Exterior || w.Shaped || w.Length < BalconyLength + 0.6f) continue;
+                if (w.Floor <= c.Ground || !w.Exterior || w.Shaped || w.Length < BalconyLength + 0.6f) continue;
                 int room = Mathf.Max(w.RoomA, w.RoomB);
                 if (room < 0) continue;
                 var r = plan.Rooms[room];
@@ -106,6 +106,6 @@ namespace Stealth.Level
         /// The random stream of a floor's doors and crawl ways: in the apartment block every floor above the ground draws the
         /// same (a typical floor: the same flats get the same doors and vents, one above the other).
         /// </summary>
-        internal static int OpeningsFloor(PlanContext c, int f) => c.Apartments != null && f > 0 ? 1 : f;
+        internal static int OpeningsFloor(PlanContext c, int f) => c.Apartments != null && f > c.Ground ? c.Ground + 1 : f;
     }
 }

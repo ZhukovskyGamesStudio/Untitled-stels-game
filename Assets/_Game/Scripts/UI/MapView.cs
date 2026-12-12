@@ -177,9 +177,11 @@ namespace Stealth.UI
 
             if (Caption != null)
             {
-                string text = FollowPlayer ? Loc.F("map.floor_short", floor + 1)
-                    : WholeHouse ? Loc.F("map.floor_whole", floor + 1, map.Floors)
-                    : Loc.F("map.floor", floor + 1, map.Floors, Mathf.RoundToInt(map.RevealedShare(floor) * 100f));
+                // as a resident says it: the street's floor is 1, the apartment block's basement −1
+                int ground = layout.Ground, number = LevelLayout.FloorNumber(floor, ground), top = map.Floors - ground;
+                string text = FollowPlayer ? Loc.F("map.floor_short", number)
+                    : WholeHouse ? Loc.F("map.floor_whole", number, top)
+                    : Loc.F("map.floor", number, top, Mathf.RoundToInt(map.RevealedShare(floor) * 100f));
                 if (Caption.text != text) Caption.text = text;
             }
         }

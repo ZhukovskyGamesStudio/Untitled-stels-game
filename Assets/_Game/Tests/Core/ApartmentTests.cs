@@ -32,24 +32,32 @@ namespace Stealth.Tests
             {
                 string name = $"{l.Seed}/{l.LevelIndex}";
                 Assert.AreEqual("apartments", l.Mass, name);
-                Assert.That(l.Floors, Is.InRange(5, 8), $"{name}: more storeys than an office");
+                Assert.AreEqual(1, l.Ground, $"{name}: the block stands over its basement");
+                Assert.That(l.Floors - l.Ground, Is.InRange(5, 8), $"{name}: more storeys than an office");
                 for (int f = 0; f < l.Floors; f++)
                 {
                     int flats = l.Rooms.Where(r => r.Floor == f && r.Flat >= 0).Select(r => r.Flat).Distinct().Count();
-                    Assert.That(flats, Is.InRange(f == 0 ? 1 : 2, 4), $"{name}: a few flats on floor {f}");
+                    if (f < l.Ground) Assert.AreEqual(0, flats, $"{name}: no flats in the basement");
+                    else Assert.That(flats, Is.InRange(f == l.Ground ? 1 : 2, 4), $"{name}: a few flats on floor {f}");
                     var landing = l.Rooms.Where(r => r.Floor == f && r.Type == RoomType.Corridor).ToList();
                     Assert.AreEqual(1, landing.Count, $"{name}: one landing on floor {f}");
                     Assert.Greater(landing[0].Bounds.width, l.Plan.SizeX - 1f, $"{name}: it runs the building's length");
                 }
                 // (the floors above have their balconies' doors: not ways in from the street)
-                var outside = l.Plan.Openings.Where(o => l.Plan.Walls[o.Wall].Exterior && l.Plan.Walls[o.Wall].Floor == 0 && o.Kind != EdgeType.Wall).ToList();
+                var outside = l.Plan.Openings.Where(o => l.Plan.Walls[o.Wall].Exterior && l.Plan.Walls[o.Wall].Floor == l.Ground && o.Kind != EdgeType.Wall).ToList();
                 Assert.AreEqual(1, outside.Count, $"{name}: one way in from the street");
-                foreach (var o in l.Plan.Openings.Where(o => l.Plan.Walls[o.Wall].Exterior && l.Plan.Walls[o.Wall].Floor > 0))
+                foreach (var o in l.Plan.Openings.Where(o => l.Plan.Walls[o.Wall].Exterior && l.Plan.Walls[o.Wall].Floor != l.Ground))
                     Assert.IsTrue(l.Plan.Balconies.Any(b => b.Floor == l.Plan.Walls[o.Wall].Floor && (b.Center - l.Plan.Walls[o.Wall].At(o.At)).magnitude < 0.05f),
                         $"{name}: a door in the facade above the ground is a balcony's");
                 var w = l.Plan.Walls[outside[0].Wall];
                 Assert.AreEqual(l.LobbyRoom, Mathf.Max(w.RoomA, w.RoomB), $"{name}: through the entrance hall");
                 Assert.IsTrue(l.Rooms.Any(r => r.Type == RoomType.Utility && r.Floor == 0), $"{name}: the plant room with the drain");
+                // the basement: plant rooms off the corridor, no windows, both hatches come up into it
+                Assert.IsTrue(l.Rooms.Where(r => r.Floor < l.Ground).All(r => r.Flat < 0 && r.Type is RoomType.Utility or RoomType.Corridor or RoomType.Hall or RoomType.ChargingStation),
+                    $"{name}: a technical basement");
+                Assert.IsFalse(LevelGeometry.WindowCuts(l).Any(c => LevelLayout.FloorOf(c.pos.y) < l.Ground), $"{name}: no windows under the ground");
+                Assert.AreEqual(0, LevelLayout.FloorOf(l.HatchPosition.y), $"{name}: the way in comes up into the basement");
+                Assert.AreEqual(0, l.Plan.Rooms[l.ExitRoom].Floor, $"{name}: and the way out goes down from it");
             }
         }
 
@@ -148,14 +156,15 @@ namespace Stealth.Tests
                 bool AtVault(PlanOpening o) { var p = l.Plan.Walls[o.Wall].At(o.At); return new Vector2(p.x - vault.x, p.y - vault.z).magnitude < 1.5f; }
                 string Openings(int f) => string.Join(";", l.Plan.Openings.Where(o => l.Plan.Walls[o.Wall].Floor == f && !AtVault(o))
                     .Select(o => { var w = l.Plan.Walls[o.Wall]; var p = w.At(o.At); return $"{o.Kind}@{Mathf.Round(p.x)},{Mathf.Round(p.y)}"; }).OrderBy(x => x)); // (to a metre: the doors of a wall's run, not their exact spot)
-                for (int f = 2; f < l.Floors; f++)
+                int typical = l.Ground + 1;
+                for (int f = typical + 1; f < l.Floors; f++)
                 {
-                    Assert.AreEqual(Floor(1), Floor(f), $"{name}: floor {f} is floor 1's plan");
-                    Assert.AreEqual(Openings(1), Openings(f), $"{name}: with the same doors and crawl ways");
+                    Assert.AreEqual(Floor(typical), Floor(f), $"{name}: floor {f} is floor {typical}'s plan");
+                    Assert.AreEqual(Openings(typical), Openings(f), $"{name}: with the same doors and crawl ways");
                 }
                 // every bathroom of the ground floor's flats stands under the bathrooms above (one riser, one vent shaft)
-                foreach (var bath in l.Rooms.Where(r => r.Type == RoomType.Bathroom && r.Floor == 0))
-                    Assert.IsTrue(l.Rooms.Any(r => r.Type == RoomType.Bathroom && r.Floor == 1 && r.Bounds == bath.Bounds), $"{name}: the bathroom at {bath.Bounds} has one over it");
+                foreach (var bath in l.Rooms.Where(r => r.Type == RoomType.Bathroom && r.Floor == l.Ground))
+                    Assert.IsTrue(l.Rooms.Any(r => r.Type == RoomType.Bathroom && r.Floor == typical && r.Bounds == bath.Bounds), $"{name}: the bathroom at {bath.Bounds} has one over it");
             }
         }
 

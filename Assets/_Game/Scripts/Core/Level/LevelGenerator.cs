@@ -87,6 +87,7 @@ namespace Stealth.Level
         {
             var building = h.Building;
             var (area, floors) = building.SizeOf(h.Kind, h.Seed);
+            if (building.Apartments) floors++; // its basement under the ground floor (HousePlan.Ground)
             // what the house is made of comes first: its rooms, their types and sizes (corridors not counted); the plan is
             // then laid out to hold them. A storage room (it brings the workers) is decided here, from the house's own stream.
             float roomArea = area / floors * PlanGenerator.RoomShareOfArea;

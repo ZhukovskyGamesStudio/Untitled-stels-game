@@ -74,7 +74,10 @@ namespace Stealth.Level
         public abstract PropKind? PointOfInterest { get; }
 
         /// <summary>The robots may take this room for their charging room (<see cref="ChargingRooms"/>).</summary>
-        public virtual bool ChargingRoomOn(PlanRoom r) => true;
+        public virtual bool ChargingRoomOn(LevelLayout l, PlanRoom r) => true;
+
+        /// <summary>How much the robots want this room for their docks (<see cref="ChargingRooms.Preference"/>: machine rooms first).</summary>
+        public virtual float ChargingPreference(LevelLayout l, PlanRoom r) => ChargingRooms.Preference(r.Type);
 
         /// <summary>The house hides the map to the shelter (<see cref="HouseFeatures.PlanShelterMap"/>).</summary>
         public virtual bool HasShelterMap => false;
@@ -200,8 +203,12 @@ namespace Stealth.Level
         }
 
 
-        // the block's floors above the ground are one typical floor: the robots take a room down below
-        public override bool ChargingRoomOn(PlanRoom r) => r.Floor == 0;
+        // the block's floors above the ground are one typical floor: the robots take a room down below (the basement has only plant rooms)
+        public override bool ChargingRoomOn(LevelLayout l, PlanRoom r) => r.Floor <= l.Ground;
+
+        // the basement's plant rooms first (not the one the team comes up into): the robots have taken the block's underground
+        public override float ChargingPreference(LevelLayout l, PlanRoom r) =>
+            r.Floor < l.Ground && r.Type == RoomType.Utility && r.Id != l.EntryRoom ? 3f : base.ChargingPreference(l, r);
     }
 
     sealed class AbandonedRules : HouseRules

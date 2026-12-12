@@ -518,6 +518,15 @@ namespace Stealth.Level
 
         public static float FloorY(int floor) => floor * LevelMetrics.FloorHeight;
 
+        /// <summary>The street's floor (<see cref="HousePlan.Ground"/>): 1 over the apartment block's basement, else 0.</summary>
+        public int Ground => Plan != null ? Plan.Ground : 0;
+
+        /// <summary>The street's height: the yard, the pavements and the city stand on it.</summary>
+        public float GroundY => FloorY(Ground);
+
+        /// <summary>A floor's number as a resident says it: the street's floor is 1, the one under it −1.</summary>
+        public static int FloorNumber(int floor, int ground) => floor >= ground ? floor - ground + 1 : floor - ground;
+
         public static int FloorOf(float y) => Mathf.Max(0, Mathf.FloorToInt((y + 0.75f) / LevelMetrics.FloorHeight));
 
         /// <summary>The apartment block has a lift (<see cref="HousePlan.LiftWell"/>): its cab, a doorway on every landing.</summary>

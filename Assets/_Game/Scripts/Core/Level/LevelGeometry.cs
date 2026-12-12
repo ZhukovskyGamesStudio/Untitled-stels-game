@@ -147,7 +147,7 @@ namespace Stealth.Level
             for (int i = 0; i < plan.Walls.Count; i++)
             {
                 var w = plan.Walls[i];
-                if (!w.Exterior || w.Shaped || w.Railing || w.Length < LevelMetrics.WindowWidth + 1.8f) continue;
+                if (!w.Exterior || w.Shaped || w.Railing || w.Floor < plan.Ground || w.Length < LevelMetrics.WindowWidth + 1.8f) continue; // (under the ground: none)
                 var d = w.Dir;
                 var n = new Vector2(-d.y, d.x);
                 var mid = w.At(w.Length / 2f);

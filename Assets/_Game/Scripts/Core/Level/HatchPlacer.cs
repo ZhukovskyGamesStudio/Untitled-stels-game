@@ -25,7 +25,7 @@ namespace Stealth.Level
             float far = -1f, farWet = -1f;
             foreach (var r in l.Rooms)
             {
-                if (r.Floor != 0 || r.Id == l.LobbyRoom || r.Id == l.HiddenRoom || RoomTraits.FloorTaken(r.Type) || r.Area < 10f) continue; // (the booth: its car; the theatres, imaging and the station: their equipment)
+                if (r.Floor != 0 || r.Id == l.LobbyRoom || r.Id == l.HiddenRoom || (RoomTraits.FloorTaken(r.Type) && !Below(l, r)) || r.Area < 10f) continue; // (the booth: its car; the theatres, imaging and the station: their equipment)
                 if (l.NearStair(0, r.Center, 1.4f)) continue;
                 if (!TryHatchCorner(l, r, null, out _, spot)) continue; // no place by its walls (all doorways and open sides)
                 float d = (r.Center - l.HatchPosition).magnitude;
@@ -36,6 +36,13 @@ namespace Stealth.Level
             if (wet != null && farWet >= far * 0.6f && farWet > 8.5f) return wet;
             return best ?? (generic ? null : l.Lobby);
         }
+
+        /// <summary>
+        /// A plant room of the apartment block's basement but the one the team comes up into: its floor takes the way out
+        /// (a plant room's floor is otherwise taken, <see cref="RoomTraits.FloorTaken"/>; down there every room is one).
+        /// </summary>
+        static bool Below(LevelLayout l, PlanRoom r) =>
+            r.Floor < l.Ground && r.Type == RoomType.Utility && !r.Bounds.Contains(new Vector2(l.HatchPosition.x, l.HatchPosition.z));
 
         /// <summary>The entry hatch: in the plant room's corner (the lobby's, where a house has no plant room).</summary>
         internal static Vector3 EntryHatch(LevelLayout l)

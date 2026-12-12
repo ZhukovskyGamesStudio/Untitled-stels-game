@@ -96,7 +96,7 @@ namespace Stealth.Level
             foreach (var w in wings) o.Wings.Add(w);
             int maxX = 0, maxZ = 0;
             foreach (var w in wings) { maxX = Mathf.Max(maxX, w.xMax); maxZ = Mathf.Max(maxZ, w.yMax); }
-            c.Plan = new HousePlan(c.Floors, maxX * M, maxZ * M);
+            c.Plan = new HousePlan(c.Floors, maxX * M, maxZ * M) { Ground = c.Ground };
             c.Footprint = new bool[maxX * M, maxZ * M];
             if (c.Linked != null)
             {
@@ -129,7 +129,7 @@ namespace Stealth.Level
             if (c.Garage != null) GaragePlanner.GarageGalleries(c);
             plan.DeriveWalls((f, voidRoom, other) => c.Galleries.TryGetValue((f, voidRoom, other), out var g) && g);
             o.Plan = plan;
-            o.Lobby = plan.IdAt(0, c.Lobby.xMin + c.Lobby.width / 2, c.Lobby.yMin + c.Lobby.height / 2);
+            o.Lobby = plan.IdAt(c.Ground, c.Lobby.xMin + c.Lobby.width / 2, c.Lobby.yMin + c.Lobby.height / 2);
 
             for (int i = 0; i < c.Halls.Count; i++)
             {

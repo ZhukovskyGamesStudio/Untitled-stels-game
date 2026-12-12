@@ -13,8 +13,9 @@ namespace Stealth.Level
     /// the bathrooms and kitchens (their risers and vent shafts) stack too, and the same doors and crawl ways. On every
     /// floor the landing runs the building's length; two flats at the front, one at the back beside the stairs. The ground
     /// floor keeps the flats that fit under the typical ones; in front of the stairs is the entrance hall (the only way in
-    /// from the street) and beside it the plant room with the building's drain (the entry hatch) and a store or the
-    /// caretaker's office. A flat is a hallway and a bathroom on the landing's side and its kitchen and rooms by the
+    /// from the street) and beside it a store or the caretaker's office. Under the ground floor is the basement (<see cref="HousePlan.Ground"/>), a real block's technical
+    /// underground with no flats: the landing's corridor and plant rooms off it (the heating unit with the drain — the entry
+    /// hatch —, the water meters, the switchboard); the stairwell and the lift go down into it. A flat is a hallway and a bathroom on the landing's side and its kitchen and rooms by the
     /// windows; flats never open into each other (only crawl ways do), and only the hallway opens onto the landing.
     /// </summary>
     internal static class ApartmentPlanner
@@ -107,21 +108,28 @@ namespace Stealth.Level
             var frontFar = new RectInt(ApX(a, 0, half), a.FrontBand.yMin, half, a.FrontBand.height);
             var frontNear = new RectInt(ApX(a, half, a.Width - half), a.FrontBand.yMin, a.Width - half, a.FrontBand.height);
             var back = new RectInt(ApX(a, 0, a.Side), a.BackBand.yMin, a.Side, a.BackBand.height);
-            Flat(c, frontFar, true, claim);
-            Flat(c, back, false, claim);
-            if (f > 0) Flat(c, frontNear, true, claim);
+            if (f < c.Ground) Basement(claim, frontNear, frontFar, back);
             else
             {
-                // beside the entrance hall: the plant room (the drain, the entry hatch) and a store or the caretaker's office
+                Flat(c, frontFar, true, claim);
+                Flat(c, back, false, claim);
+            }
+            if (f > c.Ground) Flat(c, frontNear, true, claim);
+            if (f == c.Ground)
+            {
+                // beside the entrance hall: the plant room (the drain, the entry hatch) — in the basement, where there is one
+                // (then the refuse room there, a real block's chute room: a plant room, never an office the house could make its
+                // storage room, StorageRooms)
                 bool storage = false;
-                if (c.Program != null) foreach (var p in c.Program.Floors[0]) storage |= p.Type == RoomType.Storage && p.Required;
+                if (c.Program != null && c.Ground == 0) foreach (var p in c.Program.Floors[0]) storage |= p.Type == RoomType.Storage && p.Required;
                 int rest = frontNear.width - EntranceCells;
-                int plantW = rest >= 12 ? 6 : rest;
-                var plant = new RectInt(ApX(a, half + rest - plantW, plantW), a.FrontBand.yMin, plantW, a.FrontBand.height);
-                claim(plant, new PlanRegion { Type = RoomType.Utility, Shape = RoomShape.Rect, Fixed = true, Typed = true });
+                int plantW = c.Ground > 0 ? 0 : rest >= 12 ? 6 : rest;
+                if (plantW > 0)
+                    claim(new RectInt(ApX(a, half + rest - plantW, plantW), a.FrontBand.yMin, plantW, a.FrontBand.height),
+                        new PlanRegion { Type = RoomType.Utility, Shape = RoomShape.Rect, Fixed = true, Typed = true });
                 if (rest > plantW)
                     claim(new RectInt(ApX(a, half, rest - plantW), a.FrontBand.yMin, rest - plantW, a.FrontBand.height),
-                        new PlanRegion { Type = storage ? RoomType.Storage : RoomType.Office, Shape = RoomShape.Rect, Fixed = true, Typed = true });
+                        new PlanRegion { Type = c.Ground > 0 ? RoomType.Utility : storage ? RoomType.Storage : RoomType.Office, Shape = RoomShape.Rect, Fixed = true, Typed = true });
             }
             RoomTyper.AssignTypes(c, f, regions);
             RoomTyper.Commit(c, f, regions, owner);
@@ -136,6 +144,19 @@ namespace Stealth.Level
             Seal(Shaft(c, frontFar, true));
             Seal(Shaft(c, frontNear, true));
             Seal(Shaft(c, back, false));
+        }
+
+        /// <summary>
+        /// The basement under the ground floor: no flats, the landing's corridor as on every floor and a plant room under each
+        /// flat, as a real block's technical underground is cut by the walls that carry the flats above (the vent shafts stand
+        /// in their corners, as in the bathrooms over them): the heating unit and the drain (the entry hatch,
+        /// <see cref="HatchPlacer.EntryHatch"/>, takes the first), the water meters, the switchboard. Plant rooms, not
+        /// storerooms: a storage room is the house's one with its workers (<see cref="StorageRooms"/>).
+        /// </summary>
+        static void Basement(System.Func<RectInt, PlanRegion, int> claim, params RectInt[] under)
+        {
+            foreach (var r in under)
+                claim(r, new PlanRegion { Type = RoomType.Utility, Shape = RoomShape.Rect, Fixed = true, Typed = true });
         }
 
         /// <summary>Which end of a flat its bathroom is at (the flat's own stream: the same on every floor).</summary>

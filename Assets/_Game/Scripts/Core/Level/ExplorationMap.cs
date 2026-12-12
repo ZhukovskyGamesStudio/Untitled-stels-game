@@ -94,7 +94,7 @@ namespace Stealth.Level
             bool outside = !plan.IsInside(floor, from);
             if (outside)
             {
-                if (floor != 0) return 0;
+                if (floor != plan.Ground) return 0;
                 radius = outsideRadius;
             }
             plan.WallsNear(floor, from, radius, m_Walls);

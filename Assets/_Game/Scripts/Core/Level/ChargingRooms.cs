@@ -174,13 +174,15 @@ namespace Stealth.Level
             PlanRoom best = null;
             float bestScore = 0f;
             // a second pass without keeping away from the team's way in (a small house: every room is near it)
-            for (int pass = 0; pass < 2 && best == null; pass++)
+            // (over a basement — the apartment block, whose docks stay down below — a third pass takes a room there whatever its
+            // colour for the yellow's robots, which may charge anywhere: MayCharge)
+            for (int pass = 0; pass < (l.Ground > 0 && zone == DangerZone.Yellow ? 3 : 2) && best == null; pass++)
             foreach (var r in l.Plan.Rooms)
             {
-                float pref = Preference(r.Type);
-                if (pref <= 0f || r.Area < s.MinArea || r.Levels != 1 || l.ZoneOf(r.Id) != zone) continue;
+                float pref = HouseRules.Of(l).ChargingPreference(l, r);
+                if (pref <= 0f || r.Area < s.MinArea || r.Levels != 1 || (pass < 2 && l.ZoneOf(r.Id) != zone)) continue;
                 // the apartment block's floors above the ground are one typical floor: the robots take a room down below
-                if (!HouseRules.Of(l).ChargingRoomOn(r)) continue;
+                if (!HouseRules.Of(l).ChargingRoomOn(l, r)) continue;
                 if (r.Id == l.LobbyRoom || r.Id == l.VaultRoom || r.Id == l.HiddenRoom || r.Id == l.StorageRoom || l.IsChargingRoom(r.Id)) continue;
                 if (l.ExitRoom == r.Id) continue;
                 bool onStairs = false;
@@ -199,6 +201,7 @@ namespace Stealth.Level
                 if (score > bestScore) { bestScore = score; best = r; }
             }
             if (best == null) return null;
+            if (l.ZoneOf(best.Id) != zone) l.Zones[best.Id] = zone; // (the basement's room of the third pass: the robots live there now)
             l.ChargingFrom[best.Id] = best.Type;
             best.Type = RoomType.ChargingStation;
             l.ChargingRooms.Add(best.Id);
