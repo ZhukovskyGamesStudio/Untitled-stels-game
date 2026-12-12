@@ -233,8 +233,40 @@ namespace Stealth.Net
             return NetworkEvent.Nothing;
         }
 
+        /// <summary>Unsent bytes to a peer above which the log says so (a stall of the link shows up here before anything breaks).</summary>
+        const int BacklogWarnBytes = 256 * 1024;
+
+        float m_NextBacklogCheck;
+
+        /// <summary>
+        /// Every couple of seconds: a connection whose unsent data piles up (the link stalled — packet loss, a relay's
+        /// route changing) is written to the log with its ping and quality, so a playtest's log shows why a peer fell
+        /// behind. Before, the buffer filled up silently in a few seconds of such a stall and then messages were lost.
+        /// </summary>
+        void CheckBacklog()
+        {
+            if (Time.unscaledTime < m_NextBacklogCheck) return;
+            m_NextBacklogCheck = Time.unscaledTime + 2f;
+            if (m_IsServer)
+            {
+                foreach (var pair in m_ClientToConn) CheckBacklog(pair.Value, pair.Key);
+            }
+            else if (m_ServerConn != HSteamNetConnection.Invalid) CheckBacklog(m_ServerConn, ServerClientId);
+        }
+
+        void CheckBacklog(HSteamNetConnection conn, ulong clientId)
+        {
+            var status = new SteamNetConnectionRealTimeStatus_t();
+            var lanes = new SteamNetConnectionRealTimeLaneStatus_t();
+            if (SteamNetworkingSockets.GetConnectionRealTimeStatus(conn, ref status, 0, ref lanes) != EResult.k_EResultOK) return;
+            int pending = status.m_cbPendingReliable + status.m_cbPendingUnreliable + status.m_cbSentUnackedReliable;
+            if (pending < BacklogWarnBytes) return;
+            Debug.LogWarning($"[SteamTransport] {pending / 1024} KB unsent to {clientId} (ping {status.m_nPing} ms, quality {status.m_flConnectionQualityLocal:0.00} here / {status.m_flConnectionQualityRemote:0.00} there, {status.m_nSendRateBytesPerSecond / 1024} KB/s)");
+        }
+
         void Pump()
         {
+            CheckBacklog();
             if (m_IsServer)
             {
                 for (int i = 0; i < m_ClientIds.Count; i++)
