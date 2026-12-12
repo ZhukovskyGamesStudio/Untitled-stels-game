@@ -12,6 +12,10 @@ namespace Stealth.Net
     /// <summary>
     /// Netcode for GameObjects transport over Steam Networking Sockets (P2P through Valve relays, no port forwarding).
     /// The host listens on virtual port 0; clients connect to the host's SteamID taken from the lobby owner.
+    /// NGO takes a transport's reliable delivery on trust: a reliable message Steam refuses (its send buffer full, a
+    /// message over 512 KB) and the transport drops leaves the peers out of step for good, with no error on the client.
+    /// So a long payload goes in pieces (<see cref="SteamFraming"/>), the send buffer is large, and a reliable send Steam
+    /// still refuses closes the connection: the client drops out and joins again (<see cref="LostStream"/>).
     /// </summary>
     public class SteamNetworkingTransport : NetworkTransport
     {
@@ -21,6 +25,24 @@ namespace Stealth.Net
         public override ulong ServerClientId => 0;
         public override bool IsSupported => Application.platform != RuntimePlatform.WebGLPlayer;
 
+        /// <summary>
+        /// The client's connection was lost (a timeout, a reliable message refused on either side) rather than closed by
+        /// the host: worth joining again at once. Reset when a connection starts.
+        /// </summary>
+        public bool LostStream { get; private set; }
+
+        /// <summary>The end reason a peer closes with when its reliable stream broke (the other side then rejoins).</summary>
+        internal const int StreamBrokenReason = 1001; // (k_ESteamNetConnectionEnd_App_Min + 1)
+
+        /// <summary>Bytes Steam may hold unsent per connection (its default, 512 KB, filled up in a house's first seconds).</summary>
+        internal const int SendBufferBytes = 32 * 1024 * 1024;
+
+        /// <summary>Bytes a second Steam may send at most (its default, 256 KB/s, emptied a big burst slowly).</summary>
+        internal const int SendRateMaxBytes = 2 * 1024 * 1024;
+
+        /// <summary>Bytes received Steam may hold for us (our main thread can stall for seconds while a house is built).</summary>
+        internal const int RecvBufferBytes = 32 * 1024 * 1024;
+
         readonly Queue<(NetworkEvent type, ulong clientId, ArraySegment<byte> data)> m_Events = new();
 
 #if !DISABLESTEAMWORKS
@@ -28,6 +50,9 @@ namespace Stealth.Net
         readonly Dictionary<HSteamNetConnection, ulong> m_ConnToClient = new();
         readonly List<ulong> m_ClientIds = new();
         readonly IntPtr[] m_Messages = new IntPtr[256];
+        readonly Dictionary<ulong, SteamReassembly> m_Reassembly = new();
+        byte[] m_SendBuffer = new byte[2048];
+        byte[] m_ReceiveBuffer = new byte[2048];
         Callback<SteamNetConnectionStatusChangedCallback_t> m_StatusCallback;
         HSteamListenSocket m_Listen = HSteamListenSocket.Invalid;
         HSteamNetConnection m_ServerConn = HSteamNetConnection.Invalid;
@@ -46,7 +71,8 @@ namespace Stealth.Net
             if (!SteamManager.Initialized) { Debug.LogError("[SteamTransport] Steam is not initialized"); return false; }
             SteamNetworkingUtils.InitRelayNetworkAccess();
             m_IsServer = true;
-            m_Listen = SteamNetworkingSockets.CreateListenSocketP2P(0, 0, null);
+            var options = Options(); // (inherited by the connections it accepts)
+            m_Listen = SteamNetworkingSockets.CreateListenSocketP2P(0, options.Length, options);
             Debug.Log($"[SteamTransport] Listening as {SteamUser.GetSteamID()}");
             return m_Listen != HSteamListenSocket.Invalid;
         }
@@ -58,10 +84,26 @@ namespace Stealth.Net
             m_IsServer = false;
             var identity = new SteamNetworkingIdentity();
             identity.SetSteamID(new CSteamID(ConnectToSteamId));
-            m_ServerConn = SteamNetworkingSockets.ConnectP2P(ref identity, 0, 0, null);
+            LostStream = false;
+            m_Reassembly.Clear();
+            var options = Options();
+            m_ServerConn = SteamNetworkingSockets.ConnectP2P(ref identity, 0, options.Length, options);
             Debug.Log($"[SteamTransport] Connecting to {ConnectToSteamId}");
             return m_ServerConn != HSteamNetConnection.Invalid;
         }
+
+        static SteamNetworkingConfigValue_t[] Options() => new[]
+        {
+            Int32(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_SendBufferSize, SendBufferBytes),
+            Int32(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_SendRateMax, SendRateMaxBytes),
+            Int32(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_RecvBufferSize, RecvBufferBytes),
+        };
+
+        static SteamNetworkingConfigValue_t Int32(ESteamNetworkingConfigValue what, int value) => new()
+        {
+            m_eValue = what, m_eDataType = ESteamNetworkingConfigDataType.k_ESteamNetworkingConfig_Int32,
+            m_val = new SteamNetworkingConfigValue_t.OptionValue { m_int32 = value },
+        };
 
         void OnConnectionStatusChanged(SteamNetConnectionStatusChangedCallback_t cb)
         {
@@ -96,7 +138,7 @@ namespace Stealth.Net
 
                 case ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_ClosedByPeer:
                 case ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_ProblemDetectedLocally:
-                    Debug.Log($"[SteamTransport] Connection closed: {cb.m_info.m_eState} {cb.m_info.m_szEndDebug}");
+                    Debug.Log($"[SteamTransport] Connection closed: {cb.m_info.m_eState} {cb.m_info.m_eEndReason} {cb.m_info.m_szEndDebug}");
                     SteamNetworkingSockets.CloseConnection(conn, 0, "closed", false);
                     if (m_IsServer)
                     {
@@ -108,6 +150,9 @@ namespace Stealth.Net
                     }
                     else if (conn == m_ServerConn)
                     {
+                        // timed out, or the host's stream to us broke: join again; the host leaving or kicking: not
+                        LostStream = cb.m_info.m_eState == ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_ProblemDetectedLocally
+                            || cb.m_info.m_eEndReason == StreamBrokenReason;
                         m_ServerConn = HSteamNetConnection.Invalid;
                         m_Events.Enqueue((NetworkEvent.Disconnect, ServerClientId, default));
                     }
@@ -120,6 +165,28 @@ namespace Stealth.Net
             if (m_ClientToConn.TryGetValue(clientId, out var conn)) m_ConnToClient.Remove(conn);
             m_ClientToConn.Remove(clientId);
             m_ClientIds.Remove(clientId);
+            m_Reassembly.Remove(clientId);
+        }
+
+        /// <summary>
+        /// A reliable message Steam refused: the stream to this peer has a hole NGO never fills, so the connection is
+        /// closed (the peer is told why and joins again) instead of going on out of step.
+        /// </summary>
+        void BreakStream(HSteamNetConnection conn, ulong clientId, EResult result, int bytes, string why = null)
+        {
+            Debug.LogError(why ?? $"[SteamTransport] a reliable message of {bytes} bytes to {clientId} was refused ({result}): the connection is closed so that the peer joins again");
+            SteamNetworkingSockets.CloseConnection(conn, StreamBrokenReason, "stream broken", false);
+            if (m_IsServer)
+            {
+                if (!m_ClientToConn.ContainsKey(clientId)) return;
+                RemoveClient(clientId);
+                m_Events.Enqueue((NetworkEvent.Disconnect, clientId, default));
+                return;
+            }
+            if (m_ServerConn == HSteamNetConnection.Invalid) return;
+            LostStream = true;
+            m_ServerConn = HSteamNetConnection.Invalid;
+            m_Events.Enqueue((NetworkEvent.Disconnect, ServerClientId, default));
         }
 
         public override void Send(ulong clientId, ArraySegment<byte> payload, NetworkDelivery networkDelivery)
@@ -132,19 +199,22 @@ namespace Stealth.Net
             else conn = m_ServerConn;
             if (conn == HSteamNetConnection.Invalid) return;
 
-            int flags = networkDelivery == NetworkDelivery.Unreliable || networkDelivery == NetworkDelivery.UnreliableSequenced
-                ? Constants.k_nSteamNetworkingSend_UnreliableNoDelay
-                : Constants.k_nSteamNetworkingSend_ReliableNoNagle;
-
-            var handle = GCHandle.Alloc(payload.Array, GCHandleType.Pinned);
-            try
+            bool reliable = networkDelivery is not (NetworkDelivery.Unreliable or NetworkDelivery.UnreliableSequenced);
+            int flags = reliable ? Constants.k_nSteamNetworkingSend_ReliableNoNagle : Constants.k_nSteamNetworkingSend_UnreliableNoDelay;
+            int pieces = reliable ? SteamFraming.Pieces(payload.Count) : 1;
+            if (!reliable && payload.Count > SteamFraming.MaxPiece) return; // (NGO keeps unreliable messages to one packet)
+            for (int i = 0; i < pieces; i++)
             {
-                var ptr = handle.AddrOfPinnedObject() + payload.Offset;
-                var result = SteamNetworkingSockets.SendMessageToConnection(conn, ptr, (uint)payload.Count, flags, out _);
-                if (result != EResult.k_EResultOK && result != EResult.k_EResultIgnored)
-                    Debug.LogWarning($"[SteamTransport] Send failed: {result}");
+                int count = SteamFraming.WritePiece(payload, i, ref m_SendBuffer);
+                var handle = GCHandle.Alloc(m_SendBuffer, GCHandleType.Pinned);
+                EResult result;
+                try { result = SteamNetworkingSockets.SendMessageToConnection(conn, handle.AddrOfPinnedObject(), (uint)count, flags, out _); }
+                finally { handle.Free(); }
+                if (result == EResult.k_EResultOK) continue;
+                if (!reliable) return; // (an unreliable message may be lost: NGO expects it)
+                BreakStream(conn, m_IsServer ? clientId : ServerClientId, result, payload.Count);
+                return;
             }
-            finally { handle.Free(); }
         }
 
         public override NetworkEvent PollEvent(out ulong clientId, out ArraySegment<byte> payload, out float receiveTime)
@@ -179,13 +249,27 @@ namespace Stealth.Net
         void Receive(HSteamNetConnection conn, ulong clientId)
         {
             int count = SteamNetworkingSockets.ReceiveMessagesOnConnection(conn, m_Messages, m_Messages.Length);
+            if (count <= 0) return;
+            if (!m_Reassembly.TryGetValue(clientId, out var reassembly)) m_Reassembly[clientId] = reassembly = new SteamReassembly();
             for (int i = 0; i < count; i++)
             {
                 var msg = SteamNetworkingMessage_t.FromIntPtr(m_Messages[i]);
-                var data = new byte[msg.m_cbSize];
-                Marshal.Copy(msg.m_pData, data, 0, msg.m_cbSize);
+                int size = msg.m_cbSize;
+                if (m_ReceiveBuffer.Length < size) m_ReceiveBuffer = new byte[Mathf.NextPowerOfTwo(size)];
+                Marshal.Copy(msg.m_pData, m_ReceiveBuffer, 0, size);
                 SteamNetworkingMessage_t.Release(m_Messages[i]);
-                m_Events.Enqueue((NetworkEvent.Data, clientId, new ArraySegment<byte>(data)));
+                ArraySegment<byte> payload;
+                try
+                {
+                    if (!reassembly.Accept(m_ReceiveBuffer, size, out payload)) continue;
+                }
+                catch (System.IO.InvalidDataException e)
+                {
+                    for (int j = i + 1; j < count; j++) SteamNetworkingMessage_t.Release(m_Messages[j]);
+                    BreakStream(conn, clientId, EResult.k_EResultInvalidParam, size, e.Message);
+                    return;
+                }
+                m_Events.Enqueue((NetworkEvent.Data, clientId, payload));
             }
         }
 
@@ -220,6 +304,7 @@ namespace Stealth.Net
             m_ClientToConn.Clear();
             m_ConnToClient.Clear();
             m_ClientIds.Clear();
+            m_Reassembly.Clear();
             DisconnectLocalClient();
             if (m_Listen != HSteamListenSocket.Invalid) SteamNetworkingSockets.CloseListenSocket(m_Listen);
             m_Listen = HSteamListenSocket.Invalid;
