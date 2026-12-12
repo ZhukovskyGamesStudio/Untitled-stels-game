@@ -27,6 +27,7 @@ namespace Stealth.Tests
         static readonly HashSet<string> Optional = new()
         {
             "SecurityCamera.Status.Light",  // the spot light shows the camera's status instead
+            "SafeKey.Safe",                 // only a safe's keys: the conspiracy hatch's locks are not safes (SafeKey.Pad is set by its keypad)
             "HumanRig.OwnSkin",             // only an older person (head and hands in one part): a newer one's head is a part of its own
             "RobotController.PatchPrefab",  // only the robots that leave goo, smoke or gas
             "RobotController.Tracer",       // only the robot with a gun

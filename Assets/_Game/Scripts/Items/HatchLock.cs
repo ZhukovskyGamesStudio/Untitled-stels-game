@@ -21,6 +21,10 @@ namespace Stealth.Items
 
         static readonly List<HatchLock> s_All = new();
 
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => s_All.Clear();
+
         public int Index { get; private set; } = -1;
         public bool HasCode => Index >= 0;
         public CodeAlphabet Alphabet => ConspiracyRoom.Alphabets[Mathf.Clamp(Part, 0, 1)];

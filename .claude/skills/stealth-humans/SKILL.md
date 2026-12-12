@@ -215,3 +215,5 @@ the fists on the rim and the knob). The bones they bend (`m_UpperArmL`… `m_Nec
   `Work`; аниматору отдаётся `None` — своего дубля нет): `HumanRig.StruggleLimbs` поворачивает и наклоняет грудь рывками, обе кисти держат сеть
   перед лицом и рвут её в стороны (`HumanMath.StrugglePull` — быстрый рывок и медленный сбор, `StruggleWrist` — от глаз владельца: он видит свои
   руки внизу кадра, у других — от кости головы), сетка `NetView` растягивается в такт. Вещь из руки в сети убирается.
+
+**Found clothes (2026-12-12).** Three tops and two trousers are not offered by the look editor until found in a conspiracy theorist's room: `parka`, `tracksuit`, `trench` (their own `Cut`s in `humanlib/cloth.py`; the parka gets a hood via `"hood"` in `sewn`; the long ones weighted to the thighs too) and `joggers`, `flares` (`OUTFITS` entries, trousers fields). `ClothesUnlocks` keeps the unlocked ones in `Prefs` (`clothes.unlocked`), `HumanLookRules.NextWear(..., wearable)` skips the rest. Made like any base item: `human.py -- Assets/_Game/Art/Models/Humans base item=parka,...`.

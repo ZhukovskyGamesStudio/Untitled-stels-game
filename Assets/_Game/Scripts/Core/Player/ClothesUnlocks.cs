@@ -11,7 +11,7 @@ namespace Stealth.Player
     public static class ClothesUnlocks
     {
         /// <summary>The clothes that are found, not given: wardrobe items (human.py ITEMS) — three tops, two pairs of trousers.</summary>
-        public static readonly string[] Found = { "parka", "tracksuit", "trench", "shorts", "overalls" };
+        public static readonly string[] Found = { "parka", "tracksuit", "trench", "joggers", "flares" };
 
         const string Key = "clothes.unlocked";
 
@@ -54,6 +54,6 @@ namespace Stealth.Player
             l == null || l.Objective != ObjectiveKind.Conspiracy ? null : Found[(int)((uint)LevelRandom.Mix(l.Seed, Salt.ConspiracyNotes, 3) % (uint)Found.Length)];
 
         /// <summary>Whether an item is a top (else trousers): which shape hangs.</summary>
-        public static bool IsTop(string item) => HumanLookRules.WearSlotOf(item) == 0 || item is "parka" or "tracksuit" or "trench";
+        public static bool IsTop(string item) => HumanLookRules.WearSlotOf(item) == 0;
     }
 }

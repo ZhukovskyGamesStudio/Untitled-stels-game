@@ -54,7 +54,7 @@ namespace Stealth.Level
             "parka" => new Color(0.28f, 0.33f, 0.2f),
             "tracksuit" => new Color(0.14f, 0.2f, 0.42f),
             "trench" => new Color(0.6f, 0.5f, 0.34f),
-            "shorts" => new Color(0.42f, 0.36f, 0.26f),
+            "joggers" => new Color(0.3f, 0.3f, 0.31f),
             _ => new Color(0.2f, 0.27f, 0.38f),
         };
 

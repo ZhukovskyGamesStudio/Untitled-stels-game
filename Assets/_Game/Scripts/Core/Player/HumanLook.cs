@@ -123,8 +123,8 @@ namespace Stealth.Player
         /// </summary>
         public static readonly string[][] WearItems =
         {
-            new[] { "hoodie", "shirt", "vest", "jumper" },
-            new[] { "jeans", "slacks", "cargo", "wide" },
+            new[] { "hoodie", "shirt", "vest", "jumper", "parka", "tracksuit", "trench" },
+            new[] { "jeans", "slacks", "cargo", "wide", "joggers", "flares" },
             new[] { "sneakers", "flats", "boots", "red_sneakers" },
             new[] { "", "headphones", "torch", "beret", "beanie", "cap" },
             new[] { "", "glasses" },
@@ -192,11 +192,19 @@ namespace Stealth.Player
             return look;
         }
 
-        /// <summary>The next item of a slot (after the last — the first; the look is the player's own from then on).</summary>
-        public static HumanLook NextWear(HumanLook look, int slot, IReadOnlyList<string> template)
+        /// <summary>
+        /// The next item of a slot (after the last — the first; the look is the player's own from then on), skipping what
+        /// <paramref name="wearable"/> refuses (clothes not found yet, <see cref="ClothesUnlocks"/>).
+        /// </summary>
+        public static HumanLook NextWear(HumanLook look, int slot, IReadOnlyList<string> template, Func<string, bool> wearable = null)
         {
             look = FillWear(look, template);
-            look.Wear[slot] = (byte)(look.Wear[slot] % WearItems[slot].Length + 1);
+            int n = WearItems[slot].Length;
+            for (int k = 0; k < n; k++)
+            {
+                look.Wear[slot] = (byte)(look.Wear[slot] % n + 1);
+                if (wearable == null || wearable(WearItems[slot][look.Wear[slot] - 1])) break;
+            }
             look.Custom = true;
             return look;
         }

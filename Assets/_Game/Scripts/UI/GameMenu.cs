@@ -294,7 +294,7 @@ namespace Stealth.UI
             for (int i = 0; i < LookWear.Length && i < HumanLookRules.WearSlots.Length; i++)
             {
                 int slot = i;
-                LookWear[i].onClick.AddListener(() => { m_Look = HumanLookRules.NextWear(Own(), slot, m_Stage != null ? m_Stage.Template : null); ShowLook(true); });
+                LookWear[i].onClick.AddListener(() => { m_Look = HumanLookRules.NextWear(Own(), slot, m_Stage != null ? m_Stage.Template : null, ClothesUnlocks.Wearable); ShowLook(true); });
             }
             if (LookHair != null) LookHair.onClick.AddListener(() => { m_Look = HumanLookRules.NextHair(Own()); ShowLook(true); });
             if (LookEyes != null) LookEyes.onClick.AddListener(() => { m_Look = HumanLookRules.NextEyeTone(Own()); ShowLook(true); });

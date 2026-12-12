@@ -88,7 +88,8 @@ namespace Stealth.Tests
             CollectionAssert.AreEquivalent(new[] { "parka", "trench" }, set);
             Assert.AreEqual("parka,trench", Player.ClothesUnlocks.Format(set));
             Assert.IsTrue(Player.ClothesUnlocks.IsTop("parka"));
-            Assert.IsFalse(Player.ClothesUnlocks.IsTop("shorts"));
+            Assert.IsFalse(Player.ClothesUnlocks.IsTop("flares"));
+            foreach (var item in Player.ClothesUnlocks.Found) Assert.That(Player.HumanLookRules.WearSlotOf(item), Is.InRange(0, 1), $"{item}: a top or trousers of the look editor");
         }
     }
 }

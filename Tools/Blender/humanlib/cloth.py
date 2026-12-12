@@ -78,6 +78,18 @@ CUTS = {
     # a utility vest over a shirt: stiff canvas, a deep V, bound armholes, a zip, four bellows pockets
     "vest": Cut(ease_body=0.027, ease_shoulder=0.023, over_trousers=0.021, shell=0.005, column=None, hem=1.035, neck_r=0.098, neck_back=1.500, neck_fall=0.30, armhole=0.090, sleeves=False, v_neck=1.275, frames=30, band_hem=0.0, band_cuff=0.0, band_neck=0.0,
                 draw=(0.0, 0.0, 0.0), yoke=False, cloth=(0.45, 26.0, 8.0, 12.0, 30.0), sewn=("vest",), gloss=0.16),
+    # the found clothes (the game's ClothesUnlocks):
+    # an anorak ("parka"): thick padded cloth, loose, gathered at the hips, a zip, a pouch, a hood
+    "parka": Cut(ease_body=0.042, ease_shoulder=0.016, ease_sleeve=0.030, column=0.004, hem=0.80, neck_r=0.098, neck_back=1.532, neck_fall=0.40,
+                 band_hem=0.035, band_cuff=0.045, draw=(0.5, 1.0, 0.3), over_trousers=0.022, cloth=(0.55, 18.0, 6.0, 8.0, 24.0), frames=45,
+                 sewn=("pouch", "placket", "seams", "hood"), gloss=0.14),
+    # a tracksuit top: close, light and smooth, ribbed hem and cuffs, a zip up the front to a low stand collar
+    "tracksuit": Cut(ease_body=0.022, ease_shoulder=0.010, ease_sleeve=0.020, column=0.008, hem=0.930, neck_r=0.082, neck_back=1.520, neck_fall=0.32,
+                     band_hem=0.050, band_cuff=0.050, band_neck=0.035, draw=(0.9, 1.0, 0.2), cloth=(0.22, 16.0, 4.0, 6.0, 6.0), sewn=("placket", "seams"), gloss=0.22),
+    # a work jacket ("trench"): stiff gabardine, buttoned, a collar laid on; its long hem gathers at the hips (a blouson)
+    "trench": Cut(ease_body=0.036, ease_shoulder=0.012, ease_sleeve=0.026, column=None, hem=0.68, neck_r=0.084, neck_back=1.520, neck_fall=0.34,
+                  band_hem=0.0, band_cuff=0.050, band_neck=0.0, draw=(0.0, 0.4, 0.0), over_trousers=0.024, yoke=False, cloth=(0.40, 24.0, 8.0, 10.0, 28.0), frames=45,
+                  sewn=("placket", "seams", "collar"), gloss=0.12),
 }
 
 
@@ -490,7 +502,7 @@ def garment(b: Build, kind="hoodie", k=1.0, frames=None, over=None, tint=(1.0, 1
     # ---- what lies on it: found on the hung cloth before its ends are closed
     dg = bpy.context.evaluated_depsgraph_get()
     tree = BVHTree.FromObject(top, dg)
-    if kind == "hoodie":
+    if kind == "hoodie" or "hood" in c.sewn:
         made["hood"] = _hood(tree, c.neck, k)
         made["strings"] = _strings(tree, hp)
     if "collar" in c.sewn:
