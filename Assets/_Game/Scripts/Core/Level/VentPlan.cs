@@ -154,6 +154,7 @@ namespace Stealth.Level
                     foreach (var s in l.Stairs)
                         if ((s.Floor == f || s.Floor + 1 == f) && StairHoles.StairArea(s, 0.3f).Contains(p)) return false;
                     int room = plan.SpaceAt(f, p);
+                    if (room >= 0 && room == l.SealedRoom) return false; // its only way in is the hatch upstairs
                     if (room >= 0 && plan.Rooms[room].Levels != 1) return false; // (over the vault or the storage room it may pass: no grate there)
                 }
             return true;

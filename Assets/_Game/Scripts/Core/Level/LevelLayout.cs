@@ -136,7 +136,7 @@ namespace Stealth.Level
         OverbedTable, CrrtMachine, ChartingCart, IcuCrashCart, SupplyCart }
 
     /// <summary>The house's main job, optional, known from the sewer already: a vault behind three locks, or a hostage in a cage.</summary>
-    public enum ObjectiveKind : byte { None, Vault, Hostage }
+    public enum ObjectiveKind : byte { None, Vault, Hostage, Conspiracy }
 
     /// <summary>The vault's three locks, one console each (in the order of <see cref="LevelLayout.VaultConsoles"/>).</summary>
     public enum VaultGame : byte { Dial, Switches, Sequence }
@@ -411,6 +411,25 @@ namespace Stealth.Level
         public ObjectiveKind Objective;
         /// <summary>Vault: its room (plan id), its only door (index in <see cref="AutoDoors"/>), where its treasure lies.</summary>
         public int VaultRoom = -1, VaultDoor = -1;
+
+        /// <summary>The conspiracy theorist's room (<see cref="ConspiracyRoom"/>), −1 = none: its doors boarded up for good, the way in a hatch in the floor of the room over it.</summary>
+        public int SealedRoom = -1;
+        /// <summary>The hatch over the sealed room: its middle on the floor upstairs, and its turn (the climber steps off to its +Z).</summary>
+        public Vector3 SealedHatch;
+        public float SealedHatchYaw;
+        /// <summary>The way up and down the ladder under the hatch (as <see cref="Basement.ClimbPath"/>: the foot, the column's bottom and top, off upstairs).</summary>
+        public Vector3[] SealedClimb;
+        /// <summary>The hatch's two code locks: the code of each (<see cref="ConspiracyRoom.Alphabets"/>: letters, then digits).</summary>
+        public readonly int[] SealedCodes = new int[2];
+        /// <summary>The notes of the hatch's codes: <see cref="CodeSafe.Prop"/> is the lock (0, 1) a true note opens, −1 a decoy's.</summary>
+        public readonly List<CodeSafe> SealedNotes = new();
+        /// <summary>The sealed room's boarded doors (indices in <see cref="AutoDoors"/>): shut for good, for players and robots alike.</summary>
+        public readonly HashSet<int> BoardedDoors = new();
+        /// <summary>What lies in the sealed room: the upgraded start item, the blueprint (spots), and where the clothes hang (with its turn in w).</summary>
+        public readonly List<Vector3> SealedLoot = new();
+        public Vector4 SealedClothes;
+        /// <summary>The hole under the hatch (the slab over the sealed room is cut open there).</summary>
+        public Rect SealedHole => new(SealedHatch.x - Basement.ShaftHalf, SealedHatch.z - Basement.ShaftHalf, 2 * Basement.ShaftHalf, 2 * Basement.ShaftHalf);
         /// <summary>A point in the vault (robots do not get in before the team opens it).</summary>
         public bool IsVault(Vector3 p) => VaultRoom >= 0 && RoomAt(p + Vector3.up * 0.3f)?.Id == VaultRoom;
         /// <summary>Vault: its doorway (index in <see cref="Doorways"/> and the plan's openings).</summary>

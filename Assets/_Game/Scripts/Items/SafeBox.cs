@@ -12,7 +12,7 @@ namespace Stealth.Items
     /// A code safe (<see cref="SetCode"/>, <see cref="LevelLayout.CodeSafes"/>) has a keypad on its door instead of the dial
     /// (<see cref="SafeKeypad"/>): its code is typed there, key by key, nobody listens to a dial.
     /// </summary>
-    public class SafeBox : MonoBehaviour, IReachTarget
+    public class SafeBox : MonoBehaviour, IReachTarget, ICodePad
     {
         static readonly List<SafeBox> s_All = new();
         public static readonly Registry<SafeBox> All = new(s_All);
@@ -105,6 +105,8 @@ namespace Stealth.Items
 
         /// <summary>A code safe's keypad: this many symbols typed (the lamps light amber), or a wrong try (all red) — every frame.</summary>
         public void ShowEntry(int typed, bool wrong) => ShowFound(wrong ? -2 : typed);
+
+        Transform ICodePad.Root => transform;
 
         /// <summary>The digit lamps: <paramref name="found"/> lit amber, the rest dark; −1 — all green (open), −2 — all red (a wrong code).</summary>
         void ShowDigits(int found)

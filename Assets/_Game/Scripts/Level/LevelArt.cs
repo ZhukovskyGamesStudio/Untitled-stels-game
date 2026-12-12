@@ -59,6 +59,14 @@ namespace Stealth.Level
         [SerializeField] internal GameObject ShaftHatch;
         [Tooltip("The ladder's foot in the basement (ShaftLadder).")]
         [SerializeField] internal GameObject ShaftLadder;
+        [Tooltip("The conspiracy theorist's hatch (ShaftHatch, Sealed) with its two code locks (HatchLock) on a post beside it.")]
+        [SerializeField] internal GameObject SealedHatch;
+        [Tooltip("The steel ladder under it, a floor high (its origin at its foot, the rungs across its X).")]
+        [SerializeField] internal GameObject SealedLadder;
+        [Tooltip("The planks nailed across a boarded-up door, one side (with a navmesh obstacle).")]
+        [SerializeField] internal GameObject Boards;
+        [Tooltip("The clothes on a hanger in the conspiracy theorist's room (ClothesHanger).")]
+        [SerializeField] internal GameObject ClothesHanger;
         [Tooltip("A navmesh link up the shaft (the storage robot climbs the ladder while the lid is open).")]
         [SerializeField] internal GameObject ShaftLink;
         [SerializeField] internal GameObject CityLamp;

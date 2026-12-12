@@ -62,7 +62,7 @@ namespace Stealth.Level
                 if (!coded) continue;
                 for (int k = 0; k < 64 && used.Contains((alphabet, code)); k++) code = CodeLock.RandomCode(rng);
                 used.Add((alphabet, code));
-                var spot = NoteSpot(l, i, spots, result, notes);
+                var spot = NoteSpot(l, l.Props[i].Position, spots, result, notes);
                 result.Add(new CodeSafe { Prop = i, Alphabet = alphabet, Code = code, Note = spot, NoteYaw = NoteYaw(l, spot, notes) });
             }
             // the pharmacy's dispensing machines: always a keypad (they have no dial), from a stream of their own — the
@@ -75,7 +75,7 @@ namespace Stealth.Level
                 int code = CodeLock.RandomCode(drugs);
                 for (int k = 0; k < 64 && used.Contains((alphabet, code)); k++) code = CodeLock.RandomCode(drugs);
                 used.Add((alphabet, code));
-                var spot = NoteSpot(l, i, spots, result, drugs);
+                var spot = NoteSpot(l, l.Props[i].Position, spots, result, drugs);
                 result.Add(new CodeSafe { Prop = i, Alphabet = alphabet, Code = code, Note = spot, NoteYaw = NoteYaw(l, spot, drugs) });
             }
             return result;
@@ -89,9 +89,9 @@ namespace Stealth.Level
         /// and the storage room (both stay shut till late), taken out of the list — in another room than the safe and away
         /// from the notes already placed, if such a spot is left; with no spot off the floor at all, on a room's floor.
         /// </summary>
-        static Vector3 NoteSpot(LevelLayout l, int safe, List<Vector3> spots, List<CodeSafe> placed, System.Random rng)
+        internal static Vector3 NoteSpot(LevelLayout l, Vector3 from, List<Vector3> spots, List<CodeSafe> placed, System.Random rng)
         {
-            var safeRoom = l.RoomAt(l.Props[safe].Position + Vector3.up * 0.3f);
+            var safeRoom = l.RoomAt(from + Vector3.up * 0.3f);
             int best = int.MaxValue;
             var pick = new List<int>();
             for (int k = 0; k < spots.Count; k++)
@@ -99,7 +99,7 @@ namespace Stealth.Level
                 var p = spots[k];
                 if (!OffTheFloor(p)) continue;
                 var room = l.RoomAt(p + Vector3.up * 0.3f);
-                if (room == null || room.Id == l.VaultRoom || room.Id == l.StorageRoom) continue;
+                if (room == null || room.Id == l.VaultRoom || room.Id == l.StorageRoom || room.Id == l.SealedRoom) continue;
                 int score = 0;
                 if (safeRoom != null && room.Id == safeRoom.Id) score += 2; // (not a hint lying next to its safe)
                 foreach (var c in placed)
@@ -117,13 +117,13 @@ namespace Stealth.Level
             // (no furniture to put it on at all: on the floor of a room that is open to the team)
             var rooms = new HashSet<int>();
             foreach (var r in l.Rooms)
-                if (r.Id != l.VaultRoom && r.Id != l.StorageRoom && r.Id != l.HiddenRoom) rooms.Add(r.Id);
+                if (r.Id != l.VaultRoom && r.Id != l.StorageRoom && r.Id != l.HiddenRoom && r.Id != l.SealedRoom) rooms.Add(r.Id);
             var floor = LootPlanner.FloorSpots(l, rooms, 1, 0.6f);
-            return floor.Count > 0 ? floor[0] : l.Props[safe].Position + Vector3.up * 0.02f;
+            return floor.Count > 0 ? floor[0] : from + Vector3.up * 0.02f;
         }
 
         /// <summary>The note's turn: its text reads from the front of the furniture under it (its top away from the reader), a little askew.</summary>
-        static float NoteYaw(LevelLayout l, Vector3 spot, System.Random rng)
+        internal static float NoteYaw(LevelLayout l, Vector3 spot, System.Random rng)
         {
             float skew = (float)(rng.NextDouble() * 2.0 - 1.0) * NoteSkew;
             int under = PropUnder(l, spot);

@@ -19,7 +19,7 @@ namespace Stealth.Level
 
         /// <summary>Generates a house. Without settings the defaults are used (tests); the game passes LevelConfig.</summary>
         public static LevelLayout Generate(int seed, int levelIndex, BuildingSettings building = null, SecuritySettings security = null, int players = 1,
-            FeatureSettings features = null)
+            FeatureSettings features = null, bool conspiracy = false)
         {
             var kind = HouseKinds.Of(seed, levelIndex);
             var h = new House
@@ -31,6 +31,7 @@ namespace Stealth.Level
                 Building = HouseKinds.Apply(kind, building ?? new BuildingSettings()),
                 Security = security ?? new SecuritySettings(),
                 Features = features ?? new FeatureSettings(),
+                Conspiracy = conspiracy,
                 Rng = new System.Random(seed),
             };
             foreach (var step in Steps) step(h);
@@ -47,6 +48,8 @@ namespace Stealth.Level
             public BuildingSettings Building { get; init; }
             public SecuritySettings Security { get; init; }
             public FeatureSettings Features { get; init; }
+            /// <summary>The route map's conspiracy theorist lives here: his room is the main job, if the house has one.</summary>
+            public bool Conspiracy { get; init; }
             /// <summary>The house's own stream: the light of the rooms, then the guards (in this order).</summary>
             public System.Random Rng { get; init; }
             /// <summary>Has a storage room (decided before the plan: the program holds it).</summary>
@@ -228,7 +231,7 @@ namespace Stealth.Level
         static void SpecialRooms(House h)
         {
             var l = h.L;
-            HouseFeatures.PlanObjective(l, h.Features, h.Furnisher);
+            HouseFeatures.PlanObjective(l, h.Features, h.Furnisher, h.Conspiracy);
             l.RoomRules = h.Building.RoomTypeRules;
             StorageRooms.Plan(l, h.Features, h.Storage);
             TerminalPlan.EnsureControlRoom(l, h.Building);
@@ -301,6 +304,7 @@ namespace Stealth.Level
             HouseFeatures.Crates(l, f);
             HouseFeatures.PointOfInterest(l);
             HouseFeatures.FinishObjective(l);
+            ConspiracyRoom.Finish(l, l.ItemSpots); // (its notes before the safes': theirs take the spots left)
             HouseFeatures.PlanShelterMap(l);
             SafeCodes.Plan(l, f); // (last: the safes stand where they will, the notes take spots the others left)
             DropFailedClimbs(l); // (and anything since that changed their pieces)

@@ -93,6 +93,7 @@ namespace Stealth.Game
                 case UseKind.LiftCall: m_Game.Lifts.LiftServer(player, index, false); break;
                 case UseKind.LiftFloor: m_Game.Lifts.LiftServer(player, index, true); break;
                 case UseKind.SafeKey: m_Game.CodeSafes.SafeKeyServer(player, index); break;
+                case UseKind.Clothes: TakeClothesServer(player); break;
                 case UseKind.Stall: m_Game.CampSite.StallServer(player, index); break;
                 case UseKind.Courier: m_Game.CampSite.CourierServer(player, index); break;
                 case UseKind.Chief: m_Game.CampSite.ChiefServer(); break;
@@ -101,7 +102,7 @@ namespace Stealth.Game
                     if (m_Game.Phase == RunPhase.Playing && player.GetComponent<PlayerInventory>() is { } grilleInv && grilleInv.Backpack.Holds(ItemCatalog.Screwdriver)
                         && m_Game.OpenedKeys.Add(OpenKeys.Crawl(index))) m_Game.OpenedVersion++;
                     break;
-                case UseKind.ShaftHatch: ToggleShaftServer(thing is ShaftHatch { Exit: true }); break;
+                case UseKind.ShaftHatch: if (thing is ShaftHatch hatch) ToggleShaftServer(hatch); break;
                 case UseKind.VentGrate: UnscrewServer(player, index); break;
                 case UseKind.Door: if (thing is DoorHandle handle) m_Game.Doors.ToggleDoorServer(player, handle.Door); break;
                 case UseKind.Mimic: m_Game.Roles.UseMimicServer(player, thing); break;
@@ -162,13 +163,25 @@ namespace Stealth.Game
 
         /// <summary>Server: the lid over the shaft to the basement opens (or shuts) for everyone.</summary>
         /// <summary>Server: the lid over a shaft opens or shuts for everyone — the entry's (down to the basement) or the exit's (down to the passage in the sewer).</summary>
-        void ToggleShaftServer(bool exit)
+        void ToggleShaftServer(ShaftHatch hatch)
         {
             if (m_Game.Phase != RunPhase.Playing) return;
-            int key = exit ? OpenKeys.ExitShaft : OpenKeys.Shaft;
+            int key = hatch.Key;
+            if (hatch.Sealed && !HatchLock.BothOpen()) return; // the conspiracy theorist's hatch: both its codes first
             if (m_Game.OpenedKeys.Contains(key) && ShaftLadder.Busy(key)) return; // never shut on somebody in the shaft
             if (!m_Game.OpenedKeys.Remove(key)) m_Game.OpenedKeys.Add(key);
             m_Game.OpenedVersion++;
+        }
+
+        /// <summary>Server: the clothes in the conspiracy theorist's room taken off their hanger (every peer of the team unlocks them: <see cref="ClothesHanger"/>).</summary>
+        void TakeClothesServer(PlayerController player)
+        {
+            int key = OpenKeys.Stage(JobStage.ClothesTaken);
+            if (m_Game.Phase != RunPhase.Playing || m_Game.OpenedKeys.Contains(key)) return;
+            m_Game.OpenedKeys.Add(key);
+            m_Game.OpenedVersion++;
+            var item = ClothesUnlocks.ItemOf(ActiveLevel.Layout);
+            if (item != null) m_Game.Banner(Loc.Pack("banner.clothes_unlocked", Loc.T(HumanLookRules.WearItemKey(item))));
         }
 
         /// <summary>Server: a room's ceiling lights go off (or on, in a room that started dark) for everyone.</summary>

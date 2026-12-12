@@ -40,6 +40,129 @@ namespace Stealth.EditorTools
             return model;
         }
 
+        /// <summary>
+        /// The conspiracy theorist's room (<see cref="ConspiracyRoom"/>): his hatch — the shaft's lid and frame, red lamps,
+        /// and a steel post on its +Z side with two keypads (letters over digits, <see cref="Stealth.Items.HatchLock"/>), each
+        /// with a lamp over it; the steel ladder under it, a floor high; the planks over a boarded-up door (one side, with a
+        /// carving navmesh obstacle); the clothes on a hook and hanger.
+        /// </summary>
+        static void BuildSealedRoom(LevelArt art, Material[] util)
+        {
+            float half = Basement.ShaftHalf, lip = 0.03f;
+            var hatch = Prefab($"{LevelPrefabBuilder.LevelPrefabs}/SealedHatch.prefab", () =>
+            {
+                var go = new GameObject("SealedHatch");
+                HatchModel("hatch_frame_shaft", go.transform, util);
+                var lid = new GameObject("Lid").transform;
+                lid.SetParent(go.transform, false);
+                lid.localPosition = new Vector3(0f, 0.024f, -half - lip);
+                float side = 2 * half + 2 * lip;
+                HatchModel("hatch_lid_shaft", lid, util);
+                var plate = lid.gameObject.AddComponent<BoxCollider>();
+                plate.center = new Vector3(0f, 0.0175f, side / 2f);
+                plate.size = new Vector3(side, 0.035f, side);
+                go.AddComponent<KeepUnmerged>();
+                var h = go.AddComponent<ShaftHatch>();
+                h.Lid = lid;
+                h.LidCollider = plate;
+                h.Sealed = true;
+                // the lock post: beside the hatch on the side one steps off the ladder, its keypads facing away from the hole
+                var post = new GameObject("LockPost").transform;
+                post.SetParent(go.transform, false);
+                post.localPosition = new Vector3(0.62f, 0f, half + 0.22f);
+                ChamferBox(post, "Post", new Vector3(0f, 0.6f, 0f), new Vector3(0.28f, 1.2f, 0.16f), M("PropAccent"), 0.01f);
+                ChamferBox(post, "Foot", new Vector3(0f, 0.015f, 0f), new Vector3(0.38f, 0.03f, 0.26f), M("Metal"), 0.006f);
+                var postCollider = post.gameObject.AddComponent<BoxCollider>();
+                postCollider.center = new Vector3(0f, 0.6f, 0f);
+                postCollider.size = new Vector3(0.28f, 1.2f, 0.16f);
+                for (int part = 0; part < 2; part++)
+                {
+                    float y = part == 0 ? 1.0f : 0.62f; // the letters over the digits
+                    var pad = CodeSafesBuilder.BuildKeypad(post.TransformPoint(new Vector3(0f, y, 0.08f)), post.rotation, null);
+                    pad.transform.SetParent(post, true);
+                    pad.transform.localScale = Vector3.one * 0.7f;
+                    pad.gameObject.SetActive(false);
+                    var lamp = ChamferBox(post, $"Lamp{part}", new Vector3(0.11f, y + 0.07f, 0.085f), new Vector3(0.03f, 0.03f, 0.012f), M("LockLamp"), 0.004f);
+                    var lk = post.gameObject.AddComponent<Stealth.Items.HatchLock>();
+                    lk.Part = part;
+                    lk.Pad = pad;
+                    lk.Lamp = lamp.GetComponent<Renderer>();
+                }
+                var top = new GameObject("LadderTop");
+                top.transform.SetParent(go.transform, false);
+                top.AddComponent<ShaftLadder>().Top = true;
+                return go;
+            });
+            var ladder = Prefab($"{LevelPrefabBuilder.LevelPrefabs}/SealedLadder.prefab", () =>
+            {
+                var go = new GameObject("SealedLadder");
+                float height = LevelMetrics.FloorHeight;
+                foreach (float x in new[] { -0.22f, 0.22f })
+                    ChamferBox(go.transform, "Rail", new Vector3(x, height / 2f, 0f), new Vector3(0.04f, height, 0.05f), M("Metal"), 0.008f);
+                for (float y = 0.3f; y < height - 0.1f; y += 0.3f)
+                    ChamferBox(go.transform, "Rung", new Vector3(0f, y, 0f), new Vector3(0.44f, 0.028f, 0.028f), M("Metal"), 0.006f);
+                return go;
+            });
+            var boards = Prefab($"{LevelPrefabBuilder.LevelPrefabs}/Boards.prefab", () =>
+            {
+                var go = new GameObject("Boards");
+                // three rough planks across the doorway on its +Z face, the middle one askew; a fourth nailed on slant
+                var wood = M("Wood");
+                (float y, float tilt, float len)[] planks = { (0.55f, 4f, 1.15f), (1.2f, -7f, 1.2f), (1.85f, 3f, 1.12f), (1.05f, 38f, 1.35f) };
+                for (int i = 0; i < planks.Length; i++)
+                {
+                    var p = ChamferBox(go.transform, $"Plank{i}", Vector3.zero, new Vector3(planks[i].len, 0.14f, 0.025f), wood, 0.006f);
+                    p.transform.localPosition = new Vector3(0f, planks[i].y, LevelMetrics.WallThickness / 2f + 0.07f + i * 0.004f);
+                    p.transform.localRotation = Quaternion.Euler(0f, 0f, planks[i].tilt);
+                }
+                var block = go.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+                block.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
+                block.center = new Vector3(0f, 1f, 0f);
+                block.size = new Vector3(1.0f, 2f, 0.4f);
+                block.carving = true;
+                return go;
+            });
+            var hanger = Prefab($"{LevelPrefabBuilder.LevelPrefabs}/ClothesHanger.prefab", () =>
+            {
+                var go = new GameObject("ClothesHanger");
+                var metal = M("Metal");
+                ChamferBox(go.transform, "Hook", new Vector3(0f, 1.78f, 0.02f), new Vector3(0.03f, 0.08f, 0.04f), metal, 0.006f);
+                ChamferBox(go.transform, "Hanger", new Vector3(0f, 1.66f, 0.06f), new Vector3(0.42f, 0.02f, 0.015f), metal, 0.005f);
+                var cloth = M("Fabric");
+                var topGo = new GameObject("Top");
+                topGo.transform.SetParent(go.transform, false);
+                var t = new[]
+                {
+                    ChamferBox(topGo.transform, "Body", new Vector3(0f, 1.32f, 0.07f), new Vector3(0.46f, 0.66f, 0.07f), cloth, 0.03f),
+                    ChamferBox(topGo.transform, "SleeveL", new Vector3(-0.27f, 1.34f, 0.07f), new Vector3(0.13f, 0.58f, 0.06f), cloth, 0.025f),
+                    ChamferBox(topGo.transform, "SleeveR", new Vector3(0.27f, 1.34f, 0.07f), new Vector3(0.13f, 0.58f, 0.06f), cloth, 0.025f),
+                };
+                t[1].transform.localRotation = Quaternion.Euler(0f, 0f, -8f);
+                t[2].transform.localRotation = Quaternion.Euler(0f, 0f, 8f);
+                var bottomGo = new GameObject("Bottom");
+                bottomGo.transform.SetParent(go.transform, false);
+                var b = new[]
+                {
+                    ChamferBox(bottomGo.transform, "Waist", new Vector3(0f, 1.6f, 0.07f), new Vector3(0.4f, 0.1f, 0.06f), cloth, 0.02f),
+                    ChamferBox(bottomGo.transform, "LegL", new Vector3(-0.1f, 1.15f, 0.07f), new Vector3(0.19f, 0.82f, 0.05f), cloth, 0.02f),
+                    ChamferBox(bottomGo.transform, "LegR", new Vector3(0.1f, 1.15f, 0.07f), new Vector3(0.19f, 0.82f, 0.05f), cloth, 0.02f),
+                };
+                var h = go.AddComponent<ClothesHanger>();
+                h.Top = topGo;
+                h.Bottom = bottomGo;
+                var all = new System.Collections.Generic.List<Renderer>();
+                foreach (var x in t) all.Add(x.GetComponent<Renderer>());
+                foreach (var x in b) all.Add(x.GetComponent<Renderer>());
+                h.Cloth = all.ToArray();
+                go.AddComponent<KeepUnmerged>();
+                return go;
+            });
+            Link(art, ref art.SealedHatch, hatch);
+            Link(art, ref art.SealedLadder, ladder);
+            Link(art, ref art.Boards, boards);
+            Link(art, ref art.ClothesHanger, hanger);
+        }
+
         internal static void BuildFittings(LevelArt art, Material[] util, Material led)
         {
             // a light switch beside a doorway (LightSwitch): a plate on the wall, a rocker that tilts, a small green lamp in it
@@ -149,6 +272,7 @@ namespace Stealth.EditorTools
                 link.area = Stealth.Level.LevelMetrics.LadderArea;
                 return go;
             });
+            BuildSealedRoom(art, util);
             Link(art, ref art.ShaftHatch, shaftHatch);
             Link(art, ref art.ShaftLadder, shaftLadder);
             Link(art, ref art.ShaftLink, shaftLink);

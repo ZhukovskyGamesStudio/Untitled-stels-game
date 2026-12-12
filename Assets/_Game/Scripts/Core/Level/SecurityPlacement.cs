@@ -38,14 +38,14 @@ namespace Stealth.Level
             m_S = s;
             m_Level = l.LevelIndex;
             foreach (var r in l.Rooms)
-                if (r.Id != l.LobbyRoom && (r.Floor > 0 || (r.Depth >= 2 && Vector3.Distance(r.Center, l.HatchPosition) > MinDeviceDistanceToHatch + 1f)))
+                if (r.Id != l.LobbyRoom && r.Id != l.SealedRoom && (r.Floor > 0 || (r.Depth >= 2 && Vector3.Distance(r.Center, l.HatchPosition) > MinDeviceDistanceToHatch + 1f)))
                     m_Candidates.Add(r);
             if (m_Candidates.Count == 0) foreach (var r in l.Rooms) if (r.Id != l.LobbyRoom) m_Candidates.Add(r);
             // robots are not shut in the vault or in the hidden room (they cannot get out of either)
-            m_Open = m_Candidates.FindAll(r => r.Id != l.VaultRoom && r.Id != l.HiddenRoom);
+            m_Open = m_Candidates.FindAll(r => r.Id != l.VaultRoom && r.Id != l.HiddenRoom && r.Id != l.SealedRoom);
             if (m_Open.Count == 0) m_Open = m_Candidates;
             // the dead rooms are not worth the servants' while: the renegades live there instead
-            m_Dead = l.Plan.Rooms.FindAll(r => l.ZoneOf(r.Id) == DangerZone.Dead);
+            m_Dead = l.Plan.Rooms.FindAll(r => l.ZoneOf(r.Id) == DangerZone.Dead && r.Id != l.SealedRoom); // (boarded up: no lair in it)
             var alive = m_Open.FindAll(r => l.ZoneOf(r.Id) != DangerZone.Dead);
             if (alive.Count > 0) m_Open = alive;
             m_GreenTraps = new System.Random(LevelRandom.Mix(l.Seed, Salt.GreenTraps, 0));

@@ -57,14 +57,21 @@ namespace Stealth.Game
         {
             if (m_Game.Phase != RunPhase.Playing) return;
             var (safe, key) = CodeLock.OfKeyIndex(index);
-            var box = SafeBox.Find(safe);
-            if (box == null || !box.HasCode || m_Game.IsOpened(OpenKeys.Safe(safe))) return;
+            ICodePad pad = ConspiracyRoom.PartOf(safe) >= 0 ? HatchLock.Find(safe) : SafeBox.Find(safe);
+            if (pad == null || !pad.HasCode || m_Game.IsOpened(OpenKeys.Safe(safe))) return;
             var entry = m_Game.SafeEntry(safe);
-            var result = CodeLock.Press(ref entry, key, box.Code);
+            var result = CodeLock.Press(ref entry, key, pad.Code);
             if (result == CodeLock.Result.Ignored) return;
             SafeEntries[safe] = entry;
             m_Game.SafeEntriesVersion++;
-            if (result == CodeLock.Result.Opened) m_Game.Locks.UnlockSafeServer(player, box); // (the key's reach was checked: the dial's reach is from the safe's middle)
+            if (result != CodeLock.Result.Opened) return;
+            if (pad is SafeBox box) m_Game.Locks.UnlockSafeServer(player, box); // (the key's reach was checked: the dial's reach is from the safe's middle)
+            else
+            {
+                // a lock of the conspiracy hatch: open for good
+                m_Game.OpenedKeys.Add(OpenKeys.Safe(safe));
+                m_Game.OpenedVersion++;
+            }
         }
     }
 }

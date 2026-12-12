@@ -40,8 +40,18 @@ namespace Stealth.EditorTools
                 var b = MeshWorldBounds(knob);
                 mid = safe.transform.InverseTransformPoint(new Vector3(b.center.x, b.center.y, b.min.z));
             }
+            var keypad = BuildKeypad(safe.transform.TransformPoint(mid), safe.transform.rotation, box);
+            var pad = keypad.gameObject;
+            pad.transform.SetParent(door != null ? door : safe.transform, true);
+            pad.SetActive(false);
+            return keypad;
+        }
+
+        /// <summary>A keypad (<see cref="SafeKeypad"/>) at this pose in the world, its face to its +Z (a safe's, or a lock of the conspiracy hatch: <paramref name="box"/> null).</summary>
+        internal static SafeKeypad BuildKeypad(Vector3 position, Quaternion rotation, SafeBox box)
+        {
             var pad = new GameObject("CodePad");
-            pad.transform.SetPositionAndRotation(safe.transform.TransformPoint(mid), safe.transform.rotation);
+            pad.transform.SetPositionAndRotation(position, rotation);
             ChamferBox(pad.transform, "Plate", new Vector3(0f, (KeyPlateBottom + KeyPlateTop) / 2f, KeyFace / 2f),
                 new Vector3(0.2f, KeyPlateTop - KeyPlateBottom, KeyFace), M("PropAccent"), 0.003f);
             ChamferBox(pad.transform, "Screen", new Vector3(0f, KeyScreenY, KeyFace + 0.002f), new Vector3(0.15f, 0.045f, 0.004f), M("ApplianceDisplay"), 0.0015f);
@@ -100,8 +110,6 @@ namespace Stealth.EditorTools
             keypad.Keys = keys.ToArray();
             keypad.Glyphs = glyphs;
             keypad.Screen = screen;
-            pad.transform.SetParent(door != null ? door : safe.transform, true);
-            pad.SetActive(false);
             return keypad;
         }
 

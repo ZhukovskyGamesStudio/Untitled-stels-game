@@ -137,7 +137,7 @@ namespace Stealth.Level
             return false;
         }
 
-        static void Shuffle<T>(List<T> list, System.Random rng)
+        internal static void Shuffle<T>(List<T> list, System.Random rng)
         {
             for (int i = list.Count - 1; i > 0; i--)
             {
@@ -331,9 +331,12 @@ namespace Stealth.Level
         /// carried by one of the guards (<see cref="FinishObjective"/>). Which one comes from the seed; if it does not fit
         /// the house, the other. Own random stream.
         /// </summary>
-        public static void PlanObjective(LevelLayout l, FeatureSettings s, Furnisher furnisher)
+        public static void PlanObjective(LevelLayout l, FeatureSettings s, Furnisher furnisher, bool conspiracy = false)
         {
-            if (s == null || l.LevelIndex < s.ObjectivesFromHouse) return;
+            if (s == null) return;
+            // the conspiracy theorist's house (the route map circles it): his room, if the house has one; its own stream
+            if (conspiracy && ConspiracyRoom.Plan(l, new System.Random(LevelRandom.Mix(l.Seed, Salt.Conspiracy, 1)), furnisher)) { l.Objective = ObjectiveKind.Conspiracy; return; }
+            if (l.LevelIndex < s.ObjectivesFromHouse) return;
             var rng = ObjectiveRandom(l.Seed, l.LevelIndex, s, out bool vaultFirst);
             foreach (bool vault in vaultFirst ? new[] { true, false } : new[] { false, true })
             {
@@ -364,7 +367,7 @@ namespace Stealth.Level
         /// The room has cut corners (pocket cells, a stepped diagonal wall): no straight stretch of wall for the vault's cash
         /// shelves, and the treasure lies on them only — such a room is no vault.
         /// </summary>
-        static bool HasPockets(HousePlan plan, PlanRoom r)
+        internal static bool HasPockets(HousePlan plan, PlanRoom r)
         {
             var b = r.Bounds;
             for (float x = b.xMin + HousePlan.Res * 0.5f; x < b.xMax; x += HousePlan.Res)
@@ -376,8 +379,8 @@ namespace Stealth.Level
             return false;
         }
 
-        static bool Plain(LevelLayout l, PlanRoom r) =>
-            r.Id != l.LobbyRoom && r.Id != l.HiddenRoom && r.Id != ExitRoomId(l) && r.Levels == 1 &&
+        internal static bool Plain(LevelLayout l, PlanRoom r) =>
+            r.Id != l.LobbyRoom && r.Id != l.SealedRoom && r.Id != l.HiddenRoom && r.Id != ExitRoomId(l) && r.Levels == 1 &&
             !RoomTraits.Circulation(r.Type) && !RoomTraits.FloorTaken(r.Type) && !HasStair(l, r.Id);
 
         /// <summary>

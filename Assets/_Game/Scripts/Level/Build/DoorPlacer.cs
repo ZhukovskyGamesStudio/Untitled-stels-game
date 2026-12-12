@@ -142,7 +142,12 @@ namespace Stealth.Level
                         inward.Normalize();
                         room = l.Plan.Rooms[l.StorageRoom].Bounds;
                     }
-                    door.Configure(i, l.LockedDoors.Contains(i), keyed, i == l.VaultDoor, storage, inward, room, DoorRules.LockOf(l.PlanKind, spec.Kind));
+                    bool boarded = l.BoardedDoors.Contains(i);
+                    door.Configure(i, l.LockedDoors.Contains(i) && !boarded, keyed, i == l.VaultDoor, storage, inward, room, DoorRules.LockOf(l.PlanKind, spec.Kind), boarded);
+                    // the planks nailed across it, on both sides (their navmesh obstacle keeps the robots' paths off it)
+                    if (boarded && Art.Boards != null)
+                        foreach (float side in new[] { 0f, 180f })
+                            Place(Art.Boards, "Boards", d.position, d.rotation * Quaternion.Euler(0f, side, 0f));
                     if (storage && Art.ExitButton != null)
                     {
                         // the way out for whoever is locked in: a push button on the room's side of the wall, on the side of

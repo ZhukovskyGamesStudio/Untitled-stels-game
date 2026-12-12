@@ -50,7 +50,7 @@ namespace Stealth.Level
                 for (int x = cells.xMin - 1; x <= cells.xMax; x++)
                     if (plan.IdAt(floor, x, z) != above || plan.KindAt(floor, x, z) != CellKind.Room) return false;
             // not a way round a lock: the vault, the hidden room, a room behind a key door
-            if (below == l.VaultRoom || below == l.HiddenRoom) return false;
+            if (below == l.VaultRoom || below == l.HiddenRoom || below == l.SealedRoom) return false;
             foreach (var k in l.KeyDoors) if (k.Rooms != null && k.Rooms.Contains(below)) return false;
             var r = Metres(cells);
             foreach (var s in l.Stairs)

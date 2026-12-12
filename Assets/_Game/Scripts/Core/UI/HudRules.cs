@@ -204,6 +204,11 @@ namespace Stealth.UI
                     if (!s.Found) return (Loc.T("hud.job.hostage_find"), false);
                     if (!s.KeyHeld) return (Loc.T("hud.job.hostage_key"), false);
                     return (Loc.T("hud.job.hostage_free"), false);
+                case Level.ObjectiveKind.Conspiracy:
+                    if (s.Done) return (Loc.T("hud.job.sealed_done"), true);
+                    if (!s.Found) return (Loc.T("hud.job.sealed_find"), false);
+                    if (s.Solved < s.Locks) return (Loc.F("hud.job.sealed_codes", s.Solved, s.Locks), false);
+                    return (Loc.T("hud.job.sealed_open"), false);
             }
             return null;
         }
@@ -213,6 +218,7 @@ namespace Stealth.UI
         {
             Level.ObjectiveKind.Vault => Loc.T("objective.vault"),
             Level.ObjectiveKind.Hostage => Loc.T("objective.hostage"),
+            Level.ObjectiveKind.Conspiracy => Loc.T("objective.conspiracy"),
             _ => null,
         };
 
@@ -305,6 +311,7 @@ namespace Stealth.UI
             Level.UseKind.SafeKey => ReticleIcon.Hand, // (a key of a code safe's keypad: pressed like a lift's button)
             Level.UseKind.VentGrille => ReticleIcon.Vent,
             Level.UseKind.VaultDoor => ReticleIcon.Lever,
+            Level.UseKind.Clothes => ReticleIcon.Hand,
             Level.UseKind.VentGrate => ReticleIcon.Vent,
             Level.UseKind.ShaftHatch => ReticleIcon.Lever,
             Level.UseKind.DoorLock => ReticleIcon.Lock,

@@ -13,11 +13,11 @@ namespace Stealth.Tests
     /// once per run (<see cref="Make"/>), the tests that look at "many different houses" share sets of them
     /// (<see cref="Corpus"/>, <see cref="Offices"/>, <see cref="Kinds"/>, <see cref="RoomsTestHouses"/>), and a set is made all
     /// at once on several threads (<see cref="Many"/>: the generator is pure, the houses are the same as one by one).
-    /// Tests must not change these layouts: a test that changes one generates its own with <see cref="LevelGenerator.Generate(int,int,BuildingSettings,SecuritySettings,int,FeatureSettings)"/>.
+    /// Tests must not change these layouts: a test that changes one generates its own with <see cref="LevelGenerator.Generate(int,int,BuildingSettings,SecuritySettings,int,FeatureSettings,bool)"/>.
     /// </summary>
     public static class TestHouses
     {
-        /// <summary>One house to make: the arguments of <see cref="LevelGenerator.Generate(int,int,BuildingSettings,SecuritySettings,int,FeatureSettings)"/>.</summary>
+        /// <summary>One house to make: the arguments of <see cref="LevelGenerator.Generate(int,int,BuildingSettings,SecuritySettings,int,FeatureSettings,bool)"/>.</summary>
         public readonly struct Spec
         {
             public readonly int Seed, Level, Players;
@@ -81,7 +81,7 @@ namespace Stealth.Tests
         }
 
         /// <summary>
-        /// <see cref="LevelGenerator.Generate(int,int,BuildingSettings,SecuritySettings,int,FeatureSettings)"/>,
+        /// <see cref="LevelGenerator.Generate(int,int,BuildingSettings,SecuritySettings,int,FeatureSettings,bool)"/>,
         /// generated once per run for the same arguments (the settings are compared by their contents).
         /// </summary>
         public static LevelLayout Make(int seed, int levelIndex, BuildingSettings building = null, SecuritySettings security = null, int players = 1,

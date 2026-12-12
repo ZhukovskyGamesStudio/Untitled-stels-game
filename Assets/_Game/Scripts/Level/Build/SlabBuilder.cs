@@ -22,6 +22,7 @@ namespace Stealth.Level
             if (Layout.HasLift) holes.Add(Layout.LiftWell); // the lift's cab rides through every floor (a pit under the ground floor: its floor is the cab's)
             if (f == 0) // the shaft down to the basement, the exit hatch's well (3 x 3 cells each)
                 holes.AddRange(Layout.ShaftHoles);
+            if (Layout.SealedRoom >= 0 && Layout.Plan.Rooms[Layout.SealedRoom].Floor + 1 == f) holes.Add(Layout.SealedHole); // the hatch down into the conspiracy room
             bool Solid(int x, int z)
             {
                 var k = plan.KindAt(f, x, z);

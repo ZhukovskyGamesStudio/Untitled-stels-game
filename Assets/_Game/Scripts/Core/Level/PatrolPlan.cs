@@ -15,6 +15,7 @@ namespace Stealth.Level
         {
             foreach (var r in l.Rooms)
             {
+                if (r.Id == l.SealedRoom) continue; // boarded up: no robot's round goes in
                 l.PatrolPoints.Add(PatrolSpot(l, r));
                 if (r.Area < 60f) continue;
                 foreach (var rect in r.Rects)

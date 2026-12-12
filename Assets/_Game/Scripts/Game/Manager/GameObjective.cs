@@ -40,6 +40,7 @@ namespace Stealth.Game
         {
             if (l.Objective == ObjectiveKind.Hostage && l.KeyCarrier < 0)
                 m_Game.SpawnItemServer(ItemCatalog.CageKey, 4, l.CageKeySpot + Vector3.up * 0.05f, 0f); // no robot to carry it
+            if (l.Objective == ObjectiveKind.Conspiracy) SpawnSealedLoot(l);
             if (l.Objective != ObjectiveKind.Vault) return;
             var s = Objectives;
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.VaultTreasure, 2));
@@ -52,6 +53,20 @@ namespace Stealth.Game
                 if (i < l.VaultTreasureYaw.Count) yaw = l.VaultTreasureYaw[i] + (yaw >= 180f ? 180f : 0f);
                 m_Game.SpawnItemServer(shape, color, l.VaultTreasure[i] + Vector3.up * 0.03f, yaw);
             }
+        }
+
+        /// <summary>
+        /// Server: what the conspiracy theorist keeps in his room — an upgraded start item (one of the bench's things), a
+        /// blueprint (a recipe the team may not know yet). The clothes on their hanger come with the level (every peer).
+        /// </summary>
+        void SpawnSealedLoot(LevelLayout l)
+        {
+            if (l.SealedLoot.Count < 2) return;
+            var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.ConspiracyNotes, 2));
+            byte item = (byte)rng.Next(ItemCatalog.FirstCrafted, ItemCatalog.LastCrafted + 1);
+            m_Game.SpawnItemServer(item, ItemCatalog.FreshColor(item, 0), l.SealedLoot[0] + Vector3.up * 0.03f, rng.Next(4) * 90f);
+            int recipes = m_Game.Book.Recipes.Count;
+            if (recipes > 0) m_Game.SpawnItemServer(ItemCatalog.Blueprint, (byte)rng.Next(recipes), l.SealedLoot[1] + Vector3.up * 0.03f, rng.Next(4) * 90f);
         }
 
         /// <summary>Server: the guard spawned as <see cref="LevelLayout.KeyCarrier"/> carries the cage's key on his back.</summary>
@@ -99,6 +114,24 @@ namespace Stealth.Game
         {
             var l = ActiveLevel.Layout;
             if (l == null || l.Objective == ObjectiveKind.None) return;
+            if (l.Objective == ObjectiveKind.Conspiracy)
+            {
+                // found: its hatch upstairs seen on the map; entered: a player down in the room
+                if (!m_Game.IsOpened(OpenKeys.Stage(JobStage.ConspiracyFound)) && m_Game.Exploration != null)
+                {
+                    var h = l.SealedHatch;
+                    if (MapSketch.AnyRevealed(m_Game.Exploration, LevelLayout.FloorOf(h.y + 0.1f), new Rect(h.x - 0.75f, h.z - 0.75f, 1.5f, 1.5f))) SetStage(OpenKeys.Stage(JobStage.ConspiracyFound), true);
+                }
+                if (!m_Game.IsOpened(OpenKeys.Stage(JobStage.ConspiracyEntered)))
+                    foreach (var p in PlayerController.All)
+                        if (!p.Downed && l.Plan.RoomAt(p.transform.position + Vector3.up * 0.3f)?.Id == l.SealedRoom)
+                        {
+                            SetStage(OpenKeys.Stage(JobStage.ConspiracyEntered), true);
+                            m_Game.Banner(Loc.Pack("banner.sealed_entered", p.Nick));
+                            break;
+                        }
+                return;
+            }
             if (l.Objective == ObjectiveKind.Vault)
             {
                 if (!m_Game.IsOpened(OpenKeys.Stage(JobStage.VaultFound)) && l.VaultDoorway >= 0 && m_Game.Exploration != null)

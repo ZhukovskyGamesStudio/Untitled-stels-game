@@ -106,6 +106,7 @@ namespace Stealth.Level
                 if (FrameBudget.Over) yield return true; // (by the frame's budget: 80 at a time was a 50 ms step)
             }
             m_Fixtures.BuildCodeNotes(); // after the props: they lie on them
+            m_Fixtures.BuildSealedRoom();
             m_Basement.BuildBasement(); // after the props: the lid over the shaft is one
         }
     }
