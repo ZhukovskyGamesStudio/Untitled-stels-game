@@ -8,7 +8,7 @@ Unity 7000.0.0a22 (Unity 7), URP, Netcode for GameObjects 3.2, Steamworks.NET (A
 
 - Сцена: `Assets/_Game/Scenes/Game.unity`.
 - **Через Steam:** «Создать игру через Steam», затем Esc → «Пригласить друзей». Друг заходит по приглашению или через «Присоединиться к игре» в Steam.
-- **На одном ПК / в локалке:** «Создать локальную игру» в одном окне, «Подключиться по IP» в другом (UDP, порт 7777). В редакторе второго игрока удобно запускать через Window → Multiplayer → Multiplayer Play Mode.
+- **На одном ПК / в локалке:** «Создать локальную игру» в одном окне, «Подключиться по IP» в другом (UDP, порт 7777). Два окна поднимает и автопилот: `Tools/dev.sh run` (см. `stealth-verify`).
 - Ассеты (материалы, префабы уровня, роботов, интерфейса, сцену) собирает код: меню **Stealth → Build Missing Assets** — только недостающее (ручные правки префабов сохраняются), **Stealth → Rebuild All Assets** — всё заново. Windows-билд: **Stealth → Build Player → Development / Release / Development Shipping / Release Shipping** (читы и консоль — только в двух Development; Shipping — со сжатием; папки `Builds/Dev`, `Builds/Release`, `Builds/DevelopmentShipping`, `Builds/ReleaseShipping`).
 - Модели-заглушки генерируются в Blender: `generate_models.py` (офис, игрок, предметы) и `robots.py` (роботы и датчики):
   `blender.exe -b --factory-startup --python Tools/Blender/robots.py -- Assets/_Game/Art/Models` (раскладываются по подпапкам).
