@@ -55,6 +55,8 @@ namespace Stealth.Level
                 PropKind.DentalReception or PropKind.KidsCorner or PropKind.OralCareDisplay or PropKind.Aquarium => 1,
                 PropKind.EyeExamUnit or PropKind.VisionChart or PropKind.EyeInstrumentTable or PropKind.TrialLensCabinet or
                 PropKind.OpticalReception or PropKind.FittingTable or PropKind.FrameDisplayTower => 1, // (an eye room is one lane; an optician's, one desk)
+                PropKind.PlasterUnit or PropKind.MillingUnit or PropKind.PanoramicXray or PropKind.CbctScanner or PropKind.OctTable or
+                PropKind.FundusTable or PropKind.VisualFieldAnalyzer or PropKind.OphthalmicMicroscope or PropKind.PhacoMachine => 1, // (a lab's one plaster corner and mill; one machine of each kind a room)
                 PropKind.PharmacyCounter or PropKind.PharmacyCounterBow or PropKind.PharmacyTable => 1, // (one desk, one computer a room: a medical room is not an office)
             // (drawers: a wall of them in one room was a chore to open, and most were empty)
             PropKind.Cabinet or PropKind.FilingCabinet or PropKind.FilePedestal or
@@ -65,8 +67,8 @@ namespace Stealth.Level
                 PropKind.HoseReel or PropKind.EngineStand or PropKind.OilDrums or PropKind.HandSanitizer or PropKind.Gurney or PropKind.LinenCart or
                 PropKind.AutopsyTable or PropKind.BodyTrolley or PropKind.MorgueCounter or PropKind.AutopsyTableCovered or
                 PropKind.BodyTrolleySheet or PropKind.BodyTrolleyEmpty or PropKind.BloodAnalyser or PropKind.LabFreezer or PropKind.DrugDispenser or
-                PropKind.DentalChair or PropKind.OperatorStool or PropKind.XrayArm or PropKind.DentalCounter or PropKind.DentalCart or
-                PropKind.FrameDisplayWall => 2, // (the lab island is a bench module: rows of them)
+                PropKind.DentalChair or PropKind.XrayArm or PropKind.DentalCounter or PropKind.DentalCart or
+                PropKind.FrameDisplayWall or PropKind.LensEdger or PropKind.LensTrayRack => 2, // (the lab island is a bench module: rows of them)
             _ => int.MaxValue,
         };
     }

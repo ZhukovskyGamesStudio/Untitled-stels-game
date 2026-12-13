@@ -246,6 +246,15 @@ namespace Stealth.EditorTools
                             looks.Add(Room(t, "Paint_White", 2.5f, null, 0f, "Clinic_Ceiling", 1.2f));
                             floors.Add(Under(t, "Real_Herringbone", 2f));
                         }
+                        // the clinics' imaging (second the dental clinic's, third the eye clinic's: DecorLooks.LookPick): the X-ray
+                        // room in white paint over the guard band and grey vinyl; the eye diagnostics dim, in slate over blue vinyl
+                        if (t == RoomType.Imaging)
+                        {
+                            looks.Add(Room(t, "Paint_White", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
+                            floors.Add(Under(t, "Fin_Vinyl", 1.5f));
+                            looks.Add(Room(t, "Paint_Slate", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
+                            floors.Add(Under(t, "Fin_VinylBlue", 1.5f));
+                        }
                     }
                     h.Grade.Temperature = -5f;
                     h.Grade.Saturation = -3f;

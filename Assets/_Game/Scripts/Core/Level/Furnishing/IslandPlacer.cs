@@ -15,7 +15,7 @@ namespace Stealth.Level
         {
             if (count <= 0) return;
             if (room.Type == RoomType.Lab && Clinic && LabRowsPlaced) return; // (the lab's rows are its middle)
-            if (room.Type == RoomType.Lab && Clinic && !BareIsland)
+            if (room.Type == RoomType.Lab && Clinic && Specialty == HospitalSpecialty.General && !BareIsland) // (a dental or eye clinic's lab: its own islands, SpecialtyLabFurnishing)
             {
                 // no row out from a wall fit (doorways, windows, the terminal desk): free-standing rows of bench modules in
                 // the middle — two end to end, else one — then the bench pairs: while the island fit nowhere every try asked

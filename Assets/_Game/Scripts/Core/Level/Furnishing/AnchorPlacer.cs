@@ -31,6 +31,7 @@ namespace Stealth.Level
             }
             if (room.Type == RoomType.Infirmary && Dental) { DentalSurgery(room); return; }
             if (room.Type == RoomType.Infirmary && Eye) { EyeRoom(room); return; }
+            if ((Dental || Eye) && room.Type is RoomType.Lab or RoomType.Imaging or RoomType.Ward) { SpecialtyRoom(room); return; }
             if (room.Type == RoomType.Lobby && Layout.PlanKind == HouseKind.Apartments) { Anchor(room, AnchorOption.Mailboxes, 1, false, 0.6f); return; } // the entrance hall's mailboxes
             if (room.Type < RoomType.Gym && room.Type is not (RoomType.Kitchen or RoomType.Restroom)) return;
             if (room.Type == RoomType.Restroom)
@@ -89,10 +90,12 @@ namespace Stealth.Level
             if (room.Type == RoomType.NurseStation && StationCounter(room)) return;
             if (room.Type is RoomType.NurseStation or RoomType.Operating or RoomType.Imaging) // in the middle
             {
-                AnchorFree(room);
+                // (a clinic's day-surgery theatre: the compact group where the whole one finds no room — its chair or table,
+                // the stool and one machine)
+                if (!AnchorFree(room) && room.Type == RoomType.Operating && (Dental || Eye)) { BareIsland = true; AnchorFree(room); BareIsland = false; }
                 if (room.Type == RoomType.Operating)
                     for (int i = Layout.Props.Count - 1; i >= 0; i--)
-                        if (Layout.Props[i].Kind == PropKind.SurgicalTable && Plan.RoomAt(Layout.Props[i].Position + Vector3.up * 0.3f) == room)
+                        if ((Layout.Props[i].Kind == PropKind.SurgicalTable || (Dental && Layout.Props[i].Kind == PropKind.DentalChair)) && Plan.RoomAt(Layout.Props[i].Position + Vector3.up * 0.3f) == room)
                         {
                             // the lamps hang from the ceiling over the table (nothing to walk into: no check against what stands under them)
                             Placer.Put(room, PropKind.SurgicalLights, Layout.Props[i].Position, Layout.Props[i].RotationY);
@@ -359,6 +362,36 @@ namespace Stealth.Level
             if (ArchiveKind == ArchiveLayout.Compact) Anchor(room, AnchorOption.CompactBank, 4, false, 0.8f);
             else Anchor(room, AnchorOption.ArchiveRows, ClinicRooms.ArchiveRowShapes.Length, false, 0.8f);
             if (!AnchorFree(room)) BareFree(room);
+        }
+
+        /// <summary>
+        /// A dental or eye clinic's lab, imaging room or ward (<see cref="SpecialtyLabFurnishing"/>, <see cref="SpecialtyImagingFurnishing"/>,
+        /// <see cref="DaySurgeryFurnishing"/>): the lab's two benches (or one), its plaster corner or edgers, its mill or tray rack;
+        /// the panoramic X-ray and, in a room big enough, the cone-beam CT; the eye clinic's three diagnostic tables, each on a
+        /// wall of its own; the recovery room's row of recliners. The walls take the rest.
+        /// </summary>
+        void SpecialtyRoom(PlanRoom room)
+        {
+            switch (room.Type)
+            {
+                case RoomType.Lab:
+                    if (!Anchor(room, AnchorOption.SpecialtyBenches, 1, false, 0.8f)) Anchor(room, AnchorOption.SpecialtyBench, 1, false, 0.7f);
+                    Anchor(room, AnchorOption.SpecialtyMachine, 1, false, 0.8f);
+                    Anchor(room, AnchorOption.SpecialtyStore, 1, false, 0.8f);
+                    return;
+                case RoomType.Imaging when Dental:
+                    Anchor(room, AnchorOption.DentalPanoramic, 1, false, 0.8f);
+                    if (room.Area >= ClinicRooms.CbctArea) Anchor(room, AnchorOption.DentalCbct, 1, false, 0.8f);
+                    return;
+                case RoomType.Imaging:
+                    Anchor(room, AnchorOption.EyeOct, 1, false, 0.8f);
+                    Anchor(room, AnchorOption.EyeFundus, 1, false, 0.8f);
+                    Anchor(room, AnchorOption.EyePerimeter, 1, false, 0.8f);
+                    return;
+                case RoomType.Ward:
+                    Anchor(room, AnchorOption.Recliners, 3, false, 0.8f);
+                    return;
+            }
         }
 
         /// <summary>

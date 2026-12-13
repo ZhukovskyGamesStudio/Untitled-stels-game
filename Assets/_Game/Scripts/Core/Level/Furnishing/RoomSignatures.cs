@@ -26,17 +26,19 @@ namespace Stealth.Level
         /// <summary>The pieces a consulting room and an on-call room are known by (instead of the office's desks).</summary>
         static readonly PropKind[] ConsultingSignatures = { PropKind.DoctorDesk }, OnCallSignatures = { PropKind.Daybed },
             RecordsSignatures = { PropKind.MedWorkstation, PropKind.FilingCabinet }, DentalSignatures = { PropKind.DentalChair },
-            EyeSignatures = { PropKind.EyeExamUnit };
+            EyeSignatures = { PropKind.EyeExamUnit }, DentalLabSignatures = { PropKind.DentalLabBench }, OpticalLabSignatures = { PropKind.GlazingBench };
 
         /// <summary>
         /// The pieces that make this room what it is (pure; null: its type has none): <see cref="Signatures"/> by its type,
-        /// in a hospital's office by its practice, in a dental or eye clinic's treatment room by what the clinic is.
+        /// in a hospital's office by its practice, in a dental or eye clinic's treatment room and lab by what the clinic is.
         /// </summary>
         public static PropKind[] SignaturesOf(LevelLayout l, PlanRoom room)
         {
             if (!Signatures.TryGetValue(room.Type, out var kinds)) return null;
             if (l.PlanKind == HouseKind.Hospital && room.Type == RoomType.Infirmary && ClinicRooms.SpecialtyOf(l.Seed) != HospitalSpecialty.General)
                 return ClinicRooms.SpecialtyOf(l.Seed) == HospitalSpecialty.Dental ? DentalSignatures : EyeSignatures;
+            if (l.PlanKind == HouseKind.Hospital && room.Type == RoomType.Lab && ClinicRooms.SpecialtyOf(l.Seed) != HospitalSpecialty.General)
+                return ClinicRooms.SpecialtyOf(l.Seed) == HospitalSpecialty.Dental ? DentalLabSignatures : OpticalLabSignatures;
             if (l.PlanKind != HouseKind.Hospital || room.Type != RoomType.Office) return kinds;
             return ClinicRooms.PracticeOf(l.Seed, room.Id) switch { Practice.Consulting => ConsultingSignatures, Practice.OnCall => OnCallSignatures, _ => RecordsSignatures };
         }

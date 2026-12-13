@@ -36,14 +36,15 @@ namespace Stealth.Enemies
         /// <summary>How high over a hospital bed's pivot a sleeper lies, metres.</summary>
         public const float BedHeight = 0.6f;
 
-        /// <summary>The nearest hospital bed to <paramref name="from"/> (where a sleeper lies on it), or null in a house without beds.</summary>
+        /// <summary>The nearest hospital bed to <paramref name="from"/> (where a sleeper lies on it) — in a dental or eye clinic, which keeps no
+        /// overnight beds, its recovery recliner —, or null in a house without either.</summary>
         public static Vector3? NearestBed(LevelLayout l, Vector3 from)
         {
             Vector3? best = null;
             float bestDistance = float.MaxValue;
             foreach (var p in l.Props)
             {
-                if (p.Kind != PropKind.HospitalBed) continue;
+                if (p.Kind is not (PropKind.HospitalBed or PropKind.RecoveryRecliner)) continue;
                 float d = (p.Position - from).sqrMagnitude + (LevelLayout.FloorOf(p.Position.y) != LevelLayout.FloorOf(from.y) ? 10000f : 0f);
                 if (d < bestDistance) { bestDistance = d; best = p.Position + Vector3.up * BedHeight; }
             }

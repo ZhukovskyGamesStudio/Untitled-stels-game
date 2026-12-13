@@ -35,6 +35,18 @@ namespace Stealth.Level
         public const int EyeLane = 0, EyeUnit = 1, EyeChart = 2, EyeTable = 3, TrialLens = 4;
         /// <summary>An optician's (<see cref="EyeFurnishing"/>): the front desk with the staff's chair behind it, the wall of frames (two units, one).</summary>
         public const int OpticalDesk = 5, FrameWall = 6;
+        /// <summary>
+        /// A dental or eye clinic's lab (<see cref="SpecialtyLabFurnishing"/>): two benches side by side, one; the dental lab's
+        /// plaster corner or the optician's lens edgers; the milling machine or the rack of job trays.
+        /// </summary>
+        public const int SpecialtyBenches = 0, SpecialtyBench = 1, SpecialtyMachine = 2, SpecialtyStore = 3;
+        /// <summary>
+        /// A dental or eye clinic's imaging (<see cref="SpecialtyImagingFurnishing"/>): the panoramic X-ray, the cone-beam CT; the
+        /// OCT, the fundus camera, the perimeter, each on its instrument table.
+        /// </summary>
+        public const int DentalPanoramic = 0, DentalCbct = 1, EyeOct = 0, EyeFundus = 1, EyePerimeter = 2;
+        /// <summary>A dental or eye clinic's recovery room (<see cref="DaySurgeryFurnishing"/>): three recliners side by side, two, one.</summary>
+        public const int Recliners = 0;
         /// <summary>A flat's bathroom: the bath, then the toilet with the basin.</summary>
         public const int Bath = 0, ToiletBasin = 1;
         /// <summary>A hospital's staff lounge in the workshop zone: the plain desk a camera terminal needs (TerminalPlan.Place).</summary>

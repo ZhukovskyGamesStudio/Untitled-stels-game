@@ -326,6 +326,21 @@ namespace Stealth.Level
             [PropKind.FittingTable] = Rect.MinMaxRect(-0.55f, -0.719f, 0.55f, 0.719f), // (a chair each side, front and back)
             [PropKind.VisionChart] = Rect.MinMaxRect(-0.275f, -0.043f, 0.275f, 0.043f), // (hung 1.03–1.9 m: the chart 1.1–1.9, the remote's shelf under it)
             [PropKind.TrialLensCabinet] = Rect.MinMaxRect(-0.45f, -0.254f, 0.45f, 0.254f), // (the open lens case's lid up to 1.23 m)
+            // the clinics' labs, imaging, theatres and recovery (placeholders until the models report their measures)
+            [PropKind.DentalLabBench] = Rect.MinMaxRect(-0.9f, -0.375f, 0.9f, 0.375f), // (two places at x ±0.43 under their dust shields; the back panel 1.35 m)
+            [PropKind.PlasterUnit] = Rect.MinMaxRect(-0.6f, -0.3f, 0.6f, 0.3f), // (the trimmer at +x, the sink and its swan-neck tap, 1.32 m, at −x)
+            [PropKind.MillingUnit] = Rect.MinMaxRect(-0.3f, -0.37f, 0.3f, 0.37f), // (1.65 m; its touchscreen out front)
+            [PropKind.PanoramicXray] = Rect.MinMaxRect(-0.479f, -0.56f, 0.479f, 0.56f), // (2.2 m; its arm reaches over the front)
+            [PropKind.CbctScanner] = Rect.MinMaxRect(-0.675f, -0.725f, 0.675f, 0.725f), // (2.0 m)
+            [PropKind.GlazingBench] = Rect.MinMaxRect(-0.9f, -0.35f, 0.9f, 0.35f), // (the tracer, blocker, lensmeter and heater on its top; 1.35 m)
+            [PropKind.LensEdger] = Rect.MinMaxRect(-0.345f, -0.312f, 0.344f, 0.312f), // (its hoses at −x; 1.31 m)
+            [PropKind.LensTrayRack] = Rect.MinMaxRect(-0.602f, -0.177f, 0.602f, 0.177f), // (1.9 m)
+            [PropKind.OctTable] = Rect.MinMaxRect(-0.5f, -0.385f, 0.5f, 0.385f), // (the scanner at +x, the patient at +z, its monitor over the operator's side; 1.28 m)
+            [PropKind.FundusTable] = Rect.MinMaxRect(-0.5f, -0.292f, 0.5f, 0.292f), // (the camera at +x; 1.27 m)
+            [PropKind.VisualFieldAnalyzer] = Rect.MinMaxRect(-0.458f, -0.33f, 0.458f, 0.33f), // (the bowl's mouth to the patient at +z; 1.48 m)
+            [PropKind.OphthalmicMicroscope] = Rect.MinMaxRect(-0.357f, -0.812f, 0.357f, 0.812f), // (the base at the back, −z; the arm at 1.85 m and the head, 1.37–1.78 m, over the front)
+            [PropKind.PhacoMachine] = Rect.MinMaxRect(-0.421f, -0.315f, 0.421f, 0.32f), // (the tower at +x, its foot pedal on the floor at −x; the drip pole 1.92 m)
+            [PropKind.RecoveryRecliner] = Rect.MinMaxRect(-0.482f, -0.794f, 0.48f, 0.794f), // (the push bar at the back, −z; the leg rest out front; the swing tray past the −x armrest)
             [PropKind.DrugDispenser] = Rect.MinMaxRect(-0.5f, -0.38f, 0.5f, 0.41f), // (the keypad on its door out in front)
             // the apartment block (Tools/Blender/apartments.py)
             [PropKind.DoubleBed] = Rect.MinMaxRect(-0.8f, -1.025f, 0.8f, 1.025f),
@@ -371,6 +386,7 @@ namespace Stealth.Level
             PropKind.IcuWallCounter, PropKind.LouvredCupboard, PropKind.AdvancedPc, // (not the ICU's glass partition: it hides no window)
             PropKind.ChartShelf, PropKind.ChartShelfDouble, PropKind.CompactShelving, PropKind.ArchiveShelf, PropKind.FilmRack,
             PropKind.FrameDisplayWall, PropKind.FrameDisplayTower, // (the optician's displays of frames)
+            PropKind.PanoramicXray, PropKind.CbctScanner, PropKind.MillingUnit, PropKind.LensTrayRack, PropKind.OphthalmicMicroscope, PropKind.PhacoMachine, // (the clinics' machines; the phaco's drip pole)
             PropKind.DentalCounter, PropKind.DentalPartition, PropKind.OralCareDisplay, // (the counter's wall cupboards, the partition's glass, the stand's header: not the dental chair — only its slim lamp arm is high, and a chair faces a window)
         };
 

@@ -120,8 +120,9 @@ namespace Stealth.Tests
         [Test]
         public void AHospitalHasBedsForTheNurse()
         {
-            var l = TestHouses.OfKind(HouseKind.Hospital, 3);
-            Assert.IsTrue(HaulRules.NearestBed(l, l.Lobby.Center).HasValue, "a bed to put the sleeper in");
+            // (a dental or eye clinic too: its recovery recliners)
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4))
+                Assert.IsTrue(HaulRules.NearestBed(l, l.Lobby.Center).HasValue, $"{l.Seed}/{l.LevelIndex} {ClinicRooms.SpecialtyOf(l.Seed)}: a bed to put the sleeper in");
         }
 
         [Test]

@@ -81,7 +81,8 @@ DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "s
             "dental_chair", "operator_stool", "xray_arm", "dental_counter", "dental_cart", "dental_partition",
             "dental_reception", "kids_corner", "oral_care_display", "aquarium",
             "eye_exam_unit", "vision_chart", "eye_instrument_table", "trial_lens_cabinet", "optical_reception", "fitting_table",
-            "frame_display_wall", "frame_display_tower")
+            "frame_display_wall", "frame_display_tower",
+            "dental_lab_bench", "plaster_unit", "milling_unit", "panoramic_xray", "cbct_scanner", "glazing_bench", "lens_edger", "lens_tray_rack", "oct_table", "fundus_table", "visual_field_analyzer", "ophthalmic_microscope", "phaco_machine", "recovery_recliner")
 # Pieces a style leaves to its model family (none now: the bookshelf, left to its family for the printed books, is one
 # designed model for every style - office_shelves.py)
 LEFT = {}

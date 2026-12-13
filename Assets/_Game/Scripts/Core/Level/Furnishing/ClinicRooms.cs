@@ -176,6 +176,25 @@ namespace Stealth.Level
         /// <summary>Which side of the unit the doctor's stool stands (the side away from the instrument stand, in the frame's u).</summary>
         internal const float EyeStoolSide = 1f;
 
+        /// <summary>
+        /// The clinics' labs (hospital_dental_lab.py, hospital_eye_lab.py): the worktops' heights and a clear spot on each for
+        /// loot, from the piece's middle (x along its width in Unity, y toward its front), metres.
+        /// </summary>
+        internal const float DentalLabBenchTop = 0.9f, PlasterUnitTop = 0.9f, GlazingBenchTop = 0.9f;
+        internal static readonly Vector2 DentalLabBenchLoot = new(0f, 0.17f), PlasterUnitLoot = new(0.09f, 0.13f), GlazingBenchLoot = new(0.19f, 0.185f);
+        /// <summary>A dental clinic's imaging room this big and up holds the cone-beam CT beside the panoramic X-ray, m².</summary>
+        internal const float CbctArea = 25f;
+        /// <summary>An instrument table stands this far from its wall: the operator's stool between them, metres.</summary>
+        internal const float OperatorGap = 0.8f;
+        /// <summary>The eye clinic's diagnostic tables (hospital_eye_diagnostics.py): the tops and a clear spot on each for loot (as above), metres.</summary>
+        internal const float DiagnosticTableTop = 0.75f; // (the perimeter's top is taken by its plinth and button: nothing lies on it)
+        internal static readonly Vector2 OctLoot = new(-0.32f, 0.1f), FundusLoot = new(-0.32f, 0f);
+        /// <summary>The recovery room's recliners (hospital_day_surgery.py): the gap between two, the side tray's top and its spot from the recliner's middle, metres.</summary>
+        internal const float ReclinerGap = 0.3f, ReclinerTrayTop = 0.842f; // (the tray's floor inside its lip)
+        internal static readonly Vector2 ReclinerTrayLoot = new(-0.31f, 0.04f);
+        /// <summary>The ophthalmic microscope beside the theatre table's head: along the table from its head and out from its side (its base's middle), metres.</summary>
+        internal const float MicroscopeAlong = 0.3f, MicroscopeOut = -0.06f; // (the base 0.11–0.81 m behind the model's middle clears the table's side by 0.05; the head comes over the table's middle line)
+
         internal const float LabIslandAisle = 1.0f; // (the walkway round the lab island: a robot is 0.8 m wide — the full aisle kept it out of labs under 7 m)
     }
 }

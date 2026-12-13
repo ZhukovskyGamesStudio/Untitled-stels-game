@@ -23,6 +23,16 @@ namespace Stealth.Tests
             return s_Hospitals;
         }
 
+        static readonly List<LevelLayout> s_General = new();
+
+        /// <summary>The first four general hospitals: a dental or eye clinic's lab, imaging, theatres and wards are its own (<see cref="SpecialtyRoomsAreTheClinicsOwn"/>).</summary>
+        static List<LevelLayout> GeneralHospitals()
+        {
+            if (s_General.Count > 0) return s_General;
+            s_General.AddRange(TestHouses.First(HouseKind.Hospital, 30, seed => 1 + seed % 4).Where(l => ClinicRooms.SpecialtyOf(l.Seed) == HospitalSpecialty.General).Take(4));
+            return s_General;
+        }
+
         /// <summary>
         /// 2026-12-04 play: the doctor's chair stood before the desk's drawer pedestal — the drawers opened through it, and it
         /// hid their loot. Groups along walls seen from their other side came mirrored (FurnishGeometry.FaceInto); the chair belongs
@@ -127,7 +137,7 @@ namespace Stealth.Tests
         public void TheRoomsAreFurnishedAsAHospital()
         {
             int scanners = 0, rooms = 0, counters = 0, withCounter = 0, theatres = 0, tables = 0;
-            foreach (var l in Hospitals())
+            foreach (var l in GeneralHospitals())
             {
                 string name = $"{l.Seed}/{l.LevelIndex}";
                 IEnumerable<PropKind> In(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind);
@@ -304,6 +314,7 @@ namespace Stealth.Tests
         {
             PropKind.DentalChair, PropKind.XrayArm, PropKind.DentalCounter, PropKind.DentalCart, PropKind.DentalPartition, // (the operator's stool: the eye clinic's doctor sits on it too)
             PropKind.DentalReception, PropKind.KidsCorner, PropKind.OralCareDisplay, PropKind.Aquarium,
+            PropKind.DentalLabBench, PropKind.PlasterUnit, PropKind.MillingUnit, PropKind.PanoramicXray, PropKind.CbctScanner,
         };
 
         /// <summary>An eye clinic's own pieces: none of them in any other hospital.</summary>
@@ -311,6 +322,8 @@ namespace Stealth.Tests
         {
             PropKind.EyeExamUnit, PropKind.VisionChart, PropKind.EyeInstrumentTable, PropKind.TrialLensCabinet,
             PropKind.OpticalReception, PropKind.FittingTable, PropKind.FrameDisplayWall, PropKind.FrameDisplayTower,
+            PropKind.GlazingBench, PropKind.LensEdger, PropKind.LensTrayRack, PropKind.OctTable, PropKind.FundusTable, PropKind.VisualFieldAnalyzer,
+            PropKind.OphthalmicMicroscope, PropKind.PhacoMachine,
         };
 
         /// <summary>
@@ -435,6 +448,69 @@ namespace Stealth.Tests
         };
 
         /// <summary>
+        /// A dental or eye clinic's lab, imaging, theatres and wards are its own: the dental laboratory's benches or the optician's
+        /// glazing benches, the panoramic X-ray or the eye diagnostics, the oral-surgery chair or the cataract microscope under the
+        /// theatre lamps, recovery recliners instead of beds — and no general hospital holds a recliner.
+        /// </summary>
+        [Test]
+        public void SpecialtyRoomsAreTheClinicsOwn()
+        {
+            int labs = 0, labsOwn = 0, imaging = 0, imagingOwn = 0, theatres = 0, theatresOwn = 0, wards = 0, wardsOwn = 0;
+            var seen = new System.Text.StringBuilder();
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 30, seed => 1 + seed % 4))
+            {
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                var specialty = ClinicRooms.SpecialtyOf(l.Seed);
+                if (specialty == HospitalSpecialty.General)
+                {
+                    Assert.IsFalse(l.Props.Any(p => p.Kind == PropKind.RecoveryRecliner), $"{name}: no recovery recliner in a general hospital");
+                    continue;
+                }
+                bool dental = specialty == HospitalSpecialty.Dental;
+                List<PropKind> KindsIn(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind).ToList();
+                foreach (var r in l.Rooms.Where(r => r.Id != l.VaultRoom && r.Id != l.HiddenRoom))
+                {
+                    var kinds = KindsIn(r);
+                    string Line() => $"{name} {specialty}: {r.Type} {r.Area:0} m²: {string.Join(", ", kinds.GroupBy(k => k).Select(g => $"{g.Key} x{g.Count()}"))}";
+                    switch (r.Type)
+                    {
+                        case RoomType.Lab:
+                            labs++;
+                            Assert.IsFalse(kinds.Any(k => k is PropKind.ClinicBench or PropKind.LabIsland or PropKind.BloodAnalyser or PropKind.FumeHood or PropKind.BiosafetyCabinet), $"{Line()}: the clinical lab's pieces");
+                            if (kinds.Contains(dental ? PropKind.DentalLabBench : PropKind.GlazingBench)) labsOwn++;
+                            seen.AppendLine(Line());
+                            break;
+                        case RoomType.Imaging:
+                            imaging++;
+                            Assert.IsFalse(kinds.Any(k => k is PropKind.CtScanner or PropKind.XrayMachine), $"{Line()}: the hospital's scanners");
+                            if (dental ? kinds.Contains(PropKind.PanoramicXray) : kinds.Any(k => k is PropKind.OctTable or PropKind.FundusTable or PropKind.VisualFieldAnalyzer)) imagingOwn++;
+                            seen.AppendLine(Line());
+                            break;
+                        case RoomType.Operating:
+                            theatres++;
+                            if (kinds.Contains(PropKind.SurgicalLights) && (dental ? kinds.Contains(PropKind.DentalChair) : kinds.Contains(PropKind.OphthalmicMicroscope))) theatresOwn++;
+                            seen.AppendLine(Line());
+                            break;
+                        case RoomType.Ward:
+                            wards++;
+                            Assert.IsFalse(kinds.Any(k => k is PropKind.HospitalBed or PropKind.BedHeadwall), $"{Line()}: an overnight bed in a day clinic");
+                            if (kinds.Contains(PropKind.RecoveryRecliner)) wardsOwn++;
+                            break;
+                    }
+                }
+            }
+            TestContext.WriteLine(seen.ToString());
+            Assert.Greater(labs, 2, "clinic labs");
+            Assert.Greater(imaging, 2, "clinic imaging rooms");
+            Assert.Greater(theatres, 2, "clinic theatres");
+            Assert.Greater(wards, 4, "clinic wards");
+            Assert.GreaterOrEqual(labsOwn, labs * 0.8f, $"clinic labs with their benches: {labsOwn} of {labs}\n{seen}");
+            Assert.GreaterOrEqual(imagingOwn, imaging * 0.7f, $"clinic imaging rooms with their machine: {imagingOwn} of {imaging}\n{seen}");
+            Assert.GreaterOrEqual(theatresOwn, theatres * 0.7f, $"clinic theatres with their chair or microscope under the lamps: {theatresOwn} of {theatres}\n{seen}");
+            Assert.GreaterOrEqual(wardsOwn, wards * 0.7f, $"recovery rooms with their recliners: {wardsOwn} of {wards}\n{seen}");
+        }
+
+        /// <summary>
         /// Every hospital keeps an intensive care on its first upper floor: one door, a room of its own size so its layout
         /// fits — the single room's bed with its pump pole, the open bay's row of beds in their curtains, the glass cubicles'
         /// beds between partitions — with only its own furniture, and in the bays the nurse's workstation facing them.
@@ -496,7 +572,7 @@ namespace Stealth.Tests
             int labs = 0, ownPieces = 0, islands = 0, big = 0, rows = 0;
             var layouts = new HashSet<LabLayout>();
             var seen = new System.Text.StringBuilder();
-            foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4))
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 30, seed => 1 + seed % 4).Where(l => ClinicRooms.SpecialtyOf(l.Seed) == HospitalSpecialty.General)) // (a dental or eye clinic's lab is its own)
             {
                 string name = $"{l.Seed}/{l.LevelIndex}";
                 IEnumerable<PropKind> In(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind);
@@ -537,7 +613,7 @@ namespace Stealth.Tests
         {
             int labs = 0, benched = 0, consulting = 0, withDesk = 0;
             var practices = new HashSet<Practice>();
-            foreach (var l in Hospitals())
+            foreach (var l in GeneralHospitals())
             {
                 string name = $"{l.Seed}/{l.LevelIndex}";
                 List<PropKind> In(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind).ToList();

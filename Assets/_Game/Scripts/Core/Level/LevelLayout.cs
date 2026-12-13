@@ -149,7 +149,14 @@ namespace Stealth.Level
         // an eye clinic's pieces (ClinicRooms.SpecialtyOf; Tools/Blender/hospital_eye_*.py): the refraction unit (the exam chair with
         // its stand, the phoropter and the slit lamp), the acuity chart on the wall, the instrument table with the auto-refractor,
         // the trial lens cabinet; the optician's front desk, the fitting table, the wall of glasses frames, the frame tower
-        EyeExamUnit, VisionChart, EyeInstrumentTable, TrialLensCabinet, OpticalReception, FittingTable, FrameDisplayWall, FrameDisplayTower }
+        EyeExamUnit, VisionChart, EyeInstrumentTable, TrialLensCabinet, OpticalReception, FittingTable, FrameDisplayWall, FrameDisplayTower,
+        // the two clinics' labs, imaging, theatres and recovery (Tools/Blender/hospital_dental_lab/imaging.py, hospital_eye_lab/
+        // diagnostics.py, hospital_day_surgery.py): the dental technician's double bench, the plaster corner, the milling machine;
+        // the panoramic X-ray and the seated cone-beam CT; the optician's glazing bench, the lens edger, the rack of job trays; the
+        // OCT, the fundus camera and the perimeter on their instrument tables; the ophthalmic microscope and the cataract machine;
+        // the recovery recliner
+        DentalLabBench, PlasterUnit, MillingUnit, PanoramicXray, CbctScanner, GlazingBench, LensEdger, LensTrayRack,
+        OctTable, FundusTable, VisualFieldAnalyzer, OphthalmicMicroscope, PhacoMachine, RecoveryRecliner }
 
     /// <summary>The house's main job, optional, known from the sewer already: a vault behind three locks, or a hostage in a cage.</summary>
     public enum ObjectiveKind : byte { None, Vault, Hostage, Conspiracy }
