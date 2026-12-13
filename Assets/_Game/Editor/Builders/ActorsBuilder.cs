@@ -594,7 +594,7 @@ namespace Stealth.EditorTools
         static void WalkingLegs(GameObject root, GameObject model)
         {
             var legs = root.AddComponent<ProceduralLegs>();
-            if (!ProceduralLegs.Bake(root.transform, model.transform, legs)) Object.DestroyImmediate(legs);
+            if (!RobotRigBaker.Legs(root.transform, model.transform, legs)) Object.DestroyImmediate(legs);
         }
 
         /// <summary>Navmesh robot: NetworkObject + server NetworkTransform + NavMeshAgent + RobotController + animator.</summary>
@@ -649,7 +649,7 @@ namespace Stealth.EditorTools
             model.transform.SetParent(root.transform, false);
             Paint(model, bodyMat, "RobotAccent", "SensorGlow");
             var b = LocalBounds(root);
-            RobotAnimator.BakePivots(model.transform);
+            RobotRigBaker.Pivots(model.transform);
             WalkingLegs(root, model);
 
             var col = root.AddComponent<CapsuleCollider>();
@@ -712,7 +712,7 @@ namespace Stealth.EditorTools
             model.transform.SetParent(root.transform, false);
             Paint(model, bodyMat, "RobotAccent", "SensorGlow");
             var b = LocalBounds(root);
-            RobotAnimator.BakePivots(model.transform);
+            RobotRigBaker.Pivots(model.transform);
             WalkingLegs(root, model);
             var col = root.AddComponent<BoxCollider>();
             col.center = b.center;

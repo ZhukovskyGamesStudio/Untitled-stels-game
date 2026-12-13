@@ -15,6 +15,7 @@ namespace Stealth.Tests
 
         static readonly Regex DeviceInput = new(@"\b(Keyboard|Mouse|Gamepad)\.current\b");
         static readonly Regex BuiltInCode = new(@"new\s+GameObject\s*\(|\.AddComponent\s*<|CreatePrimitive\s*\(");
+        static readonly Regex AudioDirectorReach = new(@"\bAudioDirector\.Instance\b");
 
         /// <summary>Files that still read devices directly, from before the rule was checked. Move them onto Controls.</summary>
         static readonly string[] OldDeviceReaders =
@@ -26,8 +27,18 @@ namespace Stealth.Tests
         static readonly string[] OldObjectBuilders =
         {
             "Dev/Scenarios/LookShotsScenarios.cs", "Dev/Scenarios/MovementScenarios.cs",
-            "Enemies/ProceduralLegs.cs", "Enemies/RobotAnimator.cs",
         };
+
+        /// <summary>Autopilot checks that count the director's voice lines.</summary>
+        static readonly string[] OldAudioDirectorReaders =
+        {
+            "Dev/Scenarios/DetectScenarios.cs", "Dev/Scenarios/NewBotsScenarios.cs", "Dev/Scenarios/UiExtraScenarios.cs",
+        };
+
+        [Test]
+        public void SoundGoesThroughSfx() =>
+            Check(AudioDirectorReach, OldAudioDirectorReaders, "Audio/Sfx.cs",
+                "play, read the bank or the muffle through Sfx, not AudioDirector.Instance");
 
         [Test]
         public void InputGoesThroughControls() =>

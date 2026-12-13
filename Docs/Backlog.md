@@ -147,7 +147,5 @@ What an agent reads is what it copies: one way to do each thing, docs that descr
 | --- | --- |
 | Skills: one language (now Russian and English within a file); trim `stealth-humans` (75 K chars), `-level`, `-styles`, `-robots` (50–70 K) further — history and stale names are already out | L |
 | Docs: `LevelRefinementPlan` — drop each section once it is built (code and tests still cite it) | S |
-| Objects from prefabs only: shrink `ConventionTests.OldObjectBuilders` (robot pivots in `RobotAnimator`, `ProceduralLegs`) | S |
-| Ten `static Instance` (GameHUD, InventoryUI, CheatPanel, StashBoard, AudioDirector…) beside the `Run` facade and events: one way to reach a system | M |
+| `static Instance` holders: each is reached through one named holder (`Run`, `Sfx`, `OfflineLinks`, `The…` properties); sound already checked by `ConventionTests` — check the rest the same way when one leaks | S |
 | Files of 700–1000 lines (`PlayerController`, `GameManager`, `VisualStyles`, `HouseFeatures`, builders): split by job | L |
-| Leftovers: template `Mobile_*`, `SampleSceneProfile` (a quality level in QualitySettings), `Assets/DefaultNetworkPrefabs.asset` (NGO writes it back) — drop the Mobile quality level first. Unreferenced Blender scripts are asset sources (derelict style, lift, sky, backpack icon): kept | S |

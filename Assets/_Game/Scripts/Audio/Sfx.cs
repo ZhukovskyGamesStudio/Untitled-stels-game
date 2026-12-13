@@ -15,6 +15,9 @@ namespace Stealth.Audio
 
         public static SoundBank Bank => TheAudioDirector != null ? TheAudioDirector.Bank : null;
 
+        /// <summary>How much of a sound at this point the listener hears through the walls and floors, 0–1 (1 without audio).</summary>
+        public static float Muffle(Vector3 position) => TheAudioDirector != null ? TheAudioDirector.Muffle(position) : 1f;
+
         /// <summary>A one-shot in the world (3D).</summary>
         public static void At(AudioClip clip, Vector3 position, float volume = 1f, Group group = Group.Robots, float pitch = 1f)
         {
