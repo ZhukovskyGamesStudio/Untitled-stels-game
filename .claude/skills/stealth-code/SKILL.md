@@ -29,7 +29,7 @@ Read `CLAUDE.md` first (architecture, folder structure). Here — the rules and 
    (`SewerLocation.SignPrefab`), and UI calls the methods (`SewerRoute`). The autopilot is `Scripts/Dev` (`Stealth.Dev`, sees everything). `AssemblyLayerTests` guard the layers.
 
 Example: `RobotController` (body and sensors) → `RobotBrain` (decisions) → `IRobotBody` (what to do with the body).
-The brain test works with `FakeBody` and `FakeIntruder` from `Tests/Game/Fakes.cs`.
+The brain test works with `FakeBody` and `FakeIntruder` from `Tests/Core/Fakes.cs`.
 
 
 **No partial classes** (`NoPartialClassTests`, no exceptions). A class is small and does one job;
@@ -196,6 +196,10 @@ How the big components are cut (one pattern for all of them):
   a component — through `Tuning.Player/Run/Level/Items`, a robot/device — through its own `Profile` field.
 - Components in robot and device prefabs **have no** `public float/int` fields (`TuningTests.PrefabsHoldNoTuningNumbers`): references only.
 - Geometry and what is not tuned (the cell size, the floor height) are constants (`LevelMetrics`).
+- A setting is read as it is — `Tuning.Level.Security.Danger.DeadSearchTime` — never with `?.` and a literal fallback: the default
+  lives in the settings class, a second copy of it in a component drifts.
+- Distances and yaws on the floor are `FlatMath` (Core/Game: `Distance`, `Length`, `SqrDistance` for comparing, `Yaw`), a smoothstep is
+  `Mathf.SmoothStep(0f, 1f, t)`: no private copies (`ConventionTests.FloorMeasuresComeFromFlatMath`).
 - No `GetComponent` in `Update` over all objects — keep references or use the base class's virtual properties (`Detector.IsChasing`).
 
 ## Checklist: a new robot or sensor
@@ -205,7 +209,7 @@ How the big components are cut (one pattern for all of them):
 2. A mobile one on the navmesh: only a prefab — `MobileRobot(...)` in `Editor/Builders/ActorsBuilder.cs`; the initial `RobotSenses`/`RobotTraits`/`AnimationSettings`
    from the lambda go into the new `Robot<Kind>Config` (an asset) beside the prefab (it is tuned from then on, the builder does not touch it). A new sense channel — in `RobotController.Sense()` + a formula in `SensorMath` + a test.
    Its own movement: a class `: SecurityDevice`, the sensors in `TickServer()` through `Notice/Forget/Trip`, the visuals in `TickLocal()`; the prefab — `Device<T>(...)`.
-   Its numbers are a class `…Profile : DeviceProfile` (its own file in `Scripts/Config`), a field `public …Profile Profile` + `Device => Profile`,
+   Its numbers are a class `…Profile : DeviceProfile` (its own file in `Scripts/Config`), a field `[SerializeField] internal …Profile Profile` + `protected override DeviceProfile Device => Profile`,
    in the builder `x.Profile = Profile<…Profile>("PrefabName")`.
 3. The model — in `Tools/Blender/robots.py` (parts `Body`/`Accent*`/`Eye*`; `AccentLeg*`, `AccentWheel*`, `AccentRotor*`, `AccentHead` are animated automatically).
    The sensor attachments (`SensorRig`: eye, microphones, feelers, nose) are placed by `MobileRobot` itself from `eyePos`/`radius` — check on the `gallery` screenshot that they did not sink into the model.

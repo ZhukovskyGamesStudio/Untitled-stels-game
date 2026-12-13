@@ -196,7 +196,7 @@ For the first 8 seconds of a level the sensors are off.
 
 ## Tests and autopilot
 
-- `Tools/dev.sh tests` — EditMode tests (about 340: movement, health and gas, inventory, generation and navmesh of floors, building a level from prefabs, the robots' "brain", sensors, HUD hints, prefab integrity, the boundary with the network layer, furniture does not clip into walls, team stash, sound).
+- `Tools/dev.sh tests` — EditMode tests (movement, health and gas, inventory, generation and navmesh of floors, building a level from prefabs, the robots' "brain", sensors, HUD hints, prefab integrity, the boundary with the network layer, furniture does not clip into walls, team stash, sound).
 - `Tools/dev.sh assets` (`FORCE=1` — overwrite everything) / `BUILD=dev|release|devship|ship Tools/dev.sh player` — build the assets / the Windows build of a variant in batchmode.
 - `Tools/dev.sh run <scenario> [clients]` — run the build with the autopilot; it writes `[AUTOTEST]` to the log and saves screenshots to `Builds/shots/<scenario>`.
   Variables: `SEED`, `LEVEL`, `PEACEFUL=1`, `HOSTILE=1`, `KINDS=Guard,Drone`, `RESW/RESH`.

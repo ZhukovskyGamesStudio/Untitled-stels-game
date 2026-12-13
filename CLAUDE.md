@@ -44,17 +44,16 @@ Unity will not start in batchmode while the project is open in the editor — th
 ```bash
 Tools/dev.sh cycle                  # one Unity run: missing assets + tests of what changed (as tests) + development build
 NOASSETS=1 NOTESTS=1 Tools/dev.sh cycle   # skip steps (NOPLAYER=1 — no build, FULL=1 — full build)
-Tools/dev.sh tests                  # compile + tests of the changed assemblies and those above them; ALL=1 — all; FILTER=HousePlanTests — only these
+Tools/dev.sh tests                  # compile + tests of the changed assemblies and those above them; ALL=1 — all; FILTER=Stealth.Tests.HousePlanTests — only these (through the open editor when it is up)
 Tools/dev.sh assets                 # build missing assets; FORCE=1 — all; REBUILD_UI=1 — UI; REBUILD=RobotGuard,Safe — these prefabs
 BUILD=release Tools/dev.sh player   # player of a variant: dev | release | devship | ship (Shipping — compressed) → Builds/<variant>, see stealth-verify
 PLANS="7:3,42:5" Tools/dev.sh plans # house plan pictures in Logs/plans/
 SEED=8 LEVEL=5 Tools/dev.sh run gallery   # autopilot: [AUTOTEST] log + screenshots in Builds/shots/<scenario> (SEEDS=7,42 — a window per seed)
 # Editor open:
 python Tools/unity_mcp.py refresh_unity '{"mode":"force","scope":"all","compile":"request"}'   # compile; errors — read_console
-Tools/unity_test.sh Stealth.Tests.HousePlanTests                                               # tests by class
 python Tools/unity_mcp.py execute_menu_item '{"menu_path":"Stealth/Build Player/Release"}'     # build and other Stealth menu items
 python Tools/comfy.py "brass key icon" --count 4 --out Logs/comfy/key.png   # pictures with the local ComfyUI (--start, --cutout, --size 256x256)
-Tools/unity_test.sh Stealth.Tests.SpaceAudit.WriteReport   # space audit → Logs/space_audit.txt
+FILTER=Stealth.Tests.SpaceAudit Tools/dev.sh tests   # a report by name (open editor or not) → Logs/space_audit.txt
 ```
 
 Logs: `Logs/tests.log`, `Logs/build_assets.log`, `Logs/build_player.log`, `Builds/host.log`, `Builds/client*.log`.
@@ -89,7 +88,7 @@ Resources/Strings/*.csv   all texts      Scenes/Game.unity — the only scene
    without a network — through `Offline*Link`. Player movement is owner-authoritative, everything else is the server's. Details — `stealth-net`.
 
 Robots and sensors derive from `Detector` (`RobotController` on the navmesh, `SecurityDevice` for devices); `IIntruder`, `IHackable`,
-`IRobotBody` cut the logic loose from the engine (fakes in `Tests/Game/Fakes.cs`). Details — `stealth-robots`.
+`IRobotBody` cut the logic loose from the engine (fakes of the Core contracts in `Tests/Core/Fakes.cs`, of the network links in `Tests/Game/Fakes.cs`). Details — `stealth-robots`.
 
 The run loop: a house (`RunPhase.Playing`) → sewer and car (`Sewer`) → the next house or `Failed`. Loot is the car's fuel, the stash is the mule's crate.
 **Content loads per house** (P27, `Docs/Backlog.md`): the game is Unity 6.6 built-in content (`Data/Content`, built by `ContentBuild` before the player build); the scene is only the `Boot` loader, the root `Data/Content/Game.asset` holds the settings, session, player, network prefabs and screens. What not every house needs is a `Loadable<T>` reference in a catalogue, not a direct one (themed furniture `LevelArt.RoomProps`, model maps `ShapeMapsContent`); a house's list is `HouseManifest`. The scene and the player's prefabs do not reference catalogues.

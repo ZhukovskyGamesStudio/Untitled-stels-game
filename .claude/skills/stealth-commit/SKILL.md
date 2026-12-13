@@ -18,6 +18,8 @@ description: How to commit and push in the USG (untitled stels game) repo — th
 2. Code that changes the prefab structure is committed **together** with the rebuilt prefabs (`FORCE=1 Tools/dev.sh assets`).
 3. Every new file and folder in `Assets/` has its own `.meta`. Move assets only with `git mv` together with the `.meta` (keeps the GUID and the references).
 4. Do not commit: `Builds/`, `Logs/`, `Library/`, `Temp/`, `UserSettings/`, `*.csproj`, `*.slnx`, autotest screenshots.
+   `ProjectSettings/ProjectSettings.asset` whose only change is one `preloadedAssets` GUID is Unity's own noise when tests run
+   (the GUID is no asset of the project) — `git checkout` it.
 
 ## Message
 
@@ -28,8 +30,11 @@ One title line, then if needed a blank line and the details:
 <Tag> (<area>): <what changed, comma-separated> — <why / result>
 ```
 
-- The tag is the short number of a step in a series of work: `R20`, `A3`, `Iteration 4`; for a one-off change — `Fix`, `Tests`, `Docs`.
-- Area: `controls`, `ui`, `levels`, `robots`, `architecture`, `assets`, `net`, `tests`, `build`, `docs`.
+- The tag: a step of a series of work is its number (`A36` — the architecture series, `G4` — a step of a plan); a one-off change is
+  `F` (a feature), `B` (a bug fixed) or `C` (consistency: cleanups, docs, tools, project settings). The old Russian tags
+  and the old `Fix`/`Docs` are history, not examples.
+- Area: the subsystems touched, in the words of the skills, comma-separated: `level`, `robots`, `player`, `ui`, `net`, `sewer`, `car`,
+  `humans`, `items`, `audio`, `styles`, `architecture`, `assets`, `tests`, `tools`, `build`, `docs`, `project`.
 - Write what changed for the game or the developer, not "updated files".
 - At the end, the co-author line that the system sets (currently `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`).
 

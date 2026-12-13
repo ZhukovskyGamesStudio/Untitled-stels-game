@@ -78,7 +78,7 @@ Tools/dev.sh tests
 ```
 At the bottom of the output is `tests: total=… passed=… failed=…` and the failed ones with messages; above it are the compile errors `error CS…`.
 A new rule → a new test in the assembly of its layer: `Assets/_Game/Tests/Core` for a pure rule, `Tests/Game` for a component
-(fakes are `Tests/Game/Fakes.cs`), `Tests/UI`, `Tests/Net`; the check of all code by files is `Tests/Project`. `PrefabIntegrityTests` check that prefabs have no empty references and no Missing Script.
+(the fakes of the network links are `Tests/Game/Fakes.cs`, of the Core contracts — `Tests/Core/Fakes.cs`; the level art and the player prefab come from `TestAssets`), `Tests/UI`, `Tests/Net`; the check of all code by files is `Tests/Project`. `PrefabIntegrityTests` check that prefabs have no empty references and no Missing Script.
 
 ## 2. Assets (if prefabs, materials, UI, the scene or their builder changed)
 

@@ -21,7 +21,7 @@ Detector (abstract NetworkBehaviour, IHackable)   — kind (RobotKind), HUD poin
 LaserGate — a separate trap (not a detector); the beam is a thin bright red thread (`LaserCore`, catches bloom) and two crossed sheets of soft glow along it (`LaserGlow`, the `BeamGlow` sprite; children of the beam)
 ```
 
-The interfaces (`Scripts/Core/Enemies/Contracts.cs`) decouple the logic from the engine; tests replace them with fakes (`Tests/Game/Fakes.cs`):
+The interfaces (`Scripts/Core/Enemies/Contracts.cs`) decouple the logic from the engine; tests replace them with fakes (`Tests/Core/Fakes.cs`):
 - `IIntruder` — the player as the guards see them (implemented by `PlayerController`);
 - `IHackable` — what can be hacked (implemented by `Detector`);
 - `IRobotBody` — what the robot's "brain" does with the body (implemented by `RobotController`).
