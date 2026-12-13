@@ -1,141 +1,144 @@
-# Мир и зоны дома
+# The world and the zones of a house
 
-Голосовая постановка пользователя от 2026-12-07. Зоны опасности уже есть в генераторе (`DangerZones`, раздел 5
-[LevelRefinementPlan](LevelRefinementPlan.md)), но у них не было причины в мире. Здесь — причина и то, что из неё следует.
-**Цель:** игрок, войдя в дом, сам собирает в голове картинку: где безопасно, где роботы работают, где центр — самое
-ценное и самое опасное, куда идти за халявой, а куда за крутыми вещами с риском.
+The user's spoken design brief, 2026-12-07. The danger zones already exist in the generator (`DangerZones`, section 5 of
+[LevelRefinementPlan](LevelRefinementPlan.md)), but they had no reason in the world. This document gives the reason and what follows from it.
+**Goal:** a player who walks into a house builds the picture in their own head: where it is safe, where the robots work, where the
+center is (the most valuable and the most dangerous place), where to go for easy loot and where to go for great things at a risk.
 
-## Мир
+## The world
 
-Постапокалипсис случился пару лет назад, и он ещё идёт. Неуправляемый ИИ (не обязательно злой) стал главной силой на Земле
-и добивается своих целей. Почти все роботы работают на него, кроме ренегатов. Ближайший референс — «Терминатор», но там
-машины уже переделали всё, а у нас переделка идёт прямо сейчас и далеко не закончена.
+The apocalypse happened a couple of years ago, and it is still going. An uncontrolled AI (not necessarily evil) has become the main
+force on Earth and pursues its own goals. Almost all robots work for it, except the renegades. The closest reference is "Terminator",
+but there the machines have already rebuilt everything, while here the rebuild is happening right now and is far from finished.
 
-ИИ переоборудует город под свои нужды. Роботам нужны электростанции, стройка, цеха сборки новых роботов, дата-центры и
-вычислительные мощности, антенны, передатчики и узлы связи, утилизация и переработка, починка и модификация роботов.
-Всё, что было удобно людям и не нужно машинам, идёт в переработку. Пример: диван роботам бесполезен — его разбирают,
-ткань идёт на мембраны, гвозди в переплавку, дерево сжигают или выбрасывают.
+The AI converts the city to its own needs. The robots need power stations, construction, assembly shops for new robots, data centers
+and computing power, antennas, transmitters and communication nodes, disposal and recycling, and repair and modification of robots.
+Everything that was convenient for people and is not needed by machines goes to recycling. Example: a sofa is useless to robots, so it
+is taken apart: the fabric becomes membranes, the nails go to the smelter, the wood is burned or thrown out.
 
-Тематическая перекличка: «Непобедимый» Лема (некроэволюция) — любимая книга пользователя. Это референс настроения,
-а не план: роботов и зоны под него не перестраиваем.
+Thematic echo: Lem's "Invincible" (necroevolution) is the user's favourite book. It is a mood reference, not a plan: we do not rebuild
+the robots and zones around it.
 
-## Зоны дома
+## Zones of a house
 
-Зона — насколько эта часть дома уже переделана под машины.
+A zone is how far this part of the house has already been converted for machines.
 
-| Зона | Что это | Кто там | Цвет в коде |
+| Zone | What it is | Who is there | Color in code |
 | --- | --- | --- | --- |
-| **Жилое** | Роботы ещё почти ничего не успели: дом выглядит, как его оставили люди | обслуга, мало | зелёная |
-| **Цех** | Частично переработано и рассортировано, идёт активная работа | охрана, датчики | жёлтая |
-| **Узел** | Самая главная часть здания: то, ради чего машины забрали дом. Лучшее лежит здесь, и здесь очень опасно | стража | красная |
-| **Мёртвое** | Части, где роботы намеренно ничего не делают: разрушенное, полузатопленное. Машины всё оптимизируют, а тратить силы на такое невыгодно — вокруг полно других зон | ренегаты | новая |
+| **Living** | The robots have barely done anything yet: the house looks the way people left it | service robots, few | green |
+| **Shop** | Partly recycled and sorted, active work is going on | guards, sensors | yellow |
+| **Hub** | The most important part of the building: the thing the machines took the house for. The best loot is here, and it is very dangerous | guard robots | red |
+| **Dead** | Parts where the robots deliberately do nothing: ruined, half flooded. Machines optimize everything, and spending effort on such places is not worth it, since there are plenty of other zones around | renegades | new |
 
-## Безопасная зона
+## The safe zone
 
-Безопасная зона есть, как в Payday, но устроена по-нашему: туда роботы не пытаются попасть, потому что это нецелесообразно.
+There is a safe zone, as in Payday, but built our way: the robots do not try to get in, because it is not worth it.
 
-- **Не могут** — канализация, лазы, куда робот не пролезет.
-- **Не пойдут без нужды** — затопленное, с лужами, полуразрушенное (мёртвые зоны).
-- **Во время тревоги** роботы ищут нарушителей и в часть таких мест залезают: появилась цель. Так же в Payday копы
-  при тревоге лезут во все щели, даже в вентиляцию.
+- **Cannot enter:** the sewer, crawl spaces where a robot does not fit.
+- **Will not go without need:** flooded, puddled, half-ruined places (dead zones).
+- **During an alarm** the robots search for intruders and climb into some of these places: a target has appeared. In Payday the cops
+  do the same during an alarm: they climb into every gap, even the ventilation.
 
-Мёртвая зона безопасна от слуг ИИ, но не от ренегатов, которые там живут.
+A dead zone is safe from the AI's servants, but not from the renegades who live there.
 
-## Что машины делают в доме каждого вида
+## What the machines do in each kind of house
 
-| Дом | Работа | Статус |
+| House | Work | Status |
 | --- | --- | --- |
-| Больница | починка и модификация роботов, возможно сборка новых | решено |
-| Станция | электростанция | предложение |
-| Офисы (дата-центр, штаб) | вычислительные мощности, узлы связи и антенны | предложение |
-| Склад | сортировка и запас сырья | предложение |
-| Автомастерская | утилизация: машины разбирают на металл и детали | предложение |
-| Жилой дом | переработка: мебель и быт разбирают на материалы | предложение |
+| Hospital | repair and modification of robots, possibly assembly of new ones | decided |
+| Station | power station | proposal |
+| Offices (data center, headquarters) | computing power, communication nodes and antennas | proposal |
+| Warehouse | sorting and stocking raw materials | proposal |
+| Garage | disposal: machines are taken apart for metal and parts | proposal |
+| Residential building | recycling: furniture and household goods are taken apart for materials | proposal |
 
-## Как игрок это узнаёт
+## How the player learns it
 
-Через окружение, без текста в лицо: как всё выглядит, записки, которые он находит. Входя в дом, игрок видит: тут затоплено,
-роботов не будет; тут жилое, роботы ещё ничего не успели; тут сортировка, работа идёт; а там центр.
+Through the environment, with no text in the face: how everything looks, notes the player finds. Entering a house, the player sees:
+it is flooded here, there will be no robots; this is living space, the robots have not done anything yet; here is sorting, work is
+going on; and over there is the center.
 
-- **Пороги** между зонами заметные, но не кричащие: не рамка-сканер и не гермодверь.
-- **Свет, звук и визуал перехода** между зонами — отдельная работа. Это ключ к нужному ощущению игры.
-- **Роботов внешне пока не меняем.** Берём существующих, у части, возможно, меняется поведение.
+- **Thresholds** between zones are noticeable but not loud: not a scanner frame and not a pressure door.
+- **Light, sound and the look of the transition** between zones are separate work. This is the key to the intended feel of the game.
+- **We do not change the robots' looks for now.** We take the existing ones, and some of them may change behavior.
 
-## Отклонено
+## Rejected
 
-- Тревога как сигнал, бегущий по проводу, — непонятно и странно.
-- Зона после тревоги на время «краснеет» — не то: достаточно, чтобы было понятно, где центр.
-- Больница, которая «всё ещё лечит по старой программе».
-- Явные объяснения игроку (табличка о работе дома, рамки, гермодвери).
+- An alarm as a signal running along a wire: unclear and strange.
+- A zone that "turns red" for a while after an alarm: not it. It is enough that it is clear where the center is.
+- A hospital that "still heals by the old program".
+- Explicit explanations to the player (a sign about the house's work, frames, pressure doors).
 
-## Открытые вопросы
+## Open questions
 
-- **Щитки и ретрансляторы как цели** — идея нравится, форма нет: обдумать.
-- **Кабели, густеющие к узлу, как компас** — непонятно, хорошо ли получится: пробовать.
-- **Огонёк связи у робота** — скорее лишнее, но можно попробовать.
-- Какие роботы куда переходят и чьё поведение меняется: ренегаты — в мёртвые зоны, обслуга — в жилое.
-- Куда при тревоге роботы залезают, а куда нет.
-- Сколько мёртвого в доме и откуда оно берётся (руины, затопление, проёмы-руины уже есть в генераторе).
+- **Panels and relays as targets:** the idea is liked, the form is not. Think it over.
+- **Cables that thicken toward the hub, as a compass:** it is unclear whether it will work well. Try it.
+- **A link light on a robot:** probably superfluous, but worth trying.
+- Which robots move where and whose behavior changes: renegades go to the dead zones, service robots to the living space.
+- Where the robots climb during an alarm and where they do not.
+- How much of a house is dead and where it comes from (ruins, flooding and ruin openings already exist in the generator).
 
-## Сделано (ветка george-experiment, 2026-12-07)
+## Done (branch george-experiment, 2026-12-07)
 
-Первая попытка. Каждое решение ниже принял Claude — это не решения пользователя, их проверяет игра.
+The first attempt. Claude made every decision below. They are not the user's decisions, and the game tests them.
 
 
-- **Зоны — связные области** (`DangerZones.Assign`, шаг генератора `Zones` теперь *перед* мебелью). Раньше цвет получала
-  каждая комната отдельно, по глубине со случайным разбросом. Теперь:
-  - **Узел** растёт от «сердца» дома: от сейфа, а если его нет — от самой глубокой комнаты того вида, ради которого машины
-    забрали дом (`DangerZones.HeartType`: больница — операционные, рентген, лаборатории; офисы — серверные и пультовая;
-    гараж — цех; склад — склад; станция — серверная, лаборатория, пультовая).
-  - Комната входит в узел, если открывается в узел или в коридор рядом с ним, пока не набрана `RedShare`.
-  - **Цех** — ближайшие к узлу комнаты и коридоры, до `YellowShare`.
-  - **Жилое** — остальное, вход и соседние с ним комнаты всегда.
-  - Путь вход → выход в узел не заходит, как и раньше.
-- **Мёртвое** (`DangerZone.Dead`, четвёртое значение; порядок опасности — `DangerZones.Rank`: жилое и мёртвое 0, цех 1, узел 2).
-  - В доме до `DeadParts` = 2 кусков по `DeadPartRooms` = 3 комнаты, вместе не больше `DeadShare` = 10 % площади,
-    с шансом `DeadChance` = 0.8.
-  - Куски выбираются далеко от узла, тупики первыми, на одном этаже.
-  - Мёртвым не бывает путь к выходу, коридоры, вход, выход, сейф, склад, зарядная, пультовая и скрытая комната.
-  - Кусок на первом этаже затоплен с шансом `FloodChance` = 0.6 (`LevelLayout.Flooded`), остальные разрушены.
-- **Роботы:**
-  - Слуги не встают и не ходят по маршруту в мёртвых комнатах. После тревоги (`DeadSearchTime` = 60 с) и пока охранник
-    на охоте, мёртвые комнаты входят в маршрут (`DangerZones.Patrols(own, room, hunting)`).
-  - Ренегат встаёт в мёртвой комнате, если она есть в доме: там его логово, туда он уносит. По маршруту он ходит
-    только в своём мёртвом куске.
-  - Кусок без ренегата получает его с шансом `DeadRenegadeChance` = 0.75 (вид из ростера дома).
-  - В мёртвых комнатах и их проёмах нет ловушек, датчиков и камер.
-  - Лут там — `DeadLootBonus` = 4: между жилым (0) и цехом (6).
-- **Мебель** (`FurnitureZoner.cs`):
-  - Дом сначала обставляется как без зон, потом проход `ZoneFurniture` **подменяет** часть вещей на месте: новая вещь
-    влезает в след старой, спиной к той же стене. Поэтому проходимость, окна, дверцы и точка интереса не страдают
-    (первая попытка — добавлять группы — ломала обход роботов: вдвое больше групп выкидывалось проверкой проходимости).
-  - Не подменяются: столы и стойки (на них терминалы и точка интереса), диваны и стеллажи (место точки интереса),
-    ящики с лутом, вещь, по которой узнают комнату (`SignaturesOf`: стол переговорки, стойка поста), оборудование
-    больницы и машины гаража; комнаты роботов, сейф, коридоры, боксы и покрасочная гаража.
-  - Новая вещь не выше старой там, где важна высота (окна, навесное), и не открывается там, где раньше ничего не открывалось.
-  - Жилое как было.
-  - В цехе подменяется 35 % вещей — рассортированный запас (ящики, коробки, клетки, тележки, бочки, кипы бумаги).
-  - В узле 65 % — машины по виду дома: больница — руки-манипуляторы, полки деталей, 3D-принтеры, док-станции
-    (только в узле, в человеческих комнатах больницы их по-прежнему нет); офисы — серверы, сетевые шкафы, ИБП,
-    кондиционеры, рации; гараж — шины, бочки, детали, свалки; склад — ящики, клетки, батареи; жилой дом — сортировка,
-    батареи; станция — батареи, ИБП, доки. Везде кабельные наросты.
-  - В мёртвом 20 % — хлам (коробки, бумага, мусор, бочки).
-  - У подменённой вещи лут с неё убирается, с шансом 50 % одна точка лута ложится на пол перед ней.
-  - Свой поток случайности (`Salt.ZoneFurniture`): остальная мебель дома та же, что без зон.
-- **Свет** (`RoomLighting.ByZone`, яркость цвета сохраняется — по ней видят роботы):
-  - жилое — лампы людей;
-  - цех — холодный белый;
-  - узел — бирюзовый и на 20 % темнее;
-  - мёртвое — лампы погашены насовсем, выключатель их не включит.
-- **Вид мёртвого** (`RuinDecor.PlanDead`, в любом стиле):
-  - разрушенная комната — щебень, гарь и масло на полу, плесень и облезшая краска на стенах;
-  - затопленная — плёнка стоячей воды на полу (материал `FX/FloodWater`, `StyleKit.Flood`) и потёки с потолка.
-- **Порог:** металлическая полоса поперёк проёма между разными зонами (`FloorDecor.ZoneEdge`; та же, что
-  между разными полами).
+- **Zones are connected areas** (`DangerZones.Assign`, the generator step `Zones` now runs *before* the furniture). Before, each room
+  got its color separately, by depth with a random spread. Now:
+  - **The hub** grows from the "heart" of the house: from the safe, and if there is none, from the deepest room of the kind the machines
+    took the house for (`DangerZones.HeartType`: hospital: operating rooms, X-ray, laboratories; offices: server rooms and the control
+    room; garage: the shop; warehouse: the storage; station: server room, laboratory, control room).
+  - A room joins the hub if it opens into the hub or into a corridor next to it, until `RedShare` is reached.
+  - **The shop** is the rooms and corridors closest to the hub, up to `YellowShare`.
+  - **Living** is the rest; the entrance and the rooms next to it always.
+  - The path from the entrance to the exit does not enter the hub, as before.
+- **Dead** (`DangerZone.Dead`, the fourth value; the danger order is `DangerZones.Rank`: living and dead 0, shop 1, hub 2).
+  - A house gets up to `DeadParts` = 2 parts of `DeadPartRooms` = 3 rooms each, together at most `DeadShare` = 10 % of the area,
+    with chance `DeadChance` = 0.8.
+  - Parts are chosen far from the hub, dead ends first, on one floor.
+  - These are never dead: the path to the exit, corridors, the entrance, the exit, the safe, the storage, the charging room, the control
+    room and the hidden room.
+  - A part on the ground floor is flooded with chance `FloodChance` = 0.6 (`LevelLayout.Flooded`); the other parts are ruined.
+- **Robots:**
+  - Servants do not stand or walk their route in dead rooms. After an alarm (`DeadSearchTime` = 60 s) and while a guard is hunting,
+    dead rooms join the route (`DangerZones.Patrols(own, room, hunting)`).
+  - A renegade stands in a dead room if the house has one: that is its lair, and it carries things there. On its route it walks only in
+    its own dead part.
+  - A part without a renegade gets one with chance `DeadRenegadeChance` = 0.75 (a kind from the house roster).
+  - Dead rooms and their openings have no traps, sensors or cameras.
+  - Loot there is `DeadLootBonus` = 4: between living (0) and shop (6).
+- **Furniture** (`FurnitureZoner.cs`):
+  - The house is first furnished as if there were no zones, then the `ZoneFurniture` pass **replaces** some items in place: the new item
+    fits into the footprint of the old one, back to the same wall. So walkability, windows, doors and the point of interest do not suffer
+    (the first attempt, adding groups, broke the robots' routes: twice as many groups were thrown out by the walkability check).
+  - These are not replaced: tables and counters (terminals and the point of interest are on them), sofas and shelving (the place of the
+    point of interest), crates with loot, the item by which a room is recognized (`SignaturesOf`: the meeting-room table, the post
+    counter), the hospital equipment and the garage machines; robot rooms, the safe, corridors, the garage boxes and the paint shop.
+  - The new item is not taller than the old one where height matters (windows, wall-mounted items), and does not open where nothing
+    opened before.
+  - Living stays as it was.
+  - In the shop 35 % of the items are replaced: sorted stock (crates, boxes, cages, carts, barrels, paper bales).
+  - In the hub 65 %: machines by house kind. Hospital: manipulator arms, parts shelves, 3D printers, docking stations (only in the hub;
+    the hospital's human rooms still have none). Offices: servers, network cabinets, UPS units, air conditioners, radios. Garage:
+    tires, barrels, parts, scrap heaps. Warehouse: crates, cages, batteries. Residential building: sorting, batteries. Station:
+    batteries, UPS units, docks. Cable growths everywhere.
+  - In the dead zone 20 %: junk (boxes, paper, trash, barrels).
+  - From a replaced item the loot is removed, and with chance 50 % one loot point lies on the floor in front of it.
+  - Its own random stream (`Salt.ZoneFurniture`): the rest of the house's furniture is the same as without zones.
+- **Light** (`RoomLighting.ByZone`, the brightness of the color is kept, since robots see by it):
+  - living: human lamps;
+  - shop: cold white;
+  - hub: turquoise and 20 % darker;
+  - dead: the lamps are off for good, and the switch does not turn them on.
+- **Look of the dead** (`RuinDecor.PlanDead`, in any style):
+  - a ruined room: rubble, soot and oil on the floor, mold and peeling paint on the walls;
+  - a flooded room: a film of standing water on the floor (material `FX/FloodWater`, `StyleKit.Flood`) and streaks from the ceiling.
+- **Threshold:** a metal strip across the opening between different zones (`FloorDecor.ZoneEdge`; the same as
+  between different floors).
 
-Пока не сделано:
-- записки;
-- звук зон;
-- щитки и ретрансляторы;
-- шаги по воде звучат как по полу (у воды нет коллайдера);
-- карта и HUD показывают мёртвое как жилое.
+Not done yet:
+- notes;
+- zone sound;
+- panels and relays;
+- footsteps in water sound like on a floor (the water has no collider);
+- the map and the HUD show the dead as living.
