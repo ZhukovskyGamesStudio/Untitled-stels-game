@@ -216,7 +216,7 @@ namespace Stealth.Tests
         [Test]
         public void TheFillerIsSceneryAndKeepsToItsZones()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             int withFiller = 0;
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
             {

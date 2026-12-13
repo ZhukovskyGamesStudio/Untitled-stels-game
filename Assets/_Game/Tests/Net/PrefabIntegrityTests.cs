@@ -163,7 +163,7 @@ namespace Stealth.Tests
         [Test]
         public void LevelArtIsComplete()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var so = new SerializedObject(art);
             var p = so.GetIterator();
             while (p.NextVisible(true))

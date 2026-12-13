@@ -22,7 +22,7 @@ namespace Stealth.Tests
         [Test]
         public void EveryModelStaysInsideItsFootprint()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var over = new List<string>();
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
             {

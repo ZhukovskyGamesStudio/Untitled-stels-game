@@ -57,7 +57,7 @@ namespace Stealth.Tests
         [Test]
         public void TheHouseHasMaterialsForEveryScreenLook()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             Assert.IsNotNull(art);
             Assert.AreEqual(1 + System.Enum.GetValues(typeof(ScreenLook)).Length, art.Screens.Length, "the models' screen, then every look");
             foreach (var m in art.Screens) Assert.IsNotNull(m);
@@ -76,7 +76,7 @@ namespace Stealth.Tests
         [Test]
         public void APictureIsWholeOnEveryScreenTheRightWayRound()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             int faces = 0;
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
             {
@@ -116,7 +116,7 @@ namespace Stealth.Tests
         [Test]
         public void TheStylesOwnScreensTakeThePictureToo()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var styles = GameConfig.Load().Styles;
             var families = styles.Styles.Select(st => st.Geometry.Family).Concat(styles.AllLooks().Select(h => h.Furniture)).ToHashSet(); // (those the game shows)
             var dead = new List<string>();
@@ -149,7 +149,7 @@ namespace Stealth.Tests
         {
             // a piece replaced as a whole: its glowing parts stay only where the stand-in has no screen of its own, and then
             // only a lamp's bulb — never a screen's sheet in the air
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var styles = GameConfig.Load().Styles;
             var left = new List<string>();
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
@@ -270,7 +270,7 @@ namespace Stealth.Tests
             }
             Assert.IsEmpty(AssetDatabase.FindAssets("ViewArm_", new[] { "Assets/_Game/Prefabs/Player" }), "the view has no arm of its own any more");
             // his own flashlight leaves his own body out
-            var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab").GetComponent<PlayerController>();
+            var player = TestAssets.Player.GetComponent<PlayerController>();
             Assert.AreEqual("OwnBody", LayerMask.LayerToName(PlayerController.OwnBodyLayer));
             Assert.AreEqual(0, player.Flashlight.cullingMask & (1 << PlayerController.OwnBodyLayer), "no shadows of the owner's body in his own beam");
             Assert.IsNotNull(player.EyeGlow);

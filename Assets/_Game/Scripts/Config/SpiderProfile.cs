@@ -1,6 +1,7 @@
 using UnityEngine;
+using Stealth.Enemies;
 
-namespace Stealth.Enemies
+namespace Stealth.Configs
 {
     /// <summary>Tuning of the wall spider (RobotSpiderConfig, next to the prefab).</summary>
     [CreateAssetMenu(menuName = "Stealth/Config/Devices/Spider", fileName = "RobotSpiderConfig")]

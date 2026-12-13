@@ -1,6 +1,7 @@
 using UnityEngine;
+using Stealth.Enemies;
 
-namespace Stealth.Enemies
+namespace Stealth.Configs
 {
     /// <summary>Tuning of the relay (Prefabs/Sensors/SensorRelayConfig): how often and to whom it calls.</summary>
     [CreateAssetMenu(menuName = "Stealth/Config/Relay Profile", fileName = "RelayConfig")]

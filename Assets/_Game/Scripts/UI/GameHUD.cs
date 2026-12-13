@@ -173,7 +173,6 @@ namespace Stealth.UI
         [SerializeField] internal CalloutMarkerView CalloutPrefab;
 
         readonly HitFeedback m_Hit = new();
-        IRunView m_Subscribed;
 
         HudPrompts m_PromptsPart;
         HudOverlays m_OverlaysPart;
@@ -217,6 +216,7 @@ namespace Stealth.UI
         {
             Instance = this;
             Stealth.Player.PlayerController.LocalHit.Listen(FlashHit);
+            GameManager.BannerShown.Listen(ShowBanner);
             if (RunOverToCamp != null) RunOverToCamp.onClick.AddListener(() => Commands?.RequestRestart());
             // the tablet's screen lives in the world (on the tablet in the hand), not under the HUD's overlay canvas
             if (TabletScreen != null)
@@ -231,6 +231,7 @@ namespace Stealth.UI
         {
             if (Instance == this) Instance = null;
             Stealth.Player.PlayerController.LocalHit.Unlisten(FlashHit);
+            GameManager.BannerShown.Unlisten(ShowBanner);
             Stealth.Game.UploadPace.Set(false); // (never left fast after the HUD is gone)
             if (TabletScreen != null) Destroy(TabletScreen.gameObject); // (detached into the world)
         }
@@ -247,12 +248,6 @@ namespace Stealth.UI
         void Update()
         {
             var gm = View;
-            if (gm != m_Subscribed)
-            {
-                if (m_Subscribed != null) m_Subscribed.OnBanner -= ShowBanner;
-                if (InRun) View.OnBanner += ShowBanner;
-                m_Subscribed = gm;
-            }
             Clock.ShowFps();
             var me = LocalPlayer;
             bool active = InRun && me != null;

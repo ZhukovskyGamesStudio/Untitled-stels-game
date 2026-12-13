@@ -71,7 +71,7 @@ namespace Stealth.Tests
         [Test]
         public void TheViewShowsAHandHoldingTheFlashlight()
         {
-            var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab").GetComponent<PlayerController>();
+            var player = TestAssets.Player.GetComponent<PlayerController>();
             Assert.IsNotNull(player.ViewFlashlight, "the hand in the first-person view");
             Assert.IsFalse(player.ViewFlashlight.activeSelf, "hidden until a flashlight is in the hand");
             Assert.AreEqual(player.Head, player.ViewFlashlight.transform.parent, "it moves with the view");
@@ -79,7 +79,7 @@ namespace Stealth.Tests
 
         PlayerInventory Inventory()
         {
-            m_Player = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab"));
+            m_Player = Object.Instantiate(TestAssets.Player);
             return m_Player.GetComponent<PlayerInventory>();
         }
 
@@ -180,7 +180,7 @@ namespace Stealth.Tests
                 Assert.IsNotNull(visuals.Models[s], $"{ItemCatalog.Shapes[s].Id}: its model");
                 Assert.IsNotNull(visuals.Icons[s], $"{ItemCatalog.Shapes[s].Id}: its picture");
             }
-            var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab").GetComponent<PlayerController>();
+            var player = TestAssets.Player.GetComponent<PlayerController>();
             Assert.IsNotNull(player.Flashlight, "the beam");
             Assert.AreEqual(LightType.Spot, player.Flashlight.type);
             Assert.IsFalse(player.Flashlight.enabled, "off until switched on");

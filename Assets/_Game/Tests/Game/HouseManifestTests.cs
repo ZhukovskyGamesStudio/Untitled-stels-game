@@ -31,7 +31,7 @@ namespace Stealth.Tests
         [Test]
         public void AHouseLoadsOnlyAShareOfTheThemedPieces()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             Assert.IsNotNull(art);
             var themed = art.RoomProps.Select(p => p.Kind).ToHashSet();
             Assert.Greater(themed.Count, 100, "the themed pieces are loadable content");

@@ -34,7 +34,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void SmallPayload_IsOneWholeMessage()
+        public void SmallPayloadIsOneWholeMessage()
         {
             var data = Bytes(100, 1);
             var frames = Frames(new ArraySegment<byte>(data), SteamFraming.MaxPiece);
@@ -45,7 +45,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void PayloadOverSteamsLimit_GoesInPiecesUnderIt_AndComesBackTheSame()
+        public void PayloadOverSteamsLimitGoesInPiecesUnderItAndComesBackTheSame()
         {
             // a house's first synchronization can pass Steam's 512 KB a message: it must not be one message
             const int steamLimit = 512 * 1024;
@@ -67,7 +67,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ExactMultipleOfAPiece_HasNoEmptyTail()
+        public void ExactMultipleOfAPieceHasNoEmptyTail()
         {
             Assert.AreEqual(1, SteamFraming.Pieces(8, 8));
             Assert.AreEqual(2, SteamFraming.Pieces(16, 8));
@@ -79,7 +79,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void UnreliableMessageBetweenPieces_IsItsOwnPayload()
+        public void UnreliableMessageBetweenPiecesIsItsOwnPayload()
         {
             var big = Bytes(20, 4);
             var small = Bytes(5, 5);
@@ -95,7 +95,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ReceiveBufferLongerThanTheMessage_ReadsOnlyTheMessage()
+        public void ReceiveBufferLongerThanTheMessageReadsOnlyTheMessage()
         {
             var frame = Frames(new ArraySegment<byte>(Bytes(10, 6)), 8)[1];
             var buffer = new byte[64]; // (the transport reuses one receive buffer)
@@ -107,7 +107,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void UnknownFrame_IsAnError()
+        public void UnknownFrameIsAnError()
         {
             Assert.Throws<InvalidDataException>(() => new SteamReassembly().Accept(new byte[] { 9, 1 }, 2, out _));
         }

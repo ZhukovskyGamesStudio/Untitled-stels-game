@@ -19,11 +19,12 @@ using UnityEngine.InputSystem;
 using UnityEngine.Profiling;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
-using static Stealth.Game.DevAutomation;
+using Stealth.Game;
+using static Stealth.Dev.DevAutomation;
 
 using Object = UnityEngine.Object;
 
-namespace Stealth.Game
+namespace Stealth.Dev
 {
     /// <summary>
     /// The scenario "finishes": the rooms' walls, floors and ceilings as they are made (tiles, papers, vinyl, carpet

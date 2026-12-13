@@ -72,7 +72,7 @@ namespace Stealth.Tests
         [Test]
         public void TheHousesServicesAreMadeOfSomething([Values("Clean", "Used", "Worn")] string name)
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             foreach (var m in art.UtilityMaterials)
                 Assert.IsTrue(Set(name).TryGet(null, m, out _), $"{m.name}: a flat colour");
         }

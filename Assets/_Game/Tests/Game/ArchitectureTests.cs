@@ -27,7 +27,7 @@ namespace Stealth.Tests
             if (s_Shell == null || ActiveLevel.Layout != s_Layout)
             {
                 s_Layout = TestHouses.Get(99991, 4);
-                ActiveLevel.Load(s_Layout, AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset"));
+                ActiveLevel.Load(s_Layout, TestAssets.LevelArt);
                 s_Shell = ActiveLevel.Shell;
             }
             layout = s_Layout;
@@ -248,7 +248,7 @@ namespace Stealth.Tests
         public void PostersAndStainsHangOnWallsOnly()
         {
             Material Lit() => new(Shader.Find("Universal Render Pipeline/Lit"));
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var g = new StyleGeometry { WallDecay = new[] { Lit() }, Posters = new[] { Lit() }, DecayDensity = 0.2f, PosterChance = 1f };
             int windows = 0;
             foreach (var (seed, house) in new[] { (99991, 4), (7, 3), (42, 5) })

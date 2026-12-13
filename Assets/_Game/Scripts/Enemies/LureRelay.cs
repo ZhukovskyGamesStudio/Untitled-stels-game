@@ -5,6 +5,7 @@ using Stealth.Game;
 using Stealth.Level;
 using Stealth.Player;
 using UnityEngine;
+using Stealth.Configs;
 
 namespace Stealth.Enemies
 {

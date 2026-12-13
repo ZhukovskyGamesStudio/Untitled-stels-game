@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Stealth.Items;
 using UnityEngine;
+using Stealth.Game;
 
 namespace Stealth.Enemies
 {
@@ -124,25 +125,25 @@ namespace Stealth.Enemies
             var bed = Over(BedSpot);
             var target = Over(Target(k, surface));
             bool level = k == SwingKind.Shelve; // into the shelf from its front, not from above
-            float reach = t < DownAt ? Smooth(t / DownAt) : t <= UpFrom ? 1f : 1f - Smooth((t - UpFrom) / (1f - UpFrom));
+            float reach = t < DownAt ? Mathf.SmoothStep(0f, 1f, t / DownAt) : t <= UpFrom ? 1f : 1f - Mathf.SmoothStep(0f, 1f, (t - UpFrom) / (1f - UpFrom));
             Vector3 hand;
             float grip;
             bool holding;
             if (Taking(k))
             {
-                if (t < DownAt) hand = Way(Rest, target, Smooth(t / DownAt), level);
+                if (t < DownAt) hand = Way(Rest, target, Mathf.SmoothStep(0f, 1f, t / DownAt), level);
                 else if (t <= UpFrom) hand = target;
-                else if (t < StowAt) hand = Way(target, bed, Smooth((t - UpFrom) / (StowAt - UpFrom)), level, true);
-                else hand = Vector3.Lerp(bed, Rest, Smooth((t - StowAt) / (1f - StowAt)));
+                else if (t < StowAt) hand = Way(target, bed, Mathf.SmoothStep(0f, 1f, (t - UpFrom) / (StowAt - UpFrom)), level, true);
+                else hand = Vector3.Lerp(bed, Rest, Mathf.SmoothStep(0f, 1f, (t - StowAt) / (1f - StowAt)));
                 holding = t >= TouchAt && t < StowAt;
                 grip = t < DownAt ? 0f : t < TouchAt ? Mathf.InverseLerp(DownAt, TouchAt, t) : t < StowAt ? 1f : 1f - Mathf.InverseLerp(StowAt, 1f, t) * 2f;
             }
             else
             {
-                if (t < GrabAt) hand = Vector3.Lerp(Rest, bed, Smooth(t / GrabAt));
-                else if (t < DownAt) hand = Way(bed, target, Smooth((t - GrabAt) / (DownAt - GrabAt)), level);
+                if (t < GrabAt) hand = Vector3.Lerp(Rest, bed, Mathf.SmoothStep(0f, 1f, t / GrabAt));
+                else if (t < DownAt) hand = Way(bed, target, Mathf.SmoothStep(0f, 1f, (t - GrabAt) / (DownAt - GrabAt)), level);
                 else if (t <= UpFrom) hand = target;
-                else hand = Way(target, Rest, Smooth((t - UpFrom) / (1f - UpFrom)), level, true);
+                else hand = Way(target, Rest, Mathf.SmoothStep(0f, 1f, (t - UpFrom) / (1f - UpFrom)), level, true);
                 holding = t >= GrabAt && t < TouchAt;
                 grip = t < GrabAt ? Mathf.InverseLerp(0f, GrabAt, t) : t < TouchAt ? 1f : 1f - Mathf.InverseLerp(TouchAt, UpFrom, t);
             }
@@ -207,12 +208,6 @@ namespace Stealth.Enemies
 
         /// <summary>The motion crossed the moment the thing changes hands (from <paramref name="before"/> to <paramref name="now"/>).</summary>
         public static bool Touched(float before, float now) => before < TouchAt && now >= TouchAt;
-
-        static float Smooth(float x)
-        {
-            x = Mathf.Clamp01(x);
-            return x * x * (3f - 2f * x);
-        }
     }
 
     /// <summary>What a worker may pick up and where it stands to do it (pure).</summary>

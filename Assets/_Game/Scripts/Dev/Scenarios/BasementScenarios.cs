@@ -3,9 +3,10 @@ using Stealth.Player;
 using System.Collections;
 using System.Linq;
 using UnityEngine;
-using static Stealth.Game.DevAutomation;
+using Stealth.Game;
+using static Stealth.Dev.DevAutomation;
 
-namespace Stealth.Game
+namespace Stealth.Dev
 {
     /// <summary>
     /// Autopilot scenarios (see <see cref="DevAutomation"/>): BasementScenario.

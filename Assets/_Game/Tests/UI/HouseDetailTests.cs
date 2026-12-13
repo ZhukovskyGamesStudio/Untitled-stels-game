@@ -15,7 +15,7 @@ namespace Stealth.Tests
         static GameObject Build(LevelLayout l)
         {
             if (ActiveLevel.Layout != l || ActiveLevel.Root == null)
-                ActiveLevel.Load(l, AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset"));
+                ActiveLevel.Load(l, TestAssets.LevelArt);
             return ActiveLevel.Root;
         }
 

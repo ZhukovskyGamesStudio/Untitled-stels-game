@@ -10,7 +10,7 @@ namespace Stealth.Tests
     /// <summary>What differs from piece to piece: boards' writing by whose house it is, mirrors, projector screens, the trolley's books, the globe.</summary>
     public class PropPicturesTests
     {
-        static LevelArt Art => AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+        static LevelArt Art => TestAssets.LevelArt;
 
         static List<int> Cells(PropKind kind, HouseKind house)
         {

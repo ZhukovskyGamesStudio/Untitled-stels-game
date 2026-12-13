@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Stealth.Game;
 
 namespace Stealth.Enemies
 {
@@ -85,7 +86,7 @@ namespace Stealth.Enemies
             for (int p = 0; p < 6; p++)
             {
                 var (a, b, c) = Orders[p];
-                float d = Flat(legs[0], feet[a]) + Flat(legs[1], feet[b]) + Flat(legs[2], feet[c]);
+                float d = FlatMath.SqrDistance(legs[0], feet[a]) + FlatMath.SqrDistance(legs[1], feet[b]) + FlatMath.SqrDistance(legs[2], feet[c]);
                 if (d >= best) continue;
                 best = d;
                 order[0] = a; order[1] = b; order[2] = c;
@@ -94,12 +95,6 @@ namespace Stealth.Enemies
 
         static readonly (int, int, int)[] Orders = { (0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0) };
 
-        static float Flat(Vector3 a, Vector3 b)
-        {
-            float x = a.x - b.x, z = a.z - b.z;
-            return x * x + z * z;
-        }
-
         /// <summary>
         /// The microphone's boom during a strike, <paramref name="t"/> 0..1: it winds back, whips forward and down, and
         /// comes back up. Degrees of pitch from its rest (positive: forward and down).
@@ -107,26 +102,20 @@ namespace Stealth.Enemies
         public static float StrikePitch(float t)
         {
             t = Mathf.Clamp01(t);
-            if (t < WindUp) return -StrikeBack * Smooth(t / WindUp);
-            if (t < StrikeHit) return Mathf.Lerp(-StrikeBack, StrikeDown, Smooth((t - WindUp) / (StrikeHit - WindUp)));
-            return StrikeDown * (1f - Smooth((t - StrikeHit) / (1f - StrikeHit)));
+            if (t < WindUp) return -StrikeBack * Mathf.SmoothStep(0f, 1f, t / WindUp);
+            if (t < StrikeHit) return Mathf.Lerp(-StrikeBack, StrikeDown, Mathf.SmoothStep(0f, 1f, (t - WindUp) / (StrikeHit - WindUp)));
+            return StrikeDown * (1f - Mathf.SmoothStep(0f, 1f, (t - StrikeHit) / (1f - StrikeHit)));
         }
 
         /// <summary>The boom's holder spins about the stand as it strikes: degrees of yaw at <paramref name="t"/> (a full turn by the hit, then on to rest).</summary>
         public static float StrikeSpin(float t)
         {
             t = Mathf.Clamp01(t);
-            return t < StrikeHit ? 360f * Smooth(t / StrikeHit) : 360f;
+            return t < StrikeHit ? 360f * Mathf.SmoothStep(0f, 1f, t / StrikeHit) : 360f;
         }
 
         /// <summary>The strike: wound back by here, lands here (shares of its time); how far back and down it swings, degrees.</summary>
         public const float WindUp = 0.3f, StrikeHit = 0.55f, StrikeBack = 35f, StrikeDown = 75f;
-
-        static float Smooth(float x)
-        {
-            x = Mathf.Clamp01(x);
-            return x * x * (3f - 2f * x);
-        }
     }
 
     /// <summary>How a tripod robot walks (RobotTraits.Tripod; the listener).</summary>

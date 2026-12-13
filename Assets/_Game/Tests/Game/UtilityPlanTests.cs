@@ -20,7 +20,7 @@ namespace Stealth.Tests
             if (s_Layout == null || ActiveLevel.Layout != s_Layout)
             {
                 s_Layout = TestHouses.Get(99991, 4);
-                ActiveLevel.Load(s_Layout, AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset"));
+                ActiveLevel.Load(s_Layout, TestAssets.LevelArt);
             }
             layout = s_Layout;
             return UtilityPlan.Make(layout, ActiveLevel.Shell);
@@ -100,7 +100,7 @@ namespace Stealth.Tests
             Assert.IsFalse(LightMath.SwitchedOn(startedDark: false, switched: true));
             Assert.IsFalse(LightMath.SwitchedOn(startedDark: true, switched: false));
             Assert.IsTrue(LightMath.SwitchedOn(startedDark: true, switched: true));
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             Assert.IsNotNull(art.LightSwitch, "the switch prefab");
             var sw = art.LightSwitch.GetComponent<LightSwitch>();
             Assert.IsNotNull(sw, "it is used with E");

@@ -12,7 +12,7 @@ namespace Stealth.Tests
     /// <summary>Machines one can tell at a glance: the arcade game, the snack machine and its goods, keyboards, small displays, the electrical panel, the low shelf.</summary>
     public class MachineTests
     {
-        static LevelArt Art => AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+        static LevelArt Art => TestAssets.LevelArt;
         static GameObject Prop(string name) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab");
         static MeshRenderer[] Parts(GameObject go, string prefix) => go.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith(prefix)).ToArray();
 

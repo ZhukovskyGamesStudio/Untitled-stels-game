@@ -15,7 +15,7 @@ namespace Stealth.Tests
     /// </summary>
     public class LightLeakTests
     {
-        static LevelArt Art => AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+        static LevelArt Art => TestAssets.LevelArt;
 
         [Test]
         public void WallsSlabsAndTheRoofCastShadows()

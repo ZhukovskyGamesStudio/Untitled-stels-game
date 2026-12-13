@@ -1,5 +1,6 @@
 using Stealth.Player;
 using UnityEngine;
+using Stealth.Configs;
 
 namespace Stealth.Enemies
 {

@@ -77,7 +77,7 @@ namespace Stealth.Tests
         [Test]
         public void ThingsHangOnFreeWallClearOfWindowsOpeningsAndEachOther()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var g = new StyleGeometry { ThingChance = 1.5f };
             int total = 0;
             foreach (var (seed, house) in new[] { (99991, 4), (7, 3), (42, 5) })

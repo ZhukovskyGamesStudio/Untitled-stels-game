@@ -19,11 +19,12 @@ using UnityEngine.InputSystem;
 using UnityEngine.Profiling;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
-using static Stealth.Game.DevAutomation;
+using Stealth.Game;
+using static Stealth.Dev.DevAutomation;
 
 using Object = UnityEngine.Object;
 
-namespace Stealth.Game
+namespace Stealth.Dev
 {
     /// <summary>
     /// Autopilot scenarios (see <see cref="DevAutomation"/>): LeaksScenario.

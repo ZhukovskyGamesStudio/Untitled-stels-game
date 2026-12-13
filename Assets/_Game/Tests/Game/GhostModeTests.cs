@@ -40,7 +40,7 @@ namespace Stealth.Tests
         [Test]
         public void AGhostsBodyCollidesWithNothingAndComesBackSolid()
         {
-            var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab"));
+            var go = Object.Instantiate(TestAssets.Player);
             try
             {
                 var motor = go.GetComponent<PlayerMotor>();

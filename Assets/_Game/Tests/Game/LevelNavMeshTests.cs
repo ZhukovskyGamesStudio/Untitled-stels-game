@@ -28,7 +28,7 @@ namespace Stealth.Tests
         [OneTimeSetUp]
         public void Build()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             Assert.IsNotNull(art, "run Stealth/Build Prototype Assets first");
             m_Layout = TestHouses.Get(Seed, Level);
             if (m_Layout.VaultRoom >= 0)

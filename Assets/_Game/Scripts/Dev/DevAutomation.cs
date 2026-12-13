@@ -8,8 +8,9 @@ using Stealth.Items;
 using Stealth.Level;
 using Stealth.Player;
 using UnityEngine;
+using Stealth.Game;
 
-namespace Stealth.Game
+namespace Stealth.Dev
 {
     /// <summary>
     /// Command line helpers for quick testing of builds:

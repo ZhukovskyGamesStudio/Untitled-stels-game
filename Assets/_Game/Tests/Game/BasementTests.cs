@@ -225,7 +225,7 @@ namespace Stealth.Tests
         public void TheBuiltBasementHasItsTunnelCarStopGateAndOpenShaft()
         {
             var l = TestHouses.Get(1, 0);
-            var root = ActiveLevel.Load(l, AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset"));
+            var root = ActiveLevel.Load(l, TestAssets.LevelArt);
             foreach (var lid in root.GetComponentsInChildren<ShaftHatch>(true)) lid.LidCollider.enabled = false; // the lid open
             Physics.SyncTransforms();
             var f = l.Cellar;

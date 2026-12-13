@@ -13,6 +13,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.UI;
 using Stealth.UI;
+using Stealth.Configs;
 using static Stealth.EditorTools.AssetBuilder;
 using static Stealth.EditorTools.MaterialsBuilder;
 

@@ -32,7 +32,7 @@ namespace Stealth.Tests
         public void WriteReport()
         {
             var config = AssetDatabase.LoadAssetAtPath<LevelConfig>("Assets/_Game/Data/Config/Level.asset");
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var run = new Stealth.Game.RunSettings();
             m_Run = run;
             var sb = new StringBuilder();

@@ -17,7 +17,7 @@ namespace Stealth.Tests
         [Test]
         public void TheStorageRoomHasAnExitButtonInsideBesideItsDoor()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             Assert.IsNotNull(art.ExitButton, "no ExitButton prefab");
             var button = art.ExitButton.GetComponent<ExitButton>();
             Assert.IsNotNull(button.Cap);
