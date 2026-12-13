@@ -34,7 +34,7 @@ namespace Stealth.Tests
         {
             layout = TestHouses.Get(seed, house);
             if (ActiveLevel.Layout != layout || ActiveLevel.Root == null)
-                ActiveLevel.Load(layout, AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset"));
+                ActiveLevel.Load(layout, TestAssets.LevelArt);
             return ActiveLevel.Root;
         }
 

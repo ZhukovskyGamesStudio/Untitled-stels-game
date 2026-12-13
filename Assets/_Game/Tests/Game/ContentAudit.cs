@@ -61,7 +61,7 @@ namespace Stealth.Tests
         {
             var config = GameConfig.Load();
             var styles = config.Styles;
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var parts = new List<(string name, IEnumerable<Object> roots)>
             {
                 ("style.Building", styles.Building), ("style.Furniture", styles.Furniture), ("style.Robots", styles.Robots),
@@ -129,7 +129,7 @@ namespace Stealth.Tests
             var every = Finishes(style.Geometry, _ => true).Concat(looks.SelectMany(l => Finishes(l.Dress(style.Geometry), _ => true))).Where(m => m != null).Distinct().ToList();
             var allFinishes = Reach(every.Cast<Object>());
             // the always-loaded rest: the config's palette lists, the realistic family, the level art's direct fields, humans
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var so = new SerializedObject(art);
             var it = so.GetIterator();
             var direct = new List<Object>();

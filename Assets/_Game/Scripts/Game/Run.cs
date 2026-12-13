@@ -59,7 +59,6 @@ namespace Stealth.Game
         Vector3? TradePosition { get; }
         bool CanTradeAt(Vector3 position);
         UI.ObjectiveState ObjectiveStage { get; }
-        event Action<string> OnBanner;
     }
 
     /// <summary>Puts a thing into the house (server).</summary>

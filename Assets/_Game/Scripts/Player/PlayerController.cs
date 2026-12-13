@@ -398,7 +398,7 @@ namespace Stealth.Player
 
             Placement.PlaceOnLevelIfNeeded();
             bool menu = UiFocus.PauseMenu || UiFocus.CheatPanel;
-            if (Keyboard.current == null) return;
+            if (!Controls.HasKeyboard) return;
             if (!UiFocus.PauseMenu && Controls.Offered(GameAction.Ghost) && Controls.Pressed(GameAction.Ghost)) SetGhost(!Ghost);
 
             bool cracking = Cracking != null || UsingTerminal != null || AtConsole != null; // busy at a dial, a lock or a terminal: no walking

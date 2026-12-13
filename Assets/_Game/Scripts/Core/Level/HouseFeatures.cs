@@ -89,7 +89,8 @@ namespace Stealth.Level
         public static PropKind? PointOfInterestKind(Location location) => HouseRules.For(location).PointOfInterest;
 
         /// <summary>
-        /// The apartment block's find: the map to the survivors' shelter, hidden in one flat above the ground floor (its own
+        /// The apartment block's find: the map to the survivors' shelter, hidden in the conspiracy theorist's flat (one flat
+        /// above the ground floor, dressed by <see cref="TheoristFlat"/>: he drew the map) (its own
         /// stream of the house's seed: every peer agrees). The server puts it in a cupboard, wardrobe or chest of drawers of
         /// that flat (the bedroom's first); with none that holds it, it lies in the bedroom (or the living room) at <see cref="LevelLayout.MapSpot"/>.
         /// </summary>
@@ -98,7 +99,7 @@ namespace Stealth.Level
             l.MapFlat = l.MapRoom = -1;
             if (!HouseRules.Of(l).HasShelterMap) return;
             var flats = new SortedSet<int>();
-            foreach (var r in l.Rooms) if (r.Flat >= 0 && (r.Floor > 0 || l.Floors == 1)) flats.Add(r.Flat);
+            foreach (var r in l.Rooms) if (r.Flat >= 0 && (r.Floor > l.Ground || l.Floors == 1)) flats.Add(r.Flat);
             if (flats.Count == 0) return;
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.ShelterMap, 0));
             int pick = rng.Next(flats.Count), k = 0;

@@ -59,7 +59,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TwoTrueNotesAndTwoDecoysLieOutsideAndNoRobotGoesIn()
+        public void EachCodeIsWrittenTwiceTrueOutsideAndNoRobotGoesIn()
         {
             foreach (var l in Houses().Where(h => h.Objective == ObjectiveKind.Conspiracy))
             {
@@ -67,9 +67,8 @@ namespace Stealth.Tests
                 for (int part = 0; part < 2; part++)
                 {
                     var mine = l.SealedNotes.Where(n => n.Alphabet == ConspiracyRoom.Alphabets[part]).ToList();
-                    Assert.AreEqual(2, mine.Count, "a true note and a decoy for each lock");
-                    Assert.AreEqual(1, mine.Count(n => n.Prop == part && n.Code == l.SealedCodes[part]), "one true");
-                    Assert.AreEqual(1, mine.Count(n => n.Prop == -1 && n.Code != l.SealedCodes[part]), "one decoy, another code");
+                    Assert.AreEqual(ConspiracyRoom.NoteCopies, mine.Count, "each lock's code twice");
+                    Assert.IsTrue(mine.All(n => n.Prop == part && n.Code == l.SealedCodes[part]), "no decoys: every note true");
                 }
                 foreach (var n in l.SealedNotes)
                     Assert.AreNotEqual(l.SealedRoom, l.Plan.RoomAt(n.Note + Vector3.up * 0.3f)?.Id, "a note never inside the room it opens");

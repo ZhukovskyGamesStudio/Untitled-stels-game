@@ -83,7 +83,7 @@ namespace Stealth.Tests
         [Test]
         public void NothingOfTheServicesHangsBeforeASign()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             int signs = 0;
             foreach (var (seed, house) in new[] { (99991, 4), (7, 3), (42, 5), (12, 4) })
             {

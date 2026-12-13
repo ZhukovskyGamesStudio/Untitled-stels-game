@@ -87,7 +87,10 @@ namespace Stealth.UI
                 Ui.Show(v.Unknown, !open);
                 Ui.Show(v.Name, open);
                 if (open) Ui.Set(v.Name, stalls ? Loc.T(MetaRules.StallKey((SewerStall)k)) : building == CampBuilding.Hr ? Loc.T($"start.class.{k}") : Loc.T(ItemCatalog.NameKey((byte)shape)), UiPalette.Ink);
-                Ui.Show(v.Picked, !stalls && open && k == mine);
+                bool picked = !stalls && open && k == mine;
+                Ui.Show(v.Picked, picked);
+                if (v.PickedStamp != null && v.PickedStamp.activeSelf != picked) v.PickedStamp.SetActive(picked);
+                if (v.Paper != null) v.Paper.color = picked ? UiPalette.NoteYellow : open ? UiPalette.Paper : UiPalette.PaperShade;
                 if (v.Button != null) v.Button.interactable = open && !stalls;
             }
         }

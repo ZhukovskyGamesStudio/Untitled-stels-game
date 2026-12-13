@@ -1,6 +1,7 @@
 using UnityEngine;
+using Stealth.Enemies;
 
-namespace Stealth.Enemies
+namespace Stealth.Configs
 {
     /// <summary>Common tuning of devices with their own scripts: what happens on detection and how fast they forget.</summary>
     public abstract class DeviceProfile : DetectorProfile

@@ -78,7 +78,7 @@ namespace Stealth.Tests
         [Test]
         public void TheListOfWhatOpensMatchesThePrefabs()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
             {
                 var prefab = art.Prop(kind);

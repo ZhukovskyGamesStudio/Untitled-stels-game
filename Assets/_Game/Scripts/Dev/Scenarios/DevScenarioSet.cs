@@ -1,7 +1,8 @@
 using System.Collections;
 using UnityEngine;
+using Stealth.Game;
 
-namespace Stealth.Game
+namespace Stealth.Dev
 {
     /// <summary>
     /// A set of autopilot scenarios (one subject: floors, robots, the sewer…). What every set shares of the harness

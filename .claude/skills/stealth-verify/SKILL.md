@@ -3,46 +3,46 @@ name: stealth-verify
 description: How to verify a change in the USG (untitled stels game) Unity project without the editor — EditMode tests, rebuilding generated assets, the Windows player build, autopilot scenarios with [AUTOTEST] logs and screenshots, two-instance network runs, and the usual pitfalls. Use after any code or asset change, before committing, and when asked to "check", "test", "screenshot" or "build".
 ---
 
-# Как проверять изменения
+# How to verify changes
 
-Проверка — это код **и** глаза: тесты + прогон билда с автопилотом + просмотр скриншотов.
-Все команды — из корня репозитория в Git Bash. Unity должна быть закрыта (иначе batchmode падает: проект занят).
+Verification is code **and** eyes: tests + a build run with the autopilot + looking at the screenshots.
+All commands run from the repository root in Git Bash. Unity must be closed (otherwise batchmode fails: the project is busy).
 
-## 0. Быстрый цикл
+## 0. The quick cycle
 
-`Tools/dev.sh cycle` — ассеты, тесты и development-билд за один запуск Unity (старт редактора — минута-две, раньше платили трижды);
-если с прошлого такого билда менялся только код, билд «только скрипты» (`Builds/Windows/dev_build_stamp.txt`). Пропуск шагов —
-`NOASSETS=1` / `NOTESTS=1` / `NOPLAYER=1`, полный билд — `FULL=1`. Скорость (2026-12-06): «менялся только код» — по **содержимому** файлов (`DevCycle.ContentStamp`, хэши — `Library/ContentStampHashes.txt`), не по времени: сборщик пересохраняет ассеты без изменений; при полном билде в логе `[Cycle] content changed since the last full build: …` — какие файлы его вызвали (новая «дрожь» сборщика — чинить порядок, а не терпеть). Билд «только скрипты» контент не собирает (`ContentBuild.IsComplete`). После переименования сериализуемого класса или поля — `FULL=1`: старый контент со старыми именами иначе останется. Отдельные команды ниже — когда нужен один шаг.
+`Tools/dev.sh cycle` — assets, tests and a development build in one Unity launch (the editor takes a minute or two to start);
+if only code has changed since the last such build, the build is "scripts only" (`Builds/Dev/dev_build_stamp.txt`). Skipping steps —
+`NOASSETS=1` / `NOTESTS=1` / `NOPLAYER=1`, a full build — `FULL=1`. Speed: "only code changed" is decided by the **content** of the files (`DevCycle.ContentStamp`, hashes in `Library/ContentStampHashes.txt`), not by time: the builder re-saves assets without changes; on a full build the log has `[Cycle] content changed since the last full build: …` — which files caused it (a new "jitter" of the builder — fix the order, do not put up with it). The "scripts only" build does not build content (`ContentBuild.IsComplete`). After renaming a serializable class or field — `FULL=1`: otherwise the old content with the old names stays. The separate commands below are for when you need one step.
 
-**Model loop (2026-12-08).** One model or material changed: `Tools/dev.sh quick` (a cycle without the tests; ~6 min with
+**Model loop.** One model or material changed: `Tools/dev.sh quick` (a cycle without the tests; ~6 min with
 Library/Builds on the NVMe), plus `NOASSETS=1` when no prefab has to be made anew from code (missing-only assets rebuild
 none; `REBUILD=<Prefab>` when one does). Where the time goes, one material changed, full cycle: assets 128 s, tests ~310 s,
-content ~85 s for dev (loose files since 2026-12-08, only changed files rewritten; an archive — release and shipping — is written whole for any change, ~400 s), player ~50 s. What made it 36 min
-before: (1) **D: is a 5400 rpm hard disk** — the content archive crawled at ~0.2 MB/s with Unity idle; keep Library and
-Builds on an SSD (the main checkout moved to `E:\Projects\Untitled-stels-game`, SATA SSD, 2026-12-08); (2) **two batch Unitys
-at once** (another worktree's) — the machine has 8 threads: the same content build took 459 s beside another Unity and
-87 s alone; (3) surface sets saved all ~2000 materials every run (fixed: `SurfaceMaterial` leaves one made the same as on
+content ~85 s for dev (loose files, only changed files rewritten; an archive — release and shipping — is written whole for any change, ~400 s), player ~50 s. What makes it slow:
+(1) **a hard disk** (5400 rpm) — the content archive crawls at ~0.2 MB/s with Unity idle; keep Library and
+Builds on an SSD (the main checkout is `E:\Projects\Untitled-stels-game`, SATA SSD); (2) **two batch Unitys
+at once** (another worktree's) — the machine has 8 threads: the same content build takes 459 s beside another Unity and
+87 s alone; (3) surface sets saved all ~2000 materials every run (`SurfaceMaterial` leaves one made the same as on
 disk clean — log `[Builder] surface sets: N materials unchanged`). The asset step logs each `styles:` part's time.
 
-**Четыре варианта плеера** (`BuildVariant`, 2026-12-07): `BUILD=dev|release|devship|ship Tools/dev.sh player` (без `BUILD` — Release, `DEV=1` — Development; меню Stealth → Build Player → …).
+**The four player variants** (`BuildVariant`): `BUILD=dev|release|devship|ship Tools/dev.sh player` (without `BUILD` — Release, `DEV=1` — Development; the menu items Stealth → Build Player → … are called by the agent: `execute_menu_item` through the MCP bridge).
 
-| Вариант | Читы (F4, призрак F5) и консоль Unity | Сжатие | Папка |
+| Variant | Cheats (F4, ghost F5) and the Unity console | Compression | Folder |
 | --- | --- | --- | --- |
-| Development (`dev`, его же собирает `cycle`) | есть (`BuildOptions.Development`, профайлер) | нет | `Builds/Windows` |
-| Release (`release`) | нет | нет | `Builds/Release` |
-| Development Shipping (`devship`) | есть | LZ4 | `Builds/DevelopmentShipping` |
-| Release Shipping (`ship`) | нет | LZ4 | `Builds/ReleaseShipping` |
+| Development (`dev`, the one `cycle` builds) | yes (`BuildOptions.Development`, profiler) | none | `Builds/Dev` |
+| Release (`release`) | no | none | `Builds/Release` |
+| Development Shipping (`devship`) | yes | LZ4 | `Builds/DevelopmentShipping` |
+| Release Shipping (`ship`) | no | LZ4 | `Builds/ReleaseShipping` |
 
-- Читы есть только в development-плеере, редакторе и под автопилотом (`BuildVariants.HasCheats` = `Debug.isDebugBuild || DevFlags.AutotestCheats`, его ставит `-autotest`): панель не открывается, клавиши F4/F5 не читаются и не видны в настройках (`Controls.Offered`), сервер-релиз отвергает чит клиента (`PlayerController.OnCheatRequest`). Под `-autotest` читы работают в любом варианте — сценарии в релизе идут так же. Флаги командной строки (`-autotest`, `-peaceful`) релиз не отключает.
-- Сжатие Shipping: данные плеера — `BuildOptions.CompressWithLz4`, контент — `BuildCompression.LZ4Runtime` (быстрый LZ4, не LZ4HC: `BuildCompression.LZ4` у Unity — это LZ4HC, 3,3 ГБ жал ~19 мин); `COMPRESSION=lz4hc|none` — для сравнения. Простые варианты — без сжатия: быстро собирать. Замер 2026-12-07: контент LZ4 — 131 с (кэш шейдеров тёплый), 3,3 → 1,9 ГБ; плеер Release Shipping целиком ~2,1 ГБ против 3,6 ГБ у Release. Метка движка (`Builds/ContentStamp.txt`, чистить ли кэш шейдеров) — одна на обе папки: кэш общий.
-- Content — one folder per layout (2026-12-08): `Builds/ContentDev` for dev as **loose files** (`BuildVariants.LooseContent`: a changed model rewrites only its own files — 85 s and 1 MB instead of 398 s and the whole 3.5 GB archive), `Builds/Content` for release as one uncompressed archive, `Builds/ContentShipping` for both shipping players as one LZ4 archive; give other players a release or shipping build (one file, not ~11,500). Each folder has a stamp `<folder>Done.txt` (layout, compression and `DevCycle.ContentStamp` of the files it was built from): with the same files the content is not rebuilt (`ContentBuild.Ensure`, log `[Content] up to date`); dev and release no longer share content, so a release after a dev cycle builds its own archive once; `FULL=1` or `CLEANCONTENT=1` rebuild it. Building `Builds/ContentDev` deletes the dev cycle's stamp (its next build is a full one).
-- `Tools/dev.sh run` гоняет development-плеер; `BUILD=release` (и т. п.) — плеер другого варианта (проверка «последний цикл удачен» — только для `Builds/Windows`).
+- Cheats exist only in the development player, the editor and under the autopilot (`BuildVariants.HasCheats` = `Debug.isDebugBuild || DevFlags.AutotestCheats`, set by `-autotest`): the panel does not open, the keys F4/F5 are not read and not shown in the settings (`Controls.Offered`), a release server rejects a client's cheat (`PlayerController.OnCheatRequest`). Under `-autotest` the cheats work in any variant — scenarios run the same in release. The command-line flags (`-autotest`, `-peaceful`) are not disabled by release.
+- Shipping compression: the player data is `BuildOptions.CompressWithLz4`, the content is `BuildCompression.LZ4Runtime` (fast LZ4, not LZ4HC: Unity's `BuildCompression.LZ4` is LZ4HC, 3.3 GB took ~19 min to compress); `COMPRESSION=lz4hc|none` — for comparison. The plain variants are uncompressed: fast to build. Measured: content LZ4 — 131 s (shader cache warm), 3.3 → 1.9 GB; the whole Release Shipping player ~2.1 GB against 3.6 GB for Release. The engine stamp (`Builds/ContentStamp.txt`, whether to clear the shader cache) is one for both folders: the cache is shared.
+- Content — one folder per layout: `Builds/DevContent` for dev as **loose files** (`BuildVariants.LooseContent`: a changed model rewrites only its own files — 85 s and 1 MB instead of 398 s and the whole 3.5 GB archive), `Builds/ReleaseContent` for release as one uncompressed archive, `Builds/ShippingContent` for both shipping players as one LZ4 archive; give other players a release or shipping build (one file, not ~11,500). Each folder has a stamp `<folder>Done.txt` (layout, compression and `DevCycle.ContentStamp` of the files it was built from): with the same files the content is not rebuilt (`ContentBuild.Ensure`, log `[Content] up to date`); dev and release do not share content, so a release after a dev cycle builds its own archive once; `FULL=1` or `CLEANCONTENT=1` rebuild it. Building `Builds/DevContent` deletes the dev cycle's stamp (its next build is a full one).
+- `Tools/dev.sh run` runs the development player; `BUILD=release` (and so on) — the player of another variant (the check "the last cycle succeeded" is only for `Builds/Dev`).
 
-Сценарии автопилота не ловят большинство багов, что находит игрок: не считай прогон сценария проверкой, гоняй его только по просьбе.
+Autopilot scenarios do not catch most of the bugs a player finds: do not count a scenario run as verification, run it only on request.
 
-## 1. Тесты
+## 1. Tests
 
-**Which tests run** (since 2026-12-09): the tests sit in one assembly per layer — `Stealth.Tests.Core`, `.Game`, `.UI`, `.Net`
+**Which tests run:** the tests sit in one assembly per layer — `Stealth.Tests.Core`, `.Game`, `.UI`, `.Net`
 (a test goes to the lowest layer it compiles in) and `Stealth.Tests.Project` (scans of the whole code: no partial classes,
 assembly layers, texts in code; it always runs). `Tools/dev.sh tests` and `cycle` run only what the change asks for
 (`Tools/test_scope.py`, from `git status`; `SINCE=<ref>` adds `git diff <ref>`): every touched assembly's tests and those of
@@ -63,84 +63,84 @@ normal run) hashes every house's `LevelLayout`, the decor `ArchitecturePlanner` 
 (every object's path, transform and components). Run it before and
 after and compare: `FILTER=Stealth.Tests.LayoutFingerprint Tools/dev.sh tests`, then diff `Logs/layout_fingerprint.txt`
 `Logs/decor_fingerprint.txt` and `Logs/scene_fingerprint.txt` with the copies you kept. Same lines — same houses.
-Тест должен идти миллисекунды: генерация дома (`LevelGenerator.Generate`) дорогая — бери общие дома `TestHouses`
-(генерируются один раз на весь прогон), не генерируй десятки своих; статистику по сотням сидов проверяй на чистой функции,
-которая принимает решение, а не на целых домах.
+A test must take milliseconds: generating a house (`LevelGenerator.Generate`) is expensive — take the shared `TestHouses` houses
+(generated once for the whole run), do not generate dozens of your own; check statistics over hundreds of seeds on the pure function
+that makes the decision, not on whole houses.
 
-**Весь набор (`ALL=1`) — 1–2 минуты** (замер по классам и самые долгие тесты — `Logs/test_times.txt`, его пишет каждый `cycle`); деления
-на медленные нет. Дома для тестов — только из `TestHouses`: `Make` (тот же дом второй раз не генерируется), общие наборы `Corpus`,
-`Offices` (статистика офисного генератора), `Kinds` (дом каждого типа), `First(вид, n)` (уровень комнат — `RoomsTestHouses`) — набор генерируется разом на
-8 потоках. Тест, которому нужны свои десятки домов, — сначала подумай, не подойдёт ли общий набор; новый тест дольше 2–3 с — повод
-переделать его. Редактор открыт — `Tools/dev.sh tests` идёт через него (MCP), `BATCH=1` — всё равно batchmode.
+**The whole suite (`ALL=1`) takes 1–2 minutes** (the timing by class and the longest tests are in `Logs/test_times.txt`, written by every `cycle`); there is
+no split into slow ones. Houses for tests come only from `TestHouses`: `Make` (the same house is not generated a second time), the shared sets `Corpus`,
+`Offices` (statistics of the office generator), `Kinds` (a house of each kind), `First(kind, n)` (the room level is `RoomsTestHouses`) — a set is generated at once on
+8 threads. A test that needs dozens of its own houses — first think whether a shared set would do; a new test longer than 2–3 s is a reason to
+rework it. With the editor open `Tools/dev.sh tests` goes through it (MCP), `BATCH=1` — batchmode all the same.
 
 ```bash
 Tools/dev.sh tests
 ```
-Внизу вывода — `tests: total=… passed=… failed=…` и упавшие с сообщениями; выше — ошибки компиляции `error CS…`.
-Новое правило → новый тест в сборке его слоя: `Assets/_Game/Tests/Core` для чистого правила, `Tests/Game` для компонента
-(фейки — `Tests/Game/Fakes.cs`), `Tests/UI`, `Tests/Net`; проверка всего кода по файлам — `Tests/Project`. `PrefabIntegrityTests` проверяют, что в префабах нет пустых ссылок и Missing Script.
+At the bottom of the output is `tests: total=… passed=… failed=…` and the failed ones with messages; above it are the compile errors `error CS…`.
+A new rule → a new test in the assembly of its layer: `Assets/_Game/Tests/Core` for a pure rule, `Tests/Game` for a component
+(the fakes of the network links are `Tests/Game/Fakes.cs`, of the Core contracts — `Tests/Core/Fakes.cs`; the level art and the player prefab come from `TestAssets`), `Tests/UI`, `Tests/Net`; the check of all code by files is `Tests/Project`. `PrefabIntegrityTests` check that prefabs have no empty references and no Missing Script.
 
-## 2. Ассеты (если менялись префабы, материалы, UI, сцена или их сборка)
+## 2. Assets (if prefabs, materials, UI, the scene or their builder changed)
 
 ```bash
-FORCE=1 Tools/dev.sh assets   # всё из кода заново
-Tools/dev.sh assets           # только недостающее
+FORCE=1 Tools/dev.sh assets   # everything from code anew
+Tools/dev.sh assets           # only the missing
 ```
-Успех — строка `[Builder] Assets built`. После — снова `Tools/dev.sh tests`.
+Success is the line `[Builder] Assets built`. Afterwards — `Tools/dev.sh tests` again.
 
 A forced rebuild gives every object inside an asset a new random file id, so git lists hundreds of files. What really
 changed: `python Tools/asset_drift.py` (assets that differ in content, with their lines); `--revert-ids` checks out the
-id-only ones. The committed assets equal a forced rebuild (A25): after `FORCE=1` the tool should list only what your
+id-only ones. The committed assets equal a forced rebuild: after `FORCE=1` the tool should list only what your
 builder change meant to change — anything else is a builder that gives a different result when its asset already exists
 (Print kept a tint, the web copied before it was set, the clouds' blend), fix the builder. "Build missing" never touches
 an existing asset: a builder change to one needs `FORCE=1` (or `REBUILD=<prefab>`) and its assets committed with it.
 
-## 3. Билд и автопилот
+## 3. Build and autopilot
 
 ```bash
 BUILD=release Tools/dev.sh player            # → [Builder] Player build: Succeeded, Release … → Builds/Release/USG.exe
-SEED=42 Tools/dev.sh run ui                  # один хост
-Tools/dev.sh run full 1                      # хост + клиент по сети (UDP)
-SEED=8 LEVEL=5 Tools/dev.sh run gallery      # все роботы; HOSTILE=1 — с проверкой реакции; KINDS=Guard,Drone — выборочно
+SEED=42 Tools/dev.sh run ui                  # one host
+Tools/dev.sh run full 1                      # host + a client over the network (UDP)
+SEED=8 LEVEL=5 Tools/dev.sh run gallery      # all robots; HOSTILE=1 — with a reaction check; KINDS=Guard,Drone — selectively
 ```
-Переменные: `SEED`, `LEVEL`, `PEACEFUL=1`, `HOSTILE=1`, `KINDS`, `RESW`/`RESH` (разрешение).
-Билд для замеров: `GFXJOBS=off|split|native|legacy` (по умолчанию плеер — нативные графические задачи на DX11, с 2026-12-03; сборщик потом возвращает их), `GFXAPI=d3d12` (запуск с `-force-d3d12`), `IL2CPP=1`.
-Прогоны идут **без звука и за другими окнами** (не забирают фокус — пользователь параллельно работает): `Tools/launch_quiet.py`
-+ `DevWindow`. `SOUND=1` — со звуком, `FRONT=1` — обычное окно. Звук включай, только если действительно его слушаешь.
-Вывод: строки `[AUTOTEST <сценарий>]` с измерениями, сводка исключений из логов, список скриншотов в `Builds/shots/<сценарий>/`.
+Variables: `SEED`, `LEVEL`, `PEACEFUL=1`, `HOSTILE=1`, `KINDS`, `RESW`/`RESH` (resolution).
+A build for measurements: `GFXJOBS=off|split|native|legacy` (by default the player uses native graphics jobs on DX11; the builder then restores them), `GFXAPI=d3d12` (launch with `-force-d3d12`), `IL2CPP=1`.
+Runs go **without sound and behind other windows** (they do not take focus — the user works in parallel): `Tools/launch_quiet.py`
++ `DevWindow`. `SOUND=1` — with sound, `FRONT=1` — an ordinary window. Turn sound on only if you really listen to it.
+The output: the lines `[AUTOTEST <scenario>]` with measurements, a summary of exceptions from the logs, a list of screenshots in `Builds/shots/<scenario>/`.
 
-Какой сценарий смотреть:
-| Изменение | Сценарии |
+Which scenario to watch:
+| Change | Scenarios |
 | --- | --- |
-| движение, камера | `move` |
-| HUD, инвентарь, склад у люка, подсказки | `ui` (лог `stash:`), `menu` |
-| звук | `ui` (лог `audio: music …, one-shots …`); на слух — только руками в билде |
-| здание, лестницы, лазы, двери | `floors`, `rooms`, `vent`, `perf` |
-| роботы и датчики | `gallery` (+`HOSTILE=1`), `hack`, `radio`, `lasers`, `hunter` |
-| удар и падение, подметальщик, сейсмик, груз рабочих | `newbots` |
-| визуальные стили | `styles` (5 замороженных кадров × все стили, имена `<кадр>__<стиль>`; `RESW=1600 RESH=900` для крупных кадров) |
-| свет, тени, протечки света | `darkbox` (лог `inside max … → BLACK`, по группам ламп), `rooms` (лог `light in <комната>`: какие лампы светят на игрока и что их загораживает) |
-| как быстро замечают (зрение, слух, предупреждение, голос) | `detect` (лог: время до «Обнаружен», длина предупреждения, голосовые фразы; скриншоты шкалы) |
-| сеть, общий цикл, склад по сети | `full 1` (у клиента `stash: in -> …; back -> …`), `coop 1` |
+| movement, camera | `move` |
+| HUD, inventory, the stash at the hatch, hints | `ui` (log `stash:`), `menu` |
+| sound | `ui` (log `audio: music …, one-shots …`); by ear — only by hand in the build |
+| building, stairs, crawl spaces, doors | `floors`, `rooms`, `vent`, `perf` |
+| robots and sensors | `gallery` (+`HOSTILE=1`), `hack`, `radio`, `lasers` |
+| hit and fall, the sweeper, the seismic, the workers' load | `newbots` |
+| look and materials | `look` (comparison of variants; `RESW=1600 RESH=900` for large frames) |
+| light, shadows, light leaks | `darkbox` (log `inside max … → BLACK`, by lamp groups), `leaks`, `rooms` (log `light in <room>`: which lamps light the player and what blocks them) |
+| how fast they notice (sight, hearing, warning, voice) | `detect` (log: time to "Detected", warning length, voice phrases; screenshots of the gauge) |
+| network, the shared cycle, the stash over the network | `full 1` (the client has `stash: in -> …; back -> …`), `coop 1` |
 
-## 4. Смотреть скриншоты
+## 4. Look at the screenshots
 
-Открывай PNG (Read) и проверяй глазами: элемент на месте, текст не обрезан, нет розовых материалов, робот виден и отличим,
-подсказка соответствует ситуации. Числа из `[AUTOTEST]` сверяй с ожиданием (например, `climb: … reached=True`).
+Open the PNG (Read) and check with your eyes: the element is in place, the text is not cut off, no pink materials, the robot is visible and distinct,
+the hint matches the situation. Compare the numbers from `[AUTOTEST]` with the expectation (for example `climb: … reached=True`).
 
-## Подводные камни
+## Pitfalls
 
-- Нет `tests.xml` / `Scripts have compiler errors` — читай `error CS` в выводе или `Logs/tests.log`.
-- **Сломанный шейдер билд не останавливает**: плеер собирается, `cycle` выходит с 0, а дом рисуется нерабочим шейдером (стены без отделки, мебель чёрная). Ошибка — только строка `Shader error in '…'` в `Logs/cycle.log` (не в `Logs/build_player.log` — тот от релизного билда); теперь `cycle` на ней **падает** и стирает штамп билда (следующий цикл собирает всё заново: билд «только код» шейдеры не компилирует и ошибку не покажет), а `ShaderCompileTests` компилирует каждый проход своих шейдеров под D3D с тремя наборами ключей (без ключей; лампы; набор Forward+, которым рисует игра — без него цикл ламп и своё освещение вырезает препроцессор). `run` отказывается запускать плеер после упавшего цикла (`Builds/last_cycle.txt`; `STALE=1` — всё равно) и рядом с другим `USG.exe` (`ALONGSIDE=1`). После правки `.shader`/`.hlsl` — `FILTER=ShaderCompileTests Tools/dev.sh tests`. Первый кадр сценария сверяй с прошлым прогоном: другой вид «как сейчас» = сломана сборка, а не найден результат.
-- **Автопилот играет с настройками по умолчанию** (`DevFlags.DefaultSettings`: `GameSettings` не читает и не пишет PlayerPrefs) — раньше размер текстур, сглаживание и поле зрения брались из игры разработчика, и кадры одного сценария отличались день ото дня.
-- **Сравнение вариантов (`look`)**: первый вариант снимается ещё раз в конце (`…_again`) — разница между двумя его кадрами и есть шум прогона, меньшее — не находка; пробы комнат переснимаются под каждый вариант; вариант, меняющий грейд, копирует профиль вместе с компонентами (копия одного профиля делит компоненты с игрой — правки оставались на все следующие варианты).
-- Сколько это длится: `run look` — около 35 с, `cycle` без тестов — 2 мин (только код) или ~6 мин (менялись ассеты/шейдеры: полный билд), все тесты — ~7 мин.
-- Unity MCP может не подключаться (редактор открыт на другом проекте) — используй batchmode-команды выше.
-- Сценарий завис — у `run` нет таймаута; запускай через `timeout 300 Tools/dev.sh run …`.
-- Скриншот «не туда» не всегда баг игры: сначала проверь, куда автопилот поставил камеру (`DevAutomation*.cs`).
-- Мебель/окна: после правки раскладки гоняй тесты — `FurnitureDoesNotClip` пишет пары «что x во что» с координатами.
-- Steam не проверить на одном аккаунте: для сетевых проверок — локальный UDP (`run … 1`).
-- **Замеры как у игрока** (`Tools/dev.sh run`, 2026-11-30): автопилот играет с настройками по умолчанию (размер текстур Half) и без Steam — длинные кадры игрока могут не повториться. `MYSETTINGS=1` — со своими сохранёнными настройками (ничего не записывает), `STEAM=1` — со Steam, `FULLSCREEN=1` — во весь экран, `RESW/RESH` — разрешение, `SHADOWBUDGET=20` — бюджет теней ламп, `SHAPESKIP=1` — массивы карт моделей на уровень меньше. Сценарии: `bench` (стоя и поворачиваясь, свет и пробы вкл/выкл), `lamps` (кадры коридоров и больших комнат — что гасит бюджет теней), `texmem` (что лежит в памяти текстур). Development-билд, сыгранный руками, сам пишет в `Player.log` строки `[Perf] spike` и `[Perf] minute` (`-noperflog` — без них). Регулярные кадры по 120–150 мс раз в ~5 с — переполнение видеопамяти, а не рендер: смотри `gfx memory peak` в строке `[Perf] minute`.
-- **Встроенный контент (P27):** билд плеера сначала собирает контент (`ContentBuild` → the variant's content folder, see the line on content above; меню Stealth → Build Content) и кладёт его в StreamingAssets (a full player build empties the player's old content first; a player build that had to build content is never scripts-only); сценарий `content` проверяет цепочку в плеере (найти каталог, загрузить, отпустить). Если batch-Unity после успешного билда не выходит (лог кончился, процесс жив) — это зависание на выходе: билд готов, процесс можно снять.
-- **Unity зависает на выходе** (6000.6.0f1, пойман cdb 2026-12-02): после работы один поток крутится в выходном хуке аллокатора (`_mi_auto_process_done` → `_mi_page_free_collect`) — бесконечно, ¾ ядра. `taskkill` не берёт («нет экземпляра»: процесс уже выходит); снимает `Tools/kill_stuck_unity.ps1 <pid>` (завершает его поток). Несколько таких — и тайминги стендов и сборки врут (за ночь их набралось 7: 5 ядер из 8). Защита: каждый batch-метод кончается `BatchExit.Quit(code)` (`TerminateProcess` до хука; не `EditorApplication.Exit`), `Tools/dev.sh` (`unity_watched`) через 2 мин после строки результата снимает застрявший поток сам. Перед замером — `Get-Process Unity`: лишних быть не должно.
-- **Загрузка по дому (P27):** сценарий `houses` — четыре дома подряд через чит (больница, мастерская, жилой, офис): после каждого — сколько видов тематической мебели держится загруженными, слоты карт моделей и память; в логе `[Content] N kinds … let go`. Сцена — только загрузчик (`Boot`): экраны, сессия, игрок и сетевые префабы — из корня контента `Data/Content/Game.asset`.
+- No `tests.xml` / `Scripts have compiler errors` — read `error CS` in the output or `Logs/tests.log`.
+- **A broken shader does not stop the build**: the player is built, `cycle` exits with 0, but the house is drawn with a broken shader (walls without finish, furniture black). The error is only a line `Shader error in '…'` in `Logs/cycle.log` (not in `Logs/build_player.log` — that is from a release build); `cycle` **fails** on it and erases the build stamp (the next cycle builds everything anew: a "code only" build does not compile shaders and will not show the error), and `ShaderCompileTests` compiles every pass of its shaders under D3D with three sets of keys (no keys; lamps; the Forward+ set the game draws with — without it the preprocessor strips the lamp loop and its own lighting). `run` refuses to start the player after a failed cycle (`Builds/last_cycle.txt`; `STALE=1` — start anyway) and beside another `USG.exe` (`ALONGSIDE=1`). After changing a `.shader`/`.hlsl` — `FILTER=ShaderCompileTests Tools/dev.sh tests`. Compare the first frame of a scenario with the previous run: a different look "as now" means the build is broken, not that a result was found.
+- **The autopilot plays with the default settings** (`DevFlags.DefaultSettings`: `GameSettings` neither reads nor writes PlayerPrefs) — otherwise texture size, antialiasing and field of view would be taken from the developer's game, and the frames of one scenario would differ from day to day.
+- **Comparing variants (`look`)**: the first variant is shot once more at the end (`…_again`) — the difference between its two frames is the run's noise, anything smaller is not a finding; the room probes are reshot under each variant; a variant that changes the grade copies the profile together with the components (a copy of one profile shares components with the game — the changes stayed on all the following variants).
+- How long it takes: `run look` — about 35 s, `cycle` without tests — 2 min (code only) or ~6 min (assets/shaders changed: a full build), all the tests — ~7 min.
+- Unity MCP may not connect (the editor is open on another project) — use the batchmode commands above.
+- A scenario hangs — `run` has no timeout; run it as `timeout 300 Tools/dev.sh run …`.
+- A screenshot "in the wrong place" is not always a game bug: first check where the autopilot put the camera (`DevAutomation*.cs`).
+- Furniture/windows: after changing the layout run the tests — `FurnitureDoesNotClip` writes the pairs "what x into what" with coordinates.
+- Steam cannot be checked on one account: for network checks — local UDP (`run … 1`).
+- **Measurements like the player's** (`Tools/dev.sh run`): the autopilot plays with the default settings (texture size Half) and without Steam — the player's long frames may not repeat. `MYSETTINGS=1` — with your own saved settings (writes nothing), `STEAM=1` — with Steam, `FULLSCREEN=1` — full screen, `RESW/RESH` — resolution, `SHADOWBUDGET=20` — the lamp shadow budget, `SHAPESKIP=1` — the model map arrays one level lower. Scenarios: `bench` (standing and turning, light and probes on/off), `lamps` (frames of corridors and large rooms — what the shadow budget turns off), `texmem` (what lies in texture memory). A development build played by hand writes the lines `[Perf] spike` and `[Perf] minute` into `Player.log` itself (`-noperflog` — without them). Regular frames of 120–150 ms about every 5 s are video memory overflow, not rendering: look at `gfx memory peak` in the `[Perf] minute` line.
+- **Built-in content:** the player build first builds the content (`ContentBuild` → the variant's content folder, see the line on content above; the menu item Stealth → Build Content) and puts it into StreamingAssets (a full player build empties the player's old content first; a player build that had to build content is never scripts-only); the scenario `content` checks the chain in the player (find the catalog, load, release). If batch Unity does not exit after a successful build (the log ended, the process is alive) — it is a hang on exit: the build is ready, the process can be killed.
+- **Unity hangs on exit** (caught with cdb): after the work one thread spins in the allocator's exit hook (`_mi_auto_process_done` → `_mi_page_free_collect`) — forever, ¾ of a core. `taskkill` does not take it ("no instance": the process is already exiting); `Tools/kill_stuck_unity.ps1 <pid>` removes it (terminates its thread). A few of them — and the timings of the stands and the build lie. The protection: every batch method ends with `BatchExit.Quit(code)` (`TerminateProcess` before the hook; not `EditorApplication.Exit`), `Tools/dev.sh` (`unity_watched`) removes the stuck thread itself 2 min after the result line. Before measuring — `Get-Process Unity`: there must be no extras.
+- **Loading per house:** the scenario `houses` — four houses in a row through the cheat (hospital, workshop, apartment block, office): after each — how many kinds of themed furniture stay loaded, the model map slots and memory; the log has `[Content] N kinds … let go`. The scene is only a loader (`Boot`): the screens, session, player and network prefabs come from the content root `Data/Content/Game.asset`.

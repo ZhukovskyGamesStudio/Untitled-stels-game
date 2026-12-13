@@ -111,7 +111,7 @@ namespace Stealth.Tests
                 Assert.Less((l.AutoDoors[l.BoothDoor].position - d.Position).magnitude, 0.05f, name);
                 Assert.IsFalse(l.LockedDoors.Contains(l.BoothDoor), $"{name}: never locked");
             }
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             Assert.IsNotNull(art.VehicleDoor, "the vehicle door prefab");
             Assert.AreEqual(LevelMetrics.VehicleDoorWidth, art.VehicleDoor.GetComponent<AutoDoor>().Width, 1e-4f);
             Assert.IsNotNull(art.ShopDoor, "the shop's steel door");

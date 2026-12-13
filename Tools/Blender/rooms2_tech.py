@@ -125,102 +125,6 @@ def ream(x, y, zb, rz=0.0, w=0.297, d=0.21, h=0.05):
 
 # --------------------------------------------------------------------------- server room
 
-def model_network_cabinet():
-    """Half-height 19" network cabinet 0.6 x 0.6 x 1.2: a black carcass on levelling feet, a glazed door with a bar
-    handle, rails and a stack of patch panel, switches and servers inside, port lights blinking on the switches."""
-    feet = [s.rcyl(0.022, 0.03, (x, y, 0.015), seg=10, r=0.004, bevel_seg=1) for x in (-0.24, 0.24) for y in (-0.22, 0.24)]
-    carcass = s.rbox((0.6, 0.57, 1.17), (0, 0.015, 0.61), r=0.012, seg=2)  # z 0.025..1.195, y -0.27..0.30
-    carcass = s.boolean(carcass, s.rbox((0.5, 0.5, 1.03), (0, -0.04, 0.61), r=0), "DIFFERENCE")
-    s.bevel_edges(carcass, 0.004, 1, angle=50)
-    door = frame((0.58, 0.02, 1.13), (0, -0.278, 0.61), 0.045, r=0.005, seg=1)
-    roof = [s.rbox((0.012, 0.4, 0.008), (x, 0.03, 1.197), r=0) for x in (-0.15, -0.1, -0.05, 0.0, 0.05, 0.1, 0.15)]
-    s.part("Body", [carcass, door, *roof])
-
-    acc = list(feet)
-    acc.append(s.rbox((0.024, 0.026, 0.18), (0.265, -0.298, 0.66), r=0.008, seg=2))       # handle on the door frame
-    acc.append(s.rcyl(0.011, 0.012, (0.265, -0.292, 0.8), axis="Y", seg=10, r=0.003, bevel_seg=1))  # lock
-    acc += [s.rbox((0.035, 0.02, 1.04), (sx * 0.235, -0.2, 0.61), r=0.003, seg=1) for sx in (-1, 1)]
-    eye = []
-    devices = [(1.07, 0.044, "patch"), (1.01, 0.044, "switch"), (0.95, 0.044, "switch"), (0.86, 0.088, "server"),
-               (0.75, 0.088, "server"), (0.57, 0.13, "ups"), (0.3, 0.13, "server")]
-    for zc, h, kind in devices:
-        dev = s.rbox((0.51, 0.40, h - 0.004), (0, -0.02, zc), r=0.004, seg=1)
-        if kind == "server":
-            for x in (-0.12, -0.04, 0.04):
-                s.groove(dev, "X", x, 0.006, 0.003)
-        acc.append(dev)
-        if kind == "switch":
-            xs = [-0.2 + k * 0.026 for k in range(12)]
-            eye += leds(xs, -0.222, zc + 0.009) + leds(xs, -0.222, zc - 0.009)
-        elif kind == "patch":
-            eye += leds([-0.2 + k * 0.034 for k in range(10)], -0.222, zc, (0.014, 0.008, 0.012))
-        elif kind == "server":
-            eye += leds([0.17, 0.2], -0.222, zc + h * 0.25)
-        else:
-            eye.append(s.rbox((0.07, 0.008, 0.03), (0.15, -0.222, zc + 0.02), r=0))
-    s.part("Accent", acc)
-    s.part("Trim", [s.rbox((0.5, 0.006, 1.05), (0, -0.278, 0.61), r=0.002, seg=1)])  # the glass
-    s.part("Eye", eye)
-    return export("network_cabinet")
-
-
-def model_ups_unit():
-    """Tall UPS tower 0.5 x 0.8 x 1.0 on small casters: a dark case with a side seam, a black rounded fascia with a
-    louvred intake, a status display, three buttons and a thin brand stripe."""
-    body = s.rbox((0.48, 0.76, 0.95), (0, 0.02, 0.505), r=0.02, seg=2)  # z 0.03..0.98
-    s.groove(body, "Z", 0.5, 0.008, 0.004)
-    s.groove(body, "Y", 0.15, 0.008, 0.004)
-    body_parts = [body, *vent((0, -0.396, 0.33), 0.36, 0.42, 9)]
-    s.part("Body", body_parts)
-
-    fascia = s.rbox((0.5, 0.06, 0.97), (0, -0.365, 0.505), r=0.03, seg=3)
-    acc = [fascia]
-    for x in (-0.18, 0.18):
-        for y in (-0.28, 0.3):
-            acc += caster(x, y, r=0.022, w=0.018, top=0.035)
-    s.part("Accent", acc)
-
-    trim = [s.rbox((0.19, 0.01, 0.11), (0, -0.394, 0.82), r=0.005, seg=1),
-            s.rbox((0.3, 0.006, 0.012), (0, -0.396, 0.93), r=0.002, seg=1)]
-    trim += [s.rcyl(0.012, 0.012, (x, -0.398, 0.72), axis="Y", seg=10, r=0.003, bevel_seg=1) for x in (-0.05, 0, 0.05)]
-    s.part("Trim", trim)
-    s.part("Eye", [s.rbox((0.15, 0.012, 0.07), (0, -0.396, 0.82), r=0.004, seg=1)])
-    return export("ups_unit")
-
-
-def model_crash_cart():
-    """Server-room crash cart 0.6 x 0.5 x 1.1: three trays on square posts and casters, a drawer under the top tray,
-    a push bar at the back, a small monitor with a keyboard and a mouse on top."""
-    body = []
-    for zb, h in ((0.1, 0.05), (0.48, 0.045), (0.8, 0.05)):
-        t, _ = tray(0.6, 0.46, h, zb)
-        body.append(t)
-    top_floor = 0.81
-    body += [s.rbox((0.03, 0.03, 0.82), (sx * 0.28, sy * 0.21, 0.51), r=0.004, seg=1) for sx in (-1, 1) for sy in (-1, 1)]
-    body.append(s.rbox((0.54, 0.42, 0.1), (0, 0, 0.752), r=0.006, seg=1))
-    body.append(s.rbox((0.5, 0.02, 0.08), (0, -0.215, 0.752), r=0.005, seg=1))
-    s.part("Body", body)
-
-    acc = [s.rbox((0.16, 0.02, 0.018), (0, -0.232, 0.752), r=0.006, seg=1)]
-    acc.append(s.tube([(-0.28, 0.21, 0.86), (-0.28, 0.24, 0.92), (0.28, 0.24, 0.92), (0.28, 0.21, 0.86)], 0.012,
-                      res=1, smooth=False))
-    acc.append(s.rbox((0.2, 0.15, 0.014), (0, 0.1, top_floor + 0.005), r=0.004, seg=1))
-    acc.append(s.rbox((0.04, 0.03, 0.13), (0, 0.12, 0.88), r=0.006, seg=1))
-    acc.append(s.rbox((0.42, 0.04, 0.22), (0, 0.095, 0.99), r=0.01, seg=2))
-    kb = s.rbox((0.38, 0.13, 0.02), (0, -0.12, top_floor + 0.008), r=0.005, seg=1)
-    s.inset_faces(kb, s.facing((0, 0, 1), min_area=0.02), thickness=0.012, depth=-0.004)
-    acc.append(kb)
-    acc.append(s.rbox((0.04, 0.07, 0.022), (0.235, -0.11, top_floor + 0.009), r=0.009, seg=2))
-    s.part("Accent", acc)
-
-    trim = []
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            trim += caster(sx * 0.255, sy * 0.19, r=0.04, w=0.03, top=0.1)
-    s.part("Trim", trim)
-    s.part("Eye", [s.rbox((0.39, 0.008, 0.19), (0, 0.074, 0.99), r=0.003, seg=1)])
-    return export("crash_cart")
-
 
 def model_crac_unit():
     """Room air-conditioning cabinet 1.0 x 0.8 x 2.0: a light enclosure on a dark plinth, three door panels, each with
@@ -242,34 +146,6 @@ def model_crac_unit():
     s.part("Accent", acc)
     s.part("Eye", [s.rbox((0.15, 0.01, 0.07), (0.333, -0.389, 1.05), r=0.003, seg=1)])
     return export("crac_unit")
-
-
-def model_tape_library():
-    """Tape library 1.2 x 0.8 x 1.9: a black two-bay cabinet on a plinth; the left bay has a tall window onto six
-    shelves of cartridges, the right bay a status screen, a mail-slot station, a handle and a low vent."""
-    body = s.rbox((1.2, 0.78, 1.82), (0, 0.01, 0.985), r=0.014, seg=2)  # z 0.075..1.895, y -0.38..0.40
-    s.groove(body, "X", 0.0, 0.01, 0.005)
-    body = s.boolean(body, s.rbox((0.4, 0.2, 1.0), (-0.3, -0.38, 1.0), r=0.02, seg=2, vertical_only=True), "DIFFERENCE")
-    s.bevel_edges(body, 0.004, 1, angle=50)
-    s.part("Body", [body, s.rbox((1.16, 0.76, 0.08), (0, 0.01, 0.04), r=0.01, seg=1)])
-
-    acc = []
-    for row in range(6):
-        z = 0.55 + row * 0.16
-        acc.append(s.rbox((0.41, 0.075, 0.012), (-0.3, -0.3125, z), r=0.002, seg=1))
-        zt = z + 0.006
-        for i in range(14):
-            if (row * 7 + i * 3) % 11 == 0:
-                continue
-            acc.append(s.rbox((0.022, 0.07, 0.105), (-0.48 + i * 0.026 + 0.0, -0.312, zt + 0.0525 - 0.002), r=0))
-    acc.append(s.rbox((0.3, 0.012, 0.12), (0.3, -0.384, 1.2), r=0.004, seg=1))
-    acc.append(s.rbox((0.025, 0.03, 0.3), (0.1, -0.39, 1.0), r=0.008, seg=2))
-    acc.append(s.rbox((0.025, 0.03, 0.3), (-0.06, -0.39, 1.0), r=0.008, seg=2))
-    acc += vent((0.3, -0.383, 0.3), 0.4, 0.25, 5)
-    s.part("Accent", acc)
-    s.part("Trim", [s.rbox((0.42, 0.006, 1.02), (-0.3, -0.36, 1.0), r=0.002, seg=1)])
-    s.part("Eye", [s.rbox((0.18, 0.012, 0.11), (0.3, -0.384, 1.5), r=0.004, seg=1)])
-    return export("tape_library")
 
 
 # --------------------------------------------------------------------------- storage
@@ -460,43 +336,6 @@ def model_plotter():
     return export("plotter")
 
 
-def model_work_table():
-    """Copy-room work table 1.6 x 0.8, top at 0.9: square legs, an apron and a lower shelf; a comb-binding machine with
-    its lever on the left, stacks of reams in the middle and on the right, two paper cases on the shelf."""
-    body = [s.rbox((1.6, 0.8, 0.04), (0, 0, 0.88), r=0.01, seg=2),
-            s.rbox((1.5, 0.7, 0.08), (0, 0, 0.825), r=0.006, seg=1),
-            s.rbox((1.52, 0.68, 0.025), (0, 0, 0.18), r=0.005, seg=1)]
-    body += [s.rbox((0.06, 0.06, 0.8), (sx * 0.74, sy * 0.34, 0.4), r=0.008, seg=2) for sx in (-1, 1) for sy in (-1, 1)]
-    s.part("Body", body)
-
-    top = 0.9
-    base = s.rbox((0.42, 0.3, 0.08), (-0.45, 0.02, top + 0.037), r=0.012, seg=2)
-    s.groove(base, "Z", top + 0.05, 0.008, 0.004)
-    hood = s.rbox((0.4, 0.13, 0.07), (-0.45, 0.1, top + 0.1), r=0.02, seg=2, taper=(1.0, 0.6))
-    hub = s.rcyl(0.032, 0.04, (-0.225, 0.06, top + 0.05), axis="X", seg=12, r=0.006, bevel_seg=1)
-    lever = s.tube([(-0.215, 0.06, top + 0.05), (-0.21, 0.0, top + 0.17), (-0.21, -0.09, top + 0.25)], 0.011,
-                   segments_per=6)
-    knob = s.ball(0.024, (-0.21, -0.095, top + 0.255), seg=12)
-    s.part("Accent", [base, hood, hub, lever, knob])
-
-    paper = []
-    z = top
-    for k, rz in enumerate((0.0, 0.06, -0.04)):
-        paper.append(ream(0.05, -0.05, z, rz))
-        z += 0.048
-    z = top
-    for k, rz in enumerate((0.02, -0.05, 0.03, 0.08, -0.02)):
-        paper.append(ream(0.42, 0.08, z, rz + 1.57))
-        z += 0.048
-    paper.append(ream(0.5, -0.24, top, 0.3, h=0.012))   # a loose pile of sheets
-    for x in (-0.35, 0.25):
-        c = s.rbox((0.45, 0.3, 0.27), (x, 0.05, 0.1925 - 0.003 + 0.135), r=0.006, seg=1)
-        s.groove(c, "Z", 0.1925 + 0.22, 0.008, 0.003)
-        paper.append(c)
-    s.part("Trim", paper)
-    return export("work_table")
-
-
 def model_supply_shelf():
     """Open supply shelf 1.0 x 0.4 x 1.8: sides, a back, a kick board and four shelves; paper cases at the bottom,
     stacks of reams, a row of toner boxes, a mix of reams and toner on the top shelf."""
@@ -655,67 +494,6 @@ def model_radio_rack():
     return export("radio_rack")
 
 
-def model_operator_chair():
-    """Big ergonomic operator chair 0.7 x 0.7 x 1.15: five-star base on casters, gas column, a deep cushioned seat,
-    a tall lumbar backrest on a spine with a headrest, padded armrests."""
-    seat = s.loft([(0.46, 0.25, 0.24, 3.5, 0, -0.02), (0.5, 0.265, 0.255, 3.5, 0, -0.02),
-                   (0.545, 0.26, 0.25, 3.5, 0, -0.02), (0.565, 0.235, 0.225, 3.5, 0, -0.01)], seg=20, round_caps=0.012)
-    back = s.loft([(0.6, 0.2, 0.05, 3, 0, 0.245), (0.68, 0.225, 0.065, 3, 0, 0.255), (0.82, 0.235, 0.06, 3, 0, 0.27),
-                   (0.96, 0.22, 0.055, 3, 0, 0.29), (1.03, 0.19, 0.05, 3, 0, 0.3)], seg=20, round_caps=0.02)
-    head = s.rbox((0.3, 0.08, 0.12), (0, 0.31, 1.09), r=0.035, seg=2)
-    arm_pads = [s.rbox((0.08, 0.27, 0.035), (sx * 0.3, -0.01, 0.645), r=0.015, seg=2) for sx in (-1, 1)]
-    s.part("Body", [seat, back, head, *arm_pads])
-
-    acc = [s.rcyl(0.055, 0.06, (0, 0, 0.09), seg=12, r=0.01, bevel_seg=1)]
-    for k in range(5):
-        a = -math.pi / 2 + k * 2 * math.pi / 5
-        arm = s.rbox((0.3, 0.05, 0.04), (0.16, 0, 0.085), r=0.012, seg=1, taper=(1.0, 0.8))
-        acc.append(s.place(arm, (0, 0, 0), (0, 0, a)))
-        cx, cy = 0.3 * math.cos(a), 0.3 * math.sin(a)
-        acc.append(s.rcyl(0.032, 0.045, (cx, cy, 0.0305), axis="X", seg=10, r=0.008, bevel_seg=1, rot=(0, 0, a)))
-        acc.append(s.rcyl(0.012, 0.05, (cx, cy, 0.075), seg=6, r=0.002, bevel_seg=1))
-    acc.append(s.rcyl(0.036, 0.2, (0, 0, 0.2), seg=14, r=0.004, bevel_seg=1, radius2=0.03))
-    acc.append(s.rbox((0.26, 0.26, 0.05), (0, 0.0, 0.44), r=0.01, seg=1))
-    acc.append(s.tube([(0, 0.08, 0.44), (0, 0.24, 0.45), (0, 0.305, 0.56), (0, 0.31, 0.74)], 0.024, res=1,
-                      segments_per=6))
-    acc.append(s.rbox((0.05, 0.03, 0.14), (0, 0.32, 1.02), r=0.01, seg=1))
-    for sx in (-1, 1):
-        acc.append(s.rbox((0.04, 0.06, 0.22), (sx * 0.3, -0.01, 0.53), r=0.012, seg=1))
-        acc.append(s.rbox((0.21, 0.06, 0.03), (sx * 0.205, -0.01, 0.43), r=0.008, seg=1))
-    s.part("Accent", acc)
-    s.part("Trim", [s.rcyl(0.025, 0.2, (0, 0, 0.36), seg=12, r=0.003, bevel_seg=1)])
-    return export("operator_chair")
-
-
-def model_supervisor_desk():
-    """Raised supervisor desk 1.8 x 0.8, top at 1.1: two telescoping columns on long feet, a crossbeam, a modesty
-    panel, two toed-in monitors on stands, a keyboard and a mouse."""
-    body = [s.rbox((1.8, 0.8, 0.035), (0, 0, 1.0825), r=0.01, seg=2),
-            s.rbox((1.4, 0.02, 0.35), (0, 0.3, 0.895), r=0.005, seg=1)]
-    s.part("Body", body)
-
-    acc = []
-    for sx in (-1, 1):
-        x = sx * 0.75
-        acc.append(s.rbox((0.08, 0.72, 0.045), (x, 0, 0.0225), r=0.015, seg=2))
-        acc.append(s.rbox((0.09, 0.07, 0.55), (x, 0.05, 0.315), r=0.01, seg=2))
-        acc.append(s.rbox((0.075, 0.055, 0.5), (x, 0.05, 0.83), r=0.008, seg=2))
-    acc.append(s.rbox((1.44, 0.06, 0.06), (0, 0.05, 1.035), r=0.008, seg=1))
-    eye = []
-    for sx in (-1, 1):
-        x = sx * 0.3
-        acc.append(s.rbox((0.22, 0.16, 0.012), (x, 0.22, 1.105), r=0.005, seg=1))
-        acc.append(s.rbox((0.04, 0.025, 0.2), (x, 0.245, 1.2), r=0.008, seg=1))
-        housing = s.rbox((0.55, 0.035, 0.33), (0, 0, 0), r=0.01, seg=2)
-        acc.append(s.place(housing, (x, 0.22, 1.37), (0, 0, -sx * math.radians(8))))
-        screen = s.rbox((0.52, 0.008, 0.3), (0, -0.018, 0.005), r=0.003, seg=1)
-        eye.append(s.place(screen, (x, 0.22, 1.37), (0, 0, -sx * math.radians(8))))
-    s.part("Accent", acc)
-    s.part("Eye", eye)
-    keyboard.add("Keys", (-0.03, -0.18, 1.0995))
-    return export("supervisor_desk")
-
-
 def model_alarm_panel():
     """Wall alarm panel 0.8 x 0.7 at 1.2..1.9: a cabinet with a recessed door, two rows of lamps with label strips,
     a status display, a row of toggle switches, a key switch and a red mushroom button."""
@@ -799,20 +577,6 @@ def model_planter_large():
     return export("planter_large")
 
 
-def model_hall_bench():
-    """Long hall bench 1.8 x 0.5 x 0.45: five wooden slats on two square steel frames joined by a stretcher."""
-    s.part("Body", [s.rbox((1.8, 0.085, 0.03), (0, y, 0.435), r=0.008, seg=2) for y in (-0.2, -0.1, 0.0, 0.1, 0.2)])
-    acc = []
-    for sx in (-1, 1):
-        x = sx * 0.7
-        acc += [s.rbox((0.04, 0.04, 0.415), (x, sy * 0.2, 0.2125), r=0.006, seg=1) for sy in (-1, 1)]
-        acc.append(s.rbox((0.044, 0.46, 0.04), (x, 0, 0.02), r=0.006, seg=1))
-        acc.append(s.rbox((0.045, 0.47, 0.04), (x, 0, 0.405), r=0.006, seg=1))
-    acc.append(s.rbox((1.44, 0.05, 0.04), (0, 0, 0.397), r=0.006, seg=1))
-    s.part("Accent", acc)
-    return export("hall_bench")
-
-
 def model_sculpture():
     """Abstract sculpture 0.6 x 0.6 x 1.7: a white plinth on a base plate with a brass plaque, a bronze ribbon that
     twists three quarters of a turn and leans, a polished ball balanced on its top."""
@@ -856,29 +620,20 @@ def model_directory_board():
 
 
 MODELS = {
-    # "network_cabinet": now Tools/Blender/server_room.py (a designed model, skill designed-model)
-    # "ups_unit": now Tools/Blender/server_room.py (a designed model, skill designed-model)
-    # "crash_cart": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
     "crac_unit": model_crac_unit,
-    # "tape_library": now Tools/Blender/server_room.py (a designed model, skill designed-model)
-    # "metal_shelving": now Tools/Blender/office_shelves.py (a designed model, skill designed-model)
     "drum_pair": model_drum_pair,
     "hand_truck": model_hand_truck,
     "crate_stack": model_crate_stack,
     "rolling_cage": model_rolling_cage,
     "plotter": model_plotter,
-    # "work_table": now Tools/Blender/control_desks.py (a designed model, skill designed-model)
     "supply_shelf": model_supply_shelf,
     "mail_cart": model_mail_cart,
     "paper_bin": model_paper_bin,
     "map_board": model_map_board,
     "radio_rack": model_radio_rack,
-    # "operator_chair": now Tools/Blender/office_seating2.py (a designed model, skill designed-model)
-    # "supervisor_desk": now Tools/Blender/control_desks.py (a designed model, skill designed-model)
     "alarm_panel": model_alarm_panel,
     "display_case": model_display_case,
     "planter_large": model_planter_large,
-    # "hall_bench": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
     "sculpture": model_sculpture,
     "directory_board": model_directory_board,
 }

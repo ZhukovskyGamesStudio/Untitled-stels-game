@@ -21,8 +21,9 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 using Object = UnityEngine.Object;
+using Stealth.Game;
 
-namespace Stealth.Game
+namespace Stealth.Dev
 {
     /// <summary>
     /// Autopilot scenarios (see <see cref="DevAutomation"/>): ContentScenario.

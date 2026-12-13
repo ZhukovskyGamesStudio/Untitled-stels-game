@@ -133,48 +133,6 @@ def book_row(rng, x0, x1, z, y0, max_h, out_a, out_t, trim_p=0.22):
 CASE_SHELVES = (0.15, 0.56, 0.97, 1.38, 1.79)  # shelf tops; the books stand on them
 
 
-def model_tall_bookcase():
-    """Library bookcase 1.0 x 0.35 x 2.2: a wall-flush carcass on a molded plinth with a stepped cornice, five
-    shelves packed with books of varying heights, a few leaning, a few lying in stacks. Books: Accent (Folders) with
-    some contrasting ones (Trim)."""
-    back = 0.175
-    sides = [s.rbox((0.026, 0.33, 2.0), (x * 0.467, 0.01, 1.09), r=0.006, seg=2) for x in (-1, 1)]
-    back_panel = s.rbox((0.93, 0.012, 1.96), (0, 0.164, 1.1), r=0.003, seg=1)
-    shelves = [s.rbox((0.926, 0.31, 0.026), (0, 0.005, t - 0.013), r=0.005, seg=1) for t in CASE_SHELVES]
-    top_board = s.rbox((0.926, 0.31, 0.03), (0, 0.005, 2.07), r=0.005, seg=1)
-    plinth = molding([(0.0, 0.5, -0.175), (0.075, 0.5, -0.175), (0.09, 0.49, -0.165), (0.128, 0.484, -0.16)], back)
-    cornice = molding([(2.07, 0.481, -0.153), (2.1, 0.484, -0.158), (2.112, 0.491, -0.166), (2.15, 0.491, -0.166),
-                       (2.162, 0.5, -0.175), (2.2, 0.5, -0.175)], back)
-    s.groove(cornice, "Z", 2.18, 0.008, 0.003)
-    s.part("Body", [*sides, back_panel, *shelves, top_board, plinth, cornice])
-
-    rng = random.Random(4101)
-    acc, trim = [], []
-    x0, x1, y0 = -0.452, 0.452, -0.142
-    for k, z in enumerate(CASE_SHELVES):
-        clear = (CASE_SHELVES[k + 1] - 0.026 if k + 1 < len(CASE_SHELVES) else 2.055) - z
-        max_h = min(0.33, clear - 0.03)
-        if k == 0:    # tall folios, the last one leaning
-            right, h = book_row(rng, x0, x1 - 0.13, z, y0, max_h, acc, trim)
-            acc.append(lean_book(0.034, 0.22, h * 0.92, math.radians(16), z, y0, right, 1))
-        elif k == 1:  # a stack at the left, then a row
-            book_stack(rng, x0 + 0.135, z, y0, 5, acc, trim)
-            book_row(rng, x0 + 0.29, x1, z, y0, max_h, acc, trim)
-        elif k == 2:  # a row with a gap in the middle: one book fallen against the left half
-            right, h = book_row(rng, x0, -0.05, z, y0, max_h, acc, trim)
-            trim.append(lean_book(0.03, 0.2, h * 0.9, math.radians(22), z, y0, right, 1))
-            book_row(rng, 0.1, x1, z, y0, max_h, acc, trim)
-        elif k == 3:  # row, a stack at the right end
-            book_row(rng, x0, x1 - 0.29, z, y0, max_h, acc, trim)
-            book_stack(rng, x1 - 0.135, z, y0, 4, acc, trim)
-        else:         # top: the row leans from the right end into a gap at the left
-            book_row(rng, x0 + 0.1, x1, z, y0, max_h, acc, trim)
-            acc.append(lean_book(0.03, 0.2, max_h * 0.75, math.radians(14), z, y0, x0 + 0.1, -1))
-    s.part("Accent", acc)
-    s.part("Trim", trim)
-    return export("tall_bookcase")
-
-
 def turned_leg(x, y, z_top):
     """Table leg: a square block under the apron and a turned shaft (bead, vase, ring, tapered foot)."""
     block = s.rbox((0.08, 0.08, 0.2), (x, y, z_top - 0.1), r=0.008, seg=2)
@@ -215,138 +173,7 @@ def open_book(loc, yaw, w=0.34, d=0.24):
 OPEN_BOOKS = (((-0.55, -0.24, 0.758), math.radians(4)), ((0.45, 0.25, 0.758), math.radians(176)))
 
 
-def model_reading_table():
-    """Library reading table 2.0 x 0.9, top at 0.76 with a molded edge, on four turned legs with an H-stretcher;
-    two green banker's lamps on the centre line (shades glow), two open books and a closed stack."""
-    top = s.rbox((2.0, 0.9, 0.045), (0, 0, 0.7375), r=0.012, seg=2)
-    s.groove(top, "Z", 0.732, 0.008, 0.003)
-    apron = s.rbox((1.76, 0.68, 0.1), (0, 0, 0.67), r=0.008, seg=1)
-    legs = []
-    for x in (-1, 1):
-        for y in (-1, 1):
-            legs += turned_leg(x * 0.86, y * 0.33, 0.72)
-    stretchers = [s.rcyl(0.018, 0.68, (x * 0.86, 0, 0.12), axis="Y", seg=8, r=0.003, bevel_seg=1) for x in (-1, 1)]
-    stretchers.append(s.rcyl(0.02, 1.72, (0, 0, 0.12), axis="X", seg=8, r=0.003, bevel_seg=1))
-    s.part("Body", [top, apron, *legs, *stretchers])
-
-    brass, glass = [], []
-    for x in (-0.5, 0.5):
-        b, gl = bankers_lamp(x, 0.0, 0.76)
-        brass += b
-        glass += gl
-    s.part("Accent", brass)
-    s.part("Eye", glass)
-
-    books = [b for loc, yaw in OPEN_BOOKS for b in open_book(loc, yaw)]
-    rng = random.Random(4102)
-    stack = []
-    book_stack(rng, 0.0, 0.76, -0.2, 3, stack, stack)
-    opened = [Matrix.Translation(loc) @ Matrix.Rotation(yaw, 4, "Z") for loc, yaw in OPEN_BOOKS]
-
-    def print_on(n, c, co):                      # the open books' pages, the stack's cloth fronts, paper edges
-        if c.z > 0.758 and abs(c.x) > 0.2:
-            back = opened[0 if c.x < 0 else 1].inverted()
-            p = back @ co
-            if p.z > 0.0085 and n.z > 0.8:
-                return printed.cell_uv(printed.PAGE_L if p.x < 0 else printed.PAGE_R, abs(p.x) / 0.17 if p.x > 0 else 1 - abs(p.x) / 0.17, p.y / 0.224 + 0.5)
-            return printed.cell_uv(printed.PAPER if p.z > 0.0085 else printed.CLOTH, p.x * 2 + 0.5, p.y * 2 + 0.5)
-        if n.z > 0.8:
-            return printed.cell_uv(printed.BOOK, 0.5 - (co.y + 0.09) / 0.2, 0.5 + co.x / 0.24)
-        return printed.cell_uv(printed.CLOTH if n.y < -0.6 else printed.PAPER, co.x + 0.5, co.y + 0.5)
-    printed.paint(s.part("Trim", books + stack), print_on)
-    return export("reading_table")
-
-
-def model_globe():
-    """Floor globe: a 0.5 m ball on a tilted axis in a brass meridian ring, the ring sitting in a wooden horizon ring
-    carried by four curved legs with a cross stretcher and a centre post. Height 1.0."""
-    zc, tilt = 0.72, math.radians(23.5)
-    horizon = ring(0.3, 0.262, 0.04, (0, 0, zc), seg=32, r=0.006)
-    legs, feet = [], []
-    for k in range(4):
-        a = math.radians(45 + 90 * k)
-        c, sn = math.cos(a), math.sin(a)
-        pts = [(r * c, r * sn, z) for r, z in ((0.24, 0.03), (0.205, 0.25), (0.235, 0.5), (0.283, zc - 0.005))]
-        legs.append(s.tube(pts, 0.027, res=1, radii=[0.7, 1.0, 0.75, 0.95], segments_per=3))
-        feet.append(s.rcyl(0.032, 0.035, (0.24 * c, 0.24 * sn, 0.0175), seg=8, r=0.006, bevel_seg=1))
-    stretch = [s.rcyl(0.018, 0.44, (0, 0, 0.16), axis="X", seg=8, r=0.003, bevel_seg=1, rot=(0, 0, math.radians(a)))
-               for a in (45, -45)]
-    hub = s.lathe([(0.04, 0.13), (0.045, 0.15), (0.04, 0.18), (0.022, 0.2)], seg=12)
-    post = s.lathe([(0.022, 0.19), (0.016, 0.3), (0.02, 0.38), (0.03, 0.42), (0.034, 0.46)], seg=10)
-    s.part("Body", [horizon, *legs, *feet, *stretch, hub, post])
-
-    meridian = ring(0.28, 0.262, 0.016, (0, 0, zc), axis="Y", seg=32, r=0.003)
-    d = (math.sin(tilt), 0, math.cos(tilt))
-    pins = [s.rcyl(0.007, 0.05, (sg * 0.262 * d[0], 0, zc + sg * 0.262 * d[2]), seg=8, r=0.002, rot=(0, tilt, 0))
-            for sg in (-1, 1)]
-    knob = s.ball(0.014, (0.29 * d[0], 0, zc + 0.29 * d[2]), seg=8)
-    s.part("Accent", [meridian, *pins, knob])
-
-    ball = s.ball(0.25, (0, 0, 0), seg=24)
-    s.place(ball, (0, 0, zc), (0, tilt, 0))
-    globe = s.part("Trim", [ball])
-    north = Vector((math.sin(tilt), 0, math.cos(tilt)))
-    east0 = Vector((math.cos(tilt), 0, -math.sin(tilt)))
-    side = north.cross(east0)
-
-    def lonlat(p):
-        d = (p - Vector((0, 0, zc))).normalized()
-        return math.atan2(d.dot(side), d.dot(east0)) / (2 * math.pi) + 0.5, math.asin(max(-1.0, min(1.0, d.dot(north)))) / math.pi + 0.5
-
-    def rule(n, c, co):                                                  # the map (Art/Textures/Covers/globe.png), whole round it
-        u, v = lonlat(co)
-        uc, _ = lonlat(c)
-        if u - uc > 0.5:
-            u -= 1.0
-        elif uc - u > 0.5:
-            u += 1.0
-        return u, v
-    printed.paint(globe, rule)
-    return export("globe")
-
-
 # --------------------------------------------------------------------------- copy room
-
-def model_copier():
-    """Office multifunction copier 0.96 x 0.66 x 1.15: printer cabinet with four paper drawers on a dark plinth,
-    an open output bay with a tray, the scanner bed with the dark document feeder lid on top, a tilted touch panel
-    at the front and a finisher tower on the right with two output trays sticking out of its side."""
-    body = s.rbox((0.68, 0.6, 0.72), (-0.14, 0.03, 0.44), r=0.018, seg=2)
-    drawers = [s.rbox((0.64, 0.02, 0.152), (-0.14, -0.271, z), r=0.006, seg=1) for z in (0.175, 0.335, 0.495, 0.655)]
-    column = s.rbox((0.68, 0.18, 0.14), (-0.14, 0.24, 0.85), r=0.01, seg=1)
-    left_post = s.rbox((0.06, 0.6, 0.13), (-0.45, 0.03, 0.85), r=0.01, seg=1)
-    scanner = s.rbox((0.68, 0.6, 0.1), (-0.14, 0.03, 0.95), r=0.014, seg=2)
-    s.groove(scanner, "Z", 0.93, 0.008, 0.003)
-    finisher = s.rbox((0.24, 0.54, 0.9), (0.305, 0.04, 0.48), r=0.02, seg=2)
-    s.groove(finisher, "Z", 0.45, 0.008, 0.003)
-    paper = s.rbox((0.3, 0.22, 0.012), (-0.2, -0.04, 0.802), r=0.002, seg=1, rot=(0, math.radians(-6), 0))
-    out_paper = s.rbox((0.07, 0.22, 0.008), (0.43, 0.05, 0.783), r=0.002, seg=1, rot=(0, math.radians(-14), 0))
-    vent = s.grille((-0.48, 0.1, 0.45), 0.24, 0.14, n=4, proud=0.01, axis="-X")
-    s.part("Body", [body, *drawers, column, left_post, scanner, finisher, paper, out_paper, *vent])
-
-    plinth = s.rbox((0.92, 0.56, 0.1), (-0.02, 0.04, 0.05), r=0.012, seg=1)
-    handles = [s.rbox((0.22, 0.016, 0.022), (-0.14, -0.283, z + 0.05), r=0.006, seg=1)
-               for z in (0.175, 0.335, 0.495, 0.655)]
-    bay_tray = s.rbox((0.4, 0.3, 0.012), (-0.17, -0.02, 0.795), r=0.003, seg=1, rot=(0, math.radians(-6), 0))
-    lid = s.rbox((0.66, 0.56, 0.05), (-0.14, 0.04, 1.02), r=0.012, seg=2)
-    feeder = s.rbox((0.22, 0.52, 0.12), (-0.36, 0.045, 1.07), r=0.04, seg=3)
-    feed_tray = s.rbox((0.34, 0.3, 0.02), (-0.08, 0.04, 1.055), r=0.005, seg=1, rot=(0, math.radians(-3), 0))
-    trays = []
-    for z in (0.58, 0.77):
-        trays.append(s.rbox((0.11, 0.36, 0.014), (0.42, 0.04, z), r=0.004, seg=1, rot=(0, math.radians(-14), 0)))
-        trays.append(s.rbox((0.012, 0.3, 0.04), (0.468, 0.04, z + 0.025), r=0.004, seg=1))
-    panel_rot = (math.radians(28), 0, 0)
-    panel = s.rbox((0.3, 0.11, 0.035), (0.02, -0.28, 0.985), r=0.01, seg=2, rot=panel_rot)
-    neck = s.rbox((0.12, 0.06, 0.05), (0.02, -0.245, 0.965), r=0.008, seg=1)
-    s.part("Accent", [plinth, *handles, bay_tray, lid, feeder, feed_tray, *trays, panel, neck])
-
-    n = (0, -math.sin(panel_rot[0]), math.cos(panel_rot[0]))
-    c = (0.02 + n[0] * 0.0175, -0.28 + n[1] * 0.0175, 0.985 + n[2] * 0.0175)
-    screen = s.rbox((0.2, 0.08, 0.008), c, r=0.002, seg=1, rot=panel_rot)
-    s.part("Eye", [screen])
-    import shapebake
-    shapebake.detail("copier", [], waves=0.0)                   # (its baked maps: rounded edges, occlusion)
-    return export("copier")
 
 
 def paper_box(cx, cy, z, yaw, size=(0.385, 0.285, 0.21), lid=True):
@@ -527,30 +354,6 @@ def model_mail_shelf():
 
 # --------------------------------------------------------------------------- control room
 
-def model_monitor_wall():
-    """Video wall 2.4 wide: 3 x 2 large screens with thin bezels from 1.0 to 2.4 m, hung on two rails across two
-    posts that stand on long feet; screens face +z (Blender -y)."""
-    body, screens = [], []
-    for zc in (1.35, 2.05):
-        for xc in (-0.8, 0.0, 0.8):
-            bezel = s.rbox((0.795, 0.06, 0.695), (xc, 0.0, zc), r=0.008, seg=2)
-            s.inset_faces(bezel, s.facing((0, -1, 0), min_area=0.2, tol=0.95), thickness=0.012, depth=-0.006)
-            body.append(bezel)
-            screens.append(s.rbox((0.74, 0.008, 0.64), (xc, -0.023, zc), r=0.002, seg=1))
-    rails = [s.rbox((2.0, 0.04, 0.08), (0, 0.048, z), r=0.008, seg=1) for z in (1.35, 2.05)]
-    posts = [s.rbox((0.08, 0.06, 2.3), (x, 0.09, 1.18), r=0.012, seg=2) for x in (-0.8, 0.8)]
-    feet = [s.rbox((0.1, 0.3, 0.05), (x, 0.0, 0.03), r=0.012, seg=2) for x in (-0.8, 0.8)]
-    pads = [s.rcyl(0.022, 0.016, (x, y, 0.008), seg=10, r=0.003) for x in (-0.8, 0.8) for y in (-0.12, 0.12)]
-    for f in feet:
-        s.place(f, (0, 0, 0.007))
-    cross = s.rbox((1.56, 0.05, 0.06), (0, 0.09, 0.3), r=0.008, seg=1)
-    tray = s.rbox((1.62, 0.06, 0.05), (0, 0.06, 0.92), r=0.006, seg=1)
-    cables = [s.tube([(x, 0.035, 1.05), (x + 0.02, 0.06, 0.98), (x + 0.03, 0.06, 0.94)], 0.008, res=1,
-                     segments_per=4) for x in (-0.6, 0.15)]
-    s.part("Body", [*body, *rails, *posts, *feet, *pads, cross, tray, *cables])
-    s.part("Eye", screens)
-    return export("monitor_wall")
-
 
 SLOPE = ((0.03, 0.78), (0.37, 0.94))  # front-low and back-high (y, z) of the control strip
 
@@ -581,76 +384,10 @@ def monitor(cx, cy, yaw):
     return dark, s.place(screen, (cx, cy, zc), (0, 0, yaw))
 
 
-def model_console_desk():
-    """Control-room operator console 2.4 x 0.9: a work top at 0.76 for the operator at the front, behind it a
-    slanted control strip with button rows and lights, three monitors on arms (the outer ones turned in), two
-    keyboards and a telephone; drawer pedestals at both ends and a modesty panel."""
-    (y0, z0), (y1, z1) = SLOPE
-    work = s.rbox((2.4, 0.5, 0.04), (0, -0.2, 0.74), r=0.016, seg=2)
-    turret = prism([(0.02, 0.72), (0.45, 0.72), (0.45, 0.94), (y1, z1), (y0, z0)], -1.19, 1.19, r=0.012, seg=2)
-    modesty = s.rbox((2.2, 0.03, 0.72), (0, 0.42, 0.37), r=0.006, seg=1)
-    peds = []
-    for x in (-1, 1):
-        p = s.rbox((0.34, 0.8, 0.71), (x * 1.0, 0.03, 0.37), r=0.012, seg=2)
-        for z in (0.27, 0.5):
-            s.groove(p, "Z", z, 0.008, 0.003)
-        peds.append(p)
-        peds.append(s.rbox((0.3, 0.76, 0.03), (x * 1.0, 0.03, 0.015), r=0.006, seg=1))
-    s.part("Body", [work, turret, modesty, *peds])
-
-    dark, screens = [], []
-    for cx, cy, yaw in ((-0.6, 0.32, math.radians(18)), (0.0, 0.33, 0.0), (0.6, 0.32, math.radians(-18))):
-        d, sc = monitor(cx, cy, yaw)
-        dark += d
-        screens.append(sc)
-    for k, x in enumerate((-0.35, 0.35)):
-        keyboard.add(f"Keys{k}", (x, -0.2, 0.757), mouse=0.3)
-    sub_panels = []
-    for x in (-0.7, 0.0, 0.7):
-        loc, rot = on_slope(0.45, x, (0.5, 0.26, 0.012))
-        sub_panels.append(s.rbox((0.5, 0.26, 0.012), loc, r=0.004, seg=1, rot=rot))
-    phone = s.rbox((0.2, 0.2, 0.07), (0.98, -0.16, 0.79), r=0.018, seg=1, taper=(0.9, 0.7))
-    handset = [s.rbox((0.16, 0.045, 0.03), (0.98, -0.12, 0.835), r=0.01, seg=1)]
-    handset += [s.rbox((0.055, 0.06, 0.045), (0.98 + d * 0.075, -0.12, 0.84), r=0.014, seg=1) for d in (-1, 1)]
-    cord = s.tube([(1.055, -0.11, 0.83), (1.1, -0.1, 0.79), (1.07, -0.06, 0.765), (1.05, -0.04, 0.79)], 0.005,
-                  res=1, segments_per=4)
-    s.part("Accent", [*dark, *sub_panels, phone, *handset, cord])
-
-    lights = []
-    for x0 in (-0.7, 0.0, 0.7):
-        for row, t in enumerate((0.3, 0.45, 0.6)):
-            for k in range(4):
-                size = (0.05, 0.03, 0.012) if row else (0.034, 0.02, 0.012)
-                loc, rot = on_slope(t, x0 - 0.165 + k * 0.11, size, lift=0.009)
-                lights.append(s.rbox(size, loc, r=0.0, rot=rot))
-    loc, rot = on_slope(0.06, 0.0, (1.9, 0.02, 0.008))
-    lights.append(s.rbox((1.9, 0.02, 0.008), loc, r=0.002, seg=1, rot=rot))
-    lights.append(s.rbox((0.07, 0.04, 0.006), (0.98, -0.185, 0.826), r=0.002, seg=1))
-    s.part("Eye", screens + lights)
-    # the work top at the office desks' height (0.918, generate_models.DESK_TOP_NEW): under it stretches, on it lifts
-    top, new = 0.76, 0.918
-    import bpy
-    bpy.context.view_layer.update()
-    for obj in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
-        mw = obj.matrix_world
-        inv = mw.inverted()
-        for v in obj.data.vertices:
-            w = mw @ v.co
-            w.z = w.z * new / top if w.z <= top + 1e-4 else w.z + (new - top)
-            v.co = inv @ w
-    return export("console_desk")
-
-
 MODELS = {
-    # "tall_bookcase": now Tools/Blender/office_shelves.py (a designed model, skill designed-model)
-    # "reading_table": now Tools/Blender/library.py (a designed model, skill designed-model)
-    # "globe": now Tools/Blender/library.py (a designed model, skill designed-model)
-    # "copier": now Tools/Blender/office_boards.py (a designed model, skill designed-model)
     "paper_stack": model_paper_stack,
     "mail_shelf": model_mail_shelf,
     "shredder": model_shredder,
-    # "monitor_wall": now Tools/Blender/server_room.py (a designed model, skill designed-model)
-    # "console_desk": now Tools/Blender/control_desks.py (a designed model, skill designed-model)
 }
 
 

@@ -118,11 +118,9 @@ namespace Stealth.UI
         /// <summary>The keys: ←/→ the character, Space or Enter — into the camp.</summary>
         static void Keys()
         {
-            var k = UnityEngine.InputSystem.Keyboard.current;
-            if (k == null) return;
-            if (k.leftArrowKey.wasPressedThisFrame) ChangeLook(-1);
-            if (k.rightArrowKey.wasPressedThisFrame) ChangeLook(1);
-            if (k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame) Done();
+            if (Controls.KeyPressed(UnityEngine.InputSystem.Key.LeftArrow)) ChangeLook(-1);
+            if (Controls.KeyPressed(UnityEngine.InputSystem.Key.RightArrow)) ChangeLook(1);
+            if (Controls.KeyPressed(UnityEngine.InputSystem.Key.Space) || Controls.KeyPressed(UnityEngine.InputSystem.Key.Enter)) Done();
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

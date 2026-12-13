@@ -47,7 +47,7 @@ namespace Stealth.Tests
         /// <summary>Walks the capsule towards +Z from before the wall; how far it got.</summary>
         float Walk(bool crouched, float from, float x)
         {
-            var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab").GetComponent<CharacterController>();
+            var player = TestAssets.Player.GetComponent<CharacterController>();
             var go = new GameObject("Capsule");
             var cc = go.AddComponent<CharacterController>();
             cc.radius = player.radius;

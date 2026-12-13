@@ -45,6 +45,9 @@
 # Visual Studio cache directory
 .vs/
 
+# VS Code settings (nobody here uses it)
+.vscode/
+
 # Gradle cache directory
 .gradle/
 

@@ -1,6 +1,7 @@
 using UnityEngine;
+using Stealth.Enemies;
 
-namespace Stealth.Enemies
+namespace Stealth.Configs
 {
     /// <summary>Tuning of the lidar pole (SensorLidarConfig, next to the prefab).</summary>
     [CreateAssetMenu(menuName = "Stealth/Config/Devices/Lidar", fileName = "SensorLidarConfig")]

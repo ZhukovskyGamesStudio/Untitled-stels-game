@@ -19,7 +19,7 @@ namespace Stealth.Tests
     {
         static IEnumerable<(PropKind kind, GameObject prefab)> Props()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
             {
                 var prefab = art.Prop(kind);

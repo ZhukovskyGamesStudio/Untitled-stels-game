@@ -6,6 +6,7 @@ using System;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using Stealth.Configs;
 using static Stealth.EditorTools.AssetBuilder;
 using static Stealth.EditorTools.MaterialsBuilder;
 

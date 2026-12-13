@@ -25,7 +25,7 @@ namespace Stealth.Game
     /// The run's route through the sewers (pure, unit tested), like a Slay the Spire map: columns of houses, each next
     /// column 2–4 houses, every house leads to 1–3 houses of the next column, every house can be reached. The run starts
     /// in the sewer before the first column (depth −1), which offers 2–3 first houses. Everything follows from the run
-    /// seed, column by column on demand, so every peer has the same map without sending it.
+    /// seed, laid out <see cref="Planned"/> columns ahead when the run starts, so every peer has the same map without sending it.
     /// </summary>
     public sealed class RunMap
     {
@@ -35,6 +35,8 @@ namespace Stealth.Game
         readonly int m_RunSeed;
         readonly Dictionary<int, int> m_Lanes = new();
         readonly Dictionary<int, List<int>[]> m_Edges = new();
+        readonly Dictionary<(int, int), RouteNode> m_Nodes = new();
+        readonly Dictionary<int, int> m_Conspiracy = new();
 
         readonly LateHouse[] m_Late;
 
@@ -43,7 +45,17 @@ namespace Stealth.Game
         {
             m_RunSeed = runSeed;
             m_Late = late;
+            // the whole route ahead is laid at the run's start and kept: houses, ways and the theorists' houses
+            for (int d = 0; d < Planned; d++)
+            {
+                for (int l = 0; l < LanesAt(d); l++) Node(d, l);
+                EdgesFrom(d);
+                ConspiracyLane(d);
+            }
         }
+
+        /// <summary>Columns laid out when the run starts (later ones, if a run ever gets there, the same way on demand).</summary>
+        public const int Planned = 30;
 
         /// <summary>
         /// The run's seed when a house starts: the forced one (command line), else the run's own — only a run that has none
@@ -72,6 +84,14 @@ namespace Stealth.Game
 
         /// <summary>The house at a column and row. Row 0 keeps the classic seed of that depth (tests, -level).</summary>
         public RouteNode Node(int depth, int lane)
+        {
+            if (m_Nodes.TryGetValue((depth, lane), out var known)) return known;
+            var node = Draw(depth, lane);
+            m_Nodes[(depth, lane)] = node;
+            return node;
+        }
+
+        RouteNode Draw(int depth, int lane)
         {
             int seed = LevelRandom.LevelSeed(m_RunSeed, depth);
             if (lane > 0) seed = (LevelRandom.Mix(seed, RouteSalt, lane) & int.MaxValue) | 1;
@@ -106,7 +126,8 @@ namespace Stealth.Game
         public int ConspiracyLane(int depth)
         {
             if (depth < ConspiracyFrom) return -1;
-            return new System.Random(LevelRandom.Mix(m_RunSeed, Salt.Conspiracy, depth)).Next(LanesAt(depth));
+            if (m_Conspiracy.TryGetValue(depth, out int lane)) return lane;
+            return m_Conspiracy[depth] = new System.Random(LevelRandom.Mix(m_RunSeed, Salt.Conspiracy, depth)).Next(LanesAt(depth));
         }
 
         /// <summary>Is the house at this column and row the conspiracy theorist's (<see cref="ConspiracyLane"/>)?</summary>

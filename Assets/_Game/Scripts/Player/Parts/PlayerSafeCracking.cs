@@ -121,10 +121,9 @@ namespace Stealth.Player
                 if (leave) m_Player.UseActions.UseWaitRelease = true; // (that E does not start a vault panel again)
                 return;
             }
-            var mouse = Mouse.current;
-            if (mouse != null)
+            if (Controls.HasPointer)
             {
-                int ticks = m_Player.Cracking.Turn(mouse.delta.ReadValue().x);
+                int ticks = m_Player.Cracking.Turn(Controls.PointerDelta.x);
                 if (ticks > 0)
                     Audio.Sfx.At(Audio.Sfx.Bank?.SafeTick, host.position + Vector3.up, 0.15f + 0.85f * m_Player.Cracking.Closeness(), Audio.Sfx.Group.Items,
                         0.8f + 0.5f * m_Player.Cracking.Closeness());
@@ -141,7 +140,7 @@ namespace Stealth.Player
                 LookAtPoint(m_Player.CrackingConsole.KnobPoint);
                 m_Player.VaultPanels.PublishConsole(); // (the knob turns on the panel for everyone)
             }
-            bool tryNow = Time.frameCount != CrackStartFrame && mouse != null && mouse.leftButton.wasPressedThisFrame;
+            bool tryNow = Time.frameCount != CrackStartFrame && Controls.ClickPressed;
             if (tryNow) TryDial();
         }
 

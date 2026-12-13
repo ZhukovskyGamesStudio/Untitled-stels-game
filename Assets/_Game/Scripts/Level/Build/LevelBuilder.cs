@@ -107,6 +107,7 @@ namespace Stealth.Level
             }
             m_Fixtures.BuildCodeNotes(); // after the props: they lie on them
             m_Fixtures.BuildSealedRoom();
+            m_Fixtures.BuildTheoristFlat();
             m_Basement.BuildBasement(); // after the props: the lid over the shaft is one
         }
     }

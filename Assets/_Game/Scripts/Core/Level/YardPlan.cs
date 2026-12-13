@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Stealth.Game;
 
 namespace Stealth.Level
 {
@@ -296,7 +297,6 @@ namespace Stealth.Level
         }
 
         static float Range(System.Random rng, float a, float b) => a + (float)rng.NextDouble() * (b - a);
-        static float YawOf(Vector2 forward) => Mathf.Atan2(forward.x, forward.y) * Mathf.Rad2Deg;
         static Vector3 At3(Vector2 p, float y) => new(p.x, y, p.y);
         static Vector2 V(Vector2Int d) => new(d.x, d.y);
 
@@ -544,7 +544,7 @@ namespace Stealth.Level
                 // (its near end inside the bay: a van, longer, stood out over the plot's edge)
                 var at = P(u, Mathf.Max(bay0 + 0.1f + len / 2f, bay0 + BayDepth - 0.4f - len / 2f));
                 var forward = rng.NextDouble() < 0.7 ? inward : -inward; // most drove in nose first
-                c.Props.Add(new CityProp(kind, At3(at, ParkTop), YawOf(forward), Vector3.one, paint));
+                c.Props.Add(new CityProp(kind, At3(at, ParkTop), FlatMath.Yaw(forward), Vector3.one, paint));
                 Thing(y, c, Footprint(at, inward, len, 1.9f), ParkTop, kind == CityPropKind.Van ? 1.95f : 1.45f);
             }
         }
@@ -723,7 +723,7 @@ namespace Stealth.Level
                         int panels = Mathf.Max(1, Mathf.RoundToInt(length / 2f));
                         float panel = length / panels;
                         for (int k = 0; k < panels; k++)
-                            c.Props.Add(new CityProp(CityPropKind.Fence, At3(start + line + right * ((k + 0.5f) * panel), LawnTop), YawOf(o), new Vector3(panel / 2f, 1f, 1f)));
+                            c.Props.Add(new CityProp(CityPropKind.Fence, At3(start + line + right * ((k + 0.5f) * panel), LawnTop), FlatMath.Yaw(o), new Vector3(panel / 2f, 1f, 1f)));
                         var post = end + line;
                         c.Boxes.Add(new CityBox(new Vector3(post.x - 0.035f, LawnTop, post.y - 0.035f), new Vector3(post.x + 0.035f, LawnTop + 1f, post.y + 0.035f), CitySlot.Metal, CitySlot.Metal));
                         Thing(y, c, Footprint((start + end) / 2f + line, right, length, 0.15f), LawnTop, 1f);
@@ -734,7 +734,7 @@ namespace Stealth.Level
                         int pieces = Mathf.Max(1, Mathf.RoundToInt(length));
                         float piece = length / pieces;
                         for (int k = 0; k < pieces; k++)
-                            c.Props.Add(new CityProp(CityPropKind.Hedge, At3(start + line + right * ((k + 0.5f) * piece), LawnTop), YawOf(o), new Vector3(piece, 1f, 1f)));
+                            c.Props.Add(new CityProp(CityPropKind.Hedge, At3(start + line + right * ((k + 0.5f) * piece), LawnTop), FlatMath.Yaw(o), new Vector3(piece, 1f, 1f)));
                         Thing(y, c, Footprint((start + end) / 2f + line, right, length, 0.6f), LawnTop, 0.95f);
                     }
                 }
@@ -772,7 +772,7 @@ namespace Stealth.Level
                 if (!y.Free(foot)) return false;
                 var cell = y.CellOf(p);
                 if (y.WallAt(cell.x, cell.y) < 2) return false;
-                c.Props.Add(new CityProp(CityPropKind.Bench, At3(p, Top(y, p)), YawOf(facing), Vector3.one));
+                c.Props.Add(new CityProp(CityPropKind.Bench, At3(p, Top(y, p)), FlatMath.Yaw(facing), Vector3.one));
                 Thing(y, c, foot, CityPlan.WalkTop, 0.9f);
                 return true;
             }
@@ -848,7 +848,7 @@ namespace Stealth.Level
                     var at = d.At + d.Out * 0.9f + along * s * (d.Width / 2f + 0.5f + 0.25f + 1.25f);
                     var foot = Footprint(at, along, 2.5f, 0.8f);
                     if (!y.Free(foot)) continue;
-                    c.Props.Add(new CityProp(CityPropKind.BikeRack, At3(at, Top(y, at)), YawOf(d.Out), Vector3.one));
+                    c.Props.Add(new CityProp(CityPropKind.BikeRack, At3(at, Top(y, at)), FlatMath.Yaw(d.Out), Vector3.one));
                     Thing(y, c, foot, CityPlan.WalkTop, 0.8f);
                     break;
                 }

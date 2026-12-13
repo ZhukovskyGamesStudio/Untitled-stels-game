@@ -23,6 +23,7 @@ namespace Stealth.Player
         static GameChoosing Choosing => Run.Choosing;
         static GameFeatures Features => Run.Features;
         static bool InRun => Run.Active;
+        static IRunView View => Run.View;
         static GameStats Stats => Run.Stats;
 
         readonly PlayerController m_Player;
@@ -51,11 +52,54 @@ namespace Stealth.Player
             {
                 m_Player.Choosing = false;
                 GameManager.StandUpServer(m_Player); // up from the seat by the campfire
+                if (InRun && View != null && View.InCamp) CampItemsServer(); // (the picks kept from the last run: in the backpack at once)
             }
             if (!InRun) return;
             int c = MetaRules.UnpackPick(cls), i = MetaRules.UnpackPick(item);
             if (c != m_Player.LoadoutClass && CampSite.CampPickAllowed(m_Player, CampBuilding.Hr, c)) m_Player.LoadoutClass = c;
             if (i != m_Player.LoadoutItem && CampSite.CampPickAllowed(m_Player, CampBuilding.Storehouse, i)) m_Player.LoadoutItem = i;
+            if (!m_Player.Choosing && View != null && View.InCamp) CampItemsServer();
+        }
+
+        // what the camp has put into this player's backpack for their picks (None: nothing): taken back when a pick changes
+        const byte None = byte.MaxValue;
+        byte m_CampTool = None, m_CampItem = None;
+        bool m_CampGiven; // the camp has put the picks in (even none): the car gives nothing more
+
+        /// <summary>
+        /// Server, in the camp: the backpack holds what is picked at the stands right away — the class's tool in the hand, the
+        /// start item in the backpack; a new pick takes the old thing back and gives the new one. Nothing else is touched.
+        /// </summary>
+        public void CampItemsServer()
+        {
+            var inv = m_Player.Inventory;
+            if (inv == null) return;
+            m_CampGiven = true;
+            byte tool = m_Player.LoadoutClass >= 0 && m_Player.LoadoutClass < ItemCatalog.ClassTools.Length ? ItemCatalog.ClassTools[m_Player.LoadoutClass] : None;
+            byte item = m_Player.LoadoutItem >= 0 && m_Player.LoadoutItem < ItemCatalog.StartItems.Length ? ItemCatalog.StartItems[m_Player.LoadoutItem] : None;
+            if (tool != m_CampTool)
+            {
+                if (m_CampTool != None) inv.TakeServer(m_CampTool);
+                m_CampTool = tool;
+                if (tool != None && !inv.GiveToHandServer(tool, ItemCatalog.FreshColor(tool, 0))) inv.GiveServer(tool, ItemCatalog.FreshColor(tool, 0));
+            }
+            if (item != m_CampItem)
+            {
+                if (m_CampItem != None) inv.TakeServer(m_CampItem);
+                m_CampItem = item;
+                if (item != None) inv.GiveServer(item, ItemCatalog.FreshColor(item, 0));
+            }
+        }
+
+        /// <summary>
+        /// Server, the car leaves the camp: the picks go along as they are in the backpack (one given in the camp is not given
+        /// twice; a player the camp gave nothing yet — the skipped start screen — gets them now). From here they are theirs.
+        /// </summary>
+        public void LeaveCampServer()
+        {
+            if (!m_CampGiven) GiveLoadoutServer();
+            m_CampTool = m_CampItem = None;
+            m_CampGiven = false;
         }
 
         /// <summary>Server: a player new to the camp picks their look first (<see cref="GameManager"/> places them).</summary>

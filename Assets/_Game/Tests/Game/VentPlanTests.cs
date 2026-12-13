@@ -193,7 +193,7 @@ namespace Stealth.Tests
         [Test]
         public void EveryRoomsWayUpCanBeClimbed()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             const float jump = 1.05f;
             foreach (RoomType type in System.Enum.GetValues(typeof(RoomType)))
             {

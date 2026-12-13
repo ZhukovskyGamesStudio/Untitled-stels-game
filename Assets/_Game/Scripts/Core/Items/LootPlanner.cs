@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Stealth.Level;
 using UnityEngine;
+using Stealth.Game;
 
 namespace Stealth.Items
 {
@@ -298,14 +299,12 @@ namespace Stealth.Items
                 one.Add(r.Id);
                 foreach (var p in FloorSpots(l, one, 1, spacing))
                 {
-                    if (Flat(p - l.HatchPosition) < 2.5f || Flat(p - l.ExitHatchPosition) < 2.5f) continue;
+                    if (FlatMath.Length(p - l.HatchPosition) < 2.5f || FlatMath.Length(p - l.ExitHatchPosition) < 2.5f) continue;
                     byFloor[Mathf.Clamp(r.Floor, 0, l.Floors - 1)].Add(p);
                 }
             }
             return byFloor;
         }
-
-        static float Flat(Vector3 d) => new Vector2(d.x, d.z).magnitude;
 
         /// <summary>A point on the floor clear of every piece of furniture on it: outside its footprint grown by <paramref name="margin"/>.</summary>
         public static bool ClearOfFurniture(LevelLayout l, Vector3 p, int floor, float margin)

@@ -323,6 +323,7 @@ namespace Stealth.Level
             l.WindowLimit = b.WindowLimit(h.Seed);
             l.DarkRoomsDim = b.DarkRoomsDim;
             l.DimShare = b.DimShare;
+            l.BasementLight = b.BasementLight;
             l.Mood = b.Mood;
         }
 

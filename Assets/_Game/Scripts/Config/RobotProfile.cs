@@ -1,6 +1,7 @@
 using UnityEngine;
+using Stealth.Enemies;
 
-namespace Stealth.Enemies
+namespace Stealth.Configs
 {
     /// <summary>
     /// Tuning of one kind of mobile robot: how it senses, moves, reacts and is animated.

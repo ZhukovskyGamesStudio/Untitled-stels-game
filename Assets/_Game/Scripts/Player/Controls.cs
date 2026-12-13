@@ -192,6 +192,36 @@ namespace Stealth.Player
         /// <summary>The callout went down this frame: its main key (Q) or its second one (the middle mouse button).</summary>
         public static bool PingPressed() => Pressed(GameAction.Ping) || Pressed(GameAction.PingAlt);
 
+        // The pointer and fixed keys — not actions to rebind: a dial, a panel or a list under the mouse, the menus' Esc
+        // and arrows. Game code reads devices only here (ConventionTests).
+
+        /// <summary>A mouse is there.</summary>
+        public static bool HasPointer => Mouse.current != null;
+
+        /// <summary>A keyboard is there.</summary>
+        public static bool HasKeyboard => Keyboard.current != null;
+
+        /// <summary>How far the mouse moved this frame, pixels (zero without a mouse).</summary>
+        public static Vector2 PointerDelta => Mouse.current?.delta.ReadValue() ?? Vector2.zero;
+
+        /// <summary>The mouse on the screen, pixels (zero without a mouse).</summary>
+        public static Vector2 PointerPosition => Mouse.current?.position.ReadValue() ?? Vector2.zero;
+
+        /// <summary>The wheel this frame: up is positive (zero without a mouse).</summary>
+        public static float Wheel => Mouse.current?.scroll.ReadValue().y ?? 0f;
+
+        /// <summary>The left mouse button went down this frame.</summary>
+        public static bool ClickPressed => Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+
+        /// <summary>The left mouse button is down now.</summary>
+        public static bool ClickHeld => Mouse.current != null && Mouse.current.leftButton.isPressed;
+
+        /// <summary>The right mouse button went down this frame.</summary>
+        public static bool AltClickPressed => Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
+
+        /// <summary>A fixed key went down this frame.</summary>
+        public static bool KeyPressed(Key key) => Keyboard.current != null && Keyboard.current[key].wasPressedThisFrame;
+
         /// <summary>
         /// A number key went down this frame (1–9, the top row or the keypad): the switches of a lock panel. Fixed keys,
         /// not an action to rebind — the panel draws the numbers on its lamps.

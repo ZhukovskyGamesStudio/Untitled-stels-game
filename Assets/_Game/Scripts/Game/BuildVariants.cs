@@ -15,7 +15,7 @@ namespace Stealth.Game
         public static bool IsShipping(BuildVariant v) => v is BuildVariant.DevelopmentShipping or BuildVariant.ReleaseShipping;
 
         /// <summary>
-        /// The folder the player goes to. Development keeps <c>Builds/Windows</c>: the dev cycle, the autopilot and the
+        /// The folder the player goes to. Development goes to <c>Builds/Dev</c>: the dev cycle, the autopilot and the
         /// stamps of scripts-only builds all live there.
         /// </summary>
         public static string Folder(BuildVariant v) => v switch
@@ -23,7 +23,7 @@ namespace Stealth.Game
             BuildVariant.Release => "Builds/Release",
             BuildVariant.DevelopmentShipping => "Builds/DevelopmentShipping",
             BuildVariant.ReleaseShipping => "Builds/ReleaseShipping",
-            _ => "Builds/Windows",
+            _ => "Builds/Dev",
         };
 
         public static string Exe(BuildVariant v) => Folder(v) + "/USG.exe";
@@ -35,9 +35,9 @@ namespace Stealth.Game
         /// </summary>
         public static string ContentFolder(BuildVariant v) => v switch
         {
-            BuildVariant.Development => "Builds/ContentDev",
-            BuildVariant.Release => "Builds/Content",
-            _ => "Builds/ContentShipping",
+            BuildVariant.Development => "Builds/DevContent",
+            BuildVariant.Release => "Builds/ReleaseContent",
+            _ => "Builds/ShippingContent",
         };
 
         /// <summary>

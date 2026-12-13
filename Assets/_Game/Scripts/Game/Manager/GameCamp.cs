@@ -108,11 +108,11 @@ namespace Stealth.Game
             return Stealth.Level.CampStand.Near(building, player.transform.position) != null;
         }
 
-        /// <summary>Server: the car leaves the camp — everyone in it gets what they picked at the stands (every run anew).</summary>
+        /// <summary>Server: the car leaves the camp — everyone keeps what they picked at the stands (given in the camp already: <see cref="PlayerLoadout.CampItemsServer"/>).</summary>
         internal void GiveCampLoadoutsServer()
         {
             foreach (var p in PlayerController.All)
-                if (p.IsSpawned && !p.KnockedOut) p.Loadout.GiveLoadoutServer();
+                if (p.IsSpawned && !p.KnockedOut) p.Loadout.LeaveCampServer();
         }
 
         /// <summary>Server, a cheat: <paramref name="building"/> straight to <paramref name="level"/> (its counter to that level's threshold).</summary>

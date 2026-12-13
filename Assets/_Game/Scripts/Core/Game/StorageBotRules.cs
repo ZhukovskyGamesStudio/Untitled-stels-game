@@ -124,11 +124,11 @@ namespace Stealth.Game
                         break;
                     case BotLegKind.ClimbUp:
                     case BotLegKind.ClimbDown:
-                        sum += Flat(leg.To - at) + Mathf.Abs(leg.To.y - at.y);
+                        sum += FlatMath.Length(leg.To - at) + Mathf.Abs(leg.To.y - at.y);
                         at = leg.To;
                         break;
                     default:
-                        sum += Flat(leg.To - at);
+                        sum += FlatMath.Length(leg.To - at);
                         at = leg.To;
                         break;
                 }
@@ -158,7 +158,7 @@ namespace Stealth.Game
         /// </summary>
         public static bool InReach(BotMode mode, Vector3 bot, Vector3 player)
         {
-            float flat = Flat(bot - player), up = bot.y - player.y;
+            float flat = FlatMath.Length(bot - player), up = bot.y - player.y;
             if (mode == BotMode.WaitingAbove) return flat <= 1.4f && up > 1.5f && up < 4f;
             return mode is BotMode.Waiting or BotMode.Coming && flat <= StashReach && Mathf.Abs(up) < 1.8f;
         }
@@ -338,7 +338,7 @@ namespace Stealth.Game
             {
                 var g = net.Grates[i];
                 if (open != null && !open(i)) continue;                // (a shut lid: no way through it)
-                float dd = Flat(g.Position - p);
+                float dd = FlatMath.Length(g.Position - p);
                 if (dd < d) { d = dd; best = g; }
             }
             return best;
@@ -396,8 +396,6 @@ namespace Stealth.Game
             }
             return at;
         }
-
-        static float Flat(Vector3 d) => new Vector2(d.x, d.z).magnitude;
     }
 
     /// <summary>Tuning of Linus the mule (Data/Config/Run → Mule): how he turns his head to the team while he sits and waits.</summary>

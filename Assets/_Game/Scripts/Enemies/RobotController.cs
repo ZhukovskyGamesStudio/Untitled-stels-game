@@ -212,7 +212,7 @@ namespace Stealth.Enemies
 
         /// <summary>Until then it searches the dead rooms too (an alarm made it hunt: <see cref="DangerZones.Patrols"/>).</summary>
         float m_SearchUntil = -1f;
-        void Searching() => m_SearchUntil = Time.time + (Tuning.Level.Security?.Danger?.DeadSearchTime ?? 60f);
+        void Searching() => m_SearchUntil = Time.time + Tuning.Level.Security.Danger.DeadSearchTime;
         /// <summary>Hunting intruders after an alarm: its rounds take in the dead rooms as well.</summary>
         bool Hunting => Time.time < m_SearchUntil || (m_Brain != null && m_Brain.Shift == GuardShift.Hunting);
 

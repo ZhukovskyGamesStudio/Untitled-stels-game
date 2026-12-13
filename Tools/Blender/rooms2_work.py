@@ -188,51 +188,6 @@ def caster(x, y, z_top, wheel_r=0.024, axis="X"):
 
 # --------------------------------------------------------------------------- lobby
 
-def model_info_kiosk():
-    """Touch-screen info kiosk: a floor plate, a slim lofted pillar and a wedge head whose front leans back 28° with a
-    dark bezel and the glowing screen; a ticket slot under the head."""
-    plate = s.rbox((0.6, 0.5, 0.03), (0, 0, 0.015), r=0.012, seg=2)
-    pillar = s.loft([(0.02, 0.17, 0.12, 3.5), (0.5, 0.15, 0.1, 3.5), (1.0, 0.15, 0.1, 3.5), (1.16, 0.17, 0.12, 3.5)],
-                    seg=28)
-    head = prism([(-0.15, 1.1), (0.14, 1.1), (0.15, 1.5), (0.05, 1.5)], "X", -0.29, 0.29, bevel=0.014, seg=2)
-    s.groove(head, "X", -0.2, 0.006, 0.003)
-    s.groove(head, "X", 0.2, 0.006, 0.003)
-    s.part("Body", [pillar, head])
-
-    # the slanted face runs from (y -0.15, z 1.1) to (0.05, 1.5): direction d, outward normal n
-    d = Vector((0, 0.2, 0.4)).normalized()
-    n = Vector((0, -d.z, d.y))
-    tilt = -math.atan2(d.y, d.z)
-    mid = Vector((0, -0.05, 1.3))
-    bezel = s.rbox((0.54, 0.012, 0.4), tuple(mid + n * 0.004), r=0.008, seg=2, rot=(tilt, 0, 0))
-    slot = s.rbox((0.2, 0.05, 0.03), (0, -0.115, 1.0), r=0.008, seg=2)
-    s.part("Accent", [plate, bezel, slot])
-    screen = s.rbox((0.48, 0.006, 0.34), tuple(mid + n * 0.0115), r=0.004, seg=1, rot=(tilt, 0, 0))
-    s.part("Eye", [screen])
-    shapebake.detail("info_kiosk", [], waves=0.0003)          # (its baked maps: rounded edges, occlusion; sheet a little uneven)
-    return export("info_kiosk")
-
-
-def model_security_turnstile():
-    """Speed-gate cabinet 1.2 m: a pill-shaped body with a toe seam, a dark top cap, a glowing guide line all around
-    under the cap, a card reader on top at the entry end, and two glass flaps closing the lanes on both sides."""
-    body = s.loft([(0.0, 0.57, 0.112, 6), (0.93, 0.57, 0.112, 6)], seg=40)
-    s.groove(body, "Z", 0.07, 0.008, 0.004)
-    s.part("Body", [body])
-    cap = s.loft([(0.925, 0.6, 0.12, 6), (1.0, 0.6, 0.12, 6)], seg=40, round_caps=0.018)
-    s.part("Accent", [cap])
-    flaps = []
-    for sy in (-1, 1):
-        pts = [(sy * 0.09, 0.5), (sy * 0.24, 0.5), (sy * 0.3, 0.58), (sy * 0.3, 0.82), (sy * 0.22, 0.9),
-               (sy * 0.09, 0.9)]
-        flaps.append(prism(pts, "X", -0.007, 0.007, bevel=0.003))
-    s.part("Trim", flaps)
-    line = s.loft([(0.912, 0.59, 0.122, 6), (0.93, 0.59, 0.122, 6)], seg=40)
-    reader = s.rbox((0.13, 0.13, 0.012), (-0.42, 0, 1.003), r=0.004, seg=1)
-    arrow = s.rbox((0.06, 0.06, 0.01), (0.42, 0, 1.002), r=0.003, seg=1, rot=(0, 0, math.pi / 4))
-    s.part("Eye", [line, reader, arrow])
-    return export("security_turnstile")
-
 
 def model_round_bench_planter():
     """Island seat: a dark plinth ring with a toe kick, six upholstered cushion segments around a tall round planter,
@@ -303,28 +258,6 @@ def model_queue_barrier():
 
 
 # --------------------------------------------------------------------------- open space
-
-def model_standing_desk():
-    """Sit-stand desk at standing height: T-feet, two telescoping columns, a frame under a 1.4 x 0.7 top, a control
-    paddle under the front edge, a monitor on a stand at the back, keyboard and mouse at the front."""
-    s.part("Body", [s.rbox((1.4, 0.7, 0.03), (0, 0, 1.085), r=0.008, seg=2)])
-    acc = []
-    for x in (-0.6, 0.6):
-        acc.append(s.rbox((0.07, 0.66, 0.035), (x, 0, 0.0175), r=0.01, seg=2))
-        acc.append(s.rbox((0.09, 0.065, 0.6), (x, 0.05, 0.33), r=0.008, seg=2))
-        acc.append(s.rbox((0.075, 0.05, 0.47), (x, 0.05, 0.835), r=0.006, seg=2))
-        acc.append(s.rbox((0.06, 0.6, 0.03), (x, 0, 1.058), r=0.006, seg=1))
-    acc.append(s.rbox((1.14, 0.06, 0.05), (0, 0.05, 1.045), r=0.008, seg=1))
-    acc.append(s.rbox((0.11, 0.05, 0.022), (0.5, -0.345, 1.062), r=0.006, seg=1))
-    # monitor: base plate, neck, back bulge, shell
-    acc.append(s.rbox((0.22, 0.17, 0.012), (0, 0.17, 1.104), r=0.005, seg=1))
-    acc.append(s.rbox((0.05, 0.03, 0.24), (0, 0.205, 1.215), r=0.008, seg=1))
-    acc.append(s.rbox((0.3, 0.04, 0.2), (0, 0.185, 1.32), r=0.012, seg=2))
-    acc.append(s.rbox((0.6, 0.04, 0.36), (0, 0.16, 1.32), r=0.008, seg=2))
-    s.part("Accent", acc)
-    s.part("Eye", [s.rbox((0.57, 0.006, 0.32), (0, 0.139, 1.325), r=0.003, seg=1)])
-    keyboard.add("Keys", (-0.02, -0.13, 1.0995))
-    return export("standing_desk")
 
 
 def model_planter_divider():
@@ -401,64 +334,7 @@ def model_file_pedestal():
     return export("file_pedestal")
 
 
-def model_sofa_pod():
-    """High-back acoustic sofa booth: a shell (back panel and two wings with a raked front edge, quilted upper back)
-    on a dark recessed plinth, two seat cushions and two leaning back cushions."""
-    shell = []
-    for sx in (-1, 1):
-        pts = [(-0.45, 0.04), (0.45, 0.04), (0.45, 1.4), (0.08, 1.4), (-0.45, 0.98)]
-        x0, x1 = (0.8, 0.9) if sx > 0 else (-0.9, -0.8)
-        shell.append(prism(pts, "X", x0, x1, bevel=0.018, seg=2))
-    back = s.rbox((1.62, 0.14, 1.32), (0, 0.38, 0.72), r=0.02, seg=2)
-    for z in (1.12, 1.25):
-        s.groove(back, "Z", z, 0.01, 0.006)
-    shell.append(back)
-    shell.append(s.rbox((1.62, 0.75, 0.29), (0, -0.065, 0.205), r=0.015, seg=2))
-    s.part("Trim", shell)
-    s.part("Accent", [s.rbox((1.7, 0.8, 0.05), (0, 0, 0.025), r=0.008, seg=1)])
-    cushions = []
-    for x in (-0.4, 0.4):
-        seat = s.rbox((0.79, 0.68, 0.14), (x, -0.1, 0.41), r=0.045, seg=3)
-        cushions.append(seat)
-        cushions.append(s.rbox((0.79, 0.14, 0.6), (x, 0.25, 0.8), r=0.05, seg=3, rot=(math.radians(-8), 0, 0)))
-    s.part("Body", cushions)
-    return export("sofa_pod")
-
-
 # --------------------------------------------------------------------------- office
-
-def model_executive_desk():
-    """Executive desk 1.8 x 0.9: two open drawer pedestals on dark plinths with three drawers each that slide out
-    (BodyDrawer0..2 left, 3..5 right, bottom to top; each a box behind its shaker front with its bar pull:
-    Items.Storage), a modesty panel at the back, a thick top with a seam and a leather inlay, and a banker's-style desk
-    lamp at the back left."""
-    body = [s.rbox((1.8, 0.9, 0.045), (0, 0, 0.7375), r=0.012, seg=2)]
-    s.groove(body[0], "Z", 0.735, 0.006, 0.003)
-    acc = []
-    k = 0
-    for sx in (-1, 1):
-        x = sx * 0.66
-        body += s.cupboard(x - 0.23, x + 0.23, -0.4, 0.4, 0.045, 0.725, t=0.018)
-        body += [s.rbox((0.432, 0.7, 0.008), (x, 0.0, z), r=0.002, seg=1) for z in (0.545, 0.385)]   # runners
-        acc.append(s.rbox((0.42, 0.74, 0.05), (x, 0, 0.025), r=0.006, seg=1))
-        for top, bot, h in ((0.38, 0.06, 0.25), (0.54, 0.39, 0.1), (0.7, 0.55, 0.1)):
-            d = s.rbox((0.43, 0.02, top - bot - 0.01), (x, -0.405, (top + bot) / 2), r=0.006, seg=2)
-            shaker(d, 0.02, thickness=0.025, depth=-0.004)
-            drawer = [d, *bar_handle(x, top - 0.045, -0.415, 0.16, r=0.007, stand=0.016)]
-            drawer += s.tray(x - 0.2, x + 0.2, -0.399, 0.25, bot + 0.012, h, t=0.01)
-            s.part(f"BodyDrawer{k}", drawer)
-            k += 1
-    body.append(s.rbox((0.88, 0.03, 0.45), (0, 0.33, 0.49), r=0.006, seg=1))
-    s.part("Body", body)
-    s.part("Trim", [s.rbox((1.0, 0.52, 0.006), (0, -0.02, 0.761), r=0.003, seg=1)])
-    lx, ly = -0.64, 0.28
-    acc.append(s.lathe([(0.0, 0.755), (0.075, 0.755), (0.075, 0.765), (0.06, 0.78), (0.0, 0.785)], seg=20,
-                       loc=(lx, ly, 0)))
-    acc.append(s.rcyl(0.008, 0.25, (lx, ly, 0.9), seg=10, r=0.002, bevel_seg=1))
-    acc.append(s.rbox((0.3, 0.11, 0.07), (lx, ly - 0.03, 1.04), r=0.032, seg=3))
-    s.part("Accent", acc)
-    s.part("Eye", [s.rbox((0.26, 0.08, 0.012), (lx, ly - 0.03, 1.007), r=0.004, seg=1)])
-    return export("executive_desk")
 
 
 def model_filing_cabinet():
@@ -495,49 +371,6 @@ def model_filing_cabinet():
             extra += shapebake.rivets([(sx * 0.23, -0.215 + i * 0.066, z) for i in range(8)], axis, r=0.0032, h=0.0007)
     shapebake.detail("filing_cabinet", extra, waves=0.0005, wavy=("Body",))
     return export("filing_cabinet")
-
-
-def model_credenza():
-    """Low sideboard 1.6 m on four tapered legs: an open carcass (a divider, a shelf) with four shaker doors that open
-    in two pairs from their meeting edges (BodyDoor0..3, vertical pulls in them: Items.Storage), a wooden top."""
-    body = s.cupboard(-0.79, 0.79, -0.21, 0.23, 0.12, 0.72, t=0.02, dividers=(0.0,), shelves=(0.42,))
-    acc = []
-    for k in range(4):
-        x = -0.594 + k * 0.396
-        d = s.rbox((0.388, 0.02, 0.56), (x, -0.218, 0.42), r=0.006, seg=2)
-        shaker(d, 0.05, thickness=0.035)
-        px = x + (0.15 if k % 2 == 0 else -0.15)
-        s.part(f"BodyDoor{k}", [d, *bar_handle(px, 0.55, -0.228, 0.12, axis="Z", r=0.006, stand=0.014)])
-    for x in (-0.72, 0.72):
-        for y in (-0.15, 0.17):
-            acc.append(s.rcyl(0.016, 0.135, (x, y, 0.0675), seg=12, r=0.003, bevel_seg=1, radius2=0.022))
-    s.part("Body", body)
-    s.part("Accent", acc)
-    s.part("Trim", [s.rbox((1.6, 0.46, 0.032), (0, 0, 0.734), r=0.008, seg=2)])
-    shapebake.detail("credenza", [], waves=0.0)          # (its baked maps: rounded edges, occlusion; sheet a little uneven)
-    return export("credenza")
-
-
-def model_guest_chair():
-    """Upholstered visitor chair: four tapered wooden legs, a seat rail, a padded seat, a reclined padded back and
-    padded arm pads on wooden arm posts."""
-    acc = []
-    for x in (-0.24, 0.24):
-        for y in (-0.23, 0.23):
-            acc.append(s.rcyl(0.014, 0.38, (x, y, 0.19), seg=12, r=0.003, bevel_seg=1, radius2=0.02))
-    acc.append(s.rbox((0.54, 0.52, 0.06), (0, 0, 0.38), r=0.01, seg=2))
-    for sx in (-1, 1):
-        x = sx * 0.265
-        acc.append(s.rbox((0.04, 0.04, 0.24), (x, -0.18, 0.52), r=0.01, seg=2))
-        acc.append(s.rbox((0.04, 0.04, 0.24), (x, 0.17, 0.52), r=0.01, seg=2))
-        acc.append(s.rbox((0.05, 0.44, 0.04), (x, -0.005, 0.395), r=0.01, seg=2))
-    s.part("Accent", acc)
-    body = [s.rbox((0.5, 0.5, 0.1), (0, -0.01, 0.445), r=0.035, seg=3)]
-    body.append(s.rbox((0.5, 0.08, 0.42), (0, 0.225, 0.69), r=0.035, seg=3, rot=(math.radians(-8), 0, 0)))
-    for sx in (-1, 1):
-        body.append(s.rbox((0.07, 0.46, 0.05), (sx * 0.265, -0.01, 0.645), r=0.022, seg=3))
-    s.part("Body", body)
-    return export("guest_chair")
 
 
 CLOCK_CENTRE = (0.0, -0.012, 2.175)   # the dial's centre on its face (Blender): the hands turn about the Y axis through it
@@ -628,27 +461,6 @@ def _ccw(top, right):
     return loop
 
 
-def model_conference_table():
-    """Boat-shaped meeting table 3.6 x 1.2, top at 0.75: a thick top with elliptic ends, two tapered panel legs on
-    foot plates joined by a beam, a flush cable box in the middle with a cable spine down to the floor."""
-    top = prism(boat_outline(1.8, 0.6, 0.42, 0.2), "Z", 0.71, 0.75, bevel=0.01, seg=2)
-    top = s.boolean(top, s.rbox((0.36, 0.16, 0.03), (0, 0, 0.75), r=0), "DIFFERENCE")
-    s.part("Body", [top])
-    acc = []
-    for x in (-1.05, 1.05):
-        acc.append(s.rbox((0.1, 0.6, 0.69), (x, 0, 0.365), r=0.012, seg=2, taper=(1.0, 1.35)))
-        acc.append(s.rbox((0.18, 0.84, 0.03), (x, 0, 0.015), r=0.008, seg=2))
-    acc.append(s.rbox((2.0, 0.08, 0.08), (0, 0, 0.67), r=0.01, seg=1))
-    box = s.rbox((0.355, 0.155, 0.12), (0, 0, 0.684), r=0.004, seg=1)
-    lid = s.rbox((0.34, 0.14, 0.012), (0, 0, 0.744), r=0.003, seg=1)
-    s.groove(lid, "X", 0.0, 0.004, 0.002)
-    spine = [s.rbox((0.07 if k % 2 else 0.06, 0.05 if k % 2 else 0.045, 0.085), (0, 0, 0.0425 + 0.075 * k), r=0.012, seg=1)
-             for k in range(9)]
-    acc += [box, lid, *spine]
-    s.part("Accent", acc)
-    return export("conference_table")
-
-
 def model_projector_screen():
     """Wall-hung pull-down projector screen: a rounded case with end caps and wall brackets at 2.48..2.6, the screen
     (white with a black border) down to a weighted bottom bar at 0.93 and a pull loop to 0.9."""
@@ -721,61 +533,18 @@ def model_av_credenza():
     return export("av_credenza")
 
 
-def model_meeting_chair():
-    """High-back office chair: a five-star base on casters, a gas column with a shroud, a seat mechanism, a contoured
-    seat, a curved high back on a spine and T-arms."""
-    acc = [s.rcyl(0.045, 0.06, (0, 0, 0.1), seg=16, r=0.008, bevel_seg=1)]
-    rubber = []
-    for k in range(5):
-        a = -math.pi / 2 + 2 * math.pi * k / 5
-        c, sn = math.cos(a), math.sin(a)
-        acc.append(s.rbox((0.23, 0.04, 0.03), (0.13 * c, 0.13 * sn, 0.095), r=0.01, seg=2, rot=(0, 0, a),
-                          taper=(1.0, 0.8)))
-        st, wh = caster(0.245 * c, 0.245 * sn, 0.085, wheel_r=0.026, axis="X")
-        s.place(wh[0], (-0.245 * c, -0.245 * sn, 0))
-        s.place(wh[0], (0.245 * c, 0.245 * sn, 0), (0, 0, a + math.pi / 2))
-        acc += st
-        rubber += wh
-    acc.append(s.rcyl(0.026, 0.3, (0, 0, 0.26), seg=16, r=0.003, bevel_seg=1))
-    acc.append(s.rcyl(0.034, 0.16, (0, 0, 0.19), seg=16, r=0.006, bevel_seg=1, radius2=0.03))
-    acc.append(s.rbox((0.22, 0.24, 0.05), (0, 0.0, 0.405), r=0.012, seg=2))
-    acc.append(s.tube([(0, 0.1, 0.415), (0, 0.22, 0.44), (0, 0.268, 0.55), (0, 0.262, 0.76)], 0.02, segments_per=6))
-    for sx in (-1, 1):
-        acc.append(s.rbox((0.14, 0.04, 0.022), (sx * 0.17, 0.0, 0.42), r=0.008, seg=1))
-        acc.append(s.rbox((0.026, 0.05, 0.25), (sx * 0.245, 0.0, 0.53), r=0.01, seg=2))
-        acc.append(s.rbox((0.06, 0.26, 0.03), (sx * 0.252, -0.01, 0.665), r=0.013, seg=2))
-    s.part("Accent", acc)
-    s.part("Trim", rubber)
-    seat = s.loft([(0.42, 0.23, 0.22, 4, 0, -0.01), (0.47, 0.25, 0.245, 4, 0, -0.01), (0.505, 0.24, 0.235, 4, 0, -0.01)],
-                  seg=32, round_caps=0.02)
-    back = s.loft([(0.56, 0.19, 0.03, 4, 0, 0.248), (0.7, 0.21, 0.04, 4, 0, 0.232), (0.9, 0.23, 0.035, 4, 0, 0.242),
-                   (1.05, 0.21, 0.03, 4, 0, 0.262)], seg=32, round_caps=0.025)
-    s.groove(back, "Z", 0.8, 0.006, 0.003)
-    s.part("Body", [seat, back])
-    return export("meeting_chair")
-
-
 MODELS = {
-    # "info_kiosk": now Tools/Blender/control_desks.py (a designed model, skill designed-model)
-    # "security_turnstile": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
     "round_bench_planter": model_round_bench_planter,
     "logo_totem": model_logo_totem,
     "queue_barrier": model_queue_barrier,
-    # "standing_desk": now Tools/Blender/misc_designed.py (a designed model, skill designed-model)
     "planter_divider": model_planter_divider,
     "mobile_whiteboard": model_mobile_whiteboard,
     "file_pedestal": model_file_pedestal,
-    # "sofa_pod": now Tools/Blender/rest_rooms.py (a designed model, skill designed-model)
-    # "executive_desk": now Tools/Blender/office_tables.py (a designed model, skill designed-model)
     "filing_cabinet": model_filing_cabinet,
-    # "credenza": now Tools/Blender/office_storage2.py (a designed model, skill designed-model)
-    # "guest_chair": now Tools/Blender/office_seating.py (a designed model, skill designed-model)
     "wall_clock": model_wall_clock,
-    # "conference_table": now Tools/Blender/office_tables.py (a designed model, skill designed-model)
     "projector_screen": model_projector_screen,
     "flipchart": model_flipchart,
     "av_credenza": model_av_credenza,
-    # "meeting_chair": now Tools/Blender/office_seating2.py (a designed model, skill designed-model)
 }
 
 

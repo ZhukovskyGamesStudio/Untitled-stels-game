@@ -129,11 +129,10 @@ namespace Stealth.Player
             }
             SecurityTerminal.Targets(t.Kind, t.transform.position, TerminalList);
             if (TerminalList.Count == 0) { m_Player.TerminalView = null; return; }
-            var mouse = Mouse.current;
-            float wheel = mouse != null ? mouse.scroll.ReadValue().y : 0f;
+            float wheel = Controls.Wheel;
             int shown = TerminalAt;
-            if (Controls.Pressed(GameAction.Right) || (mouse != null && mouse.leftButton.wasPressedThisFrame) || wheel < 0f) TerminalAt++;
-            if (Controls.Pressed(GameAction.Left) || (mouse != null && mouse.rightButton.wasPressedThisFrame) || wheel > 0f) TerminalAt--;
+            if (Controls.Pressed(GameAction.Right) || Controls.ClickPressed || wheel < 0f) TerminalAt++;
+            if (Controls.Pressed(GameAction.Left) || Controls.AltClickPressed || wheel > 0f) TerminalAt--;
             if (TerminalAt != shown) TerminalKeySound();
             int n = TerminalList.Count;
             TerminalAt = (TerminalAt % n + n) % n;
@@ -158,11 +157,10 @@ namespace Stealth.Player
         void TurnPowerDial(SecurityTerminal t)
         {
             if (t.Spent) return;
-            var mouse = Mouse.current;
-            float wheel = mouse != null ? mouse.scroll.ReadValue().y : 0f;
+            float wheel = Controls.Wheel;
             int step = 0;
-            if (Controls.Pressed(GameAction.Right) || (mouse != null && mouse.leftButton.wasPressedThisFrame) || wheel > 0f) step++;
-            if (Controls.Pressed(GameAction.Left) || (mouse != null && mouse.rightButton.wasPressedThisFrame) || wheel < 0f) step--;
+            if (Controls.Pressed(GameAction.Right) || Controls.ClickPressed || wheel > 0f) step++;
+            if (Controls.Pressed(GameAction.Left) || Controls.AltClickPressed || wheel < 0f) step--;
             if (step == 0) return;
             int level = Mathf.Clamp(t.ShownLevel + step, 0, ChargePower.Steps);
             if (level == t.ShownLevel) return;
@@ -240,11 +238,10 @@ namespace Stealth.Player
                 m_Player.Camera.transform.localRotation = Quaternion.identity;
                 return;
             }
-            var mouse = Mouse.current;
-            if (mouse != null && !UiFocus.PauseMenu)
+            if (Controls.HasPointer && !UiFocus.PauseMenu)
             {
-                if (mouse.leftButton.wasPressedThisFrame) m_Player.WatchIndex++;
-                if (mouse.rightButton.wasPressedThisFrame) m_Player.WatchIndex--;
+                if (Controls.ClickPressed) m_Player.WatchIndex++;
+                if (Controls.AltClickPressed) m_Player.WatchIndex--;
             }
             var mate = PlayerController.Mates[(m_Player.WatchIndex % PlayerController.Mates.Count + PlayerController.Mates.Count) % PlayerController.Mates.Count];
             if (m_Player.Watching == mate) PlayerRules.FollowView(ref m_Player.WatchOffset, ref m_Player.WatchTurn, mate.ViewOffset, mate.ViewTurn, Time.deltaTime);

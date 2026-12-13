@@ -1,6 +1,7 @@
 using UnityEngine;
+using Stealth.Enemies;
 
-namespace Stealth.Enemies
+namespace Stealth.Configs
 {
     /// <summary>Tuning of the sentry turret (RobotTurretConfig, next to the prefab).</summary>
     [CreateAssetMenu(menuName = "Stealth/Config/Devices/Turret", fileName = "RobotTurretConfig")]

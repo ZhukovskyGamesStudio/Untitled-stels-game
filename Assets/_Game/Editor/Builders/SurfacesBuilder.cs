@@ -1095,7 +1095,9 @@ namespace Stealth.EditorTools
                 // (a forced rebuild keeps the material's texture but gives it back its colour: the white goes on again too)
                 m.SetTexture("_BaseMap", tex);
                 m.SetTextureScale("_BaseMap", Vector2.one * tiling);
-                if (!tinted) m.SetColor("_BaseColor", Color.white);
+                // (the legacy _Color too: the surface copies take it from here, and a tint left in it flipped them between
+                // a forced run and a missing-only one)
+                if (!tinted) { m.SetColor("_BaseColor", Color.white); m.SetColor("_Color", Color.white); }
                 EditorUtility.SetDirty(m);
             }
             foreach (var c in VariantsBuilder.BookColours.Where(Mats.ContainsKey)) Print(c, "spines_" + c.Substring("Book".Length).ToLowerInvariant());

@@ -140,7 +140,7 @@ namespace Stealth.Tests
         [Test]
         public void TheTallListMatchesTheModels()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var wrong = new List<string>();
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
             {

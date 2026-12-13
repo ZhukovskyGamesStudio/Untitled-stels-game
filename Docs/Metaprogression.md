@@ -1,198 +1,198 @@
-# Метапрогрессия: лагерь выживших
+# Metaprogression: the survivors' camp
 
-Голосовая постановка пользователя от 2026-12-04, собрана в спецификацию и план. Главный отзыв игрока, который попробовал игру:
-нужна метапрогрессия. **Цель дизайна:** друзья заходят в игру, сразу видят, что можно построить сегодня, выбирают одну цель и
-идут её выполнять. Цель должна быть понятной и достижимой; уложиться в один вечер не обязательно. Прямо текстом игра ничего
-не предлагает: цели видны на доске и на пустых местах под постройки. Что дадут постройки, игроки заранее не знают: это
-загадка, ради которой хочется построить.
+The user's voice brief of 2026-12-04, assembled into a specification and a plan. The main feedback from a player who tried the game:
+it needs metaprogression. **Design goal:** friends enter the game, see at once what can be built today, pick one goal and
+go to complete it. The goal must be clear and reachable; it does not have to fit into one evening. The game offers nothing
+in plain text: the goals are visible on the board and on the empty sites for buildings. What the buildings will give, the players do not know in advance: it is
+a riddle that makes them want to build.
 
-## 1. Вход в игру без ожидания
+## 1. Entering the game without waiting
 
-Сейчас: экран выбора (`StartScreen`, `GameChoosing`): все стоят полукругом у машины, выбирают класс и предмет, жмут
-«Готов», потом бегут к машине (`Boarding`). **Это убираем.**
+Now: the choice screen (`StartScreen`, `GameChoosing`): everyone stands in a semicircle by the car, picks a class and an item, presses
+"Ready", then runs to the car (`Boarding`). **This goes away.**
 
-Теперь:
-- Игрок (хост или клиент) входит, садится на свою бочку у костра, выбирает **только внешность** (редактор персонажей,
-  `HumanLookPrefs`, `HumanLookStage`) и встаёт уже в лагере. Никто никого не ждёт, все ходят где хотят.
-- Класс и стартовый предмет выбирают **в лагере, у построек** (раздел 3). Пока постройки нет, выбирать нечего: в первый забег
-  едут с пустыми руками.
-- **Забег начинается, когда все игроки сели в машину и она заехала в тоннель.** «Все» — каждый подключившийся, в том числе тот,
-  кто ещё в редакторе внешности: пока он не вышел в лагерь и не сел, машина не трогается.
-- Провал забега (`RunPhase.Failed`) → лист итогов → кнопка «В лагерь» (вместо «Новый забег»): все снова в лагере, новые постройки
-  уже стоят.
-- Подключение посреди забега работает как сейчас (сразу в текущий дом), внешность не выбирают: игрок приходит текущим сохранённым персонажем.
-- Пока игрок выбирает, он стоит на месте своего слота перед машиной (у каждого слота своё место, никто не переставляется). Выбор — из сохранённых персонажей; редактор — в главном меню, как раньше.
+Target:
+- A player (host or client) enters, sits on his own barrel by the campfire, chooses **only the look** (the character editor,
+  `HumanLookPrefs`, `HumanLookStage`) and stands up already in the camp. Nobody waits for anybody, everyone walks where they like.
+- Class and starting item are chosen **in the camp, at the buildings** (section 3). While there is no building, there is nothing to choose: the first run
+  goes with empty hands.
+- **The run starts when all players are in the car and it has driven into the tunnel.** "All" means everyone connected, including someone
+  still in the look editor: until he has come out into the camp and sat down, the car does not move.
+- A failed run (`RunPhase.Failed`) → the results sheet → the button "To camp" (instead of "New run"): everyone is back in the camp, the new buildings
+  already stand.
+- Joining in the middle of a run works as now (straight into the current house), the look is not chosen: the player arrives with the currently saved character.
+- While a player is choosing, he stands at his slot's place in front of the car (each slot has its own place, nobody is moved around). The choice is among saved characters; the editor is in the main menu, as before.
 
-## 2. Лагерь
+## 2. The camp
 
-Пустая первая канализация (`RunMap.StartDepth`, развилка старта) превращается в **лагерь выживших**: большой зал в канализации,
-где люди после конца света поставили палатки и живут (как в «метро»). В зале:
-- машина команды и въезды в тоннели (развилка маршрута, как сейчас);
-- четыре места под постройки (раздел 3): до постройки — пустая площадка с табличкой и разметкой;
-- **доска прогресса** (раздел 4);
-- жилые палатки, костёр в бочке, верёвки с бельём, ящики, свет гирляндами;
-- жители-NPC: стоят, сидят, греются у огня; у каждой постройки свой хозяин.
+The empty first sewer (`RunMap.StartDepth`, the start fork) turns into the **survivors' camp**: a big hall in the sewer
+where people put up tents after the end of the world and live (as in "Metro"). In the hall:
+- the team's car and the tunnel entrances (the route fork, as now);
+- four places for buildings (section 3): before it is built — an empty site with a sign and markings;
+- the **progress board** (section 4);
+- living tents, a campfire in a barrel, ropes with laundry, crates, light from string lights;
+- NPC residents: they stand, sit, warm themselves at the fire; each building has its own keeper.
 
-**Планировка (M14, по наброску пользователя 2026-12-04).** Зал — комната 3 × 3 клетки (`SewerHall.MakeCamp`: четыре свободные колонны
-вокруг средней клетки), за серединой её дальней стены — **отсек машины** в две клетки вглубь: машина стоит в нём, из его дальней
-клетки уходят три туннеля — влево, прямо и вправо, **в три разные локации** (`RunMap`: у первого столбца всегда три дома разных
-видов). Туннеля, по которому въезжают, у лагеря нет. Отсек отгорожен от комнаты **кордоном из ящиков** с проходом посередине
-(1,3 м: человек проходит, машина 1,9 м — нет; `CampPieceKind.Cordon`). В комнате, если смотреть на отсек:
-- слева у отсека — **доска** у дальней стены, вокруг ящики и стулья (будущий «центр планирования»);
-- справа у отсека — **бараки**, спальные палатки (растут, когда спасаешь пленников);
-- слева посередине — **костёр**, зона появления новых игроков: у каждого игрока своя низкая бочка вокруг огня с его
-  стим-ником (`CampSeat`, `CampPlan.Seat`, до 8, место — по порядку подключения `CampPlan.SeatOf`). Новый игрок сидит на ней,
-  пока выбирает внешность, камера стоит у костра и смотрит прямо на него (`PickingRules.Camera`); следующему видны бочки и те,
-  кто ещё выбирает. Выбрал — встаёт за своей бочкой (`GameManager.StandUpServer`), бочка остаётся, пока он в сессии;
-- в середине среди колонн — **реактор**, лицом к отсеку;
-- сзади справа — **продсклад**, вокруг столы, стулья и стеллажи: с каждым уровнем больше (`CampPiece.OfBuilding`);
-- сзади слева — **отдел кадров** (исследовательский пост), рядом главный.
+**Layout (M14, from the user's sketch of 2026-12-04).** The hall is a room of 3 × 3 cells (`SewerHall.MakeCamp`: four free columns
+around the middle cell); behind the middle of its far wall is the **car bay**, two cells deep: the car stands in it, and from its far
+cell three tunnels leave — left, straight and right, **to three different locations** (`RunMap`: the first column always has three houses of different
+kinds). The camp has no tunnel that the car drives in by. The bay is fenced off from the room by a **cordon of crates** with a gap in the middle
+(1.3 m: a person passes, the 1.9 m car does not; `CampPieceKind.Cordon`). In the room, looking at the bay:
+- on the left by the bay — the **board** at the far wall, with crates and chairs around it (the future "planning centre");
+- on the right by the bay — the **barracks**, sleeping tents (they grow as you rescue prisoners);
+- in the middle on the left — the **campfire**, the spawn area for new players: each player has his own low barrel around the fire with his
+  Steam nickname (`CampSeat`, `CampPlan.Seat`, up to 8, the place is by connection order `CampPlan.SeatOf`). A new player sits on it
+  while he chooses a look, the camera stands by the fire and looks straight at him (`PickingRules.Camera`); the next one sees the barrels and those
+  who are still choosing. When he has chosen, he stands up behind his barrel (`GameManager.StandUpServer`), the barrel stays while he is in the session;
+- in the middle among the columns — the **reactor**, facing the bay;
+- at the back right — the **food store**, with tables, chairs and racks around: more with every level (`CampPiece.OfBuilding`);
+- at the back left — the **HR department** (the research post), the chief beside it.
 
-Тёмные прямоугольники на стенах наброска — пилястры: это полуколонны на стыках клеток, они уже есть у каждой стены.
+The dark rectangles on the sketch's walls are pilasters: they are half-columns at the joints of the cells, every wall already has them.
 
-**Лагерь растёт вместе с прогрессом.** В начале — несколько палаток, брезент, костёр и мало людей. С каждым новым уровнем любой
-постройки лагерь становится обжитее, пока не превратится в общину: палаток и жителей больше, появляются гирлянды, настилы,
-перегородки, общий стол, огород под лампами. Стадии обжитости зависят от суммы уровней всех построек и выбираются так же, как
-стадии самих построек. Подробную планировку зала докрутим потом, на этом этапе это не главное: сначала нужен черновой зал,
-в котором всё работает.
+**The camp grows with progress.** At the start — a few tents, tarpaulin, a campfire and few people. With every new level of any
+building the camp becomes more lived-in, until it turns into a community: more tents and residents, string lights, decks,
+partitions, a common table, a vegetable bed under lamps appear. The stages of settledness depend on the sum of the levels of all buildings and are chosen the same way as
+the stages of the buildings themselves. The detailed layout of the hall will be tuned later, at this stage it is not the main thing: first we need a rough hall
+in which everything works.
 
-**Главный лагеря** (M13) стоит у палатки отдела кадров (`CampPlan.Chief`, `CampChief`). Пока у него есть задание — команда в
-лагере, задания нет, что-то ещё не построено, — над ним висит большой жёлтый «!» (иконка `exclaim`, без подложки), и раз в 11 секунд он
-подзывает игроков вслух, без текста на экране: одному — «Айтишник, ты…», нескольким — «Айтишники, вы…» (`CampChiefRules`; озвучка —
-системный синтез речи Windows, `Tools/Audio/generate_voices.py`: русский — мужской голос Pavel, английский — Zira ниже и медленнее,
-`SoundBank.ChiefVoice`, по клипу на фразу и язык; «готовы к первой вылазке?» — только пока не
-пройден ни один дом). E — разговор: сервер выдаёт команде **задание — ближайшую неоткрытую цель лагеря** (`MetaRules.ChiefErrand`:
-постройка, которой до следующего уровня осталось меньше всего от её шага; при равенстве — по порядку HR, склад, бараки, реактор),
-главный говорит, что делать. Задание видно у всех на отдельном голубом стикере под задачами слева сверху («Исследовать район
-0/1»: счётчик постройки из её порога, `ObjectiveRules.Errand`), реплицирует `GameManagerNet`; когда счётчик дошёл — строка
-зачёркивается и пропадает, а в лагере главный выдаёт следующее. Выдано или выполнено — карточки слева сверху выезжают сами на
-4,5 с (`TabPanelRules.NewsSeconds`); в лагере они открыты всё время, заголовок — «Лагерь». На стойке непостроенной постройки —
-«?» и под ним цель первого уровня («Исследуйте 1 дом», `CampStand.GoalLine`). Задание живёт, пока идёт сессия (в файл лагеря не пишется).
+**The camp chief** (M13) stands by the HR tent (`CampPlan.Chief`, `CampChief`). While he has a task — the team is in the
+camp, there is no task, something is not yet built — a big yellow "!" hangs over him (the icon `exclaim`, without a backing), and every 11 seconds he
+calls the players aloud, without text on the screen: to one — "IT guy, you…", to several — "IT guys, you…" (`CampChiefRules`; the voice is the
+Windows system speech synthesis, `Tools/Audio/generate_voices.py`: Russian — the male voice Pavel, English — Zira, lower and slower,
+`SoundBank.ChiefVoice`, one clip per phrase and language; "ready for the first sortie?" — only while no
+house has been completed). E is a talk: the server gives the team a **task — the nearest undiscovered camp goal** (`MetaRules.ChiefErrand`:
+the building that has the least left to its next level out of its step; on a tie — in the order HR, store, barracks, reactor),
+and the chief says what to do. The task is visible to everybody on a separate blue sticky note under the tasks at the top left ("Explore the district
+0/1": the building's counter out of its threshold, `ObjectiveRules.Errand`), replicated by `GameManagerNet`; when the counter has reached it, the line
+is crossed out and disappears, and in the camp the chief gives the next one. When one is given or done, the cards at the top left slide out by themselves for
+4.5 s (`TabPanelRules.NewsSeconds`); in the camp they are open all the time, the heading is "Camp". On the stand of an unbuilt building —
+a "?" and under it the goal of the first level ("Explore 1 house", `CampStand.GoalLine`). The task lives as long as the session lasts (it is not written to the camp file).
 
-Зал лагеря светлее канализации: лампа на каждой глухой стене и каждой свободной колонне, в 3 раза ярче и дальше (`SewerPlan.CampLampBoost/CampLampRange`),
-свои огни лагеря — костры, гирлянды, стойки — в 1,8 раза ярче префабов (`CampLightBoost`; у стоек в канализации под домами — прежние).
+The camp hall is brighter than the sewer: a lamp on every blank wall and every free column, 3 times brighter and farther (`SewerPlan.CampLampBoost/CampLampRange`),
+the camp's own lights — campfires, string lights, stands — are 1.8 times brighter than the prefabs (`CampLightBoost`; the stands in the sewer under the houses keep theirs).
 
-## 3. Постройки
+## 3. Buildings
 
-Прогресс считают **четыре счётчика за всё время**, каждый растит свою постройку. Уровень выводится из счётчика и порогов в
-конфиге: пороги можно менять без переноса сохранений.
+The progress is counted by **four all-time counters**, each growing its own building. The level is derived from the counter and the thresholds in
+the config: the thresholds can be changed without migrating saves.
 
-| Постройка | Растёт от | Пороги (за всё время) | Что открывает |
+| Building | Grows from | Thresholds (all time) | What it opens |
 | --- | --- | --- | --- |
-| **Палатка HR** (отдел кадров) | пройденных домов | 1 / 3 / 7 / 15 | по классу на уровень: отвёртка → клавиатура → рация → планшет (`ItemCatalog.ClassTools`) |
-| **Продовольственный склад** | предметов, сожжённых в двигателе | 50 / 150 / 350 / 750 | стартовые предметы: 1 ур. — фонарик и аптечка, далее + кофе, + искатель, + ботинки (`ItemCatalog.StartItems`) |
-| **Бараки** (жилые палатки) | спасённых людей | 1 / 3 / 7 | особые стойки в канализации под домами: чертёжник → коллекционер → заглушка |
-| **Реактор** (сюжетная) | принесённых деталей | 3 детали | пока не решено (режимы игры или другое крутое), на старте — заглушка |
+| **HR tent** (the HR department) | houses completed | 1 / 3 / 7 / 15 | a class per level: screwdriver → keyboard → radio → tablet (`ItemCatalog.ClassTools`) |
+| **Food store** | items burned in the engine | 50 / 150 / 350 / 750 | starting items: level 1 — flashlight and medkit, then + coffee, + finder, + boots (`ItemCatalog.StartItems`) |
+| **Barracks** (living tents) | people rescued | 1 / 3 / 7 | special stalls in the sewer under the houses: draughtsman → collector → stub |
+| **Reactor** (the story one) | parts brought | 3 parts | not decided yet (game modes or something else cool), a stub at the start |
 
-Склады и HR растут параллельно: команда может проиграть на третьем доме и вернуться к двум новым постройкам сразу.
+The store and HR grow in parallel: the team can lose on the third house and come back to two new buildings at once.
 
-**У постройки** (по E): палатка HR — выбрать себе класс из открытых, продсклад — выбрать стартовый предмет. Выбор свой у каждого
-игрока и запоминается за ним (повторный выбор меняет, клик по выбранному — снимает); вещи кладутся в рюкзак, когда машина
-уезжает из лагеря, — заново каждый забег, так их нельзя набрать впрок. Закрытые варианты видны вопросами, у непостроенной
-постройки стойка с «?» не открывается.
+**At a building** (by E): the HR tent — choose a class for yourself from the open ones, the food store — choose a starting item. The choice is per
+player and is remembered for him (a repeat choice changes it, a click on the chosen one removes it); the items go into the backpack when the car
+leaves the camp, anew every run, so they cannot be stocked up in advance. The closed options are shown as question marks, and an unbuilt
+building's stand with a "?" does not open.
 
-### Бараки: стойки в канализации
+### Barracks: stalls in the sewer
 
-С ростом бараков в канализации под домом иногда стоит стойка (шанс и место — по сиду дома, отдельный `RandomChannel`):
-- **1 ур. Чертёжник** — даёт выбрать один из двух чертежей (`BlueprintSheet`, крафт в кузове) и забрать бесплатно.
-- **2 ур. Коллекционер** — меняет один предмет на два случайных цветом ниже: жёлтый → два фиолетовых, фиолетовый → два синих,
-  синий → два зелёных, зелёный → два серых.
-- **3 ур.** — заглушка, придумаем позже.
+With the growth of the barracks a stall sometimes stands in the sewer under a house (the chance and the place are by the house seed, a separate `RandomChannel`):
+- **Level 1 Draughtsman** — lets you pick one of two blueprints (`BlueprintSheet`, crafting in the body) and take it for free.
+- **Level 2 Collector** — trades one item for two random ones one colour lower: yellow → two purple, purple → two blue,
+  blue → two green, green → two grey.
+- **Level 3** — a stub, we will think of it later.
 
-### Реактор: детали
+### Reactor: parts
 
-- Три детали, каждая — уникальный предмет формы **квадрат 4×4** (рюкзак 6×4 вмещает его, но почти ничего больше); с ним идут медленнее.
-- Деталь N **гарантированно лежит в каждом доме**, когда пройдена её дальность: 900 / 2200 / 4000 топлива (M12; было 1000 / 3000 / 7000), потраченного на
-  переезды (см. вопрос 1), пока её не сдали. Двух одинаковых сразу не бывает: если деталь у кого-то в рюкзаке, в кузове или лежит
-  в доме, новая не появится.
-- Нашли деталь → её нужно донести до машины (в рюкзаке или в кузове) и **доехать до следующего дома**: в канализации под
-  ним стоит **посыльный**. Отдаёшь ему деталь, он уходит с ней в лагерь, и в реакторе появляется ещё одна часть.
-- Деталь можно сжечь в двигателе, но это невыгодно: топлива она даёт мало, а потом появится снова.
-- Провал забега с деталью: деталь пропадает и позже появится снова.
+- Three parts, each a unique item of shape **square 4×4** (the 6×4 backpack holds it, but almost nothing else); you move slower with it.
+- Part N **is guaranteed to lie in every house** once its distance is covered: 900 / 2200 / 4000 fuel (M12; was 1000 / 3000 / 7000) spent on
+  drives (see question 1), until it is handed in. Two identical ones never appear at once: if the part is in someone's backpack, in the body or lying
+  in a house, a new one does not appear.
+- Found a part → it must be carried to the car (in the backpack or in the body) and **driven to the next house**: in the sewer under
+  it stands a **courier**. You give him the part, he leaves with it for the camp, and one more part appears in the reactor.
+- A part can be burned in the engine, but it is not worth it: it gives little fuel, and then it appears again.
+- A failed run with a part: the part is lost and appears again later.
 
-## 4. Доска прогресса
+## 4. The progress board
 
-Доска в лагере, по строке на постройку:
-- **Ещё не построена:** вместо названия «?», условие и счёт: «Пройдите 1 дом — 0/1». Что появится, не сказано.
-- **Построена:** название, уровень, что уже открыто; следующий шаг — условие и счёт («Пройдите 3 дома — 1/3»), награда — «?».
-- Все четыре строки видны с самого начала: это и есть меню целей на сегодня.
-- Только что открытое при возвращении в лагерь показывается раз (бумажка-стикер «новое»), потом обычной строкой.
+The board in the camp, a line per building:
+- **Not built yet:** instead of the name a "?", the condition and the count: "Complete 1 house — 0/1". What will appear is not said.
+- **Built:** the name, the level, what is already open; the next step — the condition and the count ("Complete 3 houses — 1/3"), the reward is "?".
+- All four lines are visible from the very start: this is the menu of goals for today.
+- What has just been opened is shown once on returning to the camp (a paper sticky note "new"), then as an ordinary line.
 
-## 5. Сохранение
+## 5. Saving
 
-- Прогресс принадлежит **хосту**: файл в `Application.persistentDataPath` у хоста, JSON с версией. Клиенты видят прогресс хоста
-  (его счётчики реплицируются), свой не копят.
-- В файле только счётчики (дома, сожжённые предметы, спасённые, сданные детали) и то, что уже показывали как «новое». Уровни
-  постоянно выводятся из счётчиков, отдельно не хранятся.
-- Сохраняем, когда счётчик изменился (после дома, сдачи детали, провала забега) и при выходе. Запись атомарная (временный файл →
-  переименование), битый файл → прогресс с нуля и предупреждение в лог.
-- Чит-панель F4: вкладка «Лагерь» — выставить счётчики, сбросить прогресс. В меню — «Сбросить прогресс лагеря» с подтверждением.
+- The progress belongs to the **host**: a file in `Application.persistentDataPath` on the host, JSON with a version. Clients see the host's progress
+  (its counters are replicated), and do not accumulate their own.
+- The file holds only the counters (houses, burned items, rescued, handed-in parts) and what has already been shown as "new". The levels
+  are always derived from the counters, not stored separately.
+- We save when a counter changed (after a house, handing in a part, a failed run) and on exit. The write is atomic (a temporary file →
+  rename), a broken file → progress from scratch and a warning in the log.
+- The F4 cheat panel: the "Camp" tab — set the counters, reset the progress. In the menu — "Reset camp progress" with a confirmation.
 
-## 6. Что считается
+## 6. What is counted
 
-| Счётчик | Когда +1 | Где в коде сейчас |
+| Counter | When +1 | Where in the code now |
 | --- | --- | --- |
-| Пройденный дом | команда доехала до следующего дома (машина прибыла в его подвал). Сбежать из дома и застрять без топлива — не считается | `RunState.Advance` → прибытие (`GameArrival`) |
-| Сожжённый предмет | каждый предмет, отправленный в двигатель (из рук и из ящика мула) | `GameManager.Sewer.BurnServer` |
-| Спасённый человек | открыта клетка заложника | `GameManager.Objective.FreeHostageServer` |
-| Сданная деталь | посыльный под следующим домом принял деталь | новое |
-| Дальность забега | топливо, потраченное на переезд | `RunState.Advance(cost)` |
+| House completed | the team drove to the next house (the car arrived in its basement). Escaping from a house and getting stuck without fuel does not count | `RunState.Advance` → arrival (`GameArrival`) |
+| Item burned | every item sent into the engine (from the hands and from the mule's crate) | `GameManager.Sewer.BurnServer` |
+| Person rescued | a hostage's cell is opened | `GameManager.Objective.FreeHostageServer` |
+| Part handed in | the courier under the next house accepted the part | new |
+| Run distance | fuel spent on the drive | `RunState.Advance(cost)` |
 
-## 7. Решения и открытые вопросы
+## 7. Decisions and open questions
 
-Решено пользователем 2026-12-04:
-- Посыльный стоит **под следующим домом**: деталь нужно донести до машины и довезти.
-- Дом пройден, когда команда **доехала до следующего**.
-- Спасённый — открыта клетка заложника.
-- Пороги (дома 1/3/7/15, склад 50/150/350/750, бараки 1/3/7) — годятся; укладываться в вечер шагу не обязательно.
+Decided by the user on 2026-12-04:
+- The courier stands **under the next house**: the part must be carried to the car and driven there.
+- A house is completed when the team **drove to the next one**.
+- Rescued — a hostage's cell is opened.
+- The thresholds (houses 1/3/7/15, store 50/150/350/750, barracks 1/3/7) are fine; a step does not have to fit into an evening.
 
-Решено Claude (M4, подтвердить при случае): выбор у стойки не кладёт вещь сразу, а запоминается; вещи выдаются при отъезде машины
-из лагеря — иначе можно выбрать, выложить в кузов и выбрать снова.
+Decided by Claude (M4, confirm when convenient): the choice at a stand does not put the item in at once but is remembered; the items are handed out when the car leaves
+the camp — otherwise one could choose, put it into the body and choose again.
 
-Открыто (пока по умолчанию):
-1. **Дальность для деталей — за забег или за всё время?** По умолчанию — **за забег**: «дальность» — насколько далеко команда
-   уехала в этом забеге. По нынешним ценам поездок (240, 320, 420… +160 за дом) 900 топлива — 4-й дом, 2200 — 6-й, 4000 — 8-й (одному; команде — раньше). Если за всё время, первая
-   деталь появится уже во втором забеге, а реактор станет вопросом времени, а не мастерства.
-2. Что даёт реактор — заглушка, пока не придумано.
+Open (default for now):
+1. **Distance for the parts — per run or all time?** By default — **per run**: "distance" is how far the team
+   has driven in this run. At the current drive prices (240, 320, 420… +160 per house) 900 fuel is the 4th house, 2200 the 6th, 4000 the 8th (for one player; for a team — earlier). If all time, the first
+   part would appear already in the second run, and the reactor would become a matter of time, not skill.
+2. What the reactor gives — a stub, until it is thought up.
 
-## 8. План разработки
+## 8. Development plan
 
-Сложность как в `Docs/Backlog.md`: **S** — несколько часов, **M** — около дня, **L** — несколько дней.
+Complexity as in `Docs/Backlog.md`: **S** — a few hours, **M** — about a day, **L** — several days.
 
-### Этап A — играбельная первая цель (кор: «зашли → видим цель → проехали дом → построилось»)
+### Stage A — a playable first goal (core: "came in → see a goal → drove a house → it got built")
 
-| # | Задача | Подсистемы | Сложность |
+| # | Task | Subsystems | Complexity |
 | --- | --- | --- | --- |
-| M1 | ✅ 2026-12-04. **Правила и сохранение.** Чистые `MetaProgress` (счётчики), `MetaRules` (уровни, следующий шаг, что открыто, строки доски), `MetaSettings` в новом конфиге `Data/Config/Meta` (пороги, что открывают уровни, дальности деталей; шансы стоек — в M10); `MetaSave` — JSON у хоста. Тесты: уровни по порогам, открытия, строки доски с «?», чтение старого/битого файла | Config, Game, тесты | M |
-| M2 | ✅ 2026-12-04. **Счётчики в забеге.** +1 в местах из раздела 6 на сервере (`GameManager.Camp`), дальность забега — `RunState.FuelSpent`, сохранение у хоста через 2 с после изменения и при выходе, автопилот файл не трогает (`DevFlags.CampFile`), репликация клиентам через `GameManagerNet` | Game, Net | S |
-| M3 | ✅ 2026-12-04. **Вход без ожидания.** Убрать готовность и бег к машине (`Picking`, `Boarding`, `StartScreen`, `StartSlotView`, `PickingRules`); после подключения — редактор внешности → появление в лагере; состояние «в редакторе» реплицируется; машина уезжает, только когда сидят все подключившиеся; провал → «В лагерь» | Game, UI, Net | M |
-| M4 | ✅ 2026-12-04. **Выбор класса и предмета у построек.** Стойки `CampStand` (`UseKind.CampStand`) в зале лагеря у HR и продсклада (`SewerPlan.CampStands`, временный префаб — два ящика и бланк с «?»), экран-бланк `CampPickScreen` с открытыми вариантами и «?» вместо закрытых; без постройки — «?» и не открывается; первый забег без вещей; выбор проверяет сервер (`GameManager.CampSite.CampPickAllowed`), вещи — при отъезде из лагеря (`GiveCampLoadoutsServer`) | Game, Items, UI | M |
-| M5 | ✅ 2026-12-04. **Зал лагеря (черновой).** Зал первой канализации — всегда высокая коробка 3 × 5 клеток с туннелями в дальней стене (`SewerHall.MakeCamp`); `CampPlan` — чистая планировка: участки четырёх построек со стойками перед ними, место доски, палатки, костры, гирлянды, стол, настилы, грядка по четырём стадиям обжитости (`MetaRules.CampStage` по сумме уровней, пороги `MetaSettings.CampStages` = 2/5/9), места жителей для M9; постройки — `CampBuildingView` с ребёнком на каждый уровень (0 — размеченный пустой участок); модели-черновики `Tools/Blender/camp.py`, у построек свой цвет брезента; всё лежит в префабе канализации (отдельный набор в каталоге контента не понадобился) | Level, Sewer | L |
-| M6 | ✅ 2026-12-04. **Доска прогресса.** Доска на двух столбах у входа в зал, лицом к входящим (`CampPlan.Board`), с бланком `CampBoardView`: строка на постройку из `MetaRules.Board` — «?» или название и уровень, что открыто (`MetaRules.OpenKeys`), цель следующего уровня во множественном числе (`camp.goal.*`), счёт и «?» вместо награды, жёлтый стикер «новое!»; стикеры снимаются, когда машина уезжает из лагеря (`MetaRules.MarkAllSeen` в `DepartServer`); тексты ключами (ru/en) | UI | M |
-| M7 | ✅ 2026-12-04. Чит-вкладка «Лагерь» (кнопка на каждый уровень каждой постройки, «Лагерь с нуля»: `Cheat.SetCamp/ResetCamp` → `GameManager.CampSite.CheatCampServer/ResetCampServer`), «Сбросить лагерь» в настройках с подтверждением вторым нажатием (видно хосту и в главном меню; в меню переписывает `camp.json` этой машины), звук `camp_level` — тёплое арпеджио, когда команда входит в лагерь с новым на доске или уровень растёт, пока она там (`AudioRules.CampChime`) | UI, Audio | S |
+| M1 | ✅ 2026-12-04. **Rules and saving.** The pure `MetaProgress` (counters), `MetaRules` (levels, next step, what is open, board lines), `MetaSettings` in the new config `Data/Config/Meta` (thresholds, what the levels open, part distances; stall chances are in M10); `MetaSave` — JSON on the host. Tests: levels by thresholds, openings, board lines with "?", reading an old/broken file | Config, Game, tests | M |
+| M2 | ✅ 2026-12-04. **Counters in the run.** +1 at the places of section 6 on the server (`GameManager.Camp`), the run distance is `RunState.FuelSpent`, saving on the host 2 s after a change and on exit, the autopilot does not touch the file (`DevFlags.CampFile`), replication to clients through `GameManagerNet` | Game, Net | S |
+| M3 | ✅ 2026-12-04. **Entering without waiting.** Remove readiness and the run to the car (`Picking`, `Boarding`, `StartScreen`, `StartSlotView`, `PickingRules`); after connecting — the look editor → appearing in the camp; the "in the editor" state is replicated; the car leaves only when everyone connected is seated; failure → "To camp" | Game, UI, Net | M |
+| M4 | ✅ 2026-12-04. **Class and item choice at the buildings.** The stands `CampStand` (`UseKind.CampStand`) in the camp hall at HR and the food store (`SewerPlan.CampStands`, a temporary prefab — two crates and a form with a "?"), the form screen `CampPickScreen` with open options and a "?" instead of closed ones; without a building — a "?" and it does not open; the first run without items; the server checks the choice (`GameManager.CampSite.CampPickAllowed`), the items are given when leaving the camp (`GiveCampLoadoutsServer`) | Game, Items, UI | M |
+| M5 | ✅ 2026-12-04. **The camp hall (rough).** The first sewer's hall is always a tall box of 3 × 5 cells with tunnels in the far wall (`SewerHall.MakeCamp`); `CampPlan` is the pure layout: the sites of the four buildings with stands in front of them, the board's place, tents, campfires, string lights, a table, decks, a bed over four stages of settledness (`MetaRules.CampStage` by the sum of levels, thresholds `MetaSettings.CampStages` = 2/5/9), the residents' places for M9; the buildings are `CampBuildingView` with a child per level (0 — a marked empty site); draft models `Tools/Blender/camp.py`, each building has its own tarpaulin colour; everything lies in the sewer prefab (a separate set in the content catalogue was not needed) | Level, Sewer | L |
+| M6 | ✅ 2026-12-04. **The progress board.** A board on two posts at the hall's entrance, facing those entering (`CampPlan.Board`), with the form `CampBoardView`: a line per building from `MetaRules.Board` — a "?" or the name and level, what is open (`MetaRules.OpenKeys`), the next level's goal in the plural (`camp.goal.*`), the count and a "?" instead of the reward, a yellow sticky note "new!"; the notes are removed when the car leaves the camp (`MetaRules.MarkAllSeen` in `DepartServer`); texts by keys (ru/en) | UI | M |
+| M7 | ✅ 2026-12-04. The "Camp" cheat tab (a button for every level of every building, "Camp from scratch": `Cheat.SetCamp/ResetCamp` → `GameManager.CampSite.CheatCampServer/ResetCampServer`), "Reset camp" in settings with a confirmation by a second press (visible to the host and in the main menu; in the menu it rewrites this machine's `camp.json`), the sound `camp_level` — a warm arpeggio when the team enters the camp with something new on the board or a level grows while it is there (`AudioRules.CampChime`) | UI, Audio | S |
 
-После этапа A — сборка и игра пользователя: проверить, понятна ли цель с порога.
+After stage A — a build and the user's play: check whether the goal is clear from the doorstep.
 
-### Этап B — наполнение
+### Stage B — filling in
 
-| # | Задача | Подсистемы | Сложность |
+| # | Task | Subsystems | Complexity |
 | --- | --- | --- | --- |
-| M8 | ✅ 2026-12-04. **Модели лагеря.** По концептам ComfyUI (`Logs/comfy/camp`) переделан `Tools/Blender/camp.py`: большая палатка на трёх рамах (брезент провисает между ними, подвёрнутый полог над тёмным входом, мешки с песком по углам, растяжки), маленькая А-образная (заплатки, полы подвязаны, спальник в двери), навес с провисшим тентом, бочка-костёр (обручи, прорези, языки пламени, решётка), гирлянда на шестах в вёдрах с бетоном, стол из досок с щелями и лавками, грядка с рассадой и капустой под лампой и лейкой, размеченный участок (вешки, лента, флажок, поддон, доски, кирпичи); новые: стеллаж продсклада с консервами, банками и коробками, мешки на поддоне (`camp_sacks`), настил из досок (`camp_deck`), доска под жестяной крышей (`camp_board`), реактор — леса из труб с талью, ложементы с направляющими, кабели к пульту с полосами опасности, деталь — канистра со светящимся сердечником в клетке. Свои материалы: заплатки, мешковина, спальник, консервы, картон, верёвки (без теней). Большие палатки на участках сдвинуты назад, перед ними — стеллаж и мешки продсклада, ящики HR. Перегородки не делали | Art, Blender | L |
-| M9 | ✅ 2026-12-04 (частично). **Жители.** Люди лагеря — персонажи редактора внешности (`CampResidentRules.LookOf`: свой поток `Salt.CampPeople`, одни и те же в каждом забеге и у каждого пира), собранные как заложник и игроки (`People.Make`: скелет шаблона, гардероб стиля, краски слота); стоят в покое или сидят на корточках у костров (`CampResident.Crouch`), голова поворачивается к ближайшему игроку в 6 м спереди (`CampResidentRules.HeadTurn`, до 75° вбок и 30° вверх-вниз); у стойки каждой построенной постройки — её хозяин (`CampResident.Keeper`, сбоку от стойки на 1,3 м); у каждого капсула тела (`Level/Sewer/Camp/CampPerson`) — сквозь людей не пройти. Шапки, кепки, рюкзаки и сидящие у стола — в M13; **не сделано:** накидки, шарфы, самодельные жилеты, заплатки | Humans, Art | L |
-| M10 | ✅ 2026-12-04. **Стойки бараков.** В каждой канализации под домом `SewerPlan` выбирает место стойки (свой поток `Salt.Stalls`): середина глухой стены клетки без проёмов и не у входа, сначала клетки с большим числом стен (ниши и углы — в стороне от проездов), спиной к стене, лицом в зал; стоит ли она и какая — по лагерю хоста (`MetaRules.StallHere`: шанс по уровню бараков `MetaSettings.StallChance` = 35/45/55 %, вид — любой из открытых). Стойка (`Level/Sewer/Stall`, `SewerStallView`): навес на четырёх шестах над прилавком из ящиков, за ним хозяин — у каждого вида свой человек, один и тот же везде (`SewerStallRules.KeeperLook`), голова к игроку; **чертёжник** кладёт на прилавок два разных чертежа этого забега (`SewerStallRules.Offers`, нарисованы как в доме) — E берёт один в рюкзак (полный — на прилавок), второй уходит; **коллекционер** за цветную вещь в руке кладёт на прилавок две случайные вещи цветом ниже (`Trade`); **незнакомец** (3-й уровень) — заглушка «пока нечего предложить». Одна сделка на стойку (`OpenKeys.Stall`), сервер перепроверяет (`GameManager.CampSite.StallServer`); люди лагеря и хозяева — общий компонент `Resident` | Sewer, Items, UI | M |
-| M11 | ✅ 2026-12-04. **Детали реактора.** Новый предмет `ItemCatalog.Reactor` (квадрат 4 × 4, цвет-байт — номер детали, золотой): канистра со светящимся сердечником в латунной клетке (`camp.py reactor_item` → `item_reactor_model.fbx`, кусок сетки `generate_models.py`, иконка `item_icons.py`); с ней в рюкзаке идут медленнее (`MetaSettings.PartCarrySpeed` = 0,75); сгорает почти даром (`ReactorFuelCells` = 2 клетки серого) — и раз её больше нет, появится снова. В начале каждого дома сервер (`SpawnReactorPartServer`) кладёт на свободное от лута место деталь, если дальность забега её заслужила и ни одной детали нет ни в доме, ни в рюкзаках, ни в кузове, ни на складах, полках и верстаке (`MetaRules.PartToSpawn`, свой поток `Salt.ReactorPart`); дом, где она легла, — `GameManager.PartHouse` (реплицируется). Под каждым следующим домом у глухой стены зала (не у стойки) ждёт **посыльный** — всегда один и тот же человек (`ReactorCourier`, `MetaRules.CourierHere`); E с деталью в рюкзаке — деталь уходит в лагерь (`Camp.PartDelivered`), в реакторе ещё одна часть (стадии реактора — `CampBuildingView`, M5/M8). Провал забега — деталь пропала, позже появится снова | Items, Level, Sewer, Player | M–L |
-| M12 | ✅ 2026-12-04 (по расчёту, не по игре). **Баланс.** Дальности деталей посчитаны от цен поездок (`RunSettings.Quotas` 240/320/420/540/680, дальше +160): было 1000/3000/7000 — детали в 5-м, 7-м и 11-м доме, третья почти недостижима; стало **900/2200/4000** — 4-й, 6-й, 8-й дом у одного игрока (команде цены выше — раньше; `Data/Config/Meta`). Стойки чуть чаще: **40/50/60 %** по уровню бараков (стойка в каждой второй-третьей канализации). Пороги построек (дома 1/3/7/15, склад 50/150/350/750, бараки 1/3/7) и стадии лагеря (2/5/9) оставлены — их одобрил пользователь, проверить игрой. Шаг с деталью — 0,75, деталь в огне — 2 клетки серого. Чит для проверки: деталь из F4 → «Предметы» — посыльный ждёт её со следующего дома. Что даёт реактор — `Docs/Backlog.md` MP1 | Config | S |
-| M13 | ✅ 2026-12-04. **Главный и его задания, свет, одежда.** Главный у палатки HR с «!» и подзывающими фразами, по E — задание до ближайшей цели на стикере у всех (раздел 2); зал лагеря ярче; жители в вязаных шапках и кепках (`human.py` `beanie`, `cap`, причёски под ними `<причёска>@beanie/@cap`), часть с рюкзаками (`camp_backpack`, на кости груди), трое сидят на скамьях общего стола (`CampResident.Seated`, поза сидения `HumanRig`) | Level, Humans, UI | M |
-| M14 | ✅ 2026-12-04. **Новая планировка лагеря по наброску.** Комната 3 × 3 и отсек машины за кордоном из ящиков, три туннеля из отсека в три разные локации, зоны: доска со стульями, бараки, костёр с бочками-сиденьями новичков (ник на бочке, сидят при выборе внешности, камера от костра), реактор в середине, продсклад со столами и стеллажами по уровню, HR с главным; модели `camp_campfire`, `camp_chair`, `camp_seat` | Level, Game, Art | M |
+| M8 | ✅ 2026-12-04. **Camp models.** `Tools/Blender/camp.py` was redone from the ComfyUI concepts (`Logs/comfy/camp`): a big tent on three frames (the tarpaulin sags between them, a folded-back flap over a dark entrance, sandbags at the corners, guy lines), a small A-frame (patches, flaps tied up, a sleeping bag in the door), a shed with a sagging awning, a campfire barrel (hoops, slits, flame tongues, a grate), a string light on poles in concrete buckets, a plank table with gaps and benches, a bed with seedlings and cabbage under a lamp and a watering can, a marked site (stakes, tape, a flag, a pallet, boards, bricks); new: a food-store rack with tins, jars and boxes, sacks on a pallet (`camp_sacks`), a plank deck (`camp_deck`), a board under a tin roof (`camp_board`), the reactor — scaffolding of pipes with a waist, cradles with guides, cables to the console with hazard stripes, the part — a canister with a glowing core in a cage. Their own materials: patches, burlap, sleeping bag, tins, cardboard, ropes (without shadows). The big tents on the sites are moved back, in front of them — the food store's rack and sacks, HR's crates. No partitions were made | Art, Blender | L |
+| M9 | ✅ 2026-12-04 (partly). **Residents.** The camp's people are characters of the look editor (`CampResidentRules.LookOf`: its own stream `Salt.CampPeople`, the same in every run and for every peer), assembled like the hostage and the players (`People.Make`: the template skeleton, the style's wardrobe, the slot's paints); they stand at rest or squat by the campfires (`CampResident.Crouch`), the head turns to the nearest player within 6 m in front (`CampResidentRules.HeadTurn`, up to 75° sideways and 30° up-down); at the stand of every built building is its keeper (`CampResident.Keeper`, to the side of the stand at 1.3 m); each has a body capsule (`Level/Sewer/Camp/CampPerson`) — you cannot walk through the people. Beanies, caps, backpacks and those seated at the table are in M13; **not done:** capes, scarves, home-made vests, patches | Humans, Art | L |
+| M10 | ✅ 2026-12-04. **Barracks stalls.** In every sewer under a house `SewerPlan` chooses the stall's place (its own stream `Salt.Stalls`): the middle of a blank cell wall without openings and not by the entrance, first the cells with more walls (niches and corners — off to the side of the driveways), back to the wall, face to the hall; whether it stands and which one — by the host's camp (`MetaRules.StallHere`: the chance by barracks level `MetaSettings.StallChance` = 35/45/55 %, the kind — any of the open ones). The stall (`Level/Sewer/Stall`, `SewerStallView`): an awning on four poles over a counter of crates, behind it the keeper — each kind has its own person, the same everywhere (`SewerStallRules.KeeperLook`), head to the player; the **draughtsman** puts two different blueprints of this run on the counter (`SewerStallRules.Offers`, drawn as in a house) — E takes one into the backpack (if it is full — onto the counter), the other goes away; the **collector** for a coloured item in the hand puts two random items one colour lower on the counter (`Trade`); the **stranger** (level 3) — a stub "nothing to offer yet". One deal per stall (`OpenKeys.Stall`), the server rechecks (`GameManager.CampSite.StallServer`); the camp's people and the keepers are a shared component `Resident` | Sewer, Items, UI | M |
+| M11 | ✅ 2026-12-04. **Reactor parts.** A new item `ItemCatalog.Reactor` (a 4 × 4 square, the colour byte is the part number, golden): a canister with a glowing core in a brass cage (`camp.py reactor_item` → `item_reactor_model.fbx`, a mesh piece of `generate_models.py`, the icon `item_icons.py`); with it in the backpack you move slower (`MetaSettings.PartCarrySpeed` = 0.75); it burns for almost nothing (`ReactorFuelCells` = 2 grey cells) — and since it is gone, it will appear again. At the start of every house the server (`SpawnReactorPartServer`) puts a part in a place free of loot, if the run's distance earned it and there is no part in the house, in the backpacks, in the body, on the shelves, racks or workbench (`MetaRules.PartToSpawn`, its own stream `Salt.ReactorPart`); the house where it lay is `GameManager.PartHouse` (replicated). Under every next house by a blank wall of the hall (not by a stall) a **courier** waits — always the same person (`ReactorCourier`, `MetaRules.CourierHere`); E with the part in the backpack — the part goes to the camp (`Camp.PartDelivered`), the reactor has one more part (the reactor stages — `CampBuildingView`, M5/M8). A failed run — the part is lost, later it appears again | Items, Level, Sewer, Player | M–L |
+| M12 | ✅ 2026-12-04 (by calculation, not by play). **Balance.** The part distances were calculated from the drive prices (`RunSettings.Quotas` 240/320/420/540/680, then +160): it was 1000/3000/7000 — parts in the 5th, 7th and 11th house, the third almost unreachable; now **900/2200/4000** — the 4th, 6th, 8th house for one player (for a team the prices are higher — earlier; `Data/Config/Meta`). Stalls slightly more often: **40/50/60 %** by barracks level (a stall in every second or third sewer). The building thresholds (houses 1/3/7/15, store 50/150/350/750, barracks 1/3/7) and the camp stages (2/5/9) are kept — the user approved them, check by play. The step with a part is 0.75, a part in the fire is 2 grey cells. A cheat to check: a part from F4 → "Items" — the courier waits for it from the next house. What the reactor gives — `Docs/Backlog.md` MP1 | Config | S |
+| M13 | ✅ 2026-12-04. **The chief and his tasks, light, clothes.** The chief at the HR tent with a "!" and calling phrases, by E — a task to the nearest goal on a sticky note visible to all (section 2); the camp hall is brighter; residents in knitted beanies and caps (`human.py` `beanie`, `cap`, hairstyles under them `<hairstyle>@beanie/@cap`), some with backpacks (`camp_backpack`, on the chest bone), three sit on the benches of the common table (`CampResident.Seated`, the sitting pose of `HumanRig`) | Level, Humans, UI | M |
+| M14 | ✅ 2026-12-04. **The new camp layout from the sketch.** A 3 × 3 room and the car bay behind a cordon of crates, three tunnels from the bay to three different locations, the zones: a board with chairs, barracks, a campfire with the newcomers' seat barrels (nickname on the barrel, they sit while choosing a look, the camera from the fire), the reactor in the middle, the food store with tables and racks by level, HR with the chief; models `camp_campfire`, `camp_chair`, `camp_seat` | Level, Game, Art | M |
 
-### Порядок и зависимости
+### Order and dependencies
 
-M1 → M2 → M3 → M4 → M5 → M6 → M7 — последовательно: каждый шаг опирается на предыдущий. M8 и M9 можно делать параллельно с
-M3–M7 (модели подменят временные префабы M5). M10 и M11 — после M5 (нужна канализация с местами под стойки), друг от друга не
-зависят.
+M1 → M2 → M3 → M4 → M5 → M6 → M7 go in sequence: each step rests on the previous one. M8 and M9 can be done in parallel with
+M3–M7 (the models will replace M5's temporary prefabs). M10 and M11 come after M5 (they need a sewer with places for stalls), they do not
+depend on each other.
 
-### Что меняется для коллеги
+### What changes for the colleague
 
-- В `CLAUDE.md` мета-прогрессия записана как точка стыковки для Саши (`GameManager.RunTotal`, `RunPhase.Failed`). Если он её
-  уже начал — договориться до M1; если нет — точка стыковки теперь `MetaRules` и конфиг `Meta`, строку в `CLAUDE.md` поправить.
-- Экран выбора класса уходит; класс и предмет — у построек лагеря.
+- In `CLAUDE.md` metaprogression is written as a junction point for Sasha (`GameManager.RunTotal`, `RunPhase.Failed`). If he has
+  already started it — agree before M1; if not — the junction point is now `MetaRules` and the `Meta` config, and the line in `CLAUDE.md` should be corrected.
+- The class choice screen goes away; the class and the item are at the camp's buildings.

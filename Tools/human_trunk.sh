@@ -4,7 +4,7 @@
 P="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$P/Logs/trunk}"
 WHO="${2:-backend}"
-BLENDER="${BLENDER:-/d/Apps/Steam/steamapps/common/Blender/blender.exe}"
+. "$(dirname "${BASH_SOURCE[0]}")/paths.sh"  # UNITY, BLENDER
 mkdir -p "$OUT/rows_$WHO" && rm -f "$OUT/rows_$WHO"/*.png
 "$BLENDER" -b --factory-startup --python-exit-code 1 --python "$P/Tools/Blender/human_trunk.py" -- "$OUT/rows_$WHO" "$WHO" $3 $4 $5 $6 2>&1 | grep -E "^TRUNK|TOPO|Error|Traceback|  File" | tail -8
 python - "$OUT" "$WHO" <<'PY'

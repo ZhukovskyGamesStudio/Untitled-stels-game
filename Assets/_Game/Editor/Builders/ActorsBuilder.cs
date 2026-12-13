@@ -13,6 +13,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.UI;
 using Stealth.UI;
+using Stealth.Configs;
 using static Stealth.EditorTools.AssetBuilder;
 using static Stealth.EditorTools.MaterialsBuilder;
 
@@ -53,10 +54,10 @@ namespace Stealth.EditorTools
             view.LinePrefab = Template("Line", new Vector2(10f, 3.5f), UiPalette.Ink.A(0.85f), null);
             view.HousePrefab = Template("House", new Vector2(36f, 36f), UiPalette.Ink, PaperBuilder.PaperSprite("house"));
             view.RingPrefab = Template("Ring", new Vector2(80f, 80f), UiPalette.Stamp, PaperBuilder.PaperSprite("ring"));
-            var cost = PaperBuilder.Ink(UIBuilder.R(area, "Cost", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(70f, 30f)), "0", 26, TextAnchor.MiddleCenter, PaperBuilder.Face.Hand, UiPalette.Pen);
-            cost.raycastTarget = false;
-            cost.gameObject.SetActive(false);
-            view.CostPrefab = cost;
+            // one pen icon per house kind (Tools/Art/generate_paper_ui.py house_kinds: house_office…)
+            var kinds = (Stealth.Level.HouseKind[])System.Enum.GetValues(typeof(Stealth.Level.HouseKind));
+            view.KindIcons = new Sprite[kinds.Length];
+            foreach (var k in kinds) view.KindIcons[(int)k] = PaperBuilder.PaperSprite("house_" + k.ToString().ToLowerInvariant());
         }
 
         internal const string RobotPrefabs = PrefabsDir + "/Robots";
@@ -594,7 +595,7 @@ namespace Stealth.EditorTools
         static void WalkingLegs(GameObject root, GameObject model)
         {
             var legs = root.AddComponent<ProceduralLegs>();
-            if (!ProceduralLegs.Bake(root.transform, model.transform, legs)) Object.DestroyImmediate(legs);
+            if (!RobotRigBaker.Legs(root.transform, model.transform, legs)) Object.DestroyImmediate(legs);
         }
 
         /// <summary>Navmesh robot: NetworkObject + server NetworkTransform + NavMeshAgent + RobotController + animator.</summary>
@@ -649,7 +650,7 @@ namespace Stealth.EditorTools
             model.transform.SetParent(root.transform, false);
             Paint(model, bodyMat, "RobotAccent", "SensorGlow");
             var b = LocalBounds(root);
-            RobotAnimator.BakePivots(model.transform);
+            RobotRigBaker.Pivots(model.transform);
             WalkingLegs(root, model);
 
             var col = root.AddComponent<CapsuleCollider>();
@@ -712,7 +713,7 @@ namespace Stealth.EditorTools
             model.transform.SetParent(root.transform, false);
             Paint(model, bodyMat, "RobotAccent", "SensorGlow");
             var b = LocalBounds(root);
-            RobotAnimator.BakePivots(model.transform);
+            RobotRigBaker.Pivots(model.transform);
             WalkingLegs(root, model);
             var col = root.AddComponent<BoxCollider>();
             col.center = b.center;

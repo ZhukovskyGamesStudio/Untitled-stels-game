@@ -27,7 +27,7 @@ namespace Stealth.Tests
         PlayerController Fresh()
         {
             if (m_Player != null) Object.DestroyImmediate(m_Player);
-            m_Player = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab"));
+            m_Player = Object.Instantiate(TestAssets.Player);
             return m_Player.GetComponent<PlayerController>();
         }
 

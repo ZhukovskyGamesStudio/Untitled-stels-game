@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Stealth.Configs;
 
 namespace Stealth.Enemies
 {
@@ -7,7 +8,7 @@ namespace Stealth.Enemies
     /// Procedural placeholder animation by part names (from the Blender models):
     /// rotors spin, wheels roll, legs swing while moving, flyers lean, walkers bob.
     /// Parts are animated through "*_Pivot" parents baked into the prefab by the asset builder
-    /// (<see cref="BakePivots"/>), because mesh origins sit at the model origin.
+    /// (RobotRigBaker in the editor), because mesh origins sit at the model origin.
     /// Runs on every peer from the replicated transform (speed is measured locally).
     /// </summary>
     public class RobotAnimator : MonoBehaviour
@@ -39,35 +40,8 @@ namespace Stealth.Enemies
 
         public float Speed => m_Speed;
 
-        /// <summary>Editor / builder: inserts a pivot above every moving part (rotors, wheels, legs, heads).</summary>
-        public static void BakePivots(Transform root)
-        {
-            var parts = new List<Transform>();
-            foreach (var t in root.GetComponentsInChildren<Transform>(true))
-                if (IsMovingPart(t.name) && !t.name.EndsWith(PivotSuffix) && (t.parent == null || !t.parent.name.EndsWith(PivotSuffix)))
-                    parts.Add(t);
-            foreach (var part in parts)
-            {
-                var r = part.GetComponent<Renderer>();
-                if (r == null) continue;
-                var b = r.bounds;
-                var pivot = new GameObject(part.name + PivotSuffix).transform;
-                pivot.SetParent(part.parent, true);
-                // Legs swing from the hip; heads turn around the body's vertical axis; rotors and wheels spin in place.
-                var axis = part.parent.position;
-                pivot.position = part.name.StartsWith("AccentLeg") ? new Vector3(b.center.x, b.max.y, b.center.z)
-                    : part.name.StartsWith("AccentHead") ? new Vector3(axis.x, b.center.y, axis.z)
-                    : b.center;
-                pivot.rotation = part.parent.rotation;
-                part.SetParent(pivot, true);
-            }
-        }
-
-        static bool IsMovingPart(string n) =>
-            n.StartsWith("AccentRotor") || n.StartsWith("AccentWheel") || n.StartsWith("AccentDrill") || (n.StartsWith("AccentLeg") && !IsJointedLeg(n)) || n.StartsWith("AccentHead");
-
         /// <summary>Thigh / shin of a leg that walks by inverse kinematics (<see cref="ProceduralLegs"/>), not by swinging.</summary>
-        static bool IsJointedLeg(string n) => n.Contains(ProceduralLegs.UpperSuffix) || n.Contains(ProceduralLegs.LowerSuffix);
+        internal static bool IsJointedLeg(string n) => n.Contains(ProceduralLegs.UpperSuffix) || n.Contains(ProceduralLegs.LowerSuffix);
 
         Detector m_Detector;
         RobotController m_Robot;

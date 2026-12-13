@@ -351,29 +351,6 @@ def model_car_on_stands():
 
 # --------------------------------------------------------------------------- equipment
 
-def model_tool_chest():
-    """A rolling tool chest: a cabinet of drawers on casters, a top chest with an open lid, side handle; 1.06 x 0.5 x 1.5."""
-    p = Parts()
-    w, d = 1.06, 0.48
-    cab = s.rbox((w, d, 0.9), (0, 0, 0.15 + 0.45), r=0.02, seg=2)
-    top = s.rbox((w, d * 0.92, 0.42), (0, 0.02, 1.05 + 0.21), r=0.02, seg=2)
-    p.add("Body", cab, top)
-    lid = s.rbox((w, 0.03, d * 0.92), (0, 0.24, 1.48 + d * 0.46 - 0.02), r=0.012)
-    p.add("Body", lid)
-    for k, (z0, hgt) in enumerate(((0.2, 0.1), (0.31, 0.1), (0.42, 0.1), (0.53, 0.1), (0.64, 0.14), (0.8, 0.22))):
-        p.add("Accent", s.rbox((w - 0.06, 0.006, 0.005), (0, -d / 2 - 0.002, z0 + hgt), r=0.0))
-        p.add("Trim", s.rbox((w * 0.5, 0.02, 0.016), (0, -d / 2 - 0.012, z0 + hgt * 0.55), r=0.006))
-    for z0 in (1.12, 1.22, 1.32):
-        p.add("Trim", s.rbox((w * 0.4, 0.02, 0.014), (0, -d / 2 + 0.01, z0), r=0.005))
-    p.add("Trim", rod((w / 2 + 0.03, -0.15, 0.95), (w / 2 + 0.03, 0.15, 0.95), 0.012, seg=8))
-    for x in (-w / 2 + 0.08, w / 2 - 0.08):
-        for y in (-d / 2 + 0.07, d / 2 - 0.07):
-            stem, wh = caster(x, y, 0.15, wheel_r=0.05)
-            p.add("Trim", stem)
-            p.add("Accent", wh)
-    p.finish()
-    return export("tool_chest")
-
 
 def model_tire_changer():
     """Tire changer: a cabinet with the turntable and its four jaws on top, a tyre clamped on it, the column at the back
@@ -420,30 +397,6 @@ def model_wheel_balancer():
     return export("wheel_balancer")
 
 
-def model_tire_rack():
-    """A steel tire rack, 2.0 x 0.55 x 2.0: four uprights, three levels of bars, tyres standing on edge in rows."""
-    p = Parts()
-    w, d, h = 2.0, 0.55, 2.0
-    for x in (-w / 2 + 0.03, w / 2 - 0.03):
-        for y in (-d / 2 + 0.03, d / 2 - 0.03):
-            p.add("Body", s.rbox((0.05, 0.05, h), (x, y, h / 2), r=0.006, vertical_only=True))
-    levels = (0.08, 0.72, 1.36)
-    for z in levels:
-        for y in (-0.12, 0.12):
-            p.add("Trim", rod((-w / 2 + 0.03, y, z), (w / 2 - 0.03, y, z), 0.018, seg=8))
-        for x in (-w / 2 + 0.03, w / 2 - 0.03):
-            p.add("Body", s.rbox((0.04, d, 0.04), (x, 0, z), r=0.005))
-    gaps = [(0, 7), (1, 6), (2, 5)]
-    for lvl, n in gaps:
-        z = levels[lvl] + WHEEL_R - 0.02
-        x0 = -w / 2 + 0.16
-        for k in range(n):
-            x = x0 + k * 0.235
-            p.add("Accent", tyre((x, 0, z), axis="X", r=WHEEL_R - 0.02, w=0.2, seg=16))
-    p.finish()
-    return export("tire_rack")
-
-
 def model_tire_stack():
     """Five worn tyres stacked on the floor, each a little off the one under it."""
     p = Parts()
@@ -452,23 +405,6 @@ def model_tire_stack():
         p.add("Accent", tyre((dx, dy, TYRE_W / 2 + k * TYRE_W), axis="Z", seg=20))
     p.finish()
     return export("tire_stack")
-
-
-def model_engine_stand():
-    """An engine block on a rotating stand: a T of legs on casters, the post, the mounting head, the block with its valve
-    cover, oil pan, pulley and exhaust manifold."""
-    p = Parts()
-    p.add("Body", s.rbox((0.08, 0.9, 0.06), (0.25, 0, 0.1), r=0.01), s.rbox((0.7, 0.08, 0.06), (0, 0.4, 0.1), r=0.01),
-          s.rbox((0.08, 0.08, 0.72), (0.25, 0.3, 0.46), r=0.01), rod((0.25, 0.3, 0.8), (0.05, 0.3, 0.8), 0.04, seg=10))
-    for x, y in ((0.25, -0.42), (0.25, 0.42), (-0.33, 0.4)):
-        stem, wh = caster(x, y, 0.07, wheel_r=0.035)
-        p.add("Trim", stem)
-        p.add("Accent", wh)
-    p.add("Accent", s.rbox((0.45, 0.62, 0.42), (-0.2, 0.0, 0.8), r=0.03), s.rbox((0.38, 0.55, 0.12), (-0.2, 0.0, 0.53), r=0.03))
-    p.add("Body", s.rbox((0.3, 0.6, 0.1), (-0.2, 0.0, 1.06), r=0.03))
-    p.add("Trim", s.rcyl(0.11, 0.05, (-0.2, -0.34, 0.75), axis="Y", seg=16), rod((0.03, -0.25, 0.85), (0.03, 0.25, 0.85), 0.035, seg=8))
-    p.finish()
-    return export("engine_stand")
 
 
 def model_engine_hoist():
@@ -693,12 +629,9 @@ MODELS = {
     "lift_car": model_lift_car,
     "lift_empty": model_lift_empty,
     "car_on_stands": model_car_on_stands,
-    # "tool_chest": now Tools/Blender/garage_shop.py (a designed model, skill designed-model)
     "tire_changer": model_tire_changer,
     "wheel_balancer": model_wheel_balancer,
-    # "tire_rack": now Tools/Blender/garage_shop.py (a designed model, skill designed-model)
     "tire_stack": model_tire_stack,
-    # "engine_stand": now Tools/Blender/garage_shop.py (a designed model, skill designed-model)
     "engine_hoist": model_engine_hoist,
     "air_compressor": model_air_compressor,
     "oil_drain": model_oil_drain,

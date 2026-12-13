@@ -161,6 +161,68 @@ namespace Stealth.EditorTools
             Link(art, ref art.SealedLadder, ladder);
             Link(art, ref art.Boards, boards);
             Link(art, ref art.ClothesHanger, hanger);
+            BuildTheoristFlat(art);
+        }
+
+        /// <summary>
+        /// The apartment block's conspiracy theorist's flat (TheoristFlat): his papers (one prefab per kind, each its own
+        /// texture from Tools/Art/generate_theorist_papers.py, a red pin at its top), the red thread between pins and the
+        /// manila folder stamped secret (its stamp a world text in the language: prop.secret). Decor without colliders.
+        /// </summary>
+        static void BuildTheoristFlat(LevelArt art)
+        {
+            const string dir = "Assets/_Game/Art/Textures/Theorist";
+            Material Printed(string name, string texture)
+            {
+                var m = Mat("Props", name, Color.white, smoothness: 0.05f);
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{texture}.png");
+                if (m.GetTexture("_BaseMap") != tex) { m.SetTexture("_BaseMap", tex); EditorUtility.SetDirty(m); }
+                return m;
+            }
+            var pin = Mat("Props", "TheoristPin", new Color(0.75f, 0.1f, 0.08f), smoothness: 0.5f);
+            var papers = new GameObject[Stealth.Level.TheoristFlat.PaperKinds];
+            for (int i = 0; i < papers.Length; i++)
+            {
+                int k = i;
+                papers[i] = Prefab($"{LevelPrefabBuilder.LevelPrefabs}/TheoristPaper{k}.prefab", () =>
+                {
+                    var go = new GameObject($"TheoristPaper{k}");
+                    var size = Stealth.Level.TheoristFlat.PaperSizes[k];
+                    // the cube's −Z face shows the picture upright: that face looks into the room
+                    Cube(go.transform, "Paper", Vector3.zero, new Vector3(size.x, size.y, 0.0006f), Printed($"TheoristPaper{k}", $"paper_{k}"), collider: false);
+                    Cube(go.transform, "Pin", new Vector3(0f, size.y / 2f - 0.02f, -0.004f), new Vector3(0.011f, 0.011f, 0.008f), pin, collider: false);
+                    return go;
+                });
+            }
+            LinkAll(art, ref art.TheoristPapers, papers);
+            Link(art, ref art.TheoristThread, Prefab($"{LevelPrefabBuilder.LevelPrefabs}/TheoristThread.prefab", () =>
+            {
+                var go = new GameObject("TheoristThread");
+                Cube(go.transform, "Thread", new Vector3(0f, 0f, 0.5f), new Vector3(0.0022f, 0.0022f, 1f), Mat("Props", "TheoristThread", new Color(0.8f, 0.08f, 0.06f), smoothness: 0.2f), collider: false);
+                return go;
+            }));
+            Link(art, ref art.SecretFolder, Prefab($"{LevelPrefabBuilder.LevelPrefabs}/SecretFolder.prefab", () =>
+            {
+                var go = new GameObject("SecretFolder");
+                var size = Stealth.Level.TheoristFlat.FolderSize;
+                const float thick = 0.01f;
+                Cube(go.transform, "Folder", new Vector3(0f, thick / 2f, 0f), new Vector3(size.x, thick, size.y), Printed("SecretFolder", "folder"), collider: false);
+                var face = new GameObject("Stamp", typeof(RectTransform));
+                face.transform.SetParent(go.transform, false);
+                face.AddComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                face.AddComponent<UnityEngine.UI.CanvasScaler>().dynamicPixelsPerUnit = 4f;
+                var rt = (RectTransform)face.transform;
+                rt.sizeDelta = new Vector2(size.x * 1000f, 60f);
+                rt.localScale = Vector3.one * 0.001f;
+                rt.localPosition = new Vector3(0f, thick + 0.0005f, 0.05f);
+                rt.localRotation = Quaternion.Euler(90f, 0f, -8f); // lying face up, stamped a little askew
+                var text = PaperBuilder.Ink(UIBuilder.R(rt, "Text", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(size.x * 1000f, 60f)), UIBuilder.L("prop.secret"), 34, TextAnchor.MiddleCenter, PaperBuilder.Face.Sans, Stealth.UI.UiPalette.Stamp);
+                text.fontStyle = FontStyle.Bold;
+                text.horizontalOverflow = HorizontalWrapMode.Overflow;
+                text.raycastTarget = false;
+                SetLayerRecursive(face, LevelMetrics.WorldTextLayer);
+                return go;
+            }));
         }
 
         internal static void BuildFittings(LevelArt art, Material[] util, Material led)

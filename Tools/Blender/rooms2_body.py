@@ -662,83 +662,6 @@ def model_wheelchair():
     return export("wheelchair")
 
 
-def model_iv_stand():
-    """Drip stand 1.9 m: a four-leg base on casters, a pole with a height collar, a crown of four up-turned hooks, a
-    bag on one hook with a drip chamber and a line clipped to the pole."""
-    body = [s.rcyl(0.045, 0.08, (0, 0, 0.11), seg=16, r=0.01, bevel_seg=1)]                # hub
-    acc = []
-    for k in range(4):
-        a = math.pi / 4 + k * math.pi / 2
-        e = Vector((math.cos(a), math.sin(a), 0)) * 0.305
-        body.append(bar((0, 0, 0.11), (e.x, e.y, 0.075), 0.014, seg=10))                   # legs
-        w, f = caster(e.x, e.y, 0.03, 0.022, 0.09)
-        acc.append(w)
-        body += f
-    body.append(bar((0, 0, 0.12), (0, 0, 1.2), 0.016, seg=12))                             # lower pole
-    body.append(bar((0, 0, 1.15), (0, 0, 1.86), 0.012, seg=12))                            # upper pole
-    body.append(s.lathe([(0.0, 1.16), (0.026, 1.16), (0.028, 1.17), (0.028, 1.21), (0.02, 1.22), (0.0, 1.22)],
-                        seg=14))                                                              # collar
-    body.append(s.rcyl(0.008, 0.04, (0.04, 0, 1.19), axis="X", seg=8, r=0.002, bevel_seg=1))
-    body.append(s.ball(0.014, (0.06, 0, 1.19), seg=10))                                    # collar knob
-    body.append(s.rcyl(0.022, 0.04, (0, 0, 1.8), seg=12, r=0.005, bevel_seg=1))            # crown hub
-    for k in range(4):
-        a = k * math.pi / 2
-        c, sn = math.cos(a), math.sin(a)
-        body.append(s.tube([(0, 0, 1.8), (0.09 * c, 0.09 * sn, 1.8), (0.125 * c, 0.125 * sn, 1.83),
-                            (0.12 * c, 0.12 * sn, 1.89)], 0.0065, res=1, segments_per=4))
-    s.part("Body", body)
-    acc.append(s.rbox((0.01, 0.006, 0.04), (0.115, 0, 1.8), r=0.002, seg=1))               # bag clip
-    # the line comes out of the drip chamber, loops out and is clipped to the pole
-    line = s.tube([(0.115, 0, 1.445), (0.15, -0.03, 1.25), (0.08, -0.04, 1.08), (0.02, -0.012, 1.02)],
-                  0.003, res=1, segments_per=8)
-    acc.append(s.rbox((0.03, 0.02, 0.03), (0.018, -0.012, 1.02), r=0.004, seg=1))         # clip on the pole
-    acc.append(s.rbox((0.016, 0.016, 0.03), (0.15, -0.03, 1.25), r=0.003, seg=1))          # roller clamp
-    s.part("Accent", acc)
-    bag = s.loft([(1.5, 0.03, 0.008, 2.5, 0.115), (1.54, 0.065, 0.02, 3.0, 0.115), (1.74, 0.07, 0.022, 3.5, 0.115),
-                  (1.8, 0.05, 0.012, 3.0, 0.115)], seg=20, round_caps=0.006)
-    chamber = s.rcyl(0.01, 0.07, (0.115, 0, 1.47), seg=12, r=0.003, bevel_seg=1)
-    s.part("Trim", [bag, chamber, line])
-    return export("iv_stand")
-
-
-def model_doctor_desk():
-    """Doctor's desk 1.4 x 0.7, top at 0.76: a three-drawer pedestal on the left, a panel leg on the right, a
-    modesty panel, a monitor (Eye) on a stand, a keyboard and mouse, and a stethoscope lying on the desk."""
-    body = [s.rbox((1.4, 0.7, 0.03), (0, 0, 0.745), r=0.01, seg=2)]                        # top
-    ped = s.rbox((0.42, 0.62, 0.72), (-0.47, 0.02, 0.37), r=0.012, seg=2)
-    for z in (0.28, 0.5):
-        s.groove(ped, "Z", z, 0.008, 0.004)
-    body.append(ped)
-    body.append(s.rbox((0.42, 0.6, 0.04), (-0.47, 0.03, 0.02), r=0.008, seg=1))             # plinth
-    body.append(s.rbox((0.03, 0.66, 0.73), (0.67, 0, 0.365), r=0.008, seg=2))              # panel leg
-    body.append(s.rbox((0.94, 0.02, 0.4), (0.2, 0.3, 0.52), r=0.006, seg=1))               # modesty panel
-    s.part("Body", body)
-    acc = []
-    acc.append(s.rbox((0.22, 0.16, 0.014), (0.1, 0.17, 0.764), r=0.005, seg=1))            # monitor foot
-    acc.append(s.rbox((0.05, 0.03, 0.22), (0.1, 0.19, 0.87), r=0.008, seg=1))             # neck
-    acc.append(s.rbox((0.56, 0.04, 0.34), (0.1, 0.16, 1.07), r=0.012, seg=2))             # housing
-    keyboard.add("Keys", (0.1, -0.13, 0.7545), light=True, mouse=0.33)
-    # stethoscope tubing: chest piece -> Y joint, then the two ear tubes
-    zs = 0.764
-    acc.append(s.tube([(-0.36, -0.16, zs), (-0.24, -0.22, zs), (-0.13, -0.12, zs), (-0.17, 0.0, zs),
-                       (-0.29, 0.02, zs)], 0.006, res=1, segments_per=6))
-    s.part("Accent", acc)
-    trim = []
-    for z in (0.17, 0.39, 0.62):
-        trim += bar_pull(-0.47, z, -0.29, 0.14)
-    trim.append(s.lathe([(0.0, 0.758), (0.026, 0.758), (0.028, 0.764), (0.024, 0.772), (0.008, 0.776),
-                         (0.0, 0.776)], seg=16, loc=(-0.38, -0.15, 0)))                    # chest piece
-    for k, end in enumerate(((-0.41, 0.06), (-0.39, 0.13))):
-        trim.append(s.tube([(-0.293 + 0.006 * k, 0.018 + 0.004 * k, zs),
-                            ((-0.29 + end[0]) / 2, (0.02 + end[1]) / 2 + 0.02, zs),
-                            (end[0], end[1], zs)], 0.0035, res=1, segments_per=5))        # binaurals
-        trim.append(s.ball(0.008, (end[0], end[1], zs), seg=10))                           # ear tips
-    trim.append(s.rcyl(0.008, 0.02, (-0.29, 0.02, zs), seg=10, r=0.002, bevel_seg=1))     # Y joint
-    s.part("Trim", trim)
-    s.part("Eye", [s.rbox((0.52, 0.008, 0.3), (0.1, 0.139, 1.075), r=0.003, seg=1)])
-    return export("doctor_desk")
-
-
 def heart(cx, cz, size, y0, y1):
     """A heart outline in the XZ plane extruded along Y."""
     pts = []
@@ -774,59 +697,6 @@ def model_defib_cabinet():
 
 
 # =========================================================================== nap room
-
-def model_bunk_bed():
-    """Bunk bed 1.0 x 2.0 x 1.8, long along Blender y, head at +y: four posts, two bed frames with slats and
-    mattresses, pillows, guard rails round the top bunk, head boards, and the foot end doubling as the ladder."""
-    body = []
-    for x in (-0.47, 0.47):
-        for y in (-0.97, 0.97):
-            body.append(s.rbox((0.06, 0.06, 1.8), (x, y, 0.9), r=0.012, seg=2))
-    for z in (0.3, 1.2):
-        for x in (-0.47, 0.47):
-            body.append(s.rbox((0.04, 1.9, 0.14), (x, 0, z), r=0.01, seg=2))              # side rails
-        for y in (-0.97, 0.97):
-            body.append(s.rbox((0.9, 0.04, 0.14), (0, y, z), r=0.01, seg=2))              # end rails
-        body.append(s.rbox((0.88, 1.88, 0.02), (0, 0, z + 0.03), r=0.005, seg=1))          # slat deck
-    for x in (-0.47, 0.47):
-        for z in (1.5, 1.7):
-            body.append(s.rbox((0.035, 1.9, 0.045), (x, 0, z), r=0.01, seg=2))           # top guards
-    for z, h in ((0.62, 0.36), (1.55, 0.36)):
-        body.append(s.rbox((0.9, 0.03, h), (0, 0.97, z), r=0.01, seg=2))                 # head boards
-    for z in (0.58, 0.82, 1.48, 1.7):
-        body.append(s.rbox((0.9, 0.04, 0.04), (0, -0.975, z), r=0.012, seg=2))            # ladder rungs
-    body.append(s.rbox((0.9, 0.04, 0.04), (0, -0.975, 1.02), r=0.012, seg=2))
-    s.part("Body", body)
-    acc = [s.rbox((0.86, 1.86, 0.16), (0, 0, z + 0.115), r=0.045, seg=3) for z in (0.3, 1.2)]
-    s.part("Accent", acc)
-    trim = [s.rbox((0.56, 0.32, 0.11), (0, 0.72, z + 0.235), r=0.045, seg=3) for z in (0.3, 1.2)]
-    trim += [s.rbox((0.84, 0.36, 0.05), (0, -0.7, z + 0.215), r=0.022, seg=2) for z in (0.3, 1.2)]  # folded blankets
-    s.part("Trim", trim)
-    return export("bunk_bed")
-
-
-def model_daybed():
-    """Daybed 2.0 x 0.9 x 0.6: a wooden box frame on short legs with a low back and arms, a mattress with a piped
-    seam, three back cushions and two round bolsters against the arms."""
-    body = [s.rbox((1.96, 0.86, 0.18), (0, 0.0, 0.17), r=0.015, seg=2)]                     # frame
-    body.append(s.rbox((2.0, 0.08, 0.36), (0, 0.41, 0.42), r=0.02, seg=2))                  # back
-    for x in (-0.96, 0.96):
-        body.append(s.rbox((0.07, 0.88, 0.28), (x, 0, 0.385), r=0.02, seg=2))             # arms
-    for x in (-0.9, 0.9):
-        for y in (-0.37, 0.37):
-            body.append(s.rcyl(0.026, 0.1, (x, y, 0.05), seg=14, r=0.004, bevel_seg=1, radius2=0.034))  # legs
-    s.part("Body", body)
-    mat = s.rbox((1.86, 0.78, 0.16), (0, -0.03, 0.33), r=0.04, seg=3)
-    s.groove(mat, "Z", 0.33, 0.01, 0.005)
-    s.part("Accent", [mat])
-    trim = []
-    for x in (-0.55, 0.0, 0.55):
-        c = s.rbox((0.52, 0.14, 0.26), (0, 0, 0), r=0.06, seg=3, taper=(0.94, 0.8))
-        trim += on([c], (x, 0.29, 0.53), (-0.2, 0, 0))
-    for x in (-0.84, 0.84):
-        trim.append(s.rcyl(0.085, 0.56, (x, -0.1, 0.49), axis="Y", seg=20, r=0.03, bevel_seg=2))
-    s.part("Trim", trim)
-    return export("daybed")
 
 
 def curtain(x0, x1, z0, z1, amp, period, thick=0.008, n_per=8):
@@ -899,32 +769,6 @@ def model_floor_cushions():
     return export("floor_cushions")
 
 
-def model_night_table():
-    """Bedside table 0.5 x 0.44: a carcass on tapered legs with a drawer that slides out (BodyDrawer0: a box behind
-    its front, the knob in it: Items.Storage) and an open niche, a top and a little lamp with a glowing shade (no book on it: a modelled book looked like loot to pick up)."""
-    body = [s.rbox((0.5, 0.44, 0.025), (0, 0, 0.3875), r=0.008, seg=2)]                    # top
-    cab = s.rbox((0.46, 0.4, 0.26), (0, 0.01, 0.255), r=0.01, seg=2)
-    cab = s.boolean(cab, s.rbox((0.4, 0.36, 0.1), (0, -0.04, 0.185), r=0.008, seg=1), "DIFFERENCE")  # niche
-    cab = s.boolean(cab, s.rbox((0.4, 0.37, 0.115), (0, -0.015, 0.3125), r=0.006, seg=1), "DIFFERENCE")  # drawer bay
-    s.bevel_edges(cab, 0.003, 1, angle=50)
-    body.append(cab)
-    drawer = [s.rbox((0.42, 0.02, 0.1), (0, -0.192, 0.315), r=0.006, seg=2)]               # drawer front
-    drawer += s.tray(-0.185, 0.185, -0.186, 0.15, 0.262, 0.08, t=0.01)
-    drawer.append(s.ball(0.014, (0, -0.205, 0.315), seg=12))                                # knob
-    s.part("BodyDrawer0", drawer)
-    for x in (-0.2, 0.2):
-        for y in (-0.16, 0.18):
-            body.append(s.rbox((0.026, 0.026, 0.14), (x, y, 0.07), r=0.005, seg=1, taper=(1.4, 1.4)))
-    s.part("Body", body)
-    acc = [s.lathe([(0.0, 0.398), (0.055, 0.398), (0.058, 0.405), (0.05, 0.42), (0.016, 0.428), (0.0, 0.43)],
-                   seg=20, loc=(0.11, 0.06, 0))]                                             # lamp base
-    acc.append(s.rcyl(0.008, 0.1, (0.11, 0.06, 0.475), seg=10, r=0.002, bevel_seg=1))       # stem
-    s.part("Accent", acc)
-    s.part("Eye", [s.lathe([(0.0, 0.48), (0.085, 0.48), (0.088, 0.485), (0.064, 0.595), (0.06, 0.6), (0.0, 0.6)],
-                           seg=24, loc=(0.11, 0.06, 0))])
-    return export("night_table")
-
-
 MODELS = {
     "rowing_machine": model_rowing_machine,
     "power_cage": model_power_cage,
@@ -938,14 +782,9 @@ MODELS = {
     "shoe_rack": model_shoe_rack,
     "exam_table": model_exam_table,
     "wheelchair": model_wheelchair,
-    # "iv_stand": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
-    # "doctor_desk": now Tools/Blender/office_desks.py (a designed model, skill designed-model)
     "defib_cabinet": model_defib_cabinet,
-    # "bunk_bed": now Tools/Blender/rest_rooms.py (a designed model, skill designed-model)
-    # "daybed": now Tools/Blender/rest_rooms.py (a designed model, skill designed-model)
     "curtain_divider": model_curtain_divider,
     "floor_cushions": model_floor_cushions,
-    # "night_table": now Tools/Blender/office_storage.py (a designed model, skill designed-model)
 }
 
 

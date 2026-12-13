@@ -1,6 +1,7 @@
 using UnityEngine;
+using Stealth.Enemies;
 
-namespace Stealth.Enemies
+namespace Stealth.Configs
 {
     /// <summary>Tuning of the wall camera (SecurityCameraConfig, next to the prefab).</summary>
     [CreateAssetMenu(menuName = "Stealth/Config/Devices/Camera", fileName = "SecurityCameraConfig")]

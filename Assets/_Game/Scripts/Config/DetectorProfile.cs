@@ -1,7 +1,8 @@
 using System;
 using UnityEngine;
+using Stealth.Enemies;
 
-namespace Stealth.Enemies
+namespace Stealth.Configs
 {
     /// <summary>
     /// Tuning of one kind of robot or device: a separate asset next to its prefab (…Config.asset), so that changing the

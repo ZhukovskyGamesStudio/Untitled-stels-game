@@ -1,7 +1,8 @@
 using System;
 using UnityEngine;
+using Stealth.Enemies;
 
-namespace Stealth.Enemies
+namespace Stealth.Configs
 {
     /// <summary>Procedural animation of a robot's parts (rotors, wheels, legs, lean, bob).</summary>
     [Serializable]

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Stealth.Game;
 
 namespace Stealth.Level
 {
@@ -373,10 +374,8 @@ namespace Stealth.Level
 
         static Vector3 Dir(Vector2 d) => new(d.x, 0f, d.y);
 
-        static float YawOf(Vector3 forward) => Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
-
         static void Put(City c, CityPropKind kind, Vector3 at, Vector3 forward, Vector3? scale = null, CitySlot paint = CitySlot.Stone, CitySlot pane = CitySlot.WindowDark) =>
-            c.Props.Add(new CityProp(kind, at, YawOf(forward), scale ?? Vector3.one, paint, pane));
+            c.Props.Add(new CityProp(kind, at, FlatMath.Yaw(forward), scale ?? Vector3.one, paint, pane));
 
         /// <summary>A solid in an edge's frame: u0..u1 along, v0..v1 out (either order), from the pavement up.</summary>
         static Bounds Flat(Edge e, float u0, float u1, float v0, float v1, float height, float y0 = WalkTop)
@@ -478,7 +477,7 @@ namespace Stealth.Level
                 bool seen = nSign > 0 ? (alongX ? yard.yMax > plane : yard.xMax > plane) : (alongX ? yard.yMin < plane : yard.xMin < plane);
                 if (!seen) continue;
                 bool isFront = Vector3.Dot(n, front) > 0.5f, side = Mathf.Abs(Vector3.Dot(n, front)) < 0.5f;
-                float yaw = YawOf(n);
+                float yaw = FlatMath.Yaw(n);
                 // a piece on the face: at a along it (world), o out of it, its origin at height y
                 void Piece(CityPropKind k, float a, float o, float y, Vector3 scale, CitySlot paint = CitySlot.Stone, CitySlot pane = CitySlot.WindowDark)
                 {

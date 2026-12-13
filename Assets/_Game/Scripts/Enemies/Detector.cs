@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Stealth.Game;
 using Stealth.Level;
 using UnityEngine;
+using Stealth.Configs;
 
 namespace Stealth.Enemies
 {

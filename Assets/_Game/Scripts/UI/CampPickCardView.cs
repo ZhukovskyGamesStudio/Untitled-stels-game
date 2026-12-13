@@ -16,5 +16,9 @@ namespace Stealth.UI
         [SerializeField] internal Text Name;
         [Tooltip("The tick on this player's pick.")]
         [SerializeField] internal Image Picked;
+        [Tooltip("The card's paper: a yellow note on this player's pick, plain paper on the others.")]
+        [SerializeField] internal Image Paper;
+        [Tooltip("The stamp «picked» across this player's pick.")]
+        [SerializeField] internal GameObject PickedStamp;
     }
 }

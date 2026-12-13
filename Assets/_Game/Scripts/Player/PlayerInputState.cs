@@ -16,7 +16,6 @@ namespace Stealth.Player
         public static PlayerInputState FromDevices(bool allowLook)
         {
             var s = new PlayerInputState();
-            var mouse = Mouse.current;
             if (Controls.Held(GameAction.Forward)) s.Move.y += 1;
             if (Controls.Held(GameAction.Back)) s.Move.y -= 1;
             if (Controls.Held(GameAction.Right)) s.Move.x += 1;
@@ -26,7 +25,7 @@ namespace Stealth.Player
             s.CrouchHeld = Controls.Held(GameAction.CrouchHold) && !GameSettings.CrouchToggle;
             s.CrouchToggle = Controls.Pressed(GameAction.CrouchToggle) || (GameSettings.CrouchToggle && Controls.Pressed(GameAction.CrouchHold));
             s.Jump = Controls.Pressed(GameAction.Jump);
-            if (allowLook && mouse != null) s.Look = mouse.delta.ReadValue();
+            if (allowLook) s.Look = Controls.PointerDelta;
             return s;
         }
     }

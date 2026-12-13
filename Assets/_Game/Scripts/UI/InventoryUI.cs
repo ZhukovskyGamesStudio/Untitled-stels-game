@@ -156,7 +156,7 @@ namespace Stealth.UI
 
         // ------------------------------------------------------------------ input
 
-        internal Vector2 MouseScreen => Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
+        internal Vector2 MouseScreen => Controls.PointerPosition;
 
         internal static bool CellIn(RectTransform grid, Camera cam, Vector2 screen, out Vector2Int cell)
         {
@@ -211,7 +211,7 @@ namespace Stealth.UI
             bool atTerminal = me != null && me.UsingTerminal != null; // its screen fills the view (the map terminal's sheet sat under the backpack)
             Ui.Show(Panel, me != null && !atTerminal);
             TooltipText = null;
-            if (me == null || Mouse.current == null || atTerminal)
+            if (me == null || !Controls.HasPointer || atTerminal)
             {
                 CancelDrag();
                 m_Hover = null; m_HoverCargo = null; m_HoverShelf = -1;
@@ -260,7 +260,6 @@ namespace Stealth.UI
 
         void HandleInput(PlayerController me, PlayerInventory inv)
         {
-            var mouse = Mouse.current;
             if (me.Downed || GameMenu.IsOpen || me.UsingTerminal != null) { CancelDrag(); m_Hover = null; m_HoverCargo = null; m_HoverShelf = -1; return; } // at a terminal the camera is far away
             if (Controls.Pressed(GameAction.StashAll)) Drops.StashAll(me, inv);
 
@@ -276,22 +275,22 @@ namespace Stealth.UI
                 // (it stayed its 1.5 s, and clicking again kept it up — play of P46, 2026-12-05)
                 if (m_Hover == null && m_HoverCargo == null && m_HoverShelf < 0 && m_HoverRobot == null) FullUntil = -1f;
                 // Grab it: the camera freezes and the cursor appears until the button is released.
-                if (m_Hover != null && mouse.leftButton.wasPressedThisFrame)
+                if (m_Hover != null && Controls.ClickPressed)
                 {
                     BeginWorldDrag(m_Hover);
                     PlayerController.HoldCursor = true;
                 }
-                else if (m_HoverCargo != null && mouse.leftButton.wasPressedThisFrame)
+                else if (m_HoverCargo != null && Controls.ClickPressed)
                 {
                     BeginCargoDrag(m_HoverCargo);
                     PlayerController.HoldCursor = true;
                 }
-                else if (m_HoverShelf >= 0 && mouse.leftButton.wasPressedThisFrame)
+                else if (m_HoverShelf >= 0 && Controls.ClickPressed)
                 {
                     BeginShelvedDrag(m_HoverShelf, m_HoverShelved, m_HoverShelfCell);
                     PlayerController.HoldCursor = true;
                 }
-                else if (m_HoverRobot != null && mouse.leftButton.wasPressedThisFrame)
+                else if (m_HoverRobot != null && Controls.ClickPressed)
                 {
                     BeginRobotDrag(m_HoverRobot);
                     PlayerController.HoldCursor = true;
@@ -319,7 +318,7 @@ namespace Stealth.UI
             if (Source == DragSource.Bench && (InventoryBenchView.BenchStash == null || InventoryBenchView.BenchStash.IndexOf(DragBenched) < 0)) { CancelDrag(); return; }
             if (Source == DragSource.Shelf && !ShelfView.ShelvedStillThere(me)) { CancelDrag(); return; }
 
-            m_DragTravel += mouse.delta.ReadValue().magnitude;
+            m_DragTravel += Controls.PointerDelta.magnitude;
             if (Controls.Pressed(GameAction.Rotate))
             {
                 DragRot = ItemCatalog.Turned(DragRot);
@@ -330,7 +329,7 @@ namespace Stealth.UI
                 DragRot = ItemCatalog.Mirrored(DragRot);
                 GrabCell = Vector2Int.zero;
             }
-            if (!mouse.leftButton.isPressed) // released (or the press was lost)
+            if (!Controls.ClickHeld) // released (or the press was lost)
             {
                 Drops.Drop(me, inv, over, cell - GrabCell, mouseRay, cell);
                 CancelDrag();
@@ -339,7 +338,7 @@ namespace Stealth.UI
 
         void BeginDrag(Target over, Vector2Int cell, PlayerInventory inv)
         {
-            bool press = Mouse.current.leftButton.wasPressedThisFrame;
+            bool press = Controls.ClickPressed;
             if (over is Target.Backpack or Target.Belt)
             {
                 int idx = inv.Backpack.IndexAt(cell);
@@ -348,7 +347,7 @@ namespace Stealth.UI
                 if (idx < 0) return;
                 var e = inv.Items[idx];
                 TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
-                if (!press) return;
+                if (!press || PlayerInventory.Frozen) return; // (in the camp the picks stay where the stands put them)
                 Source = DragSource.Inventory;
                 DragIndex = idx;
                 StartShape(e, cell);
@@ -370,7 +369,7 @@ namespace Stealth.UI
                 if (idx < 0) return;
                 var e = inv.Items[idx];
                 TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
-                if (!press) return;
+                if (!press || PlayerInventory.Frozen) return;
                 Source = DragSource.Inventory;
                 DragIndex = idx;
                 DragShape = e.Shape; DragColor = e.Color; DragRot = 0;

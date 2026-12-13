@@ -39,7 +39,7 @@ namespace Stealth.Tests
         [Test]
         public void WriteDecor()
         {
-            var art = UnityEditor.AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var looks = new List<(string name, StyleGeometry g)>();
             foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:VisualStyle"))
             {
@@ -79,7 +79,7 @@ namespace Stealth.Tests
         [Test]
         public void WriteScene()
         {
-            var art = UnityEditor.AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var lines = new List<string>();
             try
             {

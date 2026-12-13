@@ -3,36 +3,36 @@ name: stealth-code
 description: How to write and change code in the USG (untitled stels game) Unity project — layering (pure rules / components / UI presenters), the detector hierarchy and interfaces, prefab-only runtime, networking rules, naming, and checklists for adding a robot, a sensor, a level piece or a UI element. Use before writing or refactoring any C# in Assets/_Game.
 ---
 
-# Как писать код в этом проекте
+# How to write code in this project
 
-Сначала прочитай `CLAUDE.md` (архитектура, структура папок). Здесь — правила и чек-листы.
+Read `CLAUDE.md` first (architecture, folder structure). Here — the rules and checklists.
 
-## Три слоя
+## Three layers
 
-1. **Чистое правило** (plain C# / static, без `UnityEngine.Object`, сети, физики, `Time.time`).
-   Время (`now`, `dt`) и случайность (`System.Random`) — параметрами. Сюда — всё, что решает «что должно произойти».
-   Каждое правило покрыто тестом в `Tests/Core` (сборка тестов своего слоя).
-   **Файл правила — в `Scripts/Core/<Папка>/`** (сборка `Stealth.Core`, неймспейс тот же, что у папки: `Stealth.Level` и т. д.).
-   Core не видит `Stealth.Game`: компонент, `ActiveLevel`, `GameManager`, `Tuning`, `Session`, `Sfx` оттуда недоступны — правило получает
-   нужное параметром (группа настроек, `SpotSet` вместо `PropSpots`) или через интерфейс. `CoreBoundaryTests` запрещают в Core
-   `MonoBehaviour`/`ScriptableObject`, ссылки на пакеты (ввод, UI, рендер, навмеш, сеть) и вызовы сцены, кадра и приложения
-   (`GetComponent`, `Instantiate`, `Destroy`, `Physics`, `NavMesh*`, `Resources`, `Time.`, `Application.`, `Input.`); исключение — `Loc` (строки из `Resources`).
-   Держать `GameObject`/`Transform` полем данных (префаб в группе настроек) можно. Тип, которому нужно и то, и другое, — дели:
-   чистая часть в Core, работа со сценой в Game (`PlayerLooks` / `PlayerPaint`, `PropDressing` / `PropSpots`).
-   Что ещё не в Core и почему — `python Tools/asmdef_map.py --core-files Logs/core_files.txt --mixed`.
-2. **Компонент** (`NetworkBehaviour` / `MonoBehaviour`) — читает ввод, физику, сеть; вызывает правило; применяет результат.
-   Никаких развесистых `if` с балансом внутри компонента: если логика растёт — выноси в правило.
-3. **Презентер UI** — только показывает элементы префаба (`Ui.Show`, `Ui.Set`, `UiPool<T>`). Что показывать — решает правило (`ReticleRules`, `HintRules`, `BannerQueue`…).
-   Презентеры — в `Scripts/UI` (сборка `Stealth.UI`, над Game). Игра UI не видит: экран сам читает игру; если игре нужно что-то
-   от экрана — флаг в `UiFocus` (меню, чит-панель, сплеш) или статическое событие, на которое экран подписывается
-   (`PlayerController.LocalHit` → `GameHUD.FlashHit`). Префаб экрана в поле игрового компонента — полем `MonoBehaviour`
-   (`SewerLocation.SignPrefab`), методы зовёт UI (`SewerRoute`). Автопилот — `Scripts/Dev` (`Stealth.Dev`, видит всё). Слои стережёт `AssemblyLayerTests`.
+1. **A pure rule** (plain C# / static, no `UnityEngine.Object`, network, physics, `Time.time`).
+   Time (`now`, `dt`) and randomness (`System.Random`) are parameters. Everything that decides "what should happen" goes here.
+   Every rule is covered by a test in `Tests/Core` (the test assembly of its own layer).
+   **A rule's file goes in `Scripts/Core/<Folder>/`** (the `Stealth.Core` assembly, the namespace is the folder's: `Stealth.Level` and so on).
+   Core does not see `Stealth.Game`: a component, `ActiveLevel`, `GameManager`, `Tuning`, `Session`, `Sfx` are unavailable from there — the rule gets
+   what it needs as a parameter (a settings group, `SpotSet` instead of `PropSpots`) or through an interface. `CoreBoundaryTests` forbid in Core
+   `MonoBehaviour`/`ScriptableObject`, references to packages (input, UI, render, navmesh, network) and calls into the scene, the frame and the application
+   (`GetComponent`, `Instantiate`, `Destroy`, `Physics`, `NavMesh*`, `Resources`, `Time.`, `Application.`, `Input.`); the exception is `Loc` (strings from `Resources`).
+   Holding a `GameObject`/`Transform` as a data field (a prefab in a settings group) is allowed. A type that needs both — split it:
+   the pure part in Core, the scene work in Game (`PlayerLooks` / `PlayerPaint`, `PropDressing` / `PropSpots`).
+   What is not in Core yet and why — `python Tools/asmdef_map.py --core-files Logs/core_files.txt --mixed`.
+2. **A component** (`NetworkBehaviour` / `MonoBehaviour`) — reads input, physics, the network; calls the rule; applies the result.
+   No sprawling `if`s with balance inside a component: if the logic grows, move it out into a rule.
+3. **A UI presenter** — only shows the elements of a prefab (`Ui.Show`, `Ui.Set`, `UiPool<T>`). What to show is decided by a rule (`ReticleRules`, `HintRules`, `BannerQueue`…).
+   Presenters live in `Scripts/UI` (the `Stealth.UI` assembly, above Game). The game does not see UI: the screen reads the game itself; if the game needs something
+   from a screen, it is a flag in `UiFocus` (menu, cheat panel, splash) or a static event the screen subscribes to
+   (`PlayerController.LocalHit` → `GameHUD.FlashHit`). A screen prefab in a game component's field is a `MonoBehaviour` field
+   (`SewerLocation.SignPrefab`), and UI calls the methods (`SewerRoute`). The autopilot is `Scripts/Dev` (`Stealth.Dev`, sees everything). `AssemblyLayerTests` guard the layers.
 
-Пример: `RobotController` (тело и датчики) → `RobotBrain` (решения) → `IRobotBody` (что сделать телом).
-Тест мозга работает с `FakeBody` и `FakeIntruder` из `Tests/Game/Fakes.cs`.
+Example: `RobotController` (body and sensors) → `RobotBrain` (decisions) → `IRobotBody` (what to do with the body).
+The brain test works with `FakeBody` and `FakeIntruder` from `Tests/Core/Fakes.cs`.
 
 
-**No partial classes** (`NoPartialClassTests`, no exceptions since 2026-12-09). A class is small and does one job;
+**No partial classes** (`NoPartialClassTests`, no exceptions). A class is small and does one job;
 a bigger job is several classes. A part with its own inputs and state is its own class: a static planner in Core, a plain
 class owned by the component. Parts that share one working context get that context as a class of its own
 (`PlanContext` for the plan's planners, `BuildSite` for the scene's builders) and take it as a parameter or in the
@@ -55,33 +55,33 @@ How the big components are cut (one pattern for all of them):
   helpers (`Prefab`, `Child`, `Paint`, folders); each subject is a static `<Subject>Builder` (`LevelPrefabBuilder`,
   `ActorsBuilder`, `UIBuilder`, `PaperBuilder`, `MaterialsBuilder`…) that sees the helpers through `using static`.
 
-## Объекты в рантайме — только из префабов
+## Runtime objects — only from prefabs
 
-- Нельзя: `new GameObject(...)` + `AddComponent`, `GameObject.CreatePrimitive`, `new Texture2D` для UI, сборка UI в `OnGUI`.
-- Можно: `Instantiate(prefabField)`, пулы `UiPool<T>` поверх префаба-элемента, включение/выключение заранее собранных детей.
-- Префабы создаёт `Editor/AssetBuilder.cs` и сборщики по смыслу в `Editor/Builders/` (`LevelPrefabBuilder`, `ActorsBuilder`, `UIBuilder`, `SceneBuilder`, `MaterialsBuilder`…).
-  Новый префаб: метод `Build…()` в сборщике своего предмета + вызов `Prefab(path, Build…)` + ссылка в поле, откуда его инстанцируют.
-- Один `MonoBehaviour` = один файл с тем же именем. Иначе в префабе будет «Missing Script» (`PrefabIntegrityTests` это ловит).
+- Forbidden: `new GameObject(...)` + `AddComponent`, `GameObject.CreatePrimitive`, `new Texture2D` for UI, building UI in `OnGUI`.
+- Allowed: `Instantiate(prefabField)`, `UiPool<T>` pools over an element prefab, enabling/disabling children built in advance.
+- Prefabs are created by `Editor/AssetBuilder.cs` and the builders by subject in `Editor/Builders/` (`LevelPrefabBuilder`, `ActorsBuilder`, `UIBuilder`, `SceneBuilder`, `MaterialsBuilder`…).
+  A new prefab: a `Build…()` method in the builder of its subject + a `Prefab(path, Build…)` call + a reference in the field it is instantiated from.
+- One `MonoBehaviour` = one file with the same name. Otherwise the prefab gets a "Missing Script" (`PrefabIntegrityTests` catch it).
 
-## Контент — не в сцене (P27)
+## Content — not in the scene
 
-- Сцена — только загрузчик (`Boot`): новое «всегда нужное» (экран, сетевой префаб) — полем `GameRoot` (`Data/Content/Game.asset`), не объектом сцены и не полем компонента сцены: прямая ссылка из сцены построит ассет и в плеер, и в контент — две копии, и стиль, который ищет материалы по объекту, их не узнает.
-- Нужное не каждому дому — ссылкой `Loadable<T>` в каталоге (`LevelArt.RoomProps`, `ShapeMapsContent`), в список дома — `HouseManifest`; загрузка до постройки, отпускание после (`LevelArt.LoadSteps/ReleaseUnwanted`; стили — виды домов, семейства моделей, сканы: `VisualStyles.LoadSteps/ReleaseUnwanted`). Вне режима игры `Loadable` грузится из проекта по требованию — тесты и инструменты работают как раньше.
-- Настройки — `GameConfig.Load()` / `Tuning`, не `Resources`.
+- The scene is only a loader (`Boot`): a new "always needed" thing (a screen, a network prefab) goes in a `GameRoot` field (`Data/Content/Game.asset`), not as a scene object and not as a field of a scene component: a direct reference from the scene builds the asset into both the player and the content — two copies, and a style that looks materials up by object will not recognise them.
+- What not every house needs — a `Loadable<T>` reference in a catalog (`LevelArt.RoomProps`, `ShapeMapsContent`), in the house list — `HouseManifest`; load before building, release after (`LevelArt.LoadSteps/ReleaseUnwanted`; styles — house looks, model families, scans: `VisualStyles.LoadSteps/ReleaseUnwanted`). Outside play mode a `Loadable` loads from the project on demand — tests and tools work the same way.
+- Settings — `GameConfig.Load()` / `Tuning`, not `Resources`.
 
-## Сеть — отдельная сборка
+## Network — a separate assembly
 
-- `Stealth.Game` не ссылается на Netcode и Steam (`NetworkBoundaryTests` упадут). `NetworkBehaviour`, `NetworkVariable`, `Rpc`, `NetworkManager` — только в `Scripts/Net` (`Stealth.Net`).
-- Сетевой игровой объект = игровой компонент (`MonoBehaviour`, обычные поля) + **двойник** `…Net : NetworkBehaviour` на том же префабе.
-  - Состояние: игровой компонент держит поля; двойник на авторитете зовёт `PushState()` (только изменения → `NetworkVariable`), на остальных — `Apply…(...)` в игровой компонент.
-  - Запросы клиента: игровой компонент зовёт метод link-интерфейса (`IPlayerLink.SendRevive`, `IInventoryLink.RequestPickup`…), двойник шлёт RPC,
-    на сервере вызывает обработчик игрового компонента (`OnReviveRequest`, `PickupServer`), который **перепроверяет** условия. Без link (тесты) — вызывай обработчик сразу.
-  - Эффекты для всех: link-метод (`IDetectorLink.BroadcastPulse`, `IGameLink.BroadcastBanner`) → RPC `SendTo.Everyone` → `Receive…/Show…` в игровом компоненте.
-- Спавн/деспавн сетевых префабов — `Session.Spawn(prefab, pos, rot, configure)` / `Session.Despawn(go)`; настройку делай в `configure`, двойник отправит её вместе со спавном.
-- Сервер ли мы — `IsServer` компонента (выставляет двойник) или `Session.IsServer`; общее время — `Session.ServerTime` (детерминированные качания камер, лидаров, лазеров).
-- Новый сетевой объект: игровой компонент + двойник в `Scripts/Net` + `AddComponent` двойника в `Editor/Builders/ActorsBuilder.cs` + строка в `NetworkBoundaryTests.EveryNetworkedGameComponentHasItsTwin`.
-- Новое поле, которое должны видеть все: поле в игровом компоненте → `NetworkVariable` + строка в `PushState`/`Pull` двойника. Для `Detector` — поле в `DetectorSnapshot`.
-- Тестовые хуки — только в `DevFlags`. Не добавляй статические «ForTest»-флаги в игровые классы. Игра их только читает (флаг на один раз — `DevFlags.TakeSeed/TakeLevel`), ставит автопилот — `DevFlagsTests`.
+- `Stealth.Game` does not reference Netcode and Steam (`NetworkBoundaryTests` will fail). `NetworkBehaviour`, `NetworkVariable`, `Rpc`, `NetworkManager` — only in `Scripts/Net` (`Stealth.Net`).
+- A network game object = a game component (`MonoBehaviour`, plain fields) + a **twin** `…Net : NetworkBehaviour` on the same prefab.
+  - State: the game component holds the fields; the twin on the authority calls `PushState()` (only the changes → `NetworkVariable`), on the others — `Apply…(...)` into the game component.
+  - Client requests: the game component calls a method of a link interface (`IPlayerLink.SendRevive`, `IInventoryLink.RequestPickup`…), the twin sends an RPC,
+    on the server it calls the game component's handler (`OnReviveRequest`, `PickupServer`), which **rechecks** the conditions. Without a link (tests) — call the handler directly.
+  - Effects for everyone: a link method (`IDetectorLink.BroadcastPulse`, `IGameLink.BroadcastBanner`) → RPC `SendTo.Everyone` → `Receive…/Show…` in the game component.
+- Spawning/despawning network prefabs — `Session.Spawn(prefab, pos, rot, configure)` / `Session.Despawn(go)`; do the setup in `configure`, the twin sends it along with the spawn.
+- Whether we are the server — the component's `IsServer` (set by the twin) or `Session.IsServer`; shared time — `Session.ServerTime` (deterministic swings of cameras, lidars, lasers).
+- A new network object: a game component + a twin in `Scripts/Net` + `AddComponent` of the twin in `Editor/Builders/ActorsBuilder.cs` + a line in `NetworkBoundaryTests.EveryNetworkedGameComponentHasItsTwin`.
+- A new field everyone must see: a field in the game component → a `NetworkVariable` + a line in the twin's `PushState`/`Pull`. For `Detector` — a field in `DetectorSnapshot`.
+- Test hooks — only in `DevFlags`. Do not add static "ForTest" flags to game classes. The game only reads them (a one-shot flag — `DevFlags.TakeSeed/TakeLevel`), the autopilot sets them — `DevFlagsTests`.
 
 ## Static state survives Play
 
@@ -97,7 +97,7 @@ How the big components are cut (one pattern for all of them):
 
 
 
-## Fields: public only for another layer (A27, 2026-12-10)
+## Fields: public only for another layer
 
 - A field is `public` only when another layer (Core, Game, UI, Net) names it; otherwise `internal` — `[SerializeField] internal`
   where Unity saves it (a component's prefab reference, a config's or a `[Serializable]` group's number). `EncapsulationTests`
@@ -111,7 +111,7 @@ How the big components are cut (one pattern for all of them):
 - Reflection over "public fields" misses all of this: take `IsAssembly` fields and `k__BackingField`s too (`LayoutFingerprint`,
   `TuningTests.PrefabsHoldNoTuningNumbers` count `[SerializeField]` fields).
 
-## Dependencies you can read from the code (A28–A36, 2026-12-10)
+## Dependencies you can read from the code
 
 `Tests/Project/DependencyTests.cs` keeps these; each test's message says how to fix a violation.
 
@@ -164,7 +164,7 @@ How the big components are cut (one pattern for all of them):
   be extracted: return an enum of what to do (`RoleRules.Act` → `RoleAct`), keep the side effects in the component, test the rule in
   `Tests/Core`. Dispatchers (`UseKind` → handler) and engine glue stay in the component.
 
-## How long state lives: five layers (A34, 2026-12-10)
+## How long state lives: five layers
 
 | Layer | Lives | Begins (only here — `ScopesBeginOnlyAtTheirBoundaries`) | Declare it as |
 | --- | --- | --- | --- |
@@ -182,53 +182,57 @@ How the big components are cut (one pattern for all of them):
   numbers) is reset by the server where its scope begins (`GameStarts`: `StartRunServer`, `StartLevelSteps`) and reaches clients by
   replication; it is not a `Scoped` — a client beginning a scope could wipe values that arrived a moment before.
 
-## Стиль
+## Style
 
-- Приватные поля `m_Name`, статические приватные `s_Name`, всё публичное и константы — `PascalCase`.
-- Идентификаторы и комментарии — английские; всё, что видит игрок, — ключ из `Resources/Strings/*.csv` (`key,ru,en`): `Loc.T("hud.x")`, `Loc.F("hud.x", n)`, `Loc.Plural("x", n)`;
-  подпись в префабе — `L("key")` в сборщике (кладёт `LocText`); текст по сети — `Loc.Pack(key, args)` → `Loc.Unpack` у каждого пира. `LocalizationTests` ловят
-  кириллицу в коде (кроме `[Tooltip]`, комментариев, `DevAutomation*` и строк с `// loc-ok`) и ключи без перевода.
-- Текст на экране — зло: ничего очевидного, никаких объяснений. Действие у цели — иконка прицела (`ReticleRules`), клавиша — строка в стопке справа снизу (`HintRules`: `[клавиша] слово`).
-- `<summary>` у каждого публичного типа: что это и зачем (не пересказ кода).
-- Числа баланса — в конфиги (`Data/Config/*`; у робота, устройства и лазера — свой `<Префаб>Config.asset` рядом с префабом): поле в нужной группе настроек
-  (`[Serializable]` класс рядом с правилом, например `RunSettings` в `RunState.cs`) с `[Tooltip]` и значением по умолчанию.
-  Правило получает группу параметром (`new RunState(settings)`, `LevelGenerator.Generate(seed, level, building, security)`),
-  компонент — через `Tuning.Player/Run/Level/Items`, робот/устройство — через своё поле `Profile`.
-- В компонентах префабов роботов и устройств **не бывает** `public float/int` полей (`TuningTests.PrefabsHoldNoTuningNumbers`): только ссылки.
-- Геометрия и то, что не тюнится (размер клетки, высота этажа), — константы (`LevelMetrics`).
-- Никаких `GetComponent` в `Update` по всем объектам — держи ссылки или используй виртуальные свойства базового класса (`Detector.IsChasing`).
+- Private fields `m_Name`, private statics `s_Name`, everything public and constants — `PascalCase`.
+- Identifiers and comments are English; everything the player sees is a key from `Resources/Strings/*.csv` (`key,ru,en`): `Loc.T("hud.x")`, `Loc.F("hud.x", n)`, `Loc.Plural("x", n)`;
+  a label in a prefab is `L("key")` in the builder (it adds `LocText`); text over the network — `Loc.Pack(key, args)` → `Loc.Unpack` on each peer. `LocalizationTests` catch
+  Cyrillic in code (except `[Tooltip]`, comments, `DevAutomation*` and lines with `// loc-ok`) and keys without a translation.
+- Text on screen is evil: nothing obvious, no explanations. An action at the target is a reticle icon (`ReticleRules`), a key is a line in the stack at the bottom right (`HintRules`: `[key] word`).
+- `<summary>` on every public type: what it is and what it is for (not a retelling of the code).
+- Balance numbers go to configs (`Data/Config/*`; a robot, a device and a laser each have their own config asset `<Prefab>Config` beside the prefab): a field in the right settings group
+  (a `[Serializable]` class beside the rule, for example `RunSettings` in `RunState.cs`) with a `[Tooltip]` and a default value.
+  A rule gets the group as a parameter (`new RunState(settings)`, `LevelGenerator.Generate(seed, level, building, security)`),
+  a component — through `Tuning.Player/Run/Level/Items`, a robot/device — through its own `Profile` field.
+- Components in robot and device prefabs **have no** `public float/int` fields (`TuningTests.PrefabsHoldNoTuningNumbers`): references only.
+- Geometry and what is not tuned (the cell size, the floor height) are constants (`LevelMetrics`).
+- A setting is read as it is — `Tuning.Level.Security.Danger.DeadSearchTime` — never with `?.` and a literal fallback: the default
+  lives in the settings class, a second copy of it in a component drifts.
+- Distances and yaws on the floor are `FlatMath` (Core/Game: `Distance`, `Length`, `SqrDistance` for comparing, `Yaw`), a smoothstep is
+  `Mathf.SmoothStep(0f, 1f, t)`: no private copies (`ConventionTests.FloorMeasuresComeFromFlatMath`).
+- No `GetComponent` in `Update` over all objects — keep references or use the base class's virtual properties (`Detector.IsChasing`).
 
-## Чек-лист: новый робот или датчик
+## Checklist: a new robot or sensor
 
-1. Значение в `RobotKind` (в конец перечисления) → `RobotInfo.Name/Senses` → строка в ростере `RobotRoster.DefaultRobots/DefaultDevices`
-   (и в `Data/Config/Level.asset` → Security → Roster, если ассет уже создан), `CanUseStairs`, `IsDevice`.
-2. Подвижный на навмеше: только префаб — `MobileRobot(...)` в `Editor/Builders/ActorsBuilder.cs`; начальные `RobotSenses`/`RobotTraits`/`AnimationSettings`
-   из лямбды попадут в новый `Robot<Kind>Config.asset` рядом с префабом (дальше настраивается он, сборщик его не трогает). Новый канал чувств — в `RobotController.Sense()` + формула в `SensorMath` + тест.
-   Своё движение: класс `: SecurityDevice`, датчики в `TickServer()` через `Notice/Forget/Trip`, визуал в `TickLocal()`; префаб — `Device<T>(...)`.
-   Его числа — класс `…Profile : DeviceProfile` (свой файл в `Scripts/Config`), поле `public …Profile Profile` + `Device => Profile`,
-   в сборщике `x.Profile = Profile<…Profile>("ИмяПрефаба")`.
-3. Модель — в `Tools/Blender/robots.py` (части `Body`/`Accent*`/`Eye*`; `AccentLeg*`, `AccentWheel*`, `AccentRotor*`, `AccentHead` анимируются автоматически).
-   Насадки-датчики (`SensorRig`: глаз, микрофоны, щупы, нос) ставятся `MobileRobot` сам по `eyePos`/`radius` — проверь на скриншоте `gallery`, что они не утонули в модели.
-   Новое чувство — новая насадка в `robots.py` (`attach_*`) и строка в `SensorRig.Mounts`.
-4. `FORCE=1 Tools/dev.sh assets`, `Tools/dev.sh tests` (`PrefabIntegrityTests` проверит ссылки и вид), сценарий `gallery` со скриншотом.
+1. A value in `RobotKind` (at the end of the enum) → `RobotInfo.Name/Senses` → a line in the roster `RobotRoster.DefaultRobots/DefaultDevices`
+   (and in `Data/Config/Level.asset` → Security → Roster, if the asset is already created), `CanUseStairs`, `IsDevice`.
+2. A mobile one on the navmesh: only a prefab — `MobileRobot(...)` in `Editor/Builders/ActorsBuilder.cs`; the initial `RobotSenses`/`RobotTraits`/`AnimationSettings`
+   from the lambda go into the new `Robot<Kind>Config` (an asset) beside the prefab (it is tuned from then on, the builder does not touch it). A new sense channel — in `RobotController.Sense()` + a formula in `SensorMath` + a test.
+   Its own movement: a class `: SecurityDevice`, the sensors in `TickServer()` through `Notice/Forget/Trip`, the visuals in `TickLocal()`; the prefab — `Device<T>(...)`.
+   Its numbers are a class `…Profile : DeviceProfile` (its own file in `Scripts/Config`), a field `[SerializeField] internal …Profile Profile` + `protected override DeviceProfile Device => Profile`,
+   in the builder `x.Profile = Profile<…Profile>("PrefabName")`.
+3. The model — in `Tools/Blender/robots.py` (parts `Body`/`Accent*`/`Eye*`; `AccentLeg*`, `AccentWheel*`, `AccentRotor*`, `AccentHead` are animated automatically).
+   The sensor attachments (`SensorRig`: eye, microphones, feelers, nose) are placed by `MobileRobot` itself from `eyePos`/`radius` — check on the `gallery` screenshot that they did not sink into the model.
+   A new sense — a new attachment in `robots.py` (`attach_*`) and a line in `SensorRig.Mounts`.
+4. `FORCE=1 Tools/dev.sh assets`, `Tools/dev.sh tests` (`PrefabIntegrityTests` check the references and the look), the `gallery` scenario with a screenshot.
 
-## Чек-лист: кусок уровня или мебель
+## Checklist: a level piece or furniture
 
-1. Префаб в `Editor/Builders/LevelPrefabBuilder.cs` (двери — `DoorBuilder`, свет дома — `LevelLightBuilder`, места на мебели — `PropSpotsBuilder`), поле в `LevelArt`, постановка в `LevelBuilder`. Мебель: модель в `generate_models.py`, значение в конец `PropKind`,
-   `PropObject(...)` (коллайдер — меш каждой части), место в раскладке комнаты (`LevelGenerator.*Quadrant`, координаты квадранта `Quad.P(u, v)`).
-2. Если это данные планировки — поле в `LevelLayout`, генерация в `LevelGenerator` (детерминированно от `rng`), тест в `LevelGeneratorTests`.
-3. Проходимость — `LevelNavMeshTests`; клиппинг — `LevelBuilderTests.FurnitureDoesNotClip`; внешний вид — сценарии `floors`/`rooms`.
+1. A prefab in `Editor/Builders/LevelPrefabBuilder.cs` (doors — `DoorBuilder`, house light — `LevelLightBuilder`, spots on furniture — `PropSpotsBuilder`), a field in `LevelArt`, placement in `LevelBuilder`. Furniture: the model in `generate_models.py`, a value at the end of `PropKind`,
+   `PropObject(...)` (the collider is the mesh of each part), a place in the room layout (`LevelGenerator.*Quadrant`, quadrant coordinates `Quad.P(u, v)`).
+2. If it is layout data — a field in `LevelLayout`, generation in `LevelGenerator` (deterministic from `rng`), a test in `LevelGeneratorTests`.
+3. Walkability — `LevelNavMeshTests`; clipping — `LevelBuilderTests.FurnitureDoesNotClip`; the look — the `floors`/`rooms` scenarios.
 
-## Чек-лист: звук
+## Checklist: sound
 
-1. Клип — из CC0-записи (рецепт в `Tools/Audio/recorded.py`, `import_cc0_sounds.py`) или синтезом — функция в `Tools/Audio/generate_sounds.py` + `write(...)` в `main()`, запусти скрипт (подробно — `stealth-audio`).
-2. Поле в `SoundBank` + строка в `Editor/Builders/AudioBuilder.cs` (`BuildSoundBank`), `FORCE=1 Tools/dev.sh assets` (`AudioTests.SoundBankHasEveryClip`).
-3. Разовый звук — `Sfx.At(Sfx.Bank?.Clip, позиция, громкость, группа)` там, где событие видно **на каждом пире** (реплицированное состояние,
-   пульс детектора), или `Sfx.Ui(...)` для своего игрока. Слежение за состоянием (смены, переходы) — в `AudioDirector`, решения — в `AudioRules` с тестом.
-   Петля на объекте — `AddLoop(root, clip)` в сборщике (`LoopSound` берёт громкость и дальность из `Data/Config/Audio`).
+1. A clip — from a CC0 recording (the recipe in `Tools/Audio/recorded.py`, `import_cc0_sounds.py`) or synthesised — a function in `Tools/Audio/generate_sounds.py` + `write(...)` in `main()`, run the script (details — `stealth-audio`).
+2. A field in `SoundBank` + a line in `Editor/Builders/AudioBuilder.cs` (`BuildSoundBank`), `FORCE=1 Tools/dev.sh assets` (`AudioTests.SoundBankHasEveryClip`).
+3. A one-shot sound — `Sfx.At(Sfx.Bank?.Clip, position, volume, group)` where the event is visible **on every peer** (replicated state,
+   a detector pulse), or `Sfx.Ui(...)` for the own player. Following state (changes, transitions) — in `AudioDirector`, the decisions — in `AudioRules` with a test.
+   A loop on an object — `AddLoop(root, clip)` in the builder (`LoopSound` takes volume and range from `Data/Config/Audio`).
 
-## Чек-лист: элемент интерфейса
+## Checklist: a UI element
 
-1. Элемент-префаб в `Editor/Builders/UIBuilder.cs` (`BuildUiElements`) и/или место на экране (`BuildHud`/`InventoryScreenBuilder.BuildInventoryScreen`/`MenuBuilder.BuildMenu`).
-2. Поле-ссылка в презентере; логика выбора — в чистом классе (`HudRules.cs`) с тестом.
-3. Разметка под 1280×720, масштабируется по высоте окна (`CanvasScaler`). Проверка — сценарии `ui` / `menu` со скриншотами.
+1. An element prefab in `Editor/Builders/UIBuilder.cs` (`BuildUiElements`) and/or a place on the screen (`BuildHud`/`InventoryScreenBuilder.BuildInventoryScreen`/`MenuBuilder.BuildMenu`).
+2. A reference field in the presenter; the selection logic — in a pure class (`HudRules.cs`) with a test.
+3. Layout for 1280×720, scaled by the window height (`CanvasScaler`). Check — the `ui` / `menu` scenarios with screenshots.

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Stealth.Game;
 
 namespace Stealth.Enemies
 {
@@ -51,7 +52,7 @@ namespace Stealth.Enemies
             if (n == 0) return result;
             var order = new List<int>(n);
             for (int i = 0; i < n; i++) order.Add(i);
-            order.Sort((a, b) => Flat(responders[a] - spot).CompareTo(Flat(responders[b] - spot)));
+            order.Sort((a, b) => FlatMath.SqrLength(responders[a] - spot).CompareTo(FlatMath.SqrLength(responders[b] - spot)));
             var free = new List<Vector3>(posts ?? Array.Empty<Vector3>());
             int round = 0;
             for (int k = 0; k < n; k++)
@@ -62,7 +63,7 @@ namespace Stealth.Enemies
                 {
                     int best = 0;
                     for (int j = 1; j < free.Count; j++)
-                        if (Flat(free[j] - responders[i]) < Flat(free[best] - responders[i])) best = j;
+                        if (FlatMath.SqrLength(free[j] - responders[i]) < FlatMath.SqrLength(free[best] - responders[i])) best = j;
                     result[i] = free[best];
                     free.RemoveAt(best);
                     continue;
@@ -75,7 +76,5 @@ namespace Stealth.Enemies
             }
             return result;
         }
-
-        static float Flat(Vector3 d) { d.y = 0f; return d.sqrMagnitude; }
     }
 }

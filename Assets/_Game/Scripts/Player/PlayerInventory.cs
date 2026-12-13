@@ -17,6 +17,13 @@ namespace Stealth.Player
         static GameCarExtras CarExtras => Run.CarExtras;
         static Stealth.Vehicles.Cargo Cargo => Run.Cargo;
         static bool InRun => Run.Active;
+        static IRunView View => Run.View;
+
+        /// <summary>
+        /// In the camp the backpack holds what the stands gave (the class's tool in the hand, the start item) and nothing moves:
+        /// no dropping, no rearranging, no swapping into the hand, no burning — a new pick changes them.
+        /// </summary>
+        public static bool Frozen => InRun && View != null && View.InCamp;
         static IItemSpawner RunItems => Run.Items;
         static GameSewer Sewer => Run.Sewer;
         static GameStats Stats => Run.Stats;
@@ -129,7 +136,7 @@ namespace Stealth.Player
 
         public void MoveServer(int index, byte x, byte y, byte rot)
         {
-            if (index < 0 || index >= Backpack.Entries.Count || (Backpack.Locked(index) && x != Backpack.WornX)) return;
+            if (Frozen || index < 0 || index >= Backpack.Entries.Count || (Backpack.Locked(index) && x != Backpack.WornX)) return;
             var e = Backpack.Entries[index];
             if (!Backpack.CanPlace(e.Shape, rot, x, y, index)) return;
             e.X = x; e.Y = y; e.Rot = rot;
@@ -140,7 +147,7 @@ namespace Stealth.Player
         /// <summary>Server: the thing at <paramref name="index"/> into the occupied hand, the held one into the backpack (<see cref="CanSwapHand"/>).</summary>
         public void SwapHandServer(int index)
         {
-            if (!Backpack.CanSwapHand(index, out var x, out var y, out var rot)) return;
+            if (Frozen || !Backpack.CanSwapHand(index, out var x, out var y, out var rot)) return;
             int hand = Backpack.HandIndex();
             var e = Backpack.Entries[index];
             var held = Backpack.Entries[hand];
@@ -153,7 +160,7 @@ namespace Stealth.Player
 
         public void DropServer(int index, Vector3 position, float yaw)
         {
-            if (index < 0 || index >= Backpack.Entries.Count || Backpack.Locked(index)) return;
+            if (Frozen || index < 0 || index >= Backpack.Entries.Count || Backpack.Locked(index)) return;
             if (!ServerReach.Within(transform.position, position, ReachDistance))
                 position = transform.position + transform.forward * 0.8f;
             var e = Backpack.Entries[index];
@@ -183,7 +190,7 @@ namespace Stealth.Player
         /// </summary>
         public void DepositServer(int index)
         {
-            if (index < 0 || index >= Backpack.Entries.Count || !CanAct || Backpack.Locked(index)) return;
+            if (Frozen || index < 0 || index >= Backpack.Entries.Count || !CanAct || Backpack.Locked(index)) return;
             if (!InRun || !Sewer.CanBurnAt(transform.position)) return;
             var e = Backpack.Entries[index];
             if (ItemCatalog.Unburnable(e.Shape)) return;

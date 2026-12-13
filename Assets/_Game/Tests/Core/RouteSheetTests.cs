@@ -8,6 +8,41 @@ namespace Stealth.Tests
     public class RouteSheetTests
     {
         [Test]
+        public void TheRouteIsLaidThirtyHousesAheadAndTheSameWhenAsked()
+        {
+            var a = new RunMap(4242);
+            var b = new RunMap(4242);
+            for (int d = 0; d < RunMap.Planned; d++)
+            {
+                Assert.AreEqual(a.LanesAt(d), b.LanesAt(d));
+                Assert.AreEqual(a.ConspiracyLane(d), b.ConspiracyLane(d));
+                for (int l = 0; l < a.LanesAt(d); l++)
+                {
+                    Assert.AreEqual(a.Node(d, l).Seed, b.Node(d, l).Seed);
+                    Assert.AreEqual(a.Node(d, l).Kind, b.Node(d, l).Kind);
+                    CollectionAssert.AreEqual(a.Next(d, l), b.Next(d, l));
+                }
+            }
+        }
+
+        [Test]
+        public void AMapKeepsTheHouseItWasFoundInAndDrawsEveryHouseByItsKind()
+        {
+            for (int d = 0; d < RunMap.Planned; d++)
+                for (int l = 0; l < RunMap.MaxLanes; l++)
+                {
+                    Assert.IsTrue(RouteSheet.Found(RouteSheet.Stamp(d, l), out int dd, out int ll));
+                    Assert.AreEqual((d, l), (dd, ll));
+                }
+            Assert.IsFalse(RouteSheet.Found(0, out _, out _), "a map from nowhere");
+            var map = new RunMap(77);
+            var nodes = new List<SheetNode>();
+            var edges = new List<SheetEdge>();
+            RouteSheet.Lay(map, 3, 1, nodes, edges);
+            foreach (var n in nodes) Assert.AreEqual(map.Node(n.Depth, n.Lane).Kind, n.Kind);
+        }
+
+        [Test]
         public void TheSheetShowsEveryWayOnFromHereAndOnlyThose()
         {
             var map = new RunMap(4242);

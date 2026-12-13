@@ -1,4 +1,5 @@
 using UnityEngine;
+using Stealth.Game;
 
 namespace Stealth.Player
 {
@@ -97,16 +98,14 @@ namespace Stealth.Player
             if (sweep != null && to != hips)
             {
                 var got = sweep(hips, to);
-                if (Flat(got, grip) <= level * Give) to = got;
+                if (FlatMath.Distance(got, grip) <= level * Give) to = got;
             }
             to = OnFloor(to, lift, floor);
-            float flat = Flat(to, grip);
+            float flat = FlatMath.Distance(to, grip);
             float hang = grip.y - Mathf.Sqrt(Mathf.Max(0f, rope * rope - flat * flat));
             if (flat <= rope && hang > to.y) to.y = hang;
             return to;
         }
-
-        static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
 
         /// <summary>
         /// The free leg's ankle kept where a leg can lie: within <see cref="SplayIn"/>..<see cref="SplayOut"/> of the way

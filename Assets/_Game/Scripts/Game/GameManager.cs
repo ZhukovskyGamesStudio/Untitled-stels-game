@@ -262,8 +262,7 @@ namespace Stealth.Game
         public double AlarmUntil => m_Run.AlarmUntil;
         public bool AlarmActive => m_Run.AlarmActive(Session.ServerTime);
 
-        public event Action<string> OnBanner;
-        /// <summary>Any banner on this peer (the sound director listens).</summary>
+        /// <summary>Any banner on this peer (the HUD shows it, the sound director answers it).</summary>
         public static readonly Signal<string> BannerShown = new();
 
         // ------------------------------------------------------------------ binding (called by the network twin)
@@ -644,7 +643,6 @@ namespace Stealth.Game
         {
             text = Loc.Unpack(text);
             Debug.Log("[Game] " + text);
-            OnBanner?.Invoke(text);
             BannerShown.Raise(text);
         }
 

@@ -30,7 +30,7 @@ namespace Stealth.Tests
             string styleName = System.Environment.GetEnvironmentVariable("AUDITSTYLE");
             if (string.IsNullOrEmpty(styleName)) styleName = "S16_Derelict";
             var style = AssetDatabase.LoadAssetAtPath<VisualStyle>($"Assets/_Game/Data/Styles/{styleName}.asset");
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var sb = new StringBuilder();
             var totals = new SortedDictionary<string, int>();
             void Count(string key, int n = 1) { totals.TryGetValue(key, out int v); totals[key] = v + n; }

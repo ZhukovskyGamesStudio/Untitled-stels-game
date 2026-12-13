@@ -69,7 +69,7 @@ namespace Stealth.Tests
         [Test]
         public void BuiltByAHouseItsPiecesArePropsLikeTheHousesOwn()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             Assert.IsNotNull(art.ShowroomFloor, "the floor's prefab");
             Assert.IsNotNull(art.ShowroomLamp, "the lamp's prefab");
             var layout = LevelGenerator.Generate(7, 0); // (its own: the showroom adds to its props)

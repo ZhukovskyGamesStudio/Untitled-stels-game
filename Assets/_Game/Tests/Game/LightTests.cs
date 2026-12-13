@@ -98,7 +98,7 @@ namespace Stealth.Tests
         [Test]
         public void ATallRoomsLampsLightItsFloor()
         {
-            var art = UnityEditor.AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             float range = art.RoomLight.GetComponentInChildren<Light>(true).range;
             float Under(int levels, float side)
             {

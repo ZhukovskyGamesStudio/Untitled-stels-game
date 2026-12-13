@@ -156,88 +156,6 @@ def on_slope(x, y, h):
     return Vector((x, y, z)) + n * (h / 2 - E)
 
 
-def model_mixing_desk():
-    """Studio desk 1.6 x 0.8, top at 0.75: two pedestals with rack gear, a slanted console (12 channel strips of a
-    fader and two knobs), a meter bridge, a screen behind it and two monitor speakers on stands at the ends."""
-    top = s.rbox((1.6, 0.8, 0.045), (0, 0, 0.7275), r=0.012, seg=2)
-    peds = [s.rbox((0.36, 0.74, 0.71), (x * 0.6, 0, 0.355), r=0.012, seg=2, vertical_only=False) for x in (-1, 1)]
-    for p in peds:
-        s.groove(p, "Z", 0.07, 0.008, 0.004)
-    modesty = s.rbox((0.9, 0.03, 0.42), (0, 0.33, 0.5), r=0.008, seg=1)
-    s.part("Body", [top, *peds, modesty])
-
-    acc, eye = [], []
-    console = prism([(-0.33, 0.745), (-0.34, 0.765), (-0.33, 0.78), (0.1, 0.86), (0.1, 0.745)], "X", -0.5, 0.5,
-                    bevel=0.008)
-    bridge = s.rbox((0.98, 0.1, 0.2), (0, 0.14, 0.845), r=0.012, seg=2)
-    acc += [console, bridge]
-    for k in range(12):
-        x = -0.4125 + k * 0.075
-        fy = -0.27 + 0.045 * math.sin(k * 1.7)  # fader positions differ from strip to strip
-        acc.append(s.rbox((0.006, 0.14, 0.006), on_slope(x, -0.23, 0.006), r=0, rot=(SLOPE, 0, 0)))
-        acc.append(s.rbox((0.032, 0.018, 0.024), on_slope(x, fy, 0.024), r=0, rot=(SLOPE, 0, 0)))
-        for y in (-0.11, -0.04):
-            acc.append(s.rcyl(0.011, 0.02, on_slope(x, y, 0.02), seg=6, r=0, rot=(SLOPE, 0, 0)))
-        eye.append(s.rbox((0.014, 0.008, 0.06 + 0.02 * math.sin(k * 2.3)), (x, 0.0885, 0.905), r=0))
-    # monitor behind the bridge
-    acc += [s.rbox((0.22, 0.14, 0.016), (0, 0.32, 0.754), r=0.005, seg=1),
-            s.rbox((0.045, 0.03, 0.14), (0, 0.33, 0.82), r=0.008, seg=1),
-            s.rbox((0.56, 0.032, 0.3), (0, 0.31, 1.0), r=0.01, seg=2)]
-    eye.append(s.rbox((0.52, 0.008, 0.26), (0, 0.2925, 1.0), r=0.002, seg=1))
-    # outboard rack gear in the pedestals
-    for xs in (-1, 1):
-        for z in (0.58, 0.43, 0.28):
-            acc.append(s.rbox((0.3, 0.02, 0.12), (xs * 0.6, -0.37, z), r=0.004, seg=1))
-            eye += [s.rbox((0.014, 0.008, 0.014), (xs * 0.6 + dx, -0.38, z + 0.02), r=0) for dx in (-0.11, -0.08)]
-    # monitor speakers on desk stands, turned to the listener
-    for xs in (-1, 1):
-        spk = [s.rbox((0.13, 0.13, 0.012), (0, 0, 0.752), r=0.004, seg=1),
-               s.rcyl(0.016, 0.11, (0, 0, 0.8), seg=8, r=0),
-               s.rbox((0.2, 0.24, 0.3), (0, 0, 1.0), r=0.02, seg=2),
-               poi.ring(0.075, 0.058, 0.012, (0, -0.122, 0.95), axis="Y", seg=16, r=0),
-               s.lathe([(0.06, 0.0), (0.04, 0.008), (0.016, 0.014), (0.0, 0.02)], seg=12,
-                       axis="-Y", loc=(0, -0.118, 0.95)),
-               s.lathe([(0.03, 0.0), (0.03, 0.006), (0.018, 0.01), (0.0, 0.014)], seg=12,
-                       axis="-Y", loc=(0, -0.118, 1.08))]
-        for b in spk:
-            s.place(b, (xs * 0.64, 0.17, 0), (0, 0, -xs * 0.35))
-        acc += spk
-    s.part("Accent", acc)
-    s.part("Eye", eye)
-    return export("mixing_desk")
-
-
-def model_mic_stand():
-    """Boom microphone stand 1.6 high: heavy round base, telescopic pole with a clutch, boom with a counterweight,
-    an upright studio mic in a clip and a round pop filter on a gooseneck in front of it."""
-    J = Vector((0, 0, 1.33))  # boom joint
-    back, front = J + Vector((0, 0.17, -0.136)), J + Vector((0, -0.15, 0.12))
-    body = [s.lathe([(0.0, 0.0), (0.235, 0.0), (0.235, 0.012), (0.222, 0.026), (0.07, 0.04), (0.035, 0.055),
-                     (0.0, 0.056)], seg=32),
-            s.rcyl(0.015, 0.8, (0, 0, 0.44), seg=12, r=0.002),
-            s.rcyl(0.022, 0.05, (0, 0, 0.84), seg=12, r=0.004),
-            s.rcyl(0.011, 0.5, (0, 0, 1.08), seg=10, r=0),
-            s.rcyl(0.024, 0.06, J, axis="X", seg=12, r=0.004),
-            s.rcyl(0.018, 0.02, J + Vector((0.038, 0, 0)), axis="X", seg=10, r=0.004),
-            rod(back, front, 0.009, seg=10),
-            rod(back + (back - J).normalized() * -0.01, back + (back - J).normalized() * 0.07, 0.03, seg=12,
-                bevel=0.006),
-            s.rbox((0.03, 0.05, 0.04), front + Vector((0, -0.012, 0.012)), r=0.006, seg=1),
-            s.lathe([(0.0, 1.405), (0.018, 1.405), (0.026, 1.42), (0.026, 1.52), (0.0, 1.52)], seg=16,
-                    loc=(0, -0.172, 0)),
-            s.tube([(0, -0.06, 1.378), (0.03, -0.14, 1.392), (0.03, -0.215, 1.42), (0, -0.245, 1.449)], 0.005,
-                   segments_per=6)]
-    s.part("Body", body)
-    grille = s.lathe([(0.0, 1.512), (0.028, 1.512), (0.03, 1.53), (0.031, 1.555), (0.028, 1.58), (0.018, 1.596),
-                      (0.0, 1.601)], seg=16, loc=(0, -0.172, 0))
-    s.groove(grille, "Z", 1.555, 0.004, 0.002)
-    s.part("Accent", [grille])
-    pop = [poi.ring(0.07, 0.061, 0.012, (0, -0.242, 1.515), axis="Y", seg=24, r=0.002),
-           s.rcyl(0.064, 0.003, (0, -0.242, 1.515), axis="Y", seg=24, r=0)]
-    s.part("Trim", pop)
-    return export("mic_stand")
-
-
 def model_acoustic_panel():
     """Wall of acoustic foam 1.2 x 1.2 (y 0.9..2.1), 8 cm deep: a 3 x 3 grid of wedge foam tiles in a thin frame,
     the wedges of neighbouring tiles turned 90 degrees (checkerboard), the back flush with the wall."""
@@ -305,147 +223,7 @@ def cymbal(center, r, tilt=(0.0, 0.0), flip=False):
     return s.place(bm, center, (tilt[0], tilt[1], 0))
 
 
-def model_drum_kit():
-    """Compact drum kit 1.6 x 1.3, 1.2 high: bass drum facing +Z (Blender -Y) with two rack toms on it, snare,
-    floor tom, hi-hat, crash cymbal on a boom stand, bass pedal and a stool behind (-Z)."""
-    shells, metal, cymbals = [], [], []
-    sh, hw = drum((0, -0.35, 0.272), 0.26, 0.36, tilt=math.pi / 2, hoops=(1, -1), seg=20)  # axis along Y
-    shells.append(sh)
-    metal += hw
-    for x, z, r in ((-0.14, 0.67, 0.11), (0.15, 0.69, 0.12)):
-        sh, hw = drum((x, -0.29, z), r, 0.16, tilt=-0.4, hoops=(1,), seg=16, n_lugs=0)
-        shells.append(sh)
-        metal += hw
-        metal.append(rod((0, -0.32, 0.5), (x * 0.8, -0.3, z - 0.05), 0.01, seg=6))
-    sh, hw = drum((-0.3, 0.06, 0.6), 0.17, 0.13, tilt=-0.12, hoops=(1,), seg=16, n_lugs=0)
-    shells.append(sh)
-    metal += hw + tripod(-0.3, 0.06, 0.54, 0.2, 0.18, start=0.5)
-    sh, hw = drum((0.42, 0.13, 0.47), 0.19, 0.33, hoops=(1,), seg=16)
-    shells.append(sh)
-    metal += hw
-    for k in range(3):
-        a = 2 * math.pi * k / 3 + 0.4
-        fx, fy = 0.42 + 0.26 * math.cos(a), 0.13 + 0.26 * math.sin(a)
-        metal += [rod((0.42 + 0.18 * math.cos(a), 0.13 + 0.18 * math.sin(a), 0.55), (fx, fy, 0.008), 0.008, seg=6),
-                  foot(fx, fy)]
-    # bass drum spurs and pedal
-    for xs in (-1, 1):
-        metal += [rod((xs * 0.2, -0.47, 0.12), (xs * 0.32, -0.625, 0.008), 0.009, seg=6), foot(xs * 0.32, -0.625)]
-    metal += [s.rbox((0.09, 0.26, 0.02), (0, -0.03, 0.01), r=0.004, seg=1),
-              s.rbox((0.12, 0.03, 0.19), (0, -0.155, 0.11), r=0.006, seg=1),
-              rod((0, -0.15, 0.16), (0, -0.19, 0.3), 0.006, seg=6),
-              s.ball(0.025, (0, -0.19, 0.3), seg=8)]
-    # hi-hat
-    metal += tripod(-0.62, -0.06, 0.92, 0.2, 0.2, start=0.2)
-    metal.append(s.rbox((0.08, 0.22, 0.02), (-0.62, 0.1, 0.01), r=0.004, seg=1))
-    metal.append(rod((-0.62, 0.0, 0.015), (-0.62, -0.06, 0.2), 0.006, seg=6))  # pedal pull rod
-    cymbals += [cymbal((-0.62, -0.06, 0.86), 0.17), cymbal((-0.62, -0.06, 0.888), 0.17, flip=True)]
-    # crash on a boom stand
-    metal += tripod(0.55, -0.3, 0.98, 0.22, 0.22, start=1.0)
-    metal.append(rod((0.55, -0.3, 0.97), (0.6, -0.4, 1.13), 0.008, seg=6))
-    metal.append(s.rcyl(0.016, 0.04, (0.55, -0.3, 0.975), seg=8, r=0.003))
-    cymbals.append(cymbal((0.6, -0.4, 1.145), 0.2, tilt=(-0.3, 0.15)))
-    # stool behind
-    shells.append(s.lathe([(0.0, 0.48), (0.15, 0.48), (0.165, 0.5), (0.16, 0.535), (0.12, 0.55), (0.0, 0.553)],
-                          seg=12, loc=(0, 0.47, 0)))
-    metal += tripod(0, 0.47, 0.49, 0.18, 0.12, start=math.pi / 2)
-    s.part("Body", shells)
-    s.part("Accent", metal)
-    s.part("Trim", cymbals)
-    return export("drum_kit")
-
-
 # --------------------------------------------------------------------------- game room
-
-def model_pool_table():
-    """Pool table 2.5 x 1.4, felt at 0.8: chunky wooden rails with six pockets and sights, green bed and cushions,
-    deep apron on four thick turned legs, a few balls and a cue lying on the cloth."""
-    pockets = [(x, y) for x in (-1.13, 1.13) for y in (-0.58, 0.58)] + [(0, -0.6), (0, 0.6)]
-
-    def cutters(r=0.064):
-        return merge([s.rcyl(r, 0.4, (x, y, 0.8), seg=16, r=0) for x, y in pockets])
-
-    rails = s.rbox((2.5, 1.4, 0.13), (0, 0, 0.785), r=0.03, seg=2)
-    rails = cut_box(rails, [s.rbox((2.26, 1.16, 0.4), (0, 0, 0.8), r=0), cutters()], bevel=0.004)
-    apron = s.rbox((2.32, 1.22, 0.185), (0, 0, 0.6525), r=0.015, seg=2)
-    s.groove(apron, "Z", 0.6, 0.01, 0.005)
-    legs = []
-    for x in (-0.98, 0.98):
-        for y in (-0.48, 0.48):
-            leg = s.rbox((0.16, 0.16, 0.5), (x, y, 0.315), r=0.02, seg=1)
-            s.taper(leg, "Z", 0.78, 1.0, center=(x, y))
-            legs += [leg, s.rbox((0.2, 0.2, 0.075), (x, y, 0.0375), r=0.015, seg=1),
-                     s.rbox((0.19, 0.19, 0.04), (x, y, 0.55), r=0.01, seg=1)]
-    # cue lying on the cloth (butt bottom and tip bottom both on the felt)
-    p0, p1 = Vector((-0.95, -0.28, 0.8 + 0.015 - 0.003)), Vector((0.45, 0.18, 0.8 + 0.006 - 0.003))
-    L = (p1 - p0).length
-    cue = orient(s.lathe([(0.0, 0.0), (0.015, 0.0), (0.015, 0.35), (0.012, 0.5), (0.007, L - 0.02),
-                          (0.006, L - 0.004), (0.0, L)], seg=10), p0, p1)
-    s.part("Body", [rails, apron, *legs, cue])
-
-    felt = cut_box(s.rbox((2.28, 1.18, 0.06), (0, 0, 0.77), r=0.004, seg=1), [cutters(0.062)], bevel=0.003)
-    cush = []
-    for ys in (-1, 1):
-        prof = [(0.59, 0.796), (0.545, 0.81), (0.54, 0.822), (0.548, 0.832), (0.59, 0.84)]
-        for x0, x1 in ((-1.055, -0.08), (0.08, 1.055)):
-            cush.append(prism([(ys * y, z) for y, z in prof], "X", x0, x1))
-    for xs in (-1, 1):
-        prof = [(1.14, 0.796), (1.095, 0.81), (1.09, 0.822), (1.098, 0.832), (1.14, 0.84)]
-        cush.append(prism([(xs * x, z) for x, z in prof], "Y", -0.505, 0.505))
-    s.part("Accent", [felt, *cush])
-
-    balls = [gem(0.028, (0.55, 0.0, 0.824)),
-             gem(0.028, (0.6, -0.03, 0.824)), gem(0.028, (0.6, 0.03, 0.824)),
-             gem(0.028, (0.65, -0.06, 0.824)), gem(0.028, (0.65, 0.0, 0.824)), gem(0.028, (0.65, 0.06, 0.824)),
-             gem(0.028, (-0.55, 0.12, 0.824)), gem(0.028, (0.1, -0.35, 0.824))]
-    sights = [s.rcyl(0.009, 0.006, (x * xs, ys * 0.64, 0.85), seg=6, r=0) for x in (0.28, 0.565, 0.85)
-              for xs in (-1, 1) for ys in (-1, 1)]
-    s.part("Trim", balls + sights)
-    return export("pool_table")
-
-
-def player_figure(x, y):
-    """Little foosball man hung on a rod at z 0.865: feet, legs block, chest, head."""
-    return s.loft([(0.776, 0.011, 0.018, 2.5), (0.81, 0.013, 0.012, 2.5), (0.872, 0.025, 0.014, 3),
-                   (0.888, 0.01, 0.01, 2), (0.9, 0.014, 0.014, 2), (0.918, 0.0, 0.0)], seg=6, loc=(x, y, 0))
-
-
-def model_foosball():
-    """Foosball table: wooden box 1.4 x 0.52 on four legs with stretchers, eight rods across (along Z) with their
-    teams of little players, wooden handles on one side per rod (alternating), bumpers and score rails."""
-    box = s.rbox((1.4, 0.52, 0.22), (0, 0, 0.82), r=0.015, seg=2)
-    box = cut_box(box, [s.rbox((1.32, 0.44, 0.4), (0, 0, 0.96), r=0.01, seg=1),
-                        s.rbox((1.6, 0.16, 0.06), (0, 0, 0.795), r=0)], bevel=0.004)
-    legs = []
-    for x in (-0.6, 0.6):
-        for y in (-0.19, 0.19):
-            leg = s.rbox((0.08, 0.08, 0.72), (x, y, 0.36 + 0.005), r=0.012, seg=1)
-            s.taper(leg, "Z", 0.7, 1.0, center=(x, y))
-            legs += [leg, s.rcyl(0.028, 0.02, (x, y, 0.01), seg=8, r=0)]
-        legs.append(s.rbox((0.05, 0.36, 0.06), (x, 0, 0.17), r=0.008, seg=1))
-    legs.append(s.rbox((1.16, 0.05, 0.06), (0, 0, 0.17), r=0.008, seg=1))
-
-    rods, handles, men = [], [], []
-    layout = [(-0.6, 1, -1), (-0.43, 2, -1), (-0.26, 3, 1), (-0.09, 3, -1),
-              (0.09, 3, 1), (0.26, 3, -1), (0.43, 2, 1), (0.6, 1, 1)]  # x, players, handle side (-1 = front)
-    for x, n, side in layout:
-        rods.append(rod((x, -0.33, 0.865), (x, 0.33, 0.865), 0.007, seg=8))
-        rods.append(s.rcyl(0.014, 0.025, (x, -side * 0.3, 0.865), axis="Y", seg=8, r=0))  # bumper
-        grip = s.lathe([(0.0, 0.0), (0.013, 0.0), (0.018, 0.03), (0.016, 0.08), (0.0, 0.087)], seg=8)
-        handles.append(orient(grip, (x, side * 0.288, 0.865), (x, side * 0.4, 0.865)))
-        ys = [0.0] if n == 1 else ([-0.1, 0.1] if n == 2 else [-0.14, 0.0, 0.14])
-        men += [player_figure(x, y) for y in ys]
-    # score rails with beads on the end walls
-    for xs in (-1, 1):
-        x = xs * 0.68
-        rods += [rod((x, -0.16, 0.95), (x, 0.16, 0.95), 0.004, seg=6),
-                 s.rbox((0.02, 0.012, 0.03), (x, -0.165, 0.94), r=0.003, seg=1),
-                 s.rbox((0.02, 0.012, 0.03), (x, 0.165, 0.94), r=0.003, seg=1)]
-        men += [gem(0.009, (x, -0.13 + k * 0.022 + (0.1 if k > 2 else 0), 0.95), sub=1) for k in range(6)]
-    s.part("Body", [box, *legs, *handles])
-    s.part("Accent", rods)
-    s.part("Trim", men)
-    return export("foosball")
 
 
 def arc_piece(r0, r1, a0, a1, y0, y1, cz, n=3):
@@ -523,28 +301,6 @@ def model_bar_counter():
                 s.rcyl(0.026, 0.012, (x, -0.228, 0.2), axis="Y", seg=12, r=0.003)]
     s.part("Accent", acc)
     return export("bar_counter")
-
-
-def model_bar_stool():
-    """Round bar stool: domed round base, column with a gas-lift collar, foot ring on three spokes, padded seat
-    at 0.75 on a seat pan."""
-    body = [s.lathe([(0.0, 0.0), (0.2, 0.0), (0.2, 0.008), (0.19, 0.018), (0.06, 0.036), (0.04, 0.05),
-                     (0.0, 0.05)], seg=32),
-            s.rcyl(0.026, 0.64, (0, 0, 0.36), seg=16, r=0),
-            s.rcyl(0.036, 0.1, (0, 0, 0.62), seg=16, r=0.006),
-            s.rcyl(0.035, 0.03, (0, 0, 0.3), seg=16, r=0.005),
-            torus(0.16, 0.011, (0, 0, 0.3), seg=28, rseg=8),
-            s.lathe([(0.0, 0.665), (0.05, 0.665), (0.15, 0.682), (0.165, 0.692), (0.0, 0.694)], seg=28)]
-    for k in range(3):
-        a = 2 * math.pi * k / 3 + math.pi / 2
-        body.append(rod((0.02 * math.cos(a), 0.02 * math.sin(a), 0.3),
-                        (0.163 * math.cos(a), 0.163 * math.sin(a), 0.3), 0.008, seg=8))
-    s.part("Body", body)
-    seat = s.lathe([(0.0, 0.688), (0.17, 0.688), (0.183, 0.696), (0.19, 0.716), (0.184, 0.738), (0.16, 0.75),
-                    (0.08, 0.754), (0.0, 0.755)], seg=32)
-    s.groove(seat, "Z", 0.716, 0.004, 0.002)
-    s.part("Accent", [seat])
-    return export("bar_stool")
 
 
 # --------------------------------------------------------------------------- electronics lab
@@ -677,15 +433,9 @@ def model_robot_arm():
 
 
 MODELS = {
-    # "mixing_desk": now Tools/Blender/studio.py (a designed model, skill designed-model)
-    # "mic_stand": now Tools/Blender/studio.py (a designed model, skill designed-model)
     "acoustic_panel": model_acoustic_panel,
-    # "drum_kit": now Tools/Blender/studio.py (a designed model, skill designed-model)
-    # "pool_table": now Tools/Blender/game_room.py (a designed model, skill designed-model)
-    # "foosball": now Tools/Blender/game_room.py (a designed model, skill designed-model)
     "dart_board": model_dart_board,
     "bar_counter": model_bar_counter,
-    # "bar_stool": now Tools/Blender/office_seating2.py (a designed model, skill designed-model)
     "lab_bench": model_lab_bench,
     "parts_cabinet": model_parts_cabinet,
     "robot_arm": model_robot_arm,

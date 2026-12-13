@@ -1,7 +1,6 @@
 # Level refinement plan
 
-Agreed 2026-11-25. Steps 0 and 1 are built (section 10), the rest is not. Follows [GenerationRoadmap.md](GenerationRoadmap.md)
-(its steps reach only the office houses). Numbers marked † are starting values for tuning, not measurements.
+Agreed 2026-11-25. Steps 0 and 1 are built (section 10), the rest is not. Numbers marked † are starting values for tuning, not measurements.
 
 ## 1. Where we are (LevelAudit, 360 houses, two players)
 
@@ -140,8 +139,7 @@ same in two seeds. Real buildings have 15–25 % corridors. Still to do in the r
 
 **What the zones mean in the world** (2026-12-07): [HouseZones.md](HouseZones.md) — low = living (untouched by the robots yet),
 medium = workshop, hard = the core, plus a new dead zone (ruined, flooded) where only renegades live; it overrides the
-"How a player knows" part below. What george built against sections 5–8 (Z1–Z2) and what is still open:
-[ZonesReview.md](ZonesReview.md).
+"How a player knows" part below.
 
 A zone is a connected part of the house, one wing or several; small wings may share one. Every room has a zone, and corridors
 belong to the zone they serve.

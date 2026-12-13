@@ -64,7 +64,7 @@ namespace Stealth.Tests
         [Test]
         public void ThePrefabIsTakenOnDemandAndProjectedAsABox()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             Assert.IsNotNull(art.RoomProbe, "no RoomProbe prefab");
             var probe = art.RoomProbe.GetComponent<RoomProbe>();
             Assert.IsNotNull(probe);

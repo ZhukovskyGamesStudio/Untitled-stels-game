@@ -28,7 +28,7 @@ namespace Stealth.Level
         {
             if (s_Look == null || l == null || room == null) return null;
             if (room.Id == l.VaultRoom) return s_LookKit != null && s_LookKit.VaultFloor != null ? s_LookKit.VaultFloor : s_Look.Floor;
-            int k = s_Look.RoomFloorOf(room.Type, DecorLooks.LookPick(room, l));
+            int k = s_Look.RoomFloorOf(DecorLooks.LookType(room, l), DecorLooks.LookPick(room, l));
             return k >= 0 ? s_Look.RoomFloors[k].Material : s_Look.Floor;
         }
 

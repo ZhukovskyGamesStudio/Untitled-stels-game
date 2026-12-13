@@ -1,158 +1,158 @@
 # CLAUDE.md — USG (untitled stels game)
 
-Кооперативный стелс-рогалик (прототип кор-лупа). Дизайн-документ: https://claude.ai/artifact/GdaGu25vZ1ezVUmZ8KWFap.
-Обзор для людей, управление и таблица роботов — [README.md](README.md). Здесь — только то, что нужно в любой задаче;
-подробности подсистем — в скиллах (таблица ниже), дизайн генератора — [Docs/HouseGenerator.md](Docs/HouseGenerator.md).
+A co-op stealth roguelike (core-loop prototype). Design document: https://claude.ai/artifact/GdaGu25vZ1ezVUmZ8KWFap.
+Overview for people, controls and the robot table — [README.md](README.md). This file holds only what every task needs;
+subsystem details are in the skills (table below), the generator's design is in [Docs/HouseGenerator.md](Docs/HouseGenerator.md).
 
-- Unity **7000.0.0a22** (Unity 7, с A112), URP Forward+, новый Input System (через `Controls`, не `Keyboard.current`).
-- Сеть: Netcode for GameObjects 3.2, транспорт Steam (Steamworks.NET, AppID 480) или UnityTransport UDP 7777.
-- UI: uGUI (legacy `Text`), вид «бумажные бланки и стикеры»: цвета — только `UiPalette`, шрифты — `Art/Fonts` (PT Sans/Narrow/Mono, Caveat). Тексты для игрока — только ключами из `Resources/Strings/*.csv` (`key,ru,en`), см. `stealth-ui`.
-- Навмеш: com.unity.ai.navigation, запекается в рантайме; зона `Stairs` — только роботам с ногами, `Ladder` — только мулу.
+- Unity **7000.0.0a22** (Unity 7, since A112), URP Forward+, the new Input System (through `Controls`, not `Keyboard.current`).
+- Network: Netcode for GameObjects 3.2, Steam transport (Steamworks.NET, AppID 480) or UnityTransport UDP 7777.
+- UI: uGUI (legacy `Text`), the "paper forms and sticky notes" look: colours only from `UiPalette`, fonts from `Art/Fonts` (PT Sans/Narrow/Mono, Caveat). Player text only by keys from `Resources/Strings/*.csv` (`key,ru,en`), see `stealth-ui`.
+- Navmesh: com.unity.ai.navigation, baked at runtime; the `Stairs` area is for legged robots only, `Ladder` for the mule only.
+- Language: every document (this file, README, skills, `Docs/`), comment and commit is English; talk to the user in the language they write in.
 
-## Ветки
+## Branches
 
-Claude работает в `george`, своих веток не создаёт; в `main` — только по явной просьбе. В ветки коллеги (Саши) не коммитить
-и не пушить, сливать их в `george` — по просьбе. Как коммитить — скилл `stealth-commit`.
+Claude works in `george` and makes no branches of its own; `main` only when asked. Never commit or push to the colleague's
+(Sasha's) branches; merge them into `george` when asked. How to commit — the `stealth-commit` skill.
 
-## Скиллы — читай перед работой в подсистеме
+## Skills — read before working in a subsystem
 
-| Скилл | Когда |
+| Skill | When |
 | --- | --- |
-| `stealth-code` | любая правка C#: слои, сеть, именование, чек-листы (новый робот, датчик, кусок уровня, UI) |
-| `stealth-verify` | проверка: тесты, пересборка ассетов, билд, автопилот, скриншоты |
-| `stealth-commit` | коммит, пуш, слияние |
-| `stealth-robots` | роботы, датчики, восприятие, свет для стелса, тревога, взлом, подкрепление |
-| `stealth-level` | генератор дома, планировки локаций, мебель, лестницы, лазы, город, коммуникации |
-| `stealth-house-features` | особенности дома, задания, двери, замки, сейфы, терминалы, всё по E |
-| `stealth-sewer-car` | люки, подвал, канализация, машина, шредер и топливо, поездка между домами |
-| `stealth-items` | инвентарь, классы, инструменты, крафт, предмет в руке |
-| `stealth-ui` | HUD, меню, тексты и языки, клавиши, карта, пинги, метки |
-| `stealth-styles` | визуальные стили, архитектура стиля, материалы, рендер |
-| `stealth-humans` | люди-игроки: модели, гардероб, скелет, анимации |
-| `stealth-audio` | звуки, музыка, войс-чат |
-| `stealth-net` | репликация, RPC, сессия, переподключение |
-| `blender-modeling` | любая модель в `Tools/Blender` (инструменты) |
-| `designed-model` | создать или улучшить модель: метод пилотных (холодильник, кухня, шкафчики) |
+| `stealth-code` | any C# change: layers, network, naming, checklists (new robot, sensor, level piece, UI) |
+| `stealth-verify` | checking: tests, asset rebuild, build, autopilot, screenshots |
+| `stealth-commit` | commit, push, merge |
+| `stealth-robots` | robots, sensors, perception, light for stealth, alarm, hacking, reinforcements |
+| `stealth-level` | house generator, location layouts, furniture, stairs, crawlways, city, utilities |
+| `stealth-house-features` | house features, tasks, doors, locks, safes, terminals, everything on E |
+| `stealth-sewer-car` | hatches, basement, sewer, car, shredder and fuel, the drive between houses |
+| `stealth-items` | inventory, classes, tools, crafting, the item in hand |
+| `stealth-ui` | HUD, menus, texts and languages, keys, map, pings, marks |
+| `stealth-styles` | visual styles, style architecture, materials, rendering |
+| `stealth-humans` | human players: models, wardrobe, skeleton, animation |
+| `stealth-audio` | sounds, music, voice chat |
+| `stealth-net` | replication, RPC, session, reconnecting |
+| `blender-modeling` | any model in `Tools/Blender` (the tools) |
+| `designed-model` | create or improve a model: the pilot method (fridge, kitchen, lockers) |
 
-**Новые подробности пиши в скилл своей подсистемы**, а не сюда. В CLAUDE.md — только то, что касается всех задач.
+**Write new details into your subsystem's skill**, not here. CLAUDE.md holds only what concerns every task.
 
-## Команды
+## Commands
 
-Unity в batchmode не запустится, если проект открыт в редакторе — тогда всё через его MCP-мост (порт 6400).
+Unity will not start in batchmode while the project is open in the editor — then everything goes through its MCP bridge (port 6400).
 
 ```bash
-Tools/dev.sh cycle                  # один запуск Unity: недостающие ассеты + тесты затронутого (как tests) + development-билд
-NOASSETS=1 NOTESTS=1 Tools/dev.sh cycle   # пропустить шаги (NOPLAYER=1 — без билда, FULL=1 — полный билд)
-Tools/dev.sh tests                  # компиляция + тесты затронутых сборок и тех, что над ними; ALL=1 — все; FILTER=HousePlanTests — только эти
-Tools/dev.sh assets                 # дособрать недостающие ассеты; FORCE=1 — все; REBUILD_UI=1 — UI; REBUILD=RobotGuard,Safe — эти префабы
-BUILD=release Tools/dev.sh player   # плеер варианта: dev | release | devship | ship (Shipping — сжатый) → Builds/<вариант>, см. stealth-verify
-PLANS="7:3,42:5" Tools/dev.sh plans # картинки планов домов в Logs/plans/
-SEED=8 LEVEL=5 Tools/dev.sh run gallery   # автопилот: лог [AUTOTEST] + скриншоты Builds/shots/<сценарий> (SEEDS=7,42 — по окну на сид)
-# Редактор открыт:
-python Tools/unity_mcp.py refresh_unity '{"mode":"force","scope":"all","compile":"request"}'   # компиляция; ошибки — read_console
-Tools/unity_test.sh Stealth.Tests.HousePlanTests                                               # тесты по классам
-python Tools/unity_mcp.py execute_menu_item '{"menu_path":"Stealth/Build Player/Release"}'     # билд и другие пункты меню Stealth
-python Tools/comfy.py "brass key icon" --count 4 --out Logs/comfy/key.png   # картинки локальным ComfyUI (--start, --cutout, --size 256x256)
-Tools/unity_test.sh Stealth.Tests.SpaceAudit.WriteReport   # аудит пространства → Logs/space_audit.txt
+Tools/dev.sh cycle                  # one Unity run: missing assets + tests of what changed (as tests) + development build
+NOASSETS=1 NOTESTS=1 Tools/dev.sh cycle   # skip steps (NOPLAYER=1 — no build, FULL=1 — full build)
+Tools/dev.sh tests                  # compile + tests of the changed assemblies and those above them; ALL=1 — all; FILTER=Stealth.Tests.HousePlanTests — only these (through the open editor when it is up)
+Tools/dev.sh assets                 # build missing assets; FORCE=1 — all; REBUILD_UI=1 — UI; REBUILD=RobotGuard,Safe — these prefabs
+BUILD=release Tools/dev.sh player   # player of a variant: dev | release | devship | ship (Shipping — compressed) → Builds/<variant>, see stealth-verify
+PLANS="7:3,42:5" Tools/dev.sh plans # house plan pictures in Logs/plans/
+SEED=8 LEVEL=5 Tools/dev.sh run gallery   # autopilot: [AUTOTEST] log + screenshots in Builds/shots/<scenario> (SEEDS=7,42 — a window per seed)
+# Editor open:
+python Tools/unity_mcp.py refresh_unity '{"mode":"force","scope":"all","compile":"request"}'   # compile; errors — read_console
+python Tools/unity_mcp.py execute_menu_item '{"menu_path":"Stealth/Build Player/Release"}'     # build and other Stealth menu items
+python Tools/comfy.py "brass key icon" --count 4 --out Logs/comfy/key.png   # pictures with the local ComfyUI (--start, --cutout, --size 256x256)
+FILTER=Stealth.Tests.SpaceAudit Tools/dev.sh tests   # a report by name (open editor or not) → Logs/space_audit.txt
 ```
 
-Логи: `Logs/tests.log`, `Logs/build_assets.log`, `Logs/build_player.log`, `Builds/host.log`, `Builds/client*.log`.
-Сценарии автопилота — `Scripts/Dev/DevAutomation*.cs` (сборка `Stealth.Dev`); тестовые хуки — `DevFlags` (в обычной игре не используются).
+Logs: `Logs/tests.log`, `Logs/build_assets.log`, `Logs/build_player.log`, `Builds/host.log`, `Builds/client*.log`.
+Autopilot scenarios — `Scripts/Dev/DevAutomation*.cs` (assembly `Stealth.Dev`); test hooks — `DevFlags` (unused in normal play).
 
-## Структура `Assets/_Game`
+## Layout of `Assets/_Game`
 
 ```
-Scripts/<Audio|Config|Enemies|Game|Items|Level|Player|Vehicles>  компоненты (asmdef Stealth.Game — без Netcode и Steam)
-Scripts/UI/           экраны, HUD, меню (Stealth.UI — над Game: Game про UI не знает)     Scripts/Dev/  автопилот (Stealth.Dev)
-Scripts/Core/<те же папки>  чистые правила и данные (Stealth.Core: не видит Game, без компонентов и сцены — CoreBoundaryTests)
-Scripts/Net/          сетевой слой (Stealth.Net): NGO, Steam, сетевые двойники
-Editor/AssetBuilder + Builders/  генератор ассетов (Stealth.Editor)      Tests/<Core|Game|UI|Net|Project>/  тесты по слоям (Stealth.Tests.*)
-Data/Config/          настройки: Player, Run, Level, Items, Perception, Audio      Data/Config/GameConfig.asset — корень настроек
-Data/Styles/          визуальные стили и StyleKit                                 Data/  LevelArt, ItemVisuals, NetworkPrefabs, SoundBank
-Prefabs/<Level|Props|Robots|Sensors|Items|Player|Vehicles|UI|Network|FX|Audio|StyleKit>   (конфиг робота/датчика — рядом с префабом)
-Art/<Models|Materials|Audio|Textures|Sprites|Shaders|External>   модели — FBX из Tools/Blender, звуки — из Tools/Audio, CC0 — CREDITS.md
-Resources/Strings/*.csv   все тексты      Scenes/Game.unity — единственная сцена
+Scripts/<Audio|Config|Enemies|Game|Items|Level|Player|Vehicles>  components (asmdef Stealth.Game — no Netcode, no Steam)
+Scripts/UI/           screens, HUD, menus (Stealth.UI — above Game: Game knows nothing of UI)     Scripts/Dev/  autopilot (Stealth.Dev)
+Scripts/Core/<same folders>  pure rules and data (Stealth.Core: cannot see Game, no components, no scene — CoreBoundaryTests)
+Scripts/Net/          network layer (Stealth.Net): NGO, Steam, network twins
+Editor/AssetBuilder + Builders/  asset generator (Stealth.Editor)      Tests/<Core|Game|UI|Net|Project>/  tests by layer (Stealth.Tests.*)
+Data/Config/          settings: Player, Run, Level, Items, Perception, Audio      Data/Config/GameConfig.asset — the settings root
+Data/Styles/          visual styles and StyleKit                                  Data/  LevelArt, ItemVisuals, NetworkPrefabs, SoundBank
+Prefabs/<Level|Props|Robots|Sensors|Items|Player|Vehicles|UI|Network|FX|Audio|StyleKit>   (a robot's/sensor's config sits next to its prefab)
+Art/<Models|Materials|Audio|Textures|Sprites|Shaders|External>   models — FBX from Tools/Blender, sounds — from Tools/Audio, CC0 — CREDITS.md
+Resources/Strings/*.csv   all texts      Scenes/Game.unity — the only scene
 ```
 
-## Архитектура
+## Architecture
 
-1. **Чистые правила** — обычные C#-классы без `MonoBehaviour`, сети и физики (`RobotBrain`, `LevelGenerator`, `RunState`, `HousePlan`, `Furnisher`, `*Rules`, `*Math`…).
-   Здесь живут решения и тесты; время и случайность — параметрами. Лежат в `Scripts/Core` — отдельной сборке `Stealth.Core`, которая
-   не ссылается на Game: правило не может позвать компонент, нужное ему компонент передаёт значением или интерфейсом ([Docs/AssemblyMap.md](Docs/AssemblyMap.md)).
-2. **Компоненты** — тонкие `MonoBehaviour`: связывают правила с вводом, физикой, сценой.
-3. **Презентеры UI и звук** — `GameHUD`, `InventoryUI`, `GameMenu`, `AudioDirector`: только показывают элементы, заранее собранные в префабах.
-   Сборки — слои: Core ← Game ← UI, Net ← Dev; нижний не видит верхний (`AssemblyLayerTests`). Игре нужно что-то от экрана —
-   `UiFocus` (меню открыто) или событие, на которое экран подписывается (`PlayerController.LocalHit`).
-4. **Сеть** — сборка `Stealth.Net`, единственное место с Netcode/Steam (проверяет `NetworkBoundaryTests`). У игрового компонента
-   есть сетевой двойник `…Net` (PlayerNet, GameManagerNet, DetectorNet…), запросы идут через link-интерфейсы (`IPlayerLink`, `IGameLink`…),
-   без сети — через `Offline*Link`. Движение игрока — owner-authoritative, остальное — сервер. Подробно — `stealth-net`.
+1. **Pure rules** — plain C# classes with no `MonoBehaviour`, network or physics (`RobotBrain`, `LevelGenerator`, `RunState`, `HousePlan`, `Furnisher`, `*Rules`, `*Math`…).
+   Decisions and tests live here; time and randomness come in as parameters. They sit in `Scripts/Core` — a separate assembly `Stealth.Core` that
+   does not reference Game: a rule cannot call a component, the component passes what the rule needs as a value or an interface ([Docs/AssemblyMap.md](Docs/AssemblyMap.md)).
+2. **Components** — thin `MonoBehaviour`s: they tie rules to input, physics and the scene.
+3. **UI presenters and sound** — `GameHUD`, `InventoryUI`, `GameMenu`, `AudioDirector`: they only show elements built beforehand in prefabs.
+   Assemblies are layers: Core ← Game ← UI, Net ← Dev; a lower one cannot see a higher one (`AssemblyLayerTests`). When the game needs something from a screen —
+   `UiFocus` (a menu is open) or an event the screen subscribes to (`PlayerController.LocalHit`).
+4. **Network** — the `Stealth.Net` assembly, the only place with Netcode/Steam (checked by `NetworkBoundaryTests`). A game component
+   has a network twin `…Net` (PlayerNet, GameManagerNet, DetectorNet…), requests go through link interfaces (`IPlayerLink`, `IGameLink`…),
+   without a network — through `Offline*Link`. Player movement is owner-authoritative, everything else is the server's. Details — `stealth-net`.
 
-Роботы и датчики — наследники `Detector` (`RobotController` на навмеше, `SecurityDevice` для устройств); логику от движка отвязывают
-`IIntruder`, `IHackable`, `IRobotBody` (фейки в `Tests/Game/Fakes.cs`). Подробно — `stealth-robots`.
+Robots and sensors derive from `Detector` (`RobotController` on the navmesh, `SecurityDevice` for devices); `IIntruder`, `IHackable`,
+`IRobotBody` cut the logic loose from the engine (fakes of the Core contracts in `Tests/Core/Fakes.cs`, of the network links in `Tests/Game/Fakes.cs`). Details — `stealth-robots`.
 
-Цикл забега: дом (`RunPhase.Playing`) → канализация и машина (`Sewer`) → следующий дом или `Failed`. Добыча — топливо машины, склад — ящик мула.
-**Контент грузится по дому** (P27, `Docs/Backlog.md`): игра — встроенный контент Unity 6.6 (`Data/Content`, собирает `ContentBuild` перед билдом плеера); сцена — только загрузчик `Boot`, корень `Data/Content/Game.asset` держит настройки, сессию, игрока, сетевые префабы, экраны. То, что нужно не каждому дому, — ссылкой `Loadable<T>` в каталоге, а не прямой (тематическая мебель `LevelArt.RoomProps`, карты моделей `ShapeMapsContent`); список дома — `HouseManifest`. Сцена и префабы плеера на каталоги не ссылаются.
-Уровень каждый пир строит сам из общего сида (`LevelGenerator.Generate` → `ActiveLevel.Load`, только из префабов `LevelArt`); навмеш, лут и роботы — только на сервере.
+The run loop: a house (`RunPhase.Playing`) → sewer and car (`Sewer`) → the next house or `Failed`. Loot is the car's fuel, the stash is the mule's crate.
+**Content loads per house** (P27, `Docs/Backlog.md`): the game is Unity 6.6 built-in content (`Data/Content`, built by `ContentBuild` before the player build); the scene is only the `Boot` loader, the root `Data/Content/Game.asset` holds the settings, session, player, network prefabs and screens. What not every house needs is a `Loadable<T>` reference in a catalogue, not a direct one (themed furniture `LevelArt.RoomProps`, model maps `ShapeMapsContent`); a house's list is `HouseManifest`. The scene and the player's prefabs do not reference catalogues.
+Every peer builds the level itself from the shared seed (`LevelGenerator.Generate` → `ActiveLevel.Load`, only from `LevelArt` prefabs); navmesh, loot and robots — on the server only.
 
-**Рандом — только по сиду.** Сид забега (`GameManager.RunSeed`) → сиды домов (`LevelRandom.LevelSeed`) → отдельный поток на каждую цель
-(`RandomChannel`) и объект (`LevelRandom.Next`). `UnityEngine.Random` в игровом коде запрещён (`LevelRandomTests`). Новый бросок — новый
-канал или поток, чтобы не сдвигать остальные; соль — именованная константа в `Salt`, одна на поток.
+**Randomness only from the seed.** The run seed (`GameManager.RunSeed`) → house seeds (`LevelRandom.LevelSeed`) → a separate stream for every purpose
+(`RandomChannel`) and object (`LevelRandom.Next`). `UnityEngine.Random` is banned in game code (`LevelRandomTests`). A new roll is a new
+channel or stream so the others do not shift; its salt is a named constant in `Salt`, one per stream.
 
-## Настройки
+## Settings
 
-Всё, что крутят при балансе, — в ScriptableObject-конфигах, не в коде.
+Everything tuned for balance lives in ScriptableObject configs, not in code.
 
-| Ассет | Что внутри |
+| Asset | What is inside |
 | --- | --- |
-| `Data/Config/Player` | движение, прыжок, шум шагов, газ, оживление, взлом, команда (карта, пинги) |
-| `Data/Config/Run` | топливо и цена поездки, штрафы, тревоги, подкрепление, машина |
-| `Data/Config/Level` | размер здания, типы комнат, темнота, проёмы, охрана и ростер, лут, особенности |
-| `Data/Config/Items` | цвета лута, сейфы, задания, крафт |
-| `Data/Config/Perception` | зрение, свет, слух, вибрации роботов |
-| `Data/Config/Audio` | громкости групп, дальность, музыка, войс-чат |
-| `Data/Config/Meta` | лагерь выживших (метапрогрессия): пороги построек, что открывают уровни, дальности деталей реактора — [Docs/Metaprogression.md](Docs/Metaprogression.md) |
-| `Prefabs/Robots|Sensors/<Префаб>Config` | числа каждого робота и устройства (в префабах чисел нет — `TuningTests`) |
+| `Data/Config/Player` | movement, jump, step noise, gas, revive, hacking, team (map, pings) |
+| `Data/Config/Run` | fuel and drive cost, penalties, alarms, reinforcements, car |
+| `Data/Config/Level` | building size, room types, darkness, openings, security and roster, loot, features |
+| `Data/Config/Items` | loot colours, safes, tasks, crafting |
+| `Data/Config/Perception` | robots' sight, light, hearing, vibration |
+| `Data/Config/Audio` | group volumes, range, music, voice chat |
+| `Data/Config/Meta` | the survivors' camp (metaprogression): building thresholds, what levels unlock, reactor part ranges — [Docs/Metaprogression.md](Docs/Metaprogression.md) |
+| `Prefabs/Robots|Sensors/<Prefab>Config` | each robot's and device's numbers (prefabs hold no numbers — `TuningTests`) |
 
-- Чистые правила получают группу настроек параметром (`RunSettings`, `BuildingSettings`…), без параметра — значения по умолчанию из кода (их видят тесты).
-- Компоненты берут настройки через `Tuning` (`Tuning.Level.Security`…).
-- Сборщик создаёт конфиги один раз и **никогда не перезаписывает** (даже `FORCE=1`); новое поле в старом ассете получает значение по умолчанию.
-- У хоста и клиентов должен быть один билд: уровень детерминирован от конфигов.
+- Pure rules get their settings group as a parameter (`RunSettings`, `BuildingSettings`…); without it, the code's defaults (which the tests see).
+- Components read settings through `Tuning` (`Tuning.Level.Security`…).
+- The builder creates configs once and **never overwrites them** (not even with `FORCE=1`); a new field in an old asset gets its default.
+- Host and clients must run one build: the level is deterministic from the configs.
 
-## Ассеты из кода
+## Assets from code
 
-`Editor/AssetBuilder.cs` и сборщики `Editor/Builders/*Builder.cs` создают материалы, спрайты, все префабы, `LevelArt`, список сетевых префабов и сцену.
-Меню **Stealth → Build Missing Assets** дособирает отсутствующее (ручные правки сохраняются), **Rebuild All Assets** (`FORCE=1`) перезаписывает всё;
-пути не меняются — GUID и сетевые хэши стабильны. Поменял структуру префаба в коде — пересобери и закоммить префабы вместе с кодом.
-Сцена в режиме «только недостающее» не пересобирается: новый объект сцены появится после `FORCE=1`.
-Модели — `Tools/Blender/*.py` (перед экспортом `meshfix.fix_objects`; после — откати FBX, которые скрипт переписал, но ты не менял:
-`git diff --name-only --diff-filter=M Assets/_Game/Art/Models | grep -v -e <свои> | xargs git checkout --`; без `--diff-filter=M`
-вернутся и удалённые файлы, без `grep -v` — и твои переделанные модели), звуки — CC0-записи `python Tools/Audio/import_cc0_sounds.py` + синтез `python Tools/Audio/generate_sounds.py` (порядок — `stealth-audio`), иконки — `python Tools/Art/generate_icons.py`.
+`Editor/AssetBuilder.cs` and the builders `Editor/Builders/*Builder.cs` create materials, sprites, all prefabs, `LevelArt`, the network prefab list and the scene.
+The **Stealth → Build Missing Assets** menu builds what is missing (manual edits survive), **Rebuild All Assets** (`FORCE=1`) overwrites everything;
+paths never change — GUIDs and network hashes stay stable. Changed a prefab's structure in code — rebuild and commit the prefabs with the code.
+The scene is not rebuilt in "missing only" mode: a new scene object appears after `FORCE=1`.
+Models — `Tools/Blender/*.py` (before export `meshfix.fix_objects`; afterwards roll back the FBX files the script rewrote that you did not change:
+`git diff --name-only --diff-filter=M Assets/_Game/Art/Models | grep -v -e <yours> | xargs git checkout --`; without `--diff-filter=M`
+deleted files come back too, without `grep -v` — your remade models as well), sounds — CC0 recordings `python Tools/Audio/import_cc0_sounds.py` + synthesis `python Tools/Audio/generate_sounds.py` (order — `stealth-audio`), icons — `python Tools/Art/generate_icons.py`.
 
-## Тесты
+## Tests
 
-Тесты разложены по сборкам слоёв: `Stealth.Tests.Core`, `.Game`, `.UI`, `.Net` (тест — в самом низком слое, где он компилируется)
-и `Stealth.Tests.Project` (проверки всего кода: без partial, слои сборок, тексты в коде — идут всегда). `Tools/dev.sh tests` и `cycle`
-гоняют только тесты затронутого: изменённый файл → его сборка → тестовые сборки, которые на неё ссылаются (прямо или через другие;
-`Tools/test_scope.py`, по `git status`, `SINCE=<ref>` — ещё и `git diff <ref>`). Правка Core гоняет почти всё, правка UI — тесты UI и Net;
-изменённый ассет или настройка проекта — всё; сканы всех ассетов (`Category("Assets")`) и отчёты (`Category("Report")`) — только при изменённом ассете или по имени. Весь набор (`ALL=1`) — 1–2 мин. Дома для тестов общие (`Tests/Core/TestHouses.cs`,
-уровень комнат — `Tests/Game/RoomsTestHouses.cs`): каждый генерируется раз за прогон, наборы `Corpus`, `Offices`, `Kinds`, `First(вид, n)`; свой цикл по сидам — только если общих мало, дом, который тест меняет, — свой `LevelGenerator.Generate`.
+Tests are split by layer assemblies: `Stealth.Tests.Core`, `.Game`, `.UI`, `.Net` (a test sits in the lowest layer it compiles in)
+and `Stealth.Tests.Project` (checks of all code: no partial, assembly layers, texts in code, conventions, docs — always run). `Tools/dev.sh tests` and `cycle`
+run only the tests of what changed: a changed file → its assembly → the test assemblies that reference it (directly or through others;
+`Tools/test_scope.py`, from `git status`, `SINCE=<ref>` — also `git diff <ref>`). A Core change runs nearly everything, a UI change — the UI and Net tests;
+a changed asset or project setting — everything; scans of all assets (`Category("Assets")`) and reports (`Category("Report")`) — only with a changed asset or by name. The whole set (`ALL=1`) takes 1–2 min. Test houses are shared (`Tests/Core/TestHouses.cs`,
+room level — `Tests/Game/RoomsTestHouses.cs`): each is generated once per run, sets `Corpus`, `Offices`, `Kinds`, `First(kind, n)`; a loop of your own over seeds — only if the shared ones are too few; a house the test changes is its own `LevelGenerator.Generate`.
 
-## Правила кода (подробно — `stealth-code`)
+## Code rules (details — `stealth-code`)
 
-- В рантайме **не собирать объекты кодом** (`new GameObject` + `AddComponent`, `CreatePrimitive`, процедурные текстуры): только `Instantiate` префабов из полей/`LevelArt`.
-- Один `MonoBehaviour` — один файл с тем же именем.
-- **Без partial-классов**: класс — одна задача, большая задача — несколько классов (`NoPartialClassTests`); у большого компонента части — свои классы, см. `stealth-code`.
-- Логику, которую можно проверить без движка, — в чистый класс с тестом.
-- Число для баланса — в группу настроек (с `[Tooltip]`), константы — только геометрия и то, что не тюнится.
-- Сервер решает, клиенты показывают; в игровом коде нет `NetworkVariable`/`Rpc`/`NetworkManager`.
-- `m_Name`, `s_Name`, публичное и константы — `PascalCase`; комментарии и идентификаторы — по-английски, тексты для игрока — ключами (ru + en).
-- **Коммиты и новые документы (`Docs/`, скиллы, планы) — по-английски** (с 2026-12-07); старые русские тексты не переводить без просьбы.
-- Текстов на экране — минимум: клавиши — в стопке подсказок, интерактивность — иконкой прицела.
-- Найденный баг — чинить и, если можно, закрыть тестом.
+- At runtime **build no objects in code** (`new GameObject` + `AddComponent`, `CreatePrimitive`, procedural textures): only `Instantiate` prefabs from fields/`LevelArt`.
+- One `MonoBehaviour` — one file of the same name.
+- **No partial classes**: a class does one job, a big job is several classes (`NoPartialClassTests`); a big component's parts are classes of their own, see `stealth-code`.
+- Logic that can be checked without the engine goes into a pure class with a test.
+- A balance number goes into a settings group (with `[Tooltip]`); constants are only geometry and what is never tuned.
+- The server decides, clients show; game code has no `NetworkVariable`/`Rpc`/`NetworkManager`.
+- `m_Name`, `s_Name`, public members and constants — `PascalCase`; comments and identifiers in English, player text by keys (ru + en).
+- As little text on screen as possible: keys go in the hint stack, interactivity is a reticle icon.
+- A bug you find — fix it and, where possible, cover it with a test.
+- **No bad examples**: an agent copies what it sees. One way to do each thing; a rule without a check is a wish, a test pins it (`ConventionTests`: the list of old exceptions only shrinks). Skills and `Docs/` describe only the present; a stale name in them fails `DocDriftTests` (the list — `python Tools/doc_drift.py`). The debt — the "Consistency" section of `Docs/Backlog.md`.
 
-## Точки стыковки для коллеги
+## Hand-off points for the colleague
 
-- Войс-чат — свой стек ([Docs/VoiceChat.md](Docs/VoiceChat.md), скилл `stealth-audio`).
-- Предметы: `ItemCatalog` (форма + цвет), расстановка — `LootPlanner`, в мире — `WorldItem`, инвентарь — `PlayerInventory`.
-- Мета-прогрессия: итог забега `GameManager.RunTotal`, конец — `GameManager.Phase == RunPhase.Failed`.
-- Новый робот, датчик или сетевой объект — чек-листы в `stealth-code`.
+- Voice chat — its own stack ([Docs/VoiceChat.md](Docs/VoiceChat.md), the `stealth-audio` skill).
+- Items: `ItemCatalog` (shape + colour), placement — `LootPlanner`, in the world — `WorldItem`, inventory — `PlayerInventory`.
+- Metaprogression: the run's total `GameManager.RunTotal`, the end — `GameManager.Phase == RunPhase.Failed`.
+- A new robot, sensor or network object — the checklists in `stealth-code`.

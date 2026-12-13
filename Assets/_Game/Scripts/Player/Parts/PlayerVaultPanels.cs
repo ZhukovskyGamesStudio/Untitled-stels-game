@@ -139,14 +139,13 @@ namespace Stealth.Player
             m_Player.SafeCracking.LookAtPoint(c.Point);
             var at = c.transform.position;
             int keys = m_Player.Switches != null ? m_Player.Switches.Count : m_Player.Sequence != null ? m_Player.Sequence.Lamps : 0;
-            var mouse = Mouse.current;
-            if (mouse != null && m_PanelSpots.Count > 0)
+            if (Controls.HasPointer && m_PanelSpots.Count > 0)
             {
-                int spot = m_Pointer.Move(mouse.delta.ReadValue() * PointerRate, m_PanelSpots, 0.04f);
+                int spot = m_Pointer.Move(Controls.PointerDelta * PointerRate, m_PanelSpots, 0.04f);
                 m_PanelHover = spot < 0 ? VaultConsoleRules.None : PanelElement(spot);
             }
             int press = -1;
-            if (Time.frameCount != m_ConsoleStartFrame && mouse != null && mouse.leftButton.wasPressedThisFrame && m_PanelHover != VaultConsoleRules.None)
+            if (Time.frameCount != m_ConsoleStartFrame && Controls.ClickPressed && m_PanelHover != VaultConsoleRules.None)
                 press = PanelLamp(m_PanelHover);
             for (int i = 0; i < keys && press < 0; i++)
                 if (Controls.DigitPressed(i + 1)) press = i;

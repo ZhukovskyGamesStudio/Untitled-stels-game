@@ -97,7 +97,7 @@ namespace Stealth.Tests
         [Test]
         public void BuiltByAHouseOnlyThePensFloorsAreForTheNavmesh()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             Assert.IsNotNull(art.ZooLamp, "the lamp prefab");
             var layout = LevelGenerator.Generate(7, 0);
             try

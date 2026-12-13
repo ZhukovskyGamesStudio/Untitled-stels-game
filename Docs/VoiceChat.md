@@ -1,71 +1,71 @@
-# Голосовой чат
+# Voice chat
 
-Голос игроков звучит в мире: из рта говорящего, тише с расстоянием, глухо за стенами и перекрытиями, с эхом комнаты,
-и его слышат роботы — так же, как шаги.
+Player voices sound in the world: from the speaker's mouth, quieter with distance, muffled behind walls and floors, with the room's echo,
+and robots hear them — the same way they hear footsteps.
 
-## Как делают другие (исследование, ноябрь 2026)
+## How others do it (research, November 2026)
 
-| Игра / решение | Что внутри | Плюсы | Минусы |
+| Game / solution | What is inside | Pros | Cons |
 | --- | --- | --- | --- |
-| Lethal Company | Dissonance (Unity), голос по близости, рация — отдельный предмет со «сжатым» звуком | проверено миллионами игроков | платный, закрытый |
-| Dissonance (Asset Store, ~$100–110, интеграция с NGO бесплатно) | Opus с FEC, предобработка WebRTC (шумодав, AGC, VAD), RNNoise-удаление фона, эхоподавление (AEC/AECM), приглушение во время своей речи | всё готово, поддержка | деньги, меньше контроля |
-| Steam Voice (`SteamUser.GetVoice`) | сжатие и шумодав Steam; транспорт и 3D — свои | бесплатно | только Steam (не UDP), шумодав не настроить |
-| Vivox / ODIN / Discord Social SDK | облачные сервисы, позиционные каналы | сервер не нужен | внешний сервис, задержка, аккаунты |
-| Discord | Krisp (нейросетевой шумодав), Opus | эталон качества | закрыт; ближайшие открытые — RNNoise, DeepFilterNet |
+| Lethal Company | Dissonance (Unity), proximity voice, the walkie-talkie is a separate item with a "compressed" sound | proven by millions of players | paid, closed |
+| Dissonance (Asset Store, ~$100–110, NGO integration is free) | Opus with FEC, WebRTC preprocessing (noise suppression, AGC, VAD), RNNoise background removal, echo cancellation (AEC/AECM), ducking while you speak | everything is ready, support | money, less control |
+| Steam Voice (`SteamUser.GetVoice`) | Steam compression and noise suppression; transport and 3D are our own | free | Steam only (not UDP), noise suppression cannot be tuned |
+| Vivox / ODIN / Discord Social SDK | cloud services, positional channels | no server needed | external service, latency, accounts |
+| Discord | Krisp (neural noise suppression), Opus | the quality reference | closed; the nearest open ones are RNNoise, DeepFilterNet |
 
-Источники: обсуждения Lethal Company в Steam и вики Thunderstore, документация Dissonance (readthedocs: Voice Settings,
+Sources: Lethal Company discussions on Steam and the Thunderstore wiki, Dissonance documentation (readthedocs: Voice Settings,
 Acoustic Echo Cancellation), Steamworks Voice, Steam Audio, xiph/rnnoise, DeepFilterNet (arXiv 2305.08227), UniVoice.
 
-## Решение: свой стек (пока)
+## Decision: our own stack (for now)
 
 ```
-Микрофон (UnityEngine.Microphone, 10 мс блоки) → ресемплинг в 48 кГц (VoiceResampler)
- → RNNoise (VoiceDenoiser: шумодав + вероятность речи)
- → гейт (VoiceGate: по голосу с задержкой закрытия / по кнопке / выключен)
- → AGC + мягкий лимитер (VoiceGain: тихий голос подтягивается, но шёпот остаётся тише крика)
- → Opus 20 мс, VoIP, 32 кбит/с, in-band FEC (VoiceEncoder)
- → VoicePacket [версия, номер, сырой уровень, Opus] → VoiceHub.SendLocal
- → сеть: VoiceNet — named messages NGO, Unreliable (Steam и UDP), клиент → сервер → остальные
- → сервер: шум для роботов (NoiseSystem.EmitServer, радиус — VoiceNoise.Radius по сырому уровню, раз в 0,25 с)
- → у слушателя: VoiceJitter (порядок, подушка 60 мс и больше на плохой сети — VoiceCushion, FEC/маскировка потерь, догонялка) → VoiceDecoder
- → VoiceRing → аудиопоток: плоский клип × голос (Unity панорамирует в 3D) → Low-pass → Echo → Reverb (VoicePlayback)
+Microphone (UnityEngine.Microphone, 10 ms blocks) → resampling to 48 kHz (VoiceResampler)
+ → RNNoise (VoiceDenoiser: noise suppression + speech probability)
+ → gate (VoiceGate: by voice with a close delay / by button / off)
+ → AGC + soft limiter (VoiceGain: a quiet voice is pulled up, but a whisper stays quieter than a shout)
+ → Opus 20 ms, VoIP, 32 kbit/s, in-band FEC (VoiceEncoder)
+ → VoicePacket [version, number, raw level, Opus] → VoiceHub.SendLocal
+ → network: VoiceNet — NGO named messages, Unreliable (Steam and UDP), client → server → the others
+ → server: noise for robots (NoiseSystem.EmitServer, radius — VoiceNoise.Radius from the raw level, once per 0.25 s)
+ → at the listener: VoiceJitter (order, a cushion of 60 ms or more on a bad network — VoiceCushion, FEC/loss concealment, catch-up) → VoiceDecoder
+ → VoiceRing → audio stream: flat clip × voice (Unity pans it in 3D) → Low-pass → Echo → Reverb (VoicePlayback)
 ```
 
-- **Плагин** `Assets/_Game/Plugins/x86_64/StealthVoice.dll` — Opus 1.5.2 и RNNoise 0.2 от Xiph (BSD), собирается
-  `Tools/Voice/build_native.sh` (CMake + MSVC, статический CRT, проверка sha256), лицензии — `Tools/Voice/LICENSES.md`.
-  Без плагина (другая платформа) голос выключен, игра работает как раньше (`VoiceNative.Available`).
-- **Буфер против джиттера**: декодируется только то, что аудиопоток проиграет до следующего кадра, остальная подушка ждёт в
-  `VoiceJitter`; кадр, который не пришёл, считается потерянным (FEC/маскировка), только когда звук вот-вот кончится — раньше
-  опоздавший на миллисекунды пакет маскировался и потом выбрасывался, и обычный джиттер сети превращался в постоянные мелкие
-  провалы («лагающий» голос). Опоздавшие пакеты растят подушку (`VoiceCushion`: +1 кадр на каждый, до `JitterGrow`, −1 после
-  `JitterCalm` секунд без опозданий; действует с начала следующей фразы).
-- **Физика звука** (`VoiceAcoustics`, раз в 0,1 с): расстояние — одна плавная кривая без изломов: у рта полная громкость, дальше
-  ≈ (`MinDistance` / d) ^ `Rolloff` (0,55 — далеко слышно), с `FadeFrom` (45 %) мягкое S до нуля на `MaxDistance` (120 м; `MinDistance` 3 м — вся кривая вдвое шире прежней);
-  громкость и глухота не прыгают, а плывут за ~`Smoothing` (0,12 с), когда между вами встаёт стена; стены, двери,
-  перекрытия — тот же `Perception.SoundTransmission`, что у роботов (громкость и срез высоких); комната говорящего — тип
-  (`VoiceSpace`: мягкая, обычная, кафель, зал, металл, туннель) и размер (площадь × высота) → время реверберации и уровни;
-  в канализации и подвале — ещё отражённое эхо; на улице — сухо.
-- **Роботы** слышат голос как шаг той же громкости: шёпот — 2 м, речь — 8 м, крик — 20 м (`VoiceSettings`), сквозь стены по
-  обычным правилам слуха; лежащих и невидимых не слышат. Свой голос игрок видит на значке шума в HUD.
-  **Устройства с микрофоном** (`DeviceProfile.Hearing`: камера 0,8, турель 0,6, датчик движения 0,5; лидар, плита, пылесос,
-  паук, лазер — глухие) слышат только голоса (`NoiseSystem.OnVoice`, не шаги): каждый услышанный кадр шума добавляет
-  подозрение `NoiseSuspicion` × громкость — разговор рядом с камерой поднимет тревогу.
-- **Настройки игрока** (пауза → Настройки, вторая колонка, `VoicePrefs`): режим (по голосу / по кнопке `CapsLock` — действие
-  `PushToTalk`, переназначается / выключен), устройство, чувствительность с живым индикатором уровня (зелёный — вас слышно),
-  шумоподавление, громкость голосов.
-- **Числа** — `Data/Config/Audio` → `Voice` (`VoiceSettings`): битрейт, гейт, AGC, буфер, расстояния, стены, реверберация, шум для роботов.
-- Тесты — `VoiceTests` (пакеты, гейт, AGC, буфер, кольцо, ресемплер, акустика, Opus и RNNoise через плагин).
+- **Plugin** `Assets/_Game/Plugins/x86_64/StealthVoice.dll` — Opus 1.5.2 and RNNoise 0.2 from Xiph (BSD), built by
+  `Tools/Voice/build_native.sh` (CMake + MSVC, static CRT, sha256 check), licenses — `Tools/Voice/LICENSES.md`.
+  Without the plugin (another platform) voice is off and the game works as before (`VoiceNative.Available`).
+- **Jitter buffer**: only what the audio stream will play before the next frame is decoded, the rest of the cushion waits in
+  `VoiceJitter`; a frame that has not arrived is counted lost (FEC/concealment) only when the sound is about to run out — before this,
+  a packet late by milliseconds was concealed and then dropped, and ordinary network jitter turned into constant small
+  gaps (a "lagging" voice). Late packets grow the cushion (`VoiceCushion`: +1 frame for each, up to `JitterGrow`, −1 after
+  `JitterCalm` seconds without late packets; it takes effect from the start of the next phrase).
+- **Sound physics** (`VoiceAcoustics`, once per 0.1 s): distance is one smooth curve with no kinks: full volume at the mouth, then
+  ≈ (`MinDistance` / d) ^ `Rolloff` (0.55 — audible far away), from `FadeFrom` (45 %) a soft S down to zero at `MaxDistance` (120 m; `MinDistance` 3 m — the whole curve is twice as wide as before);
+  volume and muffling do not jump but drift over ~`Smoothing` (0.12 s) when a wall comes between you; walls, doors,
+  floors — the same `Perception.SoundTransmission` as for robots (volume and high-frequency cut); the speaker's room is its
+  type (`VoiceSpace`: soft, normal, tile, hall, metal, tunnel) and size (area × height) → reverb time and levels;
+  in the sewer and basement there is also a reflected echo; outdoors it is dry.
+- **Robots** hear a voice as a footstep of the same loudness: a whisper is 2 m, speech is 8 m, a shout is 20 m (`VoiceSettings`), through walls by the
+  usual hearing rules; they do not hear players who are down or invisible. The player sees their own voice on the noise icon in the HUD.
+  **Devices with a microphone** (`DeviceProfile.Hearing`: camera 0.8, turret 0.6, motion sensor 0.5; lidar, plate, vacuum,
+  spider, laser — deaf) hear only voices (`NoiseSystem.OnVoice`, not footsteps): each heard noise frame adds
+  suspicion `NoiseSuspicion` × loudness — a conversation near a camera raises the alarm.
+- **Player settings** (pause → Settings, second column, `VoicePrefs`): mode (by voice / by button `CapsLock` — action
+  `PushToTalk`, rebindable / off), device, sensitivity with a live level indicator (green — you are heard),
+  noise suppression, voice volume.
+- **Numbers** — `Data/Config/Audio` → `Voice` (`VoiceSettings`): bitrate, gate, AGC, buffer, distances, walls, reverb, noise for robots.
+- Tests — `VoiceTests` (packets, gate, AGC, buffer, ring, resampler, acoustics, Opus and RNNoise through the plugin).
 
-## Дорожная карта
+## Roadmap
 
-1. **Сделано:** стек выше.
-2. **Проверить в игре вдвоём** (Steam и UDP): задержка, разборчивость, громкость за стенами, реверберация комнат.
-3. **Индикатор «кто говорит»** над союзником / в HUD (`VoicePlayback.Level`, `VoiceHub.SilentFor`).
-4. **Эхоподавление** для игроков без наушников (WebRTC AEC3 в тот же плагин) — пока предполагаются наушники.
-5. **Рация** (предмет): голос на всю команду через «сжатый» фильтр и щелчки, как в Lethal Company; роботы слышат и рацию.
-6. **Выбывшие** говорят только с выбывшими (как мёртвые в Lethal Company) — решить по геймдизайну.
-7. **Steam Audio** для точной окклюзии и реверберации по геометрии (вместо типов комнат) — если не хватит нашей модели.
-8. **Рассмотреть покупку Dissonance** (~$100–110 + бесплатная интеграция с NGO): если свой стек упрётся в эхоподавление,
-   мобильные платформы, приглушение во время своей речи или поддержку. `VoiceHub`/`VoicePlayback` отделены от транспорта и
-   кодека — заменить можно, не трогая шум для роботов и акустику.
-9. Шумодав сильнее RNNoise (DeepFilterNet) — если игроки будут жаловаться на шум; он тяжелее (≈0,2 RTF на ядро).
+1. **Done:** the stack above.
+2. **Check in the game with two players** (Steam and UDP): latency, intelligibility, volume behind walls, room reverb.
+3. **A "who is speaking" indicator** over an ally / in the HUD (`VoicePlayback.Level`, `VoiceHub.SilentFor`).
+4. **Echo cancellation** for players without headphones (WebRTC AEC3 in the same plugin) — for now headphones are assumed.
+5. **Walkie-talkie** (item): voice to the whole team through a "compressed" filter and clicks, as in Lethal Company; robots hear the radio too.
+6. **Downed players** talk only with downed players (like the dead in Lethal Company) — to be decided by game design.
+7. **Steam Audio** for exact occlusion and reverb from geometry (instead of room types) — if our model is not enough.
+8. **Consider buying Dissonance** (~$100–110 + free NGO integration): if our own stack runs into echo cancellation,
+   mobile platforms, ducking while you speak or support. `VoiceHub`/`VoicePlayback` are separated from the transport and
+   the codec — they can be replaced without touching the noise for robots and the acoustics.
+9. Noise suppression stronger than RNNoise (DeepFilterNet) — if players complain about noise; it is heavier (≈0.2 RTF per core).

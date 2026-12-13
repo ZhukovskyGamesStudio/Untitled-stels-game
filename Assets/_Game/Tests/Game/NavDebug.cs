@@ -21,7 +21,7 @@ namespace Stealth.Tests
         [Test]
         public void TrimCase()
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var l = LevelGenerator.Generate(5, 3);
             ActiveLevel.Load(l, art);
             var p = new Vector3(18.5f, 0f, 42f);
@@ -61,7 +61,7 @@ namespace Stealth.Tests
         [Test]
         public void Explain([Values(1, 1337)] int seed)
         {
-            var art = AssetDatabase.LoadAssetAtPath<LevelArt>("Assets/_Game/Data/LevelArt.asset");
+            var art = TestAssets.LevelArt;
             var l = LevelGenerator.Generate(seed, 3);
             var root = ActiveLevel.Load(l, art);
             root.GetComponent<NavMeshSurface>().BuildNavMesh();
