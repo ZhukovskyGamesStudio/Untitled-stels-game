@@ -498,7 +498,7 @@ namespace Stealth.UI
             if (net == null) return;
             bool running = Session.IsRunning;
             if (!running) IsOpen = false;
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            if (Controls.KeyPressed(Key.Escape))
             {
                 if (ControlsPanel.Rebinding) KeysPanel.Cancel();
                 else if (AnyListOpen() || m_ListWasOpen) HideLists(); // (an open list closes first — the UI's own Cancel may have closed it a moment ago this frame)

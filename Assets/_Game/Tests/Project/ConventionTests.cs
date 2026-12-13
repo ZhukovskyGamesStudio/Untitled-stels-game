@@ -19,9 +19,7 @@ namespace Stealth.Tests
         /// <summary>Files that still read devices directly, from before the rule was checked. Move them onto Controls.</summary>
         static readonly string[] OldDeviceReaders =
         {
-            "Dev/DevAutomation.cs", "Player/PlayerController.cs", "Player/PlayerInputState.cs",
-            "Player/Parts/PlayerSafeCracking.cs", "Player/Parts/PlayerTerminals.cs", "Player/Parts/PlayerVaultPanels.cs",
-            "UI/GameMenu.cs", "UI/InventoryUI.cs", "UI/StartScreen.cs",
+            "Dev/DevAutomation.cs",
         };
 
         /// <summary>Files that still build objects in code, from before the rule was checked. Make them prefabs.</summary>
