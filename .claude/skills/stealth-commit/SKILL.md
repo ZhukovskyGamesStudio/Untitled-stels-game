@@ -3,37 +3,37 @@ name: stealth-commit
 description: How to commit and push in the USG (untitled stels game) repo — the branch rule (Claude works in george, never in a colleague's branches), English commit message format with a tag and area, what to stage (prefabs and .meta with code, never Builds/Logs/Library), pre-commit checks and when pushing to main is allowed. Use whenever committing, pushing or merging in this project.
 ---
 
-# Как коммитить
+# How to commit
 
-## Ветки
+## Branches
 
-- Claude работает в `george` и своих веток (feature/…, fix/…) **не создаёт**.
-- Коллега (Саша) называет свои ветки как хочет: в них не коммитить и не пушить; слить его ветку в `george` — только по просьбе.
-- В `main` — только по явной просьбе пользователя (merge `george` → `main`, без force-push).
-- Перед работой: `git status` чистый, `git pull --ff-only` своей ветки.
+- Claude works in `george` and **does not create** its own branches (feature/…, fix/…).
+- The colleague (Sasha) names his branches as he likes: do not commit or push to them; merge his branch into `george` only when asked.
+- `main` only at the user's explicit request (merge `george` → `main`, no force-push).
+- Before work: `git status` is clean, `git pull --ff-only` your own branch.
 
-## Перед коммитом
+## Before committing
 
-1. `Tools/dev.sh tests` (или `Tools/dev.sh cycle`) — всё зелёное (тесты затронутых сборок и тех, что над ними; `ALL=1` — весь набор, 1–2 мин). Если менялись ассеты или геймплей — ещё сборка и сценарий (скилл `stealth-verify`).
-2. Код, который меняет структуру префабов, коммитится **вместе** с пересобранными префабами (`FORCE=1 Tools/dev.sh assets`).
-3. Каждому новому файлу и папке в `Assets/` — свой `.meta`. Перемещать ассеты только `git mv` вместе с `.meta` (сохраняет GUID и ссылки).
-4. Не коммитить: `Builds/`, `Logs/`, `Library/`, `Temp/`, `UserSettings/`, `*.csproj`, `*.slnx`, скриншоты автотестов.
+1. `Tools/dev.sh tests` (or `Tools/dev.sh cycle`) — all green (tests of the touched assemblies and those above them; `ALL=1` — the whole set, 1–2 min). If assets or gameplay changed — also a build and a scenario (the `stealth-verify` skill).
+2. Code that changes the prefab structure is committed **together** with the rebuilt prefabs (`FORCE=1 Tools/dev.sh assets`).
+3. Every new file and folder in `Assets/` has its own `.meta`. Move assets only with `git mv` together with the `.meta` (keeps the GUID and the references).
+4. Do not commit: `Builds/`, `Logs/`, `Library/`, `Temp/`, `UserSettings/`, `*.csproj`, `*.slnx`, autotest screenshots.
 
-## Сообщение
+## Message
 
-**Сообщения коммитов — по-английски** (решение пользователя; старые коммиты по-русски не переписывать).
-Одна строка-заголовок, потом при необходимости пустая строка и подробности:
+**Commit messages are in English** (the user's decision; do not rewrite the old Russian commits).
+One title line, then if needed a blank line and the details:
 
 ```
 <Tag> (<area>): <what changed, comma-separated> — <why / result>
 ```
 
-- Тег — короткий номер шага серии работ: `R20`, `A3`, `Iteration 4`; для разовой правки — `Fix`, `Tests`, `Docs`.
-- Область: `controls`, `ui`, `levels`, `robots`, `architecture`, `assets`, `net`, `tests`, `build`, `docs`.
-- Пиши, что изменилось для игры или разработчика, а не «обновил файлы».
-- В конце — строка соавторства, которую задаёт система (сейчас `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`).
+- The tag is the short number of a step in a series of work: `R20`, `A3`, `Iteration 4`; for a one-off change — `Fix`, `Tests`, `Docs`.
+- Area: `controls`, `ui`, `levels`, `robots`, `architecture`, `assets`, `net`, `tests`, `build`, `docs`.
+- Write what changed for the game or the developer, not "updated files".
+- At the end, the co-author line that the system sets (currently `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`).
 
-Пример:
+Example:
 
 ```
 A2 (architecture): one Detector base class for robots and sensors, RobotBrain apart from NavMeshAgent — robot logic covered by tests
@@ -41,9 +41,9 @@ A2 (architecture): one Detector base class for robots and sensors, RobotBrain ap
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
 
-Многострочное сообщение передавай через heredoc или файл (`git commit -F file`), чтобы не ломались кавычки.
+Pass a multi-line message through a heredoc or a file (`git commit -F file`) so the quotes do not break.
 
-## После
+## After
 
-- `git push origin george`. Проверить `git status` — рабочее дерево чистое, ветка не опережает origin.
-- Крупную серию изменений (несколько коммитов) — кратко описать пользователю: что сделано, что проверено, что нет.
+- `git push origin george`. Check `git status` — the working tree is clean, the branch is not ahead of origin.
+- For a large series of changes (several commits), briefly tell the user what was done, what was verified and what was not.

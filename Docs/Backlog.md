@@ -145,7 +145,7 @@ What an agent reads is what it copies: one way to do each thing, docs that descr
 
 | Item | Difficulty |
 | --- | --- |
-| Skills in English (CLAUDE.md, README and Docs/ already are; `stealth-level` done, 14 skills still mostly Russian); trim `stealth-humans`, `-styles`, `-robots` further | L |
+| Trim the largest skills further: `stealth-humans`, `-styles`, `-robots` | M |
 | Docs: `LevelRefinementPlan` — drop each section once it is built (code and tests still cite it) | S |
 | `static Instance` holders: each is reached through one named holder (`Run`, `Sfx`, `OfflineLinks`, `The…` properties); sound already checked by `ConventionTests` — check the rest the same way when one leaks | S |
 | Files of 700–1000 lines (`PlayerController`, `GameManager`, `VisualStyles`, `HouseFeatures`, builders): split by job | L |

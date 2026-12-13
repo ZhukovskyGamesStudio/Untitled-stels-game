@@ -1,43 +1,43 @@
 ---
 name: stealth-net
-description: "Сетевой слой USG подробно: сетевые двойники …Net и Bind/PushState/ApplyReplicated, link-интерфейсы и Offline*Link, IWorldState, фасад Session, кто authoritative, переподключение (GameReconnects). Используй перед правкой репликации, RPC, сессии, лобби или переподключения."
+description: "The USG network layer in detail: the …Net network twins and Bind/PushState/ApplyReplicated, the link interfaces and Offline*Link, IWorldState, the Session facade, who is authoritative, reconnection (GameReconnects). Use before changing replication, RPC, the session, the lobby or reconnection."
 ---
 
 # stealth-net
 
-Подробности подсистемы, вынесенные из CLAUDE.md. Общие правила кода — скилл `stealth-code`, проверка — `stealth-verify`.
+Subsystem details moved out of CLAUDE.md. General code rules — the `stealth-code` skill, verification — `stealth-verify`.
 
-## Сеть
+## Network
 
-### Сеть
+### Network
 
-Игровая сборка `Stealth.Game` **не ссылается** на Netcode/Steam (проверяет `NetworkBoundaryTests`). Всё сетевое — в `Stealth.Net`:
+The game assembly `Stealth.Game` **does not reference** Netcode/Steam (`NetworkBoundaryTests` checks it). Everything network-related lives in `Stealth.Net`:
 
 ```
-Игра (Stealth.Game)                         Сеть (Stealth.Net)
+Game (Stealth.Game)                         Network (Stealth.Net)
 PlayerController + PlayerInventory   ⇄  PlayerNet + InventoryNet
 GameManager (+ RunState)              ⇄  GameManagerNet
-Detector (все роботы и датчики)        ⇄  DetectorNet
+Detector (all robots and sensors)      ⇄  DetectorNet
 WorldItem                             ⇄  WorldItemNet
-Car (машина в канализации)            ⇄  CarNet
+Car (the car in the sewer)           ⇄  CarNet
 LaserGate                             ⇄  LaserGateNet
-Session (фасад)                        ⇐  NgoSessionBackend, GameNetwork (ISessionLauncher), Steam*
+Session (facade)                       ⇐  NgoSessionBackend, GameNetwork (ISessionLauncher), Steam*
 ```
 
-- Игровой компонент — обычный `MonoBehaviour` с простыми полями. Его **сетевой двойник** (`…Net : NetworkBehaviour` на том же объекте)
-  при спавне вызывает `Bind(...)`/`Spawned(...)`, на авторитетной стороне каждый кадр копирует поля в `NetworkVariable` (`PushState`, пишет только изменения),
-  на остальных — применяет их (`ApplyReplicated`/`ApplyServerState`/`ApplyOwnerState`).
-- Сообщения идут через интерфейсы из `Scripts/Game/Session.cs`: `IPlayerLink`, `IInventoryLink`, `IGameLink`, `IDetectorLink`. Двойник реализует их RPC-шками
-  и вызывает серверные обработчики игрового компонента (`OnReviveRequest`, `PickupServer`…). Без двойника (тесты, офлайн) запросы идут через `Offline*Link` (`Scripts/Game/OfflineLinks.cs`) прямо в серверные обработчики:
-  код, который шлёт, не различает эти случаи (`Link` вместо `m_Link`). Дальность на сервере — одно правило `ServerReach` (запас на отставание позиции).
+- A game component is a plain `MonoBehaviour` with simple fields. Its **network twin** (`…Net : NetworkBehaviour` on the same object)
+  calls `Bind(...)`/`Spawned(...)` on spawn; on the authoritative side it copies the fields into `NetworkVariable`s every frame (`PushState`, writes only the changes),
+  on the others it applies them (`ApplyReplicated`/`ApplyServerState`/`ApplyOwnerState`).
+- Messages go through the interfaces from `Scripts/Game/Session.cs`: `IPlayerLink`, `IInventoryLink`, `IGameLink`, `IDetectorLink`. The twin implements them with RPCs
+  and calls the game component's server handlers (`OnReviveRequest`, `PickupServer`…). Without a twin (tests, offline) requests go through `Offline*Link` (`Scripts/Game/OfflineLinks.cs`) straight into the server handlers:
+  the code that sends does not tell these cases apart (`Link` instead of `m_Link`). Range on the server is one rule, `ServerReach` (a margin for position lag).
 - The run for game code and UI — the `Run` facade (`Run.View`, `Run.Items`, `Run.Commands`, `Run.Sewer`…), see `stealth-code`; `GameManager` by name only in its holders: GameManagerNet and the rest of Net, `OfflineLinks`, `Boot`.
-- Состояние дома для сцены — `IWorldState` (`World.State`, ставит `GameManager.Bind`): открытое по ключам `OpenKeys`, лифт, часы; статических хуков у компонентов нет.
-- `Session` — фасад сессии: `IsServer`, `ServerTime`, `Spawn`/`Despawn` (сетевые префабы), `Launcher` (меню: хост, подключение, Steam). Статусы в меню — только наши слова из `net.csv` («Стим недоступен», «Не удалось создать лобби»): технические причины (`SteamManager.Error`, код лобби, причина разрыва) — только в лог.
-  Без запущенной сессии этот пир — сам себе сервер, время — локальное, спавн — обычный `Instantiate`.
-- Движение игрока — owner-authoritative (`NetworkTransform` Owner), здоровье, лут и роботы — server-authoritative.
-- Правила забега (топливо и цена поездки, штрафы, тревоги, охотник, конец уровня) — чистый класс `RunState`.
+- The house state for the scene is `IWorldState` (`World.State`, set by `GameManager.Bind`): what is open by `OpenKeys` keys, the lift, the clock; components have no static hooks.
+- `Session` is the session facade: `IsServer`, `ServerTime`, `Spawn`/`Despawn` (network prefabs), `Launcher` (menu: host, connect, Steam). Statuses in the menu are only our own words from `net.csv` ("Steam is unavailable", "Could not create a lobby"): technical reasons (`SteamManager.Error`, the lobby code, the reason for a disconnect) go only to the log.
+  Without a running session this peer is its own server, time is local, spawning is a plain `Instantiate`.
+- Player movement is owner-authoritative (`NetworkTransform` Owner); health, loot and robots are server-authoritative.
+- The run rules (fuel and trip cost, penalties, alarms, the hunter, the end of a level) are the pure class `RunState`.
 
-## Переподключение
+## Reconnection
 
-кто вышел (`PlayerController.Identity` — Steam id или id компьютера, `ISessionLauncher.LocalPlayerId`), вернётся с рюкзаком туда, где стоял (тот же дом),
-иначе — к хосту (`IPlayerLink.PlaceOwner` → `PlayerController.Placement.PlaceFromServer`). Выбывший видит рюкзак того, за кем смотрит (`InventoryUI`).
+A player who left (`PlayerController.Identity` — a Steam id or a computer id, `ISessionLauncher.LocalPlayerId`) returns with the backpack to where they stood (the same house),
+otherwise to the host (`IPlayerLink.PlaceOwner` → `PlayerController.Placement.PlaceFromServer`). A downed player sees the backpack of the one they are watching (`InventoryUI`).

@@ -3,231 +3,231 @@ name: blender-modeling
 description: How to model 3D assets for USG (untitled stels game) in Blender from Python so they look made by an artist, not stacked from boxes — the shapes.py vocabulary (rounded boxes, lofts, lathes, tubes, seams, subdivision, booleans, skin), the review.py contact sheet and mesh check, the look→fix loop with an independent critic, form rules, budgets and Blender 5.2 pitfalls. Use before writing or changing any model in Tools/Blender, and when asked to make, improve, compare or review a model — with the designed-model skill (the method).
 ---
 
-# Как моделировать (Blender из Python)
+# How to model (Blender from Python)
 
-Модель — это не код, а картинка. Код пишется вслепую, поэтому **каждая итерация заканчивается просмотром**:
-лист рендеров + проверка меша. Без просмотра модель не готова.
+A model is not code but a picture. Code is written blind, so **every iteration ends with a look**:
+a render sheet + a mesh check. Without a look the model is not done.
 
-Blender 5.2: `C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe` (не в PATH). Запуск:
-`-b --factory-startup --python-exit-code 1 --python <скрипт> -- <аргументы>` (без `--python-exit-code 1` упавший скрипт
-возвращает 0).
+Blender 5.2: `C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe` (not on PATH). Run:
+`-b --factory-startup --python-exit-code 1 --python <script> -- <arguments>` (without `--python-exit-code 1` a failed script
+returns 0).
 
-## Инструменты
+## Tools
 
-| Файл | Что делает |
+| File | What it does |
 | --- | --- |
-| `Tools/Blender/shapes.py` | словарь форм: всё возвращает bmesh в мировых координатах; `part()` склеивает в объект-роль и отделывает |
-| `Tools/Blender/review.py` | лист рендеров (8 фиксированных ракурсов + крупные планы + ряд шейдинга) и проверка меша с воротами |
-| `Tools/Blender/vendor/scenario/` | `bx_audit.py`, `bx_review.py` из scenario-labs/skills (MIT, без правок): ворота `deliverable` зовёт `review.py` |
-| `Tools/Blender/guard_mk2.py` | пример модели целиком на `shapes.py` (охранник, контракт частей игры) |
-| `Tools/Blender/meshfix.py` | починка при экспорте (`fix_objects`, её зовут `export` всех скриптов моделей): притянуть висящие куски, развести совпадающие грани, убрать двойные стенки и мусор, вывернутое — наружу |
-| `Tools/Blender/audit_models.py` | пакетная проверка папок FBX: таблица Markdown, худшие сверху, сообщения ворот |
+| `Tools/Blender/shapes.py` | the shape vocabulary: everything returns a bmesh in world coordinates; `part()` glues them into a role object and finishes it |
+| `Tools/Blender/review.py` | a render sheet (8 fixed angles + close-ups + a shading row) and a mesh check with a gate |
+| `Tools/Blender/vendor/scenario/` | `bx_audit.py`, `bx_review.py` from scenario-labs/skills (MIT, unedited): the `deliverable` gate is called by `review.py` |
+| `Tools/Blender/guard_mk2.py` | an example of a whole model on `shapes.py` (the guard, the game's part contract) |
+| `Tools/Blender/meshfix.py` | repair at export (`fix_objects`, called by the `export` of all model scripts): pull hanging pieces in, separate coincident faces, remove double walls and junk, turn inside-out parts outward |
+| `Tools/Blender/audit_models.py` | batch check of FBX folders: a Markdown table, the worst on top, the gate messages |
 
 ```bash
 B="C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe"
 "$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/guard_mk2.py -- <scratchpad>/guard.fbx
-"$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/review.py -- <scratchpad>/sheet.png <старая.fbx> <новая.fbx> --focus 0,-0.05,1.6,0.45
-"$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/review.py -- <scratchpad>/final.png <новая.fbx> --shading
+"$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/review.py -- <scratchpad>/sheet.png <old.fbx> <new.fbx> --focus 0,-0.05,1.6,0.45
+"$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/review.py -- <scratchpad>/final.png <new.fbx> --shading
 ```
-Лист: блок 4×2 на модель (модели сверху вниз в порядке аргументов): спереди · 3/4 · сбоку · сзади / сверху · 3/4 сзади ·
-сетка · **миниатюра 64 px** (что читается через комнату). `--focus x,y,z,r` — ряд крупных планов вокруг точки. Рендер — Workbench,
-~3 с на модель. Цвета ролей: Body серый, Accent оранжевый, Eye голубой, прочие имена — сиреневые (значит, игра покрасит их как Body).
-`--shading` — ещё ряд: глина-матcap (формы без цвета) · матcap проверки нормалей (резкий перелив = сломанное затенение) ·
-**задние грани отсечены на пурпурном фоне** (как рисует Unity: пурпурное пятно на модели = дыра в игре) · вид снизу.
+The sheet: a 4×2 block per model (models top to bottom in the order of the arguments): front · 3/4 · side · back / top · 3/4 back ·
+grid · **a 64 px thumbnail** (what reads across a room). `--focus x,y,z,r` — a row of close-ups around a point. The render is Workbench,
+about 3 s per model. The role colours: Body grey, Accent orange, Eye light blue, any other names are lilac (which means the game will paint them like Body).
+`--shading` is one more row: clay matcap (forms without colour) · a normals-check matcap (a sharp flare = broken shading) ·
+**back faces culled on a purple background** (as Unity draws: a purple spot on the model = a hole in the game) · a view from below.
 
-Проверка (`CHECK …`) печатает треугольники по частям, размер и пол, дыры (open edges), вырожденные грани и **DETACHED** —
-куски, не касающиеся остальной модели (> 4 мм). Висящие детали — главный дефект сгенерированных моделей, глаз их не видит.
-Каждый DETACHED — либо исправить, либо осознанно принять (отдельные предметы в галерее).
+The check (`CHECK …`) prints the triangles by part, the size and the floor, holes (open edges), degenerate faces and **DETACHED** —
+pieces that do not touch the rest of the model (> 4 mm). Hanging details are the main defect of generated models, and the eye does not see them.
+Every DETACHED is either fixed or knowingly accepted (separate items in a gallery).
 
-**GATE** — ворота scenario-labs (`bx_audit.deliverable`, профиль `game`): висящие и спрятанные внутрь детали, **z-fighting**
-(две грани в одной плоскости — мерцают в игре), вывернутые детали, грани внутрь (Unity их не рисует), дубли граней, масштаб, UV.
-`GATE ERROR` — чинить до того, как модель пойдёт в игру. Ожидаемые предупреждения нашего конвейера: `n-gons` (крышки лофтов;
-Unity триангулирует сам) и `no material` (материалы по ролям назначает `AssetBuilder`). Найти, где именно дефект, —
-сравнить центры граней, как в `bx_audit.deliverable` (цикл `find_nearest_range`), и напечатать координаты.
+**GATE** is the scenario-labs gate (`bx_audit.deliverable`, the `game` profile): hanging and hidden-inside details, **z-fighting**
+(two faces in one plane — they flicker in the game), inside-out parts, faces pointing inward (Unity does not draw them), duplicate faces, scale, UV.
+A `GATE ERROR` must be fixed before the model goes into the game. The warnings expected from our pipeline: `n-gons` (the loft caps;
+Unity triangulates them itself) and `no material` (the role materials are assigned by `AssetBuilder`). To find where exactly a defect is,
+compare the face centres, as in `bx_audit.deliverable` (the `find_nearest_range` loop), and print the coordinates.
 
-### Много моделей сразу
+### Many models at once
 
 ```bash
 "$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/audit_models.py -- <scratchpad>/audit.md Assets/_Game/Art/Models/Styles/Realistic --json <scratchpad>/audit.json
 "$B" -b --factory-startup --python-exit-code 1 --python Tools/Blender/review.py -- <scratchpad>/lineup.png Assets/_Game/Art/Models/Styles/PerStyle/S16_Derelict/robot_*.fbx --lineup 4 --no-check
 ```
-`audit_models` — 70 моделей за секунды; мебель, предметы и уровень проверяются с полом как опорой (`review.check floor=True`),
-роботы и персонажи — без (колесо, касающееся пола, но не корпуса, — дефект). `--loose` — набор отдельных деталей (StyleKit).
-`--lineup N` — линейка: у каждой модели вид спереди и 3/4, N моделей в ряд, порядок в `<лист>_legend.txt`; так критик
-сравнивает стили между собой. Перед тем как писать в `Assets`, генерируй в scratchpad (скрипты принимают корень вывода
-первым аргументом) и сравнивай таблицы «до/после».
+`audit_models` does 70 models in seconds; furniture, items and the level are checked with the floor as a support (`review.check floor=True`),
+robots and characters without it (a wheel that touches the floor but not the body is a defect). `--loose` is a set of separate details (StyleKit).
+`--lineup N` is a line-up: every model gets a front and a 3/4 view, N models in a row, the order is in `<sheet>_legend.txt`; this is how the critic
+compares styles with each other. Before writing into `Assets`, generate into the scratchpad (the scripts take the output root
+as the first argument) and compare the before/after tables.
 
-## Цикл
+## The loop
 
-1. **Задача и контракт.** Габариты, где перед (−Y в Blender = +Z в Unity), какие части нужны игре (имена-роли:
-   `Body*` / `Accent*` / `Eye*`, у ног — `AccentLeg0/1` с разрезом по колену `split_at`), бюджет треугольников.
-2. **Крупные формы (силуэт).** Сначала 5–8 больших лофтов/скруглённых коробок, без деталей. Лист → силуэт и пропорции
-   должны читаться на миниатюре. Если не читаются — детали не спасут.
-3. **Средние формы.** Суставы, пластины, швы (`groove`), разделение панелей, ступни, кисти.
-4. **Мелочь** — только там, куда смотрит глаз: голова, лицо/объектив, кисти, перед корпуса. Пустые плоскости — отдых, а не недоделка.
-5. **Проверка**: `review.py` + `--focus` на главную деталь. Ноль DETACHED, `GATE PASS`, бюджет соблюдён; в финале — `--shading`.
-6. **Независимый критик**: субагент получает только PNG и описание (без кода и без моих намерений), отвечает: вердикт
-   «было/стало», читаемость на 64 px, пропорции, дефекты, **топ-6 правок по влиянию**. Шаблон — ниже. Применить 2–4 главные правки,
-   повторить 5–6. Обычно хватает 2–3 кругов.
-7. Сравнивать **попарно** (старая и новая на одном листе), а не «в целом хорошо ли».
+1. **The task and the contract.** The dimensions, where the front is (−Y in Blender = +Z in Unity), which parts the game needs (role names:
+   `Body*` / `Accent*` / `Eye*`, for legs `AccentLeg0/1` cut at the knee with `split_at`), the triangle budget.
+2. **Big forms (the silhouette).** First 5–8 big lofts/rounded boxes, no details. On the sheet the silhouette and proportions
+   must read at the thumbnail size. If they do not, details will not save it.
+3. **Medium forms.** Joints, plates, seams (`groove`), panel division, feet, hands.
+4. **Small stuff** — only where the eye looks: the head, the face/lens, hands, the front of the body. Empty planes are rest, not unfinished work.
+5. **The check**: `review.py` + `--focus` on the main detail. Zero DETACHED, `GATE PASS`, the budget kept; at the end — `--shading`.
+6. **An independent critic**: a subagent gets only the PNG and a description (no code and none of my intentions) and answers: a verdict
+   old/new, readability at 64 px, proportions, defects, **the top 6 changes by impact**. The template is below. Apply the 2–4 main changes,
+   repeat 5–6. Usually 2–3 rounds are enough.
+7. Compare **in pairs** (the old and the new on one sheet), not "is it good overall".
 
-## Создать или улучшить модель — метод `designed-model`
+## Create or improve a model — the `designed-model` method
 
-Любая просьба «создай / переделай / улучши модель» идёт по скиллу **`designed-model`**: разобрать настоящую вещь, своя конструкция с настоящими пропорциями (образец — `Tools/Blender/kitchen.py`), материалы по частям, мелкая деталь в запечённые карты, стенд look-dev «до / после», критик, ревью. Здесь — только инструменты.
+Any request "create / remake / improve a model" goes through the **`designed-model`** skill: study the real thing, your own construction with real proportions (the sample is `Tools/Blender/kitchen.py`), materials by part, fine detail baked into maps, a look-dev "before / after" stand, a critic, a review. Here are only the tools.
 
-## Словарь форм (`shapes.py`)
+## The shape vocabulary (`shapes.py`)
 
-| Нужна | Функция | Пример |
+| Need | Function | Example |
 | --- | --- | --- |
-| корпус, ящик, плита | `rbox(size, loc, r, seg, taper, rot, vertical_only)` | `rbox((.4,.17,.4), (0,.25,1.38), r=.045, seg=3, taper=(.92,.95))` |
-| торс, голова, конечность, сиденье, бутылка | `loft([(z, a, b, n, x, y), …], seg, round_caps, axis)` — сечения-суперэллипсы | `n` 2 = эллипс, 3–4 скруглённый прямоугольник, 8 = почти коробка; `a == 0` — полюс |
-| объектив, ручка, лампа, сустав, колесо | `lathe([(r, z), …], seg, axis, loc)` | ребристая шея — чередовать радиусы |
-| кабель, шланг, труба, поручень | `tube(points, radius, res, smooth, radii)` | Безье через точки |
-| шов панели | `groove(bm, axis, value, width, depth)` | шов вокруг формы на высоте `value` |
-| утопленная панель | `inset_faces(bm, facing((0,-1,0), min_area), thickness, depth)` | |
-| вырез, отверстие, прорезь | `boolean(bm, cutter, "DIFFERENCE")` + `bevel_edges(bm, r)` | фаска после выреза обязательна |
-| мягкая органика из грубой клетки | `smooth(bm, levels, crease_angle)` | клетка из `rbox(r=0)` / низкого `loft` |
-| щупальце, шланг, стебель, мультяшная рука | `skin(points, radii, edges)` | скелет + радиусы |
-| вентиляция, болты | `grille(center, w, h, n, axis)`, `bolts(points, r, depth, axis)` | только на плоских участках |
-| симметрия, сужение | `mirror_x(bm)`, `taper(bm, axis, k0, k1)` | строить левую половину, зеркалить |
+| body, box, slab | `rbox(size, loc, r, seg, taper, rot, vertical_only)` | `rbox((.4,.17,.4), (0,.25,1.38), r=.045, seg=3, taper=(.92,.95))` |
+| torso, head, limb, seat, bottle | `loft([(z, a, b, n, x, y), …], seg, round_caps, axis)` — superellipse sections | `n` 2 = ellipse, 3–4 rounded rectangle, 8 = almost a box; `a == 0` — a pole |
+| lens, handle, lamp, joint, wheel | `lathe([(r, z), …], seg, axis, loc)` | a ribbed neck — alternate the radii |
+| cable, hose, pipe, handrail | `tube(points, radius, res, smooth, radii)` | a Bezier through the points |
+| panel seam | `groove(bm, axis, value, width, depth)` | a seam around the shape at height `value` |
+| recessed panel | `inset_faces(bm, facing((0,-1,0), min_area), thickness, depth)` | |
+| cut-out, hole, slot | `boolean(bm, cutter, "DIFFERENCE")` + `bevel_edges(bm, r)` | a bevel after the cut is a must |
+| soft organics from a rough cage | `smooth(bm, levels, crease_angle)` | a cage from `rbox(r=0)` / a low `loft` |
+| tentacle, hose, stem, cartoon arm | `skin(points, radii, edges)` | a skeleton + radii |
+| ventilation, bolts | `grille(center, w, h, n, axis)`, `bolts(points, r, depth, axis)` | only on flat areas |
+| symmetry, tapering | `mirror_x(bm)`, `taper(bm, axis, k0, k1)` | build the left half, mirror it |
 
-`part(name, [bm…])` склеивает и отделывает: гладкое затенение, острые рёбра > 35°, Weighted Normal (плоское остаётся плоским,
-фаска ловит блик), UV кубом в метрах. `export_fbx(path, objs)` — ориентация игры, модификаторы применены.
+`part(name, [bm…])` glues and finishes: smooth shading, sharp edges > 35°, Weighted Normal (flat stays flat,
+the bevel catches a highlight), a cube UV in metres. `export_fbx(path, objs)` — the game's orientation, modifiers applied.
 
-## Правила формы
+## Form rules
 
-- **Ни одного острого 90° ребра на виду.** Фаска 1–3 % размера детали, у крупных ≥ 1 см; маленьким — `seg=1–2`, крупным `seg=3`.
-- **Форма лофтится, а не складывается.** Торс — один лофт с меняющимися сечениями (грудь шире пояса, наклон вперёд), а не три коробки.
-- **Большое / среднее / мелкое ≈ 70 / 20 / 10.** Сначала большие массы, потом стыки, потом мелочь.
-- **Каждая деталь касается соседей или входит в них.** Сустав (шар/цилиндр) прячет стык двух частей.
-- **Читаемость на 64 px**: силуэт головы, плеч, ног и главный светящийся элемент должны угадываться на миниатюре.
-- **Детали — на плоских участках.** Над скруглением болт/решётка повисают (DETACHED).
-- **Детали входят друг в друга на 1–3 см, а не касаются.** Стык «грань в грань» в базовой модели разваливается в семействах
-  стилей: realistic снимает фаски с рёбер и утапливает панели, derelict гнёт и мнёт. `meshfix` притягивает куски до 7 см, но зазор — ошибка модели, а не повод для починки.
-- **Стоящее на полу не двигается.** Ступня, колесо, гусеница: если они отстают, к ним опускается корпус (`meshfix`), иначе робот
-  ходил бы по воздуху. Ногу тяни до самого ботинка (`limb` до z ≈ 0.04, а не 0.1).
-- **Люди не похожи на роботов.** Шары в плечах, коленях и кистях делают персонажа манекеном: людям — рукава, варежки, ботинки;
-  шарниры — роботам.
-- **Детали перекрываются объёмом, а не гранью.** Два торца в одной плоскости (дно шеи и дно воротника, верх ремня и верх таза,
-  рамка решётки в углах, наконечник вплотную к торцу) — z-fighting. Сдвинь одну деталь на 2–5 мм внутрь другой.
-- Сегменты: крупные лофты 28–32, конечности 16–20, суставы 12–16, мелочь 8–12. Шар — дорогой: на мелочь — `seg=12`.
-- **Любая стенка, ступень, шов, прорезь — шире двух фасок**, иначе фаска «зажимается» по всему объекту (scenario-labs, проверено в 5.2.1).
-- Круглый вырез в круглой детали — со сдвигом на полсегмента (`rot` на `π/seg`), иначе полосы и non-manifold рёбра.
-- Пересечение двух деталей «в лоб» выглядит фальшиво — прикрыть воротником, муфтой, фаской (сустав, `collar`).
-- **Бюджет**: мебель 0,3–3 тыс. треугольников, мелкий предмет < 1 тыс., робот/игрок 6–10 тыс. (главный враг — до 13 тыс.:
-  `guard_mk2` 12,5 тыс., Derelict-охранник 10,4 тыс.). Смотри `CHECK … tris`.
-- **Контракт частей сильнее совета критика.** Всё, что едет с ногой, живёт в `AccentLeg*` и красится акцентом; бедро 0,9 м и колено
-  0,45 м зафиксированы игрой. Совет «серые щитки на ноги» или «укоротить ноги» без смены контракта не выполнить — скажи это прямо.
+- **Not one sharp 90° edge in view.** A bevel of 1–3 % of the detail's size, ≥ 1 cm for big ones; `seg=1–2` for small ones, `seg=3` for big ones.
+- **A form is lofted, not stacked.** A torso is one loft with changing sections (the chest wider than the waist, a forward lean), not three boxes.
+- **Big / medium / small ≈ 70 / 20 / 10.** First the big masses, then the joints, then the small stuff.
+- **Every detail touches its neighbours or goes into them.** A joint (a ball/cylinder) hides the junction of two parts.
+- **Readability at 64 px**: the silhouette of the head, shoulders, legs and the main glowing element must be guessable on the thumbnail.
+- **Details go on flat areas.** Over a rounding a bolt/grille hangs in the air (DETACHED).
+- **Details go into each other by 1–3 cm, not just touch.** A "face to face" junction in the base model falls apart in the style
+  families: realistic removes the bevels from edges and sinks the panels, derelict bends and crumples. `meshfix` pulls pieces in up to 7 cm, but a gap is a model error, not a reason for repair.
+- **What stands on the floor does not move.** A foot, a wheel, a track: if they lag behind, the body is lowered to them (`meshfix`), otherwise the robot
+  would walk in the air. Pull a leg down to the very boot (`limb` to z ≈ 0.04, not 0.1).
+- **Humans do not look like robots.** Balls in the shoulders, knees and hands make a character a mannequin: humans get sleeves, mittens, boots;
+  hinges are for robots.
+- **Details overlap by volume, not by a face.** Two ends in one plane (the bottom of the neck and the bottom of the collar, the top of a belt and the top of the pelvis,
+  the frame of a grille in the corners, a tip right up to an end) — z-fighting. Move one detail 2–5 mm into the other.
+- Segments: big lofts 28–32, limbs 16–20, joints 12–16, small stuff 8–12. A ball is expensive: for small stuff `seg=12`.
+- **Any wall, step, seam, slot — wider than two bevels**, otherwise the bevel is "clamped" across the whole object (scenario-labs, verified in 5.2.1).
+- A round cut in a round detail — with a half-segment offset (`rot` by `π/seg`), otherwise stripes and non-manifold edges.
+- An intersection of two details head-on looks fake — cover it with a collar, a sleeve, a bevel (a joint, `collar`).
+- **Budget**: furniture 0.3–3 thousand triangles, a small item < 1 thousand, a robot/player 6–10 thousand (the main enemy — up to 13 thousand:
+  `guard_mk2` 12.5 thousand, the Derelict guard 10.4 thousand). Look at `CHECK … tris`.
+- **The part contract beats the critic's advice.** Everything that travels with a leg lives in `AccentLeg*` and is painted with the accent; the hip 0.9 m and the knee
+  0.45 m are fixed by the game. Advice like "grey plates on the legs" or "shorten the legs" cannot be carried out without changing the contract — say so directly.
 
-## Подводные камни (Blender 5.2)
+## Pitfalls (Blender 5.2)
 
-- `bisect_plane` ровно через кольцо вершин (шар/цилиндр по центру колена) даёт вырожденные грани и дыры — `split_at` сдвигает плоскость на 0,7 мм.
-- Skin: слой `skin_vertices` появляется только **после** добавления модификатора — сначала модификатор, потом радиусы.
-- Кривые (`tube`): крышки приходят несваренными — `_evaluated` делает `remove_doubles`.
-- Auto Smooth в 4.1+ удалён: острые рёбра — флаг `edge.smooth = False`, складки subsurf — атрибут `crease_edge`.
-- Boolean: `solver = "EXACT"`; после выреза — `bevel_edges`, иначе край как от ножа.
-- FBX: `axis_forward="-Z", axis_up="Y", bake_space_transform=True`, `use_mesh_modifiers=True` (Weighted Normal применится,
-  нормали едут в Unity — импорт нормалей по умолчанию Import).
-- `style_families.py` подменяет только `generate_models.box/cylinder/sphere`; модели на `shapes.py` семейства стилей **не перестраивают**:
-  для них свои варианты по стилям — бестиарий (`Tools/Blender/bestiary/`, ниже).
-- `lathe`/`loft` закрывают крайние кольца дисками: кольцо или тор из замкнутого профиля так не построить — нужен свой revolve.
-- `create_icosphere(subdivisions=1)` в 5.2 — голый икосаэдр (20 граней), для гранёного шара нужен 2.
-- `lang.align` ждёт форму по центру от −L/2 до L/2 вдоль z; лофт от 0 до L уедет на L/2.
-- Скрипты моделей пишут FBX прямо в `Assets/…` — экспериментируй в scratchpad, в ассеты — когда модель принята.
-- `bmesh.ops.bevel` по умолчанию `segments=0, profile=0.0` — всегда передавать оба.
-- Нормали после модификаторов читать из `mesh.corner_normals` (split normals старого API нет).
-- Рендер: EEVEE — `BLENDER_EEVEE` (`…_NEXT` падает); по умолчанию AgX — для сверки цветов ставить `Standard` (review.py ставит).
-- Скульпт-кисти без окна не работают: `sculpt.brush_stroke` не проходит poll, а `sculpt.mesh_filter`, `paint.mask_flood_fill`,
-  `sculpt.symmetrize`, `voxel_remesh` в режиме скульпта **роняют Blender**. Органику — через `skin`/`smooth`/лофты или SDF
-  (smooth-min + `openvdb`, как `Clay` в scenario-labs `bx_sculpt.py`); живые кисти — только в открытом Blender
+- `bisect_plane` exactly through a ring of vertices (a ball/cylinder at the centre of the knee) gives degenerate faces and holes — `split_at` shifts the plane by 0.7 mm.
+- Skin: the `skin_vertices` layer appears only **after** the modifier is added — first the modifier, then the radii.
+- Curves (`tube`): the caps arrive unwelded — `_evaluated` does `remove_doubles`.
+- Auto Smooth is removed in 4.1+: sharp edges are the flag `edge.smooth = False`, subsurf creases are the attribute `crease_edge`.
+- Boolean: `solver = "EXACT"`; after a cut — `bevel_edges`, otherwise the edge looks like a knife's.
+- FBX: `axis_forward="-Z", axis_up="Y", bake_space_transform=True`, `use_mesh_modifiers=True` (Weighted Normal will apply,
+  the normals go to Unity — the normals import is Import by default).
+- `style_families.py` replaces only `generate_models.box/cylinder/sphere`; models on `shapes.py` are **not rebuilt** by the style families:
+  they have their own per-style variants — the bestiary (`Tools/Blender/bestiary/`, below).
+- `lathe`/`loft` close the end rings with discs: a ring or torus from a closed profile cannot be built this way — you need your own revolve.
+- `create_icosphere(subdivisions=1)` in 5.2 is a bare icosahedron (20 faces), for a faceted ball you need 2.
+- `lang.align` expects a shape centred from −L/2 to L/2 along z; a loft from 0 to L will move by L/2.
+- Model scripts write the FBX straight into `Assets/…` — experiment in the scratchpad, go into the assets when the model is accepted.
+- `bmesh.ops.bevel` by default has `segments=0, profile=0.0` — always pass both.
+- Read the normals after modifiers from `mesh.corner_normals` (the old API's split normals are gone).
+- Render: EEVEE is `BLENDER_EEVEE` (`…_NEXT` crashes); the default is AgX — to compare colours set `Standard` (review.py sets it).
+- Sculpt brushes do not work without a window: `sculpt.brush_stroke` does not pass the poll, and `sculpt.mesh_filter`, `paint.mask_flood_fill`,
+  `sculpt.symmetrize`, `voxel_remesh` in sculpt mode **crash Blender**. Do organics through `skin`/`smooth`/lofts or SDF
+  (smooth-min + `openvdb`, like `Clay` in scenario-labs `bx_sculpt.py`); live brushes only in an open Blender
   (UnityMCP `blender_bridge`).
-- Unity отбрасывает задние грани: деталь с вывернутыми нормалями в игре станет дырой. `part()` пересчитывает нормали, но для
-  чужих мешей проверяй рендером с отсечением задних граней.
-- **Одна роль — одна часть модели**: второй `merge("Body")` в скрипте модели даёт `Body.001`, который префаб теряет (так пропали корпус микроволновки и крышка унитаза) — проверяет `A69Tests.NoModelHasTwoPartsOfOneName`.
+- Unity drops back faces: a detail with inverted normals becomes a hole in the game. `part()` recalculates the normals, but for
+  other people's meshes check with a render with back faces culled.
+- **One role — one part of the model**: a second `merge("Body")` in a model script gives `Body.001`, which the prefab loses (that is how the microwave's body and the toilet's lid vanished) — checked by `A69Tests.NoModelHasTwoPartsOfOneName`.
 
-## Бестиарий: свои роботы, датчики и мебель у стиля
+## The bestiary: a style's own robots, sensors and furniture
 
-Перекраска общих моделей не делает стиль: игроки видят тех же роботов в другой краске. Поэтому у стиля свой
-файл `Tools/Blender/bestiary/styles/<стиль>.py` (сейчас — `S16_Derelict.py`): язык форм (`Lang` в `lang.py` + словарь мебели `furniture.py`) и
-**свои конструкции** почти всех моделей (`DESIGNS`): охранник-щелкунчик, охотник-якорь, пёс-лейка, сортировщик-маяк.
-Общие `designs.py` и `props.py` — образец контракта, а не шаблон для перекраски. Бриф стилей, контракт и бюджеты —
-`bestiary/STYLES.md`. Сборка `build_bestiary.py` (`--styles`, `--only`, `--set robots|props|all`) проверяет контракт
-оригинала: те же части, центры колёс/винтов/лидара, суставы ног, габариты мебели ±6 см; подвижные части `meshfix` не двигает.
-Смотреть — `bestiary/review_style.sh <scratch> <стиль> "" <набор>`: ряды `<стиль>_robots/devices/props.png`.
+Recolouring the shared models does not make a style: the players see the same robots in a different paint. So a style has its own
+file `Tools/Blender/bestiary/styles/<style>.py` (now `S16_Derelict.py`): a form language (`Lang` in `lang.py` + the furniture dictionary `furniture.py`) and
+**its own constructions** of almost all models (`DESIGNS`): the nutcracker guard, the anchor hunter, the watering-can dog, the beacon sorter.
+The shared `designs.py` and `props.py` are a sample of the contract, not a template for recolouring. The style brief, the contract and the budgets are in
+`bestiary/STYLES.md`. The build `build_bestiary.py` (`--styles`, `--only`, `--set robots|props|all`) checks the original's contract:
+the same parts, the centres of wheels/propellers/lidar, the leg joints, the furniture dimensions ±6 cm; `meshfix` does not move moving parts.
+To look: `bestiary/review_style.sh <scratch> <style> "" <set>`: the rows `<style>_robots/devices/props.png`.
 
-Уроки:
-- одного «языка» мало и для мебели: кромки и ручки с 15 м не видны — каждому предмету нужна своя конструкция
-  (диван — сиденье от машины на раме, ванна с подушками, дольмен), иначе ряд совпадает с нейтральным;
-- «повреждения» — второй слой поверх своей конструкции, а не сама конструкция (иначе стиль выходит базой с трещинами);
-- стык «грань в грань» ломается от любого скругления стиля — детали входят друг в друга на 5 мм и больше;
-- независимый критик по рядам (только PNG + нейтральный ряд для сравнения) находит «слишком похоже на базу» лучше автора.
+Lessons:
+- one "language" is not enough even for furniture: the edges and handles are not visible from 15 m — every item needs its own construction
+  (a sofa is a car seat on a frame, a bath with cushions, a dolmen), otherwise the row matches the neutral one;
+- "damage" is a second layer over its own construction, not the construction itself (otherwise the style comes out as the base with cracks);
+- a "face to face" junction breaks with any rounding of a style — details go into each other by 5 mm and more;
+- an independent critic over the rows (only the PNG + a neutral row for comparison) finds "too much like the base" better than the author.
 
-## Люди: поля расстояний и запекание (`Tools/Blender/human.py`, `humanlib/`)
+## Humans: distance fields and baking (`Tools/Blender/human.py`, `humanlib/`)
 
-Органику (тело, лицо, одежду, волосы) из лофтов и трубок не собрать: швы в плечах, манекен. Игроки-люди лепятся **полями
-расстояний** в numpy и запекаются на игровую сетку — этот же путь годится для любого органического персонажа:
+Organics (body, face, clothes, hair) cannot be assembled from lofts and tubes: seams in the shoulders, a mannequin. Human players are sculpted with **distance
+fields** in numpy and baked onto the game mesh — the same path suits any organic character:
 
-- `humanlib/sdf.py`: объёмы (`ell`, `cone`, `chain`, `box`), плавные объединения и вырезы (`smin`, `smax`), складки (`ridge`),
-  и `mesh(name, f, lo, hi, h)` — naive surface nets: плотная четырёхугольная сетка любой топологии (рукав из плеча без шва).
-  Вершины сети лежат «террасами» до доли клетки от поверхности — `snap` досаживает их по градиенту поля. Грани сети
-  ориентируй по градиенту (`orient`), а игровой сетки — по плотной (`build.orient_like`): `recalc_face_normals` на таких
-  сетках выворачивал половину граней, и запекание читало скульптуру изнутри.
-- Тонкая оболочка (манжета с полостью, пояс) должна быть толще 2–3 клеток сетки, иначе рвётся в крошки; закрытый торец
-  рукава, в который входит кисть, лучше полости.
-- Аксессуар, лежащий на одежде (шнурок, бейдж, повязка, конец шарфа), — слой над полем одежды, пересечённый с областью
-  (`shell(surface, p, lift, thick)` в `human.py`): сам повторяет форму тела любого сложения.
-- `humanlib/build.py`: `paint` (цвет и гладкость по вершинам плотной сетки) → `lowpoly` (Decimate с весами «где держать
-  треугольники») → `clean` → `unwrap` / `pack` → `bake` (Cycles на CPU работает без окна, секунды: NORMAL, EMIT цвета, AO)
-  → `audit` (строки `TOPO`; ноль неманифолдных и открытых рёбер — условие сборки).
-- Смотреть: `preview=<png>` пишет листы `*_sculpt`, `*_lit` (EEVEE с запечёнными картами), `*_lit_face`, `*_takes`
-  (каждый дубль в трёх кадрах); `static=<fbx>` — сетка в позе покоя для `review.py` (его ворота ловят то, чего не меряет
-  `audit`: копланарные торцы двух вещей на одной высоте, части нормалями внутрь).
-- Несколько сборок сразу — параллельными процессами Blender (по ~10 минут на человека в полном разрешении, `draft` — минута).
-- Позы пиши через `anim.Poser`: `bend` (вперёд / в сторону / вокруг оси — оси берутся от направления кости в покое),
-  `reach` (плечо «куда смотрит рука», а не «на сколько от А-позы»: поднятая вперёд рука в А-позе иначе уходит к середине),
-  `lean` для позвоночника. Критик по листам дублей находит «руки сдаются» и «приседает на табуретке» лучше автора.
+- `humanlib/sdf.py`: volumes (`ell`, `cone`, `chain`, `box`), smooth unions and cuts (`smin`, `smax`), folds (`ridge`),
+  and `mesh(name, f, lo, hi, h)` — naive surface nets: a dense quad mesh of any topology (a sleeve from the shoulder without a seam).
+  The mesh vertices lie in "terraces" up to a fraction of a cell from the surface — `snap` settles them along the field gradient. Orient the faces of the net
+  by the gradient (`orient`), and those of the game mesh by the dense one (`build.orient_like`): `recalc_face_normals` on such
+  meshes turned half of the faces inside out, and the baking read the sculpture from inside.
+- A thin shell (a cuff with a cavity, a belt) must be thicker than 2–3 cells of the grid, otherwise it breaks into crumbs; a closed sleeve end
+  that a hand enters is better than a cavity.
+- An accessory lying on clothes (a lace, a badge, a band, the end of a scarf) is a layer above the clothes field, intersected with a region
+  (`shell(surface, p, lift, thick)` in `human.py`): it repeats the shape of a body of any build by itself.
+- `humanlib/build.py`: `paint` (colour and smoothness per vertex of the dense mesh) → `lowpoly` (Decimate with weights "where to keep
+  the triangles") → `clean` → `unwrap` / `pack` → `bake` (Cycles on the CPU works without a window, seconds: NORMAL, colour EMIT, AO)
+  → `audit` (the `TOPO` lines; zero non-manifold and open edges is a condition of the build).
+- To look: `preview=<png>` writes the sheets `*_sculpt`, `*_lit` (EEVEE with the baked maps), `*_lit_face`, `*_takes`
+  (every take in three frames); `static=<fbx>` is the mesh in the rest pose for `review.py` (its gate catches what `audit` does not measure:
+  coplanar ends of two things at one height, parts with normals inward).
+- Several builds at once — by parallel Blender processes (about 10 minutes per human at full resolution, `draft` — a minute).
+- Write poses through `anim.Poser`: `bend` (forward / sideways / around the axis — the axes are taken from the bone direction at rest),
+  `reach` (the shoulder "where the arm looks", not "how far from the A-pose": an arm raised forward in the A-pose would otherwise go to the middle),
+  `lean` for the spine. A critic over the takes sheets finds "the arms give up" and "squats on a stool" better than the author.
 
 
-**Зверь на этом же пути — `Tools/Blender/raccoon.py`** (енот-мул): одно поле на всё тело (`body_field`), раскраска по вершинам (маска, кольца хвоста по доле длины `tail_share`, ремни харнесса — полоса поля + цвет), `build.lowpoly/clean/unwrap/pack/bake`, свой четвероногий скелет (`BONES`) и веса `build.weights`. Позы — `Pose.turn(кость, x, y, z)` в осях покоя (поворот в пространстве арматуры, сопряжённый с `matrix_local` кости: x качает висящую лапу назад и опускает перед позвоночника), `Pose.pivot` поворачивает всё тело вокруг точки (встать на лестницу, сесть). Жёсткий аксессуар — отдельная модель в том же пространстве покоя, в игре висит на кости (`pack`); в превью он привязан к кости (`preview_together`: после `parent_bone` — `view_layer.update()`, иначе матрица родителя старая). Для мультяшного зверя пропорции важнее деталей: у енота голова на 35–40 % больше, тело короче и толще, лапы короче, иначе выходит «хорёк».
+**The beast on the same path is `Tools/Blender/raccoon.py`** (the raccoon mule): one field for the whole body (`body_field`), colouring per vertex (the mask, the tail rings by the share of length `tail_share`, the harness straps — a field strip + a colour), `build.lowpoly/clean/unwrap/pack/bake`, its own four-legged skeleton (`BONES`) and the weights `build.weights`. Poses are `Pose.turn(bone, x, y, z)` in the rest axes (a rotation in armature space, conjugated with the bone's `matrix_local`: x swings a hanging paw back and lowers the front of the spine), `Pose.pivot` rotates the whole body around a point (to get on a ladder, to sit). A rigid accessory is a separate model in the same rest space, in the game it hangs on a bone (`pack`); in the preview it is bound to the bone (`preview_together`: after `parent_bone` — `view_layer.update()`, otherwise the parent's matrix is old). For a cartoon beast the proportions matter more than the details: the raccoon's head is 35–40 % bigger, the body shorter and thicker, the paws shorter, otherwise it comes out a "ferret".
 
-## Шаблон для критика (субагент, без кода)
+## The template for the critic (a subagent, without code)
 
-> You are a senior game 3D artist. You get only renders, on purpose — judge what you see. Context: <что это, где в игре,
-> с какого расстояния видно, бюджет, что значат цвета>. Image: <путь>; layout: <строки/столбцы листа, где старая, где новая>.
+> You are a senior game 3D artist. You get only renders, on purpose — judge what you see. Context: <what it is, where in the game,
+> from what distance it is seen, the budget, what the colours mean>. Image: <path>; layout: <the rows/columns of the sheet, where the old one is, where the new one>.
 > Answer: 1) verdict new vs old, 2) silhouette at 64 px, 3) proportions and form language (locations precisely),
 > 4) visible defects, 5) top 6 changes ranked by impact, prefer big forms over greebles. Under 450 words.
 
-## Готовый набор scenario-labs (MIT)
+## The ready scenario-labs set (MIT)
 
-[scenario-labs/skills](https://github.com/scenario-labs/skills) → `skills/dcc/blender`: 15 скиллов-экспертов Blender, проверены
-без окна в Blender 5.2.1 (нашей версии). Полезное нам, чего нет в `shapes.py`/`review.py`:
-- `bx_audit.deliverable(objs, profile="game")` — ворота перед экспортом: висящие и спрятанные внутрь детали, **z-fighting**
-  между частями, вывернутые детали, грани внутрь, масштаб, нет UV.
-- `bx_review` — режимы matcap / silhouette / normals / wire, `culling=True` (грани внутрь — пурпурные дыры, как в Unity),
-  ракурс снизу; в `bx_hardsurface.review` — блестящий матcap и «полосы отражения» (полоса рвётся на фаске — смаз нормалей).
-- `bx_hardsurface`: стек «дизайн-фаска по весам → вырезы → микрофаска 30° с Harden Normals → Weighted Normal»,
-  `shading_audit` (смаз: нормаль угла отклонена > 3° от плоской грани; сглаженные острые рёбра; неплоские грани), чистые вырезы.
-- `critique.md` в каждом скилле — рубрика «что смотрит эксперт → какой код это проверяет → порог». Вердикт кода и глаз должны
-  совпасть: чистый вердикт при плохом крупном плане = дефект, которого код не меряет.
+[scenario-labs/skills](https://github.com/scenario-labs/skills) → `skills/dcc/blender`: 15 expert Blender skills, verified
+without a window in Blender 5.2.1 (our version). What is useful to us and is not in `shapes.py`/`review.py`:
+- `bx_audit.deliverable(objs, profile="game")` — a gate before export: hanging and hidden-inside details, **z-fighting**
+  between parts, inside-out parts, faces inward, scale, no UV.
+- `bx_review` — the modes matcap / silhouette / normals / wire, `culling=True` (faces inward are purple holes, as in Unity),
+  a view from below; in `bx_hardsurface.review` — a glossy matcap and "reflection stripes" (a stripe breaks at a bevel — normals smear).
+- `bx_hardsurface`: the stack "design bevel by weights → cuts → a 30° microbevel with Harden Normals → Weighted Normal",
+  `shading_audit` (smear: a corner normal deviated > 3° from the flat face; smoothed sharp edges; non-planar faces), clean cuts.
+- `critique.md` in every skill is a rubric "what the expert looks at → which code checks it → the threshold". The verdict of the code and of the eyes must
+  match: a clean verdict with a bad close-up = a defect that the code does not measure.
 
-## Потенциальные улучшения (не сделано, решили отложить)
+## Potential improvements (not done, decided to postpone)
 
-**Живой Blender через MCP** (решено записать, пока не ставить). Его нет: в Blender 5.2 нет аддона,
-у Claude подключён только UnityMCP. Что даст:
-- настоящий скульпт кистями — без окна кисти не работают, органика упирается в качество эскиза;
-- `blender_bridge` в UnityMCP (тот же аддон, сокет 127.0.0.1:9876): импорт модели в открытую сцену Unity и `compare_screenshot`
-  «Blender | Unity» — видно модель с настоящими материалами и стилем игры;
-- быстрые мелкие правки в открытой сцене без пересборки скрипта.
+**Live Blender through MCP** (decided to record, not to install yet). It is not there: Blender 5.2 has no add-on,
+and Claude has only UnityMCP connected. What it would give:
+- real brush sculpting — without a window the brushes do not work, organics run into the quality of the sketch;
+- `blender_bridge` in UnityMCP (the same add-on, the socket 127.0.0.1:9876): import a model into the open Unity scene and `compare_screenshot`
+  "Blender | Unity" — the model is seen with the real materials and the game's style;
+- quick small edits in an open scene without rebuilding the script.
 
-Как поставить: аддон `mcp-for-blender` (бывший `blender-mcp`, [ahujasid/blender-mcp](https://github.com/ahujasid/blender-mcp))
-в Blender 5.2 (`uvx mcp-for-blender install-addon` или `addon.py` через Preferences → Add-ons) + MCP-сервер `uvx mcp-for-blender`
-только для этого проекта на своей машине, не в репозиторий. Обязательно `DISABLE_TELEMETRY=true` (минимальная телеметрия включена
-по умолчанию). Порт без пароля исполняет любой Python — только localhost. Окно Blender открывает человек, не агент (фокус).
-Совместимость с Blender 5 не заявлена — после установки проверить на простой сцене. Основной путь остаётся скриптовым:
-воспроизводимый код + `review.py`.
+How to install: the add-on `mcp-for-blender` (formerly `blender-mcp`, [ahujasid/blender-mcp](https://github.com/ahujasid/blender-mcp))
+in Blender 5.2 (`uvx mcp-for-blender install-addon` or `addon.py` through Preferences → Add-ons) + the MCP server `uvx mcp-for-blender`
+only for this project on one's own machine, not into the repository. `DISABLE_TELEMETRY=true` is a must (minimal telemetry is on
+by default). A port without a password executes any Python — localhost only. The Blender window is opened by a human, not an agent (focus).
+Compatibility with Blender 5 is not claimed — after installation check on a simple scene. The main path stays the script one:
+reproducible code + `review.py`.
 
-## Откуда это
+## Where this comes from
 
-LL3M (агенты пишут Blender-код: справка по API + критик по рендерам), 3DCodeBench 2026 (главные провалы — неверный API
-и висящие детали; судить по картинке надёжнее, чем по коду), работы о VLM-судьях (фиксированный набор ракурсов и попарное
-сравнение работают, CLIP-похожесть — нет).
+LL3M (agents write Blender code: an API reference + a critic over renders), 3DCodeBench 2026 (the main failures are a wrong API
+and hanging details; judging by a picture is more reliable than by code), works on VLM judges (a fixed set of angles and pairwise
+comparison work, CLIP similarity does not).
