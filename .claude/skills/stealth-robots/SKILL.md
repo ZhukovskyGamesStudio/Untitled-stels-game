@@ -66,11 +66,12 @@ The `RobotKind` numbers come over the network, so 7, 10 and 16 are empty (the ol
 
 ## Permanent hacking
 
-between the hands and the target (`Perception.ReachClear`, `IHackable.ReachableFrom`). **Permanent hacking**: a robot or device hacked by hand or
+Hacking and taking apart work only with no wall between the hands and the target (`Perception.ReachClear`, `IHackable.ReachableFrom`). **Permanent hacking**: a robot or device hacked by hand or
 from a terminal (`GameManager.Hacks.TeamHackServer`, `Scripts/Game/Manager/GameHacks.cs`) is off while the team holds no more than `InteractionSettings.MaxHacked` (2);
 a hack over the limit wakes the first one (`Detector.WakeServer`); the occupied slots are the keys `OpenKeys.HackSlot` in `Opened`, in the HUD — icons at the bottom left (`GameHUD.HackSlots`).
 **The keyboard is needed for everything hacked by hand** — robots and sensors (taking a robot or device apart with the improved screwdriver does not need it — that is not hacking, it takes no slot; hack slots: 2, with an improved keyboard on someone in the team — 3: `HackNeedsKeyboard` takes `Unscrewing` into account; `PlayerController.CanHackByHand`, the server checks it in `OnHackRequest`; without it a robot with a load can only be searched): the reticle on such a target is dim, the hint "keyboard needed" (`PromptContext.NeedsKeyboard`, `HackNeedsKeyboard`); the hacking terminal works for everyone.
-A switched-off robot has settled — its capsule follows the body down to the floor (`RobotAnimator.FitCapsule`), and its colliders become triggers — players pass through (`RobotAnimator.PassThrough`). **Reconnection** — `Scripts/Game/Manager/GameReconnects.cs`:
+A switched-off robot has settled — its capsule follows the body down to the floor (`RobotAnimator.FitCapsule`), and its colliders become triggers — players pass through (`RobotAnimator.PassThrough`).
+A player who drops out and comes back is placed by `Scripts/Game/Manager/GameReconnects.cs` (the `stealth-net` skill, Reconnection).
 
 ## Motion sensors
 
