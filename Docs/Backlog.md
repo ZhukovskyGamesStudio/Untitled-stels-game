@@ -138,3 +138,18 @@ needed or many systems.
 | --- | --- | --- |
 | A1 | Ladder climbing: boot-on-rung and hand-grab sounds synced to the climb (user: not now) | M |
 | A2 | Russian versions of words drawn into textures (postponed) | M |
+
+## Consistency (no bad examples)
+
+What an agent reads is what it copies: one way to do each thing, docs that describe only the present. Audit 2026-12-13.
+
+| Item | Difficulty |
+| --- | --- |
+| Skills: present state only (drop "used to / no longer / removed"), one language, trim `stealth-humans`, `-level`, `-styles`, `-robots` (50–86 K chars each) | L |
+| Stale names in skills and Docs: `python Tools/doc_drift.py` (101 at the audit, a few are Unity API) — fix, then make it a test | M |
+| Docs: delete finished plans (`LevelRefinementPlan`, `GenerationRoadmap`, `ZonesReview` — git keeps them), move `reports/`, `research_notes/` to `Docs/Research` | S |
+| Input through `Controls` only: shrink `ConventionTests.OldDeviceReaders` (terminals, safe, vault panels, inventory, menus) | M |
+| Objects from prefabs only: shrink `ConventionTests.OldObjectBuilders` (robot pivots in `RobotAnimator`, `ProceduralLegs`) | S |
+| Ten `static Instance` (GameHUD, InventoryUI, CheatPanel, StashBoard, AudioDirector…) beside the `Run` facade and events: one way to reach a system | M |
+| Files of 700–1000 lines (`PlayerController`, `GameManager`, `VisualStyles`, `HouseFeatures`, builders): split by job | L |
+| Leftovers: template `Mobile_*`, `SampleSceneProfile` (in QualitySettings), `Assets/DefaultNetworkPrefabs.asset`, unreferenced Blender scripts (`derelict_rooms_*`, `danger_bots_b`, `clinic_door`, `derelict_sky`, `lift_parts`, `scan_two_sided`, `ui_backpack`), `Tools/Prototypes`, one-off `Tools/human_*.sh` and `Editor/Human*Sheet` | S |
