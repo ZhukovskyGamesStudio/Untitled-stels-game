@@ -85,41 +85,6 @@ def transformed(bms, m):
 
 # --------------------------------------------------------------------------- bedroom
 
-def model_double_bed():
-    """Double bed 1.6 x 2.05, mattress top 0.55: a wooden frame (side rails, a low footboard, a tall headboard to
-    1.0 with a sunk panel and a capping rail, against the wall at +Y), a slatted deck, the mattress, a duvet with soft
-    wrinkles and its top turned back, two pillows leaning on the headboard. Body wood, Accent bedding, Trim feet."""
-    head = s.rbox((1.6, 0.05, 0.86), (0, 1.0, 0.55), r=0.02, seg=2)
-    panel(head, (0, -1, 0), 0.4, thickness=0.07, depth=-0.008)
-    cap = s.rbox((1.6, 0.07, 0.04), (0, 0.99, 0.985), r=0.018, seg=2)          # rounded capping rail on top
-    foot = s.rbox((1.6, 0.04, 0.38), (0, -1.005, 0.31), r=0.015, seg=2)
-    panel(foot, (0, -1, 0), 0.2, thickness=0.06, depth=-0.006)
-    rails = [s.rbox((0.04, 1.97, 0.22), (x, -0.005, 0.25), r=0.01, seg=2) for x in (-0.78, 0.78)]
-    deck = s.rbox((1.53, 1.95, 0.02), (0, -0.005, 0.31), r=0.004, seg=1)
-    s.part("Body", [head, cap, foot, *rails, deck])
-
-    mattress = s.rbox((1.5, 1.93, 0.234), (0, -0.01, 0.433), r=0.04, seg=3)
-    s.groove(mattress, "Z", 0.5, 0.008, 0.004)
-
-    def duvet_push(co):
-        d = Vector((0, 0, 0))
-        if co.z > 0:   # the top: soft lengthwise wrinkles and a sag between the sleepers
-            d.z = 0.02 * math.sin(co.y * 11.0 + 0.6) * math.cos(co.x * 3.0) - 0.012 * math.cos(co.x * 4.0)
-        else:          # the drape hangs a little lower at the free sides
-            d.z = -0.03 * abs(co.x) / 0.8
-        return d
-
-    duvet = soft((1.6, 1.34, 0.3), (0, -0.33, 0.47), cuts=3, levels=1, fn=duvet_push)
-    fold = soft((1.58, 0.3, 0.08), (0, 0.24, 0.6), cuts=2, levels=1,
-                fn=lambda co: Vector((0, 0, 0.008 * math.cos(co.x * 5.0))))
-    pillows = [soft((0.66, 0.42, 0.17), (x, 0.73, 0.625), cuts=2, levels=1, rot=(-16 * DEG, 0, x * 0.08))
-               for x in (-0.37, 0.37)]
-    s.part("Accent", [mattress, duvet, fold, *pillows])
-    feet = [s.rcyl(0.03, 0.13, (x, y, 0.064), seg=14, r=0.004, bevel_seg=1, radius2=0.024)
-            for x in (-0.765, 0.765) for y in (-0.995, 0.995)]
-    s.part("Trim", feet)
-    return export("double_bed")
-
 
 def carcass(W, D, H, t=0.022, plinth=0.08, front=-0.0, y_back=None, back_t=0.012, shelves=()):
     """An open cupboard carcass for doors: two sides to the floor, a bottom over a set-back kick board, a back panel and
@@ -138,119 +103,7 @@ def carcass(W, D, H, t=0.022, plinth=0.08, front=-0.0, y_back=None, back_t=0.012
     return out, xi
 
 
-def model_wardrobe():
-    """Two-door wardrobe 1.2 x 0.6 x 2.1: a hollow carcass on a kick plinth with a hat shelf and a hanging rail
-    (Trim) inside, a moulded cornice, two veneer doors with sunk panels (BodyDoor0 -X, BodyDoor1 +X, hinged at the
-    outer edges) and long bar pulls at the meeting edges (inside the door objects, so they move with them)."""
-    W, H = 1.2, 2.045
-    front = -0.262
-    body, xi = carcass(1.17, 0.6, H, front=front, y_back=0.292, shelves=(1.76,))
-    body.append(s.rbox((1.2, 0.6, 0.06), (0, 0.0, 2.07), r=0.012, seg=2))                  # cornice
-    body.append(s.rbox((1.18, 0.58, 0.026), (0, 0.0, 2.03), r=0.008, seg=2))                # its lower step
-    s.part("Body", body)
-    rail = [s.rcyl(0.012, 2 * xi + 0.008, (0, 0.02, 1.64), axis="X", seg=12, r=0.002, bevel_seg=1)]
-    rail += [s.rcyl(0.025, 0.012, (x * (xi - 0.004), 0.02, 1.64), axis="X", seg=14, r=0.002, bevel_seg=1)
-             for x in (-1, 1)]                                                                 # end sockets
-    s.part("Trim", rail)
-    for i, sx in enumerate((-1, 1)):
-        x0, x1 = sx * 0.003, sx * (W / 2 - 0.016)
-        d = s.rbox((abs(x1 - x0), 0.022, 1.925), ((x0 + x1) / 2, front - 0.009, 0.085 + 1.925 / 2), r=0.006, seg=2)
-        panel(d, (0, -1, 0), 0.5, thickness=0.07, depth=-0.006)
-        pull = bar_handle(sx * 0.04, 1.08, front - 0.02, 0.3, axis="Z", r=0.008, stand=0.02)
-        s.part(f"BodyDoor{i}", [d, *pull])
-    return export("wardrobe")
-
-
-def model_dresser():
-    """Chest of drawers 1.0 x 0.5 x 0.85: a top with a small overhang, an open carcass on a set-back plinth with
-    dividers, three drawers (BodyDrawer0 bottom .. 2 top: hollow boxes, each front with a sunk field and a bar handle
-    in the same object)."""
-    top = s.rbox((1.0, 0.5, 0.03), (0, 0, 0.835), r=0.008, seg=2)
-    sides = [s.rbox((0.02, 0.47, 0.825), (x, 0.005, 0.4125), r=0.003, seg=1) for x in (-0.48, 0.48)]
-    back = s.rbox((0.944, 0.01, 0.76), (0, 0.234, 0.44), r=0.002, seg=1)
-    dividers = [s.rbox((0.944, 0.46, 0.02), (0, 0.005, 0.08 + k * 0.243), r=0.003, seg=1) for k in range(3)]
-    kick = s.rbox((0.944, 0.02, 0.07), (0, -0.19, 0.035), r=0.003, seg=1)
-    s.part("Body", [top, *sides, back, *dividers, kick])
-    for k in range(3):
-        z0 = 0.09 + k * 0.243
-        fr = s.rbox((0.932, 0.02, 0.217), (0, -0.235, z0 + 0.1115), r=0.004, seg=2)
-        panel(fr, (0, -1, 0), 0.1, thickness=0.03, depth=-0.004)
-        box = [s.rbox((0.868, 0.424, 0.012), (0, -0.015, z0 + 0.004), r=0.002, seg=1),          # bottom
-               s.rbox((0.868, 0.012, 0.15), (0, 0.19, z0 + 0.08), r=0.002, seg=1)]                # back
-        box += [s.rbox((0.012, 0.42, 0.15), (x, -0.018, z0 + 0.08), r=0.002, seg=1) for x in (-0.434, 0.434)]
-        handle = bar_handle(0, z0 + 0.13, -0.245, 0.16, axis="X", r=0.007, stand=0.018)
-        s.part(f"BodyDrawer{k}", [fr, *box, *handle])
-    return export("dresser")
-
-
 # --------------------------------------------------------------------------- bathroom
-
-def model_bathtub():
-    """Enamel bathtub 1.7 x 0.75, rim at 0.58 (Body): a cast tub with a real hollow basin, the full-size rolled lip
-    over a narrower bowl on four feet, a front panel under the lip (Accent), and on the wall side (+Y) a chrome mixer
-    with a swivel spout over the water, a hand shower on its hose in a wall holder, a drain (Trim)."""
-    outer = s.loft([(0.16, 0.74, 0.28, 3.5), (0.3, 0.8, 0.33, 3.5), (0.5, 0.825, 0.35, 4), (0.52, 0.85, 0.375, 6),
-                    (0.58, 0.85, 0.375, 6)], seg=40)
-    inner = s.loft([(0.2, 0.64, 0.2, 3), (0.24, 0.7, 0.25, 3.2), (0.4, 0.77, 0.3, 3.5), (0.65, 0.797, 0.322, 3.6)],
-                   seg=40)
-    tub = s.boolean(outer, inner, "DIFFERENCE")
-    s.bevel_edges(tub, 0.012, 2, angle=40)
-    legs = [s.rbox((0.08, 0.08, 0.2), (x, y, 0.1), r=0.015, seg=2, taper=(0.8, 0.8)) for x in (-0.6, 0.6) for y in (-0.15, 0.15)]
-    s.part("Body", [tub, *legs])
-    front = s.rbox((1.69, 0.02, 0.535), (0, -0.36, 0.2675), r=0.006, seg=2)
-    for x in (-0.42, 0.42):
-        s.groove(front, "X", x, 0.006, 0.003)
-    s.part("Accent", [front])
-
-    tx, ty, tz = 0.45, 0.31, 0.78                                    # the mixer on the wall
-    trim = [s.rcyl(0.022, 0.2, (tx, ty, tz), axis="X", seg=16, r=0.006, bevel_seg=2)]
-    for dx in (-0.075, 0.075):
-        trim.append(s.rcyl(0.012, 0.07, (tx + dx, 0.34, tz), axis="Y", seg=10, r=0.002, bevel_seg=1))   # wall pipes
-        trim.append(s.rcyl(0.03, 0.008, (tx + dx, 0.37, tz), axis="Y", seg=16, r=0.002, bevel_seg=1))   # rosettes
-    for sx in (-1, 1):
-        hx = tx + sx * 0.11
-        trim.append(s.rcyl(0.017, 0.03, (hx, ty, tz), axis="X", seg=12, r=0.004, bevel_seg=1))          # valve body
-        trim.append(s.rbox((0.022, 0.075, 0.016), (hx + sx * 0.016, ty, tz), r=0.006, seg=1))           # cross head
-        trim.append(s.rbox((0.022, 0.016, 0.075), (hx + sx * 0.016, ty, tz), r=0.006, seg=1))
-    trim.append(s.tube([(tx, ty - 0.005, tz - 0.012), (tx, ty - 0.07, tz - 0.025), (tx, 0.13, tz - 0.045)], 0.011,
-                       res=2, segments_per=6))                                                         # spout
-    trim.append(s.rcyl(0.014, 0.025, (tx, 0.13, tz - 0.05), seg=12, r=0.003, bevel_seg=1))
-    trim.append(s.rcyl(0.008, 0.04, (tx, ty, tz + 0.035), seg=10, r=0.002, bevel_seg=1))              # diverter
-    hx, hz = 0.2, 1.17
-    trim.append(s.tube([(tx, ty, tz - 0.02), (tx - 0.04, 0.33, 0.64), (0.34, 0.348, 0.586), (0.27, 0.35, 0.66),
-                        (0.23, 0.35, 0.9), (hx, 0.345, hz)], 0.008, res=1, segments_per=8))   # the hose, lying on the rim
-    trim.append(s.tube([(hx, 0.345, hz - 0.01), (hx, 0.342, 1.33)], 0.014, smooth=False))             # handset grip
-    trim.append(s.rcyl(0.04, 0.03, (hx, 0.33, 1.355), axis="Y", seg=20, r=0.008, bevel_seg=2, rot=(18 * DEG, 0, 0)))
-    trim.append(s.rbox((0.045, 0.032, 0.045), (hx, 0.359, 1.27), r=0.008, seg=1))                    # wall holder
-    trim.append(s.rcyl(0.026, 0.005, (0.62, 0.0, 0.2005), seg=16, r=0.0015, bevel_seg=1))              # drain
-    s.part("Trim", trim)
-    return export("bathtub")
-
-
-def model_home_toilet():
-    """Close-coupled toilet 0.38 x 0.68: a pedestal bowl with a hollow basin, a rear shelf carrying the cistern
-    (Body, to 0.815 with its lid), the seat ring and the raised lid on two hinges (Accent), a flush button (Trim)."""
-    bowl_bm = s.loft([(0.0, 0.11, 0.17, 2.5, 0, 0.02), (0.15, 0.1, 0.16, 2.5, 0, 0.0), (0.28, 0.14, 0.21, 2.3, 0, -0.06),
-                      (0.36, 0.175, 0.25, 2.3, 0, -0.085), (0.4, 0.18, 0.255, 2.3, 0, -0.085)], seg=32)
-    basin = s.loft([(0.2, 0.05, 0.06, 2, 0, -0.11), (0.3, 0.11, 0.15, 2.2, 0, -0.1), (0.45, 0.135, 0.19, 2.2, 0, -0.1)],
-                   seg=32)
-    bowl_bm = s.boolean(bowl_bm, basin, "DIFFERENCE")
-    s.bevel_edges(bowl_bm, 0.008, 2, angle=40)
-    shelf = s.rbox((0.3, 0.19, 0.096), (0, 0.245, 0.348), r=0.02, seg=2)
-    tank = s.rbox((0.37, 0.165, 0.4), (0, 0.255, 0.59), r=0.025, seg=3)
-    tank_lid = s.rbox((0.38, 0.18, 0.03), (0, 0.25, 0.8), r=0.01, seg=2)
-    s.part("Body", [bowl_bm, shelf, tank, tank_lid])
-    seat = s.loft([(0.398, 0.178, 0.25, 2.3, 0, -0.088), (0.42, 0.178, 0.25, 2.3, 0, -0.088)], seg=32)
-    seat = s.boolean(seat, s.loft([(0.38, 0.128, 0.18, 2.2, 0, -0.105), (0.44, 0.128, 0.18, 2.2, 0, -0.105)], seg=32),
-                     "DIFFERENCE")
-    s.bevel_edges(seat, 0.006, 2, angle=40)
-    lid = s.loft([(0.0, 0.175, 0.235, 2.3), (0.018, 0.175, 0.235, 2.3)], seg=32)
-    s.bevel_edges(lid, 0.006, 2, angle=40)
-    s.place(lid, (0, 0.135, 0.665), (-90 * DEG, 0, 0))        # flipped up: its front edge on top
-    hinges = [s.rcyl(0.012, 0.045, (x, 0.148, 0.426), axis="X", seg=12, r=0.003, bevel_seg=1) for x in (-0.08, 0.08)]
-    s.part("Accent", [seat, lid, *hinges])
-    s.part("Trim", [s.rcyl(0.026, 0.012, (0, 0.255, 0.817), seg=20, r=0.003, bevel_seg=1)])
-    return export("home_toilet")
 
 
 def model_bath_vanity():
@@ -288,57 +141,7 @@ def model_bath_vanity():
     return export("bath_vanity")
 
 
-def model_washing_machine():
-    """Front-loading washing machine 0.6 x 0.6 x 0.85: a white box (Body) with a plinth seam, a control strip with the
-    detergent drawer (Accent), a programme knob and buttons (Trim), a small display (Eye), the round door: a chrome
-    ring with its handle (Trim) and a domed glass porthole (TrimGlass)."""
-    box = s.rbox((0.596, 0.576, 0.835), (0, 0.012, 0.4325), r=0.015, seg=2)
-    s.groove(box, "Z", 0.07, 0.006, 0.003)
-    s.groove(box, "Z", 0.705, 0.005, 0.003)
-    s.part("Body", [box])
-    strip = s.rbox((0.58, 0.02, 0.12), (0, -0.28, 0.775), r=0.008, seg=2)
-    drawer = s.rbox((0.17, 0.02, 0.09), (-0.19, -0.29, 0.775), r=0.008, seg=2)
-    s.groove(drawer, "Z", 0.762, 0.012, 0.004)
-    feet = [s.rcyl(0.025, 0.02, (x, y, 0.01), seg=12, r=0.004, bevel_seg=1) for x in (-0.25, 0.25) for y in (-0.22, 0.24)]
-    ring2 = flat_ring(0.235, 0.19, 0.008, (0, -0.276, 0.39), seg=36)                    # a grey bezel on the box
-    s.part("Accent", [strip, drawer, *feet, ring2])
-    trim = [flat_ring(0.205, 0.138, 0.026, (0, -0.287, 0.39), seg=36, rad=0.006)]
-    trim.append(s.rbox((0.03, 0.03, 0.07), (0.19, -0.29, 0.39), r=0.012, seg=2))         # door handle
-    trim.append(s.rcyl(0.032, 0.022, (0.2, -0.293, 0.775), axis="Y", seg=20, r=0.006, bevel_seg=2))   # knob
-    trim.append(s.rbox((0.008, 0.008, 0.024), (0.2, -0.306, 0.79), r=0.002, seg=1))       # its pointer
-    trim += [s.rcyl(0.009, 0.01, (x, -0.29, 0.745), axis="Y", seg=10, r=0.002, bevel_seg=1) for x in (0.02, 0.06, 0.1)]
-    s.part("Trim", trim)
-    s.part("TrimGlass", [s.lathe([(0.145, 0.0), (0.14, 0.01), (0.1, 0.02), (0.0, 0.024)], seg=40, axis="-Y",
-                                 loc=(0, -0.274, 0.39))])
-    s.part("Eye", [s.rbox((0.09, 0.006, 0.035), (0.06, -0.291, 0.79), r=0.003, seg=1)])
-    return export("washing_machine")
-
-
 # --------------------------------------------------------------------------- hallway
-
-def model_shoe_cabinet():
-    """Hallway shoe cabinet 0.9 x 0.32 x 0.95: a carcass with a shelf inside on a set-back plinth, a top with a soft
-    edge, two doors BodyDoor0 (-X) and BodyDoor1 (+X) with knobs at the meeting edges (in the door objects), a pair of
-    shoes on top (Accent)."""
-    front = -0.14
-    body, xi = carcass(0.9, 0.32, 0.925, front=front, y_back=0.155, shelves=(0.5,))
-    body.append(s.rbox((0.9, 0.32, 0.03), (0, 0.0, 0.935), r=0.01, seg=2))
-    s.part("Body", body)
-    for i, sx in enumerate((-1, 1)):
-        x0, x1 = sx * 0.003, sx * 0.448
-        d = s.rbox((abs(x1 - x0), 0.02, 0.83), ((x0 + x1) / 2, front - 0.008, 0.085 + 0.415), r=0.005, seg=2)
-        panel(d, (0, -1, 0), 0.2, thickness=0.05, depth=-0.005)
-        s.part(f"BodyDoor{i}", [d, *knob(sx * 0.04, front - 0.018, 0.82, r=0.013)])
-    shoes = []
-    for k, x in enumerate((0.17, 0.29)):
-        rings = [(-0.135, 0.02, 0.012, 2.2, 0, -0.012), (-0.12, 0.035, 0.018, 3, 0, -0.018), (-0.08, 0.042, 0.025, 3, 0, -0.025),
-                 (0.0, 0.045, 0.035, 3, 0, -0.035), (0.08, 0.045, 0.05, 3, 0, -0.05), (0.125, 0.04, 0.046, 3, 0, -0.046)]
-        shoe = s.loft(rings, seg=16, axis="Y")
-        s.place(shoe, (x, 0.0 + 0.01 * k, 0.947), (0, 0, (k - 0.5) * 8 * DEG))
-        sole = s.rbox((0.094, 0.27, 0.012), (x, 0.0 + 0.01 * k, 0.953), r=0.005, seg=1, rot=(0, 0, (k - 0.5) * 8 * DEG))
-        shoes += [shoe, sole]
-    s.part("Accent", shoes)
-    return export("shoe_cabinet")
 
 
 def coat(x, y, z0, half_w, half_d, sleeves=True):
@@ -356,58 +159,7 @@ def coat(x, y, z0, half_w, half_d, sleeves=True):
     return out
 
 
-def model_hall_hooks():
-    """Wall coat rack 1.0 wide, 0.35 deep: a board with six double hooks at 1.7 (Trim), a hat shelf at 1.9 on two
-    side brackets (Body), two coats and a bag hanging down to about 0.9 (Accent). Back flush with +Y."""
-    yb = 0.175
-    board = s.rbox((1.0, 0.025, 0.2), (0, yb - 0.0125, 1.7), r=0.008, seg=2)
-    shelf = s.rbox((1.0, 0.3, 0.025), (0, yb - 0.15, 1.9), r=0.008, seg=2)
-    brackets = [prism([(yb - 0.003, 1.6), (yb - 0.003, 1.895), (-0.11, 1.895), (-0.11, 1.875), (yb - 0.03, 1.6)],
-                      "X", x0, x0 + 0.022) for x0 in (-0.497, 0.475)]
-    for b in brackets:
-        s.bevel_edges(b, 0.004, 1, angle=30)
-    s.part("Body", [board, shelf, *brackets])
-    hooks = []
-    for x in (-0.4, -0.24, -0.08, 0.08, 0.24, 0.4):
-        hooks.append(s.rcyl(0.018, 0.008, (x, yb - 0.027, 1.72), axis="Y", seg=12, r=0.002, bevel_seg=1))
-        hooks.append(s.tube([(x, yb - 0.028, 1.72), (x, 0.09, 1.705), (x, 0.07, 1.715), (x, 0.065, 1.745)], 0.006,
-                            res=1, segments_per=3))
-        hooks.append(s.tube([(x, yb - 0.028, 1.725), (x, 0.11, 1.77), (x, 0.1, 1.8)], 0.005, res=1, segments_per=3))
-    s.part("Trim", hooks)
-    acc = coat(-0.24, 0.085, 0.9, 0.23, 0.085)
-    acc += coat(0.08, 0.06, 1.0, 0.2, 0.075)
-    bag = s.rbox((0.2, 0.09, 0.24), (0.4, 0.07, 1.2), r=0.03, seg=3, taper=(0.85, 0.9))
-    flap = s.rbox((0.19, 0.012, 0.1), (0.4, 0.024, 1.27), r=0.005, seg=1)
-    strap = s.tube([(0.32, 0.07, 1.3), (0.36, 0.08, 1.55), (0.4, 0.085, 1.712), (0.44, 0.08, 1.55), (0.48, 0.07, 1.3)],
-                   0.008, res=1, segments_per=6)
-    s.part("Accent", [*acc, bag, flap, strap])
-    return export("hall_hooks")
-
-
 # --------------------------------------------------------------------------- stairwell
-
-def model_mailboxes():
-    """Lobby post boxes 1.2 x 0.25 from 0.9 to 1.8 high: a painted steel cabinet (Body) with a 6 x 3 grid of small
-    doors, each with a letter slot, a number plate and a keyhole (Trim). Back flush with +Y."""
-    yb = 0.125
-    cab = s.rbox((1.196, 0.24, 0.875), (0, yb - 0.12, 1.3375), r=0.01, seg=2)
-    cap = s.rbox((1.2, 0.25, 0.03), (0, yb - 0.125, 1.785), r=0.01, seg=2)         # a lip along the top
-    body = [cab, cap]
-    trim = []
-    yf = yb - 0.24                                                                   # the cabinet's front face
-    for c in range(6):
-        for r_ in range(3):
-            x = -0.475 + c * 0.19
-            z = 0.9 + 0.03 + 0.14 + r_ * 0.28
-            d = s.rbox((0.18, 0.012, 0.27), (x, yf - 0.004, z), r=0.004, seg=1)
-            d = s.boolean(d, s.rbox((0.12, 0.012, 0.014), (x, yf - 0.012, z + 0.07), r=0), "DIFFERENCE")
-            s.bevel_edges(d, 0.0015, 1, angle=50)
-            body.append(d)
-            trim.append(s.rbox((0.045, 0.004, 0.024), (x, yf - 0.0105, z + 0.01), r=0.0012, seg=1))
-            trim.append(s.rcyl(0.008, 0.006, (x + 0.06, yf - 0.011, z - 0.07), axis="Y", seg=10, r=0.0015, bevel_seg=1))
-    s.part("Body", body)
-    s.part("Trim", trim)
-    return export("mailboxes")
 
 
 def model_elevator_doors():
@@ -711,16 +463,7 @@ def model_held_map():
 
 
 MODELS = {
-    # "double_bed": now Tools/Blender/home_beds.py (a designed model, skill designed-model)
-    # "wardrobe": now Tools/Blender/home_beds.py (a designed model, skill designed-model)
-    # "dresser": now Tools/Blender/home_beds.py (a designed model, skill designed-model)
-    # "bathtub": now Tools/Blender/bathrooms.py (a designed model, skill designed-model)
-    # "home_toilet": now Tools/Blender/bathrooms.py (a designed model, skill designed-model)
     "bath_vanity": model_bath_vanity,
-    # "washing_machine": now Tools/Blender/home_appliances.py (a designed model, skill designed-model)
-    # "shoe_cabinet": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
-    # "hall_hooks": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
-    # "mailboxes": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
     "elevator_doors": model_elevator_doors,
     "flat_leaf": model_flat_leaf,
     "item_map_model": model_item_map_model,

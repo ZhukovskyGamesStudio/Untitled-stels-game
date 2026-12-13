@@ -94,87 +94,6 @@ def bowl(rx, ry, z0, h, wall=0.008, seg=24, loc=(0, 0)):
 
 # --------------------------------------------------------------------------- kitchen
 
-def model_dining_table():
-    """Dining table 1.6 x 0.9, top at 0.75: a thick wooden top with a soft edge, an apron rail all round and four
-    tapered square legs set in from the corners."""
-    top = s.rbox((1.6, 0.9, 0.04), (0, 0, 0.73), r=0.014, seg=3)
-    apron = []
-    for y in (-0.36, 0.36):
-        apron.append(s.rbox((1.38, 0.024, 0.09), (0, y, 0.668), r=0.006, seg=1))
-    for x in (-0.716, 0.716):
-        apron.append(s.rbox((0.024, 0.66, 0.088), (x, 0, 0.668), r=0.006, seg=1))
-    s.part("Body", [top, *apron])
-    legs = []
-    for x in (-0.71, 0.71):
-        for y in (-0.355, 0.355):
-            legs.append(s.loft([(0.0, 0.019, 0.019, 4, x, y), (0.02, 0.02, 0.02, 4, x, y),
-                                (0.715, 0.03, 0.03, 4, x, y)], seg=16))
-    s.part("Accent", legs)
-    return export("dining_table")
-
-
-def model_kitchen_island():
-    """Kitchen island 2.0 x 0.9, worktop at 0.92: a stone worktop that falls to the floor at both ends (waterfall
-    panels) and overhangs the front by a third for stools; the cupboards (three doors with bar pulls) face the back
-    (the cook's side), panelled fronts under the overhang, a kick plinth, a fruit bowl on top."""
-    slab = prism([(-1.0, 0.0), (-0.96, 0.0), (-0.96, 0.88), (0.96, 0.88), (0.96, 0.0), (1.0, 0.0), (1.0, 0.92),
-                  (-1.0, 0.92)], -0.45, 0.45, axis="Y")
-    s.bevel_edges(slab, 0.008, 2, angle=30)
-    s.part("Trim", [slab])
-
-    carcass = s.rbox((1.93, 0.53, 0.8), (0, 0.155, 0.48), r=0.008, seg=1)
-    fronts = []
-    for x in (-0.64, 0.0, 0.64):  # panelled face under the overhang (stool side)
-        p = s.rbox((0.6, 0.02, 0.66), (x, -0.12, 0.5), r=0.006, seg=2)
-        panel(p, (0, -1, 0), 0.2, thickness=0.05)
-        fronts.append(p)
-    doors = []
-    for i, x in enumerate((-0.64, 0.0, 0.64)):  # cupboard doors on the back
-        d = s.rbox((0.62, 0.02, 0.7), (x, 0.428, 0.475), r=0.006, seg=2)
-        panel(d, (0, 1, 0), 0.2, thickness=0.05)
-        doors.append(d)
-        doors += [flip_y(h) for h in bar_handle(x, 0.78, -0.437, 0.22, axis="X", r=0.008, stand=0.014)]
-    bowl_bm = bowl(0.14, 0.14, 0.918, 0.075, wall=0.008, seg=24, loc=(0.48, -0.1))
-    s.part("Body", [carcass, *fronts, *doors, bowl_bm])
-
-    plinth = s.rbox((1.9, 0.5, 0.1), (0, 0.15, 0.05), r=0.006, seg=1)
-    fruit = []
-    for (dx, dy, r) in ((-0.04, -0.03, 0.04), (0.05, -0.02, 0.038), (0.0, 0.05, 0.04), (0.01, 0.0, 0.036)):
-        z = 0.96 if (dx, dy) != (0.01, 0.0) else 1.005
-        fruit.append(s.ball(r, (0.48 + dx, -0.1 + dy, z), seg=12))
-    stalk = s.rcyl(0.004, 0.02, (0.49, -0.1, 1.045), seg=6, r=0.001, bevel_seg=1)
-    s.part("Accent", [plinth, *fruit, stalk])
-    return export("kitchen_island")
-
-
-def model_dishwasher():
-    """Built-in dishwasher module 0.6 x 0.62, worktop at 0.92: a hollow carcass, a dark control strip with buttons and
-    a little display, a recessed kick plinth; the front pulls out like a drawer (BodyDrawer0: Items.Storage moves
-    drawers straight out, a drop-down door is not one of its motions) with its pull bar and two dish baskets - plates
-    below, cups above - so the opened machine shows its load."""
-    carcass = s.cupboard(-0.297, 0.297, -0.258, 0.31, 0.08, 0.89, t=0.016)
-    strip = s.rbox((0.58, 0.024, 0.08), (0, -0.264, 0.83), r=0.006, seg=2)
-    buttons = [s.rcyl(0.009, 0.01, (x, -0.277, 0.83), axis="Y", seg=10, r=0.002, bevel_seg=1)
-               for x in (0.1, 0.14, 0.18, 0.22)]
-    s.part("Body", [*carcass, strip, *buttons])
-    top = s.rbox((0.6, 0.62, 0.04), (0, 0, 0.9), r=0.008, seg=2)
-    s.part("Trim", [top])
-    door = s.rbox((0.58, 0.022, 0.68), (0, -0.27, 0.445), r=0.008, seg=2)
-    s.groove(door, "Z", 0.27, 0.008, 0.003)
-    handle = bar_handle(0, 0.735, -0.28, 0.42, axis="X", r=0.008, stand=0.014)
-    load = s.tray(-0.26, 0.26, -0.262, 0.27, 0.13, 0.14, t=0.008) + s.tray(-0.26, 0.26, -0.262, 0.27, 0.5, 0.1, t=0.008)
-    load += [s.rcyl(0.1, 0.012, (x, 0.0, 0.235), axis="X", seg=20, r=0.003, bevel_seg=1)
-             for x in (-0.16, -0.08, 0.0, 0.08, 0.16)]                                      # plates on edge
-    load += [s.rcyl(0.04, 0.09, (x, y, 0.552), seg=14, r=0.004, bevel_seg=1)
-             for x in (-0.15, 0.0, 0.15) for y in (-0.1, 0.12)]                             # cups upside down
-    s.part("BodyDrawer0", [door, *handle, *load])
-    plinth = s.rbox((0.58, 0.5, 0.11), (0, 0.04, 0.055), r=0.006, seg=1)
-    feet = [s.rcyl(0.018, 0.012, (x, -0.2, 0.006), seg=10, r=0.003, bevel_seg=1) for x in (-0.24, 0.24)]
-    s.part("Accent", [plinth, *feet])
-    display = s.rbox((0.09, 0.008, 0.026), (-0.17, -0.276, 0.83), r=0.003, seg=1)
-    s.part("Eye", [display])
-    return export("dishwasher")
-
 
 def model_recycling_bins():
     """Three sorting bins side by side, 0.38 wide each: tapered tubs with a recessed label panel, lids with their
@@ -202,73 +121,7 @@ def model_recycling_bins():
     return export("recycling_bins")
 
 
-def model_pantry_cabinet():
-    """Tall pantry cupboard 0.9 x 0.6 x 2.0: an open carcass with shelves and a few tins and jars inside, two doors
-    (BodyDoor0/1, two sunk panels each and a long bar pull at the meeting edges), a cornice and a kick plinth."""
-    carcass = [s.rbox((0.024, 0.57, 1.92), (x * 0.436, 0.012, 1.01), r=0.004, seg=1) for x in (-1, 1)]
-    carcass.append(s.rbox((0.9, 0.596, 0.04), (0, 0.0, 1.98), r=0.01, seg=2))           # top / cornice
-    carcass.append(s.rbox((0.856, 0.56, 0.024), (0, 0.015, 0.1), r=0.004, seg=1))       # bottom
-    carcass.append(s.rbox((0.856, 0.02, 1.88), (0, 0.285, 1.02), r=0.003, seg=1))       # back
-    shelves = [s.rbox((0.856, 0.5, 0.02), (0, 0.03, z), r=0.003, seg=1) for z in (0.5, 0.9, 1.3, 1.65)]
-    s.part("Body", [*carcass, *shelves])
-    for i, x in enumerate((-0.2225, 0.2225)):
-        d = s.rbox((0.44, 0.022, 1.86), (x, -0.276, 1.03), r=0.008, seg=2)
-        for zc, h in ((1.45, 0.86), (0.53, 0.76)):
-            d = s.boolean(d, s.rbox((0.34, 0.02, h), (x, -0.293, zc), r=0.006, seg=1, vertical_only=True),
-                          "DIFFERENCE")
-        s.bevel_edges(d, 0.003, 1, angle=50)
-        hx = x + (0.17 if x < 0 else -0.17)
-        pull = bar_handle(hx, 1.0, -0.287, 0.36, r=0.009, stand=0.016)
-        s.part(f"BodyDoor{i}", [d, *pull])
-    plinth = s.rbox((0.84, 0.5, 0.1), (0, 0.04, 0.05), r=0.006, seg=1)
-    goods = []
-    for z in (0.51, 0.91, 1.31):
-        for k, x in enumerate((-0.3, -0.18, -0.05, 0.12, 0.27)):
-            if (k + int(z * 10)) % 3 == 0:
-                goods.append(s.rbox((0.11, 0.16, 0.24), (x, 0.1, z + 0.115), r=0.008, seg=1))   # a cereal box
-            else:
-                goods.append(s.rcyl(0.045, 0.12 + 0.03 * (k % 2), (x, 0.02 + 0.05 * (k % 2), z + 0.055 + 0.015 * (k % 2)),
-                                    seg=14, r=0.004, bevel_seg=1))
-    s.part("Accent", [plinth, *goods])
-    return export("pantry_cabinet")
-
-
 # --------------------------------------------------------------------------- restroom
-
-def model_double_sink():
-    """Double vanity 1.4 x 0.56, counter at 0.85: an open cabinet (a divider, a shelf) on a recessed plinth with four
-    shaker doors that open in two pairs from their meeting edges (BodyDoor0..3, knobs in them: Items.Storage), a stone
-    counter with an upstand, two vessel basins with tall taps, and one long framed mirror on the wall above
-    (1.1..1.9, glass Eye)."""
-    cab = s.cupboard(-0.68, 0.68, -0.225, 0.275, 0.11, 0.83, t=0.018, top=False, dividers=(0.0,), shelves=(0.42,))
-    plinth = s.rbox((1.32, 0.44, 0.12), (0, 0.04, 0.06), r=0.006, seg=1)
-    for i, x in enumerate((-0.5, -0.17, 0.17, 0.5)):
-        d = s.rbox((0.32, 0.02, 0.64), (x, -0.226, 0.47), r=0.008, seg=2)
-        panel(d, (0, -1, 0), 0.1, thickness=0.04)
-        kx = x + (0.12 if x in (-0.5, 0.17) else -0.12)                                    # knob at the meeting edge
-        knob = [s.rcyl(0.016, 0.014, (kx, -0.248, 0.7), axis="Y", seg=12, r=0.005, bevel_seg=1),
-                s.rcyl(0.007, 0.016, (kx, -0.238, 0.7), axis="Y", seg=8, r=0.002, bevel_seg=1)]
-        s.part(f"BodyDoor{i}", [d, *knob])
-    basins = [bowl(0.2, 0.16, 0.848, 0.12, wall=0.01, seg=20, loc=(x, -0.02)) for x in (-0.36, 0.36)]
-    s.part("Body", [*cab, plinth, *basins])
-    counter = s.rbox((1.4, 0.56, 0.04), (0, 0, 0.83), r=0.01, seg=2)
-    upstand = s.rbox((1.396, 0.02, 0.28), (0, 0.269, 0.975), r=0.006, seg=1)  # splashback up to the mirror
-    s.groove(upstand, "Z", 0.975, 0.006, 0.003)
-    s.part("Trim", [counter, upstand])
-
-    acc = []
-    for x in (-0.36, 0.36):
-        acc.append(s.rcyl(0.026, 0.02, (x, 0.2, 0.858), seg=12, r=0.004, bevel_seg=1))
-        acc.append(s.tube([(x, 0.2, 0.86), (x, 0.2, 1.04), (x, 0.17, 1.08), (x, 0.1, 1.075), (x, 0.08, 1.05)],
-                          0.012, res=1, segments_per=4))
-        acc.append(s.rcyl(0.015, 0.025, (x, 0.08, 1.04), seg=12, r=0.003, bevel_seg=1))
-        acc.append(s.rbox((0.012, 0.07, 0.014), (x + 0.03, 0.2, 0.95), r=0.005, seg=1, rot=(-20 * DEG, 0, 0)))
-        acc.append(s.rcyl(0.014, 0.03, (x + 0.02, 0.2, 0.95), axis="X", seg=10, r=0.003, bevel_seg=1))
-    acc.append(frame((1.3, 0.024, 0.8), (0, 0.268, 1.5), 0.035, r=0.008, seg=1))
-    s.part("Accent", acc)
-    glass = s.rbox((1.245, 0.008, 0.745), (0, 0.256, 1.5), r=0.003, seg=1)
-    s.part("Eye", [glass])
-    return export("double_sink")
 
 
 def model_janitor_cart():
@@ -425,32 +278,6 @@ def model_egg_chair():
     collar = s.rcyl(0.06, 0.03, (0, 0, 0.29), seg=20, r=0.008, bevel_seg=1)
     s.part("Accent", [foot, stem, collar])
     return export("egg_chair")
-
-
-def model_side_table():
-    """Round side table 0.5 x 0.55 on a pedestal with a domed foot, a little table lamp on it (shade = Eye) towards the
-    back and a book beside it (the front half of the top stays free)."""
-    top = s.lathe([(0.0, 0.52), (0.245, 0.52), (0.25, 0.53), (0.25, 0.545), (0.244, 0.55), (0.0, 0.55)], seg=32)
-    s.part("Body", [top])
-    foot = s.lathe([(0.0, 0.0), (0.17, 0.0), (0.175, 0.008), (0.16, 0.018), (0.05, 0.035), (0.0, 0.035)], seg=28)
-    stem = s.rcyl(0.022, 0.5, (0, 0, 0.275), seg=14, r=0.004, bevel_seg=1)
-    lx, ly = 0.07, 0.08
-    lbase = s.lathe([(0.0, 0.545), (0.06, 0.545), (0.062, 0.555), (0.05, 0.57), (0.015, 0.575), (0.0, 0.575)], seg=20,
-                    loc=(lx, ly, 0))
-    lstem = s.rcyl(0.008, 0.26, (lx, ly, 0.69), seg=10, r=0.002, bevel_seg=1)
-    s.part("Accent", [foot, stem, lbase, lstem])
-    shade = s.lathe([(0.0, 0.79), (0.115, 0.79), (0.112, 0.8), (0.08, 0.95), (0.0, 0.95)], seg=28, loc=(lx, ly, 0))
-    s.part("Eye", [shade])
-    book = s.rbox((0.15, 0.2, 0.028), (-0.1, -0.06, 0.562), r=0.005, seg=1, rot=(0, 0, 18 * DEG))
-    turn = Matrix.Rotation(-18 * DEG, 3, "Z")
-
-    def cover(n, c, co):                         # a novel lying face up, its spine to the left
-        p = turn @ (co - Vector((-0.1, -0.06, 0.562)))
-        if n.z > 0.7:
-            return printed.cell_uv(printed.BOOK, p.x / 0.15 + 0.5, p.y / 0.2 + 0.5)
-        return printed.cell_uv(printed.CLOTH if (turn @ n).x < -0.5 or n.z < -0.5 else printed.PAPER, p.x + 0.5, p.y + 0.5)
-    printed.paint(s.part("Trim", [book]), cover)
-    return export("side_table")
 
 
 def model_magazine_rack():
@@ -632,19 +459,13 @@ def model_umbrella_stand():
 
 
 MODELS = {
-    # "dining_table": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
-    # "kitchen_island": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
-    # "dishwasher": now Tools/Blender/home_appliances.py (a designed model, skill designed-model)
     "recycling_bins": model_recycling_bins,
-    # "pantry_cabinet": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
-    # "double_sink": now Tools/Blender/home_kitchen.py (a designed model, skill designed-model)
     "janitor_cart": model_janitor_cart,
     "changing_table": model_changing_table,
     "towel_dispenser": model_towel_dispenser,
     "sanitary_bin": model_sanitary_bin,
     "sectional_sofa": model_sectional_sofa,
     "egg_chair": model_egg_chair,
-    # "side_table": now Tools/Blender/lobby_hall.py (a designed model, skill designed-model)
     "magazine_rack": model_magazine_rack,
     "area_rug": model_area_rug,
     "corridor_bench": model_corridor_bench,

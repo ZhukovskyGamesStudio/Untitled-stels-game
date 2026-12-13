@@ -46,8 +46,6 @@ def export(filename):
     return path
 
 
-
-
 # --------------------------------------------------------------------------- helpers
 
 def caster(x, y, z_top, r=0.035, out_body=None):
@@ -92,88 +90,7 @@ def arc_band(cx, cy, r0, r1, a0, a1, z0, z1, n=12):
     return bm
 
 
-def window_cut(w, h, depth, loc, r):
-    """Cutter for a window through a wall facing -y: w wide, h tall, corners rounded in the wall plane."""
-    return s.rbox((w, h, depth), loc, r=r, seg=3, vertical_only=True, rot=(math.pi / 2, 0, 0))
-
-
 # --------------------------------------------------------------------------- library
-
-def model_card_catalog():
-    """Library card catalogue 0.8 x 0.46 x 1.3: a cabinet of 4 x 7 small drawers (brass label frames and cup pulls)
-    under an overhanging top, on a stand of tapered legs with an apron."""
-    body = [s.rbox((0.8, 0.46, 0.03), (0, 0, 1.285), r=0.008, seg=2),
-            s.rbox((0.76, 0.42, 0.9), (0, 0.01, 0.825), r=0.01, seg=2),          # case 0.375..1.275, front -0.2
-            s.rbox((0.74, 0.39, 0.085), (0, 0.015, 0.3425), r=0.006, seg=1)]     # apron 0.30..0.385
-    body += [s.rbox((0.036, 0.036, 0.31), (x, y, 0.155), r=0.006, seg=1, taper=(1.4, 1.4))
-             for x in (-0.33, 0.33) for y in (-0.14, 0.17)]
-    acc = []
-    cols, rows, gap = 4, 7, 0.008
-    w = (0.74 - (cols - 1) * gap) / cols
-    h = (0.86 - (rows - 1) * gap) / rows
-    yf = -0.2 - 0.009 + E                     # drawer centre: its back sunk E into the case
-    for i in range(cols):
-        x = -0.37 + w / 2 + i * (w + gap)
-        for j in range(rows):
-            z = 0.395 + h / 2 + j * (h + gap)
-            body.append(s.rbox((w, 0.018, h), (x, yf, z), r=0.004, seg=1))
-            face = yf - 0.009
-            acc.append(s.rbox((0.062, 0.006, 0.028), (x, face - 0.001, z + 0.024), r=0))
-            acc.append(s.rbox((0.05, 0.016, 0.014), (x, face - 0.006, z - 0.02), r=0))
-    s.part("Body", body)
-    s.part("Accent", acc)
-    return export("card_catalog")
-
-
-def model_study_carrel():
-    """Study carrel 1.0 x 0.7: a desk top at 0.76 between two panel ends (floor to 1.3, front edge stepping back
-    above the desk), a back panel with a pinboard and a shelf, a task light under the shelf, a power strip."""
-    profile = [(-0.35, 0.0), (0.35, 0.0), (0.35, 1.3), (0.02, 1.3), (-0.3, 0.96), (-0.35, 0.9)]
-    body = [rf.prism(profile, "X", 0.47, 0.5, bevel=0.008), rf.prism(profile, "X", -0.5, -0.47, bevel=0.008),
-            s.rbox((0.95, 0.03, 0.54), (0, 0.33, 1.02), r=0.006, seg=1),          # back panel 0.75..1.29
-            s.rbox((0.95, 0.02, 0.45), (0, 0.32, 0.5), r=0.004, seg=1)]           # modesty panel
-    s.part("Body", body)
-    trim = [s.rbox((0.95, 0.685, 0.03), (0, -0.0025, 0.745), r=0.008, seg=2),    # desk top 0.73..0.76
-            s.rbox((0.95, 0.2, 0.025), (0, 0.22, 1.17), r=0.005, seg=1)]          # shelf
-    s.part("Trim", trim)
-    acc = [s.rbox((0.8, 0.012, 0.28), (0, 0.311, 0.95), r=0.003, seg=1),          # pinboard on the back panel
-           s.rbox((0.6, 0.06, 0.03), (0, 0.17, 1.1475), r=0.008, seg=2),          # light housing under the shelf
-           s.rbox((0.3, 0.05, 0.03), (0.22, 0.27, 0.772), r=0.006, seg=1)]        # power strip on the desk
-    acc += [s.rbox((0.022, 0.006, 0.014), (0.13 + k * 0.05, 0.244, 0.782), r=0) for k in range(4)]
-    s.part("Accent", acc)
-    s.part("Eye", [s.rbox((0.56, 0.04, 0.01), (0, 0.165, 1.1325), r=0.002, seg=1)])
-    return export("study_carrel")
-
-
-def model_lectern():
-    """Reading lectern 0.5 x 0.5 x 1.2: a stepped square base, a tapered column with a capital, a wedge carrying the
-    sloped reading desk (20°, a book ledge along the front) and an open book on it."""
-    a = math.radians(20)
-    R = Matrix.Rotation(a, 3, "X")
-    C = Vector((0, 0, 1.112))
-
-    def on_board(p):
-        return tuple(C + R @ Vector(p))
-
-    def z_under(y):
-        return C.z - 0.0175 / math.cos(a) + math.tan(a) * y
-
-    body = [s.rbox((0.5, 0.5, 0.06), (0, 0, 0.03), r=0.012, seg=2),
-            s.rbox((0.36, 0.36, 0.06), (0, 0, 0.085), r=0.01, seg=2),
-            s.loft([(0.1, 0.085, 0.085, 4), (0.5, 0.075, 0.075, 4), (0.94, 0.065, 0.065, 4)], seg=16),
-            s.rbox((0.22, 0.22, 0.04), (0, 0, 0.95), r=0.008, seg=2),
-            rf.prism([(-0.17, 0.955), (0.17, 0.955), (0.17, z_under(0.17) + 0.006), (-0.17, z_under(-0.17) + 0.006)],
-                     "X", -0.22, 0.22, bevel=0.008),
-            s.rbox((0.5, 0.42, 0.035), tuple(C), r=0.008, seg=2, rot=(a, 0, 0)),
-            s.rbox((0.5, 0.025, 0.035), on_board((0, -0.198, 0.0175 + 0.0175 - 0.008)), r=0.006, seg=1,
-                   rot=(a, 0, 0))]
-    s.part("Body", body)
-    cover, p1, p2, spine = rp.open_book((0, 0, 0), 0, w=0.36, d=0.26)
-    for b in (cover, p1, p2, spine):
-        s.place(b, on_board((0, 0.02, 0.0175 - 0.002)), (a, 0, 0))
-    s.part("Accent", [cover, spine])
-    s.part("Trim", [p1, p2])
-    return export("lectern")
 
 
 def model_wingback_chair():
@@ -474,159 +391,7 @@ GUARD = [(0.02, -0.17), (0.1, -0.15), (0.12, -0.08), (0.1, 0.0), (0.06, 0.09), (
          (-0.08, 0.15), (-0.11, 0.19), (-0.125, 0.15), (-0.115, 0.07), (-0.1, -0.02), (-0.07, -0.1)]
 
 
-def model_guitar_stand():
-    """Electric guitar on a floor stand 0.5 x 0.4 x 1.05: a double-cutaway solid body with a pickguard, pickups,
-    bridge and knobs, a bolt-on neck and headstock with tuners, leaning back 15° into a tripod stand (padded cradle,
-    a post up to a neck yoke behind the neck)."""
-    lean = math.radians(-15)
-    body = [rf.prism(GUITAR_BODY, "Y", -0.0225, 0.0225, bevel=0.008)]
-    trim = [s.rbox((0.055, 0.025, 0.47), (0, -0.01, 0.325), r=0.006, seg=1, taper=(0.78, 1.0)),
-            rf.prism([(-0.024, 0.55), (0.026, 0.55), (0.036, 0.6), (0.03, 0.68), (0.045, 0.73), (0.02, 0.75),
-                      (-0.03, 0.7), (-0.032, 0.6)], "Y", -0.013, 0.003, bevel=0.003)]
-    acc = [rf.prism(GUARD, "Y", -0.0265, -0.0215, bevel=0.0015)]
-    acc += [s.rbox((0.07, 0.008, 0.018), (0.0, -0.028, z), r=0.002, seg=1) for z in (-0.06, 0.0, 0.06)]
-    acc += [s.rbox((0.09, 0.01, 0.03), (0.0, -0.026, -0.13), r=0.003, seg=1),
-            s.rbox((0.012, 0.012, 0.012), (0.0, -0.026, -0.13), r=0)]
-    acc += [s.rcyl(0.011, 0.012, (0.075 + k * 0.012, -0.03, -0.09 - k * 0.04), axis="Y", seg=10, r=0.002,
-                   bevel_seg=1) for k in range(3)]
-    acc += [s.rcyl(0.005, 0.03, (0.041, -0.005, 0.585 + k * 0.026), axis="X", seg=6, r=0.0) for k in range(6)]
-    for b in body + trim + acc:
-        s.place(b, (0, -0.07, 0.322), (lean, 0, 0))
-
-    # stand: hub, three legs with rubber feet, a cradle with pads, a post up to the yoke
-    hub = (0, 0.0, 0.18)
-    stand = [s.ball(0.025, hub, seg=12)]
-    feet = [(-0.2, -0.17, 0.012), (0.2, -0.17, 0.012), (0, 0.18, 0.012)]
-    for f in feet:
-        stand.append(rf.rod(hub, f, 0.011, seg=10))
-        stand.append(s.rcyl(0.02, 0.024, f, seg=12, r=0.005))
-    for sx in (-1, 1):
-        stand.append(rf.rod(hub, (sx * 0.08, -0.13, 0.08), 0.01, seg=10))
-        stand.append(s.rbox((0.05, 0.06, 0.03), (sx * 0.08, -0.13, 0.085), r=0.01, seg=2))
-        stand.append(s.rbox((0.04, 0.015, 0.05), (sx * 0.08, -0.167, 0.105), r=0.006, seg=1))
-    stand.append(rf.rod(hub, (0, 0.095, 0.775), 0.011, seg=10))
-    stand.append(s.rbox((0.1, 0.03, 0.025), (0, 0.095, 0.78), r=0.008, seg=1))
-    stand += [s.rbox((0.015, 0.06, 0.06), (sx * 0.04, 0.075, 0.805), r=0.005, seg=1) for sx in (-1, 1)]
-    s.part("Body", body)
-    s.part("Trim", trim)
-    s.part("Accent", acc + stand)
-    return export("guitar_stand")
-
-
 WHITE = (0, 2, 4, 5, 7, 9, 11)  # semitones of the white keys in an octave
-
-
-def model_synth_stand():
-    """Synth keyboard on an X-stand 1.3 x 0.5 x 0.95: a 73-key synth (red case, wooden-look end cheeks, white and
-    black keys, pitch and mod wheels, a rear panel with knobs, buttons and a screen) on a double-tube X-stand with
-    rubber-capped foot bars and padded arms."""
-    acc = []
-    # stand: two crossing frames, each two tubes, foot bars and arms along y
-    for sign, y in ((1, 0.13), (-1, 0.095)):
-        x0, x1 = -0.32 * sign, 0.32 * sign
-        for yy in (-y, y):
-            acc.append(rf.rod((x0, yy, 0.03), (x1, yy, 0.83), 0.014, seg=8))
-        acc.append(s.rcyl(0.018, 0.46, (x0, 0, 0.022), axis="Y", seg=10, r=0.004, bevel_seg=1))
-        acc += [s.rcyl(0.022, 0.03, (x0, sy * 0.235, 0.022), axis="Y", seg=10, r=0.006, bevel_seg=1) for sy in (-1, 1)]
-        acc.append(s.rcyl(0.016, 0.36, (x1, 0, 0.83), axis="Y", seg=10, r=0.004, bevel_seg=1))
-        acc += [s.rbox((0.04, 0.06, 0.02), (x1, sy * 0.12, 0.848), r=0.006, seg=1) for sy in (-1, 1)]
-    acc.append(s.rcyl(0.025, 0.32, (0, 0, 0.43), axis="Y", seg=10, r=0.006, bevel_seg=1))
-
-    case = s.rbox((1.25, 0.36, 0.07), (0, 0.0, 0.888), r=0.012, seg=2)                 # 0.853..0.923
-    rear = s.rbox((1.25, 0.13, 0.035), (0, 0.11, 0.93), r=0.01, seg=2)                 # 0.9125..0.9475
-    s.part("Body", [case, rear])
-    acc += [s.rbox((0.03, 0.37, 0.1), (sx * 0.635, 0.0, 0.9), r=0.01, seg=1) for sx in (-1, 1)]
-    trim = []
-    kw, x_left, yk, zk = 0.0235, -0.47, -0.085, 0.923
-    for i in range(43):                                                                  # 73 keys: to the panel's end
-        x = x_left + kw * (i + 0.5)
-        trim.append(s.rbox((kw - 0.0015, 0.15, 0.02), (x, yk, zk + 0.01 - 0.004), r=0))
-    for octave in range(7):
-        for k, semi in enumerate(WHITE):
-            if semi in (4, 11):
-                continue  # no black key after E and B
-            i = octave * 7 + k
-            if i >= 42:
-                break
-            x = x_left + kw * (i + 1)
-            acc.append(s.rbox((0.012, 0.09, 0.012), (x, yk + 0.03, zk + 0.02 + 0.006 - 0.003), r=0))
-    for x in (-0.575, -0.525):
-        acc.append(s.rcyl(0.032, 0.018, (x, -0.06, zk - 0.004), axis="X", seg=12, r=0.004, bevel_seg=1))
-    acc += [s.rcyl(0.012, 0.018, (-0.5 + k * 0.09, 0.1, 0.9525), seg=8, r=0.003, bevel_seg=1) for k in range(6)]
-    acc += [s.rbox((0.025, 0.02, 0.008), (0.25 + k * 0.035, 0.08, 0.9485), r=0) for k in range(6)]
-    s.part("Accent", acc)
-    s.part("Trim", trim)
-    s.part("Eye", [s.rbox((0.12, 0.05, 0.008), (0.5, 0.11, 0.948), r=0.002, seg=1)])
-    return export("synth_stand")
-
-
-def model_vocal_booth():
-    """Isolation booth 1.2 x 1.2 x 2.2: a panelled hollow shell on a plinth, a door with a rounded window (glass),
-    hinges and a lever handle, an ON AIR light above it, a silencer box on the roof, foam inside and a microphone on
-    a stand you can see through the window."""
-    shell = s.rbox((1.2, 1.17, 2.065), (0, 0.015, 1.0875), r=0.02, seg=2)              # 0.055..2.12, y -0.57..0.6
-    for v in (-0.2, 0.2):
-        s.groove(shell, "X", v, 0.012, 0.005)
-        s.groove(shell, "Y", v + 0.015, 0.012, 0.005)
-    hollow = s.rbox((1.04, 1.01, 1.9), (0, 0.015, 1.0875), r=0.01, seg=1)
-    wx, wz = -0.12, 1.45
-    shell = rf.cut_box(shell, [hollow, window_cut(0.36, 0.5, 0.4, (wx, -0.55, wz), 0.06)], bevel=0.004)
-    plinth = s.rbox((1.16, 1.12, 0.06), (0, 0.02, 0.03), r=0.008, seg=1)
-    s.part("Body", [shell, plinth])
-
-    door = s.rbox((0.72, 0.035, 1.94), (wx, -0.5875 + E / 2, 1.03), r=0.012, seg=2)
-    door = rf.cut_box(door, [window_cut(0.36, 0.5, 0.2, (wx, -0.6, wz), 0.06)], bevel=0.004)
-    acc = [door]
-    acc += [s.rcyl(0.014, 0.12, (wx - 0.36, -0.59, z), seg=8, r=0.003, bevel_seg=1) for z in (0.35, 1.0, 1.7)]
-    acc += [s.rcyl(0.025, 0.02, (0.16, -0.605, 1.0), axis="Y", seg=12, r=0.004, bevel_seg=1),
-            s.rbox((0.13, 0.022, 0.022), (0.105, -0.618, 1.0), r=0.008, seg=1)]
-    acc += [s.rbox((0.26, 0.035, 0.08), (wx, -0.585, 2.06), r=0.008, seg=1),
-            s.rbox((0.5, 0.3, 0.09), (0.2, 0.15, 2.155), r=0.015, seg=2)]
-    # mic stand inside, in line with the window
-    inside = 0.1375
-    acc += [s.rcyl(0.12, 0.02, (wx, 0.05, inside + 0.01 - 0.002), seg=16, r=0.005, bevel_seg=1),
-            s.rcyl(0.01, 1.42, (wx, 0.05, inside + 0.72), seg=10, r=0.0),
-            s.lathe([(0.0, 1.5), (0.022, 1.5), (0.025, 1.56), (0.03, 1.63), (0.025, 1.67), (0.0, 1.68)], seg=10,
-                    loc=(wx, 0.05, 0)),
-            poi.ring(0.07, 0.06, 0.008, (wx, -0.06, 1.6), axis="Y", seg=16),
-            rf.rod((wx, 0.04, 1.54), (wx, -0.055, 1.54), 0.005, seg=6)]
-    s.part("Accent", acc)
-
-    trim = []
-    for k in range(3):
-        for j in range(3):
-            trim.append(s.rbox((0.3, 0.05, 0.3), (-0.34 + k * 0.34, 0.52 - 0.025 + E, 0.75 + j * 0.34), r=0.03, seg=1))
-    trim += [s.rbox((0.05, 0.3, 0.3), (sx * (0.52 - 0.025 + E), 0.1, 1.3), r=0.03, seg=1) for sx in (-1, 1)]
-    s.part("Trim", trim)
-    s.part("Eye", [s.rbox((0.4, 0.008, 0.54), (wx, -0.57, wz), r=0.004, seg=1),
-                   s.rbox((0.2, 0.008, 0.05), (wx, -0.6045, 2.06), r=0.002, seg=1)])
-    return export("vocal_booth")
-
-
-def model_amp_cabinet():
-    """Guitar combo amp 0.7 x 0.4 x 0.7: a tolex cabinet with metal corner caps, a recessed grille cloth with a logo
-    plate, a chrome control strip (knobs, input jack, a red jewel pilot light), a strap handle, rubber feet."""
-    cab = s.rbox((0.7, 0.38, 0.66), (0, 0.01, 0.342), r=0.015, seg=2)                 # 0.012..0.672, front -0.18
-    cab = rf.cut_box(cab, [s.rbox((0.6, 0.06, 0.4), (0, -0.19, 0.27), r=0.012, seg=2, vertical_only=True)],
-                     bevel=0.004)
-    body = [cab]
-    body += [s.rcyl(0.025, 0.016, (x, y, 0.008), seg=12, r=0.004) for x in (-0.29, 0.29) for y in (-0.13, 0.15)]
-    body += [s.rcyl(0.017, 0.026, (-0.19 + k * 0.07, -0.19, 0.565), axis="Y", seg=12, r=0.004, bevel_seg=1)
-             for k in range(6)]
-    s.part("Body", body)
-    acc = [s.rbox((0.6, 0.012, 0.09), (0, -0.182, 0.565), r=0.004, seg=1),
-           s.rbox((0.14, 0.008, 0.035), (-0.18, -0.172, 0.43), r=0.003, seg=1),
-           s.rcyl(0.011, 0.02, (-0.265, -0.19, 0.565), axis="Y", seg=10, r=0.003, bevel_seg=1),
-           s.rbox((0.2, 0.04, 0.022), (0, 0.01, 0.69), r=0.008, seg=2)]
-    acc += [s.rbox((0.05, 0.05, 0.025), (sx * 0.12, 0.01, 0.68), r=0.008, seg=1) for sx in (-1, 1)]
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            for z in (0.012 + 0.0225, 0.672 - 0.0225):
-                acc.append(s.rbox((0.055, 0.055, 0.055), (sx * 0.3275, 0.01 + sy * 0.1675, z), r=0.014, seg=2))
-    s.part("Accent", acc)
-    s.part("Trim", [s.rbox((0.59, 0.02, 0.39), (0, -0.165, 0.27), r=0.004, seg=1)])
-    s.part("Eye", [s.ball(0.012, (0.24, -0.19, 0.565), seg=12)])
-    return export("amp_cabinet")
 
 
 def model_studio_couch():
@@ -835,9 +600,6 @@ def model_gaming_corner():
 
 
 MODELS = {
-    # "card_catalog": now Tools/Blender/library.py (a designed model, skill designed-model)
-    # "study_carrel": now Tools/Blender/library.py (a designed model, skill designed-model)
-    # "lectern": now Tools/Blender/library.py (a designed model, skill designed-model)
     "wingback_chair": model_wingback_chair,
     "book_cart": model_book_cart,
     "fume_hood": model_fume_hood,
@@ -845,10 +607,6 @@ MODELS = {
     "component_shelf": model_component_shelf,
     "robot_table": model_robot_table,
     "scope_cart": model_scope_cart,
-    # "guitar_stand": now Tools/Blender/studio2.py (a designed model, skill designed-model)
-    # "synth_stand": now Tools/Blender/studio2.py (a designed model, skill designed-model)
-    # "vocal_booth": now Tools/Blender/studio2.py (a designed model, skill designed-model)
-    # "amp_cabinet": now Tools/Blender/studio.py (a designed model, skill designed-model)
     "studio_couch": model_studio_couch,
     "air_hockey": model_air_hockey,
     "poker_table": model_poker_table,

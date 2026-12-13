@@ -3,7 +3,7 @@
 #   Tools/human_arm.sh [out folder] [hand|draft]   -> <out>/hand.png, <out>/arm.png   (hand: the hand alone, a minute)
 P="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$P/Logs/arm}"
-BLENDER="${BLENDER:-/d/Apps/Steam/steamapps/common/Blender/blender.exe}"
+. "$(dirname "${BASH_SOURCE[0]}")/paths.sh"  # UNITY, BLENDER
 mkdir -p "$OUT/rows" && rm -f "$OUT/rows"/*.png
 "$BLENDER" -b --factory-startup --python-exit-code 1 --python "$P/Tools/Blender/human_arm.py" -- "$OUT/rows" $2 2>&1 | grep -E "^ARM|TOPO|Error|Traceback|  File" | tail -8
 python - "$OUT" <<'PY'

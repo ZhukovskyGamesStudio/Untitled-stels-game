@@ -299,106 +299,6 @@ def model_bed_curtain():
     return export("bed_curtain")
 
 
-def model_nurse_station():
-    """Nurse station 3.0 x 1.1: the raised front counter with a transaction ledge at 1.1 m over a recessed plinth, a
-    glowing accent stripe and a sign plate on its face; behind it the work surface at 0.76 on end panels and a drawer
-    pedestal, two monitors and keyboards facing the staff (+y), a phone and a row of binders."""
-    p = Parts()
-    front = s.rbox((3.0, 0.3, 1.04), (0, -0.35, 0.56), r=0.02, seg=2, vertical_only=True)
-    s.groove(front, "X", -0.5, 0.008, 0.004)
-    s.groove(front, "X", 0.5, 0.008, 0.004)
-    p.add("Body", front)
-    p.add("Accent", s.rbox((2.96, 0.27, 0.07), (0, -0.33, 0.035), r=0.01, seg=1),
-          s.rbox((3.06, 0.4, 0.035), (0, -0.37, 1.09), r=0.012, seg=2),
-          s.rbox((3.0, 0.72, 0.035), (0, 0.14, 0.743), r=0.01, seg=2))
-    p.add("Eye", s.rbox((2.94, 0.012, 0.035), (0, -0.503, 0.8), r=0.004, seg=1))
-    p.add("Trim", s.rbox((0.62, 0.012, 0.15), (0, -0.505, 0.97), r=0.01, seg=2))
-    p.add("Accent", s.rbox((0.5, 0.006, 0.06), (0, -0.512, 0.97), r=0.003, seg=1))
-    # end panels and a drawer pedestal under the work surface
-    for sx in (-1, 1):
-        p.add("Body", s.rbox((0.04, 0.72, 0.73), (sx * 1.48, 0.14, 0.365), r=0.01, seg=2))
-    ped = s.rbox((0.42, 0.55, 0.735), (-0.95, 0.2, 0.3675), r=0.012, seg=2)
-    p.add("Body", ped)
-    for z in (0.2, 0.42, 0.58):
-        p.add("Trim", s.rbox((0.16, 0.02, 0.016), (-0.95, 0.483, z), r=0.006, seg=1))
-    # monitors facing the staff, keyboards and mice
-    for x in (-0.45, 0.55):
-        p.add("Accent", s.rbox((0.22, 0.17, 0.012), (x, 0.04, 0.765), r=0.005, seg=1),
-              s.rbox((0.045, 0.03, 0.3), (x, 0.025, 0.91), r=0.008, seg=1),
-              s.rbox((0.56, 0.035, 0.34), (x, 0.045, 1.12), r=0.01, seg=2),
-              s.rbox((0.3, 0.03, 0.2), (x, 0.02, 1.11), r=0.012, seg=2))
-        p.add("Eye", s.rbox((0.52, 0.006, 0.3), (x, 0.0625, 1.125), r=0.003, seg=1))
-    # the phone
-    p.add("Accent", s.rbox((0.19, 0.21, 0.05), (1.1, 0.2, 0.775), r=0.015, seg=2, taper=(1.0, 0.8)),
-          s.rbox((0.055, 0.22, 0.045), (1.03, 0.2, 0.815), r=0.018, seg=2))
-    p.add("Trim", s.rbox((0.08, 0.06, 0.006), (1.14, 0.17, 0.801), r=0.002, seg=1))
-    # binders against the back of the counter
-    for k in range(6):
-        role = "Body" if k % 2 else "Accent"
-        p.add(role, s.rbox((0.055, 0.27, 0.31), (-1.35 + k * 0.06, -0.06, 0.76 + 0.155), r=0.006, seg=1))
-    d = recentre(p)
-    p.finish()
-    for k, x in enumerate((-0.45, 0.55)):                                    # the sitter at +Y
-        keyboard.add(f"Keys{k}", (x + d.x, 0.3 + d.y, 0.7605 + d.z), yaw=math.pi, light=True)
-    return export("nurse_station")
-
-
-def model_gurney():
-    """Patient stretcher 2.0 x 0.7: four big casters under a base cover, two bellows columns lifting the frame, the
-    mattress with the backrest raised and a pillow, side rails half up, push handles at the head (+y) and an IV pole
-    with a bag at the head corner (-x)."""
-    p = Parts()
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            hcaster(p, sx * 0.24, sy * 0.8, 0.205, r=0.07, w=0.04)
-    p.add("Body", s.rbox((0.6, 1.8, 0.1), (0, 0, 0.25), r=0.03, seg=2))
-    for y in (-0.45, 0.45):
-        prof = [(0.07, 0.29)]
-        for k in range(8):
-            prof.append((0.075 if k % 2 == 0 else 0.062, 0.31 + k * 0.03))
-        prof.append((0.06, 0.58))
-        p.add("Accent", s.lathe([(0.0, 0.29)] + prof + [(0.0, 0.58)], seg=16, loc=(0, y, 0)))
-    frame = s.rbox((0.66, 1.98, 0.07), (0, 0, 0.6), r=0.02, seg=2)
-    p.add("Body", frame)
-    for sx in (-1, 1):
-        p.add("Trim", rod((sx * 0.335, -0.99, 0.6), (sx * 0.335, 0.99, 0.6), 0.016, seg=8))
-    # mattress: the flat leg part, the raised backrest on its hinge, a pillow
-    p.add("Accent", s.rbox((0.62, 1.3, 0.1), (0, -0.33, 0.68), r=0.04, seg=3))
-    th = math.radians(28)
-    d = Vector((0, math.cos(th), math.sin(th)))
-    n = Vector((0, -math.sin(th), math.cos(th)))
-    hinge = Vector((0, 0.3, 0.64))
-    back = s.rbox((0.62, 0.7, 0.1), tuple(hinge + d * 0.34 + n * 0.04), r=0.04, seg=3, rot=(th, 0, 0))
-    p.add("Accent", back)
-    p.add("Body", s.rbox((0.6, 0.66, 0.03), tuple(hinge + d * 0.33 - n * 0.02), r=0.01, seg=1, rot=(th, 0, 0)),
-          rod((0, 0.4, 0.62), tuple(hinge + d * 0.55 - n * 0.03), 0.018, seg=8))
-    p.add("Body", s.rbox((0.46, 0.26, 0.1), tuple(hinge + d * 0.54 + n * 0.12), r=0.045, seg=3, rot=(th, 0, 0)))
-    # side rails half up: two posts, a top bar and a mid bar each side
-    for sx in (-1, 1):
-        x = sx * 0.35
-        for y in (-0.25, 0.25):
-            p.add("Trim", rod((x, y, 0.6), (x, y, 0.95), 0.014, seg=8))
-        p.add("Trim", rod((x, -0.42, 0.95), (x, 0.42, 0.95), 0.016, seg=8), rod((x, -0.4, 0.8), (x, 0.4, 0.8), 0.011, seg=8))
-        for y in (-0.42, 0.42):
-            p.add("Trim", s.ball(0.02, (x, y, 0.95), seg=10))
-    # push handles at the head end
-    for sx in (-1, 1):
-        p.add("Trim", rod((sx * 0.18, 0.97, 0.6), (sx * 0.18, 1.04, 0.92), 0.015, seg=8))
-    p.add("Trim", rod((-0.18, 1.04, 0.92), (0.18, 1.04, 0.92), 0.016, seg=8))
-    p.add("Accent", s.rcyl(0.022, 0.24, (0, 1.04, 0.92), axis="X", seg=12, r=0.006, bevel_seg=1))
-    # IV pole with a hook cross and a bag
-    x, y = -0.3, 0.96
-    p.add("Accent", s.rcyl(0.025, 0.06, (x, y, 0.62), seg=12, r=0.005, bevel_seg=1))
-    p.add("Trim", rod((x, y, 0.6), (x, y, 1.95), 0.012, seg=8), rod((x - 0.14, y, 1.93), (x + 0.14, y, 1.93), 0.008, seg=6))
-    p.add("Trim", s.rbox((0.11, 0.035, 0.19), (x - 0.12, y, 1.78), r=0.017, seg=2), rod((x - 0.12, y, 1.88), (x - 0.12, y, 1.93), 0.004, seg=6),
-          s.rcyl(0.012, 0.05, (x - 0.12, y, 1.665), seg=10, r=0.003, bevel_seg=1))
-    p.add("Accent", s.tube([(x - 0.12, y, 1.645), (x - 0.15, y - 0.08, 1.2), (x - 0.02, y - 0.2, 0.9), (x + 0.05, y - 0.35, 0.83)],
-                           0.003, smooth=True))
-    recentre(p)
-    p.finish()
-    return export("gurney")
-
-
 def model_medication_cart():
     """Medication / crash cart 0.8 x 0.55 x 1.05: a cabinet of six drawers with long bar pulls and label clips, a
     worktop with a chrome gallery rail, corner bumpers, a push handle, a sharps box on its bracket at the side, a lock,
@@ -479,43 +379,6 @@ def model_linen_cart():
 
 # --------------------------------------------------------------------------- operating room
 
-def model_surgical_table():
-    """Operating table: a base plate with locking feet, a lofted pedestal column with a collar, a segmented padded top
-    2.0 x 0.55 at 0.85 (head, back, seat, legs) on a frame with chrome side rails, two arm boards out to the sides at the
-    shoulders, a control handset hooked on the +x rail with its cord to the column. Head at +y."""
-    p = Parts()
-    base = s.rbox((0.56, 0.95, 0.1), (0, -0.12, 0.05), r=0.03, seg=2, taper=(0.92, 0.95))
-    p.add("Body", base)
-    for y in (-0.52, 0.28):
-        p.add("Accent", s.rbox((0.5, 0.08, 0.03), (0, y, 0.015), r=0.01, seg=1))
-    col = s.loft([(0.09, 0.15, 0.2, 3), (0.5, 0.11, 0.15, 3), (0.66, 0.12, 0.16, 3)], seg=28)
-    p.add("Body", moved([col], dy=-0.05))
-    p.add("Accent", s.loft([(0.36, 0.125, 0.165, 3), (0.42, 0.125, 0.165, 3)], seg=28, loc=(0, -0.05, 0)))
-    p.add("Body", s.rbox((0.4, 0.7, 0.09), (0, -0.05, 0.69), r=0.02, seg=2))
-    p.add("Body", s.rbox((0.5, 1.68, 0.04), (0, -0.15, 0.75), r=0.012, seg=2))
-    sections = ((-0.99, -0.37), (-0.36, 0.08), (0.09, 0.69))
-    for y0, y1 in sections:
-        p.add("Accent", s.rbox((0.55, y1 - y0, 0.08), (0, (y0 + y1) / 2, 0.81), r=0.03, seg=3))
-    p.add("Body", s.rbox((0.3, 0.16, 0.04), (0, 0.72, 0.765), r=0.01, seg=1))
-    p.add("Accent", s.rbox((0.3, 0.28, 0.07), (0, 0.86, 0.815), r=0.03, seg=3))
-    for sx in (-1, 1):
-        p.add("Trim", s.rbox((0.012, 1.55, 0.03), (sx * 0.282, -0.15, 0.755), r=0.004, seg=1))
-        for y in (-0.85, -0.1, 0.55):
-            p.add("Trim", s.rbox((0.03, 0.03, 0.03), (sx * 0.265, y, 0.755), r=0.005, seg=1))
-    # arm boards at the shoulders
-    for sx in (-1, 1):
-        p.add("Trim", s.rbox((0.06, 0.08, 0.05), (sx * 0.31, 0.45, 0.76), r=0.008, seg=1),
-              s.rbox((0.55, 0.06, 0.02), (sx * 0.58, 0.45, 0.78), r=0.006, seg=1))
-        p.add("Accent", s.rbox((0.58, 0.16, 0.05), (sx * 0.6, 0.45, 0.815), r=0.022, seg=2))
-    # handset hooked on the +x rail
-    p.add("Trim", s.rbox((0.012, 0.03, 0.05), (0.296, -0.25, 0.74), r=0.003, seg=1))
-    p.add("Accent", s.rbox((0.03, 0.075, 0.17), (0.31, -0.25, 0.64), r=0.012, seg=2, taper=(0.9, 0.85)),
-          s.tube([(0.31, -0.25, 0.556), (0.33, -0.2, 0.4), (0.2, -0.1, 0.3), (0.12, -0.05, 0.32)], 0.005, smooth=True))
-    p.add("Eye", s.rbox((0.006, 0.05, 0.05), (0.326, -0.25, 0.68), r=0.002, seg=1))
-    recentre(p)
-    p.finish()
-    return export("surgical_table")
-
 
 def lamp_head(p, loc, tilt, az):
     """A round LED surgical light head 0.6 m: a white dome, a chrome bezel, the glowing face down, a ring of
@@ -533,31 +396,6 @@ def lamp_head(p, loc, tilt, az):
             s.place(b, rot=(0, 0, az))
             s.place(b, loc)
             p.add(role, b)
-
-
-def model_surgical_lights():
-    """Twin ceiling surgical lights: a canopy on the ceiling, the central axis with two hub joints, two articulated arms
-    (a horizontal arm to an elbow joint, a spring arm sloping down to a drop stem) and two round lamp heads 0.6 m facing
-    down at 2.0 and 2.1 m, each slightly tilted. Nothing below 1.86 m. Origin under the ceiling mount."""
-    p = Parts()
-    p.add("Body", s.lathe([(0.0, 2.93), (0.2, 2.93), (0.23, 2.97), (0.23, CEIL), (0.0, CEIL)], seg=32),
-          s.rcyl(0.06, 0.4, (0, 0, 2.75), seg=16, r=0.01, bevel_seg=1))
-    p.add("Accent", s.rcyl(0.085, 0.07, (0, 0, 2.86), seg=20, r=0.012, bevel_seg=2),
-          s.rcyl(0.085, 0.07, (0, 0, 2.72), seg=20, r=0.012, bevel_seg=2))
-    for hub_z, az, lamp_z, tilt in ((2.86, math.radians(205), 2.0, math.radians(12)), (2.72, math.radians(20), 2.1, math.radians(-15))):
-        da = Vector((math.cos(az - 0.6), math.sin(az - 0.6), 0))
-        elbow = da * 0.55 + Vector((0, 0, hub_z))
-        lamp = Vector((math.cos(az) * 0.78, math.sin(az) * 0.78, lamp_z))
-        drop = Vector((lamp.x, lamp.y, hub_z - 0.32))
-        p.add("Body", rod(tuple(da * 0.05 + Vector((0, 0, hub_z))), tuple(elbow), 0.04, seg=12),
-              rod(tuple(elbow - Vector((0, 0, 0.02))), tuple(drop), 0.035, seg=12))
-        p.add("Accent", s.rcyl(0.06, 0.08, tuple(elbow), seg=16, r=0.01, bevel_seg=1),
-              s.rcyl(0.05, 0.07, tuple(drop), seg=14, r=0.01, bevel_seg=1))
-        p.add("Body", rod(tuple(drop), (lamp.x, lamp.y, lamp_z + 0.2), 0.025, seg=10))
-        p.add("Accent", s.ball(0.04, (lamp.x, lamp.y, lamp_z + 0.2), seg=12))
-        lamp_head(p, tuple(lamp), tilt, az + math.pi / 2)
-    p.finish()
-    return export("surgical_lights")
 
 
 def model_anesthesia_machine():
@@ -711,114 +549,8 @@ def model_scrub_sink():
 
 # --------------------------------------------------------------------------- imaging
 
-def model_xray_machine():
-    """X-ray room: a radiography table 2.2 x 0.8 (carbon top on a frame with chrome rails) on a pedestal; beside it (+x)
-    a floor-to-ceiling column tube stand on floor and ceiling rails, its carriage carrying an arm over the table with
-    the tube head and the collimator (light window glowing); at the head end (+y) a wall bucky stand with its detector
-    panel facing the table."""
-    p = Parts()
-    p.add("Accent", s.rbox((0.62, 1.0, 0.04), (0, -0.1, 0.02), r=0.01, seg=1))
-    ped = s.loft([(0.03, 0.27, 0.48, 4), (0.5, 0.22, 0.42, 4), (0.62, 0.24, 0.44, 4)], seg=28, loc=(0, -0.1, 0))
-    p.add("Body", ped)
-    p.add("Body", s.rbox((0.74, 1.6, 0.1), (0, 0, 0.66), r=0.02, seg=2))
-    p.add("Accent", s.rbox((0.8, 2.2, 0.05), (0, 0, 0.735), r=0.02, seg=2))
-    for sx in (-1, 1):
-        for y in (-0.8, 0.0, 0.8):
-            p.add("Trim", s.rbox((0.05, 0.04, 0.04), (sx * 0.39, y, 0.68), r=0.006, seg=1))
-        p.add("Trim", rod((sx * 0.42, -0.9, 0.68), (sx * 0.42, 0.9, 0.68), 0.012, seg=8))
-    xc = 0.8
-    p.add("Accent", s.rbox((0.22, 2.4, 0.025), (xc, 0, 0.0125), r=0.006, seg=1),
-          s.rbox((0.22, 2.4, 0.04), (xc, 0, CEIL - 0.02), r=0.008, seg=1))
-    p.add("Body", s.rbox((0.34, 0.4, 0.12), (xc, 0.1, 0.07), r=0.02, seg=2),
-          s.rbox((0.18, 0.18, CEIL - 0.04), (xc, 0.1, (CEIL - 0.04) / 2 + 0.02), r=0.02, seg=2, vertical_only=True),
-          s.rbox((0.3, 0.32, 0.14), (xc, 0.1, CEIL - 0.1), r=0.02, seg=2))
-    p.add("Body", s.rbox((0.28, 0.27, 0.42), (xc, 0.1, 1.95), r=0.025, seg=2))
-    p.add("Accent", s.rbox((0.2, 0.01, 0.12), (xc, -0.04, 2.02), r=0.004, seg=1))
-    p.add("Eye", s.rbox((0.16, 0.006, 0.08), (xc, -0.046, 2.02), r=0.003, seg=1))
-    p.add("Body", s.rbox((0.72, 0.16, 0.14), (0.4, 0.1, 1.98), r=0.03, seg=2))
-    tube = s.loft([(-0.27, 0.12, 0.12), (-0.24, 0.14, 0.14), (0.24, 0.14, 0.14), (0.27, 0.12, 0.12)], seg=24, axis="Y",
-                  loc=(0.03, 0.1, 1.86))
-    p.add("Body", tube)
-    for y in (-0.15, 0.35):
-        p.add("Trim", s.rcyl(0.145, 0.03, (0.03, y, 1.86), axis="Y", seg=24, r=0.006, bevel_seg=1))
-    coll = s.rbox((0.28, 0.26, 0.2), (0.03, 0.1, 1.64), r=0.02, seg=2, taper=(0.8, 0.8))
-    p.add("Accent", coll)
-    p.add("Eye", s.rbox((0.17, 0.17, 0.01), (0.03, 0.1, 1.539), r=0.004, seg=1))
-    for sx in (-1, 1):
-        p.add("Trim", rod((0.03 + sx * 0.14, 0.0, 1.6), (0.03 + sx * 0.14, 0.2, 1.6), 0.012, seg=8))
-    # wall bucky stand at the head end
-    yw = 1.62
-    p.add("Accent", s.rbox((0.55, 0.42, 0.03), (0, yw, 0.015), r=0.008, seg=1))
-    p.add("Body", s.rbox((0.2, 0.15, 2.2), (0, yw + 0.08, 1.11), r=0.02, seg=2, vertical_only=True))
-    p.add("Body", s.rbox((0.62, 0.12, 0.62), (0, yw - 0.05, 1.35), r=0.03, seg=2))
-    p.add("Accent", s.rbox((0.5, 0.012, 0.5), (0, yw - 0.11, 1.35), r=0.006, seg=1))
-    p.add("Eye", s.rbox((0.3, 0.004, 0.006), (0, yw - 0.117, 1.35), r=0.001, seg=1),
-          s.rbox((0.006, 0.004, 0.3), (0, yw - 0.117, 1.35), r=0.001, seg=1))
-    for sx in (-1, 1):
-        p.add("Trim", rod((sx * 0.31, yw - 0.05, 1.15), (sx * 0.36, yw - 0.05, 1.15), 0.012, seg=8),
-              rod((sx * 0.36, yw - 0.05, 1.15), (sx * 0.36, yw - 0.05, 1.55), 0.012, seg=8),
-              rod((sx * 0.31, yw - 0.05, 1.55), (sx * 0.36, yw - 0.05, 1.55), 0.012, seg=8))
-    recentre(p)
-    p.finish()
-    return export("xray_machine")
-
-
-def model_ct_scanner():
-    """CT scanner: the gantry — a rounded white ring 1.9 m with a 0.75 m bore, 0.8 m deep, a seam round its front cover,
-    a glowing status ring round the bore and two control panels — on its plinth; in front of it (-y) the patient couch
-    2.4 m long on a lofted pedestal, its tabletop running into the bore."""
-    p = Parts()
-    yc, zc = 0.9, 1.0
-    gantry = annulus(0.95, 0.95, 4.0, 0.375, [(-0.4, 0.94), (-0.36, 1.0), (0.34, 1.0), (0.4, 0.94)], seg=48)
-    s.groove(gantry, "Y", -0.26, 0.012, 0.006)
-    s.bevel_edges(gantry, 0.015, 2, angle=40)
-    p.add("Body", s.place(gantry, (0, yc, zc)))
-    p.add("Accent", s.rbox((1.1, 0.7, 0.14), (0, yc, 0.07), r=0.02, seg=2))
-    liner = revolve(rounded_rect(0.37, 0.385, -0.395, 0.395, 0.005, n=1), seg=48)
-    s.place(liner, rot=(math.pi / 2, 0, 0))
-    p.add("Trim", s.place(liner, (0, yc, zc)))
-    p.add("Eye", flat_ring(0.47, 0.44, 0.012, (0, yc - 0.402, zc), seg=48))
-    for sx in (-1, 1):
-        p.add("Accent", s.rbox((0.2, 0.02, 0.13), (sx * 0.62, yc - 0.405, 1.32), r=0.008, seg=1))
-        p.add("Eye", s.rbox((0.12, 0.006, 0.05), (sx * 0.62, yc - 0.416, 1.34), r=0.002, seg=1))
-    # couch
-    p.add("Accent", s.rbox((0.62, 1.3, 0.05), (0, -0.55, 0.025), r=0.01, seg=1))
-    ped = s.loft([(0.04, 0.3, 0.62, 4), (0.4, 0.22, 0.52, 4), (0.76, 0.24, 0.56, 4)], seg=28, loc=(0, -0.55, 0))
-    p.add("Body", ped)
-    p.add("Body", s.rbox((0.48, 2.4, 0.06), (0, -0.3, 0.78), r=0.02, seg=2))
-    p.add("Accent", s.rbox((0.42, 2.3, 0.045), (0, -0.33, 0.825), r=0.02, seg=2))
-    p.add("Trim", s.rbox((0.012, 1.5, 0.02), (0.245, -0.55, 0.77), r=0.004, seg=1),
-          s.rbox((0.012, 1.5, 0.02), (-0.245, -0.55, 0.77), r=0.004, seg=1))
-    recentre(p)
-    p.finish()
-    return export("ct_scanner")
-
 
 # --------------------------------------------------------------------------- waiting and corridors
-
-def model_waiting_seats():
-    """Beam seating 2.4 m: four moulded seats on brackets on one steel beam, two T-legs with glides, armrests on posts
-    between the seats and at the ends."""
-    p = Parts()
-    p.add("Trim", s.rbox((2.44, 0.08, 0.06), (0, 0.04, 0.32), r=0.012, seg=2))
-    for x in (-0.85, 0.85):
-        p.add("Trim", s.rbox((0.06, 0.06, 0.32), (x, 0.04, 0.17), r=0.01, seg=2),
-              s.rbox((0.06, 0.6, 0.03), (x, 0.04, 0.03), r=0.01, seg=2))
-        for y in (-0.24, 0.32):
-            p.add("Accent", s.rbox((0.07, 0.05, 0.02), (x, y, 0.01), r=0.006, seg=1))
-    center = [(-0.24, 0.40), (-0.23, 0.435), (-0.16, 0.455), (0.0, 0.45), (0.15, 0.44), (0.21, 0.47), (0.24, 0.6),
-              (0.26, 0.78), (0.27, 0.84)]
-    prof = shell_profile(center, 0.03)
-    for x in (-0.9, -0.3, 0.3, 0.9):
-        p.add("Body", prism(prof, "X", x - 0.25, x + 0.25, bevel=0.012, seg=2))
-        p.add("Trim", s.rbox((0.08, 0.34, 0.1), (x, 0.0, 0.39), r=0.01, seg=1))
-        p.add("Trim", rod((x, 0.08, 0.34), (x, 0.24, 0.58), 0.014, seg=8))
-    for x in (-1.2, -0.6, 0.0, 0.6, 1.2):
-        p.add("Trim", rod((x, 0.06, 0.33), (x, 0.06, 0.63), 0.012, seg=8))
-        p.add("Accent", s.rbox((0.05, 0.4, 0.04), (x, -0.03, 0.64), r=0.015, seg=2))
-    recentre(p)
-    p.finish()
-    return export("waiting_seats")
 
 
 def model_vitals_monitor():
@@ -882,112 +614,6 @@ def model_hand_sanitizer():
     recentre(p)
     p.finish()
     return export("hand_sanitizer")
-
-
-def _turned(bms, loc, angle):
-    """Shapes built round the origin, turned about z and moved to loc."""
-    for b in bms:
-        s.place(b, loc, (0, 0, angle))
-    return bms
-
-
-def model_clinic_bench():
-    """Clinical lab bench 1.8 x 0.75, the worktop at 0.9: a stack of four drawers on the left, a double-door cupboard
-    on the right and a knee space between them under a thick dark resin top with a raised lip; along the back a
-    service strip with sockets and, on two stout posts, two full-width reagent shelves (jars, a wash bottle, a
-    canister, boxes of gloves and tips). On the top a binocular microscope turned to show its profile (left) and a
-    low benchtop centrifuge (right), a rack of sample tubes between them. The front of the top stays clear in the
-    middle (loot lies there). The back is flush (Blender +y)."""
-    p = Parts()
-    top = 0.9
-    # the worktop: thick, a lip at the back and the sides
-    p.add("Accent", s.rbox((1.8, 0.75, 0.04), (0, 0, top - 0.02), r=0.008, seg=2))
-    p.add("Accent", s.rbox((1.8, 0.03, 0.07), (0, 0.36, top + 0.03), r=0.006, seg=1))
-    for sx in (-1, 1):
-        p.add("Accent", s.rbox((0.025, 0.4, 0.035), (sx * 0.8875, 0.175, top + 0.012), r=0.005, seg=1))
-    # the units: drawers on the left, doors on the right; a recessed toe-kick under each
-    for sx in (-1, 1):
-        p.add("Body", s.rbox((0.56, 0.66, 0.76), (sx * 0.61, 0.025, 0.11 + 0.38), r=0.012, seg=2))
-        p.add("Accent", s.rbox((0.52, 0.54, 0.12), (sx * 0.61, 0.07, 0.06), r=0.006, seg=1))
-    for k in range(4):                                             # four drawer fronts, a bar handle on each
-        z = 0.2 + k * 0.176
-        p.add("Body", s.rbox((0.52, 0.02, 0.16), (-0.61, -0.312, z + 0.07), r=0.006, seg=1))
-        p.add("Trim", s.rbox((0.26, 0.022, 0.016), (-0.61, -0.33, z + 0.115), r=0.005, seg=1))
-    for sd in (-1, 1):                                             # two doors, their handles at the meeting edges
-        p.add("Body", s.rbox((0.255, 0.02, 0.69), (0.61 + sd * 0.1325, -0.312, 0.505), r=0.006, seg=1))
-        p.add("Trim", s.rbox((0.016, 0.022, 0.22), (0.61 + sd * 0.03, -0.33, 0.66), r=0.005, seg=1))
-    p.add("Body", s.rbox((0.72, 0.02, 0.3), (0, 0.33, 0.72), r=0.006, seg=1))   # a rail between the units, high at the back
-    # the service strip and the shelves on their posts
-    p.add("Body", s.rbox((1.72, 0.05, 0.13), (0, 0.345, top + 0.13), r=0.008, seg=1))
-    for x in (-0.55, -0.25, 0.25, 0.55):
-        p.add("Accent", s.rbox((0.07, 0.012, 0.07), (x, 0.318, top + 0.13), r=0.004, seg=1))
-    for sx in (-1, 1):
-        p.add("Body", s.rbox((0.05, 0.06, 0.74), (sx * 0.86, 0.34, top + 0.37), r=0.008, seg=1))
-    shelves = (1.3, 1.52)
-    for z in shelves:
-        p.add("Body", s.rbox((1.76, 0.22, 0.028), (0, 0.262, z), r=0.007, seg=1))
-        p.add("Trim", s.rbox((1.7, 0.008, 0.03), (0, 0.156, z + 0.026), r=0.003, seg=1))
-
-    def jar(x, z, rad, h, role="Trim"):
-        p.add(role, s.lathe([(0, 0), (rad, 0), (rad, h * 0.74), (rad * 0.6, h * 0.86), (rad * 0.6, h * 0.94), (0, h * 0.94)], seg=16, loc=(x, 0.27, z)))
-        p.add("Accent", s.rcyl(rad * 0.68, h * 0.1, (x, 0.27, z + h * 0.95), seg=14, r=0.003, bevel_seg=1))
-
-    def box(x, z, w, h, d=0.14):
-        p.add("Body", s.rbox((w, d, h), (x, 0.27, z + h / 2), r=0.006, seg=1))
-        p.add("Accent", s.rbox((w * 0.5, 0.006, h * 0.4), (x, 0.27 - d / 2 - 0.001, z + h / 2), r=0.002, seg=1))
-
-    z0, z1 = shelves[0] + 0.012, shelves[1] + 0.012
-    jar(-0.7, z0, 0.065, 0.17, "Accent"); jar(-0.52, z0, 0.045, 0.15); box(-0.28, z0, 0.24, 0.09); jar(-0.04, z0, 0.04, 0.13)
-    jar(0.1, z0, 0.04, 0.16); box(0.36, z0, 0.2, 0.13); jar(0.62, z0, 0.065, 0.17, "Accent"); jar(0.77, z0, 0.035, 0.12)
-    box(-0.62, z1, 0.26, 0.1); jar(-0.36, z1, 0.05, 0.18); jar(-0.2, z1, 0.05, 0.14, "Accent"); box(0.12, z1, 0.3, 0.08, 0.16)
-    jar(0.72, z1, 0.06, 0.17)
-    # a wash bottle: its bent spout
-    wx = 0.5
-    p.add("Body", s.lathe([(0, 0), (0.04, 0), (0.04, 0.11), (0.018, 0.14), (0.018, 0.155), (0, 0.155)], seg=14, loc=(wx, 0.27, z1)))
-    p.add("Trim", s.tube([(wx, 0.27, z1 + 0.15), (wx, 0.27, z1 + 0.185), (wx - 0.02, 0.27, z1 + 0.195), (wx - 0.07, 0.27, z1 + 0.17)], 0.005, smooth=True, segments_per=6))
-    # the rack of sample tubes
-    p.add("Body", s.rbox((0.3, 0.1, 0.07), (0.02, 0.22, top + 0.033), r=0.008, seg=1))
-    for i in range(7):
-        x = -0.1 + i * 0.04
-        p.add("Trim", s.rcyl(0.011, 0.1, (x, 0.22, top + 0.085), seg=8, r=0.003, bevel_seg=1))
-        p.add("Accent", s.rcyl(0.013, 0.016, (x, 0.22, top + 0.141), seg=8, r=0.003, bevel_seg=1))
-    # the microscope (its front along -y here, then turned): a heavy foot, a C-arm, the stage with the light under it,
-    # the nosepiece with three objectives, a binocular head leaning to the user, a focus knob each side
-    m = []
-    roles = []
-
-    def mic(role, *bms):
-        for b in bms:
-            m.append(b); roles.append(role)
-
-    mic("Accent", s.rbox((0.2, 0.27, 0.045), (0, 0, 0.022), r=0.014, seg=2))
-    mic("Body", s.loft([(0.0, 0.055, 0.06, 3, 0, 0.085), (0.1, 0.05, 0.05, 3, 0, 0.1), (0.2, 0.05, 0.05, 3, 0, 0.095),
-                        (0.27, 0.055, 0.07, 3, 0, 0.05), (0.3, 0.055, 0.075, 3, 0, 0.02)], seg=16, round_caps=0.012, loc=(0, 0, 0.04)))
-    mic("Accent", s.rbox((0.17, 0.17, 0.016), (0, -0.02, 0.165), r=0.004, seg=1))
-    mic("Trim", s.rcyl(0.035, 0.03, (0, -0.02, 0.06), seg=14, r=0.004, bevel_seg=1))
-    mic("Trim", s.rcyl(0.038, 0.03, (0, -0.02, 0.29), seg=14, r=0.004, bevel_seg=1))
-    for a in (-1, 0, 1):
-        mic("Trim", s.rcyl(0.012, 0.06 - abs(a) * 0.012, (a * 0.024, -0.02 - (1 - abs(a)) * 0.014, 0.245 + abs(a) * 0.006), seg=10, r=0.002, bevel_seg=1))
-    mic("Body", s.rbox((0.13, 0.12, 0.075), (0, -0.005, 0.345), r=0.02, seg=2, rot=(math.radians(-20), 0, 0)))
-    lean = math.radians(-40)
-    for sx in (-1, 1):
-        mic("Body", s.rcyl(0.02, 0.1, (sx * 0.034, -0.085, 0.395), seg=12, r=0.003, bevel_seg=1, rot=(lean, 0, 0)))
-        mic("Accent", s.rcyl(0.025, 0.03, (sx * 0.034, -0.122, 0.44), seg=12, r=0.005, bevel_seg=1, rot=(lean, 0, 0)))
-        mic("Accent", s.rcyl(0.03, 0.035, (sx * 0.07, 0.085, 0.12), axis="X", seg=14, r=0.005, bevel_seg=1))
-    _turned(m, (-0.63, 0.14, top), math.radians(-50))
-    for role, b in zip(roles, m):
-        p.add(role, b)
-    # the centrifuge: low and wide, a flat lid with a round port, the hinge at the back, a sloped fascia with its display
-    cx, cy = 0.66, 0.17
-    p.add("Body", s.rbox((0.42, 0.36, 0.2), (cx, cy, top + 0.1), r=0.03, seg=2))
-    p.add("Accent", s.rbox((0.4, 0.3, 0.04), (cx, cy + 0.025, top + 0.21), r=0.014, seg=2))
-    p.add("Trim", s.rcyl(0.07, 0.014, (cx, cy + 0.03, top + 0.233), seg=20, r=0.003, bevel_seg=1))
-    p.add("Body", s.rbox((0.3, 0.05, 0.05), (cx, cy + 0.165, top + 0.2), r=0.015, seg=2))
-    p.add("Accent", s.rbox((0.4, 0.05, 0.09), (cx, cy - 0.165, top + 0.135), r=0.008, seg=1, rot=(math.radians(25), 0, 0)))
-    p.add("Eye", s.rbox((0.15, 0.012, 0.05), (cx - 0.09, cy - 0.185, top + 0.142), r=0.004, seg=1, rot=(math.radians(25), 0, 0)))
-    p.add("Trim", s.rcyl(0.02, 0.02, (cx + 0.1, cy - 0.19, top + 0.14), axis="Y", seg=12, r=0.004, bevel_seg=1, rot=(math.radians(25), 0, 0)))
-    p.finish()
-    return export("clinic_bench")
 
 
 def model_med_fridge():
@@ -1154,21 +780,13 @@ def model_med_workstation():
 MODELS = {
     "bed_headwall": model_bed_headwall,
     "bed_curtain": model_bed_curtain,
-    # "nurse_station": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
-    # "gurney": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
     "medication_cart": model_medication_cart,
     "linen_cart": model_linen_cart,
-    # "surgical_table": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
-    # "surgical_lights": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
     "anesthesia_machine": model_anesthesia_machine,
     "instrument_table": model_instrument_table,
     "scrub_sink": model_scrub_sink,
-    # "xray_machine": now Tools/Blender/hospital_theatre.py (a designed model, skill designed-model)
-    # "ct_scanner": now Tools/Blender/game_room.py (a designed model, skill designed-model)
-    # "waiting_seats": now Tools/Blender/hospital_ward.py (a designed model, skill designed-model)
     "vitals_monitor": model_vitals_monitor,
     "hand_sanitizer": model_hand_sanitizer,
-    # "clinic_bench": now Tools/Blender/misc_designed.py (a designed model, skill designed-model)
     "med_fridge": model_med_fridge,
     "med_workstation": model_med_workstation,
 }

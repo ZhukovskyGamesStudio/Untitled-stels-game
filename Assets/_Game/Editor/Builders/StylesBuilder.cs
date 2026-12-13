@@ -55,7 +55,7 @@ namespace Stealth.EditorTools
             Part("kit materials and finishes");
             HumansBuilder.BuildHumanRig(); // the scientist: no style shows him now (the derelict station shows the departments too), the prefab stays for a style that wants him
             Part("human rig");
-            // REBUILD_STYLES=1: every style from its definition below; REBUILD_STYLES=S16_Derelict,S03_Payday: only these
+            // REBUILD_STYLES=1: every style from its definition below; REBUILD_STYLES=S16_Derelict: only the ones named
             var rebuildList = (Environment.GetEnvironmentVariable("REBUILD_STYLES") ?? "").Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
             bool rebuildAll = rebuildList.Contains("1");
             var styles = new List<VisualStyle>();
