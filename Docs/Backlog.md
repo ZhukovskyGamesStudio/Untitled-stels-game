@@ -145,8 +145,7 @@ What an agent reads is what it copies: one way to do each thing, docs that descr
 
 | Item | Difficulty |
 | --- | --- |
-| Skills: present state only (drop "used to / no longer / removed"), one language, trim `stealth-humans`, `-level`, `-styles`, `-robots` (50–86 K chars each) | L |
-| Stale names in skills and Docs: `python Tools/doc_drift.py` (101 at the audit, a few are Unity API) — fix, then make it a test | M |
+| Skills: one language (now Russian and English within a file); trim `stealth-humans` (75 K chars), `-level`, `-styles`, `-robots` (50–70 K) further — history and stale names are already out | L |
 | Docs: `LevelRefinementPlan` — drop each section once it is built (code and tests still cite it) | S |
 | Objects from prefabs only: shrink `ConventionTests.OldObjectBuilders` (robot pivots in `RobotAnimator`, `ProceduralLegs`) | S |
 | Ten `static Instance` (GameHUD, InventoryUI, CheatPanel, StashBoard, AudioDirector…) beside the `Run` facade and events: one way to reach a system | M |

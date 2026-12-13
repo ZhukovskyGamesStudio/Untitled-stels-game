@@ -23,7 +23,7 @@ description: "Звук USG: откуда звуки (CC0-записи, recorded.
 Шагов нет у сидящего в машине и на лестнице. Короткие звуки предзагружаются со сценой (`AudioBuilder`: иначе плеер не создавал FMOD-звук). Громкость из настроек применяется сразу (вес кроссфейда отдельно от громкости), фон исследования тихий (`AudioMix.ExploreMusic`),
 двери — `AudioMix.Doors`.
 
-**Звук лагеря** (A116): `camp_level` (`generate_sounds.py camp_level`, `SoundBank.CampLevel`) — тёплое арпеджио G-мажора над низким пэдом, когда команда входит в лагерь с новым на доске или уровень постройки растёт, пока она там (`AudioRules.CampChime` по `MetaRules.NewCount`, `AudioDirector.UpdateCamp`; работает и в лагере без дома, вне `inGame`).
+**Звук лагеря**: `camp_level` (`generate_sounds.py camp_level`, `SoundBank.CampLevel`) — тёплое арпеджио G-мажора над низким пэдом, когда команда входит в лагерь с новым на доске или уровень постройки растёт, пока она там (`AudioRules.CampChime` по `MetaRules.NewCount`, `AudioDirector.UpdateCamp`; работает и в лагере без дома, вне `inGame`).
 
 ## Звуки работы руками
 
@@ -34,7 +34,7 @@ description: "Звук USG: откуда звуки (CC0-записи, recorded.
 ## Шаги и лестница
 
 **Шаги по поверхностям** — `StepSurfaces` (бетон, плитка, дерево, мягкое — линолеум и резина, ковёр, металл, мокрое — канализация): луч вниз, на полу дома — отделка комнаты (`StyleDecor.FloorMaterial`), на лестнице — её конструкция, в коробах — металл; по четыре клипа на поверхность, все одинаковой громкости; роботам поверхность безразлична (`FootstepNoise`).
-**Лестница звучит по телу**: ботинок по перекладине — в момент, когда ступня лазающего на неё встала, мягкий хлопок ладони — когда рука сомкнулась на своей (`ClimbRules.Contacts` по высоте тела на лестнице: конечность звучит в момент, когда правило «рука за рукой» ставит её на перекладину — вверх и вниз); два набора клипов `SoundBank.LadderFoot/LadderHand` (`ladder_foot_0..3`, `ladder_hand_0..3` из `recorded.py`), громкости — `AudioMix.LadderFeet/LadderHands/LadderDown`; на месте — тишина; роботы по-прежнему слышат шум на каждой перекладине (`AudioRules.Rungs`, `NoiseSettings.LadderRadius`, владелец шлёт шум из `UpdateBodyPose`).
+**Лестница звучит по телу**: ботинок по перекладине — в момент, когда ступня лазающего на неё встала, мягкий хлопок ладони — когда рука сомкнулась на своей (`ClimbRules.Contacts` по высоте тела на лестнице: конечность звучит в момент, когда правило «рука за рукой» ставит её на перекладину — вверх и вниз); два набора клипов `SoundBank.LadderFoot/LadderHand` (`ladder_foot_0..3`, `ladder_hand_0..3` из `recorded.py`), громкости — `AudioMix.LadderFeet/LadderHands/LadderDown`; на месте — тишина; роботы слышат шум на каждой перекладине (`AudioRules.Rungs`, `NoiseSettings.LadderRadius`, владелец шлёт шум из `UpdateBodyPose`).
 
 ## Звуки людей
 
@@ -54,10 +54,10 @@ description: "Звук USG: откуда звуки (CC0-записи, recorded.
   настройки — `Data/Config/Audio` → `Voice`, выбор игрока — `VoicePrefs` (вторая колонка страницы настроек), кнопка — `GameAction.PushToTalk` (CapsLock).
 - Голос за стенами (`VoiceAcoustics.Blocked`): считается в стенах — за одной стеной срез `VoiceSettings.WallCutoff` (3 кГц, слова
   разборчивы) и громкость `WallVolume` (0,6), каждая следующая стена — срез вдвое и громкость ещё раз, до бормотания (`BlockedCutoff`/`BlockedVolume`);
-  закрытая дверь — около полстены; мебель голос не глушит (`Perception.SoundTransmission(..., furniture: false)`). Раньше одна стена давала ~950 Гц,
-  и напарник в соседней комнате терялся (игра P46, 2026-12-05). Путь звука через проёмы — не сделан (прямая линия).
+  закрытая дверь — около полстены; мебель голос не глушит (`Perception.SoundTransmission(..., furniture: false)`). Одна стена давала бы ~950 Гц,
+  и напарник в соседней комнате терялся бы. Путь звука через проёмы — не сделан (прямая линия).
 - Ретранслятор (`LureRelay`) играет настоящие слова игроков: пока в доме есть ретранслятор (`VoiceHub.RememberServer`), сервер
   держит в памяти последние секунды речи каждого (`VoiceMemory`, кадры как пришли; очищается в начале дома), на зов берёт 0.8–2.5 с
   речи игрока дальше `GameManager.LureNear` (ping — от его имени), шлёт всем одним надёжным сообщением `stealth.voice.lure`
   (`VoicePacket.WriteLure`), каждый пир играет его в `VoicePlayback` ретранслятора (без владельца, + high-pass и distortion — «динамик»).
-  Никто не говорил — старый синтетический `LureCall`. Числа — `RelayProfile` (SnippetMin/Max, RememberSeconds, ForgetAfter).
+  Если никто не говорил — синтетический `LureCall`. Числа — `RelayProfile` (SnippetMin/Max, RememberSeconds, ForgetAfter).

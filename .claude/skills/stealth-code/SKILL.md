@@ -32,7 +32,7 @@ description: How to write and change code in the USG (untitled stels game) Unity
 Тест мозга работает с `FakeBody` и `FakeIntruder` из `Tests/Game/Fakes.cs`.
 
 
-**No partial classes** (`NoPartialClassTests`, no exceptions since 2026-12-09). A class is small and does one job;
+**No partial classes** (`NoPartialClassTests`, no exceptions). A class is small and does one job;
 a bigger job is several classes. A part with its own inputs and state is its own class: a static planner in Core, a plain
 class owned by the component. Parts that share one working context get that context as a class of its own
 (`PlanContext` for the plan's planners, `BuildSite` for the scene's builders) and take it as a parameter or in the
@@ -63,10 +63,10 @@ How the big components are cut (one pattern for all of them):
   Новый префаб: метод `Build…()` в сборщике своего предмета + вызов `Prefab(path, Build…)` + ссылка в поле, откуда его инстанцируют.
 - Один `MonoBehaviour` = один файл с тем же именем. Иначе в префабе будет «Missing Script» (`PrefabIntegrityTests` это ловит).
 
-## Контент — не в сцене (P27)
+## Контент — не в сцене
 
 - Сцена — только загрузчик (`Boot`): новое «всегда нужное» (экран, сетевой префаб) — полем `GameRoot` (`Data/Content/Game.asset`), не объектом сцены и не полем компонента сцены: прямая ссылка из сцены построит ассет и в плеер, и в контент — две копии, и стиль, который ищет материалы по объекту, их не узнает.
-- Нужное не каждому дому — ссылкой `Loadable<T>` в каталоге (`LevelArt.RoomProps`, `ShapeMapsContent`), в список дома — `HouseManifest`; загрузка до постройки, отпускание после (`LevelArt.LoadSteps/ReleaseUnwanted`; стили — виды домов, семейства моделей, сканы: `VisualStyles.LoadSteps/ReleaseUnwanted`). Вне режима игры `Loadable` грузится из проекта по требованию — тесты и инструменты работают как раньше.
+- Нужное не каждому дому — ссылкой `Loadable<T>` в каталоге (`LevelArt.RoomProps`, `ShapeMapsContent`), в список дома — `HouseManifest`; загрузка до постройки, отпускание после (`LevelArt.LoadSteps/ReleaseUnwanted`; стили — виды домов, семейства моделей, сканы: `VisualStyles.LoadSteps/ReleaseUnwanted`). Вне режима игры `Loadable` грузится из проекта по требованию — тесты и инструменты работают так же.
 - Настройки — `GameConfig.Load()` / `Tuning`, не `Resources`.
 
 ## Сеть — отдельная сборка
@@ -97,7 +97,7 @@ How the big components are cut (one pattern for all of them):
 
 
 
-## Fields: public only for another layer (A27, 2026-12-10)
+## Fields: public only for another layer
 
 - A field is `public` only when another layer (Core, Game, UI, Net) names it; otherwise `internal` — `[SerializeField] internal`
   where Unity saves it (a component's prefab reference, a config's or a `[Serializable]` group's number). `EncapsulationTests`
@@ -111,7 +111,7 @@ How the big components are cut (one pattern for all of them):
 - Reflection over "public fields" misses all of this: take `IsAssembly` fields and `k__BackingField`s too (`LayoutFingerprint`,
   `TuningTests.PrefabsHoldNoTuningNumbers` count `[SerializeField]` fields).
 
-## Dependencies you can read from the code (A28–A36, 2026-12-10)
+## Dependencies you can read from the code
 
 `Tests/Project/DependencyTests.cs` keeps these; each test's message says how to fix a violation.
 
@@ -164,7 +164,7 @@ How the big components are cut (one pattern for all of them):
   be extracted: return an enum of what to do (`RoleRules.Act` → `RoleAct`), keep the side effects in the component, test the rule in
   `Tests/Core`. Dispatchers (`UseKind` → handler) and engine glue stay in the component.
 
-## How long state lives: five layers (A34, 2026-12-10)
+## How long state lives: five layers
 
 | Layer | Lives | Begins (only here — `ScopesBeginOnlyAtTheirBoundaries`) | Declare it as |
 | --- | --- | --- | --- |
@@ -190,7 +190,7 @@ How the big components are cut (one pattern for all of them):
   кириллицу в коде (кроме `[Tooltip]`, комментариев, `DevAutomation*` и строк с `// loc-ok`) и ключи без перевода.
 - Текст на экране — зло: ничего очевидного, никаких объяснений. Действие у цели — иконка прицела (`ReticleRules`), клавиша — строка в стопке справа снизу (`HintRules`: `[клавиша] слово`).
 - `<summary>` у каждого публичного типа: что это и зачем (не пересказ кода).
-- Числа баланса — в конфиги (`Data/Config/*`; у робота, устройства и лазера — свой `<Префаб>Config.asset` рядом с префабом): поле в нужной группе настроек
+- Числа баланса — в конфиги (`Data/Config/*`; у робота, устройства и лазера — свой конфиг-ассет `<Префаб>Config` рядом с префабом): поле в нужной группе настроек
   (`[Serializable]` класс рядом с правилом, например `RunSettings` в `RunState.cs`) с `[Tooltip]` и значением по умолчанию.
   Правило получает группу параметром (`new RunState(settings)`, `LevelGenerator.Generate(seed, level, building, security)`),
   компонент — через `Tuning.Player/Run/Level/Items`, робот/устройство — через своё поле `Profile`.
@@ -203,7 +203,7 @@ How the big components are cut (one pattern for all of them):
 1. Значение в `RobotKind` (в конец перечисления) → `RobotInfo.Name/Senses` → строка в ростере `RobotRoster.DefaultRobots/DefaultDevices`
    (и в `Data/Config/Level.asset` → Security → Roster, если ассет уже создан), `CanUseStairs`, `IsDevice`.
 2. Подвижный на навмеше: только префаб — `MobileRobot(...)` в `Editor/Builders/ActorsBuilder.cs`; начальные `RobotSenses`/`RobotTraits`/`AnimationSettings`
-   из лямбды попадут в новый `Robot<Kind>Config.asset` рядом с префабом (дальше настраивается он, сборщик его не трогает). Новый канал чувств — в `RobotController.Sense()` + формула в `SensorMath` + тест.
+   из лямбды попадут в новый `Robot<Kind>Config` (ассет) рядом с префабом (дальше настраивается он, сборщик его не трогает). Новый канал чувств — в `RobotController.Sense()` + формула в `SensorMath` + тест.
    Своё движение: класс `: SecurityDevice`, датчики в `TickServer()` через `Notice/Forget/Trip`, визуал в `TickLocal()`; префаб — `Device<T>(...)`.
    Его числа — класс `…Profile : DeviceProfile` (свой файл в `Scripts/Config`), поле `public …Profile Profile` + `Device => Profile`,
    в сборщике `x.Profile = Profile<…Profile>("ИмяПрефаба")`.
