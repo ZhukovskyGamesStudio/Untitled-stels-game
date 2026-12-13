@@ -206,9 +206,10 @@ namespace Stealth.Player
             var inv = m_Player.Inventory;
             int hand = inv != null ? inv.Backpack.HandIndex() : -1;
             int shape = -1, color = 0;
-            if (hand >= 0 && !m_Player.Downed && !m_Player.InHatch && m_Player.UsingTerminal == null && m_Player.SeatIndex < 0 && m_Player.Pose != BodyPose.Ladder && !m_Player.Netted)
+            if (hand >= 0 && !m_Player.Downed && !m_Player.InHatch && m_Player.UsingTerminal == null && !m_Player.Driving && m_Player.Pose != BodyPose.Ladder && !m_Player.Netted)
             {
-                // (not on a ladder: both hands are on its rungs; not in a net: they are in it)
+                // (not at the wheel: both hands are on it — a passenger holds his thing; not on a ladder: both hands are on
+                // its rungs; not in a net: they are in it)
                 var e = inv.Items[hand];
                 // (the flashlight too, by its grip like any thing; without a grip of it: its own view model, below)
                 bool ownWay = e.Shape == Items.ItemCatalog.ShelterMap || (e.Shape == Items.ItemCatalog.Flashlight && !TorchByGrip);

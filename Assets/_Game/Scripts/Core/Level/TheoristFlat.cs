@@ -19,6 +19,7 @@ namespace Stealth.Level
     /// over with papers in clusters (clippings, scribbles, photographs circled in red, a plan with a cross, a map with pins,
     /// lists struck through, an eye in a triangle, pages blacked out), red threads strung between their pins, and piles of
     /// folders stamped secret on its tables and floors. No ordinary pictures hang there (<c>WallThingDecor</c> leaves it).
+    /// His sealed room under the hatch (<see cref="ConspiracyRoom"/>, any house kind) is pinned over the same way.
     /// </summary>
     public static class TheoristFlat
     {
@@ -38,22 +39,26 @@ namespace Stealth.Level
         public static bool Dressed(LevelLayout l, PlanRoom r) =>
             l != null && l.MapFlat >= 0 && r != null && r.Flat == l.MapFlat && r.Type is not (RoomType.Bathroom or RoomType.Restroom);
 
+        /// <summary>Are this room's walls pinned over with his papers: his flat's (<see cref="Dressed"/>) or his sealed room's.</summary>
+        public static bool Pinned(LevelLayout l, PlanRoom r) =>
+            Dressed(l, r) || (l != null && r != null && l.SealedRoom >= 0 && l.Plan.Rooms[l.SealedRoom].Id == r.Id);
+
         /// <summary>
-        /// His walls: clusters of papers every metre or so along every full-height face of his rooms, clear of windows, of the
+        /// His walls (and his sealed room's): clusters of papers every metre or so along every full-height face of his rooms, clear of windows, of the
         /// ends of the face, of what is mounted or stands tall there; threads between pins of a cluster and on to the next.
         /// </summary>
         public static void Papers(LevelShell shell, LevelLayout l, List<TheoristPaper> papers, List<(Vector3 a, Vector3 b)> threads)
         {
             papers.Clear();
             threads.Clear();
-            if (l == null || l.MapFlat < 0 || shell == null) return;
+            if (l == null || (l.MapFlat < 0 && l.SealedRoom < 0) || shell == null) return;
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.TheoristFlat, 0));
             var mounted = WallThingDecor.Mounted(shell, l);
             foreach (var f in shell.Walls)
             {
                 if (f.Y0 > 0.001f || f.Y1 < LevelMetrics.WallHeight - 0.05f || f.Length < 0.7f) continue;
                 var room = DecorLooks.RoomOf(f, l);
-                if (!Dressed(l, room)) continue;
+                if (!Pinned(l, room)) continue;
                 var holes = DecorGeometry.WindowHoles(f, shell);
                 var yaw = Quaternion.LookRotation(f.Normal).eulerAngles.y;
                 Vector3? lastPin = null;

@@ -115,8 +115,8 @@ namespace Stealth.Level
                     var centre = new Vector2((x + n / 2f) * HousePlan.Res, (z + n / 2f) * HousePlan.Res);
                     if ((centre - new Vector2(room.Center.x, room.Center.z)).magnitude < 1.2f) continue; // the room's ceiling lamp
                     if (Blocked(l, f, centre) || Blocked(l, f + 1, centre)) continue;
-                    // the side the climber steps off to upstairs, the same room: the step beyond the hole, the lock post beside
-                    // it and a player standing in front of its keypads (a post against the facade had its pads to the wall)
+                    // the side the climber steps off to upstairs, the same room: the step beyond the hole and a player standing
+                    // there at the code locks on the lid's edge (their keypads face that side)
                     bool Up(Vector2 p)
                     {
                         var cell = HousePlan.CellOf(p);
@@ -125,10 +125,8 @@ namespace Stealth.Level
                     for (int side = 0; side < 4; side++)
                     {
                         var d = Side(side);
-                        var across = new Vector2(d.y, -d.x); // the post's side (its local +x)
                         float edge = Basement.ShaftHalf;
-                        if (Up(centre + d * (edge + 0.55f)) && Up(centre + d * (edge + PadsClear)) && Up(centre + d * (edge + PadsClear) + across * PostAside)
-                            && Up(centre + d * (edge + 0.3f) + across * (PostAside + 0.25f)))
+                        if (Up(centre + d * (edge + 0.55f)) && Up(centre + d * (edge + PadsClear)))
                             spots.Add((new Vector2Int(x, z), side));
                     }
                 }
@@ -140,11 +138,11 @@ namespace Stealth.Level
             return true;
         }
 
-        /// <summary>The lock post beside the hole, metres along its edge (<c>FittingsBuilder</c>: the post at x 0.62).</summary>
-        public const float PostAside = 0.62f;
-
-        /// <summary>How far beyond the hole's edge the floor must be the room's: the post and a player in front of its keypads.</summary>
+        /// <summary>How far beyond the hole's edge the floor must be the room's: a player in front of the lid's code locks.</summary>
         internal const float PadsClear = 1.35f;
+
+        /// <summary>Where one stands to type the codes: this far beyond the hole's edge on the side the locks face, metres.</summary>
+        public const float TypeAt = 0.6f;
 
         /// <summary>How many notes give each lock's code (all of them true).</summary>
         public const int NoteCopies = 2;

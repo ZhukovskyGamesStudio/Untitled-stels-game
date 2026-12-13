@@ -728,20 +728,34 @@ def animate(rig):
             P.bend(f"foot.{s}", fwd=-26, out=16)
 
     def sit(t):
-        """In the car's seat: thighs level, shins down, a little reclined, hands forward on the wheel."""
+        """In a seat (the car's, a barrel by the fire, a bench): settled back, the knees apart and the shins out ahead
+        of them, the hands resting on the thighs, palms down — not a toy's right angles at the hips, knees and elbows
+        with the fists held up before the chest. The driver's hands go to the wheel from here (HumanRig.GripTheRim),
+        a held thing's hand to its grip (HoldInView)."""
         b = breathe(t, 0.8)
         P.move(dz=-0.02)
-        P.lean("hips", fwd=-10)
-        P.lean("spine", fwd=6)
-        P.lean("neck", fwd=4)
-        P.lean("head", fwd=2 - 0.5 * b)
-        legs(thigh=86, knee=82, foot=-4, out=5)
+        P.lean("hips", fwd=-12)
+        P.lean("spine", fwd=9, turn=2)
+        P.lean("chest", fwd=4)
+        P.lean("neck", fwd=6)
+        P.lean("head", fwd=1 - 0.5 * b, turn=-3)
+        # (a seated man's legs are never a pair of right angles: each knee out its own way, the shins ahead of them)
+        legs(thigh=82, knee=74, out=10, which="L")
+        legs(thigh=78, knee=84, out=6, which="R")
         for s in ("L", "R"):
-            P.reach(s, fwd=30 + b, spread=10, twist=-18)
-            P.bend(f"forearm.{s}", fwd=66)
-            P.bend(f"hand.{s}", fwd=-10)
-            P.bend(f"fingers.{s}", fwd=52)
-            P.bend(f"thumb.{s}", fwd=20)
+            P.swivel(s, 4)
+            P.sole(s, out=9)
+        for s, along, inward in (("L", 0.50, 0.020), ("R", 0.62, 0.010)):
+            sg = 1.0 if s == "L" else -1.0
+            _, hip = P.world(f"thigh.{s}")
+            _, knee = P.world(f"shin.{s}")
+            # the wrist over the thigh's top, part way to the knee: the palm lies on the thigh, the fingers on its far side
+            on = hip + (knee - hip) * along
+            P.arm_to(s, (on.x - inward * sg, on.y, on.z + 0.095 + 0.002 * b), elbow=(0.55, 0.55, -0.6))
+            way = (knee - hip).normalized()
+            P.hand_face(s, (way.x * sg - 0.25, way.y, way.z - 0.45), (0.15, 0.0, -1.0))
+            P.bend(f"fingers.{s}", fwd=22)
+            P.bend(f"thumb.{s}", fwd=12)
 
     # ---- the new takes: a ladder, a terminal, work with the hands
 

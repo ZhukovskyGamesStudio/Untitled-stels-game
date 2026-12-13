@@ -106,13 +106,13 @@ namespace Stealth.Level
 
         /// <summary>
         /// The apartment block's conspiracy theorist's flat (<see cref="TheoristFlat"/>): papers pinned over his walls, red
-        /// threads between their pins, piles of secret folders on his tables and floors (laid on what is under them). Decor:
-        /// no colliders.
+        /// threads between their pins, piles of secret folders on his tables and floors (laid on what is under them); his
+        /// sealed room under the hatch, any house kind, gets the papers and threads too. Decor: no colliders.
         /// </summary>
         internal void BuildTheoristFlat()
         {
             var l = Layout;
-            if (l.MapFlat < 0 || Art.TheoristPapers == null || Art.TheoristPapers.Length == 0) return;
+            if ((l.MapFlat < 0 && l.SealedRoom < 0) || Art.TheoristPapers == null || Art.TheoristPapers.Length == 0) return;
             TheoristFlat.Papers(Shell, l, m_Papers, m_Threads);
             for (int i = 0; i < m_Papers.Count; i++)
             {

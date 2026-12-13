@@ -323,7 +323,7 @@ namespace Stealth.Player
             m_Yaw = HumanMath.HeadYaw(yaw, pose, still);
             m_Planted = HumanMath.Planted(downed, seated, pose);
             m_Seated = seated && !downed;
-            m_Holding = HumanMath.Carries(holding, downed, seated, pose);
+            m_Holding = HumanMath.Carries(holding, downed, seated && Controls.m_Driving, pose); // (a passenger's hand holds its thing; the driver's are on the wheel)
             m_Hold = Mathf.MoveTowards(m_Hold, m_Holding ? 1f : 0f, Time.deltaTime * 4f);
             m_Type = Mathf.MoveTowards(m_Type, Types && m_Holding ? 1f : 0f, Time.deltaTime * 5f);
             Controls.m_Wheel = Mathf.MoveTowards(Controls.m_Wheel, Controls.m_Driving && seated && !downed ? 1f : 0f, Time.deltaTime * HumanMath.WheelReachRate);

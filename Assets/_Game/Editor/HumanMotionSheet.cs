@@ -17,6 +17,7 @@ namespace Stealth.EditorTools
     /// at a glance. A picture a motion → Logs/motion/&lt;who&gt;/&lt;motion&gt;.png: a column a frame, a row a view (front,
     /// the right side, three quarters from behind). Menu Stealth → Human Motion Pictures, or Tools/human_motion.sh
     /// (WHO=backend, MOTION=stow,pitch,unscrew,type,walk, ITEM=finder, TILE=400, PLAIN=1 — the person's own colours).
+    /// Seated (a passenger, the barrel by the fire): "sit" — ITEM in the hand, "sitmap" — the shelter map, the look swept up and down.
     /// </summary>
     public static class HumanMotionSheet
     {
@@ -81,7 +82,8 @@ namespace Stealth.EditorTools
             foreach (string motion in motions)
             {
                 // what is in the hand for this motion
-                string id = motion == "unscrew" ? "screwdriver" : motion == "type" ? "keyboard" : motion == "map" ? null : item;
+                bool map = motion is "map" or "sitmap", seated = motion is "sit" or "sitmap";
+                string id = motion == "unscrew" ? "screwdriver" : motion == "type" ? "keyboard" : map ? null : item;
                 int shape = id == null ? -1 : System.Array.FindIndex(ItemCatalog.Shapes, s => s.Id == id);
                 var strip = new Texture2D(tile * Frames, tile * 3, TextureFormat.RGB24, false);
                 for (int frame = 0; frame < Frames; frame++)
@@ -113,12 +115,13 @@ namespace Stealth.EditorTools
                         case "type": pose = BodyPose.Work; pitch = 30f; clock = k * 3f / HeldGripRules.TapsPerSecond; break;
                         case "walk": speed = 1.4f; advance = 0.9f + k * 1.0f; break;
                         case "map": break;
+                        case "sit": pitch = Mathf.Lerp(-30f, 40f, k); break;
                     }
 
                     var anchor = new GameObject("Anchor").transform;
                     GameObject thing = null;
                     HeldGrip held = null;
-                    if (motion == "map")
+                    if (map)
                     {
                         var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab").GetComponent<PlayerController>();
                         thing = Object.Instantiate(player.HeldMap);
@@ -163,11 +166,11 @@ namespace Stealth.EditorTools
                     rig.Grip = anchor;
                     rig.UseClock = clock;
                     rig.Cupped = shape >= 0 && ItemCatalog.HeldPoseOf(shape).Compact;
-                    rig.Pose(speed, false, false, pitch, false, pose, 0f, holding: true);
+                    rig.Pose(speed, false, false, pitch, seated, pose, 0f, holding: true);
                     rig.Settle();
                     for (float t = 0f; t < advance; t += 1f / 30f)
                     {
-                        rig.Pose(speed, false, false, pitch, false, pose, 0f, holding: true);
+                        rig.Pose(speed, false, false, pitch, seated, pose, 0f, holding: true);
                         rig.Animator.SetFloat("Speed", HumanMath.WalkSpeed(speed, pose != BodyPose.None));     // (the rig eases it by the game's clock, which stands still here)
                         rig.Animator.Update(1f / 30f);
                         rig.AfterAnimation();
@@ -178,7 +181,7 @@ namespace Stealth.EditorTools
 
                     for (int view = 0; view < 3; view++)
                     {
-                        var centre = new Vector3(0f, 1.18f, 0.1f);
+                        var centre = new Vector3(0f, seated ? 0.95f : 1.18f, 0.1f);
                         var from = view == 0 ? new Vector3(0.5f, 0.25f, 3.1f) : view == 1 ? new Vector3(3.1f, 0.2f, 0.4f) : new Vector3(1.9f, 0.5f, -2.5f);
                         cam.transform.position = centre + from;
                         cam.transform.rotation = Quaternion.LookRotation(centre - cam.transform.position);

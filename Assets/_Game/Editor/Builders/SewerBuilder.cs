@@ -950,8 +950,8 @@ namespace Stealth.EditorTools
             };
             foreach (var l in car.Headlights) { l.spotAngle = 72f; l.innerSpotAngle = 10f; } // (a soft beam: bright in its middle, fading all the way out — a wide inner cone drew a hard-edged disc on a wall)
             // the dome light in the cab (car.py dome_light: under the roof over the seats' middle, Unity z = −Blender y): a warm
-            // glow over the seats and the dashboard, always on like the beams; no shadows, too weak to matter outside the cab
-            car.DomeLight = LevelLightBuilder.Lamp(car.Body, "DomeLight", new Vector3(0f, 1.69f, 0.14f) - car.Body.localPosition, Quaternion.identity, LightType.Point, new Color(1f, 0.86f, 0.62f), 1.4f, 2.4f);
+            // glow over the seats and the dashboard (dim: it must not light the whole cab up), always on like the beams; no shadows, too weak to matter outside the cab
+            car.DomeLight = LevelLightBuilder.Lamp(car.Body, "DomeLight", new Vector3(0f, 1.69f, 0.14f) - car.Body.localPosition, Quaternion.identity, LightType.Point, new Color(1f, 0.86f, 0.62f), 0.7f, 2.4f);
             var engine = root.AddComponent<AudioSource>();
             engine.clip = AudioBuilder.Bank != null ? AudioBuilder.Bank.CarEngine : null;
             engine.loop = true;

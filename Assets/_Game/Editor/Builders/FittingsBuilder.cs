@@ -1,3 +1,4 @@
+using System.Linq;
 using Stealth.Level;
 using UnityEditor;
 using UnityEngine;
@@ -41,11 +42,18 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The conspiracy theorist's room (<see cref="ConspiracyRoom"/>): his hatch — the shaft's lid and frame, red lamps,
-        /// and a steel post on its +Z side with two keypads (letters over digits, <see cref="Stealth.Items.HatchLock"/>), each
-        /// with a lamp over it; the steel ladder under it, a floor high; the planks over a boarded-up door (one side, with a
+        /// The conspiracy theorist's room (<see cref="ConspiracyRoom"/>): his hatch — the shaft's lid and frame, and two code
+        /// locks bolted on the lid by its free (+Z) edge, a keypad on each one's slope and a lamp over it (letters and
+        /// digits, <see cref="Stealth.Items.HatchLock"/>); the steel ladder under it, a floor high; the planks over a boarded-up door (one side, with a
         /// carving navmesh obstacle); the clothes on a hook and hanger.
         /// </summary>
+        /// <summary>The hatch code lock's slope (Tools/Blender/hatch_code_lock.py, in Unity's axes): its low edge at z FRONT, y LOW, its high one at z BACK, y HIGH.</summary>
+        const float HatchLockSlopeFront = 0.10f, HatchLockSlopeBack = -0.17f, HatchLockSlopeLow = 0.045f, HatchLockSlopeHigh = 0.19f;
+        /// <summary>The locks this far either side of the lid's middle, their slopes' low edges this far in from its free edge, metres.</summary>
+        const float HatchLockAside = 0.3f, HatchLockFromEdge = 0.045f;
+        /// <summary>The lid's top over its pivot (the model hatch_lid_shaft, its collider), metres; a keypad's size on a lock.</summary>
+        const float LidTop = 0.035f, HatchPadScale = 0.7f;
+
         static void BuildSealedRoom(LevelArt art, Material[] util)
         {
             float half = Basement.ShaftHalf, lip = 0.03f;
@@ -66,27 +74,38 @@ namespace Stealth.EditorTools
                 h.Lid = lid;
                 h.LidCollider = plate;
                 h.Sealed = true;
-                // the lock post: beside the hatch on the side one steps off the ladder, its keypads facing away from the hole
-                var post = new GameObject("LockPost").transform;
-                post.SetParent(go.transform, false);
-                post.localPosition = new Vector3(Stealth.Level.ConspiracyRoom.PostAside, 0f, half + 0.22f);
-                ChamferBox(post, "Post", new Vector3(0f, 0.6f, 0f), new Vector3(0.28f, 1.2f, 0.16f), M("PropAccent"), 0.01f);
-                ChamferBox(post, "Foot", new Vector3(0f, 0.015f, 0f), new Vector3(0.38f, 0.03f, 0.26f), M("Metal"), 0.006f);
-                var postCollider = post.gameObject.AddComponent<BoxCollider>();
-                postCollider.center = new Vector3(0f, 0.6f, 0f);
-                postCollider.size = new Vector3(0.28f, 1.2f, 0.16f);
+                // the two code locks (Tools/Blender/hatch_code_lock.py) bolted on the lid by its free edge, their hasps over
+                // it: they open with the lid; the keypads on their slopes face whoever stands beyond that edge, the letters
+                // on his left (+X: he looks along −Z), the digits on his right
+                float slope = Mathf.Atan2(HatchLockSlopeHigh - HatchLockSlopeLow, HatchLockSlopeFront - HatchLockSlopeBack);
+                var up = new Vector3(0f, Mathf.Sin(slope), -Mathf.Cos(slope));           // up the slope, away from the edge
+                var front = new Vector3(0f, HatchLockSlopeLow, HatchLockSlopeFront);
                 for (int part = 0; part < 2; part++)
                 {
-                    float y = part == 0 ? 1.0f : 0.62f; // the letters over the digits
-                    var pad = CodeSafesBuilder.BuildKeypad(post.TransformPoint(new Vector3(0f, y, 0.08f)), post.rotation, null);
-                    pad.transform.SetParent(post, true);
-                    pad.transform.localScale = Vector3.one * 0.7f;
+                    var holder = new GameObject(part == 0 ? "HatchLockLetters" : "HatchLockDigits").transform;
+                    holder.SetParent(lid, false);
+                    holder.localPosition = new Vector3(part == 0 ? HatchLockAside : -HatchLockAside, LidTop, side - HatchLockFromEdge - HatchLockSlopeFront);
+                    var model = Model("hatch_code_lock");
+                    model.transform.SetParent(holder, false);
+                    Paint(model, "PropAccent", "Metal", "LockLamp");
+                    // (a box under the slope: one does not walk through the housing, and the keys over the slope stay clear)
+                    var block = new GameObject("Block").transform;
+                    block.SetParent(holder, false);
+                    block.localRotation = Quaternion.Euler(slope * Mathf.Rad2Deg, 0f, 0f);
+                    float length = (HatchLockSlopeFront - HatchLockSlopeBack) / Mathf.Cos(slope);
+                    var normal = new Vector3(0f, Mathf.Cos(slope), Mathf.Sin(slope));
+                    block.localPosition = front + up * (length / 2f) - normal * 0.06f;
+                    block.gameObject.AddComponent<BoxCollider>().size = new Vector3(0.2f, 0.12f, length);
+                    // the keypad lying on the slope, its foot 2 cm up from the low edge
+                    var padAt = holder.TransformPoint(front + up * (0.02f - CodeSafesBuilder.KeyPlateBottom * HatchPadScale) + normal * 0.001f);
+                    var pad = CodeSafesBuilder.BuildKeypad(padAt, holder.rotation * Quaternion.Euler(slope * Mathf.Rad2Deg - 90f, 0f, 0f), null);
+                    pad.transform.SetParent(holder, true);
+                    pad.transform.localScale = Vector3.one * HatchPadScale;
                     pad.gameObject.SetActive(false);
-                    var lamp = ChamferBox(post, $"Lamp{part}", new Vector3(0.11f, y + 0.07f, 0.085f), new Vector3(0.03f, 0.03f, 0.012f), M("LockLamp"), 0.004f);
-                    var lk = post.gameObject.AddComponent<Stealth.Items.HatchLock>();
+                    var lk = holder.gameObject.AddComponent<Stealth.Items.HatchLock>();
                     lk.Part = part;
                     lk.Pad = pad;
-                    lk.Lamp = lamp.GetComponent<Renderer>();
+                    lk.Lamp = Parts(model, "Eye").FirstOrDefault();
                 }
                 var top = new GameObject("LadderTop");
                 top.transform.SetParent(go.transform, false);

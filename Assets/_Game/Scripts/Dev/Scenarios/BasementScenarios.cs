@@ -153,18 +153,18 @@ namespace Stealth.Dev
             var room = l.Plan.Rooms[l.SealedRoom];
             var hatch = l.SealedHatch;
             Log($"basement: sealed room {room.Id} {room.Type} floor {room.Floor}, hatch {hatch}, boarded {l.BoardedDoors.Count}, notes {l.SealedNotes.Count}, loot {l.SealedLoot.Count}, clothes {l.SealedClothes}");
-            // the hatch in the room above, its post with the two locks
+            // the hatch in the room above, its two locks on the lid
             var above = l.Plan.RoomAt(hatch + Vector3.up * 0.3f);
             var from = above != null ? Toward(At(above), hatch, 2.4f) : hatch + Vector3.forward * 2.4f;
             LookFrom(from, hatch + Vector3.up * 0.5f);
             yield return Settle();
             yield return Shot("sealed_hatch");
-            // the lock post's keypads (FittingsBuilder: the post beside the hole, its pads facing away from it)
+            // the locks' keypads (FittingsBuilder: on the lid by its free edge, facing away from the hinge)
             var turn = Quaternion.Euler(0f, l.SealedHatchYaw, 0f);
-            var post = hatch + turn * new Vector3(0.62f, 0f, Basement.ShaftHalf + 0.22f);
-            var before = post + turn * Vector3.forward * 1.1f;
-            Log($"basement: lock post at {post}, its pads face {turn * Vector3.forward}; in front of them room {l.Plan.RoomAt(before + Vector3.up * 0.3f)?.Id} (the hatch's {above?.Id})");
-            LookFrom(before, post + Vector3.up * 0.85f);
+            var locks = hatch + turn * new Vector3(0f, 0f, Basement.ShaftHalf - 0.1f);
+            var before = hatch + turn * Vector3.forward * (Basement.ShaftHalf + ConspiracyRoom.TypeAt);
+            Log($"basement: the lid's locks at {locks}, their pads face {turn * Vector3.forward}; in front of them room {l.Plan.RoomAt(before + Vector3.up * 0.3f)?.Id} (the hatch's {above?.Id})");
+            LookFrom(before + Vector3.up * 1.5f, locks);
             yield return Settle();
             yield return Shot("lock_pads");
             // a boarded door from the side the team comes from
