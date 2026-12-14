@@ -13,7 +13,8 @@ namespace Stealth.Player
     /// under the owner's view: the view then goes with the leaning head, <see cref="HumanRig.ViewLean"/>) — the trunk a
     /// little ahead of the hand; after the held things' hands the arm goes to the way's place, the shoulder girdle with it,
     /// and the hand takes its shape on the way (<see cref="Arms"/>). A touch (<see cref="Touch"/>) puts a fingertip's pad
-    /// or the palm on a point of a surface.
+    /// or the palm on a point of a surface: the primary move aims off it and the closing one comes in along its normal,
+    /// the fingers keep off it, a tap (<see cref="Tap"/>) presses the finger in and out, and let go the hand comes off it first.
     /// </summary>
     public sealed class HumanRigReach
     {
@@ -36,6 +37,9 @@ namespace Stealth.Player
             /// <summary>A touch: the point and the surface's normal, by the fingertip or by the palm (<see cref="Touch"/>).</summary>
             public bool Touches, ByPalm;
             public Vector3 Point, Normal;
+            /// <summary>A tap under way (<see cref="Tap"/>): seconds into it.</summary>
+            public bool Tapping;
+            public float Tapped;
             /// <summary>On a way to a place (or on its way back: <see cref="Back"/> &gt; 0).</summary>
             public bool Busy;
             public HandMotion.Path Path;
@@ -69,6 +73,7 @@ namespace Stealth.Player
             ref var hand = ref left ? ref m_Left : ref m_Right;
             hand.Wanted = true;
             hand.Touches = false;
+            hand.Tapping = false;
             hand.Place = wrist;
             hand.Turn = turn;
             hand.Width = width;
@@ -93,7 +98,29 @@ namespace Stealth.Player
             hand.Width = width;
         }
 
-        /// <summary>A touch made a place for the wrist and a turn for the hand, from the shoulder's way to the point.</summary>
+        /// <summary>
+        /// The touching finger taps: in by a key's travel and out again (<see cref="HandContact.Tap"/>); a tap asked for while
+        /// one is under way is not started again. Nothing without a touch.
+        /// </summary>
+        public void Tap(bool left)
+        {
+            ref var hand = ref left ? ref m_Left : ref m_Right;
+            if (!hand.Touches || hand.Tapping) return;
+            hand.Tapping = true;
+            hand.Tapped = 0f;
+        }
+
+        /// <summary>Whether a hand is at its place: its way done, not on its way back.</summary>
+        public bool There(bool left)
+        {
+            var hand = left ? m_Left : m_Right;
+            return hand.Busy && hand.Back <= 0f && hand.Path.Done >= 1f;
+        }
+
+        /// <summary>Whether a hand's tap is under way.</summary>
+        public bool Tapping(bool left) => (left ? m_Left : m_Right).Tapping;
+
+        /// <summary>A touch made a place for the wrist and a turn for the hand, from the shoulder's way to the point (in by the tap's depth).</summary>
         void Place(ref Hand hand, bool left, Transform wrist)
         {
             var rig = m_Rig;
@@ -105,7 +132,8 @@ namespace Stealth.Player
             else HandContact.Tip(hand.Normal, approach, rig.transform.up, out finger, out palm);
             var turn = HandContact.Turn(along, palmLocal, finger, palm);
             var contact = hand.ByPalm ? rig.Fingers.PalmMiddle(left) : rig.Fingers.Tip(left, hand.Shape ?? HandShape.Point);
-            hand.Place = HandContact.Wrist(hand.Point, turn, Vector3.Scale(contact, wrist.lossyScale));
+            float depth = HandContact.PressDepth * rig.transform.lossyScale.y * HandContact.Tap(hand.Tapped);
+            hand.Place = HandContact.Wrist(hand.Point - hand.Normal.normalized * depth, turn, Vector3.Scale(contact, wrist.lossyScale));
             hand.Turn = turn;
         }
 
@@ -125,12 +153,14 @@ namespace Stealth.Player
         {
             if (hand.Wanted)
             {
+                if (hand.Tapping && (hand.Tapped += dt) >= HandContact.TapTime) hand.Tapping = false;
                 if (hand.Touches) Place(ref hand, left, wrist);
                 var from = hand.DrawnKnown ? hand.Drawn : wrist.position;
+                var off = Hover(hand, (hand.Place - from).magnitude);
                 if (!hand.Busy || hand.Back > 0f)
-                    hand.Path = HandMotion.Path.Start(from, hand.DrawnKnown ? hand.Speed : Vector3.zero, hand.Place, hand.Width);
+                    hand.Path = HandMotion.Path.Start(from, hand.DrawnKnown ? hand.Speed : Vector3.zero, hand.Place, hand.Width, off);
                 else if ((hand.Place - hand.Path.To).sqrMagnitude > NewWay * NewWay)
-                    hand.Path = HandMotion.Path.Start(from, hand.Speed, hand.Place, hand.Width);
+                    hand.Path = HandMotion.Path.Start(from, hand.Speed, hand.Place, hand.Width, off);
                 else
                     hand.Path.To = hand.Place;
                 hand.Busy = true;
@@ -150,6 +180,19 @@ namespace Stealth.Player
             hand.Back += dt / hand.BackTime;
             if (hand.Back >= 1f) hand = new Hand { Drawn = hand.Drawn, Speed = hand.Speed, DrawnKnown = hand.DrawnKnown };
         }
+
+        /// <summary>Where a touch's primary move of <paramref name="distance"/> metres aims off its surface: out along the normal (none without a touch).</summary>
+        Vector3 Hover(in Hand hand, float distance) => !hand.Touches ? Vector3.zero
+            : hand.Normal.normalized * HandContact.Stand((hand.ByPalm ? HandContact.HoverPalm : HandContact.HoverTip) * m_Rig.transform.lossyScale.y, distance);
+
+        /// <summary>
+        /// Where a hand is drawn: on its way; let go of a touch, first off the surface along its normal (over the first
+        /// <see cref="LiftShare"/> of the way back) while the arm goes back to the take — not dragged through a table top.
+        /// </summary>
+        Vector3 At(in Hand hand) => hand.Path.At + (hand.Back > 0f ? Hover(hand, float.MaxValue) * HandMotion.MinJerk(hand.Back / LiftShare) : Vector3.zero);
+
+        /// <summary>The share of the way back the hand takes to come off the surface it touched.</summary>
+        const float LiftShare = 0.4f;
 
         /// <summary>How big the place a hand let go of goes back to is, metres: loose, but not flung.</summary>
         const float BackWidth = 0.05f;
@@ -256,13 +299,24 @@ namespace Stealth.Player
         internal void Arms()
         {
             var rig = m_Rig;
-            if (m_Right.Busy) rig.ReachTo(false, m_Right.Path.At, m_Right.LastTurn, Weight(m_Right));
-            if (m_Left.Busy) rig.ReachTo(true, m_Left.Path.At, m_Left.LastTurn, Weight(m_Left));
-            // the hand takes its shape on the way, done well before it gets there (the grasp opens and forms in flight)
-            if (m_Right.Busy && m_Right.LastShape.HasValue) rig.Fingers.Put(false, m_Right.LastShape.Value, ShapeWeight(m_Right));
-            if (m_Left.Busy && m_Left.LastShape.HasValue) rig.Fingers.Put(true, m_Left.LastShape.Value, ShapeWeight(m_Left));
+            if (m_Right.Busy) rig.ReachTo(false, At(m_Right), m_Right.LastTurn, Weight(m_Right));
+            if (m_Left.Busy) rig.ReachTo(true, At(m_Left), m_Left.LastTurn, Weight(m_Left));
+            Shape(false, ref m_Right);
+            Shape(true, ref m_Left);
             Drawn(ref m_Right, rig.HandR, rig.m_Dt);
             Drawn(ref m_Left, rig.m_HandL, rig.m_Dt);
+        }
+
+        /// <summary>
+        /// The hand takes its shape on the way, done well before it gets there (the grasp opens and forms in flight); on a
+        /// touch the fingers keep off the surface (all of them on the palm's touch, all but the pressing index on a fingertip's).
+        /// </summary>
+        void Shape(bool left, ref Hand hand)
+        {
+            if (!hand.Busy) return;
+            var fingers = m_Rig.Fingers;
+            if (hand.LastShape.HasValue) fingers.Put(left, hand.LastShape.Value, ShapeWeight(hand));
+            if (hand.Touches) fingers.KeepOff(left, hand.Point, hand.Normal, !hand.ByPalm, Weight(hand));
         }
 
         static void Drawn(ref Hand hand, Transform wrist, float dt)

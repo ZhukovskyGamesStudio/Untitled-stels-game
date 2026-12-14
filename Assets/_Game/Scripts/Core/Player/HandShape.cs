@@ -19,11 +19,21 @@ namespace Stealth.Player
         internal float Hook;
         /// <summary>The fingers fanned out (0 together … 1 spread wide).</summary>
         internal float Spread;
+        /// <summary>How far the thumb's pad is laid on a finger (0 where its curl puts it … 1 on it).</summary>
+        internal float Oppose;
+        /// <summary>Which finger the thumb is laid on: 0 the index finger's pad (a pinch) … 1 the tucked middle finger's middle bone (a pointing hand, a fist).</summary>
+        internal float OnMiddle;
 
-        public HandShape(float index, float middle, float ring, float little, float thumb, float hook = 0f, float spread = 0f)
+        public HandShape(float index, float middle, float ring, float little, float thumb, float hook = 0f, float spread = 0f, float oppose = 0f, float onMiddle = 0f)
         {
-            Index = index; Middle = middle; Ring = ring; Little = little; Thumb = thumb; Hook = hook; Spread = spread;
+            Index = index; Middle = middle; Ring = ring; Little = little; Thumb = thumb; Hook = hook; Spread = spread; Oppose = oppose; OnMiddle = onMiddle;
         }
+
+        /// <summary>Which finger the thumb is laid on (0 the index's pad … 1 the middle finger's middle bone).</summary>
+        public float ThumbOnMiddle => Mathf.Clamp01(OnMiddle);
+
+        /// <summary>How far the thumb's pad is laid on the index finger's pad (0 … 1).</summary>
+        public float Opposed => Mathf.Clamp01(Oppose);
 
         /// <summary>A finger's curl by its number (1 index … 4 little; 0 the thumb).</summary>
         public float Curl(int finger) => finger switch { 0 => Thumb, 1 => Index, 2 => Middle, 3 => Ring, _ => Little };
@@ -34,22 +44,23 @@ namespace Stealth.Player
         /// </summary>
         public static readonly HandShape Relaxed = new(0.16f, 0.22f, 0.28f, 0.34f, 0.4f, 0.2f, 0.1f);
         /// <summary>The index finger out, the rest tucked, the thumb over the middle finger: pressing a key, a button.</summary>
-        public static readonly HandShape Point = new(0.04f, 0.78f, 0.84f, 0.86f, 0.75f);
+        public static readonly HandShape Point = new(0.04f, 0.78f, 0.84f, 0.86f, 0.75f, 0f, 0f, 1f, 1f);
         /// <summary>The fingers straight and a little apart: a palm laid on a table, a wall, a door to push.</summary>
         public static readonly HandShape Flat = new(0f, 0f, 0f, 0.02f, 0f, 0f, 0.3f);
         /// <summary>The index finger's pad to the thumb's, the rest loosely in: a small knob, a dial, a key turned.</summary>
-        public static readonly HandShape Pinch = new(0.5f, 0.56f, 0.62f, 0.66f, 0.65f, 0.3f);
+        public static readonly HandShape Pinch = new(0.42f, 0.56f, 0.62f, 0.66f, 0.5f, 0.3f, 0f, 1f);
         /// <summary>The knuckles straight, the fingers bent in a hook: a drawer's handle, a bag's strap, a rung pulled.</summary>
         public static readonly HandShape Hooked = new(0.55f, 0.58f, 0.6f, 0.62f, 0.3f, 1f);
         /// <summary>A whole fist, the thumb over the fingers.</summary>
-        public static readonly HandShape Fist = new(1f, 1f, 1f, 1f, 1f);
+        public static readonly HandShape Fist = new(1f, 1f, 1f, 1f, 1f, 0f, 0f, 1f, 1f);
 
         /// <summary>A shape <paramref name="t"/> of the way from <paramref name="a"/> to <paramref name="b"/>.</summary>
         public static HandShape Lerp(HandShape a, HandShape b, float t)
         {
             t = Mathf.Clamp01(t);
             return new HandShape(Mathf.Lerp(a.Index, b.Index, t), Mathf.Lerp(a.Middle, b.Middle, t), Mathf.Lerp(a.Ring, b.Ring, t),
-                Mathf.Lerp(a.Little, b.Little, t), Mathf.Lerp(a.Thumb, b.Thumb, t), Mathf.Lerp(a.Hook, b.Hook, t), Mathf.Lerp(a.Spread, b.Spread, t));
+                Mathf.Lerp(a.Little, b.Little, t), Mathf.Lerp(a.Thumb, b.Thumb, t), Mathf.Lerp(a.Hook, b.Hook, t), Mathf.Lerp(a.Spread, b.Spread, t),
+                Mathf.Lerp(a.Oppose, b.Oppose, t), Mathf.Lerp(a.OnMiddle, b.OnMiddle, t));
         }
 
         /// <summary>

@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace Stealth.Player
@@ -31,6 +32,10 @@ namespace Stealth.Player
             public readonly Vector3[,] Joint = new Vector3[5, 4];
             public readonly float[,] Curled = new float[5, 3];
             public Vector3 PalmMiddle;
+            /// <summary>Each finger's tip in its last bone's own frame (where the bones' line ends).</summary>
+            public readonly Vector3[] TipLocal = new Vector3[5];
+            /// <summary>Each bone's hinge in its own frame (it turns with the bone).</summary>
+            public readonly Vector3[] HingeLocal = new Vector3[HeldGrip.FingerBones];
         }
 
         Hand m_Left, m_Right;
@@ -92,8 +97,11 @@ namespace Stealth.Player
                 for (int j = 0; j < 3; j++) hand.Joint[f, j] = At(hand.Bones[f * 3 + j]);
                 var last = hand.Joint[f, 2] - hand.Joint[f, 1];
                 hand.Joint[f, 3] = hand.Joint[f, 2] + last * LastBone;
+                hand.TipLocal[f] = Bound(hand.Bones[f * 3 + 2]).inverse.MultiplyPoint(handAt.MultiplyPoint(hand.Joint[f, 3]));
                 var dir = (hand.Joint[f, 1] - hand.Joint[f, 0]).normalized;
                 hand.Hinge[f] = Vector3.Cross(dir, hand.Palm).normalized;       // (turning about it brings the finger towards the palm)
+                for (int j = 0; j < 3; j++)
+                    hand.HingeLocal[f * 3 + j] = (Quaternion.Inverse(Bound(hand.Bones[f * 3 + j]).rotation) * handAt.rotation * hand.Hinge[f]).normalized;
                 // how curled the bound hand already is, joint by joint (a shape's bends are counted from straight; the thumb's
                 // first joint from the palm's plane — a flat hand's thumb lies in it, the bound one hangs to the palm's side)
                 var before = f == 0 ? Vector3.ProjectOnPlane(dir, hand.Palm).normalized : hand.Along;
@@ -163,9 +171,10 @@ namespace Stealth.Player
             var h = left ? m_Left : m_Right;
             var hand = h.Bone;
             var palm = hand.TransformDirection(h.Palm);
+            var thumbTake = new Quaternion[3];
             for (int f = 0; f < 5; f++)
             {
-                var take = new Quaternion[3];
+                var take = f == 0 ? thumbTake : new Quaternion[3];
                 for (int j = 0; j < 3; j++)
                 {
                     take[j] = h.Bones[f * 3 + j].localRotation;
@@ -184,9 +193,76 @@ namespace Stealth.Player
                     var b = h.Bones[f * 3 + j];
                     b.rotation = Quaternion.AngleAxis(shape.Bend(f, j) - h.Curled[f, j], hinge) * b.rotation;
                 }
+                if (f == 0) continue;               // (the thumb: after the index, which it may be laid on)
                 if (weight < 1f)
                     for (int j = 0; j < 3; j++)
                         h.Bones[f * 3 + j].localRotation = Quaternion.Slerp(take[j], h.Bones[f * 3 + j].localRotation, weight);
+            }
+            if (shape.Opposed > 0f) Oppose(h, palm, shape.Opposed, shape.ThumbOnMiddle);
+            if (weight < 1f)
+                for (int j = 0; j < 3; j++)
+                    h.Bones[j].localRotation = Quaternion.Slerp(thumbTake[j], h.Bones[j].localRotation, weight);
+        }
+
+        /// <summary>
+        /// The thumb's pad laid on the index finger's pad or over the tucked middle finger (<paramref name="onMiddle"/>),
+        /// <paramref name="share"/> of the way from where its curl put it:
+        /// its first joint (the saddle at the wrist) turns any way, the two outer ones only about their own hinge (the
+        /// cyclic coordinate descent, a few rounds).
+        /// </summary>
+        void Oppose(Hand h, Vector3 palm, float share, float onMiddle)
+        {
+            var thumb = new[] { h.Bones[0], h.Bones[1], h.Bones[2] };
+            var shaped = thumb.Select(b => b.localRotation).ToArray();
+            float size = m_Rig.transform.lossyScale.y;
+            var index = h.Bones[5];
+            var indexTip = index.TransformPoint(h.TipLocal[1]);
+            var indexWay = (indexTip - index.position).normalized;
+            // the two pads touching: the thumb's line a pad's thickness each from the index's, on its palm's side
+            var onIndex = indexTip + Vector3.ProjectOnPlane(palm, indexWay).normalized * (2f * Pad * size);
+            // or over the tucked middle finger: the middle of its middle bone, a finger's thickness out on its back
+            var middle = h.Bones[7];
+            var middleWay = h.Bones[8].position - middle.position;
+            var onMid = middle.position + middleWay * 0.5f - Vector3.ProjectOnPlane(palm, middleWay).normalized * (2f * HandContact.FingerSkin * size);
+            var target = Vector3.Lerp(onIndex, onMid, onMiddle);
+            for (int round = 0; round < OpposeRounds; round++)
+                for (int j = 2; j >= 0; j--)
+                {
+                    var b = thumb[j];
+                    var tip = thumb[2].TransformPoint(h.TipLocal[0]);
+                    var from = tip - b.position;
+                    var to = target - b.position;
+                    if (j == 0) { b.rotation = Quaternion.FromToRotation(from, to) * b.rotation; continue; }
+                    var hinge = b.rotation * h.HingeLocal[j];
+                    float a = Vector3.SignedAngle(Vector3.ProjectOnPlane(from, hinge), Vector3.ProjectOnPlane(to, hinge), hinge);
+                    b.rotation = Quaternion.AngleAxis(a, hinge) * b.rotation;
+                }
+            for (int j = 0; j < 3; j++) thumb[j].localRotation = Quaternion.Slerp(shaped[j], thumb[j].localRotation, share);
+        }
+
+        /// <summary>How many rounds the thumb is laid on the index finger.</summary>
+        const int OpposeRounds = 6;
+
+        /// <summary>
+        /// The fingers (not the thumb; not the index when it presses) kept off a surface through <paramref name="surface"/>
+        /// facing <paramref name="normal"/>: each knuckle turned the least that keeps its finger's joints and tip a finger's
+        /// skin over it (<see cref="HandContact.Lift"/>), <paramref name="weight"/> of the way. A hand behind the surface is left as it is.
+        /// </summary>
+        public void KeepOff(bool left, Vector3 surface, Vector3 normal, bool pressing, float weight)
+        {
+            if (weight <= 0f || !Know()) return;
+            var h = left ? m_Left : m_Right;
+            if (Vector3.Dot(h.Bone.position - surface, normal) < 0f) return;
+            float radius = HandContact.FingerSkin * m_Rig.transform.lossyScale.y;
+            var chain = new Vector3[4];
+            for (int f = pressing ? 2 : 1; f < 5; f++)
+            {
+                var knuckle = h.Bones[f * 3];
+                for (int j = 0; j < 3; j++) chain[j] = h.Bones[f * 3 + j].position;
+                chain[3] = h.Bones[f * 3 + 2].TransformPoint(h.TipLocal[f]);
+                var hinge = Vector3.Cross(chain[1] - chain[0], h.Bone.TransformDirection(h.Palm)).normalized;
+                float a = HandContact.Lift(chain, hinge, surface, normal, radius) * weight;
+                if (a != 0f) knuckle.rotation = Quaternion.AngleAxis(a, hinge) * knuckle.rotation;
             }
         }
     }

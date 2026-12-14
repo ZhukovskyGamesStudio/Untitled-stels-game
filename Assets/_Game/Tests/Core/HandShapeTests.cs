@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Stealth.Tests
 {
-    /// <summary>A hand's shape as numbers (<see cref="HandShape"/>) and how it meets a surface (<see cref="HandContact"/>).</summary>
+    /// <summary>A hand's shape as numbers (<see cref="HandShape"/>) and how it meets a surface (<see cref="HandContact"/>, <see cref="HandMotion.Hover"/>).</summary>
     public class HandShapeTests
     {
         /// <summary>A loose hand's fingers curl more from the index to the little one; a pointing hand's index stays out.</summary>
@@ -86,6 +86,75 @@ namespace Stealth.Tests
             var contact = new Vector3(0f, 0.18f, 0.01f);
             var wrist = HandContact.Wrist(point, turn, contact);
             Assert.Less((wrist + turn * contact - point).magnitude, 1e-5f);
+        }
+
+        /// <summary>A way to a point on a wall aims off it first and comes in along its normal: never behind the wall on the way.</summary>
+        [Test]
+        public void AWayToASurfaceComesInAlongItsNormal()
+        {
+            var point = new Vector3(0.2f, 1.3f, 0.5f);
+            var normal = Vector3.back;
+            var from = new Vector3(0.3f, 1.0f, 0.1f);
+            var path = HandMotion.Path.Start(from, Vector3.zero, point, 0.02f, normal * HandContact.Stand(HandContact.HoverTip, (point - from).magnitude));
+            Assert.AreEqual(0f, HandMotion.Hover(0f));
+            Assert.AreEqual(0f, HandMotion.Hover(1f));
+            float most = 0f;
+            for (float t = 0f; t <= path.Length; t += 0.01f)
+            {
+                path.Time = t;
+                float off = Vector3.Dot(path.At - point, normal);
+                Assert.GreaterOrEqual(off, -1e-4f, $"behind the wall at {t:0.00} s");
+                if (path.Done > 0.85f) most = Mathf.Max(most, off);
+            }
+            Assert.Greater(most, 0.01f, "still off the wall as the closing move begins");
+            path.Time = path.Length;
+            Assert.Less((path.At - point).magnitude, 1e-5f);
+        }
+
+        /// <summary>The next key a few centimetres away is not reached over from high up.</summary>
+        [Test]
+        public void ANearKeyIsReachedLow()
+        {
+            Assert.AreEqual(HandContact.HoverTip, HandContact.Stand(HandContact.HoverTip, 0.5f));
+            Assert.AreEqual(0.0125f, HandContact.Stand(HandContact.HoverTip, 0.025f), 1e-6f);
+        }
+
+        /// <summary>A tap goes in fast, holds, comes out, and is over in about a fifth of a second.</summary>
+        [Test]
+        public void ATapGoesInAndOut()
+        {
+            Assert.AreEqual(0f, HandContact.Tap(0f));
+            Assert.AreEqual(1f, HandContact.Tap(HandContact.TapIn + HandContact.TapHold * 0.5f));
+            Assert.AreEqual(0f, HandContact.Tap(HandContact.TapTime));
+            Assert.Greater(HandContact.Tap(HandContact.TapIn * 0.5f), 0f);
+            Assert.That(HandContact.TapTime, Is.InRange(0.15f, 0.3f));
+        }
+
+        /// <summary>A finger that would sink into a table lifts by the least turn; one already over it is left alone.</summary>
+        [Test]
+        public void AFingerKeepsOffTheTable()
+        {
+            // a finger along +z from a knuckle 1.5 cm over the table, its tip bent down into it
+            var chain = new[] { new Vector3(0f, 0.015f, 0f), new Vector3(0f, 0.012f, 0.045f), new Vector3(0f, 0.0f, 0.07f), new Vector3(0f, -0.01f, 0.09f) };
+            var hinge = Vector3.right;                   // (turning about +x brings +z down: towards the palm)
+            float a = HandContact.Lift(chain, hinge, Vector3.zero, Vector3.up, 0.008f);
+            Assert.Less(a, 0f, "turned up, away from the palm");
+            var q = Quaternion.AngleAxis(a, hinge);
+            for (int k = 1; k < chain.Length; k++)
+                Assert.GreaterOrEqual((chain[0] + q * (chain[k] - chain[0])).y, 0.008f - 1e-3f);
+            var high = new[] { new Vector3(0f, 0.05f, 0f), new Vector3(0f, 0.05f, 0.05f) };
+            Assert.AreEqual(0f, HandContact.Lift(high, hinge, Vector3.zero, Vector3.up, 0.008f));
+        }
+
+        /// <summary>A pinch lays the thumb on the index's pad, a pointing hand and a fist over the middle finger; a flat hand nowhere.</summary>
+        [Test]
+        public void TheThumbIsLaidWhereTheShapeWantsIt()
+        {
+            Assert.AreEqual(1f, HandShape.Pinch.Opposed);
+            Assert.AreEqual(0f, HandShape.Pinch.ThumbOnMiddle);
+            Assert.AreEqual(1f, HandShape.Point.ThumbOnMiddle);
+            Assert.AreEqual(1f, HandShape.Fist.ThumbOnMiddle);
+            Assert.AreEqual(0f, HandShape.Flat.Opposed);
         }
     }
 }

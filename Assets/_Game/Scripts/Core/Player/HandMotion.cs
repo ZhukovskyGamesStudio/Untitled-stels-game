@@ -65,6 +65,17 @@ namespace Stealth.Player
         }
 
         /// <summary>
+        /// How much of a way's stand-off (<see cref="Path.Off"/>) the hand has at <paramref name="s"/> of its time: none at
+        /// the start, all of it as the primary move ends, none again when the closing move is done — the primary move aims
+        /// off the surface and the closing one comes in along its normal, as a finger comes onto a key.
+        /// </summary>
+        public static float Hover(float s)
+        {
+            if (s <= 0f || s >= 1f) return 0f;
+            return MinJerk(s / PrimaryTime) * (1f - MinJerk((s - (1f - ClosingTime)) / ClosingTime));
+        }
+
+        /// <summary>
         /// A hand's way from where it is (moving at <see cref="Speed"/>) to <see cref="To"/>: <see cref="At"/> gives the place
         /// <see cref="Time"/> seconds in. A way started while the hand still moves carries its speed into the new one
         /// (a quintic from the place and the speed it has to the place at rest), so a hand that changes its mind halfway
@@ -73,11 +84,13 @@ namespace Stealth.Player
         public struct Path
         {
             public Vector3 From, Speed, To;
+            /// <summary>Where the primary move aims off the place (out of a surface along its normal: <see cref="Hover"/>).</summary>
+            public Vector3 Off;
             public float Length, Time;
 
-            /// <summary>A way for a hand at <paramref name="from"/> moving at <paramref name="speed"/> (m/s) to a place <paramref name="width"/> metres wide.</summary>
-            public static Path Start(Vector3 from, Vector3 speed, Vector3 to, float width) =>
-                new() { From = from, Speed = speed, To = to, Length = Mathf.Max(Duration((to - from).magnitude, width), MinTime), Time = 0f };
+            /// <summary>A way for a hand at <paramref name="from"/> moving at <paramref name="speed"/> (m/s) to a place <paramref name="width"/> metres wide, aiming <paramref name="off"/> off it first.</summary>
+            public static Path Start(Vector3 from, Vector3 speed, Vector3 to, float width, Vector3 off = default) =>
+                new() { From = from, Speed = speed, To = to, Off = off, Length = Mathf.Max(Duration((to - from).magnitude, width), MinTime), Time = 0f };
 
             /// <summary>The share of its time gone (0…1).</summary>
             public float Done => Length > 0f ? Mathf.Clamp01(Time / Length) : 1f;
@@ -90,7 +103,7 @@ namespace Stealth.Player
                     float s = Done;
                     // the speed it came with dies away like a quintic's start, the way itself goes by the reach's two moves
                     float carry = s * (1f - s) * (1f - s) * (1f - s) * (1f + 3f * s);
-                    return From + (To - From) * Reach(s) + Speed * (Length * carry);
+                    return From + (To - From) * Reach(s) + Speed * (Length * carry) + Off * Hover(s);
                 }
             }
         }

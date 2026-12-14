@@ -10,12 +10,14 @@ namespace Stealth.EditorTools
 {
     /// <summary>
     /// Pictures of a hand reaching places with the whole body helping (<see cref="HumanRigReach"/>, <see cref="ReachRules"/>),
-    /// without the game: a table near and far, the floor, a high shelf, a keypad on a wall, low to the side — each from the
-    /// side (as the others see the body) and out of its own eyes (as the player does, the view carried with the leaning
-    /// head), side by side → Logs/poses/_reach/&lt;who&gt;_&lt;place&gt;.png; the log says how far the wrist is off its place,
-    /// how far the body went down and leant, and where the view is. <c>FILM=1</c>: the reach in time instead — still, the
-    /// hand to the place, held, let go, 30 frames a second → Logs/poses/_reach/film/&lt;who&gt;_&lt;place&gt;/ (and the hand's
-    /// speed each frame in the log). Menu Stealth → Human Reach Pictures, or in batch with graphics: <c>Tools/human_reach.sh</c>.
+    /// without the game: a palm laid on a table near and far, on the floor and on a wall high up, a fingertip on a keypad,
+    /// a loose hand low to the side, a pinch in the air, a code typed — each from the side (as the others see the body),
+    /// out of its own eyes (as the player does, the view carried with the leaning head) and close up at the point, side by
+    /// side → Logs/poses/_reach/&lt;who&gt;_&lt;place&gt;.png; the log says how far the fingertip, palm or wrist is off its
+    /// place, how far the body went down and leant, and where the view is. <c>FILM=1</c>: the reach in time instead — still,
+    /// the hand to the place, held (the code's keys tapped one after another), let go, 30 frames a second →
+    /// Logs/poses/_reach/film/&lt;who&gt;_&lt;place&gt;/ (and the hand's speed and the fingertip's depth in the wall
+    /// each frame in the log). Menu Stealth → Human Reach Pictures, or in batch with graphics: <c>Tools/human_reach.sh</c>.
     /// </summary>
     public static class HumanReachSheet
     {
@@ -27,8 +29,10 @@ namespace Stealth.EditorTools
             public bool Left;
             /// <summary>What the point is on: 0 the floor or nothing, 1 a table top, 2 a wall (facing the person).</summary>
             public int On;
-            /// <summary>How the hand goes there: 0 the wrist to the point, the hand loose; 1 the index fingertip on it; 2 the palm on it.</summary>
+            /// <summary>How the hand goes there: 0 the wrist to the point, the hand loose; 1 the index fingertip on it; 2 the palm on it; 3 a pinch at it.</summary>
             public int How;
+            /// <summary>A code typed: the keys one after another, each tapped (off the point, on the wall: right, up).</summary>
+            public Vector2[] Keys;
         }
 
         const int W = 960, H = 600;
@@ -57,7 +61,7 @@ namespace Stealth.EditorTools
             cam.nearClipPlane = player.Camera.nearClipPlane;
             var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             cam.targetTexture = rt;
-            var tex = new Texture2D(W * 2, H, TextureFormat.RGB24, false);
+            var tex = new Texture2D(W * 3, H, TextureFormat.RGB24, false);
             var red = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.9f, 0.15f, 0.1f) };
             var wood = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.55f, 0.42f, 0.3f) };
             var places = new[]
@@ -70,6 +74,12 @@ namespace Stealth.EditorTools
                 new Place { Name = "keypad", Point = new Vector3(0.18f, 1.3f, 0.5f), On = 2, How = 1 },
                 new Place { Name = "keypad_low", Point = new Vector3(0.12f, 1.05f, 0.45f), On = 2, How = 1 },
                 new Place { Name = "low_side", Point = new Vector3(0.5f, 0.45f, 0.2f) },
+                new Place { Name = "pinch", Point = new Vector3(0.2f, 1.1f, 0.4f), How = 3 },
+                new Place
+                {
+                    Name = "code", Point = new Vector3(0.18f, 1.3f, 0.5f), On = 2, How = 1,
+                    Keys = new[] { new Vector2(0f, 0.025f), new Vector2(0.025f, -0.025f), new Vector2(-0.025f, 0f), new Vector2(0f, -0.05f) },
+                },
                 new Place { Name = "left_table", Point = new Vector3(-0.15f, 0.78f, 0.45f), Left = true, On = 1, How = 2 },
             };
             // (the first renders light the floor wrong)
@@ -135,16 +145,28 @@ namespace Stealth.EditorTools
                     var hinge = Vector3.zero;          // the elbow's bend as the take has it, in the upper arm's own axes
                     float worst = 180f;
                     // a still: wanted from the fifth frame on, shot when it is there; a film: still, reach, hold, let go
-                    int frames = film ? FilmFrames : 45;
+                    int frames = film ? (place.Keys != null ? CodeFrames : FilmFrames) : 45;
+                    int letGo = place.Keys != null ? CodeLetGo : FilmLetGo;
+                    var normal = place.On == 2 ? Vector3.back : Vector3.up;
+                    int key = 0;
+                    bool tapped = false;
                     string shots = Path.Combine(dir, "film", $"{who}_{place.Name}");
                     if (film) Directory.CreateDirectory(shots);
                     for (int n = 0; n < frames; n++)
                     {
                         rig.Animator.Update(1f / 30f);
-                        bool wanted = film ? n >= FilmReach && n < FilmLetGo : n >= 4;
-                        var normal = place.On == 2 ? Vector3.back : Vector3.up;
+                        bool wanted = film ? n >= FilmReach && n < letGo : n >= 4;
                         if (wanted && place.How == 0) rig.Reach.Want(place.Left, place.Point, null, 0.1f, HandShape.Relaxed);
-                        if (wanted && place.How == 1) rig.Reach.Touch(place.Left, place.Point, normal, HandShape.Point);
+                        if (wanted && place.How == 1 && place.Keys == null) rig.Reach.Touch(place.Left, place.Point, normal, HandShape.Point);
+                        if (wanted && place.How == 3) rig.Reach.Want(place.Left, place.Point, null, 0.05f, HandShape.Pinch);
+                        if (wanted && place.Keys != null)
+                        {
+                            // each key: there — a tap — when it is done, the next key
+                            var k = place.Keys[key];
+                            rig.Reach.Touch(place.Left, place.Point + new Vector3(k.x, k.y, 0f), normal, HandShape.Point);
+                            if (!tapped && rig.Reach.There(place.Left)) { rig.Reach.Tap(place.Left); tapped = true; }
+                            else if (tapped && !rig.Reach.Tapping(place.Left) && key < place.Keys.Length - 1) { key++; tapped = false; }
+                        }
                         if (wanted && place.How == 2) rig.Reach.Touch(place.Left, place.Point, normal, HandShape.Flat, palm: true, width: 0.1f);
                         rig.AfterAnimation(1f / 30f);
                         // as PlayerMotor does: the view at the body's own eyes' height, carried with the leaning head
@@ -159,8 +181,9 @@ namespace Stealth.EditorTools
                         if (!film) continue;
                         float speed = n > 0 ? (hand.position - was).magnitude * 30f : 0f;
                         was = hand.position;
-                        Debug.Log($"[ReachFilm] {who} {place.Name} {n / 30f:0.000} {speed:0.000} {(hand.position - place.Point).magnitude:0.000} {bend:0}");
-                        Picture(go, rig, cam, rt, tex, head, player.Camera.fieldOfView);
+                        float tipIn = place.How == 1 ? hand.TransformPoint(rig.Fingers.Tip(place.Left, HandShape.Point)).z - place.Point.z : 0f;
+                        Debug.Log($"[ReachFilm] {who} {place.Name} {n / 30f:0.000} {speed:0.000} {(hand.position - place.Point).magnitude:0.000} {bend:0} {tipIn * 1000f:0.0}");
+                        Picture(go, rig, cam, rt, tex, head, player.Camera.fieldOfView, place.Point, normal);
                         File.WriteAllBytes(Path.Combine(shots, $"f{n:000}.png"), tex.EncodeToPNG());
                     }
                     Debug.Log($"[Reach] {who} {place.Name}: the elbow bent {worst:0}° at the least (below 0: bent backwards)");
@@ -183,7 +206,7 @@ namespace Stealth.EditorTools
                               $"(the shoulder {(place.Point - upper.position).magnitude * 100f:0} cm from it, the arm {arm * 100f:0}); " +
                               $"the hips {(rig.Hips.position.y - hips0) * 100f:0} cm up, the trunk bowed {bow:0}° (leant {rig.Reach.m_Leant:0}°); " +
                               $"the view {head.position.x * 100f:0} right {head.position.z * 100f:0} ahead {head.position.y * 100f:0} up (cm)");
-                    Picture(go, rig, cam, rt, tex, head, player.Camera.fieldOfView);
+                    Picture(go, rig, cam, rt, tex, head, player.Camera.fieldOfView, place.Point, normal);
                     File.WriteAllBytes(Path.Combine(dir, $"{who}_{place.Name}.png"), tex.EncodeToPNG());
                     Object.DestroyImmediate(go);
                     Object.DestroyImmediate(head.gameObject);
@@ -194,8 +217,8 @@ namespace Stealth.EditorTools
             Debug.Log($"[Reach] pictures in {dir}");
         }
 
-        /// <summary>From the side, as the others see the body | out of its own eyes.</summary>
-        static void Picture(GameObject go, HumanRig rig, Camera cam, RenderTexture rt, Texture2D tex, Transform head, float fov)
+        /// <summary>From the side, as the others see the body | out of its own eyes | close up at the point.</summary>
+        static void Picture(GameObject go, HumanRig rig, Camera cam, RenderTexture rt, Texture2D tex, Transform head, float fov, Vector3 point, Vector3 normal)
         {
             Show(go, rig, own: false);
             cam.fieldOfView = 40f;
@@ -206,11 +229,19 @@ namespace Stealth.EditorTools
             cam.fieldOfView = fov;
             cam.transform.SetPositionAndRotation(head.position, head.rotation);
             Grab(cam, rt, tex, W);
+            // close up: the hand at its point from the right, a little over it and off the surface
+            Show(go, rig, own: false);
+            cam.fieldOfView = 40f;
+            cam.transform.position = point + Vector3.right * 0.3f + Vector3.up * 0.08f + normal * 0.1f;
+            cam.transform.LookAt(point + normal * 0.03f);
+            Grab(cam, rt, tex, 2 * W);
             tex.Apply();
         }
 
         /// <summary>A film's frames (30 a second): the hand wanted from <see cref="FilmReach"/>, let go at <see cref="FilmLetGo"/>.</summary>
         const int FilmFrames = 72, FilmReach = 8, FilmLetGo = 44;
+        /// <summary>A code's film: longer, the keys typed one after another.</summary>
+        const int CodeFrames = 150, CodeLetGo = 120;
 
         /// <summary>The body as the others see it (the whole skin and the head), or as its owner does (no head, the own skin).</summary>
         static void Show(GameObject go, HumanRig rig, bool own)
