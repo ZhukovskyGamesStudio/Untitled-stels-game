@@ -8,6 +8,17 @@ namespace Stealth.Tests
     public class PlayerRulesTests
     {
         [Test]
+        public void OnALadderTheHandsHoldNothingNotEvenTheMap()
+        {
+            Assert.IsTrue(PlayerRules.HandsHold(false, false, false, false, BodyPose.None, false), "walking: the thing is in the hand");
+            Assert.IsTrue(PlayerRules.HandsHold(false, false, false, false, BodyPose.Work, false), "working with E: still held");
+            Assert.IsFalse(PlayerRules.HandsHold(false, false, false, false, BodyPose.Ladder, false), "both hands are on the rungs");
+            Assert.IsFalse(PlayerRules.HandsHold(false, false, false, true, BodyPose.None, false), "both hands are on the wheel");
+            Assert.IsFalse(PlayerRules.HandsHold(false, false, false, false, BodyPose.None, true), "both hands are in the net");
+            Assert.IsFalse(PlayerRules.HandsHold(true, false, false, false, BodyPose.None, false), "lying");
+        }
+
+        [Test]
         public void OneHitAndYouLieUntilATeammateComes()
         {
             var h = HealthState.Full(0f);

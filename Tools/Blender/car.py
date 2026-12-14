@@ -14,6 +14,12 @@ Contract (metres, Blender: front -Y = Unity +Z, z up, origin on the ground in th
   hopper mouth centre (0, -1.55, 1.56), radius 0.33, a toothed grinder drum inside spinning about x
 Parts: Body, Accent, Dark, Glass, Seat, EyeHead, EyeTail, EyeSpot, EyeDome (the cab's dome light), DarkDome (merged by role) and the animated pivots
 AccentWheelFL/FR/RL/RR (origin at the wheel centre; L = -x), AccentSteering (hub), AccentHopperGrinder (spin axis).
+The cab inside (interior(), the section "cab interior"): CabDash, CabPanel, CabCarpet, CabFloor, CabSteel, CabChrome, CabLiner,
+PrintGauges_Driver (mapped whole onto Covers/car_dials.png, Tools/Art/generate_car_dials.py), EyeTell, and the driver's own
+CabSteel_Driver / CabFloor_Driver / CabChrome_Driver (pedals, ignition; origin on the driver's centre line: the mirrored
+left-hand car moves them without reflecting, CarLook.Mirror) — each its own material (SewerBuilder.CarCab: part
+Cab<X>[_Driver] wears Car<X>). car_upgrades.py stands the radio in the centre stack's pocket and the panic
+button on the dash top over the glovebox: move them with the dash.
 """
 import math
 import os
@@ -286,12 +292,11 @@ def dark():
     parts.append(s.rbox((1.2, 2.04, 0.22), (0, 1.33, 0.63), r=0.02, seg=1))                 # bed sub-frame
     parts.append(s.rbox((1.0, 0.03, 0.36), (0, -2.325, 0.86), r=0.008, seg=1))              # grille backing
     parts.append(s.rbox((0.2, 0.1, 0.08), (0, 2.42, 0.48), r=0.01, seg=1))                  # hitch receiver
-    # cab interior
-    parts.append(s.rbox((1.74, 0.98, 0.1), (0, -0.25, 0.60), r=0.01, seg=1))                # floor
+    # cab: the firewall, the steering column (the rest of the cab is cab(): its own materials)
     parts.append(s.rbox((1.72, 0.06, 0.5), (0, -0.73, 0.75), r=0.01, seg=1))                # firewall
-    parts.append(s.rbox((1.72, 0.22, 0.22), (0, -0.65, 1.07), r=0.04, seg=2, taper=(1.0, 0.8)))  # dashboard
     col = s.rcyl(0.026, 0.28, (0, 0, 0), axis="Z", seg=10, r=0.006, bevel_seg=1)
     parts.append(orient(col, STEER_AXIS, STEER_HUB - STEER_AXIS * 0.15))                     # steering column
+    parts += cab_dark()
     # wheel arch flares (rubber), mud flaps
     for cy in (-AXLE_Y, AXLE_Y):
         pts = arch_points(cy, n=13, radius=ARCH_R + 0.02)
@@ -363,15 +368,16 @@ def spare(rim_only):
 # --------------------------------------------------------------------------- animated small parts
 
 def steering():
-    ring = torus(0.18, 0.022, 20, 6)
-    hub = s.rcyl(0.055, 0.05, (0, 0, -0.01), seg=12, r=0.012, bevel_seg=1)
+    """The wheel: a rim of an oval section (deeper than wide, as a hand closes round it) whose centre line is CarLook's
+    RimRadius, a domed horn pad, three spokes tapering from the pad into the rim."""
+    oval = [(CAB_RIM + 0.019 * math.cos(2 * math.pi * k / 12), 0.025 * math.sin(2 * math.pi * k / 12)) for k in range(12)]
+    ring = revolve(oval, 48)
+    hub = s.lathe([(0.0, -0.035), (0.058, -0.035), (0.07, -0.02), (0.07, 0.0), (0.06, 0.018), (0.035, 0.03), (0.0, 0.034)], seg=28)
     spokes = []
     for t in (math.pi / 2 + math.pi, math.radians(-20), math.radians(200)):
         d = Vector((math.cos(t), math.sin(t), 0))
-        sp = s.rbox((0.15, 0.035, 0.016), (0, 0, 0), r=0.006, seg=1)
-        bmesh.ops.rotate(sp, cent=(0, 0, 0), matrix=Matrix.Rotation(t, 3, "Z"), verts=sp.verts)
-        bmesh.ops.translate(sp, vec=d * 0.115 + Vector((0, 0, -0.006)), verts=sp.verts)
-        spokes.append(sp)
+        sp = s.loft([(0.0, 0.03, 0.011, 3), (0.06, 0.021, 0.009, 3), (0.125, 0.017, 0.01, 3)], seg=12)
+        spokes.append(orient(sp, d, d * 0.045 + Vector((0, 0, -0.006))))
     parts = [ring, hub, *spokes]
     for bm in parts:
         orient(bm, STEER_AXIS, STEER_HUB)
@@ -392,6 +398,302 @@ def grinder():
     return set_pivot(s.part("AccentHopperGrinder", parts), GRINDER)
 
 
+# --------------------------------------------------------------------------- cab interior
+
+# An old work truck's cab, as one is made: a moulded dash with a soft top pad falling from the windscreen to a lip, a gauge
+# pod over the column, a centre stack with two vents, a DIN pocket (car_upgrades.py RADIO sits in it) and the heater's
+# knobs, a glovebox lid in a rubber seal (car_upgrades.py PANIC stands on the dash top over it), round vents at the ends;
+# a column shroud with two stalks and the ignition; hanging clutch and brake pedals and a floor-hinged accelerator; a felt
+# floor pan with the transmission tunnel and a sloping toe board, ribbed rubber mats; the gear lever in a rubber boot and
+# the handbrake on the tunnel; door cards with a vinyl insert, an armrest, a map pocket, the inside handle (where
+# CarDoor's point is), the window crank and the lock knob; a felt headliner with sun visors and the mirror.
+# What makes it read from the seat: the dark dash against the beige door cards and the pale headliner, the pod's brow
+# shading the backlit dials, chrome rings and knobs catching the dome light, the ribbed mats and the pedals' rubber.
+# Materials by part (SewerBuilder.CarCab): CabDash dark moulded plastic, CabPanel beige plastic, CabCarpet felt,
+# CabFloor rubber, CabSteel bare steel, CabChrome bright steel, CabLiner pale felt, Seat vinyl, PrintGauges the printed
+# dials (Tools/Art/generate_car_dials.py), EyeTell the high-beam tell-tale (lit: the beams are always on high).
+
+CAB_RIM = 0.18             # the steering wheel's rim radius (CarLook.RimRadius)
+SEAT_X = (-0.42, 0.42)     # the driver (-x), the passenger
+DASH_X = 0.868             # the dash runs into the door cards
+# the dash's side profile (y, z) round from the firewall: the top pad falls from the cowl to a soft lip over the face
+DASH_PROFILE = [(-0.77, 0.895), (-0.77, 1.205), (-0.70, 1.19), (-0.62, 1.155), (-0.565, 1.125), (-0.535, 1.105),
+                (-0.528, 1.085), (-0.548, 1.07), (-0.548, 0.96), (-0.585, 0.915), (-0.70, 0.895)]
+DASH_FACE_Y = -0.548
+TOE = [(-0.47, 0.60), (-0.76, 0.60), (-0.76, 0.86), (-0.72, 0.86)]   # the toe board's profile (y, z): 46 degrees
+TOE_SLOPE = math.atan2(0.26, 0.25)
+# the gauge pod: the face's middle, turned up 20 degrees towards the driver's eyes; its frame (along, out, up)
+POD = Vector((-0.42, -0.60, 1.20))
+POD_TILT = math.radians(20)
+POD_N = Vector((0, math.cos(POD_TILT), math.sin(POD_TILT)))
+POD_U = Vector((0, -math.sin(POD_TILT), math.cos(POD_TILT)))
+GAUGE_W, GAUGE_H = 0.42, 0.105
+# the dials on the face (Blender x off the middle: +x is the driver's left), radius: fuel, tach, speed, temperature
+# (generate_car_dials.py DIALS: the same centres as shares of the sheet, u to the driver's right)
+DIALS = ((0.16, 0.03), (0.06, 0.0475), (-0.06, 0.0475), (-0.16, 0.03))
+TELL = -0.038              # the high-beam lens: under the face's middle (up the face, metres)
+PEDALS = ((-0.28, 0.085), (-0.44, 0.11))          # clutch, brake: x, pad width
+GAS_X = -0.60
+DRIVER = "_Driver"         # a part laid out for the driver's hands and feet (CarLook.DriverPart): moved, never reflected
+
+
+def pod(dx=0.0, dn=0.0, du=0.0):
+    """A point in the gauge pod's frame: dx along the car's x, dn out of the face, du up it."""
+    return POD + Vector((dx, 0, 0)) + POD_N * dn + POD_U * du
+
+
+def toe_z(y):
+    """The floor's top at y: the pan, rising up the toe board to the firewall."""
+    return max(0.65, 0.60 + (-0.47 - y) * 0.26 / 0.25)
+
+
+def on_toe(size, x, y, lift):
+    """A slab lying on the toe board, `lift` off its face."""
+    n = Vector((0, math.sin(TOE_SLOPE), math.cos(TOE_SLOPE)))
+    return s.rbox(size, Vector((x, y, toe_z(y))) + n * lift, r=0.004, seg=1, rot=(-TOE_SLOPE, 0, 0))
+
+
+def cab_dash():
+    """CabDash: the dash with its padded roll, the gauge cowl, the centre stack and its knobs, the glovebox lid, the vents'
+    rims, the column shroud and its stalks, the door cards' window sills and speaker grilles, the gear knob and the boot's
+    bezel, the handbrake housing, the mirror's body on its ball."""
+    tilt = (POD_TILT, 0, 0)
+    dash = prism(DASH_PROFILE, "X", -DASH_X, DASH_X, r=0.015, seg=2)
+    s.groove(dash, "Z", 0.985, 0.006, 0.004)                                                  # the lower panel's shut line
+    parts = [dash, s.tube([(-DASH_X + 0.01, -0.548, 1.09), (DASH_X - 0.01, -0.548, 1.09)], 0.03, res=3, smooth=False)]
+    # the gauge pod: one cowl grown out of the dash top, its hood shading the dials, hollowed round the face
+    cowl = s.rbox((0.50, 0.21, 0.19), pod(0, -0.045, 0.005), r=0.03, seg=3, rot=tilt, taper=(0.96, 0.9))
+    hollow = s.rbox((0.45, 0.2, 0.128), pod(0, 0.1, -0.002), r=0.018, seg=2, rot=tilt)
+    cowl = s.boolean(cowl, hollow)
+    s.bevel_edges(cowl, 0.006, 2, angle=60)
+    parts.append(cowl)
+    # the centre stack: one moulding from the dash's lip to the tunnel, the radio's DIN pocket cut into it
+    stack = s.rbox((0.35, 0.09, 0.31), (0, -0.58, 1.012), r=0.016, seg=2, taper=(1.0, 0.85))
+    stack = s.boolean(stack, s.rbox((0.306, 0.1, 0.102), (0, -0.525, 1.046), r=0.006, seg=1))
+    s.bevel_edges(stack, 0.003, 1, angle=60)
+    parts.append(stack)
+    for x in (-0.09, 0.0, 0.09):                                                             # the heater's knobs
+        knob = s.lathe([(0.0, 0.0), (0.019, 0.0), (0.019, 0.004), (0.016, 0.008), (0.016, 0.02), (0.012, 0.024), (0.0, 0.024)], seg=18)
+        parts.append(orient(knob, (0, 1, 0), (x, -0.537, 0.955)))
+    for z in (1.12, 1.135, 1.15):                                                            # the vents' louvres
+        parts += s.mirror_x(s.rbox((0.116, 0.012, 0.005), (0.075, -0.532, z), r=0.002, seg=1))
+    # the glovebox lid (its seal is dark: cab_dark)
+    parts.append(s.rbox((0.38, 0.014, 0.12), (0.47, DASH_FACE_Y + 0.003, 1.005), r=0.008, seg=2))
+    # round vents at the dash's ends: a rim and two louvres
+    for x in (-0.745, 0.745):
+        rim = torus(0.036, 0.008, 20, 6)
+        parts.append(orient(rim, (0, 1, 0), (x, DASH_FACE_Y + 0.006, 1.02)))
+        for dz in (-0.01, 0.01):
+            parts.append(s.rbox((0.064, 0.006, 0.007), (x, DASH_FACE_Y + 0.008, 1.02 + dz), r=0.002, seg=1))
+    # the column shroud from the dash to behind the hub, the stalks either side, the window sills of the door cards
+    shroud = s.loft([(-0.30, 0.06, 0.066, 3), (-0.16, 0.055, 0.058, 3), (-0.07, 0.045, 0.046, 3)], seg=16, round_caps=0.012)
+    parts.append(orient(shroud, STEER_AXIS, STEER_HUB))
+    at = STEER_HUB - STEER_AXIS * 0.1
+    for sx in (-1, 1):
+        parts.append(s.tube([at + Vector((sx * 0.03, 0, 0)), at + Vector((sx * 0.1, 0.0, -0.012)),
+                             at + Vector((sx * 0.15, 0.01, -0.03))], 0.006, res=1, segments_per=4))
+        parts.append(s.rcyl(0.011, 0.04, at + Vector((sx * 0.155, 0.011, -0.032)), axis="X", seg=10, r=0.004, bevel_seg=1))
+    parts += s.mirror_x(s.rbox((0.06, 0.94, 0.035), (0.845, -0.25, 1.235), r=0.01, seg=2))
+    grille = [orient(torus(0.058, 0.007, 24, 6), (-1, 0, 0), (0.836, -0.63, 0.80))]            # the doors' speaker grilles
+    grille += [s.rbox((0.006, 0.105 * math.sqrt(1 - (dz / 0.058) ** 2), 0.005), (0.831, -0.63, 0.80 + dz), r=0.0015, seg=1)
+               for dz in (-0.036, -0.018, 0.0, 0.018, 0.036)]
+    for bm in grille:
+        parts += s.mirror_x(bm)
+    # the gear knob, the handbrake's housing on the tunnel, the mirror and its stalk
+    parts.append(s.ball(0.027, (0, -0.352, 1.10), seg=20, scale=(1, 1, 0.9)))
+    parts.append(s.rbox((0.19, 0.21, 0.03), (0, -0.40, 0.82), r=0.012, seg=2, rot=(math.radians(-6), 0, 0)))  # the boot's bezel
+    parts.append(s.rbox((0.06, 0.16, 0.05), (0, -0.02, 0.79), r=0.015, seg=2))
+    parts.append(s.tube([(0, -0.29, 1.752), (0, -0.305, 1.70), (0, -0.318, 1.672)], 0.008, res=1, segments_per=4))
+    parts.append(s.rbox((0.23, 0.035, 0.065), (0, -0.322, 1.655), r=0.014, seg=2, taper=(0.96, 0.8)))
+    parts.append(s.ball(0.012, (0, -0.32, 1.676), seg=12))
+    return parts
+
+
+def cab_panel():
+    """CabPanel: the door cards (an armrest moulded into the card, a map pocket open at the top) and the kick panels
+    under the dash's ends."""
+    card = [s.rbox((0.03, 0.92, 0.58), (0.855, -0.25, 0.94), r=0.012, seg=2),
+            prism([(0.845, 0.86), (0.79, 0.905), (0.79, 0.935), (0.80, 0.948), (0.845, 0.955)], "Y", -0.32, 0.08,
+                  r=0.012, seg=2),                                                                   # armrest
+            s.rbox((0.012, 0.38, 0.09), (0.806, -0.34, 0.735), r=0.005, seg=2),                      # pocket: its lip
+            s.rbox((0.045, 0.38, 0.014), (0.826, -0.34, 0.692), r=0.004, seg=1),                     # its bottom
+            s.rbox((0.045, 0.012, 0.09), (0.826, -0.524, 0.735), r=0.004, seg=1),                    # its ends
+            s.rbox((0.045, 0.012, 0.09), (0.826, -0.156, 0.735), r=0.004, seg=1),
+            s.rbox((0.03, 0.17, 0.24), (0.85, -0.64, 0.80), r=0.01, seg=1)]                          # kick panel
+    parts = []
+    for bm in card:
+        parts += s.mirror_x(bm)
+    return parts
+
+
+def cab_carpet():
+    """CabCarpet: the floor pan, the toe board, the transmission tunnel."""
+    tunnel = s.loft([(-0.76, 0.17, 0.14, 2.6, 0, -0.72), (-0.50, 0.155, 0.12, 2.6, 0, -0.705),
+                     (-0.15, 0.135, 0.10, 2.6, 0, -0.685), (0.22, 0.12, 0.08, 2.6, 0, -0.67)], seg=32, axis="Y")
+    return [s.rbox((1.74, 0.98, 0.1), (0, -0.25, 0.60), r=0.01, seg=1),
+            prism(TOE, "X", -0.85, 0.85, r=0.01, seg=1), tunnel]
+
+
+def cab_floor():
+    """CabFloor (rubber): the ribbed mats on the pan and up the toe board, the gear lever's boot, the handbrake's grip."""
+    parts = []
+    for x in SEAT_X:
+        parts.append(s.rbox((0.44, 0.49, 0.012), (x, -0.285, 0.655), r=0.004, seg=1))
+        for sx in (-1, 1):                                                                    # the mat's raised lip
+            parts.append(s.rbox((0.018, 0.47, 0.016), (x + sx * 0.212, -0.29, 0.662), r=0.006, seg=2))
+        parts.append(s.rbox((0.44, 0.018, 0.016), (x, -0.04, 0.662), r=0.006, seg=2))
+        parts.append(on_toe((0.44, 0.17, 0.012), x, -0.60, 0.004))
+        for k in range(6):
+            parts.append(s.rbox((0.36, 0.014, 0.008), (x, -0.48 + k * 0.07, 0.6635), r=0.003, seg=1))
+        for k in range(2):
+            parts.append(on_toe((0.36, 0.014, 0.008), x, -0.57 - k * 0.06, 0.011))
+    # the gear lever's boot: a soft bellows narrowing up the lever, its folds deeper low down
+    boot = [(0.072, 0.0)]
+    for k in range(1, 15):
+        t = k / 14
+        fold = (0.006 - 0.003 * t) * math.cos(k * math.pi)
+        boot.append((0.068 - 0.05 * t ** 0.8 + fold, 0.105 * t))
+    boot.append((0.0, 0.107))
+    parts.append(s.lathe(boot, seg=24, loc=(0, -0.40, 0.832)))
+    parts.append(s.tube([(0, 0.07, 0.852), (0, 0.15, 0.868)], 0.016, res=1, smooth=False))
+    return parts
+
+
+def pedals_steel():
+    """CabSteel_Driver: the clutch's and the brake's arms and backing plates with their brackets under the dash, the
+    accelerator's hinge."""
+    parts = []
+    rot = (math.radians(30), 0, 0)
+    for x, w in PEDALS:
+        parts.append(s.rbox((0.03, 0.05, 0.04), (x, -0.68, 0.905), r=0.006, seg=1))                       # bracket
+        parts.append(s.tube([(x, -0.68, 0.90), (x, -0.665, 0.845), (x, -0.615, 0.805), (x, -0.572, 0.795)], 0.009,
+                            res=1, segments_per=4))
+        parts.append(s.rbox((w + 0.008, 0.008, 0.08), (x, -0.565, 0.80), r=0.003, seg=1, rot=rot))
+    parts.append(s.rcyl(0.009, 0.07, (GAS_X, -0.50, 0.655), axis="X", seg=10, r=0.003, bevel_seg=1))
+    return parts
+
+
+def pedals_rubber():
+    """CabFloor_Driver: the pedals' ribbed rubber pads, the accelerator's plate."""
+    parts = []
+    n = Vector((0, math.cos(math.radians(30)), math.sin(math.radians(30))))
+    up = Vector((0, -math.sin(math.radians(30)), math.cos(math.radians(30))))
+    for x, w in PEDALS:
+        pad = Vector((x, -0.558, 0.804))
+        parts.append(s.rbox((w, 0.014, 0.074), pad, r=0.006, seg=2, rot=(math.radians(30), 0, 0)))
+        for k in (-1.5, -0.5, 0.5, 1.5):
+            parts.append(s.rbox((w - 0.016, 0.005, 0.006), pad + n * 0.007 + up * (k * 0.016), r=0.002, seg=1,
+                                rot=(math.radians(30), 0, 0)))
+    gas_n = Vector((0, math.cos(math.radians(35)), math.sin(math.radians(35))))
+    gas_up = Vector((0, -math.sin(math.radians(35)), math.cos(math.radians(35))))
+    gas = Vector((GAS_X, -0.50, 0.655)) + gas_up * 0.105
+    parts.append(s.rbox((0.06, 0.01, 0.19), gas, r=0.004, seg=1, rot=(math.radians(35), 0, 0)))
+    for k in range(-3, 4):
+        parts.append(s.rbox((0.048, 0.004, 0.004), gas + gas_n * 0.005 + gas_up * (k * 0.024), r=0.0015, seg=1,
+                            rot=(math.radians(35), 0, 0)))
+    return parts
+
+
+def ignition():
+    """CabChrome_Driver: the ignition lock on the shroud, on the driver's right of the column."""
+    return [s.rcyl(0.015, 0.03, STEER_HUB - STEER_AXIS * 0.2 + Vector((-0.06, 0, 0)), axis="X", seg=12, r=0.004,
+                   bevel_seg=1)]
+
+
+def cab_steel():
+    """CabSteel: the gear lever, the handbrake lever, the sun visors' rods."""
+    parts = []
+    parts.append(s.tube([(0, -0.40, 0.90), (0, -0.392, 0.97), (0, -0.37, 1.02), (0, -0.358, 1.08)], 0.0095, res=1, segments_per=4))
+    parts.append(s.tube([(0, -0.08, 0.80), (0, 0.04, 0.84), (0, 0.10, 0.858)], 0.011, res=1, segments_per=4))
+    for sx in (-1, 1):
+        parts.append(s.tube([(sx * 0.205, -0.326, 1.741), (sx * 0.585, -0.326, 1.741)], 0.006, res=1, smooth=False))
+        parts.append(s.rbox((0.022, 0.022, 0.02), (sx * 0.2, -0.32, 1.752), r=0.005, seg=1))
+    return parts
+
+
+def cab_chrome():
+    """CabChrome: the dials' bezels, the knobs' pointers, the lighter, the glovebox latch, the door handles, window cranks
+    and lock knobs, the headrests' posts, the mirror's glass."""
+    parts = []
+    for dx, r in DIALS:
+        parts.append(orient(torus(r + 0.003, 0.0045, 28, 6), POD_N, pod(dx, 0.003, 0)))
+    for x in (-0.09, 0.0, 0.09):                                                             # the knobs' pointers
+        parts.append(s.rbox((0.003, 0.004, 0.012), (x, -0.5115, 0.963), r=0.001, seg=1))
+    parts.append(s.rcyl(0.014, 0.012, (0, -0.531, 0.895), axis="Y", seg=14, r=0.003, bevel_seg=1))
+    parts.append(s.rbox((0.06, 0.012, 0.016), (0.47, -0.534, 1.045), r=0.005, seg=1))
+    door = [s.rbox((0.016, 0.10, 0.018), (0.828, 0.04, 1.15), r=0.006, seg=1),                     # inside handle
+            s.rcyl(0.02, 0.012, (0.828, -0.16, 1.06), axis="X", seg=14, r=0.003, bevel_seg=1),        # crank boss
+            s.rbox((0.01, 0.014, 0.085), (0.818, -0.16, 1.02), r=0.004, seg=1),                     # crank arm
+            s.rcyl(0.011, 0.035, (0.80, -0.16, 0.985), axis="X", seg=12, r=0.004, bevel_seg=1),       # crank knob
+            s.rcyl(0.007, 0.04, (0.845, 0.13, 1.255), seg=10, r=0.003, bevel_seg=1)]                  # lock knob
+    for bm in door:
+        parts += s.mirror_x(bm)
+    for x in SEAT_X:
+        for dx in (-0.07, 0.07):
+            parts.append(s.rcyl(0.006, 0.09, (x + dx, 0.205, 1.30), seg=8, r=0.002, bevel_seg=1))
+    parts.append(s.rbox((0.205, 0.006, 0.046), (0, -0.3045, 1.654), r=0.008, seg=1))                    # the mirror's glass
+    return parts
+
+
+def cab_liner():
+    """CabLiner: the headliner under the roof with two seams across it, the sun visors folded up against it."""
+    liner = s.rbox((1.70, 0.53, 0.022), (0, -0.045, 1.756), r=0.008, seg=1)
+    for gy in (-0.17, 0.08):
+        s.groove(liner, "Y", gy, 0.008, 0.003)
+    return [liner] + s.mirror_x(s.rbox((0.36, 0.16, 0.024), (0.40, -0.245, 1.736), r=0.01, seg=2))
+
+
+def cab_dark():
+    """The cab's dark bits (in Dark): the defroster's slot, the vents' throats, the radio pocket's back, the glovebox's
+    seal, the switches, the door handles' cups, the speakers, the seats' pedestals."""
+    parts = [s.rbox((1.3, 0.035, 0.012), (0, -0.725, 1.1954), r=0.004, seg=1, rot=(math.radians(-12), 0, 0)),
+             s.rbox((0.31, 0.012, 0.105), (0, -0.585, 1.046), r=0.003, seg=1),
+             s.rbox((0.392, 0.006, 0.132), (0.47, DASH_FACE_Y + 0.001, 1.005), r=0.004, seg=1)]
+    parts += s.mirror_x(s.rbox((0.12, 0.012, 0.045), (0.075, -0.538, 1.135), r=0.003, seg=1))
+    for x in (-0.745, 0.745):
+        parts.append(s.rcyl(0.036, 0.012, (x, DASH_FACE_Y, 1.02), axis="Y", seg=20, r=0.002, bevel_seg=1))
+    for x in (-0.11, -0.07, 0.07, 0.11):
+        parts.append(s.rbox((0.03, 0.012, 0.018), (x, -0.533, 0.895), r=0.003, seg=1))
+    for bm in (s.rbox((0.012, 0.14, 0.05), (0.838, 0.04, 1.15), r=0.004, seg=1),
+               s.rcyl(0.058, 0.006, (0.835, -0.63, 0.80), axis="X", seg=20, r=0.002, bevel_seg=1)):
+        parts += s.mirror_x(bm)
+    for x in SEAT_X:
+        parts.append(s.rbox((0.40, 0.36, 0.06), (x, -0.01, 0.625), r=0.01, seg=1))
+    return parts
+
+
+def gauges():
+    """PrintGauges_Driver: the dials' printed face in the pod, mapped whole onto car_dials.png (u to the driver's right)."""
+    obj = s.part("PrintGauges" + DRIVER, [s.rbox((GAUGE_W, 0.004, GAUGE_H), pod(), r=0.001, seg=1, rot=(POD_TILT, 0, 0))])
+    me = obj.data
+    uv = me.uv_layers.active.data
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            p = me.vertices[me.loops[li].vertex_index].co - POD
+            uv[li].uv = (0.5 - p.x / GAUGE_W, 0.5 + p.dot(POD_U) / GAUGE_H)
+    return obj
+
+
+def tell_tale():
+    """EyeTell: the high-beam lens low between the big dials."""
+    lens = s.rcyl(0.006, 0.006, (0, 0, 0), seg=12, r=0.002, bevel_seg=1)
+    return [orient(lens, POD_N, pod(0, 0.003, TELL))]
+
+
+def interior():
+    """The cab's parts, each its own material (SewerBuilder.PaintCar). What is laid out for the driver's own hands and
+    feet (the printed dials, the pedals, the ignition) is its own part named …_Driver with its origin on the driver's
+    centre line: the left-hand car, the model mirrored, carries these over to its driver's side without reflecting them
+    (CarLook.Mirror) — the figures read, the accelerator stays under the right foot."""
+    driver = [gauges(), s.part("CabSteel" + DRIVER, pedals_steel()), s.part("CabFloor" + DRIVER, pedals_rubber()),
+              s.part("CabChrome" + DRIVER, ignition())]
+    for obj in driver:
+        set_pivot(obj, (SEAT_X[0], 0, 0))
+    return [s.part("CabDash", cab_dash()), s.part("CabPanel", cab_panel()), s.part("CabCarpet", cab_carpet()),
+            s.part("CabFloor", cab_floor()), s.part("CabSteel", cab_steel()), s.part("CabChrome", cab_chrome()),
+            s.part("CabLiner", cab_liner()), s.part("EyeTell", tell_tale())] + driver
+
+
 # --------------------------------------------------------------------------- glass, seats, lights
 
 def glass():
@@ -404,13 +706,46 @@ def glass():
     return parts
 
 
+def pillow(size, crown, face, seams, seam_axis):
+    """A padded cushion at the origin: a rounded box whose big `face` ("top": +z, "front": -y) is gridded and bulges by
+    `crown` in its middle, the pleats' seams pulled in across it (at `seams` along `seam_axis`)."""
+    bm = s.rbox(size, r=0.04, seg=3)
+    hx, hy, hz = (v / 2 for v in size)
+    if face == "top":
+        big = [f for f in bm.faces if f.normal.z > 0.99]
+    else:
+        big = [f for f in bm.faces if f.normal.y < -0.99]
+    edges = list({e for f in big for e in f.edges})
+    bmesh.ops.subdivide_edges(bm, edges=edges, cuts=5, use_grid_fill=True)
+    for v in bm.verts:
+        if face == "top" and v.co.z > hz - 1e-4:
+            v.co.z += crown * max(0.0, 1 - (v.co.x / hx) ** 2) * max(0.0, 1 - (v.co.y / hy) ** 2)
+        elif face == "front" and v.co.y < -hy + 1e-4:
+            v.co.y -= crown * max(0.0, 1 - (v.co.x / hx) ** 2) * max(0.0, 1 - (v.co.z / hz) ** 2)
+    for g in seams:
+        s.groove(bm, seam_axis, g, 0.01, 0.005)
+    return bm
+
+
 def seats():
+    """Two vinyl buckets: a crowned, pleated cushion (its top at z 0.75, where a sitter's seat point is) with a rolled
+    front edge and side bolsters, a thick crowned backrest leaning back 9 degrees with its own bolsters, a headrest on two
+    posts (CabChrome: cab_chrome), the pedestal under it dark (cab_dark); the door cards' pleated vinyl inserts."""
     parts = []
-    for x in (-0.42, 0.42):
-        parts.append(s.rbox((0.5, 0.44, 0.15), (x, -0.01, 0.675), r=0.05, seg=2))              # cushion, top z 0.75
-        parts.append(s.rbox((0.5, 0.13, 0.6), (x, 0.125, 1.0), r=0.05, seg=1, rot=(math.radians(-9), 0, 0)))
-        parts.append(s.rbox((0.28, 0.1, 0.12), (x, 0.17, 1.33), r=0.035, seg=1))                # headrest
-    return parts
+    lean_back = (math.radians(-9), 0, 0)
+    for x in SEAT_X:
+        parts.append(s.place(pillow((0.40, 0.44, 0.11), 0.016, "top", (-0.11, -0.03, 0.05, 0.13), "Y"), (x, -0.01, 0.687)))
+        parts.append(s.rcyl(0.045, 0.40, (x, -0.212, 0.702), axis="X", seg=16, r=0.02, bevel_seg=2))  # rolled front
+        back = pillow((0.40, 0.15, 0.56), 0.02, "front", (-0.17, -0.07, 0.03, 0.13), "Z")
+        parts.append(s.place(back, (x, 0.145, 1.01), lean_back))
+        for sx in (-1, 1):
+            parts.append(s.rbox((0.08, 0.44, 0.11), (x + sx * 0.21, -0.005, 0.71), r=0.045, seg=3))     # cushion bolsters
+            parts.append(s.place(s.rbox((0.08, 0.17, 0.52), r=0.045, seg=3), (x + sx * 0.21, 0.125, 1.0), lean_back))
+        parts.append(s.rbox((0.26, 0.085, 0.14), (x, 0.205, 1.40), r=0.04, seg=3))                  # headrest
+    insert = s.rbox((0.012, 0.56, 0.20), (0.838, -0.32, 1.06), r=0.004, seg=1)                     # the door cards' vinyl
+    for gy in (-0.48, -0.40, -0.32, -0.24, -0.16):
+        s.groove(insert, "Y", gy, 0.008, 0.003)
+    return parts + s.mirror_x(insert)
 
 
 def head_lights():
@@ -428,12 +763,13 @@ def spot_lights():
 
 def dome_light():
     """The cab's dome light under the roof, over the seats' middle: a warm lens (EyeDome)."""
-    return [s.rbox((0.24, 0.13, 0.022), (0, -0.12, 1.752), r=0.01, seg=2)]
+    return [s.rbox((0.13, 0.08, 0.02), (0, -0.12, 1.736), r=0.009, seg=2)]
 
 
 def dome_bezel():
-    """Its dark plastic frame against the headliner (DarkDome)."""
-    return [s.rbox((0.29, 0.17, 0.014), (0, -0.12, 1.761), r=0.012, seg=2)]
+    """Its dark plastic frame against the headliner and its rocker switch (DarkDome)."""
+    return [s.rbox((0.19, 0.115, 0.014), (0, -0.12, 1.741), r=0.012, seg=2),
+            s.rbox((0.022, 0.014, 0.012), (0.08, -0.12, 1.731), r=0.004, seg=1)]
 
 
 # --------------------------------------------------------------------------- build and export
@@ -446,6 +782,7 @@ def build():
     objs += [wheel("AccentWheelFL", -1, -AXLE_Y), wheel("AccentWheelFR", 1, -AXLE_Y),
              wheel("AccentWheelRL", -1, AXLE_Y), wheel("AccentWheelRR", 1, AXLE_Y)]
     objs += [steering(), grinder()]
+    objs += interior()
     return objs
 
 
@@ -454,5 +791,5 @@ if __name__ == "__main__":
                                                                                    "Art", "Models")
     objs = build()
     bpy.context.view_layer.update()  # pivots moved: meshfix reads matrix_world
-    meshfix.fix_objects(objs, floor=False, name="pickup", pinned=lambda n: n.startswith(PIVOTS))
+    meshfix.fix_objects(objs, floor=False, name="pickup", pinned=lambda n: n.startswith(PIVOTS) or n.endswith(DRIVER))
     s.export_fbx(os.path.join(root, "Car", "pickup.fbx"), objs)

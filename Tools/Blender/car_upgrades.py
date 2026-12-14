@@ -498,7 +498,7 @@ def engine3():
             s.part("Trim_Engine3_Rams", trim), s.part("EyeBeacon_Engine3", beacon)]
 
 
-PANIC = Vector((0.42, -0.62, 1.18))    # the dash's top over the glovebox (car.dark: the dashboard's top at z 1.18)
+PANIC = Vector((0.42, -0.62, 1.16))    # the dash's top over the glovebox (car.DASH_PROFILE: z 1.155 at y -0.62)
 PANIC_TILT = math.radians(28)          # tipped back towards the seats
 
 
@@ -527,7 +527,7 @@ def build_panic():
             s.part("TrimHandle_Panic_Button", [dome]), s.part("Trim_Panic_Guard", [hoop])]
 
 
-RADIO = Vector((0.0, -0.528, 1.045))   # the middle of the dash's face towards the seats (car.dark: the dashboard, its face at y -0.54)
+RADIO = Vector((0.0, -0.528, 1.045))   # in the centre stack's DIN pocket (car.cab_dash: its face at y -0.535)
 
 
 def build_radio():

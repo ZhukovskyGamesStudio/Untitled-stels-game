@@ -533,17 +533,48 @@ namespace Stealth.EditorTools
 
         static Material CarMat(string name) => AssetDatabase.LoadAssetAtPath<Material>($"{CarMaterials}/{name}.mat");
 
+        /// <summary>
+        /// The cab's materials (car.py interior(): a part Cab&lt;X&gt; wears Car&lt;X&gt;; the seats and the steering wheel too):
+        /// one of our tiled surfaces (<see cref="SurfacesBuilder.SetSurface"/>), its colour, how small the surface is drawn.
+        /// </summary>
+        static readonly (string name, string surface, Color color, float scale)[] CarCab =
+        {
+            ("CarDash", "plastic_rough", new Color(0.2f, 0.2f, 0.21f), 0.35f),      // the dash, the stack, the shroud: dark moulded plastic
+            ("CarPanel", "plastic_rough", new Color(0.52f, 0.48f, 0.42f), 0.35f),   // the door cards and the kick panels: beige
+            ("CarCarpet", "felt", new Color(0.24f, 0.22f, 0.2f), 0.6f),             // the floor pan, the toe board, the tunnel
+            ("CarFloor", "rubber", new Color(0.2f, 0.2f, 0.2f), 0.4f),              // the mats, the pedals' pads, the gear lever's boot
+            ("CarSteel", "steel", new Color(0.55f, 0.56f, 0.58f), 0.3f),            // the pedals' arms, the levers, the visors' rods
+            ("CarChrome", "steel", new Color(0.82f, 0.82f, 0.84f), 0.2f),           // bezels, knobs, handles, cranks
+            ("CarLiner", "felt", new Color(0.68f, 0.65f, 0.58f), 0.6f),             // the headliner and the sun visors
+            ("CarSeat", "leather", new Color(0.32f, 0.22f, 0.15f), 0.5f),           // the seats and the door cards' inserts: brown vinyl
+            ("CarGrip", "plastic", new Color(0.18f, 0.18f, 0.19f), 0.3f),           // the steering wheel
+        };
+
         static void BuildCarMaterials()
         {
             Mat("Car", "CarBody", new Color(0.78f, 0.36f, 0.12f), smoothness: 0.55f);
             Mat("Car", "CarAccent", new Color(0.2f, 0.21f, 0.22f), smoothness: 0.6f);
             Mat("Car", "CarDark", new Color(0.06f, 0.06f, 0.065f), smoothness: 0.2f);
             Mat("Car", "CarTyre", new Color(0.09f, 0.09f, 0.095f), smoothness: 0.15f);
-            Mat("Car", "CarSeat", new Color(0.32f, 0.22f, 0.15f), smoothness: 0.3f);
             Mat("Car", "CarHead", new Color(1f, 0.96f, 0.85f), new Color(4f, 3.7f, 3f));
             Mat("Car", "CarTail", new Color(1f, 0.15f, 0.1f), new Color(3f, 0.3f, 0.2f));
             Mat("Car", "CarSpot", new Color(1f, 0.85f, 0.5f), new Color(2.5f, 2.1f, 1.2f));
             Mat("Car", "CarDome", new Color(1f, 0.9f, 0.7f), new Color(2.2f, 1.9f, 1.35f)); // the cab's dome light: a real lamp
+            // the cab inside (car.py interior()): what each part is made of, worn by daily hard use
+            foreach (var (name, surface, color, scale) in CarCab)
+            {
+                var m = Mat("Car", name, color);
+                SurfacesBuilder.SetSurface(m, surface, color, scale, wear: 0.5f, thing: true);
+                EditorUtility.SetDirty(m);
+            }
+            // the printed dials (Tools/Art/generate_car_dials.py), backlit dimly: the figures and needles glow, the black stays black
+            var dials = FamiliesBuilder.Tex($"{Root}/Art/Textures/Covers/car_dials.png");
+            var gauges = Mat("Car", "CarGauges", Color.white, new Color(0.45f, 0.45f, 0.45f), smoothness: 0.6f);
+            gauges.SetTexture("_BaseMap", dials);
+            gauges.SetTexture("_EmissionMap", dials);
+            gauges.EnableKeyword("_EMISSION");
+            EditorUtility.SetDirty(gauges);
+            Mat("Car", "CarTell", new Color(0.3f, 0.5f, 1f), new Color(0.9f, 1.5f, 4f)); // the high-beam tell-tale: the beams are always on high
             // Dark tinted glass: it darkens what is behind it and catches the lamps in a soft, broad sheen.
             // - No sky: the sky mirrors nothing down there (RenderSettings.reflectionIntensity 0); a room's probe (RoomProbes) does.
             // - Not smoothness 0.95: its lamp highlight was a pin of HDR light the bloom blew into a blob in the middle of the
@@ -568,9 +599,13 @@ namespace Stealth.EditorTools
             {
                 string n = r.gameObject.name;
                 r.sharedMaterial = n.StartsWith("AccentWheel") ? CarMat("CarTyre")
+                    : n.StartsWith("AccentSteering") ? CarMat("CarGrip")
+                    : n.StartsWith("Cab") ? CarMat("Car" + n.Substring(3).Replace(CarLook.DriverPart, ""))
+                    : n.StartsWith("PrintGauges") ? CarMat("CarGauges")
                     : n.StartsWith("EyeHead") ? CarMat("CarHead")
                     : n.StartsWith("EyeTail") ? CarMat("CarTail")
                     : n.StartsWith("EyeDome") ? CarMat("CarDome")
+                    : n.StartsWith("EyeTell") ? CarMat("CarTell")
                     : n.StartsWith("Eye") ? CarMat("CarSpot")
                     : n.StartsWith("Glass") ? CarMat("CarGlass")
                     : n.StartsWith("Seat") ? CarMat("CarSeat")
@@ -578,6 +613,7 @@ namespace Stealth.EditorTools
                     : n.StartsWith("Accent") ? CarMat("CarAccent")
                     : CarMat("CarBody");
                 if (n.StartsWith("Eye") || n.StartsWith("Glass")) r.shadowCastingMode = ShadowCastingMode.Off;
+                if (r.sharedMaterial == null) Debug.LogError($"[Builder] the car's part {n} has no material (SewerBuilder.CarCab)");
             }
         }
 

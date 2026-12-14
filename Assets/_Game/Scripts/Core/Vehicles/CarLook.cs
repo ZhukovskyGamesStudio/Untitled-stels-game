@@ -29,9 +29,17 @@ namespace Stealth.Vehicles
         public static bool NeedsMirror(CarSettings s) => (s ?? new CarSettings()).LeftHandDrive != ModelIsLeftHand;
 
         /// <summary>
+        /// The name ending of a model part laid out for the driver's own hands and feet (car.py interior(): the printed dials,
+        /// the pedals, the ignition), its origin on the driver's centre line: mirrored, it moves to the other side but is not
+        /// reflected — the dials' figures still read, the accelerator stays under the right foot.
+        /// </summary>
+        public const string DriverPart = "_Driver";
+
+        /// <summary>
         /// Mirror everything under <paramref name="root"/> across its YZ plane, without touching <paramref name="root"/> itself:
-        /// each direct child gets the mirrored pose and a flipped X scale. Rotations stay proper, so whatever the car turns
-        /// later (wheels, the steering wheel) still turns the right way. Call before reading the parts' rest poses.
+        /// each direct child gets the mirrored pose and a flipped X scale (a <see cref="DriverPart"/> only the pose: moved, not
+        /// reflected). Rotations stay proper, so whatever the car turns later (wheels, the steering wheel) still turns the right
+        /// way. Call before reading the parts' rest poses.
         /// </summary>
         public static void Mirror(Transform root)
         {
@@ -42,6 +50,7 @@ namespace Stealth.Vehicles
                 var p = c.localPosition;
                 c.localPosition = new Vector3(-p.x, p.y, p.z);
                 c.localRotation = Mirror(c.localRotation);
+                if (c.name.EndsWith(DriverPart)) continue;
                 var s = c.localScale;
                 c.localScale = new Vector3(-s.x, s.y, s.z);
             }

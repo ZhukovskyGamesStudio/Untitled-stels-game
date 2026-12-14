@@ -127,7 +127,7 @@ namespace Stealth.Tests
         /// a dim emission just looks like a material that ignores the lamps. Unlit only for effects and the gas behind windows.
         /// </summary>
         /// <summary>Things that only decorate (desk monitors, lamp shades and bulbs, server lights, a vending machine's glass): a faint glow, below the bloom — they must not draw the eye away from what the player can use.</summary>
-        public static readonly HashSet<string> DimDecor = new() { "PropScreen", "ScreenStatic", "ScreenNoSignal", "ScreenBoot", "LampShade", "LampBulb", "RackLights", "VendingGlass", "MachineLit", "MachineGlow", "Displays", "MedGlow" };
+        public static readonly HashSet<string> DimDecor = new() { "PropScreen", "ScreenStatic", "ScreenNoSignal", "ScreenBoot", "LampShade", "LampBulb", "RackLights", "VendingGlass", "MachineLit", "MachineGlow", "Displays", "MedGlow", "CarGauges" };
 
         /// <summary>
         /// A see-through material stays out of the screen-space effects (AssetBuilder.NoScreenReflections): drawn into the

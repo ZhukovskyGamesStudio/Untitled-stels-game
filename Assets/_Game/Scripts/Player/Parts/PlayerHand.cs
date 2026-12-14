@@ -210,6 +210,9 @@ namespace Stealth.Player
         /// <summary>The top of the closed fist over the anchor (the grip's axis), metres: a compact thing rests there.</summary>
         internal const float FistTop = 0.035f;
 
+        /// <summary>The hands hold the hand slot's thing now (<see cref="PlayerRules.HandsHold"/>): the map and any thing alike.</summary>
+        bool HandsHold => PlayerRules.HandsHold(m_Player.Downed, m_Player.InHatch, m_Player.UsingTerminal != null, m_Player.Driving, m_Player.Pose, m_Player.Netted);
+
         /// <summary>
         /// Every peer: what the hand slot holds is in the hand — its own model if it has one (a key, the speaker, the
         /// screwdriver…), else its piece in its colour, sized to the hand. The flashlight and the map have their own.
@@ -221,10 +224,9 @@ namespace Stealth.Player
             var inv = m_Player.Inventory;
             int hand = inv != null ? inv.Backpack.HandIndex() : -1;
             int shape = -1, color = 0;
-            if (hand >= 0 && !m_Player.Downed && !m_Player.InHatch && m_Player.UsingTerminal == null && !m_Player.Driving && m_Player.Pose != BodyPose.Ladder && !m_Player.Netted)
+            if (hand >= 0 && HandsHold)
             {
-                // (not at the wheel: both hands are on it — a passenger holds his thing; not on a ladder: both hands are on
-                // its rungs; not in a net: they are in it)
+                // (a passenger holds their thing: only the driver's hands are on the wheel)
                 var e = inv.Items[hand];
                 // (the flashlight too, by its grip like any thing; without a grip of it: its own view model, below)
                 bool ownWay = e.Shape == Items.ItemCatalog.ShelterMap || (e.Shape == Items.ItemCatalog.Flashlight && !TorchByGrip);
@@ -335,7 +337,7 @@ namespace Stealth.Player
             {
                 var inv = m_Player.Inventory;
                 int hand = inv != null ? inv.Backpack.HandIndex() : -1;
-                bool show = hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.ShelterMap && !m_Player.Downed && !m_Player.InHatch && m_Player.UsingTerminal == null && !m_Player.Driving;
+                bool show = hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.ShelterMap && HandsHold;
                 if (m_Player.HeldMap.activeSelf != show) m_Player.HeldMap.SetActive(show);
                 if (!show) m_MapUp = false;
                 if (m_Player.IsOwner) RaiseMap(show);
@@ -346,8 +348,7 @@ namespace Stealth.Player
             {
                 var inv = m_Player.Inventory;
                 int hand = inv != null ? inv.Backpack.HandIndex() : -1;
-                bool show = m_Player.IsOwner && !TorchByGrip && hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.Flashlight && !m_Player.Downed && !m_Player.InHatch && m_Player.UsingTerminal == null
-                            && m_Player.Pose != BodyPose.Ladder && !m_Player.Netted;
+                bool show = m_Player.IsOwner && !TorchByGrip && hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.Flashlight && HandsHold;
                 if (m_Player.ViewFlashlight.activeSelf != show) m_Player.ViewFlashlight.SetActive(show);
             }
             if (m_Player.EyeGlow != null)
