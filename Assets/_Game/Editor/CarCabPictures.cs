@@ -46,7 +46,9 @@ namespace Stealth.EditorTools
         {
             new() { Name = "driver", Seat = 0, At = new Vector3(0.40f, 1.3f, 2.6f), Fov = 75f },
             new() { Name = "passenger", Seat = 1, At = new Vector3(0f, 1.3f, 2.6f), Fov = 75f },
-            new() { Name = "rear_seat", Seat = 2, At = new Vector3(0.3f, 1.3f, 2.4f), Fov = 75f },
+            new() { Name = "cab_middle", Seat = 2, At = new Vector3(0f, 1.3f, 2.6f), Fov = 75f },
+            new() { Name = "saloon_seat", Seat = 9, At = new Vector3(0.3f, 1.3f, 2.4f), Fov = 75f },
+            new() { Name = "saloon", Seat = -1, From = new Vector3(0f, 1.78f, -2.5f), At = new Vector3(0f, 1.05f, 1.2f), Fov = 75f },
             new() { Name = "front34", Seat = -1, From = new Vector3(-4.5f, 2.4f, 6.2f), At = new Vector3(0f, 1.0f, 0f), Fov = 45f, Outside = true },
             new() { Name = "slide_side", Seat = -1, From = new Vector3(7.5f, 1.4f, 0.4f), At = new Vector3(0f, 1.0f, 0f), Fov = 45f, Outside = true },
             new() { Name = "rear34", Seat = -1, From = new Vector3(4.2f, 2.6f, -6.6f), At = new Vector3(0f, 1.0f, -0.3f), Fov = 45f, Outside = true },

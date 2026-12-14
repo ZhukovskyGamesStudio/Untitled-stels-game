@@ -103,7 +103,7 @@ namespace Stealth.Game
             if (m_Game.StorageBotPrefab == null) return;
             var trunk = StorageBot.TrunkSpot();
             var at = trunk ?? Basement.StashSpot(l.Cellar);
-            var facing = TheCar != null && TheCar.Bed != null ? -TheCar.Bed.forward : Vector3.left;
+            var facing = StorageBot.Berth is Transform berth ? -berth.forward : Vector3.left;
             facing.y = 0f;
             var go = Session.Spawn(m_Game.StorageBotPrefab, at, Quaternion.LookRotation(facing.sqrMagnitude > 1e-4f ? facing : Vector3.left));
             m_Game.Spawned.Add(go);

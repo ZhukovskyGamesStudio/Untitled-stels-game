@@ -78,6 +78,16 @@ namespace Stealth.Vehicles
             m_Back = parent.InverseTransformVector(-car.forward * (length * 0.96f));
         }
 
+        /// <summary>Where the door's origin is with the door shut, in the world (the sliding door's middle, a hinged door's hinge).</summary>
+        public Vector3 ShutPosition
+        {
+            get
+            {
+                ReadRest();
+                return m_Ready && transform.parent != null ? transform.parent.TransformPoint(m_RestPosition) : transform.position;
+            }
+        }
+
         /// <summary>How long a part is along the car (its mesh's box seen in the car's space), metres.</summary>
         static float AlongCar(Transform car, Transform part, Bounds local)
         {

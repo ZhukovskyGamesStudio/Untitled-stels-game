@@ -13,8 +13,9 @@ namespace Stealth.EditorTools
     /// <summary>
     /// The asset builder's minibus (see <see cref="AssetBuilder"/>): BuildVan — the team's car while
     /// <see cref="CarSettings.Van"/> is on, the same <see cref="Car"/> as the pickup without its shredder, workbench and
-    /// upgrades: the model (Tools/Blender/van.py), four seats behind doors that open (<see cref="CarOpening"/>), the
-    /// luggage room's floor for the bed, colliders, lights, the engine's loop.
+    /// upgrades: the model (Tools/Blender/van.py), a GAZ-322132 route taxi's fourteen seats (the driver and 13 passengers)
+    /// behind doors that open (<see cref="CarOpening"/>), the bed's grid on the floor under the back rows, colliders,
+    /// lights, the engine's loop.
     /// </summary>
     public static class VanBuilder
     {
@@ -28,8 +29,23 @@ namespace Stealth.EditorTools
             ("DoorRearR", CarDoors.Rear, CarOpening.Motion.Hinge, 100f),
         };
 
-        /// <summary>The seats' cushion tops (van.py CUSHION_Z) and where along the van the two rows stand (Unity z = −Blender y).</summary>
-        const float SeatTop = 1.05f, FrontRow = 0.95f, RearRow = -0.15f, SeatX = 0.45f;
+        /// <summary>The seats' cushion tops (van.py CUSHION_Z).</summary>
+        const float SeatTop = 1.05f;
+
+        /// <summary>
+        /// The seats as van.py SEATS has them, in Blender's metres (x: the driver's side −, the door side +; y: back +) and
+        /// the door each is reached through: the driver; the cab's double seat (the window's, the middle) through the
+        /// passenger's door; the saloon's rows from the front (doubles on the driver's side, a single on the door side past
+        /// the sliding door), the bench of three by the rear doors — all through the sliding door.
+        /// </summary>
+        static readonly (float x, float y, int door)[] SeatPlan =
+        {
+            (-0.45f, -0.95f, CarDoors.Driver), (0.78f, -0.95f, CarDoors.Passenger), (0.39f, -0.95f, CarDoors.Passenger),
+            (-0.74f, 0.02f, CarDoors.Slide), (-0.31f, 0.02f, CarDoors.Slide),
+            (-0.74f, 0.76f, CarDoors.Slide), (-0.31f, 0.76f, CarDoors.Slide), (0.74f, 0.76f, CarDoors.Slide),
+            (-0.74f, 1.50f, CarDoors.Slide), (-0.31f, 1.50f, CarDoors.Slide), (0.74f, 1.50f, CarDoors.Slide),
+            (-0.62f, 2.22f, CarDoors.Slide), (0f, 2.22f, CarDoors.Slide), (0.62f, 2.22f, CarDoors.Slide),
+        };
 
         internal static GameObject BuildVan(CargoPiece piece)
         {
@@ -71,20 +87,16 @@ namespace Stealth.EditorTools
             }
             car.Doors = doors.ToArray();
 
-            // the driver behind the model's steering wheel, the passenger beside, the rear row behind the sliding door
-            float driverX = car.Steering != null ? root.transform.InverseTransformPoint(car.Steering.position).x : SeatX;
-            var seatPoints = new[]
+            // the seats where the model has them (the import mirrors Blender's x, Blender's back +y is Unity's −z)
+            car.Seats = new Transform[SeatPlan.Length];
+            for (int i = 0; i < SeatPlan.Length; i++)
             {
-                new Vector3(driverX, SeatTop, FrontRow), new Vector3(-driverX, SeatTop, FrontRow),
-                new Vector3(-SeatX, SeatTop, RearRow), new Vector3(SeatX, SeatTop, RearRow),
-            };
-            car.Seats = new Transform[Car.SeatCount];
-            for (int i = 0; i < Car.SeatCount; i++)
-            {
-                var s = Child(root.transform, $"Seat{i}", seatPoints[i]);
+                var (x, y, door) = SeatPlan[i];
+                var s = Child(root.transform, $"Seat{i}", new Vector3(-x, SeatTop, -y));
                 var use = s.AddComponent<CarSeat>();
                 use.Car = car;
                 use.Seat = i;
+                use.Door = door;
                 car.Seats[i] = s.transform;
             }
             // the cab doors from inside: E at the door gets one out
@@ -95,25 +107,29 @@ namespace Stealth.EditorTools
                 door.Seat = seat;
             }
 
-            // the luggage room: its floor at the rear doors (van.py: floor top z 0.65, the doors at y 2.75)
+            // the bed: its grid on the floor from the rear doors forward, under the back rows' seats (van.py: floor top z 0.65, the doors at y 2.75)
             car.Bed = Child(root.transform, "Bed", new Vector3(0f, 0.66f, -2.68f)).transform;
             car.CargoRoot = Child(root.transform, "Cargo").transform;
+            // Linus's den: the floor by the sliding door (van.py: the door side Blender +x = Unity −x, the opening's middle
+            // at y −0.1), +Z into the van — he hops out through the door
+            car.Den = Child(root.transform, "Den", new Vector3(-0.55f, 0.66f, 0.1f)).transform;
+            car.Den.localRotation = Quaternion.Euler(0f, 90f, 0f);
             car.Board = SewerBuilder.BuildBedBoard(car.Bed);
 
             // solid: the chassis under the floor and the box above it; the hull (for the walls ahead) is not a collider of its own
             var chassis = Child(root.transform, "Chassis").AddComponent<BoxCollider>();
             chassis.center = new Vector3(0f, 0.55f, 0f);
-            chassis.size = new Vector3(1.98f, 0.5f, 5.6f);
+            chassis.size = new Vector3(2.04f, 0.5f, 5.6f);
             car.Chassis = chassis;
             var cab = Child(root.transform, "Cab").AddComponent<BoxCollider>();
             cab.center = new Vector3(0f, 1.5f, -0.4f);
-            cab.size = new Vector3(1.98f, 1.4f, 4.7f);
+            cab.size = new Vector3(2.04f, 1.4f, 4.7f);
             var nose = Child(root.transform, "Nose").AddComponent<BoxCollider>();
             nose.center = new Vector3(0f, 0.95f, 2.35f);
-            nose.size = new Vector3(1.98f, 0.4f, 0.8f);
+            nose.size = new Vector3(2.04f, 0.4f, 0.8f);
             var hull = Child(root.transform, "Hull").AddComponent<BoxCollider>();
             hull.center = new Vector3(0f, 1.15f, 0f);
-            hull.size = new Vector3(2.05f, 2.0f, 5.7f);
+            hull.size = new Vector3(2.11f, 2.0f, 5.7f);
             hull.enabled = false;
             car.Hull = hull;
 

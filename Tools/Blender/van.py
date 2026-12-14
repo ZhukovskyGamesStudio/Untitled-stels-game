@@ -3,22 +3,24 @@ form only, in its real size and proportions, no shredder, no workbench, no upgra
 
 What a GAZelle minibus is: a short sloping bonnet ahead of a tall box body on a 2.9 m wheelbase; a steep windscreen,
 two hinged cab doors with the front wheel arch cut into their bottom corner, a sliding door on the kerb side behind the
-passenger's door, a row of saloon windows, two hinged rear doors. Inside: the driver's and the passenger's seats with
-the engine cover between them, the dash with the wheel, a row of passenger seats behind, the luggage room at the back.
+passenger's door, a row of saloon windows, two hinged rear doors. Inside, as a GAZ-322132 route taxi (13 passengers and the driver): the driver's seat, the engine
+cover, a double passenger seat in the cab; in the saloon forward-facing rows — doubles along the driver's side, singles
+on the door side behind the sliding door, a bench of three across the back by the rear doors.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/van.py -- Assets/_Game/Art/Models
       (writes <root>/Car/van.fbx)
 
 Contract (metres, Blender: front -Y = Unity +Z, z up, origin on the ground in the middle of the wheelbase), as the
 pickup's (car.py) so the same game code drives it:
-  length 5.5 (y -2.75 .. +2.75), width 2.0, roof z 2.2, floor top z 0.65
+  length 5.5 (y -2.75 .. +2.75), width 2.06, roof z 2.2, floor top z 0.65 (the GAZ-322132: 5500 x 2075 x 2200, base 2900)
   wheels r 0.36, width 0.22, centres x = +-0.84, y = -1.65 (front) / +1.25 (rear), z 0.36
   built right-hand drive like the pickup (the game mirrors it for a left-hand car, CarLook.Mirror): the driver at
   x -0.45, the sliding door on the passenger's side (+x)
-  seats: front (+-0.45, -0.95), rear row (+-0.45, 0.15), cushion tops z 1.05
+  seats (SEATS, the game's order): the driver, the cab's window seat, its middle seat, then the saloon row by row from
+  the front, each row from the driver's side; cushion tops z 1.05
   steering wheel hub (-0.45, -1.45, 1.42) facing the driver: the pickup's place from the seat (0.5 ahead, 0.37 up),
   the same rim and column tilt (CarLook.RimRadius, SteeringAxis)
-  the luggage room's floor at the rear doors (0, 2.70, 0.65): the car's Bed
+  the floor at the rear doors (0, 2.70, 0.65): the car's Bed (its grid runs under the back rows)
 Parts: Body (the paint), Accent, Dark, Glass, Seat, EyeHead, EyeTail, EyeDome, DarkDome, CabDash, CabFloor,
 CabLiner, the pivots AccentWheelFL/FR/RL/RR and AccentSteering, and the doors (SewerBuilder.BuildVan, CarOpening):
 DoorFront0 (the driver's, -x) and DoorFront1 hinged at their front edge, DoorSlide, DoorRearL (-x) / DoorRearR hinged
@@ -39,7 +41,7 @@ import meshfix  # noqa: E402
 import shapes as s  # noqa: E402
 
 NOSE_Y, TAIL_Y = -2.75, 2.75
-HALF_W = 1.0
+HALF_W = 1.03
 SKIN = 0.04                 # the body's sheet with its frame
 WHEEL_R, WHEEL_W, WHEEL_X = 0.36, 0.22, 0.84
 FRONT_Y, REAR_Y = -1.65, 1.25
@@ -55,10 +57,18 @@ FRONT_DOOR = (-1.90, -0.79)   # the cab doors' span along the body
 B_PILLAR = (-0.78, -0.70)
 SLIDE = (-0.69, 0.52)         # the sliding door's opening (+x)
 REAR_POST = 0.90              # the rear doors meet the corner posts here
-SEAT_X = (-0.45, 0.45)
-FRONT_SEAT_Y, REAR_SEAT_Y = -0.95, 0.15
+CAB_Y = -0.95                 # the cab's seats
+DRIVER_X = -0.45
 CUSHION_Z = 1.05
-STEER_HUB = Vector((SEAT_X[0], FRONT_SEAT_Y - 0.50, CUSHION_Z + 0.37))
+# (x, y, width): the driver, the cab's double seat (window, middle), the saloon's rows (doubles on the driver's side,
+# a single on the door side once past the sliding door's opening), the back bench of three
+ROWS_Y = (0.02, 0.76, 1.50)
+BENCH_Y = 2.22
+SEATS = ([(DRIVER_X, CAB_Y, 0.48), (0.78, CAB_Y, 0.39), (0.39, CAB_Y, 0.39)]
+         + [(-0.74, ROWS_Y[0], 0.42), (-0.31, ROWS_Y[0], 0.42)]
+         + [seat for y in ROWS_Y[1:] for seat in ((-0.74, y, 0.42), (-0.31, y, 0.42), (0.74, y, 0.42))]
+         + [(x, BENCH_Y, 0.58) for x in (-0.62, 0.0, 0.62)])
+STEER_HUB = Vector((DRIVER_X, CAB_Y - 0.50, CUSHION_Z + 0.37))
 DOORS = ("DoorFront0", "DoorFront1", "DoorSlide", "DoorRearL", "DoorRearR")
 PIVOTS = ("AccentWheel", "AccentSteering")
 
@@ -290,23 +300,32 @@ def steering():
 
 # --------------------------------------------------------------------------- inside
 
-def seat(x, y):
+def seat(x, y, w):
     """A plain seat: a cushion (its top at CUSHION_Z, where a sitter's seat point is), a backrest leaning back, a
-    headrest."""
+    headrest; a double seat is two of them side by side, each its own cushion."""
     lean = (math.radians(-10), 0, 0)
-    return [s.rbox((0.48, 0.48, 0.13), (x, y, CUSHION_Z - 0.065), r=0.04, seg=3),
-            s.place(s.rbox((0.48, 0.13, 0.62), r=0.045, seg=3), (x, y + 0.27, CUSHION_Z + 0.30), lean),
-            s.rbox((0.28, 0.09, 0.16), (x, y + 0.36, CUSHION_Z + 0.70), r=0.04, seg=3)]
+    w -= 0.012  # (a seam between neighbours)
+    return [s.rbox((w, 0.46, 0.13), (x, y, CUSHION_Z - 0.065), r=0.04, seg=3),
+            s.place(s.rbox((w, 0.12, 0.60), r=0.045, seg=3), (x, y + 0.26, CUSHION_Z + 0.30), lean),
+            s.rbox((min(0.28, w - 0.1), 0.09, 0.15), (x, y + 0.35, CUSHION_Z + 0.68), r=0.04, seg=3)]
 
 
 def seats():
-    return [b for x in SEAT_X for y in (FRONT_SEAT_Y, REAR_SEAT_Y) for b in seat(x, y)]
+    return [b for x, y, w in SEATS for b in seat(x, y, w)]
 
 
 def seat_frames():
-    """The seats' dark pedestals on the floor (Dark)."""
-    return [s.rbox((0.40, 0.40, CUSHION_Z - 0.13 - FLOOR_Z + 0.01), (x, y, (FLOOR_Z + CUSHION_Z - 0.13) / 2), r=0.01, seg=1)
-            for x in SEAT_X for y in (FRONT_SEAT_Y, REAR_SEAT_Y)]
+    """The seats' frames (Dark): two legs on the floor under each cushion's front and back, a rail between them —
+    open underneath, where bags go (the Bed's grid runs under the back rows)."""
+    parts = []
+    top = CUSHION_Z - 0.13
+    for x, y, w in SEATS:
+        for dx in (-1, 1):
+            leg_x = x + dx * (w / 2 - 0.06)
+            for dy in (-0.15, 0.15):
+                parts.append(s.rbox((0.03, 0.03, top - FLOOR_Z + 0.01), (leg_x, y + dy, (FLOOR_Z + top) / 2), r=0.004, seg=1))
+            parts.append(s.rbox((0.03, 0.34, 0.03), (leg_x, y, top - 0.02), r=0.004, seg=1))
+    return parts
 
 
 def dash():
@@ -315,8 +334,8 @@ def dash():
     profile = [(SCREEN_BASE[0] - 0.01, FLOOR_Z), (SCREEN_BASE[0] - 0.01, SCREEN_BASE[1] + 0.02), (-1.82, 1.31), (-1.68, 1.30),
                (-1.62, 1.25), (-1.62, 1.02), (-1.74, FLOOR_Z)]
     parts = [car.prism(profile, "X", -HALF_W + SKIN - 0.004, HALF_W - SKIN + 0.004, r=0.03, seg=2),
-             s.rbox((0.44, 0.16, 0.12), (SEAT_X[0], -1.72, 1.33), r=0.04, seg=2),
-             s.rbox((0.42, 0.62, 0.32), (0, -1.40, FLOOR_Z + 0.15), r=0.08, seg=3)]
+             s.rbox((0.44, 0.16, 0.12), (DRIVER_X, -1.72, 1.33), r=0.04, seg=2),
+             s.rbox((0.34, 0.62, 0.32), (-0.02, -1.40, FLOOR_Z + 0.15), r=0.08, seg=3)]
     return parts
 
 
@@ -325,8 +344,8 @@ def cab_dark():
     axis = car.STEER_AXIS
     parts = [s.tube([STEER_HUB - axis * 0.025, STEER_HUB - axis * 0.30], 0.035, res=1, smooth=False)]
     for dx in (-0.09, 0.09):
-        parts.append(s.rcyl(0.055, 0.01, (SEAT_X[0] + dx, -1.637, 1.335), axis="Y", seg=20, r=0.002, bevel_seg=1))
-    lever0 = Vector((0, -1.30, FLOOR_Z + 0.30))
+        parts.append(s.rcyl(0.055, 0.01, (DRIVER_X + dx, -1.637, 1.335), axis="Y", seg=20, r=0.002, bevel_seg=1))
+    lever0 = Vector((-0.02, -1.30, FLOOR_Z + 0.30))
     parts += [s.tube([lever0, lever0 + Vector((0, 0.06, 0.28))], 0.011, res=1, smooth=False),
               s.ball(0.03, lever0 + Vector((0, 0.065, 0.30)), seg=12)]
     return parts

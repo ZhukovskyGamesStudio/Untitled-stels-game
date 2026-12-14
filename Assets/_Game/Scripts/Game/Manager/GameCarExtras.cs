@@ -66,10 +66,10 @@ namespace Stealth.Game
             {
                 if (p == null || car.SeatOf(p.ClientId) >= 0) continue;
                 int free = -1;
-                for (int i = 0; i < Car.SeatCount && free < 0 && !p.Downed; i++)
+                for (int i = 0; i < car.SeatCount && free < 0 && !p.Downed; i++)
                     if (car.OccupantOf(i) == Car.Nobody) free = i;
                 if (free >= 0) car.SitServer(p, free);
-                else p.Placement.PlaceServer(car.ExitPoint(n % Car.SeatCount) + car.transform.forward * (0.6f * (n / Car.SeatCount)), car.transform.eulerAngles.y);
+                else p.Placement.PlaceServer(car.ExitPoint(n % car.SeatCount) + car.transform.forward * (0.6f * (n / car.SeatCount)), car.transform.eulerAngles.y);
                 n++;
             }
             m_Game.TeleportCharge = 0;

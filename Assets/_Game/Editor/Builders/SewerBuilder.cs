@@ -941,8 +941,8 @@ namespace Stealth.EditorTools
                 new Vector3(driverX, 0.75f, -0.05f), new Vector3(-driverX, 0.75f, -0.05f),
                 new Vector3(-0.5f, 1.12f, -1.95f), new Vector3(0.5f, 1.12f, -1.95f),
             };
-            car.Seats = new Transform[Car.SeatCount];
-            for (int i = 0; i < Car.SeatCount; i++)
+            car.Seats = new Transform[seatPoints.Length];
+            for (int i = 0; i < seatPoints.Length; i++)
             {
                 var s = Child(root.transform, $"Seat{i}", seatPoints[i]);
                 var use = s.AddComponent<CarSeat>();

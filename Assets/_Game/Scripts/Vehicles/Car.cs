@@ -27,7 +27,6 @@ namespace Stealth.Vehicles
 
         // the scene's one-of-a-kind objects it uses (null when there is none)
         public static Car Active { get; private set; }
-        public const int SeatCount = 4;
         public const ulong Nobody = ulong.MaxValue;
 
         [Header("Model")]
@@ -45,8 +44,8 @@ namespace Stealth.Vehicles
         [SerializeField] internal Renderer[] LightGlow;
 
         [Header("Use")]
-        [Tooltip("Driver, passenger, bed left, bed right: where a sitting player's feet go (facing forward).")]
-        [SerializeField] internal Transform[] Seats = new Transform[SeatCount];
+        [Tooltip("The driver's, the passenger's, then the rest (the pickup's bed, the van's cab middle seat and saloon): where a sitting player's feet go (facing forward); each carries its CarSeat.")]
+        [SerializeField] internal Transform[] Seats = System.Array.Empty<Transform>();
         [Tooltip("The bed's floor at the tailgate, in the middle: +Z towards the cab, +X across.")]
         public Transform Bed;
         [SerializeField] internal CargoPiece CargoPrefab;
@@ -54,6 +53,8 @@ namespace Stealth.Vehicles
         [SerializeField] internal Transform CargoRoot;
         [Tooltip("The bed's grid on its floor, shown while a thing is dragged near the car (BedBoard).")]
         public BedBoard Board;
+        [Tooltip("Where Linus curls up, +Z into the car (he hops out the other way): the van's floor by the sliding door; none — the bed by the tailgate.")]
+        [SerializeField] internal Transform Den;
         [Tooltip("The doors that open (the van's, CarOpening: both rear leaves are one door); none on the pickup, whose seats are free to take.")]
         [SerializeField] internal CarOpening[] Doors;
         [Tooltip("The solid hull: what stops at walls.")]
@@ -66,7 +67,7 @@ namespace Stealth.Vehicles
         public bool HasAuthority { get; set; } = true;
         public bool IsServer { get; private set; } = true;
 
-        readonly ulong[] m_Occupants = { Nobody, Nobody, Nobody, Nobody };
+        ulong[] m_Occupants = System.Array.Empty<ulong>();
         byte m_DoorsOpen;
         ICarLink m_Link;
         CarPhysics m_Physics;
@@ -111,8 +112,25 @@ namespace Stealth.Vehicles
         static readonly RaycastHit[] s_Hits = new RaycastHit[16];
         static readonly Collider[] s_Overlaps = new Collider[16];
 
-        public IReadOnlyList<ulong> Occupants => m_Occupants;
-        public ulong Driver => m_Occupants[0];
+        public IReadOnlyList<ulong> Occupants => Occupied;
+        public ulong Driver => OccupantOf(0);
+
+        /// <summary>How many seats it has (the pickup 4, the van 14).</summary>
+        public int SeatCount => Seats != null ? Seats.Length : 0;
+
+        /// <summary>Who sits where, one per seat (sized to the seats the first time it is asked).</summary>
+        ulong[] Occupied
+        {
+            get
+            {
+                if (m_Occupants.Length != SeatCount)
+                {
+                    m_Occupants = new ulong[SeatCount];
+                    System.Array.Fill(m_Occupants, Nobody);
+                }
+                return m_Occupants;
+            }
+        }
         public bool EngineOn => Driver != Nobody;
         /// <summary>The shredder has things to chew (CarShredder): its blades spin fast.</summary>
         public bool Grinding { get; set; }
@@ -174,15 +192,22 @@ namespace Stealth.Vehicles
             if (CarLook.NeedsMirror(settings)) MirrorSides();
         }
 
-        /// <summary>The steering wheel to the other side: the model mirrored, the driver's and the passenger's seats swapped.</summary>
+        /// <summary>The steering wheel to the other side: the model mirrored, every seat with it (the driver's and the passenger's swapped).</summary>
         void MirrorSides()
         {
             CarLook.Mirror(Model);
-            for (int i = 0; i < 2 && i < Seats.Length; i++)
+            for (int i = 0; i < Seats.Length; i++)
             {
                 if (Seats[i] == null) continue;
                 var p = Seats[i].localPosition;
                 Seats[i].localPosition = new Vector3(-p.x, p.y, p.z);
+            }
+            if (Den != null)
+            {
+                var p = Den.localPosition;
+                var f = Den.localRotation * Vector3.forward;
+                Den.localPosition = new Vector3(-p.x, p.y, p.z);
+                Den.localRotation = Quaternion.LookRotation(new Vector3(-f.x, f.y, f.z), Vector3.up);
             }
         }
 
@@ -202,11 +227,20 @@ namespace Stealth.Vehicles
 
         public int SeatOf(ulong client)
         {
-            for (int i = 0; i < SeatCount; i++) if (m_Occupants[i] == client) return i;
+            var occupied = Occupied;
+            for (int i = 0; i < occupied.Length; i++) if (occupied[i] == client) return i;
             return -1;
         }
 
-        public ulong OccupantOf(int seat) => seat >= 0 && seat < SeatCount ? m_Occupants[seat] : Nobody;
+        public ulong OccupantOf(int seat) => seat >= 0 && seat < SeatCount ? Occupied[seat] : Nobody;
+
+        /// <summary>The door a seat is reached through (<see cref="CarSeat.Door"/>, <see cref="CarDoors"/>); −1 none.</summary>
+        public int DoorOf(int seat)
+        {
+            if (seat < 0 || seat >= SeatCount || Seats[seat] == null) return -1;
+            var use = Seats[seat].GetComponent<CarSeat>();
+            return use != null ? use.Door : -1;
+        }
 
         // ------------------------------------------------------------------ doors
 
@@ -220,7 +254,7 @@ namespace Stealth.Vehicles
         public bool DoorOpen(int door) => !HasDoors || CarDoors.IsOpen(m_DoorsOpen, door);
 
         /// <summary>One can sit down on this seat now: its door is open (a car with no doors: always).</summary>
-        public bool CanSit(int seat) => !HasDoors || CarDoors.CanSit(m_DoorsOpen, seat);
+        public bool CanSit(int seat) => !HasDoors || CarDoors.CanSit(m_DoorsOpen, DoorOf(seat));
 
         /// <summary>Client: the doors as the server has them.</summary>
         public void ApplyDoors(byte open) => m_DoorsOpen = open;
@@ -241,53 +275,68 @@ namespace Stealth.Vehicles
             if (HasDoors) m_DoorsOpen = CarDoors.Set(m_DoorsOpen, door, open);
         }
 
-        /// <summary>Which side of the car a door is on (+1 its right, −1 its left; 0 if it has no such door).</summary>
-        float SideOf(int door)
+        /// <summary>A part of this door (the first of the rear leaves), or null (no such door, no doors).</summary>
+        CarOpening PartOf(int door)
         {
-            if (!HasDoors) return 0f;
-            foreach (var d in Doors)
-                if (d != null && d.Door == door) return Mathf.Sign(transform.InverseTransformPoint(d.transform.position).x);
-            return 0f;
+            if (!HasDoors || door < 0) return null;
+            foreach (var d in Doors) if (d != null && d.Door == door) return d;
+            return null;
         }
+
+        /// <summary>How far out from the middle one stands getting out through a door: clear of the body (half 1.03 m) and the capsule.</summary>
+        const float DoorExit = 1.75f;
 
         /// <summary>Client: the seats as the server has them.</summary>
         public void ApplySeats(IReadOnlyList<ulong> seats)
         {
-            for (int i = 0; i < SeatCount && i < seats.Count; i++) m_Occupants[i] = seats[i];
+            var occupied = Occupied;
+            for (int i = 0; i < occupied.Length; i++) occupied[i] = i < seats.Count ? seats[i] : Nobody;
         }
 
         /// <summary>Server: a player gets in (onto a free seat) or out (pressing on their own seat).</summary>
         public void SitServer(PlayerController player, int seat)
         {
             if (player == null || seat < 0 || seat >= SeatCount) return;
+            var occupied = Occupied;
             int now = SeatOf(player.ClientId);
             if (now == seat)
             {
-                m_Occupants[seat] = Nobody;
-                if (HasDoors) m_DoorsOpen = CarDoors.AfterLeaving(m_DoorsOpen, seat); // (one's way out stands open)
+                occupied[seat] = Nobody;
+                if (HasDoors) m_DoorsOpen = CarDoors.AfterLeaving(m_DoorsOpen, DoorOf(seat)); // (one's way out stands open)
                 return;
             }
-            if (m_Occupants[seat] != Nobody || player.Downed || !CanSit(seat)) return;
-            if (now >= 0) m_Occupants[now] = Nobody;
-            m_Occupants[seat] = player.ClientId;
-            if (HasDoors) m_DoorsOpen = CarDoors.AfterSitting(m_DoorsOpen, seat); // (the cab door shuts behind them)
+            if (occupied[seat] != Nobody || player.Downed || !CanSit(seat)) return;
+            if (now >= 0) occupied[now] = Nobody;
+            occupied[seat] = player.ClientId;
+            if (HasDoors) m_DoorsOpen = CarDoors.AfterSitting(m_DoorsOpen, DoorOf(seat)); // (a cab door shuts behind them)
         }
 
         /// <summary>Server: everybody out (the drive to the next house, a player who left the session).</summary>
         public void ClearSeatsServer(System.Predicate<ulong> keep = null)
         {
-            for (int i = 0; i < SeatCount; i++)
-                if (m_Occupants[i] != Nobody && (keep == null || !keep(m_Occupants[i]))) m_Occupants[i] = Nobody;
+            var occupied = Occupied;
+            for (int i = 0; i < occupied.Length; i++)
+                if (occupied[i] != Nobody && (keep == null || !keep(occupied[i]))) occupied[i] = Nobody;
         }
 
-        /// <summary>Where a player gets out of a seat: beside the car on its side (or behind the tailgate for the bed).</summary>
+        /// <summary>
+        /// Where a player gets out of a seat: beside the car on its side; the van's out through the seat's door — beside the
+        /// cab door level with the seat, the saloon's in front of the sliding door's opening.
+        /// </summary>
         public Vector3 ExitPoint(int seat)
         {
-            var s = Seats[Mathf.Clamp(seat, 0, SeatCount - 1)];
+            var s = SeatCount > 0 ? Seats[Mathf.Clamp(seat, 0, SeatCount - 1)] : null;
             if (s == null) return transform.position + transform.right * 1.8f;
-            float side = Mathf.Sign(transform.InverseTransformPoint(s.position).x);
-            // the van's rear row gets out through the sliding door, whichever side of the row it sat on
-            if (seat >= 2 && SideOf(CarDoors.Slide) is var slide && slide != 0f) side = slide;
+            var local = transform.InverseTransformPoint(s.position);
+            int door = DoorOf(seat);
+            if (PartOf(door) is CarOpening part)
+            {
+                var shut = transform.InverseTransformPoint(part.ShutPosition);
+                float z = door == CarDoors.Slide ? shut.z : local.z;
+                var outside = transform.TransformPoint(new Vector3((shut.x < 0f ? -1f : 1f) * DoorExit, 0f, z));
+                return new Vector3(outside.x, transform.position.y + 0.1f, outside.z);
+            }
+            float side = Mathf.Sign(local.x);
             if (side == 0f) side = 1f;
             var at = s.position + transform.right * side * 1.7f;
             return new Vector3(at.x, transform.position.y + 0.1f, at.z);

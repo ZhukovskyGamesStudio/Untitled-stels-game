@@ -11,8 +11,10 @@ namespace Stealth.Vehicles
     public class CarSeat : Interactable
     {
         [SerializeField] internal Car Car;
-        [Tooltip("Which seat: 0 the driver's, 1 the passenger's, 2–3 the bed.")]
+        [Tooltip("Which seat: 0 the driver's, 1 the passenger's by the window, then the rest (the pickup's bed, the van's cab middle seat and saloon).")]
         [SerializeField] internal int Seat;
+        [Tooltip("The door it is reached through (CarDoors: 0 the driver's, 1 the passenger's, 2 the sliding door); −1 none (the pickup).")]
+        [SerializeField] internal int Door = -1;
 
         public override UseKind Kind => UseKind.CarSeat;
         public override float Reach => 2.1f;
