@@ -1,0 +1,149 @@
+using UnityEngine;
+
+namespace Stealth.Player
+{
+    /// <summary>
+    /// How the whole body helps a hand reach a point (pure, tested): the shoulder girdle goes with a raised arm, the trunk
+    /// leans towards what is out of the arm's reach, the knees bend for what is low. One rule for every hand that goes to
+    /// a place in the world (<c>HumanRigReach</c>, a held thing's grip, a ladder's rung).
+    /// </summary>
+    public static class ReachRules
+    {
+        /// <summary>
+        /// The scapulohumeral rhythm — the same numbers as the takes (Tools/Blender/humanlib/trunk.py, girdle_lift): the first
+        /// <see cref="GirdleFree"/> degrees of raising an arm are its own joint's, then the collar bone lifts the shoulder's
+        /// point <see cref="GirdleShare"/> of every degree more, up to <see cref="GirdleMost"/>.
+        /// </summary>
+        public const float GirdleFree = 30f, GirdleShare = 0.28f, GirdleMost = 38f;
+        /// <summary>How far the collar bone swings forward after an arm pointing ahead, and back after one pointing behind, degrees (trunk.py, girdle_ahead).</summary>
+        public const float GirdleAhead = 16f, GirdleBack = 10f;
+
+        /// <summary>How far the collar bone lifts the shoulder's point (degrees) for an arm raised <paramref name="raised"/> degrees from hanging.</summary>
+        public static float GirdleLift(float raised) => Mathf.Clamp((raised - GirdleFree) * GirdleShare, 0f, GirdleMost);
+
+        /// <summary>How far the collar bone swings forward (degrees; back: negative) for an arm whose direction is <paramref name="ahead"/> (−1…1) to the body's front.</summary>
+        public static float GirdleSwing(float ahead) => Mathf.Clamp01(ahead) * GirdleAhead + Mathf.Clamp(ahead, -1f, 0f) * GirdleBack;
+
+        /// <summary>The collar bone's length, from the breastbone's notch to the shoulder's point, metres for a person of scale 1.</summary>
+        public const float Clavicle = 0.15f;
+
+        /// <summary>
+        /// How far the shoulder girdle carries the shoulder's joint for an arm pointing from <paramref name="shoulder"/> at
+        /// <paramref name="target"/> (<see cref="GirdleLift"/> up, <see cref="GirdleSwing"/> along the way to it): a raised arm's
+        /// shoulder comes up to meet the thing, so the trunk need not bow for it.
+        /// </summary>
+        public static Vector3 GirdleCarry(Vector3 shoulder, Vector3 target, Vector3 up, float size)
+        {
+            var to = target - shoulder;
+            if (to.sqrMagnitude < 1e-8f) return Vector3.zero;
+            var dir = to.normalized;
+            var level = Vector3.ProjectOnPlane(dir, up);
+            float lift = GirdleLift(Vector3.Angle(-up, dir)) * Mathf.Deg2Rad, swing = GirdleSwing(level.magnitude) * Mathf.Deg2Rad;
+            float bone = Clavicle * size;
+            return up * (bone * Mathf.Sin(lift)) + (level.sqrMagnitude > 1e-8f ? level.normalized * (bone * Mathf.Sin(swing)) : Vector3.zero);
+        }
+
+        /// <summary>
+        /// How far from the shoulder a hand is held without effort, a share of the arm's length: a straight, locked arm is
+        /// not how a person reaches — past this the body comes along.
+        /// </summary>
+        public const float Comfort = 0.92f;
+        /// <summary>The most the trunk leans towards a thing, degrees (bent at the hips and the loins).</summary>
+        public const float MostLean = 75f;
+        /// <summary>
+        /// Under this height over the floor a thing is reached by bending the knees too, metres for a person of scale 1; for
+        /// every metre lower the hips go <see cref="DropShare"/> of it down, at most <see cref="MostDrop"/>.
+        /// </summary>
+        public const float KneeHigh = 0.75f, DropShare = 0.8f, MostDrop = 0.5f;
+
+        /// <summary>What the body does for a hand: the hips down by <see cref="Drop"/> metres, the trunk leant <see cref="Lean"/> degrees about <see cref="Axis"/> (through the hips).</summary>
+        public readonly struct Help
+        {
+            public readonly float Drop, Lean;
+            public readonly Vector3 Axis;
+            public Help(float drop, float lean, Vector3 axis) { Drop = drop; Lean = lean; Axis = axis; }
+            public static readonly Help None = new(0f, 0f, Vector3.right);
+        }
+
+        /// <summary>
+        /// What the body does so a hand reaches <paramref name="target"/>: its shoulder at <paramref name="shoulder"/>, the
+        /// arm <paramref name="arm"/> long, the hips at <paramref name="hips"/>, the floor at <paramref name="floor"/>
+        /// (height), <paramref name="up"/> the body's up, <paramref name="size"/> its scale. A low thing: the knees bend first;
+        /// then the trunk leans towards the thing, the least that brings the shoulder within <see cref="Comfort"/> of it.
+        /// </summary>
+        public static Help For(Vector3 shoulder, float arm, Vector3 hips, float floor, Vector3 up, float size, Vector3 target)
+        {
+            up = up.normalized;
+            float low = KneeHigh * size - (Vector3.Dot(target, up) - floor);
+            float drop = Mathf.Clamp(low * DropShare, 0f, MostDrop * size);
+            var down = up * drop;
+            float lean = LeanFor(shoulder - down, arm, hips - down, up, size, target, out var axis);
+            return new Help(drop, lean, axis);
+        }
+
+        /// <summary>
+        /// How far the trunk leans (degrees, about <paramref name="axis"/> through the hips — level, across the way from the
+        /// shoulder to the thing) so a hand reaches <paramref name="target"/>: the least lean that brings the shoulder within
+        /// <see cref="Comfort"/> of the arm's length; if none does, the lean that brings it closest — none at all where
+        /// leaning does not help (a thing high overhead: bowing only takes the shoulder from it).
+        /// </summary>
+        public static float LeanFor(Vector3 shoulder, float arm, Vector3 hips, Vector3 up, float size, Vector3 target, out Vector3 axis)
+        {
+            up = up.normalized;
+            axis = Vector3.right;
+            float reach = arm * Comfort;
+            if ((target - shoulder - GirdleCarry(shoulder, target, up, size)).magnitude <= reach) return 0f;
+            // the way from the reaching arm's shoulder, not from the hips: a thing a little to the side of the middle is reached
+            // by bowing ahead, the arm going to the side — the trunk leans aside only for a thing well out to the side
+            var way = Vector3.ProjectOnPlane(target - shoulder, up);
+            if (way.sqrMagnitude < 1e-8f) way = Vector3.ProjectOnPlane(shoulder - hips, up);
+            if (way.sqrMagnitude < 1e-8f) return 0f;
+            axis = Vector3.Cross(up, way.normalized);
+            var ax = axis;
+            float Gap(float degrees)
+            {
+                var s = Leant(shoulder, hips, ax, up, degrees, size);
+                return (target - s - GirdleCarry(s, target, up, size)).magnitude;
+            }
+            // the first lean that is close enough, in steps; then halved down to it
+            float best = 0f, bestGap = Gap(0f);
+            for (float l = LeanStep; l <= MostLean + 1e-3f; l += LeanStep)
+            {
+                float g = Gap(l);
+                if (g <= reach)
+                {
+                    float lo = l - LeanStep, hi = l;
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float mid = (lo + hi) * 0.5f;
+                        if (Gap(mid) > reach) lo = mid;
+                        else hi = mid;
+                    }
+                    return hi;
+                }
+                if (g < bestGap) { best = l; bestGap = g; }
+            }
+            return Gap(0f) - bestGap > LeanWorth * size ? best : 0f;
+        }
+
+        /// <summary>The steps a lean is tried in, degrees, and the least it must bring the hand closer to be worth it, metres.</summary>
+        const float LeanStep = 5f, LeanWorth = 0.02f;
+
+        /// <summary>
+        /// How far the hips go back as the trunk bows forward, metres at a full bow for a person of scale 1 — the body's
+        /// weight kept over the feet (a person bowing to the floor pushes the seat back, he does not tip over his toes).
+        /// </summary>
+        public const float HipsBack = 0.2f;
+
+        /// <summary>Where the hips go for a lean of <paramref name="degrees"/> about <paramref name="axis"/>: back, away from the way the trunk leans.</summary>
+        public static Vector3 HipsShift(Vector3 axis, Vector3 up, float degrees, float size) =>
+            -Vector3.Cross(axis, up).normalized * (HipsBack * size * Mathf.Sin(degrees * Mathf.Deg2Rad));
+
+        /// <summary>Where a point of the trunk goes when it leans <paramref name="degrees"/> about <paramref name="axis"/> through the hips (the hips going back: <see cref="HipsShift"/>).</summary>
+        public static Vector3 Leant(Vector3 point, Vector3 hips, Vector3 axis, Vector3 up, float degrees, float size) =>
+            hips + HipsShift(axis, up, degrees, size) + Quaternion.AngleAxis(degrees, axis) * (point - hips);
+
+        /// <summary>How a lean is shared along the trunk: the pelvis (at the hips), the loins, the chest.</summary>
+        public const float PelvisShare = 0.55f, LoinsShare = 0.3f, ChestShare = 0.15f;
+    }
+}

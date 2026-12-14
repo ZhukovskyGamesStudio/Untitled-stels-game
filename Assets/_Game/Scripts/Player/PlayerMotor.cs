@@ -90,6 +90,8 @@ namespace Stealth.Player
         /// of): the view stands and crouches at them, not at a height of its own.
         /// </summary>
         public float BodyEyes { get; set; }
+        /// <summary>How far the body's own eyes moved level to help a hand reach (world; <see cref="HumanRig.ViewLean"/>): the view goes with them.</summary>
+        public Vector3 BodyLean { get; set; }
         /// <summary>Sitting in the car: no walking, falling or crouching (the car carries the player).</summary>
         public bool Seated { get; set; }
 
@@ -286,7 +288,9 @@ namespace Stealth.Player
             var bob = MovementMath.HeadBob(m_BobPhase, amplitude);
             m_Dip = MovementMath.SpringStep(m_Dip, ref m_DipVelocity, 0f, 2.2f, 0.7f, dt);
             m_Dip = Mathf.Clamp(m_Dip, -0.25f, 0.1f);
-            head.localPosition = new Vector3(bob.x, m_HeadHeight + bob.y + m_Dip, 0);
+            // a body bowing to reach something carries the view with its head (HumanRig.ViewLean: the bow itself is eased)
+            var lean = head.parent != null ? head.parent.InverseTransformVector(BodyLean) : BodyLean;
+            head.localPosition = new Vector3(bob.x, m_HeadHeight + bob.y + m_Dip, 0) + lean;
             m_Trauma = Mathf.Max(0f, m_Trauma - dt * 1.6f);
             var shake = MovementMath.Shake(m_Trauma, Time.time, 6f);
             head.localRotation = Quaternion.Euler(m_Pitch + shake.x, HeadYaw + shake.y, (downed ? 25f : 0f) + shake.z);

@@ -1,0 +1,122 @@
+using NUnit.Framework;
+using Stealth.Player;
+using UnityEngine;
+
+namespace Stealth.Tests
+{
+    /// <summary>How the whole body helps a hand reach (<see cref="ReachRules"/>).</summary>
+    public class ReachRulesTests
+    {
+        static readonly Vector3 Shoulder = new(0.19f, 1.42f, 0f), Hips = new(0f, 0.95f, 0f);
+        const float Arm = 0.6f;
+
+        static float Gap(ReachRules.Help help, Vector3 target)
+        {
+            var down = Vector3.up * help.Drop;
+            var shoulder = ReachRules.Leant(Shoulder - down, Hips - down, help.Axis, Vector3.up, help.Lean, 1f);
+            return (target - shoulder - ReachRules.GirdleCarry(shoulder, target, Vector3.up, 1f)).magnitude;
+        }
+
+        /// <summary>The collar bone keeps still for the first 30° of raising an arm, then lifts a quarter of every degree, as in the takes.</summary>
+        [Test]
+        public void TheGirdleGoesWithARaisedArmAsTheTakesHaveIt()
+        {
+            Assert.AreEqual(0f, ReachRules.GirdleLift(0f));
+            Assert.AreEqual(0f, ReachRules.GirdleLift(ReachRules.GirdleFree));
+            Assert.AreEqual(90f * ReachRules.GirdleShare, ReachRules.GirdleLift(120f), 1e-4f, "an arm overhead");
+            Assert.AreEqual(ReachRules.GirdleMost, ReachRules.GirdleLift(180f));
+            Assert.AreEqual(ReachRules.GirdleAhead, ReachRules.GirdleSwing(1f));
+            Assert.AreEqual(-ReachRules.GirdleBack, ReachRules.GirdleSwing(-1f));
+            Assert.AreEqual(0f, ReachRules.GirdleSwing(0f));
+        }
+
+        /// <summary>A raised arm's shoulder comes up and ahead with it; a hanging arm's stays.</summary>
+        [Test]
+        public void ARaisedArmCarriesItsShoulderUp()
+        {
+            var up = ReachRules.GirdleCarry(Shoulder, Shoulder + new Vector3(0f, 0.4f, 0.3f), Vector3.up, 1f);
+            Assert.Greater(up.y, 0.03f);
+            Assert.Greater(up.z, 0.02f);
+            Assert.Less(up.magnitude, ReachRules.Clavicle);
+            Assert.AreEqual(0f, ReachRules.GirdleCarry(Shoulder, Shoulder + Vector3.down * 0.5f, Vector3.up, 1f).y, 1e-5f);
+        }
+
+        /// <summary>A thing within an easy arm's length: the body stays as it is.</summary>
+        [Test]
+        public void WithinReachTheBodyStays()
+        {
+            var help = ReachRules.For(Shoulder, Arm, Hips, 0f, Vector3.up, 1f, new Vector3(0.2f, 1.2f, 0.4f));
+            Assert.AreEqual(0f, help.Drop);
+            Assert.AreEqual(0f, help.Lean);
+        }
+
+        /// <summary>A thing a little too far ahead at the table's height: the trunk leans just enough towards it, no knees.</summary>
+        [Test]
+        public void TooFarTheTrunkLeansJustEnough()
+        {
+            var target = new Vector3(0.2f, 1.1f, 0.65f);
+            var help = ReachRules.For(Shoulder, Arm, Hips, 0f, Vector3.up, 1f, target);
+            Assert.AreEqual(0f, help.Drop, "at the table's height the knees stay");
+            Assert.Greater(help.Lean, 5f);
+            Assert.Less(help.Lean, 45f);
+            Assert.AreEqual(Arm * ReachRules.Comfort, Gap(help, target), 0.005f, "the shoulder brought to an easy arm's length");
+            Assert.Greater(Vector3.Dot(Quaternion.AngleAxis(help.Lean, help.Axis) * Vector3.up, Vector3.forward), 0f, "leant towards it");
+        }
+
+        /// <summary>A thing on the floor (the wrist a hand over it): the knees bend and the trunk leans, and the hand gets there.</summary>
+        [Test]
+        public void OnTheFloorTheKneesBendAndTheTrunkLeans()
+        {
+            var target = new Vector3(0.2f, 0.15f, 0.45f);
+            var help = ReachRules.For(Shoulder, Arm, Hips, 0f, Vector3.up, 1f, target);
+            Assert.Greater(help.Drop, 0.3f);
+            Assert.LessOrEqual(help.Drop, ReachRules.MostDrop);
+            Assert.Greater(help.Lean, 20f);
+            Assert.LessOrEqual(Gap(help, target), Arm * ReachRules.Comfort + 0.005f, "within an easy arm's length");
+        }
+
+        /// <summary>A thing nobody could reach: the lean that brings the hand closest, not the most there is.</summary>
+        [Test]
+        public void OutOfAnyReachTheBodyLeansAsFarAsHelps()
+        {
+            var target = new Vector3(0f, 1.2f, 4f);
+            var help = ReachRules.For(Shoulder, Arm, Hips, 0f, Vector3.up, 1f, target);
+            Assert.Greater(help.Lean, 20f);
+            Assert.LessOrEqual(help.Lean, ReachRules.MostLean);
+            var less = new ReachRules.Help(help.Drop, help.Lean - 10f, help.Axis);
+            Assert.Less(Gap(help, target), Gap(less, target), "it leans as far as brings the hand closer");
+            if (help.Lean + 10f <= ReachRules.MostLean)
+                Assert.LessOrEqual(Gap(help, target), Gap(new ReachRules.Help(help.Drop, help.Lean + 10f, help.Axis), target) + 0.02f, "and no further than helps");
+        }
+
+        /// <summary>A thing straight overhead, a little out of easy reach: bowing only takes the shoulder from it — the trunk stays upright.</summary>
+        [Test]
+        public void OverheadTheTrunkStaysUpright()
+        {
+            var target = Shoulder + Vector3.up * 0.68f;
+            Assert.Greater((target - Shoulder - ReachRules.GirdleCarry(Shoulder, target, Vector3.up, 1f)).magnitude, Arm * ReachRules.Comfort, "(out of easy reach)");
+            var help = ReachRules.For(Shoulder, Arm, Hips, 0f, Vector3.up, 1f, target);
+            Assert.AreEqual(0f, help.Lean);
+            Assert.AreEqual(0f, help.Drop);
+        }
+
+        /// <summary>A thing a little to the side of the middle, in line with the reaching shoulder: the trunk bows straight ahead, not aside.</summary>
+        [Test]
+        public void InLineWithTheShoulderTheTrunkBowsStraightAhead()
+        {
+            var help = ReachRules.For(Shoulder, Arm, Hips, 0f, Vector3.up, 1f, new Vector3(Shoulder.x, 1.0f, 0.7f));
+            Assert.Greater(help.Lean, 5f);
+            Assert.AreEqual(1f, Vector3.Dot(help.Axis, Vector3.right), 1e-4f);
+        }
+
+        /// <summary>Bowing forward, the hips go back: the weight stays over the feet.</summary>
+        [Test]
+        public void BowingTheHipsGoBack()
+        {
+            var shift = ReachRules.HipsShift(Vector3.right, Vector3.up, 60f, 1f);
+            Assert.Less(shift.z, -0.1f);
+            Assert.AreEqual(0f, shift.y, 1e-5f);
+            Assert.AreEqual(Vector3.zero, ReachRules.HipsShift(Vector3.right, Vector3.up, 0f, 1f));
+        }
+    }
+}
