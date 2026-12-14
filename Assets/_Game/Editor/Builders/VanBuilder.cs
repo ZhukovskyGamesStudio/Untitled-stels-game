@@ -15,9 +15,9 @@ namespace Stealth.EditorTools
     /// <see cref="CarSettings.Van"/> is on, the same <see cref="Car"/> as the pickup without its upgrades: the model
     /// (Tools/Blender/van.py, built left-hand drive), eight seats behind doors that open (<see cref="CarOpening"/>), the
     /// shredder under the bonnet (<see cref="CarHopper"/>, <see cref="CarShredder"/>: it takes things with the bonnet
-    /// open), the shelf behind the cab (<see cref="CarShelf"/>, always fitted), the pickup's workbench along the cargo
-    /// deck's wall, the bed's grid on the deck along the driver's wall with Linus's cushion in its corner (his den),
-    /// colliders, lights, the engine's loop.
+    /// open), the shelf behind the cab (<see cref="CarShelf"/>, always fitted), the model's own workbench along the door
+    /// side's wall (<see cref="CarWorkbench"/> on its worktop), the bed's grid on the floor behind the seats with Linus's
+    /// cushion in its corner by the driver's wall (his den), the upgrades as it wears them, colliders, lights, the engine's loop.
     /// </summary>
     public static class VanBuilder
     {
@@ -33,7 +33,7 @@ namespace Stealth.EditorTools
         };
 
         /// <summary>The seats' cushion tops (van.py CUSHION_Z).</summary>
-        const float SeatTop = 1.05f;
+        const float SeatTop = 1.08f;
 
         /// <summary>
         /// The seats as van.py SEATS has them, in its own metres before its mirror (x: the driver's side −, the door side +,
@@ -43,18 +43,57 @@ namespace Stealth.EditorTools
         /// </summary>
         static readonly (float x, float y, int door)[] SeatPlan =
         {
-            (-0.45f, -0.95f, CarDoors.Driver), (0.78f, -0.95f, CarDoors.Passenger), (0.39f, -0.95f, CarDoors.Passenger),
-            (-0.74f, 0.02f, CarDoors.Slide), (-0.31f, 0.02f, CarDoors.Slide),
-            (-0.74f, 0.76f, CarDoors.Slide), (-0.31f, 0.76f, CarDoors.Slide), (0.74f, 0.76f, CarDoors.Slide),
+            (-0.47f, -0.95f, CarDoors.Driver), (0.515f, -0.95f, CarDoors.Passenger), (0.03f, -0.95f, CarDoors.Passenger),
+            (-0.70f, 0.02f, CarDoors.Slide), (-0.18f, 0.02f, CarDoors.Slide),
+            (-0.70f, 0.76f, CarDoors.Slide), (-0.18f, 0.76f, CarDoors.Slide), (0.74f, 0.76f, CarDoors.Slide),
         };
 
-        /// <summary>The cargo deck's top (van.py DECK_Z), the walls' inner face, where along the van the bed's grid and the bench are centred.</summary>
-        const float DeckTop = 0.85f, Wall = 0.98f, DeckMiddle = -1.85f;
-        /// <summary>The shelf's board top and its middle along the van (van.py SHELF_Z, SHELF_Y), Unity's axes.</summary>
-        const float ShelfTop = 1.25f, ShelfMiddle = 0.39f;
-        /// <summary>The pickup's workbench model (car_bench.py): its back (the pegboard) and its use point in its own frame.</summary>
-        const float BenchBack = 0.37f;
-        static readonly Vector3 BenchTop = new(0f, 1.2f, -0.585f);
+        /// <summary>The floor's top (van.py FLOOR_Z); the bed's grid: its edge on the driver's housing's face, its middle along the van.</summary>
+        const float FloorTop = 0.65f, BedEdge = -0.68f, BedMiddle = -1.89f;
+        /// <summary>Linus's cushion: its pad's top and its middle (van.py CUSHION_TOP, CUSHION_X, CUSHION_Y), Unity's axes.</summary>
+        static readonly Vector3 Cushion = new(-0.47f, 0.73f, -2.295f);
+        /// <summary>The shelf's board top, its middle across and along the van (van.py SHELF_Z, SHELF_X, SHELF_Y), Unity's axes.</summary>
+        const float ShelfTop = 1.40f, ShelfAcross = -0.24f, ShelfMiddle = 0.30f;
+        /// <summary>The workbench's worktop: where it is used, by its front edge (van.py BENCH_X, BENCH_Y, BENCH_Z), Unity's axes.</summary>
+        static readonly Vector3 BenchTop = new(0.75f, 1.21f, -1.875f);
+
+        /// <summary>
+        /// The upgrades as the van wears them (Tools/Blender/van_upgrades.py, in the van's frame), shown by
+        /// <see cref="CarUpgradeLook"/>: the engine's levels on the shredder under the bonnet, the trunk's shelves after its
+        /// own (a second board behind the cab, two along the driver's wall), the radio in the dash, the panic button over
+        /// the glovebox, Linus asleep on his cushion. The look's shelves start with the van's own one (<paramref name="ownShelf"/>,
+        /// shown at every level). All under the model, so a right-hand van takes them to the other side
+        /// with it (CarLook.Mirror).
+        /// </summary>
+        static void BuildUpgrades(GameObject root, Car car, Transform body, Transform model, GameObject ownShelf)
+        {
+            var look = root.AddComponent<CarUpgradeLook>();
+            GameObject Part(string file, bool carPaint)
+            {
+                var part = SewerBuilder.UpgradeModel(file, body, carPaint);
+                if (part != null) part.transform.SetParent(model, true);
+                return part;
+            }
+            var shelves = Part("van_shelves", true);
+            if (shelves != null)
+            {
+                shelves.name = "Shelves";
+                var levels = SewerBuilder.UpgradeLevels(shelves, "Shelf", CarShelves.Count - car.OwnShelves, car.OwnShelves + 1);
+                look.Shelves = new[] { ownShelf }.Concat(levels).ToArray(); // (the own one first: always shown, CarShelves.Fitted)
+                for (int k = car.OwnShelves; k < CarShelves.Count; k++) SewerBuilder.BuildCarShelf(look.Shelves[k], k, body);
+            }
+            var shredder = Part("van_shredder", true);
+            if (shredder != null)
+            {
+                shredder.name = "ShredderLevels";
+                look.Shredder = SewerBuilder.UpgradeLevels(shredder, "Engine");
+            }
+            look.Radio = SewerBuilder.Radio(Part("van_radio", false));
+            look.PanicButton = SewerBuilder.PanicButton(Part("van_panic", false), car);
+            var mule = SewerBuilder.SleepingMule(body, car.Den.localPosition + new Vector3(0f, 0.05f, 0f)); // (on the pad, not into it)
+            mule.transform.SetParent(model, true);
+            look.KennelMule = mule;
+        }
 
         internal static GameObject BuildVan(CargoPiece piece)
         {
@@ -117,16 +156,15 @@ namespace Stealth.EditorTools
                 door.Seat = seat;
             }
 
-            // the bed: its grid on the cargo deck along the driver's wall — the pickup's tailgate edge on that wall, the grid
-            // across the deck (the bed's +Z to the door side) and along it (its +X to the rear doors), Linus's corner of it
-            // (Cargo.Open) at the back by the wall, where his cushion is (van.py CUSHION)
-            car.Bed = Child(root.transform, "Bed", new Vector3(-Wall, DeckTop + 0.01f, DeckMiddle)).transform;
+            // the bed: its grid on the floor behind the seats — the pickup's tailgate edge on the driver's housing's face, the
+            // grid across the van (the bed's +Z to the door side, up to the workbench) and along it (its +X to the rear
+            // doors), Linus's corner of it (Cargo.Open) at the back by the driver's wall, where his cushion is (van.py cushion)
+            car.Bed = Child(root.transform, "Bed", new Vector3(BedEdge, FloorTop + 0.01f, BedMiddle)).transform;
             car.Bed.localRotation = Quaternion.Euler(0f, 90f, 0f);
             car.CargoRoot = Child(root.transform, "Cargo").transform;
             car.Board = SewerBuilder.BuildBedBoard(car.Bed);
-            // Linus's den: on his cushion (the bed's sleeping spot, StorageBot.TrunkSpot), +Z forward — he hops out at the rear doors
-            var den = car.Bed.localPosition + car.Bed.localRotation * new Vector3(0.45f, 0f, 0.4f);
-            car.Den = Child(root.transform, "Den", new Vector3(den.x, DeckTop + 0.09f, den.z)).transform;
+            // Linus's den: on his cushion (StorageBot.TrunkSpot), +Z forward
+            car.Den = Child(root.transform, "Den", Cushion).transform;
 
             // the shredder under the bonnet: the things heap in the hopper's mouth and go under the drum's teeth
             car.Grinder = Find(model, "AccentHopperGrinder");
@@ -140,31 +178,29 @@ namespace Stealth.EditorTools
             shredder.Car = car;
             shredder.Chips = SewerBuilder.ShredderChips(hopper.transform);
 
-            // the shelf across behind the cab, the grid in its middle: along it, its row towards the saloon (−Z)
+            // the shelf across behind the cab, the grid in its middle: along it, its row towards the saloon (−Z); under the
+            // model, so a right-hand van takes it to the other side with the board (CarLook.Mirror)
             var grid = CarShelves.GridSize;
             var shelf = Child(root.transform, "Shelf");
-            SewerBuilder.AddShelf(shelf, 0, new Vector3(-grid.x / 2f, ShelfTop + 0.002f, ShelfMiddle + grid.y / 2f), Quaternion.identity);
-            car.OwnShelves = 1;
+            shelf.transform.SetParent(model.transform, true);
+            SewerBuilder.AddShelf(shelf, 0, new Vector3(ShelfAcross - grid.x / 2f, ShelfTop + 0.002f, ShelfMiddle + grid.y / 2f), Quaternion.identity);
+            car.OwnShelves = 1;                                        // (one own shelf: BuildUpgrades puts it first in the look)
+            BuildUpgrades(root, car, body.transform, model.transform, shelf);
 
-            // the pickup's workbench along the deck's wall on the door side, facing in (its pegboard on the wall, the deck its
-            // floor as the bed's was); under the model, so a right-hand car takes it to the other wall (CarLook.Mirror)
-            var bench = SewerBuilder.BenchModel(model.transform);
-            if (bench != null)
-            {
-                var turn = Quaternion.Euler(0f, 90f, 0f);
-                bench.transform.SetLocalPositionAndRotation(new Vector3(Wall + BenchBack, 0f, DeckMiddle) + turn * bench.transform.localPosition, turn * bench.transform.localRotation);
-                Child(bench.transform, "BenchUse", BenchTop).AddComponent<CarWorkbench>();
-            }
-            else Debug.LogWarning("[Builder] car_workbench.fbx missing: the van has no workbench");
+            // the model's workbench along the door side's wall: used at its worktop; under the model, so a right-hand car takes
+            // it to the other wall with the cabinet (CarLook.Mirror)
+            var benchUse = Child(root.transform, "BenchUse", BenchTop);
+            benchUse.transform.SetParent(model.transform, true);
+            benchUse.AddComponent<CarWorkbench>();
 
             // solid: the chassis under the floor and the box above it; the hull (for the walls ahead) is not a collider of its own
             var chassis = Child(root.transform, "Chassis").AddComponent<BoxCollider>();
-            chassis.center = new Vector3(0f, 0.55f, 0f);
-            chassis.size = new Vector3(2.04f, 0.5f, 5.6f);
+            chassis.center = new Vector3(0f, 0.45f, 0f);
+            chassis.size = new Vector3(2.04f, 0.4f, 5.6f);
             car.Chassis = chassis;
             var cab = Child(root.transform, "Cab").AddComponent<BoxCollider>();
-            cab.center = new Vector3(0f, 1.5f, -0.4f);
-            cab.size = new Vector3(2.04f, 1.4f, 4.7f);
+            cab.center = new Vector3(0f, 1.425f, -0.4f);
+            cab.size = new Vector3(2.04f, 1.55f, 4.7f);
             // the nose up to the engine bay's sill: its top under the shredder's mouth, so the hands reach in under the bonnet
             var nose = Child(root.transform, "Nose").AddComponent<BoxCollider>();
             nose.center = new Vector3(0f, 0.7f, 2.35f);
@@ -182,8 +218,8 @@ namespace Stealth.EditorTools
                 LevelLightBuilder.Lamp(root.transform, "HeadlightR", new Vector3(0.66f, 0.82f, 2.95f), Quaternion.Euler(2f, 4f, 0f), LightType.Spot, new Color(1f, 0.95f, 0.85f), 45f, 65f),
             };
             foreach (var l in car.Headlights) { l.spotAngle = 72f; l.innerSpotAngle = 10f; } // (as the pickup's: a soft beam)
-            // the dome light between the cab and the rear row (van.py dome_light), dim like the pickup's
-            car.DomeLight = LevelLightBuilder.Lamp(car.Body, "DomeLight", new Vector3(0f, 1.84f, 0.4f) - car.Body.localPosition, Quaternion.identity, LightType.Point, new Color(1f, 0.86f, 0.62f), 0.8f, 3.2f);
+            // the dome light under the cab's lens (van.py dome_light), dim like the pickup's
+            car.DomeLight = LevelLightBuilder.Lamp(car.Body, "DomeLight", new Vector3(0f, 2.02f, 0.4f) - car.Body.localPosition, Quaternion.identity, LightType.Point, new Color(1f, 0.86f, 0.62f), 0.8f, 3.2f);
             var engine = root.AddComponent<AudioSource>();
             engine.clip = AudioBuilder.Bank != null ? AudioBuilder.Bank.CarEngine : null;
             engine.loop = true;

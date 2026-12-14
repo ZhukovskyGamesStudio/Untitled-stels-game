@@ -26,6 +26,13 @@ namespace Stealth.Vehicles
         public static bool Fitted(int shelf, int trunkLevel) => shelf >= 0 && shelf < CountAt(trunkLevel);
 
         /// <summary>
+        /// The shelf of this number is in a car that has <paramref name="own"/> shelves of its own (the van's behind the cab,
+        /// numbered first): those always, the trunk's levels add theirs after them, up to <see cref="Count"/> in all.
+        /// </summary>
+        public static bool Fitted(int shelf, int trunkLevel, int own) =>
+            shelf >= 0 && shelf < Count && (shelf < own || Fitted(shelf - own, trunkLevel));
+
+        /// <summary>
         /// Where a thing of a shelf's grid lies on its board (in the board's space: the corner of the grid on the board's
         /// top, +X along the board's length, rows along −Z, +Y up): over the middle of the cells it covers, turned and
         /// mirrored as in the grid (<see cref="CartGrid.Place"/>'s turn: the same flat models as the cart and the pack).

@@ -41,8 +41,7 @@ namespace Stealth.Game
         /// <summary>Whether a player at <paramref name="position"/> can reach the car's shelf <paramref name="shelf"/> (and it is fitted).</summary>
         public bool AtShelf(Vector3 position, int shelf)
         {
-            bool own = TheCar != null && shelf >= 0 && shelf < TheCar.OwnShelves; // (the van's shelf: always there)
-            if (!own && !CarShelves.Fitted(shelf, m_Game.Upgrades.Level(CarUpgrade.Trunk))) return false;
+            if (!CarShelves.Fitted(shelf, m_Game.Upgrades.Level(CarUpgrade.Trunk), TheCar != null ? TheCar.OwnShelves : 0)) return false;
             var at = TheCar != null ? TheCar.Shelf(shelf) : null;
             return at != null && ServerReach.WithinFlat(position, at.Point, Vehicles.CarShelf.Reach + 0.6f) && Mathf.Abs(position.y - at.Point.y) < 2.4f;
         }

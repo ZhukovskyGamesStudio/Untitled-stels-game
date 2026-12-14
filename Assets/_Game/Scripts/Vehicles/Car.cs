@@ -55,7 +55,7 @@ namespace Stealth.Vehicles
         [SerializeField] internal Transform CargoRoot;
         [Tooltip("The bed's grid on its floor, shown while a thing is dragged near the car (BedBoard).")]
         public BedBoard Board;
-        [Tooltip("Where Linus curls up, +Z into the car (he hops out the other way): the van's cushion in the deck's back corner; none — the bed by the tailgate.")]
+        [Tooltip("Where Linus curls up, +Z into the car (he hops out the other way): the van's cushion in the floor's back corner; none — the bed by the tailgate.")]
         [SerializeField] internal Transform Den;
         [Tooltip("Shelves the car always has, numbered from 0 (the van's behind the cab); the rest come with the trunk upgrade (CarShelves.Fitted).")]
         [SerializeField] internal int OwnShelves;
@@ -258,6 +258,11 @@ namespace Stealth.Vehicles
             var use = Seats[seat].GetComponent<CarSeat>();
             return use != null ? use.Door : -1;
         }
+
+        /// <summary>A seat within reach of the glovebox (the panic button): the driver's and the passenger's — on a car with
+        /// doors every seat of the passenger's door (the van's cab double seat); the client's prompt and the server agree.</summary>
+        public bool ReachesGlovebox(int seat) =>
+            seat is 0 or 1 || (seat >= 0 && HasDoors && DoorOf(seat) == CarDoors.Passenger);
 
         // ------------------------------------------------------------------ doors
 
