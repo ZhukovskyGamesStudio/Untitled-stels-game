@@ -170,11 +170,9 @@ namespace Stealth.Player
 
         /// <summary>
         /// The owner's own view: where the elbow is from the wrist, in the anchor's frame (a forearm long: to the side the
-        /// forearm comes from, down and back to the body) — and how far the shoulder goes after an arm that would otherwise
-        /// be stretched straight past the camera, metres.
+        /// forearm comes from, down and back to the body).
         /// </summary>
         public static readonly Vector3 GripElbowFromWrist = new(0.18f, -0.14f, -0.1f);
-        public const float GripShoulderReach = 0.2f;
 
         public static readonly Vector3 WheelElbow = new(0.3f, -0.32f, 0.12f);
 

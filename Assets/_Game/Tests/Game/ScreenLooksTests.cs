@@ -217,29 +217,33 @@ namespace Stealth.Tests
         public void ThePlayerLooksOutOfHisOwnBody()
         {
             // what is on the head is not seen from inside it (it still casts its shadow); the rest of the body is
-            foreach (var n in new[] { "Hair.hair", "Outfit.hair", "Hair.beard", "BodyClothes.head", "EyeDetails.eyes", "Sclera" })
+            foreach (var n in new[] { "Hair.hair", "Outfit.hair", "Hair.beard", "BodyClothes.head", "EyeDetails.eyes", "Sclera", "Brows2" })
                 Assert.IsTrue(HumanMath.OnTheHead(n), n);
             foreach (var n in new[] { "BodyClothes.top", "Outfit.bottom", "Outfit.feet", "AccentHead", "AccentBand.top", "" })
                 Assert.IsFalse(HumanMath.OnTheHead(n), n);
-            // the body hangs from the eyes: moved so that its head (leant forward by a take) is at them
+            // the owner's body under his view: moved so that its eyes (wherever its head carries them) are at it
             var eyes = new Vector3(2f, 1.6f, 3f);
-            var head = new Vector3(2f, 1.42f, 3.25f);
-            var shift = HumanMath.EyeShift(eyes, head, Vector3.forward, 1f);
-            var at = head + shift + Vector3.up * HumanMath.EyesUp + Vector3.forward * HumanMath.EyesAhead;
-            Assert.Less((at - eyes).magnitude, 1e-4f, "the eyes of the body are at the camera");
-            Assert.Less(shift.z, 0f, "a body leaning forward is moved back under the eyes");
-            Assert.LessOrEqual(HumanMath.EyeShift(eyes, eyes + Vector3.forward * 5f, Vector3.forward, 1f).magnitude, HumanMath.EyeReach + 1e-4f, "never far");
-            // looking out of it, the body stands behind the eyes, its feet on the floor whatever its height
-            var own = HumanMath.OwnShift(eyes, head, Vector3.forward, 1f, planted: true);
-            Assert.AreEqual(0f, own.y, 1e-5f, "standing: the feet stay on the floor");
-            Assert.Less((head + own).z, eyes.z - 0.25f, "the neck is behind the view: no look down the collar");
-            Assert.AreNotEqual(0f, HumanMath.OwnShift(eyes, head, Vector3.forward, 1f, planted: false).y, "on a ladder: at the eyes' height");
+            var bodyEyes = new Vector3(2f, 1.52f, 3.25f);
+            var own = HumanMath.OwnShift(eyes, bodyEyes, Vector3.forward, 1f, planted: true);
+            Assert.AreEqual(0f, own.y, 1e-5f, "standing: the feet stay on the floor (the view comes to the eyes' height)");
+            Assert.AreEqual(eyes.x, (bodyEyes + own).x, 1e-4f, "the view in the body's eyes");
+            Assert.AreEqual(eyes.z, (bodyEyes + own).z, 1e-4f, "the view in the body's eyes");
+            Assert.Less(own.z, 0f, "a head bowed ahead: the body goes back under the view");
+            Assert.LessOrEqual(HumanMath.OwnShift(eyes, eyes + Vector3.forward * 5f, Vector3.forward, 1f, planted: true).magnitude, HumanMath.EyeReach + 1e-4f, "never far");
+            var climbing = HumanMath.OwnShift(eyes, bodyEyes, Vector3.forward, 1f, planted: false);
+            Assert.AreEqual(eyes.y, (bodyEyes + climbing).y, 1e-4f, "on a ladder: at the eyes' height");
             // looking down a ladder: the body slides back and down, the shoulders leave the view (2026-12-04 play)
-            var ahead = HumanMath.OwnShift(eyes, head, Vector3.forward, 1f, planted: false, onLadder: true, lookDown: 0f);
-            var below = HumanMath.OwnShift(eyes, head, Vector3.forward, 1f, planted: false, onLadder: true, lookDown: 1f);
-            Assert.AreEqual(HumanMath.OwnBack - HumanMath.OwnBackLadder, ahead.z - below.z, 1e-4f, "back by the standing distance");
+            var ahead = HumanMath.OwnShift(eyes, bodyEyes, Vector3.forward, 1f, planted: false, onLadder: true, lookDown: 0f);
+            var below = HumanMath.OwnShift(eyes, bodyEyes, Vector3.forward, 1f, planted: false, onLadder: true, lookDown: 1f);
+            Assert.AreEqual(HumanMath.LadderBack - HumanMath.OwnBackLadder, ahead.z - below.z, 1e-4f, "back by the standing distance");
             Assert.AreEqual(HumanMath.LadderDuck, ahead.y - below.y, 1e-4f, "and down");
-            Assert.AreEqual(ahead, HumanMath.OwnShift(eyes, head, Vector3.forward, 1f, planted: false, onLadder: true, lookDown: 0.3f), "a look ahead keeps the hands on the rungs");
+            Assert.AreEqual(ahead, HumanMath.OwnShift(eyes, bodyEyes, Vector3.forward, 1f, planted: false, onLadder: true, lookDown: 0.3f), "a look ahead keeps the hands on the rungs");
+            // a crouch taller than the crouch capsule sinks to its eyes' height, eased in with the crouch; a lower one stays
+            Assert.AreEqual(1.13f - HumanMath.CrouchEyes, HumanMath.CrouchDrop(1.13f, 1f, 1f), 1e-5f, "down to the crouch's eyes");
+            Assert.AreEqual(0f, HumanMath.CrouchDrop(0.9f, 1f, 1f), "a low crouch stays");
+            Assert.AreEqual(0f, HumanMath.CrouchDrop(1.6f, 1f, 0f), "not crouching: nothing");
+            Assert.Less(HumanMath.CrouchDrop(1.13f, 1f, 0.5f), 0.5f * HumanMath.CrouchDrop(1.13f, 1f, 1f), "halfway into it: less than half");
+            var head = new Vector3(2f, 1.42f, 3.25f);
             // in a seat the body stays on the seat (pulled back under the standing eyes it sank into the backrest): the view
             // goes to the sitting head, ahead of it and over it — the chest and the lap in sight, not the collar
             var sat = HumanMath.SeatEyes(head, Vector3.forward, Vector3.up, 1f);

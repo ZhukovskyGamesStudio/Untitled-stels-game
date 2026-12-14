@@ -84,6 +84,12 @@ namespace Stealth.Player
         public float SpeedScale { get; set; } = 1f;
         /// <summary>Degrees added to the field of view (running on coffee feels fast).</summary>
         public float FovBoost { get; set; }
+
+        /// <summary>
+        /// The owner's own body's eyes over its feet, metres (<see cref="HumanRig.EyeHeight"/>; 0 — no body to look out
+        /// of): the view stands and crouches at them, not at a height of its own.
+        /// </summary>
+        public float BodyEyes { get; set; }
         /// <summary>Sitting in the car: no walking, falling or crouching (the car carries the player).</summary>
         public bool Seated { get; set; }
 
@@ -268,7 +274,7 @@ namespace Stealth.Player
             float targetHeight = crouch ? PlayerController.CrouchHeight : PlayerController.StandHeight;
             m_Controller.height = Mathf.MoveTowards(m_Controller.height, targetHeight, dt * 5f);
             m_Controller.center = new Vector3(0, m_Controller.height / 2f, 0);
-            float targetHead = InHatch ? HatchEyeHeight : downed ? 0.35f : (crouch ? 0.95f : 1.6f);
+            float targetHead = InHatch ? HatchEyeHeight : downed ? 0.35f : BodyEyes > 0f ? BodyEyes : (crouch ? HumanMath.CrouchEyes : 1.6f);
             m_HeadHeight = Mathf.SmoothDamp(m_HeadHeight, targetHead, ref m_HeadVelocity, 0.09f, Mathf.Infinity, dt);
 
             // Head bob follows the distance travelled, so it matches the footsteps at any speed.

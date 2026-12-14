@@ -252,6 +252,18 @@ namespace Stealth.Player
                 m_FaceUpLocal = inv * Animator.transform.up;
                 m_FaceKnown = true;
             }
+            // the eyes: the middle of the eyeballs in the head bone's own frame (they follow it rigidly), from the mesh's bind pose
+            if (head != null)
+                foreach (var eyes in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    if (WardrobeRules.PartOf(eyes.gameObject.name) != "Sclera" || eyes.sharedMesh == null) continue;
+                    int bone = System.Array.IndexOf(eyes.bones, head);
+                    var binds = eyes.sharedMesh.bindposes;
+                    if (bone < 0 || bone >= binds.Length) continue;
+                    m_EyesLocal = binds[bone].MultiplyPoint(eyes.sharedMesh.bounds.center);
+                    m_EyesKnown = true;
+                    break;
+                }
             m_UpperArmL = Animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             m_ForearmL = Animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
             m_HandL = Animator.GetBoneTransform(HumanBodyBones.LeftHand);
@@ -304,7 +316,8 @@ namespace Stealth.Player
         float m_Pitch, m_Yaw, m_Ground, m_Hold, m_Look, m_Type;
         internal Transform m_Neck;
 
-        bool m_Planted, m_Holding;
+        bool m_Planted, m_Holding, m_Crouching;
+        float m_CrouchFit;
         static readonly RaycastHit[] s_Floor = new RaycastHit[6];
 
         /// <summary>The state of the player this frame. <paramref name="climb"/>: metres a second up the ladder (negative: down).</summary>
@@ -318,6 +331,7 @@ namespace Stealth.Player
             pose = HumanMath.Shown(pose, downed, seated);
             m_Yaw = HumanMath.HeadYaw(yaw, pose, still);
             m_Planted = HumanMath.Planted(downed, seated, pose);
+            m_Crouching = crouching && !downed && !seated && pose == BodyPose.None;
             m_Seated = seated && !downed;
             m_Holding = HumanMath.Carries(holding, downed, seated && Controls.m_Driving, pose); // (a passenger's hand holds its thing; the driver's are on the wheel)
             m_Hold = Mathf.MoveTowards(m_Hold, m_Holding ? 1f : 0f, Time.deltaTime * 4f);
@@ -356,6 +370,7 @@ namespace Stealth.Player
             m_OnLadder = Animator != null && Animator.GetInteger(PoseId) == (int)BodyPose.Ladder ? 1f : 0f;
             m_Hold = m_Holding ? 1f : 0f;
             m_Type = Types && m_Holding ? 1f : 0f;
+            m_CrouchFit = m_Crouching ? 1f : 0f;
             Controls.m_Wheel = Controls.m_Driving ? 1f : 0f;
             if (Animator != null && Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, Controls.m_Wheel));
             if (Animator != null) Animator.SetFloat(CupId, Cupped && Controls.m_Wheel <= 0f ? 1f : 0f);
@@ -422,7 +437,7 @@ namespace Stealth.Player
         /// <summary>
         /// What the rig does to the pose the animator left (every frame in the game; a still picture's tool calls it after
         /// its own Animator.Update): the feet onto the floor, the owner's body under his eyes, the limbs onto a ladder's
-        /// rungs, the hand to the thing the view holds or the thing into the hand, the head where the player looks.
+        /// rungs, the head where the player looks, the hand to the thing the view holds or the thing into the hand.
         /// </summary>
         public void AfterAnimation()
         {
@@ -435,6 +450,8 @@ namespace Stealth.Player
                 return;
             }
             PlantFeet();
+            FitCrouch();
+            TurnHead();
             FirstPerson();
             Captive.WrapLimbs();
             Captive.StruggleLimbs();
@@ -444,8 +461,15 @@ namespace Stealth.Player
             HoldInView();
             UntwistForearms();
             HalveArmRoots();
-            // the head follows the look after the animation (over whatever the Head layer's take does): turned with the neck
-            // (a share of the turn), then tipped about its own turned right
+        }
+
+        /// <summary>
+        /// After the animation (over whatever the Head layer's take does): the head follows the look — turned with the neck
+        /// (a share of the turn), then tipped about its own turned right. Before the view is put in its eyes: a head bowed
+        /// to look down carries the eyes ahead and down with it.
+        /// </summary>
+        void TurnHead()
+        {
             if (HeadBone == null || (Mathf.Approximately(m_Pitch, 0f) && Mathf.Approximately(m_Yaw, 0f))) return;
             if (m_Neck == null && Animator != null && Animator.isHuman) m_Neck = Animator.GetBoneTransform(HumanBodyBones.Neck);
             float neck = m_Neck != null ? m_Yaw * HumanMath.NeckShare : 0f;
@@ -453,6 +477,19 @@ namespace Stealth.Player
             var right = Quaternion.AngleAxis(m_Yaw, transform.up) * transform.right;
             HeadBone.rotation = Quaternion.AngleAxis(m_Pitch, right) * Quaternion.AngleAxis(m_Yaw - neck, transform.up) * HeadBone.rotation;
         }
+
+        /// <summary>
+        /// Where this body's eyes are now: the middle of its eyeballs, carried by the head bone (bowed, turned, wherever the
+        /// pose has it) — the owner's view is there, and another player's held thing hangs before it.
+        /// </summary>
+        internal Vector3 EyesNow()
+        {
+            BindBones();
+            return m_EyesKnown ? HeadBone.TransformPoint(m_EyesLocal) : HumanMath.ViewFrom(HeadBone.position, transform.forward, transform.lossyScale.y);
+        }
+
+        Vector3 m_EyesLocal;
+        bool m_EyesKnown;
 
         /// <summary>
         /// After the animation, on a ladder: every hand and foot onto the rung <see cref="ClimbRules"/> gives it for the
@@ -502,11 +539,9 @@ namespace Stealth.Player
         // ------------------------------------------------------------------ dragged by an ankle
 
         /// <summary>
-        /// After the animation, the owner's own view: the right hand's grip exactly where the view holds its thing
-        /// (<see cref="Grip"/>). The body hangs behind the eyes, so the arm would be stretched straight past the camera to
-        /// get there: the elbow is put where an arm held before oneself has it (below the wrist, out and back:
-        /// <see cref="HumanSkeleton.GripElbowFromWrist"/>) and the shoulder is brought forward after it as far as that takes
-        /// (a shoulder reaching: it is behind the view), then the arm is solved between them.
+        /// After the animation: the right hand's grip exactly where the view holds its thing (<see cref="Grip"/>) — the
+        /// elbow where an arm held before oneself has it (below the wrist, out and back:
+        /// <see cref="HumanSkeleton.GripElbowFromWrist"/>), the arm solved between it and the shoulder where the body has it.
         /// </summary>
         void HoldInView()
         {
@@ -570,19 +605,6 @@ namespace Stealth.Player
             // bent far back at the wrist under a hanging upper arm is what made the held things look held unnaturally)
             if (StraightForearm(forearm, hand, keep, out var along))
                 elbow = LimbIK.EaseWrist(elbow, wrist, along, fore, upperArm.position, transform.up, WristEase, ElbowRise * size);
-            // the shoulder: an upper arm's length from that elbow, towards where the body has it — as far as it may go
-            var root = upperArm.position;
-            var want = elbow + (root - elbow).normalized * upper;
-            // (only under its owner's eyes, where the body hangs a way behind the view and the shoulder is out of it — and
-            // never down: seen by the others, a shoulder pulled off the body tore the sleeve from the hood and the chest,
-            // and went down to the hip with a hand going to the pocket)
-            if (Eyes != null)
-            {
-                var bring = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(want - root, transform.up), HumanSkeleton.GripShoulderReach * size) * weight;
-                var clavicle = upperArm.parent != null && upperArm.parent != Chest ? upperArm.parent : upperArm;
-                clavicle.position += bring;
-                upperArm.position += LimbIK.Short(upperArm.position, upper, fore, wrist) * weight;      // (what is still out of reach: the hand must be on its thing)
-            }
             LimbIK.Reach(upperArm, forearm, hand, wrist, elbow, weight);
             keep = Quaternion.Slerp(hand.rotation, keep, weight);
             TurnForearmWith(forearm, keep);
@@ -652,12 +674,13 @@ namespace Stealth.Player
         /// <summary>After the animation and the feet: the owner's own body under his eyes (<see cref="Eyes"/>).</summary>
         void FirstPerson()
         {
-            if (Eyes == null || HeadBone == null || Hips == null || Wrapped) { m_EyeShift = Vector3.zero; return; }
+            if (Eyes == null || HeadBone == null || Hips == null || Wrapped) { m_EyeShift = Vector3.zero; EyeHeight = 0f; return; }
             if (LyingEyes && m_FaceKnown)
             {
                 // knocked out: the body lies where it fell (pulled under the standing eyes, the view was inside its chest):
                 // the view goes to the lying head's eyes and looks where its face looks — up at the ceiling, as a body lies
                 m_EyeShift = Vector3.zero;
+                EyeHeight = 0f;
                 float size = transform.lossyScale.y;
                 var face = HeadBone.rotation * m_FaceLocal;
                 var up = HeadBone.rotation * m_FaceUpLocal;
@@ -681,6 +704,7 @@ namespace Stealth.Player
                 // body's frame (it sits still in the car) and eased: the Sit take's breathing moved the head, and the head
                 // the camera, so the whole dashboard shook back and forth on the drive
                 m_EyeShift = Vector3.zero;
+                EyeHeight = 0f;
                 var want = transform.InverseTransformPoint(HumanMath.SeatEyes(HeadBone.position, transform.forward, transform.up, transform.lossyScale.y));
                 m_SeatEye = m_SeatEyeSet ? Vector3.Lerp(m_SeatEye, want, 1f - Mathf.Exp(-HumanMath.SeatEyeEase * Time.deltaTime)) : want;
                 m_SeatEyeSet = true;
@@ -689,8 +713,44 @@ namespace Stealth.Player
             }
             m_SeatEyeSet = false;
             // (kept: the wheel's IK targets allow for last frame's shift)
-            m_EyeShift = HumanMath.OwnShift(Eyes.position, HeadBone.position, transform.forward, transform.lossyScale.y, m_Planted, m_OnLadder > 0f, -Eyes.forward.y);
+            m_EyeShift = HumanMath.OwnShift(Eyes.position, EyesNow(), transform.forward, transform.lossyScale.y, m_Planted, m_OnLadder > 0f, -Eyes.forward.y);
             Hips.position += m_EyeShift;
+            // standing, the view is in these eyes: it comes to their height (PlayerMotor takes it), eased — a step's bob is the view's own
+            if (!m_Planted) { EyeHeight = 0f; return; }
+            float over = EyesNow().y - transform.position.y;
+            EyeHeight = EyeHeight > 0f ? Mathf.Lerp(EyeHeight, over, 1f - Mathf.Exp(-EyeHeightEase * Time.deltaTime)) : over;
+        }
+
+        /// <summary>
+        /// The owner's body's own eyes over its feet, metres (0: not standing — on a ladder, in a seat, lying): where his view
+        /// goes (<see cref="PlayerMotor"/>), so it looks out of the head and not out of the chin or the forehead.
+        /// </summary>
+        public float EyeHeight { get; private set; }
+        /// <summary>How fast <see cref="EyeHeight"/> follows the head, 1/s: the crouch's sinking, not a step's bob.</summary>
+        const float EyeHeightEase = 6f;
+
+        /// <summary>
+        /// After the animation and the feet, for everyone's view of the body: a crouching body brought down to
+        /// <see cref="HumanMath.CrouchEyes"/> (the crouch take stands taller than the crouch capsule — its head was out of
+        /// it), the feet kept where they stand and the knees bending for it.
+        /// </summary>
+        void FitCrouch()
+        {
+            m_CrouchFit = Mathf.MoveTowards(m_CrouchFit, m_Crouching ? 1f : 0f, Time.deltaTime * HumanMath.CrouchFitRate);
+            if (m_CrouchFit <= 0f || HeadBone == null || Hips == null || FootL == null || FootR == null) return;
+            BindBones();
+            if (m_ThighL == null || m_ShinL == null || m_ThighR == null || m_ShinR == null) return;
+            float size = transform.lossyScale.y;
+            float eyes = EyesNow().y - transform.position.y;
+            float drop = HumanMath.CrouchDrop(eyes, size, m_CrouchFit);
+            if (drop <= 0f) return;
+            Vector3 footL = FootL.position, footR = FootR.position;
+            Quaternion turnL = FootL.rotation, turnR = FootR.rotation;
+            Hips.position -= transform.up * drop;
+            LimbIK.Reach(m_ThighL, m_ShinL, FootL, footL, m_ShinL.position + transform.forward * (0.5f * size));
+            LimbIK.Reach(m_ThighR, m_ShinR, FootR, footR, m_ShinR.position + transform.forward * (0.5f * size));
+            FootL.rotation = turnL;
+            FootR.rotation = turnR;
         }
 
         /// <summary>
@@ -706,7 +766,7 @@ namespace Stealth.Player
             if (Hold != null && HeadBone != null)
             {
                 var look = Quaternion.AngleAxis(m_Look, transform.right) * transform.rotation;
-                var eyes = HumanMath.ViewFrom(HeadBone.position, transform.forward, transform.lossyScale.y);
+                var eyes = EyesNow();
                 Held.SetPositionAndRotation(eyes + look * HeldAt, look * HeldTurn);
                 return;
             }
