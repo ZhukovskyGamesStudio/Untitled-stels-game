@@ -98,10 +98,10 @@ namespace Stealth.EditorTools
             new() { Name = "elbow_l", Bones = new[] { HumanBodyBones.LeftLowerArm }, Span = 0.3f, Stances = new[] { "idle", "run", "climb", "work" } },
             new() { Name = "forearm_l", Bones = new[] { HumanBodyBones.LeftLowerArm, LH }, Span = 0.2f, From = Ring, Stances = new[] { "idle", "rest" } },
             new() { Name = "cuff_l", Bones = new[] { LH, LH, HumanBodyBones.LeftLowerArm }, Span = 0.14f, From = Ring, Stances = new[] { "idle" } },
-            new() { Name = "hand_l", Bones = new[] { LH, HumanBodyBones.LeftIndexProximal }, Span = 0.24f, Hand = true, Stances = new[] { "idle", "climb", "work" } },
+            new() { Name = "hand_l", Bones = new[] { LH, HumanBodyBones.LeftIndexProximal }, Span = 0.24f, Hand = true, Stances = new[] { "idle", "rest", "climb", "work" } },
             new() { Name = "fingers_l", Bones = new[] { HumanBodyBones.LeftMiddleIntermediate }, Span = 0.11f, Hand = true, Stances = new[] { "idle", "work" } },
             new() { Name = "thumb_l", Bones = new[] { HumanBodyBones.LeftThumbIntermediate }, Span = 0.09f, Hand = true, Stances = new[] { "idle" } },
-            new() { Name = "hand_r", Bones = new[] { RH, HumanBodyBones.RightIndexProximal }, Span = 0.24f, Hand = true, Stances = new[] { "idle", "hold" } },
+            new() { Name = "hand_r", Bones = new[] { RH, HumanBodyBones.RightIndexProximal }, Span = 0.24f, Hand = true, Stances = new[] { "idle", "rest", "walk", "crouch", "hold" } },
             new() { Name = "fingers_r", Bones = new[] { HumanBodyBones.RightMiddleIntermediate }, Span = 0.11f, Hand = true, Stances = new[] { "hold" } },
             new() { Name = "waist", Bones = new[] { HumanBodyBones.Hips }, Span = 0.56f, Offset = new Vector3(0f, 0.04f, 0f), Stances = new[] { "idle", "walk", "crouch", "sit" } },
             new() { Name = "knee_l", Bones = new[] { HumanBodyBones.LeftLowerLeg }, Span = 0.4f, Stances = new[] { "idle", "run", "crouch", "sit" } },
@@ -320,13 +320,17 @@ namespace Stealth.EditorTools
         /// </summary>
         static (string name, Vector3 from, Vector3 up)[] HandSides(Animator animator, bool left)
         {
-            var hand = animator.GetBoneTransform(left ? LH : RH);
-            var fingers = animator.GetBoneTransform(left ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
-            var thumb = animator.GetBoneTransform(left ? HumanBodyBones.LeftThumbProximal : HumanBodyBones.RightThumbProximal);
-            var along = (fingers.position - hand.position).normalized;
-            var palm = Vector3.Cross(along, thumb.position - hand.position).normalized;
-            if (!left) palm = -palm;
-            var side = Vector3.Cross(palm, along).normalized;
+            // (the hand's own frame: along it to the middle finger's knuckle, across it from the little finger's knuckle to
+            // the index's; the thumb's root sits a centimetre before the palm and tilted a frame taken from it ~30° — its
+            // "side" views looked obliquely across the fingers, and on the right hand from the wrong edge)
+            Transform Bone(HumanBodyBones l, HumanBodyBones r) => animator.GetBoneTransform(left ? l : r);
+            var hand = Bone(LH, RH);
+            var middle = Bone(HumanBodyBones.LeftMiddleProximal, HumanBodyBones.RightMiddleProximal);
+            var index = Bone(HumanBodyBones.LeftIndexProximal, HumanBodyBones.RightIndexProximal);
+            var little = Bone(HumanBodyBones.LeftLittleProximal, HumanBodyBones.RightLittleProximal);
+            var along = (middle.position - hand.position).normalized;
+            var side = Vector3.ProjectOnPlane(index.position - little.position, along).normalized;     // towards the thumb
+            var palm = Vector3.Cross(along, side).normalized * (left ? -1f : 1f);                     // out of the palm
             return new[]
             {
                 ("back", -palm, along), ("palm", palm, along), ("thumbside", side, along), ("littleside", -side, along), ("tips", along, palm),

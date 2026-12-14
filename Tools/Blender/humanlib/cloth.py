@@ -56,7 +56,8 @@ class Cut:
     even: int = 3                   # how much it is evened after hanging (a thick knit does not crease finely)
     frames: int = 60                # how long it hangs (a stiff one settles at once)
     shell: float = 0.0              # (not 0) worn open over another garment: doubled to this thickness, its openings left open
-    over_trousers: float = 0.012    # how far off the legs the trousers under it stand (more: over a belt too)
+    over_trousers: float = 0.017    # how far off the legs the trousers under it stand (more: over a belt too; the trousers' belt loops stand 12 mm off
+                                    # the body — from 12 mm the hem hung on them, and a fuller belly's shape pushed them through the cloth)
 
 
 WIDEST = -0.046                    # the widest trousers of the wardrobe (human.OUTFITS): a hem hangs over any of them (cut for narrow ones, a jumper's hem let the wide ones through in notches)
@@ -66,7 +67,7 @@ CUTS = {
     "hoodie": Cut(neck_r=0.094, neck_back=1.530, neck_fall=0.42, sewn=("pouch", "seams")),
     # a knitted jumper: closer, hanging over the trousers, deep ribs, a round ribbed neck
     "jumper": Cut(ease_body=0.027, ease_shoulder=0.011, ease_sleeve=0.022, column=0.008, hem=0.900, neck_r=0.088, neck_back=1.508, neck_fall=0.37, band_hem=0.065, band_cuff=0.065,
-                  band_neck=0.020, draw=(0.30, 0.8, 0.10), shrink=0.20, proud=0.0032, even=7, cloth=(0.45, 15.0, 5.0, 7.0, 32.0), sewn=("knit", "seams"), gloss=0.08),
+                  band_neck=0.0, draw=(0.30, 0.8, 0.0), shrink=0.20, proud=0.0032, even=7, cloth=(0.45, 15.0, 5.0, 7.0, 32.0), sewn=("knit", "seams", "crew"), gloss=0.08),
     # a shirt: thin crisp cloth, tucked in, stitched cuffs, a placket with buttons, a breast pocket; its collar is laid on
     "shirt": Cut(ease_body=0.025, ease_shoulder=0.007, ease_sleeve=0.022, column=None, hem=WAIST - 0.035, neck_r=0.078, neck_back=1.518, neck_fall=0.33, band_hem=0.0, band_cuff=0.060,
                  band_neck=0.0, draw=(0.0, 1.6, 0.0), proud=0.0012, tucked=True, yoke=False, cloth=(0.16, 22.0, 6.0, 8.0, 3.0),
@@ -505,6 +506,8 @@ def garment(b: Build, kind="hoodie", k=1.0, frames=None, over=None, tint=(1.0, 1
     if kind == "hoodie" or "hood" in c.sewn:
         made["hood"] = _hood(tree, c.neck, k)
         made["strings"] = _strings(tree, hp)
+    if "crew" in c.sewn:
+        made["band"] = _crew(top, tree, r, b, c, tint, k)
     if "collar" in c.sewn:
         made["collar"] = _collar(top, tree, r, c, tint)
     if kind == "shirt":
@@ -530,6 +533,13 @@ def garment(b: Build, kind="hoodie", k=1.0, frames=None, over=None, tint=(1.0, 1
             poly.use_smooth = True
     for obj in stops:
         bpy.data.objects.remove(obj)
+    if over is not None:
+        # (the garment under it was a collider only while this one hung: its game mesh is copied from it with all its
+        # modifiers, and the FBX writer, seeing one that is not the skeleton's, writes the evaluated mesh without its
+        # shape keys — a vest's shirt stayed the base's shape while the vest followed the body: a slimmer waist drew
+        # the vest in behind the shirt)
+        for m in [m for m in over.modifiers if m.type == "COLLISION"]:
+            over.modifiers.remove(m)
     scene.frame_set(1)
     return made
 
@@ -670,15 +680,73 @@ def _neckline(top, r, turns=96):
     return th, line, centre, out
 
 
+def _crew(top, tree, r, b, c, tint, k, high=0.021, turns=96):
+    """A crew neck's ribbed band, knitted apart and sewn on as a real one is: a strip of rib round the hung neckline,
+    its seam just under the cloth's edge, rising and turning in to lie on the neck a few millimetres off it all round
+    (the cloth's own edge, cut and drawn in, stood off the neck with a gap behind and ran in a saw). Ribs along it."""
+    th, line, centre, out = _neckline(top, r, turns)
+    up = np.array((0.0, 0.12, 1.0)) / np.hypot(0.12, 1.0)                       # (the neck leans forward)
+    neck = lambda q: np.minimum(trunk.neck(_mx(q), b), trunk.trunk(_mx(q), b))
+    rows = []
+    def on_cloth(q, lift):
+        hit, normal, _, _ = tree.find_nearest(Vector(q))
+        return np.array(hit + normal * lift) if hit is not None else q
+    for i in range(turns):
+        p, o = line[i], out[i]
+        seam = on_cloth(p - up * 0.015, 0.0015)                                # sewn on 15 mm below the cloth's edge …
+        cover = on_cloth(p - up * 0.003, 0.0035) + up * 0.002                  # … over the edge, its cut and turned lip under the band
+        top_ = p + up * high
+        for _ in range(12):                                                    # the top edge on the neck, 3 mm off
+            top_ = top_ - o * (float(neck(top_[None])[0]) - 0.003)
+        mid = 0.5 * (cover + top_) + o * 0.0020                                # (a rib band rounds out a little)
+        rows.append([p - up * 0.010 - o * 0.004, seam, cover, mid, top_])
+    rows = np.array(rows)
+    nrow = rows.shape[1]
+    for j in range(1, nrow):                                                   # evened round the neck
+        for _ in range(6):
+            rows[:, j] = 0.5 * rows[:, j] + 0.25 * (np.roll(rows[:, j], 1, 0) + np.roll(rows[:, j], -1, 0))
+    cb = bmesh.new()
+    grid = [[cb.verts.new(rows[i, j]) for j in range(nrow)] for i in range(turns)]
+    for i in range(turns):
+        for j in range(nrow - 1):
+            cb.faces.new((grid[i][j], grid[(i + 1) % turns][j], grid[(i + 1) % turns][j + 1], grid[i][j + 1]))
+    me = bpy.data.meshes.new("band")
+    cb.to_mesh(me)
+    cb.free()
+    band = bpy.data.objects.new("band", me)
+    bpy.context.scene.collection.objects.link(band)
+    centre_v = Vector(centre)
+    if sum((pp.normal.dot(pp.center - centre_v) for pp in me.polygons)) < 0:
+        me.flip_normals()
+    sb = band.modifiers.new("Subdivision", "SUBSURF")
+    sb.levels = sb.render_levels = 2
+    so = band.modifiers.new("Solidify", "SOLIDIFY")
+    so.thickness, so.offset, so.use_even_offset = 0.0035, -1.0, True                # (inward, towards the neck)
+    dg = bpy.context.evaluated_depsgraph_get()
+    done = bpy.data.meshes.new_from_object(band.evaluated_get(dg))
+    band.modifiers.clear()
+    band.data = done
+    bp = sdf.points_of(band)
+    ang = np.arctan2(bp[:, 0] - centre[0], -(bp[:, 1] - centre[1]))
+    ribs = 0.86 + 0.08 * np.sin(ang * 110)                                     # the ribs run up the band
+    sdf.set_points(band, bp + build.normals_of(band) * (0.0005 * np.sin(ang * 110))[:, None])
+    build.paint(band, (ribs * (0.97 + 0.05 * build.noise(bp, 240)))[:, None] * np.array(tint)[None, :], c.gloss)
+    return band
+
+
+LEAF_OVER = 0.006                                                      # how far a collar's leaf keeps off the cloth (_collar)
+
+
 def _collar(top, tree, r, c, tint, stand=0.020, turns=96):
     """A shirt's collar, built on the hung neckline itself: a stand rising from it round the neck, open in front, and a
     leaf folded out and down over the stand, short behind and running to a point each side of the opening."""
     th, line, centre, out = _neckline(top, r, turns)
     up = np.array((0.0, 0.10, 1.0)) / np.hypot(0.10, 1.0)                       # (the neck leans forward: the stand with it)
     a = np.abs(th)
-    gap, tip = np.radians(7.0), np.radians(27.0)
-    # the leaf's length: short behind, a point either side of the opening
-    length = 0.037 + 0.032 * np.exp(-((a - tip) / np.radians(24.0)) ** 2)
+    gap = np.radians(7.0)
+    # the leaf's length: short behind, longest at its front edge — a point collar: the front edge and the outer edge
+    # meet in a corner (longest a hand round from the front, the leaf ended in a rounded tab, a schoolgirl's collar)
+    length = 0.036 + 0.036 * (1.0 - np.clip((a - gap) / np.radians(62.0), 0.0, 1.0)) ** 1.3
     rows = []
     for i in range(turns):
         p, o = line[i], out[i]
@@ -689,15 +757,25 @@ def _collar(top, tree, r, c, tint, stand=0.020, turns=96):
                 p + up * (h - fall * 0.45) + o * (0.0040 + 0.06 * fall), p + up * (h - fall) + o * (0.0085 + 0.20 * fall)]   # the leaf
         rows.append(prof)
     rows = np.array(rows)
-    # the leaf lies on the cloth, never in it
+    # the points spread: the leaf's lower part is turned round the neck away from the opening (its front edge runs down
+    # and out from the stand, as a collar's does, not straight down)
+    for j, turn in ((5, np.radians(3.0)), (6, np.radians(7.0))):
+        dt = turn * np.clip(1.0 - (a - gap) / np.radians(45.0), 0.0, 1.0) * np.sign(th)
+        q = rows[:, j] - centre
+        ca, sa = np.cos(dt), np.sin(dt)
+        rows[:, j, 0] = centre[0] + q[:, 0] * ca - q[:, 1] * sa         # (the angle as _neckline's: atan2(x, -y))
+        rows[:, j, 1] = centre[1] + q[:, 1] * ca + q[:, 0] * sa
+    # the leaf lies on the cloth, never in it, and over what lies on the cloth under it: a lanyard runs round the neck in
+    # the fold (its cord 1.1 mm thick, 1–2 mm over the cloth) — held 3.5 mm off, the subdivided leaf came down to a
+    # millimetre over the cord and any build's shape put the cord through it: orange shards at the collar's points
     for i in range(turns):
         for j in (5, 6):
             hit, normal, _, _ = tree.find_nearest(Vector(rows[i, j]))
             if hit is None:
                 continue
             off = Vector(rows[i, j]) - hit
-            if (off - normal * off.dot(normal)).length < 0.004 and off.dot(normal) < 0.0035:      # (over the cloth, not past its edge)
-                rows[i, j] = np.array(hit + normal * 0.0035)
+            if (off - normal * off.dot(normal)).length < 0.004 and off.dot(normal) < LEAF_OVER:   # (over the cloth, not past its edge)
+                rows[i, j] = np.array(hit + normal * LEAF_OVER)
     cb = bmesh.new()
     grid = [[cb.verts.new(rows[i, j]) for j in range(7)] for i in range(turns)]
     for i in range(turns - 1):
@@ -720,10 +798,13 @@ def _collar(top, tree, r, c, tint, stand=0.020, turns=96):
     centre_v = Vector(centre + np.array((0, 0, 0.02)))
     if sum((p.normal.dot(p.center - centre_v) for p in me.polygons)) < 0:
         me.flip_normals()
-    so = collar.modifiers.new("Solidify", "SOLIDIFY")
-    so.thickness, so.offset = 0.0050, 1.0
+    # (finer first, then the thickness: a thin shell rounded by the subdivision afterwards was a 5 mm cardboard with a
+    # tube for an edge and round points; this way the edge is a crisp strip and the points stay corners)
     sb = collar.modifiers.new("Subdivision", "SUBSURF")
     sb.levels = sb.render_levels = 2
+    sb.boundary_smooth = "PRESERVE_CORNERS"
+    so = collar.modifiers.new("Solidify", "SOLIDIFY")
+    so.thickness, so.offset, so.use_even_offset = 0.0032, 1.0, True
     dg = bpy.context.evaluated_depsgraph_get()
     done = bpy.data.meshes.new_from_object(collar.evaluated_get(dg))
     collar.modifiers.clear()

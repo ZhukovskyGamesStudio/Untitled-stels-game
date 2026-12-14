@@ -74,7 +74,8 @@ BUILDS = {
     "scientist": Build(),
     "base": Build(),
 }
-# what each outfit's trousers and shoes are like (colours are linear RGB); `tucked`: a belt comes with the trousers;
+# what each outfit's trousers and shoes are like (colours are linear RGB; `sock`: what shows over a low shoe, dark grey by
+# default); `tucked`: a belt comes with the trousers;
 # the tops are cut of cloth: humanlib/cloth.py CUTS
 OUTFITS = {
     "backend": dict(trousers=(0.10, 0.14, 0.24), taper=0.0, shoe="sneaker", shoe_colour=(0.78, 0.78, 0.76), sole=(0.85, 0.85, 0.83)),
@@ -82,12 +83,12 @@ OUTFITS = {
                shoe_colour=(0.05, 0.045, 0.045), sole=(0.03, 0.03, 0.03)),
     "sysadmin": dict(tucked=True, shirt=(0.42, 0.47, 0.52), trousers=(0.17, 0.16, 0.12), taper=-0.006, cargo=True, trouser_ease=0.014, trouser_stack=0.6,
                      trouser_style="slacks", shoe="boot", shoe_colour=(0.16, 0.10, 0.06), sole=(0.04, 0.035, 0.03)),
-    "designer": dict(trousers=(0.045, 0.045, 0.05), taper=-0.046, trouser_stack=0.0, trouser_hem=0.125, trouser_style="slacks", shoe="sneaker",
+    "designer": dict(trousers=(0.045, 0.045, 0.05), taper=-0.046, trouser_stack=0.0, trouser_hem=0.082, crease=1.0, trouser_style="slacks", shoe="sneaker",
                      shoe_colour=(0.60, 0.16, 0.14), sole=(0.88, 0.87, 0.84)),
     # the found trousers: grey joggers narrowing to the ankle, faded blue flares wide from the knee
     "joggers": dict(trousers=(0.30, 0.30, 0.31), taper=0.028, trouser_ease=0.013, trouser_stack=0.0, trouser_hem=0.11, trouser_style="plain", shoe="sneaker",
                     shoe_colour=(0.78, 0.78, 0.76), sole=(0.85, 0.85, 0.83)),
-    "flares": dict(trousers=(0.22, 0.30, 0.45), taper=-0.040, trouser_stack=0.0, trouser_hem=0.06, trouser_style="jeans", shoe="sneaker",
+    "flares": dict(trousers=(0.22, 0.30, 0.45), taper=-0.040, flare=True, trouser_stack=0.0, trouser_hem=0.06, trouser_style="jeans", shoe="sneaker",
                    shoe_colour=(0.78, 0.78, 0.76), sole=(0.85, 0.85, 0.83)),
 }
 
@@ -175,7 +176,7 @@ def cuff_weights(points, own, seg, sd):
     on_axis = elbow + along[:, None] * axis
     off = at - on_axis
     far = np.maximum(np.linalg.norm(off, axis=1, keepdims=True), 1e-6)
-    sleeve = build.weights(on_axis + off / far * (far + CUFF_OFF), seg, TORSO + ["neck"] + both("shoulder", "upper_arm", "forearm"), RADIUS)
+    sleeve = trunk.weights(on_axis + off / far * (far + CUFF_OFF), seg, RADIUS, FIGURE, bones=TORSO + ["neck"] + both("shoulder", "upper_arm", "forearm"))
     bones = sorted(set(own) | set(sleeve))
     zero = np.zeros(len(at))
     w = np.stack([np.asarray(own.get(b, zero)) * (1 - cuff) + np.asarray(sleeve.get(b, zero)) * cuff for b in bones], axis=1)
@@ -361,8 +362,8 @@ def body_pieces(c):
 # hair cards of a style: length, segments, width, coverage (cards over a spot, all layers), how near the skin they stop,
 # how far their tips stand off
 CARDS = {
-    "messy": (0.050, 6, 0.006, 7.0, 0.0010, 0.0040),
-    "crop": (0.030, 4, 0.0055, 7.0, 0.0010, 0.0028),
+    "messy": (0.050, 6, 0.006, 7.0, 0.0010, 0.0025),          # (tips lifted 4 mm stood off the silhouette as needles)
+    "crop": (0.030, 4, 0.0055, 7.0, 0.0010, 0.0020),
     "bob": (0.110, 8, 0.0075, 6.0, 0.0010, 0.0022),
     "bun": (0.080, 7, 0.007, 6.5, 0.0010, 0.0014),
     "buzz": (0.016, 2, 0.0095, 3.0, 0.0006, 0.0006),          # (cards lying flat: fewer and larger, the hairs on them short)
@@ -372,8 +373,16 @@ CARDS = {
 # how a style's cards are cut and lit: the taper to the tip, how round across (cards.mesh) — short hair lies flat and
 # ends in the texture's ragged tips (pointed and rounded, every card of a buzz cut and a beard was a tooth, a scale)
 ROOT_LENGTH = 0.025        # the roots' cards are no longer (two segments each: a longer one cut across the skull's curve, and a long style combed back was thin for centimetres from its hairline)
-ROOT_COVER = {"buzz": 4.0}          # how many times over the roots' layer covers the skin (2.4: a buzz cut, nothing over its roots, showed cracks of skin)
+ROOT_COVER = {"buzz": 5.5, "beard": 4.6}          # how many times over the roots' layer's strips cover the skin (a buzz cut, nothing over its roots, showed cracks of skin)
+ROOT_COVER_ANY = 3.6               # … any other style (2.4 of pointed leaves: half the scalp showed between them — at 0.55 of a strip covering, under 1.0 over a spot)
+# a roots' card: near a rectangle — the taper to the tip, the width at its root, over what share it widens, how round it is lit
+# (pointed at both ends like a lock, a roots' card covered half its strip: the skin showed through in a net)
+ROOT_SHAPE = (0.30, 0.75, 0.15, 0.30)
 CARD_SHAPE = {"buzz": (0.25, 0.25), "beard": (0.45, 0.35), "stubble": (0.10, 0.0)}
+LOCK_SHAPE = (0.65, 0.55)           # any other style's locks: tapering, lit flatter (round, every lock its own tube with its own highlight; tapered to 0.15 every tip was a needle on the silhouette)
+# how many cards of a long style's lock layers draw together into one lock, how far apart their roots may be, how far
+# their tips go to the lock's guide (cards.clump): each card its own way at its own slant was a hedgehog of needles
+CLUMP = {"messy": (6, 0.012, 0.80), "crop": (6, 0.010, 0.70), "bob": (8, 0.014, 0.80), "bun": (8, 0.012, 0.70)}
 # the layers of cards, from the scalp out (no sculpted mass under them: the cards are the hair): how deep in the hair's
 # own thickness over the skin (0 its outer surface, 1 the skin), the cards' width, their kind (the texture's columns),
 # their share of the coverage, of the tip's lift and of the length
@@ -383,12 +392,12 @@ LAYERS = [
     ((0.97, 1.00), 1.7, "fuzz", 0.45, 0.0, 0.50),                # (narrow and long: short wide ones were scales; fuzz — ragged at the root too: the dense column's roots lined a hairline combed back with bricks)
     ((0.82, 0.97), 2.6, "dense", 0.50, 0.0, 1.0),               # (down at the skin, wide: nothing painted under the hair)
     ((0.40, 0.80), 1.2, "clump", 0.30, 0.15, 1.0),
-    ((0.00, 0.30), 0.9, "clump", 0.26, 0.5, 1.05),
-    ((0.00, 0.10), 0.55, "loose", 0.05, 0.6, 1.0),               # (over the surface and lifted they were a cage of wires round the head, through the headphones' band)
+    ((0.00, 0.30), 0.9, "clump", 0.31, 0.3, 1.05),              # (no stray "loose" layer on top: thin wires floating off every silhouette)
 ]
 SHORT = [((0.97, 1.0), 1.0, "fuzz", 1.0, 0.3, 1.0)]     # a buzz cut: one roots' layer of short hairs (the fine column thinned to crumbs in the game, the dense one's pointed cards were scales)
 # a beard: fuzz at the skin, fuzz over it, fine wisps on top and past its outline
-BEARD = [((0.97, 1.0), 1.6, "fuzz", 0.45, 0.0, 0.6), ((0.30, 0.80), 1.3, "fuzz", 0.50, 0.3, 1.0), ((0.00, 0.20), 0.8, "fine", 0.25, 1.0, 1.0)]
+# (wider and denser at the skin: narrow cards side by side all combed one way were vertical strips with skin between)
+BEARD = [((0.97, 1.0), 2.2, "fuzz", 0.45, 0.0, 0.7), ((0.30, 0.80), 1.6, "fuzz", 0.55, 0.3, 1.0), ((0.00, 0.20), 0.8, "fine", 0.20, 0.6, 1.0)]
 # triangles a style's cards may take at most (the layers' cards are cut down in proportion to fit)
 CARD_BUDGET = {"beard": 14000, "stubble": 8000}
 HAIR_BUDGET = 26000
@@ -410,7 +419,8 @@ def hair_cards(name, style, volume, skin, base, cut=None, seed=0, layers=None, p
     # tapers and its hairs thin out to the tip, about 0.55 of its strip covers), two segments each; the rest share what is left
     rooted = [(lo >= 0.97) for ((lo, _), *_r) in layers]
     root_len = lambda lk: min(length * lk, ROOT_LENGTH)
-    wanted = [ROOT_COVER.get(style, 2.4) * area / (width * wk * root_len(lk) * 0.55) if r else w for r, w, (_, wk, _, _, _, lk) in zip(rooted, wanted, layers)]
+    root_cover = ROOT_COVER.get(style, ROOT_COVER_ANY)
+    wanted = [root_cover * area / (width * wk * root_len(lk) * 0.8) if r else w for r, w, (_, wk, _, _, _, lk) in zip(rooted, wanted, layers)]
     root_tris = sum(4 * w for r, w in zip(rooted, wanted) if r)
     fit = min(1.0, max(0.0, CARD_BUDGET.get(style, HAIR_BUDGET) - root_tris) / max(1.0, 2 * segments * sum(w for r, w in zip(rooted, wanted) if not r)))
     parts = []
@@ -453,7 +463,7 @@ def hair_cards(name, style, volume, skin, base, cut=None, seed=0, layers=None, p
             sp, _, cn, _ = cards.grow(guide, skin, roots, lambda p: -flow(p), root_len(lk) * 0.5, 1, width, 0.0, rng,
                                       stop=stop, cut=inside, layer=layer, jitter=0.3)
             roots = sp[np.arange(len(roots)), cn - 1]
-        jitter = 0.3 if lo >= 0.97 else (0.9 if style in ("messy", "crop") else 0.5) if lo >= 0.6 else 0.35   # (the under layer at odds: no bare star where the combing parts; a long style's less — it tangles)
+        jitter = 0.3 if lo >= 0.97 else (0.55 if style in ("messy", "crop") else 0.4) if lo >= 0.6 else 0.3   # (the under layer a little at odds: no bare star where the combing parts; at 0.9 the needles went every way — a hedgehog)
         spine, normals, n, widths = cards.grow(guide, skin, roots, flow, root_len(lk) if lo >= 0.97 else length * lk, 2 if lo >= 0.97 else segments, width * wk, 0.0, rng,
                                                stop=stop, cut=hold, layer=layer, jitter=jitter * calm)
         if spine.shape[1] < segments + 1:                               # (the roots' two segments: padded, `n` says how many count)
@@ -463,13 +473,34 @@ def hair_cards(name, style, volume, skin, base, cut=None, seed=0, layers=None, p
         if style != "stubble" and (lo < 0.97 or style == "buzz"):
             # (not the roots' layer of a long style: it is what covers the skin up to the hairline)
             # finer towards the hairline, where the hair is thin: a wide lock ending on the temple or the cheek was a leaf
-            widths = widths * np.clip(thick / (0.002 if style == "buzz" else 0.004), 0.45, 1.0)
+            widths = widths * np.clip(thick / (0.002 if style == "buzz" else 0.004), 0.6, 1.0)
         cols = rng.choice(cards.KINDS[kind], len(roots))
         outer = np.full(len(roots), 1.0 - 0.5 * (lo + hi))        # (how far out of the hair's depth: lit, or in its shade)
-        parts.append((spine, normals, n, widths, cols, tip * tk * (1.0 - 0.7 * front), np.clip(outer, 0, 1)))
-        print(f"CARDS {name} {kind} {lo:.2f}-{hi:.2f}: {len(roots)} cards, {np.mean(n - 1) / segments * 100:.0f} % of their length on average")
+        taper, lit_round = CARD_SHAPE.get(style, LOCK_SHAPE)
+        # (a buzz cut's card wide from its root: pointed, they left skin between; a long style's half as wide there — pointed at
+        # both ends, every card at a hairline combed back was a stroke of its own: a ragged fringe under a beret)
+        lock = (taper, 0.6 if style == "stubble" else 0.7 if style == "buzz" else 0.5, 0.15 if style in ("stubble", "buzz") else 0.3, lit_round)
+        shapes = np.repeat(np.array(lock, float)[None, :], len(roots), 0)
+        if style not in CARD_SHAPE:
+            shapes[:, 0] += 0.2 * front                                # (a fringe over the face to points: blunter, its edge was a row of bricks)
+        if lo >= 0.97 and style not in ("buzz", "stubble"):
+            # the roots' cards near rectangles where the hair is thick, pointed and narrower as it thins to the hairline
+            # (rectangles all the way out lined the forehead and the nape with a row of dark bricks)
+            # (a beard is thin everywhere — 2–3 mm over the lip: measured as a scalp's hair, the whole moustache was "near
+            # its edge" and its cards narrow points hanging over the lip)
+            e0, e1 = (0.0004, 0.0015) if style == "beard" else (0.0015, 0.004)
+            e = np.clip((thick - e0) / e1, 0, 1)[:, None]
+            shapes = shapes * (1 - e) + np.array(ROOT_SHAPE, float)[None, :] * e
+            widths = widths * (0.9 + 0.1 * e[:, 0])
+        parts.append((spine, normals, n, widths, cols, tip * tk * (1.0 - 0.7 * front), np.clip(outer, 0, 1), shapes, np.full(len(roots), lo < 0.97)))
+        print(f"CARDS {name} {kind} {lo:.2f}-{hi:.2f}: {len(roots)} cards, {np.mean((n - 1) / (2 if lo >= 0.97 else segments)) * 100:.0f} % of their length on average")
     cat = lambda k: np.concatenate([q[k] for q in parts], 0)
     spine, normals, tips = cat(0), cat(1), cat(5)
+    if style in CLUMP and os.environ.get("HAIR_CLUMP", "1") != "0":
+        # the lock layers drawn together into locks, across their depths (a lock is hair from the scalp out)
+        per, reach, pull = CLUMP[style]
+        locks = np.flatnonzero(cat(8))
+        spine[locks] = cards.clump(spine[locks], cat(2)[locks], spine[locks, 0], rng, per=per, reach=reach, pull=pull)
     if style != "stubble" and os.environ.get("HAIR_SETTLE", "1") != "0":
         # laid down together, all the layers: rooted on the scalp, each card resting on those under it (cards.settle);
         # their tips stand off less — they lie on the hair under them, not over a gap
@@ -484,9 +515,12 @@ def hair_cards(name, style, volume, skin, base, cut=None, seed=0, layers=None, p
         counts = np.where(hidden, 1, counts)
         tips = tips * 0.5
         print(f"CARDS {name}: pressed under the hat, {int(hidden.sum())} of {len(hidden)} cards wholly under it")
-    obj = cards.mesh(name, spine, normals, counts, cat(3), rng, cols=cat(4), tips=tips, outer=cat(6), flyaways=0.03,
-                     root=0.6 if style == "stubble" else 0.25, root_over=0.15 if style == "stubble" else 0.35,
-                     taper=CARD_SHAPE.get(style, (0.85, 1.0))[0], round=CARD_SHAPE.get(style, (0.85, 1.0))[1])   # (pointed locks: a blunt end over the forehead read as a cut strip)
+    shapes = cat(7)
+    # lit by the hairdo's smooth outer surface (its field's slope over 5 mm, past the locks' grooves), not each strip's own
+    shade = (lambda q: cards.smooth_normal(volume, q)) if style != "stubble" else None
+    obj = cards.mesh(name, spine, normals, counts, cat(3), rng, cols=cat(4), tips=tips, outer=cat(6), flyaways=0.0,   # (no flyaways: wires off the silhouette)
+                     taper=shapes[:, 0], root=shapes[:, 1], root_over=shapes[:, 2], round=shapes[:, 3], shade=shade,
+                     cover=cards.cover(spine, counts, normals) if style != "stubble" else None)   # (pointed locks: a blunt end over the forehead read as a cut strip)
     p = Piece(name, "Hair", "outfit", obj, 0, ["head"])
     p.lo, p.own_uv = obj, True
     print(f"CARDS {name}: {len(obj.data.polygons)} triangles in {len(parts)} layers")
@@ -552,7 +586,24 @@ def trousers_of(c, o, loops=None):
     waist = 1.040
     loops = (0.0080 if o.get("tucked") else 0.0030) if loops is None else loops
     return (lambda p: clothes.trousers(p, c.b, ease=o.get("trouser_ease", 0.009), hem=o.get("trouser_hem", 0.075 if o["shoe"] != "boot" else 0.10), stack=o.get("trouser_stack", 1.0), crease=o.get("crease", 0.0),
-                                       waist=waist, taper=o["taper"], cargo=o.get("cargo", False), style=o.get("trouser_style", "jeans"), loops=loops)), waist
+                                       waist=waist, taper=o["taper"], cargo=o.get("cargo", False), style=o.get("trouser_style", "jeans"), loops=loops,
+                                       flare=o.get("flare", False))), waist
+
+
+def trousers_weights(points, seg, bones):
+    """Trousers' skin weights: by the distance to the bones, but under the crotch a leg follows its own leg alone — the
+    inner side of a wide leg is as near the other thigh as its own, and in a step it was dragged after it: the two legs
+    webbed into a skirt."""
+    w = build.weights(points, seg, bones, RADIUS)
+    x, z = points[:, 0], points[:, 2]
+    below = _step(0.84 - z, 0.0, 0.06)                     # 0 at the crotch and above … 1 six centimetres under it
+    for name in w:
+        if name.endswith(".R"):
+            w[name] = w[name] * (1 - below * (x > 0))
+        elif name.endswith(".L"):
+            w[name] = w[name] * (1 - below * (x < 0))
+    total = np.maximum(sum(w.values()), 1e-12)
+    return {n: v / total for n, v in w.items()}
 
 
 def item_bottom(origin):
@@ -596,11 +647,11 @@ def item_feet(origin):
         o = OUTFITS[origin]
         shoe = sculpt("shoe.L", lambda p: clothes.shoe(p, o["shoe"]), (0.03, -0.21, -0.004), (0.175, 0.12, 0.22), 0.0018)
         build.paint(shoe, *paint_shoe(sdf.points_of(shoe), o))
-        return [Piece(s.name, "Outfit", "outfit", s, 720, [f"shin.{sd}", f"foot.{sd}", f"toe.{sd}"]) for s, sd in ((shoe, "L"), (mirrored(shoe, "shoe.R"), "R"))]
+        return [Piece(s.name, "Outfit", "outfit", s, 900, [f"shin.{sd}", f"foot.{sd}", f"toe.{sd}"]) for s, sd in ((shoe, "L"), (mirrored(shoe, "shoe.R"), "R"))]
     return make
 
 
-CLOTH_PARTS = {"hoodie": ["top", "hood", "strings"], "jumper": ["top"], "shirt": ["top", "collar", "lanyard", "badge"],
+CLOTH_PARTS = {"hoodie": ["top", "hood", "strings"], "jumper": ["top", "band"], "shirt": ["top", "collar", "lanyard", "badge"],
                "shirt_rolled": ["top", "collar"], "vest": ["top"], "parka": ["top", "hood"], "tracksuit": ["top"], "trench": ["top", "collar"]}
 
 
@@ -613,6 +664,24 @@ def hung(c, kind, over=None, tint=(1.0, 1.0, 1.0)):
     return cache.objects("cloth", key, CLOTH_PARTS[kind], lambda: cloth.garment(c.b, kind, K, over=over, tint=tint))
 
 
+# a collar bakes from close: its leaf lies millimetres over its stand and the cloth, and from the usual 12 mm the stand's
+# rays found the leaf first and the leaf's its own other side — a row of dark dots along it, read as stitching
+COLLAR_RAY = (0.004, 0.0015)
+
+
+def keep_belly(pts):
+    """Where a top's game mesh keeps its triangles: the front of the trunk from the hips to the ribs. Hanging flat at
+    rest it was cut to 12 cm triangles, and the belly and waist shapes bulge it there: the flat faces between the
+    vertices sank 2 cm under them, through the trousers' waistband and loops under it."""
+    p = np.asarray(pts, float)
+    band = np.clip((p[:, 2] - 0.90) / 0.05, 0, 1) * np.clip((1.26 - p[:, 2]) / 0.06, 0, 1)
+    front = np.clip(-p[:, 1] / 0.05, 0, 1) * np.clip((0.20 - np.abs(p[:, 0])) / 0.05, 0, 1)
+    return BELLY_KEEP * band * front
+
+
+BELLY_KEEP = 0.8
+
+
 def item_top(origin):
     """A top of an outfit made for this body: every one is cut of cloth and hung (humanlib/cloth.py); a collar, a
     hood, drawstrings, a lanyard and a badge come laid on it."""
@@ -621,26 +690,29 @@ def item_top(origin):
         on_chest = ["chest", "neck", "spine"]
         if origin in ("parka", "tracksuit", "trench"):                   # the found tops: one garment and what lies on it
             m = hung(c, origin)
-            laid = [Piece(n, "BodyClothes", "outfit", m[n], 520 if n == "hood" else 800, on_chest) for n in CLOTH_PARTS[origin] if n != "top"]
-            return [Piece("top", "BodyClothes", "outfit", m["top"], 3400, TORSO + ["neck"] + arms + (both("thigh") if origin != "tracksuit" else []))] + laid
+            laid = [Piece(n, "BodyClothes", "outfit", m[n], 520 if n == "hood" else 800, on_chest, **({} if n == "hood" else dict(ray=COLLAR_RAY[0], fine=COLLAR_RAY[1])))
+                    for n in CLOTH_PARTS[origin] if n != "top"]
+            return [Piece("top", "BodyClothes", "outfit", m["top"], 3400, TORSO + ["neck"] + arms + (both("thigh") if origin != "tracksuit" else []), keep=keep_belly)] + laid
         o = OUTFITS[origin]
         if origin == "backend":
             m = hung(c, "hoodie")
-            return [Piece("top", "BodyClothes", "outfit", m["top"], 3400, TORSO + ["neck"] + arms),
+            return [Piece("top", "BodyClothes", "outfit", m["top"], 3400, TORSO + ["neck"] + arms, keep=keep_belly),
                     Piece("hood", "BodyClothes", "outfit", m["hood"], 520, on_chest),
                     Piece("strings", "Outfit", "outfit", m["strings"], 160, ["chest", "spine"])]
         if origin == "designer":
-            return [Piece("top", "BodyClothes", "outfit", hung(c, "jumper")["top"], 3400, TORSO + ["neck"] + arms)]
+            m = hung(c, "jumper")
+            return [Piece("top", "BodyClothes", "outfit", m["top"], 3400, TORSO + ["neck"] + arms, keep=keep_belly),
+                    Piece("band", "BodyClothes", "outfit", m["band"], 700, on_chest, ray=COLLAR_RAY[0], fine=COLLAR_RAY[1])]
         if origin == "sysadmin":
             # under a vest: a shirt of its own colour, its sleeves rolled; the vest is the department's garment
             s = hung(c, "shirt_rolled", tint=tuple(o["shirt"]))
             v = hung(c, "vest", over=s["top"])
             return [Piece("shirt", "Outfit", "outfit", s["top"], 2400, TORSO + ["neck"] + arms),
-                    Piece("collar", "Outfit", "outfit", s["collar"], 800, on_chest),
-                    Piece("vest", "BodyClothes", "outfit", v["top"], 2800, TORSO + both("shoulder"))]
+                    Piece("collar", "Outfit", "outfit", s["collar"], 800, on_chest, ray=COLLAR_RAY[0], fine=COLLAR_RAY[1]),
+                    Piece("vest", "BodyClothes", "outfit", v["top"], 2800, TORSO + both("shoulder"), keep=keep_belly)]
         m = hung(c, "shirt")
-        return [Piece("top", "BodyClothes", "outfit", m["top"], 3200, TORSO + ["neck"] + arms),
-                Piece("collar", "BodyClothes", "outfit", m["collar"], 800, on_chest),
+        return [Piece("top", "BodyClothes", "outfit", m["top"], 3200, TORSO + ["neck"] + arms, keep=keep_belly),
+                Piece("collar", "BodyClothes", "outfit", m["collar"], 800, on_chest, ray=COLLAR_RAY[0], fine=COLLAR_RAY[1]),
                 Piece("lanyard", "AccentBand", "outfit", m["lanyard"], 260, on_chest),
                 Piece("badge", "Outfit", "outfit", m["badge"], 120, ["chest", "spine"])]
     return make
@@ -965,7 +1037,9 @@ def item_glasses(c, worn):
         side_pts = [np.array((s * max(abs(q[0]), abs(hinge[0])), q[1], q[2])) for q in side_pts]
         top = probe(c.head_f, root + (s * 0.0025, 0, 0.05), (0, 0, -1)) + np.array((0, 0, T * 1.1))   # on the ear's top
         # then down the groove between the ear's back and the skull
-        groove = [along(ear[1] + dy, ear[2] + dz * HEAD_S) for dy, dz in ((0.010, 0.024), (0.018, 0.012), (0.024, -0.002), (0.026, -0.014))]
+        # (ending a little behind the ear, not down at its lobe: pushed out of the lobe and the jaw there, the tip stood off
+        # the head behind the ear — a black stick out of the hair)
+        groove = [along(ear[1] + dy, ear[2] + dz * HEAD_S) for dy, dz in ((0.010, 0.024), (0.017, 0.013), (0.021, 0.004))]
         temple = [hinge] + ride(c.head_f, [hinge] + side_pts + [top] + groove, 0.0015 + 0.0008)[1:]
         parts += [("temple", a, b) for a, b in zip(temple, temple[1:])]
         parts.append(("hinge", hinge + np.array((-s * 0.002, 0, 0)), hinge + np.array((s * 0.002, 0.004, 0))))
@@ -1068,15 +1142,22 @@ def paint_head(p, person):
     n = len(p)
     rgb = np.ones((n, 3)) * (0.965 + 0.035 * build.noise(p, 900)[:, None])
     near = lambda c, w: np.exp(-(np.linalg.norm(q - np.array(c), axis=1) / w) ** 2)
-    warm = 0.9 * near((0.046, -0.068, -0.030), 0.028) + 0.8 * near((0, -0.118, -0.033), 0.016) + 0.8 * near((0.078, 0.014, -0.004), 0.028) + 0.4 * near((0, -0.086, -0.094), 0.02)
-    rgb *= 1 - np.clip(warm, 0, 1)[:, None] * np.array([-0.02, 0.085, 0.10])
-    lip = np.clip(1 - face.lips(q, f) / 0.0020, 0, 1) ** 0.7 * (p[:, 1] < -0.070)      # (the red of the lips, fading out past their edge)
-    lip *= np.clip((0.0300 * f.mouth_w - q[:, 0]) / 0.006, 0, 1) ** 0.6                  # … and towards the corners (two red stripes ended bluntly)
+    # a living face is not one colour (one tone all over read as plasticine): the cheeks, the nose, the ears and the chin
+    # redder (blood under thin skin), the forehead a little yellower, round the eyes a little darker
+    red = np.clip(1.0 * near((0.042, -0.072, -0.022), 0.026) + 0.9 * near((0, -0.117, -0.031), 0.014) + 0.5 * near((0.012, -0.104, -0.036), 0.010)
+                  + 1.0 * near((0.080, 0.014, -0.004), 0.024) + 0.5 * near((0, -0.094, -0.096), 0.018), 0, 1)
+    rgb *= 1 - red[:, None] * np.array([0.00, 0.13, 0.13])
+    brow_band = near((0.0, -0.090, 0.060), 0.040)
+    rgb *= 1 - brow_band[:, None] * np.array([0.0, 0.01, 0.05])
+    lip, line = lip_of(p, q, f)
     k = person.lip_colour
-    rgb *= 1 - lip[:, None] * np.array([0.10 + 0.05 * k, 0.26 + 0.22 * k, 0.24 + 0.16 * k])
+    # (only a little redder than the skin, with a clear upper border: a dark pink-brown smear read as a bruise)
+    rgb *= 1 - lip[:, None] * np.array([0.03 + 0.04 * k, 0.12 + 0.12 * k, 0.10 + 0.10 * k])
+    rgb *= 1 - line[:, None] * np.array([0.42, 0.48, 0.46])                              # the lips' parting (at 0.22–0.26 the mouth read sealed: one beige swelling)
     e = face.eye_centre(f)
     socket = near((e[0], e[1] - 0.012, e[2] - 0.004), 0.021)
     rgb *= 1 - socket[:, None] * (0.12 + person.eye_shadow) * np.array([0.34, 0.40, 0.34])
+    rgb *= 1 - near((e[0], e[1] - 0.010, e[2] + 0.002), 0.017)[:, None] * np.array([0.04, 0.08, 0.06])   # the lids a shade darker and warmer
     # the lash line: a dark rim just outside the almond, on the lids only (the almond is flat: measured by depth too, it
     # drew its outline again wherever the brow stood as far forward as the lids)
     slit = face._slit(q, f, flat=True)
@@ -1099,92 +1180,154 @@ def paint_head(p, person):
     if person.freckles:
         zone = np.clip(near((0.030, -0.075, -0.018), 0.030) + near((0, -0.105, -0.015), 0.018), 0, 1)
         rgb *= 1 - (zone * build.speckle(p, 1500, 0.16, 3) * person.freckles)[:, None] * np.array([0.10, 0.22, 0.30])
-    gloss = 0.36 + 0.16 * near((0, -0.105, -0.020), 0.03) + 0.10 * near((0, -0.085, 0.05), 0.04) + 0.10 * lip
+    gloss = 0.36 + 0.16 * near((0, -0.105, -0.020), 0.03) + 0.10 * near((0, -0.085, 0.05), 0.04) + 0.12 * lip
     return rgb, gloss
+
+
+def lip_of(p, q, f):
+    """The lips' red (0 … 1) and their parting line: the vermilion's upper border clear (fading over 0.7 mm), the lower
+    one softer, the red ending short of the corners; the line soft, over the middle of the mouth, a little darker at the
+    corners' tuck (p: the straight head's space, q: mirrored)."""
+    up, lo = face.lips(q, f, apart=True)
+    d = np.minimum(up, lo)
+    mz = face.mouth_z(f)
+    t = np.clip(q[:, 0] / (0.0228 * f.mouth_w), 0, 1.3)
+    z_line = mz - 0.0002 + (f.smile - 0.0003) * t * t                                   # (the mouth's line, as _mouth_path lays it)
+    front = p[:, 1] < -0.070
+    # (the skin lies up to 1.5 mm over the lower lip's own volume where the lips' blend swells it — face.head)
+    lip = np.maximum(np.clip(1 - (up - 0.0004) / 0.0007, 0, 1) * (q[:, 2] > z_line - 0.001),
+                     np.clip(1 - (lo - 0.0013) / 0.0012, 0, 1) * (q[:, 2] < z_line + 0.001))
+    # (… and the lips' inner roll either side of the line, where the blend fills in between them: by the distance alone
+    # a band of bare skin could run between the red and the line)
+    roll = 0.0030 * np.sqrt(np.clip(1 - (q[:, 0] / (0.0290 * f.mouth_w)) ** 2, 0, 1))
+    lip = np.maximum(lip, np.clip((roll - np.abs(q[:, 2] - z_line)) / 0.0010, 0, 1)) * front
+    lip *= np.clip((0.0290 * f.mouth_w - q[:, 0]) / 0.005, 0, 1) ** 0.6
+    line = np.exp(-((q[:, 2] - z_line) / 0.0009) ** 2) * np.clip((0.0275 * f.mouth_w - q[:, 0]) / 0.004, 0, 1) * front
+    line *= np.clip((0.0025 - d) / 0.0010, 0, 1)                                          # (in the lips' valley, not on the cheek)
+    return lip, line
+
+
+def brow_line(q, f, person):
+    """A brow's frame at points (q: the mirrored straight head): t — 0 at its head by the nose … 1 at its tail, the
+    height of its middle line there, its half-height and the line's slope (metres up per metre out)."""
+    t = np.clip((q[:, 0] - 0.008) / (0.040 * person.brow_len), 0, 1)
+    female = bool(person.face.female)
+    # the arc: rising from the head to the peak (above the iris' outer edge), easing down to the tail — but the tail no
+    # lower than the head. (Drooping 3.5 mm by t² and with a falling slant, the tail sat under the head on every man:
+    # every face looked worried, sad; a straight brow is still a little arched, as brows are.)
+    peak = np.clip(person.brow_peak, 0.35, 0.75) + 0.10
+    up = np.clip(t / peak, 0, 1)
+    down = np.clip((t - peak) / (1.0 - peak + 1e-6), 0, 1)
+    bump = up * up * (3 - 2 * up) - 0.55 * down * down
+    rise = (0.0026 + 0.0028 * person.brow_arch) * (1.0 + (0.25 if female else 0.0))
+    slant = max(person.brow_slant, -0.0004)
+    arc = 0.0248 + f.eye_z + rise * bump + slant * t + (0.0012 if female else 0.0)
+    span = 0.040 * person.brow_len
+    slope = (rise * (6 * up * (1 - up) / peak - 1.1 * down / (1.0 - peak + 1e-6)) + slant) / span
+    # thick at its head, thinning to a fine tail (a third of the head's height), a woman's slighter
+    half = (0.0060 - 0.0040 * t ** 1.2) * person.brow_thick * (0.78 if female else 1.0)
+    return t, arc, half, slope
 
 
 def brow_of(p, q, f, person):
     """How much brow a point of the head has (0 … 1): an arc of hair on the brow ridge, thicker towards the nose, by the
     person's brow (its arch, peak, slant, length, thickness) on this face (p: the straight head's space, q: mirrored)."""
-    t = np.clip((q[:, 0] - 0.008) / (0.040 * person.brow_len), 0, 1)
-    # (a woman's: higher, more arched, slighter; no one's tail drooping — a sad slant on every face)
+    t, arc, half, _ = brow_line(q, f, person)
     female = bool(person.face.female)
-    arc = (0.0235 + f.eye_z + 0.0052 * person.brow_arch * np.sin(np.pi * np.minimum(1.0, t / (2 * person.brow_peak))) - 0.0035 * t * t
-           + person.brow_slant * t + (0.0010 if female else 0.0))
-    half = (0.0066 - 0.0036 * t) * person.brow_thick * (0.78 if female else 1.0)
-    # (no drawn hairs: the sculpt's vertices are 1.3 mm apart, and a finer stripe aliased into a checkerboard in the game —
-    # a soft mass, denser at the lower edge and at the head of the brow, thinning out along its tail, reads as a brow)
+    # (a soft mass, denser at the lower edge and at the head of the brow, thinning out along its tail)
     hairs = (0.82 + 0.18 * build.noise(p, 260, 5)) * (1.0 - 0.35 * t * t)
-    edge = (q[:, 2] - arc) / half
+    edge = (q[:, 2] - arc) / np.maximum(half, 1e-6)
     brow = np.clip(1.25 * (1 - np.abs(edge) ** 1.6) * (1.0 - 0.15 * np.clip(edge, 0, 1)), 0, 1) * hairs
     brow *= np.clip((q[:, 0] - 0.006) / 0.004, 0, 1) * np.clip((0.011 + 0.040 * person.brow_len - q[:, 0]) / 0.006, 0, 1) * (p[:, 1] < -0.06)
     return brow * (0.80 if not female else 1.0)                    # (a man's broad brow at full strength was a dark patch)
 
 
 BROWS = ["backend", "qa", "sysadmin", "designer"]     # the editor's four brows: these people's (HumanLookRules.BrowStyles)
+BROW_HAIR = (0.0048, 0.0019, 2)       # a brow hair card: length, width, segments (5.5 × 2.4 mm in a thin layer of 900 stood off the skin: a caterpillar)
+BROW_COVER = 6.0                      # cards over a spot at the brow's head (thinning to a third of it at the tail)
 
 
 def brow_pieces(c, head):
-    """The four brows (BROWS' people's shapes on this face) as hair: short fine cards rooted where the brow grows, lying
-    on the skin, from the nose outwards — the inner hairs up, the rest along the brow and a little down at its tail.
-    Parts Brows0 … Brows3: the game shows the look's one, tinted the brow's colour."""
+    """The four brows (BROWS' people's shapes on this face) as hair: many fine short cards lying flat on the skin where
+    the brow grows, denser and wider at its head, sparse and fine at its tail, the edge feathered (roots thinning out
+    past the brow's outline, not a hard rim of cards). The hairs grow as a brow's do: up and out at its head, out along
+    the arc in its body — the lower row a little up, the upper a little down, closing on the middle line (a flat,
+    combed brow) — and out and down at the tail. Parts Brows0 … Brows3: the game shows the look's one, tinted the
+    brow's colour."""
     f = c.f
     out = []
-    pts = sdf.points_of(head)
+    length, width, segs = BROW_HAIR
     for k, who in enumerate(BROWS):
         person = face.PEOPLE[who]
         rng = np.random.default_rng(77 + k)
 
-        def keep(p, nrm, person=person):
+        def frame(p, person=person):
             q = face.skew(H(p), f)
-            return brow_of(q, mx(q), f, person) > 0.5
+            return q, mx(q)
 
-        def inside(p, person=person):                              # (a hair ends where the brow does: 7 mm ones from its edge made it half as tall again)
-            q = face.skew(H(p), f)
-            return brow_of(q, mx(q), f, person) - 0.15
+        def density(p, person=person):
+            q, m = frame(p)
+            t, _, _, _ = brow_line(m, f, person)
+            return np.clip(brow_of(q, m, f, person) / 0.75, 0, 1) ** 0.8 * (1.0 - 0.62 * t)
 
+        keep = lambda p, nrm: density(p) > 0.02
         _, _, area = cards.roots_on(head, keep, 1, rng)
-        count = int(min(900, 4.0 * area / (0.0024 * 0.0055 * 0.8)))     # (drawn blended, the brow's own fine hairs: solid cards were a caterpillar)
-        roots, _, _ = cards.roots_on(head, keep, max(count, 1), rng)
-        on_skin = lambda p: c.head_f(p) - 0.0008      # (a hair over the skin: at 0.4 mm the face sliders buried them in places)
+        count = int(min(420, BROW_COVER * area / (width * length * 0.8)))      # (~1700 triangles a brow: four of them ride in the base)
+        cand, _, _ = cards.roots_on(head, keep, max(count * 3, 3), rng)
+        # (feathered: kept by the brow's density — no rim of cards at its outline, thinning towards the tail)
+        roots = cand[rng.random(len(cand)) < density(cand)][:count]
+        if len(roots) < 1:
+            roots = cand[:1]
 
-        def flow(p):
-            q = H(p)
-            side = np.sign(q[..., 0])
-            t = np.clip((np.abs(q[..., 0]) - 0.008) / 0.040, 0, 1)
-            out_ = np.stack([side, np.zeros_like(t), 0.9 - 1.3 * t], -1)          # up at the brow's head, out along it, down at the tail
-            return out_
-        spine, normals, n, widths = cards.grow(on_skin, lambda p: np.ones(len(p)), roots, flow, 0.0055, 3, 0.0024, 0.0, rng,
-                                               stop=-1.0, jitter=0.25, layer=np.zeros(len(roots)), cut=inside)
-        obj = cards.mesh(f"brows{k}", spine, normals, n, widths, rng, lift=0.0002, tip_lift=0.0007, taper=0.3, min_points=2, flyaways=0.0, round=0.0,
-                         cols=rng.choice(cards.KINDS["brow"], len(roots)))      # (the fine column was a faint smudge in the game: cut by alpha in the mips)
+        def inside(p, person=person):                              # (a hair ends a little past where the brow does)
+            q, m = frame(p)
+            return brow_of(q, m, f, person) - 0.05
+
+        on_skin = lambda p: c.head_f(p) - 0.0005      # (half a millimetre over the skin: lying on it, the face sliders do not bury them)
+
+        def flow(p, person=person):
+            q, m = frame(p)
+            t, arc, half, slope = brow_line(m, f, person)
+            side = np.sign(H(p)[..., 0])
+            edge = np.clip((m[:, 2] - arc) / np.maximum(half, 1e-6), -1.5, 1.5)
+            head_ = np.clip(1.0 - t / 0.18, 0, 1)                   # its head: the hairs stand up and out
+            vert = slope - 0.35 * edge - 0.25 * t * t                 # along the arc, closing on its middle line, down at the tail
+            vert = vert * (1 - head_) + 1.6 * head_
+            return np.stack([side, np.zeros_like(t), vert], -1)
+
+        spine, normals, n, widths = cards.grow(on_skin, lambda p: np.ones(len(p)), roots, flow, length, segs, width, 0.0, rng,
+                                               stop=-1.0, jitter=0.18, layer=np.zeros(len(roots)), cut=inside)
+        # finer and shorter towards the tail
+        q, m = frame(roots)
+        t, _, _, _ = brow_line(m, f, person)
+        widths = widths * (1.0 - 0.45 * t)
+        obj = cards.mesh(f"brows{k}", spine, normals, n, widths, rng, lift=0.0001, tip_lift=0.0002, taper=0.5, min_points=2, flyaways=0.0, round=0.0,
+                         root=0.5, root_over=0.25, cols=rng.choice(cards.KINDS["brow"], len(roots)),   # (the fine column was a faint smudge in the game: cut by alpha in the mips)
+                         shade=lambda x: cards.smooth_normal(c.head_f, x, 0.004))
         p = Piece(obj.name, f"Brows{k}", "outfit", obj, 0, ["head"])
         p.lo, p.own_uv = obj, True
+        print(f"BROWS {who}: {len(roots)} hairs, {len(obj.data.polygons)} triangles")
         out.append(p)
     return out
 
 
 def paint_head_masks(p, person):
     """The skin's paint that the game lays over the one model's skin per player (the Stealth/Skin shader): three RGB
-    masks — 1: stubble, freckles, lips; 2: the shadow round the eyes, brows A, B; 3: brows C, D (BROWS' four people's
-    brows on this face)."""
+    masks — 1: stubble (unused: stubble is cards), freckles, lips; 2: the shadow round the eyes; 3: blue — the iris (on
+    the eyes, iris_mask). No hair is painted on the skin — brows, stubble and the scalp are cards (the user's rule): the
+    other channels stay black."""
     f = person.face
     p = face.skew(p, f)
     q = mx(p)
     near = lambda c, w: np.exp(-(np.linalg.norm(q - np.array(c), axis=1) / w) ** 2)
-    lip = np.clip(1 - face.lips(q, f) / 0.0020, 0, 1) ** 0.7 * (p[:, 1] < -0.070)
-    lip *= np.clip((0.0300 * f.mouth_w - q[:, 0]) / 0.006, 0, 1) ** 0.6
+    lip, _ = lip_of(p, q, f)
     zone = np.maximum(face.beard_zone(q, f), face.moustache_zone(q, f))
     stubble = np.clip((zone + 0.010) / 0.012, 0, 1) * (1 - lip) * (0.6 + 0.4 * build.speckle(p, 2200, 0.55))
     freckles = np.clip(near((0.030, -0.075, -0.018), 0.030) + near((0, -0.105, -0.015), 0.018), 0, 1) * build.speckle(p, 1500, 0.16, 3)
     e = face.eye_centre(f)
     shadow = near((e[0], e[1] - 0.012, e[2] - 0.004), 0.021)
-    brows = [brow_of(p, q, f, face.PEOPLE[w]) for w in BROWS]
-    # the scalp where hair grows (a buzz cut's own volume: it follows the hairline) — tinted the hair's colour under any
-    # style, so no bare skin shows between the cards
-    scalp = np.clip((0.0040 - face.hair(p, f, "buzz")) / 0.0110, 0, 1) ** 0.8      # (a soft hairline, not a helmet's edge)
-    return (np.stack([stubble, freckles, lip], 1), np.stack([shadow, brows[0], brows[1]], 1),
-            np.stack([brows[2], brows[3], scalp], 1))
+    none = np.zeros(len(p))
+    return (np.stack([stubble, freckles, lip], 1), np.stack([shadow, none, none], 1), np.stack([none, none, none], 1))
 
 
 def paint_hand(p, normals):
@@ -1194,8 +1337,10 @@ def paint_hand(p, normals):
     rgb = np.ones((len(p), 3)) * (0.965 + 0.035 * build.noise(p, 900)[:, None])
     knuckle = gauss(along - 0.094, 0.012) * back
     rgb *= 1 - knuckle[:, None] * np.array([0.0, 0.08, 0.09])
-    palm = np.clip(normals @ N, 0, 1) * win(along, 0.0, 0.2, 0.02)
-    rgb *= 1 - palm[:, None] * np.array([-0.02, 0.05, 0.06])       # the palm is pinker
+    # the palm is pinker — the tone comes on gradually up the inner wrist, from 8 cm above the wrist's joint: coming on
+    # over a centimetre at the joint it drew a line round the wrist's palm side, the hand a different colour from the arm
+    palm = np.clip(normals @ N, 0, 1) * _step(along, -0.08, 0.025) * win(along, -1.0, 0.2, 0.02)
+    rgb *= 1 - palm[:, None] * np.array([-0.02, 0.05, 0.06])
     gloss = 0.34 + 0.08 * back
     # the joints' creases on the back of every finger, and a nail on its last bone
     for name, pts in clothes.hand_chains().items():
@@ -1232,12 +1377,16 @@ def paint_eye(p, person):
     # (a stylised eye reads by its white: an iris a little under the real 11.7 mm — at life size it filled the whole
     # slit —, the pupil 45 % of it: a 2 mm pupil in a big iris made a dark, staring eye)
     iris_r, pupil_r = IRIS_R, PUPIL_R
-    white = np.array((0.93, 0.92, 0.90))[None, :] * (1 - 0.10 * np.clip((r - 0.008) / 0.004, 0, 1))[:, None] * np.array((1.0, 0.97, 0.96))[None, :] ** np.clip((r - 0.008) / 0.004, 0, 1)[:, None]
+    # (an off-white, greying to the corners: a pure white ring round the iris was a stare)
+    white = np.array((0.84, 0.82, 0.79))[None, :] * (1 - 0.14 * np.clip((r - 0.007) / 0.005, 0, 1))[:, None] * np.array((1.0, 0.96, 0.95))[None, :] ** np.clip((r - 0.007) / 0.004, 0, 1)[:, None]
     fibres = 0.75 + 0.25 * np.sin(a * 36 + 3 * np.sin(a * 7))
     ring = np.clip((r - iris_r * 0.8) / (iris_r * 0.2), 0, 1)
     iris = np.array((0.62, 0.62, 0.62))[None, :] * (fibres * (1.15 - 0.5 * ring) * (0.6 + 0.6 * np.clip((r - pupil_r) / (iris_r - pupil_r), 0, 1)))[:, None]
     rgb = np.where(((r < iris_r) & front)[:, None], iris, white)
     rgb = np.where(((r < pupil_r) & front)[:, None], 0.01, rgb)
+    # the upper lid's shadow on the ball (its occlusion is the ball's own — Piece.ao_alone — and the eye does not turn in
+    # the head, so the shade is painted): the top of the iris and the white under the lid darker
+    rgb = rgb * (1 - 0.38 * np.clip((p[:, 2] - 0.0005) / 0.0045, 0, 1))[:, None]
     return rgb, np.where(front, 0.92, 0.6)
 
 
@@ -1298,33 +1447,64 @@ def paint_trousers(p, normals, colour, style="jeans", hips=1.0):
 
 
 def paint_shoe(p, fit):
-    """A shoe's colours by clothes.shoe's own measures: the sole (it lifts with the toe), the upper, the laces where
-    the sculpt has them, the toe cap and the heel's counter a shade apart, a dark opening at the collar."""
+    """A shoe's colours by clothes.shoe_parts' own pieces and measures: each point is the piece it lies on — the sole
+    (a sneaker's outsole a shade under its midsole, the bumper the sole's), the upper (the toe cap, the heel counter and
+    the eyestays a shade apart, punched or hooked eyelets, the collar's lining at its edge), the laces where the sculpt
+    raises them, the tongue, the sock (`sock` colour) or a boot's shaft."""
     kind = fit["shoe"]
-    sole_h = {"sneaker": 0.026, "boot": 0.030, "flat": 0.016}[kind]
-    top_z = {"sneaker": 0.125, "boot": 0.19, "flat": 0.085}[kind]
-    x, y, z = p[:, 0], p[:, 1], p[:, 2]
-    t = np.clip((0.085 - y) / 0.282, 0, 1)
-    spring = 0.011 * np.clip((t - 0.76) / 0.24, 0, 1) ** 2
-    zz = z - sole_h - spring
-    on_sole = zz < 0.002
-    upper = np.array(fit["shoe_colour"])[None, :] * (0.92 + 0.16 * build.noise(p, 300))[:, None]
-    sole = np.array(fit["sole"])[None, :] * (0.94 + 0.06 * build.noise(p, 500))[:, None]
+    k = clothes.SHOE_KINDS[kind]
+    m = clothes.shoe_parts(p, kind)
+    s, dx, zz, z, y = m["s"], m["dx"], m["zz"], p[:, 2], p[:, 1]
+    parts = np.stack([m["sole"], m["upper"], m["sock"], m["tongue"]], 1)
+    own = np.argmin(parts, 1)                                   # 0 sole, 1 upper, 2 sock, 3 tongue
+    upper = np.array(fit["shoe_colour"])[None, :] * (0.93 + 0.14 * build.noise(p, 300))[:, None]
+    sole = np.array(fit["sole"])[None, :] * (0.95 + 0.05 * build.noise(p, 500))[:, None]
     if kind == "sneaker":
-        sole = sole * np.where(zz < -0.013, 0.72, 1.0)[:, None]                 # the outsole under the white midsole
-    rgb = np.where(on_sole[:, None], sole, upper)
-    if kind != "flat":
-        lace = np.zeros(len(p), bool)
-        for s in (0.15, 0.38, 0.62, 0.86):                                      # (where clothes.shoe raises them)
-            cy, cz = -0.042 - 0.082 * s, 0.103 - 0.038 * s
-            lace |= (np.abs(y - cy) < 0.0042) & (np.abs(x - 0.106) < 0.024) & (z > cz - 0.016)
-        rgb = np.where(lace[:, None], np.clip(rgb * 0.3 + 0.6, 0, 1) if kind == "sneaker" else rgb * 0.45, rgb)
-        cap = (t > 0.80) & ~on_sole
-        rgb = np.where(cap[:, None], np.clip(rgb * (1.10 if kind == "sneaker" else 0.86), 0, 1), rgb)
-        counter = (t < 0.17) & (zz > 0.004) & (zz < 0.060)
-        rgb = np.where(counter[:, None], rgb * 0.82, rgb)
-    rgb = rgb * (1 - 0.75 * np.clip((z - (top_z - 0.004)) / 0.004, 0, 1))[:, None]   # the opening (the leg goes into it)
-    gloss = np.where(on_sole, 0.3, 0.5 if kind != "sneaker" else 0.28)
+        sole = sole * np.where(z < m["zb"] + 0.005, 0.70, 1.0)[:, None]              # the outsole under the midsole
+    sock = np.array(fit.get("sock", (0.05, 0.05, 0.055)))[None, :] * (0.92 + 0.16 * build.noise(p, 900))[:, None]
+    if kind == "boot":
+        sock = upper                                            # (a boot's shaft is its upper)
+    rgb = np.where((own == 0)[:, None], sole, np.where((own == 2)[:, None], sock, upper))
+    on_upper = (own == 1) | (own == 3)
+    shade = np.ones(len(p))
+    shade = np.where(on_upper & (s > 0.80), 1.08 if kind == "sneaker" else 0.88, shade)                      # the toe cap
+    if k["tab"] is not None:
+        shade = np.where(on_upper & (s < 0.15) & (zz > 0.004) & (zz < m["collar"] - 0.012), 0.86, shade)      # the heel counter
+        lining = on_upper & (zz > m["collar"] - 0.006) & (s < 0.33)
+        shade = np.where(lining, 0.55, shade)                                                                # the collar's lining
+    stays = on_upper & (np.abs(np.abs(dx) - 0.0155) < 0.006) & (zz > 0.55 * m["h"]) & (s > k["laces"][0] - 0.03) & (s < k["laces"][-1] + 0.04)
+    shade = np.where(stays, 0.90 if kind != "flat" else 0.80, shade)
+    rgb = np.clip(rgb * shade[:, None], 0, 1)
+    # the laces and their eyelets, where clothes.shoe raises them
+    xs = [clothes.SHOE_X + 0.004 * sk for sk in k["laces"]]
+    ys = [clothes.SHOE_BACK - sk * clothes.SHOE_LEN for sk in k["laces"]]
+    flat2 = p.copy()
+    flat2[:, 2] = 0
+    lace = np.zeros(len(p))
+    for i in range(len(ys) - 1):
+        for a, b in (((xs[i] - 0.015, ys[i], 0), (xs[i + 1] + 0.015, ys[i + 1], 0)), ((xs[i] + 0.015, ys[i], 0), (xs[i + 1] - 0.015, ys[i + 1], 0))):
+            lace = np.maximum(lace, gauss(sdf.seg_dist(flat2, np.array(a), np.array(b))[0], 0.0024))
+    lace = np.maximum(lace, gauss(sdf.seg_dist(flat2, np.array((xs[0] - 0.015, ys[0], 0)), np.array((xs[0] + 0.015, ys[0], 0)))[0], 0.0026))
+    eyelet = np.zeros(len(p), bool)
+    for xk, yk in zip(xs, ys):
+        for sg in (-1, 1):
+            eyelet |= np.hypot(p[:, 0] - (xk + sg * 0.0165), y - yk) < 0.0028
+    top = np.clip((zz - 0.55 * m["h"]) / 0.010, 0, 1)
+    if kind == "boot":                                          # up the shaft's front, hook to hook
+        front = np.clip(-y / 0.02, 0, 1) * (own == 2)
+        for hz in (0.104, 0.124, 0.144, 0.164):
+            lace = np.maximum(lace, gauss(z - hz, 0.0026) * gauss(dx, 0.016) * front)
+            for sg in (-1, 1):
+                eyelet |= (np.abs(z - hz) < 0.004) & (np.abs(np.abs(dx) - 0.019) < 0.004) & (front > 0.5)
+        top = np.maximum(top, (own == 2).astype(float))
+    lace = np.clip(lace * top * on_upper.astype(float) + lace * (own == 2) * (kind == "boot"), 0, 1) > 0.45
+    lace_rgb = {"sneaker": np.clip(rgb * 0.25 + 0.65, 0, 1), "boot": np.array((0.10, 0.07, 0.04))[None, :] * np.ones_like(rgb),
+                "flat": rgb * 0.6}[kind]
+    rgb = np.where(lace[:, None], lace_rgb, rgb)
+    eyelet &= ~lace & (on_upper | (own == 2))
+    rgb = np.where(eyelet[:, None], (np.array((0.55, 0.55, 0.57))[None, :] * np.ones_like(rgb)) if kind == "boot" else rgb * 0.45, rgb)
+    gloss = np.select([own == 0, own == 2], [0.25, 0.08 if kind != "boot" else 0.45], {"sneaker": 0.28, "boot": 0.45, "flat": 0.62}[kind])
+    gloss = np.where(eyelet & (kind == "boot"), 0.8, gloss)
     return rgb, gloss
 
 
@@ -1360,7 +1540,8 @@ def add_shapes(pieces, c):
         p.lo.data.edges.foreach_get("vertices", edges)
         edges = edges.reshape(-1, 2)
         for shape, off in offs[p.name].items():
-            off = morph.smooth(off, edges)                         # (a projection's jump in a hollow — a nostril — evened out by its neighbours)
+            if morph.evened(p):
+                off = morph.smooth(off, edges)                     # (a projection's jump in a hollow — a nostril — evened out by its neighbours)
             k = p.lo.shape_key_add(name=shape, from_mix=False)
             k.data.foreach_set("co", (base + off).ravel())
     print(f"SHAPES {len(next(iter(offs.values())))} on {len(pieces)} pieces, {time.time() - t:.1f} s")
@@ -1400,6 +1581,8 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048)), shapes=Fa
             w = cuff_weights(pts, hand_weights(pts, p.name[-1]), seg, p.name[-1])
         elif p.name == "head":                          # (the face with the head alone)
             w = head_weights(pts)
+        elif p.name == "trousers":                      # (each leg under the crotch its own: trousers_weights)
+            w = trousers_weights(pts, seg, p.bones)
         elif any(n.startswith("shoulder.") for n in p.bones):          # (what lies on the shoulders: by the forms, humanlib/trunk.py)
             w = trunk.weights(pts, seg, RADIUS, FIGURE, bones=p.bones)
         else:

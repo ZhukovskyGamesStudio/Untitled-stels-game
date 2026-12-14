@@ -100,7 +100,9 @@ def _slit(q, f: Face, flat=False):
     d = q - np.array((e[0], e[1], e[2] - 0.0017))
     c, s = math.cos(f.eye_tilt), math.sin(f.eye_tilt)
     x, z = d[..., 0] * c + d[..., 2] * s, d[..., 2] * c - d[..., 0] * s
-    w, hu, hl = 0.0162 * f.eye_size, 0.0060 * f.eye_size * f.eye_open * (1 - 0.38 * f.lid), 0.0047 * f.eye_size * f.eye_open
+    # (at rest the upper lid covers the iris' top 1–2 mm and the lower one touches its bottom: the iris is 5 mm round the
+    # ball's centre, the almond's middle 1.7 mm under it — with 6.0 / 4.7 mm the white showed under the iris all round, a stare)
+    w, hu, hl = 0.0162 * f.eye_size, 0.0054 * f.eye_size * f.eye_open * (1 - 0.38 * f.lid), 0.0034 * f.eye_size * f.eye_open
     ru, rl = (w * w + hu * hu) / (2 * hu), (w * w + hl * hl) / (2 * hl)
     lens = np.maximum(np.hypot(x, z - (hu - ru)) - ru, np.hypot(x, z + (hl - rl)) - rl)
     if flat:
@@ -117,8 +119,8 @@ def _slit(q, f: Face, flat=False):
 LIP_ARC = 13.0                          # how the lips' line bends back from the middle to the corners: metres per metre squared
 
 
-def lips(q, f: Face):
-    """The two lips (their own volumes: the map of the face colours them)."""
+def lips(q, f: Face, apart=False):
+    """The two lips (their own volumes: the map of the face colours them); apart: the upper and the lower one."""
     z = -0.040 - 0.022 * f.face_len
     # the upper lip's Cupid's bow: two peaks either side of a dip over the middle (the whole lip follows it, so the line
     # of the mouth dips a little in the middle too, under the lip's tubercle)
@@ -130,9 +132,18 @@ def lips(q, f: Face):
     qu[..., 2] = q[..., 2] - bow * np.clip((q[..., 2] - (z + 0.0036)) / (0.0044 * f.lips), 0, 1)   # (the top edge only: the line of the mouth stays shut)
     # (a lip's own height — 7 mm the upper, 9 the lower — and breadth: half as high and ending short of the corners,
     # they were a crease with paint on it)
-    up = ell(qu, (0, -0.0915, z + 0.0048), (0.0305 * f.mouth_w, 0.0105, 0.0062 * f.lips))
-    lo = ell(q, (0, -0.0895, z - 0.0058), (0.0262 * f.mouth_w, 0.0104, 0.0070 * f.lips))
-    return np.minimum(up, lo)
+    # In profile the upper lip is a wedge leaning forward — its most forward point at the vermilion's border, rolling
+    # back and down to the line of the mouth, where it lies over the lower lip —, the lower lip leans the other way and
+    # stands 1.5–2 mm behind the upper one (Ricketts' line: the upper lip 4 mm, the lower 2 mm behind the nose-tip to
+    # chin line). Two upright ellipsoids were sausages one over the other: the lower one jutted as far as the upper (a
+    # pout), and from the front the lit top of the lower lip read as a pale band under the line with a dark smear below.
+    up = ell(qu, (0, -0.0935, z + 0.0034), (0.0300 * f.mouth_w, 0.0106, 0.0062 * f.lips), rot=_LIP_UP)
+    lo = ell(q, (0, -0.0925, z - 0.0038), (0.0270 * f.mouth_w, 0.0090, 0.0070 * f.lips), rot=_LIP_LO)
+    return (up, lo) if apart else np.minimum(up, lo)
+
+
+_LIP_UP = rot_x(math.radians(-17))          # the upper lip's top forward (its axes' columns in the head's frame)
+_LIP_LO = rot_x(math.radians(6))            # the lower lip's front a little down (more, and its underside was a cave: a dark slit under it)
 
 
 def mouth_z(f: Face):
@@ -151,6 +162,8 @@ _HZ = [-0.108, -0.100, -0.085, -0.066, -0.050, -0.033, -0.012, 0.008, 0.026, 0.0
 # over the top; leaning back from the brows it was a ramp, the skull's top in its back third, its crown a point)
 _HF = [-0.050, -0.074, -0.079, -0.086, -0.089, -0.088, -0.087, -0.087, -0.093, -0.094, -0.091, -0.079, -0.052, -0.014]
 _HB = [-0.040, -0.026, 0.004, 0.030, 0.047, 0.068, 0.088, 0.099, 0.104, 0.107, 0.105, 0.094, 0.070, 0.038]
+# (not narrower at the mouth and the jaw: 2–2.5 mm a side less, the game's faces — the base with the presets' shapes —
+# came out gaunt with a pointed chin)
 _HW = [0.016, 0.030, 0.0445, 0.0535, 0.0590, 0.0645, 0.0690, 0.0715, 0.0740, 0.0760, 0.0760, 0.067, 0.050, 0.026]
 _HE = [2.2, 2.3, 2.4, 2.5, 2.35, 2.2, 2.1, 2.1, 2.15, 2.15, 2.15, 2.1, 2.05, 2.0]      # (the crown round, not a lid: squarer up there it was a block)
 _HT = [0.08, 0.10, 0.12, 0.10, 0.12, 0.19, 0.22, 0.20, 0.19, 0.19, 0.22, 0.18, 0.12, 0.05]      # the front narrower than the back (an egg from above)
@@ -208,6 +221,8 @@ def head(p, f: Face, creases=True, straight=False):
     d = smin(d, ell(q, (0.049 * f.face_w, -0.050, -0.016), (0.020, 0.025, 0.0115 * f.cheekbone)), 0.030)   # cheekbones
     d = smin(d, cone(q, (0.056 * f.face_w, -0.042, -0.013), (0.069 * f.face_w, -0.002, -0.011), 0.0056, 0.0048), 0.030)   # … their arch to the ear
     d = smin(d, ell(q, (0.037, -0.059, -0.029 - 0.016 * L), (0.0200 * f.cheek, 0.0180 * f.cheek, 0.027)), 0.030)  # cheeks: the pad under the eye
+    # (a pad sloping from the chin down to the throat, a chin 5 mm further forward and the cheek pad raised under the eye
+    # made the game's faces a long pointed chin with a dark shadow under it, gaunt cheeks: don't)
     d = smin(d, cone(q, (0.0, -0.0885, 0.0255), (0.034, -0.080, 0.0280), 0.0046 * f.brow, 0.0026 * f.brow), 0.032)  # the brow ridge
     # (no hollow is cut at the temples: on a living head they are flat or full)
     e = eye_centre(f)
@@ -222,17 +237,21 @@ def head(p, f: Face, creases=True, straight=False):
     d = smin(d, ell(q, (0, tip[1] + 0.025, (root[2] + 2 * tip[2]) / 3), (0.0108 * f.nose_w, 0.011, 0.020 * f.nose_len)), 0.022)   # its sides sloping to the cheeks
     if f.nose_hump:
         d = smin(d, ell(q, root + (tip - root) * 0.42 + np.array((0, -f.nose_hump, 0)), (0.0058, 0.0058, 0.010)), 0.008)
-    d = smin(d, ell(q, tip + np.array((0, 0.0025, 0.0005)), (0.0060 * f.nose_w * slight, 0.0060 * slight, 0.0054 * slight)), 0.008)
+    d = smin(d, ell(q, tip + np.array((0, 0.0025, 0.0010)), (0.0055 * f.nose_w * slight, 0.0057 * slight, 0.0050 * slight)), 0.008)   # (6 mm balls: a heavy, drooping tip)
     wing = np.array((0.0124 * f.nose_w, tip[1] + 0.0140, tip[2] - 0.0042 - f.nose_up * 0.6))
     d = smin(d, ell(q, wing, (0.0056 * f.nose_w, 0.0088, 0.0058)), 0.0125)
     d = smin(d, cone(q, tip + np.array((0, 0.004, -0.004)), (0.0, tip[1] + 0.017, tip[2] - 0.0085), 0.0034, 0.0038), 0.004)   # the pillar between the nostrils
     d = smin(d, ell(q, (0, tip[1] + 0.0150, tip[2] - 0.0052), (0.0115 * f.nose_w, 0.0095, 0.0055)), 0.006)       # the nose's base
-    d = smax(d, -ell(q, (0.0060 * f.nose_w, tip[1] + 0.0135, tip[2] - 0.0100 - f.nose_up * 0.5), (0.0030, 0.0050, 0.0029)), 0.0032)   # nostrils: they open downwards
+    d = smax(d, -ell(q, (0.0058 * f.nose_w, tip[1] + 0.0140, tip[2] - 0.0116 - f.nose_up * 0.5), (0.0029, 0.0062, 0.0027)), 0.0028)   # nostrils: they open downwards
+    # (narrow, shallow teardrops opening downwards under the wings, not round bores: from the front and below those were
+    # two black holes with the nose's base left as knobs under them)
     # (reaching 3.5 mm under the nose's base, they bored into the upper lip below it and left crumbs of skin there)
     # the mouth: its mound, the lips, the line between them, the dip under the nose and the one over the chin
     mz = mouth_z(f)
-    d = smin(d, ell(q, (0, -0.067, mz - 0.001), (0.040 * f.mouth_w, 0.0225, 0.026)), 0.022)          # (… and behind the lips: reaching their front it swallowed them)
-    d = smin(d, lips(q, f), 0.004)
+    d = smin(d, ell(q, (0, -0.0695, mz + 0.001), (0.040 * f.mouth_w, 0.0225, 0.027)), 0.022)          # (… and behind the lips: reaching their front it swallowed them)
+    up, lo = lips(q, f, apart=True)
+    d = smin(d, up, 0.003)                                                                   # (the upper lip's border clear: the vermilion's edge)
+    d = smin(d, lo, 0.0045)                                                                  # (the lower one's softer, rolling into the chin)
     corner = np.array((0.0270 * f.mouth_w, -0.0790, mz - 0.0005 + f.smile))
     # (the corners are tucked in by the lips' own bend round the teeth: a pit cut there besides was a hole in each cheek)
     if creases:                                                                             # the line of the mouth, laid in the valley between
@@ -240,7 +259,7 @@ def head(p, f: Face, creases=True, straight=False):
                                                                                             # bit pits in beside it)
     if creases:                                                                             # the philtrum, on the skin (a straight capsule
         d = smax(d, -_groove(q, _philtrum_path(f), PHILTRUM_R), 0.003)                      # dug a crumbling pit under the nose)
-    d = smax(d, -ell(q, (0, -0.0950, mz - 0.0165), (0.017 * f.mouth_w, 0.0070, 0.0050)), 0.008)   # the dip over the chin
+    d = smax(d, -ell(q, (0, -0.1025, mz - 0.0170), (0.016 * f.mouth_w, 0.0050, 0.0052)), 0.008)   # the dip over the chin (5 mm under the lower lip: 12 mm was a dark band)
     if f.folds and creases:
         # nose-to-mouth creases: a soft valley that follows the cheek's surface from the nose's wing to beside the mouth's
         # corner, deepest near the nose and fading to nothing at its end (a straight capsule left the skin in its middle
@@ -311,7 +330,7 @@ def _fold_path(f: Face):
 def _mouth_path(f: Face):
     """The line of the mouth: from the middle to the corner, a millimetre deep, a little deeper into the corner."""
     mz = mouth_z(f)
-    depth = lambda t: 0.0007 + 0.0002 * t * t
+    depth = lambda t: 0.0005 + 0.0002 * t * t
     return _on_skin(f, "mouth", (0.0, -0.13, mz - 0.0002), (0.0228 * f.mouth_w, -0.13, mz - 0.0005 + f.smile), depth, MOUTH_R)      # (inside the lips: run to their ends it went on over the cheek as a stitch)
 
 
@@ -537,21 +556,21 @@ PEOPLE = {
     # tilted up; each crooked in its own way (asym).
     # the backend developer: a lean long face, a long nose with a hump, deep-set tired eyes, two days of stubble
     "backend": Person(Face(skull_w=0.97, face_w=0.90, face_len=1.14, jaw_w=0.90, jaw_sq=0.35, chin_w=0.95, chin_fwd=0.003, cheekbone=1.0, cheek=0.90,
-                           brow=1.15, eye_deep=0.0022, eye_size=0.98, eye_open=0.80, eye_tilt=0.0, eye_gap=0.97, lid=0.55,
+                           brow=1.15, eye_deep=0.0022, eye_size=0.98, eye_open=0.88, eye_tilt=0.0, eye_gap=0.97, lid=0.55,
                            nose_len=1.14, nose_out=1.14, nose_hump=0.0024, nose_w=0.93, lips=0.72, mouth_w=1.0, folds=0.22,
                            asym=(0.8, -0.6, 1.0, 0.5, 0.7, -0.6)),
                       "messy", (0.10, 0.075, 0.06), (0.30, 0.22, 0.13), stubble=0.8, brow_thick=1.0, eye_shadow=0.45,
                       brow_arch=0.45, brow_peak=0.5, brow_slant=0.0005, brow_len=1.0),                # straight, low
     # the QA engineer: a round small face, a short turned-up nose, big round eyes set a little low, freckles
     "qa": Person(Face(skull_w=0.96, face_w=1.02, face_len=0.88, jaw_w=0.97, jaw_sq=0.2, chin_w=0.92, cheekbone=0.85, cheek=1.3, brow=0.3,
-                      forehead=0.003, eye_size=1.20, eye_open=1.28, eye_tilt=0.06, eye_gap=0.98, eye_z=-0.0015,
+                      forehead=0.003, eye_size=1.10, eye_open=1.02, eye_tilt=0.06, eye_gap=0.98, eye_z=-0.0015,
                       nose_len=0.84, nose_w=0.92, nose_out=0.84, nose_up=0.0030, lips=1.10, mouth_w=0.92, smile=0.0012, folds=0.0, ear=0.94,
                       neck=0.86, female=True, asym=(0.5, 0.7, -0.4, 0.3, -0.8, 0.5)),
                  "bob", (0.19, 0.085, 0.04), (0.20, 0.42, 0.30), brow_thick=0.72, lip_colour=0.75, freckles=0.6, eye_shadow=0.1,
                  brow_arch=1.5, brow_peak=0.45, brow_slant=0.0, brow_len=0.92),                       # a high round arc, short
     # the sysadmin: a broad short square head, small wide-set eyes under heavy lids, a wide nose, a wide mouth
     "sysadmin": Person(Face(skull_w=1.07, face_w=1.12, face_len=0.94, jaw_w=1.20, jaw_sq=1.0, chin_w=1.3, cheekbone=0.95, cheek=1.25, brow=1.35,
-                            eye_size=0.86, eye_open=0.68, eye_tilt=-0.08, eye_deep=0.0015, eye_gap=1.06, lid=0.95,
+                            eye_size=0.90, eye_open=0.85, eye_tilt=-0.08, eye_deep=0.0015, eye_gap=1.06, lid=0.45,
                             nose_w=1.25, nose_len=0.94, nose_out=0.96, lips=0.84, mouth_w=1.08, folds=0.3, ear=1.06, neck=1.12,
                             asym=(-0.6, 0.9, -0.7, -0.8, -0.5, 0.7)),
                        "buzz", (0.33, 0.20, 0.11), (0.25, 0.38, 0.52), beard=True, brow_thick=1.25, eye_shadow=0.3,
@@ -562,7 +581,7 @@ PEOPLE = {
                             nose_len=0.95, nose_w=0.78, nose_out=0.84, nose_up=0.0012, lips=1.35, mouth_w=1.02, folds=0.0, ear=0.92,
                             neck=0.84, female=True, asym=(-0.7, -0.5, 0.5, -0.4, 0.6, -0.5)),
                        "bun", (0.045, 0.04, 0.045), (0.16, 0.11, 0.07), brow_thick=0.78, lip_colour=1.0, eye_shadow=0.15,
-                       brow_arch=0.9, brow_peak=0.70, brow_slant=0.0040, brow_len=1.04),              # rising to a peak far out, an angled brow
+                       brow_arch=0.55, brow_peak=0.55, brow_slant=0.0008, brow_len=1.04),             # an arched brow peaking over the eye (rising 4 mm out to a peak far out, the brows read as a scowl)
     # the one person every player is made of (the character editor's base: humanlib/morph.py makes a blend shape of
     # every parameter, the four above are presets of them): the neutral head, a little crooked, hair and beard baked
     # light and neutral — the game tints them the player's colour (HumanRig.ApplyLook)

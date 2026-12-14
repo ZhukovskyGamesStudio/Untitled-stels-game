@@ -60,8 +60,7 @@ namespace Stealth.Player
         [Tooltip("The model's own scale; the editor's height slider scales the rig's root over it")]
         [SerializeField] internal float ModelScale = 1f;
 
-        static readonly int SkinAmountsId = Shader.PropertyToID("_SkinAmounts"), SkinBrowsId = Shader.PropertyToID("_SkinBrows"), BrowColorId = Shader.PropertyToID("_BrowColor"),
-            IrisColorId = Shader.PropertyToID("_IrisColor"), ScalpColorId = Shader.PropertyToID("_ScalpColor"), ScalpAmountId = Shader.PropertyToID("_ScalpAmount");
+        static readonly int SkinAmountsId = Shader.PropertyToID("_SkinAmounts"), IrisColorId = Shader.PropertyToID("_IrisColor");
 
         /// <summary>The department's person (<see cref="Preset"/>).</summary>
         public HumanLook PresetLook => HumanLookRules.Load(Preset);
@@ -100,13 +99,10 @@ namespace Stealth.Player
                 }
                 else if (WardrobeRules.PartOf(r.gameObject.name) == "AccentHead" || r == OwnSkin)
                 {
-                    // the skin's paint (Stealth/Skin): stubble, freckles, lips, the shadow round the eyes, one brow of the hair's colour
+                    // the skin's paint (Stealth/Skin): freckles, lips, the shadow round the eyes (no hair is painted: brows are cards)
                     r.GetPropertyBlock(block);
                     int p = HumanLookRules.FirstPaint;
                     block.SetVector(SkinAmountsId, new Vector4(HumanLookRules.Get(look, p), HumanLookRules.Get(look, p + 1), HumanLookRules.Get(look, p + 2), HumanLookRules.Get(look, p + 3)));
-                    int brow = look.Brow - 1;
-                    block.SetVector(SkinBrowsId, new Vector4(brow == 0 ? 1 : 0, brow == 1 ? 1 : 0, brow == 2 ? 1 : 0, brow == 3 ? 1 : 0));
-                    block.SetColor(BrowColorId, hair * 0.55f);
                     block.SetColor(IrisColorId, new Color(0.62f, 0.62f, 0.62f));     // (the skin's blue is the scalp, not an iris)
                     r.SetPropertyBlock(block);
                 }

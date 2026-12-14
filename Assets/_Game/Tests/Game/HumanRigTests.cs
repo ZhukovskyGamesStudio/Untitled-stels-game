@@ -409,7 +409,9 @@ namespace Stealth.Tests
                     Assert.AreEqual(r.sharedMesh.vertexCount, cardUv.Count, $"{r.name}: no card UV (across the card, depth)");
                     // (a brow's fine hairs lie flat on the skin, drawn blended: their cards are not rounded into locks)
                     if (r.name.StartsWith("Brows")) Assert.AreEqual(3000, m.renderQueue, $"{r.name}: the brow's hairs are not blended");
-                    else Assert.IsTrue(cardUv.Any(c => c.x < -0.9f) && cardUv.Any(c => c.x > 0.9f), $"{r.name}: the card UV does not run across the card");
+                    // (x is ±the card's roundness across it: locks 0.55, roots 0.30 — lit by the hairdo's smooth normals, rounder
+                    // cards each caught their own highlight)
+                    else Assert.IsTrue(cardUv.Any(c => c.x < -0.2f) && cardUv.Any(c => c.x > 0.2f), $"{r.name}: the card UV does not run across the card");
                     Assert.AreEqual(r.sharedMesh.vertexCount, r.sharedMesh.tangents.Length, $"{r.name}: no tangents (the sheen runs along them)");
                     continue;
                 }
