@@ -143,6 +143,28 @@ namespace Stealth.Player
         public static Vector3 Leant(Vector3 point, Vector3 hips, Vector3 axis, Vector3 up, float degrees, float size) =>
             hips + HipsShift(axis, up, degrees, size) + Quaternion.AngleAxis(degrees, axis) * (point - hips);
 
+        /// <summary>
+        /// Which way an elbow points off the line from the shoulder to the wrist: down, out and a little back — in the body's
+        /// axes, not the wrist's (an elbow placed off the wrist sat under a hand held up before the chest, and over it — bent
+        /// backwards — once the hand went down to the hip).
+        /// </summary>
+        public const float ElbowDown = 1f, ElbowOut = 0.6f, ElbowBack = 0.4f;
+
+        /// <summary>
+        /// A point the elbow leans to for a wrist at <paramref name="wrist"/>, the shoulder at <paramref name="shoulder"/>
+        /// (<paramref name="up"/>, <paramref name="ahead"/> the body's axes, <paramref name="outward"/> away from it on the
+        /// arm's side): off the middle of the line between them, <paramref name="reach"/> metres. An arm hanging by the side
+        /// bends its elbow back (the hand comes forward), one held ahead bends it down and out, one raised bends it out.
+        /// </summary>
+        public static Vector3 ElbowPole(Vector3 shoulder, Vector3 wrist, Vector3 up, Vector3 ahead, Vector3 outward, float reach)
+        {
+            var line = wrist - shoulder;
+            var lean = -up.normalized * ElbowDown + outward.normalized * ElbowOut - ahead.normalized * ElbowBack;
+            var off = line.sqrMagnitude > 1e-10f ? Vector3.ProjectOnPlane(lean, line.normalized) : lean;
+            if (off.sqrMagnitude < 1e-8f) off = outward;
+            return (shoulder + wrist) * 0.5f + off.normalized * reach;
+        }
+
         /// <summary>How a lean is shared along the trunk: the pelvis (at the hips), the loins, the chest.</summary>
         public const float PelvisShare = 0.55f, LoinsShare = 0.3f, ChestShare = 0.15f;
     }

@@ -13,8 +13,9 @@ namespace Stealth.EditorTools
     /// without the game: a table near and far, the floor, a high shelf, a keypad on a wall, low to the side — each from the
     /// side (as the others see the body) and out of its own eyes (as the player does, the view carried with the leaning
     /// head), side by side → Logs/poses/_reach/&lt;who&gt;_&lt;place&gt;.png; the log says how far the wrist is off its place,
-    /// how far the body went down and leant, and how far the shoulder rose. Menu Stealth → Human Reach Pictures, or in
-    /// batch with graphics: <c>Tools/human_reach.sh</c>.
+    /// how far the body went down and leant, and where the view is. <c>FILM=1</c>: the reach in time instead — still, the
+    /// hand to the place, held, let go, 30 frames a second → Logs/poses/_reach/film/&lt;who&gt;_&lt;place&gt;/ (and the hand's
+    /// speed each frame in the log). Menu Stealth → Human Reach Pictures, or in batch with graphics: <c>Tools/human_reach.sh</c>.
     /// </summary>
     public static class HumanReachSheet
     {
@@ -72,6 +73,7 @@ namespace Stealth.EditorTools
             cam.Render();
             var only = System.Environment.GetEnvironmentVariable("WHO");
             var onlyPlace = System.Environment.GetEnvironmentVariable("PLACE");
+            bool film = System.Environment.GetEnvironmentVariable("FILM") == "1";
             foreach (var prefab in humans.Where(h => h != null))
             {
                 string who = prefab.name.Replace("HumanRig_", "").ToLowerInvariant();
@@ -121,18 +123,48 @@ namespace Stealth.EditorTools
                     rig.Pose(0f, false, false, pitch, holding: false);
                     rig.Settle();
                     float hips0 = 0f;
-                    for (int n = 0; n < 45; n++)
+                    rig.BindBones();
+                    var hand = place.Left ? rig.m_HandL : rig.HandR;
+                    var was = Vector3.zero;
+                    var upperBone = place.Left ? rig.m_UpperArmL : rig.m_UpperArmR;
+                    var foreBone = place.Left ? rig.m_ForearmL : rig.m_ForearmR;
+                    var hinge = Vector3.zero;          // the elbow's bend as the take has it, in the upper arm's own axes
+                    float worst = 180f;
+                    // a still: wanted from the fifth frame on, shot when it is there; a film: still, reach, hold, let go
+                    int frames = film ? FilmFrames : 45;
+                    string shots = Path.Combine(dir, "film", $"{who}_{place.Name}");
+                    if (film) Directory.CreateDirectory(shots);
+                    for (int n = 0; n < frames; n++)
                     {
                         rig.Animator.Update(1f / 30f);
-                        float weight = Mathf.Clamp01((n - 4) / 12f);
-                        if (weight > 0f) rig.Reach.Want(place.Left, place.Wrist, null, weight);
-                        rig.AfterAnimation();
+                        bool wanted = film ? n >= FilmReach && n < FilmLetGo : n >= 4;
+                        if (wanted) rig.Reach.Want(place.Left, place.Wrist, null, place.On == 2 ? 0.03f : 0.1f);
+                        rig.AfterAnimation(1f / 30f);
                         // as PlayerMotor does: the view at the body's own eyes' height, carried with the leaning head
                         // (straight from the eyes: no time passes here for EyeHeight's easing)
                         head.position = new Vector3(0f, rig.EyesNow().y, 0f) + rig.ViewLean;
                         if (n == 3) hips0 = rig.Hips.position.y;
+                        // the elbow's bend, signed: against the take's own bend it is bent backwards
+                        var bendAxis = Quaternion.Inverse(upperBone.rotation) * Vector3.Cross(foreBone.position - upperBone.position, hand.position - foreBone.position);
+                        if (n == 3) hinge = bendAxis.normalized;
+                        float bend = Vector3.Angle(foreBone.position - upperBone.position, hand.position - foreBone.position) * Mathf.Sign(Vector3.Dot(bendAxis, hinge));
+                        if (n > 3) worst = Mathf.Min(worst, bend);
+                        if (!film) continue;
+                        float speed = n > 0 ? (hand.position - was).magnitude * 30f : 0f;
+                        was = hand.position;
+                        Debug.Log($"[ReachFilm] {who} {place.Name} {n / 30f:0.000} {speed:0.000} {(hand.position - place.Wrist).magnitude:0.000} {bend:0}");
+                        Picture(go, rig, cam, rt, tex, head, player.Camera.fieldOfView);
+                        File.WriteAllBytes(Path.Combine(shots, $"f{n:000}.png"), tex.EncodeToPNG());
                     }
-                    var hand = place.Left ? rig.m_HandL : rig.HandR;
+                    Debug.Log($"[Reach] {who} {place.Name}: the elbow bent {worst:0}° at the least (below 0: bent backwards)");
+                    if (film)
+                    {
+                        Object.DestroyImmediate(go);
+                        Object.DestroyImmediate(head.gameObject);
+                        Object.DestroyImmediate(marker);
+                        if (stand != null) Object.DestroyImmediate(stand);
+                        continue;
+                    }
                     var upper = place.Left ? rig.m_UpperArmL : rig.m_UpperArmR;
                     float arm = (rig.m_ForearmL.position - rig.m_UpperArmL.position).magnitude + (rig.m_HandL.position - rig.m_ForearmL.position).magnitude;
                     float bow = Vector3.Angle(Vector3.up, rig.HeadBone.parent.position - rig.Hips.position);
@@ -140,18 +172,7 @@ namespace Stealth.EditorTools
                               $"(the shoulder {(place.Wrist - upper.position).magnitude * 100f:0} cm from it, the arm {arm * 100f:0}); " +
                               $"the hips {(rig.Hips.position.y - hips0) * 100f:0} cm up, the trunk bowed {bow:0}° (leant {rig.Reach.m_Leant:0}°); " +
                               $"the view {head.position.x * 100f:0} right {head.position.z * 100f:0} ahead {head.position.y * 100f:0} up (cm)");
-                    // from the side, as the others see the body
-                    Show(go, rig, own: false);
-                    cam.fieldOfView = 40f;
-                    cam.transform.position = new Vector3(3.2f, 1.0f, 0.35f);
-                    cam.transform.LookAt(new Vector3(0f, 0.95f, 0.35f));
-                    Grab(cam, rt, tex, 0);
-                    // out of its own eyes
-                    Show(go, rig, own: true);
-                    cam.fieldOfView = player.Camera.fieldOfView;
-                    cam.transform.SetPositionAndRotation(head.position, head.rotation);
-                    Grab(cam, rt, tex, W);
-                    tex.Apply();
+                    Picture(go, rig, cam, rt, tex, head, player.Camera.fieldOfView);
                     File.WriteAllBytes(Path.Combine(dir, $"{who}_{place.Name}.png"), tex.EncodeToPNG());
                     Object.DestroyImmediate(go);
                     Object.DestroyImmediate(head.gameObject);
@@ -161,6 +182,24 @@ namespace Stealth.EditorTools
             }
             Debug.Log($"[Reach] pictures in {dir}");
         }
+
+        /// <summary>From the side, as the others see the body | out of its own eyes.</summary>
+        static void Picture(GameObject go, HumanRig rig, Camera cam, RenderTexture rt, Texture2D tex, Transform head, float fov)
+        {
+            Show(go, rig, own: false);
+            cam.fieldOfView = 40f;
+            cam.transform.position = new Vector3(3.2f, 1.0f, 0.35f);
+            cam.transform.LookAt(new Vector3(0f, 0.95f, 0.35f));
+            Grab(cam, rt, tex, 0);
+            Show(go, rig, own: true);
+            cam.fieldOfView = fov;
+            cam.transform.SetPositionAndRotation(head.position, head.rotation);
+            Grab(cam, rt, tex, W);
+            tex.Apply();
+        }
+
+        /// <summary>A film's frames (30 a second): the hand wanted from <see cref="FilmReach"/>, let go at <see cref="FilmLetGo"/>.</summary>
+        const int FilmFrames = 72, FilmReach = 8, FilmLetGo = 44;
 
         /// <summary>The body as the others see it (the whole skin and the head), or as its owner does (no head, the own skin).</summary>
         static void Show(GameObject go, HumanRig rig, bool own)

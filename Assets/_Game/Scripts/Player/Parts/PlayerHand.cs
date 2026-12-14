@@ -73,17 +73,32 @@ namespace Stealth.Player
             m_HolderKnown = true;
             if (!m_HasScreen) m_Player.TabletOpen = false;
             m_Raise = Mathf.MoveTowards(m_Raise, m_Player.TabletOpen && m_HasScreen ? 1f : 0f, Time.deltaTime * 4f);
-            float k = m_Raise * m_Raise * (3f - 2f * m_Raise);
+            float k = HandMotion.MinJerk(m_Raise);
             var t = anchor.transform;
-            if (k <= 0f) { t.SetLocalPositionAndRotation(m_HolderPos, m_HolderRot); return; }
-            // the screen's centre in the anchor's own space; raised, it sits RaisedAt before the eyes, facing them
-            var centre = new Vector3(m_ScreenBox.center.x, m_ScreenBox.max.y, m_ScreenBox.center.z);
-            var inAnchor = t.InverseTransformPoint(m_Player.HeldThing.transform.TransformPoint(centre));
-            // (however the hand holds it low: raised, its screen — the model's +Y — faces the eyes, its length level)
-            var up = Quaternion.LookRotation(Vector3.up, Vector3.back) * Quaternion.Inverse(m_Player.HeldThing.transform.localRotation);
-            var upPos = RaisedAt - up * inAnchor;
-            t.SetLocalPositionAndRotation(Vector3.Lerp(m_HolderPos, upPos, k), Quaternion.Slerp(m_HolderRot, up, k));
+            Vector3 at = m_HolderPos;
+            Quaternion turn = m_HolderRot;
+            if (k > 0f)
+            {
+                // the screen's centre in the anchor's own space; raised, it sits RaisedAt before the eyes, facing them
+                var centre = new Vector3(m_ScreenBox.center.x, m_ScreenBox.max.y, m_ScreenBox.center.z);
+                var inAnchor = t.InverseTransformPoint(m_Player.HeldThing.transform.TransformPoint(centre));
+                // (however the hand holds it low: raised, its screen — the model's +Y — faces the eyes, its length level)
+                var up = Quaternion.LookRotation(Vector3.up, Vector3.back) * Quaternion.Inverse(m_Player.HeldThing.transform.localRotation);
+                at = Vector3.Lerp(m_HolderPos, RaisedAt - up * inAnchor, k);
+                turn = Quaternion.Slerp(m_HolderRot, up, k);
+            }
+            // a hand is not glued to the eyes: it trails a turning head and rises and falls with the breath
+            var view = t.parent != null ? t.parent.rotation : Quaternion.identity;
+            m_Trail = HandMotion.Trail(m_TrailSet ? m_Trail : view, view, Time.deltaTime);
+            m_TrailSet = true;
+            var behind = Quaternion.Inverse(view) * m_Trail;
+            HandMotion.Breath(Time.time, out float rise, out float tip);
+            var lift = Quaternion.Inverse(view) * Vector3.up * rise;
+            t.SetLocalPositionAndRotation(behind * at + lift, behind * Quaternion.AngleAxis(-tip, Vector3.right) * turn);
         }
+
+        Quaternion m_Trail;
+        bool m_TrailSet;
 
         /// <summary>Where the raised tablet's screen is, in the head's space (metres before the eyes, a touch low).</summary>
         static readonly Vector3 RaisedAt = new(0f, -0.012f, 0.17f);

@@ -161,7 +161,7 @@ namespace Stealth.EditorTools
             for (float t = 0f; t < 0.9f; t += 1f / 30f)
             {
                 rig.Animator.Update(1f / 30f);
-                rig.AfterAnimation();
+                rig.AfterAnimation(1f / 30f);
             }
             return rig;
         }

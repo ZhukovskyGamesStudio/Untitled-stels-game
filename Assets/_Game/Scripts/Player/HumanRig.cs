@@ -285,6 +285,9 @@ namespace Stealth.Player
             m_TipR = Animator.GetBoneTransform(HumanBodyBones.RightMiddleDistal);
         }
 
+        /// <summary>The time since the last <see cref="AfterAnimation"/>, seconds.</summary>
+        internal float m_Dt;
+
         /// <summary>How far the body was moved under the eyes last frame (<see cref="FirstPerson"/>): the hands' targets allow for it.</summary>
         internal Vector3 m_EyeShift, m_SeatEye;
         bool m_Seated, m_SeatEyeSet;
@@ -438,15 +441,17 @@ namespace Stealth.Player
             // animation instead, LateUpdate)
         }
 
-        void LateUpdate() => AfterAnimation();
+        void LateUpdate() => AfterAnimation(Time.deltaTime);
 
         /// <summary>
         /// What the rig does to the pose the animator left (every frame in the game; a still picture's tool calls it after
         /// its own Animator.Update): the feet onto the floor, the owner's body under his eyes, the limbs onto a ladder's
         /// rungs, the head where the player looks, the hand to the thing the view holds or the thing into the hand.
+        /// <paramref name="dt"/>: the time since the last call (a hand's way to a place goes by it: <see cref="HumanRigReach"/>).
         /// </summary>
-        public void AfterAnimation()
+        public void AfterAnimation(float dt)
         {
+            m_Dt = dt;
             if (Captive.Drag())
             {
                 // dragged by an ankle: the body is where the drag has it, limp — no feet to plant, no look to follow
@@ -624,24 +629,34 @@ namespace Stealth.Player
         }
 
         /// <summary>
-        /// A hand to a place in the world, the hand straight on its forearm (<see cref="HumanRigReach"/>: no grip says how it
-        /// is turned): the arm reaches with its elbow down, out and back, the shoulder girdle going with it.
+        /// A hand to a place in the world (<see cref="HumanRigReach"/>), <paramref name="weight"/> of the way from where the
+        /// take has it, turned as given (none: straight on its forearm): the elbow bending as an elbow does
+        /// (<see cref="ReachRules.ElbowPole"/>, eased from the take's), the shoulder girdle going with the arm.
         /// </summary>
         internal void ReachTo(bool left, Vector3 wrist, Quaternion? turn, float weight)
         {
-            var fromWrist = HumanSkeleton.GripElbowFromWrist;
-            if (left) fromWrist.x = -fromWrist.x;
-            if (turn.HasValue) { HandAt(left, wrist, turn.Value, fromWrist, null, weight); return; }
             Transform upperArm = left ? m_UpperArmL : m_UpperArmR, forearm = left ? m_ForearmL : m_ForearmR, hand = left ? m_HandL : HandR;
             if (upperArm == null || forearm == null || hand == null || weight <= 0f) return;
-            float fore = (hand.position - forearm.position).magnitude;
-            var view = Eyes != null ? Eyes.rotation : Quaternion.AngleAxis(m_Look, transform.right) * transform.rotation;
-            var elbow = wrist + view * fromWrist.normalized * fore;
+            float upper = (forearm.position - upperArm.position).magnitude, fore = (hand.position - forearm.position).magnitude;
+            // part of the way from the take's hand: the elbow leans as the take has it, and as an elbow does out there
+            // (ReachRules.ElbowPole: by the body's axes — never bent backwards on the way down to the hip)
+            var target = Vector3.Lerp(hand.position, wrist, weight);
+            var outward = left ? -transform.right : transform.right;
+            Vector3 Hint() => Vector3.Lerp(forearm.position, ReachRules.ElbowPole(upperArm.position, target, transform.up, transform.forward, outward, upper), weight);
+            LimbIK.Solve(upperArm.position, upper, fore, target, Hint(), out var elbow, out _);
             Girdle(left, upperArm, forearm, elbow, weight);
-            LimbIK.Reach(upperArm, forearm, hand, wrist, elbow, weight);
+            var was = hand.rotation;
+            LimbIK.Reach(upperArm, forearm, hand, target, Hint());
+            if (turn.HasValue)
+            {
+                var keep = Quaternion.Slerp(was, turn.Value, weight);
+                TurnForearmWith(forearm, keep);
+                hand.rotation = keep;
+                return;
+            }
             foreach (var f in Forearms)
                 if (f.Bone == forearm && f.HandRest != default)
-                    hand.rotation = Quaternion.Slerp(hand.rotation, forearm.rotation * f.HandRest, weight);
+                    hand.rotation = Quaternion.Slerp(was, forearm.rotation * f.HandRest, weight);
         }
 
         /// <summary>

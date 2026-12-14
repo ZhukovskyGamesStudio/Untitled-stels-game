@@ -109,6 +109,23 @@ namespace Stealth.Tests
             Assert.AreEqual(1f, Vector3.Dot(help.Axis, Vector3.right), 1e-4f);
         }
 
+        /// <summary>
+        /// The elbow bends the way an elbow bends wherever the hand is: a hand let down to the hip has its elbow behind the
+        /// arm's line (never in front: bent backwards), a hand held ahead has it below, a raised one out to the side.
+        /// </summary>
+        [Test]
+        public void TheElbowBendsTheWayAnElbowBends()
+        {
+            Vector3 up = Vector3.up, ahead = Vector3.forward, outward = Vector3.right;
+            var hanging = ReachRules.ElbowPole(Shoulder, Shoulder + new Vector3(0.02f, -0.5f, 0.08f), up, ahead, outward, 0.3f);
+            Assert.Less(hanging.z, Shoulder.z, "a hand at the hip: the elbow behind");
+            Assert.Greater(hanging.x, Shoulder.x, "and out");
+            var held = ReachRules.ElbowPole(Shoulder, Shoulder + new Vector3(0f, -0.05f, 0.5f), up, ahead, outward, 0.3f);
+            Assert.Less(held.y, Shoulder.y - 0.1f, "a hand held ahead: the elbow below");
+            var raised = ReachRules.ElbowPole(Shoulder, Shoulder + new Vector3(0f, 0.5f, 0.1f), up, ahead, outward, 0.3f);
+            Assert.Greater(raised.x, Shoulder.x + 0.1f, "a raised hand: the elbow out");
+        }
+
         /// <summary>Bowing forward, the hips go back: the weight stays over the feet.</summary>
         [Test]
         public void BowingTheHipsGoBack()

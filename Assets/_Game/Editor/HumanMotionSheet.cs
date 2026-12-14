@@ -173,7 +173,7 @@ namespace Stealth.EditorTools
                         rig.Pose(speed, false, false, pitch, seated, pose, 0f, holding: true);
                         rig.Animator.SetFloat("Speed", HumanMath.WalkSpeed(speed, pose != BodyPose.None));     // (the rig eases it by the game's clock, which stands still here)
                         rig.Animator.Update(1f / 30f);
-                        rig.AfterAnimation();
+                        rig.AfterAnimation(1f / 30f);
                     }
                     go.transform.position = Vector3.zero;         // (a take's root motion: the person stays before the cameras)
 

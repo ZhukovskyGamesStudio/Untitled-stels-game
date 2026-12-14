@@ -3,11 +3,16 @@ using UnityEngine;
 namespace Stealth.Player
 {
     /// <summary>
-    /// A hand to a place in the world with the whole body helping (<see cref="ReachRules"/>): whoever wants a hand somewhere
-    /// says so every frame (<see cref="Want"/>). After the animation the knees bend for a low place and the trunk leans
-    /// towards one out of the arm's easy reach, the hips going back (<see cref="Body"/>, after the body is put upright under
-    /// the owner's view: the view then goes with the leaning head, <see cref="HumanRig.ViewLean"/>); after the held things' hands the arm
-    /// goes there, the shoulder girdle with it (<see cref="Arms"/>). Nothing wanted this frame: the body is as the take has it.
+    /// A hand to a place in the world with the whole body helping (<see cref="ReachRules"/>), moving as a person's hand
+    /// moves (<see cref="HandMotion"/>): whoever wants a hand somewhere says so every frame (<see cref="Want"/>). The hand
+    /// goes there from wherever it is along a way that is slow at both ends and fast in the middle, taking the longer the
+    /// farther and the finer the place, falling a little short and closing the rest; a place that moves on is followed,
+    /// one that jumps (the next key) gets a new way that carries the hand's speed. Not wanted any more, it goes back to
+    /// what the take does with it the same way. After the animation the knees bend for a low place and the trunk leans
+    /// towards one out of the arm's easy reach, the hips going back (<see cref="Body"/>, after the body is put upright
+    /// under the owner's view: the view then goes with the leaning head, <see cref="HumanRig.ViewLean"/>) — the trunk a
+    /// little ahead of the hand; after the held things' hands the arm goes to the way's place, the shoulder girdle with it
+    /// (<see cref="Arms"/>).
     /// </summary>
     public sealed class HumanRigReach
     {
@@ -18,50 +23,124 @@ namespace Stealth.Player
             m_Rig = owner;
         }
 
-        struct Hand { public bool On; public Vector3 Wrist; public Quaternion? Turn; public float Weight; }
+        /// <summary>One hand: what is wanted of it this frame, and the way it is on.</summary>
+        struct Hand
+        {
+            public bool Wanted;
+            public Vector3 Place;
+            public Quaternion? Turn;
+            public float Width;
+            /// <summary>On a way to a place (or on its way back: <see cref="Back"/> &gt; 0).</summary>
+            public bool Busy;
+            public HandMotion.Path Path;
+            /// <summary>Going back to the take: the share of the way back gone, and how long it takes, seconds.</summary>
+            public float Back, BackTime;
+            public Quaternion? LastTurn;
+            /// <summary>How far the body went down and bowed for this hand's place (its way back takes as long as the body needs to come up).</summary>
+            public float Drop, Bow;
+            /// <summary>Where the hand was drawn last frame, and how fast it went (world).</summary>
+            public Vector3 Drawn, Speed;
+            public bool DrawnKnown;
+        }
 
         Hand m_Left, m_Right;
 
         /// <summary>How far the body's help moved its eyes this frame.</summary>
         internal Vector3 m_EyesMoved;
 
+        /// <summary>How far the trunk leant this frame, degrees (the reach stand's log: <c>HumanReachSheet</c>).</summary>
+        internal float m_Leant;
+
+        /// <summary>A place that jumps farther than this from where the hand was going gets a new way, metres (nearer: the way's end follows it).</summary>
+        const float NewWay = 0.02f;
+
         /// <summary>
         /// A hand's wrist to <paramref name="wrist"/> this frame, turned to <paramref name="turn"/> (none: straight on its
-        /// forearm); <paramref name="weight"/> 0…1 from the pose as it is — the caller eases it in and out.
+        /// forearm); <paramref name="width"/>: how big the place is, metres (a key 0.02, a table top 0.15) — the finer, the slower the reach.
         /// </summary>
-        public void Want(bool left, Vector3 wrist, Quaternion? turn, float weight = 1f)
+        public void Want(bool left, Vector3 wrist, Quaternion? turn, float width = 0.05f)
         {
-            var hand = new Hand { On = weight > 0f, Wrist = wrist, Turn = turn, Weight = Mathf.Clamp01(weight) };
-            if (left) m_Left = hand;
-            else m_Right = hand;
+            ref var hand = ref left ? ref m_Left : ref m_Right;
+            hand.Wanted = true;
+            hand.Place = wrist;
+            hand.Turn = turn;
+            hand.Width = width;
         }
 
-        /// <summary>Nothing wanted any more (a frame the rig does not pose: dragged off).</summary>
+        /// <summary>The hand is on a way, or wanted somewhere.</summary>
+        public bool Reaching(bool left) => left ? m_Left.Busy || m_Left.Wanted : m_Right.Busy || m_Right.Wanted;
+
+        /// <summary>Nothing wanted any more and no way gone on (a frame the rig does not pose: dragged off).</summary>
         internal void Forget()
         {
             m_Left = m_Right = default;
             m_EyesMoved = Vector3.zero;
+            m_Leant = 0f;
         }
 
+        /// <summary>Each hand a step on its way: started, followed, turned back, done.</summary>
+        void Go(ref Hand hand, Transform wrist, float dt)
+        {
+            if (hand.Wanted)
+            {
+                var from = hand.DrawnKnown ? hand.Drawn : wrist.position;
+                if (!hand.Busy || hand.Back > 0f)
+                    hand.Path = HandMotion.Path.Start(from, hand.DrawnKnown ? hand.Speed : Vector3.zero, hand.Place, hand.Width);
+                else if ((hand.Place - hand.Path.To).sqrMagnitude > NewWay * NewWay)
+                    hand.Path = HandMotion.Path.Start(from, hand.Speed, hand.Place, hand.Width);
+                else
+                    hand.Path.To = hand.Place;
+                hand.Busy = true;
+                hand.Back = 0f;
+                hand.LastTurn = hand.Turn;
+                hand.Path.Time += dt;
+                return;
+            }
+            if (!hand.Busy) return;
+            if (hand.Back <= 0f)
+            {
+                // let go: back to the take, as long as a reach of that length to a loose place (where the arm hangs)
+                hand.BackTime = Mathf.Max(HandMotion.Duration((hand.Path.At - wrist.position).magnitude, BackWidth), HandMotion.BodyTime(hand.Drop, hand.Bow), HandMotion.MinTime);
+                hand.Back = 1e-4f;
+            }
+            hand.Back += dt / hand.BackTime;
+            if (hand.Back >= 1f) hand = new Hand { Drawn = hand.Drawn, Speed = hand.Speed, DrawnKnown = hand.DrawnKnown };
+        }
+
+        /// <summary>How big the place a hand let go of goes back to is, metres: loose, but not flung.</summary>
+        const float BackWidth = 0.05f;
+
+        /// <summary>How much of the arm the way has (1 out there, easing to 0 on the way back).</summary>
+        static float Weight(in Hand hand) => !hand.Busy ? 0f : hand.Back > 0f ? 1f - HandMotion.MinJerk(hand.Back) : 1f;
+
+        /// <summary>How much of the body's help the hand has now: the trunk is a little ahead of the hand (it starts first), and lets go with it.</summary>
+        static float BodyWeight(in Hand hand) => !hand.Busy ? 0f : hand.Back > 0f ? 1f - HandMotion.MinJerk(hand.Back) : HandMotion.MinJerk(hand.Path.Done / BodyLead);
+
+        /// <summary>The share of a reach's time the body takes to bend.</summary>
+        const float BodyLead = 0.8f;
+
         /// <summary>
-        /// After the feet and the crouch: the body bends for the hands' places — the hips go down for a low one, the trunk
-        /// leans (the pelvis, the loins, the chest each their share) towards one out of reach and the hips go back — the feet
-        /// kept where they stand, the head still looking where it looked (the neck takes the lean back).
+        /// After the feet, the crouch and the body put under the view: each hand a step on its way, then the body bends for
+        /// the hands' places — the hips go down for a low one, the trunk leans (the pelvis, the loins, the chest each their
+        /// share) towards one out of reach and the hips go back — the feet kept where they stand, the head still looking
+        /// where it looked (the neck takes the lean back).
         /// </summary>
         internal void Body()
         {
             m_EyesMoved = Vector3.zero;
             m_Leant = 0f;
-            if (!m_Left.On && !m_Right.On) return;
             var rig = m_Rig;
             rig.BindBones();
+            if (rig.HandR != null) Go(ref m_Right, rig.HandR, rig.m_Dt);
+            if (rig.m_HandL != null) Go(ref m_Left, rig.m_HandL, rig.m_Dt);
+            if (!m_Left.Busy && !m_Right.Busy) return;
             var hips = rig.Hips;
             if (hips == null || rig.HeadBone == null) return;
             var help = ReachRules.Help.None;
             float weight = 0f;
-            Pick(ref help, ref weight, false, m_Right);
-            Pick(ref help, ref weight, true, m_Left);
-            if (!rig.HoldFeet()) return;
+            Pick(ref help, ref weight, false, ref m_Right);
+            Pick(ref help, ref weight, true, ref m_Left);
+            if (weight <= 0f || !rig.HoldFeet()) return;
             var body = rig.transform;
             float size = body.lossyScale.y, lean = help.Lean * weight;
             var before = rig.EyesNow();
@@ -88,9 +167,6 @@ namespace Stealth.Player
             m_EyesMoved = rig.EyesNow() - before;
         }
 
-        /// <summary>How far the trunk leant this frame, degrees (the reach stand's log: <c>HumanReachSheet</c>).</summary>
-        internal float m_Leant;
-
         /// <summary>How many times the lean is made good on the bones as they are.</summary>
         const int LeanPasses = 2;
 
@@ -98,35 +174,52 @@ namespace Stealth.Player
         bool Short(out Vector3 shoulder, out float arm, out Vector3 target)
         {
             var rig = m_Rig;
-            bool left = !m_Right.On;
+            bool left = !m_Right.Busy;
             var hand = left ? m_Left : m_Right;
             Transform upper = left ? rig.m_UpperArmL : rig.m_UpperArmR, fore = left ? rig.m_ForearmL : rig.m_ForearmR, wrist = left ? rig.m_HandL : rig.HandR;
             shoulder = upper != null ? upper.position : default;
-            target = hand.Wrist;
+            target = hand.Path.To;
             arm = upper != null && fore != null && wrist != null ? (fore.position - upper.position).magnitude + (wrist.position - fore.position).magnitude : 0f;
             return arm > 0f;
         }
 
-        /// <summary>The more of the two hands' help: the deeper drop and the further lean (with its way).</summary>
-        void Pick(ref ReachRules.Help help, ref float weight, bool left, Hand hand)
+        /// <summary>The more of the two hands' help: the deeper drop and the further lean (with its way), for the places they go to (a new way given the time the body needs).</summary>
+        void Pick(ref ReachRules.Help help, ref float weight, bool left, ref Hand hand)
         {
-            if (!hand.On) return;
+            if (!hand.Busy) return;
             var rig = m_Rig;
             Transform upper = left ? rig.m_UpperArmL : rig.m_UpperArmR, fore = left ? rig.m_ForearmL : rig.m_ForearmR, wrist = left ? rig.m_HandL : rig.HandR;
             if (upper == null || fore == null || wrist == null) return;
             float arm = (fore.position - upper.position).magnitude + (wrist.position - fore.position).magnitude;
             var body = rig.transform;
-            var h = ReachRules.For(upper.position, arm, rig.Hips.position, body.position.y, body.up, body.lossyScale.y, hand.Wrist);
+            var h = ReachRules.For(upper.position, arm, rig.Hips.position, body.position.y, body.up, body.lossyScale.y, hand.Path.To);
+            hand.Drop = h.Drop;
+            hand.Bow = h.Lean;
+            // a way just begun: as long as the body needs to bend for it, if that is longer than the arm's
+            if (hand.Back <= 0f && hand.Path.Time <= rig.m_Dt + 1e-5f)
+                hand.Path.Length = Mathf.Max(hand.Path.Length, HandMotion.BodyTime(h.Drop, h.Lean));
             help = new ReachRules.Help(Mathf.Max(help.Drop, h.Drop), Mathf.Max(help.Lean, h.Lean), h.Lean >= help.Lean ? h.Axis : help.Axis);
-            weight = Mathf.Max(weight, hand.Weight);
+            weight = Mathf.Max(weight, BodyWeight(hand));
         }
 
-        /// <summary>After the held things' hands: each wanted hand to its place, then forgotten till it is wanted again.</summary>
+        /// <summary>After the held things' hands: each hand on a way to the way's place; then each hand's drawn place kept, and what was wanted forgotten till it is wanted again.</summary>
         internal void Arms()
         {
-            if (m_Right.On) m_Rig.ReachTo(false, m_Right.Wrist, m_Right.Turn, m_Right.Weight);
-            if (m_Left.On) m_Rig.ReachTo(true, m_Left.Wrist, m_Left.Turn, m_Left.Weight);
-            m_Left = m_Right = default;
+            var rig = m_Rig;
+            if (m_Right.Busy) rig.ReachTo(false, m_Right.Path.At, m_Right.LastTurn, Weight(m_Right));
+            if (m_Left.Busy) rig.ReachTo(true, m_Left.Path.At, m_Left.LastTurn, Weight(m_Left));
+            Drawn(ref m_Right, rig.HandR, rig.m_Dt);
+            Drawn(ref m_Left, rig.m_HandL, rig.m_Dt);
+        }
+
+        static void Drawn(ref Hand hand, Transform wrist, float dt)
+        {
+            hand.Wanted = false;
+            if (wrist == null) return;
+            var now = wrist.position;
+            hand.Speed = hand.DrawnKnown && dt > 1e-5f ? (now - hand.Drawn) / dt : Vector3.zero;
+            hand.Drawn = now;
+            hand.DrawnKnown = true;
         }
     }
 }

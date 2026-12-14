@@ -175,7 +175,7 @@ namespace Stealth.EditorTools
             for (int n = 0; n < frames; n++)
             {
                 rig.Animator.Update(1f / 30f);
-                rig.AfterAnimation();
+                rig.AfterAnimation(1f / 30f);
             }
         }
 

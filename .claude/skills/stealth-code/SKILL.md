@@ -199,7 +199,8 @@ How the big components are cut (one pattern for all of them):
 - A setting is read as it is — `Tuning.Level.Security.Danger.DeadSearchTime` — never with `?.` and a literal fallback: the default
   lives in the settings class, a second copy of it in a component drifts.
 - Distances and yaws on the floor are `FlatMath` (Core/Game: `Distance`, `Length`, `SqrDistance` for comparing, `Yaw`), a smoothstep is
-  `Mathf.SmoothStep(0f, 1f, t)`: no private copies (`ConventionTests.FloorMeasuresComeFromFlatMath`).
+  `Mathf.SmoothStep(0f, 1f, t)`: no private copies (`ConventionTests.FloorMeasuresComeFromFlatMath`); a person's hand or body
+  moving from one place to another is `HandMotion.MinJerk` (and `HandMotion.Duration` for how long), not a smoothstep.
 - No `GetComponent` in `Update` over all objects — keep references or use the base class's virtual properties (`Detector.IsChasing`).
 
 ## Checklist: a new robot or sensor

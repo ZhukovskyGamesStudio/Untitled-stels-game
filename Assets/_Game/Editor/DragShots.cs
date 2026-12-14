@@ -96,7 +96,7 @@ namespace Stealth.EditorTools
                 {
                     rig.Pose(0f, false, true, 0f);
                     rig.Animator.Update(Step);
-                    rig.AfterAnimation();
+                    rig.AfterAnimation(Step);
                 }
 
                 var strip = new Texture2D(tile * moments.Length, tile * 3, TextureFormat.RGB24, false);
@@ -121,7 +121,7 @@ namespace Stealth.EditorTools
                     rig.Captive.DragBy(grip, robotGo.transform);
                     rig.Pose(0f, false, true, 0f);
                     rig.Animator.Update(Step);
-                    rig.AfterAnimation();
+                    rig.AfterAnimation(Step);
                     if (clock < moments[shot]) continue;
 
                     var hips = rig.Hips.position;

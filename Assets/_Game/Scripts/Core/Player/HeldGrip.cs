@@ -102,12 +102,11 @@ namespace Stealth.Player
 
         /// <summary>
         /// The held thing's anchor from the eyes, <paramref name="lowered"/> of the way into the pocket (0: held up, 1: in
-        /// the pocket): eased at both ends, the hand swinging a little out on its way (an arc, not a slide down the chest).
+        /// the pocket): fast in the middle and slow at both ends (<see cref="HandMotion.MinJerk"/>), the hand swinging a little out on its way (an arc, not a slide down the chest).
         /// </summary>
         public static void Anchor(float lowered, out Vector3 at, out Quaternion turn)
         {
-            float k = Mathf.Clamp01(lowered);
-            k = k * k * (3f - 2f * k);
+            float k = HandMotion.MinJerk(lowered);
             at = AnchorFromEyes + PocketOff * k + new Vector3(0.05f, 0f, 0.04f) * Mathf.Sin(k * Mathf.PI);
             turn = Quaternion.Slerp(AnchorTurn, AnchorTurn * PocketTip, k);
         }
