@@ -46,7 +46,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 1433996951
   InScenePlacedSourceGlobalObjectIdHash: 0
   GhostObject: {fileID: 0}
   HasGhost: 0
@@ -112,6 +112,7 @@ MonoBehaviour:
   - {fileID: 5524028967321864333, guid: 52f60c1fcaaedd647861d86e9965159b, type: 3}
   LaserPrefab: {fileID: 7204987408700866655, guid: 279d4dce660342840a28b7a080598665, type: 3}
   CarPrefab: {fileID: 6785394911517057896, guid: 38afc79bff6c1e04ea51d36f27239bc5, type: 3}
+  VanPrefab: {fileID: 2045633265953293461, guid: 104509d0e4712024a875645dfd3026f6, type: 3}
   StorageBotPrefab: {fileID: 6027279276806560364, guid: 39dd1648c9c8251409b0af6d14aedab9, type: 3}
 --- !u!114 &144948048266832315
 MonoBehaviour:

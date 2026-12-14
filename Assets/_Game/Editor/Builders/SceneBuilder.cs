@@ -28,7 +28,7 @@ namespace Stealth.EditorTools
     /// </summary>
     public static class SceneBuilder
     {
-        internal static void BuildSceneAndSession(LevelArt art, ActorsBuilder.Actors actors, UiPrefabs ui, GameObject car)
+        internal static void BuildSceneAndSession(LevelArt art, ActorsBuilder.Actors actors, UiPrefabs ui, GameObject car, GameObject van)
         {
             var bot = Prefab(PrefabsDir + "/Vehicles/StorageBot.prefab", BuildStorageBot);
             var session = Prefab(PrefabsDir + "/Network/Session.prefab", () =>
@@ -42,21 +42,23 @@ namespace Stealth.EditorTools
                 gm.RobotPrefabs = actors.Robots.ToArray();
                 gm.LaserPrefab = actors.Laser;
                 gm.CarPrefab = car;
+                gm.VanPrefab = van;
                 gm.StorageBotPrefab = bot;
                 return root;
             });
             // fields newer than the prefab: filled without rebuilding it
             var game = session.GetComponent<GameManager>();
-            if (game.CarPrefab != car || game.StorageBotPrefab != bot || game.RobotPrefabs == null || game.RobotPrefabs.Length != actors.Robots.Length)
+            if (game.CarPrefab != car || game.VanPrefab != van || game.StorageBotPrefab != bot || game.RobotPrefabs == null || game.RobotPrefabs.Length != actors.Robots.Length)
             {
                 game.CarPrefab = car;
+                game.VanPrefab = van;
                 game.StorageBotPrefab = bot;
                 game.RobotPrefabs = actors.Robots.ToArray();
                 EditorUtility.SetDirty(session);
                 PrefabUtility.SavePrefabAsset(session);
             }
 
-            var networkPrefabs = new List<GameObject> { actors.Player, actors.Item, actors.Laser, session, car, bot };
+            var networkPrefabs = new List<GameObject> { actors.Player, actors.Item, actors.Laser, session, car, van, bot };
             networkPrefabs.AddRange(actors.Robots.Where(r => r != null));
             FixNetworkHashes(networkPrefabs);
             var list = DataAsset<NetworkPrefabsList>(DataDir + "/NetworkPrefabs.asset", l =>

@@ -212,8 +212,9 @@ namespace Stealth.Game
         {
             DespawnCarServer();
             var sewer = TheSewer;
-            if (m_Game.CarPrefab == null || sewer == null) return;
-            TeamCar = Session.Spawn(m_Game.CarPrefab, sewer.CarSpot.position, sewer.CarSpot.rotation);
+            var prefab = m_Game.TeamCarPrefab;
+            if (prefab == null || sewer == null) return;
+            TeamCar = Session.Spawn(prefab, sewer.CarSpot.position, sewer.CarSpot.rotation);
         }
 
         internal void DespawnCarServer()
@@ -233,6 +234,9 @@ namespace Stealth.Game
                     break;
                 case UseKind.CarSeat:
                     if (car != null && m_Game.DriveUntil <= 0) car.SitServer(player, index);
+                    break;
+                case UseKind.CarDoor:
+                    if (car != null && m_Game.DriveUntil <= 0) car.ToggleDoorServer(index);
                     break;
                 case UseKind.CarPanic:
                     m_Game.CarExtras.TeleportServer(player);

@@ -10,6 +10,7 @@ namespace Stealth.EditorTools
     /// Pictures of the pickup's cab as the seated players see it, for a look without the game (Tools/Blender/car.py
     /// interior()): the car prefab in an empty dark scene lit by its own dome light and beams, a dim ambient as underground,
     /// the camera at a sitter's eyes → Logs/carcab/NN_&lt;view&gt;.png. TAG=&lt;name&gt; prefixes the files (before / after).
+    /// VAN=1 takes the minibus (Tools/Blender/van.py) instead, with views from outside lit by a sun; OPEN=1 opens its doors.
     /// Run from the menu Stealth → Car Cab Pictures, or in batch (with graphics, not -nographics):
     /// <c>Unity -batchmode -projectPath . -executeMethod Stealth.EditorTools.CarCabPictures.Batch -logFile Logs/carcab.log</c>.
     /// </summary>
@@ -27,6 +28,7 @@ namespace Stealth.EditorTools
             public int Seat;
             public Vector3 From, At;
             public float Fov;
+            public bool Outside;
         }
 
         static readonly View[] Views =
@@ -40,6 +42,17 @@ namespace Stealth.EditorTools
             new() { Name = "from_bed", Seat = -1, From = new Vector3(0.3f, 1.75f, -1.1f), At = new Vector3(0f, 1.0f, 0.4f), Fov = 60f },
         };
 
+        static readonly View[] VanViews =
+        {
+            new() { Name = "driver", Seat = 0, At = new Vector3(0.40f, 1.3f, 2.6f), Fov = 75f },
+            new() { Name = "passenger", Seat = 1, At = new Vector3(0f, 1.3f, 2.6f), Fov = 75f },
+            new() { Name = "rear_seat", Seat = 2, At = new Vector3(0.3f, 1.3f, 2.4f), Fov = 75f },
+            new() { Name = "front34", Seat = -1, From = new Vector3(-4.5f, 2.4f, 6.2f), At = new Vector3(0f, 1.0f, 0f), Fov = 45f, Outside = true },
+            new() { Name = "slide_side", Seat = -1, From = new Vector3(7.5f, 1.4f, 0.4f), At = new Vector3(0f, 1.0f, 0f), Fov = 45f, Outside = true },
+            new() { Name = "rear34", Seat = -1, From = new Vector3(4.2f, 2.6f, -6.6f), At = new Vector3(0f, 1.0f, -0.3f), Fov = 45f, Outside = true },
+            new() { Name = "driver_side", Seat = -1, From = new Vector3(-7.5f, 1.4f, 0f), At = new Vector3(0f, 1.0f, 0f), Fov = 45f, Outside = true },
+        };
+
         [MenuItem("Stealth/Car Cab Pictures")]
         public static void Render()
         {
@@ -49,9 +62,17 @@ namespace Stealth.EditorTools
             Directory.CreateDirectory(dir);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.07f, 0.075f, 0.08f);
-            var prefab = AssetDatabase.LoadAssetAtPath<Vehicles.Car>("Assets/_Game/Prefabs/Vehicles/Car.prefab");
+            bool van = System.Environment.GetEnvironmentVariable("VAN") == "1";
+            var views = van ? VanViews : Views;
+            var prefab = AssetDatabase.LoadAssetAtPath<Vehicles.Car>($"Assets/_Game/Prefabs/Vehicles/{(van ? "Van" : "Car")}.prefab");
             var car = Object.Instantiate(prefab);
             car.ApplySides(GameConfig.Load().Run.Car);
+            if (System.Environment.GetEnvironmentVariable("OPEN") == "1")
+                foreach (var door in car.GetComponentsInChildren<Vehicles.CarOpening>(true)) door.Pose(1f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.2f;
+            sun.transform.rotation = Quaternion.Euler(40f, -35f, 0f);
             var cam = new GameObject("Camera").AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.03f, 0.03f, 0.035f);
@@ -59,9 +80,10 @@ namespace Stealth.EditorTools
             var rt = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             cam.targetTexture = rt;
             var tex = new Texture2D(Width, Height, TextureFormat.RGB24, false);
-            for (int i = 0; i < Views.Length; i++)
+            for (int i = 0; i < views.Length; i++)
             {
-                var v = Views[i];
+                var v = views[i];
+                sun.enabled = v.Outside;
                 var t = car.transform;
                 var from = v.Seat >= 0 ? car.Seats[v.Seat].position + t.up * EyesOverSeat : t.TransformPoint(v.From);
                 // (a seat's view looks ahead on that seat's own side: the target's x goes to the seat's side of the car)
@@ -77,7 +99,8 @@ namespace Stealth.EditorTools
                 string name = string.IsNullOrEmpty(tag) ? $"{i:00}_{v.Name}.png" : $"{tag}_{i:00}_{v.Name}.png";
                 File.WriteAllBytes(Path.Combine(dir, name), tex.EncodeToPNG());
             }
-            Debug.Log($"[CarCab] {Views.Length} pictures in {dir}");
+            Debug.Log($"[CarCab] {views.Length} pictures in {dir}");
+            Object.DestroyImmediate(sun.gameObject);
             cam.targetTexture = null;
             Object.DestroyImmediate(rt);
             Object.DestroyImmediate(tex);

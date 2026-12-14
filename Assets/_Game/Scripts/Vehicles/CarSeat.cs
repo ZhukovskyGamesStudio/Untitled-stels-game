@@ -4,7 +4,10 @@ using UnityEngine;
 
 namespace Stealth.Vehicles
 {
-    /// <summary>A seat of the car (child of the Car prefab, <see cref="Interactable.Index"/> = the seat): E gets in; E again gets out.</summary>
+    /// <summary>
+    /// A seat of the car (child of the Car prefab, <see cref="Interactable.Index"/> = the seat): E gets in; E again gets out.
+    /// The van's seats are taken through an open door (<see cref="Car.CanSit"/>).
+    /// </summary>
     public class CarSeat : Interactable
     {
         [SerializeField] internal Car Car;
@@ -19,6 +22,9 @@ namespace Stealth.Vehicles
         public override Transform ReachRoot => Car != null ? Car.transform : transform;
 
         void Awake() => Index = Seat;
+
+        /// <summary>Behind a shut door (the van's) the seat cannot be taken: the door is opened first.</summary>
+        public override bool Usable(PlayerController player) => Car != null && Car.CanSit(Seat);
 
         public override string Prompt(PlayerController player, out bool available)
         {

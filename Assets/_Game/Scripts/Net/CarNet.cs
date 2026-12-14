@@ -5,13 +5,14 @@ using Unity.Netcode.Components;
 namespace Stealth.Net
 {
     /// <summary>
-    /// Network twin of <see cref="Car"/>: replicates who sits where and hands the car to its driver — the driver's peer
+    /// Network twin of <see cref="Car"/>: replicates who sits where (and which of the van's doors stand open) and hands the car to its driver — the driver's peer
     /// owns the NetworkObject and moves it (owner-authoritative NetworkTransform), with no driver it goes back to the
     /// server. Carries the horn to everyone.
     /// </summary>
     public class CarNet : NetworkBehaviour, ICarLink, INetSync
     {
         readonly NetworkVariable<ulong> m_Seat0 = new(Car.Nobody), m_Seat1 = new(Car.Nobody), m_Seat2 = new(Car.Nobody), m_Seat3 = new(Car.Nobody);
+        readonly NetworkVariable<byte> m_Doors = new();
         readonly ulong[] m_Buffer = new ulong[Car.SeatCount];
         Car m_Car;
         ulong m_Owner = ulong.MaxValue;
@@ -27,6 +28,7 @@ namespace Stealth.Net
             m_Seat1.OnValueChanged += (_, _) => Pull();
             m_Seat2.OnValueChanged += (_, _) => Pull();
             m_Seat3.OnValueChanged += (_, _) => Pull();
+            m_Doors.OnValueChanged += (_, _) => Pull();
         }
 
         void Update()
@@ -46,6 +48,7 @@ namespace Stealth.Net
             NetSync.Set(m_Seat1, seats[1]);
             NetSync.Set(m_Seat2, seats[2]);
             NetSync.Set(m_Seat3, seats[3]);
+            NetSync.Set(m_Doors, m_Car.DoorsOpen);
             // the driver's peer moves the car; nobody at the wheel — the server holds it
             ulong owner = seats[0] != Car.Nobody && NetworkManager.ConnectedClients.ContainsKey(seats[0]) ? seats[0] : NetworkManager.ServerClientId;
             if (owner == m_Owner || NetworkObject.OwnerClientId == owner) { m_Owner = owner; return; }
@@ -61,6 +64,7 @@ namespace Stealth.Net
             m_Buffer[2] = m_Seat2.Value;
             m_Buffer[3] = m_Seat3.Value;
             m_Car.ApplySeats(m_Buffer);
+            m_Car.ApplyDoors(m_Doors.Value);
         }
 
         public void SendHorn() => HornRpc();

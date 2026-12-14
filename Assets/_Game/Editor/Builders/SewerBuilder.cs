@@ -31,7 +31,7 @@ namespace Stealth.EditorTools
         /// The sewer: the kit pieces (Tools/Blender/sewer.py, `kit`), the Sewer prefab that assembles them by a
         /// <see cref="SewerPlan"/>, the drive's tunnel (Level.DriveTunnel) and the team's car. Returns the car (a network prefab).
         /// </summary>
-        internal static GameObject BuildSewerPrefab(LevelArt art, RouteSignView sign)
+        internal static GameObject BuildSewerPrefab(LevelArt art, RouteSignView sign, out GameObject van)
         {
             BuildSewerMaterials();
             BuildCarMaterials();
@@ -269,6 +269,7 @@ namespace Stealth.EditorTools
                 return go;
             });
             var car = Prefab($"{PrefabsDir}/Vehicles/Car.prefab", () => BuildCar(piece.GetComponent<CargoPiece>()));
+            van = Prefab($"{PrefabsDir}/Vehicles/Van.prefab", () => VanBuilder.BuildVan(piece.GetComponent<CargoPiece>()));
 
             Link(art, ref art.Sewer, sewer);
             return car;
@@ -553,6 +554,7 @@ namespace Stealth.EditorTools
         static void BuildCarMaterials()
         {
             Mat("Car", "CarBody", new Color(0.78f, 0.36f, 0.12f), smoothness: 0.55f);
+            Mat("Car", "VanBody", new Color(0.36f, 0.47f, 0.32f), smoothness: 0.5f); // the minibus: a muted green, not an acid one
             Mat("Car", "CarAccent", new Color(0.2f, 0.21f, 0.22f), smoothness: 0.6f);
             Mat("Car", "CarDark", new Color(0.06f, 0.06f, 0.065f), smoothness: 0.2f);
             Mat("Car", "CarTyre", new Color(0.09f, 0.09f, 0.095f), smoothness: 0.15f);
@@ -593,7 +595,8 @@ namespace Stealth.EditorTools
             glass.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");
         }
 
-        static void PaintCar(GameObject model)
+        /// <summary>The car model's parts their materials by name; the paint is <paramref name="body"/> (the pickup's orange, the van's green).</summary>
+        internal static void PaintCar(GameObject model, string body = "CarBody")
         {
             foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -611,7 +614,7 @@ namespace Stealth.EditorTools
                     : n.StartsWith("Seat") ? CarMat("CarSeat")
                     : n.StartsWith("Dark") ? CarMat("CarDark")
                     : n.StartsWith("Accent") ? CarMat("CarAccent")
-                    : CarMat("CarBody");
+                    : CarMat(body);
                 if (n.StartsWith("Eye") || n.StartsWith("Glass")) r.shadowCastingMode = ShadowCastingMode.Off;
                 if (r.sharedMaterial == null) Debug.LogError($"[Builder] the car's part {n} has no material (SewerBuilder.CarCab)");
             }
@@ -726,7 +729,7 @@ namespace Stealth.EditorTools
         /// The bed's grid on its floor (Vehicles.BedBoard): 12 mm over the floor, its corner at the grid's row 0 by the
         /// workbench (<see cref="Cargo.TopEdge"/>), cells as big as the bed's (<see cref="Cargo.Cell"/>), Linus's place without cells.
         /// </summary>
-        static BedBoard BuildBedBoard(Transform bed) =>
+        internal static BedBoard BuildBedBoard(Transform bed) =>
             BuildGridBoard(bed, "BedBoard", Cargo.Columns, Cargo.Rows, Cargo.Cell / 100f,
                 new Vector3(-Cargo.Columns * Cargo.Cell / 200f, 0.012f, Cargo.TopEdge / 100f), Cargo.Open);
 
