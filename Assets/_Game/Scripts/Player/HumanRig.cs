@@ -19,12 +19,15 @@ namespace Stealth.Player
         HumanRigCaptive m_CaptivePart;
         HumanRigControls m_ControlsPart;
         HumanRigReach m_ReachPart;
+        HumanRigFingers m_FingersPart;
         /// <summary>Dragged by an ankle, in a cocoon, tearing out of a net (<see cref="HumanRigCaptive"/>).</summary>
         public HumanRigCaptive Captive => m_CaptivePart ??= new HumanRigCaptive(this);
         /// <summary>The hands on the steering wheel and a safe's dial (<see cref="HumanRigControls"/>).</summary>
         public HumanRigControls Controls => m_ControlsPart ??= new HumanRigControls(this);
         /// <summary>A hand to a place in the world, the whole body helping (<see cref="HumanRigReach"/>).</summary>
         public HumanRigReach Reach => m_ReachPart ??= new HumanRigReach(this);
+        /// <summary>A hand's shape on its bones (<see cref="HumanRigFingers"/>).</summary>
+        public HumanRigFingers Fingers => m_FingersPart ??= new HumanRigFingers(this);
 
         public Animator Animator;
         [Tooltip("The head bone: tilted by the look pitch after the animation")]

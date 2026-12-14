@@ -22,10 +22,13 @@ namespace Stealth.EditorTools
         struct Place
         {
             public string Name;
-            public Vector3 Wrist;
+            /// <summary>The point the hand goes to: touched (<see cref="How"/>), or the wrist's place.</summary>
+            public Vector3 Point;
             public bool Left;
-            /// <summary>What the place is on: 0 nothing (the floor), 1 a table top under the wrist, 2 a wall behind it.</summary>
+            /// <summary>What the point is on: 0 the floor or nothing, 1 a table top, 2 a wall (facing the person).</summary>
             public int On;
+            /// <summary>How the hand goes there: 0 the wrist to the point, the hand loose; 1 the index fingertip on it; 2 the palm on it.</summary>
+            public int How;
         }
 
         const int W = 960, H = 600;
@@ -59,14 +62,15 @@ namespace Stealth.EditorTools
             var wood = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.55f, 0.42f, 0.3f) };
             var places = new[]
             {
-                // (where the wrist goes, from the view's foot: a hand touching a thing has its wrist a palm short of it)
-                new Place { Name = "table_near", Wrist = new Vector3(0.15f, 0.9f, 0.35f), On = 1 },
-                new Place { Name = "table_far", Wrist = new Vector3(0.1f, 0.88f, 0.65f), On = 1 },
-                new Place { Name = "floor", Wrist = new Vector3(0.15f, 0.12f, 0.4f) },
-                new Place { Name = "shelf_high", Wrist = new Vector3(0.15f, 1.85f, 0.35f), On = 2 },
-                new Place { Name = "keypad", Wrist = new Vector3(0.18f, 1.3f, 0.4f), On = 2 },
-                new Place { Name = "low_side", Wrist = new Vector3(0.5f, 0.45f, 0.2f) },
-                new Place { Name = "left_table", Wrist = new Vector3(-0.15f, 0.9f, 0.4f), Left = true, On = 1 },
+                // (from the view's foot; a touch is on the surface itself)
+                new Place { Name = "table_near", Point = new Vector3(0.15f, 0.78f, 0.42f), On = 1, How = 2 },
+                new Place { Name = "table_far", Point = new Vector3(0.1f, 0.78f, 0.62f), On = 1, How = 2 },
+                new Place { Name = "floor", Point = new Vector3(0.15f, 0f, 0.35f), How = 2 },
+                new Place { Name = "shelf_high", Point = new Vector3(0.15f, 1.9f, 0.45f), On = 2, How = 2 },
+                new Place { Name = "keypad", Point = new Vector3(0.18f, 1.3f, 0.5f), On = 2, How = 1 },
+                new Place { Name = "keypad_low", Point = new Vector3(0.12f, 1.05f, 0.45f), On = 2, How = 1 },
+                new Place { Name = "low_side", Point = new Vector3(0.5f, 0.45f, 0.2f) },
+                new Place { Name = "left_table", Point = new Vector3(-0.15f, 0.78f, 0.45f), Left = true, On = 1, How = 2 },
             };
             // (the first renders light the floor wrong)
             cam.Render();
@@ -96,26 +100,26 @@ namespace Stealth.EditorTools
                     rig.Animator.Rebind();
                     // the place and what it is on
                     var marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    marker.transform.localScale = Vector3.one * 0.04f;
-                    marker.transform.position = place.Wrist;
+                    marker.transform.localScale = Vector3.one * 0.015f;
+                    marker.transform.position = place.Point;
                     marker.GetComponent<Renderer>().sharedMaterial = red;
                     GameObject stand = null;
                     if (place.On == 1)
                     {
                         stand = GameObject.CreatePrimitive(PrimitiveType.Cube);
                         stand.transform.localScale = new Vector3(1.2f, 0.04f, 0.7f);
-                        stand.transform.position = new Vector3(0f, place.Wrist.y - 0.08f, place.Wrist.z + 0.2f);
+                        stand.transform.position = new Vector3(0f, place.Point.y - 0.02f, place.Point.z + 0.2f);
                     }
                     else if (place.On == 2)
                     {
                         stand = GameObject.CreatePrimitive(PrimitiveType.Cube);
                         stand.transform.localScale = new Vector3(1.6f, 2.4f, 0.05f);
-                        stand.transform.position = new Vector3(0f, 1.2f, place.Wrist.z + 0.1f);
+                        stand.transform.position = new Vector3(0f, 1.2f, place.Point.z + 0.025f);
                     }
                     if (stand != null) stand.GetComponent<Renderer>().sharedMaterial = wood;
                     // the look at the place, out of standing eyes
                     var start = new Vector3(0f, 1.6f, 0f);
-                    var to = place.Wrist - start;
+                    var to = place.Point - start;
                     float pitch = -Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
                     var head = new GameObject("Head").transform;
                     head.SetPositionAndRotation(start, Quaternion.Euler(pitch, 0f, 0f));
@@ -138,7 +142,10 @@ namespace Stealth.EditorTools
                     {
                         rig.Animator.Update(1f / 30f);
                         bool wanted = film ? n >= FilmReach && n < FilmLetGo : n >= 4;
-                        if (wanted) rig.Reach.Want(place.Left, place.Wrist, null, place.On == 2 ? 0.03f : 0.1f);
+                        var normal = place.On == 2 ? Vector3.back : Vector3.up;
+                        if (wanted && place.How == 0) rig.Reach.Want(place.Left, place.Point, null, 0.1f, HandShape.Relaxed);
+                        if (wanted && place.How == 1) rig.Reach.Touch(place.Left, place.Point, normal, HandShape.Point);
+                        if (wanted && place.How == 2) rig.Reach.Touch(place.Left, place.Point, normal, HandShape.Flat, palm: true, width: 0.1f);
                         rig.AfterAnimation(1f / 30f);
                         // as PlayerMotor does: the view at the body's own eyes' height, carried with the leaning head
                         // (straight from the eyes: no time passes here for EyeHeight's easing)
@@ -152,7 +159,7 @@ namespace Stealth.EditorTools
                         if (!film) continue;
                         float speed = n > 0 ? (hand.position - was).magnitude * 30f : 0f;
                         was = hand.position;
-                        Debug.Log($"[ReachFilm] {who} {place.Name} {n / 30f:0.000} {speed:0.000} {(hand.position - place.Wrist).magnitude:0.000} {bend:0}");
+                        Debug.Log($"[ReachFilm] {who} {place.Name} {n / 30f:0.000} {speed:0.000} {(hand.position - place.Point).magnitude:0.000} {bend:0}");
                         Picture(go, rig, cam, rt, tex, head, player.Camera.fieldOfView);
                         File.WriteAllBytes(Path.Combine(shots, $"f{n:000}.png"), tex.EncodeToPNG());
                     }
@@ -168,8 +175,12 @@ namespace Stealth.EditorTools
                     var upper = place.Left ? rig.m_UpperArmL : rig.m_UpperArmR;
                     float arm = (rig.m_ForearmL.position - rig.m_UpperArmL.position).magnitude + (rig.m_HandL.position - rig.m_ForearmL.position).magnitude;
                     float bow = Vector3.Angle(Vector3.up, rig.HeadBone.parent.position - rig.Hips.position);
-                    Debug.Log($"[Reach] {who} {place.Name}: the wrist {(hand.position - place.Wrist).magnitude * 100f:0.0} cm off its place " +
-                              $"(the shoulder {(place.Wrist - upper.position).magnitude * 100f:0} cm from it, the arm {arm * 100f:0}); " +
+                    var contact = place.How == 1 ? hand.TransformPoint(rig.Fingers.Tip(place.Left, HandShape.Point))
+                        : place.How == 2 ? hand.TransformPoint(rig.Fingers.PalmMiddle(place.Left)) : hand.position;
+                    var rest = rig.Forearms.FirstOrDefault(f => f.Bone == foreBone).HandRest;
+                    float wristBend = Quaternion.Angle(foreBone.rotation * rest, hand.rotation);
+                    Debug.Log($"[Reach] {who} {place.Name}: the {(place.How == 1 ? "fingertip" : place.How == 2 ? "palm" : "wrist")} {(contact - place.Point).magnitude * 100f:0.0} cm off its place, the wrist bent {wristBend:0}° " +
+                              $"(the shoulder {(place.Point - upper.position).magnitude * 100f:0} cm from it, the arm {arm * 100f:0}); " +
                               $"the hips {(rig.Hips.position.y - hips0) * 100f:0} cm up, the trunk bowed {bow:0}° (leant {rig.Reach.m_Leant:0}°); " +
                               $"the view {head.position.x * 100f:0} right {head.position.z * 100f:0} ahead {head.position.y * 100f:0} up (cm)");
                     Picture(go, rig, cam, rt, tex, head, player.Camera.fieldOfView);

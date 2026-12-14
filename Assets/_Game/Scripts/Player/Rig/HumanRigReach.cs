@@ -11,8 +11,9 @@ namespace Stealth.Player
     /// what the take does with it the same way. After the animation the knees bend for a low place and the trunk leans
     /// towards one out of the arm's easy reach, the hips going back (<see cref="Body"/>, after the body is put upright
     /// under the owner's view: the view then goes with the leaning head, <see cref="HumanRig.ViewLean"/>) — the trunk a
-    /// little ahead of the hand; after the held things' hands the arm goes to the way's place, the shoulder girdle with it
-    /// (<see cref="Arms"/>).
+    /// little ahead of the hand; after the held things' hands the arm goes to the way's place, the shoulder girdle with it,
+    /// and the hand takes its shape on the way (<see cref="Arms"/>). A touch (<see cref="Touch"/>) puts a fingertip's pad
+    /// or the palm on a point of a surface.
     /// </summary>
     public sealed class HumanRigReach
     {
@@ -30,6 +31,11 @@ namespace Stealth.Player
             public Vector3 Place;
             public Quaternion? Turn;
             public float Width;
+            /// <summary>The shape the hand takes for it (none: the take's fingers), and the one it had on its way back.</summary>
+            public HandShape? Shape, LastShape;
+            /// <summary>A touch: the point and the surface's normal, by the fingertip or by the palm (<see cref="Touch"/>).</summary>
+            public bool Touches, ByPalm;
+            public Vector3 Point, Normal;
             /// <summary>On a way to a place (or on its way back: <see cref="Back"/> &gt; 0).</summary>
             public bool Busy;
             public HandMotion.Path Path;
@@ -58,13 +64,49 @@ namespace Stealth.Player
         /// A hand's wrist to <paramref name="wrist"/> this frame, turned to <paramref name="turn"/> (none: straight on its
         /// forearm); <paramref name="width"/>: how big the place is, metres (a key 0.02, a table top 0.15) — the finer, the slower the reach.
         /// </summary>
-        public void Want(bool left, Vector3 wrist, Quaternion? turn, float width = 0.05f)
+        public void Want(bool left, Vector3 wrist, Quaternion? turn, float width = 0.05f, HandShape? shape = null)
         {
             ref var hand = ref left ? ref m_Left : ref m_Right;
             hand.Wanted = true;
+            hand.Touches = false;
             hand.Place = wrist;
             hand.Turn = turn;
             hand.Width = width;
+            hand.Shape = shape;
+        }
+
+        /// <summary>
+        /// A hand to touch <paramref name="point"/> on a surface facing <paramref name="normal"/> this frame, shaped as
+        /// <paramref name="shape"/>: by the index fingertip's pad (a key, a button: <see cref="HandShape.Point"/>) or, with
+        /// <paramref name="palm"/>, by the palm's middle (a table, a door: <see cref="HandShape.Flat"/>) — the hand turned as
+        /// a hand meets a surface (<see cref="HandContact"/>), the wrist put so that its pad or palm is on the point.
+        /// </summary>
+        public void Touch(bool left, Vector3 point, Vector3 normal, HandShape shape, bool palm = false, float width = 0.02f)
+        {
+            ref var hand = ref left ? ref m_Left : ref m_Right;
+            hand.Wanted = true;
+            hand.Touches = true;
+            hand.ByPalm = palm;
+            hand.Point = point;
+            hand.Normal = normal;
+            hand.Shape = shape;
+            hand.Width = width;
+        }
+
+        /// <summary>A touch made a place for the wrist and a turn for the hand, from the shoulder's way to the point.</summary>
+        void Place(ref Hand hand, bool left, Transform wrist)
+        {
+            var rig = m_Rig;
+            var shoulder = left ? rig.m_UpperArmL : rig.m_UpperArmR;
+            if (!rig.Fingers.Axes(left, out var along, out var palmLocal) || shoulder == null) { hand.Place = hand.Point; hand.Turn = null; return; }
+            var approach = hand.Point - shoulder.position;
+            Vector3 finger, palm;
+            if (hand.ByPalm) HandContact.Flat(hand.Normal, approach, rig.transform.up, out finger, out palm);
+            else HandContact.Tip(hand.Normal, approach, rig.transform.up, out finger, out palm);
+            var turn = HandContact.Turn(along, palmLocal, finger, palm);
+            var contact = hand.ByPalm ? rig.Fingers.PalmMiddle(left) : rig.Fingers.Tip(left, hand.Shape ?? HandShape.Point);
+            hand.Place = HandContact.Wrist(hand.Point, turn, Vector3.Scale(contact, wrist.lossyScale));
+            hand.Turn = turn;
         }
 
         /// <summary>The hand is on a way, or wanted somewhere.</summary>
@@ -79,10 +121,11 @@ namespace Stealth.Player
         }
 
         /// <summary>Each hand a step on its way: started, followed, turned back, done.</summary>
-        void Go(ref Hand hand, Transform wrist, float dt)
+        void Go(ref Hand hand, bool left, Transform wrist, float dt)
         {
             if (hand.Wanted)
             {
+                if (hand.Touches) Place(ref hand, left, wrist);
                 var from = hand.DrawnKnown ? hand.Drawn : wrist.position;
                 if (!hand.Busy || hand.Back > 0f)
                     hand.Path = HandMotion.Path.Start(from, hand.DrawnKnown ? hand.Speed : Vector3.zero, hand.Place, hand.Width);
@@ -93,6 +136,7 @@ namespace Stealth.Player
                 hand.Busy = true;
                 hand.Back = 0f;
                 hand.LastTurn = hand.Turn;
+                hand.LastShape = hand.Shape;
                 hand.Path.Time += dt;
                 return;
             }
@@ -116,6 +160,12 @@ namespace Stealth.Player
         /// <summary>How much of the body's help the hand has now: the trunk is a little ahead of the hand (it starts first), and lets go with it.</summary>
         static float BodyWeight(in Hand hand) => !hand.Busy ? 0f : hand.Back > 0f ? 1f - HandMotion.MinJerk(hand.Back) : HandMotion.MinJerk(hand.Path.Done / BodyLead);
 
+        /// <summary>How much of its shape the hand has: formed by <see cref="ShapeLead"/> of the way's time, let go with the arm.</summary>
+        static float ShapeWeight(in Hand hand) => !hand.Busy ? 0f : hand.Back > 0f ? 1f - HandMotion.MinJerk(hand.Back) : HandMotion.MinJerk(hand.Path.Done / ShapeLead);
+
+        /// <summary>The share of a reach's time the hand takes to form its shape (Jeannerod: the grasp is shaped by about 70 % of the reach).</summary>
+        const float ShapeLead = 0.7f;
+
         /// <summary>The share of a reach's time the body takes to bend.</summary>
         const float BodyLead = 0.8f;
 
@@ -131,8 +181,8 @@ namespace Stealth.Player
             m_Leant = 0f;
             var rig = m_Rig;
             rig.BindBones();
-            if (rig.HandR != null) Go(ref m_Right, rig.HandR, rig.m_Dt);
-            if (rig.m_HandL != null) Go(ref m_Left, rig.m_HandL, rig.m_Dt);
+            if (rig.HandR != null) Go(ref m_Right, false, rig.HandR, rig.m_Dt);
+            if (rig.m_HandL != null) Go(ref m_Left, true, rig.m_HandL, rig.m_Dt);
             if (!m_Left.Busy && !m_Right.Busy) return;
             var hips = rig.Hips;
             if (hips == null || rig.HeadBone == null) return;
@@ -208,6 +258,9 @@ namespace Stealth.Player
             var rig = m_Rig;
             if (m_Right.Busy) rig.ReachTo(false, m_Right.Path.At, m_Right.LastTurn, Weight(m_Right));
             if (m_Left.Busy) rig.ReachTo(true, m_Left.Path.At, m_Left.LastTurn, Weight(m_Left));
+            // the hand takes its shape on the way, done well before it gets there (the grasp opens and forms in flight)
+            if (m_Right.Busy && m_Right.LastShape.HasValue) rig.Fingers.Put(false, m_Right.LastShape.Value, ShapeWeight(m_Right));
+            if (m_Left.Busy && m_Left.LastShape.HasValue) rig.Fingers.Put(true, m_Left.LastShape.Value, ShapeWeight(m_Left));
             Drawn(ref m_Right, rig.HandR, rig.m_Dt);
             Drawn(ref m_Left, rig.m_HandL, rig.m_Dt);
         }
