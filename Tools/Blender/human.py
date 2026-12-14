@@ -42,7 +42,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from humanlib import arm, anim, body, build, cache, cards, clothes, cloth, face, morph, sdf, trunk, view  # noqa: E402
+from humanlib import arm, anim, body, build, cache, cards, clothes, cloth, face, handskin, morph, sdf, trunk, view  # noqa: E402
 from humanlib.body import Build, J  # noqa: E402
 from humanlib.build import Piece  # noqa: E402
 from humanlib.sdf import cone, ell, gauss, smax, smin, win  # noqa: E402
@@ -325,9 +325,12 @@ def body_pieces(c):
 
     # the hands always with the forearms: any top may roll its sleeves up (a long sleeve hides the forearm; it is hollow at the cuff)
     W = J["wrist"]
-    hand = sculpt("hand.L", lambda p: clothes.forearm_skin(p, b, f.female, 0.36), W + (-0.21, -0.12, -0.20), W + (0.14, 0.12, 0.26), 0.0012)
-    hp = sdf.points_of(hand)
-    build.paint(hand, *paint_hand(hp, build.normals_of(hand)))
+    hand_f = lambda p: clothes.forearm_skin(p, b, f.female, 0.36)   # noqa: E731
+    hand = sculpt("hand.L", hand_f, W + (-0.21, -0.12, -0.20), W + (0.14, 0.12, 0.26), 0.0012)
+    # (the relief finer than the sculpt — the nails, the knuckles' wrinkles, the palm's lines, the veins — and the paint:
+    # humanlib/handskin.py)
+    parts = handskin.detail(hand, hand_f, 0.0012 * K)
+    build.paint(hand, *handskin.paint(sdf.points_of(hand), build.normals_of(hand), parts))
     for name in PAINTS:
         build.paint_attribute(hand, name, 0.0)
     hand_r = mirrored(hand, "hand.R")
@@ -1328,36 +1331,6 @@ def paint_head_masks(p, person):
     shadow = near((e[0], e[1] - 0.012, e[2] - 0.004), 0.021)
     none = np.zeros(len(p))
     return (np.stack([stubble, freckles, lip], 1), np.stack([shadow, none, none], 1), np.stack([none, none, none], 1))
-
-
-def paint_hand(p, normals):
-    W, D, N = J["wrist"], body.HAND_D, body.HAND_N
-    along = (p - W) @ D
-    back = np.clip(-(normals @ N), 0, 1)                         # the back of the hand faces away from the palm
-    rgb = np.ones((len(p), 3)) * (0.965 + 0.035 * build.noise(p, 900)[:, None])
-    knuckle = gauss(along - 0.094, 0.012) * back
-    rgb *= 1 - knuckle[:, None] * np.array([0.0, 0.08, 0.09])
-    # the palm is pinker — the tone comes on gradually up the inner wrist, from 8 cm above the wrist's joint: coming on
-    # over a centimetre at the joint it drew a line round the wrist's palm side, the hand a different colour from the arm
-    palm = np.clip(normals @ N, 0, 1) * _step(along, -0.08, 0.025) * win(along, -1.0, 0.2, 0.02)
-    rgb *= 1 - palm[:, None] * np.array([-0.02, 0.05, 0.06])
-    gloss = 0.34 + 0.08 * back
-    # the joints' creases on the back of every finger, and a nail on its last bone
-    for name, pts in clothes.hand_chains().items():
-        for i in (1, 2):
-            axis = (pts[i + 1] - pts[i - 1]) / np.linalg.norm(pts[i + 1] - pts[i - 1])
-            crease = gauss((p - pts[i]) @ axis, 0.0018) * (np.linalg.norm(p - pts[i], axis=1) < 0.013) * back
-            rgb *= 1 - 0.5 * crease[:, None] * np.array([0.10, 0.20, 0.22])
-        a, b = pts[2], pts[3]
-        axis = (b - a) / np.linalg.norm(b - a)
-        t = (p - a) @ axis / np.linalg.norm(b - a)
-        d, _ = sdf.seg_dist(p, a, b + axis * 0.004)
-        up = np.cross(axis, np.cross(-N, axis))
-        up /= np.linalg.norm(up)
-        nail = (d < 0.012) * np.clip((normals @ up - 0.55) / 0.12, 0, 1) * win(t, 0.42, 1.25, 0.06)   # on the finger's back
-        rgb = rgb * (1 - nail[:, None]) + nail[:, None] * np.array([1.03, 0.90, 0.88])
-        gloss = gloss + 0.34 * nail
-    return rgb, gloss
 
 
 IRIS_R, PUPIL_R = 0.0050, 0.0023

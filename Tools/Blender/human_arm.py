@@ -21,8 +21,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = os.path.abspath(argv[0])
 DRAFT = "draft" in argv
-HAND_ONLY = "hand" in argv                      # the hand alone, finer and in a minute (no arm rows)
-from humanlib import anim, arm, body, build, sdf, view  # noqa: E402
+HAND_ONLY = "hand" in argv or "skin" in argv    # the hand alone, finer and in a minute (no arm rows)
+SKIN_ONLY = "skin" in argv                      # the hand's skin lit and close (humanlib/handskin.py), no poses
+from humanlib import anim, arm, body, build, handskin, sdf, view  # noqa: E402
 from humanlib.body import HAND_D, HAND_N, HAND_T, J  # noqa: E402
 from humanlib.build import Piece  # noqa: E402
 
@@ -42,6 +43,32 @@ else:
 sdf.keep_biggest(hi)
 print(f"ARM sculpt: {len(hi.data.vertices)} verts, {time.time() - t0:.0f} s")
 hi.color = SKIN
+if SKIN_ONLY:
+    # the skin: the relief finer than the sculpt and the paint (humanlib/handskin.py), lit, close — and nothing else
+    parts = handskin.detail(hi, arm.arm, 0.0013)
+    rgb, gloss = handskin.paint(sdf.points_of(hi), build.normals_of(hi), parts)
+    build.paint(hi, rgb, gloss)
+    handskin.preview(hi, SKIN[:3])
+    print(f"ARM skin: {len(hi.data.vertices)} verts, {time.time() - t0:.0f} s")
+    s = bpy.context.scene
+    s.world = bpy.data.worlds.new("w")
+    s.world.color = (0.30, 0.31, 0.33)
+    for name, way, power in (("key", (-0.5, -1.0, 0.8), 3.0), ("fill", (0.8, 0.3, 0.2), 1.0), ("under", tuple(HAND_N), 1.4)):
+        sun = bpy.data.objects.new(name, bpy.data.lights.new(name, "SUN"))
+        sun.data.energy = power
+        sun.rotation_euler = (-Vector(way)).normalized().to_track_quat("-Z", "Y").to_euler()     # (shining along -way: lit from way)
+        s.collection.objects.link(sun)
+    c = arm.to_world(np.array((0.070, 0.004, 0.0)))
+    tip = arm.to_world(arm.hand_chains_local()["middle"][3] + np.array((-0.012, 0.0, 0.0)))
+    palm = arm.to_world(np.array((0.060, 0.000, 0.012)))
+    shots = [("back", tuple(-HAND_N + 0.3 * HAND_D), tuple(c), 0.17), ("back 3/4", tuple(-HAND_N + 0.8 * HAND_T + 0.3 * HAND_D), tuple(c), 0.17),
+             ("palm", tuple(HAND_N + 0.2 * HAND_D), tuple(c), 0.17), ("thumb edge", tuple(HAND_T - 0.4 * HAND_N), tuple(c), 0.17)]
+    close = [("nails", tuple(-HAND_N + 0.9 * HAND_D), tuple(tip), 0.06), ("knuckles", tuple(-HAND_N + 0.2 * HAND_D), tuple(arm.to_world(np.array((0.105, 0.0, -0.01)))), 0.07),
+             ("palm close", tuple(HAND_N), tuple(palm), 0.08), ("thumb nail", tuple(HAND_T - 0.6 * HAND_N + 0.3 * HAND_D), tuple(arm.to_world(arm.hand_chains_local()["thumb"][3])), 0.06)]
+    view.sheet(os.path.join(OUT, "skin_1.png"), [hi], shots=shots, width=520, height=560, engine="BLENDER_EEVEE")
+    view.sheet(os.path.join(OUT, "skin_2.png"), [hi], shots=close, width=520, height=520, engine="BLENDER_EEVEE")
+    print(f"ARM DONE in {time.time() - t0:.0f} s, 0 errors")
+    sys.exit(0)
 
 
 def keep(pts):
