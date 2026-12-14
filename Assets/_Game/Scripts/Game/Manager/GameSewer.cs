@@ -154,7 +154,8 @@ namespace Stealth.Game
         /// <summary>Whether a thing dropped here burns into fuel: only at the car (its hopper, in the sewer or the basement) — not at a hatch, not at the storage robot.</summary>
         public bool CanBurnAt(Vector3 position)
         {
-            bool atCar = TheCar != null && (TheCar.transform.position - position).magnitude <= InventoryCarBed.CarReach;
+            bool atCar = TheCar != null && (TheCar.transform.position - position).magnitude <= InventoryCarBed.CarReach
+                         && TheCar.DoorOpen(Vehicles.CarDoors.Bonnet); // (the van's shredder takes things with its bonnet open)
             return atCar && m_Game.Phase is RunPhase.Sewer or RunPhase.Playing;
         }
 
@@ -236,7 +237,13 @@ namespace Stealth.Game
                     if (car != null && m_Game.DriveUntil <= 0) car.SitServer(player, index);
                     break;
                 case UseKind.CarDoor:
-                    if (car != null && m_Game.DriveUntil <= 0) car.ToggleDoorServer(index);
+                    if (car != null && m_Game.DriveUntil <= 0)
+                    {
+                        bool bonnet = car.DoorOpen(Vehicles.CarDoors.Bonnet);
+                        car.ToggleDoorServer(index);
+                        // the bonnet shut over the shredder: it finishes what it holds at once (the fuel comes on the next tick)
+                        if (bonnet && !car.DoorOpen(Vehicles.CarDoors.Bonnet)) m_Game.Shredder.FinishNow(Session.ServerTime);
+                    }
                     break;
                 case UseKind.CarPanic:
                     m_Game.CarExtras.TeleportServer(player);
@@ -258,6 +265,7 @@ namespace Stealth.Game
         void FeedServer(PlayerController player)
         {
             // the backpack's loot (or with an empty backpack the bed's) into the shredder: a pile it chews into fuel
+            if (TheCar != null && !TheCar.DoorOpen(Vehicles.CarDoors.Bonnet)) return; // (the van's: under its shut bonnet)
             var inventory = player.GetComponent<PlayerInventory>();
             m_Chewed.Clear();
             if (inventory != null) inventory.TakeLootServer(m_Chewed);

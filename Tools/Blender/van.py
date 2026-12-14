@@ -1,30 +1,40 @@
-"""The team's minibus (an experiment beside the pickup, CarSettings.Van): a plain GAZelle-like van, muted green — the base
-form only, in its real size and proportions, no shredder, no workbench, no upgrades yet.
+"""The team's minibus (CarSettings.Van, beside the pickup): a plain GAZelle-like van, muted green, in its real size and
+proportions — the shredder under its bonnet, a workbench and a shelf inside, no upgrades yet.
 
 What a GAZelle minibus is: a short sloping bonnet ahead of a tall box body on a 2.9 m wheelbase; a steep windscreen,
 two hinged cab doors with the front wheel arch cut into their bottom corner, a sliding door on the kerb side behind the
-passenger's door, a row of saloon windows, two hinged rear doors. Inside, as a GAZ-322132 route taxi (13 passengers and the driver): the driver's seat, the engine
-cover, a double passenger seat in the cab; in the saloon forward-facing rows — doubles along the driver's side, singles
-on the door side behind the sliding door, a bench of three across the back by the rear doors.
+passenger's door, a row of saloon windows, two hinged rear doors, a bonnet hinged at the windscreen's foot. Under the bonnet the shredder (a hopper box with the
+pickup's toothed drum) where the engine would be. Inside: the driver's seat, the engine cover, a double passenger seat
+in the cab; a shelf across behind the cab; in the saloon two forward-facing rows (doubles along the driver's side, a
+single on the door side past the sliding door); behind them a raised cargo deck over the rear wheel arches — the
+workbench along the door side's wall, Linus's cushion in the driver's side's back corner, the rest free floor (the bed).
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/van.py -- Assets/_Game/Art/Models
       (writes <root>/Car/van.fbx)
+
+Built left-hand drive (unlike the pickup: Car.LeftHandModel): the script lays it out with the driver at -x (as car.py
+does) and mirrors the whole van across x at the end (to_left_hand), so the driver ends at Blender +x = Unity -x. The
+coordinates below are the script's own, before that mirror: Unity x = this x, Unity z = -y.
 
 Contract (metres, Blender: front -Y = Unity +Z, z up, origin on the ground in the middle of the wheelbase), as the
 pickup's (car.py) so the same game code drives it:
   length 5.5 (y -2.75 .. +2.75), width 2.06, roof z 2.2, floor top z 0.65 (the GAZ-322132: 5500 x 2075 x 2200, base 2900)
   wheels r 0.36, width 0.22, centres x = +-0.84, y = -1.65 (front) / +1.25 (rear), z 0.36
-  built right-hand drive like the pickup (the game mirrors it for a left-hand car, CarLook.Mirror): the driver at
-  x -0.45, the sliding door on the passenger's side (+x)
+  the driver at x -0.45, the sliding door on the passenger's side (+x); a right-hand car is this mirrored back
+  (CarLook.Mirror)
   seats (SEATS, the game's order): the driver, the cab's window seat, its middle seat, then the saloon row by row from
   the front, each row from the driver's side; cushion tops z 1.05
   steering wheel hub (-0.45, -1.45, 1.42) facing the driver: the pickup's place from the seat (0.5 ahead, 0.37 up),
   the same rim and column tilt (CarLook.RimRadius, SteeringAxis)
-  the floor at the rear doors (0, 2.70, 0.65): the car's Bed (its grid runs under the back rows)
+  the cargo deck: top z 0.85, y 1.00..2.705, wall to wall (over the rear wheel housings): the bed's grid lies on it
+  along the driver's wall (VanBuilder), the workbench (car_bench.fbx turned along the wall) against the door side
+  the shelf: board top z 1.25, y -0.53..-0.25, wall to wall; Linus's cushion centre (-0.58, 2.30), top z 0.93
+  the bonnet (DoorBonnet) hinged at (0, -1.965, 1.128) about x; the shredder's mouth (0, -2.40, 0.93), the drum
+  AccentHopperGrinder at (0, -2.40, 0.775) spinning about x
 Parts: Body (the paint), Accent, Dark, Glass, Seat, EyeHead, EyeTail, EyeDome, DarkDome, CabDash, CabFloor,
 CabLiner, the pivots AccentWheelFL/FR/RL/RR and AccentSteering, and the doors (SewerBuilder.BuildVan, CarOpening):
-DoorFront0 (the driver's, -x) and DoorFront1 hinged at their front edge, DoorSlide, DoorRearL (-x) / DoorRearR hinged
-at the body's rear corners; each door's origin on its hinge, what rides on it (its glass, its handle) a part of its own
+DoorFront0 (the driver's) and DoorFront1 hinged at their front edge, DoorSlide, DoorRearL / DoorRearR hinged
+at the body's rear corners, DoorBonnet hinged at its back edge; each door's origin on its hinge, what rides on it (its glass, its handle) a part of its own
 named <Role><Door> (GlassDoorSlide, AccentDoorFront0) that the builder hangs under the door.
 """
 import math
@@ -33,7 +43,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import car  # noqa: E402  (its helpers: prism, arc, orient, set_pivot, the wheels, the steering wheel)
@@ -62,15 +72,20 @@ DRIVER_X = -0.45
 CUSHION_Z = 1.05
 # (x, y, width): the driver, the cab's double seat (window, middle), the saloon's rows (doubles on the driver's side,
 # a single on the door side once past the sliding door's opening), the back bench of three
-ROWS_Y = (0.02, 0.76, 1.50)
-BENCH_Y = 2.22
+ROWS_Y = (0.02, 0.76)
 SEATS = ([(DRIVER_X, CAB_Y, 0.48), (0.78, CAB_Y, 0.39), (0.39, CAB_Y, 0.39)]
          + [(-0.74, ROWS_Y[0], 0.42), (-0.31, ROWS_Y[0], 0.42)]
-         + [seat for y in ROWS_Y[1:] for seat in ((-0.74, y, 0.42), (-0.31, y, 0.42), (0.74, y, 0.42))]
-         + [(x, BENCH_Y, 0.58) for x in (-0.62, 0.0, 0.62)])
+         + [(-0.74, ROWS_Y[1], 0.42), (-0.31, ROWS_Y[1], 0.42), (0.74, ROWS_Y[1], 0.42)])
+DECK_Y, DECK_Z = 1.00, 0.85          # the cargo deck over the rear wheel housings
+SHELF_Y, SHELF_Z = (-0.53, -0.25), 1.25
+CUSHION = Vector((-0.58, 2.30, DECK_Z))
+LID_FRONT = (-2.755, 0.95)           # the bonnet's underside runs from here to the hinge
+BONNET_HINGE = (-1.965, 1.128)
+MOUTH = Vector((0, -2.40, 0.93))
+BAY = ((-2.69, -2.10), 0.56)         # the engine bay under the bonnet: along y, its floor
 STEER_HUB = Vector((DRIVER_X, CAB_Y - 0.50, CUSHION_Z + 0.37))
-DOORS = ("DoorFront0", "DoorFront1", "DoorSlide", "DoorRearL", "DoorRearR")
-PIVOTS = ("AccentWheel", "AccentSteering")
+DOORS = ("DoorFront0", "DoorFront1", "DoorSlide", "DoorRearL", "DoorRearR", "DoorBonnet")
+PIVOTS = ("AccentWheel", "AccentSteering", "AccentHopperGrinder")
 
 
 def screen_y(z):
@@ -105,14 +120,58 @@ def post(sign, y0, y1, z0, z1, r=0.006, proud=0.003):
 
 # --------------------------------------------------------------------------- the body
 
-def nose():
+def nose_wedge():
     """The bonnet and the front wings in one: a wedge from the bumper up to the windscreen's foot, the front wheel's
-    arch cut out of its sides; dark below it between the wheels."""
+    arch cut out of its sides."""
     t0 = arch_angle(FRONT_Y, SCREEN_BASE[0], 0.36 + math.sqrt(ARCH_R ** 2 - (SCREEN_BASE[0] - FRONT_Y) ** 2))
     t1 = arch_angle(FRONT_Y, FRONT_Y - math.sqrt(ARCH_R ** 2 - 0.04 ** 2), SILL_Z)
     profile = [(NOSE_Y, SILL_Z), (NOSE_Y, 0.98), (-2.58, 1.07), (SCREEN_BASE[0], SCREEN_BASE[1])]
     profile += arch(FRONT_Y, t0, t1)
-    return [car.prism(profile, "X", -HALF_W, HALF_W, r=0.035, seg=2)]
+    return car.prism(profile, "X", -HALF_W, HALF_W, r=0.035, seg=2)
+
+
+def lid_slab():
+    """Everything over the bonnet's underside: the plane from LID_FRONT to just under the windscreen's foot."""
+    (y0, z0), (y1, z1) = LID_FRONT, (SCREEN_BASE[0], SCREEN_BASE[1] - 0.03)
+    th = math.atan2(z1 - z0, y1 - y0)
+    n = Vector((0, -math.sin(th), math.cos(th)))
+    centre = Vector((0, (y0 + y1) / 2, (z0 + z1) / 2)) + n * 0.3
+    return s.rbox((2 * HALF_W + 0.3, 1.6, 0.6), tuple(centre), r=0.0, seg=1, rot=(th, 0, 0))
+
+
+def nose():
+    """The front wings and the grille's panel with the engine bay open under the bonnet (the bonnet is a door of its
+    own: bonnet())."""
+    shell = s.boolean(nose_wedge(), lid_slab())
+    (y0, y1), floor = BAY
+    bay = s.rbox((2 * HALF_W - 0.09, y1 - y0, 0.9), (0, (y0 + y1) / 2, floor + 0.45), r=0.0, seg=1)
+    return [s.boolean(shell, bay)]
+
+
+def bonnet():
+    """The bonnet: the wedge's top over its underside (the front's lip folded down with it), hinged at its back edge
+    by the windscreen's foot; it lifts its front up."""
+    lid = s.boolean(nose_wedge(), lid_slab(), op="INTERSECT")
+    bmesh.ops.translate(lid, vec=Vector((0, 0, 0.002)), verts=lid.verts)  # (a hairline over the wings)
+    door = s.part("DoorBonnet", [lid])
+    car.set_pivot(door, (0, *BONNET_HINGE))
+    return [door]
+
+
+def shredder():
+    """Under the bonnet where the engine would be: a steel hopper box with the pickup's toothed drum across its throat
+    (the drum its own part, AccentHopperGrinder); the bay's dark floor and a battery beside it."""
+    (y0, y1), floor = BAY
+    box = s.rbox((0.70, 0.48, MOUTH.z - 0.60), (0, MOUTH.y, (MOUTH.z + 0.60) / 2), r=0.012, seg=2)
+    box = s.boolean(box, s.rbox((0.64, 0.42, 0.6), (0, MOUTH.y, 0.64 + 0.3), r=0.0, seg=1))
+    flange = s.boolean(s.rbox((0.80, 0.58, 0.025), (0, MOUTH.y, MOUTH.z - 0.0125), r=0.01, seg=1),
+                       s.rbox((0.64, 0.42, 0.1), (0, MOUTH.y, MOUTH.z), r=0.0, seg=1))   # (the rim the things drop over)
+    hopper = s.part("AccentHopper", [box, flange])
+    car.GRINDER = Vector((0, MOUTH.y, 0.775))
+    bay = [s.rbox((2 * HALF_W - 0.1, y1 - y0 - 0.01, 0.04), (0, (y0 + y1) / 2, floor + 0.02), r=0.005, seg=1),
+           s.rbox((0.22, 0.17, 0.18), (0.66, MOUTH.y + 0.05, floor + 0.13), r=0.015, seg=2),
+           s.rcyl(0.11, 0.30, (-0.62, MOUTH.y, floor + 0.15), axis="Y", seg=16, r=0.01)]
+    return [hopper, car.grinder()], bay
 
 
 def sides():
@@ -226,7 +285,7 @@ def rear_door(sign):
 
 def accent():
     """Dark grey plastic: the bumpers, the mirrors on their arms, the step under the sliding door."""
-    parts = [s.rbox((2.02, 0.18, 0.24), (0, NOSE_Y - 0.06, 0.52), r=0.05, seg=2),
+    parts = [s.rbox((2.02, 0.18, 0.24), (0, NOSE_Y - 0.06, 0.52), r=0.05, seg=2)] + shelf() + [
              s.rbox((2.0, 0.16, 0.20), (0, TAIL_Y + 0.05, 0.30), r=0.05, seg=2),
              s.rbox((0.9, 0.34, 0.05), (HALF_W - 0.12, sum(SLIDE) / 2, SILL_Z - 0.02), r=0.015, seg=1)]
     for sign in (-1, 1):
@@ -238,7 +297,6 @@ def accent():
 def dark():
     """Black: the grille, the underbody between the wheels, the wiper arms, the mirror glass backs."""
     parts = [s.rbox((1.0, 0.03, 0.24), (0, NOSE_Y - 0.005, 0.80), r=0.01, seg=1),
-             s.rbox((1.70, 0.62, 0.50), (0, -2.40, 0.65), r=0.03, seg=1),           # under the bonnet: the engine's dark
              s.rbox((1.40, TAIL_Y - SCREEN_BASE[0] - 0.1, 0.24), (0, (TAIL_Y + SCREEN_BASE[0]) / 2, SILL_Z + 0.105),
                     r=0.02, seg=1)]
     for x in (-0.35, 0.35):
@@ -328,6 +386,32 @@ def seat_frames():
     return parts
 
 
+def shelf():
+    """The shelf across behind the cab (CarShelf: the things lie on its board): a board wall to wall with a lip on the
+    saloon's edge, on two posts from the floor by the walls."""
+    (y0, y1), z = SHELF_Y, SHELF_Z
+    w = 2 * HALF_W - 2 * SKIN - 0.01
+    parts = [s.rbox((w, y1 - y0, 0.025), (0, (y0 + y1) / 2, z - 0.0125), r=0.004, seg=1),
+             s.rbox((w, 0.018, 0.045), (0, y1 - 0.009, z + 0.01), r=0.004, seg=1)]
+    for sign in (-1, 1):
+        parts.append(s.rbox((0.035, 0.035, z - 0.025 - FLOOR_Z + 0.005), (sign * (w / 2 - 0.03), (y0 + y1) / 2, (FLOOR_Z + z - 0.025) / 2),
+                            r=0.004, seg=1))
+    return parts
+
+
+def deck():
+    """The cargo deck: a raised floor from behind the second row to the rear doors, over the rear wheel housings."""
+    w = 2 * HALF_W - 2 * SKIN - 0.006
+    y1 = TAIL_Y - SKIN - 0.004
+    return [s.rbox((w, y1 - DECK_Y, DECK_Z - FLOOR_Z + 0.004), (0, (DECK_Y + y1) / 2, (FLOOR_Z + DECK_Z) / 2 - 0.002), r=0.008, seg=1)]
+
+
+def cushion():
+    """Linus's cushion in the deck's back corner on the driver's side: a soft, plump pad."""
+    return [s.rbox((0.62, 0.64, 0.08), (CUSHION.x, CUSHION.y, CUSHION.z + 0.04), r=0.035, seg=3),
+            s.rbox((0.56, 0.58, 0.012), (CUSHION.x, CUSHION.y, CUSHION.z + 0.081), r=0.006, seg=1)]
+
+
 def dash():
     """The dashboard across the cab under the windscreen, the instrument hood over the column, the engine cover
     between the front seats (a GAZelle's engine sits half in the cab)."""
@@ -358,7 +442,7 @@ def cab_floor():
     for sign in (-1, 1):
         for y in (FRONT_Y, REAR_Y):
             floor = s.boolean(floor, s.rbox((0.32, 0.94, 0.2), (sign * 0.84, y, FLOOR_Z), r=0.0, seg=1))
-    return [floor]
+    return [floor] + deck()
 
 
 def cab_liner():
@@ -379,21 +463,43 @@ def dome_bezel():
 
 def build():
     s.clear_scene()
+    shred, bay = shredder()
     objs = [s.part("Body", nose() + sides() + pillars() + roof()), s.part("Accent", accent()),
-            s.part("Dark", dark() + seat_frames() + cab_dark()), s.part("Glass", glass()), s.part("Seat", seats()),
+            s.part("Dark", dark() + seat_frames() + cab_dark() + bay), s.part("Glass", glass()), s.part("Seat", seats() + cushion()),
             s.part("EyeHead", head_lights()), s.part("EyeTail", tail_lights()), s.part("EyeDome", dome_light()),
             s.part("DarkDome", dome_bezel()), s.part("CabDash", dash()), s.part("CabFloor", cab_floor()),
             s.part("CabLiner", cab_liner())]
     objs += [wheel("AccentWheelFL", -1, FRONT_Y), wheel("AccentWheelFR", 1, FRONT_Y),
              wheel("AccentWheelRL", -1, REAR_Y), wheel("AccentWheelRR", 1, REAR_Y), steering()]
-    objs += front_door(-1) + front_door(1) + slide_door() + rear_door(-1) + rear_door(1)
+    objs += front_door(-1) + front_door(1) + slide_door() + rear_door(-1) + rear_door(1) + bonnet() + shred
     return objs
+
+
+def to_left_hand(objs):
+    """The whole van mirrored across x (the driver to +x, Unity's left): each object's place and mesh reflected, the
+    faces turned back outwards; the pivots stay on their axes."""
+    bpy.context.view_layer.update()  # (the pivots just set: matrix_world follows location only after an update)
+    flip = Matrix.Scale(-1, 4, (1, 0, 0))
+    done = set()
+    for obj in objs:
+        obj.matrix_world = flip @ obj.matrix_world @ flip
+        if obj.data in done:
+            continue
+        done.add(obj.data)
+        obj.data.transform(flip)
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
 
 
 if __name__ == "__main__":
     root = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.path.join(os.getcwd(), "Assets", "_Game",
                                                                                    "Art", "Models")
     objs = build()
+    to_left_hand(objs)
     bpy.context.view_layer.update()  # pivots moved: meshfix reads matrix_world
     meshfix.fix_objects(objs, floor=False, name="van",
                         pinned=lambda n: n.startswith(PIVOTS) or any(n.endswith(d) for d in DOORS))

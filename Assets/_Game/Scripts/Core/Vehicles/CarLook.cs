@@ -26,7 +26,10 @@ namespace Stealth.Vehicles
         }
 
         /// <summary>Whether a model built as <see cref="ModelIsLeftHand"/> must be mirrored for these settings.</summary>
-        public static bool NeedsMirror(CarSettings s) => (s ?? new CarSettings()).LeftHandDrive != ModelIsLeftHand;
+        public static bool NeedsMirror(CarSettings s) => NeedsMirror(s, ModelIsLeftHand);
+
+        /// <summary>Whether a model built with its wheel on the left (<paramref name="modelLeftHand"/>: the van) or on the right must be mirrored.</summary>
+        public static bool NeedsMirror(CarSettings s, bool modelLeftHand) => (s ?? new CarSettings()).LeftHandDrive != modelLeftHand;
 
         /// <summary>
         /// The name ending of a model part laid out for the driver's own hands and feet (car.py interior(): the printed dials,

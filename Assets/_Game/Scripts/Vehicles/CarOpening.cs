@@ -14,13 +14,14 @@ namespace Stealth.Vehicles
     /// </summary>
     public class CarOpening : Interactable
     {
-        public enum Motion : byte { Hinge, Slide }
+        /// <summary>How it opens: turning on an upright hinge, sliding back along the body, lifting on a hinge across the car (the bonnet).</summary>
+        public enum Motion : byte { Hinge, Slide, Lift }
 
         [SerializeField] internal Car Car;
-        [Tooltip("Which door (CarDoors): 0 the driver's, 1 the passenger's, 2 the sliding door, 3 the rear doors (both leaves). Its use index is its place in Car.Doors.")]
+        [Tooltip("Which door (CarDoors): 0 the driver's, 1 the passenger's, 2 the sliding door, 3 the rear doors (both leaves), 4 the bonnet. Its use index is its place in Car.Doors.")]
         [SerializeField] internal int Door;
         [SerializeField] internal Motion Moves;
-        [Tooltip("A hinged door opens this far, degrees.")]
+        [Tooltip("A hinged door (or the bonnet) opens this far, degrees.")]
         [SerializeField] internal float Angle = 70f;
         [Tooltip("Seconds from shut to open (and back).")]
         [SerializeField] internal float Swing = 0.55f;
@@ -68,10 +69,20 @@ namespace Stealth.Vehicles
             var car = Car.transform;
             var centre = m_Renderer != null ? m_Renderer.bounds.center : transform.position;
             var up = car.up;
-            m_Axis = parent.InverseTransformDirection(up);
-            var outward = Vector3.ProjectOnPlane(centre - car.position, up);
-            var edge = Vector3.ProjectOnPlane(centre - transform.position, up);
-            m_Sign = Vector3.Dot(Vector3.Cross(up, edge), outward) >= 0f ? 1f : -1f;
+            if (Moves == Motion.Lift)
+            {
+                // about the car's across, the free edge going up
+                var across = car.right;
+                m_Axis = parent.InverseTransformDirection(across);
+                m_Sign = Vector3.Dot(Vector3.Cross(across, centre - transform.position), up) >= 0f ? 1f : -1f;
+            }
+            else
+            {
+                m_Axis = parent.InverseTransformDirection(up);
+                var outward = Vector3.ProjectOnPlane(centre - car.position, up);
+                var edge = Vector3.ProjectOnPlane(centre - transform.position, up);
+                m_Sign = Vector3.Dot(Vector3.Cross(up, edge), outward) >= 0f ? 1f : -1f;
+            }
             float side = Mathf.Sign(car.InverseTransformPoint(centre).x);
             float length = TryGetComponent<MeshFilter>(out var mesh) && mesh.sharedMesh != null ? AlongCar(car, transform, mesh.sharedMesh.bounds) : 1f;
             m_Out = parent.InverseTransformVector(car.right * (side * StepOut));
@@ -130,7 +141,7 @@ namespace Stealth.Vehicles
         void Show(float t)
         {
             float k = t * t * (3f - 2f * t);
-            if (Moves == Motion.Hinge)
+            if (Moves != Motion.Slide)
             {
                 transform.localRotation = Quaternion.AngleAxis(m_Sign * Angle * k, m_Axis) * m_RestRotation;
                 return;

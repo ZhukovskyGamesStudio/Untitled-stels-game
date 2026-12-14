@@ -218,7 +218,7 @@ namespace Stealth.UI
         internal static bool AtHopper(PlayerController me, Ray ray)
         {
             var hopper = TheCar != null ? TheCar.Hopper : null;
-            if (hopper == null || (hopper.Point - me.transform.position).magnitude > hopper.Reach + 0.8f) return false;
+            if (hopper == null || !hopper.Usable(me) || (hopper.Point - me.transform.position).magnitude > hopper.Reach + 0.8f) return false;
             var v = hopper.Point - ray.origin;
             float along = Vector3.Dot(v, ray.direction);
             return along > 0f && (v - ray.direction * along).magnitude < hopper.AimRadius + 0.25f;

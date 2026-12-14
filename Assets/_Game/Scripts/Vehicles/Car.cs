@@ -34,6 +34,8 @@ namespace Stealth.Vehicles
         public Transform Body;
         [Tooltip("The painted model under Body (mirrored for a left-hand car, CarLook).")]
         [SerializeField] internal Transform Model;
+        [Tooltip("The model is built with its wheel on the left (the van); off — on the right (the pickup). Mirrored when the settings want the other side.")]
+        [SerializeField] internal bool LeftHandModel;
         [Tooltip("Front left, front right, rear left, rear right (each pivoted at its centre).")]
         [SerializeField] internal Transform[] Wheels = new Transform[4];
         [SerializeField] internal Transform Steering;
@@ -53,8 +55,10 @@ namespace Stealth.Vehicles
         [SerializeField] internal Transform CargoRoot;
         [Tooltip("The bed's grid on its floor, shown while a thing is dragged near the car (BedBoard).")]
         public BedBoard Board;
-        [Tooltip("Where Linus curls up, +Z into the car (he hops out the other way): the van's floor by the sliding door; none — the bed by the tailgate.")]
+        [Tooltip("Where Linus curls up, +Z into the car (he hops out the other way): the van's cushion in the deck's back corner; none — the bed by the tailgate.")]
         [SerializeField] internal Transform Den;
+        [Tooltip("Shelves the car always has, numbered from 0 (the van's behind the cab); the rest come with the trunk upgrade (CarShelves.Fitted).")]
+        [SerializeField] internal int OwnShelves;
         [Tooltip("The doors that open (the van's, CarOpening: both rear leaves are one door); none on the pickup, whose seats are free to take.")]
         [SerializeField] internal CarOpening[] Doors;
         [Tooltip("The solid hull: what stops at walls.")]
@@ -189,10 +193,13 @@ namespace Stealth.Vehicles
         /// <summary>The wheel on the side the settings want (<see cref="CarLook.NeedsMirror"/>): in Awake, or for an editor picture.</summary>
         public void ApplySides(CarSettings settings)
         {
-            if (CarLook.NeedsMirror(settings)) MirrorSides();
+            if (CarLook.NeedsMirror(settings, LeftHandModel)) MirrorSides();
         }
 
-        /// <summary>The steering wheel to the other side: the model mirrored, every seat with it (the driver's and the passenger's swapped).</summary>
+        /// <summary>
+        /// The steering wheel to the other side: the model mirrored, every seat with it (the driver's and the passenger's
+        /// swapped), Linus's den; a bed laid off the middle (the van's, along the driver's wall) is reflected too.
+        /// </summary>
         void MirrorSides()
         {
             CarLook.Mirror(Model);
@@ -208,6 +215,16 @@ namespace Stealth.Vehicles
                 var f = Den.localRotation * Vector3.forward;
                 Den.localPosition = new Vector3(-p.x, p.y, p.z);
                 Den.localRotation = Quaternion.LookRotation(new Vector3(-f.x, f.y, f.z), Vector3.up);
+            }
+            if (Bed != null && Mathf.Abs(Bed.localPosition.x) > 0.01f)
+            {
+                // a reflection is no turn: the bed's frame turned to its mirror image and its across flipped (scale −1)
+                var p = Bed.localPosition;
+                var f = Bed.localRotation * Vector3.forward;
+                Bed.localPosition = new Vector3(-p.x, p.y, p.z);
+                Bed.localRotation = Quaternion.LookRotation(new Vector3(-f.x, f.y, f.z), Vector3.up);
+                var s = Bed.localScale;
+                Bed.localScale = new Vector3(-s.x, s.y, s.z);
             }
         }
 
@@ -351,7 +368,17 @@ namespace Stealth.Vehicles
             if (Bed == null) return false;
             var local = Bed.InverseTransformPoint(world);
             spot = new Vector2(local.x * 100f, local.z * 100f);
-            return Mathf.Abs(local.x) <= 1.2f && local.z >= -0.5f && local.z <= 2.4f && local.y > -0.9f && local.y < 2.2f;
+            return Mathf.Abs(local.x) <= 1.2f && local.z >= -0.5f && local.z <= 2.4f && local.y > -0.9f && local.y < 2.2f
+                   && (!HasDoors || InsideHull(world)); // (the van's bed is inside its walls: not through them from the street)
+        }
+
+        /// <summary>Whether a point is inside the car's body box (<see cref="Hull"/>; no hull — anywhere).</summary>
+        bool InsideHull(Vector3 world)
+        {
+            if (Hull == null) return true;
+            var p = Hull.transform.InverseTransformPoint(world) - Hull.center;
+            var half = Hull.size / 2f;
+            return Mathf.Abs(p.x) <= half.x && Mathf.Abs(p.y) <= half.y && Mathf.Abs(p.z) <= half.z;
         }
 
         void ShowCargo()
@@ -368,6 +395,12 @@ namespace Stealth.Vehicles
                 var e = items[i];
                 var piece = m_Pieces[i];
                 var (position, rotation, scale) = Cargo.Place(e); // (mirrored as on the grid: a thing can be mirrored there)
+                if (Bed.lossyScale.x < 0f)
+                {
+                    // a reflected bed (the van's, mirrored to the other wall): the thing reflected with it
+                    rotation = CarLook.Mirror(rotation);
+                    scale.x = -scale.x;
+                }
                 piece.transform.SetPositionAndRotation(Bed.TransformPoint(position), Bed.rotation * rotation);
                 piece.transform.localScale = scale;
                 piece.Show(i, e, Visuals);

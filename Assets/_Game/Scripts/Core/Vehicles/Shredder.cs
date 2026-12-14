@@ -71,6 +71,19 @@ namespace Stealth.Vehicles
             return n;
         }
 
+        /// <summary>
+        /// Server: everything on the heap torn up by <paramref name="now"/> (the van's bonnet shut over it): the next
+        /// <see cref="Tick"/> hands it all over, the lanes are free.
+        /// </summary>
+        public void FinishNow(double now)
+        {
+            if (m_Pile.Count == 0) return;
+            for (int i = 0; i < m_Pile.Count; i++)
+                if (m_Pile[i].Start > now - ChewTime) m_Pile[i] = new Piece { Shape = m_Pile[i].Shape, Color = m_Pile[i].Color, Start = now - ChewTime };
+            for (int i = 0; i < Lanes; i++) m_LaneFree[i] = System.Math.Min(m_LaneFree[i], now);
+            Version++;
+        }
+
         /// <summary>How far the shafts are through a thing (0..1); below 0 while it waits on the heap.</summary>
         public static float Progress(Piece p, double now) => Mathf.Min(1f, (float)((now - p.Start) / ChewTime));
 

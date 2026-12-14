@@ -3,14 +3,15 @@ namespace Stealth.Vehicles
     /// <summary>
     /// The van's doors (pure, unit tested): which stand open, as the bits of one byte the server keeps and replicates
     /// (<c>Car.DoorsOpen</c>). Each seat is reached through a door of its own (<c>CarSeat.Door</c>: the driver's door,
-    /// the passenger's for the cab's double seat, the sliding door for the saloon); the rear doors lead to no seat. One sits
+    /// the passenger's for the cab's double seat, the sliding door for the saloon); the rear doors and the bonnet (over the
+    /// shredder: it takes things only open, and finishes what it holds the moment it shuts) lead to no seat. One sits
     /// down only through an open door; a cab door shuts behind the one who sat down (the sliding door and the rear doors
     /// stay as they are: E opens, E shuts); getting out opens one's way out. A car with no doors (the pickup) keeps none of this.
     /// </summary>
     public static class CarDoors
     {
-        /// <summary>The doors: the cab's (by their seats), the sliding door, the two rear doors (one door: they open together).</summary>
-        public const int Driver = 0, Passenger = 1, Slide = 2, Rear = 3, Count = 4;
+        /// <summary>The doors: the cab's (by their seats), the sliding door, the two rear doors (one door: they open together), the bonnet.</summary>
+        public const int Driver = 0, Passenger = 1, Slide = 2, Rear = 3, Bonnet = 4, Count = 5;
 
         public static bool IsOpen(byte open, int door) => door >= 0 && door < Count && (open & (1 << door)) != 0;
 

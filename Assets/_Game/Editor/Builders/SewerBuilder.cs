@@ -626,7 +626,7 @@ namespace Stealth.EditorTools
         /// headlights, the engine's loop.
         /// </summary>
         /// <summary>Chips spat up out of the shredder's mouth while it chews (no emission until then: CarShredder turns it on).</summary>
-        static ParticleSystem ShredderChips(Transform mouth)
+        internal static ParticleSystem ShredderChips(Transform mouth)
         {
             var go = Child(mouth, "Chips", Vector3.up * 0.05f);
             go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f); // the cone up out of the mouth
@@ -705,8 +705,18 @@ namespace Stealth.EditorTools
             var turn = Quaternion.LookRotation(across, Vector3.up); // +Z across to the wall, +X along the board
             var grid = Stealth.Vehicles.CarShelves.GridSize;
             var corner0 = top - turn * Vector3.right * (grid.x / 2f) + turn * Vector3.forward * (grid.y / 2f); // rows run −Z from here
+            AddShelf(holder, number, body.TransformPoint(corner0), body.rotation * turn);
+        }
+
+        /// <summary>
+        /// A shelf the team keeps things on (Vehicles.CarShelf) on <paramref name="holder"/>: its grid's corner at
+        /// <paramref name="corner"/> (world) turned <paramref name="turn"/> (+X along the board, rows along −Z, +Y up), the
+        /// pieces that show its things, the grid drawn on it.
+        /// </summary>
+        internal static Stealth.Vehicles.CarShelf AddShelf(GameObject holder, int number, Vector3 corner, Quaternion turn)
+        {
             var bed = Child(holder.transform, "ShelfBoard").transform;
-            bed.SetPositionAndRotation(body.TransformPoint(corner0), body.rotation * turn);
+            bed.SetPositionAndRotation(corner, turn);
             var pieces = new System.Collections.Generic.List<MeshFilter>();
             for (int i = 0; i < Stealth.Vehicles.CarShelves.Columns * Stealth.Vehicles.CarShelves.Rows; i++)
             {
@@ -723,6 +733,7 @@ namespace Stealth.EditorTools
             // its grid on the board's top, 4 mm over it: rows down along −Z, as CarShelves.Place
             shelf.Surface = BuildGridBoard(bed, "ShelfGrid", Stealth.Vehicles.CarShelves.Columns, Stealth.Vehicles.CarShelves.Rows,
                 CartGrid.Cell, new Vector3(0f, 0.004f, 0f), (_, _) => true);
+            return shelf;
         }
 
         /// <summary>
@@ -770,11 +781,18 @@ namespace Stealth.EditorTools
 
         static void BuildCarBench(Transform root, Transform body)
         {
+            if (BenchModel(body) == null) Debug.LogWarning("[Builder] car_workbench.fbx missing: run Tools/Blender/car_bench.py");
+            Child(root, "BenchUse", CarBenchTop).AddComponent<CarWorkbench>();
+        }
+
+        /// <summary>The bed's workbench model (Tools/Blender/car_bench.py) under <paramref name="parent"/>, its parts painted; null if not built.</summary>
+        internal static GameObject BenchModel(Transform parent)
+        {
             if (AssetDatabase.FindAssets("car_workbench t:Model", new[] { ModelsDir }).Length > 0)
             {
                 var model = Model("car_workbench");
                 model.name = "Workbench";
-                model.transform.SetParent(body, false);
+                model.transform.SetParent(parent, false);
                 foreach (var (part, color, smooth, glow) in CarBenchLooks)
                     Mat("Props", $"CarBench_{part}", color, glow ? color * 1.4f : (Color?)null, smoothness: smooth);
                 foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
@@ -784,9 +802,9 @@ namespace Stealth.EditorTools
                     r.sharedMaterial = M($"CarBench_{part}");
                     if (n.StartsWith("Eye")) r.shadowCastingMode = ShadowCastingMode.Off;
                 }
+                return model;
             }
-            else Debug.LogWarning("[Builder] car_workbench.fbx missing: run Tools/Blender/car_bench.py");
-            Child(root, "BenchUse", CarBenchTop).AddComponent<CarWorkbench>();
+            return null;
         }
 
         /// <summary>

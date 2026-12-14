@@ -77,5 +77,21 @@ namespace Stealth.Tests
             Assert.AreNotEqual(Shredder.FeedTurn(shovel, 7), Shredder.FeedTurn(shovel, 8), "each its own way");
             Assert.AreEqual(0.5f, Shredder.HalfHeight(UnityEngine.Quaternion.identity, new UnityEngine.Vector3(3f, 1f, 2f)), 1e-5f);
         }
+        /// <summary>The van's bonnet shut over the heap: everything on it is done by the next tick, the lanes free for new things.</summary>
+        [Test]
+        public void FinishNowHandsOverTheWholeHeapOnTheNextTick()
+        {
+            var s = new Shredder();
+            for (byte i = 0; i < 7; i++) s.Add(i, 0, 10.0);
+            var done = new List<(byte shape, byte color)>();
+            s.Tick(10.1, done);
+            Assert.AreEqual(0, done.Count, "nothing chewed yet");
+            s.FinishNow(10.2);
+            s.Tick(10.2, done);
+            Assert.AreEqual(7, done.Count, "the whole heap at once");
+            Assert.IsFalse(s.Busy);
+            s.Add(9, 0, 10.3);
+            Assert.AreEqual(10.3 + Shredder.FallTime, s.Pile[0].Start, 1e-6, "a new thing falls straight onto a free lane");
+        }
     }
 }
