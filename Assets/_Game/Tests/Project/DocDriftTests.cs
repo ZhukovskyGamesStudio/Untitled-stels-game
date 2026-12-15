@@ -25,13 +25,12 @@ namespace Stealth.Tests
         };
 
         static readonly string[] Plans = { "Docs/Backlog.md", "Docs/LevelRefinementPlan.md" };
-        static readonly string[] SkipDirs = { ".git", "Library", "Logs", "Builds", "Temp", "__pycache__", "UserSettings" };
+        static readonly string[] SkipDirs = { ".git", "Library", "Logs", "Builds", "Temp", "__pycache__", "UserSettings", "worktrees" }; // (.claude/worktrees: other branches' copies)
         static readonly string[] SourceExtensions = { ".cs", ".csv", ".py", ".sh", ".shader", ".hlsl", ".cginc" };
 
         static readonly Regex Tick = new(@"`([^`\n]+)`");
         static readonly Regex FileName = new(@"([\w.*-]+\.(?:cs|py|sh|asset|prefab|md))\b");
         static readonly Regex Camel = new(@"\b([A-Z][a-z]+(?:[A-Z][a-z0-9]*)+)\b");
-        static readonly Regex Word = new(@"\b[A-Z][A-Za-z0-9]*\b");
         static readonly Regex Output = new(@"\b(Logs|Builds)/");
 
         [Test]
@@ -46,7 +45,7 @@ namespace Stealth.Tests
                 files.Add(name);
                 if (rel.StartsWith("Assets/_Game")) files.Add(Path.GetFileNameWithoutExtension(name.Replace(".meta", "")));
                 if ((rel.StartsWith("Assets/_Game") || rel.StartsWith("Tools")) && SourceExtensions.Contains(Path.GetExtension(name)))
-                    foreach (Match m in Word.Matches(File.ReadAllText(path))) names.Add(m.Value);
+                    AddNames(File.ReadAllText(path), names);
             }
 
             var docs = new[] { "CLAUDE.md", "README.md" }
@@ -73,6 +72,24 @@ namespace Stealth.Tests
             }
             Assert.IsEmpty(stale, "names the code no longer has: fix the doc (python Tools/doc_drift.py lists them)");
         }
+
+        /// <summary>
+        /// Every whole word that starts with a capital and is ASCII letters and digits only. By hand, not by Regex: a match
+        /// object per word of the whole code took minutes in the editor.
+        /// </summary>
+        static void AddNames(string text, HashSet<string> names)
+        {
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (!InWord(text[i])) continue;
+                int start = i;
+                bool name = text[i] is >= 'A' and <= 'Z';
+                for (; i < text.Length && InWord(text[i]); i++) name &= text[i] < 128 && text[i] != '_';
+                if (name) names.Add(text.Substring(start, i - start));
+            }
+        }
+
+        static bool InWord(char c) => c == '_' || char.IsLetterOrDigit(c);
 
         static IEnumerable<string> Walk(string dir)
         {
