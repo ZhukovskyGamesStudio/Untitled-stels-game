@@ -13,6 +13,7 @@ Run:  blender.exe -b --factory-startup --python Tools/Blender/car_check.py -- <o
                          (the rest grey), a close-up of every hit cluster
   --ignore A:B,C:D       part-name prefixes whose pairs are meant to overlap (a post set into a sheet); '*' any
   --close x,y,z[,r]      one more close-up aimed at this point (Blender frame), r metres away (default 0.6)
+  --from x,y,z/x,y,z     from which sides --close looks (default 1,-1,0.8/-1,1,0.8)
 Views: front34 rear34 left right front rear top (roof off: the camera under the headliner) plan_low (the floor, from
 1.3 m) section_left section_right (cut along the middle, looking at a side) cab (from the saloon) dash saloon (from the
 rear doors) bonnet bay.
@@ -356,7 +357,9 @@ def shoot_views():
     if close:
         c = [float(t) for t in close.split(",")]
         p, r = Vector(c[:3]), (c[3] if len(c) > 3 else 0.6)
-        for k, d in enumerate((Vector((1, -1, 0.8)), Vector((-1, 1, 0.8)))):
+        eyes = opt("--from")
+        eyes = [Vector([float(t) for t in e.split(",")]) for e in eyes.split("/")] if eyes else (Vector((1, -1, 0.8)), Vector((-1, 1, 0.8)))
+        for k, d in enumerate(eyes):
             shoot(f"close{k}", p + d.normalized() * r, p, 35, False, 0.01)
 
 

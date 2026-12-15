@@ -466,6 +466,7 @@ namespace Stealth.Player
             }
             PlantFeet();
             FitCrouch();
+            DrawKneesIn();
             TurnHead();
             FirstPerson();
             Reach.Body();
@@ -835,6 +836,38 @@ namespace Stealth.Player
             if (!HoldFeet()) return;
             Hips.position -= transform.up * drop;
             PutFeetBack();
+        }
+
+        /// <summary>A passenger in a car's seat (the player's body sets it): his legs drawn in, see <see cref="DrawKneesIn"/>.</summary>
+        [System.NonSerialized] internal bool Passenger;
+
+        /// <summary>
+        /// After the animation, a passenger: his knees and feet drawn in to <see cref="HumanMath.KneesIn"/>, the hands on
+        /// them with them — the Sit take's legs are as wide as a barrel by the fire lets them, in the car they went through
+        /// the neighbour's, the gear console and the wheel's housing.
+        /// </summary>
+        void DrawKneesIn()
+        {
+            if (!Passenger || !m_Seated) return;
+            BindBones();
+            float size = transform.lossyScale.y;
+            void Leg(Transform thigh, Transform shin, Transform foot, Transform upper, Transform fore, Transform hand, bool busy)
+            {
+                if (thigh == null || shin == null || foot == null) return;
+                Vector3 In(Vector3 at)
+                {
+                    float side = Vector3.Dot(at - transform.position, transform.right) / size;
+                    return transform.right * ((HumanMath.DrawnIn(side, HumanMath.KneesIn) - side) * size);
+                }
+                Vector3 knee = shin.position, ankle = foot.position, moved = In(knee);
+                var turn = foot.rotation;
+                LimbIK.Reach(thigh, shin, foot, ankle + In(ankle), knee + moved + (transform.forward + transform.up) * (0.5f * size));
+                foot.rotation = turn;
+                if (!busy && upper != null && fore != null && hand != null)
+                    LimbIK.Reach(upper, fore, hand, hand.position + moved, fore.position - transform.forward * (0.3f * size));
+            }
+            Leg(m_ThighL, m_ShinL, FootL, m_UpperArmL, m_ForearmL, m_HandL, false);
+            Leg(m_ThighR, m_ShinR, FootR, m_UpperArmR, m_ForearmR, HandR, m_Holding);
         }
 
         Vector3 m_FootAtL, m_FootAtR;

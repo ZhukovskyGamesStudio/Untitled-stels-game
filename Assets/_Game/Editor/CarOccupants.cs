@@ -66,6 +66,7 @@ namespace Stealth.EditorTools
                     rig.Controls.HoldWheel(a, b, a, b, hub, column);
                 }
                 rig.Eyes = null;
+                rig.Passenger = seat > 0;
                 rig.Pose(0f, false, false, 0f, true, BodyPose.None, 0f, holding: false);
                 rig.Settle();
                 for (float t = 0f; t < 1.2f; t += 1f / 30f)

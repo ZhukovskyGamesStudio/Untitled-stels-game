@@ -8,7 +8,7 @@ namespace Stealth.Tests
 {
     /// <summary>
     /// The minibus (Vehicles/Van, Tools/Blender/van.py, built left-hand drive): eight seats, doors that open outwards on
-    /// either side of the road, the shredder under the bonnet, the shelf, the workbench and the bed on the floor behind the seats.
+    /// either side of the road, the shredder under the bonnet, the shelf, the workbench and the bed on the floor between the cab and the saloon.
     /// </summary>
     public class VanTests
     {
@@ -49,7 +49,7 @@ namespace Stealth.Tests
             var tops = mesh.sharedMesh.vertices.Select(v => van.transform.InverseTransformPoint(mesh.transform.TransformPoint(v))).ToArray();
             foreach (var p in seats)
                 Assert.IsTrue(tops.Any(v => Mathf.Abs(v.y - p.y) < 0.02f && new Vector2(v.x - p.x, v.z - p.z).magnitude < 0.32f), $"a seat point at {p} on a cushion");
-            Assert.IsNotNull(van.Bed, "the bed behind the seats");
+            Assert.IsNotNull(van.Bed, "the bed");
         }
 
         static Bounds PartBounds(Car van, params string[] names)
@@ -87,8 +87,8 @@ namespace Stealth.Tests
         }
 
         /// <summary>
-        /// The floor behind the seats: the bed's cells on it clear of the wheels' housings and of the workbench along the door
-        /// side's wall, Linus's den on his cushion in the back corner by the driver's wall (the bed's own corner for him), the
+        /// The floor: the bed's cells on it between the cab and the second row, clear of the passengers' feet; the workbench along
+        /// the door side's wall clear of the seats, Linus's den on his cushion in the back corner by the driver's wall, the
         /// shelf behind the cab always there.
         /// </summary>
         [TestCase(true)]
@@ -104,7 +104,7 @@ namespace Stealth.Tests
                 Assert.IsNotNull(van.Bench, "the workbench");
                 var use = t.InverseTransformPoint(van.Bench.transform.position);
                 Assert.AreEqual(-driver, Mathf.Sign(use.x), "the bench along the door side's wall");
-                Assert.IsTrue(use.z < -1.1f && use.z > -2.65f && Mathf.Abs(use.y - 1.2f) < 0.05f, $"used at its worktop behind the seats ({use})");
+                Assert.IsTrue(use.z < -1.2f && use.z > -2.65f && Mathf.Abs(use.y - 1.2f) < 0.05f, $"used at its worktop behind the seats ({use})");
                 var cabinet = van.Model.GetComponentsInChildren<MeshRenderer>().First(r => r.name == "CabPaint").bounds;
                 for (int x = 0; x < Cargo.Columns; x++)
                     for (int y = 0; y < Cargo.Rows; y++)
@@ -114,36 +114,42 @@ namespace Stealth.Tests
                         var local = t.InverseTransformPoint(at);
                         if (!Cargo.Open(x, y))
                         {
-                            Assert.AreEqual(driver, Mathf.Sign(local.x), $"Linus's cell {x},{y} by the driver's wall");
-                            Assert.Less(local.z, -1.9f, $"Linus's cell {x},{y} at the back");
+                            Assert.IsTrue(local.z < -0.1f && local.x * driver > 0.05f, $"not the bed's: cell {x},{y} under the first row's feet ({local})");
                             continue;
                         }
-                        Assert.Less(Mathf.Abs(local.x) + Cargo.Cell / 200f, 0.69f, $"cell {x},{y} clear of the wheels' housings");
-                        Assert.IsTrue(local.z < -1.0f && local.z > -2.7f, $"cell {x},{y} behind the seats, inside the rear doors (z {local.z})");
-                        Assert.IsFalse(cabinet.Contains(new Vector3(at.x, cabinet.center.y, at.z)), $"cell {x},{y} clear of the bench");
+                        Assert.IsTrue(local.x * -driver + Cargo.Cell / 200f < 0.64f && local.x * driver + Cargo.Cell / 200f < 0.95f, $"cell {x},{y} before the door's step, inside the wall ({local})");
+                        Assert.IsTrue(local.z < 0.83f && local.z > -0.75f, $"cell {x},{y} between the cab and the second row (z {local.z})");
+                        foreach (var seat in van.Seats.Skip(1))
+                        {
+                            // a passenger's feet: HumanMath.KneesIn to either side of the seat's middle, half a shoe more, ahead of it
+                            var sits = seat.localPosition;
+                            bool ahead = local.z > sits.z + 0.37f - 0.11f && local.z < sits.z + 0.74f + 0.11f;
+                            if (ahead) Assert.Greater(Mathf.Abs(local.x - sits.x), Cargo.Cell / 200f + Stealth.Player.HumanMath.KneesIn + 0.03f, $"cell {x},{y} clear of the feet of {seat.name}");
+                        }
                         Assert.AreEqual(0.66f, local.y, 0.02f, $"cell {x},{y} on the floor");
                     }
-                Assert.IsTrue(van.Seats.All(s => s.localPosition.z > -1.0f), "no seat over the bed");
-                // a thing dropped over the floor goes into the bed; outside the walls, behind the rear doors, on the ground — not
-                var over = t.TransformPoint(new Vector3(-0.2f * driver, 1.0f, -1.6f));
-                Assert.IsTrue(van.OverBed(over, out _), "dropped over the floor");
-                foreach (var outside in new[] { new Vector3(1.3f, 1.0f, -1.6f), new Vector3(-1.3f, 1.0f, -1.6f), new Vector3(0f, 1.0f, -3.0f), new Vector3(0.3f, 0.05f, -1.6f) })
+                foreach (var seat in van.Seats)
+                    Assert.IsFalse(cabinet.Contains(new Vector3(seat.position.x, cabinet.center.y, seat.position.z)), $"{seat.name} clear of the bench");
+                // a thing dropped anywhere on the floor goes into the bed (the cab's, beside the rows, by the rear doors); outside
+                // the walls, behind the rear doors, on the ground, over the bonnet — not
+                foreach (var inside in new[] { new Vector3(-0.2f * driver, 1.0f, 0.3f), new Vector3(-0.4f * driver, 0.7f, -1.6f), new Vector3(0f, 0.7f, -2.5f), new Vector3(0.2f, 0.7f, 1.5f) })
+                    Assert.IsTrue(van.OverBed(t.TransformPoint(inside), out _), $"dropped over the floor at {inside}");
+                foreach (var outside in new[] { new Vector3(1.3f, 1.0f, 0.3f), new Vector3(-1.3f, 1.0f, 0.3f), new Vector3(0f, 1.0f, -3.0f), new Vector3(0.3f, 0.05f, 0.3f), new Vector3(0f, 1.1f, 2.4f) })
                     Assert.IsFalse(van.OverBed(t.TransformPoint(outside), out _), $"dropped at {outside}: not through the body");
-                // Linus sleeps on his cushion over his corner of the grid, and hops out at the rear doors
+                // Linus sleeps on his cushion in the back corner, right behind the second row, and hops out at the rear doors
                 var den = t.InverseTransformPoint(van.Den.position);
-                var onBed = van.Bed.InverseTransformPoint(van.Den.position) * 100f;
-                int column = Mathf.FloorToInt((onBed.x + Cargo.Columns * Cargo.Cell / 2f) / Cargo.Cell), row = Mathf.FloorToInt((Cargo.TopEdge - onBed.z) / Cargo.Cell);
-                Assert.IsFalse(Cargo.Open(column, row), $"the den over Linus's corner (cell {column},{row})");
+                Assert.Less(den.z, -2.1f, "at the back");
+                Assert.Less(van.Seats.Min(s => s.localPosition.z), -1.4f, "the second row moved back to it");
                 Assert.AreEqual(driver, Mathf.Sign(den.x), "the cushion by the driver's wall");
-                Assert.AreEqual(0.73f, den.y, 0.03f, "on the cushion's pad");
+                Assert.AreEqual(0.69f, den.y, 0.03f, "pressed into the cushion");
                 Assert.Less(t.InverseTransformDirection(-van.Den.forward).z, -0.9f, "he hops out at the rear doors");
-                Assert.IsTrue(van.Seats.All(s => Vector3.Distance(s.position, van.Den.position) > 1f), "no seat over the den");
+                Assert.IsTrue(van.Seats.All(s => Vector3.Distance(s.position, van.Den.position) > 0.75f), "no seat over the den");
                 var shelf = van.Shelf(0);
                 Assert.IsNotNull(shelf, "the shelf behind the cab");
                 Assert.Greater(van.OwnShelves, 0, "…always fitted");
                 var board = t.InverseTransformPoint(shelf.Board.position);
                 Assert.IsTrue(board.z > van.Seats[3].localPosition.z && board.z < van.Seats[0].localPosition.z, "between the cab and the saloon");
-                Assert.AreEqual(1.40f, board.y, 0.02f, "on the board's top");
+                Assert.AreEqual(1.215f, board.y, 0.02f, "on the board's top");
             }
             finally { Object.DestroyImmediate(van.gameObject); }
         }
@@ -187,7 +193,8 @@ namespace Stealth.Tests
                 float driver = Mathf.Sign(van.Seats[0].localPosition.x);
                 Assert.AreEqual(-driver, Mathf.Sign(t.InverseTransformPoint(look.PanicButton.GetComponentInChildren<CarPanicButton>(true).Point).x), "over the glovebox");
                 Assert.IsNotNull(look.KennelMule, "Linus asleep");
-                Assert.Less(Vector3.Distance(look.KennelMule.transform.position, van.Den.position), 0.08f, "on his cushion");
+                var lies = t.InverseTransformPoint(van.Den.position) + new Vector3(Stealth.Game.StorageBot.InDen.x * -driver, Stealth.Game.StorageBot.InDen.y, Stealth.Game.StorageBot.InDen.z);
+                Assert.Less(Vector3.Distance(t.InverseTransformPoint(look.KennelMule.transform.position), lies), 0.02f, "curled on his cushion");
             }
             finally { Object.DestroyImmediate(van.gameObject); }
         }
@@ -226,6 +233,36 @@ namespace Stealth.Tests
                     foreach (var c in hull)
                         Assert.Greater((c.ClosestPoint(capsule) - capsule).magnitude, 0.3f, $"seat {seat} gets out clear of {c.name}");
                 }
+            }
+            finally { Object.DestroyImmediate(van.gameObject); }
+        }
+
+        /// <summary>From the sliding door's opening every saloon seat can be looked at and is the one offered; a taken one gives way to a free one beside it.</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void EverySaloonSeatIsTakenFromTheSlidingDoorsOpening(bool leftHand)
+        {
+            var van = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Car>(VanPath));
+            try
+            {
+                van.ApplySides(new CarSettings { LeftHandDrive = leftHand });
+                var t = van.transform;
+                var opening = t.InverseTransformPoint(van.Doors.First(d => d.Door == CarDoors.Slide).ShutPosition);
+                float side = Mathf.Sign(opening.x);
+                for (int seat = 3; seat < van.SeatCount; seat++)
+                {
+                    var point = van.Seats[seat].GetComponent<CarSeat>().Point;
+                    var offered = new[] { -0.45f, -0.2f, 0f, 0.3f }.Select(dz =>
+                    {
+                        var feet = t.TransformPoint(new Vector3(side * 1.32f, 0f, opening.z + dz));
+                        var eye = feet + Vector3.up * 1.62f;
+                        return van.SeatLookedAt(CarDoors.Slide, feet, new Stealth.Player.Aim(eye, point - eye));
+                    }).ToArray();
+                    CollectionAssert.Contains(offered, seat, $"seat {seat} looked at from the opening");
+                }
+                var behind = t.TransformPoint(new Vector3(-side * 1.32f, 0f, -0.8f));
+                var seen = van.Seats[3].GetComponent<CarSeat>().Point;
+                Assert.AreEqual(-1, van.SeatLookedAt(CarDoors.Slide, behind, new Stealth.Player.Aim(behind + Vector3.up * 1.62f, seen - behind - Vector3.up * 1.62f)), "not through the wall of the other side");
             }
             finally { Object.DestroyImmediate(van.gameObject); }
         }

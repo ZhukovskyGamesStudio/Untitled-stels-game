@@ -248,6 +248,12 @@ namespace Stealth.Player
         /// <summary>The wrist from the rim it holds: along the column towards the driver and out from the hub, metres.</summary>
         public const float WheelWristBack = 0.07f, WheelWristOut = 0.02f;
 
+        /// <summary>How far to its side a passenger's foot (and its knee over it) stands in the car, metres: the Sit take spreads the legs wider than a seat.</summary>
+        public const float KneesIn = 0.09f;
+
+        /// <summary>The sideways place of a leg's joint in the body's frame, brought in to <paramref name="limit"/> at most (never out, never across) (pure).</summary>
+        public static float DrawnIn(float side, float limit) => Mathf.Clamp(side, -limit, limit);
+
         /// <summary>How fast the hands go to the wheel when the driver sits down (and back when getting out), per second.</summary>
         public const float WheelReachRate = 3f;
 

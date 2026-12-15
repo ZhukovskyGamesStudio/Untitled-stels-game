@@ -119,7 +119,7 @@ namespace Stealth.Vehicles
         public IReadOnlyList<ulong> Occupants => Occupied;
         public ulong Driver => OccupantOf(0);
 
-        /// <summary>How many seats it has (the pickup 4, the van 14).</summary>
+        /// <summary>How many seats it has (the pickup 4, the van 8).</summary>
         public int SeatCount => Seats != null ? Seats.Length : 0;
 
         /// <summary>Who sits where, one per seat (sized to the seats the first time it is asked).</summary>
@@ -278,6 +278,31 @@ namespace Stealth.Vehicles
         /// <summary>One can sit down on this seat now: its door is open (a car with no doors: always).</summary>
         public bool CanSit(int seat) => !HasDoors || CarDoors.CanSit(m_DoorsOpen, DoorOf(seat));
 
+        /// <summary>
+        /// Of the seats behind this door the one a player standing at <paramref name="player"/> on the door's side looks at:
+        /// in reach, the free ones before the taken, then the one the view passes nearest to; −1 none.
+        /// </summary>
+        public int SeatLookedAt(int door, Vector3 player, Aim view)
+        {
+            if (PartOf(door) is CarOpening part
+                && transform.InverseTransformPoint(part.ShutPosition).x * transform.InverseTransformPoint(player).x <= 0f) return -1;
+            int best = -1;
+            float bestMiss = float.PositiveInfinity;
+            for (int i = 0; i < SeatCount; i++)
+            {
+                if (DoorOf(i) != door || Seats[i] == null || !Seats[i].TryGetComponent<CarSeat>(out var seat)) continue;
+                var to = seat.Point - player;
+                to.y = 0f;
+                float miss = view.Miss(seat.Point, seat.Point);
+                if (to.magnitude > seat.Reach || miss > seat.AimRadius) continue;
+                if (OccupantOf(i) != Nobody) miss += 10f;
+                if (miss >= bestMiss) continue;
+                best = i;
+                bestMiss = miss;
+            }
+            return best;
+        }
+
         /// <summary>Client: the doors as the server has them.</summary>
         public void ApplyDoors(byte open) => m_DoorsOpen = open;
 
@@ -366,6 +391,9 @@ namespace Stealth.Vehicles
 
         // ------------------------------------------------------------------ the bed
 
+        /// <summary>How far ahead of the driver's seat the cab's floor ends (the toe board under the dash), metres.</summary>
+        const float DashAhead = 0.8f;
+
         /// <summary>Is this point (where a thing was dropped) over the bed? Its spot on the bed in cm if so.</summary>
         public bool OverBed(Vector3 world, out Vector2 spot)
         {
@@ -373,8 +401,10 @@ namespace Stealth.Vehicles
             if (Bed == null) return false;
             var local = Bed.InverseTransformPoint(world);
             spot = new Vector2(local.x * 100f, local.z * 100f);
-            return Mathf.Abs(local.x) <= 1.2f && local.z >= -0.5f && local.z <= 2.4f && local.y > -0.9f && local.y < 2.2f
-                   && (!HasDoors || InsideHull(world)); // (the van's bed is inside its walls: not through them from the street)
+            // the van's floor is all inside its walls (not through them from the street, nor under the floor or the bonnet): a
+            // thing let go anywhere on it goes to the bed's nearest free cells — lying loose it would stay behind as the car drives off
+            if (HasDoors) return InsideHull(world) && local.y > -0.3f && transform.InverseTransformPoint(world).z < Seats[0].localPosition.z + DashAhead;
+            return Mathf.Abs(local.x) <= 1.2f && local.z >= -0.5f && local.z <= 2.4f && local.y > -0.9f && local.y < 2.2f;
         }
 
         /// <summary>Whether a point is inside the car's body box (<see cref="Hull"/>; no hull — anywhere).</summary>

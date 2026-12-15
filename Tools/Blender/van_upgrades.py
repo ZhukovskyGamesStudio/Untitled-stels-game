@@ -5,9 +5,9 @@
                     with corner gussets (Engine1); a second electric motor on a cradle beside the hopper with a belt guard
                     to the drum's shaft (Engine2); black armour plates over the box with yellow-and-black hazard bands, a
                     heavy flywheel on the drum's other end under a guard (Engine3).
-  van_shelves.fbx   the trunk's shelves after the van's own behind the cab (Car.OwnShelves): a second board over it on the
-                    same frame (Shelf2), a low board along the driver's wall over the housing and Linus's cushion, under
-                    the window (Shelf3), and a rack board over the windows above it (Shelf4); each board 25 mm plywood
+  van_shelves.fbx   the trunk's shelves after the van's own behind the cab (Car.OwnShelves): a second board over it
+                    on posts (Shelf2), two over the workbench along the door side's wall on posts from its worktop
+                    (Shelf3, Shelf4 over it); each board 25 mm plywood
                     (<…>Shelf<n>_Board: SewerBuilder.BuildCarShelf reads it) with its lip on the aisle's edge.
   van_radio.fbx     the pickup's radio (car_upgrades.build_radio) in the van's DIN pocket (van.RADIO_SHIFT).
   van_panic.fbx     the pickup's panic button (car_upgrades.build_panic) on the van's dash top over the glovebox
@@ -130,10 +130,10 @@ def engine3():
 # --------------------------------------------------------------------------- the shelves
 
 BOARD_T = 0.025                       # a shelf board's thickness (SewerBuilder.BuildCarShelf takes its top as bottom + 25 mm)
-SHELF2_Z = 1.82                       # the second board over the van's own (van.SHELF_Z 1.40), on the same hangers
-WALL_X = (-0.965, -0.695)             # the driver's wall shelves: from the lining out into the van
-WALL_Y = (1.25, 2.61)                 # along the wall over the housing and the cushion (6 cells of 22 cm and the ends)
-SHELF3_Z, SHELF4_Z = 1.22, 1.955      # the low board under the window's sill (van.BELT_Z), the rack over its top (WIN_TOP)
+SHELF2_Z = 1.66                       # the second board over the van's own (van.SHELF_Z)
+WALL_X = (0.655, 0.920)               # the shelves over the workbench: along the door side's wall (it leans in up there: van.form)
+WALL_Y = (1.275, 2.612)               # along it (6 cells of 22 cm and the ends)
+SHELF3_Z, SHELF4_Z = 1.56, 1.88       # over the worktop (van.BENCH_Z 1.20) and the vice, and over that
 
 
 def board(n, x0, x1, y0, y1, top, lip_edge):
@@ -148,37 +148,33 @@ def board(n, x0, x1, y0, y1, top, lip_edge):
 
 
 def shelf2():
-    """A second board over the van's own on its frame: rails under its edges clamped to the first's hangers from the
-    headliner, its door-side end clamped to the grab pole as the first's."""
+    """A second board over the van's own, the two a rack: posts stood on the first at the driver's end, rails under its
+    edges, its door-side end clamped to the grab pole as the first's."""
     (y0, y1), (x0, x1) = van.SHELF_Y, van.SHELF_X
+    x0 += 0.03                                           # (the wall leans in)
     wood, lip = board(2, x0, x1, y0, y1, SHELF2_Z, ("y", y1 - 0.009))
     z = SHELF2_Z - BOARD_T
     steel = [s.rbox((x1 - x0, 0.025, 0.03), ((x0 + x1) / 2, y, z - 0.015), r=0.004, seg=1) for y in (y0 + 0.0125, y1 - 0.0125)]
-    for y in (y0 + 0.02, y1 - 0.02):                     # clamps round the hangers
-        steel.append(s.rbox((0.05, 0.05, 0.045), (van.HANGER_X, y, z - 0.02), r=0.006, seg=1))
-    steel.append(s.rbox((0.05, y1 - y0, 0.05), (van.POLE.x - 0.025, (y0 + y1) / 2, z - 0.01), r=0.008, seg=1))
+    for y in (y0 + 0.015, y1 - 0.034):                   # posts from the first board (behind its lip) up
+        steel.append(s.rbox((0.025, 0.025, z - van.SHELF_Z + 0.004), (x0 + 0.0125, y, (z + van.SHELF_Z - 0.004) / 2), r=0.004, seg=1))
+        steel.append(s.rbox((0.05, 0.04, 0.006), (x0 + 0.02, y, van.SHELF_Z + 0.002), r=0.002, seg=1))
+    steel.append(s.rbox((0.03, y1 - y0, 0.04), (x1 - 0.012, (y0 + y1) / 2, z - 0.012), r=0.006, seg=1))
     steel.append(s.rcyl(0.026, 0.07, (van.POLE.x, van.POLE.y, z - 0.01), seg=14, r=0.005, bevel_seg=1))
     mat = s.rbox((x1 - x0 - 0.02, y1 - y0 - 0.04, 0.006), ((x0 + x1) / 2, (y0 + y1) / 2 - 0.006, SHELF2_Z - 0.001), r=0.002, seg=1)  # (under the grid: board top + 4 mm)
     return [wood, s.part("CabWoodShelf2_Lip", [lip]), s.part("CabSteelShelf2", steel), s.part("CabFloorShelf2", [mat])]
 
 
-def wall_shelf(n, top):
-    """A board along the driver's wall on three steel brackets, its lip on the aisle's edge: under the window's sill
-    the brackets are screwed to the wall's panel, over the window's top (the wall there is glass) each hangs from the
-    headliner on a rod at its aisle end."""
+def bench_shelf(n, top, below):
+    """A board over the workbench along the door side's wall, its lip on the aisle's edge: on four posts from what is
+    under it (the worktop, the shelf below), rails under its edges."""
     (x0, x1), (y0, y1) = WALL_X, WALL_Y
-    wood, lip = board(n, x0, x1, y0, y1, top, ("x", x1 - 0.009))
-    steel = []
+    wood, lip = board(n, x0, x1, y0, y1, top, ("x", x0 + 0.009))
     z = top - BOARD_T
-    for y in (y0 + 0.10, (y0 + y1) / 2, y1 - 0.10):
-        steel.append(s.rbox((x1 - x0 - 0.03, 0.025, 0.025), ((x0 + x1) / 2 - 0.015, y, z - 0.0125), r=0.003, seg=1))
-        if top < van.BELT_Z:
-            steel.append(s.rbox((0.012, 0.04, 0.14), (x0 + 0.004, y, z - 0.09), r=0.003, seg=1))
-            steel.append(s.tube([Vector((x0 + 0.004, y, z - 0.14)), Vector((x1 - 0.06, y, z - 0.02))], 0.008, res=1, smooth=False))
-        else:
-            steel.append(s.tube([Vector((x1 - 0.05, y, z - 0.02)), Vector((x1 - 0.05, y, van.CEIL_Z + 0.01))], 0.008, res=1, smooth=False))
-            steel.append(s.rbox((0.05, 0.05, 0.008), (x1 - 0.05, y, van.CEIL_Z - 0.002), r=0.002, seg=1))
-    mat = s.rbox((x1 - x0 - 0.04, y1 - y0 - 0.02, 0.006), ((x0 + x1) / 2 - 0.006, (y0 + y1) / 2, top - 0.001), r=0.002, seg=1)
+    steel = [s.rbox((0.025, y1 - y0, 0.025), (x, (y0 + y1) / 2, z - 0.0125), r=0.004, seg=1) for x in (x0 + 0.0125, x1 - 0.0125)]
+    for y in (y0 + 0.0125, y1 - 0.0125):
+        for x in (x0 + 0.032, x1 - 0.0125):
+            steel.append(s.rbox((0.025, 0.025, z - below + 0.004), (x, y, (z + below - 0.004) / 2), r=0.004, seg=1))
+    mat = s.rbox((x1 - x0 - 0.04, y1 - y0 - 0.06, 0.006), ((x0 + x1) / 2 + 0.006, (y0 + y1) / 2, top - 0.001), r=0.002, seg=1)
     return [wood, s.part(f"CabWoodShelf{n}_Lip", [lip]), s.part(f"CabSteelShelf{n}", steel), s.part(f"CabFloorShelf{n}", [mat])]
 
 
@@ -222,7 +218,7 @@ def export(root):
         finish(objs, f"van_shredder level {k}")
     s.export_fbx(os.path.join(out, "van_shredder.fbx"), [o for lv in levels for o in lv])
     s.clear_scene()
-    levels = [shelf2(), wall_shelf(3, SHELF3_Z), wall_shelf(4, SHELF4_Z)]
+    levels = [shelf2(), bench_shelf(3, SHELF3_Z, van.BENCH_Z), bench_shelf(4, SHELF4_Z, SHELF3_Z)]
     for k, objs in enumerate(levels, 2):
         finish(objs, f"van_shelves shelf {k}")
     s.export_fbx(os.path.join(out, "van_shelves.fbx"), [o for lv in levels for o in lv])

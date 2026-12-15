@@ -268,8 +268,9 @@ namespace Stealth.UI
                 CancelDrag();
                 var look = new Ray(me.Camera.transform.position, me.Camera.transform.forward);
                 m_Hover = RaycastWorldItem(me, look);
-                m_HoverCargo = m_Hover == null ? RaycastCargo(me, look) : null;
-                m_HoverShelf = m_Hover == null && m_HoverCargo == null ? InventoryShelfView.ShelvedUnder(me, look, out m_HoverShelved, out m_HoverShelfCell) : -1;
+                // (the shelf first: its thing is looked at exactly, the bed's under it only passed near)
+                m_HoverShelf = m_Hover == null ? InventoryShelfView.ShelvedUnder(me, look, out m_HoverShelved, out m_HoverShelfCell) : -1;
+                m_HoverCargo = m_Hover == null && m_HoverShelf < 0 ? RaycastCargo(me, look) : null;
                 m_HoverRobot = m_Hover == null && m_HoverCargo == null && m_HoverShelf < 0 ? RaycastRobotCargo(me, look) : null;
                 // "backpack full" is about the thing one tried to take: looking away from anything to take, it goes
                 // (it stayed its 1.5 s, and clicking again kept it up — play of P46, 2026-12-05)

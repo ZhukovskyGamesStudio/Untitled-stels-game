@@ -6,7 +6,7 @@ namespace Stealth.Vehicles
     /// <summary>
     /// A grid drawn on a surface of the car (a world-space canvas: the bed's floor on <see cref="Car.Bed"/>, a shelf's board —
     /// <see cref="CarShelf.Surface"/>): hidden until a player at the car opens the inventory or drags a thing, then its cells
-    /// (the bed's without Linus's place, <see cref="Cargo.Open"/>) show where things go, and the cells under a dragged thing
+    /// (the bed's without its closed corner, <see cref="Cargo.Open"/>) show where things go, and the cells under a dragged thing
     /// light up green or red (UI.InventoryUI; play of P48b–P48c, 2026-12-06). Cells are <see cref="UI.InventoryUI.Cell"/> units, as every grid.
     /// </summary>
     public class BedBoard : MonoBehaviour

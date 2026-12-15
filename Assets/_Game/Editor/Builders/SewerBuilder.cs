@@ -751,7 +751,7 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// The bed's grid on its floor (Vehicles.BedBoard): 12 mm over the floor, its corner at the grid's row 0 by the
-        /// workbench (<see cref="Cargo.TopEdge"/>), cells as big as the bed's (<see cref="Cargo.Cell"/>), Linus's place without cells.
+        /// workbench (<see cref="Cargo.TopEdge"/>), cells as big as the bed's (<see cref="Cargo.Cell"/>), its closed corner without cells.
         /// </summary>
         internal static BedBoard BuildBedBoard(Transform bed) =>
             BuildGridBoard(bed, "BedBoard", Cargo.Columns, Cargo.Rows, Cargo.Cell / 100f,

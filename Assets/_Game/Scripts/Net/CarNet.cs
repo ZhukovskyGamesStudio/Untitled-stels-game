@@ -12,7 +12,7 @@ namespace Stealth.Net
     /// </summary>
     public class CarNet : NetworkBehaviour, ICarLink, INetSync
     {
-        NetworkList<ulong> m_Seats;   // who sits on each seat (as many as the car has: the pickup 4, the van 14)
+        NetworkList<ulong> m_Seats;   // who sits on each seat (as many as the car has: the pickup 4, the van 8)
         readonly NetworkVariable<byte> m_Doors = new();
         readonly List<ulong> m_Buffer = new();
         Car m_Car;

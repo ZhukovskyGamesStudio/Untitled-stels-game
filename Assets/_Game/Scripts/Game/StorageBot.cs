@@ -101,11 +101,17 @@ namespace Stealth.Game
             m_Called = m_Sitting = false;
         }
 
-        /// <summary>Where it sleeps in the car (its den: the van's floor by the sliding door; else the bed by the tailgate), or null without a car.</summary>
+        /// <summary>
+        /// Where its origin is from its den's middle as it sleeps, the den's frame, metres: curled (the Curl take) its body
+        /// lies beside its origin and its lowest point a little under it.
+        /// </summary>
+        public static readonly Vector3 InDen = new(-0.152f, 0.006f, -0.080f);
+
+        /// <summary>Where it sleeps in the car (its den: the van's cushion in the back corner; else the bed by the tailgate), or null without a car.</summary>
         public static Vector3? TrunkSpot()
         {
             var car = TheCar;
-            if (car != null && car.Den != null) return car.Den.TransformPoint(new Vector3(0f, 0.02f, 0f));
+            if (car != null && car.Den != null) return car.Den.TransformPoint(InDen);
             return car != null && car.Bed != null ? car.Bed.TransformPoint(new Vector3(0.45f, 0.02f, 0.4f)) : null;
         }
 
