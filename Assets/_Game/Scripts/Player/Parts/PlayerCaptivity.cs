@@ -102,6 +102,7 @@ namespace Stealth.Player
             m_Player.Controller.enabled = false; // (no step-up, no pushing out of the robot's capsule)
             m_Player.transform.position = at;
             m_Player.Controller.enabled = true;
+            Level.PassableForPlayers.Refresh(m_Player.Controller); // (let go, they go through a desk's monitor, into the van again)
             return true;
         }
 

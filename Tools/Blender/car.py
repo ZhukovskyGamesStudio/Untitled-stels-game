@@ -370,11 +370,11 @@ def spare(rim_only):
 def steering():
     """The wheel: a rim of an oval section (deeper than wide, as a hand closes round it) whose centre line is CarLook's
     RimRadius, a domed horn pad, three spokes tapering from the pad into the rim."""
-    oval = [(CAB_RIM + 0.019 * math.cos(2 * math.pi * k / 12), 0.025 * math.sin(2 * math.pi * k / 12)) for k in range(12)]
+    oval = [(CAB_RIM + CAB_RIM_HALF[0] * math.cos(2 * math.pi * k / 12), CAB_RIM_HALF[1] * math.sin(2 * math.pi * k / 12)) for k in range(12)]
     ring = revolve(oval, 48)
     hub = s.lathe([(0.0, -0.035), (0.058, -0.035), (0.07, -0.02), (0.07, 0.0), (0.06, 0.018), (0.035, 0.03), (0.0, 0.034)], seg=28)
     spokes = []
-    for t in (math.pi / 2 + math.pi, math.radians(-20), math.radians(200)):
+    for t in (math.pi / 2, math.radians(20), math.radians(160)):      # (+y is down the wheel: nothing over the dials)
         d = Vector((math.cos(t), math.sin(t), 0))
         sp = s.loft([(0.0, 0.03, 0.011, 3), (0.06, 0.021, 0.009, 3), (0.125, 0.017, 0.01, 3)], seg=12)
         spokes.append(orient(sp, d, d * 0.045 + Vector((0, 0, -0.006))))
@@ -414,6 +414,7 @@ def grinder():
 # dials (Tools/Art/generate_car_dials.py), EyeTell the high-beam tell-tale (lit: the beams are always on high).
 
 CAB_RIM = 0.18             # the steering wheel's rim radius (CarLook.RimRadius)
+CAB_RIM_HALF = (0.015, 0.018)   # half its section, across and along the column (CarLook.RimHalf: the fingers close on it)
 SEAT_X = (-0.42, 0.42)     # the driver (-x), the passenger
 DASH_X = 0.868             # the dash runs into the door cards
 # the dash's side profile (y, z) round from the firewall: the top pad falls from the cowl to a soft lip over the face
@@ -650,6 +651,7 @@ def cab_dark():
              s.rbox((0.31, 0.012, 0.105), (0, -0.585, 1.046), r=0.003, seg=1),
              s.rbox((0.392, 0.006, 0.132), (0.47, DASH_FACE_Y + 0.001, 1.005), r=0.004, seg=1)]
     parts += s.mirror_x(s.rbox((0.12, 0.012, 0.045), (0.075, -0.538, 1.135), r=0.003, seg=1))
+    parts += needle_caps()
     for x in (-0.745, 0.745):
         parts.append(s.rcyl(0.036, 0.012, (x, DASH_FACE_Y, 1.02), axis="Y", seg=20, r=0.002, bevel_seg=1))
     for x in (-0.11, -0.07, 0.07, 0.11):
@@ -674,6 +676,34 @@ def gauges():
     return obj
 
 
+def needles():
+    """EyeNeedle<dial>_Driver: the dials' needles, each a part of its own standing straight up its dial, its origin on the
+    dial's hub (CarDash turns it, CarGauges says how far); the small dials' hubs sit low, as the sheet has them
+    (generate_car_dials.py arc_dial)."""
+    out = []
+    for (dx, r), name in zip(DIALS, ("Fuel", "Revs", "Speed", "Heat")):
+        big = name in ("Revs", "Speed")
+        hub, length = pod(dx, 0.0045, 0 if big else -0.25 * r), (0.84 if big else 0.72) * r
+        w = 0.0017
+        blade = [(-w, -0.2 * length), (w, -0.2 * length), (w * 0.9, 0.5 * length), (0.0005, length), (-0.0005, length), (-w * 0.9, 0.5 * length)]
+        bm = bmesh.new()
+        low, top = ([bm.verts.new(hub + Vector((x, 0, 0)) + POD_U * u + POD_N * n) for x, u in blade] for n in (0.0, 0.0012))
+        bm.faces.new(top)
+        bm.faces.new(list(reversed(low)))
+        for k in range(len(blade)):
+            q = (k + 1) % len(blade)
+            bm.faces.new((low[k], low[q], top[q], top[k]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        out.append(set_pivot(s.part("EyeNeedle" + name + DRIVER, [bm]), hub))
+    return out
+
+
+def needle_caps():
+    """The needles' hubs' caps (Dark: the dials lie evenly either side of the pod's middle, so a mirrored car's fit too)."""
+    return [orient(s.rcyl(0.0055 if r > 0.04 else 0.0045, 0.004, (0, 0, 0), seg=14, r=0.0012, bevel_seg=1), POD_N,
+                   pod(dx, 0.0062, 0 if r > 0.04 else -0.25 * r)) for dx, r in DIALS]
+
+
 def tell_tale():
     """EyeTell: the high-beam lens low between the big dials."""
     lens = s.rcyl(0.006, 0.006, (0, 0, 0), seg=12, r=0.002, bevel_seg=1)
@@ -691,7 +721,7 @@ def interior():
         set_pivot(obj, (SEAT_X[0], 0, 0))
     return [s.part("CabDash", cab_dash()), s.part("CabPanel", cab_panel()), s.part("CabCarpet", cab_carpet()),
             s.part("CabFloor", cab_floor()), s.part("CabSteel", cab_steel()), s.part("CabChrome", cab_chrome()),
-            s.part("CabLiner", cab_liner()), s.part("EyeTell", tell_tale())] + driver
+            s.part("CabLiner", cab_liner()), s.part("EyeTell", tell_tale())] + driver + needles()
 
 
 # --------------------------------------------------------------------------- glass, seats, lights

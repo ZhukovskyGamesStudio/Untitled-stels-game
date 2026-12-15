@@ -30,7 +30,7 @@ namespace Stealth.Game
 
         readonly HouseStats m_Stats = new();
 
-        readonly Dictionary<PlayerController, Vector3> m_StatLast = new();
+        readonly Dictionary<PlayerController, (Vector3 at, bool inCar)> m_StatLast = new();
 
         /// <summary>Server: a house begins — nothing counted yet.</summary>
         internal void BeginHouseStatsServer()
@@ -61,16 +61,16 @@ namespace Stealth.Game
             foreach (var p in PlayerController.All)
             {
                 if (!p.IsSpawned) continue;
-                var at = p.transform.position;
-                if (m_StatLast.TryGetValue(p, out var last) && !p.Downed && p.SeatIndex < 0)
+                var at = p.StepsAt; // (walking in the car: his own steps, not its road)
+                if (m_StatLast.TryGetValue(p, out var last) && !p.Downed && p.SeatIndex < 0 && last.inCar == p.InCar)
                 {
-                    var d = at - last;
+                    var d = at - last.at;
                     d.y = 0f;
                     float m = d.magnitude;
                     if (m < 3f) m_Stats.Add(p.ClientId, StatKind.Distance, m); // (a teleport is not a walk)
                     if (p.Crouching) m_Stats.Add(p.ClientId, StatKind.Crouch, dt);
                 }
-                m_StatLast[p] = at;
+                m_StatLast[p] = (at, p.InCar);
             }
         }
 

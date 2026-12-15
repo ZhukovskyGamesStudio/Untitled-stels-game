@@ -248,6 +248,7 @@ namespace Stealth.Player
             else { m_Player.WatchOffset = mate.ViewOffset; m_Player.WatchTurn = mate.ViewTurn; }
             m_Player.Watching = mate;
             // in their body's space: the camera stays in the head of the body as it is shown here
+            mate.CarriedView.HoldInCar(); // (in the car: in their place in it now, whichever of us comes first this frame)
             var body = mate.transform;
             m_Player.Camera.transform.SetPositionAndRotation(body.position + body.rotation * m_Player.WatchOffset, body.rotation * m_Player.WatchTurn);
             m_Player.Camera.fieldOfView = mate.ViewFov; // (the motor sets our own again once we are up)

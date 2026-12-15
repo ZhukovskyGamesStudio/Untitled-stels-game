@@ -207,11 +207,12 @@ namespace Stealth.Player
             Rig.LyingEyes = m_Player.Downed && m_Player.Captive != CaptiveKind.Carried; // (carried off: the view from behind, PlayerCarriedView)
             m_Player.Captivity.DragRig();
             Rig.Passenger = m_Player.SeatIndex > 0;
+            if (Rig.Passenger) Rig.SeatFloor = PlayerUseActions.ModelUnderSeat - TheCar.SeatHeight(m_Player.SeatIndex);
             Rig.Pose(speed, m_Player.Crouching, m_Player.Downed, m_Player.IsOwner ? m_Player.Motor.Pitch : m_Player.LookPitch, m_Player.SeatIndex >= 0 || m_Player.Choosing, m_Player.Pose, m_ClimbSpeed, holding || (inside && torch), m_Player.ShownLookYaw);
         }
 
         /// <summary>
-        /// In the driver's seat: both hands on the steering wheel's rim, at ten to two, turning with the wheel
+        /// In the driver's seat: the feet on the pedals (<see cref="Vehicles.CarDash.Feet"/>), both hands on the steering wheel's rim, at ten to two, turning with the wheel
         /// (<see cref="Vehicles.CarLook.HandTurn"/>); every peer, by the car's own steering (the driver's, or the replicated one).
         /// </summary>
         void HoldTheWheel()
@@ -225,11 +226,11 @@ namespace Stealth.Player
             float turn = Vehicles.CarLook.HandTurn(car.WheelTurn), at = Vehicles.CarLook.HandsAt;
             var a = car.WheelGrip(-at, turn, out var hub, out var column);
             var b = car.WheelGrip(at, turn, out _, out _);
-            var a0 = car.WheelGrip(-at, 0f, out _, out _);
-            var b0 = car.WheelGrip(at, 0f, out _, out _);
             // (which point is the left hand's by where it is: the mirrored car has the wheel's own right on the driver's left)
-            if (Vector3.Dot(a0 - hub, Rig.transform.right) > 0f) { (a, b) = (b, a); (a0, b0) = (b0, a0); }
-            Rig.Controls.HoldWheel(a, b, a0, b0, hub, column);
+            if (car.HandsCrossed(Rig.transform.right)) (a, b) = (b, a);
+            Rig.Controls.HoldWheel(car.transform, a, b, hub, column);
+            var dash = car.Dash;
+            if (dash != null && dash.HasPedals) dash.Feet(Rig.Controls, car.Motor);
         }
 
         /// <summary>
@@ -480,7 +481,9 @@ namespace Stealth.Player
             if (m_Player.HeadPivot != null)
                 m_Player.HeadPivot.localRotation = Quaternion.Slerp(m_Player.HeadPivot.localRotation,
                     Quaternion.Euler(Mathf.Clamp(m_Player.LookPitch, -60, 60), m_Player.ShownYaw, 0), 1f - Mathf.Exp(-12f * Time.deltaTime));
-            var pos = m_Player.transform.position;
+            // (walking in the car: his own steps in it, not the car's road)
+            SmoothCarSpot();
+            var pos = m_Player.StepsAt;
             var delta = pos - m_Player.LastModelPos;
             m_Player.LastModelPos = pos;
             delta.y = 0;
@@ -493,6 +496,17 @@ namespace Stealth.Player
             m_Player.Model.localRotation = Quaternion.Euler(Mathf.Clamp(m_Player.RemoteSpeed * 0.6f, 0f, 4f), 0, Mathf.Sin(m_StridePhase) * 1.5f * walk);
             SwingLegs(m_Player.RemoteSpeed);
             FollowRig();
+        }
+
+        bool m_WasInCar;
+
+        /// <summary>Where another player walking in the car is shown in it: the replicated spot, smoothed (<see cref="PlayerCarriedView.HoldInCar"/> puts him there).</summary>
+        internal Vector3 ShownCarSpot { get; private set; }
+
+        void SmoothCarSpot()
+        {
+            ShownCarSpot = m_WasInCar ? Vector3.Lerp(ShownCarSpot, m_Player.CarSpot, 1f - Mathf.Exp(-14f * Time.deltaTime)) : m_Player.CarSpot;
+            m_WasInCar = m_Player.InCar;
         }
 
         /// <summary>The style's rigged human sinks into the hatch with the model (it is a sibling of the model, not its child).</summary>

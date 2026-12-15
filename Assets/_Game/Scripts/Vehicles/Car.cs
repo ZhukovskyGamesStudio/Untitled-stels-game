@@ -40,6 +40,8 @@ namespace Stealth.Vehicles
         [SerializeField] internal Transform[] Wheels = new Transform[4];
         [SerializeField] internal Transform Steering;
         [SerializeField] internal Transform Grinder;
+        [Tooltip("The shredder's second drum, turning against the first (the van's); none — one drum.")]
+        [SerializeField] internal Transform Grinder2;
         [SerializeField] internal Light[] Headlights;
         [Tooltip("The cab's dome light (a warm point light under the roof), on like the beams.")]
         [SerializeField] internal Light DomeLight;
@@ -65,6 +67,8 @@ namespace Stealth.Vehicles
         [SerializeField] internal BoxCollider Hull;
         [Tooltip("The solid chassis: pushed out of walls it ended up in (Physics.ComputePenetration).")]
         [SerializeField] internal BoxCollider Chassis;
+        [Tooltip("The hollow body one can walk into (the van's); none — the car is boarded by its seats only.")]
+        [SerializeField] internal CarShell Shell;
         [SerializeField] internal AudioSource Engine;
 
         /// <summary>This peer moves the car (the network twin: it owns it). Without a session — always.</summary>
@@ -75,13 +79,17 @@ namespace Stealth.Vehicles
         byte m_DoorsOpen;
         ICarLink m_Link;
         CarPhysics m_Physics;
+        readonly CarEngine m_Motor = new();
         CarInput m_Input;
         Quaternion[] m_WheelRest;
-        Quaternion m_SteeringRest, m_GrinderRest;
+        Quaternion m_SteeringRest, m_GrinderRest, m_GrinderRest2;
         Vector3 m_BodyRest;
         float m_Spin, m_Distance, m_Grind, m_RemoteSpeed, m_RemoteSteer;
         Vector3 m_LastPos;
         float m_LastYaw;
+        Pose m_Was, m_Now;   // where the car stood the frame before and stands now: who walks in it goes along
+        Pose m_LateWas;      // where it stood in this frame's Update (MovedLate)
+        bool m_MovedLate;
         Pose m_DrivePose;
         float m_DriveSpeed;
         bool m_Scripted;
@@ -145,6 +153,11 @@ namespace Stealth.Vehicles
         /// <summary>How much the car turned since the last frame (seated players turn with it), degrees.</summary>
         public float YawDelta { get; private set; }
         public CarSettings Settings => m_Physics.Settings;
+        /// <summary>The engine and the pedals (the dash's needles, the driver's feet, the sound).</summary>
+        public CarEngine Motor => m_Motor;
+        /// <summary>The dash: the needles and the pedals, or null.</summary>
+        public CarDash Dash => m_Dash != null ? m_Dash : m_Dash = GetComponentInChildren<CarDash>();
+        CarDash m_Dash;
 
         void Awake()
         {
@@ -155,9 +168,12 @@ namespace Stealth.Vehicles
             for (int i = 0; i < Wheels.Length; i++) if (Wheels[i] != null) m_WheelRest[i] = Wheels[i].localRotation;
             ReadSteeringRest();
             if (Grinder != null) m_GrinderRest = Grinder.localRotation;
+            if (Grinder2 != null) m_GrinderRest2 = Grinder2.localRotation;
+            if (Shell != null) Shell.Show(m_DoorsOpen);
             if (Body != null) m_BodyRest = Body.localPosition;
             m_LastPos = transform.position;
             m_LastYaw = transform.eulerAngles.y;
+            m_Was = m_Now = new Pose(transform.position, transform.rotation);
             if (Engine != null) { Engine.loop = true; Engine.volume = 0f; if (Engine.clip != null) Engine.Play(); }
         }
 
@@ -190,6 +206,9 @@ namespace Stealth.Vehicles
             return parent.TransformPoint(Local(CarLook.RimPoint(rimDegrees)));
         }
 
+        /// <summary>The wheel's own left (<see cref="WheelGrip"/> at −degrees) lies on the right of a driver facing so (<paramref name="right"/> — his right, the world's): the mirrored car.</summary>
+        public bool HandsCrossed(Vector3 right) => Vector3.Dot(WheelGrip(-CarLook.HandsAt, 0f, out var hub, out _) - hub, right) > 0f;
+
         /// <summary>The wheel on the side the settings want (<see cref="CarLook.NeedsMirror"/>): in Awake, or for an editor picture.</summary>
         public void ApplySides(CarSettings settings)
         {
@@ -208,7 +227,9 @@ namespace Stealth.Vehicles
                 if (Seats[i] == null) continue;
                 var p = Seats[i].localPosition;
                 Seats[i].localPosition = new Vector3(-p.x, p.y, p.z);
+                if (Seats[i].TryGetComponent<CarSeat>(out var seat)) seat.Stand.x = -seat.Stand.x;
             }
+            if (Shell != null) Shell.Mirror();
             if (Den != null)
             {
                 var p = Den.localPosition;
@@ -278,13 +299,59 @@ namespace Stealth.Vehicles
         /// <summary>One can sit down on this seat now: its door is open (a car with no doors: always).</summary>
         public bool CanSit(int seat) => !HasDoors || CarDoors.CanSit(m_DoorsOpen, DoorOf(seat));
 
+        /// <summary>The same for this player: standing in the saloon, its seats are free to take whatever its door does — and only they, the cab is behind a wall.</summary>
+        public bool CanSit(int seat, PlayerController player) =>
+            player != null && player.InCar ? DoorOf(seat) == CarDoors.Slide : CanSit(seat);
+
+        // ------------------------------------------------------------------ walking inside
+
+        /// <summary>How high this seat is over the floor under its feet, metres.</summary>
+        public float SeatHeight(int seat) => Seats[seat] != null && Seats[seat].TryGetComponent<CarSeat>(out var use) ? use.Height : 0.43f;
+
+        /// <summary>Whether feet at this point stand in the car's saloon (<see cref="CarShell"/>; a car without one — never).</summary>
+        public bool Inside(Vector3 world) => Shell != null && Shell.Holds(transform.InverseTransformPoint(world));
+
+        /// <summary>
+        /// How a player standing at <paramref name="p"/> goes along with the car this frame (the owner's motor, as in the
+        /// lift: <see cref="Level.LiftCab.CarryAt"/>): the step and the turn, or false — not in it, or it has not moved.
+        /// </summary>
+        public static bool CarryAt(Vector3 p, out Vector3 step, out float turn)
+        {
+            step = default;
+            turn = 0f;
+            var car = Active;
+            if (car == null || car.Shell == null) return false;
+            var local = Quaternion.Inverse(car.m_Was.rotation) * (p - car.m_Was.position);
+            if (!car.Shell.Holds(local)) return false;
+            step = car.m_Now.position + car.m_Now.rotation * local - p;
+            turn = Mathf.DeltaAngle(car.m_Was.rotation.eulerAngles.y, car.m_Now.rotation.eulerAngles.y);
+            // (put somewhere else at once — a restart, the next house: whoever stands there is placed by the game)
+            return (step.sqrMagnitude > 1e-10f || Mathf.Abs(turn) > 1e-4f) && step.sqrMagnitude < CarryMost * CarryMost;
+        }
+
+        /// <summary>The longest way of one frame still driven, not put there, metres: a frame of 0.8 s at full speed (a hitch must not leave one on the road).</summary>
+        const float CarryMost = 8f;
+
+        /// <summary>
+        /// How the car has moved since its Update this frame (a peer that does not drive it: the network puts the car in its
+        /// place between Update and LateUpdate): its own player, sitting or standing in it, goes along before the picture is
+        /// taken — the cab shook about him by the frame's length. False: it has not.
+        /// </summary>
+        public bool MovedLate(out Vector3 pivot, out Vector3 step, out Quaternion turn)
+        {
+            pivot = m_LateWas.position;
+            step = m_Now.position - m_LateWas.position;
+            turn = m_Now.rotation * Quaternion.Inverse(m_LateWas.rotation);
+            return m_MovedLate && step.sqrMagnitude < CarryMost * CarryMost;
+        }
+
         /// <summary>
         /// Of the seats behind this door the one a player standing at <paramref name="player"/> on the door's side looks at:
         /// in reach, the free ones before the taken, then the one the view passes nearest to; −1 none.
         /// </summary>
         public int SeatLookedAt(int door, Vector3 player, Aim view)
         {
-            if (PartOf(door) is CarOpening part
+            if (!Inside(player) && PartOf(door) is CarOpening part
                 && transform.InverseTransformPoint(part.ShutPosition).x * transform.InverseTransformPoint(player).x <= 0f) return -1;
             int best = -1;
             float bestMiss = float.PositiveInfinity;
@@ -304,7 +371,17 @@ namespace Stealth.Vehicles
         }
 
         /// <summary>Client: the doors as the server has them.</summary>
-        public void ApplyDoors(byte open) => m_DoorsOpen = open;
+        public void ApplyDoors(byte open) => Doored(open);
+
+        /// <summary>The doors stand so now: the openings of the hollow body with them.</summary>
+        void Doored(byte open)
+        {
+            m_DoorsOpen = open;
+            if (Shell != null) Shell.Show(open);
+        }
+
+        /// <summary>How far open this door is shown now, 0…1 (no such door: 1).</summary>
+        public float DoorAjar(int door) => PartOf(door) is CarOpening part ? part.Openness : 1f;
 
         /// <summary>
         /// Server: E from outside at a door part (its place in <see cref="Doors"/>: each leaf its own, so the server checks the
@@ -313,13 +390,13 @@ namespace Stealth.Vehicles
         public void ToggleDoorServer(int leaf)
         {
             if (HasDoors && leaf >= 0 && leaf < Doors.Length && Doors[leaf] != null)
-                m_DoorsOpen = CarDoors.Toggle(m_DoorsOpen, Doors[leaf].Door);
+                Doored(CarDoors.Toggle(m_DoorsOpen, Doors[leaf].Door));
         }
 
-        /// <summary>Server: a door opened or shut outright (the autopilot's way in).</summary>
+        /// <summary>Server: a door opened or shut outright (Linus going out, the autopilot's way in).</summary>
         public void SetDoorServer(int door, bool open)
         {
-            if (HasDoors) m_DoorsOpen = CarDoors.Set(m_DoorsOpen, door, open);
+            if (HasDoors) Doored(CarDoors.Set(m_DoorsOpen, door, open));
         }
 
         /// <summary>A part of this door (the first of the rear leaves), or null (no such door, no doors).</summary>
@@ -341,7 +418,7 @@ namespace Stealth.Vehicles
         }
 
         /// <summary>Server: a player gets in (onto a free seat) or out (pressing on their own seat).</summary>
-        public void SitServer(PlayerController player, int seat)
+        public void SitServer(PlayerController player, int seat, bool anyDoor = false)
         {
             if (player == null || seat < 0 || seat >= SeatCount) return;
             var occupied = Occupied;
@@ -349,13 +426,14 @@ namespace Stealth.Vehicles
             if (now == seat)
             {
                 occupied[seat] = Nobody;
-                if (HasDoors) m_DoorsOpen = CarDoors.AfterLeaving(m_DoorsOpen, DoorOf(seat)); // (one's way out stands open)
+                // (one's way out stands open; getting up in the saloon one is still in it, its door as it was)
+                if (HasDoors && StandPoint(seat) == null) Doored(CarDoors.AfterLeaving(m_DoorsOpen, DoorOf(seat)));
                 return;
             }
-            if (occupied[seat] != Nobody || player.Downed || !CanSit(seat)) return;
+            if (occupied[seat] != Nobody || player.Downed || (!anyDoor && !CanSit(seat, player))) return; // (anyDoor: the panic button puts them in through shut doors)
             if (now >= 0) occupied[now] = Nobody;
             occupied[seat] = player.ClientId;
-            if (HasDoors) m_DoorsOpen = CarDoors.AfterSitting(m_DoorsOpen, DoorOf(seat)); // (a cab door shuts behind them)
+            if (HasDoors) Doored(CarDoors.AfterSitting(m_DoorsOpen, DoorOf(seat))); // (a cab door shuts behind them)
         }
 
         /// <summary>Server: everybody out (the drive to the next house, a player who left the session).</summary>
@@ -365,6 +443,11 @@ namespace Stealth.Vehicles
             for (int i = 0; i < occupied.Length; i++)
                 if (occupied[i] != Nobody && (keep == null || !keep(occupied[i]))) occupied[i] = Nobody;
         }
+
+        /// <summary>Where one stands getting up from a seat inside the car (<see cref="CarSeat.Stand"/>: the saloon's), in the world; null — one gets out beside the car.</summary>
+        public Vector3? StandPoint(int seat) =>
+            seat >= 0 && seat < SeatCount && Seats[seat] != null && Seats[seat].TryGetComponent<CarSeat>(out var use) && use.Stand != Vector3.zero
+                ? transform.TransformPoint(use.Stand) : null;
 
         /// <summary>
         /// Where a player gets out of a seat: beside the car on its side; the van's out through the seat's door — beside the
@@ -496,6 +579,9 @@ namespace Stealth.Vehicles
                 m_RemoteSteer = Mathf.Lerp(m_RemoteSteer, Mathf.Clamp(wanted, -40f, 40f), 1f - Mathf.Exp(-8f * dt));
             }
             YawDelta = Mathf.DeltaAngle(m_LastYaw, transform.eulerAngles.y);
+            m_Was = m_Now;
+            m_Now = new Pose(transform.position, transform.rotation);
+            m_Motor.Step(Speed, m_Physics.Settings.MaxSpeed, EngineOn || scripted, !scripted && LocalDriver ? m_Input : null, dt);
             m_LastPos = transform.position;
             m_LastYaw = transform.eulerAngles.y;
 
@@ -508,6 +594,9 @@ namespace Stealth.Vehicles
         void LateUpdate()
         {
             if (m_Scripted) transform.SetPositionAndRotation(m_DrivePose.position, m_DrivePose.rotation);
+            m_LateWas = m_Now;
+            m_Now = new Pose(transform.position, transform.rotation); // (what moved late is carried late: the next Update starts from here)
+            m_MovedLate = (m_Now.position - m_LateWas.position).sqrMagnitude > 1e-10f || Quaternion.Angle(m_Now.rotation, m_LateWas.rotation) > 1e-3f;
         }
 
         /// <summary>The driver's peer moves the car: the bicycle model, stopped by walls, kept on the floor.</summary>
@@ -642,6 +731,7 @@ namespace Stealth.Vehicles
             if (Steering != null) Steering.localRotation = m_SteeringRest * CarLook.SteeringWheel(steer, s.SteeringRatio);
             m_Grind = (m_Grind + (Grinding ? 1800f : EngineOn ? 540f : 0f) * dt) % 360f;
             if (Grinder != null) Grinder.localRotation = m_GrinderRest * Quaternion.Euler(m_Grind, 0f, 0f);
+            if (Grinder2 != null) Grinder2.localRotation = m_GrinderRest2 * Quaternion.Euler(-m_Grind, 0f, 0f);
             if (Body != null)
             {
                 // the suspension: a light bounce on the grate's panels, a nod when speeding up / braking, a lean in turns
@@ -710,11 +800,11 @@ namespace Stealth.Vehicles
             }
             if (Engine == null) return;
             if (Engine.clip == null && Sfx.Bank != null) { Engine.clip = Sfx.Bank.CarEngine; if (Engine.clip != null) Engine.Play(); }
-            float revs = Mathf.Clamp01(Mathf.Abs(Speed) / Mathf.Max(1f, m_Physics.Settings.MaxSpeed));
+            float revs = m_Motor.Load;
             float target = EngineOn || m_Scripted ? 0.55f + 0.35f * revs : 0f;
             float muffle = Sfx.Muffle(transform.position);
             Engine.volume = Mathf.MoveTowards(Engine.volume, target * muffle, Time.deltaTime * 1.5f);
-            Engine.pitch = Mathf.Lerp(Engine.pitch, 0.8f + revs * 1.1f + Mathf.Abs(m_Input.Throttle) * 0.15f, 1f - Mathf.Exp(-5f * Time.deltaTime));
+            Engine.pitch = Mathf.Lerp(Engine.pitch, 0.8f + revs * 1.1f + m_Motor.Gas * 0.15f, 1f - Mathf.Exp(-5f * Time.deltaTime));
         }
 
         /// <summary>The driver honks (everyone hears it).</summary>

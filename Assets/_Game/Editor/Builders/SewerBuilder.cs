@@ -554,6 +554,10 @@ namespace Stealth.EditorTools
             ("CarCushion", "fabric", new Color(0.42f, 0.47f, 0.55f), 0.5f),         // Linus's cushion: soft blue-grey cloth
             ("CarAmber", "plastic", new Color(0.95f, 0.55f, 0.1f), 0.2f),           // the indicators' lenses (unlit)
             ("CarPlate", "plastic", new Color(0.85f, 0.85f, 0.82f), 0.3f),          // the blank number plates
+            ("CarAccent", "plastic_rough", new Color(0.2f, 0.21f, 0.22f), 0.35f),   // outside: the bumpers, the arches' flares, the mirrors, the handles
+            ("CarDark", "rubber", new Color(0.06f, 0.06f, 0.065f), 0.5f),           // the underbody, the windows' rubbers, the wipers
+            ("CarTyre", "rubber", new Color(0.09f, 0.09f, 0.095f), 0.4f),
+            ("CarRim", "powdercoat", new Color(0.6f, 0.6f, 0.57f), 0.4f),           // the van's steel wheels: pale grey enamel
             ("CarHazard", "powdercoat", new Color(0.9f, 0.7f, 0.12f), 0.4f),        // the van's shredder's hazard bands: yellow enamel
         };
 
@@ -564,13 +568,40 @@ namespace Stealth.EditorTools
             return CarCab.Select(c => c.name).Where(car.StartsWith).OrderByDescending(c => c.Length).FirstOrDefault() ?? car;
         }
 
+        const string VanPaintDir = Root + "/Art/Textures/Car/van";
+
+        /// <summary>
+        /// The minibus's body: its painted sheet (Tools/Art/generate_van_paint.py: the muted green, the dark stone guard, the
+        /// cream lines, the mud, the rust, the pressed ribs) over the UVs van.py livery() lays in metres, 8 a tile; over it the
+        /// enamel's own prints, scratches and slow waves. 4K: the default quality reads it a level down (TextureSizeRules).
+        /// </summary>
+        static void VanPaint()
+        {
+            foreach (var (file, type, srgb) in new[] { ("albedo.jpg", TextureImporterType.Default, true), ("mask.png", TextureImporterType.Default, false), ("normal.png", TextureImporterType.NormalMap, false) })
+            {
+                if (AssetImporter.GetAtPath($"{VanPaintDir}/{file}") is not TextureImporter imp) { Debug.LogError($"[Builder] no van paint {file} (Tools/Art/generate_van_paint.py)"); continue; }
+                if (imp.textureType == type && imp.sRGBTexture == srgb && imp.mipmapEnabled && imp.filterMode == FilterMode.Trilinear && imp.anisoLevel == 4 && imp.maxTextureSize == 4096) continue;
+                imp.textureType = type;
+                imp.sRGBTexture = srgb;
+                imp.mipmapEnabled = true;
+                imp.filterMode = FilterMode.Trilinear;
+                imp.anisoLevel = 4;
+                imp.maxTextureSize = 4096;
+                imp.SaveAndReimport();
+            }
+            var m = Mat("Car", "VanBody", Color.white);
+            SurfacesBuilder.SetSurface(m, "gloss", Color.white, scale: 8f, wear: 0.3f, folder: VanPaintDir); // (gloss: a tile a metre)
+            // (the sheet has its own dirt, runs and floor grime, where the body gathers them)
+            m.SetFloat("_Stains", 0f);
+            m.SetFloat("_Streaks", 0f);
+            m.SetFloat("_FloorDirt", 0f);
+            EditorUtility.SetDirty(m);
+        }
+
         static void BuildCarMaterials()
         {
             Mat("Car", "CarBody", new Color(0.78f, 0.36f, 0.12f), smoothness: 0.55f);
-            Mat("Car", "VanBody", new Color(0.36f, 0.47f, 0.32f), smoothness: 0.5f); // the minibus: a muted green, not an acid one
-            Mat("Car", "CarAccent", new Color(0.2f, 0.21f, 0.22f), smoothness: 0.6f);
-            Mat("Car", "CarDark", new Color(0.06f, 0.06f, 0.065f), smoothness: 0.2f);
-            Mat("Car", "CarTyre", new Color(0.09f, 0.09f, 0.095f), smoothness: 0.15f);
+            VanPaint();
             Mat("Car", "CarHead", new Color(1f, 0.96f, 0.85f), new Color(4f, 3.7f, 3f));
             Mat("Car", "CarTail", new Color(1f, 0.15f, 0.1f), new Color(3f, 0.3f, 0.2f));
             Mat("Car", "CarSpot", new Color(1f, 0.85f, 0.5f), new Color(2.5f, 2.1f, 1.2f));
@@ -590,6 +621,7 @@ namespace Stealth.EditorTools
             gauges.EnableKeyword("_EMISSION");
             EditorUtility.SetDirty(gauges);
             Mat("Car", "CarTell", new Color(0.3f, 0.5f, 1f), new Color(0.9f, 1.5f, 4f)); // the high-beam tell-tale: the beams are always on high
+            Mat("Car", "CarNeedle", new Color(0.95f, 0.22f, 0.08f), new Color(1.1f, 0.2f, 0.06f)); // the dials' needles: lit red paint
             // Dark tinted glass: it darkens what is behind it and catches the lamps in a soft, broad sheen.
             // - No sky: the sky mirrors nothing down there (RenderSettings.reflectionIntensity 0); a room's probe (RoomProbes) does.
             // - Not smoothness 0.95: its lamp highlight was a pin of HDR light the bloom blew into a blob in the middle of the
@@ -622,6 +654,7 @@ namespace Stealth.EditorTools
                     : n.StartsWith("EyeTail") ? CarMat("CarTail")
                     : n.StartsWith("EyeDome") ? CarMat("CarDome")
                     : n.StartsWith("EyeTell") ? CarMat("CarTell")
+                    : n.StartsWith("EyeNeedle") ? CarMat("CarNeedle")
                     : n.StartsWith("Eye") ? CarMat("CarSpot")
                     : n.StartsWith("Glass") ? CarMat("CarGlass")
                     : n.StartsWith("Seat") ? CarMat("CarSeat")
@@ -634,10 +667,28 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The team's pickup (network prefab): the painted model under a Body pivot that bounces, the wheels and the
-        /// steering wheel found by name, four seats, the hopper on the hood, the bed, colliders for the chassis and the cab,
-        /// headlights, the engine's loop.
+        /// The dash alive (<see cref="CarDash"/>): the model's needles found by name. They go under the printed dials' part, so
+        /// a mirrored car carries them over with it as they lie (CarLook.DriverPart), not each to its own other side.
         /// </summary>
+        internal static CarDash Dash(Car car, GameObject model)
+        {
+            var dash = car.gameObject.AddComponent<CarDash>();
+            dash.Car = car;
+            var dials = Find(model, "PrintGauges" + CarLook.DriverPart);
+            Transform Needle(string name)
+            {
+                var needle = Find(model, "EyeNeedle" + name + CarLook.DriverPart);
+                if (needle == null || dials == null) Debug.LogError($"[Builder] the car {model.name} has no needle {name} or no dials (car.py needles())");
+                else needle.SetParent(dials, true);
+                return needle;
+            }
+            dash.Fuel = Needle("Fuel");
+            dash.Revs = Needle("Revs");
+            dash.Speed = Needle("Speed");
+            dash.Heat = Needle("Heat");
+            return dash;
+        }
+
         /// <summary>Chips spat up out of the shredder's mouth while it chews (no emission until then: CarShredder turns it on).</summary>
         internal static ParticleSystem ShredderChips(Transform mouth)
         {
@@ -967,6 +1018,11 @@ namespace Stealth.EditorTools
             return mule;
         }
 
+        /// <summary>
+        /// The team's pickup (network prefab): the painted model under a Body pivot that bounces, the wheels and the
+        /// steering wheel found by name, four seats, the hopper on the hood, the bed, colliders for the chassis and the cab,
+        /// headlights, the engine's loop.
+        /// </summary>
         static GameObject BuildCar(CargoPiece piece)
         {
             var root = new GameObject("Car");
@@ -988,6 +1044,7 @@ namespace Stealth.EditorTools
             car.Steering = Find(model, "AccentSteering");
             car.Grinder = Find(model, "AccentHopperGrinder");
             car.LightGlow = Parts(model, "EyeHead");
+            Dash(car, model);
             car.Visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>(DataDir + "/ItemVisuals.asset");
             car.CargoPrefab = piece;
 
@@ -1005,6 +1062,7 @@ namespace Stealth.EditorTools
                 var use = s.AddComponent<CarSeat>();
                 use.Car = car;
                 use.Seat = i;
+                use.Height = i < 2 ? 0.43f : seatPoints[i].y - 0.85f; // (the bed's floor; in the cab the legs stay as the Sit take has them)
                 car.Seats[i] = s.transform;
             }
             var hopperAt = car.Grinder != null ? root.transform.InverseTransformPoint(car.Grinder.position) + Vector3.up * 0.15f : new Vector3(0f, 1.56f, 1.55f);

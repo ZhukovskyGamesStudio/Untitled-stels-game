@@ -47,8 +47,13 @@ namespace Stealth.Player
             if (seated != m_WasSeated)
             {
                 m_WasSeated = seated;
-                // getting out beside the car
-                if (!seated && car != null) m_Player.Placement.TeleportOwner(car.ExitPoint(m_LastSeat), m_Player.transform.rotation);
+                // getting up inside the van's saloon (crouched: no room to stand), or out beside the car
+                if (!seated && car != null)
+                {
+                    var stand = car.StandPoint(m_LastSeat);
+                    if (stand != null) m_Player.Motor.ForceCrouch();
+                    m_Player.Placement.TeleportOwner(stand ?? car.ExitPoint(m_LastSeat), m_Player.transform.rotation);
+                }
                 if (seated)
                 {
                     // sitting down: eyes on the road

@@ -43,6 +43,8 @@ namespace Stealth.Net
         readonly NetworkVariable<Vector3> m_ViewOffset = new(new Vector3(0f, 1.6f, 0f), NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<Quaternion> m_ViewTurn = new(Quaternion.identity, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<ushort> m_ViewFov = new(700, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>Where the owner stands in the car's saloon, the car's space; zero — not in it (PlayerController.CarSpot).</summary>
+        readonly NetworkVariable<Vector3> m_CarSpot = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         /// <summary>What the body is busy with (PlayerController.Pose: a ladder, a terminal, work with the hands) — the rigged human's take.</summary>
         readonly NetworkVariable<byte> m_Pose = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         // the safe whose dial the player turns and where it stands (PlayerController.DialPacked): everyone sees the dial turn
@@ -93,6 +95,7 @@ namespace Stealth.Net
             m_Look.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.BodyView.ApplyLook(now.ToString()); };
             m_Identity.OnValueChanged += (_, now) => m_Player.Placement.ApplyIdentity(now.ToString());
             m_Gas.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyGas(now); };
+            m_CarSpot.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.ApplyCarSpot(now); };
             m_ViewOffset.OnValueChanged += (_, _) => PullView();
             m_ViewTurn.OnValueChanged += (_, _) => PullView();
             m_ViewFov.OnValueChanged += (_, _) => PullView();
@@ -100,6 +103,7 @@ namespace Stealth.Net
             PushState();
             if (!IsOwner) m_Player.Placement.ApplyIdentity(m_Identity.Value.ToString());
             if (!IsOwner) m_Player.BodyView.ApplyLook(m_Look.Value.ToString());
+            if (!IsOwner) m_Player.ApplyCarSpot(m_CarSpot.Value);
             if (!IsOwner) m_Player.SafeCracking.ApplyDial(m_Dial.Value);
             if (!IsOwner) m_Player.VaultPanels.ApplyConsole(m_Console.Value);
             Pull();
@@ -138,6 +142,7 @@ namespace Stealth.Net
             NetSync.Set(m_LookPitch, m_Player.LookPitch);
             NetSync.Set(m_LookYaw, m_Player.LookYaw);
             NetSync.Set(m_Pose, (byte)m_Player.Pose);
+            NetSync.Set(m_CarSpot, m_Player.CarSpot);
             NetSync.Set(m_Dial, m_Player.DialPacked);
             NetSync.Set(m_Console, m_Player.ConsolePacked);
             if (m_PushedLook != m_Player.LookSaved)

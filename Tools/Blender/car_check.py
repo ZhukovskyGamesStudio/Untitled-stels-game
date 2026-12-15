@@ -118,7 +118,7 @@ GAME = {  # prefix -> (srgb, roughness, metallic, emission)
     "CabSteel": ((0.55, 0.56, 0.58), 0.45, 1, 0), "CabChrome": ((0.82, 0.82, 0.84), 0.2, 1, 0),
     "CabLiner": ((0.68, 0.65, 0.58), 0.95, 0, 0), "CabWood": ((0.62, 0.45, 0.28), 0.7, 0, 0),
     "CabPaint": ((0.36, 0.42, 0.48), 0.5, 0, 0), "CabCushion": ((0.42, 0.47, 0.55), 0.95, 0, 0),
-    "CabAmber": ((0.95, 0.55, 0.1), 0.3, 0, 0), "CabPlate": ((0.85, 0.85, 0.82), 0.6, 0, 0),
+    "CabRim": ((0.60, 0.60, 0.57), 0.5, 0, 0), "CabHazard": ((0.9, 0.7, 0.12), 0.5, 0, 0), "CabAmber": ((0.95, 0.55, 0.1), 0.3, 0, 0), "CabPlate": ((0.85, 0.85, 0.82), 0.6, 0, 0),
     "Occ_": ((0.85, 0.6, 0.5), 0.6, 0, 0), "Shelf": ((0.55, 0.45, 0.3), 0.7, 0, 0), "Engine": ((0.4, 0.42, 0.45), 0.4, 1, 0),
     "Body": ((0.36, 0.47, 0.32), 0.45, 0, 0), "Door": ((0.36, 0.47, 0.32), 0.45, 0, 0),
 }
@@ -144,11 +144,46 @@ def material(name, rgb, rough=0.6, metal=0.0, emit=0.0, alpha=1.0):
     return m
 
 
+PAINT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "_Game", "Art", "Textures", "Car", "van")
+
+
+def body_paint():
+    """The van's painted sheet (generate_van_paint.py) over the body's UVs, as SewerBuilder's VanBody tiles it: 8 metres."""
+    m = material("VanPaint", (1, 1, 1), 0.5)
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    bsdf = nodes["Principled BSDF"]
+    uv, scale = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeMapping")
+    scale.inputs["Scale"].default_value = (1 / 8, 1 / 8, 1)
+    links.new(uv.outputs["UV"], scale.inputs["Vector"])
+
+    def sheet(name, data):
+        tex = nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(os.path.join(PAINT, name))
+        if data:
+            tex.image.colorspace_settings.name = "Non-Color"
+        links.new(scale.outputs["Vector"], tex.inputs["Vector"])
+        return tex
+
+    links.new(sheet("albedo.jpg", False).outputs["Color"], bsdf.inputs["Base Color"])
+    rough = nodes.new("ShaderNodeInvert")
+    links.new(sheet("mask.png", True).outputs["Alpha"], rough.inputs["Color"])
+    links.new(rough.outputs["Color"], bsdf.inputs["Roughness"])
+    bend = nodes.new("ShaderNodeNormalMap")
+    links.new(sheet("normal.png", True).outputs["Color"], bend.inputs["Color"])
+    links.new(bend.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+
 DIALS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "_Game", "Art", "Textures", "Covers", "car_dials.png")
 
 
 def paint_game():
+    paint = body_paint() if os.path.exists(os.path.join(PAINT, "albedo.jpg")) and "van" in os.path.basename(MODEL) else None
     for o in car_objs + occupants:
+        if paint is not None and (o.name == "Body" or o.name in DOORS):
+            o.data.materials.clear()
+            o.data.materials.append(paint)
+            continue
         if o.name.startswith("PrintGauges") and os.path.exists(DIALS):
             m = material(o.name, (1, 1, 1), 0.4)
             tex = m.node_tree.nodes.new("ShaderNodeTexImage")

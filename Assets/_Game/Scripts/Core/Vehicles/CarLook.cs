@@ -72,6 +72,9 @@ namespace Stealth.Vehicles
         /// <summary>The steering wheel's rim: its radius about the hub (car.py steering(): the ring's torus), metres.</summary>
         public const float RimRadius = 0.18f;
 
+        /// <summary>Half the rim's oval section (car.py steering(): CAB_RIM_HALF), metres: across, from the hub out, and along the column.</summary>
+        public static readonly Vector2 RimHalf = new(0.015f, 0.018f);
+
         /// <summary>The driver's hands on the rim with the wheel straight: this many degrees either side of its top (ten to two).</summary>
         public const float HandsAt = 60f;
 

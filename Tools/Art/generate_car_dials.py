@@ -5,7 +5,8 @@ Run:  python Tools/Art/generate_car_dials.py  → Assets/_Game/Art/Textures/Cove
 The sheet covers the gauge face of Tools/Blender/car.py (PrintGauges, GAUGE_W x GAUGE_H = 0.42 x 0.105 m, u to the
 driver's right): from left to right the fuel gauge, the tachometer, the speedometer and the temperature gauge, the two
 big ones 9.5 cm across, the small ones 6 cm (car.py DIALS reads the same centres). Black faces with pale ticks and
-figures, red needles at rest (idle revs, standing still, three quarters of a tank, warm), the warning symbols dim
+figures; the needles are the model's own parts (car.py needles(), turned by CarDash: the sweeps and the ranges here are
+CarGauges' — 225° to −45° the big dials, 140° to 40° the small ones), the warning symbols dim
 between them: the face is backlit in the game (its emission is the same picture, dim). Deterministic.
 """
 import math
@@ -44,24 +45,12 @@ def tick(d, cx, cy, r0, r1, deg, width, fill):
     d.line((*polar(cx, cy, r0, deg), *polar(cx, cy, r1, deg)), fill=fill, width=int(width * SS))
 
 
-def needle(d, cx, cy, r, deg):
-    """A tapered red needle from behind the centre to near the ticks, its hub cap over it."""
-    tip = polar(cx, cy, r, deg)
-    tail = polar(cx, cy, -0.22 * r, deg)
-    side = 0.035 * r
-    left = polar(tail[0], tail[1], side, deg + 90)
-    right = polar(tail[0], tail[1], side, deg - 90)
-    d.polygon((tip, left, right), fill=RED)
-    cap = 0.1 * r
-    d.ellipse((cx - cap, cy - cap, cx + cap, cy + cap), fill=(40, 40, 44), outline=(90, 90, 94), width=int(2 * SS))
-
-
 def face(d, cx, cy, r):
     d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=FACE)
     d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(60, 60, 64), width=int(3 * SS))
 
 
-def sweep_dial(d, cx, cy, r, top, step, minor, label, value, red_from=None, scale=1):
+def sweep_dial(d, cx, cy, r, top, step, minor, label, red_from=None, scale=1):
     """A big dial: 270 degrees from the lower left to the lower right, figures every `step`."""
     face(d, cx, cy, r)
     a0, a1 = 225.0, -45.0
@@ -84,10 +73,9 @@ def sweep_dial(d, cx, cy, r, top, step, minor, label, value, red_from=None, scal
             d.text((x, y), f"{int(v * scale)}", font=font("PTSansNarrow-Bold.ttf", 34), fill=INK, anchor="mm")
         v += minor
     d.text((cx, cy + 0.42 * r), label, font=font("PTSans-Regular.ttf", 20), fill=DIM, anchor="mm")
-    needle(d, cx, cy, 0.86 * r, angle(value))
 
 
-def arc_dial(d, cx, cy, r, low, high, value, warn_high, symbol):
+def arc_dial(d, cx, cy, r, low, high, warn_high, symbol):
     """A small dial: a 100-degree arc over the top, two letters at its ends, its symbol under the hub."""
     face(d, cx, cy, r)
     a0, a1 = 140.0, 40.0
@@ -99,7 +87,6 @@ def arc_dial(d, cx, cy, r, low, high, value, warn_high, symbol):
         x, y = polar(cx, cy, 0.5 * r, a0 + (a1 - a0) * v)
         d.text((x, y + 0.08 * r), text, font=font("PTSansNarrow-Bold.ttf", 30), fill=INK, anchor="mm")
     symbol(d, cx, cy + 0.62 * r, 0.14 * r)
-    needle(d, cx, cy + 0.25 * r, 0.72 * r, a0 + (a1 - a0) * value)
 
 
 def pump(d, x, y, s):
@@ -137,13 +124,13 @@ def main():
     for u, radius, kind in DIALS:
         cx, r = u * W * SS, radius * PX * SS
         if kind == "tach":
-            sweep_dial(d, cx, cy, r, 7.0, 1.0, 0.5, "×1000 r/min", 0.9, red_from=5.5)
+            sweep_dial(d, cx, cy, r, 7.0, 1.0, 0.5, "×1000 r/min", red_from=5.5)
         elif kind == "speed":
-            sweep_dial(d, cx, cy, r, 140.0, 20.0, 10.0, "km/h", 0.0)
+            sweep_dial(d, cx, cy, r, 80.0, 10.0, 5.0, "km/h")
         elif kind == "fuel":
-            arc_dial(d, cx, cy, r, "E", "F", 0.75, False, pump)
+            arc_dial(d, cx, cy, r, "E", "F", False, pump)
         else:
-            arc_dial(d, cx, cy, r, "C", "H", 0.45, True, thermometer)
+            arc_dial(d, cx, cy, r, "C", "H", True, thermometer)
     # the warning symbols low between the big dials, dim, either side of the high beam's own lens (the model's EyeTell,
     # car.py TELL: 3.8 cm under the face's middle)
     low = cy + 0.038 / 0.105 * H * SS

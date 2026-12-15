@@ -15,6 +15,10 @@ namespace Stealth.Vehicles
         [SerializeField] internal int Seat;
         [Tooltip("The door it is reached through (CarDoors: 0 the driver's, 1 the passenger's, 2 the sliding door); −1 none (the pickup).")]
         [SerializeField] internal int Door = -1;
+        [Tooltip("Where one stands getting up from it without leaving the car, the car's space (the van's saloon); zero — one gets out beside the car.")]
+        [SerializeField] internal Vector3 Stand;
+        [Tooltip("How high the seat is over the floor under its feet, metres: a passenger's soles stand there.")]
+        [SerializeField] internal float Height = 0.43f;
 
         public override UseKind Kind => UseKind.CarSeat;
         public override float Reach => Door == CarDoors.Slide ? 2.7f : 2.1f; // (the saloon's far seats from the sliding door's opening)
@@ -26,10 +30,10 @@ namespace Stealth.Vehicles
         void Awake() => Index = Seat;
 
         /// <summary>
-        /// Behind a shut door (the van's) the seat cannot be taken: the door is opened first. Of the seats behind one open
+        /// Behind a shut door (the van's) the seat cannot be taken from outside: the door is opened first. Of the seats behind one open
         /// door only the one looked at is offered (<see cref="Car.SeatLookedAt"/>): the nearest hid the rows behind it.
         /// </summary>
-        public override bool Usable(PlayerController player) => Car != null && Car.CanSit(Seat)
+        public override bool Usable(PlayerController player) => Car != null && Car.CanSit(Seat, player)
             && (!Car.HasDoors || player.View is not { } view || Car.SeatLookedAt(Door, player.transform.position, view) == Seat);
 
         public override string Prompt(PlayerController player, out bool available)

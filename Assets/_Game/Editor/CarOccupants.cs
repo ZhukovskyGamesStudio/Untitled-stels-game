@@ -14,7 +14,7 @@ namespace Stealth.EditorTools
     /// <summary>
     /// The team in the car, for a clipping check outside the engine: every seat taken by a player's body seated as the game
     /// seats it (the body's root <see cref="PlayerUseActions.ModelUnderSeat"/> under the seat point, the car's turn; the
-    /// driver's hands on the rim at ten to two, <see cref="Car.WheelGrip"/>), the departments in turn, and Linus asleep
+    /// driver's hands on the rim at ten to two, <see cref="Car.WheelGrip"/>, his feet on the pedals, <see cref="CarDash"/>), the departments in turn, and Linus asleep
     /// where the car shows him (<see cref="CarUpgradeLook.KennelMule"/>). Their meshes baked in their poses and written,
     /// one object a renderer (S&lt;seat&gt;_&lt;part&gt;, Linus_&lt;part&gt;), to Logs/occupants/&lt;car&gt;.obj in the car
     /// model's Blender frame (Blender = (−x, −z, y) of the car's own): Tools/Blender/car_check.py --occupants reads it and
@@ -40,44 +40,14 @@ namespace Stealth.EditorTools
             if (prefab == null) { Debug.LogError("[Occupants] no car prefab"); return false; }
             var car = Object.Instantiate(prefab);
             car.ApplySides(new CarSettings { LeftHandDrive = Env("RIGHT", "0") != "1" });
-            var styles = GameConfig.Load().Styles;
-            var humans = styles.PlayerHumans;
 
             var obj = new StringBuilder("# the team in the car: Tools/Blender/car_check.py --occupants\n");
             int offset = 1;
             for (int seat = 0; seat < car.SeatCount; seat++)
             {
-                int dept = seat % humans.Length;
-                var go = Object.Instantiate(humans[dept]);
-                var rig = go.GetComponent<HumanRig>();
-                if (go.TryGetComponent<HumanWardrobe>(out var wardrobe)) wardrobe.Dress(styles.OutfitFor(dept), styles.Wardrobe);
-                rig.ApplyLook(rig.PresetLook);
-                PlayerPaint.Paint(go.transform, dept, (Department)dept);
-                rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-                rig.Animator.Rebind();
-                var at = car.Seats[seat].position - Vector3.up * PlayerUseActions.ModelUnderSeat;
-                go.transform.SetPositionAndRotation(at, car.transform.rotation);
-                if (seat == 0 && car.Steering != null)
-                {
-                    float hands = CarLook.HandsAt;
-                    var a = car.WheelGrip(-hands, 0f, out var hub, out var column);
-                    var b = car.WheelGrip(hands, 0f, out _, out _);
-                    if (Vector3.Dot(a - hub, go.transform.right) > 0f) (a, b) = (b, a);
-                    rig.Controls.HoldWheel(a, b, a, b, hub, column);
-                }
-                rig.Eyes = null;
-                rig.Passenger = seat > 0;
-                rig.Pose(0f, false, false, 0f, true, BodyPose.None, 0f, holding: false);
-                rig.Settle();
-                for (float t = 0f; t < 1.2f; t += 1f / 30f)
-                {
-                    rig.Pose(0f, false, false, 0f, true, BodyPose.None, 0f, holding: false);
-                    rig.Animator.Update(1f / 30f);
-                    rig.AfterAnimation(1f / 30f);
-                    go.transform.SetPositionAndRotation(at, car.transform.rotation); // (a take's root motion: the body stays on its seat)
-                }
-                offset = Bake(go, car.transform, $"S{seat}", obj, offset);
-                Object.DestroyImmediate(go);
+                var rig = Sit(car, seat, seat % GameConfig.Load().Styles.PlayerHumans.Length);
+                offset = Bake(rig.gameObject, car.transform, $"S{seat}", obj, offset);
+                Object.DestroyImmediate(rig.gameObject);
             }
             var look = car.GetComponent<CarUpgradeLook>();
             if (look != null && look.KennelMule != null)
@@ -94,6 +64,50 @@ namespace Stealth.EditorTools
             return true;
         }
 
+        /// <summary>A dressed body of a department on a seat as the game seats it; the driver's hands on the wheel, his feet on the pedals as the car's motor has them.</summary>
+        internal static HumanRig Sit(Car car, int seat, int dept)
+        {
+            var styles = GameConfig.Load().Styles;
+            var go = Object.Instantiate(styles.PlayerHumans[dept]);
+            var rig = go.GetComponent<HumanRig>();
+            if (go.TryGetComponent<HumanWardrobe>(out var wardrobe)) wardrobe.Dress(styles.OutfitFor(dept), styles.Wardrobe);
+            rig.ApplyLook(rig.PresetLook);
+            PlayerPaint.Paint(go.transform, dept, (Department)dept);
+            rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            rig.Animator.Rebind();
+            go.transform.SetPositionAndRotation(Under(car, seat), car.transform.rotation);
+            if (seat == 0 && car.Steering != null)
+            {
+                float hands = CarLook.HandsAt;
+                var a = car.WheelGrip(-hands, 0f, out var hub, out var column);
+                var b = car.WheelGrip(hands, 0f, out _, out _);
+                if (car.HandsCrossed(go.transform.right)) (a, b) = (b, a);
+                rig.Controls.HoldWheel(car.transform, a, b, hub, column);
+                if (car.Dash != null && car.Dash.HasPedals) car.Dash.Feet(rig.Controls, car.Motor);
+            }
+            rig.Eyes = null;
+            rig.Passenger = seat > 0;
+            rig.SeatFloor = PlayerUseActions.ModelUnderSeat - car.SeatHeight(seat);
+            rig.Pose(0f, false, false, 0f, true, BodyPose.None, 0f, holding: false);
+            rig.Settle();
+            Settle(rig, car, seat);
+            return rig;
+        }
+
+        static Vector3 Under(Car car, int seat) => car.Seats[seat].position - Vector3.up * PlayerUseActions.ModelUnderSeat;
+
+        /// <summary>Over a second of the seated take, so the hands and feet are where they go.</summary>
+        internal static void Settle(HumanRig rig, Car car, int seat)
+        {
+            for (float t = 0f; t < 1.2f; t += 1f / 30f)
+            {
+                rig.Pose(0f, false, false, 0f, true, BodyPose.None, 0f, holding: false);
+                rig.Animator.Update(1f / 30f);
+                rig.transform.SetPositionAndRotation(Under(car, seat), car.transform.rotation); // (a take's root motion: the body stays on its seat, before its hands go to the wheel)
+                rig.AfterAnimation(1f / 30f);
+            }
+        }
+
         /// <summary>Every renderer under <paramref name="root"/> in its present pose, written as an OBJ object each in the car's Blender frame.</summary>
         static int Bake(GameObject root, Transform car, string who, StringBuilder obj, int offset)
         {
@@ -107,7 +121,7 @@ namespace Stealth.EditorTools
                 {
                     mesh = new Mesh();
                     skin.BakeMesh(mesh, true);
-                    toWorld = Matrix4x4.TRS(skin.transform.position, skin.transform.rotation, Vector3.one);
+                    toWorld = skin.transform.localToWorldMatrix; // (baked with the scale: in the transform's own space)
                 }
                 else if (r.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh != null)
                 {

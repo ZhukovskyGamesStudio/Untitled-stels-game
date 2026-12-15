@@ -58,7 +58,7 @@ namespace Stealth.Audio
         float m_BannerMuteUntil;
         bool m_WasCursor;
 
-        class Walker { public Vector3 Pos; public float NextStep; public float Climb; public bool Climbing; public readonly AirState Air = new(); public bool Downed; public float NextGas; }
+        class Walker { public Vector3 Pos; public bool InCar; public float NextStep; public float Climb; public bool Climbing; public readonly AirState Air = new(); public bool Downed; public float NextGas; }
         float m_NextHostage;
         int m_HostageSaid, m_HostageLast = -1;
         class Watched
@@ -277,11 +277,14 @@ namespace Stealth.Audio
                 var pos = p.transform.position;
                 if (!m_Players.TryGetValue(p, out var w))
                 {
-                    m_Players[p] = new Walker { Pos = pos, Downed = p.Downed, NextStep = Time.time + 0.3f };
+                    m_Players[p] = new Walker { Pos = p.StepsAt, InCar = p.InCar, Downed = p.Downed, NextStep = Time.time + 0.3f };
                     continue;
                 }
-                var delta = pos - w.Pos;
-                w.Pos = pos;
+                // (in the car: his own steps in it, not its road)
+                var at = p.StepsAt;
+                var delta = at - w.Pos;
+                w.Pos = at;
+                if (w.InCar != p.InCar) { w.InCar = p.InCar; continue; }
                 if (delta.magnitude > 3f) continue; // teleported
                 float vy = delta.y / dt;
                 delta.y = 0f;

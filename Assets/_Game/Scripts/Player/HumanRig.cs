@@ -467,6 +467,7 @@ namespace Stealth.Player
             PlantFeet();
             FitCrouch();
             DrawKneesIn();
+            Controls.FeetOnPedals(dt);
             TurnHead();
             FirstPerson();
             Reach.Body();
@@ -841,6 +842,9 @@ namespace Stealth.Player
         /// <summary>A passenger in a car's seat (the player's body sets it): his legs drawn in, see <see cref="DrawKneesIn"/>.</summary>
         [System.NonSerialized] internal bool Passenger;
 
+        /// <summary>The floor under a passenger's feet over the body's root, metres (<see cref="Vehicles.CarSeat.Height"/>).</summary>
+        [System.NonSerialized] internal float SeatFloor;
+
         /// <summary>
         /// After the animation, a passenger: his knees and feet drawn in to <see cref="HumanMath.KneesIn"/>, the hands on
         /// them with them — the Sit take's legs are as wide as a barrel by the fire lets them, in the car they went through
@@ -861,7 +865,9 @@ namespace Stealth.Player
                 }
                 Vector3 knee = shin.position, ankle = foot.position, moved = In(knee);
                 var turn = foot.rotation;
-                LimbIK.Reach(thigh, shin, foot, ankle + In(ankle), knee + moved + (transform.forward + transform.up) * (0.5f * size));
+                // (a tall one's shins are longer than the seat is high: his soles on the floor, his knees up)
+                var floor = transform.up * Mathf.Max(0f, SeatFloor + AnkleHeight * size - Vector3.Dot(ankle - transform.position, transform.up));
+                LimbIK.Reach(thigh, shin, foot, ankle + In(ankle) + floor, knee + moved + (transform.forward + transform.up) * (0.5f * size));
                 foot.rotation = turn;
                 if (!busy && upper != null && fore != null && hand != null)
                     LimbIK.Reach(upper, fore, hand, hand.position + moved, fore.position - transform.forward * (0.3f * size));

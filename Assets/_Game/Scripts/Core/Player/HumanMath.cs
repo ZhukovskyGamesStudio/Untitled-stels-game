@@ -254,6 +254,31 @@ namespace Stealth.Player
         /// <summary>The sideways place of a leg's joint in the body's frame, brought in to <paramref name="limit"/> at most (never out, never across) (pure).</summary>
         public static float DrawnIn(float side, float limit) => Mathf.Clamp(side, -limit, limit);
 
+        /// <summary>The driver's foot: its sole tipped up this far on a pedal, and lying flat on the floor beside the clutch (degrees); his knees point this far to their sides (metres at three metres ahead and up), the left one out to here on the clutch, past the wheel's rim.</summary>
+        public const float PedalPitch = 31f, RestPitch = 0f, DriverKnee = 0.16f, ClutchKnee = 1.4f;
+
+        /// <summary>From a pedal pad's middle out to its ribs, as from the floor to the mat's, metres: the sole stands there.</summary>
+        public const float PedalPad = 0.013f;
+
+        /// <summary>How fast a driver's foot goes over from one pedal to the other, the whole way per second.</summary>
+        public const float PedalFootRate = 7f;
+
+        /// <summary>
+        /// Where the ball of the driver's foot is and how far the sole is tipped (pure): on the pedal it stands on
+        /// (<paramref name="from"/>), on the other (<paramref name="to"/>), or on the way between them
+        /// (<paramref name="over"/> 0…1) — drawn back off the pads as it goes over. <paramref name="sole"/>: the ball's
+        /// joint over the sole.
+        /// </summary>
+        public static void PedalFoot(Vector3 from, Vector3 to, float over, float fromPitch, Vector3 forward, Vector3 up, float sole, out Vector3 ball, out float pitch)
+        {
+            over = Mathf.Clamp01(over);
+            float eased = over * over * (3f - 2f * over);
+            pitch = Mathf.Lerp(fromPitch, PedalPitch, eased);
+            float r = pitch * Mathf.Deg2Rad;
+            var off = (up * Mathf.Cos(r) - forward * Mathf.Sin(r)) * sole;       // out of the pad, square to the sole
+            ball = Vector3.Lerp(from, to, eased) + off - forward * (0.05f * Mathf.Sin(over * Mathf.PI));
+        }
+
         /// <summary>How fast the hands go to the wheel when the driver sits down (and back when getting out), per second.</summary>
         public const float WheelReachRate = 3f;
 

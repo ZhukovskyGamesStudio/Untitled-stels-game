@@ -49,6 +49,9 @@ namespace Stealth.Tests
             "RobotAnimator.ArmHand",
             "RobotController.Tripod",        // only the listener is a tripod
             "Resident.Pack",                 // only the camp's people carry a rucksack (not the courier, the chief)
+            "Car.Grinder2",                  // the pickup's shredder has one drum, the minibus's two
+            "CarDash.Gas.Pad", "CarDash.Brake.Pad", "CarDash.Clutch.Pad", // the pickup's pedals are part of its cab
+            "Car.Shell",                     // only the minibus is walked into
             "Car.Den",                       // only the minibus gives Linus a den (the pickup: the bed)
             "Blob.m_Material",               // a UI graphic: empty is Unity's default UI material
             "AutoDoor.Swing",                // sliding doors have panels, the vault's round door a hinge instead
