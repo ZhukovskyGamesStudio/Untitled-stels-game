@@ -593,6 +593,94 @@ def mule_hop():
     bed = lp(src("metalwood/metal_hit_02"), 2500)
     return edges(level(mix((norm(thud), 0, 1.0), (norm(trim(bed))[:int(0.3 * SR)], 0.005, 0.35)), 0.12), 0.003, 0.1)
 
+# ---------------------------------------------------------------- the haunted ears (the nurse's sedative)
+# What a player hears for a while after waking in her bed (AudioDirector.UpdateHaunt): over a ringing hiss, now and then a
+# child's voice, a giggle, a laugh, a whisper or a breath from somewhere round them, all of it a little far and roomy, while
+# the real world goes dull. Recordings: CC0 from OpenGameArt (children, giggling, laughter, crowd, ghostbreath); the
+# whispered words are spoken by CC0 Piper voices (haunt_voices.py) and turned into breath here.
+
+
+def far(x, wet=0.35, bright=5000, t60=0.9, seed=11):
+    """Somewhere in the next room: a long soft room, its top dulled."""
+    return room(lp(x, bright), t60=t60, wet=wet, seed=seed, bright=bright * 0.6)
+
+
+def whisperize(x, seed=3):
+    """Speech turned into a whisper: its spectral envelope kept, its voicing replaced by noise (frame by frame)."""
+    n, hop = 1024, 256
+    win = np.hanning(n)
+    r = np.random.default_rng(seed)
+    noise = r.standard_normal(len(x) + n)
+    out = np.zeros(len(x) + n)
+    norm_ = np.zeros(len(x) + n)
+    k = np.ones(9) / 9  # (~390 Hz smoothing: the formants stay, the harmonics go)
+    for i in range(0, len(x) - n, hop):
+        frame = np.fft.rfft(x[i:i + n] * win)
+        env = np.convolve(np.abs(frame), k, "same")
+        breath = np.fft.rfft(noise[i:i + n] * win)
+        y = np.fft.irfft(env * breath / (np.abs(breath) + 1e-9), n) * win
+        out[i:i + n] += y
+        norm_[i:i + n] += win ** 2
+    out = out[:len(x)] / np.maximum(norm_[:len(x)], 1e-3)
+    return hp(out, 350, 3)
+
+
+CHILD = [("children/children", 0.0, 3.4), ("children/children", 3.68, 7.92)]
+LAUGH = [(0.7, 1.46), (2.82, 4.18), (9.94, 11.16), (15.44, 16.82)]
+
+
+def haunt_child(i):
+    """A child's voice from somewhere close by: one of the two takes, a touch higher for the second."""
+    name, a, b = CHILD[i]
+    return edges(level(far(pitch(quiet(src(name, a, b)), [1.0, 1.06][i]), 0.3), 0.12), 0.01, 0.25)
+
+
+def haunt_giggle(i):
+    """A child's giggle: a piece of a grown voice's giggling, raised to a child's height."""
+    a = [0.12, 1.7, 3.3][i]
+    return edges(level(far(pitch(quiet(src("giggling/group_giggling_0", a, a + 1.75)), [1.32, 1.4, 1.36][i]), 0.4), 0.12), 0.01, 0.3)
+
+
+def haunt_laugh(i):
+    """A laugh in the dark: a short take of a laugh, raised and far off."""
+    a, b = LAUGH[i]
+    return edges(level(far(pitch(quiet(src("laughter/ogalaughter_2", a, b)), 1.28), 0.45, 4200), 0.11), 0.01, 0.3)
+
+
+def haunt_whisper(lang, i):
+    """A whispered line, close to the ear (one of the five in haunt_voices.LINES, in the game's language)."""
+    speech = quiet(src(f"haunt_tts/{lang}_{i}"))
+    return edges(level(room(whisperize(speech, seed=3 + i), t60=0.4, wet=0.15), 0.1), 0.01, 0.2)
+
+
+def haunt_breath():
+    """Someone breathing just behind."""
+    return edges(level(lp(src("ghostbreath/ghostbreath"), 6000), 0.08), 0.05, 0.3)
+
+
+def haunt_crowd():
+    """People talking in another room, never quite heard (a loop): the crowd recording dulled to a murmur."""
+    x = lp(hp(src("crowd/crowd_shouting_0", 2.0, 14.0), 180), 900)
+    return seamless(level(far(x, 0.5, 900, 1.2), 0.07), 0.5)
+
+
+def haunt_ring():
+    """The ears' own noise (a loop): a high ringing that wavers, a restless hiss that never settles, now and then a flutter."""
+    dur = 9.0
+    t = np.arange(int(dur * SR)) / SR
+    r = np.random.default_rng(17)
+    # the ringing: a 7.2 kHz tone and a fainter 5.1 kHz one, each drifting slowly (whole cycles over the loop: seamless)
+    ring = 0.5 * np.sin(2 * np.pi * (7200 * t + 18 / (2 * np.pi * 2 / dur) * np.sin(2 * np.pi * 2 / dur * t)))
+    ring += 0.25 * np.sin(2 * np.pi * (5100 * t + 9 / (2 * np.pi * 3 / dur) * np.sin(2 * np.pi * 3 / dur * t)))
+    # the hiss: pink-ish noise whose loudness jumps about every few hundred milliseconds
+    hiss = lp(r.standard_normal(len(t)), 2600) + 0.4 * hp(r.standard_normal(len(t)), 4000)
+    steps = r.uniform(0.15, 1.0, int(dur / 0.23) + 2)
+    gate = np.interp(t, np.arange(len(steps)) * 0.23, steps)
+    gate = np.convolve(gate, np.ones(int(0.04 * SR)) / int(0.04 * SR), "same")
+    x = ring * 0.35 + norm(hiss) * gate * 0.65
+    return seamless(level(x, 0.06), 0.4)
+
+
 # ---------------------------------------------------------------- the list: (group/name, recipe, peak)
 
 def ladder_foot(i):
@@ -688,6 +776,12 @@ CLIPS += [(f"Mule/mule_duct_{i}", lambda i=i: mule_duct(i), None) for i in range
 CLIPS += [("Mule/mule_happy", mule_happy, None), ("Mule/mule_snore", mule_snore, None), ("Mule/mule_sniff", mule_sniff, None),
           ("Mule/mule_squeak", mule_squeak, None), ("Mule/mule_leap", mule_leap, None), ("Mule/mule_drop", mule_drop, None),
           ("Mule/mule_hop", mule_hop, None)]
+# the haunted ears after the nurse's sedative
+CLIPS += [(f"Haunt/haunt_child_{i}", lambda i=i: haunt_child(i), None) for i in range(2)]
+CLIPS += [(f"Haunt/haunt_giggle_{i}", lambda i=i: haunt_giggle(i), None) for i in range(3)]
+CLIPS += [(f"Haunt/haunt_laugh_{i}", lambda i=i: haunt_laugh(i), None) for i in range(4)]
+CLIPS += [(f"Haunt/haunt_whisper_{i}_{lang}", lambda i=i, lang=lang: haunt_whisper(lang, i), None) for lang in ("ru", "en") for i in range(5)]
+CLIPS += [("Haunt/haunt_breath", haunt_breath, None), ("Haunt/haunt_crowd", haunt_crowd, None), ("Haunt/haunt_ring", haunt_ring, None)]
 
 # what the generator no longer writes (the recordings' names, and those they replaced)
 REPLACED = {name for name, _, _ in CLIPS} | {f"Player/gas_laugh_{i}" for i in range(3)} | {f"Player/footstep_{i}" for i in range(4)} | {

@@ -43,6 +43,12 @@ namespace Stealth.Configs
         [Tooltip("...and shrinks by one after this many seconds without a late packet.")]
         public float JitterCalm = 8f;
 
+        [Header("Heard backwards (after the nurse's sedative)")]
+        [Tooltip("What a teammate says is turned round when they pause for this long, seconds...")]
+        public float BackwardsPause = 0.3f;
+        [Tooltip("...or have gone on this long without a pause, seconds (5 at most). The listener hears each phrase this much late.")]
+        public float BackwardsPhrase = 2.5f;
+
         [Header("In the world")]
         public float Volume = 1f;
         [Tooltip("About full volume closer than this (m); the fade bends in smoothly around it.")]

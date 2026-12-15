@@ -92,7 +92,7 @@ namespace Stealth.UI
             if (downed != null && m_Hud.DownedText.text != downed) m_Hud.DownedText.text = downed;
 
             // Alarm: thin pulsing frame + a small label with the time left: clear, but does not cover the view.
-            bool alarm = gm.AlarmActive;
+            bool alarm = gm.AlarmAround(me.transform.position); // (only where its red lamps are: its floor)
             Ui.Show(m_Hud.AlarmFrame, alarm);
             if (!alarm) return;
             float left = (float)(gm.AlarmUntil - Session.ServerTime);

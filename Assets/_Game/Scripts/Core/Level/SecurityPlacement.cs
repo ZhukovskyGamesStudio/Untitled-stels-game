@@ -80,6 +80,7 @@ namespace Stealth.Level
             // the guards rest on their docks (at least SleepingGuards of them)
             var table = s.Roster.Robots;
             var freshRobots = RobotRoster.Newcomers(table, level);
+            var bays = new HashSet<int>(); // the rooms the nurses took as their bays
             // (a house that introduces more kinds than it has robots still shows each of them)
             for (int i = 0; i < (robots > 0 ? Mathf.Max(robots, freshRobots.Count) : 0); i++)
             {
@@ -119,11 +120,23 @@ namespace Stealth.Level
                     }
                 }
                 // a renegade makes its lair in a dead room, where no servant comes (own stream: the rest keeps its rolls)
-                if (RobotRoster.FactionOf(kind) == Faction.Renegade && m_Dead.Count > 0)
+                if (RobotRoster.FactionOf(kind) == Faction.Renegade && !RobotRoster.KeepsBay(kind) && m_Dead.Count > 0)
                 {
                     var lair = new System.Random(LevelRandom.Mix(l.Seed, Salt.DeadRenegades, i + 1));
                     room = m_Dead[lair.Next(m_Dead.Count)];
                     pos = PatrolPlan.SpotIn(l, room, lair, 1.2f);
+                }
+                // a nurse keeps a medical bay: a room with a hospital bed, each her own while there are enough (own stream)
+                if (RobotRoster.KeepsBay(kind))
+                {
+                    var pick = new System.Random(LevelRandom.Mix(l.Seed, Salt.NurseBays, i + 1));
+                    if (SecurityPlanner.BayFor(l, open, bays, pick, i < l.Floors ? room.Floor : -1) is PlanRoom bay) // (a floor's own robot stays on it)
+                    {
+                        bays.Add(bay.Id);
+                        room = bay;
+                        pos = PatrolPlan.SpotIn(l, room, pick, 1.2f);
+                        if (room.Floor == 0 && Vector3.Distance(pos, l.HatchPosition) < MinDeviceDistanceToHatch) pos = room.Center;
+                    }
                 }
                 l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = room.Floor, Position = pos, Rotation = Quaternion.Euler(0, rng.Next(360), 0) });
             }
@@ -180,18 +193,19 @@ namespace Stealth.Level
                 PlanRoom room = null;
                 Vector3 pos = default;
                 Quaternion rot = Quaternion.identity;
+                bool placed = kind != RobotKind.MotionSensor;
                 for (int tries = 0; tries < 20; tries++)
                 {
                     room = Weighted(m_Candidates, rng);
                     switch (kind)
                     {
                         case RobotKind.MotionSensor:
-                        {
-                            var (c, inward) = PatrolPlan.CornerOf(l, room, rng, LevelMetrics.SensorCornerInset); // flush in the corner
-                            pos = c + Vector3.up * 2.2f;
-                            rot = Quaternion.LookRotation(inward);
+                            // in the middle of the ceiling, clear of the lamps; a room that has one already, or no clear spot: another room
+                            if (MotionSensorSpot.HasOne(l, room) || MotionSensorSpot.In(l, room) is not Vector3 ceiling) continue;
+                            pos = ceiling;
+                            rot = Quaternion.identity;
+                            placed = true;
                             break;
-                        }
                         case RobotKind.PressurePlate:
                             pos = PatrolPlan.SpotIn(l, room, rng, 3f);
                             rot = Quaternion.identity;
@@ -203,6 +217,7 @@ namespace Stealth.Level
                     }
                     if ((room.Floor != 0 || Vector3.Distance(pos, hatch) >= MinDeviceDistanceToHatch) && (tries >= 12 ? !DangerZones.Untouched(l.ZoneOf(room.Id)) || tries >= 19 : !CalmRoom(room))) break;
                 }
+                if (!placed) continue; // a motion sensor found no room to hang in: none
                 l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = room.Floor, Position = pos, Rotation = rot });
                 // a relay lures into a room with traps: two plates on its floor, between the ways in and the relay
                 if (kind == RobotKind.Relay)

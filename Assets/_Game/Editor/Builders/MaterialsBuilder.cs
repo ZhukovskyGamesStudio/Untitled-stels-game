@@ -302,10 +302,17 @@ namespace Stealth.EditorTools
 
             Mat(robots, "RobotBody", new Color(0.86f, 0.87f, 0.9f), smoothness: 0.6f);
             Mat(robots, "RobotAccent", new Color(0.18f, 0.19f, 0.22f), smoothness: 0.5f);
+            // the ceiling motion sensor, a nest of mechanical vipers (ActorsBuilder.MotionSensorPaint: a part's material by the tag at the end
+            // of its name): a dark gunmetal hub darker than any ceiling, ochre-and-black banded snakes, brass fittings, pale belly plates
+            Mat(robots, "MotionShell", new Color(0.17f, 0.18f, 0.2f), smoothness: 0.62f);
+            Mat(robots, "MotionBand", new Color(0.8f, 0.55f, 0.16f), smoothness: 0.55f);
+            Mat(robots, "MotionDark", new Color(0.09f, 0.09f, 0.1f), smoothness: 0.35f);
+            Mat(robots, "MotionBrass", new Color(0.7f, 0.54f, 0.3f), smoothness: 0.75f);
+            Mat(robots, "MotionPale", new Color(0.74f, 0.7f, 0.6f), smoothness: 0.4f);
             Mat(robots, "ListenerBody", new Color(0.95f, 0.55f, 0.15f), smoothness: 0.5f);
             Mat(robots, "DroneBody", new Color(0.25f, 0.27f, 0.32f), smoothness: 0.7f);
             Mat(robots, "ThumperBody", new Color(0.55f, 0.5f, 0.2f), smoothness: 0.3f);
-            Mat(robots, "SorterBody", new Color(0.9f, 0.9f, 0.85f), smoothness: 0.8f);
+            Mat(robots, "SorterBody", new Color(0.9f, 0.9f, 0.85f), smoothness: 0.8f); // (the colour sorter is gone; kept: the style families list it)
             Mat(robots, "WorkerBody", new Color(0.95f, 0.8f, 0.1f), smoothness: 0.4f);
             Mat(robots, "TurretBody", new Color(0.3f, 0.35f, 0.3f), smoothness: 0.6f);
             Mat(robots, "SpiderBody", new Color(0.15f, 0.12f, 0.12f), smoothness: 0.7f);

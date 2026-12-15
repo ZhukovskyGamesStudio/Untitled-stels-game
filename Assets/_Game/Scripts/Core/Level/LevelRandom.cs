@@ -9,7 +9,7 @@ namespace Stealth.Level
         Run = 0,      // the seeds of the houses of a run
         Layout = 1,   // the plan of the building (LevelGenerator)
         Loot = 2,     // what lies where (LootPlanner)
-        Robots = 3,   // per robot: brain, cargo, colour of a sorter, first stomp
+        Robots = 3,   // per robot: brain, cargo, first stomp
         Patrol = 4,   // where robots walk next
         Devices = 5,  // start positions of spiders and vacuums
         Audio = 6,    // pitch of steps and thumps, where a loop starts (cosmetic, every peer)

@@ -120,22 +120,15 @@ namespace Stealth.Level
                     }
                 }
 
-                // a watcher over the loot: a camera under the ceiling or a motion sensor in a corner, looking in
+                // a watcher over the loot: a camera high in a corner or a motion sensor in the middle of the ceiling
                 var (corner, look) = Corner(l, room, rng);
                 float fromHatch = room.Floor == 0 ? Vector3.Distance(corner, l.HatchPosition) : float.MaxValue;
                 bool near = fromHatch <= CameraNearHatch;
                 if (near) { } // the team's way in: no watcher there (the trap at the door does it)
                 else if (fromHatch <= NearHatch || rng.NextDouble() < s.CameraChance) // (a camera may hang closer than a sensor)
                     l.CameraSpots.Add(new Pose(corner + Vector3.up * (y + LevelMetrics.WallHeight - 0.3f), Quaternion.LookRotation(look)));
-                else
-                {
-                    // flush in the corner: back plate against both walls, looking along the diagonal
-                    var b = room.Bounds;
-                    var out_ = new Vector3(Mathf.Sign(corner.x - b.center.x), 0f, Mathf.Sign(corner.z - b.center.y));
-                    var flush = corner + out_ * (0.45f - LevelMetrics.SensorCornerInset);
-                    if (l.Plan.SpaceAt(room.Floor, new Vector2(flush.x, flush.z)) == room.Id) // (no corner found: no sensor floating mid-room)
-                        l.RobotSpawns.Add(new RobotSpawn { Kind = RobotKind.MotionSensor, Floor = room.Floor, Position = flush + Vector3.up * (y + 2.2f), Rotation = Quaternion.LookRotation(-out_.normalized) });
-                }
+                else if (MotionSensorSpot.In(l, room) is Vector3 ceiling) // a motion sensor in the middle of the ceiling, clear of the lamps
+                    l.RobotSpawns.Add(new RobotSpawn { Kind = RobotKind.MotionSensor, Floor = room.Floor, Position = ceiling, Rotation = Quaternion.identity });
                 any |= !near;
                 if (!any) guarded.Remove(room.Id); // all of it would have stood by the hatch: not guarded after all
             }

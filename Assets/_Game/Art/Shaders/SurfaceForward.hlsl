@@ -7,6 +7,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
 #include "SurfaceLighting.hlsl"
+#include "Haunted.hlsl"
 
 // How much of an outer edge a pixel is (0 a face or a hollow .. 1 a right angle): the normals and places a few millimetres
 // to either side, from the normals the ambient occlusion has drawn already — nothing is baked, any shape will do, whether
@@ -218,6 +219,17 @@ void SurfaceFragment(
     half atCeiling = exp(-abs(_RoomHeight - over) / 0.22);
     half atFloor = exp(-over / 0.18) + exp(-max(_FloorHeight - over, 0.0) / 0.18);
     albedo *= 1.0 - _Contact * wearK * saturate(atFloor + atCeiling);
+
+    // the colour-mad eyes (Haunted.hlsl): a room's finish by which way it faces, a thing one toy colour, glossy. Only the
+    // haunted player's screen has _Hallucinate above 0: everywhere else this is one uniform branch not taken
+    UNITY_BRANCH
+    if (_Hallucinate > 0.001)
+    {
+        half3 mad = _Finish > 0.5 ? HauntedFinish(input.positionWS, faceN, _HallucinateTime) : HauntedThing(slice, _BaseColor.rgb);
+        albedo = lerp(albedo, mad * HauntShade(albedo), _Hallucinate);
+        metal *= 1.0 - _Hallucinate;
+        smooth = lerp(smooth, _Finish > 0.5 ? smooth : 0.75, _Hallucinate);
+    }
 
     SurfaceData s = (SurfaceData)0;
     s.alpha = 1.0;

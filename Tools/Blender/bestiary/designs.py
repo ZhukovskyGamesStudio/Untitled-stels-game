@@ -458,19 +458,6 @@ def thumper(L):
 
 # =========================================================================== tall
 
-def sorter(L):
-    """Colour sorter, 1.45 m: a weighted base, a slender column with a cable, a big round scanner face (iris rings
-    around a coloured lens). Contract: base disc (Accent) r 0.3; the lens (Eye) at (0, -0.2, 1.25)."""
-    P = Parts()
-    P.add("Accent", L.lathe([(0, 0), (.3, 0), (.3, .04), (.24, .09), (0, .09)]))
-    P.add("Body", L.loft([(.08, .12, .1, 2.6), (.6, .08, .07, 2.4), (1.0, .07, .06, 2.4)]))
-    P.add("Body", L.hull((.26, .2, .22), (0, 0, 1.0)))
-    P.add("Body", L.lathe([(0, 0), (.23, 0), (.25, .05), (.25, .16), (.2, .2), (0, .2)], axis="-Y", loc=(0, .12, 1.25)))
-    P.add("Accent", L.lathe([(.25, 0), (.27, .02), (.26, .05), (.21, .05), (0, .05)], axis="-Y", loc=(0, -.08, 1.25)))
-    P.add("Eye", L.lathe([(.2, 0), (.2, .01), (.1, .03), (0, .035)], axis="-Y", loc=(0, -.11, 1.25)))
-    P.add("Accent", [s.tube([(.06, .1, .1), (.12, .12, .5), (.08, .1, .95)], .015, res=1)])          # cable
-    return P
-
 
 def hunter(L):
     """The hunter, 2.3 m, arrives after alarms: it glides — a hunched armoured torso on a tapering spine over a
@@ -709,7 +696,7 @@ MANIAC_SEAT, MANIAC_CLEAR = (0, .15, 1.72), ((-.2, .07, 1.73), (.2, .22, 1.86))
 # name of the original model -> design
 DESIGNS = {
     "robot_guard": guard, "robot_spider": spider, "robot_listener": listener,
-    "robot_worker": lambda L: worker(L, extra=worker_plaque), "robot_sweeper": sweeper, "robot_thumper": thumper, "robot_sorter": sorter,
+    "robot_worker": lambda L: worker(L, extra=worker_plaque), "robot_sweeper": sweeper, "robot_thumper": thumper,
     "robot_drone": drone, "robot_turret": turret, "robot_vacuum": vacuum,
     "sensor_lidar": lidar, "sensor_pir": pir, "sensor_plate": plate, "security_camera": security_camera,
     "laser_emitter": laser_emitter, "attach_eye": attach_eye, "attach_mic": attach_mic,

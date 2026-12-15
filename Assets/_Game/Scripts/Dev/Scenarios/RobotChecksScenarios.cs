@@ -37,7 +37,6 @@ namespace Stealth.Dev
         {
             if (Arg("-hostile") == null) return;
             if (kind == RobotKind.Thumper) steps.Add(SneakCheck(kind, obj, crouch: true));
-            if (kind == RobotKind.Sorter) steps.Add(SorterCheck(obj));
             if (kind == RobotKind.Vacuum || kind == RobotKind.Lidar) { steps.Add(CrossLineCheck(kind, obj)); return; }
             if (kind == RobotKind.PressurePlate) { steps.Add(PlateCheck(obj)); return; }
             if (kind == RobotKind.MotionSensor) steps.Add(SneakCheck(kind, obj, crouch: true));
@@ -161,26 +160,6 @@ namespace Stealth.Dev
             Release();
             Log($"pressure plate: jumping over → no alarm={jumped}, walking over → alarm={gm.AlarmActive}");
             DevFlags.FreezeRobots = true;
-        }
-
-        /// <summary>Empty-handed in front of a sorter: ignored. Then the player picks up loot of its colour.</summary>
-        IEnumerator SorterCheck(GameObject obj)
-        {
-            var robot = obj.GetComponent<RobotController>();
-            var aw = obj.GetComponent<Detector>();
-            var inv = Me.GetComponent<Player.PlayerInventory>();
-            if (Me.IsServer) inv.ClearServer();
-            var p = obj.transform.position;
-            var stand = new Vector3(p.x, 0.05f, p.z) + Flat(obj.transform.forward).normalized * 4f;
-            Me.Placement.TeleportOwner(stand, Quaternion.LookRotation(Flat(p - stand)));
-            DevFlags.FreezeRobots = false;
-            float t0 = Time.time, max = 0f;
-            while (Time.time - t0 < 3f) { max = Mathf.Max(max, aw.AwarenessOf(Me.ClientId)); yield return null; }
-            Log($"sorter (colour {robot.ColorFilter}): empty-handed max awareness {max:0.00}");
-            DevFlags.FreezeRobots = true;
-            // Give the player an item of the sorter's colour; the detection check that follows must now succeed.
-            if (Me.IsServer) inv.GiveServer(0, (byte)robot.ColorFilter);
-            yield return new WaitForSeconds(0.3f);
         }
 
         /// <summary>The three laser gate kinds side by side (static low beam, blinking, moving).</summary>

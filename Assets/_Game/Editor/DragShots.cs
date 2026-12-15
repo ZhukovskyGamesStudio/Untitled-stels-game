@@ -71,7 +71,7 @@ namespace Stealth.EditorTools
             foreach (string name in Robots)
             {
                 if (only.Length > 0 && !only.Contains(name.ToLowerInvariant())) continue;
-                var robotGo = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Robots/Robot{name}.prefab"));
+                var robotGo = AttackShots.PlaceRobot(name);
                 SurfaceSheet.Dress(robotGo, styles, style, null, true);
                 foreach (var line in robotGo.GetComponentsInChildren<LineRenderer>(true)) line.enabled = false;
                 var robot = robotGo.GetComponent<RobotController>();

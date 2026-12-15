@@ -15,7 +15,7 @@ MonoBehaviour:
   Mix:
     Music: 0.35
     Ambience: 0.3
-    Alarm: 0.3
+    Alarm: 0.6
     Ui: 0.5
     Footsteps: 0.6
     Robots: 0.8

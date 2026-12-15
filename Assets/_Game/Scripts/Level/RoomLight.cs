@@ -1,3 +1,4 @@
+using Stealth.Configs;
 using Stealth.Game;
 using UnityEngine;
 
@@ -41,6 +42,19 @@ namespace Stealth.Level
         Color m_BaseColor, m_LitColor;
         float m_BaseIntensity, m_LitIntensity;
         int m_Room = -1;
+        int m_Floor = -1;
+
+        /// <summary>The floor it lights: its room's (a tall room's lamps hang a floor up), else the one at its height.</summary>
+        int Floor
+        {
+            get
+            {
+                if (m_Floor >= 0) return m_Floor;
+                var plan = ActiveLevel.Layout?.Plan;
+                m_Floor = plan != null && m_Room >= 0 && m_Room < plan.Rooms.Count ? plan.Rooms[m_Room].Floor : LevelLayout.FloorOf(transform.position.y);
+                return m_Floor;
+            }
+        }
         /// <summary>The room it lights (its id in the plan; −1: none).</summary>
         public int Room => m_Room;
         bool m_Dark;
@@ -70,6 +84,7 @@ namespace Stealth.Level
             m_BaseColor = color;
             m_BaseIntensity = intensity;
             m_Room = room;
+            m_Floor = -1;
             m_Dark = dark;
             m_LitColor = litColor;
             m_LitIntensity = litIntensity;
@@ -150,7 +165,7 @@ namespace Stealth.Level
         {
             if (m_Light == null) return;
             float k = Flicker ? LightMath.Flicker(Time.time + Seed) : 1f;
-            bool alarm = InRun && View.AlarmActive;
+            bool alarm = InRun && View.AlarmActive && View.AlarmOnFloor(Floor); // (red only on the alarm's floor)
             bool switched = m_Room >= 0 && World.IsOpened(OpenKeys.Lights(m_Room));
             // A steady lamp (no flicker, no alarm) whose switch and style look are as last frame has nothing to change
             // (2026-12-02: ~300 lamps rewrote their light every frame). Once in a while it applies anyway, in case the style

@@ -12,8 +12,9 @@ namespace Stealth.Player
 {
     /// <summary>
     /// What robots do to a player short of knocking them out (<see cref="AilmentRules"/>): a drone's net (hold E to tear
-    /// out), a banshee's stun, the muddled head after the nurse's bed, the goo, smoke and gas left on the floor
-    /// (<see cref="Hazards"/>). The server owns the net, the stun and the muddle; the owner reads the patches it stands in.
+    /// out), a banshee's stun, what the nurse's sedative leaves after her bed (a muddled head, the room swimming round,
+    /// teammates heard backwards), the goo, smoke and gas left on the floor (<see cref="Hazards"/>). The server owns the
+    /// net, the stun and the sedative's after-effects; the owner reads the patches it stands in.
     /// </summary>
     public sealed class PlayerAilments
     {
@@ -29,17 +30,22 @@ namespace Stealth.Player
         internal float Struggle, m_NettedAt;
 
         /// <summary>Client: the server's ailments of this player.</summary>
-        public void ApplyAilments(bool netted, double stunnedUntil, Muddle muddle, double muddledUntil)
+        public void ApplyAilments(bool netted, double stunnedUntil, Muddle muddle, double muddledUntil, double dizzyUntil, double backwardsUntil, double hauntedUntil, double coloursUntil)
         {
             m_Player.Netted = netted;
             m_Player.StunnedUntil = stunnedUntil;
             m_Player.Muddled = muddle;
             m_Player.MuddledUntil = muddledUntil;
+            m_Player.DizzyUntil = dizzyUntil;
+            m_Player.BackwardsUntil = backwardsUntil;
+            m_Player.HauntedUntil = hauntedUntil;
+            m_Player.ColoursUntil = coloursUntil;
         }
 
         /// <summary>
-        /// Owner: what the ailments do to this frame's input — a muddled head turns the keys round, a net or a stun holds
-        /// the legs; holding E tears the net. Also reads the patches under the feet (goo slows, smoke blinds, gas is gas).
+        /// Owner: what the ailments do to this frame's input — a muddled head turns the keys round, a dizzy one turns and
+        /// leans the view by itself, a net or a stun holds the legs; holding E tears the net. Also reads the patches under
+        /// the feet (goo slows, smoke blinds, gas is gas).
         /// </summary>
         internal PlayerInputState AilInput(PlayerInputState input)
         {
@@ -50,6 +56,10 @@ namespace Stealth.Player
             var muddle = m_Player.ActiveMuddle;
             input.Move = AilmentRules.Move(input.Move, muddle);
             input.Look = AilmentRules.Look(input.Look, muddle);
+            // the room swims round: the motor turns and leans the view (not a player lying down, not one at a safe's dial)
+            float dizzy = m_Player.Downed || m_Player.CrackingSafe != null ? 0f : AilmentRules.Dizziness(now, m_Player.DizzyUntil, AilmentTuning);
+            m_Player.Motor.Spin = dizzy * AilmentRules.Spin(now, m_Player.DizzyUntil, AilmentTuning);
+            m_Player.Motor.Tilt = dizzy * AilmentRules.Tilt(now, AilmentTuning);
             if (m_Player.Netted || m_Player.Stunned)
             {
                 input.Move = Vector2.zero;
@@ -99,6 +109,34 @@ namespace Stealth.Player
             m_Player.MuddledUntil = Session.ServerTime + AilmentTuning.MuddleTime;
         }
 
+        /// <summary>Server: the room swims round the player for a while (<see cref="AilmentRules.Spin"/>).</summary>
+        public void DizzyServer()
+        {
+            if (!m_Player.IsServer) return;
+            m_Player.DizzyUntil = Session.ServerTime + AilmentTuning.DizzyTime;
+        }
+
+        /// <summary>Server: the player hears the others' voices backwards for a while (<see cref="Stealth.Audio.VoicePlayback"/>).</summary>
+        public void HearBackwardsServer()
+        {
+            if (!m_Player.IsServer) return;
+            m_Player.BackwardsUntil = Session.ServerTime + AilmentTuning.BackwardsTime;
+        }
+
+        /// <summary>Server: the player's ears are haunted for a while (what they hear — <see cref="Stealth.Audio.AudioDirector"/>, on their own peer).</summary>
+        public void HauntServer()
+        {
+            if (!m_Player.IsServer) return;
+            m_Player.HauntedUntil = Session.ServerTime + AilmentTuning.HauntTime;
+        }
+
+        /// <summary>Server: the player's eyes go colour-mad for a while (what they see — <see cref="Stealth.Level.HauntedSight"/>, on their own peer).</summary>
+        public void ColoursServer()
+        {
+            if (!m_Player.IsServer) return;
+            m_Player.ColoursUntil = Session.ServerTime + AilmentTuning.ColoursTime;
+        }
+
         /// <summary>Server, every frame: a net falls off by itself in the end, and off a player who went down.</summary>
         internal void UpdateAilmentsServer()
         {
@@ -111,6 +149,10 @@ namespace Stealth.Player
             m_Player.StunnedUntil = 0;
             m_Player.MuddledUntil = 0;
             m_Player.Muddled = Muddle.None;
+            m_Player.DizzyUntil = 0;
+            m_Player.BackwardsUntil = 0;
+            m_Player.HauntedUntil = 0;
+            m_Player.ColoursUntil = 0;
         }
     }
 }

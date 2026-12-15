@@ -45,7 +45,6 @@ Coordinates: metres, Blender x right, **-y = front**, z up. Roles: `Body` (robot
 | worker_lift | AccentLiftArm, BodyLiftTray | CargoMotion's numbers: hinge (0, −0.15, 0.562), pin (0, −0.15, 1.405) at rest, booms at x ±0.4; the tray's bottom 0.015 under the pin (checked ±5 mm), the loot sits 0.023 over it (the tines' tops); swapped onto Robots/worker_lift by mesh name like the robots |
 | robot_sweeper | Body, Accent, Eye, AccentLidar, AccentWheel0..2 | wheels r 0.08, w 0.06 at (−.28,.18), (.28,.18), (0,−.3), z .08; AccentLidar centred on x=y=0, z 0.22 (spins); eye (0, −0.35, 0.5) |
 | robot_thumper | Body, Accent, Eye | tracks/feet within x ±0.69, y ±0.7; seismic pads on the floor at (±0.3, −0.85); eye (0, −0.8, 0.3) |
-| robot_sorter | Body, Accent, Eye | ~1.4 m; big colour lens around (0, −0.2, 1.25) |
 | robot_drone | Body, Accent, Eye, AccentRotor0..3 | rotors (+.42,+.42), (−.42,+.42), (+.42,−.42), (−.42,−.42) at z ≈ 0.065, span ≤ 0.36; body within z ±0.12; camera eye (0, −0.25, −0.1) |
 | robot_turret | Body, AccentHead, Eye | AccentHead (turns about x=y=0) within z ~1.15..1.45; **Eye does not turn** → glow on the mount/feet, not on the head |
 | robot_vacuum | Body, Accent, Eye | puck r 0.36, z −0.05..0.12; −z faces the room (it rides on the ceiling) |

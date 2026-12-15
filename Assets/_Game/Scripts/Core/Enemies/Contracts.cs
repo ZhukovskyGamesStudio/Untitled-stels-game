@@ -19,8 +19,6 @@ namespace Stealth.Enemies
         float GroundSpeed { get; }
         /// <summary>Flat velocity measured on the server (where they are heading: the robots' radio passes it on).</summary>
         Vector3 GroundVelocity => Vector3.zero;
-        /// <summary>Carries loot of this ItemCatalog colour (colour sorters).</summary>
-        bool Carries(int color);
         /// <summary>Server: deal one hit coming from <paramref name="source"/>; <paramref name="cause"/>: whose it is (the servants carry theirs to prison).</summary>
         void HitServer(Vector3 source, Stealth.Player.DownCause cause = Stealth.Player.DownCause.Servant);
         /// <summary>Lying with nobody holding them: a robot that carries players can lift this one.</summary>

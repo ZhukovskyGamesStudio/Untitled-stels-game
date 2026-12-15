@@ -92,6 +92,10 @@ namespace Stealth.Player
         public float BodyEyes { get; set; }
         /// <summary>How far the body's own eyes moved level to help a hand reach (world; <see cref="HumanRig.ViewLean"/>): the view goes with them.</summary>
         public Vector3 BodyLean { get; set; }
+        /// <summary>The free view turns by itself this fast, degrees per second, and the body with it (a dizzy head: <see cref="PlayerAilments"/> sets it every frame); not in a menu, not held to a seat or a ladder.</summary>
+        public float Spin { get; set; }
+        /// <summary>The view leans this far to a side, degrees (a dizzy head); not in a menu or at a screen.</summary>
+        public float Tilt { get; set; }
         /// <summary>Sitting in the car: no walking, falling or crouching (the car carries the player).</summary>
         public bool Seated { get; set; }
 
@@ -160,7 +164,8 @@ namespace Stealth.Player
 
             // Raw mouse delta, no smoothing: the camera reacts on the same frame.
             float sens = GameSettings.Sensitivity;
-            float turn = input.Look.x * sens;
+            // (a dizzy head turns the free view only: held to a seat or a ladder it would run to the limit and stay there)
+            float turn = input.Look.x * sens + (canAct && !LookHeld ? Spin * dt : 0f);
             if (LookHeld)
             {
                 // the body faces its anchor (a share of the look at most), the head turns within its limit
@@ -304,7 +309,7 @@ namespace Stealth.Player
             head.localPosition = new Vector3(bob.x, m_HeadHeight + bob.y + m_Dip, 0) + lean;
             m_Trauma = Mathf.Max(0f, m_Trauma - dt * 1.6f);
             var shake = MovementMath.Shake(m_Trauma, Time.time, 6f);
-            head.localRotation = Quaternion.Euler(m_Pitch + shake.x, HeadYaw + shake.y, (downed ? 25f : 0f) + shake.z);
+            head.localRotation = Quaternion.Euler(m_Pitch + shake.x, HeadYaw + shake.y, (downed ? 25f : 0f) + (canAct ? Tilt : 0f) + shake.z);
 
             // Field of view: a subtle widening while actually running fast.
             bool fast = IsSprinting && HorizontalSpeed > WalkSpeed + 0.5f;

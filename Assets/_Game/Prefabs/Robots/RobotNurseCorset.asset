@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5ec3dd943a189e46a34a294a8b275b7, type: 3}
+  m_Name: RobotNurseCorset
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Enemies.RobotDefinition
+  Body: {fileID: 8298984930388460255, guid: 2e02c403f18d3b14fa14fec8129fc114, type: 3}
+  Animation: {fileID: 11400000, guid: b3503d31258a8cb4b8540020c5a3482a, type: 2}
+  Behaviour: {fileID: 11400000, guid: a95e1d9712eca0748b85c37d779b2c63, type: 2}
+  Faction: 1
+  Sounds: {fileID: 11400000, guid: 84df089ea73c54a4780dbda4b7b58682, type: 2}

@@ -18,6 +18,7 @@ namespace Stealth.Player
         static IRunCommands Commands => Run.Commands;
         static GameShowroom Showroom => Run.Showroom;
         static GameZoo Zoo => Run.Zoo;
+        static GameWard Ward => Run.Ward;
 
         readonly PlayerController m_Player;
 
@@ -73,6 +74,7 @@ namespace Stealth.Player
                 case Cheat.ResetCamp: CampSite?.ResetCampServer(); break;
                 case Cheat.Showroom: Showroom?.ShowroomServer(); break;
                 case Cheat.Zoo: Zoo?.ZooServer(); break;
+                case Cheat.Ward: Ward?.WardServer(); break;
                 default:
                     if (cheat >= Cheat.StartHouse) Commands?.StartHouseServer((Stealth.Level.HouseKind)(cheat - Cheat.StartHouse));
                     break;

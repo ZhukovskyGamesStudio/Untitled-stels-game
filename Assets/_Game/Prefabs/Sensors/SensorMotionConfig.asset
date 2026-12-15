@@ -22,6 +22,6 @@ MonoBehaviour:
   AlarmCooldown: 6
   ForgetRate: 1
   Range: 9
-  ViewAngle: 100
+  ViewDown: 170
   SpeedThreshold: 0.35
   DetectionRate: 1.5

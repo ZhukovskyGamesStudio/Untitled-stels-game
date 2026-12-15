@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98dd59169d799d54b9bf2a4c4b333086, type: 3}
+  m_Name: RobotNurseSounds
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Enemies.RobotSoundSet
+  Motor: {fileID: 8300000, guid: 5b200af7c9d76d24ea77a6fed01b1c1a, type: 3}
+  MotorPitch: 1
+  MotorFullSpeed: 3.2
+  Charging: {fileID: 0}
+  Patrolling: {fileID: 0}
+  Chasing: {fileID: 0}
+  Speaks: 1
+  VoicePitch: 1
+  Lines: {fileID: 11400000, guid: 87346e58d7fc3d74f8ef2b0bf9295650, type: 2}
+  Steps: 0
+  Windup: {fileID: 8300000, guid: b649d14b828c56e4fb19f9d23aea4365, type: 3}
+  Strike: {fileID: 8300000, guid: e96ed1c92310e454fa19babce43009f3, type: 3}

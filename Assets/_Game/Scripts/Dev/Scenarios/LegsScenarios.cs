@@ -86,7 +86,7 @@ namespace Stealth.Dev
                     yield return new WaitForSeconds(0.45f);
                     yield return Shot($"{kind}_walk_{i}");
                 }
-                var legs = obj.GetComponent<ProceduralLegs>();
+                var legs = obj.GetComponentInChildren<ProceduralLegs>(true);
                 Log($"{kind}: legs {(legs != null ? legs.Legs.Length : 0)}, speed {obj.GetComponent<RobotAnimator>().Speed:0.0}");
                 Session.Despawn(obj);
                 yield return new WaitForSeconds(0.3f);

@@ -19,7 +19,7 @@ namespace Stealth.EditorTools
     {
         static readonly string[] Robots =
         {
-            "Guard", "Gunner", "Maniac", "Nurse", "Thumper", "Sorter", "Sweeper", "Driller", "Mimic", "Drone", "Banshee",
+            "Guard", "Gunner", "Maniac", "Nurse", "Thumper", "Sweeper", "Driller", "Mimic", "Drone", "Banshee",
             "Exterminator", "Salesman", "Spider",
         };
         const float Step = 1f / 60f;
@@ -69,14 +69,14 @@ namespace Stealth.EditorTools
             foreach (string name in Robots)
             {
                 if (only.Length > 0 && !only.Contains(name.ToLowerInvariant())) continue;
-                var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Robots/Robot{name}.prefab"));
+                var go = PlaceRobot(name);
                 SurfaceSheet.Dress(go, styles, style, null, true);
                 foreach (var line in go.GetComponentsInChildren<LineRenderer>(true)) line.enabled = false;
                 var robot = go.GetComponent<RobotController>();
                 var spider = go.GetComponent<SpiderBot>();
                 var anim = go.GetComponent<RobotAnimator>();
-                var legs = go.GetComponent<ProceduralLegs>();
-                var model = go.transform.Find("Model");
+                var legs = go.GetComponentInChildren<ProceduralLegs>(true);
+                var model = anim != null && anim.Model != null ? anim.Model : go.transform.Find("Model");
                 float hover = robot != null ? robot.Traits.HoverHeight : 0f;
                 go.transform.SetPositionAndRotation(Vector3.up * hover, Quaternion.identity);
                 var kind = robot != null ? robot.Traits.Attack : AttackKind.Hit;
@@ -154,7 +154,7 @@ namespace Stealth.EditorTools
 
         static readonly string[] Mobile =
         {
-            "Guard", "Gunner", "Warden", "Maniac", "Nurse", "Drone", "Worker", "Repairman", "Sorter", "Driller", "Mimic",
+            "Guard", "Gunner", "Warden", "Maniac", "Nurse", "Drone", "Worker", "Repairman", "Driller", "Mimic",
             "Exterminator", "Salesman", "Listener", "Banshee", "Thumper", "Sweeper", "Smoker", "Polluter",
         };
 
@@ -195,12 +195,15 @@ namespace Stealth.EditorTools
             string pick = (System.Environment.GetEnvironmentVariable("ONLY") ?? "").ToLowerInvariant();
             var robots = pick.Length > 0 ? Mobile.Where(m => pick.Split(',').Contains(m.ToLowerInvariant())).ToArray() : Mobile;
             float low = string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("LOW")) ? 0f : -0.5f;
+            // HACKED=1 — switched off, settled into its switched-off pose (→ looks_hacked0..3.png)
+            bool hacked = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("HACKED"));
             for (int i = 0; i < robots.Length; i++)
             {
                 if (i % perSheet == 0) sheet = new Texture2D(tile * perSheet, tile * 2, TextureFormat.RGB24, false);
-                var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Robots/Robot{robots[i]}.prefab"));
+                var go = PlaceRobot(robots[i]);
                 SurfaceSheet.Dress(go, styles, styles.Default, null, true);
                 foreach (var line in go.GetComponentsInChildren<LineRenderer>(true)) line.enabled = false;
+                if (hacked) SwitchOff(go);
                 var bounds = new Bounds();
                 bool any = false;
                 foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
@@ -226,10 +229,39 @@ namespace Stealth.EditorTools
                 if (i % perSheet == perSheet - 1 || i == robots.Length - 1)
                 {
                     sheet.Apply();
-                    File.WriteAllBytes(Path.Combine(dir, $"looks{i / perSheet}.png"), sheet.EncodeToPNG());
+                    File.WriteAllBytes(Path.Combine(dir, $"looks{(hacked ? "_hacked" : "")}{i / perSheet}.png"), sheet.EncodeToPNG());
                     Object.DestroyImmediate(sheet);
                 }
             }
+        }
+
+        /// <summary>The robot hacked as every peer shows it, its body given two seconds to settle into its switched-off pose.</summary>
+        static void SwitchOff(GameObject go)
+        {
+            var detector = go.GetComponent<Detector>();
+            var anim = go.GetComponent<RobotAnimator>();
+            if (detector == null || anim == null) return;
+            anim.Setup();
+            var state = DetectorSnapshot.Initial;
+            state.Hacked = true;
+            detector.ApplyReplicated(state);
+            for (int i = 0; i < 120; i++) anim.Tick(Step);
+        }
+
+        /// <summary>
+        /// A copy of robot <c>Robot&lt;name&gt;</c> in the scene, as the game shows it: a shell made of parts is put together
+        /// (<see cref="MadeOfParts.Assemble"/>; nothing wakes in edit mode).
+        /// </summary>
+        internal static GameObject PlaceRobot(string name) =>
+            PlaceRobotPrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Robots/Robot{name}.prefab"));
+
+        /// <summary>A copy of a robot or device prefab in the scene, put together if it is made of parts.</summary>
+        internal static GameObject PlaceRobotPrefab(GameObject prefab)
+        {
+            var go = Object.Instantiate(prefab);
+            go.name = prefab.name;
+            MadeOfParts.Assemble(go);
+            return go;
         }
 
         public static void Batch()

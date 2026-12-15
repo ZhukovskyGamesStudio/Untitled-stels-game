@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c4ac0eecbd02984fb5c5f7d37f20b73, type: 3}
+  m_Name: RobotNurseLines
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Enemies.RobotLineSet
+  Spotted:
+  - {fileID: 8300000, guid: 5eda8eb1b1c53874689ab49e6f7bec83, type: 3}
+  - {fileID: 8300000, guid: 5a5c71c58d8e850448faf85f0de6cfde, type: 3}
+  - {fileID: 8300000, guid: 83ebcd3c1673c4d44af61b30133ee2d3, type: 3}
+  - {fileID: 8300000, guid: 50e737160e0372c4d949ca4af6ad9b30, type: 3}
+  - {fileID: 8300000, guid: f29a1ccfb787dc84486c59d66155c15c, type: 3}
+  Chase:
+  - {fileID: 8300000, guid: ed4d46a624036294cb76544b6da41742, type: 3}
+  - {fileID: 8300000, guid: 7c45e2f5d48d5b043abb1875da1def52, type: 3}
+  - {fileID: 8300000, guid: 6f5a4d3d552381a419e0823d359243d6, type: 3}
+  - {fileID: 8300000, guid: f65a036599fdd344ab7671b8e2e5bf11, type: 3}
+  - {fileID: 8300000, guid: 5a1d4eb2739ee1849962ef6f97093c29, type: 3}
+  - {fileID: 8300000, guid: a7663a6c2df55bf4cb1304a122911cec, type: 3}
+  - {fileID: 8300000, guid: 20ccb16f4a082244a8cfd4ba02729407, type: 3}
+  - {fileID: 8300000, guid: adc7a752f5fbe2e4089fb4be38099f65, type: 3}
+  - {fileID: 8300000, guid: 61cf528536ea5b34abb083858853ea30, type: 3}
+  - {fileID: 8300000, guid: 2e04744957dbfa943bd0a1b3372c677e, type: 3}
+  Lost:
+  - {fileID: 8300000, guid: 2cca8540d12f79341a6c85718222875d, type: 3}
+  - {fileID: 8300000, guid: f6abde08548d84941863e4f4dd8b0cd0, type: 3}
+  - {fileID: 8300000, guid: 4c39f6683ef04d441b43ddc0859cfdaf, type: 3}
+  - {fileID: 8300000, guid: 6f8a019a96587884e9fae71ed5ad71e7, type: 3}
+  Downed:
+  - {fileID: 8300000, guid: a78a13b324162404890037cff245269f, type: 3}
+  - {fileID: 8300000, guid: e1ac3353569e52b4482a2b01cad873fb, type: 3}
+  - {fileID: 8300000, guid: 4993b969affeacc4294cf82712f008c2, type: 3}
+  - {fileID: 8300000, guid: ea6e05591b7d568449448d83c5e17eb6, type: 3}
+  Dragging:
+  - {fileID: 8300000, guid: 5ffd7790ef101414196a41980a07832d, type: 3}
+  - {fileID: 8300000, guid: be1d364fa7b99aa44b6293ebc0eadf18, type: 3}
+  - {fileID: 8300000, guid: b7fb945754ac93f41889011c11d3a2ea, type: 3}
+  - {fileID: 8300000, guid: 76495c0665f72a742acb1ac25a31aab7, type: 3}
+  Bedded:
+  - {fileID: 8300000, guid: 8641e6f28accf264997e2235503ed407, type: 3}
+  - {fileID: 8300000, guid: 8bca9d26719a6994fbd26584dd1a71f7, type: 3}
+  - {fileID: 8300000, guid: 11de53a6d46dbf247ba9f4f6ae3f6fc9, type: 3}
+  Foe:
+  - {fileID: 8300000, guid: 412fe981505ac6148bb55ccf043f2058, type: 3}
+  - {fileID: 8300000, guid: fa0453247dc29c64084effe242fa1ed6, type: 3}
+  - {fileID: 8300000, guid: 01d42e75e0b793949a473626e73b2f1c, type: 3}
+  - {fileID: 8300000, guid: af2d4612143675941bc75a0a8a1a8fb0, type: 3}
+  - {fileID: 8300000, guid: e04301ebd667a8f4abb42aab9adfbc27, type: 3}
+  - {fileID: 8300000, guid: 1ed604fa9f7787246a55d270447b497d, type: 3}
+  - {fileID: 8300000, guid: e2a10eeb27f3f2a4c9c325bda2c5e8c7, type: 3}
+  - {fileID: 8300000, guid: 568d452a19c5b894f9f25a5ae4fc092d, type: 3}
+  Rounds:
+  - {fileID: 8300000, guid: afd29d64d6341d744b989e954747f849, type: 3}
+  - {fileID: 8300000, guid: 605526e613d581d4aac08da950954161, type: 3}
+  - {fileID: 8300000, guid: 5b63598896f54a647841141bbabc373a, type: 3}
+  - {fileID: 8300000, guid: 78c88e04898bcfb45bfede9e9eca9adf, type: 3}
+  - {fileID: 8300000, guid: bada2d198ae511048ab85200604cc17b, type: 3}
+  - {fileID: 8300000, guid: fa864bc1700138c41942bc3bb7975128, type: 3}
+  Pitch: 1
+  MurmurMin: 18
+  MurmurMax: 40
+  TauntMin: 6
+  TauntMax: 12

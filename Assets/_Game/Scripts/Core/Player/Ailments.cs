@@ -3,8 +3,15 @@ using UnityEngine;
 
 namespace Stealth.Player
 {
-    /// <summary>A muddled head after the nurse's sedative (replicated: append only): the controls lie.</summary>
+    /// <summary>
+    /// A muddled head, one of the nurse's sedative's after-effects (replicated: append only): the controls lie. The others
+    /// are times, not kinds: the room swims round (<see cref="AilmentRules.Spin"/>) and voices are heard backwards
+    /// (<see cref="Stealth.Audio.VoiceReverser"/>).
+    /// </summary>
     public enum Muddle : byte { None, Inverted, Mirrored }
+
+    /// <summary>The one after-effect a sleeper wakes from the nurse's bed with (<see cref="AilmentRules.WakeWith"/>).</summary>
+    public enum Sedation : byte { Muddle, Dizzy, Backwards, Haunted, Colours }
 
     /// <summary>Tuning of what robots do to a player short of knocking them out (PlayerConfig → Ailments).</summary>
     [System.Serializable]
@@ -12,6 +19,38 @@ namespace Stealth.Player
     {
         [Tooltip("Seconds the muddled head lasts after waking in the hospital bed.")]
         public float MuddleTime = 40f;
+        [Tooltip("Seconds the room swims round the player after waking in the hospital bed (the view turns by itself).")]
+        public float DizzyTime = 30f;
+        [Tooltip("How fast the view turns at the height of a wave, degrees per second.")]
+        [SerializeField] internal float DizzySpin = 40f;
+        [Tooltip("Share of that speed left between two waves (0 — the room stops for a moment, 1 — a steady turn).")]
+        [Range(0f, 1f)] [SerializeField] internal float DizzyLull = 0.25f;
+        [Tooltip("Seconds from one wave of the spin to the next.")]
+        [SerializeField] internal float DizzyWave = 4f;
+        [Tooltip("The view leans this far to each side as the room swims, degrees.")]
+        [SerializeField] internal float DizzyTilt = 9f;
+        [Tooltip("The dizziness dies away over its last seconds.")]
+        [SerializeField] internal float DizzyFade = 6f;
+        [Tooltip("Seconds voices are heard backwards after waking in the hospital bed — teammates' (how a phrase is cut — Audio → Voice) and the robots' lines.")]
+        public float BackwardsTime = 45f;
+        [Tooltip("Seconds of the haunted ears after waking in the hospital bed: a ringing hiss, voices, a child's laugh and whispers that are not there, the real world dull (Stealth.Audio.HauntRules).")]
+        public float HauntTime = 45f;
+        [Tooltip("The haunted ears come on over this many seconds and go over the last this-many-times-two.")]
+        [SerializeField] internal float HauntFade = 3f;
+        [Tooltip("How dull the world sounds at the height of the haunting: the low-pass at the ears, Hz (22000 — not at all).")]
+        [SerializeField] internal float HauntMuffle = 750f;
+        [Tooltip("Seconds between two things heard that are not there: the least and the most.")]
+        [SerializeField] internal float HauntEveryMin = 2.5f, HauntEveryMax = 7f;
+        [Tooltip("How far round the player they seem to be, metres: the least and the most.")]
+        [SerializeField] internal float HauntNear = 1.5f, HauntFar = 7f;
+        [Tooltip("Loudness of the ears' ringing hiss and of the murmur of people never quite heard, at the height of the haunting.")]
+        [Range(0f, 1f)] public float HauntRing = 0.3f, HauntCrowd = 0.35f;
+        [Tooltip("Loudness of each voice, laugh or whisper that is not there.")]
+        [Range(0f, 1f)] public float HauntVoice = 0.8f;
+        [Tooltip("Seconds of the colour-mad eyes after waking in the hospital bed: the house in loud wrong colours, robots looking harmless and teammates like robots in a chase (Stealth.Level.HauntedSight; only on the sleeper's own screen).")]
+        public float ColoursTime = 40f;
+        [Tooltip("The colour-mad eyes come on over this many seconds and go over the last this-many-times-two.")]
+        [SerializeField] internal float ColoursFade = 3f;
         [Tooltip("Seconds of E to tear out of a drone's net.")]
         public float NetHoldTime = 3f;
         [Tooltip("The net falls off by itself after this long, seconds.")]
@@ -36,8 +75,79 @@ namespace Stealth.Player
         /// <summary>The mouse lies too when everything is inverted.</summary>
         public static Vector2 Look(Vector2 look, Muddle muddle) => muddle == Muddle.Inverted ? new Vector2(look.x, -look.y) : look;
 
+        /// <summary>How many after-effects a sleeper can wake with.</summary>
+        public const int Sedations = 5;
+
+        /// <summary>
+        /// Which one after-effect the <paramref name="wake"/>-th waking of a player (0, 1, 2… in the run) brings: every
+        /// round of <see cref="Sedations"/> wakings brings each once, in its own seeded order, and a round never begins with
+        /// the one the last ended on — so no two wakings in a row are alike, and a few naps show them all.
+        /// </summary>
+        public static Sedation WakeWith(int seed, int wake)
+        {
+            wake = Mathf.Max(0, wake);
+            int round = wake / Sedations;
+            var order = Round(seed, round);
+            if (round > 0 && order[0] == Round(seed, round - 1)[Sedations - 1]) (order[0], order[1]) = (order[1], order[0]);
+            return (Sedation)order[wake % Sedations];
+        }
+
+        static int[] Round(int seed, int round)
+        {
+            var order = new int[Sedations];
+            for (int i = 0; i < Sedations; i++) order[i] = i;
+            var rng = new System.Random(Stealth.Level.LevelRandom.Mix(seed, round, Sedations));
+            for (int i = Sedations - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (order[i], order[j]) = (order[j], order[i]);
+            }
+            return order;
+        }
+
         /// <summary>Which muddle a sleeper wakes with (by a seeded number).</summary>
         public static Muddle Pick(int seed) => (seed & 1) == 0 ? Muddle.Inverted : Muddle.Mirrored;
+
+        /// <summary>How dizzy now, 0..1: all of it, then dying away over the last <see cref="AilmentSettings.DizzyFade"/> seconds.</summary>
+        public static float Dizziness(double now, double until, AilmentSettings s) =>
+            until <= now ? 0f : Mathf.Clamp01((float)(until - now) / Mathf.Max(0.01f, s.DizzyFade));
+
+        /// <summary>
+        /// How colour-mad the eyes are now, 0..1: coming on over <see cref="AilmentSettings.ColoursFade"/> seconds from the
+        /// waking, going over the last twice that (the shaders blend the house's wrong colours in by it).
+        /// </summary>
+        public static float Colours(double now, double until, AilmentSettings s)
+        {
+            if (until <= now) return 0f;
+            float fade = Mathf.Max(0.01f, s.ColoursFade);
+            float left = (float)(until - now), gone = s.ColoursTime - left;
+            return Mathf.Clamp01(Mathf.Min(gone / fade, left / (2f * fade)));
+        }
+
+        /// <summary>
+        /// The room swims round the player: the turn of the view by itself, degrees per second at full dizziness. One way
+        /// for the whole spell (which — by the second it ends on), never steady: it surges and nearly stops in waves, so
+        /// no steady hand on the mouse cancels it.
+        /// </summary>
+        public static float Spin(double now, double until, AilmentSettings s)
+        {
+            float way = ((long)System.Math.Floor(until) & 1) == 0 ? 1f : -1f;
+            float wave = 0.5f + 0.5f * Mathf.Sin(Phase(now, s.DizzyWave));
+            return way * s.DizzySpin * Mathf.Lerp(s.DizzyLull, 1f, wave);
+        }
+
+        /// <summary>The lean of the view to a side as the room swims, degrees at full dizziness (slower than the waves of the spin, out of step with them).</summary>
+        public static float Tilt(double now, AilmentSettings s) => s.DizzyTilt * Mathf.Sin(Phase(now, s.DizzyWave * TiltWave));
+
+        /// <summary>The lean's wave is this many of the spin's.</summary>
+        const float TiltWave = 1.7f;
+
+        /// <summary>Where in a wave of this many seconds the clock is, radians (the clock is the server's: taken in double).</summary>
+        static float Phase(double now, float seconds)
+        {
+            double wave = System.Math.Max(0.1, seconds);
+            return (float)(now % wave / wave * 2.0 * System.Math.PI);
+        }
 
         /// <summary>Share of the speed left: none in a net or stunned, a part of it in the goo.</summary>
         public static float Speed(bool goo, bool netted, bool stunned, AilmentSettings s) => netted || stunned ? 0f : goo ? s.GooSpeed : 1f;

@@ -108,6 +108,15 @@ namespace Stealth.Audio
         [Tooltip("Petted; asleep in the trunk; a sniff sat waiting; a squeak at an alarm; the leap into a grate, the drop out of one; the hop into or out of the car's bed.")]
         [SerializeField] internal AudioClip MuleHappy, MuleSnore, MuleSniff, MuleSqueak, MuleLeap, MuleDrop, MuleHop;
 
+        [Header("The haunted ears (after the nurse's bed)")]
+        [Tooltip("What the haunted ears hear that is not there (Tools/Audio/recorded.py haunt_*): a child's voice, a giggle, a laugh, a breath.")]
+        [SerializeField] internal AudioClip[] HauntChild = new AudioClip[0], HauntGiggle = new AudioClip[0], HauntLaugh = new AudioClip[0];
+        [SerializeField] internal AudioClip HauntBreath;
+        [Tooltip("The whispered lines, the same five in each language (Tools/Audio/haunt_voices.py).")]
+        [SerializeField] internal AudioClip[] HauntWhisperRu = new AudioClip[0], HauntWhisperEn = new AudioClip[0];
+        [Tooltip("Loops under it all: the ears' ringing hiss and the murmur of people never quite heard.")]
+        [SerializeField] internal AudioClip HauntRing, HauntCrowd;
+
         [Header("Music")]
         [SerializeField] internal AudioClip MenuMusic, ExploreMusic, ChaseMusic;
         [Tooltip("The car radio's cassettes, one song each (Tools/Audio/generate_cassettes.py; index = the cassette's colour byte).")]

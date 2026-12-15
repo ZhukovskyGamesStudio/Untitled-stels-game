@@ -32,10 +32,13 @@ namespace Stealth.Tests
         public void EveryRobotAndDeviceHasItsConfigNextToThePrefab()
         {
             int count = 0;
+            // another look of a kind (the nurse's second) is the same robot: its config is its kind's, counted once
+            var looks = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Network/Session.prefab").GetComponent<GameManager>().RobotLooks;
             foreach (var path in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/_Game/Prefabs" }).Select(AssetDatabase.GUIDToAssetPath))
             {
                 var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                ScriptableObject profile = go.GetComponent<Detector>()?.ProfileBase;
+                if (looks.Contains(go)) continue;
+                ScriptableObject profile = BehaviourOf(go);
                 if (go.GetComponent<LaserGate>() != null) profile = go.GetComponent<LaserGate>().Profile;
                 if (go.GetComponent<Detector>() == null && go.GetComponent<LaserGate>() == null) continue;
                 count++;
@@ -45,6 +48,14 @@ namespace Stealth.Tests
                 Assert.AreEqual(System.IO.Path.GetFileNameWithoutExtension(path) + "Config", System.IO.Path.GetFileNameWithoutExtension(configPath));
             }
             Assert.AreEqual(RobotRoster.Kinds.Length + 1, count, "every kind and the laser gate");
+        }
+
+        /// <summary>A robot's or device's config: one made of parts names it in its definition (its shell holds none).</summary>
+        static ScriptableObject BehaviourOf(GameObject go)
+        {
+            if (MadeOfParts.Is(go)) return MadeOfParts.BehaviourOf(go);
+            var detector = go.GetComponent<Detector>();
+            return detector != null ? detector.ProfileBase : null;
         }
 
         [Test]
@@ -65,13 +76,14 @@ namespace Stealth.Tests
         public void EveryMobileRobotHasItsOwnProfile()
         {
             var profiles = AssetDatabase.FindAssets("t:RobotProfile", new[] { "Assets/_Game/Prefabs/Robots" });
-            Assert.GreaterOrEqual(profiles.Length, 7, "guard, listener, drone, thumper, sorter, worker, sweeper");
-            var guard = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Robots/RobotGuard.prefab").GetComponent<RobotController>();
-            var listener = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Robots/RobotListener.prefab").GetComponent<RobotController>();
-            Assert.AreNotSame(guard.Profile, listener.Profile);
+            Assert.GreaterOrEqual(profiles.Length, 6, "guard, listener, drone, thumper, worker, sweeper");
+            RobotProfile Load(string name) => (RobotProfile)BehaviourOf(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Robots/{name}.prefab"));
+            var guard = Load("RobotGuard");
+            var listener = Load("RobotListener");
+            Assert.AreNotSame(guard, listener);
             Assert.IsTrue(guard.Senses.HasEyes);
             Assert.Greater(listener.Senses.HearingMultiplier, 0f);
-            var repairman = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Robots/RobotRepairman.prefab").GetComponent<RobotController>();
+            var repairman = Load("RobotRepairman");
             Assert.IsTrue(repairman.Senses.HasEyes, "the repairman sees…");
             Assert.AreEqual(0f, repairman.Senses.HearingMultiplier, "…but never hears a player");
         }

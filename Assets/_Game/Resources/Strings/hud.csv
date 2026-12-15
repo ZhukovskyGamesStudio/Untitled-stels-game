@@ -295,3 +295,4 @@ hud.job.sealed_find,Найдите люк конспиролога,Find the cons
 hud.job.sealed_codes,Наберите коды на люке {0}/{1},Enter the hatch's codes {0}/{1}
 hud.job.sealed_open,Спуститесь в люк,Go down the hatch
 hud.job.sealed_done,Комната конспиролога вскрыта,The conspiracy theorist's room is open
+hud.awareness,{0}%,{0}%

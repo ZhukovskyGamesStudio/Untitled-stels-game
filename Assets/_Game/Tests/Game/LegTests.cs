@@ -46,8 +46,8 @@ namespace Stealth.Tests
         [TestCase("RobotSpider", 8)]
         public void WalkersHaveALegRig(string prefab, int count)
         {
-            var go = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Robots/{prefab}.prefab");
-            var legs = go.GetComponent<ProceduralLegs>();
+            using var robot = new AssembledRobot(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Robots/{prefab}.prefab"));
+            var legs = robot.Go.GetComponentInChildren<ProceduralLegs>(true); // (a robot made of parts: its body's)
             Assert.IsNotNull(legs, $"{prefab} walks on its legs");
             Assert.AreEqual(count, legs.Legs.Length);
             foreach (var leg in legs.Legs)

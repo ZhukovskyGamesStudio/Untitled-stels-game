@@ -2,7 +2,7 @@
 nurse (медсестра). Base models only (no per-style bestiary variants yet), built on shapes.py like guard_mk2.py.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/danger_bots_a.py -- <models_root> [names]
-      names: robot_warden robot_repairman robot_smoker robot_relay robot_nurse (none = all)
+      names: robot_warden robot_repairman robot_smoker robot_relay (none = all; the nurse: Tools/Blender/nurse.py)
 Writes <models_root>/Robots/<name>.fbx — <models_root> is Assets/_Game/Art/Models for the game (AssetBuilder.Model finds
 the file by name anywhere under it), a scratch folder while iterating.
 
@@ -512,8 +512,8 @@ def nurse():
     return P, {}
 
 
-DESIGNS = {"robot_warden": warden, "robot_repairman": repairman, "robot_smoker": smoker, "robot_relay": relay,
-           "robot_nurse": nurse}
+# (the nurse is now Tools/Blender/nurse.py — robot_nurse and robot_nurse_corset; nurse() above is the old model, kept)
+DESIGNS = {"robot_warden": warden, "robot_repairman": repairman, "robot_smoker": smoker, "robot_relay": relay}
 
 
 def build(name):

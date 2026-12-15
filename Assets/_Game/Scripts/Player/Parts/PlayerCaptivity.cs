@@ -17,9 +17,6 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerCaptivity
     {
-        // what it takes from the run (null with no game)
-        static GameDanger Danger => Run.Danger;
-
         readonly PlayerController m_Player;
 
         internal PlayerCaptivity(PlayerController owner)
@@ -134,7 +131,6 @@ namespace Stealth.Player
             m_Player.CaptiveSpot = at;
             m_Player.HeldSince = Time.time;
             m_Player.Fetcher = null;
-            Danger?.RaiseDangerServer(DangerEvent.Capture);
         }
 
         /// <summary>Server: brought round (a teammate, or a lone player's own way back): free of whatever held them, on their feet.</summary>

@@ -16,10 +16,8 @@ namespace Stealth.Tests
         public bool IsDown { get; set; }
         public float GroundSpeed { get; set; }
         public Vector3 GroundVelocity { get; set; }
-        public int CarriedColor = -1;
         public int Hits;
 
-        public bool Carries(int color) => color == CarriedColor;
         public Stealth.Player.DownCause LastCause;
         /// <summary>A hit puts it down (one hit and you lie), as in the game.</summary>
         public bool FallsWhenHit;

@@ -581,8 +581,8 @@ namespace Stealth.Level
         /// </summary>
         public Rect RoomRectAt(Vector3 p)
         {
-            // a pen of the cheat's robot zoo is its robot's room
-            if (Pens.Count > 0 && p.y > PensY - 1f && RobotZoo.PenAt(Pens, p) is int pen && pen >= 0) return Pens[pen];
+            // a pen of the cheat's robot zoo is its robot's room, and so is the cheat's ward its nurse's
+            if (CheatRoomAt(p, out var own, out _)) return own;
             var r = RoomAt(p);
             if (r == null) return new Rect(p.x - 5f, p.z - 5f, 10f, 10f);
             var q = new Vector2(p.x, p.z);
@@ -612,12 +612,40 @@ namespace Stealth.Level
         [System.NonSerialized] public readonly List<Rect> Pens = new();
         [System.NonSerialized] public float PensY;
 
+        /// <summary>The nurse's ward of the cheat panel, once built here (<see cref="NurseWard"/>): its platform, its room (inside, x/z) and their floor's height.</summary>
+        [System.NonSerialized] public Rect WardArea, Ward;
+        [System.NonSerialized] public float WardY;
+
+        /// <summary>
+        /// The room of a cheat platform the point is in — a pen of the robot zoo, the nurse's ward — and its floor's height:
+        /// the whole world of the robot put there (its rounds, its navmesh).
+        /// </summary>
+        public bool CheatRoomAt(Vector3 p, out Rect room, out float y)
+        {
+            if (Pens.Count > 0 && p.y > PensY - 1f && RobotZoo.PenAt(Pens, p) is int pen && pen >= 0)
+            {
+                room = Pens[pen];
+                y = PensY;
+                return true;
+            }
+            if (Ward.width > 0f && p.y > WardY - 1f && Ward.Contains(new Vector2(p.x, p.z)))
+            {
+                room = Ward;
+                y = WardY;
+                return true;
+            }
+            room = default;
+            y = 0f;
+            return false;
+        }
+
         /// <summary>Inside the building footprint (gas is everywhere else, a courtyard too).</summary>
         public bool IsInside(Vector3 p)
         {
             if (p.y < Underground) return true; // the basement, its tunnels and the sewer under it: no gas down there
             if (Showroom.width > 0f && p.y > ShowroomY - 1f && Showroom.Contains(new Vector2(p.x, p.z))) return true; // the cheat's furniture showroom
             if (Zoo.width > 0f && p.y > PensY - 1f && Zoo.Contains(new Vector2(p.x, p.z))) return true;               // and its robot zoo
+            if (WardArea.width > 0f && p.y > WardY - 1f && WardArea.Contains(new Vector2(p.x, p.z))) return true;     // and its nurse's ward
             if (Basement.Contains(Cellar, p)) return true;
             if (Plan == null) return false;
             // (a balcony is outside: the gas is out there too, its clock runs as on the street)

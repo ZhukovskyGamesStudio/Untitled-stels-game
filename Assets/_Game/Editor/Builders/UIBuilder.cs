@@ -730,9 +730,17 @@ namespace Stealth.EditorTools
             return view;
         }
 
-        /// <summary>The pictures of the robots and devices, one per <see cref="Stealth.Level.RobotKind"/> (Tools/Art/generate_icons.py robot_*).</summary>
-        internal static Sprite[] RobotKindIcons() => System.Enum.GetNames(typeof(Stealth.Level.RobotKind))
-            .Select(n => HudBuilder.Icon("robot_" + n.ToLowerInvariant())).ToArray();
+        /// <summary>
+        /// The pictures of the robots and devices by kind number (<see cref="Stealth.Level.RobotKind"/>, Tools/Art/generate_icons.py
+        /// robot_*): <see cref="Stealth.Level.RobotRoster.KindCount"/> slots, the numbers no robot has any more empty — the
+        /// readers index it by (int)kind.
+        /// </summary>
+        internal static Sprite[] RobotKindIcons()
+        {
+            var icons = new Sprite[Stealth.Level.RobotRoster.KindCount];
+            foreach (var k in Stealth.Level.RobotRoster.Kinds) icons[(int)k] = HudBuilder.Icon("robot_" + k.ToString().ToLowerInvariant());
+            return icons;
+        }
 
         /// <summary>A plain bar over the world: a dark track, the fill (pivot left, stretched by anchorMax.x).</summary>
         internal static BarView Bar(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size, Color background, Color fill, float inset)

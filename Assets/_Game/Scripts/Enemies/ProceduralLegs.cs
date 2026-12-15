@@ -62,9 +62,9 @@ namespace Stealth.Enemies
         /// <summary>Remembers the legs at rest (the game's Awake; a still picture's tool calls it itself).</summary>
         public void Setup()
         {
-            var detector = GetComponent<Detector>();
+            var detector = GetComponentInParent<Detector>(true); // (on a robot made of parts the legs are its body's, under it)
             Detector = detector;
-            if (detector != null && detector.ProfileBase != null) m_S = detector.ProfileBase.Animation;
+            if (detector != null && detector.Animation != null) m_S = detector.Animation;
             foreach (var leg in Legs)
             {
                 if (leg.Hip == null || leg.Knee == null) continue;
@@ -146,7 +146,8 @@ namespace Stealth.Enemies
             for (int i = 0; i < n; i++)
             {
                 var h = s_Hits[i];
-                if (h.collider.transform.IsChildOf(transform) || h.distance >= best) continue;
+                // (its own robot's colliders too: on a robot made of parts the legs are the body's, under the robot's capsule)
+                if (h.collider.transform.IsChildOf(Detector != null ? Detector.transform : transform) || h.distance >= best) continue;
                 best = h.distance;
                 point = h.point;
             }

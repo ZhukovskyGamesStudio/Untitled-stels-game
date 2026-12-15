@@ -87,6 +87,8 @@ namespace Stealth.Player
         [SerializeField] internal Transform Head;
         public Camera Camera;
         [SerializeField] internal AudioListener Listener;
+        [Tooltip("The low-pass on the ears: the haunted ears dull the world through it (AudioDirector.UpdateHaunt).")]
+        [SerializeField] internal AudioLowPassFilter ListenerMuffle;
         [Tooltip("Plays this player's voice chat from the mouth (others hear it; the owner does not).")]
         public Stealth.Audio.VoicePlayback Voice;
         [SerializeField] internal Transform Model;
@@ -220,7 +222,6 @@ namespace Stealth.Player
         internal float m_DownedSince;
         public float GroundSpeed => ServerSpeed;
         public Vector3 GroundVelocity => ServerVelocity;
-        public bool Carries(int color) => m_Inventory != null && m_Inventory.Backpack.Carries(color);
 
         static readonly (GameAction, byte)[] BotKeys = { (GameAction.BotCall, 0), (GameAction.BotExit, 1) };
         internal PlayerInventory m_Inventory;
@@ -614,6 +615,21 @@ namespace Stealth.Player
         public Muddle Muddled { get; internal set; }
 
         public double MuddledUntil { get; internal set; }
+
+        /// <summary>Server-owned: the room swims round the player until this server time (after the nurse's bed).</summary>
+        public double DizzyUntil { get; internal set; }
+
+        /// <summary>Server-owned: teammates' voices are heard backwards until this server time (after the nurse's bed).</summary>
+        public double BackwardsUntil { get; internal set; }
+
+        /// <summary>Server-owned: the ears are haunted until this server time (after the nurse's bed, Stealth.Audio.HauntRules).</summary>
+        public double HauntedUntil { get; internal set; }
+
+        /// <summary>Server-owned: the eyes see the house in wrong colours until this server time (after the nurse's bed, Stealth.Level.HauntedSight).</summary>
+        public double ColoursUntil { get; internal set; }
+
+        /// <summary>This player hears voices backwards now: the others' and the robots' lines.</summary>
+        public bool HearsBackwards => Session.ServerTime < BackwardsUntil;
 
         public bool Stunned => Session.ServerTime < StunnedUntil;
 

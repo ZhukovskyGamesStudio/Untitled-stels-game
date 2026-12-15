@@ -197,12 +197,13 @@ namespace Stealth.EditorTools
 
         static bool RecordedClipsMissing(SoundBank b) =>
             new[] { b.StepConcrete, b.StepTile, b.StepWood, b.StepSoft, b.StepCarpet, b.StepMetal, b.StepWet, b.GasCough, b.WorkHack, b.WorkPick, b.WorkScrew, b.WorkUnit, b.LadderFoot, b.LadderHand,
-                     b.MuleStep, b.MulePack, b.MuleDuct, b.MuleChatter, b.Cassettes, b.GuardSteps, b.HeavySteps, b.StompSteps, b.LightSteps, b.SpiderSteps }
+                     b.MuleStep, b.MulePack, b.MuleDuct, b.MuleChatter, b.Cassettes, b.GuardSteps, b.HeavySteps, b.StompSteps, b.LightSteps, b.SpiderSteps,
+                     b.HauntChild, b.HauntGiggle, b.HauntLaugh, b.HauntWhisperRu, b.HauntWhisperEn }
                 .Any(a => a == null || a.Length == 0 || a.Any(c => c == null))
             || new[] { b.UnlockUnit, b.DoorHeavyOpen, b.DoorHeavyShut, b.DrawerOpen, b.DrawerClose, b.SteelDrawerOpen, b.SteelDrawerClose, b.CupboardOpen, b.CupboardClose,
                 b.SteelCupboardOpen, b.SteelCupboardClose, b.SwitchOn, b.SwitchOff, b.HatchOpen, b.GrilleOff, b.SafeTick, b.Clank, b.Latch, b.TerminalKey, b.Bandage, b.Drink,
                 b.TerminalGranted, b.TerminalHackDone, b.ConsoleSolved, b.VaultUnlocked,
-                b.MuleHappy, b.MuleSnore, b.MuleSniff, b.MuleSqueak, b.MuleLeap, b.MuleDrop, b.MuleHop }
+                b.MuleHappy, b.MuleSnore, b.MuleSniff, b.MuleSqueak, b.MuleLeap, b.MuleDrop, b.MuleHop, b.HauntBreath, b.HauntRing, b.HauntCrowd }
                 .Any(c => c == null);
 
         /// <summary>The clips cut from recordings (Tools/Audio/recorded.py) that have no older generated namesake.</summary>
@@ -240,6 +241,14 @@ namespace Stealth.EditorTools
             b.MuleLeap = Clip("Mule/mule_leap");
             b.MuleDrop = Clip("Mule/mule_drop");
             b.MuleHop = Clip("Mule/mule_hop");
+            b.HauntChild = Takes("Haunt/haunt_child", 2);
+            b.HauntGiggle = Takes("Haunt/haunt_giggle", 3);
+            b.HauntLaugh = Takes("Haunt/haunt_laugh", 4);
+            b.HauntBreath = Clip("Haunt/haunt_breath");
+            b.HauntWhisperRu = Enumerable.Range(0, 5).Select(i => Clip($"Haunt/haunt_whisper_{i}_ru")).ToArray();
+            b.HauntWhisperEn = Enumerable.Range(0, 5).Select(i => Clip($"Haunt/haunt_whisper_{i}_en")).ToArray();
+            b.HauntRing = Clip("Haunt/haunt_ring");
+            b.HauntCrowd = Clip("Haunt/haunt_crowd");
             b.TerminalGranted = Clip("Items/terminal_granted");
             b.TerminalHackDone = Clip("Items/terminal_hack_done");
             b.ConsoleSolved = Clip("Items/console_solved");
@@ -308,6 +317,11 @@ namespace Stealth.EditorTools
             d.AlarmSource = Source("Alarm");
             d.Flat = Source("Flat");
             d.Voices = Enumerable.Range(0, 16).Select(i => Source($"Voice{i}")).ToArray();
+            // the haunted ears (AudioDirector.UpdateHaunt): past the muffle at the ears — only the real world goes dull
+            d.HauntVoice = Source("HauntVoice");
+            d.HauntRing = Source("HauntRing");
+            d.HauntCrowd = Source("HauntCrowd");
+            foreach (var s in new[] { d.HauntVoice, d.HauntRing, d.HauntCrowd }) { s.playOnAwake = false; s.bypassListenerEffects = true; }
             root.AddComponent<VoiceCapture>(); // this peer's microphone (voice chat)
             return root;
         });
@@ -380,6 +394,41 @@ namespace Stealth.EditorTools
             voice.Echo = echo;
             voice.Reverb = reverb;
             return voice;
+        }
+
+        /// <summary>
+        /// A talking robot's mouth (<see cref="RobotMouth"/>): a 3D source at its head with a flat rolloff (the line's gain is
+        /// the mouth's) and the filters that place it in the house.
+        /// </summary>
+        internal static RobotMouth AddRobotMouth(Transform parent, Stealth.Enemies.RobotController robot)
+        {
+            var go = Child(parent, "Mouth", new Vector3(0f, 1.6f, 0f));
+            var source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = false;
+            source.spatialBlend = 1f;
+            source.dopplerLevel = 0f;
+            source.spread = 0f;
+            source.priority = 32;
+            source.rolloffMode = AudioRolloffMode.Custom; // the distance gain is RobotVoiceSettings.Gain
+            source.SetCustomCurve(AudioSourceCurveType.CustomRolloff, AnimationCurve.Constant(0f, 1f, 1f));
+            source.minDistance = 1f;
+            source.maxDistance = 60f;
+            var mouth = go.AddComponent<RobotMouth>();
+            var low = go.AddComponent<AudioLowPassFilter>();
+            low.cutoffFrequency = 22000f;
+            low.lowpassResonanceQ = 1f;
+            var echo = go.AddComponent<AudioEchoFilter>();
+            echo.enabled = false;
+            var reverb = go.AddComponent<AudioReverbFilter>();
+            reverb.reverbPreset = AudioReverbPreset.Off;
+            reverb.enabled = false;
+            mouth.Source = source;
+            mouth.LowPass = low;
+            mouth.Echo = echo;
+            mouth.Reverb = reverb;
+            mouth.Robot = robot;
+            return mouth;
         }
 
         /// <summary>A looping 3D sound on a prefab (configured at runtime by <see cref="LoopSound"/>).</summary>

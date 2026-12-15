@@ -58,8 +58,8 @@ MonoBehaviour:
   Stash: {fileID: 8300000, guid: 2c069dfe64dea264198ef2b16d26764f, type: 3}
   Click: {fileID: 8300000, guid: 18a474dc27ca38a4d9f40cad11610bfa, type: 3}
   Hover: {fileID: 8300000, guid: e4410cfb69621ac4b93620e5e7faa01f, type: 3}
-  BackpackOpen: {fileID: 8300000, guid: f17795b32689b4d46b70952821e7fb0a, type: 3}
   Banner: {fileID: 8300000, guid: 084905ee69760df45b282a3a35937103, type: 3}
+  BackpackOpen: {fileID: 8300000, guid: f17795b32689b4d46b70952821e7fb0a, type: 3}
   RunFailed: {fileID: 8300000, guid: be777c814d1a7fc498e032072323c1dd, type: 3}
   LevelDone: {fileID: 8300000, guid: 37d9783c267735b42a7d642dfbfab3fa, type: 3}
   CampLevel: {fileID: 8300000, guid: 415ce7ab75f63154cb414368d2d5768a, type: 3}
@@ -270,6 +270,33 @@ MonoBehaviour:
   MuleLeap: {fileID: 8300000, guid: 21e18d3fe583be247b51768a2bbd05b5, type: 3}
   MuleDrop: {fileID: 8300000, guid: 13b1c5b1d6cbe0c4ab2b52a022b9c6c2, type: 3}
   MuleHop: {fileID: 8300000, guid: c507facb13b6c45429bd4c8af5d7814b, type: 3}
+  HauntChild:
+  - {fileID: 8300000, guid: 90dc9a1febaca4140bf610562d04b720, type: 3}
+  - {fileID: 8300000, guid: b510cf22ea97eb3438c9249c26ded780, type: 3}
+  HauntGiggle:
+  - {fileID: 8300000, guid: 2c665bbf6cfff0b4981903aa7ee7e392, type: 3}
+  - {fileID: 8300000, guid: c2baafcea5b92df428a6daa95cbda19b, type: 3}
+  - {fileID: 8300000, guid: a1e7b2dd5d42fd442b63607755e9b7ba, type: 3}
+  HauntLaugh:
+  - {fileID: 8300000, guid: 6fd76b433d2ae1249a449063009b19fd, type: 3}
+  - {fileID: 8300000, guid: a7df9800706bec94089db3b7694241f6, type: 3}
+  - {fileID: 8300000, guid: 246bdd03e87a06f489766c97a44a4769, type: 3}
+  - {fileID: 8300000, guid: 6e3fd1abbd4d3214ab5ddbf0fc492ae5, type: 3}
+  HauntBreath: {fileID: 8300000, guid: 16ec27ba76609a7469e8b4ba2e8da2a6, type: 3}
+  HauntWhisperRu:
+  - {fileID: 8300000, guid: cb61b535e4dde6f40996b5dedcbc06fd, type: 3}
+  - {fileID: 8300000, guid: 7e993d9dda6d9fa44ab60cf7917f35dd, type: 3}
+  - {fileID: 8300000, guid: cfef454cd14e54d42a64a8a3171ced6d, type: 3}
+  - {fileID: 8300000, guid: 9ad6d48b3d4ed3644b86a84bbec48499, type: 3}
+  - {fileID: 8300000, guid: f61cd64ebb4e6c448bfe340215f460b5, type: 3}
+  HauntWhisperEn:
+  - {fileID: 8300000, guid: 8d17b254ed12cf048a766f7d5b74f944, type: 3}
+  - {fileID: 8300000, guid: b05971bb16b1f164d8260ee11a042015, type: 3}
+  - {fileID: 8300000, guid: a6277e4e429a94742bea3d50efe4ba73, type: 3}
+  - {fileID: 8300000, guid: feedab14542f83d418c341fcd4555e6e, type: 3}
+  - {fileID: 8300000, guid: 9ff76c7760dea3b438aab1d10dfec590, type: 3}
+  HauntRing: {fileID: 8300000, guid: 384605d3756ec16488e5dc916bd9f293, type: 3}
+  HauntCrowd: {fileID: 8300000, guid: 70f4b8bc89882de45968f3232a6596bb, type: 3}
   MenuMusic: {fileID: 8300000, guid: 78f45ce6766df66468f704a7c3c82cea, type: 3}
   ExploreMusic: {fileID: 8300000, guid: e8d07c1aea41f4e48ba3bd831864b452, type: 3}
   ChaseMusic: {fileID: 8300000, guid: 10d2778357ae22847ac850aa6a8566b8, type: 3}

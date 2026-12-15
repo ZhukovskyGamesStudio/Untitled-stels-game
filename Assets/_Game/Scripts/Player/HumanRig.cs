@@ -238,6 +238,24 @@ namespace Stealth.Player
         /// <summary>The owner lies knocked out (not carried off): the view is in the lying head's eyes (<see cref="FirstPerson"/>).</summary>
         [System.NonSerialized] internal bool LyingEyes;
 
+        /// <summary>
+        /// Laid on the back in a bed (the nurse's ward): after the lying take the head is turned face up, the crown towards
+        /// the head end (<see cref="FaceTheCeiling"/>) — every peer sees the patient so, and the owner's lying view, which
+        /// follows the face, looks at the ceiling (the user, 2026-12-15: the take's head turned aside showed the wall).
+        /// </summary>
+        [System.NonSerialized] internal bool FaceUp;
+
+        /// <summary>After the animation, laid in a bed: the head straightened to look up at the ceiling (<see cref="FaceUp"/>).</summary>
+        void FaceTheCeiling()
+        {
+            if (!FaceUp || !m_FaceKnown || HeadBone == null || Hips == null) return;
+            var crown = HeadBone.position - Hips.position; // the top of the head: from the hips to the head, flat
+            crown.y = 0f;
+            if (crown.sqrMagnitude < 1e-4f) return;
+            var now = Quaternion.LookRotation(HeadBone.rotation * m_FaceLocal, HeadBone.rotation * m_FaceUpLocal);
+            HeadBone.rotation = Quaternion.LookRotation(Vector3.up, crown.normalized) * Quaternion.Inverse(now) * HeadBone.rotation;
+        }
+
         bool m_LyingView, m_FaceKnown;
 
         /// <summary>How fast the view follows the falling head to its lying eyes (1/s).</summary>
@@ -467,6 +485,7 @@ namespace Stealth.Player
             PlantFeet();
             FitCrouch();
             DrawKneesIn();
+            FaceTheCeiling();
             TurnHead();
             FirstPerson();
             Reach.Body();
@@ -489,7 +508,7 @@ namespace Stealth.Player
         /// </summary>
         void TurnHead()
         {
-            if (HeadBone == null || (Mathf.Approximately(m_Pitch, 0f) && Mathf.Approximately(m_Yaw, 0f))) return;
+            if (HeadBone == null || FaceUp || (Mathf.Approximately(m_Pitch, 0f) && Mathf.Approximately(m_Yaw, 0f))) return; // (in the bed the face stays up)
             if (m_Neck == null && Animator != null && Animator.isHuman) m_Neck = Animator.GetBoneTransform(HumanBodyBones.Neck);
             float neck = m_Neck != null ? m_Yaw * HumanMath.NeckShare : 0f;
             if (m_Neck != null && !Mathf.Approximately(neck, 0f)) m_Neck.rotation = Quaternion.AngleAxis(neck, transform.up) * m_Neck.rotation;

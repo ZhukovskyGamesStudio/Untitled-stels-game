@@ -61,6 +61,8 @@ namespace Stealth.Game
         [Header("Leaving a house")]
         [Tooltip("Seconds the car must stand in a tunnel with the whole team in it before it goes (the countdown on the HUD).")]
         public float VoteDelay = 3f;
+        [Tooltip("The old reinforcements: extra robots coming in on the house's clock. Off: the house's awareness sends the armed guards instead (RunConfig → Awareness).")]
+        public bool PeriodicReinforcements;
         [Tooltip("Reinforcements: seconds from the house's start to the first extra robot coming in, then to the second, then between every one after.")]
         [SerializeField] internal float ReinforceFirst = 180f, ReinforceSecond = 120f, ReinforceEvery = 60f;
         [Tooltip("Those times are for a house of this floor area, m²: a bigger one is slower by as much (up to ReinforceSlowest times), never faster.")]
@@ -84,9 +86,13 @@ namespace Stealth.Game
             return new ReinforcementClock(ReinforceFirst * slower, ReinforceSecond * slower, ReinforceEvery * slower, ReinforceMax);
         }
 
-        [Header("Danger")]
-        [Tooltip("The run's danger: what moves a house's clock forward, what the next house starts with, who comes when.")]
-        public EscalationSettings Escalation = new();
+        [Header("Awareness")]
+        [Tooltip("The house's awareness of the team: how long it fills by itself, what raises it, what each stage makes the robots do.")]
+        public AwarenessSettings Awareness = new();
+
+        [Header("Alarm sound")]
+        [Tooltip("Where an alarm is heard: the siren of what raised it and the speakers of its floor, and how loud they are to the robots.")]
+        public AlarmSoundSettings AlarmSound = new();
 
         [Header("Alarms")]
         [Tooltip("Seconds an alarm lasts (red lights, robots come running).")]

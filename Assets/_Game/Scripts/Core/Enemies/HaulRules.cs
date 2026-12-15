@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Stealth.Level;
 using Stealth.Player;
 using UnityEngine;
@@ -29,26 +30,45 @@ namespace Stealth.Enemies
             _ => HaulStep.None,
         };
 
-        /// <summary>Where a kind takes its bodies: the nurse to a hospital bed, a renegade to its lair, the servants to the prison.</summary>
+        /// <summary>Where a kind takes its bodies: the nurse to a bed of her bay, another renegade to its lair, the servants to the prison.</summary>
         public static CaptiveKind PlaceOf(RobotKind kind) =>
-            kind == RobotKind.Nurse ? CaptiveKind.Ward : RobotRoster.FactionOf(kind) == Faction.Renegade ? CaptiveKind.Lair : CaptiveKind.Prison;
+            RobotRoster.KeepsBay(kind) ? CaptiveKind.Ward : RobotRoster.FactionOf(kind) == Faction.Renegade ? CaptiveKind.Lair : CaptiveKind.Prison;
+
+        /// <summary>A bed counts as taken when a sleeper lies this near it, metres.</summary>
+        public const float BedTaken = 0.8f;
+        /// <summary>A taken bed is as good as a free one this much farther (squared metres: 50 m) — less than a bed on another floor.</summary>
+        const float TakenPenalty = 2500f;
 
         /// <summary>How high over a hospital bed's pivot a sleeper lies, metres.</summary>
         public const float BedHeight = 0.6f;
 
-        /// <summary>The nearest hospital bed to <paramref name="from"/> (where a sleeper lies on it) — in a dental or eye clinic, which keeps no
-        /// overnight beds, its recovery recliner —, or null in a house without either.</summary>
-        public static Vector3? NearestBed(LevelLayout l, Vector3 from)
+        /// <summary>A bed a nurse works by: a hospital's, or a clinic's recovery recliner.</summary>
+        public static bool IsBed(PropKind kind) => kind is PropKind.HospitalBed or PropKind.RecoveryRecliner;
+
+        /// <summary>
+        /// The nearest hospital bed to <paramref name="from"/> (where a sleeper lies on it) — in a dental or eye clinic,
+        /// which keeps no overnight beds, its recovery recliner —, or null in a house without either;
+        /// a bed one of <paramref name="sleepers"/> already lies on only when no other is left. The bed of the cheat's
+        /// ward (<see cref="NurseWard"/>), once it stands, is one of them.
+        /// </summary>
+        public static Vector3? NearestBed(LevelLayout l, Vector3 from, IReadOnlyList<Vector3> sleepers = null)
         {
             Vector3? best = null;
             float bestDistance = float.MaxValue;
             foreach (var p in l.Props)
-            {
-                if (p.Kind is not (PropKind.HospitalBed or PropKind.RecoveryRecliner)) continue;
-                float d = (p.Position - from).sqrMagnitude + (LevelLayout.FloorOf(p.Position.y) != LevelLayout.FloorOf(from.y) ? 10000f : 0f);
-                if (d < bestDistance) { bestDistance = d; best = p.Position + Vector3.up * BedHeight; }
-            }
+                if (IsBed(p.Kind)) Weigh(p.Position);
+            if (l.Ward.width > 0f) Weigh(NurseWard.Bed(l.Ward, l.WardY));
             return best;
+
+            void Weigh(Vector3 bed)
+            {
+                float d = (bed - from).sqrMagnitude + (LevelLayout.FloorOf(bed.y) != LevelLayout.FloorOf(from.y) ? 10000f : 0f);
+                var lies = bed + Vector3.up * BedHeight;
+                if (sleepers != null)
+                    foreach (var s in sleepers)
+                        if ((s - lies).sqrMagnitude < BedTaken * BedTaken) { d += TakenPenalty; break; }
+                if (d < bestDistance) { bestDistance = d; best = lies; }
+            }
         }
     }
 }

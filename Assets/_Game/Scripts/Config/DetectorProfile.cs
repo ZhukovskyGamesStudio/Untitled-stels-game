@@ -10,6 +10,7 @@ namespace Stealth.Configs
     /// </summary>
     public abstract class DetectorProfile : ScriptableObject
     {
+        [Tooltip("How its body is animated. A robot made of parts (RobotParts) reads its definition's animation set instead.")]
         [SerializeField] internal AnimationSettings Animation = new();
     }
 }

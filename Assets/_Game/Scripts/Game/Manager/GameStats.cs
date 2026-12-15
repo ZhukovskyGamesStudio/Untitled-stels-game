@@ -44,9 +44,8 @@ namespace Stealth.Game
         {
             if (!m_Game.IsServerSide || player == null || m_Game.Phase != RunPhase.Playing || Stealth.Level.ActiveLevel.Layout == null) return;
             m_Stats.Add(player.ClientId, kind, amount);
-            // what the house notices moves its clock forward (the run's danger)
+            // what the house notices raises its awareness
             if (kind == StatKind.Hacks) m_Game.Danger.RaiseDangerServer(DangerEvent.Hack);
-            else if (kind == StatKind.Downs) m_Game.Danger.RaiseDangerServer(DangerEvent.Down);
         }
 
         public void NoteFallServer(PlayerController player) => NoteServer(player, StatKind.Falls);

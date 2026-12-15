@@ -28,7 +28,6 @@ MonoBehaviour:
     PeripheralDistance: 2.5
     DetectionSpeed: 0.6
     EyePitch: 0
-    ColorSorter: 0
     HearingMultiplier: 0.6
     SeismicRange: 0
     SeismicSpeed: 0.8
@@ -64,6 +63,11 @@ MonoBehaviour:
     CarrySpeed: 2.2
     LiftTime: 1.5
     DragGrip: {x: -0.3, y: 0.9, z: -0.3}
+    FightsServants: 1
+    FoeKnockOut: 25
+    FoeWindup: 0.6
+    FoeNotice: 2.5
+    KeepsToRoom: 1
     MovesLoot: 0
     LootSeekRadius: 6
     PutDownChance: 0.3

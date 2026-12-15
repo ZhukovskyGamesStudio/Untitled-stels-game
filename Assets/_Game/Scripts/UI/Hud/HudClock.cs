@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// The house's clock on its time card (counting up from the team's coming up, the next extra robot, the zone tab) and the
+    /// The house's awareness on its time card (the meter, the time until it is full, the zone tab) and the
     /// frame-rate label.
     /// </summary>
     public sealed class HudClock
@@ -43,10 +43,9 @@ namespace Stealth.UI
         }
 
         /// <summary>
-        /// The house's clock, a time card under the house's card: it counts up from when the team came up into the house,
-        /// shows when the next extra robot comes (not a countdown: the clock's second it comes at) with a bar to it, and the
-        /// card gets redder with every robot that has come (<see cref="HouseClockRules.Heat"/>, <see
-        /// cref="UiPalette.HeatPaper"/>).
+        /// The house's awareness of the team on the time card under the house's card: the meter in percent, the time until it
+        /// is full (when the armed guards come in, with a guard's picture) and a bar with marks where its stages begin; the
+        /// card gets redder stage by stage (<see cref="HouseClockRules.Heat"/>, <see cref="UiPalette.HeatPaper"/>).
         /// </summary>
         public void ShowHouseClock(IRunView gm)
         {
@@ -54,25 +53,25 @@ namespace Stealth.UI
             bool on = gm.Phase == RunPhase.Playing && gm.HouseClockAt > 0;
             Ui.Show(m_Hud.ClockPanel, on);
             if (!on) return;
-            float t = gm.HouseClock;
-            var clock = Tuning.Run.Rules.ReinforcementsFor(FloorArea());
-            float next = clock.NextAt(t), prev = clock.PreviousAt(t);
-            int came = clock.Due(t);
-            var color = UiPalette.HeatPaper(HouseClockRules.Heat(came));
+            var s = Tuning.Run.Rules.Awareness;
+            float percent = gm.HouseAwareness;
+            var stage = Awareness.Stage(percent, s);
+            var color = UiPalette.HeatPaper(HouseClockRules.Heat((int)stage, (int)AwarenessStage.Full));
             if (m_Hud.ClockPanel.color != color) m_Hud.ClockPanel.color = color;
-            string time = HouseClockRules.Format(t), at = next < 0f ? "" : HouseClockRules.Format(next); // (no more of them: nothing)
-            if (m_Hud.ClockTime.text != time) m_Hud.ClockTime.text = time;
-            if (m_Hud.ClockNext.text != at) m_Hud.ClockNext.text = at;
-            if (m_Hud.ClockBar != null) m_Hud.ClockBar.Set(next < 0f ? 1f : Mathf.InverseLerp(prev, next, t), came > 0 ? UiPalette.Stamp.A(0.75f) : UiPalette.MarkPink);
+            int shown = Mathf.FloorToInt(percent);
+            if (shown != m_Shown) { m_Shown = shown; m_Hud.ClockTime.text = Loc.F("hud.awareness", shown); }
+            string left = stage >= AwarenessStage.Full ? "" : HouseClockRules.Format(HouseClockRules.TimeToFull(percent, gm.AwarenessTime));
+            if (m_Hud.ClockNext.text != left) m_Hud.ClockNext.text = left;
+            if (m_Hud.ClockBar != null) m_Hud.ClockBar.Set(percent / 100f, stage >= AwarenessStage.Search ? UiPalette.Stamp.A(0.75f) : UiPalette.MarkPink);
             if (m_Hud.ClockTicks != null)
             {
-                HouseClockRules.Ticks(prev, next, m_Hud.ClockTicks.Length, m_Ticks);
+                HouseClockRules.StageTicks(s.PatrolAt, s.SearchAt, m_Ticks);
                 for (int i = 0; i < m_Hud.ClockTicks.Length; i++)
                 {
                     var tick = m_Hud.ClockTicks[i];
-                    bool shown = i < m_Ticks.Count;
-                    Ui.Show(tick, shown);
-                    if (!shown) continue;
+                    bool tickShown = i < m_Ticks.Count;
+                    Ui.Show(tick, tickShown);
+                    if (!tickShown) continue;
                     var anchor = new Vector2(m_Ticks[i], tick.anchorMin.y);
                     if (tick.anchorMin != anchor) { tick.anchorMin = anchor; tick.anchorMax = new Vector2(m_Ticks[i], tick.anchorMax.y); }
                 }
@@ -89,23 +88,9 @@ namespace Stealth.UI
                     if (m_Hud.ZoneTab.color != zone) m_Hud.ZoneTab.color = zone;
                 }
             }
-            if (m_Hud.ClockCount != null)
-            {
-                string n = came > 0 ? "+" + came : "";
-                if (m_Hud.ClockCount.text != n) m_Hud.ClockCount.text = n;
-            }
+            if (m_Hud.ClockCount != null && m_Hud.ClockCount.text != "") m_Hud.ClockCount.text = ""; // (no count of extra robots any more)
         }
 
-        LevelLayout m_AreaOf;
-        float m_Area;
-
-        /// <summary>The house's floor area (its rooms are summed once per house).</summary>
-        float FloorArea()
-        {
-            var l = ActiveLevel.Layout;
-            if (l == null) return 0f;
-            if (m_AreaOf != l) (m_AreaOf, m_Area) = (l, l.FloorArea);
-            return m_Area;
-        }
+        int m_Shown = -1;
     }
 }

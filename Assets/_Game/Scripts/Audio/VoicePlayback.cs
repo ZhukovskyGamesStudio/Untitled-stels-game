@@ -11,7 +11,9 @@ namespace Stealth.Audio
     /// order, Opus decodes them (and rebuilds lost ones), and the audio thread multiplies a looping flat clip by the voice —
     /// so Unity pans it in 3D like any sound — then the low-pass, echo and reverb filters after it make it sound where it
     /// is: duller and quieter behind walls and slabs, ringing in a tiled toilet, booming in the sewer
-    /// (<see cref="VoiceAcoustics"/>). The owner never hears their own voice.
+    /// (<see cref="VoiceAcoustics"/>). The owner never hears their own voice. A listener who hears backwards (the nurse's
+    /// sedative, <see cref="PlayerController.HearsBackwards"/>) gets every voice phrase by phrase from its end
+    /// (<see cref="VoiceReverser"/>).
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public class VoicePlayback : MonoBehaviour
@@ -34,6 +36,11 @@ namespace Stealth.Audio
         VoiceDecoder m_Decoder;
         VoiceRing m_Ring;
         VoiceResampler m_Resampler;
+        // heard backwards: the decoded voice goes through the reverser; how much of it real playback would still hold
+        // (samples) paces the decoding, since the ring is fed with the turned phrases instead
+        VoiceReverser m_Reverser;
+        bool m_Backwards;
+        float m_Paced;
         readonly float[] m_Pcm = new float[VoiceNative.Frame];
         float[] m_Out;
         readonly byte[] m_Packet = new byte[VoicePacket.MaxPayload];
@@ -43,8 +50,7 @@ namespace Stealth.Audio
         float m_TargetGain, m_TargetCutoff = 22000f, m_SmoothGain, m_SmoothCutoff = 22000f;
         volatile float m_Gain;
         float m_GainNow; // audio thread
-        VoiceSpace m_Space = (VoiceSpace)255;
-        float m_Decay = -1f;
+        PlaceAcoustics m_Place; // the walls and the room's ring
 
 
         /// <summary>Loudness of what is playing now (0..1, smoothed): the HUD shows who is talking.</summary>
@@ -98,10 +104,21 @@ namespace Stealth.Audio
             int want = low + frame;
             m_Cushion.Update(m_Jitter.Late, dt, s.JitterCalm, s.JitterGrow);
             int cushion = m_Cushion.Frames(s.JitterFrames, s.JitterMax);
-            float peak = 0f;
-            for (int guard = 0; guard < 8 && m_Ring.Count < want; guard++)
+            var me = LocalPlayer;
+            bool backwards = me != null && me != Owner && me.HearsBackwards; // (the lure relay's faked voice too: it has no owner)
+            if (backwards != m_Backwards)
             {
-                var kind = m_Jitter.Pop(m_Packet, out int length, cushion, s.JitterMax, m_Ring.Count < low);
+                m_Backwards = backwards;
+                m_Paced = backwards ? m_Ring.Count : 0f; // (what straight playback still holds: the jitter cushion is not drained at the switch)
+                if (backwards) m_Reverser ??= new VoiceReverser(m_OutRate);
+                m_Reverser?.Clear(); // (what was held is dropped: a phrase half heard one way does not end the other)
+            }
+            if (backwards) m_Paced = Mathf.Max(0f, m_Paced - m_OutRate * Mathf.Min(dt, 0.1f));
+            float peak = 0f;
+            int buffered = backwards ? (int)m_Paced : m_Ring.Count;
+            for (int guard = 0; guard < 8 && buffered < want; guard++)
+            {
+                var kind = m_Jitter.Pop(m_Packet, out int length, cushion, s.JitterMax, buffered < low);
                 if (kind == VoiceFrame.None) break;
                 int n = kind switch
                 {
@@ -112,7 +129,24 @@ namespace Stealth.Audio
                 if (n <= 0) continue;
                 for (int i = 0; i < n; i++) peak = Mathf.Max(peak, Mathf.Abs(m_Pcm[i]));
                 int o = m_Resampler.Process(m_Pcm, 0, n, m_Out, 0);
-                m_Ring.Write(m_Out, 0, o);
+                if (backwards)
+                {
+                    m_Reverser.Feed(m_Out, 0, o);
+                    m_Paced += o;
+                }
+                else m_Ring.Write(m_Out, 0, o);
+                buffered = backwards ? (int)m_Paced : m_Ring.Count;
+            }
+            if (backwards)
+            {
+                // a phrase that ended is turned round, and as much of it as playback wants goes out, its end first
+                m_Reverser.Tick(dt, s.BackwardsPhrase, s.BackwardsPause);
+                for (int room = want - m_Ring.Count; room > 0; room = want - m_Ring.Count)
+                {
+                    int turned = m_Reverser.Read(m_Out, 0, Mathf.Min(room, m_Out.Length));
+                    if (turned == 0) break;
+                    m_Ring.Write(m_Out, 0, turned);
+                }
             }
             Level = Mathf.Max(peak, Level - dt * 2f);
 
@@ -132,11 +166,8 @@ namespace Stealth.Audio
         void UpdateAcoustics(VoiceSettings s)
         {
             Vector3 mouth = transform.position, ears = AudioDirector.Ears;
-            float distance = Vector3.Distance(mouth, ears);
-            var hearing = Tuning.Perception.Hearing;
-            float transmission = distance < 0.3f ? 1f : Perception.SoundTransmission(mouth, ears, hearing, furniture: false);
-            VoiceAcoustics.Blocked(transmission, s, out float blocked, out float cutoff, hearing.Wall);
-            float gain = VoiceAcoustics.DistanceGain(distance, s) * blocked;
+            PlaceAcoustics.Through(mouth, ears, s, out float blocked, out float cutoff);
+            float gain = VoiceAcoustics.DistanceGain(Vector3.Distance(mouth, ears), s) * blocked;
             // the radio in the listener's hand: the voice comes over it from anywhere, as loud and clear as a teammate
             // standing right by — at the ear, no walls, no room ringing round it
             var me = LocalPlayer;
@@ -145,70 +176,9 @@ namespace Stealth.Audio
             if (Source != null) Source.spatialBlend = radio ? 0f : 1f;
             m_TargetGain = gain * s.Volume * VoicePrefs.Volume;
             m_TargetCutoff = Mathf.Clamp(cutoff, 10f, 22000f);
-            if (radio)
-            {
-                if (Reverb != null) Reverb.enabled = false;
-                if (Echo != null) Echo.enabled = false;
-                m_Space = (VoiceSpace)255; // the room's ring comes back when the radio goes
-                return;
-            }
-
-            VoiceSpace space;
-            float area = 20f, height = LevelMetrics.FloorHeight;
-            var layout = ActiveLevel.Layout;
-            if (mouth.y < LevelLayout.Underground) { space = VoiceSpace.Tunnel; area = 60f; height = 4f; }
-            else if (layout == null) space = VoiceSpace.Outdoors;
-            else
-            {
-                var room = layout.RoomAt(mouth + Vector3.up * 0.3f);
-                if (room == null) space = VoiceSpace.Outdoors;
-                else
-                {
-                    space = VoiceAcoustics.SpaceOf(room.Type);
-                    area = room.Area;
-                    height = Mathf.Max(1, room.Levels) * LevelMetrics.FloorHeight;
-                }
-            }
-            var r = VoiceAcoustics.ReverbOf(space, area, height, s.Reverb);
-            if (space == m_Space && Mathf.Abs(r.Decay - m_Decay) < 0.05f) return;
-            m_Space = space;
-            m_Decay = r.Decay;
-            Apply(r);
-        }
-
-        void Apply(VoiceReverb r)
-        {
-            if (Reverb != null)
-            {
-                Reverb.enabled = !r.IsDry;
-                if (!r.IsDry)
-                {
-                    Reverb.reverbPreset = AudioReverbPreset.User;
-                    Reverb.dryLevel = 0f;
-                    Reverb.room = r.Room;
-                    Reverb.roomHF = r.RoomHF;
-                    Reverb.roomLF = 0f;
-                    Reverb.decayTime = r.Decay;
-                    Reverb.decayHFRatio = 0.6f;
-                    Reverb.reflectionsLevel = r.Reflections;
-                    Reverb.reflectionsDelay = 0.01f;
-                    Reverb.reverbLevel = r.Reverb;
-                    Reverb.reverbDelay = 0.02f;
-                    Reverb.diffusion = r.Diffusion;
-                    Reverb.density = r.Density;
-                }
-            }
-            if (Echo != null)
-            {
-                Echo.enabled = r.EchoDelay > 0f;
-                if (Echo.enabled)
-                {
-                    Echo.delay = r.EchoDelay * 1000f;
-                    Echo.decayRatio = r.EchoDecay;
-                    Echo.wetMix = r.EchoWet;
-                    Echo.dryMix = 1f;
-                }
-            }
+            m_Place ??= new PlaceAcoustics(Echo, Reverb);
+            if (radio) m_Place.Dry();
+            else m_Place.Ring(mouth, s);
         }
 
         // The audio thread: the source plays a constant 1, already panned and spread by Unity; multiplying it by the voice

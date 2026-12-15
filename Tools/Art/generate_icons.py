@@ -650,17 +650,6 @@ def robot_hound(g):
     _dot(g, 0.84, 0.92, 0.03)
 
 
-def robot_sorter(g):
-    # a sorting bin with three slots, a circle, a square and a triangle dropping into them
-    _dot(g, 0.22, 0.20, 0.11)
-    g.rrect((0.40, 0.09, 0.60, 0.29), 0.02)
-    g.poly([(0.78, 0.07), (0.90, 0.30), (0.66, 0.30)])
-    g.rrect((0.10, 0.40, 0.90, 0.92), 0.06)
-    for x in (0.22, 0.50, 0.78):
-        g.poly([(x - 0.10, 0.40), (x + 0.10, 0.40), (x + 0.05, 0.54), (x - 0.05, 0.54)], on="d")
-    g.rrect((0.20, 0.68, 0.80, 0.76), 0.02, on="d")
-
-
 def robot_worker(g):
     # a small robot on a tread holding a big crate over its head with both arms
     g.rrect((0.10, 0.04, 0.90, 0.36), 0.03)
@@ -1036,7 +1025,7 @@ UPGRADES = {"upgrade_engine": upgrade_engine, "upgrade_trunk": upgrade_trunk, "u
 ROBOTS = {
     "robot_guard": robot_guard, "robot_listener": robot_listener, "robot_drone": robot_drone, "robot_spider": robot_spider,
     "robot_vacuum": robot_vacuum, "robot_turret": robot_turret, "robot_thumper": robot_thumper, 
-    "robot_sorter": robot_sorter, "robot_worker": robot_worker, "robot_lidar": robot_lidar,
+    "robot_worker": robot_worker, "robot_lidar": robot_lidar,
     "robot_motionsensor": robot_motionsensor, "robot_pressureplate": robot_pressureplate, "robot_camera": robot_camera,
     "robot_sweeper": robot_sweeper,
     "robot_warden": robot_warden, "robot_repairman": robot_repairman, "robot_smoker": robot_smoker, "robot_polluter": robot_polluter, "robot_relay": robot_relay,

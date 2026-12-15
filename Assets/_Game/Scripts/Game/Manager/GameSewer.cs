@@ -197,9 +197,7 @@ namespace Stealth.Game
         bool LeaveHouseServer()
         {
             int down = PlayerController.All.Count(p => p.KnockedOut);
-            float clock = m_Game.HouseClock;
             if (!m_Game.Run.EnterSewer(down)) return false;
-            m_Game.Danger.CarriedDanger = Escalation.Carry(clock, m_Game.Run.Settings.Escalation);
             foreach (var p in PlayerController.All)
             {
                 if (p.KnockedOut) p.GetComponent<PlayerInventory>()?.ClearServer();

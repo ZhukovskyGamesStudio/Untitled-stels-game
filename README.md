@@ -166,13 +166,13 @@ and the moon; where the light does not reach, it is completely dark (there is no
 | Worker | a little truck with an arm: eyes (deaf) — does not fight, informs; carries loot in its bed | walk up and take it from the bed (E) — it notices the loss only at the stash and raises the alarm | wheels — its own floor |
 | Polluter | a broken floor scrubber: notices no one, leaves sticky puddles | go around the puddles | wheels — its own floor |
 | Lidar | a beam at floor level | jump over | stands still |
-| Motion sensor | any movement (the faster, the sooner it notices) | freeze | on the wall |
+| Motion sensor | any movement (the faster, the sooner it notices): four heads turn to it, then scan | freeze | on the ceiling, in the middle of a room |
 | Pressure plate | weight | jump over or hack (you cannot go around: it lies right in the doorway) | a steel plate in the doorway with a glowing frame |
 | Warden (green zone) | eyes — does not fight, informs after 3 s | closes doors and locks hacked locks again (up to three per house) | wheels — its own floor |
 | Repairman (green) | eyes — does not fight, informs | puts the grilles of crawlspaces and vents back, climbs the wall to ceiling ones | legs — takes stairs |
 | Smoke machine (green) | nothing | every ~20 s puffs a cloud of smoke: you can see a couple of steps in it | wheels — its own floor |
 | Relay (yellow) | nothing: calls with a player's voice from the voice chat and a "help" ping, in the plate's room | do not believe the voice, hack it | stands still |
-| Nurse (yellow, hospital only) | eyes and ears; puts you to sleep and carries you to a cot | you wake up on your own, but the controls are scrambled | wheels — its own floor |
+| Nurse (yellow, renegade, hospital only) | eyes and ears; walks her own ward and raises no alarm; puts you to sleep with a syringe and drags you to a cot; if she sees a guard dragging a player, she knocks the guards out with her hammer and takes the player for herself | you wake up on your own, but with one after-effect: scrambled controls, a swimming room, teammates' voices backwards, haunted ears or wrong colours; a guard she hit is off for ~25 s | one wheel — its own floor |
 | Mimic (yellow, renegade) | sleeps as a "crate" until someone searches it | look closely at the crate: a seam and tucked-in legs | legs |
 | Salesman (yellow, renegade) | eyes; runs to a person and talks loudly | everyone who has ears comes to the noise | wheels — its own floor |
 | Armed guard (red) | eyes, shoots from afar | get out of direct line of sight between shots | arrives on the house clock |

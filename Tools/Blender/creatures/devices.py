@@ -1,10 +1,10 @@
-"""Devices and the stationary/hovering ones: sorter (many-eyed stalk), drone (jellyfish), turret (anemone), vacuum
+"""Devices and the stationary/hovering ones: drone (jellyfish), turret (anemone), vacuum
 (ceiling leech), security camera (eyestalk), lidar (anglerfish lure), motion sensor (cluster of eyes), pressure plate
 (flat mimic), laser emitter (spine column)."""
 import math
 
 import bmesh
-from mathutils import Euler, Vector
+from mathutils import Euler, Matrix, Vector
 
 import shapes as s
 from common import Parts, V, lerp, ring_points  # noqa: F401
@@ -43,48 +43,6 @@ def ring(r_in, r_out, z0, z1, loc=(0, 0, 0), seg=24, axis="Z"):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     rot = {"Z": (0, 0, 0), "-Z": (math.pi, 0, 0), "Y": (-math.pi / 2, 0, 0), "-Y": (math.pi / 2, 0, 0)}[axis]
     return s.place(bm, loc, rot=rot)
-
-
-# =========================================================================== sorter
-
-def sorter(L):
-    """A many-eyed stalk, 1.5 m: root-feet gripping the floor, a thick knotted stalk leaning forward, a pod head tipped
-    forward so its big colour lens shows from above under a heavy lid, eyes on stalks of different lengths rising from
-    its crown. Contract: base (Accent) about r 0.3; the lens (Eye) around (0, -0.2, 1.25)."""
-    P = Parts()
-    P.add("Accent", L.lathe([(0, 0), (.19, 0), (.2, .03), (.15, .1), (.1, .18), (0, .18)]))                    # foot
-    for k in range(6):
-        a = k / 6 * math.tau + .3
-        c, sn = math.cos(a), math.sin(a)
-        P.add("Accent", L.tentacle([(c * .1, sn * .1, .14), (c * .23, sn * .23, .1), (c * .32, sn * .32, .03)], .055, .024,
-                                   res=2, per=3))
-    P.add("Body", L.tentacle([(0, .05, .1), (.03, .07, .45), (-.02, .04, .8), (0, -.03, 1.08)], .14, .1, per=4))  # stalk
-    for z, y in ((.36, .07), (.66, .06), (.92, .02)):
-        P.add("Body", L.ellipsoid((.0, y, z), (.15, .15, .07), seg=14))                                        # knots
-    # the head, built level around C and tipped forward 30 degrees
-    C = V((0, -.03, 1.24))
-    head = [along_y([(0, .12, .12, 2.2), (.1, .23, .22, 2.2), (.22, .27, .26, 2.2), (.32, .24, .23, 2.2), (.37, .19, .19, 2.2)],
-                    C + V((0, .2, 0)), seg=24, round_caps=.06)]
-    acc, glow = L.eye(.15, C + V((0, -.2, 0)), depth=.06)
-    lid = [s.tube([C + V((math.sin(a) * .2, -.16, math.cos(a) * .2)) for a in [math.radians(d) for d in range(-110, 111, 22)]],
-                  .055, res=2, segments_per=4)]                                                                # heavy lid
-    low = [s.tube([C + V((math.sin(a) * .19, -.17, math.cos(a) * .19)) for a in [math.radians(d) for d in range(130, 231, 25)]],
-                  .028, res=2, segments_per=3)]
-    tilt = (math.radians(-28), 0, 0)
-    P.add("Body", turn(head + lid + low, C, tilt))
-    P.add("Accent", turn(acc, C, tilt))
-    P.add("Eye", turn(glow, C, tilt))
-    # eyes on stalks from the crown, biased to the front and the top; tips look up
-    stalks = [((-.45, -.45, .77), .24), ((.5, -.35, .78), .18), ((.05, -.55, .83), .13), ((-.15, .15, .98), .26),
-              ((.7, .05, .7), .16), ((-.75, -.1, .65), .13), ((.25, .3, .92), .2)]
-    for d, ln in stalks:
-        d = V(d).normalized()
-        base = C + d * .2
-        tip = base + d * ln + V((0, 0, ln * .45))
-        P.add("Body", L.tentacle([base, lerp(base, tip, .5) + V((0, 0, .03)), tip], .036, .022, res=2, per=3))
-        P.add("Accent", [s.ball(.044, tip - V((0, 0, .012)), seg=10)])                                          # cup
-        P.add("Eye", [s.ball(.036, tip + V((0, 0, .014)), seg=10)])
-    return P
 
 
 # =========================================================================== drone
@@ -313,6 +271,371 @@ def pir(L):
     return P
 
 
+# =========================================================================== nest of four vipers (ceiling motion sensor)
+
+NECK_K = 10                             # segments per cable (AccentNeck{n}_{k}); the game bends them along a curve
+NECK_R = (.0175, .0135)                 # cable radius at the hub and at the head (a viper's thin neck)
+NECK_PITCH = math.radians(45)           # how steeply a cable leaves the hub, below level
+NECK_WAVE = .3                          # its sideways S (_neck_path)
+NECK_SWING = math.radians(20)           # each socket sits this far round from its head's spoke, away from the head's turn
+# per head: (distance of its turning point from the axis, its height, its turn off the spoke in degrees) — two hang
+# higher, two lower, each turned to its own side
+VIPER_AT = ((.292, -.252, 20), (.284, -.29, -20), (.292, -.252, 20), (.284, -.29, -20))
+HEAD_SCALE = 1.22                       # the head as built below, grown
+SOCKET = (.097, -.076)                  # where a cable leaves the hub: radius, height
+# the hub's shell: (radius, z) from the mount down to the bottom cap
+HUB = [(0, -.02), (.055, -.022), (.075, -.035), (.091, -.055), (.098, -.078), (.094, -.105), (.083, -.135), (.066, -.162),
+       (.05, -.18), (0, -.186)]
+# the head (head frame: x forward = the look, y to the head's left, z up). Lofts are built along z and turned into the
+# head frame by _HEAD; their rings are (forward, half-width, half-height, superellipse, lateral offset, up offset)
+SKULL = [(-.074, .021, .02, 2.2, 0, .002), (-.062, .036, .027, 2.5, 0, .003), (-.038, .048, .031, 2.8, 0, .004),
+         (-.006, .042, .029, 2.8, 0, .006), (.024, .033, .023, 2.6, 0, .006), (.048, .023, .017, 2.4, 0, .005),
+         (.066, .014, .011, 2.2, 0, .003), (.077, 0, 0, 2, 0, .002)]
+JAW = [(-.058, .026, .012, 2.4, 0, -.016), (-.034, .032, .013, 2.6, 0, -.019), (-.004, .028, .012, 2.6, 0, -.022),
+       (.03, .02, .01, 2.4, 0, -.025), (.056, .012, .0075, 2.2, 0, -.028), (.066, 0, 0, 2, 0, -.028)]
+_HEAD = Matrix(((0, 0, 1), (1, 0, 0), (0, 1, 0)))     # loft frame (x lateral, y up, z forward) -> head frame
+
+
+def _length(pts):
+    return sum((b - a).length for a, b in zip(pts, pts[1:]))
+
+
+def _along(pts, dist):
+    """(point, unit tangent) at arc length dist along a polyline."""
+    acc = 0.0
+    for a, b in zip(pts, pts[1:]):
+        seg = (b - a).length
+        if acc + seg >= dist or b is pts[-1]:
+            f = min(1.0, (dist - acc) / seg) if seg else 0.0
+            return a.lerp(b, f), (b - a).normalized()
+        acc += seg
+
+
+def _turn(bms, m, at=(0, 0, 0)):
+    for bm in bms:
+        bmesh.ops.rotate(bm, cent=Vector(at), matrix=m, verts=bm.verts)
+    return bms
+
+
+def _move(bms, v):
+    for bm in bms:
+        bmesh.ops.translate(bm, vec=Vector(v), verts=bm.verts)
+    return bms
+
+
+def _box(bms):
+    lo = Vector((1e9,) * 3)
+    hi = Vector((-1e9,) * 3)
+    for bm in bms:
+        for v in bm.verts:
+            lo = Vector(map(min, lo, v.co))
+            hi = Vector(map(max, hi, v.co))
+    return lo, hi
+
+
+def _centre(bms):
+    lo, hi = _box(bms)
+    return (lo + hi) / 2
+
+
+def _point(bm, at, d):
+    """Turn a shape built along +z so z points along d, then move it to at."""
+    q = Vector((0, 0, 1)).rotation_difference(Vector(d).normalized())
+    bmesh.ops.rotate(bm, cent=Vector((0, 0, 0)), matrix=q.to_matrix(), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=Vector(at), verts=bm.verts)
+    return bm
+
+
+def _orient(bm, at, fwd, up):
+    """Turn a shape built with x forward and z up so they point along fwd and up, then move it to at."""
+    f = Vector(fwd).normalized()
+    u = Vector(up) - f * Vector(up).dot(f)
+    u.normalize()
+    m = Matrix((f, u.cross(f), u)).transposed()
+    bmesh.ops.rotate(bm, cent=Vector((0, 0, 0)), matrix=m, verts=bm.verts)
+    bmesh.ops.translate(bm, vec=Vector(at), verts=bm.verts)
+    return bm
+
+
+def _pebble(at, size, fwd=(1, 0, 0), up=(0, 0, 1), seg=6, smooth=False):
+    """A low ellipsoid (a scale, a plate, a marking, a lens): half-sizes (forward, side, up)."""
+    prof = ([(0, -1), (.5, -.87), (.87, -.5), (1, 0), (.87, .5), (.5, .87), (0, 1)] if smooth else
+            [(0, -1), (.75, -.66), (1, 0), (.75, .66), (0, 1)])
+    bm = s.lathe(prof, seg=seg)
+    bmesh.ops.scale(bm, vec=Vector((size[0], size[1], size[2])), verts=bm.verts)
+    return _orient(bm, at, fwd, up)
+
+
+def _stud(at, d, r, seg=6):
+    """A rivet or bolt head of radius r, sunk half into the surface at `at`, its dome along d."""
+    return _point(s.lathe([(r, -r * .7), (r, r * .1), (r * .65, r * .5), (0, r * .62)], seg=seg), at, d)
+
+
+def _ring_at(rings, f):
+    if f <= rings[0][0]:
+        return rings[0][1:]
+    for a, b in zip(rings, rings[1:]):
+        if f <= b[0]:
+            t = (f - a[0]) / (b[0] - a[0])
+            return tuple(x + (y - x) * t for x, y in zip(a[1:], b[1:]))
+    return rings[-1][1:]
+
+
+def _surf(rings, f, deg):
+    """(point, outward normal) on a head loft at `f` forward, `deg` round its section (0 = the head's left side,
+    90 = the top, 180 = right, -90 = under), in the head frame."""
+    a, b, n, x, y = _ring_at(rings, f)
+    t = math.radians(deg)
+    c, sn = math.cos(t), math.sin(t)
+    px = x + a * math.copysign(abs(c) ** (2 / n), c)
+    py = y + b * math.copysign(abs(sn) ** (2 / n), sn)
+    nx = math.copysign(abs(c) ** (2 * (n - 1) / n), c) / max(a, 1e-4)
+    ny = math.copysign(abs(sn) ** (2 * (n - 1) / n), sn) / max(b, 1e-4)
+    return Vector((f, px, py)), Vector((0, nx, ny)).normalized()
+
+
+def _top(rings, f, lat):
+    """(point, normal) on the top of a head loft at `f` forward and `lat` to the left."""
+    a = _ring_at(rings, f)[0]
+    n = _ring_at(rings, f)[2]
+    c = min(.999, abs(lat) / a) ** (n / 2)
+    deg = math.degrees(math.acos(c))
+    return _surf(rings, f, deg if lat >= 0 else 180 - deg)
+
+
+def viper_head(L):
+    """A viper's head in the head frame (x forward, y left, z up), as {tag: bmeshes} with "" the ochre housing and "Eye"
+    the lenses, and the point at the back where the cable plugs in. The flat triangular skull, widest at the jaw
+    hinges, is the housing: two plate seams across it (behind the crown and before the snout), a raised crown plate,
+    keeled scales behind it. Under it a narrower dark lower jaw hangs a little open — a dark mouth inside, two pale
+    fangs in the gap, pale belly scutes under the chin — on a brass hinge pin each side. A big bulging lens on each side
+    in a brass bezel under a brass brow plate, a dark stripe from the eye back to the hinge, a dark V on the crown and a
+    dark blotch at the nape, dark nostrils and heat pits on the snout, a brass collar at the back with rivets on the
+    seam before it."""
+    T = {"": [], "Dark": [], "Pale": [], "Brass": [], "Eye": []}
+    skull = s.loft(SKULL, seg=14)
+    s.groove(skull, "Z", -.049, width=.004, depth=.0016)
+    s.groove(skull, "Z", .034, width=.0035, depth=.0012)
+    jaw = s.loft(JAW, seg=12)
+    mouth = s.loft([(-.046, .02, .01, 2.4, 0, -.012), (.0, .019, .01, 2.4, 0, -.014), (.044, .011, .008, 2.2, 0, -.018),
+                    (.052, 0, 0, 2, 0, -.018)], seg=10)
+    belly = [(-.058, 0, 0, 2, 0, -.031)]
+    for i in range(11):
+        f = -.052 + i * .0104
+        a, b, n, x, y = _ring_at(JAW, f)
+        belly.append((f, a * .4, .0042 if i % 2 == 0 else .0022, 4, 0, y - b + .0016))
+    belly.append((.062, 0, 0, 2, 0, -.039))
+    lofts = {"": [skull], "Dark": [jaw, mouth], "Pale": [s.loft(belly, seg=8)]}
+    for tag, bms in lofts.items():
+        _turn(bms, _HEAD)
+        T[tag] += bms
+    lo, hi = _box([skull])
+    zc = (lo.z + hi.z) / 2
+    # crown plate and keeled scales (ochre, raised from the skull)
+    p, nr = _top(SKULL, .008, 0)
+    T[""].append(_pebble(p, (.021, .013, .0042), up=nr, seg=6))
+    for f, lat in ((-.034, 0),):
+        p, nr = _top(SKULL, f, lat)
+        T[""].append(_pebble(p, (.0062, .0042, .0026), up=nr))
+    for sy in (1, -1):
+        side = lambda deg: deg if sy > 0 else 180 - deg  # noqa: E731
+        # the lens in its bezel, under the brow
+        p, nr = _surf(SKULL, .006, side(2))
+        T["Eye"].append(_pebble(p - nr * .002, (.017, .0145, .0135), up=nr, seg=10, smooth=True))
+        T["Dark"].append(_pebble(p + nr * .011, (.0021, .0088, .0016), up=nr))                 # the slit pupil
+        T["Brass"].append(_point(ring(.0115, .0162, -.0024, .0024, seg=10), p + nr * .0032, nr))
+        p, nr = _surf(SKULL, -.004, side(52))
+        T["Brass"].append(_pebble(p, (.025, .0085, .0052), fwd=(1, sy * .15, 0), up=nr, seg=8))
+        # the dark stripe from behind the eye to the hinge, the hinge pin
+        p0, _ = _surf(SKULL, -.014, side(6))
+        p1, _ = _surf(SKULL, -.042, side(-16))
+        pm, nm = _surf(SKULL, -.028, side(-5))
+        T["Dark"].append(_pebble(pm, ((p0 - p1).length / 2 + .003, .0048, .003), fwd=p0 - p1, up=nm))
+        p, nr = _surf(SKULL, -.046, side(-34))
+        T["Brass"].append(_point(s.lathe([(.0072, -.004), (.0072, .0016), (.0048, .0034), (0, .004)], seg=6), p, nr))
+        # the dark V on the crown, arm by arm
+        pa, _ = _top(SKULL, .046, sy * .002)
+        pb, _ = _top(SKULL, -.02, sy * .027)
+        pm, nm = _top(SKULL, .013, sy * .0145)
+        T["Dark"].append(_pebble(pm, ((pa - pb).length / 2, .0052, .0028), fwd=pa - pb, up=nm))
+        # nostril, heat pit, fang
+        p, nr = _surf(SKULL, .065, side(28))
+        T["Dark"].append(_pebble(p, (.0036, .003, .0026), up=nr))
+        p, nr = _surf(SKULL, .045, side(-2))
+        T["Dark"].append(_pebble(p, (.0042, .0034, .0028), up=nr))
+        a, b, n, x, y = _ring_at(SKULL, .056)
+        base = Vector((.056, sy * .0095, y - b + .004))
+        T["Pale"] += L.cone(base, base + Vector((-.006, sy * .002, -.024)), .0036, seg=6)
+    # the dark blotch at the nape, the rivets behind the seam, the brass collar at the back
+    p, nr = _top(SKULL, -.062, 0)
+    T["Dark"].append(_pebble(p, (.0085, .0075, .0028), up=nr))
+    for deg in (50, 90, 130):
+        p, nr = _surf(SKULL, -.056, deg)
+        T["Brass"].append(_stud(p, nr, .0031))
+    col = ring(.011, .0245, -.0065, .0065, seg=12)
+    _turn([col], _HEAD)
+    back = Vector((-.075, 0, zc))
+    T["Brass"].append(_move([col], back)[0])
+    for bms in T.values():                   # (built at 1:1, grown so the head reads from across a room)
+        for bm in bms:
+            bmesh.ops.scale(bm, vec=Vector((HEAD_SCALE,) * 3), verts=bm.verts)
+    return T, back * HEAD_SCALE
+
+
+def _heading(pitch, yaw):
+    return V((math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), -math.sin(pitch)))
+
+
+def _neck_path(sock, yaw0, yaw1, c9, wave, n=90):
+    """The cable's rest curve from the socket to the last segment's centre, drawn by its heading, which eases from the
+    socket's (NECK_PITCH below level, out along yaw0) to the look (level, yaw1) with no kink at either end: a bump in
+    the pitch (the cable dives and levels out again before the head, like a hanging snake), a bump in the yaw (the
+    sideways sweep) and a sideways S (wave). The length and both bumps are solved so the curve ends exactly at c9 —
+    the turning is spread along the whole cable, so no two segments meet at a sharp angle."""
+    def draw(x):
+        length, dive, sweep = x
+        p = sock.copy()
+        pts = [p.copy()]
+        for i in range(n):
+            u = (i + .5) / n
+            ease, bump = u * u * (3 - 2 * u), 16 * u * u * (1 - u) ** 2
+            pitch = NECK_PITCH * (1 - ease) + dive * bump
+            yaw = yaw0 * (1 - ease) + yaw1 * ease + sweep * bump + wave * 100 * u * u * (1 - u) ** 2 * (u - .5)
+            p = p + _heading(pitch, yaw) * (length / n)
+            pts.append(p.copy())
+        return pts
+
+    x = [(c9 - sock).length * 1.25, 0.0, 0.0]
+    for _ in range(30):
+        err = draw(x)[-1] - c9
+        if err.length < 1e-7:
+            break
+        cols = []
+        for j in range(3):
+            y = list(x)
+            y[j] += 1e-5
+            cols.append((draw(y)[-1] - c9 - err) / 1e-5)
+        jac = Matrix((cols[0], cols[1], cols[2])).transposed()
+        dx = jac.inverted() @ err
+        for _ in range(12):                  # (damped: a full Newton step can overshoot into a loop)
+            y = [a - b for a, b in zip(x, dx)]
+            if (draw(y)[-1] - c9).length < err.length:
+                break
+            dx = dx * .5
+        x = y
+    return draw(x)
+
+
+def _hub(L, P):
+    """The nest: a gunmetal mount plate with six brass bolts, a dark gasket, the gunmetal shell parted by two seams
+    round it, a ring of brass rivets, a dark ribbed cap at the bottom with a brass
+    boss."""
+    P.add("Body", [s.lathe([(0, -.016), (.088, -.016), (.108, -.013), (.115, -.007), (.115, 0), (0, 0)], seg=32)])
+    for i in range(6):
+        a = i * math.tau / 6 + math.pi / 6
+        P.add("Body_Brass", [_point(s.lathe([(.0075, -.004), (.0075, .004), (.005, .0065), (0, .0072)], seg=6),
+                                    (math.cos(a) * .097, math.sin(a) * .097, -.0145), (0, 0, -1))])
+    P.add("Body_Dark", [s.lathe([(0, -.03), (.066, -.03), (.071, -.025), (.071, -.018), (.064, -.0135), (0, -.0135)],
+                                seg=20)])
+    shell = s.lathe([(r, z) for r, z in HUB], seg=24)
+    s.groove(shell, "Z", -.037, width=.005, depth=.0018)
+    s.groove(shell, "Z", -.124, width=.005, depth=.0018)
+    P.add("Body", [shell])
+
+    def hub_r(z):
+        for (r0, z0), (r1, z1) in zip(HUB[1:], HUB[2:]):
+            if z1 <= z <= z0:
+                return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+        return .05
+
+    def hub_n(z):
+        dz = .004
+        dr = hub_r(z - dz) - hub_r(z + dz)
+        return V((2 * dz, 0, dr)).normalized()     # outward normal in the (radial, z) plane, radial as x
+
+    for i in range(8):                               # rivets under the lower seam
+        a = math.pi / 8 + i * math.pi / 4
+        u = V((math.cos(a), math.sin(a), 0))
+        z = -.142
+        nz = hub_n(z)
+        P.add("Body_Brass", [_stud(u * hub_r(z) + V((0, 0, z)), u * nz.x + V((0, 0, nz.z)), .0042)])
+    P.add("Body_Dark", [s.lathe([(0, -.172), (.062, -.172), (.06, -.178), (.053, -.181), (.053, -.187), (.046, -.19),
+                                 (.046, -.196), (.036, -.2), (.021, -.204), (0, -.205)], seg=16)])
+    P.add("Body_Brass", [s.lathe([(0, -.2), (.016, -.2), (.016, -.21), (.011, -.217), (0, -.219)], seg=12)])
+
+
+def sensor_motion(L):
+    """A nest of four mechanical vipers hanging from the ceiling: a gunmetal hub on a mount plate and from brass socket
+    collars round its waist four armoured cables, banded ochre and black with a brass rim at every joint, that fan out
+    each in its own quarter, swing to one side, dip under their heads and rise level into flat triangular viper heads
+    (ochre skull, dark jaw, pale belly scutes and fangs, brass brows and bezels round big glowing lenses). Two heads hang
+    higher, two lower, each turned 20 deg off its spoke to its own side.
+    Contract: origin = the ceiling attach point, all below z = 0, within r 0.4. Body* = the hub (still).
+    AccentCam{n} = head n's ochre skull (the game turns the head about its bounding box centre); AccentCam{n}_<Tag> =
+    the head's details, EyeCam{n} = its two lenses (they turn with it). AccentNeck{n}_{k}[_Tag], k = 0..9 from the hub
+    to the head = the cable's segments, each a ribbed sleeve with a brass rim round its mouth that the next one's tail
+    slides into; the game moves each about its own centre along a curve. Segment 9's centre lies on the head's look
+    axis behind it, so head centre minus segment 9's centre is the rest look direction (level)."""
+    P = Parts()
+    _hub(L, P)
+    for n in range(4):
+        sp = Euler((0, 0, n * math.pi / 2), "XYZ").to_matrix()
+        dist, zh, yaw = VIPER_AT[n]
+        yawm = Euler((0, 0, n * math.pi / 2 + math.radians(yaw)), "XYZ").to_matrix()
+        look = yawm @ V((1, 0, 0))
+        T, back = viper_head(L)
+        allb = [bm for bms in T.values() for bm in bms]
+        _turn(allb, yawm)
+        back = yawm @ back
+        c = sp @ V((dist, 0, zh))
+        shift = c - _centre(T[""])           # the game turns the head about the skull's bounding box centre
+        _move(allb, shift)
+        back = back + shift
+        # the socket in the hub's waist: a brass collar round a dark rubber boot
+        sigma = 1 if yaw > 0 else -1
+        yaw0 = n * math.pi / 2 - sigma * NECK_SWING
+        yaw1 = n * math.pi / 2 + math.radians(yaw)
+        sock = V((math.cos(yaw0) * SOCKET[0], math.sin(yaw0) * SOCKET[0], SOCKET[1]))
+        sd = _heading(NECK_PITCH, yaw0)
+        P.add("Body_Brass", [_point(ring(.0205, .0335, -.011, .011, seg=10), sock + sd * .002, sd)])
+        P.add("Body_Dark", [_point(s.lathe([(.027, -.03), (.027, .0), (.0235, .011), (.0215, .015)], seg=10), sock, sd)])
+        # the cable: segments evenly along the rest curve; the last one's centre on the look axis behind the head
+        step = .04
+        for _ in range(5):
+            hl = .8 * step
+            c9 = c - look * ((c - back).dot(look) + hl - .013)
+            inv = sp.inverted()                 # (solved in the spoke's frame: the same curve for all four)
+            spoke = n * math.pi / 2
+            pts = [sp @ q for q in _neck_path(inv @ sock, yaw0 - spoke, yaw1 - spoke, inv @ c9, sigma * NECK_WAVE)]
+            a0 = hl * .55
+            step = (_length(pts) - a0) / (NECK_K - 1)
+        for k in range(NECK_K):
+            q, d = (c9, look) if k == NECK_K - 1 else _along(pts, a0 + k * step)
+            r = NECK_R[0] + (NECK_R[1] - NECK_R[0]) * k / (NECK_K - 1)
+            # a ribbed sleeve: a narrow tail (into the previous one's mouth), a rib, a flared mouth
+            sleeve = s.lathe([(r * .8, -hl), (r * .86, -hl * .6), (r, -hl * .42), (r * .9, -hl * .12), (r, hl * .18),
+                              (r * 1.04, hl * .6), (r * 1.04, hl)], seg=8)
+            rim = ring(r * .96, r * 1.17, hl * .64, hl * .94, seg=8)
+            seg_bms = [align(sleeve, q - d * hl, q + d * hl)]
+            up = V((0, 0, 1)) - d * d.z
+            up.normalize()
+            out = (d.cross(up) * (1 if k % 2 else -1) * .9 + up * .45).normalized()
+            diamond = _pebble(q + out * r * .93 - d * hl * .05, (hl * .55, r * .62, r * .3), fwd=d, up=out, seg=4)
+            if k < NECK_K - 1:                  # (the last one's rim is the head's own collar)
+                seg_bms.append(align(rim, q - d * hl, q + d * hl))
+            if k == NECK_K - 1:                 # its bounding box centre exactly on the look axis
+                off = _centre(seg_bms + [diamond]) - c
+                _move(seg_bms + [diamond], -(off - look * off.dot(look)))
+            P.add(f"AccentNeck{n}_{k}", [seg_bms[0]])
+            P.add(f"AccentNeck{n}_{k}_Dark", [diamond])
+            P.add(f"AccentNeck{n}_{k}_Brass", seg_bms[1:])
+        P.add(f"AccentCam{n}", T[""])
+        for tag in ("Dark", "Pale", "Brass"):
+            P.add(f"AccentCam{n}_{tag}", T[tag])
+        P.add(f"EyeCam{n}", T["Eye"])
+    return P
+
+
 # =========================================================================== pressure plate
 
 def plate(L):
@@ -391,7 +714,8 @@ def laser_emitter(L):
 
 
 DESIGNS = {
-    "robot_sorter": sorter, "robot_drone": drone, "robot_turret": turret, "robot_vacuum": vacuum,
+    "robot_drone": drone, "robot_turret": turret, "robot_vacuum": vacuum,
     "security_camera": security_camera, "sensor_lidar": lidar, "sensor_pir": pir, "sensor_plate": plate,
+    "sensor_motion": sensor_motion,
     "laser_emitter": laser_emitter,
 }

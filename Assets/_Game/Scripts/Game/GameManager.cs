@@ -53,6 +53,7 @@ namespace Stealth.Game
         GameUpgradeBench m_UpgradeBenchPart;
         GameStarts m_StartsPart;
         GameWalls m_WallsPart;
+        GameWard m_WardPart;
         GameZoo m_ZooPart;
         public GameArrival Arrivals => m_ArrivalsPart ??= new GameArrival(this);
         public GameCamp CampSite => m_CampSitePart ??= new GameCamp(this);
@@ -79,6 +80,7 @@ namespace Stealth.Game
         public GameUpgradeBench UpgradeBench => m_UpgradeBenchPart ??= new GameUpgradeBench(this);
         public GameStarts Starts => m_StartsPart ??= new GameStarts(this);
         public GameWalls Walls => m_WallsPart ??= new GameWalls(this);
+        public GameWard Ward => m_WardPart ??= new GameWard(this);
         public GameZoo Zoo => m_ZooPart ??= new GameZoo(this);
 
         public static GameManager Instance { get; private set; }
@@ -89,6 +91,9 @@ namespace Stealth.Game
         GameObject IItemSpawner.ItemPrefab => ItemPrefab;
         [Tooltip("Indexed by RobotKind (robots, devices and the wall camera). Empty entries are skipped.")]
         [SerializeField] internal GameObject[] RobotPrefabs = new GameObject[RobotRoster.KindCount];
+        [Tooltip("Other looks of the kinds that have more than one (the nurse): prefabs tagged with the kind they are a look of. A robot of such a kind is spawned as its own prefab or one of these, by the house's seed.")]
+        [SerializeField] internal GameObject[] RobotLooks = new GameObject[0];
+        readonly List<GameObject> m_Looks = new();
         [SerializeField] internal GameObject LaserPrefab;
 
         public static float LevelStartTime { get; internal set; }
@@ -115,6 +120,33 @@ namespace Stealth.Game
         /// <summary>Seconds on the house's clock now (0 until someone is up in the house), on every peer.</summary>
         public float HouseClock => HouseClockAt > 0 ? Mathf.Max(0f, (float)(Session.ServerTime - HouseClockAt)) : 0f;
 
+        LevelLayout m_TimeOf;
+        float m_AwarenessTime;
+
+        /// <summary>
+        /// Seconds the house's awareness takes to fill by itself (<see cref="Awareness.HouseTime"/>: its floor area and the
+        /// run's depth), on every peer — worked out once per house.
+        /// </summary>
+        public float AwarenessTime
+        {
+            get
+            {
+                var l = ActiveLevel.Layout;
+                if (l == null) return 0f;
+                if (m_TimeOf != l) (m_TimeOf, m_AwarenessTime) = (l, Awareness.HouseTime(l.FloorArea, l.LevelIndex, Tuning.Run.Rules.Awareness));
+                return m_AwarenessTime;
+            }
+        }
+
+        /// <summary>
+        /// The house's awareness of the team, 0..100 %, on every peer: the house's clock over its time (what the team does moves
+        /// the clock forward, <see cref="GameDanger.RaiseDangerServer"/>).
+        /// </summary>
+        public float HouseAwareness => HouseClockAt > 0 ? Awareness.Percent(HouseClock, AwarenessTime) : 0f;
+
+        /// <summary>The stage of the house's awareness (what the robots do).</summary>
+        public AwarenessStage AwarenessStage => Awareness.Stage(HouseAwareness, Tuning.Run.Rules.Awareness);
+
         /// <summary>Server: the clock starts when the first player is up in the house (the sensors' grace period with it).</summary>
         void UpdateHouseEntry()
         {
@@ -124,7 +156,7 @@ namespace Stealth.Game
                 {
                     m_HouseEntered = true;
                     LevelStartTime = Time.time;
-                    HouseClockAt = Session.ServerTime - Danger.CarriedDanger; // the run's danger so far: the clock does not start at zero
+                    HouseClockAt = Session.ServerTime; // (each house's awareness starts at zero)
                     return;
                 }
         }
@@ -261,6 +293,67 @@ namespace Stealth.Game
         public RunPhase Phase => m_Run.Phase;
         public double AlarmUntil => m_Run.AlarmUntil;
         public bool AlarmActive => m_Run.AlarmActive(Session.ServerTime);
+
+        /// <summary>Where the last alarm sounds and who raised it (replicated: <see cref="ApplyAlarmSource"/>).</summary>
+        public Vector3 AlarmAt { get; internal set; }
+        public ulong AlarmBy { get; internal set; }
+
+        /// <summary>Client: the server's last alarm's source.</summary>
+        public void ApplyAlarmSource(Vector3 at, ulong by) => (AlarmAt, AlarmBy) = (at, by);
+
+        /// <summary>The floor the alarm sounds on (<see cref="Stealth.Game.AlarmSpeakers.FloorOf"/>), on every peer.</summary>
+        public int AlarmFloor => Stealth.Game.AlarmSpeakers.FloorOf(AlarmAt, ActiveLevel.Layout != null ? ActiveLevel.Layout.Floors : 1);
+
+        public bool AlarmOnFloor(int floor) => AlarmActive && floor == AlarmFloor;
+
+        public bool AlarmAround(Vector3 position)
+        {
+            var l = ActiveLevel.Layout;
+            if (!AlarmActive || l == null || position.y < LevelLayout.Underground) return false;
+            var room = l.RoomAt(position + Vector3.up * 0.3f);
+            return room != null && room.Floor == AlarmFloor;
+        }
+
+        LevelLayout m_SpeakersOf;
+        List<AlarmSpeaker> m_Speakers = new();
+
+        /// <summary>The house's alarm speakers, planned once per house from its plan and seed (every peer the same).</summary>
+        public IReadOnlyList<AlarmSpeaker> AlarmSpeakers
+        {
+            get
+            {
+                var l = ActiveLevel.Layout;
+                if (l == null) return System.Array.Empty<AlarmSpeaker>();
+                if (m_SpeakersOf != l) (m_SpeakersOf, m_Speakers) = (l, Stealth.Game.AlarmSpeakers.Plan(l.Plan, l.Seed, Tuning.Run.Rules.AlarmSound));
+                return m_Speakers;
+            }
+        }
+
+        float m_NextSiren;
+
+        /// <summary>
+        /// Server, while an alarm lasts: every <see cref="AlarmSoundSettings.NoiseEvery"/> its siren (at what raised it) and the
+        /// speakers of its floor are noises the robots with ears hear (<see cref="NoiseSystem.EmitSirenServer"/>).
+        /// </summary>
+        void UpdateAlarmNoiseServer()
+        {
+            if (!AlarmActive || Time.time < m_NextSiren) return;
+            var s = Tuning.Run.Rules.AlarmSound;
+            m_NextSiren = Time.time + Mathf.Max(0.2f, s.NoiseEvery);
+            NoiseSystem.EmitSirenServer(AlarmSourceNow(), s.SirenNoise);
+            int floor = AlarmFloor;
+            foreach (var speaker in AlarmSpeakers)
+                if (speaker.Floor == floor) NoiseSystem.EmitSirenServer(speaker.Position, s.SpeakerNoise);
+        }
+
+        /// <summary>Where the alarm's siren is now: on what raised it (a robot moves on), else where it was raised.</summary>
+        public Vector3 AlarmSourceNow()
+        {
+            if (AlarmBy != 0)
+                foreach (var d in Detector.All)
+                    if (d != null && d.NetId == AlarmBy) return d.transform.position;
+            return AlarmAt;
+        }
 
         /// <summary>Any banner on this peer (the HUD shows it, the sound director answers it).</summary>
         public static readonly Signal<string> BannerShown = new();
@@ -412,9 +505,21 @@ namespace Stealth.Game
         {
             int i = (int)kind;
             if (RobotPrefabs == null || i >= RobotPrefabs.Length || RobotPrefabs[i] == null) return null;
-            var obj = Session.Spawn(RobotPrefabs[i], position, rotation);
+            var obj = Session.Spawn(LookOfServer(kind, RobotPrefabs[i]), position, rotation);
             Spawned.Add(obj);
             return obj;
+        }
+
+        /// <summary>Server: the prefab a new robot of <paramref name="kind"/> is — its <paramref name="own"/>, or another look of the kind (<see cref="RobotLooks"/>, <see cref="RobotRoster.LookOf"/>).</summary>
+        GameObject LookOfServer(RobotKind kind, GameObject own)
+        {
+            if (RobotLooks == null || RobotLooks.Length == 0) return own;
+            m_Looks.Clear();
+            m_Looks.Add(own);
+            foreach (var look in RobotLooks)
+                if (look != null && look.TryGetComponent<Detector>(out var d) && d.Kind == kind) m_Looks.Add(look);
+            int seed = ActiveLevel.Layout != null ? ActiveLevel.Layout.Seed : 0;
+            return m_Looks[RobotRoster.LookOf(seed, Spawned.Count, m_Looks.Count)];
         }
 
         /// <summary>Spawns a loot item (server): level loot and items dropped from inventories.</summary>
@@ -442,8 +547,13 @@ namespace Stealth.Game
             if (Collected < most) AddCollectedServer(most - Collected);
         }
 
-        public void RaiseAlarmServer(Vector3 position, float radius)
+        /// <summary>Server: an alarm sounding where it is raised (the autopilot's).</summary>
+        public void RaiseAlarmServer(Vector3 position, float radius) => RaiseAlarmServer(position, radius, position, 0);
+
+        public void RaiseAlarmServer(Vector3 position, float radius, Vector3 soundAt, ulong raiser)
         {
+            AlarmAt = soundAt; // (the latest one sounds: its raiser, its floor)
+            AlarmBy = raiser;
             int alarms = m_Run.Alarms;
             m_Run.RaiseAlarm(Session.ServerTime);
             if (m_Run.Alarms > alarms) Danger.RaiseDangerServer(DangerEvent.Alarm);
@@ -477,6 +587,7 @@ namespace Stealth.Game
             Walls.UpdateWallBreaks();
             Showroom.UpdateShowroom();
             Zoo.UpdateZoo();
+            Ward.UpdateWard();
             UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("GM.DriveSewer");
             Arrivals.PrepareNextHouse();
@@ -520,6 +631,7 @@ namespace Stealth.Game
             if (SewerSite != null && SewerSite.UnderHouse && SewerSite.Built && ActiveLevel.Ready) Sewer.UpdateRouteServer(); // (may drive off)
             if (Phase != RunPhase.Playing) return;
             UpdateReinforcements();
+            UpdateAlarmNoiseServer();
             if (!Captives.UpdateCaptivesServer()) return; // somebody is up, or comes back by themself
             if (m_Run.Wipe()) Banner(Loc.Pack("banner.run_over", RunTotal));
         }
@@ -568,23 +680,24 @@ namespace Stealth.Game
         internal int m_Reinforcements;
 
         /// <summary>
-        /// Server: the house sends more robots the longer the team stays, slower in a bigger house and not without end
-        /// (<see cref="ReinforcementClock"/>, RunSettings); any kind of the house's table but a
-        /// harmless one, coming in through the furthest room of the ground floor from the players.
+        /// Server: the house's awareness (<see cref="GameDanger.UpdateAwarenessServer"/>: the armed guards at full awareness),
+        /// and — only if switched on (<see cref="RunSettings.PeriodicReinforcements"/>, off by default) — the old extra robots
+        /// on the house's clock (<see cref="ReinforcementClock"/>), quietly, through the furthest room of the ground floor.
         /// </summary>
         void UpdateReinforcements()
         {
             var layout = ActiveLevel.Layout;
             if (layout == null || layout.PatrolPoints.Count == 0 || DriveUntil > 0 || !m_HouseEntered) return;
             var s = m_Run.Settings;
-            Danger.UpdateEscalation(layout);
-            // (the house's clock is the danger: it also jumps forward with what the team does, Escalation)
+            Danger.UpdateAwarenessServer(layout);
+            if (!s.PeriodicReinforcements) return;
             int due = s.ReinforcementsFor(layout.FloorArea).Due(HouseClock);
             if (m_Reinforcements >= due) return;
             var rng = new System.Random(LevelRandom.Mix(layout.Seed, Salt.Reinforcements, m_Reinforcements));
             m_Reinforcements++;
             var roster = HouseLevel.Security.Roster.Robots;
-            var kind = RobotRoster.PickReinforcement(roster, layout.LevelIndex, rng, Escalation.Tier(HouseClock, s.Escalation), layout.Kind, HouseLevel.Security.Roster.ByHouse);
+            var tier = AwarenessStage >= AwarenessStage.Full ? DangerZone.Red : DangerZone.Yellow;
+            var kind = RobotRoster.PickReinforcement(roster, layout.LevelIndex, rng, tier, layout.Kind, HouseLevel.Security.Roster.ByHouse);
             var at = FurthestEntry(layout);
             if (SpawnRobotServer(kind, at, Quaternion.identity) == null) return; // quietly: no banner, no sound (the house's clock shows it)
             Debug.Log($"[Game] Reinforcement #{m_Reinforcements}: {kind} at {at}");

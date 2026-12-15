@@ -69,6 +69,7 @@ namespace Stealth.Tests
                 foreach (var r in l.RobotSpawns)
                 {
                     if (RobotRoster.IsDevice(r.Kind) || r.Docked) continue; // (docked guards rest in the charging room, wherever it is)
+                    if (RobotRoster.KeepsBay(r.Kind)) continue; // (the nurse keeps a room with beds: a green one only where no other has them)
                     var zone = l.ZoneAt(r.Position);
                     var own = RobotRoster.ZoneOf(r.Kind);
                     if (zone != DangerZone.Green) continue;
@@ -208,6 +209,7 @@ namespace Stealth.Tests
                     bool dead = l.ZoneAt(r.Position) == DangerZone.Dead;
                     if (RobotRoster.FactionOf(r.Kind) == Faction.Servant)
                         Assert.IsFalse(dead, $"seed {l.Seed}: a {r.Kind} starts in a dead room");
+                    else if (RobotRoster.KeepsBay(r.Kind)) continue; // (the nurse keeps a room with beds, wherever it is)
                     else if (hasDead) { renegades++; if (dead) inDead++; }
                 }
                 foreach (var c in l.CameraSpots)
@@ -226,9 +228,9 @@ namespace Stealth.Tests
         [Test]
         public void AKindLivesOnlyInItsHouse()
         {
-            var byHouse = new[] { new HouseRoster(RobotKind.Sorter, HouseKind.Hospital, 3f, true) };
-            Assert.AreEqual(3f, RobotRoster.HouseScale(RobotKind.Sorter, HouseKind.Hospital, byHouse));
-            Assert.AreEqual(0f, RobotRoster.HouseScale(RobotKind.Sorter, HouseKind.Garage, byHouse));
+            var byHouse = new[] { new HouseRoster(RobotKind.Driller, HouseKind.Hospital, 3f, true) };
+            Assert.AreEqual(3f, RobotRoster.HouseScale(RobotKind.Driller, HouseKind.Hospital, byHouse));
+            Assert.AreEqual(0f, RobotRoster.HouseScale(RobotKind.Driller, HouseKind.Garage, byHouse));
             Assert.AreEqual(1f, RobotRoster.HouseScale(RobotKind.Guard, HouseKind.Garage, byHouse));
         }
 

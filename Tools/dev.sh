@@ -13,6 +13,8 @@
 #                                Builds/ReleaseShipping. The content is rebuilt only if its files changed (FULL=1: anyway)
 #   Tools/dev.sh run <scenario> [clients]   run the build with -autotest <scenario> (SEEDS=7,42,3: one window per seed, at once;
 #                                BUILD=release|devship|ship: that player instead of the development one)
+#   Tools/dev.sh ward             play by hand in the cheat's nurse's ward (one room, a bed, a nurse): the development player
+#                                with -host-local -ward (SEED=<n>: another house, and her other look)
 #   Tools/dev.sh cycle           ONE Unity launch: missing assets + EditMode tests + development player (scripts only when
 #                                only code changed). The tests as in `tests` (ALL=1: every one). FILTER / FORCE / REBUILD as
 #                                above; NOASSETS / NOTESTS / NOPLAYER / FULL = 1
@@ -104,6 +106,17 @@ for tc in r.iter("test-case"):
         print("FAILED", tc.get("fullname"), "-", (msg.text or "").strip()[:400] if msg is not None else "")
 EOF
     exit $code ;;
+  ward)
+    # A game by hand that starts in the cheat's nurse's ward: one room with a hospital bed and a nurse, a walk before its
+    # doorway where she cannot come (NurseWard). SEED=7 picks the house (and which of her looks she wears), BUILD the player.
+    vdir="$(variant_dir "${BUILD:-dev}")"
+    [ -n "$vdir" ] || { echo "ward: BUILD=$BUILD is not a build variant (dev, release, devship, ship)"; exit 1; }
+    [ -f "$ROOT/Builds/$vdir/USG.exe" ] || { echo "ward: no player in Builds/$vdir (Tools/dev.sh player with BUILD=${BUILD:-dev})"; exit 1; }
+    if [ -z "${ALONGSIDE:-}" ] && tasklist 2>/dev/null | grep -qi "USG.exe"; then
+      echo "ward: another USG.exe is running - close it first (ALONGSIDE=1 to run next to it)"; exit 1
+    fi
+    "$ROOT/Builds/$vdir/USG.exe" -nosteam -host-local -ward ${SEED:+-seed $SEED} ${LEVEL:+-level $LEVEL} -logFile "$P/Builds/host.log"
+    exit $? ;;
   plans)
     rm -rf "$LOGS/plans"
     FILTER="Stealth.Tests.PlanPictures" "$0" tests
@@ -268,5 +281,5 @@ EOF
     grep -h -E "AUTOTEST" "${logs[@]}" | grep -v screenshot
     grep -h -i -E "exception|error" "${logs[@]}" | grep -v -i -E "memorysetup|d3d12|licens" | sort | uniq -c | head -20
     ls "$ROOT/Builds/shots/$scenario" ;;
-  *) echo "usage: $0 cycle|quick|tests|assets|player|run <scenario> [clients]"; exit 1 ;;
+  *) echo "usage: $0 cycle|quick|tests|assets|player|ward|run <scenario> [clients]"; exit 1 ;;
 esac

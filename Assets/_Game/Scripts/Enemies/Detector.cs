@@ -20,7 +20,7 @@ namespace Stealth.Enemies
         public bool Hacked;
         /// <summary>Kind-specific mode: robot state, device alert level.</summary>
         public byte Mode;
-        /// <summary>Kind-specific variant: colour of a sorter (-1 none).</summary>
+        /// <summary>Kind-specific variant (-1 none; no kind uses one since the colour sorter went).</summary>
         public sbyte Variant;
         /// <summary>Kind-specific target client: turret aim (<see cref="Detector.Nobody"/> if none).</summary>
         public ulong Target;
@@ -102,8 +102,8 @@ namespace Stealth.Enemies
         protected internal ulong TargetClient => m_State.Target;
 
         public Vector3 Position => Point != null ? Point.position : transform.position + Vector3.up;
-        /// <summary>A servant of the machine (alarms, radio) or a renegade on its own (<see cref="RobotRoster.FactionOf"/>).</summary>
-        public Faction Faction => RobotRoster.FactionOf(Kind);
+        /// <summary>A servant of the machine (alarms, radio) or a renegade on its own (<see cref="RobotRoster.FactionOf"/>; a robot made of parts: its definition's).</summary>
+        public virtual Faction Faction => RobotRoster.FactionOf(Kind);
         /// <summary>Whose hit this robot's is: a servant's victim is carried to prison, a renegade's is its own business.</summary>
         public Stealth.Player.DownCause Cause => Faction == Stealth.Level.Faction.Renegade ? Stealth.Player.DownCause.Renegade : Stealth.Player.DownCause.Servant;
         public string DisplayName => RobotInfo.Name(Kind);
@@ -114,6 +114,9 @@ namespace Stealth.Enemies
 
         /// <summary>Tuning asset of this kind (next to the prefab).</summary>
         public abstract DetectorProfile ProfileBase { get; }
+
+        /// <summary>How its body is animated: its profile's numbers (a robot made of parts: its animation set's).</summary>
+        public virtual AnimationSettings Animation => ProfileBase != null ? ProfileBase.Animation : null;
 
         /// <summary>Walking over to check a spot (orange "?").</summary>
         public virtual bool IsInvestigating => false;

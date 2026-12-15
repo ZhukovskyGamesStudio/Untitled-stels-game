@@ -81,6 +81,8 @@ namespace Stealth.Net
         readonly NetworkVariable<double> m_DriveUntil = new(), m_ArriveAt = new(), m_StunnedUntil = new(), m_DepartAt = new();
         readonly NetworkVariable<Vector4> m_DriveFrom = new();
         readonly NetworkVariable<double> m_HouseClock = new();
+        readonly NetworkVariable<Vector3> m_AlarmAt = new();
+        readonly NetworkVariable<ulong> m_AlarmBy = new();
         readonly NetworkVariable<uint> m_Upgrades = new();
         readonly NetworkVariable<byte> m_TeleportCharge = new();
         readonly NetworkVariable<sbyte> m_Cassette = new(-1);
@@ -168,6 +170,9 @@ namespace Stealth.Net
             m_StunnedUntil.OnValueChanged += (_, v) => m_Game.Features.ApplyStun(v);
             m_HouseClock.OnValueChanged += (_, v) => m_Game.ApplyHouseClock(v);
             m_Game.ApplyHouseClock(m_HouseClock.Value);
+            m_AlarmAt.OnValueChanged += (_, v) => m_Game.ApplyAlarmSource(v, m_AlarmBy.Value);
+            m_AlarmBy.OnValueChanged += (_, v) => m_Game.ApplyAlarmSource(m_AlarmAt.Value, v);
+            m_Game.ApplyAlarmSource(m_AlarmAt.Value, m_AlarmBy.Value);
             m_Upgrades.OnValueChanged += (_, v) => m_Game.UpgradeBench.ApplyUpgrades(v);
             m_Game.UpgradeBench.ApplyUpgrades(m_Upgrades.Value);
             m_TeleportCharge.OnValueChanged += (_, v) => m_Game.CarExtras.ApplyTeleportCharge(v);
@@ -224,6 +229,8 @@ namespace Stealth.Net
             NetSync.Set(m_StunnedUntil, m_Game.StunnedUntil);
             NetSync.Set(m_Lift, NetLift.Of(m_Game.Lift));
             NetSync.Set(m_HouseClock, m_Game.HouseClockAt);
+            NetSync.Set(m_AlarmAt, m_Game.AlarmAt);
+            NetSync.Set(m_AlarmBy, m_Game.AlarmBy);
             NetSync.Set(m_Upgrades, m_Game.Upgrades.Pack());
             NetSync.Set(m_TeleportCharge, (byte)m_Game.TeleportChargePercent);
             NetSync.Set(m_Cassette, (sbyte)m_Game.Cassette);

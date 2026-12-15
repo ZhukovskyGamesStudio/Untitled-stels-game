@@ -58,7 +58,7 @@ namespace Stealth.Dev
                 var pos = stage;
                 var rot = Quaternion.LookRotation(Vector3.back);
                 bool onWall = kind == RobotKind.MotionSensor || kind == RobotKind.Camera;
-                if (onWall) { pos = hatch + new Vector3(0, kind == RobotKind.Camera ? 2.6f : 2.2f, 4.75f); stage = pos; stage.y = hatch.y; }
+                if (onWall) { pos = hatch + new Vector3(0, kind == RobotKind.Camera ? 2.6f : LevelMetrics.WallHeight, kind == RobotKind.Camera ? 4.75f : 3.5f); stage = pos; stage.y = hatch.y; } // (the motion sensor hangs from the ceiling)
                 var obj = gm.SpawnRobotServer(kind, pos, rot);
                 if (obj == null) { Log($"gallery: {kind} has no prefab yet"); continue; }
                 var view = hatch + new Vector3(0.6f, 0.05f, -1.6f);

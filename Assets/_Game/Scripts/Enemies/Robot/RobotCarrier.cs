@@ -37,10 +37,26 @@ namespace Stealth.Enemies
             var layout = ActiveLevel.Layout;
             var place = HaulRules.PlaceOf(m_Robot.Kind);
             if (place == CaptiveKind.Lair) return m_Robot.Roles.HomeSpot; // a renegade's own corner: where it was put into the house
-            if (place == CaptiveKind.Ward && layout != null && HaulRules.NearestBed(layout, m_Robot.transform.position) is Vector3 bed) return bed;
+            // the nurse's patient goes to a bed of her bay (the nearest to where she was put), a free one while there is one
+            if (place == CaptiveKind.Ward && layout != null && HaulRules.NearestBed(layout, m_Robot.Roles.HomeSpot, WardSleepers(body)) is Vector3 bed) return bed;
             if (layout == null || layout.PrisonSpots.Count == 0) return m_Robot.transform.position;
             return layout.PrisonSpots[(int)(body.ClientId % (ulong)layout.PrisonSpots.Count)];
         }
+
+        /// <summary>Where the ward's sleepers lie now (<paramref name="but"/> aside): their beds are taken.</summary>
+        static List<Vector3> WardSleepers(PlayerController but)
+        {
+            var lying = new List<Vector3>();
+            foreach (var p in PlayerController.All)
+                if (p != but && p.Captive == CaptiveKind.Ward) lying.Add(p.transform.position);
+            return lying;
+        }
+
+        /// <summary>Server: it drags a body right now (the one it went for, held by it).</summary>
+        internal bool HoldsBody => Hauled != null && Hauled.Captive == CaptiveKind.Carried && Hauled.CaptorId == m_Robot.NetId;
+
+        /// <summary>Server: the body it has hold of — bending to take it, dragging it, laying it down (<see cref="RescueRules.Holds"/>) — or null.</summary>
+        internal PlayerController Prey => RescueRules.Holds(HaulState, HoldsBody) ? Hauled : null;
 
         /// <summary>Server: the haul's part of a frame; true while it drives the body (the brain waits).</summary>
         internal bool UpdateHaulServer(float now, float dt)
@@ -102,7 +118,7 @@ namespace Stealth.Enemies
         internal void DropHauledServer()
         {
             if (HaulState == HaulStep.None) return;
-            if (Hauled != null && Hauled.Captive == CaptiveKind.Carried && Hauled.CaptorId == m_Robot.NetId) Hauled.Captivity.DropServer();
+            if (HoldsBody) Hauled.Captivity.DropServer();
             if (Hauled != null && Hauled.Fetcher == m_Robot) Hauled.Fetcher = null;
             Hauled = null;
             HaulState = HaulStep.None;

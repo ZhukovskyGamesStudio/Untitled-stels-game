@@ -136,7 +136,6 @@ namespace Stealth.Game
             m_Game.m_RunSeed = forcedSeed != 0 ? forcedSeed : new System.Random().Next(1, int.MaxValue);
             m_Game.EnsureRoute(m_Game.m_RunSeed);
             m_Game.m_Run.BeginRun();
-            m_Game.Danger.ResetDangerServer();
             m_Game.OpenedKeys.Clear();
             m_Game.Hacks.Hacked.Clear();
             m_Game.CodeSafes.ClearSafeEntries();

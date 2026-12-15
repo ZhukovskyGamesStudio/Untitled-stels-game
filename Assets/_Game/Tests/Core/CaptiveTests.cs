@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using Stealth.Enemies;
 using Stealth.Level;
@@ -101,6 +102,57 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheColourMadEyesComeOnAfterWakingAndGoSoftlyAtTheEnd()
+        {
+            var s = new AilmentSettings();
+            double until = 1000.0, from = until - s.ColoursTime;
+            Assert.AreEqual(0f, AilmentRules.Colours(until, until, s), "over");
+            Assert.AreEqual(0f, AilmentRules.Colours(until + 5, until, s));
+            Assert.AreEqual(0f, AilmentRules.Colours(5, 0, s), "never: nothing");
+            Assert.AreEqual(0f, AilmentRules.Colours(from, until, s), 1e-4f, "nothing yet at the waking");
+            Assert.AreEqual(0.5f, AilmentRules.Colours(from + s.ColoursFade / 2f, until, s), 1e-4f, "coming on");
+            Assert.AreEqual(1f, AilmentRules.Colours(from + s.ColoursTime / 2f, until, s), "all of it in the middle");
+            Assert.AreEqual(0.5f, AilmentRules.Colours(until - s.ColoursFade, until, s), 1e-4f, "going over twice as long");
+            float last = 1f;
+            for (double t = until - 2f * s.ColoursFade; t < until; t += 0.1)
+            {
+                float k = AilmentRules.Colours(t, until, s);
+                Assert.LessOrEqual(k, last + 1e-5f, $"never back up while it goes ({t})");
+                last = k;
+            }
+        }
+
+        [Test]
+        public void TheRoomSwimsRoundOneWayInWavesAndDiesAway()
+        {
+            var s = new AilmentSettings();
+            double until = 1000.0;
+            Assert.AreEqual(0f, AilmentRules.Dizziness(until, until, s), "over");
+            Assert.AreEqual(0f, AilmentRules.Dizziness(until + 5, until, s));
+            Assert.AreEqual(1f, AilmentRules.Dizziness(until - s.DizzyFade - 1f, until, s), "all of it until the last seconds");
+            Assert.AreEqual(0.5f, AilmentRules.Dizziness(until - s.DizzyFade / 2f, until, s), 1e-4f, "dying away");
+            Assert.AreEqual(0f, AilmentRules.Dizziness(5, 0, s), "never dizzy: nothing");
+
+            float first = AilmentRules.Spin(900, until, s), slowest = float.MaxValue, fastest = 0f, left = 0f, right = 0f;
+            for (double t = 900; t < 900 + s.DizzyWave * 2f; t += 0.02)
+            {
+                float spin = AilmentRules.Spin(t, until, s);
+                Assert.Greater(spin * first, 0f, "one way for the whole spell");
+                slowest = Mathf.Min(slowest, Mathf.Abs(spin));
+                fastest = Mathf.Max(fastest, Mathf.Abs(spin));
+                float tilt = AilmentRules.Tilt(t, s);
+                Assert.LessOrEqual(Mathf.Abs(tilt), s.DizzyTilt + 1e-3f);
+                left = Mathf.Min(left, tilt);
+                right = Mathf.Max(right, tilt);
+            }
+            Assert.AreEqual(s.DizzySpin, fastest, 0.5f, "the height of a wave");
+            Assert.AreEqual(s.DizzySpin * s.DizzyLull, slowest, 0.5f, "between two waves it nearly stops");
+            Assert.Less(left, -s.DizzyTilt * 0.8f, "the view leans to one side…");
+            Assert.Greater(right, s.DizzyTilt * 0.8f, "…and to the other");
+            Assert.Less(AilmentRules.Spin(900, until, s) * AilmentRules.Spin(900, until + 1, s), 0f, "another time — the other way");
+        }
+
+        [Test]
         public void AMuddledHeadTurnsTheKeysRound()
         {
             var move = new Vector2(1f, 1f);
@@ -109,6 +161,30 @@ namespace Stealth.Tests
             Assert.AreEqual(new Vector2(-1f, 1f), AilmentRules.Move(move, Muddle.Mirrored));
             Assert.AreNotEqual(Muddle.None, AilmentRules.Pick(4));
             Assert.AreNotEqual(AilmentRules.Pick(4), AilmentRules.Pick(5), "both muddles come up");
+        }
+
+        [Test]
+        public void ASleeperWakesWithOneAfterEffectAndAFewNapsShowThemAll()
+        {
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var last = (Sedation)255;
+                for (int round = 0; round < 4; round++)
+                {
+                    var seen = new HashSet<Sedation>();
+                    for (int i = 0; i < AilmentRules.Sedations; i++)
+                    {
+                        var s = AilmentRules.WakeWith(seed, round * AilmentRules.Sedations + i);
+                        Assert.AreNotEqual(last, s, $"seed {seed}: two wakings in a row alike");
+                        seen.Add(s);
+                        last = s;
+                    }
+                    Assert.AreEqual(AilmentRules.Sedations, seen.Count, $"seed {seed}, round {round}: each after-effect once");
+                }
+            }
+            var firsts = new HashSet<Sedation>();
+            for (int seed = 0; seed < 40; seed++) firsts.Add(AilmentRules.WakeWith(seed, 0));
+            Assert.AreEqual(AilmentRules.Sedations, firsts.Count, "any of them can come first");
         }
 
         [Test]

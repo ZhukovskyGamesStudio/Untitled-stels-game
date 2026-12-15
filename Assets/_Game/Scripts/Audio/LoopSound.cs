@@ -16,6 +16,10 @@ namespace Stealth.Audio
 
         bool m_On = true;
         float m_NextMuffle;
+        // a loop that sounds only while it moves (AudioRules.MovingLoop): its full speed, its smoothed speed, where it was
+        float m_FullSpeed, m_Speed, m_Muffle = 1f, m_Pitch = 1f;
+        Vector3 m_Was;
+        bool m_HasWas;
 
         void Start()
         {
@@ -32,6 +36,18 @@ namespace Stealth.Audio
             Source.Play();
         }
 
+        /// <summary>
+        /// Sounds only while it moves, full at <paramref name="fullSpeed"/> m/s, silent standing; 0 — all the time
+        /// (a robot's sound set, <c>RobotSoundSet.MotorFullSpeed</c>).
+        /// </summary>
+        public void ByMotion(float fullSpeed)
+        {
+            m_FullSpeed = Mathf.Max(0f, fullSpeed);
+            m_Pitch = Source != null ? Source.pitch : 1f; // (the sound set's own pitch, scaled by speed from here)
+            m_HasWas = false;
+            m_Speed = 0f;
+        }
+
         /// <summary>Sounding now (not switched off).</summary>
         public bool On => m_On;
 
@@ -46,11 +62,46 @@ namespace Stealth.Audio
         /// <summary>The floors between it and the listener muffle it (<see cref="AudioDirector.Muffle"/>).</summary>
         void Update()
         {
+            if (m_FullSpeed > 0f) { UpdateMoving(); return; }
             if (Time.time < m_NextMuffle) return;
             m_NextMuffle = Time.time + 0.2f;
             float muffle = Sfx.Muffle(transform.position);
             float target = m_On ? Tuning.Audio.Mix.Loops * muffle : 0f;
             if (!Mathf.Approximately(Source.volume, target)) Source.volume = target;
         }
+
+        /// <summary>
+        /// A loop heard only while it moves: its speed over the ground (every peer measures what it sees, smoothed so a
+        /// replicated position's steps do not stutter it) sets the volume and the pitch every frame.
+        /// </summary>
+        void UpdateMoving()
+        {
+            float dt = Time.deltaTime;
+            var p = transform.position;
+            if (m_HasWas && dt > 0f)
+            {
+                var d = p - m_Was;
+                d.y = 0f;
+                // a jump of its position (spawned, snapped by the network, a hitch) is not speed: that frame is skipped
+                if (d.magnitude <= Mathf.Max(MaxStep, m_FullSpeed * 2f * dt))
+                    m_Speed = Mathf.Lerp(m_Speed, d.magnitude / dt, 1f - Mathf.Exp(-dt / SpeedSmoothing));
+            }
+            m_Was = p;
+            m_HasWas = true;
+            if (Time.time >= m_NextMuffle)
+            {
+                m_NextMuffle = Time.time + 0.2f;
+                m_Muffle = Sfx.Muffle(p);
+            }
+            var (k, pitch) = AudioRules.MovingLoop(m_On ? m_Speed : 0f, m_FullSpeed);
+            Source.volume = Tuning.Audio.Mix.Loops * m_Muffle * k;
+            Source.pitch = m_Pitch * pitch;
+        }
+
+        /// <summary>How quickly the heard speed follows the real one, seconds.</summary>
+        const float SpeedSmoothing = 0.15f;
+
+        /// <summary>A step of the position longer than this in one frame (and than twice full speed) is a jump, not a move, metres.</summary>
+        const float MaxStep = 0.25f;
     }
 }

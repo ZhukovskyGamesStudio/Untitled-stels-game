@@ -433,25 +433,21 @@ namespace Stealth.UI
             return $"{s / 60}:{s % 60:00}";
         }
 
-        /// <summary>The shortest step between the clock bar's ticks, seconds (it doubles while there would be too many).</summary>
-        public const float TickStep = 30f;
-
         /// <summary>
-        /// The clock bar's scale: a tick every step of the house's clock between the last extra robot (<paramref name="from"/>)
-        /// and the next (<paramref name="to"/>), as fractions of the bar; the step is <see cref="TickStep"/> doubled until at
-        /// most <paramref name="most"/> ticks fit. None when no robot is coming (<paramref name="to"/> &lt; 0).
+        /// The awareness bar's marks: where its stages begin (<paramref name="patrolAt"/>, <paramref name="searchAt"/>, percent),
+        /// as fractions of the bar; a mark at 0 or 100 % is left out.
         /// </summary>
-        public static void Ticks(float from, float to, int most, System.Collections.Generic.List<float> into)
+        public static void StageTicks(float patrolAt, float searchAt, System.Collections.Generic.List<float> into)
         {
             into.Clear();
-            float span = to - from;
-            if (to < 0f || span <= 1f || most <= 0) return;
-            float step = TickStep;
-            while (Mathf.Ceil(span / step) - 1f > most) step *= 2f;
-            for (float t = step; t < span - 0.5f; t += step) into.Add(t / span);
+            if (patrolAt > 0f && patrolAt < 100f) into.Add(patrolAt / 100f);
+            if (searchAt > 0f && searchAt < 100f) into.Add(searchAt / 100f);
         }
 
-        /// <summary>How hot the clock is, 0..1: the share of <paramref name="hottestAt"/> reinforcements already come (capped).</summary>
+        /// <summary>The time until the house is fully aware, seconds: what is left of the meter at its own pace.</summary>
+        public static float TimeToFull(float percent, float houseTime) => Mathf.Max(0f, (100f - percent) * houseTime / 100f);
+
+        /// <summary>How hot the clock is, 0..1: <paramref name="came"/> of <paramref name="hottestAt"/> steps (the awareness's stages), capped.</summary>
         public static float Heat(int came, int hottestAt = 6) => Mathf.Clamp01(came / (float)Mathf.Max(1, hottestAt));
 
         static readonly Color Calm = new(0.22f, 0.55f, 0.85f), Warm = new(0.95f, 0.62f, 0.18f), Hot = new(0.86f, 0.24f, 0.2f);

@@ -13,7 +13,8 @@ namespace Stealth.Configs
         public bool LevelMusic = true;
         [Tooltip("Office hum inside, gas wind outside.")]
         public float Ambience = 0.3f;
-        public float Alarm = 0.3f;
+        [Tooltip("The alarm's siren (on what raised it) and its speakers, up close: they are in the world now, heard from where they are.")]
+        public float Alarm = 0.6f;
         public float Ui = 0.5f;
         public float Footsteps = 0.6f;
         [Tooltip("Robot beeps, turret shots, radio.")]
@@ -30,6 +31,8 @@ namespace Stealth.Configs
         public float MaxDistance = 24f;
         [Tooltip("Silent further than this (robot motors, laser hum).")]
         public float LoopMaxDistance = 11f;
+        [Tooltip("Silent further than this (the alarm's siren and speakers).")]
+        public float AlarmMaxDistance = 30f;
         [Tooltip("Share of a sound that gets through one floor slab (robots upstairs / downstairs are muffled, not loud).")]
         public float ThroughFloor = 0.12f;
         [Tooltip("Doors opening and shutting (robots work them all the time: not too loud).")]

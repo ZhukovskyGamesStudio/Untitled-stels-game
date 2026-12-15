@@ -94,9 +94,6 @@ MonoBehaviour:
       - Kind: 6
         MinLevel: 2
         Weight: 2
-      - Kind: 8
-        MinLevel: 2
-        Weight: 1.5
       - Kind: 5
         MinLevel: 2
         Weight: 1.5

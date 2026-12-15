@@ -17,7 +17,7 @@ Detector (abstract NetworkBehaviour, IHackable)   — kind (RobotKind), HUD poin
  ├─ RobotController (IRobotBody)                  — a robot on the navmesh: body and sensors; decisions are in RobotBrain
  └─ SecurityDevice (abstract)                     — the SuspicionMeter scale, Alert 0/1/2, the alarm
      ├─ SecurityCamera, SentryTurret, SpiderBot, CeilingVacuum
-     └─ LidarScanner, MotionSensor, PressurePlate
+     └─ LidarScanner, MotionSensor (ceiling, four heads), PressurePlate
 LaserGate — a separate trap (not a detector); the beam is a thin bright red thread (`LaserCore`, catches bloom) and two crossed sheets of soft glow along it (`LaserGlow`, the `BeamGlow` sprite; children of the beam)
 ```
 
@@ -49,10 +49,10 @@ a half-transparent card turned into a milky plane at a distance through the mip 
 (`RobotBrain.PausePhase`: freezes — looks around — turns to the next point). The seismic robot is waves (`SeismicSense.Wave*`, `PulseStomp` → the `StompRipple` ring and a sound), the sweeper is a lidar at floor level (`RobotLidar`; door leaves stop it as they stand — `AutoDoor.Clip`; the length of the beam of it and of the `LidarScanner` post is `Perception.BeamLength`: the nearest hit behind the nearest, players and the robot itself do not stop the beam; a buffer of all the hits for 12 lost a wall behind a dozen pieces of furniture — the beam went through the wall, `LidarBeamTests`),
 workers carry loot (`DetectorSnapshot.Cargo`, it falls to the floor when hacked). `RobotRoster.Newcomers` — a new kind is guaranteed to be in the house where it appears.
 `RobotAnimator`: leaning on acceleration and turns, fright on "Detected", going limp when hacked, the seismic robot's blow, the camera eye follows the noticed player.
-A robot's settings are in the prefab: `RobotController.Senses` (`RobotSenses`: eyes, hearing, seismic, sorter) and `Traits` (`RobotTraits`: speeds, stairs, attack, alarm).
+A robot's settings are in the prefab: `RobotController.Senses` (`RobotSenses`: eyes, hearing, seismic) and `Traits` (`RobotTraits`: speeds, stairs, attack, alarm).
 Attack charge: `RobotTraits.AttacksPerCharge` (0 — no count) and `RechargeTime`; the drone has one net — it throws it (`RobotRoles.AttackServer` → `RobotBrain.Spend`), raises the alarm at the target, forgets it and flies to the nearest charging station (`ChargeSpotServer`: `LevelLayout.ChargingDocks`, its own floor before another, otherwise the spawn place), on the way it is blind and deaf (`RobotBrain.Recharge` = `Going`), at the station `RechargeTime` with (`Charging`), then the rounds again. The spider's web (`SpiderWebs.Plan`): the edge at the wall and the top go `IntoWall`/`IntoCeiling` = 4 cm into the wall and the ceiling (the room's rectangle is by the wall axes, the face is half a wall), the free edge by a passage hangs; the material `Web` (`WebMaterial`, shared with the cocoon and the drone's net) is grey, slightly transparent (`Translucent`), without glow. Hearing has two knobs: `HearingMultiplier` — how far it hears (how many times farther than the noise radius), `HearingSpeed` — what share of suspicion each heard noise gives (1 — all of it, for the listener 0.25: it hears far but takes four times longer to be convinced; `RobotBrain.OnNoise`). Hacked in any way (terminal, by hand, screwdriver, gas, cheat — all converge in `Detector.HackServer`, and the state is replicated) — on every peer `Detector.ShowPower` silences its `LoopSound` loops (motor, brush, rotor); rotors and drills slow to zero (`RobotAnimator`), the agent stops with speed 0, the relay drops half-said words. Any `AudioSource` on a robot must belong to `LoopSound`, `GuardSounds` or `VoicePlayback` (`PrefabIntegrityTests.EveryRobotAndDeviceFallsSilentWhenHacked`); when removing a loop in the builder — first `LoopSound`, then its source (`RequireComponent`). A motion sensor at rest glows violet (`SecurityPalette.Motion`), so as not to be confused with a camera.
 Status colours — `SecurityPalette`; **only what the robot senses with glows** (`SecurityPalette.Glow`, `StatusLights`): the camera eye in blue (sees), the body lamps in yellow (hears), the nose, feelers, lift lamps — never; a robot without eyes and hearing (lidar, vacuum, plate, spider) has neither glow nor status light; the alarm paints what exists (`Detector.GlowEyes/GlowEars/AtEase`). **The state of a device without eyes and hearing** is a dim line in the status colour on its glowing parts (`Detector.StateLine`, `StatusLights.Line`: plate, lidar, ceiling vacuum, spider — armed is visible, hacked is dark, triggered is red), it gives no light; for the plate the line is violet (nobody else has this colour), and the plate itself is dark steel (`LaserPost`: in the robots' white body material it read as a burnt-out sheet). All four in three states without the game — `DEVICES=1` of `SurfaceRoom` → `Logs/surfaces/device_*`. The description for the player is `RobotInfo`. Where and when it appears — `RobotRoster`.
-The `RobotKind` numbers come over the network, so 7, 10 and 16 are empty (the old enemies — the hound, the hunter and the watchman — are gone): the tables by kind have `RobotRoster.KindCount` places, to iterate the kinds use `RobotRoster.Kinds`.
+The `RobotKind` numbers come over the network, so 7, 8, 10 and 16 are empty (the old enemies — the hound, the hunter, the watchman and the colour sorter — are gone): the tables by kind have `RobotRoster.KindCount` places, to iterate the kinds use `RobotRoster.Kinds`.
 **The house clock** (`GameManager.HouseTime`) runs from the moment the first player came up into the house (from the basement or by the exit stairs, `UpdateHouseEntry`), without pauses — and also while the team is in the sewer below it; reinforcements and the sensors' grace period run on it.
 **Reinforcements** (`GameManager.UpdateReinforcements`) arrive silently — without a banner or a sound (they are seen by the house clock): the clock is `ReinforcementClock` (`RunSettings.ReinforcementsFor(area)`): the first after `ReinforceFirst` (3 min), the second after another `ReinforceSecond` (2 min), then every `ReinforceEvery` (1 min) — for a house of `ReinforceArea` 2500 m², in a bigger one as many times less often (down to `ReinforceSlowest`), no more than `ReinforceMax` in all; the kind is `RobotRoster.PickReinforcement` (any mobile one from this house's roster, except the harmless workers; salt `Salt.Reinforcements`), it enters at the entrance farthest from the players, banner `banner.reinforcement`. In the early houses there are more patrols (listeners, vacuums, sweepers, drones) and fewer guards (the `Level.asset` roster = `RobotRoster.DefaultRobots`).
 **Charging**: a robot at a station stands right against it (`RobotController.HoldOnDock`: while `Resting`, the agent does not move the body, it rolls up to the station point `RobotBrain.DockSpot`; spawn — exactly at the point, without navmesh sampling), a `ChargingDock` station without a robot burns dim and steady, and with a robot at its own point (`ChargingRooms.DockStandOff` in front of it, not at a neighbouring station) it pulses with a charge wave.
@@ -73,9 +73,48 @@ a hack over the limit wakes the first one (`Detector.WakeServer`); the occupied 
 A switched-off robot has settled — its capsule follows the body down to the floor (`RobotAnimator.FitCapsule`), and its colliders become triggers — players pass through (`RobotAnimator.PassThrough`).
 A player who drops out and comes back is placed by `Scripts/Game/Manager/GameReconnects.cs` (the `stealth-net` skill, Reconnection).
 
-## Motion sensors
+## The ceiling motion sensor (2026-12-14)
 
-**Motion sensors** hang in a corner flush: the back plate touches both walls (`LevelMetrics.SensorCornerInset`, they look diagonally; `Wards` and `LevelGenerator`; `RobotTests.MotionSensorsSitFlushInTheirCorners` checks it).
+Replaces the corner PIR. `MotionSensor` hangs from the ceiling in the middle of a room (`MotionSensorSpot.In`: the room's
+middle, else the nearest spot on rings 0.4 m apart that is in the room with 0.35 m + gap to the walls, off every ceiling lamp
+panel (`LevelGeometry.LightSpots`, `VentPlan.LampHalf`), duct grate and stair hole; the point is the ceiling attach point,
+`FloorY(top floor) + WallHeight`). Placed by `Wards` (guarded rooms), `SecurityPlacement` (devices) and `RobotZoo` (pen middle).
+
+- **Model** `sensor_motion.fbx` (`Tools/Blender/creatures/devices.py` design `sensor_motion`, in `build.py`'s `NEW`): a hydra —
+  origin at the ceiling, hangs below; `Body*` the hub (still), four snake heads `AccentCam{n}` (n = 0..3) with lenses `EyeCam{n}`, at rest
+  each turned a little off its spoke, each on a thick armoured cable cut into segments `AccentNeck{n}_{k}` (k = 0 at the hub … 9 at
+  the head; a segment may be several parts `AccentNeck{n}_{k}_<Tag>`, moved together about their joint middle). Only the last
+  segment lies on its head's look axis: the head's rest look = its turning point (the `AccentCam{n}` box centre) − that segment's
+  middle, and the cable arrives along it. Head details `AccentCam{n}_<Tag>` ride with the head. **Colours by name tag**
+  (`ActorsBuilder.MotionSensorPaint`, materials `Motion*` in `MaterialsBuilder`): `_Shell` dark gunmetal hub, `_Band` ochre,
+  `_Dark` black, `_Brass`, `_Pale` bone; untagged body = Shell, heads and cables = Band — banded vipers on a dark nest.
+  The builder (`ActorsBuilder.MotionSensorHeads/Necks`) puts each head on a pivot `Head{n}` at its housing's bounds centre and
+  each segment on a pivot `Neck{n}_{k}`, and records the cable (`MotionNeck`: segment places along it, where it leaves the hub,
+  where it meets the head in the head's space). Every frame `MotionSensor.PoseNecks` bends each neck along `NeckCurve` (a cubic
+  from the hub socket to the back of the head) — segments move by how far the curve moved from its rest shape and turn as its
+  direction did — a head turns at most `MaxTurn` (110°) from its rest look (`MotionHeads.WithinReach`: the far side's heads turn part way, a neck never bends back through its head; the rest look is the neck's end direction), so a head turning (and leaning `HeadReach` toward what it looks at, bobbing `HeadBob` at rest) reads as a snake's.
+  The status light and the HUD point hang under the body.
+- **Eyes by phase** (`SecurityPalette.ForMotion`): purple calm and after an all-clear, yellow following/holding a motion, green
+  (`SecurityPalette.Scanning`) scanning, red intruder; dark when hacked.
+- **Sequence** — pure `MotionWatch` (`MotionPhase`: Idle → Tracking → Holding / Scanning → Intruder / Clear), tests `MotionWatchTests`.
+  Motion of a player or one of the house's robots (any `Detector` but motion sensors; speed from its step since the last tick)
+  faster than `SpeedThreshold` in its view (range, a cone `ViewDown` about straight down; players by `Perception.Look`, robots
+  through walls/doors only) turns all heads to it and fills the meter (`SensorMath.MotionRate`; a moving player is always taken
+  before any robot; a robot taking over from a player starts from an empty meter). One sensor per room (`MotionSensorSpot.HasOne`); no clear spot — no sensor. Motion stops → the heads hold on the spot `HoldTime`, then go back. Full → «Motion detected, scanning»;
+  `ScanTime` (1.5 s) later the verdict: a player still in its sight (any speed) → «Intruders detected!» and `RaiseAlarm` at
+  them, `IntruderTime`; a robot, or a player who got out of sight → all clear (`ClearTime`), and that robot is trusted for
+  `TrustTime` (a patrol walking through does not set it off each time). Numbers — `SensorMotionConfig` (`MotionWatchSettings Watch`, heads).
+- **Every peer**: the phase is the detector's `Variant`, what it looks at its `Anchor` (sent again after 0.2 m); heads turn at
+  `TurnSpeed`, at rest look `RestPitch` down and sway `RestSway`, twitch while scanning, droop when hacked. The status colour is
+  the watch's alert level (purple idle, yellow tracking/scanning, red intruder) through `SecurityDevice.AlertNow/AwarenessNow`.
+- **Voice**: lines `voice.motion.scan` / `voice.motion.intruders` (robots.csv) → clips `Art/Audio/Robots/sensor_motion_<line>_<ru|en>.wav`
+  (`MotionSensorVoice.ClipName`, its sound set `SensorMotionSounds.asset`, made with a local neural voice: `python Tools/Audio/generate_voices.py --sensor --kokoro-en=af_heart` — English only, Kokoro-82M
+  «af_heart» (Apache-2.0, female; the user's pick 2026-12-14). **No Russian lines for now** (user, 2026-12-14): every free-for-commercial
+  Russian voice tried sounded accented to the user — Chatterbox Multilingual (from af_heart and from native LibriVox readers), Silero
+  «V5 CIS Base» (MIT, `--silero-ru=ru_<name>`); Piper's dmitri (CC0) is male, its only female Russian voice (irina) has no known
+  licence. Most Piper voices are non-commercial or research-only. The script keeps all these engines (its notes list them); in game
+  a missing language falls back to the other one in game).
+- It has no microphone any more (`Hearing` 0).
 
 ## Robot legs
 
@@ -87,9 +126,9 @@ The step is `AnimationSettings.StepStride/StepTime/StepLift` in the robot's conf
 ## Run danger: zones, the clock, factions, captivity, roles
 
 **House zones** — the meaning and what is done: `Docs/HouseZones.md` (residential / workshop / hub / dead; the hub grows from the house's "heart" `HeartType`, the dead is `Dead`, compare through `DangerZones.Rank`, servants go there only when hunting `Patrols(own, room, hunting)`, renegades live there). The rules (`DangerZones`, the generator step `Zones` — before the furniture; `LevelLayout.Zones/ZoneOf/ZoneAt`; the settings `Level → Security → Danger`): every room is green, yellow or red by the seed (salt `Salt.DangerZones`). The rooms of the shortest path entrance → exit, corridors and halls are never red (`DangerZones.WayOutAvoidsRed`, a test on `TestHouses`), the entrance room and its neighbours are green, the safe is red. Who is where: `RobotRoster.ZoneOf(kind)` — a robot is placed in a room of its zone or a more dangerous one (`PickRobot(table, level, rng, zone, house, roster)`), and patrols only such ones (`DangerZones.Patrols`); traps, devices and cameras almost never get into green rooms (`GreenTraps`), loot in dangerous ones is richer (`LootBonus`). The composition by house type is `Roster.ByHouse` (`HouseRoster`: weight × in this house or "only here": the nurse — the hospital).
-**The house clock = danger** (`Escalation`, `Scripts/Game/Manager/GameDanger.cs`, settings `Run → Escalation`): `RaiseDangerServer(DangerEvent)` moves `HouseClockAt` back (an alarm, a hack, a player's fall, captivity, a step of the main task), the next house starts with a share of the previous clock (`Carry`). Reinforcements go by the same clock (`ReinforcementClock`), their kind is the yellow zone's servants, after `RedAfter` — the red's too (`PickReinforcement(…, tier, house, byHouse)`: not the service, not the renegades), after `ArmedAfter` — armed guards (`RobotRoster.ArmedGuard` = `Gunner`, banner `banner.armed_guard`).
+**The house clock = danger**: the house's awareness meter (`Awareness`, `Scripts/Game/Manager/GameDanger.cs`, settings `Run → Awareness`), see "The house's awareness" below.
 **Factions** (`Faction`, `RobotRoster.FactionOf`, `Detector.Faction/Cause`): servants raise the alarm and answer it and the radio; renegades (spider, mimic, salesman, banshee, maniac) do not (`RaiseAlarm`/`CallForBackup` are empty for them, `RaiseAlarmServer` skips them).
-**Knockout and captivity** (`CaptiveRules`, `Scripts/Player/Parts/PlayerCaptivity.cs`, `Scripts/Game/Manager/GameCaptives.cs`, settings `Player → Health.OneHitDown` and `Player → Captive`): one blow — you lie down (`OneHitDown`; off — 2 HP), you do not get up alone. `IIntruder.HitServer(source, DownCause)`: the servants' victim is carried off — a robot with `Traits.CarriesPlayers` (`Scripts/Enemies/Robot/RobotCarrier.cs`, the steps `HaulRules`: approach, lift, carry, put down) (drags along the floor by the ankle — `DragRules`, `Traits.DragGrip`, details in `stealth-humans`) to the prison (`Prison`: points on the floor of the charging room, `LevelLayout.PrisonSpots`), the nurse — to a hospital bed (`CaptiveKind.Ward`: wakes up by itself after `WardSleep` with the muddled controls `Muddle`), the maniac — to the lair (where it appeared); the spider hangs the player in a cocoon at once. If the carrier is hacked or stunned, the body falls (`DropServer`), and nobody comes for it any more. Release is an ordinary E hold (`CanBeFreed`, `FreeTimeOf`: from a place longer; from the robot's back it is impossible). A lone player comes to by itself `SoloRescues` times per house; the failure is `CaptiveRules.Wiped`. The state is `Captive/CaptorId/CaptiveSpot` (server, `PlayerNet`), the owner holds the body in place (`HoldCaptive`). Those left in the house cost a quota penalty.
+**Knockout and captivity** (`CaptiveRules`, `Scripts/Player/Parts/PlayerCaptivity.cs`, `Scripts/Game/Manager/GameCaptives.cs`, settings `Player → Health.OneHitDown` and `Player → Captive`): one blow — you lie down (`OneHitDown`; off — 2 HP), you do not get up alone. `IIntruder.HitServer(source, DownCause)`: the servants' victim is carried off — a robot with `Traits.CarriesPlayers` (`Scripts/Enemies/Robot/RobotCarrier.cs`, the steps `HaulRules`: approach, lift, carry, put down) (drags along the floor by the ankle — `DragRules`, `Traits.DragGrip`, details in `stealth-humans`) to the prison (`Prison`: points on the floor of the charging room, `LevelLayout.PrisonSpots`), the nurse — to a hospital bed (`CaptiveKind.Ward`: wakes up by itself after `WardSleep` with one of the after-effects (`AilmentRules.WakeWith`); lies on its back, face to the ceiling — `HumanRig.FaceUp`: after the Down take the head is straightened face up, its crown to the headboard (`FaceTheCeiling`), seen by everyone, and the sleeper's view, which follows the face, looks at the ceiling), the maniac — to the lair (where it appeared); the spider hangs the player in a cocoon at once. If the carrier is hacked or stunned, the body falls (`DropServer`), and nobody comes for it any more. Release is an ordinary E hold (`CanBeFreed`, `FreeTimeOf`: from a place longer; from the robot's back it is impossible). A lone player comes to by itself `SoloRescues` times per house; the failure is `CaptiveRules.Wiped`. The state is `Captive/CaptorId/CaptiveSpot` (server, `PlayerNet`), the owner holds the body in place (`HoldCaptive`). Those left in the house cost a quota penalty.
 **Ailments** (`AilmentRules`, `Scripts/Player/Parts/PlayerAilments.cs`, `Player → Ailments`): the drone's net (`Netted`, break free — an E hold, `SendStruggle`), the banshee's stun (`StunnedUntil`), muddled controls after the bed, puddles and clouds `Hazards` (sticky goo slows, smoke blinds, gas — the same laughing one): they are announced by the robot's pulse, every peer adds the same patch and sets `HazardView`.
 **Roles and attacks** (`RobotTraits.Role/Attack` + `RolePeriod/RoleRadius/RoleDuration/RoleLimit`, the rules `RoleRules`, the body — `Scripts/Enemies/Robot/RobotRoles.cs`, the house — `Scripts/Game/Manager/GameRoles.cs`): the warden closes doors and locks hacked locks again (the limit `RoleLimit`), the repairman puts crawl-space grates back and screws the unscrewed ceiling ventilation grates in — to high work it climbs the wall (`RoleRules.Climbs`, the mode bit `ClimbingShown`, the pose in `RobotAnimator`), the smoke generator and the sweeper leave a cloud and a puddle, the driller breaks doors on its way for good and drills walls (`WallBreaks`: a breach in a straight interior wall between rooms when the detour is much longer than the straight path — `RoleRules.WorthBreaking`; the key `OpenKeys.WallBreak`, the cut on every peer `WallBreaks.Cut` like the holes in floors — wall blocks, shell faces, the ruin frame, the opening in the plan; the server rebakes the navmesh — `Scripts/Game/Manager/GameWalls.cs`; not into the safe, the hidden room, the storage and behind key doors; up to `RoleLimit` per house; the drill `AccentDrill` rotates), the mimic sleeps as a "crate" (`MimicBait`, `UseKind.Mimic`, sleep is a dock change of the brain, `RobotBrain.Wake`) and after a chase freezes in another room, the maniac picks one player and sees only them; the attacks are a blow, a net, a shot (a straight line of sight is needed), a sedative, chatter-noise (the salesman), gas, a shriek. The relay is the device `LureRelay`: it calls "help" with a ping on behalf of a player (`LureCallServer`) and plays their real voice — a snippet of speech from the voice chat that the server remembered in this house (`VoiceMemory`, `VoiceHub.LureServer`, details — `stealth-audio`); in its room there are two plates. The zones are visible on the terminal map (`MapPart.ZoneYellow/ZoneRed`) and as a coloured tab on the clock card (`GameHUD.ZoneTab`). The clouds are lit particles with the puff sheet `SmokePuff.png` (`Tools/Art/generate_smoke.py`).
 A new enemy kind: a value in `RobotKind`, `ZoneOf`/`FactionOf`/the roster (and an entry in `Data/Config/Level.asset`), a prefab in `Editor/Builders/DangerBuilder.cs`, the model `robot_<kind>.fbx` (`ModelOr` substitutes a replacement while there is none), the icon `robot_<kind>.png`, the strings `robot.<kind>.name/.senses`.
@@ -146,12 +185,12 @@ carrier: cut its arm into these parts in both of its models, call `DragArm` in t
 No robot harms a player at once: the user's rule is "preparation — action", and **the stronger the effect, the longer and more visible the windup**.
 
 - **Rules** — `TelegraphRules` (pure, `TelegraphRulesTests`): phases Ready → Act → Recover, the body's pose by kind of attack (`Pose`), who is missed (`Lands`): a blow (Hit, Sedate) misses a player who stepped past `AttackRange + ReachSlack`; a shot or a net goes to the point the aim stopped on `AimHold` (0.25 s) before it, and misses a player further than `ShotMiss` / `NetMiss` from it; a shriek and gas reach by their own radius at the moment they act.
-- **Number** — `RobotTraits.Windup` in each robot's config (defaults by kind: `RobotTraits.WindupOf`; per robot: `ActorsBuilder.WindupFor`): salesman 0.25, drone 0.35, sweeper/mimic 0.45, sorter/listener 0.5, gas 0.5, guard 0.55, banshee 0.6, maniac 0.65, driller 0.7, thumper 0.75, nurse 0.8, gunner 0.9. A new attacking robot gets its windup there; 0 = at once (don't).
+- **Number** — `RobotTraits.Windup` in each robot's config (defaults by kind: `RobotTraits.WindupOf`; per robot: `ActorsBuilder.WindupFor`): salesman 0.25, drone 0.35, sweeper/mimic 0.45, listener 0.5, gas 0.5, guard 0.55, banshee 0.6, maniac 0.65, driller 0.7, thumper 0.75, nurse 0.8, gunner 0.9. A new attacking robot gets its windup there; 0 = at once (don't).
 - **Server** — `Scripts/Enemies/Robot/RobotTelegraph.cs`: the brain's `Attack` → `BeginAttackServer` (pulse `PulseReady`) → `UpdateAttackServer` (the robot stands, turns to its target only until the aim stops) → `AttackServer(target, aim)`: what peers see happens always, the harm only if `Lands`. The stopped aim point is replicated in `Detector.Anchor`. The listener's boom swing is this windup (`Tripod.Strike(windup / StrikeHit)`).
 - **Every peer** — `RobotAnimator.Telegraph`: body lean / crouch / lunge (on legs — about its middle with the feet planted and legs drawn in, `ProceduralLegs.Tuck`; on wheels or tracks — a roll back and a lunge; a flyer tips back and dives), swelling and tremble before a shriek or gas, the drill spins up, robots with a drag arm (guard, maniac, nurse) strike with it. The gunner's tracer is its sight line while it aims (thin, thicker once it stopped), the banshee's ring is drawn in to it over the windup. Sounds reuse existing clips at other pitches.
 - **Devices** — the spider coils (`SpiderProfile.CoilTime`, mode `Coil`, pulse `PulseCoil`: legs tucked, body pressed down) before it leaps to where the player is as it lets go; the turret's aim stops `TurretProfile.AimHold` before the shot (`Anchor`), the shot misses who left the spot.
 - **Look at it** — `Tools/attack_shots.sh` (`ONLY=guard,nurse`) → `Logs/attacks/<robot>.png`: rest, half the windup, drawn back, the blow, the way back; from the side and the front quarter.
-- **Not done**: no arm of their own for robots whose arms are part of the body mesh (thumper, sorter, gunner's gun arm) — they telegraph with the body only; no windup sound of its own.
+- **Not done**: no arm of their own for robots whose arms are part of the body mesh (thumper, gunner's gun arm) — they telegraph with the body only; no windup sound of its own.
 
 ## No stuck-on sensors: a robot senses with its own body
 
@@ -162,3 +201,162 @@ The user's decision: no sensor modules glued onto robots — no mounts in prefab
 - **Which model a robot shows**: guard, drone and the other `robot_*` are the creature models (`creatures/build.py --only robot_x` → `Art/Models/Robots`), the same in every style (`VisualStyles.Creature`); `bestiary/styles/S16_Derelict.py` is NOT what the game shows for them (a camera added there changed nothing).
 - Look at them: `LOOKS=1 Tools/attack_shots.sh` → `Logs/attacks/looks0..3.png` (every mobile robot from the front quarter and the front; `ONLY=drone,guard`, `LOW=1` from below, `TILE=640`).
 
+## Robots made of parts (2026-12-13, pilot: the guard)
+
+Plan and phases — `Docs/RobotComposition.md`. A robot made of parts has a **shell** prefab (`Robot<Kind>.prefab`: network object,
+capsule, agent, `RobotController`, `RobotAnimator`, `DetectorNet`, a motor `LoopSound` and a voice `GuardSounds` with no clips,
+`RobotParts`) and **no model in it**. `RobotParts.Definition` → `Robot<Kind>.asset` (`RobotDefinition`): `Body`
+(`Prefabs/Robots/Bodies/Robot*Body.prefab`, `RobotBody`: model with pivots, `ProceduralLegs`, drag-arm pivots, eye and HUD
+points, lens and lamps, status light, cargo slot, capsule size, model-bound extras such as the guard's `BatteryGauge`),
+`Animation` (`Robot*Animation.asset`, `RobotAnimationSet`), `Behaviour` (`Robot*Config.asset`, the `RobotProfile` as
+before), `Faction`, `Sounds` (`Robot*Sounds.asset`, `RobotSoundSet`: motor, voice loops, voice lines on/off and pitch, steps,
+windup, strike).
+
+- `RobotParts.Assemble` runs in `Awake` (`DefaultExecutionOrder(-200)`, and `RobotAnimator.Setup` calls it first) on every peer:
+  body under the shell, behaviour and animation to the controller (`RobotController.UseParts`), model and arm to the animator,
+  body size to capsule and agent, lens/lamps to `Status` by the behaviour's `HasEyes`, clips to motor and voice. Idempotent.
+  **Edit mode has no Awake**: tools call `AttackShots.PlaceRobot(name)`, tests use `new AssembledRobot(prefab)` (Tests/Game).
+- On the shell `RobotController.Profile`, `Eye`, `Point`, `Status`, `RobotAnimator.Model` are empty: read them after assembly.
+  A robot's config through its definition — `TuningTests.BehaviourOf`.
+- `Detector.Faction` and `Detector.Animation` are virtual: a robot of parts answers from its definition; the generator (Core)
+  still reads `RobotRoster.FactionOf` — `RobotPartsTests` keeps them equal.
+- The sound director, `RobotTelegraph` take steps, voice pitch, windup and strike from `RobotController.Sounds` when it is
+  there, else from the tables by kind (`AudioRules.StepOf/VoicePitch`).
+- The builder (`ActorsBuilder.RobotBodyRoot`, `RobotDefinitionAsset`, `RobotShell`) makes definitions, animation and sound sets
+  **once** (only an empty part is filled later). A new model: `REBUILD=Robot<Kind>Body Tools/dev.sh assets`; the shell stays.
+- Moving another robot over: its `MobileRobot(...)` call becomes body + definition + shell like the guard's in `BuildActors`;
+  extras that are its own (tripod, lidar, worker arm, mimic bait) need fields on `RobotBody` first (phase 2).
+- **Devices made of parts** (phase 5, first: the ceiling motion sensor, 2026-12-14): shell `SensorMotion.prefab` (`MotionSensor`,
+  `DeviceParts`, no model) → `SensorMotion.asset` (`DeviceDefinition`: `Body` = `Prefabs/Sensors/Bodies/SensorMotionBody.prefab`
+  with `DeviceBody` + `MotionSensorRig` (heads, necks), `Behaviour` = `SensorMotionConfig`, `Faction`, `Sounds` =
+  `SensorMotionSounds.asset` (`DeviceSoundSet`: motor, voice lines by clip name — the lines are no longer in `SoundBank`)).
+  `SecurityDevice.UseParts` → the class's `UseBehaviour` (typed config) and `UseBody` (moving parts). Edit-mode tools and tests
+  assemble any shell with `MadeOfParts.Assemble`. A new model: `REBUILD=SensorMotionBody Tools/dev.sh assets`; builder helpers
+  `DeviceBodyRoot`, `DeviceDefinitionAsset<T>`, `DeviceShell<T>`.
+
+## Tables by kind
+
+Tables by kind are indexed by the kind's number (`UIBuilder.RobotKindIcons` has `KindCount` slots), with empty slots at 7, 8, 10
+and 16. `Detector.Variant` is replicated: the motion sensor keeps its phase in it.
+
+## The house's awareness (2026-12-13)
+
+The measure of danger in a house.
+
+- **Meter** 0..100 %, rule `Awareness` (Core/Game/Awareness.cs, settings `Run → Awareness`, `AwarenessSettings`). It is the house's clock over the house's time: `HouseClockAt` (replicated, as before) starts when the first player comes up into the house, every house at 0 (no carry-over). The house's time is `Awareness.HouseTime(floorArea, depth)`: `BaseSeconds` + `SecondsPer100M2` per 100 m², times `1 − ShrinkPerDepth × depth` (not below `ShrinkFloor`), clamped to `MinSeconds..MaxSeconds`. Every peer computes it (`GameManager.AwarenessTime`, `HouseAwareness`, `AwarenessStage`; `IRunView`).
+- **Events** jump the clock by their percent of the house's time (`GameDanger.RaiseDangerServer(DangerEvent)`): `Alarm` (alarms a few seconds apart count once, `RunState`), `Hack` (by hand through `GameStats.NoteServer`, from the hacking terminal in `RemoteHackServer`), `Computer` — only active use, never just sitting down (`GameDanger.ComputerUsedServer(key)`: the storage door unlocked from its Doors terminal, a vault console solved, a charging room's dial turned; the same computer again only after `ComputerCooldown`), `Vault` (the big vault opened), `Spotted` (a servant robot goes `Alerted`: `RobotController` → `GameDanger.SpottedServer`, the same robot again only after `SpottedCooldown`). **Renegades are not part of the house** (`Awareness.TellsTheHouse`): their spotting counts for nothing. A knockdown or a capture by itself raises nothing (user's call, 2026-12-13). A future robot that notices changes in the house raises a new event here.
+- **Stages** (`AwarenessStage`, `RobotController.FollowAwarenessServer`, only servants that sense players): at `PatrolAt` (30 %) the docked guards get up for good (`RobotBrain.Undock`: no dock, rounds, alarms make them go and check); at `SearchAt` (70 %) the rounds become an active search (`RobotBrain.Searching`: rounds at `InvestigateSpeed`, pauses × `SearchPauseShare`; `ChoosePatrolPoint` picks a patrol point within `SearchRadius` of a random player up in the house, any zone and floor, dead rooms too); at 100 % the red zone's robots join in (their sleepers undock, they search: `Awareness.WakesAt` / `Searches`), and `ArmedGuards` gunners come in just inside the ground floor's street doors (`Doorway.Exterior` doors, furthest from the players first), one every `ArmedEvery` s (`GameDanger.UpdateAwarenessServer`; no exterior door: `FurthestEntry`).
+- **The old reinforcements** are off (`RunSettings.PeriodicReinforcements` = false; their clock and settings are kept).
+- **HUD** — the time card (`HudClock.ShowHouseClock`): the meter in percent, the time to full beside the guard's picture, the bar with marks at the stage thresholds (`HouseClockRules.StageTicks`), the card reddening by stage.
+
+## The alarm is heard and seen where it is (2026-12-13)
+
+What an alarm *does* is unchanged (`GameManager.RaiseAlarmServer`: robots come, docked guards wake, `RunState.AlarmUntil`). How it is shown changed:
+
+- **Its source** — `IAlarm.RaiseAlarmServer(position, radius, soundAt, raiser)`: the raiser's place and network id (robot, device; a laser gate: its post, id 0) → `GameManager.AlarmAt` / `AlarmBy`, replicated (`GameManagerNet`); the latest alarm wins. Its floor: `AlarmSpeakers.FloorOf(AlarmAt)` — one between floors (stairs) takes the lower until 0.75 m short of the upper (`LevelLayout.FloorOf`).
+- **Sound** — `AudioDirector.UpdateAlarmSound`: no 2D siren any more. The siren is a 3D source riding on the raiser (`AlarmRaiser` by id, else `AlarmAt`); every alarm speaker of the alarm's floor (`AlarmSpeakers.Plan`: every corridor, hall and lobby, `AlarmSoundSettings.SpeakerShare` of the other rooms by seed, at least one per floor; middle of the room under the ceiling; `IRunView.AlarmSpeakers`) plays a copy (`AlarmSpeaker<n>`); floors muffle them like any sound (`Muffle`). Volume `AudioMix.Alarm` (0.6), range `AlarmMaxDistance`. The speakers have no model yet — the sound hangs under the ceiling.
+- **Light** — `RoomLight`: red only for lamps on the alarm's floor (`IRunView.AlarmOnFloor`, the lamp's room's floor). The HUD's red frame and the chase music only for a player in a room of that floor (`IRunView.AlarmAround`).
+- **Noise** — the siren and the speakers are real noises (`GameManager.UpdateAlarmNoiseServer`: every `NoiseEvery` s, radii `SirenNoise` / `SpeakerNoise`, Run → Alarm sound) on their own channel `NoiseSystem.OnSiren` → `RobotBrain.OnSiren`: heard like a noise of nobody (walls and floors damp it), but only a patrolling robot turns to it / goes to check; one staring, checking a spot (the alarm's own) or chasing keeps at it; it forgets the last noise's source so nothing rings on (`TickLinger`); the listener (ears only) moves to it. Renegades with ears hear it too.
+
+## The nurse: a renegade with a bay, a syringe and a hammer (2026-12-14)
+
+The user's design; **nothing of it was compiled or played when written** — check before trusting the details.
+
+- **Renegade** (`RobotRoster.FactionOf`): no alarm, no backup, not called in, not woken by the house's awareness. Unlike the
+  other renegades she keeps no lair in the dead rooms: `RobotRoster.KeepsBay` → `SecurityPlacement` puts her into a room with a
+  hospital bed (`SecurityPlanner.BayFor`: a room of the open ones holding a `PropKind.HospitalBed` — a floor's own robot (the first `l.Floors`
+  of the list) only on its floor, and it stays where the roster put it when that floor has no such room; not a green room
+  while another will do, a bay no other nurse has; her own stream `Salt.NurseBays`), and `SecurityPlanner.DeadRenegades`
+  leaves her out.
+- **Her rounds are her room** (`RobotTraits.KeepsToRoom`, `RobotController.SpotInOwnRoom`): random free spots of the room she
+  was put into (`Roles.HomeSpot`), not the house's patrol points. A chase still takes her anywhere on her floor.
+- **Patients** go to a bed near her home spot, a free one while there is one (`HaulRules.NearestBed(l, from, sleepers)`,
+  `PlaceOf` → `Ward` for `KeepsBay` kinds); the syringe is the old `AttackKind.Sedate` (asleep, dragged, wakes muddled).
+- **What the sedative leaves** (the user's list, 2026-12-14; `GameCaptives.WakeInWardServer` → `PlayerAilments`): one of five
+  after-effects per waking (the user, 2026-12-14: all three at once read as a bug) — `AilmentRules.WakeWith`: each round of
+  five wakings of a player in the run brings each once in a seeded order (`Salt.Sedation`, count in `GameCaptives.m_Wakes`),
+  never the same twice in a row; each has its own end on the server clock (`PlayerController.MuddledUntil/DizzyUntil/BackwardsUntil`,
+  replicated by `PlayerNet`; numbers in `Player → Ailments`). The muddled keys as before (`MuddleTime` 40 s). **Dizziness**
+  (`DizzyTime` 30 s): the room swims round — the owner's motor turns the view and the body by itself (`PlayerMotor.Spin`) and
+  leans it (`Tilt`); `AilmentRules.Spin` is one way for the whole spell, surging to `DizzySpin` °/s and nearly stopping every
+  `DizzyWave` s so a steady hand does not cancel it, `Dizziness` fades it out over the last `DizzyFade` s; not while lying
+  down, at a safe's dial, in a menu or at a screen; the spin (not the lean) also stops in a seat and on a ladder, where
+  the look is held to a limit. **Hearing backwards** (`BackwardsTime` 45 s): every teammate's voice, the radio too, comes phrase
+  by phrase from its end — `VoicePlayback` sends the decoded voice through `VoiceReverser` (see `stealth-audio`) — and the
+  robots' voice lines play from their end (`AudioDirector.PlayAt(…, backwards)`: negative pitch from the last sample).
+  **Haunted ears** (`HauntTime` 45 s, the user's request 2026-12-14; `HauntRules`, `AudioDirector.UpdateHaunt`, only on the
+  haunted player's peer): the world goes dull through a low-pass on the player's ears (`PlayerController.ListenerMuffle`, an
+  `AudioLowPassFilter` beside the `AudioListener` on the head, down to `HauntMuffle` Hz), under it a ringing hiss and a murmur
+  of people never quite heard (2D loops), and every `HauntEveryMin..Max` s a child's voice, a giggle, a laugh, a whisper (in
+  the game's language) or a breath from `HauntNear..Far` m round them — the haunt sources skip the muffle
+  (`bypassListenerEffects`). Clips `Art/Audio/Haunt/haunt_*` (`stealth-audio`). **Colour-mad eyes** (`ColoursTime` 40 s,
+  the user's request 2026-12-14, design `Docs/ColourVisionDebuff.md`; `AilmentRules.Colours` fades it in over `ColoursFade`
+  and out over twice that; `Stealth.Level.HauntedSight` on the sleeper's peer only): the global `_Hallucinate` blends
+  Stealth/Surface toward wrong colours (`Art/Shaders/Haunted.hlsl`: a room's finish by its facing — checkerboard floors,
+  a violet-teal ceiling, candy bands crawling up the walls — and every thing one toy colour by its model and paint); robots
+  and devices (rendering layer 8) and the other players (9) are drawn once more over themselves by the PC renderer's
+  RenderObjects passes `HauntRobots`/`HauntPeople` (`Stealth/HauntedActors`, `StylesBuilder.AddHauntFeatures`): robots
+  harmless pastel with their status lamps covered, teammates chrome with a red alarm rim (the user chose both lies). The
+  bits are given every second while it lasts (not to cut-out hair cards: the override cannot clip them); the passes run only then (in the player); reflection-probe renders get 0 (a probe taken in the spell would keep the candy). Gameplay never changes. No HUD
+  mark for any of them (my choice: the effect is the message).
+- **Try it by hand: the nurse's ward** (`NurseWard`, `GameWard`, `CheatPlatforms.AddWard`; the user's request, 2026-12-14):
+  a cheat platform like the robot zoo's, with one walled room (9 × 8 m), a hospital bed in its back corner (its model only, not a
+  prop of the layout — prop numbers are keys the peers share; `HaulRules.NearestBed` knows the ward's bed by `layout.Ward`;
+  the themed piece is loaded on the spot, together with the house's own list) and one nurse; before the room's
+  doorway a walk that is not navmesh — she never leaves the room, so the walk is where to stand out the after-effects.
+  The room is her room for her rounds (`LevelLayout.CheatRoomAt`: a zoo pen or the ward). Open it with F4 → Houses →
+  "Nurse's ward" (`Cheat.Ward`, key `OpenKind.Ward`), or start straight in it: `Tools/dev.sh ward` (the development
+  player with `-nosteam -host-local -ward`; `SEED=<n>` — another house and, by it, her other look). The flow: step in →
+  she warns, chases, sedates (0.8 s windup) → drags to the bed → 12 s asleep (`Captive.WardSleep`) → awake with one
+  after-effect → walk out; five naps show all five. Alone is enough: a sleeper in a ward is not a lost run. Voices
+  backwards: the nurse's own lines when she spots you again (teammates' need a second player). Players arrive beside the doorway, behind the front wall; before the doorway she sees you (the room's
+  lamp reaches over the wall) and waits at it, and a body that falls within a step outside the doorway she cannot fetch —
+  go in properly. The F4 button needs the HUD prefab rebuilt (`REBUILD_UI=1 Tools/dev.sh assets`); `-ward` works without it.
+  Tests — `NurseWardTests`.
+- **The feud** (`RescueRules` — pure, `RescueRulesTests`; `Scripts/Enemies/Robot/RobotFeud.cs` — server, `RobotTraits.FightsServants`):
+  her eye looks at the other robots too (range, cone, wall ray — no light or exposure). A servant with hold of a body
+  (`RobotCarrier.Prey`: bending to it, dragging it, laying it down) turns her `Hostile` to every servant for the rest of the
+  house; before that she goes for nobody. Whom: the one with the body first, then the nearest servant on the floor that is
+  switched on (not drones). A servant dragging a body comes before anyone — she drops a chase for it (`RobotBrain.TurnOn`:
+  the warning starts anew at the carrier); otherwise a player in sight comes first, and whoever she is already after stays
+  hers (the brain takes sightings of its own target only, so `RobotFeud.Sense` hands it that one).
+- **A robot as a target** — `RobotTarget : IIntruder` (`RobotController.AsTarget`), handed to the brain as an ordinary
+  `Sighting` (rate `FoeNotice`): the brain warns, chases and attacks it with no changes of its own. The attack is a blow
+  whatever her attack on players is (`RescueRules.Blow`), with its own windup `FoeWindup` (pulse `PulseReadyFoe`); if it lands
+  (`RobotRoles.StrikeRobotServer`) the robot is off for `FoeKnockOut` s — `RobotController.KnockOutServer` = a timed
+  `HackServer` (no hack slot, its body falls) + pulse `PulseStruck` (clang, the body starts). She then fetches the body it had.
+  One-sided on purpose: servants do not fight back (the user's rule: no genius robots).
+- **Replicated**: bit `0x20` of the robot's `Mode` (`RobotController.ArmedShown`: she is after a robot) — the state is now
+  `Mode & 0x1F`.
+- **Two arms** (`RobotAnimator`): the dragging arm (left) drags bodies and swings the hammer; the tool arm (right,
+  `ToolUpper/ToolFore` + joints, `ActorsBuilder.ToolArm`: model parts named …ToolUpper… / …ToolFore…) holds the syringe up and
+  stabs players with it (`StrikeWith(..., stab)`). The hammer is in the model twice — `AccentHammerBelt` and `AccentHammerHand`
+  (`ActorsBuilder.Weapon`, `RobotBody.WeaponStowed/WeaponDrawn`): the animator shows the one in the hand while `ArmedShown` or a
+  blow at a robot is shown. Parts named `Serum…` are painted with the `Goo` material.
+- **Two looks, both on one wheel** (the user's choice, 2026-12-14; `Tools/Blender/nurse.py`): the uniform
+  (`robot_nurse.fbx` → `RobotNurseBody` → `RobotNurse.asset` → `RobotNurse.prefab`) and the corset (`robot_nurse_corset.fbx` →
+  `RobotNurseCorsetBody` → `RobotNurseCorset.asset` → `RobotNurseCorset.prefab`). The second definition is a look
+  (`ActorsBuilder.RobotLookAsset`): its own body, and the very same behaviour, animation and sound assets — tune one, both
+  change. **A kind with several looks**: the extra shells are in `GameManager.RobotLooks` (each tagged with its kind, each a
+  network prefab); the server spawns the kind's own prefab or one of them by the house's seed
+  (`GameManager.LookOfServer`, `RobotRoster.LookOf`, `Salt.RobotLooks`) — the look is the prefab, nothing else is
+  replicated. A new look of any robot made of parts: a body, `RobotLookAsset`, `RobotShell`, registered with the builder's
+  `Look(kind, …)`. The heels versions of both looks stay in `nurse.py` behind a flag and are not exported. She is no longer
+  in `VisualStyles.Styled`: the same model in every style; her S16 style version is deleted.
+- **By hand**: `RobotNurseConfig.asset` got `FightsServants`, `KeepsToRoom`, `FoeKnockOut` 25, `FoeWindup` 0.6, `FoeNotice` 2.5
+  (the builder never overwrites configs).
+- **After a change of her model or parts**: `Tools/Blender/nurse.py` export first, then
+  `REBUILD=RobotNurseBody,RobotNurseCorsetBody,RobotNurse,RobotNurseCorset Tools/dev.sh assets` (the shell existed as an old `MobileRobot`
+  prefab: "missing only" would keep it) and a styles rebuild (`Styles.asset` still listed `robot_nurse` style meshes).
+- **Not done**: she still says the guards' lines («Обнаружен нарушитель») — also at a robot; no hammer sound of its own (the
+  door-break clip, pitched); the old nurse line in "The arm that drags a body" above (clamp arm, S16 model) is history.
+
+## The nurse: three looks, her gestures, her make (2026-12-15)
+
+- **Looks**: uniform, corset and micro (`Tools/Blender/nurse.py`, `RobotNurse`, `RobotNurseCorset`, `RobotNurseMicro` shells over one definition; `RobotRoster.LookOf` picks by seed). The rejected third-look experiments live in `Tools/Blender/nurse_experiments.py` (scratch output only).
+- **Her make** (the palette the user chose 2026-12-15 from a concept sheet: white, grey, graphite, a little aged bronze): `DangerBuilder.NurseSurface` — Stealth/Surface materials at a thing's scale with some wear, made once and tuned by hand: `NurseEnamel` (`Body*`), `NurseGraphite` (`Accent*`, also the cap's `AccentCross`), `NurseBronze` (`Bronze*`: rims round the visor, lens and ears, rings at the shoulders, elbows and cuffs, syringe fittings, buttons, the fob watch, buckles, vial caps, hubs), `NurseGrey` (`Grey*`: the fork), `NurseGunmetal` (`Metal*`, the hammers); `SerumVials` (three on the belt) take the serum's material. Detail is modelled, not baked (robots are `VisualStyles.Invariant`, no shape maps). Bronze rings on an arm are parts `Bronze*` ending in `ArmUpper`/`ArmFore`, and `BronzeTool*`: `ActorsBuilder.CutArm` takes any part ending in `ArmUpper`/`ArmFore`. About 15.7–17.2k triangles, over the 13k guide for a main enemy (the user may decide).
+- **Gestures** (`NurseGestures`, `GesturePlayer` in Core; `RobotAnimator.AnimateGestures` on every peer): a robot with both a tool arm and a drag arm gets them. What she is up to (`GestureAct`: Idle, Ride, Chase, Fight, Drag — from state, speed, `ArmedShown`, dragging) × three ways each, picked by seed each time it changes (another way of waiting every 9–15 s), faded over 0.6 s. A blow shows one of three arcs (`NurseGestures.StrikeArc`; way 0 is every robot's). The drag arm belongs to the body while dragging. Tests — `NurseGesturesTests`.
+
+## Switched-off poses (2026-12-15)
+
+The user wants every robot to have a switched-off (hacked) pose of its own instead of the common sag (`RobotAnimator`: `m_Slump` pitches the body 14° forward and drops it 8 cm). Done so far: the nurse — `NurseGestures.Off` (head bowed, the free hand raised to her cheek, the syringe hand on her hip, leaning towards the raised hand: «sad and provocative»), blended in by `m_Slump` in `AnimateGestures`; a robot with its own pose (`RobotAnimator.OwnOffPose`) skips the common forward sag and only settles 3 cm. Look at them: `LOOKS=1 HACKED=1 Tools/attack_shots.sh` → `Logs/attacks/looks_hacked0..3.png` (each robot hacked and settled for 2 s). The other robots still sag.

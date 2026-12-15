@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// The cheat platforms beside the house (F4 panel): the furniture showroom and the robot zoo.
+    /// The cheat platforms beside the house (F4 panel): the furniture showroom, the robot zoo and the nurse's ward.
     /// </summary>
     public static class CheatPlatforms
     {
@@ -106,6 +106,53 @@ namespace Stealth.Level
             }
             layout.Zoo = area;
             layout.PensY = origin.y;
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>
+        /// The cheat's nurse's ward added to the standing house (<see cref="NurseWard"/>; every peer, the same): a platform
+        /// before the robot zoo's place with one walled room, its doorway onto a walk, a hospital bed in its back corner
+        /// (the nurse finds it as she finds a bed of the house: HaulRules.NearestBed), a lamp over the room she sees by and
+        /// a weak one over the walk. As in the zoo, the walk is not part of the navmesh and the room's
+        /// own floor is: the nurse never leaves the room. She is the server's to spawn (GameManager). Nothing if it stands already.
+        /// </summary>
+        public static void AddWard(LevelArt art, LevelLayout layout, GameObject root)
+        {
+            if (art == null || layout == null || root == null || layout.Ward.width > 0f) return;
+            var origin = NurseWard.Origin(layout.Floors);
+            var area = NurseWard.Area(origin);
+            var room = NurseWard.Room(origin);
+            var site = new BuildSite(art, layout) { Root = root.transform };
+            var centre = new Vector3(area.center.x, origin.y, area.center.y);
+            const float under = 0.4f, roomFloor = 0.1f, lower = 0.01f;
+            // the walk: under everything, a touch lower than the room's floor, kept out of the navmesh by its layer
+            if (art.OutsideGround != null)
+                site.Block(art.OutsideGround, "WardWalk", centre + Vector3.down * (under / 2f + lower), new Vector3(area.width, under, area.height));
+            if (art.Fence != null)
+            {
+                // nobody walks off the edge
+                site.Block(art.Fence, "WardFence", centre + new Vector3(0f, 4f, -area.height / 2f - 0.5f), new Vector3(area.width + 2f, 8f, 1f));
+                site.Block(art.Fence, "WardFence", centre + new Vector3(0f, 4f, area.height / 2f + 0.5f), new Vector3(area.width + 2f, 8f, 1f));
+                site.Block(art.Fence, "WardFence", centre + new Vector3(-area.width / 2f - 0.5f, 4f, 0f), new Vector3(1f, 8f, area.height + 2f));
+                site.Block(art.Fence, "WardFence", centre + new Vector3(area.width / 2f + 0.5f, 4f, 0f), new Vector3(1f, 8f, area.height + 2f));
+            }
+            var mid = new Vector3(room.center.x, origin.y, room.center.y);
+            if (art.ShowroomFloor != null)
+                site.Block(art.ShowroomFloor, "WardRoom", mid + Vector3.down * (roomFloor / 2f), new Vector3(room.width, roomFloor, room.height));
+            if (art.WallBlock != null)
+                foreach (var (at, size) in RobotZoo.Walls(room, LevelMetrics.WallHeight, LevelMetrics.WallThickness))
+                    site.Block(art.WallBlock, "WardWall", new Vector3(at.x, origin.y + at.y, at.z), size);
+            var lamp = art.ZooLamp != null ? art.ZooLamp : art.ShowroomLamp;
+            if (lamp != null) site.Place(lamp, "WardLamp", NurseWard.RoomLamp(room, origin.y), Quaternion.identity);
+            if (art.ShowroomLamp != null) site.Place(art.ShowroomLamp, "WardWalkLamp", NurseWard.WalkLamp(origin), Quaternion.identity);
+            // the bed: its model only — not a prop of the layout (the props' numbers are keys the peers share, and the
+            // platforms go up in a different order on a peer that joins later); HaulRules.NearestBed knows the ward's bed
+            // by the ward itself, model or no model
+            var bed = art.Prop(PropKind.HospitalBed);
+            if (bed != null) site.Place(bed, "WardBed", NurseWard.Bed(room, origin.y), Quaternion.identity);
+            layout.WardArea = area;
+            layout.Ward = room;
+            layout.WardY = origin.y;
             Physics.SyncTransforms();
         }
 

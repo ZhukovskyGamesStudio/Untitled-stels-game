@@ -15,6 +15,8 @@ namespace Stealth.Enemies
         public static readonly Color Hearing = new(1f, 0.74f, 0.18f);
         /// <summary>A motion sensor's lens and light while it is calm: purple — told apart from a camera's pale blue at a glance.</summary>
         public static readonly Color Motion = new(0.7f, 0.2f, 1f);
+        /// <summary>A motion sensor scanning what moved: bright green — neither calm nor an alarm yet.</summary>
+        public static readonly Color Scanning = new(0.3f, 1f, 0.5f);
         /// <summary>A lamp that does not glow: dark glass.</summary>
         public static readonly Color Off = new(0.05f, 0.055f, 0.06f);
 
@@ -36,6 +38,18 @@ namespace Stealth.Enemies
             0 => idle,
             1 => Suspicious,
             _ => Alarm,
+        };
+
+        /// <summary>
+        /// The ceiling motion sensor's eyes by its phase: purple calm (and after an all-clear), yellow while it follows or
+        /// holds on a motion, green while it scans, red on an intruder.
+        /// </summary>
+        public static Color ForMotion(MotionPhase phase) => phase switch
+        {
+            MotionPhase.Tracking or MotionPhase.Holding => Suspicious,
+            MotionPhase.Scanning => Scanning,
+            MotionPhase.Intruder => Alarm,
+            _ => Motion,
         };
 
         public static Color ForState(RobotState state, Color calm) => state switch

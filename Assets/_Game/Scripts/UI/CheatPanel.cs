@@ -51,6 +51,8 @@ namespace Stealth.UI
         [SerializeField] internal Button Showroom;
         [Tooltip("Send everyone to the robot zoo: a platform by the house with one robot of every kind, each in a pen of its own it cannot leave (RobotZoo).")]
         [SerializeField] internal Button Zoo;
+        [Tooltip("Send everyone to the nurse's ward: a platform by the house with one room, a hospital bed and a nurse who cannot leave it (NurseWard) — to try what her sedative does.")]
+        [SerializeField] internal Button Ward;
 
         [Header("Items")]
         [Tooltip("Spawn this item in front of you (index = ItemCatalog shape; none for the old tetris pieces): its icon and, small, its name.")]
@@ -109,6 +111,7 @@ namespace Stealth.UI
             }
             if (Showroom != null) Showroom.onClick.AddListener(() => Me?.Cheats.RequestCheat(Cheat.Showroom, true));
             if (Zoo != null) Zoo.onClick.AddListener(() => Me?.Cheats.RequestCheat(Cheat.Zoo, true));
+            if (Ward != null) Ward.onClick.AddListener(() => Me?.Cheats.RequestCheat(Cheat.Ward, true));
             for (int i = 0; i < Items.Length; i++)
             {
                 int shape = i;

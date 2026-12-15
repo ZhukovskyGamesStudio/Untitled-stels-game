@@ -1,6 +1,6 @@
 # Recorded sounds
 
-Everything else here is generated (Tools/Audio/generate_sounds.py, generate_voices.py). These are recordings, licence [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain, no attribution required — listed for reference) unless the author's cell names another licence: those are credited here as their licence asks; cut by Tools/Audio/import_cc0_sounds.py.
+Everything else here is generated (Tools/Audio/generate_sounds.py, generate_voices.py; the haunted ears' whispers — Haunt/haunt_whisper_* — are spoken by CC0 Piper voices, Tools/Audio/haunt_voices.py). The renegade nurse's lines — Robots/Nurse/nurse_* — are spoken by the Kokoro-82M voice af_bella (hexgrad, Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M), Tools/Audio/nurse_voices.py. These are recordings, licence [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain, no attribution required — listed for reference) unless the author's cell names another licence: those are credited here as their licence asks; cut by Tools/Audio/import_cc0_sounds.py.
 
 | Clip | Source | Author | Page |
 | --- | --- | --- | --- |
@@ -36,3 +36,8 @@ Everything else here is generated (Tools/Audio/generate_sounds.py, generate_voic
 | Robots/stomp_step_0, Robots/stomp_step_1, Robots/stomp_step_2, Robots/stomp_step_3 | Mech Stomp / Step Sound | hc | https://opengameart.org/content/mech-stomp-step-sound |
 | Robots/light_step_0, Robots/light_step_1, Robots/light_step_2, Robots/light_step_3 | Mechanical Sounds | bmaczero | https://opengameart.org/content/mechanical-sounds |
 | Robots/spider_step_0, Robots/spider_step_1, Robots/spider_step_2, Robots/spider_step_3 | 7 mechanical clicks and buzzes | qubodup | https://opengameart.org/content/7-mechanical-clicks-and-buzzes |
+| Haunt/haunt_child_0, Haunt/haunt_child_1 | Children voices | Yaroslav_Novikov | https://opengameart.org/content/children-voices |
+| Haunt/haunt_giggle_0, Haunt/haunt_giggle_1, Haunt/haunt_giggle_2 | Group giggling | Nocturnal_Vanguard | https://opengameart.org/content/group-giggling |
+| Haunt/haunt_laugh_0, Haunt/haunt_laugh_1, Haunt/haunt_laugh_2, Haunt/haunt_laugh_3 | Do you remember laughter? | Supergeek | https://opengameart.org/content/do-you-remember-laughter |
+| Haunt/haunt_crowd | Crowd Shouting/Speaking Ambience | StarNinjas | https://opengameart.org/content/crowd-shoutingspeaking-ambience |
+| Haunt/haunt_breath | Ghost breath | qubodup | https://opengameart.org/content/ghost-breath |

@@ -40,6 +40,7 @@ Claude works in `george` and makes no branches of its own; `main` only when aske
 ## Commands
 
 Unity will not start in batchmode while the project is open in the editor — then everything goes through its MCP bridge (port 6400).
+From a Windows terminal: `Tools\dev.ps1 SEED=8 ward` (cmd.exe: `Tools\dev.cmd …`) runs `dev.sh` under Git Bash, settings before the verb.
 
 ```bash
 Tools/dev.sh cycle                  # one Unity run: missing assets + tests of what changed (as tests) + development build

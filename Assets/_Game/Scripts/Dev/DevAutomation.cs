@@ -18,6 +18,8 @@ namespace Stealth.Dev
     ///   -autotest &lt;scenario&gt; -shotdir dir      run a scripted scenario, log [AUTOTEST] lines, save screenshots
     ///   -autotest-linger                        keep running 45 s after the scenario (host waiting for clients)
     ///   -autotest-sound / -autotest-front       autotests are muted and stay behind other windows unless asked
+    ///   -ward                                   a game by hand (with -host-local) that starts in the cheat's nurse's ward:
+    ///                                           one room, a bed, a nurse (NurseWard; Tools/dev.sh ward)
     /// </summary>
     public class DevAutomation : MonoBehaviour
     {
@@ -149,6 +151,11 @@ namespace Stealth.Dev
                 DevFlags.Mute = true;
                 AudioListener.volume = 0f;
             }
+            if (Arg("-ward") != null)
+            {
+                DevFlags.AutotestCheats = true; // (the ward is a cheat: in any build)
+                DevFlags.CampFile = "";         // a test game never touches the player's camp
+            }
             LivePerfRuns.StartLivePerf(); // (a development build played by hand: its long frames to the log)
         }
 
@@ -171,7 +178,7 @@ namespace Stealth.Dev
             if (float.TryParse(Arg("-shadowbudget"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float budget)) DevFlags.ShadowBudget = budget; // (perf and look scenarios compare the lamps' shadow budgets)
             m_Name = Arg("-autotest");
             // Scenarios start right in a house; the sewer scenario starts a run the normal way, in the sewer.
-            DevFlags.StartInHouse = m_Name != null && m_Name != "sewer" && m_Name != "camp";
+            DevFlags.StartInHouse = (m_Name != null && m_Name != "sewer" && m_Name != "camp") || Arg("-ward") != null;
             if (m_Name != null)
             {
                 m_ShotDir = Arg("-shotdir") ?? Path.Combine(Application.persistentDataPath, "shots");
@@ -197,7 +204,11 @@ namespace Stealth.Dev
             if (Arg("-host-local") != null) Session.Launcher.HostLocal();
             var join = Arg("-join-local");
             if (join != null) Session.Launcher.JoinLocal(string.IsNullOrEmpty(join) ? "127.0.0.1" : join);
-            if (m_Name == null) yield break;
+            if (m_Name == null)
+            {
+                if (Arg("-ward") != null) yield return WardByHand();
+                yield break;
+            }
 
             float timeout = Time.time + 30f;
             while ((PlayerController.Local == null || (ActiveLevel.Layout == null && SewerLocation.Active == null) || GameManager.Instance == null) && Time.time < timeout)
@@ -218,6 +229,23 @@ namespace Stealth.Dev
             Log("DONE");
             yield return new WaitForSeconds(Arg("-autotest-linger") != null ? 45f : 1f);
             Quit();
+        }
+
+        /// <summary>
+        /// -ward: a game played by hand that starts in the cheat's nurse's ward (<see cref="NurseWard"/>) — once the house
+        /// stands, the ward's cheat is asked for as the F4 panel asks for it; the player arrives on the walk before the
+        /// room and plays from there. Nothing is scripted and nothing quits.
+        /// </summary>
+        IEnumerator WardByHand()
+        {
+            float timeout = Time.time + 180f;
+            while (Time.time < timeout && (PlayerController.Local == null || GameManager.Instance == null || GameManager.Instance.Phase != RunPhase.Playing
+                || ActiveLevel.Layout == null || !ActiveLevel.Ready))
+                yield return null;
+            if (PlayerController.Local == null || ActiveLevel.Layout == null) yield break;
+            yield return new WaitForSeconds(1f);
+            PlayerController.Local.Cheats.RequestCheat(Cheat.Ward, true);
+            Debug.Log("[Dev] -ward: the nurse's ward is asked for");
         }
 
         internal void Log(string msg) => Debug.Log($"[AUTOTEST {m_Name}] {msg}");

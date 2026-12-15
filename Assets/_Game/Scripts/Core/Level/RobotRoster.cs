@@ -13,7 +13,6 @@ namespace Stealth.Level
         Vacuum = 4,             // rides the ceiling, scans the floor with a laser line
         Turret = 5,             // stationary, aims and shoots
         Thumper = 6,            // tracks, feels footsteps through the floor (seismic)
-        Sorter = 8,             // sees only players carrying loot of its colour
         Worker = 9,             // harmless, but snitches (alarm)
         Lidar = 11,             // floor pole, spinning laser line at knee height
         MotionSensor = 12,      // wall PIR: notices fast movement
@@ -24,7 +23,7 @@ namespace Stealth.Level
         Repairman = 18,         // green: screws crawl-way grilles back on; snitches
         Smoker = 19,            // green: wanders and puffs smoke; senses nothing
         Relay = 20,             // yellow device: a loudspeaker in a trapped room calling in a teammate's voice
-        Nurse = 21,             // yellow, hospitals only: sedates and carries to a bed; the sleeper wakes muddled
+        Nurse = 21,             // yellow renegade, hospitals only: keeps a medical bay, sedates and drags to its bed (the sleeper wakes muddled); turns on servants that drag a player
         Mimic = 22,             // yellow renegade: a "crate" that wakes when searched
         Salesman = 23,          // yellow renegade: runs up and talks loudly; draws whoever has ears
         Gunner = 24,            // red: the guard with a gun, shoots from afar; comes late on the house's clock
@@ -79,7 +78,7 @@ namespace Stealth.Level
     /// <summary>Which robots appear on which level (weights, unlock depth). Pure, unit tested.</summary>
     public static class RobotRoster
     {
-        /// <summary>Slots of a table by kind (the numbers are saved and travel: 7, 10 and 16 were robots the game no longer has).</summary>
+        /// <summary>Slots of a table by kind (the numbers are saved and travel: 7, 8, 10 and 16 were robots the game no longer has).</summary>
         public const int KindCount = 30;
 
         public static readonly RobotKind[] Kinds = (RobotKind[])System.Enum.GetValues(typeof(RobotKind));
@@ -97,7 +96,6 @@ namespace Stealth.Level
             new(RobotKind.Drone, 0, 2f),
             new(RobotKind.Spider, 1, 2f),
             new(RobotKind.Thumper, 2, 2f),
-            new(RobotKind.Sorter, 2, 1.5f),
             new(RobotKind.Turret, 2, 1.5f),
             new(RobotKind.Warden, 0, 2f),
             new(RobotKind.Nurse, 0, 3f),
@@ -124,7 +122,6 @@ namespace Stealth.Level
         public static HouseRoster[] DefaultByHouse() => new HouseRoster[]
         {
             new(RobotKind.Worker, HouseKind.Warehouse, 2.5f),
-            new(RobotKind.Sorter, HouseKind.Warehouse, 2f),
             new(RobotKind.Listener, HouseKind.DataCenter, 2f),
             new(RobotKind.Sweeper, HouseKind.Hospital, 2f),
             new(RobotKind.Polluter, HouseKind.Hospital, 1.5f),
@@ -158,9 +155,23 @@ namespace Stealth.Level
         /// <summary>Whose side a kind is on.</summary>
         public static Faction FactionOf(RobotKind k) => k switch
         {
-            RobotKind.Spider or RobotKind.Mimic or RobotKind.Salesman or RobotKind.Banshee or RobotKind.Maniac => Faction.Renegade,
+            RobotKind.Spider or RobotKind.Mimic or RobotKind.Salesman or RobotKind.Banshee or RobotKind.Maniac or RobotKind.Nurse => Faction.Renegade,
             _ => Faction.Servant,
         };
+
+        /// <summary>
+        /// A renegade that keeps a medical bay instead of a lair in the dead rooms: it is put into a room with a hospital
+        /// bed (<see cref="SecurityPlanner.BayFor"/>) and takes its bodies to that bed.
+        /// </summary>
+        public static bool KeepsBay(RobotKind k) => k == RobotKind.Nurse;
+
+        /// <summary>
+        /// Which look the <paramref name="spawn"/>-th thing the server puts into a house wears, for a kind that has
+        /// <paramref name="looks"/> of them (the nurse: two): 0 is the kind's own prefab. By the house's seed, on its own
+        /// stream; only the server asks (the look is the prefab it spawns).
+        /// </summary>
+        public static int LookOf(int houseSeed, int spawn, int looks) =>
+            looks <= 1 ? 0 : (int)((uint)LevelRandom.Mix(houseSeed, Salt.RobotLooks, spawn) % (uint)looks);
 
         /// <summary>A kind's weight in a house of this type: × its scale there, 0 where it does not live.</summary>
         public static float HouseScale(RobotKind k, HouseKind house, HouseRoster[] byHouse)
@@ -218,7 +229,7 @@ namespace Stealth.Level
             var allowed = new System.Collections.Generic.List<RosterEntry>();
             foreach (var e in table)
             {
-                // (the armed guard has its own minute on the clock: Game.Escalation)
+                // (the armed guard comes at full awareness: Game.Awareness)
                 if (e.MinLevel > level || e.Weight <= 0f || IsDevice(e.Kind) || e.Kind is RobotKind.Worker or RobotKind.Camera or ArmedGuard) continue;
                 var zone = ZoneOf(e.Kind);
                 if (zone == DangerZone.Green || zone > tier || FactionOf(e.Kind) == Faction.Renegade) continue;
@@ -230,14 +241,14 @@ namespace Stealth.Level
             return Pick(allowed.ToArray(), level, rng);
         }
 
-        /// <summary>Who comes late on the house's clock (Game.Escalation): the guard with a gun.</summary>
+        /// <summary>Who comes in when the house is fully aware (Game.Awareness): the guard with a gun.</summary>
         public const RobotKind ArmedGuard = RobotKind.Gunner;
 
         public static bool IsDevice(RobotKind k) => k == RobotKind.Lidar || k == RobotKind.MotionSensor || k == RobotKind.PressurePlate || k == RobotKind.Relay;
 
         /// <summary>Robots with legs / propellers can change floors; wheels, tracks and fixed devices cannot.</summary>
         public static bool CanUseStairs(RobotKind k) =>
-            k is RobotKind.Guard or RobotKind.Drone or RobotKind.Sorter or RobotKind.Gunner or RobotKind.Maniac or RobotKind.Repairman or RobotKind.Mimic or RobotKind.Banshee;
+            k is RobotKind.Guard or RobotKind.Drone or RobotKind.Gunner or RobotKind.Maniac or RobotKind.Repairman or RobotKind.Mimic or RobotKind.Banshee;
 
         public static RobotKind PickRobot(int level, System.Random rng, RosterSettings roster = null) => Pick((roster ?? s_Default).Robots, level, rng);
 

@@ -61,16 +61,20 @@ namespace Stealth.Audio
         public static (float gain, float cutoff) OverRadio(float gain, VoiceSettings s) =>
             (Mathf.Max(gain, DistanceGain(RadioDistance, s)), 22000f);
 
-        public static float DistanceGain(float distance, VoiceSettings s)
+        public static float DistanceGain(float distance, VoiceSettings s) =>
+            DistanceGain(distance, s.MinDistance, s.MaxDistance, s.Rolloff, s.FadeFrom);
+
+        /// <summary>The same fade for other numbers (a robot's lines: <see cref="RobotVoiceSettings"/>).</summary>
+        public static float DistanceGain(float distance, float minDistance, float maxDistance, float rolloff, float fadeFrom)
         {
-            if (distance >= s.MaxDistance) return 0f;
+            if (distance >= maxDistance) return 0f;
             // flat at the mouth and bending smoothly into (min / d) ^ rolloff further out: no knee at MinDistance
-            float min = Mathf.Max(0.1f, s.MinDistance), q = distance / min;
-            float g = Mathf.Pow(1f + q * q, -0.5f * Mathf.Max(0.05f, s.Rolloff));
-            float from = s.MaxDistance * Mathf.Clamp(s.FadeFrom, 0f, 0.95f);
+            float min = Mathf.Max(0.1f, minDistance), q = distance / min;
+            float g = Mathf.Pow(1f + q * q, -0.5f * Mathf.Max(0.05f, rolloff));
+            float from = maxDistance * Mathf.Clamp(fadeFrom, 0f, 0.95f);
             if (distance > from)
             {
-                float t = (distance - from) / (s.MaxDistance - from);
+                float t = (distance - from) / (maxDistance - from);
                 g *= 1f - t * t * (3f - 2f * t); // smoothstep: flat where it starts and where it ends
             }
             return g;

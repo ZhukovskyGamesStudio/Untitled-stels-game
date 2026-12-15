@@ -10,7 +10,7 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="$1"; STYLES="$2"; ONLY="${3:+--only $3}"; SET="${4:-robots}"
 "$B" -b --factory-startup --python "$HERE/build_bestiary.py" -- "$ROOT" --styles "$STYLES" $ONLY --set "$SET" 2>&1 \
   | grep -E "CONTRACT|floats|DONE|Error|Traceback|line [0-9]|MESHFIX .*: [1-9][0-9]* pieces attached" || true
-ROBOTS="robot_guard robot_hunter robot_hound robot_sorter robot_listener robot_worker robot_thumper robot_sweeper robot_drone robot_spider robot_turret robot_vacuum"
+ROBOTS="robot_guard robot_hunter robot_hound robot_listener robot_worker robot_thumper robot_sweeper robot_drone robot_spider robot_turret robot_vacuum"
 DANGER="robot_warden robot_repairman robot_smoker robot_relay robot_nurse robot_mimic robot_salesman robot_gunner robot_driller robot_exterminator robot_banshee robot_maniac"
 DEVICES="sensor_lidar sensor_pir sensor_plate security_camera laser_emitter attach_eye attach_mic attach_seismic attach_nose"
 SETS="robots danger devices"

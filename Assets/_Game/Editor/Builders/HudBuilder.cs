@@ -118,22 +118,22 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The house's clock as a time card under the house's card (after Risk of Rain's difficulty timer): the time
-        /// counting up, the clock's second the next extra robot comes at with a robot's picture, a bar from the last one to
-        /// the next; the card goes pink, then red, as robots keep coming (UiPalette.HeatPaper).
+        /// The house's awareness as a time card under the house's card (HudClock): the meter in percent, the time until it is
+        /// full (when armed guards come in) with a guard's picture, a bar with marks where its stages begin; the card goes
+        /// pink, then red, stage by stage (UiPalette.HeatPaper).
         /// </summary>
         static void BuildHouseClock(GameHUD hud, Transform column)
         {
             var panel = R(column, "HouseClock", TopLeft, TopLeft, Vector2.zero, new Vector2(300, 50));
             hud.ClockPanel = Card(panel);
-            hud.ClockTime = Ink(R(panel, "Time", TopLeft, TopLeft, new Vector2(10, -2), new Vector2(120, 32)), "0:00", 27, TextAnchor.MiddleLeft, Face.Mono);
+            hud.ClockTime = Ink(R(panel, "Time", TopLeft, TopLeft, new Vector2(10, -2), new Vector2(120, 32)), "0%", 27, TextAnchor.MiddleLeft, Face.Mono);
             Img(R(panel, "Robot", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-78, -7), new Vector2(22, 22)), Color.white, Icon("robot_guard")).preserveAspect = true;
             hud.ClockNext = Ink(R(panel, "Next", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-12, -2), new Vector2(64, 32)), "3:00", 18, TextAnchor.MiddleRight, Face.Mono, UiPalette.InkSoft);
             hud.ClockCount = Ink(R(panel, "Count", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-104, -6), new Vector2(36, 22)), "", 14, TextAnchor.MiddleRight, Face.Bold, UiPalette.Stamp);
             // the danger zone the player stands in: a coloured tab on the card's left edge
             hud.ZoneTab = Img(R(panel, "Zone", TopLeft, TopLeft, new Vector2(-6, -6), new Vector2(8, 38)), UiPalette.MarkGreen);
             hud.ClockBar = PaperBar(panel, "ToNext", BottomLeft, BottomLeft, new Vector2(10, 9), new Vector2(276, 8), UiPalette.MarkPink);
-            // its scale: thin ink ticks over the bar (GameHUD puts them at HouseClockRules.Ticks, the rest hidden)
+            // its scale: thin ink ticks over the bar (HudClock puts them where the awareness stages begin, HouseClockRules.StageTicks; the rest hidden)
             hud.ClockTicks = Enumerable.Range(0, 8).Select(i =>
             {
                 var tick = new GameObject($"Tick{i}", typeof(RectTransform)).GetComponent<RectTransform>();

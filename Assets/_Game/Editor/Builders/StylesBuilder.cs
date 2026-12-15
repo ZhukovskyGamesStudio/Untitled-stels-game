@@ -41,6 +41,7 @@ namespace Stealth.EditorTools
             RemoveRendererFeature("StyleScreen");
             AddFxaaFeature();
             AddXrayFeature();
+            AddHauntFeatures();
             AddWorldTextFeature();
             AddGasFeature();
             AddBounceFeature();
@@ -264,6 +265,64 @@ namespace Stealth.EditorTools
                 ids.MoveArrayElement(at, to);
             }
             order.ApplyModifiedProperties();
+            EditorUtility.SetDirty(data);
+        }
+
+        /// <summary>
+        /// The colour-mad eyes on robots and people (<see cref="Stealth.Level.HauntedSight"/>): two RenderObjects passes after
+        /// the opaques draw the renderers with the robot or the people rendering layer once more over themselves (their own
+        /// depth, none written) with Stealth/HauntedActors, blended in by the global _Hallucinate. Off in the player unless a
+        /// sleeper's eyes are mad; the player's own body (its layer) never.
+        /// </summary>
+        static void AddHauntFeatures()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(PcRendererPath);
+            var shader = Shader.Find("Stealth/HauntedActors");
+            if (data == null || shader == null) { Debug.LogWarning("[Builder] no PC renderer or haunted shader: the colour-mad eyes leave robots and people as they are"); return; }
+            string path = MaterialsDir + "/FX/HauntedActors.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                EnsureFolder(MaterialsDir + "/FX");
+                mat = new Material(shader) { name = "HauntedActors" };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (mat.shader != shader) { mat.shader = shader; EditorUtility.SetDirty(mat); }
+            var passes = new[] { ("HauntRobots", Stealth.Level.HauntedSight.RobotMask), ("HauntPeople", Stealth.Level.HauntedSight.PeopleMask) };
+            for (int pass = 0; pass < passes.Length; pass++)
+            {
+                var (name, layers) = passes[pass];
+                var feature = data.rendererFeatures.OfType<RenderObjects>().FirstOrDefault(f => f.name == name);
+                if (feature == null)
+                {
+                    feature = ScriptableObject.CreateInstance<RenderObjects>();
+                    feature.name = name;
+                    AssetDatabase.AddObjectToAsset(feature, data);
+                    AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long id);
+                    var so = new SerializedObject(data);
+                    var list = so.FindProperty("m_RendererFeatures");
+                    var map = so.FindProperty("m_RendererFeatureMap");
+                    list.arraySize++;
+                    list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = feature;
+                    map.arraySize++;
+                    map.GetArrayElementAtIndex(map.arraySize - 1).longValue = id;
+                    so.ApplyModifiedProperties();
+                }
+                var s = feature.settings;
+                s.passTag = name;
+                s.Event = RenderPassEvent.AfterRenderingOpaques;
+                s.filterSettings.RenderQueueType = RenderQueueType.Opaque;
+                s.filterSettings.LayerMask = ~(1 << Stealth.Player.PlayerController.OwnBodyLayer);
+                s.filterSettings.RenderingLayerMask = new RenderingLayerMask { value = layers };
+                s.overrideMode = RenderObjects.RenderObjectsSettings.OverrideMaterialMode.Material;
+                s.overrideMaterial = mat;
+                s.overrideMaterialPassIndex = pass;
+                s.overrideDepthState = true;
+                s.depthCompareFunction = UnityEngine.Rendering.CompareFunction.LessEqual;
+                s.enableWrite = false;
+                feature.SetActive(true);
+                EditorUtility.SetDirty(feature);
+            }
             EditorUtility.SetDirty(data);
         }
 

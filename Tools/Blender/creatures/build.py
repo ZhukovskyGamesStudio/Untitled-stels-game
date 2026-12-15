@@ -39,7 +39,7 @@ for _mod in ("walkers", "rollers", "devices"):
         print(f"CREATURES MODULE {_mod} failed to load: {e!r}")
 
 # new models with no original to compare with
-NEW = {"robot_storage", "robot_thumper"}  # (the thumper walks on legs of its own: not fitted to the old tracked model's parts)
+NEW = {"robot_storage", "robot_thumper", "sensor_motion"}  # (the thumper walks on legs of its own: not fitted to the old tracked model's parts)
 
 # the original's object origins that are not the world origin, per model: {part: (x, y, z)} (none at the moment: the
 # old warden of poi.py had them; the new one is danger_bots_a.py's and not a creature)
@@ -102,7 +102,7 @@ def main():
             errors += n
         tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs}
         print(f"MODEL {name}: {sum(tris.values())} tris  " + "  ".join(f"{k} {v}" for k, v in sorted(tris.items())))
-        s.export_fbx(os.path.join(root, bb.category(name) if name not in NEW else "Robots", name + ".fbx"), objs)
+        s.export_fbx(os.path.join(root, bb.category(name), name + ".fbx"), objs)
     print(f"CREATURES DONE errors={errors}")
     if errors:
         sys.exit(1)

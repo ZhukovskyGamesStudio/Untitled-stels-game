@@ -20,6 +20,52 @@ namespace Stealth.Tests
             Assert.AreEqual(1f, VoiceAcoustics.OverRadio(1f, s).gain, 1e-5f, "never quieter than the voice itself");
         }
 
+        [Test]
+        public void AVoiceHeardBackwardsComesPhraseByPhraseFromItsEnd()
+        {
+            const float Phrase = 2f, Pause = 0.3f;
+            var r = new VoiceReverser(1000); // a thousand samples a second
+            var said = new float[4000];
+            for (int i = 0; i < said.Length; i++) said[i] = i + 1;
+            var heard = new float[4000];
+
+            // a short phrase: nothing while the speaker talks, the whole of it from its end once they pause
+            r.Feed(said, 0, 400);
+            r.Tick(0.02f, Phrase, Pause);
+            Assert.AreEqual(0, r.Read(heard, 0, heard.Length), "still talking: nothing to play yet");
+            r.Tick(0.2f, Phrase, Pause);
+            Assert.AreEqual(0, r.Read(heard, 0, heard.Length), "a breath is not a pause");
+            r.Tick(0.2f, Phrase, Pause);
+            Assert.AreEqual(400, r.Pending);
+            Assert.AreEqual(100, r.Read(heard, 0, 100), "given out as playback asks for it");
+            Assert.AreEqual(300, r.Read(heard, 100, heard.Length - 100));
+            for (int i = 20; i < 380; i++) Assert.AreEqual(said[399 - i], heard[i], $"sample {i}: the end first");
+            Assert.Less(heard[0], said[399] * 0.5f, "the cut fades in…");
+            Assert.Less(heard[399], said[0], "…and out");
+
+            // talking on without a pause: cut at a phrase's length; the next phrase waits until this one has played out
+            r.Feed(said, 0, 2000);
+            r.Tick(0.02f, Phrase, Pause);
+            Assert.AreEqual(2000, r.Pending, "a whole phrase said: turned round without waiting for a pause");
+            r.Feed(said, 2000, 500);
+            r.Tick(1f, Phrase, Pause);
+            r.Tick(1f, Phrase, Pause);
+            Assert.AreEqual(500, r.Held, "the next phrase is held while the last one plays");
+            Assert.AreEqual(2000, r.Read(heard, 0, heard.Length));
+            Assert.AreEqual(said[1000], heard[999]);
+            r.Tick(0.02f, Phrase, Pause);
+            Assert.AreEqual(500, r.Read(heard, 0, heard.Length));
+            Assert.AreEqual(said[2250], heard[249]);
+
+            // more than it can hold: the rest is lost, nothing breaks
+            var flood = new float[(int)(1000 * VoiceReverser.MaxSeconds) + 300];
+            r.Feed(flood, 0, flood.Length);
+            Assert.AreEqual((int)(1000 * VoiceReverser.MaxSeconds), r.Held);
+            r.Clear();
+            r.Tick(1f, Phrase, Pause);
+            Assert.AreEqual(0, r.Read(heard, 0, heard.Length), "forgotten");
+        }
+
         static readonly VoiceSettings S = new();
 
         [Test]

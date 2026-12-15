@@ -1,6 +1,7 @@
 using Stealth.Items;
 using UnityEditor;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Stealth.Enemies;
 using Stealth.Level;
@@ -15,9 +16,11 @@ namespace Stealth.Tests
         {
             foreach (var path in UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/_Game/Prefabs/Robots" }))
             {
-                var go = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(UnityEditor.AssetDatabase.GUIDToAssetPath(path));
+                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(UnityEditor.AssetDatabase.GUIDToAssetPath(path));
+                if (prefab.GetComponent<RobotController>() == null) continue;
+                using var robot = new AssembledRobot(prefab); // (a robot made of parts: as put together from them)
+                var go = robot.Go;
                 var rc = go.GetComponent<RobotController>();
-                if (rc == null) continue;
                 // nothing is stuck on a robot: no sensor mounts (the old attach_eye / attach_seismic) under its model
                 foreach (var t in go.GetComponentsInChildren<Transform>(true))
                     Assert.IsFalse(t.name.StartsWith("Sensor"), $"{go.name}: {t.name} is a stuck-on sensor");
@@ -290,7 +293,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void MotionSensorsSitFlushInTheirCorners()
+        public void MotionSensorsHangUnderTheCeilingClearOfTheLamps()
         {
             int seen = 0;
             foreach (var (seed, level) in new[] { (7, 1), (42, 3), (3, 5), (11, 4) })
@@ -299,24 +302,44 @@ namespace Stealth.Tests
                 foreach (var r in l.RobotSpawns)
                 {
                     if (r.Kind != RobotKind.MotionSensor) continue;
-                    var floor = r.Position - Vector3.up * 2.2f;
-                    var room = l.Plan.RoomAt(floor + Vector3.up * 0.3f);
+                    int top = LevelLayout.FloorOf(r.Position.y - 0.5f);
+                    int id = l.Plan.SpaceAt(top, new Vector2(r.Position.x, r.Position.z)); // (a room storeys high: its top floor's cells are void)
+                    var room = l.Rooms.FirstOrDefault(x => x.Id == id);
                     Assert.IsNotNull(room, $"seed {seed}: a sensor out of any room");
-                    var b = room.Bounds;
-                    bool flush = false;
-                    foreach (var cx in new[] { b.xMin, b.xMax })
-                        foreach (var cz in new[] { b.yMin, b.yMax })
-                        {
-                            var off = new Vector2(r.Position.x - cx, r.Position.z - cz);
-                            if (Mathf.Abs(Mathf.Abs(off.x) - LevelMetrics.SensorCornerInset) > 0.02f || Mathf.Abs(Mathf.Abs(off.y) - LevelMetrics.SensorCornerInset) > 0.02f) continue;
-                            var diagonal = new Vector3(off.x, 0f, off.y).normalized;   // from the corner into the room
-                            flush |= Vector3.Dot(r.Rotation * Vector3.forward, diagonal) > 0.99f;
-                        }
-                    Assert.IsTrue(flush, $"seed {seed}: the sensor at {r.Position} floats off its corner");
+                    float ceiling = LevelLayout.FloorY(room.Floor + room.Levels - 1) + LevelMetrics.WallHeight;
+                    Assert.AreEqual(ceiling, r.Position.y, 0.01f, $"seed {seed}: the sensor at {r.Position} does not hang from its room's ceiling");
+                    float clear = VentPlan.LampHalf + MotionSensorSpot.Radius;
+                    foreach (var lamp in LevelGeometry.LightSpots(l, room))
+                        Assert.IsFalse(Mathf.Abs(lamp.x - r.Position.x) < clear && Mathf.Abs(lamp.y - r.Position.z) < clear,
+                            $"seed {seed}: the sensor at {r.Position} hangs into the lamp at {lamp}");
                     seen++;
                 }
+                var sensors = l.RobotSpawns.Where(r => r.Kind == RobotKind.MotionSensor).Select(r => r.Position).ToList();
+                for (int i = 0; i < sensors.Count; i++)
+                    for (int j = i + 1; j < sensors.Count; j++)
+                        Assert.Greater(Vector3.Distance(sensors[i], sensors[j]), 2f * MotionSensorSpot.Radius, $"seed {seed}: two sensors on one spot {sensors[i]}");
             }
             Assert.Greater(seen, 0, "some sensor in these houses");
+        }
+
+        [Test]
+        public void AMotionSensorHangsNearTheMiddleOfItsRoom()
+        {
+            // a guarded room: the spot is the middle, or the nearest spot to it that clears the lamps
+            var l = TestHouses.Get(42, 3);
+            int tried = 0;
+            foreach (var room in l.Rooms)
+            {
+                if (room.Area < 20f || MotionSensorSpot.In(l, room) is not Vector3 spot) continue;
+                var lamps = LevelGeometry.LightSpots(l, room);
+                var middle = new Vector2(room.Center.x, room.Center.z);
+                bool middleClear = MotionSensorSpot.Clear(l, room, room.Floor + room.Levels - 1, middle, lamps, MotionSensorSpot.GratesOf(l, room));
+                float off = Vector2.Distance(middle, new Vector2(spot.x, spot.z));
+                if (middleClear) Assert.Less(off, 0.01f, $"room {room.Id}: its middle is clear, the sensor hangs {off:0.00} m off it");
+                else Assert.Less(off, Mathf.Max(room.Bounds.width, room.Bounds.height) / 2f, $"room {room.Id}: off the middle by {off:0.00} m");
+                tried++;
+            }
+            Assert.Greater(tried, 0, "some room to hang one in");
         }
 
         [Test]

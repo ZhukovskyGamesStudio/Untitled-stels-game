@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Stealth.Enemies;
 using Stealth.Level;
@@ -78,9 +79,9 @@ namespace Stealth.Tests
                 Assert.AreEqual(DangerZone.Yellow, RobotRoster.ZoneOf(k), k.ToString());
             foreach (var k in new[] { RobotKind.Gunner, RobotKind.Driller, RobotKind.Exterminator, RobotKind.Banshee, RobotKind.Maniac })
                 Assert.AreEqual(DangerZone.Red, RobotRoster.ZoneOf(k), k.ToString());
-            foreach (var k in new[] { RobotKind.Mimic, RobotKind.Spider, RobotKind.Salesman, RobotKind.Banshee, RobotKind.Maniac })
+            foreach (var k in new[] { RobotKind.Mimic, RobotKind.Spider, RobotKind.Salesman, RobotKind.Banshee, RobotKind.Maniac, RobotKind.Nurse })
                 Assert.AreEqual(Faction.Renegade, RobotRoster.FactionOf(k), k.ToString());
-            foreach (var k in new[] { RobotKind.Guard, RobotKind.Gunner, RobotKind.Nurse, RobotKind.Warden, RobotKind.Driller, RobotKind.Exterminator })
+            foreach (var k in new[] { RobotKind.Guard, RobotKind.Gunner, RobotKind.Warden, RobotKind.Driller, RobotKind.Exterminator })
                 Assert.AreEqual(Faction.Servant, RobotRoster.FactionOf(k), k.ToString());
         }
 
@@ -123,6 +124,96 @@ namespace Stealth.Tests
             // (a dental or eye clinic too: its recovery recliners)
             foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4))
                 Assert.IsTrue(HaulRules.NearestBed(l, l.Lobby.Center).HasValue, $"{l.Seed}/{l.LevelIndex} {ClinicRooms.SpecialtyOf(l.Seed)}: a bed to put the sleeper in");
+        }
+
+        [Test]
+        public void ANurseIsARenegadeWithABayOfHerOwn()
+        {
+            Assert.IsTrue(RobotRoster.KeepsBay(RobotKind.Nurse));
+            Assert.IsFalse(RobotRoster.KeepsBay(RobotKind.Maniac), "the other renegades keep a lair");
+            // on her own: the house never calls her in
+            var table = RobotRoster.DefaultRobots();
+            for (int i = 0; i < 300; i++)
+                Assert.AreNotEqual(RobotKind.Nurse, RobotRoster.PickReinforcement(table, 9, new System.Random(i), DangerZone.Red, HouseKind.Hospital, RobotRoster.DefaultByHouse()));
+            // every nurse of a hospital is put into a room with a hospital bed — her bay, not a lair in the dead rooms
+            int nurses = 0;
+            // (the first hospitals among the seeds, levels 1-6: OfKind gives one seed for every level, and its house has no nurse)
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 6))
+            {
+                foreach (var spawn in l.RobotSpawns)
+                {
+                    if (spawn.Kind != RobotKind.Nurse) continue;
+                    nurses++;
+                    var room = l.RoomAt(spawn.Position + Vector3.up * 0.3f);
+                    Assert.IsNotNull(room, $"seed {l.Seed}: the nurse stands in a room");
+                    bool bed = l.Props.Any(p => HaulRules.IsBed(p.Kind) && l.RoomAt(p.Position + Vector3.up * 0.3f) == room);
+                    // (a floor's own robot does not leave its floor: a nurse on a floor without beds has no bay)
+                    bool bedsOnHerFloor = l.Props.Any(p => HaulRules.IsBed(p.Kind) && LevelLayout.FloorOf(p.Position.y) == room.Floor);
+                    Assert.IsTrue(bed || !bedsOnHerFloor, $"seed {l.Seed}: the nurse's room {room.Type} has no bed, and her floor has one");
+                }
+            }
+            Assert.Greater(nurses, 0, "the hospitals have nurses");
+        }
+
+        [Test]
+        public void ARobotsLookFollowsTheHousesSeed()
+        {
+            Assert.AreEqual(0, RobotRoster.LookOf(7, 3, 1), "one look: its own prefab");
+            Assert.AreEqual(0, RobotRoster.LookOf(7, 3, 0));
+            int second = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                int look = RobotRoster.LookOf(1000 + i / 20, i % 20, 2);
+                Assert.That(look, Is.InRange(0, 1));
+                Assert.AreEqual(look, RobotRoster.LookOf(1000 + i / 20, i % 20, 2), "the same house, the same robot: the same look");
+                second += look;
+            }
+            Assert.That(second, Is.InRange(140, 260), "both looks turn up about as often");
+        }
+
+        [Test]
+        public void ANurseLetsAPlayerGoForAServantWithABody()
+        {
+            var body = new FakeBody { Position = Vector3.zero, Arrived = true };
+            var traits = new RobotTraits { WarningTime = 1.5f };
+            var brain = new RobotBrain(new RobotSenses(), traits, body, new System.Random(1));
+            var player = new FakeIntruder { ClientId = 1, Position = new Vector3(0, 0, 3) };
+            var guard = new FakeIntruder { ClientId = Detector.Nobody, Position = new Vector3(4, 0, 0) };
+
+            brain.TurnOn(guard, 0.5f);
+            Assert.AreEqual(RobotState.Patrol, brain.State, "calm: she notices it the ordinary way");
+
+            brain.OnSensed(new Sighting { Target = player, Rate = 5f, ChasePoint = player.Position }, 1f, 0.5f);
+            Assert.AreEqual(RobotState.Alerted, brain.State);
+            for (float t = 1f; t < 3f; t += 0.1f) brain.Tick(t, 0.1f);
+            Assert.AreEqual(RobotState.Chase, brain.State);
+            Assert.AreSame(player, brain.Target);
+
+            brain.TurnOn(guard, 3f);
+            Assert.AreEqual(RobotState.Alerted, brain.State, "the chase is dropped: she warns the guard");
+            Assert.AreSame(guard, brain.Suspect);
+            Assert.IsNull(brain.Target);
+            brain.TurnOn(guard, 3.5f);
+            brain.Tick(4f, 0.1f);
+            Assert.AreEqual(RobotState.Alerted, brain.State, "turning on the same one again does not restart the warning, nor end it early");
+            for (float t = 4f; t < 5f; t += 0.1f) brain.Tick(t, 0.1f);
+            Assert.AreEqual(RobotState.Chase, brain.State);
+            Assert.AreSame(guard, brain.Target, "now after the guard");
+        }
+
+        [Test]
+        public void ASecondPatientGetsAFreeBed()
+        {
+            var l = TestHouses.OfKind(HouseKind.Hospital, 3);
+            var beds = l.Props.Where(p => p.Kind == PropKind.HospitalBed).ToList();
+            Assume.That(beds.Count >= 2, "a hospital with two beds");
+            var from = beds[0].Position;
+            var first = HaulRules.NearestBed(l, from).Value;
+            Assert.Less(Vector3.Distance(first, from + Vector3.up * HaulRules.BedHeight), 0.01f, "the nearest bed first");
+            var second = HaulRules.NearestBed(l, from, new[] { first }).Value;
+            Assert.Greater(Vector3.Distance(second, first), HaulRules.BedTaken, "a bed nobody lies on");
+            var sleepers = beds.Select(b => b.Position + Vector3.up * HaulRules.BedHeight).ToArray();
+            Assert.IsTrue(HaulRules.NearestBed(l, from, sleepers).HasValue, "every bed taken: she still puts the patient on one");
         }
 
         [Test]

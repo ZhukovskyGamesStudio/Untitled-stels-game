@@ -118,7 +118,7 @@ namespace Stealth.UI
         [SerializeField] internal Text FpsLabel;
         [Tooltip("From the last extra robot to the next.")]
         [SerializeField] internal BarView ClockBar;
-        [Tooltip("The clock bar's scale: ticks laid over it (HouseClockRules.Ticks), the unused ones hidden.")]
+        [Tooltip("The awareness bar's marks where its stages begin (HouseClockRules.StageTicks), the unused ones hidden.")]
         [SerializeField] internal RectTransform[] ClockTicks;
         [Header("The team comes up into the house")]
         [SerializeField] internal CanvasGroup EntryBanner;

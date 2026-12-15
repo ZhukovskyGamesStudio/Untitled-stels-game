@@ -58,6 +58,11 @@ namespace Stealth.Enemies
         /// </summary>
         internal void AttackServer(IIntruder target, Vector3 aim)
         {
+            if (target is RobotTarget foe)
+            {
+                StrikeRobotServer(foe, aim);
+                return;
+            }
             var kind = m_Robot.Traits.Attack;
             var from = m_Robot.Muzzle != null ? m_Robot.Muzzle.position : m_Robot.Feet + Vector3.up * 1.1f;
             var at = Perception.AimPoint(target, 0.6f);
@@ -100,6 +105,25 @@ namespace Stealth.Enemies
             m_Robot.Brain.Spend(ChargeSpotServer(), Time.time);
             // down at once: it takes the body away itself
             if (lands && m_Robot.Traits.CarriesPlayers && player != null && player.CanBeCarried) m_Robot.FetchServer(player);
+        }
+
+        /// <summary>
+        /// Server: its blow at another robot acts (the nurse's hammer, <see cref="RobotFeud"/>). A robot still in reach, with no
+        /// wall between, is knocked out for <see cref="RobotTraits.FoeKnockOut"/>: the body it dragged falls where it stands,
+        /// and a carrier takes that body away itself — to its own place.
+        /// </summary>
+        void StrikeRobotServer(RobotTarget foe, Vector3 aim)
+        {
+            var victim = foe.Robot;
+            if (victim == null || foe.IsDown) return;
+            var from = m_Robot.Feet + Vector3.up * 1.1f;
+            var at = Perception.AimPoint(foe, 0.6f);
+            bool lands = TelegraphRules.Lands(AttackKind.Hit, m_Robot.transform.position, at, aim, m_Robot.Traits.AttackRange, m_Robot.Traits.HoverHeight)
+                && !Perception.WallBetween(from, at);
+            if (!lands) return;
+            var body = victim.Carrier.Prey; // (taken before the blow: switched off, it lets the body go)
+            victim.KnockOutServer(m_Robot.Traits.FoeKnockOut);
+            if (body != null && m_Robot.Traits.CarriesPlayers && body.CanBeCarried) m_Robot.FetchServer(body);
         }
 
         /// <summary>

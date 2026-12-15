@@ -88,7 +88,7 @@ MonoBehaviour:
   - {fileID: 3968179035194901836, guid: f09db4d8b5cf10c4889d0a1f270fe78c, type: 3}
   - {fileID: 2027905470119683578, guid: 1c304a2fda8eded42b0c713f7e5e9109, type: 3}
   - {fileID: 0}
-  - {fileID: 8790596917067530013, guid: 5545ee7b947a21342bedd44a36d9d8d4, type: 3}
+  - {fileID: 0}
   - {fileID: 7604601584621236163, guid: f7a359356d4fc0c45b6435f8680644f6, type: 3}
   - {fileID: 0}
   - {fileID: 1206346656281232735, guid: 5d3eab518a8706b47a334d9b02e0d1b5, type: 3}
@@ -110,6 +110,9 @@ MonoBehaviour:
   - {fileID: 4358454087190587059, guid: 18f5865b9c366564da5d8d5abbac35e9, type: 3}
   - {fileID: 9161004900256162564, guid: 25e8a2b5745525e43bb2b3c94f4a1af0, type: 3}
   - {fileID: 5524028967321864333, guid: 52f60c1fcaaedd647861d86e9965159b, type: 3}
+  RobotLooks:
+  - {fileID: 5398560981596290744, guid: 6ac0c0e08aeec5b48a45e0bd39eb1721, type: 3}
+  - {fileID: 7146762098151797255, guid: f5df5809ffbcc4f499a9abf743d6d2d2, type: 3}
   LaserPrefab: {fileID: 7204987408700866655, guid: 279d4dce660342840a28b7a080598665, type: 3}
   CarPrefab: {fileID: 6785394911517057896, guid: 38afc79bff6c1e04ea51d36f27239bc5, type: 3}
   VanPrefab: {fileID: 2045633265953293461, guid: 104509d0e4712024a875645dfd3026f6, type: 3}

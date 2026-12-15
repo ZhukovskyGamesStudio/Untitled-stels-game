@@ -130,6 +130,7 @@ namespace Stealth.Game
             int was = ChargePower.LevelOf(m_Game.IsOpened, terminal);
             level = Mathf.Clamp(level, 0, ChargePower.Steps);
             if (level == was) return;
+            if (!ChargePower.Overflows(level)) m_Game.Danger.ComputerUsedServer(GameDanger.TerminalKey(terminal)); // (the dial turned: the house notices; an overflow counts as a hack)
             m_Game.OpenedKeys.Remove(OpenKeys.Power(terminal, was));
             if (!ChargePower.Overflows(level))
             {

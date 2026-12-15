@@ -21,6 +21,17 @@ namespace Stealth.Audio
     /// <summary>Decisions of the sound director (pure, unit tested).</summary>
     public static class AudioRules
     {
+        /// <summary>
+        /// A motor loop that sounds only while its robot moves (the nurse's wheel and clanking parts): silent standing,
+        /// louder and faster with speed — full volume and pitch <paramref name="fastPitch"/> at <paramref name="fullSpeed"/>
+        /// m/s and over, pitch <paramref name="slowPitch"/> as it starts to roll.
+        /// </summary>
+        public static (float volume, float pitch) MovingLoop(float speed, float fullSpeed, float slowPitch = 0.75f, float fastPitch = 1.2f)
+        {
+            float k = fullSpeed > 0f ? Mathf.Clamp01(speed / fullSpeed) : 0f;
+            return (k, Mathf.Lerp(slowPitch, fastPitch, k));
+        }
+
         // Levels measured on the clips (loudest 20 % of 50 ms windows): the "?"/"!" stingers are ~-4 dB, the robot
         // voices ~-15 dB, steps ~-14 dB. The stingers are played lower so the voice phrase is what you hear.
         /// <summary>Volume of the "?", "!" and "lost" stingers of devices.</summary>
@@ -143,7 +154,6 @@ namespace Stealth.Audio
         {
             Stealth.Level.RobotKind.Thumper => 0.84f,
             Stealth.Level.RobotKind.Listener => 0.92f,
-            Stealth.Level.RobotKind.Sorter => 1.08f,
             Stealth.Level.RobotKind.Worker => 1.2f,
             Stealth.Level.RobotKind.Sweeper => 1.26f,
             Stealth.Level.RobotKind.Drone => 1.32f,

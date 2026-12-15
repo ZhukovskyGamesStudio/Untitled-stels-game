@@ -23,8 +23,8 @@ namespace Stealth.Net
     }
 
     /// <summary>
-    /// Network twin of <see cref="PlayerInventory"/>: the server's contents are replicated to everyone (teammates see
-    /// colours for sorters, the owner draws the grid); the owner's drag-and-drop requests go to the server.
+    /// Network twin of <see cref="PlayerInventory"/>: the server's contents are replicated to everyone (the
+    /// owner draws the grid); the owner's drag-and-drop requests go to the server.
     /// </summary>
     public class InventoryNet : NetworkBehaviour, IInventoryLink, INetSync
     {

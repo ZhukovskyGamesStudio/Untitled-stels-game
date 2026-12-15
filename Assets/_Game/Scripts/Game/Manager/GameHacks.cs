@@ -99,6 +99,7 @@ namespace Stealth.Game
             m_Game.OpenedKeys.Add(OpenKeys.Terminal(terminal, uses));
             m_Game.OpenedVersion++;
             TeamHackServer(target);
+            m_Game.Danger.RaiseDangerServer(DangerEvent.Hack); // (by hand it is counted with the player's stats)
         }
     }
 }

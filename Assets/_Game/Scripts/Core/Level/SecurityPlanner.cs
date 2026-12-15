@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Stealth.Enemies;
 using UnityEngine;
 using static Stealth.Level.LevelMetrics;
 
@@ -12,6 +13,35 @@ namespace Stealth.Level
     {
         /// <summary>Fixed devices keep this far from the hatch on the ground floor (players start there).</summary>
         internal const float MinDeviceDistanceToHatch = 12.5f;
+
+        /// <summary>
+        /// The room a nurse keeps as her medical bay: one of <paramref name="open"/> with a bed of hers in it (<see cref="HaulRules.IsBed"/>). Of those,
+        /// only on <paramref name="floor"/> if one is asked for (≥ 0: a floor's own robot does not leave it); then, in this
+        /// order: not a green room while another will do (she is no staff of the calm rooms); not yet <paramref name="taken"/>
+        /// by another nurse while there is a free one. Null where there is no such room (she stays where the roster put her).
+        /// </summary>
+        internal static PlanRoom BayFor(LevelLayout l, List<PlanRoom> open, HashSet<int> taken, System.Random rng, int floor = -1)
+        {
+            var from = new List<PlanRoom>();
+            foreach (var p in l.Props)
+            {
+                if (!HaulRules.IsBed(p.Kind)) continue;
+                var room = l.RoomAt(p.Position + Vector3.up * 0.3f);
+                if (room != null && open.Contains(room) && !from.Contains(room)) from.Add(room);
+            }
+            if (floor >= 0) from = from.FindAll(r => r.Floor == floor);
+            if (from.Count == 0) return null;
+            from = Narrowed(from, r => l.ZoneOf(r.Id) != DangerZone.Green);
+            from = Narrowed(from, r => !taken.Contains(r.Id));
+            return from[rng.Next(from.Count)];
+        }
+
+        /// <summary>Those of <paramref name="rooms"/> that <paramref name="fit"/>, or all of them when none does.</summary>
+        static List<PlanRoom> Narrowed(List<PlanRoom> rooms, System.Predicate<PlanRoom> fit)
+        {
+            var some = rooms.FindAll(fit);
+            return some.Count > 0 ? some : rooms;
+        }
 
         /// <summary>
         /// A house with a storage room has its workers: at least <paramref name="want"/> (once workers are on the roster),
@@ -60,7 +90,7 @@ namespace Stealth.Level
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.DeadRenegades, 0));
             var kinds = new List<RosterEntry>();
             foreach (var e in s.Roster.Robots)
-                if (e.MinLevel <= l.LevelIndex && e.Weight > 0f && RobotRoster.FactionOf(e.Kind) == Faction.Renegade
+                if (e.MinLevel <= l.LevelIndex && e.Weight > 0f && RobotRoster.FactionOf(e.Kind) == Faction.Renegade && !RobotRoster.KeepsBay(e.Kind)
                     && RobotRoster.HouseScale(e.Kind, l.Kind, s.Roster.ByHouse) > 0f) kinds.Add(e);
             if (kinds.Count == 0) return;
             var seen = new HashSet<int>();

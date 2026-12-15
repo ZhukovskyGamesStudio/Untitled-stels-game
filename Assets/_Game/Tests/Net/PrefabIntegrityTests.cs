@@ -32,6 +32,7 @@ namespace Stealth.Tests
             "RobotController.PatchPrefab",  // only the robots that leave goo, smoke or gas
             "RobotController.Tracer",       // only the robot with a gun
             "RobotController.Muzzle",
+            "RobotController.Mouth",        // only a robot made of parts (it has lines of its own to say from it)
             "HazardView.Body",              // a puddle has a body, a cloud has particles
             "HazardView.Cloud",
             "GameNetwork.SteamTransport",
@@ -65,6 +66,22 @@ namespace Stealth.Tests
             "PropVariants.Frame",            // only shelves swap their books for a style's own model
             "SecurityTerminal.Pictures",     // the kiosk's screen (set when it stands as one): the console's monitors have their own
             "VoicePlayback.Owner",           // the relay's loudspeaker plays a voice that is nobody's own
+            "RobotBody.DragUpper",           // a body: only the robots that drag bodies away have that arm
+            "RobotBody.DragFore",
+            "RobotBody.ToolUpper",           // a body: only the nurse has a second arm that holds a tool, and a weapon
+            "RobotBody.ToolFore",
+            "RobotBody.WeaponStowed",
+            "RobotBody.WeaponDrawn",
+            "RobotAnimator.ToolUpper",
+            "RobotAnimator.ToolFore",
+            "RobotAnimator.WeaponStowed",
+            "RobotAnimator.WeaponDrawn",
+            "GuardSounds.Charging",          // a shell's voice loops are its sound set's: a robot with none (the nurse) keeps quiet
+            "GuardSounds.Patrolling",
+            "GuardSounds.Chasing",
+            "RobotBody.CargoMesh",           // a body: only the robots that carry something show it
+            "RobotBody.CargoRenderer",
+            "BatteryGauge.Robot",            // on a body, given its robot as the robot is put together (RobotParts; checked assembled)
         };
 
         static IEnumerable<string> AllPrefabPaths() =>
@@ -95,7 +112,8 @@ namespace Stealth.Tests
         [Test]
         public void GameComponentsHaveTheirReferences([ValueSource(nameof(AllPrefabPaths))] string path)
         {
-            var go = Load(path);
+            using var robot = new AssembledRobot(Load(path)); // (a robot's shell is checked as put together from its parts)
+            var go = robot.Go;
             foreach (var c in go.GetComponentsInChildren<MonoBehaviour>(true))
             {
                 if (c == null || c.GetType().Namespace == null || !c.GetType().Namespace.StartsWith("Stealth")) continue;
@@ -141,6 +159,17 @@ namespace Stealth.Tests
                 var robot = gm.RobotPrefabs[(int)kind];
                 Assert.IsNotNull(robot, $"{kind} has a prefab");
                 Assert.AreEqual(kind, robot.GetComponent<Detector>().Kind, $"{robot.name} is tagged with its kind");
+            }
+            // the other looks of a kind (the nurse's second): tagged with a kind that has its own prefab, and spawnable
+            var network = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>("Assets/_Game/Data/NetworkPrefabs.asset");
+            Assert.IsTrue(gm.RobotLooks.Any(l => l.GetComponent<Detector>().Kind == RobotKind.Nurse), "the nurse has a second look");
+            foreach (var look in gm.RobotLooks)
+            {
+                Assert.IsNotNull(look, "an empty look");
+                var kind = look.GetComponent<Detector>().Kind;
+                Assert.IsNotNull(gm.RobotPrefabs[(int)kind], $"{look.name} is a look of {kind}, which has no prefab of its own");
+                Assert.AreNotSame(gm.RobotPrefabs[(int)kind], look, $"{look.name} is listed twice");
+                Assert.IsTrue(network.Contains(look), $"{look.name} is not a network prefab: clients could not spawn it");
             }
             Assert.IsNotNull(gm.ItemPrefab);
             Assert.IsNotNull(gm.LaserPrefab);
@@ -250,10 +279,12 @@ namespace Stealth.Tests
                 var owned = new HashSet<AudioSource>(loops.Select(l => l.Source));
                 foreach (var g in prefab.GetComponentsInChildren<Stealth.Audio.GuardSounds>(true)) owned.Add(g.Source);
                 foreach (var v in prefab.GetComponentsInChildren<Stealth.Audio.VoicePlayback>(true)) owned.Add(v.Source);
+                foreach (var m in prefab.GetComponentsInChildren<Stealth.Audio.RobotMouth>(true)) owned.Add(m.Source); // (silent hacked: RobotMouth.Update)
                 foreach (var source in prefab.GetComponentsInChildren<AudioSource>(true))
                     Assert.IsTrue(owned.Contains(source), $"{path}: {source.name}'s sound is nobody's — it would play on after a hack");
 
-                var go = Object.Instantiate(prefab);
+                var robot = new AssembledRobot(prefab);
+                var go = robot.Go != prefab ? robot.Go : Object.Instantiate(prefab);
                 try
                 {
                     var detector = go.GetComponent<Detector>();

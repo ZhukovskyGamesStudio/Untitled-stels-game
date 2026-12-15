@@ -15,14 +15,12 @@ robot.turret.name,Турель,Turret
 robot.turret.senses,глаза · стреляет,eyes · shoots
 robot.thumper.name,Сейсмик,Thumper
 robot.thumper.senses,волны сквозь стены,waves through walls
-robot.sorter.name,Сортировщик,Sorter
-robot.sorter.senses,видит лут своего цвета,sees loot of its colour
 robot.worker.name,Рабочий,Worker
 robot.worker.senses,не дерётся · тревога · возит лут,harmless · alarm · carries loot
 robot.lidar.name,Лидар,Lidar
 robot.lidar.senses,луч у пола,beam at floor level
 robot.motionsensor.name,Датчик движения,Motion sensor
-robot.motionsensor.senses,видит любое движение,sees any movement
+robot.motionsensor.senses,видит движение и сканирует его источник,sees motion and scans what moved
 robot.pressureplate.name,Нажимная плита,Pressure plate
 robot.pressureplate.senses,срабатывает под ногой,triggers underfoot
 robot.camera.name,Камера,Camera
@@ -40,7 +38,7 @@ robot.polluter.senses,слеп и глух · оставляет лужи,blind 
 robot.relay.name,Ретранслятор,Relay
 robot.relay.senses,зовёт голосами команды · рядом ловушки,calls in your team's voices · traps nearby
 robot.nurse.name,Медсестра,Nurse
-robot.nurse.senses,глаза и уши · усыпляет и уносит в палату,eyes and ears · sedates and carries to a ward
+robot.nurse.senses,ренегат · усыпляет и тащит в свою палату · отбивает пленных у охраны,renegade · sedates and drags to her ward · takes captives from the guards
 robot.mimic.name,Мимик,Mimic
 robot.mimic.senses,ренегат · притворяется ящиком,renegade · poses as a crate
 robot.salesman.name,Продавец,Salesman
@@ -55,3 +53,6 @@ robot.banshee.name,Банши,Banshee
 robot.banshee.senses,ренегат · слепа · оглушает визгом,renegade · blind · stuns with a shriek
 robot.maniac.name,Маньяк,Maniac
 robot.maniac.senses,ренегат · охотится за одним из вас,renegade · hunts one of you
+# The ceiling motion sensor's voice (spoken lines: Tools/Audio/generate_voices.py makes a clip per line and language)
+voice.motion.scan,Обнаружено движение. Сканирую.,Motion detected. Scanning.
+voice.motion.intruders,Обнаружены нарушители!,Intruders detected!

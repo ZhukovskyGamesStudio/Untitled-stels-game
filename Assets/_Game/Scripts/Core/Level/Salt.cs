@@ -17,7 +17,7 @@ namespace Stealth.Level
         public const int Railings = 0x57A1, StairLooks = 0x57A3, PropVariants = 0x7A21, SpiderWebs = 0x5E8, SpiderWebLook = 0x5E9, Screens = 0x5C4E, Pictures = 0x91C7, Ruins = 0x2B1C, RoomLooks = 0x100C, WallThings = 0x7B19;
         // the special places and the main job
         public const int ShelterMap = 0x3A9E, HideRoom = 0x41DE, KeyDoors = 0x6E7D, Crates = 0xC7A7, CrateContents = 0xC7A8, TheoristFlat = 0x7E0F;
-        public const int PointOfInterest = 0x9017, Reinforcements = 0x4E1F;
+        public const int PointOfInterest = 0x9017, Reinforcements = 0x4E1F, AlarmSpeakers = 0xA1A5;
         // the hostage: a person made like a player's (looks, outfit) and its voice's pitch
         public const int HostageLook = 0x405E;
         public const int Objective = 0x0B7E, ObjectiveFinish = 0x0B81, VaultTreasure = 0x0B82;
@@ -37,10 +37,16 @@ namespace Stealth.Level
         public const int DangerZones = 0xDA26, GreenTraps = 0xDA27;
         // the dead parts of a house (ruined or flooded rooms) and the renegades that live there
         public const int DeadZones = 0xDA28, DeadRenegades = 0xDA29;
+        // which room with a hospital bed a nurse keeps as her bay (SecurityPlanner.BayFor)
+        public const int NurseBays = 0x4B4E;
+        // which of a kind's looks a robot wears (RobotRoster.LookOf: the nurse's two)
+        public const int RobotLooks = 0x4C4B;
         // which pieces of a room the robots swapped for their own (Furnisher.ZoneSwap)
         public const int ZoneFurniture = 0xDA2A;
         // which muddle a player wakes with in the nurse's bed
         public const int Muddle = 0x3D1E;
+        // the order of the after-effects a player wakes from the nurse's bed with, round by round (AilmentRules.WakeWith)
+        public const int Sedation = 0x5ED4;
         // which way a wall a driller broke looks (the ruin frame's variant)
         public const int WallBreaks = 0xB4EA;
         // the furniture's filler (PropFiller): which look a set shows

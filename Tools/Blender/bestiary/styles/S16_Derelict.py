@@ -477,24 +477,6 @@ def thumper(L):
     return P
 
 
-def sorter(L):
-    """The airlock scanner arch: a base plate, two shell posts with lit scan strips, a lintel with the big scanning
-    lens hung under it and a beacon on top."""
-    P = D.Parts()
-    P.add("Accent", L.box((.9, .5, .04), (0, 0, .02)))
-    for x in (-.38, .38):
-        P.add("Body", L.shell([(.03, .09, .1, 2.6, x, 0), (1.42, .07, .08, 2.6, x, 0)], caps=.02))
-        P.add("Eye", L.box((.03, .03, .6), (x, -.09, .9), r=.008))
-    P.add("Body", L.box((.94, .26, .18), (0, 0, 1.5)))
-    P.add("Body", L.box((.12, .12, .1), (0, -.04, 1.38)))
-    P.add("Body", L.lathe([(0, 0), (.22, 0), (.25, .05), (.25, .12), (0, .12)], axis="-Y", loc=(0, .02, 1.22)))
-    P.add("Accent", L.lathe([(.26, 0), (.27, .02), (.26, .05), (.2, .05), (0, .05)], axis="-Y", loc=(0, -.1, 1.22)))
-    P.add("Eye", L.lathe([(.2, 0), (.2, .01), (.1, .03), (0, .035)], axis="-Y", loc=(0, -.145, 1.22)))
-    P.add("Accent", L.cyl(.05, .04, (.3, 0, 1.6)))
-    P.add("Eye", L.cyl(.035, .05, (.3, 0, 1.64)))
-    return P
-
-
 def drone(L):
     """The EVA tether drone: a boxy manoeuvring pack with grab handles, a camera pod on a short neck, four ducted
     fans and a tether reel at the back."""
@@ -1250,10 +1232,11 @@ def maniac(L):
 DESIGNS = {
     "robot_guard": guard, "robot_spider": spider,
     "robot_listener": listener, "robot_worker": worker, "robot_sweeper": sweeper, "robot_thumper": thumper,
-    "robot_sorter": sorter, "robot_drone": drone, "robot_turret": turret, "robot_vacuum": vacuum,
+    "robot_drone": drone, "robot_turret": turret, "robot_vacuum": vacuum,
     "sensor_plate": plate, "attach_mic": attach_mic,
     "robot_warden": warden, "robot_repairman": repairman, "robot_smoker": smoker, "robot_relay": relay,
-    "robot_nurse": nurse, "robot_mimic": mimic, "robot_salesman": salesman, "robot_gunner": gunner,
+    # (no "robot_nurse": the nurse is one model for every style now — Tools/Blender/nurse.py; nurse() above is kept)
+    "robot_mimic": mimic, "robot_salesman": salesman, "robot_gunner": gunner,
     "robot_driller": driller, "robot_exterminator": exterminator, "robot_banshee": banshee, "robot_maniac": maniac,
 }
 

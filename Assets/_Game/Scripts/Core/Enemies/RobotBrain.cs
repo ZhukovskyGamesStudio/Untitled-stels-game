@@ -24,8 +24,6 @@ namespace Stealth.Enemies
         public float DetectionSpeed = 0.6f;
         [Tooltip("Pitch of the eye in degrees (drones look down-forward). 0 = flat cone on its floor.")]
         public float EyePitch;
-        [Tooltip("Colour sorter: on spawn picks an item colour and only sees players carrying that colour.")]
-        public bool ColorSorter;
 
         [Header("Hearing")]
         [Tooltip("Hears a noise this many times its radius away (0 = deaf). Each heard noise adds suspicion by its loudness " +
@@ -136,6 +134,21 @@ namespace Stealth.Enemies
         public float LiftTime = 1.5f;
         [Tooltip("Where its hand holds the ankle of the body it drags, in its own frame (x right, y up from its feet, z forward), metres.")]
         public Vector3 DragGrip = new(0.42f, 0.55f, -0.2f);
+
+        [Header("Against the servants (a renegade)")]
+        [Tooltip("Seeing a servant drag a knocked-out player, it turns on the servants for the rest of the house: it knocks that robot out, " +
+                 "takes the body to its own place, and from then on strikes every servant it sees (RescueRules).")]
+        public bool FightsServants;
+        [Tooltip("Seconds a robot it strikes stays switched off (what that robot dragged falls where it stands).")]
+        public float FoeKnockOut = 25f;
+        [Tooltip("Seconds it shows the blow at a robot before it lands.")]
+        public float FoeWindup = 0.6f;
+        [Tooltip("How fast it makes out a servant it goes for, suspicion per second (a robot does not hide in the dark).")]
+        public float FoeNotice = 2.5f;
+
+        [Header("Its own room")]
+        [Tooltip("Its rounds keep to the room it was put into (the nurse's medical bay): it leaves it only after someone, and comes back.")]
+        public bool KeepsToRoom;
 
         [Header("Moving loot (workers)")]
         [Tooltip("On patrol it picks up loot lying on the floor nearby and puts what it carries down somewhere else.")]
@@ -312,6 +325,36 @@ namespace Stealth.Enemies
         public Vector3 DockSpot => m_Dock;
 
         /// <summary>
+        /// Up from its dock for good (the house's awareness, <see cref="Game.Awareness.WakesAt"/>): from now on it walks rounds
+        /// like any patrolling robot, answers alarms by going to check and never goes back to rest. A hunt or a check under
+        /// way goes on.
+        /// </summary>
+        public void Undock(float now)
+        {
+            if (!Docked) return;
+            bool resting = Resting;
+            Docked = false;
+            Shift = GuardShift.Resting; // (no shift without a dock)
+            m_HomeBound = false;
+            if (!resting && State != RobotState.Patrol) return; // (busy checking or chasing: that first)
+            SetState(RobotState.Patrol, now);
+            NextPatrolPoint(); // (one walking home: no more home)
+        }
+
+        /// <summary>Searching actively (the house's awareness): its rounds go at the speed of a check, with shorter pauses.</summary>
+        public bool Searching { get; private set; }
+        float m_SearchPause = 1f;
+
+        /// <summary>Starts or ends the active search; <paramref name="pauseShare"/> — its pauses as a share of a patrol's.</summary>
+        public void SetSearching(bool on, float pauseShare)
+        {
+            Searching = on;
+            m_SearchPause = Mathf.Clamp(pauseShare, 0.05f, 1f);
+        }
+
+        float RoundSpeed => Searching ? m_Traits.InvestigateSpeed : m_Traits.PatrolSpeed;
+
+        /// <summary>
         /// Woken by hand (a mimic a player tried to search): it goes for <paramref name="who"/> at once, and when the hunt
         /// is over it settles at <paramref name="dock"/> instead of where it stood.
         /// </summary>
@@ -483,6 +526,20 @@ namespace Stealth.Enemies
             OnStimulus(position, suspicion * Mathf.Max(0f, m_Senses.HearingSpeed), source, now);
         }
 
+        /// <summary>
+        /// An alarm's siren or speaker heard at <paramref name="position"/>: a noise of nobody, and only a patrolling robot turns
+        /// to it or goes to check — one staring at someone, checking a spot (the alarm's own, say) or chasing keeps at it.
+        /// It rings no earlier noise on (<see cref="TickLinger"/>: whom it heard before is forgotten); a robot of ears only
+        /// moves to it like to any noise.
+        /// </summary>
+        public void OnSiren(Vector3 position, float suspicion, float now)
+        {
+            if (m_Senses.HearingMultiplier <= 0f || suspicion <= 0f || State != RobotState.Patrol || Resting || Recharging) return;
+            m_HeardSource = null;
+            m_LastHeard = now;
+            OnStimulus(position, suspicion * Mathf.Max(0f, m_Senses.HearingSpeed), null, now);
+        }
+
         float m_LastHeard = float.NegativeInfinity;
         IIntruder m_HeardSource;      // whom the last noise came from, and how much suspicion it gave (HearingLinger)
         float m_HeardSuspicion;
@@ -584,6 +641,26 @@ namespace Stealth.Enemies
             SetState(RobotState.Alerted, now);
         }
 
+        /// <summary>
+        /// Something more urgent than whoever it is busy with (a renegade sees a servant dragging a player:
+        /// <see cref="RescueRules"/>): it lets its suspect or its chase go and turns on <paramref name="to"/> — the warning
+        /// starts anew, at this one. Nothing for a calm robot (it notices the ordinary way, <see cref="OnSensed"/>), one
+        /// asleep on its dock or off to recharge, or one already after <paramref name="to"/>.
+        /// </summary>
+        public void TurnOn(IIntruder to, float now)
+        {
+            if (to == null || Resting || Recharging) return;
+            if (State != RobotState.Chase && State != RobotState.Alerted) return;
+            if (State == RobotState.Chase ? Target == to : Suspect == to) return;
+            Target = null;
+            Suspect = to;
+            Suspicion = 1f;
+            LookPoint = to.Position;
+            m_Body.Stop();
+            SetState(RobotState.Alerted, now);
+            m_StateTime = now; // (already warning someone else: the warning is this one's from now)
+        }
+
         /// <summary>The warning is over: a fighter chases («Веду преследование»), a snitch raises the alarm.</summary>
         void Act(IIntruder p, float now)
         {
@@ -632,12 +709,12 @@ namespace Stealth.Enemies
                     if (EarsOnly) { m_Body.Stop(); break; } // no rounds: it stands where it is until it hears something
                     if (!m_Body.Arrived)
                     {
-                        m_Body.Move(m_Traits.PatrolSpeed);
+                        m_Body.Move(RoundSpeed);
                         break;
                     }
                     if (m_WaitUntil < 0f)
                     {
-                        m_WaitUntil = now + Range(m_Traits.PatrolWaitMin, m_Traits.PatrolWaitMax);
+                        m_WaitUntil = now + Range(m_Traits.PatrolWaitMin, m_Traits.PatrolWaitMax) * (Searching ? m_SearchPause : 1f);
                         m_PauseStart = now;
                         m_PauseForward = m_Body.Forward;
                         m_PauseReady = false;

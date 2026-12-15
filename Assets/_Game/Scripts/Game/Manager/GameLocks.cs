@@ -32,11 +32,16 @@ namespace Stealth.Game
             if (d.Storage)
             {
                 // the storage room's door: from its terminal, or by hand from inside
-                bool terminal = SecurityTerminal.All.Any(t => t.Kind == TerminalKind.Doors
+                var terminal = SecurityTerminal.All.FirstOrDefault(t => t.Kind == TerminalKind.Doors
                     && ServerReach.WithinFlat(at, t.transform.position, SecurityTerminal.Reach) && Mathf.Abs(t.transform.position.y - at.y) < 2f);
-                if (!terminal) return; // (from inside: the exit button, EscapeStorageServer)
+                if (terminal == null) return; // (from inside: the exit button, EscapeStorageServer)
+                if (!m_Game.OpenedKeys.Add(OpenKeys.Door(door))) return; // (open already: nothing done)
+                m_Game.OpenedVersion++;
+                m_Game.Stats.NoteServer(player, StatKind.Locks);
+                m_Game.Danger.ComputerUsedServer(GameDanger.TerminalKey(terminal.Index)); // (unlocked from a computer: the house notices)
+                return;
             }
-            else if (!byHand) return;
+            if (!byHand) return;
             if (m_Game.OpenedKeys.Add(OpenKeys.Door(door))) { m_Game.OpenedVersion++; m_Game.Stats.NoteServer(player, StatKind.Locks); }
         }
 

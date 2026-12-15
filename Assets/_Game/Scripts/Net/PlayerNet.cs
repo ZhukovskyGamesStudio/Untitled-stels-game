@@ -29,11 +29,15 @@ namespace Stealth.Net
         readonly NetworkVariable<byte> m_Captive = new();
         readonly NetworkVariable<ulong> m_Captor = new();
         readonly NetworkVariable<Vector3> m_CaptiveSpot = new();
-        /// <summary>Ailments (PlayerController.Ailments): a net, a stun's end, the muddled head and its end (server time).</summary>
+        /// <summary>Ailments (PlayerController.Ailments): a net, a stun's end, the muddled head and its end, the ends of the dizziness, of hearing backwards and of the haunted ears (server time).</summary>
         readonly NetworkVariable<bool> m_Netted = new();
         readonly NetworkVariable<double> m_StunUntil = new();
         readonly NetworkVariable<byte> m_Muddle = new();
         readonly NetworkVariable<double> m_MuddleUntil = new();
+        readonly NetworkVariable<double> m_DizzyUntil = new();
+        readonly NetworkVariable<double> m_BackwardsUntil = new();
+        readonly NetworkVariable<double> m_HauntedUntil = new();
+        readonly NetworkVariable<double> m_ColoursUntil = new();
         readonly NetworkVariable<bool> m_Crouching = new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<sbyte> m_LookPitch = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         /// <summary>The head's turn off the held body (the ladder, a seat), degrees (PlayerController.LookYaw).</summary>
@@ -83,6 +87,10 @@ namespace Stealth.Net
             m_StunUntil.OnValueChanged += (_, _) => Pull();
             m_Muddle.OnValueChanged += (_, _) => Pull();
             m_MuddleUntil.OnValueChanged += (_, _) => Pull();
+            m_DizzyUntil.OnValueChanged += (_, _) => Pull();
+            m_BackwardsUntil.OnValueChanged += (_, _) => Pull();
+            m_HauntedUntil.OnValueChanged += (_, _) => Pull();
+            m_ColoursUntil.OnValueChanged += (_, _) => Pull();
             m_Crouching.OnValueChanged += (_, _) => Pull();
             m_LookPitch.OnValueChanged += (_, _) => Pull();
             m_LookYaw.OnValueChanged += (_, _) => Pull();
@@ -132,6 +140,10 @@ namespace Stealth.Net
                 NetSync.Set(m_StunUntil, m_Player.StunnedUntil);
                 NetSync.Set(m_Muddle, (byte)m_Player.Muddled);
                 NetSync.Set(m_MuddleUntil, m_Player.MuddledUntil);
+                NetSync.Set(m_DizzyUntil, m_Player.DizzyUntil);
+                NetSync.Set(m_BackwardsUntil, m_Player.BackwardsUntil);
+                NetSync.Set(m_HauntedUntil, m_Player.HauntedUntil);
+                NetSync.Set(m_ColoursUntil, m_Player.ColoursUntil);
             }
             if (!IsOwner) return;
             NetSync.Set(m_Crouching, m_Player.Crouching);
@@ -182,7 +194,7 @@ namespace Stealth.Net
                 m_Player.ApplyServerState(m_Hp.Value, m_Downed.Value, m_InHatch.Value, m_Hatch.Value, m_Flashlight.Value);
                 m_Player.ApplyGear(m_Coffee.Value, m_Loadout.Value, m_Ram.Value, m_GearFlags.Value);
                 m_Player.Captivity.ApplyCaptivity((CaptiveKind)m_Captive.Value, m_Captor.Value, m_CaptiveSpot.Value);
-                m_Player.Ailments.ApplyAilments(m_Netted.Value, m_StunUntil.Value, (Muddle)m_Muddle.Value, m_MuddleUntil.Value);
+                m_Player.Ailments.ApplyAilments(m_Netted.Value, m_StunUntil.Value, (Muddle)m_Muddle.Value, m_MuddleUntil.Value, m_DizzyUntil.Value, m_BackwardsUntil.Value, m_HauntedUntil.Value, m_ColoursUntil.Value);
             }
             if (!IsOwner) m_Player.ApplyOwnerState(m_Crouching.Value, m_LookPitch.Value, m_Name.Value.ToString(), (BodyPose)m_Pose.Value, m_LookYaw.Value);
         }

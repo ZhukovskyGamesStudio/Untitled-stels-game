@@ -68,6 +68,8 @@ namespace Stealth.EditorTools
             panel.Showroom = CheatButton(e, houses, "Showroom", L("cheats.showroom"), 17);
             // …and the robot zoo: one robot of every kind, each in a pen it cannot leave
             panel.Zoo = CheatButton(e, houses, "Zoo", L("cheats.zoo"), 17);
+            // …and the nurse's ward: one room with a bed and a nurse, to try what her sedative does
+            panel.Ward = CheatButton(e, houses, "Ward", L("cheats.ward"), 17);
 
             // 3: an item of any kind in front of you (its own rarity), its icon left of its name (set by the panel); no old
             // tetris pieces; the check box over them hides what is only fuel

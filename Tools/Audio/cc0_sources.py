@@ -58,6 +58,12 @@ SETS = [
     ("castiron", "33-metal-clang-sounds-cast-iron-pans", "33 metal clang sounds (cast iron pans)", "bart", ["cast_iron_clangs.7z"]),
     ("winch", "chain-winch-sounds", "Chain winch sounds", "bart", ["winch.zip"]),
     ("robotic", "robotic-mechanic-step-sounds", "Robotic mechanic step sounds", "Lee Barkovich", ["robotic.7z"]),
+    # what a player hears after the nurse's sedative (recorded.py haunt_*, 2026-12-14): children, giggles, laughter, a crowd, a breath
+    ("children", "children-voices", "Children voices", "Yaroslav_Novikov", ["children.wav"]),
+    ("giggling", "group-giggling", "Group giggling", "Nocturnal_Vanguard", ["group_giggling_0.ogg"]),
+    ("laughter", "do-you-remember-laughter", "Do you remember laughter?", "Supergeek", ["ogalaughter_2.ogg"]),
+    ("crowd", "crowd-shoutingspeaking-ambience", "Crowd Shouting/Speaking Ambience", "StarNinjas", ["crowd_shouting_0.ogg"]),
+    ("ghostbreath", "ghost-breath", "Ghost breath", "qubodup", ["ghostbreath.flac"]),
 ]
 
 # sets that are not CC0: their licence (CREDITS.md names the author, as the licence asks)

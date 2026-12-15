@@ -21,6 +21,31 @@ namespace Stealth.Enemies
         protected abstract DeviceProfile Device { get; }
         public override DetectorProfile ProfileBase => Device;
 
+        DeviceDefinition m_Definition;
+
+        /// <summary>
+        /// A device made of parts (<see cref="DeviceParts"/>): its definition, then its behaviour and body. Called as the
+        /// parts are put together, before anything wakes.
+        /// </summary>
+        internal void UseParts(DeviceDefinition definition, DeviceBody body)
+        {
+            m_Definition = definition;
+            UseBehaviour(definition.Behaviour);
+            UseBody(body);
+        }
+
+        /// <summary>The config its definition names: the subclass keeps it in its typed Profile field.</summary>
+        protected virtual void UseBehaviour(DeviceProfile behaviour) { }
+
+        /// <summary>The body put under the shell: a subclass takes the parts it moves (heads, necks…) from it.</summary>
+        protected virtual void UseBody(DeviceBody body) { }
+
+        /// <summary>A device made of parts: its definition's side; any other: by its kind.</summary>
+        public override Stealth.Level.Faction Faction => m_Definition != null ? m_Definition.Faction : base.Faction;
+
+        /// <summary>How it sounds (null for a device not made of parts).</summary>
+        public DeviceSoundSet Sounds => m_Definition != null ? m_Definition.Sounds : null;
+
         /// <summary>0 idle, 1 noticing, 2 detected (replicated, drives the status colour).</summary>
         public byte Alert => Mode;
 
@@ -64,10 +89,19 @@ namespace Stealth.Enemies
             UpdateHackServer();
             if (SensorsActive) TickServer();
             else Decay(Mathf.Max(1f, Device.ForgetRate));
-            byte alert = IsHacked ? (byte)0 : Meter.AlertLevel(Time.time);
+            byte alert = IsHacked ? (byte)0 : AlertNow(Time.time);
             SetMode(alert);
-            if (!IsHacked) ReportAwarenessServer(Meter.Awareness(Time.time), Suspect);
+            if (!IsHacked) ReportAwarenessServer(AwarenessNow(Time.time), Suspect);
         }
+
+        /// <summary>Server: the alert shown now, 0 idle / 1 noticing / 2 detected (a device with a sequence of its own — the motion sensor — says its own).</summary>
+        protected virtual byte AlertNow(float now) => Meter.AlertLevel(now);
+
+        /// <summary>Server: the suspicion shown over it now for <see cref="Suspect"/>.</summary>
+        protected virtual float AwarenessNow(float now) => Meter.Awareness(now);
+
+        /// <summary>Server: whom the suspicion shown over it is about (null: nobody — a robot it watches is no one's business).</summary>
+        protected void SetSuspect(IIntruder p) => Suspect = p;
 
         /// <summary>
         /// Server: a player's voice in the chat (NoiseSystem.OnVoice) — a device with a microphone (<see cref="DeviceProfile.Hearing"/>)
@@ -112,7 +146,7 @@ namespace Stealth.Enemies
         protected void RaiseAlarm(Vector3 at)
         {
             if (Faction == Stealth.Level.Faction.Renegade) return; // on its own: it calls nobody
-            if (InRun) Alarm.RaiseAlarmServer(at, Device.AlarmRadius);
+            if (InRun) Alarm.RaiseAlarmServer(at, Device.AlarmRadius, transform.position, NetId);
         }
     }
 }

@@ -1,3 +1,4 @@
+using Stealth.Configs;
 using Stealth.Dev;
 using Stealth.Game;
 using Stealth.Level;
@@ -40,6 +41,7 @@ namespace Stealth.EditorTools
                 gm.Art = art;
                 gm.ItemPrefab = actors.Item;
                 gm.RobotPrefabs = actors.Robots.ToArray();
+                gm.RobotLooks = actors.Looks.ToArray();
                 gm.LaserPrefab = actors.Laser;
                 gm.CarPrefab = car;
                 gm.VanPrefab = van;
@@ -48,18 +50,21 @@ namespace Stealth.EditorTools
             });
             // fields newer than the prefab: filled without rebuilding it
             var game = session.GetComponent<GameManager>();
-            if (game.CarPrefab != car || game.VanPrefab != van || game.StorageBotPrefab != bot || game.RobotPrefabs == null || game.RobotPrefabs.Length != actors.Robots.Length)
+            if (game.CarPrefab != car || game.VanPrefab != van || game.StorageBotPrefab != bot || game.RobotPrefabs == null || game.RobotPrefabs.Length != actors.Robots.Length
+                || game.RobotLooks == null || !game.RobotLooks.SequenceEqual(actors.Looks))
             {
                 game.CarPrefab = car;
                 game.VanPrefab = van;
                 game.StorageBotPrefab = bot;
                 game.RobotPrefabs = actors.Robots.ToArray();
+                game.RobotLooks = actors.Looks.ToArray();
                 EditorUtility.SetDirty(session);
                 PrefabUtility.SavePrefabAsset(session);
             }
 
             var networkPrefabs = new List<GameObject> { actors.Player, actors.Item, actors.Laser, session, car, van, bot };
             networkPrefabs.AddRange(actors.Robots.Where(r => r != null));
+            networkPrefabs.AddRange(actors.Looks);
             FixNetworkHashes(networkPrefabs);
             var list = DataAsset<NetworkPrefabsList>(DataDir + "/NetworkPrefabs.asset", l =>
             {

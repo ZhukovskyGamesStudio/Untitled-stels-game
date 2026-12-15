@@ -28,7 +28,6 @@ MonoBehaviour:
     PeripheralDistance: 2.5
     DetectionSpeed: 0.6
     EyePitch: 0
-    ColorSorter: 0
     HearingMultiplier: 0
     HearingSpeed: 1
     SeismicRange: 0

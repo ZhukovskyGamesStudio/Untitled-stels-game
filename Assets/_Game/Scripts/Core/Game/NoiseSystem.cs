@@ -18,6 +18,16 @@ namespace Stealth.Game
         /// <summary>A player's voice in the chat (VoiceHub): devices with microphones listen only to these.</summary>
         public static readonly Signal<Vector3, float, ulong> OnVoice = new();
 
+        /// <summary>An alarm's siren or speaker (position, radius): robots with ears hear it, but it does not pull one off a check or a chase.</summary>
+        public static readonly Signal<Vector3, float> OnSiren = new();
+
+        /// <summary>An alarm sounding at <paramref name="position"/> (<see cref="OnSiren"/>).</summary>
+        public static void EmitSirenServer(Vector3 position, float radius)
+        {
+            if (radius <= 0f) return;
+            OnSiren.Raise(position, radius);
+        }
+
         public static void EmitServer(Vector3 position, float radius, ulong sourceClientId = NoSource)
         {
             if (radius <= 0f) return;

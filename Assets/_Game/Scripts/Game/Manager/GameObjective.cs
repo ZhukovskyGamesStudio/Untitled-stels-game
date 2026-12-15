@@ -84,6 +84,7 @@ namespace Stealth.Game
                 || m_Game.IsOpened(OpenKeys.Console(console))) return;
             m_Game.OpenedKeys.Add(OpenKeys.Console(console));
             m_Game.OpenedVersion++;
+            m_Game.Danger.ComputerUsedServer(GameDanger.ConsoleKey(console)); // (a computer: the house notices)
             int solved = m_Game.VaultSolved;
             if (solved < l.VaultConsoles.Count)
             {
@@ -102,7 +103,7 @@ namespace Stealth.Game
             if (m_Game.Phase != RunPhase.Playing || l == null || l.Objective != ObjectiveKind.Vault || door != l.VaultDoor
                 || !m_Game.IsOpened(OpenKeys.Door(door)) || m_Game.IsOpened(OpenKeys.Stage(JobStage.VaultOpen))) return;
             m_Game.OpenedKeys.Add(OpenKeys.Stage(JobStage.VaultOpen));
-            m_Game.Danger.RaiseDangerServer(DangerEvent.Objective);
+            m_Game.Danger.RaiseDangerServer(DangerEvent.Vault);
             m_Game.OpenedVersion++;
         }
 

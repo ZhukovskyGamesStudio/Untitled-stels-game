@@ -47,20 +47,15 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheClockBarIsAScaleOfTicks()
+        public void TheAwarenessBarMarksWhereItsStagesBegin()
         {
             var ticks = new List<float>();
-            HouseClockRules.Ticks(0f, 120f, 8, ticks);
-            CollectionAssert.AreEqual(new[] { 0.25f, 0.5f, 0.75f }, ticks, "a tick every 30 s of the clock");
-            HouseClockRules.Ticks(249f, 463f + 249f, 8, ticks);
-            Assert.AreEqual(7, ticks.Count, "a long wait: a tick a minute, never crowded");
-            Assert.AreEqual(60f / 463f, ticks[0], 1e-4f);
-            for (int i = 1; i < ticks.Count; i++) Assert.Greater(ticks[i], ticks[i - 1]);
-            Assert.Less(ticks[ticks.Count - 1], 1f);
-            HouseClockRules.Ticks(0f, -1f, 8, ticks);
-            Assert.AreEqual(0, ticks.Count, "no more robots coming: no scale");
-            HouseClockRules.Ticks(0f, 4000f, 8, ticks);
-            Assert.LessOrEqual(ticks.Count, 8);
+            HouseClockRules.StageTicks(30f, 70f, ticks);
+            CollectionAssert.AreEqual(new[] { 0.3f, 0.7f }, ticks);
+            HouseClockRules.StageTicks(0f, 100f, ticks);
+            Assert.AreEqual(0, ticks.Count, "a stage from the start or only when full: no mark");
+            Assert.AreEqual(300f, HouseClockRules.TimeToFull(50f, 600f), 1e-3f);
+            Assert.AreEqual(0f, HouseClockRules.TimeToFull(100f, 600f));
         }
 
         [Test]

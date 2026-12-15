@@ -97,14 +97,6 @@ def hound():
     export("robot_hound")
 
 
-def sorter():
-    """Slim colour-sensing robot with one big coloured lens."""
-    merge("Body", [box((0.4, 0.35, 1.0), (0, 0, 0.9)), box((0.12, 0.12, 0.45), (0, 0, 0.22))])
-    merge("Accent", [cylinder(0.3, 0.08, (0, 0, 0.04), segments=16)])
-    merge("Eye", [cylinder(0.22, 0.06, (0, -0.2, 1.25), axis="Y", segments=20)])
-    export("robot_sorter")
-
-
 # The worker's lift (worker_lift.py, CargoMotion): two arms hinged on the sides of the sensor pod swing a level tray
 # from its dock on top of the mast (at rest) forward and down to the floor in front. Everything of the body stays out
 # of the tray's path: under the tray's resting place the body keeps below the arc its back edge sweeps
@@ -236,7 +228,7 @@ def attach_nose():
 
 if __name__ == "__main__":
     clear_scene()
-    for fn in (drone, spider, vacuum, turret, thumper, sorter, worker, scanner, pir, plate,
+    for fn in (drone, spider, vacuum, turret, thumper, worker, scanner, pir, plate,
                attach_eye, attach_mic, attach_seismic, attach_nose):
         fn()
     print("ROBOTS DONE")

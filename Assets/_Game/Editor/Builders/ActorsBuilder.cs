@@ -5,6 +5,7 @@ using Stealth.Level;
 using Stealth.Net;
 using Stealth.Player;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -64,11 +65,19 @@ namespace Stealth.EditorTools
 
         internal const string SensorPrefabs = PrefabsDir + "/Sensors";
 
+        /// <summary>The robots' bodies: one prefab per model (<see cref="RobotBody"/>), under a shell at run time.</summary>
+        internal const string RobotBodies = RobotPrefabs + "/Bodies";
+
+        /// <summary>The devices' bodies: one prefab per model (<see cref="DeviceBody"/>), under a shell at run time.</summary>
+        internal const string SensorBodies = SensorPrefabs + "/Bodies";
+
         internal struct Actors
         {
             public GameObject Player, Item, Laser;
             /// <summary>Indexed by RobotKind.</summary>
             public GameObject[] Robots;
+            /// <summary>Other looks of kinds that have more than one (each tagged with its kind): GameManager.RobotLooks.</summary>
+            public List<GameObject> Looks;
         }
 
         internal static Actors BuildActors()
@@ -90,6 +99,7 @@ namespace Stealth.EditorTools
                 Player = Prefab(PrefabsDir + "/Player/Player.prefab", BuildPlayer),
                 Laser = Prefab(SensorPrefabs + "/LaserGate.prefab", BuildLaser),
                 Robots = new GameObject[RobotRoster.KindCount],
+                Looks = new List<GameObject>(),
             };
 
             void Robot(RobotKind kind, string path, Func<GameObject> build) => a.Robots[(int)kind] = Prefab(path, () =>
@@ -98,37 +108,36 @@ namespace Stealth.EditorTools
                 go.GetComponent<Detector>().Kind = kind;
                 return go;
             });
-
-            Robot(RobotKind.Guard, RobotPrefabs + "/RobotGuard.prefab", () =>
+            // another look of a kind that already has its prefab (the nurse's second one)
+            void Look(RobotKind kind, string path, Func<GameObject> build) => a.Looks.Add(Prefab(path, () =>
             {
-                var go = MobileRobot("RobotGuard", "robot_guard", "RobotBody", 0.4f, new Vector3(0, 1.84f, 0.3f), ripple, (s, t, anim) =>
-                {
-                    anim.Bob = 0.06f;
-                    s.ViewDistance = 13f; s.ViewAngle = 100f; // deaf: the first houses are full of guards
-                    t.PatrolSpeed = 1.8f; t.InvestigateSpeed = 2.8f; t.ChaseSpeed = 4f;
-                    t.PatrolWaitMin = 6.25f; t.PatrolWaitMax = 12.5f; // stands at a point long enough to be read and slipped past
-                    t.DragGrip = new Vector3(0.38f, 0.6f, -0.35f);
-                });
+                var go = build();
+                go.GetComponent<Detector>().Kind = kind;
+                return go;
+            }));
+
+            // The guard is made of parts (Docs/RobotComposition.md): a body prefab from its model, a definition listing the
+            // body, the animation set, the behaviour (its config), the faction and the sound set, and a shell without a model.
+            var guardBody = Prefab(RobotBodies + "/RobotGuardBody.prefab", () => RobotBodyRoot("RobotGuardBody", "robot_guard", "RobotBody", 0.4f, new Vector3(0, 1.84f, 0.3f), body =>
+            {
                 // it drags a body with its right forelimb: the femur blade from its joint on the coxa, the tibia blade and the hook
                 // (creatures/walkers.py guard: el, wr, tip of the limb at Blender -x)
-                DragArm(go, new Vector3(0.3f, 1.24f, 0.33f), new Vector3(0.23f, 1.64f, 0.55f), new Vector3(0.21f, 0.98f, 0.5f));
+                DragArm(body, new Vector3(0.3f, 1.24f, 0.33f), new Vector3(0.23f, 1.64f, 0.55f), new Vector3(0.21f, 0.98f, 0.5f));
                 // what a guard may carry (the hostage's cage key) hangs at its belt behind, off to one side — the lower edge of
                 // the torso (it starts at 1.5 m over the legs), where a player sneaking up sees it
-                var rc = go.GetComponent<RobotController>();
-                var cargo = Child(go.transform, "Cargo", new Vector3(0.17f, 1.47f, -0.13f));
+                var cargo = Child(body.transform, "Cargo", new Vector3(0.17f, 1.47f, -0.13f));
                 cargo.transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
-                rc.CargoMesh = cargo.AddComponent<MeshFilter>();
-                rc.CargoRenderer = cargo.AddComponent<MeshRenderer>();
-                rc.CargoRenderer.enabled = false;
-                rc.CargoVisuals = visuals;
+                body.CargoMesh = cargo.AddComponent<MeshFilter>();
+                body.CargoRenderer = cargo.AddComponent<MeshRenderer>();
+                body.CargoRenderer.enabled = false;
                 // The battery on its back (Tools/Blender/guard_battery.py): a flat pack half the back's size with a tall
-                // window; the bar in it shows the charge left before it goes to its dock (BatteryGauge). No writing.
+                // window; the bar in it shows the charge left before it goes to its dock (BatteryGauge, its robot given by
+                // RobotParts). No writing.
                 if (RoomsBuilder.HasModel("guard_battery"))
                 {
-                    var anim = go.GetComponent<RobotAnimator>();
                     var pack = Model("guard_battery");
                     pack.name = "Battery";
-                    pack.transform.SetParent(anim.Model != null ? anim.Model : go.transform, false);
+                    pack.transform.SetParent(body.Model, false);
                     pack.transform.localPosition = GuardBatteryAt;
                     Paint(pack, "RobotBody", "RobotAccent", "SensorGlow");
                     foreach (var c in pack.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
@@ -137,29 +146,31 @@ namespace Stealth.EditorTools
                     // the bar on a pivot at its lower edge: scaled up from there
                     var fill = Child(pack.transform, "Fill", pack.transform.InverseTransformPoint(new Vector3(bb.center.x, bb.min.y, bb.center.z)));
                     bar.SetParent(fill.transform, true);
-                    var gauge = go.AddComponent<BatteryGauge>();
-                    gauge.Robot = rc;
+                    var gauge = body.gameObject.AddComponent<BatteryGauge>();
                     gauge.Fill = fill.transform;
                     gauge.Bar = bar.GetComponent<Renderer>();
                     bar.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
-                // no motor hum of the old guard: its own voice says what it does (GuardSounds)
-                foreach (var loop in go.GetComponents<Stealth.Audio.LoopSound>())
-                {
-                    var source = loop.Source;
-                    Object.DestroyImmediate(loop, true); // first: it requires its source, which could not go before it
-                    if (source != null) Object.DestroyImmediate(source, true);
-                }
-                // its own voice: charging on its dock, walking its rounds, chasing (GuardSounds)
-                var voice = Child(go.transform, "GuardVoice", new Vector3(0f, 1.6f, 0f));
-                var gs = go.AddComponent<Stealth.Audio.GuardSounds>();
-                gs.Source = voice.AddComponent<AudioSource>();
-                gs.Source.playOnAwake = false;
-                gs.Charging = AudioBuilder.Bank.GuardCharge;
-                gs.Patrolling = AudioBuilder.Bank.GuardPatrol;
-                gs.Chasing = AudioBuilder.Bank.GuardChase;
-                return go;
+            })).GetComponent<RobotBody>();
+            var guard = RobotDefinitionAsset("RobotGuard", guardBody, RobotKind.Guard, (s, t, anim) =>
+            {
+                anim.Bob = 0.06f;
+                s.ViewDistance = 13f; s.ViewAngle = 100f; // deaf: the first houses are full of guards
+                t.PatrolSpeed = 1.8f; t.InvestigateSpeed = 2.8f; t.ChaseSpeed = 4f;
+                t.PatrolWaitMin = 6.25f; t.PatrolWaitMax = 12.5f; // stands at a point long enough to be read and slipped past
+                t.DragGrip = new Vector3(0.38f, 0.6f, -0.35f);
+            }, sounds =>
+            {
+                // no motor hum: its own voice says what it does — charging on its dock, walking its rounds, chasing
+                sounds.Motor = null;
+                sounds.Charging = AudioBuilder.Bank.GuardCharge;
+                sounds.Patrolling = AudioBuilder.Bank.GuardPatrol;
+                sounds.Chasing = AudioBuilder.Bank.GuardChase;
+                sounds.Steps = Stealth.Audio.RobotStepSound.Guard;
+                sounds.VoicePitch = Stealth.Audio.AudioRules.VoicePitch(RobotKind.Guard);
+                // no windup or strike of its own: they follow the attack its behaviour has (a blow: a servo, a whoosh)
             });
+            Robot(RobotKind.Guard, RobotPrefabs + "/RobotGuard.prefab", () => RobotShell("RobotGuard", guard, ripple, visuals));
             Robot(RobotKind.Listener, RobotPrefabs + "/RobotListener.prefab", () =>
             {
                 // a studio microphone on a tripod (Tools/Blender/listener_tripod.py); until its model is exported the old
@@ -231,11 +242,6 @@ namespace Stealth.EditorTools
                 t.CanUseStairs = false; // tracks
                 t.PatrolSpeed = 1.2f; t.InvestigateSpeed = 2.2f; t.ChaseSpeed = 3f; t.AttackRange = 1.9f;
                 t.SuspicionDecay = 0.12f; // waves come seconds apart: it keeps what it felt between them
-            }));
-            Robot(RobotKind.Sorter, RobotPrefabs + "/RobotSorter.prefab", () => MobileRobot("RobotSorter", "robot_sorter", "SorterBody", 0.35f, new Vector3(0, 1.25f, 0.3f), ripple, (s, t, anim) =>
-            {
-                s.ColorSorter = true; s.ViewDistance = 16f; s.ViewAngle = 160f; s.DetectionSpeed = 0.9f; s.HearingMultiplier = 0.3f;
-                t.PatrolSpeed = 1.7f; t.InvestigateSpeed = 2.6f; t.ChaseSpeed = 4.2f;
             }));
             Robot(RobotKind.Worker, RobotPrefabs + "/RobotWorker.prefab", () =>
             {
@@ -317,7 +323,7 @@ namespace Stealth.EditorTools
                 return go;
             });
             var gooPatch = DangerBuilder.BuildPatch("GooPuddle", Stealth.Player.HazardKind.Goo);
-            DangerBuilder.BuildDangerRobots(Robot, ripple, gooPatch, DangerBuilder.BuildPatch("SmokeCloud", Stealth.Player.HazardKind.Smoke), DangerBuilder.BuildPatch("GasCloud", Stealth.Player.HazardKind.Gas));
+            DangerBuilder.BuildDangerRobots(Robot, Look, ripple, visuals, gooPatch, DangerBuilder.BuildPatch("SmokeCloud", Stealth.Player.HazardKind.Smoke), DangerBuilder.BuildPatch("GasCloud", Stealth.Player.HazardKind.Gas));
             Robot(RobotKind.Turret, RobotPrefabs + "/RobotTurret.prefab", () => Device<SentryTurret>("RobotTurret", "robot_turret", "TurretBody", false, false, (root, t) =>
             {
                 t.Profile = ConfigBuilder.Profile<TurretProfile>("RobotTurret", p => p.ForgetRate = 0.6f);
@@ -360,11 +366,29 @@ namespace Stealth.EditorTools
                 l.Line = Beam(root, "LidarBeam", 0.02f);
                 l.Head = Find(root, "AccentHead" + RobotAnimator.PivotSuffix);
             }));
-            Robot(RobotKind.MotionSensor, SensorPrefabs + "/SensorMotion.prefab", () => Device<MotionSensor>("SensorMotion", "sensor_pir", "RobotBody", false, false, (root, m) =>
+            // The ceiling motion sensor is made of parts (Docs/RobotComposition.md, phase 5): a body prefab from its model
+            // (the heads and necks on their pivots, MotionSensorRig), a definition listing the body, the behaviour (its config),
+            // the faction and the sound set (its voice lines), and a shell without a model.
+            var motionBody = Prefab(SensorBodies + "/SensorMotionBody.prefab", () => DeviceBodyRoot("SensorMotionBody", "sensor_motion", "RobotBody", body =>
             {
-                m.Profile = ConfigBuilder.Profile<MotionSensorProfile>("SensorMotion", p => p.ForgetRate = 1f); // forgets twice as fast as the base
-                Object.DestroyImmediate(root.GetComponent<BoxCollider>()); // on the wall, nothing to bump into
-            }));
+                var root = body.gameObject;
+                MotionSensorPaint(root);
+                var rig = root.AddComponent<MotionSensorRig>();
+                rig.Heads = MotionSensorHeads(root);
+                rig.Necks = MotionSensorNecks(root, rig.Heads);
+                // its status light shines down from under the hub (above it, it would be in the ceiling slab)
+                var b = LocalBounds(root);
+                body.StatusLight.transform.localPosition = new Vector3(0f, b.min.y - 0.05f, 0f);
+                body.StatusLight.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                body.Point.localPosition = new Vector3(0f, b.min.y, 0f); // (the HUD's marks point at its heads, not into the ceiling)
+            })).GetComponent<DeviceBody>();
+            var motion = DeviceDefinitionAsset<MotionSensorProfile>("SensorMotion", motionBody, RobotKind.MotionSensor,
+                p => p.ForgetRate = 1f, // forgets twice as fast as the base
+                sounds => sounds.Motor = null); // (silent but for its lines)
+            // its lines (Tools/Audio/generate_voices.py --sensor: a clip per line and language): a clip recorded since is added,
+            // nothing the set holds is taken away
+            AddLines(motion.Sounds, "sensor_motion_");
+            Robot(RobotKind.MotionSensor, SensorPrefabs + "/SensorMotion.prefab", () => DeviceShell<MotionSensor>("SensorMotion", motion, false, false));
             Robot(RobotKind.PressurePlate, SensorPrefabs + "/SensorPlate.prefab", () => Device<PressurePlate>("SensorPlate", "sensor_plate", "LaserPost", false, false, (root, p) =>
             {
                 p.Profile = ConfigBuilder.Profile<PressurePlateProfile>("SensorPlate", c => { c.ForgetRate = 0.4f; c.HalfSize = 0.55f; });
@@ -458,6 +482,10 @@ namespace Stealth.EditorTools
             cam.enabled = false;
             var listener = head.AddComponent<AudioListener>();
             listener.enabled = false;
+            // the haunted ears dull the world (AudioDirector.UpdateHaunt): off until then
+            var muffle = head.AddComponent<AudioLowPassFilter>();
+            muffle.cutoffFrequency = Stealth.Audio.HauntRules.Clear;
+            muffle.enabled = false;
             // the flashlight's beam from the head (on only while a charged flashlight in the hand is switched on);
             // robots see a player in it (LightSource), like in any lamp's light
             // the hand holding the flashlight in the view (Tools/Blender/poi.py view_flashlight; only its owner sees it)
@@ -543,6 +571,7 @@ namespace Stealth.EditorTools
             pc.Head = head.transform;
             pc.Camera = cam;
             pc.Listener = listener;
+            pc.ListenerMuffle = muffle;
             pc.Flashlight = beam;
             pc.EyeGlow = eyeGlow;
             pc.ViewFlashlight = view;
@@ -615,7 +644,6 @@ namespace Stealth.EditorTools
             "RobotDriller" => 0.7f,  // the drill screams up first
             "RobotManiac" => 0.65f,
             "RobotListener" => 0.5f, // the boom swings back, then comes down
-            "RobotSorter" => 0.5f,
             "RobotSweeper" => 0.45f, // small and low
             "RobotMimic" => 0.45f,   // an ambush: it springs
             _ => RobotTraits.WindupOf(attack),
@@ -624,21 +652,211 @@ namespace Stealth.EditorTools
         internal static GameObject DragArm(GameObject root, Vector3 shoulder, Vector3 elbow, Vector3 hand)
         {
             var anim = root.GetComponent<RobotAnimator>();
-            var model = anim.Model;
+            (anim.DragUpper, anim.DragFore) = CutArm(anim.Model, root.name, shoulder, elbow);
+            anim.DragShoulder = shoulder;
+            anim.DragElbow = elbow;
+            anim.DragHand = hand;
+            return root;
+        }
+
+        /// <summary>The same arm on a robot's body (<see cref="RobotBody"/>; <see cref="RobotParts"/> hands it to the animator).</summary>
+        internal static void DragArm(RobotBody body, Vector3 shoulder, Vector3 elbow, Vector3 hand)
+        {
+            (body.DragUpper, body.DragFore) = CutArm(body.Model, body.name, shoulder, elbow);
+            body.DragShoulder = shoulder;
+            body.DragElbow = elbow;
+            body.DragHand = hand;
+        }
+
+        /// <summary>
+        /// A second arm on a robot's body, the one that holds its tool (the nurse's syringe; RobotAnimator.AnimateToolArm):
+        /// every part of the model named …ToolUpper… goes onto a pivot at the shoulder, every part named …ToolFore… (the
+        /// hand, the tool, what is in it) onto one at the elbow. The joints as the model has them, in its space.
+        /// </summary>
+        internal static void ToolArm(RobotBody body, Vector3 shoulder, Vector3 elbow, Vector3 hand)
+        {
+            var upper = Child(body.Model, "ToolUpperPivot", shoulder).transform;
+            var fore = Child(body.Model, "ToolForePivot", elbow).transform;
+            int moved = 0;
+            foreach (var t in body.Model.GetComponentsInChildren<Transform>(true))
+            {
+                if (t == upper || t == fore) continue;
+                if (t.name.Contains("ToolUpper")) { t.SetParent(upper, true); moved++; }
+                else if (t.name.Contains("ToolFore")) { t.SetParent(fore, true); moved++; }
+            }
+            if (moved == 0) Debug.LogError($"[Builder] {body.name}: the model has no *ToolUpper / *ToolFore parts for the arm that holds its tool");
+            body.ToolUpper = upper;
+            body.ToolFore = fore;
+            body.ToolShoulder = shoulder;
+            body.ToolElbow = elbow;
+            body.ToolHand = hand;
+        }
+
+        /// <summary>
+        /// A robot's weapon against other robots (the nurse's hammer; RobotAnimator.ShowWeapon): the model has it twice —
+        /// <paramref name="stowed"/> where it hangs and <paramref name="drawn"/> in the hand of the dragging arm. The drawn
+        /// one moves with that arm's fore link and is switched off in the prefab: the animator shows one of the two.
+        /// Call after <see cref="DragArm(RobotBody, Vector3, Vector3, Vector3)"/>.
+        /// </summary>
+        internal static void Weapon(RobotBody body, string stowed, string drawn)
+        {
+            var onBelt = Find(body.Model.gameObject, stowed);
+            var inHand = Find(body.Model.gameObject, drawn);
+            if (onBelt == null || inHand == null)
+            {
+                Debug.LogError($"[Builder] {body.name}: the model has no {stowed} / {drawn} parts for its weapon");
+                return;
+            }
+            if (body.DragFore != null) inHand.SetParent(body.DragFore, true);
+            inHand.gameObject.SetActive(false);
+            body.WeaponStowed = onBelt.gameObject;
+            body.WeaponDrawn = inHand.gameObject;
+        }
+
+        /// <summary>Hangs the model's parts *ArmUpper and *ArmFore on pivots at the shoulder and the elbow (model space).</summary>
+        static (Transform upper, Transform fore) CutArm(Transform model, string owner, Vector3 shoulder, Vector3 elbow)
+        {
             var upper = Child(model, "DragUpperPivot", shoulder).transform;
             var fore = Child(model, "DragForePivot", elbow).transform;
             int moved = 0;
             foreach (var t in model.GetComponentsInChildren<Transform>(true))
             {
-                if (t.name is "BodyArmUpper" or "AccentArmUpper") { t.SetParent(upper, true); moved++; }
-                else if (t.name is "BodyArmFore" or "AccentArmFore") { t.SetParent(fore, true); moved++; }
+                // (any finish: BodyArmUpper, AccentArmUpper, the nurse's BronzeArmUpper rings…)
+                if (t.name.EndsWith("ArmUpper")) { t.SetParent(upper, true); moved++; }
+                else if (t.name.EndsWith("ArmFore")) { t.SetParent(fore, true); moved++; }
             }
-            if (moved == 0) Debug.LogError($"[Builder] {root.name}: the model has no *ArmUpper / *ArmFore parts to drag a body with");
-            anim.DragUpper = upper;
-            anim.DragFore = fore;
-            anim.DragShoulder = shoulder;
-            anim.DragElbow = elbow;
-            anim.DragHand = hand;
+            if (moved == 0) Debug.LogError($"[Builder] {owner}: the model has no *ArmUpper / *ArmFore parts to drag a body with");
+            return (upper, fore);
+        }
+
+        /// <summary>
+        /// A robot's body (<see cref="RobotBody"/>, the root of a body prefab): the model painted, its pivots baked, its legs
+        /// cut at the knee, its eye and indicator point at <paramref name="eyePos"/>, its status light, its lens and lamps,
+        /// its capsule's size from the model's bounds; <paramref name="extra"/> adds what this model has of its own (an arm, a
+        /// cargo slot, a battery). Nothing of how it behaves: that is the definition's.
+        /// </summary>
+        internal static GameObject RobotBodyRoot(string name, string file, string bodyMat, float radius, Vector3 eyePos, Action<RobotBody> extra = null)
+        {
+            var root = new GameObject(name);
+            var model = Model(file);
+            model.transform.SetParent(root.transform, false);
+            Paint(model, bodyMat, "RobotAccent", "SensorGlow");
+            var b = LocalBounds(root);
+            RobotRigBaker.Pivots(model.transform);
+            WalkingLegs(root, model);
+
+            var body = root.AddComponent<RobotBody>();
+            body.Model = model.transform;
+            body.Radius = radius;
+            body.Height = Mathf.Max(b.size.y, radius * 2f);
+            body.CenterY = b.center.y;
+            body.AgentHeight = Mathf.Max(0.5f, b.size.y);
+            var eye = Child(root.transform, "EyePoint", eyePos);
+            body.Eye = eye.transform;
+            body.Point = eye.transform;
+            // what glows says what it senses (RobotParts): the model's own lens, the part named exactly "Eye", and its
+            // other lamps ("EyeMicRing"…). Nothing is stuck on the body: a robot that sees has a lens modelled in.
+            var glowing = Parts(model, "Eye");
+            body.Lens = glowing.Where(r => r.name == "Eye").ToArray();
+            body.Lamps = glowing.Where(r => r.name != "Eye").ToArray();
+            body.StatusLight = StatusLight(root.transform, eyePos + new Vector3(0, 0.05f, 0.15f), 3.5f, 2.5f, 35f);
+            extra?.Invoke(body);
+            return root;
+        }
+
+        /// <summary>
+        /// A robot's definition (<c>Robot&lt;Kind&gt;.asset</c>) and its animation and sound sets, made once and then edited by
+        /// hand like the configs: never overwritten (a part the asset is missing is filled in). The behaviour is the robot's
+        /// config (<c>Robot&lt;Kind&gt;Config.asset</c>, <paramref name="config"/> runs only when it is created); the animation set
+        /// starts as a copy of the config's animation numbers, so nothing tuned there is lost.
+        /// </summary>
+        internal static RobotDefinition RobotDefinitionAsset(string name, RobotBody body, RobotKind kind,
+            Action<RobotSenses, RobotTraits, AnimationSettings> config, Action<RobotSoundSet> sounds)
+        {
+            var behaviour = ConfigBuilder.Profile<RobotProfile>(name, p =>
+            {
+                config(p.Senses, p.Traits, p.Animation);
+                p.Traits.Windup = WindupFor(name, p.Traits.Attack);
+            });
+            var animation = ConfigBuilder.TuningAsset<RobotAnimationSet>($"{RobotPrefabs}/{name}Animation.asset", out bool created);
+            if (created)
+            {
+                animation.Settings = JsonUtility.FromJson<AnimationSettings>(JsonUtility.ToJson(behaviour.Animation));
+                EditorUtility.SetDirty(animation);
+            }
+            var soundSet = ConfigBuilder.TuningAsset<RobotSoundSet>($"{RobotPrefabs}/{name}Sounds.asset", out created);
+            if (created)
+            {
+                sounds(soundSet);
+                EditorUtility.SetDirty(soundSet);
+            }
+            var definition = ConfigBuilder.TuningAsset<RobotDefinition>($"{RobotPrefabs}/{name}.asset", out created);
+            if (created) definition.Faction = RobotRoster.FactionOf(kind);
+            // only an empty part is filled: a part swapped by hand stays swapped
+            bool filled = created;
+            if (definition.Body == null) { definition.Body = body; filled = true; }
+            if (definition.Animation == null) { definition.Animation = animation; filled = true; }
+            if (definition.Behaviour == null) { definition.Behaviour = behaviour; filled = true; }
+            if (definition.Sounds == null) { definition.Sounds = soundSet; filled = true; }
+            if (filled) EditorUtility.SetDirty(definition);
+            return definition;
+        }
+
+        /// <summary>
+        /// Another look of a robot (the nurse's second): a definition with a body of its own whose other parts are the very
+        /// assets of <paramref name="of"/> — one behaviour, one animation set, one sound set to tune for both. Made once,
+        /// like every definition; only an empty part is filled.
+        /// </summary>
+        internal static RobotDefinition RobotLookAsset(string name, RobotDefinition of, RobotBody body)
+        {
+            var definition = ConfigBuilder.TuningAsset<RobotDefinition>($"{RobotPrefabs}/{name}.asset", out bool created);
+            if (created) definition.Faction = of.Faction;
+            bool filled = created;
+            if (definition.Body == null) { definition.Body = body; filled = true; }
+            if (definition.Animation == null) { definition.Animation = of.Animation; filled = true; }
+            if (definition.Behaviour == null) { definition.Behaviour = of.Behaviour; filled = true; }
+            if (definition.Sounds == null) { definition.Sounds = of.Sounds; filled = true; }
+            if (filled) EditorUtility.SetDirty(definition);
+            return definition;
+        }
+
+        /// <summary>
+        /// A robot's shell (<c>Robot&lt;Kind&gt;.prefab</c>): the network object, the capsule, the navmesh agent, the controller,
+        /// the animator, the network twin, a motor loop and voice loops without clips, and <see cref="RobotParts"/> naming
+        /// its definition. No model and no numbers: those are the parts', put together on every peer as it wakes.
+        /// </summary>
+        internal static GameObject RobotShell(string name, RobotDefinition definition, RadioRipple ripple, ItemVisuals visuals)
+        {
+            var root = NetworkedRoot(name, true, false);
+            var body = definition.Body;
+            var col = root.AddComponent<CapsuleCollider>();
+            col.radius = body.Radius;
+            col.height = Mathf.Max(body.Height, body.Radius * 2f);
+            col.center = new Vector3(0f, body.CenterY, 0f);
+
+            var agent = root.AddComponent<NavMeshAgent>();
+            agent.enabled = false;
+            agent.radius = body.Radius;
+            agent.height = body.AgentHeight;
+            agent.angularSpeed = 360f;
+            agent.acceleration = 14f;
+            agent.stoppingDistance = 0.4f;
+            agent.autoBraking = true;
+
+            root.AddComponent<RobotAnimator>();
+            var rc = root.AddComponent<RobotController>();
+            root.AddComponent<DetectorNet>();
+            rc.RadioRipplePrefab = ripple;
+            rc.StompRipplePrefab = s_StompRipple;
+            rc.CargoVisuals = visuals;
+            // the motor and the voice: their clips are the sound set's (RobotParts), an empty one stays silent
+            AudioBuilder.AddLoop(root, null);
+            var voice = Child(root.transform, "Voice", new Vector3(0f, 1.6f, 0f));
+            var gs = root.AddComponent<Stealth.Audio.GuardSounds>();
+            gs.Source = voice.AddComponent<AudioSource>();
+            gs.Source.playOnAwake = false;
+            rc.Mouth = AudioBuilder.AddRobotMouth(root.transform, rc); // its lines, placed in the house
+            root.AddComponent<RobotParts>().Definition = definition;
             return root;
         }
 
@@ -684,7 +902,7 @@ namespace Stealth.EditorTools
                 config(p.Senses, p.Traits, p.Animation);
                 p.Traits.Windup = WindupFor(name, p.Traits.Attack);
             });
-            AudioBuilder.AddLoop(root, MotorFor(name, rc.Profile.Traits.HoverHeight > 0f), name == "RobotWorker" ? 1.3f : name == "RobotSorter" ? 1.2f : 1f);
+            AudioBuilder.AddLoop(root, MotorFor(name, rc.Profile.Traits.HoverHeight > 0f), name == "RobotWorker" ? 1.3f : 1f);
             // what glows says what it senses (StatusLights, SecurityPalette.Glow): the model's own lens, the part named
             // exactly "Eye", is blue on a robot that sees; its other lamps ("EyeMicRing"…), and every lamp of a blind
             // robot, go with its hearing (yellow). Nothing is stuck on the body: a robot that sees has a lens modelled in.
@@ -697,7 +915,7 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>Every kind of robot hums in its own way: joints of the legged ones, tracks, brush, turbine, rotor, wheels.</summary>
-        static AudioClip MotorFor(string name, bool hover) => hover ? AudioBuilder.Bank.DroneRotor : name switch
+        internal static AudioClip MotorFor(string name, bool hover) => hover ? AudioBuilder.Bank.DroneRotor : name switch
         {
             "RobotGuard" => AudioBuilder.Bank.MotorServo,
             "RobotThumper" or "RobotWorker" => AudioBuilder.Bank.MotorTracks,
@@ -728,6 +946,194 @@ namespace Stealth.EditorTools
             device.Status.Light = StatusLight(root.transform, b.center + Vector3.up * (b.extents.y + 0.1f), 3f, 2f, 90f);
             config(root, device);
             return root;
+        }
+
+        /// <summary>
+        /// A device's body (<see cref="DeviceBody"/>, the root of a body prefab): the model painted, its pivots baked, the HUD's
+        /// point at its middle, its lenses (parts named Eye…) and its status light above it; <paramref name="extra"/> adds what
+        /// this model has of its own (the motion sensor's heads and necks). Nothing of how it behaves: that is the definition's.
+        /// </summary>
+        internal static GameObject DeviceBodyRoot(string name, string file, string bodyMat, Action<DeviceBody> extra = null)
+        {
+            var root = new GameObject(name);
+            var model = Model(file);
+            model.transform.SetParent(root.transform, false);
+            Paint(model, bodyMat, "RobotAccent", "SensorGlow");
+            var b = LocalBounds(root);
+            RobotRigBaker.Pivots(model.transform);
+            foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+
+            var body = root.AddComponent<DeviceBody>();
+            body.Model = model.transform;
+            body.Point = Child(root.transform, "EyePoint", b.center).transform;
+            body.Lens = Parts(model, "Eye");
+            body.StatusLight = StatusLight(root.transform, b.center + Vector3.up * (b.extents.y + 0.1f), 3f, 2f, 90f);
+            extra?.Invoke(body);
+            return root;
+        }
+
+        /// <summary>
+        /// A device's definition (<c>&lt;Name&gt;.asset</c> next to its shell) and its sound set, made once and then edited by hand
+        /// like the configs: never overwritten (a part the asset is missing is filled in). The behaviour is its config
+        /// (<c>&lt;Name&gt;Config.asset</c>, <paramref name="config"/> runs only when it is created).
+        /// </summary>
+        internal static DeviceDefinition DeviceDefinitionAsset<P>(string name, DeviceBody body, RobotKind kind, Action<P> config, Action<DeviceSoundSet> sounds)
+            where P : DeviceProfile
+        {
+            var behaviour = ConfigBuilder.Profile<P>(name, config);
+            string folder = name.StartsWith("Robot") ? RobotPrefabs : SensorPrefabs;
+            var soundSet = ConfigBuilder.TuningAsset<DeviceSoundSet>($"{folder}/{name}Sounds.asset", out bool created);
+            if (created)
+            {
+                sounds(soundSet);
+                EditorUtility.SetDirty(soundSet);
+            }
+            var definition = ConfigBuilder.TuningAsset<DeviceDefinition>($"{folder}/{name}.asset", out created);
+            if (created) definition.Faction = RobotRoster.FactionOf(kind);
+            // only an empty part is filled: a part swapped by hand stays swapped
+            bool filled = created;
+            if (definition.Body == null) { definition.Body = body; filled = true; }
+            if (definition.Behaviour == null) { definition.Behaviour = behaviour; filled = true; }
+            if (definition.Sounds == null) { definition.Sounds = soundSet; filled = true; }
+            if (filled) EditorUtility.SetDirty(definition);
+            return definition;
+        }
+
+        /// <summary>Adds to a sound set's lines every clip in Audio/Robots named <paramref name="prefix"/>… it does not hold yet.</summary>
+        static void AddLines(DeviceSoundSet sounds, string prefix)
+        {
+            if (sounds == null) return;
+            var held = sounds.Lines ?? new AudioClip[0];
+            var found = AssetDatabase.FindAssets(prefix + " t:AudioClip", new[] { $"{AudioBuilder.AudioDir}/Robots" })
+                .Select(g => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(g)))
+                .Where(c => c != null && c.name.StartsWith(prefix) && !held.Contains(c)).OrderBy(c => c.name).ToArray();
+            if (found.Length == 0) return;
+            sounds.Lines = held.Where(c => c != null).Concat(found).ToArray();
+            EditorUtility.SetDirty(sounds);
+        }
+
+        /// <summary>
+        /// A device's shell (<c>&lt;Name&gt;.prefab</c>): the network object, the device's class, the animator, the network twin
+        /// and <see cref="DeviceParts"/> naming its definition. No model and no numbers: those are the parts', put together on
+        /// every peer as it wakes.
+        /// </summary>
+        internal static GameObject DeviceShell<T>(string name, DeviceDefinition definition, bool moves, bool fullRotation) where T : SecurityDevice
+        {
+            var root = NetworkedRoot(name, moves, fullRotation);
+            root.AddComponent<RobotAnimator>();
+            root.AddComponent<T>();
+            root.AddComponent<DetectorNet>();
+            root.AddComponent<DeviceParts>().Definition = definition;
+            return root;
+        }
+
+        /// <summary>The ceiling motion sensor's materials by the tag a part's name ends with (<c>_Shell</c>, <c>_Band</c>, …).</summary>
+        static readonly (string tag, string material)[] MotionTags =
+        {
+            ("Shell", "MotionShell"), ("Band", "MotionBand"), ("Dark", "MotionDark"), ("Brass", "MotionBrass"), ("Pale", "MotionPale"),
+        };
+
+        /// <summary>
+        /// Paints the ceiling motion sensor (sensor_motion.fbx) part by part: a name ending in <c>_&lt;Tag&gt;</c> takes that tag's
+        /// material; untagged, the body is the dark shell, heads and necks the ochre band, the eyes the status glow.
+        /// </summary>
+        static void MotionSensorPaint(GameObject root)
+        {
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                string n = r.name;
+                if (n.StartsWith("Eye")) continue; // (the status glow, already)
+                int cut = n.LastIndexOf('_');
+                string tag = cut >= 0 ? n.Substring(cut + 1).TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.') : "";
+                string mat = MotionTags.FirstOrDefault(t => t.tag == tag).material ?? (n.StartsWith("Body") ? "MotionShell" : "MotionBand");
+                r.sharedMaterial = M(mat);
+            }
+        }
+
+        /// <summary>
+        /// The ceiling motion sensor's four heads: everything named AccentCam{n}… (the housing AccentCam{n} itself and its tagged
+        /// details) and the lenses EyeCam{n} go on a pivot of their own at the middle of the housing, which <see cref="MotionSensor"/>
+        /// turns to what it looks at.
+        /// </summary>
+        static Transform[] MotionSensorHeads(GameObject root)
+        {
+            var parts = root.GetComponentsInChildren<MeshRenderer>(true);
+            var heads = new Transform[4];
+            for (int i = 0; i < 4; i++)
+            {
+                string own = "AccentCam" + i;
+                var housing = parts.FirstOrDefault(r => r.name == own || r.name.StartsWith(own + ".")) ?? parts.FirstOrDefault(r => r.name.StartsWith(own));
+                if (housing == null) throw new Exception($"sensor_motion.fbx has no {own}");
+                var pivot = Child(root.transform, "Head" + i, root.transform.InverseTransformPoint(housing.bounds.center)).transform;
+                foreach (var r in parts)
+                    if (r.name.StartsWith(own) || r.name.StartsWith("EyeCam" + i)) r.transform.SetParent(pivot, true);
+                heads[i] = pivot;
+            }
+            return heads;
+        }
+
+        /// <summary>The segment a neck part belongs to: AccentNeck{n}_{k}[_Tag] → k, or -1.</summary>
+        static int NeckSegmentOf(string name, string prefix)
+        {
+            if (!name.StartsWith(prefix)) return -1;
+            var digits = new string(name.Substring(prefix.Length).TakeWhile(char.IsDigit).ToArray());
+            return int.TryParse(digits, out int k) ? k : -1;
+        }
+
+        /// <summary>
+        /// The ceiling motion sensor's four necks (AccentNeck{n}_{k}[_Tag], k from the hub to the head; a segment may be several
+        /// tagged parts): each segment on a pivot of its own at the middle of its parts, its place along the cable from the distances
+        /// between the middles, where the cable leaves the hub (half a segment before the first, along the first two), and where it
+        /// meets the head — the last segment lies on the head's look axis, so the cable arrives along the line from it to the head's
+        /// turning point, half a segment on (kept in the head's space).
+        /// </summary>
+        static MotionNeck[] MotionSensorNecks(GameObject root, Transform[] heads)
+        {
+            var parts = root.GetComponentsInChildren<MeshRenderer>(true);
+            var necks = new MotionNeck[heads.Length];
+            for (int i = 0; i < heads.Length; i++)
+            {
+                string prefix = $"AccentNeck{i}_";
+                var segs = parts.Where(r => NeckSegmentOf(r.name, prefix) >= 0).GroupBy(r => NeckSegmentOf(r.name, prefix)).OrderBy(g => g.Key)
+                    .Select(g => g.ToArray()).ToArray();
+                if (segs.Length < 2) throw new Exception($"sensor_motion.fbx has {segs.Length} segments of neck {i} (AccentNeck{i}_0..)");
+                var centres = segs.Select(g =>
+                {
+                    var b = g[0].bounds;
+                    foreach (var r in g) b.Encapsulate(r.bounds);
+                    return root.transform.InverseTransformPoint(b.center);
+                }).ToArray();
+                int n = centres.Length;
+                var head = heads[i].localPosition;
+                var arrive = (head - centres[n - 1]).normalized;
+                var start = centres[0] - (centres[1] - centres[0]) / 2f;
+                var end = centres[n - 1] + arrive * (Vector3.Distance(centres[n - 1], centres[n - 2]) / 2f);
+                var along = new float[n];
+                float total = Vector3.Distance(start, centres[0]);
+                for (int k = 0; k < n; k++)
+                {
+                    if (k > 0) total += Vector3.Distance(centres[k - 1], centres[k]);
+                    along[k] = total;
+                }
+                total += Vector3.Distance(centres[n - 1], end);
+                var neck = new MotionNeck
+                {
+                    Segments = new Transform[n],
+                    At = along.Select(a => a / total).ToArray(),
+                    Start = start,
+                    StartDirection = (centres[1] - centres[0]).normalized,
+                    End = heads[i].InverseTransformPoint(root.transform.TransformPoint(end)),
+                    EndDirection = heads[i].InverseTransformDirection(root.transform.TransformDirection(arrive)),
+                };
+                for (int k = 0; k < n; k++)
+                {
+                    var pivot = Child(root.transform, $"Neck{i}_{k}", centres[k]).transform;
+                    foreach (var r in segs[k]) r.transform.SetParent(pivot, true);
+                    neck.Segments[k] = pivot;
+                }
+                necks[i] = neck;
+            }
+            return necks;
         }
 
         const string LaserFanMeshPath = Root + "/Art/Models/FX/LaserHalfFan.asset";

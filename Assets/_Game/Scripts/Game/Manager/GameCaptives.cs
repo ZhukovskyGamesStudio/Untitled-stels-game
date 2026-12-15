@@ -82,11 +82,29 @@ namespace Stealth.Game
             best?.FetchServer(body);
         }
 
-        /// <summary>Server: the sleeper in the hospital bed wakes by themself (with a muddled head: <see cref="PlayerController.MuddleServer"/>).</summary>
+        /// <summary>How many times each player woke in the nurse's bed this run (which after-effect comes next).</summary>
+        readonly Scoped<Dictionary<ulong, int>> m_Wakes = new(Scope.Run, () => new Dictionary<ulong, int>());
+
+        /// <summary>
+        /// Server: the sleeper in the hospital bed wakes by themself, with one thing the sedative leaves
+        /// (<see cref="AilmentRules.WakeWith"/>, <see cref="PlayerAilments"/>): a muddled head, the room swimming round,
+        /// voices heard backwards or haunted ears — a few naps bring each of them once.
+        /// </summary>
         void WakeInWardServer(PlayerController p)
         {
             p.Captivity.FreeServer();
-            p.Ailments.MuddleServer(LevelRandom.Mix(ActiveLevel.Layout != null ? ActiveLevel.Layout.Seed : 0, Salt.Muddle, (int)p.ClientId + m_Game.Run.Alarms * 31));
+            var wakes = m_Wakes.Value;
+            wakes.TryGetValue(p.ClientId, out int wake);
+            wakes[p.ClientId] = wake + 1;
+            int seed = m_Game.RunSeed;
+            switch (AilmentRules.WakeWith(LevelRandom.Mix(seed, Salt.Sedation, (int)p.ClientId), wake))
+            {
+                case Sedation.Dizzy: p.Ailments.DizzyServer(); break;
+                case Sedation.Backwards: p.Ailments.HearBackwardsServer(); break;
+                case Sedation.Haunted: p.Ailments.HauntServer(); break;
+                case Sedation.Colours: p.Ailments.ColoursServer(); break;
+                default: p.Ailments.MuddleServer(LevelRandom.Mix(seed, Salt.Muddle, (int)p.ClientId + wake * 31)); break;
+            }
         }
     }
 }

@@ -34,6 +34,8 @@ namespace Stealth.Audio
         [SerializeField] internal AudioSource Flat;
         [Tooltip("Pooled 3D voices for one-shots in the world.")]
         [SerializeField] internal AudioSource[] Voices;
+        [Tooltip("The haunted ears (UpdateHaunt): the voice that is not there, the ringing hiss, the murmur — past the ears' muffle.")]
+        [SerializeField] internal AudioSource HauntVoice, HauntRing, HauntCrowd;
 
         /// <summary>One-shots played so far (autopilot checks).</summary>
         public int Played { get; private set; }
@@ -66,11 +68,17 @@ namespace Stealth.Audio
             public int Level; public bool Hacked; public float Cooldown; public Vector3 Pos; public float NextStep;
             public RobotState Robot; public float VoiceFree; public AudioClip Queued; public float NextBeep;
             public bool Legs; public int FootFrame = -1;
+            // a robot with lines of its own (RobotLineSet): what it did last frame, its next murmur, its last take of each line
+            public RobotDoing Doing; public RobotLine Aside; public float NextAside; public int[] LastTake;
+            // the source its line is playing on and the line (a voice taken by another sound since is let go)
+            public AudioSource Speaking; public AudioClip Said; public float SaidVolume;
         }
 
         readonly Dictionary<PlayerController, Walker> m_Players = new();
         readonly Dictionary<Detector, Watched> m_Detectors = new();
         readonly List<Object> m_Gone = new();
+        // which robot's line each voice is playing (a voice taken by any other sound is no one's)
+        readonly Dictionary<AudioSource, Watched> m_Speaker = new();
 
         void Awake()
         {
@@ -86,11 +94,28 @@ namespace Stealth.Audio
                 v.dopplerLevel = 0f;
                 v.playOnAwake = false;
             }
-            foreach (var s in new[] { MusicA, MusicB, AmbienceInside, AmbienceOutside, AlarmSource, Flat })
+            foreach (var s in new[] { MusicA, MusicB, AmbienceInside, AmbienceOutside, Flat })
             {
                 s.spatialBlend = 0f;
                 s.playOnAwake = false;
             }
+            // the haunted ears: a voice somewhere round the player (3D, close), the ringing and the murmur inside the head (2D)
+            if (HauntVoice != null)
+            {
+                HauntVoice.spatialBlend = 1f;
+                HauntVoice.rolloffMode = AudioRolloffMode.Linear;
+                HauntVoice.minDistance = 1f;
+                HauntVoice.maxDistance = 20f;
+                HauntVoice.dopplerLevel = 0f;
+            }
+            foreach (var s in new[] { HauntRing, HauntCrowd }) if (s != null) s.spatialBlend = 0f;
+            // the alarm sounds in the world: on what raised it, and from the speakers of its floor (copies of this one)
+            AlarmSource.spatialBlend = 1f;
+            AlarmSource.rolloffMode = AudioRolloffMode.Linear;
+            AlarmSource.minDistance = 2f;
+            AlarmSource.maxDistance = m_Mix.AlarmMaxDistance;
+            AlarmSource.dopplerLevel = 0f;
+            AlarmSource.playOnAwake = false;
             Loop(MusicA, null);
             Loop(MusicB, null);
             Loop(AmbienceInside, Bank.OfficeHum);
@@ -117,9 +142,19 @@ namespace Stealth.Audio
 
         // ------------------------------------------------------------------ one-shots
 
-        public void PlayAt(AudioClip clip, Vector3 position, float volume, Sfx.Group group, float pitch)
+        public void PlayAt(AudioClip clip, Vector3 position, float volume, Sfx.Group group, float pitch) =>
+            PlayAt(clip, position, volume, group, pitch, false);
+
+        /// <summary>The volume a one-shot of <paramref name="group"/> plays at from <paramref name="position"/> (its floors' muffling in).</summary>
+        float Loudness(float volume, Sfx.Group group, Vector3 position) => Mathf.Clamp01(volume * GroupVolume(group) * Muffle(position));
+
+        /// <summary>
+        /// A one-shot in the world; <paramref name="backwards"/> plays it from its end (a negative pitch from the last sample:
+        /// the clips are decompressed on load, so the source can run them the other way).
+        /// </summary>
+        public AudioSource PlayAt(AudioClip clip, Vector3 position, float volume, Sfx.Group group, float pitch, bool backwards)
         {
-            if (Voices.Length == 0) return;
+            if (Voices.Length == 0) return null;
             // Round robin, skipping voices still busy if a free one is near.
             AudioSource voice = Voices[m_NextVoice];
             for (int i = 0; i < Voices.Length; i++)
@@ -128,12 +163,15 @@ namespace Stealth.Audio
                 if (!v.isPlaying) { voice = v; m_NextVoice = (m_NextVoice + i) % Voices.Length; break; }
             }
             m_NextVoice = (m_NextVoice + 1) % Voices.Length;
+            m_Speaker.Remove(voice);
             voice.transform.position = position;
-            voice.pitch = pitch;
+            voice.pitch = backwards ? -Mathf.Abs(pitch) : Mathf.Abs(pitch);
             voice.clip = clip;
-            voice.volume = Mathf.Clamp01(volume * GroupVolume(group) * Muffle(position));
+            voice.timeSamples = backwards ? Mathf.Max(0, clip.samples - 1) : 0;
+            voice.volume = Loudness(volume, group, position);
             voice.Play();
             Played++;
+            return voice;
         }
 
         public void PlayFlat(AudioClip clip, float volume, Sfx.Group group)
@@ -174,9 +212,11 @@ namespace Stealth.Audio
             if (me != null && InRun) UpdatePlayers(me);
             else m_Players.Clear();
             UpdateCamp(me != null ? gm : null);
+            UpdateHaunt(me != null && InRun ? me : null); // (out of a run: the ears clear)
             if (!inGame)
             {
                 m_Detectors.Clear();
+                m_Speaker.Clear();
                 m_LastLevel = -1;
                 return;
             }
@@ -186,9 +226,73 @@ namespace Stealth.Audio
             UpdateBackpack(me);
         }
 
+        // ------------------------------------------------------------------ the haunted ears
+
+        float m_NextHaunt;
+        HauntKind m_LastHaunt = HauntKind.Breath;
+        AudioLowPassFilter m_Muffled;
+
+        /// <summary>
+        /// The local player's haunted ears (<see cref="HauntRules"/>, after the nurse's bed): the world dulled through the
+        /// low-pass at their ears, a ringing hiss and a murmur under it, now and then a voice from somewhere round them —
+        /// its own sources skip the ears' muffle. Nobody else hears any of it.
+        /// </summary>
+        void UpdateHaunt(PlayerController me)
+        {
+            var s = Tuning.Player.Ailments;
+            float strength = me != null ? HauntRules.Strength(Session.ServerTime, me.HauntedUntil, s) : 0f;
+            var muffle = me != null && me.Listener != null && me.Listener.isActiveAndEnabled ? me.ListenerMuffle : null;
+            if (m_Muffled != null && m_Muffled != muffle) m_Muffled.enabled = false; // (another head now: the old one clears)
+            m_Muffled = muffle;
+            if (muffle != null)
+            {
+                muffle.enabled = strength > 0f;
+                muffle.cutoffFrequency = HauntRules.Cutoff(strength, s);
+            }
+            float master = m_Mix.Robots;
+            Hold(HauntRing, Bank.HauntRing, strength * s.HauntRing * master);
+            Hold(HauntCrowd, Bank.HauntCrowd, strength * s.HauntCrowd * master);
+            if (strength <= 0f || HauntVoice == null) { m_NextHaunt = 0f; return; }
+            var rng = Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio);
+            if (m_NextHaunt <= 0f) m_NextHaunt = Time.time + HauntRules.NextDelay(rng, s);
+            if (Time.time < m_NextHaunt || strength < 0.5f) return;
+            m_NextHaunt = Time.time + HauntRules.NextDelay(rng, s);
+            var kind = HauntRules.Pick(rng, m_LastHaunt);
+            m_LastHaunt = kind;
+            var clip = kind switch
+            {
+                HauntKind.Child => SoundBank.Any(Bank.HauntChild),
+                HauntKind.Giggle => SoundBank.Any(Bank.HauntGiggle),
+                HauntKind.Laugh => SoundBank.Any(Bank.HauntLaugh),
+                HauntKind.Whisper => SoundBank.Any(Loc.Language == Language.Ru ? Bank.HauntWhisperRu : Bank.HauntWhisperEn),
+                _ => Bank.HauntBreath,
+            };
+            if (clip == null) return;
+            HauntVoice.transform.position = m_Listener + HauntRules.Offset(rng, kind, s);
+            HauntVoice.clip = clip;
+            HauntVoice.pitch = 1f;
+            HauntVoice.volume = Mathf.Clamp01(s.HauntVoice * master);
+            HauntVoice.Play();
+        }
+
+        /// <summary>A loop at this loudness: started when it is first wanted, stopped when not.</summary>
+        static void Hold(AudioSource source, AudioClip clip, float volume)
+        {
+            if (source == null) return;
+            if (volume <= 0.001f || clip == null)
+            {
+                if (source.isPlaying) source.Stop();
+                return;
+            }
+            if (source.clip != clip) source.clip = clip;
+            source.loop = true;
+            source.volume = volume;
+            if (!source.isPlaying) source.Play();
+        }
+
         void UpdateMusic(PlayerController me, IRunView gm, bool inGame)
         {
-            if (inGame && (gm.AlarmActive || InDanger(me))) m_LastDanger = Time.time;
+            if (inGame && (gm.AlarmAround(me.transform.position) || InDanger(me))) m_LastDanger = Time.time;
             var track = AudioRules.ChooseMusic(inGame, Time.time - m_LastDanger, m_Mix.ChaseHold,
                 m_Mix.LevelMusic && (Stealth.Level.ActiveLevel.Layout == null || Stealth.Level.HouseKinds.HasMusic(Stealth.Level.ActiveLevel.Layout.Kind)));
             if (track != m_Track)
@@ -239,7 +343,61 @@ namespace Stealth.Audio
             m_Siren = Mathf.MoveTowards(m_Siren, house && gm.AlarmActive ? 1f : 0f, Time.deltaTime * 2f);
             AmbienceInside.volume = m_Inside * m_Mix.Ambience;
             AmbienceOutside.volume = m_Outside * m_Mix.Ambience;
-            AlarmSource.volume = m_Siren * m_Mix.Alarm;
+            UpdateAlarmSound(gm);
+        }
+
+        readonly List<AudioSource> m_Speakers = new();
+
+        /// <summary>
+        /// The alarm in the world (<see cref="AudioRules"/> of the floors muffle it): the siren rides on what raised it, and every
+        /// speaker of its floor sounds where it hangs — nobody hears an alarm two floors away.
+        /// </summary>
+        void UpdateAlarmSound(IRunView gm)
+        {
+            float volume = m_Siren * m_Mix.Alarm;
+            if (volume <= 0f || gm == null)
+            {
+                AlarmSource.volume = 0f;
+                foreach (var s in m_Speakers) s.volume = 0f;
+                return;
+            }
+            var siren = gm.AlarmBy != 0 ? AlarmRaiser(gm.AlarmBy) : null;
+            Place(AlarmSource, siren != null ? siren.transform.position : gm.AlarmAt, volume);
+            int floor = gm.AlarmFloor, used = 0;
+            foreach (var speaker in gm.AlarmSpeakers)
+            {
+                if (speaker.Floor != floor) continue;
+                if (used == m_Speakers.Count) m_Speakers.Add(NewSpeaker(m_Speakers.Count));
+                Place(m_Speakers[used++], speaker.Position, volume);
+            }
+            for (int i = used; i < m_Speakers.Count; i++) m_Speakers[i].volume = 0f;
+        }
+
+        void Place(AudioSource s, Vector3 at, float volume)
+        {
+            s.transform.position = at;
+            s.volume = Mathf.Clamp01(volume * Muffle(at));
+        }
+
+        /// <summary>A speaker's voice: a copy of the siren's, a little apart in its loop (not one phasing sound).</summary>
+        AudioSource NewSpeaker(int index)
+        {
+            var s = Instantiate(AlarmSource, transform);
+            s.name = "AlarmSpeaker" + index;
+            if (s.clip != null) { s.Play(); s.time = Mathf.Repeat(index * 0.37f, s.clip.length); }
+            return s;
+        }
+
+        Detector m_Raiser;
+
+        /// <summary>The detector that raised the alarm (by its network id; kept until another one does).</summary>
+        Detector AlarmRaiser(ulong id)
+        {
+            if (m_Raiser != null && m_Raiser.NetId == id) return m_Raiser;
+            m_Raiser = null;
+            foreach (var d in Detector.All)
+                if (d != null && d.NetId == id) { m_Raiser = d; break; }
+            return m_Raiser;
         }
 
         void UpdateRun(IRunView gm)
@@ -388,7 +546,12 @@ namespace Stealth.Audio
                     {
                         Level = level, Hacked = d.IsHacked, Pos = d.transform.position,
                         Robot = d is RobotController rc ? rc.State : RobotState.Patrol,
-                        Legs = d.GetComponent<ProceduralLegs>() != null,
+                        Legs = d.GetComponentInChildren<ProceduralLegs>(true) != null,
+                        // (what she is doing when first seen is the «was» of her first line: a client that joins during a
+                        // chase hears no «Chase» for a chase it never saw begin)
+                        Doing = d is RobotController seen
+                            ? new RobotDoing { State = seen.State, Armed = seen.ArmedShown, Dragging = Drags(seen), Hacked = seen.IsHacked }
+                            : default,
                     };
                     continue;
                 }
@@ -418,7 +581,7 @@ namespace Stealth.Audio
                     if (!float.IsInfinity(interval) && Time.time >= w.NextStep && speed < 15f)
                     {
                         w.NextStep = Time.time + interval;
-                        PlayStep(r.Kind, pos, 0.9f, 1.1f);
+                        PlayStep(r, pos, 0.9f, 1.1f);
                     }
                 }
             }
@@ -432,13 +595,17 @@ namespace Stealth.Audio
             if (d == null || !m_InHouse || !m_Detectors.TryGetValue(d, out var w)) return;
             if (w.FootFrame == Time.frameCount) return;
             w.FootFrame = Time.frameCount;
-            PlayStep(d.Kind, foot, 0.92f, 1.08f);
+            PlayStep(d, foot, 0.92f, 1.08f);
         }
 
-        /// <summary>One step of a robot of this kind: its own takes (AudioRules.StepOf), the common robot step if it has none.</summary>
-        void PlayStep(RobotKind kind, Vector3 at, float pitchLow, float pitchHigh)
+        /// <summary>
+        /// One step of a robot: the takes of its sound set's step family (a robot made of parts), else of its kind's
+        /// (AudioRules.StepOf); the common robot step if that family has none.
+        /// </summary>
+        void PlayStep(Detector robot, Vector3 at, float pitchLow, float pitchHigh)
         {
-            var step = AudioRules.StepOf(kind);
+            var own = robot is RobotController rc ? rc.Sounds : null;
+            var step = own != null ? own.Steps : AudioRules.StepOf(robot.Kind);
             var clip = SoundBank.Any(Bank.RobotSteps(step));
             if (clip == null) { clip = Bank.RobotStep; step = RobotStepSound.Walker; }
             Sfx.At(clip, at, AudioRules.StepVolume(step), Sfx.Group.Robots, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(pitchLow, pitchHigh));
@@ -459,6 +626,9 @@ namespace Stealth.Audio
         /// <summary>A robot's voice lines; one line at a time per robot (the next one waits for the current to finish).</summary>
         void UpdateVoice(RobotController robot, Watched w)
         {
+            FollowVoice(robot, w);
+            var lines = robot.Sounds != null ? robot.Sounds.Lines : null;
+            if (lines != null) { UpdateLines(robot, w, lines); return; }
             if (robot.IsHacked)
             {
                 // Hacked mid-chase: silence, not «устранён».
@@ -467,7 +637,8 @@ namespace Stealth.Audio
                 return;
             }
             var state = robot.State;
-            var voice = AudioRules.Voice(robot.Kind, w.Robot, state);
+            var own = robot.Sounds; // (a robot made of parts: whether it speaks and how high is its sound set's)
+            var voice = own != null ? (own.Speaks ? AudioRules.Voice(w.Robot, state) : RobotVoice.None) : AudioRules.Voice(robot.Kind, w.Robot, state);
             w.Robot = state;
             var clip = voice switch
             {
@@ -480,10 +651,101 @@ namespace Stealth.Audio
             if (voice == RobotVoice.Spotted) w.Queued = null; // a new warning replaces anything still waiting
             if (clip != null) w.Queued = clip;
             if (w.Queued == null || Time.time < w.VoiceFree) return;
-            Sfx.At(w.Queued, robot.Position, 1f, Sfx.Group.Robots, AudioRules.VoicePitch(robot.Kind));
+            // a player who woke in the nurse's bed hearing voices backwards hears the robots' too
+            var me = LocalPlayer;
+            Speak(w, PlayAt(w.Queued, robot.Position, 1f, Sfx.Group.Robots, own != null ? own.VoicePitch : AudioRules.VoicePitch(robot.Kind), me != null && me.HearsBackwards), 1f);
             VoiceLines++;
             w.VoiceFree = Time.time + w.Queued.length - 0.1f;
             w.Queued = null;
+        }
+
+        /// <summary>
+        /// A robot with lines of its own (the nurse): a take of the line its change of doing calls for
+        /// (<see cref="RobotLineRules"/>), now and then a murmur on a quiet round; one line at a time, a new warning
+        /// replacing one still waiting.
+        /// </summary>
+        void UpdateLines(RobotController robot, Watched w, RobotLineSet lines)
+        {
+            var now = new RobotDoing { State = robot.State, Armed = robot.ArmedShown, Dragging = Drags(robot), Hacked = robot.IsHacked };
+            var line = RobotLineRules.Line(w.Doing, now);
+            w.Doing = now;
+            w.Robot = now.State;
+            if (now.Hacked) { w.Queued = null; w.Aside = RobotLine.None; return; }
+            var rng = LevelRandom.Shared(RandomChannel.Audio);
+            // now and then a line of what it keeps doing (a murmur on its rounds, a taunt in a chase, a threat in a fight),
+            // counted from when it began doing it or last spoke
+            var aside = RobotLineRules.Aside(now);
+            if (aside != w.Aside) { w.Aside = aside; w.NextAside = 0f; }
+            if (aside != RobotLine.None && line == RobotLine.None)
+            {
+                // (a line still waiting its turn first: the wait is counted from its end once it has played)
+                if (w.NextAside <= 0f) { if (w.Queued == null) w.NextAside = Mathf.Max(Time.time, w.VoiceFree) + lines.NextAside(aside, rng.Value()); }
+                else if (Time.time >= w.NextAside && w.Queued == null && Time.time >= w.VoiceFree)
+                {
+                    line = aside;
+                    w.NextAside = 0f; // (the next wait is counted from the end of this line)
+                }
+            }
+            var takes = lines.Of(line);
+            if (takes != null && takes.Length > 0)
+            {
+                w.LastTake ??= NoTakes();
+                int k = RobotLineRules.Pick(takes.Length, w.LastTake[(int)line], rng.Value());
+                w.LastTake[(int)line] = k;
+                if (takes[k] != null) w.Queued = takes[k];
+            }
+            if (w.Queued == null || Time.time < w.VoiceFree) return;
+            var me = LocalPlayer;
+            bool backwards = me != null && me.HearsBackwards;
+            // from its own mouth, placed in the house (walls, room, a real fade); a robot without one — the shared one-shots
+            if (robot.Mouth != null) robot.Mouth.Say(w.Queued, lines.Pitch, m_Mix.Robots, backwards);
+            else Speak(w, PlayAt(w.Queued, robot.Position, 1f, Sfx.Group.Robots, lines.Pitch, backwards), 1f);
+            VoiceLines++;
+            w.VoiceFree = Time.time + w.Queued.length - 0.1f;
+            w.Queued = null;
+        }
+
+        /// <summary>Remembers the source a robot's line went out on, so the line can go where the robot goes.</summary>
+        void Speak(Watched w, AudioSource source, float volume)
+        {
+            if (source != null) m_Speaker[source] = w;
+            w.Speaking = source;
+            w.Said = source != null ? source.clip : null;
+            w.SaidVolume = volume;
+        }
+
+        /// <summary>
+        /// A robot's line keeps coming from its mouth while it moves (a line is seconds long: a nurse in a chase covers
+        /// metres in it, and a line left where it began was heard from behind her), its floors' muffling kept up too.
+        /// </summary>
+        void FollowVoice(RobotController robot, Watched w)
+        {
+            var source = w.Speaking;
+            if (source == null) return;
+            if (!source.isPlaying || source.clip != w.Said || !m_Speaker.TryGetValue(source, out var speaker) || speaker != w)
+            {
+                w.Speaking = null;
+                w.Said = null;
+                return;
+            }
+            var at = robot.Position;
+            source.transform.position = at;
+            source.volume = Loudness(w.SaidVolume, Sfx.Group.Robots, at);
+        }
+
+        static int[] NoTakes()
+        {
+            var takes = new int[RobotLineRules.LineCount];
+            for (int i = 0; i < takes.Length; i++) takes[i] = -1;
+            return takes;
+        }
+
+        /// <summary>A knocked-out player is in this robot's hand (every peer: the captives' replicated captor).</summary>
+        static bool Drags(RobotController robot)
+        {
+            foreach (var p in PlayerController.All)
+                if (p != null && p.Captive == CaptiveKind.Carried && p.Dragger == robot) return true;
+            return false;
         }
 
         void UpdateBackpack(PlayerController me)

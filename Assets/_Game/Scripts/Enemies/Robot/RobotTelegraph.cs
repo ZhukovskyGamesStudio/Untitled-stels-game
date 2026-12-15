@@ -33,27 +33,41 @@ namespace Stealth.Enemies
 
         bool m_AimStopped;
 
+        // this attack's kind and windup: a robot is struck with a blow of its own time (RescueRules.Blow), a player with the kind's
+        AttackKind m_AttackKind;
+
+        float m_AttackWindup;
+
+        /// <summary>What it strikes <paramref name="target"/> with and how long it shows it first.</summary>
+        internal (AttackKind kind, float windup) AttackFor(IIntruder target)
+        {
+            bool atRobot = target is RobotTarget;
+            return (RescueRules.Blow(atRobot, m_Robot.Traits.Attack), atRobot ? m_Robot.Traits.FoeWindup : m_Robot.Traits.Windup);
+        }
+
         /// <summary>Server: the brain decided to attack — the windup starts on every peer (without one: the attack acts now).</summary>
         internal void BeginAttackServer(IIntruder target)
         {
             if (AttackTarget != null || target == null) return;
-            var kind = m_Robot.Traits.Attack;
+            var (kind, windup) = AttackFor(target);
             var from = m_Robot.Muzzle != null ? m_Robot.Muzzle.position : m_Robot.Feet + Vector3.up * 1.1f;
             var at = Perception.AimPoint(target, 0.6f);
             // nothing to start: a wall between them, a player already in a net
             if (RoleRules.NeedsLine(kind) && Perception.WallBetween(from, at)) return;
             if (kind == AttackKind.Net && (target is not PlayerController player || player.Netted)) return;
-            if (m_Robot.Traits.Windup <= 0f)
+            if (windup <= 0f)
             {
                 m_Robot.Roles.AttackServer(target, at);
                 return;
             }
             AttackTarget = target;
+            m_AttackKind = kind;
+            m_AttackWindup = windup;
             m_AttackStart = Time.time;
             m_AttackAim = at;
             m_AimStopped = false;
             if (TelegraphRules.Aimed(kind)) m_Robot.SetAnchor(Detector.NoAnchor);
-            m_Robot.Pulse(RobotController.PulseReady);
+            m_Robot.Pulse(target is RobotTarget ? RobotController.PulseReadyFoe : RobotController.PulseReady);
         }
 
         /// <summary>Server, every frame after the brain: the windup runs — it stands, follows its target until the aim stops, then acts.</summary>
@@ -67,7 +81,7 @@ namespace Stealth.Enemies
             var target = AttackTarget;
             m_Robot.Agent.isStopped = true;
             float t = now - m_AttackStart;
-            if (TelegraphRules.Follows(t, m_Robot.Traits.Windup))
+            if (TelegraphRules.Follows(t, m_AttackWindup))
             {
                 m_AttackAim = Perception.AimPoint(target, 0.6f);
                 m_Robot.FaceNow(target.Position, dt);
@@ -75,9 +89,9 @@ namespace Stealth.Enemies
             else if (!m_AimStopped)
             {
                 m_AimStopped = true;
-                if (TelegraphRules.Aimed(m_Robot.Traits.Attack)) m_Robot.SetAnchor(m_AttackAim); // every peer: where the shot will go
+                if (TelegraphRules.Aimed(m_AttackKind)) m_Robot.SetAnchor(m_AttackAim); // every peer: where the shot will go
             }
-            if (t < m_Robot.Traits.Windup) return;
+            if (t < m_AttackWindup) return;
             AttackTarget = null;
             AttackStandUntil = now + TelegraphRules.StandAfter;
             m_Robot.Roles.AttackServer(target, m_AttackAim);
@@ -96,6 +110,11 @@ namespace Stealth.Enemies
 
         bool m_ShownAct;
 
+        // the attack shown: its kind and windup (a blow at a robot: PulseReadyFoe)
+        AttackKind m_ShownKind;
+
+        float m_ShownWindup = 0.5f;
+
         float m_TracerWidth = -1f;
 
         /// <summary>The sight line of an aiming gun and the flash of its shot are this wide, of the tracer's own width.</summary>
@@ -110,28 +129,34 @@ namespace Stealth.Enemies
         /// <summary>Every peer: the pulse that starts a windup. True if the effect was that.</summary>
         internal bool OnAttackPulse(byte effect)
         {
-            if (effect != RobotController.PulseReady) return false;
-            var kind = m_Robot.Traits.Attack;
-            float windup = Mathf.Max(m_Robot.Traits.Windup, 0.05f);
+            if (effect != RobotController.PulseReady && effect != RobotController.PulseReadyFoe) return false;
+            bool atRobot = effect == RobotController.PulseReadyFoe;
+            var kind = RescueRules.Blow(atRobot, m_Robot.Traits.Attack);
+            float windup = Mathf.Max(atRobot ? m_Robot.Traits.FoeWindup : m_Robot.Traits.Windup, 0.05f);
+            m_ShownKind = kind;
+            m_ShownWindup = windup;
             m_ShownAt = Time.time;
             m_ShownAct = false;
             m_ShownAim = m_Robot.Muzzle != null ? m_Robot.Muzzle.position + m_Robot.Muzzle.forward * m_Robot.Traits.AttackRange : m_Robot.Position;
             var anim = m_Robot.GetComponent<RobotAnimator>();
-            if (anim != null) anim.Telegraph(kind, windup);
+            if (anim != null) anim.Telegraph(kind, windup, atRobot);
             if (m_Robot.Tripod != null) m_Robot.Tripod.Strike(windup / TripodGait.StrikeHit); // (the boom comes down as the windup ends)
             var bank = Audio.Sfx.Bank;
             // a rising servo for what is drawn back; the faster the windup, the higher
             float pitch = Mathf.Clamp(0.75f / windup, 0.9f, 2.2f);
+            // by the kind of attack; a robot made of parts plays its sound set's windup instead (the shriek's ring stays)
+            AudioClip clip;
+            float volume = 0.8f, clipPitch = pitch;
             switch (kind)
             {
                 case AttackKind.Shoot:
-                    Audio.Sfx.At(bank?.CameraBeep, m_Robot.Position, 0.9f, Audio.Sfx.Group.Robots, 1.3f);
+                    clip = bank?.CameraBeep; volume = 0.9f; clipPitch = 1.3f;
                     break;
                 case AttackKind.Gas:
-                    Audio.Sfx.At(bank?.GasHiss, m_Robot.Position, 0.45f, Audio.Sfx.Group.Robots, 1.6f);
+                    clip = bank?.GasHiss; volume = 0.45f; clipPitch = 1.6f;
                     break;
                 case AttackKind.Shriek:
-                    Audio.Sfx.At(bank?.MotorTurbine, m_Robot.Position, 0.9f, Audio.Sfx.Group.Robots, 1.8f);
+                    clip = bank?.MotorTurbine; volume = 0.9f; clipPitch = 1.8f;
                     if (m_Robot.RadioRipplePrefab != null)
                     {
                         // the ring of its reach, drawn in to it: who stands inside when it closes is stunned
@@ -142,24 +167,35 @@ namespace Stealth.Enemies
                     }
                     break;
                 default:
-                    Audio.Sfx.At(bank?.MotorServo, m_Robot.Position, 0.8f, Audio.Sfx.Group.Robots, pitch);
+                    clip = bank?.MotorServo;
                     break;
             }
+            var own = OwnSounds(kind) ? m_Robot.Sounds.Windup : null;
+            if (own != null) Audio.Sfx.At(own, m_Robot.Position, 0.8f, Audio.Sfx.Group.Robots, pitch);
+            else Audio.Sfx.At(clip, m_Robot.Position, volume, Audio.Sfx.Group.Robots, clipPitch);
             return true;
         }
+
+        /// <summary>
+        /// Its sound set's windup and strike are of its own attack (the nurse's syringe): a blow of another kind (the hammer
+        /// it takes to a robot) sounds like the common one.
+        /// </summary>
+        bool OwnSounds(AttackKind kind) => m_Robot.Sounds != null && kind == m_Robot.Traits.Attack;
 
         /// <summary>Every peer, every frame: the windup shown — a gun's sight line on the player, then on the spot it stopped on; the whoosh of a blow.</summary>
         internal void ShowAttack()
         {
             if (m_ShownAt < 0f) return;
-            float windup = Mathf.Max(m_Robot.Traits.Windup, 0.05f);
+            float windup = m_ShownWindup;
             float t = Time.time - m_ShownAt;
-            var kind = m_Robot.Traits.Attack;
+            var kind = m_ShownKind;
             if (m_Robot.IsHacked) t = float.MaxValue; // switched off: the show is over
             if (!m_ShownAct && t >= windup && t < windup + 1f)
             {
                 m_ShownAct = true;
-                if (TelegraphRules.Melee(kind)) Audio.Sfx.At(Audio.Sfx.Bank?.NetThrow, m_Robot.Position, 0.9f, Audio.Sfx.Group.Robots); // a whoosh
+                var strike = OwnSounds(kind) ? m_Robot.Sounds.Strike : null;
+                if (strike != null) Audio.Sfx.At(strike, m_Robot.Position, 0.9f, Audio.Sfx.Group.Robots);
+                else if (TelegraphRules.Melee(kind)) Audio.Sfx.At(Audio.Sfx.Bank?.NetThrow, m_Robot.Position, 0.9f, Audio.Sfx.Group.Robots); // a whoosh
             }
             if (m_Robot.Tracer != null && kind == AttackKind.Shoot && t < windup)
             {

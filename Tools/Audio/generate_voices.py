@@ -1,13 +1,45 @@
 """
 Robot voice lines for USG (untitled stels game) (Windows only).
 
-    python Tools/Audio/generate_voices.py [Assets/_Game/Art/Audio]
+    python Tools/Audio/generate_voices.py [Assets/_Game/Art/Audio] [--sensor] [--piper-ru=<voice>] [--piper-en=<voice>] [--kokoro-en=<voice>]
+           [--chatterbox-ru=<reference.wav>] [--chatterbox-en=<reference.wav>] [--silero-ru=<ru_speaker>]
 
 Speaks each line with the Russian Windows text-to-speech voice (System.Speech, «Microsoft Irina Desktop»; any ru-RU voice
 works), then makes it sound like a security robot: lower and slower, ring modulation, a narrow radio band, a metallic comb,
 a little bit crushing and a radio chirp in front. Writes 16-bit mono WAV files into <out>/Robots/voice_<name>.wav. The hostage's lines go to <out>/Voices/hostage_*.wav,
-the camp chief's (every chief.* line of hud.csv, Russian and English) to <out>/Voices/chief_<line>_<ru|en>.wav.
+the camp chief's (every chief.* line of hud.csv, Russian and English) to <out>/Voices/chief_<line>_<ru|en>.wav, the ceiling
+motion sensor's (every voice.motion.* line of robots.csv) to <out>/Robots/sensor_motion_<line>_<ru|en>.wav (--sensor: only those).
 The text-to-speech output is stable for the same voice, so re-running gives the same files.
+
+The motion sensor's lines can come from Piper instead (a local neural text-to-speech, `pip install piper-tts`): --piper-ru /
+--piper-en name a voice in Tools/Audio/cache/piper (`python -m piper_tts.download_voices --download-dir Tools/Audio/cache/piper
+ru_RU-dmitri-medium en_US-joe-medium`). Each voice's licence is on its model card at huggingface.co/rhasspy/piper-voices — most
+are non-commercial or research-only; dmitri and joe are CC0. Piper is run with its noise off, so its clips are stable too.
+To compare voices without touching the game's clips, give another output folder:
+
+    python Tools/Audio/generate_voices.py Logs/voices/piper --sensor --piper-ru=ru_RU-dmitri-medium --piper-en=en_US-joe-medium
+
+English can come from Kokoro-82M (Apache-2.0 weights trained on permissive audio, `pip install kokoro soundfile`; the model
+downloads itself on first use): --kokoro-en=<voice>, e.g. af_heart / af_bella (female), am_michael / am_fenrir (male), bf_emma,
+bm_george (British) — the list and grades in huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md. No Russian.
+
+Any language can come from Chatterbox Multilingual (Resemble AI, MIT code and weights; no longer maintained; its clips carry an
+inaudible watermark) in the voice of a reference clip (5–10 s of clean speech you have the rights to): --chatterbox-ru=<wav>. It
+lives in its own environment, as it pins its own torch:
+
+    python -m venv Tools/Audio/cache/venv-chatterbox
+    Tools/Audio/cache/venv-chatterbox/Scripts/python -m pip install chatterbox-tts
+
+Chatterbox's Russian has a clear English accent whatever the reference (af_heart, or native Russian LibriVox readers): not
+used for Russian. Russian comes from Silero's "V5 CIS Base" model (MIT, unlike Silero's other models, which are non-commercial):
+29 built-in voices reading Russian (spell ё; mark a wrong stress with +, з+амок), --silero-ru=ru_<name> (female: ru_ekaterina, ru_oksana, ru_zinaida, ru_karina, ru_vika,
+ru_zara, ru_saida, ru_aigul, ru_albina, ru_alfia, ru_alfia2, ru_kermen, ru_nurgul, ru_onaoy, ru_ramilia, ru_zhadyra, ru_zhazira).
+Download the model (92 MB) to Tools/Audio/cache/silero/:
+    https://models.silero.ai/models/tts/ru/v5_cis_base_nostress.pt
+
+Silero's voices sounded accented too: the game has no Russian sensor lines for now (2026-12-14) and plays the English ones.
+The sensor's English: `--sensor --kokoro-en=af_heart`. `--make-heart-ref` writes af_heart reading English, unfiltered
+(Tools/Audio/cache/refs/af_heart_ref.wav), the reference tried for Chatterbox.
 """
 import csv
 import os
@@ -84,6 +116,196 @@ def speak_onecore(text, voice, path):
     data = np.frombuffer(raw, dtype=np.int16 if width == 2 else np.int32).astype(np.float64)
     data = data.reshape(-1, ch).mean(axis=1) / (32768.0 if width == 2 else 2147483648.0)
     return signal.resample(data, int(len(data) * SR / sr)) if sr != SR else data
+
+
+# The ceiling motion sensor (MotionSensor): its two lines from the string table (robots.csv, voice.motion.*), in both languages —
+# a flat machine announcement: Russian «Microsoft Irina Desktop», English «Microsoft Zira Desktop» (System.Speech), each made
+# robotic more lightly than the guards (a monotone ring, a narrow band) after a two-tone chime.
+ROBOT_STRINGS = os.path.join("Assets", "_Game", "Resources", "Strings", "robots.csv")
+
+
+PIPER_DIR = os.path.join("Tools", "Audio", "cache", "piper")
+
+
+def piper_model(voice):
+    """The Piper voice's model file; stops the run if it is not downloaded."""
+    model = os.path.join(PIPER_DIR, voice + ".onnx")
+    if not os.path.exists(model) or not os.path.exists(model + ".json"):
+        sys.exit(f"no Piper voice {model} (python -m piper_tts.download_voices --download-dir {PIPER_DIR} {voice})")
+    return model
+
+
+def speak_piper(text, voice, path):
+    """Speaks text with a Piper voice (<PIPER_DIR>/<voice>.onnx), returned at SR as floats."""
+    model = piper_model(voice)
+    # (UTF-8 mode: on Windows Piper would read the text in the ANSI code page and spell out Cyrillic as garbage;
+    # no noise: Piper's output is random otherwise and every run would change the game's clips)
+    try:
+        subprocess.run([sys.executable, "-X", "utf8", "-m", "piper_tts", "-m", model, "-f", path, "--noise-scale", "0",
+                        "--noise-w-scale", "0"], input=text.encode("utf-8"), check=True, stdout=subprocess.DEVNULL)
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"Piper failed on {voice} (is piper-tts installed, is {model}.json there?): {e}")
+    with wave.open(path, "rb") as w:
+        sr, width = w.getframerate(), w.getsampwidth()
+        assert width == 2 and w.getnchannels() == 1
+        data = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float64) / 32768.0
+    return signal.resample(data, int(len(data) * SR / sr)) if sr != SR else data
+
+
+s_kokoro = {}
+
+
+def speak_kokoro(text, voice, speed=1.0):
+    """Speaks English text with a Kokoro-82M voice (a…: American, b…: British) at `speed`, returned at SR as floats."""
+    try:
+        from kokoro import KPipeline
+    except ImportError:
+        sys.exit("Kokoro is not installed (pip install kokoro soundfile)")
+    code = voice[0]
+    if code not in ("a", "b"):
+        sys.exit(f"Kokoro voice {voice}: only English voices (a…, b…) are used here")
+    if code not in s_kokoro:
+        s_kokoro[code] = KPipeline(lang_code=code, repo_id="hexgrad/Kokoro-82M", device="cpu")  # (CPU: the same clips on every machine)
+    import torch
+    torch.manual_seed(0)  # (the model draws noise as it speaks: seeded, a line comes out the same every run)
+    parts = [np.asarray(audio, dtype=np.float64) for _, _, audio in s_kokoro[code](text, voice=voice, speed=speed) if audio is not None]
+    if not parts:
+        sys.exit(f"Kokoro gave no audio for {text!r} ({voice})")
+    data = np.concatenate(parts)
+    return signal.resample(data, int(len(data) * SR / 24000))
+
+
+CHATTERBOX = os.path.join("Tools", "Audio", "cache", "venv-chatterbox", "Scripts", "python.exe")
+HEART_REF = os.path.join("Tools", "Audio", "cache", "refs", "af_heart_ref.wav")
+HEART_REF_TEXT = ("Security check in progress. Please remain where you are. All doors on this floor are now locked, and the "
+                  "system is recording every movement in the corridor.")
+
+
+SILERO = os.path.join("Tools", "Audio", "cache", "silero", "v5_cis_base_nostress.pt")
+SILERO_SR = 48000
+s_silero = None
+
+
+def silero_ready(speaker):
+    """Stops the run unless the Silero model is there and has the speaker."""
+    if not os.path.exists(SILERO):
+        sys.exit(f"no Silero model {SILERO} (download link in this script's notes)")
+    if not speaker.startswith("ru_") or speaker not in silero_model().speakers:  # (the prefix picks the model's language)
+        sys.exit(f"no Russian Silero speaker {speaker}; Russian ones: "
+                 + ", ".join(s for s in silero_model().speakers if s.startswith("ru_")))
+
+
+def silero_model():
+    global s_silero
+    if s_silero is None:
+        import torch
+        s_silero = torch.package.PackageImporter(SILERO).load_pickle("tts_models", "model")
+    return s_silero
+
+
+def speak_silero(text, speaker):
+    """Speaks text with a Silero CIS Base voice, returned at SR as floats. The nostress model has no accentor: the network
+    guesses stress, the text must spell ё, and a wrong stress is fixed with + before the vowel (з+амок)."""
+    import torch
+    torch.manual_seed(0)
+    audio = silero_model().apply_tts(text=text, speaker=speaker, sample_rate=SILERO_SR).numpy().astype(np.float64)
+    return signal.resample(audio, int(len(audio) * SR / SILERO_SR))
+
+
+def chatterbox_ready(reference):
+    """Stops the run unless Chatterbox's environment and the reference clip are there."""
+    if not os.path.exists(CHATTERBOX):
+        sys.exit(f"no Chatterbox environment {CHATTERBOX} (see this script's notes)")
+    if not os.path.exists(reference):
+        sys.exit(f"no reference clip {reference}" + (" (make it with --make-heart-ref)"
+                                                     if os.path.normpath(reference) == os.path.normpath(HEART_REF) else ""))
+
+
+def read16(path):
+    """A 16-bit mono WAV at SR as floats."""
+    with wave.open(path, "rb") as w:
+        sr = w.getframerate()
+        assert w.getsampwidth() == 2 and w.getnchannels() == 1
+        data = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float64) / 32768.0
+    return signal.resample(data, int(len(data) * SR / sr)) if sr != SR else data
+
+
+def one_phrase(x, sr, hop=0.05, gap=0.35):
+    """A take of one sentence cut after its speech if it is one phrase (no pause longer than gap inside it), else None:
+    Chatterbox sometimes adds syllables after a pause (used by chatterbox_say.py)."""
+    n = int(hop * sr)
+    rms = np.array([np.sqrt(np.mean(x[i:i + n] ** 2)) for i in range(0, len(x) - n, n)])
+    if len(rms) == 0 or rms.max() <= 0:
+        return None
+    voiced = np.where(rms > 0.12 * rms.max())[0]
+    if np.any(np.diff(voiced) - 1 > round(gap / hop)):  # (silent frames between voiced ones)
+        return None
+    return x[: min(len(x), (voiced[-1] + 3) * n)]
+
+
+def speak_chatterbox(text, language, reference, path):
+    """Speaks text with Chatterbox Multilingual in the voice of the reference clip (chatterbox_say.py: a clean seeded take
+    per sentence, the same every run), returned at SR as floats."""
+    try:
+        subprocess.run([CHATTERBOX, os.path.join("Tools", "Audio", "chatterbox_say.py"), language, reference, path],
+                       input=text.encode("utf-8"), check=True, stdout=subprocess.DEVNULL, env=dict(os.environ, PYTHONUTF8="1"))
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"Chatterbox failed on a {language} line: {e}")
+    return read16(path)
+
+
+def sensor_lines():
+    """(key, ru, en) of every voice.motion.* line in the string table."""
+    with open(ROBOT_STRINGS, encoding="utf-8-sig", newline="") as f:
+        return [(r[0], r[1], r[2]) for r in csv.reader(f) if r and r[0].startswith("voice.motion.")]
+
+
+def announce(x):
+    """A neutral machine voice: a little slower, a soft ring at a steady tone, a speaker's narrow band."""
+    x = signal.resample(x, int(len(x) / 0.94))
+    t = np.arange(len(x)) / SR
+    x = 0.75 * x + 0.35 * x * np.sin(2 * np.pi * 110 * t)
+    d = int(0.004 * SR)
+    y = x.copy()
+    y[d:] += 0.25 * x[:-d]
+    return bandpass(y, 260, 5200, 3)
+
+
+def chime():
+    """Two short tones, high then low, before the line."""
+    def tone(f, dur):
+        t = np.arange(int(dur * SR)) / SR
+        return np.sin(2 * np.pi * f * t) * np.minimum(1, np.minimum(t / 0.005, (dur - t) / 0.03)) * 0.35
+    return np.concatenate([tone(1320, 0.09), np.zeros(int(0.02 * SR)), tone(990, 0.12), np.zeros(int(0.08 * SR))])
+
+
+def write_sensor_lines(out, tmp, piper=None, kokoro=None, chatterbox=None, silero=None):
+    """piper: {"ru": voice, "en": voice}, kokoro: {"en": voice}, chatterbox: {"ru"/"en": reference clip} — a language named
+    there is spoken by that voice, the rest by Windows."""
+    piper = piper or {}
+    kokoro = kokoro or {}
+    chatterbox = chatterbox or {}
+    silero = silero or {}
+    for key, ru, en in sensor_lines():
+        for lang, text in (("ru", ru), ("en", en)):
+            wav = os.path.join(tmp, f"{key}.{lang}.wav")
+            try:
+                if lang in silero:
+                    x = announce(trim(speak_silero(text, silero[lang])))
+                elif lang in chatterbox:
+                    x = announce(trim(speak_chatterbox(text, lang, chatterbox[lang], wav)))
+                elif lang in kokoro:
+                    x = announce(trim(speak_kokoro(text, kokoro[lang])))
+                elif lang in piper:
+                    x = announce(trim(speak_piper(text, piper[lang], wav)))
+                else:
+                    x = announce(trim(speak(text, wav, None if lang == "ru" else "Zira")))
+            except subprocess.CalledProcessError:
+                print(f"SKIPPED {key} ({lang}): no {piper.get(lang) or ('ru-RU' if lang == 'ru' else 'Zira')} text-to-speech voice")
+                continue
+            name = "sensor_" + key[len("voice."):].replace(".", "_") + "_" + lang
+            x = np.concatenate([chime(), x / max(np.max(np.abs(x)), 1e-9), np.zeros(int(0.06 * SR))])
+            write(os.path.join(out, "Robots", name + ".wav"), x)
 
 
 def chief_lines():
@@ -171,8 +393,32 @@ def write(path, x, peak=0.9):
 
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join("Assets", "_Game", "Art", "Audio")
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    piper, kokoro, chatterbox, silero = {}, {}, {}, {}
+    for a in sys.argv[1:]:
+        if not a.startswith("--") or a in ("--sensor", "--make-heart-ref"):
+            continue
+        engine, _, rest = a[2:].partition("-")
+        key, _, voice = rest.partition("=")
+        if not voice or (engine, key) not in (("piper", "ru"), ("piper", "en"), ("kokoro", "en"), ("chatterbox", "ru"), ("chatterbox", "en"), ("silero", "ru")):
+            sys.exit(f"unknown option {a}\n{__doc__}")
+        {"piper": piper, "kokoro": kokoro, "chatterbox": chatterbox, "silero": silero}[engine][key] = voice
+    if "--make-heart-ref" in sys.argv:  # (the reference for af_heart's voice in other languages: her, reading English, unfiltered)
+        write(HEART_REF, trim(speak_kokoro(HEART_REF_TEXT, "af_heart")))
+        return
+    if len(args) > 1:
+        sys.exit(f"one output folder at most, got {args}\n{__doc__}")
+    for voice in piper.values():
+        piper_model(voice)  # (every voice asked for is there before anything is written)
+    for reference in chatterbox.values():
+        chatterbox_ready(reference)
+    for speaker in silero.values():
+        silero_ready(speaker)
+    out = args[0] if args else os.path.join("Assets", "_Game", "Art", "Audio")
     with tempfile.TemporaryDirectory() as tmp:
+        write_sensor_lines(out, tmp, piper, kokoro, chatterbox, silero)
+        if "--sensor" in sys.argv:  # only the motion sensor's lines
+            return
         for name, text in LINES.items():
             voice = robotize(trim(speak(text, os.path.join(tmp, name + ".wav"))))
             # Radio chirp in front (up for alarms, down for "lost"), then the line.

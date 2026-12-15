@@ -38,6 +38,7 @@ namespace Stealth.Tests
         {
             var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"{Prefabs}/{path}"));
             go.transform.position = position;
+            MadeOfParts.Assemble(go); // (nothing wakes in edit mode: a robot or device of parts is put together by hand)
             return go;
         }
 
@@ -125,6 +126,7 @@ namespace Stealth.Tests
             Assert.IsTrue(p.IsCrouching);
             Assert.AreEqual(PlayerController.CrouchHeight, p.Height);
             Assert.AreEqual("Саша", p.Nick);
+            Loc.Use(Language.Ru, save: false); // (the default name is in the language: the test expects the Russian one, whatever ran before)
             p.ApplyOwnerState(false, 0, "", BodyPose.Ladder);
             Assert.AreEqual("Игрок 5", p.Nick, "a default name without Steam");
             Assert.AreEqual(BodyPose.Ladder, p.Pose, "what the owner's body is busy with (the rigged human plays its take)");
@@ -158,6 +160,7 @@ namespace Stealth.Tests
             plate.Spawned(new FakeDetectorLink(), 3, isServer: false);
             var s = DetectorSnapshot.Initial;
             s.Mode = 2;
+            s.Variant = (sbyte)MotionPhase.Intruder; // (its eyes follow its phase: an intruder found is the alarm's red)
             s.Awareness = 255;
             s.Focus = 7;
             plate.ApplyReplicated(s);

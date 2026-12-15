@@ -9,5 +9,7 @@ namespace Stealth.Configs
     {
         [SerializeField] internal AudioMix Mix = new();
         public VoiceSettings Voice = new();
+        [Tooltip("How robots' spoken lines carry: their distance fade (walls and rooms as players' voices).")]
+        [SerializeField] internal RobotVoiceSettings RobotVoice = new();
     }
 }
