@@ -75,6 +75,9 @@ namespace Stealth.Level
             if (lamp.Panels != null)
                 foreach (var p in lamp.Panels)
                     if (p == r) return false;
+            if (lamp.Louvres != null)
+                foreach (var p in lamp.Louvres)
+                    if (p == r) return false;
             // (its soft glow — the diffusers' hot middle, the light on the ceiling — follows the lamp too)
             if (lamp.Halo == r) return false;
             if (lamp.Cores != null)
@@ -119,6 +122,12 @@ namespace Stealth.Level
             foreach (var _ in RebuildSteps(holder)) { }
         }
 
+        /// <summary>A part of a piece merges with the room round it: not what is used or can be marked (it draws itself), and only what can merge.</summary>
+        static bool Mergeable(MeshRenderer r) =>
+            r.GetComponentInParent<KeepUnmerged>() == null && r.GetComponentInParent<Interactable>() == null
+            && r.GetComponentInParent<Items.SafeBox>() == null && r.GetComponentInParent<SecurityTerminal>() == null
+            && MeshBatcher.CanMerge(r, out _);
+
         /// <summary>The same a piece of the frame at a time (<see cref="FrameBudget"/>): the house put up on the drive.</summary>
         public static IEnumerable<bool> RebuildSteps(GameObject holder)
         {
@@ -140,14 +149,18 @@ namespace Stealth.Level
                 }
                 if (prop == null) continue;
                 var room = plan?.RoomAt(prop.transform.position + Vector3.up * 0.3f);
-                foreach (var r in prop.GetComponentsInChildren<MeshRenderer>())
+                // one shade for the whole piece: none at all where a part of it draws itself (a door, a drawer, a lamp's shade —
+                // those carry no shade of their own, and the body must not differ from them)
+                var renderers = prop.GetComponentsInChildren<MeshRenderer>();
+                float hue = PieceHue.Of(prop.transform.position);
+                foreach (var r in renderers)
+                    if (r.enabled && !r.forceRenderingOff && !Mergeable(r)) { hue = 0f; break; }
+                foreach (var r in renderers)
                 {
                     // things that are used (and can be marked: their layer changes) draw themselves
-                    if (r.GetComponentInParent<KeepUnmerged>() != null || r.GetComponentInParent<Interactable>() != null
-                        || r.GetComponentInParent<Items.SafeBox>() != null || r.GetComponentInParent<SecurityTerminal>() != null
-                        || !MeshBatcher.CanMerge(r, out var mesh)) continue;
-                    if (room != null) batcher.Add(r, mesh, new Vector3Int(room.Id, room.Floor, RoomGroup));
-                    else batcher.Add(r, mesh);
+                    if (!Mergeable(r) || !MeshBatcher.CanMerge(r, out var mesh)) continue;
+                    if (room != null) batcher.Add(r, mesh, new Vector3Int(room.Id, room.Floor, RoomGroup), hue);
+                    else batcher.Add(r, mesh, MeshBatcher.ChunkOf(r.bounds.center), hue);
                     merged.Add(r);
                 }
             }

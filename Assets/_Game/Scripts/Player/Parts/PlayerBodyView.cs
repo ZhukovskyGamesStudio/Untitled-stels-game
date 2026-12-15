@@ -426,6 +426,44 @@ namespace Stealth.Player
             UpdateOwnLook();
         }
 
+        readonly List<Renderer> m_MirrorParts = new();
+        readonly List<(bool enabled, bool off, UnityEngine.Rendering.ShadowCastingMode shadows)> m_MirrorWas = new();
+
+        /// <summary>
+        /// Owner: the body in a live mirror (<see cref="Stealth.Level.LiveMirror.WholeBody"/>) — while the reflection is
+        /// filmed it is drawn whole, head and all, like anyone's; after, exactly as it was (what <see cref="UpdateOwnLook"/> set).
+        /// </summary>
+        internal void MirrorBody(bool whole)
+        {
+            if (whole)
+            {
+                m_MirrorParts.Clear();
+                m_MirrorWas.Clear();
+                if (!m_Player.IsOwner || BodyShown) return; // (seen whole already)
+                if (Rig != null) Rig.GetComponentsInChildren(true, m_MirrorParts);
+                else foreach (var r in m_Player.BodyRenderers) if (r != null) m_MirrorParts.Add(r);
+                foreach (var r in m_MirrorParts)
+                {
+                    m_MirrorWas.Add((r.enabled, r.forceRenderingOff, r.shadowCastingMode));
+                    if (Rig != null && r == Rig.OwnSkin) { r.enabled = false; continue; }
+                    r.forceRenderingOff = false;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                }
+                return;
+            }
+            for (int i = 0; i < m_MirrorParts.Count && i < m_MirrorWas.Count; i++)
+            {
+                var r = m_MirrorParts[i];
+                if (r == null) continue;
+                var (enabled, off, shadows) = m_MirrorWas[i];
+                r.enabled = enabled;
+                r.forceRenderingOff = off;
+                r.shadowCastingMode = shadows;
+            }
+            m_MirrorParts.Clear();
+            m_MirrorWas.Clear();
+        }
+
         Transform m_LegL, m_LegR;
 
         Quaternion m_LegRestL, m_LegRestR;

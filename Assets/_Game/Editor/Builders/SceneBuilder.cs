@@ -185,12 +185,13 @@ namespace Stealth.EditorTools
             var boot = new GameObject("Boot").AddComponent<Boot>();
             boot.Screen = BuildBootScreen(boot.transform);
 
-            // The moon: shadows from the roof and walls, so it only shines in through the windows (striped by the blinds).
+            // The night's one outside light, a street lamp's colour, low enough to reach across a room (trial 2026-12-10: was a
+            // cold moon, 0.32 at 38 degrees): shadows from the roof and walls, so it only shines in through the windows (striped by the blinds).
             var sun = new GameObject("Moonlight");
             var dl = sun.AddComponent<Light>();
             dl.type = LightType.Directional;
-            dl.intensity = 0.32f;
-            dl.color = new Color(0.62f, 0.72f, 1f);
+            dl.intensity = 0.29f; // (what robots count, as bright as the old cold moon; the picture draws it StyleSky.SunShown times brighter, in the colour of the time of day)
+            dl.color = new Color(1f, 0.77f, 0.5f);
             dl.shadows = LightShadows.Soft;
             dl.shadowStrength = 1f; // anything less lets a share of the moon through every wall and roof
             // Walls are only 20 cm thick: a small bias keeps the moon from leaking through them.
@@ -199,7 +200,7 @@ namespace Stealth.EditorTools
             dl.shadowBias = 0.05f;
             dl.shadowNormalBias = 0.1f;
             sun.AddComponent<LightSource>();
-            sun.transform.rotation = Quaternion.Euler(38f, 30f, 0f);
+            sun.transform.rotation = Quaternion.Euler(22f, 30f, 0f);
 
             var menuCam = new GameObject("MenuCamera");
             var mc = menuCam.AddComponent<Camera>();

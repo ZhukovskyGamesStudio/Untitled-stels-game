@@ -281,20 +281,23 @@ def model_hand_dryer():
     s.bevel_edges(shell, 0.004, 2, angle=40)
     parts["Body"] = [shell]
     # the nozzle under the belly, on a collar, pointing down (chrome)
-    nz_y = -0.005
-    parts["AccentNozzle"] = [s.lathe([(0.0, 1.124), (0.04, 1.124), (0.041, 1.112), (0.036, 1.106), (0.03, 1.1),
-                                      (0.027, 1.078), (0.0275, 1.066), (0.0295, 1.062), (0.0295, 1.054), (0.0, 1.054)],
-                                     seg=20, loc=(0, nz_y, 0))]
+    # (2026-12-14: forward and bigger — under the belly at r 3 cm the critic saw nothing of it from 2–4 m; now its front
+    # stands 3 cm ahead of the cover's bottom edge, the bright ring a dryer is known by)
+    nz_y = -0.02
+    parts["AccentNozzle"] = [s.lathe([(0.0, 1.114), (0.043, 1.114), (0.044, 1.108), (0.04, 1.103), (0.036, 1.098),
+                                      (0.033, 1.072), (0.0335, 1.058), (0.036, 1.053), (0.036, 1.042), (0.0, 1.042)],
+                                     seg=24, loc=(0, nz_y, 0))]
     # the sensor lens beside the nozzle, the intake grille behind it (dark)
-    parts["AccentGlass"] = [s.rbox((0.034, 0.02, 0.008), (0.072, -0.008, 1.111), r=0.003, seg=1),
-                            s.rbox((0.15, 0.036, 0.008), (0, 0.057, 1.111), r=0.003, seg=1)]
+    parts["AccentGlass"] = [s.rbox((0.036, 0.024, 0.008), (0.07, 0.012, 1.111), r=0.004, seg=1),   # (inside the belly's rounded edge: at x 0.102 it stuck out - review)
+                            s.rbox((0.15, 0.036, 0.008), (0, 0.057, 1.111), r=0.003, seg=1),
+                            # the maker's badge, a dark moulded plate on the front (it was baked only: gone at 2 m)
+                            s.rbox((0.09, 0.008, 0.024), (-0.02, -0.088, 1.3), r=0.003, seg=1)]
     parts["Eye"] = [s.rbox((0.014, 0.01, 0.008), (0.075, -0.081, 1.3), r=0.002, seg=1)]      # (a slot lamp: a tiny round one flips in the gate)
     # baked only: tamper screws on the sides, the intake's slots, the maker's badge
     det = []
     for sx, axis in ((-1, "-X"), (1, "X")):
         det += shapebake.rivets([(sx * 0.1355, 0.035, 1.19), (sx * 0.1388, 0.035, 1.33)], axis, r=0.0045, h=0.001)
     det += [shapebake.plate((0.13, 0.004), (0, 0.045 + k * 0.008, 1.1072), axis="-Z", r=0.0015, proud=0.0008) for k in range(4)]
-    det.append(shapebake.plate((0.07, 0.016), (0, -0.0882, 1.3), axis="-Y", r=0.003, proud=0.0009))
     shapebake.detail("hand_dryer", det, waves=0.0002, wavy=("Body",))
     return export("hand_dryer", parts)
 

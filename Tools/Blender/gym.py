@@ -1,6 +1,7 @@
 """The office gym modelled as the things they are (skill designed-model): a commercial treadmill (PropKind.Treadmill),
 an upright exercise bike (PropKind.ExerciseBike), a flat bench under a pair of bench-press stands with a loaded bar
-(PropKind.WeightBench) and a two-tier rack of rubber hex dumbbells (PropKind.DumbbellRack).
+(PropKind.WeightBench), a two-tier rack of rubber hex dumbbells (PropKind.DumbbellRack), an air rowing machine
+(PropKind.RowingMachine) and a free-standing punching bag (PropKind.PunchingBag).
 
 They used to be tubes and slabs in rooms_fit.py. What makes gym equipment read across a room is how it is made: thick
 powder-coated steel tube bolted into frames, black rubber and plastic where hands and feet go, a moulded plastic hood
@@ -8,7 +9,7 @@ or shroud over the machinery, chrome where the steel is handled, upholstered vin
 language is that of garage_shop.py (powder-coated steel, rubber feet) and office_seating2.py (upholstered pads).
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/gym.py -- Assets/_Game/Art/Models [--only a,b]
-      (every file lands in <root>/Props/<name>.fbx; SHAPEBAKE=treadmill,exercise_bike,weight_bench,dumbbell_rack bakes
+      (every file lands in <root>/Props/<name>.fbx; SHAPEBAKE=treadmill,exercise_bike,weight_bench,dumbbell_rack,rowing_machine,punching_bag bakes
       their maps with them — shapebake.py)
 Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet.png <model.fbx> --shading
 
@@ -461,11 +462,213 @@ def model_dumbbell_rack():
     return export("dumbbell_rack", parts, order)
 
 
+# --------------------------------------------------------------------------- the rowing machine
+
+def model_rowing_machine():
+    """Air rowing ergometer 0.6 x 2.06 (footprint as before: Furnisher.Foot +-0.3 x +-1.03), the fan at the front
+    (Blender -Y), the rower sitting toward +Y and facing it. Real construction (a club's air rower): a front stabiliser
+    with two transport wheels; a round moulded fan housing whose side covers are pierced with radial vent slots over a
+    dark fan, a damper lever by the hub; the handle parked on its hook on the housing, its chain running into a guide; the
+    monitor on a bent arm over the housing turned to the seat; a front leg into a neck that carries two angled footplates
+    with heel cups and straps; an aluminium monorail with a steel track on top, a moulded seat on a carriage riding four
+    rollers along it, a rear leg with a stabiliser and a rubber end stop.
+    What reads at 3-5 m: the big dark round housing with its pale slot pattern, the long pale rail with the dark seat,
+    the two slanted footplates, the handle bar across the housing, the small screen on its arm."""
+    parts = {}
+    hc, R, W = Vector((0, -0.75, 0.43)), 0.265, 0.24        # the housing's centre, radius, width
+    # -- the front stabiliser, its wheels and the front leg
+    add(parts, "Body", s.rbox((0.5, 0.075, 0.055), (0, -0.955, 0.045), r=0.016, seg=2),
+        beam((0, -0.93, 0.06), (0, -0.84, 0.25), 0.07, 0.05, r=0.012),
+        beam((0, -0.66, 0.2), (0, -0.52, 0.33), 0.08, 0.06, r=0.012))           # the neck under the footrests
+    for sx in (-1, 1):
+        add(parts, "AccentWheel", s.rcyl(0.04, 0.026, (sx * 0.265, -0.985, 0.04), axis="X", seg=16, r=0.006, bevel_seg=1))
+        add(parts, "Trim", s.rbox((0.05, 0.06, 0.02), (sx * 0.2, -0.95, 0.01), r=0.006, seg=1))
+    # -- the housing: a moulded drum with rolled rims, the dark fan seen through its covers' slots
+    drum = s.loft([(z, r, r, 2.0) for r, z in [(R - 0.02, -W / 2), (R - 0.004, -W / 2 + 0.004), (R, -W / 2 + 0.02), (R + 0.004, 0), (R, W / 2 - 0.02),
+                    (R - 0.004, W / 2 - 0.004), (R - 0.02, W / 2)]], seg=36, axis="X", loc=hc,
+                  cap=False)                              # (open: the covers close it, the fan shows through their slots)
+    add(parts, "AccentHousing", drum)
+    for sx in (-1, 1):
+        # (a moulded cover domed 18 mm toward its hub, set inside the shroud's rolled rim: a flat disc read as a puck)
+        cover = s.lathe([(0.0, 0.0), (R - 0.016, 0.0), (R - 0.016, 0.012), (R - 0.06, 0.02), (0.15, 0.026), (0.08, 0.03),
+                         (0.0, 0.03)], seg=36, axis="X" if sx > 0 else "-X", loc=hc + Vector((sx * (W / 2 - 0.022), 0, 0)))
+        for k in range(18):                                   # the vent slots, radial, between the hub and the rim
+            a = 2 * math.pi * k / 18
+            d = Vector((0, math.cos(a), math.sin(a)))
+            slot = s.rbox((0.09, 0.018, 0.13), (0, 0, 0), r=0.008, seg=1)
+            s.place(slot, rot=(a - math.pi / 2, 0, 0))
+            s.place(slot, hc + Vector((sx * (W / 2 - 0.012), 0, 0)) + d * 0.165)
+            cover = s.boolean(cover, slot)
+        add(parts, "AccentCover", cover)
+        add(parts, "AccentHub", s.rcyl(0.055, 0.02, hc + Vector((sx * (W / 2 + 0.014), 0, 0)), axis="X", seg=24, r=0.006, bevel_seg=1))
+    add(parts, "AccentFan", s.rcyl(R - 0.03, W - 0.07, hc, axis="X", seg=32, r=0.004, bevel_seg=1))
+    for k in range(10):                                       # the fan's blades, seen through the slots
+        a = 2 * math.pi * k / 10
+        blade = s.rbox((W - 0.05, 0.012, R - 0.08), (0, 0, 0), r=0.003, seg=1)
+        s.place(blade, (0, 0, (R - 0.08) / 2 + 0.03))
+        s.place(blade, rot=(a, 0, 0))
+        add(parts, "AccentFan", s.place(blade, hc))
+    lever = s.rbox((0.012, 0.018, 0.09), (0, 0, 0.045), r=0.005, seg=1)   # the damper lever on the right cover
+    s.place(lever, rot=(math.radians(35), 0, 0))
+    add(parts, "AccentLever", s.place(lever, hc + Vector((W / 2 + 0.028, 0, 0.0))),
+        s.rcyl(0.016, 0.03, hc + Vector((W / 2 + 0.026, 0, 0)), axis="X", seg=12, r=0.004, bevel_seg=1))
+    # -- the chain guide, the hook, the parked handle and its chain
+    add(parts, "AccentHousing", s.rbox((0.12, 0.05, 0.06), (0, hc.y + R - 0.005, 0.54), r=0.02, seg=2))   # chain guide
+    add(parts, "Trim", s.rbox((0.07, 0.012, 0.022), (0, hc.y + R + 0.02, 0.54), r=0.006, seg=1))
+    add(parts, "Body", s.rbox((0.05, 0.12, 0.03), (0, hc.y + R - 0.045, 0.635), r=0.01, seg=1))          # handle hook
+    hy, hz = hc.y + R + 0.03, 0.655
+    add(parts, "AccentHandle", s.tube([(-0.29, hy + 0.015, hz - 0.01), (-0.17, hy, hz), (0, hy - 0.006, hz + 0.004),
+                                       (0.17, hy, hz), (0.29, hy + 0.015, hz - 0.01)], 0.012, res=2, smooth=True, segments_per=6))
+    for sx in (-1, 1):
+        add(parts, "AccentGrip", s.tube([(sx * 0.17, hy, hz), (sx * 0.285, hy + 0.014, hz - 0.009)], 0.018, res=2,
+                                        smooth=False, segments_per=1))
+    add(parts, "AccentChain", s.tube([(0, hy - 0.004, hz - 0.01), (0, hy - 0.02, 0.6), (0, hc.y + R + 0.012, 0.55)],
+                                     0.006, res=1, smooth=True, segments_per=4))
+    # -- the monitor arm and the monitor, turned to the seat
+    add(parts, "Body", s.tube([(0, hc.y + 0.04, hc.z + R - 0.01), (0, hc.y + 0.06, 0.8), (0, hc.y + 0.13, 0.87)], 0.017,
+                              res=2, smooth=True, segments_per=6))
+    tilt = math.radians(20)                                 # (tipped up to the rower's eyes)
+    mc = Vector((0, hc.y + 0.15, 0.9))
+    n = Vector((0, math.cos(tilt), math.sin(tilt)))
+    add(parts, "AccentConsole", s.rbox((0.2, 0.05, 0.15), mc, r=0.018, seg=2, rot=(tilt, 0, 0)))
+    add(parts, "Eye", s.rbox((0.15, 0.008, 0.1), mc + n * 0.024, r=0.003, seg=1, rot=(tilt, 0, 0)))
+    # -- the footrests: a moulded bracket on the neck, two plates with heel cups and straps
+    add(parts, "Body", s.rbox((0.28, 0.14, 0.15), (0, -0.44, 0.385), r=0.02, seg=2))      # (up under the plates)
+    ang = -math.radians(55)
+    for sx in (-1, 1):
+        plate_ = [s.rbox((0.13, 0.3, 0.018), (0, 0, 0), r=0.007, seg=2),
+                  s.rbox((0.012, 0.28, 0.03), (0.06, 0, 0.012), r=0.005, seg=1),
+                  s.rbox((0.012, 0.28, 0.03), (-0.06, 0, 0.012), r=0.005, seg=1)]
+        add(parts, "AccentPlate", on(plate_, (sx * 0.085, -0.4, 0.49), (ang, 0, 0)))
+        cup = [s.rbox((0.135, 0.035, 0.06), (0, 0.15, 0.03), r=0.012, seg=2)]
+        add(parts, "AccentPlate", on(cup, (sx * 0.085, -0.4, 0.49), (ang, 0, 0)))
+        strap = [s.rbox((0.145, 0.05, 0.022), (0, 0.02, 0.03), r=0.008, seg=1),
+                 s.rbox((0.03, 0.035, 0.01), (sx * 0.05, 0.02, 0.043), r=0.003, seg=1)]
+        add(parts, "AccentStrap", on(strap, (sx * 0.085, -0.4, 0.49), (ang, 0, 0)))
+    # -- the monorail: an aluminium beam with side flutes, the steel track on top, the rear leg and the end stop
+    y0, y1, zt = -0.55, 0.985, 0.355
+    rail = prism([(-0.04, zt - 0.06), (0.04, zt - 0.06), (0.04, zt - 0.035), (0.034, zt - 0.03), (0.034, zt - 0.022),
+                  (0.04, zt - 0.017), (0.04, zt), (-0.04, zt), (-0.04, zt - 0.017), (-0.034, zt - 0.022),
+                  (-0.034, zt - 0.03), (-0.04, zt - 0.035)], "Y", y0, y1, bevel=0.004, seg=1)
+    add(parts, "AccentRail", rail)
+    add(parts, "AccentTrack", s.rbox((0.05, y1 - y0 - 0.05, 0.004), (0, (y0 + y1) / 2, zt + 0.001), r=0.0015, seg=1))
+    add(parts, "Body", s.rbox((0.07, 0.06, zt - 0.06), (0, 0.93, (zt - 0.06) / 2 + 0.03), r=0.012, seg=2),
+        s.rbox((0.48, 0.07, 0.05), (0, 0.93, 0.035), r=0.015, seg=2))
+    for sx in (-1, 1):
+        add(parts, "Trim", s.rbox((0.06, 0.08, 0.02), (sx * 0.2, 0.93, 0.01), r=0.006, seg=1))
+    add(parts, "Trim", s.rbox((0.085, 0.03, 0.07), (0, 1.0, zt - 0.03), r=0.012, seg=2))               # the end stop
+    # -- the seat on its carriage and rollers
+    sy = 0.25
+    add(parts, "Body", s.rbox((0.12, 0.2, 0.03), (0, sy, zt + 0.032), r=0.008, seg=1))
+    for sx in (-1, 1):
+        add(parts, "Body", s.rbox((0.012, 0.2, 0.05), (sx * 0.052, sy, zt + 0.005), r=0.004, seg=1))
+        for dy in (-0.07, 0.07):
+            add(parts, "AccentRoller", s.rcyl(0.02, 0.018, (sx * 0.05, sy + dy, zt - 0.005), axis="X", seg=12, r=0.004, bevel_seg=1))
+    seat = s.loft([(-0.15, 0.13, 0.024, 4), (-0.12, 0.165, 0.03, 4), (0.04, 0.17, 0.03, 4), (0.12, 0.15, 0.028, 4),
+                   (0.15, 0.11, 0.022, 4)], seg=32, axis="Y", loc=(0, sy, zt + 0.075), round_caps=0.014)
+    for v in seat.verts:                                    # the two hollows the rower sits in
+        if v.co.z > zt + 0.075:
+            hol = sum(math.exp(-((v.co.x - c) ** 2) / 0.0035) for c in (-0.075, 0.075))
+            v.co.z -= 0.016 * hol * math.exp(-((v.co.y - sy - 0.02) ** 2) / 0.012)
+    add(parts, "AccentSeat", seat)
+    order = ["Body", "AccentHousing", "AccentCover", "AccentHub", "AccentFan", "AccentLever", "AccentHandle", "AccentGrip",
+             "AccentChain", "AccentConsole", "AccentPlate", "AccentStrap", "AccentRail", "AccentTrack", "AccentRoller",
+             "AccentSeat", "AccentWheel", "Trim", "Eye"]
+    det = []                                                  # baked: the covers' screws, the plates' tread, the rail's bolts
+    for sx, ax in ((-1, "-X"), (1, "X")):
+        det += shapebake.rivets([(sx * (W / 2 + 0.003), hc.y + 0.235 * math.cos(a), hc.z + 0.235 * math.sin(a))
+                                 for a in (2 * math.pi * k / 6 + 0.26 for k in range(6))], ax, r=0.006, h=0.0015)
+        det += shapebake.rivets([(sx * 0.04, y, zt - 0.045) for y in (-0.48, 0.9)], ax, r=0.008, h=0.002)
+    shapebake.detail("rowing_machine", det, waves=0.0, wavy=())
+    return export("rowing_machine", parts, order)
+
+
+def on(bms, loc=(0, 0, 0), rot=(0, 0, 0)):
+    """Shapes built about the origin, turned by rot and moved to loc."""
+    out = []
+    for b in bms:
+        s.place(b, rot=rot)
+        out.append(s.place(b, loc))
+    return out
+
+
+# --------------------------------------------------------------------------- the punching bag
+
+def model_punching_bag():
+    """Free-standing punching bag 0.6 across, 1.62 tall (footprint as before: +-0.3). Real construction: a moulded
+    polyethylene base filled with water or sand — a drum with two carry grips cut in its side, a stepped shoulder with
+    radial ribs and a screw fill cap, a rubber ring under it; a rubber bellows boot over the spring neck; the bag of vinyl
+    over foam, black end panels piped onto a coloured body sewn of four panels, a flared foam skirt at its foot.
+    What reads at 3-5 m: the dark wide base, the ribbed boot, the tall coloured bag between its black ends and pipings."""
+    parts = {}
+    base = s.lathe([(0.0, 0.0), (0.285, 0.0), (0.296, 0.012), (0.296, 0.165), (0.29, 0.188), (0.27, 0.2), (0.215, 0.207),
+                    (0.2, 0.225), (0.14, 0.265), (0.115, 0.29), (0.09, 0.305), (0.0, 0.305)], seg=36)
+    for sx in (-1, 1):                                        # the carry grips
+        base = s.boolean(base, s.rbox((0.08, 0.16, 0.045), (sx * 0.3, 0, 0.13), r=0.018, seg=2))
+    add(parts, "Body", base)
+    for k in range(8):                                        # the shoulder's ribs
+        a = 2 * math.pi * k / 8 + math.pi / 8
+        rib = s.rbox((0.1, 0.016, 0.03), (0.165, 0, 0.237), r=0.006, seg=1, rot=(0, math.radians(34), 0))
+        add(parts, "Body", s.place(rib, rot=(0, 0, a)))
+    add(parts, "AccentCap", s.rcyl(0.04, 0.026, (0.24 * math.cos(0.0), 0.24 * math.sin(0.0), 0.212), seg=20, r=0.006,
+                                   bevel_seg=1))
+    add(parts, "Trim", s.lathe([(0.27, 0.0), (0.298, 0.0), (0.3, 0.006), (0.3, 0.016), (0.27, 0.016)], seg=36))   # foot ring
+    # -- the bellows boot over the neck
+    prof = [(0.0, 0.29), (0.1, 0.29)]
+    z = 0.3
+    for k in range(7):
+        prof += [(0.085, z + 0.012), (0.072, z + 0.026)]
+        z += 0.03
+    prof += [(0.085, z + 0.012), (0.1, z + 0.03), (0.0, z + 0.03)]
+    add(parts, "Trim", s.lathe(prof, seg=32))
+    # -- the bag: a flared foot panel, the body of four panels, the top panel; piping at the joins
+    za, zb, zc = 0.6, 1.53, 1.6
+    foot = s.lathe([(0.0, 0.5), (0.13, 0.5), (0.2, 0.515), (0.205, 0.53), (0.19, 0.565), (0.178, za + 0.006), (0.0, za + 0.006)],
+                   seg=36)
+    top = s.lathe([(0.0, zb - 0.006), (0.176, zb - 0.006), (0.175, zb + 0.025), (0.165, zb + 0.05), (0.13, zb + 0.065),
+                   (0.06, zc - 0.001), (0.0, zc)], seg=36)   # (a flat sewn cap: a 12 cm dome read as a tin can - the critic)
+    add(parts, "AccentCapEnd", foot, top)
+    prof = [(0.178, za), (0.184, za + 0.1), (0.19, za + 0.3), (0.191, (za + zb) / 2), (0.188, zb - 0.25), (0.183, zb - 0.08),
+            (0.177, zb)]                                      # (filled vinyl bellies ~6 % between its ends)
+
+    def radius_at(z):
+        for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
+            if z <= z1:
+                return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+        return prof[-1][0]
+    body = s.lathe([(0.0, za)] + prof + [(0.0, zb)], seg=48)
+    for ax in ("X", "Y"):
+        s.groove(body, ax, 0.0, 0.01, 0.005)
+    for v in body.verts:                                      # the panels pucker toward their seams, a slow sag low down
+        rr = math.hypot(v.co.x, v.co.y)
+        if rr > 0.1 and za + 0.01 < v.co.z < zb - 0.01:
+            a = math.atan2(v.co.y, v.co.x)
+            mid = abs(math.sin(2 * a)) ** 0.5                 # (0 at a seam, 1 mid-panel)
+            k = 1.0 - 0.012 * (1.0 - mid) + 0.004 * math.sin(3 * a + 7 * v.co.z) * math.sin(math.pi * (v.co.z - za) / (zb - za))
+            v.co.x *= k
+            v.co.y *= k
+    add(parts, "Accent", body)
+    for zz, rr in ((za, 0.18), (zb, 0.178)):
+        add(parts, "AccentCapEnd", s.lathe([(rr - 0.004, zz - 0.006), (rr + 0.004, zz - 0.004), (rr + 0.006, zz),
+                                            (rr + 0.004, zz + 0.004), (rr - 0.004, zz + 0.006)], seg=36))
+    order = ["Body", "Accent", "AccentCapEnd", "AccentCap", "Trim"]
+    det = []                                                  # baked: stitching beside the panel seams and round the ends
+    for a, ax in ((0.0, "X"), (math.pi / 2, "Y"), (math.pi, "-X"), (3 * math.pi / 2, "-Y")):
+        for side in (-1, 1):
+            b = a + side * 0.035
+            det += shapebake.rivets([(0.988 * radius_at(z) * math.cos(b), 0.988 * radius_at(z) * math.sin(b), z) for z in
+                                     (za + 0.03 + 0.018 * i for i in range(48))], ax, r=0.0016, h=0.0006, seg=6)
+    shapebake.detail("punching_bag", det, waves=0.0, wavy=())
+    return export("punching_bag", parts, order)
+
+
 MODELS = {
     "treadmill": model_treadmill,
     "exercise_bike": model_exercise_bike,
     "weight_bench": model_weight_bench,
     "dumbbell_rack": model_dumbbell_rack,
+    "rowing_machine": model_rowing_machine,
+    "punching_bag": model_punching_bag,
 }
 
 

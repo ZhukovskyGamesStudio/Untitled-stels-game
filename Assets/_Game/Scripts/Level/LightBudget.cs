@@ -208,8 +208,27 @@ namespace Stealth.Level
 
         void BeforeCamera(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
         {
-            if (camera.cameraType != CameraType.Reflection) return;
+            bool mirror = LiveMirror.Films(camera);
+            if (camera.cameraType != CameraType.Reflection && !mirror) return;
             Unmute(); // (a probe face never left unfinished: still, nothing is muted twice)
+            if (mirror)
+            {
+                // the live mirror draws no shadow maps of its own (a second atlas a frame): a lamp with shadows would read an
+                // empty map there and light nothing — its lamps light without shadows instead; the same lamps as the view.
+                // No ambient occlusion: its oblique near plane is not the plane the occlusion's depth sums assume
+                var ao = Ssao();
+                if (ao != null && ao.isActive) { ao.SetActive(false); m_SsaoMuted = true; }
+                // nor screen reflections (their thickness test reads depth the same way) and smoothing (the view smooths the frame)
+                foreach (var f in MirrorSkips())
+                    if (f.isActive) { f.SetActive(false); m_MirrorMuted.Add(f); }
+                foreach (var e in m_Lights)
+                {
+                    if (e.Light == null || e.Light.shadows == LightShadows.None) continue;
+                    m_Muted.Add((e.Light, e.Light.shadows, e.Light.cullingMask));
+                    e.Light.shadows = LightShadows.None;
+                }
+                return;
+            }
             // (no ambient occlusion in a probe's picture: URP's SSAO does not skip reflection cameras — each face drew the
             // whole view twice, a depth-normals prepass for it, in a 128-pixel blurred picture that cannot show it)
             var ssao = Ssao();
@@ -230,10 +249,25 @@ namespace Stealth.Level
 
         void AfterCamera(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
         {
-            if (camera.cameraType == CameraType.Reflection) Unmute();
+            if (camera.cameraType == CameraType.Reflection || LiveMirror.Films(camera)) Unmute();
         }
 
         bool m_SsaoMuted;
+        readonly List<ScriptableRendererFeature> m_MirrorMuted = new();
+        static List<ScriptableRendererFeature> s_MirrorSkips;
+
+        /// <summary>The renderer features the live mirror's picture goes without (URP's screen reflections, the FXAA pass), found once.</summary>
+        static List<ScriptableRendererFeature> MirrorSkips()
+        {
+            if (s_MirrorSkips != null) return s_MirrorSkips;
+            s_MirrorSkips = new List<ScriptableRendererFeature>();
+            if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset asset)
+                foreach (var data in asset.rendererDataList)
+                    if (data != null)
+                        foreach (var f in data.rendererFeatures)
+                            if (f != null && (f.GetType().Name.StartsWith("ScreenSpaceReflection") || f.name == "ScreenFxaa")) s_MirrorSkips.Add(f);
+            return s_MirrorSkips;
+        }
         static ScriptableRendererFeature s_Ssao;
         static bool s_SsaoLooked;
 
@@ -253,6 +287,8 @@ namespace Stealth.Level
         void Unmute()
         {
             if (m_SsaoMuted) { m_SsaoMuted = false; Ssao()?.SetActive(true); }
+            foreach (var f in m_MirrorMuted) if (f != null) f.SetActive(true);
+            m_MirrorMuted.Clear();
             foreach (var (light, shadows, mask) in m_Muted)
                 if (light != null)
                 {
@@ -457,9 +493,11 @@ namespace Stealth.Level
             UnityEngine.Profiling.Profiler.BeginSample("LB.ProbesPrime");
             bool priming = m_Probes.Prime(Time.time, eye); // (the house's rooms, every frame, until each has a picture)
             UnityEngine.Profiling.Profiler.EndSample();
+            VisualStyles.TickEye(eye, Time.deltaTime); // (the eye gets used to a dark room: every frame, it is a fade)
             if (Time.time < m_NextSort) return;
             m_NextSort = Time.time + 0.2f;
             ContactShadows.Tick(eye); // (the lamps the picture's contact shadows walk towards)
+            EquipmentLight.Tick(eye); // (the equipment's working lights: only those of the rooms in view, near the eye)
             if (!priming) m_Probes.Tick(Time.time, eye); // (the rooms' reflections: one picture at a time, near the camera)
             m_Order.Clear();
             // nearest first — but the lamps of rooms the camera sees before any other: at the budget's four lamps, the
@@ -668,6 +706,7 @@ namespace Stealth.Level
             s_Allowed.Clear();
             s_Ssao = default;
             s_SsaoLooked = default;
+            s_MirrorSkips = default;
             s_Taken.Clear();
             s_Led.Clear();
         }

@@ -7,8 +7,8 @@ namespace Stealth.Level
     /// camera, each its light's position and its two diffusers, in a shader array — a surface that a panel lamp lights
     /// finds it there and draws the highlight the shape of the panels. Also hands the shader its table (Resources/Lighting/LtcGgx).
     /// Ticked by <see cref="LightBudget"/> and cleared when its house goes; the picture only (robots read
-    /// <see cref="LightSource"/>). The lighting itself is switched by the shader's _StealthBrdf / _StealthArea, which this
-    /// class does not set.
+    /// <see cref="LightSource"/>). The lighting itself is switched by the shader's _StealthBrdf / _StealthArea, which the
+    /// style sets (StyleGrade.PanelLamps, VisualStyles).
     /// </summary>
     public static class PanelLights
     {
@@ -52,6 +52,109 @@ namespace Stealth.Level
             for (int k = 0; k < n; k++) Pack(s_Data, k, s_Near[k].lamp.transform.localToWorldMatrix, s_Near[k].lamp.Lamp.transform.position);
             Shader.SetGlobalVectorArray(PanelsId, s_Data);
             Shader.SetGlobalFloat(CountId, s_Ltc != null ? n : 0);
+            TickRects(eye);
+        }
+
+        /// <summary>How many fixtures of a ceiling grid the shader holds (STEALTH_MAX_RECTS), and how many of them may be lights of their own.</summary>
+        public const int MaxRects = 32, MaxKeys = 8;
+        /// <summary>How far from the eye a grid's fixture still has its highlight.</summary>
+        public const float RectReach = 22f;
+        static readonly int RectsId = Shader.PropertyToID("_StealthRects"), RectCountId = Shader.PropertyToID("_StealthRectCount"),
+            RectKeysId = Shader.PropertyToID("_StealthRectKeys");
+        static readonly Vector4[] s_Rects = new Vector4[MaxRects * Stride];
+        static readonly System.Collections.Generic.List<(float distance, RoomLight lamp)> s_Keys = new(), s_Carried = new();
+        static readonly System.Collections.Generic.Dictionary<int, PlanRoom> s_Rooms = new();
+        static LevelLayout s_RoomsOf;
+
+        /// <summary>
+        /// The burning fixtures of the ceiling grids nearest to the eye, as rectangles: every one of them reflects in the
+        /// floor and the furniture of its own room, not only the one or two that are lights of their own (a carried
+        /// panel gave the room its light and no highlight at all: polished floors lay dead under a lit ceiling). The
+        /// lights of their own first (the shader finds them by their light and gives their highlight the light's shadow).
+        /// </summary>
+        static void TickRects(Vector3 eye)
+        {
+            var layout = ActiveLevel.Layout;
+            if (layout != s_RoomsOf)
+            {
+                s_RoomsOf = layout;
+                s_Rooms.Clear();
+                if (layout != null) foreach (var r in layout.Rooms) s_Rooms[r.Id] = r;
+            }
+            s_Keys.Clear();
+            s_Carried.Clear();
+            foreach (var lamp in RoomLight.All)
+            {
+                if (lamp == null || !lamp.IsPanel || lamp.Dead || lamp.Lamp == null || lamp.Panels == null || lamp.Panels.Length == 0 || lamp.Panels[0] == null) continue;
+                if (lamp.Output.maxColorComponent <= 1e-4f) continue;
+                // (this storey's: one hanging over the slab above, or under the floor, would only take a place)
+                float up = lamp.transform.position.y - eye.y;
+                if (up < -0.5f || up > 3.2f) continue;
+                float d = (lamp.transform.position - eye).sqrMagnitude;
+                if (d > RectReach * RectReach) continue;
+                bool key = !lamp.CarriedNow && lamp.Lamp.enabled;
+                (key ? s_Keys : s_Carried).Add((d, lamp));
+            }
+            s_Keys.Sort((a, b) => a.distance.CompareTo(b.distance));
+            s_Carried.Sort((a, b) => a.distance.CompareTo(b.distance));
+            // (a light of its own past the eighth keeps its round highlight: it is the far one)
+            int keys = Mathf.Min(s_Keys.Count, MaxKeys), n = 0;
+            for (int k = 0; k < keys; k++) Write(n++, s_Keys[k].lamp, true);
+            for (int k = 0; k < s_Carried.Count && n < MaxRects; k++) Write(n++, s_Carried[k].lamp, false);
+            Shader.SetGlobalVectorArray(RectsId, s_Rects);
+            Shader.SetGlobalFloat(RectCountId, s_Ltc != null ? n : 0);
+            Shader.SetGlobalFloat(RectKeysId, s_Ltc != null ? keys : 0);
+            Rects = n;
+            RectKeys = keys;
+        }
+
+        /// <summary>How many fixtures of the grids the shader was last given, and how many of them as lights of their own (development: the scenario "grid" logs them).</summary>
+        public static int Rects { get; private set; }
+        public static int RectKeys { get; private set; }
+        /// <summary>Fixture k as last given (development).</summary>
+        public static string Describe(int k) => k < 0 || k >= Rects ? "-" : $"face {(Vector3)s_Rects[k * Stride]} reach {s_Rects[k * Stride].w:0.0} half {s_Rects[k * Stride + 1].x:0.00} x {s_Rects[k * Stride + 2].z:0.00} lightY {s_Rects[k * Stride + 1].w:0.00} light {s_Rects[k * Stride + 3]} room {s_Rects[k * Stride + 4]}";
+
+        static void Write(int k, RoomLight lamp, bool key)
+        {
+            var box = lamp.Panels[0].bounds;
+            for (int i = 1; i < lamp.Panels.Length; i++) if (lamp.Panels[i] != null) box.Encapsulate(lamp.Panels[i].bounds);
+            var light = lamp.Lamp;
+            // what the light would be drawn with: the lamp's steady light (no flicker or alarm pulse: the list is written
+            // a few times a second) under the look's scale — a Light's own intensity is the game's number or the shown
+            // one, by whether it is drawn
+            float gain = LightSource.VisualScale * (LightSource.LampPool > 0f ? LightMath.PoolGain(LightSource.LampPool) : 1f) / Mathf.Max(lamp.FillScale, 1e-4f);
+            var colour = lamp.Output * gain;
+            var bounds = new Rect(box.center.x - 50f, box.center.z - 50f, 100f, 100f);
+            if (s_Rooms.TryGetValue(lamp.Room, out var room))
+            {
+                // (the part of the room the fixture hangs over: a room that is not a rectangle has a box with other rooms in it)
+                bounds = room.Bounds;
+                var at = new Vector2(box.center.x, box.center.z);
+                if (room.Area < bounds.width * bounds.height * 0.97f)
+                    foreach (var c in room.Rects)
+                    {
+                        var part = Rect.MinMaxRect(c.xMin * HousePlan.Res, c.yMin * HousePlan.Res, c.xMax * HousePlan.Res, c.yMax * HousePlan.Res);
+                        if (part.Contains(at)) { bounds = part; break; }
+                    }
+            }
+            PackRect(s_Rects, k, new Vector3(box.center.x, box.min.y, box.center.z), box.extents.x, box.extents.z, light.range,
+                key ? light.transform.position.y : box.min.y, colour, bounds);
+        }
+
+        /// <summary>
+        /// Fixture k of the grids' array: the middle of its face (w: its light's reach), half of it along x (w: the height
+        /// its light hangs at) and along z — wound to face down —, its light (linear, as a lamp of that intensity), and its
+        /// room's rectangle (x, z from – to; a hand over the walls' axes: the room's own wall faces have their highlight,
+        /// the next room's floor has none).
+        /// </summary>
+        public static void PackRect(Vector4[] into, int k, Vector3 face, float halfX, float halfZ, float range, float lightY, Color light, Rect room)
+        {
+            const float over = 0.1f;
+            into[k * Stride] = new Vector4(face.x, face.y, face.z, range);
+            into[k * Stride + 1] = new Vector4(halfX, 0f, 0f, lightY);
+            into[k * Stride + 2] = new Vector4(0f, 0f, halfZ, 0f);
+            into[k * Stride + 3] = new Vector4(light.r, light.g, light.b, 0f);
+            into[k * Stride + 4] = new Vector4(room.xMin - over, room.yMin - over, room.xMax + over, room.yMax + over);
         }
 
         /// <summary>No lamps (the house is gone): a picture made later — another house, an editor tool — finds none of this one's.</summary>
@@ -59,6 +162,10 @@ namespace Stealth.Level
         {
             s_Near.Clear();
             Shader.SetGlobalFloat(CountId, 0f);
+            Shader.SetGlobalFloat(RectCountId, 0f);
+            Shader.SetGlobalFloat(RectKeysId, 0f);
+            s_RoomsOf = null;
+            s_Rooms.Clear();
         }
 
         /// <summary>
@@ -86,6 +193,8 @@ namespace Stealth.Level
         static void ResetStatics()
         {
             s_Ltc = default;
+            s_RoomsOf = default;
+            Rects = RectKeys = default;
             s_Bound = default;
         }
     }

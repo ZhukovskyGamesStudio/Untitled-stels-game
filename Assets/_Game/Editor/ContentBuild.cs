@@ -57,6 +57,7 @@ namespace Stealth.EditorTools
             string output = BuildVariants.ContentFolder(variant), done = DonePath(variant);
             bool shipping = BuildVariants.IsShipping(variant);
             if (File.Exists(done)) File.Delete(done);
+            Dx11Only();
             // (the development player's own content: its next cycle is a full build — its content changed)
             if (variant == BuildVariant.Development && File.Exists(DevCycle.StampPath)) File.Delete(DevCycle.StampPath);
             EnsureCatalogues();
@@ -88,6 +89,23 @@ namespace Stealth.EditorTools
             if (ok) { File.WriteAllText(stampPath, stamp); File.WriteAllText(done, DoneText(variant, DevCycle.ContentStamp())); }
             Debug.Log($"[Content] build: {report.summary.result}{(clean ? " (clean cache)" : "")} ({LayoutOf(variant)}, {compressionName}) in {report.summary.totalTime.TotalSeconds:0} s, {roots.Length} catalogues, {report.summary.totalErrors} errors, {report.summary.totalSize / (1024 * 1024)} MB → {output}");
             return ok;
+        }
+
+        /// <summary>
+        /// The Windows player runs DirectX 11 only: DX12 measured slower in Unity, and each graphics API listed compiles every
+        /// shader variant again (DX12 was ~half of the content's shader time). Called before the content and the player build,
+        /// so the setting holds even if the project settings are changed back.
+        /// </summary>
+        public static void Dx11Only()
+        {
+            var want = new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 };
+            var target = BuildTarget.StandaloneWindows64;
+            if (PlayerSettings.GetUseDefaultGraphicsAPIs(target) || !PlayerSettings.GetGraphicsAPIs(target).SequenceEqual(want))
+            {
+                PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
+                PlayerSettings.SetGraphicsAPIs(target, want);
+                Debug.Log("[Builder] Windows graphics APIs set to DirectX 11 only");
+            }
         }
 
         /// <summary>

@@ -63,9 +63,12 @@ namespace Stealth.EditorTools
             // in horizontal bands across every front (look-dev LAMPBIAS: 0.2 keeps all of the light on a locker door). For a
             // 512 px face of a room lamp that is about 1 cm of shift (0.03 was 1.4 mm), far inside 30 cm walls and slabs.
             // URP drops the normal bias of point lights (ShadowUtils.GetShadowBias), so theirs is left at 0.
+            // The numbers are in texels of the soft filter (3.5 wide); the size-aware filter the pipeline now gives every soft
+            // spot and point light counts one, so they are scaled to stay the offset they were (RoomLight.SizeAwareBias).
             bool point = light.type == LightType.Point;
-            light.shadowBias = point ? 0.2f : 0.03f;
-            light.shadowNormalBias = point ? 0f : 0.2f;
+            float filter = RoomLight.SizeAwareShadows ? RoomLight.SizeAwareBias : 1f;
+            light.shadowBias = (point ? 0.2f : 0.03f) * filter;
+            light.shadowNormalBias = (point ? 0f : 0.2f) * filter;
             light.shadowNearPlane = 0.1f;
             // The property setters are play-mode only; the serialized fields are what the asset keeps anyway.
             var data = new SerializedObject(light.GetUniversalAdditionalLightData());
@@ -185,6 +188,56 @@ namespace Stealth.EditorTools
             return root;
         }
 
+        /// <summary>
+        /// A small panel of a suspended ceiling's grid (CeilingGrid): one of the room lamp's two diffusers at half its
+        /// length (0.58 × 0.56 m), the same light under it, no pool of glow on the ceiling round it. How bright it burns,
+        /// how far it reaches and whether it is drawn as a light at all is set where it is hung (RoomLight.Panel).
+        /// </summary>
+        internal static GameObject BuildTroffer() => BuildFixture("Troffer", "ceiling_panel");
+
+        /// <summary>The grid's fluorescent fitting with a mirror louvre (1200 × 600): tubes on a glowing reflector behind the blades.</summary>
+        internal static GameObject BuildTrofferLouvre() => BuildFixture("TrofferLouvre", "ceiling_louvre", true);
+
+        /// <summary>The grid's round surface fitting: an opal dome.</summary>
+        internal static GameObject BuildTrofferDisc() => BuildFixture("TrofferDisc", "ceiling_disc");
+
+        /// <summary>The grid's bare batten: one tube under a narrow body.</summary>
+        internal static GameObject BuildTrofferBatten() => BuildFixture("TrofferBatten", "ceiling_batten");
+
+        /// <summary>
+        /// A fixture of a ceiling grid: the room lamp's light and look under another model (Tools/Blender/ceiling_fixtures.py;
+        /// its Eye parts glow with the lamp), one soft core of glow <paramref name="below"/> the ceiling, no pool of glow
+        /// on the ceiling round it.
+        /// </summary>
+        internal static GameObject BuildFixture(string name, string file, bool louvres = false)
+        {
+            var root = BuildRoomLight();
+            root.name = name;
+            var rl = root.GetComponent<RoomLight>();
+            Object.DestroyImmediate(root.transform.Find("PanelA").gameObject);
+            Object.DestroyImmediate(root.transform.Find("PanelB").gameObject);
+            var model = Model(file);
+            model.name = "Panel";
+            model.transform.SetParent(root.transform, false);
+            model.transform.SetAsFirstSibling();
+            // (laid into the ceiling's tiles, which hang under the slab — ArchitecturePlanner.PlanRoomCeilings: a slim
+            // panel at the slab was hidden above them)
+            model.transform.localPosition = new Vector3(0f, -CeilingGrid.TileDrop, 0f);
+            Paint(model, "LampHousing", louvres ? "LampPanel" : "LampHousing", "LampPanel");
+            NoShadows(model);
+            rl.Panels = new List<Renderer>(Parts(model, "Eye")).ToArray();
+            // (a louvre's white blades hide the tubes from the side and shine with their light)
+            rl.Louvres = louvres ? Parts(model, "Accent") : new Renderer[0];
+            // a flat diffuser glows evenly over its whole face (its own emission): no hot middle, no halo — the big
+            // lamp's round glow sprite on a square LED panel was a ball of light stuck to the ceiling
+            foreach (var c in rl.Cores) Object.DestroyImmediate(c.gameObject);
+            Object.DestroyImmediate(rl.Halo.gameObject);
+            rl.Cores = new Renderer[0];
+            rl.Halo = null;
+            rl.ShadowAnchor = root.transform.Find("ShadowAnchor").gameObject;
+            return root;
+        }
+
         internal const string LampCookiePath = SpritesDir + "/LampCookie.cubemap", SoftLampCookiePath = SpritesDir + "/LampCookieSoft.cubemap",
             PoolLampCookiePath = SpritesDir + "/LampCookiePool.cubemap";
 
@@ -230,12 +283,20 @@ namespace Stealth.EditorTools
         }).normalized;
 
         /// <summary>A lamp's shade (its Accent parts) glows by its bulb (the Eye parts): ShadeGlow.</summary>
-        internal static void LitFromInside(GameObject lamp)
+        internal static ShadeGlow LitFromInside(GameObject lamp)
         {
             var glow = lamp.AddComponent<ShadeGlow>();
             var all = lamp.GetComponentsInChildren<Renderer>();
             glow.Shades = all.Where(r => r.name.StartsWith("Accent")).ToArray();
             glow.Bulbs = all.Where(r => r.name.StartsWith("Eye")).ToArray();
+            return glow;
         }
+
+        /// <summary>
+        /// The up light of an open cloth shade as a share of its cone's down light (ShadeGlow.UpShare). A shade open at the
+        /// top and the bottom is a "general diffuse" luminaire in the CIE classes (40–60 % of its light up); the floor lamp's
+        /// empire shade is narrower at the top, a bedside drum smaller and lower: a little less up.
+        /// </summary>
+        internal const float FloorLampUp = 0.6f, TableLampUp = 0.5f;
     }
 }

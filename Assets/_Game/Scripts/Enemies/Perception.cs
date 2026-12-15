@@ -134,6 +134,8 @@ namespace Stealth.Enemies
             float sum = (0.2126f * a.r + 0.7152f * a.g + 0.0722f * a.b) * RenderSettings.ambientIntensity * s.AmbientWeight;
             foreach (var src in LightSource.All)
             {
+                // (a ceiling grid's panel — hundreds a house — out of reach by what it remembers: no call into the engine)
+                if (src.Still && (point - src.StillAt).sqrMagnitude >= src.StillRange * src.StillRange) continue;
                 // (the cheap range test first: most lamps of the house are out of reach, and Brightness is four native calls)
                 var light = src.Light;
                 if (light == null) continue;

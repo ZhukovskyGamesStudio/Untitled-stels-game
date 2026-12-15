@@ -12,7 +12,6 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
-  - _ENVIRONMENTREFLECTIONS_OFF
   - _METALLICSPECGLOSSMAP
   - _NORMALMAP
   - _OCCLUSIONMAP
@@ -116,13 +115,15 @@ Material:
     - _EdgeWear: 0.495
     - _EmissionIntensity: 1
     - _EmissionIntensityUnit: 0
-    - _EnvironmentReflections: 0
+    - _EnvironmentReflections: 1
     - _Finish: 0
     - _FloorDirt: 0.45
     - _FloorHeight: 4.45
+    - _Fuzz: 0
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
+    - _GrazeSheen: 0
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.005
@@ -140,7 +141,7 @@ Material:
     - _ShapeSlice: 0
     - _ShapeUv: 1
     - _SheenVary: 0
-    - _Smoothness: 1
+    - _Smoothness: 1.0144452
     - _SmoothnessTextureChannel: 0
     - _SmudgeSheen: 0
     - _Smudges: 0.5

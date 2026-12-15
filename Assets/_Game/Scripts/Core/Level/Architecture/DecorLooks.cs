@@ -64,6 +64,19 @@ namespace Stealth.Level
             return LevelRandom.Mix(layout.Seed, Salt.RoomLooks, room.Id) & 0x7FFFFFFF;
         }
 
+        /// <summary>
+        /// The ceiling finish a wall face ends under: its room's own or the style's; none below the top storey of a tall
+        /// room (no ceiling there to end under).
+        /// </summary>
+        internal static Material CeilingOver(WallFace f, LevelLayout layout, StyleGeometry g)
+        {
+            var room = RoomOf(f, layout);
+            if (room == null) return g.CeilingFinish;
+            if (f.Floor != room.Floor + room.Levels - 1) return null;
+            int k = CeilingLookOf(room, g, layout);
+            return k >= 0 ? g.RoomLooks[k].Ceiling : g.CeilingFinish;
+        }
+
         /// <summary>The look of a room type with a ceiling of its own, or −1.</summary>
         internal static int CeilingLookOf(PlanRoom room, StyleGeometry g, LevelLayout layout)
         {

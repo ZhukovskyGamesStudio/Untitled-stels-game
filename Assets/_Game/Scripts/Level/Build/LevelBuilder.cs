@@ -59,6 +59,7 @@ namespace Stealth.Level
             root.name = $"Level_{l.Seed}";
             m_Site.Root = root.transform;
             LiveScreens.Clear();
+            LiveMirror.Clear();
 
             FrameBudget.Step = "house: slabs, roof, ground";
             // Ground under the building, slabs between floors (holes for stairs and atriums), the roof, the yard and its fence.
@@ -81,6 +82,7 @@ namespace Stealth.Level
             FrameBudget.Step = "house: lights, stairs";
             foreach (var r in l.Rooms) m_Fixtures.BuildLights(r);
             m_Fixtures.BuildProbes();
+            if (m_Site.Art.LiveMirror != null) m_Site.Place(m_Site.Art.LiveMirror, "LiveMirror", Vector3.zero, Quaternion.identity);
             foreach (var s in l.Stairs) m_Fixtures.BuildStair(s);
             yield return true;
             FrameBudget.Step = "house: doors, consoles, facade";

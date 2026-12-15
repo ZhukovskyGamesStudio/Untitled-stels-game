@@ -1,4 +1,5 @@
-"""Re-bakes only the edge channel (G) of the models' shape masks (<name>_m.png, shapebake.py) from the FBX as it is: the
+"""(Afterwards: python Tools/Art/shape_story.py - this writes RGB and the masks' alpha, the sheen pattern, is lost.)
+Re-bakes only the edge channel (G) of the models' shape masks (<name>_m.png, shapebake.py) from the FBX as it is: the
 FBX, its Shape UV set and the other channels stay. For a change of how edges are found (shapebake._material "edge")
 without a full re-bake — which runs every model script again and rewrites every FBX.
 

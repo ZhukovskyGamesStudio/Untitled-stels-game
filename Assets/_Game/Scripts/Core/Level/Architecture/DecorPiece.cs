@@ -15,6 +15,10 @@ namespace Stealth.Level
         PipeBend,
         /// <summary>Something hung on a wall for the look of it: <see cref="DecorPiece.Variant"/> is its <see cref="WallThing"/> (<see cref="StyleKit.Things"/>).</summary>
         WallThing,
+        /// <summary>The wall angle of a suspended ceiling: a thin strip under a tiled ceiling all round the room (<see cref="StyleKit.CeilingEdge"/>).</summary>
+        CeilingEdge,
+        /// <summary>A coved sheet skirting in place of the baseboard (<see cref="StyleGeometry.Cove"/>).</summary>
+        CoveBase,
     }
 
     /// <summary>One piece to place: a kit prefab (or a finish quad) and its transform; finishes carry their size in metres.</summary>

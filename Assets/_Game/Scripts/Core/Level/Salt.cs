@@ -55,5 +55,14 @@ namespace Stealth.Level
         public const int VaultShelves = 0x0B83;
         // when a player with hurt lungs coughs (TraumaRules.Coughs)
         public const int Cough = 0xC0F6;
+        // what of a room's ceiling grid burns as the house starts (CeilingGrid.StateOf)
+        public const int CeilingStates = 0xCE11;
+        // which fixture a room's ceiling grid hangs (CeilingGrid.FixtureOf)
+        public const int CeilingFixtures = 0xCE12;
+        // an abandoned house: which rooms and circuits have no power, which panels are dead, which one flickers (CeilingGrid)
+        public const int CeilingPower = 0xCE13;
+        public const int CeilingCircuits = 0xCE14;
+        public const int CeilingBroken = 0xCE15;
+        public const int CeilingFlicker = 0xCE16;
     }
 }

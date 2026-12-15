@@ -45,6 +45,9 @@ half _EdgePolish;
 half _SheenVary;
 half _Dust;
 half _SmudgeSheen;
+half _GrazeSheen;
+half _Fuzz;
+half _SmoothLift;
 half _ShapeShade;
 half _FloorDirt;
 float _FloorHeight;
@@ -104,12 +107,20 @@ half4 SampleClearCoatMap(float2 uv)     { return half4(0, 0, 0, 0); }
 // binds them): normals (RG, tangent space of the second UV set) and masks (occlusion R, outer edges G, cavities B).
 float _ShapesOff;               // (global: the player asked for the models as they were — Settings, Look)
 float _SpecularAAOff;           // (global, look tools: 1 = without specular anti-aliasing, to compare)
+float _GrazeSheenOff;           // (global, look tools: 1 = paint no glossier along the surface, to compare)
+float _ShaderSheenOn;           // (global, look tools: 1 = bring back the gloss patterns the shader lays from its shared wear and relief maps — clouds, wipes, fingerprints, hairlines, burnished edges; 0, the trial of 2026-12-13: gloss only from the textures)
+float _MicroShadowOff;         // (global, look tools: 1 = a texture's cavities do not shade lamp light, to compare)
+static float s_MicroAo = 1.0;   // the surface texture's own occlusion at this pixel (SurfaceForward sets it; SurfaceLighting shades lamps by it)
+float _FuzzOff;                 // (global, look tools: 1 = cloth without its fibres' sheen, to compare)
 // specular anti-aliasing (SurfaceForward): how much of the pixel's spread of normals counts as roughness, and the most
 // roughness it may add (HDRP's defaults)
-#define SpecularAAVariance 0.1
-#define SpecularAAThreshold 0.2
+// (2026-12-11: the kernel of Tokuyoshi & Kaplanyan 2021, Listing 5 — 1/2π — and a higher cap, short of the paper's 0.42:
+// bevels and rolled edges glittered under the ceiling panels)
+#define SpecularAAVariance 0.159
+#define SpecularAAThreshold 0.3
 #define SpecularAATexture 0.3                                          // (the share of the texture's bumps in it: SurfaceForward.hlsl)
 float _ShapesBound;             // (global: the arrays are there)
+float _PieceVary;               // (global: how far each piece of furniture's own shade goes, a share of its lightness; PieceHue)
 float _FinishWear;              // (global: how worn the style's rooms are — walls, floors, ceilings, trims; 0: clean)
 float _SurfaceView;             // (global, with _SURFACE_VIEW: 1 the colour, 2 smoothness, 3 metal, 4 occlusion — as the lighting gets them)
 TEXTURE2D_ARRAY(_ShapeNormals); SAMPLER(sampler_ShapeNormals);
@@ -119,7 +130,9 @@ TEXTURE2D_ARRAY(_ShapeMasks);   SAMPLER(sampler_ShapeMasks);
 half4 SurfaceMaskMap(float2 uv)
 {
     half4 m = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, uv);
-    m.a *= _Smoothness;
+    // (a finish smoother than the texture — chrome on the steel's — is not the texture times 1.6: its bright texels would
+    // all clip to a mirror and its unevenness grow; what is left to a mirror shrinks instead)
+    m.a = 1.0 - (1.0 - saturate(m.a * _Smoothness)) * (1.0 - _SmoothLift);
     return m;
 }
 

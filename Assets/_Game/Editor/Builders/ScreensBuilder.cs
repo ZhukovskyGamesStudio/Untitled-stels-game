@@ -333,7 +333,7 @@ namespace Stealth.EditorTools
             feed.depth = -20f;
             feed.allowHDR = false;
             feed.allowMSAA = false;
-            feed.cullingMask = ~((1 << 5) | (1 << LevelMetrics.WorldTextLayer)); // (no UI, no world-space text)
+            feed.cullingMask = ~((1 << 1) | (1 << 5) | (1 << LevelMetrics.WorldTextLayer)); // (no UI, no world-space text, no live mirror's view: TransparentFX)
             var data = feed.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = false;
             data.renderShadows = false;

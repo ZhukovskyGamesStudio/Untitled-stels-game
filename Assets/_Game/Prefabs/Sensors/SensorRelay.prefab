@@ -54,8 +54,8 @@ Light:
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
-    m_Bias: 0.03
-    m_NormalBias: 0.2
+    m_Bias: 0.105
+    m_NormalBias: 0.7
     m_NearPlane: 0.1
     m_CullingMatrixOverride:
       e00: 1
@@ -609,6 +609,13 @@ MonoBehaviour:
   DragShoulder: {x: 0, y: 0, z: 0}
   DragElbow: {x: 0, y: 0, z: 0}
   DragHand: {x: 0, y: 0, z: 0}
+  ToolUpper: {fileID: 0}
+  ToolFore: {fileID: 0}
+  ToolShoulder: {x: 0, y: 0, z: 0}
+  ToolElbow: {x: 0, y: 0, z: 0}
+  ToolHand: {x: 0, y: 0, z: 0}
+  WeaponStowed: {fileID: 0}
+  WeaponDrawn: {fileID: 0}
 --- !u!114 &4584201789935168366
 MonoBehaviour:
   m_ObjectHideFlags: 0

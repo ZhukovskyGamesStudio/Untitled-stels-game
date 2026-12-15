@@ -515,6 +515,8 @@ namespace Stealth.Level
         public float BasementLight = 0.45f;
         /// <summary>The settings of the soft warm light; whether this house has it — <see cref="RoomLighting.MoodOf"/>.</summary>
         internal LightMood Mood = new();
+        /// <summary>The ceiling grid's settings; null: the house hangs the old lamps (<see cref="CeilingGrid.Hangs"/>).</summary>
+        public CeilingGridSettings Ceiling;
 
         /// <summary>Size of the building's bounding box, metres (x, z).</summary>
         public float SizeX => Plan != null ? Plan.SizeX : 0f;

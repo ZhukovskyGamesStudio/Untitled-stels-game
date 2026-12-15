@@ -121,10 +121,42 @@ namespace Stealth.Level
         const float AlleyWidth = 6f;
         /// <summary>How far the city goes along and away from the street, metres from the house.</summary>
         public const float Reach = 90f;
-        /// <summary>How far along the street from the house cars are parked (further they are lost in the dark), metres.</summary>
-        public const float CarReach = 60f;
-        /// <summary>Buildings closer than this to the house get the facade's windows, shop fronts, balconies and pipes, metres.</summary>
-        public const float DetailReach = 40f;
+        /// <summary>How far along the street from the house cars are parked (further they are lost in the gas), metres.</summary>
+        public const float CarReach = 25f;
+        /// <summary>
+        /// Buildings closer than this to the house get the facade's windows, shop fronts, balconies and pipes, metres;
+        /// farther ones are their box and its painted facade (the gas round the house hides the difference: 2026-12-11,
+        /// the town was 1.2 M triangles, four fifths of them beyond 12 m).
+        /// </summary>
+        public const float DetailReach = 25f;
+        /// <summary>What stands on the ground farther than this from the house — cars, benches, bins, posts — is not made, metres.</summary>
+        public const float StreetReach = 25f;
+        /// <summary>…and trees farther than this (their crowns show over the gas a little longer), metres.</summary>
+        public const float TreeReach = 40f;
+
+        /// <summary>
+        /// Is a model of <paramref name="kind"/> made <paramref name="gap"/> metres from the house? Lamps always (each has
+        /// its light), the facades' kit and the roofs' by their building (<see cref="DetailReach"/>).
+        /// </summary>
+        public static bool Made(CityPropKind kind, float gap) => kind switch
+        {
+            CityPropKind.TreeA or CityPropKind.TreeB or CityPropKind.TreeC => gap <= TreeReach,
+            CityPropKind.Bench or CityPropKind.Bin or CityPropKind.Hydrant or CityPropKind.Bollard or CityPropKind.TrafficLight
+                or CityPropKind.BusStop or CityPropKind.Manhole or CityPropKind.Planter
+                or CityPropKind.Sedan or CityPropKind.Hatchback or CityPropKind.Van => gap <= StreetReach,
+            _ => true,
+        };
+
+        /// <summary>Takes out of the town what stands too deep in the gas to be seen from the house (<see cref="Made"/>).</summary>
+        static void Trim(City c, Rect house)
+        {
+            c.Props.RemoveAll(p =>
+            {
+                float dx = Mathf.Max(0f, Mathf.Max(house.xMin - p.Position.x, p.Position.x - house.xMax));
+                float dz = Mathf.Max(0f, Mathf.Max(house.yMin - p.Position.z, p.Position.z - house.yMax));
+                return !Made(p.Kind, Mathf.Sqrt(dx * dx + dz * dz));
+            });
+        }
         /// <summary>A storey of the facade textures (Tools/Art/generate_city.py: 4 bays x 4 storeys per tile) — the house's own.</summary>
         public const float Storey = LevelMetrics.FloorHeight;
         /// <summary>A storey's top, the cornice under the parapet starts this far below it, metres (street.py: the windows' heads end under it).</summary>
@@ -349,6 +381,7 @@ namespace Stealth.Level
                 TrafficLight(c, e, cross.lo - CrossWalk - 0.6f, Walk - 0.4f, 1f);
                 TrafficLight(c, e, cross.hi + CrossWalk + 0.6f, roadOut + 0.4f, -1f);
             }
+            Trim(c, house);
             return c;
         }
 

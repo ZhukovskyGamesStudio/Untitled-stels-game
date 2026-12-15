@@ -238,7 +238,7 @@ EOF
       echo "run: another USG.exe is running - close it first (ALONGSIDE=1 to run next to it)"; exit 1
     fi
     # what the house and the render are like: the same for one window or a window per seed
-    house=(${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${HOSTILE:+-hostile} ${KINDS:+-kinds $KINDS} ${HOUSEKIND:+-housekind $HOUSEKIND} ${HOUSES:+-houses $HOUSES} ${SPECIALTY:+-specialty $SPECIALTY} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SHAPESKIP:+-shapeskip $SHAPESKIP} ${NOSTREAM:+-nostream} ${POINTLAMPS:+-pointlamps} ${NOPROXIES:+-noshadowproxies} ${NOSHADOWCACHE:+-noshadowcache} ${MERGEZTEST:+-mergeztest $MERGEZTEST} ${SOFTSHADOWS:+-softshadows $SOFTSHADOWS} ${GFXAPI:+-force-$GFXAPI} ${DEPTHPRIMING:+-depthpriming $DEPTHPRIMING})
+    house=(${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${HOSTILE:+-hostile} ${KINDS:+-kinds $KINDS} ${HOUSEKIND:+-housekind $HOUSEKIND} ${HOUSES:+-houses $HOUSES} ${SPECIALTY:+-specialty $SPECIALTY} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SHAPESKIP:+-shapeskip $SHAPESKIP} ${NOSTREAM:+-nostream} ${POINTLAMPS:+-pointlamps} ${NOGRID:+-nogrid} ${TIME:+-time $TIME} ${NOPROXIES:+-noshadowproxies} ${NOSHADOWCACHE:+-noshadowcache} ${MERGEZTEST:+-mergeztest $MERGEZTEST} ${SOFTSHADOWS:+-softshadows $SOFTSHADOWS} ${GFXAPI:+-force-$GFXAPI} ${DEPTHPRIMING:+-depthpriming $DEPTHPRIMING})
     if [ -n "${SEEDS:-}" ] && [ "$clients" -eq 0 ]; then
       # one quiet window per seed, all at once: shots in Builds/shots/<scenario>_<seed>, logs in Builds/host_<seed>.log
       exe="$ROOT/Builds/$vdir/USG.exe"

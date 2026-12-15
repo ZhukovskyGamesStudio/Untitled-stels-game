@@ -58,6 +58,12 @@ namespace Stealth.Enemies
         public float RoomLampCone = 0f;
         [Range(0f, 170f), Tooltip("Full brightness inside this cone, degrees; it fades out to RoomLampCone")]
         public float RoomLampInner = 130f;
+        [Tooltip("The white of the house's ceiling lamps (sRGB): one kind of tube everywhere. In a house with a warm mood, this white in that mood.")]
+        public Color LampWhite = new(1f, 0.96f, 0.9f);
+        [Range(0f, 1f), Tooltip("How far each ceiling lamp's own colour (by its room's kind and its zone) goes to LampWhite: 0 keeps the rooms' and zones' colours, 1 - one white through the house. The colour's brightness is kept either way, so robots see the same.")]
+        public float LampUnify = 1f;
+        [Tooltip("The colour temperature the eye is adapted to (kelvin): a house's lamps of this temperature draw white, warmer ones warm (HouseLook → Light). 4500: a 4000 K tube draws the old lamp white")]
+        public float LampAdapted = 4500f;
     }
 
     /// <summary>How sounds travel to microphones (PerceptionConfig).</summary>

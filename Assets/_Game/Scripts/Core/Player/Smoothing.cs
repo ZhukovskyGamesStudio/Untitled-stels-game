@@ -46,6 +46,12 @@ namespace Stealth.Player
         public float Sharpen = 0.35f;
         [Range(-1f, 0f), Tooltip("Textures are read this many detail levels sharper under the temporal filter (it averages the extra detail back): 0 = as without it. Lower shimmers more.")]
         public float MipBias = 0f;
+        [Range(0f, 1f), Tooltip("Where a surface was hidden behind something nearer a frame ago (the wall behind a drawer that slid away), the temporal filter drops that much of its old frames (Game.TaaDisocclusionFeature): 1 — all, no ghost of the mover; 0 — off, as URP's own filter")]
+        public float Disocclusion = 1f;
+        [Range(0.005f, 0.2f), Tooltip("How much nearer than the surface last frame's depth must be to count as hidden, as a share of its distance: more keeps old frames under fast camera moves, less catches movers close to what is behind them")]
+        public float DisocclusionMargin = 0.03f;
+        [Range(0f, 0.3f), Tooltip("The same margin's part in metres, added to the share")]
+        public float DisocclusionMetres = 0.03f;
 
         [Header("Mipmap streaming (P12)")]
         [Tooltip("Textures keep on the card only the detail levels the cameras need (a surface across the room: its small levels). Off: every level of every texture, as before")]

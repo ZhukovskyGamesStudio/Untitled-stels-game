@@ -1459,32 +1459,32 @@ MonoBehaviour:
     RestFoot: {x: 0.37199992, y: 0.0034314704, z: -0.2720001}
     FootInKnee: {x: -0.007880896, y: -0.24007618, z: 0.007880777}
     KneeHint: {x: -0.073677555, y: 0.9945568, z: 0.073677555}
-    Upper: 0.22255537
     Lower: 0.24033475
+    Upper: 0.22255537
     Group: 1
   - Hip: {fileID: 8267220078375089939}
     Knee: {fileID: 8933579773731863995}
     RestFoot: {x: -0.37199992, y: 0.0034314704, z: -0.2720001}
     FootInKnee: {x: 0.008346021, y: -0.24011604, z: 0.008015126}
     KneeHint: {x: 0.073677555, y: 0.9945568, z: 0.073677555}
-    Upper: 0.22255124
     Lower: 0.2403947
+    Upper: 0.22255124
     Group: 0
   - Hip: {fileID: 2519891886024367610}
     Knee: {fileID: 8435929083410940763}
     RestFoot: {x: 0.37199992, y: 0.0034314704, z: 0.272}
     FootInKnee: {x: -0.007848829, y: -0.24015656, z: -0.007848769}
     KneeHint: {x: -0.073677555, y: 0.9945568, z: -0.073677555}
-    Upper: 0.22247152
     Lower: 0.24041294
+    Upper: 0.22247152
     Group: 0
   - Hip: {fileID: 8595437385632442201}
     Knee: {fileID: 3008189169430857565}
     RestFoot: {x: -0.37199992, y: 0.0034314704, z: 0.272}
     FootInKnee: {x: 0.007880807, y: -0.24007623, z: -0.0078808665}
     KneeHint: {x: 0.073677555, y: 0.9945568, z: -0.073677555}
-    Upper: 0.22255532
     Lower: 0.2403348
+    Upper: 0.22255532
     Group: 1
 --- !u!136 &3049548290216021366
 CapsuleCollider:
@@ -1553,6 +1553,13 @@ MonoBehaviour:
   DragShoulder: {x: 0, y: 0, z: 0}
   DragElbow: {x: 0, y: 0, z: 0}
   DragHand: {x: 0, y: 0, z: 0}
+  ToolUpper: {fileID: 0}
+  ToolFore: {fileID: 0}
+  ToolShoulder: {x: 0, y: 0, z: 0}
+  ToolElbow: {x: 0, y: 0, z: 0}
+  ToolHand: {x: 0, y: 0, z: 0}
+  WeaponStowed: {fileID: 0}
+  WeaponDrawn: {fileID: 0}
 --- !u!114 &1625958547228567579
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1574,18 +1581,19 @@ MonoBehaviour:
     Dark: []
     Light: {fileID: 5699257969054504303}
     Emission: 2.5
-  PatchPrefab: {fileID: 0}
-  Tracer: {fileID: 0}
-  Muzzle: {fileID: 0}
-  Tripod: {fileID: 0}
   Profile: {fileID: 11400000, guid: 6b8c54c2fdb39d0409041d49a91cf86c, type: 2}
   Eye: {fileID: 777625138028664637}
   RadioRipplePrefab: {fileID: 6632636445288678081, guid: 265ebd535c076e54383c1be7dbd55814, type: 3}
+  Mouth: {fileID: 0}
   StompRipplePrefab: {fileID: 7436150232482711930, guid: 76ff5a0637d2a964988081b592592b80, type: 3}
   Lidar: {fileID: 0}
   CargoMesh: {fileID: 0}
   CargoRenderer: {fileID: 0}
   CargoVisuals: {fileID: 0}
+  PatchPrefab: {fileID: 0}
+  Tracer: {fileID: 0}
+  Muzzle: {fileID: 0}
+  Tripod: {fileID: 0}
 --- !u!114 &7324907046829103343
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1756,8 +1764,8 @@ Light:
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
-    m_Bias: 0.03
-    m_NormalBias: 0.2
+    m_Bias: 0.105
+    m_NormalBias: 0.7
     m_NearPlane: 0.1
     m_CullingMatrixOverride:
       e00: 1

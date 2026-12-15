@@ -212,6 +212,9 @@ namespace Stealth.Dev
             };
             var spots = l.Rooms.Where(r => r.Type is RoomType.Corridor or RoomType.Hall or RoomType.Lobby).OrderByDescending(r => r.Area).Take(14)
                 .Concat(l.Rooms.Where(r => r.Type is not (RoomType.Corridor or RoomType.Hall or RoomType.Lobby)).OrderByDescending(r => r.Area).Take(8)).ToList();
+            // (PERFQUICK=1: the biggest room only, then what a switched pass does to the card's time, frame by frame)
+            bool quick = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("PERFQUICK"));
+            if (quick) spots = spots.Where(r => r.Type is not (RoomType.Corridor or RoomType.Hall or RoomType.Lobby)).Take(1).ToList();
             var worstPose = views[0];
             float worstMs = 0f;
             var sweep = new System.Collections.Generic.List<(float ms, string line)>();
@@ -245,6 +248,45 @@ namespace Stealth.Dev
                 while (Time.realtimeSinceStartup - t2 < 3f) { worstProfile.Sample(); yield return null; }
                 Log($"perf worst view: {worstProfile.Summary()}; " + string.Join(", ", counters.Select(c => $"{c.label} {(c.rec.Valid ? c.rec.LastValue : -1)}")));
                 foreach (var line in worstProfile.Top(24)) Log("perf worst top: " + line);
+            }
+            if (quick)
+            {
+                // the card's time in quarter seconds while one thing is switched off and on again: a step that holds is
+                // that thing's cost, one that fades is something the switch only disturbed
+                var timing = new FrameTiming[1];
+                var setpass = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "SetPass Calls Count");
+                var casters = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Shadow Casters Count");
+                IEnumerator Series(string what, float seconds)
+                {
+                    var parts = new System.Collections.Generic.List<string>();
+                    float end = Time.realtimeSinceStartup + seconds;
+                    while (Time.realtimeSinceStartup < end)
+                    {
+                        double gpu = 0, sp = 0, sc = 0;
+                        int n = 0;
+                        float t = Time.realtimeSinceStartup;
+                        while (Time.realtimeSinceStartup - t < 0.25f)
+                        {
+                            FrameTimingManager.CaptureFrameTimings();
+                            if (FrameTimingManager.GetLatestTimings(1, timing) > 0) { gpu += timing[0].gpuFrameTime; sp += setpass.Valid ? setpass.LastValue : 0; sc += casters.Valid ? casters.LastValue : 0; n++; }
+                            yield return null;
+                        }
+                        if (n > 0) parts.Add($"{gpu / n:0.0}/{sp / n:0}/{sc / n:0}");
+                    }
+                    Log($"perf series [{what}] gpu ms/setpass/shadow casters: " + string.Join(" ", parts));
+                }
+                DevFlags.PinnedPicture = true;
+                yield return Series("as it is", 3f);
+                foreach (var (label, off) in PerfToggles())
+                {
+                    if (label is "nothing" || label.StartsWith("room culling") || label.StartsWith("robots")) continue;
+                    var undo = off();
+                    yield return Series("without " + label, 6f);
+                    undo?.Invoke();
+                    yield return Series("back with " + label, 4f);
+                }
+                setpass.Dispose();
+                casters.Dispose();
             }
             // what the worst view draws, by the kind of thing: triangles and renderers in sight of a camera or a shadow map
             var drawn = new System.Collections.Generic.Dictionary<string, (long tris, int renderers)>();
@@ -340,6 +382,27 @@ namespace Stealth.Dev
                     if ((l.type == LightType.Directional) == directional && l.shadows != LightShadows.None && l.shadows != to) { changed.Add((l, l.shadows)); l.shadows = to; }
                 return () => { foreach (var (l, sh) in changed) if (l != null) l.shadows = sh; };
             };
+            yield return ($"the room's light on the {Stealth.Level.RoomGIObjects.Count} things of the stock shader (a property block each)", () =>
+            {
+                Debug.Log("[AUTOTEST perf] stock-shader things: " + Stealth.Level.RoomGIObjects.Describe());
+                Stealth.Level.RoomGIObjects.Enabled = false;
+                return () => Stealth.Level.RoomGIObjects.Enabled = true;
+            });
+            // (the surface shader's own parts, by its globals)
+            System.Func<System.Action> Global(string name, float to) => () =>
+            {
+                float was = Shader.GetGlobalFloat(name);
+                Shader.SetGlobalFloat(name, to);
+                return () => Shader.SetGlobalFloat(name, was);
+            };
+            yield return ("surface: the fixtures' rectangles", Global("_StealthRectsOff", 1f));
+            yield return ("surface: the fixtures' rectangles (no highlights)", Global("_StealthRectsOff", 4f));
+            yield return ("surface: furniture's shade of the fixtures", Global("_StealthShadeOff", 1f));
+            yield return ("surface: furniture's shade of the bounce", Global("_StealthSkyOff", 1f));
+            yield return ("surface: the room's solved light", Global("_RoomGIStrength", 0f));
+            yield return ("surface: panels as rectangles", Global("_StealthArea", 0f));
+            yield return ("surface: own lighting (the stock one instead)", Global("_StealthBrdf", 0f));
+            yield return ("new pictures of the rooms' probes", () => { DevFlags.NoRoomProbes = true; return () => DevFlags.NoRoomProbes = false; });
             yield return ("soft shadows of lamps (hard)", Lights(false, LightShadows.Hard));
             yield return ("shadows of lamps", Lights(false, LightShadows.None));
             yield return ("shadows of the moon", Lights(true, LightShadows.None));

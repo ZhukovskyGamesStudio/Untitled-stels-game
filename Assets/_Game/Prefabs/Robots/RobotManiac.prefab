@@ -87,8 +87,8 @@ Light:
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
-    m_Bias: 0.03
-    m_NormalBias: 0.2
+    m_Bias: 0.105
+    m_NormalBias: 0.7
     m_NearPlane: 0.1
     m_CullingMatrixOverride:
       e00: 1
@@ -1443,16 +1443,16 @@ MonoBehaviour:
     RestFoot: {x: 0.16999035, y: 0.0104214065, z: 0.11664838}
     FootInKnee: {x: 0.00047270954, y: -0.50629157, z: 0.043365255}
     KneeHint: {x: 0.21905945, y: -0.9240528, z: 0.31327215}
-    Upper: 0.59584713
     Lower: 0.5081456
+    Upper: 0.59584713
     Group: 1
   - Hip: {fileID: 4747613812873111072}
     Knee: {fileID: 5229933352691261624}
     RestFoot: {x: -0.17000961, y: 0.010421406, z: 0.11664838}
     FootInKnee: {x: -0.00085800886, y: -0.5062915, z: 0.04336658}
     KneeHint: {x: -0.21912594, y: -0.92403865, z: 0.31326735}
-    Upper: 0.5958329
     Lower: 0.5081461
+    Upper: 0.5958329
     Group: 0
 --- !u!136 &5302441897724854973
 CapsuleCollider:
@@ -1521,6 +1521,13 @@ MonoBehaviour:
   DragShoulder: {x: 0.34, y: 1.6, z: 0.08}
   DragElbow: {x: 0.38, y: 1.18, z: 0.1}
   DragHand: {x: 0.34, y: 0.64, z: 0.21}
+  ToolUpper: {fileID: 0}
+  ToolFore: {fileID: 0}
+  ToolShoulder: {x: 0, y: 0, z: 0}
+  ToolElbow: {x: 0, y: 0, z: 0}
+  ToolHand: {x: 0, y: 0, z: 0}
+  WeaponStowed: {fileID: 0}
+  WeaponDrawn: {fileID: 0}
 --- !u!114 &2125129932022960003
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1542,18 +1549,19 @@ MonoBehaviour:
     Dark: []
     Light: {fileID: 3726095007869762554}
     Emission: 2.5
-  PatchPrefab: {fileID: 0}
-  Tracer: {fileID: 0}
-  Muzzle: {fileID: 0}
-  Tripod: {fileID: 0}
   Profile: {fileID: 11400000, guid: 767b4e94a898b184f901e42cbb8574df, type: 2}
   Eye: {fileID: 3093040965200304557}
   RadioRipplePrefab: {fileID: 6632636445288678081, guid: 265ebd535c076e54383c1be7dbd55814, type: 3}
+  Mouth: {fileID: 0}
   StompRipplePrefab: {fileID: 7436150232482711930, guid: 76ff5a0637d2a964988081b592592b80, type: 3}
   Lidar: {fileID: 0}
   CargoMesh: {fileID: 0}
   CargoRenderer: {fileID: 0}
   CargoVisuals: {fileID: 0}
+  PatchPrefab: {fileID: 0}
+  Tracer: {fileID: 0}
+  Muzzle: {fileID: 0}
+  Tripod: {fileID: 0}
 --- !u!114 &2916735900836296905
 MonoBehaviour:
   m_ObjectHideFlags: 0

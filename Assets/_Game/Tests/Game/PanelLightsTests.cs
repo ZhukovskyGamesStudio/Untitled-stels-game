@@ -63,5 +63,26 @@ namespace Stealth.Tests
             Assert.AreEqual(2f * PanelLights.PanelOffset, (a - b).magnitude, 1e-4f, "the two panels' middles");
             Assert.AreEqual(PanelLights.FaceDrop, Vector3.Dot((a + b) * 0.5f - fixture.MultiplyPoint3x4(Vector3.zero), facing), 1e-4f, "under the fixture's origin");
         }
+            [Test]
+        public void AGridsFixtureIsARectangleFacingDownInItsOwnRoom()
+        {
+            var data = new Vector4[PanelLights.MaxRects * PanelLights.Stride];
+            PanelLights.PackRect(data, 3, new Vector3(4f, 2.9f, 7f), 0.58f, 0.28f, 7.5f, 2.6f, new Color(1f, 0.9f, 0.8f), new Rect(1f, 5f, 6f, 4f));
+            int at = 3 * PanelLights.Stride;
+            Vector3 hx = data[at + 1], hy = data[at + 2];
+            Assert.Less(Vector3.Dot(Vector3.Cross(hx, hy), Vector3.up), 0f, "wound to face down: the shader's integral is over the side the light leaves by");
+            Assert.AreEqual(7.5f, data[at].w, 1e-5f, "its reach");
+            Assert.AreEqual(2.6f, data[at + 1].w, 1e-5f, "the height of its light (the shader finds a light of its own by it)");
+            // the room's rectangle, a hand over the walls' axes
+            Assert.That(data[at + 4].x, Is.InRange(0.85f, 0.95f));
+            Assert.That(data[at + 4].w, Is.InRange(9.05f, 9.15f));
+            // every fixture prefab of the grid has a diffuser to take the rectangle from
+            foreach (var name in new[] { "Troffer", "TrofferLouvre", "TrofferDisc", "TrofferBatten" })
+            {
+                var lamp = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Level/{name}.prefab").GetComponent<RoomLight>();
+                Assert.That(lamp.Panels != null && lamp.Panels.Length > 0 && lamp.Panels[0] != null, $"{name}: a diffuser");
+                Assert.AreEqual(0, lamp.Cores == null ? 0 : lamp.Cores.Length, $"{name}: no round glow on a flat diffuser");
+            }
+        }
     }
 }

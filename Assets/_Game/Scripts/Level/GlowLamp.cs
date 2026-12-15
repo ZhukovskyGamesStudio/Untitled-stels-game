@@ -16,10 +16,20 @@ namespace Stealth.Level
         [SerializeField] internal Renderer[] Bulbs = new Renderer[0];
         [Tooltip("How far over the top of the glowing part the light hangs, metres (right at it the light burns a white disc into the furniture).")]
         [SerializeField] internal float Lift = 0.5f;
+        [Tooltip("The light the eye sees, in the shade itself (a table lamp). With it the lamp above is the game's only: robots count it, nothing draws it.")]
+        [SerializeField] internal Light Picture;
 
         void OnEnable()
         {
             VisualStyles.GeometryChanged.Listen(Apply);
+            // The picture's light is in the shade, where the eye expects it; the game keeps the old one over the shade
+            // (a cone from up there takes in whoever stands by the table — from inside the shade it would light knees only).
+            if (Picture != null && Lamp != null)
+            {
+                Lamp.shadows = LightShadows.None; // (the light budget takes up lights with shadows only)
+                Lamp.enabled = false;
+                if (Lamp.TryGetComponent<LightSource>(out var source)) source.Undrawn = true;
+            }
             Apply();
         }
 
@@ -45,7 +55,9 @@ namespace Stealth.Level
                     any = true;
                 }
             if (Lamp.gameObject.activeSelf != any) Lamp.gameObject.SetActive(any);
+            if (Picture != null && Picture.gameObject.activeSelf != any) Picture.gameObject.SetActive(any);
             if (!any) return;
+            if (Picture != null) Picture.transform.SetPositionAndRotation(box.center, Quaternion.LookRotation(Vector3.down, Vector3.forward));
             Lamp.transform.SetPositionAndRotation(Above(box, Lift), Quaternion.LookRotation(Vector3.down, Vector3.forward));
         }
     }

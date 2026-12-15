@@ -1363,64 +1363,64 @@ MonoBehaviour:
     RestFoot: {x: -0.43044308, y: 0.000066164954, z: -0.42515334}
     FootInKnee: {x: -0.16561984, y: -0.3509753, z: -0.18153958}
     KneeHint: {x: -0.50872713, y: 0.7976956, z: -0.32384947}
-    Upper: 0.33377013
     Lower: 0.42845094
+    Upper: 0.33377013
     Group: 0
   - Hip: {fileID: 3774437946729398202}
     Knee: {fileID: 4767091913850407302}
     RestFoot: {x: 0.4300252, y: 0.0005208005, z: -0.4250643}
     FootInKnee: {x: 0.17132953, y: -0.35138237, z: -0.17405891}
     KneeHint: {x: 0.5125152, y: 0.79533553, z: -0.3236814}
-    Upper: 0.33505845
     Lower: 0.4279251
+    Upper: 0.33505845
     Group: 1
   - Hip: {fileID: 5576238230510891549}
     Knee: {fileID: 1115023628022012669}
     RestFoot: {x: -0.600449, y: 0.0005210663, z: -0.12988418}
     FootInKnee: {x: -0.23639637, y: -0.35137865, z: -0.061396666}
     KneeHint: {x: -0.64944094, y: 0.75266284, z: -0.108282976}
-    Upper: 0.3350533
     Lower: 0.42792493
+    Upper: 0.3350533
     Group: 1
   - Hip: {fileID: 7094397033236125963}
     Knee: {fileID: 2858147157332393933}
     RestFoot: {x: 0.6008774, y: 0.00004260443, z: -0.12950893}
     FootInKnee: {x: 0.23682472, y: -0.35044354, z: -0.0682129}
     KneeHint: {x: 0.6449264, y: 0.7570407, z: -0.10468652}
-    Upper: 0.33293706
     Lower: 0.4284269
+    Upper: 0.33293706
     Group: 0
   - Hip: {fileID: 4647106607260409807}
     Knee: {fileID: 3139970705059632866}
     RestFoot: {x: 0.588917, y: 0.000023032799, z: 0.21118978}
     FootInKnee: {x: 0.24038708, y: -0.34556738, z: 0.07660408}
     KneeHint: {x: 0.63573855, y: 0.76044875, z: 0.13249196}
-    Upper: 0.3250703
     Lower: 0.4278679
+    Upper: 0.3250703
     Group: 1
   - Hip: {fileID: 3115931108823294737}
     Knee: {fileID: 7368189377236499969}
     RestFoot: {x: -0.58852094, y: 0.00052520767, z: 0.21145236}
     FootInKnee: {x: -0.23139435, y: -0.35132065, z: 0.07841}
     KneeHint: {x: -0.64035815, y: 0.75580865, z: 0.1367288}
-    Upper: 0.33497295
     Lower: 0.42792252
+    Upper: 0.33497295
     Group: 0
   - Hip: {fileID: 7708709091293110219}
     Knee: {fileID: 4276849859082193710}
     RestFoot: {x: 0.38098386, y: 0.0005150656, z: 0.5076952}
     FootInKnee: {x: 0.1499044, y: -0.35146266, z: 0.19268009}
     KneeHint: {x: 0.27419317, y: 0.7829782, z: 0.55835766}
-    Upper: 0.33516967
     Lower: 0.42792866
+    Upper: 0.33516967
     Group: 0
   - Hip: {fileID: 5953666700116333816}
     Knee: {fileID: 3576266722462140218}
     RestFoot: {x: -0.3814979, y: 0.000052512612, z: 0.50773084}
     FootInKnee: {x: -0.14511359, y: -0.35070342, z: 0.19876859}
     KneeHint: {x: -0.27077994, y: 0.7858163, z: 0.55603135}
-    Upper: 0.33334208
     Lower: 0.42843878
+    Upper: 0.33334208
     Group: 1
 --- !u!65 &8738877257772462915
 BoxCollider:
@@ -1465,6 +1465,13 @@ MonoBehaviour:
   DragShoulder: {x: 0, y: 0, z: 0}
   DragElbow: {x: 0, y: 0, z: 0}
   DragHand: {x: 0, y: 0, z: 0}
+  ToolUpper: {fileID: 0}
+  ToolFore: {fileID: 0}
+  ToolShoulder: {x: 0, y: 0, z: 0}
+  ToolElbow: {x: 0, y: 0, z: 0}
+  ToolHand: {x: 0, y: 0, z: 0}
+  WeaponStowed: {fileID: 0}
+  WeaponDrawn: {fileID: 0}
 --- !u!114 &3611417214334656427
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2419,8 +2426,8 @@ Light:
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
-    m_Bias: 0.03
-    m_NormalBias: 0.2
+    m_Bias: 0.105
+    m_NormalBias: 0.7
     m_NearPlane: 0.1
     m_CullingMatrixOverride:
       e00: 1

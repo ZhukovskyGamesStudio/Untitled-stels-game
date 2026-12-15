@@ -457,6 +457,13 @@ MonoBehaviour:
   DragShoulder: {x: 0, y: 0, z: 0}
   DragElbow: {x: 0, y: 0, z: 0}
   DragHand: {x: 0, y: 0, z: 0}
+  ToolUpper: {fileID: 0}
+  ToolFore: {fileID: 0}
+  ToolShoulder: {x: 0, y: 0, z: 0}
+  ToolElbow: {x: 0, y: 0, z: 0}
+  ToolHand: {x: 0, y: 0, z: 0}
+  WeaponStowed: {fileID: 0}
+  WeaponDrawn: {fileID: 0}
 --- !u!114 &4212224493601868402
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -477,18 +484,19 @@ MonoBehaviour:
     Dark: []
     Light: {fileID: 6573465201405312630}
     Emission: 2.5
-  PatchPrefab: {fileID: 259616207319735882, guid: ae087046e28e5034588d55a9689bca2f, type: 3}
-  Tracer: {fileID: 0}
-  Muzzle: {fileID: 0}
-  Tripod: {fileID: 0}
   Profile: {fileID: 11400000, guid: d6995ccec2aa39f4a91fffffc1199eaa, type: 2}
   Eye: {fileID: 2842476179499869140}
   RadioRipplePrefab: {fileID: 6632636445288678081, guid: 265ebd535c076e54383c1be7dbd55814, type: 3}
+  Mouth: {fileID: 0}
   StompRipplePrefab: {fileID: 7436150232482711930, guid: 76ff5a0637d2a964988081b592592b80, type: 3}
   Lidar: {fileID: 0}
   CargoMesh: {fileID: 0}
   CargoRenderer: {fileID: 0}
   CargoVisuals: {fileID: 0}
+  PatchPrefab: {fileID: 259616207319735882, guid: ae087046e28e5034588d55a9689bca2f, type: 3}
+  Tracer: {fileID: 0}
+  Muzzle: {fileID: 0}
+  Tripod: {fileID: 0}
 --- !u!114 &1048898269234865430
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -666,8 +674,8 @@ Light:
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
-    m_Bias: 0.03
-    m_NormalBias: 0.2
+    m_Bias: 0.105
+    m_NormalBias: 0.7
     m_NearPlane: 0.1
     m_CullingMatrixOverride:
       e00: 1

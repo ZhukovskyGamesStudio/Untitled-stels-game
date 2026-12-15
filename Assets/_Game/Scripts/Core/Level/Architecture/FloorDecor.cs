@@ -100,6 +100,29 @@ namespace Stealth.Level
         }
 
         /// <summary>
+        /// A lower band that runs down to the floor itself: glazed tiles and mosaic. A painted or padded band (a ward's
+        /// wall protection, a corridor's oil-painted dado) ends on a skirting like any wall: without one the wall met the
+        /// floor in a bare line, the first thing that read as drawn (2026-12-13).
+        /// </summary>
+        /// <summary>
+        /// A ceiling of tiles in a grid (acoustic board, metal trays): its edge rests on a wall angle all round the room —
+        /// the thin line that ends a wall under it. Plaster runs into the wall with nothing.
+        /// </summary>
+        public static bool HangsInAGrid(Material ceiling)
+        {
+            if (ceiling == null) return false;
+            string n = ceiling.name;
+            return n.Contains("CeilingTiles") || n.Contains("Acoustic") || n.Contains("Clinic_Ceiling");
+        }
+
+        public static bool TilesToTheFloor(Material lower)
+        {
+            if (lower == null) return false;
+            string n = lower.name;
+            return n.Contains("Tile") || n.Contains("Subway") || n.Contains("Mosaic") || n.Contains("Padding"); // (a gym's mats stand on the floor too)
+        }
+
+        /// <summary>
         /// Big decals over the finishes so the tiled surfaces never read as a pattern: chunks on the floors, stains and
         /// leaks on the walls, posters at eye height; all from the house seed (every peer sees the same), never over windows.
         /// </summary>

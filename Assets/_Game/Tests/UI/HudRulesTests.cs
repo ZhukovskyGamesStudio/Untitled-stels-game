@@ -82,6 +82,8 @@ namespace Stealth.Tests
             Assert.IsFalse(LoadingRules.StillLoading(true, true, inSewer: true, carHere: true, waited: 0.5f), "in place by the car: open");
             Assert.IsFalse(LoadingRules.StillLoading(true, true, inSewer: false, carHere: false, waited: 0.5f), "a house needs no car");
             Assert.IsFalse(LoadingRules.StillLoading(false, false, true, false, LoadingRules.GiveUp + 0.1f), "a lost message never leaves it black");
+            Assert.IsTrue(LoadingRules.StillLoading(true, true, inSewer: false, carHere: false, waited: LoadingRules.GiveUp + 1f, lit: false), "a house whose light is still being solved");
+            Assert.IsFalse(LoadingRules.StillLoading(true, true, inSewer: false, carHere: false, waited: LoadingRules.LightGiveUp + 0.1f, lit: false), "a solve that never ends never leaves it black");
         }
 
         [Test]

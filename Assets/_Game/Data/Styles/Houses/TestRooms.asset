@@ -68,3 +68,7 @@ MonoBehaviour:
     FogDensity: 1
     LightScale: 1
     LampGlow: 1
+  Light:
+    Kelvin: 0
+    Tint: 0
+    Rooms: []

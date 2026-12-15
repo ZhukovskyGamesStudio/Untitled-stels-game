@@ -7,7 +7,8 @@ Run:  python -I Tools/Art/fetch_surfaces.py              (once: the scans, CC0, 
 Most are made from scans, the plain ones (gloss paint, melamine, rubber, leaves, stone) from scratch. Every surface is a
 folder: albedo.jpg (neutral round BASE: the material's colour tints it), normal.jpg (OpenGL, +Y up) and mask.png (R metal,
 G occlusion, A smoothness). wear.png is laid over all of them by the Stealth/Surface shader, which also rubs the edges and
-puts dirt into the corners: no wear is painted into a surface itself, and none of it is rust. How many metres one tile
+puts dirt into the corners; the variation of a surface's sheen is its own, story() (since 2026-12-13 the shader lays no
+gloss pattern unless _ShaderSheenOn is set). None of it is rust. How many metres one tile
 covers is in AssetBuilder.Surfaces (the models' UVs are metres).
 """
 import os
@@ -99,27 +100,77 @@ def tone(base, warm=0.0):
 SMUDGE = dict(lo=2, hi=14, fall=1.2)
 
 
+def story(name, streaks=0.0, along=0.0, polish=0.0, spots=0.0, scuffs=0.0, dents=0.0, brushed=0.0):
+    """What one kind of surface has been through, as its own pattern (the shader's wear is one pattern for everything): a
+    zero-mean field for the sheen and a slope field (x, y, tangent of the tilt) for the relief, both tiling.
+    streaks: wiping, mopping or brushing marks along `along` (0: x, 1: y) - the sheen's deviation they add;
+    polish: patches a hand's breadth wide worn shinier; spots: small dull marks (dried drops, scale);
+    scuffs: short dull scratches where things are pushed; dents: slow buckling of a sheet (degrees of tilt);
+    brushed: a brushed metal's fine lines in the relief (degrees). Nothing under 4 cycles a tile: it would be seen to repeat."""
+    import zlib
+    seed = zlib.crc32(name.encode()) % 90000
+    sheen = np.zeros((N, N))
+    if streaks > 0:
+        sx, sy = (0.12, 1.0) if along < 0.5 else (1.0, 0.12)   # (band(): s < 1 stretches it along that axis)
+        st = band(seed + 1, 6, 90, sx=sx, sy=sy, fall=0.6)
+        f = np.fft.fft2(st)                                    # (no stroke runs the whole tile: it would line up tile to tile)
+        f[np.abs(FXX if along < 0.5 else FYY) < 4] = 0
+        st = np.real(np.fft.ifft2(f)) * (0.6 + 0.4 * unit(band(seed + 2, 5, 12)))
+        sheen += streaks * st / (st.std() + 1e-9)
+    if polish > 0:
+        sheen += polish * 2.2 * (blobs(seed + 3, 5, 14, 0.3, 0.25) - 0.3)
+    if spots > 0:
+        sp = blobs(seed + 4, 40, 160, 0.05, 0.03) * unit(band(seed + 5, 4, 10))
+        sheen -= spots * 8.0 * (sp - sp.mean())
+    if scuffs > 0:
+        sc = scratches(seed + 6, 70, 0.06, 2.2)
+        sheen -= scuffs * 6.0 * (sc - sc.mean())
+    slope_x, slope_y = np.zeros((N, N)), np.zeros((N, N))
+    def tilt(h, degrees):
+        gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5
+        k = np.tan(np.radians(degrees)) / (np.sqrt((gx ** 2 + gy ** 2).mean()) + 1e-9)
+        return gx * k, gy * k
+    if dents > 0:
+        gx, gy = tilt(band(seed + 7, 5, 10, fall=1.0), dents)
+        slope_x, slope_y = slope_x + gx, slope_y + gy
+    if brushed > 0:
+        sx, sy = (0.03, 1.0) if along < 0.5 else (1.0, 0.03)
+        gx, gy = tilt(band(seed + 8, 120, 500, sx=sx, sy=sy, fall=0.2), brushed)
+        slope_x, slope_y = slope_x + gx, slope_y + gy
+    return sheen - sheen.mean(), slope_x, slope_y
+
+
 # ------------------------------------------------------------------------------------------------- clean surfaces
 
 def gloss():
     """Enamel and lacquer: a mirror-smooth coat with a slow wave in it, fingermarks only in its shine."""
     wave = band(11, 3, 30, fall=1.0)
-    marks = blobs(12, 8, 40, 0.14, 0.5)
+    # (the orange peel 2.5-7 mm, as sprayed enamel has it: the 3-33 cm wave alone, at the same tilt, read as hammered
+    # sheet on a vending machine's side under a grazing lamp - 2026-12-14; the wave stays only in the albedo and gloss)
+    peel = band(14, 150, 400, fall=0.5)
+    # (the marks sparse and the drops faint: 14 % of every glossy thing under 2-12 cm blotches, at every height, mirrored a
+    # bright floor as rust or burn patches down a vending machine's side and grime on a hand dryer - the critic, 2026-12-14;
+    # where hands really touch, the shader's own smudges and the model's shape story put them)
+    marks = blobs(12, 8, 40, 0.04, 0.5)
     hair = scratches(13, 60, 0.07, 0.6)
     a = BASE + 0.006 * wave + 0.02 * hair
-    save("gloss", a, wave, 0.84 - 0.05 * marks - 0.12 * hair + 0.006 * wave, strength=0.035)
+    sheen, _, _ = story("gloss", streaks=0.012, spots=0.004)   # (a cloth's passes and dried drops: a glossy coat shows both)
+    save("gloss", a, peel, 0.92 - 0.05 * marks - 0.12 * hair + 0.006 * wave + sheen, strength=0.019)   # (gloss enamel: 70–85 gloss units and over; 0.035 until 2026-12-13 — optically flat: the orange peel of sprayed enamel, mean tilt ~1°, gives the fridge a living highlight; asset-audit-2)
 
 
 def laminate():
     """Melamine board: a soft pebble, pale flecks, wiping marks, hairline scratches from things pushed over it. The wiping
     marks are round, not stretched one way: a tile stretched sideways laid horizontal stripes on every door under a
     ceiling lamp's grazing light (and a door is as often turned as not)."""
-    pebble = band(31, 50, 190, fall=0.4)
+    # (the pebble 2-5 mm, not 4-16: at that size a grazing ceiling lamp showed every door as stucco — the critic,
+    # 2026-12-14; real melamine's texture is under a millimetre and reads near smooth from a step away)
+    pebble = band(31, 150, 380, fall=0.4)
     fleck = blobs(32, 60, 200, 0.06, 0.4)
     wipe = band(33, 2, 24, fall=1.0)
     hair = scratches(34, 46, 0.2, 0.6)
     a = BASE + 0.01 * pebble - 0.06 * fleck + 0.004 * wipe + 0.03 * hair
-    save("laminate", a, pebble - 0.6 * hair, 0.5 + 0.008 * wipe - 0.1 * hair, strength=0.12)
+    sheen, _, _ = story("laminate", polish=0.03, spots=0.012, scuffs=0.01)   # (round marks only: see above)
+    save("laminate", a, pebble - 0.6 * hair, 0.7 + 0.008 * wipe - 0.1 * hair + sheen, strength=0.045)     # (a worktop's standard matt to satin: at 0.5 a black top was velvet)
 
 
 def rubber():
@@ -127,7 +178,8 @@ def rubber():
     speck = band(81, 60, 300, fall=0.2)
     cloud = band(82, 3, 24, fall=1.0)
     a = BASE + 0.02 * speck + 0.012 * cloud
-    save("rubber", a, speck, 0.2 + 0.03 * cloud, strength=0.22)
+    sheen, _, _ = story("rubber", scuffs=0.02, polish=0.02)   # (scuffed dull where it is knocked, rubbed shiny where it is held)
+    save("rubber", a, speck, 0.2 + 0.03 * cloud + sheen, strength=0.22)
 
 
 def leaf():
@@ -144,18 +196,27 @@ def stone():
     grit = band(161, 40, 300, fall=0.2)
     cloud = band(162, 2, 20, fall=1.0)
     a = BASE + 0.035 * grit + 0.02 * cloud
-    save("stone", a, grit, 0.22 + 0.02 * cloud, strength=0.35)
+    sheen, _, _ = story("stone", spots=0.012)   # (water dries in spots on a pot's rim and base)
+    save("stone", a, grit, 0.22 + 0.02 * cloud + sheen, strength=0.35)
 
 
 def wallpaint():
-    """Painted plaster, a tile of 2.5 m: the stipple of the roller, the plasterer's slow unevenness."""
-    roll = band(171, 90, 260, sx=0.8, fall=0.3)
+    """Painted plaster, a tile of 2.5 m: the stipple of the roller (3-10 mm: drawn at 2048, at 1024 it was 1-3 cm
+    lumps), the roller's passes, the plasterer's slow unevenness."""
+    fine = N >= 2048
+    roll = band(171, 260, 720, sx=0.8, fall=0.3) if fine else band(171, 90, 260, sx=0.8, fall=0.3)
     lap = band(172, 10, 70, sx=2.2, sy=0.35, fall=0.8)                  # the roller's passes, up and down
     trowel = band(173, 3, 18, fall=1.1)
-    h = 1.0 * roll + 0.5 * lap + 1.5 * trowel                        # (the trowel's sweeps at 6 were 20-80 cm lumps: blotches from across a room)
-    a = BASE + 0.006 * roll + 0.004 * lap + 0.008 * trowel
+    # (the trowel's sweeps at 6 were 20-80 cm lumps: blotches from across a room; the roller's passes at 0.5 and the
+    # trowel at 1.5 were stripes a hand wide down every wall under a ceiling lamp - a wall is flat to a few tenths of a
+    # millimetre over that width, 2026-12-13)
+    peel = band(175, 110, 300, sx=0.8, fall=0.3)   # orange peel of 8-23 mm: what is left of the roller two steps away, where the stipple is under a pixel
+    h = (0.7 if fine else 1.0) * roll + 0.7 * peel + 0.15 * lap + 0.6 * trowel
+    a = BASE + 0.006 * roll + 0.002 * lap + 0.008 * trowel
     a *= BASE / a.mean()
-    save("wallpaint", a, h, 0.3 + 0.012 * lap + 0.02 * trowel - 0.02 * np.clip(roll, 0, 3), strength=0.17)   # (at 0.06 a wall was a flat colour: the stipple and the trowel's sweeps must catch a lamp's grazing light)
+    # (how smooth: a low-sheen wall paint, 0.55 - at 0.3 it was a flat ceiling paint; the builder makes a ceiling's of it)
+    smooth = 0.56 + 0.006 * lap + 0.012 * trowel - 0.02 * np.clip(roll, 0, 3) - 0.015 * np.clip(peel, 0, 3) + 0.008 * band(174, 8, 14, sx=0.2, sy=3)
+    save("wallpaint", a, h, smooth, strength=(0.07 if fine else 0.17) * N / 1024.0)   # (the fine stipple is steeper a pixel: about 5 degrees of mean tilt)
 
 
 # ------------------------------------------------------------------------------------------------- scanned surfaces
@@ -170,9 +231,14 @@ def even(a, keep=0.45, size=0.12):
     return (a - low) + keep * (low - low.mean())
 
 
-def scanned(name, set_name, contrast=1.0, smooth=None, sheen=1.0, metal=0.0, relief=1.0, turn=False, colour=0.0, gain=None):
+def scanned(name, set_name, contrast=1.0, smooth=None, sheen=1.0, metal=0.0, relief=1.0, turn=False, colour=0.0, gain=None, meso=0.03, cavity=0.0, **marks):
     """A surface from a scan (Tools/Art/fetch_surfaces.py): its lightness made neutral round BASE, its relief, its sheen as
-    scanned (smooth: the mean it is moved to, sheen: how much of its unevenness)."""
+    scanned (smooth: the mean it is moved to, sheen: how much of its unevenness). meso: what a scan made to tile has lost -
+    unevenness of a few centimetres to a hand's breadth (5-40 cycles a tile), the same shape in the sheen (its deviation)
+    and in the relief (about a degree of tilt at 0.03): a sheet is never one gloss and never dead flat. What is wider
+    than that is the shader's (relief.png, wear.png at their own scales): in the tile it would repeat.
+    cavity: how much duller its own pores and creases are than its faces (the roughness starts from the relief);
+    marks: its story(): streaks, polish, spots, scuffs, dents, brushed."""
     d = os.path.join(SCANS, set_name)
     img = Image.open(os.path.join(d, "color.jpg")).convert("RGB").resize((N, N), Image.LANCZOS)
     nor = Image.open(os.path.join(d, "normal.jpg")).convert("RGB").resize((N, N), Image.LANCZOS)
@@ -198,13 +264,31 @@ def scanned(name, set_name, contrast=1.0, smooth=None, sheen=1.0, metal=0.0, rel
     albedo *= BASE / albedo.mean()
     s = 1 - rough
     s = (s.mean() if smooth is None else smooth) + sheen * (s - s.mean())
+    if cavity > 0:
+        s = s - cavity * ((1 - ao) - (1 - ao).mean())
+    wear_x = wear_y = 0.0
+    if marks:
+        worn, wear_x, wear_y = story(name, **marks)
+        s = s + worn
+    if meso > 0:
+        import zlib
+        m = band(zlib.crc32(name.encode()) % 100000, 5, 40, fall=1.0)
+        s = s + meso * m
+        gx, gy = (np.roll(m, -1, 1) - np.roll(m, 1, 1)) * 0.5, (np.roll(m, -1, 0) - np.roll(m, 1, 0)) * 0.5
+        k = np.tan(np.radians(1.0)) * (meso / 0.03) / (np.sqrt((gx ** 2 + gy ** 2).mean()) + 1e-9)
+        bend = (gx * k, gy * k)
     folder = os.path.join(OUT, name)
     os.makedirs(folder, exist_ok=True)
     Image.fromarray((np.clip(albedo, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(folder, "albedo.jpg"), quality=91)
     n = np.stack([n[..., 0] * relief, n[..., 1] * relief, np.maximum(n[..., 2], 0.05)], -1)
+    if meso > 0:                                          # (after the scan's own relief is scaled; row 0 is the top, as in save())
+        n = np.stack([n[..., 0] - bend[0], n[..., 1] + bend[1], n[..., 2]], -1)
+    if marks:
+        n = np.stack([n[..., 0] - wear_x, n[..., 1] + wear_y, n[..., 2]], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     Image.fromarray(((n * 0.5 + 0.5) * 255 + 0.5).astype(np.uint8)).save(os.path.join(folder, "normal.jpg"), quality=93, subsampling=0)
     full = np.ones((N, N))
+    s = np.clip(s, 0, 1)
     mask = np.stack([full * metal, ao, full * 0, s], -1)
     Image.fromarray((np.clip(mask, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(folder, "mask.png"), optimize=True)
     print(f"wrote {name} ({set_name}): albedo {albedo.mean():.3f} sd {albedo.std():.3f} smooth {s.mean():.2f} sd {s.std():.3f}")
@@ -212,37 +296,45 @@ def scanned(name, set_name, contrast=1.0, smooth=None, sheen=1.0, metal=0.0, rel
 
 def powdercoat():
     """Powder-coated sheet steel."""
-    scanned("powdercoat", "Metal027", contrast=0.45, smooth=0.47, sheen=1.6, relief=1.8)
+    # (how smooth: the finish as sold, PhysicalMaterials.Sheen in the game's code — matt to semi-gloss powder coat is
+    # 0.73–0.90; its unevenness less than scanned: times the builder's factor a wide one sparkled like chrome)
+    scanned("powdercoat", "Metal027", contrast=0.45, smooth=0.80, sheen=0.8, relief=0.6, polish=0.02, spots=0.012, scuffs=0.012, dents=0.5)   # (reliefs of the 2K scans: at the 1K numbers their normals were 2-3x too steep and widened every highlight)
 
 
 def steel():
     """Brushed, handled steel."""
-    scanned("steel", "Metal009", contrast=1.0, smooth=0.58, sheen=1.5, metal=0.8, relief=1.5)
+    scanned("steel", "Metal009", contrast=1.0, smooth=0.58, sheen=1.1, metal=1.0, relief=1.5, streaks=0.03, brushed=0.6, polish=0.02, spots=0.025, dents=0.35)   # (metal 0.8 until 2026-12-12: a metal is a metal or it is not)
+
+
+def anodised():
+    """Anodised aluminium extrusion (2026-12-14): the steel scan's fine brushing, without its dents, spots and handled
+    polish — on a frame 3 cm wide those bent the reflection into crumpled foil. An extrusion is straight and even."""
+    scanned("anodised", "Metal009", contrast=0.5, smooth=0.62, sheen=0.35, metal=1.0, relief=0.35, brushed=0.4, polish=0.008, spots=0.005, meso=0.012)
 
 
 def plastic():
     """Moulded plastic, used."""
-    scanned("plastic", "Plastic013A", contrast=2.2, smooth=0.45, sheen=1.8, relief=1.3)
+    scanned("plastic", "Plastic013A", contrast=2.2, smooth=0.45, sheen=1.8, relief=0.4, polish=0.035, scuffs=0.02, dents=0.25)
 
 
 def plastic_rough():
     """Plastic that has stood for years."""
-    scanned("plastic_rough", "Plastic018B", contrast=1.2, smooth=0.4, sheen=0.9, relief=1.3)
+    scanned("plastic_rough", "Plastic018B", contrast=1.2, smooth=0.4, sheen=0.9, relief=0.5, polish=0.04, scuffs=0.015)
 
 
 def leather():
     """Leatherette."""
-    scanned("leather", "Leather026", gain=2.0, smooth=0.42, sheen=1.6, relief=1.6)
+    scanned("leather", "Leather026", gain=2.0, smooth=0.42, sheen=1.6, relief=1.0, cavity=0.35, polish=0.05)
 
 
 def ceramic():
     """Glazed ware."""
-    scanned("ceramic", "Porcelain001", contrast=1.5, smooth=0.87, sheen=1.4, relief=1.0)
+    scanned("ceramic", "Porcelain001", contrast=1.5, smooth=0.87, sheen=1.4, relief=3.0, spots=0.02, streaks=0.012, dents=0.3)
 
 
 def cardboard():
     """Kraft board."""
-    scanned("cardboard", "Cardboard004", contrast=1.3, smooth=0.2, relief=1.6)
+    scanned("cardboard", "Cardboard004", contrast=1.3, smooth=0.2, relief=1.6, colour=0.8, cavity=0.15, scuffs=0.015)   # (colour: its torn patches keep their grey fibre under the kraft's tint, 2026-12-14)
 
 
 def paper():
@@ -252,22 +344,22 @@ def paper():
 
 def felt():
     """Felt and baize."""
-    scanned("felt", "Fabric034", contrast=1.2, smooth=0.1, relief=1.2)
+    scanned("felt", "Fabric034", contrast=1.2, smooth=0.1, relief=0.6)
 
 
 def wood():
     """Walnut veneer under a satin lacquer."""
-    scanned("wood", "american_walnut_veneer", contrast=1.6, smooth=0.46, sheen=1.4, relief=1.6, colour=0.8)
+    scanned("wood", "american_walnut_veneer", contrast=1.6, smooth=0.70, sheen=0.6, relief=1.6, colour=0.8, cavity=0.3, streaks=0.02, along=1.0, polish=0.02, scuffs=0.015)   # (lacquered: the film evens the pores' sheen)
 
 
 def oak():
     """Oak veneer."""
-    scanned("oak", "oak_veneer_01", contrast=1.2, smooth=0.42, sheen=0.9, relief=1.5, turn=True, colour=0.8)
+    scanned("oak", "oak_veneer_01", contrast=1.2, smooth=0.70, sheen=0.3, relief=1.5, turn=True, colour=0.8, cavity=0.3, streaks=0.02, polish=0.02, scuffs=0.015)
 
 
 def timber():
     """Plain sawn wood."""
-    scanned("timber", "plywood", contrast=0.75, smooth=0.22, relief=1.6, colour=0.8)
+    scanned("timber", "plywood", contrast=0.75, smooth=0.22, relief=1.6, colour=0.8, cavity=0.2, scuffs=0.02)
 
 
 def fabric():
@@ -276,7 +368,8 @@ def fabric():
 
 
 def wool():
-    """Wool upholstery (its relief; its plaid evened out)."""
+    """Wool upholstery (its relief; its plaid evened out — and its colours: the scan is a glen check with pink and yellow
+    stripes, the only scan with much hue of its own besides the woods and cardboard; measured 2026-12-14)."""
     scanned("wool", "wool_boucle", gain=0.28, smooth=0.08, relief=1.4)
 
 
@@ -318,7 +411,35 @@ def relief():
     print(f"wrote relief: slope {np.sqrt(((dx * k) ** 2 + (dy * k) ** 2).mean()):.3f}")
 
 
-SURFACES = [powdercoat, gloss, plastic, plastic_rough, laminate, fabric, wool, cloth, felt, leather, rubber, steel, ceramic, cardboard, paper, wood, oak,
+
+def pane():
+    """A shop window's glass as hands leave it (the snack machine's pane, mapped once over it: the material scales the UV):
+    only the shine varies, as on real glass - fingerprints and palm prints where people lean to look and point (hand
+    height, 1.0-1.5 m on a machine), a cloth's arcs from the last wipe, dust settled low. Alpha: smoothness."""
+    yy, xx = np.mgrid[0:N, 0:N] / N                            # (row 0 the top of the pane, 1.70 m; the last row 0.47 m: machines.WIN is x0, x1, z0, z1)
+    z = 1.702 - yy * 1.234
+    reach = np.exp(-((z - 1.25) / 0.28) ** 2)                  # where faces and fingers come to the glass
+    prints = blobs(61, 14, 40, 0.10, 0.5) * (0.25 + 0.75 * reach)   # (soft smears: crisp 1 cm dots sparkled as specks - 2026-12-14)
+    rng = np.random.default_rng(62)
+    palms = np.zeros((N, N))
+    for _ in range(7):                                         # a few whole hands, flat on the glass at that height
+        cx, cz = rng.uniform(0.1, 0.9), rng.normal(1.3, 0.12)
+        cy = (1.702 - cz) / 1.234
+        palms += np.exp(-(((xx - cx) / 0.05) ** 2 + ((yy - cy) / 0.07) ** 2) ** 1.5)
+    palms = np.clip(palms, 0, 1) * blobs(63, 40, 140, 0.5, 0.3)
+    wipe = np.abs(np.sin(np.hypot(xx - 0.5, yy - 1.4) * 38 + band(64, 2, 6) * 0.8))
+    wipe = step(0.92, 1.0, wipe) * blobs(65, 2, 6, 0.5, 0.3)   # the cloth's arcs, broken where it lifted
+    dust = np.clip((z - 0.68) / -0.21, 0, 1) * (0.5 + 0.5 * band(66, 20, 80))
+    smooth = 0.97 - 0.14 * prints - 0.22 * palms - 0.06 * wipe - 0.12 * np.clip(dust, 0, 1)
+    folder = os.path.join(OUT, "pane")
+    os.makedirs(folder, exist_ok=True)
+    full = np.ones((N, N))
+    mask = np.stack([full * 0, full, full * 0, smooth], -1)
+    Image.fromarray((np.clip(mask, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(folder, "mask.png"), optimize=True)
+    print(f"wrote pane: smooth {smooth.mean():.3f} min {smooth.min():.2f} share below 0.9 {np.mean(smooth < 0.9):.3f}")
+
+
+SURFACES = [powdercoat, gloss, anodised, plastic, plastic_rough, laminate, fabric, wool, cloth, felt, leather, rubber, steel, ceramic, cardboard, paper, wood, oak,
             timber, leaf, stone, wallpaint]
 
 
@@ -362,3 +483,5 @@ if __name__ == "__main__":
             relief()
         if not args or "flat" in args:
             flat()
+        if not args or "pane" in args:              # (a mask only: not in SURFACES, which the contact sheet reads whole)
+            pane()

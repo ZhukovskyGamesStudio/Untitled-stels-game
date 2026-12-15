@@ -67,20 +67,41 @@ namespace Stealth.Level
         public static List<Vector2> LightSpots(LevelLayout l, PlanRoom r)
         {
             var list = new List<Vector2>();
-            int n = Mathf.Max(1, Mathf.RoundToInt(r.Area / RoomLighting.LampArea(r)));
             var b = r.Bounds;
-            int cols = Mathf.Max(1, Mathf.RoundToInt(Mathf.Sqrt(n * b.width / Mathf.Max(1f, b.height))));
-            int rows = Mathf.Max(1, Mathf.CeilToInt(n / (float)cols));
-            for (int i = 0; i < cols; i++)
-                for (int j = 0; j < rows; j++)
-                {
-                    var p = new Vector2(b.xMin + b.width * (i + 0.5f) / cols, b.yMin + b.height * (j + 0.5f) / rows);
-                    var p3 = new Vector3(p.x, LevelLayout.FloorY(r.Floor), p.y);
-                    if (l.Plan.RoomAt(p3) != r) continue;
-                    bool hole = false;
-                    for (int f = r.Floor; f < r.Floor + r.Levels; f++) hole |= l.NearStair(f, p3, 0.8f);
-                    if (!hole) list.Add(p);
-                }
+            var raw = new List<Vector2>();
+            bool panels = CeilingGrid.Hangs(l, r);
+            var fixture = panels ? CeilingGrid.FixtureOf(r.Type, l.PlanKind, l.Seed, r.Id) : CeilingFixture.Panel;
+            if (panels) CeilingGrid.Points(b, CeilingGrid.PitchOf(r.Type, fixture, l.Ceiling), raw); // (a suspended ceiling's grid of small fittings, as far apart as each gives)
+            else
+            {
+                int n = Mathf.Max(1, Mathf.RoundToInt(r.Area / RoomLighting.LampArea(r)));
+                int cols = Mathf.Max(1, Mathf.RoundToInt(Mathf.Sqrt(n * b.width / Mathf.Max(1f, b.height))));
+                int rows = Mathf.Max(1, Mathf.CeilToInt(n / (float)cols));
+                for (int i = 0; i < cols; i++)
+                    for (int j = 0; j < rows; j++) raw.Add(new Vector2(b.xMin + b.width * (i + 0.5f) / cols, b.yMin + b.height * (j + 0.5f) / rows));
+            }
+            bool alongX = CeilingGrid.AlongX(b);
+            // (clear of the wall's own half thickness: the plan's cells end on the wall's axis)
+            float clear = LevelMetrics.WallThickness / 2f + 0.01f;
+            var half = CeilingGrid.HalfOf(fixture, alongX) + new Vector2(clear, clear);
+            var taken = new HashSet<Vector2>();
+            foreach (var spot in raw)
+            {
+                // (a grid's fixture lies in the ceiling's tiles; two spots of a narrow room may fall into one)
+                var p = panels ? CeilingGrid.Snap(spot, fixture, alongX) : spot;
+                if (panels && !taken.Add(p)) continue;
+                var p3 = new Vector3(p.x, LevelLayout.FloorY(r.Floor), p.y);
+                if (l.Plan.RoomAt(p3) != r) continue;
+                // (whole over its own room: in a room that is not a rectangle one fell across an inner corner)
+                bool whole = true;
+                if (panels)
+                    foreach (var (cx, cz) in new[] { (1f, 1f), (1f, -1f), (-1f, 1f), (-1f, -1f) })
+                        whole &= l.Plan.RoomAt(p3 + new Vector3(cx * half.x, 0f, cz * half.y)) == r;
+                if (!whole) continue;
+                bool hole = false;
+                for (int f = r.Floor; f < r.Floor + r.Levels; f++) hole |= l.NearStair(f, p3, 0.8f);
+                if (!hole) list.Add(p);
+            }
             if (list.Count == 0) list.Add(new Vector2(r.Center.x, r.Center.z));
             // a duct grate that found no cell clear of the lamps (a narrow room): the lamp moves aside along the room
             var grates = new List<Vector2Int>();
@@ -94,12 +115,13 @@ namespace Stealth.Level
                 if (PropFootprints.ToCeiling.TryGetValue(prop.Kind, out var part) && LevelLayout.FloorOf(prop.Position.y + 0.1f) == r.Floor + r.Levels - 1
                     && l.Plan.RoomAt(prop.Position + Vector3.up * 0.3f) == r)
                     columns.Add(PropFootprints.RectAt(part, prop.Position, prop.RotationY));
+            float lampHalf = VentPlan.LampHalfOf(l, r);
             for (int i = 0; i < list.Count && (grates.Count > 0 || columns.Count > 0); i++)
             {
                 bool Clear(Vector2 p)
                 {
-                    foreach (var c in grates) if (VentPlan.ClashesLamp(c, new List<Vector2> { p })) return false;
-                    const float half = VentPlan.LampHalf + 0.08f;
+                    foreach (var c in grates) if (VentPlan.ClashesLamp(c, new List<Vector2> { p }, lampHalf)) return false;
+                    float half = lampHalf + 0.08f;
                     foreach (var c in columns) if (c.Overlaps(Rect.MinMaxRect(p.x - half, p.y - half, p.x + half, p.y + half))) return false;
                     return true;
                 }
@@ -114,7 +136,7 @@ namespace Stealth.Level
                         var p3 = new Vector3(p.x, LevelLayout.FloorY(r.Floor), p.y);
                         bool inside = l.Plan.RoomAt(p3) == r;
                         foreach (var (cx, cz) in new[] { (1f, 1f), (1f, -1f), (-1f, 1f), (-1f, -1f) })
-                            inside &= l.Plan.RoomAt(p3 + new Vector3(cx * VentPlan.LampHalf, 0f, cz * VentPlan.LampHalf)) == r;
+                            inside &= l.Plan.RoomAt(p3 + new Vector3(cx * lampHalf, 0f, cz * lampHalf)) == r;
                         if (!Clear(p) || !inside) continue;
                         list[i] = p;
                         moved = true;

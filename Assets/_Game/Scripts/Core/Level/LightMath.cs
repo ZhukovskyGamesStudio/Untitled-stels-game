@@ -18,8 +18,23 @@ namespace Stealth.Level
         public const float RoomIntensity = 3.6f;
         /// <summary>Every lamp gets at least this during an alarm.</summary>
         public const float AlarmIntensity = 1.4f;
-        /// <summary>Emission of a lit panel (HDR, catches the bloom).</summary>
-        public const float PanelGlow = 2.2f;
+        /// <summary>The area of the big ceiling lamp's two diffusers, m².</summary>
+        public const float LampArea = 1.16f * 1.2f;
+        /// <summary>
+        /// How bright a lamp's face is for the light it gives (pure; linear, the picture's units): an even flat diffuser of
+        /// <paramref name="area"/> m² that gives <paramref name="shown"/> straight down (the light's intensity as the
+        /// picture draws it) has the luminance π × shown / area — the same rule the surfaces' highlights of the fixtures
+        /// use (SurfaceLighting.hlsl, StealthRectShare). A 0.6 m panel of a lit ward: about 18, some thirty times the wall
+        /// it lights, as a real one is (3000 cd/m² against 80–100); before 2026-12-12 it showed 2.7 whatever its light.
+        /// </summary>
+        public static float FaceGlow(float shown, float area) => Mathf.PI * Mathf.Max(0f, shown) / Mathf.Max(area, 1e-3f);
+        /// <summary>
+        /// A face's glow rounded to steps of 2.5 % (pure): lamps share a material per value shown (GlowMaterials), and a
+        /// pulsing or flickering face of 80 would make hundreds of copies at that table's own fine steps.
+        /// </summary>
+        public static float FaceStep(float face) => face < 0.05f ? face : Mathf.Exp(Mathf.Round(Mathf.Log(face) * 40f) / 40f);
+        /// <summary>A louvre blade's glow, share of the tubes' own: white paint lit from a hand's width away, seen edge on.</summary>
+        public const float LouvreShare = 0.4f;
         /// <summary>The hot middle of a soft lamp's diffuser, added over its even glow (linear: over 1 with the panel's own, it blooms a little).</summary>
         public const float CoreGlow = 1.1f;
         /// <summary>The glow added on the ceiling right round a soft lamp (linear): a little — the lamp's own light is on the ceiling there (<see cref="SoftCeilingShare"/>).</summary>
@@ -46,8 +61,23 @@ namespace Stealth.Level
         public static float PoolCookie(float dirY, float up)
         {
             float down = Mathf.Clamp01(-dirY);
-            return Cookie(dirY, up) * Mathf.Lerp(PoolSide, 1f, Mathf.Pow(down, 1.4f));
+            float pool = Cookie(dirY, up) * Mathf.Lerp(PoolSide, 1f, Mathf.Pow(down, 1.4f));
+            return PanelShape > 0f ? Mathf.Lerp(pool, down, PanelShape) : pool;
         }
+
+        /// <summary>
+        /// The pooled lamp as a flat diffuser set in the ceiling (2026-12-10): at 1 its light falls off with the cosine
+        /// from straight down, none level with it and none up — the ceiling and the tops of the walls get the room's
+        /// bounce only, the walls a gradient, the floor a pool; 0: the pooled cookie as it was (a third of its light up:
+        /// every wall one even tone). The lamp's cookie asset is drawn at this value (AssetBuilder.LampCookie); a scenario
+        /// may draw another. The picture's only: robots read the lamp as the game set it.
+        /// </summary>
+        public static float PanelShape = 1f;
+        /// <summary>How much brighter a flat diffuser looks straight under itself than an even lamp: π × this = 7.10 of an even lamp's unit, the pooled lamp's own whole light within 3 % (7.33; the look was judged at 2.26).</summary>
+        public static float PanelBoost = 2.26f;
+
+        /// <summary>How much brighter a lamp gathered under itself looks straight below (pure but for the trial's shape): 1 for an even lamp.</summary>
+        public static float PoolGain(float pool) => Mathf.Lerp(1f, Mathf.Lerp(PoolBoost, PanelBoost, Mathf.Clamp01(PanelShape)), Mathf.Clamp01(pool));
 
         /// <summary>An additive glow's colour (linear, alpha 1): the lamp's colour at this strength.</summary>
         public static Vector4 Glow(Color linear, float strength) => new(linear.r * strength, linear.g * strength, linear.b * strength, 1f);

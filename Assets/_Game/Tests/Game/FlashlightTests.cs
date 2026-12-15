@@ -202,6 +202,48 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheLampsBiasKnowsHowThePipelineFiltersTheirShadows()
+        {
+            string asset = System.IO.File.ReadAllText("Assets/Settings/PC_RPAsset.asset");
+            bool sizeAware = asset.Contains("m_AdditionalLightShadowsPCSS: 1") && asset.Contains("m_SoftShadowQuality: 3") && asset.Contains("m_SoftShadowsSupported: 1");
+            Assert.AreEqual(RoomLight.SizeAwareShadows, sizeAware,
+                "RoomLight.SizeAwareShadows says what the pipeline asset does (size-aware shadows: the flag, soft shadows on and at High): the lights' shadow bias is scaled for it");
+            float filter = RoomLight.SizeAwareShadows ? RoomLight.SizeAwareBias : 1f;
+            foreach (string path in new[] { "Assets/_Game/Prefabs/Level/RoomLight.prefab", "Assets/_Game/Prefabs/Player/Player.prefab", "Assets/_Game/Prefabs/Robots/RobotGuard.prefab" })
+                foreach (var light in AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentsInChildren<Light>(true))
+                {
+                    if (light.shadows != LightShadows.Soft) continue;
+                    Assert.AreEqual((light.type == LightType.Point ? 0.2f : 0.03f) * filter, light.shadowBias, 1e-4f, $"{path}: {light.name} keeps the offset its bias was set for");
+                }
+        }
+
+        [Test]
+        public void AWorkRoomsPanelsShareItsLight()
+        {
+            int shared = 0, single = 0;
+            foreach (var (kind, level, l) in TestHouses.Kinds(3, 5))
+                foreach (var r in l.Rooms)
+                {
+                    int lamps = LevelGeometry.LightSpots(l, r).Count;
+                    var (share, fill) = RoomLighting.LampShare(r, lamps);
+                    int sparse = Mathf.Max(1, Mathf.RoundToInt(r.Area / RoomLighting.SparseLampArea));
+                    string where = $"{kind} {level}: {r.Type} of {r.Area:0} m² with {lamps} lamps";
+                    if (r.Levels > 1 || !RoomLighting.EvenLit(r.Type) || lamps <= sparse)
+                    {
+                        Assert.AreEqual((1f, 1f), (share, fill), $"{where}: its lamps burn whole");
+                        if (RoomLighting.EvenLit(r.Type)) single++;
+                        continue;
+                    }
+                    shared++;
+                    Assert.AreEqual(sparse, lamps * share * fill, 1e-3f, $"{where}: the even fill counts the sparse rule's lamps");
+                    Assert.LessOrEqual(lamps * share, RoomLighting.WorkRoomLight * sparse + 1e-3f, $"{where}: no more light than the kit gives, however the grid rounds");
+                    Assert.Greater(lamps * share, sparse, $"{where}: more light than one lamp per 70 m² gave");
+                }
+            Assert.Greater(shared, 0, "some work room hangs a row of panels");
+            Assert.Greater(single, 0, "and a small one keeps its lamp whole");
+        }
+
+        [Test]
         public void EveryTestRoomHasALightNormalDimOrFlickering()
         {
             var level = AssetDatabase.LoadAssetAtPath<LevelConfig>("Assets/_Game/Data/Config/RoomsTest/Level.asset");

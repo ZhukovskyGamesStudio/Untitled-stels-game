@@ -113,8 +113,21 @@ namespace Stealth.Level
         [Tooltip("The office's glass sliding door (server rooms, labs, control rooms: DoorKind.Slide).")]
         [SerializeField] internal GameObject AutoDoor;
         [SerializeField] internal GameObject RoomLight;
+        [Tooltip("A small panel of a suspended ceiling's grid (CeilingGrid): the room lamp's little brother, 0.6 m.")]
+        [SerializeField] internal GameObject Troffer;
+        [Tooltip("The grid's other fixtures (CeilingFixture): the fluorescent louvre, the round disc, the bare batten.")]
+        [SerializeField] internal GameObject TrofferLouvre, TrofferDisc, TrofferBatten;
+
+        /// <summary>The prefab of a ceiling grid's fixture (the LED panel where the house has no other).</summary>
+        public GameObject FixtureOf(CeilingFixture f)
+        {
+            var own = f == CeilingFixture.Louvre ? TrofferLouvre : f == CeilingFixture.Disc ? TrofferDisc : f == CeilingFixture.Batten ? TrofferBatten : Troffer;
+            return own != null ? own : Troffer;
+        }
         [Tooltip("A room's reflection probe (RoomProbe): one per room.")]
         [SerializeField] internal GameObject RoomProbe;
+        [Tooltip("The live picture of the nearest mirror looked at (LiveMirror): one per house.")]
+        [SerializeField] internal GameObject LiveMirror;
         [Tooltip("Facade window: frame, glass, blinds on the interior side (local +Z).")]
         [SerializeField] internal GameObject Window;
         [Tooltip("Green exit sign over every door, with a small light: the only light in a dark room besides the lamps.")]

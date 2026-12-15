@@ -19,6 +19,137 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ALampsFaceIsAsBrightAsTheLightItGives()
+        {
+            // a ward's 0.6 m panel: 0.9 of a lamp's light, 2.26 times that straight down. The floor 2.7 m under it gets
+            // shown / d² of it; the face is some sixty times that, as a real panel's is against the floor under it alone
+            float panel = CeilingGrid.AreaOf(CeilingFixture.Panel), shown = 0.9f * 2.26f;
+            float face = LightMath.FaceGlow(shown, panel);
+            Assert.AreEqual(Mathf.PI * shown / panel, face, 1e-4f);
+            Assert.That(face / (shown / (2.7f * 2.7f)), Is.InRange(55f, 75f), "a real 600 mm panel: about 3000 cd/m² over a floor it lights with 150 lx");
+            Assert.AreEqual(0f, LightMath.FaceGlow(0f, panel), 1e-6f, "an unlit one does not glow");
+            Assert.AreEqual(face * 0.3f, LightMath.FaceGlow(shown * 0.3f, panel), 1e-4f, "a dimmed lamp's face falls with its light");
+            Assert.Greater(LightMath.FaceGlow(shown, CeilingGrid.AreaOf(CeilingFixture.Disc)), face * 3f, "the same light through a smaller face: a brighter one");
+            Assert.Less(LightMath.FaceGlow(shown, CeilingGrid.AreaOf(CeilingFixture.Louvre)), face, "and through a wider one, dimmer");
+        }
+
+        [Test]
+        public void AFaceSetAsNumbersIsDrawnAtThoseNumbers()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("no graphics device");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Materials/Environment/LampPanel.mat");
+            Assert.NotNull(mat);
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var eye = new GameObject("FaceEye", typeof(Camera));
+            var target = new RenderTexture(8, 8, 24, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+            var read = new Texture2D(8, 8, TextureFormat.RGBAFloat, false, true);
+            var ambient = (RenderSettings.ambientMode, RenderSettings.ambientLight, RenderSettings.fog);
+            try
+            {
+                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+                RenderSettings.ambientLight = Color.black;
+                RenderSettings.fog = false;
+                quad.transform.position = new Vector3(0f, -500f, 0f);
+                var r = quad.GetComponent<Renderer>();
+                r.sharedMaterial = mat;
+                var want = new Vector4(18f, 9f, 4.5f, 1f);
+                GlowMaterials.Show(r, Shader.PropertyToID("_EmissionColor"), want, true);
+                var cam = eye.GetComponent<Camera>();
+                cam.transform.position = quad.transform.position - Vector3.forward;
+                cam.orthographic = true;
+                cam.orthographicSize = 0.1f;
+                cam.nearClipPlane = 0.1f;
+                cam.farClipPlane = 5f;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = Color.black;
+                cam.allowHDR = true;
+                cam.targetTexture = target;
+                Color Shot()
+                {
+                    cam.Render();
+                    var was = RenderTexture.active;
+                    RenderTexture.active = target;
+                    read.ReadPixels(new Rect(0, 0, 8, 8), 0, 0);
+                    RenderTexture.active = was;
+                    return read.GetPixel(4, 4);
+                }
+                Shot(); // (the first draw of a variant may come before it is compiled)
+                var px = Shot();
+                Debug.Log($"[face] set ({want.x}, {want.y}, {want.z}) as numbers: drawn ({px.r:0.00}, {px.g:0.00}, {px.b:0.00})");
+                Assert.AreEqual(want.x, px.r, 2f, $"drawn {px.r:0.0}: the face is not drawn at the value set (an [HDR] colour is taken as linear numbers, 2026-12-12)");
+                Assert.AreEqual(want.y, px.g, 1.2f);
+                Assert.AreEqual(want.z, px.b, 0.8f);
+            }
+            finally
+            {
+                (RenderSettings.ambientMode, RenderSettings.ambientLight, RenderSettings.fog) = ambient;
+                Object.DestroyImmediate(quad);
+                Object.DestroyImmediate(eye);
+                target.Release();
+                Object.DestroyImmediate(target);
+                Object.DestroyImmediate(read);
+            }
+        }
+
+        [Test]
+        public void AFixtureShowsThatFace()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Level/Troffer.prefab");
+            Assert.NotNull(prefab, "the panel's prefab (build the assets)");
+            var go = Object.Instantiate(prefab);
+            try
+            {
+                var lamp = go.GetComponent<RoomLight>();
+                var colour = new Color(1f, 0.94f, 0.85f);
+                lamp.Panel(false, 7.5f, 0.3f, 0.5f, false, CeilingGrid.AreaOf(CeilingFixture.Panel));
+                lamp.Init(colour, 0.9f, false, 0f, 3, false, colour, 0.9f);
+                var source = lamp.Lamp.GetComponent<LightSource>();
+                float want = LightMath.FaceGlow(0.9f * LightSource.VisualScale * source.VisualShare, CeilingGrid.AreaOf(CeilingFixture.Panel));
+                Assert.IsNotEmpty(lamp.Panels);
+                foreach (var p in lamp.Panels)
+                {
+                    var e = p.sharedMaterial.GetVector("_EmissionColor"); // (set as raw numbers: linear)
+                    Assert.IsTrue(p.sharedMaterial.IsKeywordEnabled("_EMISSION"), p.name);
+                    Assert.AreEqual(want * colour.linear.g, e.y, want * 0.03f, $"{p.name}: the face is {e.y:0.00}, its light needs {want * colour.linear.g:0.00}");
+                    Assert.Greater(e.y, 5f, "a lit panel is far over white: the brightest thing in its room");
+                }
+                lamp.Init(colour, 0f, false, 0f, 3, false, colour, 0.9f);
+                foreach (var p in lamp.Panels)
+                    Assert.AreEqual(0f, p.sharedMaterial.GetVector("_EmissionColor").y, 1e-4f, "out: its face is dark");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void ALampThatGivesLightIsBrighterThanWhatItLights()
+        {
+            foreach (string name in new[] { "DeskLamp", "FloorLamp", "NightTable", "SideTable", "ReadingTable", "SleepPod" })
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab");
+                Assert.IsNotNull(prefab, name);
+                Assert.IsNotNull(prefab.GetComponentInChildren<Light>(true), $"{name}: no light");
+                int glowing = 0;
+                foreach (var r in prefab.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!r.name.StartsWith("Eye")) continue;
+                    var m = r.sharedMaterial;
+                    Assert.IsTrue(m.IsKeywordEnabled("_EMISSION") || m.shader.name == "Stealth/Shade", $"{name}/{r.name}: {m.name} does not glow");
+                    Assert.GreaterOrEqual(m.GetColor("_EmissionColor").maxColorComponent, 1f, $"{name}/{r.name}: {m.name} glows like dim decor, darker than the pool of light under it");
+                    Assert.IsFalse(LightLeakTests.DimDecor.Contains(m.name), $"{name}/{r.name}: wears dim decor's {m.name}");
+                    glowing++;
+                }
+                Assert.Greater(glowing, 0, $"{name}: nothing glows");
+                if (name is "NightTable" or "SideTable")
+                {
+                    var shade = prefab.GetComponent<ShadeGlow>();
+                    Assert.IsNotNull(shade, $"{name}: its shade glows evenly, with no bulb in it");
+                    Assert.IsNotEmpty(shade.Shades);
+                    foreach (var s in shade.Shades) Assert.AreEqual("Stealth/Shade", s.sharedMaterial.shader.name, $"{name}/{s.name}");
+                }
+            }
+        }
+
+        [Test]
         public void FurnitureWithALampOfItsOwnLightsWhatIsUnderIt()
         {
             foreach (string name in new[] { "NightTable", "SideTable", "ReadingTable", "SleepPod" })
@@ -33,9 +164,23 @@ namespace Stealth.Tests
                 Assert.AreEqual(LightType.Spot, glow.Lamp.type, $"{name}: a point light shines up through the slab");
                 Assert.Greater(Vector3.Dot(glow.Lamp.transform.forward, Vector3.down), 0.99f, $"{name}: the light shines down");
                 Assert.Less(glow.Lamp.spotAngle, 170f, $"{name}: nothing of it goes sideways");
-                float top = float.MinValue;
-                foreach (var b in glow.Bulbs) top = Mathf.Max(top, b.bounds.max.y);
-                Assert.Greater(glow.Lamp.transform.position.y, top + 0.2f, $"{name}: right at the shade the light burns a white disc into the furniture");
+                var shade = glow.Bulbs[0].bounds;
+                foreach (var b in glow.Bulbs) shade.Encapsulate(b.bounds);
+                // the game's light hangs over the shade; a table lamp's light for the eye is in the shade itself (hung over
+                // it, the shade's top and the wall above were lit from the air — play of 2026-12-11), dim enough for the
+                // table right under it, and robots do not count it a second time
+                Assert.Greater(glow.Lamp.transform.position.y, shade.max.y + 0.2f, $"{name}: from the shade itself the game's cone would miss whoever stands by the table");
+                Assert.AreEqual(name is "NightTable" or "SideTable", glow.Picture != null, $"{name}: one shade — the eye's light in it");
+                if (glow.Picture != null)
+                {
+                    Assert.IsTrue(shade.Contains(glow.Picture.transform.position), $"{name}: the eye's light is at {glow.Picture.transform.position}, its shade {shade}");
+                    Assert.IsNull(glow.Picture.GetComponent<LightSource>(), $"{name}: robots would count the lamp twice");
+                    Assert.LessOrEqual(glow.Picture.intensity, 0.5f, $"{name}: in the shade a bright light burns a white disc into the table");
+                    Assert.AreNotEqual(LightShadows.None, glow.Picture.shadows, $"{name}: unshadowed it lies on the neighbour's floor");
+                    Assert.LessOrEqual(glow.Picture.range, 3f, name);
+                    Assert.Greater(Vector3.Dot(glow.Picture.transform.forward, Vector3.down), 0.99f, name);
+                    foreach (var b in glow.Bulbs) Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, b.shadowCastingMode, $"{name}: the shade would shadow its own bulb");
+                }
                 // without shadows it stays small (LightLeakTests: it must not lie on the neighbour's floor); a bigger one is shadowed
                 if (glow.Lamp.shadows == LightShadows.None) Assert.LessOrEqual(glow.Lamp.range, 2f, $"{name}: too long to stay in its room without shadows");
                 else Assert.LessOrEqual(glow.Lamp.range, 3f, $"{name}: a little lamp, not a ceiling light");

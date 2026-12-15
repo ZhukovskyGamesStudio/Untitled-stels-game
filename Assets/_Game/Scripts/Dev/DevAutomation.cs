@@ -56,6 +56,21 @@ namespace Stealth.Dev
         RobotsScenarios m_RobotsPart;
         RunThroughScenarios m_RunThroughPart;
         HudScenarios m_HudPart;
+        AlbedoScenarios m_AlbedoPart;
+        BigSurfacesScenarios m_BigSurfacesPart;
+        CeilingScenarios m_CeilingPart;
+        FixtureScenarios m_FixturePart;
+        GiScenarios m_GiPart;
+        GlossScenarios m_GlossPart;
+        GridScenarios m_GridPart;
+        LayoutsScenarios m_LayoutsPart;
+        MirrorsScenarios m_MirrorsPart;
+        RoomExportScenarios m_RoomExportPart;
+        SheensScenarios m_SheensPart;
+        SkyScenarios m_SkyPart;
+        TonemapScenarios m_TonemapPart;
+        WalkRecordScenarios m_WalkRecordPart;
+        WeatherScenarios m_WeatherPart;
         SewerScenarios m_SewerPart;
         SpikesScenarios m_SpikesPart;
         StripesScenarios m_StripesPart;
@@ -98,6 +113,21 @@ namespace Stealth.Dev
         public RobotsScenarios Robots => m_RobotsPart ??= new RobotsScenarios(this);
         public RunThroughScenarios RunThrough => m_RunThroughPart ??= new RunThroughScenarios(this);
         public HudScenarios Hud => m_HudPart ??= new HudScenarios(this);
+        public AlbedoScenarios Albedo => m_AlbedoPart ??= new AlbedoScenarios(this);
+        public BigSurfacesScenarios BigSurfaces => m_BigSurfacesPart ??= new BigSurfacesScenarios(this);
+        public CeilingScenarios Ceiling => m_CeilingPart ??= new CeilingScenarios(this);
+        public FixtureScenarios Fixture => m_FixturePart ??= new FixtureScenarios(this);
+        public GiScenarios Gi => m_GiPart ??= new GiScenarios(this);
+        public GlossScenarios Gloss => m_GlossPart ??= new GlossScenarios(this);
+        public GridScenarios Grid => m_GridPart ??= new GridScenarios(this);
+        public LayoutsScenarios Layouts => m_LayoutsPart ??= new LayoutsScenarios(this);
+        public MirrorsScenarios Mirrors => m_MirrorsPart ??= new MirrorsScenarios(this);
+        public RoomExportScenarios RoomExport => m_RoomExportPart ??= new RoomExportScenarios(this);
+        public SheensScenarios Sheens => m_SheensPart ??= new SheensScenarios(this);
+        public SkyScenarios Sky => m_SkyPart ??= new SkyScenarios(this);
+        public TonemapScenarios Tonemap => m_TonemapPart ??= new TonemapScenarios(this);
+        public WalkRecordScenarios WalkRecord => m_WalkRecordPart ??= new WalkRecordScenarios(this);
+        public WeatherScenarios Weather => m_WeatherPart ??= new WeatherScenarios(this);
         public SewerScenarios Sewer => m_SewerPart ??= new SewerScenarios(this);
         public SpikesScenarios Spikes => m_SpikesPart ??= new SpikesScenarios(this);
         public StripesScenarios Stripes => m_StripesPart ??= new StripesScenarios(this);
@@ -164,9 +194,13 @@ namespace Stealth.Dev
             if (int.TryParse(Arg("-seed"), out var seed)) DevFlags.ForcedSeed = seed;
             DevFlags.Peaceful = Arg("-peaceful") != null;
             if (int.TryParse(Arg("-level"), out var level)) DevFlags.ForcedLevel = level;
+            // -time day | night: every house at that time (else by its seed: HouseWeather)
+            if (Arg("-time") is string time) DevFlags.ForcedTime = time == "day" ? 1 : time == "night" ? 0 : -1;
             if (int.TryParse(Arg("-shapeskip"), out int shapeSkip)) DevFlags.ShapeSkip = shapeSkip;
             DevFlags.NoStreaming = Arg("-nostream") != null;
             DevFlags.PointLamps = Arg("-pointlamps") != null;
+            if (Arg("-nogrid") != null) // (no ceiling grid: every house hangs the old lamps — the picture and the frame against the grid's)
+                foreach (HouseKind kind in System.Enum.GetValues(typeof(HouseKind))) Stealth.Configs.Tuning.LevelOf(kind).Building.Ceiling = null;
             DevFlags.NoShadowProxies = Arg("-noshadowproxies") != null;
             DevFlags.NoShadowCache = Arg("-noshadowcache") != null;
             DevFlags.MergeZTest = int.TryParse(Arg("-mergeztest"), out int zt) ? zt : 0;
@@ -215,6 +249,14 @@ namespace Stealth.Dev
                 yield return null;
             if (PlayerController.Local == null) { Log("FAIL: no local player"); Quit(); yield break; }
             yield return new WaitForSeconds(2f);
+            // the screen stays black until the house's bounce light is solved (GameHUD.ShowLoadingFade): no shots of it
+            var built = ActiveLevel.Layout;
+            if (built != null)
+            {
+                float lit = Time.realtimeSinceStartup;
+                while (!RoomFillField.LightReady(built.Seed) && Time.realtimeSinceStartup - lit < Stealth.UI.LoadingRules.LightGiveUp + 5f) yield return null;
+                yield return new WaitForSeconds(0.5f); // (the fade's own ease out)
+            }
             // a house starts with the team in its entry hatch: the checks start standing next to it (the car scenario climbs out itself)
             if (PlayerController.Local.InHatch && m_Name != "sewer" && m_Name != "features")
             {
@@ -247,6 +289,9 @@ namespace Stealth.Dev
             PlayerController.Local.Cheats.RequestCheat(Cheat.Ward, true);
             Debug.Log("[Dev] -ward: the nurse's ward is asked for");
         }
+
+        /// <summary>Where the run's pictures go.</summary>
+        internal string ShotDir => m_ShotDir;
 
         internal void Log(string msg) => Debug.Log($"[AUTOTEST {m_Name}] {msg}");
 
@@ -593,6 +638,36 @@ namespace Stealth.Dev
             m_Scenarios["held"] = HeldShots.HeldScenario;
             m_Scenarios["camp"] = Camp.CampScenario;
             m_Scenarios["stall"] = Camp.StallScenario;
+            m_Scenarios["walkrec"] = WalkRecord.WalkRecordScenario;
+            m_Scenarios["mirrors"] = Mirrors.MirrorsScenario;
+            m_Scenarios["gi"] = Gi.GiScenario;
+            m_Scenarios["grade"] = Gi.GradeScenario;
+            m_Scenarios["panels"] = Gi.PanelsScenario;
+            m_Scenarios["albedo"] = Albedo.AlbedoScenario;
+            m_Scenarios["ceiling"] = Ceiling.CeilingScenario;
+            m_Scenarios["gi2"] = Gi.Gi2Scenario;
+            m_Scenarios["gistr"] = Gi.GiStrengthScenario;
+            m_Scenarios["roomexport"] = RoomExport.RoomExportScenario;
+            m_Scenarios["tasklight"] = RoomExport.TaskLightScenario;
+            m_Scenarios["gloss"] = Gloss.GlossScenario;
+            m_Scenarios["fixture"] = Fixture.FixtureScenario;
+            m_Scenarios["layouts"] = Layouts.LayoutsScenario;
+            m_Scenarios["troffers"] = Layouts.TroffersScenario;
+            m_Scenarios["grid"] = Grid.GridScenario;
+            m_Scenarios["bigsurf"] = BigSurfaces.BigSurfacesScenario;
+            m_Scenarios["aodirect"] = Layouts.AoDirectScenario;
+            m_Scenarios["sheens"] = Sheens.SheensScenario;
+            m_Scenarios["value"] = RoomExport.ValueScenario;
+            m_Scenarios["occl"] = RoomExport.OcclusionScenario;
+            m_Scenarios["giswitch"] = RoomExport.GiSwitchScenario;
+            m_Scenarios["area"] = RoomExport.AreaScenario;
+            m_Scenarios["cost"] = RoomExport.CostScenario;
+            m_Scenarios["now"] = RoomExport.NowScenario;
+            m_Scenarios["finish"] = RoomExport.FinishScenario;
+            m_Scenarios["audit"] = RoomExport.AuditScenario;
+            m_Scenarios["weather"] = Weather.WeatherScenario;
+            m_Scenarios["sky"] = Sky.SkyScenario;
+            m_Scenarios["tonemap"] = Tonemap.TonemapScenario;
         }
     }
 }

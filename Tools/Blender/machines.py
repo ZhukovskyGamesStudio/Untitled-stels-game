@@ -181,7 +181,15 @@ def vending_window():
     shell = s.rbox((0.9, 0.8, 1.86), (0, 0, 0.97), r=0.014, seg=3)
     shell = s.boolean(shell, s.rbox((x1 - x0, 0.6, z1 - z0), ((x0 + x1) / 2, BACK - 0.3, (z0 + z1) / 2), r=0.004, seg=1))
     shell = s.boolean(shell, s.rbox((0.56, 0.1, 0.17), ((x0 + x1) / 2, -0.385, 0.24), r=0.004, seg=1))       # the pickup's mouth
+    shell = s.boolean(shell, s.rbox((0.92, 0.06, 0.12), (0, -0.4, 0.04), r=0))                                # the kick plate's recess
     s.bevel_edges(shell, 0.003, 1, angle=60)
+    # the whole front is the door, 7 cm deep: its seam runs round the sides and the top (the machine's sides were bare
+    # slabs - 2026-12-14); cut after the bevel, a 5 mm groove takes no 3 mm round on both lips
+    seam = s.boolean(s.rbox((0.94, 0.005, 1.95), (0, -0.33, 0.955), r=0), s.rbox((0.89, 0.02, 1.905), (0, -0.33, 0.9425), r=0))
+    shell = s.boolean(shell, seam)
+    for x in (-0.45, 0.45):                                                                                    # the compressor's vents, low at the back
+        for k in range(8):                                                                                     # (narrow and deep: 12 mm slots lit inside read as painted stripes - the critic)
+            shell = s.boolean(shell, s.rbox((0.02, 0.15, 0.005), (x, 0.25, 0.16 + 0.014 * k), r=0))
     s.part("Body", [shell])
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
     accent = [s.rbox((0.045, 0.03, z1 - z0 + 0.07), (x, -0.408, cz), r=0.008, seg=2) for x in (x0 - 0.005, x1 + 0.005)]
@@ -193,6 +201,10 @@ def vending_window():
     accent += [s.rcyl(0.03, 0.045, (x, y, 0.02), seg=12, r=0.004, bevel_seg=1) for x in (-0.38, 0.38) for y in (-0.32, 0.32)]
     accent += [s.rbox((0.014, 0.02, 0.3), (x1 + 0.03, -0.42, 1.0), r=0.005, seg=2)]                          # the door's handle
     accent += s.bolts([(0.415, -0.402, z) for z in (0.5, 1.0, 1.5)], 0.011, 0.008)                           # its locks
+    accent += [s.rbox((0.89, 0.008, 0.055), (0, -0.372, 0.072), r=0.002, seg=1)]                             # the kick plate
+    accent += [s.rbox((0.862, 0.014, 0.012), (0, -0.402, 1.80 + t * 0.0735), r=0.003, seg=1) for t in (-1, 1)]   # the header's bezel (a backlit panel in a frame:
+    accent += [s.rbox((0.012, 0.014, 0.159), (t * 0.425, -0.402, 1.80), r=0.003, seg=1) for t in (-1, 1)]         # it read as a printed sheet - the critic)
+    accent += [s.rcyl(0.007, 0.05, (-0.452, -0.37, z), seg=12, r=0.002, bevel_seg=1) for z in (0.16, 1.82)]   # the door's hinge knuckles
     # the front turns of the spirals
     coils = []
     for z in SHELVES:
@@ -200,8 +212,8 @@ def vending_window():
             coils.append(s.place(rf.torus(0.046, 0.0022, (0, 0, 0), seg=14, rseg=4), (x, FRONT + 0.018, z + 0.062), (math.pi / 2, 0, 0.12)))
     s.part("Accent", accent)
     s.part("AccentCoils", coils)
-    lining = [(s.rbox((x1 - x0 - 0.002, 0.006, z1 - z0), (cx, BACK - 0.004, cz), r=0), "white")]
-    lining += [(s.rbox((0.006, BACK + 0.385, z1 - z0), (x, (BACK - 0.385) / 2, cz), r=0), "white") for x in (x0 + 0.004, x1 - 0.004)]
+    lining = [(s.rbox((x1 - x0 - 0.002, 0.006, z1 - z0), (cx, BACK - 0.004, cz), r=0), "grey")]   # (a grey bay: white read as a lightbox - the critic)
+    lining += [(s.rbox((0.006, BACK + 0.385, z1 - z0), (x, (BACK - 0.385) / 2, cz), r=0), "grey") for x in (x0 + 0.004, x1 - 0.004)]
     lining += [(s.rbox((x1 - x0 - 0.002, BACK + 0.385, 0.006), (cx, (BACK - 0.385) / 2, z), r=0), "white") for z in (z0 + 0.004, z1 - 0.004)]
     for k, z in enumerate(SHELVES):
         lining.append((s.rbox((x1 - x0 - 0.012, BACK - FRONT - 0.01, 0.01), (cx, (BACK + FRONT) / 2, z - 0.004), r=0.002, seg=1), "grey"))

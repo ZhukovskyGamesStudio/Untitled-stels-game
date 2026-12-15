@@ -129,6 +129,7 @@ namespace Stealth.Level
                     Mass = o.Mass,
                     Scheme = o.Scheme,
                     Kind = h.Kind,
+                    Ceiling = building.Ceiling,
                     OwnPlan = building.Garage || building.Hospital || building.Apartments || building.Station,
                     PlanAttempt = attempt,
                 };

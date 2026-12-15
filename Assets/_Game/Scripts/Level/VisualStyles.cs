@@ -17,6 +17,58 @@ namespace Stealth.Level
         static StyleConfig s_Config;
         static VisualStyle s_Current;
         static VolumeProfile s_BaseProfile, s_Profile;
+
+        /// <summary>How many stops at most the picture brightens in a dark room, the way an eye gets used to it; 0 — never (the style's StyleGrade.EyeAdapt).</summary>
+        public static float EyeAdapt;
+        /// <summary>The most the picture brightens in a room whose own lamps burn (the style's StyleGrade.EyeLiftLit).</summary>
+        public static float EyeLiftLit;
+        static int s_EyeRoom = -1;
+        static float s_EyeLogAt;
+        /// <summary>The rest of the eye's policy (pivot, compression, how far it darkens, how fast): the style's StyleGrade; <see cref="EyeAdapt"/> is its Up.</summary>
+        public static EyeExposure.Policy Eye;
+        /// <summary>Stops added to the style's exposure (the look tools; 0 in the game).</summary>
+        public static float ExposureOffset;
+        /// <summary>How long the eye keeps what it wanted where no room answers (a doorway, a wall's cell), seconds.</summary>
+        const float AdaptHold = 0.7f;
+        static float s_Exposure, s_Lift, s_Want, s_Unanswered, s_ExposureShown = float.NaN;
+
+        /// <summary>The eye's adaptation now, stops (+ brighter): the look tools log it.</summary>
+        public static float EyeLift => s_Lift;
+
+        /// <summary>
+        /// The eye's adaptation, every frame (<see cref="EyeExposure"/>): metered by the light of the room the eye is in
+        /// (its mean solved light — lamps as they burn, night state, windows; not the pixels, not one probe), the picture
+        /// moves a part of the room's difference from the pivot, up to <see cref="EyeAdapt"/> stops brighter and the
+        /// policy's Down darker. The picture only: robots count lamps (LightSource).
+        /// </summary>
+        public static void TickEye(Vector3 eye, float dt)
+        {
+            var policy = Eye;
+            policy.Up = EyeAdapt;
+            bool on = policy.Up > 0f || policy.Down > 0f;
+            // (only where a room's solved light answers: a house still waiting for its solve, a style without the bounce,
+            // the street and the sewer do not move the picture)
+            if (on && RoomFillField.GIReady && RoomFillField.RoomLightAt(eye, out float level, out int room, out bool lampsOn))
+            {
+                // a room lit by its own lamps is lit as designed (pools and the dark between): only a little brighter
+                policy.Up = EyeExposure.UpFor(lampsOn, policy.Up, EyeLiftLit);
+                s_Want = EyeExposure.Target(level * RoomFillField.GIStrength, policy);
+                s_Unanswered = 0f;
+                if (room != s_EyeRoom && Time.unscaledTime >= s_EyeLogAt)
+                {
+                    s_EyeRoom = room;
+                    s_EyeLogAt = Time.unscaledTime + 1f; // (a doorway between two rooms: not a line every frame)
+                    Debug.Log($"[Eye] room {room}: level {level * RoomFillField.GIStrength:0.000}, lamps {(lampsOn ? "on" : "off")}, target {s_Want:+0.00;-0.00} stops");
+                }
+            }
+            else if ((s_Unanswered += dt) > AdaptHold || !on) s_Want = 0f;
+            float want = Mathf.Clamp(s_Want, -policy.Down, policy.Up);
+            s_Lift = EyeExposure.Step(s_Lift, want, dt, policy);
+            float shown = s_Exposure + ExposureOffset + s_Lift;
+            if (s_Profile == null || shown == s_ExposureShown) return;
+            s_ExposureShown = shown;
+            Get<ColorAdjustments>(s_Profile).postExposure.Override(shown);
+        }
         static Volume s_Volume;
         static bool s_Active;
         static Color s_BaseAmbient;
@@ -33,7 +85,46 @@ namespace Stealth.Level
         public static HouseLook LookOf(LevelLayout l) => l == null || Config == null ? null : Config.LookOf(l.PlanKind);
 
         static StyleWorld s_HouseWorld;
-        static (VisualStyle style, HouseLook look) s_HouseWorldOf;
+        static (VisualStyle style, HouseLook look, DayTime time) s_HouseWorldOf;
+
+        /// <summary>
+        /// The time the house now standing is visited at (<see cref="HouseWeather"/>: by its seed; night with no house).
+        /// </summary>
+        public static DayTime Daytime
+        {
+            get
+            {
+                if (Stealth.Game.DevFlags.ForcedTime >= 0) return Stealth.Game.DevFlags.ForcedTime > 0 ? DayTime.Day : DayTime.Night;
+                var l = ActiveLevel.Layout;
+                if (l == null) return DayTime.Night;
+                if (!ReferenceEquals(l, s_TimeOf)) // (read several times a frame: drawn once a house)
+                {
+                    s_TimeOf = l;
+                    s_Time = HouseWeather.Of(l.Seed, Tuning.LevelOf(l.Kind).Weather);
+                }
+                return s_Time;
+            }
+        }
+        static LevelLayout s_TimeOf;
+        static DayTime s_Time;
+
+        /// <summary>The time changed under a standing house (a test's switch): the sky, the gas and the windows follow.</summary>
+        public static void RefreshSky()
+        {
+            if (s_Active) ApplyWorld(World);
+        }
+
+        /// <summary>The style's air under the sky of <paramref name="time"/> (a copy; pure).</summary>
+        public static StyleWorld Under(StyleWorld air, DayTime time)
+        {
+            var w = air.Clone();
+            var sky = air.SkyAt(time);
+            if (sky == null) return w;
+            w.GasFog = sky.GasFog;
+            w.SkyExposure = air.SkyExposure * sky.SkyExposure;
+            if (sky.Sky != null) w.Sky = sky.Sky;
+            return w;
+        }
 
         /// <summary>The player asked for the style's light and colour as they were before the rework (<see cref="StyleOldLook"/>). Picture only.</summary>
         public static bool OldLook
@@ -70,6 +161,12 @@ namespace Stealth.Level
                 s_OldGrade.Contrast = style.Old.Contrast;
                 s_OldGrade.Saturation = style.Old.Saturation;
                 s_OldGrade.RoomFill = style.Old.RoomFill;
+                s_OldGrade.RoomGI = 0f; // (the old look had the even fill only)
+                s_OldGrade.EyeAdapt = 0f;
+                s_OldGrade.EyeStopDown = 0f;
+                s_OldGrade.HouseExposure = 0f;
+                s_OldGrade.PanelLamps = false;
+                s_OldGrade.ScreenGlow = Color.black;
                 s_OldOf = style;
             }
             return s_OldWorld;
@@ -90,11 +187,12 @@ namespace Stealth.Level
             {
                 if (s_Current == null) return s_DefaultWorld;
                 var look = Look;
-                if (look == null) return OwnWorld(s_Current);
-                if (s_HouseWorld == null || s_HouseWorldOf != (s_Current, look))
+                var time = Daytime;
+                if (s_HouseWorld == null || s_HouseWorldOf != (s_Current, look, time))
                 {
-                    s_HouseWorld = look.Air.Over(OwnWorld(s_Current));
-                    s_HouseWorldOf = (s_Current, look);
+                    var own = OwnWorld(s_Current);
+                    s_HouseWorld = Under(look != null ? look.Air.Over(own) : own, time);
+                    s_HouseWorldOf = (s_Current, look, time);
                 }
                 return s_HouseWorld;
             }
@@ -587,6 +685,8 @@ namespace Stealth.Level
         };
 
         /// <summary>The robots' own materials (the charging room): never recoloured by a style's palette.</summary>
+        static bool OnSurface(Material m) => m.shader != null && m.shader.name == "Stealth/Surface";
+
         static bool RobotMade(Material m) => m.name.StartsWith("RobotShell") || m.name.StartsWith("RobotFlesh") || m.name.StartsWith("RobotGlow");
 
         /// <summary>The house's own material in place of one of the models' (<see cref="HouseLook.Materials"/>).</summary>
@@ -724,6 +824,7 @@ namespace Stealth.Level
             s_GradeShare = HouseShare;
             var look = Look;
             var g = look != null ? look.Grade.Over(OwnGrade(style), s_GradeShare) : OwnGrade(style);
+            if (look != null) g.Exposure += g.HouseExposure * s_GradeShare; // (g is the house's own copy)
 
             var bloom = Get<Bloom>(s_Profile);
             bloom.intensity.Override(g.BloomIntensity);
@@ -732,19 +833,24 @@ namespace Stealth.Level
             bloom.tint.Override(g.BloomTint);
             bloom.active = g.BloomIntensity > 0f;
 
-            Get<Tonemapping>(s_Profile).mode.Override(g.Tonemap switch
+            var tone = Get<Tonemapping>(s_Profile);
+            tone.mode.Override(g.Tonemap switch
             {
                 StyleTonemap.Aces => TonemappingMode.ACES,
+                StyleTonemap.AgX => TonemappingMode.AgX,
                 StyleTonemap.None => TonemappingMode.None,
                 _ => TonemappingMode.Neutral,
             });
+            tone.agxContrast.Override(g.AgxContrast);
+            tone.agxMidGrey.Override(g.AgxMidGrey);
 
             var vignette = Get<Vignette>(s_Profile);
             vignette.intensity.Override(g.Vignette);
             vignette.color.Override(g.VignetteColor);
 
             var color = Get<ColorAdjustments>(s_Profile);
-            color.postExposure.Override(g.Exposure);
+            s_Exposure = g.Exposure;
+            color.postExposure.Override(g.Exposure + ExposureOffset + s_Lift);
             color.contrast.Override(g.Contrast);
             color.saturation.Override(g.Saturation);
             color.colorFilter.Override(g.ColorFilter);
@@ -772,13 +878,25 @@ namespace Stealth.Level
             Reflect(s_Profile, g.Reflections);
             Bounce(g.Bounce, g.BounceReach);
             RoomFillField.Strength = g.RoomFill;
+            RoomFillField.GIStrength = g.RoomGI;
+            RoomFillField.ScreenGlow = new Vector3(g.ScreenGlow.r, g.ScreenGlow.g, g.ScreenGlow.b);
+            EyeAdapt = Mathf.Max(0f, g.EyeAdapt);
+            EyeLiftLit = Mathf.Max(0f, g.EyeLiftLit);
+            Eye = new EyeExposure.Policy
+            {
+                Pivot = g.EyePivot, Compression = g.EyeCompression, Up = EyeAdapt, Down = Mathf.Max(0f, g.EyeStopDown),
+                ToBright = g.EyeToBright, ToDark = g.EyeToDark,
+            };
+            Shader.SetGlobalFloat(OwnShadingId, g.PanelLamps ? 1f : 0f);
+            Shader.SetGlobalFloat(PanelLampsId, g.PanelLamps ? 1f : 0f);
             RoomProbeField.Strength = g.Probes;
             ContactShadows.Strength = g.Contact;
 
             s_Volume.sharedProfile = s_Profile;
         }
 
-        static readonly int BounceStrengthId = Shader.PropertyToID("_BounceStrength"), BounceReachId = Shader.PropertyToID("_BounceReach");
+        static readonly int BounceStrengthId = Shader.PropertyToID("_BounceStrength"), BounceReachId = Shader.PropertyToID("_BounceReach"),
+            OwnShadingId = Shader.PropertyToID("_StealthBrdf"), PanelLampsId = Shader.PropertyToID("_StealthArea");
 
         /// <summary>Bounced light of the picture (Art/Shaders/ScreenBounce.shader, the pass ScreenBounce on the renderer): its strength and reach; 0 — the pass does nothing.</summary>
         public static void Bounce(float strength, float reach)
@@ -787,12 +905,16 @@ namespace Stealth.Level
             Shader.SetGlobalFloat(BounceReachId, reach > 0f ? reach : 4.5f);
         }
 
+        /// <summary>The strength <see cref="Reflect"/> last set (dev tooling puts it back after a comparison).</summary>
+        public static float ReflectionsShown { get; private set; }
+
         /// <summary>
         /// Screen-space reflections of a profile: half resolution, blurred by roughness, only on what is smooth enough, never
         /// the sky; a ray that leaves the screen finds nothing (RenderSettings.reflectionIntensity stays 0).
         /// </summary>
         public static void Reflect(VolumeProfile profile, float strength)
         {
+            ReflectionsShown = strength;
 #if URP_SCREEN_SPACE_REFLECTION
             if (!profile.TryGet<ScreenSpaceReflectionVolumeSettings>(out var s)) s = profile.Add<ScreenSpaceReflectionVolumeSettings>(false);
             s.active = true;
@@ -801,6 +923,9 @@ namespace Stealth.Level
             s.clampReflectedColor.Override(true);
             s.maxColorValue.Override(4f); // a lamp in a steel door is bright, not a hole burnt in the picture
             s.resolution.Override(ScreenSpaceReflectionVolumeSettings.Resolution.Half);
+            // (dull steel, 0.4–0.6, needs these: from 0.5 and 0.62 a curtain rail and a drip stand went black in blotches,
+            // 2026-12-10. What keeps a low-sheen wall, 0.51–0.57, out of the trace is the surface shader: what does not
+            // mirror its room writes no smoothness for this pass — Surface.shader, DepthNormals)
             s.minimumSmoothness.Override(0.2f);
             s.smoothnessFadeStart.Override(0.45f);
             s.reflectSky.Override(false);
@@ -871,10 +996,30 @@ namespace Stealth.Level
             LightSource.CeilingGlow = s_Current != null ? Mathf.Max(0f, w.CeilingGlow) : 0f;
             LightSource.LampPool = s_Current != null ? Mathf.Max(0f, w.LampPool) : 0f;
             Shader.SetGlobalFloat(FinishWearId, s_Current != null ? Mathf.Clamp01(w.FinishWear) : 0f);
+            Shader.SetGlobalFloat(PieceVaryId, s_Current != null ? Mathf.Clamp(w.PieceVary, 0f, 0.15f) : 0f);
+            ApplySky(s_Current != null ? w.SkyAt(Daytime) : null);
+        }
+
+        /// <summary>
+        /// The light in the sky as the time of the house draws it: its colour, how much brighter than robots count it,
+        /// what the windows give their rooms. No style (or its old look): the game's own light, no glow.
+        /// </summary>
+        static void ApplySky(StyleSky sky)
+        {
+            bool old = s_OldLook && s_Current != null && s_Current.Old != null && s_Current.Old.Has;
+            LightSource.MoonShown = sky != null ? Mathf.Max(0f, sky.SunShown) : 1f;
+            RoomFillField.WindowGlow = sky != null && !old ? new Vector3(sky.WindowGlow.r, sky.WindowGlow.g, sky.WindowGlow.b) : Vector3.zero;
+            if (sky == null) return;
+            foreach (var source in LightSource.All)
+            {
+                var l = source != null ? source.Light : null;
+                if (l != null && l.type == LightType.Directional) source.Tint(sky.SunColor); // (robots count its own colour)
+            }
         }
 
         /// <summary>Stealth/Surface's global: how worn the style's finishes are (<see cref="StyleWorld.FinishWear"/>).</summary>
         public static readonly int FinishWearId = Shader.PropertyToID("_FinishWear");
+        static readonly int PieceVaryId = Shader.PropertyToID("_PieceVary");
 
         // ------------------------------------------------------------------ palette
 
@@ -917,7 +1062,10 @@ namespace Stealth.Level
                     s_Originals[mat] = orig;
                 }
                 SetColor(mat, tint == null ? orig.color : tint.Apply(orig.color));
-                if (mat.HasProperty(SmoothnessId))
+                // (a real surface keeps its own smoothness: on Stealth/Surface _Smoothness scales the texture's, calibrated
+                // per surface by the builder — the palette's absolute 0.25 made every powder coat and steel nearly matt); glass
+                // keeps its own too (at 0.25 its reflection was a blurred haze)
+                if (mat.HasProperty(SmoothnessId) && !OnSurface(mat) && mat.renderQueue < (int)UnityEngine.Rendering.RenderQueue.Transparent)
                     mat.SetFloat(SmoothnessId, tint != null && tint.Smoothness >= 0f ? tint.Smoothness : orig.smoothness);
             }
         }
@@ -965,6 +1113,15 @@ namespace Stealth.Level
             s_Gone.Clear();
             s_Underground = default;
             s_GradeShare = default;
+            EyeAdapt = EyeLiftLit = ExposureOffset = default;
+            Eye = default;
+            s_EyeRoom = -1;
+            s_EyeLogAt = default;
+            s_Exposure = s_Lift = s_Want = s_Unanswered = default;
+            s_ExposureShown = float.NaN;
+            s_TimeOf = default;
+            s_Time = default;
+            ReflectionsShown = default;
         }
     }
 }

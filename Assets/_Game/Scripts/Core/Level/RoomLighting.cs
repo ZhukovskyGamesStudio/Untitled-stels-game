@@ -34,7 +34,39 @@ namespace Stealth.Level
         /// bays, each a narrower cone (<see cref="TallCone"/>) — pools on the floor and dark between them, not the whole hall
         /// washed evenly by two far lamps (play of P48c, 2026-12-06).
         /// </summary>
-        public static float LampArea(PlanRoom r) => r.Type == RoomType.Workshop && r.Levels > 1 ? ShopLampArea : 70f;
+        public static float LampArea(PlanRoom r) => r.Type == RoomType.Workshop && r.Levels > 1 ? ShopLampArea : r.Levels <= 1 && EvenLit(r.Type) ? WorkLampArea : SparseLampArea;
+
+        /// <summary>The floor of a lamp where rooms are lit by pools with dark between them (m²): what the even fill counts a lamp as.</summary>
+        public const float SparseLampArea = 70f;
+
+        /// <summary>
+        /// The fixture kit of a room people work in under even light — a laboratory, a theatre, an open office, a nurse
+        /// station: ceiling panels closer together (one per <see cref="WorkLampArea"/> m²), each dimmer
+        /// (<see cref="LampShare"/>). A long laboratory under one fixture had a lit end and a dark one; a real one hangs a
+        /// row. Other rooms keep one lamp per 70 m² (pools and dark between them), and so does a room several storeys high:
+        /// its lamps are spots brightened for the floor far below (<see cref="TallRoom"/>).
+        /// </summary>
+        public static bool EvenLit(RoomType type) => type is RoomType.Lab or RoomType.Operating or RoomType.OpenSpace or RoomType.NurseStation;
+
+        public const float WorkLampArea = 35f;
+        /// <summary>The light a work room's panels give together, in lamps of the sparse rule: two panels at 0.8 where one lamp hung — the floor under each about as lit as it was, and the room evener.</summary>
+        public const float WorkRoomLight = 1.6f;
+
+        /// <summary>
+        /// What each of the room's <paramref name="lamps"/> burns of its type's light (<see cref="For(RoomType, bool, float)"/>),
+        /// and what of a lone lamp the even fill counts it as. Only a work room that really hangs more lamps than the sparse
+        /// rule gives is shared out: a small one keeps its single lamp whole, and however the grid rounds (four for three),
+        /// the room's light is at most <see cref="WorkRoomLight"/> times the sparse rule's (a lamp never burns brighter than a
+        /// lone one) and its fill the sparse rule's.
+        /// </summary>
+        public static (float intensity, float fill) LampShare(PlanRoom r, int lamps)
+        {
+            if (r.Levels > 1 || !EvenLit(r.Type)) return (1f, 1f);
+            int sparse = Mathf.Max(1, Mathf.RoundToInt(r.Area / SparseLampArea));
+            if (lamps <= sparse) return (1f, 1f);
+            float share = Mathf.Min(1f, WorkRoomLight * sparse / lamps);
+            return (share, sparse / (lamps * share));
+        }
 
         public const float ShopLampArea = 50f;
 
@@ -112,11 +144,20 @@ namespace Stealth.Level
             _ => (color, intensity),
         };
 
+        /// <summary>
+        /// A lamp's colour as its house burns it (pure): <paramref name="share"/> of the way from its own (its room's kind,
+        /// its zone) to the house's one <paramref name="white"/>, the luminance of its own kept — robots see by that
+        /// (<see cref="LightSource.Brightness"/>), so they see the same at any share. At 1 every lamp of a house is one
+        /// kind of tube: a dozen whites, most of them cold or cyan, made every room's colours a little wrong.
+        /// </summary>
+        public static Color Unified(Color own, Color white, float share) =>
+            share <= 0f ? own : Keep(own, Color.Lerp(own, white, Mathf.Clamp01(share)));
+
         /// <summary><paramref name="to"/> scaled to the luminance of <paramref name="from"/>.</summary>
         static Color Keep(Color from, Color to)
         {
             float lf = Luma(from), lt = Luma(to);
-            return lt > 1e-4f ? new Color(to.r * lf / lt, to.g * lf / lt, to.b * lf / lt, from.a) : to;
+            return lt > 1e-4f ? new Color(to.r * lf / lt, to.g * lf / lt, to.b * lf / lt, from.a) : from; // (a black target has no hue to take: the lamp's own, so robots see what they saw)
         }
 
         static float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;

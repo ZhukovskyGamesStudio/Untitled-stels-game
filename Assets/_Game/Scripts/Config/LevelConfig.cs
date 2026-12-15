@@ -18,5 +18,6 @@ namespace Stealth.Configs
         [SerializeField] internal FeatureSettings Features = new();
         [SerializeField] internal DoorSettings Doors = new();
         [SerializeField] internal YardSettings Yard = new();
+        [SerializeField] internal WeatherSettings Weather = new();
     }
 }
