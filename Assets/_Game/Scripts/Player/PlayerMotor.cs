@@ -84,6 +84,14 @@ namespace Stealth.Player
         public float SpeedScale { get; set; } = 1f;
         /// <summary>Degrees added to the field of view (running on coffee feels fast).</summary>
         public float FovBoost { get; set; }
+
+        /// <summary>
+        /// The owner's own body's eyes over its feet, metres (<see cref="HumanRig.EyeHeight"/>; 0 — no body to look out
+        /// of): the view stands and crouches at them, not at a height of its own.
+        /// </summary>
+        public float BodyEyes { get; set; }
+        /// <summary>How far the body's own eyes moved level to help a hand reach (world; <see cref="HumanRig.ViewLean"/>): the view goes with them.</summary>
+        public Vector3 BodyLean { get; set; }
         /// <summary>Sitting in the car: no walking, falling or crouching (the car carries the player).</summary>
         public bool Seated { get; set; }
 
@@ -279,7 +287,7 @@ namespace Stealth.Player
             float targetHeight = crouch ? PlayerController.CrouchHeight : PlayerController.StandHeight;
             m_Controller.height = Mathf.MoveTowards(m_Controller.height, targetHeight, dt * 5f);
             m_Controller.center = new Vector3(0, m_Controller.height / 2f, 0);
-            float targetHead = InHatch ? HatchEyeHeight : downed ? 0.35f : (crouch ? 0.95f : 1.6f);
+            float targetHead = InHatch ? HatchEyeHeight : downed ? 0.35f : BodyEyes > 0f ? BodyEyes : (crouch ? HumanMath.CrouchEyes : 1.6f);
             m_HeadHeight = Mathf.SmoothDamp(m_HeadHeight, targetHead, ref m_HeadVelocity, 0.09f, Mathf.Infinity, dt);
 
             // Head bob follows the distance travelled, so it matches the footsteps at any speed.
@@ -291,7 +299,9 @@ namespace Stealth.Player
             var bob = MovementMath.HeadBob(m_BobPhase, amplitude);
             m_Dip = MovementMath.SpringStep(m_Dip, ref m_DipVelocity, 0f, 2.2f, 0.7f, dt);
             m_Dip = Mathf.Clamp(m_Dip, -0.25f, 0.1f);
-            head.localPosition = new Vector3(bob.x, m_HeadHeight + bob.y + m_Dip, 0);
+            // a body bowing to reach something carries the view with its head (HumanRig.ViewLean: the bow itself is eased)
+            var lean = head.parent != null ? head.parent.InverseTransformVector(BodyLean) : BodyLean;
+            head.localPosition = new Vector3(bob.x, m_HeadHeight + bob.y + m_Dip, 0) + lean;
             m_Trauma = Mathf.Max(0f, m_Trauma - dt * 1.6f);
             var shake = MovementMath.Shake(m_Trauma, Time.time, 6f);
             head.localRotation = Quaternion.Euler(m_Pitch + shake.x, HeadYaw + shake.y, (downed ? 25f : 0f) + shake.z);

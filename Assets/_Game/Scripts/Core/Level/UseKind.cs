@@ -10,6 +10,7 @@ namespace Stealth.Level
     /// door's lock (index: the door), a safe's dial (the prop), a storage part (<see cref="OpenKeys.StoragePart"/>: the prop
     /// and its part). <see cref="CarBench"/> — the car's workbench — opens
     /// its grid on this peer, the server is not asked. <see cref="SafeKey"/> — a key of a code safe's keypad (index: <see cref="Items.CodeLock.KeyIndex"/>).
+    /// <see cref="CarDoor"/> — a door of the van opened or shut from outside (index: the door part's place in the car's doors).
     /// </summary>
-    public enum UseKind : byte { Crate, MedTable, Workbench, KeyDoor, GateLever, CarSeat, CarHopper, CarCargo, VaultConsole, Cage, HandDryer, VaultDoor, LightSwitch, VentGrate, ShaftHatch, LiftCall, LiftFloor, VentGrille, DoorLock, Safe, StoragePart, CarBench, Door, ExitButton, PetBot, CarPanic, Mimic, NameSign, SafeKey, CampStand, Stall, Courier, Chief, Overload, Clothes }
+    public enum UseKind : byte { Crate, MedTable, Workbench, KeyDoor, GateLever, CarSeat, CarHopper, CarCargo, VaultConsole, Cage, HandDryer, VaultDoor, LightSwitch, VentGrate, ShaftHatch, LiftCall, LiftFloor, VentGrille, DoorLock, Safe, StoragePart, CarBench, Door, ExitButton, PetBot, CarPanic, Mimic, NameSign, SafeKey, CampStand, Stall, Courier, Chief, Overload, Clothes, CarDoor }
 }

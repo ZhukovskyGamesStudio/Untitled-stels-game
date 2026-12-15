@@ -27,12 +27,11 @@ namespace Stealth.Vehicles
 
         void Awake() => Index = 0;
 
-        /// <summary>From the front seats only (the bed is too far from the glovebox).</summary>
+        /// <summary>From the front seats only (the bed is too far from the glovebox): the driver's and the passenger's — the van's cab double seat both.</summary>
         public override bool Usable(PlayerController player)
         {
             if (Car == null || player == null) return false;
-            int seat = Car.SeatOf(player.ClientId);
-            return seat is 0 or 1;
+            return Car.ReachesGlovebox(Car.SeatOf(player.ClientId));
         }
 
         public override string Prompt(PlayerController player, out bool available)

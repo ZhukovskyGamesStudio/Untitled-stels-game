@@ -73,17 +73,32 @@ namespace Stealth.Player
             m_HolderKnown = true;
             if (!m_HasScreen) m_Player.TabletOpen = false;
             m_Raise = Mathf.MoveTowards(m_Raise, m_Player.TabletOpen && m_HasScreen ? 1f : 0f, Time.deltaTime * 4f);
-            float k = m_Raise * m_Raise * (3f - 2f * m_Raise);
+            float k = HandMotion.MinJerk(m_Raise);
             var t = anchor.transform;
-            if (k <= 0f) { t.SetLocalPositionAndRotation(m_HolderPos, m_HolderRot); return; }
-            // the screen's centre in the anchor's own space; raised, it sits RaisedAt before the eyes, facing them
-            var centre = new Vector3(m_ScreenBox.center.x, m_ScreenBox.max.y, m_ScreenBox.center.z);
-            var inAnchor = t.InverseTransformPoint(m_Player.HeldThing.transform.TransformPoint(centre));
-            // (however the hand holds it low: raised, its screen — the model's +Y — faces the eyes, its length level)
-            var up = Quaternion.LookRotation(Vector3.up, Vector3.back) * Quaternion.Inverse(m_Player.HeldThing.transform.localRotation);
-            var upPos = RaisedAt - up * inAnchor;
-            t.SetLocalPositionAndRotation(Vector3.Lerp(m_HolderPos, upPos, k), Quaternion.Slerp(m_HolderRot, up, k));
+            Vector3 at = m_HolderPos;
+            Quaternion turn = m_HolderRot;
+            if (k > 0f)
+            {
+                // the screen's centre in the anchor's own space; raised, it sits RaisedAt before the eyes, facing them
+                var centre = new Vector3(m_ScreenBox.center.x, m_ScreenBox.max.y, m_ScreenBox.center.z);
+                var inAnchor = t.InverseTransformPoint(m_Player.HeldThing.transform.TransformPoint(centre));
+                // (however the hand holds it low: raised, its screen — the model's +Y — faces the eyes, its length level)
+                var up = Quaternion.LookRotation(Vector3.up, Vector3.back) * Quaternion.Inverse(m_Player.HeldThing.transform.localRotation);
+                at = Vector3.Lerp(m_HolderPos, RaisedAt - up * inAnchor, k);
+                turn = Quaternion.Slerp(m_HolderRot, up, k);
+            }
+            // a hand is not glued to the eyes: it trails a turning head and rises and falls with the breath
+            var view = t.parent != null ? t.parent.rotation : Quaternion.identity;
+            m_Trail = HandMotion.Trail(m_TrailSet ? m_Trail : view, view, Time.deltaTime);
+            m_TrailSet = true;
+            var behind = Quaternion.Inverse(view) * m_Trail;
+            HandMotion.Breath(Time.time, out float rise, out float tip);
+            var lift = Quaternion.Inverse(view) * Vector3.up * rise;
+            t.SetLocalPositionAndRotation(behind * at + lift, behind * Quaternion.AngleAxis(-tip, Vector3.right) * turn);
         }
+
+        Quaternion m_Trail;
+        bool m_TrailSet;
 
         /// <summary>Where the raised tablet's screen is, in the head's space (metres before the eyes, a touch low).</summary>
         static readonly Vector3 RaisedAt = new(0f, -0.012f, 0.17f);
@@ -195,6 +210,9 @@ namespace Stealth.Player
         /// <summary>The top of the closed fist over the anchor (the grip's axis), metres: a compact thing rests there.</summary>
         internal const float FistTop = 0.035f;
 
+        /// <summary>The hands hold the hand slot's thing now (<see cref="PlayerRules.HandsHold"/>): the map and any thing alike.</summary>
+        bool HandsHold => PlayerRules.HandsHold(m_Player.Downed, m_Player.InHatch, m_Player.UsingTerminal != null, m_Player.Driving, m_Player.Pose, m_Player.Netted);
+
         /// <summary>
         /// Every peer: what the hand slot holds is in the hand — its own model if it has one (a key, the speaker, the
         /// screwdriver…), else its piece in its colour, sized to the hand. The flashlight and the map have their own.
@@ -206,9 +224,9 @@ namespace Stealth.Player
             var inv = m_Player.Inventory;
             int hand = inv != null ? inv.Backpack.HandIndex() : -1;
             int shape = -1, color = 0;
-            if (hand >= 0 && !m_Player.Downed && !m_Player.InHatch && m_Player.UsingTerminal == null && m_Player.SeatIndex < 0 && m_Player.Pose != BodyPose.Ladder && !m_Player.Netted)
+            if (hand >= 0 && HandsHold)
             {
-                // (not on a ladder: both hands are on its rungs; not in a net: they are in it)
+                // (a passenger holds their thing: only the driver's hands are on the wheel)
                 var e = inv.Items[hand];
                 // (the flashlight too, by its grip like any thing; without a grip of it: its own view model, below)
                 bool ownWay = e.Shape == Items.ItemCatalog.ShelterMap || (e.Shape == Items.ItemCatalog.Flashlight && !TorchByGrip);
@@ -319,7 +337,7 @@ namespace Stealth.Player
             {
                 var inv = m_Player.Inventory;
                 int hand = inv != null ? inv.Backpack.HandIndex() : -1;
-                bool show = hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.ShelterMap && !m_Player.Downed && !m_Player.InHatch && m_Player.UsingTerminal == null && !m_Player.Driving;
+                bool show = hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.ShelterMap && HandsHold;
                 if (m_Player.HeldMap.activeSelf != show) m_Player.HeldMap.SetActive(show);
                 if (!show) m_MapUp = false;
                 if (m_Player.IsOwner) RaiseMap(show);
@@ -330,8 +348,7 @@ namespace Stealth.Player
             {
                 var inv = m_Player.Inventory;
                 int hand = inv != null ? inv.Backpack.HandIndex() : -1;
-                bool show = m_Player.IsOwner && !TorchByGrip && hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.Flashlight && !m_Player.Downed && !m_Player.InHatch && m_Player.UsingTerminal == null
-                            && m_Player.Pose != BodyPose.Ladder && !m_Player.Netted;
+                bool show = m_Player.IsOwner && !TorchByGrip && hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.Flashlight && HandsHold;
                 if (m_Player.ViewFlashlight.activeSelf != show) m_Player.ViewFlashlight.SetActive(show);
             }
             if (m_Player.EyeGlow != null)

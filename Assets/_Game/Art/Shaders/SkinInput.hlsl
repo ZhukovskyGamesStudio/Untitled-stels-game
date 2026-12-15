@@ -144,14 +144,10 @@ UNITY_TEXTURE_STREAMING_DEBUG_VARS_FOR_TEX(_BaseMap);
 // and how much of each a player's person has (HumanRig.ApplyLook: per renderer, a material property block — outside
 // the material's buffer, the skin is a handful of renderers)
 TEXTURE2D(_SkinPaint1);         SAMPLER(sampler_SkinPaint1);    // stubble, freckles, lips
-TEXTURE2D(_SkinPaint2);                                         // the shadow round the eyes, brows A, B
-TEXTURE2D(_SkinPaint3);                                         // brows C, D
+TEXTURE2D(_SkinPaint2);                                         // the shadow round the eyes (red)
+TEXTURE2D(_SkinPaint3);                                         // the iris (blue)
 half4 _SkinAmounts;     // stubble, freckles, lips, eye shadow: 0 … 1
-half4 _SkinBrows;       // how much of each brow (one of them at 1)
-half4 _BrowColor;       // the brows' colour (sRGB → linear by Unity)
 half4 _IrisColor;       // an eyeball's iris (painted neutral grey, 0.62: Paint3 blue marks it)
-half4 _ScalpColor;      // the head's skin where hair grows (Paint3 blue on the head), tinted the hair's colour…
-half _ScalpAmount;      // …this much (0 on an eye: its blue is the iris)
 
 half3 SkinPaint(float2 uv, half3 albedo)
 {
@@ -160,7 +156,7 @@ half3 SkinPaint(float2 uv, half3 albedo)
     half3 p3 = SAMPLE_TEXTURE2D(_SkinPaint3, sampler_SkinPaint1, uv).rgb;
     // (no stubble, scalp or brow painted on: every hair is a card — the user's rule)
     albedo *= 1 - p1.g * _SkinAmounts.y * half3(0.18, 0.34, 0.44);        // freckles
-    albedo *= 1 - p1.b * _SkinAmounts.z * half3(0.12, 0.34, 0.28);        // the lips' colour
+    albedo *= 1 - p1.b * _SkinAmounts.z * half3(0.06, 0.20, 0.16);        // the lips' colour (a little redder than the skin: more read as a bruise)
     albedo *= 1 - p2.r * _SkinAmounts.w * half3(0.30, 0.36, 0.30);        // the shadow round the eyes
     albedo = lerp(albedo, albedo * _IrisColor.rgb / 0.62, p3.b);           // the eye's colour
     return albedo;

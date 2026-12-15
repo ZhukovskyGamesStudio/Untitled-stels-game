@@ -856,6 +856,12 @@ namespace Stealth.Game
         [Tooltip("The team's pickup (networked, spawned in the sewer).")]
         [SerializeField] internal GameObject CarPrefab;
 
+        [Tooltip("The team's minibus (networked): ridden instead of the pickup while the run's settings say so (CarSettings.Van).")]
+        [SerializeField] internal GameObject VanPrefab;
+
+        /// <summary>The car the team rides this run: the minibus or the pickup (<see cref="Vehicles.CarSettings.Van"/>).</summary>
+        internal GameObject TeamCarPrefab => Tuning.Run.Car.Van && VanPrefab != null ? VanPrefab : CarPrefab;
+
         [Tooltip("The team's storage robot (StorageBot): the stash rides in it.")]
         [SerializeField] internal GameObject StorageBotPrefab;
 

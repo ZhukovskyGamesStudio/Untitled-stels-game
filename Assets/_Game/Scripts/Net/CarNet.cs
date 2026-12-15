@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Stealth.Vehicles;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -5,28 +6,35 @@ using Unity.Netcode.Components;
 namespace Stealth.Net
 {
     /// <summary>
-    /// Network twin of <see cref="Car"/>: replicates who sits where and hands the car to its driver — the driver's peer
+    /// Network twin of <see cref="Car"/>: replicates who sits where (and which of the van's doors stand open) and hands the car to its driver — the driver's peer
     /// owns the NetworkObject and moves it (owner-authoritative NetworkTransform), with no driver it goes back to the
     /// server. Carries the horn to everyone.
     /// </summary>
     public class CarNet : NetworkBehaviour, ICarLink, INetSync
     {
-        readonly NetworkVariable<ulong> m_Seat0 = new(Car.Nobody), m_Seat1 = new(Car.Nobody), m_Seat2 = new(Car.Nobody), m_Seat3 = new(Car.Nobody);
-        readonly ulong[] m_Buffer = new ulong[Car.SeatCount];
+        NetworkList<ulong> m_Seats;   // who sits on each seat (as many as the car has: the pickup 4, the van 8)
+        readonly NetworkVariable<byte> m_Doors = new();
+        readonly List<ulong> m_Buffer = new();
         Car m_Car;
         ulong m_Owner = ulong.MaxValue;
 
-        void Awake() => m_Car = GetComponent<Car>();
+        void Awake()
+        {
+            m_Car = GetComponent<Car>();
+            // as many empty seats as the car has from the start: the spawn's first push writes nothing (a list written
+            // before its NetworkObject spawns only warns)
+            var empty = new ulong[m_Car.SeatCount];
+            System.Array.Fill(empty, Car.Nobody);
+            m_Seats = new NetworkList<ulong>(empty);
+        }
 
         public override void OnNetworkSpawn()
         {
             m_Car.Bind(this, IsServer);
             if (IsServer) { PushState(); return; }
             Pull();
-            m_Seat0.OnValueChanged += (_, _) => Pull();
-            m_Seat1.OnValueChanged += (_, _) => Pull();
-            m_Seat2.OnValueChanged += (_, _) => Pull();
-            m_Seat3.OnValueChanged += (_, _) => Pull();
+            m_Seats.OnListChanged += _ => Pull();
+            m_Doors.OnValueChanged += (_, _) => Pull();
         }
 
         void Update()
@@ -42,12 +50,15 @@ namespace Stealth.Net
         public void PushState()
         {
             var seats = m_Car.Occupants;
-            NetSync.Set(m_Seat0, seats[0]);
-            NetSync.Set(m_Seat1, seats[1]);
-            NetSync.Set(m_Seat2, seats[2]);
-            NetSync.Set(m_Seat3, seats[3]);
+            // only a changed seat is written (no traffic otherwise)
+            while (m_Seats.Count > seats.Count) m_Seats.RemoveAt(m_Seats.Count - 1);
+            for (int i = 0; i < seats.Count; i++)
+                if (i >= m_Seats.Count) m_Seats.Add(seats[i]);
+                else if (m_Seats[i] != seats[i]) m_Seats[i] = seats[i];
+            NetSync.Set(m_Doors, m_Car.DoorsOpen);
             // the driver's peer moves the car; nobody at the wheel — the server holds it
-            ulong owner = seats[0] != Car.Nobody && NetworkManager.ConnectedClients.ContainsKey(seats[0]) ? seats[0] : NetworkManager.ServerClientId;
+            ulong driver = m_Car.Driver;
+            ulong owner = driver != Car.Nobody && NetworkManager.ConnectedClients.ContainsKey(driver) ? driver : NetworkManager.ServerClientId;
             if (owner == m_Owner || NetworkObject.OwnerClientId == owner) { m_Owner = owner; return; }
             m_Owner = owner;
             if (owner == NetworkManager.ServerClientId) NetworkObject.RemoveOwnership();
@@ -56,11 +67,10 @@ namespace Stealth.Net
 
         void Pull()
         {
-            m_Buffer[0] = m_Seat0.Value;
-            m_Buffer[1] = m_Seat1.Value;
-            m_Buffer[2] = m_Seat2.Value;
-            m_Buffer[3] = m_Seat3.Value;
+            m_Buffer.Clear();
+            foreach (var seat in m_Seats) m_Buffer.Add(seat);
             m_Car.ApplySeats(m_Buffer);
+            m_Car.ApplyDoors(m_Doors.Value);
         }
 
         public void SendHorn() => HornRpc();

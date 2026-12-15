@@ -120,8 +120,8 @@ namespace Stealth.EditorTools
                 var art = LevelPrefabBuilder.BuildLevelArt(); Step("level art");
                 var actors = ActorsBuilder.BuildActors(); Step("actors");
                 var ui = BuildUi(); Step("ui");
-                var car = SewerBuilder.BuildSewerPrefab(art, ui.RouteSign); Step("sewer");
-                SceneBuilder.BuildSceneAndSession(art, actors, ui, car); Step("scene");
+                var car = SewerBuilder.BuildSewerPrefab(art, ui.RouteSign, out var van); Step("sewer");
+                SceneBuilder.BuildSceneAndSession(art, actors, ui, car, van); Step("scene");
                 FamilyContentBuilder.ScanKinds(art); Step("scans by furniture kind"); // (after every prefab that may carry a key: the car, the sewer, the actors)
                 RoomsTestBuilder.BuildRoomsTest(); Step("rooms test");
                 PrintsBuilder.SharpPrints(); Step("sharp prints");

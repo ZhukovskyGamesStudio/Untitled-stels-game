@@ -4,21 +4,33 @@ using UnityEngine;
 
 namespace Stealth.Vehicles
 {
-    /// <summary>A seat of the car (child of the Car prefab, <see cref="Interactable.Index"/> = the seat): E gets in; E again gets out.</summary>
+    /// <summary>
+    /// A seat of the car (child of the Car prefab, <see cref="Interactable.Index"/> = the seat): E gets in; E again gets out.
+    /// The van's seats are taken through an open door (<see cref="Car.CanSit"/>).
+    /// </summary>
     public class CarSeat : Interactable
     {
         [SerializeField] internal Car Car;
-        [Tooltip("Which seat: 0 the driver's, 1 the passenger's, 2–3 the bed.")]
+        [Tooltip("Which seat: 0 the driver's, 1 the passenger's by the window, then the rest (the pickup's bed, the van's cab middle seat and saloon).")]
         [SerializeField] internal int Seat;
+        [Tooltip("The door it is reached through (CarDoors: 0 the driver's, 1 the passenger's, 2 the sliding door); −1 none (the pickup).")]
+        [SerializeField] internal int Door = -1;
 
         public override UseKind Kind => UseKind.CarSeat;
-        public override float Reach => 2.1f;
+        public override float Reach => Door == CarDoors.Slide ? 2.7f : 2.1f; // (the saloon's far seats from the sliding door's opening)
         public override float AimRadius => 0.6f; // the cab around the seat
         public override Vector3 Point => transform.position + Vector3.up * 0.4f;
         // the seat is inside the cab: its walls must not hide it from the hands at the door
         public override Transform ReachRoot => Car != null ? Car.transform : transform;
 
         void Awake() => Index = Seat;
+
+        /// <summary>
+        /// Behind a shut door (the van's) the seat cannot be taken: the door is opened first. Of the seats behind one open
+        /// door only the one looked at is offered (<see cref="Car.SeatLookedAt"/>): the nearest hid the rows behind it.
+        /// </summary>
+        public override bool Usable(PlayerController player) => Car != null && Car.CanSit(Seat)
+            && (!Car.HasDoors || player.View is not { } view || Car.SeatLookedAt(Door, player.transform.position, view) == Seat);
 
         public override string Prompt(PlayerController player, out bool available)
         {

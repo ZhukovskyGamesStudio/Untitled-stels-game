@@ -162,6 +162,11 @@ namespace Stealth.Player
             bool inside = m_Player.IsOwner && !BodyShown;
             var watcher = m_Player.WatchedHere && m_Player.SeatIndex < 0 ? LocalPlayer.Camera : null;
             Rig.Eyes = inside && m_Player.Camera != null ? m_Player.Camera.transform : watcher != null ? watcher.transform : null;
+            if (m_Player.IsOwner)
+            {
+                m_Player.Motor.BodyEyes = inside ? Rig.EyeHeight : 0f;
+                m_Player.Motor.BodyLean = inside ? Rig.ViewLean : Vector3.zero;
+            }
             bool torch = m_Player.ViewFlashlight != null && m_Player.ViewFlashlight.activeSelf;
             // One way for every eye: the thing hangs before the holder's eyes and his right hand takes it there by its
             // grip — in his own view (the anchor under the camera) and in everyone else's (the rig puts the anchor before
@@ -201,6 +206,7 @@ namespace Stealth.Player
             Rig.Wrapped = m_Player.Downed && m_Player.Captive == CaptiveKind.Cocoon;
             Rig.LyingEyes = m_Player.Downed && m_Player.Captive != CaptiveKind.Carried; // (carried off: the view from behind, PlayerCarriedView)
             m_Player.Captivity.DragRig();
+            Rig.Passenger = m_Player.SeatIndex > 0;
             Rig.Pose(speed, m_Player.Crouching, m_Player.Downed, m_Player.IsOwner ? m_Player.Motor.Pitch : m_Player.LookPitch, m_Player.SeatIndex >= 0 || m_Player.Choosing, m_Player.Pose, m_ClimbSpeed, holding || (inside && torch), m_Player.ShownLookYaw);
         }
 

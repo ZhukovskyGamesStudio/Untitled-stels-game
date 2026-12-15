@@ -168,6 +168,22 @@ class Poser:
             q = q @ Quaternion(d, math.radians(-twist * s))
         self.q[bone] = self.q[bone] @ q
 
+    def relax(self, sd, fwd=7.0, thumb=1.0):
+        """A side's hand hanging loose (arm.RELAX): the fingers curled at the knuckles and last joints into a soft arc,
+        each alike (the rest pose already curls them more from the index to the little), drawn together, the thumb
+        lying along the index's side. `fwd`: a knuckle's curl in degrees past the rest pose; `thumb`: how much of the
+        thumb's turn to the index (0 — as the rest pose has it, opposed)."""
+        from . import arm as A
+        for finger in FINGERS[1:]:
+            for i, share in enumerate(A.RELAX):
+                self.bend(f"{finger}.{i + 1}.{sd}", fwd=fwd * share, out=A.RELAX_IN[finger] if i == 0 else 0.0)
+        s = -1.0 if sd == "R" else 1.0
+        side_of = lambda v: Vector((v[0] * s, v[1], v[2]))
+        for axis, degrees in A.RELAX_THUMB:
+            self.q[f"thumb.1.{sd}"] = self.q[f"thumb.1.{sd}"] @ Quaternion(side_of(A.way_world(axis)), math.radians(degrees * thumb) * s)
+        self.bend(f"thumb.2.{sd}", fwd=A.RELAX_THUMB_BENDS[0] * thumb)
+        self.bend(f"thumb.3.{sd}", fwd=A.RELAX_THUMB_BENDS[1] * thumb)
+
     def lean(self, bone, fwd=0.0, side_=0.0, turn=0.0):
         """A bone of the spine: bowed forward, to the figure's left, turned to its left. Degrees."""
         q = Quaternion()
@@ -514,15 +530,14 @@ def animate(rig):
 
     # ---- shared pieces
 
-    def arms(fwd=2.0, spread=6.0, elbow=14.0, sway=0.0, hand=14.0, out=11.0):
+    def arms(fwd=2.0, spread=6.0, elbow=14.0, sway=0.0, hand=7.0, out=11.0):
         """Arms hanging at the sides, `out` degrees off the body (over the hips and what is worn on them), elbows a
-        little bent, fingers loose."""
+        little bent, the hands loose (Poser.relax: `hand` — how far the knuckles curl them)."""
         for s, sg in (("L", 1.0), ("R", -1.0)):
             P.reach(s, fwd=fwd + sway * sg, spread=spread, twist=-8, out=out)
             P.bend(f"forearm.{s}", fwd=elbow)
             P.bend(f"hand.{s}", fwd=4)
-            P.bend(f"fingers.{s}", fwd=hand)
-            P.bend(f"thumb.{s}", fwd=6)
+            P.relax(s, fwd=hand)
 
     def breathe(t, amount=1.0, rate=1.0):
         b = math.sin(t * two_pi * rate)
@@ -567,9 +582,9 @@ def animate(rig):
             w = max(0.0, -shift * sg)                      # this leg is the free one
             P.plant(s, (IDLE_STANCE * sg, ball - IDLE_AHEAD * sg, 0.0), heel=IDLE_HEEL * w, out=9)
         # (the arms off the body, the elbows a little behind it and bent: the hands hang beside the thighs, not before them)
-        arms(fwd=-5, spread=0, elbow=22 + 1.5 * b, sway=1.5 * shift, hand=16, out=13)
+        arms(fwd=-5, spread=0, elbow=22 + 1.5 * b, sway=1.5 * shift, hand=7, out=13)
 
-    def gait(t, stride, knee, arm, elbow, lean, bob, sway, crouch=0.0, toe_off=18.0, twist=7.0, fist=16.0, flight=None, out=10.0, soft=0.0, back=0.0):
+    def gait(t, stride, knee, arm, elbow, lean, bob, sway, crouch=0.0, toe_off=18.0, twist=7.0, fist=0.0, flight=None, out=10.0, soft=0.0, back=0.0):
         """One cycle of both legs: the heel strikes ahead, the body rides over the planted leg, the foot rolls off its
         toes, the knee folds through the swing; the pelvis drops on the passing side and turns with the stride, the
         chest and the arms counter it. `flight` — a run: (metres the planted foot lands ahead of the hips, leaves the
@@ -617,8 +632,11 @@ def animate(rig):
             P.reach(s, fwd=arm * a + 3 - back, spread=6 + 2 * max(0.0, -a), twist=-8, out=out)
             P.bend(f"forearm.{s}", fwd=elbow + 0.5 * arm * max(0.0, a))
             P.bend(f"hand.{s}", fwd=4)
-            P.bend(f"fingers.{s}", fwd=fist)
-            P.bend(f"thumb.{s}", fwd=fist * 0.4)
+            if fist:                                       # a run's loose fist
+                P.bend(f"fingers.{s}", fwd=fist)
+                P.bend(f"thumb.{s}", fwd=fist * 0.4)
+            else:                                          # a walk's hands hang loose
+                P.relax(s)
             P.bend(f"shoulder.{s}", fwd=3.0 * a)
         if not flight:
             P.stand()                                      # a walk: the body rides on the planted foot
@@ -671,10 +689,10 @@ def animate(rig):
         P.plant("R", (feet["R"].x, feet["R"].y, 0.0), heel=48, out=4)
         P.reach("L", fwd=52, spread=10, twist=-10)
         P.bend("forearm.L", fwd=38)
-        P.bend("fingers.L", fwd=22)
+        P.relax("L", fwd=9)
         P.reach("R", fwd=8, spread=14, twist=-14)
         P.bend("forearm.R", fwd=84)
-        P.bend("fingers.R", fwd=34)
+        P.relax("R", fwd=12)
 
     def crouch_walk(t):
         """Sneaking: low steps, heel to toe, the body level; the arms out a little for balance, countering the legs.
@@ -704,7 +722,7 @@ def animate(rig):
             a = -swing
             P.reach(s, fwd=30 + 20 * a, spread=14, twist=-12)
             P.bend(f"forearm.{s}", fwd=58 + 12 * max(0.0, a))
-            P.bend(f"fingers.{s}", fwd=26)
+            P.relax(s, fwd=10)
         P.stand()
 
     # ---- down, seated
@@ -722,26 +740,40 @@ def animate(rig):
         P.reach("R", fwd=-4, spread=22, twist=30)
         P.bend("forearm.R", fwd=30)
         for s, sg in (("L", 1.0), ("R", -1.0)):
-            P.bend(f"fingers.{s}", fwd=34)
+            P.relax(s, fwd=11)
             P.bend(f"thigh.{s}", fwd=4 if sg > 0 else 14, out=12 if sg > 0 else 18)
             P.bend(f"shin.{s}", fwd=-(8 if sg > 0 else 30))
             P.bend(f"foot.{s}", fwd=-26, out=16)
 
     def sit(t):
-        """In the car's seat: thighs level, shins down, a little reclined, hands forward on the wheel."""
+        """In a seat (the car's, a barrel by the fire, a bench): settled back, the knees apart and the shins out ahead
+        of them, the hands resting on the thighs, palms down — not a toy's right angles at the hips, knees and elbows
+        with the fists held up before the chest. The driver's hands go to the wheel from here (HumanRig.GripTheRim),
+        a held thing's hand to its grip (HoldInView)."""
         b = breathe(t, 0.8)
         P.move(dz=-0.02)
-        P.lean("hips", fwd=-10)
-        P.lean("spine", fwd=6)
-        P.lean("neck", fwd=4)
-        P.lean("head", fwd=2 - 0.5 * b)
-        legs(thigh=86, knee=82, foot=-4, out=5)
+        P.lean("hips", fwd=-12)
+        P.lean("spine", fwd=9, turn=2)
+        P.lean("chest", fwd=4)
+        P.lean("neck", fwd=6)
+        P.lean("head", fwd=1 - 0.5 * b, turn=-3)
+        # (a seated man's legs are never a pair of right angles: each knee out its own way, the shins ahead of them)
+        legs(thigh=82, knee=74, out=10, which="L")
+        legs(thigh=78, knee=84, out=6, which="R")
         for s in ("L", "R"):
-            P.reach(s, fwd=30 + b, spread=10, twist=-18)
-            P.bend(f"forearm.{s}", fwd=66)
-            P.bend(f"hand.{s}", fwd=-10)
-            P.bend(f"fingers.{s}", fwd=52)
-            P.bend(f"thumb.{s}", fwd=20)
+            P.swivel(s, 4)
+            P.sole(s, out=9)
+        for s, along, inward in (("L", 0.50, 0.020), ("R", 0.62, 0.010)):
+            sg = 1.0 if s == "L" else -1.0
+            _, hip = P.world(f"thigh.{s}")
+            _, knee = P.world(f"shin.{s}")
+            # the wrist over the thigh's top, part way to the knee: the palm lies on the thigh, the fingers on its far side
+            on = hip + (knee - hip) * along
+            P.arm_to(s, (on.x - inward * sg, on.y, on.z + 0.095 + 0.002 * b), elbow=(0.55, 0.55, -0.6))
+            way = (knee - hip).normalized()
+            P.hand_face(s, (way.x * sg - 0.25, way.y, way.z - 0.45), (0.15, 0.0, -1.0))
+            P.bend(f"fingers.{s}", fwd=22)
+            P.bend(f"thumb.{s}", fwd=12)
 
     # ---- the new takes: a ladder, a terminal, work with the hands
 

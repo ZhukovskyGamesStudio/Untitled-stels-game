@@ -111,7 +111,7 @@ namespace Stealth.EditorTools
                     for (float t = 0f; t < 0.9f; t += 1f / 30f)
                     {
                         rig.Animator.Update(1f / 30f);
-                        rig.AfterAnimation();
+                        rig.AfterAnimation(1f / 30f);
                     }
                     var thing = Object.Instantiate(model, anchor, false);
                     if (isMap)
@@ -126,7 +126,7 @@ namespace Stealth.EditorTools
                         for (int n = 0; n < 4; n++)
                         {
                             rig.Animator.Update(1f / 30f);
-                            rig.AfterAnimation();
+                            rig.AfterAnimation(1f / 30f);
                         }
                     }
                     else
@@ -172,7 +172,7 @@ namespace Stealth.EditorTools
                         for (int n = 0; n < 4; n++)
                         {
                             rig.Animator.Update(1f / 30f);
-                            rig.AfterAnimation();
+                            rig.AfterAnimation(1f / 30f);
                         }
                     }
 

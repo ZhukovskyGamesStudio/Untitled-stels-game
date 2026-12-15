@@ -18,10 +18,16 @@ namespace Stealth.Player
     {
         HumanRigCaptive m_CaptivePart;
         HumanRigControls m_ControlsPart;
+        HumanRigReach m_ReachPart;
+        HumanRigFingers m_FingersPart;
         /// <summary>Dragged by an ankle, in a cocoon, tearing out of a net (<see cref="HumanRigCaptive"/>).</summary>
         public HumanRigCaptive Captive => m_CaptivePart ??= new HumanRigCaptive(this);
         /// <summary>The hands on the steering wheel and a safe's dial (<see cref="HumanRigControls"/>).</summary>
         public HumanRigControls Controls => m_ControlsPart ??= new HumanRigControls(this);
+        /// <summary>A hand to a place in the world, the whole body helping (<see cref="HumanRigReach"/>).</summary>
+        public HumanRigReach Reach => m_ReachPart ??= new HumanRigReach(this);
+        /// <summary>A hand's shape on its bones (<see cref="HumanRigFingers"/>).</summary>
+        public HumanRigFingers Fingers => m_FingersPart ??= new HumanRigFingers(this);
 
         public Animator Animator;
         [Tooltip("The head bone: tilted by the look pitch after the animation")]
@@ -60,8 +66,7 @@ namespace Stealth.Player
         [Tooltip("The model's own scale; the editor's height slider scales the rig's root over it")]
         [SerializeField] internal float ModelScale = 1f;
 
-        static readonly int SkinAmountsId = Shader.PropertyToID("_SkinAmounts"), SkinBrowsId = Shader.PropertyToID("_SkinBrows"), BrowColorId = Shader.PropertyToID("_BrowColor"),
-            IrisColorId = Shader.PropertyToID("_IrisColor"), ScalpColorId = Shader.PropertyToID("_ScalpColor"), ScalpAmountId = Shader.PropertyToID("_ScalpAmount");
+        static readonly int SkinAmountsId = Shader.PropertyToID("_SkinAmounts"), IrisColorId = Shader.PropertyToID("_IrisColor");
 
         /// <summary>The department's person (<see cref="Preset"/>).</summary>
         public HumanLook PresetLook => HumanLookRules.Load(Preset);
@@ -100,13 +105,10 @@ namespace Stealth.Player
                 }
                 else if (WardrobeRules.PartOf(r.gameObject.name) == "AccentHead" || r == OwnSkin)
                 {
-                    // the skin's paint (Stealth/Skin): stubble, freckles, lips, the shadow round the eyes, one brow of the hair's colour
+                    // the skin's paint (Stealth/Skin): freckles, lips, the shadow round the eyes (no hair is painted: brows are cards)
                     r.GetPropertyBlock(block);
                     int p = HumanLookRules.FirstPaint;
                     block.SetVector(SkinAmountsId, new Vector4(HumanLookRules.Get(look, p), HumanLookRules.Get(look, p + 1), HumanLookRules.Get(look, p + 2), HumanLookRules.Get(look, p + 3)));
-                    int brow = look.Brow - 1;
-                    block.SetVector(SkinBrowsId, new Vector4(brow == 0 ? 1 : 0, brow == 1 ? 1 : 0, brow == 2 ? 1 : 0, brow == 3 ? 1 : 0));
-                    block.SetColor(BrowColorId, hair * 0.55f);
                     block.SetColor(IrisColorId, new Color(0.62f, 0.62f, 0.62f));     // (the skin's blue is the scalp, not an iris)
                     r.SetPropertyBlock(block);
                 }
@@ -230,7 +232,7 @@ namespace Stealth.Player
         }
 
         internal Transform m_UpperArmL, m_ForearmL, m_HandL, m_UpperArmR, m_ForearmR, m_ThighL, m_ShinL, m_ThighR, m_ShinR;
-        internal Transform m_KnuckleL, m_TipL, m_KnuckleR, m_TipR;
+        internal Transform m_KnuckleL, m_TipL, m_KnuckleR, m_TipR, m_ClavicleL, m_ClavicleR, m_Spine;
         bool m_BonesKnown;
 
         /// <summary>The owner lies knocked out (not carried off): the view is in the lying head's eyes (<see cref="FirstPerson"/>).</summary>
@@ -256,6 +258,21 @@ namespace Stealth.Player
                 m_FaceUpLocal = inv * Animator.transform.up;
                 m_FaceKnown = true;
             }
+            // the eyes: the middle of the eyeballs in the head bone's own frame (they follow it rigidly), from the mesh's bind pose
+            if (head != null)
+                foreach (var eyes in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    if (WardrobeRules.PartOf(eyes.gameObject.name) != "Sclera" || eyes.sharedMesh == null) continue;
+                    int bone = System.Array.IndexOf(eyes.bones, head);
+                    var binds = eyes.sharedMesh.bindposes;
+                    if (bone < 0 || bone >= binds.Length) continue;
+                    m_EyesLocal = binds[bone].MultiplyPoint(eyes.sharedMesh.bounds.center);
+                    m_EyesKnown = true;
+                    break;
+                }
+            m_ClavicleL = Animator.GetBoneTransform(HumanBodyBones.LeftShoulder);
+            m_ClavicleR = Animator.GetBoneTransform(HumanBodyBones.RightShoulder);
+            m_Spine = Animator.GetBoneTransform(HumanBodyBones.Spine);
             m_UpperArmL = Animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             m_ForearmL = Animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
             m_HandL = Animator.GetBoneTransform(HumanBodyBones.LeftHand);
@@ -270,6 +287,9 @@ namespace Stealth.Player
             m_KnuckleR = Animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
             m_TipR = Animator.GetBoneTransform(HumanBodyBones.RightMiddleDistal);
         }
+
+        /// <summary>The time since the last <see cref="AfterAnimation"/>, seconds.</summary>
+        internal float m_Dt;
 
         /// <summary>How far the body was moved under the eyes last frame (<see cref="FirstPerson"/>): the hands' targets allow for it.</summary>
         internal Vector3 m_EyeShift, m_SeatEye;
@@ -308,7 +328,8 @@ namespace Stealth.Player
         float m_Pitch, m_Yaw, m_Ground, m_Hold, m_Look, m_Type;
         internal Transform m_Neck;
 
-        bool m_Planted, m_Holding;
+        bool m_Planted, m_Holding, m_Crouching;
+        float m_CrouchFit;
         static readonly RaycastHit[] s_Floor = new RaycastHit[6];
 
         /// <summary>The state of the player this frame. <paramref name="climb"/>: metres a second up the ladder (negative: down).</summary>
@@ -322,8 +343,9 @@ namespace Stealth.Player
             pose = HumanMath.Shown(pose, downed, seated);
             m_Yaw = HumanMath.HeadYaw(yaw, pose, still);
             m_Planted = HumanMath.Planted(downed, seated, pose);
+            m_Crouching = crouching && !downed && !seated && pose == BodyPose.None;
             m_Seated = seated && !downed;
-            m_Holding = HumanMath.Carries(holding, downed, seated, pose);
+            m_Holding = HumanMath.Carries(holding, downed, seated && Controls.m_Driving, pose); // (a passenger's hand holds its thing; the driver's are on the wheel)
             m_Hold = Mathf.MoveTowards(m_Hold, m_Holding ? 1f : 0f, Time.deltaTime * 4f);
             m_Type = Mathf.MoveTowards(m_Type, Types && m_Holding ? 1f : 0f, Time.deltaTime * 5f);
             Controls.m_Wheel = Mathf.MoveTowards(Controls.m_Wheel, Controls.m_Driving && seated && !downed ? 1f : 0f, Time.deltaTime * HumanMath.WheelReachRate);
@@ -360,6 +382,7 @@ namespace Stealth.Player
             m_OnLadder = Animator != null && Animator.GetInteger(PoseId) == (int)BodyPose.Ladder ? 1f : 0f;
             m_Hold = m_Holding ? 1f : 0f;
             m_Type = Types && m_Holding ? 1f : 0f;
+            m_CrouchFit = m_Crouching ? 1f : 0f;
             Controls.m_Wheel = Controls.m_Driving ? 1f : 0f;
             if (Animator != null && Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, Controls.m_Wheel));
             if (Animator != null) Animator.SetFloat(CupId, Cupped && Controls.m_Wheel <= 0f ? 1f : 0f);
@@ -421,35 +444,51 @@ namespace Stealth.Player
             // animation instead, LateUpdate)
         }
 
-        void LateUpdate() => AfterAnimation();
+        void LateUpdate() => AfterAnimation(Time.deltaTime);
 
         /// <summary>
         /// What the rig does to the pose the animator left (every frame in the game; a still picture's tool calls it after
         /// its own Animator.Update): the feet onto the floor, the owner's body under his eyes, the limbs onto a ladder's
-        /// rungs, the hand to the thing the view holds or the thing into the hand, the head where the player looks.
+        /// rungs, the head where the player looks, the hand to the thing the view holds or the thing into the hand.
+        /// <paramref name="dt"/>: the time since the last call (a hand's way to a place goes by it: <see cref="HumanRigReach"/>).
         /// </summary>
-        public void AfterAnimation()
+        public void AfterAnimation(float dt)
         {
+            m_Dt = dt;
             if (Captive.Drag())
             {
                 // dragged by an ankle: the body is where the drag has it, limp — no feet to plant, no look to follow
                 m_EyeShift = Vector3.zero;
+                Reach.Forget();
                 UntwistForearms();
                 HalveArmRoots();
                 return;
             }
             PlantFeet();
+            FitCrouch();
+            DrawKneesIn();
+            TurnHead();
             FirstPerson();
+            Reach.Body();
+            ViewAtTheEyes();
             Captive.WrapLimbs();
             Captive.StruggleLimbs();
             OnTheRungs();
             Controls.GripTheRim();
             PlaceHeld();
             HoldInView();
+            Reach.Arms();
             UntwistForearms();
             HalveArmRoots();
-            // the head follows the look after the animation (over whatever the Head layer's take does): turned with the neck
-            // (a share of the turn), then tipped about its own turned right
+        }
+
+        /// <summary>
+        /// After the animation (over whatever the Head layer's take does): the head follows the look — turned with the neck
+        /// (a share of the turn), then tipped about its own turned right. Before the view is put in its eyes: a head bowed
+        /// to look down carries the eyes ahead and down with it.
+        /// </summary>
+        void TurnHead()
+        {
             if (HeadBone == null || (Mathf.Approximately(m_Pitch, 0f) && Mathf.Approximately(m_Yaw, 0f))) return;
             if (m_Neck == null && Animator != null && Animator.isHuman) m_Neck = Animator.GetBoneTransform(HumanBodyBones.Neck);
             float neck = m_Neck != null ? m_Yaw * HumanMath.NeckShare : 0f;
@@ -457,6 +496,19 @@ namespace Stealth.Player
             var right = Quaternion.AngleAxis(m_Yaw, transform.up) * transform.right;
             HeadBone.rotation = Quaternion.AngleAxis(m_Pitch, right) * Quaternion.AngleAxis(m_Yaw - neck, transform.up) * HeadBone.rotation;
         }
+
+        /// <summary>
+        /// Where this body's eyes are now: the middle of its eyeballs, carried by the head bone (bowed, turned, wherever the
+        /// pose has it) — the owner's view is there, and another player's held thing hangs before it.
+        /// </summary>
+        internal Vector3 EyesNow()
+        {
+            BindBones();
+            return m_EyesKnown ? HeadBone.TransformPoint(m_EyesLocal) : HumanMath.ViewFrom(HeadBone.position, transform.forward, transform.lossyScale.y);
+        }
+
+        Vector3 m_EyesLocal;
+        bool m_EyesKnown;
 
         /// <summary>
         /// After the animation, on a ladder: every hand and foot onto the rung <see cref="ClimbRules"/> gives it for the
@@ -506,11 +558,9 @@ namespace Stealth.Player
         // ------------------------------------------------------------------ dragged by an ankle
 
         /// <summary>
-        /// After the animation, the owner's own view: the right hand's grip exactly where the view holds its thing
-        /// (<see cref="Grip"/>). The body hangs behind the eyes, so the arm would be stretched straight past the camera to
-        /// get there: the elbow is put where an arm held before oneself has it (below the wrist, out and back:
-        /// <see cref="HumanSkeleton.GripElbowFromWrist"/>) and the shoulder is brought forward after it as far as that takes
-        /// (a shoulder reaching: it is behind the view), then the arm is solved between them.
+        /// After the animation: the right hand's grip exactly where the view holds its thing (<see cref="Grip"/>) — the
+        /// elbow where an arm held before oneself has it (below the wrist, out and back:
+        /// <see cref="HumanSkeleton.GripElbowFromWrist"/>), the arm solved between it and the shoulder where the body has it.
         /// </summary>
         void HoldInView()
         {
@@ -570,28 +620,67 @@ namespace Stealth.Player
             // (the elbow by the VIEW, not by the thing: a screwdriver turned in the hand swung the elbow up to the shoulder with it)
             var view = Eyes != null ? Eyes.rotation : Quaternion.AngleAxis(m_Look, transform.right) * transform.rotation;
             var elbow = wrist + view * fromWrist.normalized * fore;
+            Girdle(left, upperArm, forearm, elbow, weight);
             // the wrist kept near straight: the elbow lifts and goes out until the forearm runs on in the hand's line (a hand
             // bent far back at the wrist under a hanging upper arm is what made the held things look held unnaturally)
             if (StraightForearm(forearm, hand, keep, out var along))
                 elbow = LimbIK.EaseWrist(elbow, wrist, along, fore, upperArm.position, transform.up, WristEase, ElbowRise * size);
-            // the shoulder: an upper arm's length from that elbow, towards where the body has it — as far as it may go
-            var root = upperArm.position;
-            var want = elbow + (root - elbow).normalized * upper;
-            // (only under its owner's eyes, where the body hangs a way behind the view and the shoulder is out of it — and
-            // never down: seen by the others, a shoulder pulled off the body tore the sleeve from the hood and the chest,
-            // and went down to the hip with a hand going to the pocket)
-            if (Eyes != null)
-            {
-                var bring = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(want - root, transform.up), HumanSkeleton.GripShoulderReach * size) * weight;
-                var clavicle = upperArm.parent != null && upperArm.parent != Chest ? upperArm.parent : upperArm;
-                clavicle.position += bring;
-                upperArm.position += LimbIK.Short(upperArm.position, upper, fore, wrist) * weight;      // (what is still out of reach: the hand must be on its thing)
-            }
             LimbIK.Reach(upperArm, forearm, hand, wrist, elbow, weight);
             keep = Quaternion.Slerp(hand.rotation, keep, weight);
             TurnForearmWith(forearm, keep);
             hand.rotation = keep;
             CloseFingers(left, fingers, weight);
+        }
+
+        /// <summary>
+        /// A hand to a place in the world (<see cref="HumanRigReach"/>), <paramref name="weight"/> of the way from where the
+        /// take has it, turned as given (none: straight on its forearm): the elbow bending as an elbow does
+        /// (<see cref="ReachRules.ElbowPole"/>, eased from the take's), the shoulder girdle going with the arm.
+        /// </summary>
+        internal void ReachTo(bool left, Vector3 wrist, Quaternion? turn, float weight)
+        {
+            Transform upperArm = left ? m_UpperArmL : m_UpperArmR, forearm = left ? m_ForearmL : m_ForearmR, hand = left ? m_HandL : HandR;
+            if (upperArm == null || forearm == null || hand == null || weight <= 0f) return;
+            float upper = (forearm.position - upperArm.position).magnitude, fore = (hand.position - forearm.position).magnitude;
+            // part of the way from the take's hand: the elbow leans as the take has it, and as an elbow does out there
+            // (ReachRules.ElbowPole: by the body's axes — never bent backwards on the way down to the hip)
+            var target = Vector3.Lerp(hand.position, wrist, weight);
+            var outward = left ? -transform.right : transform.right;
+            Vector3 Hint() => Vector3.Lerp(forearm.position, ReachRules.ElbowPole(upperArm.position, target, transform.up, transform.forward, outward, upper), weight);
+            LimbIK.Solve(upperArm.position, upper, fore, target, Hint(), out var elbow, out _);
+            Girdle(left, upperArm, forearm, elbow, weight);
+            var was = hand.rotation;
+            LimbIK.Reach(upperArm, forearm, hand, target, Hint());
+            if (turn.HasValue)
+            {
+                var keep = Quaternion.Slerp(was, turn.Value, weight);
+                TurnForearmWith(forearm, keep);
+                hand.rotation = keep;
+                return;
+            }
+            foreach (var f in Forearms)
+                if (f.Bone == forearm && f.HandRest != default)
+                    hand.rotation = Quaternion.Slerp(was, forearm.rotation * f.HandRest, weight);
+        }
+
+        /// <summary>
+        /// The shoulder girdle after an arm about to be swung to point at <paramref name="elbow"/> (the scapulohumeral rhythm,
+        /// <see cref="ReachRules.GirdleLift"/>, <see cref="ReachRules.GirdleSwing"/>): the collar bone lifts and swings as much
+        /// more (or less) than for the arm the take has, so a raised arm's shoulder rises with it — the same numbers posed the takes.
+        /// </summary>
+        void Girdle(bool left, Transform upperArm, Transform forearm, Vector3 elbow, float weight)
+        {
+            var clavicle = left ? m_ClavicleL : m_ClavicleR;
+            if (clavicle == null || !upperArm.IsChildOf(clavicle)) return;
+            Vector3 up = transform.up, ahead = transform.forward, hang = -up;
+            Vector3 was = forearm.position - upperArm.position, now = elbow - upperArm.position;
+            if (was.sqrMagnitude < 1e-8f || now.sqrMagnitude < 1e-8f) return;
+            float lift = (ReachRules.GirdleLift(Vector3.Angle(hang, now)) - ReachRules.GirdleLift(Vector3.Angle(hang, was))) * weight;
+            float swing = (ReachRules.GirdleSwing(Vector3.Dot(now.normalized, ahead)) - ReachRules.GirdleSwing(Vector3.Dot(was.normalized, ahead))) * weight;
+            var outward = upperArm.position - clavicle.position;
+            var turned = Vector3.RotateTowards(outward, lift >= 0f ? up : -up, Mathf.Abs(lift) * Mathf.Deg2Rad, 0f);
+            turned = Vector3.RotateTowards(turned, swing >= 0f ? ahead : -ahead, Mathf.Abs(swing) * Mathf.Deg2Rad, 0f);
+            clavicle.rotation = Quaternion.FromToRotation(outward, turned) * clavicle.rotation;
         }
 
         /// <summary>How far the elbow goes towards keeping the wrist straight (<see cref="LimbIK.EaseWrist"/>): 0 — as the pose has it, 1 — all the way.</summary>
@@ -656,6 +745,7 @@ namespace Stealth.Player
         /// <summary>After the animation and the feet: the owner's own body under his eyes (<see cref="Eyes"/>).</summary>
         void FirstPerson()
         {
+            m_Standing = false;
             if (Eyes == null || HeadBone == null || Hips == null || Wrapped) { m_EyeShift = Vector3.zero; return; }
             if (LyingEyes && m_FaceKnown)
             {
@@ -693,8 +783,116 @@ namespace Stealth.Player
             }
             m_SeatEyeSet = false;
             // (kept: the wheel's IK targets allow for last frame's shift)
-            m_EyeShift = HumanMath.OwnShift(Eyes.position, HeadBone.position, transform.forward, transform.lossyScale.y, m_Planted, m_OnLadder > 0f, -Eyes.forward.y);
+            // (the body upright under the view: a bow to reach something carried the view with the head last frame, ViewLean)
+            m_EyeShift = HumanMath.OwnShift(Eyes.position - ViewLean, EyesNow(), transform.forward, transform.lossyScale.y, m_Planted, m_OnLadder > 0f, -Eyes.forward.y);
             Hips.position += m_EyeShift;
+            m_Standing = m_Planted;
+        }
+
+        bool m_Standing;
+
+        /// <summary>
+        /// After the body bent to help a hand reach (<see cref="HumanRigReach"/>): standing, the view is in these eyes — it
+        /// comes to their height (<see cref="EyeHeight"/>, eased: a step's bob is the view's own) and goes level with a bowing
+        /// head (<see cref="ViewLean"/>); <see cref="PlayerMotor"/> takes both.
+        /// </summary>
+        void ViewAtTheEyes()
+        {
+            if (!m_Standing) { EyeHeight = 0f; ViewLean = Vector3.zero; return; }
+            m_Standing = false;
+            ViewLean = Vector3.ProjectOnPlane(Reach.m_EyesMoved, transform.up);
+            float over = EyesNow().y - transform.position.y;
+            EyeHeight = EyeHeight > 0f ? Mathf.Lerp(EyeHeight, over, 1f - Mathf.Exp(-EyeHeightEase * Time.deltaTime)) : over;
+        }
+
+        /// <summary>
+        /// The owner's body's own eyes over its feet, metres (0: not standing — on a ladder, in a seat, lying): where his view
+        /// goes (<see cref="PlayerMotor"/>), so it looks out of the head and not out of the chin or the forehead.
+        /// </summary>
+        public float EyeHeight { get; private set; }
+        /// <summary>
+        /// How far the owner's body moved its eyes level this frame to help a hand reach (<see cref="HumanRigReach"/>, world):
+        /// his view goes with them (<see cref="PlayerMotor"/>) — a person leaning over a table looks from over the table.
+        /// </summary>
+        public Vector3 ViewLean { get; private set; }
+        /// <summary>How fast <see cref="EyeHeight"/> follows the head, 1/s: the crouch's sinking, not a step's bob.</summary>
+        const float EyeHeightEase = 6f;
+
+        /// <summary>
+        /// After the animation and the feet, for everyone's view of the body: a crouching body brought down to
+        /// <see cref="HumanMath.CrouchEyes"/> (the crouch take stands taller than the crouch capsule — its head was out of
+        /// it), the feet kept where they stand and the knees bending for it.
+        /// </summary>
+        void FitCrouch()
+        {
+            m_CrouchFit = Mathf.MoveTowards(m_CrouchFit, m_Crouching ? 1f : 0f, Time.deltaTime * HumanMath.CrouchFitRate);
+            if (m_CrouchFit <= 0f || HeadBone == null || Hips == null || FootL == null || FootR == null) return;
+            BindBones();
+            if (m_ThighL == null || m_ShinL == null || m_ThighR == null || m_ShinR == null) return;
+            float size = transform.lossyScale.y;
+            float eyes = EyesNow().y - transform.position.y;
+            float drop = HumanMath.CrouchDrop(eyes, size, m_CrouchFit);
+            if (drop <= 0f) return;
+            if (!HoldFeet()) return;
+            Hips.position -= transform.up * drop;
+            PutFeetBack();
+        }
+
+        /// <summary>A passenger in a car's seat (the player's body sets it): his legs drawn in, see <see cref="DrawKneesIn"/>.</summary>
+        [System.NonSerialized] internal bool Passenger;
+
+        /// <summary>
+        /// After the animation, a passenger: his knees and feet drawn in to <see cref="HumanMath.KneesIn"/>, the hands on
+        /// them with them — the Sit take's legs are as wide as a barrel by the fire lets them, in the car they went through
+        /// the neighbour's, the gear console and the wheel's housing.
+        /// </summary>
+        void DrawKneesIn()
+        {
+            if (!Passenger || !m_Seated) return;
+            BindBones();
+            float size = transform.lossyScale.y;
+            void Leg(Transform thigh, Transform shin, Transform foot, Transform upper, Transform fore, Transform hand, bool busy)
+            {
+                if (thigh == null || shin == null || foot == null) return;
+                Vector3 In(Vector3 at)
+                {
+                    float side = Vector3.Dot(at - transform.position, transform.right) / size;
+                    return transform.right * ((HumanMath.DrawnIn(side, HumanMath.KneesIn) - side) * size);
+                }
+                Vector3 knee = shin.position, ankle = foot.position, moved = In(knee);
+                var turn = foot.rotation;
+                LimbIK.Reach(thigh, shin, foot, ankle + In(ankle), knee + moved + (transform.forward + transform.up) * (0.5f * size));
+                foot.rotation = turn;
+                if (!busy && upper != null && fore != null && hand != null)
+                    LimbIK.Reach(upper, fore, hand, hand.position + moved, fore.position - transform.forward * (0.3f * size));
+            }
+            Leg(m_ThighL, m_ShinL, FootL, m_UpperArmL, m_ForearmL, m_HandL, false);
+            Leg(m_ThighR, m_ShinR, FootR, m_UpperArmR, m_ForearmR, HandR, m_Holding);
+        }
+
+        Vector3 m_FootAtL, m_FootAtR;
+        Quaternion m_FootTurnL, m_FootTurnR;
+
+        /// <summary>The feet's places and turns kept (false: the legs' bones are not known) — the hips are about to move.</summary>
+        internal bool HoldFeet()
+        {
+            BindBones();
+            if (FootL == null || FootR == null || m_ThighL == null || m_ShinL == null || m_ThighR == null || m_ShinR == null) return false;
+            m_FootAtL = FootL.position;
+            m_FootAtR = FootR.position;
+            m_FootTurnL = FootL.rotation;
+            m_FootTurnR = FootR.rotation;
+            return true;
+        }
+
+        /// <summary>The hips moved: the feet back where <see cref="HoldFeet"/> kept them, the knees bending ahead for it.</summary>
+        internal void PutFeetBack()
+        {
+            float size = transform.lossyScale.y;
+            LimbIK.Reach(m_ThighL, m_ShinL, FootL, m_FootAtL, m_ShinL.position + transform.forward * (0.5f * size));
+            LimbIK.Reach(m_ThighR, m_ShinR, FootR, m_FootAtR, m_ShinR.position + transform.forward * (0.5f * size));
+            FootL.rotation = m_FootTurnL;
+            FootR.rotation = m_FootTurnR;
         }
 
         /// <summary>
@@ -710,7 +908,7 @@ namespace Stealth.Player
             if (Hold != null && HeadBone != null)
             {
                 var look = Quaternion.AngleAxis(m_Look, transform.right) * transform.rotation;
-                var eyes = HumanMath.ViewFrom(HeadBone.position, transform.forward, transform.lossyScale.y);
+                var eyes = EyesNow();
                 Held.SetPositionAndRotation(eyes + look * HeldAt, look * HeldTurn);
                 return;
             }

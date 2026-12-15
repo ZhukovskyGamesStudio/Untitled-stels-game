@@ -6,7 +6,7 @@ namespace Stealth.Items
 {
     /// <summary>
     /// One of the two code locks on the conspiracy theorist's hatch (prefab Level/SealedHatch, <see cref="ConspiracyRoom"/>):
-    /// a keypad on the lock post beside the hatch, letters on one, digits on the other. Typed like a code safe's
+    /// a lock bolted on the lid by its free edge (it opens with the lid), a keypad on its slope, letters on one, digits on the other. Typed like a code safe's
     /// (<see cref="SafeKeypad"/>, the server: GameCodeSafes); the right code opens it for good (<see cref="OpenKeys.Safe"/> of
     /// its index). With both open the hatch's lid can be lifted.
     /// </summary>

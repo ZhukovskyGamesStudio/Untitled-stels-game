@@ -1,6 +1,7 @@
 #!/bin/bash
 # The anatomical arm's stand (Tools/Blender/human_arm.py): rows of renders pasted into sheets.
-#   Tools/human_arm.sh [out folder] [hand|draft]   -> <out>/hand.png, <out>/arm.png   (hand: the hand alone, a minute)
+#   Tools/human_arm.sh [out folder] [hand|draft|skin]   -> <out>/hand.png, <out>/arm.png   (hand: the hand alone, a minute;
+#   skin: the hand's skin lit and close, rows/skin_1.png and rows/skin_2.png — humanlib/handskin.py)
 P="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$P/Logs/arm}"
 . "$(dirname "${BASH_SOURCE[0]}")/paths.sh"  # UNITY, BLENDER

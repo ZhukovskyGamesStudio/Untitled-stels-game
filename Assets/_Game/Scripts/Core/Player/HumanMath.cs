@@ -118,57 +118,71 @@ namespace Stealth.Player
         public static float HeadShare(float follow, BodyPose pose) => pose is BodyPose.Terminal or BodyPose.Work or BodyPose.Struggle ? 0f : follow;
 
         /// <summary>
-        /// The hand carries what it holds before the chest: holding something and free — not lying, not seated, not on a
-        /// ladder or at a terminal (those takes have both hands busy; at work the left hand works, the right keeps its tool).
+        /// The hand carries what it holds before the chest: holding something and free — not lying, not driving (the hands
+        /// are on the wheel), not on a ladder or at a terminal (those takes have both hands busy; at work the left hand
+        /// works, the right keeps its tool). Seated a passenger's (a barrel's, a bench's) hand still holds it.
         /// </summary>
-        public static bool Carries(bool holding, bool downed, bool seated, BodyPose pose) =>
-            holding && !downed && !seated && pose is BodyPose.None or BodyPose.Work;
+        public static bool Carries(bool holding, bool downed, bool driving, BodyPose pose) =>
+            holding && !downed && !driving && pose is BodyPose.None or BodyPose.Work;
 
         /// <summary>
         /// Where a held thing's grip is in the carrying hand (palm up, the fingers folded over it): by the knuckles, a
         /// little over the palm — a long thing goes through the folded fingers there, a compact one rests on them.
         /// <paramref name="size"/>: the person's scale.
         /// </summary>
-        /// <summary>Where the eyes are from the head bone (the skull's base): up and ahead, metres of a person of scale 1.</summary>
+        /// <summary>
+        /// Where the eyes are from the head bone (the skull's base) of a head facing the body's way: up and ahead, metres of
+        /// a person of scale 1 — only where the eyeballs themselves are not known (<see cref="HumanRig.EyesNow"/>).
+        /// </summary>
         public const float EyesUp = 0.1f, EyesAhead = 0.05f;
-        /// <summary>The furthest a body is moved to bring its head to its owner's eyes, metres (a pose that leaves the camera far behind is left alone past it).</summary>
+        /// <summary>The furthest a body is moved to bring its eyes to its owner's view, metres (a pose that leaves the camera far behind is left alone past it).</summary>
         public const float EyeReach = 0.8f;
 
-        /// <summary>How to move a body so that its eyes are at <paramref name="eyes"/> (pure): its head bone is at <paramref name="head"/>, it faces <paramref name="forward"/>.</summary>
-        public static Vector3 EyeShift(Vector3 eyes, Vector3 head, Vector3 forward, float size) =>
-            Vector3.ClampMagnitude(eyes - (head + Vector3.up * (EyesUp * size) + forward * (EyesAhead * size)), EyeReach);
-
-        /// <summary>
-        /// How far behind its owner's eyes his own body stands, metres: with the neck right under the camera one looked down
-        /// into an empty collar between two huge shoulders; this far back one sees the chest from above, the arms and the feet.
-        /// </summary>
-        public const float OwnBack = 0.28f, OwnBackBusy = 0.2f, OwnBackLadder = 0.1f;
-
-        /// <summary>
-        /// How to move the owner's own body under his view (pure): its head <see cref="OwnBack"/> behind the eyes, level.
-        /// Standing (<paramref name="planted"/>), its feet stay on the floor whatever the person's height; in a seat or on a
-        /// ladder it is brought to the eyes' height too, and less far back — the hands are at something.
-        /// </summary>
-        /// <summary>
-        /// Where a body's own eyes are, from its head's bone (pure): what another player's held thing hangs before. Not
-        /// where its owner's camera is — that is <see cref="OwnBack"/> further on (his body hangs behind his view), and
-        /// hung from there the others saw the arm stretched out straight, the shoulder pulled after it.
-        /// </summary>
+        /// <summary>Where a body's eyes are from its head's bone, the head facing the body's way (pure): see <see cref="EyesUp"/>.</summary>
         public static Vector3 ViewFrom(Vector3 head, Vector3 forward, float size) =>
             head + Vector3.up * (EyesUp * size) + forward * (EyesAhead * size);
 
-        public static Vector3 OwnShift(Vector3 eyes, Vector3 head, Vector3 forward, float size, bool planted, bool onLadder = false, float lookDown = 0f)
+        /// <summary>
+        /// How far behind its owner's eyes his own body goes on a ladder when the look goes straight down past the rungs
+        /// (<see cref="LadderLookDown"/>), metres: with the neck under the camera the raised shoulders stood at both edges of
+        /// the screen; how far behind them a seat's view is ahead of the sitting head (<see cref="SeatEyes"/>); how far
+        /// behind a body on a ladder looking ahead stands.
+        /// </summary>
+        public const float LadderBack = 0.28f, OwnBackBusy = 0.2f, OwnBackLadder = 0.1f;
+
+        /// <summary>
+        /// How to move the owner's own body under his view <paramref name="view"/> (pure), its eyes now at
+        /// <paramref name="eyes"/>. Standing (<paramref name="planted"/>) the view is in its eyes: the body is moved level
+        /// only, its feet stay on the floor, and the view comes to the eyes' height instead (<see cref="HumanRig.EyeHeight"/>);
+        /// on a ladder it is brought to the eyes' height too, a little behind them.
+        /// </summary>
+        public static Vector3 OwnShift(Vector3 view, Vector3 eyes, Vector3 forward, float size, bool planted, bool onLadder = false, float lookDown = 0f)
         {
             // (on a ladder the hands are on its rungs, an arm's length ahead: the body stays nearly under the eyes — but looking
             // down past them the camera stood between the raised shoulders, big grey shapes at both edges of the screen
             // (2026-12-04 play): the body slides back and down as the look goes down, the shoulders out of the view)
             float down = onLadder && !planted ? LadderLookDown(lookDown) : 0f;
-            float back = planted ? OwnBack : onLadder ? Mathf.Lerp(OwnBackLadder, OwnBack, down) : OwnBackBusy;
-            var shift = EyeShift(eyes - forward * (back * size), head, forward, size);
+            float back = planted ? 0f : onLadder ? Mathf.Lerp(OwnBackLadder, LadderBack, down) : OwnBackBusy;
+            var shift = Vector3.ClampMagnitude(view - forward * (back * size) - eyes, EyeReach);
             if (planted) shift.y = 0f;
             else shift.y -= LadderDuck * down * size;
             return shift;
         }
+
+        /// <summary>
+        /// A crouching body's eyes over the floor, metres of a person of scale 1: under the crouch capsule's top
+        /// (<c>PlayerController.CrouchHeight</c> 1.1 m) by the head over the eyes. The view crouches to it.
+        /// </summary>
+        public const float CrouchEyes = 0.95f;
+        /// <summary>How fast a body goes into its crouch's depth (and out of it), per second.</summary>
+        public const float CrouchFitRate = 4f;
+
+        /// <summary>
+        /// How far to lower a crouching body (pure): the crouch take stands taller than the crouch capsule, its eyes
+        /// <paramref name="eyes"/> over the floor are brought down to <see cref="CrouchEyes"/>, the legs bending for it;
+        /// <paramref name="fit"/> 0…1 how far into the crouch the body is (eased in: the take sinks along with it).
+        /// </summary>
+        public static float CrouchDrop(float eyes, float size, float fit) => Mathf.Max(0f, eyes - CrouchEyes * size) * fit * fit * fit;
 
         /// <summary>How far the own body on a ladder drops when the look is straight down, metres (at size 1).</summary>
         public const float LadderDuck = 0.14f;
@@ -188,13 +202,13 @@ namespace Stealth.Player
 
         /// <summary>
         /// A part of the body its owner must not see from inside his own head (pure, by the renderer's name, "part.slot"):
-        /// the eyeballs and what is worn on the head — hair, beard, a hat, glasses. They still cast their shadow. (The skin of
+        /// the eyeballs, the brows' hairs and what is worn on the head — hair, beard, a hat, glasses. They still cast their shadow. (The skin of
         /// the head is <see cref="HumanRig.Skin"/>: a shadow too, the hands are seen on <see cref="HumanRig.OwnSkin"/>.)
         /// </summary>
         public static bool OnTheHead(string renderer)
         {
             if (string.IsNullOrEmpty(renderer)) return false;
-            if (renderer.StartsWith("Sclera", System.StringComparison.Ordinal)) return true;
+            if (renderer.StartsWith("Sclera", System.StringComparison.Ordinal) || renderer.StartsWith("Brows", System.StringComparison.Ordinal)) return true;
             int dot = renderer.LastIndexOf('.');
             string slot = dot >= 0 ? renderer.Substring(dot + 1) : "";
             return slot is "hair" or "beard" or "head" or "eyes";
@@ -233,6 +247,12 @@ namespace Stealth.Player
 
         /// <summary>The wrist from the rim it holds: along the column towards the driver and out from the hub, metres.</summary>
         public const float WheelWristBack = 0.07f, WheelWristOut = 0.02f;
+
+        /// <summary>How far to its side a passenger's foot (and its knee over it) stands in the car, metres: the Sit take spreads the legs wider than a seat.</summary>
+        public const float KneesIn = 0.09f;
+
+        /// <summary>The sideways place of a leg's joint in the body's frame, brought in to <paramref name="limit"/> at most (never out, never across) (pure).</summary>
+        public static float DrawnIn(float side, float limit) => Mathf.Clamp(side, -limit, limit);
 
         /// <summary>How fast the hands go to the wheel when the driver sits down (and back when getting out), per second.</summary>
         public const float WheelReachRate = 3f;

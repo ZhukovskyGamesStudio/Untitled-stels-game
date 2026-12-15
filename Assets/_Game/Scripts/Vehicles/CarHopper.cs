@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Stealth.Vehicles
 {
     /// <summary>
-    /// The engine's hopper on the car's hood: it eats anything. Hold E: the loot from your backpack becomes fuel (with an
+    /// The engine's hopper on the car's hood (the van's: under its bonnet, open it first): it eats anything. Hold E: the loot from your backpack becomes fuel (with an
     /// empty backpack — everything heaped in the bed). The drive to the next house burns the house's "quota" of it.
     /// </summary>
     public class CarHopper : Interactable
@@ -24,6 +24,9 @@ namespace Stealth.Vehicles
         public override Transform ReachRoot => GetComponentInParent<Car>() is Car car ? car.transform : transform; // on the car's own hood
 
         void Awake() => Index = 0;
+
+        /// <summary>Under the van's bonnet it takes things only with the bonnet open (the pickup's stands open).</summary>
+        public override bool Usable(PlayerController player) => !(GetComponentInParent<Car>() is Car car) || car.DoorOpen(CarDoors.Bonnet);
 
         /// <summary>Fuel the loot in this backpack gives.</summary>
         public static int BackpackFuel(PlayerInventory inventory)

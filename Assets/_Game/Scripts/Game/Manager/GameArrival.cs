@@ -201,9 +201,10 @@ namespace Stealth.Game
         internal Car SpawnBasementCarServer(LevelLayout layout)
         {
             m_Game.Sewer.DespawnCarServer();
-            if (m_Game.CarPrefab == null || layout == null) return null;
+            var prefab = m_Game.TeamCarPrefab;
+            if (prefab == null || layout == null) return null;
             var pose = Basement.CarPose(layout.Cellar);
-            m_Game.Sewer.TeamCar = Session.Spawn(m_Game.CarPrefab, pose.position, pose.rotation);
+            m_Game.Sewer.TeamCar = Session.Spawn(prefab, pose.position, pose.rotation);
             return m_Game.Sewer.TeamCar != null ? m_Game.Sewer.TeamCar.GetComponent<Car>() : null;
         }
 

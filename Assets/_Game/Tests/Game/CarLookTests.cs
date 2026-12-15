@@ -69,6 +69,47 @@ namespace Stealth.Tests
         }
 
         /// <summary>
+        /// The left-hand car is the model mirrored, but what is laid out for the driver's own hands and feet (the printed dials,
+        /// the pedals, the ignition: parts named …_Driver, their origin on the driver's centre line) moves over to the other
+        /// seat without being reflected: the figures read, the accelerator is still the right foot's.
+        /// </summary>
+        [Test]
+        public void TheDriversOwnPartsMoveOverButAreNotReflected()
+        {
+            var root = new GameObject("Model");
+            var pedals = new GameObject("CabFloor" + CarLook.DriverPart).transform;
+            pedals.SetParent(root.transform, false);
+            pedals.localPosition = new Vector3(0.42f, 0f, 0f);
+            var gas = new GameObject("Gas").transform;             // the accelerator: on the driver's right of their centre line
+            gas.SetParent(pedals, false);
+            gas.localPosition = new Vector3(0.18f, 0.7f, 0.55f);
+            var dash = new GameObject("CabDash").transform;
+            dash.SetParent(root.transform, false);
+            CarLook.Mirror(root.transform);
+            Assert.AreEqual(-0.42f, pedals.position.x, 1e-4f, "moved to the other seat");
+            Assert.AreEqual(1f, pedals.lossyScale.x, 1e-4f, "not reflected");
+            Assert.AreEqual(-0.42f + 0.18f, gas.position.x, 1e-4f, "the accelerator still on the driver's right");
+            Assert.AreEqual(-1f, dash.localScale.x, 1e-4f, "the rest of the model is reflected");
+            Object.DestroyImmediate(root);
+        }
+
+        [Test]
+        public void TheModelsDriverPartsAreWhereTheDriverSits()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Vehicles/Car.prefab");
+            var car = prefab.GetComponent<Car>();
+            int found = 0;
+            foreach (Transform part in car.Model)
+            {
+                if (!part.name.EndsWith(CarLook.DriverPart)) continue;
+                found++;
+                Assert.AreEqual(car.Seats[0].localPosition.x, car.transform.InverseTransformPoint(part.position).x, 0.01f,
+                    $"{part.name}: its origin on the driver's centre line (mirrored, it lands behind the other seat's wheel)");
+            }
+            Assert.GreaterOrEqual(found, 3, "the dials, the pedals and the ignition are the driver's own parts (car.py interior())");
+        }
+
+        /// <summary>
         /// The driver's hands follow the wheel up to a quarter turn, then it slides on in the palms (full lock is 136°: hands
         /// that followed crossed the arms); the points they hold lie on the rim of the wheel's own model.
         /// </summary>

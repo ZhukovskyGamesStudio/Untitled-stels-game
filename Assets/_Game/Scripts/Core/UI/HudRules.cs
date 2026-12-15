@@ -297,6 +297,7 @@ namespace Stealth.UI
             Level.UseKind.GateLever => ReticleIcon.Lever,
             Level.UseKind.CarSeat => ReticleIcon.Seat,
             Level.UseKind.CarPanic => ReticleIcon.Hand,
+            Level.UseKind.CarDoor => ReticleIcon.Door,
             Level.UseKind.NameSign => ReticleIcon.Hand, // (a showroom sign: E copies its name)
             Level.UseKind.CarHopper => ReticleIcon.Fuel,
             Level.UseKind.CarCargo => ReticleIcon.Hand,

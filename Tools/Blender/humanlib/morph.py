@@ -134,6 +134,33 @@ def project(field, pts, iters=4):
 EYE_WARPS = {"eye_tilt", "eye_open", "eye_size", "lid"}
 
 
+def keep_level(field, pts, level, way, iters=8):
+    """Points moved along `way` (the field's gradient before the change: out of the surface) until the field reads
+    `level` there again: each keeps its own distance from the surface under it. (What a layer lying over another
+    follows: two layers on one line out of the body keep their order, so a garment over trousers stays over them for
+    any build. The surface's own shift taken at a hem 4 cm off the belly was measured on another part of the belly
+    than the trousers' under it, and a fuller belly pushed them through; moved along the new gradient the vertices
+    slid sideways by centimetres, each its own way, and the shapes' smoothing then drew both layers into the body.)"""
+    q = np.array(pts, float)
+    for _ in range(iters):
+        d, g = _grad(field, q)
+        slope = np.maximum((g * way).sum(-1), 0.2)
+        step = np.clip((d - level) / slope, -0.02, 0.02)
+        q -= step[:, None] * way
+    return q, np.abs(field(q) - level) < 0.002
+
+
+def led_shift(field, pts, level, way, projected):
+    """A body-led piece's shift for one shape: kept level (keep_level) where the line out of the body finds it again,
+    the surface's own shift (`projected`) where it does not — where the line runs along the surface (a fold, the neck's
+    hollow) it slid on by centimetres, a spike."""
+    q, found = keep_level(field, pts, level, way)
+    # (and where it finds it far off, past what the surface itself moved: between the thighs the line out of one leg
+    # ran into the other and found the level on it — the crotch's vertices flew to the other thigh, shards)
+    found &= np.linalg.norm(q - pts, axis=-1) <= 1.5 * np.linalg.norm(projected, axis=-1) + 0.005
+    return np.where(found[:, None], q - pts, projected)
+
+
 def warp_eyes(pts, c, name, new, old):
     """Offsets of a head's vertices (the body's space) for an eye parameter going from `old` to `new`: the lids round
     each eye turned (tilt), stretched up and down (open), scaled (size) or the upper one lowered (lid), fading out over
@@ -186,11 +213,23 @@ def source_of(p, c):
     if p.name.startswith("eye."):
         s = 1 if p.name.endswith("L") else -1
         return "rigid", lambda: c.eye_centre(s)
+    if p.name.startswith("shoe."):
+        # a shoe keeps its last whatever the build (no shapes): the body field ends at the ankle, and its vertices laid
+        # onto it from 20 cm off never arrived — every shape dragged the toe up to 8 cm towards the ankle
+        return "rigid", lambda: np.zeros(3)
     if p.name == "head" or p.name.startswith("hand."):
         return "field", FIELDS[p.hi.name]
     if list(p.bones) == ["head"]:
         return "field", c.head_f
     return "field", lambda q: B.body(q, c.b)
+
+
+def evened(p):
+    """Whether a piece's shapes are evened along its edges (smooth): what is laid onto a field's surface — the skin, what
+    the head carries — jumps in a hollow (a nostril); what the body leads keeps its level along fixed lines (keep_level)
+    and is smooth already — evened, a garment's shift on a fuller belly lost 3 cm against the trousers' under it, which
+    came through it."""
+    return p.name == "head" or p.name.startswith(("hand.", "brows", "eye.")) or list(p.bones) == ["head"]
 
 
 def smooth(off, edges, rounds=4, k=0.5):
@@ -213,10 +252,16 @@ def offsets(pieces, c, points_of):
     import copy
     sources = {p.name: source_of(p, c) for p in pieces}
     base_pts = {p.name: points_of(p.lo) for p in pieces}
-    base_proj = {}
+    base_proj, base_level = {}, {}
+    led = lambda p: sources[p.name][0] == "field" and p.name != "head" and not p.name.startswith("hand.") and list(p.bones) != ["head"]
     for p in pieces:
         kind, fn = sources[p.name]
-        base_proj[p.name] = project(fn, base_pts[p.name]) if kind == "field" else fn()
+        # (the base's projection converges: from 4 steps hair hanging centimetres off the head never reached the surface,
+        # and every shape carried the unfinished path on — the bob's ends were pulled 25 cm through the neck to the chin)
+        base_proj[p.name] = project(fn, base_pts[p.name], iters=24) if kind == "field" else fn()
+        if led(p):                                                           # (what the body leads keeps its distance from it: keep_level)
+            d0, g0 = _grad(fn, base_pts[p.name])
+            base_level[p.name] = (d0, g0 / np.maximum(np.linalg.norm(g0, axis=-1, keepdims=True), 1e-9))
     out = {p.name: {} for p in pieces}
     b0, f0 = copy.deepcopy(c.b), copy.deepcopy(c.f)
     for shape, change, moves in shapes(c):
@@ -242,7 +287,9 @@ def offsets(pieces, c, points_of):
                 head_led = kind == "rigid" or list(p.bones) == ["head"]
                 if (moves == "f" and body_led) or (moves == "b" and head_led):
                     continue                                                 # (a face's parameter moves no garment; a body's, no hair)
-                if kind == "field":
+                if p.name in base_level:
+                    off = led_shift(fn, base_pts[p.name], *base_level[p.name], project(fn, base_proj[p.name]) - base_proj[p.name])
+                elif kind == "field":
                     off = project(fn, base_proj[p.name]) - base_proj[p.name]
                 else:
                     off = np.tile(fn() - base_proj[p.name], (len(base_pts[p.name]), 1))

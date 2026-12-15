@@ -257,6 +257,13 @@ namespace Stealth.Player
         public static float FlashlightNear(float distance, float near) =>
             near <= 0f ? 1f : Mathf.Clamp(distance * distance / (near * near), 0.01f, 1f);
 
+        /// <summary>
+        /// Whether the hands hold what is in the hand slot (any thing, the shelter map too): not lying, not in a hatch, not
+        /// at a terminal, not at the wheel (both hands on it), not on a ladder (both on its rungs), not in a net (both in it).
+        /// </summary>
+        public static bool HandsHold(bool downed, bool inHatch, bool atTerminal, bool driving, BodyPose pose, bool netted) =>
+            !downed && !inHatch && !atTerminal && !driving && pose != BodyPose.Ladder && !netted;
+
         /// <summary>How fast a watched teammate's view is followed between its network updates, 1/s (they come ~30 a second).</summary>
         public const float WatchEase = 30f;
         /// <summary>A view this far from the shown one is a cut (a terminal's picture, another camera on it), metres: no glide.</summary>

@@ -66,7 +66,8 @@ namespace Stealth.Tests
             Assert.IsTrue(HumanMath.Carries(true, false, false, BodyPose.None));
             Assert.IsFalse(HumanMath.Carries(false, false, false, BodyPose.None), "nothing in the hand");
             Assert.IsFalse(HumanMath.Carries(true, true, false, BodyPose.None), "lying");
-            Assert.IsFalse(HumanMath.Carries(true, false, true, BodyPose.None), "seated (the hands on the wheel or the lap)");
+            Assert.IsFalse(HumanMath.Carries(true, false, true, BodyPose.None), "driving (the hands on the wheel)");
+            Assert.IsTrue(HumanMath.Carries(true, false, false, HumanMath.Shown(BodyPose.None, false, true)), "seated, not driving (a passenger, the barrel by the fire): the hand holds its thing");
             Assert.IsTrue(HumanMath.Carries(true, false, false, BodyPose.Work), "at work the right hand keeps its tool (the left one works)");
             Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Terminal), "both hands on the keys");
             Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Ladder), "on the rungs");
@@ -408,7 +409,9 @@ namespace Stealth.Tests
                     Assert.AreEqual(r.sharedMesh.vertexCount, cardUv.Count, $"{r.name}: no card UV (across the card, depth)");
                     // (a brow's fine hairs lie flat on the skin, drawn blended: their cards are not rounded into locks)
                     if (r.name.StartsWith("Brows")) Assert.AreEqual(3000, m.renderQueue, $"{r.name}: the brow's hairs are not blended");
-                    else Assert.IsTrue(cardUv.Any(c => c.x < -0.9f) && cardUv.Any(c => c.x > 0.9f), $"{r.name}: the card UV does not run across the card");
+                    // (x is ±the card's roundness across it: locks 0.55, roots 0.30 — lit by the hairdo's smooth normals, rounder
+                    // cards each caught their own highlight)
+                    else Assert.IsTrue(cardUv.Any(c => c.x < -0.2f) && cardUv.Any(c => c.x > 0.2f), $"{r.name}: the card UV does not run across the card");
                     Assert.AreEqual(r.sharedMesh.vertexCount, r.sharedMesh.tangents.Length, $"{r.name}: no tangents (the sheen runs along them)");
                     continue;
                 }

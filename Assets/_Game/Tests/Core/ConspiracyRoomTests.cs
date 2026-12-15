@@ -81,15 +81,14 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheLockPostFacesTheRoomUpstairsWithRoomToStandAtIt()
+        public void TheLidsLocksFaceTheRoomUpstairsWithRoomToStandAtThem()
         {
             foreach (var l in Houses().Where(h => h.Objective == ObjectiveKind.Conspiracy))
             {
                 var turn = Quaternion.Euler(0f, l.SealedHatchYaw, 0f);
                 var above = l.Plan.RoomAt(l.SealedHatch + Vector3.up * 0.3f + turn * Vector3.forward * (Basement.ShaftHalf + 0.55f));
                 Assert.IsNotNull(above, $"seed {l.Seed}: a room upstairs");
-                var post = l.SealedHatch + turn * new Vector3(ConspiracyRoom.PostAside, 0f, Basement.ShaftHalf + 0.22f);
-                var stand = post + turn * Vector3.forward * 1.0f;
+                var stand = l.SealedHatch + turn * Vector3.forward * (Basement.ShaftHalf + ConspiracyRoom.TypeAt);
                 Assert.AreEqual(above.Id, l.Plan.RoomAt(stand + Vector3.up * 0.3f)?.Id, $"seed {l.Seed}: one stands in front of the keypads in the room (not the facade)");
                 foreach (var p in l.Props)
                     if (LevelLayout.FloorOf(p.Position.y + 0.1f) == above.Floor)

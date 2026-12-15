@@ -144,7 +144,9 @@ def neck(p, b: Build):
     d = smin(d, cone(p, (0, 0.056, 1.470), (0, 0.040, 1.640), 0.034 * b.neck, 0.030 * b.neck), 0.030)
     # (the muscle from the notch up to behind the ear, ending inside the skull: ending under it, its end was a ball under each ear)
     # (… full where it passes behind the jaw's corner: the cheek's back runs into the neck there, not into a pit)
-    d = smin(d, cone(p, (0.018, -0.030, 1.468), (0.054 * b.neck, 0.036, 1.648), 0.0085, 0.0125), 0.040)
+    # (… and not out past the jaw's corner: ending 6.6 cm out it was the widest thing under the ear, and from the front the
+    # neck went straight down from the face's outline — a column with no jaw over it)
+    d = smin(d, cone(p, (0.018, -0.030, 1.468), (0.047 * b.neck, 0.033, 1.650), 0.0085, 0.0110), 0.040)
     if b.soft < 0.4:
         d = smin(d, ell(p, (0, -0.012 * b.neck, 1.522), (0.011, 0.010, 0.017)), 0.022)       # (on the neck's front where it now is: before it, a ball on the throat)
     return d

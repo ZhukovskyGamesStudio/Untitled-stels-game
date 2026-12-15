@@ -20,6 +20,12 @@ def _grad(f, p, eps=2e-4):
     return g / np.maximum(np.linalg.norm(g, axis=-1, keepdims=True), 1e-9), v
 
 
+def smooth_normal(f, p, eps=0.0025):
+    """A field's slope by central differences `eps` either side: the hairdo's broad surface, not the locks' grooves."""
+    g = np.stack([f(p + np.eye(3)[i] * eps) - f(p - np.eye(3)[i] * eps) for i in range(3)], -1)
+    return g / np.maximum(np.linalg.norm(g, axis=-1, keepdims=True), 1e-9)
+
+
 def roots_on(obj, keep, count, rng):
     """`count` points spread evenly over the faces of a mesh where `keep(points, normals)` holds: (points, normals)."""
     me = obj.data
@@ -131,6 +137,74 @@ def grow(volume, skin, roots, flow, length, segments, width, depth, rng, stop=0.
     return spine, normals, count, widths
 
 
+def clump(spine, count, roots_of, rng, per=7, reach=0.011, pull=0.75, power=1.3, guides=None):
+    """Gathers cards into locks, as a groom's clump does: a few of them are the locks' guides (or `guides`, an index
+    array), every other card takes the nearest guide whose root is within `reach` and draws towards it along its
+    length — the root where it grew, the tip `pull` of the way to the guide's point as far along it (`power`: how
+    late the drawing in starts). Cards growing each their own way at their own slant read as a hedgehog of needles,
+    every one catching its own highlight; drawn into locks they are a mass of hair with a lock's grain.
+    roots_of: the cards' roots (where clumps are measured). Returns the new spines."""
+    n, m, _ = spine.shape
+    if n < 2:
+        return spine
+    if guides is None:
+        guides = rng.choice(n, size=max(1, n // per), replace=False)
+    from mathutils.kdtree import KDTree
+    tree = KDTree(len(guides))
+    for gi, i in enumerate(guides):
+        tree.insert(roots_of[i], gi)
+    tree.balance()
+    out = spine.copy()
+    is_guide = np.zeros(n, bool)
+    is_guide[guides] = True
+    for i in range(n):
+        if is_guide[i] or count[i] < 2:
+            continue
+        _co, gi, d = tree.find(roots_of[i])
+        if gi is None or d > reach:
+            continue
+        g = guides[gi]
+        ci, cg = int(count[i]), int(count[g])
+        if cg < 2:
+            continue
+        s = np.arange(ci) / (ci - 1)                                    # the card's points as shares of its length
+        at = s * (cg - 1)                                               # … at the same share along its guide
+        k0 = np.minimum(np.floor(at).astype(int), cg - 2)
+        f = (at - k0)[:, None]
+        target = spine[g, k0] * (1 - f) + spine[g, k0 + 1] * f
+        # (kept off the guide by its root's offset, shrinking: a lock with a body that narrows to its tip, not one line)
+        target = target + (spine[i, 0] - spine[g, 0]) * (1 - s[:, None]) * 0.35
+        w = (pull * (1.0 - 0.4 * d / reach)) * s ** power
+        out[i, :ci] = spine[i, :ci] + (target - spine[i, :ci]) * w[:, None]
+    return out
+
+
+def cover(spine, count, normals, reach=0.005, over=0.0004, full=20.0, floor=0.30):
+    """How much light reaches every point of the cards (n, m: 1 … `floor`): by how many points of other cards lie over
+    it — within `reach` across and more than `over` farther out along the head's normal (`full` of them: in the
+    hair's full shade). The hair is shaded by its own depth, the top lit, whatever its layer was meant to be."""
+    from mathutils.kdtree import KDTree
+    n, m, _ = spine.shape
+    on = np.arange(m)[None, :] < count[:, None]
+    pts, nrm = spine[on], normals[on]
+    own = np.repeat(np.arange(n), m).reshape(n, m)[on]
+    tree = KDTree(len(pts))
+    for i, p in enumerate(pts):
+        tree.insert(p, i)
+    tree.balance()
+    above = np.zeros(len(pts))
+    for i, p in enumerate(pts):
+        near = [j for _co, j, _d in tree.find_range(p, reach) if own[j] != own[i]]
+        if near:
+            d = pts[near] - p
+            above[i] = np.count_nonzero(d @ nrm[i] > over)
+    light = np.ones((n, m))
+    light[on] = floor + (1.0 - floor) * np.exp(-above / (0.5 * full))
+    for k in range(1, m):                                                  # (past a card's end: its tip's)
+        light[:, k] = np.where(on[:, k], light[:, k], light[:, k - 1])
+    return light
+
+
 def settle(spine, count, widths, skin, volume, iters=24, gap=0.00055, floor=0.00035, weight=0.00012, keep=0.12, rise=0.0004):
     """Lays the grown cards down as hair lies, a strand simulation on their spines (position-based, deterministic):
     every card's root pinned where it grew,
@@ -212,7 +286,7 @@ KINDS = {"dense": (0, 1), "clump": (2, 3, 4), "loose": (5, 6), "fine": (7,), "fu
 
 
 def mesh(name, spine, normals, count, widths, rng, lift=0.0003, tip_lift=0.003, taper=0.55, min_points=3, flyaways=0.07, v_from=0.0,
-         cols=None, tips=None, outer=None, round=1.0, root=0.6, root_over=0.15):
+         cols=None, tips=None, outer=None, round=1.0, root=0.6, root_over=0.15, shade=None, cover=None):
     """The cards' strips as one mesh object: two vertices across every spine point, a quad (two triangles) between
     neighbours, UVs on one column of the strand texture (root v = 0, tip v = 1). A card's tip stands off the head by
     `tip_lift` (some, the flyaways, by three times that): the hair's outline breaks up instead of a smooth helmet.
@@ -221,8 +295,13 @@ def mesh(name, spine, normals, count, widths, rng, lift=0.0003, tip_lift=0.003, 
     A second UV layer "Card" is for the hair shader (Stealth/Hair): x — across the card, −1 … 1 (it rounds the flat strip's
     normal into a lock's), y — how much light reaches it (`outer`: 0 a card deep at the scalp … 1 one on top; darker
     towards its root too): without it every card was lit alike and the hair had no depth. `round` < 1: flatter cards
-    (short hair lying on the head — a buzz cut, a beard: rounded, every card was a little tube, a scale)."""
-    verts, faces, uvs, card = [], [], [], []
+    (short hair lying on the head — a buzz cut, a beard: rounded, every card was a little tube, a scale).
+    `taper`, `root`, `root_over`, `round`: one for all or each card its own (the roots' layer: near rectangles that
+    cover; the locks: pointed). `shade(points) → normals`: the normals the cards are lit by — the hairdo's own smooth
+    outer surface instead of every strip's (each card caught its own highlight, a hedgehog: no shared volume)."""
+    n_cards = len(spine)
+    taper, root, root_over, round = (np.broadcast_to(np.asarray(a, float), (n_cards,)) for a in (taper, root, root_over, round))
+    verts, faces, uvs, card, lit = [], [], [], [], []
     for i in range(len(spine)):
         m = int(count[i])
         if m < min_points:
@@ -243,12 +322,18 @@ def mesh(name, spine, normals, count, widths, rng, lift=0.0003, tip_lift=0.003, 
             # (narrower at the root too: a strip's square root end showed where a lock lay over the forehead)
             # (`root`: its width at the root, a share; `root_over`: over what share of its length it widens to full —
             # a lock pointed at its root: wide there, a hairline combed back was a row of bricks)
-            half = 0.5 * widths[i] * (1.0 - taper * s) * (root + (1.0 - root) * min(1.0, s / root_over))
+            half = 0.5 * widths[i] * (1.0 - taper[i] * s) * (root[i] + (1.0 - root[i]) * min(1.0, s / root_over[i]))
             c = pts[k] + nrm[k] * (lift + off * s ** 1.6)
             verts += [tuple(c - side[k] * half), tuple(c + side[k] * half)]
             uvs += [(u0, v_from + (1 - v_from) * s), (u1, v_from + (1 - v_from) * s)]
-            y = light * (0.6 + 0.4 * min(1.0, s / 0.5))
-            card += [(-round, y), (round, y)]
+            if cover is not None:
+                # (lit by what really lies over this point, not by its layer: the deep layers' roots, seen at a hairline or
+                # at a beret's band with nothing over them, were drawn near black — a ragged fringe of dark strokes)
+                y = float(cover[i, k]) * (0.85 + 0.15 * min(1.0, s / 0.4))
+            else:
+                y = light * (0.6 + 0.4 * min(1.0, s / 0.5))
+            card += [(-round[i], y), (round[i], y)]
+            lit += [c, c]
         for k in range(m - 1):
             a = base + 2 * k
             faces += [(a, a + 2, a + 3), (a, a + 3, a + 1)]
@@ -265,6 +350,10 @@ def mesh(name, spine, normals, count, widths, rng, lift=0.0003, tip_lift=0.003, 
     second.data.foreach_set("uv", np.asarray(card, float)[vi].ravel())
     me.uv_layers.active_index = 0
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    if shade is not None and len(lit):
+        nv = shade(np.asarray(lit, float))
+        nv /= np.maximum(np.linalg.norm(nv, axis=-1, keepdims=True), 1e-9)
+        me.normals_split_custom_set_from_vertices([tuple(v) for v in nv])
     obj = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(obj)
     return obj
@@ -278,22 +367,35 @@ def flow_of(style, H):
     def down(q, share):
         return np.array((0.0, 0.0, -1.0)) * share
 
+    def swirl(q, d, reach=0.035):
+        # round the whorl, not straight out of it: hair turns about a whorl (cards fanning straight out of a point left a
+        # bare star of scalp at its centre)
+        r = np.linalg.norm((q - whorl)[..., :2], axis=-1, keepdims=True)
+        return d + 1.1 * np.exp(-(r / reach) ** 2) * np.stack([-d[..., 1], d[..., 0], np.zeros_like(d[..., 0])], -1)
+
     def f(p):
         q = H(p)
         if style in ("messy", "crop"):
             d = q - whorl
             d[..., 2] *= 0.5
+            d = d / np.maximum(np.linalg.norm(d, axis=-1, keepdims=True), 1e-9)
             weight = np.clip((0.07 - q[..., 2]) / 0.09, 0, 1)[..., None]
-            return d / np.maximum(np.linalg.norm(d, axis=-1, keepdims=True), 1e-9) + weight * down(q, 1.2)
+            return swirl(q, d) + weight * down(q, 1.2)
         if style == "bob":
-            d = q - np.array((-0.012, 0.0, 0.135))                          # from a parting just off the middle, then down
+            # away from a parting line just off the middle, from the forehead back to the crown, then down (out of a
+            # parting point the cards fanned out like a whorl's: a bare star on the top)
+            on = np.stack([np.full(q.shape[:-1], -0.012), np.clip(q[..., 1], -0.08, 0.035), np.full(q.shape[:-1], 0.135)], -1)
+            d = q - on
             return d / np.maximum(np.linalg.norm(d, axis=-1, keepdims=True), 1e-9) + down(q, 1.6)
         if style == "bun":
             return knot - q                                               # pulled back to the knot at the nape
         if style in ("beard", "stubble"):
-            return np.broadcast_to(np.array((0.0, -0.35, -1.0)), q.shape).copy()
+            # down and a little forward, and on the cheeks a little back along the jaw — not all one way (cards combed
+            # alike lay side by side as vertical strips)
+            side = np.sign(q[..., 0]) * np.clip((q[..., 1] + 0.06) / 0.05, 0, 1) * 0.25
+            return np.stack([side * 0.6, np.full(q.shape[:-1], -0.35) + side, np.full(q.shape[:-1], -1.0)], -1)
         if style == "buzz":
             d = q - whorl
-            return d / np.maximum(np.linalg.norm(d, axis=-1, keepdims=True), 1e-9)
+            return swirl(q, d / np.maximum(np.linalg.norm(d, axis=-1, keepdims=True), 1e-9))
         raise ValueError(style)
     return f

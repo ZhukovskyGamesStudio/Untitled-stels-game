@@ -72,14 +72,14 @@ namespace Stealth.Tests
         [Test]
         public void OthersSeeTheThingWhereItsHolderDoes()
         {
-            // another player's thing is hung before his body's own eyes (ViewFrom): a body with its eyes there needs no
-            // shift (EyeShift) — the holder's own camera is OwnBack further on, his body hangs behind it
+            // another player's thing is hung before his body's own eyes; the holder's own view is in those eyes too (a body
+            // with its eyes at the view is not moved: OwnShift) — one place for the thing, whoever looks
             var head = new Vector3(1f, 1.52f, 2f);
             var forward = new Vector3(0.6f, 0f, 0.8f);
             foreach (float size in new[] { 0.94f, 1f, 1.07f })
             {
                 var eyes = HumanMath.ViewFrom(head, forward, size);
-                Assert.Less(HumanMath.EyeShift(eyes, head, forward, size).magnitude, 1e-4f);
+                Assert.Less(HumanMath.OwnShift(eyes, eyes, forward, size, planted: true).magnitude, 1e-4f);
                 Assert.Greater(Vector3.Dot(eyes - head, forward), 0f, "ahead of the head's bone");
                 Assert.Less(Vector3.Dot(eyes - head, forward), 0.1f * size, "in the head, not an arm's length before it");
             }

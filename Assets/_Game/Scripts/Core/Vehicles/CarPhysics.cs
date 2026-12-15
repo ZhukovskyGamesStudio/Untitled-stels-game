@@ -41,6 +41,8 @@ namespace Stealth.Vehicles
         [Header("Layout")]
         [Tooltip("Steering wheel on the left (driver's seat on the left, passenger on the right). Off — a right-hand car.")]
         [SerializeField] internal bool LeftHandDrive = true;
+        [Tooltip("The team rides the minibus (Vehicles/Van: cab doors, a sliding door and rear doors that open, a row of seats behind; no shredder, workbench or upgrades yet). Off — the pickup.")]
+        public bool Van = true;
 
         [Header("Lights")]
         [Tooltip("The most light the headlights put on what they shine straight at, in the light's own units (intensity over the distance squared; at full strength, 45, a wall 15 m ahead gets 0.2): the beams dim as a wall comes close. 0 — never dimmed.")]

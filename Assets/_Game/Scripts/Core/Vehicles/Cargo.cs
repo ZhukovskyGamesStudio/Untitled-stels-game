@@ -44,7 +44,7 @@ namespace Stealth.Vehicles
         public const int Columns = 7, Rows = 6;
         /// <summary>
         /// Linus's sleeping place (<see cref="Game.StorageBot.TrunkSpot"/>, x 0.2…0.7 m, 9…71 cm from the tailgate): the grid's
-        /// corner from this column and this row on is his, not a cell of the bed.
+        /// corner from this column and this row on is his, not a cell of the bed (in the van the first row's feet stand there).
         /// </summary>
         public const int LinusColumn = 4, LinusRow = 3;
         /// <summary>A cell, cm (the item models are built on it: <see cref="CartGrid.Cell"/>).</summary>
@@ -52,10 +52,10 @@ namespace Stealth.Vehicles
         /// <summary>The grid's row 0 edge along the bed (cm from the tailgate): just before the workbench.</summary>
         public const float TopEdge = Length - 1f;
 
-        /// <summary>Whether this cell is the bed's (inside the grid and not Linus's place).</summary>
+        /// <summary>Whether this cell is the bed's (inside the grid and not its closed corner).</summary>
         public static bool Open(int x, int y) => x >= 0 && y >= 0 && x < Columns && y < Rows && !(x >= LinusColumn && y >= LinusRow);
 
-        /// <summary>The bed's cells: the grid less Linus's place.</summary>
+        /// <summary>The bed's cells: the grid less its closed corner.</summary>
         public static int CellCount => Columns * Rows - (Columns - LinusColumn) * (Rows - LinusRow);
 
         readonly List<CargoItem> m_Items = new();

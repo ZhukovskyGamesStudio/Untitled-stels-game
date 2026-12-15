@@ -26,12 +26,23 @@ namespace Stealth.Vehicles
         }
 
         /// <summary>Whether a model built as <see cref="ModelIsLeftHand"/> must be mirrored for these settings.</summary>
-        public static bool NeedsMirror(CarSettings s) => (s ?? new CarSettings()).LeftHandDrive != ModelIsLeftHand;
+        public static bool NeedsMirror(CarSettings s) => NeedsMirror(s, ModelIsLeftHand);
+
+        /// <summary>Whether a model built with its wheel on the left (<paramref name="modelLeftHand"/>: the van) or on the right must be mirrored.</summary>
+        public static bool NeedsMirror(CarSettings s, bool modelLeftHand) => (s ?? new CarSettings()).LeftHandDrive != modelLeftHand;
+
+        /// <summary>
+        /// The name ending of a model part laid out for the driver's own hands and feet (car.py interior(): the printed dials,
+        /// the pedals, the ignition), its origin on the driver's centre line: mirrored, it moves to the other side but is not
+        /// reflected — the dials' figures still read, the accelerator stays under the right foot.
+        /// </summary>
+        public const string DriverPart = "_Driver";
 
         /// <summary>
         /// Mirror everything under <paramref name="root"/> across its YZ plane, without touching <paramref name="root"/> itself:
-        /// each direct child gets the mirrored pose and a flipped X scale. Rotations stay proper, so whatever the car turns
-        /// later (wheels, the steering wheel) still turns the right way. Call before reading the parts' rest poses.
+        /// each direct child gets the mirrored pose and a flipped X scale (a <see cref="DriverPart"/> only the pose: moved, not
+        /// reflected). Rotations stay proper, so whatever the car turns later (wheels, the steering wheel) still turns the right
+        /// way. Call before reading the parts' rest poses.
         /// </summary>
         public static void Mirror(Transform root)
         {
@@ -42,6 +53,7 @@ namespace Stealth.Vehicles
                 var p = c.localPosition;
                 c.localPosition = new Vector3(-p.x, p.y, p.z);
                 c.localRotation = Mirror(c.localRotation);
+                if (c.name.EndsWith(DriverPart)) continue;
                 var s = c.localScale;
                 c.localScale = new Vector3(-s.x, s.y, s.z);
             }

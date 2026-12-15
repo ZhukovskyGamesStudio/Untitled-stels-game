@@ -75,6 +75,21 @@ FINGERS = {
     "little": ((0.081, -0.0290, 0.0045), -9.0, (0.033, 0.018, 0.0190), 0.0085, 0.0084, 1.40),
 }
 REST_CURL = (13.0, 19.0, 8.0)                      # the index's joints when the hand hangs loose, degrees
+FINGER_DEEP = 0.80                                  # a finger's depth to the table's (its breadth): a finger is flatter than round — 16 mm deep, 19 broad
+# A loose hand in the takes (anim.Poser.relax), past the rest pose. The rest pose bends a finger most at its middle
+# joint and little at its last (REST_CURL): curled further the same way it hooks — a claw. So the curl goes on the
+# knuckle and the last joint, the middle one keeps nearly its rest bend, and the three come out nearly even, a soft arc
+# (the index at idle: 20/21/15 degrees, the little 25/28/17). Every finger takes the same curl: the rest pose already
+# curls each one from the index to the little more (FINGERS), and more on top fans them from the side, a cascade of
+# hooks. RELAX: how the curl is shared over a finger's three joints; RELAX_IN: how far each knuckle draws its finger in
+# to the middle one (degrees; the rest pose fans them, a loose hand's fingers nearly touch).
+# The thumb: its first bone's turns about the hand's axes (along, towards the thumb, out of the palm; degrees) — lifted
+# back out of the palm's front, where the rest pose holds it opposed to the index, a little out to its side and drawn in
+# to it: it lies along the index's side, its tip by the index's middle joint —, then its two outer joints' bend.
+RELAX = (1.0, 0.2, 0.9)
+RELAX_IN = {"index": -9.0, "middle": -2.0, "ring": 7.0, "little": 14.0}
+RELAX_THUMB = (((0, 0, 1), -3.0), ((0, 1, 0), 20.0), ((1, 0, 0), -8.0))
+RELAX_THUMB_BENDS = (4.0, 6.0)
 # the thumb: its saddle joint at the wrist, the way its first bone goes, what it closes towards, its three links
 THUMB_AT = np.array((0.016, 0.024, 0.010))
 THUMB_WAY = np.array((0.80, 0.44, 0.40)) / np.linalg.norm((0.80, 0.44, 0.40))    # (a loose thumb lies by the index, a little before the palm)
@@ -187,9 +202,9 @@ def _curve(x, xs, ys, soft=0.06):
     return np.interp(x, grid, table)
 
 
-def _flat(q, a, b, ra, rb, side, wide):
+def _flat(q, a, b, ra, rb, side, wide, girth=None):
     """A limb's link from a to b, ra and rb deep (half), `wide` times as broad along `side` (a finger is broader than
-    deep; so is a wrist)."""
+    deep; so is a wrist). `girth(share along) -> depth`, if given, in place of the straight taper from ra to rb."""
     a, b, side = np.asarray(a, float), np.asarray(b, float), np.asarray(side, float)
     u = (b - a) / np.linalg.norm(b - a)
     side = side - u * (side @ u)
@@ -199,7 +214,7 @@ def _flat(q, a, b, ra, rb, side, wide):
     rel = rel - (across * (1 - 1 / wide))[..., None] * side
     ab = b - a
     t = np.clip((rel @ ab) / (ab @ ab), 0, 1)
-    return np.linalg.norm(rel - t[..., None] * ab, axis=-1) - (ra + (rb - ra) * t)
+    return np.linalg.norm(rel - t[..., None] * ab, axis=-1) - (girth(t) if girth else ra + (rb - ra) * t)
 
 
 def hand(p, girth=1.0):
@@ -212,49 +227,75 @@ def hand(p, girth=1.0):
 
     def at(*v):
         return np.array(v, float)
-    # the metacarpus: a slab broad at the knuckles and narrow at the wrist, arched across (its edges towards the palm),
-    # thinner towards the fingers
-    arch = n + 2.2 * t * t
-    half = np.interp(a, [-0.005, 0.030, 0.085, 0.105], [0.0285, 0.0330, 0.0415, 0.0400])
-    deep = np.interp(a, [0.0, 0.050, 0.100], [0.0200, 0.0168, 0.0132]) * (0.5 + 0.5 * girth)
+    # the metacarpus: a slab broad at the knuckles and narrow at the wrist, arched across (its edges towards the palm:
+    # the back a low dome, highest over the middle finger's metacarpal, the palm cupped), thinner towards the fingers.
+    # (The arch once bent the edges towards the back: it cancelled the lens's own curve and the back was a flat brick
+    # with the knuckles buried in it.)
+    arch = n - 2.2 * t * t
+    # (profiles smoothed: a broken line drew a crease across the hand's back at each of its corners)
+    half = _curve(a, [-0.005, 0.030, 0.085, 0.105], [0.0280, 0.0330, 0.0415, 0.0400], 0.010)
+    # the palm's side, and the back's: the back falls from the wrist to the knuckles, where the metacarpals' heads stand
+    # out of it
+    palm_deep = _curve(a, [0.0, 0.050, 0.100], [0.0200, 0.0168, 0.0132], 0.012)
+    back_deep = _curve(a, [0.0, 0.045, 0.090, 0.105], [0.0185, 0.0140, 0.0100, 0.0094], 0.010)
+    side = np.clip(0.5 + arch / 0.008, 0, 1)                    # 0 the back, 1 the palm (blended: the field stays whole)
+    deep = (back_deep + (palm_deep - back_deep) * side) * (0.5 + 0.5 * girth)
     half = half * (0.7 + 0.3 * girth)
     lo, hi = -0.014, 0.103
-    # (its section a rounded lens, not a box: a box's flat top lay on the hand's back as a plate with corners)
-    rr = (np.abs((t - 0.001) / half) ** 2.6 + np.abs(arch / deep) ** 2.6) ** (1 / 2.6)
+    # (its section a rounded lens, not a box: a box's flat top lay on the hand's back as a plate with corners; rounder
+    # on the back, where the edges roll into the palm, than on the palm)
+    expo = 2.15 + 0.45 * side
+    rr = (np.abs((t - 0.001) / half) ** expo + np.abs(arch / deep) ** expo) ** (1 / expo)
     d = (rr - 1.0) * deep
     d = smax(d, np.maximum(lo - a, a - hi), 0.012)
     d = smin(d, ell(q, at(0.052, -0.002, 0.0045), (0.042, 0.0300, 0.0090)), 0.014)      # the palm's middle: hollow, but not a tray
     # the palm's pads: the ball of the thumb (the biggest: from the wrist to the thumb's knuckle), the heel under the
     # little finger, the row under the fingers; between them the palm is hollow
-    d = smin(d, ell(q, at(0.036, 0.023, 0.0150), (0.036, 0.0210, 0.0165), sdf.rot_z(0.62)), 0.016)
+    d = smin(d, ell(q, at(0.035, 0.024, 0.0160), (0.039, 0.0225, 0.0178), sdf.rot_z(0.62)), 0.016)
     d = smin(d, ell(q, at(0.036, -0.0290, 0.0115), (0.038, 0.0135, 0.0140)), 0.016)
     d = smin(d, ell(q, at(0.096, 0.000, 0.0095), (0.0170, 0.0385, 0.0070)), 0.016)      # … and the web: on the palm's side the fingers begin a third down their first bone
     # the wrist: flat, the ulna's head on its back by the little finger's side, the radius's end by the thumb's
-    d = smin(d, _flat(q, at(-0.050, 0.0, 0.0), at(0.008, 0.0, 0.0), 0.0206, 0.0196, at(0, 1, 0), 1.55), 0.022)
+    d = smin(d, _flat(q, at(-0.050, 0.0, 0.0), at(0.008, 0.0, 0.0), 0.0206, 0.0196, at(0, 1, 0), 1.42), 0.022)
     d = smin(d, ell(q, at(-0.010, -0.0235, -0.0125), (0.0105, 0.0090, 0.0085)), 0.007)
     d = smin(d, ell(q, at(-0.004, 0.0270, -0.0040), (0.0130, 0.0070, 0.0085)), 0.007)
+    # the extensor tendons: four cords under the back's skin, out from under the wrist's band and fanning to the
+    # knuckles (the surface itself pushed out — added masses fused into lumps)
+    back = np.clip((-n - 0.003) / 0.004, 0, 1)
+    for name, start in (("index", 0.0085), ("middle", 0.0030), ("ring", -0.0030), ("little", -0.0085)):
+        end = chains[name][0] + at(-0.008, 0.0, 0.0)
+        a0, a1 = 0.006, end[0]
+        s = np.clip((a - a0) / (a1 - a0), 0, 1)
+        off = t - (start + (end[1] - start) * s)
+        cord = np.exp(-(off / 0.0045) ** 2) * _step(a, a0, 0.045) * (1 - _step(a, a1 - 0.010, a1 + 0.004))
+        d = d - 0.0006 * cord * back
     fingers = None
     for name, (_, _, links, wide, deep_, _) in FINGERS.items():
-        wide, deep_ = wide * girth, deep_ * girth
+        wide, deep_ = wide * girth, deep_ * girth * FINGER_DEEP
         pts = chains[name]
         k = finger_hinge(name)
-        r = (deep_, deep_ * 0.95, deep_ * 0.84, deep_ * 0.72)
+        r = (deep_, deep_ * 0.95, deep_ * 0.86, deep_ * 0.76)
+        # its girth along its length: the joints broader than the shafts between them, tapering to the tip (two links
+        # with straight sides met at a narrower joint: rings, a caterpillar)
+        ends = np.cumsum([0.0] + [np.linalg.norm(pts[i + 1] - pts[i]) for i in range(3)])
+        girth_at = ((0.0, 1.0), (0.45, 0.93), (1.0, 0.97), (1.45, 0.87), (2.0, 0.88), (2.5, 0.82), (3.0, 0.74))
+        xs = [ends[int(g)] + (ends[min(int(g) + 1, 3)] - ends[int(g)]) * (g - int(g)) for g, _ in girth_at]
         f = None
         for i in range(3):
-            seg = _flat(q, pts[i], pts[i + 1], r[i], r[i + 1], k, wide / deep_)
-            f = seg if f is None else smin(f, seg, 0.0030)
+            # (the last link broader for its depth: a fingertip is a spatula — the nail flat on top, the pulp under it — not a capsule)
+            seg = _flat(q, pts[i], pts[i + 1], r[i], r[i + 1], k, wide / deep_ * (1.12 if i == 2 else 1.0),
+                        girth=lambda x, s0=ends[i], s1=ends[i + 1]: deep_ * _curve(s0 + (s1 - s0) * x, xs, [g for _, g in girth_at], 0.003))
+            # (a fine blend: links of one radius meet smoothly by themselves, and a broad one swelled every joint into a ring)
+            f = seg if f is None else smin(f, seg, 0.0012)
             u = (pts[i + 1] - pts[i]) / np.linalg.norm(pts[i + 1] - pts[i])
             palm = np.cross(k, u)                                       # the finger's palm side at this link
-            mid = pts[i] + (pts[i + 1] - pts[i]) * (0.55 if i < 2 else 0.62)
+            mid = pts[i] + (pts[i + 1] - pts[i]) * (0.52 if i < 2 else 0.70)
             # its pad on the palm side (the last one is the fingertip's pulp)
-            # (long and shallow: short full pads and round joints read as beads on a string)
-            pad = (links[i] * (0.50 if i < 2 else 0.46), wide * (0.90 if i < 2 else 0.98), r[i] * (0.52 if i < 2 else 0.74))
+            # (long and shallow, running into the next one: short full pads with notches at the joints read as beads on a string)
+            pad = (links[i] * (0.60 if i < 2 else 0.54), wide * (0.86 if i < 2 else 1.02), r[i] * (0.46 if i < 2 else 0.76))
             frame = np.stack([u, k, palm], 1)
-            f = smin(f, ell(q, mid + palm * r[i] * 0.36, pad, frame), 0.0045)
-        u = (pts[2] - pts[1]) / np.linalg.norm(pts[2] - pts[1])           # the middle joint: the finger's broadest place, a little
-        f = smin(f, ell(q, pts[1], (r[1] * 1.0, wide * 1.06, r[1] * 0.92), np.stack([u, k, np.cross(k, u)], 1)), 0.0045)
+            f = smin(f, ell(q, mid + palm * r[i] * 0.34, pad, frame), 0.0045)
         # the knuckle: the metacarpal's head under the skin of the hand's back
-        f = smin(f, ell(q, pts[0] + at(-0.002, 0.0, -0.0036), (0.0118, 0.0094, 0.0064)), 0.0065)
+        f = smin(f, ell(q, pts[0] + at(-0.002, 0.0, -0.0030), (0.0125, 0.0098, 0.0052)), 0.0075)
         fingers = f if fingers is None else np.minimum(fingers, f)       # (fingers do not melt into each other)
     d = smin(d, fingers, 0.0050)
     # the thumb: its first bone inside the ball of the thumb, two links broader than a finger's, a broad flat tip

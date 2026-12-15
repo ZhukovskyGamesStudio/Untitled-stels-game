@@ -108,6 +108,8 @@ namespace Stealth.Dev
             RenderSettings.fog = fog;
             Log($"hall: ways {gm.RouteOptions.Count}, bars {string.Join(",", sewer.Branches.Select(b => b.Grate != null && b.Grate.activeSelf ? "x" : "o"))}");
 
+            // the van's doors stand open for the scenario (one sits down only through an open door)
+            for (int d = 0; d < CarDoors.Count; d++) car.SetDoorServer(d, true);
             // the bed: in with E, out with E (a real key press, as a player does it)
             Me.Placement.TeleportOwner(car.ExitPoint(2), car.transform.rotation);
             yield return new WaitForSeconds(0.3f);

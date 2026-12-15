@@ -28,7 +28,7 @@ namespace Stealth.Level
             {
                 if (f.Y0 > 0.001f || f.Y1 < LevelMetrics.WallHeight - 0.05f || f.Length < 1.4f || WallFaceDecor.InVault(f, layout)) continue;
                 var room = DecorLooks.RoomOf(f, layout);
-                if (room == null || TheoristFlat.Dressed(layout, room)) continue; // (his walls are pinned over: TheoristFlat)
+                if (room == null || TheoristFlat.Pinned(layout, room)) continue; // (his walls are pinned over: TheoristFlat)
                 var choice = WallThings.For(layout.PlanKind, room.Type);
                 int n = choice.Length == 0 ? 0 : Count(rng, g.ThingChance * f.Length / 4f);
                 if (n == 0) continue;

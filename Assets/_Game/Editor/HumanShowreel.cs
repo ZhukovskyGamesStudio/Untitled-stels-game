@@ -46,7 +46,7 @@ namespace Stealth.EditorTools
                 Animator.SetFloat("Speed", Speed);
                 Animator.SetFloat("Stride", HumanMath.StrideRate(Speed, Crouch));
                 Animator.Update(dt);
-                Rig.AfterAnimation();
+                Rig.AfterAnimation(dt);
             }
         }
 

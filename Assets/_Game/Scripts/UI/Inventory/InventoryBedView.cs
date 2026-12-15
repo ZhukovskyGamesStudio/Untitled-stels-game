@@ -39,7 +39,7 @@ namespace Stealth.UI
         /// <summary>The bed's grid is a place to drop on: shown (<see cref="SurfacesShown"/>), a thing of the backpack or the bed dragged.</summary>
         bool BedOpen(PlayerController me) => BedGrid != null && m_Ui.Source is InventoryUI.DragSource.Inventory or InventoryUI.DragSource.Cargo && m_Ui.ShelfView.SurfacesShown(me);
 
-        /// <summary>The cell of the bed's grid under the cursor (a cell of the bed, not Linus's place).</summary>
+        /// <summary>The cell of the bed's grid under the cursor (a cell of the bed, not its closed corner).</summary>
         internal InventoryUI.Target BedTarget(PlayerController me, out Vector2Int cell)
         {
             cell = default;

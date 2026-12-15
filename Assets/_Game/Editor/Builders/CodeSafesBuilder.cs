@@ -18,7 +18,9 @@ namespace Stealth.EditorTools
     public static class CodeSafesBuilder
     {
         // the keypad on the safe's door, in its own space: its origin on the door's face at the dial's middle, +Z out of the door
-        const float KeyPitch = 0.06f, KeyTopRow = 0.02f, KeyScreenY = 0.085f, KeyPlateBottom = -0.195f, KeyPlateTop = 0.12f;
+        const float KeyPitch = 0.06f, KeyTopRow = 0.02f, KeyScreenY = 0.085f, KeyPlateTop = 0.12f;
+        /// <summary>The keypad plate's foot under its origin, metres (FittingsBuilder rests a hatch lock's keypad on it).</summary>
+        internal const float KeyPlateBottom = -0.195f;
 
         const float KeyFace = 0.012f; // the plate's thickness: the keys stand on it
 

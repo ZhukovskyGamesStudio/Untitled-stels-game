@@ -101,19 +101,29 @@ namespace Stealth.Game
             m_Called = m_Sitting = false;
         }
 
-        /// <summary>Where it sleeps in the car's trunk (by the tailgate, on the bed's floor), or null without a car.</summary>
+        /// <summary>
+        /// Where its origin is from its den's middle as it sleeps, the den's frame, metres: curled (the Curl take) its body
+        /// lies beside its origin and its lowest point a little under it.
+        /// </summary>
+        public static readonly Vector3 InDen = new(-0.152f, 0.006f, -0.080f);
+
+        /// <summary>Where it sleeps in the car (its den: the van's cushion in the back corner; else the bed by the tailgate), or null without a car.</summary>
         public static Vector3? TrunkSpot()
         {
             var car = TheCar;
+            if (car != null && car.Den != null) return car.Den.TransformPoint(InDen);
             return car != null && car.Bed != null ? car.Bed.TransformPoint(new Vector3(0.45f, 0.02f, 0.4f)) : null;
         }
+
+        /// <summary>The car's place it sleeps by: +Z into the car, it hops out along −Z (the den, or the bed), or null.</summary>
+        public static Transform Berth => TheCar == null ? null : TheCar.Den != null ? TheCar.Den : TheCar.Bed;
 
         /// <summary>The floor behind the tailgate it hops down to (and up from), on the navmesh, or null.</summary>
         static Vector3? Tailgate()
         {
-            var car = TheCar;
-            if (car == null || car.Bed == null) return null;
-            var p = car.Bed.position - car.Bed.forward * StorageBotRules.TailgateStep;
+            var berth = Berth;
+            if (berth == null) return null;
+            var p = berth.position - berth.forward * StorageBotRules.TailgateStep;
             return NavMesh.SamplePosition(p, out var hit, 1.5f, NavMesh.AllAreas) ? hit.position : null;
         }
 
@@ -361,8 +371,8 @@ namespace Stealth.Game
             if (m_Legs.Count == 0)
             {
                 // asleep in the trunk: it rides along wherever the car goes
-                if (m_InTrunk && TrunkSpot() is Vector3 trunk && TheCar != null && TheCar.Bed != null)
-                    transform.SetPositionAndRotation(trunk, Quaternion.LookRotation(Vector3.ProjectOnPlane(-TheCar.Bed.forward, Vector3.up).normalized + Vector3.forward * 1e-4f));
+                if (m_InTrunk && TrunkSpot() is Vector3 trunk && Berth is Transform berth)
+                    transform.SetPositionAndRotation(trunk, Quaternion.LookRotation(Vector3.ProjectOnPlane(-berth.forward, Vector3.up).normalized + Vector3.forward * 1e-4f));
                 return;
             }
             var leg = m_Legs[0];
