@@ -38,10 +38,13 @@ namespace Stealth.Vehicles
         [Tooltip("Roll of the body in a turn, degrees at full lock and top speed.")]
         public float Roll = 3.5f;
 
+        [Tooltip("The fuel gauge reads full with the fuel for this many drives as dear as the next one: half — enough to leave at 2.")]
+        public float TankDrives = 2f;
+
         [Header("Layout")]
         [Tooltip("Steering wheel on the left (driver's seat on the left, passenger on the right). Off — a right-hand car.")]
         [SerializeField] internal bool LeftHandDrive = true;
-        [Tooltip("The team rides the minibus (Vehicles/Van: cab doors, a sliding door and rear doors that open, a row of seats behind; no shredder, workbench or upgrades yet). Off — the pickup.")]
+        [Tooltip("The team rides the minibus (Vehicles/Van: eight seats, doors that open, a saloon one walks into crouched, the shredder under the bonnet). Off — the pickup.")]
         public bool Van = true;
 
         [Header("Lights")]

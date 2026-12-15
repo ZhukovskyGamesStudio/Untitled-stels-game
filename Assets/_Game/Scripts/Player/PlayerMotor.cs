@@ -213,7 +213,9 @@ namespace Stealth.Player
             var wish = transform.forward * input.Move.y + transform.right * input.Move.x;
             if (wish.sqrMagnitude > 1f) wish.Normalize();
 
-            bool grounded = m_Controller.isGrounded;
+            // (ridden along after the last Tick, the controller was switched off and on: it forgot it stood)
+            bool grounded = m_Controller.isGrounded || (m_RodeLate && m_WasGrounded);
+            m_RodeLate = false;
             var horizontal = MovementMath.Accelerate(m_Velocity, wish, speed * Mathf.Min(1f, input.Move.magnitude),
                 grounded ? GroundAccel : AirAccel, grounded ? GroundDecel : AirAccel * 0.5f, dt);
             float now = Time.time;
@@ -261,6 +263,9 @@ namespace Stealth.Player
                 Level.PassableForPlayers.Refresh(m_Controller);
                 if (m_Velocity.y < 0f) m_Velocity.y = -2f;
             }
+            // walking in the van's saloon: along with the moving car, turning with it
+            if (!Seated && m_Controller.enabled && Vehicles.Car.CarryAt(transform.position, out var along, out float carTurn))
+                Ride(along, carTurn);
             if (m_StepOffset < 0f) m_StepOffset = m_Controller.stepOffset;
             m_Controller.stepOffset = StepFor(m_Controller, step, m_StepOffset);
             var flags = Seated || !m_Controller.enabled ? CollisionFlags.None : m_Controller.Move(step);
@@ -317,6 +322,29 @@ namespace Stealth.Player
             m_Fov = Mathf.Lerp(m_Fov, targetFov, 1f - Mathf.Exp(-8f * dt));
             if (cam != null) cam.fieldOfView = m_Fov;
         }
+
+        /// <summary>Along with what carries the body, turning with it.</summary>
+        void Ride(Vector3 along, float turn)
+        {
+            bool on = m_Controller.enabled;
+            m_Controller.enabled = false;
+            transform.position += along;
+            transform.Rotate(0f, turn, 0f);
+            m_Controller.enabled = on;
+            if (!on) return;
+            Level.PassableForPlayers.Refresh(m_Controller);
+            Physics.SyncTransforms(); // (the car's walls where the car is now, not a frame behind: they would shove the body)
+        }
+
+        /// <summary>In the car, sitting or standing: along with what the network moved it after this frame's Update (<see cref="Vehicles.Car.MovedLate"/>).</summary>
+        public void RideLate(Vehicles.Car car)
+        {
+            if (car == null || !car.MovedLate(out var pivot, out var step, out var turn)) return;
+            m_RodeLate = true;
+            Ride(step + turn * (transform.position - pivot) - (transform.position - pivot), Mathf.DeltaAngle(0f, turn.eulerAngles.y));
+        }
+
+        bool m_RodeLate;
 
         float m_StepOffset = -1f; // the controller's own (the prefab's)
         /// <summary>

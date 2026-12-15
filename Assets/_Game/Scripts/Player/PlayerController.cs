@@ -20,6 +20,7 @@ namespace Stealth.Player
     /// messages of <see cref="IPlayerLink"/>.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
+    [DefaultExecutionOrder(-10)] // after the car (-20), before the bodies: HumanRig poses a body where its player has been put
     public class PlayerController : MonoBehaviour, IIntruder
     {
         // what it takes from the run (null with no game)
@@ -438,6 +439,7 @@ namespace Stealth.Player
             UnityEngine.Profiling.Profiler.BeginSample("PC.DuctSeat");
             Placement.IntoDuctIfJumping();
             UseActions.UpdateSeat(menu);
+            UpdateCarSpot();
             UnityEngine.Profiling.Profiler.EndSample();
             // seated, the body is put on its seat again now that the player is (UpdateModelPose ran before the seat moved
             // the player with the car: the body, and the view held to it, trailed by a frame's drive — the car shook)
@@ -554,7 +556,8 @@ namespace Stealth.Player
         void LateUpdate()
         {
             Callouts.ShowCalling();
-            if (!IsOwner) { CarriedView.HoldRemoteSeat(); return; }
+            if (!IsOwner) { CarriedView.HoldInCar(); return; }
+            if (SeatIndex >= 0 || InCar) Motor.RideLate(TheCar); // (the network moves the car after Update)
             if (Camera == null) return;
             if (!ReferenceEquals(UsingTerminal, null) && UsingTerminal == null) Terminals.StopTerminal(); // the house went away
             bool choosing = Choosing, carried = false;
@@ -934,6 +937,35 @@ namespace Stealth.Player
         public int SeatIndex => TheCar != null ? TheCar.SeatOf(ClientId) : -1;
 
         public bool Driving => SeatIndex == 0;
+
+        /// <summary>
+        /// Walking about in the car's saloon (the van's, <see cref="Vehicles.CarShell"/>): the owner's feet in the car's space,
+        /// to the centimetre, replicated — every peer shows the body there, in the car as it sees it (the world place comes
+        /// late behind a moving car); zero — not in it.
+        /// </summary>
+        public Vector3 CarSpot { get; private set; }
+
+        /// <summary>On foot inside the car (<see cref="CarSpot"/>).</summary>
+        public bool InCar => CarSpot != Vector3.zero && SeatIndex < 0;
+
+        /// <summary>Where the body's own steps are counted: its place, or inside the car its place in it (the car's road is not walked).</summary>
+        public Vector3 StepsAt => !InCar ? transform.position : IsOwner ? m_SpotNow : BodyView.ShownCarSpot;
+
+        Vector3 m_SpotNow; // (the owner's own, every frame: CarSpot moves by the centimetre)
+
+        /// <summary>Other peers: where the owner stands in the car.</summary>
+        public void ApplyCarSpot(Vector3 spot) => CarSpot = spot;
+
+        /// <summary>Owner: whether he stands in the car now, and where.</summary>
+        void UpdateCarSpot()
+        {
+            var car = TheCar;
+            if (car == null || SeatIndex >= 0 || CaptiveRules.Held(Captive) || !car.Inside(transform.position)) { CarSpot = Vector3.zero; return; }
+            var spot = car.transform.InverseTransformPoint(transform.position);
+            m_SpotNow = spot;
+            // (still where it was to a centimetre: nothing to send)
+            if ((spot - CarSpot).sqrMagnitude > 1e-4f) CarSpot = spot;
+        }
 
         /// <summary>Feet this far under the seat's cushion: a sitting player's eyes are ~0.8 m above it.</summary>
         public const float SeatDrop = 0.72f;

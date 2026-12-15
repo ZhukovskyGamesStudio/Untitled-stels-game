@@ -183,10 +183,8 @@ namespace Stealth.EditorTools
             float turn = Vehicles.CarLook.HandTurn(wheel), at = Vehicles.CarLook.HandsAt;
             var a = car.WheelGrip(-at, turn, out var hub, out var column);
             var b = car.WheelGrip(at, turn, out _, out _);
-            var a0 = car.WheelGrip(-at, 0f, out _, out _);
-            var b0 = car.WheelGrip(at, 0f, out _, out _);
-            if (Vector3.Dot(a0 - hub, body.transform.right) > 0f) { (a, b) = (b, a); (a0, b0) = (b0, a0); }
-            rig.Controls.HoldWheel(a, b, a0, b0, hub, column);
+            if (car.HandsCrossed(body.transform.right)) (a, b) = (b, a);
+            rig.Controls.HoldWheel(car.transform, a, b, hub, column);
             return car;
         }
 

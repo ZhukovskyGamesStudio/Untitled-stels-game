@@ -62,6 +62,42 @@ namespace Stealth.Tests
             return b;
         }
 
+        static Vector3[] InCar(Car van, MeshFilter m) => m.sharedMesh.vertices.Select(v => van.transform.InverseTransformPoint(m.transform.TransformPoint(v))).ToArray();
+
+        /// <summary>How high the shut bonnet's underside (its frame with it) is over a point of the car (its own x and z); nothing over it — as high as one likes.</summary>
+        static System.Func<float, float, float> LidOver(Car van)
+        {
+            var faces = new System.Collections.Generic.List<(Vector3 a, Vector3 b, Vector3 c)>();
+            foreach (var m in van.GetComponentsInChildren<MeshFilter>().Where(m => m.name == "DoorBonnet" || m.name == "DarkDoorBonnet"))
+            {
+                var v = InCar(van, m);
+                var tris = m.sharedMesh.triangles;
+                for (int i = 0; i < tris.Length; i += 3) faces.Add((v[tris[i]], v[tris[i + 1]], v[tris[i + 2]]));
+            }
+            Assert.IsNotEmpty(faces, "the bonnet");
+            return (x, z) =>
+            {
+                float low = float.MaxValue;
+                foreach (var (a, b, c) in faces)
+                {
+                    float d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+                    if (Mathf.Abs(d) < 1e-9f) continue;
+                    float u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d, w = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+                    if (u >= 0f && w >= 0f && u + w <= 1f) low = Mathf.Min(low, u * a.y + w * b.y + (1f - u - w) * c.y);
+                }
+                return low;
+            };
+        }
+
+        /// <summary>Every high corner of these parts under the shut bonnet right over it.</summary>
+        static void AssertUnderTheLid(Car van, System.Collections.Generic.IEnumerable<MeshFilter> parts)
+        {
+            var lid = LidOver(van);
+            foreach (var m in parts)
+                foreach (var v in InCar(van, m).Where(v => v.y > 0.86f).Distinct())
+                    Assert.Less(v.y, lid(v.x, v.z) - 0.005f, $"{m.name} under the shut bonnet at {v}");
+        }
+
         /// <summary>The shredder sits under the bonnet, nothing of it through the lid; its mouth (the hopper) over the drum.</summary>
         [Test]
         public void TheShredderSitsUnderTheShutBonnet()
@@ -69,21 +105,18 @@ namespace Stealth.Tests
             var van = AssetDatabase.LoadAssetAtPath<Car>(VanPath);
             var hopper = van.GetComponentInChildren<CarHopper>();
             Assert.IsNotNull(hopper, "the shredder's mouth");
-            Assert.IsNotNull(van.Grinder, "the drum");
+            Assert.IsTrue(van.Grinder != null && van.Grinder2 != null, "its two drums");
+            foreach (var drum in new[] { van.Grinder, van.Grinder2 })
+                Assert.AreEqual(3, drum.GetComponentsInChildren<MeshRenderer>().Length, $"{drum.name}: its cutters and their edges turn with it");
             Assert.IsNotNull(van.GetComponent<CarShredder>(), "the heap it chews");
-            var shredder = PartBounds(van, "AccentHopper", "AccentHopperGrinder");
+            var shredder = PartBounds(van, "AccentHopper", "CabPaintBayHopper", "AccentHopperGrinder", "AccentHopperGrinder2");
             var lid = PartBounds(van, "DoorBonnet");
-            // the lid and its frame over the hopper's footprint: all above the shredder's top
-            var over = van.GetComponentsInChildren<MeshFilter>().Where(m => m.name == "DoorBonnet" || m.name == "DarkDoorBonnet")
-                .SelectMany(m => m.sharedMesh.vertices.Select(v => van.transform.InverseTransformPoint(m.transform.TransformPoint(v))))
-                .Where(v => v.x > shredder.min.x && v.x < shredder.max.x && v.z > shredder.min.z && v.z < shredder.max.z).ToArray();
-            Assert.IsNotEmpty(over, "the lid over the hopper");
-            Assert.Less(shredder.max.y, over.Min(v => v.y), "the shredder under the bonnet and its frame");
+            AssertUnderTheLid(van, van.GetComponentsInChildren<MeshFilter>().Where(m => m.name.Contains("Hopper") || m.name.Contains("BayShredder") || m.name.Contains("BayMotor")));
             Assert.IsTrue(lid.min.x < shredder.min.x && lid.max.x > shredder.max.x && lid.min.z < shredder.min.z && lid.max.z > shredder.max.z,
                 "…and under the lid all round");
             var mouth = van.transform.InverseTransformPoint(hopper.Point);
             Assert.IsTrue(shredder.Contains(mouth) || Mathf.Abs(mouth.y - shredder.max.y) < 0.03f, "the mouth at the hopper's rim");
-            Assert.Less(mouth.y, over.Min(v => v.y), "the mouth under the lid");
+            Assert.Less(mouth.y, LidOver(van)(mouth.x, mouth.z), "the mouth under the lid");
         }
 
         /// <summary>
@@ -126,7 +159,7 @@ namespace Stealth.Tests
                             bool ahead = local.z > sits.z + 0.37f - 0.11f && local.z < sits.z + 0.74f + 0.11f;
                             if (ahead) Assert.Greater(Mathf.Abs(local.x - sits.x), Cargo.Cell / 200f + Stealth.Player.HumanMath.KneesIn + 0.03f, $"cell {x},{y} clear of the feet of {seat.name}");
                         }
-                        Assert.AreEqual(0.66f, local.y, 0.02f, $"cell {x},{y} on the floor");
+                        Assert.AreEqual(0.56f, local.y, 0.02f, $"cell {x},{y} on the floor");
                     }
                 foreach (var seat in van.Seats)
                     Assert.IsFalse(cabinet.Contains(new Vector3(seat.position.x, cabinet.center.y, seat.position.z)), $"{seat.name} clear of the bench");
@@ -141,7 +174,7 @@ namespace Stealth.Tests
                 Assert.Less(den.z, -2.1f, "at the back");
                 Assert.Less(van.Seats.Min(s => s.localPosition.z), -1.4f, "the second row moved back to it");
                 Assert.AreEqual(driver, Mathf.Sign(den.x), "the cushion by the driver's wall");
-                Assert.AreEqual(0.69f, den.y, 0.03f, "pressed into the cushion");
+                Assert.AreEqual(0.59f, den.y, 0.03f, "pressed into the cushion");
                 Assert.Less(t.InverseTransformDirection(-van.Den.forward).z, -0.9f, "he hops out at the rear doors");
                 Assert.IsTrue(van.Seats.All(s => Vector3.Distance(s.position, van.Den.position) > 0.75f), "no seat over the den");
                 var shelf = van.Shelf(0);
@@ -172,12 +205,7 @@ namespace Stealth.Tests
                 Assert.IsNotNull(look, "the upgrades' look");
                 Assert.AreEqual(3, look.Shredder.Length);
                 Assert.IsTrue(look.Shredder.All(l => l != null && l.GetComponentsInChildren<MeshRenderer>(true).Length > 0), "each engine level has its parts");
-                var shredder = PartBounds(van, "AccentHopper");
-                var lid = van.GetComponentsInChildren<MeshFilter>().Where(m => m.name == "DoorBonnet" || m.name == "DarkDoorBonnet")
-                    .SelectMany(m => m.sharedMesh.vertices.Select(v => t.InverseTransformPoint(m.transform.TransformPoint(v))))
-                    .Where(v => v.x > shredder.min.x && v.x < shredder.max.x && v.z > shredder.min.z && v.z < shredder.max.z).Min(v => v.y);
-                foreach (var m in look.Shredder.SelectMany(l => l.GetComponentsInChildren<MeshFilter>(true)))
-                    Assert.Less(m.sharedMesh.vertices.Max(v => t.InverseTransformPoint(m.transform.TransformPoint(v)).y), lid, $"{m.name} under the shut bonnet");
+                AssertUnderTheLid(van, look.Shredder.SelectMany(l => l.GetComponentsInChildren<MeshFilter>(true)));
                 Assert.AreEqual(CarShelves.Count, look.Shelves.Length);
                 Assert.AreSame(van.Shelf(0).gameObject, look.Shelves[0], "the van's own shelf first, shown at every level");
                 for (int k = van.OwnShelves; k < CarShelves.Count; k++)
@@ -233,6 +261,150 @@ namespace Stealth.Tests
                     foreach (var c in hull)
                         Assert.Greater((c.ClosestPoint(capsule) - capsule).magnitude, 0.3f, $"seat {seat} gets out clear of {c.name}");
                 }
+            }
+            finally { Object.DestroyImmediate(van.gameObject); }
+        }
+
+        /// <summary>A player's capsule walked through these points of the car (its own x and z) over the ground beside it, as the motor moves it; where it ended, in the car's space.</summary>
+        static Vector3 Walk(Car van, float height, float stride, params Vector2[] path)
+        {
+            var player = TestAssets.Player.GetComponent<CharacterController>();
+            var go = new GameObject("Capsule");
+            try
+            {
+                var cc = go.AddComponent<CharacterController>();
+                cc.radius = player.radius;
+                cc.skinWidth = player.skinWidth;
+                cc.slopeLimit = player.slopeLimit;
+                cc.height = height;
+                cc.center = new Vector3(0f, height / 2f, 0f);
+                var t = van.transform;
+                go.transform.position = t.TransformPoint(new Vector3(path[0].x, 0.05f, path[0].y));
+                Physics.SyncTransforms();
+                foreach (var p in van.GetComponentsInChildren<Stealth.Level.PassableForPlayers>()) p.LetThrough(cc); // (edit mode enables nothing)
+                foreach (var to in path.Skip(1))
+                    for (int i = 0; i < 4f / stride; i++)
+                    {
+                        var now = t.InverseTransformPoint(go.transform.position);
+                        var left = new Vector3(to.x - now.x, 0f, to.y - now.z);
+                        if (left.magnitude < stride) break;
+                        var step = t.TransformVector(Vector3.ClampMagnitude(left, stride)) + Vector3.down * stride;
+                        cc.stepOffset = Stealth.Player.PlayerMotor.StepFor(cc, step, player.stepOffset);
+                        cc.Move(step);
+                    }
+                return t.InverseTransformPoint(go.transform.position);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        /// <summary>
+        /// Crouched, one walks in through the open sliding door, down the aisle past the rows and the workbench, and out at
+        /// the rear doors; a shut door is a wall; standing there is no going in. On either side of the road.
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void OneWalksThroughTheSaloonCrouched(bool leftHand)
+        {
+            var van = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Car>(VanPath), new Vector3(0f, 500f, 0f), Quaternion.Euler(0f, 30f, 0f));
+            var ground = new GameObject("Ground").AddComponent<BoxCollider>();
+            try
+            {
+                ground.size = new Vector3(20f, 1f, 20f);
+                ground.transform.position = new Vector3(0f, 499.5f, 0f);
+                van.ApplySides(new CarSettings { LeftHandDrive = leftHand });
+                float crouched = Stealth.Player.PlayerController.CrouchHeight, side = Mathf.Sign(van.transform.InverseTransformPoint(van.Doors.First(d => d.Door == CarDoors.Slide).ShutPosition).x);
+                Vector2 At(float x, float z) => new(x * side, z);
+                var inside = new[] { At(1.7f, 0f), At(0.27f, 0f), At(0.27f, -1.0f), At(0.38f, -1.6f), At(0.36f, -2.35f) };
+                var through = inside.Append(At(0.36f, -3.9f)).ToArray();
+                Assert.Greater(Walk(van, crouched, 0.03f, inside).x * side, 1.2f, "the sliding door shut: outside");
+                van.SetDoorServer(CarDoors.Slide, true);
+                Assert.Greater(Walk(van, Stealth.Player.PlayerController.StandHeight, 0.03f, inside).x * side, 0.9f, "standing one does not go in under the roof");
+                foreach (float stride in new[] { 0.01f, 0.03f, 0.06f })          // (a frame's step at a high and a low frame rate)
+                    foreach (float z in new[] { -0.2f, 0f, 0.2f })               // (the length of the doorway)
+                    {
+                        var first = Walk(van, crouched, stride, At(1.8f, z), At(0.35f, z));
+                        Assert.IsTrue(van.Shell.Holds(first) && Mathf.Abs(first.x * side - 0.35f) < 0.1f && Mathf.Abs(first.y - 0.55f) < 0.06f,
+                            $"on the floor inside the sliding door (from {z}, a step of {stride}: {first})");
+                        var left = Walk(van, crouched, stride, At(1.8f, z), At(0.35f, z), At(1.8f, z));
+                        Assert.IsTrue(left.x * side > 1.7f && left.y < 0.1f, $"and out again ({left})");
+                    }
+                var back = Walk(van, crouched, 0.03f, inside);
+                Assert.Less(Vector2.Distance(new Vector2(back.x, back.z), inside[^1]), 0.1f, $"down the aisle to the back ({back})");
+                Assert.IsTrue(van.Shell.Holds(back));
+                Assert.Greater(Walk(van, crouched, 0.03f, through).z, -2.75f, "the rear doors shut: a wall");
+                van.SetDoorServer(CarDoors.Rear, true);
+                var outside = Walk(van, crouched, 0.03f, through);
+                Assert.IsTrue(outside.z < -3.8f && outside.y < 0.1f, $"out at the rear doors, on the ground ({outside})");
+                Assert.Less(Vector2.Distance(new Vector2(Walk(van, crouched, 0.03f, through.Reverse().ToArray()).x, 0f), new Vector2(1.7f * side, 0f)), 0.1f, "and back in there, out at the side");
+            }
+            finally
+            {
+                Object.DestroyImmediate(van.gameObject);
+                Object.DestroyImmediate(ground.gameObject);
+            }
+        }
+
+        /// <summary>Getting up from a saloon seat one stands crouched in the aisle clear of everything; the cab's seats are left beside the car.</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void GettingUpInTheSaloonOneStandsClearOfTheSeats(bool leftHand)
+        {
+            var van = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Car>(VanPath));
+            try
+            {
+                van.ApplySides(new CarSettings { LeftHandDrive = leftHand });
+                Physics.SyncTransforms();
+                var t = van.transform;
+                float r = TestAssets.Player.GetComponent<CharacterController>().radius;
+                for (int seat = 0; seat < van.SeatCount; seat++)
+                {
+                    var stand = van.StandPoint(seat);
+                    Assert.AreEqual(van.DoorOf(seat) == CarDoors.Slide, stand != null, $"seat {seat}");
+                    if (stand == null) continue;
+                    Assert.IsTrue(van.Inside(stand.Value), $"seat {seat}: inside the saloon");
+                    foreach (var box in van.Shell.Boxes.Where(b => b.enabled && b.name != "Floor"))
+                        for (float h = r + 0.01f; h <= Stealth.Player.PlayerController.CrouchHeight - r; h += 0.1f)
+                        {
+                            var p = stand.Value + t.up * h;
+                            Assert.Greater(Vector3.Distance(box.ClosestPoint(p), p), r - 0.005f, $"seat {seat}: getting up clear of {box.name}");
+                        }
+                }
+            }
+            finally { Object.DestroyImmediate(van.gameObject); }
+        }
+
+        /// <summary>The dash: four needles lying straight up their dials at rest, on either side of the road; a pressed pedal goes ahead, away from the driver.</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TheNeedlesTurnAndThePedalsGoDown(bool leftHand)
+        {
+            var van = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Car>(VanPath));
+            try
+            {
+                van.ApplySides(new CarSettings { LeftHandDrive = leftHand });
+                var t = van.transform;
+                var dash = van.Dash;
+                Assert.IsTrue(dash != null && dash.HasPedals);
+                foreach (var needle in new[] { dash.Fuel, dash.Revs, dash.Speed, dash.Heat })
+                    Assert.Less(Quaternion.Angle(needle.localRotation, Quaternion.identity), 0.1f, $"{needle.name} rests unturned");
+                float Tip(Transform needle) // how far the needle's middle lies to the driver's right of its hub
+                    => t.InverseTransformPoint(needle.TransformPoint(needle.GetComponent<MeshFilter>().sharedMesh.bounds.center)).x - t.InverseTransformPoint(needle.position).x;
+                var motor = new CarEngine();
+                dash.Show(0f, 0f, motor);
+                Assert.Less(Tip(dash.Fuel), -0.002f, "the tank empty: the needle to the left");
+                Assert.Less(Tip(dash.Speed), -0.002f);
+                var rest = new[] { dash.Gas, dash.Brake, dash.Clutch }.Select(p => t.InverseTransformPoint(p.Middle)).ToArray();
+                Assert.IsTrue(rest[0].x > rest[1].x && rest[1].x > rest[2].x, "from the right: the gas, the brake, the clutch");
+                for (int i = 0; i < 60; i++) motor.Step(15f, 15f, true, new CarInput { Throttle = 1f }, 1f / 30f);
+                dash.Show(1f, 70f / 3.6f, motor);
+                Assert.Greater(Tip(dash.Fuel), 0.002f, "full: to the right");
+                Assert.Greater(Tip(dash.Speed), 0.002f);
+                Assert.Greater(Tip(dash.Revs), 0f, "the revs high at full speed");
+                Assert.Greater(t.InverseTransformPoint(dash.Gas.Middle).z, rest[0].z + 0.015f, "the gas pressed goes ahead");
+                for (int i = 0; i < 30; i++) motor.Step(15f, 15f, true, new CarInput { Brake = true }, 1f / 30f);
+                dash.Show(1f, 15f, motor);
+                Assert.Greater(t.InverseTransformPoint(dash.Brake.Middle).z, rest[1].z + 0.015f, "the brake pressed goes ahead");
+                Assert.AreEqual(rest[0].z, t.InverseTransformPoint(dash.Gas.Middle).z, 0.002f, "…and the gas is let go");
             }
             finally { Object.DestroyImmediate(van.gameObject); }
         }

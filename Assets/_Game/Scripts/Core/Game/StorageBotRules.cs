@@ -176,6 +176,12 @@ namespace Stealth.Game
         /// <summary>Out of the car's trunk and back into it: the drop (<see cref="DropLower"/>) and the leap (<see cref="LeapLift"/>) carried sideways to the floor beside the tailgate, metres behind it.</summary>
         public const float TailgateStep = 1.0f;
 
+        /// <summary>A shut rear door of the car he runs out through (or back in) is opened for him first; he leaps once it stands this far open (0…1).</summary>
+        public const float DoorAjar = 0.75f;
+
+        /// <summary>Whether he may leap out of the car or into it now: the rear doors open and swung out of his way (a car without doors: at once).</summary>
+        public static bool MayHop(bool doorOpen, float ajar) => doorOpen && ajar >= DoorAjar;
+
         /// <summary>The reaction to a pat on the head (the Pet take), seconds.</summary>
         public const float PetTime = 2.2f;
 

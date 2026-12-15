@@ -456,6 +456,13 @@ namespace Stealth.Game
                     bool up = leg.Kind == BotLegKind.HopIn;
                     if (m_LeapAt < 0f)
                     {
+                        // the van's rear doors shut: he opens them for himself and waits till they are out of his way
+                        var car = TheCar;
+                        if (car != null && !StorageBotRules.MayHop(car.DoorOpen(CarDoors.Rear), car.DoorAjar(CarDoors.Rear)))
+                        {
+                            if (!car.DoorOpen(CarDoors.Rear)) car.SetDoorServer(CarDoors.Rear, true);
+                            break;
+                        }
                         m_LeapAt = Time.time;
                         m_ClimbFrom = transform.position;
                         Face(up ? leg.To - transform.position : transform.position - leg.To);
@@ -579,8 +586,8 @@ namespace Stealth.Game
             if (m_Legs.Count == 0) return m_InTrunk ? BotMotion.Curled : m_InDuct ? BotMotion.Duct : m_Sitting ? BotMotion.Sit : BotMotion.Floor;
             switch (m_Legs[0].Kind)
             {
-                case BotLegKind.HopOut: return BotMotion.VentDown;
-                case BotLegKind.HopIn: return BotMotion.VentUp;
+                case BotLegKind.HopOut: return m_LeapAt >= 0f ? BotMotion.VentDown : BotMotion.Curled; // (till the doors are open he lies as he did)
+                case BotLegKind.HopIn: return m_LeapAt >= 0f ? BotMotion.VentUp : BotMotion.Floor;
                 case BotLegKind.ClimbUp: return m_LeapAt >= 0f ? BotMotion.VentUp : BotMotion.Floor;
                 case BotLegKind.ClimbDown: return m_LeapAt >= 0f ? BotMotion.VentDown : BotMotion.Duct;
                 case BotLegKind.Crawl: return BotMotion.Duct;

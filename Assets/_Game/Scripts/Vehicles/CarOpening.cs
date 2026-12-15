@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Stealth.Vehicles
 {
     /// <summary>
-    /// A door of the van seen from outside (on the model's door part, Tools/Blender/van.py: its origin on the hinge): E
+    /// A door of the van, from outside or from inside the saloon (on the model's door part, Tools/Blender/van.py: its origin on the hinge): E
     /// opens it, E shuts it (the server toggles <see cref="Car.DoorsOpen"/>, every peer swings its own door to it). A cab
     /// door turns out about its front edge, a rear door about the body's corner, the sliding door steps out and rolls back
     /// along the body. The way it opens is worked out from where it stands on the car when it starts — after the car took
@@ -44,6 +44,9 @@ namespace Stealth.Vehicles
 
         /// <summary>How far open it stands now, 0…1 (as shown on this peer).</summary>
         public float Openness => m_Open;
+
+        /// <summary>From inside the saloon its own two doors are worked, not the cab's or the bonnet through the walls.</summary>
+        public override bool Usable(PlayerController player) => player == null || !player.InCar || Door is CarDoors.Slide or CarDoors.Rear;
 
         void Awake()
         {

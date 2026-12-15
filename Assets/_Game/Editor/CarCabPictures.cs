@@ -48,13 +48,13 @@ namespace Stealth.EditorTools
             new() { Name = "passenger", Seat = 1, At = new Vector3(0f, 1.3f, 2.6f), Fov = 75f },
             new() { Name = "cab_middle", Seat = 2, At = new Vector3(0f, 1.3f, 2.6f), Fov = 75f },
             new() { Name = "saloon_seat", Seat = 6, At = new Vector3(0.3f, 1.3f, 2.4f), Fov = 75f },
-            new() { Name = "saloon", Seat = -1, From = new Vector3(0f, 1.78f, -2.5f), At = new Vector3(0f, 1.05f, 1.2f), Fov = 75f },
-            new() { Name = "deck", Seat = -1, From = new Vector3(0.1f, 1.8f, -0.6f), At = new Vector3(0f, 0.85f, -2.2f), Fov = 75f },
-            new() { Name = "bonnet", Seat = -1, From = new Vector3(0.6f, 2.5f, 4.4f), At = new Vector3(0f, 0.8f, 2.35f), Fov = 45f, Outside = true },
-            new() { Name = "front34", Seat = -1, From = new Vector3(-4.5f, 2.4f, 6.2f), At = new Vector3(0f, 1.0f, 0f), Fov = 45f, Outside = true },
-            new() { Name = "slide_side", Seat = -1, From = new Vector3(7.5f, 1.4f, 0.4f), At = new Vector3(0f, 1.0f, 0f), Fov = 45f, Outside = true },
-            new() { Name = "rear34", Seat = -1, From = new Vector3(4.2f, 2.6f, -6.6f), At = new Vector3(0f, 1.0f, -0.3f), Fov = 45f, Outside = true },
-            new() { Name = "driver_side", Seat = -1, From = new Vector3(-7.5f, 1.4f, 0f), At = new Vector3(0f, 1.0f, 0f), Fov = 45f, Outside = true },
+            new() { Name = "saloon", Seat = -1, From = new Vector3(0f, 1.68f, -2.5f), At = new Vector3(0f, 0.95f, 1.2f), Fov = 75f },
+            new() { Name = "deck", Seat = -1, From = new Vector3(0.1f, 1.7f, -0.6f), At = new Vector3(0f, 0.75f, -2.2f), Fov = 75f },
+            new() { Name = "bonnet", Seat = -1, From = new Vector3(0.5f, 2.1f, 3.6f), At = new Vector3(0f, 0.85f, 2.35f), Fov = 45f, Outside = true },
+            new() { Name = "front34", Seat = -1, From = new Vector3(-4.5f, 2.4f, 6.2f), At = new Vector3(0f, 1.0f, 0f), Fov = 31f, Outside = true },
+            new() { Name = "slide_side", Seat = -1, From = new Vector3(7.5f, 1.4f, 0.4f), At = new Vector3(0f, 1.0f, 0f), Fov = 31f, Outside = true },
+            new() { Name = "rear34", Seat = -1, From = new Vector3(4.2f, 2.6f, -6.6f), At = new Vector3(0f, 1.0f, -0.3f), Fov = 31f, Outside = true },
+            new() { Name = "driver_side", Seat = -1, From = new Vector3(-7.5f, 1.4f, 0f), At = new Vector3(0f, 1.0f, 0f), Fov = 31f, Outside = true },
         };
 
         [MenuItem("Stealth/Car Cab Pictures")]
@@ -65,7 +65,6 @@ namespace Stealth.EditorTools
             string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "carcab");
             Directory.CreateDirectory(dir);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.07f, 0.075f, 0.08f);
             bool van = System.Environment.GetEnvironmentVariable("VAN") == "1";
             var views = van ? VanViews : Views;
             var prefab = AssetDatabase.LoadAssetAtPath<Vehicles.Car>($"Assets/_Game/Prefabs/Vehicles/{(van ? "Van" : "Car")}.prefab");
@@ -88,6 +87,7 @@ namespace Stealth.EditorTools
             {
                 var v = views[i];
                 sun.enabled = v.Outside;
+                RenderSettings.ambientLight = v.Outside ? new Color(0.33f, 0.35f, 0.38f) : new Color(0.07f, 0.075f, 0.08f); // (a cloudy day: the sides away from the sun are judged too)
                 var t = car.transform;
                 var from = v.Seat >= 0 ? car.Seats[v.Seat].position + t.up * EyesOverSeat : t.TransformPoint(v.From);
                 // (a seat's view looks ahead on that seat's own side: the target's x goes to the seat's side of the car)
