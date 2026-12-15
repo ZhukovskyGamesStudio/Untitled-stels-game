@@ -12,8 +12,9 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; X is mirrored in Unity); wall pieces have their back at +Y. Object names are material roles:
 Body (the main material), Accent… / Trim… (a part of another real material has a name of its own for
-AssetBuilder.Surfaces.PartSurfaces). Nothing in these models opens: the drawer and cabinet fronts are static detail
-(named Body, never …Door or …Drawer).
+AssetBuilder.Surfaces.PartSurfaces). The bench's and the plaster unit's fronts open (Items.Storage): drawers
+BodyDrawer{n} with their trays, the sink's doors BodyDoor{n}, over hollow carcasses; a pull rides on its part
+(AccentHandleDrawer{n} / AccentHandleDoor{n}). The milling machine's cabinet panel stays shut.
 """
 import math
 import os
@@ -34,15 +35,19 @@ from rooms2_work import rod  # noqa: E402
 DEG = math.pi / 180
 
 
-def drawer_bank(P, x0, x1, yf, zb, zt, heights, handle=0.18):
-    """Static drawer fronts (22 mm slabs, 3 mm gaps) stacked from zt down to zb between x0 and x1, their faces at yf;
-    the last height None fills the rest; a slim steel bar pull near the top of each."""
+def drawer_bank(P, x0, x1, yf, zb, zt, heights, back, handle=0.18, n=0):
+    """Drawer fronts (22 mm slabs, 3 mm gaps) stacked from zt down to zb between x0 and x1, their faces at yf; the last
+    height None fills the rest; a slim steel bar pull near the top of each. Each opens (Items.Storage): BodyDrawer{n},
+    its front and a tray back to `back`, its pull riding on it (AccentHandleDrawer{n}). Returns the next part number."""
     z = zt
     for h in heights:
         h = h or (z - zb)
-        add(P, "Body", s.rbox((x1 - x0 - 0.003, 0.022, h), ((x0 + x1) / 2, yf + 0.011, z - h / 2), r=0.003, seg=1))
-        add(P, "AccentHandle", *pull((x0 + x1) / 2, z - 0.035, yf, out=-1, length=handle, r=0.0045, stand=0.018))
+        P[f"BodyDrawer{n}"] = [s.rbox((x1 - x0 - 0.003, 0.022, h), ((x0 + x1) / 2, yf + 0.011, z - h / 2), r=0.003, seg=1)] \
+            + s.tray(x0 + 0.022, x1 - 0.022, yf + 0.024, back, z - h + 0.012, h - 0.03, t=0.01, r=0.0)
+        P[f"AccentHandleDrawer{n}"] = pull((x0 + x1) / 2, z - 0.035, yf, out=-1, length=handle, r=0.0045, stand=0.018)
         z -= h + 0.003
+        n += 1
+    return n
 
 
 # --------------------------------------------------------------------------- the lab bench
@@ -175,20 +180,25 @@ def model_dental_lab_bench():
     # ---- the pedestals (ends and middle), the knee holes' backs and aprons, the plinths
     yfc, yf = -0.334, -0.352                                  # the carcass front (fronts run 4 mm into it), the fronts
     peds = ((-0.9, -0.6), (-0.15, 0.15), (0.6, 0.9))
-    for x0, x1 in peds:
-        add(P, "Body", s.rbox((x1 - x0, pb - yfc, zs + 0.004 - 0.1), ((x0 + x1) / 2, (yfc + pb) / 2, (0.1 + zs + 0.004) / 2),
-                              r=0.003 if abs(x0 + x1) > 0.1 else 0.0, seg=1))
+    n = 0
+    for x0, x1 in peds:                                       # (hollow: their drawers open)
+        add(P, "Body", *s.cupboard(x0, x1, yfc, pb, 0.1, zs + 0.004, t=0.016, r=0.003 if abs(x0 + x1) > 0.1 else 0.0))
         add(P, "AccentKick", s.rbox((x1 - x0 - 0.03, pb - 0.02 - (yfc + 0.05), 0.104),
                                     ((x0 + x1) / 2, (yfc + 0.05 + pb - 0.02) / 2, 0.052), r=0.003, seg=1))
-        drawer_bank(P, x0, x1, yf, 0.104, zs - 0.006, (0.15, 0.24, None))
+        n = drawer_bank(P, x0, x1, yf, 0.104, zs - 0.006, (0.15, 0.24, None), back=pb - 0.03, n=n)
     for x0, x1 in ((-0.6, -0.15), (0.15, 0.6)):
         add(P, "Body", s.rbox((x1 - x0 + 0.008, 0.02, zs - 0.3), ((x0 + x1) / 2, pb - 0.012, (0.3 + zs + 0.002) / 2),
                               r=0.0))
-        add(P, "Body", s.rbox((x1 - x0 - 0.003, 0.022, 0.075), ((x0 + x1) / 2, yf + 0.011, zs - 0.006 - 0.0375),
-                              r=0.003, seg=1))
-        add(P, "AccentHandle", *pull((x0 + x1) / 2, zs - 0.04, yf, out=-1, length=0.22, r=0.0045, stand=0.018))
-        # the apron's carcass behind its front, up under the worktop
-        add(P, "Body", s.rbox((x1 - x0 + 0.008, 0.45, 0.08), ((x0 + x1) / 2, yfc + 0.225, zs + 0.004 - 0.04), r=0.0))
+        # the apron is a shallow drawer (it opens too) in a carcass up under the worktop: a bottom, a back, no sides
+        # of its own (the pedestals')
+        h = 0.075
+        P[f"BodyDrawer{n}"] = [s.rbox((x1 - x0 - 0.003, 0.022, h), ((x0 + x1) / 2, yf + 0.011, zs - 0.006 - h / 2),
+                                      r=0.003, seg=1)] \
+            + s.tray(x0 + 0.01, x1 - 0.01, yf + 0.024, yfc + 0.43, zs - 0.006 - h + 0.008, h - 0.022, t=0.008, r=0.0)
+        P[f"AccentHandleDrawer{n}"] = pull((x0 + x1) / 2, zs - 0.04, yf, out=-1, length=0.22, r=0.0045, stand=0.018)
+        n += 1
+        add(P, "Body", s.rbox((x1 - x0 + 0.008, 0.45, 0.012), ((x0 + x1) / 2, yfc + 0.225, zs - 0.006 - h - 0.004), r=0.0),
+            s.rbox((x1 - x0 + 0.008, 0.012, h + 0.01), ((x0 + x1) / 2, yfc + 0.444, zs + 0.004 - (h + 0.01) / 2), r=0.0))
     # ---- the low back panel, its jar shelf and rail
     add(P, "Body", s.rbox((W, yb - pb, 1.35 - zs), (0, (pb + yb) / 2, (zs + 1.35) / 2), r=0.004, seg=2))
     shz = 1.19
@@ -255,7 +265,7 @@ def model_plaster_unit():
     """Dental lab plaster corner 1.20 x 0.60, the worktop at 0.90, its back on the wall (+Y).
 
     The real thing (the dirty end of a dental lab): a white laminate base unit of two cupboard fronts and a drawer
-    (static) on a dark plinth; a hard light grey worktop with a short upstand; at its +X end a deep steel sink set into
+    (they open) on a dark plinth; a hard light grey worktop with a short upstand; at its +X end a deep steel sink set into
     the top with a tall swan-neck tap; at the -X end a wet model trimmer (grey housing, the abrasive wheel facing front
     under a clear guard, a steel work table); at the back between them a small vibrator plate with a rubber mixing bowl
     standing on it, a paper sack of dental stone slumped against the wall and a lidded plaster tub.
@@ -276,21 +286,24 @@ def model_plaster_unit():
                      "DIFFERENCE")
     s.bevel_edges(slab, 0.002, 1, angle=50)
     add(P, "TrimTop", slab, s.rbox((W, 0.014, 0.08), (0, yb - 0.007 - 0.002, top + 0.037), r=0.004, seg=2))
-    # ---- the base unit: carcass, plinth, three static fronts (a drawer over the -X cupboard, the sink's pair)
+    # ---- the base unit: carcass, plinth, the fronts (two drawers at -X, the sink's pair of doors), all opening
     yfc, yf = -0.26, -0.278
     bz0 = zs + 0.003 - 0.26                                   # the sink bowl's bottom
     zc = (0.1 + zs + 0.004) / 2
-    add(P, "Body", s.rbox((0.71, yb - yfc, zs + 0.004 - 0.1), (-0.6 + 0.355, (yfc + yb) / 2, zc), r=0.003, seg=1),
-        s.rbox((0.48, yb - yfc - 0.016, bz0 + 0.004 - 0.1), (0.345, (yfc + yb - 0.013) / 2, (0.1 + bz0 + 0.004) / 2), r=0.0),
+    # (hollow: the drawers' carcass -0.6..0.018, its +X side the sink cupboard's -X side; the sink cupboard a bottom
+    # board, the bowl hanging into it from the top)
+    add(P, "Body", *s.cupboard(-0.6, 0.018, yfc, yb, 0.1, zs + 0.004, t=0.018, r=0.003),
+        s.rbox((0.574, yb - yfc - 0.016, 0.018), (0.305, (yfc + yb - 0.013) / 2, 0.109), r=0.0),
         s.rbox((0.018, yb - yfc, zs + 0.004 - 0.1), (0.591, (yfc + yb) / 2, zc), r=0.003, seg=1),
-        s.rbox((0.48, 0.016, zs - 0.1), (0.345, yb - 0.009, zc - 0.001), r=0.0),
-        s.rbox((0.48, 0.04, 0.05), (0.345, yfc + 0.021, zs - 0.022), r=0.0))
+        s.rbox((0.574, 0.016, zs - 0.1), (0.305, yb - 0.009, zc - 0.001), r=0.0),
+        s.rbox((0.574, 0.04, 0.05), (0.305, yfc + 0.021, zs - 0.022), r=0.0))
     add(P, "AccentKick", s.rbox((W - 0.04, 0.46, 0.104), (0, 0.03, 0.052), r=0.003, seg=1))
     zb, zt = 0.104, zs - 0.006
-    drawer_bank(P, -0.6, -0.0, yf, zb, zt, (0.16, None), handle=0.24)
-    for x0, x1, hx in ((0.0, 0.3, 0.26), (0.3, 0.6, 0.34)):
-        add(P, "Body", s.rbox((x1 - x0 - 0.003, 0.022, zt - zb), ((x0 + x1) / 2, yf + 0.011, (zb + zt) / 2), r=0.003, seg=1))
-        add(P, "AccentHandle", *pull(hx, zt - 0.12, yf, out=-1, length=0.16, vertical=True, r=0.0045, stand=0.018))
+    n = drawer_bank(P, -0.6, -0.0, yf, zb, zt, (0.16, None), back=yb - 0.03, handle=0.24)
+    for x0, x1, hx in ((0.0, 0.3, 0.26), (0.3, 0.6, 0.34)):   # (the sink's pair: they open from the middle)
+        P[f"BodyDoor{n}"] = [s.rbox((x1 - x0 - 0.003, 0.022, zt - zb), ((x0 + x1) / 2, yf + 0.011, (zb + zt) / 2), r=0.003, seg=1)]
+        P[f"AccentHandleDoor{n}"] = pull(hx, zt - 0.12, yf, out=-1, length=0.16, vertical=True, r=0.0045, stand=0.018)
+        n += 1
     # ---- the sink: a deep steel bowl under the top (its rim 3 mm up into the slab), a waste, the swan-neck tap
     add(P, "AccentSink", hollow_box((0.42, 0.40, 0.26), (sx_, sy_, bz0 + 0.13), 0.012, r=0.03))
     add(P, "AccentSink", s.rcyl(0.035, 0.006, (sx_, sy_ + 0.06, bz0 + 0.014), seg=16, r=0.002, bevel_seg=1))

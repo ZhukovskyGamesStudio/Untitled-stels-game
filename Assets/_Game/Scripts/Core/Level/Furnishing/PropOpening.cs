@@ -27,10 +27,19 @@ namespace Stealth.Level
             PropKind.ClinicBench, PropKind.MedFridge, // (2026-12-04 play: they looked like storage and did not open)
             PropKind.MorgueCooler, PropKind.MorgueCoolerSmall, PropKind.LabFreezer, PropKind.DrugDispenser, PropKind.LouvredCupboard, PropKind.AdvancedPc,
             PropKind.IcuCrashCart,
+            // (2026-12-14 play: the new hospital rooms' casework showed doors and drawers that did not open)
+            PropKind.DentalCounter, PropKind.DentalCart, PropKind.DentalReception, PropKind.DentalLabBench, PropKind.PlasterUnit,
+            PropKind.OpticalReception, PropKind.TrialLensCabinet, PropKind.GlazingBench, PropKind.LensEdger,
+            PropKind.ReagentShelf, PropKind.LabIsland, PropKind.IcuWallCounter, PropKind.MicroficheDesk,
+            PropKind.PharmacyCounter, PropKind.PharmacyCounterBow, PropKind.PharmacyTable, PropKind.PharmacyShelfWood,
         };
 
         /// <summary>Of <see cref="Opens"/>: those whose drawers face the back (the model's −Z: the reception desk's, the receptionist's side).</summary>
-        public static readonly HashSet<PropKind> OpensAtBack = new() { PropKind.ReceptionDesk, PropKind.NurseStationDesk, PropKind.KitchenIsland };
+        public static readonly HashSet<PropKind> OpensAtBack = new()
+        {
+            PropKind.ReceptionDesk, PropKind.NurseStationDesk, PropKind.KitchenIsland,
+            PropKind.DentalReception, PropKind.OpticalReception, PropKind.PharmacyCounter, PropKind.PharmacyCounterBow, PropKind.PharmacyTable, // (the staff's side)
+        };
 
         /// <summary>Standing pieces with a face to be seen (their front, the model's +Z): it keeps a strip of floor clear before it, like a cupboard's doors.</summary>
         public static readonly HashSet<PropKind> Faced = new()
@@ -58,7 +67,7 @@ namespace Stealth.Level
         public static float OpenReach(PropKind k) =>
             k is PropKind.ToiletStall ? 0.62f :
             k is PropKind.Wardrobe or PropKind.Fridge or PropKind.MedFridge or PropKind.PantryCabinet or PropKind.Lockers or PropKind.Safe or
-                PropKind.MorgueCooler or PropKind.MorgueCoolerSmall or PropKind.LabFreezer or PropKind.LouvredCupboard ? 0.55f :
+                PropKind.MorgueCooler or PropKind.MorgueCoolerSmall or PropKind.LabFreezer or PropKind.LouvredCupboard or PropKind.ReagentShelf or PropKind.PharmacyShelfWood or PropKind.LensEdger ? 0.55f :
             k is PropKind.DrugDispenser ? 0.75f : // (its cabinet's one wide door)
             Faced.Contains(k) ? 0.7f : 0.45f;
 

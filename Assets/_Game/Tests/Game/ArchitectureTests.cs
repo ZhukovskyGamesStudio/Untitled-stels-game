@@ -186,8 +186,19 @@ namespace Stealth.Tests
         {
             var shell = Shell(out var layout);
             Assert.IsNotEmpty(shell.CeilingHoles);
+            // (or a slope between storeys coming up through it: the ceiling finish there closed its top, user 2026-12-15)
+            bool Slope(CeilingHole h) => Enumerable.Range(0, layout.Plan.Risers.Count).Any(i => VentPlan.Open(layout, i) && layout.Plan.Risers[i].Floor + 1 == h.Floor
+                && Enumerable.Range(0, PlanRiser.Run).Any(k => h.Area.Contains(VentPlan.CellCenterXZ(layout.Plan.Risers[i].Slope(k)))));
             foreach (var h in shell.CeilingHoles)
-                Assert.IsTrue(layout.Vents.Any(n => n.Floor == h.Floor && n.Grates.Any(x => h.Area.Contains(new Vector2(x.Position.x, x.Position.z)))), $"a hole without a grate on floor {h.Floor} at {h.Area.center}");
+                Assert.IsTrue(Slope(h) || layout.Vents.Any(n => n.Floor == h.Floor && n.Grates.Any(x => h.Area.Contains(new Vector2(x.Position.x, x.Position.z)))), $"a hole without a grate on floor {h.Floor} at {h.Area.center}");
+            // and every open slope's cells have their hole in the ceiling of the storey it rises through
+            for (int i = 0; i < layout.Plan.Risers.Count; i++)
+            {
+                if (!VentPlan.Open(layout, i)) continue;
+                var s = layout.Plan.Risers[i];
+                for (int k = 0; k < PlanRiser.Run; k++)
+                    Assert.IsTrue(shell.HolesOver(s.Floor + 1).Any(a => a.Contains(VentPlan.CellCenterXZ(s.Slope(k)))), $"the slope {i}'s cell {s.Slope(k)} is under a ceiling on floor {s.Floor + 1}");
+            }
         }
 
         [Test]

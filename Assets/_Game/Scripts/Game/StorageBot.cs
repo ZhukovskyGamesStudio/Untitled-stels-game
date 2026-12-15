@@ -162,8 +162,8 @@ namespace Stealth.Game
             var net = l.Vents[floor];
             if (StorageBotRules.NearestGrate(net, caller, i => GrateOpen(l, floor, i)) is not DuctGrate to) return null;
             var legs = new List<BotLeg>();
-            if (!ToDucts(legs, l, floor, out var cell)) return null;
-            var crawl = StorageBotRules.Crawl(net, cell, to.Cell);
+            if (!ToDucts(legs, l, out int from, out var cell)) return null;
+            var crawl = StorageBotRules.CrawlAcross(l, from, cell, floor, to.Cell); // (up or down the slopes between storeys too)
             if (crawl == null) return null;
             legs.Add(new BotLeg { Kind = BotLegKind.Crawl, Route = crawl });
             legs.Add(new BotLeg { Kind = BotLegKind.ClimbDown, To = to.Position, CheckSafe = true, Room = to.Room });
@@ -217,9 +217,9 @@ namespace Stealth.Game
             if (tailgate == null && InBasement(l)) return Answer.Busy;
             var legs = new List<BotLeg>();
             var net = l.Vents.Count > 0 ? l.Vents[0] : null;
-            if (net != null && StorageBotRules.NearestGrate(net, l.HatchPosition, i => GrateOpen(l, 0, i)) is DuctGrate grate && ToDucts(legs, l, 0, out var cell))
+            if (net != null && StorageBotRules.NearestGrate(net, l.HatchPosition, i => GrateOpen(l, 0, i)) is DuctGrate grate && ToDucts(legs, l, out int from, out var cell))
             {
-                var crawl = StorageBotRules.Crawl(net, cell, grate.Cell);
+                var crawl = StorageBotRules.CrawlAcross(l, from, cell, 0, grate.Cell);
                 if (crawl != null)
                 {
                     legs.Add(new BotLeg { Kind = BotLegKind.Crawl, Route = crawl });
@@ -244,22 +244,25 @@ namespace Stealth.Game
         }
 
         /// <summary>
-        /// The legs that take it into the ducts of <paramref name="floor"/> (none when it is there already): from the
-        /// basement up the shaft to the ground floor's grate nearest the lobby, from a room to its storey's nearest grate.
+        /// The legs that take it into the ducts (none when it is there already), and the storey and duct cell it is in then:
+        /// from the basement up the shaft to the ground floor's grate nearest the lobby, from a room to its storey's nearest
+        /// grate (the slopes between storeys take it on: <see cref="StorageBotRules.CrawlAcross"/>).
         /// </summary>
-        bool ToDucts(List<BotLeg> legs, LevelLayout l, int floor, out Vector2Int cell)
+        bool ToDucts(List<BotLeg> legs, LevelLayout l, out int floor, out Vector2Int cell)
         {
             cell = default;
             if (m_InDuct)
             {
+                floor = m_DuctFloor;
                 cell = m_Cell;
-                return m_DuctFloor == floor;
+                return true;
             }
-            int here = InBasement(l) ? 0 : LevelLayout.FloorOf(Here.y + 0.1f);
-            if (here != floor || floor >= l.Vents.Count) return false;
+            floor = InBasement(l) ? 0 : LevelLayout.FloorOf(Here.y + 0.1f);
+            if (floor >= l.Vents.Count) return false;
+            int f = floor;
             var near = InBasement(l) ? l.HatchPosition : Here; // (from the basement: up the shaft first)
-            if (StorageBotRules.NearestGrate(l.Vents[floor], near, i => GrateOpen(l, floor, i)) is not DuctGrate up) return false;
-            legs.Add(new BotLeg { Kind = BotLegKind.Walk, To = new Vector3(up.Position.x, LevelLayout.FloorY(floor), up.Position.z), Room = -1 });
+            if (StorageBotRules.NearestGrate(l.Vents[f], near, i => GrateOpen(l, f, i)) is not DuctGrate up) return false;
+            legs.Add(new BotLeg { Kind = BotLegKind.Walk, To = new Vector3(up.Position.x, LevelLayout.FloorY(f), up.Position.z), Room = -1 });
             legs.Add(new BotLeg { Kind = BotLegKind.ClimbUp, To = up.Position, Room = up.Room });
             cell = up.Cell;
             return true;
@@ -421,8 +424,18 @@ namespace Stealth.Game
                     var at = StorageBotRules.Advance(leg.Route, ref m_RouteAt, transform.position, step);
                     Face(at - transform.position);
                     transform.position = at;
+                    // the last duct cell passed (not one of a slope's: in no storey's ducts): a new order mid-crawl starts there,
+                    // not from where the crawl began (across storeys that cut straight through a floor)
+                    if (m_RouteAt > 0 && ActiveLevel.Layout is LevelLayout here)
+                    {
+                        var passed = leg.Route[m_RouteAt - 1];
+                        int pf = LevelLayout.FloorOf(passed.y);
+                        var pc = VentPlan.CellOf(passed);
+                        if (pf < here.Vents.Count && here.Vents[pf].Cells.Contains(pc)) { m_Cell = pc; m_DuctFloor = pf; }
+                    }
                     if (m_RouteAt < leg.Route.Count) break;
                     m_Cell = VentPlan.CellOf(at);
+                    m_DuctFloor = LevelLayout.FloorOf(at.y); // (a slope took it to another storey's ducts)
                     NextLeg();
                     break;
                 }

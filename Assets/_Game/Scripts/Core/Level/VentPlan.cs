@@ -25,8 +25,16 @@ namespace Stealth.Level
     {
         /// <summary>The storey under the void.</summary>
         public int Floor { get; init; }
+        /// <summary>The tree of tunnels, <see cref="VentPlan.Res"/>-metre cells: the grates', the routes' and the slopes' grid.</summary>
         public readonly HashSet<Vector2Int> Cells = new();
+        /// <summary>
+        /// The duct's hollow, plan cells (<see cref="HousePlan.Res"/>): every cell of the tree and a strip beside it, half a
+        /// metre a ring round each grate — what the slab leaves open (<see cref="VentPlan.Widen"/>).
+        /// </summary>
+        public readonly HashSet<Vector2Int> Hollow = new();
         public readonly List<DuctGrate> Grates = new();
+        /// <summary>The slopes (<see cref="HousePlan.Risers"/> indices) whose end in this void the ducts reach.</summary>
+        public readonly List<int> Risers = new();
 
         /// <summary>A duct cell at this grate cell?</summary>
         public bool IsGrate(Vector2Int c)
@@ -50,6 +58,7 @@ namespace Stealth.Level
         public const float Res = 2 * HousePlan.Res;
 
         public static Vector3 CellCenter(Vector2Int c, float y) => new((c.x + 0.5f) * Res, y, (c.y + 0.5f) * Res);
+        public static Vector2 CellCenterXZ(Vector2Int c) => new((c.x + 0.5f) * Res, (c.y + 0.5f) * Res);
         public static Vector2Int CellOf(Vector3 p) => new(Mathf.FloorToInt(p.x / Res), Mathf.FloorToInt(p.z / Res));
 
         /// <summary>Plans the ducts of every storey into <see cref="LevelLayout.Vents"/>.</summary>
@@ -133,30 +142,44 @@ namespace Stealth.Level
             return false;
         }
 
-        /// <summary>A duct may run in this cell of floor <paramref name="f"/>'s void: over rooms or pockets, under a slab or the roof, no stair hole.</summary>
+        /// <summary>
+        /// A duct may run in this cell of floor <paramref name="f"/>'s void: over rooms or pockets, under a slab or the roof, no
+        /// stair hole, not on a slope between storeys (<see cref="PlanRiser"/>: its own duct).
+        /// </summary>
         public static bool Allowed(LevelLayout l, int f, Vector2Int c)
         {
-            var plan = l.Plan;
-            int top = l.Floors - 1;
             for (int dx = 0; dx < 2; dx++)
                 for (int dz = 0; dz < 2; dz++)
-                {
-                    int x = c.x * 2 + dx, z = c.y * 2 + dz;
-                    if (x < 0 || z < 0 || x >= plan.NX || z >= plan.NZ) return false;
-                    var k = plan.KindAt(f, x, z);
-                    if (k is not (CellKind.Room or CellKind.Pocket)) return false;
-                    if (f < top)
-                    {
-                        var above = plan.KindAt(f + 1, x, z);
-                        if (above is not (CellKind.Room or CellKind.Pocket)) return false; // an atrium, a setback: no slab over it
-                    }
-                    var p = HousePlan.CellCenter(x, z);
-                    foreach (var s in l.Stairs)
-                        if ((s.Floor == f || s.Floor + 1 == f) && StairHoles.StairArea(s, 0.3f).Contains(p)) return false;
-                    int room = plan.SpaceAt(f, p);
-                    if (room >= 0 && room == l.SealedRoom) return false; // its only way in is the hatch upstairs
-                    if (room >= 0 && plan.Rooms[room].Levels != 1) return false; // (over the vault or the storage room it may pass: no grate there)
-                }
+                    if (!Hollowable(l, f, c.x * 2 + dx, c.y * 2 + dz)) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// The void over plan cell (<paramref name="x"/>, <paramref name="z"/>) of floor <paramref name="f"/> may be a duct's
+        /// hollow: over a room or a pocket, under a slab, clear of the stair holes, the sealed room and the slopes' cells.
+        /// </summary>
+        public static bool Hollowable(LevelLayout l, int f, int x, int z)
+        {
+            var plan = l.Plan;
+            if (x < 0 || z < 0 || x >= plan.NX || z >= plan.NZ) return false;
+            var c = new Vector2Int(x / 2, z / 2);
+            foreach (var s in plan.Risers)
+                if ((s.Floor == f || s.Floor + 1 == f) && s.OnSlope(c)) return false;
+            var k = plan.KindAt(f, x, z);
+            if (k is not (CellKind.Room or CellKind.Pocket)) return false;
+            if (f < l.Floors - 1)
+            {
+                var above = plan.KindAt(f + 1, x, z);
+                if (above is not (CellKind.Room or CellKind.Pocket)) return false; // an atrium, a setback: no slab over it
+            }
+            var p = HousePlan.CellCenter(x, z);
+            foreach (var s in l.Stairs)
+                if ((s.Floor == f || s.Floor + 1 == f) && StairHoles.StairArea(s, 0.3f).Contains(p)) return false;
+            if (l.HasLift && l.LiftWell.Overlaps(new Rect(x * HousePlan.Res - 0.3f, z * HousePlan.Res - 0.3f, HousePlan.Res + 0.6f, HousePlan.Res + 0.6f)))
+                return false; // (the cab's well goes through the slab: a hollow beside it opened the duct into the shaft)
+            int room = plan.SpaceAt(f, p);
+            if (room >= 0 && room == l.SealedRoom) return false; // its only way in is the hatch upstairs
+            if (room >= 0 && plan.Rooms[room].Levels != 1) return false; // (over the vault or the storage room it may pass: no grate there)
             return true;
         }
 
@@ -214,12 +237,13 @@ namespace Stealth.Level
         /// </summary>
         /// <summary>
         /// Rooms that never get a way up: the walkways (corridors, halls, the lobby), the exit's room (its hatch), the robots'
-        /// rooms (control, charging: their consoles and docks), storage, the workshop and its booth, the hostage's room.
+        /// rooms (control, charging: their consoles and docks), storage, the workshop and its booth, a hospital unit's clean and
+        /// dirty utilities (shelving and a sluice, nothing chest-high to stand on), the hostage's room.
         /// </summary>
         static bool NoClimb(LevelLayout l, PlanRoom r)
         {
             if (r.Type is RoomType.Corridor or RoomType.Hall or RoomType.Lobby or RoomType.ControlRoom or RoomType.ChargingStation
-                or RoomType.Storage or RoomType.Workshop or RoomType.PaintBooth) return true;
+                or RoomType.Storage or RoomType.Workshop or RoomType.PaintBooth or RoomType.CleanUtility or RoomType.DirtyUtility) return true;
             if (l.ExitRoom == r.Id) return true;
             foreach (var p in l.Props)
                 if (p.Kind is PropKind.Cage or PropKind.Hatch or PropKind.ShaftHatch && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == r.Id) return true;
@@ -417,6 +441,22 @@ namespace Stealth.Level
                 connected.Add(pick);
                 if (connected.Count >= rooms.Count) break;
             }
+            // the slopes between storeys: their ends in this void join the tree (the way up and down a storey)
+            for (int i = 0; i < plan.Risers.Count; i++)
+            {
+                var s = plan.Risers[i];
+                if (s.Floor != f && s.Floor + 1 != f) continue;
+                var end = s.Floor == f ? s.Low : s.High;
+                if (end.x < 0 || end.y < 0 || end.x >= nx || end.y >= nz || !allowed[end.x, end.y]) continue;
+                if (!net.Cells.Contains(end))
+                {
+                    Distances(net.Cells, allowed, cost, dist, from);
+                    if (dist[end.y * nx + end.x] == float.MaxValue) continue;
+                    for (var c = end; !net.Cells.Contains(c); c = from[c.y * nx + c.x]) net.Cells.Add(c);
+                }
+                net.Risers.Add(i);
+            }
+            Widen(net, (x, z) => Hollowable(l, f, x, z), grates.Values);
             // the root first: the arrival's grate is index 0
             connected.Remove(root);
             net.Grates.Add(new DuctGrate { Room = root, Cell = grates[root], Position = CellCenter(grates[root], LevelLayout.FloorY(f) + LevelMetrics.WallHeight), ClimbDir = -1 });
@@ -424,6 +464,34 @@ namespace Stealth.Level
                 net.Grates.Add(new DuctGrate { Room = id, Cell = grates[id], Position = CellCenter(grates[id], LevelLayout.FloorY(f) + LevelMetrics.WallHeight),
                     ClimbDir = climbs.TryGetValue(id, out var dir) ? dir : -1 });
             return net;
+        }
+
+        /// <summary>
+        /// The tree's tunnels are one cell wide, the width of a grate: a player crawling over an open one fell through (user,
+        /// 2026-12-14); two cells wide was too wide (user, 2026-12-15: about 1.2). The hollow is every tree cell and the half
+        /// metre on its +x and +z side (<see cref="VentNet.Hollow"/>): a run along x has a strip along its +z side, one along
+        /// z along its +x side — a metre and a half across, a way past a grate on one hand; and each grate gets the half-metre
+        /// ring all round it, a way past it however the tunnel turns there. Only where the void may be hollow
+        /// (<paramref name="hollowable"/>); a slope's own duct stays one cell wide.
+        /// </summary>
+        internal static void Widen(VentNet net, System.Func<int, int, bool> hollowable, IEnumerable<Vector2Int> grates)
+        {
+            void Add(int x, int z) { if (hollowable(x, z)) net.Hollow.Add(new Vector2Int(x, z)); }
+            foreach (var c in net.Cells)
+            {
+                int x = c.x * 2, z = c.y * 2;
+                for (int dx = 0; dx < 2; dx++)
+                    for (int dz = 0; dz < 2; dz++)
+                        net.Hollow.Add(new Vector2Int(x + dx, z + dz));
+                Add(x + 2, z); Add(x + 2, z + 1); Add(x, z + 2); Add(x + 1, z + 2); Add(x + 2, z + 2);
+            }
+            foreach (var g in grates)
+            {
+                if (!net.Cells.Contains(g)) continue; // (a room the tree never reached)
+                for (int x = g.x * 2 - 1; x <= g.x * 2 + 2; x++)
+                    for (int z = g.y * 2 - 1; z <= g.y * 2 + 2; z++)
+                        Add(x, z);
+            }
         }
 
         /// <summary>
@@ -567,6 +635,13 @@ namespace Stealth.Level
             for (int i = 0; i < n; i++)
                 boxes[i] = minX[i] == int.MaxValue ? new RectInt(0, 0, 0, 0) : new RectInt(minX[i], minZ[i], maxX[i] - minX[i] + 1, maxZ[i] - minZ[i] + 1);
             return boxes;
+        }
+
+        /// <summary>A slope (<see cref="HousePlan.Risers"/> index) is open: the ducts of both its voids reach its ends.</summary>
+        public static bool Open(LevelLayout l, int riser)
+        {
+            var s = l.Plan.Risers[riser];
+            return s.Floor + 1 < l.Vents.Count && l.Vents[s.Floor].Risers.Contains(riser) && l.Vents[s.Floor + 1].Risers.Contains(riser);
         }
 
         /// <summary>A path through the ducts between two grates of one storey (pure: for tests and the storage robot), or null.</summary>

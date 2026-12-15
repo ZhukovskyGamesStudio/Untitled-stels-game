@@ -12,7 +12,7 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; X is mirrored in Unity); wall pieces have their back at +Y. Object names are material roles:
 Body (the main material), Accent… / Trim… (a part of another real material has a name of its own for
-AssetBuilder.Surfaces.PartSurfaces). Nothing in these models opens: the cabinet's tray fronts are static detail.
+AssetBuilder.Surfaces.PartSurfaces). The trial lens cabinet's trays open (Items.Storage: BodyDrawer{n}, what rides on one ends in Drawer{n}).
 """
 import math
 import os
@@ -186,8 +186,8 @@ def model_trial_lens_cabinet():
     trial frame on its top.
 
     The real thing (the refraction room's lens store beside the exam chair): a white carcass on a recessed dark grey
-    plinth, two banks of static tray fronts (eight shallow lens trays on the left; three shallow and two deep on the
-    right) with 3 mm shadow gaps and slim steel bar pulls, a pale grey laminate top; on the top's left an aluminium
+    plinth, two banks of tray drawers (eight shallow lens trays on the left; three shallow and two deep on the
+    right; they open: BodyDrawer0..12) with 3 mm shadow gaps and slim steel bar pulls, a pale grey laminate top; on the top's left an aluminium
     trial lens case standing open — the lid up at the back, both halves lined with deep navy velvet, the base holding
     four rows of six round lenses in metal rims (a few red and black rims among them) and a column of black occluder
     discs, the lid a cross cylinder under an elastic strap —, beside it a satin black trial frame lying with its temples
@@ -207,12 +207,13 @@ def model_trial_lens_cabinet():
     # ---- the top: 25 mm pale grey laminate, 1 cm over the carcass at the sides and front
     add(P, "TrimTop", s.rbox((W, D, T - zt), (0, 0, (zt + T) / 2), r=0.004, seg=2))
     # ---- the carcass and plinth
-    cy0 = -0.226                                             # the carcass's front (the fronts run 4 mm into it)
-    add(P, "Body", s.rbox((W - 0.02, 0.245 - cy0, zt + 0.003 - (zk - 0.004)), (0, (cy0 + 0.245) / 2,
-                                                                               (zk - 0.004 + zt + 0.003) / 2),
-                          r=0.003, seg=1))
+    cy0 = -0.217                                             # the carcass's open front, just behind the tray fronts
+    # (hollow: every tray front is a drawer, Items.Storage — BodyDrawer{n} the front and its tray, the pull riding on it
+    # as AccentHandleDrawer{n}; a divider between the two banks)
+    add(P, "Body", *s.cupboard(-(W - 0.02) / 2, (W - 0.02) / 2, cy0, 0.245, zk - 0.004, zt + 0.003, t=0.016, dividers=(0.0,),
+                               r=0.003))
     add(P, "AccentKick", s.rbox((W - 0.06, 0.43, zk), (0, 0.02, zk / 2), r=0.003, seg=1))
-    # ---- the static tray fronts: 18 mm slabs, 3 mm gaps, a slim pull near the top of each
+    # ---- the tray drawers: 18 mm slab fronts, 3 mm gaps, a slim pull near the top of each
     yf, zb, zf = -0.24, zk + 0.002, zt - 0.004
     fronts = []
     z = zf
@@ -225,10 +226,12 @@ def model_trial_lens_cabinet():
     for h in (hs, hs, hs, hd, hd):
         fronts.append(((0.0015, 0.44), (z - h, z)))
         z -= h + 0.003
-    for (x0, x1), (z0, z1) in fronts:
-        add(P, "Body", s.rbox((x1 - x0, 0.022, z1 - z0), ((x0 + x1) / 2, yf + 0.011, (z0 + z1) / 2), r=0.003, seg=1))
+    for n, ((x0, x1), (z0, z1)) in enumerate(fronts):
+        P[f"BodyDrawer{n}"] = [s.rbox((x1 - x0, 0.022, z1 - z0), ((x0 + x1) / 2, yf + 0.011, (z0 + z1) / 2), r=0.003, seg=1)]
+        tx0, tx1 = (x0 + 0.02, -0.012) if x0 < 0 else (0.012, x1 - 0.02)   # (inside the sides and the divider)
+        P[f"BodyDrawer{n}"] += s.tray(tx0, tx1, cy0 + 0.001, 0.22, z0 + 0.01, z1 - z0 - 0.028, t=0.01, r=0.0)
         pz = z1 - 0.03 if z1 - z0 < 0.1 else z1 - 0.045
-        add(P, "AccentHandle", *pull((x0 + x1) / 2, pz, yf, out=-1, length=0.16, r=0.004, stand=0.014))
+        P[f"AccentHandleDrawer{n}"] = pull((x0 + x1) / 2, pz, yf, out=-1, length=0.16, r=0.004, stand=0.014)
         # baked: the label card holder under the pull
         extra.append(shapebake.plate((0.07, 0.022), ((x0 + x1) / 2 - 0.14, yf - 0.0002, pz - 0.006), "-Y", r=0.003,
                                      proud=0.0008))

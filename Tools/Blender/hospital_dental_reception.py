@@ -10,7 +10,8 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; X is mirrored in Unity). Object names are material roles: Body (the main material),
 Accent… / Trim… (a part of another real material has a name of its own for AssetBuilder.Surfaces.PartSurfaces), Eye (a
-screen). Nothing in these models opens: the desk's pedestal and the stand's cupboard fronts are static detail.
+screen). The desk's pedestal drawers open to the staff (Items.Storage, OpensBack: BodyDrawer{n}, riders end in Drawer{n}); the
+stand's cupboard fronts are static detail.
 """
 import math
 import os
@@ -93,7 +94,7 @@ def model_dental_reception():
     accent band along the panel's foot, a big mint tooth logo in relief in the middle of the oak; a 40 mm white solid-surface ledge 30 cm deep with a soft rounded front edge
     overhanging the oak by 10 cm (its deep shadow line); white solid-surface end gables standing 1 cm over the ledge and
     stepping down behind it to the work top. Behind: a white lining under the ledge's back edge, a pale grey laminate
-    work top 25 mm, a white three-front pedestal (static) under its right end, knee space in the middle; on it a monitor
+    work top 25 mm, a white pedestal of three drawers under its right end (they open to the staff: BodyDrawer0..2), knee space in the middle; on it a monitor
     facing the receptionist (its top shows over the ledge) and a desk phone; on the ledge a hand-sanitiser pump bottle
     and an acrylic leaflet stand at the ends.
 
@@ -142,14 +143,20 @@ def model_dental_reception():
                                   top_z - 0.025, top_z, bevel=0.004, seg=1))
     px0, px1, py0, py1 = 0.48, 0.94, 0.1, 0.37        # the pedestal under the right end, its fronts to the staff (+Y)
     pc = (px0 + px1) / 2
-    add(P, "AccentPedestal", s.rbox((px1 - px0, py1 - py0 - 0.02, top_z - 0.025 - 0.06 + 0.003),
-                                    (pc, (py0 + py1) / 2 - 0.01, 0.06 + (top_z - 0.025 - 0.06 + 0.003) / 2), r=0.003, seg=1))
+    # (the pedestal opens to the staff, Items.Storage with OpensBack: a hollow carcass open toward +Y, its fronts the
+    # drawers BodyDrawer0..2 each with its tray, the pulls riding as AccentHandleDrawer{n}; built facing -Y, mirrored)
+    def to_back(bms):
+        return [s.place(b, scale=(1, -1, 1)) for b in bms]
+    ped_z1 = top_z - 0.025 + 0.003
+    add(P, "AccentPedestal", *to_back(s.cupboard(px0, px1, -(py1 - 0.02), -py0, 0.06, ped_z1, t=0.016, r=0.003)))
     add(P, "AccentKick", s.rbox((px1 - px0 - 0.03, py1 - py0 - 0.07, 0.064), (pc, (py0 + py1) / 2 - 0.03, 0.032), r=0.003,
                                 seg=1))
     z = top_z - 0.025 - 0.004
-    for h in (0.14, 0.18, z - 0.064 - 0.14 - 0.18 - 0.008):
-        add(P, "AccentPedestal", s.rbox((px1 - px0 - 0.006, 0.018, h), (pc, py1 - 0.009 + 0.006, z - h / 2), r=0.003, seg=1))
-        add(P, "AccentHandle", *pull(pc, z - 0.03, py1 + 0.015, out=1, length=0.24, r=0.005, stand=0.022))
+    for n, h in enumerate((0.14, 0.18, z - 0.064 - 0.14 - 0.18 - 0.008)):
+        P[f"BodyDrawer{n}"] = [s.rbox((px1 - px0 - 0.006, 0.018, h), (pc, py1 - 0.009 + 0.006, z - h / 2), r=0.003, seg=1)]
+        P[f"BodyDrawer{n}"] += to_back(s.tray(px0 + 0.02, px1 - 0.02, -(py1 - 0.009 + 0.006 - 0.009) + 0.001, -py0 - 0.02, z - h + 0.012,
+                                              h - 0.03, t=0.01, r=0.0))
+        P[f"AccentHandleDrawer{n}"] = pull(pc, z - 0.03, py1 + 0.006, out=1, length=0.24, r=0.005, stand=0.031)
         z -= h + 0.004
     # ---- on the work top: the monitor facing the receptionist (its top over the ledge), the phone
     housing, glass = monitor(-0.25, 0.075, top_z, 0.56, 0.33, lift=0.1, facing=1)

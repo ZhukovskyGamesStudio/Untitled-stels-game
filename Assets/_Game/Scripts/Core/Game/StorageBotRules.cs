@@ -84,18 +84,18 @@ namespace Stealth.Game
             return ra != null && rb != null && ra.Id == rb.Id && ra.Floor == rb.Floor;
         }
 
-        /// <summary>Up to this far it always runs on the floor, metres (more than a few rooms).</summary>
-        public const float WalkNear = 30f;
-        /// <summary>Further than that it still runs unless the floor is longer than the ducts' way (with <see cref="DuctOverhead"/>) times this.</summary>
-        public const float DuctDetour = 2f;
+        /// <summary>Up to this far it runs on the floor, metres (the next room: not worth the leap up and the drop down).</summary>
+        public const float WalkNear = 12f;
+        /// <summary>Further than that it keeps to the ducts unless their way (with <see cref="DuctOverhead"/>) is longer than the floor's times this.</summary>
+        public const float DuctDetour = 2.5f;
         /// <summary>The leap up into a grate and the drop out of one (crouch, hang, the climb), as metres of running.</summary>
         public const float DuctOverhead = 12f;
 
         /// <summary>
-        /// The way it takes (pure): on foot whenever the floor leads there — in its own room, within <see cref="WalkNear"/>, or
-        /// not more than <see cref="DuctDetour"/> times the ducts' way with the leap up and the drop down
-        /// (<see cref="DuctOverhead"/>); through the ducts only when the floor does not lead there (a locked door, it is up
-        /// in them already) or goes round twice as far.
+        /// The way it takes (pure): it keeps out of the robots' sight (user, 2026-12-14: he prefers the vents, as if he hides
+        /// from the robots) — through the ducts whenever they lead there and, with the leap up and the drop down
+        /// (<see cref="DuctOverhead"/>), are not more than <see cref="DuctDetour"/> times the floor's way; on foot in its own
+        /// room, within <see cref="WalkNear"/>, where the ducts do not lead or go round too far.
         /// </summary>
         /// <param name="sameRoom">Start and end are in one room (<see cref="SameRoom"/>).</param>
         /// <param name="floorWay">The length of the way on the floor, metres; negative: there is none (or it is up in the ducts).</param>
@@ -103,7 +103,7 @@ namespace Stealth.Game
         public static Route Way(bool sameRoom, float floorWay, float ductWay)
         {
             bool walkable = floorWay >= 0f && floorWay <= WalkFurthest;
-            if (walkable && (sameRoom || floorWay <= WalkNear || ductWay < 0f || floorWay <= (ductWay + DuctOverhead) * DuctDetour)) return Route.Walk;
+            if (walkable && (sameRoom || floorWay <= WalkNear || ductWay < 0f || ductWay + DuctOverhead > floorWay * DuctDetour)) return Route.Walk;
             return ductWay >= 0f ? Route.Ducts : Route.None;
         }
 
@@ -352,6 +352,50 @@ namespace Stealth.Game
             float y = DuctFloor(net.Floor);
             var route = new List<Vector3>();
             foreach (var c in cells) route.Add(VentPlan.CellCenter(c, y));
+            return route;
+        }
+
+        /// <summary>
+        /// The duct's floor from a cell of one storey's ducts to a cell of another's (pure): along each storey's ducts to a
+        /// slope between storeys (<see cref="PlanRiser"/>, the open ones: <see cref="VentPlan.Open"/>), up or down it, on
+        /// to the next — the shortest such way; within one storey <see cref="Crawl"/>. Null without one.
+        /// </summary>
+        public static List<Vector3> CrawlAcross(LevelLayout l, int fromFloor, Vector2Int from, int toFloor, Vector2Int to)
+        {
+            if (fromFloor < 0 || toFloor < 0 || fromFloor >= l.Vents.Count || toFloor >= l.Vents.Count) return null;
+            if (fromFloor == toFloor) return Crawl(l.Vents[fromFloor], from, to);
+            List<Vector3> best = null;
+            float bestLength = float.MaxValue;
+            int step = toFloor > fromFloor ? 1 : -1;
+            for (int i = 0; i < l.Plan.Risers.Count; i++)
+            {
+                var s = l.Plan.Risers[i];
+                int lower = step > 0 ? fromFloor : fromFloor - 1;
+                if (s.Floor != lower || !VentPlan.Open(l, i)) continue;
+                var (enter, leave) = step > 0 ? (s.Low, s.High) : (s.High, s.Low);
+                var here = Crawl(l.Vents[fromFloor], from, enter);
+                if (here == null) continue;
+                var rest = CrawlAcross(l, fromFloor + step, leave, toFloor, to);
+                if (rest == null) continue;
+                var slope = Slope(s);
+                if (step < 0) slope.Reverse();
+                var route = new List<Vector3>(here);
+                route.AddRange(slope);
+                route.AddRange(rest);
+                float length = 0f;
+                for (int k = 1; k < route.Count; k++) length += Vector3.Distance(route[k - 1], route[k]);
+                if (length < bestLength) { bestLength = length; best = route; }
+            }
+            return best;
+        }
+
+        /// <summary>The duct's floor up a slope between storeys: the middle of each of its cells, from the lower void's floor to the upper one's.</summary>
+        public static List<Vector3> Slope(PlanRiser s)
+        {
+            var route = new List<Vector3>();
+            float low = DuctFloor(s.Floor);
+            for (int k = 0; k < PlanRiser.Run; k++)
+                route.Add(VentPlan.CellCenter(s.Slope(k), low + (k + 0.5f) / PlanRiser.Run * LevelMetrics.FloorHeight));
             return route;
         }
 

@@ -92,16 +92,16 @@ namespace Stealth.EditorTools
             var exitSign = Prefab($"{LevelPrefabs}/ExitSign.prefab", BuildExitSign);
 
             string p = PropPrefabs + "/";
-            var desk = Prefab(p + "Desk.prefab", () => FillerBuilder.Filler(Opening(PropObject("Desk", "desk", "PropBody", "PropAccent", "PropScreen")), PropKind.Desk)); // the pedestal's drawers open (office_desks.py)
+            var desk = Prefab(p + "Desk.prefab", () => Opening(PropObject("Desk", "desk", "PropBody", "PropAccent", "PropScreen"))); // the pedestal's drawers open (office_desks.py)
             var chair = Prefab(p + "Chair.prefab", () => PropObject("Chair", "chair", "PropAccent", "PropBody", "PropScreen"));
             var rack = Prefab(p + "ServerRack.prefab", () => PropObject("ServerRack", "server_rack", "Rack", "Rack", "RackLights"));
             var cabinet = Prefab(p + "Cabinet.prefab", () =>
             {
-                return FillerBuilder.Filler(Opening(PropObject("Cabinet", "cabinet", "PropBody", "PropAccent", "PropScreen")), PropKind.Cabinet); // the drawers slide out (BodyDrawer0..2)
+                return Opening(PropObject("Cabinet", "cabinet", "PropBody", "PropAccent", "PropScreen")); // the drawers slide out (BodyDrawer0..2)
             });
             var meeting = Prefab(p + "MeetingTable.prefab", () => PropObject("MeetingTable", "meeting_table", "PropBody", "PropAccent", "PropScreen"));
             var plant = Prefab(p + "Plant.prefab", () => PropObject("Plant", "plant", "Plant", "PlantPot", "Plant"));
-            var kitchen = Prefab(p + "KitchenCounter.prefab", () => FillerBuilder.Filler(Opening(PropObject("KitchenCounter", "kitchen_counter", "PropBody", "PropAccent", "PropAccent")), PropKind.KitchenCounter)); // its doors open (BodyDoor0..3)
+            var kitchen = Prefab(p + "KitchenCounter.prefab", () => Opening(PropObject("KitchenCounter", "kitchen_counter", "PropBody", "PropAccent", "PropAccent"))); // its doors open (BodyDoor0..3)
             var shelf = Prefab(p + "Shelf.prefab", () => PropObject("Shelf", "shelf", "Rack", "Cardboard", "PropScreen"));
             var boxes = Prefab(p + "Boxes.prefab", () => PropObject("Boxes", "boxes", "Cardboard", "Cardboard", "Cardboard"));
             var cooler = Prefab(p + "WaterCooler.prefab", () => PropObject("WaterCooler", "water_cooler", "PropBody", "PropAccent", "Water"));
@@ -115,20 +115,20 @@ namespace Stealth.EditorTools
                 return go;
             });
             var pPartition = Prefab(p + "Partition.prefab", () => PropObject("Partition", "partition", "Fabric", "PropAccent", "PropAccent"));
-            // the model's books came off (they looked like things to take): grey books fill the boards, a real one stands among them now and then (PropFiller, PropDressing)
+            // the model's books came off (they looked like things to take): books in muted covers fill the boards, a real one stands among them now and then (PropFiller, PropDressing)
             var pBookshelf = Prefab(p + "Bookshelf.prefab", () => FillerBuilder.ShelfFiller(BookSpots(Strip(Strip(PropObject("Bookshelf", "bookshelf", "Wood", "Folders", "Folders"), "Accent"), "Trim"))));
             var pPrinter = Prefab(p + "Printer.prefab", () => PropObject("Printer", "printer", "Ceiling", "PropAccent", "PropScreen"));
-            var pFridge = Prefab(p + "Fridge.prefab", () => FillerBuilder.Filler(Opening(PropObject("Fridge", "fridge", "Ceiling", "Metal", "Metal")), PropKind.Fridge)); // fridge and freezer doors open
+            var pFridge = Prefab(p + "Fridge.prefab", () => Opening(PropObject("Fridge", "fridge", "Ceiling", "Metal", "Metal"))); // fridge and freezer doors open
             var pCoffeeMachine = Prefab(p + "CoffeeMachine.prefab", () => PropObject("CoffeeMachine", "coffee_machine", "Rack", "Metal", "ApplianceDisplay"));
             var pRoundTable = Prefab(p + "RoundTable.prefab", () => PropObject("RoundTable", "round_table", "Wood", "Metal", "Metal"));
             var pArmchair = Prefab(p + "Armchair.prefab", () => PropObject("Armchair", "armchair", "Fabric", "PropAccent", "PropAccent"));
             var pCoffeeTable = Prefab(p + "CoffeeTable.prefab", () => PropObject("CoffeeTable", "coffee_table", "Wood", "Metal", "Metal"));
-            var pTvStand = Prefab(p + "TvStand.prefab", () => FillerBuilder.Filler(Opening(PropObject("TvStand", "tv_stand", "Wood", "Rack", "PropScreen")), PropKind.TvStand));
+            var pTvStand = Prefab(p + "TvStand.prefab", () => Opening(PropObject("TvStand", "tv_stand", "Wood", "Rack", "PropScreen")));
             var pReceptionDesk = Prefab(p + "ReceptionDesk.prefab", () =>
             {
                 var go = Opening(PropObject("ReceptionDesk", "reception_desk", "Wood", "Ceiling", "PropScreen"));
                 go.GetComponent<Stealth.Items.Storage>().OpensBack = true; // the pedestal's drawers face the receptionist
-                return FillerBuilder.Filler(go, PropKind.ReceptionDesk);
+                return go;
             });
             var pTrashBin = Prefab(p + "TrashBin.prefab", () => PropObject("TrashBin", "trash_bin", "Metal", "PropAccent", "PropAccent"));
             // the bare stand (office_boards.py): coats hung on it looked like things to take
@@ -137,7 +137,7 @@ namespace Stealth.EditorTools
             {
                 var go = PropObject("Lockers", "lockers", "Lockers", "PropAccent", "PropAccent");
                 go.AddComponent<Stealth.Items.Storage>().Individual = true; // the doors swing open (BodyDoor0..1: two — from the middle)
-                return FillerBuilder.Filler(go, PropKind.Lockers);
+                return go;
             });
             var pPallet = Prefab(p + "Pallet.prefab", () => PropObject("Pallet", "pallet", "Cardboard", "Wood", "Wood"));
             var pWashBasin = Prefab(p + "WashBasin.prefab", () => PropObject("WashBasin", "wash_basin", "Ceiling", "Metal", "Mirror"));

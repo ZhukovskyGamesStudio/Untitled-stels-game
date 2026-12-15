@@ -885,6 +885,8 @@ namespace Stealth.Player
         public IReadOnlyList<Detector> TerminalTargets => Terminals.TerminalList;
 
         public int TerminalIndex => Terminals.TerminalAt;
+        /// <summary>The floor the map terminal's big map shows (<see cref="PlayerTerminals.Floor"/>).</summary>
+        public int TerminalFloor => Terminals.Floor;
 
         public int TerminalViewNumber => Terminals.TerminalAt + 1;
 

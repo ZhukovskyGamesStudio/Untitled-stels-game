@@ -148,7 +148,7 @@ namespace Stealth.EditorTools
                         if (t is RoomType.Utility or RoomType.Hall) continue;
                         // wet rooms tiled to head height (white over porcelain, blue over mosaic), the staff kitchen's splash
                         // band, wards in their warm paint or a sage one over vinyl (each room one of them, by the seed)
-                        if (t is RoomType.Restroom or RoomType.LockerRoom or RoomType.Bathroom)
+                        if (t is RoomType.Restroom or RoomType.LockerRoom or RoomType.Bathroom or RoomType.DirtyUtility)
                         {
                             looks.Add(Room(t, "Clinic_Wall", 2f, "Fin_TileWhite", 1.8f, "Clinic_Ceiling", 1.2f, 0.6f));
                             floors.Add(Under(t, "Fin_FloorTileGrey", 1.2f));

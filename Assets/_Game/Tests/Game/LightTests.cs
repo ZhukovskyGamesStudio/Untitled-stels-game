@@ -117,8 +117,8 @@ namespace Stealth.Tests
                     low += Under(1, side);
                     tall += Under(levels, side);
                 }
-                // two storeys: as a low room; three: as much as the cap allows (an atrium's lamps add up on its floor)
-                Assert.That(tall / low, Is.InRange(levels == 2 ? 0.9f : 0.4f, 1.1f), $"{levels} storeys: floor light {tall:0.0000} against a low room's {low:0.0000}");
+                // two storeys: as a low room; three: as much as the cap allows (an atrium's lamps add up on its floor; 4.45 m storeys)
+                Assert.That(tall / low, Is.InRange(levels == 2 ? 0.9f : 0.35f, 1.1f), $"{levels} storeys: floor light {tall:0.0000} against a low room's {low:0.0000}");
                 Assert.LessOrEqual(RoomLighting.TallRoom(levels, range).boost, RoomLighting.MaxTallBoost, $"{levels} storeys: within the cap");
             }
         }

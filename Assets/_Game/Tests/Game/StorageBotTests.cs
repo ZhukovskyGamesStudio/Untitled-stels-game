@@ -35,7 +35,7 @@ namespace Stealth.Tests
             var bot = new Vector3(0f, 0f, 0f);
             Assert.IsTrue(StorageBotRules.InReach(BotMode.Waiting, bot, new Vector3(1.5f, 0f, 0f)));
             Assert.IsFalse(StorageBotRules.InReach(BotMode.Waiting, bot, new Vector3(3f, 0f, 0f)), "too far");
-            Assert.IsFalse(StorageBotRules.InReach(BotMode.Waiting, bot, new Vector3(0.5f, 4.1f, 0f)), "the floor above");
+            Assert.IsFalse(StorageBotRules.InReach(BotMode.Waiting, bot, new Vector3(0.5f, LevelMetrics.FloorHeight, 0f)), "the floor above");
             Assert.IsFalse(StorageBotRules.InReach(BotMode.InDucts, bot, new Vector3(0.5f, 0f, 0f)), "crawling to the exit");
             Assert.IsFalse(StorageBotRules.InReach(BotMode.Gone, bot, new Vector3(0.5f, 0f, 0f)));
         }
@@ -93,7 +93,7 @@ namespace Stealth.Tests
             var bot = new Vector3(0f, StorageBotRules.DuctFloor(0), 0f);
             Assert.IsTrue(StorageBotRules.InReach(BotMode.WaitingAbove, bot, new Vector3(0.6f, 0f, 0.3f)), "right under the grate");
             Assert.IsFalse(StorageBotRules.InReach(BotMode.WaitingAbove, bot, new Vector3(2.5f, 0f, 0f)), "across the room");
-            Assert.IsFalse(StorageBotRules.InReach(BotMode.WaitingAbove, bot, new Vector3(0f, 4.1f, 0f)), "from the floor above");
+            Assert.IsFalse(StorageBotRules.InReach(BotMode.WaitingAbove, bot, new Vector3(0f, LevelMetrics.FloorHeight, 0f)), "from the floor above");
         }
 
         [Test]
@@ -129,14 +129,14 @@ namespace Stealth.Tests
             Assert.AreEqual(-1, Stealth.Audio.GuardSounds.Pick(false, Stealth.Enemies.RobotState.Chase, true).clip, "hacked: silent");
         }
         [Test]
-        public void ItRunsOnTheFloorUnlessTheDuctsAreClearlyShorter()
+        public void ItKeepsToTheDuctsUnlessTheFloorIsNearOrMuchShorter()
         {
             Assert.AreEqual(StorageBotRules.Route.Walk, StorageBotRules.Way(true, 6f, 5f), "beside the caller: on foot");
-            Assert.AreEqual(StorageBotRules.Route.Walk, StorageBotRules.Way(false, 12f, 8f), "another room near by: on foot, not up into the vents");
-            Assert.AreEqual(StorageBotRules.Route.Walk, StorageBotRules.Way(false, 30f, 26f), "far, but the ducts are hardly shorter: on foot");
-            Assert.AreEqual(StorageBotRules.Route.Walk, StorageBotRules.Way(false, 40f, 15f), "the ducts a bit shorter, but the leap up and down: on foot");
-            Assert.AreEqual(StorageBotRules.Route.Walk, StorageBotRules.Way(false, 60f, 25f), "from the trunk up the shaft to a far room: on foot");
-            Assert.AreEqual(StorageBotRules.Route.Ducts, StorageBotRules.Way(false, 90f, 20f), "the floor goes round the house, more than twice the ducts: the ducts");
+            Assert.AreEqual(StorageBotRules.Route.Walk, StorageBotRules.Way(false, 12f, 8f), "the next room: on foot, not up into the vents");
+            Assert.AreEqual(StorageBotRules.Route.Ducts, StorageBotRules.Way(false, 30f, 26f), "further: he keeps to the ducts, out of the robots' sight");
+            Assert.AreEqual(StorageBotRules.Route.Ducts, StorageBotRules.Way(false, 60f, 25f), "from the trunk up the shaft to a far room: the ducts");
+            Assert.AreEqual(StorageBotRules.Route.Ducts, StorageBotRules.Way(false, 90f, 20f), "the floor goes round the house: the ducts");
+            Assert.AreEqual(StorageBotRules.Route.Walk, StorageBotRules.Way(false, 20f, 60f), "the ducts go round far more than the floor: on foot");
             Assert.AreEqual(StorageBotRules.Route.Ducts, StorageBotRules.Way(true, -1f, 10f), "up in the ducts already: no way on the floor");
             Assert.AreEqual(StorageBotRules.Route.Walk, StorageBotRules.Way(false, 40f, -1f), "no open grate leads there: on foot after all");
             Assert.AreEqual(StorageBotRules.Route.None, StorageBotRules.Way(false, StorageBotRules.WalkFurthest + 5f, -1f), "and too far on foot");

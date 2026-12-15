@@ -11,9 +11,7 @@ namespace Stealth.Level
     {
         public PropPlacer(BuildSite site) : base(site) { }
 
-        Dictionary<int, HashSet<int>> m_Dressed;   // the spots where the server lays the real thing (PropDressing): their grey stand-ins hide
-
-        float m_FillerChance = new Items.DressingSettings().FillerChance;
+        Dictionary<int, HashSet<int>> m_Dressed;   // the spots where the server lays the real thing (PropDressing): their stand-ins hide
 
         /// <summary>
         /// A piece's screens with nothing to show (the models' glowing screen material): off, static, no signal, the boot menu
@@ -84,7 +82,7 @@ namespace Stealth.Level
             if (go.TryGetComponent<Interactable>(out var use)) use.Configure(i);
             if (go.TryGetComponent<Items.Storage>(out var storage)) storage.Configure(i);
             if (go.TryGetComponent<PropVariants>(out var variants)) variants.Dress(LevelRandom.Mix(l.Seed, Salt.PropVariants, i)); // its coats, its books
-            if (go.TryGetComponent<PropFiller>(out var filler)) filler.Fill(l.Seed, i, m_FillerChance, m_Dressed != null && m_Dressed.TryGetValue(i, out var dressed) ? dressed : null); // its grey filler
+            if (go.TryGetComponent<PropFiller>(out var filler)) filler.Fill(l.Seed, i, m_Dressed != null && m_Dressed.TryGetValue(i, out var dressed) ? dressed : null); // its books and magazines
             DressScreens(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Screens, i));
             DressPictures(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Pictures, i));
             if (go.TryGetComponent<SecurityTerminal>(out var terminal))
@@ -109,11 +107,10 @@ namespace Stealth.Level
             Shell.Props.Add(new MapProp { Floor = floor, Kind = kind, Area = Rect.MinMaxRect(b.min.x, b.min.z, b.max.x, b.max.z) });
         }
 
-        /// <summary>Which spots get the real thing (the server's dressing, worked out here from the same seed): the grey stand-ins step aside.</summary>
+        /// <summary>Which spots get the real thing (the server's dressing, worked out here from the same seed): the stand-ins step aside.</summary>
         internal void PlanDressing()
         {
             var dressing = Stealth.Configs.Tuning.LevelOf(Layout.Kind).Loot.Dressing ?? new Items.DressingSettings();
-            m_FillerChance = dressing.FillerChance;
             m_Dressed = Items.PropDressing.Dressed(Items.PropDressing.Plan(Layout, Items.PropDressing.Stream(Layout), dressing,
                 kind => Art.Prop(kind) is { } prefab ? prefab.GetComponent<Items.PropSpots>()?.Set : null));
         }

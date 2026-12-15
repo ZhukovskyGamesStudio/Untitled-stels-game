@@ -25,7 +25,9 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; X is mirrored in Unity); wall pieces have their back at +Y. Object names are material roles:
 Body (the main material), Accent… / Trim… (a part of another real material has a name of its own for
-AssetBuilder.Surfaces.PartSurfaces). Nothing moves: the drawers and doors are static detail, as asked.
+AssetBuilder.Surfaces.PartSurfaces). The drawers and doors open (Items.Storage) over hollow carcasses: BodyDrawer{n}
+(its front and a tray with a bottom) and BodyDoor{n}, what rides on one named <Role>Drawer{n} / <Role>Door{n}; the
+counters' and the work table's drawers face the staff side (+Y: PropOpening.OpensAtBack).
 """
 import math
 import os
@@ -234,24 +236,40 @@ def bullnose_top(y0, y1, z0, z1, x0, x1, front=-1, seg=6):
     return prism(pts, "X", x0, x1, bevel=0.003)
 
 
+def flip_y(bms):
+    """Shapes built facing -Y turned to face +Y (mirrored across y = 0; part() recalculates the normals)."""
+    return [s.place(b, scale=(1, -1, 1)) for b in bms]
+
+
+def drawer_bank(P, n, xa, xb, y_back, y_face, z0, z1, hs, top_gap=0.012, pull_len=0.32, pull_dz=0.045, z_bottom=None, body="Body"):
+    """A bank of drawers facing +Y (the staff side): a hollow carcass x xa..xb from y_back to its front edge at
+    y_face - 0.018 and z0..z1, the drawers BodyDrawer{n}.. (a 20 mm front at y_face and a tray reaching back) from
+    z1 - top_gap down, heights hs (the last None: the rest), a long bar pull on each (AccentHandleDrawer{n}). Returns
+    the next free number."""
+    add(P, body, *flip_y(s.cupboard(xa, xb, -(y_face - 0.018), -y_back, z0, z1, t=0.018, r=0.003)))
+    fx0, fx1 = xa + 0.004, xb - 0.004
+    z = z1 - top_gap
+    for h in hs:
+        h = h or (z - (z_bottom if z_bottom is not None else z0 + 0.017))
+        P[f"BodyDrawer{n}"] = [s.rbox((fx1 - fx0, 0.02, h), ((fx0 + fx1) / 2, y_face - 0.01, z - h / 2), r=0.003, seg=1)]
+        P[f"BodyDrawer{n}"] += flip_y(s.tray(xa + 0.022, xb - 0.022, -(y_face - 0.022), -(y_back + 0.03), z - h + 0.02,
+                                             h - 0.035, t=0.01, r=0.0))
+        P[f"AccentHandleDrawer{n}"] = pull((fx0 + fx1) / 2, z - pull_dz, y_face, out=1, length=pull_len, r=0.0055,
+                                           stand=0.022)
+        z -= h + 0.004
+        n += 1
+    return n
+
+
 def staff_side(P, y_back, y_face, rng, top=0.92):
-    """The counter's staff side (looking to +Y, face at y_face): two banks of four drawers (static fronts with long
-    steel bar pulls, 4 mm shadow gaps) either side of a knee-hole 0.83 wide, an apron fascia over the knee-hole, the
-    banks on a recessed dark plinth. The banks reach back to y_back."""
+    """The counter's staff side (looking to +Y, face at y_face): two banks of four drawers (long steel bar pulls, 4 mm
+    shadow gaps; they open, BodyDrawer0..7) either side of a knee-hole 0.83 wide, an apron fascia over the knee-hole,
+    the banks on a recessed dark plinth. The banks reach back to y_back."""
+    n = 0
     for sx in (-1, 1):
         xa, xb = sorted((sx * 0.415, sx * 1.174))
-        add(P, "Body", s.rbox((xb - xa, y_face - 0.018 - y_back, top - 0.095 + 0.002),
-                              ((xa + xb) / 2, (y_back + y_face - 0.018) / 2, (0.095 + top + 0.002) / 2), r=0.003, seg=1))
         # four drawers, the shallow ones at the top
-        fx0, fx1 = xa + 0.004, xb - 0.004
-        z = top - 0.012
-        hs = (0.135, 0.185, 0.21)
-        hs = hs + (z - 0.112 - sum(hs) - 3 * 0.004,)
-        for h in hs:
-            add(P, "Body", s.rbox((fx1 - fx0, 0.02, h), ((fx0 + fx1) / 2, y_face - 0.01, z - h / 2), r=0.003, seg=1))
-            add(P, "AccentHandle", *pull((fx0 + fx1) / 2, z - 0.045, y_face, out=1, length=0.32, r=0.0055,
-                                         stand=0.022))
-            z -= h + 0.004
+        n = drawer_bank(P, n, xa, xb, y_back, y_face, 0.095, top + 0.002, (0.135, 0.185, 0.21, None))
     # the apron over the knee-hole, its fascia just behind the drawer fronts
     add(P, "Body", s.rbox((0.836, y_face - 0.006 - y_back, top - 0.775 + 0.002),
                           (0, (y_back + y_face - 0.006) / 2, (0.775 + top + 0.002) / 2), r=0.003, seg=1))
@@ -270,7 +288,7 @@ def model_pharmacy_counter():
     The real thing (a modern hospital / retail dispensary counter): a white laminate (MFC with ABS edging) carcass —
     on the customer side two long flush panels with a 4 mm shadow joint between them, standing on a dark plinth recessed
     6 cm, an LED strip in the recess under the panels washing the floor (here its pale diffuser, not lit); on the staff
-    side two pedestals of four static drawers (the deep ones for boxes, long steel bar pulls) either side of a knee-hole
+    side two pedestals of four drawers that open (the deep ones for boxes, long steel bar pulls) either side of a knee-hole
     with an apron over it; a glossy white compact-laminate top 30 mm thick overhanging 2.5 cm all round, its customer
     edge a half-round bullnose. A short stack of cartons waits at the right end on the staff side.
 
@@ -402,7 +420,7 @@ def model_pharmacy_shelf_wood():
     a light countertop at 0.92, open white shelves over it set back to 0.32 deep.
 
     The real thing (retail pharmacy shop-fitting): a walnut-veneered base cabinet on a recessed dark plinth, two flush
-    veneer doors with a 5 mm joint and short vertical steel bar pulls by it (static here); a pale laminate countertop
+    veneer doors with a 5 mm joint and short vertical steel bar pulls by it (they open); a pale laminate countertop
     25 mm thick overhanging the doors 2 cm, eased edges; over its back part a white melamine shelf unit — sides, top,
     back panel, three shelves with label strips — the stock on the countertop's back strip and on every shelf.
 
@@ -414,12 +432,12 @@ def model_pharmacy_shelf_wood():
     P = parts("Body", "AccentBack", "AccentVeneer", "TrimTop", "AccentKick", "AccentHandle", "AccentLabel", *STOCK)
     H, ct = 2.2, 0.92
     # ---- the base cabinet: carcass, two doors, pulls, plinth; the countertop
-    add(P, "AccentVeneer", s.rbox((1.194, 0.452, ct - 0.025 - 0.095 + 0.002), (0, 0.021, (0.095 + ct - 0.023) / 2),
-                                  r=0.003, seg=1))
+    # (hollow, a shelf inside; the doors BodyDoor0/1 open from the middle — PartSurfaces "PharmacyShelfWood/BodyDoor")
+    add(P, "AccentVeneer", *s.cupboard(-0.597, 0.597, -0.2, 0.247, 0.095, ct - 0.023, t=0.018, shelves=(0.5,), r=0.003))
     dw = (1.188 - 0.005) / 2
-    for sd in (-1, 1):
-        add(P, "AccentVeneer", s.rbox((dw, 0.022, 0.775), (sd * (dw + 0.005) / 2, -0.211, 0.108 + 0.3875), r=0.003, seg=1))
-        add(P, "AccentHandle", *pull(sd * 0.04, 0.72, -0.222, length=0.16, vertical=True, r=0.0055, stand=0.022))
+    for k, sd in enumerate((-1, 1)):
+        P[f"BodyDoor{k}"] = [s.rbox((dw, 0.022, 0.775), (sd * (dw + 0.005) / 2, -0.211, 0.108 + 0.3875), r=0.003, seg=1)]
+        P[f"AccentHandleDoor{k}"] = pull(sd * 0.04, 0.72, -0.222, length=0.16, vertical=True, r=0.0055, stand=0.022)
     add(P, "AccentKick", s.rbox((1.17, 0.41, 0.098), (0, 0.035, 0.049), r=0.003, seg=1))
     add(P, "TrimTop", s.rbox((1.2, 0.5, 0.025), (0, 0.0, ct - 0.0125), r=0.004, seg=2))
     # ---- the shelf unit over the back of the countertop
@@ -597,8 +615,8 @@ def model_pharmacy_table():
     """Pharmacy work (dispensing / packing) table 2.40 x 1.20 x 0.92, free-standing; the staff side at +Y.
 
     The real thing (a hospital pharmacy prep table): a 30 mm speckled white solid-surface / compact-laminate top with
-    eased edges; under both ends of the +Y side a grey steel drawer pedestal (four drawers, long bar pulls — static
-    here) on a recessed plinth; elsewhere open: two square steel legs on feet at the -Y corners, aprons under the top
+    eased edges; under both ends of the +Y side a grey steel drawer pedestal (four drawers, long bar pulls — they
+    open) on a recessed plinth; elsewhere open: two square steel legs on feet at the -Y corners, aprons under the top
     joining them to the pedestals. Piled at both ends with heaps of cartons, a carton tray, a few amber bottles and
     tubs, the middle clear to work on.
 
@@ -615,14 +633,10 @@ def model_pharmacy_table():
     for sx in (-1, 1):
         xa, xb = sorted((sx * 0.72, sx * 1.17))
         xc = (xa + xb) / 2
-        add(P, "Body", s.rbox((xb - xa, 0.55, zu - 0.06 + 0.003), (xc, 0.006 + 0.275, (0.06 + zu + 0.003) / 2), r=0.004,
-                              seg=1))
         add(P, "AccentKick", s.rbox((xb - xa - 0.04, 0.49, 0.062), (xc, 0.261, 0.031), r=0.003, seg=1))
-        z = zu - 0.006
-        for h in (0.12, 0.17, 0.21, z - 0.065 - 0.5 - 0.012):
-            add(P, "Body", s.rbox((xb - xa - 0.008, 0.02, h), (xc, 0.562, z - h / 2), r=0.003, seg=1))
-            add(P, "AccentHandle", *pull(xc, z - 0.04, 0.572, out=1, length=0.26, r=0.0055, stand=0.022))
-            z -= h + 0.004
+        # a hollow pedestal, its four drawers BodyDrawer{n} sliding out to +Y (OpensAtBack)
+        n = drawer_bank(P, 0 if sx < 0 else 4, xa, xb, 0.006, 0.572, 0.06, zu + 0.003, (0.12, 0.17, 0.21, None),
+                        top_gap=0.009, pull_len=0.26, pull_dz=0.04, z_bottom=0.065)
     # ---- the open frame: legs at the -Y corners, aprons
     for sx in (-1, 1):
         add(P, "TrimLeg", s.rbox((0.05, 0.05, zu - 0.03 + 0.003), (sx * 1.13, -0.53, (0.03 + zu + 0.003) / 2), r=0.004, seg=1))

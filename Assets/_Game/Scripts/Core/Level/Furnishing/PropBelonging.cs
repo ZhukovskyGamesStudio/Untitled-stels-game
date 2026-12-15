@@ -30,7 +30,8 @@ namespace Stealth.Level
         public static bool BelongsIn(HouseKind house, RoomType room, PropKind k) =>
             house != HouseKind.Hospital
             || k is not (PropKind.Desk or PropKind.StandingDesk or PropKind.ExecutiveDesk or PropKind.SupervisorDesk)
-            || room is not (RoomType.Imaging or RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.NurseStation or RoomType.Lab or RoomType.Office or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare or RoomType.Archive);
+            || room is not (RoomType.Imaging or RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.NurseStation or RoomType.Lab or RoomType.Office or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare or RoomType.Archive
+                or RoomType.CleanUtility or RoomType.DirtyUtility);
 
         public static int CapOf(PropKind k) => k switch
         {

@@ -80,6 +80,47 @@ namespace Stealth.Level
     }
 
     /// <summary>
+    /// A sloped duct from storey <see cref="Floor"/>'s crawl void up to the next storey's (<see cref="RiserPlanner"/>): a
+    /// straight run of <see cref="Run"/> duct cells (<see cref="VentPlan.Res"/> m) from the flat duct cell <see cref="Low"/>
+    /// of the lower void in <see cref="Dir"/> to the flat duct cell <see cref="High"/> of the upper one. Its middle rises
+    /// through a room of the upper storey, boxed in a sealed strip (pocket cells) along the room's wall.
+    /// </summary>
+    public struct PlanRiser
+    {
+        /// <summary>Duct cells of the slope (about 36°: a storey up over six metres).</summary>
+        public const int Run = 6;
+        /// <summary>
+        /// The sealed strip across the slope, plan cells from the duct column's first (0, 1: the slope's own metre): one more
+        /// each side for the walls round it (−1 … 2), or flush with the room's wall on one side (0 … 2, −1 … 1: rooms lie on
+        /// whole metres, the duct grid too — that wall takes 0.15 m off the slope's metre).
+        /// </summary>
+        public int AcrossFrom { get; init; }
+        public int AcrossTo { get; init; }
+
+        /// <summary>The storey under the lower void.</summary>
+        public int Floor { get; init; }
+        /// <summary>The lower void's last flat duct cell before the slope.</summary>
+        public Vector2Int Low { get; init; }
+        /// <summary>Up the slope (a unit step of the duct grid).</summary>
+        public Vector2Int Dir { get; init; }
+        /// <summary>The upper void's first flat duct cell after the slope.</summary>
+        public Vector2Int High => Low + Dir * (Run + 1);
+        /// <summary>The slope's <paramref name="k"/>-th duct cell (0 … <see cref="Run"/> − 1).</summary>
+        public Vector2Int Slope(int k) => Low + Dir * (k + 1);
+
+        /// <summary>A duct cell of the slope?</summary>
+        public bool OnSlope(Vector2Int c)
+        {
+            for (int k = 0; k < Run; k++) if (Slope(k) == c) return true;
+            return false;
+        }
+
+        /// <summary>The foot of the slope (world): the middle of the lower void's floor where it starts to rise.</summary>
+        public Vector3 Foot => new(((Low.x + 0.5f) + Dir.x * 0.5f) * VentPlan.Res, LevelLayout.FloorY(Floor) + LevelMetrics.WallHeight + LevelMetrics.CeilingBoard,
+            ((Low.y + 0.5f) + Dir.y * 0.5f) * VentPlan.Res);
+    }
+
+    /// <summary>
     /// A balcony of the apartment block (floors above the ground, one above the other): a slab outside the facade in front of
     /// its door (an exterior <see cref="EdgeType.Door"/> opening), <see cref="Length"/> along the wall, <see cref="Depth"/> out.
     /// </summary>
@@ -197,6 +238,8 @@ namespace Stealth.Level
         public bool HasLift => LiftWell.width > 0;
         /// <summary>The apartment block's balconies (floors above the ground).</summary>
         public readonly List<PlanBalcony> Balconies = new();
+        /// <summary>The sloped ducts from a storey's void up to the next one's (<see cref="RiserPlanner"/>).</summary>
+        public readonly List<PlanRiser> Risers = new();
 
         public bool IsFloor(int f, Vector2 p)
         {

@@ -20,7 +20,7 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; X is mirrored in Unity). Object names are material roles: Body (the main material: light ash),
 Accent… / Trim… (a part of another real material has a name of its own for AssetBuilder.Surfaces.PartSurfaces), Eye (a
-screen). Nothing in these models opens: the pedestal's fronts are static detail.
+screen). The front desk's pedestal drawers open to the staff (Items.Storage, OpensBack: BodyDrawer{n}, riders end in Drawer{n}).
 """
 import math
 import os
@@ -139,8 +139,8 @@ def model_optical_reception():
     ash veneer panel in three leaves (the joints baked) floating over a navy plinth recessed 4 cm; ash end gables 25
     mm, full height at the front and stepping down behind to the work top; a 40 mm satin-white transaction top 0.31
     deep overhanging the ash by 6 cm with a softly rounded front edge (its shadow line draws the counter). Behind: a
-    white upstand under the high top's back, a pale grey laminate work top 25 mm, a white three-front pedestal (static)
-    under its right end, knee space in the middle; the monitor on the work top faces the receptionist and its top shows
+    white upstand under the high top's back, a pale grey laminate work top 25 mm, a white pedestal of three drawers
+    under its right end (they open to the staff: BodyDrawer0..2), knee space in the middle; the monitor on the work top faces the receptionist and its top shows
     over the counter. On the high top: a card terminal on its swivel foot at the right, a small oval tabletop mirror at
     the left, an ash frame tray with a navy velvet liner and three pairs of glasses next to it.
 
@@ -183,14 +183,20 @@ def model_optical_reception():
     px0, px1, py0, py1 = 0.5, xi, 0.0, 0.355        # the pedestal under the right end, its fronts to the staff (+Y)
     pc = (px0 + px1) / 2
     ph = wz - 0.025 - 0.06 + 0.003
-    add(P, "AccentCarcass", s.rbox((px1 - px0, py1 - py0 - 0.02, ph), (pc, (py0 + py1) / 2 - 0.01, 0.06 + ph / 2), r=0.003,
-                                   seg=1))
+    # (the pedestal opens to the staff, Items.Storage with OpensBack: a hollow carcass open toward +Y, its fronts the
+    # drawers BodyDrawer0..2 each with its tray, the pulls riding as AccentHandleDrawer{n}; built facing -Y, mirrored)
+    def to_back(bms):
+        return [s.place(b, scale=(1, -1, 1)) for b in bms]
+    cy1 = py1 - 0.024                                # the carcass's open front, just behind the drawer fronts
+    add(P, "AccentCarcass", *to_back(s.cupboard(px0, px1, -cy1, -py0, 0.06, 0.06 + ph, t=0.016, r=0.003)))
     add(P, "AccentPlinth", s.rbox((px1 - px0 - 0.03, py1 - py0 - 0.07, 0.064), (pc, (py0 + py1) / 2 - 0.03, 0.032), r=0.003,
                                   seg=1))
     z = wz - 0.025 - 0.004
-    for hh in (0.14, 0.18, z - 0.064 - 0.14 - 0.18 - 0.008):
-        add(P, "AccentCarcass", s.rbox((px1 - px0 - 0.006, 0.018, hh), (pc, py1 - 0.014, z - hh / 2), r=0.003, seg=1))
-        add(P, "AccentHandle", *pull(pc, z - 0.03, py1 - 0.007, out=1, length=0.2, r=0.005, stand=0.022))
+    for n, hh in enumerate((0.14, 0.18, z - 0.064 - 0.14 - 0.18 - 0.008)):
+        P[f"BodyDrawer{n}"] = [s.rbox((px1 - px0 - 0.006, 0.018, hh), (pc, py1 - 0.014, z - hh / 2), r=0.003, seg=1)]
+        P[f"BodyDrawer{n}"] += to_back(s.tray(px0 + 0.02, px1 - 0.02, -cy1, -py0 - 0.02, z - hh + 0.012, hh - 0.03,
+                                              t=0.01, r=0.0))
+        P[f"AccentHandleDrawer{n}"] = pull(pc, z - 0.03, py1 - 0.007, out=1, length=0.2, r=0.005, stand=0.022)
         z -= hh + 0.004
     # ---- the monitor on the work top, facing the receptionist (its top over the high top)
     housing, glass = monitor(-0.3, 0.06, wz, 0.56, 0.33, lift=0.1, facing=1)

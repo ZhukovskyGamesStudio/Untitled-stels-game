@@ -141,6 +141,7 @@ namespace Stealth.Player
             m_Trauma = 0f;
             m_Velocity = Vector3.zero;
             m_CrouchToggled = false;
+            m_Tucked = false;
         }
 
         /// <summary>Simulates one frame. <paramref name="canAct"/> = false while downed or in a menu.</summary>
@@ -186,6 +187,8 @@ namespace Stealth.Player
             if (input.Sprint && input.Move.y > 0.1f && m_CrouchToggled && CanStandUp()) m_CrouchToggled = false; // sprint stands up
             if (downed) m_CrouchToggled = false;
             bool crouch = (input.CrouchHeld || m_CrouchToggled) && !downed;
+            if (m_Tucked && (m_Controller.isGrounded || downed)) m_Tucked = false; // landed: the knees come down (BlockedByCeiling keeps it low if it must)
+            if (m_Tucked) crouch = true;
             BlockedByCeiling = !crouch && IsCrouching && !CanStandUp();
             if (BlockedByCeiling) crouch = true;
             IsCrouching = crouch;
@@ -203,7 +206,15 @@ namespace Stealth.Player
             float now = Time.time;
             if (grounded) m_LastGroundedTime = now;
             if (input.Jump) m_JumpQueuedUntil = now + JumpBuffer;
-            bool canJump = !crouch && !downed && canAct && MovementMath.CanJump(now, m_LastGroundedTime, m_JumpQueuedUntil, CoyoteTime);
+            // crouched, a jump only from furniture (the way up to a grate): not on a floor, not in a duct
+            bool canJump = !downed && canAct && (!crouch || OnFurniture()) && MovementMath.CanJump(now, m_LastGroundedTime, m_JumpQueuedUntil, CoyoteTime);
+            if (canJump && !crouch && OnFurniture() && Headroom() < TuckHeadroom)
+            {
+                // a ceiling right over the head (standing on a desk): the knees come up for the jump, or it is no jump at all
+                m_Tucked = crouch = IsCrouching = true;
+                m_Controller.height = PlayerController.CrouchHeight;
+                m_Controller.center = new Vector3(0, m_Controller.height / 2f, 0);
+            }
             if (m_Impulse.sqrMagnitude > 0f)
             {
                 horizontal += new Vector3(m_Impulse.x, 0f, m_Impulse.z);
@@ -336,6 +347,34 @@ namespace Stealth.Player
         }
 
         public int SnapCount { get; private set; }
+
+        /// <summary>
+        /// Under this much room over a standing head a jump is tucked (crouched in the air): standing on a desk under a 2.75 m
+        /// ceiling the head nearly touches it, and a standing jump went nowhere — the way up to a ceiling grate (a desk, then
+        /// the chest-high piece under the grate) could not be climbed (user, 2026-12-14).
+        /// </summary>
+        public const float TuckHeadroom = 0.85f;
+
+        /// <summary>
+        /// The feet stand on something raised over the storey's floor but below its ceiling — furniture, the way up to a grate
+        /// (not a floor under a door frame or a stair flight, not a duct over the ceiling).
+        /// </summary>
+        bool OnFurniture()
+        {
+            float y = transform.position.y;
+            float over = y - Stealth.Level.LevelLayout.FloorY(Stealth.Level.LevelLayout.FloorOf(y));
+            return over > 0.3f && over < Stealth.Level.LevelMetrics.WallHeight - 0.5f;
+        } // (from a room's floor 0.95 m: a jump there stays a standing one)
+        bool m_Tucked;
+
+        /// <summary>The free height over the standing head, up to a metre.</summary>
+        float Headroom()
+        {
+            // (from the chest: a cast that starts inside the ceiling does not see it)
+            float r = m_Controller.radius * 0.9f, chest = 0.9f, toHead = PlayerController.StandHeight - r - chest;
+            return Level.PassableForPlayers.SphereCast(transform.position + Vector3.up * chest, r, Vector3.up, out var hit, toHead + 1f, ~(1 << 2))
+                ? Mathf.Max(0f, hit.distance - toHead) : 1f;
+        }
 
         bool CanStandUp() =>
             !Level.PassableForPlayers.SphereCast(transform.position + Vector3.up * 0.5f, m_Controller.radius * 0.9f, Vector3.up, out _,

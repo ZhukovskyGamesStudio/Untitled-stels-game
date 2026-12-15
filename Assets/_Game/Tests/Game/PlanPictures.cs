@@ -166,6 +166,8 @@ namespace Stealth.Tests
             RoomType.Archive => new Color(0.75f, 0.65f, 0.5f),
             RoomType.IntensiveCare => new Color(0.95f, 0.55f, 0.55f),
             RoomType.Infirmary => new Color(0.9f, 0.6f, 0.6f),
+            RoomType.CleanUtility => new Color(0.45f, 0.75f, 0.45f),
+            RoomType.DirtyUtility => new Color(0.6f, 0.45f, 0.3f),
             _ => new Color(0.85f, 0.85f, 0.7f),
         };
 

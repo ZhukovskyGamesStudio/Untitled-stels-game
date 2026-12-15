@@ -50,7 +50,14 @@ namespace Stealth.UI
             if (c.Cracking) return into; // the safe's own screen
             if (c.AtTerminal)
             {
-                // the cameras and the map: only the monitors, like a safe's dial — nothing on the screen (E or Esc stands up)
+                // the cameras: only the monitors, like a safe's dial — nothing on the screen (E or Esc stands up)
+                if (c.SittingKind == Level.TerminalKind.Map)
+                {
+                    // the big map: the wheel (or A/D, the mouse buttons) flips the floors
+                    into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.leave")));
+                    into.Add(new Hint(Wheel, Loc.T("hint.map.floor")));
+                    return into;
+                }
                 if (c.SittingKind == Level.TerminalKind.Overload)
                 {
                     // the charging room's power dial: the wheel (or A/D) turns it, 10 % a step

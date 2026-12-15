@@ -161,7 +161,7 @@ namespace Stealth.UI
         [SerializeField] internal Button RunOverToCamp;
 
         [Header("Map and callouts")]
-        [Tooltip("The whole building's map on the screen, north-up — only for the test hook (a map terminal shows its floors on its monitors: TerminalScreens).")]
+        [Tooltip("The whole building's map on the screen, north-up, one floor at a time: sitting at a map terminal (the wheel, A/D or the mouse buttons flip the floors), and the test hook.")]
         [SerializeField] internal MapView BigMap;
         [Tooltip("The tablet's screen (world-space canvas, laid on the screen of the tablet in the hand): its minimap of what the team has seen.")]
         [SerializeField] internal RectTransform TabletScreen;

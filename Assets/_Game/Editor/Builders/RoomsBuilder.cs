@@ -377,13 +377,12 @@ namespace Stealth.EditorTools
                     if (kind == PropKind.GlassPartition) SeeThroughGlass(go);
                     if (kind == PropKind.Aquarium) TankGlass(go);
                     if (kind == PropKind.ChargingDock) go.AddComponent<Stealth.Level.ChargingDock>().FirePrefab = FireBuilder.BuildElectricFire(); // its glow pulses while a robot charges; it burns after an overflow
-                    if (kind == PropKind.TallBookcase) FillerBuilder.ShelfFiller(PropSpotsBuilder.BookSpots(PropSpotsBuilder.Strip(PropSpotsBuilder.Strip(go, "Accent"), "Trim"))); // grey books on the boards, a real one standing among them now and then
+                    if (kind == PropKind.TallBookcase) FillerBuilder.ShelfFiller(PropSpotsBuilder.BookSpots(PropSpotsBuilder.Strip(PropSpotsBuilder.Strip(go, "Accent"), "Trim"))); // books in muted covers on the boards, a real one standing among them now and then
                     if (kind == PropKind.LowShelf) VariantsBuilder.CubeThings(go);
                     if (kind == PropKind.WallClock) ClockHands(go);
                     if (kind == PropKind.BookCart) VariantsBuilder.CartBooks(go);
-                    if (kind == PropKind.MagazineRack) FillerBuilder.SpotStandIns(go, "magazine"); // a grey magazine in every slot the real one is not in
-                    if (kind == PropKind.ShoeRack) FillerBuilder.ShoeRackFiller(go);             // grey shoes on the tiers, the real boots on top
-                    if (PropOpening.Opens.Contains(kind)) FillerBuilder.Filler(go, kind);          // grey filler in its compartments (half of them, by the house)
+                    if (kind == PropKind.MagazineRack) FillerBuilder.SpotStandIns(go, "magazine"); // a muted magazine in every slot the real one is not in
+                    if (kind == PropKind.ShoeRack) FillerBuilder.ShoeRackSpots(go);             // the real boots on top (nothing grey on the tiers)
                     // (no garments on the hall's hooks: they looked like things to take)
                     if (FurnitureLamps.TryGetValue(kind, out var lamp)) FurnitureLamp(go, lamp);
                     return go;

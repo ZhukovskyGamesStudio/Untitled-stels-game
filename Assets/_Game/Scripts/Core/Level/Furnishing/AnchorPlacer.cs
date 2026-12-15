@@ -263,27 +263,31 @@ namespace Stealth.Level
         /// </summary>
         bool StationCounter(PlanRoom room)
         {
-            foreach (var d in Layout.Doorways)
-            {
-                if (d.Kind != EdgeType.Open || (d.RoomA != room.Id && d.RoomB != room.Id)) continue;
-                var across = d.Rotation * Vector3.forward;
-                across.y = 0f;
-                if (Vector3.Dot(room.Center - d.Position, across) < 0f) across = -across;
-                across.Normalize();
-                var along = Vector3.Cross(Vector3.up, across);
-                float yaw = Mathf.Atan2(-across.x, -across.z) * Mathf.Rad2Deg; // its front to the corridor
-                foreach (float depth in new[] { 4.6f, 4.0f, 3.2f, 2.6f, 2.1f, 1.7f }) // past the room's middle: the floor before it stays open to the corridor (a shallow station: nearer the open wall)
+            // two chairs behind it at every open side first, then one, then the counter alone (a shallow station, or a
+            // second door's clear space behind it: half the stations stood without their counter)
+            for (int chairs = 2; chairs >= 0; chairs--)
+                foreach (var d in Layout.Doorways)
                 {
-                    var p = d.Position + across * depth;
-                    p.y = LevelLayout.FloorY(room.Floor);
-                    var b = new PieceBatch();
-                    b.Add(PropKind.NurseStationDesk, p, yaw);
-                    b.Add(PropKind.Chair, p + across * 0.95f - along * 0.7f, yaw);
-                    b.Add(PropKind.Chair, p + across * 0.95f + along * 0.7f, yaw);
-                    b.Item(p + across * 0.1f + along * R(-1f, 1f) + Vector3.up * 0.765f); // (the work top: 0.76)
-                    if (Placer.TryCommit(room, b, 0.05f)) return true;
+                    if (d.Kind != EdgeType.Open || (d.RoomA != room.Id && d.RoomB != room.Id)) continue;
+                    var across = d.Rotation * Vector3.forward;
+                    across.y = 0f;
+                    if (Vector3.Dot(room.Center - d.Position, across) < 0f) across = -across;
+                    across.Normalize();
+                    var along = Vector3.Cross(Vector3.up, across);
+                    float yaw = Mathf.Atan2(-across.x, -across.z) * Mathf.Rad2Deg; // its front to the corridor
+                    foreach (float depth in new[] { 4.6f, 4.0f, 3.2f, 2.6f, 2.1f, 1.7f, 1.3f }) // past the room's middle: the floor before it stays open to the corridor (a shallow station: nearer the open wall)
+                    {
+                        if (chairs == 2 && depth < 1.5f) continue; // (the first pass as it always was)
+                        var p = d.Position + across * depth;
+                        p.y = LevelLayout.FloorY(room.Floor);
+                        var b = new PieceBatch();
+                        b.Add(PropKind.NurseStationDesk, p, yaw);
+                        if (chairs == 2) b.Add(PropKind.Chair, p + across * 0.95f - along * 0.7f, yaw);
+                        if (chairs >= 1) b.Add(PropKind.Chair, p + across * 0.95f + along * (chairs == 2 ? 0.7f : 0f), yaw);
+                        b.Item(p + across * 0.1f + along * R(-1f, 1f) + Vector3.up * 0.765f); // (the work top: 0.76)
+                        if (Placer.TryCommit(room, b, 0.05f)) return true;
+                    }
                 }
-            }
             return false;
         }
 

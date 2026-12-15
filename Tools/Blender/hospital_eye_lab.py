@@ -26,8 +26,9 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; X is mirrored in Unity); wall pieces have their back at +Y. Object names are material roles:
 Body (the main material: white laminate / white powdercoat), Accent… / Trim… (a part of another real material has a
-name of its own for AssetBuilder.Surfaces.PartSurfaces). Nothing in these models opens: drawer and cupboard fronts and
-the edger's lid are static detail (named Body / AccentLid, never …Door or …Drawer).
+name of its own for AssetBuilder.Surfaces.PartSurfaces). The pedestals' and the edger cabinet's fronts open
+(Items.Storage, `pedestal`): drawers BodyDrawer{n} with their trays, cupboard doors BodyDoor{n}, over hollow carcasses;
+a pull rides on its part (AccentHandleDrawer{n} / AccentHandleDoor{n}). The edger's lid stays shut (AccentLid).
 """
 import math
 import os
@@ -57,27 +58,37 @@ def posed(bms, loc, rot=(0.0, 0.0, 0.0)):
     return bms
 
 
-def pedestal(P, x0, x1, yf, yb, top_under, fronts, kick_back=0.06):
-    """A white laminate base pedestal x0..x1 whose 18 mm static fronts stand at yf (their face) and whose back is at yb,
-    up to the worktop's underside top_under: a carcass, the fronts (heights from the top, the last one fills down to
-    the plinth) with 3 mm shadow gaps and a slim steel bar pull each, a dark plinth recessed kick_back."""
+def pedestal(P, x0, x1, yf, yb, top_under, fronts, kick_back=0.06, n=0):
+    """A white laminate base pedestal x0..x1 whose 18 mm fronts stand at yf (their face) and whose back is at yb, up to
+    the worktop's underside top_under: a hollow carcass, the fronts (heights from the top, the last one fills down to
+    the plinth) with 3 mm shadow gaps and a slim steel bar pull each, a dark plinth recessed kick_back. The fronts open
+    (Items.Storage): a drawer BodyDrawer{n} (its front and a tray), a cupboard front taller than 0.3 a door BodyDoor{n}
+    hinged at +X (its pull at -X), with a shelf between it and the drawer over it; a pull rides on its part
+    (AccentHandleDrawer{n} / AccentHandleDoor{n}). Returns the next free part number."""
     zb, zt = 0.104, top_under - 0.006
     cf = yf + 0.016                                           # the carcass's front (the fronts run 2 mm into it)
-    add(P, "Body", s.rbox((x1 - x0, yb - cf, top_under + 0.004 - 0.1), ((x0 + x1) / 2, (cf + yb) / 2,
-                                                                        (0.1 + top_under + 0.004) / 2), r=0.003, seg=1))
+    heights, z = [], zt
+    for h in fronts:
+        h = h if h else z - zb
+        heights.append((z, h))
+        z -= h + 0.003
+    shelves = [z_ - h - 0.0015 for (z_, h), (_, below) in zip(heights, heights[1:]) if below > 0.3]   # over a cupboard
+    add(P, "Body", *s.cupboard(x0, x1, cf, yb, 0.1, top_under + 0.004, t=0.016, shelves=shelves, r=0.003))
     add(P, "AccentKick", s.rbox((x1 - x0 - 0.03, yb - yf - kick_back - 0.01, 0.106),
                                 ((x0 + x1) / 2, (yf + kick_back + yb - 0.01) / 2, 0.053), r=0.003, seg=1))
-    z = zt
-    for k, h in enumerate(fronts):
-        h = h if h else z - zb
-        add(P, "Body", s.rbox((x1 - x0 - 0.006, 0.018, h), ((x0 + x1) / 2, yf + 0.009, z - h / 2), r=0.003, seg=1))
+    for z, h in heights:
+        front = s.rbox((x1 - x0 - 0.006, 0.018, h), ((x0 + x1) / 2, yf + 0.009, z - h / 2), r=0.003, seg=1)
         if h > 0.3:                                           # a cupboard front: an upright pull at its free side
-            add(P, "AccentHandle", *pull(x0 + 0.045, z - 0.13, yf, out=-1, length=0.16, vertical=True, r=0.006,
-                                         stand=0.018))
+            P[f"BodyDoor{n}"] = [front]
+            P[f"AccentHandleDoor{n}"] = pull(x0 + 0.045, z - 0.13, yf, out=-1, length=0.16, vertical=True, r=0.006,
+                                             stand=0.018)
         else:
-            add(P, "AccentHandle", *pull((x0 + x1) / 2, z - min(0.04, h / 2), yf, out=-1, length=0.22, r=0.006,
-                                         stand=0.018))
-        z -= h + 0.003
+            P[f"BodyDrawer{n}"] = [front] + s.tray(x0 + 0.02, x1 - 0.02, yf + 0.02, yb - 0.03, z - h + 0.012, h - 0.03,
+                                                   t=0.01, r=0.0)
+            P[f"AccentHandleDrawer{n}"] = pull((x0 + x1) / 2, z - min(0.04, h / 2), yf, out=-1, length=0.22, r=0.006,
+                                               stand=0.018)
+        n += 1
+    return n
 
 
 def job_tray(P, colour, x, y, z, w=0.2, d=0.27, h=0.05, label=True):
@@ -265,8 +276,8 @@ def model_glazing_bench():
     add(P, "TrimTop", bullnose_top(-D / 2, yb, zs, top, -W / 2, W / 2, front=-1),
         s.rbox((W, 0.014, 0.06), (0, yb - 0.015, top + 0.027), r=0.004, seg=2))
     # ---- the pedestals and the knee space's modesty panel
-    pedestal(P, -W / 2 + 0.005, -0.43, yf, yb - 0.004, zs, (0.15, 0.18, 0.2, None))
-    pedestal(P, 0.43, W / 2 - 0.005, yf, yb - 0.004, zs, (0.15, None))
+    n = pedestal(P, -W / 2 + 0.005, -0.43, yf, yb - 0.004, zs, (0.15, 0.18, 0.2, None))
+    pedestal(P, 0.43, W / 2 - 0.005, yf, yb - 0.004, zs, (0.15, None), n=n)
     add(P, "Body", s.rbox((0.87, 0.018, zs + 0.004 - 0.3), (0, yb - 0.025, (0.3 + zs + 0.004) / 2), r=0.003, seg=1),
         s.rbox((0.87, 0.05, 0.04), (0, yf + 0.04, zs - 0.018), r=0.003, seg=1))       # the rail under the top's front
     # ---- the instruments along the wall
@@ -300,7 +311,7 @@ def model_lens_edger():
     base block, the taller hood over the grinding chamber with an off-white lid framing a dark tinted window, a hinge
     at its back and a black finger lip at its front, a touchscreen in a black bezel leaning back on the hood's front
     — standing on a white laminate cabinet 0.65 x 0.60 x 0.85 with a pale grey top, a small upper front and a tall
-    ventilated lower front (both static, slim steel pulls) over a recessed dark plinth; the water tank inside feeds the
+    ventilated lower front (a drawer and a door that open, slim steel pulls) over a recessed dark plinth; the water tank inside feeds the
     machine through two hoses (a grey supply, a black drain) that leave the machine's side and run down the cabinet's
     side into rubber grommets.
 
@@ -315,7 +326,7 @@ def model_lens_edger():
     yf, yb = -0.3, 0.296
     cx = W / 2 - 0.004                                        # the carcass's sides (4 mm inside the top's)
     zs = H - 0.022                                            # the cabinet top's underside
-    # ---- the cabinet: a carcass, two static fronts, a 22 mm pale grey top
+    # ---- the cabinet: a hollow carcass, a drawer over a door, a 22 mm pale grey top
     pedestal(P, -cx, cx, yf, yb, zs, (0.15, None))
     add(P, "TrimTop", s.rbox((W, D, 0.022), (0, 0, H - 0.011), r=0.004, seg=2))
     # the lower front's ventilation louvres (baked) and the tank's level window

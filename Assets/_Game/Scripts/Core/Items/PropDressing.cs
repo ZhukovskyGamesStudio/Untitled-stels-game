@@ -24,8 +24,6 @@ namespace Stealth.Items
         [Min(0)] [SerializeField] internal int SameInRoom = 1;
         [Tooltip("At most this many spots of the whole house hold a real thing: they come on top of the house's loot.")]
         [Min(0)] [SerializeField] internal int SpotsPerHouse = 10;
-        [Tooltip("Chance of each compartment of furniture that opens (a cupboard's door, a drawer) to hold dull grey filler (PropFiller: never loot, never in loot's way).")]
-        [Range(0, 1)] public float FillerChance = 0.5f;
     }
 
     /// <summary>
@@ -166,7 +164,7 @@ namespace Stealth.Items
             return b;
         }
 
-        /// <summary>Which spots of which pieces hold a real thing (by piece index): the spots' grey stand-ins step aside there (<see cref="Level.PropFiller"/>).</summary>
+        /// <summary>Which spots of which pieces hold a real thing (by piece index): the spots' stand-ins step aside there (<see cref="Level.PropFiller"/>).</summary>
         public static Dictionary<int, HashSet<int>> Dressed(List<Thing> things)
         {
             var map = new Dictionary<int, HashSet<int>>();

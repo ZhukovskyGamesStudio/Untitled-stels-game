@@ -154,6 +154,8 @@ namespace Stealth.Level
             new RoomRule(RoomType.Pharmacy, new Vector2(20f, 100f)),
             new RoomRule(RoomType.IntensiveCare, new Vector2(16f, 90f)),
             new RoomRule(RoomType.Archive, new Vector2(16f, 90f)),
+            new RoomRule(RoomType.CleanUtility, new Vector2(8f, 40f)),
+            new RoomRule(RoomType.DirtyUtility, new Vector2(8f, 40f)),
             // the apartment block's flats (PlanGenerator.Apartments)
             new RoomRule(RoomType.FlatHall, new Vector2(6f, 40f), maxLootCells: 4),
             new RoomRule(RoomType.Living, new Vector2(12f, 60f)),

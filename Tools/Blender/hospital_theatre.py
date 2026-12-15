@@ -12,7 +12,7 @@ Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blend
 Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet.png <model.fbx> --shading
 
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
-footprint (Furnisher.Foot; Unity mirrors X). Ceiling pieces reach z 3.02: 2 cm into the 3.0 m ceiling. Object names are
+footprint (Furnisher.Foot; Unity mirrors X). Ceiling pieces reach z 2.77: 2 cm into the 2.75 m ceiling (LevelMetrics.WallHeight; over it the ducts' void). Object names are
 material roles: Body (the piece's main cover), Accent… (another real material: rubber, vinyl, dark plastic, glass, a
 rail), Trim (bright steel), Eye (glows: a screen, a display, a lamp's face), Keys (keyboard.py). None of these pieces
 has moving parts. The models used to be made by hospital.py (operating table, surgical lights, X-ray) and
@@ -35,7 +35,7 @@ import shapes as s  # noqa: E402
 from rooms2_work import revolve, rod, rounded_rect  # noqa: E402
 
 DEG = math.pi / 180
-CEIL = 3.02   # ceiling-mounted parts end 2 cm into the 3.0 m ceiling
+CEIL = 2.77   # ceiling-mounted parts end 2 cm into the 2.75 m ceiling (over it: the ducts' void)
 
 
 def export(filename, parts):
@@ -229,21 +229,23 @@ def model_surgical_lights():
     canopy on the ceiling with a stepped rim, the central axis with two grey hub joints, each light's white extension
     arm (rounded box section, a cover seam near its end) out to an elbow joint, the spring arm sloping down from it to
     a knuckle, the cardan stem down into the pivot on top of the head, and the head (lamp_head). Heads 0.6 m facing
-    down at 2.0 and 2.1 m, each tilted a little, where they were; nothing below 1.86 m. Origin under the ceiling mount.
+    down at 2.0 and 2.05 m, each tilted a little, where they were; nothing below 1.86 m. Origin under the ceiling mount.
 
     What reads at 3–5 m: two white saucers with dark faces and a ring of glowing modules, the light rims round them, the
     white arms bending down from the ceiling with grey joints."""
     P = {k: [] for k in ("Body", "AccentGlass", "AccentHandle", "AccentJoint", "Eye")}
-    P["Body"].append(s.lathe([(0.0, 2.925), (0.19, 2.925), (0.208, 2.94), (0.21, 2.955), (0.23, 2.962), (0.232, CEIL),
+    c = CEIL - 3.02  # (modelled under a 3.0 m ceiling: the canopy, axis and hubs keep their shape under the room's)
+    P["Body"].append(s.lathe([(0.0, 2.925 + c), (0.19, 2.925 + c), (0.208, 2.94 + c), (0.21, 2.955 + c), (0.23, 2.962 + c), (0.232, CEIL),
                               (0.0, CEIL)], seg=28))
-    P["Body"].append(s.rcyl(0.055, 0.29, (0, 0, 2.785), seg=16, r=0.008, bevel_seg=1))
-    P["AccentJoint"].append(s.lathe([(0.0, 2.908), (0.088, 2.908), (0.09, 2.928), (0.0, 2.928)], seg=20))
-    for hub_z, az, lamp_z, tilt in ((2.86, 205 * DEG, 2.0, 12 * DEG), (2.72, 20 * DEG, 2.1, -15 * DEG)):
+    P["Body"].append(s.rcyl(0.055, 0.29, (0, 0, 2.785 + c), seg=16, r=0.008, bevel_seg=1))
+    P["AccentJoint"].append(s.lathe([(0.0, 2.908 + c), (0.088, 2.908 + c), (0.09, 2.928 + c), (0.0, 2.928 + c)], seg=20))
+    # the heads stay where they were (nothing under 1.86 m): the hubs nearer them, the spring arms shorter
+    for hub_z, az, lamp_z, tilt in ((2.87 + c, 205 * DEG, 2.0, 12 * DEG), (2.77 + c, 20 * DEG, 2.05, -15 * DEG)):
         P["AccentJoint"].append(s.rcyl(0.082, 0.075, (0, 0, hub_z), seg=16, r=0.012, bevel_seg=1))
         da = Vector((math.cos(az - 0.6), math.sin(az - 0.6), 0))
         elbow = da * 0.55 + Vector((0, 0, hub_z))
         lamp = Vector((math.cos(az) * 0.78, math.sin(az) * 0.78, lamp_z))
-        drop = Vector((lamp.x, lamp.y, hub_z - 0.34))
+        drop = Vector((lamp.x, lamp.y, hub_z - 0.2))
         P["Body"].append(beam(da * 0.04 + Vector((0, 0, hub_z)), elbow, 0.068, 0.085, r=0.022, seg=2))
         P["Body"].append(s.rcyl(0.056, 0.13, tuple(elbow - Vector((0, 0, 0.02))), seg=16, r=0.012, bevel_seg=1))
         P["AccentJoint"].append(s.lathe([(0.0, -0.01), (0.059, -0.01), (0.059, 0.01), (0.0, 0.01)], seg=16, loc=tuple(elbow - Vector((0, 0, 0.075)))))
@@ -329,12 +331,12 @@ def model_xray_machine():
     P["Body"].append(s.rbox((0.21, 0.23, 0.03), (xc, ycol, 0.15), r=0.01, seg=2))          # the column's foot collar
     col = s.rbox((0.17, 0.19, CEIL - 0.05 - 0.1), (xc, ycol, 0.1 + (CEIL - 0.15) / 2), r=0.025, seg=2, vertical_only=True)
     s.groove(col, "Y", ycol, 0.008, 0.004)
-    for z in (0.62, 1.42, 2.45):                     # the column's cover sections
+    for z in (0.62, 1.42, CEIL - 0.57):              # the column's cover sections
         s.groove(col, "Z", z, 0.006, 0.003)
     P["Body"].append(col)
     # a grey cable-channel cover down the column's front, two screwed access covers on its outer (+x) side
-    P["AccentPanel"].append(s.rbox((0.07, 0.012, 2.6), (xc, ycol - 0.095, 0.2 + 1.3), r=0.004, seg=1))
-    for z0, z1 in ((0.7, 1.34), (2.53, 2.83)):
+    P["AccentPanel"].append(s.rbox((0.07, 0.012, CEIL - 0.42), (xc, ycol - 0.095, 0.2 + (CEIL - 0.42) / 2), r=0.004, seg=1))
+    for z0, z1 in ((0.7, 1.34), (CEIL - 0.49, CEIL - 0.19)):
         P["Body"].append(s.rbox((0.012, 0.13, z1 - z0), (xc + 0.087, ycol, (z0 + z1) / 2), r=0.004, seg=1))
     top_car = s.rbox((0.3, 0.34, 0.12), (xc, ycol, CEIL - 0.095), r=0.02, seg=2)
     s.groove(top_car, "Z", CEIL - 0.12, 0.005, 0.003)
@@ -410,7 +412,7 @@ def model_xray_machine():
     extra = shapebake.rivets([(xc + dx, rail_y + y, 0.025) for dx in (-0.07, 0.07) for y in (-1.0, -0.5, 0.0, 0.5, 1.0)], "Z", r=0.006, h=0.0012)
     extra.append(shapebake.plate((0.07, 0.045), (xc + 0.0851, ycol, 0.6), axis="X", r=0.004, proud=0.0009))
     extra += shapebake.rivets([(xw + dx, yw - 0.2045, 1.35 + dz) for dx in (-0.235, 0.235) for dz in (-0.235, 0.235)], "-Y", r=0.005, h=0.0012)
-    for z0, z1 in ((0.7, 1.34), (2.53, 2.83)):       # the column's access covers' screws
+    for z0, z1 in ((0.7, 1.34), (CEIL - 0.49, CEIL - 0.19)):   # the column's access covers' screws
         extra += shapebake.rivets([(xc + 0.093, ycol + dy, z) for dy in (-0.05, 0.05) for z in (z0 + 0.025, z1 - 0.025)], "X",
                                   r=0.005, h=0.0012)
     extra += shapebake.rivets([(xw + dx, yw + 0.078, z) for dx in (-0.06, 0.06) for z in (0.58, 1.42)], "Y", r=0.005, h=0.0012)

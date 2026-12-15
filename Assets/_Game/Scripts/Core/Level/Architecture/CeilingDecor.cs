@@ -172,6 +172,8 @@ namespace Stealth.Level
             }
             foreach (var r in shell.Floors)
                 if (r.Floor >= 1) Holed(r.Min, r.Max, r.Y - LevelMetrics.SlabThickness, r.Floor - 1);
+            foreach (var r in shell.Boards)
+                if (r.Floor >= 1) Holed(r.Min, r.Max, r.Y - LevelMetrics.SlabThickness, r.Floor - 1);
             // under the roof: the top floor's rooms, pockets and atrium tops
             var plan = l.Plan;
             int top = l.Floors - 1;

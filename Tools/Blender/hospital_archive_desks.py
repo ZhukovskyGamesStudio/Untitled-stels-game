@@ -9,7 +9,7 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; X is mirrored in Unity). Object names are material roles: Body (the main material),
 Accent… / Trim… (a part of another real material has a name of its own for AssetBuilder.Surfaces.PartSurfaces).
-Nothing in these models opens: the pedestal's fronts are static detail (named AccentPedestal, never …Drawer).
+The microfiche desk's pedestal drawers open (Items.Storage: BodyDrawer{n}, what rides on one ends in Drawer{n}).
 """
 import math
 import os
@@ -258,7 +258,7 @@ def model_microfiche_desk():
     """Microfiche reader station: a desk 1.20 x 0.70 x 0.74 with the reader on it (to ~1.28 m), the user at -Y.
 
     The real thing (a records-room reader desk): a light grey laminate top 25 mm with rounded edges; under its left
-    end a grey steel pedestal of three static fronts (a shallow one, a middle one, a deep filing one) with bar pulls,
+    end a grey steel pedestal of three drawers (a shallow one, a middle one, a deep filing one; they open: BodyDrawer0..2) with bar pulls,
     on a dark recessed plinth; under its right end a steel frame of two square legs on glides joined by a rail under
     the top and a foot rail; a steel modesty panel at the back between them. On it a cream desktop microfiche reader
     (screen hood dark, carrier tray in front, focus knob), its lead dropping through a grommet, and a steel card-index
@@ -277,18 +277,20 @@ def model_microfiche_desk():
     W, D, top = 1.2, 0.7, 0.74
     zu = top - 0.025
     add(P, "TrimTop", s.rbox((W, D, 0.025), (0, 0, top - 0.0125), r=0.006, seg=2))
-    # ---- the pedestal under the left end: a steel box, three static fronts with 4 mm gaps, a recessed plinth
+    # ---- the pedestal under the left end: a steel box, three drawers with 4 mm gaps, a recessed plinth
     px0, px1, py0, py1 = -0.585, -0.185, -0.305, 0.33
     pc = (px0 + px1) / 2
-    add(P, "AccentPedestal", s.rbox((px1 - px0, py1 - py0, zu + 0.002 - 0.04), (pc, (py0 + py1) / 2, (0.04 + zu + 0.002) / 2),
-                                    r=0.003, seg=1))
+    # (hollow: its three fronts are drawers, Items.Storage — BodyDrawer0..2 the front and its tray, the pull and the
+    # label riding on it as AccentHandleDrawer{n})
+    add(P, "AccentPedestal", *s.cupboard(px0, px1, py0 + 0.003, py1, 0.04, zu + 0.002, t=0.016, r=0.003))
     add(P, "AccentKick", s.rbox((px1 - px0 - 0.03, py1 - py0 - 0.06, 0.044), (pc, (py0 + py1) / 2 + 0.02, 0.022), r=0.003,
                                 seg=1))
     z = zu - 0.006
     face = py0 - 0.016
-    for h in (0.13, 0.17, z - 0.045 - 0.13 - 0.17 - 0.008):
-        add(P, "AccentPedestal", s.rbox((px1 - px0 - 0.006, 0.018, h), (pc, face + 0.009, z - h / 2), r=0.003, seg=1))
-        add(P, "AccentHandle", *pull(pc, z - 0.035, face, out=-1, length=0.2, r=0.005, stand=0.022))
+    for n, h in enumerate((0.13, 0.17, z - 0.045 - 0.13 - 0.17 - 0.008)):
+        P[f"BodyDrawer{n}"] = [s.rbox((px1 - px0 - 0.006, 0.018, h), (pc, face + 0.009, z - h / 2), r=0.003, seg=1)]
+        P[f"BodyDrawer{n}"] += s.tray(px0 + 0.02, px1 - 0.02, py0 + 0.004, py1 - 0.03, z - h + 0.012, h - 0.03, t=0.01, r=0.0)
+        P[f"AccentHandleDrawer{n}"] = pull(pc, z - 0.035, face, out=-1, length=0.2, r=0.005, stand=0.022)
         extra.append(shapebake.plate((0.07, 0.025), (pc, face - 0.0002, z - 0.075), "-Y", r=0.002, proud=0.0006))  # label card
         z -= h + 0.004
     # ---- the frame under the right end: two legs on glides, a rail under the top, a foot rail; the modesty panel

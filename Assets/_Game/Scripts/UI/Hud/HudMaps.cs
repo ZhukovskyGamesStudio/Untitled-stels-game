@@ -12,7 +12,8 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// The maps: the tablet's minimap on the screen of the tablet in the hand, and the whole-house map of the test hook.
+    /// The maps: the tablet's minimap on the screen of the tablet in the hand, and the big whole-house map of a map terminal
+    /// (one floor at a time: <see cref="PlayerController.TerminalFloor"/>) and of the test hook.
     /// </summary>
     public sealed class HudMaps
     {
@@ -29,12 +30,14 @@ namespace Stealth.UI
             m_Hud = hud;
         }
 
-        /// <summary>The test hook's whole-house map on the screen (a map terminal shows its floors on its own monitors: <see cref="TerminalScreens"/>).</summary>
+        /// <summary>The whole-house map on the screen: sitting at a map terminal, or the test hook.</summary>
         public bool MapOpen(IRunView gm, PlayerController me)
         {
             if (GameMenu.IsOpen || Exploration == null) return false;
-            return Forced;
+            return Forced || AtMap(me);
         }
+
+        static bool AtMap(PlayerController me) => me != null && me.UsingTerminal != null && me.UsingTerminal.Kind == TerminalKind.Map;
 
         public void ShowMaps(IRunView gm, PlayerController me)
         {
@@ -42,9 +45,9 @@ namespace Stealth.UI
             bool open = MapOpen(gm, me);
             Ui.Show(m_Hud.BigMap, open);
             if (!open) return;
-            // the whole house and everything in it, on the player's floor
+            // the whole house and everything in it: at a terminal on the floor it is flipped to, else on the player's floor
             m_Hud.BigMap.WholeHouse = true;
-            m_Hud.BigMap.ViewFloor = -1;
+            m_Hud.BigMap.ViewFloor = AtMap(me) ? me.TerminalFloor : -1;
             m_Hud.BigMap.Refresh(gm, me);
         }
 

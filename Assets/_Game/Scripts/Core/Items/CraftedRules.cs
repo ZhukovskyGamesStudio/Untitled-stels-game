@@ -24,8 +24,8 @@ namespace Stealth.Items
         public float RamReach = 0.9f;
 
         [Header("Jump boots (while they are in the inventory)")]
-        [Tooltip("How high a jump goes, metres: a balcony of the second floor (4.1 m up, its parapet 0.75 m over that) in one jump.")]
-        public float JumpHeight = 5.0f;
+        [Tooltip("How high a jump goes, metres: a balcony of the second floor (4.45 m up, its parapet 0.75 m over that) in one jump.")]
+        public float JumpHeight = 5.4f;
 
         [Header("Gas mask (while it is in the inventory)")]
         [Tooltip("Seconds in the gas outside before passing out (without it: Player → Gas → Limit).")]

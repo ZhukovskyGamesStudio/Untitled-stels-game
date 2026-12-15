@@ -16,8 +16,10 @@ namespace Stealth.Level
         {
             // by what the archive is (ArchiveLayoutOf), only its own: the walls lined with its shelving (charts, or
             // steel shelving of boxes), the chart trolley, the film racks, the microfiche reader's desk, kick stools
-            // (the sorting table against a wall where the ranges took the middle: one a room)
-            if (roll < 12 && !RoomCounts.ContainsKey(PropKind.SortingTable))
+            // (the sorting table against a wall where the ranges took the middle: one a room, early in the pass — at one
+            // group in eight the walls were lined before it came up, and half the small archives had none; on a roll of 40 in
+            // a hundred a tight archive's spots went to the shelving and every second one had none: it is tried at every spot)
+            if (!RoomCounts.ContainsKey(PropKind.SortingTable))
             {
                 s.Item(s.P(R(ClinicRooms.SortingLoot.x, ClinicRooms.SortingLoot.y), PropFootprints.BackOf(PropKind.SortingTable), ClinicRooms.SortingTableTop));
                 return s.Single(PropKind.SortingTable, PropFootprints.FootprintOf(PropKind.SortingTable).width + 0.1f);

@@ -142,6 +142,7 @@ namespace Stealth.Level
                 RoomType.Pharmacy => (new Color(0.95f, 0.98f, 1f), LightMath.RoomIntensity * 1.15f), // bright white panels over the shelves (labels must be read)
                 RoomType.Archive => (new Color(0.9f, 0.95f, 1f), LightMath.RoomIntensity * 0.85f), // plain cool tubes over the aisles
                 RoomType.Ward => (new Color(1f, 0.93f, 0.84f), LightMath.RoomIntensity * 0.9f),
+                RoomType.CleanUtility or RoomType.DirtyUtility => (new Color(0.92f, 0.96f, 1f), LightMath.RoomIntensity * 0.85f), // one plain cool panel
                 // the flats: warm ceiling lamps, a cooler bathroom, a dim hallway
                 RoomType.Living or RoomType.Bedroom => (new Color(1f, 0.86f, 0.68f), LightMath.RoomIntensity * 0.85f),
                 RoomType.FlatHall => (new Color(1f, 0.88f, 0.72f), LightMath.RoomIntensity * 0.7f),

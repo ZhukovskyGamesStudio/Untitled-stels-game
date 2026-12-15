@@ -27,6 +27,7 @@ namespace Stealth.Level
                 RegionGrid.Cleanup(regions, owner, nx, nz);
             }
             JoinScraps(regions, owner, nx, nz);
+            if (!bp.Station && !bp.Office) ReachCorridors(regions, owner, nx, nz);
             // which rooms share a wall of 2 m with a corridor (a cluster's hall too): the ones a one-door room may be
             var borders = RegionGrid.Borders(owner, nx, nz);
             var (onCorridor, nearCorridor) = OnCorridor(regions, borders);
@@ -104,7 +105,7 @@ namespace Stealth.Level
                     var sides = Contact(bp, mine, q);
                     bool hospital = !bp.Station && !bp.Office;
                     bp.Doubles = hospital && f == c.Floors - 1 && f > 0 ? 0.35 : 0.12; // (a hospital's top floor: room for two theatres)
-                    foreach (var (r, piece, cl) in Treat(bp, q, mine, sides, rng, ref cluster, hospital && f > 0))
+                    foreach (var (r, piece, cl) in Treat(bp, q, mine, sides, rng, ref cluster, hospital && f > 0, hospital))
                     {
                         var reg = new PlanRegion
                         {
@@ -145,6 +146,57 @@ namespace Stealth.Level
                     }
                     if (best < 0 || most < 2 * M) continue;
                     RegionGrid.Absorb(regions, owner, i, best);
+                    moved = true;
+                }
+                if (!moved) break;
+            }
+        }
+
+        /// <summary>
+        /// A hospital's rooms open off a corridor (HBN 12, FGI: a consulting room, a store, a patient room — each its door on
+        /// the corridor; a room reached only through another is the exception, not every fourth room): a room with less than
+        /// 3 m of wall on a corridor, a hall or the lobby joins a neighbour that has one (of its own cluster, or neither in one),
+        /// where the two together stay near a rectangle (nine tenths of their bounds) of a room's size; where none does it stays
+        /// as it is (an inner room, a store behind a room — and the holes and grates between rooms still lead there). The lobby
+        /// and the stair halls (<see cref="PlanRegion.Fixed"/>) count as ways, as in <see cref="BlockRoomTypes.KeepReachable"/>.
+        /// </summary>
+        static void ReachCorridors(List<PlanRegion> regions, int[,] owner, int nx, int nz)
+        {
+            bool Way(PlanRegion r) => r.Type == RoomType.Corridor || r.Fixed;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                var borders = RegionGrid.Borders(owner, nx, nz);
+                var on = new HashSet<int>();
+                foreach (var kv in borders)
+                {
+                    if (kv.Value < 3 * M) continue;
+                    var (a, b) = kv.Key;
+                    if (Way(regions[a])) on.Add(b);
+                    if (Way(regions[b])) on.Add(a);
+                }
+                bool moved = false;
+                for (int i = 0; i < regions.Count; i++)
+                {
+                    var r = regions[i];
+                    if (r.Cells.Count == 0 || Way(r) || on.Contains(i)) continue;
+                    int best = -1, most = 2 * M - 1;
+                    foreach (var kv in borders)
+                    {
+                        int j = kv.Key.Item1 == i ? kv.Key.Item2 : kv.Key.Item2 == i ? kv.Key.Item1 : -1;
+                        if (j < 0 || kv.Value <= most || !on.Contains(j)) continue;
+                        var o = regions[j];
+                        if (o.Cells.Count == 0 || Way(o) || o.Cluster != r.Cluster) continue;
+                        var u = RegionGrid.BoundsOf(r.Cells);
+                        var v = RegionGrid.BoundsOf(o.Cells);
+                        int w = Mathf.Max(u.xMax, v.xMax) - Mathf.Min(u.xMin, v.xMin), d = Mathf.Max(u.yMax, v.yMax) - Mathf.Min(u.yMin, v.yMin);
+                        int cells = r.Cells.Count + o.Cells.Count;
+                        if (cells < 0.9f * w * d || cells > 60 * M * M) continue; // (near a rectangle — the scanners and theatres want plain rooms — and no bigger than a room)
+                        best = j;
+                        most = kv.Value;
+                    }
+                    if (best < 0) continue;
+                    RegionGrid.Absorb(regions, owner, i, best);
+                    on.Remove(i);
                     moved = true;
                 }
                 if (!moved) break;
@@ -314,7 +366,7 @@ namespace Stealth.Level
         /// <summary>
         /// What a piece of a block becomes: rectangles (metres) with what they are and their cluster (−1 none).
         /// </summary>
-        static List<(RectInt r, RegionPiece piece, int cluster)> Treat(BlockPlan bp, RectInt q, HashSet<Vector2Int> mine, int[] on, System.Random rng, ref int cluster, bool wards)
+        static List<(RectInt r, RegionPiece piece, int cluster)> Treat(BlockPlan bp, RectInt q, HashSet<Vector2Int> mine, int[] on, System.Random rng, ref int cluster, bool wards, bool hospital)
         {
             var o = new List<(RectInt, RegionPiece, int)>();
             int area = mine.Count, m = Mathf.Min(q.width, q.height);
@@ -374,6 +426,9 @@ namespace Stealth.Level
                 if (area > 150 && bp.Hall < 150) single = Mathf.Min(single, 0.25f);
             }
             if (wards) { back *= 2f; pin *= 0.5f; open *= 0.3f; }
+            // a hospital: every room off a corridor or a cluster's own hall (a pinwheel's rooms are reached through its anteroom,
+            // an open plan's pods through the open plan — HBN 12, FGI: each consulting room has its door on a corridor)
+            if (hospital) { pin = 0f; open = 0f; }
             if (bp.Scheme >= BlockScheme.Racetrack) { } // (an office's floors keep their scheme)
             else if (bp.Kind == BlockCharacter.Rows) { back *= 2f; rows *= 2f; clu *= 0.3f; pin *= 0.3f; }
             else if (bp.Kind == BlockCharacter.Clusters) { clu *= wards ? 1.8f : 3f; pin *= 1.5f; back *= wards ? 0.8f : 0.5f; } // (a ward floor keeps its rows on the facade)
@@ -383,6 +438,14 @@ namespace Stealth.Level
             {
                 // one room, as big as the kind of building has them (a lab hall at the station; a hospital's rooms are small)
                 if (area <= bp.Hall) o.Add((q, RegionPiece.Single, -1));
+                else if (hospital && !(front < 2 ? (sides & 3) == 3 : (sides & 12) == 12)) // (no corridor behind the front's back half)
+                {
+                    // no back half shut away from the corridor: a deep block a cluster (its own hall into it, the rooms off
+                    // that — a ward's cluster of rooms round its bay), a shallow one rooms side by side, each off the corridor
+                    var (W0, D0, _) = Orient(q, front);
+                    if (D0 >= 10 && W0 >= 9) Cluster(bp, o, q, front, rng, id, true);
+                    else Slices(o, q, front >= 2, rng, RegionPiece.Single, module: bp.Module, doubles: bp.Doubles);
+                }
                 else
                 {
                     var (W, D, f) = Orient(q, front);
@@ -407,7 +470,7 @@ namespace Stealth.Level
                     Slices(o, new RectInt(q.x, q.y + k, q.width, q.height - k), true, rng, module: bp.Module, doubles: bp.Doubles);
                 }
             }
-            else if ((roll -= clu) < 0f) Cluster(bp, o, q, front, rng, id);
+            else if ((roll -= clu) < 0f) Cluster(bp, o, q, front, rng, id, hospital);
             else if ((roll -= pin) < 0f) Pinwheel(bp, o, q, front, rng, id);
             else
             {
@@ -473,7 +536,7 @@ namespace Stealth.Level
         /// <summary>
         /// A cluster: a private hall from the corridor into the block, rooms on both sides of it, rooms at its end.
         /// </summary>
-        internal static void Cluster(BlockPlan bp, List<(RectInt, RegionPiece, int)> o, RectInt q, int side, System.Random rng, int id)
+        internal static void Cluster(BlockPlan bp, List<(RectInt, RegionPiece, int)> o, RectInt q, int side, System.Random rng, int id, bool hospital = false)
         {
             var (W, D, f) = Orient(q, side);
             var span = Span(bp, q, side);
@@ -487,7 +550,8 @@ namespace Stealth.Level
             }
             if (u < 0 || W < 9 || D < 8)
             {
-                if (D > 9) { int k = D / 2; Slices(o, f(0, 0, W, k), side >= 2, rng, module: bp.Module, doubles: bp.Doubles); Slices(o, f(0, k, W, D - k), side >= 2, rng, module: bp.Module, doubles: bp.Doubles); }
+                if (D > 9 && !hospital) { int k = D / 2; // (a hospital's back half would be shut away from the corridor)
+                    Slices(o, f(0, 0, W, k), side >= 2, rng, module: bp.Module, doubles: bp.Doubles); Slices(o, f(0, k, W, D - k), side >= 2, rng, module: bp.Module, doubles: bp.Doubles); }
                 else Slices(o, q, side >= 2, rng, module: bp.Module, doubles: bp.Doubles);
                 return;
             }
@@ -510,7 +574,9 @@ namespace Stealth.Level
             o.Add((f(u, 0, hw, hall), RegionPiece.ClusterHall, id));
             if (D - hall >= 4)
             {
-                if (W < 12) o.Add((f(0, hall, W, D - hall), RegionPiece.ClusterRoom, id));
+                // (a hospital's: one room across the end, its door at the hall's end — two of them shared 3 m of hall, too
+                // little for a door each, and the one left over was reached through the other)
+                if (W < 12 || hospital) o.Add((f(0, hall, W, D - hall), RegionPiece.ClusterRoom, id));
                 else
                 {
                     int k = Mathf.Clamp(u + 1 + rng.Next(-1, 2), 4, W - 4);

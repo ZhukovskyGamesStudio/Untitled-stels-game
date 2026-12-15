@@ -109,7 +109,7 @@ namespace Stealth.UI
         /// <summary>The map terminal to show live: the one the local player sits at, else the nearest one their eyes are near.</summary>
         static SecurityTerminal MapTerminal(PlayerController me)
         {
-            if (me.UsingTerminal != null) return me.UsingTerminal.Kind == TerminalKind.Map ? me.UsingTerminal : null;
+            if (me.UsingTerminal != null) return null; // sitting: a map terminal's map is the HUD's big one, the monitors behind it need no picture
             var eye = SecurityTerminal.LocalEye();
             if (!eye.HasValue) return null;
             SecurityTerminal best = null;

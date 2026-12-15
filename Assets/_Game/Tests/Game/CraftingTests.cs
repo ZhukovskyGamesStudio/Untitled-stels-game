@@ -177,7 +177,7 @@ namespace Stealth.Tests
             Assert.AreEqual(15f, new GasSettings().Limit, "the gas takes you in 15 s now");
             Assert.AreEqual(60f, CraftedRules.GasLimit(15f, true, s), "with a gas mask: a minute");
             Assert.AreEqual(15f, CraftedRules.GasLimit(15f, false, s));
-            // the jump boots reach a balcony of the second floor: 4.1 m up, its parapet 0.75 m over that
+            // the jump boots reach a balcony of the second floor: a storey up, its parapet 0.75 m over that
             Assert.Greater(CraftedRules.JumpHeight(1.05f, true, s), LevelMetrics.FloorHeight + 0.75f);
             Assert.AreEqual(1.05f, CraftedRules.JumpHeight(1.05f, false, s));
             Assert.IsTrue(CraftedRules.Rams(true, true, 0.5f, s));

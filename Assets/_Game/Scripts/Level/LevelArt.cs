@@ -55,6 +55,8 @@ namespace Stealth.Level
         [SerializeField] internal GameObject CodeNote;
         [Tooltip("A grate in a room's ceiling: the way into the crawl ducts (VentPlan).")]
         [SerializeField] internal GameObject VentGrate;
+        [Tooltip("A sloped duct from one storey's crawl void up to the next one's (PlanRiser): floor, ceiling and side walls.")]
+        [SerializeField] internal GameObject DuctRiser;
         [Tooltip("The lid over the shaft in the lobby (ShaftHatch), with the ladder's top under it (ShaftLadder).")]
         [SerializeField] internal GameObject ShaftHatch;
         [Tooltip("The ladder's foot in the basement (ShaftLadder).")]

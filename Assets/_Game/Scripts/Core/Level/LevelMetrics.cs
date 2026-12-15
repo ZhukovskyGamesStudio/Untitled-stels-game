@@ -12,14 +12,15 @@ namespace Stealth.Level
         public const float WallHeight = 2.75f;
         /// <summary>
         /// Floor to floor: the room, then the crawl void over its ceiling (the ducts, <see cref="VentPlan"/>), then the floor
-        /// of the next storey. The stairs keep their 4 m: 14 steps of 0.29 m.
+        /// of the next storey: 14 steps of 0.32 m. The void is sized for a crouched player with room to spare (user,
+        /// 2026-12-14: at 4.1 m the void was the crouched capsule's own height and nobody got in).
         /// </summary>
-        public const float FloorHeight = 4.1f;
+        public const float FloorHeight = 4.45f;
         /// <summary>Everything between a room's ceiling and the floor above: solid, but where a duct runs through it.</summary>
         public const float SlabThickness = FloorHeight - WallHeight;
         /// <summary>A duct's bottom (the ceiling board under it) and top (the floor of the storey above, its deck).</summary>
         public const float CeilingBoard = 0.05f, DeckThickness = 0.15f;
-        /// <summary>The headroom in a duct: a crouched player (1.1 m) fits, a robot (2 m) does not.</summary>
+        /// <summary>The headroom in a duct (1.5 m): a crouched player (1.1 m) moves through it, a robot (2 m) does not.</summary>
         public const float VoidHeight = SlabThickness - CeilingBoard - DeckThickness;
         public const float WallThickness = 0.3f;
         /// <summary>
@@ -74,7 +75,7 @@ namespace Stealth.Level
         public const int LadderArea = 4;      // NavMesh area "Ladder" (the link up the basement's shaft): only the storage robot takes it
 
         // Staircase geometry in the corner frame (u, v = meters from the corner walls into the room).
-        // seven steps a flight: a step of 0.29 m (4.1 m a storey), well under the player's 0.35 m — no jumping on the stairs
+        // seven steps a flight: a step of 0.32 m (4.45 m a storey), under the player's 0.35 m — no jumping on the stairs
         public const int StepsPerFlight = 7;
         public const float StepRun = 0.38f;
         public const float StairSize = 4f;    // the stair + hole occupy [0, 4] x [0, 4] from the corner

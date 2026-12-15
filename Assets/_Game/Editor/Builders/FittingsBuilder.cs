@@ -289,6 +289,7 @@ namespace Stealth.EditorTools
                 return go;
             });
             Link(art, ref art.VentGrate, ventGrate);
+            Link(art, ref art.DuctRiser, Prefab($"{LevelPrefabBuilder.LevelPrefabs}/DuctRiser.prefab", BuildDuctRiser));
             // the lid over the shaft to the basement (ShaftHatch): a steel frame in the floor, a ribbed lid on a hinge at −Z
             // with a yellow rim, and the ladder's top under it (ShaftLadder); the pivot on the floor in the shaft's middle
             var shaftHatch = Prefab($"{LevelPrefabBuilder.LevelPrefabs}/ShaftHatch.prefab", () =>
@@ -338,6 +339,32 @@ namespace Stealth.EditorTools
             Link(art, ref art.ShaftHatch, shaftHatch);
             Link(art, ref art.ShaftLadder, shaftLadder);
             Link(art, ref art.ShaftLink, shaftLink);
+        }
+
+        /// <summary>
+        /// A sloped duct from one storey's crawl void up to the next one's (<see cref="PlanRiser"/>): a floor and a ceiling
+        /// <see cref="LevelMetrics.VoidHeight"/> apart (straight up) over <see cref="PlanRiser.Run"/> duct cells, a side wall
+        /// either side; the pivot at the foot of the slope in the middle of the lower void's floor, +Z up the slope.
+        /// </summary>
+        static GameObject BuildDuctRiser()
+        {
+            var go = new GameObject("DuctRiser");
+            float run = PlanRiser.Run * VentPlan.Res, rise = LevelMetrics.FloorHeight, width = VentPlan.Res, t = 0.1f;
+            float slope = Mathf.Sqrt(run * run + rise * rise), angle = Mathf.Atan2(rise, run) * Mathf.Rad2Deg;
+            var tilt = Quaternion.Euler(-angle, 0f, 0f);
+            var normal = tilt * Vector3.up; // (out of the floor, into the duct)
+            var mid = new Vector3(0f, rise / 2f, run / 2f);
+            float headroom = LevelMetrics.VoidHeight * Mathf.Cos(angle * Mathf.Deg2Rad); // the floor to the ceiling, square to them
+            var floor = LevelPrefabBuilder.Muffles(Cube(go.transform, "Floor", mid - normal * (t / 2f), new Vector3(width + 2f * t, t, slope), M("Floor")), SoundMaterial.Slab);
+            floor.transform.localRotation = tilt;
+            var ceiling = Cube(go.transform, "Ceiling", mid + Vector3.up * LevelMetrics.VoidHeight + normal * (t / 2f), new Vector3(width + 2f * t, t, slope), M("Floor"));
+            ceiling.transform.localRotation = tilt;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var wall = Cube(go.transform, side < 0f ? "WallLeft" : "WallRight", mid + Vector3.right * side * (width + t) / 2f + normal * (headroom / 2f), new Vector3(t, headroom + 2f * t, slope), M("Floor"));
+                wall.transform.localRotation = tilt;
+            }
+            return go;
         }
     }
 }

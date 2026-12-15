@@ -83,6 +83,11 @@ namespace Stealth.Level
         /// <summary>What is mounted on a wall over a doorway, under the ceiling: lamps, panels, signs. Nothing of the decor may cover it.</summary>
         public readonly List<WallSign> Signs = new();
         public readonly List<FloorRect> Floors = new();
+        /// <summary>
+        /// Ceiling boards with no floor over them (under the foot of a slope between storeys, <see cref="PlanRiser"/>):
+        /// <see cref="FloorRect.Y"/> is where that floor's top would be — the ceiling finish goes under them as under a slab.
+        /// </summary>
+        public readonly List<FloorRect> Boards = new();
         /// <summary>Holes in the ceilings (the duct grates), each in the ceiling of its floor's rooms: no ceiling finish there.</summary>
         public readonly List<CeilingHole> CeilingHoles = new();
 

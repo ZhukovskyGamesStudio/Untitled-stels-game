@@ -25,7 +25,10 @@ namespace Stealth.Level
         IntensiveCare,
         // the hospital's medical records archive (BlockRoomTypes.TypeHospital, the ground floor): rows of chart shelving,
         // a bank of compact mobile shelving or steel shelving packed with archive boxes (ClinicRooms.ArchiveLayoutOf)
-        Archive }
+        Archive,
+        // a hospital unit's support rooms beside its nurse station or its theatres (BlockRoomTypes.TypeHospital): the clean
+        // utility (supplies, linen, the sterile store) and the dirty utility (the sluice: sink, bins, the soiled linen)
+        CleanUtility, DirtyUtility }
     /// <summary>
     /// Vent = a wall with a low crawl hole: crouching players fit, robots (2 m) do not. Squeeze = a narrow slot at full
     /// height: a player squeezes through sideways, robots (navmesh agents 1 m wide) do not fit.

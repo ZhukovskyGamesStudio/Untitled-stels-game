@@ -10,8 +10,8 @@ namespace Stealth.Tests
 {
     /// <summary>
     /// The things that belong to furniture stand as they would (a book upright among books, a magazine leaning in its rack,
-    /// boots on their soles on the shoe rack) and the furniture's grey filler (<see cref="PropFiller"/>, <see cref="FillerRules"/>):
-    /// half the compartments by the house's seed, never where hidden loot appears, plain scenery.
+    /// boots on their soles on the shoe rack) and the furniture's filler (<see cref="PropFiller"/>, <see cref="FillerRules"/>):
+    /// only the books of a bookcase and the magazines of a rack, in muted covers, plain scenery — nothing grey in what opens.
     /// </summary>
     public class FillerTests
     {
@@ -96,7 +96,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheGreyStandInsStepAsideWhereTheRealThingLies()
+        public void TheStandInsStepAsideWhereTheRealThingLies()
         {
             var l = TestHouses.Offices()[0];
             var things = PropDressing.Plan(l, new System.Random(9), Always, UprightSpots);
@@ -111,102 +111,14 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void HalfTheCompartmentsHoldFillerByTheHousesSeed()
+        public void EveryPeerShowsTheSameLook()
         {
-            int filled = 0, all = 0, differ = 0;
-            for (int seed = 1; seed <= 20; seed++)
-                for (int prop = 0; prop < 200; prop++)
-                    for (int part = 0; part < 6; part++)
-                    {
-                        bool f = FillerRules.Fills(seed, prop, part, 0.5f);
-                        Assert.AreEqual(f, FillerRules.Fills(seed, prop, part, 0.5f), "the same on every peer");
-                        if (f != FillerRules.Fills(seed + 1000, prop, part, 0.5f)) differ++;
-                        Assert.IsFalse(FillerRules.Fills(seed, prop, part, 0f));
-                        Assert.IsTrue(FillerRules.Fills(seed, prop, part, 1f));
-                        filled += f ? 1 : 0;
-                        all++;
-                    }
-            Assert.AreEqual(0.5f, filled / (float)all, 0.03f, "about half");
-            Assert.Greater(differ, all / 4, "another house fills other compartments");
             for (int n = 1; n < 5; n++)
                 for (int prop = 0; prop < 50; prop++)
+                {
                     Assert.That(FillerRules.Pick(7, prop, 3, n), Is.InRange(0, n - 1));
-        }
-
-        [Test]
-        public void TheStripsKeepTheMiddleFree()
-        {
-            var both = FillerRules.Strips(-0.3f, 0.3f, 0);
-            Assert.AreEqual(2, both.Count);
-            Assert.Greater(both[1].a - both[0].b, FillerRules.MiddleMin - 1e-4f);
-            Assert.AreEqual(1, FillerRules.Strips(-0.3f, 0.3f, 1).Count);
-            Assert.Less(FillerRules.Strips(-0.3f, 0.3f, 1)[0].b, 0f, "the left one");
-            Assert.Greater(FillerRules.Strips(-0.3f, 0.3f, 2)[0].a, 0f, "the right one");
-            Assert.AreEqual(1, FillerRules.Strips(-0.12f, 0.12f, 0).Count, "too narrow for both: one side");
-            Assert.IsEmpty(FillerRules.Strips(-0.08f, 0.08f, 0), "too narrow for any");
-        }
-
-        /// <summary>The zones of filler a builder would make for these strips over a compartment (all its height and depth).</summary>
-        static List<Bounds> Zones(float x0, float x1, int look, bool drawer, float y0, float y1, float z0, float z1)
-        {
-            var list = new List<Bounds>();
-            foreach (var (a, b) in FillerRules.Strips(x0, x1, look, drawer))
-            {
-                var z = new Bounds();
-                z.SetMinMax(new Vector3(a, y0, z0), new Vector3(b, y1, z1));
-                list.Add(z);
-            }
-            return list;
-        }
-
-        [Test]
-        public void HiddenLootNeverMeetsTheFiller()
-        {
-            int clear = 0, blocked = 0;
-            var fwd = Vector3.forward;
-            foreach (float width in new[] { 0.3f, 0.45f, 0.6f, 0.9f })
-                foreach (bool drawer in new[] { false, true })
-                    for (int look = 0; look < 3; look++)
-                    {
-                        const float depth = 0.44f;
-                        Bounds part;
-                        List<Bounds> zones;
-                        if (drawer)
-                        {
-                            part = new Bounds(new Vector3(0f, 0.62f, 0f), new Vector3(width, 0.16f, depth));
-                            float floor = StorageMath.DrawerFloor(part, 0f);
-                            zones = Zones(-width / 2f + 0.03f, width / 2f - 0.03f, look, true, floor, floor + 0.07f, -depth / 2f + 0.02f, depth / 2f - 0.08f);
-                        }
-                        else
-                        {
-                            part = new Bounds(new Vector3(0f, 0.5f, 0.23f), new Vector3(width, 0.9f, 0.02f)); // the door's panel
-                            zones = Zones(-width / 2f + 0.03f, width / 2f - 0.03f, look, false, 0.06f, 0.68f, 0.23f - depth + 0.04f, 0.205f);
-                        }
-                        for (int shape = 0; shape < ItemCatalog.Shapes.Length; shape++)
-                        {
-                            var size = ItemCatalog.ModelSize(shape);
-                            if (!StorageMath.Fits(size, part, fwd, depth, drawer)) continue;
-                            if (!FillerRules.Clear(FillerRules.LootBox(size, part, fwd, depth, drawer, 0f), zones)) { blocked++; continue; }
-                            // where it really appears, worked out again corner by corner: in none of the filler
-                            var (pos, rot) = StorageMath.LootPose(size, part, fwd, depth, drawer);
-                            if (drawer) pos -= fwd * StorageMath.Travel(depth);
-                            for (int k = 0; k < 8; k++)
-                            {
-                                // (5 mm in from each face: a touch is no clash — FillerRules.Clear lets 4 mm by)
-                                float ix = Mathf.Min(0.005f, size.x / 4f), iy = Mathf.Min(0.005f, size.y / 4f), iz = Mathf.Min(0.005f, size.z / 4f);
-                                var corner = pos + rot * new Vector3((k & 1) == 0 ? -size.x / 2f + ix : size.x / 2f - ix, (k & 2) == 0 ? iy : size.y - iy, (k & 4) == 0 ? -size.z / 2f + iz : size.z / 2f - iz);
-                                foreach (var z in zones)
-                                    Assert.IsFalse(z.Contains(corner), $"{ItemCatalog.Shapes[shape].Id} hidden in a {(drawer ? "drawer" : "cupboard")} {width} m wide (look {look}) reaches into the filler at {corner}");
-                            }
-                            clear++;
-                        }
-                    }
-            Assert.Greater(clear, 100, "small things still hide where filler is");
-            Assert.Greater(blocked, 0, "a wide thing does not hide in a compartment with filler at its sides");
-            // the pills fit beside the filler of any compartment wide enough for filler at all
-            var pills = ItemCatalog.ModelSize(System.Array.FindIndex(ItemCatalog.Shapes, s => s.Id == "pills"));
-            var narrow = new Bounds(new Vector3(0f, 0.5f, 0.23f), new Vector3(0.3f, 0.9f, 0.02f));
-            Assert.IsTrue(FillerRules.Clear(FillerRules.LootBox(pills, narrow, fwd, 0.44f, false, 0f), Zones(-0.12f, 0.12f, 0, false, 0.06f, 0.68f, -0.17f, 0.205f)));
+                    Assert.AreEqual(FillerRules.Pick(7, prop, 3, n), FillerRules.Pick(7, prop, 3, n));
+                }
         }
 
         // ------------------------------------------------------------------ the built prefabs (Stealth → Build Missing Assets / REBUILD=…)
@@ -214,16 +126,16 @@ namespace Stealth.Tests
         static GameObject Prop(string name) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab");
 
         [Test]
-        public void TheFillerIsSceneryAndKeepsToItsZones()
+        public void TheFillerIsBooksAndMagazinesInMutedCovers()
         {
             var art = TestAssets.LevelArt;
-            int withFiller = 0;
+            var tones = new HashSet<string>(PropFiller.Tones);
+            var kinds = new List<PropKind>();
             foreach (PropKind kind in System.Enum.GetValues(typeof(PropKind)))
             {
                 var prefab = art.Prop(kind);
                 if (prefab == null || !prefab.TryGetComponent<PropFiller>(out var filler)) continue;
-                withFiller++;
-                var storage = prefab.GetComponent<Storage>();
+                kinds.Add(kind);
                 foreach (var set in filler.Sets)
                 {
                     Assert.IsNotNull(set.Root, $"{kind}: a set without its looks");
@@ -233,29 +145,14 @@ namespace Stealth.Tests
                     foreach (var r in set.Root.GetComponentsInChildren<MeshRenderer>(true))
                     {
                         Assert.IsFalse(r.gameObject.activeSelf, $"{kind}: a look shown before the house picks it");
-                        foreach (var m in r.sharedMaterials) Assert.That(m.name, Is.EqualTo("Filler").Or.EqualTo("FillerPale"), $"{kind}: filler of another material");
-                    }
-                    if (set.Part < 0) continue;
-                    Assert.IsNotNull(storage, $"{kind}: compartment filler on what does not open");
-                    Assert.IsNotEmpty(set.Zones, $"{kind}: compartment {set.Part}'s filler says nowhere where it stands");
-                    // each look's mesh inside its zones (a centimetre's slack), with the parts closed
-                    for (int look = 0; look < set.Root.childCount; look++)
-                    {
-                        if (!set.Root.GetChild(look).TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
-                        var zones = set.Zones.Where((z, i) => set.ZoneLook[i] == look).ToList();
-                        Assert.IsNotEmpty(zones, $"{kind}: look {look} of compartment {set.Part} has filler and no zone");
-                        var toRoot = prefab.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
-                        foreach (var v in mf.sharedMesh.vertices)
-                        {
-                            var p = toRoot.MultiplyPoint3x4(v);
-                            Assert.IsTrue(zones.Any(z => { z.Expand(0.04f); return z.Contains(p); }), $"{kind}: compartment {set.Part}'s filler at {p} out of its zones");
-                        }
+                        foreach (var m in r.sharedMaterials) Assert.IsTrue(tones.Contains(m.name), $"{kind}: filler in {m.name}, not a muted cover");
                     }
                 }
             }
-            Assert.Greater(withFiller, 10, "the bookcases, the racks and what opens have filler");
-            foreach (var name in new[] { "Bookshelf", "TallBookcase", "MagazineRack", "ShoeRack", "Cabinet", "Fridge", "Wardrobe" })
-                Assert.IsNotNull(Prop(name)?.GetComponent<PropFiller>(), $"{name} has no filler");
+            // (user, 2026-12-14: grey things in drawers and cupboards misled the players — only the books and the magazines stay)
+            CollectionAssert.AreEquivalent(new[] { PropKind.Bookshelf, PropKind.TallBookcase, PropKind.MagazineRack }, kinds, "the furniture with filler");
+            foreach (var name in new[] { "Cabinet", "Fridge", "Desk", "Lockers" })
+                Assert.IsNull(Prop(name)?.GetComponentInChildren<PropFiller>(true), $"{name}: filler in what opens");
         }
 
         [Test]

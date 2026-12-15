@@ -25,6 +25,8 @@ namespace Stealth.Level
             if (f == 0) // the shaft down to the basement, the exit hatch's well (3 x 3 cells each)
                 holes.AddRange(Layout.ShaftHoles);
             if (Layout.SealedRoom >= 0 && Layout.Plan.Rooms[Layout.SealedRoom].Floor + 1 == f) holes.Add(Layout.SealedHole); // the hatch down into the conspiracy room
+            var (boardOnly, deckOnly) = Slopes(f - 1);
+            bool Slope(int x, int z) => boardOnly.Contains(new Vector2Int(x / 2, z / 2)) || deckOnly.Contains(new Vector2Int(x / 2, z / 2));
             bool Solid(int x, int z)
             {
                 var k = plan.KindAt(f, x, z);
@@ -37,10 +39,63 @@ namespace Stealth.Level
             float y = f == 0 ? -0.1f : LevelLayout.FloorY(f) - LevelMetrics.SlabThickness / 2f;
             // the ducts of the void under this floor run through it: a deck on top, a ceiling board under (a grate's hole in it)
             var net = f >= 1 && f - 1 < Layout.Vents.Count ? Layout.Vents[f - 1] : null;
-            bool Duct(int x, int z) => net != null && net.Cells.Contains(new Vector2Int(x / 2, z / 2));
-            foreach (var r in LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => Solid(x, z) && !Duct(x, z)))
+            bool Duct(int x, int z) => net != null && net.Hollow.Contains(new Vector2Int(x, z));
+            foreach (var r in LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => Solid(x, z) && !Duct(x, z) && !Slope(x, z)))
                 SlabPiece(f == 0 ? "Floor" : "Slab", Art.FloorSlab, r, y, thick, f, true);
             if (net != null) DuctPieces(Art.FloorSlab, net, (x, z) => Solid(x, z) && Duct(x, z), f, LevelLayout.FloorY(f));
+            SlopePieces(Art.FloorSlab, boardOnly, deckOnly, f, LevelLayout.FloorY(f));
+        }
+
+        /// <summary>
+        /// The duct cells of storey <paramref name="v"/>'s void a slope between storeys runs through (<see cref="PlanRiser"/>,
+        /// the open ones): where it leaves the void for the storey above (the room's ceiling board stays, nothing over it)
+        /// and where it comes up from the storey below (the deck of the floor above stays, nothing under it).
+        /// </summary>
+        (HashSet<Vector2Int> boardOnly, HashSet<Vector2Int> deckOnly) Slopes(int v)
+        {
+            var board = new HashSet<Vector2Int>();
+            var deck = new HashSet<Vector2Int>();
+            for (int i = 0; v >= 0 && i < Plan.Risers.Count; i++)
+            {
+                var s = Plan.Risers[i];
+                if (!VentPlan.Open(Layout, i)) continue;
+                if (s.Floor == v) for (int k = 0; k < PlanRiser.Run; k++) board.Add(s.Slope(k));
+                else if (s.Floor + 1 == v) for (int k = 0; k < PlanRiser.Run; k++) deck.Add(s.Slope(k));
+            }
+            return (board, deck);
+        }
+
+        /// <summary>Over a slope's cells: the ceiling board of the room under the lower void, the deck over the upper one.</summary>
+        void SlopePieces(GameObject prefab, HashSet<Vector2Int> boardOnly, HashSet<Vector2Int> deckOnly, int floor, float top)
+        {
+            var plan = Plan;
+            if (deckOnly.Count > 0)
+                foreach (var r in LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => deckOnly.Contains(new Vector2Int(x / 2, z / 2))))
+                {
+                    SlabPiece("Deck", prefab, r, top - LevelMetrics.DeckThickness / 2f, LevelMetrics.DeckThickness, floor, floor < Layout.Floors);
+                    // (the slope comes up through the ceiling of the storey under it: no ceiling finish there — it closed the
+                    // slope's top, user 2026-12-15)
+                    Shell.CeilingHoles.Add(new CeilingHole { Floor = floor - 1, Area = new Rect(r.xMin * HousePlan.Res, r.yMin * HousePlan.Res, r.width * HousePlan.Res, r.height * HousePlan.Res) });
+                }
+            if (boardOnly.Count > 0)
+                foreach (var r in LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => boardOnly.Contains(new Vector2Int(x / 2, z / 2))))
+                {
+                    SlabPiece("CeilingBoard", Art.FloorSlab, r, top - LevelMetrics.SlabThickness + LevelMetrics.CeilingBoard / 2f, LevelMetrics.CeilingBoard, floor, false);
+                    // (no floor over it, so no floor's ceiling finish under it: the room under the slope's foot showed bare board)
+                    Shell.Boards.Add(new FloorRect { Min = new Vector2(r.xMin, r.yMin) * HousePlan.Res, Max = new Vector2(r.xMax, r.yMax) * HousePlan.Res, Y = top, Floor = floor });
+                }
+        }
+
+        /// <summary>The sloped ducts between storeys (the open ones, <see cref="VentPlan.Open"/>).</summary>
+        internal void BuildRisers()
+        {
+            if (Art.DuctRiser == null) return;
+            for (int i = 0; i < Plan.Risers.Count; i++)
+            {
+                if (!VentPlan.Open(Layout, i)) continue;
+                var s = Plan.Risers[i];
+                Place(Art.DuctRiser, $"DuctRiser_{i}", s.Foot, Quaternion.LookRotation(new Vector3(s.Dir.x, 0f, s.Dir.y)));
+            }
         }
 
         void SlabPiece(string name, GameObject prefab, RectInt r, float y, float thick, int floor, bool floorFinish)
@@ -88,8 +143,10 @@ namespace Stealth.Level
             float y = LevelLayout.FloorY(top + 1) - LevelMetrics.SlabThickness / 2f;
             var net = top < Layout.Vents.Count ? Layout.Vents[top] : null;
             bool In(int x, int z) => x >= 0 && z >= 0 && x < Plan.NX && z < Plan.NZ && Plan.KindAt(top, x, z) != CellKind.Outside;
-            bool Duct(int x, int z) => net != null && net.Cells.Contains(new Vector2Int(x / 2, z / 2));
-            foreach (var r in LevelGeometry.Rectangles(Plan.NX, Plan.NZ, (x, z) => In(x, z) && !Duct(x, z)))
+            bool Duct(int x, int z) => net != null && net.Hollow.Contains(new Vector2Int(x, z));
+            var (boardOnly, deckOnly) = Slopes(top);
+            bool Slope(int x, int z) => deckOnly.Contains(new Vector2Int(x / 2, z / 2)) || boardOnly.Contains(new Vector2Int(x / 2, z / 2));
+            foreach (var r in LevelGeometry.Rectangles(Plan.NX, Plan.NZ, (x, z) => In(x, z) && !Duct(x, z) && !Slope(x, z)))
             {
                 // the eaves: 0.2 m over the facade, only on the sides where the building ends
                 bool Edge(int x0c, int x1c, int z0c, int z1c)
@@ -103,6 +160,7 @@ namespace Stealth.Level
                 Block(Art.Roof, "Roof", new Vector3((x0 + x1) / 2f, y, (z0 + z1) / 2f), new Vector3(x1 - x0, LevelMetrics.SlabThickness, z1 - z0));
             }
             if (net != null) DuctPieces(Art.Roof, net, (x, z) => In(x, z) && Duct(x, z), Layout.Floors, LevelLayout.FloorY(top + 1));
+            SlopePieces(Art.Roof, boardOnly, deckOnly, Layout.Floors, LevelLayout.FloorY(top + 1));
         }
 
         /// <summary>Ground under the building (holes where the shafts go down) and the invisible fence round the yard.</summary>

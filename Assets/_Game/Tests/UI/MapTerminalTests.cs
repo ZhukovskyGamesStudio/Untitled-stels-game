@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Stealth.Tests
 {
-    /// <summary>The HUD has no map: the map is a terminal's (TerminalKind.Map), and every kind of house has one.</summary>
+    /// <summary>The HUD has no map key: the map is a terminal's (TerminalKind.Map), and every kind of house has one.</summary>
     public class MapTerminalTests
     {
         [Test]
@@ -46,11 +46,13 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void AtAMapTerminalOnlyItsMonitorsShow()
+        public void AtAMapTerminalTheKeysFlipTheFloors()
         {
-            // its floors are on its monitors, all at once: nothing to flip, nothing on the screen (E or Esc stands up, as at a safe)
-            var c = new PromptContext { AtTerminal = true, SittingKind = TerminalKind.Map };
-            CollectionAssert.IsEmpty(HintRules.Collect(c, new List<Hint>()));
+            // the big map on the whole screen, a floor at a time (user, 2026-12-14: the old way back): E stands up, the wheel flips
+            var c = new PromptContext { AtTerminal = true, SittingKind = TerminalKind.Map, BigMap = true };
+            var hints = HintRules.Collect(c, new List<Hint>());
+            Assert.AreEqual(2, hints.Count);
+            Assert.AreEqual(Loc.T("hint.map.floor"), hints[1].Text);
             Assert.IsFalse(ReticleRules.Choose(c).Visible);
         }
 

@@ -53,6 +53,9 @@ namespace Stealth.Player
 
         internal float TerminalHold;
 
+        /// <summary>The floor the map terminal's big map shows (the wheel, A/D or the mouse buttons flip it).</summary>
+        internal int Floor;
+
         /// <summary>How long E has been down at the terminal (−1: this press does not count — it sat us down, or it hacked).</summary>
         float m_TerminalPress = -1f;
 
@@ -83,8 +86,10 @@ namespace Stealth.Player
         void TerminalKeySound() => Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.TerminalKey : null, m_Player.Hands, 0.7f, Audio.Sfx.Group.Items);
 
         /// <summary>
-        /// Owner: E at a terminal sits down at it — no screen of the HUD: the eyes go to its monitors (<see cref="ShowTerminalView"/>),
-        /// they show what it does (the cameras' pictures, the floors' maps, the hacking list). At the hacking terminal A/D (or the
+        /// Owner: E at a terminal sits down at it. At a map terminal the house's map opens on the whole screen (the HUD's big
+        /// map, one floor at a time: the wheel, A/D or the mouse buttons flip the floors — user, 2026-12-14: the old way back);
+        /// at the others the eyes go to its monitors (<see cref="ShowTerminalView"/>), they show what it does (the cameras'
+        /// pictures, the hacking list). At the hacking terminal A/D (or the
         /// mouse buttons, the wheel) pick a robot on its list and holding E hacks it (a charge of the terminal is spent on the
         /// server). A tap of E or Esc stands up.
         /// </summary>
@@ -120,9 +125,23 @@ namespace Stealth.Player
                 TurnPowerDial(t);
                 return;
             }
+            if (t.Kind == TerminalKind.Map)
+            {
+                // the big map: a floor at a time
+                m_Player.TerminalView = null;
+                TerminalList.Clear();
+                float scroll = Controls.Wheel;
+                int step = (Controls.Pressed(GameAction.Right) || Controls.ClickPressed || scroll > 0f ? 1 : 0)
+                         - (Controls.Pressed(GameAction.Left) || Controls.AltClickPressed || scroll < 0f ? 1 : 0);
+                int floors = Mathf.Max(1, ActiveLevel.Layout != null ? ActiveLevel.Layout.Floors : 1);
+                int floor = Mathf.Clamp(Floor + step, 0, floors - 1);
+                if (floor != Floor) TerminalKeySound();
+                Floor = floor;
+                return;
+            }
             if (t.Kind != TerminalKind.Hacking)
             {
-                // the cameras and the map: all on the monitors at once — nothing to flip through, nothing to steer
+                // the cameras: all on the monitors at once — nothing to flip through, nothing to steer
                 m_Player.TerminalView = null;
                 TerminalList.Clear();
                 return;
@@ -177,6 +196,7 @@ namespace Stealth.Player
             m_Player.TerminalView = null;
             TerminalAt = 0;
             TerminalHold = 0f;
+            Floor = Mathf.Max(0, LevelLayout.FloorOf(m_Player.transform.position.y)); // the map opens on the floor one stands on
             m_TerminalWaitRelease = waitRelease; // the E that sat us down is not a hack
             m_TerminalPress = waitRelease ? -1f : 0f; // …nor a tap to leave
             m_TerminalLook = 0f;
@@ -212,7 +232,7 @@ namespace Stealth.Player
         {
             var t = m_Player.UsingTerminal;
             var head = m_Player.Camera.transform.parent;
-            if (t == null || head == null || !t.ViewPose(m_Player.Camera.fieldOfView, m_Player.Camera.aspect, out var at, out var rotation)) return;
+            if (t == null || head == null || t.Kind == TerminalKind.Map || !t.ViewPose(m_Player.Camera.fieldOfView, m_Player.Camera.aspect, out var at, out var rotation)) return;
             m_TerminalLook = Mathf.MoveTowards(m_TerminalLook, 1f, TerminalLookRate * Time.unscaledDeltaTime);
             float k = m_TerminalLook * m_TerminalLook * (3f - 2f * m_TerminalLook);
             m_Player.Camera.transform.SetPositionAndRotation(Vector3.Lerp(head.position, at, k), Quaternion.Slerp(head.rotation, rotation, k));

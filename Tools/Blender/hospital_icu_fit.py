@@ -95,7 +95,9 @@ def model_icu_wall_counter():
     subway tile to the wall cabinets (its tiles are the finish's: surface tile_subway); the wall cabinets four veneer
     doors with vertical pulls at their lower meeting corners and a light strip under their front edge; a dark smoke
     paper towel dispenser (a towel hanging from its slot) and a white soap dispenser on the tiles either side of the tap.
-    Nothing moves: the drawers and doors are static detail, as asked.
+    The drawers and doors open (Items.Storage) over hollow carcasses: BodyDrawer{n} with their trays, the doors named
+    with their hinge side (BodyDoorL{n} / BodyDoorR{n}: the pulls decide it, not the rule of pairs), a shelf behind
+    each single door; a pull rides on its part (AccentHandleDrawer{n} / AccentHandleDoor{n}).
 
     What reads at 3-5 m: the dark wood blocks top and bottom with the bright white top between, the pale tile band,
     the dark dispenser, the tap's arch, the bright pulls on the dark fronts and the shadow line of the plinth.
@@ -113,8 +115,13 @@ def model_icu_wall_counter():
     add(P, "TrimTop", slab, s.rbox((2.4, 0.015, 0.1), (0, yb - 0.0075, top + 0.045), r=0.004, seg=2))
     # ---- the tiles from the upstand to the wall cabinets (8 mm on the wall)
     add(P, "AccentTile", s.rbox((2.398, 0.008, 1.455 - 1.008), (0, yb - 0.004, (1.008 + 1.455) / 2), r=0.001, seg=1))
-    # ---- base cabinets: the carcass (one block: nothing opens), the plinth
-    add(P, "Body", s.rbox((2.38, 0.565, top - 0.03 - 0.1 + 0.004), (0, 0.0175, (0.1 + top - 0.026) / 2), r=0.003, seg=1))
+    # ---- base cabinets: the hollow carcass (no top board of its own: the slab is its top, the bowl hangs in), the
+    # compartments parted at x -0.6, 0 and 0.6 (the drawers', the single door's, the sink's, the narrow door's), a shelf
+    # behind each single door; the plinth
+    add(P, "Body", *s.cupboard(-1.19, 1.19, -0.265, 0.30, 0.1, top - 0.026, t=0.018, top=False, dividers=(-0.6, 0.0, 0.6),
+                               r=0.003))
+    for x0, x1 in ((-0.591, -0.009), (0.609, 1.172)):
+        add(P, "Body", s.rbox((x1 - x0 + 0.008, 0.52, 0.018), ((x0 + x1) / 2, 0.025, 0.5), r=0.002, seg=1))
     add(P, "AccentKick", s.rbox((2.34, 0.5, 0.104), (0, 0.03, 0.052), r=0.003, seg=1))
     yf, zb, zt = -0.285, 0.104, top - 0.036                  # the fronts' faces, bottom and top (a shadow under the top)
     fronts = []
@@ -127,13 +134,19 @@ def model_icu_wall_counter():
                ((0.0015, 0.2985), (zb, zt), "door", 1),      # the pair under the sink (pulls at the meeting edges),
                ((0.3015, 0.5985), (zb, zt), "door", -1),
                ((0.6015, 1.188), (zb, zt), "door", -1)]      # a single door, its pull at its left edge
+    n = 0
     for (x0, x1), (z0, z1), kind, side in fronts:
-        add(P, "Body", s.rbox((x1 - x0, 0.022, z1 - z0), ((x0 + x1) / 2, yf + 0.011, (z0 + z1) / 2), r=0.003, seg=2))
+        front = s.rbox((x1 - x0, 0.022, z1 - z0), ((x0 + x1) / 2, yf + 0.011, (z0 + z1) / 2), r=0.003, seg=2)
         if kind == "drawer":
-            add(P, "AccentHandle", *pull((x0 + x1) / 2, z1 - 0.05, yf, out=-1, length=0.22, r=0.006, stand=0.019))
-        else:
+            P[f"BodyDrawer{n}"] = [front] + s.tray(x0 + 0.02, x1 - 0.02, yf + 0.024, 0.27, z0 + 0.012, z1 - z0 - 0.03,
+                                                   t=0.01, r=0.0)
+            P[f"AccentHandleDrawer{n}"] = pull((x0 + x1) / 2, z1 - 0.05, yf, out=-1, length=0.22, r=0.006, stand=0.019)
+        else:                                                # (the pull at +X: hinged at -X, the model's right in Unity)
             px = x1 - 0.045 if side > 0 else x0 + 0.045
-            add(P, "AccentHandle", *pull(px, z1 - 0.12, yf, out=-1, length=0.16, vertical=True, r=0.006, stand=0.019))
+            hinge = "R" if side > 0 else "L"
+            P[f"BodyDoor{hinge}{n}"] = [front]
+            P[f"AccentHandleDoor{n}"] = pull(px, z1 - 0.12, yf, out=-1, length=0.16, vertical=True, r=0.006, stand=0.019)
+        n += 1
     # ---- the sink: an under-mounted steel bowl (its rim 3 mm up into the slab, the slab's lip 5 mm over it), a drain
     bz0 = top - 0.027 - 0.18
     add(P, "AccentSink", hollow_box((0.52, 0.40, 0.18), (sx_, sy_, bz0 + 0.09), 0.015, r=0.02))
@@ -149,15 +162,18 @@ def model_icu_wall_counter():
         add(P, "TrimTap", s.rcyl(0.014, 0.05, (sx_ + sx * 0.03, ty, top + 0.06), axis="X", seg=12, r=0.003, bevel_seg=1),
             s.rbox((0.12, 0.016, 0.006), (sx_ + sx * 0.11, ty - 0.01, top + 0.075), r=0.003, seg=1,
                    rot=(0, sx * 12 * DEG, sx * 8 * DEG)))
-    # ---- the wall cabinets: carcass, four doors, pulls at the pairs' lower meeting corners, the light strip
+    # ---- the wall cabinets: a hollow carcass of two compartments with a shelf, four doors (two pairs opening from the
+    # middle), pulls at the pairs' lower meeting corners, the light strip
     u0, u1, uyf = 1.45, 2.2, -0.04
-    add(P, "Body", s.rbox((2.38, yb - uyf - 0.022, u1 - u0), (0, (uyf + 0.022 + yb) / 2, (u0 + u1) / 2), r=0.003, seg=1))
+    add(P, "Body", *s.cupboard(-1.19, 1.19, uyf + 0.022, yb, u0, u1, t=0.018, dividers=(0.0,), shelves=(1.83,), r=0.003))
     dw = (2.376 - 3 * 0.003) / 4
     for k in range(4):
         x0 = -1.188 + k * (dw + 0.003)
-        add(P, "Body", s.rbox((dw, 0.022, u1 - u0 - 0.006), (x0 + dw / 2, uyf + 0.011, (u0 + u1) / 2), r=0.003, seg=2))
         px = x0 + dw - 0.045 if k % 2 == 0 else x0 + 0.045
-        add(P, "AccentHandle", *pull(px, u0 + 0.12, uyf, out=-1, length=0.16, vertical=True, r=0.006, stand=0.026))
+        hinge = "R" if k % 2 == 0 else "L"
+        P[f"BodyDoor{hinge}{n}"] = [s.rbox((dw, 0.022, u1 - u0 - 0.006), (x0 + dw / 2, uyf + 0.011, (u0 + u1) / 2), r=0.003, seg=2)]
+        P[f"AccentHandleDoor{n}"] = pull(px, u0 + 0.12, uyf, out=-1, length=0.16, vertical=True, r=0.006, stand=0.026)
+        n += 1
     add(P, "AccentLight", s.rbox((2.2, 0.03, 0.014), (0, uyf + 0.06, u0 - 0.005), r=0.004, seg=1))
     # ---- the paper towel dispenser (dark smoke), a towel from its slot; the soap dispenser (white, a dark window)
     tx = -0.13

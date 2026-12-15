@@ -65,6 +65,7 @@ namespace Stealth.Level
             for (int f = 0; f < l.Floors; f++) m_Slabs.BuildSlab(f);
             m_Slabs.BuildRoof();
             m_Slabs.BuildGrates();
+            m_Slabs.BuildRisers();
             m_Slabs.BuildYard();
             yield return true;
 

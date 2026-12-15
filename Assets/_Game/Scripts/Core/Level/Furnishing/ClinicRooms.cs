@@ -46,6 +46,13 @@ namespace Stealth.Level
             return cubicles && roll == 0 ? IcuLayout.Cubicles : IcuLayout.OpenBay;
         }
 
+        /// <summary>
+        /// A general hospital's imaging room holds a CT scanner (pure; else the X-ray table and tube stand): by the house's seed
+        /// and the room, a stream of its own — plain radiography is most of a department's rooms, the scanner a big room's
+        /// now and then.
+        /// </summary>
+        public static bool ScannerOf(int seed, PlanRoom room) => room.Area >= 40f && new System.Random(LevelRandom.Mix(seed, Salt.Scanner, room.Id)).Next(100) < 40;
+
         /// <summary>What a records archive is (pure): by the house's seed and the room, a stream of its own — one in three each.</summary>
         public static ArchiveLayout ArchiveLayoutOf(int seed, int room) => (ArchiveLayout)new System.Random(LevelRandom.Mix(seed, Salt.Archive, room)).Next(3);
 

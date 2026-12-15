@@ -217,16 +217,22 @@ namespace Stealth.Level
             var hole = l.SealedHole;
             var b = room.Bounds;
             float y = LevelLayout.FloorY(room.Floor);
-            var options = new (Vector3 at, float yaw)[]
+            // the middle of each side first, then its quarters (an L-shaped room's bounds run past its walls: a spot there
+            // stood outside it, facing a neighbour)
+            var options = new List<(Vector3 at, float yaw)>();
+            foreach (float t in new[] { 0.5f, 0.25f, 0.75f })
             {
-                (new Vector3(b.center.x, y, b.yMax - 0.12f), 180f),
-                (new Vector3(b.center.x, y, b.yMin + 0.12f), 0f),
-                (new Vector3(b.xMax - 0.12f, y, b.center.y), 270f),
-                (new Vector3(b.xMin + 0.12f, y, b.center.y), 90f),
-            };
+                float x = Mathf.Lerp(b.xMin, b.xMax, t), z = Mathf.Lerp(b.yMin, b.yMax, t);
+                options.Add((new Vector3(x, y, b.yMax - 0.12f), 180f));
+                options.Add((new Vector3(x, y, b.yMin + 0.12f), 0f));
+                options.Add((new Vector3(b.xMax - 0.12f, y, z), 270f));
+                options.Add((new Vector3(b.xMin + 0.12f, y, z), 90f));
+            }
             foreach (var (at, yaw) in options)
             {
                 if (hole.Contains(new Vector2(at.x, at.z))) continue;
+                var front = at + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * 0.35f;
+                if (l.Plan.RoomAt(at + Vector3.up * 0.3f)?.Id != room.Id || l.Plan.RoomAt(front + Vector3.up * 0.3f)?.Id != room.Id) continue;
                 bool door = false;
                 foreach (var d in l.Doorways)
                     if ((d.RoomA == room.Id || d.RoomB == room.Id) && (d.Position - at).sqrMagnitude < 1.2f * 1.2f) door = true;

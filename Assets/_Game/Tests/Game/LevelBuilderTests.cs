@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Stealth.Game;
 using Stealth.Level;
+using Stealth.Player;
 using UnityEditor;
 using UnityEngine;
 
@@ -36,6 +38,186 @@ namespace Stealth.Tests
             if (ActiveLevel.Layout != layout || ActiveLevel.Root == null)
                 ActiveLevel.Load(layout, TestAssets.LevelArt);
             return ActiveLevel.Root;
+        }
+
+        /// <summary>
+        /// The slab's own parts round a duct and what belongs in it: nothing else may reach into its hollow. (A wall that
+        /// goes up to the next floor — the facade, a stair hole's band — is a duct's side: half its thickness lies in the
+        /// hollow's edge cell, and so does its post.)
+        /// </summary>
+        static readonly string[] DuctParts = { "Slab", "Deck", "CeilingBoard", "Floor", "Roof", "VentGrate", "DuctRiser", "Wall", "WallPost" };
+
+        [Test]
+        public void NothingReachesIntoTheDucts()
+        {
+            // (user, 2026-12-15: pieces stuck through the duct) — every mesh of a built house but the slab round the ducts, the
+            // grates and the slopes is sampled over its triangles: no point lies in a duct's hollow (between the room's ceiling
+            // board and the deck of the floor above, a few centimetres in from its sides)
+            var hits = new Dictionary<string, (int count, Vector3 at)>();
+            foreach (var (seed, house) in new[] { (99991, 4), (7, 1), (HouseKinds.SeedOf(HouseKind.Hospital, 2, 5), 2), (HouseKinds.SeedOf(HouseKind.Hospital, 3, 5), 3) })
+            {
+                var root = Built(out var l, seed, house);
+                foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
+                {
+                    var top = mf.transform;
+                    while (top.parent != null && top.parent != root.transform) top = top.parent;
+                    if (DuctParts.Any(n => top.name == n || top.name.StartsWith(n + "_")) || mf.sharedMesh == null) continue;
+                    var r = mf.GetComponent<Renderer>();
+                    if (r == null) continue; // (a piece merged into its room's batch is hidden, not gone: it names the culprit)
+                    if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue; // (a lamp's speck in the slab, ShadowCache: never seen)
+                    var b = r.bounds;
+                    if (!l.Vents.Any(n => b.max.y > Band(n).lo && b.min.y < Band(n).hi)) continue;
+                    var v = mf.sharedMesh.vertices;
+                    var t = mf.sharedMesh.triangles;
+                    var m = mf.transform.localToWorldMatrix;
+                    for (int i = 0; i < t.Length; i += 3)
+                    {
+                        Vector3 a = m.MultiplyPoint3x4(v[t[i]]), c = m.MultiplyPoint3x4(v[t[i + 1]]), d = m.MultiplyPoint3x4(v[t[i + 2]]);
+                        for (int u = 0; u <= 6; u++)
+                            for (int w = 0; u + w <= 6; w++)
+                            {
+                                var q = a + (c - a) * (u / 6f) + (d - a) * (w / 6f);
+                                if (!InDuct(l, q)) continue;
+                                string key = $"{seed}:{top.name}/{mf.name}";
+                                hits[key] = (hits.TryGetValue(key, out var h) ? h.count + 1 : 1, hits.TryGetValue(key, out h) ? h.at : q);
+                                goto next;
+                            }
+                        next:;
+                    }
+                }
+            }
+            Assert.IsEmpty(hits, "in the ducts: " + string.Join("; ", hits.OrderByDescending(h => h.Value.count).Take(40).Select(h => $"{h.Key} x{h.Value.count} at {h.Value.at}")));
+        }
+
+        [Test]
+        public void ACrouchingPlayerFitsAlongEverySlope()
+        {
+            // (user, 2026-12-15: a slope between storeys was closed at its top, then at its foot) — a crouching player's
+            // capsule, a little thinner, is stood every 10 cm along each open slope from the middle of its lower void's
+            // end cell to its upper one's: nothing solid may overlap it
+            var hits = new Dictionary<string, (int count, Vector3 at)>();
+            int checkedSlopes = 0;
+            const float r = PlayerController.BodyRadius - 0.01f, lift = 0.36f;
+            float span = PlayerController.CrouchHeight - 2f * PlayerController.BodyRadius;
+            foreach (var (seed, house) in new[] { (99991, 4), (7, 1), (HouseKinds.SeedOf(HouseKind.Hospital, 2, 5), 2), (HouseKinds.SeedOf(HouseKind.Hospital, 3, 5), 3), (1663355657, 0) })
+            {
+                Built(out var l, seed, house);
+                Physics.SyncTransforms();
+                for (int i = 0; i < l.Plan.Risers.Count; i++)
+                {
+                    if (!VentPlan.Open(l, i)) continue;
+                    checkedSlopes++;
+                    var s = l.Plan.Risers[i];
+                    var dir = new Vector2(s.Dir.x, s.Dir.y);
+                    var low = VentPlan.CellCenterXZ(s.Low);
+                    float y0 = StorageBotRules.DuctFloor(s.Floor) - 0.02f, run = PlanRiser.Run * VentPlan.Res;
+                    for (float d = 0f; d <= run + VentPlan.Res + 0.001f; d += 0.1f)
+                    {
+                        float along = Mathf.Clamp(d - VentPlan.Res / 2f, 0f, run); // (half a cell flat, the slope, half a cell flat)
+                        var p = low + dir * d;
+                        float y = y0 + along / run * LevelMetrics.FloorHeight;
+                        var a = new Vector3(p.x, y + lift, p.y);
+                        foreach (var c in Physics.OverlapCapsule(a, a + Vector3.up * span, r, ~0, QueryTriggerInteraction.Ignore))
+                        {
+                            var top = c.transform;
+                            while (top.parent != null && top.parent != ActiveLevel.Root.transform) top = top.parent;
+                            string key = $"{seed}:{i}:{top.name}/{c.name}";
+                            hits[key] = (hits.TryGetValue(key, out var h) ? h.count + 1 : 1, hits.TryGetValue(key, out h) ? h.at : a);
+                        }
+                    }
+                }
+            }
+            Assert.Greater(checkedSlopes, 0, "the houses have open slopes to check");
+            Assert.IsEmpty(hits, $"in the way along {checkedSlopes} slopes: " + string.Join("; ", hits.OrderByDescending(h => h.Value.count).Take(40).Select(h => $"{h.Key} x{h.Value.count} at {h.Value.at}")));
+        }
+
+        [Test]
+        public void NothingIsDrawnAcrossASlope()
+        {
+            // (user, 2026-12-15: a floor seen across a slope's foot from its top) — every mesh of a built house but the slope's
+            // own is sampled over its triangles: no point lies inside an open slope's duct (from the middle of its lower end
+            // cell to its upper one's, between its floor and ceiling, clear of its sides)
+            var hits = new Dictionary<string, (int count, Vector3 at)>();
+            int checkedSlopes = 0;
+            foreach (var (seed, house) in new[] { (99991, 4), (7, 1), (HouseKinds.SeedOf(HouseKind.Hospital, 2, 5), 2), (HouseKinds.SeedOf(HouseKind.Hospital, 3, 5), 3), (1663355657, 0) })
+            {
+                var root = Built(out var l, seed, house);
+                var slopes = Enumerable.Range(0, l.Plan.Risers.Count).Where(i => VentPlan.Open(l, i)).Select(i => l.Plan.Risers[i]).ToList();
+                checkedSlopes += slopes.Count;
+                if (slopes.Count == 0) continue;
+                foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var top = mf.transform;
+                    while (top.parent != null && top.parent != root.transform) top = top.parent;
+                    if (top.name.StartsWith("DuctRiser") || mf.name == "Halo" || mf.sharedMesh == null) continue; // (a lamp's glow on the ceiling crosses every wall)
+                    var r = mf.GetComponent<Renderer>();
+                    if (r == null || r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;
+                    var b = r.bounds;
+                    if (!slopes.Any(s => SlopeBox(s).Intersects(b))) continue;
+                    var v = mf.sharedMesh.vertices;
+                    var t = mf.sharedMesh.triangles;
+                    var m = mf.transform.localToWorldMatrix;
+                    for (int i = 0; i < t.Length; i += 3)
+                    {
+                        Vector3 a = m.MultiplyPoint3x4(v[t[i]]), c = m.MultiplyPoint3x4(v[t[i + 1]]), d = m.MultiplyPoint3x4(v[t[i + 2]]);
+                        for (int u = 0; u <= 8; u++)
+                            for (int w = 0; u + w <= 8; w++)
+                            {
+                                var q = a + (c - a) * (u / 8f) + (d - a) * (w / 8f);
+                                if (!slopes.Any(s => InSlope(s, q))) continue;
+                                string key = $"{seed}:{top.name}/{mf.name}";
+                                hits[key] = (hits.TryGetValue(key, out var h) ? h.count + 1 : 1, hits.TryGetValue(key, out h) ? h.at : q);
+                                goto next;
+                            }
+                        next:;
+                    }
+                }
+            }
+            Assert.Greater(checkedSlopes, 0, "the houses have open slopes to check");
+            Assert.IsEmpty(hits, $"across {checkedSlopes} slopes: " + string.Join("; ", hits.OrderByDescending(h => h.Value.count).Take(40).Select(h => $"{h.Key} x{h.Value.count} at {h.Value.at}")));
+        }
+
+        static Bounds SlopeBox(PlanRiser s)
+        {
+            var a = VentPlan.CellCenterXZ(s.Low);
+            var c = VentPlan.CellCenterXZ(s.High);
+            float y0 = StorageBotRules.DuctFloor(s.Floor);
+            var box = new Bounds(new Vector3(a.x, y0, a.y), Vector3.one * VentPlan.Res);
+            box.Encapsulate(new Bounds(new Vector3(c.x, y0 + LevelMetrics.FloorHeight + LevelMetrics.VoidHeight, c.y), Vector3.one * VentPlan.Res));
+            return box;
+        }
+
+        /// <summary>
+        /// A point inside slope <paramref name="s"/>'s duct: from the middle of its lower end cell to its upper one's, 8 cm
+        /// clear of its floor (the end wall of the room it rises through stands under its last 0.15 m, its top 6 cm over the slope there), 3 cm of its ceiling and 0.32 m of its sides (the facade, flush with one, takes 0.3 m off it: <see cref="PlanRiser.AcrossFrom"/>; the capsule of <see cref="ACrouchingPlayerFitsAlongEverySlope"/> still passes).
+        /// </summary>
+        static bool InSlope(PlanRiser s, Vector3 q)
+        {
+            var dir = new Vector2(s.Dir.x, s.Dir.y);
+            var rel = new Vector2(q.x, q.z) - VentPlan.CellCenterXZ(s.Low);
+            float d = Vector2.Dot(rel, dir), across = Mathf.Abs(rel.x * dir.y - rel.y * dir.x);
+            float run = PlanRiser.Run * VentPlan.Res;
+            if (d < 0f || d > run + VentPlan.Res || across > VentPlan.Res / 2f - 0.32f) return false;
+            float floor = StorageBotRules.DuctFloor(s.Floor) - 0.02f + Mathf.Clamp(d - VentPlan.Res / 2f, 0f, run) / run * LevelMetrics.FloorHeight;
+            return q.y > floor + 0.08f && q.y < floor + LevelMetrics.VoidHeight - LevelMetrics.CeilingBoard - 0.03f;
+        }
+
+        static (float lo, float hi) Band(VentNet n) =>
+            (LevelLayout.FloorY(n.Floor) + LevelMetrics.WallHeight + LevelMetrics.CeilingBoard + 0.03f, LevelLayout.FloorY(n.Floor + 1) - LevelMetrics.DeckThickness - 0.03f);
+
+        /// <summary>A point in some storey's duct hollow, 3 cm in from its sides.</summary>
+        static bool InDuct(LevelLayout l, Vector3 q)
+        {
+            foreach (var n in l.Vents)
+            {
+                var (lo, hi) = Band(n);
+                if (q.y <= lo || q.y >= hi) continue;
+                const float m = 0.03f;
+                foreach (var (dx, dz) in new[] { (0f, 0f), (m, 0f), (-m, 0f), (0f, m), (0f, -m) })
+                    if (!n.Hollow.Contains(new Vector2Int(Mathf.FloorToInt((q.x + dx) / HousePlan.Res), Mathf.FloorToInt((q.z + dz) / HousePlan.Res)))) return false;
+                return true;
+            }
+            return false;
         }
 
         static readonly Vector2Int[] Corners = { new(1, 1), new(-1, -1), new(1, -1), new(-1, 1) };

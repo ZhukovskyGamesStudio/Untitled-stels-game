@@ -12,8 +12,9 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; X is mirrored in Unity); wall pieces have their back at +Y. Object names are material roles:
 Body (the main material), Accent… / Trim… (a part of another real material has a name of its own for
-AssetBuilder.Surfaces.PartSurfaces). Nothing in these models opens: the drawer and cupboard fronts are static detail
-(named Body / AccentFront / AccentFrame, never …Door or …Drawer).
+AssetBuilder.Surfaces.PartSurfaces). The counter's and the cart's drawers and doors open (Items.Storage): each a
+BodyDrawer{n} (its front and a tray with a bottom) or BodyDoor{n} over a hollow carcass, what rides on it named
+<Role>Drawer{n} / <Role>Door{n}; two leaves side by side pair up and open from the middle.
 """
 import math
 import os
@@ -142,9 +143,9 @@ def model_dental_counter():
     add(P, "TrimTop", slab, s.rbox((W, 0.014, 0.06), (0, yb - 0.01 - 0.007 + 0.002, top + 0.027), r=0.004, seg=2))
     # ---- the base units: carcass to the left of the sink module, the sink module's low floor, end and back panels
     cy0 = -0.252                                              # the carcass's front edge (the fronts run 4 mm into it)
-    add(P, "Body", s.rbox((0.89, 0.29 - cy0, zs + 0.004 - 0.1), ((-0.89 + 0.0) / 2, (cy0 + 0.29) / 2, (0.1 + zs + 0.004) / 2),
-                          r=0.003, seg=1))
-    add(P, "Body", s.rbox((0.9, 0.29 - cy0, 0.58), (0.45, (cy0 + 0.29) / 2, 0.1 + 0.29), r=0.003, seg=1),   # under the bowl
+    # (hollow: the two drawer banks' carcass with a divider, the sink module's floor, end and back panels)
+    add(P, "Body", *s.cupboard(-0.89, 0.0, cy0, 0.29, 0.1, zs + 0.004, t=0.018, dividers=(-0.45,), r=0.003))
+    add(P, "Body", s.rbox((0.872, 0.29 - cy0, 0.018), (0.436, (cy0 + 0.29) / 2, 0.109), r=0.003, seg=1),   # the floor under the bowl
         s.rbox((0.018, 0.29 - cy0, zs + 0.004 - 0.1), (0.881, (cy0 + 0.29) / 2, (0.1 + zs + 0.004) / 2), r=0.003, seg=1),
         s.rbox((0.9, 0.016, zs + 0.004 - 0.1), (0.45, 0.282, (0.1 + zs + 0.004) / 2), r=0.003, seg=1),
         s.rbox((0.9, 0.04, 0.05), (0.45, cy0 + 0.02, zs - 0.022), r=0.003, seg=1))               # the rail over the fronts
@@ -163,13 +164,16 @@ def model_dental_counter():
         fronts.append(((-0.4485, -0.0015), (z - h, z), "drawer"))
         z -= h + 0.003
     fronts += [((0.0015, 0.4485), (zb, zt), "left"), ((0.4515, 0.888), (zb, zt), "right")]   # the pair under the sink
-    for (x0, x1), (z0, z1), kind in fronts:
-        add(P, "Body", s.rbox((x1 - x0, 0.022, z1 - z0), ((x0 + x1) / 2, yf + 0.011, (z0 + z1) / 2), r=0.003, seg=1))
+    for n, ((x0, x1), (z0, z1), kind) in enumerate(fronts):  # BodyDrawer0..6, BodyDoor7/8 (the pair under the sink)
+        front = s.rbox((x1 - x0, 0.022, z1 - z0), ((x0 + x1) / 2, yf + 0.011, (z0 + z1) / 2), r=0.003, seg=1)
         if kind == "drawer":
-            add(P, "AccentHandle", *pull((x0 + x1) / 2, z1 - 0.04, yf, out=-1, length=0.3, r=0.0045, stand=0.018))
+            P[f"BodyDrawer{n}"] = [front] + s.tray(x0 + 0.02, x1 - 0.02, yf + 0.024, 0.26, z0 + 0.02, z1 - z0 - 0.035,
+                                                   t=0.01, r=0.0)
+            P[f"AccentHandleDrawer{n}"] = pull((x0 + x1) / 2, z1 - 0.04, yf, out=-1, length=0.3, r=0.0045, stand=0.018)
         else:
             px = x1 - 0.04 if kind == "left" else x0 + 0.04
-            add(P, "AccentHandle", *pull(px, z1 - 0.13, yf, out=-1, length=0.18, vertical=True, r=0.0045, stand=0.018))
+            P[f"BodyDoor{n}"] = [front]
+            P[f"AccentHandleDoor{n}"] = pull(px, z1 - 0.13, yf, out=-1, length=0.18, vertical=True, r=0.0045, stand=0.018)
     # ---- the sink: an under-mounted steel bowl (its rim 3 mm up into the slab, the slab's lip over it), a waste
     bz0 = zs + 0.003 - 0.17
     add(P, "AccentSink", hollow_box((0.42, 0.33, 0.17), (sx_, sy_, bz0 + 0.085), 0.012, r=0.025))
@@ -191,24 +195,26 @@ def model_dental_counter():
     u0, u1, uyf = 1.50, 2.10, yb - 0.35
     add(P, "Body", *s.cupboard(-W / 2, W / 2, uyf + 0.018, yb, u0, u1, t=0.018, back_t=0.012, dividers=(-0.45, 0.0, 0.45),
                                shelves=(1.8,), r=0.002))
+    # (doors BodyDoor9..12; the glazed ones, 10 and 11, are their aluminium frames — PartSurfaces "BodyDoor10/11" —
+    # with the pane AccentGlassDoor{n} riding on them)
     dw = (W - 0.006 - 3 * 0.003) / 4
     for k in range(4):
+        n = 9 + k
         x0 = -W / 2 + 0.003 + k * (dw + 0.003)
         xc = x0 + dw / 2
         fy = uyf + 0.011
         if k in (0, 3):
-            add(P, "Body", s.rbox((dw, 0.022, u1 - u0 - 0.006), (xc, fy, (u0 + u1) / 2), r=0.003, seg=1))
+            P[f"BodyDoor{n}"] = [s.rbox((dw, 0.022, u1 - u0 - 0.006), (xc, fy, (u0 + u1) / 2), r=0.003, seg=1)]
         else:                                                 # a 28 mm aluminium frame round a frosted pane
             fw = 0.028
-            for sx in (-1, 1):
-                add(P, "AccentFrame", s.rbox((fw, 0.022, u1 - u0 - 0.006), (xc + sx * (dw / 2 - fw / 2), fy, (u0 + u1) / 2),
-                                             r=0.003, seg=1))
+            P[f"BodyDoor{n}"] = [s.rbox((fw, 0.022, u1 - u0 - 0.006), (xc + sx * (dw / 2 - fw / 2), fy, (u0 + u1) / 2),
+                                        r=0.003, seg=1) for sx in (-1, 1)]
             for zz in (u0 + 0.003 + fw / 2, u1 - 0.003 - fw / 2):
-                add(P, "AccentFrame", s.rbox((dw - 2 * fw + 0.008, 0.02, fw), (xc, fy, zz), r=0.003, seg=1))
-            add(P, "AccentGlass", s.rbox((dw - 2 * fw + 0.008, 0.006, u1 - u0 - 0.006 - 2 * fw + 0.008), (xc, fy, (u0 + u1) / 2),
-                                         r=0.001, seg=1))
+                P[f"BodyDoor{n}"].append(s.rbox((dw - 2 * fw + 0.008, 0.02, fw), (xc, fy, zz), r=0.003, seg=1))
+            P[f"AccentGlassDoor{n}"] = [s.rbox((dw - 2 * fw + 0.008, 0.006, u1 - u0 - 0.006 - 2 * fw + 0.008),
+                                               (xc, fy, (u0 + u1) / 2), r=0.001, seg=1)]
         px = x0 + dw - 0.035 if k % 2 == 0 else x0 + 0.035
-        add(P, "AccentHandle", *pull(px, u0 + 0.1, uyf, out=-1, length=0.14, vertical=True, r=0.0045, stand=0.018))
+        P[f"AccentHandleDoor{n}"] = pull(px, u0 + 0.1, uyf, out=-1, length=0.14, vertical=True, r=0.0045, stand=0.018)
     # supplies behind the glass: boxes and cartons on the cupboards' floor and on the shelf
     for z, row in ((u0 + 0.018 - 0.001, ((-0.38, 0.12, 0.2), (-0.22, 0.14, 0.16), (-0.07, 0.1, 0.22), (0.1, 0.16, 0.12),
                                         (0.28, 0.13, 0.19))),
@@ -255,19 +261,22 @@ def model_dental_cart():
     zc0, zc1 = 0.145, 0.772                                   # the body's bottom and top (the top slab over it)
     bw, bd = W - 0.02, D - 0.03
     yfc = -bd / 2                                            # the body's front face
-    add(P, "Body", s.rbox((bw, bd, zc1 - zc0), (0, 0, (zc0 + zc1) / 2), r=0.02, seg=3))
+    # (hollow: the drawers BodyDrawer0..3 — a pale front, PartSurfaces "DentalCart/BodyDrawer", and a tray — slide out)
+    add(P, "Body", *s.cupboard(-bw / 2, bw / 2, yfc, bd / 2, zc0, zc1, t=0.016, r=0.006))
     # ---- the base and castors
     add(P, "AccentBase", s.rbox((bw - 0.02, bd - 0.02, 0.05), (0, 0, zc0 - 0.02), r=0.012, seg=2))
     for sx in (-1, 1):
         for sy in (-1, 1):
             castor(P, "AccentCastor", sx * (bw / 2 - 0.055), sy * (bd / 2 - 0.06), r=0.035, z_top=0.12)
-    # ---- the drawers: static fronts 18 mm, 4 mm gaps, a slim bar handle each
+    # ---- the drawers: fronts 18 mm, 4 mm gaps, a slim bar handle each, a tray behind
     z = zc1 - 0.012
     zb = zc0 + 0.02
-    for h in (0.11, 0.13, 0.15, None):
+    for n, h in enumerate((0.11, 0.13, 0.15, None)):
         h = h or (z - zb)
-        add(P, "AccentFront", s.rbox((bw - 0.03, 0.018, h), (0, yfc - 0.009 + 0.004, z - h / 2), r=0.004, seg=2))
-        add(P, "AccentHandle", *pull(0, z - 0.035, yfc - 0.014, out=-1, length=0.26, r=0.0045, stand=0.016))
+        P[f"BodyDrawer{n}"] = [s.rbox((bw - 0.03, 0.018, h), (0, yfc - 0.009 + 0.004, z - h / 2), r=0.004, seg=2)]
+        P[f"BodyDrawer{n}"] += s.tray(-bw / 2 + 0.02, bw / 2 - 0.02, yfc + 0.006, bd / 2 - 0.02, z - h + 0.012, h - 0.03,
+                                      t=0.008, r=0.0)
+        P[f"AccentHandleDrawer{n}"] = pull(0, z - 0.035, yfc - 0.014, out=-1, length=0.26, r=0.0045, stand=0.016)
         z -= h + 0.004
     # ---- the push rail on the +X side
     rx = bw / 2

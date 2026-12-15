@@ -16,8 +16,9 @@ footprint (Furnisher.Foot; X is mirrored in Unity); wall pieces have their back 
 Body (the main material), Accent… / Trim… (a part of another real material has a name of its own for
 AssetBuilder.Surfaces.PartSurfaces), Eye (a display's glass). The freezer's door opens: BodyDoor1 hinged at Blender +X
 (Unity mirrors X, so the latch is at -X), what rides on it is <Role>Door1 (Items.Storage.Follows); behind it a hollow
-compartment with three shelves. Nothing else moves (the analyser's panels, the shelf's and the island's cabinet fronts
-are modelled shut, as asked).
+compartment with three shelves. The reagent shelf's cabinet doors (BodyDoor0/1) and the island's front-side drawers and
+door (BodyDrawer{n}, BodyDoor{n}) open too, over hollow carcasses; the analyser's service panels and the island's +Y
+side stay shut (Storage moves a piece's parts one way).
 """
 import math
 import os
@@ -280,15 +281,17 @@ def model_reagent_shelf():
     W, yf, yb = 1.20, -0.21, 0.21
     zc = 0.88                                            # the cabinet's top
     cf = -0.19                                           # the carcass's front (the doors in front of it)
-    add(P, "Body", s.rbox((W, yb - cf, zc - 0.08), (0, (cf + yb) / 2, (0.08 + zc) / 2), r=0.014, seg=2))
+    # the carcass hollow behind its two doors (Items.Storage: BodyDoor0 left, BodyDoor1 right, opening from the middle),
+    # one shelf inside; what is on a door rides on it (<Role>Door{n})
+    add(P, "Body", *s.cupboard(-W / 2, W / 2, cf, yb, 0.08, zc, t=0.018, shelves=(0.47,), r=0.004))
     add(P, "AccentKick", s.rbox((W - 0.08, 0.34, 0.086), (0, 0.03, 0.043), r=0.004, seg=1))
     dw = (W - 0.03 - 0.006) / 2
-    for sd in (-1, 1):
-        add(P, "Body", s.rbox((dw, 0.024, 0.76), (sd * (dw + 0.006) / 2, yf + 0.011, 0.48), r=0.008, seg=2))
-        add(P, "AccentHandle", *pull(sd * 0.035, 0.66, yf - 0.001, length=0.18, vertical=True, r=0.006))
-    add(P, "AccentHazard", s.rbox((0.13, 0.003, 0.13), (-0.31, yf - 0.0015, 0.64), r=0.005, seg=1, rot=(0, 45 * DEG, 0)))
-    add(P, "AccentHazard", s.rbox((0.16, 0.003, 0.05), (0.31, yf - 0.0015, 0.70), r=0.003, seg=1))   # the 'FLAMMABLE' strip
-    add(P, "TrimLock", s.rcyl(0.011, 0.02, (0.035, yf - 0.01, 0.80), axis="Y", seg=10, r=0.002, bevel_seg=1))
+    for k, sd in enumerate((-1, 1)):
+        P[f"BodyDoor{k}"] = [s.rbox((dw, 0.024, 0.76), (sd * (dw + 0.006) / 2, yf + 0.011, 0.48), r=0.008, seg=2)]
+        P[f"AccentHandleDoor{k}"] = pull(sd * 0.035, 0.66, yf - 0.001, length=0.18, vertical=True, r=0.006)
+    add(P, "AccentHazardDoor0", s.rbox((0.13, 0.003, 0.13), (-0.31, yf - 0.0015, 0.64), r=0.005, seg=1, rot=(0, 45 * DEG, 0)))
+    add(P, "AccentHazardDoor1", s.rbox((0.16, 0.003, 0.05), (0.31, yf - 0.0015, 0.70), r=0.003, seg=1))   # the 'FLAMMABLE' strip
+    add(P, "TrimLockDoor1", s.rcyl(0.011, 0.02, (0.035, yf - 0.01, 0.80), axis="Y", seg=10, r=0.002, bevel_seg=1))
     # ---- the frame: four stainless uprights 1 cm into the cabinet's top, the back panel, three shelves and a top
     for sx in (-1, 1):
         for y in (-0.188, 0.188):
@@ -370,23 +373,45 @@ def model_lab_island():
     add(P, "AccentPanel", s.rbox((2 * lx - 0.04, 0.022, 0.62), (0, 0, top - 0.05 - 0.29), r=0.004, seg=1))   # modesty panel
     # ---- the units hung on the frame: a drawer pedestal and a cupboard each side, swapped end for end on the other;
     # the knee space between them (a stool's place, Furnisher: LabIslandStool)
+    # (the front side's units open, Items.Storage: a hollow carcass, the drawers BodyDrawer{n} with their trays, the
+    # cupboard's door BodyDoor{n}, a pull riding on its part as TrimPullDrawer{n} / TrimPullDoor{n}; Storage moves a
+    # piece's parts one way, so the +Y side's units stay shut)
     cz0, cz1, fz0, fz1 = 0.22, top - 0.075, 0.226, 0.828
+    n = 0
     for sy in (-1, 1):
         fy = sy * 0.685                                   # the fronts' faces
+        opens = sy < 0
         for k, (xc, cw) in enumerate(((-0.56, 0.48), (0.57, 0.46))):
             drawers = (k == 0) == (sy < 0)
             xc = xc if sy < 0 else -xc
-            add(P, "Body", s.rbox((cw, 0.6, cz1 - cz0), (xc, sy * 0.365, (cz0 + cz1) / 2), r=0.01, seg=1))
+            if opens:
+                add(P, "Body", *s.cupboard(xc - cw / 2, xc + cw / 2, -0.665, -0.065, cz0, cz1, t=0.016, r=0.004))
+            else:
+                add(P, "Body", s.rbox((cw, 0.6, cz1 - cz0), (xc, sy * 0.365, (cz0 + cz1) / 2), r=0.01, seg=1))
             if drawers:
                 z = fz1
                 for h in (0.15, 0.2, fz1 - fz0 - 0.35 - 0.008):
-                    add(P, "Body", s.rbox((cw - 0.008, 0.022, h), (xc, fy - sy * 0.011, z - h / 2), r=0.004, seg=1))
-                    add(P, "TrimPull", *pull(xc, z - 0.045, fy, out=sy, length=0.18, r=0.0065))
+                    front = s.rbox((cw - 0.008, 0.022, h), (xc, fy - sy * 0.011, z - h / 2), r=0.004, seg=1)
+                    if opens:
+                        P[f"BodyDrawer{n}"] = [front] + s.tray(xc - cw / 2 + 0.02, xc + cw / 2 - 0.02, -0.661, -0.09,
+                                                                z - h + 0.012, h - 0.03, t=0.01, r=0.0)
+                        P[f"TrimPullDrawer{n}"] = pull(xc, z - 0.045, fy, out=sy, length=0.18, r=0.0065)
+                        n += 1
+                    else:
+                        add(P, "Body", front)
+                        add(P, "TrimPull", *pull(xc, z - 0.045, fy, out=sy, length=0.18, r=0.0065))
                     z -= h + 0.004
             else:
-                add(P, "Body", s.rbox((cw - 0.008, 0.022, fz1 - fz0), (xc, fy - sy * 0.011, (fz0 + fz1) / 2), r=0.004, seg=1))
+                front = s.rbox((cw - 0.008, 0.022, fz1 - fz0), (xc, fy - sy * 0.011, (fz0 + fz1) / 2), r=0.004, seg=1)
                 hx = xc + (cw / 2 - 0.06) * (1 if (xc > 0) else -1) * -1
-                add(P, "TrimPull", *pull(hx, fz1 - 0.14, fy, out=sy, length=0.18, vertical=True, r=0.0065))
+                handle = pull(hx, fz1 - 0.14, fy, out=sy, length=0.18, vertical=True, r=0.0065)
+                if opens:                                 # (the pull at its -X edge: hinged at +X, Storage's default)
+                    P[f"BodyDoor{n}"] = [front]
+                    P[f"TrimPullDoor{n}"] = handle
+                    n += 1
+                else:
+                    add(P, "Body", front)
+                    add(P, "TrimPull", *handle)
     # ---- the spine: the service duct end to end (sockets on both faces), two uprights, two lipped shelves, the top rail
     add(P, "AccentDuct", s.rbox((L - 0.004, 0.16, 0.12), (0, 0, top - 0.005 + 0.06), r=0.012, seg=2))
     for sy in (-1, 1):

@@ -10,8 +10,9 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint. Wall pieces (bed_headwall, scrub_sink, hand_sanitizer) keep their real height, the back face flush with the
-footprint's back (Blender +y). Ceiling pieces (bed_curtain, surgical_lights, the X-ray column) reach z 3.02: 2 cm into
-the 3.0 m ceiling, so no face shares the ceiling's plane. Object names are material roles: Body (main colour), Accent
+footprint's back (Blender +y). Ceiling pieces (bed_curtain, surgical_lights, the X-ray column) reach z 2.77: 2 cm into
+the 2.75 m ceiling (LevelMetrics.WallHeight), so no face shares the ceiling's plane — and no more: over it runs the
+crawl void, where a duct may be. Object names are material roles: Body (main colour), Accent
 (rubber, dark plastic, second colour), Trim (chrome, steel, glass), Eye (glows: screens, lamp faces).
 """
 import math
@@ -29,7 +30,7 @@ import shapes as s  # noqa: E402
 from rooms2_work import flat_ring, prism, revolve, rounded_rect, rod  # noqa: E402
 
 E = 0.005
-CEIL = 3.02   # ceiling-mounted parts end 2 cm into the 3.0 m ceiling
+CEIL = 2.77   # ceiling-mounted parts end 2 cm into the 2.75 m ceiling (over it: the ducts' void)
 
 
 def export(filename):

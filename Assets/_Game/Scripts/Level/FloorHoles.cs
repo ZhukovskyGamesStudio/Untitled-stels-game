@@ -130,16 +130,18 @@ namespace Stealth.Level
             }
             if (shell != null)
             {
-                for (int i = shell.Floors.Count - 1; i >= 0; i--)
-                {
-                    var f = shell.Floors[i];
-                    if (f.Floor != floor) continue;
-                    var r = Rect.MinMaxRect(f.Min.x, f.Min.y, f.Max.x, f.Max.y);
-                    if (!r.Overlaps(hole)) continue;
-                    shell.Floors.RemoveAt(i);
-                    foreach (var part in Around(r, hole))
-                        shell.Floors.Add(new FloorRect { Min = part.min, Max = part.max, Y = f.Y, Floor = f.Floor });
-                }
+                // (the floors, and the ceiling boards under a slope's foot: the finish under them is planned from these)
+                foreach (var list in new[] { shell.Floors, shell.Boards })
+                    for (int i = list.Count - 1; i >= 0; i--)
+                    {
+                        var f = list[i];
+                        if (f.Floor != floor) continue;
+                        var r = Rect.MinMaxRect(f.Min.x, f.Min.y, f.Max.x, f.Max.y);
+                        if (!r.Overlaps(hole)) continue;
+                        list.RemoveAt(i);
+                        foreach (var part in Around(r, hole))
+                            list.Add(new FloorRect { Min = part.min, Max = part.max, Y = f.Y, Floor = f.Floor });
+                    }
                 shell.FloorHoles.Add((hole, floor));
             }
             if (art != null && art.FloorHole != null)

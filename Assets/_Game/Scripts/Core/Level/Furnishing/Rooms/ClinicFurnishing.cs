@@ -314,11 +314,21 @@ namespace Stealth.Level
             return s.Hung(PropKind.HandSanitizer, 0.3f);
         }
 
+        readonly System.Collections.Generic.Dictionary<int, int> m_ScannerTries = new();
+
+        /// <summary>Spots an imaging room tries its own machine at before it tries the other one at every second spot.</summary>
+        const int ScannerTries = 8;
+
         void ImagingIsland(PlanRoom room, GroupSpot s, double roll)
         {
-            // a CT scanner where it fits, else the X-ray room's table and tube stand
-            if (room.Area >= 30f && roll < 0.6) s.Add(PropKind.CtScanner, s.P(0, 0), s.AlongU);
-            else s.Add(PropKind.XrayMachine, s.P(0, 0), s.AlongU);
+            // the room's machine (ClinicRooms.ScannerOf: a roll at every spot gave the scanner to every room where the longer
+            // X-ray table missed one spot), then the other one at every second spot (a room where neither fits the middle
+            // ran out of spots before it came to the other)
+            m_ScannerTries.TryGetValue(room.Id, out int tries);
+            m_ScannerTries[room.Id] = ++tries;
+            bool scanner = ClinicRooms.ScannerOf(Layout.Seed, room);
+            bool ct = tries > ScannerTries && tries % 2 == 0 ? !scanner && room.Area >= 30f : scanner;
+            s.Add(ct ? PropKind.CtScanner : PropKind.XrayMachine, s.P(0, 0), s.AlongU);
         }
     }
 }
