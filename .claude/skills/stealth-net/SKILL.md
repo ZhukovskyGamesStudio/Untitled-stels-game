@@ -31,7 +31,7 @@ Session (facade)                       ⇐  NgoSessionBackend, GameNetwork (ISes
   and calls the game component's server handlers (`OnReviveRequest`, `PickupServer`…). Without a twin (tests, offline) requests go through `Offline*Link` (`Scripts/Game/OfflineLinks.cs`) straight into the server handlers:
   the code that sends does not tell these cases apart (`Link` instead of `m_Link`). Range on the server is one rule, `ServerReach` (a margin for position lag).
 - The run for game code and UI — the `Run` facade (`Run.View`, `Run.Items`, `Run.Commands`, `Run.Sewer`…), see `stealth-code`; `GameManager` by name only in its holders: GameManagerNet and the rest of Net, `OfflineLinks`, `Boot`.
-- The house state for the scene is `IWorldState` (`World.State`, set by `GameManager.Bind`): what is open by `OpenKeys` keys, the lift, the clock; components have no static hooks.
+- The house state for the scene is `IWorldState` (`World.State`, set by `GameManager.Bind`): what is open by `OpenKeys` keys, the lifts (per lift: `GameManager.LiftAt(i)`, replicated by `GameManagerNet.NetLifts`), the clock; components have no static hooks.
 - `Session` is the session facade: `IsServer`, `ServerTime`, `Spawn`/`Despawn` (network prefabs), `Launcher` (menu: host, connect, Steam). Statuses in the menu are only our own words from `net.csv` ("Steam is unavailable", "Could not create a lobby"): technical reasons (`SteamManager.Error`, the lobby code, the reason for a disconnect) go only to the log.
   Without a running session this peer is its own server, time is local, spawning is a plain `Instantiate`.
 - Player movement is owner-authoritative (`NetworkTransform` Owner); health, loot and robots are server-authoritative.
