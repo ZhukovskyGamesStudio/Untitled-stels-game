@@ -176,6 +176,24 @@ namespace Stealth.Tests
             Assert.Less(out_, rooms * 0.6f, $"{out_} of {rooms} rooms without power");
         }
 
+        /// <summary>The share of a room's floor (0.5 m samples) within a stair's opening, as the lamps keep clear of it.</summary>
+        static float StairShare(LevelLayout l, PlanRoom r)
+        {
+            int cells = 0, open = 0;
+            var b = r.Bounds;
+            for (float x = b.xMin + 0.25f; x < b.xMax; x += 0.5f)
+                for (float z = b.yMin + 0.25f; z < b.yMax; z += 0.5f)
+                {
+                    var p = new Vector3(x, LevelLayout.FloorY(r.Floor), z);
+                    if (l.Plan.RoomAt(p) != r) continue;
+                    cells++;
+                    bool hole = false;
+                    for (int f = r.Floor; f < r.Floor + r.Levels; f++) hole |= l.NearStair(f, p, 0.8f);
+                    if (hole) open++;
+                }
+            return cells == 0 ? 0f : open / (float)cells;
+        }
+
         [Test]
         public void HousesWithSuspendedCeilingsHangTheGridInTheirLowRooms()
         {
@@ -201,7 +219,10 @@ namespace Stealth.Tests
                 for (int i = 0; i < spots.Count; i++)
                     for (int j = i + 1; j < spots.Count; j++)
                         Assert.Greater((spots[i] - spots[j]).magnitude, 0.7f, $"room {r.Id} ({r.Type}): two panels in one place");
-                if (r.Area > 30f) Assert.Greater(spots.Count, Mathf.RoundToInt(r.Area / RoomLighting.SparseLampArea), $"room {r.Id} ({r.Type}, {r.Area:0} m2): a grid, not the one big lamp");
+                // (what the ceiling covers: a stair's opening has none — the generator's stair halls, 2026-12-17, are 6 × 6 m
+                // round their flight, two thirds of them open to the storeys)
+                float covered = r.Area * (1f - StairShare(l, r));
+                if (covered > 30f) Assert.Greater(spots.Count, Mathf.RoundToInt(covered / RoomLighting.SparseLampArea), $"room {r.Id} ({r.Type}, {covered:0} of {r.Area:0} m2 under a ceiling): a grid, not the one big lamp");
             }
             Assert.Greater(grids, 10, "the hospital's rooms hang grids");
             Assert.Less(keyed, panels * 0.6f, $"most panels need no light of their own ({keyed} of {panels})");

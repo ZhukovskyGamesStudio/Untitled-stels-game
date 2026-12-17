@@ -85,23 +85,41 @@ namespace Stealth.Level
             float clear = LevelMetrics.WallThickness / 2f + 0.01f;
             var half = CeilingGrid.HalfOf(fixture, alongX) + new Vector2(clear, clear);
             var taken = new HashSet<Vector2>();
+            bool Fits(Vector2 p)
+            {
+                var p3 = new Vector3(p.x, LevelLayout.FloorY(r.Floor), p.y);
+                if (l.Plan.RoomAt(p3) != r) return false;
+                // (whole over its own room: in a room that is not a rectangle one fell across an inner corner)
+                if (panels)
+                    foreach (var (cx, cz) in new[] { (1f, 1f), (1f, -1f), (-1f, 1f), (-1f, -1f) })
+                        if (l.Plan.RoomAt(p3 + new Vector3(cx * half.x, 0f, cz * half.y)) != r) return false;
+                for (int f = r.Floor; f < r.Floor + r.Levels; f++) if (l.NearStair(f, p3, 0.8f)) return false;
+                return true;
+            }
+            var misfits = new List<Vector2>();
             foreach (var spot in raw)
             {
                 // (a grid's fixture lies in the ceiling's tiles; two spots of a narrow room may fall into one)
                 var p = panels ? CeilingGrid.Snap(spot, fixture, alongX) : spot;
                 if (panels && !taken.Add(p)) continue;
-                var p3 = new Vector3(p.x, LevelLayout.FloorY(r.Floor), p.y);
-                if (l.Plan.RoomAt(p3) != r) continue;
-                // (whole over its own room: in a room that is not a rectangle one fell across an inner corner)
-                bool whole = true;
-                if (panels)
-                    foreach (var (cx, cz) in new[] { (1f, 1f), (1f, -1f), (-1f, 1f), (-1f, -1f) })
-                        whole &= l.Plan.RoomAt(p3 + new Vector3(cx * half.x, 0f, cz * half.y)) == r;
-                if (!whole) continue;
-                bool hole = false;
-                for (int f = r.Floor; f < r.Floor + r.Levels; f++) hole |= l.NearStair(f, p3, 0.8f);
-                if (!hole) list.Add(p);
+                if (Fits(p)) list.Add(p);
+                else if (panels) misfits.Add(p);
             }
+            // (the grid is spread over the room's bounds: in an L or a narrow arm its spot falls by a wall or outside — a
+            // 46 m² corridor round a lift hung one lamp, 2026-12-17; such a fixture moves a tile or two into the room, clear
+            // of every one that hangs where the grid put it)
+            foreach (var p in misfits)
+                foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1), (2, 0), (-2, 0), (0, 2), (0, -2) })
+                {
+                    var q = CeilingGrid.Snap(p + new Vector2(dx, dz) * CeilingGrid.Tile, fixture, alongX);
+                    if (taken.Contains(q) || !Fits(q)) continue;
+                    bool apart = true;
+                    foreach (var o in list) apart &= (o - q).sqrMagnitude > 0.8f * 0.8f;
+                    if (!apart) continue;
+                    taken.Add(q);
+                    list.Add(q);
+                    break;
+                }
             if (list.Count == 0) list.Add(new Vector2(r.Center.x, r.Center.z));
             // a duct grate that found no cell clear of the lamps (a narrow room): the lamp moves aside along the room
             var grates = new List<Vector2Int>();
@@ -137,7 +155,10 @@ namespace Stealth.Level
                         bool inside = l.Plan.RoomAt(p3) == r;
                         foreach (var (cx, cz) in new[] { (1f, 1f), (1f, -1f), (-1f, 1f), (-1f, -1f) })
                             inside &= l.Plan.RoomAt(p3 + new Vector3(cx * lampHalf, 0f, cz * lampHalf)) == r;
-                        if (!Clear(p) || !inside) continue;
+                        // (clear of the other fixtures too: a grid lamp moved into an L's arm hangs a tile or two from its neighbour)
+                        bool apart = true;
+                        for (int j = 0; j < list.Count; j++) apart &= j == i || (list[j] - p).sqrMagnitude > 0.8f * 0.8f;
+                        if (!Clear(p) || !inside || (panels && !apart)) continue;
                         list[i] = p;
                         moved = true;
                         break;
