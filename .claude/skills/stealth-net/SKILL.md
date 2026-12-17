@@ -36,6 +36,7 @@ Session (facade)                       ⇐  NgoSessionBackend, GameNetwork (ISes
   Without a running session this peer is its own server, time is local, spawning is a plain `Instantiate`.
 - Player movement is owner-authoritative (`NetworkTransform` Owner); health, loot and robots are server-authoritative.
 - The run rules (fuel and trip cost, penalties, alarms, the hunter, the end of a level) are the pure class `RunState`.
+- The Steam transport (`SteamNetworkingTransport`) gives every connection one fixed send rate, `SendRateBytes` (1 MB/s per client: with three clients that is about 24 Mbit/s of the host's upload at peak): Steam does not measure bandwidth, it sends at its guess clamped to [SendRateMin, SendRateMax], so both are set equal (`SendRates`, `SteamFramingTests`). With only the maximum raised, the minimum's default 256 KB/s held the rate there and a client fell further and further behind in a burst. Unsent data piling up is logged as `[SteamTransport] … KB unsent`.
 
 ## Reconnection
 

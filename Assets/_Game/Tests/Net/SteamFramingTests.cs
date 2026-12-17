@@ -111,5 +111,14 @@ namespace Stealth.Tests
         {
             Assert.Throws<InvalidDataException>(() => new SteamReassembly().Accept(new byte[] { 9, 1 }, 2, out _));
         }
+
+        [Test]
+        public void SteamSendsAtOneFixedRateAboveItsDefault()
+        {
+            // Steam never estimates bandwidth: with min below max the rate stays at the min (default 256 KB/s)
+            var (min, max) = SteamNetworkingTransport.SendRates;
+            Assert.AreEqual(max, min, "the send rate's minimum and maximum must be equal, or Steam sends at the minimum");
+            Assert.Greater(min, 256 * 1024, "Steam's default 256 KB/s queued bursts up until a client fell out of step");
+        }
     }
 }
