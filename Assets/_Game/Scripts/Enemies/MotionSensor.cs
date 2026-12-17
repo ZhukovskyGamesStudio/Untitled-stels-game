@@ -12,7 +12,7 @@ namespace Stealth.Enemies
     /// flexible neck from the hub (<see cref="MotionNeck"/>, bent along <see cref="NeckCurve"/>), its eyes coloured by its
     /// phase (<see cref="SecurityPalette.ForMotion"/>). Motion of a big thing — a
     /// player or one of the house's robots — turns every head to it and fills its suspicion; when the motion stops the heads
-    /// hold on the spot a few seconds, then go back. A full meter: «Motion detected, scanning» and a 1.5 s scan — a player still
+    /// hold on the spot a few seconds, then go back. A full meter: «Motion detected, scanning» and a few seconds' scan — a player still
     /// in its sight is «Intruders detected!» and the alarm, a robot is all clear (<see cref="MotionWatch"/> decides; its phase
     /// is replicated as the variant, what it looks at as the anchor, so every peer turns the heads and hears the lines).
     /// Sneaking slowly (crouched) or freezing beats it, and so does getting out of its sight while it scans.
@@ -66,6 +66,7 @@ namespace Stealth.Enemies
         public static bool Triggers(float speed, float threshold) => speed > threshold;
 
         Vector3 Eye => transform.position + Vector3.down * EyeDrop;
+        public override bool IsScanning => !IsHacked && Phase == MotionPhase.Scanning;
         MotionPhase Phase => Variant < 0 ? MotionPhase.Idle : (MotionPhase)Variant;
 
         protected override void OnDeviceSpawned()
@@ -251,7 +252,7 @@ namespace Stealth.Enemies
                 if (line != null && !IsHacked) Say(line);
             }
             if (m_RestLook == null) return;
-            bool looks = !IsHacked && phase != MotionPhase.Idle && phase != MotionPhase.Clear && HasAnchor;
+            bool looks = !IsHacked && phase is not (MotionPhase.Idle or MotionPhase.Clear or MotionPhase.Verified) && HasAnchor;
             float t = Session.ServerTimeF + NetId % 7 * 0.9f;
             float sway = Mathf.Sin(t * Mathf.PI * 2f / Mathf.Max(0.5f, Profile.RestSwayPeriod)) * Profile.RestSway;
             float twitch = phase == MotionPhase.Scanning ? Mathf.Sin(t * Mathf.PI * 2f * ScanTwitchRate) * ScanTwitch : 0f;
@@ -291,7 +292,7 @@ namespace Stealth.Enemies
             // (a line not recorded in the game's language: the other language's, rather than silence)
             var clip = sounds.Line(MotionSensorVoice.ClipName(key, Loc.Language))
                 ?? sounds.Line(MotionSensorVoice.ClipName(key, Loc.Language == Language.Ru ? Language.En : Language.Ru));
-            if (clip != null) Stealth.Audio.Sfx.At(clip, Position, 1f, Stealth.Audio.Sfx.Group.Robots);
+            Stealth.Audio.Sfx.Line(this, clip);
         }
     }
 }

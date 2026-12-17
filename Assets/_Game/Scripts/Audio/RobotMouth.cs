@@ -54,6 +54,15 @@ namespace Stealth.Audio
             Source.Play();
         }
 
+        /// <summary>How loud a line of this volume from here is at the player's ears now: its distance, and the walls between.</summary>
+        internal float HeardAt(float volume)
+        {
+            Place();
+            Vector3 mouth = transform.position, ears = AudioDirector.Ears;
+            PlaceAcoustics.Through(mouth, ears, Tuning.Audio.Voice, out float blocked, out _);
+            return Tuning.Audio.RobotVoice.Gain(Vector3.Distance(mouth, ears)) * blocked * volume;
+        }
+
         void Update()
         {
             if (!Speaking) return;

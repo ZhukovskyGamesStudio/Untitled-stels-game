@@ -16,8 +16,10 @@ namespace Stealth.Enemies
         Scanning,
         /// <summary>The scan found a player: «Intruders detected!» and the alarm.</summary>
         Intruder,
-        /// <summary>The scan found one of the house's robots (or nothing): all is well, the heads go back.</summary>
+        /// <summary>The scan found nothing — the player got out of its sight: «Scan complete. No intruders», the heads go back.</summary>
         Clear,
+        /// <summary>The scan found one of the house's robots: «Scan complete. Authorised unit», the heads go back.</summary>
+        Verified,
     }
 
     /// <summary>What the component does on a tick of <see cref="MotionWatch"/>.</summary>
@@ -38,7 +40,7 @@ namespace Stealth.Enemies
     /// The ceiling motion sensor's sequence (pure, unit tested). Motion of a big thing turns all its heads to it and fills
     /// the suspicion; when the motion stops the heads hold on that spot for <see cref="MotionWatchSettings.HoldTime"/>, then
     /// go back. A full meter announces a scan; <see cref="MotionWatchSettings.ScanTime"/> later the verdict: a player still in
-    /// its sight is an intruder (alarm), a robot — or a player who got out of sight — is all clear, and a robot it cleared is
+    /// its sight is an intruder (alarm), a robot is verified and a player who got out of sight is all clear (each said aloud), and a robot it cleared is
     /// not scanned again for <see cref="MotionWatchSettings.TrustTime"/>.
     /// </summary>
     public sealed class MotionWatch
@@ -81,7 +83,7 @@ namespace Stealth.Enemies
                     if (now - m_PhaseAt < m_S.ScanTime) return MotionAct.None;
                     if (SourceIsPlayer && sourceVisible) { Enter(MotionPhase.Intruder, now); Value = 1f; return MotionAct.Alarm; }
                     if (!SourceIsPlayer) m_Trusted.Add((Source, now + m_S.TrustTime));
-                    Enter(MotionPhase.Clear, now);
+                    Enter(SourceIsPlayer ? MotionPhase.Clear : MotionPhase.Verified, now);
                     Value = 0f;
                     return MotionAct.AllClear;
                 case MotionPhase.Intruder:
@@ -90,7 +92,7 @@ namespace Stealth.Enemies
                     Enter(MotionPhase.Idle, now);
                     Value = 0f;
                     return MotionAct.None;
-                case MotionPhase.Clear:
+                case MotionPhase.Clear or MotionPhase.Verified:
                     if (now - m_PhaseAt < m_S.ClearTime) return MotionAct.None;
                     Enter(MotionPhase.Idle, now);
                     break; // and look at what moves now
@@ -158,7 +160,7 @@ namespace Stealth.Enemies
         {
             MotionPhase.Intruder => 1f,
             MotionPhase.Scanning => 0.99f,
-            MotionPhase.Clear => 0f,
+            MotionPhase.Clear or MotionPhase.Verified => 0f,
             _ => Mathf.Clamp01(Value),
         };
     }
@@ -169,8 +171,8 @@ namespace Stealth.Enemies
     {
         [Tooltip("Seconds the heads keep looking at where the motion stopped before they go back.")]
         [SerializeField] internal float HoldTime = 3f;
-        [Tooltip("Seconds it scans after «Motion detected, scanning» before it decides.")]
-        [SerializeField] internal float ScanTime = 1.5f;
+        [Tooltip("Seconds it scans after «Motion detected, scanning» before it decides: longer than that line, with time left to get out of its sight.")]
+        [SerializeField] internal float ScanTime = 4f;
         [Tooltip("Seconds it stays alarmed at the intruder (its heads on them) before it watches again.")]
         [SerializeField] internal float IntruderTime = 6f;
         [Tooltip("Seconds it rests after an all-clear before it looks at motion again.")]

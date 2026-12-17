@@ -44,6 +44,20 @@ namespace Stealth.Configs
         [Tooltip("On the way down a ladder the feet and hands are this much quieter (the body lowers itself onto them).")]
         public float LadderDown = 0.75f;
 
+        [Header("Alarm and robots' lines")]
+        [Tooltip("The siren under a robot's line: this share of its volume while the line lasts.")]
+        [SerializeField] internal float AlarmUnderSpeech = 0.35f;
+        [Tooltip("Seconds the siren takes to pass from one speaker to another nearer the player (one is heard at a time).")]
+        public float SirenCrossfade = 0.6f;
+        [Tooltip("Another speaker takes the siren over only when it is this many times louder where the player stands.")]
+        [SerializeField] internal float SirenTakesOver = 1.2f;
+        [Tooltip("A robot's line goes over another's only when it is this many times louder for the player.")]
+        public float LineLouder = 1.5f;
+        [Tooltip("Seconds in which no other robot repeats a phrase one has just said.")]
+        public float LineRepeatGap = 2f;
+        [Tooltip("Seconds a robot's line waits for its turn to speak (a little over a guard's line); later than that it is no news and is dropped.")]
+        public float LineWait = 1.9f;
+
         [Header("Footsteps")]
         [Tooltip("Metres per step: the faster you go, the quicker the steps.")]
         public float StepLength = 1.25f;

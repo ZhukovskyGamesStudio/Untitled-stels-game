@@ -42,7 +42,7 @@ MonoBehaviour:
     LoseTargetAfter: 4
     WarningTime: 1.5
     CanAttack: 1
-    AlarmOnDetect: 0
+    AlarmOnDetect: 1
     AlarmRadius: 30
     SnitchCooldown: 12
     AttackRange: 1.7

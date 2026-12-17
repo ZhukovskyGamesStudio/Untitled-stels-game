@@ -21,7 +21,7 @@ namespace Stealth.Enemies
     /// A renegade that takes the servants' captives from them (<see cref="RobotTraits.FightsServants"/>: the nurse) — pure,
     /// unit tested. It leaves the other robots alone until it sees a servant drag a knocked-out player; that turns it on
     /// the servants for the rest of the house: it knocks the carrier out, takes the body to its own place, and from then on
-    /// strikes every servant it sees on the floor.
+    /// strikes every servant it sees on the floor. The servants fight back (<see cref="Answers"/>).
     /// </summary>
     public static class RescueRules
     {
@@ -56,7 +56,23 @@ namespace Stealth.Enemies
         /// </summary>
         public static bool BeforePlayers(bool drags, float playerRate) => drags || playerRate <= 0f;
 
-        /// <summary>What it strikes a target with: a robot gets a blow (the hammer), a player the attack of its kind (the syringe).</summary>
-        public static AttackKind Blow(bool atRobot, AttackKind own) => atRobot ? AttackKind.Hit : own;
+        /// <summary>
+        /// What it strikes a target with: a player the attack of its kind (the nurse's syringe), a robot a blow (her hammer) —
+        /// a shooter shoots it (a servant answering her from across the room).
+        /// </summary>
+        public static AttackKind Blow(bool atRobot, AttackKind own) => !atRobot || own == AttackKind.Shoot ? own : AttackKind.Hit;
+
+        /// <summary>
+        /// Who answers her (<see cref="RobotBrain.FightBack"/>), a servant switched on: one that can strike her from the floor —
+        /// a blow or a shot (<see cref="CanStrike"/>) — whether she goes for it (<paramref name="mine"/>) or it sees her going
+        /// for any robot; alone she wins the fight she starts, but its radio brings the others. A snitch only when she goes for
+        /// it (it raises the alarm, not again for every blow it watches). One whose attack does not reach a robot (a net, gas, a
+        /// flyer) keeps out of it, as does another renegade.
+        /// </summary>
+        public static bool Answers(Faction own, bool off, bool canAttack, AttackKind attack, bool flies, bool mine) =>
+            own == Faction.Servant && !off && (canAttack ? CanStrike(attack, flies) : mine);
+
+        /// <summary>An attack that reaches a robot: a blow from the floor (hit, syringe) or a shot.</summary>
+        public static bool CanStrike(AttackKind attack, bool flies) => !flies && attack is AttackKind.Hit or AttackKind.Sedate or AttackKind.Shoot;
     }
 }

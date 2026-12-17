@@ -61,7 +61,9 @@ namespace Stealth.Dev
             yield return CustomDetectionSetup(kind, obj);
             DevFlags.FreezeRobots = false;
             float t0 = Time.time, aware = 0f, firstAware = -1f;
-            while (Time.time - t0 < 6f)
+            // the motion sensor gives its verdict only once its scan is over
+            float wait = 6f + (aw is MotionSensor sensor ? sensor.Profile.Watch.ScanTime : 0f);
+            while (Time.time - t0 < wait)
             {
                 // Shuffle back and forth: footsteps for microphones / seismic sensors, movement for PIR.
                 Drive(new Vector2(Mathf.Sin(Time.time * 3f) > 0 ? 1 : -1, 0));
