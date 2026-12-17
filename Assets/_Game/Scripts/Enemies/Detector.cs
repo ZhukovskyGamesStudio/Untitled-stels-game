@@ -122,6 +122,8 @@ namespace Stealth.Enemies
         public virtual bool IsInvestigating => false;
         /// <summary>Chasing someone (red "!").</summary>
         public virtual bool IsChasing => false;
+        /// <summary>Its suspicion is full and it is making sure before the verdict (the motion sensor's scan).</summary>
+        public virtual bool IsScanning => false;
 
         /// <summary>Sensors may run this frame: server, the session allows sensing, not hacked.</summary>
         protected internal bool SensorsActive => IsServer && GameManager.SensorsAllowed && !IsHacked;

@@ -250,6 +250,121 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void AScanningMotionSensorDoesNotBeepAsBeforeAnAlarm()
+        {
+            Assert.IsTrue(float.IsInfinity(AudioRules.CameraBeepInterval(AudioRules.BeepAwareness(0.99f, false, true))), "scanning: its spoken line instead");
+            Assert.Less(AudioRules.CameraBeepInterval(AudioRules.BeepAwareness(0.9f, false, false)), 0.2f, "noticing: it beeps");
+            Assert.IsTrue(float.IsInfinity(AudioRules.CameraBeepInterval(AudioRules.BeepAwareness(0.9f, true, false))), "hacked: silent");
+        }
+
+        [Test]
+        public void TheMotionSensorsScanOutlastsItsLineWithTimeLeftToHide()
+        {
+            var config = UnityEditor.AssetDatabase.LoadAssetAtPath<MotionSensorProfile>("Assets/_Game/Prefabs/Sensors/SensorMotionConfig.asset");
+            var sounds = UnityEditor.AssetDatabase.LoadAssetAtPath<DeviceSoundSet>("Assets/_Game/Prefabs/Sensors/SensorMotionSounds.asset");
+            Assert.IsNotNull(config);
+            Assert.IsNotNull(sounds);
+            int scans = 0;
+            foreach (var language in new[] { Language.Ru, Language.En })
+            {
+                var clip = sounds.Line(MotionSensorVoice.ClipName(MotionSensorVoice.Scan, language));
+                if (clip == null) continue; // (not recorded in this language: it says the other's)
+                scans++;
+                Assert.GreaterOrEqual(config.Watch.ScanTime, clip.length + 1f, $"{clip.name}: the verdict would come over the line, or right at its end");
+            }
+            Assert.Greater(scans, 0, "the scan line is recorded");
+        }
+
+        [Test]
+        public void StepsNeverTakeTheVoiceOfALineBeingSaid()
+        {
+            static VoiceUse Free() => new(false, true, 0f); // (its line is over)
+            static VoiceUse Step(float heard) => new(true, false, heard);
+            static VoiceUse Line(float heard) => new(true, true, heard);
+            Assert.AreEqual(2, AudioRules.PickVoice(new[] { Step(0f), Line(0.5f), Free(), Free() }, 1, false), "the next free one");
+            Assert.AreEqual(0, AudioRules.PickVoice(new[] { Free(), Step(0f), Line(0.5f) }, 1, false), "round the end");
+            Assert.AreEqual(2, AudioRules.PickVoice(new[] { Line(0.1f), Step(0.6f), Step(0.2f) }, 0, false), "none free: the quietest step, not the quieter line");
+            Assert.AreEqual(-1, AudioRules.PickVoice(new[] { Line(0.4f), Line(0.2f) }, 0, false), "only lines: the step is left out");
+            Assert.AreEqual(1, AudioRules.PickVoice(new[] { Line(0.4f), Line(0.2f) }, 0, true), "a line is always said");
+
+            // a house full of walking robots, a step every 20 ms, 0.9 s each: the sensor's 2.3 s line plays to its end
+            var until = new float[16];
+            var uses = new VoiceUse[until.Length];
+            int next = 0, said = 3;
+            until[said] = 2.3f;
+            for (float t = 0f; t < 2.3f; t += 0.02f)
+            {
+                for (int i = 0; i < uses.Length; i++) uses[i] = new VoiceUse(t < until[i], i == said, i == said ? 0.3f : 0.5f);
+                int k = AudioRules.PickVoice(uses, next, false);
+                Assert.AreNotEqual(said, k, $"cut at {t:0.00} s");
+                until[k] = t + 0.9f;
+                next = (k + 1) % uses.Length;
+            }
+        }
+
+        [Test]
+        public void TheAlarmIsOneSirenThatDropsUnderSpeech()
+        {
+            var mix = new AudioMix();
+            Assert.AreEqual(1f, AudioRules.Heard(1f, 1f, 2f, 30f), 1e-4f, "full up close");
+            Assert.AreEqual(0.5f, AudioRules.Heard(1f, 16f, 2f, 30f), 1e-4f, "halfway out, half");
+            Assert.AreEqual(0f, AudioRules.Heard(1f, 31f, 2f, 30f), 1e-4f);
+            Assert.IsFalse(AudioRules.SirenPasses(0.5f, 0.52f, mix), "halfway between two speakers it stays where it is");
+            Assert.IsTrue(AudioRules.SirenPasses(0.4f, 0.7f, mix), "a clearly nearer one takes it over");
+            Assert.IsFalse(AudioRules.SirenPasses(0f, 0f, mix), "nothing to pass to");
+            Assert.AreEqual(1f, AudioRules.SirenUnder(0f, mix), 1e-4f, "nobody speaks");
+            Assert.Less(AudioRules.SirenUnder(0.5f, mix), 0.5f, "under a robot's line");
+            Assert.Greater(AudioRules.SirenUnder(0.5f, mix), 0f, "still there");
+        }
+
+        [Test]
+        public void RobotsSpeakOneAtATime()
+        {
+            var mix = new AudioMix();
+            var turns = new VoiceTurns(mix.LineRepeatGap, mix.LineLouder);
+            const string a = "a", b = "b", c = "c", spotted = "spotted", chase = "chase";
+            const LineWeight warning = LineWeight.Warning;
+            Assert.IsTrue(turns.MayStart(0f, a, spotted, 0.4f, warning));
+            turns.Start(0f, a, spotted, 1.5f, 0.4f, warning);
+            Assert.AreEqual(0.4f, turns.Loudest(1f), 1e-4f);
+            Assert.IsFalse(turns.MayStart(0f, b, spotted, 0.4f, warning), "three that spot someone together: one says it");
+            Assert.IsFalse(turns.MayStart(1f, b, chase, 0.45f, warning), "the next line waits for the end of this one");
+            Assert.IsTrue(turns.MayStart(1f, b, chase, 0.8f, warning), "the one beside you is heard over one far off");
+            Assert.IsTrue(turns.MayStart(1.6f, b, chase, 0.4f, warning), "its turn");
+            Assert.IsFalse(turns.MayStart(1.6f, b, spotted, 0.4f, warning), "the same phrase again a moment later");
+            Assert.IsTrue(turns.MayStart(mix.LineRepeatGap + 0.1f, b, spotted, 0.4f, warning), "later it is news again");
+            Assert.AreEqual(0f, turns.Loudest(1.6f), "silence between them");
+            turns.Start(1f, b, chase, 1.5f, 0.8f, warning);
+            Assert.IsFalse(turns.MayStart(1.2f, c, "other", 1.3f, warning), "never three at once");
+            Assert.Greater(mix.LineWait, 1.55f, "a warning outwaits a guard's line before it");
+        }
+
+        [Test]
+        public void AWarningGoesOverAReportAndACutLineFreesItsTurn()
+        {
+            const string a = "a", b = "b";
+            var turns = new VoiceTurns(2f, 1.5f);
+            turns.Start(0f, a, "scanning", 2.3f, 0.7f, LineWeight.News);
+            Assert.IsTrue(turns.MayStart(1f, b, "spotted", 0.8f, LineWeight.Warning), "a robot that sees you, over a sensor's line about as loud");
+            Assert.IsFalse(turns.MayStart(1f, b, "lost", 0.8f, LineWeight.News), "a report waits");
+            turns.Stop(1f, a); // hacked mid-word
+            Assert.AreEqual(0f, turns.Loudest(1.1f), "the siren comes back up");
+            Assert.IsTrue(turns.MayStart(1.1f, b, "lost", 0.8f, LineWeight.News));
+
+            turns.Clear();
+            turns.Start(0f, a, "murmur", 4f, 0.5f, LineWeight.Aside);
+            Assert.IsTrue(turns.MayStart(1f, b, "spotted", 0.3f, LineWeight.Warning), "nothing waits for a murmur");
+            Assert.IsFalse(turns.MayStart(1f, b, "another murmur", 0.3f, LineWeight.Aside), "but another murmur");
+
+            turns.Clear();
+            turns.Start(0f, a, "spotted", 4f, 0.01f, LineWeight.Warning);
+            Assert.AreEqual(0f, turns.Loudest(1f), "too far off to hear");
+            Assert.IsTrue(turns.MayStart(1f, b, "lost", 0.1f, LineWeight.News), "nobody waits for it");
+            turns.Start(1f, b, "lost", 1.5f, 0.1f, LineWeight.News);
+            Assert.IsTrue(turns.MayStart(1.2f, a, "chase", 0.01f, LineWeight.Aside), "and it waits for nobody");
+        }
+
+        [Test]
         public void RobotsWarnThenAnnounceTheChaseAndTheLoss()
         {
             Assert.AreEqual(RobotVoice.Spotted, AudioRules.Voice(RobotState.Suspicious, RobotState.Alerted));

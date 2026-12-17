@@ -45,7 +45,7 @@ namespace Stealth.UI
                 var at = me.transform.position;
                 foreach (var d in Detector.All)
                 {
-                    float a = d.AwarenessOf(me.ClientId);
+                    float a = UiMath.ArcAwareness(d.AwarenessOf(me.ClientId), d.IsScanning);
                     if (a < DetectionArcMin) continue;
                     var to = d.Position - at;
                     if (Mathf.Abs(to.y) > 2.5f || new Vector2(to.x, to.z).magnitude > DetectionArcRange) continue;
@@ -75,8 +75,8 @@ namespace Stealth.UI
                 foreach (var d in Detector.All)
                 {
                     float mine = d.IsHacked ? 0f : d.AwarenessOf(me.ClientId);
-                    bool bar = UiMath.ShowSuspicionBar(mine, d.IsChasing);
-                    int icon = d.IsHacked ? 0 : UiMath.StateIcon(d.Awareness, d.IsInvestigating, d.IsChasing);
+                    bool bar = UiMath.ShowSuspicionBar(mine, d.IsChasing, d.IsScanning);
+                    int icon = d.IsHacked ? 0 : UiMath.StateIcon(d.Awareness, d.IsInvestigating || d.IsScanning, d.IsChasing);
                     if (icon == 0 && !bar) continue;
                     var top = d.Position + Vector3.up * 0.6f;
                     var to = top - camPos;

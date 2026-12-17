@@ -91,6 +91,12 @@ namespace Stealth.UI
             return awareness > 0.05f ? 1 : 0;
         }
 
+        /// <summary>
+        /// How far the arc round the crosshair shows a detector has noticed you: a scan (the motion sensor's) is a step of its
+        /// own, steady halfway — it has not found you yet, and getting out of its sight still beats it.
+        /// </summary>
+        public static float ArcAwareness(float awareness, bool scanning) => scanning ? Mathf.Min(awareness, 0.5f) : awareness;
+
         /// <summary>Words for how lit the player is (HUD), from <see cref="LightLevel"/>.</summary>
         public static string[] LightNames
         {
@@ -120,7 +126,7 @@ namespace Stealth.UI
         };
 
         /// <summary>The suspicion bar over a detector: while it is noticing you and has not started chasing yet.</summary>
-        public static bool ShowSuspicionBar(float myAwareness, bool chasing) => !chasing && myAwareness > 0.02f;
+        public static bool ShowSuspicionBar(float myAwareness, bool chasing, bool scanning = false) => !chasing && !scanning && myAwareness > 0.02f;
 
         /// <summary>Bar colour: yellow → orange as it fills; red and blinking once it has detected you (the warning moment).</summary>
         public static Color SuspicionColor(float fill, bool detected, float time) =>

@@ -221,6 +221,65 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void AttackedItWarnsAtOnceThenFightsBack()
+        {
+            var nurse = new FakeIntruder { ClientId = 9, Position = new Vector3(0, 0, 1.2f) };
+            m_Brain.FightBack(nurse, m_Now);
+            Assert.AreEqual(RobotState.Alerted, m_Brain.State, "no suspicion to fill: it turns to her and warns");
+            Assert.AreSame(nurse, m_Brain.Suspect);
+            Wait(m_Traits.WarningTime + Dt);
+            Assert.AreEqual(RobotState.Chase, m_Brain.State, "then goes for her like for an intruder");
+            Assert.AreSame(nurse, m_Brain.Target);
+            Assert.AreEqual(1, m_Body.BackupCalls, "and radios the others");
+            Wait(0.5f);
+            Assert.AreEqual(1, m_Body.Attacks.Count, "she is in reach: it strikes");
+            Assert.AreSame(nurse, m_Body.Attacks[0]);
+        }
+
+        [Test]
+        public void AnAlarmGuardFightingBackRadiosButSoundsNoAlarm()
+        {
+            m_Traits.AlarmOnDetect = true;
+            var nurse = new FakeIntruder { ClientId = 9, Position = new Vector3(0, 0, 1.2f) };
+            m_Brain.FightBack(nurse, m_Now);
+            Wait(m_Traits.WarningTime + Dt);
+            Assert.AreEqual(RobotState.Chase, m_Brain.State);
+            Assert.AreEqual(0, m_Body.Alarms.Count, "a fight with a robot is no intruder: no house alarm");
+            Assert.AreEqual(1, m_Body.BackupCalls, "the radio still calls the others");
+        }
+
+        [Test]
+        public void AttackedItLeavesThePlayerItWasAfter()
+        {
+            m_Player.Position = new Vector3(0, 0, 6f);
+            Spot();
+            Assert.AreEqual(RobotState.Chase, m_Brain.State);
+            var nurse = new FakeIntruder { ClientId = 9, Position = new Vector3(1, 0, 0) };
+            m_Brain.FightBack(nurse, m_Now);
+            Assert.AreEqual(RobotState.Alerted, m_Brain.State, "it turns on her, warning anew");
+            Assert.AreSame(nurse, m_Brain.Suspect);
+            m_Brain.FightBack(nurse, m_Now + Dt);
+            Assert.AreEqual(RobotState.Alerted, m_Brain.State, "already warning her: no fresh start");
+        }
+
+        [Test]
+        public void AttackedASnitchReportsHerAndOneAsleepOnItsDockFeelsNothing()
+        {
+            m_Traits.CanAttack = false;
+            var nurse = new FakeIntruder { ClientId = 9, Position = new Vector3(0, 0, 1f) };
+            m_Brain.FightBack(nurse, m_Now);
+            Wait(m_Traits.WarningTime + Dt);
+            Assert.AreEqual(1, m_Body.Alarms.Count, "it cannot fight: it raises the alarm");
+            Assert.AreEqual(0, m_Body.Attacks.Count);
+
+            var sleeper = new RobotBrain(m_Senses, new RobotTraits(), new FakeBody(), new System.Random(2));
+            sleeper.SetDock(Vector3.zero, Vector3.forward, 0f);
+            sleeper.FightBack(nurse, 0.1f);
+            Assert.IsTrue(sleeper.Resting, "resting on its dock it feels nothing");
+            Assert.IsNull(sleeper.Suspect);
+        }
+
+        [Test]
         public void SnitchesReportInsteadOfFighting()
         {
             m_Traits.CanAttack = false;

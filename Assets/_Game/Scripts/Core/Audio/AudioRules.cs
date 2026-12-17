@@ -18,6 +18,14 @@ namespace Stealth.Audio
     /// </summary>
     public enum RobotStepSound : byte { Walker, Guard, Heavy, Stomp, Light, Spider }
 
+    /// <summary>What one of the shared world voices is doing as a new sound looks for one: how loud it is to the player, a spoken line or not.</summary>
+    public readonly struct VoiceUse
+    {
+        public readonly bool Busy, Line;
+        public readonly float Heard;
+        public VoiceUse(bool busy, bool line, float heard) => (Busy, Line, Heard) = (busy, line, heard);
+    }
+
     /// <summary>Decisions of the sound director (pure, unit tested).</summary>
     public static class AudioRules
     {
@@ -159,6 +167,45 @@ namespace Stealth.Audio
             Stealth.Level.RobotKind.Drone => 1.32f,
             _ => 1f,
         };
+
+        /// <summary>How loud a world sound is at the listener: its volume by the sources' linear fade from <paramref name="min"/> to <paramref name="max"/> metres.</summary>
+        public static float Heard(float volume, float distance, float min, float max) =>
+            volume * (1f - Mathf.InverseLerp(min, Mathf.Max(min + 0.01f, max), distance));
+
+        /// <summary>
+        /// Which shared voice a new sound takes: a free one, the search starting at <paramref name="next"/>; with none free the
+        /// quietest to the player gives way — never a spoken line, which would break off mid-sentence (the steps of a house full
+        /// of robots did that to the motion sensor's). Every one speaking: −1, the sound is left out — but for another
+        /// <paramref name="line"/>, which takes the quietest.
+        /// </summary>
+        public static int PickVoice(VoiceUse[] voices, int next, bool line)
+        {
+            int sound = -1, speech = -1;
+            for (int i = 0; i < voices.Length; i++)
+            {
+                int k = (next + i) % voices.Length;
+                var v = voices[k];
+                if (!v.Busy) return k;
+                if (v.Line) { if (speech < 0 || v.Heard < voices[speech].Heard) speech = k; }
+                else if (sound < 0 || v.Heard < voices[sound].Heard) sound = k;
+            }
+            return sound >= 0 ? sound : line ? speech : -1;
+        }
+
+        /// <summary>
+        /// The alarm is one siren, not a choir: of what raised it and its floor's speakers only the loudest where the player
+        /// stands sounds. Another takes it over when clearly louder, so it does not flutter halfway between two.
+        /// </summary>
+        public static bool SirenPasses(float sounding, float other, AudioMix mix) => other > 0f && other >= sounding * mix.SirenTakesOver;
+
+        /// <summary>The siren's share of its volume while a line this loud at the player's ears is being said (1: nobody speaks).</summary>
+        public static float SirenUnder(float speech, AudioMix mix) => Mathf.Lerp(1f, mix.AlarmUnderSpeech, Mathf.InverseLerp(VoiceTurns.Audible, 0.2f, speech));
+
+        /// <summary>
+        /// How sure a device sounds for its beeping: a motion sensor that scans has made up its mind to look — its spoken
+        /// line is the sound of that step, not the trill before an alarm.
+        /// </summary>
+        public static float BeepAwareness(float awareness, bool hacked, bool scanning) => hacked || scanning ? 0f : awareness;
 
         public static AlertCue Cue(int from, int to) =>
             to > from ? (to == 2 ? AlertCue.Alert : AlertCue.Suspicious) : to == 0 && from > 0 ? AlertCue.Lost : AlertCue.None;

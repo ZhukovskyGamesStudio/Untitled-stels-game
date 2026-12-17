@@ -25,3 +25,9 @@ MonoBehaviour:
   ViewDown: 170
   SpeedThreshold: 0.35
   DetectionRate: 1.5
+  Watch:
+    HoldTime: 3
+    ScanTime: 4
+    IntruderTime: 6
+    ClearTime: 1.5
+    TrustTime: 30

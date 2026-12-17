@@ -70,7 +70,7 @@ namespace Stealth.Tests
             Assert.AreEqual(MotionPhase.Scanning, w.Phase, "a robot's motion fills the meter too");
             var acts = Run(w, ref now, now + 1.6f, null);
             CollectionAssert.AreEqual(new[] { MotionAct.AllClear }, acts, "a robot: all is well, no alarm");
-            Assert.AreEqual(MotionPhase.Clear, w.Phase);
+            Assert.AreEqual(MotionPhase.Verified, w.Phase, "a robot is verified, not just all clear");
             Assert.IsTrue(w.Trusts(77, now), "the robot it cleared");
             Assert.IsFalse(w.Trusts(78, now), "another robot");
             Assert.IsFalse(w.Trusts(77, now + 31f), "trusted only for a while");
@@ -84,6 +84,7 @@ namespace Stealth.Tests
             Run(w, ref now, 1.05f, Player());
             var acts = Run(w, ref now, now + 1.6f, null, visible: false);
             CollectionAssert.AreEqual(new[] { MotionAct.AllClear }, acts, "nobody there when the scan ends");
+            Assert.AreEqual(MotionPhase.Clear, w.Phase, "nothing found: all clear, not a robot verified");
             Assert.IsFalse(w.Trusts(3, now), "a player is never trusted");
         }
 
@@ -153,6 +154,7 @@ namespace Stealth.Tests
             Assert.AreEqual(SecurityPalette.Scanning, SecurityPalette.ForMotion(MotionPhase.Scanning), "scanning");
             Assert.AreEqual(SecurityPalette.Alarm, SecurityPalette.ForMotion(MotionPhase.Intruder), "alarm");
             Assert.AreEqual(SecurityPalette.Motion, SecurityPalette.ForMotion(MotionPhase.Clear), "all clear: calm again");
+            Assert.AreEqual(SecurityPalette.Motion, SecurityPalette.ForMotion(MotionPhase.Verified), "a robot verified: calm again");
             var four = new[] { SecurityPalette.Motion, SecurityPalette.Suspicious, SecurityPalette.Scanning, SecurityPalette.Alarm };
             CollectionAssert.AllItemsAreUnique(four, "four states, four colours");
         }
@@ -162,7 +164,9 @@ namespace Stealth.Tests
         {
             Assert.AreEqual(MotionSensorVoice.Scan, MotionSensorVoice.LineOf(MotionPhase.Tracking, MotionPhase.Scanning));
             Assert.AreEqual(MotionSensorVoice.Intruders, MotionSensorVoice.LineOf(MotionPhase.Scanning, MotionPhase.Intruder));
-            Assert.IsNull(MotionSensorVoice.LineOf(MotionPhase.Scanning, MotionPhase.Clear), "all clear: silent");
+            Assert.AreEqual(MotionSensorVoice.Verified, MotionSensorVoice.LineOf(MotionPhase.Scanning, MotionPhase.Verified), "a robot found: said aloud");
+            Assert.AreEqual(MotionSensorVoice.Clear, MotionSensorVoice.LineOf(MotionPhase.Scanning, MotionPhase.Clear), "nothing found: said aloud");
+            Assert.IsNull(MotionSensorVoice.LineOf(MotionPhase.Verified, MotionPhase.Idle), "back to watching: silent");
             Assert.IsNull(MotionSensorVoice.LineOf(MotionPhase.Scanning, MotionPhase.Scanning));
             Assert.AreEqual("sensor_motion_scan_ru", MotionSensorVoice.ClipName(MotionSensorVoice.Scan, Language.Ru));
             Assert.AreEqual("sensor_motion_intruders_en", MotionSensorVoice.ClipName(MotionSensorVoice.Intruders, Language.En));

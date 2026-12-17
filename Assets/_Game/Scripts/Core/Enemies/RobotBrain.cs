@@ -77,10 +77,10 @@ namespace Stealth.Enemies
 
         [Header("Reaction")]
         [Tooltip("Can this robot hit players? If not, it snitches: raises an alarm and goes back to work.")]
-        [SerializeField] internal bool CanAttack = true;
+        public bool CanAttack = true;
         [Tooltip("Chance to carry a piece of loot (hack it to make it drop the cargo).")]
         [Range(0f, 1f)] public float CargoChance;
-        [Tooltip("Raise a building-wide alarm when it starts chasing.")]
+        [Tooltip("Raise the house's alarm when it starts chasing a player (guards, drones; not when it fights back against a robot).")]
         [SerializeField] internal bool AlarmOnDetect;
         [Tooltip("Radius of its alarms (alarm robots, snitches).")]
         public float AlarmRadius = 30f;
@@ -661,6 +661,39 @@ namespace Stealth.Enemies
             m_StateTime = now; // (already warning someone else: the warning is this one's from now)
         }
 
+        /// <summary>
+        /// Attacked by <paramref name="attacker"/> (a renegade going for it, or seen going for one of its own: <see cref="RescueRules.Answers"/>):
+        /// it needs no suspicion to fill — it turns to the attacker and warns at once, then acts as on an intruder (a fighter
+        /// chases and strikes it and radios the others, a snitch raises the alarm). One already after the attacker only learns
+        /// where it is now; one after someone else turns on it. Nothing for one asleep on its dock, off to recharge or of ears only.
+        /// </summary>
+        public void FightBack(IIntruder attacker, float now)
+        {
+            if (attacker == null || attacker.IsDown || Resting || Recharging || EarsOnly) return;
+            m_Foe = attacker;
+            switch (State)
+            {
+                case RobotState.Chase:
+                    if (Target != attacker) TurnOn(attacker, now);
+                    else
+                    {
+                        LastKnown = attacker.Position;
+                        m_LastSense = now;
+                    }
+                    return;
+                case RobotState.Alerted:
+                    if (Suspect != attacker) TurnOn(attacker, now);
+                    else LookPoint = attacker.Position;
+                    return;
+                default:
+                    Detect(attacker, now);
+                    return;
+            }
+        }
+
+        // the robot it last fought back against: its chase sounds no alarm (AlarmOnDetect is for intruders)
+        IIntruder m_Foe;
+
         /// <summary>The warning is over: a fighter chases («Веду преследование»), a snitch raises the alarm.</summary>
         void Act(IIntruder p, float now)
         {
@@ -674,7 +707,7 @@ namespace Stealth.Enemies
                 m_Body.Stop();
                 return;
             }
-            if (m_Traits.AlarmOnDetect) m_Body.RaiseAlarm(LookPoint, m_Traits.AlarmRadius);
+            if (m_Traits.AlarmOnDetect && p != m_Foe) m_Body.RaiseAlarm(LookPoint, m_Traits.AlarmRadius); // (a fight with a robot: the radio only)
             m_Body.CallForBackup(LookPoint, p.GroundVelocity);
             Target = p;
             Suspicion = 1f;

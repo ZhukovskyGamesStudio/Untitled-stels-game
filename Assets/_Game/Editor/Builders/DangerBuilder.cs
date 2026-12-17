@@ -431,6 +431,7 @@ namespace Stealth.EditorTools
                     t.PatrolSpeed = 1.8f; t.InvestigateSpeed = 2.8f; t.ChaseSpeed = 3.6f;
                     t.Attack = AttackKind.Shoot; t.AttackRange = 11f; t.AttackCooldown = 2.8f; // break the line of sight between shots
                     t.CarriesPlayers = true;
+                    t.AlarmOnDetect = true; // a guard: a chase sounds the house's alarm
                     t.DragGrip = new Vector3(-0.45f, 0.85f, -0.35f);
                 });
                 // the gun is its right forearm: it drags with the left arm, the fist (S16_Derelict.gunner — sh, el, the fist at Blender +x)

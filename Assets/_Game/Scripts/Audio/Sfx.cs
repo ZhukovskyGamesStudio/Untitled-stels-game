@@ -24,6 +24,12 @@ namespace Stealth.Audio
             if (clip != null && TheAudioDirector != null) TheAudioDirector.PlayAt(clip, position, volume, group, pitch);
         }
 
+        /// <summary>A device's spoken line (its earlier one is cut; the robots wait for it and the siren drops under it).</summary>
+        public static void Line(Enemies.Detector device, AudioClip clip)
+        {
+            if (clip != null && TheAudioDirector != null) TheAudioDirector.SayLine(device, clip);
+        }
+
         /// <summary>A one-shot without a position (interface, things that happen to you).</summary>
         public static void Ui(AudioClip clip, float volume = 1f, Group group = Group.Ui)
         {

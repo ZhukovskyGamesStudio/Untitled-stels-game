@@ -187,8 +187,8 @@ namespace Stealth.EditorTools
             _ => "no attack: an alarm",
         };
 
-        /// <summary>How it takes part in alarms, as RobotBrain.Act and Answers decide: only the harmless, the drone (AlarmOnDetect)
-        /// and a robot out of charges raise one; fighters radio for backup; a robot that only hears does not answer.</summary>
+        /// <summary>How it takes part in alarms, as RobotBrain.Act and Answers decide: the harmless, those with AlarmOnDetect (guards,
+        /// gunners, the drone) and a robot out of charges raise one; other fighters radio for backup; a robot that only hears does not answer.</summary>
         static string Alarms(Faction faction, RobotSenses s, RobotTraits t)
         {
             if (faction != Faction.Servant) return "on its own: no alarms, answers none";

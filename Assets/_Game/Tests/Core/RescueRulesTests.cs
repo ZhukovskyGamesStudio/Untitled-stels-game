@@ -66,6 +66,22 @@ namespace Stealth.Tests
         {
             Assert.AreEqual(AttackKind.Hit, RescueRules.Blow(true, AttackKind.Sedate));
             Assert.AreEqual(AttackKind.Sedate, RescueRules.Blow(false, AttackKind.Sedate));
+            Assert.AreEqual(AttackKind.Hit, RescueRules.Blow(true, AttackKind.Hit), "a guard answers her with its blow");
+            Assert.AreEqual(AttackKind.Shoot, RescueRules.Blow(true, AttackKind.Shoot), "a gunner answers her with its gun");
+        }
+
+        [Test]
+        public void TheServantsAnswerHerAndTheRenegadesKeepOut()
+        {
+            Assert.IsTrue(RescueRules.Answers(Faction.Servant, false, true, AttackKind.Hit, false, true), "a guard she goes for fights back");
+            Assert.IsTrue(RescueRules.Answers(Faction.Servant, false, true, AttackKind.Hit, false, false), "and one that sees her fight joins in");
+            Assert.IsTrue(RescueRules.Answers(Faction.Servant, false, true, AttackKind.Shoot, false, false), "a gunner shoots her");
+            Assert.IsFalse(RescueRules.Answers(Faction.Servant, true, true, AttackKind.Hit, false, true), "not one switched off");
+            Assert.IsFalse(RescueRules.Answers(Faction.Renegade, false, true, AttackKind.Hit, false, true), "another renegade keeps out of it");
+            Assert.IsFalse(RescueRules.Answers(Faction.Servant, false, true, AttackKind.Net, true, true), "a drone's net does not reach her: it keeps out");
+            Assert.IsFalse(RescueRules.Answers(Faction.Servant, false, true, AttackKind.Gas, false, true), "nor does gas");
+            Assert.IsTrue(RescueRules.Answers(Faction.Servant, false, false, AttackKind.Hit, false, true), "a snitch she goes for reports her");
+            Assert.IsFalse(RescueRules.Answers(Faction.Servant, false, false, AttackKind.Hit, false, false), "but not every fight it watches");
         }
     }
 }

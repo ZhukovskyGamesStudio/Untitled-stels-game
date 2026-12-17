@@ -73,6 +73,16 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void AScanDoesNotShowAsNearlyDetected()
+        {
+            Assert.IsFalse(UiMath.ShowSuspicionBar(0.99f, false, scanning: true), "no full bar");
+            Assert.IsTrue(UiMath.ShowSuspicionBar(0.99f, false));
+            Assert.AreEqual(0.5f, UiMath.ArcAwareness(0.99f, true), 1e-4f, "a steady arc halfway");
+            Assert.AreEqual(0.9f, UiMath.ArcAwareness(0.9f, false), 1e-4f, "noticing: as it fills");
+            Assert.AreEqual(0f, UiMath.ArcAwareness(0f, true), "not me: no arc");
+        }
+
+        [Test]
         public void RobotStateIcons()
         {
             Assert.AreEqual(0, UiMath.StateIcon(0f, false, false));

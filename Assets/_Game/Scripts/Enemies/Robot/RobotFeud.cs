@@ -8,7 +8,8 @@ namespace Stealth.Enemies
     /// the nurse). Its eye looks at the other robots too: the sight of a servant dragging a knocked-out player turns it on
     /// the servants for the rest of the house, and the robot it goes for is handed to the brain as a sighting
     /// (<see cref="RobotTarget"/>) — it warns, chases and strikes it like an intruder, with a blow
-    /// (<see cref="RobotRoles.AttackServer"/>).
+    /// (<see cref="RobotRoles.AttackServer"/>). A servant's side of it: the servant she goes for, and any that sees her
+    /// going for a robot, fights back (<see cref="RescueRules.Answers"/>, <see cref="RobotBrain.FightBack"/>).
     /// </summary>
     public sealed class RobotFeud
     {
@@ -43,7 +44,12 @@ namespace Stealth.Enemies
         /// </summary>
         internal Sighting Sense(Sighting best)
         {
-            if (!m_Robot.Traits.FightsServants || !m_Robot.Senses.HasEyes) return best;
+            if (!m_Robot.Traits.FightsServants) return AnswerSense(best);
+            var brain = m_Robot.Brain;
+            var busy = brain.State == RobotState.Chase ? brain.Target : brain.State == RobotState.Alerted ? brain.Suspect : null;
+            // the servant she warns or chases answers her even with its back to her: it knows it is being gone for
+            if (busy is RobotTarget gone) gone.Robot.Feud.Provoke(m_Robot, true);
+            if (!m_Robot.Senses.HasEyes) return best;
             m_Seen.Clear();
             m_Who.Clear();
             foreach (var other in RobotController.Robots)
@@ -64,8 +70,6 @@ namespace Stealth.Enemies
                 m_Who.Add(other);
             }
             int pick = RescueRules.Pick(m_Seen, Hostile);
-            var brain = m_Robot.Brain;
-            var busy = brain.State == RobotState.Chase ? brain.Target : brain.State == RobotState.Alerted ? brain.Suspect : null;
             // the carrier she is already after stays hers while she sees it with its body: with two of them in sight she
             // does not turn from one to the other and back, starting her warning over each time
             if (busy is RobotTarget carrier && carrier.Robot.Carrier.Prey != null && m_Who.Contains(carrier.Robot)) return SightingOf(carrier.Robot);
@@ -84,6 +88,41 @@ namespace Stealth.Enemies
             if (busy is RobotTarget mine) return m_Who.Contains(mine.Robot) ? SightingOf(mine.Robot) : best;
             if (busy != null || pick < 0 || !RescueRules.BeforePlayers(false, best.Rate)) return best;
             return SightingOf(m_Who[pick]);
+        }
+
+        /// <summary>
+        /// Server, a servant: the renegade it fights back against stays in its sight like an intruder; one seen going for a
+        /// robot (<see cref="Armed"/>) makes it answer — unless it is after a player (the one she goes for answers her anyway:
+        /// <see cref="Sense"/>). Only renegades that fight the servants are looked at: rays only when
+        /// one of them is after a robot or is this one's foe.
+        /// </summary>
+        Sighting AnswerSense(Sighting best)
+        {
+            if (m_Robot.Faction != Stealth.Level.Faction.Servant || !m_Robot.Senses.HasEyes) return best;
+            var brain = m_Robot.Brain;
+            var busy = brain.State == RobotState.Chase ? brain.Target : brain.State == RobotState.Alerted ? brain.Suspect : null;
+            var foe = busy is RobotTarget t ? t.Robot : null;
+            foreach (var other in RobotController.Robots)
+            {
+                if (other == null || other == m_Robot || other.Profile == null || !other.Traits.FightsServants || other.IsHacked) continue;
+                if (other != foe && !other.Feud.Armed) continue;
+                if (!Sees(other)) continue;
+                if (other.Feud.Armed && busy is null or RobotTarget) Provoke(other, false);
+                if (other == foe) return SightingOf(other);
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Server, a servant: <paramref name="attacker"/> goes for it (<paramref name="mine"/>) or was seen going for a robot —
+        /// it fights back (<see cref="RescueRules.Answers"/>). Not while it drags a body (busy taking it away) or is switched off.
+        /// </summary>
+        internal void Provoke(RobotController attacker, bool mine)
+        {
+            if (attacker == null || attacker.IsHacked || m_Robot.Brain == null || m_Robot.Hauling) return;
+            var t = m_Robot.Traits;
+            if (!RescueRules.Answers(m_Robot.Faction, m_Robot.IsHacked, t.CanAttack, t.Attack, t.HoverHeight > 0f, mine)) return;
+            m_Robot.Brain.FightBack(attacker.AsTarget, Time.time);
         }
 
         Sighting SightingOf(RobotController foe) => new() { Target = foe.AsTarget, Rate = m_Robot.Traits.FoeNotice, ChasePoint = foe.Feet };

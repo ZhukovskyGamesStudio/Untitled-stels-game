@@ -159,6 +159,7 @@ namespace Stealth.EditorTools
                 t.PatrolSpeed = 1.8f; t.InvestigateSpeed = 2.8f; t.ChaseSpeed = 4f;
                 t.PatrolWaitMin = 6.25f; t.PatrolWaitMax = 12.5f; // stands at a point long enough to be read and slipped past
                 t.DragGrip = new Vector3(0.38f, 0.6f, -0.35f);
+                t.AlarmOnDetect = true; // a chase sounds the house's alarm (the user, 2026-12-17)
             }, sounds =>
             {
                 // no motor hum: its own voice says what it does — charging on its dock, walking its rounds, chasing

@@ -116,10 +116,13 @@ namespace Stealth.Enemies
         {
             var victim = foe.Robot;
             if (victim == null || foe.IsDown) return;
-            var from = m_Robot.Feet + Vector3.up * 1.1f;
+            var kind = m_Robot.Telegraph.AttackFor(foe).kind; // (a blow; a servant that shoots shoots back)
+            bool shot = kind == AttackKind.Shoot;
+            if (shot) m_Robot.Pulse(RobotController.PulseGun);
+            var from = shot && m_Robot.Muzzle != null ? m_Robot.Muzzle.position : m_Robot.Feet + Vector3.up * 1.1f;
             var at = Perception.AimPoint(foe, 0.6f);
-            bool lands = TelegraphRules.Lands(AttackKind.Hit, m_Robot.transform.position, at, aim, m_Robot.Traits.AttackRange, m_Robot.Traits.HoverHeight)
-                && !Perception.WallBetween(from, at);
+            bool lands = TelegraphRules.Lands(kind, m_Robot.transform.position, at, aim, m_Robot.Traits.AttackRange, m_Robot.Traits.HoverHeight)
+                && !Perception.WallBetween(from, shot ? aim : at);
             if (!lands) return;
             var body = victim.Carrier.Prey; // (taken before the blow: switched off, it lets the body go)
             victim.KnockOutServer(m_Robot.Traits.FoeKnockOut);

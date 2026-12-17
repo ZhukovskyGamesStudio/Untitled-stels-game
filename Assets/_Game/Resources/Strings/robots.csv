@@ -56,3 +56,5 @@ robot.maniac.senses,ренегат · охотится за одним из ва
 # The ceiling motion sensor's voice (spoken lines: Tools/Audio/generate_voices.py makes a clip per line and language)
 voice.motion.scan,Обнаружено движение. Сканирую.,Motion detected. Scanning.
 voice.motion.intruders,Обнаружены нарушители!,Intruders detected!
+voice.motion.verified,Сканирование завершено. Свой.,Scan complete. Authorized unit.
+voice.motion.clear,Сканирование завершено. Нарушителей нет.,Scan complete. No intruders.
